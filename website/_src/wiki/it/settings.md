@@ -1,5 +1,6 @@
 ---
-source: fa1e3176f6
+source: 7abe4724cc
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La pagina Generale della finestra Impostazioni, con le schede delle pagine in alto](/assets/img/wiki/settings-general.webp)
 
@@ -26,7 +27,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 
 | Impostazione | Cosa fa |
 |---|---|
-| Dispositivi di ingresso | Ogni dispositivo può essere disattivato, ascoltare un solo canale MIDI e suonare un canale fisso del Channel Rack invece di quelli selezionati |
+| Dispositivi di ingresso | Ogni dispositivo può essere disattivato, ascoltare un solo canale MIDI e suonare un canale fisso del Channel rack invece di quelli selezionati |
 | `Tipo di controller` | Per ogni dispositivo di ingresso: `Rileva automaticamente`, `Controller generico` o un profilo di controller, come Mackie Control. La riga accanto indica la porta che riceve le luci e il display |
 | `Controller MPE` | In fondo alla lista dei canali MIDI di un dispositivo. Ogni nota arriva con il proprio bend, timbro e pressione. Un secondo riquadro imposta i canali membro |
 | `Aggiorna dispositivi` | Cerca di nuovo i dispositivi e rilegge i tuoi profili di controller |
@@ -48,7 +49,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 
 | Impostazione | Cosa fa |
 |---|---|
-| `Stile del layout` | Flusso a pattern (predefinito), flusso a lancio di clip o flusso semplice |
+| `Stile del layout` | Layout a pattern (predefinito), layout a lancio di clip o layout semplice |
 | `Modello predefinito`, `Progetto all'avvio` | Il modello che si apre con `File › Nuovo` e cosa si apre all'avvio: `Progetto vuoto`, `Modello predefinito` o `Ultimo progetto usato`. `File › Salva come modello...` aggiunge i tuoi |
 | `Clip di sessione dei set di Live` | Dove vanno le clip di sessione di un set di Live importato: la griglia di clip, o la Playlist dopo l'arrangiamento |
 | `Lingua`, `Carattere dell'interfaccia` | Applicati al prossimo avvio. L'elenco dei caratteri mostra ogni carattere nel suo stesso stile |
@@ -96,7 +97,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 
 ## LYNX extras
 
-`Opzioni › Extra di LYNX...`. Le aggiunte proprie di LYNX SHARE in un solo posto. Alcune che cambiano solo l'aspetto sono attive per impostazione predefinita, e così poche piccole aggiunte: i file MIDI trascinati sulla Playlist diventano clip di pattern, la maniglia del guadagno della clip resta in vista, i nuovi progetti del layout Clip-launch hanno una traccia del mixer per ogni traccia, l'elenco Recenti e una riga per plugin negli elenchi dei plugin, l'anteprima MIDI, il completamento con Tab e i Download recenti nel Browser, e, nel layout Clip-launch, l'audio rilasciato segue il tempo. Due di quelle attive cambiano il suono: le clip di pattern allungate ripetono il loro pattern e, nel layout Simple, un loop trascinato prende il tempo e la tonalità trovati nel suo audio. Le altre sono disattivate. **Come FL** disattiva tutti gli extra tranne due che ha anche FL Studio: Esc che chiude la finestra attiva e la schermata iniziale. **Consigliato** rimette ognuno al suo valore predefinito. Ogni interruttore è la stessa impostazione del menu o della pagina che la sua riga nomina, e la riga di ognuno attivo per impostazione predefinita lo dice.
+`Opzioni › Extra di LYNX...`. Le aggiunte proprie di LYNX SHARE in un solo posto. Alcune che cambiano solo l'aspetto sono attive per impostazione predefinita, e così poche piccole aggiunte: i file MIDI trascinati sulla Playlist diventano clip di pattern, la maniglia del guadagno della clip resta in vista, i nuovi progetti del layout a lancio di clip hanno una traccia del mixer per ogni traccia, l'elenco Recenti e una riga per plugin negli elenchi dei plugin, l'anteprima MIDI, il completamento con Tab e i Download recenti nel Browser, e, nel layout a lancio di clip, l'audio rilasciato segue il tempo. Due di quelle attive cambiano il suono: le clip di pattern allungate ripetono il loro pattern e, nel layout semplice, un loop trascinato prende il tempo e la tonalità trovati nel suo audio. Le altre sono disattivate. **FL-exact** disattiva tutti gli extra tranne due che ha anche FL Studio: Esc che chiude la finestra attiva e la schermata iniziale. **Recommended** rimette ognuno al suo valore predefinito. Ogni interruttore è la stessa impostazione del menu o della pagina che la sua riga nomina, e la riga di ognuno attivo per impostazione predefinita lo dice.
 
 | Impostazione | Cosa fa |
 |---|---|
@@ -112,14 +113,14 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 | `Selezionare un dispositivo seleziona il suo insert nel Mixer` | Il Mixer segue il dispositivo scelto nella Device view |
 | `Usa un controller di gioco` | Lo stesso interruttore della pagina MIDI |
 | `Trascinare l'intestazione di una traccia la sposta (LYNX)` | Attivo. Un semplice trascinamento sull'intestazione di una traccia della Playlist sposta la traccia. Disattivato, lo fa solo `Alt`+trascina, come in FL Studio |
-| `Ctrl+V pastes files copied in the file manager (LYNX)` | Attivo. I file audio o MIDI copiati nel tuo file manager vengono incollati dove li metterebbe un rilascio: nella Playlist, nel Channel Rack o nel Browser |
+| `Ctrl+V pastes files copied in the file manager (LYNX)` | Attivo. I file audio o MIDI copiati nel tuo file manager vengono incollati dove li metterebbe un rilascio: nella Playlist, nel Channel rack o nel Browser |
 | `Trascina uno slot effetto su un altro insert per copiarlo (LYNX)` | Attivo. Il nome di uno slot trascinato fuori dal pannello degli effetti su una striscia copia l'effetto con le sue impostazioni |
 | `Salva come e Salva in una nuova cartella di progetto usano la finestra Salva come (LYNX)` | Disattivato. Per un progetto già salvato, Salva come usa la finestra Salva come invece della finestra di dialogo dei file |
-| `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Attivo. Con più canali selezionati nel Channel Rack, la manopola si muove su ciascuno di essi |
+| `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Attivo. Con più canali selezionati nel Channel rack, la manopola si muove su ciascuno di essi |
 | `Manopole e interruttori di mute di un canale selezionato cambiano tutti i canali selezionati (LYNX)` | Disattivato. Lo stesso senza `Shift`, anche per un ripristino e per l'interruttore di mute, come nel mixer di Ableton Live |
 | `Download recenti nel Browser (LYNX)` | Attivo. Il Browser elenca i file audio che arrivano nella tua cartella Download, ognuno con un pulsante `Analizza`, e un avviso propone di analizzarne uno nuovo. Vedi [Browser](/wiki/browser/#recent-downloads) |
-| `L'audio trascinato nel layout Clip-launch segue il tempo` | Attivo. L'audio rilasciato nel layout Clip-launch viene adattato al tempo del progetto (Auto-warp), nello stesso passo di annullamento del rilascio |
-| `L'audio trascinato nella Playlist segue il tempo (layout Pattern, LYNX)` | Disattivato. Lo stesso nel layout Pattern, dove FL Studio lascia una clip rilasciata così com'è |
+| `L'audio trascinato nel layout Clip-launch segue il tempo` | Attivo. L'audio rilasciato nel layout a lancio di clip viene adattato al tempo del progetto (Auto-warp), nello stesso passo di annullamento del rilascio |
+| `L'audio trascinato nella Playlist segue il tempo (layout Pattern, LYNX)` | Disattivato. Lo stesso nel layout a pattern, dove FL Studio lascia una clip rilasciata così com'è |
 
 ## Progetto
 
@@ -134,7 +135,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 | `Swing`, `Intonazione master` | La quantità di swing globale e l'intonazione master in centesimi |
 | `Dissolvenze incrociate automatiche` | Le clip audio sovrapposte su una traccia fanno una dissolvenza incrociata sulla sovrapposizione |
 | `Fade predefinito`, `Crossfade predefinito` | Sotto `Fade e crossfade delle clip`: la durata e la forma delle dissolvenze che LYNX SHARE aggiunge (5 ms, curva a S o lineare) e delle sue dissolvenze incrociate (10 ms, curva a S o a potenza costante). Sono impostazioni tue, non del progetto |
-| `Le clip audio importate e trascinate ricevono un fade in e un fade out (LYNX)`, `Le clip audio registrate ricevono un fade in e un fade out (LYNX)`, `Un taglio dà a entrambi i pezzi un fade nel punto del taglio (LYNX)` | Disattivati per impostazione predefinita, perché FL Studio non ne ha nessuno. Sono anche in Extra di LYNX |
+| `Le clip audio importate e trascinate ricevono un fade in e un fade out (LYNX)`, `Le clip audio registrate ricevono un fade in e un fade out (LYNX)`, `Un taglio dà a entrambi i pezzi un fade nel punto del taglio (LYNX)` | Disattivati per impostazione predefinita, perché FL Studio non ne ha nessuno. Sono anche in LYNX extras |
 | `Crossfade su un taglio` | Nessuna dissolvenza incrociata, oppure una a sinistra del taglio, a destra o centrata su di esso |
 | `Quelli di FL (nessun fade)` | Disattiva tutti gli interruttori e ripristina durate e forme |
 | `Dissolvenza del comp` | La durata della dissolvenza incrociata usata quando si fa il comp delle take, in millisecondi |
@@ -142,7 +143,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 | `Declick rapido per i gruppi di taglio` | Rampa più veloce quando i gruppi di taglio tagliano le note |
 | `Legge di panoramica` | Circolare (centro a 0 dB, +3 dB sul lato verso cui si fa il pan) o Triangolare (il lato più forte mantiene il suo livello). Per gli insert del Mixer e i canali Sampler |
 
-## Personalizza
+## Customize
 
 La finestra `Personalizza` non è una pagina delle Impostazioni. Fai clic destro sulla barra degli strumenti e scegli `Personalizza barra degli strumenti...`, oppure fai clic destro sull'intestazione di una traccia della Playlist e scegli `Elementi dell'intestazione traccia...`.
 
@@ -156,6 +157,38 @@ La finestra `Personalizza` non è una pagina delle Impostazioni. Fai clic destro
 ## Info
 
 `Opzioni › Informazioni sul progetto...`. Titolo, autore, genere, link web e commenti del progetto, e `Mostra questa pagina all'apertura del progetto`. In fondo compaiono la data di creazione del progetto e il tempo di lavoro.
+
+## Dove LYNX conserva le cache
+
+LYNX SHARE conserva del lavoro su disco, così la riproduzione o l'apertura successiva è più rapida. Questi file si possono eliminare in qualsiasi momento. Vengono ricreati quando servono e nessun progetto dipende da loro, tranne un caso indicato più sotto.
+
+| Cosa | Dove | Dimensione |
+|---|---|---|
+| Copie allungate dei sample (create quando cambi tempo o intonazione) | Una cartella chiamata `LYNX-cache` nella cartella temporanea del sistema | Ridotta a 3/4 di 1 GB quando supera 1 GB, partendo dalle più vecchie |
+| Copie decodificate dei sample che non sono WAV, per una riproduzione veloce | La stessa cartella `LYNX-cache` | Ridotta a 3/4 di 2 GB quando supera 2 GB, partendo dalle più vecchie |
+| Immagini delle forme d'onda (`wavecache`) | Cartella cache di LYNX SHARE (sotto) | Al massimo 600 file; i più vecchi vanno via per primi |
+| Immagini dei plugin per l'elenco dei plugin (`plugin-thumbs`) | Cartella cache di LYNX SHARE | Piccola |
+| Audio estratto da un video, M4A / AAC decodificati in WAV e beep ADR (`video-audio`, `adr`) | Cartella cache di LYNX SHARE | Nessun limite |
+
+La cartella cache di LYNX SHARE è `~/.cache/LYNX` su Linux (o sotto `$XDG_CACHE_HOME`), `~/Library/Caches/LYNX` su macOS e la cartella delle impostazioni `LYNX` su Windows (`%APPDATA%\LYNX`).
+
+La riduzione parte una volta per sessione, in background. Vengono eliminati anche i file temporanei rimasti nella cache degli allungamenti con più di un'ora.
+
+Attenzione a un caso: quando mandi l'audio di un video alla Playlist, il progetto punta al WAV estratto in `video-audio`. Non svuotare quella cartella finché un progetto la usa. `File › Raccogli tutto e salva` copia questi file nel progetto.
+
+## Pulire un progetto
+
+Questi comandi eliminano file di un progetto e chiedono prima conferma:
+
+| Comando | Cosa fa |
+|---|---|
+| `File › Elimina registrazioni inutilizzate e salva...` | Elimina le take di questo progetto nella sua cartella `Audio/Recorded` che nessun canale o clip usa, poi salva. Vanno nel cestino quando il sistema ne ha uno. Salva prima il progetto. Quando chiudi un progetto con take che non userà, LYNX SHARE fa la stessa domanda |
+| `Strumenti › Macro › Elimina le clip audio inutilizzate` | Rimuove le clip audio che non sono posizionate su nessuna traccia della Playlist |
+| `File › Raccogli tutto e salva` | Copia nel progetto i file che stanno fuori dalla sua cartella, e salva |
+
+I backup e i salvataggi automatici sono nella cartella `autosave` della cartella delle impostazioni. LYNX SHARE li ruota da solo.
+
+Se un salvataggio viene interrotto, accanto al progetto può restare un file nascosto chiamato come `.<project>_temp<letters>.lynx`. È una copia parziale. Se il progetto si apre normalmente, puoi eliminarlo.
 
 ## Da sapere
 

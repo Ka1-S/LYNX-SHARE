@@ -1,0 +1,16 @@
+<p><code>MIDI Out</code> 通道本身不會發出聲音。它會把 MIDI 傳送給你接在電腦上的鍵盤、音源模組或鼓機。LYNX SHARE 會在你本來會聽到聲音的那一刻送出音符，所以硬體能跟歌曲的其他部分保持同步。</p>
+<h2 id="set-it-up">設定方式</h2>
+<ol><li>連接合成器。開啟 <code>選項 › MIDI設定...</code>（<code>F10</code>）。你的裝置應該會列在 <code>輸出裝置</code> 底下。如果沒有，請按 <code>重新整理裝置清單</code>。沒有接上任何裝置時，頁面會顯示 <code>找不到MIDI輸出裝置。</code>。</li><li>為裝置指定一個 <code>連接埠</code> 編號，例如 1。這個編號只是用來把通道和裝置連起來的名稱。</li><li>在<a href="/wiki/channel-rack/">通道機架</a>中，點選 <code>+ 新增通道</code> 方塊，加入 <code>MIDI Out</code>。它位在樂器選單的 <code>MIDI</code> 底下。</li><li>開啟該通道。把它的 <code>連接埠</code> 設成相同的編號，並選擇合成器接收的 MIDI 通道（1 到 16）。</li><li>在<a href="/wiki/piano-roll/">鋼琴捲軸</a>中為該通道寫入音符，或直接演奏。合成器就會播放出來。</li></ol>
+<p>一個連接埠可以有多個裝置，一個裝置也可以由多個通道來演奏。MIDI 輸入埠編號相同的外掛也會演奏該通道。</p>
+<h2 id="what-the-channel-sends">通道會送出什麼</h2>
+<p>視窗中有 8 頁共 72 個控制項，每頁 9 個旋鈕。</p>
+<div class="tablewrap"><table><thead><tr><th>項目</th><th>作用</th></tr></thead><tbody><tr><td>音符</td><td>音符開啟與音符關閉。<code>將音符顏色對應到 MIDI 通道</code> 會把每個音符送到與其顏色對應的通道</td></tr><tr><td>音色與 <code>Bank MSB / LSB</code></td><td>音色切換（Program Change），可先選擇音色庫</td></tr><tr><td>控制項</td><td>每個旋鈕可送出控制器（CC）、RPN、NRPN、通道觸後或音符。在旋鈕上按右鍵並選擇 <code>設定...</code>，即可設定它的 <code>類型</code>、<code>控制器</code>、<code>範圍</code> 和 <code>通道覆寫</code></td></tr><tr><td><code>傳送聲像、音量和音高</code></td><td>通道本身的聲像、音量和音高會以 CC 10、CC 7 和彎音輪送出</td></tr><tr><td><code>重設</code></td><td>送出所有控制器關閉（CC 121）以及其餘的重設訊息</td></tr><tr><td><code>立即傳送所有控制項數值</code></td><td>位在 <code>選項</code> 選單。重新送出每個作用中控制項的數值</td></tr></tbody></table></div>
+<p>旋鈕和其他旋鈕一樣，會隨自動化片段和樣式事件而移動。<code>預設集</code> 會以 FL Studio 的 <code>.fst</code> 預設載入與儲存一組控制項。你自己的預設在 <code>我的預設</code> 底下。</p>
+<h2 id="timing">時間對齊</h2>
+<p>LYNX SHARE 會算出你聽到每個音符的時間：區塊的起點，加上緩衝區，加上音訊裝置的輸出延遲，再加上它前面外掛的延遲。它會在那一刻送出訊息。如果你的合成器的聲音也經由音訊裝置播放，兩者會保持一致。</p>
+<p>停止播放時仍按住的音符會被結束，所以不會有音符卡住。</p>
+<h2 id="what-does-not-work-yet">目前還不能用的部分</h2>
+<ul><li>SysEx 訊息不會送到硬體連接埠。</li><li>在 Linux 上，訊息可能會晚幾毫秒送出。設定即時優先權（如<a href="/wiki/audio-setup/">音訊設定</a>所述）會更可靠。</li><li>目前沒有能把 MIDI 送到合成器、並帶著延遲補償把它的音訊帶回來的整合式樂器。請把合成器的音訊接到輸入，再用在混音器插入上，或使用<a href="/wiki/hardware-outputs/">硬體插入</a>。</li><li>這條路徑是在沒有真實連接埠的情況下，以替代裝置測試的。如果在你的裝置上失敗，請回報。</li></ul>
+<p>若也要同步合成器的時脈，請參閱<a href="/wiki/sync-with-hardware/">與硬體同步</a>。</p>
+<h2 id="related">相關內容</h2>
+<ul><li><a href="/wiki/sync-with-hardware/">與硬體同步</a></li><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/channel-rack/">通道機架</a></li><li><a href="/wiki/hardware-outputs/">傳送到外部設備</a></li></ul>

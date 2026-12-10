@@ -1,5 +1,6 @@
 ---
-source: e07aed1797
+source: 27f9c5cb3c
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A Playlist com clipes nas faixas](/assets/img/playlist.webp)
 
@@ -42,7 +43,7 @@ As letras funcionam enquanto o piano do teclado de digitação (`Ctrl+T`) está 
 - Arraste a ponta de um clipe para redimensioná-lo. Arrastar o início o apara, com o conteúdo ficando no lugar.
 - O clique com o botão direito exclui um clipe. `Ctrl`+arrastar seleciona. No layout Pattern, `Ctrl`+clique seleciona um clipe sozinho e `Ctrl+Shift`+clique o adiciona à seleção ou o tira, como no FL Studio 2026. Os layouts de lançamento de clipes e Simple mantêm `Ctrl`+clique para isso.
 - Dê um clique duplo em um clipe para abri-lo.
-- O botão no canto superior esquerdo de um clipe abre o menu do clipe (tornar único, renomear e colorir, picotar e, para áudio: pitch, ajustar ao tempo, inverter).
+- O botão no canto superior esquerdo de um clipe abre o menu do clipe (tornar único, renomear e colorir, picotar e, para áudio: pitch, ajustar ao andamento, inverter).
 - O menu de um clipe de áudio segue o layout do FL Studio em duas colunas. A coluna da esquerda tem a seção `Clipe de áudio` (`Pré-ouvir`, `Mudo`, `Renomear e colorir...`, `Mudar cor...`, `Cor aleatória`, `Mudar ícone...`, `Selecionar canal de origem`, `Configurações do canal`, `Tornar único`, `Selecionar todos os clipes semelhantes`, `Delete`, `Propriedades...`) e a seção `Região` (`Selecionar região`, `Picotar`). A coluna da direita tem `Sample` (`Tornar único como amostra`, `Editar sample`, `Extrair stems do sample`, `Detectar andamento`, `Ajustar ao andamento`), `Automação` (`Automatizar › Pan` ou `Volume`, `Crossfade com`) e `Fades` (`Redefinir fades`). Os itens próprios do LYNX SHARE, como `Dividir aqui`, `Reverso`, `Normalizar` e `Converter para MIDI`, vêm por último, abaixo de uma linha.
 - `Automatizar › Pan` ou `Volume` cria um clipe de automação do mesmo comprimento do clipe de áudio, na faixa dele, para o pan ou o volume do ajuste Levels do canal.
 - Mantenha `Alt` pressionado ao arrastar para ignorar a grade.
@@ -60,13 +61,13 @@ O menu da Playlist tem um submenu `Editar` e um `Selecionar`. `Editar` guarda os
 
 No cabeçalho de uma faixa, o clique seleciona, `Ctrl`+clique adiciona ou remove, `Shift`+clique seleciona um intervalo e o clique com o botão direito abre o menu da faixa. `Shift`+roda move a faixa para cima ou para baixo. A luz da faixa a silencia (clique) ou a coloca em solo (`Ctrl`+clique ou clique com o botão direito). Arraste o divisor entre duas faixas para redimensionar uma, ou `Shift`+arrastar para redimensionar todas.
 
-Um arraste simples no cabeçalho de uma faixa move a faixa para cima ou para baixo, com o grupo dela; arrastada para a direita ou para a esquerda, ela entra em um grupo ou sai dele. É `Arrastar o cabeçalho de uma faixa move a faixa (LYNX)` em Configurações › Extras do LYNX, ligado por padrão. O FL Studio não faz nada com esse arraste, e com o extra desligado só `Alt`+arrastar move uma faixa. `Alt+Up` e `Alt+Down` movem as faixas selecionadas.
+Um arraste simples no cabeçalho de uma faixa move a faixa para cima ou para baixo, com o grupo dela; arrastada para a direita ou para a esquerda, ela entra em um grupo ou sai dele. É `Arrastar o cabeçalho de uma faixa move a faixa (LYNX)` em Settings › LYNX extras, ligado por padrão. O FL Studio não faz nada com esse arraste, e com o extra desligado só `Alt`+arrastar move uma faixa. `Alt+Up` e `Alt+Down` movem as faixas selecionadas.
 
 Com `Vincular faixas da Playlist às trilhas do mixer` ligado, o mudo de uma faixa e o interruptor da faixa do mixer dela andam juntos: silenciar um silencia o outro, então os dois sempre mostram o mesmo estado.
 
 `Exibir` no menu da Playlist escolhe o que os cabeçalhos das faixas mostram: `Mostrar controles nas trilhas de áudio`, `Mostrar níveis nas trilhas de áudio` e `Mostrar níveis nas trilhas de instrumento`.
 
-`Modo da trilha` no menu da faixa faz de uma faixa `Não atribuída`, uma `Trilha de áudio` ou uma `Trilha de instrumento`, como no FL Studio. `Trilha de áudio` lista `Nova(s) trilha(s) do mixer` primeiro e depois cada insert do mixer por número e nome. A escolha vale para todas as faixas selecionadas. `Trilha de instrumento` tem `Usar canal existente`, `Mais plugins...` e a lista de instrumentos do Channel rack.
+`Modo da trilha` no menu da faixa faz de uma faixa `Não atribuída`, uma `Trilha de áudio` ou uma `Trilha de instrumento`, como no FL Studio. `Trilha de áudio` lista `Nova(s) trilha(s) do mixer` primeiro e depois cada insert do mixer por número e nome. A escolha vale para todas as faixas selecionadas. `Trilha de instrumento` tem `Usar canal existente`, `Mais plugins...` e a lista de instrumentos do Channel Rack.
 
 O `+` no canto superior esquerdo dos cabeçalhos de faixa abre as mesmas opções para uma faixa nova: `Adicionar faixa de áudio`, `Mais plugins...` e os instrumentos. Um clique com o botão direito em `+` adiciona uma faixa de áudio na hora.
 
@@ -82,6 +83,19 @@ Com `Blocos de pattern (projeto atual)` ligado no menu da Playlist, uma seção 
 - `Alt+T` adiciona um marcador. Clique em um marcador para saltar até ele.
 - `Ctrl`+roda dá zoom, `Alt`+roda muda a altura das faixas.
 - A tira acima da régua mostra a música inteira. Arraste-a para rolar, ou arraste as bordas da janela dela para dar zoom. Um clique simples ali não faz nada, então um clique que era para a régua não consegue mover a vista.
+
+### Marcadores de arquivo em clipes de áudio
+
+Um arquivo WAV pode trazer marcadores que outro programa colocou nele, como pontos de cue, regiões nomeadas, um loop e informações de andamento. O LYNX SHARE os lê quando o arquivo é um `.wav`:
+
+- **Pontos de cue** aparecem como pequenas bandeiras no topo do clipe de áudio, com uma linha fina descendo pelo clipe: laranja para um marcador, azul para o início de uma região e um azul mais escuro para o fim dela. Os nomes vêm do arquivo. Aponte para uma bandeira e a barra de dicas a nomeia.
+- **Regiões** são pontos de cue com duração. Clique com o botão direito no clipe e abra `Região › Selecionar região`: a lista tem `Inteiro` e cada ponto de cue pelo nome, e escolher um seleciona essa parte do clipe.
+- `Copiar os marcadores do arquivo para a Playlist` no menu do clipe adiciona os marcadores do arquivo aos marcadores próprios da Playlist (`Alt+T` adiciona um à mão).
+- O **loop** do arquivo (o primeiro no chunk `smpl`) vira o loop do sample. As informações de **andamento** (os beats `acid`) e a contagem de fatias do FL também são lidas.
+
+Quando você exporta um WAV, as caixas `Informação de tempo`, `Marcadores de loop` e `Marcadores da playlist` da janela de exportação gravam isso de volta no arquivo: os marcadores da Playlist como pontos de cue com seus nomes, o loop e o andamento. Veja [Exportação](/wiki/exporting/).
+
+O que não é lido: marcadores em outros tipos de arquivo (AIFF, FLAC, MP3 e assim por diante), em arquivos WAV cujo nome não termina em `.wav` ou em arquivos WAV de 64 bits (RF64); e a referência de tempo de broadcast e os dados `iXML`. Esses arquivos tocam, mas sem os marcadores.
 
 ## Automação
 
@@ -125,7 +139,7 @@ A caixa de arranjo na barra de ferramentas alterna entre arranjos. Um projeto po
 - `Exibir › Estilo de layout › Layout de lançamento de clipes` acrescenta uma grade de clipes e cenas ao lado da Playlist. É opcional. Veja [Layouts](/wiki/layouts/).
 - Com vários clipes de automação sobrepostos em um mesmo controle, a escolha de qual deles toca pode diferir da do FL Studio (notas da versão 0.1.25).
 - Como no FL Studio, um pattern toca a partir de um clipe de cada vez. Quando um clipe posterior do mesmo pattern começa, em qualquer faixa, o clipe anterior não inicia mais notas a partir dali. Clipes de patterns diferentes tocam juntos. Isso vale em projetos novos e em projetos do FL Studio. Um projeto .lynx salvo antes da 0.1.27 continua tocando todos os clipes por inteiro.
-- Um tempo alterado por um controlador MIDI vinculado não redimensiona os clipes de áudio.
+- Um andamento alterado por um controlador MIDI vinculado não redimensiona os clipes de áudio.
 - No Linux, vídeo precisa do FFmpeg.
 
 ## Veja também
@@ -135,3 +149,4 @@ A caixa de arranjo na barra de ferramentas alterna entre arranjos. Um projeto po
 - [Gravação](/wiki/recording/)
 - [Exportação](/wiki/exporting/)
 - [Layouts](/wiki/layouts/)
+- [Modos de stretch e warp](/wiki/stretch-and-warp-modes/)

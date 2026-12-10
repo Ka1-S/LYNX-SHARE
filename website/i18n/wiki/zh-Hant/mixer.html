@@ -1,0 +1,50 @@
+<figure><a class="shot" href="/assets/img/mixer.webp"><img src="/assets/img/mixer.webp" srcset="/assets/img/mixer.webp 1x, /assets/img/mixer@2x.webp 2x" alt="混音器" loading="lazy" width="1920" height="1080"></a></figure>
+<p>每個通道都經過一條混音插入軌播放（混音器音軌，也稱為插入軌）。播放清單音軌不是混音器音軌：它們只放置片段，片段無論放在哪裡，都經過其通道的插入軌播放，所以播放清單音軌 1 不是插入軌 1。每條插入軌都有推桿、聲像、靜音和獨奏、峰值表、最多 25 個效果器插槽（各有一個乾濕程度），以及內建的 EQ。除非你把它們路由到別處，所有插入軌最後都會進入主控。按 <code>F9</code> 顯示或隱藏混音器。</p>
+<p>一個專案最多可以有 500 條插入軌。混音器有一個新增條，用來加入新的插入軌。混音器標題列中的選單可以從八種軌道條版面中選一種，從 <code>緊湊</code> 到 <code>特大</code>。</p>
+<h2 id="put-an-effect-on-a-channel">在通道上加效果器</h2>
+<ol><li>在<a href="/wiki/channel-rack/">通道機架</a>中選取通道並按 <code>Ctrl+L</code>。通道會進入一條空閒的插入軌，那條插入軌會採用通道的名稱和顏色。</li><li>按 <code>F9</code> 顯示混音器，並點擊那條插入軌。</li><li>在效果器面板中，點擊一個空插槽並選擇效果器。</li><li>點擊插槽的名稱，顯示或隱藏效果器的視窗。</li><li>點擊插槽的指示燈來旁通效果器，方便比較。</li></ol>
+<h2 id="send-a-channel-to-an-insert">把通道傳送到插入軌</h2>
+<p>在通道機架中，拖曳通道的路由框（或在上面使用滾輪）來選擇插入軌編號。在路由框上按兩下，就會在混音器中顯示那條插入軌。</p>
+<p>通道機架中的 <code>Ctrl+L</code> 可以同時作用於多個選取的通道。每個通道會各自進入一條空閒的插入軌。</p>
+<p>當混音器取得焦點時，<code>Ctrl+L</code>（<code>將所選通道路由到此軌道</code>）會把所選通道送到所選的插入軌，<code>Ctrl+Shift+L</code>（<code>從此軌道開始依次路由所選通道</code>）則把它們送到從該插入軌開始的連續插入軌。</p>
+<p>若要讓播放清單音軌和插入軌一一對應，播放清單選單中的 <code>將播放清單音軌連結到混音器軌道</code> 會在目前專案中把音軌 1 連結到插入軌 1，音軌 2 連結到插入軌 2，依此類推。指向播放清單音軌的標題，會告訴你它的片段在哪裡被聽到（Settings › LYNX extras 中的 <code>路由提示 (LYNX)</code>）。</p>
+<h2 id="select-and-move-inserts">選取與移動插入軌</h2>
+<ul><li>點擊軌道條即可選取。</li><li><code>Ctrl</code>+點擊，或橫跨軌道條拖曳，可選取一個範圍。<code>Ctrl+Shift</code>+點擊可加入或移除一條。</li><li>橫向拖曳軌道條，或按 <code>Alt+Left</code> 和 <code>Alt+Right</code>，可移動所選的插入軌。</li><li>在軌道條上按右鍵可開啟插入軌選單。<code>F2</code> 為所選的插入軌重新命名並設定顏色。</li><li><code>Del</code>，或插入軌選單中的 <code>Delete</code>，會刪除所選的插入軌。LYNX SHARE 會先詢問。勾選 <code>記住我的選擇</code> 後，下次就不再詢問。</li></ul>
+<p>移動、插入或刪除插入軌時，傳送、側鏈和自動化都會留在原本的插入軌上。</p>
+<p>插入軌選單的 <code>混音器</code> 區段和 <code>選項 › 混音器</code> 還有兩個指令。<code>依 Playlist 排列插入軌</code> 會把連結到播放清單音軌的插入軌移到前面，順序與播放清單相同。開啟 <code>保留指向已刪除插入軌的連結（灰色，LYNX）</code> 後，原本送進已刪除插入軌的傳送會以灰色保留，方便你重新連接。</p>
+<h2 id="pan-law">聲像法則</h2>
+<p>插入軌的聲像旋鈕遵循 FL Studio 的聲像法則。專案會把這個選擇保存在 <code>選項 › 專案設定（速度、拍號）...</code> 的 <code>聲像定律</code> 底下。新專案一開始是 <code>圓形</code>。從 FL Studio 匯入的專案會保留它儲存時使用的法則。</p>
+<div class="tablewrap"><table><thead><tr><th>法則</th><th>中央</th><th>聲像偏向一側時</th></tr></thead><tbody><tr><td><code>圓形</code></td><td>兩側都是 0 dB</td><td>你偏向的那一側升高，在邊緣時達到 +3 dB。另一側下降，在邊緣時無聲</td></tr><tr><td><code>三角形</code></td><td>兩側都是 0 dB</td><td>較響的一側維持在 0 dB，另一側以直線下降到無聲</td></tr></tbody></table></div>
+<p>以下是單聲道聲音偏向右側時的一些數值：</p>
+<div class="tablewrap"><table><thead><tr><th>旋鈕</th><th><code>圓形</code> 左／右</th><th><code>三角形</code> 左／右</th></tr></thead><tbody><tr><td>中央</td><td>0 dB / 0 dB</td><td>0 dB / 0 dB</td></tr><tr><td>右 50 %</td><td>-5.3 dB / +2.3 dB</td><td>-6.0 dB / 0 dB</td></tr><tr><td>右 100 %</td><td>無聲 / +3.0 dB</td><td>無聲 / 0 dB</td></tr></tbody></table></div>
+<p>混音器插入軌和取樣器通道都會使用這個法則。在使用 FL 電平的專案中，它也決定承載外掛的通道的聲像。對這些通道而言，聲像以 1/64 為單位移動，如同 FL Studio。</p>
+<p>LYNX SHARE 只有 FL Studio 的這兩種法則。目前沒有其他法則的清單（-2.5 dB、-4.5 dB、-6 dB），也沒有每軌的聲像模式。如果混音在兩側聽起來比你預期的更響，請試試 <code>三角形</code>。</p>
+<p>有關聲像的入門說明，請參閱<a href="/learn/mixing-basics/">混音基礎</a>。</p>
+<h2 id="mute-and-solo">靜音與獨奏</h2>
+<p>點擊靜音指示燈可將插入軌靜音。按右鍵或 <code>Ctrl</code>+點擊則是獨奏。<code>S</code> 獨奏所選的插入軌，<code>Alt+S</code> 則連同為它們送入訊號的插入軌一起獨奏。</p>
+<p>靜音的插入軌，電平表仍會繼續動。在新專案和匯入的 FL Studio 專案中，它的效果器也會繼續運作，只有它到主控的輸出和它的傳送被切斷。若要讓靜音的插入軌不再處理，請開啟插入軌選單 <code>混音器</code> 區段或 <code>選項 › 混音器</code> 中的 <code>靜音的插入軌不處理（LYNX，節省 CPU；此專案）</code>。這樣它的電平表會停止，取消靜音時它的效果器會從頭開始。</p>
+<h2 id="effects">效果器</h2>
+<p>效果器面板顯示所選插入軌的插槽，一次十列；插槽更多時清單可捲動。清單下方的 <code>+</code> 分頁每點一次新增一個插槽，最多 25 個。</p>
+<ul><li>拖曳插槽，或在上面使用滾輪，可以把它上移或下移。</li><li>在插槽上按右鍵可看它的選項（取代、移動、刪除）。</li><li>插槽選單中的 <code>刪除...</code>，或選單開啟時按 <code>Del</code>，會在刪除外掛之前詢問，與 FL Studio 一樣。勾選 <code>記住我的選擇</code> 後就不再詢問，一般設定中的 <code>管理訊息</code> 可以讓詢問回來。</li><li>插槽選單中的 <code>組合到音訊效果機架</code> 會把效果器放進新的機架，<code>全部組合到音訊效果機架</code> 則對整條鏈這樣做。<code>取消編組</code> 會把單鏈機架的效果器放回插槽。</li><li>面板標頭中的開關可以開啟或關閉這條插入軌的所有效果器。和 FL Studio 一樣，每條軌道條下方圖示列中的插頭圖示也能做到；在它上面按右鍵可開啟該插入軌的效果器編輯器。</li><li>你可以把效果器從<a href="/wiki/browser/">瀏覽器</a>的外掛資料庫拖到插入軌或效果器插槽上。</li><li>若要把效果器複製到另一條插入軌，從插槽選單把 <code>預設另存為...</code> 拖到那條插入軌的軌道條上（複本放進它的第一個空插槽），或拖到效果器面板的某個插槽上（取代原有內容）。複本會保留外掛目前的設定。開啟 <code>將效果槽拖到另一個插入軌以複製 (LYNX)</code> 時（預設開啟），也可以把插槽名稱從面板拖到軌道條上。</li><li>若要複製整條插入軌，從插入軌選單的 <code>檔案</code> 子選單把 <code>混音軌道狀態另存新檔...</code> 拖到另一條軌道條上。那條插入軌會得到相同的效果器、電平、聲像、EQ、名稱和顏色，並保留自己的路由。</li><li>插入軌選單中的 <code>清晰人聲</code> 會在插入軌上放一條現成的人聲清理鏈。</li></ul>
+<h2 id="edison-in-a-slot">插入槽中的 Edison</h2>
+<p>Edison 是音訊編輯器和錄音器，可以放在任何效果插入槽中，每個插入軌可有多個。它的視窗是音訊編輯器，並附有一排錄製控制項。</p>
+<ul><li>插入軌選單中的 <code>開啟音訊編輯器</code>（<code>Ctrl+E</code>）會把 Edison 載入到插入軌的第一個空插入槽並開啟它。<code>開啟音訊編輯器並錄音</code>（<code>Shift+E</code>）會載入它，並預備好在歌曲播放時錄製。</li><li>錄製模式有 <code>目前</code>、<code>有輸入時</code>（預設：它會等到輸入超過閾值）、<code>輸入</code> 和 <code>播放時</code>。<code>附加</code> 會把新的錄音放在已有的音訊之後。最長錄製時間為 <code>無限制</code> 或 1、3、5、10、30 或 60 分鐘：新的插入槽從 30 開始，<code>開啟音訊編輯器並錄音</code> 則設為 5。</li><li><code>同步</code> 會在歌曲播放時，依歌曲的時間播放 Edison 的音訊。</li><li>關閉視窗後，Edison 仍會繼續錄製。</li><li><code>工具 › 巨集 › 移除所有 Edison 實例</code> 會在詢問之後清空專案中的每個 Edison 插入槽。</li><li>FL Studio 專案 (.flp) 中的 Edison 插入槽會連同其音訊一起開啟。</li></ul>
+<h2 id="insert-eq">插入軌 EQ</h2>
+<p>每條插入軌都有自己的 EQ。拖曳頻段可設定它的頻率和電平，用滾輪調整寬度，在頻段上按兩下可把它放回 0 dB。在 EQ 的標題上按右鍵可旁通它。如果你想要沒有內建 EQ 的混音器，可以把新專案設定成以乾淨的混音器開始。</p>
+<h2 id="routing-sends-and-sidechain">路由、傳送與側鏈</h2>
+<figure><a class="shot" href="/assets/img/wiki/mixer-sends.webp"><img src="/assets/img/wiki/mixer-sends.webp" srcset="/assets/img/wiki/mixer-sends.webp 1x, /assets/img/wiki/mixer-sends@2x.webp 2x" alt="混音器，選取了 Kick 插入軌，它的傳送以導線畫在軌道條下方，效果器面板在右側" loading="lazy" width="1600" height="900"></a></figure>
+<p>選取你想要路由的插入軌。這時每個其他軌道條都會有一個路由開關：</p>
+<ul><li>點擊另一個軌道條上的開關，把所選的插入軌傳送到那裡。啟用後再拖曳可設定傳送電平。</li><li><code>Ctrl</code>+點擊只路由到那一條插入軌。</li><li><code>Shift</code>+點擊建立側鏈傳送。<code>Ctrl+Shift</code>+點擊則建立僅側鏈的傳送。</li><li>按右鍵會以選單開啟同樣的選項。</li><li>若要使用推桿前傳送，請在路由開關或傳送的電平旋鈕上按右鍵，並勾選 <code>推桿前傳送（不受此軌道推桿影響）</code>。該傳送會標示為 <code>PRE</code>。</li></ul>
+<p>帶有側邊輸入的效果器，例如壓縮器，有一個 <code>側鏈來源</code> 選擇器，列出可以聆聽的插入軌。選了之後會自動為你建立路由。</p>
+<h2 id="groups-and-vca-faders">群組與 VCA 推桿</h2>
+<p>混音器群組可用它的箭頭收合（或按住 <code>Alt</code> 點擊收合所有群組）。VCA 推桿會移動其成員插入軌的電平，而成員仍保有各自的推桿。從插入軌選單建立：在 Group 下選擇 <code>VCA › 以所選新增 VCA</code>。</p>
+<h2 id="recording">錄音</h2>
+<p>每條插入軌都有一個預備錄音按鈕：軌道條下方圖示列中的圓點，以及效果器面板輸入框旁邊的按鈕。插入軌處於預備狀態時，按下錄製和播放，就會把它的音訊輸入錄進一個播放清單片段。沒有輸入的預備插入軌會錄下路由到它的音訊，錄製位置在輸入框的選單中選擇（預設 <code>EQ 後</code>），因此可以一邊監聽一邊把插入軌並軌。<code>Shift+R</code> 一步完成預備所選的插入軌並開始錄製。請參閱<a href="/wiki/recording/">錄音</a>。</p>
+<p>當你為一個同時錄製其他音訊的插入軌選擇外部輸入時，LYNX SHARE 會詢問是否改為 <code>僅外部輸入</code>，讓錄音只包含該輸入。插入軌選單中的 <code>混音器 › 磁碟錄音 › 依音訊延遲對齊錄音</code> 預設為開啟。關閉後，錄好的片段完全不做延遲補償。</p>
+<h2 id="keys">按鍵</h2>
+<p><code>Ctrl+L</code> 和 <code>Ctrl+Shift+L</code> 只有在混音器取得焦點時才有這樣的作用。</p>
+<div class="tablewrap"><table><thead><tr><th>指令</th><th>按鍵</th><th>作用</th></tr></thead><tbody><tr><td>連結通道</td><td><code>Ctrl+L</code></td><td>把所選通道連結到所選的插入軌</td></tr><tr><td>連結到連續的插入軌</td><td><code>Ctrl+Shift+L</code></td><td>把所選通道連結到從所選插入軌開始的各條插入軌</td></tr><tr><td>移動插入軌</td><td><code>Alt+Left</code> / <code>Alt+Right</code></td><td>移動所選的插入軌</td></tr><tr><td>重新命名並設定顏色</td><td><code>F2</code></td><td>為所選的插入軌重新命名並設定顏色</td></tr><tr><td>獨奏</td><td><code>S</code></td><td>獨奏所選的插入軌</td></tr><tr><td>連同來源獨奏</td><td><code>Alt+S</code></td><td>獨奏所選的插入軌以及為它們送入訊號的插入軌</td></tr><tr><td>刪除插入軌</td><td><code>Del</code></td><td>在詢問後刪除所選的插入軌</td></tr><tr><td>預備並錄製</td><td><code>Shift+R</code></td><td>預備所選的插入軌並開始錄製</td></tr><tr><td>開啟音訊編輯器</td><td><code>Ctrl+E</code></td><td>把 Edison 載入到插入軌的第一個空插入槽並開啟它</td></tr><tr><td>開啟音訊編輯器並錄音</td><td><code>Shift+E</code></td><td>相同，並預備好在歌曲播放時錄製</td></tr></tbody></table></div>
+<h2 id="good-to-know">須知</h2>
+<ul><li><code>選項 › 混音器</code> 中的 <code>在 Master 旁顯示響度表（LYNX）</code> 會顯示主控輸出的短期與整合響度（LUFS）和真峰值，並有 <code>重設</code> 按鈕。</li><li><code>同時補償推桿和路由自動化 (LYNX)</code>（在插入軌選單的 <code>外掛延遲補償</code> 底下）在新專案中預設開啟。這是整個專案的設定。當有帶延遲的外掛時，它會把推桿、聲像、傳送和 VCA 推桿的自動化延後到與其作用的音訊同樣晚的位置播放。FL Studio 只延後外掛旋鈕的自動化，所以同一個專案在那裡聽起來略有不同。來自 FL Studio 的專案和較早的專案中它保持關閉，<code>與 FL 相同</code> 不會改變它。</li><li>有多個輸出的樂器外掛，可以讓每個輸出在自己的插入軌上播放。請參閱<a href="/wiki/plugins/">第三方外掛</a>。</li><li><code>Ctrl+L</code> 在通道機架和混音器中作用不同。在機架中它選用空閒的插入軌。在混音器中它使用所選的插入軌。</li><li>路由開關出現在其他軌道條上，不在所選的那一條上。</li><li>上限是每個專案 500 條插入軌，每條插入軌最多 25 個效果器插槽（FL Studio 預設為 10 個）。<code>.flp</code> 和 <code>.flm</code> 檔案保存 FL 的 10 個插槽，所以 <code>.flp</code> 匯出會把第 10 個之後的效果器列為已捨棄。</li><li><code>選項 › 一般設定</code> 中的 <code>新混音器軌道的效果槽位數</code> 決定你新增的插入軌有多少個插槽（1 到 25，預設 10）。</li><li>Edison 的錄音以 WAV 檔案保存在專案的資料夾中，而不是在專案檔內。</li><li>片段網格下方的 Session 混音器只屬於片段啟動版面。它顯示的插入軌與這個混音器相同。請參閱<a href="/wiki/layouts/">版面</a>。</li></ul>
+<h2 id="related">相關內容</h2>
+<ul><li><a href="/wiki/channel-rack/">通道機架</a></li><li><a href="/wiki/recording/">錄音</a></li><li><a href="/wiki/automation/">自動化</a></li><li><a href="/wiki/plugins/">第三方外掛</a></li><li><a href="/instruments-and-effects/">樂器與效果器</a></li><li><a href="/wiki/loudness-meters/">響度表</a></li><li><a href="/wiki/hardware-outputs/">傳送到外部設備</a></li></ul>

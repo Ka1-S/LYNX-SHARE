@@ -1,7 +1,8 @@
 ---
-source: 07de9be03b
+source: ceb759800e
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-![Jendela Rekaman menanyakan apa yang direkam: audio, not dan otomasi, semuanya, atau audio ke editor audio](/assets/img/wiki/record-dialog.webp)
+![Jendela Recording menanyakan apa yang direkam: audio, not dan otomasi, semuanya, atau audio ke editor audio](/assets/img/wiki/record-dialog.webp)
 
 Tombol rekam di transport, atau tombol `R`, menyalakan perekaman. Pada pertama kali, sebuah jendela menanyakan apa yang ingin kamu rekam. Audio masuk ke [Playlist](/wiki/playlist/) sebagai clip audio. Not masuk ke pattern saat ini. Kontrol yang kamu gerakkan menjadi otomasi.
 
@@ -12,7 +13,7 @@ Tombol rekam di transport, atau tombol `R`, menyalakan perekaman. Pada pertama k
 3. Klik kotak input di atas slot efek insert dan pilih sebuah input. Pasangan stereo muncul lebih dulu, channel tunggal ditandai `(mono)`.
 4. Klik tombol siaga rekam di sebelah kotak input, atau titik di baris ikon di bawah strip insert.
 5. Tekan `R` dan pilih `Audio, ke Playlist sebagai clip audio`.
-6. Tekan play kalau pemutaran tidak mulai sendiri, lalu tampillah.
+6. Tekan play kalau pemutaran tidak mulai sendiri, lalu mainkan.
 7. Tekan stop. Take-nya menjadi clip audio di Playlist.
 
 `Shift+R` melakukan langkah 4 sampai 6 dengan satu tombol: menyiagakan insert terpilih, merekam hanya audio, dan memulai pemutaran. Tekan lagi untuk berhenti.
@@ -28,9 +29,9 @@ Saat kamu memilih input untuk insert yang merekam lebih dari input itu (channel 
 | Perintah | Fungsinya |
 |---|---|
 | `Ke editor/perekam audio Edison` | Menaruh Edison di insert, diatur untuk merekam saat pemutaran dimulai, dan memulai pemutaran. Lihat [Mixer](/wiki/mixer/) |
-| `Ke playlist sebagai klip audio` | Beralih ke mode Song, meng-arm insert, menanyakan inputnya jika belum ada, dan memulai perekaman dan pemutaran. Insert yang sudah di-arm merekam apa adanya |
+| `Ke playlist sebagai klip audio` | Beralih ke mode Song, menyiagakan insert, menanyakan inputnya jika belum ada, dan memulai perekaman dan pemutaran. Insert yang sudah disiagakan merekam apa adanya |
 
-## Yang ditawarkan jendela Rekaman
+## Yang ditawarkan jendela Recording
 
 | Pilihan | Fungsinya |
 |---|---|
@@ -48,9 +49,9 @@ Centang `Jangan tanya lagi` untuk mempertahankan pilihanmu. Setelah itu, klik ka
 | Pengaturan | Fungsinya |
 |---|---|
 | `Sumber input audio` | Input perangkat yang diputar dan direkam insert ini, atau `(tidak ada)` |
-| `Rekam` | Tempat take diambil: `Hanya input eksternal`, `Input eksternal dan mixer`, `Setelah efek`, `Setelah EQ`, `Setelah level dan panning`, atau `Setelah track` |
+| `Rekam` | Tempat take diambil: `Hanya input eksternal`, `Input eksternal dan mixer`, `Setelah efek`, `Setelah EQ`, `Setelah level dan panning` atau `Setelah track` |
 | `Rekam juga input kering sebagai take kedua (LYNX)` | Menyimpan input yang belum diproses di samping take yang sudah diproses |
-| `Monitor input eksternal` | `Mati`, `Saat disiagakan`, `Otomatis (saat disiagakan, tidak saat memutar)`, atau `Aktif` |
+| `Monitor input eksternal` | `Mati`, `Saat disiagakan`, `Otomatis (saat disiagakan, tidak saat memutar)` atau `Aktif` |
 | `Aman rekam (tidak bisa disiagakan)` | Melindungi insert agar tidak tersiagakan secara tidak sengaja |
 
 ## Merekam not
@@ -59,8 +60,8 @@ Not berasal dari keyboard MIDI, keyboard ketik (`Ctrl+T`) atau keyboard sentuh, 
 
 - `Campur not rekaman` (`Ctrl+B`) menentukan antara overdub dan replace. Aktif, not baru bergabung dengan not pattern. Mati, not lama pada channel yang direkam dihapus.
 - `Kuantisasi not rekaman ke snap global` ada di opsi rekaman.
-- `Input per langkah` (`Ctrl+E`) bekerja saat berhenti: setiap not yang kamu mainkan masuk ke pattern, satu langkah snap demi satu.
-- `Tangkap MIDI` (`Ctrl+Shift+Alt+R`) memasukkan not yang baru saja kamu mainkan ke pattern, walaupun perekaman sedang mati.
+- `Input per langkah` (`Ctrl+E`) bekerja saat berhenti: setiap not yang kamu mainkan masuk ke pattern, satu langkah snap demi satu. Lihat [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Tangkap MIDI` (`Ctrl+Shift+Alt+R`) memasukkan not yang baru saja kamu mainkan ke pattern, walaupun perekaman sedang mati. Lihat [Menangkap apa yang baru kamu mainkan](#capture-what-you-just-played).
 - Pedal sustain (CC 64) dan pedal sostenuto (CC 66) menahan not yang kamu mainkan, dan not yang direkam bertahan sampai pedal dilepas. Channel Layer meneruskan pedal ke channel-channelnya. Dengan `Pedal kaki mengatur akhir nada` dimatikan di `Opsi › Pengaturan MIDI...`, pedal diteruskan ke plugin sebagai kontroler.
 - Di mode Song, not yang direkam ke clip pattern yang lebih panjang daripada patternnya tetap berada di tempat kamu memainkannya, dan pattern bertambah panjang. Take tidak dilipat kembali ke atas bar pertama pattern. Dengan `Klip pattern yang diregangkan mengulang pattern-nya (LYNX)` menyala, hanya not yang dimainkan di atas bar yang sudah berisi not yang masuk ke loop.
 
@@ -77,22 +78,22 @@ Opsinya ada di `Opsi › Rekaman` dan di menu klik kanan tombol rekam.
 | `Tunggu not pertama untuk mulai` | `Ctrl+I` | Rekaman menunggu sampai kamu bermain |
 | `Rekam berulang` | tidak ada | Rekaman berulang, bukan berjalan terus |
 | `Audio: punch in/out di region loop` | tidak ada | Memutar melewati region loop dan hanya menyimpan audio di dalamnya |
-| `Audio: pre-roll` dan `post-roll` | tidak ada | Mati, 1, 2, atau 4 bar diputar sebelum punch-in dan sesudah punch-out |
+| `Audio: pre-roll` dan `post-roll` | tidak ada | Off, 1, 2, atau 4 bar diputar sebelum punch-in dan sesudah punch-out |
 | `Rekam memulai pemutaran` | tidak ada | Menyalakan perekaman juga menekan play |
 | `Batalkan siaga insert saat rekaman berhenti` | tidak ada | Insert yang disiagakan dilepas setelah setiap take |
 
-`Latensi rendah saat merekam` ada di menu klik kanan tombol rekam dan di menu insert Mixer di bawah `Perekaman ke disk`. Secara bawaan mati. Selama insert yang punya input sedang di-arm, atau monitoring-nya `Aktif`, efek yang menambah latensi di jalurnya menuju Master dilewati. Ini hanya mengubah apa yang kamu dengar: insert tetap memakai semua efeknya saat take diambil setelah efek-efek itu, misalnya dengan `Setelah efek`. Efeknya kembali saat insert di-disarm.
+`Latensi rendah saat merekam` ada di menu klik kanan tombol rekam dan di menu insert Mixer di bawah `Perekaman ke disk`. Secara bawaan mati. Selama insert yang punya input sedang disiagakan, atau monitoring-nya `Aktif`, efek yang menambah latensi di jalurnya menuju Master dilewati. Ini hanya mengubah apa yang kamu dengar: insert tetap memakai semua efeknya saat take diambil setelah efek-efek itu, misalnya dengan `Setelah efek`. Efeknya kembali saat insert dilepas dari siaga.
 
 `Selaraskan rekaman dengan latensi audio` (FL Studio: Latency compensation) ada di menu `Perekaman ke disk` yang sama dan menyala secara bawaan, seperti di FL Studio. Ia menggeser tiap take mundur sebesar round trip perangkat audio, nilai `Penyesuaian halus (sample)` pada pengaturan audio, dan kompensasi delay plugin. Matikan untuk mempertahankan take di tempat ia direkam.
 
-`Alat › Batalkan perekaman` membuang apa yang ditulis putaran rekaman saat ini (not, otomasi, dan take audionya) dan mematikan perekaman. Pemutaran terus berjalan dan insert yang di-arm tetap di-arm.
+`Alat › Batalkan perekaman` membuang apa yang ditulis putaran rekaman saat ini (not, otomasi, dan take audionya) dan mematikan perekaman. Pemutaran terus berjalan dan insert yang disiagakan tetap siaga.
 
 ## Merekam ke slot clip
 
-Dalam [alur kerja Clip-launch](/wiki/layouts/), take bisa masuk ke grid clip, bukan ke Playlist, seperti di Ableton Live.
+Dalam [Clip-launch layout](/wiki/layouts/), take bisa masuk ke grid clip, bukan ke Playlist, seperti di Ableton Live.
 
-- Arm sebuah track dengan tombol arm-nya di mixer Session. Slot kosongnya lalu menampilkan tombol rekam bulat sebagai ganti kotak stop. Klik salah satu untuk merekam ke slot itu.
-- `Rekaman Sesi`, di bawah grid, merekam track yang di-arm ke scene terpilih. Selama clip mereka diputar, not baru ditambahkan ke dalamnya (overdub).
+- Siagakan sebuah track dengan tombol siaganya di mixer Session. Slot kosongnya lalu menampilkan tombol rekam bulat sebagai ganti kotak stop. Klik salah satu untuk merekam ke slot itu.
+- `Rekaman Sesi`, di bawah grid, merekam track yang disiagakan ke scene terpilih. Selama clip mereka diputar, not baru ditambahkan ke dalamnya (overdub).
 - `Durasi rekaman tetap`, di menu slot kosong, mengakhiri rekaman ke slot setelah 1 bar atau lebih, dan clip terus diputar. `Mati` merekam sampai kamu berhenti.
 
 ## Rekam loop dan take
@@ -100,6 +101,152 @@ Dalam [alur kerja Clip-launch](/wiki/layouts/), take bisa masuk ke grid clip, bu
 Dengan `Rekam berulang` aktif, perekaman berulang di region loop dalam mode Song, atau di pattern dalam mode Pattern. Saat mati, perekaman terus berjalan lurus.
 
 Setiap putaran rekam loop audio mendarat di track Playlist kosong berikutnya, dan track-track itu membentuk sebuah grup. `Campur not rekaman` menentukan apa yang diputar setelah kamu berhenti: mati me-mute setiap putaran, aktif memutar semuanya. Klik kanan sebuah track dalam grup dan pilih `Buat comp dari take ini` untuk menyusun satu take dari putaran-putaran itu. `Setelah rekam loop, hanya putaran terakhir yang diputar` di opsi rekaman kembali ke satu track.
+
+## Klik dan hitungan awal
+
+### Metronom
+
+Tombol metronom di toolbar (atau `Ctrl+M`) berbunyi klik di setiap ketukan selama lagu diputar. Ketukan pertama setiap bar berbunyi dua semiton lebih tinggi.
+
+Klik kanan tombolnya untuk memilih suara: `Hi-hat`, `Tik`, `Bip`, `Cowbell` atau `Pulse`. Jika FL Studio terpasang, sample klik miliknya yang dipakai; jika tidak, LYNX SHARE memainkan suara dengan panjang dan level yang sama. Volumenya ada di `Opsi › Volume metronom`. Klik tidak pernah ikut dalam ekspor atau bounce.
+
+Untuk mengirim klik hanya ke headphone, atau lewat insert lain, buka `Opsi › Pengaturan audio...` dan atur `Trek metronom` di bagian Mixer. `---` berarti Master.
+
+Di Clip-launch layout, menu yang sama juga punya `Aktif hanya saat merekam`.
+
+Belum ada aksen per ketukan dan belum ada subdivisi.
+
+### Hitungan awal
+
+Hitungan awal (count-in) memberimu beberapa bar klik sebelum rekaman dimulai, supaya kamu bisa merasakan tempo.
+
+1. Klik tombol count-in, atau klik kanan padanya, dan pilih `1 bar`, `2 bar` atau `4 bar` (atau `Mati`). `Ctrl+P` beralih antara off dan panjang yang terakhir kamu pilih.
+2. Tekan Record, lalu Play.
+3. Klik berbunyi selama count-in walaupun metronom mati, lalu rekaman dimulai tepat di bar berikutnya. Count-in 1 bar pada 120 BPM dalam 4/4 adalah empat klik dan 2 detik.
+
+Panjang count-in tepat sampai ke sample, dan take ditempatkan dengan tepat, jadi audio yang direkam duduk pas di grid.
+
+### Pengait count-in: bermain sedikit lebih awal
+
+Kamu sering mulai sedikit terlalu cepat. Dengan pengait menyala, not yang dimainkan sesaat sebelum ketukan satu dipindahkan ke ketukan satu, bukan mendarat sebelum awal lagu. Not yang dimainkan selama count-in tidak dibuang.
+
+Klik kanan tombol rekam dan buka `Not yang dimainkan tepat sebelum awal ditaruh di awal`:
+
+| Pilihan | Not sampai sependek ini sebelum awal dipindahkan ke awal |
+|---|---|
+| `Mati (pertahankan waktu aslinya)` | tidak ada yang dipindahkan |
+| `Not 1/32` | satu not 1/32 |
+| `Not 1/16` | satu not 1/16 (bawaan) |
+| `Not 1/8` | satu not 1/8 |
+| `Not 1/4` | satu not seperempat |
+
+Not yang lebih awal tetap di tempat sebenarnya. Dalam mode Song, not yang dimainkan sebelum awal lagu dibuang. Dalam mode Pattern, not yang lebih awal mengambil tempatnya di loop pattern, seolah pattern sudah diputar sebelumnya. Not yang kamu tahan melewati awal berakhir di akhir loop. Pengait ini hanya berlaku untuk not, bukan audio.
+
+## Mendengar diri sendiri saat merekam
+
+Monitoring berarti mendengar input (mikrofon atau gitarmu) lewat speaker atau headphone selagi kamu bermain. Pakai headphone, kalau tidak mikrofon akan menangkap suara speaker.
+
+### Pilih kapan kamu mendengarnya
+
+Setiap insert mixer punya pengaturan monitor. Klik kanan kotak input insert di [Mixer](/wiki/mixer/) dan lihat di bawah `Monitor input eksternal`:
+
+| Mode | Kamu mendengar input |
+|---|---|
+| `Mati` | tidak pernah |
+| `Saat disiagakan` | selama insert disiagakan. Ini bawaan untuk insert baru |
+| `Otomatis (saat disiagakan, tidak saat memutar)` | saat insert disiagakan dan kamu sedang merekam atau berhenti, tetapi tidak saat lagu diputar tanpa merekam |
+| `Aktif` | selalu |
+
+Perintah `Monitor input aktif/nonaktif (trek mixer terpilih)` mengalihkan insert terpilih antara `Aktif` dan mode sebelumnya. Perintah ini tidak punya tombol secara bawaan; tetapkan satu di [Shortcuts](/wiki/shortcuts/) atau jalankan dari command palette. Sebuah hint memberi tahu mode barunya. Proyek yang disimpan sebelum `Saat disiagakan` menjadi bawaan tetap memakai pengaturan `Otomatis`-nya.
+
+Jika Master punya input dan sebuah insert dengan channel yang sama juga punya, kamu akan mendengar input itu dua kali. LYNX SHARE memperingatkanmu saat kamu mengaturnya begitu.
+
+### Jaga delay tetap kecil
+
+Yang kamu dengar adalah input setelah melewati efek-efek insert. Efek yang butuh waktu untuk bekerja (beberapa compressor, EQ linear-phase, plugin yang melihat ke depan) menambah delay. Bernyanyi dengan delay itu sulit.
+
+Nyalakan `Latensi rendah saat merekam (melewati efek yang menambah latensi pada insert yang siap rekam atau dimonitor)`. Ada di menu klik kanan tombol rekam dan di menu insert Mixer di bawah `Perekaman ke disk`. Secara bawaan mati. Selama menyala:
+
+- Insert yang disiagakan, atau yang monitoring-nya `Aktif`, melewati efek yang menambah latensi, jadi kamu mendengar inputmu hampir tanpa delay.
+- Efek yang dilewati menampilkan lampu kuning. Arahkan kursor ke sana dan hint menyebutkan berapa milidetik yang ia tambahkan.
+- Efeknya kembali saat kamu melepas siaga insert.
+
+Ini mengubah apa yang kamu dengar, bukan apa yang direkam. Jika take diambil setelah efek (misalnya `Setelah efek`), take tetap memuat efek itu.
+
+Kecilkan juga ukuran buffer di `Opsi › Pengaturan audio...` sejauh komputermu sanggup; lihat [Pengaturan audio](/wiki/audio-setup/). Saklar latensi rendah LYNX SHARE adalah satu saklar global, bukan flag per track seperti di FL Studio.
+
+## Punch dan rekam loop
+
+### Punch in dan out: memperbaiki satu frasa
+
+Punching memungkinkanmu mengganti satu bagian take tanpa menyentuh sisanya. Putar lagu, dan hanya audio di dalam sebuah region yang disimpan.
+
+1. Atur region loop di [Playlist](/wiki/playlist/) di atas bagian yang mau diulang.
+2. Di menu klik kanan tombol rekam, nyalakan `Audio: punch in/out di region loop (diputar melewatinya, hanya region yang disimpan)`. Tombol punch di toolbar melakukan hal yang sama.
+3. Opsional: atur `Audio: pre-roll (diputar sebelum punch-in atau posisi awal)` dan `Audio: post-roll (diputar setelah punch-out, lalu berhenti)` ke Off, 1, 2 atau 4 bar. Pre-roll membuatmu bisa mendengar musiknya sebelum kamu masuk.
+4. Siagakan sebuah insert, lalu tekan Record dan Play.
+
+Lagu diputar sampai region. Clip audio yang kamu dapat persis sebesar region, tidak lebih satu sample pun, dan perekaman berhenti sendiri setelah post-roll.
+
+Titik punch adalah ujung-ujung region loop; belum ada marker punch terpisah.
+
+Punch dan rekam loop bekerja bersama: punch region loop dan nyalakan `Rekam berulang` untuk mendapat beberapa kesempatan pada satu frasa; lihat [Rekam loop dan take](#loop-recording-and-takes). Saklar `Hitungan awal` juga berlaku; lihat [Klik dan hitungan awal](#click-and-count-in).
+
+## Menangkap apa yang baru kamu mainkan
+
+Kamu iseng bermain keyboard, memainkan sesuatu yang bagus, dan sadar perekaman sedang mati. `Tangkap MIDI` mengembalikannya. LYNX SHARE menyimpan not yang kamu mainkan, jadi tidak hilang.
+
+Jalankan dari entri `Tangkap MIDI: not yang baru dimainkan tanpa merekam ke pattern` di menu klik kanan tombol rekam, atau tekan `Ctrl+Shift+Alt+R`. Ini bekerja dengan keyboard MIDI, keyboard ketik, dan keyboard sentuh.
+
+### Ke mana not pergi
+
+| Layout | Not masuk ke |
+|---|---|
+| Mode Pattern dan Song | pattern saat ini, di tempat kamu memainkannya |
+| [Clip-launch layout](/wiki/layouts/) dengan grid clip terlihat | track yang disiagakan (atau track terpilih di grid jika tidak ada yang disiagakan). Jika track itu memutar sebuah clip, not ditambahkan ke clip itu. Jika tidak, clip baru dimulai di slot scene terpilih dan langsung diluncurkan |
+
+Sebuah hint menyebutkan berapa not yang tertangkap, atau `nothing to capture (play some notes first, without recording)`. Satu kali `Ctrl+Z` membatalkan seluruh tangkapan.
+
+### Tempo di grid clip
+
+Jika transport berhenti saat kamu menangkap di grid clip, LYNX SHARE membaca tempo dari frasa yang kamu mainkan, seperti Ableton Live. Ia butuh setidaknya tiga not; kalau kurang, tempo proyek tetap. Dalam mode Pattern dan Song tempo tidak pernah diubah.
+
+### Baik diketahui
+
+- `Tangkap otomasi` (di menu yang sama) melakukan hal yang sama untuk gerakan knob dan fader yang baru saja kamu buat: gerakan itu menjadi otomasi.
+
+## Comp take terbaik
+
+Comping berarti menyusun satu performa bagus dari beberapa take. Nyanyikan satu bait empat kali, lalu simpan baris terbaik dari tiap putaran. LYNX SHARE melakukannya dengan take lane, dan hasilnya adalah track audio biasa.
+
+### Taruh take di lane
+
+Rekam dengan `Rekam berulang` menyala (lihat [Rekam loop dan take](#loop-recording-and-takes)). Setiap putaran mendarat di track Playlist-nya sendiri, dan track-track itu membentuk sebuah grup. Klik kanan salah satunya dan pilih `Buat comp dari take ini`.
+
+Sebuah track comp baru muncul di atas grup. Awalnya ia memutar putaran terakhir. Track-track grup menjadi take lane, bernama seperti `Vocal (take 1)`, `Vocal (take 2)`, dan di-mute: hanya track comp yang diputar. Perintahnya abu-abu kalau grup tidak punya audio atau sudah punya comp.
+
+### Pilih potongan: dua cara
+
+Pakai yang terasa lebih nyaman. Keduanya melakukan hal yang sama.
+
+- **Swipe.** Seret melintasi badan clip pada take lane, di atas bagian yang kamu suka. Rentangnya ditampilkan selagi kamu menyeret, dan masuk ke track comp saat kamu melepas. Tahan `Alt` untuk menyeret tanpa snap. Tepi clip dan `Ctrl` tetap berfungsi seperti biasa (ubah ukuran, salin).
+- **Pilih, lalu kirim.** Buat seleksi waktu di Playlist, klik kanan take lane dan pilih `Kirim pilihan waktu ke comp`. Waktu yang dipilih masuk ke comp, clip lane mana pun yang kamu klik.
+
+Men-swipe bagian lane yang take-nya tidak punya clip audio akan mengosongkan comp di situ. Setiap swipe adalah satu langkah undo, jadi `Ctrl+Z` membatalkan pilihan yang salah.
+
+### Sambungan tanpa klik
+
+Di tempat comp berpindah dari satu take ke take lain, kedua potongan tumpang tindih 5 ms dengan crossfade equal-power (kedua gain mengikuti sinus dan kosinus), jadi tidak ada bunyi klik. Jika sebuah take tidak punya audio setelah titik pindah, fade dipendekkan agar muat.
+
+### Dengarkan satu take
+
+Setiap take lane punya tombol audisi kecil di kiri baris track-nya. Klik dan lane itu diputar menggantikan comp. Klik lagi untuk kembali. Hanya satu lane yang diaudisi sekali waktu, dan tidak ada yang tersimpan karenanya.
+
+### Selesai
+
+Kalau sudah puas, klik kanan sebuah track grup dan pilih `Ratakan comp (menyimpan yang diputar, menghapus lajur take)`. Track comp mempertahankan clip-nya dan lane-nya hilang. Sebelum itu kamu masih bisa berubah pikiran.
+
+Potongan comp adalah clip audio biasa, jadi tersimpan di `.lynx` dan `.flp` seperti clip lain. Menulis take lane kembali ke `.als` belum dikerjakan, jadi set yang diekspor hanya memuat comp sebagai clip.
 
 ## Tempat rekaman disimpan
 
@@ -123,3 +270,5 @@ Setiap putaran rekam loop audio mendarat di track Playlist kosong berikutnya, da
 - [Otomasi](/wiki/automation/)
 - [Controller MIDI](/wiki/midi-controllers/)
 - [Pemecahan masalah](/wiki/troubleshooting/)
+- [Memainkan synth hardware](/wiki/hardware-synth/)
+- [Tips performa](/wiki/performance-tips/)

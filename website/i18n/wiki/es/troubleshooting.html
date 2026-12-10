@@ -1,0 +1,74 @@
+<p>Cada título de abajo es un problema. Si el tuyo no está, infórmalo como se describe al final.</p>
+<h2 id="starting-the-program">Al iniciar el programa</h2>
+<h3 id="windows-smartscreen-warns-on-first-launch">Windows: SmartScreen avisa en el primer arranque</h3>
+<p>El ejecutable aún no está firmado, así que SmartScreen puede mostrar un aviso la primera vez que lo ejecutas.</p>
+<ol><li>Haz clic en <code>More info</code>.</li><li>Haz clic en <code>Run anyway</code>.</li></ol>
+<p>El instalador no necesita derechos de administrador.</p>
+<h3 id="macos-cannot-be-opened">macOS: &quot;no se puede abrir&quot;</h3>
+<p>Apple no ha notarizado la app y no tiene firma de Developer ID, así que el primer arranque necesita un paso extra.</p>
+<ol><li>Arrastra LYNX SHARE a <code>Applications</code>.</li><li>Haz clic derecho (Control-clic) y elige <code>Abrir</code>.</li><li>Haz clic en <code>Abrir</code> otra vez.</li></ol>
+<p>En macOS 15 Sequoia o más reciente, intenta abrirla una vez, ve a <code>System Settings › Privacy &amp; Security</code> y haz clic en <code>Open Anyway</code>. O, en el Terminal:</p>
+<pre><code>xattr -dr com.apple.quarantine /Applications/LYNX.app</code></pre>
+<p>macOS pide acceso al micrófono la primera vez que grabas.</p>
+<h3 id="linux-the-appimage-does-not-start">Linux: el AppImage no arranca</h3>
+<p>LYNX SHARE necesita un sistema x86_64 con glibc 2.35 o más reciente (Ubuntu 22.04, Debian 12, Fedora 36, Arch o Manjaro actuales) y X11 o XWayland.</p>
+<ol><li>Haz el archivo ejecutable y lánzalo, con los dos comandos de abajo.</li><li>Si sigue sin arrancar, instala libfuse2. El paquete es <code>libfuse2</code> en Ubuntu 22.04, <code>libfuse2t64</code> en Ubuntu 24.04, <code>fuse2</code> en Arch y <code>fuse-libs</code> en Fedora.</li><li>Si prefieres no instalarlo, descarga en su lugar el <code>.tar.gz</code>, extráelo y ejecuta <code>./install.sh</code>.</li></ol>
+<pre><code>chmod +x LYNX-*.AppImage
+./LYNX-*.AppImage</code></pre>
+<p><code>./install.sh</code> instala LYNX SHARE para tu usuario en <code>~/.local</code> con una entrada de menú. <code>./install.sh --uninstall</code> lo quita.</p>
+<h3 id="lynx-share-does-not-finish-starting">LYNX SHARE no termina de arrancar</h3>
+<p>Si un arranque termina antes de que la ventana esté lista (un fallo, un cuelgue, o el sistema cerró el programa), el siguiente arranque es un <strong>arranque seguro</strong>. LYNX SHARE lo hace por sí mismo. No tienes que hacer nada, y el arranque posterior al arranque seguro es normal.</p>
+<p>Un arranque seguro se salta lo que un arranque lee de la última sesión y de tus plugins:</p>
+<ul><li>el proyecto de inicio: se abre en su lugar un proyecto predeterminado vacío. Un archivo que diste en la línea de comandos se abre sin sus plugins de terceros;</li><li>la página de inicio;</li><li>la posición y el tamaño guardados de la ventana principal, y la disposición de los paneles. Ambos archivos se conservan, renombrados a <code>main-window (before safe start).txt</code> y <code>workspace (before safe start).txt</code> en la <a href="/wiki/install/">carpeta de configuración</a>, y no se leen;</li><li>el escaneo de plugins al iniciar, y la carga de plugins LV2 dentro del programa.</li></ul>
+<p>Un aviso llamado <code>Inicio seguro</code> lo indica. Tus proyectos y demás ajustes no se tocan.</p>
+<p>Si quieres un arranque seguro a propósito, por ejemplo para averiguar qué plugin impide un arranque, ejecuta:</p>
+<pre><code>LYNX.exe --safe-mode</code></pre>
+<p>La opción es la misma en todos los sistemas. Consulta <a href="/wiki/command-line/">Línea de comandos</a>.</p>
+<h3 id="the-safe-start-does-not-finish-either">El arranque seguro tampoco termina</h3>
+<p>Si un arranque seguro también se detiene antes de tiempo, el siguiente es un <strong>arranque limpio</strong>. LYNX SHARE mueve los archivos de configuración a una carpeta llamada <code>Settings before the clean start &lt;date&gt;</code> dentro de la carpeta de configuración, y arranca como en un ordenador nuevo. No se borra nada. Tu idioma, la configuración inicial terminada, el historial de fallos, tus copias de seguridad y tus proyectos se quedan donde estaban.</p>
+<p>El mensaje dice que los dos últimos arranques no terminaron. Para encontrar el archivo que lo causó, copia archivos de vuelta desde la carpeta nueva de uno en uno e inicia LYNX SHARE tras cada uno. Si un arranque limpio sigue sin funcionar, <a href="#report-a-problem">infórmalo</a> y adjunta los archivos del fallo.</p>
+<h3 id="a-project-that-keeps-lynx-share-from-opening">Un proyecto que impide abrir LYNX SHARE</h3>
+<p>Si es un proyecto concreto el que falla, usa <code>Archivo › Abrir sin plugins de terceros...</code>. Cada plugin conserva sus ajustes. Consulta <a href="/wiki/plugins/">Plugins</a>.</p>
+<h2 id="sound">Sonido</h2>
+<h3 id="no-sound-or-the-wrong-audio-device">No hay sonido, o el dispositivo de audio es el equivocado</h3>
+<ol><li>Abre <code>Opciones › Configuración de audio...</code>.</li><li>Elige un driver.</li><li>Elige un dispositivo de salida.</li></ol>
+<div class="tablewrap"><table><thead><tr><th>Sistema</th><th>Drivers</th></tr></thead><tbody><tr><td>Windows</td><td>Windows Audio (WASAPI), DirectSound, ASIO y el driver LYNX ASIO integrado</td></tr><tr><td>macOS</td><td>Core Audio</td></tr><tr><td>Linux</td><td>PipeWire (nativo), JACK y ALSA. En el primer arranque, LYNX SHARE abre el primero de estos que tenga dispositivos</td></tr></tbody></table></div>
+<p>ASIO es un modelo de driver de Windows y existe solo en Windows. <code>Opciones › Asistente de configuración (idioma, audio, carpetas de plugins)...</code> también prueba el dispositivo de audio. Consulta <a href="/wiki/audio-setup/">Configuración de audio</a>.</p>
+<h3 id="linux-the-sound-breaks-up">Linux: el sonido se corta</h3>
+<p>El hilo de audio debería ejecutarse con prioridad de tiempo real.</p>
+<ol><li>Abre <code>Opciones › Configuración de audio...</code> y lee <code>Estado</code>. Muestra si el hilo obtuvo prioridad de tiempo real.</li><li>Si no la obtuvo, instala rtkit (<code>sudo apt install rtkit</code>, <code>sudo dnf install rtkit</code> o <code>sudo pacman -S rtkit</code>), o añádete al grupo <code>audio</code> con un límite de tiempo real, como en las configuraciones de JACK.</li><li>Cierra sesión y vuelve a iniciarla.</li></ol>
+<p>Los detalles están en <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md">LINUX.md</a>.</p>
+<h3 id="the-sound-crackles-or-drops-out">El sonido chasquea o se corta</h3>
+<p>LYNX SHARE cuenta cada corte (búfer vacío) y dice por qué ocurrió. Apunta con el ratón al medidor <code>CPU</code> de la barra de herramientas, o abre <code>Herram. › Monitor de rendimiento de plugins...</code>. Un número rojo junto al porcentaje de CPU es el recuento.</p>
+<p>La indicación nombra la causa del último corte:</p>
+<div class="tablewrap"><table><thead><tr><th>Causa</th><th>Qué significa</th><th>Qué probar</th></tr></thead><tbody><tr><td>El procesamiento tardó más que el búfer</td><td>Un bloque de audio tardó más en calcularse que lo que dura. La indicación nombra el canal o efecto más lento de ese bloque</td><td>Sube el tamaño del búfer en <code>Opciones › Configuración de audio...</code>, congela ese canal o baja la calidad del plugin</td></tr><tr><td>El procesamiento llegó cerca del límite del búfer</td><td>La carga estuvo cerca del 100 % alrededor del corte</td><td>Sube el tamaño del búfer o congela los canales más pesados</td></tr><tr><td>Latencia del driver o del sistema</td><td>El driver o el sistema llegó tarde mientras la carga se mantuvo baja. Ningún plugin lo causó</td><td>Sube el tamaño del búfer, prueba otro driver (en Windows, el driver ASIO de la interfaz) y, en Linux, comprueba la prioridad en tiempo real (arriba)</td></tr></tbody></table></div>
+<p>Cada corte también se escribe en <code>audio-glitches.log</code> en la carpeta de configuración, con el dispositivo, el búfer y los canales más pesados.</p>
+<h2 id="plugins">Plugins</h2>
+<h3 id="a-plugin-crashes">Un plugin falla</h3>
+<p>La mayoría de los fallos de plugins desactivan solo ese plugin: un efecto queda en bypass, un instrumento se queda en silencio, y LYNX SHARE y el proyecto siguen funcionando. El mensaje <code>El plugin falló</code> ofrece entonces:</p>
+<ul><li><code>Recargar</code>, que inicia el plugin de nuevo con los ajustes del último guardado o copia de seguridad.</li><li><code>Ejecutar siempre &lt;plugin&gt; en un proceso aparte</code>, que lo inicia de nuevo en un proceso propio, ahora y en todos los proyectos. Un fallo ahí no puede tumbar LYNX SHARE. Un plugin en un proceso aparte abre su ventana por su cuenta (no se puede acoplar).</li></ul>
+<p>La ventana del plugin muestra los mismos dos botones en lugar de su editor. <code>Opciones › Gestor de plugins...</code> lista los plugins que siempre se ejecutan en un proceso aparte en su columna <code>Proceso aparte</code>; haz clic en la casilla para activar o desactivar uno.</p>
+<p>Para ejecutar todos los plugins en su propio proceso:</p>
+<ol><li>Abre <code>Opciones › Configuración general...</code>.</li><li>Activa <code>Ejecutar plugins en un proceso aparte (protege a LYNX SHARE de los cierres inesperados)</code>.</li><li>Vuelve a abrir el proyecto.</li></ol>
+<p>Un plugin que falló o dejó de responder en su propio proceso queda silenciado. Guarda el proyecto y ábrelo de nuevo para cargar otra vez el plugin. Consulta <a href="/wiki/plugins/">Plugins de terceros</a>.</p>
+<h3 id="a-plugin-is-not-in-the-list">Un plugin no está en la lista</h3>
+<ol><li>Elige <code>Opciones › Buscar plugins</code>.</li><li>Si sigue sin aparecer, abre <code>Opciones › Gestor de plugins...</code>, haz clic en <code>Carpetas de plugins...</code> y añade la carpeta del plugin.</li><li>Mira la pestaña <code>Con errores</code>. Un archivo de plugin que falla en el escaneo se omite. En Windows, el motivo está en <code>%APPDATA%\LYNX\scan-failures.log</code>.</li><li>Haz clic en <code>Reescanear todo...</code> para volver a intentarlo con los archivos que fallaron.</li></ol>
+<h3 id="a-project-uses-a-plugin-that-is-not-installed">Un proyecto usa un plugin que no está instalado</h3>
+<p>Un efecto se sustituye por un efecto de LYNX SHARE con la misma función, y sus ajustes se conservan en el proyecto. <code>Ayuda › Archivos que faltan...</code> lista lo que falta. Consulta <a href="/wiki/built-in/">Instrumentos y efectos integrados</a>.</p>
+<h3 id="video-does-not-work-on-linux">El vídeo no funciona en Linux</h3>
+<p>Las pistas de vídeo y <code>Export with video</code> necesitan FFmpeg. LYNX SHARE indica cómo instalarlo.</p>
+<h2 id="crash-reports">Informes de fallos</h2>
+<figure><a class="shot" href="/assets/img/wiki/crash-report.webp"><img src="/assets/img/wiki/crash-report.webp" srcset="/assets/img/wiki/crash-report.webp 1x, /assets/img/wiki/crash-report@2x.webp 2x" alt="La pregunta del informe de fallos que aparece en el siguiente arranque, con Enviar, Mostrar lo que se enviará y No enviar" loading="lazy" width="640" height="289"></a></figure>
+<p>Los informes de fallos son opcionales. Tras un fallo o un bloqueo, el siguiente arranque pregunta si quieres enviar un informe.</p>
+<div class="tablewrap"><table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody><tr><td><code>Mostrar lo que se enviará</code></td><td>Muestra el texto exacto</td></tr><tr><td><code>Informar en GitHub en su lugar</code></td><td>Abre el formulario de incidencias de GitHub, ya rellenado. Los archivos los adjuntas tú</td></tr><tr><td><code>Abrir la carpeta con el informe</code></td><td>Muestra los archivos del informe en tu ordenador</td></tr><tr><td><code>Include file names (projects, samples)</code></td><td>Desactivado, solo se envía la extensión de cada archivo</td></tr><tr><td><code>Enviar siempre sin preguntar</code></td><td>Envía los informes futuros sin preguntar</td></tr></tbody></table></div>
+<p><code>Informes de fallos</code> en <code>Opciones › Configuración general...</code> fija <code>Ask</code> (el valor por defecto), <code>Enviar siempre</code> o <code>No enviar nunca</code>.</p>
+<p>Un informe contiene la versión de LYNX SHARE, el sistema operativo, la CPU, las tarjetas gráficas y sus drivers, el tamaño de pantalla, el driver y dispositivo de audio, el archivo del fallo o bloqueo, los últimos 60 pasos de la sesión y los nombres y versiones de los plugins de terceros que se cargaron.</p>
+<p>No contiene audio, proyectos, samples, el nombre de tu ordenador ni tu nombre de usuario. El servidor no guarda ninguna dirección IP. Los ids enviados se listan en <code>crash-reports\sent.log</code> en la carpeta de configuración. Para que se borre un informe, abre una incidencia con su id. El texto completo está en la <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md">política de privacidad</a>.</p>
+<h2 id="report-a-problem">Informar de un problema</h2>
+<figure><a class="shot" href="/assets/img/wiki/report-problem.webp"><img src="/assets/img/wiki/report-problem.webp" srcset="/assets/img/wiki/report-problem.webp 1x, /assets/img/wiki/report-problem@2x.webp 2x" alt="La ventana Informar de un problema: un cuadro de descripción, una dirección de correo opcional y el botón Enviar" loading="lazy" width="640" height="409"></a></figure>
+<ol><li>Elige <code>Ayuda › Informar de un problema...</code>.</li><li>Describe lo que pasó. La dirección de correo es opcional, por si quieres una respuesta.</li><li>Deja marcado <code>Adjuntar los archivos de fallo / bloqueo más recientes y los pasos de esta sesión</code> si el problema fue un fallo.</li><li>Haz clic en <code>Mostrar lo que se enviará</code> para revisar el texto.</li><li>Haz clic en <code>Enviar</code>. No se envía nada antes de eso.</li></ol>
+<p>También puedes abrir una incidencia en <a href="https://github.com/Ka1-S/LYNX-SHARE/issues">github.com/Ka1-S/LYNX-SHARE/issues</a>.</p>
+<h2 id="good-to-know">Conviene saber</h2>
+<ul><li>Tras un fallo, las copias de seguridad de tu proyecto están en la carpeta de autoguardado de LYNX SHARE.</li><li>Cuando un plugin intervino en el fallo, la pregunta ofrece ejecutar ese plugin en un proceso aparte a partir de ahora.</li><li>La carpeta de configuración es <code>%APPDATA%\LYNX</code> en Windows, <code>~/Library/Application Support/LYNX</code> en macOS y <code>~/.config/LYNX</code> en Linux.</li></ul>
+<h2 id="related">Relacionado</h2>
+<ul><li><a href="/wiki/audio-setup/">Configuración de audio</a></li><li><a href="/wiki/plugins/">Plugins de terceros</a></li><li><a href="/wiki/install/">Instalar</a></li><li><a href="/faq/">Preguntas frecuentes</a></li><li><a href="/why/#crash">Protección contra fallos</a></li><li><a href="/wiki/performance-tips/">Consejos de rendimiento</a></li><li><a href="/wiki/support/">Apoya el proyecto</a></li></ul>

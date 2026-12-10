@@ -1,5 +1,6 @@
 ---
-source: e07aed1797
+source: 27f9c5cb3c
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Playlist z klipami na ścieżkach](/assets/img/playlist.webp)
 
@@ -60,13 +61,13 @@ Menu Playlisty ma podmenu `Edycja` i `Zaznacz`. `Edycja` zawiera polecenia klip�
 
 W nagłówku ścieżki klik zaznacza, `Ctrl`+klik dodaje lub usuwa, `Shift`+klik zaznacza zakres, a prawy klik otwiera menu ścieżki. `Shift`+kółko przesuwa ścieżkę w górę lub w dół. Lampka ścieżki wycisza ją (klik) lub włącza solo (`Ctrl`+klik lub prawy klik). Przeciągnij linię między dwiema ścieżkami, aby zmienić rozmiar jednej, albo `Shift`+przeciąganie, aby zmienić rozmiar wszystkich.
 
-Zwykłe przeciągnięcie nagłówka ścieżki przesuwa ścieżkę w górę lub w dół, razem z jej grupą; przeciągnięta w prawo lub w lewo wchodzi do grupy albo z niej wychodzi. To opcja `Przeciąganie nagłówka ścieżki przenosi ścieżkę (LYNX)` w Ustawieniach › Dodatki LYNX, domyślnie włączona. FL Studio przy takim przeciągnięciu nic nie robi, a przy wyłączonym dodatku ścieżkę przesuwa tylko `Alt`+przeciąganie. `Alt+Up` i `Alt+Down` przesuwają zaznaczone ścieżki.
+Zwykłe przeciągnięcie nagłówka ścieżki przesuwa ścieżkę w górę lub w dół, razem z jej grupą; przeciągnięta w prawo lub w lewo wchodzi do grupy albo z niej wychodzi. To opcja `Przeciąganie nagłówka ścieżki przenosi ścieżkę (LYNX)` w Settings › LYNX extras, domyślnie włączona. FL Studio przy takim przeciągnięciu nic nie robi, a przy wyłączonym dodatku ścieżkę przesuwa tylko `Alt`+przeciąganie. `Alt+Up` i `Alt+Down` przesuwają zaznaczone ścieżki.
 
 Przy włączonym `Połącz ścieżki Playlisty ze ścieżkami miksera` wyciszenie ścieżki i przełącznik jej ścieżki miksera działają razem: wyciszenie jednego wycisza drugie, więc oba zawsze pokazują ten sam stan.
 
 `Widok` w menu Playlisty wybiera, co pokazują nagłówki ścieżek: `Pokazuj kontrolki na ścieżkach audio`, `Pokazuj poziomy na ścieżkach audio` i `Pokazuj poziomy na ścieżkach instrumentów`.
 
-`Tryb ścieżki` w menu ścieżki ustawia ścieżkę jako `Nieprzypisana`, `Ścieżka audio` lub `Ścieżka instrumentu`, jak w FL Studio. `Ścieżka audio` wymienia najpierw `Nowe ścieżki miksera`, a potem każdy insert miksera według numeru i nazwy. Wybór dotyczy wszystkich zaznaczonych ścieżek. `Ścieżka instrumentu` ma `Użyj istniejącego kanału`, `Więcej wtyczek...` i listę instrumentów z Channel rack.
+`Tryb ścieżki` w menu ścieżki ustawia ścieżkę jako `Nieprzypisana`, `Ścieżka audio` lub `Ścieżka instrumentu`, jak w FL Studio. `Ścieżka audio` wymienia najpierw `Nowe ścieżki miksera`, a potem każdy insert miksera według numeru i nazwy. Wybór dotyczy wszystkich zaznaczonych ścieżek. `Ścieżka instrumentu` ma `Użyj istniejącego kanału`, `Więcej wtyczek...` i listę instrumentów z Channel Racka.
 
 Znak `+` w lewym górnym rogu nagłówków ścieżek otwiera te same wybory dla nowej ścieżki: `Dodaj ścieżkę audio`, `Więcej wtyczek...` i instrumenty. Kliknięcie `+` prawym przyciskiem od razu dodaje ścieżkę audio.
 
@@ -82,6 +83,19 @@ Gdy w menu Playlisty włączone jest `Bloki patternów (bieżący projekt)`, sek
 - `Alt+T` dodaje znacznik. Kliknij znacznik, aby do niego skoczyć.
 - `Ctrl`+kółko zmienia zoom, `Alt`+kółko zmienia wysokość ścieżek.
 - Pasek nad linijką pokazuje cały utwór. Przeciągnij go, aby przewinąć, albo przeciągnij krawędzie jego okna, aby powiększyć. Zwykły klik nic tam nie robi, więc klik przeznaczony dla linijki nie przesunie widoku.
+
+### Znaczniki plików w klipach audio
+
+Plik WAV może zawierać znaczniki wstawione przez inny program, takie jak punkty cue, nazwane regiony, pętla i informacje o tempie. LYNX SHARE odczytuje je, gdy plik to `.wav`:
+
+- **Punkty cue** pokazują się jako małe flagi na górze klipu audio z cienką linią w dół klipu: pomarańczowe dla znacznika, niebieskie dla początku regionu i ciemniejszy niebieski dla jego końca. Ich nazwy pochodzą z pliku. Najedź na flagę, a pasek podpowiedzi poda jej nazwę.
+- **Regiony** to punkty cue z długością. Kliknij klip prawym przyciskiem i otwórz `Region › Wybierz region`: lista ma `Cała` i każdy punkt cue pod jego nazwą, a wybranie jednego zaznacza tę część klipu.
+- `Kopiuj znaczniki pliku do Playlist` w menu klipu dodaje znaczniki pliku do własnych znaczników Playlisty (`Alt+T` dodaje jeden ręcznie).
+- **Pętla** pliku (pierwsza w jego bloku `smpl`) staje się pętlą sampla. Odczytywane są też jego informacje o **tempie** (uderzenia `acid`) i liczba slajsów z FL.
+
+Gdy eksportujesz WAV, pola `Informacje o tempie`, `Znaczniki pętli` i `Znaczniki playlisty` w oknie eksportu zapisują je z powrotem do pliku: znaczniki Playlisty jako punkty cue z ich nazwami, pętlę i tempo. Zobacz [Eksport](/wiki/exporting/).
+
+Czego nie odczytuje: znaczników w innych typach plików (AIFF, FLAC, MP3 i tak dalej), w plikach WAV, których nazwa nie kończy się na `.wav`, ani w 64-bitowych plikach WAV (RF64); a także broadcast time reference i danych `iXML`. Takie pliki grają, ale bez swoich znaczników.
 
 ## Automatyka
 
@@ -135,3 +149,4 @@ Pole aranżacji na pasku narzędzi przełącza między aranżacjami. Projekt mo�
 - [Nagrywanie](/wiki/recording/)
 - [Eksport](/wiki/exporting/)
 - [Układy](/wiki/layouts/)
+- [Tryby rozciągania i warp](/wiki/stretch-and-warp-modes/)

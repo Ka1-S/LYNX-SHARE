@@ -1,16 +1,18 @@
 ---
-source: e954a3440f
+source: 3d9fec6199
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Avant de commencer
 
 - Branchez un microphone ou un casque-micro, et choisissez-le dans `Options › Réglages audio...` comme périphérique d'entrée.
 - Mettez un casque, pour que le microphone ne capte pas la lecture.
+- Accordez-vous d'abord. Cliquez sur `Accordeur` dans la barre du haut et chantez une note, ou jouez une corde. L'aiguille montre l'écart avec la note et devient verte quand vous êtes à moins de 3 cents. Faites glisser le nombre de référence pour le changer par rapport à 440 Hz, et double-cliquez dessus pour revenir.
 
 ## Ajouter une piste Voice
 
 ![Le sélecteur New track avec Voice / audio en premier](/assets/img/learn/record-voice-1.webp)
 
-1. Dans la disposition simple, cliquez sur `+ Ajouter une piste`.
+1. Dans la disposition Simple, cliquez sur `+ Ajouter une piste`.
 2. Cliquez sur `Voix / audio`. Une piste Voice apparaît sous les autres, armée pour enregistrer depuis la première entrée de votre périphérique audio.
 3. Le dock sous la timeline montre la piste, avec son indicateur `Niveau d'entrée` à droite. Chantez une note et regardez-le bouger.
 
@@ -18,7 +20,7 @@ Le bouton `+ Piste de voix` de la carte `Ensuite : 3 choses à essayer` fait la 
 
 ## Enregistrer une prise
 
-![La fenêtre Enregistrement : que souhaitez-vous enregistrer ?](/assets/img/learn/record-voice-2.webp)
+![La fenêtre Recording : que souhaitez-vous enregistrer ?](/assets/img/learn/record-voice-2.webp)
 
 1. Appuyez sur Enregistrer dans la barre d'outils.
 2. La première fois, une fenêtre demande quoi enregistrer. Choisissez `Audio, dans la Playlist sous forme de clip audio`. Cochez `Mémoriser mon choix (clic droit sur Enregistrer pour le filtre)` pour garder ce choix.

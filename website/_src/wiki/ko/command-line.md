@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE는 창을 열지 않고도 실행할 수 있습니다. 옵션 하나는 프로젝트를 오디오로 렌더링하고, 다른 옵션들은 FL Studio 프로젝트나 Ableton Live 세트로 변환하며, 테스트용 옵션도 여러 개 있습니다. 프로젝트 자체의 검사에도 같은 옵션을 씁니다.
 
@@ -30,6 +31,7 @@ LYNX.exe --no-plugins project.lynx
 
 | 옵션 | 동작 |
 |---|---|
+| `--safe-mode` | 안전 시작으로 시작합니다. 빈 프로젝트, 시작 페이지 없음, 저장된 창 위치와 패널 레이아웃 없음, 플러그인 스캔 없음. [문제 해결](/wiki/troubleshooting/)을 참고하세요 |
 | `--export <project> <out>` | 꼬리까지 포함해 곡 전체를 렌더링하며, 내보내기 창과 같은 방식입니다. `<out>`의 확장자가 형식을 정합니다. `.wav`(24비트), `.flac`, `.ogg`, `.mp3`(320 kbps), `.aif` / `.aiff`(24비트), `.m4a`(192 kbps, Linux에서는 불가) |
 | `--export ... --pattern` | 현재 패턴만 렌더링합니다 |
 | `--export ... --insert N` | 믹서 인서트 N의 출력만 렌더링합니다 |
@@ -49,7 +51,7 @@ LYNX.exe --no-plugins project.lynx
 | `--lang <id>` | 이번 실행에서만 다른 인터페이스 언어를 씁니다. 예: `--lang pt-BR` |
 | `--menu-entry on` 또는 `꺼짐` | Linux AppImage 전용: 애플리케이션 메뉴에 LYNX SHARE를 추가하거나 제거합니다 |
 
-`--export-flp`, `--export-flm`, `--export-dawproject`는 `파일 › 열기...`가 여는 모든 프로젝트를 받습니다. `.lynx`, `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`와 트래커 모듈(`.mod`, `.xm`, `.s3m`, `.it`)입니다. `--export-als`는 `.dawproject`를 뺀 같은 형식을 받습니다. `--export`는 `.lynx`, `.flp`, `.als` 또는 트래커 모듈을 받고, `--stems`와 `--export-bundle`은 `.lynx`, `.flp`, `.als`를 받습니다.
+`--export-flp`, `--export-flm`, `--export-dawproject`는 `파일 › 열기...`이 여는 모든 프로젝트를 받습니다. `.lynx`, `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`와 트래커 모듈(`.mod`, `.xm`, `.s3m`, `.it`)입니다. `--export-als`는 `.dawproject`를 뺀 같은 형식을 받습니다. `--export`는 `.lynx`, `.flp`, `.als` 또는 트래커 모듈을 받고, `--stems`와 `--export-bundle`은 `.lynx`, `.flp`, `.als`를 받습니다.
 
 예시:
 
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [파일 형식](/wiki/file-formats/)
 - [소스에서 빌드](/wiki/build-from-source/)
 - [문제 해결](/wiki/troubleshooting/)
+- [Remote API](/wiki/remote-api/)

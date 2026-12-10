@@ -1,5 +1,6 @@
 ---
-source: e5206a071d
+source: 1bbce1aa88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Aşağıdaki her başlık bir sorundur. Sizinki burada yoksa sondaki anlatıma göre bildirin.
 
@@ -45,6 +46,37 @@ chmod +x LYNX-*.AppImage
 
 `./install.sh`, LYNX SHARE'i kullanıcınız için `~/.local` altına bir menü girdisiyle kurar. `./install.sh --uninstall` onu kaldırır.
 
+### LYNX SHARE açılışı tamamlayamıyor
+
+Bir açılış pencere hazır olmadan biterse (bir çökme, bir takılma ya da sistemin programı sonlandırması), sonraki açılış bir **güvenli başlangıç** olur. LYNX SHARE bunu kendiliğinden yapar. Hiçbir şey yapmanız gerekmez ve güvenli başlangıçtan sonraki açılış normal olur.
+
+Güvenli başlangıç, bir açılışın son oturumdan ve plugin'lerinizden okuduklarını atlar:
+
+- başlangıç projesi: bunun yerine boş bir varsayılan proje açılır. Komut satırında verdiğiniz bir dosya üçüncü taraf plugin'leri olmadan açılır;
+- başlangıç sayfası;
+- ana pencerenin kayıtlı yeri ve boyutu ile panel düzeni. İki dosya da korunur, [ayarlar klasöründe](/wiki/install/) `main-window (before safe start).txt` ve `workspace (before safe start).txt` olarak yeniden adlandırılır ve okunmaz;
+- açılıştaki plugin taraması ve LV2 plugin'lerinin program içinde yüklenmesi.
+
+`Güvenli başlatma` adlı bir bildirim bunu söyler. Projelerinize ve diğer ayarlarınıza dokunulmaz.
+
+Bilerek güvenli başlangıç istiyorsanız, örneğin hangi plugin'in açılışı durdurduğunu bulmak için, şunu çalıştırın:
+
+```
+LYNX.exe --safe-mode
+```
+
+Seçenek her sistemde aynıdır. Bkz. [Komut satırı](/wiki/command-line/).
+
+### Güvenli başlangıç da tamamlanmıyor
+
+Bir güvenli başlangıç da erken durursa, sonraki **temiz başlangıç** olur. LYNX SHARE ayar dosyalarını ayarlar klasörünün içinde `Settings before the clean start <date>` adlı bir klasöre taşır ve yeni bir bilgisayardaki gibi başlar. Hiçbir şey silinmez. Diliniz, tamamlanmış kurulum, çökme geçmişi, yedekleriniz ve projeleriniz olduğu yerde kalır.
+
+İleti, son iki açılışın tamamlanmadığını söyler. Soruna yol açan dosyayı bulmak için dosyaları yeni klasörden tek tek geri kopyalayın ve her seferinde LYNX SHARE'i başlatın. Temiz başlangıç da işe yaramazsa [bildirin](#report-a-problem) ve çökme dosyalarını ekleyin.
+
+### LYNX SHARE'in açılmasını engelleyen bir proje
+
+Çöken tek bir projeyse `Dosya › Üçüncü taraf plugin'ler olmadan aç...` komutunu kullanın. Her plugin ayarlarını korur. Bkz. [Plugin'ler](/wiki/plugins/).
+
 ## Ses
 
 ### Ses yok ya da yanlış ses aygıtı
@@ -73,17 +105,17 @@ Ayrıntılar [LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX
 
 ### Ses çıtırdıyor veya kesiliyor
 
-LYNX SHARE her kesintiyi (arabellek boşalması) sayar ve nedenini söyler. Araç çubuğundaki `CPU` ölçerine gelin ya da `Araçlar › Plugin performans monitörü...` seçeneğini açın. CPU yüzdesinin yanındaki kırmızı sayı, kesinti sayısıdır.
+LYNX SHARE her kesintiyi (buffer underrun) sayar ve nedenini söyler. Araç çubuğundaki `CPU` ölçerine gelin ya da `Araçlar › Plugin performans monitörü...` seçeneğini açın. CPU yüzdesinin yanındaki kırmızı sayı, kesinti sayısıdır.
 
 İpucu, son kesintinin nedenini söyler:
 
 | Neden | Ne anlama gelir | Ne denenir |
 |---|---|---|
-| İşleme arabellekten uzun sürdü | Bir ses bloğunun hesaplanması, sürdüğü süreden uzun sürdü. İpucu, o blokta en yavaş kanalı veya efekti adlandırır | `Seçenekler › Ses ayarları...` içinde arabellek boyutunu artırın, o kanalı dondurun veya plugin'in kalitesini düşürün |
-| İşleme arabelleğin sınırına yaklaştı | Yük, kesintinin çevresinde %100'e yakındı | Arabellek boyutunu artırın veya en ağır kanalları dondurun |
-| Sürücü veya sistem gecikmesi | Yük düşük kalırken sürücü veya sistem geç kaldı. Hiçbir plugin buna neden olmadı | Arabellek boyutunu artırın, başka bir sürücü deneyin (Windows'ta arayüzün ASIO sürücüsü) ve Linux'ta gerçek zamanlı önceliği denetleyin (yukarıda) |
+| İşleme buffer'dan uzun sürdü | Bir ses bloğunun hesaplanması, sürdüğü süreden uzun sürdü. İpucu, o blokta en yavaş kanalı veya efekti adlandırır | `Seçenekler › Ses ayarları...` içinde buffer boyutunu artırın, o kanalı dondurun veya plugin'in kalitesini düşürün |
+| İşleme buffer'ın sınırına yaklaştı | Yük, kesintinin çevresinde %100'e yakındı | Buffer boyutunu artırın veya en ağır kanalları dondurun |
+| Sürücü veya sistem gecikmesi | Yük düşük kalırken sürücü veya sistem geç kaldı. Hiçbir plugin buna neden olmadı | Buffer boyutunu artırın, başka bir sürücü deneyin (Windows'ta arayüzün ASIO sürücüsü) ve Linux'ta gerçek zamanlı önceliği denetleyin (yukarıda) |
 
-Her kesinti ayrıca ayarlar klasöründeki `audio-glitches.log` dosyasına, aygıt, arabellek ve en ağır kanallarla birlikte yazılır.
+Her kesinti ayrıca ayarlar klasöründeki `audio-glitches.log` dosyasına, aygıt, buffer ve en ağır kanallarla birlikte yazılır.
 
 ## Plugin'ler
 
@@ -117,11 +149,11 @@ Bir efektin yerini aynı işi gören bir LYNX SHARE efekti alır ve ayarları pr
 
 ### Linux'ta video çalışmıyor
 
-Video izleri ve `Export with video` için FFmpeg gerekir. LYNX SHARE onu nasıl kuracağınızı söyler.
+Video track'leri ve `Export with video` için FFmpeg gerekir. LYNX SHARE onu nasıl kuracağınızı söyler.
 
 ## Çökme raporları
 
-![Bir sonraki açılışta gösterilen çökme raporu sorusu; Gönder, Gönderilecekleri göster ve Gönderme ile](/assets/img/wiki/crash-report.webp)
+![Bir sonraki açılışta gösterilen çökme raporu sorusu; Send, Show what will be sent ve Don't send ile](/assets/img/wiki/crash-report.webp)
 
 Çökme raporları isteğe bağlıdır. Bir çökme veya donmadan sonra, sonraki açılışta rapor gönderilip gönderilmeyeceği sorulur.
 
@@ -141,7 +173,7 @@ Ses, proje, sample, bilgisayarınızın adı veya kullanıcı adınızı içerme
 
 ## Sorun bildirme
 
-![Sorun bildir penceresi: bir açıklama kutusu, isteğe bağlı bir e-posta adresi ve Gönder düğmesi](/assets/img/wiki/report-problem.webp)
+![Report a problem penceresi: bir açıklama kutusu, isteğe bağlı bir e-posta adresi ve Send düğmesi](/assets/img/wiki/report-problem.webp)
 
 1. `Yardım › Sorun bildir...` komutunu seçin.
 2. Ne olduğunu anlatın. E-posta adresi isteğe bağlıdır; cevap istiyorsanız yazın.
@@ -153,7 +185,7 @@ Ses, proje, sample, bilgisayarınızın adı veya kullanıcı adınızı içerme
 
 ## Bilmekte fayda var
 
-- Bir çökmeden sonra projenizin yedek kopyaları LYNX SHARE'in otomatik kayıt klasöründedir.
+- Bir çökmeden sonra projenizin yedek kopyaları LYNX SHARE'in autosave klasöründedir.
 - Çökmede bir plugin rol oynadıysa soru, o plugin'i bundan sonra ayrı bir süreçte çalıştırmayı önerir.
 - Ayarlar klasörü Windows'ta `%APPDATA%\LYNX`, macOS'ta `~/Library/Application Support/LYNX` ve Linux'ta `~/.config/LYNX` yoludur.
 
@@ -164,3 +196,5 @@ Ses, proje, sample, bilgisayarınızın adı veya kullanıcı adınızı içerme
 - [Kurulum](/wiki/install/)
 - [SSS](/faq/)
 - [Çökme koruması](/why/#crash)
+- [Performans ipuçları](/wiki/performance-tips/)
+- [Projeyi destekleyin](/wiki/support/)

@@ -1,5 +1,6 @@
 ---
-source: 13e2294374
+source: 75df0b4d2b
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Der Mixer
 
@@ -14,6 +15,10 @@ source: 13e2294374
 
 1. Ziehe an einem Fader, um den Pegel der Spur einzustellen. Stelle zuerst die Pegel ein, vor jedem Effekt.
 2. Der Regler über dem Fader schiebt die Spur nach links oder rechts.
+
+Wenn du einen Klang panst, ändert sich auch sein Pegel ein wenig. In LYNX SHARE spielt eine Spur, die in die Mitte gepant ist, wie in FL Studio mit ihrem normalen Pegel (0 dB). Je weiter du den Regler drehst, desto lauter wird die Seite, zu der du drehst, bis zu 3 dB lauter ganz am Rand, während die andere Seite bis auf nichts ausblendet. Ein Klang, der hart nach links oder rechts gepant ist, ist also eine Spur lauter als derselbe Klang in der Mitte. Behalte das im Kopf, wenn du Pegel einstellst, und prüfe die Balance noch einmal, nachdem du etwas weit nach außen gepant hast.
+
+Das ist das `Kreisförmig`-Panning-Gesetz von FL Studio. Projekte können stattdessen das Gesetz `Dreieckig` nutzen, bei dem die lautere Seite nie angehoben wird. Die Wahl steht unter `Optionen › Projekteinstellungen (Tempo, Taktart)...`, bei `Panorama-Gesetz`. Ein Projekt aus FL Studio bringt seine eigene Einstellung mit.
 
 ## Stumm, Solo und die Pegelanzeige
 

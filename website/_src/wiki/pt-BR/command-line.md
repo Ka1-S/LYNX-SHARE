@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 O LYNX SHARE também roda sem abrir a janela. Uma opção renderiza um projeto em áudio, outras o convertem em um projeto do FL Studio ou em um set do Ableton Live, e várias existem para testes. As verificações do próprio projeto usam as mesmas opções.
 
@@ -30,6 +31,7 @@ Abre um projeto `.lynx` sem carregar os plugins de terceiros dele, como faz `Arq
 
 | Opção | O que faz |
 |---|---|
+| `--safe-mode` | Inicia como um início seguro: um projeto vazio, sem página inicial, sem posição de janela nem layout de painéis salvos e sem varredura de plugins. Veja [Solução de problemas](/wiki/troubleshooting/) |
 | `--export <project> <out>` | Renderiza a música inteira com a cauda, como a janela de exportação. A extensão de `<out>` escolhe o formato: `.wav` (24 bits), `.flac`, `.ogg`, `.mp3` (320 kbps), `.aif` / `.aiff` (24 bits) ou `.m4a` (192 kbps, não no Linux) |
 | `--export ... --pattern` | Renderiza só o pattern atual |
 | `--export ... --insert N` | Renderiza só a saída do insert N do Mixer |
@@ -78,7 +80,7 @@ Existem para verificar o próprio LYNX SHARE. São úteis em um relatório de bu
 | `--scantest <folder> <report.txt>` | Examina uma pasta em busca de plugins, em processos separados |
 | `--fldb <report.txt> [project.flp]` | Informa a instalação do FL Studio encontrada aqui, o banco de dados de plugins dela e as correspondências de plugins de um projeto |
 | `--devicetest <type> <device> <report.txt>` | Abre um driver de áudio por um segundo de silêncio e informa o resultado |
-| `--uiperf <project> <report.txt>` | Mede o tempo de desenho do Mixer, da Playlist e do Channel Rack |
+| `--uiperf <project> <report.txt>` | Mede o tempo de desenho do Mixer, da Playlist e do Channel rack |
 
 Exemplos:
 
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [Formatos de arquivo](/wiki/file-formats/)
 - [Compilar a partir do código-fonte](/wiki/build-from-source/)
 - [Solução de problemas](/wiki/troubleshooting/)
+- [API remota](/wiki/remote-api/)

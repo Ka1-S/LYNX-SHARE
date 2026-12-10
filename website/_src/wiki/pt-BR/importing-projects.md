@@ -1,5 +1,6 @@
 ---
-source: f8439fbe82
+source: 24c6b0d901
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 `Arquivo › Abrir...` (`Ctrl+O`) abre os projetos `.lynx` do próprio LYNX SHARE e também arquivos `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` e módulos tracker (`.mod`, `.xm`, `.s3m`, `.it`). Um projeto de outro programa é uma importação: ele vira um projeto novo do LYNX SHARE, ainda não salvo, e o arquivo original nunca é gravado.
 
@@ -21,7 +22,7 @@ source: f8439fbe82
 | `.dawproject` (Bitwig Studio, Studio One, Cubase e outros programas) | Faixas, pastas, clipes, notas, áudio com seus marcadores de warp, automação, andamento, marcadores, o mixer com sends, cenas na grade de clipes e plugins VST3, VST2 e CLAP com o estado deles. O EQ, o compressor, o gate e o limiter do formato viram os do próprio LYNX SHARE | Efeitos de nota, expressões por nota e os devices próprios do outro programa são listados no relatório de importação |
 | `.band` (GarageBand 10, GarageBand para iOS) | Faixas, regiões MIDI e de áudio, andamento, fórmula de compasso, tom, seções como marcadores, nível, pan e mudo, como faixas do layout Simple. Instrumentos Sampler feitos no GarageBand para iOS | As faixas de instrumento tocam no sintetizador e na bateria embutidos. Regiões do Drummer, pastas de takes e mudanças de andamento são listadas. Projetos do GarageBand 11 e mais antigos não são legíveis |
 | `.blx` (BandLab) | Faixas, regiões MIDI e de áudio com seus loops, andamento, fórmula de compasso, tom, volume, pan e mudo, automação de volume e pan e os efeitos comuns, como faixas do layout Simple | As faixas de instrumento tocam no sintetizador e na bateria embutidos. Outros efeitos e o preset de Mastering ficam de fora e são listados. Testado só com projetos fictícios |
-| `.mid` | Notas, fórmulas de compasso e todas as mudanças de tempo | Um arquivo MIDI não traz sons: os canais recebem o sintetizador do LYNX SHARE ou um canal MIDI Out |
+| `.mid` | Notas, fórmulas de compasso e todas as mudanças de andamento | Um arquivo MIDI não traz sons: os canais recebem o sintetizador do LYNX SHARE ou um canal MIDI Out |
 | `.mmp`, `.mmpz` (LMMS 1.2 e 1.3) | Faixas e patterns do Song Editor, o editor Beat/Bassline como patterns, faixas de sample, automação de volume, pan, pitch, níveis do mixer e andamento, o mixer FX com sends; TripleOscillator no 3x Osc, AudioFileProcessor no Sampler, Kicker no LYNX Kick, Sf2 Player no LYNX Soundfont, VeSTige como o plugin VST | Os outros instrumentos viram canais Sampler vazios; efeitos LADSPA, a maioria dos efeitos do LMMS, samples do DrumSynth, controladores e pitch bends de notas são listados no relatório de importação |
 | `.mod`, `.xm`, `.s3m`, `.it` (módulos tracker) | Instrumentos como canais Sampler com seus samples, patterns, a lista de ordem como a Playlist, velocidade e andamento, volume da nota, pan, delay e corte; mudanças de volume e pan como eventos do canal (MOD e XM), e slides, vibrato, arpejos e envelopes de pitch como as curvas de pitch das notas | Outros efeitos e envelopes de instrumento são contados no relatório de importação. `Exibir › Tracker` edita as notas do jeito tracker |
 | `.zip` | O pacote zipado de loop do FL Studio, ou um projeto exportado com seus samples: extraído para uma pasta própria, depois o projeto de dentro abre com seus samples | |
@@ -38,11 +39,11 @@ Um `.flp` que usa o "FL Studio Mobile Rack" do FL Studio (o "Save as FLP" do pr�
 
 ## Sons de fábrica do FL Studio Mobile
 
-Os sons de fábrica que um `.flm` usa (kits de bateria, programas do DirectWave, SoundFonts, as ondas do GMSynth) pertencem ao FL Studio Mobile e nunca são distribuídos com o LYNX SHARE. O LYNX SHARE os procura na sua própria cópia da pasta `Resources` do app: adicione-a em `Configurações › Arquivos › Recursos do FL Studio Mobile` (escolher a pasta acima dela, ou uma pasta de instalação do FL Studio, também funciona). A instalação do FL Studio guarda só uma parte deles e é pesquisada depois das suas pastas. Os arquivos que ainda faltarem aparecem na janela Arquivos ausentes.
+Os sons de fábrica que um `.flm` usa (kits de bateria, programas do DirectWave, SoundFonts, as ondas do GMSynth) pertencem ao FL Studio Mobile e nunca são distribuídos com o LYNX SHARE. O LYNX SHARE os procura na sua própria cópia da pasta `Resources` do app: adicione-a em `Configurações › Arquivos › Recursos do FL Studio Mobile` (escolher a pasta acima dela, ou uma pasta de instalação do FL Studio, também funciona). A instalação do FL Studio guarda só uma parte deles e é pesquisada depois das suas pastas. Os arquivos que ainda faltarem aparecem na janela Missing files.
 
 ## Samples ausentes
 
-![A janela Arquivos ausentes na aba Samples: arquivos encontrados em verde, ausentes em âmbar, com Search folder, Locate e Skip](/assets/img/wiki/missing-files.webp)
+![A janela Missing files na aba Samples: arquivos encontrados em verde, ausentes em âmbar, com Search folder, Locate e Skip](/assets/img/wiki/missing-files.webp)
 
 A aba `Amostras` lista todos os samples que não foram encontrados, com o caminho salvo e o que os usa.
 
@@ -55,6 +56,49 @@ A aba `Amostras` lista todos os samples que não foram encontrados, com o caminh
 `Aplicar` usa os arquivos que foram encontrados.
 
 A aba `Encontrados automaticamente` lista arquivos que o LYNX SHARE achou sozinho em outra pasta. Salve o projeto para guardar os novos locais.
+
+## Quando faltam samples
+
+Um projeto aponta para os seus samples pelo caminho. Quando você move um projeto para outro disco ou computador, esses caminhos podem deixar de estar certos. O LYNX SHARE tenta consertar isso sozinho e diz o que sobrou.
+
+### Onde ele procura
+
+Quando um projeto `.lynx` abre, cada sample que não está no caminho salvo é procurado pelo nome do arquivo, nesta ordem, a partir da pasta do próprio projeto:
+
+1. a própria pasta do projeto,
+2. `samples`, depois `Amostras`,
+3. `Áudio`,
+4. `Audio/Recorded`.
+
+Um sample salvo com um caminho relativo ao projeto é tirado da pasta do projeto. Vale a primeira correspondência.
+
+Se ainda faltar algo, a janela `Arquivos ausentes` se abre. Ela então procura, sem perguntar, em:
+
+- a pasta do projeto e a pasta de um `.flp` importado,
+- as pastas que você já pesquisou antes, se `Lembrar as pastas que eu pesquisar` estava marcado,
+- as pastas de `Opções › Configurações de arquivos (pastas de busca)...` (`Pastas de busca de samples ausentes` e `Pastas do Browser`), cada uma com as suas subpastas.
+
+Os arquivos que ela encontra assim aparecem na aba `Encontrados automaticamente`. Nada muda no projeto até você clicar em `Aplicar`, ou até os arquivos serem encontrados na hora de abrir, caso em que basta salvar.
+
+A busca é pelo nome do arquivo. Se dois arquivos diferentes têm o mesmo nome, confira se o certo foi encontrado.
+
+### O que fazer com o resto
+
+- `Procurar em pasta...` procura em uma pasta e nas subpastas dela tudo o que está faltando. `Parar` encerra a busca.
+- `Localizar...` pergunta onde está um sample. Os outros samples ausentes na mesma pasta também são aproveitados.
+- `Pular` deixa um sample de fora. O canal dele fica mudo.
+- `Aplicar` usa o que foi encontrado, `Fechar sem alterar` deixa tudo como estava. `Ajuda › Arquivos ausentes...` abre a janela de novo mais tarde.
+
+### Manter um projeto junto
+
+Quando os samples são encontrados, `Arquivo › Reunir tudo e salvar` copia todo arquivo que fica fora da pasta do projeto para `Samples/Imported` dentro dela, aponta o projeto para as cópias e salva. Os arquivos que já estão na pasta do projeto ficam onde estão, e os que não estão neste computador são listados como deixados de fora. Se o projeto nunca foi salvo, o LYNX SHARE pergunta primeiro onde salvá-lo. `Arquivo › Sempre reunir e salvar` faz o mesmo a cada salvamento.
+
+Faça isso antes de mover um projeto: a pasta passa a ter tudo de que ele precisa.
+
+### Veja também
+
+- [Configurações](/wiki/settings/)
+- [Salvar, versões e cópias de segurança](/learn/save-backups/)
 
 ## Plugins ausentes
 
@@ -102,7 +146,7 @@ Para recuperar o plugin de verdade, instale-o, escolha `Opções › Procurar pl
 ## Bom saber
 
 - `Ajuda › Arquivos ausentes...` abre a janela de novo mais tarde. `Ajuda › Último relatório de importação de projeto` lista o que foi aproximado, deixado de fora ou não está instalado.
-- Os clipes de Session de um set do Live vão para a grade de clipes do layout de lançamento de clipes. `Clipes de sessão de sets do Live` em `Opções › Configurações gerais...` os coloca na Playlist.
+- Os clipes de Session de um set do Live vão para a grade de clipes do layout Clip-launch. `Clipes de sessão de sets do Live` em `Opções › Configurações gerais...` os coloca na Playlist.
 
 ## Veja também
 

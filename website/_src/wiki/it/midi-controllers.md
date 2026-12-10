@@ -1,5 +1,6 @@
 ---
-source: cbd205f138
+source: 6b8eb94a84
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La pagina MIDI delle impostazioni: dispositivi di ingresso, dispositivi di uscita con sincronia master e sincronia esterna](/assets/img/wiki/settings-midi.webp)
 
@@ -47,7 +48,7 @@ La pagina MIDI elenca i collegamenti sotto `Collegamenti (progetto, globali)`. U
 
 I parametri di un plugin di terze parti si raggiungono con `Automatizza parametro del plugin` nel menu del canale o nel menu dello slot effetto. Ogni parametro lì ha le stesse voci di collegamento. Vedi [Automazione](/wiki/automation/).
 
-## Impostazioni di controllo remoto
+## Remote control settings
 
 `Collega a controller...` apre questa finestra, come in FL Studio. `Impostazioni del collegamento globale` (da `Sostituisci collegamento globale...`) ha gli stessi campi tranne l'elenco dei collegamenti, `Omni`, il controller interno e `Rimuovi conflitti`. Anche un doppio clic su un collegamento nell'elenco della pagina MIDI la apre.
 
@@ -100,7 +101,7 @@ L'MPE è a un primo stadio. Un controller MPE suona ogni nota con il proprio pit
 
 ## MIDI Map Mode e Key Map Mode
 
-Nel [flusso Clip-launch](/wiki/layouts/), clip, scene e pulsanti si possono mappare come in Ableton Live. I pulsanti `MIDI` e `Tonalità` accanto all'interruttore `Entrambi`, `Griglia`, `Brano` attivano le modalità, così come `Ctrl+M` e `Ctrl+K`.
+Nel [Clip-launch layout](/wiki/layouts/), clip, scene e pulsanti si possono mappare come in Ableton Live. I pulsanti `MIDI` e `Tonalità` accanto all'interruttore `Entrambi`, `Griglia`, `Brano` attivano le modalità, così come `Ctrl+M` e `Ctrl+K`.
 
 1. Premi `Ctrl+M` per MIDI Map Mode, o `Ctrl+K` per Key Map Mode. Ogni elemento mappabile si tinge, di blu per il MIDI e di arancione per i tasti.
 2. Fai clic su un elemento: uno slot di clip, una scena, il pulsante stop di una traccia, `Ferma tutte le clip`, play, stop, record, `Registrazione di sessione`, il metronomo, o una manopola del Session mixer o della Device View.
@@ -145,7 +146,7 @@ Nel [flusso Clip-launch](/wiki/layouts/), clip, scene e pulsanti si possono mapp
 - Una nota trattenuta da un pedale viene registrata fino al momento in cui il pedale si alza.
 - Una clip di automazione non riprende un controllo mentre lo muovi da un controller. Il controllo segue di nuovo la sua automazione alla successiva partenza della riproduzione.
 - I collegamenti a note creati in `Impostazioni di controllo remoto` non vengono scritti in un'esportazione .flp.
-- `Ctrl+M` e `Ctrl+K` avviano le modalità di mappatura solo nel flusso Clip-launch. Map Mode non ha ancora la mappatura delle macro né gli intervalli di note.
+- `Ctrl+M` e `Ctrl+K` avviano le modalità di mappatura solo nel Clip-launch layout. Map Mode non ha ancora la mappatura delle macro né gli intervalli di note.
 
 ## Correlati
 
@@ -154,3 +155,7 @@ Nel [flusso Clip-launch](/wiki/layouts/), clip, scene e pulsanti si possono mapp
 - [Channel Rack](/wiki/channel-rack/)
 - [Impostazioni](/wiki/settings/)
 - [Scorciatoie](/wiki/shortcuts/)
+- [MPE: espressione per nota](/wiki/mpe/)
+- [Sincronizzazione con l'hardware](/wiki/sync-with-hardware/)
+- [Touch e gamepad](/wiki/touch-and-gamepad/)
+- [Suonare un synth hardware](/wiki/hardware-synth/)

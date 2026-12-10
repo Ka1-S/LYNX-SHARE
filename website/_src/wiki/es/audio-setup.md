@@ -1,5 +1,6 @@
 ---
-source: 3801d5daff
+source: 9385f9d67f
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La página Audio de la ventana Configuración, sin ningún dispositivo de salida elegido todavía](/assets/img/wiki/settings-audio.webp)
 
@@ -32,6 +33,8 @@ La caja `Driver` lista los tipos de driver de tu sistema.
 
 En Linux, el primer arranque abre el primero de PipeWire, JACK y ALSA que tenga dispositivos. Una elección guardada se conserva.
 
+`JACK / PipeWire` necesita un servidor JACK en marcha (jackd o jackdbus), o PipeWire con `pipewire-jack`. Elige `ALSA` y un dispositivo `hw:` para la latencia más baja directo a la tarjeta de sonido. La guía de Linux, [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md), tiene los detalles: la configuración de prioridad de tiempo real, la nota sobre Flatpak (no tiene cliente JACK independiente) y cómo aparece LYNX SHARE en las herramientas de PipeWire.
+
 ## Los ajustes de la página
 
 | Ajuste | Qué hace |
@@ -51,6 +54,29 @@ En Linux, el primer arranque abre el primero de PipeWire, JACK y ALSA que tenga 
 | `Reproducir notas truncadas en el transporte` | Reproduce las notas que cruzan la posición de inicio |
 | `Reiniciar plugins en el transporte` | Borra las colas de los efectos cuando empieza o salta la reproducción |
 
+## Render ahead
+
+`Renderizar por adelantado (menos CPU con búferes pequeños)` está activado por defecto. Está en la sección `CPU` de la página Audio, junto con `Desactivación inteligente` y las opciones multihilo. Es un extra de LYNX SHARE, no un ajuste de FL Studio.
+
+Un búfer pequeño es bueno para tocar, pero deja al ordenador muy poco tiempo para cada trozo de sonido. Un proyecto pesado puede entonces crepitar, aunque su carga media sea baja. Render ahead da más margen a las partes lentas.
+
+Con él activado, las partes del proyecto que nadie toca en vivo se renderizan un poco antes, en otro hilo, y se ponen en una cola de espera. El callback de audio, el código al que llama el dispositivo de sonido, solo tiene entonces que reproducir la parte en vivo y mezclar lo que ya está listo. El sonido es idéntico bit a bit al de sin él. Solo cambia cuándo se hace el trabajo.
+
+Algunas cosas siempre siguen en tiempo real, para que las oigas al instante:
+
+- los inserts con una entrada de audio, una salida de hardware o un insert de hardware, y los inserts que están grabando
+- los canales que estás tocando: los canales seleccionados, las notas de un teclado MIDI, todo lo que acabas de tocar
+- el Master y todo lo que alimentan las partes en vivo, como los envíos
+- el metrónomo y las ventanas de plugin que muestran medidores en vivo
+
+Para el resto, un cambio hecho mientras suena se oye un poco tarde: mover un mando, mover un fader, editar una nota en un patrón o la propia ventana de un plugin. Como máximo unos 25 ms. Mientras sigues girando un mando, el retardo se reduce a aproximadamente un búfer, y vuelve a crecer un cuarto de segundo después de que paras.
+
+Detener la reproducción o saltar por la canción descarta lo que se renderizó por adelantado. Las exportaciones offline nunca usan render ahead.
+
+Desactívalo si necesitas oír una edición en el mismo instante con un búfer grande, o si quieres probar algo contra la vía normal en tiempo real. Si tu proyecto ya funciona bien con tu tamaño de búfer, no notarás diferencia.
+
+Todavía no hay ninguna marca en pantalla que muestre cuándo está trabajando render ahead.
+
 ## Cuando no hay sonido
 
 - Mira primero `Estado`. Si no hay ningún dispositivo abierto, elige un dispositivo de salida.
@@ -58,6 +84,29 @@ En Linux, el primer arranque abre el primero de PipeWire, JACK y ALSA que tenga 
 - Revisa el fader del Master en el [Mixer](/wiki/mixer/) y el mando `MASTER` de la barra de herramientas.
 - En modo Patrón solo suena el patrón actual. Si está vacío, no oyes nada. Pulsa `L` para el modo Canción.
 - En Linux, si el sonido se corta, `Estado` muestra si el hilo de audio obtuvo prioridad de tiempo real. [Solución de problemas](/wiki/troubleshooting/) tiene el arreglo.
+
+## Si el dispositivo de audio se detiene
+
+Una interfaz de audio puede desaparecer en mitad de una sesión: se suelta un cable USB, se reinicia un driver o el sistema retira el dispositivo. LYNX SHARE vigila esto y no te deja adivinando.
+
+Lo que ocurre:
+
+1. LYNX SHARE muestra un aviso, `The audio device {name} stopped`, con el nombre del dispositivo.
+2. Si estabas grabando, la grabación se detiene y la toma se conserva. El aviso lo dice: `Recording stopped and the take is kept.` Lo que llegó al archivo antes de que el dispositivo desapareciera está en la toma.
+3. Mientras tanto, el sistema puede cambiar a su salida predeterminada. LYNX SHARE no lo trata como una elección tuya.
+4. Cuando el dispositivo vuelve a aparecer en la lista, LYNX SHARE lo abre de nuevo con el driver, la frecuencia de muestreo y el tamaño de búfer que tenía. Lo intenta cada 2 segundos aproximadamente y se rinde tras unos 20 segundos. Un segundo aviso dice `{name} is back: LYNX SHARE uses it again`.
+
+Si eliges otro dispositivo tú mismo en `Opciones › Configuración de audio...` mientras el primero no está, esa elección se mantiene. LYNX SHARE no vuelve atrás por su cuenta.
+
+Si no se reabre solo:
+
+- Comprueba que el dispositivo aparece en `Dispositivo de salida`. Elígelo de nuevo y haz clic en `Reproducir un sonido de prueba`.
+- Prueba el cable y otro puerto USB, y luego `Actualizar lista de dispositivos` en la página MIDI para el equipo MIDI.
+- Con un driver que necesita reiniciarse (tras una actualización, por ejemplo), elige el dispositivo de nuevo después de reiniciar el driver o el ordenador.
+
+Los dispositivos MIDI siguen la misma idea. Un teclado que enchufas más tarde aparece en la lista `Dispositivos de entrada` sin reiniciar.
+
+Si LYNX SHARE termina mientras abre un dispositivo, por ejemplo porque el driver se cuelga, el siguiente arranque lo anota después del mensaje sobre un final inesperado: `It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.` Elige de nuevo el dispositivo en `Opciones › Configuración de audio...` cuando su driver funcione. [Solución de problemas](/wiki/troubleshooting/) tiene más.
 
 ## Conviene saber
 
@@ -74,3 +123,5 @@ En Linux, el primer arranque abre el primero de PipeWire, JACK y ALSA que tenga 
 - [Grabación](/wiki/recording/)
 - [Controladores MIDI](/wiki/midi-controllers/)
 - [Solución de problemas](/wiki/troubleshooting/)
+- [Consejos de rendimiento](/wiki/performance-tips/)
+- [Enviar a equipo externo](/wiki/hardware-outputs/)

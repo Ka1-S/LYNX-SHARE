@@ -1,0 +1,20 @@
+<p>LYNX SHARE에서 실제 하드웨어로 소리를 내보내는 도구가 두 가지 있습니다. <code>오디오 출력 대상</code>은 인서트를 오디오 인터페이스의 출력으로 보냅니다. <code>하드웨어 인서트</code>는 소리를 밖으로 내보냈다가 다시 받아 들여 나머지 믹스와 타이밍을 맞추는 이펙트입니다.</p>
+<p>둘 다 출력이나 입력이 둘 이상인 오디오 장치가 필요합니다. 먼저 <a href="/wiki/audio-setup/">오디오 설정</a>에서 장치를 고르세요.</p>
+<h2 id="send-an-insert-to-an-output">인서트를 출력으로 보내기</h2>
+<ol><li><a href="/wiki/mixer/">믹서</a>를 열고 인서트를 선택합니다.</li><li>이펙트 패널 아래쪽의 출력 상자를 클릭합니다. 그 메뉴의 제목은 <code>오디오 출력 대상</code>입니다.</li><li><code>하드웨어 출력으로 보내기(선택 사항)</code>를 엽니다. 마스터에서는 <code>하드웨어 출력</code>이라고 합니다.</li><li><code>스테레오 쌍</code>를 고르거나, <code>모노(출력 하나)</code> 아래에서 단일 출력을 고릅니다.</li></ol>
+<p>인서트는 여전히 마스터를 통해 재생됩니다. 하드웨어 출력은 페이더 뒤의 신호를 추가로 복사한 것입니다. 마스터와 타이밍이 맞도록 지연되어 있습니다.</p>
+<p>단일 출력이면 채널마다 작은 메뉴가 있습니다.</p>
+<div class="tablewrap"><table><thead><tr><th>선택</th><th>나가는 소리</th></tr></thead><tbody><tr><td><code>L + R 합(모노)</code></td><td>왼쪽과 오른쪽을 섞습니다. 가운데 소리는 레벨이 유지됩니다</td></tr><tr><td><code>왼쪽만</code></td><td>왼쪽만</td></tr><tr><td><code>오른쪽만</code></td><td>오른쪽만</td></tr></tbody></table></div>
+<p><code>마스터만으로 되돌리기</code>는 추가 출력을 제거합니다. 마스터에서는 <code>기본 출력으로 되돌리기</code>이 첫 번째 쌍으로 되돌리고, <code>(없음)</code>은 마스터 자체의 출력을 끕니다. 장치에 없는 선택은 <code>(없음)</code>으로 표시됩니다. 장치의 출력이 2개뿐이면 목록 아래의 안내가 알려 줍니다.</p>
+<p>헤드폰 믹스, 모니터 컨트롤러, 라이브 장비에 쓰세요. <code>파일 › 내보내기</code>로 이 모두를 한 파일에 쓸 수도 있습니다. 익스포트 창에서 <code>채널</code>를 <code>하드웨어 출력, 각 1채널 (LYNX)</code>로 설정하세요.</p>
+<h2 id="run-a-track-through-outboard-gear">트랙을 아웃보드 장비에 통과시키기</h2>
+<p><code>하드웨어 인서트</code>는 LYNX SHARE의 추가 기능입니다. 다른 이펙트처럼 이펙트 슬롯에 추가합니다.</p>
+<div class="tablewrap"><table><thead><tr><th>컨트롤</th><th>기능</th></tr></thead><tbody><tr><td><code>보내기</code>, <code>Return</code></td><td>나가는 레벨과 돌아오는 레벨, 각각 ±24 dB</td></tr><tr><td><code>드라이/웻</code></td><td>기본값의 <code>드라이/웻</code>은 리턴만 보냅니다. 낮추면 원래 소리가 섞입니다</td></tr><tr><td><code>반전</code></td><td>리턴의 위상을 뒤집습니다</td></tr><tr><td><code>출력</code>, <code>Output mono</code></td><td>장비가 연결된 장치 출력이며, 쌍 또는 모노입니다</td></tr><tr><td><code>입력</code>, <code>Input stereo</code></td><td>리턴이 돌아오는 장치 입력이며, 쌍 또는 채널 하나입니다</td></tr><tr><td><code>핑</code></td><td>왕복 지연을 측정합니다</td></tr></tbody></table></div>
+<p>세팅마다 한 번 합니다.</p>
+<ol><li>출력을 장비에 케이블로 연결하고, 장비를 다시 입력에 연결합니다.</li><li><code>출력</code>과 <code>입력</code>을 고릅니다. 고르기 전까지 에디터에 <code>장비가 연결된 출력과 입력을 선택하세요</code>라고 나옵니다.</li><li><code>핑</code>을 클릭합니다. LYNX SHARE가 클릭을 몇 번 내보내고 리턴에서 그것을 듣습니다. 창에 왕복 지연이 샘플과 밀리초로 표시된 뒤 <code>측정됨: 지연 보정됨</code>가 나옵니다.</li></ol>
+<p>왕복 지연은 플러그인의 지연으로 보고되므로 다른 트랙도 같은 양만큼 지연되어 모든 것이 타이밍을 유지합니다. 핑이 실패하면 창이 이유를 알려 줍니다. 클릭이 돌아오지 않았거나(케이블과 리턴 레벨을 확인하세요), 클릭이 빠졌거나, 왕복 지연이 안정적이지 않았다는 것입니다.</p>
+<p>오디오 장치나 버퍼 크기를 바꾸면 측정한 시간이 더 이상 맞지 않습니다. LYNX SHARE가 이를 알아차리면 <code>지금 핑</code> 또는 <code>나중에</code>를 묻고, 인서트에는 <code>다른 오디오 설정에서 측정됨</code>이 표시됩니다.</p>
+<h2 id="exports">익스포트</h2>
+<p>장비는 곡보다 빠르게 돌 수 없으므로, 일반 익스포트는 드라이 신호를 Hardware Insert에 통과시키며 여전히 정렬을 유지하도록 지연시킵니다. 리턴을 파일에 남기려면 익스포트 창에서 <code>하드웨어를 거쳐 실시간으로 렌더링</code>을 체크하세요. 그러면 익스포트에 곡 길이만큼 시간이 걸리고 트랜스포트를 건드리지 말아야 합니다. <a href="/wiki/exporting/">내보내기</a>를 참고하세요.</p>
+<h2 id="related">관련 문서</h2>
+<ul><li><a href="/wiki/mixer/">믹서</a></li><li><a href="/wiki/audio-setup/">오디오 설정</a></li><li><a href="/wiki/recording/">녹음</a></li></ul>

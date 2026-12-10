@@ -1,7 +1,8 @@
 ---
-source: fa1e3176f6
+source: 7abe4724cc
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-![De pagina Algemeen van het venster Instellingen, met de paginatabs bovenaan](/assets/img/wiki/settings-general.webp)
+![De pagina General van het venster Settings, met de paginatabs bovenaan](/assets/img/wiki/settings-general.webp)
 
 Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Bestanden, LYNX extras, Project en Info. De eerste zes horen bij het programma. Project en Info horen bij het geopende project en worden ermee opgeslagen. Elke pagina heeft een eigen item bovenaan het menu `Opties`.
 
@@ -10,7 +11,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 1. Open het menu `Opties` en kies een pagina, bijvoorbeeld `Algemene instellingen...`.
 2. Klik bovenaan op een andere tab om naar een andere pagina te gaan.
 3. Wijzig de instelling. Ze werkt direct, behalve de taal en het interfacelettertype, die werken zodra LYNX SHARE opnieuw start.
-4. Om een pagina opnieuw te beginnen klik je onderaan het venster op `Deze pagina resetten` en bevestig je. `Ongedaan maken` haalt het enkele seconden terug. Wat de setup de jouwe maakt blijft: de taal en de lay-outstijl, de audio- en MIDI-apparaten, de controllerkoppelingen en je opgeslagen themapresets. De pagina's Project, Info en Bestanden hebben geen reset.
+4. Om een pagina opnieuw te beginnen klik je onderaan het venster op `Deze pagina resetten` en bevestig je. Met `Ongedaan maken` haal je het enkele seconden terug. Wat de setup de jouwe maakt blijft: de taal en de lay-outstijl, de audio- en MIDI-apparaten, de controllerkoppelingen en je opgeslagen themapresets. De pagina's Project, Info en Bestanden hebben geen reset.
 
 `F10` opent de MIDI-pagina en `F11` de pagina Info.
 
@@ -61,7 +62,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | Opstarten | Splashscreen, opstartgeluid, en bij elke start op de achtergrond zoeken naar nieuwe plugins |
 | Bewerken | Typtoetsenbord als piano, kanaaleditors open houden, de seektijd onthouden, uitgerekte patternclips loopen |
 | `Alle nieuwe plug-ins losmaken` | Aan: het venster van een plugin die je toevoegt opent losgemaakt, bovenop de panelen. Uit (standaard): het opent vastgemaakt in het hoofdvenster |
-| `Monofoon schilderen in de pianorol` | Aan: het Tekenen-gereedschap vervangt de noten onder elke nieuwe noot, en Shift tekent erboven. Uit: andersom |
+| `Monofoon schilderen in de pianorol` | Aan: het Paint-gereedschap vervangt de noten onder elke nieuwe noot, en Shift tekent erboven. Uit: andersom |
 | `Gekoppelde modules automatisch selecteren` | Een pluginvenster focussen selecteert zijn mixertrack. Standaard aan |
 | `Voorrang van het typtoetsenbord standaard uitschakelen` | Voor plugins die je vanaf dat moment toevoegt. Standaard uit |
 | `Maximaal aantal ongedaan-maakstappen` | 25 tot 1000 |
@@ -96,7 +97,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 
 ## LYNX extras
 
-`Opties › LYNX-extra's...`. De eigen toevoegingen van LYNX SHARE op één plek. Enkele die alleen het uiterlijk veranderen staan standaard aan, net als een paar kleine toevoegingen: MIDI-bestanden die op de Playlist worden neergezet worden patternclips, de gain-greep van een clip blijft in beeld, nieuwe projecten in de Clip-launch-indeling krijgen een mixertrack voor elke track, de lijst Recent en één rij per plug-in in de plug-inlijsten, de MIDI-voorbeluistering, het aanvullen met Tab en Recente downloads in de Browser, en in de Clip-launch-indeling volgt neergezette audio het tempo. Twee die aan staan veranderen het geluid: uitgerekte patternclips herhalen hun pattern, en in de Simple-indeling neemt een neergezette loop het tempo en de toonsoort uit zijn audio over. De rest staat uit. **Als FL** zet alle extra's uit behalve twee die FL Studio ook heeft: Esc sluit het venster met focus, en het startscherm. **Aanbevolen** zet elk terug op zijn standaard. Elke schakelaar is dezelfde instelling als in het menu of op de pagina die zijn regel noemt, en de regel van elke die standaard aan staat zegt dat.
+`Opties › LYNX-extra's...`. De eigen toevoegingen van LYNX SHARE op één plek. Enkele die alleen het uiterlijk veranderen staan standaard aan, net als een paar kleine toevoegingen: MIDI-bestanden die op de Playlist worden neergezet worden patternclips, de gain-greep van een clip blijft in beeld, nieuwe Clip-launch-projecten krijgen een mixertrack voor elke track, de lijst Recent en één rij per plugin in de pluginlijsten, de MIDI-voorbeluistering, het aanvullen met Tab en Recente downloads in de Browser, en in de Clip-launch-lay-out volgt neergezette audio het tempo. Twee die aan staan veranderen het geluid: uitgerekte patternclips herhalen hun pattern, en in de Simple-lay-out neemt een neergezette loop het tempo en de toonsoort uit zijn audio over. De rest staat uit. **FL-exact** zet elke extra uit, behalve twee die FL Studio ook heeft: Esc sluit het venster met focus, en het startscherm. **Recommended** zet elk terug op zijn standaard. Elke schakelaar is dezelfde instelling als in het menu of op de pagina die zijn regel noemt, en de regel van elke schakelaar die standaard aan staat zegt dat.
 
 | Instelling | Wat het doet |
 |---|---|
@@ -112,14 +113,14 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `Een apparaat selecteren selecteert de insert ervan in de Mixer` | De Mixer volgt het apparaat dat je in de Device-weergave kiest |
 | `Een gamecontroller gebruiken` | Dezelfde schakelaar als op de MIDI-pagina |
 | `Een trackkop slepen verplaatst de track (LYNX)` | Aan. Gewoon slepen aan de kop van een Playlist-track verplaatst de track. Uit: alleen `Alt`+slepen doet dat, zoals in FL Studio |
-| `Ctrl+V pastes files copied in the file manager (LYNX)` | Aan. Audio- of MIDI-bestanden die je in je bestandsbeheerder hebt gekopieerd, worden geplakt zoals neerzetten ze zou plaatsen: in de Playlist, het Channel Rack of de Browser |
+| `Ctrl+V pastes files copied in the file manager (LYNX)` | Aan. Audio- of MIDI-bestanden die je in je bestandsbeheerder hebt gekopieerd, worden geplakt zoals een drop ze zou plaatsen: in de Playlist, het Channel Rack of de Browser |
 | `Een effectslot naar een andere insert slepen om het te kopiëren (LYNX)` | Aan. De naam van een slot, uit het effectenpaneel naar een strip gesleept, kopieert het effect met zijn instellingen |
 | `Opslaan als en Opslaan in nieuwe projectmap gebruiken het Opslaan als-venster (LYNX)` | Uit. Opslaan als van een al opgeslagen project gebruikt het venster Save as in plaats van het bestandsvenster |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Aan. Met meerdere kanalen geselecteerd in het Channel Rack beweegt de knop op elk van hen |
 | `Knoppen en dempschakelaars van een geselecteerd kanaal veranderen alle geselecteerde kanalen (LYNX)` | Uit. Hetzelfde zonder `Shift`, ook voor een reset en de muteschakelaar, zoals in de mixer van Ableton Live |
 | `Recente downloads in de Browser (LYNX)` | Aan. De Browser toont de audiobestanden die in je map Downloads aankomen, elk met een knop `Analyseren`, en een melding biedt aan een nieuw bestand te analyseren. Zie [Browser](/wiki/browser/#recent-downloads) |
-| `Audio die in de Clip-launch-indeling wordt gesleept volgt het tempo` | Aan. Audio die in de Clip-launch-indeling wordt neergezet, wordt gewarpt naar het tempo van het project (Auto-warp), in dezelfde stap voor ongedaan maken als het neerzetten |
-| `Audio die op de Playlist wordt gesleept volgt het tempo (Pattern-indeling, LYNX)` | Uit. Hetzelfde in de Pattern-indeling, waar FL Studio een neergezette clip laat zoals hij is |
+| `Audio die in de Clip-launch-indeling wordt gesleept volgt het tempo` | Aan. Audio die in de Clip-launch-lay-out wordt neergezet, wordt gewarpt naar het tempo van het project (Auto-warp), in dezelfde stap voor ongedaan maken als het neerzetten |
+| `Audio die op de Playlist wordt gesleept volgt het tempo (Pattern-indeling, LYNX)` | Uit. Hetzelfde in de Pattern-lay-out, waar FL Studio een neergezette clip laat zoals hij is |
 
 ## Project
 
@@ -157,6 +158,38 @@ Het venster `Aanpassen` is geen pagina van de Instellingen. Klik met rechts op d
 
 `Opties › Projectinfo...`. Titel, auteur, genre, weblink en opmerkingen van het project, en `Deze pagina tonen wanneer het project wordt geopend`. Onderaan staat wanneer het project is gemaakt en de werktijd.
 
+## Waar LYNX caches bewaart
+
+LYNX SHARE bewaart wat werk op schijf, zodat het volgende afspelen of openen sneller gaat. Deze bestanden mag je altijd verwijderen. Ze worden opnieuw gemaakt wanneer dat nodig is, en geen enkel project hangt ervan af, behalve in één geval hieronder.
+
+| Wat | Waar | Grootte |
+|---|---|---|
+| Uitgerekte kopieën van samples (gemaakt als je tempo of toonhoogte wijzigt) | Een map met de naam `LYNX-cache` in de tijdelijke map van het systeem | Teruggebracht tot 3/4 van 1 GB als ze boven 1 GB komt, oudste eerst |
+| Gedecodeerde kopieën van samples die geen WAV zijn, voor snel afspelen | Dezelfde map `LYNX-cache` | Teruggebracht tot 3/4 van 2 GB als ze boven 2 GB komt, oudste eerst |
+| Afbeeldingen van golfvormen (`wavecache`) | Cachemap van LYNX SHARE (hieronder) | Hoogstens 600 bestanden; de oudste gaan eerst |
+| Pluginafbeeldingen voor de pluginlijst (`plugin-thumbs`) | Cachemap van LYNX SHARE | Klein |
+| Geluid uit een video, M4A / AAC gedecodeerd naar WAV, en ADR-pieptonen (`video-audio`, `adr`) | Cachemap van LYNX SHARE | Geen limiet |
+
+De cachemap van LYNX SHARE is `~/.cache/LYNX` op Linux (of onder `$XDG_CACHE_HOME`), `~/Library/Caches/LYNX` op macOS, en de instellingenmap `LYNX` op Windows (`%APPDATA%\LYNX`).
+
+Het opschonen draait één keer per sessie, op de achtergrond. Achtergebleven tijdelijke bestanden in de stretch-cache die ouder zijn dan een uur worden ook verwijderd.
+
+Pas op in één geval: als je het geluid van een video naar de Playlist stuurt, wijst het project naar de uitgepakte WAV in `video-audio`. Maak die map niet leeg zolang een project hem gebruikt. `Bestand › Alles verzamelen en opslaan` kopieert zulke bestanden in het project.
+
+## Een project opruimen
+
+Deze opdrachten verwijderen bestanden van een project, en ze vragen eerst om bevestiging:
+
+| Opdracht | Wat het doet |
+|---|---|
+| `Bestand › Ongebruikte opnames verwijderen en opslaan...` | Verwijdert de takes van dit project in de map `Audio/Recorded` die geen kanaal of clip gebruikt, en slaat daarna op. Ze gaan naar de prullenbak als het systeem er een heeft. Sla het project eerst op. Als je een project sluit dat takes heeft die het niet gebruikt, vraagt LYNX SHARE hetzelfde |
+| `Extra › Macro's › Ongebruikte audioclips opruimen` | Verwijdert de audioclips die op geen enkele Playlist-track staan |
+| `Bestand › Alles verzamelen en opslaan` | Kopieert de bestanden van buiten de map van het project erin, en slaat op |
+
+Back-ups en automatische opslagen staan in de map `autosave` van de instellingenmap. LYNX SHARE roteert ze zelf.
+
+Als een opslagactie wordt onderbroken, kan naast het project een verborgen bestand met een naam als `.<project>_temp<letters>.lynx` achterblijven. Het is een gedeeltelijke kopie. Als het project zelf gewoon opent, kun je het verwijderen.
+
 ## Goed om te weten
 
 - De timebase staat vast op 960 ticks per kwartnoot. Projecten uit FL Studio worden daarnaar omgezet.
@@ -165,12 +198,12 @@ Het venster `Aanpassen` is geen pagina van de Instellingen. Klik met rechts op d
 - De update-instellingen ontbreken in de Microsoft Store-versie, omdat de Store hem bijwerkt.
 - Sneltoetsen staan in `Opties › Sneltoetsen beheren...`, niet op een pagina van Instellingen.
 - Sommige schakelaars staan in menu's, niet in dit venster. `Lage latentie tijdens opnemen` staat in het menu met opnameopties naast de opnameknop en in het menu `Opnemen naar schijf` van de Mixer. `Klavierstijl` staat in het menu View van de Piano Roll.
-- De plugin database is een map, `Plugindatabase` in de map `LYNX` van je documenten. Je kunt hem indelen in de bestandsbeheerder.
+- De plugindatabase is een map, `Plugindatabase` in de map `LYNX` van je documenten. Je kunt hem indelen in de bestandsbeheerder.
 
 ## Gerelateerd
 
 - [Audio instellen](/wiki/audio-setup/)
 - [MIDI-controllers](/wiki/midi-controllers/)
 - [Sneltoetsen](/wiki/shortcuts/)
-- [Plugins van derden](/wiki/plugins/)
+- [Plugins](/wiki/plugins/)
 - [Lay-outs](/wiki/layouts/)

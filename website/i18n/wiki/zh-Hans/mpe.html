@@ -1,0 +1,15 @@
+<p>MPE（MIDI Polyphonic Expression，MIDI 复音表现力）让每个音符都有自己的弯音、滑动和压力，就像 Seaboard、Linnstrument 或 Push 3 的演奏方式。它是 LYNX SHARE 的新增功能：FL Studio 没有 MPE 开关。LYNX SHARE 把 MPE 映射到钢琴卷帘已有的音符属性上。</p>
+<h2 id="what-each-gesture-becomes">每种手势会变成什么</h2>
+<div class="tablewrap"><table><thead><tr><th>在控制器上</th><th>MIDI 消息</th><th>音符的属性</th><th>在哪里看到</th></tr></thead><tbody><tr><td>手指横向滑动或弯曲琴键</td><td>音符自己通道上的弯音</td><td><code>微调音高</code>，以音分计</td><td>钢琴卷帘的通道框：<code>微调音高</code></td></tr><tr><td>手指上下滑动（滑音、音色）</td><td>CC 74</td><td><code>Mod X</code></td><td>通道框：<code>Mod X</code></td></tr><tr><td>触碰之后用力按压</td><td>通道压力</td><td><code>Mod Y</code></td><td>通道框：<code>Mod Y</code></td></tr></tbody></table></div>
+<p>数值范围：</p>
+<ul><li>弯音：成员通道的弯音范围是 48 个半音，这是 MPE 规范的默认值。微调音高的范围是 -120 到 +120 音分，所以较大的弯音会在 1.2 个半音处被截断。</li><li>CC 74：中间值 (64) 对应 <code>Mod X</code> 0.5，即中心位置。更低的值向 0 下降，更高的值向 1 上升。</li><li>压力：没有压力对应 <code>Mod Y</code> 0.5，满压力为 1。<code>Mod Y</code> 低于 0.5 时不发送压力。</li></ul>
+<h2 id="turn-it-on">打开它</h2>
+<ol><li>打开 <code>选项 › MIDI设置...</code> (<code>F10</code>)。</li><li>找到该设备。在第一个列表（显示 <code>任意MIDI通道</code>）中，选择 <code>MPE 控制器</code>（在列表的末尾）。</li><li>在旁边的框中选择成员通道，从 <code>通道 2</code> 到 <code>Channels 2-16</code>。MPE 的低区使用 MIDI 通道 1 作为主通道，从 2 开始往上的通道每个对应一个音符。</li><li>开始弹奏。在<a href="/wiki/channel-rack/">通道机架</a>中选择一个带有会跟随这些数值的乐器的通道。</li></ol>
+<p>Sampler 和 LYNX SHARE 的内置合成器会跟随微调音高、<code>Mod X</code> 和 <code>Mod Y</code>。当插件窗口 <code>封装器设置</code> 中 <code>MIDI</code> 下的 <code>MPE</code> 开启时，第三方插件会收到 MPE。这时每个音符都在自己的 MIDI 通道上发出，通道为 2 到 16，微调音高作为该通道的弯音，<code>Mod X</code> 作为 CC 74，<code>Mod Y</code> 作为压力。读取 VST3 逐音符调音的插件会通过这种方式得到音高。</p>
+<h2 id="recording-and-editing">录制和编辑</h2>
+<p>录制的音符对这三项各只保留一个值。它们在<a href="/wiki/piano-roll/">钢琴卷帘</a>中显示为普通音符，通道框可以编辑它们。</p>
+<p>在片段启动工作流程的片段视图中，<code>MPE</code> 标签页会显示每个音符的曲线。带有逐音符表现力的 Live 套装打开时会带着它们的曲线。该标签页有 <code>滑音</code>、<code>压力</code>、<code>力度</code> 和 <code>释音力度</code> 通道，从 <code>显示通道:</code> 菜单中选择。在某个通道中，点击线条可添加一个点，拖动点可移动它，双击它可删除。<code>B</code> 是绘制模式：拖动即可画出曲线。这些曲线涵盖弯音、滑动和压力。</p>
+<h2 id="limits">限制</h2>
+<ul><li>只支持低区。</li><li>MPE 只会送到微调音高、<code>Mod X</code> 和 <code>Mod Y</code>。它不是通用的逐声部调制路由。</li><li>它还没有与来自其他程序的录制参考进行比较，也还没有在 LYNX SHARE 自己的测试中用真实的 MPE 控制器试过。</li></ul>
+<h2 id="related">相关</h2>
+<ul><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/piano-roll/">钢琴卷帘</a></li><li><a href="/wiki/layouts/">布局</a></li></ul>

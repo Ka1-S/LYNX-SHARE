@@ -1,7 +1,8 @@
 ---
-source: 845f812ba3
+source: a82c560f81
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-O LYNX SHARE é uma DAW gratuita e de código aberto para Windows, macOS e Linux com três layouts em um só programa. O padrão é o layout Pattern: você programa patterns no Channel Rack e no Piano Roll, os arranja na Playlist e os mixa no Mixer. O layout de lançamento de clipes dispara clipes e cenas de uma grade, no estilo do Ableton Live, e o layout Simple mistura o estilo acessível de janela única do BandLab com o jeito de trabalhar do FL Studio Mobile. `Exibir › Estilo de layout` alterna entre eles a qualquer momento. Abre projetos do FL Studio (`.flp`), sets do Ableton Live (`.als`), projetos do FL Studio Mobile (`.flm`), arquivos DAWproject, projetos do GarageBand e do BandLab e módulos tracker, exporta `.flp`, `.als`, `.dawproject` e `.flm` e salva no seu próprio formato `.lynx`.
+O LYNX SHARE é uma DAW gratuita e de código aberto para Windows, macOS e Linux com três layouts em um só programa. O padrão é o fluxo de trabalho do FL Studio: você programa patterns no Channel Rack e no Piano Roll, os arranja na Playlist e os mixa no Mixer. O layout de lançamento de clipes dispara clipes e cenas de uma grade, no estilo do Ableton Live, e o layout Simple mistura o estilo acessível de janela única do BandLab com o jeito de trabalhar do FL Studio Mobile. `Exibir › Estilo de layout` alterna entre eles a qualquer momento. Abre projetos do FL Studio (`.flp`), sets do Ableton Live (`.als`), projetos do FL Studio Mobile (`.flm`), arquivos DAWproject, projetos do GarageBand e do BandLab e módulos tracker, exporta `.flp`, `.als`, `.dawproject` e `.flm` e salva no seu próprio formato `.lynx`.
 
 É uma versão beta. Espere bugs e salve com frequência.
 
@@ -27,7 +28,7 @@ Plugins de terceiros são opcionais. O LYNX SHARE tem seus próprios instrumento
 
 ## Salvar o seu trabalho
 
-`Ctrl+S` salva, `Ctrl+Shift+S` salva com um novo nome e `Ctrl+Alt+S` salva uma nova versão (Song_2, Song_3 e assim por diante); no Layout Pattern, `Ctrl+N` também, como no FL Studio. Há um salvamento automático, acessível por `Arquivo › Abrir pasta de salvamento automático` e `Arquivo › Voltar ao último backup...`.
+`Ctrl+S` salva, `Ctrl+Shift+S` salva com um novo nome e `Ctrl+Alt+S` salva uma nova versão (Song_2, Song_3 e assim por diante); no layout Pattern, `Ctrl+N` também, como no FL Studio. Há um salvamento automático, acessível por `Arquivo › Abrir pasta de salvamento automático` e `Arquivo › Voltar ao último backup...`.
 
 `Arquivo › Novo a partir de modelo` tem quatro pontos de partida: Empty, Basic beat, Trap with 808 e House.
 
@@ -66,3 +67,5 @@ LYNX.exe --showcase out.lynx
 - [Um passeio pela janela](/wiki/tour/)
 - [Sua primeira música](/wiki/first-song/)
 - [Download](/download/)
+- [Músicas de demonstração e conteúdo integrado](/wiki/demo-content/)
+- [Dicas de desempenho](/wiki/performance-tips/)

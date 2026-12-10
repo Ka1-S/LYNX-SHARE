@@ -1,5 +1,6 @@
 ---
-source: e5206a071d
+source: 1bbce1aa88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Jede Überschrift unten ist ein Problem. Steht deines nicht dabei, melde es wie am Ende beschrieben.
 
@@ -44,6 +45,37 @@ chmod +x LYNX-*.AppImage
 ```
 
 `./install.sh` installiert LYNX SHARE für deinen Benutzer unter `~/.local`, mit Menüeintrag. `./install.sh --uninstall` entfernt es.
+
+### LYNX SHARE startet nicht vollständig
+
+Endet ein Start, bevor das Fenster bereit ist (ein Absturz, ein Hänger oder das System hat das Programm beendet), ist der nächste Start ein **abgesicherter Start**. LYNX SHARE macht das von selbst. Du musst nichts tun, und der Start nach dem abgesicherten Start ist wieder ein normaler.
+
+Ein abgesicherter Start überspringt, was ein Start aus der letzten Sitzung und von deinen Plugins liest:
+
+- das Startprojekt: Stattdessen öffnet sich ein leeres Standardprojekt. Eine Datei, die du in der Befehlszeile angegeben hast, öffnet sich ohne ihre Plugins von Drittanbietern;
+- die Startseite;
+- die gespeicherte Position und Größe des Hauptfensters sowie das Panel-Layout. Beide Dateien bleiben erhalten, umbenannt in `main-window (before safe start).txt` und `workspace (before safe start).txt` im [Einstellungsordner](/wiki/install/), und werden nicht gelesen;
+- die Plugin-Suche beim Start und das Laden von LV2-Plugins im Programm.
+
+Ein Hinweis namens `Sicherer Start` sagt das. Deine Projekte und übrigen Einstellungen bleiben unberührt.
+
+Willst du einen abgesicherten Start mit Absicht, zum Beispiel um herauszufinden, welches Plugin einen Start stoppt, führe aus:
+
+```
+LYNX.exe --safe-mode
+```
+
+Die Option ist auf jedem System dieselbe. Siehe [Befehlszeile](/wiki/command-line/).
+
+### Auch der abgesicherte Start endet nicht
+
+Stoppt auch ein abgesicherter Start vorzeitig, ist der nächste ein **sauberer Start**. LYNX SHARE verschiebt die Einstellungsdateien in einen Ordner namens `Settings before the clean start <date>` im Einstellungsordner und startet wie auf einem neuen Computer. Nichts wird gelöscht. Deine Sprache, die abgeschlossene Einrichtung, der Absturzverlauf, deine Sicherungen und deine Projekte bleiben, wo sie waren.
+
+Die Meldung sagt, dass die letzten beiden Starts nicht fertig wurden. Um die verursachende Datei zu finden, kopiere Dateien einzeln aus dem neuen Ordner zurück und starte LYNX SHARE nach jeder. Funktioniert ein sauberer Start trotzdem nicht, [melde es](#report-a-problem) und hänge die Absturzdateien an.
+
+### Ein Projekt, das LYNX SHARE am Öffnen hindert
+
+Stürzt es bei einem einzelnen Projekt ab, nutze `Datei › Ohne Plugins von Drittanbietern öffnen...`. Jedes Plugin behält seine Einstellungen. Siehe [Plugins](/wiki/plugins/).
 
 ## Ton
 
@@ -164,3 +196,5 @@ Du kannst auch ein Issue unter [github.com/Ka1-S/LYNX-SHARE/issues](https://gith
 - [Installation](/wiki/install/)
 - [FAQ](/faq/)
 - [Absturzschutz](/why/#crash)
+- [Performance-Tipps](/wiki/performance-tips/)
+- [Das Projekt unterstützen](/wiki/support/)

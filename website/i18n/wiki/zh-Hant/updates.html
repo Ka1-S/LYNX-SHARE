@@ -1,0 +1,18 @@
+<p>LYNX SHARE 更新很頻繁。它可以告訴你有新版本、幫你安裝，也能在新版本不合用時換回舊版。這當中沒有帳號，也沒有 LYNX 的伺服器：版本清單來自專案在 GitHub 上的公開發行頁面。</p>
+<h2 id="how-the-check-works">檢查的方式</h2>
+<p>第一次啟動 LYNX SHARE 時，歡迎卡片會顯示已勾選的 <code>自動檢查更新</code>。在你回答卡片之前，不會檢查任何東西。之後，每次啟動幾秒後，LYNX SHARE 會讀取發行清單，並把最新的版本號與自己的比較。清單會保存三小時，所以在這段時間內最多只會詢問一次。</p>
+<p>當有較新的版本時，工具列下方會出現一條訊息列，寫著 <code>LYNX SHARE &lt;version&gt; 已推出</code>。上面有 <code>新功能</code>、一個 <code>更新</code> 按鈕（或 <code>下載...</code>，見下文），以及一個會略過該版本的關閉按鈕。<code>說明 › 此版本的新功能...</code> 會在網站上開啟發行說明。</p>
+<p>若要關閉自動檢查，請開啟 <code>選項 › 一般設定...</code>，在 <code>更新</code> 區段清除 <code>自動檢查更新</code>。那裡的 <code>立即檢查</code> 和 <code>說明 › 檢查更新...</code> 隨時都可以詢問。如果檢查失敗，只有手動檢查才會告訴你；自動檢查會保持安靜。</p>
+<h2 id="channels">頻道</h2>
+<p>沒有頻道可選。LYNX SHARE 永遠只提供版本號比你高的最新發行版，名稱中的階段（<code>alpha</code>、<code>beta</code>）不會影響判斷。一個建置和它自己的發行版是同一個版本，所以 0.1.34 不會被提供 0.1.34-beta。</p>
+<h2 id="what-update-does"><code>更新</code> 做了什麼</h2>
+<div class="tablewrap"><table><thead><tr><th>你的版本</th><th>會發生什麼</th></tr></thead><tbody><tr><td>Windows 安裝程式</td><td>下載新的安裝程式，詢問是否儲存你的專案，安裝後重新啟動</td></tr><tr><td>Windows 可攜式 zip、macOS</td><td>把新檔案下載到你的「下載」資料夾並顯示它</td></tr><tr><td>Linux AppImage</td><td>就地更新 AppImage 檔案，可以的話只下載有變動的部分</td></tr><tr><td>Linux <code>.tar.gz</code></td><td><code>下載...</code> 會在瀏覽器中開啟發行頁面</td></tr><tr><td>Microsoft Store</td><td>由 Store 更新。這個版本沒有檢查，也沒有更新訊息列</td></tr></tbody></table></div>
+<p>每個下載在使用前，都會對照其發行版的 <code>SHA256SUMS.txt</code> 檢查。損毀的檔案會被拒絕。AppImage 更新之後，訊息列會提供 <code>刪除舊副本...</code>，並會先詢問。</p>
+<h2 id="go-back-to-the-earlier-version">回到先前的版本</h2>
+<p><code>說明 › 回到 &lt;version&gt;...</code>（<code>選項 › 一般設定...</code> 的 <code>更新</code> 中也有）會安裝你在上次更新之前使用的版本。如果 LYNX SHARE 不知道是哪一版，這個項目會顯示為 <code>回到上一個版本...</code>，並選用比你的版本更舊的最新發行版。</p>
+<ol><li>選擇這個項目。LYNX SHARE 會告訴你它要安裝哪個版本。</li><li>按一下 <code>回退</code>。你的專案會先被儲存，並在重新啟動後再次開啟。</li><li>舊版本啟動。自動檢查不會立刻再次提供你剛離開的版本。<code>說明 › 檢查更新...</code> 仍然會。</li></ol>
+<p>用較新版本儲存的專案，在舊版本中仍然可以開啟。當專案來自較新的版本時，LYNX SHARE 會告訴你。如果其中有舊版不認得的內容，請在回退之前使用 <code>檔案 › 為舊版 LYNX 儲存副本...</code>（請參閱<a href="/learn/save-backups/">儲存、版本與備份</a>）。</p>
+<h2 id="offline">離線</h2>
+<p>使用 <code>LYNX_OFFLINE=1</code> 或 <code>--offline</code> 選項時，不會檢查或下載任何東西。請參閱<a href="/wiki/privacy-offline/">隱私與離線模式</a>。</p>
+<h2 id="related">相關頁面</h2>
+<ul><li><a href="/wiki/install/">安裝與更新</a></li><li><a href="/wiki/privacy-offline/">隱私與離線模式</a></li><li><a href="/updates/">更新</a></li><li><a href="/wiki/troubleshooting/">疑難排解</a></li></ul>

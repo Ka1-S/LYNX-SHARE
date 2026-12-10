@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE también se ejecuta sin abrir su ventana. Una opción renderiza un proyecto a audio, otras lo convierten a un proyecto de FL Studio o a un set de Ableton Live, y varias sirven para hacer pruebas. Las comprobaciones del propio proyecto usan las mismas opciones.
 
@@ -30,6 +31,7 @@ Abre un proyecto `.lynx` sin cargar sus plugins de terceros, como hace `Archivo 
 
 | Opción | Qué hace |
 |---|---|
+| `--safe-mode` | Arranca como un inicio seguro: un proyecto vacío, sin página de inicio, sin la posición guardada de la ventana ni la disposición de los paneles y sin escaneo de plugins. Consulta [Solución de problemas](/wiki/troubleshooting/) |
 | `--export <project> <out>` | Renderiza la canción entera con su cola, como la ventana de exportación. La extensión de `<out>` elige el formato: `.wav` (24 bits), `.flac`, `.ogg`, `.mp3` (320 kbps), `.aif` / `.aiff` (24 bits) o `.m4a` (192 kbps, no en Linux) |
 | `--export ... --pattern` | Renderiza solo el patrón actual |
 | `--export ... --insert N` | Renderiza solo la salida del insert N del Mixer |
@@ -78,7 +80,7 @@ Existen para comprobar LYNX SHARE en sí. Son útiles en un informe de error.
 | `--scantest <folder> <report.txt>` | Escanea una carpeta en busca de plugins, en procesos aparte |
 | `--fldb <report.txt> [project.flp]` | Informa de la instalación de FL Studio que se encuentra aquí, su base de plugins y las coincidencias de plugins de un proyecto |
 | `--devicetest <type> <device> <report.txt>` | Abre un driver de audio durante un segundo de silencio e informa del resultado |
-| `--uiperf <project> <report.txt>` | Mide el tiempo de dibujo del Mixer, la Playlist y el Channel Rack |
+| `--uiperf <project> <report.txt>` | Mide el tiempo de dibujo del Mixer, la Playlist y el Channel rack |
 
 Ejemplos:
 
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [Formatos de archivo](/wiki/file-formats/)
 - [Compilar desde el código fuente](/wiki/build-from-source/)
 - [Solución de problemas](/wiki/troubleshooting/)
+- [API remota](/wiki/remote-api/)

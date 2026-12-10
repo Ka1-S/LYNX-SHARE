@@ -1,7 +1,8 @@
 ---
-source: 845f812ba3
+source: a82c560f81
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE 是一款免費、開放原始碼的 DAW，支援 Windows、macOS 和 Linux，一個程式裡有三種工作流程。預設是 FL Studio 工作流程：你在通道機架和鋼琴捲軸中編寫樣式，在播放清單中編排，在混音器中混音。片段啟動工作流程以 Ableton Live 的風格從網格啟動片段和場景，簡易工作流程則把 BandLab 易上手的單一視窗風格和 FL Studio Mobile 的工作方式結合在一起。`檢視 › 版面樣式` 可隨時在它們之間切換。它可以開啟 FL Studio 專案（`.flp`）、Ableton Live 套裝（`.als`）、FL Studio Mobile 專案（`.flm`）、DAWproject 檔案、GarageBand 和 BandLab 專案以及追蹤器模組，匯出 `.flp`、`.als`、`.dawproject` 和 `.flm`，並以自己的 `.lynx` 格式儲存。
+LYNX SHARE 是一款免費、開放原始碼的 DAW，支援 Windows、macOS 和 Linux，一個程式裡有三種版面。預設是 FL Studio 的工作流程：你在通道機架和鋼琴捲簾中編寫樣式，在播放清單中編排，在混音器中混音。片段啟動版面以 Ableton Live 的風格從格線啟動片段和場景，簡易版面則把 BandLab 易上手的單一視窗風格和 FL Studio Mobile 的工作方式結合在一起。`檢視 › 版面樣式` 可隨時在它們之間切換。它可以開啟 FL Studio 專案（`.flp`）、Ableton Live 套裝（`.als`）、FL Studio Mobile 專案（`.flm`）、DAWproject 檔案、GarageBand 和 BandLab 專案以及 tracker 模組，匯出 `.flp`、`.als`、`.dawproject` 和 `.flm`，並以自己的 `.lynx` 格式儲存。
 
 它目前是 beta 版。預期會有錯誤，請經常儲存。
 
@@ -27,7 +28,7 @@ LYNX SHARE 是一款免費、開放原始碼的 DAW，支援 Windows、macOS 和
 
 ## 儲存你的作品
 
-`Ctrl+S` 儲存，`Ctrl+Shift+S` 另存新檔，`Ctrl+Alt+S` 儲存新版本（Song_2、Song_3，依此類推）；在模式版面中 `Ctrl+N` 也可以，和 FL Studio 一樣。有自動儲存，可以從 `檔案 › 開啟自動儲存資料夾` 和 `檔案 › 恢復到上一個備份...` 取得。
+`Ctrl+S` 儲存，`Ctrl+Shift+S` 另存新檔，`Ctrl+Alt+S` 儲存新版本（Song_2、Song_3，依此類推）；在 Pattern 版面中 `Ctrl+N` 也可以，和 FL Studio 一樣。有自動儲存，可以從 `檔案 › 開啟自動儲存資料夾` 和 `檔案 › 恢復到上一個備份...` 取得。
 
 `檔案 › 從範本新增` 有四個起點：Empty、Basic beat、Trap with 808 和 House。
 
@@ -35,7 +36,7 @@ LYNX SHARE 是一款免費、開放原始碼的 DAW，支援 Windows、macOS 和
 
 Windows 的安裝程式和 zip、macOS 的 `.dmg` 以及 Linux 的 `.tar.gz` 都附有展示專案 `Demo.lynx`。用 `檔案 › 開啟...`（`Ctrl+O`）開啟它。在 Windows 上，它位於安裝資料夾中，就在 `LYNX.exe` 旁邊。
 
-你也可以在終端機中產生它。見[命令列](/wiki/command-line/)。
+你也可以在終端機中產生它。請參閱[命令列](/wiki/command-line/)。
 
 ```
 LYNX.exe --showcase out.lynx
@@ -45,8 +46,8 @@ LYNX.exe --showcase out.lynx
 
 | 你想要 | 閱讀 |
 |---|---|
-| 選擇工作流程 | [版面](/wiki/layouts/)、[簡易版面](/wiki/simple-layout/) |
-| 了解各個視窗 | [通道機架](/wiki/channel-rack/)、[鋼琴捲軸](/wiki/piano-roll/)、[播放清單](/wiki/playlist/)、[混音器](/wiki/mixer/)、[瀏覽器](/wiki/browser/) |
+| 選擇版面 | [版面](/wiki/layouts/)、[簡易版面](/wiki/simple-layout/) |
+| 了解各個視窗 | [通道機架](/wiki/channel-rack/)、[鋼琴捲簾](/wiki/piano-roll/)、[播放清單](/wiki/playlist/)、[混音器](/wiki/mixer/)、[瀏覽器](/wiki/browser/) |
 | 開啟其他程式的專案 | [從 FL Studio 轉換](/wiki/coming-from-fl-studio/)、[從 Ableton Live 轉換](/wiki/coming-from-ableton/) |
 | 使用你的 VST、CLAP、LV2 或 AU 外掛 | [外掛](/wiki/plugins/) |
 | 查詢按鍵 | [快速鍵](/wiki/shortcuts/) |
@@ -66,3 +67,5 @@ LYNX.exe --showcase out.lynx
 - [視窗導覽](/wiki/tour/)
 - [你的第一首歌](/wiki/first-song/)
 - [下載](/download/)
+- [示範歌曲與內建內容](/wiki/demo-content/)
+- [效能小技巧](/wiki/performance-tips/)

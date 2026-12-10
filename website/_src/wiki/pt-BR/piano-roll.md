@@ -1,5 +1,6 @@
 ---
-source: a069aa377c
+source: 3081c60d56
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![O Piano Roll](/assets/img/pianoroll.webp)
 
@@ -42,7 +43,7 @@ Cada ferramenta tem uma tecla de letra. As letras funcionam enquanto o teclado d
 - Dê um clique duplo em uma nota para abrir as propriedades dela.
 - `Alt`+roda sobre uma nota muda a velocity dela.
 - `Ctrl`+arrastar seleciona. `Ctrl`+clique seleciona uma nota sozinha, e `Ctrl+Shift`+clique a adiciona à seleção ou a tira, como no FL Studio 2026.
-- `Shift também seleciona com a ferramenta Desenhar, e só adiciona (LYNX)` no menu Exibir (desligado por padrão) faz `Shift`+arrastar com o Lápis desenhar uma caixa de seleção e `Shift`+clique selecionar uma nota.
+- `Shift também seleciona com a ferramenta Desenhar, e só adiciona (LYNX)` no menu View (desligado por padrão) faz `Shift`+arrastar com o Lápis desenhar uma caixa de seleção e `Shift`+clique selecionar uma nota.
 - Segure `Alt` ao arrastar para ignorar a grade. `Backspace` liga e desliga a grade.
 - Com várias notas selecionadas, a alça de esticar estica ou comprime as notas no tempo.
 
@@ -67,23 +68,47 @@ Clique na régua para definir a posição. `Ctrl`+arrastar, arrastar com o botã
 | Follow | A vista rola com o cursor de reprodução enquanto o pattern toca. |
 | Caixa de faixa | Escolhe o que a faixa de baixo edita: Velocity, Pan, Pitch fino, Release, Mod X, Mod Y, Chance ou Faixa de velocity. |
 
+## Step edit: entrar as notas uma a uma
+
+O step edit deixa você escrever uma linha nota por nota a partir de um teclado MIDI, sem pressão sobre o seu timing. É bom para linhas de baixo e acordes.
+
+1. Selecione um canal e o pattern em que quer escrever.
+2. Ligue `Edição por passos`, com `Ctrl+E`, o botão da barra de ferramentas ou o menu de clique direito do botão de gravação. O transporte precisa estar parado.
+3. Toque uma tecla. A nota é escrita na posição, com um passo de duração.
+4. Solte a tecla. A posição avança um passo, e o cursor de reprodução no Piano Roll mostra onde irá a próxima nota.
+
+Para escrever um acorde, segure as teclas juntas. Todas caem no mesmo passo, e a posição avança quando todas as teclas são soltas.
+
+Tocar a mesma tecla de novo no mesmo passo substitui a nota, então é fácil corrigir uma nota errada. Enquanto a música toca, o step edit sai da frente e a gravação normal assume.
+
+### Quanto dura um passo?
+
+Um passo é a grade principal da barra de ferramentas, como no FL Studio. Escolha `1/16` e cada nota dura uma semicolcheia, e a posição avança uma semicolcheia por vez. Se a grade principal não tem tamanho próprio (por exemplo, nenhuma), usa-se a grade do Piano Roll.
+
+### O que ainda não existe
+
+- Você não pode entrar uma pausa. As teclas do teclado numérico do FL Studio que pulam um passo ou voltam um ainda não estão no LYNX SHARE. Para deixar um vazio, desligue o step edit, clique na régua para mover a posição e ligue-o de novo.
+- Não há teclas para duração de nota ou ligaduras. Mude a duração de uma nota depois, no Piano Roll.
+
+Veja também [Gravar notas](/wiki/recording/#recording-notes).
+
 ## Chance e faixa de velocity
 
 Toda nota tem uma Chance e uma Faixa de velocity. A Chance é a probabilidade de a nota tocar cada vez que ela volta. A Faixa de velocity deixa a velocity variar entre a velocity da nota e essa velocity mais a faixa. Escolha `Chance` ou `Faixa de velocity (LYNX)` na caixa de faixa para editá-las. `Ferramentas › Chance (LYNX)` no menu do Piano Roll agrupa as notas selecionadas para que todas ou só uma delas toque, e tem `Redefinir chance e faixa de velocity`.
 
 ## Ferramentas de notas
 
-O menu `Ferramentas` do Piano roll abre as ferramentas de notas do FL Studio como diálogos. Elas atuam nas notas selecionadas, ou em todas as notas quando nenhuma está selecionada. Algumas delas:
+O menu `Ferramentas` do Piano Roll abre as ferramentas de notas do FL Studio como diálogos. Elas atuam nas notas selecionadas, ou em todas as notas quando nenhuma está selecionada. Algumas delas:
 
 | Ferramenta | Tecla | O que faz |
 |---|---|---|
 | Limit | `Alt+K` | Move notas por oitavas para dentro de uma faixa de teclas e depois as limita. Em `Restrição de tom / escala` ele mantém as notas em uma tecla-base e um dos acordes ou escalas do FL Studio, com `Grade` em `Acima`, `Abaixo` ou `Alternar`. `Dobrar para o topo / a base` e `Transpor` definem para onde vão as notas fora da faixa |
 | Flip | `Alt+Y` | `Inverter horizontalmente` espelha as notas no tempo. Com `Preservar os tempos de início`, ligado no início, os inícios são espelhados e as notas mantêm a duração. `Inverter verticalmente` espelha as teclas em torno do meio da faixa delas |
-| Randomise | `Alt+R` | Mudanças aleatórias de velocity, pan, afinação fina, timing e duração, e de Mod X, Mod Y e release |
+| Randomize | `Alt+R` | Mudanças aleatórias de velocity, pan, afinação fina, timing e duração, e de Mod X, Mod Y e release |
 | Scale levels | `Alt+X` | Escala um nível de nota do início ao fim da seleção, com `Deslocamento`, `Centro` (o valor em torno do qual escala) e `Tensão` |
 | LFO | `Alt+O` | Escreve uma forma de LFO em um nível de nota. Clique com o botão direito em um slider `Período` para ver uma lista de 1 passo a 512 passos |
 
-![O Chopper do Piano roll: um padrão de corte, Time mul e os níveis que ele dá às notas novas](/assets/img/wiki/chopper.webp)
+![O Chopper do Piano Roll: um padrão de corte, Time mul e os níveis que ele dá às notas novas](/assets/img/wiki/chopper.webp)
 
 ## Ferramentas MIDI e scripts
 
@@ -103,7 +128,7 @@ A coluna `Scripts` do menu `Ferramentas` lista os scripts do Piano Roll: os do p
 | Transpor | `Shift+Up` / `Shift+Down` | Move a seleção um semitom |
 | Transpor oitava | `Ctrl+Up` / `Ctrl+Down` | Move a seleção uma oitava |
 | Deslocar | `Shift+Left` / `Shift+Right` | Move a seleção um passo da grade |
-| Rolar | `Up` / `Down` / `Left` / `Right` | Rola a visualização. Com o extra do LYNX `As setas movem a seleção sem Shift (LYNX)`, e nos layouts de lançamento de clipes e Simple, elas movem a seleção |
+| Rolar | `Up` / `Down` / `Left` / `Right` | Rola a visualização. Com o extra do LYNX `As setas movem a seleção sem Shift (LYNX)`, e nos layouts Clip-launch e Simple, elas movem a seleção |
 | Quantização rápida | `Ctrl+Q` (`⌥⌘Q` no macOS) | Quantiza inícios e durações |
 | Quantizar inícios | `Shift+Q` | Quantiza só os inícios |
 | Picotar | `Ctrl+U` | Corta as notas na grade |
@@ -114,14 +139,14 @@ A coluna `Scripts` do menu `Ferramentas` lista os scripts do Piano Roll: os do p
 | Exportar MIDI | `Ctrl+Shift+M` | Exporta o pattern como um arquivo MIDI |
 | Zoom | `PageUp` / `PageDown` | Aproxima ou afasta |
 
-As ferramentas de notas (Arpejar, Dedilhar, Espelhar, Aleatorizar, Quantizar, Picotar e outras) abrem caixas de diálogo. As teclas delas estão na página [Atalhos](/wiki/shortcuts/).
+As ferramentas de notas (Arpeggiate, Strum, Flip, Randomize, Quantize, Chop e outras) abrem diálogos. As teclas delas estão na página [Atalhos](/wiki/shortcuts/).
 
 ## Bom saber
 
 - O Piano Roll mostra um canal em um pattern. Mude o pattern atual e ele mostra as notas desse pattern.
 - As letras das ferramentas não fazem nada enquanto o teclado do computador como piano (`Ctrl+T`) está ligado.
 - O clique direito apaga com qualquer ferramenta, então não é preciso trocar para a Borracha por causa de uma nota.
-- `S` é o interruptor Slide aqui. Na Playlist, a mesma letra é a ferramenta Deslizar.
+- `S` é o interruptor Slide aqui. Na Playlist, a mesma letra é a ferramenta Slip.
 - Notas que não são steps simples (outras teclas, notas mais longas, slides) fazem a linha do canal no Channel Rack mostrar uma miniatura em vez de botões de step.
 
 ## Veja também

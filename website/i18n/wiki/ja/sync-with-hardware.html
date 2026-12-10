@@ -1,0 +1,16 @@
+<p>同期は、2 台のマシンを同じテンポ、曲の同じ位置に保ちます。LYNX SHARE は、リーダー(送る側)にも、フォロワー(クロックを受け取る側)にもなれます。どちらも MIDI ページにあります。<code>オプション › MIDI設定...</code> または <code>F10</code> で開きます。</p>
+<h2 id="be-the-leader-send-sync">リーダーになる: 同期を送る</h2>
+<ol><li><code>出力デバイス</code> で、お使いの機器を探します。見つからないときは <code>デバイスリストを更新</code> をクリックします。</li><li><code>マスター同期を送信</code> にチェックを入れます。</li><li>隣のボックスで、送る内容を選びます。</li></ol>
+<div class="tablewrap"><table><thead><tr><th>選択肢</th><th>送るもの</th></tr></thead><tbody><tr><td><code>MIDIクロック</code></td><td>4 分音符あたり 24 パルスに、Start、Continue、Stop、Song Position Pointer を加えたもの。ドラムマシン、シーケンサー、モジュラー機器に最適です</td></tr><tr><td><code>MTC 24 fps</code>, <code>MTC 25 fps</code></td><td>映画または PAL レートの MIDI タイムコード</td></tr><tr><td><code>MTC 30 fps (ノンドロップ)</code>, <code>MTC 30 fps (ドロップ)</code></td><td>毎秒 30 フレームの MTC</td></tr><tr><td><code>MTC 29.97 fps (ノンドロップ)</code>, <code>MTC 29.97 fps (ドロップ)</code></td><td>NTSC レートの MTC</td></tr></tbody></table></div>
+<p>MTC は曲の時間をクォーターフレームとして送り、位置がジャンプしたときはフルフレームも送ります。テープ式のレコーダーやビデオソフトで使います。テンポに合わせて動くものには <code>MIDIクロック</code> を使ってください。</p>
+<ol><li>再生を押します。もう一方の機器が LYNX SHARE と一緒に始まります。</li></ol>
+<p><code>オフセット (ms)</code> は、同期を -1000 〜 1000 ms ずらします。正の値だと送るタイミングが遅くなり、負の値だと早くなります。機器が遅れるときに使います。オフセットは出力ごとに別々です。</p>
+<p><code>オールノートオフを送信</code> は、LYNX SHARE の起動時とエクスポート後に、機器へオールノートオフのメッセージを送ります。<code>トランスポート時にプラグインをリセット</code> がオンの状態で新しい位置へジャンプしたときは、すべての MIDI チャンネルにもオールノートオフ(CC 123)を送るので、音が鳴りっぱなしになりません。</p>
+<h2 id="be-the-follower-external-clock">フォロワーになる: 外部クロック</h2>
+<p><code>外部同期</code> の <code>外部クロック同期</code> で、入力を選びます。入力は <code>入力デバイス</code> で自動的にオンになります。</p>
+<p>LYNX SHARE は、クロックのテンポ、Start、Continue、Stop、Song Position Pointer に追従します。細かいタイミングのゆらぎのたびにテンポが飛ばないよう、数拍にわたってテンポを平均し、0.1 BPM 未満の変化は無視します。拍からずれてきたときは、わずかな速度の変化で戻します。大きくずれたときは、正しい位置へジャンプします。</p>
+<p><code>外部同期のオフセット (ミリ秒)</code> は、正の値だと LYNX SHARE が遅く、負の値だと早く再生されます。下の行に状態が表示されます: <code>クロックなし</code>、<code>準備完了、クロックなし</code>、<code>Receiving clock ... BPM</code>、<code>Running: beat ..., ... BPM</code>、または <code>クロックが速すぎます！</code>。</p>
+<h2 id="good-to-know">知っておくと便利なこと</h2>
+<ul><li>LYNX SHARE は MTC を送れますが、追従はできません。外部に追従するには MIDI clock を使ってください。</li><li>クロックで決まったテンポでは、オーディオクリップのサイズは変わりません。オーディオを合わせる必要がある場合は、最終的なテンポをプロジェクトで設定してください。</li><li>同期を送りながら、ハードウェアシンセにノートを送ることもできます。<a href="/wiki/hardware-synth/">ハードウェアシンセを鳴らす</a>をご覧ください。</li></ul>
+<h2 id="related">関連</h2>
+<ul><li><a href="/wiki/midi-controllers/">MIDI コントローラー</a></li><li><a href="/wiki/hardware-synth/">ハードウェアシンセを鳴らす</a></li><li><a href="/wiki/audio-setup/">オーディオ設定</a></li></ul>

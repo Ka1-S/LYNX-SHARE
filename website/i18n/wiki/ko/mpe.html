@@ -1,0 +1,15 @@
+<p>MPE(MIDI Polyphonic Expression)는 Seaboard, Linnstrument, Push 3처럼 노트마다 자기만의 벤드, 슬라이드, 압력을 갖게 해 줍니다. LYNX SHARE에 더해진 기능으로, FL Studio에는 MPE 스위치가 없습니다. LYNX SHARE는 MPE를 피아노 롤에 이미 있는 노트 속성에 매핑합니다.</p>
+<h2 id="what-each-gesture-becomes">각 동작이 되는 것</h2>
+<div class="tablewrap"><table><thead><tr><th>컨트롤러에서</th><th>MIDI 메시지</th><th>노트의 속성</th><th>보이는 곳</th></tr></thead><tbody><tr><td>손가락을 옆으로 밀거나 건반을 벤딩</td><td>노트 자신의 채널의 피치 벤드</td><td>센트 단위의 <code>미세 피치</code></td><td>피아노 롤의 레인 상자: <code>미세 피치</code></td></tr><tr><td>손가락을 위아래로 밀기(슬라이드, 음색)</td><td>CC 74</td><td><code>Mod X</code></td><td>레인 상자: <code>Mod X</code></td></tr><tr><td>터치한 뒤 더 세게 누르기</td><td>채널 프레셔</td><td><code>Mod Y</code></td><td>레인 상자: <code>Mod Y</code></td></tr></tbody></table></div>
+<p>값의 범위는 다음과 같습니다.</p>
+<ul><li>피치 벤드: 멤버 채널의 벤드 범위는 MPE 규격의 기본값인 48반음입니다. 파인 피치는 -120에서 +120센트까지 담으므로 넓은 벤드는 1.2반음에서 잘립니다.</li><li>CC 74: 가운데(64)가 <code>Mod X</code> 0.5, 즉 중앙입니다. 더 낮은 값은 0 쪽으로, 더 높은 값은 1 쪽으로 갑니다.</li><li>압력: 압력이 없으면 <code>Mod Y</code> 0.5이고 최대 압력이면 1입니다. 0.5 미만의 <code>Mod Y</code>는 압력을 보내지 않습니다.</li></ul>
+<h2 id="turn-it-on">켜기</h2>
+<ol><li><code>옵션 › MIDI 설정...</code>(<code>F10</code>)를 엽니다.</li><li>장치를 찾습니다. <code>모든 MIDI 채널</code>이라고 된 첫 번째 목록에서 <code>MPE 컨트롤러</code>(목록의 맨 끝)를 고릅니다.</li><li>옆의 상자에서 멤버 채널을 <code>채널 2</code>부터 <code>Channels 2-16</code>까지 중에서 고릅니다. MPE 로어 존은 MIDI 채널 1을 마스터 채널로 쓰고, 2번부터의 채널은 각각 노트 하나씩에 씁니다.</li><li>연주합니다. <a href="/wiki/channel-rack/">채널 랙</a>에서 이 값을 따르는 악기가 있는 채널을 선택하세요.</li></ol>
+<p>Sampler와 LYNX SHARE의 내장 신스는 파인 피치, <code>Mod X</code>, <code>Mod Y</code>를 따릅니다. 서드파티 플러그인은 플러그인 창의 <code>래퍼 설정</code>에서 <code>MIDI</code> 아래의 <code>MPE</code>가 켜져 있을 때 MPE를 받습니다. 그러면 노트마다 자기 MIDI 채널, 2번부터 16번으로 나가며, 파인 피치는 그 채널의 피치 벤드로, <code>Mod X</code>는 CC 74로, <code>Mod Y</code>는 압력으로 전달됩니다. VST3 노트별 튜닝을 읽는 플러그인은 그 방식으로 피치를 받습니다.</p>
+<h2 id="recording-and-editing">녹음과 편집</h2>
+<p>녹음된 노트는 노트마다 세 가지 값을 하나씩만 유지합니다. <a href="/wiki/piano-roll/">피아노 롤</a>에서는 보통 노트로 보이며, 레인 상자로 편집합니다.</p>
+<p>클립 실행 레이아웃의 클립 뷰에서 <code>MPE</code> 탭은 각 노트의 커브를 보여 줍니다. 노트별 표현이 있는 Live 세트는 그 커브와 함께 열립니다. 이 탭에는 <code>슬라이드</code>, <code>프레셔</code>, <code>벨로시티</code>, <code>릴리스 벨로시티</code> 레인이 있으며 <code>레인 표시:</code> 메뉴에서 고릅니다. 레인에서 선을 클릭하면 점이 추가되고, 점을 드래그하면 움직이며, 더블 클릭하면 삭제됩니다. <code>B</code>는 그리기 모드입니다. 드래그해서 커브를 그립니다. 커브는 피치 벤드, 슬라이드, 압력을 다룹니다.</p>
+<h2 id="limits">제한</h2>
+<ul><li>로어 존만 지원합니다.</li><li>MPE는 파인 피치, <code>Mod X</code>, <code>Mod Y</code>로만 갑니다. 일반적인 보이스별 모듈레이션 라우팅은 아닙니다.</li><li>다른 프로그램에서 녹음한 기준과 비교한 적이 없고, LYNX SHARE 자체 테스트에서 실제 MPE 컨트롤러로 시험해 본 적도 없습니다.</li></ul>
+<h2 id="related">관련 문서</h2>
+<ul><li><a href="/wiki/midi-controllers/">MIDI 컨트롤러</a></li><li><a href="/wiki/piano-roll/">피아노 롤</a></li><li><a href="/wiki/layouts/">레이아웃</a></li></ul>

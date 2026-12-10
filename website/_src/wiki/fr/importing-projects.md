@@ -1,5 +1,6 @@
 ---
-source: f8439fbe82
+source: 24c6b0d901
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 `Fichier › Ouvrir...` (`Ctrl+O`) ouvre les projets `.lynx` propres à LYNX SHARE, ainsi que les fichiers `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` et les modules tracker (`.mod`, `.xm`, `.s3m`, `.it`). Un projet venu d'un autre programme est un import : il devient un nouveau projet LYNX SHARE non enregistré, et le fichier d'origine n'est jamais modifié.
 
@@ -55,6 +56,49 @@ L'onglet `Échantillons` liste chaque sample introuvable, avec son chemin enregi
 `Appliquer` utilise les fichiers qui ont été trouvés.
 
 L'onglet `Trouvés automatiquement` liste les fichiers que LYNX SHARE a trouvés tout seul dans un autre dossier. Enregistrez le projet pour garder les nouveaux emplacements.
+
+## Quand des samples manquent
+
+Un projet pointe vers ses samples par leur chemin. Quand vous déplacez un projet vers un autre disque ou un autre ordinateur, ces chemins peuvent ne plus être bons. LYNX SHARE essaie de réparer cela tout seul et vous dit ce qui reste.
+
+### Où il cherche
+
+Quand un projet `.lynx` s'ouvre, chaque sample qui n'est pas à son chemin enregistré est cherché par son nom de fichier, dans cet ordre, en partant du dossier du projet lui-même :
+
+1. le dossier du projet lui-même,
+2. `samples`, puis `Échantillons`,
+3. `Audio`,
+4. `Audio/Recorded`.
+
+Un sample enregistré avec un chemin relatif au projet est pris dans le dossier du projet. La première correspondance l'emporte.
+
+Si quelque chose manque encore, la fenêtre `Fichiers manquants` s'ouvre. Elle cherche alors, sans rien demander, dans :
+
+- le dossier du projet, et le dossier d'un `.flp` importé,
+- les dossiers que vous avez déjà explorés, si `Mémoriser les dossiers où je cherche` était coché,
+- les dossiers de `Options › Réglages des fichiers (dossiers de recherche)...` (`Dossiers de recherche des samples manquants` et `Dossiers du Browser`), chacun avec ses sous-dossiers.
+
+Les fichiers trouvés ainsi apparaissent dans l'onglet `Trouvés automatiquement`. Rien n'est modifié dans le projet tant que vous ne cliquez pas sur `Appliquer`, ou tant que les fichiers ne sont pas trouvés à l'ouverture, auquel cas il suffit d'enregistrer.
+
+La recherche se fait par nom de fichier. Si deux fichiers différents ont le même nom, vérifiez que le bon a été trouvé.
+
+### Que faire du reste
+
+- `Rechercher dans un dossier...` parcourt un dossier et ses sous-dossiers à la recherche de tout ce qui manque. `Arrêter` arrête la recherche.
+- `Localiser...` demande où se trouve un sample. Les autres samples manquants du même dossier sont repris aussi.
+- `Passer` laisse un sample de côté. Son canal reste muet.
+- `Appliquer` utilise ce qui a été trouvé, `Fermer sans modifier` laisse les choses comme elles étaient. `Aide › Fichiers manquants...` rouvre la fenêtre plus tard.
+
+### Garder un projet en un seul bloc
+
+Une fois les samples trouvés, `Fichier › Tout rassembler et enregistrer` copie chaque fichier qui se trouve hors du dossier du projet dans `Samples/Imported` à l'intérieur de celui-ci, fait pointer le projet vers les copies et enregistre. Les fichiers qui sont déjà dans le dossier du projet restent où ils sont, et les fichiers qui ne sont pas sur cet ordinateur sont listés comme laissés de côté. Si le projet n'a jamais été enregistré, LYNX SHARE demande d'abord où l'enregistrer. `Fichier › Toujours rassembler et enregistrer` fait la même chose à chaque enregistrement.
+
+Faites-le avant de déplacer un projet : le dossier contient alors tout ce dont il a besoin.
+
+### Voir aussi
+
+- [Réglages](/wiki/settings/)
+- [Enregistrement, versions et sauvegardes](/learn/save-backups/)
 
 ## Plugins manquants
 

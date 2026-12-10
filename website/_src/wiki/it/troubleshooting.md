@@ -1,5 +1,6 @@
 ---
-source: e5206a071d
+source: 1bbce1aa88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Ogni titolo qui sotto è un problema. Se il tuo non c'è, segnalalo come descritto alla fine.
 
@@ -44,6 +45,37 @@ chmod +x LYNX-*.AppImage
 ```
 
 `./install.sh` installa LYNX SHARE per il tuo utente sotto `~/.local` con una voce di menu. `./install.sh --uninstall` la rimuove.
+
+### LYNX SHARE non finisce di avviarsi
+
+Se un avvio termina prima che la finestra sia pronta (un crash, un blocco, o il sistema ha chiuso il programma), l'avvio successivo è un **avvio sicuro**. LYNX SHARE lo fa da solo. Non devi fare nulla, e l'avvio dopo l'avvio sicuro è normale.
+
+Un avvio sicuro salta ciò che un avvio legge dall'ultima sessione e dai tuoi plugin:
+
+- il progetto di avvio: si apre invece un progetto predefinito vuoto. Un file indicato dalla riga di comando si apre senza i suoi plugin di terze parti;
+- la pagina iniziale;
+- la posizione e la dimensione salvate della finestra principale, e il layout dei pannelli. Entrambi i file vengono conservati, rinominati `main-window (before safe start).txt` e `workspace (before safe start).txt` nella [cartella delle impostazioni](/wiki/install/), e non vengono letti;
+- la scansione dei plugin all'avvio, e il caricamento dei plugin LV2 all'interno del programma.
+
+Un avviso chiamato `Avvio sicuro` lo comunica. I tuoi progetti e le altre impostazioni non vengono toccati.
+
+Se vuoi un avvio sicuro di proposito, per esempio per scoprire quale plugin blocca un avvio, esegui:
+
+```
+LYNX.exe --safe-mode
+```
+
+L'opzione è la stessa su ogni sistema. Vedi [Riga di comando](/wiki/command-line/).
+
+### Neanche l'avvio sicuro finisce
+
+Se anche un avvio sicuro si interrompe prima della fine, il successivo è un **avvio pulito**. LYNX SHARE sposta i file delle impostazioni in una cartella chiamata `Settings before the clean start <date>` dentro la cartella delle impostazioni, e parte come su un computer nuovo. Non viene eliminato nulla. La tua lingua, la configurazione già completata, la cronologia dei crash, i tuoi backup e i tuoi progetti restano dove erano.
+
+Il messaggio dice che gli ultimi due avvii non sono terminati. Per trovare il file che ha causato il problema, copia i file indietro dalla nuova cartella uno alla volta e avvia LYNX SHARE dopo ciascuno. Se un avvio pulito continua a non funzionare, [segnalalo](#report-a-problem) e allega i file del crash.
+
+### Un progetto che impedisce l'apertura di LYNX SHARE
+
+Se è un solo progetto a causare il crash, usa `File › Apri senza plugin di terze parti...`. Ogni plugin conserva le sue impostazioni. Vedi [Plugin](/wiki/plugins/).
 
 ## Suono
 
@@ -164,3 +196,5 @@ Puoi anche aprire una issue su [github.com/Ka1-S/LYNX-SHARE/issues](https://gith
 - [Installazione](/wiki/install/)
 - [FAQ](/faq/)
 - [Protezione dai crash](/why/#crash)
+- [Consigli sulle prestazioni](/wiki/performance-tips/)
+- [Sostieni il progetto](/wiki/support/)

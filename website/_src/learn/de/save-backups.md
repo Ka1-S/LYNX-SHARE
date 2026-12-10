@@ -1,5 +1,6 @@
 ---
-source: 2a57a8c867
+source: 46951eab95
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Speichern unter
 
@@ -22,6 +23,18 @@ source: 2a57a8c867
 1. `Datei › Versionen...` listet die gespeicherten Versionen und die Sicherungen dieses Projekts auf, die neueste zuerst.
 2. Wähle eine aus und klicke auf `Als Kopie öffnen`: Sie öffnet sich als neues, ungespeichertes Projekt, und die Dateien bleiben unverändert. Mit `Label...` fügst du eine Notiz hinzu.
 3. `Datei › Zur letzten Sicherung zurückkehren...` ersetzt das offene Projekt durch seine neueste Sicherung. Die Projektdatei selbst ändert sich erst, wenn du speicherst.
+
+## Eine Kopie für ein älteres LYNX speichern
+
+Ein Freund mit einem älteren LYNX SHARE kann ein Projekt aus einer neueren Version nicht immer öffnen, und ein Projekt, das eine neuere Version gespeichert hat, lässt sich nach dem Zurückwechseln vielleicht nicht mehr öffnen. Mach in beiden Fällen eine Kopie für die ältere Version.
+
+1. Öffne das Projekt und wähle `Datei › Eine Kopie für ein älteres LYNX speichern...`.
+2. Wähle unter `Für` die Version aus, zum Beispiel `LYNX SHARE 0.1.33`. Das Fenster listet auf, was diese Version nicht behalten kann. Klangänderungen stehen zuerst unter `Kann dort anders klingen:`, danach `Weggelassen (der Klang bleibt):`. Steht dort `Nichts geht verloren`, enthält die Kopie das ganze Projekt.
+3. Klicke auf `Kopie speichern...` und wähle, wo sie gespeichert wird.
+
+Das offene Projekt und seine Datei bleiben unverändert. Die Kopie ist eine normale `.lynx`-Datei. Ein Effekt oder Instrument, das die alte Version nicht kennt, wird an seiner Stelle zu einem ausgeschalteten oder schlichten Platzhalter, damit die Slots danach ihre Reihenfolge behalten. Die Liste zeigt diese Fälle.
+
+Das Fenster bietet die Versionen an, die das Projektformat geändert haben: 0.1.33, 0.1.32, 0.1.31, 0.1.30, 0.1.28 und 0.1.27. Versionen, die nicht in der Liste stehen (0.1.29 und alles vor 0.1.27), werden nicht angeboten.
 
 ## Ein Projekt auf einen anderen Computer bringen
 

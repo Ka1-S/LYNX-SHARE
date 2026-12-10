@@ -1,7 +1,8 @@
 ---
-source: 845f812ba3
+source: a82c560f81
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHAREは、Windows、macOS、Linuxで使える無料のオープンソースDAWで、1つのプログラムに3つのワークフローがあります。既定はFL Studioのワークフローです。チャンネルラックとピアノロールでパターンを打ち込み、プレイリストでアレンジし、ミキサーでミックスします。クリップ起動ワークフローは、Ableton Live風にグリッドからクリップとシーンを起動し、シンプルワークフローは、BandLabの親しみやすい1ウィンドウのスタイルにFL Studio Mobileの作り方を組み合わせています。`表示 › レイアウトスタイル` でいつでも切り替えられます。FL Studioのプロジェクト (`.flp`)、Ableton Liveのセット (`.als`)、FL Studio Mobileのプロジェクト (`.flm`)、DAWprojectファイル、GarageBandとBandLabのプロジェクト、トラッカーモジュールを開け、`.flp`、`.als`、`.dawproject`、`.flm` に書き出し、独自の `.lynx` 形式で保存します。
+LYNX SHAREは、Windows、macOS、Linuxで使える無料のオープンソースDAWで、1つのプログラムに3つのレイアウトがあります。既定はFL Studioのワークフローです。チャンネルラックとピアノロールでパターンを打ち込み、プレイリストでアレンジし、ミキサーでミックスします。クリップ起動レイアウトは、Ableton Live風にグリッドからクリップとシーンを起動し、シンプルレイアウトは、BandLabの親しみやすい1ウィンドウのスタイルにFL Studio Mobileの作り方を組み合わせています。`表示 › レイアウトスタイル` でいつでも切り替えられます。FL Studioのプロジェクト (`.flp`)、Ableton Liveのセット (`.als`)、FL Studio Mobileのプロジェクト (`.flm`)、DAWprojectファイル、GarageBandとBandLabのプロジェクト、トラッカーモジュールを開け、`.flp`、`.als`、`.dawproject`、`.flm` に書き出し、独自の `.lynx` 形式で保存します。
 
 ベータ版です。バグがあることを前提に、こまめに保存してください。
 
@@ -9,7 +10,7 @@ LYNX SHAREは、Windows、macOS、Linuxで使える無料のオープンソー�
 
 1. 下の表で、お使いのシステムが対応していることを確認します。
 2. ダウンロードしてインストールします。各システムの手順は[インストール](/wiki/install/)にあります。
-3. 起動します。ウェルカムカードで、どこから来たかを尋ね、合ったワークフローをワンクリックで開きます。言語の設定、サウンドのテスト、更新を確認するかどうかの質問も行い、その間にプラグインフォルダーがバックグラウンドでスキャンされます。`その他の設定（オーディオドライバー、プラグインフォルダー）...` でセットアップウィザードの全体を開けます。`オプション › セットアップウィザード (言語、オーディオ、プラグインフォルダー)...` からも開けます。
+3. 起動します。ウェルカムカードで、どこから来たかを尋ね、合ったレイアウトをワンクリックで開きます。言語の設定、サウンドのテスト、更新を確認するかどうかの質問も行い、その間にプラグインフォルダーがバックグラウンドでスキャンされます。`その他の設定（オーディオドライバー、プラグインフォルダー）...` でセットアップウィザードの全体を開けます。`オプション › セットアップウィザード (言語、オーディオ、プラグインフォルダー)...` からも開けます。
 4. 音が出ないときは、[オーディオの設定](/wiki/audio-setup/)へ進んでください。
 5. [ウィンドウの紹介](/wiki/tour/)を読んでから、[最初の1曲](/wiki/first-song/)を作ります。
 
@@ -45,10 +46,10 @@ LYNX.exe --showcase out.lynx
 
 | やりたいこと | 読むページ |
 |---|---|
-| ワークフローを選ぶ | [レイアウト](/wiki/layouts/)、[シンプルレイアウト](/wiki/simple-layout/) |
+| レイアウトを選ぶ | [レイアウト](/wiki/layouts/)、[シンプルレイアウト](/wiki/simple-layout/) |
 | 各ウィンドウを知る | [チャンネルラック](/wiki/channel-rack/)、[ピアノロール](/wiki/piano-roll/)、[プレイリスト](/wiki/playlist/)、[ミキサー](/wiki/mixer/)、[ブラウザー](/wiki/browser/) |
 | ほかのプログラムのプロジェクトを開く | [FL Studioから移る方へ](/wiki/coming-from-fl-studio/)、[Ableton Liveから移る方へ](/wiki/coming-from-ableton/) |
-| 手持ちのVST、CLAP、LV2、AUプラグインを使う | [サードパーティのプラグイン](/wiki/plugins/) |
+| 手持ちのVST、CLAP、LV2、AUプラグインを使う | [プラグイン](/wiki/plugins/) |
 | キーを調べる | [ショートカット](/wiki/shortcuts/) |
 | 問題を解決する | [トラブルシューティング](/wiki/troubleshooting/)と[FAQ](/faq/) |
 
@@ -66,3 +67,5 @@ LYNX.exe --showcase out.lynx
 - [ウィンドウの紹介](/wiki/tour/)
 - [最初の1曲](/wiki/first-song/)
 - [ダウンロード](/download/)
+- [デモ曲と内蔵コンテンツ](/wiki/demo-content/)
+- [パフォーマンスのヒント](/wiki/performance-tips/)

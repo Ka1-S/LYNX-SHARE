@@ -1,0 +1,20 @@
+<p>툴바의 <code>CPU</code> 미터는 오디오가 프로세서 코어 하나를 얼마나 쓰는지 보여 줍니다. 100 %는 오디오가 지속되는 내내 코어 하나가 가득 차 있다는 뜻입니다. 위쪽에 가까워지면 소리가 지직거립니다. 아래 단계는 가장 빠른 것부터 가장 큰 것 순서입니다.</p>
+<h2 id="1-find-what-is-heavy">1. 무거운 것 찾기</h2>
+<ol><li><code>도구 › 플러그인 성능 모니터...</code>를 엽니다(<code>CPU</code> 미터를 더블 클릭해도 열립니다).</li><li>곡을 재생합니다. 플러그인과 내장 이펙트마다 한 행이 있고, <code>현재</code>, <code>평균</code>, <code>피크</code>, <code>최장</code>, <code>스파이크</code>가 표시됩니다.</li><li>열을 클릭하면 정렬됩니다. <code>플러그인만</code>는 LYNX SHARE 자체 악기와 이펙트를 숨깁니다. <code>프리즈</code>는 숫자 움직임을 멈춰 읽을 수 있게 하고, <code>재생 시 초기화</code>는 재생을 누를 때마다 평균을 다시 시작합니다.</li><li><code>최장</code>와 <code>스파이크</code>를 보세요. 한 번의 호출이 버퍼 시간의 절반 가까이 걸리는 플러그인은, 평균이 낮더라도 소리가 끊기게 만드는 플러그인입니다.</li></ol>
+<p>소리가 끊기면 힌트에 그 블록에서 가장 느린 채널이나 이펙트의 이름도 나옵니다. <a href="/wiki/troubleshooting/">문제 해결</a>을 참고하세요.</p>
+<h2 id="2-smart-disable">2. Smart disable</h2>
+<p>Smart disable이 켜진 이펙트나 악기는 연주할 것이 없는 동안 호출되지 않으므로, 조용할 때는 거의 비용이 들지 않습니다. 기본적으로 켜져 있습니다.</p>
+<ul><li><code>옵션 › 오디오 설정...</code>의 <code>CPU</code> 섹션에 <code>스마트 비활성화</code>이 있습니다. 끄면 이펙트 자체의 스위치와 상관없이 모든 이펙트가 항상 처리됩니다.</li><li><code>새 인스트루먼트 플러그인에 스마트 비활성화</code>는 새 악기 채널마다 이 스위치를 켜 줍니다. 그러면 플러그인은 노트를 받지 않고 소리가 4초 동안 조용했을 때 호출되지 않습니다.</li><li>이펙트 슬롯의 메뉴와 플러그인 창의 메뉴에 플러그인 하나를 위한 <code>스마트 비활성화</code>이 있습니다.</li><li><code>도구 › 매크로 › 모든 플러그인 스마트 비활성화 전환</code>는 모든 플러그인에 한꺼번에 켭니다. 많은 이펙트에서 꺼져 있으면 LYNX SHARE가 이 항목과 함께 팁을 보여 줍니다.</li></ul>
+<p>리버브처럼 꼬리가 긴 플러그인은 꼬리가 조용해질 때까지 계속 재생됩니다. 스스로 소리를 내는 플러그인(노트가 없는 악기, 노이즈 제너레이터)에는 켜지 않는 것이 좋습니다.</p>
+<h2 id="3-heavy-effects">3. 무거운 이펙트</h2>
+<p>LYNX SHARE 자체 이펙트는 대부분 비용이 적습니다. 몇몇은 나머지보다 훨씬 무겁습니다. 주로 많은 것을 모델링하거나 전체 스펙트럼에 작용하는 것들로, 예를 들어 <code>Fruity Convolver</code>, <code>Ember Saturator</code>, <code>Quell Denoiser</code>, <code>Prism Multiband</code>, <code>LuxeVerb</code>, <code>Timeprism</code>, 긴 리버브가 있습니다. <code>Kepler</code>, <code>Morphine</code>, <code>Ogun</code> 같은 몇몇 악기도 무겁습니다.</p>
+<ul><li>이런 것은 채널마다 쓰지 말고 버스에 하나만 쓰세요.</li><li>작곡하는 동안에는 무거운 이펙트의 품질이나 오버샘플링을 낮추고, 내보낼 때 높이세요.</li><li><code>옵션 › 오디오 설정...</code>의 <code>리샘플링 품질</code>는 64포인트 이상에서 비용이 더 듭니다. 내보내기는 항상 32포인트 싱크를 씁니다.</li><li>무거운 채널을 프리즈하세요. 채널 랙에서 채널을 우클릭하고 <code>프리즈</code>를 고릅니다. <a href="/wiki/channel-rack/">채널 랙</a>을 참고하세요.</li></ul>
+<h2 id="4-buffer-size">4. 버퍼 크기</h2>
+<p><code>옵션 › 오디오 설정...</code>에서 <code>버퍼 크기</code>를 크게 하면 CPU에 여유가 생겨 지직거림이 줄고, 작게 하면 건반을 연주할 때 반응이 빨라집니다. 믹싱하는 동안에는 올리고 녹음하는 동안에는 낮추세요. <a href="/wiki/audio-setup/">오디오 설정</a>을 참고하세요.</p>
+<h2 id="5-render-ahead">5. Render ahead</h2>
+<p><code>미리 렌더링 (작은 버퍼에서 CPU 절약)</code>는 <code>옵션 › 오디오 설정...</code>의 <code>CPU</code> 섹션에 있습니다. 기본적으로 켜져 있습니다. 아무도 실시간으로 연주하지 않는 트랙은 다른 스레드에서 조금 앞서 렌더링되므로, 무거운 프로젝트도 작은 버퍼를 유지할 수 있습니다. 입력, 내가 연주하는 채널, 그것들이 보내는 모든 것은 실시간으로 유지됩니다. 다른 트랙 중 하나를 편집하면 최대 약 25 ms 늦게 들릴 수 있습니다. 거슬리면 끄세요.</p>
+<p><code>제너레이터 멀티스레드 처리</code>과 <code>믹서 멀티스레드 처리</code>은 같은 섹션에 있습니다. 코어가 여러 개인 컴퓨터에서 CPU 성능을 높여 줄 수 있습니다.</p>
+<h2 id="how-big-is-the-difference">차이가 얼마나 클까요?</h2>
+<p>제작자의 컴퓨터에서 FL Studio의 자체 데모 프로젝트인 Thief와 Exoplanet은 LYNX SHARE에서 FL Studio에서 쓰는 CPU의 약 0.4배로 재생됩니다. 무거운 리버브가 있는 Live 세트는 Live에서 쓰는 CPU의 약 0.6배로 재생됩니다. 이것은 컴퓨터 한 대에서 잰 값이며 보장이 아니고, 나머지는 사용하는 플러그인이 정합니다.</p>
+<h2 id="related">관련 문서</h2>
+<ul><li><a href="/learn/audio-setup/">오디오 설정하기</a></li><li><a href="/wiki/troubleshooting/">문제 해결</a></li><li><a href="/wiki/channel-rack/">채널 랙</a></li></ul>

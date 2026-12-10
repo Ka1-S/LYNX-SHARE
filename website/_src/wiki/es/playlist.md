@@ -1,5 +1,6 @@
 ---
-source: e07aed1797
+source: 27f9c5cb3c
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist con clips en pistas](/assets/img/playlist.webp)
 
@@ -60,7 +61,7 @@ El menú de la Playlist tiene un submenú `Editar` y uno `Seleccionar`. `Editar`
 
 En la cabecera de una pista, el clic selecciona, `Ctrl`+clic añade o quita, `Shift`+clic selecciona un rango y el clic derecho abre el menú de la pista. `Shift`+rueda mueve la pista hacia arriba o abajo. La luz de la pista la silencia (clic) o la pone en solo (`Ctrl`+clic o clic derecho). Arrastra el separador entre dos pistas para cambiar el tamaño de una, o `Shift`+arrastrar para cambiar el de todas.
 
-Un arrastre simple en la cabecera de una pista mueve la pista hacia arriba o abajo, con su grupo; arrastrada a la derecha o a la izquierda, entra en un grupo o sale de él. Es `Arrastrar la cabecera de una pista mueve la pista (LYNX)` en Configuración › Extras de LYNX, activado por defecto. FL Studio no hace nada con ese arrastre, y con el extra desactivado solo `Alt`+arrastrar mueve una pista. `Alt+Up` y `Alt+Down` mueven las pistas seleccionadas.
+Un arrastre simple en la cabecera de una pista mueve la pista hacia arriba o abajo, con su grupo; arrastrada a la derecha o a la izquierda, entra en un grupo o sale de él. Es `Arrastrar la cabecera de una pista mueve la pista (LYNX)` en Settings › LYNX extras, activado por defecto. FL Studio no hace nada con ese arrastre, y con el extra desactivado solo `Alt`+arrastrar mueve una pista. `Alt+Up` y `Alt+Down` mueven las pistas seleccionadas.
 
 Con `Vincular pistas de la Playlist a pistas del mezclador` activado, el silencio de una pista y el interruptor de su pista del mixer van juntos: silenciar uno silencia el otro, así que ambos muestran siempre el mismo estado.
 
@@ -72,7 +73,7 @@ El `+` de arriba a la izquierda de las cabeceras de pista abre las mismas opcion
 
 ## Pattern Blocks
 
-Con `Bloques de patrón (proyecto actual)` activado en el menú de la Playlist, una sección bajo las pistas tiene una fila por patrón. Ahí, el Lápiz coloca un bloque y lo arrastra a lo largo de su fila, el Pincel pinta bloques y la Goma los elimina. El clic derecho borra con cualquier herramienta.
+Con `Bloques de patrón (proyecto actual)` activado en el menú de la Playlist, una sección bajo las pistas tiene una fila por patrón. Ahí, el Lápiz coloca un bloque y lo arrastra a lo largo de su fila, el Pincel pinta bloques y el Borrador los elimina. El clic derecho borra con cualquier herramienta.
 
 ## Regla, bucle y marcadores
 
@@ -82,6 +83,19 @@ Con `Bloques de patrón (proyecto actual)` activado en el menú de la Playlist, 
 - `Alt+T` añade un marcador. Haz clic en un marcador para saltar a él.
 - `Ctrl`+rueda hace zoom, `Alt`+rueda cambia la altura de las pistas.
 - La banda sobre la regla muestra toda la canción. Arrástrala para desplazarte, o arrastra los bordes de su ventana para hacer zoom. Un clic simple ahí no hace nada, así que un clic pensado para la regla no puede mover la vista.
+
+### Marcadores de archivo en clips de audio
+
+Un archivo WAV puede llevar marcadores que otro programa puso en él, como puntos de cue, regiones con nombre, un bucle e información de tempo. LYNX SHARE los lee cuando el archivo es un `.wav`:
+
+- **Los puntos de cue** se muestran como pequeñas banderas en la parte superior del clip de audio con una línea fina a lo largo del clip: naranja para un marcador, azul para el inicio de una región y un azul más oscuro para su final. Sus nombres vienen del archivo. Apunta a una bandera y la barra de ayuda la nombra.
+- **Las regiones** son puntos de cue con una duración. Haz clic derecho en el clip y abre `Región › Seleccionar región`: la lista tiene `Completo` y cada punto de cue por su nombre, y al elegir uno se selecciona esa parte del clip.
+- `Copiar los marcadores del archivo a la Playlist` en el menú del clip añade los marcadores del archivo a los marcadores propios de la Playlist (`Alt+T` añade uno a mano).
+- El **bucle** del archivo (el primero de su bloque `smpl`) se convierte en el bucle del sample. Su información de **tempo** (los tiempos `acid`) y el número de cortes de FL también se leen.
+
+Cuando exportas un WAV, las casillas `Información de tempo`, `Marcadores de bucle` y `Marcadores de la playlist` de la ventana de exportación los escriben de vuelta en el archivo: los marcadores de la Playlist como puntos de cue con sus nombres, el bucle y el tempo. Mira [Exportación](/wiki/exporting/).
+
+Lo que no se lee: los marcadores de otros tipos de archivo (AIFF, FLAC, MP3 y demás), de archivos WAV cuyo nombre no termina en `.wav`, o de archivos WAV de 64 bits (RF64); ni la referencia de tiempo de emisión ni los datos `iXML`. Esos archivos suenan, pero sin sus marcadores.
 
 ## Automatización
 
@@ -135,3 +149,4 @@ El cuadro de arreglo de la barra de herramientas cambia entre arreglos. Un proye
 - [Grabación](/wiki/recording/)
 - [Exportación](/wiki/exporting/)
 - [Disposiciones](/wiki/layouts/)
+- [Modos de stretch y warp](/wiki/stretch-and-warp-modes/)

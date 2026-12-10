@@ -1,0 +1,100 @@
+<figure><a class="shot" href="/assets/img/wiki/record-dialog.webp"><img src="/assets/img/wiki/record-dialog.webp" srcset="/assets/img/wiki/record-dialog.webp 1x, /assets/img/wiki/record-dialog@2x.webp 2x" alt="录制窗口询问要录什么：音频、音符和自动化、全部，或录入音频编辑器的音频" loading="lazy" width="428" height="410"></a></figure>
+<p>走带中的录制按钮或 <code>R</code> 键会开启录制。第一次时，会有一个窗口询问你想录什么。音频会作为音频片段进入<a href="/wiki/playlist/">播放列表</a>。音符会进入当前样式。你移动的控件会变成自动化。</p>
+<h2 id="record-a-microphone-or-an-instrument">录制话筒或乐器</h2>
+<ol><li>打开 <code>选项 › 音频设置...</code>，选择一个输入设备。</li><li>打开<a href="/wiki/mixer/">混音台</a>（<code>F9</code>），选择一个空的插入轨。</li><li>点击插入轨效果器插槽上方的输入框，选择一个输入。立体声对排在前面，单个通道标有 <code>（单声道）</code>。</li><li>点击输入框旁边的录音预备按钮，或插入轨轨道条下方图标行中的圆点。</li><li>按 <code>R</code>，选择 <code>音频，作为音频片段录入播放列表</code>。</li><li>如果播放没有自动开始，就按播放，然后演奏。</li><li>按停止。这一遍录音就成了播放列表上的一个音频片段。</li></ol>
+<p><code>Shift+R</code> 用一个键完成第 4 到 6 步：它预备所选插入轨，只录制音频，并开始播放。再按一次则停止。</p>
+<p>预备的插入轨不一定需要输入。没有输入时，它会录下路由到它的音频（采样、乐器、其他插入轨），录制位置在输入框菜单中选择，默认是 <code>EQ 后</code>，因此可以一边监听一边把插入轨并轨成片段。如果同时也有输入，录音会像 FL Studio 一样同时包含输入和路由过来的音频。</p>
+<p>当你为一个录制内容不止该输入的插入轨选择输入时（发送到它的其他通道也会被录制），LYNX SHARE 会像 FL Studio 一样询问是否切换到 <code>仅外部输入</code>。回答 <code>是</code> 即可在该插入轨上只录制该输入。</p>
+<h2 id="one-click-audio-recording">一键音频录制</h2>
+<p><code>工具 › 一键音频录制</code> 一步开始一次录音，与 FL Studio 中一样。它作用于所选的混音台插入轨。选中主控或未选中任何轨道时，它会取第一个有输入的插入轨，否则取一个空闲的插入轨。</p>
+<div class="tablewrap"><table><thead><tr><th>命令</th><th>作用</th></tr></thead><tbody><tr><td><code>到 Edison 音频编辑器/录音器</code></td><td>把 Edison 放在插入轨上，设为播放开始时录制，并开始播放。参见<a href="/wiki/mixer/">混音台</a></td></tr><tr><td><code>作为音频片段到播放列表</code></td><td>切换到歌曲模式，使插入轨进入录音准备，若它没有输入则询问输入，然后开始录制和播放。已处于录音准备的插入轨按原样录制</td></tr></tbody></table></div>
+<h2 id="what-the-recording-window-offers">录制窗口提供什么</h2>
+<div class="tablewrap"><table><thead><tr><th>选项</th><th>作用</th></tr></thead><tbody><tr><td><code>音频，作为音频片段录入播放列表</code></td><td>预备所选的混音台插入轨，如果它没有输入，会询问输入</td></tr><tr><td><code>音符和自动化</code></td><td>录制来自 MIDI 键盘或电脑键盘的音符，以及你移动的控件</td></tr><tr><td><code>全部</code></td><td>音符、自动化，以及来自已预备插入轨的音频</td></tr><tr><td><code>音频，录入音频编辑器</code></td><td>在歌曲播放时，把输入录入一个新的音频编辑器</td></tr></tbody></table></div>
+<p>勾选 <code>不再询问</code> 可保留你的选择。之后，右键单击录制按钮可打开录制过滤器：<code>自动化</code>、<code>音符</code>、<code>音频</code>、<code>片段</code>，以及用来重新显示该窗口的 <code>开始录制时询问录制内容</code>。</p>
+<h2 id="the-input-box-of-an-insert">插入轨的输入框</h2>
+<figure><a class="shot" href="/assets/img/wiki/mixer-input.webp"><img src="/assets/img/wiki/mixer-input.webp" srcset="/assets/img/wiki/mixer-input.webp 1x, /assets/img/wiki/mixer-input@2x.webp 2x" alt="插入轨 3 已预备、输入框设为输入 1 和 2 的混音台" loading="lazy" width="1600" height="900"></a></figure>
+<div class="tablewrap"><table><thead><tr><th>设置</th><th>作用</th></tr></thead><tbody><tr><td><code>音频输入源</code></td><td>这个插入轨播放和录制的设备输入，或 <code>（无）</code></td></tr><tr><td><code>录制</code></td><td>从哪里截取录音：<code>仅外部输入</code>、<code>外部和混音器输入</code>、<code>效果后</code>、<code>EQ 后</code>、<code>电平和声像后</code> 或 <code>轨道后</code></td></tr><tr><td><code>同时将干输入录为第二个录音（LYNX）</code></td><td>在处理过的录音旁边保留未经处理的输入</td></tr><tr><td><code>监听外部输入</code></td><td><code>关</code>、<code>预备时</code>、<code>自动（预备时，回放时除外）</code> 或 <code>开</code></td></tr><tr><td><code>录音保护（无法预备）</code></td><td>防止这个插入轨被误预备</td></tr></tbody></table></div>
+<h2 id="recording-notes">录制音符</h2>
+<p>音符来自 MIDI 键盘、电脑键盘（<code>Ctrl+T</code>）或触摸键盘，并进入当前样式中所选的通道。见 <a href="/wiki/midi-controllers/">MIDI 控制器</a>。</p>
+<ul><li><code>混合录制的音符</code>（<code>Ctrl+B</code>）决定是叠录还是替换。开：新音符加入样式原有的音符。关：被录制通道的旧音符会被清除。</li><li><code>将录制的音符量化到全局吸附</code> 在录制选项中。</li><li><code>步进输入</code>（<code>Ctrl+E</code>）在停止时可用：你弹的每个音符会依次以一个吸附步长为间隔进入样式。见<a href="/wiki/piano-roll/#step-edit-enter-notes-one-by-one">步进输入</a>。</li><li><code>捕获 MIDI</code>（<code>Ctrl+Shift+Alt+R</code>）会把你刚刚弹过的音符放进样式，即使当时没有开启录制。见<a href="#capture-what-you-just-played">捕获你刚刚弹奏的内容</a>。</li><li>延音踏板 (CC 64) 和持音踏板 (CC 66) 会保持你弹奏的音符，录制的音符会持续到踏板抬起。Layer 通道会把踏板信息转发给它的各个通道。在 <code>选项 › MIDI设置...</code> 中关闭 <code>踏板控制音符释放</code> 后，踏板改为作为控制器发送给插件。</li><li>在歌曲模式下，录进比其样式更长的样式片段的音符会留在你弹奏的位置，样式也随之变长。录音不会折回到样式的最前几小节上。开启 <code>拉长的样式片段循环其样式 (LYNX)</code> 后，只有在已有音符的小节上弹奏的音符才会进入循环。</li></ul>
+<p>录制时你移动的控件，在歌曲模式下写成自动化片段，在样式模式下写成样式事件。见<a href="/wiki/automation/">自动化</a>。</p>
+<h2 id="recording-options">录制选项</h2>
+<p>这些选项在 <code>选项 › 录制</code> 和录制按钮的右键菜单中。</p>
+<div class="tablewrap"><table><thead><tr><th>命令</th><th>按键</th><th>作用</th></tr></thead><tbody><tr><td><code>预备拍</code></td><td><code>Ctrl+P</code></td><td>录制开始前播放关闭、1 小节、2 小节或 4 小节的节拍器。<code>Ctrl+P</code> 在关闭和你上次选择的长度之间切换。该选择在关闭程序后会保留；新安装从 1 小节开始，与 FL Studio 相同</td></tr><tr><td><code>节拍器</code></td><td><code>Ctrl+M</code></td><td>播放时发出咔嗒声</td></tr><tr><td><code>等待第一个音符再开始</code></td><td><code>Ctrl+I</code></td><td>录制等到你开始演奏才开始</td></tr><tr><td><code>循环录音</code></td><td>无</td><td>录制循环进行，而不是一直往后走</td></tr><tr><td><code>音频：在循环区域上插入录音</code></td><td>无</td><td>播放整个循环区域，只保留其中的音频</td></tr><tr><td><code>音频：预滚</code> and <code>post-roll</code></td><td>无</td><td>在切入之前和切出之后播放 0、1、2 或 4 小节</td></tr><tr><td><code>录制时开始播放</code></td><td>无</td><td>开启录制的同时也按下播放</td></tr><tr><td><code>停止录制时取消插入轨的预备</code></td><td>无</td><td>每遍录音之后释放已预备的插入轨</td></tr></tbody></table></div>
+<p><code>录音时低延迟</code> 位于录制按钮的右键菜单中，也位于混音台插入轨菜单的 <code>磁盘录音</code> 下。默认关闭。当带输入的插入轨处于录音待命，或它的监听为 <code>开</code> 时，它通往 Master 的路径上会增加延迟的效果器会被旁通。这只改变你听到的声音：如果录音取自这些效果器之后，例如使用 <code>效果后</code>，插入轨会保留它的所有效果器。取消录音待命后，这些效果器会恢复。</p>
+<p><code>按音频延迟对齐录音</code>（FL Studio：Latency compensation）在同一个 <code>磁盘录音</code> 菜单中，默认开启，与 FL Studio 中一样。它会把每段录音往回移动，移动量为音频设备的往返延迟、音频设置中的 <code>微调（采样）</code> 值，以及插件的延迟补偿。关闭它可让录音保持在录制时的位置。</p>
+<p><code>工具 › 取消录音</code> 会丢弃当前这一遍录制所写入的内容（它的音符、自动化和音频录音），并关闭录制。播放继续，处于录音待命的插入轨仍保持待命。</p>
+<h2 id="recording-into-clip-slots">录制到片段插槽</h2>
+<p>在<a href="/wiki/layouts/">片段启动工作流程</a>中，录音可以进入片段网格而不是播放列表，与 Ableton Live 中一样。</p>
+<ul><li>用 Session 混音台中的录音准备按钮使一条轨道进入录音准备。它的空插槽会显示一个圆形录音按钮，取代停止方块。点击其中一个即可录制到该插槽。</li><li>网格下方的 <code>会话录音</code> 把进入录音准备的轨道录制到所选场景中。在它们的片段播放时，新音符会被加到片段中（叠录）。</li><li>空插槽菜单中的 <code>固定录音长度</code> 会在 1 个或更多小节之后结束对插槽的录制，片段随即播放。<code>关</code> 则录到你停止为止。</li></ul>
+<h2 id="loop-recording-and-takes">循环录制和录音</h2>
+<p>开启 <code>循环录音</code> 后，在歌曲模式下录制会在循环区域内循环，在样式模式下则在样式内循环。关闭时，录制会一直往后播放。</p>
+<p>音频循环录制的每一遍都会落在下一条空闲的播放列表轨道上，这些轨道构成一个组。<code>混合录制的音符</code> 决定停止后播放什么：关闭时每一遍都静音，开启时全部播放。右键单击该组中的一条轨道并选择 <code>用这些录音合成</code>，可以用这些录音合成出一个完整录音。录制选项中的 <code>循环录音后仅播放最后一遍</code> 则退回到单条轨道。</p>
+<h2 id="click-and-count-in">节拍器和预备拍</h2>
+<h3 id="the-metronome">节拍器</h3>
+<p>工具栏中的节拍器按钮（或 <code>Ctrl+M</code>）会在歌曲播放时于每一拍发出咔嗒声。每小节的第一拍音高高两个半音。</p>
+<p>右键单击该按钮可选择声音：<code>踩镲</code>、<code>滴答</code>、<code>哔声</code>、<code>牛铃</code> 或 <code>脉冲波</code>。如果安装了 FL Studio，会使用它自带的节拍采样；否则 LYNX SHARE 会播放长度和电平相同的声音。音量在 <code>选项 › 节拍器音量</code>。咔嗒声永远不会进入导出或并轨。</p>
+<p>要把咔嗒声只送到耳机，或经由另一个插入轨，请打开 <code>选项 › 音频设置...</code>，在混音台部分设置 <code>节拍器轨道</code>。<code>---</code> 表示主控。</p>
+<p>在片段启动工作流程中，同一个菜单里还有 <code>仅在录音时启用</code>。</p>
+<p>目前还没有逐拍重音，也没有细分拍。</p>
+<h3 id="the-count-in">预备拍</h3>
+<p>预备拍会在录制开始前给你几小节的咔嗒声，让你先感受速度。</p>
+<ol><li>点击预备拍按钮，或右键单击它，选择 <code>1小节</code>、<code>2小节</code> 或 <code>4小节</code>（或 <code>关</code>）。<code>Ctrl+P</code> 在关闭和你上次选择的长度之间切换。</li><li>按录制，再按播放。</li><li>即使节拍器关闭，预备拍期间也会播放咔嗒声，然后录制恰好在下一个小节开始。在 4/4 拍、120 BPM 下，1 小节的预备拍是四下咔嗒声，共 2 秒。</li></ol>
+<p>预备拍的长度精确到采样，录音的位置也精确放置，因此录下的音频会对准网格。</p>
+<h3 id="the-count-in-catch-playing-a-little-early">预备拍的补偿：弹得稍早一点</h3>
+<p>你常常会稍微抢拍。开启这项补偿后，在第一拍之前一点点弹下的音符会被移到第一拍上，而不是落在歌曲开头之前。预备拍期间弹的音符不会被丢掉。</p>
+<p>右键单击录制按钮，打开 <code>在开始前一刻弹奏的音符放到开始处</code>：</p>
+<div class="tablewrap"><table><thead><tr><th>选项</th><th>在开始之前不超过这个时长的音符会移到开始位置</th></tr></thead><tbody><tr><td><code>关（保留实际时间）</code></td><td>不移动</td></tr><tr><td><code>32 分音符</code></td><td>一个 1/32 音符</td></tr><tr><td><code>16 分音符</code></td><td>一个 1/16 音符（默认）</td></tr><tr><td><code>8 分音符</code></td><td>一个 1/8 音符</td></tr><tr><td><code>4 分音符</code></td><td>一个四分音符</td></tr></tbody></table></div>
+<p>更早的音符保持它们的真实位置。在歌曲模式下，在歌曲开始之前弹的音符会被丢弃。在样式模式下，更早的音符会在样式循环中占据它的位置，就像样式之前已经播放过一样。你按住越过开始位置的音符会在循环结束处结束。这项补偿只作用于音符，不作用于音频。</p>
+<h2 id="hear-yourself-while-recording">录音时听到自己</h2>
+<p>监听是指在你演奏时，通过音箱或耳机听到输入（你的话筒或吉他）。请使用耳机，否则话筒会收到音箱的声音。</p>
+<h3 id="choose-when-you-hear-it">选择何时听到</h3>
+<p>每个混音台插入轨都有一个监听设置。在<a href="/wiki/mixer/">混音台</a>中右键单击插入轨的输入框，在 <code>监听外部输入</code> 下查看：</p>
+<div class="tablewrap"><table><thead><tr><th>模式</th><th>你听到输入的时机</th></tr></thead><tbody><tr><td><code>关</code></td><td>从不</td></tr><tr><td><code>预备时</code></td><td>插入轨处于预备状态时。这是新插入轨的默认值</td></tr><tr><td><code>自动（预备时，回放时除外）</code></td><td>插入轨处于预备状态，并且你正在录制或已停止时；歌曲播放而不录制时则听不到</td></tr><tr><td><code>开</code></td><td>始终</td></tr></tbody></table></div>
+<p>命令 <code>输入监听 开/关（所选混音器轨道）</code> 会让所选插入轨在 <code>开</code> 和它先前的模式之间切换。它默认没有按键；可在<a href="/wiki/shortcuts/">快捷键</a>中指定一个，或从命令面板运行。提示会告诉你新的模式。在 <code>预备时</code> 成为默认值之前保存的工程会保留它们的 <code>自动</code> 设置。</p>
+<p>如果主控有输入，而某个插入轨也使用相同的通道，你会听到两遍输入。你这样设置时，LYNX SHARE 会发出警告。</p>
+<h3 id="keep-the-delay-small">让延迟保持很小</h3>
+<p>你听到的是经过插入轨效果器处理之后的输入。需要时间处理的效果器（一些压缩器、线性相位均衡器、带前瞻的插件）会增加延迟。带着这种延迟唱歌很困难。</p>
+<p>打开 <code>录音时低延迟（在已预备录音或正在监听的插入轨上旁通会增加延迟的效果器）</code>。它位于录制按钮的右键菜单中，也位于混音台插入轨菜单的 <code>磁盘录音</code> 下。默认关闭。开启后：</p>
+<ul><li>处于预备状态的插入轨，或监听为 <code>开</code> 的插入轨，会跳过增加延迟的效果器，因此你听到的输入几乎没有延迟。</li><li>被跳过的效果器会显示一个琥珀色指示灯。把鼠标悬停在上面，提示会告诉你它增加了多少毫秒。</li><li>取消插入轨的预备后，这些效果器会恢复。</li></ul>
+<p>这改变的是你听到的声音，而不是录下的内容。如果录音取自这些效果器之后（例如 <code>效果后</code>），录音里仍然带有它们。</p>
+<p>同时请在 <code>选项 › 音频设置...</code> 中把缓冲区大小调到你的电脑能承受的最低值；参见<a href="/wiki/audio-setup/">音频设置</a>。LYNX SHARE 的低延迟开关是一个全局开关，不像 FL Studio 那样是每条轨道一个标志。</p>
+<h2 id="punch-and-loop-recording">插入录音与循环录音</h2>
+<h3 id="punch-in-and-out-fix-one-phrase">切入和切出：修一个乐句</h3>
+<p>插入录音可以让你替换录音的一部分而不动其余部分。播放整首歌，只有区域内的音频会被保留。</p>
+<ol><li>在<a href="/wiki/playlist/">播放列表</a>上把循环区域设在要重录的部分。</li><li>在录制按钮的右键菜单中，打开 <code>音频：在循环区域上插入录音（播放经过该区域，只保留区域内的部分）</code>。工具栏上的插入录音按钮作用相同。</li><li>可选：把 <code>音频：预滚（在插入点或开始位置之前播放）</code> 和 <code>音频：后滚（在插出点之后播放，然后停止）</code> 设为 Off、1、2 或 4 小节。预滚让你在进入之前先听到音乐。</li><li>预备一个插入轨，然后按录制和播放。</li></ol>
+<p>歌曲会播放到该区域。你得到的音频片段恰好就是该区域，不多一个采样，并且录制在后滚结束后自动停止。</p>
+<p>切入点和切出点就是循环区域的两端；目前还没有单独的插入录音标记。</p>
+<p>插入录音和循环录音可以一起使用：对循环区域做插入录音，并开启 <code>循环录音</code>，就能对一个乐句多试几次；参见<a href="#loop-recording-and-takes">循环录制和录音</a>。<code>预备拍</code> 开关同样适用；参见<a href="#click-and-count-in">节拍器和预备拍</a>。</p>
+<h2 id="capture-what-you-just-played">捕获你刚刚弹奏的内容</h2>
+<p>你在键盘上随手弹着，弹出了很棒的东西，才发现录制是关着的。<code>捕获 MIDI</code> 可以把它找回来。LYNX SHARE 会记住你弹的音符，所以它们不会丢。</p>
+<p>从录制按钮右键菜单中的 <code>捕获 MIDI：把刚才未录音时弹奏的音符放入模式</code> 运行它，或按 <code>Ctrl+Shift+Alt+R</code>。它适用于 MIDI 键盘、电脑键盘和触摸键盘。</p>
+<h3 id="where-the-notes-go">音符去哪里</h3>
+<div class="tablewrap"><table><thead><tr><th>工作流程</th><th>音符去向</th></tr></thead><tbody><tr><td>样式和歌曲模式</td><td>当前样式，位于你弹奏的位置</td></tr><tr><td>显示着片段网格的<a href="/wiki/layouts/">片段启动工作流程</a></td><td>已预备的轨道（如果没有预备的轨道，则是网格中所选的轨道）。如果该轨道正在播放片段，音符会被加入该片段。否则会在所选场景的插槽中新建一个片段并立即启动</td></tr></tbody></table></div>
+<p>提示会告诉你捕获了多少个音符，或者 <code>nothing to capture (play some notes first, without recording)</code>。一次 <code>Ctrl+Z</code> 会撤销整次捕获。</p>
+<h3 id="tempo-in-the-clip-grid">片段网格中的速度</h3>
+<p>如果在片段网格中捕获时走带处于停止状态，LYNX SHARE 会像 Ableton Live 一样，根据你弹的乐句读取速度。它至少需要三个音符；少于三个时，工程速度保持不变。在样式和歌曲模式下，速度永远不会被改变。</p>
+<h3 id="good-to-know">须知</h3>
+<ul><li><code>捕获自动化</code>（在同一个菜单中）对你刚刚做的旋钮和推子动作做同样的事：它们会变成自动化。</li></ul>
+<h2 id="comp-the-best-take">合成最佳录音</h2>
+<p>合成（comping）是指用多遍录音拼出一次好的演绎。把一段主歌唱四遍，然后从每一遍中保留最好的一句。LYNX SHARE 用录音分轨来做这件事，结果是一条普通的音频轨道。</p>
+<h3 id="get-the-takes-on-lanes">把录音放到分轨上</h3>
+<p>开启 <code>循环录音</code> 录制（参见<a href="#loop-recording-and-takes">循环录制和录音</a>）。每一遍都落在它自己的播放列表轨道上，这些轨道构成一个组。右键单击其中一条，选择 <code>用这些录音合成</code>。</p>
+<p>组的上方会出现一条新的合成轨道。它起初播放最后一遍。该组的轨道变成录音分轨，命名类似 <code>Vocal (take 1)</code>、<code>Vocal (take 2)</code>，并且被静音：只有合成轨道会播放。当组里没有音频或已经有合成轨道时，该命令呈灰色。</p>
+<h3 id="pick-pieces-two-ways">挑选片段：两种方法</h3>
+<p>哪种顺手就用哪种。两者效果相同。</p>
+<ul><li><strong>滑选。</strong> 在录音分轨上的片段主体上拖过你喜欢的部分。拖动时会显示该范围，松开后它就进入合成轨道。按住 <code>Alt</code> 可不吸附地拖动。片段的边缘和 <code>Ctrl</code> 保持原有的作用（调整大小、复制）。</li><li><strong>先选后发送。</strong> 在播放列表上做一个时间选区，右键单击录音分轨并选择 <code>将时间选区送入合成轨</code>。无论你点击的是哪条分轨的片段，所选时间都会进入合成轨道。</li></ul>
+<p>滑选分轨上该录音没有音频的部分，会清除那里的合成内容。每次滑选都是一个撤销步骤，所以 <code>Ctrl+Z</code> 可以撤回一次不好的挑选。</p>
+<h3 id="click-free-joins">无爆音的衔接</h3>
+<p>在合成从一遍录音切换到另一遍的地方，两段会重叠 5 毫秒，并使用等功率交叉淡化（两个增益分别按正弦和余弦变化），因此不会有爆音。如果某一遍在切换点之后没有音频，淡化会缩短以适应。</p>
+<h3 id="listen-to-one-take">试听某一遍</h3>
+<p>每条录音分轨在其轨道行左侧都有一个小的试听按钮。点击它，该分轨就会代替合成轨道播放。再次点击则回去。同一时间只能试听一条分轨，试听不会保存任何东西。</p>
+<h3 id="finish">完成</h3>
+<p>满意之后，右键单击该组的一条轨道，选择 <code>合并合成轨（保留正在播放的内容，移除录音轨）</code>。合成轨道保留它的片段，分轨则被移除。在此之前你随时可以改主意。</p>
+<p>合成出的片段就是普通的音频片段，所以它们会像其他片段一样保存到 <code>.lynx</code> 和 <code>.flp</code> 中。把录音分轨写回 <code>.als</code> 还没有做，因此导出的工程里，合成只以片段的形式存在。</p>
+<h2 id="where-recordings-are-saved">录音保存在哪里</h2>
+<ul><li>已保存的工程把它的录音放在工程文件旁边的 <code>Audio/Recorded</code> 中。</li><li>未保存的工程录到你的音乐文件夹里的 <code>LYNX/Recordings</code>。</li><li>录音是 WAV 文件，采样率与音频设备相同，为 16 位、24 位或 32 位浮点。格式 (<code>文件格式</code>) 和录音名称在 <code>选项 › 音频设置...</code> 的 <code>录制</code> 下设置。</li><li><code>打开录音文件夹</code> 在录制按钮的右键菜单中。<code>文件 › 删除未使用的录音并保存...</code> 会移除工程不再使用的录音。</li></ul>
+<h2 id="good-to-know">须知</h2>
+<ul><li>没有输入的已预备插入轨什么也录不到。LYNX SHARE 会告诉你，并指向输入框。</li><li>磁盘剩余空间不足 30 秒时，录制会拒绝开始；不足 10 分钟时会发出警告。</li><li>没有预备任何东西时，<code>选项 › 录制输入音频</code> 会把前两个输入通道录入一个新的插入轨。</li><li>在 macOS 上，第一次录音时系统会请求麦克风权限。</li><li>如果录音时 LYNX SHARE 关闭了，下次启动时会提示把恢复的录音放到播放列表上。</li></ul>
+<h2 id="related">相关页面</h2>
+<ul><li><a href="/wiki/audio-setup/">音频设置</a></li><li><a href="/wiki/mixer/">混音台</a></li><li><a href="/wiki/automation/">自动化</a></li><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/troubleshooting/">故障排除</a></li><li><a href="/wiki/hardware-synth/">演奏硬件合成器</a></li><li><a href="/wiki/performance-tips/">性能提示</a></li></ul>

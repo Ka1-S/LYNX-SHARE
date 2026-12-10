@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE penceresini açmadan da çalışır. Bir seçenek projeyi sese render eder, diğerleri onu FL Studio projesine veya Ableton Live set'ine dönüştürür, birkaçı da test içindir. Projenin kendi kontrolleri de aynı seçenekleri kullanır.
 
@@ -30,6 +31,7 @@ Bir `.lynx` projesini, `Dosya › Üçüncü taraf plugin'ler olmadan aç...` gi
 
 | Seçenek | Ne yapar |
 |---|---|
+| `--safe-mode` | Güvenli başlangıç olarak başlar: boş bir proje, başlangıç sayfası yok, kayıtlı pencere konumu ya da panel düzeni yok ve plugin taraması yok. Bkz. [Sorun giderme](/wiki/troubleshooting/) |
 | `--export <project> <out>` | Tüm şarkıyı kuyruğuyla birlikte render eder; tıpkı Dışa aktarma penceresi gibi. `<out>` uzantısı formatı belirler: `.wav` (24 bit), `.flac`, `.ogg`, `.mp3` (320 kbps), `.aif` / `.aiff` (24 bit) veya `.m4a` (192 kbps, Linux'ta yok) |
 | `--export ... --pattern` | Yalnızca geçerli pattern'i render eder |
 | `--export ... --insert N` | Yalnızca N numaralı Mixer insert'inin çıkışını render eder |
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [Dosya formatları](/wiki/file-formats/)
 - [Kaynaktan derleme](/wiki/build-from-source/)
 - [Sorun giderme](/wiki/troubleshooting/)
+- [Remote API](/wiki/remote-api/)

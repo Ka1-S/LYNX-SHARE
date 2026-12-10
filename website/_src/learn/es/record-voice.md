@@ -1,10 +1,12 @@
 ---
-source: e954a3440f
+source: 3d9fec6199
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Antes de empezar
 
 - Conecta un micrófono o unos auriculares con micro, y elígelo en `Opciones › Configuración de audio...` como dispositivo de entrada.
 - Usa auriculares, para que el micrófono no capte lo que suena.
+- Afina primero. Haz clic en `Afinador` en la barra superior y canta una nota, o toca una cuerda. La aguja muestra lo lejos que estás de la nota y se pone verde cuando estás a menos de 3 cents. Arrastra el número de referencia para cambiarlo de 440 Hz, y haz doble clic en él para volver.
 
 ## Añade una pista de voz
 
@@ -42,7 +44,7 @@ El botón `+ Pista de voz` de la tarjeta `Siguiente: 3 cosas que probar` hace lo
 
 - ¿No entra sonido? Revisa el dispositivo de entrada en `Opciones › Configuración de audio...`. Una pista de voz graba desde la primera entrada del dispositivo.
 - `Preset`, sobre los efectos, carga una cadena de efectos lista para voz.
-- `Voz limpia`, en el menú de la pista, reduce el ruido de fondo.
+- `Voz limpia` en el menú de la pista reduce el ruido de fondo.
 - En el Diseño Pattern o Clip-launch, elige la entrada en la casilla de entrada de una pista del Mixer y arma esa pista, o usa `Herram. › Grabación de audio con un clic › En la playlist como clip de audio`. Consulta [Grabación](/wiki/recording/).
 
 Consulta también [Grabación](/wiki/recording/) y [Diseño simple](/wiki/simple-layout/).

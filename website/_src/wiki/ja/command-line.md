@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHAREは、ウィンドウを開かずに実行することもできます。プロジェクトをオーディオにレンダリングするオプション、FL StudioプロジェクトやAbleton Liveセットに変換するオプション、テスト用のオプションがいくつかあります。プロジェクト自身のチェックも、同じオプションを使っています。
 
@@ -30,10 +31,11 @@ LYNX.exe --no-plugins project.lynx
 
 | オプション | 働き |
 |---|---|
-| `--export <project> <out>` | エクスポートウィンドウと同じように、テールを含む曲全体をレンダリングする。`<out>` の拡張子で形式が決まる: `.wav` (24ビット)、`.flac`、`.ogg`、`.mp3` (320 kbps)、`.aif` / `.aiff` (24ビット)、`.m4a` (192 kbps、Linuxでは使えません) |
+| `--safe-mode` | セーフスタートで起動する: 空のプロジェクト、スタートページなし、保存されたウィンドウ位置とパネルレイアウトなし、プラグインのスキャンなし。[トラブルシューティング](/wiki/troubleshooting/)を参照 |
+| `--export <project> <out>` | エクスポートウィンドウと同じように、テールを含む曲全体をレンダリングする。`<out>` の拡張子で形式が決まる: `.wav`（24ビット）、`.flac`、`.ogg`、`.mp3`（320 kbps）、`.aif` / `.aiff`（24ビット）、`.m4a`（192 kbps、Linuxでは使えません） |
 | `--export ... --pattern` | 現在のパターンだけをレンダリングする |
 | `--export ... --insert N` | ミキサーのインサートNの出力だけをレンダリングする |
-| `--export ... --rate N` | 別のサンプルレート (Hz) でレンダリングする |
+| `--export ... --rate N` | 別のサンプルレート（Hz）でレンダリングする |
 | `--stems <project> <base.wav>` | チャンネルのあるミキサーのインサートごとに1つのWAVを書き出す: `base - 1.wav`、`base - 2.wav` のように続く |
 | `--export-flp <project> <out.flp>` | FL Studioプロジェクトを書き出す。`out.zip` を指定すると、zip形式のループパッケージを書き出す |
 | `--export-flp ... --substitute` | LYNX専用のプラグインを、オーディオにレンダリングする代わりに、最も近いFLのプラグインに置き換える |
@@ -41,15 +43,15 @@ LYNX.exe --no-plugins project.lynx
 | `--export-als <project> <folder>` | Live 12向けに、Ableton Liveセットを `<folder>/<name> Project/<name>.als` に書き出す |
 | `--export-als ... --live11` | Live 11向けのセットを書き出す |
 | `--export-dawproject <project> <out.dawproject>` | DAWprojectファイルを書き出す。`ファイル › エクスポート › DAWproject (.dawproject)...` と同じ |
-| `--export-bundle <project> <folder>` | `ファイル › エクスポート › 他のアプリ用...` のパッケージを、フォルダーに書き出します |
-| `--export-bundle ... --zip` | フォルダーをzipにします。フォルダーは `<folder>.zip` に置き換えられます |
-| `--export-bundle ... --no-mixdown` | パッケージからミックスダウンを除きます |
+| `--export-bundle <project> <folder>` | `ファイル › エクスポート › 他のアプリ用...` のパッケージを、フォルダーに書き出す |
+| `--export-bundle ... --zip` | フォルダーをzipにする。フォルダーは `<folder>.zip` に置き換えられる |
+| `--export-bundle ... --no-mixdown` | パッケージからミックスダウンを除く |
 | `--devices <report.txt>` | このコンピューターのオーディオドライバーの種類とデバイスを一覧にする |
 | `--showcase <out.lynx>` | LYNX SHARE独自のデモプロジェクトを書き出す |
 | `--lang <id>` | 今回の実行だけ、別のインターフェース言語を使う。例: `--lang pt-BR` |
 | `--menu-entry on` または `オフ` | Linux AppImageのみ: LYNX SHAREをアプリケーションメニューに追加する、または削除する |
 
-`--export-flp`、`--export-flm`、`--export-dawproject` は、`ファイル › 開く...` で開けるすべてのプロジェクトを受け付けます。`.lynx`、`.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、トラッカーモジュール (`.mod`、`.xm`、`.s3m`、`.it`) です。`--export-als` は、`.dawproject` を除いて同じものを受け付けます。`--export` は `.lynx`、`.flp`、`.als`、トラッカーモジュールを受け付け、`--stems` と `--export-bundle` は `.lynx`、`.flp`、`.als` を受け付けます。
+`--export-flp`、`--export-flm`、`--export-dawproject` は、`ファイル › 開く...` で開けるすべてのプロジェクトを受け付けます。`.lynx`、`.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、トラッカーモジュール（`.mod`、`.xm`、`.s3m`、`.it`）です。`--export-als` は、`.dawproject` を除いて同じものを受け付けます。`--export` は `.lynx`、`.flp`、`.als`、トラッカーモジュールを受け付け、`--stems` と `--export-bundle` は `.lynx`、`.flp`、`.als` を受け付けます。
 
 例:
 
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [ファイル形式](/wiki/file-formats/)
 - [ソースからのビルド](/wiki/build-from-source/)
 - [トラブルシューティング](/wiki/troubleshooting/)
+- [リモートAPI](/wiki/remote-api/)

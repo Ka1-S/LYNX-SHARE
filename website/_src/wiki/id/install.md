@@ -1,5 +1,6 @@
 ---
-source: dedae98ed7
+source: 7c7bc6f2e3
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Setiap rilis punya build untuk Windows, macOS, dan Linux di [halaman rilis](https://github.com/Ka1-S/LYNX-SHARE/releases). File-file itu dibangun dari source bertag oleh GitHub Actions dan dicantumkan beserta SHA-256-nya di `SHA256SUMS.txt`. Halaman [Unduh](/download/) menaut ke yang terbaru.
 
@@ -12,7 +13,7 @@ Windows 10 atau 11, 64-bit.
 3. SmartScreen mungkin memperingatkan, karena file eksekusinya belum ditandatangani kodenya. Pilih `More info`, lalu `Run anyway`.
 4. Jalankan LYNX SHARE dari menu Start atau pintasan desktop.
 
-Installer menjadikan LYNX SHARE program yang membuka proyek `.lynx`. Ia menawarkan LYNX SHARE di bawah *Buka dengan* untuk file `.flp` tanpa mengubah default FL Studio.
+Installer menjadikan LYNX SHARE program yang membuka proyek `.lynx`. Ia menawarkan LYNX SHARE di bawah *Open with* untuk file `.flp` tanpa mengubah program bawaan FL Studio.
 
 Ada dua cara lain:
 
@@ -25,9 +26,9 @@ Ada dua cara lain:
 
 macOS 11 Big Sur atau lebih baru. Satu `LYNX-<version>-macos-universal.dmg` universal mencakup Intel dan Apple silicon.
 
-1. Buka `.dmg` dan seret LYNX SHARE ke *Aplikasi*.
-2. Aplikasi ini tidak dinotarisasi oleh Apple dan tidak punya tanda tangan Developer ID, jadi peluncuran pertama butuh langkah tambahan. Klik kanan (atau Control-klik) LYNX SHARE di *Aplikasi*, pilih *Buka*, lalu *Buka* sekali lagi.
-3. Di macOS 15 Sequoia atau lebih baru, coba buka sekali, lalu masuk ke *Pengaturan Sistem › Privasi & Keamanan* dan klik *Tetap Buka*.
+1. Buka `.dmg` dan seret LYNX SHARE ke *Applications*.
+2. Aplikasi ini tidak dinotarisasi oleh Apple dan tidak punya tanda tangan Developer ID, jadi peluncuran pertama butuh langkah tambahan. Klik kanan (atau Control-klik) LYNX SHARE di *Applications*, pilih *Open*, lalu *Open* sekali lagi.
+3. Di macOS 15 Sequoia atau lebih baru, coba buka sekali, lalu masuk ke *System Settings › Privacy & Security* dan klik *Open Anyway*.
 
 Alternatif lewat Terminal:
 
@@ -48,11 +49,11 @@ chmod +x LYNX-*.AppImage
 ./LYNX-*.AppImage
 ```
 
-Beberapa distribusi membutuhkan libfuse2 untuk menjalankan AppImage (`libfuse2` di Ubuntu 22.04, `libfuse2t64` di 24.04, `fuse2` di Arch, `fuse-libs` di Fedora). Pada awal pertama, wizard pengaturan menawarkan untuk menambahkan LYNX SHARE ke menu aplikasi dan membuka file `.lynx` dengannya. Kamu bisa mengubahnya nanti di `Opsi › Pengaturan umum...`, atau dari terminal dengan `./LYNX-*.AppImage --menu-entry on` (atau `nonaktif`).
+Beberapa distribusi membutuhkan libfuse2 untuk menjalankan AppImage (`libfuse2` di Ubuntu 22.04, `libfuse2t64` di 24.04, `fuse2` di Arch, `fuse-libs` di Fedora). Pada awal pertama, wizard penyiapan menawarkan untuk menambahkan LYNX SHARE ke menu aplikasi dan membuka file `.lynx` dengannya. Kamu bisa mengubahnya nanti di `Opsi › Pengaturan umum...`, atau dari terminal dengan `./LYNX-*.AppImage --menu-entry on` (atau `nonaktif`).
 
 Jika kamu lebih suka tidak memasang libfuse2, pakai `LYNX-<version>-linux-x86_64.tar.gz`: ekstrak lalu jalankan `./install.sh`. Itu menginstal LYNX SHARE untuk penggunamu di bawah `~/.local` beserta entri menu, ikon, dan jenis file `.lynx`.
 
-Flatpak bisa di-build dari `.tar.gz` yang sama dengan `resources/linux/com.lynx_share.LYNX.flatpak.yml` di source (kontribusi dari TheAifam5). Flatpak ini belum ada di Flathub, jadi kamu membuild-nya sendiri dan membuild-nya lagi untuk setiap rilis. Ia memakai PipeWire atau JACK melalui PipeWire, MIDI melalui sequencer ALSA, dan menemukan plugin di folder home-mu serta yang terpasang sebagai ekstensi Flatpak LinuxAudio. Langkah-langkahnya ada di [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak).
+Flatpak bisa di-build dari `.tar.gz` yang sama dengan `resources/linux/com.lynx_share.LYNX.flatpak.yml` di source (kontribusi dari TheAifam5). Flatpak ini belum ada di Flathub, jadi kamu mem-build-nya sendiri dan mem-build-nya lagi untuk setiap rilis. Ia memakai PipeWire atau JACK melalui PipeWire, MIDI melalui sequencer ALSA, dan menemukan plugin di folder home-mu serta yang terpasang sebagai ekstensi Flatpak LinuxAudio. Langkah-langkahnya ada di [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak).
 
 ## Lokasi penyimpanan pengaturan
 
@@ -78,9 +79,29 @@ Saat dijalankan, LYNX SHARE menanyakan nomor versi terbaru ke GitHub. Tidak ada 
 
 Untuk mematikan pemeriksaan itu, buka `Opsi › Pengaturan umum...` dan hapus centang `Periksa pembaruan secara otomatis`.
 
+## File yang dibuka LYNX dari desktop
+
+Klik dua kali sebuah file di file manager memulai LYNX SHARE dengan file itu, jika sistem tahu bahwa LYNX SHARE membuka jenis itu. Apa yang didaftarkan bergantung pada cara kamu menginstalnya.
+
+| Sistem dan cara instal | Klik dua kali membuka di LYNX SHARE | Hanya tercantum di "Open with" |
+|---|---|---|
+| Installer Windows | `.lynx`, dan `.lynxpack` (paket sesi) | `.flp`, jika kamu membiarkan `Offer LYNX SHARE in "Open with" for FL Studio projects (.flp)` di installer tetap tercentang |
+| Zip portabel Windows | `.lynx` dan `.lynxpack`, didaftarkan untuk penggunamu saat LYNX SHARE pertama kali dijalankan | tidak ada |
+| Microsoft Store | `.lynx`, `.flp`, `.mid`, dan `.midi`, dideklarasikan oleh paketnya | tidak ada |
+| macOS `.dmg` | `.lynx`, `.flp`, dan `.mid` dideklarasikan, jadi Finder menawarkan LYNX SHARE untuk file itu | |
+| `.tar.gz` Linux dan entri menu AppImage | `.lynx` | |
+
+Catatan:
+
+- FL Studio tetap menjadi program bawaan untuk `.flp`. Untuk mengubahnya di Windows, pakai pilihan *Open with* di sistemmu.
+- Jenis lain yang bisa dibuka LYNX SHARE (`.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.zip`, proyek `.mid`, dan modul tracker) dibuka dengan `File › Buka...` atau dengan menyeretnya ke jendela. LYNX SHARE tidak mendaftarkannya ke sistem. Jika kamu mengaturnya sendiri di sistemmu, LYNX SHARE membukanya saat dijalankan dengan file itu.
+- Di Windows dan Linux, klik dua kali saat LYNX SHARE sudah berjalan memulai jendela LYNX SHARE lain dengan file itu. Di macOS file masuk ke jendela yang sudah terbuka. Lihat [Beberapa proyek sekaligus](/wiki/multi-window/).
+- Di Linux, `install.sh` dari `.tar.gz` dan `LYNX --menu-entry on` (AppImage) mendaftarkan jenis `.lynx` dan entri menu. Flatpak yang kamu build sendiri memakai jenis yang sama.
+- Klik dua kali pada sample atau proyek di dalam Browser adalah hal yang berbeda. Lihat [Browser](/wiki/browser/).
+
 ## Menghapus
 
-- Installer Windows: copot LYNX SHARE dari daftar *Aplikasi & fitur* di Windows.
+- Installer Windows: copot LYNX SHARE dari daftar *Apps & features* di Windows.
 - Zip portabel: hapus folder hasil ekstrak.
 - `.tar.gz` Linux: jalankan `./install.sh --uninstall`.
 
@@ -98,3 +119,5 @@ Untuk mematikan pemeriksaan itu, buka `Opsi › Pengaturan umum...` dan hapus ce
 - [Pemecahan masalah](/wiki/troubleshooting/)
 - [Unduh](/download/)
 - [Pembaruan](/updates/)
+- [Pembaruan, kanal, dan kembali ke versi lama](/wiki/updates/)
+- [Privasi dan mode offline](/wiki/privacy-offline/)

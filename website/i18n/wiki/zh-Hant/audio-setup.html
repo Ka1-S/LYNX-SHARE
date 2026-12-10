@@ -1,0 +1,36 @@
+<figure><a class="shot" href="/assets/img/wiki/settings-audio.webp"><img src="/assets/img/wiki/settings-audio.webp" srcset="/assets/img/wiki/settings-audio.webp 1x, /assets/img/wiki/settings-audio@2x.webp 2x" alt="設定視窗的音訊頁面，尚未選擇輸出裝置" loading="lazy" width="680" height="656"></a></figure>
+<p>設定視窗的音訊頁面用來選擇聲音從哪裡輸出，以及錄音從哪裡輸入。用 <code>選項 › 音訊設定...</code> 開啟。設定精靈（<code>選項 › 設定精靈（語言、音訊、外掛資料夾）...</code>）也會測試音訊輸出。</p>
+<h2 id="get-sound-out">讓聲音出來</h2>
+<ol><li>開啟 <code>選項 › 音訊設定...</code>。</li><li>選一個 <code>驅動程式</code>。方塊下方的說明會告訴你這個驅動程式適合做什麼。</li><li>選一個 <code>輸出裝置</code>。</li><li>按一下 <code>播放測試音</code>。</li><li>看 <code>狀態</code> 區段。它會顯示正在執行的驅動程式、取樣率和輸出延遲，或是 <code>未開啟音訊裝置：請選擇輸出裝置。</code></li></ol>
+<h2 id="drivers">驅動程式</h2>
+<p><code>驅動程式</code> 方塊列出系統上的驅動程式類型。</p>
+<div class="tablewrap"><table><thead><tr><th>系統</th><th>驅動程式</th><th>作用</th></tr></thead><tbody><tr><td>Windows</td><td>Windows Audio (shared)</td><td>其他程式仍然有聲音。Windows 以固定的間隔混合所有程式，所以緩衝區不能小於這個間隔</td></tr><tr><td>Windows</td><td>Windows Audio (shared, low-latency period)</td><td>仍是共享，但會要求 Windows 使用較短的混合週期。只有部分驅動程式支援</td></tr><tr><td>Windows</td><td>Windows Audio (exclusive, lowest latency)</td><td>LYNX SHARE 獨佔裝置。播放時其他程式會沒有聲音</td></tr><tr><td>Windows</td><td>DirectSound (legacy)</td><td>Windows 的舊式音訊路徑，延遲很高。其他方式都不行時才用</td></tr><tr><td>Windows</td><td>ASIO</td><td>低延遲驅動程式。廠商的 ASIO 驅動程式可搭配自家裝置使用</td></tr><tr><td>Windows</td><td>LYNX ASIO (built in)</td><td>LYNX SHARE 自己的 ASIO 驅動程式，適用任何裝置，可播放也可錄音。<code>驅動程式設定...</code> 用來選擇共享或獨佔模式以及裝置</td></tr><tr><td>macOS</td><td>Core Audio</td><td>系統自己的音訊，與其他程式共用</td></tr><tr><td>Linux</td><td>PipeWire (native)</td><td>LYNX SHARE 直接與 PipeWire 溝通。<code>System default</code> 會跟隨系統聲音設定中選的輸出</td></tr><tr><td>Linux</td><td>JACK / PipeWire</td><td>用於執行中的 JACK 伺服器，或搭配 <code>pipewire-jack</code> 的 PipeWire</td></tr><tr><td>Linux</td><td>ALSA</td><td>直接與音效卡溝通。<code>default</code> 或 <code>pipewire</code> 會共用裝置，<code>hw:</code> 裝置則讓 LYNX SHARE 獨佔音效卡</td></tr></tbody></table></div>
+<p>在 Linux 上，第一次啟動時會開啟 PipeWire、JACK、ALSA 之中第一個有裝置的。儲存過的選擇會保留。</p>
+<p><code>JACK / PipeWire</code> 需要執行中的 JACK 伺服器（jackd 或 jackdbus），或搭配 <code>pipewire-jack</code> 的 PipeWire。若要直通音效卡以獲得最低延遲，請選 <code>ALSA</code> 和一個 <code>hw:</code> 裝置。Linux 指南 <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md">docs/LINUX.md</a> 有詳細說明：即時優先權的設定、Flatpak 的注意事項（它沒有獨立的 JACK 用戶端），以及 LYNX SHARE 在 PipeWire 工具中的顯示方式。</p>
+<h2 id="the-settings-on-the-page">頁面上的設定</h2>
+<div class="tablewrap"><table><thead><tr><th>設定</th><th>作用</th></tr></thead><tbody><tr><td><code>驅動程式</code></td><td>驅動程式類型，見上表</td></tr><tr><td><code>輸出裝置</code></td><td>Master 的播放位置</td></tr><tr><td><code>輸入裝置</code></td><td>音訊錄音和混音器插入軌輸入的來源。預設為 <code>（無）</code></td></tr><tr><td><code>取樣率</code></td><td>裝置提供的取樣率</td></tr><tr><td><code>緩衝區大小</code></td><td>裝置提供的大小，每個都附有以毫秒表示的延遲。緩衝區越小，彈奏時反應越快。越大則讓 CPU 有更多餘裕，爆音也更少</td></tr><tr><td><code>驅動程式設定...</code></td><td>開啟驅動程式自己的視窗（ASIO 驅動程式）</td></tr><tr><td><code>播放測試音</code></td><td>透過輸出裝置播放測試音</td></tr><tr><td><code>錄製輸入音訊</code></td><td>沒有任何插入軌預備錄音時，把前兩個輸入聲道錄進新的插入軌</td></tr><tr><td><code>檔案格式</code></td><td>錄音為 WAV 24 位元或 WAV 32 位元浮點，取樣率與裝置相同</td></tr><tr><td><code>測量往返延遲</code></td><td>透過導線或回路，從 <code>Ping輸出</code> 向 <code>Ping輸入</code> 播放 8 個節拍聲，並測量延遲，讓錄音落在你彈奏的位置</td></tr><tr><td><code>微調（取樣）</code></td><td>移動每一個新的錄音。正值表示在播放清單上更早</td></tr><tr><td><code>節拍器軌道</code></td><td>節拍器所經過的混音器軌道。<code>---</code> 代表 Master。節拍聲絕不會出現在匯出檔中</td></tr><tr><td><code>走帶時播放被截斷的音符</code></td><td>播放跨越起始位置的音符</td></tr><tr><td><code>走帶時重設外掛</code></td><td>播放開始或跳轉時清除效果器的尾音</td></tr></tbody></table></div>
+<h2 id="render-ahead">預先渲染</h2>
+<p><code>提前算繪（小緩衝區下更省 CPU）</code> 預設為開啟。它位於音訊頁面的 <code>CPU</code> 區段，與 <code>智慧停用</code> 和多執行緒選項放在一起。它是 LYNX SHARE 的額外功能，不是 FL Studio 的設定。</p>
+<p>小的緩衝區適合演奏，但留給電腦處理每一小段聲音的時間非常少。負載重的專案因此可能出現爆音，即使平均負載其實很低。預先渲染給較慢的部分更多餘裕。</p>
+<p>開啟時，專案中沒有人即時演奏的部分會稍微提早在另一個執行緒上渲染，並放進等候佇列。音訊回呼（音效裝置所呼叫的程式碼）就只需要播放即時的部分，再混入已經準備好的內容。聲音與關閉時逐位元相同。它只改變工作完成的時間點。</p>
+<p>有些東西一律維持即時，所以你會馬上聽到：</p>
+<ul><li>有音訊輸入、硬體輸出或硬體插入的插入軌，以及正在錄音的插入軌</li><li>你正在演奏的通道：所選的通道、來自 MIDI 鍵盤的音符，以及你剛彈的任何東西</li><li>Master，以及即時部分所送進去的一切，例如傳送</li><li>節拍器，以及顯示即時電平表的外掛視窗</li></ul>
+<p>其餘的部分，在播放中所做的更動會稍晚才聽到：旋鈕的移動、推桿的移動、你在樣式中編輯的音符，或外掛自己的視窗。最多約 25 ms。當你持續轉動旋鈕時，延遲會縮短到約一個緩衝區，停止後四分之一秒又會回升。</p>
+<p>停止或在歌曲中跳轉，會丟掉已預先渲染的內容。離線匯出絕不會使用預先渲染。</p>
+<p>如果你需要在大緩衝區下讓編輯在同一瞬間就聽到，或想拿某些東西與單純的即時路徑做比較，請把它關掉。如果你的專案在目前的緩衝區大小下已經運作良好，你不會看到差別。</p>
+<p>目前螢幕上還沒有標記顯示預先渲染是否正在運作。</p>
+<h2 id="when-there-is-no-sound">沒有聲音時</h2>
+<ul><li>先看 <code>狀態</code>。如果沒有開啟任何裝置，請選擇輸出裝置。</li><li>試試別的驅動程式。在 Windows 上，<code>Windows音訊（共享）</code> 讓其他程式保有聲音，<code>DirectSound（舊版）</code> 則是在其他方式都失敗時使用。</li><li>檢查<a href="/wiki/mixer/">混音器</a>裡的 Master 推桿，以及工具列上的 <code>主控</code> 旋鈕。</li><li>在 Pattern 模式下只會播放目前的樣式。如果它是空的，就聽不到聲音。按 <code>L</code> 切換到 Song 模式。</li><li>在 Linux 上，如果聲音斷斷續續，<code>狀態</code> 會顯示音訊執行緒是否取得了即時優先權。解決辦法在<a href="/wiki/troubleshooting/">疑難排解</a>。</li></ul>
+<h2 id="if-the-audio-device-stops">音訊裝置停止時</h2>
+<p>音訊介面可能在工作途中消失：USB 線被拔掉、驅動程式重新啟動，或系統移除了裝置。LYNX SHARE 會監看這種情況，不會讓你猜。</p>
+<p>會發生的事：</p>
+<ol><li>LYNX SHARE 會顯示一則通知 <code>The audio device {name} stopped</code>，附上裝置的名稱。</li><li>如果你正在錄音，錄音會停止，已錄的內容會保留。通知會這樣說：<code>Recording stopped and the take is kept.</code> 裝置消失之前寫進檔案的內容都在這次錄音裡。</li><li>系統這時可能會切換到它的預設輸出。LYNX SHARE 不會把那視為你的選擇。</li><li>當裝置再次出現在清單上時，LYNX SHARE 會以它原本的驅動程式、取樣率和緩衝區大小重新開啟它。大約每 2 秒嘗試一次，約 20 秒後放棄。第二則通知會說 <code>{name} is back: LYNX SHARE uses it again</code>。</li></ol>
+<p>如果在第一個裝置消失期間，你自己在 <code>選項 › 音訊設定...</code> 中選了另一個裝置，那個選擇會保留。LYNX SHARE 不會自行切換回去。</p>
+<p>如果它沒有自動重新開啟：</p>
+<ul><li>檢查裝置是否出現在 <code>輸出裝置</code> 中。重新選擇它，並按一下 <code>播放測試音</code>。</li><li>試試換線和另一個 USB 連接埠；若是 MIDI 器材，則到 MIDI 頁面按 <code>重新整理裝置清單</code>。</li><li>若驅動程式需要重新啟動（例如更新之後），請在重新啟動驅動程式或電腦之後，再選一次該裝置。</li></ul>
+<p>MIDI 裝置也是同樣的思路。你稍後才插上的鍵盤，會出現在 <code>輸入裝置</code> 清單中，不需要重新啟動。</p>
+<p>如果 LYNX SHARE 在開啟裝置時結束，例如因為驅動程式當住，下次啟動時會在關於非預期結束的訊息之後註明：<code>It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.</code> 等它的驅動程式正常之後，請在 <code>選項 › 音訊設定...</code> 中再選一次該裝置。<a href="/wiki/troubleshooting/">疑難排解</a>有更多說明。</p>
+<h2 id="good-to-know">須知</h2>
+<ul><li>ASIO 只有 Windows 上才有。</li><li>使用 <code>Windows音訊（共享）</code> 時，最小的緩衝區就是系統的混合間隔。<code>驅動程式</code> 方塊下方的說明會給出你裝置的數值。要更低的延遲，請用獨佔模式或 ASIO 驅動程式。</li><li>使用 PipeWire 時，緩衝區範圍是 32 到 2048 個取樣，取樣率範圍是 44.1 到 192 kHz。如果 PipeWire 維持自己的取樣率，它會對 LYNX SHARE 的串流重新取樣。</li><li>使用 PipeWire 時，如果拔掉了某個指定的裝置，LYNX SHARE 會退回 <code>System default</code>，並保留緩衝區大小。</li><li><code>狀態</code> 也會顯示音訊 CPU 負載，並統計中斷次數（緩衝區欠載）。</li><li>不必開啟視窗也能列出驅動程式和裝置。請參閱<a href="/wiki/command-line/">命令列</a>中的 <code>--devices</code>。</li></ul>
+<h2 id="related">相關頁面</h2>
+<ul><li><a href="/wiki/settings/">設定</a></li><li><a href="/wiki/recording/">錄音</a></li><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/troubleshooting/">疑難排解</a></li><li><a href="/wiki/performance-tips/">效能小技巧</a></li><li><a href="/wiki/hardware-outputs/">送到外接器材</a></li></ul>

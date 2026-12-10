@@ -1,5 +1,6 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![プラグインマネージャーの下部。各プラグインファイルは別プロセスで調べるという注記がある](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -18,22 +19,22 @@ LYNX SHAREは、ほかのメーカーのインストゥルメントとエフェ�
 
 | システム | ホストできる形式 |
 |---|---|
-| Windows | VST3、CLAP、VST2、JSFX |
-| macOS | VST3、CLAP、Audio Units、JSFX |
-| Linux | VST3、CLAP、LV2、VST2、JSFX |
+| Windows | VST3, CLAP, VST2, JSFX |
+| macOS | VST3, CLAP, Audio Units, JSFX |
+| Linux | VST3, CLAP, LV2, VST2, JSFX |
 
 macOSでは、VST2はホストできません。Linuxでは、ご自身でインストールした[yabridge](https://github.com/robbert-vdh/yabridge)とWineを通して、Windowsのプラグインが動きます。yabridgeが同期するフォルダーを、プラグインフォルダーとして追加してください。
 
-REAPERのエフェクトとインストゥルメントの形式であるJSFXスクリプトは、どのシステムでも動きます。LYNX SHAREには無料のスクリプト31本(chokeholdのもの、MITライセンス)が付属し、ブラウザーの`プラグインデータベース › エフェクト › JSFX`と`プラグインデータベース › ジェネレーター › JSFX`、プラグインの選択から使えます。`Documents/LYNX/JSFX`とREAPERのEffectsフォルダーのスクリプトも見つかり、`設定 › ファイル › JSFX フォルダー`でフォルダーを追加できます。LYNX SHAREはスクリプトのスライダーを専用のパネルに表示します。独自の画面を描くスクリプトでは、スライダーだけが表示されます。
+REAPERのエフェクトとインストゥルメントの形式であるJSFXスクリプトは、どのシステムでも動きます。LYNX SHAREには無料のスクリプト31本（chokeholdのもの、MITライセンス）が付属し、ブラウザーの `プラグインデータベース › エフェクト › JSFX` と `プラグインデータベース › ジェネレーター › JSFX`、そしてプラグインピッカーから使えます。`Documents/LYNX/JSFX` とREAPERのEffectsフォルダーにあるスクリプトも見つかり、`設定 › ファイル › JSFX フォルダー` でフォルダーを追加できます。LYNX SHAREはスクリプトのスライダーを専用のパネルに表示します。`@gfx` セクション、つまりスクリプトが自分でグラフィック（メーター、カーブ、鍵盤）を描く部分は描画されません。そのようなスクリプトも音は鳴りますが、設定できるのはスライダーだけです。
 
 ## プラグインマネージャー
 
 | コントロール | 働き |
 |---|---|
 | 検索ボックス | 名前、ベンダー、形式、ファイルで絞り込む |
-| `すべて`、`インストゥルメント`、`エフェクト`、`お気に入り`、`失敗` | 一覧に表示するプラグインを選ぶ |
+| `すべて`, `インストゥルメント`, `エフェクト`, `お気に入り`, `失敗` | 一覧に表示するプラグインを選ぶ |
 | スター列 | お気に入りの印を付ける |
-| `ビット` 列 | 32、64、または32+64 (Windows) |
+| `ビット` 列 | 32、64、または32+64（Windows） |
 | `状態` 列 | `OK`、`ファイルなし`、`読み込み失敗` |
 | `新しいプラグインを検索` | 一覧にまだないファイルをスキャンする |
 | `すべて再スキャン...` | 失敗したファイルの記録を消して、すべてのファイルをもう一度調べる |
@@ -70,9 +71,9 @@ REAPERのエフェクトとインストゥルメントの形式であるJSFXス�
 
 LYNX SHARE内でクラッシュしたプラグインはオフになり、そのメッセージにも `再読み込み` があります。あとからは、チャンネルのメニューかエフェクトスロットのメニューにある `クラッシュしたプラグインを再読み込み` を使います。
 
-## 32ビットプラグイン (Windowsのみ)
+## 32ビットプラグイン（Windowsのみ）
 
-Windowsでは、32ビットのVST2とVST3のプラグインは、ブリッジ (`LYNX-bridge32.exe`) を通して動きます。ブリッジによるレイテンシーの増加はありません。ブリッジの中でクラッシュしたプラグインは単独で止まり、LYNX SHAREは再生を続けます。ブリッジ経由のプラグインのエディターは専用のウィンドウで開き、ドッキングやピン留めはできません。プラグインの32ビット版と64ビット版の両方がインストールされている場合は、プラグインウィンドウの `ラッパー設定` にある `ビット数` で、読み込む方を選びます。
+Windowsでは、32ビットのVST2とVST3のプラグインは、ブリッジ（`LYNX-bridge32.exe`）を通して動きます。ブリッジによるレイテンシーの増加はありません。ブリッジの中でクラッシュしたプラグインは単独で止まり、LYNX SHAREは再生を続けます。ブリッジ経由のプラグインのエディターは専用のウィンドウで開き、ドッキングやピン留めはできません。プラグインの32ビット版と64ビット版の両方がインストールされている場合は、プラグインウィンドウの `ラッパー設定` にある `ビット数` で、読み込む方を選びます。
 
 ## プラグインパフォーマンスモニター
 
@@ -94,25 +95,25 @@ Windowsでは、32ビットのVST2とVST3のプラグインは、ブリッジ (`
 
 ## FL Studio自身のプラグイン
 
-Sytrus、Harmor、PatcherなどFL Studioのネイティブプラグインは、FL Studioの中でしか動きません。LYNX SHAREで使うには、FL Studioに付属するプラグイン版のFL Studioを使います。Windowsでは、`C:\Program Files\Common Files\VST2`に`FL Studio VSTi`と`FL Studio VSTi (Multi)`としてインストールされます。macOSではAudio Unitです。
+Sytrus、Harmor、PatcherなどFL Studioのネイティブプラグインは、FL Studioの中でしか動きません。LYNX SHAREで使うには、FL Studioに付属するプラグイン版のFL Studioを使います。Windowsでは、`C:\Program Files\Common Files\VST2` に `FL Studio VSTi` と `FL Studio VSTi (Multi)` としてインストールされます。macOSではAudio Unitです。
 
 1. プラグインをスキャンします。どちらもベンダーがImage-Lineのインストゥルメントとして表示されます。FL Studio全体がプラグインの中で起動するため、最初のスキャンには時間がかかることがあります。
-2. `FL Studio VSTi`をチャンネルに追加し、そのウィンドウを開きます。FL Studioのロゴをクリックすると、チャンネルラック、ミキサー、ブラウザーを備えたFL Studio自身のウィンドウが開きます。
+2. `FL Studio VSTi` をチャンネルに追加し、そのウィンドウを開きます。FL Studioのロゴをクリックすると、チャンネルラック、ミキサー、ブラウザーを備えたFL Studio自身のウィンドウが開きます。
 3. FL Studioのチャンネルラックでインストゥルメントを追加します。新しいFL Studioプラグインは、空のサンプラーが1つあるだけの状態で始まり、追加するまで音は出ません。LYNX SHAREからのノートは、FL Studioのチャンネルラックで選択しているチャンネルを鳴らします。
 4. FL Studio自身のパターンは、LYNX SHAREの再生に合わせて、LYNX SHAREのテンポで鳴ります。
 
-FL Studioの中で作ったものは、LYNX SHAREのプロジェクトと一緒に保存されます。`FL Studio VSTi (Multi)`には16のステレオ出力があり、別々のインサートで鳴らせます (前のセクションを参照)。FL Studioの中でどのFLプラグインが動くかは、お使いのFL Studioのライセンスで決まります。LYNX SHAREがFL Studioのプラグインファイルを単独で読み込むことはありません。
+FL Studioの中で作ったものは、LYNX SHAREのプロジェクトと一緒に保存されます。`FL Studio VSTi (Multi)` には16のステレオ出力があり、別々のインサートで鳴らせます（前のセクションを参照）。FL Studioの中でどのFLプラグインが動くかは、お使いのFL Studioのライセンスで決まります。LYNX SHAREがFL Studioのプラグインファイルを単独で読み込むことはありません。
 
-FL Studioプラグインが`読み込み失敗`と表示されている場合は、`オプション › プラグインマネージャー...`で右クリックして、`再試行 (今すぐこのファイルをスキャン)`を選びます。
+FL Studioプラグインが `読み込み失敗` と表示されている場合は、`オプション › プラグインマネージャー...` で右クリックして、`再試行 (今すぐこのファイルをスキャン)` を選びます。
 
 ## LYNXの独自プラグインをほかのDAWで
 
-Facet EQ、Apex Limiter、LYNX Tune、LYNX ModelなどLYNX SHARE独自のエフェクトとインストゥルメントは、ほかのDAW用のプラグインとしても提供されています。[リリースページ](https://github.com/Ka1-S/LYNX-SHARE/releases)にある別の任意のダウンロードで、Windows、macOS、Linux用の`LYNX-Plugins-<version>`です。
+Facet EQ、Apex Limiter、LYNX Tune、LYNX ModelなどLYNX SHARE独自のエフェクトとインストゥルメントは、ほかのDAW用のプラグインとしても提供されています。[リリースページ](https://github.com/Ka1-S/LYNX-SHARE/releases)にある別の任意のダウンロードで、Windows、macOS、Linux用の `LYNX-Plugins-<version>` です。
 
-- すべてのプラグインが1つのCLAPファイル`LYNX Plugins.clap`に入っています。一部はVST3としても、LinuxではLV2としても提供されます。
-- パックの音源: LYNX FM10、LYNX Model、LYNX Fourfold、LYNX Wavecoil、LYNX Duoloom。
-- Windowsでは`LYNX-Plugins-<version>-win-x64.7z`（約20 MB）をダウンロードしてください。`.zip`（約190 MB）にも同じファイルが入っています。
-- アーカイブ内のインストールスクリプト（Windowsは`install.cmd`、macOSとLinuxは`install.sh`）を実行し、DAWでプラグインを再スキャンしてください。
+- すべてのプラグインが1つのCLAPファイル `LYNX Plugins.clap` に入っています。一部はVST3としても、LinuxではLV2としても提供されます。
+- パックのインストゥルメント: LYNX FM10、LYNX Model、LYNX Fourfold、LYNX Wavecoil、LYNX Duoloom。
+- Windowsでは `LYNX-Plugins-<version>-win-x64.7z`（約20 MB）をダウンロードしてください。`.zip`（約190 MB）にも同じファイルが入っています。
+- アーカイブ内のインストールスクリプト（Windowsは `install.cmd`、macOSとLinuxは `install.sh`）を実行し、DAWでプラグインを再スキャンしてください。
 - プラグインはLYNX SHARE内と同じエディターを開き、その状態はLYNX SHAREでプロジェクトとして開けます。
 
 一覧は[PLUGINS-PACK.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS-PACK.md)にあります。
@@ -121,7 +122,7 @@ Facet EQ、Apex Limiter、LYNX Tune、LYNX ModelなどLYNX SHARE独自のエフ�
 
 [ブラウザー](/wiki/browser/)のPlugin databaseのフォルダー、プラグインピッカー、プラグインのメニューは、ディスク上の1つのフォルダー、つまりドキュメントフォルダー内の `LYNX/Plugin database` です。開くには、ブラウザーで `プラグインデータベース` を右クリックして `開く` を選びます。
 
-- `エフェクト` と `ジェネレーター` には、プラグイン1つにつき1つの `.lynxplugin` ファイルがあります。フォルダーとサブフォルダー (最大4階層) を作って、ファイルを移せます。
+- `エフェクト` と `ジェネレーター` には、プラグイン1つにつき1つの `.lynxplugin` ファイルがあります。フォルダーとサブフォルダー（最大4階層）を作って、ファイルを移せます。
 - ファイル名を変えると、メニューでのプラグイン名が変わります。ファイルを削除すると、そのプラグインがメニューから消えます。アンインストールはされません。
 - `インストール済み` には、すべてのプラグインの項目があります。プラグインを元に戻すには、その項目を `エフェクト` か `ジェネレーター` にコピーします。
 

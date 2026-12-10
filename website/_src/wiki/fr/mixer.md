@@ -1,5 +1,6 @@
 ---
-source: c71428346f
+source: b4f1506b11
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Le Mixer](/assets/img/mixer.webp)
 
@@ -23,7 +24,7 @@ Dans le Channel Rack, faites glisser la case de routage du canal (ou utilisez la
 
 Quand le Mixer a le focus, `Ctrl+L` (`Router les canaux sélectionnés vers cette piste`) envoie les canaux sélectionnés vers l'insert sélectionné, et `Ctrl+Shift+L` (`Router les canaux sélectionnés à partir de cette piste`) les envoie vers des inserts consécutifs à partir de celui-ci.
 
-Pour associer les pistes de la Playlist aux inserts, `Lier les pistes de la Playlist aux pistes de mixage` dans le menu de la Playlist lie la piste 1 à l'insert 1, la piste 2 à l'insert 2 et ainsi de suite, pour le projet actuel. Pointer l'en-tête d'une piste de la Playlist indique où ses clips sont entendus (`Indications de routage (LYNX)` dans Réglages › Extras LYNX).
+Pour associer les pistes de la Playlist aux inserts, `Lier les pistes de la Playlist aux pistes de mixage` dans le menu de la Playlist lie la piste 1 à l'insert 1, la piste 2 à l'insert 2 et ainsi de suite, pour le projet actuel. Pointer l'en-tête d'une piste de la Playlist indique où ses clips sont entendus (`Indications de routage (LYNX)` dans Settings › LYNX extras).
 
 ## Sélectionner et déplacer des inserts
 
@@ -36,6 +37,29 @@ Pour associer les pistes de la Playlist aux inserts, `Lier les pistes de la Play
 Déplacer, insérer ou supprimer des inserts garde les envois, les sidechains et l'automation sur leur insert.
 
 La section `Mixer` du menu de l'insert et `Options › Mixer` ont deux commandes de plus. `Ranger les inserts comme la Playlist` place en tête les inserts liés à des pistes de la Playlist, dans l'ordre de la Playlist. Avec `Garder les liens vers les inserts supprimés, grisés (LYNX)` activé, les sends qui allaient vers un insert supprimé restent, grisés, pour que vous puissiez les reconnecter.
+
+## Loi de panoramique
+
+Le potard de pan d'un insert suit la loi de panoramique de FL Studio. Le projet garde ce choix dans `Options › Réglages du projet (tempo, signature rythmique)...`, sous `Loi de panoramique`. Les nouveaux projets démarrent sur `Circulaire`. Un projet importé de FL Studio garde la loi avec laquelle il a été enregistré.
+
+| Loi | Centre | Panoramiqué d'un côté |
+|---|---|---|
+| `Circulaire` | Les deux côtés à 0 dB | Le côté vers lequel vous panotez monte, jusqu'à +3 dB au bord. L'autre côté baisse et est silencieux au bord |
+| `Triangulaire` | Les deux côtés à 0 dB | Le côté le plus fort reste à 0 dB, l'autre baisse en ligne droite jusqu'au silence |
+
+Quelques valeurs, pour un son mono panoramiqué à droite :
+
+| Potard | `Circulaire` gauche / droite | `Triangulaire` gauche / droite |
+|---|---|---|
+| Centre | 0 dB / 0 dB | 0 dB / 0 dB |
+| 50 % à droite | -5,3 dB / +2,3 dB | -6,0 dB / 0 dB |
+| 100 % à droite | silence / +3,0 dB | silence / 0 dB |
+
+La loi est utilisée par les inserts du Mixer et par les canaux Sampler. Elle règle aussi le pan des canaux qui hébergent des plugins dans les projets aux niveaux de FL. Pour ceux-ci, le pan bouge par pas de 1/64, comme dans FL Studio.
+
+LYNX SHARE n'a que les deux lois de FL Studio. Il n'y a pas encore de liste d'autres lois (-2,5 dB, -4,5 dB, -6 dB) ni de mode de pan par piste. Si un mix sonne plus fort sur les côtés que prévu, essayez `Triangulaire`.
+
+Voir [Bases du mixage](/learn/mixing-basics/) pour une présentation du pan pour débutants.
 
 ## Muet et solo
 
@@ -52,7 +76,7 @@ Le panneau d'effets montre les emplacements de l'insert sélectionné, dix ligne
 - `Supprimer...` dans le menu d'un emplacement, ou `Del` tant que le menu est ouvert, demande confirmation avant de supprimer le plugin, comme dans FL Studio. Avec `Mémoriser mon choix` coché, il ne demande plus, et `Gérer les messages` dans les réglages généraux fait revenir la question.
 - `Grouper dans un rack d'effets audio` dans le menu de l'emplacement place l'effet dans un nouveau rack, et `Tout grouper dans un rack d'effets audio` le fait pour toute la chaîne. `Dégrouper` remet dans les emplacements les effets d'un rack à une seule chaîne.
 - L'interrupteur dans l'en-tête du panneau active ou désactive tous les effets de l'insert. La prise de la rangée d'icônes sous chaque bande fait de même, comme dans FL Studio ; un clic droit dessus ouvre les éditeurs d'effets de l'insert.
-- Vous pouvez faire glisser un effet depuis la Base de plugins du [Browser](/wiki/browser/) sur un insert ou un emplacement d'effet.
+- Vous pouvez faire glisser un effet depuis la Plugin database du [Browser](/wiki/browser/) sur un insert ou un emplacement d'effet.
 - Pour copier un effet sur un autre insert, faites glisser `Enregistrer le preset sous...` du menu de l'emplacement sur la bande de cet insert (la copie va dans son premier emplacement libre) ou sur un emplacement du panneau d'effets (elle remplace ce qui s'y trouve). La copie garde les réglages actuels du plugin. Avec `Glisser un slot d'effet sur un autre insert pour le copier (LYNX)` activé, comme c'est le cas par défaut, vous pouvez aussi faire glisser le nom de l'emplacement hors du panneau sur une bande.
 - Pour copier un insert entier, faites glisser `Enregistrer l'état de la piste du Mixer sous...` du sous-menu `Fichier` du menu de l'insert sur une autre bande. Cet insert reçoit les mêmes effets, le même niveau, pan, EQ, nom et couleur, et garde son propre routage.
 - `Voix claire`, dans le menu de l'insert, place sur l'insert une chaîne de nettoyage vocal toute prête.
@@ -82,7 +106,7 @@ Sélectionnez l'insert que vous voulez router. Chaque autre bande a alors un int
 - `Ctrl`+clic route vers cet insert uniquement.
 - `Shift`+clic crée un envoi sidechain. `Ctrl+Shift`+clic le crée en sidechain seul.
 - Le clic droit ouvre les mêmes choix sous forme de menu.
-- Pour un send pré-fader, faites un clic droit sur le commutateur de routage ou sur le bouton de niveau du send et cochez `Send pré-fader (le fader de cette piste ne le modifie pas)`. Le send est alors marqué `PRE`.
+- Pour un send pré-fader, faites un clic droit sur l'interrupteur de routage ou sur le potard de niveau du send et cochez `Send pré-fader (le fader de cette piste ne le modifie pas)`. Le send est alors marqué `PRE`.
 
 Les effets avec une entrée latérale, comme un compresseur, ont un sélecteur `Sidechain depuis` qui liste les inserts à écouter. En choisir un crée le routage pour vous.
 
@@ -110,20 +134,20 @@ Quand vous choisissez une entrée externe pour un insert qui enregistre aussi d'
 | Solo avec les sources | `Alt+S` | Met en solo les inserts sélectionnés et les inserts qui les alimentent |
 | Supprimer des inserts | `Del` | Supprime les inserts sélectionnés, après confirmation |
 | Armer et enregistrer | `Shift+R` | Arme l'insert sélectionné et lance l'enregistrement |
-| Open audio editor | `Ctrl+E` | Charge Edison dans le premier emplacement libre de l'insert et l'ouvre |
-| Open audio editor and record | `Shift+E` | Pareil, prêt à enregistrer quand le morceau est lu |
+| Ouvrir l'éditeur audio | `Ctrl+E` | Charge Edison dans le premier emplacement libre de l'insert et l'ouvre |
+| Ouvrir l'éditeur audio et enregistrer | `Shift+E` | Pareil, prêt à enregistrer quand le morceau est lu |
 
 ## Bon à savoir
 
 - `Mesure de sonie à côté du Master (LYNX)`, dans `Options › Mixer`, affiche la sonie à court terme et intégrée (LUFS) et le true peak de la sortie du Master, avec un bouton `Réinitialiser`.
-- `Compenser aussi les automations de fader et de routage (LYNX)`, dans `Compensation de latence des plugins` du menu de l'insert, est activé dans les nouveaux projets. C'est un réglage du projet entier. Avec des plugins qui ajoutent de la latence, il joue l'automation des faders, panoramiques, envois et faders VCA aussi tard que l'audio sur lequel elle agit. FL Studio ne retarde que l'automation des boutons des plugins, donc le même projet sonne un peu différemment là-bas. Les projets venus de FL Studio et les projets plus anciens l'ont désactivé, et `Comme FL` ne le change pas.
+- `Compenser aussi les automations de fader et de routage (LYNX)`, sous `Compensation de latence des plugins` dans le menu de l'insert, est activé dans les nouveaux projets. C'est un réglage du projet entier. Avec des plugins qui ajoutent de la latence, il joue l'automation des faders, panoramiques, envois et faders VCA aussi tard que l'audio sur lequel elle agit. FL Studio ne retarde que l'automation des boutons des plugins, donc le même projet sonne un peu différemment là-bas. Les projets venus de FL Studio et les projets plus anciens l'ont désactivé, et `Comme FL` ne le change pas.
 - Un plugin instrument à plusieurs sorties peut jouer chaque sortie sur son propre insert. Voir [Plugins tiers](/wiki/plugins/).
 - `Ctrl+L` ne fait pas la même chose dans le Channel Rack et dans le Mixer. Dans le Channel Rack, il choisit des inserts libres. Dans le Mixer, il utilise l'insert sélectionné.
 - Les interrupteurs de routage apparaissent sur les autres bandes, pas sur celle qui est sélectionnée.
 - La limite est de 500 inserts par projet et jusqu'à 25 emplacements d'effets par insert (10 par défaut dans FL Studio). Les fichiers `.flp` et `.flm` gardent les 10 emplacements de FL ; un export `.flp` liste les effets au-delà du 10e comme abandonnés.
 - `Nombre de slots d'effet des nouvelles pistes du mixeur`, dans `Options › Réglages généraux`, fixe le nombre d'emplacements (de 1 à 25, 10 par défaut) des inserts que vous ajoutez.
 - L'enregistrement d'Edison est conservé sous forme de fichier WAV dans le dossier du projet, et non dans le fichier du projet.
-- La table de mixage de session sous la grille de clips n'appartient qu'à la disposition par lancement de clips. Elle affiche les mêmes inserts que ce Mixer. Voir [Dispositions](/wiki/layouts/).
+- Le Session mixer sous la grille de clips n'appartient qu'à la disposition Clip-launch. Il affiche les mêmes inserts que ce Mixer. Voir [Dispositions](/wiki/layouts/).
 
 ## Voir aussi
 
@@ -132,3 +156,5 @@ Quand vous choisissez une entrée externe pour un insert qui enregistre aussi d'
 - [Automation](/wiki/automation/)
 - [Plugins tiers](/wiki/plugins/)
 - [Instruments et effets](/instruments-and-effects/)
+- [Indicateurs de sonie](/wiki/loudness-meters/)
+- [Envoyer vers du matériel externe](/wiki/hardware-outputs/)

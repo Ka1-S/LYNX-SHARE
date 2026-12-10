@@ -1,5 +1,6 @@
 ---
-source: fa1e3176f6
+source: 7abe4724cc
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página General da janela Configurações, com as abas de página ao longo do topo](/assets/img/wiki/settings-general.webp)
 
@@ -10,7 +11,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 1. Abra o menu `Opções` e escolha uma página, por exemplo `Configurações gerais...`.
 2. Clique em outra aba ao longo do topo para ir a outra página.
 3. Mude a configuração. Ela vale na hora, exceto o idioma e a fonte da interface, que valem quando o LYNX SHARE reinicia.
-4. Para recomeçar uma página, clique em `Redefinir esta página` na parte de baixo da janela e confirme. `Desfazer` traz de volta por alguns segundos. O que torna a configuração sua permanece: o idioma e o estilo de layout, os dispositivos de áudio e MIDI, as ligações de controladores e os seus presets de tema salvos. As páginas Projeto, Info e Arquivos não têm redefinição.
+4. Para recomeçar uma página, clique em `Redefinir esta página` na parte de baixo da janela e confirme. `Desfazer` traz de volta por alguns segundos. O que torna a configuração sua permanece: o idioma e o estilo de layout, os dispositivos de áudio e MIDI, as ligações de controladores e os seus presets de tema salvos. As páginas Project, Info e Files não têm redefinição.
 
 `F10` abre a página MIDI e `F11` a página Info.
 
@@ -39,7 +40,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 | `Salto para marcador da música` | Notas neste canal levam a música a um marcador em vez de tocar |
 | `Captura (modo takeover)` | Um controlador só move um parâmetro depois de alcançar o valor atual dele |
 | `O pedal controla o fim das notas` | Ligado por padrão: os pedais de sustain e de sostenuto seguram as notas. Desligado, o pedal vai para os plugins |
-| `Usar um controle de videogame` | Um controle de jogo comanda o transporte e pode ser vinculado como um controlador MIDI. Desligado por padrão |
+| `Usar um controle de videogame` | Um controle de videogame comanda o transporte e pode ser vinculado como um controlador MIDI. Desligado por padrão |
 | Vínculos | Os vínculos de controlador deste projeto, depois os globais, com `Remover vínculo` e `Remover todos` |
 
 ## Geral
@@ -49,7 +50,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 | Opção | O que faz |
 |---|---|
 | `Estilo de layout` | Layout Pattern (padrão), layout de lançamento de clipes ou layout Simple |
-| `Modelo padrão`, `Projeto ao iniciar` | O template que abre com `Arquivo › Novo`, e o que abre na inicialização: `Projeto vazio`, `Modelo padrão` ou `Último projeto usado`. `Arquivo › Salvar como modelo...` adiciona os seus |
+| `Modelo padrão`, `Projeto ao iniciar` | O modelo que abre com `Arquivo › Novo`, e o que abre na inicialização: `Projeto vazio`, `Modelo padrão` ou `Último projeto usado`. `Arquivo › Salvar como modelo...` adiciona os seus |
 | `Clipes de sessão de sets do Live` | Para onde vão os clipes de sessão de um set do Live importado: a grade de clipes, ou a Playlist depois do arranjo |
 | `Idioma`, `Fonte da interface` | Valem na próxima inicialização. A lista de fontes mostra cada fonte no próprio tipo de letra |
 | `Tamanho da interface`, `Espaçamento dos menus` | Escala da interface inteira, e menus compactos ou confortáveis |
@@ -90,15 +91,15 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 
 | Opção | O que faz |
 |---|---|
-| Pastas de busca de samples ausentes | A janela Arquivos ausentes procura nestas pastas e nas subpastas por conta própria |
+| Pastas de busca de samples ausentes | A janela Missing files procura nestas pastas e nas subpastas por conta própria |
 | Pastas do Browser | Aparecem na lista de pastas do Browser e também são consultadas na busca de samples ausentes |
 | Pastas de plugins | Examinadas em busca de plugins por `Opções › Procurar plugins` |
 
 ## LYNX extras
 
-`Opções › Extras do LYNX...`. As adições próprias do LYNX SHARE num só lugar. Algumas que só mudam o visual vêm ligadas por padrão, assim como algumas pequenas adições: arquivos MIDI soltos na Playlist viram clipes de pattern, a alça de ganho do clipe fica à vista, novos projetos do layout Clip-launch ganham uma faixa de mixer para cada faixa, a lista Recentes e uma linha por plugin nas listas de plugins, a prévia de MIDI, a conclusão com Tab e os Downloads recentes no Browser, e, no layout Clip-launch, o áudio solto segue o andamento. Duas das que vêm ligadas mudam o som: clipes de pattern esticados repetem o pattern e, no layout Simple, um loop solto recebe o andamento e o tom encontrados no áudio. As demais vêm desligadas. **Igual ao FL** desliga todos os extras, exceto dois que o FL Studio também tem: Esc fechando a janela em foco e a página inicial, **Recomendado** devolve cada um ao seu padrão. Cada chave é a mesma configuração do menu ou da página que a linha dela cita, e a linha de cada uma que vem ligada diz isso.
+`Opções › Extras do LYNX...`. As adições próprias do LYNX SHARE num só lugar. Algumas que só mudam o visual vêm ligadas por padrão, assim como algumas pequenas adições: arquivos MIDI soltos na Playlist viram clipes de pattern, a alça de ganho do clipe fica à vista, novos projetos do layout Clip-launch ganham uma faixa de mixer para cada faixa, a lista Recent e uma linha por plugin nas listas de plugins, a prévia de MIDI, a conclusão com Tab e os Downloads recentes no Browser, e, no layout Clip-launch, o áudio solto segue o andamento. Duas das que vêm ligadas mudam o som: clipes de pattern esticados repetem o pattern e, no layout Simple, um loop solto recebe o andamento e o tom encontrados no áudio. As demais vêm desligadas. **FL-exact** desliga todos os extras, exceto dois que o FL Studio também tem: Esc fechando a janela em foco e a página inicial. **Recommended** devolve cada um ao seu padrão. Cada chave é a mesma configuração do menu ou da página que a linha dela cita, e a linha de cada uma que vem ligada diz isso.
 
-| Configuração | O que faz |
+| Opção | O que faz |
 |---|---|
 | `Medidor de loudness ao lado do Master (LYNX)` | Loudness de curto prazo e integrado (LUFS) e true peak do Master, com um botão Reset |
 | `Mostrar só os inserts usados` | Esconde os inserts do Mixer que nada usa |
@@ -114,7 +115,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 | `Arrastar o cabeçalho de uma faixa move a faixa (LYNX)` | Ligado. Um arraste simples no cabeçalho de uma faixa da Playlist move a faixa. Desligado, só `Alt`+arrastar faz isso, como no FL Studio |
 | `Ctrl+V pastes files copied in the file manager (LYNX)` | Ligado. Arquivos de áudio ou MIDI copiados no seu gerenciador de arquivos são colados onde um arraste os colocaria: na Playlist, no Channel Rack ou no Browser |
 | `Arrastar um slot de efeito para outro insert para copiá-lo (LYNX)` | Ligado. O nome de um slot arrastado para fora do painel de efeitos até uma faixa do mixer copia o efeito com as configurações dele |
-| `Salvar como e Salvar em nova pasta de projeto usam a janela Salvar como (LYNX)` | Desligado. Em um projeto já salvo, Salvar como usa a janela Salvar como em vez da janela de arquivos |
+| `Salvar como e Salvar em nova pasta de projeto usam a janela Salvar como (LYNX)` | Desligado. Em um projeto já salvo, Save as usa a janela Save as em vez da janela de arquivos |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Ligado. Com vários canais selecionados no Channel Rack, o knob se move em cada um deles |
 | `Knobs e botões de mudo de um canal selecionado mudam todos os canais selecionados (LYNX)` | Desligado. O mesmo sem `Shift`, também para um reset e para a chave de mudo, como no mixer do Ableton Live |
 | `Downloads recentes no Browser (LYNX)` | Ligado. O Browser lista os arquivos de áudio que chegam à sua pasta Downloads, cada um com um botão `Analisar`, e um aviso oferece analisar um novo. Veja [Browser](/wiki/browser/#recent-downloads) |
@@ -123,7 +124,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 
 ## Projeto
 
-![A página Projeto: configurações de tempo, groove e afinação, base de tempo e opções da Playlist](/assets/img/wiki/settings-project.webp)
+![A página Project: configurações de tempo, groove e afinação, base de tempo e opções da Playlist](/assets/img/wiki/settings-project.webp)
 
 `Opções › Configurações do projeto (andamento, fórmula de compasso)...`
 
@@ -134,7 +135,7 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 | `Swing`, `Afinação master` | A quantidade global de swing e o pitch master em cents |
 | `Crossfades automáticos` | Clipes de áudio sobrepostos em uma faixa fazem crossfade na sobreposição |
 | `Fade padrão`, `Crossfade padrão` | Em `Fades e crossfades de clipes`: a duração e a forma dos fades que o LYNX SHARE acrescenta (5 ms, curva S ou reta) e dos crossfades dele (10 ms, curva S ou potência constante). São configurações suas, não do projeto |
-| `Clipes de áudio importados e soltos recebem fade in e fade out (LYNX)`, `Clipes de áudio gravados recebem fade in e fade out (LYNX)`, `Um corte dá um fade às duas partes no ponto do corte (LYNX)` | Desligadas por padrão, já que o FL Studio não tem nenhuma delas. Também estão em Extras do LYNX |
+| `Clipes de áudio importados e soltos recebem fade in e fade out (LYNX)`, `Clipes de áudio gravados recebem fade in e fade out (LYNX)`, `Um corte dá um fade às duas partes no ponto do corte (LYNX)` | Desligadas por padrão, já que o FL Studio não tem nenhuma delas. Também estão em LYNX extras |
 | `Crossfade em um corte` | Sem crossfade, ou um à esquerda do corte, à direita dele ou centralizado nele |
 | `Do FL (sem fades)` | Desliga todas as chaves e volta as durações e as formas ao padrão |
 | `Crossfade do comp` | A duração do crossfade usada ao fazer comp de takes, em milissegundos |
@@ -157,15 +158,47 @@ A janela `Personalizar` não é uma página das Configurações. Clique com o bo
 
 `Opções › Informações do projeto...`. Título, autor, gênero, link da web e comentários do projeto, e `Mostrar esta página ao abrir o projeto`. O rodapé mostra quando o projeto foi criado e o tempo de trabalho.
 
+## Onde o LYNX guarda caches
+
+O LYNX SHARE guarda algum trabalho em disco para que a próxima reprodução ou abertura seja mais rápida. Esses arquivos podem ser apagados a qualquer momento. Eles são refeitos quando preciso, e nenhum projeto depende deles, exceto um caso indicado abaixo.
+
+| O quê | Onde | Tamanho |
+|---|---|---|
+| Cópias esticadas de samples (feitas quando você muda o andamento ou o tom) | Uma pasta chamada `LYNX-cache` na pasta temporária do sistema | Reduzida a 3/4 de 1 GB quando passa de 1 GB, os mais antigos primeiro |
+| Cópias decodificadas de samples que não são WAV, para reprodução rápida | A mesma pasta `LYNX-cache` | Reduzida a 3/4 de 2 GB quando passa de 2 GB, os mais antigos primeiro |
+| Imagens de forma de onda (`wavecache`) | Pasta de cache do LYNX SHARE (abaixo) | No máximo 600 arquivos; os mais antigos saem primeiro |
+| Imagens de plugins para a lista de plugins (`plugin-thumbs`) | Pasta de cache do LYNX SHARE | Pequeno |
+| Som extraído de um vídeo, M4A / AAC decodificado para WAV e bipes de ADR (`video-audio`, `adr`) | Pasta de cache do LYNX SHARE | Sem limite |
+
+A pasta de cache do LYNX SHARE é `~/.cache/LYNX` no Linux (ou dentro de `$XDG_CACHE_HOME`), `~/Library/Caches/LYNX` no macOS, e a pasta de configurações `LYNX` no Windows (`%APPDATA%\LYNX`).
+
+A redução roda uma vez por sessão, em segundo plano. Arquivos temporários restantes no cache de esticamento com mais de uma hora também são removidos.
+
+Cuidado com um caso: quando você envia o som de um vídeo para a Playlist, o projeto aponta para o WAV extraído em `video-audio`. Não esvazie essa pasta enquanto um projeto a usar. `Arquivo › Reunir tudo e salvar` copia esses arquivos para dentro do projeto.
+
+## Limpar um projeto
+
+Estes comandos removem arquivos de um projeto, e perguntam antes:
+
+| Comando | O que faz |
+|---|---|
+| `Arquivo › Excluir gravações não usadas e salvar...` | Apaga os takes deste projeto na pasta `Audio/Recorded` dele que nenhum canal ou clipe usa, e depois salva. Eles vão para a lixeira quando o sistema tem uma. Salve o projeto antes. Ao fechar um projeto que tem takes que ele não vai usar, o LYNX SHARE pergunta o mesmo |
+| `Ferramentas › Macros › Remover clipes de áudio não usados` | Remove os clipes de áudio que não estão em nenhuma faixa da Playlist |
+| `Arquivo › Reunir tudo e salvar` | Copia para dentro da pasta do projeto os arquivos que estão fora dela, e salva |
+
+As cópias de segurança e os autosaves ficam na pasta `autosave` da pasta de configurações. O LYNX SHARE faz o rodízio deles sozinho.
+
+Se um salvamento for interrompido, um arquivo oculto com nome como `.<project>_temp<letters>.lynx` pode ficar ao lado do projeto. É uma cópia parcial. Se o projeto em si abre normalmente, você pode apagá-lo.
+
 ## Bom saber
 
 - A base de tempo é fixa em 960 ticks por semínima. Os projetos do FL Studio são convertidos para ela.
-- As mudanças de fórmula de compasso ao longo da música não estão na página Projeto. Adicione um marcador de fórmula de compasso na régua da Playlist.
+- As mudanças de fórmula de compasso ao longo da música não estão na página Project. Adicione um marcador de fórmula de compasso na régua da Playlist.
 - `Rodar plugins em processo separado` vale para os plugins abertos dali em diante. Reabra o projeto para mover os outros.
 - As configurações de atualização não existem na versão da Microsoft Store, porque a Store a atualiza.
 - Os atalhos ficam em `Opções › Gerenciar atalhos...`, não em uma página de Configurações.
 - Algumas chaves estão em menus, não nesta janela. `Baixa latência durante a gravação` fica no menu de opções de gravação ao lado do botão de gravar e no menu `Gravação em disco` do Mixer. `Estilo do teclado` fica no menu View do Piano Roll.
-- A Plugin database é uma pasta, `Banco de plugins`, dentro da pasta `LYNX` dos seus documentos. Você pode organizá-la no gerenciador de arquivos.
+- A Plugin database é uma pasta, `Banco de plugins` na pasta `LYNX` dos seus documentos. Você pode organizá-la no gerenciador de arquivos.
 
 ## Veja também
 

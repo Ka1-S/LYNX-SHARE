@@ -1,0 +1,15 @@
+<p>LYNX SHARE 没有遥测，没有分析统计，没有广告，没有账号，也没有许可证检查。几乎所有内容都留在你的电脑上。这一页列出它偶尔会联网的几种情况，以及如何全部关闭。完整的政策见 <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md">PRIVACY.md</a>。</p>
+<h2 id="what-lynx-share-contacts">LYNX SHARE 会联系什么</h2>
+<div class="tablewrap"><table><thead><tr><th>内容</th><th>地点</th><th>时机</th><th>如何关闭</th></tr></thead><tbody><tr><td>更新检查</td><td>GitHub 的公开发布列表</td><td>启动几秒钟后，最多每三小时一次，并且仅当你在欢迎卡片中保持开启时</td><td><code>选项 › 常规设置...</code>，取消勾选 <code>自动检查更新</code></td></tr><tr><td>更新下载、<code>Go back to...</code></td><td>该项目在 GitHub 上的发布</td><td>仅当你点击时</td><td>不要点击</td></tr><tr><td>崩溃报告</td><td><code>lynx-share.com</code></td><td>仅当你点击 <code>发送</code>，或选择了 <code>始终发送</code> 时</td><td><code>选项 › 常规设置...</code>，<code>崩溃报告</code>，<code>从不发送</code></td></tr><tr><td>分轨模型</td><td>Hugging Face</td><td>只有一次，且仅在你选择 <code>从采样中提取分轨</code> 并同意下载之后。你的音频不会被上传</td><td>不要同意</td></tr><tr><td>在线会话</td><td><code>relay.lynx-share.com</code></td><td>仅在你处于在线会话期间。它是端到端加密的，中继服务器无法读取</td><td>离开会话</td></tr></tbody></table></div>
+<p>工程包（<code>发送工程...</code>、<code>合并部分...</code>）是一个文件，不使用网络。<code>远程控制</code> 选项只在你自己的电脑上监听（<code>127.0.0.1</code>），插件扫描和沙盒都是本地的。</p>
+<p><code>帮助</code> 菜单、支持窗口、<code>工程信息</code> 中的链接以及翻译链接，只有在你点击时才会打开你的网页浏览器。之后建立连接的是浏览器，而不是 LYNX SHARE。</p>
+<p>第三方插件是其他程序。它们可能自行检查许可证或打开预设商店，在被扫描时也一样。LYNX SHARE 无法从内部阻止这一点。</p>
+<h2 id="run-offline">离线运行</h2>
+<p>对于没有网络的电脑，或打包者的沙盒，可以设置离线模式。无论设置里怎么写，它都保持开启。</p>
+<ul><li>设置环境变量 <code>LYNX_OFFLINE=1</code>（<code>true</code>、<code>yes</code> 和 <code>开</code> 也可以），或者</li><li>用 <code>--offline</code> 启动程序，例如 <code>LYNX.exe --offline</code>。</li></ul>
+<p>之后 LYNX SHARE 自己不会打开任何网络连接：</p>
+<ul><li>不会运行更新检查，<code>更新</code> 和 <code>Go back to...</code> 会提示程序处于离线状态；</li><li><code>开始实时会话...</code> 和 <code>加入实时会话...</code> 呈灰色并带有说明；</li><li>崩溃报告永远不会被发送。它会留在设置文件夹中，之后如果该模式已关闭并且你同意，才会发送；</li><li>分轨模型不会被下载。如果它已经安装，则照常工作。要离线使用，请把文件复制到模型文件夹中。</li></ul>
+<p><code>发送工程...</code> 和 <code>合并部分...</code> 仍然可用。该模式不会更改任何设置：没有这个变量时，同一个安装的行为和以前一样。设置中没有它的开关。LYNX SHARE 不会替你启动或停止它。</p>
+<p>即使没有这个模式，LYNX SHARE 在没有网络时也能启动并完整工作。启动时没有任何东西在等待网络，更新检查失败也是静默的。</p>
+<h2 id="related">相关</h2>
+<ul><li><a href="/wiki/updates/">更新、渠道与回退</a></li><li><a href="/wiki/online-sessions/">在线会话</a></li><li><a href="/wiki/command-line/">命令行</a></li><li><a href="/wiki/support/">支持本项目</a></li></ul>

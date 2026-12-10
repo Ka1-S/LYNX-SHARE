@@ -1,5 +1,6 @@
 ---
-source: f8439fbe82
+source: 24c6b0d901
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 `Archivo › Abrir...` (`Ctrl+O`) abre los proyectos `.lynx` propios de LYNX SHARE y también archivos `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` y módulos tracker (`.mod`, `.xm`, `.s3m`, `.it`). Un proyecto de otro programa es una importación: se convierte en un proyecto nuevo de LYNX SHARE sin guardar, y el archivo original nunca se modifica.
 
@@ -38,7 +39,7 @@ Un `.flp` que usa el "FL Studio Mobile Rack" de FL Studio (el "Save as FLP" del 
 
 ## Sonidos de fábrica de FL Studio Mobile
 
-Los sonidos de fábrica que usa un `.flm` (kits de batería, programas de DirectWave, SoundFonts, las ondas de GMSynth) pertenecen a FL Studio Mobile y nunca se distribuyen con LYNX SHARE. LYNX SHARE los busca en tu propia copia de la carpeta `Resources` de la app: añádela en `Configuración › Archivos › Recursos de FL Studio Mobile` (elegir la carpeta que la contiene, o una carpeta de instalación de FL Studio, también funciona). La instalación de FL Studio guarda solo una parte de ellos y se busca después de tus carpetas. Los archivos que sigan faltando se listan en la ventana Archivos que faltan.
+Los sonidos de fábrica que usa un `.flm` (kits de batería, programas de DirectWave, SoundFonts, las ondas de GMSynth) pertenecen a FL Studio Mobile y nunca se distribuyen con LYNX SHARE. LYNX SHARE los busca en tu propia copia de la carpeta `Resources` de la app: añádela en `Configuración › Archivos › Recursos de FL Studio Mobile` (elegir la carpeta que la contiene, o una carpeta de instalación de FL Studio, también funciona). La instalación de FL Studio guarda solo una parte de ellos y se busca después de tus carpetas. Los archivos que sigan faltando se listan en la ventana Missing files.
 
 ## Samples que faltan
 
@@ -55,6 +56,49 @@ La pestaña `Samples` lista todos los samples que no se encontraron, con su ruta
 `Aplicar` usa los archivos que se encontraron.
 
 La pestaña `Encontrados automáticamente` lista los archivos que LYNX SHARE encontró por sí mismo en otra carpeta. Guarda el proyecto para conservar las ubicaciones nuevas.
+
+## Cuando faltan samples
+
+Un proyecto apunta a sus samples por su ruta. Cuando mueves un proyecto a otra unidad u otro ordenador, esas rutas pueden dejar de ser correctas. LYNX SHARE intenta repararlo por sí mismo y te dice lo que queda.
+
+### Dónde busca
+
+Cuando se abre un proyecto `.lynx`, cada sample que no está en su ruta guardada se busca por su nombre de archivo, en este orden, empezando por la carpeta del propio proyecto:
+
+1. la propia carpeta del proyecto,
+2. `samples`, luego `Samples`,
+3. `Audio`,
+4. `Audio/Recorded`.
+
+Un sample guardado con una ruta relativa al proyecto se toma de la carpeta del proyecto. Gana la primera coincidencia.
+
+Si aún falta algo, se abre la ventana `Archivos que faltan`. Entonces busca, sin preguntar, en:
+
+- la carpeta del proyecto, y la carpeta de un `.flp` importado,
+- las carpetas en las que buscaste antes, si estaba marcado `Recordar las carpetas en las que busco`,
+- las carpetas de `Opciones › Configuración de archivos (carpetas de búsqueda)...` (`Carpetas de búsqueda de samples que faltan` y `Carpetas del Browser`), cada una con sus subcarpetas.
+
+Los archivos que encuentra así aparecen en la pestaña `Encontrados automáticamente`. No se cambia nada en el proyecto hasta que haces clic en `Aplicar`, o hasta que los archivos se encuentran al abrir, en cuyo caso solo tienes que guardar.
+
+La búsqueda es por nombre de archivo. Si dos archivos distintos tienen el mismo nombre, comprueba que se haya encontrado el correcto.
+
+### Qué hacer con el resto
+
+- `Buscar en carpeta...` recorre una carpeta y sus subcarpetas buscando todo lo que falta. `Detener` termina la búsqueda.
+- `Localizar...` pregunta dónde está un sample. También se recogen los demás samples que faltan y estén en la misma carpeta.
+- `Omitir` deja un sample fuera. Su canal queda en silencio.
+- `Aplicar` usa lo que se encontró, `Cerrar sin cambios` deja las cosas como estaban. `Ayuda › Archivos que faltan...` vuelve a abrir la ventana más tarde.
+
+### Mantener un proyecto unido
+
+Una vez encontrados los samples, `Archivo › Reunir todo y guardar` copia cada archivo que está fuera de la carpeta del proyecto en `Samples/Imported` dentro de ella, apunta el proyecto a las copias y guarda. Los archivos que ya están en la carpeta del proyecto se quedan donde están, y los que no están en este ordenador se listan como omitidos. Si el proyecto nunca se guardó, LYNX SHARE pregunta primero dónde guardarlo. `Archivo › Reunir y guardar siempre` hace lo mismo en cada guardado.
+
+Hazlo antes de mover un proyecto: la carpeta contendrá entonces todo lo que necesita.
+
+### Relacionado
+
+- [Configuración](/wiki/settings/)
+- [Guardar, versiones y copias de seguridad](/learn/save-backups/)
 
 ## Plugins que faltan
 

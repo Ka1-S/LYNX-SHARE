@@ -1,5 +1,6 @@
 ---
-source: c71428346f
+source: b4f1506b11
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![El Mixer](/assets/img/mixer.webp)
 
@@ -23,7 +24,7 @@ En el Channel Rack, arrastra la caja de ruta del canal (o usa la rueda sobre ell
 
 Con el foco en el Mixer, `Ctrl+L` (`Enrutar los canales seleccionados a esta pista`) envía los canales seleccionados al insert seleccionado, y `Ctrl+Shift+L` (`Enrutar los canales seleccionados a partir de esta pista`) los envía a inserts consecutivos a partir de él.
 
-Para emparejar las pistas de la Playlist con inserts, `Vincular pistas de la Playlist a pistas del mezclador` en el menú de la Playlist vincula la pista 1 al insert 1, la pista 2 al insert 2 y así sucesivamente, en el proyecto actual. Al señalar la cabecera de una pista de la Playlist se indica dónde se oyen sus clips (`Indicaciones de enrutamiento (LYNX)` en Configuración › Extras de LYNX).
+Para emparejar las pistas de la Playlist con inserts, `Vincular pistas de la Playlist a pistas del mezclador` en el menú de la Playlist vincula la pista 1 al insert 1, la pista 2 al insert 2 y así sucesivamente, en el proyecto actual. Al señalar la cabecera de una pista de la Playlist se indica dónde se oyen sus clips (`Indicaciones de enrutamiento (LYNX)` en Settings › LYNX extras).
 
 ## Seleccionar y mover inserts
 
@@ -36,6 +37,29 @@ Para emparejar las pistas de la Playlist con inserts, `Vincular pistas de la Pla
 Mover, insertar o eliminar inserts mantiene los envíos, sidechains y la automatización en su insert.
 
 La sección `Mixer` del menú del insert y `Opciones › Mixer` tienen dos comandos más. `Ordenar inserts como la Playlist` mueve al principio los inserts vinculados a pistas de la Playlist, en el orden de la Playlist. Con `Conservar enlaces a inserts eliminados, en gris (LYNX)` activado, los envíos que iban a un insert eliminado se quedan, en gris, para que puedas conectarlos de nuevo.
+
+## Ley de paneo
+
+El mando de pan de un insert sigue la ley de paneo de FL Studio. El proyecto guarda la elección en `Opciones › Configuración del proyecto (tempo, compás)...`, en `Ley de paneo`. Los proyectos nuevos empiezan en `Circular`. Un proyecto importado de FL Studio conserva la ley con la que se guardó.
+
+| Ley | Centro | Paneado hacia un lado |
+|---|---|---|
+| `Circular` | Ambos lados a 0 dB | El lado hacia el que haces pan sube, hasta +3 dB en el extremo. El otro lado baja y queda en silencio en el extremo |
+| `Triangular` | Ambos lados a 0 dB | El lado más fuerte se queda en 0 dB, el otro baja en línea recta hasta el silencio |
+
+Algunos valores, para un sonido mono paneado a la derecha:
+
+| Mando | `Circular` izquierda / derecha | `Triangular` izquierda / derecha |
+|---|---|---|
+| Centro | 0 dB / 0 dB | 0 dB / 0 dB |
+| 50 % a la derecha | -5.3 dB / +2.3 dB | -6.0 dB / 0 dB |
+| 100 % a la derecha | silencio / +3.0 dB | silencio / 0 dB |
+
+La ley la usan los inserts del Mixer y los canales Sampler. También fija el pan de los canales que alojan plugins en proyectos con los niveles de FL. En ellos, el pan se mueve en pasos de 1/64, como en FL Studio.
+
+LYNX SHARE tiene solo las dos leyes de FL Studio. Todavía no hay una lista de otras leyes (-2.5 dB, -4.5 dB, -6 dB) ni un modo de pan por pista. Si una mezcla suena más fuerte en los lados de lo que esperabas, prueba `Triangular`.
+
+Consulta [Fundamentos de mezcla](/learn/mixing-basics/) para una introducción al pan.
 
 ## Silenciar y solo
 
@@ -92,7 +116,7 @@ Los grupos del mixer se pliegan con su chevron (o `Alt`+clic para todos los grup
 
 ## Grabación
 
-Cada insert tiene un botón de armado de grabación: el punto de la fila de iconos bajo su franja, y el botón junto a la caja de entrada del panel de efectos. Con un insert armado, Rec y Play graban su entrada de audio en un clip de la Playlist. Un insert armado sin entrada graba el audio enviado a él, en la posición elegida en el menú de la caja de entrada (`Post EQ` por defecto), así que puedes hacer bounce de un insert mientras lo escuchas. `Shift+R` arma el insert seleccionado y empieza a grabar en un solo paso. Mira [Grabación](/wiki/recording/).
+Cada insert tiene un botón de armado de grabación: el punto de la fila de iconos bajo su franja, y el botón junto a la caja de entrada del panel de efectos. Con un insert armado, Rec y Play graban su entrada de audio en un clip de la Playlist. Un insert armado sin entrada graba el audio enviado a él, en la posición elegida en el menú de la caja de entrada (`Post EQ` por defecto), así que puedes hacer bounce de un insert mientras lo escuchas. `Shift+R` arma el insert seleccionado y empieza a grabar en un solo paso. Consulta [Grabación](/wiki/recording/).
 
 Cuando eliges una entrada externa para un insert que también graba otro audio, LYNX SHARE pregunta si quieres cambiarlo a `Solo entrada externa`, para que la toma contenga solo la entrada. `Mixer › Grabación en disco › Alinear las grabaciones con la latencia de audio` en el menú del insert está activado por defecto. Si se desactiva, las tomas grabadas se colocan sin ninguna compensación de latencia.
 
@@ -110,8 +134,8 @@ Cuando eliges una entrada externa para un insert que también graba otro audio, 
 | Solo con fuentes | `Alt+S` | Pone en solo los inserts seleccionados y los inserts que los alimentan |
 | Eliminar inserts | `Del` | Elimina los inserts seleccionados, tras una pregunta |
 | Armar y grabar | `Shift+R` | Arma el insert seleccionado y empieza a grabar |
-| Open audio editor | `Ctrl+E` | Carga Edison en la primera ranura vacía del insert y lo abre |
-| Open audio editor and record | `Shift+E` | Lo mismo, listo para grabar cuando suena la canción |
+| Abrir el editor de audio | `Ctrl+E` | Carga Edison en la primera ranura vacía del insert y lo abre |
+| Abrir el editor de audio y grabar | `Shift+E` | Lo mismo, listo para grabar cuando suena la canción |
 
 ## Conviene saber
 
@@ -123,7 +147,7 @@ Cuando eliges una entrada externa para un insert que también graba otro audio, 
 - El límite es de 500 inserts por proyecto y hasta 25 ranuras de efecto por insert (en FL Studio son 10 por defecto). Los archivos `.flp` y `.flm` llevan las 10 ranuras de FL; una exportación `.flp` lista los efectos pasada la ranura 10 como descartados.
 - `Número de ranuras de efecto en las pistas nuevas del mezclador`, en `Opciones › Configuración general`, fija con cuántas ranuras (de 1 a 25, 10 por defecto) empiezan los inserts que añades.
 - La grabación de Edison se guarda como archivo WAV en la carpeta del proyecto, no dentro del archivo del proyecto.
-- El mixer de Session bajo la cuadrícula de clips pertenece solo al diseño Clip-launch. Muestra los mismos inserts que este Mixer. Mira [Diseños](/wiki/layouts/).
+- El mixer de Session bajo la cuadrícula de clips pertenece solo al diseño Clip-launch. Muestra los mismos inserts que este Mixer. Consulta [Diseños](/wiki/layouts/).
 
 ## Relacionado
 
@@ -132,3 +156,5 @@ Cuando eliges una entrada externa para un insert que también graba otro audio, 
 - [Automatización](/wiki/automation/)
 - [Plugins de terceros](/wiki/plugins/)
 - [Instrumentos y efectos](/instruments-and-effects/)
+- [Medidores de sonoridad](/wiki/loudness-meters/)
+- [Enviar a equipo externo](/wiki/hardware-outputs/)

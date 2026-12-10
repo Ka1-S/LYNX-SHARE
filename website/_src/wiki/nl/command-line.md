@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE draait ook zonder zijn venster te openen. Eén optie rendert een project naar audio, andere zetten het om naar een FL Studio-project of een Ableton Live-set, en een aantal bestaat voor tests. De eigen controles van het project gebruiken dezelfde opties.
 
@@ -30,6 +31,7 @@ Opent een `.lynx`-project zonder zijn plugins van derden te laden, zoals `Bestan
 
 | Optie | Wat het doet |
 |---|---|
+| `--safe-mode` | Start als een veilige start: een leeg project, geen startpagina, geen opgeslagen vensterpositie of paneelindeling en geen pluginscan. Zie [Probleemoplossing](/wiki/troubleshooting/) |
 | `--export <project> <out>` | Rendert het hele nummer met zijn staart, zoals het exportvenster doet. De extensie van `<out>` bepaalt het formaat: `.wav` (24-bit), `.flac`, `.ogg`, `.mp3` (320 kbps), `.aif` / `.aiff` (24-bit) of `.m4a` (192 kbps, niet op Linux) |
 | `--export ... --pattern` | Rendert alleen het huidige pattern |
 | `--export ... --insert N` | Rendert alleen de uitgang van Mixer-insert N |
@@ -78,7 +80,7 @@ Deze bestaan om LYNX SHARE zelf te controleren. Ze zijn nuttig in een bugmelding
 | `--scantest <folder> <report.txt>` | Scant een map op plugins, in aparte processen |
 | `--fldb <report.txt> [project.flp]` | Meldt de hier gevonden FL Studio-installatie, de plugindatabase ervan en de pluginovereenkomsten van een project |
 | `--devicetest <type> <device> <report.txt>` | Opent een audiodriver voor één seconde stilte en meldt het resultaat |
-| `--uiperf <project> <report.txt>` | Meet hoe lang het tekenen van de Mixer, Playlist en het Channel Rack duurt |
+| `--uiperf <project> <report.txt>` | Meet hoe lang het tekenen van de Mixer, Playlist en het Channel rack duurt |
 
 Voorbeelden:
 
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [Bestandsformaten](/wiki/file-formats/)
 - [Bouwen vanuit de broncode](/wiki/build-from-source/)
 - [Probleemoplossing](/wiki/troubleshooting/)
+- [Remote API](/wiki/remote-api/)

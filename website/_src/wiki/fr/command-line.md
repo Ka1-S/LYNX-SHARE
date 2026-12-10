@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE peut aussi tourner sans ouvrir sa fenêtre. Une option rend un projet en audio, d'autres le convertissent en projet FL Studio ou en set Ableton Live, et plusieurs servent aux tests. Les vérifications du projet lui-même utilisent les mêmes options.
 
@@ -30,6 +31,7 @@ Ouvre un projet `.lynx` sans charger ses plugins tiers, comme le fait `Fichier �
 
 | Option | Effet |
 |---|---|
+| `--safe-mode` | Démarre en démarrage sécurisé : un projet vide, pas de page de démarrage, ni position de fenêtre ni disposition des panneaux enregistrées, et pas d'analyse des plugins. Voir [Dépannage](/wiki/troubleshooting/) |
 | `--export <project> <out>` | Rend tout le morceau avec sa queue, comme la fenêtre Export. L'extension de `<out>` choisit le format : `.wav` (24 bits), `.flac`, `.ogg`, `.mp3` (320 kbps), `.aif` / `.aiff` (24 bits) ou `.m4a` (192 kbps, pas sous Linux) |
 | `--export ... --pattern` | Rend uniquement le pattern actuel |
 | `--export ... --insert N` | Rend uniquement la sortie de l'insert N du Mixer |
@@ -78,7 +80,7 @@ Elles servent à vérifier LYNX SHARE lui-même. Elles sont utiles dans un rappo
 | `--scantest <folder> <report.txt>` | Analyse un dossier à la recherche de plugins, dans des processus séparés |
 | `--fldb <report.txt> [project.flp]` | Rapporte l'installation de FL Studio trouvée ici, sa base de plugins et les correspondances de plugins d'un projet |
 | `--devicetest <type> <device> <report.txt>` | Ouvre un pilote audio pendant une seconde de silence et en fait le rapport |
-| `--uiperf <project> <report.txt>` | Mesure le temps de dessin du Mixer, de la Playlist et du Channel Rack |
+| `--uiperf <project> <report.txt>` | Mesure le temps de dessin du Mixer, de la Playlist et du Channel rack |
 
 Exemples :
 
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [Formats de fichiers](/wiki/file-formats/)
 - [Compiler depuis les sources](/wiki/build-from-source/)
 - [Dépannage](/wiki/troubleshooting/)
+- [API distante](/wiki/remote-api/)

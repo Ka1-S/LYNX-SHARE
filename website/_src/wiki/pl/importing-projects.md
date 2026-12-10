@@ -1,5 +1,6 @@
 ---
-source: f8439fbe82
+source: 24c6b0d901
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 `Plik › Otwórz...` (`Ctrl+O`) otwiera własne projekty `.lynx` LYNX SHARE, a także pliki `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip` oraz moduły trackerowe (`.mod`, `.xm`, `.s3m`, `.it`). Projekt z innego programu jest importem: staje się nowym, niezapisanym projektem LYNX SHARE, a oryginalny plik nigdy nie jest zapisywany.
 
@@ -19,20 +20,20 @@ source: f8439fbe82
 | `.als` (Live 11 i 12) | Ścieżki MIDI, audio, grupowe i return, tempo, metrum, lokatory, pętla, głośność, panorama, wyciszenie, solo i wysyłki wraz z automatyką, klipy sesji i sceny, znaczniki warp, racki i Racki perkusyjne oraz wiele własnych urządzeń Live (EQ Eight, Compressor, Glue Compressor, Reverb, Hybrid Reverb, Delay, Grain Delay, Auto Filter, Saturator, Roar, Utility, Simpler, Drift, Operator, Wavetable i inne) jako własne urządzenia LYNX SHARE | Urządzenia Live bez odpowiednika w LYNX SHARE (Amp, Cabinet, Beat Repeat, Vocoder i inne) są pomijane i wymienione na liście |
 | `.flm` (FL Studio Mobile) | Tempo, metrum, jeden insert miksera na kanał, jedna ścieżka Playlisty na tor, patterny, klipy audio z przesunięciem i wysokością, zestawy perkusyjne, DW Sampler i programy `.dwp`, Slicer, MiniSynth, Transistor Bass, 3x Osc, GMSynth i SuperSaw, efekty, automatyka i zestawy akordów | Pozostałe generatory FLM grają wbudowanym syntezatorem |
 | `.dawproject` (Bitwig Studio, Studio One, Cubase i inne programy) | Ścieżki, foldery, klipy, nuty, audio ze znacznikami warp, automatyka, tempo, znaczniki, mikser z wysyłkami, sceny w siatce klipów oraz pluginy VST3, VST2 i CLAP z ich stanem. EQ, kompresor, bramka i limiter z tego formatu stają się własnymi urządzeniami LYNX SHARE | Efekty nut, ekspresja pojedynczych nut i własne urządzenia innego programu są wymienione w raporcie importu |
-| `.band` (GarageBand 10, GarageBand na iOS) | Ścieżki, regiony MIDI i audio, tempo, metrum, tonacja, sekcje jako znaczniki, poziom, panorama i wyciszenie, jako ścieżki Prostego układu. Instrumenty Sampler z GarageBand na iOS | Ścieżki instrumentów grają wbudowanym syntezatorem i perkusją. Regiony Drummer, foldery z podejściami i zmiany tempa są wymienione. Projekty z GarageBand 11 i starszych nie są czytelne |
-| `.blx` (BandLab) | Ścieżki, regiony MIDI i audio z ich pętlami, tempo, metrum, tonacja, głośność, panorama i wyciszenie, automatyka głośności i panoramy oraz typowe efekty, jako ścieżki Prostego układu | Ścieżki instrumentów grają wbudowanym syntezatorem i perkusją. Inne efekty i preset Mastering są pomijane i wymienione. Testowane tylko na zmyślonych projektach |
+| `.band` (GarageBand 10, GarageBand na iOS) | Ścieżki, regiony MIDI i audio, tempo, metrum, tonacja, sekcje jako znaczniki, poziom, panorama i wyciszenie, jako ścieżki układu Simple. Instrumenty Sampler z GarageBand na iOS | Ścieżki instrumentów grają wbudowanym syntezatorem i perkusją. Regiony Drummer, foldery z ujęciami i zmiany tempa są wymienione. Projekty z GarageBand 11 i starszych nie są czytelne |
+| `.blx` (BandLab) | Ścieżki, regiony MIDI i audio z ich pętlami, tempo, metrum, tonacja, głośność, panorama i wyciszenie, automatyka głośności i panoramy oraz typowe efekty, jako ścieżki układu Simple | Ścieżki instrumentów grają wbudowanym syntezatorem i perkusją. Inne efekty i preset Mastering są pomijane i wymienione. Testowane tylko na zmyślonych projektach |
 | `.mid` | Nuty, metrum i każda zmiana tempa | Plik MIDI nie niesie dźwięków: kanały dostają syntezator LYNX SHARE albo kanał MIDI Out |
 | `.mmp`, `.mmpz` (LMMS 1.2 i 1.3) | Ścieżki i patterny Song Editora, edytor Beat/Bassline jako patterny, ścieżki sampli, automatyka głośności, panoramy, wysokości, poziomów miksera i tempa, mikser FX z wysyłkami; TripleOscillator na 3x Osc, AudioFileProcessor na Samplerze, Kicker na LYNX Kick, Sf2 Player na LYNX Soundfont, VeSTige jako plugin VST | Inne instrumenty stają się pustymi kanałami Sampler; efekty LADSPA, większość efektów LMMS, sample DrumSynth, kontrolery i pitch bendy nut są wymienione w raporcie importu |
 | `.mod`, `.xm`, `.s3m`, `.it` (moduły trackerowe) | Instrumenty jako kanały Samplera z ich samplami, patterny, lista kolejności jako Playlist, szybkość i tempo, głośność nut, panorama, opóźnienie i cięcie; zmiany głośności i panoramy jako zdarzenia kanału (MOD i XM) oraz slajdy, vibrato, arpeggia i obwiednie wysokości jako krzywe wysokości nut | Inne efekty i obwiednie instrumentów są liczone w raporcie importu. `Widok › Tracker` edytuje nuty na sposób trackera |
 | `.zip` | Spakowany pakiet loopów FL Studio albo projekt wyeksportowany z samplami: rozpakowany do własnego folderu, po czym otwiera się projekt w środku wraz z samplami | |
 
-Pluginy innych firm VST2, VST3 i CLAP w pliku `.flp` lub `.dawproject` oraz VST2 i VST3 w pliku `.als` wczytują się z zapisanym stanem, jeśli ten sam plugin jest zainstalowany na Twoim komputerze.
+Pluginy innych firm VST2, VST3 i CLAP w pliku `.flp` lub `.dawproject` oraz VST2 i VST3 w pliku `.als` wczytują się z zapisanym stanem, jeśli ten sam plugin jest zainstalowany na twoim komputerze.
 
 ## Własne pluginy FL Studio
 
 Generatory i efekty FL Studio nie są ładowane. LYNX SHARE czyta ich zapisane ustawienia i odtwarza je na silnikach, które odtworzył od nowa. Każdy silnik ma poziom jakości, od `Exact` (bit w bit jak oryginał w każdym przetestowanym stanie) po `Placeholder` (ustawienia są zachowane, ale plugin milczy albo przepuszcza dźwięk bez zmian). Poziomy opisuje strona [Przejście z FL Studio](/wiki/coming-from-fl-studio/).
 
-Otwarcie pliku `.flp` działa bez zainstalowanego FL Studio. Niektóre silniki potrzebują fal, sampli lub impulsów, które są czytane z Twojej własnej instalacji FL Studio w czasie pracy.
+Otwarcie pliku `.flp` działa bez zainstalowanego FL Studio. Niektóre silniki potrzebują fal, sampli lub impulsów, które są czytane z twojej własnej instalacji FL Studio w czasie pracy.
 
 Plik `.flp`, który używa „FL Studio Mobile Rack” z FL Studio (własne „Save as FLP” w FL Studio Mobile zapisuje jeden na ścieżkę instrumentu), gra swój instrument i efekty na tych samych silnikach co `.flm`, podobnie efekt „FL Studio Mobile Rack FX”. Rack z zestawem perkusyjnym lub kilkoma instrumentami nadal gra wbudowanym syntezatorem.
 
@@ -55,6 +56,49 @@ Karta `Próbki` wymienia każdy sample, którego nie znaleziono, wraz z zapisan�
 `Zastosuj` używa znalezionych plików.
 
 Karta `Znalezione automatycznie` wymienia pliki, które LYNX SHARE sam znalazł w innym folderze. Zapisz projekt, aby zachować nowe miejsca.
+
+## Gdy brakuje sampli
+
+Projekt wskazuje swoje sample przez ich ścieżki. Gdy przenosisz projekt na inny dysk lub komputer, te ścieżki mogą już nie być prawidłowe. LYNX SHARE próbuje naprawić to sam i mówi ci, co zostało.
+
+### Gdzie szuka
+
+Gdy otwiera się projekt `.lynx`, każdego sampla, którego nie ma pod zapisaną ścieżką, szuka się po nazwie pliku, w tej kolejności, zaczynając od własnego folderu projektu:
+
+1. sam folder projektu,
+2. `samples`, potem `Próbki`,
+3. `Audio`,
+4. `Audio/Recorded`.
+
+Sample zapisany ze ścieżką względną do projektu jest brany z folderu projektu. Wygrywa pierwsze trafienie.
+
+Jeśli czegoś nadal brakuje, otwiera się okno `Brakujące pliki`. Szuka wtedy, bez pytania, w:
+
+- folderze projektu i folderze zaimportowanego pliku `.flp`,
+- folderach, które przeszukiwałeś wcześniej, jeśli zaznaczono `Zapamiętaj przeszukiwane foldery`,
+- folderach z `Opcje › Ustawienia plików (foldery wyszukiwania)...` (`Foldery wyszukiwania brakujących sampli` i `Foldery Browsera`), każdym wraz z podfolderami.
+
+Pliki znalezione w ten sposób pojawiają się na karcie `Znalezione automatycznie`. W projekcie nic się nie zmienia, dopóki nie klikniesz `Zastosuj` albo dopóki pliki nie zostaną znalezione przy otwieraniu. W tym drugim przypadku wystarczy tylko zapisać.
+
+Wyszukiwanie odbywa się po nazwie pliku. Jeśli dwa różne pliki mają tę samą nazwę, sprawdź, czy znaleziono właściwy.
+
+### Co zrobić z resztą
+
+- `Przeszukaj folder...` przeszukuje jeden folder i jego podfoldery w poszukiwaniu wszystkiego, czego brakuje. `Stop` kończy wyszukiwanie.
+- `Znajdź...` pyta, gdzie leży jeden sample. Pozostałe brakujące sample z tego samego folderu też są podchwytywane.
+- `Pomiń` pomija sample. Jego kanał milczy.
+- `Zastosuj` używa tego, co znaleziono, `Zamknij bez zmian` zostawia wszystko jak było. `Pomoc › Brakujące pliki...` otwiera okno ponownie później.
+
+### Trzymaj projekt w całości
+
+Gdy sample zostaną znalezione, `Plik › Zbierz wszystko i zapisz` kopiuje każdy plik leżący poza folderem projektu do `Samples/Imported` wewnątrz niego, kieruje projekt na kopie i zapisuje. Pliki, które już są w folderze projektu, zostają tam, gdzie są, a pliki, których nie ma na tym komputerze, są wymienione jako pominięte. Jeśli projekt nigdy nie był zapisany, LYNX SHARE najpierw pyta, gdzie go zapisać. `Plik › Zawsze zbieraj i zapisuj` robi to samo przy każdym zapisie.
+
+Zrób to przed przeniesieniem projektu: folder zawiera wtedy wszystko, czego potrzebuje.
+
+### Powiązane
+
+- [Ustawienia](/wiki/settings/)
+- [Zapis, wersje i kopie zapasowe](/learn/save-backups/)
 
 ## Brakujące pluginy
 

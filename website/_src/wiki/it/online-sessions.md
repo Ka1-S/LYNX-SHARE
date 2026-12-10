@@ -1,5 +1,6 @@
 ---
-source: df14a107f8
+source: 7c87f88c07
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Ci sono due modi per lavorare a un progetto con altre persone, e tutti e due sono sotto `File › Sessione online`. Un pacchetto è un file che invii a un amico, il quale ti rimanda una parte. Non richiede rete, account né server. Una sessione live collega tutti via internet attraverso il relay di LYNX SHARE, e ogni modifica arriva a tutti. In un progetto possono partecipare fino a 4 persone, te compreso.
 
@@ -71,6 +72,16 @@ Il menu `File › Sessione online` ha questi comandi mentre una sessione è in c
 
 In `Persone e permessi...`, ogni persona ha uno di quattro ruoli: `I propri canali, pattern, insert e righe`, `Le proprie parti + tempo e impostazioni del progetto`, `Tutto` o `Solo ascolto (nessuna modifica)`. Disattivare un permesso non elimina mai nulla. La quinta scelta, `Rimuovi dalla sessione`, toglie la persona dalla sessione. Per impostazione predefinita la sessione riceve allora un nuovo codice d'invito per chi si unisce da quel momento, e chi è ancora dentro continua; `Mantieni lo stesso codice` mantiene il vecchio.
 
+### Limiti della chat
+
+`Chat della sessione...` è una chat di solo testo per le persone nella sessione. I suoi limiti:
+
+- Un messaggio contiene al massimo 600 byte. Il testo più lungo viene tagliato, mai a metà di un carattere. Lettere come ä o 例 occupano più di un byte, quindi un messaggio in quelle scritture contiene meno caratteri.
+- I caratteri di controllo vengono rimossi, e gli spazi e le righe vuote all'inizio e alla fine vengono eliminati.
+- Ogni computer conserva le ultime 300 righe. A un ospite che entra in ritardo vengono date le 60 più recenti.
+- Non viene salvato nulla. La chat non fa parte del progetto e sparisce quando la sessione finisce o tu esci. Copia ciò che vuoi tenere.
+- Il messaggio di un ospite va prima all'host e torna a tutti nell'ordine dell'host. Se non sei connesso, la chat dice che il messaggio non è stato inviato.
+
 ## Plugin che gli altri non hanno
 
 Un canale o un insert il cui plugin non è installato sul tuo computer suona un sostituto e mostra un badge ambra `R` nel Channel Rack e nel Mixer.
@@ -99,6 +110,14 @@ Un ospite fa così:
 - Un ospite con il ruolo `Solo ascolto (nessuna modifica)` non può usare i plugin condivisi.
 - Alcune licenze di plugin non permettono ad altre persone di usare il plugin, nemmeno a distanza. Controlla ogni licenza prima di condividere.
 
+Costi e limiti:
+
+- Il computer dell'host fa tutto il lavoro. Suona le note di ogni ospite attraverso il plugin condiviso e renderizza il suono, poi invia l'audio all'ospite. Un host lento o un plugin pesante rallenta il render per tutti quelli che lo usano, e usa CPU sull'host mentre gli ospiti modificano.
+- I movimenti degli slider di un ospite vengono raccolti e scritti alcune volte al secondo, non a ogni movimento del mouse. L'host accetta al massimo 40 cambi di parametro al secondo da ciascun ospite, con una breve raffica fino a 120. Oltre questo, i cambi vengono rifiutati finché la quota non si riempie di nuovo, quindi uno sweep molto veloce può arrivare a scatti.
+- L'host può condividere al massimo 32 plugin alla volta. Un plugin elenca al massimo 1024 parametri.
+- All'host viaggiano solo note, automazione e valori dei parametri da 0 a 1. Lo stato salvato del plugin, i preset e i file no.
+- L'ospite sente un render, quindi una modifica si sente dopo un attimo. L'editor mostra `Suonato da <host>`, e la sua riga di stato mostra `Updating...` mentre l'host esegue il render.
+
 ## Cosa passa in rete
 
 I pacchetti sono file. Non viene caricato nulla da nessuna parte.
@@ -109,7 +128,7 @@ Una sessione live si collega solo finché ne fai parte. Tutto passa dal relay `r
 
 - `Solo la propria parte` è una cortesia tra musicisti, non una protezione dalla copia. Il pacchetto è un normale zip.
 - Tutti in una sessione dovrebbero usare LYNX SHARE 0.1.33. Un ospite con la 0.1.32 può entrare e modificare, ma suona con gli effetti attivi un insert i cui effetti sono spenti, e non mostra le tracce fissate né le note di tracce e insert; il lato con la 0.1.33 mostra un avviso per aggiornare. In una sessione ospitata con la 0.1.32, l'interruttore degli effetti, le tracce fissate e le note di un ospite con la 0.1.33 non restano. Un ospite con la 0.1.31.x mantiene inoltre il proprio tempo e le proprie impostazioni del progetto, e l'host ne viene informato. Il riepilogo del pacchetto avvisa quando le versioni differiscono.
-- Non ancora condivisi in una sessione dal vivo: i VCA, il volume principale, i modulatori, la griglia di clip, i groove, le istantanee del mix e l'aspetto del Master. Una modifica a uno di essi resta sul tuo computer, e un suggerimento lo dice la prima volta.
+- Non ancora condivisi in una sessione live: i VCA, il volume principale, i modulatori, la griglia di clip, i groove, le istantanee del mix e l'aspetto del Master. Una modifica a uno di essi resta sul tuo computer, e un suggerimento lo dice la prima volta.
 - Un ospite la cui connessione cade si riconnette da solo e mantiene le sue modifiche.
 - Se LYNX SHARE dell'host si chiude durante una sessione, al successivo avvio viene offerto di riprenderla e gli ospiti si riconnettono da soli.
 - Se LYNX SHARE di un ospite si chiude durante una sessione, al successivo avvio ti chiede se rientrare. `Rientra` ti riporta dentro come la stessa persona, con la tua parte e tutto ciò che avevi cambiato. Funziona per 12 ore.
@@ -124,3 +143,4 @@ Una sessione live si collega solo finché ne fai parte. Tutto passa dal relay `r
 - [Plugin](/wiki/plugins/)
 - [Annulla e cronologia](/wiki/undo-history/)
 - [Risoluzione dei problemi](/wiki/troubleshooting/)
+- [Più progetti insieme](/wiki/multi-window/)

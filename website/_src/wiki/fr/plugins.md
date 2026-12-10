@@ -1,7 +1,8 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-![La partie basse du Gestionnaire de plugins, avec sa note disant que chaque fichier de plugin est examiné dans un processus séparé](/assets/img/wiki/plugin-manager-scan.webp)
+![La partie basse du Plugin manager, avec sa note disant que chaque fichier de plugin est examiné dans un processus séparé](/assets/img/wiki/plugin-manager-scan.webp)
 
 LYNX SHARE héberge des plugins d'instruments et d'effets d'autres éditeurs. Il les trouve en analysant les dossiers de plugins, et `Options › Gestionnaire de plugins...` montre ce qu'il a trouvé. Les instruments et effets propres à LYNX SHARE sont décrits dans [Instruments et effets intégrés](/wiki/built-in/).
 
@@ -24,9 +25,9 @@ Au premier démarrage, LYNX SHARE analyse les dossiers de plugins en arrière-pl
 
 Le VST2 n'est pas hébergé sous macOS. Sous Linux, les plugins Windows fonctionnent grâce à [yabridge](https://github.com/robbert-vdh/yabridge) et Wine, que vous installez vous-même : ajoutez le dossier que yabridge synchronise comme dossier de plugins.
 
-Les scripts JSFX, le format d'effets et d'instruments de REAPER, fonctionnent sur tous les systèmes : 31 scripts gratuits (de chokehold, licence MIT) sont fournis avec LYNX SHARE, dans le Browser sous `Base de plugins › Effets › JSFX` et `Base de plugins › Générateurs › JSFX` et dans le sélecteur de plugins. Les scripts de `Documents/LYNX/JSFX` et du dossier Effects de REAPER sont trouvés aussi, et `Réglages › Fichiers › Dossiers JSFX` ajoute d'autres dossiers. LYNX SHARE affiche les sliders d'un script dans son propre panneau ; un script qui dessine son propre affichage ne montre que ses sliders.
+Les scripts JSFX, le format d'effets et d'instruments de REAPER, fonctionnent sur tous les systèmes : 31 scripts gratuits (de chokehold, licence MIT) sont fournis avec LYNX SHARE, dans le Browser sous `Base de plugins › Effets › JSFX` et `Base de plugins › Générateurs › JSFX` et dans le sélecteur de plugins. Les scripts de `Documents/LYNX/JSFX` et du dossier Effects de REAPER sont trouvés aussi, et `Réglages › Fichiers › Dossiers JSFX` ajoute d'autres dossiers. LYNX SHARE affiche les sliders d'un script dans son propre panneau. La section `@gfx`, la partie d'un script qui dessine ses propres graphismes (indicateurs, courbes, claviers), n'est pas dessinée : un tel script joue quand même, mais vous ne le réglez que par ses sliders.
 
-## Le Gestionnaire de plugins
+## Le Plugin manager
 
 | Contrôle | Effet |
 |---|---|
@@ -74,9 +75,9 @@ Un plugin qui plante dans LYNX SHARE est désactivé, et son message propose aus
 
 Sous Windows, les plugins VST2 et VST3 32 bits passent par un pont (`LYNX-bridge32.exe`). Le pont n'ajoute aucune latence. Un plugin qui plante dedans s'arrête tout seul pendant que LYNX SHARE continue de jouer. L'éditeur d'un plugin ponté s'ouvre dans sa propre fenêtre et ne peut être ni ancré ni épinglé. Quand un plugin est installé à la fois en 32 et en 64 bits, `Taille en bits` dans les `Réglages du wrapper` de la fenêtre du plugin choisit lequel est chargé.
 
-## Moniteur de performances des plugins
+## Plugin performance monitor
 
-![Le moniteur de performances des plugins : une ligne par instrument et effet avec sa part du temps de traitement](/assets/img/wiki/plugin-monitor.webp)
+![Le Plugin performance monitor : une ligne par instrument et effet avec sa part du temps de traitement](/assets/img/wiki/plugin-monitor.webp)
 
 `Outils › Moniteur de performances des plugins...` liste chaque instrument et effet avec le temps de traitement qu'il prend : maintenant, en moyenne et à son pic. 100 % signifie un cœur de processeur occupé pendant toute la durée de l'audio.
 
@@ -97,8 +98,8 @@ Un plugin instrument à plusieurs sorties peut jouer chacune d'elles sur son pro
 Les plugins natifs de FL Studio, comme Sytrus, Harmor et Patcher, ne tournent que dans FL Studio. Pour les utiliser dans LYNX SHARE, utilisez la version plugin de FL Studio qui l'accompagne. Sous Windows, elle est installée sous les noms `FL Studio VSTi` et `FL Studio VSTi (Multi)` dans `C:\Program Files\Common Files\VST2`. Sous macOS, c'est un Audio Unit.
 
 1. Analysez les plugins. Les deux apparaissent comme instruments, avec le fabricant Image-Line. La première analyse peut durer un moment, car tout FL Studio démarre dans le plugin.
-2. Ajoutez `FL Studio VSTi` à un canal et ouvrez sa fenêtre. Cliquez sur le logo FL Studio pour ouvrir la fenêtre propre à FL Studio, avec son Channel Rack, son Mixer et son browser.
-3. Dans le Channel Rack de FL Studio, ajoutez un instrument. Un nouveau plugin FL Studio démarre avec un seul Sampler vide et ne produit aucun son tant que vous n'en ajoutez pas un. Les notes de LYNX SHARE jouent le canal sélectionné dans le Channel Rack de FL Studio.
+2. Ajoutez `FL Studio VSTi` à un canal et ouvrez sa fenêtre. Cliquez sur le logo FL Studio pour ouvrir la fenêtre propre à FL Studio, avec son Channel rack, son Mixer et son browser.
+3. Dans le Channel rack de FL Studio, ajoutez un instrument. Un nouveau plugin FL Studio démarre avec un seul Sampler vide et ne produit aucun son tant que vous n'en ajoutez pas un. Les notes de LYNX SHARE jouent le canal sélectionné dans le Channel rack de FL Studio.
 4. Les patterns propres à FL Studio jouent quand LYNX SHARE joue, au tempo de LYNX SHARE.
 
 Ce que vous construisez dans FL Studio est enregistré avec le projet LYNX SHARE. `FL Studio VSTi (Multi)` a 16 sorties stéréo, qui peuvent jouer sur des inserts séparés (voir la section ci-dessus). Votre licence FL Studio décide quels plugins FL fonctionnent à l'intérieur. LYNX SHARE ne charge pas lui-même les fichiers de plugin de FL Studio.
@@ -111,7 +112,7 @@ Les effets et instruments propres à LYNX SHARE, comme Facet EQ, Apex Limiter, L
 
 - Tous les plugins sont dans un seul fichier CLAP, `LYNX Plugins.clap`. Une courte liste existe aussi en VST3 et, sous Linux, en LV2.
 - Instruments du pack : LYNX FM10, LYNX Model, LYNX Fourfold, LYNX Wavecoil et LYNX Duoloom.
-- Sous Windows, prenez `LYNX-Plugins-<version>-win-x64.7z` (environ 20 Mo). Le `.zip` (environ 195 Mo) contient les mêmes fichiers.
+- Sous Windows, prenez `LYNX-Plugins-<version>-win-x64.7z` (environ 20 Mo). Le `.zip` (environ 190 Mo) contient les mêmes fichiers.
 - Lancez le script d'installation de l'archive (`install.cmd` sous Windows, `install.sh` sous macOS et Linux), puis relancez la recherche de plugins dans votre DAW.
 - Un plugin ouvre le même éditeur que dans LYNX SHARE, et son état s'ouvre dans LYNX SHARE comme un projet.
 

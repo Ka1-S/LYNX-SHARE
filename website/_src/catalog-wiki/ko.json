@@ -48,6 +48,74 @@
 "무작위 시작 위상은 LYNX SHARE에서는 악기마다 정해지지만, FL Studio에서는 세션마다 추첨합니다."
 ]
 },
+"gen-autogun": {
+"source": "8b8f12a49d",
+"intro": "Autogun은 Ogun의 자매 악기로, 같은 애디티브 엔진에서 동작합니다. 각 보이스는 시드로 정해지는 무작위 가중치를 가진 부분음으로 스펙트럼을 만든 뒤, 필터와 3밴드 EQ, 코러스, 딜레이, 리버브를 거칩니다. 노브가 하나 더 있는데, Magic Dust 단계를 조절하는 Dust입니다. Dust에는 FL Studio 설치본의 Autogun 데이터 파일이 필요하므로 FL Studio가 발견될 때만 동작합니다.",
+"controls": [
+[
+"Master: Vol, Crs, Fine",
+"마스터 볼륨, 코어스 피치, 파인 피치."
+],
+[
+"Modulation: X, Y",
+"모듈레이션 X와 Y 값. 패드는 둘을 함께 설정합니다."
+],
+[
+"품질",
+"렌더링 품질. 높을수록 웨이브 테이블을 더 좋은 보간으로 읽습니다."
+],
+[
+"먼지",
+"Magic Dust 단계의 양."
+],
+[
+"풍부",
+"리치니스: 스펙트럼이 가진 부분음의 수."
+],
+[
+"Pre, Dec, Rel",
+"스펙트럼의 프리 디케이, 디케이 시간, 릴리스 시간."
+],
+[
+"Full, Morph",
+"스펙트럼의 풀니스 셰이핑과 모프."
+],
+[
+"Seed 1, Seed 2",
+"부분음의 무작위 가중치를 정하는 시드."
+],
+[
+"Unison: Ord, Pan, Vol, Pitch, Phase",
+"유니즌 차수, 그리고 유니즌 보이스의 팬, 볼륨, 피치, 위상 분산."
+],
+[
+"Filter: Freq, Res",
+"필터 주파수와 레조넌스."
+],
+[
+"EQ",
+"세 개의 밴드. 각각 레벨 페이더와 Freq, Width 노브가 있습니다."
+],
+[
+"코러스",
+"Ord, Dep, Spd, Del, Spr, Crs, Mix."
+],
+[
+"딜레이",
+"On 스위치, Mode, Tempo, Fb, Time, Ofs, Vol."
+],
+[
+"리버브",
+"On 스위치, Col, LC, HC, Pre, Size, Diff, Dec, HD, Wet."
+]
+],
+"tips": [
+"딜레이와 리버브는 On 스위치가 켜져 있는 동안에만 동작합니다.",
+"FL Studio 프로젝트를 열었는데 Dust 효과가 없다면, 이 컴퓨터에서 Autogun 데이터 파일을 찾지 못한 것입니다.",
+"설정을 바꾸면 악기가 다시 만들어지므로, 시드와 리치니스는 연주하기 전에 바꾸고 음을 누르고 있는 동안에는 바꾸지 마세요."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-beepmap": {
 "source": "63b52e203c",
 "intro": "BeepMap은 비트맵으로 소리를 만드는 채널 랙용 제너레이터입니다. LYNX SHARE는 3x Osc 보이스 프로세서를 재사용하는 이미지 합성 엔진으로 이것을 실행하며, .flp를 가져올 때 대응하는 FL Studio 플러그인의 설정을 엽니다. 압축되지 않은 24비트와 32비트 BMP 파일만 읽습니다.",
@@ -117,6 +185,82 @@
 "tips": [
 "패널의 문구가 소리를 FL Studio 설치본에서 읽었는지 알려 줍니다."
 ]
+},
+"gen-braid": {
+"source": "dedefcf698",
+"intro": "Braid에는 함께 연주되는 A, B 두 엔진이 있습니다. 각 엔진은 25가지 알고리즘(셰이프, 스웜, FM, 노이즈, 텍스처, 코드)과 두 개의 매크로 노브를 가진 매크로 오실레이터, 17가지 타입과 두 개의 매크로를 가진 필터, 앰프 엔벨로프, 모듈레이션 엔벨로프, 두 개의 LFO로 이루어져 있습니다. 두 엔진은 각 보이스에서 믹스되고 드라이브되며, 모듈레이션 매트릭스가 노브를 움직입니다. Ableton Live Meld 세트를 이 악기로 가져올 수 있습니다. 채널 창에는 파라미터가 노브로 나열됩니다.",
+"controls": [
+[
+"A On, B On",
+"엔진을 켜거나 끕니다."
+],
+[
+"A Osc Type, B Osc Type",
+"오실레이터 알고리즘."
+],
+[
+"Osc Macro 1, Osc Macro 2",
+"선택한 알고리즘의 두 매크로. 예를 들어 Shape와 Tone, 또는 Motion과 Spacing."
+],
+[
+"Transpose, Octave, Scale Degrees, Detune",
+"엔진의 피치."
+],
+[
+"Key Track and Osc Reset",
+"키를 따라가며, 노트마다 오실레이터를 다시 시작합니다."
+],
+[
+"Filter On, Type, Freq, Macro 1, Macro 2",
+"엔진의 필터와, 그 타입의 두 매크로(예: Q, Drive, Feedb)."
+],
+[
+"LFO 1 Type, Rate, Sync Rate, Phase, Macro 1 and 2",
+"제너레이터 타입을 가진 첫 번째 LFO와 매크로가 있는 두 개의 트랜스포머(LFO 1 FX 1과 2)."
+],
+[
+"LFO 2 Wave, Rate, Sync Rate, Phase",
+"두 번째 LFO: Sine, Tri, Saw Up, Saw Down, Rectangle, Random S&H."
+],
+[
+"Amp Attack, Decay, Release, Sustain, slopes, Loop",
+"앰프 엔벨로프."
+],
+[
+"Mod Attack, Decay, Release, Initial, Peak, Sustain, Final, slopes, Loop",
+"모듈레이션 엔벨로프."
+],
+[
+"Tone, Pan, Volume, Glide Mode, Glide Time",
+"엔진의 톤 필터, 위치, 레벨, 글라이드."
+],
+[
+"B Delay",
+"엔진 B를 엔진 A에 대해 지연시킵니다."
+],
+[
+"Drive, Limiter, Link Envelopes",
+"각 보이스의 드라이브와 리미터, 그리고 두 앰프 엔벨로프의 연결."
+],
+[
+"간격",
+"겹쳐진 보이스의 디튠과 팬을 벌립니다."
+],
+[
+"Volume, Poly, Legato, Voices, Stacked Voices",
+"출력 레벨, 모노 또는 폴리 모드, 레가토, 보이스 수(2~12), 겹치는 보이스 수."
+],
+[
+"Modulation matrix",
+"소스: 각 엔진의 엔벨로프와 LFO, 벨로시티, 키, 피치 벤드, 프레셔, 모드 휠, 랜덤, MPE 노트 피치, 슬라이드, 프레셔. 대상: 두 엔진의 노브."
+]
+],
+"tips": [
+"오실레이터 타입에서 시작해 필터에 손대기 전에 두 매크로를 먼저 써 보세요.",
+"B를 끄면 한 엔진만 들을 수 있고, 다른 오실레이터 타입으로 B를 다시 켜면 레이어링이 됩니다.",
+"목록의 모든 값은 오토메이션할 수 있습니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-fl-keys": {
 "source": "f2660f75f4",
@@ -563,6 +707,66 @@
 "랜덤 값은 인스턴스마다 고정된 시드를 쓰는 반면, FL은 시계에서 시드를 가져옵니다."
 ]
 },
+"gen-helix": {
+"source": "75d6c3d16f",
+"intro": "Helix는 웨이브 테이블을 읽습니다. 테이블을 고르고 위치를 움직이면 소리가 모프됩니다. 두 개의 웨이브테이블 오실레이터와 서브 오실레이터, 두 개의 필터, 앰프 엔벨로프와 두 개의 추가 엔벨로프, 두 개의 LFO, 모듈레이션 매트릭스가 있습니다. Helix+ 확장 블록은 세 번째 오실레이터, 그래뉼러와 스펙트럴 모드를 가진 샘플 오실레이터, 네 개의 추가 워프, 매크로, 그려서 만드는 LFO, 디스토션, 코러스, 딜레이, 리버브가 있는 랙을 더해 줍니다. Ableton Live Wavetable 세트를 이 악기로 가져올 수 있습니다.",
+"controls": [
+[
+"Oscillator 1, 2, 3",
+"Table, Position, 이펙트(FM, 펄스 폭과 싱크가 있는 Classic, 워프와 폴드가 있는 Modern), Transpose, Detune, Pan, Gain. 오실레이터 3과 두 번째 워프는 Helix+에 속합니다."
+],
+[
+"테이블 에디터",
+"테이블을 그리거나, Harmonics로 만들거나, 64개 프레임에 Formula를 적용하거나, 오디오를 웨이브 테이블로 가져오거나 파일을 프레임으로 잘라 넣고, 테이블을 WAV 파일로 내보냅니다."
+],
+[
+"서브",
+"Tone, Gain, Transpose가 있는 서브 오실레이터."
+],
+[
+"샘플",
+"채널의 샘플을 Transpose, Detune, Gain, Pan, Start, Loop, 워프, 루트 키와 함께 재생합니다. Granular와 Spectral 모드는 샘플을 그레인 또는 재합성된 부분음으로 바꿉니다."
+],
+[
+"노이즈",
+"Level과 Color가 있는 노이즈를 더합니다."
+],
+[
+"Filter 1 and 2",
+"On 스위치, Type(로우패스, 하이패스, 밴드패스, 노치, 모프), Slope(12 또는 24 dB), Freq, Res, Drive, Morph, 그리고 직렬, 병렬, 스플릿 라우팅."
+],
+[
+"Amp, Env 2, Env 3",
+"Attack, Decay, Sustain, Release, 슬로프, 루프 모드가 있는 엔벨로프."
+],
+[
+"LFO 1 and 2",
+"Shape, Rate 또는 템포 싱크, Amount, Phase, Attack, 그리고 Retrigger. LFO Draw는 직접 그린 모양을 재생합니다."
+],
+[
+"Modulation: Mod Sources, Matrix, MIDI, MPE, Macros",
+"소스를 노브에 끌어다 놓으면 모듈레이션되고, Matrix에서 양을 설정할 수도 있습니다. MIDI와 MPE 탭에는 벨로시티, 키, 휠, 노트별 피치, 슬라이드, 프레셔가 있습니다. 매크로 1~8은 추가 소스입니다."
+],
+[
+"유니즌",
+"Mode(Classic, Shimmer, Noise, Phase Sync, Position Spread, Random Note), Voices, Amount. Unison+는 옥타브 또는 5도 Stack, Blend, Width를 더해 줍니다."
+],
+[
+"전역",
+"Volume, Transpose, Glide, Poly 또는 Mono, Voices, 고품질 스위치."
+],
+[
+"랙",
+"디스토션, 코러스, 딜레이, 리버브, 그리고 주파수 시프터, EQ, 멀티밴드 컴프레서."
+]
+],
+"tips": [
+"Mod Sources의 모듈레이션 소스를 노브로 끌어다 놓고, 노브에서 양을 드래그해 정하세요.",
+"오디오 파일을 테이블 영역에 놓으면 웨이브 테이블이 됩니다.",
+"Helix+ 컨트롤은 기본적으로 꺼져 있으므로, 사용하기 전까지 새 Helix는 평범한 2 오실레이터 웨이브테이블 신스처럼 들립니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-kepler": {
 "source": "43060e79ef",
 "intro": "Kepler는 같은 이름의 FL 플러그인 엔진을 바탕으로 만든 폴리포닉 제너레이터입니다. 보이스 여덟 개가 각각 오실레이터 하나(톱니, 펄스 폭 모듈레이션이 있는 펄스, 서브 사각파, 노이즈)와 래더 로우 패스 필터를 가지며, 그 뒤에 하이 패스 필터와 코러스, LFO, 엔벨로프 하나, 아르페지에이터가 있습니다. LFO 모양과 노이즈 테이블은 사용자의 FL Studio 설치본에 있는 엔진 DLL에서 실행 중에 읽으며, 지원되는 빌드여야 하고 포함되어 있지 않습니다. 그 파일을 찾지 못하면 에디터에 안내가 나타나고, 채널은 설정을 유지한 채 무음이 됩니다. 새 인스턴스는 사용자의 FL Studio 설치본에 있는 이 플러그인의 프리셋에서 시작하므로, 추가하려면 FL Studio가 설치되어 있어야 합니다. 설치되어 있지 않으면 추가 메뉴에 FL Studio가 필요하다고 표시됩니다. 그 파일 없이 .flp를 가져오면 채널은 더 단순한 신스 변환을 사용합니다.",
@@ -686,6 +890,66 @@
 "가져온 Kepler Exo 채널은 모듈레이션 매트릭스를 포함한 설정을 그대로 유지합니다.",
 "4x 오버샘플링 플래그를 쓰는 상태는 엔진이 거부합니다."
 ]
+},
+"gen-lynx-model": {
+"source": "e2a3033251",
+"intro": "LYNX Model은 합성된 말렛이 치는, 울리는 모드의 뱅크를 연주하므로 녹음된 오디오는 재생하지 않습니다. 각 악기의 소리는 녹음에 맞춰 얻은 작은 값 표에서 나옵니다. 악기를 고르고, 바를 따라 타격 지점을 드래그하고, 노브로 말렛과 바와 출력을 다듬습니다.",
+"controls": [
+[
+"모델",
+"Marimba, Vibraphone, Xylophone, Glockenspiel, Tubular Bells, Kalimba 중 하나."
+],
+[
+"타격 지점",
+"그려진 바를 따라 드래그해 Position을 정합니다. 모드의 마디(node)에서는 그 모드가 울리지 않습니다."
+],
+[
+"경도",
+"말렛의 단단함. 단단한 말렛일수록 높은 모드를 더 많이 울리고 클릭음도 커집니다."
+],
+[
+"위치",
+"바를 치는 위치."
+],
+[
+"벨로시티",
+"벨로시티가 소리를 얼마나 바꾸는지."
+],
+[
+"노이즈",
+"타격 노이즈의 레벨."
+],
+[
+"댐핑",
+"모든 모드의 울림을 짧게 또는 길게 합니다."
+],
+[
+"공명관",
+"마림바와 비브라폰 아래의 관: 더 크고 더 짧아집니다."
+],
+[
+"모터",
+"트레몰로를 위해 비브라폰의 회전 디스크를 돌립니다."
+],
+[
+"릴리스",
+"노트가 끝났을 때 바가 얼마나 빨리 댐핑되는지."
+],
+[
+"톤",
+"스펙트럼을 더 어둡게 또는 더 밝게 기울입니다."
+],
+[
+"볼륨",
+"출력 레벨."
+]
+],
+"tips": [
+"Position을 바의 끝쪽으로 옮기면 더 얇고 종소리 같은 음색이, 중앙쪽으로 옮기면 더 둥근 음색이 됩니다.",
+"느린 트레몰로를 원하면 비브라폰 모델에서 Motor를 올리세요.",
+"모든 노브는 오토메이션할 수 있습니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-minisynth": {
 "source": "898385d8c5",
@@ -1325,6 +1589,86 @@
 "버전 17보다 오래된 상태는 엔진 대신 더 단순한 신스 변환을 씁니다."
 ]
 },
+"gen-tetra": {
+"source": "4922c35804",
+"intro": "Tetra는 서로를 위상으로 모듈레이션하는 A~D 네 개의 오퍼레이터로 소리를 만듭니다. 알고리즘 스트립에서 연결 방식을 고른 다음, 오퍼레이터마다 웨이브, 주파수 비율 또는 고정 주파수, 레벨, 피드백, 엔벨로프로 소리를 다듬습니다. 필터, LFO, 피치 엔벨로프, 웨이브 셰이퍼가 보이스를 마무리합니다. Ableton Live Operator 세트를 이 악기로 가져올 수 있습니다.",
+"controls": [
+[
+"알고리즘",
+"라우팅 중 하나를 클릭해 네 오퍼레이터가 서로를 모듈레이션하는 방식을 고릅니다."
+],
+[
+"A, B, C, D switches",
+"각 오퍼레이터를 켜거나 끕니다."
+],
+[
+"Coarse and Fine",
+"오퍼레이터의 주파수 비율."
+],
+[
+"레벨",
+"오퍼레이터의 출력 레벨."
+],
+[
+"피드백",
+"오퍼레이터가 자기 자신을 모듈레이션하는 정도."
+],
+[
+"Vel and Key",
+"벨로시티와 키 위치가 오퍼레이터에 미치는 영향의 크기."
+],
+[
+"위상",
+"오퍼레이터의 시작 위상."
+],
+[
+"Fixed and Freq",
+"Fixed를 켜면 오퍼레이터가 키를 무시하고 Freq로 정한 주파수를 연주합니다."
+],
+[
+"리트리거",
+"노트마다 웨이브의 위상을 다시 시작합니다."
+],
+[
+"LFO and Pitch Env (operator)",
+"LFO 또는 피치 엔벨로프가 이 오퍼레이터를 움직이게 합니다."
+],
+[
+"Envelope tabs A, B, C, D, Filter, Pitch, LFO",
+"각 오퍼레이터, 필터, 피치, LFO마다 하나씩 그려서 만드는 엔벨로프 에디터. Attack, Initial, A Slope, Decay, Peak, D Slope, Sustain, Release, End, R Slope, Loop, Loop Time, Repeat, Time < Vel이 있습니다."
+],
+[
+"필터",
+"On 스위치, Type(로우패스, 하이패스, 밴드패스, 노치, 모프), Slope(12 또는 24 dB), Circuit(Clean, OSR, MS2, SMP, PRD), Freq, Res, Morph, Drive, Envelope, Key, Vel."
+],
+[
+"LFO",
+"On 스위치, Wave(Sine, Square, Triangle, Saw Up, Saw Down, S&H, Noise), Range(Low, High, Sync), Sync Rate, Rate, Amount, Amount A, Retrig, Filter."
+],
+[
+"피치 엔벨.",
+"Amount와 Amount A가 있는 On 스위치."
+],
+[
+"셰이퍼",
+"Off, Soft, Hard, Sine, 4 Bit, 그리고 Drive와 Dry/Wet."
+],
+[
+"전역",
+"Volume, Pan, Transpose, Tone, Spread, Time, Glide, Voices, Glide 스위치, Retrig."
+],
+[
+"Operator waves",
+"사인, 양자화된 사인, 애디티브 소우, 스퀘어와 트라이앵글, 두 가지 노이즈, 64개 하모닉으로 된 유저 웨이브."
+]
+],
+"tips": [
+"벨과 일렉트릭 피아노 소리를 만들려면, 모듈레이터의 비율을 1이나 14 가까이로 두고 그 엔벨로프를 캐리어보다 빨리 디케이시키세요.",
+"모듈레이터에 낮은 Freq의 Fixed를 쓰면 베이스에 키와 무관한 꾸준한 럼블이 더해집니다.",
+"모든 노브는 오토메이션할 수 있습니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-toxic-biohazard": {
 "source": "7f61593111",
 "intro": "Toxic Biohazard는 같은 이름의 FL 플러그인 엔진을 바탕으로 만든 FM 제너레이터입니다. 매트릭스를 통해 서로를 변조하는 오실레이터 여섯 개, 엔벨로프가 있는 4극 필터, LFO 두 개, 스텝 시퀀서, 디스토션, 이펙트 슬롯 두 개, 8밴드 EQ로 구성됩니다. 내장 웨이브 2에서 32는 사용자의 FL Studio 설치본에서 실행 중에 읽으며 포함되어 있지 않습니다. 웨이브 0(프리셋 고유의 스펙트럼)과 웨이브 1(사인)은 설치본 없이도 재생되며, 데이터가 없는 웨이브 디스플레이에는 Needs FL Studio's files가 표시됩니다. FL Studio 없이도 추가할 수 있으며, 그러면 LYNX SHARE 자체 프리셋 뱅크에서 시작합니다. .flp를 가져올 때 없는 웨이브가 필요한 패치는 더 단순한 2오퍼레이터 변환으로 대체됩니다.",
@@ -1724,6 +2068,154 @@
 "볼륨 엔벨로프 없이 뗀 노트는 10 ms 페이드로 끝납니다."
 ]
 },
+"gen-fruity-drumsynth-live": {
+"source": "9c9dbe89cd",
+"intro": "Fruity DrumSynth Live는 키마다 자기만의 드럼 패치를 주므로, 한 채널로 드럼 키트 전체를 연주할 수 있습니다. 각 패치는 두 개의 오실레이터, 자체 튠과 믹스가 있는 녹음된 파형, 클릭, 리트리거 섹션으로 이루어집니다. 노브는 항상 창 아래쪽 건반에서 선택한 키의 패치를 편집하며, 모프 컨트롤로 다른 패치 쪽으로 섞을 수 있습니다.",
+"controls": [
+[
+"웨이브",
+"Waveform은 녹음된 웨이브 중 하나를 고르고, Tune은 피치를 정하며, Mix는 그것이 들리는 정도를 정합니다. Vel은 벨로시티가 튠을 얼마나 바꾸는지 정합니다."
+],
+[
+"트리거",
+"보이스 모드: Mono, Poly, Group 1~4(같은 그룹의 보이스는 서로를 끊습니다). Count, Rate, Dec는 리트리거를 정합니다: 반복 횟수, 속도, 사라지는 빠르기. Vel은 벨로시티가 톤을 얼마나 바꾸는지 정합니다."
+],
+[
+"오실 1",
+"주파수 슬라이더와 폭 슬라이더, 그리고 Harm, Sweep, Dec, Mix 노브. Noise와 Invert 스위치는 소스와 극성을 바꿉니다. Vel 노브는 벨로시티가 주파수, 하모닉, 레벨을 얼마나 바꾸는지 정합니다."
+],
+[
+"오실 2",
+"주파수 슬라이더와 폭 슬라이더, 그리고 Ring, Click, Tone, Att, Dec, Shape, Rel, Mix 노브. Vel 노브는 벨로시티가 주파수와 레벨을 얼마나 바꾸는지 정합니다."
+],
+[
+"메인 출력",
+"패치의 Vol과 Pan, 그리고 패치를 믹서 인서트 번호로 보내는 Send to와 Lvl."
+],
+[
+"선택됨",
+"노브가 편집 중인 패치의 키."
+],
+[
+"건반",
+"키를 클릭하면 그 패치가 선택되고 소리도 들립니다."
+],
+[
+"모프 대상",
+"다른 패치를 고른 다음 세로 Morph amount 슬라이더로 선택한 패치를 그쪽으로 섞습니다."
+]
+],
+"tips": [
+"패치는 키를 따르므로, 하나의 패턴으로 키트를 연주할 수 있습니다.",
+"두 개의 하이햇을 같은 Group에 넣으면 클로즈드 햇이 오픈 햇을 끊습니다.",
+"FL Studio가 설치되어 있지 않으면 노이즈가 원래와 약간 다르지만, 같은 성격을 유지합니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"gen-audio-clip": {
+"source": "c7fd9f8c85",
+"intro": "Audio clip은 플레이리스트에 놓는 루프, 보컬 및 기타 오디오를 위한 채널 타입입니다. 파일 전체를 원래 피치로 재생하고 클립이 끝나는 곳에서 멈춥니다. 이 페이지는 Playback 박스와 LYNX 추가 기능이 없는 Sampler 페이지이므로, 파일, Content 옵션, Time stretching, Precomputed effects만 보입니다.",
+"controls": [
+[
+"File: load, locate, remove",
+"오디오 파일을 불러오거나(파형 위에 놓아도 됩니다), 브라우저에 표시하거나, 제거합니다."
+],
+[
+"Content options",
+"Keep on disk, Resample, Load regions, Load slice markers: FL 프로젝트를 위해 남겨 둔 FL의 옵션입니다. LYNX는 긴 파일을 스트리밍하고 실시간으로 직접 리샘플링합니다."
+],
+[
+"디클릭 모드",
+"잘린 클립이 페이드 아웃되는 속도."
+],
+[
+"피치",
+"스트레치의 피치 시프트, -1200~+1200센트."
+],
+[
+"Mul and Time",
+"타임 스트레치: Time은 비트 단위 길이이고 Mul은 그것을 배수로 조절합니다. 그러면 파일이 프로젝트 템포를 따릅니다."
+],
+[
+"모드",
+"스트레치를 만드는 방식: Resample, 또는 피치를 유지하는 General, Drums / transients, Vocal / mono, Beats, Tones, Texture, Complex."
+],
+[
+"미리 계산된 이펙트",
+"Remove DC offset, Normalize, Reverse, Reverse polarity, Fade stereo, Swap stereo, 그리고 Smp start, Length, In, Out, Crossfade, Trim 노브."
+],
+[
+"레거시 효과",
+"이펙트 대상 선택기 뒤에 있는 Boost, EQ, RM mix, RM freq, Cut, Res, Reverb, Stereo delay, Pogo, Clip."
+]
+],
+"tips": [
+"페이지의 파형 영역을 우클릭하면 오디오 편집 메뉴(오디오 편집, 복사, 붙여넣기, 템포 감지)가 나옵니다.",
+"Audio clip 채널의 노트는 Sampler 노트처럼 C5부터 클립 전체를 재생합니다. 클립 자체의 키가 루트입니다.",
+"루프를 프로젝트 템포에 맞춰 늘이려면 Time을 루프의 비트 길이로 설정하고 피치를 유지하는 Mode를 고르세요."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"gen-directwave": {
+"source": "be28b6190d",
+"intro": "DirectWave는 프로그램, 즉 존(zone)의 집합을 연주합니다. 각 존은 자기만의 키 및 벨로시티 범위와 보이스 설정을 가진 샘플입니다. 자체 프로그램과 뱅크(.dwp, .dwb)를 열 수 있고, SFZ, SoundFont(.sf2, .sf3), GigaStudio(.gig), 보호되지 않은 Kontakt(.nki) 악기도 프로그램으로 읽습니다. 창 위쪽에는 존 맵과 건반이, 그 아래에는 파일 브라우저와 SAMPLE, ZONE, PROGRAM 페이지가 있습니다.",
+"controls": [
+[
+"Zone map and keyboard",
+"존을 드래그해 키와 벨로시티를 옮기고(Alt를 누르면 루트도 함께 옮깁니다), 모서리를 드래그해 크기를 바꿉니다. 건반을 클릭하면 소리가 납니다."
+],
+[
+"Program menu",
+"프로그램 또는 뱅크 열기, 프로그램(.dwp) 또는 뱅크(.dwb) 저장, 플러시, 메모리 프로그램 이동."
+],
+[
+"Browser: FOLDERS and OPTIONS",
+"폴더를 찾아보고, 샘플을 미리 듣고, 더블클릭해 존으로 추가합니다. 우클릭하면 Add 또는 Replace sample(s)이 나옵니다. Options에는 Clip volume과 Compatible velocity가 있습니다."
+],
+[
+"Zone menu",
+"New zone, Delete, Duplicate, Automap, Remap as drumkit, 모든 존 또는 선택한 존에 Copy, Lock, Unlock."
+],
+[
+"SAMPLE page: Start, Loop start, Loop end, Loop type",
+"샘플이 시작하고 루프하는 위치. 루프 타입은 Disabled, One-Shot, Forward, Sustained, Bounce입니다."
+],
+[
+"ZONE page: MAIN",
+"Pitch tune, Gain, Panning, Post gain, Type, Cutoff, Resonance, Shape가 있는 필터 1과 2, 직렬 또는 병렬 라우팅, 그리고 Attack, Decay, Sustain, Release가 있는 AMP, ENV 1, ENV 2 엔벨로프."
+],
+[
+"ZONE page: TIME",
+"Time, Grain, Smooth가 있는 타임 스트레칭."
+],
+[
+"ZONE page: TRIGGER",
+"Trigger Group과 Type(Normal, Cycle, Random, Avoid prev.), Frequency, Overlap. 라운드로빈과 번갈아 나오는 샘플에 쓰입니다."
+],
+[
+"Zone LFO 1 and 2",
+"Waveform(Sine, Abs Sine, Triangle, Square, Saw, Inv Saw, Random, LP Random), Rate, Phase, Attack, 그리고 템포 싱크 스위치."
+],
+[
+"모듈레이션 매트릭스",
+"슬롯 네 개씩 네 페이지. 각 슬롯에는 소스, 대상, Amount가 있습니다. 소스에는 키, 벨로시티, 모드 휠, 피치 벤드, LFO와 엔벨로프, 샘플 위치, 랜덤 값이 있습니다."
+],
+[
+"Zone effects",
+"RINGMOD, DECIMATOR, QUANTIZER, PHASER, 그리고 Delay, Chorus, Reverb 센드."
+],
+[
+"PROGRAM page",
+"Play mode(Poly, Mono, Legato), Volume, Glide, 프로그램 LFO 1과 2, FX DRIVE A와 B, FX DELAY, FX REVERB, FX CHORUS."
+]
+],
+"tips": [
+"원샷이 담긴 폴더를 놓고 존을 선택한 다음 Remap as drumkit을 쓰면 키 전체에 펼쳐집니다.",
+"Open program / bank에서 .sfz, .sf2, .gig 파일을 열어 연주하고, 다른 프로그램처럼 존을 편집하세요.",
+"Trigger Group과 Type으로 같은 노트의 여러 샘플을 돌려 쓰면 반복되는 타격이 똑같이 들리지 않습니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-edison": {
 "source": "d470ae5709",
 "intro": "Edison은 믹서 슬롯에 들어가는 오디오 에디터입니다. 슬롯의 입력을 그대로 통과시키고, Record가 켜져 있는 동안 그 입력을 녹음하며, 자신의 재생을 출력에 더합니다. 한 트랙에 Edison 슬롯을 여러 개 둘 수 있습니다. 슬롯의 플러그인 목록에서 추가하거나 믹서 트랙 메뉴를 쓰세요. Open audio editor (Ctrl+E)는 첫 빈 슬롯에 넣고, Open audio editor and record (Shift+E)는 거기에 더해 Record 모드 On play, 5 min, Append 꺼짐, Slave 켜짐으로 녹음 대기시킵니다. 창은 슬롯의 녹음 컨트롤이 추가된 LYNX SHARE 오디오 에디터입니다. 창을 닫아도 녹음은 계속됩니다. .flp 프로젝트의 Edison 슬롯은 설정과 오디오와 함께 Edison으로 열립니다.",
@@ -1832,7 +2324,7 @@
 ]
 },
 "fx-fruity-scratcher": {
-"source": "884c5ecc7a",
+"source": "61a9509605",
 "intro": "Fruity Scratcher는 샘플 하나 위에 올린 턴테이블이며, 믹서 인서트 슬롯에서 신호에 더해집니다. 샘플은 플래터가 한 바퀴 도는 분량이며 반복됩니다. Hold가 꺼져 있으면 모터가 플래터를 돌리고, 켜져 있으면 플래터가 웨이브 위치를 따라가므로 드래그해서 스크래치할 수 있습니다.",
 "controls": [
 [
@@ -1878,12 +2370,22 @@
 [
 "회전 수",
 "웨이브 위치에 더하는 완전한 회전 수입니다."
+],
+[
+"타임코드 종류",
+"인서트의 입력으로 플래터를 구동하는 타임코드 레코드 또는 CD(DVS)를 고릅니다: Serato Mk2 A면 또는 B면, Serato CD, Traktor Skratch Mk1 A면 또는 B면. Traktor Skratch Mk2 면과 Timecode CD는 아직 디코딩되지 않는 것으로 표시됩니다."
+],
+[
+"RIAA 프리앰프",
+"턴테이블을 믹서나 포노 프리앰프 없이 라인 입력에 바로 연결했을 때 켭니다."
 ]
 ],
 "tips": [
 "에디터에 오디오 파일을 끌어다 놓거나 Load sample을 쓰면 샘플을 바꿀 수 있습니다.",
-"홀드 모드에서 멈춰 있는 플래터는 소리가 나지 않으며, 움직일 때만 소리가 납니다."
-]
+"홀드 모드에서 멈춰 있는 플래터는 소리가 나지 않으며, 움직일 때만 소리가 납니다.",
+"진짜 턴테이블로 스크래치하려면 인서트의 입력에 연결하고, 레코드의 Timecode 종류를 고르고, 필요하면 RIAA preamp를 설정하세요. 그러면 플래터가 레코드를 따라갑니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-fruity-slicer": {
 "source": "15efce61bf",
@@ -2026,6 +2528,90 @@
 "목록에서 프리셋을 채널 랙으로 끌어다 놓으면 그 프리셋이 들어 있는 새 채널이 만들어집니다.",
 "리버브와 코러스는 LYNX SHARE 고유의 것이며, FL Studio 내장 이펙트의 소리가 아닙니다."
 ]
+},
+"gen-sampler": {
+"source": "5bde4d0113",
+"intro": "Sampler는 채널 랙에 샘플을 놓았을 때 만들어지는 채널 타입입니다. 채널은 샘플을 루트 노트 C5 기준으로 트랜스포즈해 건반 전체에 걸쳐 재생합니다. Sample 페이지는 FL Studio의 Sampler 페이지와 같은 구성입니다: File 행, Content, Playback, Time stretching, Precomputed effects 박스와 그 아래의 파형. LYNX extras 박스는 게인, ADSR 엔벨로프, 필터, 포르타멘토를 더해 줍니다.",
+"controls": [
+[
+"File: load, locate, remove",
+"샘플을 불러오거나(파형 위에 놓아도 됩니다), 브라우저에 표시하거나, 제거합니다."
+],
+[
+"Keep on disk, Resample, Load regions, Load slice markers",
+"FL의 로드 옵션입니다. FL 프로젝트를 위해 남겨 둔 것이며, LYNX는 긴 샘플을 스트리밍하고 실시간으로 직접 리샘플링합니다."
+],
+[
+"디클릭 모드",
+"잘린 노트가 페이드 아웃되는 속도. 10 ms 페이드부터 200 ms 크로스페이드까지."
+],
+[
+"시작 오프셋",
+"노트가 샘플 안에서 시작하는 위치."
+],
+[
+"Start and End",
+"루프 시작과 끝 위치. Use loop points가 켜져 있을 때 쓰입니다."
+],
+[
+"루프 포인트 사용",
+"샘플 파일에 저장된 루프를 재생합니다."
+],
+[
+"핑퐁 루프",
+"루프가 앞으로 갔다가 뒤로 재생됩니다."
+],
+[
+"피치",
+"스트레치의 피치 시프트, -1200~+1200센트."
+],
+[
+"Mul and Time",
+"타임 스트레치: Time은 비트 단위 길이이고 Mul은 그것을 배수로 조절합니다."
+],
+[
+"모드",
+"스트레치를 만드는 방식: Resample, 또는 피치를 유지하는 General, Drums / transients, Vocal / mono, Beats, Tones, Texture, Complex."
+],
+[
+"미리 계산된 이펙트",
+"Remove DC offset, Normalize, Reverse, Reverse polarity, Fade stereo, Swap stereo, 그리고 Smp start, Length, In, Out, Crossfade, Trim 노브."
+],
+[
+"레거시 효과",
+"이펙트 대상 선택기 뒤에 있는 Boost, EQ, RM mix, RM freq, Cut, Res, Reverb, Stereo delay, Pogo, Clip."
+],
+[
+"게인",
+"LYNX 추가 기능: 채널 볼륨 앞에서 샘플을 -24~+24 dB로 키우거나 줄입니다."
+],
+[
+"Attack, Decay, Sustain, Release",
+"LYNX 추가 기능: 볼륨 엔벨로프. Release가 0이면 샘플 전체가 원샷으로 재생됩니다."
+],
+[
+"Cutoff, Resonance, filter type",
+"LYNX 추가 기능: 채널 필터(로우패스, 밴드패스, 하이패스, 노치). 20 kHz에 레조넌스가 없으면 꺼진 상태입니다."
+],
+[
+"셀프 컷",
+"새 노트가 이전 노트를 끊습니다. 하이햇과 808에 유용합니다."
+],
+[
+"포르타",
+"포르타멘토: 노트가 이전 노트의 피치에서 시작합니다. Cut itself와 함께 쓰면 808 글라이드가 됩니다."
+],
+[
+"모듈레이션(엔벨로프 및 LFO)...",
+"채널의 엔벨로프와 LFO를 엽니다."
+]
+],
+"tips": [
+"파형을 클릭하면 샘플을 미리 들을 수 있고, 마우스 휠로 확대/축소할 수 있습니다.",
+"808에는 Cut itself와 Porta를 켜고 Release를 0보다 크게 설정하세요.",
+"샘플은 건반으로 피치를 바꿔 연주합니다. 항상 원래 피치로 재생하려면 대신 Audio clip 채널을 쓰세요."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-slicex": {
 "source": "b1b0e1c0ba",
@@ -2622,6 +3208,74 @@
 "켜진 모든 유닛의 출력이 합쳐지므로, NEXT가 0이면 여러 유닛이 병렬 필터로 작동합니다."
 ]
 },
+"fx-harmonia": {
+"source": "25ff5fc210",
+"intro": "Harmonia는 LYNX SHARE 고유의 레조네이터입니다. 입력의 스펙트럼이 부분음의 뱅크, 즉 고른 주파수의 하모닉을 울리고, 그 부분음들이 디케이를 가지고 이어서 울립니다. 부분음은 늘이거나 줄일 수 있고, 높은 쪽이나 낮은 쪽을 댐핑하고, 코러스를 걸고, 떠돌게 하고, 그레인으로 쪼갤 수 있으며, 디튠된 유니즌 복사본으로 겹칠 수도 있습니다. 그 결과는 리미팅되어 드라이 사운드와 믹스됩니다. 부분음은 정확한 주파수로 울립니다. 레이턴시는 호스트에 보고됩니다.",
+"controls": [
+[
+"주파수",
+"입력이 울리게 하는 첫 번째 부분음의 피치, 8.2 Hz~2 kHz."
+],
+[
+"디케이",
+"부분음이 울리는 시간, 1 ms~20 s."
+],
+[
+"스트레치",
+"부분음을 서로 가깝게 모으거나(왼쪽) 멀리 벌립니다(오른쪽). 맨 오른쪽에서는 홀수 하모닉만 남습니다."
+],
+[
+"Shift",
+"입력의 피치를 부분음에 닿기 전에 옮깁니다, -48~+48 반음."
+],
+[
+"HF damp",
+"높은 부분음이 더 빨리 사라지게 합니다."
+],
+[
+"LF damp",
+"낮은 부분음이 더 빨리 사라지게 합니다."
+],
+[
+"드라이/웻",
+"드라이 입력과 울리는 부분음의 블렌드."
+],
+[
+"Mod",
+"부분음의 모듈레이션: None, Chorus, Wander, Granular."
+],
+[
+"Mod 속도",
+"모듈레이션의 속도."
+],
+[
+"피치 모듈.",
+"피치 모듈레이션의 깊이, 최대 4 반음."
+],
+[
+"배음",
+"울리는 부분음의 수, 1~256."
+],
+[
+"유니즌",
+"디튠된 부분음 복사본: 1, 3, 5, 9."
+],
+[
+"Unison amount",
+"유니즌 복사본이 디튠되는 폭."
+],
+[
+"입력",
+"부분음을 울리는 소리의 레벨, -24 dB~+24 dB."
+]
+],
+"tips": [
+"Frequency를 곡의 음으로 설정하고 드럼이나 노이즈에 걸면 음정이 있는 공명으로 바뀝니다.",
+"Decay를 낮추면 짧은 금속성 울림이, 높이면 긴 드론이 됩니다.",
+"울림이 너무 밝아지면 HF damp를 더하세요."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-low-lifter": {
 "source": "2b4b698a3b",
 "intro": "Low Lifter는 베이스 인핸서입니다. 크로스오버가 저음 밴드를 분리하고, 이 밴드는 프리 게인, 룩어헤드 피크 리미터, 하모닉 인핸서를 거친 뒤 지연된 고음 밴드에 다시 더해집니다. 가져온 .flp 프로젝트에서 FL Studio Low Lifter의 설정을 불러옵니다.",
@@ -2907,6 +3561,162 @@
 "tips": [
 "컴프레서와 익스팬더의 게인 리덕션 미터는 오른쪽 아래에 있습니다."
 ]
+},
+"fx-soundboard": {
+"source": "05bb94c44a",
+"intro": "Soundboard는 LYNX SHARE 고유의 레조네이터입니다. 입력이 일곱 가지 물체 중 하나처럼 동작하는 튜닝된 모드의 뱅크를 울리므로, 드럼 루프나 목소리가 플레이트, 현, 관처럼 울릴 수 있습니다. 각 채널은 자기 뱅크를 울리며, 이펙트는 어떤 레벨에서도 선형입니다. 울리는 몸체는 0 dBFS에서 리미팅됩니다.",
+"controls": [
+[
+"유형",
+"울리는 물체: Beam, Marimba, String, Membrane, Plate, Pipe, Tube."
+],
+[
+"품질",
+"Eco, Mid, High, Full: 4, 16, 31, 72개 모드. 모드가 많을수록 소리가 풍부해지고 CPU를 더 씁니다."
+],
+[
+"튠",
+"몸체의 첫 번째 모드의 피치, 대략 C0~C8."
+],
+[
+"디케이",
+"몸체가 울리는 시간, 0.1 s~31 s."
+],
+[
+"재질",
+"왼쪽: 높은 모드가 먼저 사라집니다(나무). 오른쪽: 낮은 모드가 먼저 사라집니다(금속, 유리)."
+],
+[
+"밝기",
+"모드의 레벨을 높은 쪽이나 낮은 쪽으로 기울입니다."
+],
+[
+"Inharmonics",
+"모드를 자연스러운 위치에서 멀어지게 하며, 최대로 하면 모든 모드가 첫 번째 모드에 모입니다."
+],
+[
+"Radius",
+"파이프와 튜브의 형태를 정합니다: 피치와 높은 하모닉이 사라지는 속도가 바뀝니다."
+],
+[
+"Opening",
+"Pipe와 Tube용: 한쪽이 닫히면 홀수 하모닉만, 열리면 모든 하모닉이 납니다."
+],
+[
+"비율",
+"Membrane과 Plate의 형태 비율."
+],
+[
+"히트",
+"몸체를 치는 위치: 어떤 모드가 울리는지 바뀝니다."
+],
+[
+"Listen L / Listen R",
+"각 채널이 몸체에서 소리를 받는 위치."
+],
+[
+"간격",
+"왼쪽과 오른쪽 뱅크를 서로 디튠합니다, 최대 한 반음."
+],
+[
+"게인",
+"울리는 몸체의 레벨, 0~+30 dB."
+],
+[
+"Bleed",
+"드라이 입력의 고음을 일부 통과시킵니다."
+],
+[
+"드라이/웻",
+"드라이 입력과 울리는 몸체의 블렌드."
+],
+[
+"폭",
+"두 뱅크의 스테레오 폭. 0에서는 모노로 합쳐집니다."
+],
+[
+"필터",
+"울리는 몸체에 대한 밴드 필터 스위치."
+],
+[
+"Filter freq.",
+"필터의 중심, 50 Hz~18 kHz."
+],
+[
+"Filter width",
+"필터의 폭, 0.5~9 옥타브."
+]
+],
+"tips": [
+"몸체를 곡의 키에 맞추고 드럼 같은 짧고 타악기적인 입력을 쓰세요.",
+"Decay를 올리고 Dry/Wet를 내리면 타격 아래에 울리는 꼬리가 더해집니다.",
+"또렷한 음정이 필요하면 Type을 String이나 Tube로, 금속이나 드럼 같은 색을 원하면 Plate나 Membrane으로 설정하세요."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"fx-anvil-bus": {
+"source": "23a62fd9f5",
+"intro": "Anvil Bus는 드럼 그룹을 위한 LYNX SHARE 고유의 이펙트입니다. 장치 하나가 드럼에 색을 입히고, 드라이브하고, 형태를 잡고, 접착력을 줍니다. Trim과 고정 드럼 컴프레서가 먼저 오고, 그다음 드라이브 단계, 톱 컷, 미드 크런치, 튜닝된 저음 레조넌스, 그리고 트랜지언트 셰이퍼와 출력이 이어집니다. 드라이브 단계는 4배 오버샘플링됩니다. 약간의 색은 항상 있으므로 이 장치는 완전히 투명하지는 않습니다.",
+"controls": [
+[
+"드라이브",
+"드라이브 단계로 들어가는 드라이브의 양."
+],
+[
+"Drive type",
+"Soft는 가장 큰 피크를 접어 넘깁니다. Medium과 Hard는 피크를 클리핑하며, 각각 자기만의 톤이 있습니다."
+],
+[
+"크런치",
+"중음과 고음을 끌어올리고 거칠게 합니다."
+],
+[
+"댐프",
+"500 Hz~20 kHz의 부드러운 톱 컷으로, 거친 고음을 누그러뜨립니다."
+],
+[
+"트랜지언트",
+"오른쪽일수록 어택과 서스테인이 더해지고, 왼쪽일수록 더 조이고 짧은 소리가 됩니다. 가운데는 중립입니다."
+],
+[
+"붐",
+"튜닝된 저음 레조넌스가 얼마나 더해지는지."
+],
+[
+"Boom freq.",
+"저음 레조넌스의 피치, 30~90 Hz."
+],
+[
+"Boom decay",
+"저음 레조넌스가 울리는 시간."
+],
+[
+"컴프",
+"메이크업 게인이 있는 고정 드럼 컴프레서(약 4:1) 스위치."
+],
+[
+"트림",
+"장치로 들어가는 레벨, -70 dB~0 dB."
+],
+[
+"출력",
+"이펙트에서 나오는 레벨, -40 dB~+12 dB."
+],
+[
+"드라이/웻",
+"처리된 드럼과 드라이 입력의 블렌드."
+],
+[
+"미터",
+"입력과 출력 피크, 컴프레서의 게인 리덕션, 그리고 지금 순간의 트랜지언트 게인."
+]
+],
+"tips": [
+"드럼 그룹에 걸고 Drive를 조금씩 올린 다음, Output으로 레벨을 되돌리세요.",
+"Boom을 올리고 Boom freq.를 곡의 키로 맞추면 킥에 무게가 더해집니다.",
+"Dry/Wet를 절반쯤 두면 병렬 드럼 크러시가 됩니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "fx-apex-limiter": {
 "source": "1b3edd96e8",
@@ -5697,6 +6507,106 @@
 "피드백 루프 게인은 노브 값의 1.5배이고 소프트 리밋이 걸려 있으므로, 높은 설정에서도 걷잡을 수 없이 커지지 않습니다."
 ]
 },
+"fx-timeprism": {
+"source": "d64206719b",
+"intro": "Timeprism은 소리의 스펙트럼에 작용하는 LYNX SHARE 고유의 이펙트입니다. 스펙트럴 딜레이는 모든 주파수를 각자의 딜레이 시간으로 보내며, 이를 고음 또는 저음 쪽으로 기울이고, 무작위로 흩뿌리고, 스펙트럼의 한쪽만 마스킹하고, 왼쪽과 오른쪽으로 벌릴 수 있습니다. 반복음은 주파수가 위나 아래로 움직일 수 있습니다. 프리저는 한순간의 소리를 붙잡아 계속 재생하며, 수동으로, 정해진 간격마다, 또는 감지된 온셋마다 동작합니다. 노트 모드에서는 딜레이 시간이 프로젝트 템포를 따릅니다. 레이턴시는 Resolution에 따라 달라지며 호스트에 보고됩니다.",
+"controls": [
+[
+"시간",
+"모든 주파수가 출발하는 딜레이 시간, 10 ms~3 s."
+],
+[
+"피드백",
+"지연된 소리가 다시 돌아가는 양."
+],
+[
+"Shift",
+"각 반복음을 주파수에서 위나 아래로 옮깁니다, -400~+400 Hz."
+],
+[
+"틸트",
+"오른쪽: 고음이 더 늦게 돌아옵니다. 왼쪽: 저음이 더 늦게 돌아옵니다."
+],
+[
+"스프레이",
+"주파수들의 딜레이 시간을 무작위로 흩뿌립니다, 최대 400 ms."
+],
+[
+"Delay mix",
+"스펙트럴 딜레이와 프리즈된 소리의 블렌드."
+],
+[
+"드라이/웻",
+"드라이 입력과 이펙트의 블렌드."
+],
+[
+"마스크",
+"Tilt와 Spray를 고음 쪽(오른쪽) 또는 저음 쪽(왼쪽)에만 적용합니다."
+],
+[
+"스테레오",
+"딜레이 시간을 왼쪽과 오른쪽으로 벌립니다."
+],
+[
+"입력",
+"이펙트로 들어가는 소리의 레벨."
+],
+[
+"딜레이",
+"스펙트럴 딜레이 스위치."
+],
+[
+"Time mode",
+"딜레이 시간을 Time (ms), Notes, 16th, 16th T (셋잇단음), 16th D (점음표)로 정합니다."
+],
+[
+"Notes / 16ths",
+"템포 싱크 시간 모드에서 쓰는 음표 분할 또는 16분음표 수."
+],
+[
+"Freezer",
+"프리저 스위치."
+],
+[
+"프리즈",
+"이 순간의 소리를 붙잡아 계속 재생합니다."
+],
+[
+"Freeze mode",
+"Manual은 Freeze가 켜져 있는 동안 프리즈합니다. Retrigger는 프리즈를 계속 새로 잡습니다."
+],
+[
+"리트리거",
+"Retrigger 모드에서: Onsets는 감지된 온셋마다 프리즈하고, Sync는 매 Interval마다 프리즈합니다."
+],
+[
+"감도",
+"온셋이 얼마나 쉽게 감지되는지."
+],
+[
+"Interval / Interval beats / Sync units",
+"Sync 프리즈를 얼마나 자주 잡는지, 밀리초 또는 음표 길이 단위."
+],
+[
+"Fade type / Fade in / Fade out / X-fade",
+"Crossfade는 한 프리즈를 다음 프리즈에 이어 줍니다. Envelope는 각 프리즈에 자체 페이드 인과 페이드 아웃을 줍니다."
+],
+[
+"해상도",
+"Low, Mid, High, Ultra. 클수록 주파수가 더 세밀해지지만 타이밍이 더 흐려지고 레이턴시가 늘어납니다."
+],
+[
+"차수",
+"Frz > Dly는 프리저를 딜레이 앞에, Dly > Frz는 딜레이 뒤에 둡니다."
+]
+],
+"tips": [
+"Feedback을 올리고 Shift를 조금 움직이면 음이 올라가거나 내려가는 반복음을 얻을 수 있습니다.",
+"Tilt를 오른쪽으로 두면 저음이 먼저 오고 고음이 뒤따라 번지는 꼬리가 됩니다.",
+"Freeze를 Manual 모드로 쓰면 빠른 드론이 됩니다. 코드를 프리즈한 다음 트랙 밑에 섞으세요."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-auto-pan": {
 "source": "8fd3333bbd",
 "intro": "Auto-pan은 트랙을 왼쪽과 오른쪽 사이에서 움직입니다. 움직임은 세 가지 소스 중 하나에서 나옵니다. 송 위치에 고정된 삼각파인 FL LFO, Hz 단위의 자유 속도인 LFO, 박 그리드 위의 스텝 수인 Rhythm steps입니다. Pan 섹션의 스트립에는 현재 위치가 표시됩니다.",
@@ -6792,6 +7702,38 @@
 "Min을 Max보다 높게 설정해도 됩니다. 두 값은 쓰기 전에 정렬됩니다."
 ]
 },
+"fx-corrode": {
+"source": "ac86651242",
+"intro": "Corrode는 LYNX SHARE 고유의 이펙트입니다. 신호를 약 1 ms의 아주 짧은 딜레이에 통과시키고, 딜레이 시간을 사인파나 밴드패스 노이즈로 움직입니다. 입력에는 위상 노이즈와 거친 질감이 더해지며 고음으로 갈수록 강해집니다. Amount가 0이면 소리가 그대로 통과하고, 무음은 무음으로 남습니다. 이 이펙트는 1 ms의 레이턴시를 더하며, 이는 호스트에 보고됩니다.",
+"controls": [
+[
+"양",
+"작은 딜레이가 흔들리는 폭: 높은 음에서 더 거칠고, 윙윙거리고, 번집니다."
+],
+[
+"주파수",
+"딜레이를 움직이는 사인의 속도, 또는 노이즈 밴드의 중심. 20 Hz~18 kHz."
+],
+[
+"폭",
+"노이즈 밴드의 폭, 0.1~2.5 옥타브. 넓을수록 거칩니다."
+],
+[
+"노이즈",
+"순수한 사인(금속성 사이드밴드)에서 노이즈(쉬익 소리와 거친 질감)까지의 블렌드."
+],
+[
+"스테레오",
+"오른쪽 채널의 모듈레이션을 왼쪽에서 멀어지게 해 더 넓은 이미지를 만듭니다. 100 %에서는 사인이 반대 위상이 되고 노이즈는 독립적입니다."
+]
+],
+"tips": [
+"Noise를 100 %, Frequency를 2 kHz 근처로 시작한 다음, 고음이 거칠어질 때까지 Amount를 올리세요.",
+"Noise를 낮추면 사인에서 나오는 금속성의 링 모듈레이션 색이 납니다.",
+"Stereo를 올리면 모노 소스에서 이펙트가 넓어집니다."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-distortion": {
 "source": "28106f3b56",
 "intro": "Distortion은 신호를 포화되는 곡선에 밀어 넣어 배음을 더합니다. 기타, 드럼, 신스에 쓰거나 버스에 날카로움을 더할 때 인서트 슬롯에 추가합니다. 왼쪽 그래프는 사용 중인 곡선을 보여 줍니다.",
@@ -7162,6 +8104,70 @@
 "계단 모양의 디스토션을 원하면 비트를, 앨리어싱을 원하면 레이트를 낮추세요.",
 "깨끗한 신호를 밑에 조금 남기려면 믹스를 낮추세요."
 ]
+},
+"fx-platter": {
+"source": "fba577f77a",
+"intro": "Platter는 낡은 레코드를 흉내 내는 LYNX SHARE 고유의 이펙트입니다. 입력의 두 밴드가 왜곡됩니다. Tracing은 그 밴드의 정류된 복사본을 두 채널에 반대로 더하고, Pinch는 자체 왜곡을 두 채널에 똑같이 더합니다. 크래클 제너레이터는 1 kHz 근처에서 울리는 클릭음을 더합니다. Drive가 0인 동안에는 아무것도 더해지지 않고 입력이 그대로 통과합니다.",
+"controls": [
+[
+"드라이브",
+"두 밴드에 대한 왜곡의 전체 양. 0이면 아무것도 더해지지 않습니다."
+],
+[
+"Tracing drive",
+"트레이싱 밴드를 얼마나 세게 구동하는지."
+],
+[
+"Tracing freq.",
+"트레이싱 밴드의 중심, 50 Hz~18 kHz."
+],
+[
+"Tracing width",
+"트레이싱 밴드의 폭."
+],
+[
+"Tracing",
+"트레이싱 왜곡 스위치."
+],
+[
+"Pinch drive",
+"핀치 밴드를 얼마나 세게 구동하는지."
+],
+[
+"Pinch freq.",
+"핀치 밴드의 중심, 50 Hz~18 kHz."
+],
+[
+"Pinch width",
+"핀치 밴드의 폭."
+],
+[
+"Pinch",
+"핀치 왜곡 스위치."
+],
+[
+"하드",
+"Soft: 부드럽고 일정한 색. Hard: 레벨에 따라 커지는 거친 질감."
+],
+[
+"모노",
+"트레이싱 왜곡의 부호를 두 채널에서 같게 하므로, 모노로 합쳐도 더 이상 상쇄되지 않습니다."
+],
+[
+"Crackle volume",
+"표면 크래클의 레벨."
+],
+[
+"Crackle density",
+"초당 크래클 수, 0~50."
+]
+],
+"tips": [
+"먼저 Drive를 올리고, 두 밴드 주파수를 낡게 만들고 싶은 소리 영역에 맞추세요.",
+"꾸준한 색에는 Soft를, 연주를 따라가는 거친 질감에는 Hard를 쓰세요.",
+"믹스를 모노로 확인할 때 트레이싱 왜곡이 얇아지면 Mono를 켜세요."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "fx-pocket-distortion": {
 "source": "d41cff05f7",

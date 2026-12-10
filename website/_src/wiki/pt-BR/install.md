@@ -1,5 +1,6 @@
 ---
-source: dedae98ed7
+source: 7c7bc6f2e3
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Cada versão tem builds para Windows, macOS e Linux na [página de releases](https://github.com/Ka1-S/LYNX-SHARE/releases). Os arquivos são compilados a partir do código-fonte marcado com a tag pelo GitHub Actions e listados com o SHA-256 em `SHA256SUMS.txt`. A página [Download](/download/) leva aos atuais.
 
@@ -78,6 +79,26 @@ Ao iniciar, o LYNX SHARE pergunta ao GitHub o número da versão mais nova. Nada
 
 Para desligar a verificação, abra `Opções › Configurações gerais...` e desmarque `Procurar atualizações automaticamente`.
 
+## Arquivos que o LYNX abre pela área de trabalho
+
+Dar um clique duplo em um arquivo no seu gerenciador de arquivos inicia o LYNX SHARE com ele, quando o sistema sabe que o LYNX SHARE abre aquele tipo. O que é registrado depende de como você o instalou.
+
+| Sistema e instalação | O clique duplo abre no LYNX SHARE | Listado só em "Abrir com" |
+|---|---|---|
+| Instalador do Windows | `.lynx` e `.lynxpack` (um pacote de sessão) | `.flp`, se você deixar marcado `Offer LYNX SHARE in "Open with" for FL Studio projects (.flp)` no instalador |
+| Zip portátil do Windows | `.lynx` e `.lynxpack`, registrados para o seu usuário na primeira vez que o LYNX SHARE inicia | nenhum |
+| Microsoft Store | `.lynx`, `.flp`, `.mid` e `.midi`, declarados pelo pacote | nenhum |
+| macOS `.dmg` | `.lynx`, `.flp` e `.mid` são declarados, então o Finder oferece o LYNX SHARE para eles | |
+| Entrada de menu do `.tar.gz` e do AppImage no Linux | `.lynx` | |
+
+Observações:
+
+- O FL Studio continua sendo o programa padrão para `.flp`. Para mudar isso no Windows, use a opção *Abrir com* do seu sistema.
+- Outros tipos que o LYNX SHARE abre (`.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.zip`, projetos `.mid` e módulos de tracker) são abertos com `Arquivo › Abrir...` ou arrastando-os para a janela. O LYNX SHARE não os registra no sistema. Se você definir um à mão no seu sistema, o LYNX SHARE o abre quando é iniciado com o arquivo.
+- No Windows e no Linux, um clique duplo com o LYNX SHARE já em execução inicia outra janela do LYNX SHARE com aquele arquivo. No macOS, o arquivo vai para a janela que já está aberta. Veja [Vários projetos ao mesmo tempo](/wiki/multi-window/).
+- No Linux, o `install.sh` do `.tar.gz` e o `LYNX --menu-entry on` (AppImage) registram o tipo `.lynx` e a entrada de menu. Um Flatpak que você monta usa o mesmo tipo.
+- Um clique duplo em um sample ou projeto dentro do Browser é outra coisa. Veja [Browser](/wiki/browser/).
+
 ## Remover
 
 - Instalador do Windows: desinstale o LYNX SHARE pela lista *Aplicativos e recursos* do Windows.
@@ -98,3 +119,5 @@ Para desligar a verificação, abra `Opções › Configurações gerais...` e d
 - [Solução de problemas](/wiki/troubleshooting/)
 - [Download](/download/)
 - [Atualizações](/updates/)
+- [Atualizações, canais e como voltar atrás](/wiki/updates/)
+- [Privacidade e modo offline](/wiki/privacy-offline/)

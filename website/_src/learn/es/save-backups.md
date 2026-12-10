@@ -1,5 +1,6 @@
 ---
-source: 2a57a8c867
+source: 46951eab95
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Guardar como
 
@@ -22,6 +23,18 @@ source: 2a57a8c867
 1. `Archivo › Versiones...` lista las versiones guardadas y las copias de seguridad de este proyecto, de la más nueva a la más antigua.
 2. Elige una y pulsa `Abrir como copia`: se abre como un proyecto nuevo sin guardar, y los archivos se quedan como están. `Etiqueta...` le añade una nota.
 3. `Archivo › Revertir a la última copia de seguridad...` reemplaza el proyecto abierto por su copia de seguridad más reciente. El archivo del proyecto solo cambia cuando guardas.
+
+## Guarda una copia para un LYNX más antiguo
+
+Un amigo con una versión anterior de LYNX SHARE no siempre puede abrir un proyecto de una versión más nueva, y un proyecto guardado por una versión más nueva puede no abrirse si vuelves atrás. En ambos casos, haz una copia para la versión anterior.
+
+1. Abre el proyecto y elige `Archivo › Guardar una copia para un LYNX anterior...`.
+2. En `Para`, elige la versión, por ejemplo `LYNX SHARE 0.1.33`. La ventana lista lo que esa versión no puede conservar. Los cambios de sonido aparecen primero en `Puede sonar distinto allí:`, y luego `Omitido (el sonido se mantiene):`. Si dice `No se pierde nada`, la copia contiene todo el proyecto.
+3. Haz clic en `Guardar copia...` y elige dónde guardarla.
+
+El proyecto abierto y su archivo no cambian. La copia es un archivo `.lynx` normal. Un efecto o instrumento que la versión antigua no tiene se convierte en su lugar en un sustituto desactivado o sencillo, de modo que las ranuras siguientes conservan su orden. La lista muestra estos casos.
+
+La ventana ofrece las versiones que cambiaron el formato del proyecto: 0.1.33, 0.1.32, 0.1.31, 0.1.30, 0.1.28 y 0.1.27. Las versiones que no están en la lista (0.1.29 y cualquiera anterior a 0.1.27) no se ofrecen.
 
 ## Lleva un proyecto a otro ordenador
 

@@ -1,0 +1,44 @@
+---
+source: 6287589a88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
+---
+LYNX SHARE es gratuito y de código abierto, hecho por un desarrollador independiente. Apoyarlo es opcional.
+
+## Cómo
+
+- En el programa, elige `Ayuda › Apoyar LYNX SHARE...`. Una ventana te cuenta por qué ayudan las donaciones. `Donar en Ko-fi` abre la página del proyecto en tu navegador web.
+- O abre tú mismo [ko-fi.com/lynxshare](https://ko-fi.com/lynxshare).
+
+Otras formas que no cuestan nada también ayudan: informar de un error o una idea en [GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose), traducir la interfaz, o hablarle del programa a un amigo.
+
+## Adónde va el dinero
+
+Las donaciones pagan lo que mantiene el proyecto en marcha:
+
+- el servidor detrás de compartir, el relay y las pruebas;
+- las herramientas de IA y los tokens usados en el desarrollo;
+- el sitio web;
+- la cuenta de desarrollador de Apple, para compilaciones firmadas de Mac;
+- los plugins de referencia usados para comprobar la calidad del sonido.
+
+## Lo que nunca cambia
+
+- Donar nunca desbloquea nada. Todo en LYNX SHARE sigue siendo gratis para todos.
+- El programa no envía nada sobre ti: `Donar en Ko-fi` solo abre tu navegador web. Ko-fi tiene sus propias reglas de privacidad.
+
+## La nota de apoyo
+
+Después del arranque número 10, puede aparecer una vez una pequeña nota en la esquina inferior derecha de la ventana principal que dice que se puede apoyar a LYNX SHARE. Espera un momento tranquilo: ningún diálogo abierto y nada reproduciéndose ni grabando. Tiene tres respuestas.
+
+| Botón | Qué ocurre |
+|---|---|
+| `Apoyar` | Abre la ventana `Apoyar LYNX SHARE`. La nota no vuelve |
+| `Ahora no` | La nota vuelve tras 30 arranques más |
+| `No volver a mostrar` | La nota nunca vuelve |
+
+Para desactivarla o activarla más tarde, usa `Opciones › Configuración general...`, `Mostrar la nota de apoyo`.
+
+## Relacionado
+
+- [Privacidad y modo sin conexión](/wiki/privacy-offline/)
+- [Instalar y actualizar](/wiki/install/)

@@ -1,5 +1,6 @@
 ---
-source: a069aa377c
+source: 3081c60d56
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
 
@@ -42,7 +43,7 @@ Każde narzędzie ma klawisz literowy. Litery działają, gdy pianino z klawiatu
 - Dwuklik na nucie otwiera jej właściwości.
 - `Alt`+kółko nad nutą zmienia jej velocity.
 - `Ctrl`+przeciągnięcie zaznacza. `Ctrl`+klik zaznacza tylko tę nutę, a `Ctrl+Shift`+klik dodaje ją do zaznaczenia albo ją z niego usuwa, jak w FL Studio 2026.
-- `Shift zaznacza także narzędziem Rysuj i tylko dodaje (LYNX)` w menu Widok (domyślnie wyłączone) sprawia, że `Shift`+przeciągnięcie Ołówkiem rysuje ramkę zaznaczenia, a `Shift`+klik zaznacza nutę.
+- `Shift zaznacza także narzędziem Rysuj i tylko dodaje (LYNX)` w menu View (domyślnie wyłączone) sprawia, że `Shift`+przeciągnięcie Ołówkiem rysuje ramkę zaznaczenia, a `Shift`+klik zaznacza nutę.
 - Przytrzymaj `Alt` podczas przeciągania, żeby pominąć przyciąganie. `Backspace` wyłącza i włącza przyciąganie.
 - Przy kilku zaznaczonych nutach uchwyt rozciągania rozciąga je lub ściska w czasie.
 
@@ -58,32 +59,56 @@ Kliknij linijkę, żeby ustawić pozycję. `Ctrl`+przeciągnięcie, przeciągni�
 
 | Ustawienie | Co robi |
 |---|---|
-| Przyciąganie | "Główne" podąża za przyciąganiem na głównym pasku narzędzi albo wybierasz własne dla tego okna. |
+| Przyciąganie | „Main” podąża za przyciąganiem na głównym pasku narzędzi albo wybierasz własne dla tego okna. |
 | Akord | Kliknięcie tworzy wybrany akord, z klikniętą nutą jako prymą. `Shift+N` wraca do pojedynczych nut. Ta sama lista to `Stempel akordu` w menu Piano Roll. |
 | Skala | Podświetla nuty skali. Osobny przycisk przyciąga nowe i przesunięte nuty oraz przychodzące MIDI do wybranej skali. Przesunięte nuty przesuwają się wtedy o stopnie skali, więc akord zostaje w skali, a `Shift+Up` i `Shift+Down` przesuwają o jeden stopień skali. |
 | Slide (`S`) | Nowe nuty są nutami slide. Brzmiąca nuta ślizga się do nich (glide 808). |
 | Nuty-duchy (`Alt+V`) | Pokazuje nuty innych kanałów za twoimi. |
 | Kolor nut | Nowe nuty dostają ten kolor. Jest ich 16. |
 | Podążanie | Widok przewija się z kursorem odtwarzania, gdy pattern gra. |
-| Pole ścieżki | Wybiera, co edytuje dolna ścieżka: Velocity, Panoramę, Dostrojenie, Release, Mod X, Mod Y, Szansę lub Zakres velocity. |
+| Pole ścieżki | Wybiera, co edytuje dolna ścieżka: Velocity, Pan, Fine pitch, Release, Mod X, Mod Y, Chance lub Velocity range. |
 
-## Szansa i zakres velocity
+## Step edit: wpisywanie nut jedna po drugiej
 
-Każda nuta ma Szansę i Zakres velocity. Szansa to prawdopodobieństwo, że nuta zagra za każdym razem, gdy przychodzi jej kolej. Zakres velocity pozwala jej velocity zmieniać się między velocity nuty a tym velocity plus zakres. Wybierz `Szansa` lub `Zakres velocity (LYNX)` w polu ścieżki, żeby je edytować. `Narzędzia › Szansa (LYNX)` w menu Piano Roll grupuje zaznaczone nuty tak, że gra albo każda z nich, albo tylko jedna, i ma `Resetuj szansę i zakres velocity`.
+Step edit pozwala zapisywać linię nuta po nucie z klawiatury MIDI, bez presji na twój timing. Dobrze sprawdza się przy liniach basu i akordach.
+
+1. Zaznacz kanał i pattern, w którym chcesz pisać.
+2. Włącz `Wprowadzanie krokowe` przez `Ctrl+E`, przycisk na pasku narzędzi albo menu prawego kliknięcia przycisku nagrywania. Transport musi być zatrzymany.
+3. Zagraj klawisz. Nuta zostaje zapisana na pozycji, długa na jeden krok.
+4. Puść klawisz. Pozycja przesuwa się o jeden krok dalej, a kursor odtwarzania w Piano Rollu pokazuje, gdzie trafi następna nuta.
+
+Żeby zapisać akord, przytrzymaj klawisze razem. Wszystkie trafiają na ten sam krok, a pozycja przesuwa się dalej, gdy puścisz każdy klawisz.
+
+Zagranie tego samego klawisza ponownie na tym samym kroku zastępuje nutę, więc błędną nutę łatwo poprawić. Gdy utwór gra, step edit ustępuje miejsca i przejmuje zwykłe nagrywanie.
+
+### Jak długi jest krok?
+
+Krok to główne przyciąganie paska narzędzi, jak w FL Studio. Wybierz `1/16`, a każda nuta będzie szesnastkowa, i pozycja przesuwa się o szesnastkę naraz. Jeśli główne przyciąganie nie ma własnej wielkości (na przykład brak), używana jest siatka Piano Rolla.
+
+### Czego jeszcze nie ma
+
+- Nie możesz wpisać pauzy. Klawiszy numerycznych FL Studio, które pomijają krok lub cofają o jeden, nie ma jeszcze w LYNX SHARE. Żeby zostawić przerwę, wyłącz step edit, kliknij linijkę, żeby przesunąć pozycję, i włącz go z powrotem.
+- Nie ma klawiszy do długości nuty ani przewiązek. Długość nuty zmień potem w Piano Rollu.
+
+Zobacz też [Nagrywanie nut](/wiki/recording/#recording-notes).
+
+## Chance i velocity range
+
+Każda nuta ma Chance i Velocity range. Chance to prawdopodobieństwo, że nuta zagra za każdym razem, gdy przychodzi jej kolej. Velocity range pozwala jej velocity zmieniać się między velocity nuty a tym velocity plus zakres. Wybierz `Szansa` lub `Zakres velocity (LYNX)` w polu ścieżki, żeby je edytować. `Narzędzia › Szansa (LYNX)` w menu Piano Roll grupuje zaznaczone nuty tak, że gra albo każda z nich, albo tylko jedna, i ma `Resetuj szansę i zakres velocity`.
 
 ## Narzędzia nut
 
-Menu `Narzędzia` w Piano roll otwiera narzędzia nut z FL Studio jako okna dialogowe. Działają na zaznaczonych nutach albo na wszystkich nutach, gdy nic nie jest zaznaczone. Niektóre z nich:
+Menu `Narzędzia` w Piano Rollu otwiera narzędzia nut z FL Studio jako okna dialogowe. Działają na zaznaczonych nutach albo na wszystkich nutach, gdy nic nie jest zaznaczone. Niektóre z nich:
 
 | Narzędzie | Klawisz | Co robi |
 |---|---|---|
 | Limit | `Alt+K` | Przesuwa nuty o oktawy do zakresu klawiszy, a potem je przycina. W `Ograniczenie tonacji / skali` utrzymuje nuty na klawiszu bazowym i jednym z akordów lub skal FL Studio, z `Przyciąganie` ustawionym na `Powyżej`, `Poniżej` lub `Naprzemiennie`. `Zawijaj do góry / dołu` i `Transpozycja` ustawiają, dokąd trafiają nuty spoza zakresu |
 | Flip | `Alt+Y` | `Odwróć w poziomie` odbija nuty w czasie. Z `Zachowaj czasy początku`, na początku włączonym, czasy startu są odbijane, a nuty zachowują swoje długości. `Odwróć w pionie` odbija klawisze względem środka ich zakresu |
-| Randomise | `Alt+R` | Losowe zmiany velocity, panoramy, drobnej wysokości, czasu i długości oraz Mod X, Mod Y i release |
+| Randomize | `Alt+R` | Losowe zmiany velocity, panoramy, drobnej wysokości, czasu i długości oraz Mod X, Mod Y i release |
 | Scale levels | `Alt+X` | Skaluje poziom nuty od początku do końca zaznaczenia, z `Przesunięcie`, `Środek` (wartość, wokół której skaluje) i `Napięcie` |
 | LFO | `Alt+O` | Zapisuje kształt LFO w poziomie nuty. Kliknij suwak `Okres` prawym przyciskiem, aby zobaczyć listę od 1 kroku do 512 kroków |
 
-![Chopper w Piano roll: wzór cięcia, Time mul i poziomy, które nadaje nowym nutom](/assets/img/wiki/chopper.webp)
+![Chopper w Piano Rollu: wzór cięcia, Time mul i poziomy, które nadaje nowym nutom](/assets/img/wiki/chopper.webp)
 
 ## Narzędzia MIDI i skrypty
 
@@ -103,7 +128,7 @@ Kolumna `Skrypty` menu `Narzędzia` wymienia skrypty Piano Roll: własne skrypty
 | Transpozycja | `Shift+Up` / `Shift+Down` | Przesuwa zaznaczenie o półton |
 | Transpozycja o oktawę | `Ctrl+Up` / `Ctrl+Down` | Przesuwa zaznaczenie o oktawę |
 | Przesunięcie | `Shift+Left` / `Shift+Right` | Przesuwa zaznaczenie o jeden krok siatki |
-| Przewijanie | `Up` / `Down` / `Left` / `Right` | Przewija widok. Z dodatkiem LYNX `Strzałki przesuwają zaznaczenie bez Shift (LYNX)` oraz w układach Clip-launch i Prostym przesuwają zaznaczenie |
+| Przewijanie | `Up` / `Down` / `Left` / `Right` | Przewija widok. Z dodatkiem LYNX `Strzałki przesuwają zaznaczenie bez Shift (LYNX)` oraz w układach Clip-launch i Simple przesuwają zaznaczenie |
 | Szybka kwantyzacja | `Ctrl+Q` (`⌥⌘Q` w macOS) | Kwantyzuje początki i długości |
 | Kwantyzacja początków | `Shift+Q` | Kwantyzuje tylko początki |
 | Cięcie | `Ctrl+U` | Tnie nuty do siatki |
@@ -114,7 +139,7 @@ Kolumna `Skrypty` menu `Narzędzia` wymienia skrypty Piano Roll: własne skrypty
 | Eksport MIDI | `Ctrl+Shift+M` | Eksportuje pattern jako plik MIDI |
 | Zoom | `PageUp` / `PageDown` | Przybliża lub oddala |
 
-Narzędzia nut (Arpeggiuj, Strum, Odwróć, Losuj, Kwantyzuj, Tnij i inne) otwierają okna dialogowe. Ich klawisze są na stronie [Skróty](/wiki/shortcuts/).
+Narzędzia nut (Arpeggiate, Strum, Flip, Randomize, Quantize, Chop i inne) otwierają okna dialogowe. Ich klawisze są na stronie [Skróty](/wiki/shortcuts/).
 
 ## Warto wiedzieć
 

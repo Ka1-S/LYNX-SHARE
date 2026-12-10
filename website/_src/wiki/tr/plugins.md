@@ -1,5 +1,6 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Plugin yöneticisinin alt kısmı; her plugin dosyasının ayrı bir süreçte incelendiğini belirten notla](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -24,7 +25,7 @@ LYNX SHARE, başka yapımcıların enstrüman ve efekt plugin'lerini barındır�
 
 VST2, macOS'ta barındırılmaz. Linux'ta Windows plugin'leri, kendinizin kurduğu [yabridge](https://github.com/robbert-vdh/yabridge) ve Wine üzerinden çalışır: yabridge'in senkronladığı klasörü plugin klasörü olarak ekleyin.
 
-REAPER'ın efekt ve enstrüman biçimi olan JSFX betikleri her sistemde çalışır: LYNX SHARE ile 31 ücretsiz betik (chokehold'un, MIT lisansı) gelir; Browser'da `Plugin veritabanı › Efektler › JSFX` ve `Plugin veritabanı › Üreteçler › JSFX` altında ve plugin seçicide bulunur. `Documents/LYNX/JSFX` içindeki ve REAPER'ın Effects klasöründeki betikler de bulunur, `Ayarlar › Dosyalar › JSFX klasörleri` başka klasörler ekler. LYNX SHARE bir betiğin kaydırıcılarını kendi panelinde gösterir; kendi ekranını çizen bir betik yalnızca kaydırıcılarını gösterir.
+REAPER'ın efekt ve enstrüman biçimi olan JSFX betikleri her sistemde çalışır: LYNX SHARE ile 31 ücretsiz betik (chokehold'un, MIT lisansı) gelir; Browser'da `Plugin veritabanı › Efektler › JSFX` ve `Plugin veritabanı › Üreteçler › JSFX` altında ve plugin seçicide bulunur. `Documents/LYNX/JSFX` içindeki ve REAPER'ın Effects klasöründeki betikler de bulunur, `Ayarlar › Dosyalar › JSFX klasörleri` başka klasörler ekler. LYNX SHARE bir betiğin kaydırıcılarını kendi panelinde gösterir. Bir betiğin kendi grafiklerini (metreler, eğriler, klavyeler) çizen bölümü olan `@gfx` bölümü çizilmez: böyle bir betik yine de çalar, ancak onu yalnızca kaydırıcılarından ayarlarsınız.
 
 ## Plugin yöneticisi
 
@@ -45,14 +46,14 @@ Her plugin dosyası ayrı bir süreçte incelenir. Çöken veya 30 saniye takıl
 Standart klasörler ve sizin eklediğiniz klasörler taranır:
 
 - Windows: Program Files altında `Common Files\VST3`, `Common Files\CLAP`, `Common Files\VST2`, `VSTPlugins` ve `Steinberg\VSTPlugins`; ayrıca kuruluysa FL Studio'nun kullandığı klasörler.
-- macOS: `~/Library/Audio/Plug-Ins` ve `/Library/Audio/Plug-Ins` içindeki `VST3`, `Components` ve `CLAP`.
+- macOS: `VST3` ve `Components` içindeki `CLAP`, `~/Library/Audio/Plug-Ins` ve `/Library/Audio/Plug-Ins`.
 - Linux: `~/.vst3`, `~/.clap`, `~/.lv2`, `~/.vst` ve `/usr/lib` ile `/usr/local/lib` altındaki aynı klasörler.
 
 ## Yerleşik ve ayrı plugin pencereleri
 
 Bir plugin'in editörü, diğer paneller gibi ana pencerenin içinde açılır. Plugin penceresinin menüsündeki `Ayrılmış` o plugin'e kendi penceresini verir, aynı menüdeki `Her zaman üstte` ise ayrılmış bir pencereyi LYNX SHARE'in diğer pencerelerinin üstünde tutar.
 
-`Seçenekler › Genel ayarlar...` içindeki `Tüm yeni eklentileri ayır`, eklediğiniz her plugin'i ayrı pencerede açar. `Araçlar › Tüm plugin düzenleyicilerini şuna geçir` projedeki tüm plugin'ler için `Yerleşik` veya `Ayrılmış` ayarlar.
+`Tüm yeni eklentileri ayır` içindeki `Seçenekler › Genel ayarlar...`, eklediğiniz her plugin'i ayrı pencerede açar. `Araçlar › Tüm plugin düzenleyicilerini şuna geçir` projedeki tüm plugin'ler için `Yerleşik` veya `Ayrılmış` ayarlar.
 
 ## Plugin'leri ayrı süreçte çalıştırma
 
@@ -72,7 +73,7 @@ LYNX SHARE içinde çöken bir plugin kapatılır ve iletisi de `Yeniden yükle`
 
 ## 32 bit plugin'ler (yalnızca Windows)
 
-Windows'ta 32 bit VST2 ve VST3 plugin'leri bir köprü (`LYNX-bridge32.exe`) üzerinden çalışır. Köprü gecikme eklemez. İçinde çöken plugin kendi kendine durur, LYNX SHARE çalmaya devam eder. Köprülenmiş bir plugin'in editörü kendi penceresinde açılır; yerleştirilemez ve üste sabitlenemez. Bir plugin'in hem 32 bit hem 64 bit derlemesi kuruluysa plugin penceresinin `Wrapper ayarları` bölümündeki `Bit boyutu` hangisinin yükleneceğini seçer.
+Windows'ta 32 bit VST2 ve VST3 plugin'leri bir köprü (`LYNX-bridge32.exe`) üzerinden çalışır. Köprü gecikme eklemez. İçinde çöken plugin kendi kendine durur, LYNX SHARE çalmaya devam eder. Köprülenmiş bir plugin'in editörü kendi penceresinde açılır; yerleştirilemez ve üste sabitlenemez. Bir plugin'in hem 32 bit hem 64 bit derlemesi kuruluysa plugin penceresinin `Bit boyutu` bölümündeki `Wrapper ayarları` hangisinin yükleneceğini seçer.
 
 ## Plugin performans monitörü
 
@@ -94,7 +95,7 @@ Birden fazla çıkışı olan bir enstrüman plugin'i, her çıkışı kendi Mix
 
 ## FL Studio'nun kendi plugin'leri
 
-FL Studio'nun yerel plugin'leri, örneğin Sytrus, Harmor ve Patcher, yalnızca FL Studio içinde çalışır. Onları LYNX SHARE'de kullanmak için FL Studio ile birlikte gelen plugin sürümünü kullanın. Windows'ta `C:\Program Files\Common Files\VST2` içinde `FL Studio VSTi` ve `FL Studio VSTi (Multi)` olarak kurulur. macOS'ta bir Audio Unit'tir.
+FL Studio'nun yerel plugin'leri, örneğin Sytrus, Harmor ve Patcher, yalnızca FL Studio içinde çalışır. Onları LYNX SHARE'de kullanmak için FL Studio ile birlikte gelen plugin sürümünü kullanın. Windows'ta `FL Studio VSTi` içinde `FL Studio VSTi (Multi)` ve `C:\Program Files\Common Files\VST2` olarak kurulur. macOS'ta bir Audio Unit'tir.
 
 1. Plugin'leri tarayın. İkisi de Image-Line üreticisiyle enstrüman olarak görünür. İlk tarama biraz sürebilir, çünkü FL Studio'nun tamamı plugin'in içinde başlar.
 2. `FL Studio VSTi` plugin'ini bir kanala ekleyin ve penceresini açın. FL Studio'nun kendi penceresini, Channel Rack'i, Mixer'ı ve browser'ıyla açmak için FL Studio logosuna tıklayın.
@@ -133,7 +134,7 @@ Tam liste [PLUGINS-PACK.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/P
 
 LYNX SHARE aynı plugin'i önce tanımlayıcısıyla, sonra dosyasıyla, sonra adıyla arar. VST2 ile kaydedilmiş bir proje aynı ürünün VST3'üyle açılır, tersi de geçerlidir; ancak o zaman plugin varsayılan ayarlarıyla çalar.
 
-Bir efekt hiç kurulu değilse aynı işi gören bir LYNX SHARE efekti yuvasını alır ve orijinal projede kalır. Plugin'in kayıtlı ayarları okunabiliyorsa yedek efekt eşleşen ayarlarla başlar. Anahtar, `Seçenekler › Genel ayarlar...` içindeki `Eksik plugin'lerin yerine LYNX SHARE karşılıklarını kullan`'tir. Bkz. [Dahili enstrümanlar ve efektler](/wiki/built-in/). `Yardım › Eksik dosyalar...` yerine konan plugin'leri listeler.
+Bir efekt hiç kurulu değilse aynı işi gören bir LYNX SHARE efekti yuvasını alır ve orijinal projede kalır. Plugin'in kayıtlı ayarları okunabiliyorsa yedek efekt eşleşen ayarlarla başlar. Anahtar, `Eksik plugin'lerin yerine LYNX SHARE karşılıklarını kullan` içindeki `Seçenekler › Genel ayarlar...`'tir. Bkz. [Dahili enstrümanlar ve efektler](/wiki/built-in/). `Yardım › Eksik dosyalar...` yerine konan plugin'leri listeler.
 
 ## Bilmekte fayda var
 
@@ -141,7 +142,7 @@ Bir efekt hiç kurulu değilse aynı işi gören bir LYNX SHARE efekti yuvasın�
 - Monitör yalnızca penceresi açıkken ölçer.
 - Bir plugin penceresi odaktayken, plugin'in kullanmadığı bir tuş yazı klavyesi piyanosunu çalar. Windows'ta, pencere başlığındaki klavye düğmesi kapalıyken LYNX SHARE tuşları, kısayollar dahil, plugin'den önce işler.
 - Bir VST3 plugin'in kendi parametre menüsü, `Otomasyon klibi oluştur` gibi LYNX SHARE öğeleriyle başlar. Bkz. [Otomasyon](/wiki/automation/).
-- Bir plugin'in `Wrapper ayarları` bölümünde `MIDI` altındaki `MPE`, her notayı kendi MIDI kanalından gönderir. Bkz. [MIDI kontrolcüleri](/wiki/midi-controllers/).
+- Bir plugin'in `MPE` bölümünde `MIDI` altındaki `Wrapper ayarları`, her notayı kendi MIDI kanalından gönderir. Bkz. [MIDI kontrolcüleri](/wiki/midi-controllers/).
 - Eksik enstrümanların yerine henüz bir şey konmaz. Eksik bir enstrüman plugin'i, kanal adına göre seçilen dahili bir synth olur.
 
 ## İlgili sayfalar

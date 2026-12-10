@@ -1,7 +1,8 @@
 ---
-source: 845f812ba3
+source: a82c560f81
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE는 Windows, macOS, Linux에서 쓸 수 있는 무료 오픈 소스 DAW로, 한 프로그램에 세 가지 레이아웃이 있습니다. 기본은 FL Studio 레이아웃입니다. 채널 랙과 피아노 롤에서 패턴을 만들고, 플레이리스트에서 배치하고, 믹서에서 믹스합니다. 클립 실행 레이아웃은 Ableton Live 스타일로 그리드에서 클립과 씬을 실행하고, 간단한 레이아웃은 BandLab의 쉬운 단일 창 스타일과 FL Studio Mobile의 작업 방식을 섞었습니다. `보기 › 레이아웃 스타일`에서 언제든지 전환할 수 있습니다. FL Studio 프로젝트(`.flp`), Ableton Live 세트(`.als`), FL Studio Mobile 프로젝트(`.flm`), DAWproject 파일, GarageBand와 BandLab 프로젝트, 트래커 모듈을 열 수 있고, `.flp`, `.als`, `.dawproject`, `.flm`으로 내보내며, 자체 형식인 `.lynx`로 저장합니다.
+LYNX SHARE는 Windows, macOS, Linux에서 쓸 수 있는 무료 오픈 소스 DAW로, 한 프로그램에 세 가지 레이아웃이 있습니다. 기본은 FL Studio 방식의 작업 흐름입니다. 채널 랙과 피아노 롤에서 패턴을 만들고, 플레이리스트에서 배치하고, 믹서에서 믹스합니다. 클립 실행 레이아웃은 Ableton Live 스타일로 그리드에서 클립과 씬을 실행하고, Simple 레이아웃은 BandLab의 쉬운 단일 창 스타일과 FL Studio Mobile의 작업 방식을 섞었습니다. `보기 › 레이아웃 스타일`에서 언제든지 전환할 수 있습니다. FL Studio 프로젝트(`.flp`), Ableton Live 세트(`.als`), FL Studio Mobile 프로젝트(`.flm`), DAWproject 파일, GarageBand와 BandLab 프로젝트, 트래커 모듈을 열 수 있고, `.flp`, `.als`, `.dawproject`, `.flm`으로 익스포트하며, 자체 형식인 `.lynx`로 저장합니다.
 
 베타 버전입니다. 버그가 있을 수 있으니 자주 저장하세요.
 
@@ -27,13 +28,13 @@ LYNX SHARE는 Windows, macOS, Linux에서 쓸 수 있는 무료 오픈 소스 DA
 
 ## 작업 저장하기
 
-`Ctrl+S`는 저장, `Ctrl+Shift+S`는 다른 이름으로 저장, `Ctrl+Alt+S`는 새 버전 저장입니다(Song_2, Song_3 등). 패턴 레이아웃에서는 FL Studio처럼 `Ctrl+N`도 새 버전을 저장합니다. 자동 저장도 있으며 `파일 › 자동 저장 폴더 열기` 메뉴와 `파일 › 마지막 백업으로 되돌리기...` 메뉴에서 접근합니다.
+`Ctrl+S`는 저장, `Ctrl+Shift+S`는 다른 이름으로 저장, `Ctrl+Alt+S`는 새 버전 저장입니다(Song_2, Song_3 등). Pattern 레이아웃에서는 FL Studio처럼 `Ctrl+N`도 새 버전을 저장합니다. 자동 저장도 있으며 `파일 › 자동 저장 폴더 열기` 메뉴와 `파일 › 마지막 백업으로 되돌리기...` 메뉴에서 접근합니다.
 
 `파일 › 템플릿으로 새로 만들기` 메뉴에는 시작점이 네 가지 있습니다. Empty, Basic beat, Trap with 808, House입니다.
 
 ## 데모 프로젝트
 
-Windows 설치 프로그램과 zip, macOS `.dmg`, Linux `.tar.gz`에는 데모 프로젝트 `Demo.lynx`가 들어 있습니다. `파일 › 열기...` (`Ctrl+O`) 메뉴로 엽니다. Windows에서는 설치 폴더의 `LYNX.exe` 옆에 있습니다.
+Windows 설치 프로그램과 zip, macOS `.dmg`, Linux `.tar.gz`에는 데모 프로젝트 `Demo.lynx`가 들어 있습니다. `파일 › 열기...`(`Ctrl+O`) 메뉴로 엽니다. Windows에서는 설치 폴더의 `LYNX.exe` 옆에 있습니다.
 
 터미널에서 직접 만들 수도 있습니다. [명령줄](/wiki/command-line/)을 참고하세요.
 
@@ -45,7 +46,7 @@ LYNX.exe --showcase out.lynx
 
 | 하고 싶은 일 | 읽을 문서 |
 |---|---|
-| 레이아웃 고르기 | [레이아웃](/wiki/layouts/), [간단한 레이아웃](/wiki/simple-layout/) |
+| 레이아웃 고르기 | [레이아웃](/wiki/layouts/), [Simple 레이아웃](/wiki/simple-layout/) |
 | 각 창 익히기 | [채널 랙](/wiki/channel-rack/), [피아노 롤](/wiki/piano-roll/), [플레이리스트](/wiki/playlist/), [믹서](/wiki/mixer/), [브라우저](/wiki/browser/) |
 | 다른 프로그램의 프로젝트 열기 | [FL Studio에서 넘어오기](/wiki/coming-from-fl-studio/), [Ableton Live에서 넘어오기](/wiki/coming-from-ableton/) |
 | VST, CLAP, LV2, AU 플러그인 쓰기 | [플러그인](/wiki/plugins/) |
@@ -66,3 +67,5 @@ LYNX.exe --showcase out.lynx
 - [창 둘러보기](/wiki/tour/)
 - [첫 곡 만들기](/wiki/first-song/)
 - [다운로드](/download/)
+- [데모 곡과 내장 콘텐츠](/wiki/demo-content/)
+- [성능 팁](/wiki/performance-tips/)

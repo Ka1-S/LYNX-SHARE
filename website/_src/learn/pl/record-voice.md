@@ -1,10 +1,12 @@
 ---
-source: e954a3440f
+source: 3d9fec6199
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Zanim zaczniesz
 
 - Podłącz mikrofon lub zestaw słuchawkowy i wybierz go w `Opcje › Ustawienia audio...` jako urządzenie wejściowe.
 - Załóż słuchawki, żeby mikrofon nie łapał odtwarzania.
+- Najpierw nastrój. Kliknij `Stroik` na górnym pasku i zaśpiewaj jeden dźwięk albo zagraj jedną strunę. Wskazówka pokazuje, jak daleko jesteś od dźwięku, i robi się zielona, gdy mieścisz się w 3 centach. Przeciągnij liczbę odniesienia, by zmienić ją z 440 Hz, i kliknij ją dwukrotnie, by wrócić.
 
 ## Dodaj ścieżkę Voice
 

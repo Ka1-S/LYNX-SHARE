@@ -1,5 +1,6 @@
 ---
-source: cbd205f138
+source: 6b8eb94a84
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![设置中的 MIDI 页面：输入设备、带主同步的输出设备，以及外部同步](/assets/img/wiki/settings-midi.webp)
 
@@ -74,7 +75,7 @@ MIDI 页面在 `关联（此工程，然后全局）` 下列出这些关联。`�
 
 | 配置文件 | 映射的内容 |
 |---|---|
-| `Mackie Control Universal` | 推子对应插入轨的音量和 Master。V-Pot 对应声像、所选通道插件的参数或通道机架的音量。每条通道带有录音待命、独奏、静音和选择，另有推子组切换、播放、停止、录制、倒带、快进、Pattern 或 Song 模式、节拍器、撤销和滚轮。显示屏显示名称和数值 |
+| `Mackie Control Universal` | 推子对应插入轨的音量和 Master。V-Pot 对应声像、所选通道插件的参数或通道机架的音量。每条通道带有录音待命、独奏、静音和选择，另有推子组切换、播放、停止、录制、倒带、快进、样式或歌曲模式、节拍器、撤销和滚轮。显示屏显示名称和数值 |
 | `Mackie Control Extender (XT)` | 对另外 8 条通道带做同样的事。这些设备共用一个组，顺序按 `输入设备` 列表的顺序 |
 | `Novation Launchkey MK3 (DAW mode)` | 旋钮对应声像、音量或插件参数，推子对应音量，推子按钮选择一个插入轨。有切换组、播放、停止、录制、循环、节拍器和撤销按钮。Session 打击垫是所选通道的 16 步。请在键盘的第二个端口上使用 |
 | `Akai APC Key 25 mk2` | 旋钮对应音量、声像或插件参数。上面两排打击垫是所选通道的 16 步，下面三排弹奏音符。Track 按钮选择一个插入轨。有停止、播放和录制。请在第二个端口上使用 |
@@ -91,7 +92,7 @@ MPE 处于初级阶段。MPE 控制器弹奏的每个音符都有自己的弯音
 
 1. 在 MIDI 页面中，打开设备上显示 `任意MIDI通道` 的框，并选择 `MPE 控制器`。
 2. 在旁边出现的框中选择成员通道，从 `通道 2` 到 `Channels 2-16`。
-3. 开始弹奏。录制方法见[录制](/wiki/recording/)。
+3. 开始弹奏。录制方法见[录音](/wiki/recording/)。
 
 - 录制的音符对每一项只保留一个值：弯音保存为微调音高，音色保存为 Mod X，最强的压力保存为 Mod Y。它不是曲线。
 - 内置乐器中，Sampler 和内置合成器会跟随这些值。
@@ -154,3 +155,7 @@ MIDI 页面上的 `输出设备` 会把走带发送给硬件和其他软件。�
 - [通道机架](/wiki/channel-rack/)
 - [设置](/wiki/settings/)
 - [快捷键](/wiki/shortcuts/)
+- [MPE：逐音符表现力](/wiki/mpe/)
+- [与硬件同步](/wiki/sync-with-hardware/)
+- [触摸与手柄](/wiki/touch-and-gamepad/)
+- [演奏硬件合成器](/wiki/hardware-synth/)

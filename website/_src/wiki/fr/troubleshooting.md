@@ -1,5 +1,6 @@
 ---
-source: e5206a071d
+source: 1bbce1aa88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Chaque titre ci-dessous est un problème. Si le vôtre n'y figure pas, signalez-le comme décrit à la fin.
 
@@ -44,6 +45,37 @@ chmod +x LYNX-*.AppImage
 ```
 
 `./install.sh` installe LYNX SHARE pour votre utilisateur sous `~/.local`, avec une entrée de menu. `./install.sh --uninstall` le supprime.
+
+### LYNX SHARE ne finit pas de démarrer
+
+Si un démarrage s'arrête avant que la fenêtre soit prête (un plantage, un blocage, ou le système a mis fin au programme), le démarrage suivant est un **démarrage sécurisé**. LYNX SHARE le fait tout seul. Vous n'avez rien à faire, et le démarrage après le démarrage sécurisé est un démarrage normal.
+
+Un démarrage sécurisé saute ce qu'un démarrage lit de la dernière session et de vos plugins :
+
+- le projet de démarrage : un projet par défaut vide s'ouvre à la place. Un fichier que vous avez donné sur la ligne de commande s'ouvre sans ses plugins tiers ;
+- la page de démarrage ;
+- la position et la taille enregistrées de la fenêtre principale, et la disposition des panneaux. Les deux fichiers sont conservés, renommés `main-window (before safe start).txt` et `workspace (before safe start).txt` dans le [dossier des réglages](/wiki/install/), et ne sont pas lus ;
+- l'analyse des plugins au démarrage, et le chargement des plugins LV2 dans le programme.
+
+Une notification nommée `Démarrage sécurisé` l'indique. Vos projets et vos autres réglages ne sont pas touchés.
+
+Si vous voulez un démarrage sécurisé exprès, par exemple pour trouver quel plugin arrête un démarrage, lancez :
+
+```
+LYNX.exe --safe-mode
+```
+
+L'option est la même sur tous les systèmes. Voir [Ligne de commande](/wiki/command-line/).
+
+### Le démarrage sécurisé ne finit pas non plus
+
+Si un démarrage sécurisé s'arrête aussi trop tôt, le suivant est un **démarrage propre**. LYNX SHARE déplace les fichiers de réglages dans un dossier nommé `Settings before the clean start <date>` à l'intérieur du dossier des réglages, et démarre comme sur un nouvel ordinateur. Rien n'est supprimé. Votre langue, la configuration terminée, l'historique des plantages, vos sauvegardes et vos projets restent où ils étaient.
+
+Le message indique que les deux derniers démarrages ne se sont pas terminés. Pour trouver le fichier responsable, recopiez les fichiers depuis le nouveau dossier un par un et démarrez LYNX SHARE après chacun. Si un démarrage propre ne fonctionne toujours pas, [signalez-le](#report-a-problem) et joignez les fichiers de plantage.
+
+### Un projet qui empêche LYNX SHARE de s'ouvrir
+
+Si c'est un seul projet qui plante, utilisez `Fichier › Ouvrir sans plugins tiers...`. Chaque plugin garde ses réglages. Voir [Plugins](/wiki/plugins/).
 
 ## Son
 
@@ -164,3 +196,5 @@ Vous pouvez aussi ouvrir un ticket sur [github.com/Ka1-S/LYNX-SHARE/issues](http
 - [Installation](/wiki/install/)
 - [FAQ](/faq/)
 - [Protection contre les plantages](/why/#crash)
+- [Conseils de performance](/wiki/performance-tips/)
+- [Soutenir le projet](/wiki/support/)

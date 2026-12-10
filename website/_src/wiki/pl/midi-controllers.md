@@ -1,5 +1,6 @@
 ---
-source: cbd205f138
+source: 6b8eb94a84
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona MIDI w ustawieniach: urządzenia wejściowe, urządzenia wyjściowe z synchronizacją master i synchronizacja zewnętrzna](/assets/img/wiki/settings-midi.webp)
 
@@ -74,7 +75,7 @@ Profil kontrolera ustawia przyciski transportu, suwaki, pokrętła, pady, lampki
 
 | Profil | Co mapuje |
 |---|---|
-| `Mackie Control Universal` | Suwaki na głośności insertów i Master. V-Pots na panoramę, parametry pluginu zaznaczonego kanału lub głośności w Channel Rack. Arm, solo, mute i select na pasek, banki suwaków, play, stop, record, przewijanie wstecz i w przód, tryb Pattern lub Song, metronom, cofnij i jog wheel. Wyświetlacz pokazuje nazwy i wartości |
+| `Mackie Control Universal` | Suwaki na głośności insertów i Master. V-Pots na panoramę, parametry pluginu zaznaczonego kanału lub głośności w Channel Racku. Arm, solo, mute i select na pasek, banki suwaków, play, stop, record, przewijanie wstecz i w przód, tryb Pattern lub Song, metronom, cofnij i jog wheel. Wyświetlacz pokazuje nazwy i wartości |
 | `Mackie Control Extender (XT)` | To samo dla 8 kolejnych pasków. Urządzenia dzielą jeden bank, w kolejności listy `Urządzenia wejściowe` |
 | `Novation Launchkey MK3 (DAW mode)` | Pokrętła na panoramę, głośność lub parametry pluginu, suwaki na głośność, przyciski suwaków wybierają insert. Przyciski banku, play, stop, record, loop, metronomu i cofnij. Pady Session to 16 kroków zaznaczonego kanału. Użyj go na drugim porcie klawiatury |
 | `Akai APC Key 25 mk2` | Gałki na głośność, panoramę lub parametry pluginu. Dwa górne rzędy padów to 16 kroków zaznaczonego kanału, a trzy poniżej grają nuty. Przyciski ścieżek wybierają insert. Stop, play i record. Użyj go na drugim porcie |
@@ -154,3 +155,7 @@ W [układzie Clip-launch](/wiki/layouts/) klipy, sceny i przyciski można mapowa
 - [Channel Rack](/wiki/channel-rack/)
 - [Ustawienia](/wiki/settings/)
 - [Skróty](/wiki/shortcuts/)
+- [MPE: ekspresja dla każdej nuty](/wiki/mpe/)
+- [Synchronizacja ze sprzętem](/wiki/sync-with-hardware/)
+- [Dotyk i gamepad](/wiki/touch-and-gamepad/)
+- [Graj na sprzętowym syntezatorze](/wiki/hardware-synth/)

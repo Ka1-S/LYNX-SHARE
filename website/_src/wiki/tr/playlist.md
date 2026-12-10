@@ -1,5 +1,6 @@
 ---
-source: e07aed1797
+source: 27f9c5cb3c
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![İzlerde kliplerle Playlist](/assets/img/playlist.webp)
 
@@ -60,9 +61,9 @@ Playlist'in menüsünde bir `Düzen` ve bir `Seç` alt menüsü vardır. `Düzen
 
 Bir izin başlığında tıklamak seçer, `Ctrl`+tık ekler veya çıkarır, `Shift`+tık bir aralık seçer ve sağ tık iz menüsünü açar. `Shift`+tekerlek izi yukarı veya aşağı taşır. İzin ışığı onu susturur (tık) ya da solo yapar (`Ctrl`+tık veya sağ tık). Birini yeniden boyutlandırmak için iki iz arasındaki ayırıcıyı sürükleyin, hepsini yeniden boyutlandırmak için `Shift`+sürükleyin.
 
-Bir iz başlığında düz bir sürükleme izi grubuyla birlikte yukarı veya aşağı taşır; sağa veya sola sürüklenince bir gruba girer ya da gruptan çıkar. Bu, Ayarlar › LYNX extras içindeki `Parça başlığını sürüklemek parçayı taşır (LYNX)` seçeneğidir ve varsayılan olarak açıktır. FL Studio bu sürüklemede hiçbir şey yapmaz; ekstra kapalıyken bir izi yalnızca `Alt`+sürükleme taşır. `Alt+Up` ve `Alt+Down` seçili izleri taşır.
+Bir iz başlığında düz bir sürükleme izi grubuyla birlikte yukarı veya aşağı taşır; sağa veya sola sürüklenince bir gruba girer ya da gruptan çıkar. Bu, Settings › LYNX extras içindeki `Parça başlığını sürüklemek parçayı taşır (LYNX)` seçeneğidir ve varsayılan olarak açıktır. FL Studio bu sürüklemede hiçbir şey yapmaz; ekstra kapalıyken bir izi yalnızca `Alt`+sürükleme taşır. `Alt+Up` ve `Alt+Down` seçili izleri taşır.
 
-`Playlist parçalarını mikser kanallarına bağla` açıkken bir izin susturması ile mikser parçasının anahtarı birlikte çalışır: birini susturmak diğerini de susturur, böylece ikisi her zaman aynı durumu gösterir.
+`Playlist parçalarını mikser kanallarına bağla` açıkken bir izin susturması ile mixer izinin anahtarı birlikte çalışır: birini susturmak diğerini de susturur, böylece ikisi her zaman aynı durumu gösterir.
 
 Playlist menüsündeki `Görünüm`, iz başlıklarının ne göstereceğini seçer: `Ses parçalarında denetimleri göster`, `Ses parçalarında seviyeleri göster` ve `Enstrüman parçalarında seviyeleri göster`.
 
@@ -82,6 +83,19 @@ Playlist menüsünde `Pattern blokları (geçerli proje)` açıkken izlerin alt�
 - `Alt+T` bir işaretçi ekler. Ona atlamak için işaretçiye tıklayın.
 - `Ctrl`+tekerlek zoom yapar, `Alt`+tekerlek iz yüksekliğini değiştirir.
 - Cetvelin üstündeki şerit tüm şarkıyı gösterir. Kaydırmak için onu, zoom yapmak için penceresinin kenarlarını sürükleyin. Orada düz bir tık hiçbir şey yapmaz; böylece cetvel için yapılan bir tık görünümü kaydıramaz.
+
+### Ses kliplerindeki dosya işaretçileri
+
+Bir WAV dosyası, başka bir programın içine koyduğu işaretçiler taşıyabilir: cue noktaları, adlandırılmış bölgeler, bir döngü ve tempo bilgisi gibi. Dosya bir `.wav` ise LYNX SHARE bunları okur:
+
+- **Cue noktaları**, ses klibinin üstünde küçük bayraklar olarak ve klip boyunca ince bir çizgiyle görünür: işaretçi için turuncu, bir bölgenin başlangıcı için mavi ve bitişi için daha koyu mavi. Adları dosyadan gelir. Bir bayrağın üzerine gelin, ipucu çubuğu adını söyler.
+- **Bölgeler**, uzunluğu olan cue noktalarıdır. Klibe sağ tıklayın ve `Bölge › Bölge seç` yolunu açın: listede `Tam` ve her cue noktası adıyla bulunur; birini seçmek klibin o bölümünü seçer.
+- Klibin menüsündeki `Dosya işaretçilerini Playlist'e kopyala`, dosyanın işaretçilerini Playlist'in kendi işaretçilerine ekler (`Alt+T` elle bir tane ekler).
+- Dosyanın **döngüsü** (`smpl` chunk'ındaki ilk döngü) sample'ın döngüsü olur. **Tempo** bilgisi (`acid` vuruşları) ve FL'nin dilim sayısı da okunur.
+
+Bir WAV export ettiğinizde, export penceresindeki `Tempo bilgisi`, `Döngü işaretleri` ve `Çalma listesi işaretleri` kutuları bunları dosyaya geri yazar: Playlist işaretçileri adlarıyla birlikte cue noktaları olarak, döngü ve tempo. Bkz. [Dışa aktarma](/wiki/exporting/).
+
+Okunmayanlar: diğer dosya türlerindeki (AIFF, FLAC, MP3 vb.) işaretçiler, adı `.wav` ile bitmeyen WAV dosyalarındaki işaretçiler, 64 bit WAV (RF64) dosyalarındaki işaretçiler ve broadcast time reference ile `iXML` verileri. Bu tür dosyalar çalar, ama işaretçileri olmadan.
 
 ## Otomasyon
 
@@ -105,7 +119,7 @@ Araç çubuğundaki aranjman kutusu aranjmanlar arasında geçiş yapar. Bir pro
 | Ripple düzenleme | `Shift+S` | Ripple düzenlemeyi açar veya kapatır |
 | Sessiz, sesli | `Alt+M` / `Shift+Alt+M` | Seçili klipleri susturur veya seslerini açar |
 | Klipleri kaydır | `Shift+Left` / `Shift+Right` | Seçili klipleri bir snap adımı kaydırır |
-| Başka bir iz'e kaydır | `Shift+Up` / `Shift+Down` | Seçili klipleri bir iz kaydırır |
+| Başka bir ize kaydır | `Shift+Up` / `Shift+Down` | Seçili klipleri bir iz kaydırır |
 | Klipleri it | `Alt+Left` / `Alt+Right` | Seçili klipleri snap olmadan bir ekran pikseli kaydırır |
 | İzleri taşı | `Alt+Up` / `Alt+Down` | Seçili izleri yukarı veya aşağı taşır |
 | Dilimle | `Ins` | Farenin altındaki klibi en yakın grid çizgisinde dilimler |
@@ -122,7 +136,7 @@ Araç çubuğundaki aranjman kutusu aranjmanlar arasında geçiş yapar. Bir pro
 ## Bilmekte fayda var
 
 - Playlist yalnızca Song modunda duyulur. Pattern modunda `Space`, izlerde ne olursa olsun geçerli pattern'i çalar.
-- `Görünüm › Yerleşim stili › Klip başlatma iş akışı`, Playlist'in yanına bir klip ve sahne ızgarası ekler. İsteğe bağlıdır. Bkz. [Yerleşimler](/wiki/layouts/).
+- `Görünüm › Yerleşim stili › Klip başlatma iş akışı`, Playlist'in yanına bir klip ve sahne gridi ekler. İsteğe bağlıdır. Bkz. [Yerleşimler](/wiki/layouts/).
 - Tek bir kontrolde üst üste binen birkaç otomasyon klibi varsa hangisinin çalacağı seçimi FL Studio'dan farklı olabilir (0.1.25 sürüm notları).
 - FL Studio'daki gibi bir pattern aynı anda tek bir klipten çalar. Aynı pattern'in sonraki bir klibi, herhangi bir izde başladığında, önceki klip oradan sonra yeni nota başlatmaz. Farklı pattern'lerin klipleri birlikte çalar. Bu, yeni projelerde ve FL Studio projelerinde geçerlidir. 0.1.27'den önce kaydedilmiş bir .lynx projesi her klibi tam olarak çalmaya devam eder.
 - Bağlı bir MIDI kontrolcüsüyle taşınan tempo ses kliplerini yeniden boyutlandırmaz.
@@ -135,3 +149,4 @@ Araç çubuğundaki aranjman kutusu aranjmanlar arasında geçiş yapar. Bir pro
 - [Kayıt](/wiki/recording/)
 - [Dışa aktarma](/wiki/exporting/)
 - [Yerleşimler](/wiki/layouts/)
+- [Stretch ve warp modları](/wiki/stretch-and-warp-modes/)

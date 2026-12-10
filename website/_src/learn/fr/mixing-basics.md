@@ -1,5 +1,6 @@
 ---
-source: 13e2294374
+source: 75df0b4d2b
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Le Mixer
 
@@ -14,6 +15,10 @@ source: 13e2294374
 
 1. Faites glisser un fader pour régler le niveau de la piste. Réglez d'abord les niveaux, avant tout effet.
 2. Le bouton au-dessus du fader place la piste à gauche ou à droite.
+
+Quand vous placez un son dans le panoramique, son niveau change aussi un peu. Dans LYNX SHARE, comme dans FL Studio, une piste placée au centre joue à son niveau normal (0 dB). Plus vous tournez le bouton, plus le côté vers lequel vous tournez devient fort, jusqu'à 3 dB de plus tout au bord, tandis que l'autre côté s'efface jusqu'au silence. Un son placé complètement à gauche ou à droite est donc un peu plus fort que le même son au centre. Gardez-le en tête quand vous réglez les niveaux, et vérifiez de nouveau l'équilibre après avoir placé quelque chose très loin sur le côté.
+
+C'est la loi de panoramique `Circulaire` de FL Studio. Les projets peuvent utiliser à la place la loi `Triangulaire`, où le côté le plus fort ne reçoit jamais de gain. Le choix se trouve dans `Options › Réglages du projet (tempo, signature rythmique)...`, sous `Loi de panoramique`. Un projet venu de FL Studio apporte son propre réglage.
 
 ## Muet, solo et le vumètre
 

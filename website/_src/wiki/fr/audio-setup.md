@@ -1,5 +1,6 @@
 ---
-source: 3801d5daff
+source: 9385f9d67f
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page Audio de la fenêtre Réglages, sans périphérique de sortie choisi pour l'instant](/assets/img/wiki/settings-audio.webp)
 
@@ -19,18 +20,20 @@ La liste `Pilote` montre les types de pilotes de votre système.
 
 | Système | Pilote | Ce qu'il fait |
 |---|---|---|
-| Windows | Windows Audio (partagé) | Les autres programmes gardent leur son. Windows mixe tous les programmes par pas fixes, donc le tampon ne peut pas descendre sous ce pas |
-| Windows | Windows Audio (partagé, période basse latence) | Partagé, mais demande à Windows une période de mixage plus courte. Seuls certains pilotes le gèrent |
-| Windows | Windows Audio (exclusif, latence minimale) | LYNX SHARE utilise seul le périphérique. Les autres programmes sont muets pendant la lecture |
-| Windows | DirectSound (ancien) | Ancien chemin audio de Windows, à forte latence. Pour quand les autres échouent |
+| Windows | Windows Audio (shared) | Les autres programmes gardent leur son. Windows mixe tous les programmes par pas fixes, donc le tampon ne peut pas descendre sous ce pas |
+| Windows | Windows Audio (shared, low-latency period) | Partagé, mais demande à Windows une période de mixage plus courte. Seuls certains pilotes le gèrent |
+| Windows | Windows Audio (exclusive, lowest latency) | LYNX SHARE utilise seul le périphérique. Les autres programmes sont muets pendant la lecture |
+| Windows | DirectSound (legacy) | Ancien chemin audio de Windows, à forte latence. Pour quand les autres échouent |
 | Windows | ASIO | Pilotes à faible latence. Le pilote ASIO d'un fabricant fonctionne avec son propre périphérique |
-| Windows | LYNX ASIO (intégré) | Le pilote ASIO propre à LYNX SHARE, pour n'importe quel périphérique, en lecture comme en enregistrement. `Réglages du pilote...` choisit le mode partagé ou exclusif et les périphériques |
+| Windows | LYNX ASIO (built in) | Le pilote ASIO propre à LYNX SHARE, pour n'importe quel périphérique, en lecture comme en enregistrement. `Réglages du pilote...` choisit le mode partagé ou exclusif et les périphériques |
 | macOS | Core Audio | L'audio du système, partagé avec les autres programmes |
-| Linux | PipeWire (natif) | LYNX SHARE parle directement à PipeWire. `System default` suit la sortie choisie dans les réglages sonores du système |
+| Linux | PipeWire (native) | LYNX SHARE parle directement à PipeWire. `System default` suit la sortie choisie dans les réglages sonores du système |
 | Linux | JACK / PipeWire | Pour un serveur JACK en cours d'exécution, ou PipeWire avec `pipewire-jack` |
 | Linux | ALSA | Parle à la carte son. `default` ou `pipewire` partagent le périphérique, un périphérique `hw:` réserve la carte à LYNX SHARE seul |
 
 Sous Linux, le premier démarrage ouvre le premier de PipeWire, JACK et ALSA qui a des périphériques. Un choix enregistré est conservé.
+
+`JACK / PipeWire` demande un serveur JACK en cours d'exécution (jackd ou jackdbus), ou PipeWire avec `pipewire-jack`. Choisissez `ALSA` et un périphérique `hw:` pour la latence la plus basse, directement vers la carte son. Le guide Linux, [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md), donne les détails : la configuration de la priorité temps réel, la note sur Flatpak (il n'a pas de client JACK autonome) et la façon dont LYNX SHARE apparaît dans les outils de PipeWire.
 
 ## Les réglages de la page
 
@@ -51,6 +54,29 @@ Sous Linux, le premier démarrage ouvre le premier de PipeWire, JACK et ALSA qui
 | `Jouer les notes tronquées au transport` | Joue les notes qui traversent la position de départ |
 | `Réinitialiser les plugins au transport` | Vide la queue des effets quand la lecture démarre ou saute |
 
+## Render ahead
+
+`Rendu anticipé (moins de CPU avec de petits tampons)` est activé par défaut. Il se trouve dans la section `CPU` de la page Audio, avec `Désactivation intelligente` et les options multithread. C'est un extra de LYNX SHARE, pas un réglage de FL Studio.
+
+Un petit tampon est bon pour jouer, mais il laisse très peu de temps à l'ordinateur pour chaque morceau de son. Un projet lourd peut alors craquer, même si sa charge moyenne est faible. Render ahead donne plus de marge aux parties lentes.
+
+Quand il est activé, les parties du projet que personne ne joue en direct sont rendues un peu plus tôt, sur un autre thread, et placées dans une file d'attente. Le callback audio, le code que le périphérique son appelle, n'a alors qu'à jouer la partie en direct et à mixer ce qui est prêt. Le son est identique bit pour bit à celui sans lui. Seul le moment où le travail est fait change.
+
+Certaines choses restent toujours en temps réel, pour que vous les entendiez tout de suite :
+
+- les inserts avec une entrée audio, une sortie matérielle ou un insert matériel, et les inserts qui enregistrent
+- les canaux que vous jouez : les canaux sélectionnés, les notes d'un clavier MIDI, tout ce que vous venez de jouer
+- le Master et tout ce que les parties en direct alimentent, comme les envois
+- le métronome et les fenêtres de plugins qui affichent des vumètres en direct
+
+Pour le reste, une modification faite pendant la lecture s'entend avec un peu de retard : un mouvement de bouton, un mouvement de fader, une note que vous éditez dans un pattern, ou la fenêtre propre d'un plugin. Au plus environ 25 ms. Tant que vous continuez de tourner un bouton, le retard se réduit à environ un tampon, et il remonte un quart de seconde après que vous vous arrêtez.
+
+S'arrêter ou sauter dans le morceau jette ce qui avait été rendu en avance. Les exports hors ligne n'utilisent jamais render ahead.
+
+Désactivez-le si vous avez besoin d'entendre une modification à l'instant même avec un grand tampon, ou si vous voulez tester quelque chose par rapport au chemin temps réel simple. Si votre projet tourne déjà bien à votre taille de tampon, vous ne verrez pas de différence.
+
+Il n'y a pas encore d'indicateur à l'écran qui montre quand render ahead travaille.
+
 ## Quand il n'y a pas de son
 
 - Regardez d'abord `État`. Si aucun périphérique n'est ouvert, choisissez un périphérique de sortie.
@@ -59,7 +85,30 @@ Sous Linux, le premier démarrage ouvre le premier de PipeWire, JACK et ALSA qui
 - En mode Pattern, seul le pattern actuel est lu. S'il est vide, vous n'entendez rien. Appuyez sur `L` pour le mode Song.
 - Sous Linux, si le son craque, `État` indique si le thread audio a obtenu la priorité temps réel. La page [Dépannage](/wiki/troubleshooting/) donne le correctif.
 
-## Bon à savoir
+## Si le périphérique audio s'arrête
+
+Une interface audio peut disparaître en pleine session : un câble USB se débranche, un pilote redémarre ou le système retire le périphérique. LYNX SHARE surveille cela et ne vous laisse pas deviner.
+
+Voici ce qui se passe :
+
+1. LYNX SHARE affiche un avis, `The audio device {name} stopped`, avec le nom du périphérique.
+2. Si vous enregistriez, l'enregistrement s'arrête et la prise est conservée. L'avis le dit : `Recording stopped and the take is kept.` Ce qui était arrivé dans le fichier avant la disparition du périphérique se trouve dans la prise.
+3. Le système peut entre-temps basculer sur sa sortie par défaut. LYNX SHARE ne le prend pas pour votre choix.
+4. Quand le périphérique est de nouveau listé, LYNX SHARE le rouvre avec le pilote, la fréquence d'échantillonnage et la taille de tampon qu'il avait. Il essaie environ toutes les 2 secondes et abandonne après environ 20 secondes. Un second avis indique `{name} is back: LYNX SHARE uses it again`.
+
+Si vous choisissez vous-même un autre périphérique dans `Options › Réglages audio...` pendant que le premier est absent, ce choix reste. LYNX SHARE ne revient pas en arrière tout seul.
+
+S'il ne se rouvre pas tout seul :
+
+- Vérifiez que le périphérique apparaît dans `Périphérique de sortie`. Choisissez-le de nouveau et cliquez sur `Jouer un son de test`.
+- Essayez le câble et un autre port USB, puis `Actualiser la liste des périphériques` sur la page MIDI pour le matériel MIDI.
+- Avec un pilote qui a besoin d'un redémarrage (après une mise à jour, par exemple), choisissez de nouveau le périphérique après avoir redémarré le pilote ou l'ordinateur.
+
+Les périphériques MIDI suivent la même idée. Un clavier que vous branchez plus tard apparaît dans la liste `Périphériques d'entrée` sans redémarrage.
+
+Si LYNX SHARE se termine pendant l'ouverture d'un périphérique, par exemple parce que le pilote se bloque, le démarrage suivant le signale après le message sur la fin inattendue : `It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.` Choisissez de nouveau le périphérique dans `Options › Réglages audio...` quand son pilote fonctionne. [Dépannage](/wiki/troubleshooting/) en dit plus.
+
+## À savoir
 
 - ASIO n'existe que sous Windows.
 - Avec `Windows Audio (partagé)`, le plus petit tampon est le pas de mixage du système. La note sous la liste `Pilote` donne la valeur pour votre périphérique. Pour une latence plus basse, utilisez le mode exclusif ou un pilote ASIO.
@@ -74,3 +123,5 @@ Sous Linux, le premier démarrage ouvre le premier de PipeWire, JACK et ALSA qui
 - [Enregistrement](/wiki/recording/)
 - [Contrôleurs MIDI](/wiki/midi-controllers/)
 - [Dépannage](/wiki/troubleshooting/)
+- [Conseils de performance](/wiki/performance-tips/)
+- [Envoyer vers du matériel externe](/wiki/hardware-outputs/)

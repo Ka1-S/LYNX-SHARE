@@ -1,5 +1,6 @@
 ---
-source: a069aa377c
+source: 3081c60d56
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Das Piano Roll](/assets/img/pianoroll.webp)
 
@@ -42,7 +43,7 @@ Jedes Werkzeug hat eine Buchstabentaste. Die Buchstaben funktionieren, solange d
 - Doppelklicke eine Note, um ihre Eigenschaften zu öffnen.
 - `Alt`+Mausrad über einer Note ändert ihre Velocity.
 - `Ctrl`+Ziehen wählt aus. `Ctrl`+Klick wählt eine Note allein aus, und `Ctrl+Shift`+Klick fügt sie zur Auswahl hinzu oder nimmt sie heraus, wie in FL Studio 2026.
-- Mit `Shift wählt auch mit dem Zeichenwerkzeug aus und fügt nur hinzu (LYNX)` im Ansicht-Menü (standardmäßig aus) zeichnet `Shift`+Ziehen mit dem Stift einen Auswahlrahmen, und `Shift`+Klick wählt eine Note aus.
+- Mit `Shift wählt auch mit dem Zeichenwerkzeug aus und fügt nur hinzu (LYNX)` im View-Menü (standardmäßig aus) zeichnet `Shift`+Ziehen mit dem Stift einen Auswahlrahmen, und `Shift`+Klick wählt eine Note aus.
 - Halte beim Ziehen `Alt`, um das Raster zu ignorieren. `Backspace` schaltet das Raster aus und ein.
 - Sind mehrere Noten gewählt, dehnt oder staucht der Stretch-Griff sie in der Zeit.
 
@@ -67,23 +68,47 @@ Klicke auf das Lineal, um die Position zu setzen. `Ctrl`+Ziehen, Ziehen mit rech
 | Folgen | Die Ansicht scrollt mit dem Abspielcursor, während das Pattern spielt. |
 | Spurfeld | Wählt, was die untere Spur bearbeitet: Velocity, Pan, Fine pitch, Release, Mod X, Mod Y, Chance oder Velocity range. |
 
+## Step Edit: Noten einzeln eingeben
+
+Mit Step Edit schreibst du eine Linie Note für Note von einem MIDI-Keyboard, ohne Druck auf dein Timing. Das eignet sich gut für Basslinien und Akkorde.
+
+1. Wähle einen Kanal und das Pattern, in das du schreiben willst.
+2. Schalte `Schritteingabe` ein, mit `Ctrl+E`, dem Button der Werkzeugleiste oder dem Rechtsklickmenü des Aufnahme-Buttons. Der Transport muss gestoppt sein.
+3. Spiele eine Taste. Die Note wird an der Position geschrieben, einen Step lang.
+4. Lass die Taste los. Die Position rückt um einen Step weiter, und der Abspielcursor im Piano Roll zeigt, wohin die nächste Note kommt.
+
+Für einen Akkord halte die Tasten zusammen gedrückt. Alle landen auf demselben Step, und die Position rückt weiter, sobald jede Taste losgelassen ist.
+
+Spielst du dieselbe Taste auf demselben Step noch einmal, ersetzt sie die Note, eine falsche Note ist also leicht korrigiert. Während der Song spielt, tritt Step Edit beiseite, und die normale Aufnahme übernimmt.
+
+### Wie lang ist ein Step?
+
+Ein Step ist das Haupt-Raster der Werkzeugleiste, wie in FL Studio. Wähle `1/16`, dann ist jede Note eine Sechzehntel lang, und die Position rückt jeweils eine Sechzehntel weiter. Hat das Haupt-Raster keine eigene Größe (zum Beispiel keines), gilt stattdessen das Raster des Piano Roll.
+
+### Was es noch nicht gibt
+
+- Du kannst keine Pause eingeben. Die Numpad-Tasten von FL Studio, die einen Step überspringen oder einen zurückgehen, gibt es in LYNX SHARE noch nicht. Für eine Lücke schalte Step Edit aus, klicke aufs Lineal, um die Position zu verschieben, und schalte es wieder ein.
+- Es gibt keine Tasten für Notenlänge oder Bindebögen. Ändere die Länge einer Note danach im Piano Roll.
+
+Siehe auch [Noten aufnehmen](/wiki/recording/#recording-notes).
+
 ## Chance und Velocity-Bereich
 
 Jede Note hat eine Chance und einen Velocity-Bereich. Die Chance gibt an, wie wahrscheinlich die Note bei jedem Durchlauf spielt. Der Velocity-Bereich lässt ihre Velocity zwischen der Velocity der Note und dieser Velocity plus dem Bereich schwanken. Wähle `Wahrscheinlichkeit` oder `Velocity-Bereich (LYNX)` im Spurfeld, um sie zu bearbeiten. `Tools › Wahrscheinlichkeit (LYNX)` im Menü des Piano Roll gruppiert die gewählten Noten so, dass entweder alle oder nur eine von ihnen spielt, und hat `Wahrscheinlichkeit und Velocity-Bereich zurücksetzen`.
 
 ## Notenwerkzeuge
 
-Das Menü `Tools` der Piano Roll öffnet die Notenwerkzeuge von FL Studio als Dialoge. Sie wirken auf die gewählten Noten oder, wenn keine gewählt ist, auf alle Noten. Einige davon:
+Das Menü `Tools` des Piano Roll öffnet die Notenwerkzeuge von FL Studio als Dialoge. Sie wirken auf die gewählten Noten oder, wenn keine gewählt ist, auf alle Noten. Einige davon:
 
 | Werkzeug | Taste | Was es tut |
 |---|---|---|
-| Begrenzen | `Alt+K` | Verschiebt Noten oktavweise in einen Tastenbereich und begrenzt sie dann. Unter `Tonart- / Skalenbeschränkung` hält es Noten auf einer Grundtaste und einem der Akkorde oder Skalen von FL Studio, mit `Raster` auf `Darüber`, `Darunter` oder `Abwechselnd`. `Nach oben / unten umbrechen` und `Transponieren` legen fest, wohin Noten außerhalb des Bereichs gehen |
-| Spiegeln | `Alt+Y` | `Horizontal spiegeln` spiegelt die Noten in der Zeit. Mit `Startzeiten beibehalten`, anfangs an, werden die Startzeiten gespiegelt, und die Noten behalten ihre Längen. `Vertikal spiegeln` spiegelt die Tasten um die Mitte ihres Bereichs |
-| Zufällig | `Alt+R` | Zufällige Änderungen an Velocity, Pan, Feintonhöhe, Timing und Länge sowie an Mod X, Mod Y und Release |
-| Werte skalieren | `Alt+X` | Skaliert einen Notenwert vom Anfang bis zum Ende der Auswahl, mit `Versatz`, `Mitte` (der Wert, um den skaliert wird) und `Spannung` |
+| Limit | `Alt+K` | Verschiebt Noten oktavweise in einen Tastenbereich und begrenzt sie dann. Unter `Tonart- / Skalenbeschränkung` hält es Noten auf einer Grundtaste und einem der Akkorde oder Skalen von FL Studio, mit `Raster` auf `Darüber`, `Darunter` oder `Abwechselnd`. `Nach oben / unten umbrechen` und `Transponieren` legen fest, wohin Noten außerhalb des Bereichs gehen |
+| Flip | `Alt+Y` | `Horizontal spiegeln` spiegelt die Noten in der Zeit. Mit `Startzeiten beibehalten`, anfangs an, werden die Startzeiten gespiegelt, und die Noten behalten ihre Längen. `Vertikal spiegeln` spiegelt die Tasten um die Mitte ihres Bereichs |
+| Randomize | `Alt+R` | Zufällige Änderungen an Velocity, Pan, Feintonhöhe, Timing und Länge sowie an Mod X, Mod Y und Release |
+| Scale levels | `Alt+X` | Skaliert einen Notenwert vom Anfang bis zum Ende der Auswahl, mit `Versatz`, `Mitte` (der Wert, um den skaliert wird) und `Spannung` |
 | LFO | `Alt+O` | Schreibt eine LFO-Form in einen Notenwert. Klicke mit rechts auf einen `Periode`-Slider für eine Liste von 1 Step bis 512 Steps |
 
-![Der Chopper der Pianorolle: ein Chop-Muster, Time mul und die Werte, die er den neuen Noten gibt](/assets/img/wiki/chopper.webp)
+![Der Chopper des Piano Roll: ein Chop-Muster, Time mul und die Werte, die er den neuen Noten gibt](/assets/img/wiki/chopper.webp)
 
 ## MIDI-Tools und Skripte
 
@@ -103,7 +128,7 @@ Die Spalte `Skripte` im Menü `Tools` listet Piano-Roll-Skripte auf: die eigenen
 | Transponieren | `Shift+Up` / `Shift+Down` | Verschiebt die Auswahl um einen Halbton |
 | Oktave transponieren | `Ctrl+Up` / `Ctrl+Down` | Verschiebt die Auswahl um eine Oktave |
 | Verschieben | `Shift+Left` / `Shift+Right` | Verschiebt die Auswahl um einen Rasterschritt |
-| Scrollen | `Up` / `Down` / `Left` / `Right` | Scrollt die Ansicht. Mit dem LYNX-Extra `Pfeiltasten verschieben die Auswahl ohne Umschalt (LYNX)` und im Clip-launch- und Simple-Layout verschieben sie die Auswahl |
+| Scrollen | `Up` / `Down` / `Left` / `Right` | Scrollt die Ansicht. Mit dem LYNX-Extra `Pfeiltasten verschieben die Auswahl ohne Umschalt (LYNX)` und im Clip-Launch- und Simple-Layout verschieben sie die Auswahl |
 | Schnell quantisieren | `Ctrl+Q` (`⌥⌘Q` unter macOS) | Quantisiert Anfänge und Längen |
 | Starts quantisieren | `Shift+Q` | Quantisiert nur die Anfänge |
 | Zerhacken | `Ctrl+U` | Zerhackt die Noten am Raster |
@@ -114,7 +139,7 @@ Die Spalte `Skripte` im Menü `Tools` listet Piano-Roll-Skripte auf: die eigenen
 | MIDI exportieren | `Ctrl+Shift+M` | Exportiert das Pattern als MIDI-Datei |
 | Zoom | `PageUp` / `PageDown` | Zoomt hinein oder heraus |
 
-Die Notenwerkzeuge (Arpeggieren, Strum, Spiegeln, Zufällig, Quantisieren, Zerhacken und andere) öffnen Dialoge. Ihre Tasten stehen auf der Seite [Tastenkürzel](/wiki/shortcuts/).
+Die Notenwerkzeuge (Arpeggiate, Strum, Flip, Randomize, Quantize, Chop und andere) öffnen Dialoge. Ihre Tasten stehen auf der Seite [Tastenkürzel](/wiki/shortcuts/).
 
 ## Gut zu wissen
 

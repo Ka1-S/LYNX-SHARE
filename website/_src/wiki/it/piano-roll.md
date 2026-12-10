@@ -1,15 +1,16 @@
 ---
-source: a069aa377c
+source: 3081c60d56
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-![Il Piano Roll](/assets/img/pianoroll.webp)
+![Il Piano roll](/assets/img/pianoroll.webp)
 
-Il Piano Roll mostra le note di un canale nel pattern corrente, con una tastiera a sinistra e una corsia per i valori delle singole note in basso. Premi `F7` per mostrarlo o nasconderlo, oppure scegli `Piano Roll` nel menu di un canale nel [Channel Rack](/wiki/channel-rack/).
+Il Piano roll mostra le note di un canale nel pattern corrente, con una tastiera a sinistra e una corsia per i valori delle singole note in basso. Premi `F7` per mostrarlo o nasconderlo, oppure scegli `Piano Roll` nel menu di un canale nel [Channel rack](/wiki/channel-rack/).
 
 Il riquadro del canale nella barra degli strumenti sceglie quale canale modifichi. I canali che hanno note in questo pattern sono contrassegnati. La rotellina sul riquadro scorre i canali con note, `Ctrl`+rotellina tutti.
 
 ## Scrivere qualche nota
 
-1. Nel Channel Rack, clicca con il tasto destro sul nome di un canale e scegli `Piano Roll`.
+1. Nel Channel rack, clicca con il tasto destro sul nome di un canale e scegli `Piano Roll`.
 2. Premi `P` per la Matita.
 3. Clicca nella griglia per aggiungere una nota. Tieni premuto il tasto e trascina per posizionarla.
 4. Trascina la fine della nota per allungarla o accorciarla.
@@ -18,7 +19,7 @@ Il riquadro del canale nella barra degli strumenti sceglie quale canale modifich
 
 ## Strumenti
 
-![La barra degli strumenti del Piano Roll con il riquadro del canale, gli strumenti e il riquadro dello snap](/assets/img/wiki/pianoroll-tools.webp)
+![La barra degli strumenti del Piano roll con il riquadro del canale, gli strumenti e il riquadro dello snap](/assets/img/wiki/pianoroll-tools.webp)
 
 Ogni strumento ha un tasto a lettera. Le lettere funzionano mentre il pianoforte sulla tastiera del PC (`Ctrl+T`) è disattivato.
 
@@ -42,7 +43,7 @@ Ogni strumento ha un tasto a lettera. Le lettere funzionano mentre il pianoforte
 - Fai doppio clic su una nota per aprirne le proprietà.
 - `Alt`+rotellina su una nota ne cambia la velocity.
 - `Ctrl`+trascina seleziona. `Ctrl`+clic seleziona una nota da sola, e `Ctrl+Shift`+clic la aggiunge alla selezione o la toglie, come in FL Studio 2026.
-- `Shift seleziona anche con lo strumento Disegna, e aggiunge soltanto (LYNX)` nel menu Vista (disattivato per impostazione predefinita) fa sì che `Shift`+trascina con la Matita disegni un riquadro di selezione e che `Shift`+clic selezioni una nota.
+- `Shift seleziona anche con lo strumento Disegna, e aggiunge soltanto (LYNX)` nel menu View (disattivato per impostazione predefinita) fa sì che `Shift`+trascina con la Matita disegni un riquadro di selezione e che `Shift`+clic selezioni una nota.
 - Tieni premuto `Alt` mentre trascini per ignorare lo snap. `Backspace` disattiva e attiva lo snap.
 - Con più note selezionate, la maniglia di stretch le allunga o le comprime nel tempo.
 
@@ -58,7 +59,7 @@ Clicca il righello per impostare la posizione. `Ctrl`+trascina, trascina con il 
 
 | Impostazione | Cosa fa |
 |---|---|
-| Snap | "Principale" segue lo snap della barra degli strumenti principale, oppure ne scegli uno per questa finestra. |
+| Snap | "Main" segue lo snap della barra degli strumenti principale, oppure ne scegli uno per questa finestra. |
 | Accordo | Cliccando si crea l'accordo scelto, con la nota cliccata come fondamentale. `Shift+N` torna alle note singole. La stessa lista è `Timbro accordo` nel menu del Piano roll. |
 | Scala | Evidenzia le note di una scala. Un pulsante separato aggancia alla scala scelta le note nuove e spostate, e il MIDI in ingresso. Le note spostate si muovono allora per gradi della scala, così un accordo resta nella scala, e `Shift+Up` e `Shift+Down` spostano di un grado della scala. |
 | Slide (`S`) | Le nuove note sono note slide. La nota che sta suonando scivola verso di esse (glide 808). |
@@ -66,6 +67,30 @@ Clicca il righello per impostare la posizione. `Ctrl`+trascina, trascina con il 
 | Colore nota | Le nuove note ricevono questo colore. Ce ne sono 16. |
 | Segui | La vista scorre con il cursore di riproduzione mentre il pattern suona. |
 | Riquadro della corsia | Sceglie cosa modifica la corsia in basso: Velocity, Pan, Intonazione fine, Release, Mod X, Mod Y, Chance o Velocity range. |
+
+## Step edit: inserire le note una per una
+
+Lo step edit ti permette di scrivere una linea nota per nota da una tastiera MIDI, senza pressione sul tuo timing. È ottimo per linee di basso e accordi.
+
+1. Seleziona un canale e il pattern in cui vuoi scrivere.
+2. Attiva `Inserimento a passi`, con `Ctrl+E`, il pulsante della barra degli strumenti o il menu del clic destro del pulsante di registrazione. Il trasporto deve essere fermo.
+3. Suona un tasto. La nota viene scritta nella posizione, lunga uno step.
+4. Rilascia il tasto. La posizione avanza di uno step, e il cursore di riproduzione nel Piano roll mostra dove andrà la nota successiva.
+
+Per scrivere un accordo, tieni premuti i tasti insieme. Finiscono tutti sullo stesso step, e la posizione avanza quando tutti i tasti sono stati rilasciati.
+
+Suonare lo stesso tasto di nuovo sullo stesso step sostituisce la nota, così una nota sbagliata si corregge facilmente. Mentre il brano suona, lo step edit si fa da parte e subentra la normale registrazione.
+
+### Quanto è lungo uno step?
+
+Uno step è lo snap principale della barra degli strumenti, come in FL Studio. Scegli `1/16` e ogni nota dura una sedicesima, e la posizione avanza di una sedicesima alla volta. Se lo snap principale non ha una misura propria (per esempio nessuno), si usa invece la griglia del Piano roll.
+
+### Cosa non c'è ancora
+
+- Non puoi inserire una pausa. I tasti del tastierino numerico di FL Studio che saltano uno step o tornano indietro di uno non sono ancora in LYNX SHARE. Per lasciare uno spazio, disattiva lo step edit, clicca il righello per spostare la posizione e riattivalo.
+- Non ci sono tasti per la lunghezza delle note o per le legature. Cambia la lunghezza di una nota dopo, nel Piano roll.
+
+Vedi anche [Registrare le note](/wiki/recording/#recording-notes).
 
 ## Chance e velocity range
 
@@ -79,7 +104,7 @@ Il menu `Strumenti` del Piano roll apre gli strumenti per le note di FL Studio c
 |---|---|---|
 | Limit | `Alt+K` | Sposta le note per ottave in un intervallo di tasti, poi le limita. Sotto `Restrizione di tonalità / scala` mantiene le note su una tonica e uno degli accordi o delle scale di FL Studio, con `Snap` impostato su `Sopra`, `Sotto` o `Alterna`. `Riporta in alto / in basso` e `Trasponi` impostano dove vanno le note fuori intervallo |
 | Flip | `Alt+Y` | `Capovolgi orizzontalmente` specchia le note nel tempo. Con `Mantieni i tempi di inizio`, attivo all'inizio, gli istanti di inizio vengono specchiati e le note mantengono la loro lunghezza. `Capovolgi verticalmente` specchia i tasti attorno al centro del loro intervallo |
-| Randomise | `Alt+R` | Variazioni casuali di velocity, pan, intonazione fine, timing e lunghezza, e di Mod X, Mod Y e release |
+| Randomize | `Alt+R` | Variazioni casuali di velocity, pan, intonazione fine, timing e lunghezza, e di Mod X, Mod Y e release |
 | Scale levels | `Alt+X` | Scala il livello di una nota dall'inizio alla fine della selezione, con `Offset`, `Centro` (il valore attorno a cui scala) e `Tensione` |
 | LFO | `Alt+O` | Scrive la forma di un LFO in un livello di nota. Clic destro su uno slider `Periodo` per un elenco da 1 step a 512 step |
 
@@ -103,7 +128,7 @@ La colonna `Script` del menu `Strumenti` elenca gli script del Piano roll: quell
 | Trasponi | `Shift+Up` / `Shift+Down` | Sposta la selezione di un semitono |
 | Trasponi di un'ottava | `Ctrl+Up` / `Ctrl+Down` | Sposta la selezione di un'ottava |
 | Sposta di poco | `Shift+Left` / `Shift+Right` | Sposta la selezione di un passo di griglia |
-| Scorri | `Up` / `Down` / `Left` / `Right` | Scorre la vista. Con l'extra di LYNX `Le frecce spostano la selezione senza Maiusc (LYNX)`, e nei layout Clip-launch e Simple, spostano la selezione |
+| Scorri | `Up` / `Down` / `Left` / `Right` | Scorre la vista. Con l'extra di LYNX `Le frecce spostano la selezione senza Maiusc (LYNX)`, e nei layout a lancio di clip e semplice, spostano la selezione |
 | Quantizzazione rapida | `Ctrl+Q` (`⌥⌘Q` su macOS) | Quantizza inizi e durate |
 | Quantizza gli inizi | `Shift+Q` | Quantizza solo gli inizi |
 | Spezza | `Ctrl+U` | Spezza le note sulla griglia |
@@ -114,19 +139,19 @@ La colonna `Script` del menu `Strumenti` elenca gli script del Piano roll: quell
 | Esporta MIDI | `Ctrl+Shift+M` | Esporta il pattern come file MIDI |
 | Zoom | `PageUp` / `PageDown` | Ingrandisce o riduce |
 
-Gli strumenti per le note (Arpeggia, Strum, Capovolgi, Randomizza, Quantizza, Spezza e altri) aprono finestre di dialogo. I loro tasti sono nella pagina [Scorciatoie](/wiki/shortcuts/).
+Gli strumenti per le note (Arpeggiate, Strum, Flip, Randomize, Quantize, Chop e altri) aprono finestre di dialogo. I loro tasti sono nella pagina [Scorciatoie](/wiki/shortcuts/).
 
 ## Da sapere
 
-- Il Piano Roll mostra un canale in un pattern. Cambia il pattern corrente e mostra le note di quel pattern.
+- Il Piano roll mostra un canale in un pattern. Cambia il pattern corrente e mostra le note di quel pattern.
 - Le lettere degli strumenti non fanno nulla mentre il pianoforte sulla tastiera del PC (`Ctrl+T`) è attivo.
 - Il clic destro elimina con ogni strumento, quindi non serve passare alla Gomma per una sola nota.
 - `S` qui è l'interruttore Slide. Nella Playlist la stessa lettera è lo strumento Slip.
-- Le note che non sono semplici step (altri tasti, note più lunghe, slide) fanno mostrare alla riga del canale nel Channel Rack una miniatura invece dei pulsanti step.
+- Le note che non sono semplici step (altri tasti, note più lunghe, slide) fanno mostrare alla riga del canale nel Channel rack una miniatura invece dei pulsanti step.
 
 ## Correlati
 
-- [Channel Rack](/wiki/channel-rack/)
+- [Channel rack](/wiki/channel-rack/)
 - [Playlist](/wiki/playlist/)
 - [Scorciatoie](/wiki/shortcuts/)
 - [Formati di file](/wiki/file-formats/)

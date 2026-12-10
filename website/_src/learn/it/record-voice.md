@@ -1,16 +1,18 @@
 ---
-source: e954a3440f
+source: 3d9fec6199
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Prima di iniziare
 
 - Collega un microfono o delle cuffie con microfono, e sceglilo in `Opzioni › Impostazioni audio...` come dispositivo di ingresso.
 - Indossa le cuffie, così il microfono non cattura la riproduzione.
+- Accorda prima. Clicca `Accordatore` nella barra in alto e canta una nota, oppure suona una corda. L'ago mostra quanto sei lontano dalla nota e diventa verde quando sei entro 3 cent. Trascina il numero di riferimento per cambiarlo da 440 Hz, e fai doppio clic per tornare indietro.
 
 ## Aggiungi una traccia Voce
 
-![Il selettore Nuova traccia con Voice / audio per primo](/assets/img/learn/record-voice-1.webp)
+![Il selettore New track con Voice / audio per primo](/assets/img/learn/record-voice-1.webp)
 
-1. Nel layout semplice, clicca `+ Aggiungi traccia`.
+1. Nel Layout semplice, clicca `+ Aggiungi traccia`.
 2. Clicca `Voce / audio`. Una traccia Voce compare sotto le altre, armata per registrare dal primo ingresso del tuo dispositivo audio.
 3. Il dock sotto la timeline mostra la traccia, con il meter `Livello di ingresso` a destra. Canta una nota e guardalo muoversi.
 
@@ -18,7 +20,7 @@ Il pulsante `+ Traccia voce` della scheda `Prossimo: 3 cose da provare` fa lo st
 
 ## Registra una take
 
-![La finestra di registrazione: cosa vuoi registrare?](/assets/img/learn/record-voice-2.webp)
+![La finestra Registrazione: cosa vuoi registrare?](/assets/img/learn/record-voice-2.webp)
 
 1. Premi Record nella barra degli strumenti.
 2. La prima volta, una finestra chiede cosa registrare. Scegli `Audio, nella Playlist come clip audio`. Spunta `Ricorda la mia scelta (clic destro sul pulsante di registrazione per il filtro di registrazione)` per mantenere questa scelta.

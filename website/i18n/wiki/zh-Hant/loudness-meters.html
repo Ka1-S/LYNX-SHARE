@@ -1,0 +1,15 @@
+<p>推桿電平表顯示的是某一瞬間的聲音大小。要評估整首歌，你還需要知道它隨時間聽起來有多響。LYNX SHARE 兩者都有：混音器的峰值電平表，以及遵循廣播業者和串流服務所用標準的響度表（ITU-R BS.1770-4，如同 EBU R 128）。</p>
+<h2 id="the-words">名詞說明</h2>
+<div class="tablewrap"><table><thead><tr><th>名稱</th><th>意義</th></tr></thead><tbody><tr><td>峰值（Peak）</td><td>單一取樣的最高電平。混音器電平表會顯示它，並帶有短暫保持和紅色削波燈</td></tr><tr><td>真峰值（dBTP）</td><td>聲音在取樣之間所達到的最高電平，以 4 倍過取樣求得。它可能比取樣峰值更高，而轉換器或 MP3 編碼器正是可能在這裡削波</td></tr><tr><td>LUFS</td><td>響度單位，相對於滿刻度。聲音會依耳朵聽到的方式加權，所以低音的比重較低。越高（越接近 0）越響</td></tr><tr><td>瞬時（Momentary）</td><td>最近 0.4 秒的響度</td></tr><tr><td>短期（<code>S</code>）</td><td>最近 3 秒的響度</td></tr><tr><td>整合（<code>I</code>）</td><td>自上次重設以來整首歌的響度。靜音和非常小聲的部分不計入</td></tr><tr><td>LRA</td><td>響度範圍：整首歌的響度變動多少，單位是 LU。平坦的流行母帶範圍很小，電影混音則很大</td></tr><tr><td>相關性（Correlation）</td><td>左右兩側有多一致：+1 是單聲道，0 是寬廣，低於 0 表示反相，用單聲道播放會損失聲音</td></tr></tbody></table></div>
+<h2 id="meter-the-master">測量主控</h2>
+<ol><li>開啟 <code>選項 › 混音器</code>，並開啟 <code>在 Master 旁顯示響度表（LYNX）</code>。混音器的選單中也有這個選項。</li><li>播放整首歌，並讓主控不要進入紅色區域。</li><li>在主控通道條旁邊的面板中讀取 <code>S</code>、<code>I</code> 和 <code>TP</code>。<code>S</code> 是短期響度，<code>I</code> 是自上次重設以來的整合響度，<code>TP</code> 是真峰值。按 <code>重設</code> 即可重新開始。</li></ol>
+<p>面板會畫出長條，並以橫跨長條的線表示整合響度。在測量到足夠的聲音之前，數值不會顯示任何內容，短期數值至少需要 3 秒。這個電平表預設是關閉的，關閉時不會佔用 CPU。</p>
+<p>混音器的 <code>檢視</code> 選單也有 <code>電平表下方的峰值（LYNX）</code>，會在每個通道條下方印出最高峰值，以及 <code>相關條（LYNX）</code>。在電平表上按 <code>Alt+click</code> 可一次清除所有削波燈和峰值保持。</p>
+<h2 id="the-full-meter-in-apex-limiter">Apex Limiter 中的完整電平表</h2>
+<p>在 Apex Limiter 中點選 <code>LUFS</code>，即可看到瞬時、短期和整合響度、響度範圍以及峰值。<code>響度目標</code> 方塊會在長條上畫出一條線。它的選項有 <code>-23 LUFS</code>、<code>-18 LUFS</code>、<code>-16 LUFS</code>、<code>-14 LUFS</code>、<code>-11 LUFS</code> 和 <code>-9 LUFS</code>。有一個開關可在取樣峰值和真峰值之間選擇，<code>重設</code> 會重新開始測量。請參閱<a href="/wiki/plugins/">外掛</a>。</p>
+<h2 id="what-to-aim-for">目標值參考</h2>
+<div class="tablewrap"><table><thead><tr><th>在哪裡播放</th><th>常見目標</th></tr></thead><tbody><tr><td>串流服務</td><td>整合響度約 -14 LUFS。許多服務會把較響的歌曲調小到這個程度</td></tr><tr><td>歐洲的廣播、電視和電台</td><td>整合響度 -23 LUFS（EBU R 128）</td></tr><tr><td>大聲的俱樂部或下載版母帶</td><td>-11 到 -9 LUFS，動態範圍所剩不多</td></tr><tr><td>以上任一種</td><td>真峰值低於 -1 dBTP，讓轉換後的檔案不會削波</td></tr></tbody></table></div>
+<p>目標只是參考，不是法律。各服務不盡相同，而且會更動。請查閱你要交付的那一個。數字較低並不代表歌曲較差：如果你追求過響，就會失去衝擊力，而服務還是會把它調小。</p>
+<p>要達到目標，請在電平表執行的狀態下混音，再使用限制器或 <code>檔案 › 匯出 › 母帶處理...</code>（<code>Ctrl+Alt+M</code>）。母帶匯出提供 <code>-9 LUFS</code>、<code>-11 LUFS</code>、<code>-14 LUFS</code>、<code>-16 LUFS</code> 和 <code>-23 LUFS</code>。它會把峰值控制在 -1 dB 真峰值以下，並告訴你它做了什麼，例如 <code>Mastered: -16 LUFS -&gt; -14 LUFS, true peak -1.2 dBTP</code>。</p>
+<h2 id="related">相關內容</h2>
+<ul><li><a href="/wiki/mixer/">混音器</a></li><li><a href="/wiki/exporting/">匯出</a></li><li><a href="/learn/mixing-basics/">混音基礎</a></li></ul>

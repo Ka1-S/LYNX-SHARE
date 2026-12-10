@@ -1,5 +1,6 @@
 ---
-source: 21b5d51f12
+source: 1c441a5451
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![片段启动布局：播放列表旁边是带有场景的片段网格](/assets/img/cliplaunch.webp)
 
@@ -42,7 +43,7 @@ LYNX SHARE 默认以模式工作流程启动：通道机架、样式和播放列
 | 跟随动作 | 动作 A 和动作 B，各有各的概率 |
 | 片段停止按钮 | 空槽位可以有停止按钮 |
 | 返回编排视图 | `返回播放列表` |
-| 扭曲模式 | `通道设置 › 时间拉伸` 中的 `拍`、`音调`、`纹理` 和 `复杂` |
+| 扭曲模式 | 片段启动工作流程的片段视图中的 `拍`、`音调`、`纹理`、`Re-Pitch`、`复杂` 和 `Complex Pro`；见[拉伸和扭曲模式](/wiki/stretch-and-warp-modes/) |
 | Simpler、Sampler 和鼓机架 | LYNX SHARE 采样器 |
 | `.als` 套装 | `.lynx` 工程文件 |
 
@@ -58,7 +59,7 @@ LYNX SHARE 默认以模式工作流程启动：通道机架、样式和播放列
 
 跟随动作在片段播放若干小节或若干遍之后执行。动作有 `无动作`、`停止`、`再次播放`、`上一个`、`下一个`、`第一个`、`最后`、`任意` 和 `其他`。一个开关可为整个网格打开或关闭跟随动作。
 
-与 Live 一样，选中多个片段，在它们的菜单中选择 `创建跟随动作链`（`Ctrl+Shift+Enter`）：每个片段播放一遍后接着播放下一个，最后一个跳回第一个。拖入 Clip-launch 布局的网格或播放列表的音频会被扭曲到工程速度（LYNX 附加功能中的 `在 Clip-launch 布局中拖入的音频跟随速度`）。
+与 Live 一样，选中多个片段，在它们的菜单中选择 `创建跟随动作链`（`Ctrl+Shift+Enter`）：每个片段播放一遍后接着播放下一个，最后一个跳回第一个。拖入片段启动工作流程的网格或播放列表的音频会被扭曲到工程速度（LYNX 附加功能中的 `在 Clip-launch 布局中拖入的音频跟随速度`）。
 
 ## 从 .als 导入的内容
 
@@ -87,6 +88,52 @@ LYNX SHARE 默认以模式工作流程启动：通道机架、样式和播放列
 | 片段网格，作为会话片段和场景，机架和 Drum Rack | |
 
 导出之后会有一份报告，列出被略去的内容。
+
+## Live 的设备及其对应结果
+
+打开 `.als` 套装时，每个 Live 设备都会在这张表中查找。表中写明的地方，设备的设置和自动化会一起带过来；导入报告会列出被略去的内容。
+
+| Live 设备 | 在 LYNX SHARE 中变成 |
+|---|---|
+| Simpler、Sampler | 一个 Sampler 通道，带有它的区域、包络、滤波器和循环 |
+| Drum Rack、Instrument Rack、Audio Effect Rack | Drum Rack、Instrument Rack 和 Audio Effect Rack，带有链和宏 |
+| Operator | Tetra |
+| Wavetable | Helix |
+| Meld | Braid |
+| Drift | 内置 Synth |
+| EQ Eight | Facet EQ |
+| EQ Three | Prism Multiband（3 频段） |
+| Channel EQ | EQ |
+| Utility | Utility |
+| Delay、Echo | Echoform |
+| Grain Delay | 音高模式下的 Echoform |
+| Reverb | Atrium |
+| Hybrid Reverb | 由 Atrium（Shimmer 用 Halo）、Fruity Convolver、Facet EQ 和 Utility 构成的 Audio Effect Rack |
+| Compressor | Crest Compressor（扩展模式下为 Sentry Gate） |
+| Glue Compressor | Crest Compressor，Bus 风格 |
+| Multiband Dynamics | Prism Multiband |
+| Limiter | Apex Limiter |
+| Gate | Sentry Gate |
+| Saturator | Ember Saturator |
+| Overdrive | Distortion |
+| Drum Buss | Anvil Bus |
+| Roar | 由 Ember Saturator 或 Lo-fi、Filter、Facet EQ、Crest Compressor 和 Utility 构成的 Audio Effect Rack |
+| Auto Filter | Filter，其 LFO 或包络跟随器用 Peak Controller |
+| Chorus-Ensemble | Chorus |
+| Auto Pan | Auto-pan（用作声像器时） |
+| Redux | Lo-fi |
+| Erosion | Corrode |
+| Vinyl Distortion | Platter |
+| Corpus | Soundboard |
+| Spectral Time | Timeprism |
+| Spectral Resonator | Harmonia |
+| Looper | 一个空的 Edison，或一个静音的 Utility |
+| Arpeggiator | 通道的琶音器 |
+| Chord、Pitch、Velocity、Note Length | 写入片段的音符中 |
+| MIDI Effect Rack | 按轨道上的原样保留其设备，或写入音符中 |
+| VST、VST3 和 AU 插件 | 同一个插件，带着它保存的状态 |
+
+下列 Live 设备目前没有对应项。它们会被丢弃，导入报告会列出它们：Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Pedal、Amp、Cabinet、Dynamic Tube、Vocoder、Auto Shift、Filter Delay、Phaser-Flanger、Tuner、Spectrum、External Audio Effect、旧版的 Phaser、Flanger 和 Frequency Shifter，Scale 和 Random MIDI 效果器，以及 Max for Live 设备。被丢弃的乐器会让它的轨道留下内置 Synth，所以音符仍然能播放。
 
 ## 须知
 

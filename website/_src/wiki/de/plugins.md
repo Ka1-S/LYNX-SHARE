@@ -1,5 +1,6 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Der untere Teil des Plugin-Managers mit dem Hinweis, dass jede Plugin-Datei in einem separaten Prozess geprüft wird](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -10,7 +11,7 @@ LYNX SHARE hostet Instrument- und Effekt-Plugins anderer Hersteller. Es findet s
 1. Wähle `Optionen › Nach Plugins suchen`. Der Fortschritt erscheint in der Hinweisleiste, und du kannst weiterarbeiten.
 2. Liegt das Plugin in einem eigenen Ordner, öffne `Optionen › Plugin-Manager...`, klicke auf `Plugin-Ordner...`, füge den Ordner hinzu und klicke dann auf `Neue Plugins finden`.
 3. Drücke `F8` für die Plugin-Auswahl und tippe einen Teil des Plugin-Namens.
-4. Doppelklicke es oder drücke `Enter`. Ein Instrument wird ein neuer Kanal. Ein Effekt kommt in den gewählten Mixer-Insert.
+4. Doppelklicke es oder drücke `Enter`. Ein Instrument wird ein neuer Channel. Ein Effekt kommt in das gewählte Mixer-Insert.
 
 Beim ersten Start durchsucht LYNX SHARE die Plugin-Ordner im Hintergrund, während die Willkommenskarte offen ist. `Optionen › Einrichtungsassistent (Sprache, Audio, Plugin-Ordner)...` zeigt die Ordner erneut. LYNX SHARE sucht außerdem einige Sekunden nach jedem Start nach neuen Plugins.
 
@@ -24,7 +25,7 @@ Beim ersten Start durchsucht LYNX SHARE die Plugin-Ordner im Hintergrund, währe
 
 VST2 wird unter macOS nicht gehostet. Unter Linux laufen Windows-Plugins über [yabridge](https://github.com/robbert-vdh/yabridge) und Wine, die du selbst installierst: Füge den Ordner, in den yabridge synchronisiert, als Plugin-Ordner hinzu.
 
-JSFX-Skripte, das Effekt- und Instrumentformat von REAPER, laufen auf jedem System: 31 freie Skripte (von chokehold, MIT-Lizenz) liegen LYNX SHARE bei, im Browser unter `Plugin-Datenbank › Effekte › JSFX` und `Plugin-Datenbank › Generatoren › JSFX` und in der Plugin-Auswahl. Skripte in `Documents/LYNX/JSFX` und in REAPERs Effects-Ordner werden ebenfalls gefunden, und `Einstellungen › Dateien › JSFX-Ordner` fügt weitere Ordner hinzu. LYNX SHARE zeigt die Slider eines Skripts in einem eigenen Panel; ein Skript, das seine eigene Anzeige zeichnet, zeigt nur seine Slider.
+JSFX-Skripte, das Effekt- und Instrumentformat von REAPER, laufen auf jedem System: 31 freie Skripte (von chokehold, MIT-Lizenz) liegen LYNX SHARE bei, im Browser unter `Plugin-Datenbank › Effekte › JSFX` und `Plugin-Datenbank › Generatoren › JSFX` und in der Plugin-Auswahl. Skripte in `Documents/LYNX/JSFX` und in REAPERs Effects-Ordner werden ebenfalls gefunden, und `Einstellungen › Dateien › JSFX-Ordner` fügt weitere Ordner hinzu. LYNX SHARE zeigt die Slider eines Skripts in einem eigenen Panel. Der Abschnitt `@gfx`, der Teil eines Skripts, der eigene Grafik zeichnet (Pegelanzeigen, Kurven, Keyboards), wird nicht gezeichnet: Ein solches Skript spielt trotzdem, du stellst es aber nur über seine Slider ein.
 
 ## Der Plugin-Manager
 
@@ -68,7 +69,7 @@ Um das nur für ein einzelnes Plugin zu tun, nimm `In separatem Prozess ausführ
 
 Das funktioniert unter Windows und Linux, und seit 0.1.25 auch unter macOS.
 
-Ein Plugin, das in LYNX SHARE abstürzt, wird abgeschaltet, und auch seine Meldung bietet `Neu laden` an. Später nutzt du `Abgestürztes Plugin neu laden` im Menü des Kanals oder im Menü des Effekt-Slots.
+Ein Plugin, das in LYNX SHARE abstürzt, wird abgeschaltet, und auch seine Meldung bietet `Neu laden` an. Später nutzt du `Abgestürztes Plugin neu laden` im Menü des Channels oder im Menü des Effekt-Slots.
 
 ## 32-Bit-Plugins (nur Windows)
 
@@ -82,7 +83,7 @@ Unter Windows laufen 32-Bit-VST2- und -VST3-Plugins über eine Bridge (`LYNX-bri
 
 | Einstellung | Was sie bewirkt |
 |---|---|
-| `Suchen` | Filtert nach Plugin, Kanal oder Insert |
+| `Suchen` | Filtert nach Plugin, Channel oder Insert |
 | `Nur Plugins` | Blendet die eigenen Instrumente und Effekte von LYNX SHARE aus |
 | `Einfrieren` | Hält die Aktualisierung der Zahlen an |
 | `Bei Wiedergabe zurücksetzen` | Beginnt Durchschnitte und Spitzen bei jedem Wiedergabestart neu |
@@ -90,15 +91,15 @@ Unter Windows laufen 32-Bit-VST2- und -VST3-Plugins über eine Bridge (`LYNX-bri
 
 ## Die Ausgänge eines Instruments an getrennte Inserts senden
 
-Ein Instrument-Plugin mit mehreren Ausgängen kann jeden Ausgang auf einem eigenen Mixer-Insert spielen. Klicke im Fenster des Plugins auf `Wrapper-Einstellungen` und dann auf den Tab `Verarbeitung`. Unter `Verbindungen` hat jeder Ausgang ein Licht, das ihn ein- oder ausschaltet, und eine Zahl: auf dem wievielten Insert nach dem eigenen Insert des Kanals er spielt. `Ausgänge automatisch zuordnen` gibt jedem Ausgang das nächste Insert, und `Reset` stellt die Standardwerte wieder her.
+Ein Instrument-Plugin mit mehreren Ausgängen kann jeden Ausgang auf einem eigenen Mixer-Insert spielen. Klicke im Fenster des Plugins auf `Wrapper-Einstellungen` und dann auf den Tab `Verarbeitung`. Unter `Verbindungen` hat jeder Ausgang ein Licht, das ihn ein- oder ausschaltet, und eine Zahl: auf dem wievielten Insert nach dem eigenen Insert des Channels er spielt. `Ausgänge automatisch zuordnen` gibt jedem Ausgang das nächste Insert, und `Reset` stellt die Standardwerte wieder her.
 
 ## Die eigenen Plugins von FL Studio
 
 Die nativen Plugins von FL Studio, wie Sytrus, Harmor und Patcher, laufen nur innerhalb von FL Studio. Um sie in LYNX SHARE zu verwenden, nutze die Plugin-Version von FL Studio, die dabei ist. Unter Windows wird sie als `FL Studio VSTi` und `FL Studio VSTi (Multi)` in `C:\Program Files\Common Files\VST2` installiert. Unter macOS ist es ein Audio Unit.
 
 1. Scanne nach Plugins. Beide erscheinen als Instrumente mit dem Hersteller Image-Line. Der erste Scan kann eine Weile dauern, weil das ganze FL Studio im Plugin startet.
-2. Füge `FL Studio VSTi` zu einem Kanal hinzu und öffne sein Fenster. Klicke auf das FL-Studio-Logo, um das eigene Fenster von FL Studio zu öffnen, mit seinem Channel Rack, Mixer und Browser.
-3. Füge im Channel Rack von FL Studio ein Instrument hinzu. Ein neues FL-Studio-Plugin startet mit einem leeren Sampler und macht keinen Ton, bis du eines hinzufügst. Noten von LYNX SHARE spielen den Kanal, der im Channel Rack von FL Studio gewählt ist.
+2. Füge `FL Studio VSTi` zu einem Channel hinzu und öffne sein Fenster. Klicke auf das FL-Studio-Logo, um das eigene Fenster von FL Studio zu öffnen, mit seinem Channel Rack, Mixer und Browser.
+3. Füge im Channel Rack von FL Studio ein Instrument hinzu. Ein neues FL-Studio-Plugin startet mit einem leeren Sampler und macht keinen Ton, bis du eines hinzufügst. Noten von LYNX SHARE spielen den Channel, der im Channel Rack von FL Studio gewählt ist.
 4. Die eigenen Patterns von FL Studio spielen, wenn LYNX SHARE spielt, im Tempo von LYNX SHARE.
 
 Was du in FL Studio aufbaust, wird mit dem LYNX-SHARE-Projekt gespeichert. `FL Studio VSTi (Multi)` hat 16 Stereoausgänge, die auf getrennten Inserts spielen können (siehe den Abschnitt oben). Deine FL-Studio-Lizenz entscheidet, welche FL-Plugins darin funktionieren. LYNX SHARE lädt die Plugin-Dateien von FL Studio nicht selbst.
@@ -142,7 +143,7 @@ Ist ein Effekt gar nicht installiert, übernimmt ein LYNX-SHARE-Effekt mit derse
 - Solange das Fenster eines Plugins den Fokus hat, spielt eine Taste, die das Plugin nicht nutzt, das Tastatur-Klavier. Ist unter Windows der Tastatur-Button in der Kopfzeile des Fensters aus, verarbeitet LYNX SHARE Tasten vor dem Plugin, auch Tastenkürzel.
 - Das eigene Parametermenü eines VST3-Plugins beginnt mit Einträgen von LYNX SHARE, etwa `Automationsclip erstellen`. Siehe [Automation](/wiki/automation/).
 - `MPE` unter `MIDI` in den `Wrapper-Einstellungen` eines Plugins sendet jede Note auf einem eigenen MIDI-Kanal. Siehe [MIDI-Controller](/wiki/midi-controllers/).
-- Fehlende Instrumente werden noch nicht ersetzt. Ein fehlendes Instrument-Plugin wird zu einem eingebauten Synth, der nach dem Kanalnamen gewählt wird.
+- Fehlende Instrumente werden noch nicht ersetzt. Ein fehlendes Instrument-Plugin wird zu einem eingebauten Synth, der nach dem Channel-Namen gewählt wird.
 
 ## Verwandt
 

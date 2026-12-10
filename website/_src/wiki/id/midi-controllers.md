@@ -1,5 +1,6 @@
 ---
-source: cbd205f138
+source: 6b8eb94a84
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman MIDI di pengaturan: perangkat input, perangkat output dengan sinkronisasi master, dan sinkronisasi eksternal](/assets/img/wiki/settings-midi.webp)
 
@@ -10,7 +11,7 @@ LYNX SHARE menerima not dan gerakan kontroler dari perangkat input MIDI mana pun
 1. Colokkan keyboard dan buka `Opsi › Pengaturan MIDI...` (`F10`).
 2. Cari di bawah `Perangkat input` lalu centang. Kalau tidak tercantum, klik `Segarkan daftar perangkat`.
 3. Biarkan dua kotak pada `Channel MIDI mana pun` dan `Memainkan channel terpilih`.
-4. Tutup pengaturan dan pilih sebuah channel di [Channel Rack](/wiki/channel-rack/).
+4. Tutup pengaturan dan pilih sebuah channel di [Channel rack](/wiki/channel-rack/).
 5. Bermainlah. Channel yang dipilih berbunyi.
 
 ## Perangkat input
@@ -19,11 +20,11 @@ LYNX SHARE menerima not dan gerakan kontroler dari perangkat input MIDI mana pun
 |---|---|
 | Kotak centang | Menyalakan atau mematikan perangkat |
 | `Channel MIDI mana pun` | Mendengarkan semua channel MIDI, atau hanya satu channel. `Pengontrol MPE` ada di akhir daftar ini |
-| `Memainkan channel terpilih` | Not masuk ke channel yang dipilih di Channel Rack, atau selalu ke satu channel tetap |
-| `Velocity` | `Seperti dimainkan`, `Lembut (permainan ringan terdengar lebih keras)`, `Keras (perlu permainan lebih keras)`, atau `Tetap (setiap not dengan velocity penuh)` |
+| `Memainkan channel terpilih` | Not masuk ke channel yang dipilih di Channel rack, atau selalu ke satu channel tetap |
+| `Velocity` | `Seperti dimainkan`, `Lembut (permainan ringan terdengar lebih keras)`, `Keras (perlu permainan lebih keras)` atau `Tetap (setiap not dengan velocity penuh)` |
 | `Channel mode performance` | Not pada channel MIDI ini meluncurkan clip Playlist selama mode Performance aktif |
 | `Lompatan marker song` | Not pada channel MIDI ini memindahkan lagu ke sebuah marker, bukan dimainkan |
-| `Jenis kontroler` | `Deteksi otomatis`, `Pengontrol generik`, atau sebuah profil kontroler |
+| `Jenis kontroler` | `Deteksi otomatis`, `Pengontrol generik` atau sebuah profil kontroler |
 | `Pedal kaki mengatur akhir nada` | Menyala secara bawaan. Pedal sustain (CC 64) atau pedal sostenuto (CC 66) menahan not. Jika dimatikan, pedal diteruskan ke plugin sebagai kontroler |
 
 ## Menautkan knob ke sebuah kontrol
@@ -47,7 +48,7 @@ Halaman MIDI mencantumkan tautan di bawah `Tautan (proyek ini, lalu global)`. Pe
 
 Parameter plugin pihak ketiga dijangkau lewat `Otomasikan parameter plugin` di menu channel atau menu slot efek. Setiap parameter di sana punya item tautan yang sama. Lihat [Otomasi](/wiki/automation/).
 
-## Pengaturan kontrol jarak jauh
+## Remote control settings
 
 `Tautkan ke kontroler...` membuka jendela ini, seperti di FL Studio. `Pengaturan tautan global` (dari `Timpa tautan global...`) punya kolom yang sama kecuali daftar tautan, `Omni`, kontroler internal, dan `Hapus konflik`. Klik ganda pada sebuah tautan di daftar halaman MIDI juga membukanya.
 
@@ -91,7 +92,7 @@ MPE masih di tahap pertama. Kontroler MPE memainkan tiap not dengan pitch bend, 
 
 1. Di halaman MIDI, buka kotak perangkat yang berbunyi `Channel MIDI mana pun` dan pilih `Pengontrol MPE`.
 2. Di kotak yang muncul di sampingnya, pilih channel anggota, dari `Kanal 2` sampai `Channels 2-16`.
-3. Mainkan. Untuk merekam, lihat [Rekaman](/wiki/recording/).
+3. Mainkan. Untuk merekam, lihat [Merekam](/wiki/recording/).
 
 - Not yang direkam menyimpan satu nilai dari masing-masing: bend-nya sebagai fine pitch, timbre-nya sebagai Mod X, dan tekanan terkuatnya sebagai Mod Y. Bukan berupa kurva.
 - Dari instrumen bawaan, Sampler dan synth bawaan mengikuti nilai-nilai ini.
@@ -100,7 +101,7 @@ MPE masih di tahap pertama. Kontroler MPE memainkan tiap not dengan pitch bend, 
 
 ## MIDI Map Mode dan Key Map Mode
 
-Dalam [alur kerja Clip-launch](/wiki/layouts/), clip, scene, dan tombol bisa dipetakan seperti di Ableton Live. Tombol `MIDI` dan `Kunci nada` di samping sakelar `Keduanya`, `Grid`, `Song` menyalakan mode ini, begitu juga `Ctrl+M` dan `Ctrl+K`.
+Dalam [Clip-launch layout](/wiki/layouts/), clip, scene, dan tombol bisa dipetakan seperti di Ableton Live. Tombol `MIDI` dan `Kunci nada` di samping sakelar `Keduanya`, `Grid`, `Song` menyalakan mode ini, begitu juga `Ctrl+M` dan `Ctrl+K`.
 
 1. Tekan `Ctrl+M` untuk MIDI Map Mode, atau `Ctrl+K` untuk Key Map Mode. Setiap elemen yang bisa dipetakan diberi warna, biru untuk MIDI dan oranye untuk tuts.
 2. Klik sebuah elemen: slot clip, scene, tombol stop sebuah track, `Hentikan semua klip`, play, stop, record, `Rekaman Sesi`, metronom, atau knob di mixer Session atau Device View.
@@ -112,20 +113,20 @@ Dalam [alur kerja Clip-launch](/wiki/layouts/), clip, scene, dan tombol bisa dip
 
 `Ctrl+T`, atau `Opsi › Keyboard ketik ke piano`, mengubah keyboard komputer menjadi piano. Deretan dari `Z` sampai `M` dan dari `Q` sampai `P` memainkan channel yang dipilih.
 
-- Selama aktif, tombol huruf dan angka menjadi not. Tombol alat berhuruf tunggal di Piano Roll dan Playlist hanya berfungsi saat keyboard ketik mati.
-- Selalu dimainkan dengan velocity Piano Roll. Pengaturan `Velocity` di halaman MIDI untuk perangkat MIDI.
+- Selama aktif, tombol huruf dan angka menjadi not. Tombol alat berhuruf tunggal di Piano roll dan Playlist hanya berfungsi saat keyboard ketik mati.
+- Selalu dimainkan dengan velocity Piano roll. Pengaturan `Velocity` di halaman MIDI untuk perangkat MIDI.
 - Sakelar yang sama ada di `Opsi › Pengaturan umum...`.
 
 ## Keyboard sentuh
 
 ![Keyboard sentuh: tombol oktaf, ukuran tuts, mode velocity, dan deretan tuts piano mulai dari C4](/assets/img/wiki/touch-keyboard.webp)
 
-`Tampilan › Keyboard sentuh` (`Alt+F7`) membuka piano yang dimainkan dengan mouse atau layar sentuh. Piano ini memainkan channel yang dipilih di Channel Rack, dan menampilkan namanya di sebelah kanan.
+`Tampilan › Keyboard sentuh` (`Alt+F7`) membuka piano yang dimainkan dengan mouse atau layar sentuh. Piano ini memainkan channel yang dipilih di Channel rack, dan menampilkan namanya di sebelah kanan.
 
 | Pengaturan | Fungsinya |
 |---|---|
 | `-` dan `+` | Satu oktaf turun atau naik |
-| Ukuran tuts | `Tuts kecil`, `Tuts sedang`, atau `Tuts besar` |
+| Ukuran tuts | `Tuts kecil`, `Tuts sedang` atau `Tuts besar` |
 | `Velocity: posisi sentuhan` | Dekat bagian atas tuts berbunyi lembut, dekat bagian bawah keras |
 | `Velocity: tetap` | Setiap not dengan velocity yang diatur lewat slider |
 | `Nama not` | Menampilkan nama pada tuts |
@@ -140,17 +141,21 @@ Dalam [alur kerja Clip-launch](/wiki/layouts/), clip, scene, dan tombol bisa dip
 
 - Memilih input untuk `Sinkronisasi clock eksternal` menyalakan perangkat itu di bawah `Perangkat input`.
 - Tempo yang digerakkan oleh kontroler MIDI yang tertaut tidak mengubah ukuran clip audio. Ketik atau atur tempo akhirnya.
-- Untuk merekam apa yang kamu mainkan, lihat [Merekam](/wiki/recording/). Not yang masuk bisa di-snap ke tangga nada di [Piano Roll](/wiki/piano-roll/).
+- Untuk merekam apa yang kamu mainkan, lihat [Merekam](/wiki/recording/). Not yang masuk bisa di-snap ke tangga nada di [Piano roll](/wiki/piano-roll/).
 - MIDI CC, channel aftertouch, dan pitch bend yang dikirim ke plugin bisa diotomasi dengan `Otomasikan kontroler MIDI (CC, aftertouch, pitch bend)`.
 - Not yang ditahan pedal direkam sampai saat pedal dilepas.
 - Clip otomasi tidak mengambil kembali kontrol saat kamu menggerakkannya dari kontroler. Kontrol mengikuti otomasinya lagi saat pemutaran dimulai berikutnya.
 - Tautan not yang dibuat di `Pengaturan kontrol jarak jauh` tidak ditulis ke ekspor .flp.
-- `Ctrl+M` dan `Ctrl+K` memulai mode peta hanya dalam alur kerja Clip-launch. Map Mode belum punya pemetaan makro atau rentang not.
+- `Ctrl+M` dan `Ctrl+K` memulai mode peta hanya dalam Clip-launch layout. Map Mode belum punya pemetaan makro atau rentang not.
 
 ## Terkait
 
 - [Merekam](/wiki/recording/)
 - [Otomasi](/wiki/automation/)
-- [Channel Rack](/wiki/channel-rack/)
+- [Channel rack](/wiki/channel-rack/)
 - [Pengaturan](/wiki/settings/)
 - [Pintasan](/wiki/shortcuts/)
+- [MPE: ekspresi per not](/wiki/mpe/)
+- [Sinkronisasi dengan hardware](/wiki/sync-with-hardware/)
+- [Sentuh dan gamepad](/wiki/touch-and-gamepad/)
+- [Memainkan synth hardware](/wiki/hardware-synth/)
