@@ -1474,6 +1474,19 @@ private:
         MainComponent& owner;
     };
     TouchWatcher touchWatcher { *this };
+    // issue #498 (round 190xm, LYNX extra core/WorkClock.h): when the mouse last moved or clicked anywhere in LYNX (a key in
+    // the main window counts too); the working time pauses after 5 minutes without one when the extra is on
+    struct WorkInput final : public juce::MouseListener
+    {
+        double lastMs = juce::Time::getMillisecondCounterHiRes();
+        void mouseMove (const juce::MouseEvent&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
+        void mouseDown (const juce::MouseEvent&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
+        void mouseDrag (const juce::MouseEvent&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
+    };
+    WorkInput workInput;
+    double workClockCheckedMs = 0.0;
+    void workClockTick();
     std::unique_ptr<juce::Component> touchSuggestion;
     bool touchMadeLarge = false; // Touch mode switched Large controls on (and switches them off again)
     void hideTouchSuggestion();

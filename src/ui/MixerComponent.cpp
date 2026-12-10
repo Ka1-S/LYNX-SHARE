@@ -2125,7 +2125,12 @@ void MixerStrips::paint (juce::Graphics& g)
     // round 173f: a frame of the meters' timer repaints only the meter rectangles, but the clip's bounds span every strip
     // between them, so each strip's parts are drawn only where the frame's region (not its bounds) reaches them
     const auto needs = [&g] (juce::Rectangle<int> area) { return g.clipRegionIntersects (area.expanded (3)); };
-    g.fillAll (colour::bg1);
+    g.fillAll (colour::areas::mixer()); // (issue #422: the Mixer's deeper well; its lit top edge below)
+    if (colour::areas::tones && clip.getY() <= 0)
+    {
+        g.setColour (colour::areas::mixerEdge());
+        g.fillRect (0, 0, getWidth(), 1);
+    }
 
     // the routing lane runs under all strips
     g.setColour (colour::bg0.withAlpha (0.55f));

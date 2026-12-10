@@ -187,6 +187,7 @@ public:
             repaint (volumeText);
         };
         volume.onDragEnd = [this] { save(); };
+        ui::setOwnReadout (volume); // (issue #445: the dB on the right is its read-out; no bubble over the title)
         addAndMakeVisible (volume);
         const juce::String names[] { tr ("Off"), tr ("1 Bar"), tr ("2 Bars") };
         for (int i = 0; i < 3; ++i)
@@ -933,7 +934,10 @@ void MainComponent::paintLookToolbar (juce::Graphics& g)
     }
     else
     {
-        g.setColour (colour::bg3);
+        if (colour::areas::tones) // issue #422 (round 190xm): the top bar's baked-in band
+            g.setGradientFill (juce::ColourGradient::vertical (colour::areas::toolbarTop(), (float) bar.getY(), colour::areas::toolbarFoot(), (float) bar.getBottom()));
+        else
+            g.setColour (colour::bg3);
         g.fillRect (bar);
         g.setColour (colour::border);
         g.fillRect (bar.withHeight (1).withY (bar.getBottom() - 1));

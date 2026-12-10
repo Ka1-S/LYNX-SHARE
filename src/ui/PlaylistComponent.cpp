@@ -1,5 +1,6 @@
 #include <cstring>
 #include "ui/KeyText.h" // round 190uv (issue #393)
+#include "core/ClipCues.h" // (issues #376, #377)
 #include "core/KeyRegions.h"     // round 190ti (Add key marker)
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
 #include "core/MixerRows.h"    // round 190so (#294, #295)
@@ -3750,6 +3751,30 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 }
             }
 
+            // issue #421 (round 190xm): the LYNX headers (Simple, Clip-launch) frame each group so it reads at a glance: a
+            // 1.5 px outline round the header and its members and a bar down the members' indent, in the group's colour
+            // (the accent when it has none). FL's headers keep FL's own block (above).
+            if (! flHeaders())
+                for (int t = 0; t < tracks; ++t)
+                {
+                    if (! noteedit::isGroupHeader (song, t))
+                        continue;
+                    const auto members = noteedit::groupMembers (song, t);
+                    if (members.empty())
+                        continue;
+                    const auto top = trackToY (t), headerBottom = top + heightOf (t), bottom = trackToY (members.back()) + heightOf (members.back());
+                    if (top > headers.getBottom() || bottom < headers.getY() || bottom - top < 4)
+                        continue;
+                    const auto c = colourOf (t);
+                    const auto edge = c != 0 ? tame (juce::Colour (c)).brighter (0.5f) : colour::accent;
+                    const auto x0 = noteedit::folderDepth (song, t) > 0 ? (float) headerIndent (song, t) : 0.0f;
+                    g.setColour (edge.withAlpha (0.9f));
+                    g.drawRoundedRectangle (juce::Rectangle<float> (x0 + 0.75f, (float) top + 0.75f, (float) (headerWidth - rightColumn()) - x0 - 1.5f, (float) (bottom - top) - 1.5f),
+                                            radius::md, 1.5f);
+                    if (bottom > headerBottom + 2)
+                        g.fillRoundedRectangle (juce::Rectangle<float> (x0 + 2.0f, (float) headerBottom + 1.0f, 3.0f, (float) (bottom - headerBottom) - 3.0f), 1.5f);
+                }
+
             paintTrackStateMarks (g, headers, headerRows); // round 190op (P4: hidden tracks shown, deactivated tracks)
             paintVersionChips (g, headers, headerRows);    // round 190pe (P20: tracks with versions)
             paintLaneHeaders (g, headers); // round 177b (nothing when lanes are off)
@@ -4220,6 +4245,29 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
         paintTrackRange (g);
 
     const auto& song = engine.getSong();
+    // issue #377 (round 190xm, LYNX extra core/ClipCues.h): an insert soloed in the Mixer that no Playlist track shows, as a
+    // tag in the grid's top-right corner (left of the Performance and Ripple tags)
+    if (clipcues::insertSolo)
+        if (const auto solos = clipcues::unshownSolos (song); ! solos.empty())
+        {
+            using namespace theme;
+            const auto& mixerTrack = song.mixer[(std::size_t) solos.front()];
+            auto what = mixerTrack.name.empty() ? tr ("Insert {0}", { juce::String (solos.front()) }) : juce::String::fromUTF8 (mixerTrack.name.c_str());
+            if (solos.size() > 1)
+                what << " +" << juce::String ((int) solos.size() - 1);
+            const auto text = tr ("Solo in the Mixer: {0}", { what });
+            const auto tagFont = font (type::caption, true);
+            const auto width = juce::jlimit (60.0f, 260.0f, (float) juce::GlyphArrangement::getStringWidthInt (tagFont, text) + 16.0f);
+            const auto grid = gridArea();
+            const auto right = (float) grid.getRight() - 6.0f - (ripple ? 70.0f : 0.0f) - (song.performanceMode ? 106.0f : 0.0f);
+            const auto tag = juce::Rectangle<float> (right - width, (float) grid.getY() + 4.0f, width, 18.0f);
+            g.setColour (colour::bg0.withAlpha (0.85f));
+            g.fillRoundedRectangle (tag, radius::sm);
+            g.setColour (colour::warning);
+            g.drawRoundedRectangle (tag.reduced (0.5f), radius::sm, 1.0f);
+            g.setFont (tagFont);
+            g.drawText (text, tag.toNearestInt().reduced (6, 0), juce::Justification::centred, true);
+        }
     if (song.performanceMode)
     {
         // Performance mode: a tag in the grid's top-right corner (left of the Ripple tag), and each playing track's progress on its header
@@ -4462,7 +4510,10 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
 
     const auto& channel = song.channels[(std::size_t) c.channel];
     const auto colour = audioClipColour (channel);
-    const auto name = juce::String::fromUTF8 (channel.name.c_str());
+    auto name = juce::String::fromUTF8 (channel.name.c_str());
+    // issue #376 (round 190xm, LYNX extra core/ClipCues.h): a channel at -inf dB says so in its clips' titles
+    if (clipcues::channelVolume && clipcues::channelSilent (channel))
+        name << "  " << tr ("(channel at -inf dB)");
     // round 190ig (FM-21): FL's recipe in the Pattern layout — the channel's own colour for the header and the waveform,
     // the track's colour for the body; LYNX's recipe in the other layouts
     const auto fl = flClipLook();
@@ -9304,7 +9355,18 @@ void PlaylistComponent::mouseUp (const juce::MouseEvent& e)
         if (before >= 0)
         {
             int at = -1;
-            engine.editSong ([track, before, depth, &at] (Song& s) { at = noteedit::moveFolder (s, track, before, depth); });
+            // issue #421 (round 190xm): in the Clip-launch and Simple layouts a group is a bus (as "Group with above track"
+            // makes it there since round 190cg): a track dragged into a group plays through the group's mixer track, the
+            // group's track into the Master (REAPER's folders, Live's group tracks). The Pattern layout keeps FL's groups,
+            // which change no routing.
+            if (liveStyle && depth > 0)
+                engine.editSongStructural ([track, before, depth, &at] (Song& s) {
+                    at = noteedit::moveFolder (s, track, before, depth);
+                    if (at >= 0 && noteedit::folderDepth (s, at) > 0)
+                        arrange::makeGroupBus (s, at);
+                });
+            else
+                engine.editSong ([track, before, depth, &at] (Song& s) { at = noteedit::moveFolder (s, track, before, depth); });
             if (at >= 0)
             {
                 selectedTracks = { at };

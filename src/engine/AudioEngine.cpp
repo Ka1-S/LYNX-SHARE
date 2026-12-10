@@ -4311,7 +4311,7 @@ void AudioEngine::setSong (Song newSong)
     sessionAfterOpen = false;
     song = std::move (newSong);
     ++openCount; // (round 190oo: getOpenCount)
-    workSince = (double) juce::Time::currentTimeMillis();
+    workSince = workPaused ? 0.0 : (double) juce::Time::currentTimeMillis(); // (issue #498: a paused clock stays paused)
     flsettings::forgetSolos(); // (round 190bx: a solo's remembered mute states belong to the project that had it)
     clipops::updateCrossfades (song);
     selectedChannel = 0;
@@ -8033,7 +8033,17 @@ void AudioEngine::stampWorkTime()
     const auto now = (double) juce::Time::currentTimeMillis();
     if (workSince > 0.0 && now > workSince)
         song.info.workSeconds += (now - workSince) / 1000.0;
-    workSince = now;
+    workSince = workPaused ? 0.0 : now;
+}
+
+void AudioEngine::setWorkClockRunning (bool running)
+{
+    if (running == ! workPaused)
+        return;
+    if (! running)
+        stampWorkTime(); // (the time so far, before it stops)
+    workPaused = ! running;
+    workSince = running ? (double) juce::Time::currentTimeMillis() : 0.0;
 }
 
 double AudioEngine::workSecondsNow() const
@@ -8048,7 +8058,7 @@ void AudioEngine::resetWorkTime()
 {
     const auto now = (double) juce::Time::currentTimeMillis();
     lynx::resetWorkTime (song.info, now / 1000.0);
-    workSince = now;
+    workSince = workPaused ? 0.0 : now;
     modified = true;
     sendChangeMessage(); // (the Info page; nothing the audio thread plays changed)
 }

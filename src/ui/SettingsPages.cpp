@@ -2896,6 +2896,32 @@ public:
                 }
             }
         }
+        else if (id == "appearance.areaTones") // issue #422 (round 190xm): a top bar, a Browser column, a Mixer well
+        {
+            const auto top = r.withHeight (8.0f);
+            if (on)
+                g.setGradientFill (juce::ColourGradient::vertical (bg3.brighter (0.06f), top.getY(), bg3.darker (0.18f), top.getBottom()));
+            else
+                g.setColour (bg3);
+            g.fillRect (top);
+            const auto browser = juce::Rectangle<float> (r.getX(), top.getBottom() + 1.0f, 18.0f, r.getHeight() - 9.0f);
+            g.setColour (on ? bg2.interpolatedWith (info, 0.035f).darker (0.12f) : bg2);
+            g.fillRect (browser);
+            g.setColour (dim);
+            for (int i = 0; i < 4; ++i)
+                g.fillRect (browser.getX() + 3.0f, browser.getY() + 3.0f + (float) i * 6.0f, 11.0f, 2.0f);
+            const auto mixer = juce::Rectangle<float> (browser.getRight() + 2.0f, r.getBottom() - 13.0f, r.getRight() - browser.getRight() - 2.0f, 13.0f);
+            g.setColour (on ? bg1.darker (0.22f) : bg1);
+            g.fillRect (mixer);
+            if (on)
+            {
+                g.setColour (lit);
+                g.fillRect (mixer.withHeight (1.0f));
+            }
+            g.setColour (dim);
+            for (int i = 0; i < 5; ++i)
+                g.fillRect (mixer.getX() + 3.0f + (float) i * 9.0f, mixer.getY() + 4.0f, 6.0f, 7.0f);
+        }
         else if (id == "toolbar.grouped")
         {
             const float w[] = { 18.0f, 24.0f, 16.0f };

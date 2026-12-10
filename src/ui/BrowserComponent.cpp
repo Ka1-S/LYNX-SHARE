@@ -18,6 +18,7 @@
 
 #include "core/RackOps.h" // (round 190rs: newChannelInsert)
 #include "core/UserFolders.h"
+#include "core/FolderWatcher.h" // (issue #440: the open folders, watched)
 #include "core/PluginDbFolder.h"
 
 #include "ui/AudioClipboard.h"
@@ -74,6 +75,7 @@
 #endif
 
 #include <deque>
+#include <set>
 #include <mutex>
 #include <unordered_map>
 #include "engine/PluginHost.h"
@@ -1325,6 +1327,85 @@ public:
         return n;
     }
 
+    // Issue #440 (round 190xm): every open folder on disk listed again (files made, deleted or renamed outside LYNX), the
+    // open folders kept open and the selection kept. Runs from the folder watcher below and from "Reread structure"
+    // (FL's Browser menu item, Ctrl+R in the Browser).
+    void rereadFolders()
+    {
+        if (root == nullptr || flat)
+            return;
+        std::set<juce::String> open;
+        std::function<void (const Node&)> collect = [&] (const Node& n) {
+            for (const auto& c : n.children)
+                if (c->expanded)
+                {
+                    if (c->kind == Kind::fsFolder)
+                        open.insert (c->file.getFullPathName());
+                    collect (*c);
+                }
+        };
+        collect (*root);
+        const auto keep = selectionKey();
+        std::function<void (Node&)> again = [&] (Node& n) {
+            for (auto& c : n.children)
+            {
+                if (c->kind == Kind::fsFolder && c->folder && c->loaded && c->expanded && c->file.isDirectory())
+                {
+                    c->children.clear();
+                    c->loaded = false;
+                    load (*c);
+                    for (auto& sub : c->children) // (the folders that were open, open again)
+                        if (sub->kind == Kind::fsFolder && sub->folder && open.count (sub->file.getFullPathName()) > 0)
+                        {
+                            sub->expanded = true;
+                            load (*sub);
+                        }
+                }
+                if (c->expanded)
+                    again (*c);
+            }
+        };
+        again (*root);
+        hovered = pressedRow = -1;
+        rebuild();
+        restoreSelection (keep);
+    }
+
+    // The open disk folders, watched (their own files only, not their subfolders: each open subfolder is watched too)
+    void updateFolderWatch()
+    {
+        if (root == nullptr || flat)
+            return;
+        std::vector<std::string> paths;
+        std::function<void (const Node&)> collect = [&] (const Node& n) {
+            for (const auto& c : n.children)
+                if (c->expanded && paths.size() < 64)
+                {
+                    if (c->kind == Kind::fsFolder && c->folder && c->file.isDirectory())
+                        paths.push_back (c->file.getFullPathName().toStdString());
+                    collect (*c);
+                }
+        };
+        collect (*root);
+        if (paths == watchedFolders)
+            return;
+        watchedFolders = paths;
+        folderWatch.reset();
+        if (paths.empty() || ! watchesFolders)
+            return;
+        folderwatch::Options o;
+        o.recursive = false;
+        o.quietMs = 400;
+        o.maxDelayMs = 2000;
+        folderWatch = std::make_unique<folderwatch::Watcher> (std::move (paths), [safe = juce::Component::SafePointer<FileTree> (this)] {
+            juce::MessageManager::callAsync ([safe] {
+                if (safe != nullptr)
+                    safe->rereadFolders();
+            });
+        }, o);
+    }
+    static inline bool watchesFolders = true; // (checks that time the tree switch it off)
+
     // round 190vj: Recent downloads' files changed (the watcher): its rows again, the selection kept
     void refreshDownloads()
     {
@@ -1664,7 +1745,10 @@ public:
             for (auto& n : flatNodes)
                 rows.push_back (n.get());
         else if (root != nullptr)
+        {
             addRows (*root);
+            updateFolderWatch(); // (issue #440)
+        }
         if (! flat && browser.showsLoopRowInfo())
             askLoopInfo();
 
@@ -1782,7 +1866,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         using namespace theme::colour;
-        g.fillAll (bg2);
+        g.fillAll (theme::colour::areas::browser()); // (issue #422: the Browser's own tone)
         const auto clip = g.getClipBounds();
         const auto first = juce::jmax (0, clip.getY() / rowHeight), last = juce::jmin ((int) rows.size() - 1, clip.getBottom() / rowHeight);
         const auto previewing = browser.isPreviewPlaying() ? browser.previewedFile : juce::File();
@@ -3529,6 +3613,8 @@ private:
 
     BrowserComponent& browser;
     const bool flat;
+    std::vector<std::string> watchedFolders;             // (issue #440: the open folders being watched)
+    std::unique_ptr<folderwatch::Watcher> folderWatch;
     std::unique_ptr<Node> root;
     std::vector<std::unique_ptr<Node>> flatNodes;
     std::vector<Node*> rows;
@@ -5358,6 +5444,7 @@ juce::PopupMenu BrowserComponent::buildViewMenu()
         menu.addItem (tr ("Send next to selected channel") + key ("browser.swapNext"), run (5));
         menu.addSectionHeader (tr ("Structure"));
         menu.addItem (tr ("Collapse structure") + key ("browser.collapseAll"), run (6));
+        menu.addItem (tr ("Reread structure") + key ("browser.reread"), [safe] { if (safe != nullptr) safe->rereadStructure(); }); // (issue #440)
         menu.addSectionHeader (tr ("Content"));
     }
     addViewItems (menu);
@@ -6244,7 +6331,7 @@ void BrowserComponent::refreshPreviewVolume()
 void BrowserComponent::paint (juce::Graphics& g)
 {
     const uitrace::Scope trace ("BrowserComponent paint", true, g.getClipBounds());
-    g.fillAll (theme::colour::bg2);
+    g.fillAll (theme::colour::areas::browser()); // (issue #422)
     if (auto header = nameHeader; ! header.isEmpty()) // round 190iz: Live's list title ("Name")
     {
         g.setColour (theme::colour::bg3);
@@ -7347,6 +7434,11 @@ void BrowserComponent::noteLocation (const juce::File& folder)
 void BrowserComponent::collapseStructure()
 {
     tree->collapseAll();
+}
+
+void BrowserComponent::rereadStructure()
+{
+    tree->rereadFolders();
 }
 
 bool BrowserComponent::walkHistory (int delta)

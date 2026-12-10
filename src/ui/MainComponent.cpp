@@ -1,4 +1,5 @@
 #include "ui/AutoLookEditor.h"
+#include "core/WorkClock.h"
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
 #include "ui/FlMods.h"
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
@@ -442,6 +443,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     pianoRoll.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::pianoRoll, m); return m; };
     playlist.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::playlist, m); return m; };
     pianoRoll.onNoteNamesChanged = [this] { saveUiSettings(); };
+    pianoRoll.onOpenChannelInstrument = [this] (int channel) { rack.showEditor (channel); }; // (issue #481, round 190xm)
     // FL's EEPlayBtnClick (FLEngine 0xe4bd40, REA round 169f): Pattern mode first (also while the song plays), then the
     // play / pause of the transport. EEPlayBtnMouseDown (0xe4bda0), right button: FL's Stop (FUN_011ca520 (0, 0), the very
     // call of the toolbar's StopBtnClick), which in FL goes back to where playback started, pressed again to the start
@@ -917,11 +919,12 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         place (rackFilterBox, rackFilterBoxWidth, 6, 3);
         place (swingSlider, 26, 4, 0, true);
         place (rackLengthBox, rackLengthBoxWidth, 4, 3);
-        place (rackGraphButton, 24, 4, 1);
-        place (rackPianoRollButton, 24, 4, 1);
-        place (rackFollowButton, 24, 4, 1);
-        place (rackLoopButton, 24, 4, 1);
-        place (rackLoopStarterButton, 24, 4, 1);
+        // issue #461 (round 190xm): the buttons as tall as the boxes beside them (24 px, centred), not 28 px from the top
+        place (rackGraphButton, 24, 4, 3);
+        place (rackPianoRollButton, 24, 4, 3);
+        place (rackFollowButton, 24, 4, 3);
+        place (rackLoopButton, 24, 4, 3);
+        place (rackLoopStarterButton, 24, 4, 3);
     };
     workspace.setTitleAccessory (Panel::channelRack, &rackTitleTools, rackTitleToolsWidth);
     // FL's "Mixer layout" (issue #52), after LYNX's S / M chips (round 190qh)
@@ -1247,6 +1250,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     }
     if (startupMark != nullptr) startupMark ("main window: toolbar, menus, controllers");
     juce::Desktop::getInstance().addGlobalMouseListener (&touchWatcher); // (round 190pm, P23: the Touch mode suggestion)
+    juce::Desktop::getInstance().addGlobalMouseListener (&workInput); // (issue #498, round 190xm)
     setSize (1180, 642);
     startTimerHz (30);
     uiTraceMonitor.start ([this, last = std::make_shared<RtStats::Snapshot>()] {
@@ -1464,6 +1468,7 @@ MainComponent::~MainComponent()
     ui::removeNoticeHost (this); // (round 190qx)
     howto::onWindowShown = nullptr;
     juce::Desktop::getInstance().removeGlobalMouseListener (&touchWatcher); // (round 190pm)
+    juce::Desktop::getInstance().removeGlobalMouseListener (&workInput); // (issue #498)
     windows::stop(); // (issue #232: "bye" to the other windows)
     windowAudio.reset();
     ui::keyfocus::uninstall (*this); // (round 190ng)
@@ -1570,7 +1575,10 @@ void MainComponent::paint (juce::Graphics& g)
 
     // the toolbar: one band, its panels separated by hairlines
     const auto bar = juce::Rectangle<int> (0, 0, getWidth(), toolbarHeight);
-    g.setColour (colour::bg3);
+    if (colour::areas::tones) // issue #422 (round 190xm): the top bar's baked-in band
+        g.setGradientFill (juce::ColourGradient::vertical (colour::areas::toolbarTop(), (float) bar.getY(), colour::areas::toolbarFoot(), (float) bar.getBottom()));
+    else
+        g.setColour (colour::bg3);
     g.fillRect (bar);
     g.setColour (colour::border);
     g.fillRect (bar.withHeight (1).withY (bar.getBottom() - 1));
@@ -2897,6 +2905,7 @@ std::function<void()> MainComponent::exitForCheck;
 
 bool MainComponent::keyPressed (const juce::KeyPress& key)
 {
+    workInput.lastMs = juce::Time::getMillisecondCounterHiRes(); // (issue #498: a key is work too)
     if (keySeenForCheck != nullptr) // (round 190sj: --keyroute190sjtest reports the keys that arrive)
         keySeenForCheck (key);
     // issue #378 (round 190uk): a key the system keeps (core/OsKeys.h: Windows' Alt+Space, GNOME's Alt+F7, macOS's ⌘H...)
@@ -3788,6 +3797,7 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("browser.historyBack")) browser.walkHistory (-1); // round 190lr (DF-96 / DL-102)
     else if (is ("browser.historyForward")) browser.walkHistory (1);
     else if (is ("browser.collapseAll")) browser.collapseStructure(); // round 190ta: FL's Ctrl+Up
+    else if (is ("browser.reread")) browser.rereadStructure(); // issue #440 (round 190xm)
     else if (is ("browser.swapPrevious")) browser.step (-1, true);
     else if (is ("browser.swapNext")) browser.step (1, true);
     else if (is ("browser.load")) browser.loadSelected();
@@ -9595,6 +9605,19 @@ void MainComponent::autoCloseDevice()
     }
 }
 
+// Issue #498 (round 190xm): Project info's working time runs as FL's (all the time the project is open) unless the LYNX
+// extra "Working time counts only while you work" is on: then it pauses while LYNX is in the background or after 5
+// minutes without input (playback and recording count as work). Checked once a second.
+void MainComponent::workClockTick()
+{
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (now - workClockCheckedMs < 1000.0)
+        return;
+    workClockCheckedMs = now;
+    const auto playing = engine.getTransport().playing.load() || engine.isRecording();
+    engine.setWorkClockRunning (workclock::counts (workclock::activeOnly, juce::Process::isForegroundProcess(), (now - workInput.lastMs) / 1000.0, playing));
+}
+
 void MainComponent::timerCallback()
 {
     const auto remoteHistoryError = engine.getRemoteHistoryError();
@@ -9611,6 +9634,7 @@ void MainComponent::timerCallback()
     }
     const uitrace::Scope trace ("MainComponent timer", false);
     smartTipTick(); // (round 190ok, D1)
+    workClockTick(); // (issue #498, round 190xm)
     engine.getMeters().expirePower (juce::Time::getMillisecondCounter()); // (round 190lr: the RMS sums stop with their reader)
     engine.getMeters().expireCorrelation (juce::Time::getMillisecondCounter()); // (round 190qh: the correlation sums too)
     {

@@ -263,6 +263,9 @@ public:
     void stampWorkTime();
     double workSecondsNow() const;
     void resetWorkTime();  // Project info › "Reset working time": created = now, working time 0, the clock restarts
+    // Issue #498 (round 190xm, LYNX extra core/WorkClock.h): the clock paused (the time so far added) or running again
+    void setWorkClockRunning (bool running);
+    bool isWorkClockRunning() const noexcept { return ! workPaused; }
     void markCreatedNow(); // a new project: Project info › created = now (when it has no date yet)
     // issue #231 (round 190ns): a project without a date takes `file`'s creation date (platform::fileBirthSeconds), when the
     // file system keeps one; nothing changes otherwise
@@ -2029,6 +2032,7 @@ private:
     std::vector<int> selectedChannels { 0 };
     bool modified = false;
     double workSince = 0.0; // wall clock (ms since 1970) when the working time was last added
+    bool workPaused = false; // (issue #498: workSince stays 0 while paused)
     std::unique_ptr<StreamPrefetcher> prefetcher; // only with an audio device (playing live)
 
     std::size_t maxUndoSteps = prefs::defaultUndoLevels;

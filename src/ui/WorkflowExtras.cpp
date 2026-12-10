@@ -1,6 +1,8 @@
 #include "ui/WorkflowExtras.h"
 
 #include <utility>
+#include "core/WorkClock.h" // (issue #498)
+#include "core/ClipCues.h" // (issues #376, #377)
 #include "core/EscClose.h"
 #include "core/MarkerPlan.h" // round 190sv (#304)
 #include "core/RulerGestures.h" // round 190nq (#227)
@@ -252,6 +254,14 @@ bool readUiOption (const juce::String& key, bool on)
         sliceextras::escapeCancels = on;
     else if (key == "sliceHoverLine") // round 190st (#340)
         sliceextras::hoverLine = on;
+    else if (key == "workTimeActive") // issue #498 (round 190xm)
+        workclock::activeOnly = on;
+    else if (key == "channelVolumeCue") // issue #376 (round 190xm)
+        clipcues::channelVolume = on;
+    else if (key == "insertSoloCue") // issue #377 (round 190xm)
+        clipcues::insertSolo = on;
+    else if (key == "areaTones") // issue #422 (round 190xm)
+        theme::colour::areas::tones = on;
     else if (key == "fileMarkerHints") // round 190st (#316)
         filemarkers::hintsOn = on;
     else if (key == "stretchSpeeds") // round 190st (#314)
@@ -391,6 +401,9 @@ juce::String uiOptionsText()
            + "\ntrackHeader=" + juce::String (trackheader::current().toString())
            + "\nclipFades=" + juce::String (fadedefaults::current().toString()) // (round 190tr, #349)
            + "\nsliceEscape=" + juce::String (sliceextras::escapeCancels ? 1 : 0) + "\nsliceHoverLine=" + juce::String (sliceextras::hoverLine ? 1 : 0)
+           + "\nworkTimeActive=" + juce::String (workclock::activeOnly ? 1 : 0) // (issue #498, round 190xm)
+           + "\nchannelVolumeCue=" + juce::String (clipcues::channelVolume ? 1 : 0) + "\ninsertSoloCue=" + juce::String (clipcues::insertSolo ? 1 : 0) // (#376, #377)
+           + "\nareaTones=" + juce::String (theme::colour::areas::tones ? 1 : 0) // (#422)
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
@@ -515,6 +528,14 @@ std::optional<bool> extraOn (std::string_view id)
         return sliceextras::escapeCancels;
     if (id == "playlist.sliceHoverLine") // round 190st (#340)
         return sliceextras::hoverLine;
+    if (id == "files.workTimeActive") // issue #498 (round 190xm)
+        return workclock::activeOnly;
+    if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
+        return clipcues::channelVolume;
+    if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)
+        return clipcues::insertSolo;
+    if (id == "appearance.areaTones") // issue #422 (round 190xm)
+        return theme::colour::areas::tones;
     if (id == "playlist.fileMarkerHints") // round 190st (#316)
         return filemarkers::hintsOn;
     if (id == "playlist.stretchSpeeds") // round 190st (#314)
@@ -681,6 +702,19 @@ bool setExtra (std::string_view id, bool on)
         sliceextras::escapeCancels = on;
     else if (id == "playlist.sliceHoverLine") // round 190st (#340)
         sliceextras::hoverLine = on;
+    else if (id == "files.workTimeActive") // issue #498 (round 190xm)
+        workclock::activeOnly = on;
+    else if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
+        clipcues::channelVolume = on;
+    else if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)
+        clipcues::insertSolo = on;
+    else if (id == "appearance.areaTones") // issue #422 (round 190xm)
+    {
+        theme::colour::areas::tones = on;
+        for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+            if (auto* c = juce::Desktop::getInstance().getComponent (i))
+                c->repaint();
+    }
     else if (id == "playlist.fileMarkerHints") // round 190st (#316)
         filemarkers::hintsOn = on;
     else if (id == "playlist.stretchSpeeds") // round 190st (#314)

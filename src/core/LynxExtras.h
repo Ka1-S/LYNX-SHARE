@@ -443,6 +443,21 @@ inline constexpr Item items[] = {
     { "patterns.cloneKeepsNames", TR_NOOP ("Playlist"), TR_NOOP ("Keep existing pattern names when cloning"),
       TR_NOOP ("On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here."),
       "ui-options.txt:cloneKeepsNames" },
+    // issue #422 (round 190xm, ui/Theme.h colour::areas): visual only, on by default
+    { "appearance.areaTones", TR_NOOP ("Appearance"), TR_NOOP ("Each area keeps a tone of its own (LYNX)"),
+      TR_NOOP ("The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere."),
+      "ui-options.txt:areaTones" },
+    // issues #376 / #377 (round 190xm, core/ClipCues.h): visual only, on by default
+    { "playlist.channelVolumeCue", TR_NOOP ("Playlist"), TR_NOOP ("Clips say when their channel is at -inf dB (LYNX)"),
+      TR_NOOP ("An audio clip whose channel's volume is all the way down shows \"(channel at -inf dB)\" after its name, so a clip that stays silent shows why. FL Studio has no such cue. Its only switch is here."),
+      "ui-options.txt:channelVolumeCue" },
+    { "playlist.insertSoloCue", TR_NOOP ("Playlist"), TR_NOOP ("Show a Mixer solo that no Playlist track shows (LYNX)"),
+      TR_NOOP ("When an insert is soloed in the Mixer and no Playlist track is linked to it, a tag in the Playlist's top-right corner names it: everything else is silent. FL Studio has no such tag. Its only switch is here."),
+      "ui-options.txt:insertSoloCue" },
+    // issue #498 (round 190xm, core/WorkClock.h): FL's working time counts all the time the project is open (REA 167g)
+    { "files.workTimeActive", TR_NOOP ("Files"), TR_NOOP ("Working time counts only while you work (LYNX)"),
+      TR_NOOP ("Project info's working time stops while LYNX is in the background and after 5 minutes without a click, a key or playback. Off, as in FL Studio: it counts all the time the project is open. Its only switch is here."),
+      "ui-options.txt:workTimeActive" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },
@@ -468,7 +483,7 @@ inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixe
                                                   "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
                                                   "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
                                                   "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped",
-                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds" };
+                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds", "appearance.areaTones" };
 
 constexpr bool isVisual (std::string_view id) noexcept
 {
