@@ -14310,3 +14310,4 @@ countries: fr be ch ca lu
 "{0} more routes would make a loop too." = "{0} autre(s) routage(s) créerai(en)t aussi une boucle."
 "1 more route would make a loop too." = "1 autre(s) routage(s) créerai(en)t aussi une boucle."
 "{0} files selected" = "{0} fichiers sélectionnés"
+"The selected channel is about to be deleted." = "Le canal sélectionné va être supprimé."

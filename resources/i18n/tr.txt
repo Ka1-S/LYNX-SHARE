@@ -14310,3 +14310,4 @@ countries: tr
 "{0} more routes would make a loop too." = "{0} yönlendirme daha da döngü oluşturur."
 "1 more route would make a loop too." = "1 yönlendirme daha da döngü oluşturur."
 "{0} files selected" = "{0} dosya seçildi"
+"The selected channel is about to be deleted." = "Seçili kanal silinmek üzere."

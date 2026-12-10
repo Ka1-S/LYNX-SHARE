@@ -14310,3 +14310,4 @@ countries: kr
 "{0} more routes would make a loop too." = "{0}개의 라우팅도 루프가 생깁니다."
 "1 more route would make a loop too." = "1개의 라우팅도 루프가 생깁니다."
 "{0} files selected" = "파일 {0}개 선택됨"
+"The selected channel is about to be deleted." = "선택한 채널이 삭제됩니다."

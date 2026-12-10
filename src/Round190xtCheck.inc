@@ -5,6 +5,7 @@
     // screen. Shots (with a prefix): <prefix>-<name>.png and @150.png.
     // a shot at 100 % and 150 % (<prefix>-<name>.png and <prefix>-<name>@150.png)
     juce::String xtShots;
+    std::function<void (const juce::String&, bool)> xtCheck = [] (const juce::String&, bool) {};
     void snap (juce::Component& c, juce::Rectangle<int> area, const juce::String& name)
     {
         if (xtShots.isEmpty())
@@ -40,6 +41,7 @@
         const char* names[] = { "Kick and snare loop", "Hi-hats (open)", "Bassline 808 long", "Lead vocal take 3", "Pad strings", "FX risers", "Piano chords", "Backing vocals" };
         for (int t = 0; t < 8; ++t)
             song.playlistTracks[(std::size_t) t].name = names[t];
+        layoutstyle::setCurrent (layoutstyle::Style::pattern);
         ui.setLayoutStyle (layoutstyle::Style::pattern);
         offline.setSong (song);
         pump();
@@ -52,6 +54,28 @@
         ui.selectTabForSnapshot (3);
         pump();
         snap (ui, {}, "mixer-pattern");
+        // the Channel rack's Delete...: FL's confirm (answered Cancel; the channel stays)
+        {
+            const auto channels = offline.getSong().channels.size();
+            const auto menu = ui.getRackForSnapshot().getChannelMenuForSnapshot (0);
+            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                if (it.getItem().text.upToFirstOccurrenceOf ("\t", false, false).removeCharacters (juce::String::charToString (1)) == tr ("Delete...")
+                    && it.getItem().action != nullptr)
+                {
+                    it.getItem().action();
+                    break;
+                }
+            pump();
+            auto* modal = juce::Component::getCurrentlyModalComponent();
+            xtCheck ("Delete... asks FL's question first", modal != nullptr && offline.getSong().channels.size() == channels);
+            if (modal != nullptr)
+            {
+                snap (*modal, {}, "channel-delete");
+                modal->exitModalState (0);
+            }
+            pump();
+            xtCheck ("Cancel keeps the channel", offline.getSong().channels.size() == channels);
+        }
         ui.showCustomizeForSnapshot (0);
         pump();
         if (auto* panel = ui.customizeForSnapshot())
@@ -70,7 +94,9 @@
             pump();
         }
         juce::PopupMenu::dismissAllActiveMenus();
+        layoutstyle::setCurrent (layoutstyle::Style::simple);
         ui.setLayoutStyle (layoutstyle::Style::simple);
+        ui.setSize (1400, 1180); // (the Finish dock's Save section in view)
         offline.setSong (Song::makeDefault());
         pump();
         if (auto* simple = ui.getSimpleWorkflowForSnapshot())
@@ -95,6 +121,7 @@
             if (! ok && result == "OK")
                 result = "ERROR " + what;
         };
+        xtCheck = [&check] (const juce::String& what, bool ok) { check (what, ok); };
 
         // ---- FL's Ctrl+R: File › Export › Wave file (FL's "Last exported format(s)" has no key)
         {
@@ -204,8 +231,8 @@
             view = nullptr;
             settle (10);
         }
-        if (shots.isNotEmpty())
-            uiShots (shots, settle);
+        uiShots (shots, settle); // (the main window's parts: checks, and shots with a prefix)
+        xtCheck = [] (const juce::String&, bool) {};
         layoutstyle::setCurrent (layoutBefore);
         return result;
 #endif

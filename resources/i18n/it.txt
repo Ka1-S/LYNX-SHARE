@@ -14310,3 +14310,4 @@ countries: it ch sm
 "{0} more routes would make a loop too." = "Anche altri {0} instradamenti creerebbero un loop."
 "1 more route would make a loop too." = "Anche altri 1 instradamenti creerebbero un loop."
 "{0} files selected" = "{0} file selezionati"
+"The selected channel is about to be deleted." = "Il canale selezionato sta per essere eliminato."

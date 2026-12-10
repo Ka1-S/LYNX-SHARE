@@ -14310,3 +14310,4 @@ countries: de at ch li lu
 "{0} more routes would make a loop too." = "{0} weitere Route(n) ergäbe(n) ebenfalls eine Schleife."
 "1 more route would make a loop too." = "1 weitere Route(n) ergäbe(n) ebenfalls eine Schleife."
 "{0} files selected" = "{0} Dateien ausgewählt"
+"The selected channel is about to be deleted." = "Der ausgewählte Kanal wird gleich gelöscht."

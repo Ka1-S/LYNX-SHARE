@@ -8909,11 +8909,13 @@ void PlaylistComponent::mouseDrag (const juce::MouseEvent& e)
         {
             // copies of the painted clip on the track under the mouse; issue #348 (round 190sq, FL 2026): with snap on each
             // one starts on the grid (the clip's length rounded up to whole snap steps), with snap off end to end
-            // #439 (round 190xm): in every direction, left and up / down too (it painted only rightwards)
+            // #439 (round 190xm): to the left too (it painted only rightwards). Round 190xt (FL 2026 on screen,
+            // ux035b_190xt/shots/fl-439-paint-*.png): FL's stroke keeps the track it started on — a diagonal stroke paints
+            // along that track only, a vertical one paints nothing more — so the copies stay on the first clip's track
             const auto tick = snap (xToTick (e.x), snapOn);
             const auto length = noteedit::paintStride (paintClip.length, snapOn ? gridTicks() : 1);
-            const auto track = yToTrack (e.y);
-            const auto step = plmouse::paintSlots (paintAnchor, length, (double) tick, track != paintTrack);
+            const auto track = paintClip.track;
+            const auto step = plmouse::paintSlots (paintAnchor, length, (double) tick, false);
             paintAnchor = step.anchor;
             paintTrack = track;
 

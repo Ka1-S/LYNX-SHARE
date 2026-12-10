@@ -239,7 +239,7 @@
             plmouse::zoomKeepsTrackTop = keep.zoomTop;
         }
 
-        // ===== #439: Draw + Shift+drag paints in every direction (and the Paint tool) ====================================
+        // ===== #439: Draw + Shift+drag paints left and right on its first track (and the Paint tool; FL, round 190xt) ====================================
         for (const auto tool : { EditTool::pencil, EditTool::brush })
         {
             layoutstyle::setCurrent (layoutstyle::Style::pattern);
@@ -275,13 +275,30 @@
             for (int t = 11; t >= 9; --t)
                 playlist.mouseDrag (Xm190Kit::event (playlist, { xOfBar (5.5), yOf (t) }, press));
             playlist.mouseUp (Xm190Kit::event (playlist, { xOfBar (5.5), yOf (9) }, mods));
-            bool downOk = true, upOk = true;
-            for (int t = 4; t <= 8; ++t)
-                downOk = downOk && clipsOn (engine.getSong(), t) == std::vector<std::int64_t> ({ 2 * bar });
-            for (int t = 9; t <= 12; ++t)
-                upOk = upOk && clipsOn (engine.getSong(), t) == std::vector<std::int64_t> ({ 5 * bar });
-            kit.check ("#439 " + name + ": a stroke straight down paints each track it crosses", downOk);
-            kit.check ("#439 " + name + ": a stroke straight up paints each track it crosses", upOk);
+            // round 190xt (FL 2026 on screen): the stroke keeps its first track — straight down / up paints nothing more,
+            // the first clip stays alone on its track
+            bool downOk = clipsOn (engine.getSong(), 4) == std::vector<std::int64_t> ({ 2 * bar }), upOk = clipsOn (engine.getSong(), 12) == std::vector<std::int64_t> ({ 5 * bar });
+            for (int t = 5; t <= 8; ++t)
+                downOk = downOk && clipsOn (engine.getSong(), t).empty();
+            for (int t = 9; t <= 11; ++t)
+                upOk = upOk && clipsOn (engine.getSong(), t).empty();
+            kit.check ("#439 " + name + ": a stroke straight down keeps its first track (FL)", downOk);
+            kit.check ("#439 " + name + ": a stroke straight up keeps its first track (FL)", upOk);
+            // a diagonal stroke paints along the first track only (FL): from track 1 at bar 10 down to track 3 at bar 14
+            playlist.mouseDown (Xm190Kit::event (playlist, { xOfBar (9.5), yOf (1) }, press));
+            for (int k = 1; k <= 8; ++k)
+                playlist.mouseDrag (Xm190Kit::event (playlist, { xOfBar (9.5 + k * 0.45), yOf (1 + k / 4) }, press));
+            playlist.mouseUp (Xm190Kit::event (playlist, { xOfBar (13.1), yOf (3) }, mods));
+            const auto lateOn = [&] (int t) {
+                std::vector<std::int64_t> out;
+                for (const auto start : clipsOn (engine.getSong(), t))
+                    if (start >= 9 * bar)
+                        out.push_back (start);
+                return out;
+            };
+            const auto diagonalOk = lateOn (1) == std::vector<std::int64_t> ({ 9 * bar, 10 * bar, 11 * bar, 12 * bar, 13 * bar }) && lateOn (2).empty() && lateOn (3).empty();
+            kit.check ("#439 " + name + ": a diagonal stroke paints along its first track only (FL)", diagonalOk,
+                       juce::String ((int) lateOn (1).size()) + " on its track");
             // rightwards stays as it was (end to end on the grid)
             playlist.mouseDown (Xm190Kit::event (playlist, { xOfBar (10.5), yOf (14) }, press));
             for (double b = 10.9; b <= 13.6; b += 0.4)

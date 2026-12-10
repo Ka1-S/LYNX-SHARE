@@ -14310,3 +14310,4 @@ countries: nl be
 "{0} more routes would make a loop too." = "Nog {0} route(s) zou(den) ook een lus maken."
 "1 more route would make a loop too." = "Nog 1 route(s) zou(den) ook een lus maken."
 "{0} files selected" = "{0} bestanden geselecteerd"
+"The selected channel is about to be deleted." = "Het geselecteerde kanaal wordt zo verwijderd."

@@ -14310,3 +14310,4 @@ countries: ru by kz
 "{0} more routes would make a loop too." = "Ещё {0} маршрут(а) тоже дали бы петлю."
 "1 more route would make a loop too." = "Ещё 1 маршрут(а) тоже дали бы петлю."
 "{0} files selected" = "Выбрано файлов: {0}"
+"The selected channel is about to be deleted." = "Выбранный канал будет удалён."

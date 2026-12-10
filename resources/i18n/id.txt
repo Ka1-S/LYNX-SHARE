@@ -14310,3 +14310,4 @@ countries: id
 "{0} more routes would make a loop too." = "{0} rute lain juga akan membuat loop."
 "1 more route would make a loop too." = "1 rute lain juga akan membuat loop."
 "{0} files selected" = "{0} file dipilih"
+"The selected channel is about to be deleted." = "Channel yang dipilih akan dihapus."

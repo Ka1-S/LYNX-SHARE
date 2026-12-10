@@ -381,7 +381,7 @@ public:
 
     void getIdealSize (int& width, int& height) override
     {
-        width = pad * 2 + across * cell;
+        width = left + pad + across * cell;
         height = pad * 2 + rows() * cell;
     }
 
@@ -416,9 +416,9 @@ public:
     }
 
 private:
-    static constexpr int cell = 16, pad = 4;
+    static constexpr int cell = 16, pad = 4, left = 36; // (left: the grid starts under the items' text, as Live's)
     int rows() const noexcept { return (cells + across - 1) / across; }
-    juce::Rectangle<int> cellBounds (int i) const noexcept { return { pad + (i % across) * cell, pad + (i / across) * cell, cell, cell }; }
+    juce::Rectangle<int> cellBounds (int i) const noexcept { return { left + (i % across) * cell, pad + (i / across) * cell, cell, cell }; }
     int indexAt (juce::Point<int> p) const noexcept
     {
         for (int i = 0; i < cells; ++i)

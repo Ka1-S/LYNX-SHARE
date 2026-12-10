@@ -14310,3 +14310,4 @@ countries: cn sg
 "{0} more routes would make a loop too." = "另有 {0} 个路由也会形成回路。"
 "1 more route would make a loop too." = "另有 1 个路由也会形成回路。"
 "{0} files selected" = "已选择 {0} 个文件"
+"The selected channel is about to be deleted." = "所选通道即将被删除。"

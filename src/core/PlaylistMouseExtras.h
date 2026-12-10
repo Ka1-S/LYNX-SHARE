@@ -11,7 +11,8 @@
 //  - #477, LYNX extra plmouse::rightClickDeletesEverywhere (off by default): a right click on a Playlist clip deletes it
 //    (FL's erase sweep) in the Clip-launch and Simple layouts too; the clip menu stays on the clip's menu icon, as in the
 //    Pattern layout. The session clip grid keeps its own menu.
-//  - #439: the paint stroke (the Paint tool, the Draw tool with Shift) paints in every direction: paintSlots.
+//  - #439: the paint stroke (the Paint tool, the Draw tool with Shift) paints to the left too: paintSlots. (Round 190xt, FL 2026
+//    on screen: the stroke keeps the track it started on; the Playlist passes newTrack = false.)
 // ui/WorkflowExtras.cpp keeps the switches in ui-options.txt. No JUCE: tests/Issues190xmPlTests.inc.
 
 #include <algorithm>

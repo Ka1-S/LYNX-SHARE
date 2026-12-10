@@ -4386,9 +4386,26 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         menu.addItem (theme::mnemonic (tr ("Delete {0} channels", { juce::String (selected) }), 'D') + "\tAlt+Del", selected < count, false, [this] { deleteSelected(); });
     else
         menu.addItem (theme::mnemonic (tr ("Delete..."), 'D') + "\tAlt+Del", count > 1, false, [this, channel] {
-            closeEditor (channel);
-            engine.editSong ([channel] (Song& s) { s.removeChannel (channel); });
-            openEditorRow = -1;
+            // round 190xt (audit C-channelRack A04; FL 2026 on screen, ux035b_190xt/shots/fl-channel-delete-confirm.png):
+            // FL asks first — "Confirm", "The selected channel is about to be deleted.", Remember my choice, Ok / Cancel
+            const auto remove = [safe = juce::Component::SafePointer<ChannelRackComponent> (this), channel] {
+                if (safe == nullptr || channel >= (int) safe->engine.getSong().channels.size())
+                    return;
+                safe->closeEditor (channel);
+                safe->engine.editSong ([channel] (Song& s) { s.removeChannel (channel); });
+                safe->openEditorRow = -1;
+            };
+            if (! messages::shown ("DeleteChannel"))
+                return remove();
+            FlMessage box { tr ("Confirm"), tr ("The selected channel is about to be deleted."), { tr ("OK"), tr ("Cancel") }, true };
+            box.icon = juce::MessageBoxIconType::WarningIcon; // (FL's "!")
+            showFlMessage (box, [remove] (int button, bool remember) {
+                if (button != 1)
+                    return;
+                if (remember)
+                    messages::setShown ("DeleteChannel", false);
+                remove();
+            });
         });
 
     // FL's "Assign to new instrument track" after a line, the last item of the left column (LineAssignInstrTrackMenu,

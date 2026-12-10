@@ -14310,3 +14310,4 @@ countries: jp
 "{0} more routes would make a loop too." = "ほかに {0} 件のルーティングもループになります。"
 "1 more route would make a loop too." = "ほかに 1 件のルーティングもループになります。"
 "{0} files selected" = "{0} 個のファイルを選択中"
+"The selected channel is about to be deleted." = "選択したチャンネルを削除します。"

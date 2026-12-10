@@ -474,7 +474,7 @@ public:
                         if (inRange (ct, r))
                             picked.insert ({ ct, r });
         }
-        clearRange();
+        rangeTrack0 = rangeScene0 = -1; // (the rectangle ends; the picks stay)
         sceneSelected = titleSelected = false;
         if (picked.erase ({ t, row }) == 0)
             picked.insert ({ t, row }), selectedTrack = t, selectedScene = row;

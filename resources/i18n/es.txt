@@ -14310,3 +14310,4 @@ countries: es mx ar co cl pe ve
 "{0} more routes would make a loop too." = "{0} enrutamiento(s) más también crearía(n) un bucle."
 "1 more route would make a loop too." = "1 enrutamiento(s) más también crearía(n) un bucle."
 "{0} files selected" = "{0} archivos seleccionados"
+"The selected channel is about to be deleted." = "El canal seleccionado está a punto de eliminarse."

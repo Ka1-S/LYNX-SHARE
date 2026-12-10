@@ -14310,3 +14310,4 @@ countries: tw hk mo
 "{0} more routes would make a loop too." = "另有 {0} 個路由也會形成迴路。"
 "1 more route would make a loop too." = "另有 1 個路由也會形成迴路。"
 "{0} files selected" = "已選取 {0} 個檔案"
+"The selected channel is about to be deleted." = "所選通道即將被刪除。"
