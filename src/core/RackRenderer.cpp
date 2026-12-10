@@ -9261,6 +9261,10 @@ void RackRenderer::silenceChannels (const RackState& state, const char* channels
         if (c < state.echoes.size() && state.echoes[c] != nullptr)
             state.echoes[c]->reset();
     }
+    // issue #493 (round 190xm): the transport goes on (render-ahead dropped its blocks: a drop the window did not foresee,
+    // no jump): the audio clips in progress on these channels start again where it is, as after an edit of the clips
+    // (before, they stayed silent until the next Stop / Play or jump)
+    followClips = true;
 }
 
 // --- round 190un (issue #381): the live engine's deferred stretch renders (core/StretchDefer.h) ------------------------------
