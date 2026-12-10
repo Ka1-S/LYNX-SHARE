@@ -627,18 +627,27 @@ void Preview::paint (juce::Graphics& g)
     const auto mid = wave.getCentreY(), half = wave.getHeight() * 0.5f;
     // the waveform's peak scale: the loudest column, before or after (a levelling boost must not run off the top)
     const auto cols = (int) std::floor (wave.getWidth());
+    // each pixel column shows the loudest overview column it covers (one sample of them would alias with the voice's
+    // period into a comb)
+    std::vector<float> peakOf ((std::size_t) std::max (0, cols), 0.0f);
+    for (int x = 0; x < cols; ++x)
+    {
+        const auto n = m->peaks.size();
+        const auto from = std::min (n - 1, (std::size_t) ((double) x / (double) cols * (double) n));
+        const auto to = std::max (from + 1, std::min (n, (std::size_t) std::ceil ((double) (x + 1) / (double) cols * (double) n)));
+        for (auto i = from; i < to; ++i)
+            peakOf[(std::size_t) x] = std::max (peakOf[(std::size_t) x], m->peaks[i]);
+    }
     auto top = 1.0e-4f;
     for (int x = 0; x < cols; ++x)
     {
         const auto t = ((double) x + 0.5) / (double) cols * seconds;
-        const auto p = m->peaks[std::min (m->peaks.size() - 1, (std::size_t) ((double) x / (double) cols * (double) m->peaks.size()))];
-        top = std::max (top, p * std::max (1.0f, std::pow (10.0f, panel.gainDbAt (t) / 20.0f)));
+        top = std::max (top, peakOf[(std::size_t) x] * std::max (1.0f, std::pow (10.0f, panel.gainDbAt (t) / 20.0f)));
     }
     for (int x = 0; x < cols; ++x)
     {
         const auto t = ((double) x + 0.5) / (double) cols * seconds;
-        const auto at = std::min (m->peaks.size() - 1, (std::size_t) ((double) x / (double) cols * (double) m->peaks.size()));
-        const auto before = m->peaks[at] / top;
+        const auto before = peakOf[(std::size_t) x] / top;
         const auto after = std::min (1.0f, before * std::pow (10.0f, panel.gainDbAt (t) / 20.0f));
         const auto px = wave.getX() + (float) x;
         g.setColour (textSecondary.withAlpha (0.22f));
