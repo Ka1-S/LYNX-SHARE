@@ -12,7 +12,8 @@
 // range's tracks keep their timing after it (REAPER's default, ripple off).
 //
 // Plain edits on a Song, each run inside AudioEngine::editSong (one undo step). JUCE-free and header-only; tested in
-// tests/AutoModes190paTests.inc.
+// tests/AutoModes190paTests.inc and tests/Razor190y0Tests.inc (round 190y0, issue #426: audio, pattern and automation
+// clips cut at the edges, copy by drag, the switches per layout).
 
 #include <algorithm>
 #include <cstdint>
@@ -321,6 +322,27 @@ inline Range moveRange (Song& song, const Range& r, std::int64_t deltaTicks, int
     return out;
 }
 
+// Copy by drag (round 190y0, issue #426: REAPER's Ctrl+left drag of a razor area, Live's Ctrl+drag of a time selection):
+// what the range holds is laid again `deltaTicks` later and `deltaTracks` lower, cut at its edges as Move does; the
+// source stays as it was (unless the copy lands over it), what lay at the target goes first (REAPER's "trim content
+// behind razor edits"). A lane's curve is copied along its own lane only (`deltaTracks` 0). Returns the range of the copy.
+inline Range copyRangeTo (Song& song, const Range& r, std::int64_t deltaTicks, int deltaTracks)
+{
+    if (r.empty() || (deltaTicks == 0 && deltaTracks == 0))
+        return r;
+    deltaTicks = std::max (deltaTicks, -r.from);
+    deltaTracks = std::max (deltaTracks, -r.top());
+    auto copy = copyRange (song, r);
+    if (deltaTracks != 0) // (a lane belongs to its track's parameter: it stays out of a copy to other tracks)
+        copy.lanes.clear();
+    auto out = pasteRange (song, r.from + deltaTicks, r.top() + deltaTracks, copy);
+    out.tracks.clear();
+    for (const auto t : r.tracks)
+        out.tracks.push_back (t + deltaTracks);
+    out.laneAutomation = deltaTracks == 0 ? r.laneAutomation : -1;
+    return out;
+}
+
 // What a range holds that a render can play: the indices of its tracks' clips crossing it (pattern and audio; the
 // render plays them through the range, cut at its edges: core/QuickRender.h planRange).
 inline std::vector<int> renderClips (const Song& song, const Range& r)
@@ -338,10 +360,37 @@ inline std::vector<int> renderClips (const Song& song, const Range& r)
 // --- The Playlist's switch ----------------------------------------------------------------------------------------
 // Ctrl+Alt+drag in the Playlist grid draws a range (FL 2026's Playlist gives Ctrl+Alt+drag no action of its own: Ctrl+
 // drag selects, Alt only turns snap off; checked against FL's online manual's Playlist page, round 190pa). The Pattern
-// layout offers it as a LYNX extra (Settings › LYNX extras, off by default); the Clip-launch layout's Arrangement always.
+// layout offers it as a LYNX extra (Settings › LYNX extras, off by default); the Clip-launch layout's Arrangement always;
+// the Simple layout always (round 190y0, issue #426: the timeline layout, BandLab has no gesture of its own there).
 inline bool& patternLayoutOn()
 {
     static bool on = false;
     return on;
 }
+
+// Round 190y0 (issue #426): the Razor switch on the Playlist's tool strip, REAPER's razor edit toolbar button (its
+// "Arrange view override B": a plain left drag draws a razor area, over clips too; REAPER 7 user guide 7.3). While it
+// is on, a left drag in the grid draws a range whatever the tool; a click without a drag stays the tool's click. Offered
+// where range edits are on and Live has no gesture of its own for them: the Simple layout always, the Pattern layout
+// with the extra above (FL's strip is unchanged without it); the Clip-launch Arrangement draws Live's time selection
+// with a plain drag already. Not saved (a tool in use is not either).
+inline bool& razorSwitch()
+{
+    static bool on = false;
+    return on;
+}
+
+enum class Layout
+{
+    pattern,
+    clipLaunch,
+    simple
+};
+
+// Where ranges can be drawn at all (the Playlist's rangeEditsOn).
+inline bool editsOn (Layout layout) noexcept { return layout != Layout::pattern || patternLayoutOn(); }
+// Where the Razor switch shows on the tool strip.
+inline bool razorOffered (Layout layout) noexcept { return layout == Layout::simple || (layout == Layout::pattern && patternLayoutOn()); }
+// Whether a plain left drag draws a range now.
+inline bool razorDrawing (Layout layout) noexcept { return razorOffered (layout) && razorSwitch(); }
 } // namespace lynx::rangeedit

@@ -4926,7 +4926,11 @@ ChangeLabel AudioEngine::getHistoryLabel (int index) const
         const auto& step = i < sessionUndo.size() ? sessionUndo[i] : sessionRedo[sessionRedo.size() - 1 - (i - sessionUndo.size())];
         auto label = describeChange (step.first, i + 1 == sessionUndo.size() && sessionAfterOpen ? song : step.second);
         if (step.action != undonames::Action::none)
+        {
             label.action = step.action;
+            if (const auto* own = undonames::names (step.action).lynx) // (round 190y0: LYNX's name of a range edit)
+                label.text = own, label.arg.clear();
+        }
         return label;
     }
 
@@ -4936,7 +4940,11 @@ ChangeLabel AudioEngine::getHistoryLabel (int index) const
     const auto step = (std::size_t) index - 1;
     const auto named = step < undoStack.size() ? undoStack[step].action : redoStack[redoStack.size() - 1 - (step - undoStack.size())].action;
     if (named != undonames::Action::none)
+    {
         label.action = named;
+        if (const auto* own = undonames::names (named).lynx) // (round 190y0: LYNX's name of a range edit, the Simple layout's)
+            label.text = own, label.arg.clear();
+    }
     return label;
 }
 

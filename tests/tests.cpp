@@ -18211,6 +18211,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "AutoLinks190ovTests.inc" // round 190ov (0.1.31): FL automation clips linked to several controls
 #include "PluginPack190ovTests.inc" // round 190ov (0.1.31): the later LYNX-own engines in the plugin pack
 #include "AutoModes190paTests.inc" // round 190pa (0.1.31): automation write modes (P21), range edits on chosen tracks (P14)
+#include "Razor190y0Tests.inc" // round 190y0 (0.1.35, issue #426): razor edits on audio / pattern / automation clips, copy by drag
 #include "Tracks190peTests.inc" // round 190pe (0.1.31): track versions (P20) and the import of tracks from another project (P11)
 #include "Jsfx190pjTests.inc" // round 190pj (0.1.32): JSFX support stages 1-2 (issue #241)
 #include "Issue258_190pvTests.inc" // round 190pv: issue #258, a cloned channel's own automation drives its sound

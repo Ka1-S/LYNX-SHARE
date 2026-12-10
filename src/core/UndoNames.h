@@ -18,6 +18,10 @@
 
 #include "core/LayoutStyle.h"
 
+#ifndef TR_NOOP
+ #define TR_NOOP(text) text // marks a literal for translation (tools/i18n_keys.py scans core too)
+#endif
+
 namespace lynx::undonames
 {
 enum class Action : std::uint16_t
@@ -53,6 +57,8 @@ enum class Action : std::uint16_t
     tempo, swing, timeSignature, masterPitch, projectInfo, songMode,
     // FL's legacy pattern blocks, comping
     blocksEdit, compEdit,
+    // round 190y0 (issue #426): range (razor) edits on chosen tracks, core/RangeEdit.h
+    rangeDelete, rangeCut, rangePaste, rangeMove, rangeCopy, rangeDuplicate, rangeSplit,
     edit,  // anything else
     start, // the History's first row (FL: "Last reset")
     count
@@ -62,6 +68,9 @@ struct Names
 {
     const char* fl;   // FL 2026, lowercase as its Edit menu shows it; may hold {0}
     const char* live; // Live 12, as its Edit menu shows it; may hold {0}; nullptr: LYNX's name
+    // round 190y0: LYNX's own name (English, translated by the UI) when the step's action names it better than what
+    // changed does (describeChange would say "Edit clips" for a range edit); nullptr: describeChange's
+    const char* lynx = nullptr;
 };
 
 // The names of an action. {0} stands for ChangeLabel::arg where the name has it (FL: "knob tweak ({0} - Volume)").
@@ -190,6 +199,15 @@ constexpr Names names (Action a) noexcept
         case Action::songMode: return { "pattern/song mode", "Change Value" };
         case Action::blocksEdit: return { "pattern", "Change Value" };                             // p |
         case Action::compEdit: return { "playlist", "Drop Clip(s)" };                              // p |
+        // round 190y0 (issue #426): range (razor) edits. FL has none (a LYNX extra in its layout): FL's Playlist wording
+        // ("playlist delete clip", "playlist paste"); Live's time selection over tracks: the closest captured names
+        case Action::rangeDelete: return { "playlist delete range", "Delete Clip(s)", TR_NOOP ("Delete range") };      // | c (L4.2 form)
+        case Action::rangeCut: return { "playlist cut range", "Delete Clip(s)", TR_NOOP ("Cut range") };               // | c (L4.2 form)
+        case Action::rangePaste: return { "playlist paste range", "Paste Clip(s)", TR_NOOP ("Paste range") };          // | c (190td L1)
+        case Action::rangeMove: return { "playlist move range", "Drop Clip(s)", TR_NOOP ("Move range") };              // | c (L4.1)
+        case Action::rangeCopy: return { "playlist copy range", "Drop Clip(s)", TR_NOOP ("Copy range") };              // | c (L4.1 form)
+        case Action::rangeDuplicate: return { "playlist duplicate range", "Duplicate Clip(s)", TR_NOOP ("Duplicate range") }; // | c (190td L1)
+        case Action::rangeSplit: return { "playlist split range", "Split", TR_NOOP ("Split at the range's edges") };   // | c (190td L1)
         case Action::start: return { "last reset", nullptr };                                     // c (A8 History) | (Live has no list)
     }
     return { "edit", "Change Value" };
