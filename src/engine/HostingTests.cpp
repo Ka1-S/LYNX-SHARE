@@ -63,8 +63,12 @@ std::optional<juce::PluginDescription> firstType (PluginHost& host, const juce::
 {
     host.addPluginFile (juce::File (path));
     std::optional<juce::PluginDescription> any, effect;
+    // (round 190xu: on Windows a VST3 bundle's description names its inner module, <bundle>\Contents\x86_64-win\<name>.vst3,
+    // not the bundle folder the test was given: the hosting gate's "LYNX Test Param.vst3" case was "plugin not found" there)
+    const juce::File given (path);
     for (const auto& t : host.getKnownPlugins().getTypes())
-        if (juce::File (t.fileOrIdentifier) == juce::File (path) || t.fileOrIdentifier == path)
+        if (juce::File (t.fileOrIdentifier) == given || t.fileOrIdentifier == path
+            || (given.isDirectory() && juce::File (t.fileOrIdentifier).isAChildOf (given)))
         {
             if (! any)
                 any = t;
