@@ -19446,6 +19446,7 @@ private:
             LynxApplication& app;
             juce::File report;
             juce::String text;
+            std::shared_ptr<UiPerfLatency> wheelLatency; // round 190xz: every wheel step's input -> paint (wheelAt arms it)
             std::vector<Step> steps;
             std::size_t step = 0;
             int frame = -1;
@@ -19527,6 +19528,8 @@ private:
                     times.clear();
                     rendered.clear();
                     frames.clear();
+                    if (wheelLatency != nullptr) // (round 190xz: the set-up's own wheel, none expected, is not this step's)
+                        wheelLatency->take ({});
                     paintedPixels = 0.0;
                     lynx::ui::windowframes::Registry::get().reset(); // (round 190wd: every native window's frames)
                     wallStart = juce::Time::getMillisecondCounterHiRes();
@@ -19580,6 +19583,10 @@ private:
                      << "\n    CPU " << juce::String (wall > 0.0 ? 100.0 * cpu / wall : 0.0, 0) << "% (process, " << juce::String (wall / 1000.0, 1) << " s), message thread "
                      << juce::String (wall > 0.0 ? 100.0 * messageCpu / wall : 0.0, 1) << "%, audio device "
                      << juce::String (audioLoadTicks > 0 ? 100.0 * audioLoadSum / audioLoadTicks : 0.0, 1) << "%\n";
+                // round 190xz: a step that turned the wheel: each event to the first frame over its view ("missed": an event
+                // whose view painted nothing before the next one, e.g. a scroll already at its end)
+                if (wheelLatency != nullptr && (wheelLatency->armedAt >= 0.0 || ! wheelLatency->ms.empty() || wheelLatency->missed > 0))
+                    text << wheelLatency->take ("a wheel event, its first frame over the view");
                 if (peerPid > 0 && wall > 0.0)
                     text << "    peer process " << peerPid << " CPU " << juce::String (100.0 * 1000.0 * (peerCpuSeconds (peerPid) - peerCpuStart) / wall, 1) << "%\n";
                 // round 190jy: every LYNX window's Direct2D presents (the main window's and each native child's) and how
@@ -19725,10 +19732,31 @@ private:
         };
 
         auto* ui = &mainWindow->getContent();
-        auto wheelAt = [] (juce::Component& target, float dx, float dy, juce::ModifierKeys mods) {
+        // round 190xz: on Windows a notch of the wheel is what JUCE reports for one (60/256, core/EditorGestures.h
+        // windowsWheelNotch). The steps' 0.15 is under 3/4 of it, so on Windows every event was a touchpad's piece of a
+        // notch (flmods::normalisedWheel: smooth, no glide, a small part of a notch's distance): the Windows wheel rows
+        // (zoom 20 fps, the Browser's 10 frames, the scrolls at the event rate) measured that path, not a wheel's.
+        // LYNX_UIPERF_WHEEL=touchpad keeps those pieces (the earlier rounds' numbers); elsewhere 0.15 is a notch already.
+        static const bool windowsNotches = [] {
+           #if JUCE_WINDOWS
+            return juce::SystemStats::getEnvironmentVariable ("LYNX_UIPERF_WHEEL", {}) != "touchpad";
+           #else
+            return false;
+           #endif
+        }();
+        auto wheelLatency = std::make_shared<UiPerfLatency>(); // (round 190xz)
+        auto wheelAt = [this, wheelLatency] (juce::Component& target, float dx, float dy, juce::ModifierKeys mods) {
             auto* peer = target.getPeer(); // (round 190wd: the target's own window: on Windows the docked panels are native child windows)
             if (peer == nullptr || ! target.isShowing())
                 return;
+            if (mainWindow != nullptr)
+                wheelLatency->arm (mainWindow->getLocalArea (&target, target.getLocalBounds()));
+            if (windowsNotches)
+            {
+                constexpr auto notch = 60.0f / 256.0f; // (core/EditorGestures.h windowsWheelNotch)
+                dx = dx > 0.0f ? notch : dx < 0.0f ? -notch : 0.0f;
+                dy = dy > 0.0f ? notch : dy < 0.0f ? -notch : 0.0f;
+            }
             juce::ModifierKeys::currentModifiers = mods;
             const auto local = peer->globalToLocal (target.localPointToGlobal (target.getLocalBounds().getCentre()).toFloat());
             juce::MouseWheelDetails wheel { dx, dy, false, false, false };
@@ -19737,11 +19765,12 @@ private:
         };
 
         auto run = std::make_unique<UiPerf> (*this, report);
+        run->wheelLatency = wheelLatency;
         mainWindow->onFrame = [r = run.get()] (double ms) { if (r->frame >= 0) r->rendered.push_back (ms); };
         // round 173f: every frame the window paints; a fader drag's moves count as shown when a frame covers the fader
         auto drag = std::make_shared<UiPerfDrag>();
         auto latency = std::make_shared<UiPerfLatency>(); // (round 190ry)
-        mainWindow->watchFrames ([r = run.get(), drag, latency] (double now, juce::Rectangle<int> area) {
+        mainWindow->watchFrames ([r = run.get(), drag, latency, wheelLatency] (double now, juce::Rectangle<int> area) {
             if (r->frame >= 0)
             {
                 r->frames.push_back (now);
@@ -19749,16 +19778,18 @@ private:
             }
             drag->framePainted (now, area);
             latency->framePainted (now, area);
+            wheelLatency->framePainted (now, area);
         });
         // round 190wd: a probe on every native window (ui/WindowFrames.h); the frames of the windows other than the main one
         // (on Windows the docked Playlist, Piano roll, Channel rack and Mixer are native child windows) also count for the
         // fader drag and the input -> paint latency, in the main window's coordinates (they were "missed" there before)
-        lynx::ui::windowframes::Registry::get().onAnyFrame = [this, drag, latency] (juce::Component& window, double now, juce::Rectangle<int> area) {
+        lynx::ui::windowframes::Registry::get().onAnyFrame = [this, drag, latency, wheelLatency] (juce::Component& window, double now, juce::Rectangle<int> area) {
             if (mainWindow == nullptr || &window == mainWindow.get())
                 return;
             const auto inMain = mainWindow->getLocalArea (nullptr, window.localAreaToGlobal (area));
             drag->framePainted (now, inMain);
             latency->framePainted (now, inMain);
+            wheelLatency->framePainted (now, inMain);
         };
         lynx::ui::windowframes::Registry::get().start();
         run->text << "project: " << project.getFullPathName() << "\n"
@@ -19767,7 +19798,8 @@ private:
                    << ", scale " << juce::String (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr
                                                      ? juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->scale : 1.0, 2)
                    << ", audio device " << (engine->getDeviceManager().getCurrentAudioDevice() != nullptr ? engine->getDeviceManager().getCurrentAudioDevice()->getName() : juce::String ("none")) << "\n"
-                   << "load " << juce::String (loadMs / 1000.0, 2) << " s\n";
+                   << "load " << juce::String (loadMs / 1000.0, 2) << " s\n"
+                   << "wheel steps: " << (windowsNotches ? "a Windows notch per event (60/256)" : "0.15 per event") << "\n";
         const auto none = juce::ModifierKeys();
         // discussion #10 (round 173f): the reporter's screen — the Channel Rack and the Mixer open, the pattern playing —
         // watched as it is, then insert 3's fader dragged up and down with the mouse (125 moves a second through the
@@ -19995,8 +20027,28 @@ private:
                                    } });
         }
         run->steps.push_back ({ "whole window repainted", {}, [this] (int) { mainWindow->repaint(); }, 40 });
-        run->steps.push_back ({ "channel rack scroll", [ui] { ui->selectTabForSnapshot (0); },
-                                 [wheelAt, ui, none] (int f) { wheelAt (ui->getRackViewportForSnapshot(), 0.0f, f < 30 ? -0.25f : 0.25f, none); }, 60 });
+        // (round 190xz, audit row 108: how many of the wheel events moved the view, and its range: a rack shorter than a few
+        // notches past the view ends its scroll early, and the frames stop with it)
+        auto rackScroll = std::make_shared<std::array<int, 4>>(); // moves, events, lowest y, highest y
+        run->steps.push_back ({ "channel rack scroll", [ui, rackScroll] { ui->selectTabForSnapshot (0); *rackScroll = { 0, 0, 1 << 30, -1 }; },
+                                 [wheelAt, ui, none, rackScroll] (int f) {
+                                     auto* vp = dynamic_cast<juce::Viewport*> (&ui->getRackViewportForSnapshot());
+                                     const auto before = vp != nullptr ? vp->getViewPositionY() : 0;
+                                     wheelAt (ui->getRackViewportForSnapshot(), 0.0f, f < 30 ? -0.25f : 0.25f, none);
+                                     const auto after = vp != nullptr ? vp->getViewPositionY() : 0;
+                                     auto& r = *rackScroll;
+                                     r[0] += after != before ? 1 : 0;
+                                     ++r[1];
+                                     r[2] = juce::jmin (r[2], after);
+                                     r[3] = juce::jmax (r[3], after);
+                                 }, 60, [ui, rackScroll] {
+                                     auto* vp = dynamic_cast<juce::Viewport*> (&ui->getRackViewportForSnapshot());
+                                     const auto& r = *rackScroll;
+                                     return "    wheel events that moved the view: " + juce::String (r[0]) + " of " + juce::String (r[1]) + ", view y "
+                                            + juce::String (r[2]) + " .. " + juce::String (r[3]) + " (content "
+                                            + juce::String (vp != nullptr && vp->getViewedComponent() != nullptr ? vp->getViewedComponent()->getHeight() : 0)
+                                            + " px, view " + juce::String (vp != nullptr ? vp->getViewHeight() : 0) + " px)\n";
+                                 } });
         // round 190ge: the other main views while the pattern plays, then every view with the transport stopped and
         // nothing moving (an idle view should paint nothing: its frames and painted area are the repaint storms), then
         // the Clip-launch grid playing
@@ -20122,7 +20174,11 @@ private:
                                    engine->launcherCommand ({ lynx::launcher::Command::Type::stopAll });
                                    return "    tracks playing a clip: " + juce::String (playing) + "\n";
                                } });
-        run->steps.push_back ({ "idle: clip grid, stopped", [this] { engine->stop(); }, {}, 3000, [ui] { ui->setClipLaunchWorkflow (false); return juce::String(); } });
+        run->steps.push_back ({ "idle: clip grid, stopped", [this] { engine->stop(); }, {}, 3000 });
+        // round 190xz (audit row 295): the step above is the Session mixer's meters falling after Stop (their hold line, then
+        // the fall); this one, 3 to 9 s after Stop, shows the frames end once they rest
+        run->steps.push_back ({ "idle: clip grid, 3 to 9 s after Stop (the meters settle)", {}, {}, 6000,
+                                 [ui] { ui->setClipLaunchWorkflow (false); return juce::String(); } });
         // round 190jn: the Clip-launch layout's Arrangement (Live's look: 19 px lanes, colour blocks, dark waveforms) playing,
         // then idle
         run->steps.push_back ({ "clip arrangement, song playing", [this, ui] {

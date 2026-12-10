@@ -39,6 +39,9 @@
 //   --latency356on  (round 190te) the LYNX extra "Tempo-synced effects follow the latency before them" on (issue #356)
 //   --paced         the blocks come at real time, as a device's callbacks: reports the callbacks that ran past their
 //                   block's duration (dropouts), the worst callback, and the process CPU (every thread)
+//   --stoppedfirst S (round 190xz, audit P8) S seconds rendered with the transport stopped first (not measured), as the
+//                   app's engine runs before Play; the measured part then plays from the song's start: the blocks after Play
+//   --firstblocks N (round 190xz) the wall time of each of the first N measured blocks
 
 #include <algorithm>
 #include <cctype>
@@ -293,6 +296,8 @@ int main (int argc, char** argv)
     }
     int blockSize = 256, threads = 0, reps = 5;
     double seconds = 0.0, warmup = 0.0;
+    double stoppedFirst = 0.0; // (round 190xz)
+    int firstBlocks = 0;
     bool offline = false, meters = true, stopped = scenario == "idle" || scenario == "afterstop", units = false, aheadMode = false, paced = false, appTransport = false,
          aheadAlways = false, correlation = false;
     std::vector<int> liveChannels;
@@ -323,6 +328,10 @@ int main (int argc, char** argv)
             stopped = true;
         else if (a == "--warmup") // seconds rendered first and not measured (an idle project: past the effects' smart disable hold)
             warmup = std::max (0.0, std::atof (next()));
+        else if (a == "--stoppedfirst") // (round 190xz, P8: the first blocks after Play)
+            stoppedFirst = std::max (0.0, std::atof (next()));
+        else if (a == "--firstblocks")
+            firstBlocks = std::max (0, std::atoi (next()));
         else if (a == "--units") // the renderer's own per-channel / per-slot CPU (as renderwav's LYNX_PROFILE)
             units = true;
         else if (a == "--ahead")
@@ -563,6 +572,14 @@ int main (int argc, char** argv)
         };
         auto stepTicks = [&] (int n) { return appTransport ? n * renderahead::transportTps (bpmNow, sampleRate) : n * tps; };
         double warmTick = 0.0;
+        if (stoppedFirst > 0.0) // (round 190xz: the engine runs stopped before Play, at the song's start)
+        {
+            std::vector<float> wl ((std::size_t) blockSize), wr ((std::size_t) blockSize);
+            blockPlaying = false;
+            for (int done = 0, total = (int) (stoppedFirst * sampleRate); done < total; done += blockSize)
+                renderBlock (0.0, blockSize, wl.data(), wr.data());
+            blockPlaying = ! stopped;
+        }
         if (warmup > 0.0) // (stopped: the same position; playing: the song advances and the measured part starts later)
         {
             std::vector<float> wl ((std::size_t) blockSize), wr ((std::size_t) blockSize);
@@ -644,6 +661,8 @@ int main (int argc, char** argv)
                 }
             }
             used += spent;
+            if (const auto b = pos / (std::size_t) blockSize; (int) b < firstBlocks) // (round 190xz)
+                std::printf ("first blocks: rep %d block %zu took %.3f ms (wall)\n", rep, b, wallSpent);
             blockCpu.push_back (paced ? wallSpent : spent);
             if (meters) // the UI's meter reads (Mixer + Playlist headers), as often as a 60 Hz timer would
                 if ((pos / (std::size_t) blockSize) % std::max<std::size_t> (1, (std::size_t) (sampleRate / 60 / blockSize)) == 0)
