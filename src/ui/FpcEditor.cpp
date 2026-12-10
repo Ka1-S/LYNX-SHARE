@@ -8,6 +8,9 @@
 #include "core/FlSamplers.h"
 #include "core/Fpc.h"
 #include "core/FpcEnvelope.h"
+#include "core/FpcEnvelopeEdit.h" // issue #472 (round 190xm)
+#include "core/EditorGestures.h"
+#include "ui/FlMods.h"
 #include "core/Instruments.h"
 #include "core/Song.h"
 #include "engine/AudioEngine.h"
@@ -252,80 +255,647 @@ private:
     int held = -1; // the pad the mouse holds down
 };
 
-// a pad's volume or pan envelope as FL's TMEnvEditor shows it (round 190z): a grid of quarter units by quarter levels at
-// FL's time zoom, the curve with the shapes the engine plays (core/FpcEnvelope: each segment's mode and tension), the
-// points, each curved segment's tension handle, and the decay (D) and sustain (S) points' lines. Not edited yet.
-class EnvView final : public juce::Component
+// a pad's volume or pan envelope in FL's envelope editor (TMEnvEditor inside FPC_x64.dll; its form: EnvVisual 269 × 103
+// on top, EnvPanel below with EnvEnableBtn "Enable envelope" and the ATT / DEC / SUS / REL wheels, the TimeScroller and
+// the GlobalPanel's Freeze / Snap / Slide buttons at the right). Round 190z drew it; issue #472 (round 190xm) edits it
+// with FL's gestures (REA_rodada168m §2, the same shared editor): left drag moves a point or a tension handle, right click
+// on empty space adds a point and drags it, right click on a point opens FL's PointMenu, Alt + right click deletes a
+// point, right click (or Alt + left click) on a tension handle straightens its segment; the wheel zooms the time. The
+// curve has the shapes the engine plays (core/FpcEnvelope); each edit is written to the kit (core/FpcEnvelopeEdit).
+class EnvGraph final : public juce::Component
 {
 public:
     std::function<const fpc::Envelope*()> envelope;
+    std::function<bool()> pan;
+    std::function<void (const std::function<void (fpc::Envelope&)>&, bool)> change; // (edit, undoable)
+    std::function<void()> viewChanged;
+    bool frozen = false, snap = false, slide = true; // FL's defaults: Freeze off, Snap off, Slide on
+
+    static constexpr double defaultUnit = 57.0 * scale; // FL's zoom: 71 px per time unit in its editor at 125 %
+
+    double viewStart = 0.0, pixelsPerUnit = defaultUnit;
+
+    // the time the scroller spans: the curve plus a margin, at least what is shown
+    double contentEnd() const
+    {
+        const auto* e = shown();
+        const auto len = e != nullptr ? fpcenv::length (*e) : 0.0;
+        return std::max (len + 1.0, viewStart + shownLength());
+    }
+    double shownLength() const { return (double) area().getWidth() / pixelsPerUnit; }
+    void setViewStart (double start)
+    {
+        start = std::clamp (start, 0.0, std::max (0.0, contentEnd() - shownLength()));
+        if (start != viewStart)
+        {
+            viewStart = start;
+            repaint();
+        }
+        if (viewChanged)
+            viewChanged();
+    }
+
+    // (the round 190xm check: where point i and its segment's tension handle are drawn)
+    juce::Point<float> pointPosition (int i) const
+    {
+        const auto* e = shown();
+        return e != nullptr && i >= 0 && i < (int) e->points.size() ? toScreen (fpcenv::startOf (*e, i), e->points[(std::size_t) i].value) : juce::Point<float>();
+    }
+    juce::Point<float> handlePosition (int i) const
+    {
+        const auto* e = shown();
+        if (e == nullptr || i <= 0 || i >= (int) e->points.size())
+            return {};
+        const FpcEnvelope played (*e, false);
+        const auto from = pointPosition (i - 1), to = pointPosition (i);
+        return { (from.x + to.x) * 0.5f, from.y + (to.y - from.y) * played.shape (i, 0.5) };
+    }
 
     void paint (juce::Graphics& g) override
     {
         g.setColour (theme::colour::bg0);
         g.fillRect (getLocalBounds());
-        const auto area = getLocalBounds().toFloat().reduced (2.0f * scale, 2.0f * scale);
-        const auto unit = 57.0f * scale; // FL's zoom: 71 px per time unit in its editor at 125 %
-        g.setColour (theme::colour::bg2);
-        for (auto x = area.getX(); x <= area.getRight(); x += unit * 0.25f)
-            g.drawVerticalLine (juce::roundToInt (x), area.getY(), area.getBottom());
-        for (int k = 0; k <= 4; ++k)
-            g.drawHorizontalLine (juce::roundToInt (area.getY() + area.getHeight() * (float) k / 4.0f), area.getX(), area.getRight());
-
-        const auto* e = envelope ? envelope() : nullptr;
-        if (e == nullptr || e->points.empty() || ! e->unparsed.empty())
-            return;
-        const FpcEnvelope played (*e, e->index == 1);
-        const auto n = played.pointCount();
-        std::vector<juce::Point<float>> at;
-        double t = 0.0;
-        for (int i = 0; i < n; ++i)
+        const auto r = area();
+        // FL's grid: quarter units by quarter levels (a stronger line on each whole unit)
+        const auto first = (int) std::ceil (viewStart * 4.0);
+        for (int k = std::max (first, 0);; ++k)
         {
-            t += std::max (0.0, played.pointTime (i));
-            at.push_back ({ area.getX() + (float) t * unit, area.getBottom() - (float) std::clamp (played.pointLevel (i), 0.0, 1.0) * area.getHeight() });
+            const auto x = toX (k * 0.25);
+            if (x > r.getRight() || k - first > 4000)
+                break;
+            g.setColour (k % 4 == 0 ? theme::colour::bg3 : theme::colour::bg2);
+            g.drawVerticalLine (juce::roundToInt (x), r.getY(), r.getBottom());
+        }
+        for (int k = 0; k <= 4; ++k)
+        {
+            g.setColour (k == 2 && isPan() ? theme::colour::bg3 : theme::colour::bg2);
+            g.drawHorizontalLine (juce::roundToInt (r.getY() + r.getHeight() * (float) k / 4.0f), r.getX(), r.getRight());
         }
 
-        // the D and S lines, from the point down, with their tab at the bottom
+        const auto* e = shown();
+        if (e == nullptr || e->points.empty() || ! fpcenv::editable (*e))
+            return;
+        const FpcEnvelope played (*e, false);
+        const auto n = (int) e->points.size();
+        std::vector<juce::Point<float>> at;
+        for (int i = 0; i < n; ++i)
+            at.push_back (pointPosition (i));
+        const auto on = fpcenv::enabled (*e);
+        const auto colour = theme::colour::accent.withMultipliedAlpha (on ? 1.0f : 0.55f); // (FL draws a switched-off curve too)
+
+        // the D, L and S lines, from the point down, with their tab at the bottom
         g.setFont (juce::FontOptions (9.0f * scale, juce::Font::bold));
-        const auto marker = [&] (int i, const char* label) {
+        const auto marker = [&] (int i, const char* label, float offset) {
             if (i < 0 || i >= n)
                 return;
+            const auto p = at[(std::size_t) i];
             g.setColour (theme::colour::textSecondary);
-            g.drawVerticalLine (juce::roundToInt (at[(std::size_t) i].x), at[(std::size_t) i].y, area.getBottom());
-            const juce::Rectangle<float> tab (at[(std::size_t) i].x, area.getBottom() - 11.0f * scale, 9.0f * scale, 11.0f * scale);
+            g.drawVerticalLine (juce::roundToInt (p.x), p.y, r.getBottom());
+            const juce::Rectangle<float> tab (p.x + offset, r.getBottom() - 11.0f * scale, 9.0f * scale, 11.0f * scale);
             g.fillRect (tab);
             g.setColour (theme::colour::bg0);
             g.drawText (label, tab, juce::Justification::centred, false);
         };
-        marker (played.decayPoint(), "D");
-        marker (played.sustainPoint(), "S");
+        marker (fpcenv::marker (*e, fpcenv::decayPoint), "D", 0.0f);
+        marker (fpcenv::marker (*e, fpcenv::loopStart), "L", 0.0f);
+        marker (fpcenv::marker (*e, fpcenv::sustainPoint), "S", fpcenv::marker (*e, fpcenv::sustainPoint) == fpcenv::marker (*e, fpcenv::loopStart) ? 9.0f * scale : 0.0f);
 
         // the curve: each segment with the shape the engine plays
         juce::Path path;
         path.startNewSubPath (at[0]);
-        std::vector<juce::Point<float>> handles;
         for (int i = 1; i < n; ++i)
         {
             const auto from = at[(std::size_t) i - 1], to = at[(std::size_t) i];
-            const auto steps = std::max (2, juce::roundToInt (std::abs (to.x - from.x) / 2.0f));
+            const auto steps = std::clamp (juce::roundToInt (std::abs (to.x - from.x) / 2.0f), 2, 2000);
             for (int k = 1; k <= steps; ++k)
             {
                 const auto x = (double) k / steps;
                 path.lineTo (from.x + (to.x - from.x) * (float) x, from.y + (to.y - from.y) * played.shape (i, x));
             }
-            if (e->points[(std::size_t) i].tension != 0.0f && to.x > from.x)
-                handles.push_back ({ (from.x + to.x) * 0.5f, from.y + (to.y - from.y) * played.shape (i, 0.5) });
         }
         if (n == 1)
-            path.lineTo (area.getRight(), at[0].y);
-        g.setColour (theme::colour::accent);
+            path.lineTo (r.getRight(), at[0].y);
+        g.saveState();
+        g.reduceClipRegion (getLocalBounds());
+        g.setColour (colour);
         g.strokePath (path, juce::PathStrokeType (1.5f));
-        for (const auto& h : handles)
-            g.drawEllipse (juce::Rectangle<float> (5.0f * scale, 5.0f * scale).withCentre (h), 1.2f);
-        g.setColour (theme::colour::textPrimary);
-        for (const auto& p : at)
-            g.fillRect (juce::Rectangle<float> (3.5f * scale, 3.5f * scale).withCentre (p));
+        if (! frozen) // (Freeze hides the points)
+        {
+            for (int i = 1; i < n; ++i)
+                if (at[(std::size_t) i].x > at[(std::size_t) i - 1].x + 6.0f)
+                {
+                    const auto h = handlePosition (i);
+                    const auto hot = hotHandle == i;
+                    g.setColour (colour);
+                    g.drawEllipse (juce::Rectangle<float> ((hot ? 7.0f : 5.0f) * scale, (hot ? 7.0f : 5.0f) * scale).withCentre (h), 1.2f);
+                }
+            for (int i = 0; i < n; ++i)
+            {
+                g.setColour (i == hotPoint ? theme::colour::accent : theme::colour::textPrimary);
+                g.fillRect (juce::Rectangle<float> ((i == hotPoint ? 5.0f : 3.5f) * scale, (i == hotPoint ? 5.0f : 3.5f) * scale).withCentre (at[(std::size_t) i]));
+            }
+        }
+        g.restoreState();
     }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const auto p = frozen ? -1 : pointAt (e.position);
+        const auto h = frozen || p >= 0 ? -1 : handleAt (e.position);
+        if (p != hotPoint || h != hotHandle)
+        {
+            hotPoint = p;
+            hotHandle = h;
+            repaint();
+        }
+    }
+
+    void mouseExit (const juce::MouseEvent&) override
+    {
+        hotPoint = hotHandle = -1;
+        repaint();
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        dragPoint = dragHandle = -1;
+        moved = false;
+        const auto* env = shown();
+        if (env == nullptr || ! change || frozen || ! fpcenv::editable (*env))
+            return;
+        const auto point = pointAt (e.position);
+        const auto handle = point >= 0 ? -1 : handleAt (e.position);
+        if (e.mods.isPopupMenu())
+        {
+            if (point >= 0 && e.mods.isAltDown()) // FL: "delete point"
+            {
+                if (point > 0)
+                    change ([point] (fpc::Envelope& k) { fpcenv::deletePoint (k, point); }, true);
+            }
+            else if (point >= 0)
+                pointMenu (point);
+            else if (handle >= 0) // FL: "default tension"
+                change ([handle] (fpc::Envelope& k) { fpcenv::setTension (k, handle, 0.0f); }, true);
+            else
+                addAt (e.position, e.mods); // FL: "add point", then the drag goes on with it
+            return;
+        }
+        if (handle >= 0 && e.mods.isAltDown())
+        {
+            change ([handle] (fpc::Envelope& k) { fpcenv::setTension (k, handle, 0.0f); }, true);
+            return;
+        }
+        dragPoint = point;
+        dragHandle = handle;
+        if (handle >= 0)
+        {
+            tensionFrom = env->points[(std::size_t) handle].tension;
+            tensionSign = tensionDirection (*env, handle);
+        }
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        // (FL: a double click on empty space adds a point, as a right click does)
+        if (! e.mods.isPopupMenu() && pointAt (e.position) < 0 && handleAt (e.position) < 0)
+            addAt (e.position, e.mods);
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! change)
+            return;
+        if (dragHandle >= 0)
+        {
+            // up bends the curve up; Ctrl finer (FL: "move tension")
+            const auto per = flmods::ctrl (e.mods) ? 400.0f : 100.0f;
+            const auto t = std::clamp (tensionFrom + tensionSign * (float) -e.getDistanceFromDragStartY() / per, -1.0f, 1.0f);
+            const auto i = dragHandle;
+            change ([i, t] (fpc::Envelope& k) { fpcenv::setTension (k, i, t); }, ! std::exchange (moved, true));
+            return;
+        }
+        if (dragPoint < 0)
+            return;
+        auto t = fromX (e.position.x);
+        auto y = fromY (e.position.y);
+        if (snap != e.mods.isAltDown()) // (FL: Snap, Alt inverts it) — quarter units, 1/16 levels
+        {
+            t = std::round (t * 4.0) / 4.0;
+            y = std::round (y * 16.0) / 16.0;
+        }
+        const auto i = dragPoint;
+        change ([i, t, y, s = slide] (fpc::Envelope& k) { fpcenv::movePoint (k, i, t, y, s); }, ! std::exchange (moved, true));
+    }
+
+    void mouseUp (const juce::MouseEvent&) override { dragPoint = dragHandle = -1; }
+
+    // FL's FrameMouseWheel: the wheel zooms the time about the mouse (Ctrl finer)
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        if (w.deltaY == 0.0f)
+            return;
+        const auto step = flmods::ctrl (e.mods) ? 1.05 : 1.25;
+        zoomAbout (w.deltaY > 0.0f ? step : 1.0 / step, e.position.x);
+    }
+
+    void mouseMagnify (const juce::MouseEvent& e, float s) override { zoomAbout (1.0 / gesture::pinchZoomFactor (s), e.position.x); }
+
+    // the time per pixel changes by `factor` (> 1: closer), the time under `x` stays put
+    void zoomAbout (double factor, float x)
+    {
+        const auto at = fromX (x);
+        pixelsPerUnit = std::clamp (pixelsPerUnit * factor, defaultUnit / 16.0, defaultUnit * 16.0);
+        viewStart = std::max (0.0, at - (double) (x - area().getX()) / pixelsPerUnit);
+        setViewStart (viewStart);
+        repaint();
+    }
+
+private:
+    const fpc::Envelope* shown() const { return envelope ? envelope() : nullptr; }
+    bool isPan() const { return pan && pan(); }
+    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (3.0f * scale, 3.0f * scale); }
+    float toX (double t) const { return area().getX() + (float) ((t - viewStart) * pixelsPerUnit); }
+    double fromX (float x) const { return std::max (0.0, viewStart + (double) (x - area().getX()) / pixelsPerUnit); }
+    double fromY (float y) const { return std::clamp ((double) (area().getBottom() - y) / (double) area().getHeight(), 0.0, 1.0); }
+    juce::Point<float> toScreen (double t, double level) const
+    {
+        return { toX (t), area().getBottom() - (float) std::clamp (level, 0.0, 1.0) * area().getHeight() };
+    }
+
+    int pointAt (juce::Point<float> p) const
+    {
+        const auto* e = shown();
+        const auto n = e != nullptr ? (int) e->points.size() : 0;
+        for (int i = n - 1; i >= 0; --i) // (the last one on top: a point dragged onto another stays reachable)
+            if (pointPosition (i).getDistanceFrom (p) < 6.0f * scale)
+                return i;
+        return -1;
+    }
+
+    int handleAt (juce::Point<float> p) const
+    {
+        const auto* e = shown();
+        const auto n = e != nullptr ? (int) e->points.size() : 0;
+        for (int i = 1; i < n; ++i)
+            if (pointPosition (i).x > pointPosition (i - 1).x + 6.0f && handlePosition (i).getDistanceFrom (p) < 5.0f * scale)
+                return i;
+        return -1;
+    }
+
+    // +1 when a larger tension lifts the segment's middle, −1 when it lowers it
+    static float tensionDirection (const fpc::Envelope& e, int i)
+    {
+        auto probe = e;
+        const auto t = probe.points[(std::size_t) i].tension;
+        const auto level = [&] (float tension) {
+            probe.points[(std::size_t) i].tension = tension;
+            const FpcEnvelope played (probe, false);
+            const auto a = probe.points[(std::size_t) i - 1].value, b = probe.points[(std::size_t) i].value;
+            return a + (b - a) * (double) played.shape (i, 0.5);
+        };
+        const auto up = level (std::min (1.0f, t + 0.05f)) - level (std::max (-1.0f, t - 0.05f));
+        return up < 0.0 ? -1.0f : 1.0f;
+    }
+
+    void addAt (juce::Point<float> p, const juce::ModifierKeys& mods)
+    {
+        auto t = fromX (p.x);
+        auto y = fromY (p.y);
+        if (snap != mods.isAltDown())
+            t = std::round (t * 4.0) / 4.0;
+        // FL: a new point sticks to the curve within 8 px; Shift puts it on the curve
+        if (const auto* e = shown(); e != nullptr && ! e->points.empty())
+        {
+            const auto onCurve = curveLevelAt (*e, t);
+            if (mods.isShiftDown() || std::abs ((double) toScreen (t, onCurve).y - p.y) < 8.0)
+                y = onCurve;
+        }
+        int added = -1;
+        change ([t, y, &added] (fpc::Envelope& k) { added = fpcenv::addPoint (k, t, y); }, true);
+        dragPoint = added;
+        dragHandle = -1;
+        moved = true; // (the drag that follows is part of the same undo step)
+    }
+
+    // the curve's level at time t (the shapes the engine plays)
+    static double curveLevelAt (const fpc::Envelope& e, double t)
+    {
+        const FpcEnvelope played (e, false);
+        const auto n = (int) e.points.size();
+        for (int i = 1; i < n; ++i)
+        {
+            const auto a = fpcenv::startOf (e, i - 1), b = fpcenv::startOf (e, i);
+            if (t <= b && b > a)
+            {
+                const auto x = std::clamp ((t - a) / (b - a), 0.0, 1.0);
+                const auto from = e.points[(std::size_t) i - 1].value, to = e.points[(std::size_t) i].value;
+                return std::clamp (from + (to - from) * (double) played.shape (i, x), 0.0, 1.0);
+            }
+        }
+        return std::clamp (e.points.back().value, 0.0, 1.0);
+    }
+
+    // FL's PointMenu (TMEnvEditor form): Delete; Mode (its 13 curve modes in the form's order); ADSR section (Decay, Loop
+    // start, Sustain / loop end); Copy value / Paste value. (FPC's envelopes have no arpeggiator: FL clears those
+    // entries, REA_rodada190z §2; "Type in value..." is not built.)
+    void pointMenu (int i)
+    {
+        const auto* e = shown();
+        if (e == nullptr || i < 0 || i >= (int) e->points.size())
+            return;
+        juce::PopupMenu m;
+        m.addItem (1, tr ("Delete"), i > 0);
+        m.addSectionHeader (tr ("Mode"));
+        static const int order[] = { 2, 10, 0, 7, 11, 1, 8, 12, 9, 3, 4, 5, 6 };
+        static const char* const modes[] = { "Single curve", "Double curve", "Hold", "Stairs", "Smooth stairs", "Pulse", "Wave",
+                                             "Single curve 2", "Double curve 2", "Half sine", "Smooth", "Single curve 3", "Double curve 3" };
+        for (const auto k : order)
+            m.addItem (100 + k, tr (modes[k]), i > 0, fpcenv::mode (*e, i) == k);
+        m.addSectionHeader (tr ("ADSR section"));
+        m.addItem (2, tr ("Decay"), true, fpcenv::marker (*e, fpcenv::decayPoint) == i);
+        m.addItem (3, tr ("Loop start"), true, fpcenv::marker (*e, fpcenv::loopStart) == i);
+        m.addItem (4, tr ("Sustain / loop end"), true, fpcenv::marker (*e, fpcenv::sustainPoint) == i);
+        m.addSeparator();
+        m.addItem (5, tr ("Copy value"));
+        const auto pasted = juce::SystemClipboard::getTextFromClipboard().trim();
+        m.addItem (6, tr ("Paste value"), pasted.isNotEmpty() && pasted.containsOnly ("0123456789.-+eE"));
+        juce::Component::SafePointer<EnvGraph> self (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [self, i, pasted] (int r) {
+            if (self == nullptr || r == 0 || ! self->change)
+                return;
+            if (r == 5)
+            {
+                if (const auto* k = self->shown(); k != nullptr && i < (int) k->points.size())
+                    juce::SystemClipboard::copyTextToClipboard (juce::String ((float) k->points[(std::size_t) i].value));
+                return;
+            }
+            self->change ([i, r, v = std::clamp (pasted.getDoubleValue(), 0.0, 1.0)] (fpc::Envelope& k) {
+                if (r == 1)
+                    fpcenv::deletePoint (k, i);
+                else if (r >= 2 && r <= 4)
+                    fpcenv::toggleMarker (k, r == 2 ? fpcenv::decayPoint : r == 3 ? fpcenv::loopStart : fpcenv::sustainPoint, i);
+                else if (r == 6 && i < (int) k.points.size())
+                    k.points[(std::size_t) i].value = v;
+                else if (r >= 100)
+                    fpcenv::setMode (k, i, r - 100);
+            }, true);
+        });
+    }
+
+    int hotPoint = -1, hotHandle = -1, dragPoint = -1, dragHandle = -1;
+    bool moved = false;
+    float tensionFrom = 0.0f, tensionSign = 1.0f;
+};
+
+// FL's TimeScroller under the graph (TQuickScroller): the shown time within the curve's; drag the lit part to scroll, an
+// arrow scrolls by an eighth of the shown time
+class EnvScroller final : public juce::Component
+{
+public:
+    EnvGraph* graph = nullptr;
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (theme::colour::bg1);
+        const auto a = arrows();
+        g.setColour (theme::colour::textSecondary);
+        for (int side = 0; side < 2; ++side)
+        {
+            const auto r = (side == 0 ? a.first : a.second).toFloat().reduced (3.0f, 4.0f);
+            juce::Path p;
+            if (side == 0)
+                p.addTriangle (r.getRight(), r.getY(), r.getRight(), r.getBottom(), r.getX(), r.getCentreY());
+            else
+                p.addTriangle (r.getX(), r.getY(), r.getX(), r.getBottom(), r.getRight(), r.getCentreY());
+            g.fillPath (p);
+        }
+        g.setColour (theme::colour::bg4);
+        g.fillRoundedRectangle (thumb().toFloat().reduced (0.0f, 2.0f), 2.0f);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (graph == nullptr)
+            return;
+        const auto a = arrows();
+        if (a.first.contains (e.getPosition()) || a.second.contains (e.getPosition()))
+        {
+            graph->setViewStart (graph->viewStart + graph->shownLength() / 8.0 * (a.first.contains (e.getPosition()) ? -1.0 : 1.0));
+            dragFrom = -1.0;
+            return;
+        }
+        dragFrom = graph->viewStart;
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (graph == nullptr || dragFrom < 0.0)
+            return;
+        const auto track = trackArea();
+        graph->setViewStart (dragFrom + (double) e.getDistanceFromDragStartX() / std::max (1, track.getWidth()) * graph->contentEnd());
+    }
+
+private:
+    std::pair<juce::Rectangle<int>, juce::Rectangle<int>> arrows() const
+    {
+        const auto w = getHeight();
+        return { getLocalBounds().withWidth (w), getLocalBounds().withTrimmedLeft (getWidth() - w) };
+    }
+    juce::Rectangle<int> trackArea() const { return getLocalBounds().reduced (getHeight(), 0); }
+    juce::Rectangle<int> thumb() const
+    {
+        const auto track = trackArea();
+        if (graph == nullptr)
+            return track;
+        const auto end = std::max (1.0e-9, graph->contentEnd());
+        const auto x0 = track.getX() + (int) std::round (graph->viewStart / end * track.getWidth());
+        const auto w = std::max (8, (int) std::round (graph->shownLength() / end * track.getWidth()));
+        return { std::min (x0, track.getRight() - w), track.getY(), std::min (w, track.getWidth()), track.getHeight() };
+    }
+
+    double dragFrom = -1.0;
+};
+
+// the GlobalPanel's buttons FPC shows: Freeze ("Freeze editing / hide points"), Snap ("Snap to grid"), Slide ("Slide
+// succeeding points / regions", on by default) — drawn as FL's glyphs (snowflake, magnet, double arrow)
+class EnvToolButton final : public juce::Button
+{
+public:
+    enum Glyph { freeze, snap, slide };
+    explicit EnvToolButton (Glyph k) : juce::Button ({}), glyph (k) { setClickingTogglesState (true); }
+
+    void paintButton (juce::Graphics& g, bool over, bool) override
+    {
+        const auto on = getToggleState();
+        const auto c = on ? theme::colour::accent : (over ? theme::colour::textPrimary : theme::colour::textDisabled);
+        const auto r = getLocalBounds().toFloat().reduced (3.0f);
+        const auto m = r.getCentre();
+        const auto s = std::min (r.getWidth(), r.getHeight()) * 0.5f;
+        g.setColour (c);
+        juce::Path p;
+        if (glyph == freeze)
+        {
+            for (int k = 0; k < 3; ++k)
+            {
+                const auto a = juce::MathConstants<float>::pi * (float) k / 3.0f;
+                p.startNewSubPath (m.x - s * std::cos (a), m.y - s * std::sin (a));
+                p.lineTo (m.x + s * std::cos (a), m.y + s * std::sin (a));
+            }
+            g.strokePath (p, juce::PathStrokeType (1.4f));
+        }
+        else if (glyph == snap)
+        {
+            p.addCentredArc (m.x, m.y - s * 0.1f, s * 0.75f, s * 0.75f, 0.0f, juce::MathConstants<float>::halfPi, juce::MathConstants<float>::pi * 1.5f, true);
+            g.strokePath (p, juce::PathStrokeType (s * 0.45f));
+        }
+        else
+        {
+            p.startNewSubPath (m.x - s, m.y);
+            p.lineTo (m.x + s, m.y);
+            g.strokePath (p, juce::PathStrokeType (1.6f));
+            juce::Path heads;
+            heads.addTriangle (m.x - s - 1.0f, m.y, m.x - s * 0.35f, m.y - s * 0.6f, m.x - s * 0.35f, m.y + s * 0.6f);
+            heads.addTriangle (m.x + s + 1.0f, m.y, m.x + s * 0.35f, m.y - s * 0.6f, m.x + s * 0.35f, m.y + s * 0.6f);
+            g.fillPath (heads);
+        }
+    }
+
+private:
+    Glyph glyph;
+};
+
+class EnvEditor final : public juce::Component
+{
+public:
+    std::function<const fpc::Envelope*()> envelope; // the pad's envelope of the shown tab (nullptr: FL's default is shown)
+    std::function<bool()> pan;
+    std::function<void (const std::function<void (fpc::Envelope&)>&, bool)> change; // (edit, undoable)
+
+    EnvEditor()
+    {
+        graph.envelope = [this] { return shown(); };
+        graph.pan = [this] { return pan && pan(); };
+        graph.change = [this] (const std::function<void (fpc::Envelope&)>& f, bool undoable) {
+            if (change)
+                change (f, undoable);
+        };
+        graph.viewChanged = [this] { scroller.repaint(); };
+        scroller.graph = &graph;
+        addAndMakeVisible (graph);
+        addAndMakeVisible (scroller);
+
+        ui::setHint (enable, tr ("Enable envelope"));
+        enable.onChange = [this] (bool on) { edit ([on] (fpc::Envelope& e) { fpcenv::setEnabled (e, on); }); };
+        addAndMakeVisible (enable);
+        // FL's wheels: ATT / DEC / REL 0…256 (128 = the times as drawn), SUS −128…128 (0)
+        static const char* const hints[] = { "Attack time scale", "Decay time scale", "Sustain level offset", "Release time scale" };
+        for (int k = 0; k < 4; ++k)
+        {
+            auto& w = knobs[(std::size_t) k];
+            const auto which = (fpcenv::Knob) k;
+            w.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+            w.setRange (fpcenv::knobMin (which), fpcenv::knobMax (which), 1.0);
+            w.setDoubleClickReturnValue (true, fpcenv::knobDefault (which));
+            w.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            w.setPopupDisplayEnabled (true, true, nullptr);
+            if (which == fpcenv::sustain)
+                w.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v / 1.28)) + " %"; };
+            else
+                w.textFromValueFunction = [] (double v) { return juce::String (v / 128.0, 2) + "x"; };
+            ui::setHint (w, tr (hints[k]));
+            w.onDragStart = [this] { knobDragging = true; knobMoved = false; };
+            w.onDragEnd = [this] { knobDragging = false; };
+            w.onValueChange = [this, &w, which] {
+                if (loading)
+                    return;
+                const auto v = juce::roundToInt (w.getValue());
+                const auto undoable = ! knobDragging || ! std::exchange (knobMoved, true);
+                if (change)
+                    change ([which, v] (fpc::Envelope& e) { fpcenv::setKnob (e, which, v); }, undoable);
+            };
+            w.setComponentID ("fpc.env." + juce::String (juce::StringArray { "att", "dec", "sus", "rel" }[k]));
+            addAndMakeVisible (w);
+        }
+        enable.setComponentID ("fpc.env.enable");
+        graph.setComponentID ("fpc.env.graph");
+        ui::setHint (freezeButton, tr ("Freeze editing / hide points"));
+        ui::setHint (snapButton, tr ("Snap to grid"));
+        ui::setHint (slideButton, tr ("Slide succeeding points / regions"));
+        slideButton.setToggleState (true, juce::dontSendNotification);
+        freezeButton.onClick = [this] { graph.frozen = freezeButton.getToggleState(); graph.repaint(); };
+        snapButton.onClick = [this] { graph.snap = snapButton.getToggleState(); };
+        slideButton.onClick = [this] { graph.slide = slideButton.getToggleState(); };
+        for (auto* b : { &freezeButton, &snapButton, &slideButton })
+        {
+            b->setWantsKeyboardFocus (false);
+            addAndMakeVisible (*b);
+        }
+    }
+
+    // the controls follow the envelope (the pad or the tab changed, or an edit / undo)
+    void refresh()
+    {
+        const juce::ScopedValueSetter<bool> guard (loading, true);
+        const auto* e = shown();
+        const auto ok = e != nullptr && fpcenv::editable (*e);
+        enable.set (ok && fpcenv::enabled (*e));
+        enable.setEnabled (ok);
+        for (int k = 0; k < 4; ++k)
+        {
+            knobs[(std::size_t) k].setEnabled (ok);
+            if (ok && ! knobs[(std::size_t) k].isMouseButtonDown())
+                knobs[(std::size_t) k].setValue (fpcenv::knob (*e, (fpcenv::Knob) k), juce::dontSendNotification);
+        }
+        graph.repaint();
+        scroller.repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (theme::colour::bg3);
+        g.setColour (theme::colour::textSecondary);
+        g.setFont (theme::font (theme::type::caption));
+        static const char* const names[] = { "ATT", "DEC", "SUS", "REL" };
+        for (int k = 0; k < 4; ++k) // (EnvAttLabel… at 20 / 43 / 66 / 89, 24 down, 18 × 8)
+            g.drawText (names[k], fl (18 + 23 * k, 128, 22, 9), juce::Justification::centred, false);
+    }
+
+    void resized() override
+    {
+        // TMEnvEditor in FPC's form: EnvVisual 269 × 103, EnvPanel at 104 (the switch and the four wheels), TimeScroller
+        // at (152, 103) 118 wide, GlobalPanel at (152, 120) 117 wide with the buttons at its right
+        graph.setBounds (fl (0, 0, 269, 103));
+        enable.setBounds (fl (1, 105, 16, 16));
+        for (int k = 0; k < 4; ++k)
+            knobs[(std::size_t) k].setBounds (fl (19 + 23 * k, 107, 20, 20));
+        scroller.setBounds (fl (152, 104, 117, 15));
+        slideButton.setBounds (fl (251, 120, 18, 17));
+        snapButton.setBounds (fl (233, 120, 18, 17));
+        freezeButton.setBounds (fl (215, 120, 18, 17));
+    }
+
+    EnvGraph graph; // (public for the round 190xm check)
+    Led enable;
+    std::array<juce::Slider, 4> knobs;
+
+private:
+    const fpc::Envelope* shown() const
+    {
+        if (const auto* e = envelope ? envelope() : nullptr)
+            return e;
+        static const auto volume = fpcenv::defaultEnvelope (0), panned = fpcenv::defaultEnvelope (1);
+        return pan && pan() ? &panned : &volume;
+    }
+
+    void edit (const std::function<void (fpc::Envelope&)>& f)
+    {
+        if (! loading && change)
+            change (f, true);
+    }
+
+    EnvScroller scroller;
+    EnvToolButton freezeButton { EnvToolButton::freeze }, snapButton { EnvToolButton::snap }, slideButton { EnvToolButton::slide };
+    bool loading = false, knobDragging = false, knobMoved = false;
 };
 
 // one layer of the pad (FL's WPHiddenLayer row, 465 × 29): number, volume / pan / tune wheels, its sample, its velocity range
@@ -515,7 +1085,7 @@ public:
             });
         };
         addAndMakeVisible (scaleVolume);
-        ui::setHint (envelope, tr ("Volume envelope"));
+        ui::setHint (envelope.graph, tr ("Volume envelope"));
 
         auto digi = [this] (DigiWheel& w, const juce::String& hint, int lo, int hi, int reset, std::function<void (fpc::Pad&, int)> set) {
             w.low = lo;
@@ -568,11 +1138,13 @@ public:
         scope.onClick = [this] { preview (selectedPad, selectedLayer); };
         ui::setHint (scope, tr ("Left click to preview"));
         addAndMakeVisible (scope);
-        envelope.envelope = [this] () -> const fpc::Envelope* {
-            for (const auto& env : kit.pads[(std::size_t) selectedPad].envelopes)
-                if (env.index == envelopeTab)
-                    return &env;
-            return nullptr;
+        envelope.envelope = [this] () -> const fpc::Envelope* { return fpcenv::findEnvelope (kit.pads[(std::size_t) selectedPad], envelopeTab); };
+        envelope.pan = [this] { return envelopeTab == 1; };
+        // issue #472 (round 190xm): an edit of the shown envelope goes into the kit (a pad without one gets FL's two first)
+        // and to the channel as every FPC edit does, an undo step (a drag is one)
+        envelope.change = [this] (const std::function<void (fpc::Envelope&)>& f, bool undoable) {
+            f (fpcenv::envelopeOf (kit.pads[(std::size_t) selectedPad], envelopeTab));
+            commit (undoable);
         };
         addAndMakeVisible (envelope);
 
@@ -719,7 +1291,7 @@ private:
         commit();
     }
 
-    void commit()
+    void commit (bool undoable = true)
     {
         const auto bytes = fpc::write (kit);
         std::vector<SampleZone> zones;
@@ -739,7 +1311,7 @@ private:
                 d->pluginState = bytes;
                 d->zones = zones;
             }
-        });
+        }, undoable);
         refresh();
     }
 
@@ -885,7 +1457,8 @@ private:
         mute.set (pad.muted());
         solo.set (pad.soloed());
         scaleVolume.set (pad.layers.empty() || (pad.layers[(std::size_t) selectedLayer].flags & 1) != 0);
-        ui::setHint (envelope, envelopeTab == 0 ? tr ("Volume envelope") : tr ("Pan envelope"));
+        ui::setHint (envelope.graph, envelopeTab == 0 ? tr ("Volume envelope") : tr ("Pan envelope"));
+        envelope.refresh();
         randomTrigger.set (pad.oneLayerAtATime());
         padNote.setText (keyName (pad.note), juce::dontSendNotification);
         cutGroup.set (pad.cut);
@@ -986,7 +1559,7 @@ private:
     juce::Component layerList;
     std::vector<std::unique_ptr<LayerRow>> rows;
     WaveView scope;
-    EnvView envelope;
+    EnvEditor envelope;
     std::unique_ptr<juce::FileChooser> chooser;
 };
 } // namespace
