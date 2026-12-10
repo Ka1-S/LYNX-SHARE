@@ -1,5 +1,6 @@
 #include "core/PluginLayout.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
+#include "ui/WindowHints.h"
 #include "ui/SlotWatch.h"
 #include "ui/WindowPlaces.h"
 #include "ui/FacetEqEditor.h"
@@ -1941,7 +1942,7 @@ class FacetEqWindow final : public juce::DocumentWindow
 {
 public:
     FacetEqWindow (AudioEngine& engine, int track, int slot, const juce::String& title)
-        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton),
+        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
           gone (engine, track, slot, [this] { closeButtonPressed(); })
     {
         setUsingNativeTitleBar (true);
@@ -1953,7 +1954,7 @@ public:
             c->setMaximumSize (2400, 1400);
         }
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
         if (auto* c = getContentComponent()) skin::playOpenAnimation (*c, skin::styleFor (EffectKind::facetEq)); // round 126: fade / scale in
     }

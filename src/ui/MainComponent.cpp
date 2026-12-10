@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
 #include "core/WorkClock.h"
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
@@ -14277,7 +14278,7 @@ void MainComponent::showHelp()
     options.useNativeTitleBar = true;
     options.resizable = true;
     options.escapeKeyTriggersCloseButton = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
     {
         keepAboveMainWindow (*dialog);
         helpWindow = dialog;

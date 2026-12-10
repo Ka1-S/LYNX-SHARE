@@ -112,6 +112,21 @@ private:
 };
 } // namespace detail
 
+// A window of its own (not docked) back at the place kept for `key`, kept on a display. False: no such place. (Round
+// 190xm, issue #487: Linux puts a window there before it is first shown, ui/WindowHints.h; tag then finds it there.)
+inline bool placeOwnWindow (juce::Component& window, const juce::String& key)
+{
+    const auto it = key.isEmpty() ? all().end() : all().find (key);
+    if (it == all().end() || it->second.bounds.isEmpty() || it->second.docked)
+        return false;
+    auto r = it->second.bounds;
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
+        r = r.constrainedWithin (d->userArea);
+    window.setBounds (r);
+    return true;
+}
+
 // `window`: a top-level window. A place known for `key` moves it there (kept on a display); then it is followed.
 inline void tag (juce::Component& window, const juce::String& key)
 {
@@ -132,14 +147,8 @@ inline void tag (juce::Component& window, const juce::String& key)
                 nativechild::place (window, *dock, r);
             }
         }
-        else if (! it->second.docked)
-        {
-            auto r = it->second.bounds;
-            const auto& displays = juce::Desktop::getInstance().getDisplays();
-            if (const auto* d = displays.getDisplayForRect (r); d != nullptr)
-                r = r.constrainedWithin (d->userArea);
-            window.setBounds (r);
-        }
+        else
+            placeOwnWindow (window, key);
     }
     auto& list = detail::Follower::followers();
     if (auto it = list.find (&window); it != list.end())

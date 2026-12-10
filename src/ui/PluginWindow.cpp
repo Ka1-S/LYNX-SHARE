@@ -38,6 +38,7 @@
 #include "ui/Workspace.h"
 #include "ui/WrapperMenu.h"
 #include "ui/WindowPlaces.h"
+#include "ui/WindowHints.h"
 #include "ui/ChannelSettings.h"
 #include "platform/Paths.h"
 #include "platform/NativeEmbed.h"
@@ -1872,7 +1873,7 @@ class PluginWindow final : public juce::DocumentWindow, public EditorHost
 {
 public:
     PluginWindow (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& title, PluginWindows::WrapperContext context)
-        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton),
+        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
           EditorHost (std::move (keepAlive), p, title, std::move (context))
     {
         setUsingNativeTitleBar (true);
@@ -1883,7 +1884,7 @@ public:
         setContentOwned (content.release(), true);
         setResizable (editorResizable, false);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this, placeKeyFor (getContext())); // (round 190xm, issue #487: placed and sized before it is shown)
         keepAboveMainWindow (*this);
         startHost();
         // round 190ao: LYNX's "Pin on top", remembered with the plugin in the project

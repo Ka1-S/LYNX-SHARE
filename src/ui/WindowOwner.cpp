@@ -1,6 +1,7 @@
 #include "core/EscClose.h"
 #include "engine/SafeWrite.h"
 #include "ui/WindowOwner.h"
+#include "ui/WindowHints.h"
 #include "core/HostKeyGate.h"
 #include "ui/NativeChild.h"
 #include "ui/Workspace.h"
@@ -431,6 +432,9 @@ void applyOwnership (juce::Component& window)
                 peer->setIcon (logoAt (128));
                 window.getProperties().set ("lynxIconPeer", stamp);
             }
+            // round 190xm (issue #499): transient for the main window, a dialog, its size limits (ui/WindowHints.h;
+            // once per native window: a window shown through windowhints::prepare has them already)
+            windowhints::markSecondaryWindow (window);
            #else
             peer->setIcon (logoImage());
            #endif
@@ -1312,6 +1316,7 @@ class ScrollingContent final : public juce::Component,
 public:
     explicit ScrollingContent (std::unique_ptr<juce::Component> c) : content (c.release())
     {
+        natural = { content->getWidth(), content->getHeight() };
         setName (content->getName());
         viewport.setViewedComponent (content, true); // (the viewport deletes it)
         viewport.setScrollBarThickness (12);
@@ -1326,7 +1331,11 @@ public:
             content->removeComponentListener (this);
     }
 
-    void resized() override { viewport.setBounds (getLocalBounds()); }
+    void resized() override
+    {
+        viewport.setBounds (getLocalBounds());
+        stretchContent();
+    }
 
     // on the screen: fitted again with the window's real frame, and the window placed so it is all on the screen
     void parentHierarchyChanged() override
@@ -1344,10 +1353,11 @@ public:
         const auto area = usableScreen();
         auto* window = getTopLevelComponent() != this ? getTopLevelComponent() : nullptr;
         const auto frame = windowFrame (window);
-        const auto f = windowfit::scrollFit (content->getWidth(), content->getHeight(), area.getWidth(), area.getHeight(), frame.getLeftAndRight(),
+        const auto f = windowfit::scrollFit (natural.x, natural.y, area.getWidth(), area.getHeight(), frame.getLeftAndRight(),
                                              frame.getTopAndBottom(), viewport.getScrollBarThickness());
         viewport.setScrollBarsShown (f.scrollsV, f.scrollsH);
         setSize (f.w, f.h);
+        stretchContent();
         if (window != nullptr && window->isOnDesktop())
             fitWindowOnScreen (*window);
     }
@@ -1355,12 +1365,33 @@ public:
 private:
     void componentMovedOrResized (juce::Component&, bool, bool wasResized) override
     {
-        if (wasResized)
-            fit(); // (the window follows its content's size)
+        if (! wasResized || stretching)
+            return;
+        natural = { content->getWidth(), content->getHeight() };
+        fit(); // (the window follows its content's size)
+    }
+
+    // Issue #499 (round 190xm): a window made wider or taller than its content (by hand, or by a tiling window manager
+    // such as Hyprland or i3) showed the content at its own size and an empty bar beside it: the Chord progression tool,
+    // the tallest of the piano roll's tools, scrolls on a screen under about 800 px, the others do not and stretch. The
+    // content now takes the viewport's room beyond its own size as an unscrolled window's content does; smaller, it
+    // keeps its own size and scrolls as before
+    void stretchContent()
+    {
+        if (content == nullptr)
+            return;
+        const juce::ScopedValueSetter<bool> ours (stretching, true);
+        const auto w = juce::jmax (natural.x, viewport.getMaximumVisibleWidth());
+        const auto h = juce::jmax (natural.y, viewport.getMaximumVisibleHeight());
+        content->setSize (w, h);
+        // (the scroll bars follow the new size: one that is no longer needed goes, and the room it took goes to the content)
+        content->setSize (juce::jmax (natural.x, viewport.getMaximumVisibleWidth()), juce::jmax (natural.y, viewport.getMaximumVisibleHeight()));
     }
 
     juce::Component::SafePointer<juce::Component> content;
     juce::Viewport viewport;
+    juce::Point<int> natural; // the content's own size (the size it asked for)
+    bool stretching = false;
 };
 } // namespace
 

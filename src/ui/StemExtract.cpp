@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/StemExtract.h"
 #include "engine/SafeWrite.h"
 
@@ -811,7 +812,7 @@ void extractStemsFromClip (AudioEngine& engine, int clipIndex, std::function<voi
     dialog.escapeKeyTriggersCloseButton = true;
     dialog.useNativeTitleBar = true;
     dialog.resizable = false;
-    if (auto* w = dialog.launchAsync())
+    if (auto* w = windowhints::launchAsync (dialog))
         keepAboveMainWindow (*w);
 }
 

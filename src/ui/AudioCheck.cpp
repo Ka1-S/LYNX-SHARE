@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/AudioCheck.h"
 
 #include "core/AudioCheck.h"
@@ -423,7 +424,7 @@ void showAudioCheck (AudioEngine& engine)
     options.useNativeTitleBar = true;
     options.resizable = false;
     options.escapeKeyTriggersCloseButton = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 
