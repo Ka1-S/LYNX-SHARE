@@ -71,6 +71,8 @@ The `File › Online session` menu has these commands while a session runs:
 | `End live session` | For the host. Everyone leaves, and the code stops working |
 | `Leave live session` | For a guest. Your part of the project stays with you |
 
+The chat keeps the last 300 messages. Someone who joins late, or comes back after a dropped connection, gets them from the host. The chat is not saved with the project: when the session ends it is gone, so copy what you want to keep before that.
+
 In `People and permissions...`, each person gets one of four roles: `Their own channels, patterns, inserts and rows`, `Their own parts + tempo and project settings`, `Everything` or `Listen only (no edits)`. Turning a permission off never deletes anything. The fifth choice, `Remove from the session`, takes the person out of the session. By default the session then gets a new invite code for new joins, and the people still in it keep going; `Keep the same code` keeps the old one.
 
 ## Plugins the others do not have
@@ -118,6 +120,7 @@ A live session connects only while you are in one. Everything goes through the r
 - The Linux version can host a live session since 0.1.26.
 - In a live session, undo and redo bring back only your own edits.
 - Anyone with the invite code can ask to join, but only after the host lets them in.
+- In offline mode (`Options › General settings...`, `Offline mode`) LYNX SHARE does not connect, so you cannot start or join a live session. Sending a project as a package still works.
 
 ## Related
 
