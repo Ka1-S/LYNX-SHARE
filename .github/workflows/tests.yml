@@ -64,8 +64,18 @@ jobs:
           CXX: ccache ${{ matrix.compiler }}
           LYNX_TEST_JOBS: auto
         run: |
+          set -o pipefail
           ccache --zero-stats > /dev/null # (after the restore: the statistics live in the cache folder)
-          ./scripts/build-local.sh
+          ./scripts/build-local.sh 2>&1 | tee "$RUNNER_TEMP/suite.txt"
+      # Round 190xq (audit L-unitSuite): the run's numbers and its failing tests by name, in the run's summary and in the
+      # test logs (suite-summary.json, suite-flakes.tsv): a re-run that goes green then still names the test that failed
+      - name: Suite summary
+        if: always()
+        run: |
+          mkdir -p build-local/lynx_tests.shards
+          python3 scripts/suite-summary.py "$RUNNER_TEMP/suite.txt" --label "$GITHUB_REF_NAME ${GITHUB_SHA::10} run $GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" \
+            --json build-local/lynx_tests.shards/suite-summary.json --flakes build-local/lynx_tests.shards/suite-flakes.tsv \
+            | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: ccache statistics
         if: always()
         run: ccache --show-stats || true
@@ -235,6 +245,36 @@ jobs:
           path: |
             gold/gold.txt
             gold/gold-mismatch/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Round 190xq (audit J-multiWindow): the two-window harness of issue #232 (round 190nz) per push. Two LYNX processes
+      # on one X display, A copies, B pastes through the system clipboard, then the windows' registry and the device
+      # hand-over; both share one settings folder. Every wait inside is bounded; the step has its own time limit.
+      - name: Two windows (copy and paste, device hand-over)
+        if: runner.os == 'Linux'
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          d="$PWD/twowin"; mkdir -p "$d/config/LYNX"
+          echo '<?xml version="1.0" encoding="UTF-8"?><DEVICESETUP deviceType="ASIO" audioOutputDeviceName="Test interface" audioInputDeviceName="" audioDeviceRate="48000.0" audioDeviceBufferSize="256"/>' \
+            > "$d/config/LYNX/audio-device.xml"
+          XDG_CONFIG_HOME="$d/config" LYNX_TEST_MODE=1 LYNX_SYSTEM_CLIPBOARD=1 LYNX_WINDOWS=1 BIN=build/LYNX_artefacts/Release/LYNX D="$d" \
+            xvfb-run -a bash -c '
+              timeout 300 "$BIN" --tabs2test190nz a "$D" > "$D/a.log" 2>&1 & a=$!
+              timeout 300 "$BIN" --tabs2test190nz b "$D" > "$D/b.log" 2>&1; b=$?
+              wait $a; ra=$?
+              echo "A exit $ra, B exit $b"; cat "$D/a-checks.txt" "$D/b-checks.txt" 2> /dev/null | grep FAIL
+              [ $ra = 0 ] && [ $b = 0 ]'
+
+      - name: Upload the two-window reports
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: twowin
+          path: |
+            twowin/*.txt
+            twowin/*.log
           retention-days: 14
           if-no-files-found: ignore
 
