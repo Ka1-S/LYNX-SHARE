@@ -86,7 +86,7 @@
             auto& pl = ui.getPlaylistForSnapshot();
             const auto unshown = clipcues::unshownSolos (offline.getSong());
             kit.check ("#377 " + name + ": the soloed insert 10 is one no track shows", unshown == std::vector<int> { 10 });
-            if (pl.isShowing() && pl.getWidth() > 0)
+            if (pl.isVisible() && pl.getWidth() > 0 && pl.getHeight() > 0) // (the check's window is not on the desktop: isShowing is false)
             {
                 const auto rows = pl.trackRowForSnapshot (0).getUnion (pl.trackRowForSnapshot (5));
                 kit.snap (pl, rows.withX (0).withWidth (juce::jmin (pl.getWidth(), 420)), "ui-421-group-" + name);
@@ -124,7 +124,7 @@
             offline.setSong (Song::makeDefault());
             settle();
             auto* metronome = ui.toolbarPartForSnapshot ("metronome");
-            if (auto* b = dynamic_cast<juce::Button*> (metronome); b != nullptr && b->isShowing())
+            if (auto* b = dynamic_cast<juce::Button*> (metronome); b != nullptr && b->isVisible() && ! b->getBounds().isEmpty())
             {
                 const auto area = b->getBounds().getUnion (ui.toolbarPartForSnapshot ("cycle") != nullptr ? ui.toolbarPartForSnapshot ("cycle")->getBounds() : b->getBounds()).expanded (8);
                 b->setToggleState (false, juce::dontSendNotification);
@@ -157,7 +157,7 @@
 
             ui.setLayoutStyle (layoutstyle::Style::pattern);
             settle();
-            if (auto* status = ui.toolbarPartForSnapshot ("status"); status != nullptr && status->isShowing())
+            if (auto* status = ui.toolbarPartForSnapshot ("status"); status != nullptr && status->isVisible() && ! status->getBounds().isEmpty())
                 for (const auto state : { toolbarlayout::SaveState::unsaved, toolbarlayout::SaveState::saved })
                 {
                     ui.setSaveStatusForSnapshot (state);

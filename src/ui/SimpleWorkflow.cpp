@@ -144,7 +144,7 @@ void drawGlyph (juce::Graphics& g, Glyph glyph, juce::Rectangle<float> box, juce
     // (Rename track's "Acoustic guitar" and "Loop"), so the two pictures match the ones the new track then shows
     if (glyph == Glyph::guitar || glyph == Glyph::loops)
     {
-        ui::drawTrackIcon (g, glyph == Glyph::guitar ? trackicons::Icon::acousticGuitar : trackicons::Icon::loop, inner, ink);
+        ui::drawTrackIcon (g, glyph == Glyph::guitar ? trackicons::Icon::acousticGuitar : trackicons::Icon::loop, box.reduced (box.getWidth() * 0.16f), ink);
         return;
     }
     auto path = glyphPath (glyph);
