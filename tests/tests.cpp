@@ -18296,4 +18296,5 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "QuickWins190vtTests.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
 #include "Startup190vuTests.inc" // round 190vu (issue #433): a start that does not finish makes the next one a safe start (core/StartupGuard.h)
 #include "Tempo190xgTests.inc" // round 190xg: FL's reading of a tempo clip (Song::tempoRev 2)
+#include "Perf190xzTests.inc" // round 190xz: the rack's activity lights on its frames (audit row 294)
 #include "Perf190wvTests.inc" // round 190wv (W4 perf batch 6): the Ctrl+wheel zoom glide, Pitch shift reports its delay

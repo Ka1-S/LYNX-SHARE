@@ -443,7 +443,11 @@ private:
     std::vector<int> automatedRows;
     // round 190ih: each channel's activity light (FL's selector lights with every note the channel plays, then fades)
     std::vector<activity::Light> activityLights;
-    void updateActivityLights();
+    // round 190xz (audit row 294): stepped by the rack's frame ticker (display rate, nothing while the panel is covered),
+    // `elapsedMs` of display time; true while a light still changes. The 30 Hz timer only wakes the ticker.
+    bool updateActivityLights (double elapsedMs);
+    bool activityLightsWantFrames() const;
+    double lastLightsMs = 0.0;
     juce::Rectangle<int> selectorBounds (int row) const;
     std::vector<std::array<float, 2>> shownLevels; // volume, pan per channel at the last full refresh (round 173f)
     void showTip (Area area, int row, bool transient);

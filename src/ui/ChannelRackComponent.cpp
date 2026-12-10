@@ -5210,29 +5210,54 @@ juce::Rectangle<int> ChannelRackComponent::selectorBounds (int row) const
 }
 
 // round 190ih (PLAN R4, DC-8 / DE-6): one step of every channel's activity light; only the selectors whose shade
-// changed repaint, so a rack where nothing sounds costs one counter read per channel and no paint
-void ChannelRackComponent::updateActivityLights()
+// changed repaint, so a rack where nothing sounds costs one counter read per channel and no paint; true while a light
+// still changes (activity::resting). Round 190xz (audit
+// row 294): on the rack's frames (ui/FrameTicker.h), not the 30 Hz timer: the lights fade at the display's rate, and a
+// rack covered by other panels presents nothing (its 30 Hz timer kept its docked window presenting ~7 frames a second
+// under the maximised Playlist)
+bool ChannelRackComponent::updateActivityLights (double elapsedMs)
 {
     const auto& song = engine.getSong();
     const auto count = (int) song.channels.size();
     if ((int) activityLights.size() != count)
         activityLights.resize ((std::size_t) count);
     const auto fade = ui::motion::enabled();
+    auto moving = false;
     for (int row = 0; row < count; ++row)
     {
         auto& light = activityLights[(std::size_t) row];
         const auto before = activity::shade (light.level);
         const auto keys = engine.soundingKeys (row);
-        activity::step (light, engine.noteStrikes (row), (keys[0] | keys[1]) != 0, fade);
+        const auto sounding = (keys[0] | keys[1]) != 0;
+        activity::step (light, engine.noteStrikes (row), sounding, fade, elapsedMs);
         if (activity::shade (light.level) != before && isShown (row))
             repaint (selectorBounds (row));
+        moving = moving || ! activity::resting (light, sounding, fade);
     }
+    return moving;
+}
+
+// a light would change at the next step (a new note, a note sounding, a light still lit): cheap, the timer asks it
+bool ChannelRackComponent::activityLightsWantFrames() const
+{
+    const auto count = juce::jmin ((int) activityLights.size(), (int) engine.getSong().channels.size());
+    if (count != (int) engine.getSong().channels.size())
+        return true;
+    const auto fade = ui::motion::enabled();
+    for (int row = 0; row < count; ++row)
+    {
+        const auto keys = engine.soundingKeys (row);
+        if (activity::wantsStep (activityLights[(std::size_t) row], engine.noteStrikes (row), (keys[0] | keys[1]) != 0, fade))
+            return true;
+    }
+    return false;
 }
 
 void ChannelRackComponent::timerCallback()
 {
-    if (isShowing())
-        updateActivityLights();
+    // (round 190xz: the lights step on the rack's frames; a note wakes them at once, not at the idle poll's 20 Hz)
+    if (! frames.isAttached() && isShowing() && activityLightsWantFrames() && ! nativechild::coveredBySiblingWindows (*this))
+        frames.wake();
 
     // the channels' volume / pan knobs follow their automation (issue #12): only the automated knobs repaint
     if (const auto& shown = engine.getAutomationDisplay(); shown.getGeneration() != shownAutomation)
@@ -5251,8 +5276,16 @@ void ChannelRackComponent::timerCallback()
     }
 }
 
-bool ChannelRackComponent::playheadFrame (double)
+bool ChannelRackComponent::playheadFrame (double nowMs)
 {
+    // the activity lights first (round 190xz): per second of display time since their last step (a gap longer than a
+    // few frames is the ticker waking from rest, or a covered panel showing again: one 30 Hz tick, so a new note's flash
+    // is not faded away by the time the lights rested)
+    const auto gap = nowMs - lastLightsMs;
+    const auto lightsElapsed = lastLightsMs > 0.0 && gap >= 0.0 && gap <= 100.0 ? gap : activity::tickMs;
+    lastLightsMs = nowMs;
+    const auto lightsMoving = updateActivityLights (lightsElapsed);
+
     auto& transport = engine.getTransport();
     auto step = -1;
     const auto playing = transport.playing.load();
@@ -5287,7 +5320,7 @@ bool ChannelRackComponent::playheadFrame (double)
         followPlayhead();
         return true;
     }
-    return playing;
+    return playing || lightsMoving;
 }
 
 void ChannelRackComponent::followPlayhead()
