@@ -36,6 +36,7 @@ edytuje nuty.
 • Edycja audio: pluginy ARA 2, takie jak Melodyne, pracują bezpośrednio na klipach audio, polifoniczny edytor nut przesuwa i na nowo stroi pojedyncze nuty wewnątrz akordów, a audio można zamienić na MIDI.
 • Niskie opóźnienia: ASIO (w tym własny sterownik ASIO LYNX SHARE dla dowolnego urządzenia), WASAPI w trybie współdzielonym i wyłącznym.
 • Nagrywaj audio i MIDI (także MPE), edytuj audio, automatyzuj wszystko, renderuj do WAV, FLAC, MP3, OGG, AIFF, M4A lub stemów.
+• Sample i presety: WAV (z punktami cue), AIFF, FLAC, OGG, MP3, M4A i SFZ; presety wtyczek w formatach .fst, .fxp, .fxb, .vstpreset i .lynxpreset.
 • Działa offline: bez konta i nic nie łączy się z siecią, dopóki na to nie pozwolisz.
 • Interfejs w 15 językach, w tym po polsku, angielsku, portugalsku, hiszpańsku, francusku, niemiecku, włosku, niderlandzku, rosyjsku, turecku, japońsku, koreańsku i chińsku.
 

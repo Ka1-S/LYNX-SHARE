@@ -36,6 +36,7 @@ eingebauter Tracker bearbeitet die Noten.
 • Audiobearbeitung: ARA-2-Plugins wie Melodyne arbeiten direkt an Audio-Clips, ein polyphoner Noteneditor verschiebt und stimmt einzelne Noten innerhalb von Akkorden um, und Audio lässt sich in MIDI umwandeln.
 • Niedrige Latenz: ASIO (einschließlich des eigenen ASIO-Treibers von LYNX SHARE für jedes Gerät), WASAPI im Shared- und Exclusive-Modus.
 • Audio und MIDI aufnehmen (auch MPE), Audio bearbeiten, alles automatisieren, als WAV, FLAC, MP3, OGG, AIFF, M4A oder Stems rendern.
+• Samples und Presets: WAV (mit Cue-Punkten), AIFF, FLAC, OGG, MP3, M4A und SFZ; Plugin-Presets als .fst, .fxp, .fxb, .vstpreset und .lynxpreset.
 • Funktioniert offline: kein Konto, und nichts geht online, bevor du es erlaubst.
 • Oberfläche in 15 Sprachen, darunter Deutsch, Englisch, Französisch, Spanisch, Italienisch, Niederländisch, Polnisch, Russisch, Türkisch, Japanisch, Koreanisch und Chinesisch.
 

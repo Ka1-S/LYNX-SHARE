@@ -32,6 +32,7 @@ LYNX SHARE是一款免費開源的數位音訊工作站，用來製作節拍和�
 • 音訊編輯：Melodyne等ARA 2外掛可直接在音訊片段上運作，複音音符編輯器可移動並重新調音和弦中的單一音符，音訊也可轉換為MIDI。
 • 低延遲：支援 ASIO（包括適用於任何裝置的 LYNX SHARE 自家 ASIO 驅動程式）以及 WASAPI 共用與獨占模式。
 • 錄製音訊與 MIDI（也支援 MPE）、編輯音訊、自動化任何參數，輸出為 WAV、FLAC、MP3、OGG、AIFF、M4A 或分軌（stems）。
+• 取樣與預設：WAV（含提示點）、AIFF、FLAC、OGG、MP3、M4A 與 SFZ；外掛預設支援 .fst、.fxp、.fxb、.vstpreset 與 .lynxpreset。
 • 離線可用：不需帳號，在你同意之前不會連線。
 • 介面語言：繁體中文、簡體中文、英文、葡萄牙文、西班牙文、法文、德文、日文、韓文等 15 種語言。
 

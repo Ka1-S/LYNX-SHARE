@@ -36,6 +36,7 @@ mengedit not-notnya.
 • Pengeditan audio: plugin ARA 2 seperti Melodyne bekerja langsung pada klip audio, editor not polifonik menggeser dan menyetel ulang not tunggal di dalam akor, dan audio bisa diubah menjadi MIDI.
 • Latensi rendah: ASIO (termasuk driver ASIO milik LYNX SHARE sendiri untuk perangkat apa pun), WASAPI mode shared dan exclusive.
 • Rekam audio dan MIDI (MPE juga), edit audio, otomatisasi apa saja, render ke WAV, FLAC, MP3, OGG, AIFF, M4A, atau stem.
+• Sampel dan preset: WAV (beserta cue point-nya), AIFF, FLAC, OGG, MP3, M4A, dan SFZ; preset plugin dalam .fst, .fxp, .fxb, .vstpreset, dan .lynxpreset.
 • Bekerja offline: tanpa akun, dan tidak ada yang online sampai kamu mengizinkannya.
 • Antarmuka dalam 15 bahasa, termasuk bahasa Indonesia, Inggris, Portugis, Spanyol, Prancis, Jerman, Italia, Belanda, Polandia, Rusia, Turki, Jepang, Korea, dan Tionghoa.
 

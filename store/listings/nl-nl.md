@@ -36,6 +36,7 @@ tracker bewerkt de noten.
 • Audiobewerking: ARA 2-plugins zoals Melodyne werken direct op audioclips, een polyfone noteneditor verplaatst en stemt losse noten binnen akkoorden opnieuw af, en audio wordt omgezet naar MIDI.
 • Lage latency: ASIO (inclusief de eigen ASIO-driver van LYNX SHARE voor elk apparaat), WASAPI in gedeelde en exclusieve modus.
 • Neem audio en MIDI op (ook MPE), bewerk audio, automatiseer alles en exporteer naar WAV, FLAC, MP3, OGG, AIFF, M4A of stems.
+• Samples en presets: WAV (met cuepunten), AIFF, FLAC, OGG, MP3, M4A en SFZ; plugin-presets in .fst, .fxp, .fxb, .vstpreset en .lynxpreset.
 • Werkt offline: geen account, en niets gaat online voordat jij het zegt.
 • Interface in 15 talen, waaronder Nederlands, Engels, Portugees, Spaans, Frans, Duits, Italiaans, Pools, Russisch, Turks, Japans, Koreaans en Chinees.
 
