@@ -14330,5 +14330,5 @@ countries: fr be ch ca lu
 "Stretch range  x{0}" = "Étirer la plage  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "Étirer la plage : faites glisser le bord ; son contenu joue plus vite ou plus lentement (Maj : sans magnétisme)"
 "{0} ranges" = "{0} plages"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "{0} plages : glisser dans l'une les déplace toutes, Ctrl+glisser les copie, Alt+glisser un bord les étire ; Suppr, Ctrl+X / C / V, Ctrl+B agissent sur toutes"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "{0} plages : glisser dans l'une les déplace toutes, Ctrl+glisser les copie, Alt+glisser un bord les étire ; Supprimer, Couper, Copier, Coller, Dupliquer et Scinder agissent sur toutes"
 "Duplicate track" = "Dupliquer la piste"

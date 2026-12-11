@@ -14330,5 +14330,5 @@ countries: nl be
 "Stretch range  x{0}" = "Bereik uitrekken  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "Bereik uitrekken: sleep de rand; wat het bereik bevat speelt sneller of langzamer (Shift: zonder snap)"
 "{0} ranges" = "{0} bereiken"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "{0} bereiken: slepen in één verplaatst ze allemaal, Ctrl+slepen kopieert ze, Alt+slepen van een rand rekt ze uit; Delete, Ctrl+X / C / V, Ctrl+B werken op allemaal"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "{0} bereiken: slepen in één verplaatst ze allemaal, Ctrl+slepen kopieert ze, Alt+slepen van een rand rekt ze uit; Verwijderen, Knippen, Kopiëren, Plakken, Dupliceren en Splitsen werken op allemaal"
 "Duplicate track" = "Track dupliceren"

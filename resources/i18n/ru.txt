@@ -14330,5 +14330,5 @@ countries: ru by kz
 "Stretch range  x{0}" = "Растянуть диапазон  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "Растянуть диапазон: тяните край; содержимое диапазона звучит быстрее или медленнее (Shift: без привязки)"
 "{0} ranges" = "Диапазонов: {0}"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "Диапазонов: {0}. Перетаскивание внутри одного двигает все, Ctrl+перетаскивание копирует, Alt+перетаскивание края растягивает; Delete, Ctrl+X / C / V, Ctrl+B действуют на все"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "Диапазонов: {0}. Перетаскивание внутри одного двигает все, Ctrl+перетаскивание копирует, Alt+перетаскивание края растягивает; удаление, вырезание, копирование, вставка, дублирование и разделение действуют на все"
 "Duplicate track" = "Дублировать дорожку"

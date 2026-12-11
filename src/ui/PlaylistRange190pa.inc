@@ -472,7 +472,7 @@ void PlaylistComponent::rangeMouseUp (const juce::MouseEvent& e)
         else
             setTrackRange (r);
         if (const auto count = (int) rangeedit::rangesOf (engine.getSong()).size(); count > 1)
-            ui::postHint ({ tr ("{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all",
+            ui::postHint ({ tr ("{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all",
                                 { juce::String (count) }),
                             {}, false, false },
                           5000);

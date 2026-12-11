@@ -14330,5 +14330,5 @@ countries: tw hk mo
 "Stretch range  x{0}" = "拉伸範圍  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "拉伸範圍：拖曳邊緣，範圍內的內容會播放得更快或更慢（Shift：不吸附）"
 "{0} ranges" = "{0} 個範圍"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "{0} 個範圍：在其中一個內拖曳會移動全部，Ctrl+拖曳複製，Alt+拖曳邊緣拉伸；Delete、Ctrl+X / C / V、Ctrl+B 作用於全部"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "{0} 個範圍：在其中一個內拖曳會移動全部，Ctrl+拖曳複製，Alt+拖曳邊緣拉伸；刪除、剪下、複製、貼上、再製和分割作用於全部"
 "Duplicate track" = "複製軌道"

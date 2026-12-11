@@ -14330,5 +14330,5 @@ countries: es mx ar co cl pe ve
 "Stretch range  x{0}" = "Estirar rango  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "Estirar rango: arrastra el borde; lo que contiene el rango suena más rápido o más lento (Shift: sin ajuste)"
 "{0} ranges" = "{0} rangos"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "{0} rangos: arrastrar dentro de uno los mueve todos, Ctrl+arrastrar los copia, Alt+arrastrar un borde los estira; Delete, Ctrl+X / C / V, Ctrl+B actúan sobre todos"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "{0} rangos: arrastrar dentro de uno los mueve todos, Ctrl+arrastrar los copia, Alt+arrastrar un borde los estira; Eliminar, Cortar, Copiar, Pegar, Duplicar y Dividir actúan sobre todos"
 "Duplicate track" = "Duplicar pista"

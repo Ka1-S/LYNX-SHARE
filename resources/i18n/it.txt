@@ -14330,5 +14330,5 @@ countries: it ch sm
 "Stretch range  x{0}" = "Allunga intervallo  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "Allunga intervallo: trascina il bordo; ciò che l'intervallo contiene suona più veloce o più lento (Maiusc: senza snap)"
 "{0} ranges" = "{0} intervalli"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "{0} intervalli: trascinare dentro uno li sposta tutti, Ctrl+trascina li copia, Alt+trascina un bordo li allunga; Canc, Ctrl+X / C / V, Ctrl+B agiscono su tutti"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "{0} intervalli: trascinare dentro uno li sposta tutti, Ctrl+trascina li copia, Alt+trascina un bordo li allunga; Elimina, Taglia, Copia, Incolla, Duplica e Dividi agiscono su tutti"
 "Duplicate track" = "Duplica traccia"

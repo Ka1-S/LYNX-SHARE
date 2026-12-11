@@ -14330,5 +14330,5 @@ countries: jp
 "Stretch range  x{0}" = "範囲をストレッチ  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "範囲をストレッチ: 端をドラッグすると、範囲の中身が速く、または遅く再生されます (Shift: スナップなし)"
 "{0} ranges" = "{0} 個の範囲"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "{0} 個の範囲: どれかの中をドラッグするとすべて移動、Ctrl+ドラッグでコピー、端を Alt+ドラッグでストレッチ。Delete、Ctrl+X / C / V、Ctrl+B はすべてに作用します"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "{0} 個の範囲: どれかの中をドラッグするとすべて移動、Ctrl+ドラッグでコピー、端を Alt+ドラッグでストレッチ。削除、切り取り、コピー、貼り付け、複製、分割はすべてに作用します"
 "Duplicate track" = "トラックを複製"

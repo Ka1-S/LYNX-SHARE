@@ -14330,5 +14330,5 @@ countries: kr
 "Stretch range  x{0}" = "범위 늘이기  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "범위 늘이기: 가장자리를 드래그하면 범위의 내용이 더 빠르게 또는 느리게 재생됩니다 (Shift: 스냅 없음)"
 "{0} ranges" = "범위 {0}개"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "범위 {0}개: 하나 안에서 드래그하면 모두 이동, Ctrl+드래그는 복사, 가장자리를 Alt+드래그하면 늘이기. Delete, Ctrl+X / C / V, Ctrl+B는 모두에 적용됩니다"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "범위 {0}개: 하나 안에서 드래그하면 모두 이동, Ctrl+드래그는 복사, 가장자리를 Alt+드래그하면 늘이기. 삭제, 잘라내기, 복사, 붙여넣기, 복제, 분할은 모두에 적용됩니다"
 "Duplicate track" = "트랙 복제"

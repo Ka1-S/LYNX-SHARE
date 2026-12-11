@@ -14330,5 +14330,5 @@ countries: tr
 "Stretch range  x{0}" = "Aralığı uzat  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "Aralığı uzat: kenarı sürükleyin; aralığın içeriği daha hızlı veya daha yavaş çalar (Shift: yapışma yok)"
 "{0} ranges" = "{0} aralık"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "{0} aralık: birinin içinde sürüklemek hepsini taşır, Ctrl+sürükleme kopyalar, bir kenarı Alt+sürükleme uzatır; Delete, Ctrl+X / C / V, Ctrl+B hepsine uygulanır"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "{0} aralık: birinin içinde sürüklemek hepsini taşır, Ctrl+sürükleme kopyalar, bir kenarı Alt+sürükleme uzatır; Sil, Kes, Kopyala, Yapıştır, Çoğalt ve Böl hepsine uygulanır"
 "Duplicate track" = "Parçayı çoğalt"

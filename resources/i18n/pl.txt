@@ -14330,5 +14330,5 @@ countries: pl
 "Stretch range  x{0}" = "Rozciągnij zakres  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "Rozciągnij zakres: przeciągnij krawędź; zawartość zakresu gra szybciej lub wolniej (Shift: bez przyciągania)"
 "{0} ranges" = "Zakresy: {0}"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "Zakresy: {0}. Przeciągnięcie wewnątrz jednego przesuwa wszystkie, Ctrl+przeciągnięcie kopiuje, Alt+przeciągnięcie krawędzi rozciąga; Delete, Ctrl+X / C / V, Ctrl+B działają na wszystkie"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "Zakresy: {0}. Przeciągnięcie wewnątrz jednego przesuwa wszystkie, Ctrl+przeciągnięcie kopiuje, Alt+przeciągnięcie krawędzi rozciąga; Usuń, Wytnij, Kopiuj, Wklej, Duplikuj i Podziel działają na wszystkie"
 "Duplicate track" = "Duplikuj ścieżkę"

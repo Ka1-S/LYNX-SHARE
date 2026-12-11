@@ -14330,5 +14330,5 @@ countries: de at ch li lu
 "Stretch range  x{0}" = "Bereich strecken  x{0}"
 "Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)" = "Bereich strecken: den Rand ziehen; was der Bereich enthält, spielt schneller oder langsamer (Umschalt: ohne Raster)"
 "{0} ranges" = "{0} Bereiche"
-"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all" = "{0} Bereiche: Ziehen in einem verschiebt alle, Strg+Ziehen kopiert sie, Alt+Ziehen eines Rands streckt sie; Entf, Strg+X / C / V, Strg+B wirken auf alle"
+"{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Cut, Copy, Paste, Duplicate and Split act on all" = "{0} Bereiche: Ziehen in einem verschiebt alle, Strg+Ziehen kopiert sie, Alt+Ziehen eines Rands streckt sie; Löschen, Ausschneiden, Kopieren, Einfügen, Duplizieren und Teilen wirken auf alle"
 "Duplicate track" = "Spur duplizieren"
