@@ -1087,7 +1087,12 @@ struct ChannelDef
     // FL does (FL's renders start 88 / 153 samples earlier with compression type 1 / 2; before: reported 0).
     // Harmless 11 (round 190xx): with Release velocity on, a note's release velocity scales its release time as in FL
     // (2 - 2 x velocity; before: as released at the default 64).
-    int engineRev = 11;
+    // Sawer 12 (round 190y3, X4): the instance has been through FL's 4 rate sets when its first note comes (read with
+    // Frida in FL's process: the DLL's voice-reset generator at the first note-on; before: 1), so its voices start with
+    // FL's phases. SimSynth 12: its random-table index moves by FL's project-load draws around the state restore (+60
+    // before, +24 after; Frida: FL's index at the first note 780 for Default, LYNX's before 696), so its oscillators start
+    // with FL's phases.
+    int engineRev = 12;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

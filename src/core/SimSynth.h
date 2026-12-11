@@ -63,6 +63,7 @@ struct RefNote
 // `block` samples split at every event. Interleaved stereo float samples (2·length); empty if the state is unusable.
 // counters (optional): the random-table index and the block counter after the set-up, for the EXEC comparisons.
 std::vector<float> renderReference (const std::vector<std::uint8_t>& state, const std::vector<RefNote>& notes, double sampleRate,
-                                    int length, int block = 512, std::vector<std::int64_t>* counters = nullptr);
+                                    int length, int block = 512, std::vector<std::int64_t>* counters = nullptr,
+                                    bool flLoad = false); // (round 190y3: FL's project-load draws, ChannelDef::engineRev 12)
 } // namespace simsynth
 } // namespace lynx

@@ -2314,6 +2314,10 @@ public:
     };
     Engine eng;
     Slot slots[128];
+    // round 190y3 (ChannelDef::engineRev 12 on, X4): the rate sets the instance has been through when its first note
+    // comes. FL's /R render of a project: 4 (Frida on FL's process, 190y3 x4/: the DLL's generator at the first note-on is
+    // its fresh value after 576 voice-reset draws = 4 × 24 voices × 6); before revision 12: 1
+    int rateSets = 1;
     // FL's PITCH knob and main pitch, live (round 167a): the held keys move to the channel's pitch now (at once)
     void followPitch (float now) noexcept
     {
@@ -2382,6 +2386,8 @@ public:
         for (int i = 0; i < paramCount; ++i)
             eng.setParam (i, defaultParam (i));
         eng.setRate (44100.0); // a fresh instance has been through one rate set (EXEC: 144 reset draws of the generator)
+        for (int k = 1; k < rateSets; ++k) // (revision 12: FL's project load, three more)
+            eng.setRate (44100.0);
     }
 
     void noteOn (int key, double initVol, double fvol, double fpan, double pitchCents)
@@ -2511,8 +2517,14 @@ public:
         tempo.store (bpm > 0.0 ? bpm : 120.0);
         const int mp = channel.maxPolyphony == 1 ? 1 : 0 /* FL tells the generator its Max polyphony, not the Mono box (round 168l) */;
         const std::lock_guard<std::mutex> lock (buildMutex);
-        if (channel.pluginState == loadedState && loadedRate == rate.load() && mp == loadedPoly && channel.samplePath == tablePath)
+        const int sets = channel.engineRev >= 12 ? 4 : 1; // round 190y3 (X4): FL's rate sets before the first note
+        if (channel.pluginState == loadedState && loadedRate == rate.load() && mp == loadedPoly && channel.samplePath == tablePath && sets == loadedSets)
             return;
+        if (sets != loadedSets)
+        {
+            loadedSets = sets;
+            loadedState.clear(); // (a new instance: not a live parameter change)
+        }
         // only parameters changed (a knob of the editor, round 168q): the playing engine takes them, the notes go on
         if (channel.samplePath == tablePath && mp == loadedPoly && loadedRate == rate.load() && liveChange (loadedState, channel.pluginState))
         {
@@ -2633,6 +2645,7 @@ private:
         {
             auto p = std::make_unique<Plugin>();
             p->eng.tempo = tempo.load();
+            p->rateSets = loadedSets;
             p->init (loadedState, table, sr, loadedPoly);
             delete incoming.exchange (p.release());
         }
@@ -2694,6 +2707,7 @@ private:
     std::string tablePath;
     double loadedRate = 0.0;
     int loadedPoly = 0;
+    int loadedSets = 1; // round 190y3: Plugin::rateSets of the built instance
     double channelVol = 1.0, channelPan = 0.0;
     float notePan[128] {};
     float nextPan = 0.0f, nextCents = 0.0f;

@@ -72,7 +72,7 @@ TEST (dsp190kz_new_channels_and_slots_take_the_current_revisions)
     // since natives190kj and now for effect slots: a project saved before plays the old revisions)
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::audioClip;
-    CHECK (c.engineRev == 11); // (round 190xx: 11, Harmless's 256-sample pre-roll; round 190xs: 10, Harmless / Harmor report their rack latency; round 190xo: 9, Braid's LFO 1 transformers; round 190om: revision 2, SimSynth's velocity law; round 190pr: 3, Harmor's automation; round 190py: 4, 3x Osc's; round 190qo: 5, the SoundFont's slide velocity; round 190qz: 6, the Envelope Controller's first value)
+    CHECK (c.engineRev == 12); // (round 190y3: 12, Sawer's FL rate sets; round 190xx: 11, Harmless's 256-sample pre-roll; round 190xs: 10, Harmless / Harmor report their rack latency; round 190xo: 9, Braid's LFO 1 transformers; round 190om: revision 2, SimSynth's velocity law; round 190pr: 3, Harmor's automation; round 190py: 4, 3x Osc's; round 190qo: 5, the SoundFont's slide velocity; round 190qz: 6, the Envelope Controller's first value)
     CHECK (lynx::makeEffectSlot (lynx::EffectKind::maximus).engineRev == 9); // (round 190xs: 9, Echoform's Hybrid / Tape glide; round 190xo: 8, Echoform's bounded glide; round 190ok: revision 2, FastMath; round 190qz: 3, the Peak Controller's first value)
     lynx::EffectSlot a = lynx::makeEffectSlot (lynx::EffectKind::maximus), b = a;
     b.engineRev = 0;

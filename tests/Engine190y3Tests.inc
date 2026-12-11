@@ -57,6 +57,32 @@ TEST (engine190y3_glue_range_open_past_60_db)
     CHECK (open < -75.0 && shut > -61.0 && shut < -55.0);
 }
 
+// Round 190y3 (X4): FL's /R render of a project puts a Sawer instance through 4 rate sets before its first note (read with
+// Frida in FL's process: the DLL's voice-reset generator at the first note-on is its fresh value after 576 draws); LYNX's
+// instance had 1. ChannelDef::engineRev 12 gives FL's 4 (its voices start with FL's phases; the lab render of Sawer Default
+// then equals FL's first note at −32 dB); revision 11 and before keep 1, sample for sample.
+TEST (engine190y3_sawer_fl_rate_sets_from_revision_12)
+{
+    using namespace lynx;
+    ChannelDef base;
+    base.instrument = InstrumentKind::sawer;
+    auto c = banks::withPreset (base, 0);
+    CHECK (c.has_value());
+    if (! c)
+        return;
+    auto at = [&c] (int rev) {
+        auto d = *c;
+        d.engineRev = rev;
+        return noflnatives190rh::render (d);
+    };
+    const auto r0 = at (0), r11 = at (11), r12 = at (12);
+    CHECK (! r11.empty() && r0 == r11);
+    CHECK (r12.size() == r11.size() && r12 != r11);
+    const auto a = noflnatives190rh::rms (r11), b = noflnatives190rh::rms (r12);
+    std::printf ("  Sawer bank preset 0: rms revision 11 %.4f, revision 12 %.4f\n", a, b);
+    CHECK (a > 1e-4 && std::abs (20.0 * std::log10 (b / a)) < 1.5);
+}
+
 // Round 190y3 (live-rows §4): Anvil's hidden revision 1 puts the Medium type's EQ before the curve (Live's order, fitted
 // on Live's renders); Soft and Hard, and every type at drive 0, are untouched; the Drum Buss translator sets it.
 TEST (engine190y3_anvil_revision_1_moves_medium_only)
@@ -115,3 +141,32 @@ TEST (engine190y3_drift_level_matches_live)
     }
 }
 
+// Round 190y3 (X4): SimSynth's random-table index after FL's project load (Frida on FL's /R render of the Default and
+// BassTounged presets: 780 / 552 at the first note, LYNX's create → state → rate order 696 / 468): revision 12 adds the
+// load's draws (+60 before the state, +24 after); revision 11 and before keep LYNX's order, sample for sample.
+TEST (engine190y3_simsynth_fl_load_draws_from_revision_12)
+{
+    using namespace lynx;
+    ChannelDef base;
+    base.instrument = InstrumentKind::simsynth;
+    auto c = banks::withPreset (base, 0);
+    CHECK (c.has_value());
+    if (! c)
+        return;
+    std::vector<std::int64_t> a, b;
+    simsynth::RefNote note;
+    note.release = 4410;
+    const std::vector<simsynth::RefNote> notes { note };
+    simsynth::renderReference (c->pluginState, notes, 44100.0, 8820, 512, &a, false);
+    simsynth::renderReference (c->pluginState, notes, 44100.0, 8820, 512, &b, true);
+    CHECK (a.size() == 4 && b.size() == 4 && b[0] == a[0] + 84 && b[1] == a[1]);
+    auto at = [&c] (int rev) {
+        auto d = *c;
+        d.engineRev = rev;
+        return noflnatives190rh::render (d);
+    };
+    // (revision 2 already plays FL's velocity law, round 190om: 2 … 11 render alike)
+    const auto r2 = at (2), r11 = at (11), r12 = at (12);
+    CHECK (! r11.empty() && r2 == r11);
+    CHECK (r12.size() == r11.size() && r12 != r11);
+}
