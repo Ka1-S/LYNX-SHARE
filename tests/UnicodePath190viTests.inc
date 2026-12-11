@@ -212,6 +212,7 @@ inline const std::vector<Allowed>& allowList()
         { "core/PluginDbFolder.cpp", "std::ifstream in (file,", "file is a const std::filesystem::path& (built with u8path = upath::fromUtf8)" },
         { "core/PluginDbFolder.cpp", "std::ofstream out (file,", "file is a const std::filesystem::path& (built with u8path = upath::fromUtf8)" },
         { "core/FlInstall.cpp", "std::ifstream in (p,", "p is a const std::filesystem::path& (built with pathOf = upath::fromUtf8)" },
+        { "core/FlatpakPlugins.h", "std::ifstream in (info)", "info is a const std::filesystem::path& (the running() parameter, default \"/.flatpak-info\")" },
         { "core/LynxVerbs.cpp", "std::fopen (f, \"r\")", "LYNX_VERB_FIT fitting harness only (not in builds), its file named by an environment variable" },
         { "core/SearchIndex.cpp", "opendir (folder.c_str())", "the POSIX branch (#ifndef _WIN32): paths are UTF-8 bytes there" },
         { "platform/ChildHygiene.cpp", "::opendir (\"/proc/self/fd\")", "Linux only, a fixed ASCII path" },
