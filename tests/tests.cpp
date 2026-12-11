@@ -10317,6 +10317,7 @@ TEST (sawer_engine)
     c.instrument = lynx::InstrumentKind::sawer;
     c.pluginState = dflt;
     c.samplePath = tablePath;
+    c.engineRev = 11; // (the reference is a fresh engine with 1 rate set; revision 12's FL rate sets: engine190y3)
     auto inst = lynx::makeInstrument (lynx::InstrumentKind::sawer);
     inst->configure (c, 120.0);
     inst->prepare (44100.0);
