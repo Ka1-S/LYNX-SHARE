@@ -59,7 +59,8 @@ public:
         setWantsKeyboardFocus (true);
         setOpaque (true);
         collectTiles();
-        setAlpha (ui::motion::enabled() ? 0.0f : 1.0f); // (FL fades its picker form in; the mouse waits for most of it; round 190wd: not with Animations off)
+        fade = ui::motion::enabled() ? 0.0f : 1.0f; // (FL fades its picker form in; the mouse waits for most of it; round 190wd: not with Animations off)
+        setAlpha (fade);
         openedAt = juce::Time::getMillisecondCounterHiRes();
         startTimerHz (60);
     }
@@ -70,6 +71,8 @@ public:
         const auto scale = display != nullptr ? display->scale : 1.0;
         backdrop = pickerlook::captureScreen ((logical.toDouble() * scale).toNearestInt());
         backdropShown = {};
+        if (backdrop.isValid()) // (round 190y4, as the Plugin picker: the fade is painted over the screen's picture)
+            setAlpha (1.0f);
     }
 
     void parentHierarchyChanged() override
@@ -99,7 +102,25 @@ public:
 
     void resized() override { layoutTiles(); }
 
+    // Round 190y4 (audit row 298, as the Plugin picker's PluginPickerView::fadesInPaint): on Windows the fade-in is painted
+    // over the screen's picture in an opaque window (a window alpha below 1 is JUCE's layered-window path there: every
+    // frame read back from the GPU and copied whole); without that picture the window's alpha fades as before
     void paint (juce::Graphics& g) override
+    {
+        const auto fading = fade < 1.0f && backdrop.isValid();
+        if (fading)
+        {
+            if (! backdropNative.isValid())
+                backdropNative = juce::NativeImageType().convert (backdrop);
+            g.drawImage (backdropNative, getLocalBounds().toFloat());
+            g.beginTransparencyLayer (fade);
+        }
+        paintContent (g);
+        if (fading)
+            g.endTransparencyLayer();
+    }
+
+    void paintContent (juce::Graphics& g)
     {
         using namespace theme;
         const auto pixelScale = g.getInternalContext().getPhysicalPixelScaleFactor();
@@ -312,6 +333,7 @@ public:
     {
         backdrop = screen;
         backdropShown = {};
+        fade = 1.0f;
         setAlpha (1.0f);
     }
 
@@ -319,6 +341,7 @@ public:
 
     void hoverForSnapshot (juce::Point<int> p)
     {
+        fade = 1.0f;
         setAlpha (1.0f);
         setHover (tileAt (p));
     }
@@ -501,7 +524,7 @@ private:
             c();
     }
 
-    bool ready() const noexcept { return getAlpha() >= 0.75f; }
+    bool ready() const noexcept { return fade >= 0.75f; }
 
     void setSearch (juce::String text)
     {
@@ -920,8 +943,16 @@ private:
                 close();
             return;
         }
-        if (getAlpha() < 1.0f)
-            setAlpha ((float) juce::jlimit (0.0, 1.0, (juce::Time::getMillisecondCounterHiRes() - openedAt) / 140.0));
+        if (fade < 1.0f)
+        {
+            fade = (float) juce::jlimit (0.0, 1.0, (juce::Time::getMillisecondCounterHiRes() - openedAt) / 140.0);
+            if (backdrop.isValid())
+                repaint();
+            else
+                setAlpha (fade);
+            if (fade >= 1.0f)
+                backdropNative = {};
+        }
         else
             stopTimer(); // (nothing else to do: no idle work)
     }
@@ -929,7 +960,8 @@ private:
     AudioEngine& engine;
     ProjectPickerTargets targets;
     std::vector<PTile> tiles;
-    juce::Image backdrop, backdropShown;
+    juce::Image backdrop, backdropShown, backdropNative; // (backdropNative: the screen's picture as drawn during the fade)
+    float fade = 1.0f;                                   // round 190y4: the fade-in, 0..1
     juce::Rectangle<int> stripFor;
     int stripReach = 0;
     juce::String searchText;

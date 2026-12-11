@@ -10,6 +10,7 @@
 #include "ui/PluginThumbs.h"
 #include "ui/QuickPick.h"
 #include "ui/Theme.h"
+#include "ui/UiTrace.h"
 #include "ui/ValueControl.h"
 #include "ui/Motion.h" // (round 190wd)
 
@@ -148,7 +149,8 @@ public:
         collectTiles();
         // FL fades the picker in; the mouse waits until it is mostly there (round 190wd: not with Settings › General ›
         // Animations off, which snaps every other fade)
-        setAlpha (ui::motion::enabled() ? 0.0f : 1.0f);
+        fade = ui::motion::enabled() ? 0.0f : 1.0f;
+        setAlpha (fade);
         openedAt = t0;
         startTimerHz (60);
         buildMs = juce::Time::getMillisecondCounterHiRes() - t0;
@@ -169,6 +171,10 @@ public:
         const auto scale = display != nullptr ? display->scale : 1.0;
         backdrop = pickerlook::captureScreen ((logical.toDouble() * scale).toNearestInt());
         backdropShown = {};
+        // round 190y4 (audit row 298): with the screen's picture, the fade-in is painted over it (fadesInPaint) and the
+        // window stays opaque
+        if (fadesInPaint())
+            setAlpha (1.0f);
     }
 
     void parentHierarchyChanged() override
@@ -204,10 +210,28 @@ public:
 
     void paint (juce::Graphics& g) override
     {
+        const uitrace::Scope scope ("plugin picker: paint", true, g.getClipBounds()); // (round 190y4: LYNX_TRACE_UI, the slow ones)
         const auto pixelScale = g.getInternalContext().getPhysicalPixelScaleFactor();
         if (pixelScale != paintScale && ! isTimerRunning())
             startTimerHz (60); // (the pictures are refitted for the new display scale)
         paintScale = pixelScale;
+        // round 190y4 (audit row 298): the fade-in over the screen's picture taken before the picker showed (the window
+        // itself stays opaque; see fadesInPaint)
+        const auto fading = fade < 1.0f && fadesInPaint();
+        if (fading)
+        {
+            if (! backdropNative.isValid())
+                backdropNative = juce::NativeImageType().convert (backdrop);
+            g.drawImage (backdropNative, getLocalBounds().toFloat());
+            g.beginTransparencyLayer (fade);
+        }
+        paintContent (g, pixelScale);
+        if (fading)
+            g.endTransparencyLayer();
+    }
+
+    void paintContent (juce::Graphics& g, double pixelScale)
+    {
         paintVeil (g, pixelScale);
 
         // FL's titles over the halves, on the All tab only
@@ -567,7 +591,15 @@ private:
             c();
     }
 
-    bool ready() const noexcept { return getAlpha() >= 0.75f || dragging; } // (FL: the mouse waits for 75 % of the fade)
+    bool ready() const noexcept { return fade >= 0.75f || dragging; } // (FL: the mouse waits for 75 % of the fade)
+
+    // Round 190y4 (audit row 298): on Windows a desktop window whose alpha is below 1 is a layered window: JUCE draws each
+    // of its frames into a GDI-compatible bitmap, reads it back from the GPU and copies the whole screen-sized window
+    // (and again at every alpha step), then makes a new swap chain when the alpha reaches 1. The picker's first frame and
+    // its 140 ms fade went that way. With the screen's picture (taken anyway for the
+    // veil) the fade is painted instead: that picture, then the picker over it at the fade's opacity, in an opaque window.
+    // Without one (Linux, macOS: no picture of the screen) the window's alpha fades as before.
+    bool fadesInPaint() const noexcept { return backdrop.isValid(); }
 
     void startTileDrag (int i)
     {
@@ -644,11 +676,19 @@ private:
             return;
         }
         const auto now = juce::Time::getMillisecondCounterHiRes();
-        if (getAlpha() < 1.0f)
-            setAlpha ((float) juce::jlimit (0.0, 1.0, (now - openedAt) / fadeMs));
+        if (fade < 1.0f)
+        {
+            fade = (float) juce::jlimit (0.0, 1.0, (now - openedAt) / fadeMs);
+            if (fadesInPaint())
+                repaint();
+            else
+                setAlpha (fade);
+            if (fade >= 1.0f)
+                backdropNative = {}; // (painted only while fading)
+        }
 
         // the pictures: decoded and scaled to their shown size on a worker thread, a few at a time
-        bool waiting = getAlpha() < 1.0f || inFlight > 0;
+        bool waiting = fade < 1.0f || inFlight > 0;
         bool nativeMissing = false;
         for (int i = 0; i < (int) tiles.size(); ++i)
         {
@@ -1159,7 +1199,8 @@ private:
     PluginPickerTargets targets;
     std::vector<Tile> tiles;
     pickerview::Tabs tabs;
-    juce::Image backdrop, backdropShown;
+    juce::Image backdrop, backdropShown, backdropNative; // (backdropNative: the screen's picture as drawn during the fade)
+    float fade = 1.0f;                                   // round 190y4: the fade-in, 0..1
     mutable std::vector<juce::Rectangle<int>> tabRects;
     mutable juce::Rectangle<int> tabLayoutFor;
     mutable int genTabFont = 19, fxTabFont = 19, tabRowHeight = 0;
