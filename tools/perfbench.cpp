@@ -607,6 +607,23 @@ int main (int argc, char** argv)
         std::vector<double> callbackMs;
         const auto processCpu0 = cpuMs (CLOCK_PROCESS_CPUTIME_ID);
         const auto pool0 = pool != nullptr ? pool->stats() : WorkerPool::Stats {}; // (round 190kb)
+        // round 190y4 (audit P8): LYNX_PB_SPIKES=1: for each callback over its block, (with --units) the units that took the
+        // most of it (channels and insert slots, any thread), the worker pool's rounds and waits in it, the calling thread's instructions in it, and its page faults /
+        // context switches: work, or waiting?
+        static const bool spikes = std::getenv ("LYNX_PB_SPIKES") != nullptr;
+        std::vector<std::uint64_t> unitsBefore;
+        const auto unitCount = song.channels.size() + song.mixer.size() * (std::size_t) maxEffectSlots;
+        const auto snapUnits = [&] (std::vector<std::uint64_t>& to) {
+            const auto& u = renderer->unitTimes();
+            to.resize (unitCount);
+            for (std::size_t c = 0; c < song.channels.size() && c < (std::size_t) RackRenderer::maxChannels; ++c)
+                to[c] = u.channelNs[c].load (std::memory_order_relaxed);
+            for (std::size_t k = 0; k < song.mixer.size() * (std::size_t) maxEffectSlots; ++k)
+                to[song.channels.size() + k] = u.effectNs[k].load (std::memory_order_relaxed);
+        };
+        long long spikeInstr0 = 0;
+        rusage spikeUsage0 {};
+        WorkerPool::Stats spikePool0 {};
         counter.start();
         for (std::size_t pos = 0; pos < totalSamples; pos += (std::size_t) blockSize)
         {
@@ -619,6 +636,15 @@ int main (int argc, char** argv)
                     WorkerPool::relax();
                 spinMs += cpuMs (CLOCK_THREAD_CPUTIME_ID) - spin0;
                 due += std::chrono::duration_cast<std::chrono::steady_clock::duration> (period);
+            }
+            if (spikes)
+            {
+                if (units)
+                    snapUnits (unitsBefore);
+                spikeInstr0 = counter.read();
+                getrusage (RUSAGE_THREAD, &spikeUsage0);
+                if (pool != nullptr)
+                    spikePool0 = pool->stats();
             }
             const auto c0 = cpuMs (clock);
             const auto w0 = std::chrono::steady_clock::now();
@@ -644,12 +670,62 @@ int main (int argc, char** argv)
             }
             const auto spent = cpuMs (clock) - c0;
             const auto wallSpent = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - w0).count();
+            // round 190y4 (P8): LYNX_PB_BLOCKLOG=<file>: every measured block of rep 0: its index, wall ms and the calling
+            // thread's instructions (with --threads 0, all of the block's work: which blocks are heavy, whatever the load)
+            if (static auto* blockLog = std::getenv ("LYNX_PB_BLOCKLOG") != nullptr && rep == 0 ? std::fopen (std::getenv ("LYNX_PB_BLOCKLOG"), "w") : nullptr; blockLog != nullptr && rep == 0)
+            {
+                static long long lastInstr = 0;
+                const auto nowInstr = counter.read();
+                std::fprintf (blockLog, "%zu %.4f %lld\n", pos / (std::size_t) blockSize, wallSpent, nowInstr - lastInstr);
+                lastInstr = nowInstr;
+            }
             if (paced)
             {
                 callbackMs.push_back (wallSpent);
                 worstMs = std::max (worstMs, wallSpent);
                 if (wallSpent > 1000.0 * n / sampleRate)
                     ++over; // the callback itself took longer than its block lasts
+                if (spikes && wallSpent > 1000.0 * n / sampleRate)
+                {
+                    std::vector<std::uint64_t> after;
+                    if (units)
+                        snapUnits (after);
+                    else
+                        after = unitsBefore; // (no units: none listed)
+                    rusage u1 {};
+                    getrusage (RUSAGE_THREAD, &u1);
+                    std::vector<std::pair<std::uint64_t, std::size_t>> top;
+                    std::uint64_t sum = 0;
+                    for (std::size_t k = 0; k < after.size(); ++k)
+                        if (after[k] > unitsBefore[k])
+                            top.push_back ({ after[k] - unitsBefore[k], k }), sum += after[k] - unitsBefore[k];
+                    std::sort (top.begin(), top.end(), [] (const auto& a, const auto& b) { return a.first > b.first; });
+                    std::printf ("spike: rep %d block %zu %.3f ms, units %.3f ms, caller %.0f k instructions, minflt %ld majflt %ld nvcsw %ld nivcsw %ld:",
+                                 rep, pos / (std::size_t) blockSize, wallSpent, (double) sum * 1e-6, (double) (counter.read() - spikeInstr0) * 1e-3,
+                                 u1.ru_minflt - spikeUsage0.ru_minflt, u1.ru_majflt - spikeUsage0.ru_majflt, u1.ru_nvcsw - spikeUsage0.ru_nvcsw,
+                                 u1.ru_nivcsw - spikeUsage0.ru_nivcsw);
+                    if (pool != nullptr)
+                    {
+                        const auto p1 = pool->stats();
+                        std::printf (" pool rounds %llu, caller wait %.3f ms (sleeps %llu), waits %.3f ms (sleeps %llu), worker sleeps %llu;",
+                                     (unsigned long long) (p1.rounds - spikePool0.rounds), (double) (p1.callerWaitNs - spikePool0.callerWaitNs) * 1e-6,
+                                     (unsigned long long) (p1.callerSleeps - spikePool0.callerSleeps), (double) (p1.waitNs - spikePool0.waitNs) * 1e-6,
+                                     (unsigned long long) (p1.waitSleeps - spikePool0.waitSleeps), (unsigned long long) (p1.sleeps - spikePool0.sleeps));
+                    }
+                    for (std::size_t i = 0; i < top.size() && i < 4; ++i)
+                    {
+                        const auto k = top[i].second;
+                        if (k < song.channels.size())
+                            std::printf (" [ch %zu %s %.3f ms]", k, song.channels[k].name.c_str(), (double) top[i].first * 1e-6);
+                        else
+                        {
+                            const auto t = (k - song.channels.size()) / (std::size_t) maxEffectSlots, slot = (k - song.channels.size()) % (std::size_t) maxEffectSlots;
+                            std::printf (" [insert %zu slot %zu %s %.3f ms]", t, slot + 1,
+                                         slot < song.mixer[t].effects.size() ? effectInfo (song.mixer[t].effects[slot].kind).name : "?", (double) top[i].first * 1e-6);
+                        }
+                    }
+                    std::printf ("\n");
+                }
                 if (std::chrono::steady_clock::now() > due) // finished after the next block was due: a dropout
                 {
                     // round 190wv (W4 P8): LYNX_PB_DROPOUTS=1 says which blocks were late (the first blocks after Play?)

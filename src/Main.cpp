@@ -19452,6 +19452,7 @@ private:
             int frame = -1;
             std::vector<double> times, rendered; // whole frames (event + paint + blit, when this timer paints) / the window's paints
             std::vector<double> frames;          // round 173f: the time of every frame the window painted (ui/FrameProbe.h)
+            std::pair<int, int> overlayStart;    // round 190y4: MotionOverlay framesShown / fallbacks at the step's start
             double paintedPixels = 0.0;          // round 190ge: the dirty area of those frames, summed (overdraw / repaint storms)
             double setupMs = 0.0, wallStart = 0.0;
             double cpuStart = 0.0; // process CPU seconds (std::clock is wall time on Windows)
@@ -19553,6 +19554,7 @@ private:
                     cyclesStart = lynx::processCpuCycles();
                     tickersStart = lynx::ui::FrameTicker::perOwner();
                     coveredStart = lynx::nativechild::coveredSkips().load();
+                    overlayStart = { lynx::ui::MotionOverlay::framesShown().load(), lynx::ui::MotionOverlay::fallbacks().load() };
                     if (const auto* pool = app.engine->getWorkerPool())
                         poolStart = pool->stats();
                     rtStart = app.engine->getRtStats().snapshot();
@@ -19679,6 +19681,14 @@ private:
                     }
                     text << "; covered skips " << juce::String (1000.0 * (double) (lynx::nativechild::coveredSkips().load() - coveredStart) / wall, 0) << "/s\n";
                 }
+                // round 190y4: the moving marks on the GPU overlay (ui/MotionOverlay.h): the frames it showed (a playhead
+                // moved without any window's paint) and the show() calls that fell back to the view's own paint
+                if (wall > 0.0)
+                    if (const auto shown = lynx::ui::MotionOverlay::framesShown().load() - overlayStart.first,
+                        fell = lynx::ui::MotionOverlay::fallbacks().load() - overlayStart.second;
+                        shown > 0 || fell > 0)
+                        text << "    overlay: " << juce::String (1000.0 * shown / wall, 1) << " frames/s shown, " << juce::String (1000.0 * fell / wall, 1)
+                             << " fallbacks/s\n";
                 if (stallsFolder.isNotEmpty())
                 {
                     juce::File (stallsFolder).createDirectory();

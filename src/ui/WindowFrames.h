@@ -20,7 +20,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
+#include <map>
 #include <memory>
 #include <typeinfo>
 #include <vector>
@@ -98,6 +100,7 @@ public:
         {
             w->times.clear();
             w->pixels = 0.0;
+            w->dirty.clear();
         }
         spanStart = juce::Time::getMillisecondCounterHiRes();
     }
@@ -114,8 +117,21 @@ public:
         std::sort (busy.begin(), busy.end(), [] (const Window* a, const Window* b) { return a->times.size() > b->times.size(); });
         juce::String text;
         for (const auto* w : busy)
+        {
             text << indent << "window \"" << w->name << "\": " << Numbers::of (w->times, span, period).describe() << ", painted "
                  << juce::String (span > 0.0 ? w->pixels / span / 1000.0 : 0.0, 2) << " Mpx/s\n";
+            if (! w->dirty.empty() && span > 0.0) // (round 190y4, LYNX_UIPERF_DIRTY=1: what the frames repainted)
+            {
+                std::vector<std::pair<int, juce::String>> rows;
+                for (const auto& [what, n] : w->dirty)
+                    rows.push_back ({ n, what });
+                std::sort (rows.begin(), rows.end(), [] (const auto& a, const auto& b) { return a.first > b.first; });
+                text << indent << "    repainted:";
+                for (std::size_t i = 0; i < rows.size() && i < 10; ++i)
+                    text << " " << rows[i].second << " " << juce::String (1000.0 * rows[i].first / span, 1) << "/s;";
+                text << "\n";
+            }
+        }
         return text;
     }
 
@@ -133,7 +149,39 @@ private:
         juce::String name;
         std::vector<double> times;
         double pixels = 0.0;
+        std::map<juce::String, int> dirty; // (round 190y4) frames that repainted each component
     };
+
+    // round 190y4: LYNX_UIPERF_DIRTY=1, per window the components each frame repainted: the deepest ones the frame's clip
+    // region meets (a docked panel's own window is left to its own probe)
+    static bool dirtyWanted()
+    {
+        static const bool on = std::getenv ("LYNX_UIPERF_DIRTY") != nullptr;
+        return on;
+    }
+
+    static void attribute (juce::Graphics& g, juce::Component& top, juce::Component& c, std::map<juce::String, int>& counts, int depth)
+    {
+        auto any = false;
+        if (depth < 12)
+            for (auto* child : c.getChildren())
+            {
+                if (! child->isVisible() || dynamic_cast<FrameProbe*> (child) != nullptr || child->isOnDesktop() || nativechild::isAttached (*child))
+                    continue;
+                if (g.clipRegionIntersects (top.getLocalArea (child, child->getLocalBounds())))
+                {
+                    any = true;
+                    attribute (g, top, *child, counts, depth + 1);
+                }
+            }
+        if (! any && &c != &top)
+        {
+            auto what = className (c);
+            if (c.getName().isNotEmpty())
+                what << " '" << c.getName().substring (0, 24) << "'";
+            ++counts[what];
+        }
+    }
 
     static Registry*& instance()
     {
@@ -220,6 +268,11 @@ private:
                 if (onAnyFrame != nullptr && entry->owner != nullptr)
                     onAnyFrame (*entry->owner, now, area);
             };
+            if (dirtyWanted())
+                w->probe->onFrameGraphics = [entry = w.get()] (juce::Graphics& g) {
+                    if (entry->owner != nullptr)
+                        attribute (g, *entry->owner, *entry->owner, entry->dirty, 0);
+                };
             c->addChildComponent (*w->probe);
             w->probe->setBounds (c->getLocalBounds());
             w->probe->setVisible (true);
