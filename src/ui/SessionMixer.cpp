@@ -106,11 +106,17 @@ bool liveLook() noexcept { return lv::active(); }
 
 // Round 190y4 (audit row 295, P2): one meter's display step, `elapsedMs` of display time since the last one, with the
 // ballistics of the host the layout follows: FL's Mixer (PeakHold::advanceFl, the Mixer's own, round 190jd) or Live's
-// track meters (LIVE-BALLISTICS-PENDING)
+// track meters. Live 12 (Patience, Session mixer filmed at ~59 frames a second across Stop, round 190y4, measured on
+// its own dB scale): the bar falls ~20 dB a second, straight in dB (tracks 19.7-24.9, Main 19.3); the peak mark holds
+// ~2.0 s after its peak (1.84-2.05 s on four tracks), then falls ~80 dB a second (78-81) and never below the bar.
+// Before, the 30 Hz defaults (39 dB/s, 1.5 s hold, 22 dB/s): the meters now also rest ~1 s sooner after Stop.
+constexpr float liveBarDecay = 0.9261f;   // 10^(-20 dB/s / 30 / 20) per 1/30 s
+constexpr int liveHoldTicks = 60;         // 2.0 s
+constexpr float livePeakFall = 0.7356f;   // 10^(-80 dB/s / 30 / 20) per 1/30 s
 void advanceMeter (meters::PeakHold& meter, float blockPeak, double elapsedMs) noexcept
 {
     if (liveLook())
-        meter.advance (blockPeak, elapsedMs);
+        meter.advance (blockPeak, elapsedMs, liveBarDecay, liveHoldTicks, livePeakFall);
     else
         meter.advanceFl (blockPeak, elapsedMs);
 }
