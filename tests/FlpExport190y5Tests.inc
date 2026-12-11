@@ -511,9 +511,24 @@ TEST (flpexport190y5_write_corpus)
         write (probe, "shift_probe", "content-shift probe: pattern clip track 1, audio clip track 2, automation ramp track 3, all at bar 2\n");
     }
     auto gen = base (1);
+    // (3x Osc takes a coarse change at the next note in FL and LYNX alike: the chord is struck on every beat here, a
+    // held chord renders the same as dry in both)
+    gen.patterns[0].notes.clear();
+    for (int beat = 0; beat < 16; ++beat)
+        for (const auto key : { 48, 55, 60, 64 })
+        {
+            Note n;
+            n.start = beat * ppq;
+            n.length = ppq / 2;
+            n.channel = 0;
+            n.key = key;
+            n.velocity = 0.8f;
+            gen.patterns[0].notes.push_back (n);
+        }
+    gen.patterns[0].sortNotes();
     const auto a = prefx::appendAutomationClip (gen, { AutomationTargetKind::channelParam, 0, 0, 2 }, "3x Osc ride", 0.25f, false, 0);
     gen.automations[(std::size_t) a].points[1].value = 0.75f;
-    write (gen, "generator_ride", "3x Osc (LYNX-made), parameter 2 (osc 1 coarse) automated 0.25 -> 0.75 (-12 -> +12 semitones)\n");
+    write (gen, "generator_ride", "3x Osc (LYNX-made), parameter 2 (osc 1 coarse) automated 0.25 -> 0.75 (-12 -> +12 semitones), the chord struck on every beat\n");
     auto bass = base (1);
     bass.channels[0].instrument = InstrumentKind::boobass;
     bass.channels[0].name = "BooBass";
