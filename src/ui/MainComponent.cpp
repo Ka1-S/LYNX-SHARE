@@ -9255,10 +9255,14 @@ void MainComponent::applyStepEdit()
 
 bool MainComponent::toolbarFrame (double nowMs)
 {
-    const auto moved = output.update (nowMs);
-    timeDisplay.update();
-    secondaryTime.update(); // (round 190so: nothing while hidden)
-    songPosition.update();
+    const auto moved = output.update (nowMs); // (the display's rate: on Windows its own GPU overlay)
+    // round 190y4 (P1): the time readouts and the song position on the readouts' frames (ui/FrameTicker.h)
+    if (ui::FrameTicker::readoutFrame())
+    {
+        timeDisplay.update();
+        secondaryTime.update(); // (round 190so: nothing while hidden)
+        songPosition.update();
+    }
     return moved || engine.getTransport().playing.load (std::memory_order_relaxed);
 }
 

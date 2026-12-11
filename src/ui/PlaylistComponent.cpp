@@ -18449,13 +18449,17 @@ bool PlaylistComponent::liveFrame (double nowMs)
     const auto seen = ui::showingOrShot (*this) && ! hiddenBehindOpaque (*this);
 
     // round 190im (R5, DC-6): the song position in the overview strip while playing (none when stopped, as FL)
-    overview.setPosition (playing && seen ? tick : -1.0);
+    // (round 190y4, P1: on the readouts' frames, ui/FrameTicker.h)
+    if (ui::FrameTicker::readoutFrame())
+        overview.setPosition (playing && seen ? tick : -1.0);
 
     // round 190ig (FM-28): FL's activity column beside the headers — a track's strip lit while a clip of it plays under the
     // playhead; only the strips that flip are repainted, nothing runs while stopped once they are dark
     // round 190im (R5, DC-3): the same pass finds the patterns that play, for the picker's marks
     const auto pickerShown = livePicker != nullptr && ui::showingOrShot (*livePicker) && ! hiddenBehindOpaque (*livePicker);
-    if ((flHeaders() && seen && (playing || ! activityShown.empty())) || (pickerShown && (playing || ! livePicker->playingPatterns.empty())))
+    // (round 190y4, P1: on the readouts' frames, ui/FrameTicker.h)
+    if (ui::FrameTicker::readoutFrame()
+        && ((flHeaders() && seen && (playing || ! activityShown.empty())) || (pickerShown && (playing || ! livePicker->playingPatterns.empty()))))
     {
         std::vector<char> now;
         std::vector<int> patternsNow;

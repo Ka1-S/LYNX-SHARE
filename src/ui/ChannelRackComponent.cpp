@@ -5283,8 +5283,11 @@ bool ChannelRackComponent::playheadFrame (double nowMs)
     // is not faded away by the time the lights rested). At most about 30 steps a second, on the display's frames: at the
     // display's rate a rack full of playing channels presented 2-3x the frames (8 x Surge XT on Windows: 37 -> 81 frames
     // a second, +6 % of a core) for a fade the eye does not tell from the 30 Hz one
+    // (round 190y4, P1: on the readouts' frames when those are paced, ui/FrameTicker.h: the same presents as the other
+    // readouts, 36 a second on a 144 Hz display, 30 on 60 / 120 Hz)
     const auto gap = nowMs - lastLightsMs;
-    if (lastLightsMs <= 0.0 || gap < 0.0 || gap >= activity::tickMs - 2.0) // (2 ms: the frames' own jitter)
+    if (ui::FrameTicker::readoutPaced() ? ui::FrameTicker::readoutFrame()
+                                         : lastLightsMs <= 0.0 || gap < 0.0 || gap >= activity::tickMs - 2.0) // (2 ms: the frames' own jitter)
     {
         const auto lightsElapsed = lastLightsMs > 0.0 && gap >= 0.0 && gap <= 100.0 ? gap : activity::tickMs;
         lastLightsMs = nowMs;
@@ -5306,7 +5309,7 @@ bool ChannelRackComponent::playheadFrame (double nowMs)
             step = (int) (tick / ticksPerStep);
     }
 
-    if (step != playheadStep)
+    if (step != playheadStep && ui::FrameTicker::readoutFrame()) // (round 190y4: the step shows on the readouts' frames)
     {
         // (fitted miniatures draw their own playhead line, at the pattern's scale)
         const auto span = previewSpan();

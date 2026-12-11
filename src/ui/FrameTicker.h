@@ -99,8 +99,56 @@ public:
         return hz;
     }
 
+    // Round 190y4 (audit P1, rows 358 / 359 / 1069): the readouts' frames. The main window's own frames while playing were
+    // the union of a dozen readouts, each on its own clock (the time display's steps and ticks, the song position bar
+    // per half pixel, the overview's line per pixel, the rack's lights at ~30 Hz from their own last step, the
+    // Playlist's activity strips at 15 Hz): about 37-52 frames a second on Windows, unevenly (p50 20 ms, p95 ~40), while
+    // the playheads themselves move on the GPU overlay at the display's rate (ui/MotionOverlay). The readouts now change
+    // on the same frames: every n-th display frame, evenly, the smallest n that brings the refresh to readoutCapHz or
+    // below (36 on a 144 Hz display, 30 on 60 / 120 Hz, 33 on 165 Hz) — one present for all of them, at a steady pace.
+    // A readout step asks readoutFrame(): false = keep its new state, repaint on the next readout frame. Outside a
+    // vertical blank (the idle poll, a window without blanks, LYNX_FRAME_HZ) every step is a readout frame, and so is
+    // every frame with LYNX_READOUT_HZ=0 (the behaviour before, for A/B with one build); readoutPaced() tells the two
+    // apart (a readout with its own clock keeps that clock when the frames are not paced).
+    static bool readoutFrame() noexcept { return readout().due; }
+    static bool readoutPaced() noexcept { return readout().paced; }
+    static double readoutCapHz()
+    {
+        static const double hz = [] {
+            const auto* v = std::getenv ("LYNX_READOUT_HZ");
+            return v != nullptr ? juce::jlimit (0.0, 1000.0, std::atof (v)) : 36.0;
+        }();
+        return hz;
+    }
+    // the readouts' rate on this display (diagnostics; 0 before the first vertical blank)
+    static double readoutHz()
+    {
+        const auto period = framePeriodMs();
+        if (period <= 0.0)
+            return 0.0;
+        return 1000.0 / period / (double) readoutDivisor (period);
+    }
+
 private:
     static constexpr int idleHz = 20;
+
+    struct ReadoutState
+    {
+        bool due = true, paced = false;
+    };
+    static ReadoutState& readout() noexcept
+    {
+        static ReadoutState r; // (message thread)
+        return r;
+    }
+    static int readoutDivisor (double periodMs)
+    {
+        // (never below the Animation rate's own divisor: a readout frame is always one the capped tickers run on)
+        const auto refresh = 1000.0 / periodMs;
+        const auto own = readoutCapHz() > 0.0 ? framepace::evenDivisor (refresh, readoutCapHz()) : 1;
+        const auto user = rateLimit() != 0 ? framepace::evenDivisor (refresh, rateLimit() < 0 ? framepace::balancedCap : (double) rateLimit()) : 1;
+        return user * ((own + user - 1) / user); // (a multiple of the Animation rate's divisor)
+    }
     static constexpr int quietFramesToDetach = 40; // (~0.3 s at 144 Hz)
 
     void attach()
@@ -182,7 +230,17 @@ private:
                 return;
         }
 
-        if (showing() && run (nowMs))
+        // the readouts' frames (round 190y4): one shared divider, the same answer for every ticker on this blank
+        if (period > 0.0 && readoutCapHz() > 0.0)
+        {
+            static framepace::Divider readoutFrames;
+            readout() = { readoutFrames.runs (frameMs, period, readoutDivisor (period)), true };
+        }
+        else
+            readout() = {};
+        const auto moved = showing() && run (nowMs);
+        readout() = {};
+        if (moved)
             quiet = 0;
         else
             ++quiet; // (detached by the timer: not from inside the attachment's own callback)
