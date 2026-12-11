@@ -1092,7 +1092,11 @@ struct ChannelDef
     // FL's phases. SimSynth 12: its random-table index moves by FL's project-load draws around the state restore (+60
     // before, +24 after; Frida: FL's index at the first note 780 for Default, LYNX's before 696), so its oscillators start
     // with FL's phases.
-    int engineRev = 12;
+    // Sawer 13 (round 190y8): two of those four rate sets come after the state restore, and FL's repeats (sets 2 to 4)
+    // run with a rate of 0, which keeps the effects' rate state (Frida in FL's /R render: defaults, set, defaults, set,
+    // the state, set, set). The state's filter output and master gain are there from the first sample (before: the
+    // output weights glided from the default low pass, "FG Angry Walk" +6 dB).
+    int engineRev = 13;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
