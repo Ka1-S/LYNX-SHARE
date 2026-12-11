@@ -370,6 +370,7 @@ TEST (flpexport190y5_write_corpus)
     auto base = [] (int inserts) {
         auto s = Song::makeDefault();
         s.bpm = 120.0;
+        s.mode = PlayMode::song; // (FL opens and renders a Pattern-mode file as its pattern alone: no Playlist clips, no ride)
         s.channels.clear();
         s.playlist.clear();
         s.automations.clear();
@@ -424,6 +425,7 @@ TEST (flpexport190y5_write_corpus)
         for (const auto& r : report.dropped)
             txt << "dropped: " << r << "\n";
         CHECK (report.rendered.empty() && report.dropped.empty());
+        CHECK (flp::parseProject (bytes).songMode == 1);
     };
     const auto kinds = flpexport::freshNativeKinds();
     auto all = base ((int) kinds.size());
