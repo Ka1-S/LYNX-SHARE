@@ -1248,6 +1248,7 @@ void Song::selectArrangement (int index)
     loopStart = to.loopStart;
     loopEnd = to.loopEnd;
     trackRange = {}; // (round 190pa: a range on tracks belongs to the arrangement it was drawn in)
+    moreRanges.clear();
     currentArrangement = index;
 }
 

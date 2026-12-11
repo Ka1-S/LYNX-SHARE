@@ -59,6 +59,7 @@ enum class Action : std::uint16_t
     blocksEdit, compEdit,
     // round 190y0 (issue #426): range (razor) edits on chosen tracks, core/RangeEdit.h
     rangeDelete, rangeCut, rangePaste, rangeMove, rangeCopy, rangeDuplicate, rangeSplit,
+    rangeStretch, // (round 190y2: Alt+drag of a range's edge)
     edit,  // anything else
     start, // the History's first row (FL: "Last reset")
     count
@@ -200,14 +201,19 @@ constexpr Names names (Action a) noexcept
         case Action::blocksEdit: return { "pattern", "Change Value" };                             // p |
         case Action::compEdit: return { "playlist", "Drop Clip(s)" };                              // p |
         // round 190y0 (issue #426): range (razor) edits. FL has none (a LYNX extra in its layout): FL's Playlist wording
-        // ("playlist delete clip", "playlist paste"); Live's time selection over tracks: the closest captured names
-        case Action::rangeDelete: return { "playlist delete range", "Delete Clip(s)", TR_NOOP ("Delete range") };      // | c (L4.2 form)
-        case Action::rangeCut: return { "playlist cut range", "Delete Clip(s)", TR_NOOP ("Cut range") };               // | c (L4.2 form)
-        case Action::rangePaste: return { "playlist paste range", "Paste Clip(s)", TR_NOOP ("Paste range") };          // | c (190td L1)
-        case Action::rangeMove: return { "playlist move range", "Drop Clip(s)", TR_NOOP ("Move range") };              // | c (L4.1)
-        case Action::rangeCopy: return { "playlist copy range", "Drop Clip(s)", TR_NOOP ("Copy range") };              // | c (L4.1 form)
-        case Action::rangeDuplicate: return { "playlist duplicate range", "Duplicate Clip(s)", TR_NOOP ("Duplicate range") }; // | c (190td L1)
-        case Action::rangeSplit: return { "playlist split range", "Split", TR_NOOP ("Split at the range's edges") };   // | c (190td L1)
+        // ("playlist delete clip", "playlist paste"). Live: round 190y2 captured a time selection over four tracks in Live
+        // 12's Arrangement (Patience demo, its Undo History, raw/l04-l10): Delete, Ctrl+D, Ctrl+E, Ctrl+X, Ctrl+V and a
+        // drag / Ctrl+drag of the selected clips
+        case Action::rangeDelete: return { "playlist delete range", "Delete Clip(s)", TR_NOOP ("Delete range") };      // | c (190y2 l04)
+        case Action::rangeCut: return { "playlist cut range", "Cut Clip(s)", TR_NOOP ("Cut range") };                  // | c (190y2 l07)
+        case Action::rangePaste: return { "playlist paste range", "Paste Clip(s)", TR_NOOP ("Paste range") };          // | c (190y2 l08)
+        case Action::rangeMove: return { "playlist move range", "Drop Clip(s)", TR_NOOP ("Move range") };              // | c (190y2 l09)
+        case Action::rangeCopy: return { "playlist copy range", "Drop Clip(s)", TR_NOOP ("Copy range") };              // | c (190y2 l10)
+        case Action::rangeDuplicate: return { "playlist duplicate range", "Duplicate Clip(s)", TR_NOOP ("Duplicate range") }; // | c (190y2 l05)
+        case Action::rangeSplit: return { "playlist split range", "Split", TR_NOOP ("Split at the range's edges") };   // | c (190y2 l06)
+        // (round 190y2) Live's Arrangement has no stretch of a time selection (no edge handles: the Clip-launch layout
+        // offers none); its clip length change is the closest name
+        case Action::rangeStretch: return { "playlist stretch range", "Change Clip Length", TR_NOOP ("Stretch range") }; // | c form (190td F5)
         case Action::start: return { "last reset", nullptr };                                     // c (A8 History) | (Live has no list)
     }
     return { "edit", "Change Value" };

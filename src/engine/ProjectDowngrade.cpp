@@ -2280,6 +2280,7 @@ void toRelease0130 (juce::var& root, Losses& lost)
             lost.push_back ({ TR_NOOP ("The automation write mode ({0}) goes back to FL's Record automation (Read)"), mode.substring (0, 1).toUpperCase() + mode.substring (1), false });
     }
     // round 190pa (P14): the range on chosen tracks (a selection: nothing plays differently)
+    drop (o, "moreRanges"); // (round 190y2: the set's other ranges, said with the line below)
     if (drop (o, "trackRange"))
         lost.push_back ({ TR_NOOP ("The range selected on some Playlist tracks is left out"), juce::String(), false });
 

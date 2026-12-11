@@ -4134,18 +4134,28 @@ juce::String toJson (const Song& song, bool stampVersion)
     if (song.loopOff) // round 190cg: the loop switch (only when off: older versions loop the range, as before)
         root->setProperty ("loopOff", true);
     // round 190pa (P14): the range on chosen tracks, {from, to, tracks[, lane]}; none written without one
-    if (! song.trackRange.empty())
     {
-        auto* range = new juce::DynamicObject();
-        range->setProperty ("from", (juce::int64) song.trackRange.from);
-        range->setProperty ("to", (juce::int64) song.trackRange.to);
-        juce::Array<juce::var> tracks;
-        for (const auto t : song.trackRange.tracks)
-            tracks.add (t);
-        range->setProperty ("tracks", tracks);
-        if (song.trackRange.laneAutomation >= 0)
-            range->setProperty ("lane", song.trackRange.laneAutomation);
-        root->setProperty ("trackRange", juce::var (range));
+        const auto rangeVar = [] (const TrackRange& r) {
+            auto* range = new juce::DynamicObject();
+            range->setProperty ("from", (juce::int64) r.from);
+            range->setProperty ("to", (juce::int64) r.to);
+            juce::Array<juce::var> tracks;
+            for (const auto t : r.tracks)
+                tracks.add (t);
+            range->setProperty ("tracks", tracks);
+            if (r.laneAutomation >= 0)
+                range->setProperty ("lane", r.laneAutomation);
+            return juce::var (range);
+        };
+        if (! song.trackRange.empty())
+            root->setProperty ("trackRange", rangeVar (song.trackRange));
+        // round 190y2 (issue #426): the other ranges of the set, the same form; none written without them
+        juce::Array<juce::var> more;
+        for (const auto& r : song.moreRanges)
+            if (! r.empty())
+                more.add (rangeVar (r));
+        if (! more.isEmpty() && ! song.trackRange.empty())
+            root->setProperty ("moreRanges", more);
     }
     // round 190pa (P21): the automation write mode, only when not Read (FL's Record automation)
     if (song.automationWriteMode != 0)
@@ -5274,8 +5284,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
         song.loopEnd = juce::jmax<juce::int64> (song.loopStart, (juce::int64) loop[1]);
     }
     song.loopOff = (bool) root.getProperty ("loopOff", false);
-    if (const auto& range = root["trackRange"]; range.isObject()) // round 190pa (P14)
-    {
+    const auto readRange = [] (const juce::var& range) {
         TrackRange r;
         r.from = juce::jmax<juce::int64> (0, (juce::int64) range.getProperty ("from", 0));
         r.to = juce::jmax<juce::int64> (r.from, (juce::int64) range.getProperty ("to", 0));
@@ -5288,9 +5297,16 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
         r.laneAutomation = (int) range.getProperty ("lane", -1);
         if (r.laneAutomation < -1)
             r.laneAutomation = -1;
-        if (! r.empty())
+        return r;
+    };
+    if (const auto& range = root["trackRange"]; range.isObject()) // round 190pa (P14)
+        if (const auto r = readRange (range); ! r.empty())
             song.trackRange = r;
-    }
+    if (const auto* more = root["moreRanges"].getArray(); more != nullptr && ! song.trackRange.empty()) // round 190y2 (#426)
+        for (const auto& range : *more)
+            if (range.isObject())
+                if (const auto r = readRange (range); ! r.empty())
+                    song.moreRanges.push_back (r);
     song.automationWriteMode = (int) automodes::fromId (root.getProperty ("automationWriteMode", "read").toString().toStdString()); // round 190pa (P21)
     if (const auto& view = root["tempoView"]; view.isArray() && view.size() == 2 && (double) view[1] > (double) view[0])
     {

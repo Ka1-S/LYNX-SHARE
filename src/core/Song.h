@@ -3124,6 +3124,9 @@ struct Song
     bool loopOff = false;
     // round 190pa (P14, LYNX extra): the range on chosen tracks (empty: none); FL's time selection above is apart
     TrackRange trackRange;
+    // round 190y2 (issue #426, REAPER's Shift+drag "add to razor selection"): the set's other ranges, after trackRange
+    // (core/RangeEdit.h rangesOf / setRanges keep the set normalised). Saved with the project ("moreRanges").
+    std::vector<TrackRange> moreRanges;
     // round 190pa (P21, core/AutomationModes.h): the automation write mode, 0 = Read (FL's Record automation, the
     // default), 1 Touch, 2 Latch, 3 Write. Saved with the project ("automationWriteMode", only when not Read).
     int automationWriteMode = 0;

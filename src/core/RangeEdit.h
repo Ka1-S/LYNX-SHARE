@@ -18,10 +18,20 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
+#include <cmath>
+#include <map>
+
 #include "core/ArrangeOps.h"
+#include "core/ClipEnvelope.h"
+#include "core/CopyName.h"
+#include "core/RackOps.h"
 #include "core/Song.h"
+#include "core/TrackClips.h"
 
 namespace lynx::rangeedit
 {
@@ -355,6 +365,479 @@ inline std::vector<int> renderClips (const Song& song, const Range& r)
             out.push_back (i);
     }
     return out;
+}
+
+// --- Stretch (round 190y2, issue #426) -------------------------------------------------------------------------------
+// REAPER 7 user guide 7.2.3: "Stretch razor selection area: Alt left drag either edge (Shift Alt left drag to ignore
+// snap)"; the track's envelopes are "moved/copied/stretched/deleted" with the media selection. The range's content is
+// laid again over [newFrom, newTo) at the new speed:
+//  - audio pieces through LYNX's clip stretch (Clip::stretch, FL's per-clip stretch: the channel's time-stretch mode
+//    decides how it sounds, as for the Playlist's STRETCH resize); each piece becomes a variant of its own, the other
+//    clips of its sample are not touched; its clip envelopes follow (clipenv::scaleFrom);
+//  - pattern pieces play a stretched copy of their pattern (notes, steps, events, markers and length scaled; FL's own
+//    pattern clips have no per-clip speed), one copy per pattern and stretch;
+//  - automation clip pieces likewise play a stretched copy of their automation;
+//  - the range's automation lanes have their curve inside scaled.
+// What lay where the content lands goes first (REAPER's "trim content behind razor edits"); a shorter range leaves the
+// rest of its old span empty. Nothing ripples. Returns the new range.
+namespace detail
+{
+inline std::int64_t scaled (std::int64_t ticks, double ratio) noexcept
+{
+    return (std::int64_t) std::llround ((double) ticks * ratio);
+}
+
+// a copy of pattern `index` at `ratio` times its timing, appended to the song (no other index moves); -1: none
+inline int stretchedPattern (Song& song, int index, double ratio)
+{
+    if (index < 0 || index >= (int) song.patterns.size())
+        return -1;
+    auto copy = song.patterns[(std::size_t) index];
+    const auto length = copy.effectiveLength (song.meter());
+    for (auto* notes : { &copy.notes, &copy.autoNotes })
+    {
+        auto& edit = notes->edit();
+        for (auto& n : edit)
+        {
+            n.start = std::max<std::int64_t> (0, scaled (n.start, ratio));
+            n.length = std::max<std::int64_t> (1, scaled (n.length, ratio));
+        }
+    }
+    for (auto& lane : copy.events)
+    {
+        for (auto& e : lane.events)
+            e.tick = std::max<std::int64_t> (0, scaled (e.tick, ratio));
+        lane.events.erase (std::unique (lane.events.begin(), lane.events.end(), [] (const PatternEvent& a, const PatternEvent& b) { return a.tick == b.tick; }),
+                           lane.events.end()); // (one per tick)
+    }
+    for (auto& m : copy.markers)
+        m.tick = std::max<std::int64_t> (0, scaled (m.tick, ratio));
+    copy.lengthTicks = std::max<std::int64_t> (1, scaled (length, ratio)); // (a clip that looped it loops it the same way)
+    copy.draftLength = false;
+    copy.uid = 0;
+    if (copy.trackClip)
+        copy.name = "";
+    else if (copyname::defaultPatternNumber (copy.name) != 0) // (FL: a pattern with no name shows its number)
+        copy.name = newPatternName (song);
+    else
+        copy.name = copyname::next (copy.name, [&song] (const std::string& n) {
+            return std::any_of (song.patterns.begin(), song.patterns.end(), [&n] (const Pattern& p) { return p.name == n; });
+        });
+    song.patterns.push_back (std::move (copy));
+    return (int) song.patterns.size() - 1;
+}
+
+inline int stretchedAutomation (Song& song, int index, double ratio)
+{
+    if (index < 0 || index >= (int) song.automations.size())
+        return -1;
+    auto copy = song.automations[(std::size_t) index];
+    auto& points = copy.points.edit();
+    for (auto& p : points)
+        p.tick = std::max<std::int64_t> (0, scaled (p.tick, ratio));
+    copy.name = copyname::next (copy.name, [&song] (const std::string& n) {
+        return std::any_of (song.automations.begin(), song.automations.end(), [&n] (const Automation& a) { return a.name == n; });
+    });
+    song.automations.push_back (std::move (copy));
+    return (int) song.automations.size() - 1;
+}
+
+// an audio piece played `ratio` times longer (stretchAudioClip's scale, as a variant)
+inline void stretchAudio (Song& song, Clip& c, double ratio)
+{
+    c.stretch = std::clamp (c.stretch * ratio, 0.01, 100.0);
+    const auto offset = ((double) c.offset + (double) c.offsetFraction) * ratio;
+    c.offset = std::max<std::int64_t> (0, (std::int64_t) std::floor (offset));
+    c.offsetFraction = c.offset > 0 ? (float) (offset - (double) c.offset) : 0.0f;
+    if (c.envelope >= 0)
+        clipenv::scaleFrom (song, c, c.envelope, ratio);
+}
+} // namespace detail
+
+// The stretch factors a range's audio allows (Clip::stretch stays within 0.01..100): {lowest, highest}.
+inline std::pair<double, double> stretchLimits (const Song& song, const Range& r) noexcept
+{
+    double lo = 1.0e-3, hi = 1.0e3;
+    for (const auto& c : song.playlist)
+        if (c.kind == ClipKind::audio && inRange (r, c))
+        {
+            const auto s = std::clamp (c.stretch, 0.01, 100.0);
+            lo = std::max (lo, 0.01 / s);
+            hi = std::min (hi, 100.0 / s);
+        }
+    return { lo, std::max (lo, hi) };
+}
+
+namespace detail
+{
+// `copy` (range `r`'s content, taken before) laid again over [newFrom, newTo): the old and the new span cleared first
+inline Range layStretched (Song& song, const Range& r, const RangeClip& copy, std::int64_t newFrom, std::int64_t newTo)
+{
+    const auto ratio = (double) (newTo - newFrom) / (double) (r.to - r.from);
+    auto span = r; // (the old span and the new one: what the content leaves and what it lands on)
+    span.from = std::min (r.from, newFrom);
+    span.to = std::max (r.to, newTo);
+    clearRange (song, span);
+    std::map<int, int> patterns, automations; // (one stretched copy per source)
+    for (auto c : copy.clips)
+    {
+        c.track += r.top();
+        if (! detail::trackExists (song, c.track))
+            continue;
+        const auto start = detail::scaled (c.start, ratio), end = detail::scaled (c.start + c.length, ratio);
+        c.start = newFrom + start;
+        c.length = std::max<std::int64_t> (1, end - start);
+        c.uid = 0;
+        if (c.kind == ClipKind::audio)
+        {
+            if (c.channel < 0 || c.channel >= (int) song.channels.size())
+                continue;
+            detail::stretchAudio (song, c, ratio);
+            c.fadeIn = detail::scaled (c.fadeIn, ratio);
+            c.fadeOut = detail::scaled (c.fadeOut, ratio);
+            arrange::detail::clampFades (c);
+        }
+        else
+        {
+            auto& made = c.kind == ClipKind::pattern ? patterns : automations;
+            const auto source = c.kind == ClipKind::pattern ? c.pattern : c.automation;
+            auto it = made.find (source);
+            if (it == made.end())
+                it = made.emplace (source, c.kind == ClipKind::pattern ? detail::stretchedPattern (song, source, ratio)
+                                                                       : detail::stretchedAutomation (song, source, ratio)).first;
+            if (it->second < 0)
+                continue;
+            (c.kind == ClipKind::pattern ? c.pattern : c.automation) = it->second;
+            c.offset = std::max<std::int64_t> (0, detail::scaled (c.offset, ratio));
+            if (c.kind == ClipKind::pattern && song.patterns[(std::size_t) c.pattern].trackClip)
+                song.patterns[(std::size_t) c.pattern].name = trackclips::newClipName (song, c.track);
+        }
+        song.playlist.push_back (c);
+    }
+    for (const auto& lane : copy.lanes)
+    {
+        if (lane.automation < 0 || lane.automation >= (int) song.automations.size())
+            continue;
+        auto points = lane.points;
+        for (auto& p : points)
+            p.tick = detail::scaled (p.tick, ratio);
+        arrange::detail::lay (song.automations[(std::size_t) lane.automation].points.edit(), newFrom, points);
+    }
+    std::stable_sort (song.playlist.begin(), song.playlist.end(), [] (const Clip& a, const Clip& b) { return a.start < b.start; });
+    auto out = r;
+    out.from = newFrom;
+    out.to = newTo;
+    return out;
+}
+} // namespace detail
+
+inline Range stretchRange (Song& song, const Range& r, std::int64_t newFrom, std::int64_t newTo)
+{
+    newFrom = std::max<std::int64_t> (0, newFrom);
+    if (r.empty() || newTo <= newFrom || (newFrom == r.from && newTo == r.to))
+        return r;
+    return detail::layStretched (song, r, copyRange (song, r), newFrom, newTo);
+}
+
+// --- Several ranges at once (round 190y2, issue #426) ----------------------------------------------------------------
+// REAPER: "Add to existing razor selection area: Shift Alt right drag"; non-contiguous areas "can be moved/copied
+// together" (user guide 7.2.3). Song::trackRange holds the first range, Song::moreRanges the others. A set is kept
+// normalised: on each track (or lane) the spans that overlap or touch are joined, then the tracks that share a span
+// form one range, so no part of a track is in two ranges and a column of equal spans is one range. Every command acts
+// on every range of the set; a move or a copy shifts them all by the same amount, a stretch scales them all by the
+// same factor, each from the edge that stays.
+using RangeSet = std::vector<Range>;
+
+inline RangeSet rangesOf (const Song& song)
+{
+    RangeSet out;
+    if (! song.trackRange.empty())
+        out.push_back (song.trackRange);
+    for (const auto& r : song.moreRanges)
+        if (! r.empty())
+            out.push_back (r);
+    return out;
+}
+
+inline RangeSet normalised (const RangeSet& set)
+{
+    // per (track, lane) the spans, joined where they overlap or touch
+    std::map<std::pair<int, int>, std::vector<std::pair<std::int64_t, std::int64_t>>> spans;
+    for (const auto& r : set)
+        if (! r.empty())
+            for (const auto t : r.tracks)
+                spans[{ t, r.laneAutomation }].push_back ({ r.from, r.to });
+    std::map<std::tuple<std::int64_t, std::int64_t, int>, std::vector<int>> grouped; // (from, to, lane) -> tracks
+    for (auto& [key, list] : spans)
+    {
+        std::sort (list.begin(), list.end());
+        std::vector<std::pair<std::int64_t, std::int64_t>> joined;
+        for (const auto& s : list)
+            if (! joined.empty() && s.first <= joined.back().second)
+                joined.back().second = std::max (joined.back().second, s.second);
+            else
+                joined.push_back (s);
+        for (const auto& s : joined)
+        {
+            // (a lane span inside a span of its whole track is already held: the track's span holds its lanes)
+            if (key.second >= 0)
+            {
+                const auto whole = spans.find ({ key.first, -1 });
+                if (whole != spans.end()
+                    && std::any_of (whole->second.begin(), whole->second.end(), [&s] (const auto& w) { return w.first <= s.first && w.second >= s.second; }))
+                    continue;
+            }
+            grouped[{ s.first, s.second, key.second }].push_back (key.first);
+        }
+    }
+    RangeSet out;
+    for (auto& [key, tracks] : grouped)
+    {
+        Range r;
+        r.from = std::get<0> (key);
+        r.to = std::get<1> (key);
+        r.laneAutomation = std::get<2> (key);
+        std::sort (tracks.begin(), tracks.end());
+        tracks.erase (std::unique (tracks.begin(), tracks.end()), tracks.end());
+        if (r.laneAutomation >= 0) // (a lane range is one lane of one track)
+            for (const auto t : tracks)
+            {
+                r.tracks = { t };
+                out.push_back (r);
+            }
+        else
+        {
+            r.tracks = std::move (tracks);
+            out.push_back (std::move (r));
+        }
+    }
+    return out;
+}
+
+// The set stored in the song (normalised; the first range in Song::trackRange).
+inline void setRanges (Song& song, const RangeSet& set)
+{
+    auto n = normalised (set);
+    song.trackRange = n.empty() ? Range {} : n.front();
+    song.moreRanges.clear();
+    for (std::size_t i = 1; i < n.size(); ++i)
+        song.moreRanges.push_back (n[i]);
+}
+
+// Shift+drag: `r` joins the set.
+inline RangeSet addRange (RangeSet set, const Range& r)
+{
+    set.push_back (r);
+    return normalised (set);
+}
+
+inline std::int64_t setFrom (const RangeSet& set) noexcept
+{
+    std::int64_t v = set.empty() ? 0 : set.front().from;
+    for (const auto& r : set)
+        v = std::min (v, r.from);
+    return v;
+}
+inline std::int64_t setTo (const RangeSet& set) noexcept
+{
+    std::int64_t v = 0;
+    for (const auto& r : set)
+        v = std::max (v, r.to);
+    return v;
+}
+inline int setTop (const RangeSet& set) noexcept
+{
+    int v = set.empty() ? 0 : set.front().top();
+    for (const auto& r : set)
+        v = std::min (v, r.top());
+    return v;
+}
+
+inline int clearRanges (Song& song, const RangeSet& set)
+{
+    int changed = 0;
+    for (const auto& r : set)
+        changed += clearRange (song, r);
+    return changed;
+}
+
+inline int splitAtRanges (Song& song, const RangeSet& set)
+{
+    int cuts = 0;
+    for (const auto& r : set)
+        cuts += splitAtRange (song, r);
+    return cuts;
+}
+
+namespace detail
+{
+// every range's content taken first, then (move) every source cleared, then each laid `dt` later and `dtr` lower: a
+// range may land where another one was
+inline RangeSet shiftRanges (Song& song, const RangeSet& set, std::int64_t dt, int dtr, bool keepSource)
+{
+    if (set.empty() || (dt == 0 && dtr == 0))
+        return set;
+    dt = std::max (dt, -setFrom (set));
+    dtr = std::max (dtr, -setTop (set));
+    std::vector<RangeClip> copies;
+    for (const auto& r : set)
+    {
+        copies.push_back (copyRange (song, r));
+        if (dtr != 0) // (a lane belongs to its track's parameter: it stays)
+            copies.back().lanes.clear();
+    }
+    if (! keepSource)
+        for (const auto& r : set)
+        {
+            if (dtr == 0)
+            {
+                clearRange (song, r);
+                continue;
+            }
+            const auto lanes = laneAutomations (song, r);
+            std::vector<std::vector<AutomationPoint>> saved;
+            for (const auto a : lanes)
+                saved.push_back (song.automations[(std::size_t) a].points);
+            clearRange (song, r);
+            for (std::size_t i = 0; i < lanes.size(); ++i)
+                song.automations[(std::size_t) lanes[i]].points = saved[i];
+        }
+    RangeSet out;
+    for (std::size_t i = 0; i < set.size(); ++i)
+    {
+        const auto& r = set[i];
+        auto landed = pasteRange (song, r.from + dt, r.top() + dtr, copies[i]);
+        landed.tracks.clear();
+        for (const auto t : r.tracks)
+            landed.tracks.push_back (t + dtr);
+        landed.laneAutomation = dtr == 0 ? r.laneAutomation : -1;
+        out.push_back (landed);
+    }
+    return normalised (out);
+}
+} // namespace detail
+
+// Move / copy by drag of the whole set (one range: moveRange / copyRangeTo).
+inline RangeSet moveRanges (Song& song, const RangeSet& set, std::int64_t dt, int dtr)
+{
+    if (set.size() == 1)
+        return { moveRange (song, set.front(), dt, dtr) };
+    return detail::shiftRanges (song, set, dt, dtr, false);
+}
+inline RangeSet copyRangesTo (Song& song, const RangeSet& set, std::int64_t dt, int dtr)
+{
+    if (set.size() == 1)
+        return { copyRangeTo (song, set.front(), dt, dtr) };
+    return detail::shiftRanges (song, set, dt, dtr, true);
+}
+
+// Duplicate: the set repeated right after itself (its first start to its last end), on the same tracks. Returns the copy.
+inline RangeSet duplicateRanges (Song& song, const RangeSet& set)
+{
+    if (set.size() == 1)
+        return { duplicateRange (song, set.front()) };
+    if (set.empty())
+        return set;
+    return detail::shiftRanges (song, set, setTo (set) - setFrom (set), 0, true);
+}
+
+// Stretch of the set by a drag of an edge of `grabbed` (an index into it): its moving edge goes to `edgeTick`, its
+// other edge stays; every range is scaled by the same factor from the same side (`rightEdge`: its start stays).
+// The factor is kept within what the audio allows and so that no range gets shorter than `minLength`.
+inline double stretchFactor (const Song& song, const RangeSet& set, std::size_t grabbed, bool rightEdge, std::int64_t edgeTick, std::int64_t minLength = 1)
+{
+    if (grabbed >= set.size() || set[grabbed].empty())
+        return 1.0;
+    const auto& g = set[grabbed];
+    const auto length = rightEdge ? edgeTick - g.from : g.to - edgeTick;
+    auto ratio = (double) std::max<std::int64_t> (1, length) / (double) (g.to - g.from);
+    for (const auto& r : set)
+    {
+        const auto [lo, hi] = stretchLimits (song, r);
+        ratio = std::clamp (ratio, std::max (lo, (double) minLength / (double) std::max<std::int64_t> (1, r.to - r.from)), std::max (lo, hi));
+        if (! rightEdge) // (a left edge never goes before the song's start)
+            ratio = std::min (ratio, (double) r.to / (double) (r.to - r.from));
+    }
+    return ratio;
+}
+
+// Each range's new span for `ratio` (the side that stays: its start when `rightEdge`, else its end).
+inline Range stretchedSpan (const Range& r, double ratio, bool rightEdge)
+{
+    auto out = r;
+    const auto length = std::max<std::int64_t> (1, detail::scaled (r.to - r.from, ratio));
+    if (rightEdge)
+        out.to = r.from + length;
+    else
+        out.from = std::max<std::int64_t> (0, r.to - length);
+    return out;
+}
+
+inline RangeSet stretchRanges (Song& song, const RangeSet& set, double ratio, bool rightEdge)
+{
+    if (set.empty() || ! (ratio > 0.0) || ratio == 1.0)
+        return set;
+    std::vector<Range> spans;
+    for (const auto& r : set)
+        spans.push_back (stretchedSpan (r, ratio, rightEdge));
+    if (set.size() == 1)
+        return { stretchRange (song, set.front(), spans.front().from, spans.front().to) };
+    // several: every content taken before any is laid (a stretched range may reach over another's span on the same
+    // track), then laid from the earliest range to the latest, so where two meet the later one's content stays
+    // (REAPER: what lies behind is trimmed)
+    std::vector<RangeClip> copies;
+    for (const auto& r : set)
+        copies.push_back (copyRange (song, r));
+    std::vector<std::size_t> order (set.size());
+    for (std::size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    std::stable_sort (order.begin(), order.end(), [&set] (std::size_t a, std::size_t b) { return set[a].from < set[b].from; });
+    RangeSet out (set.size());
+    for (const auto i : order)
+        out[i] = detail::layStretched (song, set[i], copies[i], spans[i].from, spans[i].to);
+    return normalised (out);
+}
+
+// --- Range copies of a whole set (Ctrl+C / X / V of several ranges) ----------------------------------------------------
+struct RangeSetClip
+{
+    struct Part
+    {
+        RangeClip clip;
+        std::int64_t at = 0; // from the set's first start
+        int track = 0;       // from the set's top track
+    };
+    std::vector<Part> parts;
+    bool empty() const noexcept
+    {
+        return std::all_of (parts.begin(), parts.end(), [] (const Part& p) { return p.clip.empty(); });
+    }
+};
+
+inline RangeSetClip copyRanges (const Song& song, const RangeSet& set)
+{
+    RangeSetClip out;
+    const auto from = setFrom (set);
+    const auto top = setTop (set);
+    for (const auto& r : set)
+        out.parts.push_back ({ copyRange (song, r), r.from - from, r.top() - top });
+    return out;
+}
+
+// Paste: each part laid at `at` + its place, from `topTrack` down (as pasteRange). Returns the ranges laid.
+inline RangeSet pasteRanges (Song& song, std::int64_t at, int topTrack, const RangeSetClip& clip, int* skippedLanes = nullptr)
+{
+    RangeSet out;
+    int skipped = 0;
+    for (const auto& p : clip.parts)
+    {
+        int s = 0;
+        out.push_back (pasteRange (song, at + p.at, topTrack + p.track, p.clip, &s));
+        skipped += s;
+    }
+    if (skippedLanes != nullptr)
+        *skippedLanes = skipped;
+    return normalised (out);
 }
 
 // --- The Playlist's switch ----------------------------------------------------------------------------------------
