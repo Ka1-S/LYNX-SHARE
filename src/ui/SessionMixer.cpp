@@ -103,6 +103,17 @@ void drawLabel (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& t
 // 2 px column separator is the strip's last 2 px; Main: its first 2 px) or from the section's top.
 namespace lv = theme::livelook;
 bool liveLook() noexcept { return lv::active(); }
+
+// Round 190y4 (audit row 295, P2): one meter's display step, `elapsedMs` of display time since the last one, with the
+// ballistics of the host the layout follows: FL's Mixer (PeakHold::advanceFl, the Mixer's own, round 190jd) or Live's
+// track meters (LIVE-BALLISTICS-PENDING)
+void advanceMeter (meters::PeakHold& meter, float blockPeak, double elapsedMs) noexcept
+{
+    if (liveLook())
+        meter.advance (blockPeak, elapsedMs);
+    else
+        meter.advanceFl (blockPeak, elapsedMs);
+}
 // a 2 px separator over the first section; each section ends in its own 2 px separator; a 6 px track-colour stripe
 // closes the strip (live-session.png y 575..576, 632..633, 790..791; stripe 792..797)
 constexpr int liveTop = 2, liveSeparator = 2, liveStripe = 6;
@@ -453,6 +464,14 @@ bool SessionMixerComponent::tick()
     auto& meterBank = engine.getMeters();
     std::vector<bool> seen ((std::size_t) maxMixerTracks, false), movedInsert ((std::size_t) maxMixerTracks, false);
     auto moved = false;
+    // round 190y4 (audit row 295, P2): the grid steps this at the display's rate while the song plays and at the tickers'
+    // 20 Hz idle poll otherwise (round 190sz), so the meters fall per second of display time (PeakHold::advance, as the
+    // Mixer's since round 174e), not per step: per step, the bar, the hold and the RMS fell ~5x too fast at 144 Hz and
+    // 1.5x too slowly after a stop (the grid repainted their tail for ~6 s)
+    const auto nowMs = juce::Time::getMillisecondCounterHiRes();
+    const auto elapsedMs = lastTickMs > 0.0 ? juce::jlimit (0.0, 1000.0, nowMs - lastTickMs) : 1000.0 / 30.0;
+    lastTickMs = nowMs;
+    const auto rmsKeep = (float) std::pow (0.9, elapsedMs / (1000.0 / 30.0)); // (0.9 a step at 30 Hz: ~300 ms)
     // round 190lr (DL-108): Live's meter shows the RMS level under the peak; the sums are asked for only while it shows
     const auto withRms = liveLook() && sections.volume > 0;
     if (withRms)
@@ -469,7 +488,7 @@ bool SessionMixerComponent::tick()
             auto& meter = levels[(std::size_t) insert * 2 + (std::size_t) ch];
             const auto before = meter;
             const auto blockPeak = meterBank.takeSessionPeak (insert, ch);
-            meter.tick (blockPeak);
+            advanceMeter (meter, blockPeak, elapsedMs);
             if (meter.level != before.level || meter.peak != before.peak || meter.clipped != before.clipped)
                 moved = true, movedInsert[(std::size_t) insert] = true;
             // round 190jn (DL-107): Live's peak pill holds the loudest peak until it is clicked
@@ -478,7 +497,7 @@ bool SessionMixerComponent::tick()
         }
         if (withRms)
         {
-            // an RMS over ~300 ms (an exponential average of the mean squares, 30 ticks a second), never above the peak bar
+            // an RMS over ~300 ms (an exponential average of the mean squares, per second of display time), never above the peak bar
             float l = 0.0f, r = 0.0f;
             const auto got = meterBank.takeSessionPower (insert, l, r);
             for (int ch = 0; ch < 2; ++ch)
@@ -486,7 +505,7 @@ bool SessionMixerComponent::tick()
                 auto& shown = rms[(std::size_t) insert * 2 + (std::size_t) ch];
                 const auto before = shown;
                 const auto meanSquare = got ? (ch == 0 ? l : r) : 0.0f;
-                auto power = 0.9f * shown * shown + 0.1f * meanSquare;
+                auto power = rmsKeep * shown * shown + (1.0f - rmsKeep) * meanSquare;
                 shown = juce::jmin (std::sqrt (power), levels[(std::size_t) insert * 2 + (std::size_t) ch].level);
                 if (shown < 0.001f)
                     shown = 0.0f;
