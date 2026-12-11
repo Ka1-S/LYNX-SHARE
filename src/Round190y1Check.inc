@@ -315,7 +315,11 @@
             settle (40);
             eng.dispatchPendingMessages();
             {
-                const auto movedTo = eng.getSong().playlist[(std::size_t) audioIndex].start;
+                // (by its uid: the Playlist re-sorts its clips after a move, so the index may now be another clip's)
+                std::int64_t movedTo = -1;
+                for (const auto& c : eng.getSong().playlist)
+                    if (c.uid == 0x1901)
+                        movedTo = c.start;
                 check ("with a selection (Pattern layout): FL's nudge moves the clip, the zoom stays",
                        PlaylistComponent::waveZoom == 4.0f && movedTo != clipStart,
                        "zoom " + juce::String (PlaylistComponent::waveZoom, 2) + ", start " + juce::String ((juce::int64) clipStart) + " -> "
