@@ -442,7 +442,10 @@ TEST (als190ed_operator_and_drift_become_the_synth)
         Notes notes;
         CHECK (driftToSynth (doc.root(), c, 120.0, notes));
         CHECK (c.synth.osc[0].wave == Waveform::saw && c.synth.osc[0].octave == -1 && near (c.synth.osc[0].level, 0.7, 1.0e-6));
-        CHECK (c.synth.osc[1].wave == Waveform::square && c.synth.osc[1].semitones == 7 && c.synth.osc[2].wave == Waveform::noise && near (c.synth.osc[2].level, 0.1, 1.0e-6));
+        CHECK (c.synth.osc[1].wave == Waveform::square && c.synth.osc[1].semitones == 7 && c.synth.osc[2].wave == Waveform::noise && near (c.synth.osc[2].level, 0.033613, 1.0e-6));
+        // (round 190y3: the level trims against Live's renders: Global_Volume 0.5 × 1.8597, × the ladder's pass band at
+        // resonance 0.3 and 2 kHz (1 + 0.3 × 3.3805), the noise × 0.33613)
+        CHECK (near ((double) lynx::channelGain (c.volume) * lynx::levelAdjustGain (c.misc.levels.volume), 1.8729, 2.0e-3) && c.volume == 1.0f);
         CHECK (c.synth.ladder && near (c.synth.cutoff, 2000.0, 1.0e-3) && near (c.synth.resonance, 0.3, 1.0e-6) && near (c.synth.keyTrack, 0.5, 1.0e-6));
         CHECK (near (c.synth.attack, 0.01, 1.0e-6) && near (c.synth.sustain, 0.6, 1.0e-6) && c.synth.mono && c.synth.porta && near (c.synth.portaBeats, 0.1, 1.0e-6));
         CHECK (als190bq::hasNote (notes.dropped, "drift (the random detune") && als190bq::hasNote (notes.dropped, "modulation (envelope 2"));

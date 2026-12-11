@@ -57,3 +57,61 @@ TEST (engine190y3_glue_range_open_past_60_db)
     CHECK (open < -75.0 && shut > -61.0 && shut < -55.0);
 }
 
+// Round 190y3 (live-rows §4): Anvil's hidden revision 1 puts the Medium type's EQ before the curve (Live's order, fitted
+// on Live's renders); Soft and Hard, and every type at drive 0, are untouched; the Drum Buss translator sets it.
+TEST (engine190y3_anvil_revision_1_moves_medium_only)
+{
+    using namespace lynx;
+    namespace an = anvil;
+    const auto run = [] (an::Type type, float drive, float rev) {
+        auto p = makeEffectSlot (EffectKind::anvilBus).params;
+        p[an::drive] = drive;
+        p[an::driveType] = an::typeValue (type);
+        p[an::revision] = rev;
+        an::Engine e;
+        e.prepare (48000.0);
+        std::vector<float> l (48000), r (48000);
+        std::uint32_t s = 12345u;
+        for (int n = 0; n < 48000; ++n)
+        {
+            s = s * 1664525u + 1013904223u;
+            l[(std::size_t) n] = r[(std::size_t) n] = 0.5f * ((float) (s >> 8) / 16777216.0f - 0.5f) + 0.4f * std::sin (6.2831853f * 80.0f * (float) n / 48000.0f);
+        }
+        for (int at = 0; at < 48000; at += 480)
+            e.process (l.data() + at, r.data() + at, 480, p.data());
+        return l;
+    };
+    CHECK (run (an::Type::soft, 1.0f, 0.0f) == run (an::Type::soft, 1.0f, 1.0f));
+    CHECK (run (an::Type::hard, 1.0f, 0.0f) == run (an::Type::hard, 1.0f, 1.0f));
+    CHECK (run (an::Type::medium, 0.0f, 0.0f) == run (an::Type::medium, 0.0f, 1.0f));
+    CHECK (run (an::Type::medium, 1.0f, 0.0f) != run (an::Type::medium, 1.0f, 1.0f));
+    const auto t = als190ed::translate (als190ek::drumBuss (1.0, 1));
+    CHECK (t && t->slot.kind == EffectKind::anvilBus && t->slot.params[an::revision] == 1.0f);
+    CHECK (makeEffectSlot (EffectKind::anvilBus).params[an::revision] == 0.0f);
+}
+
+// Round 190y3 (live-rows §10): Drift's level against Live's renders (190ei m1: the synth 5.39 dB under Drift's oscillators,
+// its noise 4.08 dB over Drift's); above the channel curve's 0 dB the Levels adjustment multiplier carries the rest
+TEST (engine190y3_drift_level_matches_live)
+{
+    using namespace lynx;
+    using namespace lynx::alsdev;
+    const auto drift = [] (double volume) {
+        return "<Drift Id=\"8\">" + als190ek::on() + als190ek::par ("Oscillator1_Type", 0) + als190ek::par ("Oscillator2_Type", 0) +
+               als190ek::par ("Filter_Frequency", 20000.0) + als190ek::par ("Envelope1_Attack", 0.001) + als190ek::par ("Mixer_NoiseLevel", 1.0) +
+               als190ek::par ("Global_Volume", volume) + "</Drift>";
+    };
+    for (const auto volume : { 0.3162286282, 1.0 })
+    {
+        xml::Document doc;
+        CHECK (doc.parse (drift (volume)));
+        ChannelDef c;
+        Notes n;
+        CHECK (driftToSynth (doc.root(), c, 120.0, n));
+        const auto gain = (double) channelGain (c.volume) * (double) levelAdjustGain (c.misc.levels.volume);
+        std::printf ("  Drift Global_Volume %.3f: channel gain %.4f (%.2f dB)\n", volume, gain, 20.0 * std::log10 (gain));
+        CHECK (std::abs (20.0 * std::log10 (gain / volume) - 5.39) < 0.02);
+        CHECK (std::abs (c.synth.osc[2].level - 0.33613f) < 1e-5f);
+    }
+}
+

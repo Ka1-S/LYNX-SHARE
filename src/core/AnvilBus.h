@@ -31,7 +31,12 @@
 
 namespace lynx::anvil
 {
-enum Param { drive, driveType, crunch, damp, transients, boom, boomFreq, boomDecay, comp, trim, output, dryWet, count };
+enum Param { drive, driveType, crunch, damp, transients, boom, boomFreq, boomDecay, comp, trim, output, dryWet, count,
+             // round 190y3, hidden (no control, no text; saved while non-zero): revision 1 puts the Medium type's EQ
+             // BEFORE the curve, as Live's renders show (live-rows §4: the colouring is there at −20 dBFS and gone at
+             // 0 dBFS, the curve squeezing the lifted lows), with its own fitted band (Tuning::typeEqPre*). Set by the
+             // Drum Buss translator only; 0 = new instances and every project before (bit for bit)
+             revision = count };
 enum class Type { soft, medium, hard };
 
 // ---- the knob laws (all parameters 0..1) ---------------------------------------------------------------------------
@@ -102,6 +107,14 @@ struct Tuning
     // Soft and Medium keep the neutral device's shape until close to 100 % (noise TF rms Soft 0.34 / 0.58 / 0.72 →
     // 0.19 / 0.22 / 0.20 dB, Medium 1.49 / 2.95 → 0.23 / 0.41); Hard grows in proportion (190fk's law fits best)]
     double typeEqExp[3] { 8.0, 8.0, 1.0 };
+    // round 190y3 (revision 1): the type's band before the curve (same shapes: Soft / Medium a bell, Hard a low shelf),
+    // its depth typeEqDbPre · amount^typeEqExpPre, normalised at 1 kHz before the curve. Only where it measured better:
+    // Medium [FITTED on Live 190ei e1 d110–d112 + d21: octave bands per 0.1 s, mean |error| 3.15 → 2.15 dB (sig 9.31 →
+    // 5.45); held out, 190gu g48 noise at 25 / 50 % 0.28 / 0.70 → 0.25 / 0.62 dB, stair6 at 100 % 2.15 → 2.04]. Soft and
+    // Hard keep the band after the curve (their pre fits were worse on 190gu: Hard 25 % noise 0.51 → 1.02 dB)
+    bool typeEqPreType[3] { false, true, false };
+    double typeEqDbPre[3] { -4.196, -20.072, 13.98 }, typeEqHzPre[3] { 37.21, 995.65, 119.5 }, typeEqQPre[3] { 2.229, 1.6462, 0.9781 };
+    double typeEqExpPre[3] { 8.0, 4.216, 1.0 };
     double driveDb[3][amountKnots] { { 1.97, 3.92, 8.91, 10.16, 11.52 }, { 1.97, 5.73, 9.48, 13.23, 16.98 }, { 1.97, 5.94, 7.75, 10.99, 14.23 } };
     // Crunch: the mid band's lift 20·log10 (1 + crunchK · amount) between two shelves, and its grit
     double crunchK = 2.14, crunchLowHz = 95.2, crunchLowQ = 0.743, crunchHighHz = 9041.0, crunchHighQ = 0.826;
@@ -254,6 +267,8 @@ public:
             b.reset();
         for (auto& b : crunchEq)
             b.reset();
+        for (auto& b : typeEq)
+            b.reset();
         dampLp.reset();
         boomBell.reset();
         dcHp.reset();
@@ -283,10 +298,11 @@ private:
     struct Settings
     {
         Type type = Type::soft;
+        bool typePre = false;
         float drive = -1.0f, crunch = -1.0f, damp = -1.0f, boom = -1.0f, boomFreq = -1.0f, boomDecay = -1.0f;
         bool operator== (const Settings& o) const noexcept
         {
-            return type == o.type && drive == o.drive && crunch == o.crunch && damp == o.damp && boom == o.boom && boomFreq == o.boomFreq
+            return type == o.type && typePre == o.typePre && drive == o.drive && crunch == o.crunch && damp == o.damp && boom == o.boom && boomFreq == o.boomFreq
                    && boomDecay == o.boomDecay;
         }
     };
@@ -327,19 +343,25 @@ private:
         const auto d = std::clamp ((double) s.drive, 0.0, 1.0);
         // the curve's input and output gains
         driveGain = std::pow (10.0, byAmount (t.driveDb[ti], d) / 20.0);
-        const auto eqDb = t.typeEqDb[ti] * (t.typeEqExp[ti] == 1.0 ? d : std::pow (d, t.typeEqExp[ti]));
+        const auto* tDb = s.typePre ? t.typeEqDbPre : t.typeEqDb;
+        const auto* tHz = s.typePre ? t.typeEqHzPre : t.typeEqHz;
+        const auto* tQ = s.typePre ? t.typeEqQPre : t.typeEqQ;
+        const auto* tExp = s.typePre ? t.typeEqExpPre : t.typeEqExp;
+        const auto eqDb = tDb[ti] * (tExp[ti] == 1.0 ? d : std::pow (d, tExp[ti]));
         // the type's EQ at 1 kHz (analog prototype), so the measured 1 kHz levels hold
         double typeAt1k = 0.0;
         if (std::abs (eqDb) > 1e-9)
         {
-            const std::complex<double> sj (0.0, 1000.0 / t.typeEqHz[ti]);
-            const auto q = t.typeEqQ[ti];
+            const std::complex<double> sj (0.0, 1000.0 / tHz[ti]);
+            const auto q = tQ[ti];
             const auto A = std::pow (10.0, eqDb / 40.0);
             const auto h = ti == 2 ? A * (sj * sj + std::sqrt (A) / q * sj + A) / (A * sj * sj + std::sqrt (A) / q * sj + 1.0)
                                    : (sj * sj + sj * A / q + 1.0) / (sj * sj + sj / (A * q) + 1.0);
             typeAt1k = 20.0 * std::log10 (std::abs (h));
         }
-        stageGain = std::pow (10.0, (t.stageOutDb - t.colourAt1kHzDb - typeAt1k) / 20.0);
+        // (revision 1: the type's 1 kHz gain is taken off before the curve, so the curve sees the measured 1 kHz levels)
+        stageGain = std::pow (10.0, (t.stageOutDb - t.colourAt1kHzDb - (s.typePre ? 0.0 : typeAt1k)) / 20.0);
+        typePreGain = s.typePre ? std::pow (10.0, -typeAt1k / 20.0) : 1.0;
         // the type's curve at this amount
         foldMix = std::clamp (byAmount (t.curveM[ti], d), 0.0, 1.0);
         foldK = std::max (0.05, byAmount (t.curveK[ti], d));
@@ -371,8 +393,15 @@ private:
         k = band (k, facet::Shape::bell, t.dip.hz, t.dip.db, t.dip.q);
         if (t.lowCutHz > 0.0)
             k = band (k, facet::Shape::lowCut, t.lowCutHz, 0.0, 0.7071);
-        if (std::abs (eqDb) > 1e-9)
+        const auto lastTypeCount = typeCount;
+        typeCount = 0;
+        if (std::abs (eqDb) > 1e-9 && ! s.typePre)
             k = band (k, s.type == Type::hard ? facet::Shape::lowShelf : facet::Shape::bell, t.typeEqHz[ti], eqDb, t.typeEqQ[ti]);
+        else if (std::abs (eqDb) > 1e-9)
+            typeCount = band (typeEq, 0, s.type == Type::hard ? facet::Shape::lowShelf : facet::Shape::bell, tHz[ti], eqDb, tQ[ti]);
+        if (! configured || typeCount != lastTypeCount)
+            for (auto& b : typeEq)
+                b.reset();
         const auto cDb = crunchDb (t, s.crunch);
         crunchAmount = std::clamp ((double) s.crunch, 0.0, 1.0);
         crunchCount = 0;
@@ -431,6 +460,7 @@ private:
     {
         Settings s;
         s.type = typeOf (p[driveType]);
+        s.typePre = p[revision] >= 0.5f && tune.typeEqPreType[(int) s.type];
         s.drive = p[drive];
         s.crunch = p[crunch];
         s.damp = p[damp];
@@ -478,7 +508,9 @@ private:
         pre.processBlock (l, r, n);
         for (int k = 0; k < crunchCount; ++k)
             crunchEq[(std::size_t) k].processBlock (l, r, n);
-        const auto g = (float) (driveGain * crunchPreGain);
+        for (int k = 0; k < typeCount; ++k) // (revision 1)
+            typeEq[(std::size_t) k].processBlock (l, r, n);
+        const auto g = (float) (driveGain * crunchPreGain * typePreGain);
         for (int i = 0; i < n; ++i)
         {
             l[i] *= g;
@@ -657,6 +689,9 @@ private:
     std::array<Biquad, 4> crunchEq {};
     int crunchCount = 0, lastCrunchCount = 0;
     double crunchPreGain = 1.0, crunchPostGain = 1.0;
+    std::array<Biquad, 4> typeEq {}; // round 190y3 (revision 1): the type's band before the curve
+    int typeCount = 0;
+    double typePreGain = 1.0;
     Biquad dcHp;
     strike::Shaper shaper;
     double splitLow[2] {};
