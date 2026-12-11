@@ -122,13 +122,15 @@ public:
                  << juce::String (span > 0.0 ? w->pixels / span / 1000.0 : 0.0, 2) << " Mpx/s\n";
             if (! w->dirty.empty() && span > 0.0) // (round 190y4, LYNX_UIPERF_DIRTY=1: what the frames repainted)
             {
-                std::vector<std::pair<int, juce::String>> rows;
+                std::vector<std::pair<Dirty, juce::String>> rows;
                 for (const auto& [what, n] : w->dirty)
                     rows.push_back ({ n, what });
-                std::sort (rows.begin(), rows.end(), [] (const auto& a, const auto& b) { return a.first > b.first; });
+                std::sort (rows.begin(), rows.end(), [] (const auto& a, const auto& b) { return a.first.frames > b.first.frames; });
                 text << indent << "    repainted:";
+                // (round 190y7: "[k early]" = k of them in the span's first 0.5 s, a step's own start rather than its run)
                 for (std::size_t i = 0; i < rows.size() && i < 10; ++i)
-                    text << " " << rows[i].second << " " << juce::String (1000.0 * rows[i].first / span, 1) << "/s;";
+                    text << " " << rows[i].second << " " << juce::String (1000.0 * rows[i].first.frames / span, 1) << "/s"
+                         << (rows[i].first.early > 0 ? " [" + juce::String (rows[i].first.early) + " early]" : juce::String()) << ";";
                 text << "\n";
             }
         }
@@ -142,6 +144,12 @@ public:
     std::function<void (juce::Component&, double, juce::Rectangle<int>)> onAnyFrame;
 
 private:
+    // (round 190y4) the frames that repainted a component; (round 190y7) of them, those in the span's first 0.5 s
+    struct Dirty
+    {
+        int frames = 0, early = 0;
+    };
+
     struct Window
     {
         juce::Component::SafePointer<juce::Component> owner;
@@ -149,7 +157,7 @@ private:
         juce::String name;
         std::vector<double> times;
         double pixels = 0.0;
-        std::map<juce::String, int> dirty; // (round 190y4) frames that repainted each component
+        std::map<juce::String, Dirty> dirty; // (round 190y4) frames that repainted each component
     };
 
     // round 190y4: LYNX_UIPERF_DIRTY=1, per window the components each frame repainted: the deepest ones the frame's clip
@@ -160,20 +168,29 @@ private:
         return on;
     }
 
-    static void attribute (juce::Graphics& g, juce::Component& top, juce::Component& c, std::map<juce::String, int>& counts, int depth)
+    static void attribute (juce::Graphics& g, juce::Component& top, juce::Component& c, std::map<juce::String, Dirty>& counts, int depth, bool early)
     {
         auto any = false;
         if (depth < 12)
-            for (auto* child : c.getChildren())
+            for (int i = 0; i < c.getNumChildComponents(); ++i)
             {
+                auto* child = c.getChildComponent (i);
                 // (a see-through cover that draws nothing, as the dancers' stage without a dancer: not what repainted)
                 if (! child->isVisible() || dynamic_cast<FrameProbe*> (child) != nullptr || child->isOnDesktop() || nativechild::isAttached (*child)
                     || (bool) child->getProperties().getWithDefault ("lynxOverlayIgnores", false))
                     continue;
+                // (round 190y7) wholly under a later opaque sibling (a panel under a maximised one): JUCE does not paint it,
+                // so it is not what repainted (it read as the Channel rack repainting under the maximised Playlist)
+                auto under = false;
+                for (int j = i + 1; j < c.getNumChildComponents() && ! under; ++j)
+                    if (const auto* s = c.getChildComponent (j); s->isVisible() && s->isOpaque() && s->getBounds().contains (child->getBounds()))
+                        under = true;
+                if (under)
+                    continue;
                 if (g.clipRegionIntersects (top.getLocalArea (child, child->getLocalBounds())))
                 {
                     any = true;
-                    attribute (g, top, *child, counts, depth + 1);
+                    attribute (g, top, *child, counts, depth + 1, early);
                 }
             }
         if (! any && &c != &top)
@@ -184,7 +201,9 @@ private:
                 what = className (*parent) + ">" + what;
             if (c.getName().isNotEmpty())
                 what << " '" << c.getName().substring (0, 24) << "'";
-            ++counts[what];
+            auto& n = counts[what];
+            ++n.frames;
+            n.early += early ? 1 : 0;
         }
     }
 
@@ -274,9 +293,21 @@ private:
                     onAnyFrame (*entry->owner, now, area);
             };
             if (dirtyWanted())
-                w->probe->onFrameGraphics = [entry = w.get()] (juce::Graphics& g) {
-                    if (entry->owner != nullptr)
-                        attribute (g, *entry->owner, *entry->owner, entry->dirty, 0);
+                w->probe->onFrameGraphics = [this, entry = w.get()] (juce::Graphics& g) {
+                    if (entry->owner == nullptr)
+                        return;
+                    const auto early = juce::Time::getMillisecondCounterHiRes() - spanStart < 500.0;
+                    // (round 190y7) a frame that painted only the pixel JUCE fix 34 asks for after a docked panel's frame
+                    // (cmake/LynxPatchJuce.cmake: the top-level window presents so that the panel's frame shows): what it
+                    // repainted is that panel, not the component under the pixel (it read "Workspace" / "TitleLabel")
+                    if (const auto clip = g.getClipBounds(); clip.getWidth() <= 2 && clip.getHeight() <= 2 && ! clip.isEmpty())
+                    {
+                        auto& n = entry->dirty["(a docked panel's frame: fix 34's pixel only)"];
+                        ++n.frames;
+                        n.early += early ? 1 : 0;
+                        return;
+                    }
+                    attribute (g, *entry->owner, *entry->owner, entry->dirty, 0, early);
                 };
             c->addChildComponent (*w->probe);
             w->probe->setBounds (c->getLocalBounds());
