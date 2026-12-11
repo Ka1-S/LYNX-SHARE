@@ -14282,7 +14282,7 @@ countries: ru by kz
 
 # round 190y1 (#315): Create pre-FX volume automation; the Master phase meter; the waveform zoom; the Simple layout loudness switch
 "Loudness meter beside the Master in the Simple layout (LYNX)" = "Индикатор громкости рядом с Master в простом макете (LYNX)"
-"The same loudness panel beside the Master while the Simple layout is shown: on by default there. The Mixer menu's item switches the panel of the layout shown." = "Та же панель громкости рядом с Master, пока показан простой макет: там включена по умолчанию. Пункт меню микшера переключает панель показанного макета."
+"The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown." = "Та же панель громкости рядом с Master, пока показан простой макет: там включена по умолчанию. Пункт меню микшера переключает панель показанного макета."
 "Phase meter beside the Master (LYNX)" = "Индикатор фазы рядом с Master (LYNX)"
 "The stereo correlation of the Master's output, from -1 to +1 (a number and a bar), and a goniometer, which the button under it hides. Measured only while it shows. Also in the Mixer menu." = "Стереокорреляция выхода Master от -1 до +1 (число и полоса) и гониометр, который скрывает кнопка под ним. Измеряется, только пока показан. Также в меню микшера."
 "Create pre-FX volume automation" = "Создать автоматизацию громкости до эффектов"

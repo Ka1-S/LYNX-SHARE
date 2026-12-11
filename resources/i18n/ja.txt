@@ -14282,7 +14282,7 @@ countries: jp
 
 # round 190y1 (#315): Create pre-FX volume automation; the Master phase meter; the waveform zoom; the Simple layout loudness switch
 "Loudness meter beside the Master in the Simple layout (LYNX)" = "シンプルレイアウトでマスターの横にラウドネスメーター (LYNX)"
-"The same loudness panel beside the Master while the Simple layout is shown: on by default there. The Mixer menu's item switches the panel of the layout shown." = "シンプルレイアウト表示中、マスターの横に同じラウドネスパネルを表示します：そこでは既定でオン。ミキサーメニューの項目は表示中のレイアウトのパネルを切り替えます。"
+"The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown." = "シンプルレイアウト表示中、マスターの横に同じラウドネスパネルを表示します：そこでは既定でオン。ミキサーメニューの項目は表示中のレイアウトのパネルを切り替えます。"
 "Phase meter beside the Master (LYNX)" = "マスターの横に位相メーター (LYNX)"
 "The stereo correlation of the Master's output, from -1 to +1 (a number and a bar), and a goniometer, which the button under it hides. Measured only while it shows. Also in the Mixer menu." = "マスター出力のステレオ相関（-1～+1、数値とバー）とゴニオメーター（下のボタンで隠せます）。表示中だけ測定します。ミキサーメニューにもあります。"
 "Create pre-FX volume automation" = "プリFXボリュームのオートメーションを作成"

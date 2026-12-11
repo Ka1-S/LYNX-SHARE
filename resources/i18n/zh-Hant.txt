@@ -14282,7 +14282,7 @@ countries: tw hk mo
 
 # round 190y1 (#315): Create pre-FX volume automation; the Master phase meter; the waveform zoom; the Simple layout loudness switch
 "Loudness meter beside the Master in the Simple layout (LYNX)" = "簡單版面中主輸出旁的響度表 (LYNX)"
-"The same loudness panel beside the Master while the Simple layout is shown: on by default there. The Mixer menu's item switches the panel of the layout shown." = "顯示簡單版面時，主輸出旁的同一響度面板：在那裡預設開啟。混音器選單的該項切換目前版面的面板。"
+"The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown." = "顯示簡單版面時，主輸出旁的同一響度面板：在那裡預設開啟。混音器選單的該項切換目前版面的面板。"
 "Phase meter beside the Master (LYNX)" = "主輸出旁的相位表 (LYNX)"
 "The stereo correlation of the Master's output, from -1 to +1 (a number and a bar), and a goniometer, which the button under it hides. Measured only while it shows. Also in the Mixer menu." = "主輸出的立體聲相關度，從 -1 到 +1（一個數字和一條橫條），以及一個測角儀，可用其下方的按鈕隱藏。僅在顯示時測量。混音器選單中也有。"
 "Create pre-FX volume automation" = "建立效果前音量自動化"

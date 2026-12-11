@@ -36,7 +36,7 @@ inline constexpr Item items[] = {
     // round 190y1 (pro audit C34, the owner's decision): the Simple layout's own switch for the same panel, on by default
     // (Simple is not FL: nothing an FL user knows changes; the Pattern and Clip-launch layouts keep the switch above)
     { "mixer.loudnessSimple", TR_NOOP ("Mixer"), TR_NOOP ("Loudness meter beside the Master in the Simple layout (LYNX)"),
-      TR_NOOP ("The same loudness panel beside the Master while the Simple layout is shown: on by default there. The Mixer menu's item switches the panel of the layout shown."),
+      TR_NOOP ("The same loudness panel beside the Master while the Simple layout is shown: on by default there. Also in the Mixer menu, which switches the panel of the layout shown."),
       "ui-options.txt:mixerLoudnessSimple" },
     // round 190y1 (pro audit C35, the owner's decision): off by default (it widens the Master's dock; FL has no such meter)
     { "mixer.phase", TR_NOOP ("Mixer"), TR_NOOP ("Phase meter beside the Master (LYNX)"),
