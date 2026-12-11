@@ -44,6 +44,8 @@
 //   --firstblocks N (round 190xz) the wall time of each of the first N measured blocks
 
 #include <algorithm>
+#include <atomic>
+#include <new>
 #include <cctype>
 #include <chrono>
 #include <ctime>
@@ -277,6 +279,54 @@ std::pair<double, double> levelDb (const std::vector<float>& l, const std::vecto
     return { db (n > 0.0 ? std::sqrt (sum / n) : 0.0), db (peak) };
 }
 } // namespace
+
+// Round 190y4 (audit P8): the allocations made while the blocks render (operator new on any thread while the timed part
+// of a block runs: the audio thread and the workers; must be 0 once playing), printed per repetition
+namespace
+{
+std::atomic<bool> pbCountingAllocs { false };
+std::atomic<long long> pbAllocs { 0 }, pbAllocBytes { 0 };
+inline void pbNoteAlloc (std::size_t size) noexcept
+{
+    if (pbCountingAllocs.load (std::memory_order_relaxed))
+    {
+        pbAllocs.fetch_add (1, std::memory_order_relaxed);
+        pbAllocBytes.fetch_add ((long long) size, std::memory_order_relaxed);
+    }
+}
+} // namespace
+
+void* operator new (std::size_t size)
+{
+    pbNoteAlloc (size);
+    if (auto* p = std::malloc (size == 0 ? 1 : size))
+        return p;
+    throw std::bad_alloc();
+}
+void* operator new[] (std::size_t size) { return operator new (size); }
+void* operator new (std::size_t size, const std::nothrow_t&) noexcept
+{
+    pbNoteAlloc (size);
+    return std::malloc (size == 0 ? 1 : size);
+}
+void* operator new[] (std::size_t size, const std::nothrow_t& t) noexcept { return operator new (size, t); }
+void* operator new (std::size_t size, std::align_val_t al)
+{
+    pbNoteAlloc (size);
+    const auto a = std::max<std::size_t> ((std::size_t) al, sizeof (void*));
+    if (auto* p = std::aligned_alloc (a, (size + a - 1) / a * a))
+        return p;
+    throw std::bad_alloc();
+}
+void* operator new[] (std::size_t size, std::align_val_t al) { return operator new (size, al); }
+void operator delete (void* p) noexcept { std::free (p); }
+void operator delete[] (void* p) noexcept { std::free (p); }
+void operator delete (void* p, std::size_t) noexcept { std::free (p); }
+void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
+void operator delete (void* p, std::align_val_t) noexcept { std::free (p); }
+void operator delete[] (void* p, std::align_val_t) noexcept { std::free (p); }
+void operator delete (void* p, std::size_t, std::align_val_t) noexcept { std::free (p); }
+void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept { std::free (p); }
 
 int main (int argc, char** argv)
 {
@@ -625,6 +675,7 @@ int main (int argc, char** argv)
         rusage spikeUsage0 {};
         WorkerPool::Stats spikePool0 {};
         counter.start();
+        const auto allocs0 = pbAllocs.load(), allocBytes0 = pbAllocBytes.load();
         for (std::size_t pos = 0; pos < totalSamples; pos += (std::size_t) blockSize)
         {
             const auto n = (int) std::min<std::size_t> ((std::size_t) blockSize, totalSamples - pos);
@@ -648,6 +699,7 @@ int main (int argc, char** argv)
             }
             const auto c0 = cpuMs (clock);
             const auto w0 = std::chrono::steady_clock::now();
+            pbCountingAllocs.store (true, std::memory_order_relaxed);
             if (appTransport && ! stopped)
             {
                 // the callback's loop: sub-blocks up to the loop's end, the position as Transport moves it
@@ -668,6 +720,7 @@ int main (int argc, char** argv)
                 renderBlock (stopped ? 0.0 : tick, n, left.data() + pos, right.data() + pos);
                 tick += stopped ? 0.0 : step;
             }
+            pbCountingAllocs.store (false, std::memory_order_relaxed);
             const auto spent = cpuMs (clock) - c0;
             const auto wallSpent = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - w0).count();
             // round 190y4 (P8): LYNX_PB_BLOCKLOG=<file>: every measured block of rep 0: its index, wall ms and the calling
@@ -847,6 +900,7 @@ int main (int argc, char** argv)
                      "block p99 %.1f%% of budget, hash %016llx\n",
                      rep, used, 100.0 * used / audioMs, wallMs, used * 1e6 / (double) totalSamples, (double) instructions * 1e-9,
                      (double) instructions / (double) totalSamples, 100.0 * p99 / budget, (unsigned long long) h);
+        std::printf ("rep %d: allocations while rendering: %lld (%lld bytes), any thread\n", rep, pbAllocs.load() - allocs0, pbAllocBytes.load() - allocBytes0);
         if (units && rep == 0)
         {
             const auto& u = renderer->unitTimes();

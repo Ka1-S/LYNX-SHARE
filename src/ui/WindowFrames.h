@@ -166,7 +166,9 @@ private:
         if (depth < 12)
             for (auto* child : c.getChildren())
             {
-                if (! child->isVisible() || dynamic_cast<FrameProbe*> (child) != nullptr || child->isOnDesktop() || nativechild::isAttached (*child))
+                // (a see-through cover that draws nothing, as the dancers' stage without a dancer: not what repainted)
+                if (! child->isVisible() || dynamic_cast<FrameProbe*> (child) != nullptr || child->isOnDesktop() || nativechild::isAttached (*child)
+                    || (bool) child->getProperties().getWithDefault ("lynxOverlayIgnores", false))
                     continue;
                 if (g.clipRegionIntersects (top.getLocalArea (child, child->getLocalBounds())))
                 {
@@ -177,6 +179,9 @@ private:
         if (! any && &c != &top)
         {
             auto what = className (c);
+            // (a plain JUCE class: which view it belongs to)
+            if (auto* parent = c.getParentComponent(); parent != nullptr && parent != &top && juce::String (typeid (c).name()).contains ("4juce"))
+                what = className (*parent) + ">" + what;
             if (c.getName().isNotEmpty())
                 what << " '" << c.getName().substring (0, 24) << "'";
             ++counts[what];

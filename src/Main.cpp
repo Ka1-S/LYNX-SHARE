@@ -19688,7 +19688,7 @@ private:
                         fell = lynx::ui::MotionOverlay::fallbacks().load() - overlayStart.second;
                         shown > 0 || fell > 0)
                         text << "    overlay: " << juce::String (1000.0 * shown / wall, 1) << " frames/s shown, " << juce::String (1000.0 * fell / wall, 1)
-                             << " fallbacks/s\n";
+                             << " fallbacks/s, readouts at " << juce::String (lynx::ui::FrameTicker::readoutHz(), 1) << " Hz\n";
                 if (stallsFolder.isNotEmpty())
                 {
                     juce::File (stallsFolder).createDirectory();
