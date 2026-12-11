@@ -2485,9 +2485,10 @@ public:
             dr = (int) ((dr + (long long) m) % p.delaySize);
             dw = (int) ((dw + (long long) m) % p.delaySize);
         }
-        if (sg != nullptr && p.sgMix > 0)
+        if (sg != nullptr && p.sgMix > 0 && ! sg->resting())
         {
-            // the Soundgoodizer stage keeps running on silence (its envelopes relax as in FL's Gen_Render)
+            // the Soundgoodizer stage keeps running on silence (its envelopes relax as in FL's Gen_Render) until its own
+            // silent-block counter runs out; from then on a silent block changes nothing in it (round 190y3: not run)
             std::fill (tmpL.begin(), tmpL.begin() + n, 0.0f);
             std::fill (tmpR.begin(), tmpR.begin() + n, 0.0f);
             sg->process (tmpL.data(), tmpR.data(), n);

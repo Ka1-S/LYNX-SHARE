@@ -57,6 +57,9 @@ public:
     // takeMeters; nothing is measured while off (the sound is never touched). Audio thread.
     void setMetering (bool on) noexcept { metering = on; }
     float bandPeak (int band, bool out) const noexcept;
+    // round 190y3: true while the engine rests (its silent-block counter ran out: silent blocks change nothing and leave
+    // the samples as they are), so a caller may leave out a block it knows is silent
+    bool resting() const noexcept;
 
 private:
     std::unique_ptr<Maximus> engine;
@@ -72,6 +75,10 @@ int maximusMixParameter (const MaximusPreset& preset) noexcept;
 // Round 190kr test hook: Maximus's sample-by-sample kernels (biquad and smoother cascades, the two-lane half-band
 // stages) render exactly what the plain loops they replaced render (random filters, states and blocks)
 bool kernelsMatchReference (std::uint32_t seed) noexcept;
+// Round 190y3 test hook: the AVX2 kernels of Maximus::process (the paired crossover cascades, the gain-table and saturation
+// reads) render exactly what the plain loops render (random filters, states, tables, levels incl. edge values, blocks);
+// true where there is no AVX2 (nothing to compare)
+bool kernels190y3MatchReference (std::uint32_t seed) noexcept;
 
 // The whole rack of one Harmless instance (state lives here; the presets are shared)
 class Rack

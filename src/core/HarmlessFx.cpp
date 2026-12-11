@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstring>
 #include <deque>
 
@@ -859,6 +860,99 @@ void biquadChain (Biquad* q, int count, const float* inL, const float* inR, floa
     }
 }
 
+#if LYNX_CPU_DISPATCH
+// Round 190y3: two independent cascades in the four lanes of an AVX2 double vector (A's left / right in lanes 0 / 1, B's in
+// 2 / 3), each the same as biquadChain on its own: per lane the same IEEE double operations in the same order. A runs
+// `ca` stages, B `cb`; the shorter one's lanes run zero coefficients past its end (results unused, states untouched).
+// Maximus's crossover runs the low band with the mid band's in-place stages, then the mid band's rest with the high band.
+// B may write in place over the input both read (A's input is read first at every sample).
+template <int ca, int cb>
+LYNX_TARGET_AVX2 __attribute__ ((always_inline)) inline void biquadPairN (Biquad* qa, const float* inAL, const float* inAR, float* outAL, float* outAR,
+                                                        Biquad* qb, const float* inBL, const float* inBR, float* outBL, float* outBR, int n) noexcept
+{
+    constexpr int count = ca > cb ? ca : cb;
+    __m256d x1[count], x2[count], y1[count], y2[count], b0[count], b1[count], b2[count], a1[count], a2[count];
+    for (int k = 0; k < count; ++k)
+    {
+        static const std::array<double, 8> none {};
+        static const Biquad zero {};
+        const auto& A = k < ca ? qa[k] : zero;
+        const auto& B = k < cb ? qb[k] : zero;
+        const auto& s = k < ca ? qa[k].s : none;
+        const auto& t = k < cb ? qb[k].s : none;
+        x1[k] = _mm256_set_pd (t[4], t[0], s[4], s[0]), x2[k] = _mm256_set_pd (t[5], t[1], s[5], s[1]);
+        y1[k] = _mm256_set_pd (t[6], t[2], s[6], s[2]), y2[k] = _mm256_set_pd (t[7], t[3], s[7], s[3]);
+        b0[k] = _mm256_set_pd (B.b0, B.b0, A.b0, A.b0), b1[k] = _mm256_set_pd (B.b1, B.b1, A.b1, A.b1);
+        b2[k] = _mm256_set_pd (B.b2, B.b2, A.b2, A.b2), a1[k] = _mm256_set_pd (B.a1, B.a1, A.a1, A.a1);
+        a2[k] = _mm256_set_pd (B.a2, B.a2, A.a2, A.a2);
+    }
+    for (int i = 0; i < n; ++i)
+    {
+        const __m128 fa = _mm_unpacklo_ps (_mm_load_ss (inAL + i), _mm_load_ss (inAR + i));
+        const __m128 fb = _mm_unpacklo_ps (_mm_load_ss (inBL + i), _mm_load_ss (inBR + i));
+        __m128 f = _mm_movelh_ps (fa, fb);
+        for (int k = 0; k < count; ++k)
+        {
+            const __m256d x = _mm256_cvtps_pd (f);
+            const __m256d inner = _mm256_sub_pd (_mm256_add_pd (_mm256_sub_pd (_mm256_mul_pd (x1[k], b1[k]), _mm256_mul_pd (y2[k], a2[k])),
+                                                                _mm256_mul_pd (x2[k], b2[k])),
+                                                 _mm256_mul_pd (y1[k], a1[k]));
+            const __m256d y = _mm256_add_pd (_mm256_mul_pd (x, b0[k]), inner);
+            x2[k] = x1[k], x1[k] = x, y2[k] = y1[k], y1[k] = y;
+            f = _mm256_cvtpd_ps (y);
+            if (k == ca - 1)
+            {
+                _mm_store_ss (outAL + i, f);
+                _mm_store_ss (outAR + i, _mm_shuffle_ps (f, f, 1));
+            }
+            if (k == cb - 1)
+            {
+                _mm_store_ss (outBL + i, _mm_shuffle_ps (f, f, 2));
+                _mm_store_ss (outBR + i, _mm_shuffle_ps (f, f, 3));
+            }
+        }
+    }
+    for (int k = 0; k < count; ++k)
+    {
+        double v[4][4];
+        _mm256_storeu_pd (v[0], x1[k]), _mm256_storeu_pd (v[1], x2[k]), _mm256_storeu_pd (v[2], y1[k]), _mm256_storeu_pd (v[3], y2[k]);
+        for (int j = 0; j < 4; ++j)
+        {
+            if (k < ca)
+                qa[k].s[(std::size_t) j] = flushState (v[j][0]), qa[k].s[(std::size_t) (j + 4)] = flushState (v[j][1]);
+            if (k < cb)
+                qb[k].s[(std::size_t) j] = flushState (v[j][2]), qb[k].s[(std::size_t) (j + 4)] = flushState (v[j][3]);
+        }
+    }
+}
+
+template <int ca>
+LYNX_TARGET_AVX2 void biquadPairAvx2A (Biquad* qa, const float* inAL, const float* inAR, float* outAL, float* outAR, Biquad* qb, int cb,
+                                       const float* inBL, const float* inBR, float* outBL, float* outBR, int n) noexcept
+{
+    switch (cb)
+    {
+        case 1: biquadPairN<ca, 1> (qa, inAL, inAR, outAL, outAR, qb, inBL, inBR, outBL, outBR, n); return;
+        case 2: biquadPairN<ca, 2> (qa, inAL, inAR, outAL, outAR, qb, inBL, inBR, outBL, outBR, n); return;
+        case 3: biquadPairN<ca, 3> (qa, inAL, inAR, outAL, outAR, qb, inBL, inBR, outBL, outBR, n); return;
+        default: biquadPairN<ca, 4> (qa, inAL, inAR, outAL, outAR, qb, inBL, inBR, outBL, outBR, n); return;
+    }
+}
+
+// both counts 1…4 (the caller checks)
+void biquadPairAvx2 (Biquad* qa, int ca, const float* inAL, const float* inAR, float* outAL, float* outAR, Biquad* qb, int cb,
+                     const float* inBL, const float* inBR, float* outBL, float* outBR, int n) noexcept
+{
+    switch (ca)
+    {
+        case 1: biquadPairAvx2A<1> (qa, inAL, inAR, outAL, outAR, qb, cb, inBL, inBR, outBL, outBR, n); return;
+        case 2: biquadPairAvx2A<2> (qa, inAL, inAR, outAL, outAR, qb, cb, inBL, inBR, outBL, outBR, n); return;
+        case 3: biquadPairAvx2A<3> (qa, inAL, inAR, outAL, outAR, qb, cb, inBL, inBR, outBL, outBR, n); return;
+        default: biquadPairAvx2A<4> (qa, inAL, inAR, outAL, outAR, qb, cb, inBL, inBR, outBL, outBR, n); return;
+    }
+}
+#endif
+
 // alpha = sin·k: order 0 (12 dB stage) k = 1, order 1 (24 dB, two stages) k = 1/√2
 double crossoverAlpha (int order) noexcept { return order == 1 ? 0.70710678118654746 : 1.0; }
 
@@ -1369,6 +1463,119 @@ struct Fir
         }
     }
 };
+
+// Round 190y3: the static gain read (gain table, linear interpolation) and the mode-A saturation read of Maximus::processBand
+// on 8 / 4 samples at a time (AVX2 gathers): per sample the same IEEE float / double operations in the same order as the
+// scalar loops in processBand, the same table entries read, so the same bits (tests: engine190y3_*). Autogun's Magic Dust
+// stage runs both on every sample of the low and high bands.
+#if LYNX_CPU_DISPATCH
+// g[i] = level → gain: idx = trunc (level·k) clamped at 0; above `size` hiGain / level, else (t[idx] + (t[idx+1] − t[idx])·fr)·pp
+LYNX_TARGET_AVX2 int gainReadAvx2 (float* g, int n, const float* t, int size, float k, float pp, float hiGain) noexcept
+{
+    const __m256 vk = _mm256_set1_ps (k), vpp = _mm256_set1_ps (pp), vhi = _mm256_set1_ps (hiGain);
+    const __m256i vsize = _mm256_set1_epi32 (size), zero = _mm256_setzero_si256(), one = _mm256_set1_epi32 (1);
+    int i = 0;
+    for (; i + 8 <= n; i += 8)
+    {
+        const __m256 lv = _mm256_loadu_ps (g + i);
+        const __m256 idxf = _mm256_mul_ps (lv, vk);
+        __m256i idx = _mm256_max_epi32 (_mm256_cvttps_epi32 (idxf), zero);
+        const __m256i above = _mm256_cmpgt_epi32 (idx, vsize);
+        const __m256i at = _mm256_min_epi32 (idx, vsize); // (lanes above `size` read a valid entry and take hiGain / level)
+        const __m256 t0 = _mm256_i32gather_ps (t, at, 4);
+        const __m256 t1 = _mm256_i32gather_ps (t, _mm256_add_epi32 (at, one), 4);
+        const __m256 fr = _mm256_sub_ps (idxf, _mm256_cvtepi32_ps (idx));
+        const __m256 in = _mm256_mul_ps (_mm256_add_ps (t0, _mm256_mul_ps (_mm256_sub_ps (t1, t0), fr)), vpp);
+        const __m256 hi = _mm256_div_ps (vhi, lv);
+        _mm256_storeu_ps (g + i, _mm256_blendv_ps (in, hi, _mm256_castsi256_ps (above)));
+    }
+    return i;
+}
+
+// x ← sat (x), sat (x) = (v < 0 ? −y : y)·out, v = x·k, a = |v|: a ≥ 65536 (or NaN) y = t[65536], else y = t[i] + (t[i+1] − t[i])·(a − i)
+LYNX_TARGET_AVX2 int satReadAvx2 (float* x, int n, const float* t, double k, double out) noexcept
+{
+    const __m256d vk = _mm256_set1_pd (k), vout = _mm256_set1_pd (out), lim = _mm256_set1_pd (65536.0);
+    const __m256d sign = _mm256_set1_pd (-0.0), zerod = _mm256_setzero_pd();
+    const __m256d tEnd = _mm256_set1_pd ((double) t[65536]);
+    const __m128i one = _mm_set1_epi32 (1);
+    int i = 0;
+    for (; i + 4 <= n; i += 4)
+    {
+        const __m256d v = _mm256_mul_pd (_mm256_cvtps_pd (_mm_loadu_ps (x + i)), vk);
+        const __m256d a = _mm256_andnot_pd (sign, v);
+        const __m256d inside = _mm256_cmp_pd (a, lim, _CMP_LT_OQ); // (false for NaN, as the scalar test)
+        const __m256d aIn = _mm256_and_pd (a, inside); // (outside lanes read entry 0 and take t[65536])
+        const __m128i ix = _mm256_cvttpd_epi32 (aIn);
+        const __m256d t0 = _mm256_cvtps_pd (_mm_i32gather_ps (t, ix, 4));
+        const __m256d t1 = _mm256_cvtps_pd (_mm_i32gather_ps (t, _mm_add_epi32 (ix, one), 4));
+        const __m256d fr = _mm256_sub_pd (aIn, _mm256_cvtepi32_pd (ix));
+        const __m256d y = _mm256_blendv_pd (tEnd, _mm256_add_pd (t0, _mm256_mul_pd (_mm256_sub_pd (t1, t0), fr)), inside);
+        const __m256d neg = _mm256_cmp_pd (v, zerod, _CMP_LT_OQ);
+        const __m256d ys = _mm256_blendv_pd (y, _mm256_xor_pd (y, sign), neg);
+        _mm_storeu_ps (x + i, _mm256_cvtpd_ps (_mm256_mul_pd (ys, vout)));
+    }
+    return i;
+}
+#endif
+
+// the scalar loops (processBand's own), from sample `from` on
+inline void gainReadScalar (float* g, int from, int n, const float* t, int size, float k, float pp, float hiGain) noexcept
+{
+    for (int i = from; i < n; ++i)
+    {
+        const auto lv = g[i];
+        const auto idxf = lv * k;
+        auto idx = (int) idxf; // ippsConvert_32f32s_Sfs, rounding toward zero
+        if (idx < 0)
+            idx = 0;
+        if (idx > size)
+            g[i] = hiGain / lv;
+        else
+        {
+            const auto fr = idxf - (float) idx;
+            g[i] = (t[idx] + (t[idx + 1] - t[idx]) * fr) * pp;
+        }
+    }
+}
+
+inline void satReadScalar (float* x, int from, int n, const float* t, double k, double out) noexcept
+{
+    for (int i = from; i < n; ++i)
+    {
+        const auto v = (double) x[i] * k;
+        const auto a = std::fabs (v);
+        if (! (a < 65536.0)) // (also NaN / inf: never an index outside the table)
+        {
+            x[i] = (float) ((v < 0.0 ? -(double) t[65536] : (double) t[65536]) * out);
+            continue;
+        }
+        auto j = (long long) a;
+        const auto fr = a - (double) j;
+        const auto y = (double) t[j] + ((double) t[j + 1] - (double) t[j]) * fr;
+        x[i] = (float) ((v < 0.0 ? -y : y) * out);
+    }
+}
+
+void gainRead (float* g, int n, const float* t, int size, float k, float pp, float hiGain) noexcept
+{
+    int from = 0;
+#if LYNX_CPU_DISPATCH
+    if (cpu::hasAvx2())
+        from = gainReadAvx2 (g, n, t, size, k, pp, hiGain);
+#endif
+    gainReadScalar (g, from, n, t, size, k, pp, hiGain);
+}
+
+void satRead (float* x, int n, const float* t, double k, double out) noexcept
+{
+    int from = 0;
+#if LYNX_CPU_DISPATCH
+    if (cpu::hasAvx2())
+        from = satReadAvx2 (x, n, t, k, out);
+#endif
+    satReadScalar (x, from, n, t, k, out);
+}
 } // namespace
 
 class Maximus
@@ -1585,12 +1792,36 @@ public:
                 p = std::max ({ p, std::fabs (a[i]), std::fabs (b[i]) });
             return p;
         };
+#if LYNX_CPU_DISPATCH
+        // round 190y3: the crossover's five cascades as two paired runs (biquadPairAvx2: low band + the mid band's in-place
+        // stages, then the mid band's rest + the high band), the same samples and states; the low band lands in the sum
+        // buffer (its copy there below is then not needed), the high band in place over the split signal, which nothing
+        // reads after it
+        const auto inPlace1 = std::clamp (inPlaceStages, 0, (int) stages[1].size());
+        const auto rest1 = (int) stages[1].size() - inPlace1;
+        const bool paired = ! firOn && first == 0 && cpu::hasAvx2() && inPlace1 >= 1 && inPlace1 <= 4 && rest1 >= 1 && rest1 <= 4
+                            && ! stages[0].empty() && stages[0].size() <= 4 && ! stages[2].empty() && stages[2].size() <= 4;
+        if (paired)
+        {
+            biquadPairAvx2 (stages[0].data(), (int) stages[0].size(), XL, XR, sl.data(), sr.data(), stages[1].data(), inPlace1, XL, XR, XL, XR, nb);
+            biquadPairAvx2 (stages[1].data() + inPlace1, rest1, XL, XR, bl.data(), br.data(), stages[2].data(), (int) stages[2].size(), XL, XR, XL, XR, nb);
+        }
+#else
+        constexpr bool paired = false;
+#endif
         for (int b = 0; b < 3; ++b)
         {
             auto& st = stages[(std::size_t) b];
             float* yl = bl.data();
             float* yr = br.data();
-            if (st.empty())
+            if (paired)
+            {
+                if (b == 0)
+                    yl = sl.data(), yr = sr.data();
+                else if (b == 2)
+                    yl = XL, yr = XR;
+            }
+            else if (st.empty())
                 std::copy (XL, XL + nb, yl), std::copy (XR, XR + nb, yr);
             else if (firOn) // the legacy linear-phase split: every band from the input (FUN_0083bce0)
                 fir[(std::size_t) b].process (XL, XR, yl, yr, nb);
@@ -1623,7 +1854,11 @@ public:
                     haveSum = true;
                 }
                 else if (! haveSum)
-                    std::copy (yl, yl + nb, sl.data()), std::copy (yr, yr + nb, sr.data()), haveSum = true;
+                {
+                    if (yl != sl.data()) // (paired: the low band is in the sum buffer already)
+                        std::copy (yl, yl + nb, sl.data()), std::copy (yr, yr + nb, sr.data());
+                    haveSum = true;
+                }
                 else
                     for (int i = 0; i < nb; ++i)
                         sl[(std::size_t) i] = sl[(std::size_t) i] + yl[i], sr[(std::size_t) i] = sr[(std::size_t) i] + yr[i];
@@ -1647,6 +1882,7 @@ public:
             meterPeaks[7] = std::max (meterPeaks[7], peakOf (L, R, n));
     }
 
+    bool resting() const noexcept { return counter == -1073741823; } // (silent input: process() returns at once)
     bool metering = false;                 // (round 190oa, DP-27: MaximusProcessor::setMetering)
     std::array<float, 8> meterPeaks {};    // band b: [2b] into, [2b + 1] out of its compressor; 3 = master
 
@@ -1692,21 +1928,7 @@ private:
             const auto pp = S.pre * S.post;
             const auto hiGain = f32 (S.end * (double) S.post);
             const auto* t = S.gain.data();
-            for (int i = 0; i < n; ++i)
-            {
-                const auto lv = g[i];
-                const auto idxf = lv * k;
-                auto idx = (int) idxf; // ippsConvert_32f32s_Sfs, rounding toward zero
-                if (idx < 0)
-                    idx = 0;
-                if (idx > S.size)
-                    g[i] = hiGain / lv;
-                else
-                {
-                    const auto fr = idxf - (float) idx;
-                    g[i] = (t[idx] + (t[idx + 1] - t[idx]) * fr) * pp;
-                }
-            }
+            gainRead (g, n, t, S.size, k, pp, hiGain);
             smootherChain (B.att.data(), (int) B.att.size(), g, n, doubleSmoothers);
         }
         B.delay.run (xl, xr, n);
@@ -1723,19 +1945,8 @@ private:
         {
             // FUN_0062a240 (x87, truncating control word): odd table read with linear interpolation
             const auto k = (double) S.satIn * 65536.0;
-            const auto* t = S.sat.data();
-            auto sat = [&] (float x) {
-                const auto v = (double) x * k;
-                const auto a = std::fabs (v);
-                if (! (a < 65536.0)) // (also NaN / inf: never an index outside the table)
-                    return (float) ((v < 0.0 ? -(double) t[65536] : (double) t[65536]) * (double) S.satOut);
-                auto i = (long long) a;
-                const auto fr = a - (double) i;
-                const auto y = (double) t[i] + ((double) t[i + 1] - (double) t[i]) * fr;
-                return (float) ((v < 0.0 ? -y : y) * (double) S.satOut);
-            };
-            for (int i = 0; i < n; ++i)
-                xl[i] = sat (xl[i]), xr[i] = sat (xr[i]);
+            satRead (xl, n, S.sat.data(), k, (double) S.satOut);
+            satRead (xr, n, S.sat.data(), k, (double) S.satOut);
         }
         else if (S.satB != 0 && B.mode < 2)
             for (int i = 0; i < n; ++i)
@@ -2873,6 +3084,7 @@ void MaximusProcessor::reset() noexcept
     latency.store (engine != nullptr ? engine->latency() : 0, std::memory_order_relaxed);
 }
 
+bool MaximusProcessor::resting() const noexcept { return engine == nullptr || engine->resting(); }
 int MaximusProcessor::latencySamples() const noexcept { return latency.load (std::memory_order_relaxed); }
 
 float MaximusProcessor::bandPeak (int band, bool out) const noexcept
@@ -2997,5 +3209,102 @@ bool kernelsMatchReference (std::uint32_t seed) noexcept
             return false;
     }
     return true;
+}
+
+bool kernels190y3MatchReference (std::uint32_t seed) noexcept
+{
+#if LYNX_CPU_DISPATCH
+    if (! cpu::hasAvx2())
+        return true;
+    auto rnd = [&seed] { seed = seed * 1664525u + 1013904223u; return (double) (seed >> 8) / 16777216.0; };
+    auto same = [] (const void* a, const void* b, std::size_t bytes) { return std::memcmp (a, b, bytes) == 0; };
+    constexpr int maxN = 300;
+    const float qnan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+    // paired cascades vs biquadChain on each: A from X to its own buffer, B from X in place (the crossover's first run) or
+    // to its own buffer (the second run)
+    for (int ca = 1; ca <= 4; ++ca)
+        for (int cb = 1; cb <= 4; ++cb)
+            for (const int n : { 1, 37, 128, maxN })
+                for (const bool inPlace : { false, true })
+                {
+                    Biquad a[4], b[4], a2[4], b2[4];
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        a[k].design (k % 3 == 0 ? 1 : k % 3 == 1 ? 4 : 5, 0.05 + 2.5 * rnd(), 0.5 + rnd());
+                        b[k].design (k % 3 == 2 ? 1 : k % 3 == 0 ? 4 : 5, 0.05 + 2.5 * rnd(), 0.5 + rnd());
+                        for (auto* q : { &a[k], &b[k] })
+                            for (auto& v : q->s)
+                                v = rnd() < 0.2 ? 1.0e-9 * rnd() : rnd() - 0.5;
+                        a2[k] = a[k], b2[k] = b[k];
+                    }
+                    float xl[maxN], xr[maxN], yl[maxN], yr[maxN], al[maxN], ar[maxN], bl[maxN], br[maxN], cl[maxN], cr[maxN], dl[maxN], dr[maxN];
+                    for (int i = 0; i < n; ++i)
+                    {
+                        xl[i] = i % 89 == 0 ? 0.0f : (float) (rnd() - 0.5) * (i % 7 == 0 ? 1.0e-7f : 1.0f);
+                        xr[i] = i % 61 == 0 ? -0.0f : (float) (rnd() - 0.5);
+                    }
+                    std::copy (xl, xl + n, yl), std::copy (xr, xr + n, yr);
+                    biquadChain (a, ca, xl, xr, al, ar, n);
+                    biquadChain (b, cb, xl, xr, inPlace ? xl : bl, inPlace ? xr : br, n);
+                    biquadPairAvx2 (a2, ca, yl, yr, cl, cr, b2, cb, yl, yr, inPlace ? yl : dl, inPlace ? yr : dr, n);
+                    const auto bytes = sizeof (float) * (std::size_t) n;
+                    if (! same (al, cl, bytes) || ! same (ar, cr, bytes))
+                        return false;
+                    if (! same (inPlace ? xl : bl, inPlace ? yl : dl, bytes) || ! same (inPlace ? xr : br, inPlace ? yr : dr, bytes))
+                        return false;
+                    for (int k = 0; k < 4; ++k)
+                        if (! same (a[k].s.data(), a2[k].s.data(), sizeof (a[k].s)) || ! same (b[k].s.data(), b2[k].s.data(), sizeof (b[k].s)))
+                            return false;
+                }
+    // gain-table read: levels in and around the table, 0, negative, huge, NaN, infinite; the entries above `size`
+    {
+        const int size = 1000 + (int) (rnd() * 3000.0);
+        std::vector<float> t ((std::size_t) size + 2);
+        for (auto& v : t)
+            v = (float) (rnd() * 2.0);
+        const auto k = (float) (rnd() * 8192.0 + 100.0), pp = (float) (0.5 + rnd()), hi = (float) (rnd() * 0.5);
+        for (const int n : { 1, 7, 8, 9, 37, 128, maxN })
+        {
+            float g[maxN], h[maxN];
+            for (int i = 0; i < n; ++i)
+            {
+                const auto r = rnd();
+                g[i] = i % 23 == 0 ? 0.0f : i % 29 == 0 ? -(float) rnd() : i % 31 == 0 ? qnan : i % 37 == 0 ? inf : i % 41 == 0 ? 3.0e9f
+                     : i % 43 == 0 ? (float) size / k : (float) (r * 1.3 * (double) size / (double) k);
+                h[i] = g[i];
+            }
+            gainRead (g, n, t.data(), size, k, pp, hi);
+            gainReadScalar (h, 0, n, t.data(), size, k, pp, hi);
+            if (! same (g, h, sizeof (float) * (std::size_t) n))
+                return false;
+        }
+    }
+    // saturation read: inside, at and past the table's end, both signs, ±0, NaN, infinite
+    {
+        std::vector<float> t (65538);
+        for (std::size_t i = 0; i < t.size(); ++i)
+            t[i] = (float) std::tanh ((double) i / 30000.0) + (float) (rnd() * 1.0e-6);
+        const auto k = (0.5 + rnd()) * 65536.0, out = 0.5 + rnd();
+        for (const int n : { 1, 3, 4, 5, 37, 128, maxN })
+        {
+            float x[maxN], y[maxN];
+            for (int i = 0; i < n; ++i)
+            {
+                const auto r = rnd() * 2.4 - 1.2;
+                x[i] = i % 17 == 0 ? 0.0f : i % 19 == 0 ? -0.0f : i % 23 == 0 ? qnan : i % 29 == 0 ? -inf : i % 31 == 0 ? (float) (1.0 / ((0.5 + rnd()) * 1.0)) * 1.0e6f
+                     : (float) r;
+                y[i] = x[i];
+            }
+            satRead (x, n, t.data(), k, out);
+            satReadScalar (y, 0, n, t.data(), k, out);
+            if (! same (x, y, sizeof (float) * (std::size_t) n))
+                return false;
+        }
+    }
+    return true;
+#else
+    (void) seed;
+    return true;
+#endif
 }
 } // namespace lynx::hlfx

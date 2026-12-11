@@ -18298,3 +18298,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190xoTests.inc" // round 190xo (0.1.35 batch B4 part 1): Braid's LFO 1 transformers, Tetra's Sync loop, Echoform's glide
 #include "Engine190xsTests.inc" // round 190xs (0.1.35 batch B4 part 2): Harmor / Transistor Bass live edits, Echoform Hybrid / Tape glide
 #include "Engine190xxTests.inc" // round 190xx (0.1.35 batch B4 part 3): a clip sliced while it plays, the Ogun bank data, the song end in renders
+#include "Engine190y3Tests.inc" // round 190y3 (0.1.35 engine parity part 4): Autogun's Magic Dust stage on AVX2 kernels, the same samples
