@@ -354,6 +354,9 @@ bool glueToCrest (const Element& device, EffectSlot& slot, Notes& notes, SideInp
     p[autoRelease] = releaseIndex >= 6 ? 1.0f : 0.0f;
     p[release] = releaseValue (releaseIndex >= 6 ? 600.0 : glueReleaseMs (releaseIndex));
     p[range] = linValue (glueRangeDb (manual (device, "Range", 70.0)), 0.0, 60.0);
+    // round 190y3 (live-rows §8): Range >= 50 (Crest's Range at its top) has no limit, as in Live (78.6 dB of reduction
+    // measured on 190cz z3 where Crest stopped at 60); on for every Glue, so an automated Range crossing 50 opens too
+    p[rangeOpen] = 1.0f;
     p[knee] = linValue (glue.kneeDb, 0.0, 72.0);
     p[output] = linValue (manual (device, "Makeup", 0.0), -36.0, 36.0); // [DATA: 0 … 20 dB]
     p[autoGain] = 0.0f;

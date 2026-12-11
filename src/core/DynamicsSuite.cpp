@@ -190,6 +190,10 @@ double ratioOf (float v) noexcept { return v >= 1.0f ? 1.0e9 : ratioLaw (v); }
 float ratioValue (double r) noexcept { return ratioLawValue (r); }
 double kneeDb (float v) noexcept { return lin (v, 0.0, 72.0); }
 double rangeDb (float v) noexcept { return lin (v, 0.0, 60.0); }
+double rangeLimitDb (const EffectParams& p) noexcept
+{
+    return p[rangeOpen] >= 0.5f && p[range] >= 1.0f ? 120.0 : rangeDb (p[range]);
+}
 double attackMs (float v) noexcept { return logMap (v, 0.005, 250.0); }
 float attackValue (double ms) noexcept { return logValue (std::clamp (ms, 0.005, 250.0), 0.005, 250.0); }
 double releaseMs (float v) noexcept { return logMap (v, 10.0, 2500.0); }
@@ -829,7 +833,7 @@ double staticGainDb (const EffectParams& p, double inputDb)
         inputDb -= std::min (3.9, 4.0 * std::pow (rho, 0.55));
         // round 190al: the curve of a 1 kHz tone, as the reference was measured: the mid band's law, plus the little
         // of the tone that the 2.5 kHz split sends to the high band (2.5 %, lifted there by the upward part)
-        const auto rng = std::max (0.01, rangeDb (p[range]));
+        const auto rng = std::max (0.01, rangeLimitDb (p));
         const auto band = [&] (int b, double amplitude) {
             const auto law = twoWayLaw (thresholdDb (p[threshold]), ratioOf (p[ratio]), kneeDb (p[knee]), att, b);
             const auto g = std::clamp (twoWayGain (law, inputDb + 20.0 * std::log10 (amplitude)), -rng, std::min (rng, upwardCapDb));
@@ -840,7 +844,7 @@ double staticGainDb (const EffectParams& p, double inputDb)
     if (def.curve == Curve::fet)
         return fetSteadyDb (p, inputDb);
     return curveGain (def, inputDb, thresholdDb (p[threshold]), ratioOf (p[ratio]), kneeDb (p[knee]),
-                      std::max (0.01, rangeDb (p[range])), att);
+                      std::max (0.01, rangeLimitDb (p)), att);
 }
 
 float fetLawValue (int voice) noexcept { return (float) (std::clamp (voice, 0, fetVoices - 1) + 1) / 16.0f; }
@@ -856,7 +860,7 @@ double fetSteadyDb (const EffectParams& p, double peakDb) noexcept
         return 0.0;
     const auto& f = fetVoiceFits[v];
     const auto t1 = thresholdDb (p[threshold]), w1 = std::max (0.1, kneeDb (p[knee])), s1 = std::max (0.0, std::min (ratioOf (p[ratio]), 1.0e4) - 1.0);
-    const auto rng = std::max (0.01, rangeDb (p[range]));
+    const auto rng = std::max (0.01, rangeLimitDb (p));
     double lo = -rng, hi = 0.0;
     for (int i = 0; i < 60; ++i)
     {
@@ -1481,7 +1485,7 @@ bool revisionStaticDb (const EffectParams& p, double inputDb, double& gainDb) no
         return false;
     const auto st = styleOf (p);
     const auto thr = thresholdDb (p[threshold]), rat = ratioOf (p[ratio]), kn = kneeDb (p[knee]);
-    const auto rng = std::max (0.01, rangeDb (p[range]));
+    const auto rng = std::max (0.01, rangeLimitDb (p));
     const auto d = inputDb - thr;
     if ((st == Style::clean || st == Style::opto) && ! on (p[autoRelease]))
     {
@@ -1882,7 +1886,7 @@ private:
         c.thr = on (p[autoThreshold]) ? autoThresholdDb (thresholdDb (p[threshold]), programDb) : thresholdDb (p[threshold]);
         c.rat = ratioOf (p[ratio]);
         c.kn = kneeDb (p[knee]);
-        c.rng = std::max (0.01, rangeDb (p[range]));
+        c.rng = std::max (0.01, rangeLimitDb (p));
         // round tp172b [EXEC] (Pro-C 3 trial, equal-RMS sine / noise stairs and −40 → −6 → −40 dBFS steps): Clean's, Allround's and
         // Opto's detector never follows faster than τ = 1 ms (noise at the fastest attack read only ~1.5 dB over a sine of the same RMS,
         // not ~4.5), and the release shortens as the attack lengthens — 50 % release 63 / 84 / 66 ms at attack 0.1 / 10 /
@@ -2658,7 +2662,7 @@ private:
         float makeup = 1.0f;
         if (on (p[autoGain]) && defOf (p).curve != Curve::upward)
         {
-            const auto rng = std::max (0.01, rangeDb (p[range]));
+            const auto rng = std::max (0.01, rangeLimitDb (p));
             // round tp172b [EXEC] (1 kHz stairs through the reference, 32 settings): its auto gain makes up ~0.36 of the
             // plain downward curve's reduction at 0 dBFS (threshold, ratio, knee, range), the same for every downward
             // style, scaled down by a slow attack: 1 / (1 + (attack / 12 ms)^1.1) (+5.1 dB at 0.005 ms, +2.8 at 10 ms,

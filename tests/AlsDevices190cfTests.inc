@@ -458,16 +458,26 @@ TEST (als190cf_filter_saturation_eq_chorus_pan_redux)
     }
     // the curve table (190cz fit, ana/satfit.py): 0 Analog Clip, 1 Soft Sine, 2 Bass Shaper, 3 Medium Curve, 4 Hard Curve,
     // 5 Sinoid Fold, 6 Digital Clip, 7 Waveshaper → the Ember curve and drive offset that fit Live's curve best
-    const char* const curveNotes[8] { "Analog Clip as Ember's transistor", "Soft Sine as Ember's transistor", "Bass Shaper as Ember's tape", "Medium Curve as Ember's transistor",
-                                      "Hard Curve as Ember's tape", "Sinoid Fold as Ember's Wavefold character", "Digital Clip as Ember's transistor", "Waveshaper as Ember's tape" };
-    const double offsets[8] { 0.5, 4.0, -1.5, 7.5, 17.0, -6.5, 0.0, 2.0 };
+    // round 190y3: Soft Sine, Medium Curve, Sinoid Fold and Digital Clip run Live's own curve (Ember's hidden liveCurve,
+    // no note, no offset)
+    const char* const curveNotes[8] { "Analog Clip as Ember's transistor", nullptr, "Bass Shaper as Ember's tape", nullptr,
+                                      "Hard Curve as Ember's tape", nullptr, nullptr, "Waveshaper as Ember's tape" };
+    const double offsets[8] { 0.5, 0.0, -1.5, 0.0, 17.0, 0.0, 0.0, 2.0 };
+    const int liveCurves[8] { 0, 1, 0, 3, 0, 2, 4, 0 };
     for (int type = 0; type < 8; ++type)
     {
         const auto t = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", 12.0) + par ("Type", type) + par ("PostDrive", 0.0) + par ("DryWet", 1.0) + "</Saturator>");
-        CHECK (t && als190cf::hasNote (t->notes.approximated, curveNotes[type]));
+        CHECK (t && (curveNotes[type] != nullptr ? als190cf::hasNote (t->notes.approximated, curveNotes[type]) : ! als190cf::hasNote (t->notes.approximated, "curve ")));
         CHECK (t && near (mixsuite::ember::driveDb (t->slot.params[mixsuite::ember::drive]), 12.0 + offsets[type], 1.0e-4));
-        CHECK (t && (type == 5) == (mixsuite::ember::characterIndex (t->slot.params[(std::size_t) mixsuite::ember::characterParam (0)]) == 26));
+        CHECK (t && mixsuite::ember::characterIndex (t->slot.params[(std::size_t) mixsuite::ember::characterParam (0)]) == 0);
+        CHECK (t && mixsuite::ember::liveCurveIndex (t->slot.params[(std::size_t) mixsuite::ember::liveCurve]) == liveCurves[type]);
     }
+    // the curves themselves (live190cz sat-curves.csv, drive 0): Soft Sine 0.707 at 0.5 and 1 above 1; Sinoid Fold
+    // folds (x 3.98 · 0.5 → 0.015); Medium Curve 0.917 at 0.5; Digital Clip 1 above 1
+    CHECK (near (mixsuite::ember::liveCurveShape (1, 0.5f), 0.70711, 1.0e-4) && mixsuite::ember::liveCurveShape (1, 1.7f) == 1.0f);
+    CHECK (near (mixsuite::ember::liveCurveShape (2, 3.98107f * 0.5f), 0.015, 2.0e-3) && near (mixsuite::ember::liveCurveShape (2, -3.98107f * 0.75f), 1.0, 2.0e-3));
+    CHECK (near (mixsuite::ember::liveCurveShape (3, 0.5f), 0.91667, 1.0e-4) && mixsuite::ember::liveCurveShape (3, -0.8f) == -1.0f);
+    CHECK (mixsuite::ember::liveCurveShape (4, 0.25f) == 0.25f && mixsuite::ember::liveCurveShape (4, -2.0f) == -1.0f);
     const auto quiet = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", -6.0) + par ("Type", 0) + par ("PostDrive", 0.0) + par ("DryWet", 1.0) + "</Saturator>");
     CHECK (quiet && quiet->slot.params[mixsuite::ember::drive] == 0.0f && near (mixsuite::ember::inputDb (quiet->slot.params[mixsuite::ember::inputGain]), -5.5, 1.0e-4));
 
@@ -897,9 +907,12 @@ TEST (als190da_laws_match_the_live_190cz_renders)
         double drive, live100, live1k, tolerance;
     };
     // (the fitted curves are within 0.1 … 1.4 dB of these levels; before round 190da up to 11 dB off)
-    const Sat sats[] = { { 0, 0, -3.46, -15.05, 0.8 }, { 0, 12, -0.55, -3.48, 0.8 }, { 1, 0, -1.86, -11.30, 0.8 }, { 1, 12, -0.36, -1.87, 0.8 },
-                         { 2, 0, -6.36, -15.93, 0.8 }, { 2, 12, -1.31, -6.38, 0.8 }, { 3, 0, -1.14, -9.03, 1.5 }, { 3, 12, -0.25, -1.15, 1.5 },
-                         { 4, 0, -0.78, -3.62, 0.8 }, { 4, 12, 0.13, -0.79, 0.8 }, { 6, 0, -3.01, -15.05, 1.1 }, { 6, 12, -0.49, -3.05, 1.1 } };
+    // (round 190y3: Soft Sine, Medium Curve, Sinoid Fold and Digital Clip run Live's own curves: within 0.3 dB; Sinoid
+    // Fold's levels are its identified law's, sin (π·g·x/2))
+    const Sat sats[] = { { 0, 0, -3.46, -15.05, 0.8 }, { 0, 12, -0.55, -3.48, 0.8 }, { 1, 0, -1.86, -11.30, 0.3 }, { 1, 12, -0.36, -1.87, 0.3 },
+                         { 2, 0, -6.36, -15.93, 0.8 }, { 2, 12, -1.31, -6.38, 0.8 }, { 3, 0, -1.14, -9.03, 0.3 }, { 3, 12, -0.25, -1.15, 0.3 },
+                         { 4, 0, -0.78, -3.62, 0.8 }, { 4, 12, 0.13, -0.79, 0.8 }, { 5, 0, -1.86, -11.30, 0.3 }, { 5, 12, -3.71, -1.87, 0.3 },
+                         { 6, 0, -3.01, -15.05, 0.3 }, { 6, 12, -0.49, -3.05, 0.3 } };
     for (const auto& s : sats)
     {
         const auto t = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", s.drive) + par ("Type", s.type) + par ("PostDrive", 0.0) +

@@ -3303,6 +3303,27 @@ double saturnPostGain (int s, double d) noexcept
 static_assert (lawRate < maxEffectParams, "Ember's hidden parameters must fit the slot");
 bool saturnLaw (const EffectParams& p) noexcept { return on (p[revision]); }
 bool saturnRaw (const EffectParams& p) noexcept { return on (p[lawRate]); }
+int liveCurveIndex (float v) noexcept { return std::clamp ((int) std::lround (v * 8.0f), 0, liveCurves); }
+float liveCurveValue (int k) noexcept { return (float) std::clamp (k, 0, liveCurves) / 8.0f; }
+float liveCurveShape (int k, float x) noexcept
+{
+    constexpr float halfPi = 1.57079632679489662f;
+    const auto a = std::abs (x);
+    switch (k)
+    {
+        case 1: return a >= 1.0f ? std::copysign (1.0f, x) : std::sin (halfPi * x); // Soft Sine
+        case 2: return std::sin (halfPi * x);                                         // Sinoid Fold
+        case 3:                                                                       // Medium Curve
+        {
+            if (a < 1.0f / 3.0f) return 2.0f * x;
+            if (a >= 2.0f / 3.0f) return std::copysign (1.0f, x);
+            const auto u = 2.0f - 3.0f * a;
+            return std::copysign ((3.0f - u * u) / 3.0f, x);
+        }
+        case 4: return std::clamp (x, -1.0f, 1.0f);                                   // Digital Clip
+        default: return x;
+    }
+}
 bool lawCharacter (int k) noexcept
 {
     // the styles whose law scored up on the refcap030 lab files and net up on the whole bank (docs/PARITY.md "Round
@@ -4094,7 +4115,15 @@ private:
         ex.configure (p, 0, sr, factor, chr.sat ? 1 + saturnStyles[chr.satStyle].amp : 0);
         const bool powered = on (p[bandExtra (0, 0)]);
         const bool muted = bandState (p[bandExtra (0, 1)]) == BandState::mute;
-        if (chr.sat && saturnRaw (p)) // round 190kw: the reference's High Quality off — the curve at the base rate
+        const auto liveK = chr.k == 0 && vk == 0 && ! mtape && ! chr.sat ? liveCurveIndex (p[liveCurve]) : 0;
+        if (liveK > 0)
+        {
+            // round 190y3: one of Live's Saturator curves (the hidden liveCurve; the Live translator's)
+            auto curve = [liveK] (float x) noexcept { return liveCurveShape (liveK, x); };
+            os[0].process (wl.data(), n, curve);
+            os[1].process (wr.data(), n, curve);
+        }
+        else if (chr.sat && saturnRaw (p)) // round 190kw: the reference's High Quality off — the curve at the base rate
             shapeRaw (ex, chr, rawDelay[0], wl.data(), wr.data(), n);
         else if (chr.k > 0)
         {

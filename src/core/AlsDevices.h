@@ -311,6 +311,7 @@ struct SaturatorFit
     const char* name;
     int style, character;
     double driveDb, outputDb;
+    int liveCurve = 0; // round 190y3: Ember's hidden liveCurve (1 … 4: Live's own memoryless curve; 0 = the fit above)
 };
 const SaturatorFit& saturatorFit (int type) noexcept;
 bool overdriveToDistortion (const xml::Element& device, Translated& out);

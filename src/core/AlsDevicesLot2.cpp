@@ -575,12 +575,12 @@ const SaturatorFit& saturatorFit (int type) noexcept
     // residual errors in /mnt/e/lynx-work/als190cf/HANDOFF.md § Round 190da]
     static constexpr SaturatorFit fits[8] {
         { "Analog Clip", 2, 0, 0.5, 0.2 },   // transistor
-        { "Soft Sine", 2, 0, 4.0, 0.2 },     // transistor
+        { "Soft Sine", 2, 0, 0.0, 0.0, 1 },  // round 190y3: Live's own curve (Ember's hidden liveCurve); before: transistor +4 / +0.2
         { "Bass Shaper", 1, 0, -1.5, 0.1 },  // tape
-        { "Medium Curve", 2, 0, 7.5, 0.1 },  // transistor
+        { "Medium Curve", 2, 0, 0.0, 0.0, 3 }, // round 190y3: Live's own curve; before: transistor +7.5 / +0.1
         { "Hard Curve", 1, 0, 17.0, 0.2 },   // tape
-        { "Sinoid Fold", 0, 26, -6.5, 9.9 }, // the Wavefold character
-        { "Digital Clip", 2, 0, 0.0, 0.0 },  // transistor, as before (no fit beat it in every number)
+        { "Sinoid Fold", 2, 0, 0.0, 0.0, 2 }, // round 190y3: Live's own curve; before: the Wavefold character −6.5 / +9.9
+        { "Digital Clip", 2, 0, 0.0, 0.0, 4 }, // round 190y3: Live's own curve; before: transistor
         { "Waveshaper", 1, 0, 2.0, -2.0 },   // tape
     };
     return fits[std::clamp (type, 0, 7)];
@@ -605,8 +605,13 @@ bool saturatorToEmber (const Element& device, Translated& out)
     p[(std::size_t) mixsuite::ember::law] = 0.0f;
     if (fit.character > 0)
         p[(std::size_t) characterParam (0)] = (float) fit.character / (float) characters;
-    out.notes.approximated.push_back (std::string ("curve ") + fit.name + " as Ember's "
-                                      + (fit.character > 0 ? std::string (characterName (fit.character)) + " character" : std::string (styleNames[fit.style])));
+    // round 190y3 (live-rows §6): the memoryless curves identified exactly on Live's renders run as they are (Ember's
+    // hidden liveCurve); not a translation note then (Live's HQ off / Ember's oversampling stays the only difference)
+    if (fit.liveCurve > 0)
+        p[(std::size_t) liveCurve] = liveCurveValue (fit.liveCurve);
+    else
+        out.notes.approximated.push_back (std::string ("curve ") + fit.name + " as Ember's "
+                                          + (fit.character > 0 ? std::string (characterName (fit.character)) + " character" : std::string (styleNames[fit.style])));
     // Drive [DATA −36 … 36 dB; MEASURED 190cz: a gain in dB before the curve] + the type's offset → Ember's drive (0 …
     // 36 dB); what is under 0 dB is its input gain
     const auto driveDb = manual (device, "PreDrive", 0.0) + fit.driveDb;
