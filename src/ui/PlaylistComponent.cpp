@@ -18010,13 +18010,23 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         if (nudgeWithWheel (e.getPosition(), wheel.deltaY))
             return;
 
-    // round 190y1 (pro audit C35, LYNX extra): Alt+Shift+wheel over an audio clip zooms the waveforms vertically (FL's
-    // Shift+Alt+wheel nudge below keeps the selected clips: in the Pattern layout this needs an empty selection)
+    // round 190y1 (pro audit C35, LYNX extra): Alt+Shift+wheel over an audio clip zooms the waveforms vertically, in the
+    // Simple and Clip-launch layouts (round 190y5: the Pattern layout keeps FL's gesture, below)
     if (shift && alt && ! ctrl && wheel.deltaY != 0.0f && waveZoomWheelAt (e.getPosition()))
     {
         setWaveZoom (waveZoom * (float) gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth));
         return;
     }
+
+    // round 190y5 (FL-exact, checked live in FL 2026 with the default settings: raw/s04c, s05c, s11c of the round): with
+    // nothing selected, Shift+Alt+wheel over a Playlist clip changes nothing in FL - no content shift and no move, for
+    // pattern, audio and automation clips alike, full-length or shortened (FL only adds an empty "Playlist shift clip"
+    // step to its History each notch) - and the wheel does nothing else there. The Pattern layout takes the wheel the same
+    // way; the waveform zoom above keeps the gesture in the Simple and Clip-launch layouts (Playlist › View › "Waveform
+    // zoom (LYNX)" in this one)
+    if (shift && alt && ! ctrl && wheel.deltaY != 0.0f && selection.empty() && layoutstyle::current() == layoutstyle::Style::pattern
+        && gridArea().contains (e.getPosition()))
+        return;
 
     if (shift && alt) // nudge the selected clips by the grid
     {
@@ -18602,7 +18612,9 @@ juce::Rectangle<int> PlaylistComponent::wideMeterWell (int track) const
 
 bool PlaylistComponent::waveZoomWheelAt (juce::Point<int> p) const
 {
-    if (p.x < headerWidth || (layoutstyle::current() == layoutstyle::Style::pattern && ! selection.empty()))
+    // (round 190y5: not in the Pattern layout, which keeps FL's Shift+Alt+wheel; there the zoom is in Playlist › View ›
+    // "Waveform zoom (LYNX)")
+    if (p.x < headerWidth || layoutstyle::current() == layoutstyle::Style::pattern)
         return false;
     bool right = false, left = false;
     const auto hit = clipAt (p.x, p.y, right, left);
@@ -18619,8 +18631,9 @@ void PlaylistComponent::setWaveZoom (float zoom, bool showHint)
     const auto changed = zoom != waveZoom;
     waveZoom = zoom;
     if (showHint)
-        ui::postHint ({ tr ("Waveform zoom"), tr ("{0} % (Alt+Shift+wheel over an audio clip)",
-                                                  { juce::String (juce::roundToInt (zoom * 100.0f)) }) },
+        ui::postHint ({ tr ("Waveform zoom"), layoutstyle::current() == layoutstyle::Style::pattern // (round 190y5: no wheel gesture there)
+                                                  ? juce::String (juce::roundToInt (zoom * 100.0f)) + " %"
+                                                  : tr ("{0} % (Alt+Shift+wheel over an audio clip)", { juce::String (juce::roundToInt (zoom * 100.0f)) }) },
                       1500);
     if (changed)
         repaint();

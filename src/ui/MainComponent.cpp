@@ -6684,7 +6684,9 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 // round 190y1 (pro audit C35, LYNX extra): the waveforms' vertical zoom (also Alt+Shift+wheel over an audio clip)
                 {
                     juce::PopupMenu waves;
-                    waves.addItem (tr ("Zoom in") + "\tAlt+Shift+" + tr ("wheel"), PlaylistComponent::waveZoom < PlaylistComponent::waveZoomMax, false,
+                    // (round 190y5: the wheel gesture is not in the Pattern layout, which keeps FL's Shift+Alt+wheel)
+                    const auto wheelZoom = layoutstyle::current() != layoutstyle::Style::pattern;
+                    waves.addItem (tr ("Zoom in") + (wheelZoom ? "\tAlt+Shift+" + tr ("wheel") : juce::String()), PlaylistComponent::waveZoom < PlaylistComponent::waveZoomMax, false,
                                    [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom * 1.5f); });
                     waves.addItem (tr ("Zoom out"), PlaylistComponent::waveZoom > 1.0f, false, [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom / 1.5f); });
                     waves.addItem (tr ("Reset (100 %)"), PlaylistComponent::waveZoom != 1.0f, false, [this] { playlist.setWaveZoom (1.0f); });

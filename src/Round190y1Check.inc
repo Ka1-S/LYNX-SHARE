@@ -9,7 +9,9 @@
     //  2. the phase panel beside the Master: off by default (nothing read); on, it sits right of the Master (and of the
     //     loudness panel); mono reads +1.00, out of phase -1.00 in red, two unrelated sides about 0; the goniometer view
     //     and its button; the hint; the paint time of the panel; shots;
-    //  3. the waveform zoom: Alt+Shift+wheel over an audio clip zooms (the factor in the hint bar), not over an empty
+    //  3. round 190y5: in the Pattern layout with nothing selected Shift+Alt+wheel over a clip changes nothing (FL 2026's);
+    //     the waveform zoom: Alt+Shift+wheel over an audio clip zooms (the Simple / Clip-launch layouts since round 190y5)
+    //     (the factor in the hint bar), not over an empty
     //     spot; in the Pattern layout a selection keeps FL's Shift+Alt+wheel nudge (the clips move, the zoom stays); the
     //     menu's Reset; shots at 100 % and 400 %;
     //  4. the Simple layout's loudness panel: on by default there while the Pattern layout's switch stays off; a layout
@@ -292,6 +294,40 @@
             const auto centre = box.getCentre().translated (0, box.getHeight() / 4);
             playlist.selectForSnapshot ({});
             PlaylistComponent::waveZoom = 1.0f;
+            // round 190y5 (FL-exact, checked live in FL 2026): in the Pattern layout, with nothing selected, Shift+Alt+wheel
+            // over a clip changes nothing (no content shift, no move, no waveform zoom), whatever Edit › "Nudge clips with
+            // mouse wheel" says, and leaves nothing to undo
+            {
+                const auto clipNow = [&eng] {
+                    for (const auto& c : eng.getSong().playlist)
+                        if (c.uid == 0x1901)
+                            return c;
+                    return Clip {};
+                };
+                const auto before = clipNow();
+                auto& nudging = EditorGlobals::get().wheelNudging;
+                const auto nudgingBefore = nudging;
+                for (const bool option : { true, false })
+                {
+                    nudging = option;
+                    const auto undoBefore = eng.canUndo();
+                    wheelAt (centre, 0.25f);
+                    wheelAt (centre, -0.25f);
+                    wheelAt (centre, -0.25f);
+                    settle (30);
+                    eng.dispatchPendingMessages();
+                    const auto after = clipNow();
+                    check (juce::String ("Pattern layout, nothing selected: Shift+Alt+wheel changes nothing (Nudge with wheel ")
+                               + (option ? "on" : "off") + ")",
+                           after.start == before.start && after.length == before.length && after.offset == before.offset
+                               && PlaylistComponent::waveZoom == 1.0f && eng.canUndo() == undoBefore,
+                           "start " + juce::String ((juce::int64) before.start) + " -> " + juce::String ((juce::int64) after.start) + ", offset "
+                               + juce::String ((juce::int64) before.offset) + " -> " + juce::String ((juce::int64) after.offset) + ", zoom "
+                               + juce::String (PlaylistComponent::waveZoom, 2));
+                }
+                nudging = nudgingBefore;
+            }
+            layoutstyle::setCurrent (layoutstyle::Style::simple); // (round 190y5: the zoom's gesture is the Simple / Clip-launch layouts')
             settle (300); // (the waveform's peaks are read in the background)
             shotOf (playlist, box.expanded (40, 8), "wavezoom-100");
             for (int k = 0; k < 12; ++k)
@@ -310,6 +346,7 @@
             wheelAt ({ box.getRight() + 200, box.getCentreY() + 200 }, 0.25f);
             check ("not over an audio clip: no zoom", PlaylistComponent::waveZoom == 4.0f);
             // Pattern layout, a clip selected: FL's Shift+Alt+wheel nudge, no zoom
+            layoutstyle::setCurrent (layoutstyle::Style::pattern);
             playlist.selectForSnapshot ({ audioIndex });
             wheelAt (centre, 0.25f);
             settle (40);
@@ -328,6 +365,7 @@
             eng.undo();
             settle (30);
             playlist.selectForSnapshot ({});
+            layoutstyle::setCurrent (layoutstyle::Style::simple);
             for (int k = 0; k < 40; ++k)
                 wheelAt (centre, -0.25f);
             check ("down to 100 % and no further", PlaylistComponent::waveZoom == 1.0f, juce::String (PlaylistComponent::waveZoom, 3));
@@ -335,6 +373,7 @@
             playlist.setWaveZoom (1.0f); // (the menu's Reset)
             check ("Reset: 100 %", PlaylistComponent::waveZoom == 1.0f);
             playlist.selectForSnapshot ({});
+            layoutstyle::setCurrent (layoutstyle::Style::pattern);
         }
 
         // ---- 4. the Simple layout's loudness panel
