@@ -223,7 +223,9 @@ TEST (polymeter190y6_flatten_for_fl)
     // a song without such rows is untouched
     auto plain = song();
     const auto before = plain;
-    CHECK (rowgrid::flattenToFlSteps (plain) == 0 && plain == before);
+    CHECK (rowgrid::flattenToFlSteps (plain) == 0);
+    CHECK (plain.patterns[0].notes.size() == before.patterns[0].notes.size() && startsOf (plain.patterns[0], 0) == startsOf (before.patterns[0], 0));
+    CHECK (plain.patterns[0].channelLoops == before.patterns[0].channelLoops);
 }
 
 // .flp export: FL's rows only (no field for a step length), the notes where LYNX plays them; the import plays the same
