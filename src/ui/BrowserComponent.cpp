@@ -3689,7 +3689,18 @@ public:
             cache->removeChangeListener (this);
     }
 
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); } // the spectral waveform is ready
+    // the spectral waveform is ready. Round 190y7 (0.1.35 perf part 4): only when this strip still waits for its own, or
+    // the waveforms' settings changed; it was painted again for every waveform the cache finished (a project's audio clips
+    // after it opened, playing or not)
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        const auto all = ui::WaveformCache::getInstance()->repaintAllCount();
+        if (awaitingWaveform || all != seenRepaintAll)
+        {
+            seenRepaintAll = all;
+            repaint();
+        }
+    }
 
     // FL 2026's preview strip (audit round 165z-a): over the waveform, bottom left, a Play / Stop toggle and the preview
     // volume slider; they show while the mouse is over the strip or a sample plays
@@ -3823,6 +3834,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         using namespace theme::colour;
+        awaitingWaveform = false; // (round 190y7: set below while the file's waveform is still being made)
         g.fillAll (bg1);
         g.setColour (border);
         g.fillRect (0, 0, getWidth(), 1);
@@ -3864,7 +3876,9 @@ public:
 
         // the detailed, frequency-coloured waveform (ui/WaveformView) once analysed; the quick peaks until then
         const auto path = file.getFullPathName();
-        if (const auto summary = ui::WaveformCache::getInstance()->find (path, [this, path] { return browser.engine.getSampleLibrary().load (path); }))
+        const auto summary = ui::WaveformCache::getInstance()->find (path, [this, path] { return browser.engine.getSampleLibrary().load (path); });
+        awaitingWaveform = summary == nullptr; // (round 190y7)
+        if (summary != nullptr)
         {
             ui::paintWaveform (g, wave, *summary, 0.0, (double) summary->frames / juce::jmax (1.0f, wave.getWidth()),
                                ui::currentWaveStyle (textSecondary, ui::normalisingGain (*summary)));
@@ -4055,6 +4069,8 @@ private:
     bool dragging = false;
     std::optional<bool> shownPlaying; // the Play / Stop state the button shows
     std::vector<Note> midiNotes;      // round 190qi: a MIDI file's notes (its preview)
+    bool awaitingWaveform = false;    // (round 190y7) the last paint found no waveform yet for the file
+    unsigned seenRepaintAll = 0;      // (round 190y7) WaveformCache::repaintAllCount() when last repainted for it
 };
 
 // --- the browser -------------------------------------------------------------------------------------

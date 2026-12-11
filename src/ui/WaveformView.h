@@ -60,7 +60,15 @@ public:
     void forget (const juce::String& path);
 
     // the settings changed: every view repaints
-    void settingsChanged() { sendChangeMessage(); }
+    void settingsChanged()
+    {
+        ++repaintAll;
+        sendChangeMessage();
+    }
+
+    // (round 190y7) counts the changes every view repaints for (settingsChanged, forget); the other changes are a waveform
+    // that became ready, which only a view still waiting for one needs (message thread)
+    unsigned repaintAllCount() const noexcept { return repaintAll; }
 
     static juce::File diskFolder();
 
@@ -80,6 +88,7 @@ private:
     std::map<juce::String, bool> state; // true = pending, false = failed
     std::set<juce::String> stale;       // (round 190tm) forgotten while pending: that analysis is dropped
     std::atomic<bool> cancel { false };
+    unsigned repaintAll = 0; // (round 190y7, message thread)
     juce::AudioFormatManager formats;
     juce::Image scratch;
     juce::ThreadPool pool { juce::ThreadPoolOptions {}.withThreadName ("LYNX waveforms").withNumberOfThreads (2) };

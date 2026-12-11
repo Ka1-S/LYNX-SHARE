@@ -18194,7 +18194,10 @@ void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
         onCablesStale();
     if (source == ui::WaveformCache::getInstanceWithoutCreating())
     {
-        repaint();
+        // round 190y7 (0.1.35 perf part 4): only the lanes show waveforms. The whole Playlist (its toolbar, overview,
+        // headers) was painted again for every waveform the cache finished: a burst of whole-panel frames while a
+        // project's audio clips were analysed after it opened, playing or not
+        repaint (gridArea());
         return;
     }
 
@@ -18310,19 +18313,8 @@ static bool activityLevelSteps()
     return on;
 }
 
-// (rollup 0.1.30) `c` or one of its parents lies wholly under a later, visible, opaque sibling (a maximised panel's
-// frame): repainting it would only make that sibling paint again
-static bool hiddenBehindOpaque (const juce::Component& c)
-{
-    for (const auto* a = &c; a->getParentComponent() != nullptr; a = a->getParentComponent())
-    {
-        const auto* parent = a->getParentComponent();
-        for (int i = parent->getIndexOfChildComponent (a) + 1; i < parent->getNumChildComponents(); ++i)
-            if (const auto* s = parent->getChildComponent (i); s->isVisible() && s->isOpaque() && s->getBounds().contains (a->getBounds()))
-                return true;
-    }
-    return false;
-}
+// (rollup 0.1.30) hiddenBehindOpaque: ui/ShotShowing.h (round 190y7: the Channel rack uses it too)
+using ui::hiddenBehindOpaque;
 
 // the strip's brightness step 1..4 for a level (-1: no audio, full)
 static char activityStepOf (float level)

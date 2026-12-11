@@ -239,6 +239,7 @@ void WaveformCache::forget (const juce::String& path)
         else
             state.erase (path);
     }
+    ++repaintAll; // (round 190y7: every view repaints)
     sendChangeMessage();
 }
 
