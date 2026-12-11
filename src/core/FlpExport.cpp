@@ -417,8 +417,7 @@ std::optional<std::pair<std::string, std::vector<std::uint8_t>>> nativeLookState
     // round 190y1 (#315): a Fruity Balance LYNX made (Create pre-FX volume automation, the effect picker) is FL's own
     // plugin with an 8-byte state, so it goes to FL as itself with its automation instead of being rendered into the insert
     // (one imported from an .flp keeps FL's own bytes: originMatches)
-    if (s.kind == EffectKind::fruityBalance && ! originMatches (s))
-        return std::pair { std::string ("Fruity Balance"), flstate::balance (s.params) };
+    // (round 190y5: every FL native LYNX made goes the same way, freshNativeState)
     if (s.look == 0)
         return std::nullopt;
     switch (s.kind)
@@ -433,6 +432,131 @@ std::optional<std::pair<std::string, std::vector<std::uint8_t>>> nativeLookState
         case EffectKind::fruityLimiter: return std::pair { std::string ("Fruity Limiter"), flstate::limiter (s.params, fruityLimiterDefaultState()) };
         default: return std::nullopt;
     }
+}
+
+namespace
+{
+// round 190y5: the parameters FL's plugin has for a kind (the rest are LYNX's own, hidden ones: a slot whose hidden
+// parameters differ from a new slot's holds settings FL's plugin can't, e.g. Low Lifter's bass law that only the Waves
+// translators set)
+int flControlCount (EffectKind kind) noexcept
+{
+    switch (kind)
+    {
+        case EffectKind::fruityBalance: return flbasic::balanceParams;
+        case EffectKind::fruityPanOMatic: return flbasic::panOMaticParams;
+        case EffectKind::fruitySend: return flbasic::sendParams;
+        case EffectKind::fruityBloodOverdrive: return flbasic::bloodOverdriveParams;
+        case EffectKind::fruityFastLP: return flfilter::fastLPParams;
+        case EffectKind::fruityFreeFilter: return flfilter::freeFilterParams;
+        case EffectKind::fruityFilter: return flfilter::filterParams;
+        case EffectKind::flPhaseInverter: return fllegacy::phaseInverterParams;
+        case EffectKind::flCenter: return fllegacy::centerParams;
+        case EffectKind::flBassBoost: return fllegacy::bassBoostParams;
+        case EffectKind::fl7BandEq: return fllegacy::eq7Params;
+        case EffectKind::flDelay1: return fllegacy::delay1Params;
+        case EffectKind::fruityLimiter: return fldyn::limiterParams;
+        case EffectKind::fruityCompressor: return fldyn::compressorParams;
+        case EffectKind::fruitySoftClipper: return flshape::softClipperParams;
+        case EffectKind::fruityWaveShaper: return flshape::waveShaperParams;
+        case EffectKind::fruityDelay2: return fldelay::delay2Controls;
+        case EffectKind::fruityDelay3: return fldelay::delay3Controls;
+        case EffectKind::stereoShaper: return stereofx::stereoShaperParams - 1; // (its last, "Difference", is LYNX's own: FL has no such control)
+        case EffectKind::stereoEnhancer: return stereofx::stereoEnhancerParams;
+        case EffectKind::transientProcessor: return stereofx::transientProcessorParams;
+        case EffectKind::spreader: return stereofx::spreaderParams;
+        case EffectKind::fruityFastDist: return fastdistfx::params;
+        case EffectKind::fruityFlangus: return flangusfx::params;
+        case EffectKind::fruityFlanger: return flangerfx::params;
+        case EffectKind::fruityPhaser: return phaserfx::params;
+        case EffectKind::fruityChorus: return fruitychorusfx::params;
+        case EffectKind::hyperChorus: return hyperchorusfx::params;
+        case EffectKind::vintageChorus: return vintagechorusfx::params;
+        case EffectKind::reeverb2: return reeverb2ParamCount;
+        case EffectKind::reeverb1: return reeverb1ParamCount;
+        case EffectKind::emphasizer: return emphasizer::numParams;
+        case EffectKind::flFrequencyShifter: return fsfl::numParams;
+        case EffectKind::flLowLifter: return lowlifter::numParams;
+        case EffectKind::flEmphasis: return emphasis::numParams;
+        case EffectKind::fruityMultiband: return flmb::controls;
+        default: return -1;
+    }
+}
+
+bool onlyFlSettings (const EffectSlot& s, int count)
+{
+    if (count < 0)
+        return false;
+    const auto fresh = makeEffectSlot (s.kind);
+    for (auto i = (std::size_t) count; i < s.params.size(); ++i)
+        if (s.params[i] != fresh.params[i] && s.params[i] != 0.0f)
+            return false;
+    return true;
+}
+} // namespace
+
+std::optional<std::pair<std::string, std::vector<std::uint8_t>>> freshNativeState (const EffectSlot& s)
+{
+    if (! onlyFlSettings (s, flControlCount (s.kind)))
+        return std::nullopt;
+    using P = std::pair<std::string, std::vector<std::uint8_t>>;
+    const auto& p = s.params;
+    switch (s.kind)
+    {
+        case EffectKind::fruityBalance: return P { "Fruity Balance", flstate::balance (p) };
+        case EffectKind::fruityPanOMatic: return P { "Fruity PanOMatic", flstate::panOMatic (p) };
+        case EffectKind::fruitySend: return P { "Fruity Send", flstate::send (p) };
+        case EffectKind::fruityBloodOverdrive: return P { "Fruity Blood Overdrive", flstate::bloodOverdrive (p) };
+        case EffectKind::fruityFastLP: return P { "Fruity Fast LP", flstate::fastLP (p) };
+        case EffectKind::fruityFreeFilter: return P { "Fruity Free Filter", flstate::freeFilter (p) };
+        case EffectKind::fruityFilter: return P { "Fruity Filter", flstate::filter (p) };
+        case EffectKind::flPhaseInverter: return P { "Fruity Phase Inverter", flstate::phaseInverter (p) };
+        case EffectKind::flCenter: return P { "Fruity Center", flstate::center (p) };
+        case EffectKind::flBassBoost: return P { "Fruity Bass Boost", flstate::bassBoost (p) };
+        case EffectKind::fl7BandEq: return P { "Fruity 7 Band EQ", flstate::eq7 (p) };
+        case EffectKind::flDelay1: return P { "Fruity Delay", flstate::delay1 (p) };
+        case EffectKind::fruityLimiter: return P { "Fruity Limiter", flstate::limiter (p, fruityLimiterDefaultState()) };
+        case EffectKind::fruityCompressor: return P { "Fruity Compressor", flstate::compressor (p) };
+        case EffectKind::fruitySoftClipper: return P { "Fruity Soft Clipper", flstate::softClipper (p) };
+        case EffectKind::fruityWaveShaper:
+        {
+            // the curve in the slot's state (FL's own layout, the editor writes it so: flshape::writeWaveShaper), the
+            // knobs and switches from the slot's controls; a new slot: FL's default curve
+            auto st = flshape::waveShaperForEditing ({}, p.data());
+            st.points = flshape::waveShaperForEditing (s.state.vec()).points;
+            return P { "Fruity WaveShaper", flshape::writeWaveShaper (st, s.state.vec()) };
+        }
+        case EffectKind::fruityDelay2: return P { "Fruity Delay 2", flstate::delay2 (p) };
+        case EffectKind::fruityDelay3: return P { "Fruity Delay 3", flstate::delay3 (p) };
+        case EffectKind::stereoShaper: return P { "Fruity Stereo Shaper", flstate::stereoShaper (p) };
+        case EffectKind::stereoEnhancer: return P { "Fruity Stereo Enhancer", flstate::stereoEnhancer (p) };
+        case EffectKind::transientProcessor: return P { "Transient Processor", flstate::transientProcessor (p) };
+        case EffectKind::spreader: return P { "Spreader", flstate::spreader (p) };
+        case EffectKind::fruityFastDist: return P { "Fruity Fast Dist", flstate::fastDist (p) };
+        case EffectKind::fruityFlangus: return P { "Fruity Flangus", flstate::flangus (p) };
+        case EffectKind::fruityFlanger: return P { "Fruity Flanger", flstate::flanger (p) };
+        case EffectKind::fruityPhaser: return P { "Fruity Phaser", flstate::phaser (p) };
+        case EffectKind::fruityChorus: return P { "Fruity Chorus", flstate::fruityChorus (p) };
+        case EffectKind::hyperChorus: return P { "Hyper Chorus", flstate::hyperChorus (p) };
+        case EffectKind::vintageChorus: return P { "Vintage Chorus", flstate::vintageChorus (p) };
+        case EffectKind::reeverb2: return P { "Fruity Reeverb 2", flstate::reeverb2 (p) };
+        case EffectKind::reeverb1: return P { "Fruity Reeverb", flstate::reeverb1 (p) };
+        case EffectKind::emphasizer: return P { "Emphasizer", flstate::emphasizerState (p) };
+        case EffectKind::flFrequencyShifter: return P { "Frequency Shifter", flstate::frequencyShifter (p) };
+        case EffectKind::flLowLifter: return P { "Low Lifter", flstate::lowLifter (p) };
+        case EffectKind::flEmphasis: return P { "Emphasis", flstate::emphasisState (p) };
+        case EffectKind::fruityMultiband: return P { "Fruity Multiband Compressor", flstate::multiband (p) };
+        default: return std::nullopt;
+    }
+}
+
+std::vector<EffectKind> freshNativeKinds()
+{
+    std::vector<EffectKind> out;
+    for (int k = 0; k < 256; ++k) // (every EffectKind value: the enum is a uint8)
+        if (flControlCount ((EffectKind) k) >= 0)
+            out.push_back ((EffectKind) k);
+    return out;
 }
 
 std::uint64_t fingerprint (const ChannelDef& c)
@@ -480,6 +604,10 @@ std::string flGeneratorName (const ChannelDef& c)
         return c.flOrigin.plugin;
     if (c.instrument == InstrumentKind::layer)
         return "Layer";
+    // round 190y5: BooBass keeps its three knobs (FL's raw 0…65535) in modelParams; FL's state is version 1 + the three
+    // words (16 bytes in every FL 2026 project and preset), written below
+    if (c.instrument == InstrumentKind::boobass && c.modelParams.size() >= 3)
+        return "BooBass";
     // (an empty state: the engines LYNX plays from their defaults, which are FL's — a new FL instance)
     // (3x Osc with no state: LYNX's default is written as FL's own version-14 state [FL 2026: a 3x Osc with an empty
     // state keeps uninitialised voice settings, its notes never end; round 171e, FL render])
@@ -526,7 +654,7 @@ bool effectExportable (const EffectSlot& s, const Options& options)
         return true;
     if (s.kind == EffectKind::plugin)
         return s.plugin.foreign.format != ForeignPlugin::Format::none || (options.pluginRecord && options.pluginRecord (s.plugin, false));
-    if (originMatches (s) || nativeLookState (s))
+    if (originMatches (s) || nativeLookState (s) || freshNativeState (s))
         return true;
     return options.lynxOnly == LynxOnly::substitute && substituteFor (s).has_value();
 }
@@ -1210,6 +1338,16 @@ struct Converter
                     c.pluginState = dance::toFl (*dancer, options.flFactoryData);
             if (c.pluginState.empty() && def.instrument == InstrumentKind::threeosc)
                 c.pluginState = defaultThreeOscState();
+            if (def.instrument == InstrumentKind::boobass && ! (originMatches (def) && ! def.flOrigin.state.empty()))
+            {
+                c.pluginState = { 1, 0, 0, 0 };
+                for (std::size_t k = 0; k < 3; ++k)
+                {
+                    const auto v = (std::uint32_t) std::clamp ((int) std::lround (def.modelParams[k]), 0, 65535);
+                    for (int b = 0; b < 4; ++b)
+                        c.pluginState.push_back ((std::uint8_t) (v >> (8 * b)));
+                }
+            }
             if (def.instrument == InstrumentKind::fpc) // the kit as FPC's state (core/Fpc.h: FL's own bytes when nothing was edited)
                 if (const auto kit = fpc::read (c.pluginState))
                     c.pluginState = fpc::write (*kit);
@@ -1357,9 +1495,14 @@ struct Converter
                 // LYNX's own controls (MIDI CCs, pitch bend: 0x1000 on) have no such number
                 // (the import's own renumberings go back the other way: 3x Osc's Mod X / Y are its parameters 110 / 111;
                 // the Soundfont player, Dashboard and Voltage Controller take LYNX's numbers, not FL's)
+                // round 190y5: a generator LYNX made (or one edited since the import) is written as the same FL plugin with
+                // the state LYNX keeps in FL's format, numbered the same way: its clips go with it as well
                 if (t.index >= 0 && t.index < (int) song.channels.size() && t.param >= 0 && t.param < 0x1000
-                    && originMatches (song.channels[(std::size_t) t.index]) && out.channels[(std::size_t) t.index].pluginName != "Fruity Wrapper"
-                    && sameName (out.channels[(std::size_t) t.index].pluginName, song.channels[(std::size_t) t.index].flOrigin.plugin))
+                    && out.channels[(std::size_t) t.index].pluginName != "Fruity Wrapper"
+                    && ((originMatches (song.channels[(std::size_t) t.index])
+                         && sameName (out.channels[(std::size_t) t.index].pluginName, song.channels[(std::size_t) t.index].flOrigin.plugin))
+                        || (generatorFor (song.channels[(std::size_t) t.index].instrument) != nullptr
+                            && out.channels[(std::size_t) t.index].pluginName == generatorFor (song.channels[(std::size_t) t.index].instrument)->name)))
                 {
                     const auto kind = song.channels[(std::size_t) t.index].instrument;
                     if (kind == InstrumentKind::soundfont || kind == InstrumentKind::dashboard || kind == InstrumentKind::voltage)
@@ -2222,6 +2365,15 @@ struct Converter
                     slot.plugin = fx.flOrigin.plugin;
                     slot.state = fx.flOrigin.state;
                     what = fx.flOrigin.plugin;
+                }
+                else if (const auto own = freshNativeState (fx))
+                {
+                    // round 190y5: an FL native LYNX made (or an imported one edited since): FL's own plugin with the
+                    // slot's settings, its automation linked to FL's parameter (controlFor), not a render of the insert
+                    slot.plugin = own->first;
+                    slot.state = own->second;
+                    what = own->first;
+                    ownState.insert ({ t, s });
                 }
                 else if (const auto sub = substituteFor (fx); sub && (options.lynxOnly == LynxOnly::substitute || t == 0))
                 {

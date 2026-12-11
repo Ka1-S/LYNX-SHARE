@@ -190,7 +190,7 @@ TEST (prefx190y1_flp_export_writes_the_balance_and_its_clip)
     if (s.automations.size() != 1)
         return;
     s.automations[0].points[1].value = 0.4f;
-    const auto native = lynx::flpexport::nativeLookState (s.mixer[1].effects[0]);
+    const auto native = lynx::flpexport::freshNativeState (s.mixer[1].effects[0]); // (round 190y5: every FL native LYNX made)
     CHECK (native && native->first == "Fruity Balance" && native->second.size() == 8);
     if (native && native->second.size() == 8)
     {

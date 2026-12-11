@@ -12,11 +12,25 @@
 #include <cstdint>
 #include <vector>
 
+#include <optional>
+#include <string>
+
+#include "core/ChorusFx.h"
+#include "core/EmphasisFx.h"
+#include "core/EmphasizerFx.h"
+#include "core/FlLegacyFx.h"
+#include "core/FlangusFastDist.h"
+#include "core/FreqShifterFl.h"
 #include "core/FruityBasicFx.h"
+#include "core/FruityDelay.h"
 #include "core/FruityDynamics.h"
+#include "core/FruityFilters.h"
 #include "core/FruityMultiband.h"
+#include "core/FruityPhaser.h"
 #include "core/FruityShapers.h"
+#include "core/LowLifterFl.h"
 #include "core/ParametricEqFl.h"
+#include "core/Reeverb2.h"
 #include "core/StereoFx.h"
 #include "core/Song.h"
 
@@ -123,5 +137,254 @@ inline std::vector<std::uint8_t> parametricEq2 (const EffectParams& p, std::vect
     const auto mask = (std::uint32_t) base[0x13E] | ((std::uint32_t) base[0x13F] << 8) | ((std::uint32_t) base[0x140] << 16) | ((std::uint32_t) base[0x141] << 24);
     putI32 (base, 0x13E, (int) ((mask & ~0x7Fu) | (s.mask & 0x7Fu)));
     return base;
+}
+
+// ---- round 190y5: every FL-native effect LYNX runs as FL's exact engine, written as FL's own plugin --------------------
+// Before, only the Master looks' slots and a LYNX-made Fruity Balance had a writer; every other FL native LYNX made (or an
+// imported one edited since) was rendered into its insert and its automation clips were dropped. Each writer below is
+// the inverse of the import's reader (FlEffects.cpp → the module's parse / toParams) and writes the layout FL 2026 saves
+// for the plugin: its version word, its size and, for the bytes no reader reads (editor-only options), the value every
+// FL 2026 state of the installation has [DATA: the Data folder's presets and demo projects, round 190y5
+// tools/flstates.py]. Verified by FL 2026 opening and rendering the exports (round 190y5 HANDOFF).
+
+struct Native
+{
+    std::string plugin;
+    std::vector<std::uint8_t> state;
+};
+
+// little-endian i32 words at `at` (no version word: `at` = 0)
+inline void putWords (std::vector<std::uint8_t>& d, std::size_t at, const int* v, int n)
+{
+    for (int i = 0; i < n; ++i)
+        putI32 (d, at + 4 * (std::size_t) i, v[i]);
+}
+template <std::size_t N>
+inline void putWords (std::vector<std::uint8_t>& d, std::size_t at, const std::array<int, N>& v)
+{
+    putWords (d, at, v.data(), (int) N);
+}
+
+// version word + controls + FL's constant tail
+inline std::vector<std::uint8_t> versioned (int version, const int* v, int n, std::initializer_list<std::uint8_t> tail = {})
+{
+    std::vector<std::uint8_t> d;
+    putI32 (d, 0, version);
+    putWords (d, 4, v, n);
+    d.insert (d.end(), tail.begin(), tail.end());
+    return d;
+}
+inline std::vector<std::uint8_t> bare (const int* v, int n)
+{
+    std::vector<std::uint8_t> d;
+    putWords (d, 0, v, n);
+    return d;
+}
+
+// FL's raw control over [lo, hi] for each normalised parameter
+template <std::size_t N>
+inline std::array<int, N> raws (const EffectParams& p, const std::array<int, N>& lo, const std::array<int, N>& hi)
+{
+    std::array<int, N> r {};
+    for (std::size_t i = 0; i < N; ++i)
+        r[i] = rawOf (p[i], lo[i], hi[i]);
+    return r;
+}
+
+inline std::vector<std::uint8_t> panOMatic (const EffectParams& p)
+{
+    const auto s = flbasic::panOMaticFromParams (p.data());
+    const int v[6] { s.pan, s.vol, s.shape, s.target, s.amount, s.speed };
+    return bare (v, 6); // six i32, no version (FL 2026: 24 bytes)
+}
+
+inline std::vector<std::uint8_t> send (const EffectParams& p)
+{
+    const auto s = flbasic::sendFromParams (p.data());
+    const int v[4] { s.pan, s.vol, s.dry, s.track };
+    return bare (v, 4); // pan, volume, dry, the insert (FL 2026: 16 bytes)
+}
+
+inline std::vector<std::uint8_t> bloodOverdrive (const EffectParams& p)
+{
+    const auto s = flbasic::bloodOverdriveFromParams (p.data());
+    // version 3, the six controls, the editor-only word and a zero word (every FL state: 36 bytes, the last 8 zero)
+    return versioned (3, s.raw.data(), 6, { 0, 0, 0, 0, 0, 0, 0, 0 });
+}
+
+inline std::vector<std::uint8_t> fastLP (const EffectParams& p)
+{
+    const auto s = flfilter::fastLPFromParams (p.data());
+    const int v[2] { s.cutoff, s.reso };
+    return versioned (1, v, 2);
+}
+
+inline std::vector<std::uint8_t> freeFilter (const EffectParams& p)
+{
+    const auto s = flfilter::freeFilterFromParams (p.data());
+    const int v[4] { s.type, s.freq, s.q, s.gain };
+    return versioned (2, v, 4, { (std::uint8_t) (s.center ? 1 : 0) });
+}
+
+inline std::vector<std::uint8_t> filter (const EffectParams& p)
+{
+    const auto s = flfilter::filterFromParams (p.data());
+    return versioned (2, s.raw.data(), 6, { (std::uint8_t) (s.center ? 1 : 0) });
+}
+
+inline std::vector<std::uint8_t> phaseInverter (const EffectParams& p)
+{
+    const int v[1] { fllegacy::phaseInverterFromParams (p.data()).invert };
+    return versioned (1, v, 1);
+}
+inline std::vector<std::uint8_t> center (const EffectParams& p)
+{
+    const int v[1] { fllegacy::centerFromParams (p.data()).on };
+    return versioned (1, v, 1);
+}
+inline std::vector<std::uint8_t> bassBoost (const EffectParams& p)
+{
+    const auto s = fllegacy::bassBoostFromParams (p.data());
+    const int v[2] { s.freq, s.amount };
+    return versioned (1, v, 2);
+}
+inline std::vector<std::uint8_t> eq7 (const EffectParams& p)
+{
+    const auto s = fllegacy::eq7FromParams (p.data());
+    return versioned (1, s.gain.data(), fllegacy::eq7Bands);
+}
+inline std::vector<std::uint8_t> delay1 (const EffectParams& p)
+{
+    const auto s = fllegacy::delay1FromParams (p.data());
+    return versioned (1, s.raw.data(), fllegacy::delay1Params);
+}
+
+// Fruity Compressor: version 3, its six controls, the flags word (bit 0 = look-ahead) and the side input (0 here: the
+// export's fixSideInputs writes the slot's own)
+inline std::vector<std::uint8_t> compressor (const EffectParams& p)
+{
+    const auto r = raws (p, fldyn::compressorMin, fldyn::compressorMax);
+    std::vector<std::uint8_t> d = versioned (3, r.data(), fldyn::compressorControls);
+    putI32 (d, 28, p[(std::size_t) fldyn::compressorControls] >= 0.5f ? 1 : 0);
+    putI32 (d, 32, 0);
+    return d;
+}
+
+inline std::vector<std::uint8_t> delay2 (const EffectParams& p)
+{
+    const auto r = raws (p, fldelay::delay2Min, fldelay::delay2Max);
+    return bare (r.data(), fldelay::delay2Controls); // eight i32, no version (FL 2026: 32 bytes)
+}
+inline std::vector<std::uint8_t> delay3 (const EffectParams& p)
+{
+    const auto r = raws (p, fldelay::delay3Min, fldelay::delay3Max);
+    return versioned (1, r.data(), fldelay::delay3Controls);
+}
+
+inline std::vector<std::uint8_t> stereoShaper (const EffectParams& p)
+{
+    const auto s = stereofx::stereoShaperFromParams (p.data());
+    const int v[8] { s.rightToLeft, s.left, s.right, s.leftToRight, s.delay, s.phase, s.send, s.post };
+    return versioned (0, v, 8);
+}
+inline std::vector<std::uint8_t> transientProcessor (const EffectParams& p)
+{
+    const auto s = stereofx::transientProcessorFromParams (p.data());
+    const int v[9] { s.attack, s.drive, s.release, s.gain, s.attackShape, s.releaseShape, s.split, s.balance, s.on };
+    return versioned (1, v, 9, { 5, 0, 0, 0, 0, 0x32, 0, 0, 0 }); // (the meters' options: every FL state has them so)
+}
+inline std::vector<std::uint8_t> spreader (const EffectParams& p)
+{
+    const auto s = stereofx::spreaderFromParams (p.data());
+    const int v[5] { s.width, s.separation, s.lowBypass, s.monoBass, s.enable };
+    return versioned (0x10003, v, 5, { 0, 0, 0, 0, 1, 1 });
+}
+
+inline std::vector<std::uint8_t> fastDist (const EffectParams& p)
+{
+    const auto s = fastdistfx::fromParams (p.data());
+    const int v[5] { s.pre, s.threshold, s.type, s.mix, s.post };
+    return bare (v, 5);
+}
+inline std::vector<std::uint8_t> flangus (const EffectParams& p)
+{
+    const auto s = flangusfx::fromParams (p.data());
+    return bare (s.data(), flangusfx::params); // eight i32 from the start (the first, the order, is no version)
+}
+inline std::vector<std::uint8_t> flanger (const EffectParams& p)
+{
+    const auto s = flangerfx::fromParams (p.data());
+    return versioned (1, s.data(), flangerfx::params);
+}
+inline std::vector<std::uint8_t> phaser (const EffectParams& p)
+{
+    const auto s = phaserfx::fromParams (p.data());
+    return versioned (1, s.data(), phaserfx::params);
+}
+inline std::vector<std::uint8_t> fruityChorus (const EffectParams& p)
+{
+    const auto s = fruitychorusfx::fromParams (p.data());
+    return versioned (1, s.data(), fruitychorusfx::params);
+}
+inline std::vector<std::uint8_t> hyperChorus (const EffectParams& p)
+{
+    const auto s = hyperchorusfx::fromParams (p.data());
+    return versioned (2, s.data(), hyperchorusfx::params, { 0, 0, 0, 0 });
+}
+inline std::vector<std::uint8_t> vintageChorus (const EffectParams& p)
+{
+    const auto s = vintagechorusfx::fromParams (p.data());
+    return versioned (1, s.data(), vintagechorusfx::params);
+}
+
+// Fruity Reeverb 2: version 10001, the 15 controls, then the tempo-synced predelay and Mid/Side input bytes (66 bytes)
+inline std::vector<std::uint8_t> reeverb2 (const EffectParams& p)
+{
+    const auto s = reeverb2::fromParams (p);
+    return versioned (10001, s.p.data(), 15, { (std::uint8_t) (s.tempoPredelay ? 1 : 0), (std::uint8_t) (s.midSide ? 1 : 0) });
+}
+inline std::vector<std::uint8_t> reeverb1 (const EffectParams& p)
+{
+    const auto r = reeverb1::fromParams (p);
+    return versioned (1, r.data(), reeverb1ParamCount);
+}
+
+// Emphasizer: version 2, its six controls, the loudness meter byte (on, as a new instance)
+inline std::vector<std::uint8_t> emphasizerState (const EffectParams& p)
+{
+    std::array<int, emphasizer::numParams> r {};
+    for (int k = 0; k < emphasizer::numParams; ++k)
+        r[(std::size_t) k] = rawOf (p[(std::size_t) k], 0, emphasizer::rawMax[(std::size_t) k]);
+    return versioned (2, r.data(), emphasizer::numParams, { 1 });
+}
+// Frequency Shifter: version 4, its ten controls, the flags word and the side-chain track (0 = none, a new instance's)
+inline std::vector<std::uint8_t> frequencyShifter (const EffectParams& p)
+{
+    const auto r = raws (p, fsfl::rawMin, fsfl::rawMax);
+    return versioned (4, r.data(), fsfl::numParams, { 0, 0, 0, 0, 0, 0, 0, 0 });
+}
+// Low Lifter: version 6, its 15 controls, then the editor's 18 bytes as every FL state has them
+inline std::vector<std::uint8_t> lowLifter (const EffectParams& p)
+{
+    std::array<int, lowlifter::numParams> r {};
+    for (int k = 0; k < lowlifter::numParams; ++k)
+        r[(std::size_t) k] = rawOf (p[(std::size_t) k], 0, lowlifter::rawMax[(std::size_t) k]);
+    return versioned (6, r.data(), lowlifter::numParams, { 1, 0, 3, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0 });
+}
+
+// Emphasis: version 10, its 13 controls (the envelope order 1-based), the UI page (0) and the word every FL state has as
+// 1, then the loudness compensation, instant recovery and DC block bytes (67 bytes)
+inline std::vector<std::uint8_t> emphasisState (const EffectParams& p)
+{
+    std::array<int, emphasis::numParams> r {};
+    for (int k = 0; k < emphasis::numParams; ++k)
+        r[(std::size_t) k] = emphasis::rawValue (k, p[(std::size_t) k]);
+    auto d = versioned (10, r.data(), 13);
+    putI32 (d, 4 + 4 * 13, 0);
+    putI32 (d, 8 + 4 * 13, 1);
+    d.push_back ((std::uint8_t) (r[13] != 0 ? 1 : 0));
+    d.push_back ((std::uint8_t) (r[14] != 0 ? 1 : 0));
+    d.push_back ((std::uint8_t) (r[15] != 0 ? 1 : 0));
+    return d;
 }
 } // namespace lynx::flstate

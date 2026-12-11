@@ -8,6 +8,7 @@
 
 #include "core/Effects.h"
 #include "core/FlEffects.h"
+#include "core/FlpExport.h"
 #include "core/FlSamplers.h"
 #include "core/Fpc.h"
 #include "core/Gms.h"
@@ -668,6 +669,9 @@ std::optional<EffectSlot> makeSlot (EffectKind kind, const FlAccess& access, dou
                                           project.channels.front().pluginState, bpm, flDataReader (access));
                 if (slot && slot->kind == kind)
                 {
+                    // round 190y5: a new instance is FL's own Default preset, as an imported slot is FL's: while LYNX leaves
+                    // it as made, Export to FL Studio writes that state back (before, every FL engine LYNX made was rendered)
+                    auto stamp = true;
                     if (kind == EffectKind::grossBeat)
                     {
                         grossbeat::setPpq (slot->state.edit(), 96);
@@ -676,7 +680,19 @@ std::optional<EffectSlot> makeSlot (EffectKind kind, const FlAccess& access, dou
                         // tension / mix knobs, did nothing. A new instance starts on LYNX's factory slots, as without FL
                         const auto names = grossbeat::slotNames (slot->state, false);
                         if (std::all_of (names.begin(), names.end(), [] (const std::string& n) { return n.empty(); }))
+                        {
                             slot->state = grossbeat::factoryContainer();
+                            stamp = false; // (LYNX's factory slots are not FL's Default preset)
+                        }
+                    }
+                    const auto names = flPluginsForEffect (kind);
+                    auto plugin = project.channels.front().pluginName;
+                    if (plugin.empty())
+                        plugin = names.empty() ? std::string (engine->presetFolder) : names.front();
+                    if (stamp)
+                    {
+                        slot->flOrigin = { plugin, project.channels.front().pluginState, 0, false };
+                        slot->flOrigin.fingerprint = flpexport::fingerprint (*slot);
                     }
                     return slot;
                 }
