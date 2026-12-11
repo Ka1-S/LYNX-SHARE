@@ -2280,7 +2280,7 @@ void toRelease0130 (juce::var& root, Losses& lost)
             lost.push_back ({ TR_NOOP ("The automation write mode ({0}) goes back to FL's Record automation (Read)"), mode.substring (0, 1).toUpperCase() + mode.substring (1), false });
     }
     // round 190pa (P14): the range on chosen tracks (a selection: nothing plays differently)
-    drop (o, "moreRanges"); // (round 190y2: the set's other ranges, said with the line below)
+    drop (o, "moreRanges"); // (round 190y2: the set's other ranges, said with the line below; toRelease0133 drops them first)
     if (drop (o, "trackRange"))
         lost.push_back ({ TR_NOOP ("The range selected on some Playlist tracks is left out"), juce::String(), false });
 
@@ -2620,6 +2620,11 @@ void toRelease0131 (juce::var& root, Losses& lost)
 // project), the mixer's row options, auto-warp on drop, the Tools guide and the 0.1.34 extras (settings and the profile).
 void toRelease0133 (juce::var& root, Losses& lost)
 {
+    // round 190y2 (issue #426): the Playlist's other ranges ("moreRanges", 0.1.35; a selection, nothing plays
+    // differently): dropped without a line, the first range ("trackRange", 0.1.31 on) stays. (A 0.1.34 step, once there
+    // is one, takes this line.)
+    if (auto* o = objectOf (root))
+        drop (*o, "moreRanges");
     flattenEffects (root, { "diptych" },
                     TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
                     lost);

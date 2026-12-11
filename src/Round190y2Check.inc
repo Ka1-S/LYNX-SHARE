@@ -42,8 +42,10 @@
             juce::String error;
             const auto back = ProjectFile::fromJson (ProjectFile::toJson (s), error);
             check ("the file keeps every range", back.has_value() && back->trackRange == s.trackRange && back->moreRanges == s.moreRanges, error);
-            const auto older = olderlynx::forRelease (s, "0.1.34");
-            check ("a copy for 0.1.34 drops them", older.ok && ! older.json.contains ("moreRanges") && ! older.json.contains ("trackRange"), older.error);
+            const auto older = olderlynx::forRelease (s, "0.1.33"); // (the newest older release with a step)
+            check ("a copy for 0.1.33 drops the others, keeps the first", older.ok && ! older.json.contains ("moreRanges") && older.json.contains ("trackRange"), older.error);
+            const auto oldest = olderlynx::forRelease (s, "0.1.30");
+            check ("a copy for 0.1.30 drops both", oldest.ok && ! oldest.json.contains ("moreRanges") && ! oldest.json.contains ("trackRange"), oldest.error);
             s.trackRange = {};
             const auto lone = ProjectFile::fromJson (ProjectFile::toJson (s), error);
             check ("no first range: no others read", lone.has_value() && lone->moreRanges.empty());
@@ -169,7 +171,7 @@
                 pump();
                 gesture ({ x (4.0), y (0) }, { x (6.0), y (0) }, alt);
                 const auto r = offline.getSong().trackRange;
-                check ("Pattern with the extra: Alt+drag of the edge stretches", r.from == 2 * bar && r.to == 6 * bar && lastStep() == tr ("Stretch range"),
+                check ("Pattern with the extra: Alt+drag of the edge stretches (FL's wording)", r.from == 2 * bar && r.to == 6 * bar && lastStep() == "Playlist stretch range",
                        juce::String (r.from) + ".." + juce::String (r.to) + " " + lastStep());
                 offline.undo();
                 pump();
@@ -292,23 +294,36 @@
                 pl.setTrackRangeForSnapshot ({});
             }
 
-            // ---- the Simple track menu: BandLab's Duplicate track
+            // ---- the Simple track menu: BandLab's Duplicate track (a Simple track, as 190xw's check makes one)
             {
-                const auto menu = pl.trackMenuForCheck (0);
+                auto s = offline.getSong();
+                simpletracks::Request request;
+                request.kind = simpletracks::Kind::voice; // (no channel needed)
+                const auto added = simpletracks::addTrack (s, request);
+                offline.setSong (s);
+                pump();
+                check ("a Simple track for the menu", added.ok());
+                const auto track = juce::jmax (0, added.track);
+                const auto menu = pl.trackMenuForCheck (track);
                 std::function<void()> duplicate;
                 for (juce::PopupMenu::MenuItemIterator it (menu, false); it.next();)
                     if (plain (it.getItem().text) == tr ("Duplicate track"))
                         duplicate = it.getItem().action;
                 check ("the Simple track menu has Duplicate track", duplicate != nullptr);
-                const auto clipsOn1 = onTrack (1).size();
+                const auto tracks = offline.getSong().playlistTracks.size();
+                const auto steps = offline.getHistoryPosition();
                 if (duplicate != nullptr)
                 {
                     duplicate();
                     pump();
-                    check ("it copies the track and its clips under it", onTrack (1).size() == onTrack (0).size() && onTrack (2).size() == clipsOn1,
-                           juce::String ((int) onTrack (1).size()) + "/" + juce::String ((int) onTrack (2).size()));
+                    const auto& after = offline.getSong();
+                    check ("it adds a copy right under it, one undo step", after.playlistTracks.size() == tracks + 1 && offline.getHistoryPosition() == steps + 1
+                                                                                && simpletracks::kindOf (after, track + 1).has_value(),
+                           juce::String ((int) after.playlistTracks.size()) + " / " + juce::String ((int) tracks));
+                    y2Snap (ui, ui.getLocalArea (&pl, juce::Rectangle<int> (0, 0, pl.getWidth(), juce::jmin (pl.getHeight(), 420))), "simple-duplicated-track");
                     offline.undo();
                     pump();
+                    check ("undo takes it back", offline.getSong().playlistTracks.size() == tracks);
                 }
             }
 
@@ -330,10 +345,12 @@
                     check ("B Delay", b.name == "Delay" && b.effects.size() == 1 && b.effects[0].kind == EffectKind::echoform, juce::String (b.name));
                     check ("their letters A and B", sessionmixer::returnLetter (s, returns[0]) == "A" && sessionmixer::returnLetter (s, returns[1]) == "B");
                 }
-                y2Snap (ui, {}, "cliplaunch-new-set");
-                ui.showPanelsForSnapshot ({ workspace::Panel::playlist, workspace::Panel::mixer });
+                ui.resetLayoutForStyle(); // (the layout's first look, as Design190oo's new-project shots)
                 pump();
-                y2Snap (ui, {}, "cliplaunch-new-set-mixer");
+                if (auto* grid = ui.getClipGridForSnapshot()) // (the Session mixer's columns, as the grid's timer sets them on screen)
+                    syncClipGridMixerForSnapshot (*grid);
+                pump();
+                y2Snap (ui, {}, "cliplaunch-new-set");
             }
             to (layoutstyle::Style::pattern);
             {
