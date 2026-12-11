@@ -58,6 +58,7 @@
 #include "core/LiveKeys.h"
 #include "core/KeyGuess.h"
 #include "core/LiveScaleControl.h" // (round 190oo, O-5)
+#include "core/LiveNewSet.h"     // (round 190y2: the new set's returns)
 #include "core/ProjectKey.h"
 #include "core/ScaleKeys.h"
 #include "core/SimplePads.h"
@@ -6017,6 +6018,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     if (style == Style::clipLaunch && from != style && ! engine.isModified() && currentFile == juce::File() && importedSuffix.isEmpty()
         && engine.getSong().playlist.empty() && ! demo::active())
         if (auto linked = withClipLaunchStrips (engine.getSong()); linked.playlistTracks.size() != engine.getSong().playlistTracks.size()
+                                                                     || linked.mixer.size() != engine.getSong().mixer.size() // (round 190y2: the returns)
                                                                      || ! std::equal (linked.playlistTracks.begin(), linked.playlistTracks.end(), engine.getSong().playlistTracks.begin(),
                                                                                       [] (const PlaylistTrack& a, const PlaylistTrack& b) { return a.mode == b.mode; }))
             engine.setSong (std::move (linked));
@@ -11230,7 +11232,10 @@ void MainComponent::openStartupProject()
 Song MainComponent::withClipLaunchStrips (Song song)
 {
     if (newProjectDefaults().clipLaunchStrips && layoutstyle::current() == layoutstyle::Style::clipLaunch && song.playlist.empty())
+    {
         linkClipLaunchStrips (song, newProjectDefaults().playlistTracks);
+        livenewset::addReturns (song); // round 190y2: Live's new set's A Reverb / B Delay returns (core/LiveNewSet.h)
+    }
     return song;
 }
 
