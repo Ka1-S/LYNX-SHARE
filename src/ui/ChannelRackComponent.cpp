@@ -26,6 +26,7 @@
 #include "ui/PaintAB.h"
 #include "ui/ImageCaches.h"
 #include "ui/PluginOffTag.h"
+#include "ui/ShotShowing.h" // (round 190y7: hiddenBehindOpaque)
 #include "ui/SpeechDialog.h"
 #include "core/Patcherize.h"
 #include "ui/QuickPick.h"
@@ -5223,6 +5224,9 @@ bool ChannelRackComponent::updateActivityLights (double elapsedMs)
         activityLights.resize ((std::size_t) count);
     const auto fade = ui::motion::enabled();
     auto moving = false;
+    // (round 190y7: the lights go on stepping under a maximised panel's opaque frame, unpainted: with docking off each
+    // change made that panel paint the selector again; the rack is painted whole when it shows again)
+    const auto covered = ui::hiddenBehindOpaque (*this);
     for (int row = 0; row < count; ++row)
     {
         auto& light = activityLights[(std::size_t) row];
@@ -5230,7 +5234,7 @@ bool ChannelRackComponent::updateActivityLights (double elapsedMs)
         const auto keys = engine.soundingKeys (row);
         const auto sounding = (keys[0] | keys[1]) != 0;
         activity::step (light, engine.noteStrikes (row), sounding, fade, elapsedMs);
-        if (activity::shade (light.level) != before && isShown (row))
+        if (activity::shade (light.level) != before && ! covered && isShown (row))
             repaint (selectorBounds (row));
         moving = moving || ! activity::resting (light, sounding, fade);
     }
@@ -5300,7 +5304,9 @@ bool ChannelRackComponent::playheadFrame (double nowMs)
 
     // the playhead shows whenever the shown pattern plays: Pattern mode, or a clip of it in Song mode (Busy Works
     // Beats' video, round 170a: in Song mode the rack showed none), as the Piano Roll's (transportedit::patternPlayhead)
-    if (playing && isShowing())
+    // (round 190y7: nor under a maximised panel's opaque frame, ui/ShotShowing.h: with docking off its step columns made
+    // the panel in front paint them again ~25 times a second; the step shows again at once when the rack does)
+    if (playing && isShowing() && ! ui::hiddenBehindOpaque (*this))
     {
         const auto& song = engine.getSong();
         // (between two audio blocks it moves on at the song's tempo, round 174e: the step lights when it is heard)
