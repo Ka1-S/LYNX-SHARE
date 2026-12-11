@@ -1,6 +1,7 @@
-# Flatpak of a released LYNX SHARE Linux x86_64 tarball; nothing is compiled here.
+# Flatpak of a released LYNX SHARE Linux tarball (x86_64 or aarch64, built on a host of that architecture); nothing
+# is compiled here.
 # Input contract: the directory holding a copy of this manifest also holds
-#   stage/                          the LYNX-<version>-linux-x86_64.tar.gz unpacked with its leading directory removed
+#   stage/                          the LYNX-<version>-linux-<arch>.tar.gz unpacked with its leading directory removed
 #   com.lynx_share.LYNX.appdata.xml resources/linux/com.lynx_share.LYNX.appdata.xml with @VERSION@ and @DATE@ substituted
 # Exported files carry the app ID, as Flatpak only exports names starting with it; the upstream assets stay unchanged.
 id: com.lynx_share.LYNX
