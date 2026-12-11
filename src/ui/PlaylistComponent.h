@@ -1527,7 +1527,10 @@ public:
     // round 190y0 (issue #426): the layout as core/RangeEdit.h names it, and the Razor switch on the tool strip
     rangeedit::Layout rangeLayout() const;
     void setRazorSwitch (bool on);
-    rangeedit::RangeClip& rangeClipboardForCheck() { return rangeClipboard(); }
+    rangeedit::RangeSetClip& rangeClipboardForCheck() { return rangeClipboard(); }
+    // round 190y2 (issue #426): several ranges at once (Shift+drag adds one, REAPER), all of them in Song::trackRange +
+    // Song::moreRanges; every command acts on all of them
+    void setRangeSetForSnapshot (const rangeedit::RangeSet& set) { setRangeSet (set); }
 private:
     bool rangeMouseDown (const juce::MouseEvent& e);
     void rangeMouseDrag (const juce::MouseEvent& e);
@@ -1538,6 +1541,7 @@ private:
     std::vector<juce::Rectangle<int>> rangeRects (const TrackRange& r) const;
     bool rangeHit (juce::Point<int> p) const;
     void setTrackRange (const TrackRange& r);
+    void setRangeSet (const rangeedit::RangeSet& set); // (round 190y2: normalised, no undo step of its own)
     TrackRange rangeAt (juce::Point<int> a, juce::Point<int> b) const;
     TrackRange rangeDraft;
     juce::Point<int> rangeDownPos;
@@ -1547,9 +1551,18 @@ private:
     // (round 190y0: a drag of the range's left (1) or right (2) edge moves that edge, REAPER's "Move razor selection
     // edges"; the other edge's tick stays in rangeEdgeFixed, -1 = no edge drag)
     std::int64_t rangeEdgeFixed = -1;
-    int rangeEdgeAt (juce::Point<int> p) const;
+    int rangeEdgeAt (juce::Point<int> p, int* index = nullptr) const;
+    // round 190y2 (issue #426): Shift adds the drawn range to the set (REAPER's "Add to existing razor selection
+    // area"); an edge's drag acts on range `rangeGrabbed` of the set; with Alt it stretches the content of every range
+    // (REAPER's "Stretch razor selection area: Alt left drag either edge"); rangeDraftSet shows where a move, a copy or a
+    // stretch of the whole set lands
+    bool rangeAdding = false, rangeStretching = false, rangeGrabRight = false, rangeNoSnap = false;
+    int rangeGrabbed = -1;
+    rangeedit::RangeSet rangeDraftSet;
+    std::int64_t rangeEdgeTick (const juce::MouseEvent& e) const;
+    double rangeStretchRatio (std::int64_t edgeTick) const;
     std::optional<juce::MouseEvent> rangePress;
-    static rangeedit::RangeClip& rangeClipboard();
+    static rangeedit::RangeSetClip& rangeClipboard();
     static bool& rangeClipboardNewest();
     static int& rangeClipboardTop();
     void clearPointSelection();

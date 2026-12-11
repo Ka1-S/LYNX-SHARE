@@ -12030,6 +12030,12 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
     if (const auto insert = simpletracks::insertOf (song, track); insert > 0)
         menu.addSubMenu (tr ("Clean voice"), ui::cleanVoiceMenu (engine, insert));
     menu.addSeparator();
+    // round 190y2 (190xw's leftover): BandLab's track menu has "Duplicate Track" (its app's me_duplicate_track; Shift+D on
+    // BandLab web): the track with its clips, instrument and effects right under it (Live's Duplicate, session::duplicateTrack)
+    menu.addItem (tr ("Duplicate track"), [this, track] {
+        engine.editSong ([track] (Song& s) { session::duplicateTrack (s, track); });
+        repaint();
+    });
     menu.addItem (tr ("Delete"), [this, tracks = tracksForMenu (track)] { deleteTracksAsked (tracks); });
     menu.addSeparator();
     menu.addSubMenu (tr ("More"), buildFlTrackMenu (track));
@@ -16891,8 +16897,8 @@ void PlaylistComponent::refreshToolKeys (const std::function<juce::String (const
 void PlaylistComponent::mouseMove (const juce::MouseEvent& e)
 {
     updateHover (e.getPosition(), e.mods);
-    // round 190y0 (issue #426): a range's edge can be dragged (PlaylistRange190pa.inc)
-    if (! engine.getSong().trackRange.empty() && rangeEditsOn() && rangeLayout() != rangeedit::Layout::clipLaunch && ! e.mods.isAnyModifierKeyDown()
+    // round 190y0 (issue #426): a range's edge can be dragged (PlaylistRange190pa.inc; round 190y2: Shift / Alt too, any range of the set)
+    if (! engine.getSong().trackRange.empty() && rangeEditsOn() && rangeLayout() != rangeedit::Layout::clipLaunch && ! flmods::ctrl (e.mods)
         && rangeEdgeAt (e.getPosition()) != 0)
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
     updateSliceHover (e.getPosition(), ! e.mods.isAltDown()); // issue #340 (round 190st)

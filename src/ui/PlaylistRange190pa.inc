@@ -12,6 +12,11 @@
 // tool strip's Razor switch (REAPER's razor edit button; Simple always, Pattern with the extra) makes a plain drag draw
 // one; Ctrl+drag inside a range lays a copy (REAPER, Live); every command is one undo step with its own name
 // (core/UndoNames.h range*). FL's gestures in the Pattern layout are untouched while the extra is off.
+//
+// Round 190y2 (issue #426, REAPER 7 user guide 7.2.3): Alt+drag of an edge stretches what every range holds (Shift+Alt:
+// no snap; Shift alone moves an edge without snap); Shift+drag with the Razor switch (Shift+Ctrl+Alt+drag without it)
+// adds a range to the set, on other tracks or at other times; a move, a copy and every command act on all of them.
+// Not in the Clip-launch Arrangement: Live's time selection is one span with no edge handles.
 
 rangeedit::Layout PlaylistComponent::rangeLayout() const
 {
@@ -36,9 +41,9 @@ void PlaylistComponent::setRazorSwitch (bool on)
     repaint();
 }
 
-rangeedit::RangeClip& PlaylistComponent::rangeClipboard()
+rangeedit::RangeSetClip& PlaylistComponent::rangeClipboard()
 {
-    static rangeedit::RangeClip clip;
+    static rangeedit::RangeSetClip clip; // (round 190y2: every range of the set)
     return clip;
 }
 
@@ -100,26 +105,47 @@ std::vector<juce::Rectangle<int>> PlaylistComponent::rangeRects (const TrackRang
     return out;
 }
 
-int PlaylistComponent::rangeEdgeAt (juce::Point<int> p) const
+int PlaylistComponent::rangeEdgeAt (juce::Point<int> p, int* index) const
 {
-    // round 190y0: within 3 px of a band's left or right edge, on its rows
-    for (const auto& r : rangeRects (engine.getSong().trackRange))
-        if (p.y >= r.getY() && p.y < r.getBottom())
-        {
-            if (std::abs (p.x - r.getX()) <= 3)
-                return 1;
-            if (std::abs (p.x - r.getRight()) <= 3)
-                return 2;
-        }
+    // round 190y0: within 3 px of a band's left or right edge, on its rows (round 190y2: of any range of the set; its
+    // index in the set)
+    const auto set = rangeedit::rangesOf (engine.getSong());
+    for (int i = 0; i < (int) set.size(); ++i)
+        for (const auto& r : rangeRects (set[(std::size_t) i]))
+            if (p.y >= r.getY() && p.y < r.getBottom())
+            {
+                const auto edge = std::abs (p.x - r.getX()) <= 3 ? 1 : std::abs (p.x - r.getRight()) <= 3 ? 2 : 0;
+                if (edge != 0)
+                {
+                    if (index != nullptr)
+                        *index = i;
+                    return edge;
+                }
+            }
     return 0;
 }
 
 bool PlaylistComponent::rangeHit (juce::Point<int> p) const
 {
-    for (const auto& r : rangeRects (engine.getSong().trackRange))
-        if (r.contains (p))
-            return true;
+    for (const auto& range : rangeedit::rangesOf (engine.getSong()))
+        for (const auto& r : rangeRects (range))
+            if (r.contains (p))
+                return true;
     return false;
+}
+
+std::int64_t PlaylistComponent::rangeEdgeTick (const juce::MouseEvent& e) const
+{
+    // (round 190y2: an edge follows the grid; Shift = no snap, REAPER's "Shift ... to ignore snap")
+    const auto t = rangeNoSnap ? (std::int64_t) std::llround (xToTick (e.x)) : snapLine (xToTick (e.x));
+    return juce::jmax<std::int64_t> (0, t);
+}
+
+double PlaylistComponent::rangeStretchRatio (std::int64_t edgeTick) const
+{
+    const auto set = rangeedit::rangesOf (engine.getSong());
+    return rangeedit::stretchFactor (engine.getSong(), set, (std::size_t) juce::jmax (0, rangeGrabbed), rangeGrabRight, edgeTick,
+                                     rangeNoSnap ? 1 : juce::jmax<std::int64_t> (1, gridTicks()));
 }
 
 void PlaylistComponent::paintTrackRange (juce::Graphics& g)
@@ -146,22 +172,60 @@ void PlaylistComponent::paintTrackRange (juce::Graphics& g)
             }
         }
     };
-    if (drag == Drag::range)
-        draw (rangeRects (rangeDraft), 0.22f, 0.9f);
-    else if (drag == Drag::rangeMove)
+    const auto set = rangeedit::rangesOf (engine.getSong());
+    auto drawSet = [&] (const rangeedit::RangeSet& ranges, float fill, float edge, int skip = -1) {
+        for (int i = 0; i < (int) ranges.size(); ++i)
+            if (i != skip)
+                draw (rangeRects (ranges[(std::size_t) i]), fill, edge);
+    };
+    if (drag == Drag::range && rangeStretching) // (round 190y2: where the stretched ranges reach, the old spans faint)
     {
-        draw (rangeRects (engine.getSong().trackRange), 0.0f, 0.45f);
+        drawSet (set, 0.0f, 0.45f);
+        drawSet (rangeDraftSet, 0.22f, 0.9f);
+        // REAPER draws the stretched content; LYNX hatches the new spans (the clips change once the drag ends)
+        g.setColour (colour.withAlpha (0.35f));
+        for (const auto& range : rangeDraftSet)
+            for (const auto& r : rangeRects (range))
+            {
+                const juce::Graphics::ScopedSaveState inside (g);
+                g.reduceClipRegion (r);
+                for (auto x = r.getX() - r.getHeight(); x < r.getRight(); x += 8)
+                    g.drawLine ((float) x, (float) r.getBottom(), (float) (x + r.getHeight()), (float) r.getY(), 1.0f);
+            }
+    }
+    else if (drag == Drag::range)
+    {
+        // a new range (Shift: added to the set) or an edge of range rangeGrabbed moving
+        if (rangeAdding || rangeEdgeFixed >= 0)
+            drawSet (set, 0.22f, 0.9f, rangeEdgeFixed >= 0 ? rangeGrabbed : -1);
         draw (rangeRects (rangeDraft), 0.22f, 0.9f);
     }
+    else if (drag == Drag::rangeMove)
+    {
+        drawSet (set, 0.0f, 0.45f);
+        drawSet (rangeDraftSet, 0.22f, 0.9f);
+    }
     else
-        draw (rangeRects (engine.getSong().trackRange), 0.22f, 0.9f);
+        drawSet (set, 0.22f, 0.9f);
 }
 
 void PlaylistComponent::setTrackRange (const TrackRange& r)
 {
-    if (engine.getSong().trackRange == r)
+    if (engine.getSong().trackRange == r && engine.getSong().moreRanges.empty())
         return;
-    engine.editSong ([r] (Song& s) { s.trackRange = r; }, false); // (a selection: no undo step of its own)
+    engine.editSong ([r] (Song& s) {
+        s.trackRange = r;
+        s.moreRanges.clear(); // (round 190y2: one range is a set of one)
+    }, false); // (a selection: no undo step of its own)
+    repaint();
+}
+
+void PlaylistComponent::setRangeSet (const rangeedit::RangeSet& set)
+{
+    const auto n = rangeedit::normalised (set);
+    if (rangeedit::rangesOf (engine.getSong()) == n)
+        return;
+    engine.editSong ([n] (Song& s) { rangeedit::setRanges (s, n); }, false);
     repaint();
 }
 
@@ -185,29 +249,52 @@ bool PlaylistComponent::rangeMouseDown (const juce::MouseEvent& e)
     // the Pattern layout's extra and the Simple layout: Ctrl+Alt+drag (in Live's Arrangement Ctrl+Alt+drag scrolls the
     // display, Live 12 manual 42.16: the Clip-launch layout leaves it alone)
     rangeCopying = false;
-    if (left && ! clipLaunch && flmods::ctrl (e.mods) && e.mods.isAltDown() && ! e.mods.isShiftDown())
+    rangeAdding = false;
+    rangeStretching = false;
+    rangeNoSnap = false;
+    rangeGrabbed = -1;
+    rangeDraftSet.clear();
+    // (round 190y2: Shift+Ctrl+Alt+drag adds the range to the set, REAPER's Shift+Alt+right drag)
+    if (left && ! clipLaunch && flmods::ctrl (e.mods) && e.mods.isAltDown())
     {
         drag = Drag::range;
+        rangeAdding = e.mods.isShiftDown();
         rangeDownPos = e.getPosition();
         rangeDraft = {};
         repaint();
         return true;
     }
     const auto& song = engine.getSong();
+    const auto set = rangeedit::rangesOf (song);
     rangeEdgeFixed = -1;
     // round 190y0 (issue #426): a drag of an edge moves that edge (REAPER's "Move razor selection edges: Left drag either
     // edge"); the tracks stay. Not in the Clip-launch Arrangement: Live's time selection has no edge handles (Shift+click
-    // extends it there, and a press near its edge starts a new one)
-    if (left && ! clipLaunch && ! e.mods.isAnyModifierKeyDown() && ! song.trackRange.empty())
-        if (const auto edge = rangeEdgeAt (e.getPosition()); edge != 0)
+    // extends it there, and a press near its edge starts a new one). Round 190y2: Shift = no snap; Alt+drag stretches
+    // the content of every range of the set (REAPER's "Stretch razor selection area: Alt left drag either edge",
+    // Shift+Alt: no snap)
+    if (left && ! clipLaunch && ! flmods::ctrl (e.mods) && ! set.empty())
+    {
+        int index = -1;
+        if (const auto edge = rangeEdgeAt (e.getPosition(), &index); edge != 0 && index >= 0)
         {
+            const auto& grabbed = set[(std::size_t) index];
             drag = Drag::range;
-            rangeEdgeFixed = edge == 1 ? song.trackRange.to : song.trackRange.from;
+            rangeGrabbed = index;
+            rangeGrabRight = edge == 2;
+            rangeStretching = e.mods.isAltDown();
+            rangeNoSnap = e.mods.isShiftDown();
+            rangeEdgeFixed = edge == 1 ? grabbed.to : grabbed.from;
             rangeDownPos = e.getPosition();
-            rangeDraft = song.trackRange;
+            rangeDraft = grabbed;
+            if (rangeStretching)
+            {
+                rangeDraftSet = set;
+                ui::postHint ({ tr ("Stretch range: drag the edge; what the range holds plays faster or slower (Shift: no snap)"), {}, false, false }, 4000);
+            }
             return true;
         }
-    if (! song.trackRange.empty() && ! e.mods.isMiddleButtonDown() && rangeHit (e.getPosition()))
+    }
+    if (! set.empty() && ! e.mods.isMiddleButtonDown() && rangeHit (e.getPosition()))
     {
         if (flmods::popup (e.mods))
         {
@@ -223,18 +310,23 @@ bool PlaylistComponent::rangeMouseDown (const juce::MouseEvent& e)
             rangeCopying = copyDrag;
             rangeDownPos = e.getPosition();
             rangeDraft = song.trackRange;
+            rangeDraftSet = set; // (round 190y2: every range of the set goes)
             return true;
         }
     }
     // round 190y0 (issue #426): the tool strip's Razor switch (REAPER's razor button, its override set B): a plain left
     // drag in the grid draws a range whatever the tool, over clips and lanes too; a click without a drag stays the
     // tool's click (rangeMouseUp replays the press)
-    if (left && ! e.mods.isAnyModifierKeyDown() && e.getNumberOfClicks() == 1 && rangeedit::razorDrawing (rangeLayout()))
+    // (round 190y2: Shift+drag adds the range to the set, REAPER's Shift for "Add to existing razor selection area")
+    const auto shiftOnly = e.mods.isShiftDown() && ! flmods::ctrl (e.mods) && ! e.mods.isAltDown();
+    if (left && (! e.mods.isAnyModifierKeyDown() || shiftOnly) && e.getNumberOfClicks() == 1 && rangeedit::razorDrawing (rangeLayout()))
     {
         const auto track = laneAt (e.getPosition()).track >= 0 ? laneAt (e.getPosition()).track : yToTrack (e.y);
         if (track >= 0 && track < numTracks() && ! projection.isChild (track))
         {
-            setTrackRange ({});
+            rangeAdding = shiftOnly;
+            if (! rangeAdding)
+                setTrackRange ({});
             drag = Drag::range;
             rangePlainPress = true;
             rangePress.reset();
@@ -277,10 +369,21 @@ bool PlaylistComponent::rangeMouseDown (const juce::MouseEvent& e)
 
 void PlaylistComponent::rangeMouseDrag (const juce::MouseEvent& e)
 {
+    if (drag == Drag::range && rangeEdgeFixed >= 0 && rangeStretching) // (round 190y2: Alt+drag of an edge stretches every range)
+    {
+        const auto ratio = rangeStretchRatio (rangeEdgeTick (e));
+        rangeDraftSet.clear();
+        for (const auto& r : rangeedit::rangesOf (engine.getSong()))
+            rangeDraftSet.push_back (rangeedit::stretchedSpan (r, ratio, rangeGrabRight));
+        ui::postHint ({ tr ("Stretch range  x{0}", { juce::String (ratio, 3) }), {}, false, false }, 1500);
+        repaint();
+        return;
+    }
     if (drag == Drag::range && rangeEdgeFixed >= 0) // (round 190y0: an edge's drag)
     {
-        const auto t = juce::jmax<std::int64_t> (0, snapLine (xToTick (e.x)));
-        rangeDraft = engine.getSong().trackRange;
+        const auto t = rangeEdgeTick (e);
+        const auto set = rangeedit::rangesOf (engine.getSong());
+        rangeDraft = rangeGrabbed >= 0 && rangeGrabbed < (int) set.size() ? set[(std::size_t) rangeGrabbed] : engine.getSong().trackRange;
         rangeDraft.from = std::min (rangeEdgeFixed, t);
         rangeDraft.to = std::max (rangeEdgeFixed, t);
         repaint();
@@ -292,16 +395,20 @@ void PlaylistComponent::rangeMouseDrag (const juce::MouseEvent& e)
         repaint();
         return;
     }
-    const auto& r = engine.getSong().trackRange;
-    const auto dt = juce::jmax (-r.from, snapLine (xToTick (e.x)) - snapLine (xToTick (rangeDownPos.x)));
-    const auto dtr = juce::jmax (-r.top(), yToTrack (e.y) - yToTrack (rangeDownPos.y));
-    rangeDraft = r;
-    rangeDraft.from += dt;
-    rangeDraft.to += dt;
-    for (auto& t : rangeDraft.tracks)
-        t += dtr;
-    if (dtr != 0)
-        rangeDraft.laneAutomation = -1;
+    const auto set = rangeedit::rangesOf (engine.getSong());
+    const auto dt = juce::jmax (-rangeedit::setFrom (set), snapLine (xToTick (e.x)) - snapLine (xToTick (rangeDownPos.x)));
+    const auto dtr = juce::jmax (-rangeedit::setTop (set), yToTrack (e.y) - yToTrack (rangeDownPos.y));
+    rangeDraftSet = set; // (round 190y2: every range of the set, by the same amount)
+    for (auto& r : rangeDraftSet)
+    {
+        r.from += dt;
+        r.to += dt;
+        for (auto& t : r.tracks)
+            t += dtr;
+        if (dtr != 0)
+            r.laneAutomation = -1;
+    }
+    rangeDraft = rangeDraftSet.empty() ? TrackRange {} : rangeDraftSet.front();
     repaint();
 }
 
@@ -324,23 +431,52 @@ void PlaylistComponent::rangeMouseUp (const juce::MouseEvent& e)
     }
     rangePlainPress = false;
     rangePress.reset();
+    if (drag == Drag::range && rangeEdgeFixed >= 0 && rangeStretching) // (round 190y2: the stretch, one undo step)
+    {
+        const auto ratio = rangeStretchRatio (rangeEdgeTick (e));
+        const auto right = rangeGrabRight;
+        rangeEdgeFixed = -1;
+        rangeStretching = false;
+        rangeDraft = {};
+        rangeDraftSet.clear();
+        if (std::abs (ratio - 1.0) > 1.0e-9)
+            engine.editSong (undonames::Action::rangeStretch, [ratio, right] (Song& s) {
+                rangeedit::setRanges (s, rangeedit::stretchRanges (s, rangeedit::rangesOf (s), ratio, right));
+            });
+        repaint();
+        return;
+    }
     if (drag == Drag::range && rangeEdgeFixed >= 0) // (round 190y0: an edge's drag; a selection, no undo step)
     {
-        const auto t = juce::jmax<std::int64_t> (0, snapLine (xToTick (e.x)));
-        auto r = engine.getSong().trackRange;
-        r.from = std::min (rangeEdgeFixed, t);
-        r.to = std::max (rangeEdgeFixed, t);
+        const auto t = rangeEdgeTick (e);
+        auto set = rangeedit::rangesOf (engine.getSong());
+        if (rangeGrabbed >= 0 && rangeGrabbed < (int) set.size())
+        {
+            auto& r = set[(std::size_t) rangeGrabbed];
+            r.from = std::min (rangeEdgeFixed, t);
+            r.to = std::max (rangeEdgeFixed, t);
+            if (r.empty())
+                set.erase (set.begin() + rangeGrabbed);
+        }
         rangeEdgeFixed = -1;
         rangeDraft = {};
-        setTrackRange (r.empty() ? TrackRange {} : r);
+        setRangeSet (set);
         repaint();
         return;
     }
     if (drag == Drag::range)
     {
         const auto r = rangeAt (rangeDownPos, e.getPosition());
-        setTrackRange (r);
-        if (! r.empty())
+        if (std::exchange (rangeAdding, false)) // (round 190y2: Shift adds it to the set)
+            setRangeSet (rangeedit::addRange (rangeedit::rangesOf (engine.getSong()), r));
+        else
+            setTrackRange (r);
+        if (const auto count = (int) rangeedit::rangesOf (engine.getSong()).size(); count > 1)
+            ui::postHint ({ tr ("{0} ranges: a drag inside one moves them all, Ctrl+drag copies them, Alt+drag of an edge stretches them; Delete, Ctrl+X / C / V, Ctrl+B act on all",
+                                { juce::String (count) }),
+                            {}, false, false },
+                          5000);
+        else if (! r.empty())
             ui::postHint ({ r.laneAutomation >= 0 ? tr ("Range on one automation lane: Delete, Ctrl+X / C / V, Ctrl+B duplicates; right-click for more; Esc clears it")
                                                   : tr ("Range on {0} track(s): Delete, Ctrl+X / C / V, Ctrl+B duplicates, Ctrl+E splits; right-click for more; Esc clears it",
                                                         { juce::String ((int) r.tracks.size()) }),
@@ -350,17 +486,19 @@ void PlaylistComponent::rangeMouseUp (const juce::MouseEvent& e)
         repaint();
         return;
     }
-    const auto r = engine.getSong().trackRange;
-    const auto dt = juce::jmax (-r.from, snapLine (xToTick (e.x)) - snapLine (xToTick (rangeDownPos.x)));
-    const auto dtr = juce::jmax (-r.top(), yToTrack (e.y) - yToTrack (rangeDownPos.y));
+    const auto set = rangeedit::rangesOf (engine.getSong());
+    const auto dt = juce::jmax (-rangeedit::setFrom (set), snapLine (xToTick (e.x)) - snapLine (xToTick (rangeDownPos.x)));
+    const auto dtr = juce::jmax (-rangeedit::setTop (set), yToTrack (e.y) - yToTrack (rangeDownPos.y));
     rangeDraft = {};
+    rangeDraftSet.clear();
     const auto copying = std::exchange (rangeCopying, false);
     if (dt != 0 || dtr != 0)
     {
-        if (copying) // (round 190y0: Ctrl+drag, one step "Copy range")
-            engine.editSong (undonames::Action::rangeCopy, [dt, dtr] (Song& s) { s.trackRange = rangeedit::copyRangeTo (s, s.trackRange, dt, dtr); });
+        // (round 190y0: Ctrl+drag, one step "Copy range"; round 190y2: every range of the set)
+        if (copying)
+            engine.editSong (undonames::Action::rangeCopy, [dt, dtr] (Song& s) { rangeedit::setRanges (s, rangeedit::copyRangesTo (s, rangeedit::rangesOf (s), dt, dtr)); });
         else
-            engine.editSong (undonames::Action::rangeMove, [dt, dtr] (Song& s) { s.trackRange = rangeedit::moveRange (s, s.trackRange, dt, dtr); });
+            engine.editSong (undonames::Action::rangeMove, [dt, dtr] (Song& s) { rangeedit::setRanges (s, rangeedit::moveRanges (s, rangeedit::rangesOf (s), dt, dtr)); });
     }
     repaint();
 }
@@ -373,7 +511,7 @@ bool PlaylistComponent::rangeKeyPressed (const juce::KeyPress& key)
     const auto cmd = mods.isCommandDown() && ! mods.isShiftDown() && ! mods.isAltDown();
     const auto code = key.getKeyCode();
     const auto letter = keys::letterOfKeyCode (code);
-    if (engine.getSong().trackRange.empty())
+    if (rangeedit::rangesOf (engine.getSong()).empty())
     {
         // a range copied last: Ctrl+V lays it at the song position (Live's insert marker in the Clip-launch layout)
         if (cmd && letter == 'V' && rangeClipboardNewest() && ! rangeClipboard().empty())
@@ -408,22 +546,24 @@ bool PlaylistComponent::rangeKeyPressed (const juce::KeyPress& key)
 
 void PlaylistComponent::rangeCommand (RangeCommand which)
 {
-    const auto r = engine.getSong().trackRange;
+    // (round 190y2, issue #426: every command acts on every range of the set, REAPER's "moved/copied together")
+    const auto set = rangeedit::rangesOf (engine.getSong());
+    const auto has = ! set.empty();
     switch (which)
     {
         case RangeCommand::copy:
         case RangeCommand::cut:
-            if (r.empty())
+            if (! has)
                 return;
-            rangeClipboard() = rangeedit::copyRange (engine.getSong(), r);
+            rangeClipboard() = rangeedit::copyRanges (engine.getSong(), set);
             rangeClipboardNewest() = true;
-            rangeClipboardTop() = r.top();
+            rangeClipboardTop() = rangeedit::setTop (set);
             if (which == RangeCommand::cut)
-                engine.editSong (undonames::Action::rangeCut, [] (Song& s) { rangeedit::clearRange (s, s.trackRange); });
+                engine.editSong (undonames::Action::rangeCut, [] (Song& s) { rangeedit::clearRanges (s, rangeedit::rangesOf (s)); });
             break;
         case RangeCommand::clear:
-            if (! r.empty())
-                engine.editSong (undonames::Action::rangeDelete, [] (Song& s) { rangeedit::clearRange (s, s.trackRange); });
+            if (has)
+                engine.editSong (undonames::Action::rangeDelete, [] (Song& s) { rangeedit::clearRanges (s, rangeedit::rangesOf (s)); });
             break;
         case RangeCommand::paste:
         {
@@ -432,10 +572,10 @@ void PlaylistComponent::rangeCommand (RangeCommand which)
                 return;
             std::int64_t at = 0;
             int top = 0;
-            if (! r.empty())
+            if (has)
             {
-                at = r.from;
-                top = r.top();
+                at = rangeedit::setFrom (set);
+                top = rangeedit::setTop (set);
             }
             else if (layoutstyle::current() == layoutstyle::Style::clipLaunch && insertMarkTrack >= 0 && insertMarkTick >= 0)
             {
@@ -448,25 +588,25 @@ void PlaylistComponent::rangeCommand (RangeCommand which)
                 top = rangeClipboardTop();
             }
             int skipped = 0;
-            engine.editSong (undonames::Action::rangePaste, [&] (Song& s) { s.trackRange = rangeedit::pasteRange (s, at, top, clip, &skipped); });
+            engine.editSong (undonames::Action::rangePaste, [&] (Song& s) { rangeedit::setRanges (s, rangeedit::pasteRanges (s, at, top, clip, &skipped)); });
             if (skipped > 0)
                 ui::postHint ({ tr ("{0} automation lane(s) stay out: a lane belongs to its own track", { juce::String (skipped) }), {}, false, false }, 4000);
             break;
         }
         case RangeCommand::duplicate:
-            if (! r.empty())
-                engine.editSong (undonames::Action::rangeDuplicate, [] (Song& s) { s.trackRange = rangeedit::duplicateRange (s, s.trackRange); });
+            if (has)
+                engine.editSong (undonames::Action::rangeDuplicate, [] (Song& s) { rangeedit::setRanges (s, rangeedit::duplicateRanges (s, rangeedit::rangesOf (s))); });
             break;
         case RangeCommand::split:
-            if (! r.empty())
+            if (has)
             {
                 const fadedefaults::SplitScope cutFades (engine.getSong().bpm); // round 190tr (#349)
-                engine.editSong (undonames::Action::rangeSplit, [] (Song& s) { rangeedit::splitAtRange (s, s.trackRange); });
+                engine.editSong (undonames::Action::rangeSplit, [] (Song& s) { rangeedit::splitAtRanges (s, rangeedit::rangesOf (s)); });
             }
             break;
         case RangeCommand::render:
-            if (! r.empty())
-                consolidatePlaylistRange (engine, rangeedit::renderClips (engine.getSong(), r), r.top(), r.from, r.to);
+            if (set.size() == 1) // (one range: one render; several are not rendered at once)
+                consolidatePlaylistRange (engine, rangeedit::renderClips (engine.getSong(), set.front()), set.front().top(), set.front().from, set.front().to);
             break;
         case RangeCommand::deselect:
             setTrackRange ({});
@@ -478,10 +618,14 @@ void PlaylistComponent::rangeCommand (RangeCommand which)
 juce::PopupMenu PlaylistComponent::makeRangeMenu()
 {
     const auto& r = engine.getSong().trackRange;
+    const auto set = rangeedit::rangesOf (engine.getSong());
     const auto has = ! r.empty();
-    const auto lane = r.laneAutomation >= 0;
+    const auto several = set.size() > 1; // (round 190y2: a set of ranges)
+    const auto lane = r.laneAutomation >= 0 && ! several;
     juce::PopupMenu menu;
-    menu.addSectionHeader (lane ? tr ("Range on one automation lane") : tr ("Range on {0} track(s)", { juce::String ((int) r.tracks.size()) }));
+    menu.addSectionHeader (several ? tr ("{0} ranges", { juce::String ((int) set.size()) })
+                           : lane  ? tr ("Range on one automation lane")
+                                   : tr ("Range on {0} track(s)", { juce::String ((int) r.tracks.size()) }));
     auto add = [&] (const juce::String& text, int keyChar, bool enabled, RangeCommand c) {
         juce::PopupMenu::Item item (text);
         if (keyChar != 0)
@@ -498,7 +642,7 @@ juce::PopupMenu PlaylistComponent::makeRangeMenu()
     add (tr ("Duplicate range"), 'B', has, RangeCommand::duplicate);
     add (tr ("Split clips at the range's edges"), 'E', has && ! lane, RangeCommand::split);
     menu.addSeparator();
-    add (tr ("Render range to an audio clip..."), 0, has && ! lane, RangeCommand::render);
+    add (tr ("Render range to an audio clip..."), 0, has && ! lane && ! several, RangeCommand::render);
     menu.addSeparator();
     add (tr ("Clear the range selection"), 0, has, RangeCommand::deselect);
     return menu;

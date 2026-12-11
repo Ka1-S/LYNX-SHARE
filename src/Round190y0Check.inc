@@ -267,7 +267,8 @@
                 offline.undo();
                 pump();
                 pl.rangeCommand (PlaylistComponent::RangeCommand::copy);
-                const auto copied = pl.rangeClipboardForCheck();
+                const auto copiedSet = pl.rangeClipboardForCheck(); // (round 190y2: a copy of the set, here one range)
+                const auto copied = copiedSet.parts.size() == 1 ? copiedSet.parts.front().clip : rangeedit::RangeClip {};
                 check ("Ctrl+C keeps every kind", copied.clips.size() == 3 && std::count_if (copied.clips.begin(), copied.clips.end(), [] (const Clip& c) { return c.kind == ClipKind::automation; }) == 1);
                 pl.setTrackRangeForSnapshot (rangeedit::fromCorners (10 * bar, 11 * bar, 0, 2));
                 pl.rangeCommand (PlaylistComponent::RangeCommand::paste);
