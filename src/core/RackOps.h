@@ -164,10 +164,11 @@ int patternSteps (const Song& song, const Pattern& pattern) noexcept;
 // grid, lasts longer than a step, sits on another key than the step key (60) or slides/glides. The Channel
 // Rack then draws a miniature of the notes instead of the steps (as FL does once a channel has piano-roll
 // notes) and a click opens the Piano Roll. LYNX's own rule (FL's exact test is not confirmed).
-bool showsNotePreview (const Pattern& pattern, int channel) noexcept;
+// (round 190y6, issue #451: `unit` = the row's step length, rowgrid::stepTicks; its steps are on its own grid)
+bool showsNotePreview (const Pattern& pattern, int channel, int unit = ticksPerStep) noexcept;
 // The Channel Rack's piano-roll view (FL's "step sequencer / piano roll overview" switch): every channel row shows
 // its notes as a miniature, step patterns included; otherwise only the rows with piano-roll notes do.
-bool showsNotePreview (const Pattern& pattern, int channel, bool pianoRollView) noexcept;
+bool showsNotePreview (const Pattern& pattern, int channel, bool pianoRollView, int unit = ticksPerStep) noexcept;
 
 // Where a row's miniature is drawn (feedback 190bm; FL's Channel rack option "Show complete piano roll preview"):
 // `x` from the left edge of the step grid and `width`, in pixels. The step grid is `gridWidth` wide (the pattern's
@@ -194,11 +195,11 @@ std::pair<int, int> channelKeyRange (const Pattern& pattern, int channel) noexce
 std::vector<bool> euclideanRhythm (int pulses, int steps, int rotation = 0);
 
 // Turns on every `every`-th step of `channel` (from `offset`) over `steps` steps; existing notes stay.
-void fillEverySteps (Pattern& pattern, int channel, int every, int steps, int offset = 0);
+void fillEverySteps (Pattern& pattern, int channel, int every, int steps, int offset = 0, int unit = ticksPerStep);
 
 // Replaces the channel's step notes (notes starting exactly on a step) inside the first `steps` steps by
 // `rhythm`, repeated to fill them. Notes that are off the step grid are left alone.
-void setStepRhythm (Pattern& pattern, int channel, const std::vector<bool>& rhythm, int steps);
+void setStepRhythm (Pattern& pattern, int channel, const std::vector<bool>& rhythm, int steps, int unit = ticksPerStep);
 
 // FL's ghost steps (issue #11): a step turned on at `step` (0-based, `ticksPerStep` long) after the end of a pattern
 // with a set length makes the pattern long enough for it, rounded up to whole bars of `barTicks`. An automatic length
@@ -219,14 +220,14 @@ std::int64_t notesEnd (const Pattern& pattern) noexcept;
 bool growSetLengthToNotes (Pattern& pattern, std::int64_t endBefore, std::int64_t barTicks) noexcept;
 
 // Moves every note of `channel` by `delta` steps, wrapping inside the first `steps` steps.
-void rotateSteps (Pattern& pattern, int channel, int delta, int steps);
+void rotateSteps (Pattern& pattern, int channel, int delta, int steps, int unit = ticksPerStep);
 
 // True when the pattern has notes the step sequencer can't show as steps (off the step grid, another key
 // or a held length): the Playlist then opens it in the Piano Roll.
 bool hasPianoRollNotes (const Pattern& pattern) noexcept;
 
 // Indices of the channel's notes that start inside step `step` (the cell the rack draws).
-std::vector<int> notesInStep (const Pattern& pattern, int channel, int step);
+std::vector<int> notesInStep (const Pattern& pattern, int channel, int step, int unit = ticksPerStep);
 
 // --- channel organisation ----------------------------------------------------------------------
 

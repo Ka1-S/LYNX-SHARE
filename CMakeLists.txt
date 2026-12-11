@@ -432,6 +432,7 @@ target_sources(lynx_core PRIVATE
     src/core/AutoWarp.cpp
     src/core/ScoreLog.cpp
     src/core/ChannelLoops.cpp
+    src/core/RowGrid.cpp
     src/core/PatternBlocks.cpp
     src/core/ChannelBurn.cpp
     src/core/AutoSampler.cpp)

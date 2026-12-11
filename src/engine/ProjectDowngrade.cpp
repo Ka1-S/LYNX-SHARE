@@ -27,6 +27,7 @@
 #include "core/NoteRepeat.h"
 #include "core/PeakShapes.h"
 #include "core/RackRenderer.h"
+#include "core/RowGrid.h"
 #include "core/TrackVersions.h"
 #include "core/Reeverb2.h"
 #include "core/VoiceShift.h"
@@ -3012,6 +3013,28 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
         }
         else
             drop (*objectOf (root), "playlistTrackVersions");
+    }
+    // round 190y6 (issue #451, 0.1.35): a Channel rack row's own step length ("stepTicks") is newer than every release a
+    // copy is for. Each such row gets FL's step again with its notes where they are (the copy plays the same); a loop point
+    // counted in the row's steps is written in FL steps when it fills whole ones, else its repeats are written out as notes
+    // (rowgrid::flattenToFlSteps, as the .flp export does)
+    if (projectJson.contains ("\"stepTicks\""))
+    {
+        juce::String error;
+        if (auto song = ProjectFile::fromJson (juce::JSON::toString (root, true), error))
+        {
+            if (const auto rows = rowgrid::flattenToFlSteps (*song); rows > 0)
+            {
+                copy.lost.push_back ({ TR_NOOP ("{0} Channel rack row(s) with their own step length get the usual 1/16 grid: their notes stay where they are and loops are written out as notes"),
+                                       juce::String (rows), false });
+                auto again = juce::JSON::parse (ProjectFile::toJson (*song, false));
+                for (const auto& p : objectOf (root)->getProperties())
+                    if (! objectOf (again)->hasProperty (p.name))
+                        objectOf (again)->setProperty (p.name, p.value);
+                root = again;
+            }
+        }
+        forEachChannel (root, [] (juce::DynamicObject& c, int) { drop (c, "stepTicks"); });
     }
     for (const auto& s : steps)
     {

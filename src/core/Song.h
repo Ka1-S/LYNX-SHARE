@@ -1163,6 +1163,11 @@ struct ChannelDef
     // 1 chord tones (each note moves to the nearest note of the chord under it), 2 bass (to the chord's bass / root).
     // The pattern keeps its notes; only what plays moves. Saved as the channel's "followChords" when not 0.
     std::uint8_t followChords = 0;
+    // Issue #451 (round 190y6, core/RowGrid.h; a LYNX extra, Studio One's per-lane resolution): the length of one of this
+    // row's steps in the Channel rack, in ticks (1/8T = 320, 1/16 5:4 = 192...); 0 = FL's 1/16 step (every FL import and
+    // every project saved before). Its steps are notes at k · stepTicks and its loop point counts its own steps. Saved as
+    // the channel's "stepTicks" when not 0.
+    int stepTicks = 0;
     InstanceTag instance; // runtime identity of the channel (never saved)
 
     bool hasKeyRegion() const noexcept { return keyLow > 0 || keyHigh < 127; }
@@ -2093,11 +2098,12 @@ struct Pattern
     // The pattern's set length: lengthTicks, or 0 (automatic) for a draft length once the pattern has notes (round 190uf)
     std::int64_t setLength() const noexcept { return draftLength && (! notes.empty() || ! autoNotes.empty()) ? 0 : lengthTicks; }
 
-    bool hasStep (int channel, int step) const noexcept;
+    // (round 190y6, issue #451: `unit` = the row's step length, rowgrid::stepTicks; FL's step by default)
+    bool hasStep (int channel, int step, int unit = ticksPerStep) const noexcept;
     // A muted note on the step counts as an empty step. Turning a step off deletes its notes, or with `muteRemoved` (FL's
     // Channel Rack option "Mute removed steps") mutes them; turning it on with `muteRemoved` unmutes them, data and all,
     // without it adds a new note (as FL's SetStep, REA round 169f: a muted note there is left alone).
-    void toggleStep (int channel, int step, bool muteRemoved = false);
+    void toggleStep (int channel, int step, bool muteRemoved = false, int unit = ticksPerStep);
     // the same for automation `automation`'s step on its automation clip row (round 190ow; autoNotes, no mute option:
     // FL's automation clip channels have no "Mute removed steps" state worth keeping)
     bool hasAutoStep (int automation, int step) const noexcept;

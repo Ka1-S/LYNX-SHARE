@@ -119,6 +119,7 @@ inline constexpr std::string_view onSince0135[] = {
     "appearance.areaTones",      // issue #422: the areas' own tones (Theme.h colour::areas)
     "simple.wheelByTrack",       // issues #488 / #489
     "playlist.shortToolSets",    // round 190xw (B8): the Simple / Clip-launch layouts only; every tool key works
+    "rack.stepLengths",          // issue #451 (round 190y6): a column and a menu; FL's 1/16 rows stay until one is changed
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

@@ -41,6 +41,7 @@
 #include "core/ProjectKey.h"
 #include "core/ProjectSafety.h"
 #include "core/RemotePlugins.h"
+#include "core/RowGrid.h" // round 190y6 (issue #451)
 #include "core/SessionOps.h"
 #include "engine/Text.h"
 
@@ -2160,6 +2161,8 @@ juce::var channelToVar (const ChannelDef& c)
         o->setProperty ("editorScale", c.editorScale);
     if (c.followChords != 0) // round 190pf: the channel's notes follow the Chord lane (absent = off, as every project before)
         o->setProperty ("followChords", (int) c.followChords);
+    if (c.stepTicks != 0) // round 190y6 (issue #451): the row's own step length in the Channel rack (absent = FL's 1/16)
+        o->setProperty ("stepTicks", c.stepTicks);
         if (c.flWrapperFlags >= 0)
             o->setProperty ("flWrapperFlags", c.flWrapperFlags);
         if (c.smartDisable) // (round 190ok: FL's generator smart disable; absent = off, as every project before it)
@@ -2511,6 +2514,9 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
     def.flWrapperFlags = (int) c.getProperty ("flWrapperFlags", -1);
     def.smartDisable = (bool) c.getProperty ("smartDisable", false); // (round 190ok)
     def.followChords = (std::uint8_t) juce::jlimit (0, 2, (int) c.getProperty ("followChords", 0)); // (round 190pf)
+    // round 190y6 (issue #451): the row's step length; a value LYNX cannot use reads as FL's step
+    if (const auto ticks = (int) c.getProperty ("stepTicks", 0); ticks >= rowgrid::minTicks && ticks <= rowgrid::maxTicks && ticks != ticksPerStep)
+        def.stepTicks = ticks;
     if (c.hasProperty ("flOrigin"))
         def.flOrigin = flOriginFromVar (c["flOrigin"]);
     if (const auto& from = c["receiveFrom"]; from.isArray() && from.size() >= 2)

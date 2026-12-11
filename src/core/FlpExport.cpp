@@ -15,6 +15,7 @@
 #include "core/FlpImport.h" // (round 190rm: flRawRange, the song-start values' ranges)
 #include "core/TrackVersions.h"
 #include "core/RackAutomation.h" // round 190ow (PAT-7: FL's channel order)
+#include "core/RowGrid.h" // round 190y6 (issue #451)
 #include "core/ModulatorExport.h"
 #include "core/TrackClips.h"
 #include "core/TrackStates.h"
@@ -2287,6 +2288,10 @@ flp::Project toProject (const Song& input, const Options& options, Report& repor
     // track versions (round 190pe, a LYNX extra): FL has none; each track goes over as the version it plays
     if (const auto n = trackversions::keepActiveOnly (song); n > 0)
         report.notes.push_back ("Track versions: " + std::to_string (n) + " version(s) that are not active left out (each track is written as the version it plays)");
+    // round 190y6 (issue #451): FL has no step length per Channel rack row; such rows go with FL's step, their notes where
+    // they are, a loop point in FL steps when it fills whole ones, else written out as notes
+    if (const auto n = rowgrid::flattenToFlSteps (song); n > 0)
+        report.notes.push_back ("Step lengths: " + std::to_string (n) + " Channel rack row(s) with their own step length written on FL's 1/16 grid (notes in place, loops written out where FL's steps can't hold them)");
     if (patternblocks::active (song))
     {
         const auto n = patternblocks::toClipsInEveryArrangement (song);

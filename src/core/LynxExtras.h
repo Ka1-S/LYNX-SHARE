@@ -454,6 +454,11 @@ inline constexpr Item items[] = {
     { "rack.shiftDragSelection", TR_NOOP ("Channel Rack"), TR_NOOP ("Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)"),
       TR_NOOP ("With several channels selected in the Channel rack, Shift+drag on the volume or pan knob of one of them moves that knob on every selected channel, each by the same amount. FL Studio's Shift does nothing on these knobs. Its only switch is here."),
       "ui-options.txt:rackShiftDragSelection" },
+    // issue #451 (round 190y6, core/RowGrid.h): FL 2026 has no step length per channel (REA: its rack and channel forms);
+    // on by default: a column and a menu, FL's 1/16 rows, gestures and files unchanged until a row gets a length
+    { "rack.stepLengths", TR_NOOP ("Channel Rack"), TR_NOOP ("Step length per row: polyrhythms in the step sequencer (LYNX)"),
+      TR_NOOP ("Each Channel rack row can have its own step length (1/8, 1/8T, 1/16 5:4...): its steps are drawn at their real duration and its loop point counts them, so rows of different lengths and rates play against each other. Set it in the step-length column (shown with Advanced looping or once a row has a length) or the channel menu's Step length. FL Studio's rows all use 1/16; exports write the notes where they play. Its only switch is here."),
+      "ui-options.txt:rackStepLengths" },
     { "rack.selectionControls", TR_NOOP ("Channel Rack"), TR_NOOP ("Knobs and mute switches of a selected channel change every selected channel (LYNX)"),
       TR_NOOP ("With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here."),
       "ui-options.txt:rackSelectionControls" },

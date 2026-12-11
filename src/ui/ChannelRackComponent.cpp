@@ -20,6 +20,8 @@
 #include "ui/UiTrace.h"
 #include "ui/TextCache.h"
 #include "ui/ChannelRackComponent.h"
+
+#include <limits>
 #include "ui/Notices.h" // round 190qx
 #include "core/NoteRepeat.h"
 #include "ui/PaintAB.h"
@@ -71,6 +73,7 @@
 #include "core/TransportEdit.h"
 #include "core/ChannelBurn.h"
 #include "core/ChannelLoops.h"
+#include "core/RowGrid.h" // issue #451 (round 190y6)
 #include "core/SoundFont.h"
 #include "core/Vfx.h"
 #include "core/CrossPaste.h"   // issue #232 stage 2 (round 190nz)
@@ -174,10 +177,10 @@ juce::String instrumentLabel (InstrumentKind k)
     }
 }
 
-void setStep (Pattern& p, int channel, int step, bool on, bool muteRemoved = false)
+void setStep (Pattern& p, int channel, int step, bool on, bool muteRemoved = false, int unit = ticksPerStep)
 {
-    if (p.hasStep (channel, step) != on)
-        p.toggleStep (channel, step, muteRemoved);
+    if (p.hasStep (channel, step, unit) != on)
+        p.toggleStep (channel, step, muteRemoved, unit);
 }
 
 juce::String channelName (const Song& song, int row)
@@ -264,7 +267,7 @@ PreviewSpan ChannelRackComponent::previewSpan() const
 {
     auto visible = 0;
     if (const auto* holder = getParentComponent())
-        visible = holder->getWidth() - gridLeft() - 8 - (advancedLoopShown() ? loopColumnWidth : 0);
+        visible = holder->getWidth() - gridLeft() - 8 - sideColumnsWidth();
     // (at least 8 steps wide: a rack squeezed narrower than that scrolls its miniatures too)
     return notePreviewSpan (numSteps() * stepWidth, juce::jmax (visible, 8 * stepWidth), stickyX, completePreview.load (std::memory_order_relaxed));
 }
@@ -456,7 +459,7 @@ void ChannelRackComponent::updateSize()
     // FL's ghost steps: when the rack is wider than the pattern, the free width shows faint steps after its end;
     // clicking one adds a step there and makes the pattern longer (issue #11)
     ghostSteps = 0;
-    const auto loopColumn = advancedLoopShown() ? loopColumnWidth : 0; // (FL's advanced looping controls, at the right)
+    const auto loopColumn = sideColumnsWidth(); // (FL's advanced looping controls at the right; round 190y6: the step-length column)
     if (const auto* holder = getParentComponent())
         ghostSteps = juce::jmax (0, (holder->getWidth() - gridLeft() - 8 - loopColumn) / stepWidth - numSteps());
     setSize (gridLeft() + shownSteps() * stepWidth + 8 + loopColumn,
@@ -692,8 +695,232 @@ int ChannelRackComponent::loopStepsOf (int row) const
     if (! p.loopOn)
         return 0;
     const auto length = p.effectiveLength (song.meter());
-    const auto loop = channelloops::loopLength (p, row, channelloops::effectiveSetting (p, row), length, song.meter());
-    return loop > 0 && loop < length ? (int) (loop / ticksPerStep) : 0;
+    const auto unit = rowgrid::stepTicks (song.channels[(std::size_t) row]); // (round 190y6: the row's own steps)
+    const auto loop = channelloops::loopLength (p, row, channelloops::effectiveSetting (p, row, unit), length, song.meter(), unit);
+    return loop > 0 && loop < length ? (int) (loop / unit) : 0;
+}
+
+// --- a row's own step length (issue #451, round 190y6; core/RowGrid.h) ---------------------------------------------------
+
+int ChannelRackComponent::rowUnit (int row) const
+{
+    return rowgrid::stepTicks (engine.getSong(), row);
+}
+
+int ChannelRackComponent::rowStepAt (int row, int x) const
+{
+    const auto unit = rowUnit (row);
+    const auto dx = (std::int64_t) (x - gridLeft());
+    if (dx < 0)
+        return -1;
+    return unit == ticksPerStep ? (int) (dx / stepWidth) : (int) (dx * ticksPerStep / ((std::int64_t) stepWidth * unit));
+}
+
+int ChannelRackComponent::gridStepAt (int row, int x) const
+{
+    auto step = rowStepAt (row, x);
+    if (const auto loop = loopStepsOf (row); loop > 0 && step >= loop && step < rowPatternSteps (row))
+        step %= loop; // a loop repeat edits the step it repeats
+    return step;
+}
+
+int ChannelRackComponent::rowPatternSteps (int row) const
+{
+    const auto unit = rowUnit (row);
+    if (unit == ticksPerStep)
+        return numSteps();
+    const auto ticks = (std::int64_t) numSteps() * ticksPerStep;
+    return (int) std::max<std::int64_t> (1, (ticks + unit - 1) / unit); // (a step that starts before the end plays)
+}
+
+int ChannelRackComponent::rowShownSteps (int row) const
+{
+    const auto unit = rowUnit (row);
+    if (unit == ticksPerStep)
+        return shownSteps();
+    const auto ticks = (std::int64_t) shownSteps() * ticksPerStep;
+    return (int) std::max<std::int64_t> (1, (ticks + unit - 1) / unit);
+}
+
+juce::Rectangle<int> ChannelRackComponent::rowStepBounds (int row, int step) const
+{
+    const auto unit = rowUnit (row);
+    if (unit == ticksPerStep)
+        return stepBounds (row, step);
+    // the cell spans the step's real duration at the rack's 18 px per 1/16; the gap between cells narrows on fine rates
+    const auto edge = [unit] (int k) { return (int) ((std::int64_t) k * unit * stepWidth / ticksPerStep); };
+    const auto x0 = edge (step), w = edge (step + 1) - x0;
+    const auto gap = w >= 12 ? 3 : w >= 6 ? 2 : 1;
+    return { gridLeft() + x0 + 1, rowY (row) + 5, juce::jmax (1, w - gap), rowHeight - 10 };
+}
+
+void ChannelRackComponent::paintRateRow (juce::Graphics& g, int row, const Pattern& pattern, bool selected, juce::Colour stepOn, juce::Rectangle<int> clip)
+{
+    using namespace theme::colour;
+    const auto unit = rowUnit (row);
+    const auto real = rowPatternSteps (row), shown = rowShownSteps (row);
+    const auto patternEnd = (std::int64_t) numSteps() * ticksPerStep;
+    const auto loopSteps = loopStepsOf (row);
+    // which of the row's cells hold a step (a note on its start, lit) or any other note (a note inside it), one pass
+    std::vector<std::uint8_t> cells ((std::size_t) shown, 0);
+    for (const auto& n : pattern.notes)
+        if (n.channel == row && ! n.muted && n.start >= 0)
+            if (const auto k = n.start / unit; k < shown)
+                cells[(std::size_t) k] = (std::uint8_t) (cells[(std::size_t) k] | (n.start % unit == 0 ? 1 : 2));
+    const auto playing = playheadTicks >= 0.0 && playheadTicks < (double) patternEnd ? (int) (playheadTicks / unit) : -1;
+    for (int step = 0; step < shown; ++step)
+    {
+        const auto r = rowStepBounds (row, step);
+        if (r.getRight() < clip.getX())
+            continue;
+        if (r.getX() > clip.getRight())
+            break;
+        const auto onGrid = (cells[(std::size_t) step] & 1) != 0, any = cells[(std::size_t) step] != 0;
+        const auto hoverHere = hoverArea == Area::grid && hoverRow == row && hoverStep == step && paintMode == PaintMode::none;
+        // the off colour of the 1/16 the step starts on: the beat groups stay where FL's rows have them
+        const auto off = stepOffAt ((int) ((std::int64_t) step * unit / ticksPerStep));
+        if (loopSteps > 0 && step >= loopSteps && step < real)
+        {
+            // the loop's repeats, faint, as on FL's rows
+            const auto source = step % loopSteps;
+            const auto repeated = cells[(std::size_t) source] != 0;
+            theme::fillRoundRect (g, r.toFloat(), keycapRadius, (repeated ? stepOn : off).withMultipliedAlpha (hoverHere ? 0.75f : repeated ? 0.45f : 0.3f));
+            if (repeated && source == (playing >= 0 ? playing % loopSteps : -1) && step == playing)
+                paintStepHit (g, r.toFloat());
+            if (any)
+            {
+                g.setColour (textDisabled);
+                ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (1.5f), keycapRadius, 1.0f);
+            }
+            continue;
+        }
+        const auto ghost = step >= real && ! any;
+        const auto fill = any ? (onGrid ? stepOn : stepNote) : off;
+        if (ghost)
+        {
+            theme::fillRoundRect (g, r.toFloat(), keycapRadius, fill.withMultipliedAlpha (hoverHere ? 0.9f : 0.35f));
+            g.setColour (fill.brighter (0.25f).withMultipliedAlpha (0.55f));
+            ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
+        }
+        else
+            paintKeycap (g, r, hoverHere ? fill.brighter (any ? 0.15f : 0.35f) : fill, any);
+        if (any && step == playing && step < real)
+            paintStepHit (g, r.toFloat());
+        if (hoverHere)
+        {
+            g.setColour (textSecondary.withAlpha (0.7f));
+            ui::paths::drawRoundedRectangle (g, r.toFloat().reduced (0.5f), keycapRadius, 1.0f);
+        }
+    }
+    (void) selected;
+    if (loopSteps > 0) // the loop point, at its real time
+    {
+        const auto x = gridLeft() + (int) ((std::int64_t) loopSteps * unit * stepWidth / ticksPerStep);
+        g.setColour (accent.withAlpha (0.85f));
+        g.fillRect (x - 2, rowY (row) + 3, 2, rowHeight - 6);
+    }
+}
+
+bool ChannelRackComponent::rateColumnShown() const
+{
+    if (! rowgrid::offered())
+        return false;
+    return advancedLoopShown() || rowgrid::anyOwnRate (engine.getSong());
+}
+
+int ChannelRackComponent::sideColumnsWidth() const
+{
+    return (advancedLoopShown() ? loopColumnWidth : 0) + (rateColumnShown() ? rateColumnWidth : 0);
+}
+
+juce::Rectangle<int> ChannelRackComponent::rateBoxBounds (int row) const
+{
+    // left of the loop column (FL's), or at the right edge when that is not shown; it stays there while the steps scroll
+    auto right = getWidth();
+    if (const auto* holder = getParentComponent())
+        right = juce::jmin (getWidth(), stickyX + holder->getWidth());
+    if (advancedLoopShown())
+        right -= loopColumnWidth;
+    return { right - rateColumnWidth + 3, rowY (row) + 5, rateColumnWidth - 8, rowHeight - 10 };
+}
+
+void ChannelRackComponent::paintRateColumn (juce::Graphics& g)
+{
+    using namespace theme::colour;
+    const auto& song = engine.getSong();
+    const auto first = rateBoxBounds (0);
+    g.setColour (bg2);
+    g.fillRect (first.getX() - 3, 0, rateColumnWidth, getHeight());
+    g.setColour (border);
+    g.fillRect (first.getX() - 4, 0, 1, getHeight());
+    g.setFont (theme::font (theme::type::caption, true));
+    for (int row = 0; row < (int) song.channels.size(); ++row)
+    {
+        if (! isShown (row) || isZipped (row) || song.channels[(std::size_t) row].instrument == InstrumentKind::audioClip)
+            continue;
+        const auto box = rateBoxBounds (row);
+        const auto unit = rowUnit (row);
+        const auto own = unit != ticksPerStep;
+        const auto hovered = hoverArea == Area::rate && hoverRow == row;
+        theme::fillRoundRect (g, box.toFloat(), theme::radius::sm, hovered ? bg4 : bg0);
+        if (own)
+        {
+            g.setColour (accent.withAlpha (hovered ? 0.9f : 0.6f));
+            ui::paths::drawRoundedRectangle (g, box.toFloat().reduced (0.5f), theme::radius::sm, 1.0f);
+        }
+        g.setColour (own ? textPrimary : textDisabled); // (FL's 1/16, quiet; a length of its own, bright)
+        textcache::drawText (g, juce::String (rowgrid::rateName (unit)), box, juce::Justification::centred, true);
+    }
+    g.setFont (theme::font (theme::type::body));
+}
+
+juce::PopupMenu ChannelRackComponent::rateMenu (int row)
+{
+    juce::PopupMenu menu;
+    const auto current = rowUnit (row);
+    const char* groups[] = { TR_NOOP ("Straight"), TR_NOOP ("Triplets"), TR_NOOP ("Dotted"), TR_NOOP ("Quintuplets (5 in the time of 4)") };
+    int group = -1;
+    for (const auto& r : rowgrid::rates())
+    {
+        if (r.group != group)
+        {
+            group = r.group;
+            menu.addSectionHeader (tr (groups[group]));
+        }
+        const auto ticks = r.ticks;
+        const auto text = ticks == ticksPerStep ? juce::String (r.name) + " - " + tr ("FL's step") : juce::String (r.name);
+        menu.addItem (text, true, ticks == current, [this, row, ticks] { setRowRate (row, ticks); });
+    }
+    return menu;
+}
+
+void ChannelRackComponent::showRateMenu (int row)
+{
+    const auto& song = engine.getSong();
+    if (row < 0 || row >= (int) song.channels.size())
+        return;
+    juce::PopupMenu menu;
+    ui::addItemHeader (menu, tr ("Step length"), channelName (song, row), {});
+    const auto rates = rateMenu (row);
+    for (juce::PopupMenu::MenuItemIterator it (rates); it.next();)
+        menu.addItem (it.getItem());
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (rateBoxBounds (row))));
+}
+
+void ChannelRackComponent::setRowRate (int row, int ticks)
+{
+    if (row < 0 || row >= (int) engine.getSong().channels.size() || rowUnit (row) == ticks)
+        return;
+    // (every selected row when the row is one of them, as the channel menu's other settings)
+    auto rows = engine.getSelectedChannels();
+    if (std::find (rows.begin(), rows.end(), row) == rows.end())
+        rows = { row };
+    engine.editSong ([rows, ticks] (Song& s) {
+        for (auto r : rows)
+            rowgrid::setRate (s, r, ticks);
+    });
+    updateSize();
+    repaint();
 }
 
 bool ChannelRackComponent::advancedLoopShown() const
@@ -730,7 +957,7 @@ void ChannelRackComponent::paintLoopColumn (juce::Graphics& g)
         if (! isShown (row) || isZipped (row) || song.channels[(std::size_t) row].instrument == InstrumentKind::audioClip)
             continue;
         const auto box = loopBoxBounds (row);
-        const auto setting = channelloops::effectiveSetting (p, row);
+        const auto setting = channelloops::effectiveSetting (p, row, rowUnit (row));
         const auto hovered = (hoverArea == Area::loop && hoverRow == row) || loopDragRow == row;
         theme::fillRoundRect (g, box.toFloat(), theme::radius::sm, hovered ? bg4 : bg0);
         if (setting != ChannelLoop::dontLoop)
@@ -755,7 +982,7 @@ void ChannelRackComponent::setLoopPoint (int row, int setting)
         auto value = setting;
         // FL's "Set to next beat / bar": a fixed loop point, the steps to the boundary after the channel's last note
         if (setting == 1000 + ChannelLoop::nextBeat || setting == 1000 + ChannelLoop::nextBar)
-            value = channelloops::nextBoundarySteps (p, row, setting - 1000, s.meter());
+            value = channelloops::nextBoundarySteps (p, row, setting - 1000, s.meter(), rowgrid::stepTicks (s, row));
         channelloops::setSetting (p, row, value);
         // (FL switches the looping on, advanced, when a loop point is set from a channel)
         if (! p.loopOn && value != ChannelLoop::dontLoop)
@@ -774,7 +1001,7 @@ void ChannelRackComponent::showLoopPointMenu (int row)
     if (row < 0 || row >= (int) song.channels.size())
         return;
     const auto& p = song.activePattern();
-    const auto setting = channelloops::effectiveSetting (p, row);
+    const auto setting = channelloops::effectiveSetting (p, row, rowUnit (row));
     juce::PopupMenu menu;
     ui::addItemHeader (menu, tr ("Loop point"), channelName (song, row), {});
     menu.addItem (tr ("Don't loop"), true, setting == ChannelLoop::dontLoop, [this, row] { setLoopPoint (row, ChannelLoop::dontLoop); });
@@ -789,7 +1016,7 @@ void ChannelRackComponent::showLoopPointMenu (int row)
         menu.addItem (tr ("Every {0} steps", { juce::String (setting) }), false, true, [] {});
     menu.addSectionHeader (tr ("Tools"));
     menu.addItem (tr ("Burn to pattern"), loopStepsOf (row) > 0, false, [this, row] {
-        engine.editSong ([row] (Song& s) { channelloops::burnChannel (s.activePattern(), row, s.meter()); });
+        engine.editSong ([row] (Song& s) { channelloops::burnChannel (s.activePattern(), row, s.meter(), rowgrid::stepTicks (s, row)); });
         repaint();
     });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (loopBoxBounds (row))));
@@ -821,10 +1048,10 @@ void ChannelRackComponent::burnLoops (bool selectedOnly)
         if (selectedOnly)
         {
             for (auto r : rows)
-                channelloops::burnChannel (p, r, s.meter());
+                channelloops::burnChannel (p, r, s.meter(), rowgrid::stepTicks (s, r));
         }
         else
-            channelloops::burnChannels (p, {}, s.meter());
+            channelloops::burnChannels (p, {}, s.meter(), rowgrid::units (s));
     });
     repaint();
 }
@@ -854,7 +1081,7 @@ void ChannelRackComponent::showLoopMenu (juce::Component* target)
                 onFilterChanged();
         });
     menu.addSectionHeader (tr ("Burn to pattern"));
-    const auto looping = ! channelloops::loopingChannels (p, song.meter()).empty();
+    const auto looping = ! channelloops::loopingChannels (p, song.meter(), rowgrid::units (song)).empty();
     menu.addItem (tr ("Burn selected channels"), looping, false, [this] { burnLoops (true); });
     menu.addItem (tr ("Burn all looping channels"), looping, false, [this] { burnLoops (false); });
     auto options = juce::PopupMenu::Options();
@@ -969,6 +1196,9 @@ ChannelRackComponent::Area ChannelRackComponent::areaAt (int x, int y, int& row)
 
     if (advancedLoopShown() && x >= loopBoxBounds (row).getX() - 3) // the column covers the steps under it
         return loopBoxBounds (row).expanded (2, 3).contains (x, y) ? Area::loop : Area::none;
+    if (rateColumnShown() && x >= rateBoxBounds (row).getX() - 3) // (round 190y6: the step-length column, left of it)
+        return rateBoxBounds (row).expanded (2, 3).contains (x, y) && engine.getSong().channels[(std::size_t) row].instrument != InstrumentKind::audioClip
+                   ? Area::rate : Area::none;
 
     if (x < muteWidth)
         return Area::mute;
@@ -1007,6 +1237,15 @@ bool ChannelRackComponent::channelHitsNow (int row) const
     const auto& song = engine.getSong();
     const auto& p = song.activePattern();
     const auto loopSteps = loopStepsOf (row);
+    if (const auto unit = rowUnit (row); unit != ticksPerStep) // (round 190y6: the row's own step that plays now)
+    {
+        auto step = playheadTicks >= 0.0 ? (int) (playheadTicks / unit) : playheadStep * ticksPerStep / unit;
+        if (loopSteps > 0 && step >= loopSteps)
+            step %= loopSteps;
+        const auto from = (std::int64_t) step * unit;
+        return std::any_of (p.notes.begin(), p.notes.end(),
+                            [&] (const Note& n) { return n.channel == row && ! n.muted && n.start >= from && n.start < from + unit; });
+    }
     const auto step = loopSteps > 0 && playheadStep >= loopSteps ? playheadStep % loopSteps : playheadStep;
     return p.hasStep (row, step) || cellHasNote (row, step);
 }
@@ -1156,22 +1395,30 @@ void ChannelRackComponent::paint (juce::Graphics& g)
 
         const auto loopSteps = loopStepsOf (row); // the row loops: the repeats after its loop point are ghost steps
         const auto stepOn = litOn; // (the channel's lit-step colour, or the theme's)
+        const auto unit = rowgrid::stepTicks (channel); // (round 190y6, issue #451: a row with its own step length)
 
-        if (showsNotePreview (pattern, row, pianoRollView)) // piano-roll notes: a miniature instead of the step buttons
+        if (showsNotePreview (pattern, row, pianoRollView, unit)) // piano-roll notes: a miniature instead of the step buttons
         {
             paintNotePreview (g, row, pattern, channel.colour);
             const auto span = previewSpan();
             const auto stepX = [&] (int step) { return gridLeft() + span.x + (int) ((std::int64_t) span.width * step / realSteps); };
-            if (loopSteps > 0)
+            if (loopSteps > 0) // (at its real time: a row's own steps are not FL's)
             {
                 g.setColour (accent.withAlpha (0.85f));
-                g.fillRect (stepX (loopSteps) - 2, y + 3, 2, rowHeight - 6);
+                g.fillRect (gridLeft() + span.x + (int) ((std::int64_t) span.width * loopSteps * unit / ((std::int64_t) realSteps * ticksPerStep)) - 2,
+                            y + 3, 2, rowHeight - 6);
             }
             if (span.fitted && playheadStep >= 0 && playheadStep < realSteps) // (the playing column is elsewhere: a line here)
             {
                 g.setColour (playhead.withAlpha (0.8f));
                 g.fillRect (stepX (playheadStep), y + 4, juce::jmax (2, span.width / realSteps), rowHeight - 8);
             }
+            continue;
+        }
+
+        if (unit != ticksPerStep) // (round 190y6: its cells at their real duration, drawn one by one)
+        {
+            paintRateRow (g, row, pattern, selected, stepOn, clip);
             continue;
         }
 
@@ -1521,6 +1768,8 @@ void ChannelRackComponent::paint (juce::Graphics& g)
 
     if (advancedLoopShown())
         paintLoopColumn (g);
+    if (rateColumnShown()) // (round 190y6, issue #451)
+        paintRateColumn (g);
 
     if (fileDropRow == newChannelDrop || (fileDropRow >= 0 && fileDropRow < (int) song.channels.size() && isShown (fileDropRow)))
         paintFileDropTarget (g);
@@ -2245,8 +2494,9 @@ void ChannelRackComponent::mouseMove (const juce::MouseEvent& e)
 {
     int row = 0;
     const auto area = areaAt (e.x, e.y, row);
-    const auto step = area == Area::grid || area == Area::lane || area == Area::autoStep ? (e.x - gridLeft()) / stepWidth : -1;
-    setHover (area, row, step >= 0 && step < (area == Area::grid || area == Area::autoStep ? shownSteps() : numSteps()) ? step : -1);
+    // (round 190y6: on a row with its own step length, the step of its own grid)
+    const auto step = area == Area::grid ? rowStepAt (row, e.x) : area == Area::lane || area == Area::autoStep ? (e.x - gridLeft()) / stepWidth : -1;
+    setHover (area, row, step >= 0 && step < (area == Area::grid ? rowShownSteps (row) : area == Area::autoStep ? shownSteps() : numSteps()) ? step : -1);
     // round 190tb (capture C1): FL's pointers over the rack — the pointing hand on the channel button, the mute LED and the
     // "+" row, the up-down arrow on the mixer track number (drag it to route); the knobs, steps and selectors keep the arrow
     if (! nameDragged && ! autoNameDragged)
@@ -2989,8 +3239,11 @@ void ChannelRackComponent::rotateSelected (int steps)
     engine.editSong ([rows, steps] (Song& s) {
         auto& p = s.activePattern();
         const auto length = patternSteps (s, p);
-        for (auto r : rows)
-            rotateSteps (p, r, steps, length);
+        for (auto r : rows) // (round 190y6: a row with its own step length rotates on its own grid)
+        {
+            const auto unit = rowgrid::stepTicks (s, r);
+            rotateSteps (p, r, steps, (int) (((std::int64_t) length * ticksPerStep + unit - 1) / unit), unit);
+        }
     });
 }
 
@@ -3080,7 +3333,10 @@ void ChannelRackComponent::fillSelected (int every)
         const auto length = patternSteps (s, p);
         for (auto r : rows)
             if (r < (int) s.channels.size()) // (audio clip channels too: they show their steps, round 190io)
-                fillEverySteps (p, r, every, length);
+            {
+                const auto unit = rowgrid::stepTicks (s, r); // (round 190y6: on the row's own grid)
+                fillEverySteps (p, r, every, (int) (((std::int64_t) length * ticksPerStep + unit - 1) / unit), 0, unit);
+            }
     });
 }
 
@@ -3183,6 +3439,8 @@ public:
         patternIndex = song.currentPattern;
         originals = song.patterns[(std::size_t) patternIndex].notes;
         steps = patternSteps (song, song.patterns[(std::size_t) patternIndex]);
+        unit = rowgrid::stepTicks (song, channel); // (round 190y6: a row with its own step length fills its own grid)
+        steps = (int) (((std::int64_t) steps * ticksPerStep + unit - 1) / unit);
 
         auto setup = [this] (juce::Slider& s, juce::Label& l, const juce::String& name, double lo, double hi, double v) {
             l.setText (name, juce::dontSendNotification);
@@ -3207,7 +3465,7 @@ public:
         accept.onClick = [this] {
             restore();
             const auto rhythm = current();
-            engine.editSong ([this, rhythm] (Song& s) { setStepRhythm (s.patterns[(std::size_t) patternIndex], channel, rhythm, steps); });
+            engine.editSong ([this, rhythm] (Song& s) { setStepRhythm (s.patterns[(std::size_t) patternIndex], channel, rhythm, steps, unit); });
             done = true;
             closeToolWindowOf (*this);
         };
@@ -3280,7 +3538,7 @@ private:
             engine.editSong ([this, rhythm] (Song& s) {
                 auto& p = s.patterns[(std::size_t) patternIndex];
                 p.notes = originals;
-                setStepRhythm (p, channel, rhythm, steps);
+                setStepRhythm (p, channel, rhythm, steps, unit);
             }, false);
         repaint();
     }
@@ -3289,7 +3547,7 @@ private:
     static constexpr int titleGrowth = ui::dialog::titleRowHeight + 1 + 10 - 40;
 
     AudioEngine& engine;
-    int channel, patternIndex = 0, steps = 16;
+    int channel, patternIndex = 0, steps = 16, unit = ticksPerStep;
     std::vector<Note> originals;
     bool done = false;
     juce::Label title, pulsesLabel, lengthLabel, rotationLabel;
@@ -3412,6 +3670,10 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
             showAddChannelMenu();
             return;
 
+        case Area::rate: // round 190y6 (issue #451): the row's step length, a menu on either button
+            showRateMenu (row);
+            return;
+
         case Area::loop: // the advanced looping control: drag sets the loop point in steps, right-click its menu
         {
             if (flmods::popup (e.mods))
@@ -3420,10 +3682,10 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
                 return;
             }
             const auto& p = song.activePattern();
-            const auto setting = channelloops::effectiveSetting (p, row);
+            const auto setting = channelloops::effectiveSetting (p, row, rowUnit (row));
             const auto steps = loopStepsOf (row);
             loopDragRow = row;
-            loopDragStart = setting > 0 ? setting : steps > 0 ? steps : numSteps();
+            loopDragStart = setting > 0 ? setting : steps > 0 ? steps : rowPatternSteps (row);
             loopDragY = e.position.y;
             repaint();
             return;
@@ -3615,15 +3877,14 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
 
         case Area::grid:
         {
-            auto step = (e.x - gridLeft()) / stepWidth;
-            if (const auto loop = loopStepsOf (row); loop > 0 && step >= loop && step < numSteps())
-                step %= loop; // a loop repeat edits the step it repeats
+            const auto step = gridStepAt (row, e.x); // (a loop repeat edits the step it repeats; round 190y6: the row's own grid)
+            const auto unit = rowUnit (row);
             const auto& pattern = song.activePattern();
 
             // Freeze (round 190ay): a frozen channel's steps cannot be edited; the miniature still opens the Piano Roll (read-only)
-            if (! showsNotePreview (pattern, row, pianoRollView) && refuseFrozenEdit (row))
+            if (! showsNotePreview (pattern, row, pianoRollView, unit) && refuseFrozenEdit (row))
                 return;
-            if (showsNotePreview (pattern, row, pianoRollView)) // the miniature opens the Piano Roll (steps would break the melody)
+            if (showsNotePreview (pattern, row, pianoRollView, unit)) // the miniature opens the Piano Roll (steps would break the melody)
             {
                 // round 190mk (DE-33, FL's manual "Channel Rack › Piano roll preview"): "Left-click the preview to show/hide
                 // the Piano roll window"; "Right-Click to open the Piano roll centered on the notes clicked"
@@ -3655,7 +3916,7 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
             if (e.mods.isRightButtonDown())
                 paintMode = PaintMode::remove;
             else
-                paintMode = pattern.hasStep (row, step) && ! flsettings::options().bothButtonsSteps.load() ? PaintMode::remove : PaintMode::add;
+                paintMode = pattern.hasStep (row, step, unit) && ! flsettings::options().bothButtonsSteps.load() ? PaintMode::remove : PaintMode::add;
 
             lastPaintedRow = lastPaintedStep = -1;
             applyPaint (e);
@@ -3740,7 +4001,7 @@ void ChannelRackComponent::mouseDrag (const juce::MouseEvent& e)
     } markWatch { *this };
     if (loopDragRow >= 0)
     {
-        const auto steps = juce::jlimit (1, numSteps(), loopDragStart + juce::roundToInt ((loopDragY - e.position.y) / 6.0f));
+        const auto steps = juce::jlimit (1, rowPatternSteps (loopDragRow), loopDragStart + juce::roundToInt ((loopDragY - e.position.y) / 6.0f));
         const auto& p = engine.getSong().activePattern();
         if (channelloops::storedSetting (p, loopDragRow) != steps)
             setLoopPoint (loopDragRow, steps);
@@ -3961,10 +4222,17 @@ void ChannelRackComponent::mouseWheelMove (const juce::MouseEvent& e, const juce
     {
         const auto& song = engine.getSong();
         const auto& p = song.activePattern();
-        const auto setting = channelloops::effectiveSetting (p, row);
-        const auto steps = setting > 0 ? setting : loopStepsOf (row) > 0 ? loopStepsOf (row) : numSteps();
+        const auto setting = channelloops::effectiveSetting (p, row, rowUnit (row));
+        const auto steps = setting > 0 ? setting : loopStepsOf (row) > 0 ? loopStepsOf (row) : rowPatternSteps (row);
         const auto delta = (wheel.deltaY != 0.0f ? wheel.deltaY : -wheel.deltaX) > 0.0f ? 1 : -1;
-        setLoopPoint (row, juce::jlimit (1, numSteps(), steps + delta));
+        setLoopPoint (row, juce::jlimit (1, rowPatternSteps (row), steps + delta));
+        return;
+    }
+
+    if (area == Area::rate) // round 190y6: the step length, one rate at a time (up: longer)
+    {
+        const auto delta = (wheel.deltaY != 0.0f ? wheel.deltaY : -wheel.deltaX) > 0.0f ? 1 : -1;
+        setRowRate (row, rowgrid::nextRate (rowUnit (row), delta));
         return;
     }
 
@@ -4061,17 +4329,21 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
             h.text = name + " - " + tr ("Select: [LMB] one  [Ctrl]+[LMB] or [RMB] add/remove  [Shift]+[LMB] range  [LMB] drag range  [RMB] drag adds  [2xLMB] all  [Alt]+[Up]/[Down] moves the selection");
             break;
         case Area::grid:
-            if (! song.patterns.empty() && showsNotePreview (song.activePattern(), row, pianoRollView))
+            if (! song.patterns.empty() && showsNotePreview (song.activePattern(), row, pianoRollView, rowUnit (row)))
                 h.text = name + " - " + (previewMuteButton && previewMuteBounds (row).contains (p) ? tr ("Mute / unmute the channel")
                                                                                                      : tr ("Piano roll preview: [LMB] show / hide the Piano Roll  [RMB] open it centred on the notes clicked"));
             else
-                h.text = name + " - " + (hoverStep >= numSteps() ? tr ("After the pattern's end: [LMB] adds a step and makes the pattern longer")
+                h.text = name + " - " + (hoverStep >= rowPatternSteps (row) ? tr ("After the pattern's end: [LMB] adds a step and makes the pattern longer")
                                          : loopStepsOf (row) > 0 && hoverStep >= loopStepsOf (row)
                                              ? tr ("Loop repeat (after the loop point): [LMB] edits the step it repeats")
                                              : tr ("Steps: [LMB] drag draws (starting on a lit step erases)  [RMB] drag erases"));
             // and the step's position as bar:step:tick, like FL's hint bar
             if (hoverStep >= 0)
-                h.value = juce::String (stepPositionText ((std::int64_t) hoverStep * ticksPerStep, song.meter()));
+            {
+                h.value = juce::String (stepPositionText ((std::int64_t) hoverStep * rowUnit (row), song.meter()));
+                if (ownRateRow (row)) // (round 190y6: which step of its own length)
+                    h.value += "  " + juce::String (rowgrid::rateName (rowUnit (row))) + " #" + juce::String (hoverStep + 1);
+            }
             break;
         case Area::addRow:
             h.text = tr ("Add a channel (or drop audio files on the rack)");
@@ -4090,10 +4362,16 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
             h.hasMenu = true;
             if (row >= 0 && row < (int) song.channels.size() && ! song.patterns.empty())
             {
-                const auto setting = channelloops::effectiveSetting (song.activePattern(), row);
+                const auto setting = channelloops::effectiveSetting (song.activePattern(), row, rowUnit (row));
                 h.value = setting == ChannelLoop::dontLoop ? tr ("Don't loop") : setting > 0 ? tr ("Every {0} steps", { juce::String (setting) })
                                                                                             : tr (channelloops::settingText (setting).c_str());
             }
+            break;
+        case Area::rate: // round 190y6 (issue #451)
+            h.text = name + " - " + tr ("Step length of this row (LYNX extra): [LMB] / [RMB] choose  [Wheel] longer / shorter. The loop point counts these steps");
+            h.hasMenu = true;
+            if (row >= 0 && row < (int) song.channels.size())
+                h.value = juce::String (rowgrid::rateName (rowUnit (row)));
             break;
         case Area::laneLevels:
             h.text = trKeys ("Graph lane: choose what the bars edit ({0} hides the lane)", { ui::keytext::action ("rack.graphEditor") });
@@ -4112,17 +4390,19 @@ void ChannelRackComponent::applyPaint (const juce::MouseEvent& e)
 {
     const auto& song = engine.getSong();
     const auto row = rowAtY (e.y);
-    auto step = (e.x - gridLeft()) / stepWidth;
-    if (const auto loop = loopStepsOf (row); loop > 0 && step >= loop && step < numSteps())
-        step %= loop; // a loop repeat edits the step it repeats
-
-    if (laneBounds().contains (e.getPosition()) || (advancedLoopShown() && e.x >= loopBoxBounds (0).getX() - 3))
+    // (the side columns cover the steps under them: FL's loop column, LYNX's step-length column left of it)
+    const auto sideLeft = rateColumnShown() ? rateBoxBounds (0).getX() : advancedLoopShown() ? loopBoxBounds (0).getX() : std::numeric_limits<int>::max();
+    if (laneBounds().contains (e.getPosition()) || e.x >= sideLeft - 3)
         return;
     if (! autoRows.empty() && automationRowAt (e.y) >= 0) // (round 190oo: an automation clip row has no steps to draw)
         return;
+    if (row < 0 || row >= (int) song.channels.size())
+        return;
+    const auto step = gridStepAt (row, e.x); // (a loop repeat edits the step it repeats; round 190y6: the row's own grid)
+    const auto unit = rowUnit (row);
 
-    if (row < 0 || row >= (int) song.channels.size() || step < 0 || step >= shownSteps() || e.x < stickyX + gridLeft()
-        || showsNotePreview (song.activePattern(), row, pianoRollView)) // drag-paint skips note rows
+    if (step < 0 || step >= rowShownSteps (row) || e.x < stickyX + gridLeft()
+        || showsNotePreview (song.activePattern(), row, pianoRollView, unit)) // drag-paint skips note rows
         return;
 
     if (row == lastPaintedRow && step == lastPaintedStep)
@@ -4134,13 +4414,13 @@ void ChannelRackComponent::applyPaint (const juce::MouseEvent& e)
 
     // FL: setting a step is silent, stopped or playing (issue #11; Ctrl+click on the channel button auditions it).
     // FL names the undo step "step seq edit" (round 190td, capture C2)
-    engine.editSong (undonames::Action::stepEdit, [row, step, on, mute = muteRemovedSteps] (Song& s) {
+    engine.editSong (undonames::Action::stepEdit, [row, step, on, unit, mute = muteRemovedSteps] (Song& s) {
         auto& p = s.activePattern();
-        setStep (p, row, step, on, mute);
+        setStep (p, row, step, on, mute, unit);
         // a ghost step of a pattern with a set length: the length grows to the bar holding it (automatic lengths
         // follow the notes by themselves)
         if (on)
-            p.lengthTicks = lengthWithStep (p.lengthTicks, step, ticksPerStep, s.barTicks());
+            p.lengthTicks = lengthWithStep (p.lengthTicks, step, unit, s.barTicks());
     });
 }
 
@@ -4581,7 +4861,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         // its loop point in this pattern (FL's advanced looping control menu)
         const auto& song = engine.getSong();
         const auto& p = song.activePattern();
-        const auto setting = channelloops::effectiveSetting (p, channel);
+        const auto setting = channelloops::effectiveSetting (p, channel, rowUnit (channel));
         juce::PopupMenu loop;
         loop.addItem (tr ("Don't loop"), true, setting == ChannelLoop::dontLoop && p.loopOn, [this, channel] { setLoopPoint (channel, ChannelLoop::dontLoop); });
         loop.addItem (tr ("Step"), true, p.loopOn && setting == ChannelLoop::nextStep, [this, channel] { setLoopPoint (channel, ChannelLoop::nextStep); });
@@ -4592,10 +4872,13 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         loop.addItem (tr ("Set to next bar"), [this, channel] { setLoopPoint (channel, 1000 + ChannelLoop::nextBar); });
         loop.addSeparator();
         loop.addItem (tr ("Burn to pattern"), loopStepsOf (channel) > 0, false, [this, channel] {
-            engine.editSong ([channel] (Song& s) { channelloops::burnChannel (s.activePattern(), channel, s.meter()); });
+            engine.editSong ([channel] (Song& s) { channelloops::burnChannel (s.activePattern(), channel, s.meter(), rowgrid::stepTicks (s, channel)); });
             repaint();
         });
         menu.addSubMenu (setting > 0 && p.loopOn ? tr ("Loop point ({0} steps)", { juce::String (setting) }) : tr ("Loop point"), loop);
+        // round 190y6 (issue #451, a LYNX extra): the row's step length (polyrhythm); its loop point counts these steps
+        if (rowgrid::offered() && c.instrument != InstrumentKind::audioClip)
+            menu.addSubMenu (tr ("Step length ({0})", { juce::String (rowgrid::rateName (rowUnit (channel))) }), rateMenu (channel));
     }
     // FL's "Create DirectWave instrument..." (round 165f-rack): the instrument sampled key by key into a Sampler channel
     menu.addItem (tr ("Create sampled instrument..."), c.instrument != InstrumentKind::audioClip && c.instrument != InstrumentKind::controller,
@@ -5275,6 +5558,27 @@ bool ChannelRackComponent::playheadFrame (double)
         const auto tick = transportedit::patternPlayhead (song, song.currentPattern, transport.positionTicks.load() + engine.playheadAdvanceTicks());
         if (tick >= 0.0)
             step = (int) (tick / ticksPerStep);
+        playheadTicks = tick;
+    }
+    else
+        playheadTicks = -1.0;
+
+    // round 190y6 (issue #451): the rows with a step length of their own light their own cells, which start between FL's
+    // steps: when one of them moves on, those rows are repainted (nothing to do while no row has its own length)
+    {
+        const auto& song = engine.getSong();
+        std::uint64_t key = 0;
+        if (playheadTicks >= 0.0)
+            for (std::size_t c = 0; c < song.channels.size(); ++c)
+                if (const auto unit = rowgrid::stepTicks (song.channels[c]); unit != ticksPerStep)
+                    key = key * 1099511628211ull + (std::uint64_t) (playheadTicks / unit) + 1;
+        if (key != rateCellsKey)
+        {
+            rateCellsKey = key;
+            for (int c = 0; c < (int) song.channels.size(); ++c)
+                if (rowUnit (c) != ticksPerStep && isShown (c))
+                    repaint (juce::Rectangle<int> (gridLeft(), rowY (c), getWidth() - gridLeft(), rowHeight));
+        }
     }
 
     if (step != playheadStep)

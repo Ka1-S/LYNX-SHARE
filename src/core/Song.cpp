@@ -74,22 +74,22 @@ std::int64_t Pattern::effectiveLength (Meter meter) const noexcept
     return std::max<std::int64_t> (bar, (end + bar - 1) / bar * bar);
 }
 
-bool Pattern::hasStep (int channel, int step) const noexcept
+bool Pattern::hasStep (int channel, int step, int unit) const noexcept
 {
-    const auto tick = (std::int64_t) step * ticksPerStep;
+    const auto tick = (std::int64_t) step * unit;
     return std::any_of (notes.begin(), notes.end(),
                         [&] (const Note& n) { return n.channel == channel && n.start == tick && ! n.muted; });
 }
 
-void Pattern::toggleStep (int channel, int step, bool muteRemoved)
+void Pattern::toggleStep (int channel, int step, bool muteRemoved, int unit)
 {
     // FL's SetStep (FLEngine FUN_012d4140, REA round 169f): with "Mute removed steps" on, turning a step off mutes its
     // notes and turning it on unmutes them; with the option off, turning it off deletes them (muted ones too) and
     // turning it on adds a new note (a muted one there stays as it is).
-    const auto tick = (std::int64_t) step * ticksPerStep;
+    const auto tick = (std::int64_t) step * unit;
     const auto onStep = [&] (const Note& n) { return n.channel == channel && n.start == tick; };
 
-    if (hasStep (channel, step))
+    if (hasStep (channel, step, unit))
     {
         if (muteRemoved)
             for (auto& n : notes)
@@ -109,6 +109,7 @@ void Pattern::toggleStep (int channel, int step, bool muteRemoved)
 
     Note n;
     n.start = tick;
+    n.length = unit; // (one step of the row: FL's 1/16 by default)
     n.channel = channel;
     notes.push_back (n);
     sortNotes();

@@ -51,6 +51,7 @@
 #include "core/FadeDefaults.h" // round 190tr (#349)
 #include "core/SliceExtras.h" // round 190st (#339, #340)
 #include "core/FileMarkers.h" // round 190st (#316)
+#include "core/RowGrid.h" // round 190y6 (#451)
 #include "core/ClipWarp.h"    // round 190st (#314)
 #include "core/StretchGrip.h" // round 190st (#291)
 #include "core/LatencyTransport.h" // round 190te (#356)
@@ -290,6 +291,8 @@ bool readUiOption (const juce::String& key, bool on)
         slotaltclick::deletes() = on;
     else if (key == "slotDragCopy") // issue #370 (round 190ua, LYNX extra)
         slotdragcopy::enabled() = on;
+    else if (key == "rackStepLengths") // issue #451 (round 190y6, LYNX extra, on)
+        rowgrid::offered() = on;
     else if (key == "rackShiftDragSelection") // issue #390 (round 190ut, LYNX extra, on)
         rackgroup::shiftDrag() = on;
     else if (key == "rackSelectionControls") // issue #390 (round 190ut, LYNX extra, off)
@@ -402,6 +405,7 @@ juce::String uiOptionsText()
            + "\nslotAltClickDeletes=" + juce::String (slotaltclick::deletes() ? 1 : 0) // (round 190sr, issue #320)
            + "\nslotDragCopy=" + juce::String (slotdragcopy::enabled() ? 1 : 0) // (round 190ua, issue #370)
            + "\nrackShiftDragSelection=" + juce::String (rackgroup::shiftDrag() ? 1 : 0) // (round 190ut, issue #390)
+           + "\nrackStepLengths=" + juce::String (rowgrid::offered() ? 1 : 0) // (round 190y6, issue #451)
            + "\nrackSelectionControls=" + juce::String (rackgroup::plainGestures() ? 1 : 0)
            + "\ncloneKeepsNames=" + juce::String (patternclone::keepNames() ? 1 : 0) // (round 190vq, issue #407)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
@@ -586,6 +590,8 @@ std::optional<bool> extraOn (std::string_view id)
         return slotdragcopy::enabled();
     if (id == "rack.shiftDragSelection") // round 190ut (issue #390)
         return rackgroup::shiftDrag();
+    if (id == "rack.stepLengths") // round 190y6 (issue #451)
+        return rowgrid::offered();
     if (id == "rack.selectionControls")
         return rackgroup::plainGestures();
     if (id == "patterns.cloneKeepsNames") // round 190vq (issue #407)
@@ -773,6 +779,8 @@ bool setExtra (std::string_view id, bool on)
         slotdragcopy::enabled() = on;
     else if (id == "rack.shiftDragSelection") // round 190ut (issue #390)
         rackgroup::shiftDrag() = on;
+    else if (id == "rack.stepLengths") // round 190y6 (issue #451)
+        rowgrid::offered() = on;
     else if (id == "rack.selectionControls")
         rackgroup::plainGestures() = on;
     else if (id == "patterns.cloneKeepsNames") // round 190vq (issue #407)

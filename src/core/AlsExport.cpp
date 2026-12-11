@@ -23,6 +23,7 @@
 #include "core/AlsDevices.h"
 #include "core/AlsImport.h"
 #include "core/AlsSkeleton.h"
+#include "core/ChannelLoops.h" // round 190y6 (issue #451)
 #include "core/ClipLauncher.h"
 #include "core/Effects.h"
 #include "core/FlWrapper.h"
@@ -2803,6 +2804,16 @@ AlsExportResult exportAls (const Song& input, const AlsExportOptions& options)
             stripped = input;
         const auto off = mixerops::foldEffectsSwitch (*stripped);
         result.notes.push_back ("Effects switched off on " + std::to_string (off.size()) + " insert(s): written with every device off (Live has no switch for a track's whole device chain)");
+    }
+    // round 190y6 (issue #451): the Channel rack's loops (FL's loop points, and the rows with a step length of their own
+    // that count them in their steps) play their repeats; Live's MIDI clips have one loop for all their notes, so the
+    // repeats are written out as notes, as LYNX plays them (channelloops::expandSong, the engine's own expansion)
+    if (const auto looping = std::count_if (input.patterns.begin(), input.patterns.end(), [] (const Pattern& p) { return p.loopOn; }); looping > 0)
+    {
+        if (! stripped)
+            stripped = input;
+        channelloops::expandSong (*stripped);
+        result.notes.push_back ("Channel rack loops: " + std::to_string (looping) + " pattern(s) with looping channels written out as notes (a Live clip has one loop for all its notes)");
     }
     const auto& song = stripped ? *stripped : input;
     Exporter e { song, options, sk, result, false, {} };
