@@ -315,3 +315,140 @@ TEST (ara190yd_newtone_layout6)
     // (the copy for an older release: layout 5 without them)
     CHECK (nativeVersionOf (writeNative (t, 5)) == 5 && parseNative (writeNative (t, 5)));
 }
+
+TEST (ara190yd_newtone_engine2_keeps_timbre)
+{
+    using namespace lynx;
+    // a sung-like vowel: 57 (A3) with two formants (700 Hz and 2.4 kHz), a little vibrato, between silences
+    SampleData s;
+    s.sampleRate = 44100.0;
+    const auto len = (std::size_t) (0.9 * s.sampleRate);
+    s.left.assign (len, 0.0f);
+    double phase = 0.0;
+    for (auto i = (std::size_t) (0.15 * s.sampleRate); i < (std::size_t) (0.75 * s.sampleRate); ++i)
+    {
+        const auto t = (double) i / s.sampleRate;
+        const auto f0 = 220.0 * std::exp2 (0.002 * std::sin (2.0 * 3.141592653589793 * 5.5 * t));
+        phase += 2.0 * 3.141592653589793 * f0 / s.sampleRate;
+        double v = 0.0;
+        for (int h = 1; h * 220.0 < 8000.0; ++h)
+        {
+            const auto f = h * 220.0;
+            const auto env = std::exp (-std::pow ((f - 700.0) / 300.0, 2.0)) + 0.5 * std::exp (-std::pow ((f - 2400.0) / 400.0, 2.0)) + 0.02;
+            v += env * std::sin (h * phase) / h;
+        }
+        s.left[i] = (float) (0.3 * v * std::min (1.0, std::min ((t - 0.15) / 0.02, (0.75 - t) / 0.02)));
+    }
+    auto t = newtonefx::analyseNotes (s);
+    int k = -1;
+    for (std::size_t i = 0; i < t.pitches.size(); ++i)
+        if (t.pitches[i].voiced() && t.pitches[i].origStart < (std::int64_t) (0.45 * s.sampleRate) && t.pitches[i].voicedEnd() > (std::int64_t) (0.45 * s.sampleRate))
+            k = (int) i;
+    CHECK (k >= 0);
+    if (k < 0)
+        return;
+    t.pitches[(std::size_t) k].shift = 2.0;
+    t.edited = true;
+    t.engine = 1;
+    const auto one = newtonefx::renderEdits (s, t);
+    t.engine = 2;
+    const auto two = newtonefx::renderEdits (s, t);
+    CHECK (one != nullptr && two != nullptr && one->frames() == two->frames());
+    if (one == nullptr || two == nullptr)
+        return;
+    // the power over 1.8-3 kHz (the upper formant) against the source's over the held part, in dB
+    auto band = [&] (const std::vector<float>& x) {
+        const auto a = (std::size_t) (0.3 * s.sampleRate);
+        const int n = 8192;
+        double sum = 0.0;
+        for (int b = (int) (1800.0 * n / s.sampleRate); b <= (int) (3000.0 * n / s.sampleRate); ++b)
+        {
+            double re = 0.0, im = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto w = 0.5 - 0.5 * std::cos (2.0 * 3.141592653589793 * i / n);
+                re += w * x[a + (std::size_t) i] * std::cos (2.0 * 3.141592653589793 * b * i / n);
+                im -= w * x[a + (std::size_t) i] * std::sin (2.0 * 3.141592653589793 * b * i / n);
+            }
+            sum += re * re + im * im;
+        }
+        return 10.0 * std::log10 (sum + 1e-30);
+    };
+    const auto src = band (s.left), e1 = band (one->left), e2 = band (two->left);
+    CHECK (std::abs (e2 - src) <= std::abs (e1 - src) + 0.1);
+    // outside the edited note both revisions render the same, and nothing is boosted out of range
+    double same = 0.0, peak = 0.0;
+    for (std::size_t i = 0; i < two->left.size(); ++i)
+    {
+        peak = std::max (peak, (double) std::abs (two->left[i]));
+        if (i < (std::size_t) t.pitches[(std::size_t) k].origStart - 4096)
+            same = std::max (same, (double) std::abs (two->left[i] - one->left[i]));
+    }
+    CHECK (same < 1e-6 && peak < 1.0 && std::isfinite (peak));
+    // a revision 1 project keeps revision 1 when it is saved and read back
+    t.engine = 1;
+    const auto back = newtonefx::parseNative (newtonefx::writeNative (t));
+    CHECK (back && back->engine == 1);
+    t.engine = 2;
+    const auto back2 = newtonefx::parseNative (newtonefx::writeNative (t));
+    CHECK (back2 && back2->engine == 2);
+}
+
+TEST (ara190yd_melody_of_a_solo_voice)
+{
+    using namespace lynx;
+    // a line of harmonic tones: 60, 64, 64 again (a new attack: the level dips between the two), 67
+    const double rate = 44100.0;
+    std::vector<float> x ((std::size_t) (0.2 * rate), 0.0f);
+    auto tone = [&] (double key, double seconds, std::vector<double> chord = {}) {
+        if (chord.empty())
+            chord = { key };
+        const auto n = (std::size_t) (seconds * rate);
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const auto t = (double) i / rate;
+            double v = 0.0;
+            for (const auto k : chord)
+                for (int h = 1; h <= (chord.size() > 1 ? 1 : 5); ++h)
+                    v += std::sin (2.0 * 3.141592653589793 * 440.0 * std::exp2 ((k - 69.0) / 12.0) * h * t) / h;
+            x.push_back ((float) (0.3 * v * std::min (1.0, std::min (t / 0.02, (seconds - t) / 0.02))));
+        }
+    };
+    tone (60, 0.5);
+    tone (64, 0.5);
+    tone (64, 0.5);
+    tone (67, 0.6);
+    x.resize (x.size() + (std::size_t) (0.2 * rate), 0.0f);
+    const auto gate = a2m::voiceGateOf (x.data(), (std::int64_t) x.size(), rate);
+    CHECK (gate.monophonic() && gate.voiced > 0.9 && gate.sounding > 0.9);
+    const auto notes = a2m::voiceMelody (x.data(), (std::int64_t) x.size(), rate);
+    CHECK (notes && notes->size() == 4);
+    if (notes && notes->size() == 4)
+    {
+        const double starts[] = { 0.2, 0.7, 1.2, 1.7 };
+        const int keys[] = { 60, 64, 64, 67 };
+        for (std::size_t i = 0; i < 4; ++i)
+            CHECK ((*notes)[i].key == keys[i] && std::abs ((*notes)[i].start - starts[i]) < 0.03 && (*notes)[i].velocity > 0.5f);
+    }
+    // the key range and the shortest note apply; bends follow the pitch (a steady tone: within 5 cents of the key)
+    a2m::VoiceOptions o;
+    o.minKey = 61;
+    o.bends = true;
+    const auto upper = a2m::voiceMelody (x.data(), (std::int64_t) x.size(), rate, o);
+    CHECK (upper && upper->size() == 3 && upper->front().key == 64 && ! upper->front().bends.empty()
+           && std::abs (upper->front().bends.front().cents) <= 5.0f);
+    o = {};
+    o.minSeconds = 0.55;
+    const auto longest = a2m::voiceMelody (x.data(), (std::int64_t) x.size(), rate, o);
+    CHECK (longest && longest->size() == 1 && longest->front().key == 67);
+    // a chord of steady tones is periodic at a pitch below its notes that does not sound: not monophonic (the model's
+    // melody decoder reads it)
+    x.assign ((std::size_t) (0.1 * rate), 0.0f);
+    tone (0, 1.5, { 60, 64, 67 });
+    CHECK (! a2m::voiceGateOf (x.data(), (std::int64_t) x.size(), rate).monophonic());
+    CHECK (! a2m::voiceMelody (x.data(), (std::int64_t) x.size(), rate));
+    x.assign ((std::size_t) (0.1 * rate), 0.0f);
+    tone (0, 1.5, { 60, 67 });
+    CHECK (! a2m::voiceMelody (x.data(), (std::int64_t) x.size(), rate));
+    CHECK (! a2m::voiceMelody (nullptr, 0, rate));
+}
