@@ -6091,8 +6091,8 @@ void MixerStrips::paintBedPanel (juce::Graphics& g) const
     {
         g.setColour (colour::info);
         g.setFont (font (type::caption));
-        textcache::drawFittedText (g, tr ("Folded to stereo"), juce::Rectangle<int> (area.getX() + 3, wells.getBottom() + 23, area.getWidth() - 6, 26),
-                                   juce::Justification::centredTop, 2, 0.8f);
+        textcache::drawFittedText (g, tr ("Folded to stereo"), juce::Rectangle<int> (area.getX() + 3, wells.getBottom() + 23, area.getWidth() - 6, 40),
+                                   juce::Justification::centredTop, 3, 1.0f); // (wraps, never squeezed: round 190ul's rule)
     }
 }
 
