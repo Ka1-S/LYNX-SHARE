@@ -56,9 +56,11 @@ public:
             fresh = false;
         }
 
-        auto sending = false;
+        // it sends only when every channel of the layout has its feed (fruitySendsOf gives all of them or none); a host
+        // that connects only some outputs gets the stereo fold-down, so nothing is lost
+        auto sending = true;
         for (int k = 0; k < channels; ++k)
-            sending = sending || sends[(std::size_t) k].first != nullptr;
+            sending = sending && sends[(std::size_t) k].first != nullptr;
 
         const auto step = 1.0f / (float) std::max (1, n);
         if (sending)

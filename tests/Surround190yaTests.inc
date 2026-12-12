@@ -194,7 +194,7 @@ TEST (surround190ya_renderer_bed_fold_and_spread)
     // the Master's fader (no pan) and mute reach channels 3… too
     song.mixer[0].volume = 0.0f;
     auto quiet = lynx::RackState::build (song, state.get(), 48000.0);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 8; ++i) // (past the fader ramp: 0.001 per sample)
     {
         renderer.process (quiet.get(), false, 0.0, 256, l.data(), r.data(), nullptr, &meters);
         for (auto& o : outs)
@@ -208,7 +208,7 @@ TEST (surround190ya_renderer_bed_fold_and_spread)
     song.mixer[0].outputChannel = 2;
     auto moved = lynx::RackState::build (song, quiet.get(), 48000.0);
     CHECK (moved->masterBusFirst == 2);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 8; ++i) // (past the fader ramp: 0.001 per sample)
     {
         renderer.process (moved.get(), false, 0.0, 256, l.data(), r.data(), nullptr, &meters);
         for (auto& o : outs)

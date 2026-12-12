@@ -2382,8 +2382,8 @@ Layout diptychLayout()
     return l;
 }
 
-// round 190ya (issue #289): the Surround Panner. The ring on the left (the layout's speakers, lit by their gain; drag on it
-// to turn the azimuth); on the right PAN (azimuth, spread), SEND (layout, where the feeds go) and LEVEL (LFE send, level)
+// round 190ya (issue #289): the Surround Panner. The ring on the left (a read-out: the layout's speakers, lit by their gain,
+// and the source); on the right PAN (azimuth, spread), SEND (layout, where the feeds go) and LEVEL (LFE send, level)
 Layout surroundPannerLayout()
 {
     Layout l;
