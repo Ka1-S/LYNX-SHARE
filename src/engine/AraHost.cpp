@@ -1427,7 +1427,9 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
                 logLine (hostError);
             }
             doc->lastArchive = undoArchive; // (not asked again for the same one)
-        }, in one edit (with the archive given back in it for a fresh document)
+        }
+
+        // the model: channels and their regions, in one edit (with the archive given back in it for a fresh document)
         struct Pending
         {
             Chan* chan;

@@ -65,6 +65,7 @@
 #include "ui/UiTrace.h"
 #include "core/LoadTrace.h"
 #include "ui/MainComponent.h"
+#include "ui/AraMenu.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "core/MarkerJump.h" // round 190so (#312)
 #include "core/MixerRows.h" // round 190so
@@ -1332,6 +1333,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     engine.onSessionUndoSkipped = [] (const juce::StringArray& skipped) {
         ui::postHint ({ tr ("Undo left alone what someone else changed since: {0}", { skipped.joinIntoString (", ") }), {} }, 4000);
     };
+    // round 190yd (ledger B12): an ARA plugin analysing audio (Melodyne's blobs) says how far it is in the hint bar
+    engine.onAraProgress = [] (const std::vector<AraHost::Progress>& progress) {
+        if (const auto text = aramenu::progressText (progress); text.isNotEmpty())
+            ui::postHint ({ text, {} }, 700);
+    };
     // round 190gh (B8): a MIDI device plugged in or out while LYNX SHARE runs (FL: "New MIDI device detected")
     engine.onMidiDevicesChanged = [] (const juce::StringArray& added, const juce::StringArray& removed) {
         juce::StringArray lines;
@@ -1489,6 +1495,7 @@ MainComponent::~MainComponent()
     juce::Desktop::getInstance().removeGlobalMouseListener (&simpleClickKeys);
     workspace.onWillShow = nullptr;
     engine.onSessionUndoSkipped = nullptr;
+    engine.onAraProgress = nullptr; // (round 190yd)
     engine.onMidiDevicesChanged = nullptr;
     engine.onAudioDeviceLost = nullptr;
     engine.onAudioDeviceBack = nullptr;

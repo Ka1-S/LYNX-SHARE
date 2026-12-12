@@ -221,6 +221,11 @@ int addPattern (Song& song, Mode mode, const std::vector<Note>& notes, const std
 int addClipPattern (Song& song, int clipIndex, const std::string& sourcePath, Mode mode, const std::vector<Note>& notes,
                     std::int64_t analysedFirst, const ClipTiming& timing, const Names& names, const Placement& place = {});
 
+// Round 190yd (ARA read back, core/AraContent.h): the same with the notes' clip ticks given by `clipTickOf` (seconds as
+// the caller counts them → ticks from the clip's start; outside [0, clip length) cut or left out).
+int addClipPatternAt (Song& song, int clipIndex, Mode mode, const std::vector<Note>& notes, const std::function<double (double)>& clipTickOf,
+                      const Names& names, const Placement& place = {});
+
 // A channel the options dialog offers to play the notes: an instrument (no audio clip channel, no automation clip).
 bool canPlayNotes (const ChannelDef& channel) noexcept;
 } // namespace lynx::a2m

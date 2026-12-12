@@ -852,7 +852,16 @@ int addClipPattern (Song& song, int clipIndex, const std::string& sourcePath, Mo
         const auto fromZero = timing.backwards ? timing.spanFrames - (frame - timing.zeroFrame) : frame - timing.zeroFrame;
         return fromZero / timing.framesPerTick - (double) source.offset;
     };
-    const auto patternIndex = addPattern (song, mode, notes, tickOf, source.length, names, place);
+    return addClipPatternAt (song, clipIndex, mode, notes, tickOf, names, place);
+}
+
+int addClipPatternAt (Song& song, int clipIndex, Mode mode, const std::vector<Note>& notes, const std::function<double (double)>& clipTickOf,
+                      const Names& names, const Placement& place)
+{
+    if (clipIndex < 0 || clipIndex >= (int) song.playlist.size() || song.playlist[(std::size_t) clipIndex].kind != ClipKind::audio)
+        return -1;
+    const auto source = song.playlist[(std::size_t) clipIndex];
+    const auto patternIndex = addPattern (song, mode, notes, clipTickOf, source.length, names, place);
     if (patternIndex < 0)
         return -1;
 

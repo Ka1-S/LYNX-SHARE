@@ -8,6 +8,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "core/Song.h"
+#include "engine/AraHost.h"
 
 namespace lynx
 {
@@ -36,6 +37,17 @@ void addSlotItems (juce::PopupMenu& menu, AudioEngine& engine, int track, int sl
 void setSlotAra (AudioEngine& engine, int track, int slot, bool on);
 void hintSlotAra (AudioEngine& engine, int track, int slot, bool on); // (the hint alone)
 bool araByDefault (AudioEngine& engine, int track, const PluginRef& plugin);
+
+// Round 190yd (ledger B12): "Stop editing in <plugin>" for channel `channel`: when its audio holds edits made in the
+// plugin it asks first (the edits stop playing; Undo brings them back), else it stops at once.
+void stopEditing (AudioEngine& engine, int channel);
+// Read back from the plugin: the notes it has for clip `clipIndex` (its edits included) as a new pattern under the clip
+// (one undo step); its tempo as the project tempo; its key as the project key. False (with a hint) when it has none.
+bool notesToPattern (AudioEngine& engine, int clipIndex);
+bool useTempo (AudioEngine& engine, int clipIndex);
+bool useKey (AudioEngine& engine, int clipIndex);
+// The text of an analysis progress hint ("Melodyne is analysing Vocal: 45 %"); empty when nothing is analysed
+juce::String progressText (const std::vector<AraHost::Progress>& progress);
 
 // The VST3 files of the plugin list whose binary declares an ARA main factory but whose listing does not say so yet (a
 // scan made by a build without ARA): forgotten and scanned again in the background, with a hint. Returns how many.

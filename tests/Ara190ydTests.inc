@@ -1,0 +1,191 @@
+// Round 190yd (ledger B12): what LYNX and an ARA plugin tell each other besides the audio (core/AraContent.h): the song's
+// key and Chord lane as ARA key signatures / sheet chords, the read back (notes into the Playlist, key, tempo), the shared
+// undo's decisions (EditWatch) and "Stop editing" asking first. The host itself (engine/AraHost.cpp) runs these with
+// Melodyne in --aratest's probe (LYNX_ARATEST_PROBE=1, the round's Windows sessions).
+
+#include "core/AraContent.h"
+#include "core/AudioToMidi.h"
+
+TEST (ara190yd_circle_of_fifths)
+{
+    using namespace lynx::ara;
+    CHECK (fifthsOf (0) == 0);   // C
+    CHECK (fifthsOf (7) == 1);   // G
+    CHECK (fifthsOf (5) == -1);  // F
+    CHECK (fifthsOf (10) == -2); // Bb
+    CHECK (fifthsOf (6) == 6);   // F#
+    CHECK (fifthsOf (1) == -5);  // Db major
+    CHECK (fifthsOf (1, true) == 7);  // C# minor
+    CHECK (fifthsOf (9, true) == 3);  // A minor
+    CHECK (fifthsOf (5, true) == -1); // F minor
+    for (int pc = 0; pc < 12; ++pc)
+    {
+        CHECK (pitchClassOfFifths (fifthsOf (pc)) == pc);
+        CHECK (pitchClassOfFifths (fifthsOf (pc, true)) == pc);
+    }
+}
+
+TEST (ara190yd_key_signatures_from_the_song)
+{
+    using namespace lynx;
+    Song s;
+    CHECK (ara::keySignatures (s).empty()); // (no key anywhere: nothing offered)
+    projectkey::set (s, projectkey::Key { 9, keyregions::minorScale() });
+    auto keys = ara::keySignatures (s);
+    CHECK (keys.size() == 1);
+    if (! keys.empty())
+    {
+        CHECK (keys[0].root == 3 && keys[0].quarters == 0.0);
+        // natural minor: {FF,00,FF,FF,00,FF,00,FF,FF,00,FF,00} (ARAInterface.h's example)
+        const std::array<std::uint8_t, 12> minor { 0xFF, 0, 0xFF, 0xFF, 0, 0xFF, 0, 0xFF, 0xFF, 0, 0xFF, 0 };
+        CHECK (keys[0].intervals == minor);
+        const auto back = ara::projectKeyOf (keys[0]);
+        CHECK (back && back->root == 9 && back->flScale == keyregions::minorScale());
+    }
+    // a key marker on the Playlist at bar 3: D major from 8 quarters on; a Default marker at bar 5 brings A minor back
+    s.markers().push_back (keyregions::keyMarker (8 * ppq, { keyregions::State::key, projectkey::Key { 2, keyregions::majorScale() } }));
+    auto deflt = keyregions::keyMarker (16 * ppq, { keyregions::State::key, projectkey::Key { 0, keyregions::majorScale() } });
+    deflt.keyFlScale = keyregions::defaultScale;
+    s.markers().push_back (deflt);
+    keys = ara::keySignatures (s);
+    CHECK (keys.size() == 3);
+    if (keys.size() == 3)
+    {
+        CHECK (keys[1].quarters == 8.0 && keys[1].root == 2);
+        CHECK (keys[2].quarters == 16.0 && keys[2].root == 3);
+        const auto d = ara::projectKeyOf (keys[1]);
+        CHECK (d && d->root == 2 && d->flScale == keyregions::majorScale());
+    }
+}
+
+TEST (ara190yd_chord_lane_as_sheet_chords)
+{
+    using namespace lynx;
+    Song s;
+    CHECK (ara::sheetChords (s).empty());
+    SongChord am; // Am, bar 1
+    am.start = 0;
+    am.length = 4 * ppq;
+    am.root = 9;
+    am.quality = 1;
+    SongChord gb; // G/B, bar 3 (a bar of no chord before it)
+    gb.start = 8 * ppq;
+    gb.length = 4 * ppq;
+    gb.root = 7;
+    gb.bass = 11;
+    s.chords() = { am, gb };
+    const auto c = ara::sheetChords (s);
+    CHECK (c.size() == 4); // Am, gap, G/B, end
+    if (c.size() == 4)
+    {
+        CHECK (c[0].quarters == 0.0 && c[0].root == 3 && c[0].bass == 3);
+        const std::array<std::uint8_t, 12> minor { 0xFF, 0, 0, 0xFF, 0, 0, 0, 0xFF, 0, 0, 0, 0 };
+        CHECK (c[0].intervals == minor);
+        CHECK (c[0].name == "Am");
+        CHECK (c[1].quarters == 4.0 && c[1].intervals == std::array<std::uint8_t, 12> {}); // (no chord)
+        CHECK (c[2].quarters == 8.0 && c[2].root == 1 && c[2].bass == 5); // G, bass B
+        CHECK (c[2].name == "G/B");
+        CHECK (c[3].quarters == 12.0 && c[3].intervals == std::array<std::uint8_t, 12> {});
+    }
+}
+
+TEST (ara190yd_read_back_into_the_song)
+{
+    using namespace lynx;
+    // source notes where a region plays them: a clip at 2 s playing the source from 1 s, 4 s long
+    ara::Region r;
+    r.playStart = 2.0;
+    r.playDuration = 4.0;
+    r.sourceStart = 1.0;
+    r.sourceDuration = 4.0;
+    ara::ReadNote inside { 1.5, 1.0, 60, 0.8f }, before { 0.2, 0.5, 62, 0.8f }, across { 4.5, 1.0, 64, 0.8f };
+    CHECK (ara::toTimeline (r, inside) && std::abs (inside.start - 2.5) < 1e-9 && std::abs (inside.length - 1.0) < 1e-9);
+    CHECK (! ara::toTimeline (r, before));
+    CHECK (ara::toTimeline (r, across) && std::abs (across.start - 5.5) < 1e-9 && std::abs (across.length - 0.5) < 1e-9);
+    // a stretched region (2x): times scale
+    r.playDuration = 8.0;
+    ara::ReadNote n { 2.0, 1.0, 60, 0.5f };
+    CHECK (ara::toTimeline (r, n) && std::abs (n.start - 4.0) < 1e-9 && std::abs (n.length - 2.0) < 1e-9);
+
+    // the plugin's tempo: 0 s = 0 q, 2 s = 4 q -> 120 BPM; none -> 0
+    CHECK (std::abs (ara::bpmOf ({ { 0.0, 0.0 }, { 2.0, 4.0 } }) - 120.0) < 1e-9);
+    CHECK (std::abs (ara::bpmOf ({ { 0.0, 0.0 }, { 1.0, 0.0 }, { 3.0, 3.0 } }) - 90.0) < 1e-9);
+    CHECK (ara::bpmOf ({}) == 0.0);
+
+    // notes (timeline seconds) into a new pattern under an audio clip at bar 2 (120 BPM: 2 s)
+    Song s;
+    s.bpm = 120.0;
+    s.mode = PlayMode::song;
+    ChannelDef audio;
+    audio.instrument = InstrumentKind::audioClip;
+    audio.samplePath = "vocal.wav";
+    s.channels.push_back (audio);
+    Clip c;
+    c.kind = ClipKind::audio;
+    c.channel = 0;
+    c.track = 2;
+    c.start = 4 * ppq;
+    c.length = 8 * ppq;
+    s.playlist.push_back (c);
+    const auto map = ara::timeMap (s);
+    const std::vector<a2m::Note> notes { { 2.5, 3.0, 64, 0.8f }, { 3.0, 3.5, 67, 0.6f } };
+    a2m::Names names;
+    names.pattern = names.channel = "Vocal - Melodyne notes";
+    const auto p = a2m::addClipPatternAt (s, 0, a2m::Mode::melody, notes, [&map, &c] (double sec) { return map.ticksAt (sec) - (double) c.start; }, names);
+    CHECK (p >= 0);
+    if (p >= 0)
+    {
+        const auto& pat = s.patterns[(std::size_t) p];
+        CHECK (pat.notes.size() == 2);
+        if (pat.notes.size() == 2)
+        {
+            CHECK (pat.notes[0].key == 64 && pat.notes[0].start == ppq); // (0.5 s after the clip's start = a quarter)
+            CHECK (pat.notes[1].key == 67 && pat.notes[1].start == 2 * ppq);
+        }
+        const auto& added = s.playlist.back();
+        CHECK (added.kind == ClipKind::pattern && added.pattern == p && added.start == c.start && added.track == 3);
+    }
+}
+
+TEST (ara190yd_shared_undo_edit_watch)
+{
+    using lynx::ara::EditWatch;
+    using A = EditWatch::Act;
+    EditWatch w;
+    // while the plugin analyses: nothing; then the baseline once
+    CHECK (w.poll (0, true, false, false, 0.0) == A::none);
+    CHECK (w.poll (3, true, false, false, 100.0) == A::none); // (its analysis reports changes: not the user's)
+    CHECK (w.poll (3, false, false, false, 200.0) == A::baseline);
+    CHECK (w.poll (3, false, true, false, 300.0) == A::none);
+    // the user edits in the open editor: one step once quiet for 450 ms with the mouse up
+    CHECK (w.poll (4, false, true, true, 1000.0) == A::none);
+    CHECK (w.poll (6, false, true, true, 1100.0) == A::none);  // (a note drag: more changes)
+    CHECK (w.poll (6, false, true, true, 1700.0) == A::none);  // (mouse still down)
+    CHECK (w.poll (6, false, true, false, 1400.0) == A::none); // (not quiet yet)
+    CHECK (w.poll (6, false, true, false, 1600.0) == A::step);
+    CHECK (w.poll (6, false, true, false, 2000.0) == A::none);
+    // the host's own edit (a clip moved): the plugin's follow-up is absorbed, the song's archive refreshed, no step
+    w.absorb (8);
+    CHECK (w.poll (8, false, true, false, 2100.0) == A::baseline); // (the song's archive follows, no step)
+    CHECK (w.poll (8, false, true, false, 2700.0) == A::none);
+    // a change while the editor is closed (Melodyne's background work): a refresh, never a step
+    CHECK (w.poll (9, false, false, false, 3000.0) == A::none);
+    CHECK (w.poll (9, false, false, false, 3500.0) == A::baseline);
+    CHECK (w.poll (9, false, false, false, 4000.0) == A::none);
+}
+
+TEST (ara190yd_stop_editing_compares_notes)
+{
+    using lynx::ara::ReadNote;
+    const std::vector<ReadNote> a { { 0.5, 1.0, 60, 0.5f }, { 1.6, 0.4, 62, 0.5f } };
+    auto b = a;
+    CHECK (! lynx::ara::notesDiffer (a, b));
+    b[1].pitch = 64; // (a note moved in the plugin)
+    CHECK (lynx::ara::notesDiffer (a, b));
+    b = a;
+    b[0].start += 0.01; // (a note moved in time)
+    CHECK (lynx::ara::notesDiffer (a, b));
+    b = a;
+    b.pop_back(); // (a note deleted)
+    CHECK (lynx::ara::notesDiffer (a, b));
+}
