@@ -2503,6 +2503,26 @@ private:
             };
             m.addSubMenu (tr ("Pitch modulation"), amounts (true), natural);
             m.addSubMenu (tr ("Pitch drift"), amounts (false), natural);
+            // round 190yd (LYNX extras, Melodyne's laws measured on its exports): Sibilant balance of the selected notes
+            // (all when none is selected; below 0 the consonants quieter, above 0 the voice) and Center's law (small
+            // detunes kept, large ones pulled; off = FL's proportional law). The track's Center is applied again with it.
+            {
+                juce::PopupMenu sub;
+                const auto* first = notes.pitches.empty() ? nullptr : &notes.pitches[(std::size_t) (selected.empty() ? 0 : *selected.begin())];
+                const auto now = first == nullptr ? 0.0 : first->sibilant;
+                for (const auto v : { -100, -75, -50, -25, 0, 25, 50, 75, 100 })
+                    sub.addItem ((v > 0 ? "+" : "") + juce::String (v) + " %", true, std::abs (now * 100.0 - v) < 0.5, [this, v] {
+                        newtonefx::applySibilant (notes, v / 100.0, selection());
+                        commit();
+                    });
+                m.addSubMenu (tr ("Sibilant balance"), sub, natural);
+            }
+            m.addItem (tr ("Center keeps small detunes"), noteMode, notes.centreLaw == 1, [this] {
+                notes.centreLaw = notes.centreLaw == 1 ? 0 : 1;
+                if (notes.centre > 0.0)
+                    newtonefx::applyCentre (notes, notes.centre);
+                commit();
+            });
         }
         m.addSeparator();
         m.addItem (tr ("Advanced edit pitch") + "\tCtrl+E", sample != nullptr, advancedEdit, [this] { headerClick (Hit::advanced); });

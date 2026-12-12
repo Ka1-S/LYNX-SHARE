@@ -8,6 +8,7 @@
 //   shift=<sel>:<st>   pitch offset (semitones) added to the chosen notes
 //   centre=<0..1>  variation=<0..2>  transition=<0..2>      the editor's global knobs (every note)
 //   modulation=<0..2>  pitchdrift=<0..2>                     LYNX's split of Variation (round 190li; every note)
+//   centrelaw=0|1 (before centre=)  sibilant=<sel>:<-1..1>   round 190yd: Melodyne's Correct Pitch law, Sibilant balance
 //   formant=<sel>:<st> volume=<sel>:<dB> stretch=<sel>:<factor, > 1 = longer> lengthen=<sel>:<seconds> (later notes move)
 //   quantize=<grid seconds>
 //   bench=<N>          render N more times and print the render's cost (ms, and CPU instructions per source second where
@@ -255,6 +256,10 @@ int main (int argc, char** argv)
             each (track, select (track, sel, fs), [&] (Note& p) { p.shift += amount; });
         else if (key == "centre")
             applyCentre (track, amount);
+        else if (key == "centrelaw") // (round 190yd: 0 in proportion, 1 Melodyne's; before centre=)
+            track.centreLaw = (int) amount;
+        else if (key == "sibilant") // (round 190yd: -1..1)
+            applySibilant (track, amount, select (track, sel, fs));
         else if (key == "variation")
             applyVariation (track, amount);
         else if (key == "transition")

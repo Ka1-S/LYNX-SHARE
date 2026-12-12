@@ -322,7 +322,7 @@ bool Note::edited (double globalFormant) const noexcept
     return differs (shift, 0.0) || differs (drift, 1.0) || differs (stretch, 1.0) || curStart != origStart
            || differs (volume, 1.0) || differs (formant * globalFormant, 1.0) || ! enabled || vibPeriod > 0.0
            || differs (tremAmp, 0.0) || differs (fadeInGain, 1.0) || differs (fadeOutGain, 1.0) || differs (rampIn, 0.0)
-           || differs (rampOut, 0.0) || differs (modulation, 1.0) || differs (pitchDrift, 1.0);
+           || differs (rampOut, 0.0) || differs (modulation, 1.0) || differs (pitchDrift, 1.0) || differs (sibilant, 0.0);
 }
 
 namespace
@@ -620,6 +620,35 @@ std::shared_ptr<SampleData> renderNatural (const SampleData& source, const Track
         return std::min (frames.size() - 1, (std::size_t) std::max<double> (0.0, std::round (pos / hop)));
     };
     auto voicedAt = [&] (double pos) { return ! frames.empty() && frames[frameOf (pos)].hz > 0.0; };
+    // round 190yd (Sibilant balance, Note::sibilant): how unvoiced the source is around each frame, 0..1, two passes of
+    // a 35 ms moving average over the voicing (Melodyne's balance follows the voicing in ~40-60 ms); only when a note uses it
+    std::vector<float> unvoiced;
+    if (std::any_of (notes.begin(), notes.end(), [] (const Note& p) { return p.sibilant != 0.0; }))
+    {
+        unvoiced.resize (frames.size());
+        for (std::size_t f = 0; f < frames.size(); ++f)
+            unvoiced[f] = frames[f].hz > 0.0 ? 0.0f : 1.0f;
+        const auto half = std::max (1, (int) std::lround (0.0175 * fs / hop));
+        std::vector<double> c (frames.size() + 1);
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            c[0] = 0.0;
+            for (std::size_t f = 0; f < frames.size(); ++f)
+                c[f + 1] = c[f] + unvoiced[f];
+            for (std::size_t f = 0; f < frames.size(); ++f)
+            {
+                const auto lo = (std::size_t) std::max<std::ptrdiff_t> (0, (std::ptrdiff_t) f - half);
+                const auto hi = std::min (frames.size(), f + (std::size_t) half + 1);
+                unvoiced[f] = (float) ((c[hi] - c[lo]) / (double) (hi - lo));
+            }
+        }
+    }
+    auto unvoicedAt = [&] (double pos) {
+        const auto x = std::clamp (pos / hop, 0.0, (double) unvoiced.size() - 1.0);
+        const auto f = (std::size_t) x;
+        const auto g = std::min (f + 1, unvoiced.size() - 1);
+        return (double) unvoiced[f] + ((double) unvoiced[g] - (double) unvoiced[f]) * (x - (double) f);
+    };
 
     // each note's centre (its mean sung pitch) and, per frame of it, the slow part of its deviation (the drift)
     std::vector<double> centre (notes.size(), 0.0);
@@ -1051,6 +1080,12 @@ std::shared_ptr<SampleData> renderNatural (const SampleData& source, const Track
                 const auto depth = (p.vibAmpStart + (p.vibAmpEnd - p.vibAmpStart) * u) / tremPeak;
                 g *= 1.0 + p.tremAmp * depth * std::sin (twoPi * since / (p.vibPeriod * fs));
             }
+            // round 190yd: Sibilant balance — the unvoiced side (below 0) or the voiced side (above 0) attenuated, never a boost
+            if (p.sibilant != 0.0 && ! unvoiced.empty())
+            {
+                const auto u = unvoicedAt (std::clamp (srcOf (k, (double) t), 0.0, (double) std::max<std::int64_t> (0, n - 1)));
+                g *= p.sibilant < 0.0 ? 1.0 + p.sibilant * u : 1.0 - p.sibilant * (1.0 - u);
+            }
             // (short joins with the plain sample at the range's ends: there the render is the source itself)
             const auto fade = 64.0;
             const auto edge = std::min (x > 0 ? (double) (t - x) + 1.0 : 1e9, y < length ? (double) (y - t) : 1e9);
@@ -1421,10 +1456,11 @@ struct Reader
     }
 };
 
-constexpr std::uint32_t nativeVersion = 5; // 2 (round 165g): + the editor's knobs, the notes' pitch ramps and analysed smooth times;
+constexpr std::uint32_t nativeVersion = 6; // 2 (round 165g): + the editor's knobs, the notes' pitch ramps and analysed smooth times;
                                            // 3 (round 190kj): + each note's voiced end and analysed velocity;
                                            // 4 (round 190li): + the engine revision, each note's modulation / pitch drift;
                                            // 5 (rollup 0.1.30 step 8): + the analysis's "Separate close notes" (fineSplit)
+                                           // 6 (round 190yd): + the Center law, each note's sibilant balance
 constexpr std::uint32_t warpVersion = 1;
 
 double median (std::vector<double> v)
@@ -1742,16 +1778,40 @@ void applyCentre (Track& track, double amount, const std::vector<int>& which)
     // (engine 1: the note's sung centre instead of FL's origPitch, whose whole-sample periods read sharp by up to
     // ~10 cents and whose median takes in the glides)
     const auto natural = track.engine >= 1;
-    forNotes (track, which, [amount, natural] (Note& p) {
+    const auto law = track.centreLaw;
+    forNotes (track, which, [amount, natural, law] (Note& p) {
         if (p.origPitch <= 0.0)
             return;
         const auto pitch = natural && p.sungPitch > 0.0 ? p.sungPitch : p.origPitch;
         const auto target = std::round (pitch + p.shift);  // the semitone the note is on now
         const auto detune = pitch - std::round (pitch);    // how far it was sung from its own semitone
-        p.shift = target - pitch + (1.0 - amount) * detune;
+        p.shift = target - pitch + centreResidual (detune, amount, law);
     });
     if (which.empty())
         track.centre = amount;
+    refreshEdited (track);
+}
+
+double centreResidual (double detune, double amount, int law) noexcept
+{
+    amount = std::clamp (amount, 0.0, 1.0);
+    if (law != 1)
+        return (1.0 - amount) * detune; // (in proportion: the law every project had, bit for bit)
+    // round 190yd: Melodyne's Correct Pitch law, fitted to 190wj's exports (3 sources, 20 notes 12-40 c off, 25 / 50 / 75 /
+    // 100 %: rms 2.05 c against 5.10 c for the proportional law; law/law.py of round 190yd): a detune well under L is
+    // left as sung, one well over it is pulled to about L
+    if (amount <= 0.0)
+        return detune;
+    if (amount >= 1.0)
+        return 0.0;
+    const auto limit = 0.275 * std::pow ((1.0 - amount) / amount, 0.85); // (semitones)
+    return detune / std::sqrt (1.0 + (detune / limit) * (detune / limit));
+}
+
+void applySibilant (Track& track, double amount, const std::vector<int>& which)
+{
+    amount = std::clamp (amount, -1.0, 1.0);
+    forNotes (track, which, [amount] (Note& p) { p.sibilant = amount; });
     refreshEdited (track);
 }
 
@@ -2095,7 +2155,9 @@ std::vector<std::uint8_t> writeNative (const Track& track)
     const auto v4 = track.engine != 0 || std::any_of (track.pitches.begin(), track.pitches.end(), [] (const Note& p) {
                         return p.modulation != 1.0 || p.pitchDrift != 1.0;
                     });
-    return writeNative (track, track.fineSplit ? 5u : v4 ? 4u : 3u);
+    // (round 190yd: version 6 only for a track that uses the Center law or a sibilant balance)
+    const auto v6 = track.centreLaw != 0 || std::any_of (track.pitches.begin(), track.pitches.end(), [] (const Note& p) { return p.sibilant != 0.0; });
+    return writeNative (track, v6 ? 6u : track.fineSplit ? 5u : v4 ? 4u : 3u);
 }
 
 std::vector<std::uint8_t> writeNative (const Track& track, std::uint32_t version)
@@ -2115,6 +2177,8 @@ std::vector<std::uint8_t> writeNative (const Track& track, std::uint32_t version
         put (out, (std::int32_t) track.engine); // (version 4)
     if (version >= 5)
         put (out, (std::uint8_t) (track.fineSplit ? 1 : 0)); // (version 5)
+    if (version >= 6)
+        put (out, (std::int32_t) track.centreLaw); // (version 6)
     put (out, (std::uint32_t) track.pitches.size());
     for (const auto& p : track.pitches)
     {
@@ -2139,6 +2203,8 @@ std::vector<std::uint8_t> writeNative (const Track& track, std::uint32_t version
             put (out, p.pitchDrift);
             put (out, p.sungPitch);
         }
+        if (version >= 6)
+            put (out, p.sibilant);
     }
     return out;
 }
@@ -2166,6 +2232,8 @@ std::optional<Track> parseNative (const std::vector<std::uint8_t>& state)
         t.engine = r.get<std::int32_t>();
     if (version >= 5)
         t.fineSplit = r.get<std::uint8_t>() != 0;
+    if (version >= 6)
+        t.centreLaw = std::clamp (r.get<std::int32_t>(), 0, 1);
     const auto count = r.get<std::uint32_t>();
     if (! r.ok || count > 100000)
         return std::nullopt;
@@ -2201,6 +2269,8 @@ std::optional<Track> parseNative (const std::vector<std::uint8_t>& state)
             p.pitchDrift = r.get<double>();
             p.sungPitch = r.get<double>();
         }
+        if (version >= 6)
+            p.sibilant = std::clamp (r.get<double>(), -1.0, 1.0);
         t.pitches.push_back (p);
     }
     if (! r.ok || r.at != state.size())

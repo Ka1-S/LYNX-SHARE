@@ -2617,11 +2617,40 @@ void toRelease0131 (juce::var& root, Losses& lost)
 // project already holds, pattern event lanes, follow actions, warp, effect and channel kinds 0.1.33 has), Create Follow
 // Action Chain (the clip's existing follow fields), the Analyse sample panel and Recent downloads (nothing is stored in a
 // project), the mixer's row options, auto-warp on drop, the Tools guide and the 0.1.34 extras (settings and the profile).
+// Round 190yd (0.1.35; the rollup's own 0.1.34 step should take this over when it adds one): Newtone's native state
+// layout 6 (the Center law, each note's sibilant balance) — 0.1.34 and older read up to layout 5 and would drop the
+// slot's notes, so the state is written as layout 5 without them, one line.
+void newtoneLayout6 (juce::var& root, Losses& lost)
+{
+    juce::StringArray where6;
+    forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
+        if (e.getProperty ("kind").toString() != "newtone")
+            return;
+        juce::MemoryOutputStream decoded;
+        if (! juce::Base64::convertFromBase64 (decoded, e.getProperty ("state").toString()))
+            return;
+        const auto* bytes = static_cast<const std::uint8_t*> (decoded.getData());
+        const std::vector<std::uint8_t> state (bytes, bytes + decoded.getDataSize());
+        if (newtonefx::nativeVersionOf (state) < 6)
+            return;
+        if (const auto track = newtonefx::parseNative (state))
+        {
+            const auto older = newtonefx::writeNative (*track, 5);
+            e.setProperty ("state", juce::Base64::toBase64 (older.data(), older.size()));
+            addOnce (where6, where);
+        }
+    });
+    if (! where6.isEmpty())
+        lost.push_back ({ TR_NOOP ("Newtone's sibilant balance and the Center law that keeps small detunes are left out (the notes keep their pitches): {0}"),
+                          listOf (where6), true });
+}
+
 void toRelease0133 (juce::var& root, Losses& lost)
 {
     flattenEffects (root, { "diptych" },
                     TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
                     lost);
+    newtoneLayout6 (root, lost);
 }
 
 // --- 0.1.33 → 0.1.32 ------------------------------------------------------------------------------------------------------

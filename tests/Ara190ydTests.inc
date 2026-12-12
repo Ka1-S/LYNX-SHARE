@@ -249,3 +249,69 @@ TEST (ara190yd_newtone_idle_blocks_bit_identical)
         CHECK (skipped > 300 && ran > 100);
     }
 }
+
+// B11b: Center's law. 0 (every project until now) is the proportional law bit for bit; 1 is Melodyne's, fitted to its
+// exports (small detunes kept, large ones pulled to about L)
+TEST (ara190yd_newtone_centre_law)
+{
+    using namespace lynx::newtonefx;
+    for (const auto d : { -0.4, -0.13, 0.0, 0.07, 0.25, 0.49 })
+        for (const auto a : { 0.0, 0.25, 0.5, 0.8, 1.0 })
+            CHECK (centreResidual (d, a, 0) == (1.0 - a) * d);
+    CHECK (centreResidual (0.3, 0.0, 1) == 0.3);
+    CHECK (centreResidual (0.3, 1.0, 1) == 0.0);
+    // Melodyne at 25 %: a 20 c detune kept (~0.98), at 50 %: a 20 c one ~16 c, a 40 c one ~21 c; at 75 %: ~10 c either way
+    CHECK (std::abs (centreResidual (0.20, 0.25, 1) - 0.196) < 0.005);
+    CHECK (std::abs (centreResidual (0.20, 0.50, 1) - 0.162) < 0.005);
+    CHECK (std::abs (centreResidual (0.40, 0.50, 1) - 0.227) < 0.005);
+    CHECK (std::abs (centreResidual (0.20, 0.75, 1) - 0.095) < 0.005);
+    CHECK (std::abs (centreResidual (0.40, 0.75, 1) - 0.104) < 0.005);
+    CHECK (centreResidual (-0.2, 0.5, 1) == -centreResidual (0.2, 0.5, 1));
+
+    Track t;
+    t.engine = 1;
+    Note n;
+    n.origStart = n.curStart = 0;
+    n.origEnd = n.curEnd = 1000;
+    n.origPitch = n.sungPitch = 60.3;
+    t.pitches = { n };
+    applyCentre (t, 0.5);
+    CHECK (std::abs (t.pitches[0].shift - (-0.15)) < 1e-12);
+    t.centreLaw = 1;
+    applyCentre (t, 0.5);
+    CHECK (std::abs (t.pitches[0].shift - (centreResidual (0.3, 0.5, 1) - 0.3)) < 1e-12);
+}
+
+// B11a + layout 6: Sibilant balance and the Center law are saved only when used (a track without them is written as
+// before, byte for byte), read back, and make a note count as edited
+TEST (ara190yd_newtone_layout6)
+{
+    using namespace lynx::newtonefx;
+    Track t;
+    t.engine = 1;
+    t.frames = 4000;
+    Note a, b;
+    a.origStart = a.curStart = 0;
+    a.origEnd = a.curEnd = 2000;
+    b.origStart = b.curStart = 2000;
+    b.origEnd = b.curEnd = 4000;
+    a.origPitch = b.origPitch = 62.0;
+    t.pitches = { a, b };
+    const auto plain = writeNative (t);
+    CHECK (nativeVersionOf (plain) == 4);
+    CHECK (! t.pitches[0].edited (1.0));
+    applySibilant (t, -0.5, { 1 });
+    CHECK (t.pitches[1].sibilant == -0.5 && t.pitches[0].sibilant == 0.0);
+    CHECK (t.pitches[1].edited (1.0) && t.edited);
+    const auto six = writeNative (t);
+    CHECK (nativeVersionOf (six) == 6);
+    const auto back = parseNative (six);
+    CHECK (back && back->pitches.size() == 2 && back->pitches[1].sibilant == -0.5 && back->centreLaw == 0);
+    applySibilant (t, 0.0);
+    CHECK (writeNative (t) == plain);
+    t.centreLaw = 1;
+    const auto law = parseNative (writeNative (t));
+    CHECK (law && law->centreLaw == 1 && nativeVersionOf (writeNative (t)) == 6);
+    // (the copy for an older release: layout 5 without them)
+    CHECK (nativeVersionOf (writeNative (t, 5)) == 5 && parseNative (writeNative (t, 5)));
+}
