@@ -21,6 +21,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "core/AraContent.h"
 #include "core/AraLink.h"
 
 namespace lynx
@@ -106,6 +107,37 @@ public:
     // Whether the user is in the middle of a mouse gesture (a clip drag): region moves are then batched. Empty = a mouse
     // button is down (tests and the bench set their own)
     std::function<bool()> gestureActive;
+
+    // ---- round 190yd (ledger B12, core/AraContent.h) -----------------------------------------------------------------
+    // Read back: the notes, key, tempo and chords the plugin has for the audio of clip `clipUid` of the channel (its
+    // edits included); notes in timeline seconds. Empty when the plugin offers none. Message thread.
+    ara::ReadBack readBack (std::uint64_t channelUid, std::uint64_t clipUid);
+    // The same for the channel's whole audio (the audio modification; notes in source seconds), and for the unedited
+    // source (the plugin's analysis)
+    ara::ReadBack readBackChannel (std::uint64_t channelUid, bool unedited = false);
+    // Whether the channel's audio holds edits made in the plugin (this session's, or a saved document whose notes differ
+    // from the source's): "Stop editing" asks first then. Message thread.
+    bool hasEdits (std::uint64_t channelUid);
+    // Shared undo: the plugin's document changed. `undoable` = the user edited in its window (one undo step); false =
+    // the archive the song keeps follows the plugin (after its analysis, or after the host's own edits). The engine
+    // puts the archive into the song. Message thread (the heartbeat).
+    std::function<void (const AraDocumentArchive& archive, bool undoable)> onDocumentChanged;
+    // Analysis progress (the heartbeat, while a plugin analyses audio, and once with an empty list when it is done)
+    struct Progress
+    {
+        std::uint64_t channelUid = 0;
+        juce::String plugin, channel;
+        float fraction = -1.0f; // 0..1; -1 = the plugin gives no number
+    };
+    std::vector<Progress> analysisProgress() const;
+    std::function<void (const std::vector<Progress>&)> onAnalysisProgress;
+    // What the plugin read of the song's key / chords (content readers it asked for), and archives given back into an
+    // existing document (an undo / redo): tests and --aratest's probe
+    struct ContentStats
+    {
+        int keyReads = 0, chordReads = 0, tempoReads = 0, barReads = 0, restores = 0, restoreFailures = 0, steps = 0, refreshes = 0;
+    };
+    ContentStats contentStats() const;
 
 private:
     struct Impl;

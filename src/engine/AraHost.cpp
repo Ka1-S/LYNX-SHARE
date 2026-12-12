@@ -76,6 +76,11 @@ int AraHost::documentCount() const { return 0; }
 int AraHost::instanceCount() const { return 0; }
 AraHost::Stats AraHost::stats() const { return {}; }
 std::vector<AraHost::PlacedRegion> AraHost::placedRegions (std::uint64_t) const { return {}; }
+ara::ReadBack AraHost::readBack (std::uint64_t, std::uint64_t) { return {}; }
+ara::ReadBack AraHost::readBackChannel (std::uint64_t, bool) { return {}; }
+bool AraHost::hasEdits (std::uint64_t) { return false; }
+std::vector<AraHost::Progress> AraHost::analysisProgress() const { return {}; }
+AraHost::ContentStats AraHost::contentStats() const { return {}; }
 #else
 
 namespace
@@ -94,6 +99,7 @@ struct SourceData // an AudioSource's host ref: the sample it reads (immutable, 
 {
     std::shared_ptr<const SampleData> sample;
     std::atomic<int> analysing { 0 }; // 1 while the plugin reports analysis in progress
+    std::atomic<float> progress { -1.0f }; // round 190yd: the plugin's last progress value (0..1; -1 = none given)
 };
 
 struct Reader
@@ -107,6 +113,10 @@ struct ContentReader
     ARA::ARAContentType type {};
     std::vector<ARA::ARAContentTempoEntry> tempos;
     std::vector<ARA::ARAContentBarSignature> bars;
+    // round 190yd (B12): the song's keys and the Chord lane (the names kept alive with the reader)
+    std::vector<ARA::ARAContentKeySignature> keys;
+    std::vector<ARA::ARAContentChord> chords;
+    std::vector<std::string> names;
 };
 
 // ---- the host side interfaces ------------------------------------------------------------------------------------------
@@ -191,6 +201,11 @@ struct Timeline
     std::mutex lock;
     std::vector<ara::TempoEntry> tempos { { 0.0, 0.0 }, { 2.0, 4.0 } };
     std::vector<ara::BarSignature> bars { {} }; // (round 190oq: the song's time signature markers too)
+    // round 190yd (B12): the song's keys and the Chord lane, as ARA key signatures / sheet chords (empty: not offered)
+    std::vector<ara::KeySig> keys;
+    std::vector<ara::SheetChord> chords;
+    // what the plugin asked for (content readers made), for --aratest's probe
+    std::atomic<int> keyReads { 0 }, chordReads { 0 }, tempoReads { 0 }, barReads { 0 };
 };
 
 class ContentAccess final : public ARA::Host::ContentAccessControllerInterface
@@ -200,7 +215,12 @@ public:
 
     bool isMusicalContextContentAvailable (ARA::ARAMusicalContextHostRef, ARA::ARAContentType type) noexcept override
     {
-        return type == ARA::kARAContentTypeTempoEntries || type == ARA::kARAContentTypeBarSignatures;
+        if (type == ARA::kARAContentTypeTempoEntries || type == ARA::kARAContentTypeBarSignatures)
+            return true;
+        // round 190yd (B12): the key and the chords when the song names them
+        const std::lock_guard<std::mutex> hold (timeline->lock);
+        return (type == ARA::kARAContentTypeKeySignatures && ! timeline->keys.empty())
+               || (type == ARA::kARAContentTypeSheetChords && ! timeline->chords.empty());
     }
     ARA::ARAContentGrade getMusicalContextContentGrade (ARA::ARAMusicalContextHostRef, ARA::ARAContentType) noexcept override
     {
@@ -213,11 +233,50 @@ public:
         r->type = type;
         const std::lock_guard<std::mutex> hold (timeline->lock);
         if (type == ARA::kARAContentTypeTempoEntries)
+        {
+            ++timeline->tempoReads;
             for (const auto& e : timeline->tempos)
                 r->tempos.push_back ({ e.seconds, e.quarters });
+        }
         else if (type == ARA::kARAContentTypeBarSignatures)
+        {
+            ++timeline->barReads;
             for (const auto& b : timeline->bars)
                 r->bars.push_back ({ b.numerator, b.denominator, b.quarters });
+        }
+        else if (type == ARA::kARAContentTypeKeySignatures) // (round 190yd)
+        {
+            ++timeline->keyReads;
+            r->names.reserve (timeline->keys.size());
+            for (const auto& k : timeline->keys)
+            {
+                ARA::ARAContentKeySignature e {};
+                e.root = k.root;
+                std::copy (k.intervals.begin(), k.intervals.end(), e.intervals);
+                e.position = k.quarters;
+                r->names.push_back (k.name);
+                r->keys.push_back (e);
+            }
+            for (std::size_t i = 0; i < r->keys.size(); ++i)
+                r->keys[i].name = r->names[i].empty() ? nullptr : r->names[i].c_str();
+        }
+        else if (type == ARA::kARAContentTypeSheetChords) // (round 190yd)
+        {
+            ++timeline->chordReads;
+            r->names.reserve (timeline->chords.size());
+            for (const auto& c : timeline->chords)
+            {
+                ARA::ARAContentChord e {};
+                e.root = c.root;
+                e.bass = c.bass;
+                std::copy (c.intervals.begin(), c.intervals.end(), e.intervals);
+                e.position = c.quarters;
+                r->names.push_back (c.name);
+                r->chords.push_back (e);
+            }
+            for (std::size_t i = 0; i < r->chords.size(); ++i)
+                r->chords[i].name = r->names[i].empty() ? nullptr : r->names[i].c_str();
+        }
         return reinterpret_cast<ARA::ARAContentReaderHostRef> (r);
     }
     bool isAudioSourceContentAvailable (ARA::ARAAudioSourceHostRef, ARA::ARAContentType) noexcept override { return false; }
@@ -229,16 +288,31 @@ public:
     ARA::ARAInt32 getContentReaderEventCount (ARA::ARAContentReaderHostRef ref) noexcept override
     {
         const auto* r = reinterpret_cast<const ContentReader*> (ref);
-        return r == nullptr ? 0 : (ARA::ARAInt32) (r->type == ARA::kARAContentTypeTempoEntries ? r->tempos.size() : r->bars.size());
+        if (r == nullptr)
+            return 0;
+        switch (r->type)
+        {
+            case ARA::kARAContentTypeTempoEntries: return (ARA::ARAInt32) r->tempos.size();
+            case ARA::kARAContentTypeBarSignatures: return (ARA::ARAInt32) r->bars.size();
+            case ARA::kARAContentTypeKeySignatures: return (ARA::ARAInt32) r->keys.size();
+            case ARA::kARAContentTypeSheetChords: return (ARA::ARAInt32) r->chords.size();
+            default: return 0;
+        }
     }
     const void* getContentReaderDataForEvent (ARA::ARAContentReaderHostRef ref, ARA::ARAInt32 index) noexcept override
     {
         const auto* r = reinterpret_cast<const ContentReader*> (ref);
         if (r == nullptr || index < 0)
             return nullptr;
-        if (r->type == ARA::kARAContentTypeTempoEntries)
-            return (std::size_t) index < r->tempos.size() ? &r->tempos[(std::size_t) index] : nullptr;
-        return (std::size_t) index < r->bars.size() ? &r->bars[(std::size_t) index] : nullptr;
+        const auto at = (std::size_t) index;
+        switch (r->type)
+        {
+            case ARA::kARAContentTypeTempoEntries: return at < r->tempos.size() ? &r->tempos[at] : nullptr;
+            case ARA::kARAContentTypeBarSignatures: return at < r->bars.size() ? &r->bars[at] : nullptr;
+            case ARA::kARAContentTypeKeySignatures: return at < r->keys.size() ? (const void*) &r->keys[at] : nullptr;
+            case ARA::kARAContentTypeSheetChords: return at < r->chords.size() ? (const void*) &r->chords[at] : nullptr;
+            default: return nullptr;
+        }
     }
     void destroyContentReader (ARA::ARAContentReaderHostRef ref) noexcept override { delete reinterpret_cast<ContentReader*> (ref); }
 
@@ -249,18 +323,24 @@ private:
 class ModelUpdates final : public ARA::Host::ModelUpdateControllerInterface
 {
 public:
-    void notifyAudioSourceAnalysisProgress (ARA::ARAAudioSourceHostRef ref, ARA::ARAAnalysisProgressState state, float) noexcept override
+    void notifyAudioSourceAnalysisProgress (ARA::ARAAudioSourceHostRef ref, ARA::ARAAnalysisProgressState state, float value) noexcept override
     {
         if (auto* data = reinterpret_cast<SourceData*> (ref))
+        {
             data->analysing.store (state == ARA::kARAAnalysisProgressCompleted ? 0 : 1, std::memory_order_relaxed);
+            // round 190yd (B12): the progress shown while it analyses
+            data->progress.store (state == ARA::kARAAnalysisProgressCompleted ? 1.0f : std::clamp (value, 0.0f, 1.0f), std::memory_order_relaxed);
+        }
     }
     void notifyAudioSourceContentChanged (ARA::ARAAudioSourceHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override {}
-    void notifyAudioModificationContentChanged (ARA::ARAAudioModificationHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override
+    void notifyAudioModificationContentChanged (ARA::ARAAudioModificationHostRef ref, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override
     {
         edits.fetch_add (1, std::memory_order_relaxed);
+        changed.insert (ref); // (round 190yd: which channel's audio; message thread, inside notifyModelUpdates)
     }
     void notifyPlaybackRegionContentChanged (ARA::ARAPlaybackRegionHostRef, const ARA::ARAContentTimeRange*, ARA::ContentUpdateScopes) noexcept override {}
     std::atomic<std::uint64_t> edits { 0 };
+    std::set<ARA::ARAAudioModificationHostRef> changed; // (round 190yd) since the host last looked
 };
 
 class Playback final : public ARA::Host::PlaybackControllerInterface
@@ -469,6 +549,8 @@ struct Chan
     int order = 0;
     bool stretchOk = false; // the plugin time-stretches (ARA transformation flag)
     bool seen = false;      // (sync's mark)
+    // round 190yd (B12): the user edited this channel's audio in the plugin (this session); its state came from an archive
+    bool userEdited = false, restored = false;
 };
 
 // One plugin's document
@@ -485,6 +567,11 @@ struct Doc
     ARA::ARAPlaybackTransformationFlags transformations = 0;
     std::vector<ARA::ARAContentType> analyzeable; // what the plugin analyses (its factory says)
     std::string archiveId;                         // the factory's document archive id (what its archives are written as)
+    // round 190yd (B12, shared undo): the archive (base64) the document holds as far as the song knows (the song's
+    // Song::araDocuments entry equals it; a different one there = an undo / redo: given back to the plugin), the first
+    // one after the analysis (what a song without an entry means), and when to take the next one
+    std::string lastArchive, baseline;
+    ara::EditWatch watch;
 
     ~Doc()
     {
@@ -546,6 +633,11 @@ struct Plan
     std::vector<ara::TempoEntry> tempos;
     std::vector<ara::BarSignature> bars;
     std::vector<DocPlan> docs;
+    // round 190yd (B12): the song's keys and Chord lane for the musical context, and its document archives (shared undo:
+    // one that differs from what a document holds is given back to the plugin)
+    std::vector<ara::KeySig> keys;
+    std::vector<ara::SheetChord> chords;
+    std::map<std::string, AraDocumentArchive> archives;
 };
 
 // ARA wants a PlugInExtensionInstance's raw pointer for the editor view (JUCE's wrapper keeps it private and holds
@@ -573,6 +665,8 @@ struct AraHost::Impl : private juce::Timer
             return;
         }
         busy = poll();
+        watchEdits();     // (round 190yd: shared undo)
+        reportProgress(); // (round 190yd: analysis progress)
     }
     bool poll()
     {
@@ -676,20 +770,30 @@ struct AraHost::Impl : private juce::Timer
     // map the instances' play heads use
     void setTimeline (Doc& doc, const Plan& plan)
     {
-        bool changed = false;
+        bool changed = false, harmonies = false;
         const auto mapChanged = ! (plan.map == *doc.map);
         if (mapChanged)
             doc.map = std::make_shared<const ara::TimeMap> (plan.map);
         {
             const std::lock_guard<std::mutex> hold (doc.timeline->lock);
             changed = plan.tempos != doc.timeline->tempos || plan.bars != doc.timeline->bars;
+            harmonies = plan.keys != doc.timeline->keys || plan.chords != doc.timeline->chords; // (round 190yd)
             doc.timeline->tempos = plan.tempos;
             doc.timeline->bars = plan.bars;
+            doc.timeline->keys = plan.keys;
+            doc.timeline->chords = plan.chords;
         }
-        if (changed)
+        if (changed || harmonies)
             ++stats.contextUpdates;
-        if (changed)
-            doc.controller->get().updateMusicalContextContent (doc.context->getPluginRef(), nullptr, ARA::ContentUpdateScopes::timelineIsAffected());
+        if (changed || harmonies)
+        {
+            auto scopes = ARA::ContentUpdateScopes::nothingIsAffected();
+            if (changed)
+                scopes += ARA::ContentUpdateScopes::timelineIsAffected();
+            if (harmonies)
+                scopes += ARA::ContentUpdateScopes::harmoniesAreAffected();
+            doc.controller->get().updateMusicalContextContent (doc.context->getPluginRef(), nullptr, scopes);
+        }
         if (mapChanged)
             for (auto& [uid, c] : doc.channels)
                 if (c->binding != nullptr && c->binding->plugin != nullptr)
@@ -704,7 +808,205 @@ struct AraHost::Impl : private juce::Timer
         if (! (plan.map == *doc.map))
             return false;
         const std::lock_guard<std::mutex> hold (doc.timeline->lock);
-        return plan.tempos == doc.timeline->tempos && plan.bars == doc.timeline->bars;
+        return plan.tempos == doc.timeline->tempos && plan.bars == doc.timeline->bars && plan.keys == doc.timeline->keys
+               && plan.chords == doc.timeline->chords;
+    }
+
+    // ---- round 190yd (B12): shared undo, read back, progress -------------------------------------------------------
+    std::function<void (const AraDocumentArchive&, bool)>* documentHook = nullptr;
+    std::function<void (const std::vector<AraHost::Progress>&)>* progressHook = nullptr;
+    AraHost::ContentStats content;
+    bool reportedBusy = false;
+    bool keepsArchives() const { return documentHook != nullptr && *documentHook; }
+
+    // Whether the song's archive of `doc` differs from what the document holds (an undo / redo moved it): `archive` gets
+    // the one to give back (a song without an entry: the first archive after the analysis). Only for an engine that keeps
+    // the song's archives in step (onDocumentChanged set); elsewhere the archive is read once, when the document is made.
+    bool restoreDue (const Doc& doc, const Plan& plan, std::string& archive, std::string& archiveId) const
+    {
+        if (! keepsArchives())
+            return false;
+        if (auto it = plan.archives.find (doc.pluginId); it != plan.archives.end())
+        {
+            if (it->second.archive.empty() || it->second.archive == doc.lastArchive)
+                return false;
+            archive = it->second.archive;
+            archiveId = it->second.archiveId.empty() ? doc.archiveId : it->second.archiveId;
+            return true;
+        }
+        if (! doc.baseline.empty() && doc.lastArchive != doc.baseline)
+        {
+            archive = doc.baseline;
+            archiveId = doc.archiveId;
+            return true;
+        }
+        return false;
+    }
+
+    // Gives the archive `base64` back to the document: every object of it, or `filter`'s (ARA 2: importing into an
+    // existing document). `inEdit`: the caller's edit is open; else one of its own.
+    bool restoreInto (Doc& doc, const std::string& base64, const std::string& archiveId, const ARA::ARARestoreObjectsFilter* filter, bool inEdit)
+    {
+        juce::MemoryOutputStream decoded;
+        if (! juce::Base64::convertFromBase64 (decoded, juce::String::fromUTF8 (base64.c_str())))
+            return false;
+        ArchiveIn block;
+        block.data = juce::MemoryBlock (decoded.getData(), decoded.getDataSize());
+        block.archiveId = ! archiveId.empty() ? archiveId : doc.archiveId;
+        auto& dc = doc.controller->get();
+        if (inEdit)
+            return dc.restoreObjectsFromArchive (reinterpret_cast<ARA::ARAArchiveReaderHostRef> (&block), filter);
+        const juce::ARAEditGuard guard (dc);
+        ++stats.editCycles;
+        return dc.restoreObjectsFromArchive (reinterpret_cast<ARA::ARAArchiveReaderHostRef> (&block), filter);
+    }
+
+    // The document as the plugin archives it now (base64; empty: it failed)
+    std::string storeArchive (Doc& doc)
+    {
+        juce::MemoryOutputStream stream;
+        if (! doc.controller->get().storeObjectsToArchive (reinterpret_cast<ARA::ARAArchiveWriterHostRef> (&stream), nullptr))
+            return {};
+        return juce::Base64::toBase64 (stream.getData(), stream.getDataSize()).toStdString();
+    }
+
+    // After the host's own edit of a document: the plugin's follow-up notifications are taken now and are not the user's
+    // (ARA: "call notifyModelUpdates() right after endEditing" so they belong to the same step)
+    void absorb (Doc& doc)
+    {
+        doc.controller->get().notifyModelUpdates();
+        doc.watch.absorb (doc.updates->edits.load (std::memory_order_relaxed));
+        doc.updates->changed.clear();
+    }
+
+    // The heartbeat's part of the shared undo: the user's edits in a plugin's window become undo steps (EditWatch)
+    std::map<std::string, std::set<ARA::ARAAudioModificationHostRef>> pendingChanged;
+    void watchEdits()
+    {
+        if (! keepsArchives())
+            return;
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        const auto mouse = juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown();
+        for (auto& [id, doc] : docs)
+        {
+            bool analysing = false, editor = false;
+            for (auto& [uid, c] : doc->channels)
+            {
+                analysing = analysing || (c->data != nullptr && c->data->analysing.load (std::memory_order_relaxed) != 0);
+                editor = editor || (c->binding != nullptr && c->binding->editorOpen.load (std::memory_order_relaxed));
+            }
+            auto& changed = pendingChanged[id];
+            changed.insert (doc->updates->changed.begin(), doc->updates->changed.end());
+            doc->updates->changed.clear();
+            const auto act = doc->watch.poll (doc->updates->edits.load (std::memory_order_relaxed), analysing, editor, mouse, now);
+            if (act == ara::EditWatch::Act::none)
+                continue;
+            if (act == ara::EditWatch::Act::step)
+                for (auto& [uid, c] : doc->channels)
+                    if (changed.contains (reinterpret_cast<ARA::ARAAudioModificationHostRef> (c.get())))
+                        c->userEdited = true;
+            changed.clear();
+            auto archive = storeArchive (*doc);
+            if (archive.empty() || archive == doc->lastArchive)
+                continue;
+            doc->lastArchive = archive;
+            if (doc->baseline.empty())
+                doc->baseline = archive;
+            const auto undoable = act == ara::EditWatch::Act::step;
+            ++(undoable ? content.steps : content.refreshes);
+            (*documentHook) ({ id, archive, doc->archiveId }, undoable);
+        }
+    }
+
+    std::vector<AraHost::Progress> progressNow() const
+    {
+        std::vector<AraHost::Progress> out;
+        for (const auto& [id, doc] : docs)
+            for (const auto& [uid, c] : doc->channels)
+                if (c->data != nullptr && c->data->analysing.load (std::memory_order_relaxed) != 0)
+                    out.push_back ({ uid, doc->description.name, juce::String::fromUTF8 (c->name.c_str()), c->data->progress.load (std::memory_order_relaxed) });
+        return out;
+    }
+    void reportProgress()
+    {
+        if (progressHook == nullptr || ! *progressHook)
+            return;
+        const auto now = progressNow();
+        if (now.empty() && ! reportedBusy)
+            return;
+        reportedBusy = ! now.empty();
+        (*progressHook) (now);
+    }
+
+    // What the plugin has of channel `c`'s audio: `level` 0 = playback region `region` (timeline seconds), 1 = the audio
+    // modification (the edited audio, source seconds), 2 = the audio source (the plugin's analysis of the file)
+    ara::ReadBack readContent (Doc& doc, Chan& c, int level, HM::PlaybackRegion* region)
+    {
+        ara::ReadBack out;
+        auto& dc = doc.controller->get();
+        if (c.source == nullptr || c.modification == nullptr || (level == 0 && region == nullptr))
+            return out;
+        const auto available = [&] (ARA::ARAContentType t) {
+            return level == 0 ? dc.isPlaybackRegionContentAvailable (region->getPluginRef(), t)
+                 : level == 1 ? dc.isAudioModificationContentAvailable (c.modification->getPluginRef(), t)
+                              : dc.isAudioSourceContentAvailable (c.source->getPluginRef(), t);
+        };
+        const auto reader = [&] (ARA::ARAContentType t) {
+            return level == 0 ? dc.createPlaybackRegionContentReader (region->getPluginRef(), t, nullptr)
+                 : level == 1 ? dc.createAudioModificationContentReader (c.modification->getPluginRef(), t, nullptr)
+                              : dc.createAudioSourceContentReader (c.source->getPluginRef(), t, nullptr);
+        };
+        const auto each = [&] (ARA::ARAContentType t, auto&& visit) {
+            if (! available (t))
+                return false;
+            auto r = reader (t);
+            if (r == nullptr)
+                return false;
+            const auto n = dc.getContentReaderEventCount (r);
+            for (ARA::ARAInt32 i = 0; i < n; ++i)
+                if (const auto* e = dc.getContentReaderDataForEvent (r, i))
+                    visit (e);
+            dc.destroyContentReader (r);
+            return true;
+        };
+        out.notesAvailable = each (ARA::kARAContentTypeNotes, [&] (const void* e) {
+            const auto& n = *static_cast<const ARA::ARAContentNote*> (e);
+            out.notes.push_back ({ n.startPosition, n.noteDuration, n.pitchNumber, n.volume });
+        });
+        each (ARA::kARAContentTypeTempoEntries, [&] (const void* e) {
+            const auto& t = *static_cast<const ARA::ARAContentTempoEntry*> (e);
+            out.tempos.push_back ({ t.timePosition, t.quarterPosition });
+        });
+        each (ARA::kARAContentTypeKeySignatures, [&] (const void* e) {
+            const auto& k = *static_cast<const ARA::ARAContentKeySignature*> (e);
+            ara::KeySig s;
+            s.root = k.root;
+            std::copy (std::begin (k.intervals), std::end (k.intervals), s.intervals.begin());
+            s.name = k.name != nullptr ? k.name : "";
+            s.quarters = k.position;
+            out.keys.push_back (s);
+        });
+        each (ARA::kARAContentTypeSheetChords, [&] (const void* e) {
+            const auto& k = *static_cast<const ARA::ARAContentChord*> (e);
+            ara::SheetChord s;
+            s.root = k.root;
+            s.bass = k.bass;
+            std::copy (std::begin (k.intervals), std::end (k.intervals), s.intervals.begin());
+            s.name = k.name != nullptr ? k.name : "";
+            s.quarters = k.position;
+            out.chords.push_back (s);
+        });
+        std::stable_sort (out.notes.begin(), out.notes.end(), [] (const ara::ReadNote& a, const ara::ReadNote& b) { return a.start < b.start; });
+        out.from = level == 0 ? "region" : level == 1 ? "modification" : "source";
+        return out;
+    }
+
+    std::pair<Doc*, Chan*> find (std::uint64_t channelUid)
+    {
+        for (auto& [id, doc] : docs)
+            if (auto it = doc->channels.find (channelUid); it != doc->channels.end() && it->second->source != nullptr)
+                return { doc.get(), it->second.get() };
+        return { nullptr, nullptr };
     }
 
     // the channel's model objects (in an edit); false: its sample is not there
@@ -809,12 +1111,13 @@ struct AraHost::Impl : private juce::Timer
     {
         std::vector<AraDocumentArchive> out;
         for (auto& [id, doc] : docs)
-        {
-            juce::MemoryOutputStream stream;
-            const auto ok = doc->controller->get().storeObjectsToArchive (reinterpret_cast<ARA::ARAArchiveWriterHostRef> (&stream), nullptr);
-            if (ok)
-                out.push_back ({ id, juce::Base64::toBase64 (stream.getData(), stream.getDataSize()).toStdString(), doc->archiveId });
-        }
+            if (auto a = storeArchive (*doc); ! a.empty())
+            {
+                // (round 190yd: the song gets this one, so the document holds what the song says)
+                if (keepsArchives())
+                    doc->lastArchive = a;
+                out.push_back ({ id, std::move (a), doc->archiveId });
+            }
         return out;
     }
 
@@ -825,6 +1128,10 @@ struct AraHost::Impl : private juce::Timer
         plan.map = ara::timeMap (song);
         plan.tempos = ara::tempoEntries (plan.map);
         plan.bars = ara::barSignatures (song);
+        plan.keys = ara::keySignatures (song);  // (round 190yd)
+        plan.chords = ara::sheetChords (song);
+        for (const auto& a : song.araDocuments)
+            plan.archives[a.pluginId] = a;
         std::map<std::string, std::size_t> at;
         for (int i = 0; i < (int) song.channels.size(); ++i)
         {
@@ -897,6 +1204,9 @@ struct AraHost::Impl : private juce::Timer
             }
             if (change == Change::none && ! sameTimeline (doc, plan))
                 change = Change::regions;
+            std::string archive, archiveId;
+            if (restoreDue (doc, plan, archive, archiveId)) // (round 190yd: an undo / redo of an edit made in the plugin)
+                return Change::structure;
         }
         return known != docs.size() ? Change::structure : change;
     }
@@ -959,12 +1269,15 @@ struct AraHost::Impl : private juce::Timer
 
     // ---- sends a plan to the plugins: documents, channels, regions, timeline (round 190kx's sync, from a plan) --------
     void apply (const Plan& plan, juce::String& hostError);
+    std::vector<Doc*> touched; // (round 190yd: the documents apply edited)
 };
 
 AraHost::AraHost (PluginHost& plugins, SampleProvider samples) : impl (std::make_unique<Impl> (plugins, std::move (samples)))
 {
     impl->playbackHook = &onPlaybackRequest;
     impl->gestureHook = &gestureActive;
+    impl->documentHook = &onDocumentChanged; // (round 190yd)
+    impl->progressHook = &onAnalysisProgress;
 }
 
 AraHost::~AraHost() { reset(); }
@@ -1041,6 +1354,7 @@ void AraHost::flush()
 void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
 {
     const auto applyStart = juce::Time::getMillisecondCounterHiRes();
+    touched.clear();
     bool made = false; // (a document, channel or instance made: its cost says nothing about the next region change)
     for (auto& [id, doc] : docs)
         for (auto& [uid, c] : doc->channels)
@@ -1053,7 +1367,10 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
             continue;
         // a document whose channels, regions and timeline are what the plan says: nothing to tell its plugin (round
         // 190xk: no empty edit cycle per document and song edit)
-        if (auto it = docs.find (pluginId); it != docs.end() && d.channels.size() == it->second->channels.size() && sameTimeline (*it->second, plan)
+        std::string undoArchive, undoArchiveId; // (round 190yd: an undo / redo of an edit made in the plugin)
+        if (auto it = docs.find (pluginId); it != docs.end())
+            restoreDue (*it->second, plan, undoArchive, undoArchiveId);
+        if (auto it = docs.find (pluginId); it != docs.end() && undoArchive.empty() && d.channels.size() == it->second->channels.size() && sameTimeline (*it->second, plan)
             && std::all_of (d.channels.begin(), d.channels.end(), [&it] (const ChanPlan& p) {
                    const auto c = it->second->channels.find (p.uid);
                    return c != it->second->channels.end() && c->second->path == p.path && c->second->binding != nullptr
@@ -1091,8 +1408,26 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
             }
         }
         setTimeline (*doc, plan);
+        touched.push_back (doc);
 
-        // the model: channels and their regions, in one edit (with the archive given back in it for a fresh document)
+        // round 190yd (B12, shared undo): the song's archive of the document moved (an undo or redo across an edit made in
+        // the plugin's window): the plugin gets it back into the document it has (ARA 2: restoring into existing objects)
+        if (! fresh && ! undoArchive.empty())
+        {
+            if (restoreInto (*doc, undoArchive, undoArchiveId, nullptr, false))
+            {
+                ++content.restores;
+                for (auto& [uid, c] : doc->channels)
+                    c->restored = true;
+            }
+            else
+            {
+                ++content.restoreFailures;
+                hostError = description->name + ": its edits could not be given back (undo)";
+                logLine (hostError);
+            }
+            doc->lastArchive = undoArchive; // (not asked again for the same one)
+        }, in one edit (with the archive given back in it for a fresh document)
         struct Pending
         {
             Chan* chan;
@@ -1126,6 +1461,29 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
                         doc->channels.erase (def.uid);
                         continue;
                     }
+                    // round 190yd (B12): a channel made again in a document that exists (its "Stop editing" undone):
+                    // its edits from the song's archive of the document, that channel's objects only
+                    if (! fresh && keepsArchives())
+                        if (auto a = plan.archives.find (pluginId); a != plan.archives.end() && ! a->second.archive.empty())
+                        {
+                            const auto src = ara::sourceId (def.uid), mod = ara::modificationId (def.uid);
+                            const char* srcIds[] = { src.c_str() };
+                            const char* modIds[] = { mod.c_str() };
+                            ARA::ARARestoreObjectsFilter filter {};
+                            filter.structSize = ARA::kARARestoreObjectsFilterMinSize;
+                            filter.documentData = false;
+                            filter.audioSourceIDsCount = 1;
+                            filter.audioSourceArchiveIDs = srcIds;
+                            filter.audioSourceCurrentIDs = srcIds;
+                            filter.audioModificationIDsCount = 1;
+                            filter.audioModificationArchiveIDs = modIds;
+                            filter.audioModificationCurrentIDs = modIds;
+                            if (restoreInto (*doc, a->second.archive, a->second.archiveId, &filter, true))
+                            {
+                                slot->restored = true;
+                                ++content.restores;
+                            }
+                        }
                 }
                 auto& c = *slot;
                 c.seen = true;
@@ -1149,6 +1507,10 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
                             block.archiveId = ! it->archiveId.empty() ? it->archiveId : doc->archiveId;
                             if (! doc->controller->get().restoreObjectsFromArchive (reinterpret_cast<ARA::ARAArchiveReaderHostRef> (&block), nullptr))
                                 hostError = description->name + ": its saved edits could not be read";
+                            else
+                                for (auto& [uid, c] : doc->channels)
+                                    c->restored = true; // (round 190yd: "Stop editing" compares their notes first)
+                            doc->lastArchive = it->archive; // (round 190yd: what the song says it holds)
                         }
                         pendingArchives.erase (it);
                         break;
@@ -1237,6 +1599,11 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
         else
             ++it;
     }
+    // round 190yd (B12): what the plugins report after the host's own edits is not the user's (shared undo)
+    for (auto* doc : touched)
+        if (std::any_of (docs.begin(), docs.end(), [doc] (const auto& d) { return d.second.get() == doc; }))
+            absorb (*doc);
+    touched.clear();
     heartbeat();
     lastApplyEnd = juce::Time::getMillisecondCounterHiRes();
     const auto took = lastApplyEnd - applyStart;
@@ -1246,6 +1613,80 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
     stats.longestMs = std::max (stats.longestMs, took);
 }
 
+
+// ---- round 190yd (ledger B12) -------------------------------------------------------------------------------------------
+ara::ReadBack AraHost::readBack (std::uint64_t channelUid, std::uint64_t clipUid)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    flush();
+    auto [doc, c] = impl->find (channelUid);
+    if (doc == nullptr)
+        return {};
+    const auto region = c->regions.find (clipUid);
+    const auto placed = c->placed.find (clipUid);
+    if (region == c->regions.end() || placed == c->placed.end())
+        return {};
+    auto out = impl->readContent (*doc, *c, 0, region->second.get());
+    // (a plugin that describes the audio and not the regions: the edited audio's notes, where the clip plays them)
+    for (const auto level : { 1, 2 })
+    {
+        if (out.notesAvailable && ! out.tempos.empty() && ! out.keys.empty())
+            break;
+        auto more = impl->readContent (*doc, *c, level, nullptr);
+        if (! out.notesAvailable && more.notesAvailable)
+        {
+            out.notesAvailable = true;
+            out.from = more.from;
+            for (auto n : more.notes)
+                if (ara::toTimeline (placed->second, n))
+                    out.notes.push_back (n);
+        }
+        if (out.tempos.empty())
+            out.tempos = more.tempos;
+        if (out.keys.empty())
+            out.keys = more.keys;
+        if (out.chords.empty())
+            out.chords = more.chords;
+    }
+    return out;
+}
+
+ara::ReadBack AraHost::readBackChannel (std::uint64_t channelUid, bool unedited)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    auto [doc, c] = impl->find (channelUid);
+    return doc == nullptr ? ara::ReadBack {} : impl->readContent (*doc, *c, unedited ? 2 : 1, nullptr);
+}
+
+bool AraHost::hasEdits (std::uint64_t channelUid)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    auto [doc, c] = impl->find (channelUid);
+    if (doc == nullptr)
+        return false;
+    if (c->userEdited)
+        return true;
+    if (! c->restored)
+        return false;
+    // (edits from a saved document: what the plugin hears differs from what it analysed. Not comparable: ask anyway)
+    const auto edited = impl->readContent (*doc, *c, 1, nullptr), source = impl->readContent (*doc, *c, 2, nullptr);
+    return ! edited.notesAvailable || ! source.notesAvailable || ara::notesDiffer (edited.notes, source.notes);
+}
+
+std::vector<AraHost::Progress> AraHost::analysisProgress() const { return impl->progressNow(); }
+
+AraHost::ContentStats AraHost::contentStats() const
+{
+    auto out = impl->content;
+    for (const auto& [id, doc] : impl->docs)
+    {
+        out.keyReads += doc->timeline->keyReads.load();
+        out.chordReads += doc->timeline->chordReads.load();
+        out.tempoReads += doc->timeline->tempoReads.load();
+        out.barReads += doc->timeline->barReads.load();
+    }
+    return out;
+}
 
 AraHost::Stats AraHost::stats() const { return impl->stats; }
 
