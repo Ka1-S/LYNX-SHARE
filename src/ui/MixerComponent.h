@@ -427,6 +427,12 @@ private:
     std::array<meters::PeakHold, 12> bedLevels {};
 public:
     static int bedWidthFor (int channels) noexcept { return 18 + channels * 11; }
+    void setBedLevelsForSnapshot (const float* peaks, int n) // (checks: no audio runs, no frames)
+    {
+        for (int k = 0; k < n && k < (int) bedLevels.size(); ++k)
+            bedLevels[(std::size_t) k].level = bedLevels[(std::size_t) k].peak = peaks[k];
+        repaint();
+    }
     juce::Rectangle<int> bedArea() const noexcept;     // the panel's plate; empty while the Master is stereo
     juce::Rectangle<int> bedWellArea() const noexcept; // the bars
 private:

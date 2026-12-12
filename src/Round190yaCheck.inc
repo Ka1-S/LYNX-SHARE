@@ -119,11 +119,10 @@
             const auto bed = strips.bedArea();
             check ("5.1: the channel panel sits right of the Master, six wells", ! bed.isEmpty() && strips.bedWellArea().getWidth() == 6 * 11 - 2, bed.toString());
             float peaks[surround::maxChannels] { 0.8f, 0.8f, 0.5f, 0.2f, 0.3f, 0.3f };
-            for (int k = 0; k < 12; ++k)
-            {
-                eng.getMeters().accumulateBed (6, peaks);
-                settle (20);
-            }
+            eng.getMeters().accumulateBed (6, peaks);
+            check ("the meter bank holds each channel's peak", std::abs (eng.getMeters().takeBedPeak (2) - 0.5f) < 1e-6f && eng.getMeters().takeBedPeak (2) == 0.0f);
+            strips.setBedLevelsForSnapshot (peaks, 6);
+            settle (30);
             both (strips, bed.expanded (160, 0).withTop (0).withBottom (strips.getHeight()), "master-5.1");
             check ("the channel panel's caption names the layout", mixeroutput::layoutText (6) == "5.1" && mixeroutput::badge (eng, 0).isEmpty());
         }
@@ -146,7 +145,10 @@
                    route.joinIntoString ("|"));
             mixer.resized();
             settle (60);
-            both (strips, juce::Rectangle<int> (0, 0, strips.getWidth(), strips.getHeight()).withWidth (juce::jmin (strips.getWidth(), strips.bedArea().getRight() + 8)), "bed-strips");
+            float peaks[surround::maxChannels] { 0.7f, 0.7f, 0.6f, 0.25f, 0.4f, 0.4f };
+            strips.setBedLevelsForSnapshot (peaks, 6);
+            settle (30);
+            both (strips, juce::Rectangle<int> (0, 0, juce::jmin (strips.getWidth(), strips.bedArea().getRight() + 8 * 72), strips.getHeight()), "bed-strips");
             closeModals();
         }
 
