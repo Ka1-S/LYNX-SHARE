@@ -5147,6 +5147,7 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
                      && slot.kind != EffectKind::peakController && slot.kind != EffectKind::waveCandy
                      && slot.kind != EffectKind::visualizer && slot.kind != EffectKind::tuner
                      && ! (slot.kind == EffectKind::facetEq && facet::listensToTarget (slot.params));
+    p.idleBlocks = slot.kind == EffectKind::newtone || slot.kind == EffectKind::newtime;
     p.used = (int) std::min (slot.params.size(), effectInfo (slot.kind).params.size());
     // round 190pt: a Vocodex with liveControls has FL's 20 controls as hidden parameters that automation moves
     if (slot.kind == EffectKind::vocodex && slot.params[(std::size_t) vocodex::liveControls] >= 0.5f)
@@ -5399,6 +5400,22 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             {
                 lowLatencySkipped[at] = 0;
                 effects[i]->reset();
+            }
+        }
+
+        // round 190yd (row 421): Newtone / Newtime add their sample to the input and nothing else; a block where they would
+        // add nothing (stopped, no sample, its sample over) is skipped, the input passing as it is (bit-identical). Not while
+        // its slave switch is automated (the block's value is worked out below), its slot fades, or a preview overrides it
+        if (plan.idleBlocks && ! fading && ! (state.hasAutomation && plan.firstAutomated == 0)
+            && ! (overrideParams != nullptr && track == overrideTrack && (int) i == overrideSlot))
+        {
+            effects[i]->setSongPosition (slotTick);
+            effects[i]->setPlaying (chunkPlaying);
+            if (effects[i]->idleBlock (n, slots[i].params, bpm))
+            {
+                if (plan.liveMeters)
+                    clearMeters();
+                continue;
             }
         }
 

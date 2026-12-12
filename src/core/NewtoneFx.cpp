@@ -224,6 +224,32 @@ public:
     void setSongPosition (double t) noexcept override { ticks = t; }
     void setPlaying (bool p) noexcept override { playing = p; }
 
+    // round 190yd (row 421): a block that would add nothing — the same tests and state changes as process()
+    bool idleBlock (int n, const EffectParams& params, double bpm) noexcept override
+    {
+        if (params[0] < 0.5f || ! playing || source == nullptr || source->frames() == 0 || bpm <= 0.0)
+        {
+            engaged = false;
+            return true;
+        }
+        const auto tps = ticksPerSample (bpm, sampleRate);
+        auto at = position;
+        if (! engaged || std::abs (ticks - expectedTicks) > 1.0)
+            at = (std::int64_t) std::llround (ticks / tps);
+        // the samples this block reads: [at, at + n) at the source's rate, up to floor ((at + n - 1) × ratio) otherwise
+        const auto frames = (std::int64_t) source->frames();
+        const auto ratio = source->sampleRate / sampleRate;
+        const auto same = std::abs (ratio - 1.0) < 1e-12;
+        const auto first = same ? at : (std::int64_t) std::floor ((double) at * ratio);
+        const auto last = same ? at + n - 1 : (std::int64_t) std::floor ((double) (at + n - 1) * ratio);
+        if (last >= 0 && first < frames)
+            return false;
+        position = at + n;
+        engaged = true;
+        expectedTicks = ticks + n * tps;
+        return true;
+    }
+
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
         // FL: the engine's transport follows the host only in slave mode (SetPlaying / SongPosChanged), §3.2

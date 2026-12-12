@@ -235,6 +235,11 @@ public:
     // (1 s for built-ins), never later. −1 = not declared: the fixed hold. Audio thread; cheap (worked out when the
     // settings change).
     virtual int tailSamples() const noexcept { return -1; }
+    // Round 190yd (row 421): an effect that plays its own source whatever its input (Newtone / Newtime in slave mode) says,
+    // after setSongPosition / setPlaying, that its next block of n samples would leave the buffers exactly as they are
+    // (stopped, no sample, its sample over): it then makes the state changes process() would, and the renderer skips the
+    // slot's block (the output is bit-identical: the input passes unchanged). Audio thread; cheap.
+    virtual bool idleBlock (int /*n*/, const EffectParams& /*params*/, double /*bpm*/) noexcept { return false; }
     // Round 190ts: the live engine's renderer, before each block: the transport is stopped and silent units may sleep
     // (a Patcher's graph, patcher::Graph::setStoppedSleep). Never on for playing, exports or any offline render.
     virtual void setStoppedSleep (bool /*on*/) noexcept {}

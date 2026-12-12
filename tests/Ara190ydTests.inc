@@ -189,3 +189,63 @@ TEST (ara190yd_stop_editing_compares_notes)
     b.pop_back(); // (a note deleted)
     CHECK (lynx::ara::notesDiffer (a, b));
 }
+
+// Row 421: Newtone / Newtime in silence. A block where the slave engine would add nothing (stopped, slave off, no sample,
+// before or past its sample) is skipped by the renderer after idleBlock() — the output must stay bit-identical to
+// running every block, through jumps, stops, a rate the sample does not have and a block-size change
+TEST (ara190yd_newtone_idle_blocks_bit_identical)
+{
+    for (const auto rate : { 44100.0, 48000.0 })
+    {
+        auto source = std::make_shared<lynx::SampleData>();
+        source->sampleRate = 44100.0;
+        for (int i = 0; i < 22050; ++i)
+            source->left.push_back ((float) (0.4 * std::sin (0.0313 * i)));
+        source->right = source->left;
+        auto a = lynx::newtonefx::make (source), b = lynx::newtonefx::make (source);
+        a->prepare (rate);
+        b->prepare (rate);
+        const double bpm = 128.0;
+        const auto tps = lynx::ticksPerSample (bpm, rate);
+        lynx::EffectParams on {};
+        on[0] = 1.0f;
+        std::vector<float> la (2048), ra (2048), lb (2048), rb (2048);
+        double tick = -3000.0 * tps; // (a lead-in before the sample: the song starts before it)
+        int skipped = 0, ran = 0;
+        bool same = true;
+        for (int blk = 0; blk < 600; ++blk)
+        {
+            const int n = blk < 300 ? 128 : 1000 + blk % 3; // (another block size later)
+            const bool playing = ! (blk >= 120 && blk < 140); // (a stop)
+            auto params = on;
+            if (blk >= 200 && blk < 210)
+                params[0] = 0.0f; // (slave off)
+            if (blk == 160)
+                tick = 5000.0 * tps; // (a jump back into the sample)
+            if (blk == 400)
+                tick = 1.0e6 * tps; // (far past its end)
+            if (blk == 450)
+                tick = 100.0 * tps;
+            for (int k = 0; k < n; ++k)
+                la[(std::size_t) k] = lb[(std::size_t) k] = ra[(std::size_t) k] = rb[(std::size_t) k] = 0.001f * (float) ((k * 7) % 13);
+            a->setSongPosition (tick);
+            a->setPlaying (playing);
+            a->process (la.data(), ra.data(), n, params, bpm);
+            b->setSongPosition (tick);
+            b->setPlaying (playing);
+            if (b->idleBlock (n, params, bpm))
+                ++skipped;
+            else
+            {
+                b->process (lb.data(), rb.data(), n, params, bpm);
+                ++ran;
+            }
+            same = same && std::memcmp (la.data(), lb.data(), sizeof (float) * (std::size_t) n) == 0
+                   && std::memcmp (ra.data(), rb.data(), sizeof (float) * (std::size_t) n) == 0;
+            if (playing)
+                tick += n * tps;
+        }
+        CHECK (same);
+        CHECK (skipped > 300 && ran > 100);
+    }
+}

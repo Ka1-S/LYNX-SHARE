@@ -498,6 +498,7 @@ struct RackState
         bool hasMixAuto = false;    // effectMixAuto has its entry (mixAuto)
         bool tailHold = false;      // smart disable may take the effect's declared tail (a built-in with no side input)
         bool stoppedSleep = false;  // round 190ts: a built-in that may sleep while stopped (RackRenderer::setStoppedSleep)
+        bool idleBlocks = false;    // round 190yd: Newtone / Newtime, which say when a block of theirs adds nothing (Effect::idleBlock)
         int mixAuto = -1;
         float mix = 1.0f;
         int used = 0;               // the parameters its kind has (and the slot holds)

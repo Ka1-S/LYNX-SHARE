@@ -1178,6 +1178,9 @@ private:
         previewSource = out;
         const auto from = carryOn ? (std::int64_t) std::max (0.0, engine.getPreviewPosition()) : (std::int64_t) 0;
         engine.previewSample (out, flLook() && looping, 0.8f, false, from);
+        // (Settings › Animations, round 190yd row 667: nothing in this editor animates — no fades, glides or blinks; the
+        // "fade" names here are a note's volume fades. This timer moves the preview's playhead and header meter, live views
+        // that keep moving with Animations off, as everywhere (ui/Motion.h); 30 Hz is under every Animation rate cap)
         startTimerHz (30);
     }
 
