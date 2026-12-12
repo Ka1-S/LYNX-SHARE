@@ -2487,6 +2487,12 @@ private:
                 commit();
             });
             const auto natural = noteMode && notes.engine >= 1;
+            // round 190yd: the natural engine with the source's spectral envelope kept (revision 2; a project made with
+            // revision 1 keeps it until this is ticked)
+            m.addItem (tr ("Keep the timbre on pitch edits"), natural, notes.engine >= 2, [this] {
+                notes.engine = notes.engine >= 2 ? 1 : 2;
+                commit();
+            });
             auto amounts = [this] (bool modulation) {
                 juce::PopupMenu sub;
                 const auto* first = notes.pitches.empty() ? nullptr : &notes.pitches[(std::size_t) (selected.empty() ? 0 : *selected.begin())];

@@ -14402,3 +14402,5 @@ countries: br
 "{0} is analysing {1} clips" = "{0} está analisando {1} clipes"
 "{0} is analysing {1}" = "{0} está analisando {1}"
 "{0} notes from {1} in a new pattern" = "{0} notas de {1} em um novo pattern"
+"Keep the timbre on pitch edits" = "Manter o timbre nas edições de altura"
+"Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "A opção \"Manter o timbre nas edições de altura\" do Newtone fica de fora (as notas editadas soam um pouco mais escuras): {0}"

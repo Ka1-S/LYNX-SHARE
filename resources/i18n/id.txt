@@ -14232,3 +14232,5 @@ countries: id
 "{0} is analysing {1} clips" = "{0} sedang menganalisis {1} klip"
 "{0} is analysing {1}" = "{0} sedang menganalisis {1}"
 "{0} notes from {1} in a new pattern" = "{0} not dari {1} di pattern baru"
+"Keep the timbre on pitch edits" = "Pertahankan timbre saat mengedit nada"
+"Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Opsi Newtone \"Pertahankan timbre saat mengedit nada\" dihilangkan (not yang diedit terdengar sedikit lebih gelap): {0}"

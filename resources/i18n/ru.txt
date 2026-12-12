@@ -14232,3 +14232,5 @@ countries: ru by kz
 "{0} is analysing {1} clips" = "{0} анализирует клипы: {1}"
 "{0} is analysing {1}" = "{0} анализирует {1}"
 "{0} notes from {1} in a new pattern" = "{0} нот из {1} в новом паттерне"
+"Keep the timbre on pitch edits" = "Сохранять тембр при правке высоты"
+"Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Параметр Newtone «Сохранять тембр при правке высоты» не сохраняется (изменённые ноты звучат немного темнее): {0}"

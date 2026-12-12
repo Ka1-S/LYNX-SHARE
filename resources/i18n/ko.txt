@@ -14232,3 +14232,5 @@ countries: kr
 "{0} is analysing {1} clips" = "{0}이(가) 클립 {1}개를 분석 중"
 "{0} is analysing {1}" = "{0}이(가) {1}을(를) 분석 중"
 "{0} notes from {1} in a new pattern" = "{1}의 노트 {0}개를 새 패턴에"
+"Keep the timbre on pitch edits" = "음높이 편집 시 음색 유지"
+"Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Newtone의 \"음높이 편집 시 음색 유지\"는 제외됩니다(편집한 노트가 약간 어둡게 들립니다): {0}"

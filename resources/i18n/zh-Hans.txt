@@ -14232,3 +14232,5 @@ countries: cn sg
 "{0} is analysing {1} clips" = "{0} 正在分析 {1} 个片段"
 "{0} is analysing {1}" = "{0} 正在分析 {1}"
 "{0} notes from {1} in a new pattern" = "已将 {1} 的 {0} 个音符放入新模式"
+"Keep the timbre on pitch edits" = "音高编辑时保持音色"
+"Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Newtone 的“音高编辑时保持音色”将被省略（编辑过的音符听起来稍暗）：{0}"

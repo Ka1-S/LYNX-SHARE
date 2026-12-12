@@ -2619,10 +2619,11 @@ void toRelease0131 (juce::var& root, Losses& lost)
 // project), the mixer's row options, auto-warp on drop, the Tools guide and the 0.1.34 extras (settings and the profile).
 // Round 190yd (0.1.35; the rollup's own 0.1.34 step should take this over when it adds one): Newtone's native state
 // layout 6 (the Center law, each note's sibilant balance) — 0.1.34 and older read up to layout 5 and would drop the
-// slot's notes, so the state is written as layout 5 without them, one line.
+// slot's notes, so the state is written as layout 5 without them, one line — and engine revision 2 (the timbre kept),
+// which they would play as revision 1: written as 1, one line.
 void newtoneLayout6 (juce::var& root, Losses& lost)
 {
-    juce::StringArray where6;
+    juce::StringArray where6, timbre;
     forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
         if (e.getProperty ("kind").toString() != "newtone")
             return;
@@ -2631,18 +2632,27 @@ void newtoneLayout6 (juce::var& root, Losses& lost)
             return;
         const auto* bytes = static_cast<const std::uint8_t*> (decoded.getData());
         const std::vector<std::uint8_t> state (bytes, bytes + decoded.getDataSize());
-        if (newtonefx::nativeVersionOf (state) < 6)
+        const auto version = newtonefx::nativeVersionOf (state);
+        if (version < 4)
             return;
-        if (const auto track = newtonefx::parseNative (state))
+        if (auto track = newtonefx::parseNative (state); track && (version >= 6 || track->engine >= 2))
         {
-            const auto older = newtonefx::writeNative (*track, 5);
+            if (version >= 6)
+                addOnce (where6, where);
+            if (track->engine >= 2) // (engine 2's timbre keeping: older releases play revision 1)
+            {
+                track->engine = 1;
+                addOnce (timbre, where);
+            }
+            const auto older = newtonefx::writeNative (*track, std::min (version, 5u));
             e.setProperty ("state", juce::Base64::toBase64 (older.data(), older.size()));
-            addOnce (where6, where);
         }
     });
     if (! where6.isEmpty())
         lost.push_back ({ TR_NOOP ("Newtone's sibilant balance and the Center law that keeps small detunes are left out (the notes keep their pitches): {0}"),
                           listOf (where6), true });
+    if (! timbre.isEmpty())
+        lost.push_back ({ TR_NOOP ("Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}"), listOf (timbre), true });
 }
 
 void toRelease0133 (juce::var& root, Losses& lost)

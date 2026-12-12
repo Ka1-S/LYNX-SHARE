@@ -93,7 +93,8 @@ struct Track
     // round 190li: the render engine's revision. 0 = the engine as built up to round 190kx (FL's transitions, plain
     // TD-PSOLA; every older project and FL import keeps it, bit for bit); 1 = LYNX's natural engine (round 190li,
     // scored against Melodyne 5: tools/vocallab): a voicing-aware pitch-synchronous resynthesis, smooth note joins,
-    // the drift / modulation split. A new Newtone slot gets `latestEngine`.
+    // the drift / modulation split; 2 (round 190yd) = 1 with the source's spectral envelope kept (projects made with 1
+    // keep 1, bit for bit). A new Newtone slot gets `latestEngine`.
     int engine = 0;
     // rollup 0.1.30 step 8 (owner, 2026-11-18): the notes come from the "Separate close notes" analysis
     // (AnalyseOptions::fineSplit). Only an analysis sets it; saved as layout 5, only when set (else as before, byte for
@@ -105,7 +106,7 @@ struct Track
     // as layout 6, only when 1.
     int centreLaw = 0;
 };
-constexpr int latestEngine = 1;
+constexpr int latestEngine = 2; // (round 190yd: 2 = engine 1 + the timbre kept, NewtoneFx.cpp keepTimbre)
 
 // The plugin's saved state (record 0xD5 of a mixer slot), REA_rodada73 §2
 struct State

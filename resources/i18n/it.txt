@@ -14232,3 +14232,5 @@ countries: it ch sm
 "{0} is analysing {1} clips" = "{0} sta analizzando {1} clip"
 "{0} is analysing {1}" = "{0} sta analizzando {1}"
 "{0} notes from {1} in a new pattern" = "{0} note da {1} in un nuovo pattern"
+"Keep the timbre on pitch edits" = "Mantieni il timbro nelle modifiche di intonazione"
+"Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "L'opzione \"Mantieni il timbro nelle modifiche di intonazione\" di Newtone viene omessa (le note modificate suonano un po' più scure): {0}"

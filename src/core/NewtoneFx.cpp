@@ -11,6 +11,7 @@
 #include "core/Instruments.h"
 #include "core/Scheduler.h"
 #include "core/VocalPitch.h"
+#include "core/SpectralCore.h"
 
 namespace lynx::newtonefx
 {
@@ -888,6 +889,183 @@ std::shared_ptr<SampleData> renderNatural (const SampleData& source, const Track
         return i + 1 < marks.size() ? std::min (marks[i + 1].pos - marks[i].pos, 0.05 * fs) : marks[i].period;
     };
 
+    // Engine 2 (round 190yd, ledger B13): the timbre kept. The grain mixing above (two or more periods of the source mixed
+    // into one) and the overlap of upward shifts average out what differs from period to period, which on a real voice is
+    // mostly above 1-2 kHz: the edited voice came out darker (its spectral envelope 0.45-0.78 dB off the source's on
+    // real singing, Melodyne 5's 0.12-0.29 dB; round 190ui). Each voiced frame of the render (2048 samples at 44.1 /
+    // 48 kHz, a half hop) is compared with the source at the mapped time: their power spectra smoothed over 3 × the
+    // higher pitch (so the harmonics' positions do not count), the gain that turns the render's into the source's in dB,
+    // clamped to ±9 dB and smoothed over ±1/2 octave (only the envelope's broad shape is corrected) and over ±1 frame,
+    // is applied to the render (an overlap-add of the gain - 1 part: frames without a correction add nothing). Full for
+    // shifts up to 2 semitones, fading out by 4 (larger shifts measured worse against the true envelope with it); not on
+    // notes with a formant edit (their envelope is moved on purpose). Scored: tools/vocallab (synthetic, 36 cases: no
+    // metric worse beyond its tolerance) and the 190ui real-singing edits (0.64 -> 0.26 dB; round 190yd b13/).
+    const auto timbreN = fs > 66000.0 ? 4096 : 2048, timbreH = timbreN / 2, timbreBins = timbreN / 2 + 1;
+    spectral::Fft timbreFft;
+    std::vector<float> timbreWindow, timbreRoot; // (Hann for the spectra; its square root for the filter, at a half hop)
+    std::vector<spectral::cpx> timbreBuf;
+    std::vector<double> timbreOut, timbreSrc, timbreSum, timbreOutSmooth, timbreSrcSmooth;
+    std::vector<float> timbreMono, timbreCorr[2];
+    std::vector<std::vector<float>> timbreGains;
+    std::vector<double> timbreCentres;
+    if (track.engine >= 2)
+    {
+        timbreFft.prepare (timbreN);
+        timbreWindow.resize ((std::size_t) timbreN);
+        timbreRoot.resize ((std::size_t) timbreN);
+        for (int i = 0; i < timbreN; ++i)
+        {
+            timbreWindow[(std::size_t) i] = (float) (0.5 - 0.5 * std::cos (2.0 * 3.141592653589793 * i / timbreN));
+            timbreRoot[(std::size_t) i] = std::sqrt (timbreWindow[(std::size_t) i]);
+        }
+        timbreBuf.resize ((std::size_t) timbreN);
+        for (auto* v : { &timbreOut, &timbreSrc, &timbreOutSmooth, &timbreSrcSmooth })
+            v->resize ((std::size_t) timbreBins);
+        timbreSum.resize ((std::size_t) timbreBins + 1);
+    }
+    // the power spectra of the render around output time `centre` and of the source around source time `at`, in one
+    // transform (the render as the real part, the source as the imaginary part)
+    std::vector<spectral::cpx> timbreA ((std::size_t) (track.engine >= 2 ? timbreBins : 0)), timbreB (timbreA.size());
+    auto timbrePowers = [&] (const float* render, std::int64_t lo, std::int64_t len, double centre, double at) {
+        const auto start = (std::int64_t) std::llround (centre) - timbreN / 2, startSrc = (std::int64_t) std::llround (at) - timbreN / 2;
+        for (int i = 0; i < timbreN; ++i)
+        {
+            const auto j = start + i, js = startSrc + i;
+            const auto w = timbreWindow[(std::size_t) i];
+            timbreBuf[(std::size_t) i] = { j >= lo && j < lo + len ? render[j - lo] * w : 0.0f, js >= 0 && js < n ? mono[(std::size_t) js] * w : 0.0f };
+        }
+        timbreFft.run (timbreBuf.data(), false);
+        spectral::unpack (timbreBuf.data(), timbreN, timbreA.data(), timbreB.data());
+        for (int b = 0; b < timbreBins; ++b)
+        {
+            timbreOut[(std::size_t) b] = (double) std::norm (timbreA[(std::size_t) b]);
+            timbreSrc[(std::size_t) b] = (double) std::norm (timbreB[(std::size_t) b]);
+        }
+    };
+    // a moving average `width` bins wide
+    auto timbreSmooth = [&] (const std::vector<double>& a, double width, std::vector<double>& out) {
+        timbreSum[0] = 0.0;
+        for (int b = 0; b < timbreBins; ++b)
+            timbreSum[(std::size_t) b + 1] = timbreSum[(std::size_t) b] + a[(std::size_t) b];
+        const auto h = std::max (1, (int) std::lround (0.5 * width));
+        for (int b = 0; b < timbreBins; ++b)
+        {
+            const auto lo = std::max (0, b - h), hi = std::min (timbreBins, b + h + 1);
+            out[(std::size_t) b] = (timbreSum[(std::size_t) hi] - timbreSum[(std::size_t) lo]) / (double) (hi - lo) + 1e-12;
+        }
+    };
+    auto keepTimbre = [&] (std::int64_t x, std::int64_t y, std::int64_t from, std::size_t span, float* const* sum) {
+        timbreMono.assign (span, 0.0f);
+        for (std::size_t j = 0; j < span; ++j)
+            timbreMono[j] = channels == 2 ? 0.5f * (sum[0][j] + sum[1][j]) : sum[0][j];
+        timbreGains.clear();
+        timbreCentres.clear();
+        std::vector<double> sums ((std::size_t) timbreBins + 1);
+        for (double c = (double) x; c < (double) y + timbreH; c += timbreH)
+        {
+            std::vector<float> g ((std::size_t) timbreBins, 0.0f); // (dB)
+            const auto k = ownerOf (c);
+            if (k >= 0 && notes[(std::size_t) k].enabled)
+            {
+                const auto& p = notes[(std::size_t) k];
+                const auto src = srcOf (k, c);
+                if (src >= 0.0 && src < (double) n && voicedAt (src) && ! differs (p.formant * track.globalFormant, 1.0))
+                {
+                    const auto f0 = frames[frameOf (src)].hz;
+                    const auto semis = shiftAt ((std::size_t) k, c) + deviationAt ((std::size_t) k, src);
+                    const auto strength = std::clamp ((4.0 - std::abs (semis)) / 2.0, 0.0, 1.0);
+                    if (strength > 0.0)
+                    {
+                        const auto f0out = f0 * std::exp2 (std::clamp (semis, -36.0, 36.0) / 12.0);
+                        timbrePowers (timbreMono.data(), from, (std::int64_t) span, c, src);
+                        const auto width = 3.0 * std::max (f0, f0out) * timbreN / fs;
+                        timbreSmooth (timbreOut, width, timbreOutSmooth);
+                        timbreSmooth (timbreSrc, width, timbreSrcSmooth);
+                        for (int b = 1; b < timbreBins; ++b)
+                            g[(std::size_t) b] = (float) std::clamp (10.0 * std::log10 (timbreSrcSmooth[(std::size_t) b] / timbreOutSmooth[(std::size_t) b]), -9.0, 9.0);
+                        g[0] = g[1];
+                        // over +-1/2 octave
+                        sums[0] = 0.0;
+                        for (int b = 0; b < timbreBins; ++b)
+                            sums[(std::size_t) b + 1] = sums[(std::size_t) b] + g[(std::size_t) b];
+                        const auto r = std::sqrt (2.0);
+                        for (int b = 1; b < timbreBins; ++b)
+                        {
+                            const auto lo = std::max (1, (int) std::floor (b / r)), hi = std::min (timbreBins - 1, (int) std::ceil (b * r));
+                            timbreOutSmooth[(std::size_t) b] = (sums[(std::size_t) hi + 1] - sums[(std::size_t) lo]) / (double) (hi - lo + 1);
+                        }
+                        for (int b = 1; b < timbreBins; ++b)
+                            g[(std::size_t) b] = (float) (timbreOutSmooth[(std::size_t) b] * strength);
+                        g[0] = g[1];
+                    }
+                }
+            }
+            timbreGains.push_back (std::move (g));
+            timbreCentres.push_back (c);
+        }
+        // over +-1 frame (a triangle)
+        if (timbreGains.size() > 2)
+        {
+            const auto copy = timbreGains;
+            for (std::size_t m = 0; m < timbreGains.size(); ++m)
+                for (int b = 0; b < timbreBins; ++b)
+                {
+                    double s = 0.0, w = 0.0;
+                    for (int d = -1; d <= 1; ++d)
+                    {
+                        const auto q = (std::ptrdiff_t) m + d;
+                        if (q < 0 || q >= (std::ptrdiff_t) copy.size())
+                            continue;
+                        const auto ww = (double) (2 - std::abs (d));
+                        s += ww * copy[(std::size_t) q][(std::size_t) b];
+                        w += ww;
+                    }
+                    timbreGains[m][(std::size_t) b] = (float) (s / w);
+                }
+        }
+        // the render += the overlap-add of each frame filtered by (gain - 1) (square-root Hann analysis and synthesis at a
+        // half hop: their products add up to 1)
+        for (int c = 0; c < channels; ++c)
+            timbreCorr[c].assign (span, 0.0f);
+        for (std::size_t m = 0; m < timbreGains.size(); ++m)
+        {
+            if (std::none_of (timbreGains[m].begin(), timbreGains[m].end(), [] (float v) { return std::abs (v) > 0.01f; }))
+                continue;
+            // (both channels in one transform, left real and right imaginary: the gain is real and the same for bins k and
+            // n - k, so the two stay apart)
+            const auto start = (std::int64_t) std::llround (timbreCentres[m]) - timbreN / 2;
+            for (int i = 0; i < timbreN; ++i)
+            {
+                const auto j = start + i - from;
+                const auto inside = j >= 0 && j < (std::int64_t) span;
+                const auto w = timbreRoot[(std::size_t) i];
+                timbreBuf[(std::size_t) i] = { inside ? sum[0][j] * w : 0.0f, inside && channels == 2 ? sum[1][j] * w : 0.0f };
+            }
+            timbreFft.run (timbreBuf.data(), false);
+            for (int b = 0; b < timbreBins; ++b)
+            {
+                const auto gl = (float) (std::exp (timbreGains[m][(std::size_t) b] * (std::log (10.0) / 20.0)) - 1.0);
+                timbreBuf[(std::size_t) b] *= gl;
+                if (b > 0 && b < timbreN / 2)
+                    timbreBuf[(std::size_t) (timbreN - b)] *= gl;
+            }
+            timbreFft.run (timbreBuf.data(), true);
+            for (int i = 0; i < timbreN; ++i)
+            {
+                const auto j = start + i - from;
+                if (j < 0 || j >= (std::int64_t) span)
+                    continue;
+                const auto w = timbreRoot[(std::size_t) i] / (float) timbreN;
+                timbreCorr[0][(std::size_t) j] += timbreBuf[(std::size_t) i].real() * w;
+                if (channels == 2)
+                    timbreCorr[1][(std::size_t) j] += timbreBuf[(std::size_t) i].imag() * w;
+            }
+        }
+        for (int c = 0; c < channels; ++c)
+            for (std::size_t j = 0; j < span; ++j)
+                sum[c][j] += timbreCorr[c][j];
+    };
+
     // the output ranges to render: the edited notes, and the joins an edited neighbour gives an unedited note
     std::vector<std::pair<std::int64_t, std::int64_t>> dirty;
     for (std::size_t k = 0; k < notes.size(); ++k)
@@ -1035,6 +1213,9 @@ std::shared_ptr<SampleData> renderNatural (const SampleData& source, const Track
             if (wsum[j] > 1.0f)
                 for (int c = 0; c < channels; ++c)
                     sum[c][j] /= wsum[j];
+        // engine 2 (round 190yd): the source's spectral envelope kept (see keepTimbre)
+        if (track.engine >= 2)
+            keepTimbre (x, y, from, span, sum);
         // the loudness kept: where voiced, the output follows the source's 30 ms level at the mapped time
         gainCurve.assign (span, 1.0f);
         {

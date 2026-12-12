@@ -14232,3 +14232,5 @@ countries: pl
 "{0} is analysing {1} clips" = "{0} analizuje klipy: {1}"
 "{0} is analysing {1}" = "{0} analizuje {1}"
 "{0} notes from {1} in a new pattern" = "{0} nut z {1} w nowym patternie"
+"Keep the timbre on pitch edits" = "Zachowaj barwę przy edycji wysokości"
+"Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Opcja Newtone „Zachowaj barwę przy edycji wysokości” zostaje pominięta (edytowane nuty brzmią nieco ciemniej): {0}"

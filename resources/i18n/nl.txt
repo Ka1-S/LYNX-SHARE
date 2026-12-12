@@ -14232,3 +14232,5 @@ countries: nl be
 "{0} is analysing {1} clips" = "{0} analyseert {1} clips"
 "{0} is analysing {1}" = "{0} analyseert {1}"
 "{0} notes from {1} in a new pattern" = "{0} noten uit {1} in een nieuw patroon"
+"Keep the timbre on pitch edits" = "Klankkleur behouden bij toonhoogtebewerkingen"
+"Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}" = "Newtones optie \"Klankkleur behouden bij toonhoogtebewerkingen\" valt weg (bewerkte noten klinken iets donkerder): {0}"
