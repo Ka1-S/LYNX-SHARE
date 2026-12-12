@@ -11,6 +11,7 @@
 #include "core/AutoLook.h"
 #include "core/NewClipColours.h"
 #include "core/SessionMixer.h"
+#include "core/Surround.h"
 
 #include "core/TransistorBass.h"
 #include "core/AraRegions.h"
@@ -1148,16 +1149,21 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     const auto hardware = shared == nullptr && options.hardware != nullptr;
     const auto hardwareTrim = stream.getSetup().trim;
     const auto wasActive = hwOutput.active.load();
+    const auto foldBefore = hwOutput.masterFold.load();
     if (hardware)
     {
         hwOutput.clear();
+        hardwareRenderRunning.store (true);
+        hwOutput.masterFold.store (false); // (round 190ya: the N-channel Master's channels 3… go to their buses, unfolded)
         hwOutput.active.store (true);
     }
-    const juce::ScopeGuard hardwareBack { [this, hardware, wasActive] {
+    const juce::ScopeGuard hardwareBack { [this, hardware, wasActive, foldBefore] {
         if (hardware)
         {
             hwOutput.clear();
             hwOutput.active.store (wasActive);
+            hardwareRenderRunning.store (false);
+            hwOutput.masterFold.store (foldBefore);
         }
     } };
 
@@ -6121,6 +6127,9 @@ void AudioEngine::publishSong()
     const Song& songNow = song;
     masterOutChannel.store (songNow.mixer.empty() ? outputDefault : songNow.mixer[0].outputChannel, std::memory_order_relaxed);
     masterOutMode.store (songNow.mixer.empty() ? 0 : (int) songNow.mixer[0].outputMode, std::memory_order_relaxed);
+    masterLayoutNow.store (surround::layoutOf (songNow.masterChannels), std::memory_order_relaxed); // (round 190ya)
+    masterFoldWanted.store (songNow.masterFoldDown, std::memory_order_relaxed);
+    refreshMasterFold (deviceManager.getCurrentAudioDevice());
     hwOutput.cueGain.store (sessionmixer::cueGain (sessionmixer::cueOf (song).volume), std::memory_order_relaxed); // (round 190nc)
     if (preview != nullptr) // round 190nc (DL-110): Browser previews to the Cue Out while Cue mode is in effect
     {
@@ -9322,6 +9331,7 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
     for (int c = 0; c < HardwareOutput::maxChannels; ++c)
         outputSlot[(std::size_t) c] = activeOut[c] ? slot++ : -1;
     hwOutput.clear();
+    refreshMasterFold (device); // (round 190ya)
     hwOutput.active.store (true);
     player.audioDeviceAboutToStart (device);
     joinDeviceWorkgroup (device);
@@ -9473,6 +9483,67 @@ void AudioEngine::setTrackOutput (int track, int channel, OutputMode mode)
     openTargetedOutputs();
 }
 
+// --- issue #289 (round 190ya): the N-channel Master --------------------------------------------------------------------
+
+// Master channels 3… fold into its pair unless the device has every output they go to open (and the switch is off).
+// Reads only atomics and the device: called on publish and when the device starts.
+void AudioEngine::refreshMasterFold (juce::AudioIODevice* device) noexcept
+{
+    if (hardwareRenderRunning.load())
+        return;
+    const auto channels = masterLayoutNow.load (std::memory_order_relaxed);
+    auto fold = masterFoldWanted.load (std::memory_order_relaxed) || device == nullptr;
+    if (! fold && channels > 2)
+    {
+        const auto target = masterOutChannel.load (std::memory_order_relaxed);
+        const auto first = target == outputDefault ? 0 : target;
+        const auto active = device->getActiveOutputChannels();
+        for (int k = 0; k < channels && ! fold; ++k)
+            fold = first < 0 || first + k >= HardwareOutput::maxChannels || ! active[first + k];
+    }
+    hwOutput.masterFold.store (fold, std::memory_order_relaxed);
+}
+
+void AudioEngine::setMasterChannels (int channels)
+{
+    channels = surround::layoutOf (channels);
+    if (song.masterChannels == channels)
+        return;
+    editSong ([channels] (Song& s) { s.masterChannels = channels; });
+    openTargetedOutputs();
+    refreshMasterFold (deviceManager.getCurrentAudioDevice());
+}
+
+void AudioEngine::setMasterFoldDown (bool on)
+{
+    if (song.masterFoldDown == on)
+        return;
+    editSong ([on] (Song& s) { s.masterFoldDown = on; });
+    openTargetedOutputs();
+    refreshMasterFold (deviceManager.getCurrentAudioDevice());
+}
+
+void AudioEngine::setTrackMasterChannel (int track, int channel, OutputMode mode)
+{
+    if (track <= 0 || track >= (int) song.mixer.size())
+        return;
+    channel = juce::jlimit (-1, surround::maxChannels - 1, channel);
+    editSong ([=] (Song& s) {
+        s.mixer[(std::size_t) track].masterChannel = channel;
+        s.mixer[(std::size_t) track].masterMode = channel < 0 ? OutputMode::monoSum : mode;
+    });
+}
+
+int AudioEngine::setupSurroundBed (const std::vector<int>& inserts, int channels)
+{
+    channels = surround::layoutOf (channels);
+    auto count = 0;
+    editSong ([&] (Song& s) { count = surround::setupBed (s, inserts, channels); });
+    openTargetedOutputs();
+    refreshMasterFold (deviceManager.getCurrentAudioDevice());
+    return count;
+}
+
 void AudioEngine::openHardwareInsertIo()
 {
     openTargetedOutputs();
@@ -9528,6 +9599,14 @@ void AudioEngine::openTargetedOutputs()
         const auto [first, count] = outputChannelsOf (t.outputChannel, t.outputMode);
         for (int c = first; c < first + count; ++c)
             if (c < available)
+                wanted.setBit (c);
+    }
+    // issue #289 (round 190ya): the N-channel Master's outputs, after its first one (unless it folds by choice)
+    if (const Song& s = song; surround::layoutOf (s.masterChannels) > 2 && ! s.masterFoldDown && ! s.mixer.empty() && s.mixer[0].outputChannel != outputNone)
+    {
+        const auto first = s.mixer[0].outputChannel == outputDefault ? 0 : s.mixer[0].outputChannel;
+        for (int c = first; c < first + surround::layoutOf (s.masterChannels); ++c)
+            if (c >= 0 && c < available)
                 wanted.setBit (c);
     }
     // round 190nc (DL-110): the Cue Out while Cue mode is on

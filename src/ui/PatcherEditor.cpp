@@ -2042,6 +2042,8 @@ private:
             case EffectKind::pocketWowFlutter: case EffectKind::pocketPhaser: case EffectKind::pocketFlanger: case EffectKind::pocketTremolo:
             case EffectKind::diptych: // round 190vk (a chorus)
                 return "Flanger";
+            case EffectKind::surroundPanner: // round 190ya (a panner)
+                return "Misc";
             case EffectKind::patcher:
                 return "Patcher";
             case EffectKind::waveCandy: case EffectKind::visualizer:

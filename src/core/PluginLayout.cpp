@@ -2382,6 +2382,27 @@ Layout diptychLayout()
     return l;
 }
 
+// round 190ya (issue #289): the Surround Panner. The ring on the left (the layout's speakers, lit by their gain; drag on it
+// to turn the azimuth); on the right PAN (azimuth, spread), SEND (layout, where the feeds go) and LEVEL (LFE send, level)
+Layout surroundPannerLayout()
+{
+    Layout l;
+    l.width = 470;
+    l.height = 270;
+    auto& v = l.items;
+    v.push_back (display (8, 8, 254, 254, "surroundradar", "Azimuth"));
+    v.push_back (section (270, 8, 192, 86, TR_NOOP ("Pan")));
+    v.push_back (dial (318, 56, 40, "Azimuth", TR_NOOP ("Azimuth"), bipolar));
+    v.push_back (dial (414, 56, 40, "Spread", TR_NOOP ("Spread")));
+    v.push_back (section (270, 100, 192, 76, TR_NOOP ("Send")));
+    v.push_back (tabs (282, 122, 80, 24, "Layout", "5.1|7.1", { 0.0f, 1.0f }));
+    v.push_back (dial (414, 140, 34, "Send to", TR_NOOP ("Send to")));
+    v.push_back (section (270, 182, 192, 80, TR_NOOP ("Level")));
+    v.push_back (dial (318, 226, 36, "LFE", TR_NOOP ("LFE")));
+    v.push_back (dial (414, 226, 36, "Level", TR_NOOP ("Level"), bipolar));
+    return l;
+}
+
 // round 190fk: Anvil Bus, LYNX's drum-bus processor (the editor draws the forged-steel look, ui/PluginArtEffects.inc).
 // Round 190gx: the controls in the reference's four columns, top to bottom [Live 12.4 Drum Buss panel shot,
 // /mnt/e/lynx-work/live190gu/drumbus/live-drumbuss-panel-type0-drive25.png]: Drive, the three types stacked, Trim, Comp |
@@ -4103,7 +4124,7 @@ const std::vector<EffectKind>& flLayoutKinds()
 const std::vector<EffectKind>& ownLayoutKinds()
 {
     static const std::vector<EffectKind> kinds { EffectKind::ridgeStrip, EffectKind::glowLeveler, EffectKind::hushDeEsser,
-                                                 EffectKind::aether, EffectKind::ember, EffectKind::kilnChannel, EffectKind::fretChannel, EffectKind::shellChannel, EffectKind::strikeShaper, EffectKind::anvilBus, EffectKind::diptych, EffectKind::epochVerb, EffectKind::atrium,
+                                                 EffectKind::aether, EffectKind::ember, EffectKind::kilnChannel, EffectKind::fretChannel, EffectKind::shellChannel, EffectKind::strikeShaper, EffectKind::anvilBus, EffectKind::diptych, EffectKind::surroundPanner, EffectKind::epochVerb, EffectKind::atrium,
                                                  EffectKind::foilPlate, EffectKind::nebula, EffectKind::halo, EffectKind::horizon,
                                                  EffectKind::echoform, EffectKind::spiralEcho, EffectKind::orbit, EffectKind::latticeMod,
                                                  EffectKind::crestCompressor, EffectKind::prismMultiband, EffectKind::sentryGate,
@@ -4193,6 +4214,7 @@ const Layout& layoutFor (EffectKind kind)
         case EffectKind::strikeShaper: l = strikeLayout(); break;
         case EffectKind::anvilBus: l = anvilLayout(); break;
         case EffectKind::diptych: l = diptychLayout(); break; // round 190vk
+        case EffectKind::surroundPanner: l = surroundPannerLayout(); break; // round 190ya
         case EffectKind::epochVerb: l = captionsAbove (epochVerbLayout()); break;
         case EffectKind::atrium: l = captionsAbove (atriumLayout()); break;
         case EffectKind::foilPlate: l = captionsAbove (foilPlateLayout()); break;

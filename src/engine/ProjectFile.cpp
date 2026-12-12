@@ -45,6 +45,7 @@
 #include "core/CrashReport.h" // round 190wx: repairUtf8
 #include "core/RemotePlugins.h"
 #include "core/SessionOps.h"
+#include "core/Surround.h"
 #include "engine/Text.h"
 
 namespace lynx::ProjectFile
@@ -332,6 +333,7 @@ const char* effectId (EffectKind k)
         case EffectKind::timeprism: return "timeprism"; // round 190ko
         case EffectKind::harmonia: return "harmonia"; // round 190ko
         case EffectKind::diptych: return "diptych"; // round 190vk
+        case EffectKind::surroundPanner: return "surroundPanner"; // round 190ya (issue #289)
         case EffectKind::lynxTune: return "lynxTune";
         case EffectKind::fruityPhaser: return "fruityPhaser";
         case EffectKind::epochVerb: return "epochVerb";
@@ -1442,7 +1444,7 @@ std::optional<EffectKind> effectFromId (const juce::String& id)
                     EffectKind::scratcher, EffectKind::transmitter, EffectKind::flEmphasis, EffectKind::flTransporter,
                     EffectKind::kilnChannel, EffectKind::fretChannel, EffectKind::shellChannel, EffectKind::strikeShaper, EffectKind::rackMixer,
                     EffectKind::edison, EffectKind::anvilBus, EffectKind::corrode, EffectKind::soundboard, EffectKind::platter, EffectKind::timeprism, EffectKind::harmonia,
-                    EffectKind::diptych })
+                    EffectKind::diptych, EffectKind::surroundPanner })
         if (id == effectId (k))
             return k;
 
@@ -2914,6 +2916,11 @@ juce::var mixerTrackToVar (const MixerTrack& t)
         if (t.outputMode != OutputMode::stereo)
             o->setProperty ("outputMode", t.outputMode == OutputMode::monoSum ? "mono" : t.outputMode == OutputMode::monoLeft ? "left" : "right");
     }
+    if (t.masterChannel >= 0) // issue #289 (round 190ya): the route to the Master lands on Master channel k (+ the mode)
+    {
+        o->setProperty ("masterChannel", t.masterChannel);
+        o->setProperty ("masterMode", t.masterMode == OutputMode::stereo ? "stereo" : t.masterMode == OutputMode::monoLeft ? "left" : t.masterMode == OutputMode::monoRight ? "right" : "mono");
+    }
     if (! (t.eq == TrackEq {})) // [gains dB, frequencies Hz, widths 0..1] of the 3 bands
         o->setProperty ("eq", juce::Array<juce::var> { t.eq.gainDb[0], t.eq.gainDb[1], t.eq.gainDb[2], t.eq.hz[0], t.eq.hz[1], t.eq.hz[2],
                                                        t.eq.width[0], t.eq.width[1], t.eq.width[2] });
@@ -3028,6 +3035,13 @@ MixerTrack mixerTrackFromVar (const juce::var& t)
         track.outputMode = OutputMode::monoLeft;
     else if (mode == "right")
         track.outputMode = OutputMode::monoRight;
+    track.masterChannel = juce::jlimit (-1, 11, (int) t.getProperty ("masterChannel", -1)); // (issue #289, round 190ya)
+    if (const auto mode = t["masterMode"].toString(); mode == "stereo")
+        track.masterMode = OutputMode::stereo;
+    else if (mode == "left")
+        track.masterMode = OutputMode::monoLeft;
+    else if (mode == "right")
+        track.masterMode = OutputMode::monoRight;
 
     if (const auto& eq = t["eq"]; eq.isArray() && eq.size() == 9)
         for (std::size_t b = 0; b < 3; ++b)
@@ -3160,6 +3174,10 @@ juce::String toJson (const Song& song, bool stampVersion)
         root->setProperty ("fastDeclick", true);
     if (song.panTriangular)
         root->setProperty ("panLaw", "triangular");
+    if (song.masterChannels != 2) // (issue #289, round 190ya: absent = stereo, as every project before)
+        root->setProperty ("masterChannels", song.masterChannels);
+    if (song.masterFoldDown)
+        root->setProperty ("masterFoldDown", true);
     if (song.flPluginLevels) // (round 190ad: absent = LYNX's own law, as every project saved before)
         root->setProperty ("pluginLevels", "fl");
     if (song.flTrialSaved) // (round 190qt: from an FL trial save; absent = registered / LYNX's own, older readers ignore it)
@@ -4308,6 +4326,8 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
     song.mutedInsertsSkip = (bool) root.getProperty ("mutedInsertsSkip", false); // (LYNX option, round 190y)
     song.fastDeclick = (bool) root.getProperty ("fastDeclick", false);
     song.panTriangular = root.getProperty ("panLaw", "circular").toString() == "triangular";
+    song.masterChannels = surround::layoutOf ((int) root.getProperty ("masterChannels", 2)); // (issue #289, round 190ya)
+    song.masterFoldDown = (bool) root.getProperty ("masterFoldDown", false);
     song.flPluginLevels = root.getProperty ("pluginLevels", "lynx").toString() == "fl";
     song.flTrialSaved = (bool) root.getProperty ("flTrialSaved", false); // (round 190qt)
     song.autoPdc = (bool) root.getProperty ("autoPdc", true);
@@ -5525,6 +5545,8 @@ juce::String mixerTrackStateToJson (const MixerTrack& track)
     state.inputChannel = -1;
     state.outputChannel = outputDefault;
     state.outputMode = OutputMode::stereo;
+    state.masterChannel = -1; // (round 190ya)
+    state.masterMode = OutputMode::monoSum;
     state.monitor = InputMonitor::automatic;
     state.muted = state.solo = false;
     state.standIns.clear(); // (renders of this project's parts)

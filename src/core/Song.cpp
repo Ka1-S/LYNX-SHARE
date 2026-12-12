@@ -8,6 +8,7 @@
 #include "core/MidiControls.h"
 #include "core/SessionIds.h"
 #include "core/FlCurve.h"
+#include "core/Surround.h"
 #include "core/SynthParams.h"
 #include "core/SoundFont.h"
 #include "core/FadeDefaults.h" // round 190tr (#349): a Playlist cut's fades / crossfade
@@ -621,6 +622,14 @@ int fruitySendTarget (const EffectSlot& slot) noexcept
 
 int slotSendTarget (const EffectSlot& slot, int output) noexcept
 {
+    if (slot.kind == EffectKind::surroundPanner) // issue #289 (round 190ya): one output per channel; 0 = the Master's channels
+    {
+        namespace p = surround::panner;
+        if (output < 0 || output >= p::layoutChannels (slot.params[p::layout]))
+            return -1;
+        const auto first = p::firstInsert (slot.params[p::sendTo]);
+        return first == 0 ? 0 : first + output;
+    }
     if (slot.kind == EffectKind::transmitter || (slot.kind == EffectKind::equo && output == 0)) // (EQUO: its band sends, round 173d3)
         return output >= 0 && output < (int) slot.sendTracks.size() && slot.sendTracks[(std::size_t) output] > 0 ? slot.sendTracks[(std::size_t) output] : -1;
     return output == 0 ? fruitySendTarget (slot) : -1;
@@ -642,6 +651,17 @@ std::vector<SlotSendTap> fruitySendsOf (const Song& song, int track)
             const auto c = slotConnections (song, track, slot);
             for (int o = 0; o < maxPluginConnections && c.routed; ++o)
                 if (const auto target = c.outputs[(std::size_t) o]; target >= 0 && target < n && target != track)
+                    out.push_back ({ s, target, o, true });
+            continue;
+        }
+        if (slot.kind == EffectKind::surroundPanner) // issue #289 (round 190ya): every output, or none (it folds to stereo itself)
+        {
+            const auto channels = surround::panner::layoutChannels (slot.params[surround::panner::layout]);
+            const auto toMaster = slotSendTarget (slot, 0) == 0;
+            if (toMaster ? surround::layoutOf (song.masterChannels) < channels : slotSendTarget (slot, channels - 1) >= n)
+                continue;
+            for (int o = 0; o < channels && o < maxSlotSends; ++o)
+                if (const auto target = slotSendTarget (slot, o); target >= 0 && target != track)
                     out.push_back ({ s, target, o, true });
             continue;
         }

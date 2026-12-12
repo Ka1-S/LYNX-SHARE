@@ -144,7 +144,12 @@ inline HardwareExportLayout hardwareExportLayout (const Song& song, int maxChann
             l.masterMode = m.outputMode;
         }
         if (l.masterFirst >= 0)
+        {
             top (l.masterFirst, l.masterMode);
+            // issue #289 (round 190ya): an N-channel Master fills its outputs after its first one (its pair = the first two)
+            if (const auto n = song.masterChannels; (n == 6 || n == 8 || n == 12) && l.masterMode == OutputMode::stereo)
+                l.channels = std::max (l.channels, l.masterFirst + n);
+        }
     }
     for (std::size_t t = 1; t < song.mixer.size(); ++t)
         if (song.mixer[t].outputChannel >= 0)
@@ -167,6 +172,10 @@ struct HardwareOutput
     std::atomic<bool> active { false };
     // round 190nc (DL-110): the Cue Volume as a gain, for the cued tracks' routes to the Cue Out (set by the engine)
     std::atomic<float> cueGain { 1.0f };
+    // Issue #289 (round 190ya, set by the engine): the N-channel Master's channels 3… fold into its pair (ITU-R BS.775,
+    // core/Surround.h) instead of going to the device outputs after it: "Fold down to stereo" is on, or the device lacks
+    // those outputs. A render without the buses (active false) always folds.
+    std::atomic<bool> masterFold { true };
 
     // renderer: adds into channel `c` at `offset` within the current callback piece
     float* bus (int c, int offset, int n) noexcept

@@ -324,6 +324,21 @@ struct RackState
         bool pre = false;    // a pre-fader send (MixerSend::pre): `tap` is the source's pre-fader signal (preTap)
     };
     std::vector<std::vector<MixerInput>> mixerInputs; // [track]; [0] = Master
+    // Issue #289 (round 190ya, core/Surround.h): the N-channel Master. `masterChannels` = Song::masterChannels (2: every
+    // member below stays empty and the Master runs as before). The routes into Master channels other than its pair as a
+    // whole (MixerTrack::masterChannel, a Surround Panner's sends) go to `bedInputs` instead of mixerInputs[0], with the
+    // same PDC lines; Master channels 3… skip its effects and EQ, so `bedDelays` (one per pair 3-4, 5-6…) holds them back
+    // by the Master chain's latency. `masterBusFirst`: the device output of Master channel 1 (−1: the Master has none).
+    struct BedInput
+    {
+        MixerInput in;
+        int channel = 0; // Master channel (0-based)
+        OutputMode mode = OutputMode::monoSum;
+    };
+    int masterChannels = 2;
+    std::vector<BedInput> bedInputs;
+    std::vector<std::shared_ptr<DelayLine>> bedDelays;
+    int masterBusFirst = 0;
 
     // Fruity Send slots (FL's mid-chain sends to another insert): what each one sends is collected in its own
     // buffer while its insert runs, and pulled by the destination like a route.
@@ -1427,7 +1442,17 @@ private:
     bool launchersRunning = false;                 // the launchers' branch of the block is on (Performance mode, the grid)
     launcher::Runtime* runningLauncher = nullptr;  // the grid's runtime while it plays
     std::vector<float> hwScratch; // 2 × blockCapacity
+    std::vector<float> bedBuffers; // (round 190ya) Master channels 3…12: 10 × blockCapacity, plus 2 × blockCapacity scratch
+    float lastBedGain = 1.0f;
+    bool bedGainSet = false;
     void mixHardwareOutputs (const RackState& state, int n) noexcept;
+    // issue #289 (round 190ya): the N-channel Master. pullBedInputs adds the routes into its channels (its pair's after
+    // pullInputs, the others into bedBuffers); runMasterBed holds channels 3… back by the Master chain's latency, gives
+    // them the fader's gain, meters them and sends them to the device (or folds them into `left` / `right`). It returns
+    // the stereo fold-down for the loudness and phase panels (`left` / `right` themselves when folded in place).
+    void pullBedInputs (const RackState& state, int n) noexcept;
+    std::pair<const float*, const float*> runMasterBed (const RackState& state, float gain, float* left, float* right, int n, MeterBank* meters) noexcept;
+    float* bedBuffer (int channel) noexcept;
     PieceValue<int> liveInputOffset { 0 }; // of the chunk within the process() block
     // hardware MIDI outputs (round 190jl)
     std::atomic<int> currentSource { -1 }; // (round 190mv)

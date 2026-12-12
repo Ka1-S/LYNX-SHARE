@@ -94,6 +94,7 @@
 #include "core/TrackStates.h" // round 190op (P4)
 #include "core/TakeRecording.h" // round 190ub (issue #371): armedRecordsNothing
 #include "ui/WindowClipboard.h" // issue #232 stage 2 (round 190nz)
+#include "core/Surround.h" // round 190ya (issue #289)
 
 namespace lynx
 {
@@ -520,6 +521,7 @@ void MixerStrips::layoutStrips()
     vcaXs.clear();
     loudnessX = hiddenX;
     phaseX = hiddenX; // (round 190y1)
+    bedX = hiddenX; // (round 190ya)
     currentX = hiddenX;
 
     int x = 4;
@@ -578,6 +580,12 @@ void MixerStrips::layoutStrips()
             {
                 phaseX = x;
                 x += phaseWidth;
+            }
+            if (t == 0 && surround::layoutOf (song.masterChannels) > 2) // the N-channel Master's channels (round 190ya)
+            {
+                bedX = x;
+                bedChannels = surround::layoutOf (song.masterChannels);
+                x += bedWidthFor (bedChannels);
             }
             any = true;
             first = false;
@@ -2594,9 +2602,8 @@ void MixerStrips::paint (juce::Graphics& g)
                 textcache::drawFittedText (g, faderToDb (volume) + " dB", juce::Rectangle<int> (x, area.getBottom() + 3, plateWidth, 14), juce::Justification::centred, 1, 1.0f);
 
             // a hardware output target (REA round 156, optional): a small badge at the fader's top right
-            if (mixeroutput::isCustom (engine, t))
+            if (const auto text = mixeroutput::badge (engine, t); text.isNotEmpty()) // (round 190ya: also the Master channel)
             {
-                const auto text = mixeroutput::label (engine, t, true);
                 const auto badgeLeft = (float) meterArea (t).getRight() + 3.0f + (t == 0 ? (float) masterScaleWidth : 0.0f);
                 const auto badge = juce::Rectangle<float> (badgeLeft, (float) area.getY(), (float) (x + w - 6) - badgeLeft, 12.0f);
                 theme::fillRoundRect (g, badge, 3.0f, colour::bg0.withAlpha (0.85f));
@@ -2733,6 +2740,12 @@ void MixerStrips::paint (juce::Graphics& g)
             if (! cachePainting)
                 paintPhaseValues (g);
         }
+        if (bedX != hiddenX && g.clipRegionIntersects (bedArea().expanded (3))) // (round 190ya, the same way)
+        {
+            paintBedPanel (g);
+            if (! cachePainting)
+                paintBedValues (g);
+        }
     }
     paintDividers (pass);
     }
@@ -2800,6 +2813,11 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
             showLoudnessMenu();
         else if (loudnessResetArea().contains (e.getPosition()))
             resetLoudness();
+        return;
+    }
+    if (bedX != hiddenX && bedArea().contains (e.getPosition())) // round 190ya: the Master channels' menu
+    {
+        showBedMenu();
         return;
     }
     if (showPhase && phaseArea().contains (e.getPosition())) // round 190y1: the goniometer button, or the panel's menu
@@ -5048,6 +5066,8 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         vcaMenu.addSubMenu (tr ("Assign to VCA"), assign, assign.getNumItems() > 0);
         vcaMenu.addSubMenu (tr ("Remove from VCA"), remove, remove.getNumItems() > 0);
         menu.addSubMenu (tr ("VCA"), vcaMenu);
+        // issue #289 (round 190ya, LYNX's addition): the 5.1 / 7.1 helper
+        menu.addSubMenu (tr ("Surround bed (LYNX)"), mixeroutput::surroundBedMenu (engine, t, members));
     }
 
     // --- FL's "Layout" section --------------------------------------------------------------------------
@@ -6029,6 +6049,82 @@ void MixerStrips::feedPhaseForSnapshot (const float* left, const float* right, i
     repaint();
 }
 
+// --- the N-channel Master's channels (round 190ya, issue #289) ----------------------------------------------------------
+juce::Rectangle<int> MixerStrips::bedArea() const noexcept
+{
+    if (bedX == hiddenX)
+        return {};
+    return { bedX + pinOffset (dockOf (0)), 2, bedWidthFor (bedChannels) - spec().gap, laneTop() - 2 };
+}
+
+juce::Rectangle<int> MixerStrips::bedWellArea() const noexcept
+{
+    const auto area = bedArea();
+    if (area.isEmpty())
+        return {};
+    return { area.getX() + 8, loudnessRowsTop, bedChannels * 11 - 2, rows().faderBottom - 30 - loudnessRowsTop };
+}
+
+void MixerStrips::paintBedPanel (juce::Graphics& g) const
+{
+    using namespace theme;
+    const auto area = bedArea();
+    theme::fillRoundRect (g, area.toFloat(), radius::md, colour::bg2);
+    g.setColour (colour::border);
+    g.drawRoundedRectangle (area.toFloat().reduced (0.5f), radius::md, 1.0f);
+    g.setColour (colour::textSecondary);
+    g.setFont (font (type::caption, true));
+    textcache::drawFittedText (g, mixeroutput::layoutText (bedChannels), juce::Rectangle<int> (area.getX(), 4, area.getWidth(), 13), juce::Justification::centred, 1, 1.0f);
+    const auto wells = bedWellArea();
+    g.setFont (font (8.5f));
+    for (int k = 0; k < bedChannels; ++k)
+    {
+        const auto bar = juce::Rectangle<int> (wells.getX() + k * 11, wells.getY(), 9, wells.getHeight());
+        theme::fillRoundRect (g, bar.toFloat(), 1.5f, colour::bg0);
+        // the labels in two staggered rows, so "LFE" and "Lrs" get two bars' width
+        const auto row = k % 2;
+        g.setColour (surround::isLfe (bedChannels, k) ? colour::textDisabled : colour::textSecondary);
+        textcache::drawText (g, surround::channelLabel (bedChannels, k),
+                             juce::Rectangle<int> (bar.getCentreX() - 11, wells.getBottom() + 2 + row * 10, 22, 10), juce::Justification::centred, false);
+    }
+    if (engine.masterFoldsNow())
+    {
+        g.setColour (colour::info);
+        g.setFont (font (type::caption));
+        textcache::drawFittedText (g, tr ("Folded to stereo"), juce::Rectangle<int> (area.getX() + 3, wells.getBottom() + 23, area.getWidth() - 6, 26),
+                                   juce::Justification::centredTop, 2, 0.8f);
+    }
+}
+
+void MixerStrips::paintBedValues (juce::Graphics& g) const
+{
+    using namespace theme;
+    const auto wells = bedWellArea();
+    for (int k = 0; k < bedChannels && k < (int) bedLevels.size(); ++k)
+    {
+        const auto& m = bedLevels[(std::size_t) k];
+        const auto bar = juce::Rectangle<int> (wells.getX() + k * 11 + 1, wells.getY(), 7, wells.getHeight());
+        if (const auto h = (int) (meterPosition (m.level) * (float) bar.getHeight()); h > 0)
+        {
+            g.setColour (m.level >= 1.0f ? colour::meterClip : m.level >= meters::flTickOrange ? colour::meterMid : colour::meterLow);
+            g.fillRect (bar.withTop (bar.getBottom() - h));
+        }
+        if (m.peak > 0.001f)
+        {
+            const auto y = bar.getBottom() - (int) (meterPosition (m.peak) * (float) bar.getHeight());
+            g.setColour (m.peak >= 1.0f ? colour::meterClip : m.peak >= meters::flTickOrange ? colour::meterMid : colour::meterLow);
+            g.fillRect (bar.getX(), juce::jmax (bar.getY(), y - 1), bar.getWidth(), 2);
+        }
+    }
+}
+
+void MixerStrips::showBedMenu()
+{
+    juce::PopupMenu menu;
+    mixeroutput::addMasterChannelsItems (menu, engine);
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+}
+
 void MixerStrips::showPhaseMenu()
 {
     juce::PopupMenu menu;
@@ -6252,6 +6348,14 @@ void MixerStrips::paintMeterLevels (juce::Graphics& g) const
                 g.excludeClipRegion (r);
         paintPhaseValues (g);
     }
+    if (bedX != hiddenX && bedWellArea().intersects (clip)) // (round 190ya)
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        if (dockOf (0) == MixerDock::middle)
+            for (const auto& r : pinned)
+                g.excludeClipRegion (r);
+        paintBedValues (g);
+    }
 }
 
 bool MixerStrips::liveFrame (double nowMs)
@@ -6406,6 +6510,27 @@ bool MixerStrips::liveFrame (double nowMs)
                 dirty = dirty.isEmpty() ? area : dirty.getUnion (area);
             }
         }
+    if (bedX != hiddenX) // round 190ya: the N-channel Master's channels (nothing while the Master is stereo)
+    {
+        auto changed = false;
+        for (int k = 0; k < bedChannels && k < (int) bedLevels.size(); ++k)
+        {
+            auto& m = bedLevels[(std::size_t) k];
+            const auto before = m;
+            m.advanceFl (meters.takeBedPeak (k), elapsed);
+            changed = changed || (int) (meterPosition (m.level) * 256.0f) != (int) (meterPosition (before.level) * 256.0f)
+                      || (int) (meterPosition (m.peak) * 256.0f) != (int) (meterPosition (before.peak) * 256.0f);
+            moving = moving || m.level > 0.0f || m.peak > 0.0f;
+        }
+        if (changed && showing)
+            dirty = dirty.isEmpty() ? bedWellArea().expanded (1) : dirty.getUnion (bedWellArea().expanded (1));
+        if (const auto fold = engine.masterFoldsNow(); fold != bedFoldShown) // (a device change: the caption's fold line)
+        {
+            bedFoldShown = fold;
+            if (showing)
+                repaint (bedArea());
+        }
+    }
     if (showPhase) // round 190y1: the phase panel (nothing read while it is off or not on screen)
     {
         advancePhase (elapsed, dirty, showing);
@@ -6438,7 +6563,7 @@ const EffectKind allEffects[] = { EffectKind::eq,     EffectKind::parametricEq, 
                                       EffectKind::delay,  EffectKind::reverb,       EffectKind::chorus,     EffectKind::filter,
                                       EffectKind::distortion, EffectKind::utility, EffectKind::volumeGate,
                                       EffectKind::pitchShift, EffectKind::freqShift, EffectKind::lofi, EffectKind::effector, EffectKind::crossover, EffectKind::frequencySplitter, EffectKind::autoPan, EffectKind::vocoder, EffectKind::pitchCorrect,
-                                      EffectKind::ridgeStrip, EffectKind::glowLeveler, EffectKind::hushDeEsser, EffectKind::aether, EffectKind::ember, EffectKind::kilnChannel, EffectKind::fretChannel, EffectKind::shellChannel, EffectKind::strikeShaper, EffectKind::anvilBus, EffectKind::corrode, EffectKind::soundboard, EffectKind::platter, EffectKind::timeprism, EffectKind::harmonia, EffectKind::diptych, // LYNX's mixing suite
+                                      EffectKind::ridgeStrip, EffectKind::glowLeveler, EffectKind::hushDeEsser, EffectKind::aether, EffectKind::ember, EffectKind::kilnChannel, EffectKind::fretChannel, EffectKind::shellChannel, EffectKind::strikeShaper, EffectKind::anvilBus, EffectKind::corrode, EffectKind::soundboard, EffectKind::platter, EffectKind::timeprism, EffectKind::harmonia, EffectKind::diptych, EffectKind::surroundPanner, // LYNX's mixing suite
                                       EffectKind::lynxTune, // LYNX's own pitch corrector
                                       EffectKind::epochVerb, EffectKind::atrium, EffectKind::foilPlate, EffectKind::nebula, EffectKind::halo, EffectKind::horizon, // LYNX's reverbs
                                       EffectKind::echoform, EffectKind::spiralEcho, EffectKind::orbit, EffectKind::latticeMod, // LYNX's delay / modulation suite
@@ -7416,6 +7541,15 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, juce::Re
         direct.addItem (tr ("This audio device has 2 outputs; an interface with more outputs lists all of them here"), false, false, nullptr);
 
     menu.addSeparator();
+    // issue #289 (round 190ya, LYNX extras): the Master's channel layout; an insert's channel of the Master
+    if (track == 0)
+    {
+        juce::PopupMenu layouts;
+        addMasterChannelsItems (layouts, engine);
+        menu.addSubMenu (tr ("Master channels (LYNX)") + ": " + layoutText (surround::layoutOf (engine.getSong().masterChannels)), layouts);
+    }
+    else
+        menu.addSubMenu (tr ("To Master channel (LYNX)"), masterChannelMenu (engine, track), mt.toMaster, nullptr, mt.masterChannel >= 0);
     menu.addSubMenu (track == 0 ? tr ("Hardware output") : tr ("Send to hardware output (optional)"), direct, true, nullptr, custom && mt.outputChannel >= 0);
     if (custom)
         menu.addItem (track == 0 ? tr ("Back to the default output") : tr ("Back to Master only"), set (outputDefault, OutputMode::stereo));
@@ -7434,6 +7568,129 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, juce::Re
     else if (target != nullptr)
         options = options.withMousePosition();
     menu.showMenuAsync (options);
+}
+
+juce::String layoutText (int channels)
+{
+    return channels <= 2 ? tr ("Stereo") : juce::String (surround::layoutName (channels));
+}
+
+juce::String badge (const AudioEngine& engine, int track)
+{
+    const auto& song = engine.getSong();
+    if (track < 0 || track >= (int) song.mixer.size())
+        return {};
+    juce::String text;
+    if (isCustom (engine, track))
+        text = label (engine, track, true);
+    const auto& mt = song.mixer[(std::size_t) track];
+    if (const auto bed = masterBedRoute (mt, song.masterChannels); track > 0 && mt.toMaster && bed.first >= 0)
+    {
+        const auto n = surround::layoutOf (song.masterChannels);
+        auto name = juce::String (surround::channelLabel (n, bed.first));
+        if (bed.second == OutputMode::stereo)
+            name << "-" << surround::channelLabel (n, bed.first + 1);
+        text << (text.isEmpty() ? "" : " ") << "M " << name;
+    }
+    return text;
+}
+
+void addMasterChannelsItems (juce::PopupMenu& menu, AudioEngine& engine)
+{
+    const auto& song = engine.getSong();
+    const auto now = surround::layoutOf (song.masterChannels);
+    menu.addSectionHeader (tr ("Master channels (LYNX)"));
+    for (const auto n : surround::layouts)
+    {
+        auto text = layoutText (n);
+        if (n > 2)
+        {
+            juce::StringArray names;
+            for (int k = 0; k < n; ++k)
+                names.add (surround::channelLabel (n, k));
+            text << "  (" << names.joinIntoString (" ") << ")";
+        }
+        menu.addItem (text, true, n == now, [&engine, n] { engine.setMasterChannels (n); });
+    }
+    menu.addSeparator();
+    menu.addItem (tr ("Fold down to stereo for monitoring"), now > 2, song.masterFoldDown, [&engine] { engine.setMasterFoldDown (! engine.getSong().masterFoldDown); });
+    if (now > 2 && ! song.masterFoldDown && engine.masterFoldsNow())
+        menu.addItem (tr ("Folding to stereo now: the audio device has fewer open outputs"), false, false, nullptr);
+    menu.addItem (tr ("Channels 1-2 are the Master's own pair (its effects and EQ); the others pass its fader and go to the next outputs"), false, false, nullptr);
+}
+
+juce::PopupMenu masterChannelMenu (AudioEngine& engine, int track)
+{
+    juce::PopupMenu menu;
+    const auto& song = engine.getSong();
+    if (track <= 0 || track >= (int) song.mixer.size())
+        return menu;
+    const auto& mt = song.mixer[(std::size_t) track];
+    const auto n = surround::layoutOf (song.masterChannels);
+    const auto bed = masterBedRoute (mt, n);
+    auto set = [&engine, track] (int channel, OutputMode mode) { return [&engine, track, channel, mode] { engine.setTrackMasterChannel (track, channel, mode); }; };
+    menu.addItem (tr ("The Master's pair (default)"), true, bed.first < 0, set (-1, OutputMode::monoSum));
+    menu.addSectionHeader (tr ("One channel (mono)"));
+    for (int k = 0; k < n; ++k)
+    {
+        const auto here = bed.first == k && bed.second != OutputMode::stereo;
+        const auto name = juce::String (k + 1) + "  " + surround::channelLabel (n, k);
+        juce::PopupMenu modes;
+        modes.addItem (tr ("Sum of L + R (mono)"), true, here && bed.second == OutputMode::monoSum, set (k, OutputMode::monoSum));
+        modes.addItem (tr ("Left side only"), true, here && bed.second == OutputMode::monoLeft, set (k, OutputMode::monoLeft));
+        modes.addItem (tr ("Right side only"), true, here && bed.second == OutputMode::monoRight, set (k, OutputMode::monoRight));
+        menu.addSubMenu (name, modes, true, nullptr, here);
+    }
+    if (n > 2)
+    {
+        menu.addSectionHeader (tr ("Stereo pair"));
+        for (int k = 2; k + 1 < n; k += 2)
+        {
+            const auto name = juce::String (k + 1) + "-" + juce::String (k + 2) + "  " + surround::channelLabel (n, k) + " - " + surround::channelLabel (n, k + 1);
+            menu.addItem (name, true, bed.first == k && bed.second == OutputMode::stereo, set (k, OutputMode::stereo));
+        }
+    }
+    else
+        menu.addItem (tr ("The Master is stereo: set it to 5.1, 7.1 or 7.1.4 in its output menu for more channels"), false, false, nullptr);
+    if (! mt.toMaster)
+        menu.addItem (tr ("This insert's route to the Master is off"), false, false, nullptr);
+    return menu;
+}
+
+juce::PopupMenu surroundBedMenu (AudioEngine& engine, int track, const std::vector<int>& selection)
+{
+    juce::PopupMenu menu;
+    const auto& song = engine.getSong();
+    std::vector<int> picked;
+    for (const auto t : selection)
+        if (t > 0 && t < (int) song.mixer.size())
+            picked.push_back (t);
+    const auto fromSelection = picked.size() >= 2;
+    for (const auto n : { 6, 8, 12 })
+    {
+        auto inserts = picked;
+        if (! fromSelection) // this insert and the ones after it
+        {
+            inserts.clear();
+            for (int t = juce::jmax (1, track); t < (int) song.mixer.size() && (int) inserts.size() < n; ++t)
+                inserts.push_back (t);
+        }
+        const auto used = juce::jmin ((int) inserts.size(), n);
+        if (used < 1)
+            continue;
+        const auto text = tr ("{0} bed: inserts {1} to {2}", { layoutText (n), juce::String (inserts.front()), juce::String (inserts[(std::size_t) used - 1]) });
+        menu.addItem (text, used >= 2, false, [&engine, inserts, n] {
+            if (const auto count = engine.setupSurroundBed (inserts, n); count > 0)
+            {
+                ui::Hint h;
+                h.text = tr ("{0} inserts now play into the Master's channels 1 to {0} (named, coloured, in one VCA)", { juce::String (count) });
+                ui::postNotice (h);
+            }
+        });
+    }
+    menu.addSeparator();
+    menu.addItem (fromSelection ? tr ("Uses the selected inserts, in order") : tr ("Uses this insert and the ones after it; select inserts first to choose them"), false, false, nullptr);
+    return menu;
 }
 } // namespace mixeroutput
 

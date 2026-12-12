@@ -482,6 +482,13 @@ const std::map<std::pair<K, std::string>, const char*>& own()
         { { K::diptych, "noise" }, TR_NOOP ("The hiss of the delay lines; the compander lowers it with the signal") },
         { { K::diptych, "input mode" }, TR_NOOP ("Mono: both lines and both sides take the sum of the input's channels") },
         { { K::diptych, "output" }, TR_NOOP ("Trims the output level") },
+        // Surround Panner (round 190ya, issue #289)
+        { { K::surroundPanner, "azimuth" }, TR_NOOP ("Where the sound sits around you: 0 is the front, -90 the left, +90 the right, 180 behind") },
+        { { K::surroundPanner, "spread" }, TR_NOOP ("Spreads the sound over every speaker of the ring; at 100 % all play it alike") },
+        { { K::surroundPanner, "lfe" }, TR_NOOP ("How much of the sound also goes to the LFE (subwoofer) channel") },
+        { { K::surroundPanner, "level" }, TR_NOOP ("The level of every feed") },
+        { { K::surroundPanner, "layout" }, TR_NOOP ("The speakers the panner feeds: 5.1 or 7.1 (the Master needs at least as many channels)") },
+        { { K::surroundPanner, "send to" }, TR_NOOP ("Master: one feed per Master channel. A number: the feeds go to that insert and the next ones (a bed made with Surround bed)") },
         // Anvil Bus (round 190fk)
         { { K::anvilBus, "drive" }, TR_NOOP ("How hard the drums hit the drive stage") },
         { { K::anvilBus, "drive type" }, TR_NOOP ("Soft folds the loudest peaks over, Medium and Hard clip them, each with its own tone") },

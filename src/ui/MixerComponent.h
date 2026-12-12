@@ -87,6 +87,17 @@ juce::String label (const AudioEngine& engine, int track, bool compact = false);
 bool isCustom (const AudioEngine& engine, int track);
 // The output target menu of a track.
 void showMenu (AudioEngine& engine, int track, juce::Component* target, juce::Rectangle<int> screenArea);
+// Issue #289 (round 190ya): the strip badge's text: the hardware target (label, compact) and / or the Master channel the
+// route to the Master lands on ("M C"); empty when both are the defaults.
+juce::String badge (const AudioEngine& engine, int track);
+// "Stereo" (translated), "5.1", "7.1", "7.1.4"
+juce::String layoutText (int channels);
+// The Master's "Channels (LYNX)" items: Stereo / 5.1 / 7.1 / 7.1.4 and "Fold down to stereo for monitoring".
+void addMasterChannelsItems (juce::PopupMenu& menu, AudioEngine& engine);
+// An insert's "To Master channel (LYNX)" submenu.
+juce::PopupMenu masterChannelMenu (AudioEngine& engine, int track);
+// The 5.1 / 7.1 helper's submenu for the mixer track menu: the selected inserts (or `track` and the next ones).
+juce::PopupMenu surroundBedMenu (AudioEngine& engine, int track, const std::vector<int>& selection);
 } // namespace mixeroutput
 
 // Mixer options (round 163): Options › Mixer and the mixer track menu's "Mixer" section.
@@ -408,6 +419,20 @@ private:
     void showPhaseMenu();
     bool loudnessResetHovered = false;
     juce::Rectangle<int> loudnessResetArea() const noexcept;
+    // the N-channel Master's channels (round 190ya, issue #289): a panel after the Master's other panels while the Master
+    // has more than 2 channels (Song::masterChannels), one bar per channel; its layout x, channel count and levels
+    int bedX = hiddenX;
+    int bedChannels = 2;
+    bool bedFoldShown = false;
+    std::array<meters::PeakHold, 12> bedLevels {};
+public:
+    static int bedWidthFor (int channels) noexcept { return 18 + channels * 11; }
+    juce::Rectangle<int> bedArea() const noexcept;     // the panel's plate; empty while the Master is stereo
+    juce::Rectangle<int> bedWellArea() const noexcept; // the bars
+private:
+    void paintBedPanel (juce::Graphics& g) const;  // the plate, caption, wells and labels (kept in the picture)
+    void paintBedValues (juce::Graphics& g) const; // the bars (drawn over the picture)
+    void showBedMenu();
     juce::Rectangle<int> loudnessBarArea() const noexcept;
     void paintLoudnessPanel (juce::Graphics& g) const;  // the plate, captions and scale (kept in the picture)
     void paintLoudnessValues (juce::Graphics& g) const; // the numbers and the bar (drawn over the picture)

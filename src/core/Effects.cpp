@@ -67,6 +67,7 @@
 #include "core/ControlSurface.h"
 
 #include "core/HardwareInsert.h"
+#include "core/SurroundPanner.h"
 
 #include <algorithm>
 #include <atomic>
@@ -3952,6 +3953,12 @@ const EffectInfo& effectInfoOf (EffectKind kind)
         case EffectKind::timeprism: return mixsuite::timeprismInfo();
         case EffectKind::harmonia: return mixsuite::harmoniaInfo();
         case EffectKind::diptych: return mixsuite::diptychInfo(); // round 190vk
+        case EffectKind::surroundPanner: // round 190ya (issue #289, core/SurroundPanner.h)
+        {
+            static const EffectInfo info { "Surround Panner", { { "Azimuth", 0.5f }, { "Spread", 0.0f }, { "LFE", 0.0f },
+                                                                { "Level", surround::panner::levelDefault }, { "Layout", 0.0f }, { "Send to", 0.0f } } };
+            return info;
+        }
         case EffectKind::pocketAutoduck:
         {
             static const EffectInfo info { "Pocket Autoduck", { { "Ducking", 0.501f }, { "Attack", 0.1f }, { "Curve", 0.501f }, { "Time", 1.0f },
@@ -4894,6 +4901,28 @@ std::string formatEffectParam (EffectKind kind, int param, float v, double bpm)
         case EffectKind::harmonia:
         case EffectKind::diptych:
             return mixsuite::paramText (kind, param, v);
+        case EffectKind::surroundPanner: // round 190ya (issue #289)
+        {
+            namespace sp = surround::panner;
+            char text[48];
+            switch (param)
+            {
+                case sp::azimuth: std::snprintf (text, sizeof text, "%+.0f\xc2\xb0", (double) sp::azimuthDegrees (v)); return text;
+                case sp::spread: std::snprintf (text, sizeof text, "%.0f %%", (double) (100.0f * v)); return text;
+                case sp::lfe: return v <= 0.0f ? std::string ("Off") : (std::snprintf (text, sizeof text, "%.1f dB", 20.0 * std::log10 ((double) v)), std::string (text));
+                case sp::level: std::snprintf (text, sizeof text, "%+.1f dB", (double) (v * 36.0f - 24.0f)); return text;
+                case sp::layout: return surround::layoutName (sp::layoutChannels (v));
+                case sp::sendTo:
+                {
+                    const auto first = sp::firstInsert (v);
+                    if (first == 0)
+                        return "Master";
+                    std::snprintf (text, sizeof text, "Insert %d", first);
+                    return text;
+                }
+                default: return {};
+            }
+        }
         case EffectKind::lynxTune:
             return lynxtune::paramText (param, v);
         case EffectKind::fruityPhaser:
@@ -5645,6 +5674,7 @@ std::unique_ptr<Effect> makeEffect (EffectKind kind)
         case EffectKind::timeprism:
         case EffectKind::harmonia:
         case EffectKind::diptych: return mixsuite::make (kind); // LYNX's own mixing suite (REA_rodada96)
+        case EffectKind::surroundPanner: return std::make_unique<surround::PannerEffect>(); // round 190ya (issue #289)
         case EffectKind::rackMixer: return rack::makeChainMixer(); // a rack chain's mixer (round 183c)
         case EffectKind::edison: return std::make_unique<edisonfx::Processor>(); // without its slot: nothing to play (round 190cd)
         case EffectKind::lynxTune: return lynxtune::make(); // LYNX's own pitch corrector (REA_rodada95)

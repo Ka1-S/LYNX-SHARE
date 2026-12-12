@@ -14,6 +14,7 @@
 #include "engine/AacEncoder.h"
 #include "engine/AudioEngine.h"
 #include "core/Patcher.h"
+#include "core/Surround.h"
 #include "engine/PluginHost.h"
 #include "engine/PowerHints.h"
 #include "engine/SessionPack.h"
@@ -579,6 +580,8 @@ bool ExportJob::run (const std::function<bool (double)>& progress, juce::String&
     const powerhints::BelowNormalPriority background;
     if (options.channels == Channels::hardwareOutputs)
         return runHardwareOutputs (progress, error);
+    if (options.channels == Channels::masterChannels && surround::layoutOf (engine->getSong().masterChannels) > 2)
+        return runMasterChannels (progress, error); // (round 190ya; a stereo Master: the stereo mix below)
 
     Sink sink;
     if (! openSink (sink, error))
@@ -649,6 +652,12 @@ bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress
         return false;
     }
 
+    return writeChannelsFile (data, {}, error);
+}
+
+// (round 190ya, from runHardwareOutputs) the dither per channel, the peak, then the file
+bool ExportJob::writeChannelsFile (std::vector<std::vector<float>>& data, const juce::AudioChannelSet& layout, juce::String& error)
+{
     auto frames = data.empty() ? (std::size_t) 0 : data.front().size();
     for (const auto& d : data)
         frames = std::min (frames, d.size());
@@ -682,8 +691,12 @@ bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress
         error = tr ("could not create {0}", { output.getFullPathName() });
         return false;
     }
-    std::unique_ptr<juce::AudioFormatWriter> writer (format->createWriterFor (stream.get(), options.sampleRate, (unsigned int) layout.channels, bits, {},
-                                                                              options.format == exportopts::Format::flac ? options.flacLevel : 0));
+    const auto channelCount = (int) data.size();
+    std::unique_ptr<juce::AudioFormatWriter> writer (
+        layout.size() == channelCount && options.format == exportopts::Format::wav
+            ? format->createWriterFor (stream.get(), options.sampleRate, layout, bits, {}, 0)
+            : format->createWriterFor (stream.get(), options.sampleRate, (unsigned int) channelCount, bits, {},
+                                       options.format == exportopts::Format::flac ? options.flacLevel : 0));
     if (writer == nullptr)
     {
         error = utf8 ("the format does not accept these settings");
@@ -693,7 +706,7 @@ bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress
     std::vector<const float*> pointers;
     for (const auto& d : data)
         pointers.push_back (d.data());
-    const auto ok = writer->writeFromFloatArrays (pointers.data(), layout.channels, (int) frames);
+    const auto ok = writer->writeFromFloatArrays (pointers.data(), channelCount, (int) frames);
     writer.reset();
     if (state->failed)
     {
@@ -706,6 +719,81 @@ bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress
         return false;
     }
     return replaceTarget (temp, output, error);
+}
+
+// Issue #289 (round 190ya): the N-channel Master's channels as one file. One render, as the mix's; channels 1-2 are the
+// Master's output, channels 3… its buses after its first output (unfolded: the render's hardware path). WAV gets the
+// layout's speaker mask, the channels in the mask's order (core/Surround.h); FLAC (up to 8) and AIFF the Master's order.
+// The dither (when chosen) runs per channel; normalising and the mastering chain are left out (stereo processes).
+bool ExportJob::runMasterChannels (const std::function<bool (double)>& progress, juce::String& error)
+{
+    const auto& song = engine->getSong();
+    const auto channels = surround::layoutOf (song.masterChannels);
+    const auto formatOk = options.format == exportopts::Format::wav || options.format == exportopts::Format::aiff
+                          || (options.format == exportopts::Format::flac && channels <= 8);
+    if (! formatOk)
+    {
+        error = tr ("The Master channels export writes WAV or AIFF files (FLAC up to 8 channels): choose one of them");
+        return false;
+    }
+    if (! formatsWritable (options, error))
+        return false;
+    if (! canReplace (output))
+    {
+        error = inUseMessage (output);
+        return false;
+    }
+    const auto target = song.mixer.empty() ? outputDefault : song.mixer[0].outputChannel;
+    const auto first = target == outputDefault ? 0 : target; // (−1: the Master has no output: channels 3… stay silent)
+
+    std::vector<std::vector<float>> data ((std::size_t) channels);
+    AudioEngine::RenderOptions render;
+    render.seconds = musicSeconds;
+    render.sampleRate = options.sampleRate;
+    render.tailSeconds = tailSecondsFor (options);
+    render.trimPdc = options.trimPdc;
+    render.hqAllPlugins = options.hqAllPlugins;
+    render.pluginWarmUp = options.pluginWarmUp;
+    render.exactSamples = exactFrames;
+    render.keepOvers = true;
+    render.progress = progress;
+    render.hardware = [&data, channels, first] (const juce::AudioBuffer<float>& master, const HardwareOutput& buses, std::int64_t done, int n, std::int64_t trim) {
+        const auto skip = (int) juce::jlimit<std::int64_t> (0, n, trim - done);
+        const auto m = n - skip;
+        if (m <= 0)
+            return;
+        for (int c = 0; c < channels; ++c)
+        {
+            auto& d = data[(std::size_t) c];
+            const auto at = d.size();
+            d.resize (at + (std::size_t) m, 0.0f);
+            const float* w = c < 2 ? master.getReadPointer (juce::jmin (c, master.getNumChannels() - 1), skip)
+                                   : first >= 0 ? buses.written (first + c) : nullptr;
+            if (w != nullptr)
+                std::copy (w + (c < 2 ? 0 : skip), w + (c < 2 ? m : n), d.begin() + (std::ptrdiff_t) at);
+        }
+    };
+    const auto rendered = engine->renderOffline (render);
+    if (rendered < 0.0f)
+    {
+        error = "cancelled";
+        return false;
+    }
+    juce::AudioChannelSet layout;
+    if (options.format == exportopts::Format::wav)
+    {
+        // the file lists its channels in the order of the mask's bits (WAVE_FORMAT_EXTENSIBLE); JUCE's channel types are
+        // those bits + 1
+        std::vector<std::vector<float>> ordered ((std::size_t) channels);
+        for (int f = 0; f < channels; ++f)
+            ordered[(std::size_t) f] = std::move (data[(std::size_t) surround::fileChannelSource (channels, f)]);
+        data = std::move (ordered);
+        const auto mask = surround::channelMask (channels);
+        for (int bit = 0; bit < 32; ++bit)
+            if ((mask & (1u << bit)) != 0)
+                layout.addChannel ((juce::AudioChannelSet::ChannelType) (bit + 1));
+    }
+    return writeChannelsFile (data, layout, error);
 }
 
 bool ExportJob::openSink (Sink& sink, juce::String& error)
