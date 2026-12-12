@@ -5637,7 +5637,6 @@ public:
         // every one-line caption shares one centre line, whatever its face
         const bool wraps = fit == textfit::CaptionFit::twoLines &&  textcache::stringWidth (smallFace, text) > (float) box.getWidth();
         const auto drawBox = compactLook && ! wraps ? box.withHeight (juce::jmin (box.getHeight(), 13)) : box;
-        g.setFont (fit == textfit::CaptionFit::normal ? normal : theme::font (9.0f, compactLook));
         g.drawFittedText (text, drawBox, compactLook && wraps ? juce::Justification::centredTop : juce::Justification::centred,
                         wraps ? 2 : 1, 1.0f);
     }
@@ -6319,14 +6318,14 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (theme::colour::bg2);
-        constexpr float s = 1.25f; 
+        constexpr float s = 1.25f;
         for (const auto& [area, title] : sections)
         {
             const auto r = area.toFloat();
             g.setColour (theme::colour::bg3);
             g.fillRoundedRectangle (r, 3.0f);
             g.setColour (theme::colour::border);
-            g.drawRoundedRectangle (r.reduced(0.5f), 3.0f, 1.0f); 
+            g.drawRoundedRectangle (r.reduced(0.5f), 3.0f, 1.0f);
             auto text = title;
             if (&title == &sections[(std::size_t) juce::jmax (0, rootSection)].second && rootSection >= 0 && current() != nullptr)
                 text << ": " << RootKeyboard::keyName (current()->misc.rootNote); // FL's "Root note: C5"
@@ -7255,7 +7254,7 @@ public:
                                   : InstrumentKind::synth;
             // FL 2026's Sampler window keeps one size on all its tabs (Sample, Envelope / instrument, Misc; checked in
             // FL, round 190pw); every other channel window takes the shown tab's size (FL, PR #259). Round 190qd.
-            oneSize = false;
+            oneSize = kind == InstrumentKind::sampler;
             if (kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip)
                 addPage (std::move (instrumentPage), tr ("Sample"), tr ("Sample settings"), Icon::audioFile);
             else
@@ -7424,7 +7423,9 @@ public:
         const juce::ScopedValueSetter<bool> placing (laying, true);
         for (std::size_t i = 0; i < pages.size(); ++i)
         {
-            const auto w = juce::jmin (body.getWidth(), sizes[i].x), h = juce::jmin (body.getHeight(), sizes[i].y);
+            // the Sampler's window keeps one size on all tabs: its Envelope and Misc pages take the Sample page's height
+            const auto fill = oneSize && ! (instrumentPageFirst && i == 0);
+            const auto w = juce::jmin (body.getWidth(), sizes[i].x), h = fill ? body.getHeight() : juce::jmin (body.getHeight(), sizes[i].y);
             pages[i]->setBounds (body.getX() + (body.getWidth() - w) / 2, body.getY(), w, h);
         }
     }
