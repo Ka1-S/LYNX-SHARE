@@ -39,6 +39,9 @@
 #include "ui/ThemeSettings.h"
 #include "ui/ColourPicker.h"
 #include "core/AutoScanPolicy.h"
+#if JUCE_LINUX
+ #include <dlfcn.h> // (round 190yb: keyDownNow asks the X server for the keys held)
+#endif
 #include "core/Crossfader.h"
 #include "core/RenderAhead.h"
 #include "core/DrawMode.h"
@@ -3165,10 +3168,49 @@ keys::TypingKey MainComponent::typingKey (const juce::KeyPress& key) const
     return keys::typingPianoKey (keys::letterOfKeyCode (place), typingOctave, typingRoot, typingLayout);
 }
 
+// Whether a held key (a key press's code) is still down. Round 190yb (Discord: a typing-keyboard key stayed stuck): on
+// Linux JUCE keeps its own table of the keys its windows saw go down and up, so a key let go while the keyboard focus
+// was in a plugin's own view (another X client: its key-up never reaches LYNX) stayed down, its note sounding, until
+// that key was pressed and let go in LYNX again. There the X server's own key map is asked (the state of the physical
+// keys, whatever window had them). Windows asks the system's key state already (GetAsyncKeyState).
+static bool keyDownNow (int keyCode)
+{
+   #if JUCE_LINUX
+    struct X11
+    {
+        void* lib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL);
+        using OpenDisplay = void* (*) (const char*);
+        using QueryKeymap = int (*) (void*, char[32]);
+        using KeysymToKeycode = unsigned char (*) (void*, unsigned long);
+        QueryKeymap query = lib != nullptr ? (QueryKeymap) dlsym (lib, "XQueryKeymap") : nullptr;
+        KeysymToKeycode toKeycode = lib != nullptr ? (KeysymToKeycode) dlsym (lib, "XKeysymToKeycode") : nullptr;
+        void* display = lib != nullptr && query != nullptr && toKeycode != nullptr && dlsym (lib, "XOpenDisplay") != nullptr
+                            ? ((OpenDisplay) dlsym (lib, "XOpenDisplay")) (nullptr) : nullptr;
+    };
+    static X11 x; // (a connection of its own, message thread only)
+    if (x.display != nullptr)
+    {
+        // the key symbol as JUCE's own isKeyCurrentlyDown makes it (juce_XWindowSystem_linux.cpp)
+        unsigned long keysym = (unsigned long) keyCode;
+        if ((keyCode & 0x10000000) != 0) // (JUCE's Linux extendedKeyModifier)
+            keysym = 0xff00 | (unsigned long) (keyCode & 0xff);
+        else if (keysym == 0x09 || keysym == 0x0d || keysym == 0x1b || keysym == 0x08)
+            keysym |= 0xff00;
+        if (const auto code = x.toKeycode (x.display, keysym); code != 0)
+        {
+            char keys[32] = {};
+            x.query (x.display, keys);
+            return (keys[code >> 3] & (1 << (code & 7))) != 0;
+        }
+    }
+   #endif
+    return juce::KeyPress::isKeyCurrentlyDown (keyCode);
+}
+
 void MainComponent::releaseTypingLaunches (bool all)
 {
     for (auto it = typingLaunches.begin(); it != typingLaunches.end();)
-        if (all || ! juce::KeyPress::isKeyCurrentlyDown (it->first))
+        if (all || ! keyDownNow (it->first))
         {
             for (auto note : it->second)
                 if (perf::Command c; typingPerformance.note (note, false, c))
@@ -3912,7 +3954,7 @@ bool MainComponent::keyStateChanged (bool)
     // channel and key, so the selection changing meanwhile can't leave one sounding)
     std::vector<int> released;
     heldKeys.forEachTag ([&released] (int code) {
-        if (! juce::KeyPress::isKeyCurrentlyDown (code))
+        if (! keyDownNow (code))
             released.push_back (code);
     });
 
@@ -3922,7 +3964,7 @@ bool MainComponent::keyStateChanged (bool)
 
     // round 190ef: a mapped computer key let go: its mappings get the release (a clip in Gate mode stops)
     for (auto it = heldMappedKeys.begin(); it != heldMappedKeys.end();)
-        if (! juce::KeyPress::isKeyCurrentlyDown (*it))
+        if (! keyDownNow (*it))
         {
             for (const auto& f : remotemap::keyFires (engine.getSong(), *it, false))
                 fireRemote (f);
@@ -9888,10 +9930,15 @@ void MainComponent::timerCallback()
 
     auto& transport = engine.getTransport();
 
-    if (! heldKeys.empty())
+    // (round 190yb: Performance mode's launches too: they were only looked at with a note held, and stayed launched
+    // when LYNX went to the background)
+    if (! heldKeys.empty() || ! typingLaunches.empty())
     {
         if (! juce::Process::isForegroundProcess()) // switched to another app with keys down: no key-up will come
+        {
             heldKeys.releaseAll();
+            releaseTypingLaunches (true);
+        }
         else // keys released while another window (a detached panel, a dialog) had the focus
             keyStateChanged (false);
     }
