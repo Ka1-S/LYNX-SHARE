@@ -1741,20 +1741,40 @@ FirstPosition renderFirstPosition (const std::vector<EffectSlot>& slots, const j
     int builds = 1;
     juce::String waitedFor = readiness();
     const auto firstState = waitedFor;
-    while (waitedFor.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() - waitStart < 10000.0)
+    // (round 190yn: 190yj's integration run still failed once with "NOT ready after 10014 ms and 41 builds ... plugin not
+    // installed or not scanned": the scan of the scripts had come back empty under load, and building the song again
+    // never scans. Each retry now adds the files again (a no-op for a file the list already holds; off the blacklist
+    // first), and the bound is 20 s)
+    while (waitedFor.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() - waitStart < 20000.0)
     {
         juce::Thread::sleep (250);
         if ((waitedFor = readiness()).isEmpty())
             break;
+        for (const auto& f : files)
+            if (f.isNotEmpty())
+            {
+                offline.getPluginHost().getKnownPlugins().removeFromBlacklist (f); // (the test's own scripts)
+                offline.getPluginHost().addPluginFile (juce::File (f));
+            }
         offline.setSong (latencySong ({})); // (the plugins made again: an unchanged slot would keep its stand-in)
         offline.setSong (latencySong (slots));
         ++builds;
         waitedFor = readiness();
     }
     const auto waitedMs = juce::roundToInt (juce::Time::getMillisecondCounterHiRes() - waitStart);
+    // (round 190yn: when it is not ready, whether the host's list holds each file and whether it was blacklisted)
+    juce::String listNote;
+    if (waitedFor.isNotEmpty())
+        for (const auto& f : files)
+            if (f.isNotEmpty())
+            {
+                auto& list = offline.getPluginHost().getKnownPlugins();
+                listNote << "; " << juce::File (f).getFileName() << (list.getTypeForFile (f) != nullptr ? " listed" : " NOT listed")
+                         << (list.getBlacklistedFiles().contains (f) ? ", blacklisted" : "");
+            }
     const auto readyNote = firstState.isEmpty() ? juce::String ("ready at once")
                            : waitedFor.isEmpty() ? "ready after " + juce::String (waitedMs) + " ms and " + juce::String (builds) + " builds (first: " + firstState + ")"
-                                                 : "NOT ready after " + juce::String (waitedMs) + " ms and " + juce::String (builds) + " builds: " + waitedFor;
+                                                 : "NOT ready after " + juce::String (waitedMs) + " ms and " + juce::String (builds) + " builds: " + waitedFor + listNote;
     const auto first = offline.getEffect (0, 0), second = offline.getEffect (0, 1);
     if (first == nullptr || second == nullptr)
     {

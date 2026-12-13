@@ -244,16 +244,32 @@
             {
                 strips.feedPhaseForSnapshot (l.data(), wide.data(), n);
                 juce::Image image (juce::Image::ARGB, strips.getWidth(), strips.getHeight(), true);
-                const auto t0 = juce::Time::getMillisecondCounterHiRes();
-                for (int k = 0; k < 50; ++k)
-                {
+                // (round 190yn: the hosted Windows runner failed this once on a mean of 50 frames: a preempted thread or a
+                // page fault in one frame moves a mean. The cost is now the median of 60 frames timed one by one, after
+                // three warm-up frames; the bound stays 2 ms, the mean is logged too)
+                const auto frame = [&] {
                     juce::Graphics g (image);
                     g.reduceClipRegion (phase);
                     strips.paintEntireComponent (g, false);
+                };
+                for (int k = 0; k < 3; ++k)
+                    frame();
+                std::vector<double> times;
+                times.reserve (60);
+                for (int k = 0; k < 60; ++k)
+                {
+                    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                    frame();
+                    times.push_back (juce::Time::getMillisecondCounterHiRes() - t0);
                 }
-                const auto ms = (juce::Time::getMillisecondCounterHiRes() - t0) / 50.0;
-                log << "     phase panel repaint: " << juce::String (ms, 3) << " ms (the panel's area, values and 192 points)\n";
-                check ("the panel repaints in under 2 ms", ms < 2.0, juce::String (ms, 3) + " ms");
+                double total = 0.0;
+                for (const auto t : times)
+                    total += t;
+                std::sort (times.begin(), times.end());
+                const auto ms = (times[29] + times[30]) * 0.5;
+                log << "     phase panel repaint: median " << juce::String (ms, 3) << " ms, mean " << juce::String (total / 60.0, 3)
+                    << " ms (the panel's area, values and 192 points)\n";
+                check ("the panel repaints in under 2 ms", ms < 2.0, juce::String (ms, 3) + " ms (median of 60 frames)");
             }
             // the goniometer's button switches the view off (the bar and the number stay)
             strips.setPhaseGoniometer (false);
