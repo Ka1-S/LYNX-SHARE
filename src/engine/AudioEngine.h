@@ -57,6 +57,7 @@
 #include "engine/SampleLibrary.h"
 #include "engine/StreamPrefetcher.h"
 #include "engine/Transport.h"
+#include "core/OutputGuard.h" // issue #468 (round 190wm)
 
 namespace lynx
 {
@@ -597,6 +598,10 @@ public:
     // FUN_011c8a40 (1, 1, 1) → FUN_012b5210): all notes off on every channel and MIDI out, and every effect and
     // plugin reset — the tails of delays and reverbs stop too. UI thread.
     void stopSound();
+    // Issue #468 (round 190wm): how many times the output guard muted the device output (core/OutputGuard.h). The main
+    // window compares it with what it has seen, resets the effects (stopSound) and shows a notice. Any thread.
+    std::uint32_t outputGuardTrips() const noexcept { return outputGuard.trips(); }
+    bool outputGuardMuted() const noexcept { return outputGuard.isMuted(); } // (audio thread's state: a hint for the UI and checks)
 
     // Note recording (MIDI and PC keyboard) into the current pattern while playing. UI thread.
     void setRecording (bool shouldRecord);
@@ -1837,6 +1842,7 @@ private:
     std::atomic<float> mainVolumeGain { 1.0f }; // (round 190oa: faderGain (song.mainVolume), set by the message thread)
     std::atomic<double> muteTicksLeft { 0.0 }, muteTicksTotal { 0.0 }; // (round 190my: muteOutputForTicks; the audio thread counts down)
     float listenGainNow = 1.0f; // (audio thread: the gain the last block ended at)
+    outputguard::Guard outputGuard; // issue #468 (round 190wm): the device output's guard (audio thread; trips() any thread)
     prefs::MidiPrefs midiPrefs;                      // UI thread
     juce::SpinLock midiPrefsLock;                    // guards midiPrefsShared (UI writes, MIDI thread reads)
     prefs::MidiPrefs midiPrefsShared;

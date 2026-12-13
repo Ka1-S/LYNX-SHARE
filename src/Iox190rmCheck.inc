@@ -437,3 +437,62 @@
         }
         return result;
     }
+
+    // Round 190wc (quality audit 190we, B4-1: FL's demo "Astes - Bien Duro" opened but could not be saved): every FL demo
+    // project under <folder> (searched in its subfolders) is imported as File › Open does, saved as a .lynx as File › Save
+    // does (with its read-back check) and opened again; its channels, inserts, clips and comment must come back. One line
+    // per project in <report>, then "demosave190wc=OK" / "=ERROR <n> failed". <scratch>: where the .lynx files go (deleted).
+    //   LYNX --demosave190wc <folder> <report> <scratch folder>
+    void runDemoSave190wc (const juce::String& folderPath, const juce::String& reportPath, const juce::String& scratchPath)
+    {
+        using namespace lynx;
+        juce::String report;
+        int failed = 0, done = 0;
+        const juce::File folder (folderPath), scratch (scratchPath);
+        scratch.createDirectory();
+        auto files = folder.findChildFiles (juce::File::findFiles, true, "*.flp");
+        files.sort();
+        for (const auto& f : files)
+        {
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            juce::String error, why;
+            auto ok = false;
+            {
+                AudioEngine loader (false);
+                if (loader.importFlpFile (f, error))
+                {
+                    loader.capturePluginStates();
+                    const auto& song = loader.getSong();
+                    const auto saved = scratch.getChildFile ("demo190wc.lynx");
+                    if (ProjectFile::save (song, saved, error))
+                    {
+                        if (auto back = ProjectFile::load (saved, error))
+                        {
+                            ok = back->channels.size() == song.channels.size() && back->mixer.size() == song.mixer.size()
+                                 && back->playlist.size() == song.playlist.size()
+                                 && back->info.comments == utf8clean::valid (song.info.comments);
+                            if (! ok)
+                                why = "reopened with other contents (channels " + juce::String ((int) back->channels.size()) + "/" + juce::String ((int) song.channels.size())
+                                      + ", clips " + juce::String ((int) back->playlist.size()) + "/" + juce::String ((int) song.playlist.size()) + ")";
+                        }
+                        else
+                            why = "reopen: " + error;
+                    }
+                    else
+                        why = "save: " + error;
+                    saved.deleteFile();
+                }
+                else
+                    why = "import: " + error;
+            }
+            ++done;
+            failed += ok ? 0 : 1;
+            report << (ok ? "ok   " : "FAIL ") << f.getRelativePathFrom (folder) << " (" << juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0, 1) << " s)"
+                   << (ok ? juce::String() : ": " + why) << "\n";
+            juce::File (reportPath).replaceWithText (report); // (as it goes: a long run can be read meanwhile)
+        }
+        report << "projects=" << done << "\ndemosave190wc=" << (failed == 0 && done > 0 ? juce::String ("OK") : "ERROR " + juce::String (failed) + " failed") << "\n";
+        juce::File (reportPath).replaceWithText (report);
+        setApplicationReturnValue (failed == 0 && done > 0 ? 0 : 1);
+        quit();
+    }

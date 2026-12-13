@@ -195,6 +195,10 @@ std::string decodeUtf16 (std::span<const std::uint8_t> s)
                 i += 2;
             }
         }
+        // a surrogate without its pair (FL's demo "Astes - Bien Duro": an emoji cut in half in the comment) is U+FFFD, never
+        // bytes that are not UTF-8 (round 190wc, audit B4-1: the project then failed to save)
+        if (cp >= 0xD800 && cp <= 0xDFFF)
+            cp = 0xFFFD;
 
         appendUtf8 (out, cp);
     }
@@ -480,6 +484,8 @@ std::string readSavedVersion (std::span<const std::uint8_t> head)
     }
     return {};
 }
+
+std::string textFromUtf16 (std::span<const std::uint8_t> bytes) { return decodeUtf16 (bytes); } // (round 190wc: the tests)
 
 namespace
 {

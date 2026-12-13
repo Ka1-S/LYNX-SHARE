@@ -106,7 +106,7 @@ protected:
         int size = 1;               // knobs: 0 small, 1 medium, 2 big
         bool bipolar = false;
         int id = 0;                 // custom / button identifiers
-        juce::Colour colour { theme::colour::accent };
+        theme::LiveColour colour { theme::colour::accent }; // (issue #454, round 190wm: follows a live accent change)
         juce::StringArray options;  // menu / tabs / barMenu
         std::vector<float> values;  // the value of each option (empty: i / (n − 1))
         juce::String hint;          // what it does (the hint bar)
@@ -695,7 +695,7 @@ protected:
     }
 
     // the colour a control is drawn in: the plugin's accent unless the editor gave it its own
-    juce::Colour tint (const Ctl& c) const { return c.colour == theme::colour::accent ? accent : c.colour; }
+    juce::Colour tint (const Ctl& c) const { return c.colour.get() == theme::colour::accent ? accent : c.colour.get(); }
 
     void paintControl (juce::Graphics& g, const Ctl& c, int index = -1)
     {

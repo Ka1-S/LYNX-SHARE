@@ -107,15 +107,22 @@
                     return true;
             return false;
         };
+        // (issue #429, round 190wm: Deactivate keeps its name and shows a tick while deactivated)
+        const auto ticked = [] (const juce::PopupMenu& m, const juce::String& text) {
+            for (juce::PopupMenu::MenuItemIterator it (m, true); it.next();)
+                if (it.getItem().text.startsWith (text) && it.getItem().isTicked)
+                    return true;
+            return false;
+        };
 
         // ---- Pattern layout, the extra off: FL's menus as they are (nothing added), then on
         trackstates::patternMenus() = false;
-        check ("pattern_extra_off_track_menu_unchanged", ! has (pl.getTrackMenuForSnapshot (2), tr ("Hide track")));
+        check ("pattern_extra_off_track_menu_unchanged", ! has (pl.getTrackMenuForSnapshot (2), tr ("Show track")));
         check ("pattern_extra_off_channel_menu_unchanged", ! has (ui.getRackForSnapshot().getChannelMenuForSnapshot (2), tr ("Deactivate")));
         write (ui, "01-pattern-before");
         trackstates::patternMenus() = true;
         const auto trackMenu = pl.getTrackMenuForSnapshot (2);
-        check ("pattern_track_menu_hide", has (trackMenu, tr ("Hide track")));
+        check ("pattern_track_menu_hide", has (trackMenu, tr ("Show track")));
         saveMenus (juce::StringArray { "Track 3 (Bass)" }, std::vector<juce::PopupMenu> { trackMenu }, prefix + "-02-pattern-track-menu.png");
 
         // hide Bass and the empty track (the menu's own edit: one undo step)
@@ -146,14 +153,14 @@
         engine.dispatchPendingMessages();
         write (ui, "07-rack-deactivated");
         const auto channelMenu = ui.getRackForSnapshot().getChannelMenuForSnapshot (2);
-        check ("channel_menu_reactivate", has (channelMenu, tr ("Reactivate")));
+        check ("channel_menu_reactivate", ticked (channelMenu, tr ("Deactivate")));
         saveMenus (juce::StringArray { "Bass" }, std::vector<juce::PopupMenu> { channelMenu }, prefix + "-08-channel-menu.png");
         ui.selectTabForSnapshot (3);
         engine.dispatchPendingMessages();
         write (ui, "09-mixer-deactivated");
         auto& strips = ui.getMixerForSnapshot().getStripsForSnapshot();
         const auto mixerMenu = strips.buildMenu (3);
-        check ("mixer_menu_reactivate", has (mixerMenu, tr ("Reactivate")));
+        check ("mixer_menu_reactivate", ticked (mixerMenu, tr ("Deactivate")));
         saveMenus (juce::StringArray { "Insert 3 (Bass)" }, std::vector<juce::PopupMenu> { mixerMenu }, prefix + "-10-mixer-track-menu.png");
         saveMenus (juce::StringArray { "Insert 2 (Lead)" }, std::vector<juce::PopupMenu> { strips.buildMenu (2) }, prefix + "-10b-mixer-track-menu-active.png");
 
@@ -187,7 +194,7 @@
             if (auto* grid = ui.getClipGridForSnapshot())
             {
                 const auto menu = clipGridHeaderMenu (*grid, 2);
-                check ("cliplaunch_header_menu", has (menu, tr ("Reactivate Track")) && has (menu, tr ("Hide Track")));
+                check ("cliplaunch_header_menu", has (menu, tr ("Deactivate Track")) && has (menu, tr ("Show Track")));
                 saveMenus (juce::StringArray { "Bass" }, std::vector<juce::PopupMenu> { menu }, prefix + "-13-cliplaunch-track-menu.png");
                 const auto other = clipGridHeaderMenu (*grid, 1);
                 check ("cliplaunch_header_menu_active", has (other, tr ("Deactivate Track")));
@@ -231,7 +238,7 @@
             engine.dispatchPendingMessages();
             write (ui, "17-simple-hidden-shown");
             const auto menu = ui.getPlaylistForSnapshot().getTrackMenuForSnapshot (1);
-            check ("simple_track_menu", has (menu, tr ("Hide track")) && has (menu, tr ("Deactivate track")));
+            check ("simple_track_menu", has (menu, tr ("Show track")) && has (menu, tr ("Deactivate track")));
             saveMenus (juce::StringArray { "Track" }, std::vector<juce::PopupMenu> { menu }, prefix + "-18-simple-track-menu.png");
             PlaylistComponent::showHiddenTracks = false;
             ui.resized();

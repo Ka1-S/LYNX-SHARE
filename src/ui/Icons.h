@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <unordered_map>
+#include "ui/Theme.h" // (issue #454, round 190wm: theme::LiveColour)
 
 // LYNX's own vector icons, drawn with juce::Path on a 24x24 grid. Original designs, one family:
 // - live area 3..21 (a 3-unit margin), coordinates on half units so 24 px and 16 px stay crisp;
@@ -219,7 +220,8 @@ private:
     juce::String text;
     bool primary = false, flat = false, roundLeft = true, roundRight = true;
     float iconFraction = 0.66f, iconMax = 20.0f;
-    juce::Colour onColour, iconOnColour, iconColour;
+    // issue #454 (round 190wm): kept as colour roles when they are the accent family's, resolved at paint (a live accent change)
+    theme::LiveColour onLive, iconOnLive, iconLive;
     int toggleLook = -1; // -1 automatic, 0 acts once, 1 a switch
     bool onColoursSet = false;
     bool actsAsSwitch() const;

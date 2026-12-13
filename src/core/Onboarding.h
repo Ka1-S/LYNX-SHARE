@@ -302,7 +302,9 @@ inline EmptyHint emptyHintFor (layoutstyle::Style style, const Song& song, bool 
     {
         case layoutstyle::Style::pattern: return playlistEmpty (song) ? EmptyHint::playlist : EmptyHint::none;
         case layoutstyle::Style::clipLaunch: return clipGridEmpty (song) && playlistEmpty (song) ? EmptyHint::clipGrid : EmptyHint::none;
-        case layoutstyle::Style::simple: return ! simpleCardShowing && simpletracks::isEmptySong (song) ? EmptyHint::simple : EmptyHint::none;
+        // #341 follow-up / issue #473 (round 190wm): an empty Simple song already shows the drop strip under the tracks ("Drop
+        // a loop, audio or MIDI file here"), which is its empty state: the "Drag a loop here" card would say it twice
+        case layoutstyle::Style::simple: (void) simpleCardShowing; return EmptyHint::none;
         default: return EmptyHint::none;
     }
 }

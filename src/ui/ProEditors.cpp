@@ -2450,6 +2450,7 @@ private:
         auto b = nodeAt (e.position);
         if (b < 0) b = bandAtX (e.position.x);
         if (b < 0 || w.deltaY == 0.0f) return true;
+        if (! ui::wheelTurnsKnobs (e)) return true; // (issue #457, round 190wc: Settings › "Mouse wheel on knobs and faders")
         const auto now = juce::Time::getMillisecondCounter();
         const auto dt = juce::jlimit (65.0, 360.0, (double) (now - lastWheelMs));
         lastWheelMs = now;

@@ -194,7 +194,8 @@ TEST (onboard190np_empty_state_hints)
     CHECK (playlistEmpty (song));
     CHECK (emptyHintFor (Style::pattern, song, false, true) == EmptyHint::playlist);
     CHECK (emptyHintFor (Style::clipLaunch, song, false, true) == EmptyHint::clipGrid);
-    CHECK (emptyHintFor (Style::simple, song, false, true) == EmptyHint::simple);
+    // (#341 / #473, round 190wm: the drop strip is the empty Simple song's only hint, no "Drag a loop here" card)
+    CHECK (emptyHintFor (Style::simple, song, false, true) == EmptyHint::none);
     // the Simple layout's own card (New track, Welcome, Start from) is its empty state: no second hint
     CHECK (emptyHintFor (Style::simple, song, true, true) == EmptyHint::none);
     // "Show tips and hints" off: none anywhere

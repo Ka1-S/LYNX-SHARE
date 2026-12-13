@@ -91,6 +91,83 @@ inline juce::Colour audioClip { 0xff5a87b8 };
 inline juce::Colour defaultTrack { 0xff485156 };
 } // namespace colour
 
+// Issue #454 (round 190wm, audit 190wd C1): a colour given to a control once (IconButton's on / icon colours) that may be
+// one of the accent family. Kept as its role (+ alpha) and resolved when painted, so a live change of the accent reaches
+// buttons built before it; any other colour stays as given. The default (red) look is the same.
+struct LiveColour
+{
+    enum class Role : std::uint8_t { fixed, accent, accentHover, accentPressed, accentMuted, onAccent };
+    Role role = Role::fixed;
+    juce::Colour fixed;
+    float alpha = 1.0f;
+
+    LiveColour() = default;
+    LiveColour (juce::Colour c) : LiveColour (of (c)) {} // (implicit: a member that was a juce::Colour takes one as before)
+    operator juce::Colour() const noexcept { return get(); }
+
+    // `c` as a role when its RGB is the accent family's now (onAccent only when `onAccentToo`: a white given as the
+    // text on the accent), else fixed
+    static LiveColour of (juce::Colour c, bool onAccentToo = false) noexcept
+    {
+        LiveColour l {};
+        l.fixed = c;
+        const auto rgb = c.getARGB() & 0x00ffffffu;
+        const auto same = [rgb] (juce::Colour token) { return (token.getARGB() & 0x00ffffffu) == rgb; };
+        if (c.isTransparent())
+            return l;
+        if (same (colour::accent))
+            l.role = Role::accent;
+        else if (same (colour::accentHover))
+            l.role = Role::accentHover;
+        else if (same (colour::accentPressed))
+            l.role = Role::accentPressed;
+        else if (same (colour::accentMuted))
+            l.role = Role::accentMuted;
+        else if (onAccentToo && same (colour::onAccent))
+            l.role = Role::onAccent;
+        if (l.role != Role::fixed)
+            l.alpha = c.getFloatAlpha();
+        return l;
+    }
+    juce::Colour get() const noexcept
+    {
+        switch (role)
+        {
+            case Role::accent: return colour::accent.withMultipliedAlpha (alpha);
+            case Role::accentHover: return colour::accentHover.withMultipliedAlpha (alpha);
+            case Role::accentPressed: return colour::accentPressed.withMultipliedAlpha (alpha);
+            case Role::accentMuted: return colour::accentMuted.withMultipliedAlpha (alpha);
+            case Role::onAccent: return colour::onAccent.withMultipliedAlpha (alpha);
+            case Role::fixed: break;
+        }
+        return fixed;
+    }
+    bool isPlain (Role r) const noexcept { return role == r && alpha >= 1.0f; } // the role itself, opaque
+
+    // juce::Colour's own calls, on the colour now (a drop-in for a member that was a juce::Colour)
+    juce::Colour withAlpha (float a) const noexcept { return get().withAlpha (a); }
+    juce::Colour withMultipliedAlpha (float a) const noexcept { return get().withMultipliedAlpha (a); }
+    juce::Colour brighter (float amount = 0.4f) const noexcept { return get().brighter (amount); }
+    juce::Colour darker (float amount = 0.4f) const noexcept { return get().darker (amount); }
+    juce::Colour interpolatedWith (juce::Colour other, float p) const noexcept { return get().interpolatedWith (other, p); }
+    juce::Colour overlaidWith (juce::Colour other) const noexcept { return get().overlaidWith (other); }
+    juce::Colour withRotatedHue (float amount) const noexcept { return get().withRotatedHue (amount); }
+    juce::Colour withMultipliedSaturation (float amount) const noexcept { return get().withMultipliedSaturation (amount); }
+    juce::Colour withMultipliedBrightness (float amount) const noexcept { return get().withMultipliedBrightness (amount); }
+    juce::Colour withSaturation (float s) const noexcept { return get().withSaturation (s); }
+    juce::Colour withBrightness (float b) const noexcept { return get().withBrightness (b); }
+    juce::Colour contrasting (float amount = 1.0f) const noexcept { return get().contrasting (amount); }
+    juce::uint32 getARGB() const noexcept { return get().getARGB(); }
+    juce::uint8 getAlpha() const noexcept { return get().getAlpha(); }
+    float getFloatAlpha() const noexcept { return get().getFloatAlpha(); }
+    float getPerceivedBrightness() const noexcept { return get().getPerceivedBrightness(); }
+    float getHue() const noexcept { return get().getHue(); }
+    float getSaturation() const noexcept { return get().getSaturation(); }
+    float getBrightness() const noexcept { return get().getBrightness(); }
+    bool isTransparent() const noexcept { return get().isTransparent(); }
+    bool isOpaque() const noexcept { return get().isOpaque(); }
+};
+
 // --- Options › Theme › "Soft look" (round 190qw, queue item 67; Discord 11-23: the flatter 0.1.29 look as a switch) -------
 // A LYNX option, off by default (the FL-like look stays the default): flat steps and plates instead of FL's keycaps and
 // gradients, track / pattern / channel / mixer colours muted towards the panels, slimmer Channel rack rows and plugin

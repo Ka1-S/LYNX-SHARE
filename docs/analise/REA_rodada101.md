@@ -1,6 +1,6 @@
 # Round 101 — Valhalla delay / modulation plugins, black-box, and LYNX's own equivalents
 
-Goal: measure from the outside how the official Valhalla DSP demos installed on this PC behave —
+Goal: measure, by hosting them and recording test signals, how the official Valhalla DSP demos installed on this PC behave —
 ValhallaDelay 3.0.5, ValhallaFreqEcho 1.2.0, ValhallaSpaceModulator 1.1.6, ValhallaUberMod 1.1.6 (VST3, 48 kHz) —
 and build LYNX's own delay / modulation effects "inspired by" them, registered as substitutes for projects that
 use them on a machine without the plugins. (The Valhalla reverbs are round 100.)

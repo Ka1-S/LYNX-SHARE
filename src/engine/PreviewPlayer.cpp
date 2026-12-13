@@ -150,6 +150,13 @@ void PreviewPlayer::renderBlock (juce::AudioBuffer<float>& buffer)
     const auto fileLast = (double) (current->frames() - 1);
     const auto last = endPosition > 0.0 && endPosition < fileLast ? endPosition : fileLast; // (round 190iz: a capped preview)
     const auto rate = current->sampleRate / deviceRate;
+    // issue #468 (round 190wm, audit): a sample or device rate that is not a usable number (a damaged header) plays
+    // nothing; the read below would step by NaN / inf frames
+    if (! (rate > 1.0e-3 && rate < 1.0e3))
+    {
+        playPosition.store (-1.0, std::memory_order_relaxed);
+        return;
+    }
     auto* outL = buffer.getWritePointer (0);
     auto* outR = buffer.getWritePointer (1);
     const auto level = gain * (browser ? volume.load (std::memory_order_relaxed) : editor ? editorVolume.load (std::memory_order_relaxed) : 1.0f);

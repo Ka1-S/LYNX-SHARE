@@ -110,6 +110,16 @@ inline Layout& current()
     return layout;
 }
 
+// Issue #476 (round 190wm, LYNX extra "playlist.ioOneClick", off): a plain click on the I/O column opens the insert's
+// routing in the Mixer, as before 0.1.35. Off: a plain click selects the track like the rest of the header and
+// Ctrl+click opens the routing (ui-options.txt "ioOneClick", message thread)
+inline bool& ioOneClick() noexcept
+{
+    static bool on = false;
+    return on;
+}
+inline bool ioOpensRouting (bool ctrl) noexcept { return ctrl || ioOneClick(); }
+
 // --- the room -----------------------------------------------------------------------------------------------------------
 constexpr int faderMax = 150;  // REAPER's TCP fader stops growing; a longer bar gains nothing (issue #300)
 constexpr int ioMin = 96;      // the I/O column's least width ("Out: Master" in the caption font, with its margins)

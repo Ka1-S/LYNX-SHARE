@@ -5,6 +5,7 @@
 // pages (docs/WORKFLOW_FL.md R5, R12, P18), clean-room.
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <cstdint>
 #include <optional>
@@ -246,9 +247,43 @@ struct TrackLayout
 
 // --- Playlist: make unique (P8; also Shift+V while cloning a clip) -----------------------------------
 
+// Issue #456 (round 190wm, LYNX extra "patterns.uniqueClonesChannels", off = FL's rule): each channel the pattern copy
+// `pattern` plays is cloned (core/RackOps cloneChannel: right below it, "<name> #2", its settings, mixer track and plugin
+// state) and the copy's notes and channel loops move to the clone, so the copy has its own volume, pan and settings. A
+// track clip's copy (core/TrackClips.h) keeps its track's channel. Returns how many channels were cloned.
+inline int cloneChannelsOf (Song& song, int pattern)
+{
+    if (pattern < 0 || pattern >= (int) song.patterns.size() || song.patterns[(std::size_t) pattern].trackClip)
+        return 0;
+    std::vector<int> used;
+    for (const auto& n : song.patterns[(std::size_t) pattern].notes)
+        if (n.channel >= 0 && n.channel < (int) song.channels.size() && std::find (used.begin(), used.end(), n.channel) == used.end())
+            used.push_back (n.channel);
+    std::sort (used.begin(), used.end(), std::greater<int>()); // (from the bottom: a clone shifts only the rows under it)
+    int cloned = 0;
+    for (const auto c : used)
+    {
+        const auto clone = cloneChannel (song, c); // (every pattern's notes below `c` move down one with their channels)
+        if (clone < 0)
+            continue;
+        ++cloned;
+        auto& p = song.patterns[(std::size_t) pattern];
+        auto notes = p.notes; // (copy on write: the undo history may share them)
+        for (auto& n : notes)
+            if (n.channel == c)
+                n.channel = clone;
+        p.notes = std::move (notes);
+        for (auto& loop : p.channelLoops)
+            if (loop.channel == c)
+                loop.channel = clone;
+    }
+    return cloned;
+}
+
 // The pattern / automation clips `clips` switch to their own copy of their pattern / automation (clips
 // sharing one source share one copy). The copy is named after the source with " #2" (" #3"... when taken).
-inline void makeClipsUnique (Song& song, const std::vector<int>& clips)
+// `cloneChannels` (issue #456, round 190wm, the LYNX extra; off = FL): the copies play clones of their channels too.
+inline void makeClipsUnique (Song& song, const std::vector<int>& clips, bool cloneChannels = false)
 {
     std::vector<std::pair<int, int>> patterns, automations; // source -> copy
 
@@ -310,6 +345,9 @@ inline void makeClipsUnique (Song& song, const std::vector<int>& clips)
         }
     }
 
+    if (cloneChannels)
+        for (const auto& [from, to] : patterns)
+            cloneChannelsOf (song, to);
     if (! patterns.empty())
         song.currentPattern = patterns.front().second;
 }

@@ -767,7 +767,7 @@ public:
     double fixedXMax = 0.0;  // > 0: the x range (maps: 1); else it follows the curve (envelopes)
     bool bipolar = false;    // a centre line
     int sustainPoint = -1, loopPoint = -1;
-    juce::Colour colour = theme::colour::accent;
+    theme::LiveColour colour = theme::colour::accent; // (issue #454, round 190wm: follows a live accent change)
     float marker = -1.0f;    // a vertical line (x), e.g. the last note
 
     void setCurve (const vfx::MapCurve& c)
@@ -799,7 +799,7 @@ public:
             const auto r = i == hover || i == dragging ? 5.5f : 4.0f;
             g.setColour (theme::colour::bg0);
             g.fillEllipse (juce::Rectangle<float> (r * 2.0f + 2.0f, r * 2.0f + 2.0f).withCentre (p));
-            g.setColour (i == sustainPoint ? theme::colour::warning : colour);
+            g.setColour (i == sustainPoint ? theme::colour::warning : colour.get());
             g.fillEllipse (juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (p));
         }
         if (sustainPoint >= 0 && sustainPoint < (int) curve.points.size())

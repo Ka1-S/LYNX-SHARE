@@ -4653,7 +4653,8 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
     // it); it carries silence, its routing stays. Every selected track with it; the Master and the Current track never
     if (const auto off = song.mixer[(std::size_t) t].deactivated;
         t > 0 && ! isCurrent && (layoutstyle::current() != layoutstyle::Style::pattern || trackstates::patternMenus() || off))
-        menu.addItem (off ? tr ("Reactivate") : (several ? tr ("Deactivate selected tracks") : tr ("Deactivate")), true, off, [this, targets, off] {
+        // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
+        menu.addItem (several ? tr ("Deactivate selected tracks") : tr ("Deactivate"), true, off, [this, targets, off] {
             engine.setDeactivated ({}, targets, ! off);
             repaint();
         });
@@ -8325,6 +8326,13 @@ void EffectsPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
     {
         // round 190oa (DF-86, capture 190oa A5: FL's wheel over a band changes its level, ≈ 0.8 dB a notch); Ctrl+wheel
         // keeps LYNX's width
+        // (issue #457, round 190wc: only while Settings › "Mouse wheel on knobs and faders" is Always, FL's way; with "Only
+        // with Ctrl held" Ctrl+wheel is the width, as in Always, and the plain wheel scrolls the panel)
+        if (! ui::wheelTurnsKnobs (e))
+        {
+            juce::Component::mouseWheelMove (e, wheel);
+            return;
+        }
         if (isEqPoint (eqControl) && ! flmods::ctrl (e.mods) && wheel.deltaY != 0.0f)
         {
             const auto band = (std::size_t) (eqPointBase - eqControl);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -51,5 +53,16 @@ std::optional<Info> info (juce::AudioPluginInstance& plugin);
 // effGetChunk / effSetChunk: `program` = the current program only, else the whole bank
 bool getChunk (juce::AudioPluginInstance& plugin, std::vector<std::uint8_t>& out, bool program);
 bool setChunk (juce::AudioPluginInstance& plugin, const std::vector<std::uint8_t>& data, bool program);
+// Issue #450 (round 190wc): a program change waits for the plugin's block and holds its processing lock (on). Off only for
+// --programrace190wc's A/B (the 0.1.34 way).
+std::atomic<bool>& lockedProgramChanges() noexcept;
+// (round 190wc, --programrace190wc only) Windows: a first-chance handler that notes where the run's first access violation
+// happened (module + offset, read / write, address, registers) and lets it go on to the crash guard; faultProbeText() =
+// that note, "none" when nothing faulted (other systems: "n/a")
+void installFaultProbe();
+// (round 190wc, --programrace190wc A/B only; 0 = LYNX's way) JUCE's VST2 host habits: 1 = effProcessEvents on every block
+// (0 events too), 2 = audioMasterGetCurrentProcessLevel answers 0 (unknown), 4 = the FP status cleared before each block
+std::atomic<int>& hostQuirks() noexcept;
+juce::String faultProbeText();
 } // namespace vst2
 } // namespace lynx

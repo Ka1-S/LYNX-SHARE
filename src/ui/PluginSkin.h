@@ -29,7 +29,9 @@ namespace lynx::skin
 // --- colours -------------------------------------------------------------------------------------
 namespace colour
 {
-inline const juce::Colour crimson { 0xffe5383b }; // = theme accent (EQ, filters, LYNX's own default)
+// = the theme's accent (EQ, filters, LYNX's own default). Issue #454 (round 190wm, the owner's decision): it FOLLOWS the
+// accent, also after a live change (a colour role, resolved where it is used); the other families keep their own hue
+inline const theme::LiveColour crimson { theme::colour::accent };
 inline const juce::Colour violet { 0xffa48bff };  // reverbs
 inline const juce::Colour azure { 0xff5aa2ff };   // delays / echoes
 inline const juce::Colour teal { 0xff3fd0c2 };    // modulation

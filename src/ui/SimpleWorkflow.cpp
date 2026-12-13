@@ -540,30 +540,17 @@ private:
 };
 
 // --- the workflow ------------------------------------------------------------------------------------------------------
-namespace
-{
-// "+ Add track" in the Playlist's title bar
-class AddTrackButton final : public juce::TextButton
-{
-public:
-    AddTrackButton() : juce::TextButton ("+ " + tr ("Add track"))
-    {
-        setComponentID ("simple.addTrack");
-        setTooltip (tr ("Add a track: voice, instrument, drums, sampler, guitar or bass, or import files"));
-    }
-};
-} // namespace
-
-// the Playlist title bar's tools: "+ Add track" and "Lyrics" side by side. Round 190iv: Finish and the save status moved to
-// the Simple top bar (design190ia SG-A: BandLab's "Last saved" and its Mastering / Publish at the top right; the main
-// window places SimpleWorkflow::finishComponent() there and draws the status as a pill)
+// the Playlist title bar's tools: Automation, Lyrics, Sections and Loops side by side. Round 190iv: Finish and the save status
+// moved to the Simple top bar (design190ia SG-A: BandLab's "Last saved" and its Mastering / Publish at the top right; the main
+// window places SimpleWorkflow::finishComponent() there and draws the status as a pill). Issue #455 (round 190wc): "+ Add
+// track" left the title bar: the Playlist's round + at the top of its track headers (where the other layouts have their +)
+// and the round + under the last track open the New-track chooser.
 class SimpleTitleTools final : public juce::Component
 {
 public:
-    SimpleTitleTools (juce::Component& a, juce::Component& c, juce::Component& d, juce::Component& e, juce::Component& f)
-        : add (a), lyrics (c), automation (d), loops (e), sections (f)
+    SimpleTitleTools (juce::Component& c, juce::Component& d, juce::Component& e, juce::Component& f)
+        : lyrics (c), automation (d), loops (e), sections (f)
     {
-        addAndMakeVisible (add);
         addAndMakeVisible (automation);
         addAndMakeVisible (lyrics);
         addAndMakeVisible (sections);
@@ -571,13 +558,11 @@ public:
     }
     static constexpr int automationWidth = 96, sectionsWidth = 86;
     // (round 190jr: + Automation; round 190lx: + Loops; round 190ol: + Sections)
-    static constexpr int width = 110 + 6 + automationWidth + 6 + 80 + 6 + sectionsWidth + 6 + 80 + 10;
+    static constexpr int width = automationWidth + 6 + 80 + 6 + sectionsWidth + 6 + 80 + 10;
     void resized() override
     {
         auto r = getLocalBounds();
-        add.setBounds (r.removeFromLeft (110));
-        r.removeFromLeft (6);
-        automation.setBounds (r.removeFromLeft (automationWidth)); // (BandLab: the automation switch beside Add Track)
+        automation.setBounds (r.removeFromLeft (automationWidth));
         r.removeFromLeft (6);
         lyrics.setBounds (r.removeFromLeft (80));
         r.removeFromLeft (6);
@@ -587,7 +572,6 @@ public:
     }
 
 private:
-    juce::Component& add;
     juce::Component& lyrics;
     juce::Component& automation;
     juce::Component& loops;
@@ -598,9 +582,6 @@ SimpleWorkflow::SimpleWorkflow (AudioEngine& e, Host h) : engine (e), host (std:
 {
     instances.fetch_add (1, std::memory_order_relaxed);
     alive.fetch_add (1, std::memory_order_relaxed);
-    auto button = std::make_unique<AddTrackButton>();
-    button->onClick = [this] { showChooser(); };
-    addButton = std::move (button);
     auto finish = std::make_unique<juce::TextButton> (tr ("Finish"));
     finish->setComponentID ("simple.finish");
     finish->setTooltip (tr ("Master looks: give the whole song a finished sound"));
@@ -654,7 +635,7 @@ SimpleWorkflow::SimpleWorkflow (AudioEngine& e, Host h) : engine (e), host (std:
             host.toggleSections();
     };
     sectionsButton = std::move (sectionsTool);
-    titleTools = std::make_unique<SimpleTitleTools> (*addButton, *lyricsButton, *automationButton, *loopsButton, *sectionsButton);
+    titleTools = std::make_unique<SimpleTitleTools> (*lyricsButton, *automationButton, *loopsButton, *sectionsButton);
 
     // round 190dv: the Welcome screen and the first-song tour
     FirstSongTour::Host t;

@@ -98,6 +98,9 @@ struct RackState
     // ready): its audio clips that are in progress start again there, mid-way, when this snapshot first plays (the old
     // instrument's voices go with it). Empty = none.
     std::vector<std::uint8_t> restretched;
+    // Issue #446 (round 190wc): the Playlist's mutes in this snapshot (core/Scheduler.h playlistMuteSignature). A renderer
+    // that played a snapshot with other mutes follows the change at once (followPlaylistMutes).
+    std::uint64_t playlistMutes = 0;
 
     // Automation, preprocessed so the audio thread only does table lookups.
     // Indices into song.automations, or -1 = no automation.
@@ -1205,6 +1208,8 @@ private:
     // events: a chunk already ends at each of those). Checked every timedStep samples of the export grid (a ramp moves
     // in steps that size instead of the chunk's 128), and a jump (Hold, Stairs, a step drawn) at its own sample.
     void queueTimedPluginParams (const RackState& state, double startTick, int numSamples, bool continuing) noexcept;
+    // issue #446 (round 190wc): followPlaylistMutes for this renderer's channels, into `events`
+    void followMutesNow (const RackState& state, double startTick, double tps, bool wrap, const TrackMask* skipTracks) noexcept;
     static constexpr int timedStep = 16;
     std::int64_t timedGridPos = -1;                                  // the chunk's place on the export grid (-1: no grid)
     std::array<float, RackState::maxAutomations> timedLast {};       // the last value sent per automation slot
@@ -1238,6 +1243,8 @@ private:
     double expectedTick = -1.0; // where the next block should start, to detect jumps
     bool resumeAudio = false;
     bool resumeRestretched = false; // (round 190un: a new snapshot's restretched channels' clips start again mid-way)
+    bool followMutes = false;           // (issue #446, round 190wc: the Playlist's mutes changed while playing)
+    std::uint64_t playedMutes = 0;      // (the mutes of the snapshot played last)
     bool chaseNotes = false; // this block starts playback: notes crossing the position play (setTransportOptions)
     bool playTruncatedOnTransport = true, resetPluginsOnTransport = false;
     unsigned userJumpSerial = 0, seenUserJumpSerial = 0;

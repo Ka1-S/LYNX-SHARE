@@ -657,7 +657,8 @@ private:
             }
             menu.addSeparator();
         }
-        menu.addItem (isFavouriteEntry (index) ? tr ("Remove from favourites") : tr ("Add to favourites"), [safe, row] {
+        // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
+        menu.addItem (tr ("Favourite"), true, isFavouriteEntry (index), [safe, row] {
             if (safe != nullptr)
                 safe->toggleFavourite (row);
         });

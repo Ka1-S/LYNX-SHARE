@@ -74,6 +74,8 @@ int channelFrameHeaderHeight() noexcept;
 // Round 190in (design190ia FW-7): FL's ON / PAN / VOL / PITCH / RANGE / TRACK strip of channel `channel` (the right part
 // of the channel window's header), for a hosted instrument's wrapper header; `channelHeaderControlsWidth` wide.
 std::unique_ptr<juce::Component> makeChannelHeaderControls (AudioEngine& engine, int channel);
+// Issue #466 (round 190wm, checks): the TRACK box's text and its hint bar value in that strip ({} when not found)
+std::pair<juce::String, juce::String> channelTrackBoxForCheck (juce::Component& headerControls);
 // Round 190in (shots): the channel window as it shows docked (LYNX's title bar with FL's ▸, the two-tone title and the
 // presets), off the desktop, on tab `tab` (< 0 = Misc); and FL's ▸ wrapper menu of the channel window inside `root`.
 std::unique_ptr<juce::Component> makeChannelWindowForShot (AudioEngine& engine, int channel, int tab);

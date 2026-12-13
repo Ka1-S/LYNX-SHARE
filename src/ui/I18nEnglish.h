@@ -291,5 +291,7 @@ inline constexpr const char* englishDisplay =
     "\042It stopped while the audio device {0} was opening, so LYNX SHARE started with the default device this time. Choose {0} again in Options > Audio settings when its driver works (after an update or a restart, for example).\042 = \042It stopped while the audio device {0} was opening, so LYNX SHARE started with the default device this time. Choose {0} again in Options \342\200\272 Audio settings when its driver works (after an update or a restart, for example).\042\n"
     "\042Logic, Cubase, Reaper, Pro Tools or Studio One\042 = \042Logic, Cubase, REAPER, Pro Tools or Studio One\042\n"
     "\042Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack\042 = \042Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel rack\042\n"
+    "// issue #462 (round 190wm): the About text is the repository's description; \042workflow\042 names the layouts in English\n"
+    "\042LYNX SHARE: a lightweight open-source DAW in C++20/JUCE with the FL Studio workflow: Channel rack, Piano roll, Playlist, Mixer and .flp import.\042 = \042LYNX SHARE: a lightweight open-source DAW in C++20/JUCE with FL Studio's way of working: Channel rack, Piano roll, Playlist, Mixer and .flp import.\042\n"
     "";
 } // namespace lynx::i18n::data

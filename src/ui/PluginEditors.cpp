@@ -764,7 +764,7 @@ public:
         const PaintCount counted (kind == EffectKind::grossBeat, g);
         using namespace theme;
         const skin::StyleScope styleScope (editorStyle(), artNow());
-        accent = editorStyle() == skin::Style::themed ? skin::artAccent (artNow()) : familyAccent;
+        accent = editorStyle() == skin::Style::themed ? skin::artAccent (artNow()) : familyAccent.get();
         skin::canvas (g, getLocalBounds().toFloat(), accent);
         const auto* fx = current();
 
@@ -6034,6 +6034,8 @@ private:
         const auto& item = activeLayout().items[(std::size_t) index];
         if (kind == EffectKind::grossBeat && isGbItem (item, "gbjog")) // round 190oa (DP-8): the scratch dial
         {
+            if (! ui::wheelTurnsKnobs (e)) // (issue #457, round 190wc: Settings › "Mouse wheel on knobs and faders")
+                return juce::Component::mouseWheelMove (e, wheel);
             gbScratchWheel (wheel);
             return;
         }
@@ -6060,6 +6062,8 @@ private:
                 b = eqSelected;
             if (b < 0)
                 return;
+            if (! ui::wheelTurnsKnobs (e)) // (issue #457, round 190wc: the band's width is a knob too)
+                return juce::Component::mouseWheelMove (e, wheel);
             eqSelected = b;
             const auto q = fx->params[(std::size_t) peq::param (b, 3)];
             // wheel up = narrower; FL's width grows the other way
@@ -6734,7 +6738,7 @@ private:
     int hoverItem = -1, hoverHeader = 0, dragItem = -1;
     float modDepthAnchor = 0.0f; // (round 190ox: an armed modulator's depth drag)
     juce::Colour accent { skin::colour::crimson }; // the plugin family's accent (ui/PluginSkin.h); the art's when Themed
-    juce::Colour familyAccent { skin::colour::crimson };
+    theme::LiveColour familyAccent { skin::colour::crimson }; // (issue #454, round 190wm: crimson follows a live accent change)
     std::unique_ptr<skin::ArtLayer> artLayer; // round 170j: the art's moving part
     skin::Animator anim;                            // hover fades (runs only while something moves)
     int quietFrames = 1000; // frames since the live meters last moved (the displays start at rest)

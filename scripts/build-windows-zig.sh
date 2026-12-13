@@ -535,7 +535,7 @@ gc_link() {
     # ThinLTO: one backend job per build job (lld's default is the physical cores: 2 on a 4-thread CI runner), and a cache
     # so a relink after a small change recompiles only the modules that changed
     [[ ${#WIN_LTO[@]} -gt 0 ]] && args+=("-OPT:lldltojobs=$JOBS" "-lldltocache:$OUT/ltocache")
-    "$ZIG" lld-link "${args[@]}" -OPT:REF -OPT:SAFEICF
+    "$ZIG" lld-link "${args[@]}" -OPT:REF -OPT:SAFEICF -HIGHENTROPYVA:NO
 }
 if [[ "$LYNX_WIN_GC" == 1 ]]; then
     gc_link || { echo "warning: the -OPT:REF link did not run; plain link" >&2; plain_link; }
@@ -543,6 +543,10 @@ else
     plain_link
 fi
 echo "link: $(( $(date +%s) - link_start )) s"
+# issue #450 (round 190wm): no high-entropy VA, as FL64.exe, so a legacy 64-bit VST2 that keeps a heap pointer in 32 bits
+# (Synth1) works as it does in FL Studio. ASLR and DEP stay on; the script checks them and fails the build otherwise.
+# (Both links: the plain zig link has no flag for it.) --selftest checks the running exe too (src/Round190wmCheck.inc).
+python3 -I scripts/pe_no_heva.py "$OUT/LYNX.exe" || exit 1
 
 ls -la "$OUT/LYNX.exe"
 

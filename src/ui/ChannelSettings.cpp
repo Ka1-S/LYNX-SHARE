@@ -1199,7 +1199,7 @@ public:
         if (layout != nullptr)
         {
             accent = flKeys ? skin::colour::azure : boobass || transistorBass ? skin::colour::ember : harmor || sytrus ? skin::colour::violet
-                                                                                                                                           : skin::colour::crimson;
+                                                                                                                                           : skin::colour::crimson.get();
             // round 126: the page's own style (FL Keys hardware, BooBass vivid, the synths neon); round 170j: a plugin
             // with its own art (Sakura, Toxic Biohazard, Sytrus, 3x Osc) is Themed
             pageStyle = flKeys ? skin::Style::hardware : boobass || transistorBass ? skin::Style::vivid : skin::Style::neon;
@@ -1656,7 +1656,7 @@ public:
 
     // round 170j: the page draws its own art right now (Settings may force another style)
     bool themedNow() const { return pageArt != skin::Art::none && skin::resolve (pageStyle, pageArt) == skin::Style::themed; }
-    juce::Colour pageAccent() const { return themedNow() ? skin::artAccent (pageArt) : accent; }
+    juce::Colour pageAccent() const { return themedNow() ? skin::artAccent (pageArt) : accent.get(); }
     // the panel's own tint (canvas, sections): the page's accent, or for LYNX's drums a neutral grey, so the red is the
     // accent of the values only (round 190sy)
     juce::Colour panelAccent() const { return lynxDrum ? juce::Colour (0xff5b606b) : pageAccent(); }
@@ -2106,7 +2106,7 @@ public:
                 const auto level = (std::size_t) (drumSynthPatchParams * slot) < def.modelParams.size() ? def.modelParams[(std::size_t) (drumSynthPatchParams * slot)] : 0.0f;
                 static constexpr bool blackKey[12] = { false, true, false, true, false, false, true, false, true, false, true, false };
                 const auto black = blackKey[key % 12];
-                g.setColour (key == drumPart ? accent : level > 0.0f ? accent.withAlpha (0.35f) : black ? colour::bg1 : colour::bg4);
+                g.setColour (key == drumPart ? accent.get() : level > 0.0f ? accent.withAlpha (0.35f) : black ? colour::bg1 : colour::bg4);
                 g.fillRect (cell);
                 if (key % 12 == 0)
                 {
@@ -2765,7 +2765,7 @@ private:
             p.lineTo (xOf (t0 + a), r.getY());
             p.lineTo (xOf (t0 + a + h), r.getY());
             p.lineTo (xOf (t0 + 2.0f * a + h), r.getBottom());
-            g.setColour ((grain == 0 ? accent : colour::textSecondary).withAlpha (0.8f));
+            g.setColour ((grain == 0 ? accent.get() : colour::textSecondary).withAlpha (0.8f));
             g.strokePath (p, juce::PathStrokeType (1.5f));
         }
     }
@@ -2818,7 +2818,7 @@ private:
             const auto users = which == "tbrowpatchshared" ? bank->patchUsers[(std::size_t) bank->patch] : bank->sequenceUsers[(std::size_t) bank->sequence];
             const auto lit = users > 1;
             const auto bar = r.reduced (2.0f * f, 3.0f * f);
-            g.setColour (lit ? accent : colour::bg4);
+            g.setColour (lit ? accent.get() : colour::bg4);
             g.fillRoundedRectangle (bar, radius::sm * f);
         }
         else if (which == "tbrowreadwrite")
@@ -3152,7 +3152,7 @@ private:
 
     AudioEngine& engine;
     ChannelRef ref;
-    juce::Colour accent { skin::colour::crimson }; // the plugin page's accent (ui/PluginSkin.h)
+    theme::LiveColour accent { skin::colour::crimson }; // the plugin page's accent (ui/PluginSkin.h; issue #454: follows a live accent)
     skin::Style pageStyle = skin::Style::glow;     // the plugin page's automatic style (round 126)
     skin::Art pageArt = skin::Art::none;           // its own art (round 170j: Themed)
     std::unique_ptr<skin::ArtLayer> artLayer;      // the art's moving part (petals, a glowing trefoil...)
@@ -5494,6 +5494,12 @@ public:
     // FL's number wheel (round 168s, issue #32): the value in a box over the caption instead of a knob; the whole
     // control is the hit area, a notch / 7.5 px of drag = one step (ui::digitWheel). Double-click: `doubleClicked`.
     bool digitBox = false;
+    // issue #466 (round 190wm): the box's own text when it differs from the hint's value (TRACK: the number only, as in FL;
+    // the hint bar keeps "N · insert name"). Empty: the spec's text
+    std::function<juce::String (double)> boxText;
+    juce::String digitText (const ui::ValueSpec& spec) const { return boxText ? boxText (getter()) : spec.text (getter()); }
+    juce::String boxTextForCheck() const { return digitBox ? digitText (specOf()) : juce::String(); } // (issue #466, checks)
+    juce::String hintValueForCheck() const { return specOf().text (getter()); }
     std::function<void()> doubleClicked;
     std::function<void (juce::PopupMenu&)> extraMenuItems;
     // Round 190in (design190ia FW-3 / FW-4): FL's header look — a 30 px knob with no value line (the value shows in the
@@ -5521,9 +5527,11 @@ public:
             const auto badge = badgeArea();
             juce::Path p;
             p.addRoundedRectangle (badge.getX(), badge.getY(), badge.getWidth(), badge.getHeight(), 4.0f, 4.0f, ! joinLeft, true, ! joinLeft, true);
-            g.setColour (hot ? juce::Colour (0xff6e252b) : colour::accentMuted);
+            // (issue #454, round 190wm, audit 190wd C3: the hover fill and the edge were fixed reds next to the accent; now
+            // mixes of the accent tokens, the same shades with the red accent)
+            g.setColour (hot ? colour::accentMuted.interpolatedWith (colour::accent, 0.12f) : colour::accentMuted);
             g.fillPath (p);
-            g.setColour (drag.isActive() ? colour::accent : juce::Colour (0xff8a2d33));
+            g.setColour (drag.isActive() ? colour::accent : colour::accentMuted.interpolatedWith (colour::accent, 0.33f));
             g.strokePath (p, juce::PathStrokeType (1.0f));
             // FL's ‹ › marks at the badge's right edge (the wheel)
             g.setColour (colour::textSecondary.withAlpha (0.8f));
@@ -5538,7 +5546,7 @@ public:
             }
             g.setColour (colour::textPrimary);
             g.setFont (font (18.0f, true));
-            g.drawFittedText (spec.text (getter()), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
+            g.drawFittedText (digitText (spec), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
             if (joinLeft)
                 caption = caption.withX (badge.getX()).withWidth (badge.getWidth());
         }
@@ -5572,7 +5580,7 @@ public:
             const auto box = area.withSizeKeepingCentre (juce::jmin (area.getWidth() - 2.0f, 48.0f), juce::jmin (22.0f, area.getHeight() - 4.0f));
             g.setColour (theme::drawDigitDisplay (g, box, isMouseOverOrDragging() || drag.isActive(), false, true));
             g.setFont (theme::font (13.0f, true));
-            g.drawFittedText (spec.text (getter()), box.withTrimmedRight (theme::digitMarksWidth).reduced (3.0f, 0.0f).toNearestInt(),
+            g.drawFittedText (digitText (spec), box.withTrimmedRight (theme::digitMarksWidth).reduced (3.0f, 0.0f).toNearestInt(),
                               juce::Justification::centredRight, 1, 1.0f);
             g.setColour (theme::colour::textSecondary);
             drawCaption (g, caption);
@@ -6966,6 +6974,12 @@ public:
         {
             auto& track = *header.back();
             track.digitBox = true;
+            // issue #466 (round 190wm): the box shows the number only, as FL's TRACK box (round 190rs G-04 meant the
+            // insert's name for the hint bar, where it stays)
+            track.boxText = [this] (double v) {
+                const auto t = juce::roundToInt (v);
+                return t == 0 ? tr ("Master") : juce::String (t);
+            };
             track.doubleClicked = [this] {
                 if (channel < (int) engine.getSong().channels.size() && openMixerInsertHandler())
                     openMixerInsertHandler() (engine.getSong().channels[(std::size_t) channel].mixerTrack);
@@ -8349,6 +8363,15 @@ std::unique_ptr<juce::Component> makeChannelHeaderControls (AudioEngine& engine,
     if (channel < 0 || channel >= (int) engine.getSong().channels.size())
         return nullptr;
     return std::make_unique<ChannelHeaderControls> (engine, channel);
+}
+
+// Issue #466 (round 190wm, checks): the TRACK box's text and its hint value in a header strip made above
+std::pair<juce::String, juce::String> channelTrackBoxForCheck (juce::Component& headerControls)
+{
+    for (auto* c : headerControls.getChildren())
+        if (auto* k = dynamic_cast<FrameKnob*> (c); k != nullptr && k->boxTextForCheck().isNotEmpty() && k->doubleClicked)
+            return { k->boxTextForCheck(), k->hintValueForCheck() };
+    return {};
 }
 
 int channelHeaderControlsWidth() noexcept

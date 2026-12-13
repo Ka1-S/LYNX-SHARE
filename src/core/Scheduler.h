@@ -340,6 +340,17 @@ bool resumeAudioClipAt (const Song& song, const Clip& clip, std::size_t key, dou
 void scheduleSongAround (const Song& song, const TrackMask& taken, const TrackMask& givenBack, double startTick, int numSamples,
                          double ticksPerSampleValue, EventBuffer& out, bool resume, const ScheduleIndex* index, bool wrap,
                          bool chase, bool fill = false) noexcept;
+// Issue #446 (round 190wc): the Playlist's mutes changed while playing (a track muted, un-muted or soloed, a clip muted with
+// the Mute tool). Each audio clip in progress at startTick that the song no longer plays gets its "off" on the block's
+// first sample, and each one it plays again that does not sound starts there, in the middle, as a start of playback
+// would start it. `sounding (context, channel, key)`: 1 its voice sounds, 0 it does not, -1 the channel is not this
+// renderer's (left alone). Notes of pattern clips end where they were going to (core/Scheduler.h ScheduledNotes, FL).
+// Returns how many events it added (unsorted).
+int followPlaylistMutes (const Song& song, double startTick, double ticksPerSampleValue, EventBuffer& out, const ScheduleIndex* index, bool wrap,
+                         int (*sounding) (void* context, int channel, int key), void* context, const TrackMask* skipTracks = nullptr) noexcept;
+// What the Playlist's mutes are now (track mutes, clip mutes, a comping audition): two songs that play the same clips have
+// the same value. RackState::build keeps it; the renderer compares it with the snapshot it played before.
+std::uint64_t playlistMuteSignature (const Song& song) noexcept;
 
 // One clip played once where it is (no song loop), its events in the block (not sorted): Performance mode's passes.
 // Round 190pm: `pass` = the clip's loops played before this one (a launched clip's), for its notes' Conditions; `fill` = Fill on.

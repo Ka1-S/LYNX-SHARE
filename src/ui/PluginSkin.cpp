@@ -476,7 +476,7 @@ void headerBar (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour accent
         wash.addColour (0.4, accent.withAlpha (0.10f));
         g.setGradientFill (wash);
         g.fillRect (a);
-        juce::ColourGradient brand (colour::crimson.withAlpha (0.10f), a.getRight(), a.getCentreY(), colour::crimson.withAlpha (0.0f), a.getRight() - 300.0f, a.getCentreY(), true);
+        juce::ColourGradient brand (juce::Colour (colour::crimson).withAlpha (0.10f), a.getRight(), a.getCentreY(), juce::Colour (colour::crimson).withAlpha (0.0f), a.getRight() - 300.0f, a.getCentreY(), true);
         g.setGradientFill (brand);
         g.fillRect (a);
     }

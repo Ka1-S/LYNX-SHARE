@@ -4369,7 +4369,8 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         else
             targets.push_back (channel);
         const auto off = c.deactivated;
-        menu.addItem (off ? tr ("Reactivate") : (targets.size() > 1 ? tr ("Deactivate selected channels") : tr ("Deactivate")), true, off,
+        // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
+        menu.addItem (targets.size() > 1 ? tr ("Deactivate selected channels") : tr ("Deactivate"), true, off,
                       [this, targets, off] {
                           engine.setDeactivated (targets, {}, ! off);
                           repaint();

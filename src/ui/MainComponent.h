@@ -414,6 +414,7 @@ public:
     // the Multilink button's right-click menu (round 190ey: shown by it, and the shot route's)
     juce::PopupMenu getMultilinkMenuForSnapshot();
     PlaylistComponent& getPlaylistForSnapshot() { return playlist; }
+    void outputGuardTrippedForCheck() { outputGuardTripped(); } // (issue #468, round 190wm: the notice, for checks and shots)
     // round 190sq (issue #251 follow-up): Save / Save as with the dialog's answer given (no dialog), the dialog's title,
     // and the project file now
     void saveForCheck (bool askForFile, const juce::File& answer = {}) { saveChoiceForCheck = answer; save (askForFile); }
@@ -506,6 +507,8 @@ private:
     void showStopMenu(); // right-click on Stop: "remember seek time", panic // the Stop button
     double playStartTicks = 0.0;
     int markerStopsSeen = 0, markerMetronomeSeen = 0; // (issue #304, round 190sv: the command markers' events handled)
+    std::uint32_t outputGuardSeen = 0; // (issue #468, round 190wm: the output guard's mutes handled)
+    void outputGuardTripped(); // (issue #468: reset the effects, tell the user)
     // FL's seek mark (issue #169, transportedit::stopReturnTarget): where Stop / Space go back to, its mode, the ruler
     // clicks already taken in (EditorGlobals::seekMarkSerial), and whether the transport is paused (Ctrl+Space)
     double returnTicks = -1.0;
@@ -1197,6 +1200,8 @@ public:
     toolbar::WorkTimePanel& workTimeForSnapshot() noexcept { return workTimePanel; }
     juce::PopupMenu pinnedActionsMenuForSnapshot() { return pinnedActionsMenu(); }
     void refreshPinStatesForSnapshot() { refreshPinStates(); }
+    int lastPinMenu190wc = -1;    // (issue #459, round 190wc: the pin whose own menu opened last; the checks)
+    int pinsRun190wc = 0;         // (issue #459: pins run so far; the checks)
     void migratePinsForSnapshot() { migratePins(); }
     void showCustomizeForSnapshot (int tab) { showCustomize (tab); }
     juce::PopupMenu presetsMenuForSnapshot() { juce::PopupMenu m; addPresetItems (m); return m; }

@@ -16,6 +16,9 @@
 
 namespace flp
 {
+// FL's UTF-16LE text as UTF-8, up to its NUL; a surrogate without its pair is U+FFFD (round 190wc, audit B4-1)
+std::string textFromUtf16 (std::span<const std::uint8_t> bytes);
+
 struct Error : std::runtime_error
 {
     using std::runtime_error::runtime_error;

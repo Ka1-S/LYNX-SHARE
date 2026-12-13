@@ -85,6 +85,7 @@
 #include "core/GrossBeat.h"
 #include "core/ProjectSafety.h"
 #include "core/SoftClip.h"
+#include "core/OutputGuard.h" // issue #468 (round 190wm)
 #include "core/Scheduler.h"
 #include "core/StretchDefer.h"
 #include "core/TrackStates.h"
@@ -9103,6 +9104,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             }
         }
 
+        // issue #468 (round 190wm, LYNX extra on by default): the output guard mutes a signal that turned invalid or runs
+        // away, before the protection below would turn it into full-scale noise (core/OutputGuard.h; reads only otherwise)
+        outputGuard.process (outputs.data(), numOutputChannels, n, transport.sampleRate.load (std::memory_order_relaxed));
         for (int ch = 0; ch < numOutputChannels; ++ch)
             if (outputs[(std::size_t) ch] != nullptr)
                 clipOvers (outputs[(std::size_t) ch], n);

@@ -177,10 +177,27 @@ class AddTrackButton : public juce::Component, public juce::SettableTooltipClien
 {
 public:
     std::function<void()> onMenu, onAddAudioTrack, onMorePlugins;
+    // issue #455 (round 190wc): the Simple layout's add button in the same place, round as the + under its tracks; every
+    // click opens the New-track chooser (onSimple)
+    std::function<void()> onSimple;
+    bool simple = false;
     void paint (juce::Graphics& g) override
     {
         using namespace theme;
         const auto over = isMouseOverOrDragging();
+        if (simple)
+        {
+            const auto side = (float) juce::jmin (getWidth(), getHeight()) - 1.0f;
+            const auto circle = getLocalBounds().toFloat().withSizeKeepingCentre (side, side);
+            g.setColour (over ? colour::bg5 : colour::bg4);
+            g.fillEllipse (circle);
+            g.setColour (over ? colour::textPrimary : colour::textSecondary);
+            const auto arm = side * 0.24f, stroke = ui::simplelook::px (1.75f, 2.0f);
+            const auto c = circle.getCentre();
+            g.fillRoundedRectangle (juce::Rectangle<float> (2.0f * arm, stroke).withCentre (c), stroke * 0.5f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (stroke, 2.0f * arm).withCentre (c), stroke * 0.5f);
+            return;
+        }
         const auto r = getLocalBounds().toFloat().reduced (0.5f);
         fillRoundRect (g, r, radius::sm, over ? colour::bg4 : colour::bg3);
         g.setColour (over ? colour::accent : colour::textSecondary);
@@ -194,6 +211,12 @@ public:
     {
         if (! getLocalBounds().contains (e.getPosition()))
             return;
+        if (simple)
+        {
+            if (onSimple)
+                onSimple();
+            return;
+        }
         if (e.mods.isMiddleButtonDown())
         {
             if (onMorePlugins)
@@ -1407,6 +1430,10 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
         };
         button->onAddAudioTrack = [this] { addAudioTrackNow(); };
         button->onMorePlugins = [this] { morePluginsForTrack (-1); };
+        button->onSimple = [this] { // (issue #455, round 190wc)
+            if (onSimpleAddTrack)
+                onSimpleAddTrack();
+        };
         addTrackButton = std::move (button);
         addAndMakeVisible (*addTrackButton);
     }
@@ -2295,8 +2322,20 @@ void PlaylistComponent::resized()
     // FL's "+" (21 x 18 at 7 px from the left of the header panel), on the ruler's row; FL's headers only
     if (addTrackButton != nullptr)
     {
-        addTrackButton->setBounds (7, rulerTop + (timelineHeight - 18) / 2, 21, 18);
-        addTrackButton->setVisible (! simpleHeaders);
+        // issue #455 (round 190wc): the Simple layout has it too, in the same place (it replaces the title bar's "+ Add track";
+        // the round + under the last track stays), round as that one and opening the same New-track chooser
+        auto* button = static_cast<AddTrackButton*> (addTrackButton.get());
+        if (button->simple != simpleHeaders)
+        {
+            button->simple = simpleHeaders;
+            button->setComponentID (simpleHeaders ? "simple.addTrack" : juce::String());
+            button->setTooltip (simpleHeaders ? tr ("Add a track: voice, instrument, drums, sampler, guitar or bass, or import files")
+                                              : tr ("Add instrument track / Add audio track"));
+            button->repaint();
+        }
+        const auto side = simpleHeaders ? juce::jmin (24, timelineHeight - 2) : 18;
+        addTrackButton->setBounds (7, rulerTop + (timelineHeight - side) / 2, simpleHeaders ? side : 21, side);
+        addTrackButton->setVisible (true);
     }
     const auto blocks = blocksSectionHeight();
     blocksShown = blocks > 0;
@@ -3734,6 +3773,8 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 }
                 else if (! fl)
                 {
+                    if (simpleHeaders) // (issue #470, round 190wm: where a double-click renames; the text's width is measured there)
+                        simpleNameBoxes[t] = { textLeft, y, juce::jmax (8, (int) textRight - textLeft - 2), nameHeight };
                     g.setColour (muted ? colour::textDisabled : (custom ? colour::textPrimary : colour::textSecondary));
                     g.setFont (font (simpleHeaders ? type::body : type::small, groupHead || (simpleHeaders && custom)));
                     textcache::drawFittedText (g, custom ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str())
@@ -6875,7 +6916,9 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     dragCopies = false;
     hover = {};
     gliding = false;
-    pointerPress = placedByDoubleClick = false; // (round 190jq)
+    pointerPress = placedByDoubleClick = bandDoubleClick = false; // (round 190jq; issue #469, round 190wm)
+    const auto bandOfFirstPress = bandPressed; // (issue #469: the band the first press of a double click was on)
+    bandPressed = -1;
     // round 190qe: a zoom glide lands; the press is kept in the song (a selection box's corner while the view runs);
     // the selection before the press is what "Restore selection" brings back if this click replaces it
     settleViewGlide();
@@ -6965,6 +7008,8 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         const auto onRow = e.y - trackToY (track) < heightOf (track) && ! noteedit::isFoldedAway (engine.getSong(), track);
         if (onRow && zone == trackhdr::HeaderZone::lockStrip && e.mods.isLeftButtonDown() && ! trackArrow (track).contains (e.getPosition()))
         {
+            // issue #469 (round 190wm): the resize band's left end is the lock strip; its double click renames nothing either
+            bandDoubleClick = e.getNumberOfClicks() > 1 && dividerAt (e.getPosition()) >= 0;
             bandToggleLock (track);
             return;
         }
@@ -7010,8 +7055,17 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     // the resize band at the bottom of a header (FL AUTracksPanelMouseDown, round 190ft): drag resizes the track (and
     // every selected track when it is one of them; LYNX's Shift: every track); Alt+click or a middle click = 100 %
     // and unlocked; a double click or a click on a locked row flips "Lock to this size"
-    if (const auto divider = dividerAt (e.getPosition()); divider >= 0 && (e.mods.isLeftButtonDown() || e.mods.isMiddleButtonDown()))
+    // issue #469 (round 190wm): a double click that began on a band stays on that band, even when its first press moved
+    // the rows (a new height, a lock) and the second one now lands on a header
+    auto divider = dividerAt (e.getPosition());
+    if (divider < 0 && e.getNumberOfClicks() > 1 && e.mods.isLeftButtonDown())
+        divider = bandOfFirstPress;
+    if (divider >= 0 && (e.mods.isLeftButtonDown() || e.mods.isMiddleButtonDown()))
     {
+        // issue #469 (round 190wm): the double click's second press is the whole gesture. The rows may move under the
+        // pointer (a new height, a lock), so mouseDoubleClick must not hit-test again: the header now under it was renamed
+        bandDoubleClick = e.getNumberOfClicks() > 1;
+        bandPressed = divider;
         const auto press = e.mods.isMiddleButtonDown() ? trackhdr::BandPress::reset
                          : trackhdr::bandPress (pltracks::isSizeLocked (engine.getSong(), divider), e.getNumberOfClicks() > 1, e.mods.isAltDown());
         if (press == trackhdr::BandPress::toggleLock)
@@ -7187,7 +7241,10 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
                 });
                 return;
             }
-            if (const auto io = trackIo (track); io.contains (p) && ! trackPan (track).expanded (2).contains (p)) // round 190ss (#300)
+            // round 190ss (#300); issue #476 (round 190wm): Ctrl+click opens the routing, a plain click selects the track
+            // below (the LYNX extra "playlist.ioOneClick" brings back the one-click way)
+            if (const auto io = trackIo (track); io.contains (p) && ! trackPan (track).expanded (2).contains (p)
+                && trackheader::ioOpensRouting (flmods::ctrl (e.mods)))
             {
                 if (onShowInsertRouting)
                     onShowInsertRouting (insert);
@@ -7902,7 +7959,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
             }
 
             if (unique)
-                polish::makeClipsUnique (s, added);
+                polish::makeClipsUnique (s, added, patternclone::uniqueClonesChannels()); // (issue #456, round 190wm)
             else if (! linked)
                 trackclips::makeCopiesUnique (s, added);
         });
@@ -10731,7 +10788,8 @@ void PlaylistComponent::paintSimpleHeaderControls (juce::Graphics& g, int t, juc
 
     // "+FX", with the insert's effect count; with a chain preset BandLab's pill: "Fx <preset>" in the track's colour
     // (round 190ld, DS-13: bandlab190p 11-sounds-free-loops.png, the Drum Machine track's purple "Fx Bass Boost")
-    if (const auto fx = trackFx (t).toFloat(); ! fx.isEmpty() && ! m->chainPreset.empty())
+    // (issue #467, round 190wm: the LYNX extra "simple.fxCount" keeps the "FX n" button; the hint bar still names the preset)
+    if (const auto fx = trackFx (t).toFloat(); ! fx.isEmpty() && ! m->chainPreset.empty() && ! simpletracks::fxShowsCount)
     {
         const auto fill = trackColour != 0 ? juce::Colour (trackColour) : colour::accent;
         g.setColour (hovered && hover.fx ? fill.brighter (0.15f) : fill);
@@ -11078,7 +11136,7 @@ int PlaylistComponent::simpleFxWidth (int track) const
 {
     const auto z = simpleSizes();
     const auto preset = simpleFxPreset (track);
-    if (preset.isEmpty())
+    if (preset.isEmpty() || simpletracks::fxShowsCount) // (issue #467, round 190wm: the count switch keeps the usual pill)
         return z.fxWidth;
     const auto text = juce::GlyphArrangement::getStringWidthInt (simpleFxFont(), "Fx " + preset);
     return juce::jlimit (z.fxWidth, juce::roundToInt ((float) z.fxWidth * 2.6f), text + z.fxHeight);
@@ -11428,6 +11486,20 @@ void PlaylistComponent::setSimpleHeaders (bool on)
     refreshTrackLayout(); // (round 190jq: no automation lanes in Simple)
     sectionsLaneChanged(); // (round 190ol: the lane's look and visibility follow the layout)
     chordLaneChanged();    // (round 190pf)
+}
+
+// Issue #470 (round 190wm): is p on the Simple header's name (the text as drawn by the last paint, at least 24 px wide)?
+bool PlaylistComponent::simpleNameHit (int track, juce::Point<int> p) const
+{
+    const auto it = simpleNameBoxes.find (track);
+    if (it == simpleNameBoxes.end() || track < 0 || track >= numTracks() || track == dropLaneTrack() || track >= paintedRows())
+        return false;
+    const auto& song = engine.getSong();
+    const auto custom = track < (int) song.playlistTracks.size() && ! song.playlistTracks[(std::size_t) track].name.empty();
+    const auto name = custom ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) track].name.c_str()) : tr ("Track {0}", { juce::String (track + 1) });
+    const auto width = juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::body, custom), name);
+    const auto box = it->second.withWidth (juce::jlimit (juce::jmin (24, it->second.getWidth()), it->second.getWidth(), width + 6));
+    return box.expanded (2, 0).contains (p);
 }
 
 int PlaylistComponent::simpleInstrumentChannel (int track) const
@@ -12072,7 +12144,8 @@ juce::PopupMenu PlaylistComponent::buildTrackMenu (int track)
     if (trackStateMenus() || trackstates::isHidden (song, track))
     {
         const auto hidden = trackstates::isHidden (song, track);
-        menu.addItem (tr ("Hide track"), true, hidden, [this, hidden, tracks = tracksForMenu (track)] {
+        // (issue #429, round 190wm: the tick means shown, as Show ghost notes; audit 190wd C5)
+        menu.addItem (tr ("Show track"), true, ! hidden, [this, hidden, tracks = tracksForMenu (track)] {
             engine.editSong ([tracks, hidden] (Song& s) { trackstates::setHidden (s, tracks, ! hidden); });
             if (! hidden && ! showHiddenTracks)
                 setSelection ({});
@@ -12453,7 +12526,8 @@ void PlaylistComponent::addDeactivateTrackItem (juce::PopupMenu& menu, int track
     const auto& song = engine.getSong();
     const auto units = trackstates::unitsOfTrack (song, track);
     const auto off = trackstates::trackDeactivated (song, units);
-    menu.addItem (off ? tr ("Reactivate track") : tr ("Deactivate track"), ! units.empty(), off, [this, off, tracks = tracksForMenu (track)] {
+    // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
+    menu.addItem (tr ("Deactivate track"), ! units.empty(), off, [this, off, tracks = tracksForMenu (track)] {
         const auto& s = engine.getSong();
         std::vector<int> channels, inserts;
         for (const auto t : tracks)
@@ -13803,7 +13877,8 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
     if (clip.kind == ClipKind::pattern)
     {
         menu.addItem (tr ("Make unique") + "\tShift+V+drag", [this, targets] {
-            engine.editSong ([targets] (Song& s) { polish::makeClipsUnique (s, targets); });
+            // (issue #456, round 190wm: the LYNX extra clones the pattern's channels too)
+            engine.editSong ([targets, channels = patternclone::uniqueClonesChannels()] (Song& s) { polish::makeClipsUnique (s, targets, channels); });
         });
         // round 190ne (core/TrackClips.h): a track clip's copies are unique; this one keeps sharing its notes
         if (trackclips::isTrackClip (song, clip.pattern))
@@ -13925,7 +14000,8 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
 
     // --- mute and the clipboard ----------------------------------------------------------------------
     menu.addSeparator();
-    menu.addItem (clip.muted ? tr ("Unmute") : tr ("Mute"), [this, targets, m = ! clip.muted] {
+    // (issue #429, round 190wm: FL's clip menu has one "Muted" item with a tick, core/FlClipMenu.h; audit 190wd C5)
+    menu.addItem (tr ("Muted"), true, clip.muted, [this, targets, m = ! clip.muted] {
         engine.editSong ([targets, m] (Song& s) {
             for (auto i : targets)
                 if (i < (int) s.playlist.size())
@@ -15942,7 +16018,7 @@ void PlaylistComponent::makeSelectionUnique()
     if (selection.empty())
         return;
     auto run = [this, chosen = selection] {
-        engine.editSong ([chosen] (Song& s) {
+        engine.editSong ([chosen, cloneChannels = patternclone::uniqueClonesChannels()] (Song& s) { // (issue #456, round 190wm)
             std::vector<int> patterns, audio;
             for (const auto i : chosen)
                 if (i >= 0 && i < (int) s.playlist.size())
@@ -15950,7 +16026,7 @@ void PlaylistComponent::makeSelectionUnique()
                     const auto kind = s.playlist[(std::size_t) i].kind;
                     (kind == ClipKind::audio ? audio : patterns).push_back (i);
                 }
-            polish::makeClipsUnique (s, patterns);
+            polish::makeClipsUnique (s, patterns, cloneChannels);
             // each audio source of the selection gets its own channel copy
             std::vector<int> channels;
             for (const auto i : audio)
@@ -16852,6 +16928,10 @@ PlaylistComponent::Hover PlaylistComponent::hoverAt (juce::Point<int> p) const
         return h;
 
     h.track = yToTrack (p.y);
+    // issue #473 (round 190wm): in the Simple layout the row under the last track is no track (the drop / add place): it
+    // does not light up and the hint bar does not call it "Track N+1" (the Pattern layout keeps FL's fixed rows)
+    if (simpleHeaders && h.track >= 0 && (h.track == dropLaneTrack() || h.track >= paintedRows()))
+        h.track = -1;
     bool rightEdge = false, leftEdge = false;
     h.clip = clipAt (p.x, p.y, rightEdge, leftEdge);
 
@@ -16964,7 +17044,8 @@ void PlaylistComponent::updateCursor (juce::ModifierKeys mods)
         return;
     }
     if (hover.header)
-        cursor = hover.led || hover.arrow || hover.arm || hover.input || hover.audition || hover.solo || hover.volume || hover.pan || hover.io
+        cursor = hover.led || hover.arrow || hover.arm || hover.input || hover.audition || hover.solo || hover.volume || hover.pan
+                         || (hover.io && trackheader::ioOpensRouting (flmods::ctrl (mods))) // (issue #476: a plain click selects)
                          || hover.fx ? gesture::Cursor::point : gesture::Cursor::normal;
     else if (gridArea().contains (p))
     {
@@ -17001,6 +17082,8 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
     const auto& song = engine.getSong();
     const auto h = hoverAt (p);
     auto trackName = [&song] (int t) {
+        if (t < 0) // (issue #473, round 190wm: the Simple layout's row under the last track is no track)
+            return juce::String();
         return t < (int) song.playlistTracks.size() && ! song.playlistTracks[(std::size_t) t].name.empty()
                    ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) t].name.c_str())
                    : tr ("Track {0}", { juce::String (t + 1) });
@@ -17086,7 +17169,9 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
     if (h.header && h.io)
     {
         const auto insert = simpleInsert (h.track);
-        hint.text = tr ("Track I/O: input, output and sends of its mixer track  [LMB] show it in the Mixer, where they are set");
+        // (issue #476, round 190wm: Ctrl+click opens the routing; the LYNX extra "playlist.ioOneClick" makes it one click)
+        hint.text = trackheader::ioOneClick() ? tr ("Track I/O: input, output and sends of its mixer track  [LMB] show it in the Mixer, where they are set")
+                                              : tr ("Track I/O: input, output and sends of its mixer track  [LMB] select the track  [Ctrl+LMB] show it in the Mixer, where they are set");
         hint.value = insert > 0 && insert < (int) song.mixer.size() && ! song.mixer[(std::size_t) insert].name.empty()
                          ? juce::String::fromUTF8 (song.mixer[(std::size_t) insert].name.c_str())
                          : tr ("Insert {0}", { juce::String (insert) });
@@ -17222,7 +17307,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
     // round 190mk (DL-70): Live's status bar names the insert marker while the pointer is over the lanes
     if (h.clip < 0 && insertMarkLine.isVisible() && insertMarkTrack >= 0 && liveArrangeLook())
         return { insertMarkText(), {} };
-    if (h.clip < 0 && ! m.ctrl && ! m.shift && (tools.getTool() == EditTool::pencil || tools.getTool() == EditTool::brush))
+    if (h.clip < 0 && h.track >= 0 && ! m.ctrl && ! m.shift && (tools.getTool() == EditTool::pencil || tools.getTool() == EditTool::brush))
     {
         if (projection.isChild (h.track))
             hint.text = tr ("Automation lane: [LMB] song position  [LMB] drag: select  (its clips: drag left / right)");
@@ -17306,7 +17391,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             hint.value = clipSpan + hint.value;
     }
     else // round 190tb (capture A1a / A1o): the position under the mouse, then the track's name, as FL's "34:03:18  Synth Bass"
-        hint.value = juce::String (readout::position (song, juce::jmax (0.0, xToTick (p.x)), true)) + "  " + trackName (h.track);
+        hint.value = (juce::String (readout::position (song, juce::jmax (0.0, xToTick (p.x)), true)) + "  " + trackName (h.track)).trimEnd();
 
     return hint;
 }
@@ -17317,9 +17402,9 @@ void PlaylistComponent::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     // round 190jq: the header grip's double click (FL's width) and a pointer-click double click that placed a clip (it
     // does not open the clip as well) are done in mouseDown
-    if (onHeaderGrip (e.getPosition()) || placedByDoubleClick)
+    if (onHeaderGrip (e.getPosition()) || placedByDoubleClick || bandDoubleClick)
     {
-        placedByDoubleClick = false;
+        placedByDoubleClick = bandDoubleClick = false; // (issue #469, round 190wm: a resize band's double click ends there)
         return;
     }
 
@@ -17339,6 +17424,9 @@ void PlaylistComponent::mouseDoubleClick (const juce::MouseEvent& e)
     if (e.x < headerWidth && e.y >= tracksTop() && e.y < gridArea().getBottom() && e.mods.isLeftButtonDown())
     {
         const auto track = yToTrack (e.y);
+        // issue #473 (round 190wm): the Simple row under the last track is the add / drop place, no track to rename
+        if (simpleHeaders && (track == dropLaneTrack() || track >= paintedRows()))
+            return;
 
         if (trackLed (track).expanded (3).contains (e.getPosition()) || trackArrow (track).contains (e.getPosition())
             || trackArm (track).expanded (2).contains (e.getPosition()) || trackInput (track).expanded (2).contains (e.getPosition()))
@@ -17360,11 +17448,13 @@ void PlaylistComponent::mouseDoubleClick (const juce::MouseEvent& e)
             }
             if (trackSolo (track).contains (p) || trackFx (track).contains (p))
                 return;
-            if (simpleHeaders && simpleInsert (track) > 0) // (an FL track's name keeps FL's double-click: its clip's source)
-            {
-                renameTrack (track);
-                return;
-            }
+        }
+        // issue #470 (round 190wm): one rule for every Simple header. On the name: rename; elsewhere: what a double-click
+        // on the track's clip opens (below; the Piano roll of an instrument track even before it has a clip)
+        if (simpleHeaders && simpleNameHit (track, e.getPosition()))
+        {
+            renameTrack (track);
+            return;
         }
 
         const auto& playlist = engine.getSong().playlist;
@@ -17375,6 +17465,15 @@ void PlaylistComponent::mouseDoubleClick (const juce::MouseEvent& e)
 
         if (first >= 0)
             openClipSource (first, e.mods.isAltDown());
+        else if (const auto channel = simpleHeaders ? simpleInstrumentChannel (track) : -1; channel >= 0 && ! e.mods.isAltDown())
+        {
+            // (issue #470: an instrument track with no clip yet opens its notes, as its first clip would)
+            engine.setSelectedChannel (channel);
+            if (onOpenTrackClipNotes)
+                onOpenTrackClipNotes (track);
+            else if (onOpenPianoRoll)
+                onOpenPianoRoll();
+        }
         else
             renameTrack (track);
         return;

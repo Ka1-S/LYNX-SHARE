@@ -400,6 +400,33 @@ public:
     int tracksTopForSnapshot() const { return tracksTop(); }
     void scrollTracksForCheck (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); } // (round 190vm, #410)
     int dividerAtForCheck (juce::Point<int> p) const { return dividerAt (p); }  // (round 190vm, #428)
+    // (round 190wm checks: #473 the row under the last Simple track, #476 the I/O column, #470 the Simple header's parts)
+    int hoverTrackForCheck (juce::Point<int> p) { return hoverAt (p).track; }
+    int dropLaneTrackForCheck() const { return dropLaneTrack(); }
+    juce::Rectangle<int> trackIoForCheck (int track) const { return trackIo (track); }
+    bool simpleNameHitForCheck (int track, juce::Point<int> p) const { return simpleNameHit (track, p); }
+    // (round 190wm, #470 checks: the header's own controls under `p`, "" when none)
+    juce::String headerPartsAtForCheck (int track, juce::Point<int> p) const
+    {
+        juce::StringArray parts;
+        const auto at = [&] (const char* name, juce::Rectangle<int> r) { if (r.contains (p)) parts.add (name); };
+        at ("led", trackLed (track).expanded (3));
+        at ("arm", trackArm (track).expanded (2));
+        at ("input", trackInput (track).expanded (2));
+        at ("arrow", trackArrow (track));
+        at ("volume", trackVolume (track).expanded (0, 4));
+        at ("pan", trackPan (track).expanded (2));
+        at ("solo", trackSolo (track));
+        at ("fx", trackFx (track));
+        at ("shared", trackSharedMark (track));
+        at ("audition", trackAudition (track).expanded (2));
+        at ("version", trackVersionChip (track));
+        at ("automenu", simpleAutomation ? simpleAutoMenu (track) : juce::Rectangle<int>());
+        at ("lanearrow", trackLaneArrow (track).expanded (2));
+        if (const auto it = simpleIconBoxes.find (track); it != simpleIconBoxes.end())
+            at ("icon", it->second.expanded (2));
+        return parts.joinIntoString (",");
+    }
     bool resizingForCheck (int track) const { return drag == Drag::trackResize && resizeTrack == track; } // (round 190vm, #428)
     void endResizeForCheck() { drag = Drag::none; resizeTrack = -1; }
     bool onInsertRowForCheck (int track, juce::Point<int> p) const { return trackInserts (track).contains (p) && insertsItemAt (track, p) != -1; }
@@ -623,6 +650,7 @@ public:
     int simpleInstrumentChannel (int track) const;
     // where paint drew each Simple header's type icon (the click target; round 190rc)
     const std::map<int, juce::Rectangle<int>>& simpleIconTargets() const noexcept { return simpleIconBoxes; }
+    const std::map<int, juce::Rectangle<int>>& simpleNameTargets() const noexcept { return simpleNameBoxes; } // (issue #470, checks)
     // round 190qu (Discord 11-24): a clip was clicked / the clip selection changed (the Clip-launch Clip View follows)
     std::function<void (int clip)> onClipClicked;
     std::function<void()> onSelectionChanged;
@@ -763,6 +791,8 @@ private:
     // click that placed a clip (its double-click action, opening the clip, is skipped).
     IconButton pointerButton { "pointerClick", Icon::pointer };
     bool pointerPress = false, placedByDoubleClick = false;
+    bool bandDoubleClick = false; // issue #469 (round 190wm): a double click's second press landed on a resize band
+    int bandPressed = -1;         // issue #469: the band the last press was on (-1 none), for a double click's second press
     // #164: the header column's width before the dragged extra, and the extra when a drag started; the grip is lit
     int headerBaseWidth = flHeaderWidth, headerWidthDragStart = 0;
     bool headerGripLit = false;
@@ -1204,6 +1234,8 @@ private:
     // the Simple headers' controls (round 184a): empty with FL's headers, a row too short or a track without an insert
     bool simpleHeaders = false;
     mutable std::map<int, juce::Rectangle<int>> simpleIconBoxes; // (round 190rc: the Simple header icons, from the last paint)
+    mutable std::map<int, juce::Rectangle<int>> simpleNameBoxes; // (issue #470, round 190wm: the Simple header names' room, last paint)
+    bool simpleNameHit (int track, juce::Point<int> p) const;
     bool liveStyle = false;
     bool dragCopies = false; // the clips being moved are copies made at the press
     arrange::TimeClip timeClipboard;
