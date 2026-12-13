@@ -130,4 +130,12 @@ Kit emptyKit();
 
 std::string toUtf8 (const std::u16string& text);
 std::u16string fromUtf8 (const std::string& text);
+
+// Samples dropped on a pad, as FL 2026's FPC takes them (round 190yo, REA of FPC_x64.dll, rea-fpc/NOTES.md:
+// 0x861370 on a pad, 0x861860 on a layer row). `row` < 0 (a pad): each file in turn goes into the pad's first layer
+// without a sample, else a new layer (default values: full velocity range) after the last one; a layer holding a sample
+// is never replaced and nothing is spread. `row` >= 0 (a layer's row): every file loads into that layer in turn (the last
+// one stays). `name` (the file's name without its extension, per file) names the pad only while it has one layer and no
+// name. Returns the layer that took the last file (-1: no file). `files` are UTF-8 paths.
+int dropSamples (Pad& pad, const std::vector<std::string>& files, int row, const std::vector<std::string>& names);
 } // namespace lynx::fpc
