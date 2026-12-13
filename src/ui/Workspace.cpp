@@ -6,6 +6,7 @@
 #include "ui/HowTo.h" // round 190qx
 #include "ui/Motion.h"
 #include "ui/TextCache.h"
+#include "ui/ReusedPaths.h" // round 190yn (the panel frame's edge)
 #include "ui/ThemeSettings.h"
 
 #include "engine/PluginHost.h"
@@ -229,7 +230,7 @@ public:
         if (! owner.isDetached (panel))
         {
             g.setColour (focused ? colour::borderStrong.brighter (0.15f) : colour::borderStrong);
-            g.drawRect (getLocalBounds(), 1);
+            ui::paths::drawRect (g, getLocalBounds(), 1); // (round 190yn: four rectangles, not an edge table of the whole panel)
         }
     }
 

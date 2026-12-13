@@ -168,6 +168,25 @@ inline void strokePath (juce::Graphics& g, const juce::Path& path, float lineThi
     detail::strokeShape (g, path, lineThickness);
 }
 
+// Round 190yn: Graphics::drawRect (Rectangle<int>, int) as four whole-pixel rectangles. JUCE's LowLevelGraphicsContext::drawRect
+// (the software renderer's) fills its four sides as a RectangleList<float>, which the renderer turns into an edge table as
+// tall as the whole rectangle and then clips: ~650 k instructions for a panel's 1 px frame even when a 14 px playhead
+// strip is all that is repainted (round 190yn, --paintbench's playhead column). The same four rectangles (JUCE's
+// removeFromTop / Bottom / Left / Right order), each filled once: the same pixels.
+inline void drawRect (juce::Graphics& g, juce::Rectangle<int> r, int lineThickness)
+{
+    if (! detail::reuse (g))
+    {
+        g.drawRect (r, lineThickness);
+        return;
+    }
+    auto& context = g.getInternalContext();
+    for (const auto side : { r.removeFromTop (lineThickness), r.removeFromBottom (lineThickness), r.removeFromLeft (lineThickness),
+                             r.removeFromRight (lineThickness) })
+        if (! side.isEmpty())
+            context.fillRect (side, false);
+}
+
 inline void drawLine (juce::Graphics& g, juce::Line<float> line, float lineThickness)
 {
     if (! detail::reuse (g))
