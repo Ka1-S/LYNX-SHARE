@@ -3,6 +3,7 @@
 #include "core/FlSamplers.h"
 #include "core/Fpc.h"
 #include "core/FpcEnvelope.h"
+#include "core/FxSleep.h"
 #include "core/FlpImport.h"
 #include "core/HostSlide.h"
 
@@ -281,27 +282,44 @@ public:
         forEachSampler ([triangular] (Instrument& s) { s.setPanTriangular (triangular); });
     }
 
+    // (round 190yp: with the sleep on, the live layers only; a sampler without a voice keeps the position and the sample
+    // it falls on, so a layer takes the last one when a note makes it live, as setChannelPitchNow's values)
     void setSongPosition (double ticks) noexcept override
     {
-        forEachSampler ([ticks] (Instrument& s) { s.setSongPosition (ticks); });
+        lastTicks = ticks;
+        ticksSeen = true;
+        const auto few = fxsleep::enabled();
+        for (auto& p : pads)
+            for (auto& l : p.layers)
+                if (l.sampler != nullptr && (! few || l.live))
+                    l.sampler->setSongPosition (ticks);
     }
 
+    // Round 190yp: with the sleep on (fxsleep::enabled()), only the layers that may sound are asked (`live`: a note
+    // started one since it was last found idle); a kit's other samplers have no voice and would all answer yes. A layer
+    // found idle is dropped from the set (audio thread, the only caller).
     bool idle() const noexcept override
     {
         if (pendingCount > 0)
             return false;
+        const auto few = fxsleep::enabled();
         for (const auto& p : pads)
             for (const auto& l : p.layers)
-                if (l.sampler != nullptr && ! l.sampler->idle())
-                    return false;
+                if (l.sampler != nullptr && (! few || l.live))
+                {
+                    if (! l.sampler->idle())
+                        return false;
+                    l.live = false;
+                }
         return true;
     }
     int voicesSounding() const noexcept override // (issue #496: its pads' sampler voices)
     {
         int voices = 0;
+        const auto few = fxsleep::enabled(); // (round 190yp: a layer that is not live has no voice)
         for (const auto& p : pads)
             for (const auto& l : p.layers)
-                if (l.sampler != nullptr)
+                if (l.sampler != nullptr && (! few || l.live))
                 {
                     const auto v = l.sampler->voicesSounding();
                     if (v < 0)
@@ -435,13 +453,20 @@ public:
     {
         // the knob as configure() saw it: the pad's own pitch as its channel has it; a knob that moved since (live,
         // automated): the pad's tuning around it
+        // Round 190yp: with the sleep on, only the live layers take it now. A sampler without a voice only keeps `rest`
+        // from it (SamplerInstrument::setChannelPitchNow moves its sounding voices), so a layer takes its pad's last
+        // values when a note makes it live again, before the note (startPending): the same state as taking every call.
         const auto configured = knob == channelPitch.load (std::memory_order_relaxed) * 100.0f;
+        const auto few = fxsleep::enabled();
+        lastRest = rest;
+        pitchSeen = true;
         for (auto& p : pads)
         {
             const auto cents = configured ? p.pitch.load (std::memory_order_relaxed) * 100.0f
                                           : std::clamp (knob / 100.0f + p.source.tune, -24.0f, 24.0f) * 100.0f;
+            p.lastCents = cents;
             for (auto& l : p.layers)
-                if (l.sampler != nullptr)
+                if (l.sampler != nullptr && (! few || l.live))
                     l.sampler->setChannelPitchNow (cents, rest);
         }
     }
@@ -457,9 +482,19 @@ public:
     void beginChunk (int n) noexcept override
     {
         cursor = 0;
+        // (round 190yp: with the sleep on, an output no layer has written since it was cleared over at least n samples
+        // still holds those zeros)
+        const auto m = std::clamp<std::ptrdiff_t> (n, 0, (std::ptrdiff_t) outputCapacity);
+        const auto few = fxsleep::enabled();
         for (auto& o : outputs)
+        {
+            if (few && ! o.written && o.zeros >= m)
+                continue;
             for (auto& side : o.data)
-                std::fill (side.begin(), side.begin() + std::clamp<std::ptrdiff_t> (n, 0, (std::ptrdiff_t) outputCapacity), 0.0f);
+                std::fill (side.begin(), side.begin() + m, 0.0f);
+            o.zeros = o.written ? m : std::max (o.zeros, m);
+            o.written = false;
+        }
     }
 
     int auxOutputCount() const noexcept override { return (int) outputs.size(); }
@@ -485,6 +520,7 @@ public:
         }
 
         const auto room = cursor + n <= (int) outputCapacity;
+        const auto few = fxsleep::enabled(); // (round 190yp: only the live layers can sound)
 
         for (auto& p : pads)
         {
@@ -494,12 +530,16 @@ public:
 
             for (auto& l : p.layers)
             {
-                if (l.sampler == nullptr || l.sampler->idle()) // (an idle layer has nothing to add: 8-layer kits stay cheap)
+                if (l.sampler == nullptr || (few && ! l.live) || l.sampler->idle()) // (an idle layer has nothing to add: 8-layer kits stay cheap)
                     continue;
                 if (p.output < 0)
                     l.sampler->render (left, right, n, gl, gr);
                 else if (room)
-                    l.sampler->render (outputs[(std::size_t) p.output].data[0].data() + cursor, outputs[(std::size_t) p.output].data[1].data() + cursor, n, gl, gr);
+                {
+                    auto& o = outputs[(std::size_t) p.output];
+                    o.written = true;
+                    l.sampler->render (o.data[0].data() + cursor, o.data[1].data() + cursor, n, gl, gr);
+                }
             }
         }
 
@@ -519,6 +559,7 @@ private:
         SampleZone zone;
         std::unique_ptr<Instrument> sampler; // null: the layer has no file (it can be chosen, and is silent)
         std::unique_ptr<LayerShaper> shaper;
+        mutable bool live = false; // round 190yp: a note started its sampler since it was last found idle (audio thread)
     };
 
     struct Pad
@@ -531,6 +572,7 @@ private:
         FpcEnvelope volume, pan;
         int output = -1; // −1 = the channel's insert, else the extra output
         std::atomic<float> pitch { 0.0f }; // its samplers' PITCH (semitones): the channel's + the pad's tuning
+        float lastCents = 0.0f;            // round 190yp: the cents the last setChannelPitchNow gave its samplers
 
         Pad() = default;
         Pad (Pad&& o) noexcept
@@ -555,6 +597,8 @@ private:
     struct Output
     {
         std::array<std::vector<float>, 2> data;
+        std::ptrdiff_t zeros = 0; // round 190yp: samples known zero from the start (cleared, nothing written since)
+        bool written = true;
     };
 
     static bool covers (const Layer& l, int vel) noexcept
@@ -650,6 +694,14 @@ private:
             const auto& note = pending[(std::size_t) i];
             auto& layer = pads[(std::size_t) note.pad].layers[(std::size_t) note.layer];
             auto& sampler = *layer.sampler;
+            if (! layer.live) // (round 190yp: the calls it skipped while it had no voice: the last of each, in the rack's order)
+            {
+                layer.live = true;
+                if (ticksSeen)
+                    sampler.setSongPosition (lastTicks);
+                if (pitchSeen)
+                    sampler.setChannelPitchNow (pads[(std::size_t) note.pad].lastCents, lastRest);
+            }
             sampler.setNextNoteExpression (note.pan, note.cents, note.porta);
             HostSlide::pendingGlide() = note.glide;
             if (note.gain != 1.0f)
@@ -676,6 +728,10 @@ private:
     Note next {};
     float nextRelease = 0.5f;
     float channelPan = 0.0f, channelVolume = 1.0f;
+    float lastRest = 0.0f;  // round 190yp: the last setChannelPitchNow's rest (the layers that skipped it take it later)
+    bool pitchSeen = false;
+    double lastTicks = 0.0; // round 190yp: the last setSongPosition's (as lastRest)
+    bool ticksSeen = false;
     bool haveLevels = false; // the rack gives the levels before every chunk; other callers (a Patcher) never do
     int cursor = 0;
     std::uint32_t seed = 0x2545F491u;
