@@ -47,7 +47,10 @@ from remote_control import Client  # noqa: E402  (the repo's standard-library cl
 
 LAYOUTS = ["pattern", "clipLaunch", "simple"]
 PANELS = ["channelRack", "pianoRoll", "playlist", "mixer", "browser", "loops", "dock", "pluginManager", "versions"]
-# keys a user presses (FL's and LYNX's shortcuts among them); no Alt+F4 (it would only end the run early)
+# keys a user presses (FL's and LYNX's shortcuts among them); no Alt+F4 (it would only end the run early).
+# Round 190yn: F4 stays in the list (so every seed draws the same actions as before) but is never sent: Alt+F4 is
+# File > Exit since #378 (190uk), and a plain F4 after a modifier action ended runs with a clean quit (190yj's gate,
+# seeds 3212 / 3214). key_not_sent() is checked at send time, replays included.
 KEYS = ["Escape", "Escape", "Return", "space", "Tab", "Delete", "BackSpace", "Left", "Right", "Up", "Down", "Home", "End",
         "Prior", "Next", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
         "ctrl+z", "ctrl+y", "ctrl+shift+z", "alt+z", "ctrl+c", "ctrl+v", "ctrl+x", "ctrl+a", "ctrl+d", "ctrl+b",
@@ -56,6 +59,12 @@ KEYS = ["Escape", "Escape", "Return", "space", "Tab", "Delete", "BackSpace", "Le
         "ctrl+alt+Insert", "shift+Insert", "Insert", "plus", "minus", "ctrl+plus", "ctrl+minus", "Menu",
         "a", "b", "c", "d", "e", "g", "l", "m", "n", "p", "q", "r", "s", "t", "u", "w", "x", "y", "z",
         "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "alt+1", "alt+2", "alt+3", "ctrl+1", "ctrl+2", "shift+1"]
+def key_not_sent(key):
+    """F4 alone or in any chord (Alt+F4 = File > Exit; the window manager's close)."""
+    k = str(key).lower()
+    return k == "f4" or k.endswith("+f4")
+
+
 WEIGHTS = {
     "api_click": 22, "x_click": 16, "x_drag": 8, "x_wheel": 7, "x_key": 13, "action": 10, "escape": 6, "show": 5,
     "undo_redo": 5, "editor": 3, "api_drag": 3, "layout": 2, "save_reload": 1, "open": 1, "repaint": 1,
@@ -273,6 +282,8 @@ class Monkey:
             if act["mod"]:
                 self.xdo("keyup", act["mod"])
         elif k == "x_key":
+            if key_not_sent(act["key"]):
+                return  # (round 190yn: F4 / Alt+F4 quit LYNX on purpose; the seed's sequence stays the same)
             self.xdo("key", "--clearmodifiers", act["key"])
         elif k == "x_hover":  # (round 190xq: the hover-dwell sweep's points, replayable)
             self.xdo("mousemove", act["x"], act["y"])
@@ -525,13 +536,23 @@ class Monkey:
             try:
                 self.run_action(act)
             except subprocess.TimeoutExpired:
-                pass
+                # (round 190yn: a click or drag that timed out between its modifier's keydown and keyup left the modifier
+                # held, so every later key was chorded with it: release them)
+                if act["k"].startswith("x_") and not self.a.api_only:
+                    try:
+                        self.xdo("keyup", "ctrl", "shift", "alt")
+                    except (subprocess.TimeoutExpired, OSError):
+                        pass
             time.sleep(self.a.delay)
             if not self.alive():
                 # (round 190wq: a process that exited with code 0 quit through the UI, e.g. a random menu click on Exit or a key
                 # chord bound to it: report it as "quit", not as a crash; a signal or a non-zero code stays a crash)
                 rc = self.proc.poll() if self.proc is not None else None
                 if rc == 0:
+                    # (round 190yn: a quit right after an F4 / Alt+F4 key (File > Exit) is no finding: "quit-f4", which the
+                    # monkey gate accepts; F4 is no longer sent, so only an old replay could still end this way)
+                    if act["k"] == "x_key" and key_not_sent(act.get("key", "")):
+                        return self.finish("quit-f4", f"quit with code 0 after action {act['n']} (x_key {act['key']}, File > Exit)")
                     return self.finish("quit", f"quit with code 0 after action {act['n']} ({act['k']})")
                 return self.finish("crash", f"died after action {act['n']} ({act['k']})")
             if self.count % 10 == 0 and not self.responsive():

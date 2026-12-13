@@ -8,7 +8,8 @@
 #      Clip-launch with Space, on an empty project, on Patience (PATIENCE=<.als>) and on Thief (THIEF=<.flp>);
 #   2. the seeds that died on 0.1.34: Clip-launch 3211-3214 (`--skip layout`, 190wq: every one hit the window-order
 #      recursion within 12-55 s) and 3201-3204 (layout switches allowed), MINUTES (default 3) each.
-# Pass: every run ends by its timer or the end of its replay, with no crash report, sanitizer report or hang.
+# Pass: every run ends by its timer or the end of its replay, with no crash report, sanitizer report or hang (a clean
+# quit right after an F4 / Alt+F4 key, File > Exit, counts as a pass; the monkey no longer sends F4, round 190yn).
 # env: PATIENCE, THIEF (projects; their runs are skipped without them), MINUTES, APP_LD_LIBRARY_PATH, XDOTOOL
 set -u
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,7 +25,8 @@ run() { # <name> <ui_monkey arguments...>
     status=$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); bad=r.get("sanitizer_reports") or r.get("ui_stalls"); print(r.get("status","?") + (" +reports" if bad else ""))' \
              "$out/$name/result.json" 2> /dev/null || echo "no result")
     echo "$name: $status" | tee -a "$summary"
-    [ "$status" = timeout ] || fail=1
+    # (round 190yn: "quit-f4" = a clean quit (exit 0) right after an F4 / Alt+F4 key, File > Exit since #378: no finding)
+    [ "$status" = timeout ] || [ "$status" = quit-f4 ] || fail=1
 }
 for r in empty empty-pcsc; do run "replay-$r" --layout pattern --replay "$here/tests/monkey/cliplaunch-$r.jsonl"; done
 if [ -n "${PATIENCE:-}" ]; then run replay-patience --layout pattern --project "$PATIENCE" --replay "$here/tests/monkey/cliplaunch-patience.jsonl"; fi
