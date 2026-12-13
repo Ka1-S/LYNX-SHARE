@@ -2627,12 +2627,28 @@ struct Exp
         const MixerTrack* m = t.owns && t.insert >= 0 && t.insert < (int) song.mixer.size() ? &song.mixer[(std::size_t) t.insert] : nullptr;
         // destination
         std::string dest;
+        std::size_t destSend = 0; // (round 190yh) the send written as the destination when the insert is not on the Master
         if (m != nullptr && t.insert > 0)
         {
             if (! m->toMaster && ! m->sends.empty())
             {
-                if (const auto it = channelIdOfInsert.find (m->sends.front().target); it != channelIdOfInsert.end())
+                // (round 190yh, audit G-dawproject "the first send's level is lost": a Channel's destination has no level)
+                // the route written as the destination is a post-fader one at unity when the insert has one, so its
+                // level is kept; the others go out as Sends with theirs
+                destSend = 0;
+                for (std::size_t k = 0; k < m->sends.size(); ++k)
+                    if (std::abs (m->sends[k].level - 1.0f) < 1.0e-6f && ! m->sends[k].pre && channelIdOfInsert.count (m->sends[k].target) != 0)
+                    {
+                        destSend = k;
+                        break;
+                    }
+                const auto& first = m->sends[destSend];
+                if (const auto it = channelIdOfInsert.find (first.target); it != channelIdOfInsert.end())
                     dest = it->second;
+                if (std::abs (first.level - 1.0f) >= 1.0e-6f)
+                    note ("Insert output route levels (the route to its bus written at 100 %): " + m->name);
+                if (first.pre)
+                    note ("Pre-fader insert output routes (written post-fader): " + m->name);
             }
             else if (m->toMaster)
                 dest = masterChannelId;
@@ -2715,11 +2731,14 @@ struct Exp
             for (std::size_t k = 0; k < m->sends.size(); ++k)
             {
                 const auto& s = m->sends[k];
-                if (k == 0 && ! m->toMaster)
+                if (k == destSend && ! m->toMaster)
                     continue; // the destination
                 const auto it = channelIdOfInsert.find (s.target);
                 if (it == channelIdOfInsert.end())
+                {
+                    note ("Sends to inserts that are not written (left out)"); // (round 190yh: was silent)
                     continue;
+                }
                 auto& send = sends.add ("Send");
                 send.set ("id", newId()).set ("destination", it->second).set ("type", s.pre ? "pre" : "post");
                 const auto vid = newId();

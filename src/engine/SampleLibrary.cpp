@@ -230,6 +230,191 @@ std::unique_ptr<juce::AudioFormatReader> createFlOggReader (const juce::File& fi
 
     return std::make_unique<DecodedReader> (std::move (decoded));
 }
+
+// Round 190yh (audit G-audioDecode: "64-bit float WAV refused; FFmpeg / REAPER / Live read it"): JUCE's WAV reader takes
+// at most 32 bits a sample, so a WAVE_FORMAT_IEEE_FLOAT file of 64 bits (plain or WAVE_FORMAT_EXTENSIBLE with the float
+// sub-format) is read here, each double rounded to the nearest float (LYNX's targets are all little-endian, as the file). RIFF only (RF64 / RIFX 64-bit float
+// files were not seen).
+class Float64WavReader final : public juce::AudioFormatReader
+{
+public:
+    Float64WavReader (juce::InputStream* in, juce::int64 dataStart, juce::int64 frames, unsigned int channels, double rate)
+        : juce::AudioFormatReader (in, "WAV file"), start (dataStart)
+    {
+        sampleRate = rate;
+        bitsPerSample = 64;
+        usesFloatingPointData = true;
+        numChannels = channels;
+        lengthInSamples = frames;
+    }
+
+    bool readSamples (int* const* destSamples, int numDestChannels, int startOffsetInDestBuffer, juce::int64 startSampleInFile, int numSamples) override
+    {
+        const auto frameBytes = (std::size_t) numChannels * 8;
+        for (int c = 0; c < numDestChannels; ++c)
+            if (destSamples[c] != nullptr)
+                std::fill_n (reinterpret_cast<float*> (destSamples[c]) + startOffsetInDestBuffer, numSamples, 0.0f);
+        auto from = std::max<juce::int64> (0, startSampleInFile);
+        const auto to = std::min<juce::int64> (lengthInSamples, startSampleInFile + numSamples);
+        while (from < to)
+        {
+            const auto n = (int) std::min<juce::int64> (to - from, 4096);
+            block.resize ((std::size_t) n * frameBytes);
+            if (! input->setPosition (start + from * (juce::int64) frameBytes))
+                return false;
+            const auto got = input->read (block.data(), (int) block.size()) / (int) frameBytes;
+            for (int c = 0; c < numDestChannels && c < (int) numChannels; ++c)
+            {
+                if (destSamples[c] == nullptr)
+                    continue;
+                auto* dest = reinterpret_cast<float*> (destSamples[c]) + startOffsetInDestBuffer + (from - startSampleInFile);
+                for (int i = 0; i < got; ++i)
+                {
+                    double v;
+                    std::memcpy (&v, block.data() + (std::size_t) i * frameBytes + (std::size_t) c * 8, 8);
+                    dest[i] = std::isfinite (v) ? (float) v : 0.0f;
+                }
+            }
+            if (got < n)
+                break;
+            from += n;
+        }
+        return true;
+    }
+
+private:
+    juce::int64 start = 0;
+    std::vector<char> block;
+};
+
+std::unique_ptr<juce::AudioFormatReader> createFloat64WavReader (const juce::File& file)
+{
+    auto in = file.createInputStream();
+    if (in == nullptr)
+        return nullptr;
+    char riff[12] {};
+    if (in->read (riff, 12) != 12 || std::memcmp (riff, "RIFF", 4) != 0 || std::memcmp (riff + 8, "WAVE", 4) != 0)
+        return nullptr;
+    const auto fileSize = in->getTotalLength();
+    unsigned int channels = 0;
+    double rate = 0.0;
+    bool float64 = false;
+    for (int chunks = 0; chunks < 4096 && in->getPosition() + 8 <= fileSize; ++chunks)
+    {
+        char id[4] {};
+        if (in->read (id, 4) != 4)
+            return nullptr;
+        const auto size = (juce::int64) (juce::uint32) in->readInt();
+        const auto body = in->getPosition();
+        if (std::memcmp (id, "fmt ", 4) == 0 && size >= 16)
+        {
+            const auto tag = (juce::uint16) in->readShort();
+            channels = (unsigned int) (juce::uint16) in->readShort();
+            rate = (double) (juce::uint32) in->readInt();
+            in->skipNextBytes (6); // byte rate, block align
+            const auto bits = (juce::uint16) in->readShort();
+            auto format = tag;
+            if (tag == 0xFFFE && size >= 40) // WAVE_FORMAT_EXTENSIBLE: the sub-format GUID's first two bytes
+            {
+                in->skipNextBytes (8); // cbSize, valid bits, channel mask
+                format = (juce::uint16) in->readShort();
+            }
+            float64 = format == 3 && bits == 64;
+            if (! float64)
+                return nullptr; // (every other WAV is JUCE's)
+        }
+        else if (std::memcmp (id, "data", 4) == 0)
+        {
+            if (! float64 || channels == 0 || channels > 64 || ! (rate >= saferead::minFileRate && rate <= saferead::maxFileRate))
+                return nullptr;
+            const auto bytes = std::min (size, fileSize - body);
+            const auto frames = bytes / ((juce::int64) channels * 8);
+            return std::make_unique<Float64WavReader> (in.release(), body, frames, channels, rate);
+        }
+        if (! in->setPosition (body + size + (size & 1)))
+            return nullptr;
+    }
+    return nullptr;
+}
+
+// Round 190yh (audit G-audioDecode: "multichannel files (5.1 WAV / FLAC) keep only L / R, no downmix"): a file of more
+// than two channels plays as its stereo downmix, ITU-R BS.775's: the left and right channels at unity, the centre and
+// the surrounds at -3 dB (0.7071) into their side, LFE left out; a centre surround at -6 dB into both. Channels the file
+// does not name (a discrete layout) alternate left / right at -3 dB after the first two. Every read path of the library
+// gets the two channels; before, the third and later channels were silently dropped.
+class StereoDownmixReader final : public juce::AudioFormatReader
+{
+public:
+    explicit StereoDownmixReader (std::unique_ptr<juce::AudioFormatReader> s)
+        : juce::AudioFormatReader (nullptr, s->getFormatName()), source (std::move (s))
+    {
+        sampleRate = source->sampleRate;
+        bitsPerSample = 32;
+        usesFloatingPointData = true;
+        numChannels = 2;
+        lengthInSamples = source->lengthInSamples;
+        metadataValues = source->metadataValues;
+        const auto layout = source->getChannelLayout();
+        const auto n = (int) source->numChannels;
+        for (int c = 0; c < n; ++c)
+        {
+            using T = juce::AudioChannelSet;
+            const auto type = layout.size() == n ? layout.getTypeOfChannel (c) : T::discreteChannel0;
+            constexpr float half = 0.70710678f;
+            std::pair<float, float> g { 0.0f, 0.0f };
+            switch (type)
+            {
+                case T::left: g = { 1.0f, 0.0f }; break;
+                case T::right: g = { 0.0f, 1.0f }; break;
+                case T::centre: g = { half, half }; break;
+                case T::LFE: case T::LFE2: break;
+                case T::leftSurround: case T::leftSurroundRear: case T::leftSurroundSide: case T::leftCentre: case T::wideLeft:
+                case T::topFrontLeft: case T::topRearLeft: case T::topSideLeft:
+                    g = { half, 0.0f };
+                    break;
+                case T::rightSurround: case T::rightSurroundRear: case T::rightSurroundSide: case T::rightCentre: case T::wideRight:
+                case T::topFrontRight: case T::topRearRight: case T::topSideRight:
+                    g = { 0.0f, half };
+                    break;
+                case T::centreSurround: case T::topMiddle: case T::topFrontCentre: case T::topRearCentre:
+                    g = { 0.5f, 0.5f };
+                    break;
+                default: // discrete / unknown: the first two are left and right, the rest alternate
+                    g = c < 2 ? std::pair<float, float> { c == 0 ? 1.0f : 0.0f, c == 1 ? 1.0f : 0.0f }
+                              : std::pair<float, float> { c % 2 == 0 ? half : 0.0f, c % 2 == 1 ? half : 0.0f };
+                    break;
+            }
+            gains.push_back (g);
+        }
+    }
+
+    juce::AudioChannelSet getChannelLayout() override { return juce::AudioChannelSet::stereo(); }
+
+    bool readSamples (int* const* destSamples, int numDestChannels, int startOffsetInDestBuffer, juce::int64 startSampleInFile, int numSamples) override
+    {
+        buffer.setSize ((int) source->numChannels, numSamples, false, false, true);
+        if (! source->read (&buffer, 0, numSamples, startSampleInFile, true, true))
+            return false;
+        for (int d = 0; d < numDestChannels; ++d)
+        {
+            if (destSamples[d] == nullptr)
+                continue;
+            auto* dest = reinterpret_cast<float*> (destSamples[d]) + startOffsetInDestBuffer;
+            std::fill_n (dest, numSamples, 0.0f);
+            if (d > 1)
+                continue;
+            for (int c = 0; c < buffer.getNumChannels(); ++c)
+                if (const auto g = d == 0 ? gains[(std::size_t) c].first : gains[(std::size_t) c].second; g != 0.0f)
+                    juce::FloatVectorOperations::addWithMultiply (dest, buffer.getReadPointer (c), g, numSamples);
+        }
+        return true;
+    }
+
+private:
+    std::unique_ptr<juce::AudioFormatReader> source;
+    std::vector<std::pair<float, float>> gains;
+    juce::AudioBuffer<float> buffer;
+};
 } // namespace
 
 SampleLibrary::SampleLibrary()
@@ -332,6 +517,8 @@ std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce
         if (! (reader->sampleRate >= saferead::minFileRate && reader->sampleRate <= saferead::maxFileRate) || reader->numChannels > 64)
             return nullptr;
         reader->lengthInSamples = std::min (reader->lengthInSamples, framesFileCanHold (file, *reader));
+        if (reader->numChannels > 2) // (round 190yh: the stereo downmix, above)
+            return std::make_unique<StereoDownmixReader> (std::move (reader));
         return reader;
     };
     // round 190wx (W6-L-2): every reader that decodes up front (MP3, FL's Ogg, WavPack, NCW) can run out of memory on
@@ -367,6 +554,10 @@ std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce
         return reader;
 
     if (auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file)))
+        return reader;
+
+    // a 64-bit float WAV (round 190yh), which JUCE's reader refuses
+    if (auto reader = createFloat64WavReader (file))
         return reader;
 
     // Misleading extension (e.g. an Ogg saved as .wav): try every format by content.
@@ -1759,5 +1950,45 @@ bool SampleLibrary::readForAnalysis (const juce::File& file, double seconds, Sam
     }
     readWavExtras (file, out);
     return true;
+}
+
+std::string undecodableReason (const juce::File& file)
+{
+    const auto size = file.getSize();
+    if (size <= 0)
+        return "the file is empty";
+    unsigned char head[12] {};
+    {
+        juce::FileInputStream in (file);
+        if (! in.openedOk())
+            return "the file could not be opened (in use or no permission)";
+        in.read (head, (int) sizeof (head));
+    }
+    const auto is = [&head] (int at, const char* tag) { return std::memcmp (head + at, tag, std::strlen (tag)) == 0; };
+    const char* container = nullptr;
+    if (is (0, "RIFF") || is (0, "RF64") || is (0, "BW64"))
+        container = "WAV";
+    else if (is (0, "FORM"))
+        container = "AIFF";
+    else if (is (0, "fLaC"))
+        container = "FLAC";
+    else if (is (0, "OggS"))
+        container = "Ogg";
+    else if (is (0, "ID3") || (head[0] == 0xff && (head[1] & 0xe0) == 0xe0))
+        container = "MP3";
+    else if (is (0, "caff"))
+        container = "CAF";
+    else if (is (4, "ftyp"))
+        container = "MP4 / M4A";
+    if (container == nullptr)
+        return "not an audio format LYNX reads";
+    {
+        // a well-formed file without a single frame (an empty "data" chunk): silence, as in FL, not a decoding failure
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        if (const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file)); reader != nullptr && reader->lengthInSamples == 0)
+            return {};
+    }
+    return std::string ("a ") + container + " file whose encoding LYNX does not decode, or a damaged one";
 }
 } // namespace lynx

@@ -1600,4 +1600,44 @@ bool appendWavExtras (const std::string& path, const WavExtras& x, double sample
         return false;
     return appendWavChunks (path, wavExtraChunks (x, sampleRate, frames));
 }
+
+// --- round 190yh ---------------------------------------------------------------------------------------------------
+std::vector<MidiExportLoss> midiExportLosses (const Song& song)
+{
+    std::vector<MidiExportLoss> out;
+    const auto notes = midiExportNotes (song);
+    int slides = 0, panned = 0, fine = 0;
+    std::set<int> channels;
+    for (const auto& n : notes)
+    {
+        slides += n.slide ? 1 : 0;
+        panned += std::abs (n.pan) > 1.0e-4f ? 1 : 0;
+        fine += std::abs (n.finePitch) > 1.0e-3f ? 1 : 0;
+        channels.insert (n.channel);
+    }
+    int automation = 0;
+    if (song.mode == PlayMode::song)
+    {
+        for (const auto& c : song.playlist)
+            automation += c.kind == ClipKind::automation && ! c.muted ? 1 : 0;
+    }
+    int levels = 0;
+    const ChannelDef defaults;
+    for (const auto k : channels)
+        if (k >= 0 && k < (int) song.channels.size())
+        {
+            const auto& c = song.channels[(std::size_t) k];
+            levels += std::abs (c.volume - defaults.volume) > 1.0e-4f || std::abs (c.pan) > 1.0e-4f ? 1 : 0;
+        }
+    const auto add = [&out] (const char* text, int count) {
+        if (count > 0)
+            out.push_back ({ text, count });
+    };
+    add ("Automation clips (not written: {0})", automation);
+    add ("Note slides (written as plain notes: {0})", slides);
+    add ("Per-note pan (not written: {0} notes)", panned);
+    add ("Per-note fine pitch (not written: {0} notes)", fine);
+    add ("Channel volume and pan (not written: {0} channels)", levels);
+    return out;
+}
 } // namespace lynx::exportopts

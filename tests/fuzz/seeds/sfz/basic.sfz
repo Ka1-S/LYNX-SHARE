@@ -1,0 +1,5 @@
+<control> default_path=samples/
+<global> ampeg_release=0.3
+<group> lovel=1 hivel=127
+<region> sample=kick.wav key=36
+<region> sample=snare.wav lokey=37 hikey=40 pitch_keycenter=38 loop_mode=one_shot

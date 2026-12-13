@@ -146,6 +146,9 @@ jobs:
         env:
           LYNX_TEST_MODE: '1'
         run: |
+          # (round 190yh: the windows-2022 image's Git Bash lost unzip in December 2026 (exit 127): 7-Zip, which every
+          # Windows image has, unpacks when unzip is not there)
+          command -v unzip > /dev/null || unzip() { [ "$1" = -q ] && shift; 7z x -bso0 -bsp0 -y "-o$3" "$1"; }
           curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Windows.zip" && unzip -q pv.zip -d pv
           curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o cv.zip "$CLAP_VALIDATOR-windows.zip" && unzip -q cv.zip -d cv
           for t in cv/*.tar.gz; do [ -e "$t" ] && tar xzf "$t" -C cv; done

@@ -2,6 +2,30 @@
     // queue item 58 (a file dropped into LYNX on Linux finishes the XDND drag as accepted: JUCE fix 62), queue item 82
     // (the Playlist's Time markers › Delete, as FL's). Included in the app class of Main.cpp; --round190tetest <report>
     // and --selftest "round190te".
+    // Round 190yh (audit L-selftest, the window-manager leg of scripts/selftest-wm.sh): a test window's native window is
+    // shown and holds the keys before the check clicks and types, as a real window does before the user acts. Under a
+    // window manager both arrive some time after setVisible (the manager maps the window, then gives it the focus): the
+    // checks clicked and typed before that and the keys went nowhere. On a bare X server and on Windows this returns at
+    // once. `settle` dispatches the messages (the focus event among them); at most `ms`.
+    static void waitUntilShownAndFocused (juce::ComponentPeer* peer, const std::function<void()>& settle, int ms = 3000)
+    {
+        if (peer == nullptr)
+            return;
+       #if JUCE_LINUX || JUCE_BSD
+        if (auto* display = juce::lynxX11Display(); display != nullptr)
+            lynx::xdndtest::waitViewable (display, (unsigned long) (juce::pointer_sized_uint) peer->getNativeHandle(), ms);
+       #endif
+        const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+        for (auto asked = false; ! peer->isFocused() && juce::Time::getMillisecondCounter() < end;)
+        {
+            if (! asked)
+                peer->grabFocus(), asked = true;
+            settle();
+            juce::Thread::sleep (10);
+        }
+        settle();
+    }
+
     juce::String round190teCheck (juce::String& log)
     {
         using namespace lynx;
@@ -166,18 +190,12 @@
                 window.setUsingNativeTitleBar (true);
                 window.setContentNonOwned (&ui, true);
                 window.setVisible (true);
-                ui.workspaceForTest().activate (Panel::channelRack);
-                // (round 190yi, notes B21: under a window manager the window is mapped and given the keys a moment later by the
-                // WM; on xd's openbox-at-200 % CI leg the click came first and found no focused window, so this waits on the
-                // clock, up to 3 s, until the window has the keys; a bare X server or Windows gives them at once)
-                window.toFront (true);
-                for (const auto until = juce::Time::getMillisecondCounter() + 3000u; juce::Time::getMillisecondCounter() < until;)
-                {
+                waitUntilShownAndFocused (window.getPeer(), [&] { // (round 190yh: under a window manager; JUCE's messages too)
                     settle();
-                    if (auto* p = window.getPeer(); p != nullptr && p->isFocused())
-                        break;
-                    juce::Thread::sleep (10);
-                }
+                    for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                });
+                ui.workspaceForTest().activate (Panel::channelRack);
+                // (round 190yi's B21 wait for the same thing: rollup 190yj keeps round 190yh's waitUntilShownAndFocused above)
                 ui.grabKeyboardFocus(); // (as the app's main window gives it at start)
                 for (int k = 0; k < 20; ++k)
                     settle();

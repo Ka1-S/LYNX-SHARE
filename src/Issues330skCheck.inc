@@ -254,6 +254,10 @@
                 top.addToDesktop (0);
                 top.setVisible (true); // (mapped; nothing painted yet: no message is dispatched before the probe)
                 auto* peer = top.getPeer();
+                // (round 190yh: under a window manager the window is shown once the manager handled its map request; the
+                // probe ran before that and read nothing. Waited for on the X server only: no message, so no paint)
+                if (peer != nullptr)
+                    xdndtest::waitViewable (display, (unsigned long) (juce::pointer_sized_uint) peer->getNativeHandle(), 3000);
                 const auto pixel = peer != nullptr ? xdndtest::probePixel (display, (unsigned long) (juce::pointer_sized_uint) peer->getNativeHandle(), 20, 20) : -1L;
                 top.removeFromDesktop();
                 settle (100);
@@ -266,8 +270,12 @@
             juce::lynxX11WindowBackground = keep;
             const auto with = newWindowPixel();
             const auto bg = (long) (theme::colour::bg1.getARGB() & 0xffffff);
+            // (round 190yh) a window manager may place the window elsewhere or frame it: without the fix it then shows
+            // whatever is under it there, not necessarily the red window; it is still not LYNX's background
+            const auto managed = xdndtest::windowManagerRunning (display);
             check ("337 a new window shows LYNX's background before its first paint (without fix 58: the screen under it)",
-                   with == bg && without == 0xff0000, "with " + hex (with) + ", without " + hex (without) + ", background " + hex (bg));
+                   with == bg && (managed ? without >= 0 && without != bg : without == 0xff0000),
+                   "with " + hex (with) + ", without " + hex (without) + ", background " + hex (bg) + (managed ? ", window manager" : ""));
             // a light palette: the window background follows
             const auto paletteBefore = theme::currentPalette();
             auto light = paletteBefore;

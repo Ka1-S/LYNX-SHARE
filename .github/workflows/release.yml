@@ -34,6 +34,10 @@ on:
       store_build:
         description: 'MSIX store build 0..9 (a repackaged Store resubmission of the same release; scripts/make-msix-layout.py)'
         default: '0'
+      dry_run:
+        description: 'Dry run (round 190yh): no signing request; builds, tests and packages everything, the symbols archive included, as artifacts only'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -224,7 +228,7 @@ jobs:
   sign:
     name: Sign (SignPath)
     needs: build
-    if: vars.SIGNPATH_ENABLED == 'true'
+    if: vars.SIGNPATH_ENABLED == 'true' && github.event.inputs.dry_run != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 355  # GitHub-hosted jobs stop at 6 h
     permissions:
@@ -468,11 +472,14 @@ jobs:
           echo "$JUCE_SHA256  juce.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
 
+      # (round 190yh, audit L-crashLinux "Linux symbols have no file:line"): -g1 adds the line tables (no types, no locals),
+      # so `addr2line -f -C -i -e LYNX-linux-x86_64.debug 0x<offset>` names the file and line of a frame; the package is
+      # stripped as before. -j 3: GCC's peak on src/Main.cpp grows with them (tests.yml's out-of-memory note)
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$RUNNER_TEMP/juce" \
-            -DCMAKE_C_COMPILER=gcc-13 -DCMAKE_CXX_COMPILER=g++-13
-          cmake --build build --target LYNX -- -k 0
+            -DCMAKE_C_COMPILER=gcc-13 -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_C_FLAGS=-g1 -DCMAKE_CXX_FLAGS=-g1
+          cmake --build build --target LYNX -- -k 0 -j 3
           sha256sum build/LYNX_artefacts/Release/LYNX
 
       - name: Runs on glibc ${{ env.MAX_GLIBC }} without the system's libstdc++

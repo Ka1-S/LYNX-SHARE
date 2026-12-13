@@ -18343,3 +18343,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190xmEngTests.inc" // round 190xm part eng (0.1.35): #496 polyphony counts voices, #493 track delete / undo silence
 #include "Engine190ygTests.inc" // round 190yg (0.1.35 engine parity part 6, instruments): SimSynth revision 14, Patcher passes the song on
 #include "Rollup190yjTests.inc" // rollup 190yj (0.1.35 integration): revisions 14 (190yg) and 15 (190wp's Sytrus FLAT, moved) apart
+#include "Formatsci190yhTests.inc" // round 190yh (0.1.35 B11 formats leftovers + B9 release process): FLM automation, DAWproject sends, MIDI export notes

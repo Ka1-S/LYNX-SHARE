@@ -106,3 +106,9 @@ What it cannot reach: the working content. The Channel rack rows, the Playlist c
 What may help meanwhile: `Help › Search actions...` finds a command by typing its name, and [Shortcuts](/wiki/shortcuts/) lists the keys. `Options › General settings...` has `Interface size` for low vision. This is not a replacement for screen-reader support.
 
 Naming the controls and describing the Channel rack and the Mixer is still to be done, so please do not count on it yet. If you work with a screen reader and want to help us test, open an [issue on GitHub](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose).
+
+## Why does Windows Firewall ask to let LYNX SHARE use the network?
+
+Most often a third-party plugin asks, not LYNX SHARE. Some plugins start a small network service of their own for their license or account; this was seen with PACE / iLok-protected plugins and with sonible's. The plugin runs inside LYNX SHARE, or inside the LYNX SHARE process that scans it, so Windows names LYNX SHARE.
+
+Choosing `Cancel` does not affect LYNX SHARE, but the plugin's own online features may then not work. LYNX SHARE's own remote-control port listens on this computer only (127.0.0.1). Ableton Link is the one feature of LYNX SHARE's own that uses your local network: when you switch it on, allow private networks so it finds other Link apps.

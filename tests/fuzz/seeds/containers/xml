@@ -1,0 +1,466 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project version="1.0">
+  <Application name="LYNX SHARE" version="0.1.34"/>
+  <Transport>
+    <Tempo id="id20" name="Tempo" unit="bpm" min="10" max="522" value="124"/>
+    <TimeSignature id="id21" numerator="4" denominator="4"/>
+  </Transport>
+  <Structure>
+    <Track id="id2" name="Drums" contentType="notes" loaded="true" color="#d9534f">
+      <Channel id="id3" role="regular" audioChannels="2" destination="id1" solo="false">
+        <Devices>
+          <Device id="id22" name="Kick" deviceName="LYNX kick" deviceRole="instrument" deviceVendor="LYNX" deviceID="lynx.instrument.kick" loaded="true">
+            <Enabled id="id23" name="On/Off" value="true"/>
+            <State path="plugins/Kick.lynxpreset"/>
+          </Device>
+          <Device id="id24" name="Parametric EQ" deviceName="LYNX Parametric EQ" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.9" loaded="true">
+            <Enabled id="id25" name="On/Off" value="true"/>
+            <State path="plugins/Parametric EQ.lynxfx"/>
+          </Device>
+          <Device id="id26" name="Distortion" deviceName="LYNX Distortion" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.7" loaded="true">
+            <Enabled id="id27" name="On/Off" value="true"/>
+            <State path="plugins/Distortion.lynxfx"/>
+          </Device>
+        </Devices>
+        <Mute id="id28" name="Mute" value="false"/>
+        <Pan id="id29" name="Pan" unit="normalized" min="0" max="1" value="0.5"/>
+        <Volume id="id30" name="Volume" unit="linear" min="0" max="2" value="0.7164789354728534"/>
+      </Channel>
+    </Track>
+    <Track id="id4" name="Groove" contentType="automation" loaded="true"/>
+    <Track id="id5" name="Bass" contentType="notes" loaded="true" color="#5bc0de">
+      <Channel id="id6" role="regular" audioChannels="2" destination="id1" solo="false">
+        <Devices>
+          <Device id="id31" name="Reese Bass" deviceName="LYNX Synth" deviceRole="instrument" deviceVendor="LYNX" deviceID="lynx.instrument.synth" loaded="true">
+            <Enabled id="id32" name="On/Off" value="true"/>
+            <State path="plugins/Reese Bass.lynxpreset"/>
+          </Device>
+          <Device id="id33" name="Compressor" deviceName="LYNX Compressor" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.1" loaded="true">
+            <Enabled id="id34" name="On/Off" value="true"/>
+            <State path="plugins/Compressor.lynxfx"/>
+          </Device>
+          <Device id="id35" name="Parametric EQ" deviceName="LYNX Parametric EQ" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.9" loaded="true">
+            <Enabled id="id36" name="On/Off" value="true"/>
+            <State path="plugins/Parametric EQ-2.lynxfx"/>
+          </Device>
+        </Devices>
+        <Mute id="id37" name="Mute" value="false"/>
+        <Pan id="id38" name="Pan" unit="normalized" min="0" max="1" value="0.5"/>
+        <Volume id="id39" name="Volume" unit="linear" min="0" max="2" value="0.4447002139570486"/>
+      </Channel>
+    </Track>
+    <Track id="id7" name="Chords" contentType="notes" loaded="true" color="#9b7fd6">
+      <Channel id="id8" role="regular" audioChannels="2" destination="id1" solo="false">
+        <Devices>
+          <Device id="id40" name="Pad" deviceName="LYNX Synth" deviceRole="instrument" deviceVendor="LYNX" deviceID="lynx.instrument.synth" loaded="true">
+            <Enabled id="id41" name="On/Off" value="true"/>
+            <State path="plugins/Pad.lynxpreset"/>
+          </Device>
+          <Device id="id42" name="Chorus" deviceName="LYNX Chorus" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.8" loaded="true">
+            <Enabled id="id43" name="On/Off" value="true"/>
+            <State path="plugins/Chorus.lynxfx"/>
+          </Device>
+          <Device id="id44" name="Reverb" deviceName="LYNX Reverb" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.3" loaded="true">
+            <Enabled id="id45" name="On/Off" value="true"/>
+            <State path="plugins/Reverb.lynxfx"/>
+          </Device>
+        </Devices>
+        <Mute id="id46" name="Mute" value="false"/>
+        <Pan id="id47" name="Pan" unit="normalized" min="0" max="1" value="0.3999999985098839"/>
+        <Volume id="id48" name="Volume" unit="linear" min="0" max="2" value="0.2196304904094255"/>
+      </Channel>
+    </Track>
+    <Track id="id9" name="Melody" contentType="notes" loaded="true" color="#5cb85c">
+      <Channel id="id10" role="regular" audioChannels="2" destination="id1" solo="false">
+        <Devices>
+          <Device id="id49" name="Pluck" deviceName="LYNX Synth" deviceRole="instrument" deviceVendor="LYNX" deviceID="lynx.instrument.synth" loaded="true">
+            <Enabled id="id50" name="On/Off" value="true"/>
+            <State path="plugins/Pluck.lynxpreset"/>
+          </Device>
+          <Device id="id51" name="Delay" deviceName="LYNX Delay" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.2" loaded="true">
+            <Enabled id="id52" name="On/Off" value="true"/>
+            <State path="plugins/Delay.lynxfx"/>
+          </Device>
+          <Device id="id53" name="Reverb" deviceName="LYNX Reverb" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.3" loaded="true">
+            <Enabled id="id54" name="On/Off" value="true"/>
+            <State path="plugins/Reverb-2.lynxfx"/>
+          </Device>
+        </Devices>
+        <Mute id="id55" name="Mute" value="false"/>
+        <Pan id="id56" name="Pan" unit="normalized" min="0" max="1" value="0.625"/>
+        <Volume id="id57" name="Volume" unit="linear" min="0" max="2" value="0.462086021900177"/>
+      </Channel>
+    </Track>
+    <Track id="id11" name="Hook" contentType="notes" loaded="true" color="#4fc3a1">
+      <Channel id="id12" role="regular" audioChannels="2" destination="id1" solo="false">
+        <Devices>
+          <Device id="id58" name="Supersaw" deviceName="LYNX Synth" deviceRole="instrument" deviceVendor="LYNX" deviceID="lynx.instrument.synth" loaded="true">
+            <Enabled id="id59" name="On/Off" value="true"/>
+            <State path="plugins/Supersaw.lynxpreset"/>
+          </Device>
+          <Device id="id60" name="Effector" deviceName="LYNX Effector" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.17" loaded="true">
+            <Enabled id="id61" name="On/Off" value="true"/>
+            <State path="plugins/Effector.lynxfx"/>
+          </Device>
+          <Device id="id62" name="Delay" deviceName="LYNX Delay" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.2" loaded="true">
+            <Enabled id="id63" name="On/Off" value="true"/>
+            <State path="plugins/Delay-2.lynxfx"/>
+          </Device>
+        </Devices>
+        <Mute id="id64" name="Mute" value="false"/>
+        <Pan id="id65" name="Pan" unit="normalized" min="0" max="1" value="0.5"/>
+        <Volume id="id66" name="Volume" unit="linear" min="0" max="2" value="0.32153692841529846"/>
+      </Channel>
+    </Track>
+    <Track id="id13" name="Automation" contentType="automation" loaded="true"/>
+    <Track id="id14" name="Clap" contentType="notes" loaded="true" color="#f0ad4e">
+      <Channel id="id15" role="regular" audioChannels="2" destination="id1" solo="false">
+        <Devices>
+          <Device id="id67" name="Clap" deviceName="LYNX clap" deviceRole="instrument" deviceVendor="LYNX" deviceID="lynx.instrument.clap" loaded="true">
+            <Enabled id="id68" name="On/Off" value="true"/>
+            <State path="plugins/Clap.lynxpreset"/>
+          </Device>
+        </Devices>
+        <Mute id="id69" name="Mute" value="false"/>
+        <Pan id="id70" name="Pan" unit="normalized" min="0" max="1" value="0.5"/>
+        <Volume id="id71" name="Volume" unit="linear" min="0" max="2" value="0.5040105581283569"/>
+      </Channel>
+    </Track>
+    <Track id="id16" name="Hat" contentType="notes" loaded="true" color="#f7d774">
+      <Channel id="id17" role="regular" audioChannels="2" destination="id1" solo="false">
+        <Devices>
+          <Device id="id72" name="Hat" deviceName="LYNX hat" deviceRole="instrument" deviceVendor="LYNX" deviceID="lynx.instrument.hat" loaded="true">
+            <Enabled id="id73" name="On/Off" value="true"/>
+            <State path="plugins/Hat.lynxpreset"/>
+          </Device>
+        </Devices>
+        <Mute id="id74" name="Mute" value="false"/>
+        <Pan id="id75" name="Pan" unit="normalized" min="0" max="1" value="0.5"/>
+        <Volume id="id76" name="Volume" unit="linear" min="0" max="2" value="0.32153692841529846"/>
+      </Channel>
+    </Track>
+    <Track id="id18" name="Snare" contentType="notes" loaded="true" color="#e8835a">
+      <Channel id="id19" role="regular" audioChannels="2" destination="id1" solo="false">
+        <Devices>
+          <Device id="id77" name="Snare" deviceName="LYNX snare" deviceRole="instrument" deviceVendor="LYNX" deviceID="lynx.instrument.snare" loaded="true">
+            <Enabled id="id78" name="On/Off" value="true"/>
+            <State path="plugins/Snare.lynxpreset"/>
+          </Device>
+        </Devices>
+        <Mute id="id79" name="Mute" value="false"/>
+        <Pan id="id80" name="Pan" unit="normalized" min="0" max="1" value="0.5"/>
+        <Volume id="id81" name="Volume" unit="linear" min="0" max="2" value="0.43576565384864807"/>
+      </Channel>
+    </Track>
+    <Track id="id0" name="Master" contentType="audio notes" loaded="true">
+      <Channel id="id1" role="master" audioChannels="2" solo="false">
+        <Devices>
+          <Device id="id82" name="Parametric EQ" deviceName="LYNX Parametric EQ" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.9" loaded="true">
+            <Enabled id="id83" name="On/Off" value="true"/>
+            <State path="plugins/Parametric EQ-3.lynxfx"/>
+          </Device>
+          <Device id="id84" name="Limiter" deviceName="LYNX Limiter" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.5" loaded="true">
+            <Enabled id="id85" name="On/Off" value="true"/>
+            <State path="plugins/Limiter.lynxfx"/>
+          </Device>
+          <Device id="id86" name="Apex Limiter" deviceName="LYNX Apex Limiter" deviceRole="audioFX" deviceVendor="LYNX" deviceID="lynx.effect.66" loaded="true">
+            <Enabled id="id87" name="On/Off" value="true"/>
+            <State path="plugins/Apex Limiter.lynxfx"/>
+          </Device>
+        </Devices>
+        <Mute id="id88" name="Mute" value="false"/>
+        <Pan id="id89" name="Pan" unit="normalized" min="0" max="1" value="0.5"/>
+        <Volume id="id90" name="Volume" unit="linear" min="0" max="2" value="1"/>
+      </Channel>
+    </Track>
+  </Structure>
+  <Arrangement id="id91">
+    <Lanes timeUnit="beats" id="id92">
+      <Lanes track="id2" id="id93">
+        <Clips id="id94">
+          <Clip time="32" duration="4" playStart="0" name="Beat" color="#d9534f">
+            <Notes id="id95">
+              <Note time="0" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="1" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="2" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="36" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="40" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="44" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="48" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="52" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="56" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="60" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="64" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="68" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="72" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="76" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="80" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="84" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="88" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+          <Clip time="92" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id95"/>
+        </Clips>
+      </Lanes>
+      <Lanes track="id14" id="id96">
+        <Clips id="id97">
+          <Clip time="32" duration="4" playStart="0" name="Beat" color="#d9534f">
+            <Notes id="id98">
+              <Note time="1" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="36" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="40" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="44" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="48" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="48" duration="4" playStart="0" name="Groove" color="#f0ad4e">
+            <Notes id="id99">
+              <Note time="1" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="52" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="52" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="56" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="56" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="60" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="60" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="64" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="64" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="68" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="68" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="72" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="72" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="76" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="76" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="80" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="80" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="84" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="84" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="88" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="88" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+          <Clip time="92" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id98"/>
+          <Clip time="92" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id99"/>
+        </Clips>
+      </Lanes>
+      <Lanes track="id16" id="id100">
+        <Clips id="id101">
+          <Clip time="32" duration="4" playStart="0" name="Beat" color="#d9534f">
+            <Notes id="id102">
+              <Note time="0.5" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="1.5" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="2.5" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3.5" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="36" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="40" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="44" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="48" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="48" duration="4" playStart="0" name="Groove" color="#f0ad4e">
+            <Notes id="id103">
+              <Note time="0" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="0.25" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="0.5" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="0.75" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="1" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="1.25" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="1.5" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="1.75" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="2" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="2.25" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="2.5" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="2.75" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3.25" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3.5" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3.75" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="52" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="52" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="56" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="56" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="60" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="60" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="64" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="64" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="68" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="68" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="72" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="72" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="76" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="76" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="80" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="80" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="84" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="84" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="88" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="88" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+          <Clip time="92" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id102"/>
+          <Clip time="92" duration="4" playStart="0" name="Groove" color="#f0ad4e" reference="id103"/>
+        </Clips>
+      </Lanes>
+      <Lanes track="id18" id="id104">
+        <Clips id="id105">
+          <Clip time="32" duration="4" playStart="0" name="Beat" color="#d9534f">
+            <Notes id="id106">
+              <Note time="1.75" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+              <Note time="3.75" duration="0.25" channel="0" key="60" vel="0.7799999713897705" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="36" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="40" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="44" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="48" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="52" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="56" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="60" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="64" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="68" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="72" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="76" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="80" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="84" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="88" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+          <Clip time="92" duration="4" playStart="0" name="Beat" color="#d9534f" reference="id106"/>
+        </Clips>
+      </Lanes>
+      <Lanes track="id5" id="id107">
+        <Clips id="id108">
+          <Clip time="32" duration="16" playStart="0" name="Bass" color="#5bc0de">
+            <Notes id="id109">
+              <Note time="0" duration="0.4" channel="0" key="57" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="0.5" duration="0.4" channel="0" key="57" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="1" duration="0.4" channel="0" key="57" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="2" duration="0.4" channel="0" key="57" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="2.5" duration="0.4" channel="0" key="57" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="3" duration="0.4" channel="0" key="69" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="3.5" duration="0.4" channel="0" key="57" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="4" duration="0.4" channel="0" key="53" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="4.5" duration="0.4" channel="0" key="53" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="5" duration="0.4" channel="0" key="53" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="6" duration="0.4" channel="0" key="53" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="6.5" duration="0.4" channel="0" key="53" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="7" duration="0.4" channel="0" key="65" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="7.5" duration="0.4" channel="0" key="53" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="8" duration="0.4" channel="0" key="60" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="8.5" duration="0.4" channel="0" key="60" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="9" duration="0.4" channel="0" key="60" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="10" duration="0.4" channel="0" key="60" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="10.5" duration="0.4" channel="0" key="60" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="11" duration="0.4" channel="0" key="72" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="11.5" duration="0.4" channel="0" key="60" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="12" duration="0.4" channel="0" key="55" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="12.5" duration="0.4" channel="0" key="55" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="13" duration="0.4" channel="0" key="55" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="14" duration="0.4" channel="0" key="55" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="14.5" duration="0.4" channel="0" key="55" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="15" duration="0.4" channel="0" key="67" vel="0.8999999761581421" rel="0.5"/>
+              <Note time="15.5" duration="0.4" channel="0" key="55" vel="0.6499999761581421" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="48" duration="16" playStart="0" name="Bass" color="#5bc0de" reference="id109"/>
+          <Clip time="80" duration="16" playStart="0" name="Bass" color="#5bc0de" reference="id109"/>
+        </Clips>
+      </Lanes>
+      <Lanes track="id7" id="id110">
+        <Clips id="id111">
+          <Clip time="0" duration="16" playStart="0" name="Chords" color="#9b7fd6">
+            <Notes id="id112">
+              <Note time="0" duration="3.9" channel="0" key="57" vel="0.699999988079071" rel="0.5"/>
+              <Note time="0" duration="3.9" channel="0" key="60" vel="0.699999988079071" rel="0.5"/>
+              <Note time="0" duration="3.9" channel="0" key="64" vel="0.699999988079071" rel="0.5"/>
+              <Note time="4" duration="3.9" channel="0" key="53" vel="0.699999988079071" rel="0.5"/>
+              <Note time="4" duration="3.9" channel="0" key="57" vel="0.699999988079071" rel="0.5"/>
+              <Note time="4" duration="3.9" channel="0" key="60" vel="0.699999988079071" rel="0.5"/>
+              <Note time="8" duration="3.9" channel="0" key="55" vel="0.699999988079071" rel="0.5"/>
+              <Note time="8" duration="3.9" channel="0" key="60" vel="0.699999988079071" rel="0.5"/>
+              <Note time="8" duration="3.9" channel="0" key="64" vel="0.699999988079071" rel="0.5"/>
+              <Note time="12" duration="3.9" channel="0" key="55" vel="0.699999988079071" rel="0.5"/>
+              <Note time="12" duration="3.9" channel="0" key="59" vel="0.699999988079071" rel="0.5"/>
+              <Note time="12" duration="3.9" channel="0" key="62" vel="0.699999988079071" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="16" duration="16" playStart="0" name="Chords" color="#9b7fd6" reference="id112"/>
+          <Clip time="64" duration="16" playStart="0" name="Chords" color="#9b7fd6" reference="id112"/>
+        </Clips>
+      </Lanes>
+      <Lanes track="id9" id="id113">
+        <Clips id="id114">
+          <Clip time="16" duration="16" playStart="0" name="Melody" color="#5cb85c">
+            <Notes id="id115">
+              <Note time="0" duration="0.4" channel="0" key="69" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="0.5" duration="0.4" channel="0" key="72" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="1" duration="0.4" channel="0" key="76" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="1.5" duration="0.9" channel="0" key="74" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="2" duration="0.4" channel="0" key="72" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="2.5" duration="0.4" channel="0" key="69" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="3" duration="0.4" channel="0" key="67" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="4" duration="0.4" channel="0" key="65" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="4.5" duration="0.4" channel="0" key="69" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="5" duration="0.4" channel="0" key="72" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="5.5" duration="0.9" channel="0" key="74" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="6" duration="0.4" channel="0" key="72" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="6.5" duration="0.4" channel="0" key="69" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="7" duration="0.4" channel="0" key="67" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="8" duration="0.4" channel="0" key="72" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="8.5" duration="0.4" channel="0" key="76" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="9" duration="0.4" channel="0" key="79" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="9.5" duration="0.9" channel="0" key="76" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="10" duration="0.4" channel="0" key="74" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="10.5" duration="0.4" channel="0" key="72" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="11" duration="0.4" channel="0" key="74" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="12" duration="0.4" channel="0" key="71" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="12.5" duration="0.4" channel="0" key="74" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="13" duration="0.4" channel="0" key="79" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="13.5" duration="0.9" channel="0" key="78" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="14" duration="0.4" channel="0" key="76" vel="0.8500000238418579" rel="0.5"/>
+              <Note time="14.5" duration="0.4" channel="0" key="74" vel="0.6499999761581421" rel="0.5"/>
+              <Note time="15" duration="0.4" channel="0" key="71" vel="0.8500000238418579" rel="0.5"/>
+            </Notes>
+          </Clip>
+          <Clip time="32" duration="16" playStart="0" name="Melody" color="#5cb85c" reference="id115"/>
+          <Clip time="48" duration="16" playStart="0" name="Melody" color="#5cb85c" reference="id115"/>
+          <Clip time="80" duration="16" playStart="0" name="Melody" color="#5cb85c" reference="id115"/>
+        </Clips>
+      </Lanes>
+      <Lanes track="id11" id="id116">
+        <Clips id="id117">
+          <Clip time="80" duration="16" playStart="0" name="Hook" color="#4fc3a1">
+            <Notes id="id118">
+              <Note time="0" duration="1.4" channel="0" key="76" vel="0.800000011920929" rel="0.5"/>
+              <Note time="1.5" duration="1.4" channel="0" key="73" vel="0.800000011920929" rel="0.5"/>
+              <Note time="3" duration="1" channel="0" key="70" vel="0.800000011920929" rel="0.5"/>
+              <Note time="4" duration="1.4" channel="0" key="72" vel="0.800000011920929" rel="0.5"/>
+              <Note time="5.5" duration="1.4" channel="0" key="69" vel="0.800000011920929" rel="0.5"/>
+              <Note time="7" duration="1" channel="0" key="66" vel="0.800000011920929" rel="0.5"/>
+              <Note time="8" duration="1.4" channel="0" key="76" vel="0.800000011920929" rel="0.5"/>
+              <Note time="9.5" duration="1.4" channel="0" key="73" vel="0.800000011920929" rel="0.5"/>
+              <Note time="11" duration="1" channel="0" key="70" vel="0.800000011920929" rel="0.5"/>
+              <Note time="12" duration="1.4" channel="0" key="74" vel="0.800000011920929" rel="0.5"/>
+              <Note time="13.5" duration="1.4" channel="0" key="71" vel="0.800000011920929" rel="0.5"/>
+              <Note time="15" duration="1" channel="0" key="68" vel="0.800000011920929" rel="0.5"/>
+            </Notes>
+          </Clip>
+        </Clips>
+      </Lanes>
+      <Lanes track="id13" id="id119">
+        <Points id="id120" unit="linear">
+          <Target parameter="id48"/>
+          <RealPoint time="0" value="0.05676933377981186" interpolation="linear"/>
+          <RealPoint time="32" value="1" interpolation="linear"/>
+        </Points>
+      </Lanes>
+    </Lanes>
+    <Markers id="id121">
+      <Marker time="0" name="Intro"/>
+      <Marker time="32" name="Drop"/>
+      <Marker time="64" name="Breakdown"/>
+      <Marker time="80" name="Final"/>
+    </Markers>
+  </Arrangement>
+  <Scenes/>
+</Project>

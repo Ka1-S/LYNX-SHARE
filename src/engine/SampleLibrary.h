@@ -126,4 +126,10 @@ private:
 };
 // Brings in from disk the range [from, to) (seconds) of a mapped sample. Any thread except the audio thread.
 void prefetchSample (const SampleData& data, double fromSeconds, double toSeconds);
+
+// Round 190yh (audit G-audioDecode "an unreadable sample has no import-report line"): why a file that exists could not be
+// decoded, in English for the import report: "the file is empty", "not an audio format LYNX reads", or a known audio
+// container whose encoding LYNX does not decode or which is damaged. "" when the file is a readable audio file that holds
+// no audio (FL keeps such zero-length WAVs inside some projects: they play silence in FL too, nothing is lost).
+std::string undecodableReason (const juce::File& file);
 } // namespace lynx

@@ -520,6 +520,15 @@
 #    (the issue #45 patch) and a menu-like (temporary) window is the modal one (dismissBlockingModals does nothing
 #    otherwise): both are checked first, once per event, without asking the server; then the walk runs as before.
 
+# 71. (round 190xq, the 0.1.35 Clip-launch monkey gate; number checked against every 0.1.35 branch: 68-70 are taken by
+#    perf035_190wv / tempo035_190xg) Linux/BSD only, juce_gui_basics/native/juce_XWindowSystem_linux.cpp: a ConfigureNotify
+#    of a window that is no peer (a window manager's frame) made JUCE ask, for every peer, whether that window is one of its
+#    parents: isParentWindowOf walks up with XQueryTree, one round trip per level, so each frame move or restack cost
+#    peers x depth round trips. With the ~50 windows the monkey leaves open (openbox, Xvfb) the message thread stalled
+#    2-6 s inside XQueryTree (7 of 8 seeds, round 190xd). The answer only matters when the frame moved or changed size
+#    (the issue #45 patch) and a menu-like (temporary) window is the modal one (dismissBlockingModals does nothing
+#    otherwise): both are checked first, once per event, without asking the server; then the walk runs as before.
+
 # Used by CMake (lynx_patch_juce on the fetched JUCE) and by scripts/build-windows-zig.sh, which runs this file with
 # `cmake -DJUCE_DIR=<a copy of JUCE's juce_gui_basics module> -P cmake/LynxPatchJuce.cmake`.
 

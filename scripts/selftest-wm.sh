@@ -55,8 +55,13 @@ stop_x
 # 2. two screens, openbox, 100 %
 start_x twoscreens +xinerama -screen 0 1920x1080x24 -screen 1 1280x1024x24
 extra=""
-run stab190xd 600 --stab190xdtest "$out/stab190xd-2screens.txt"
-grep -q '^stab190xd=OK' "$out/stab190xd-2screens.txt" 2> /dev/null || { ok=0; grep -E '^FAIL|^stab190xd=' "$out/stab190xd-2screens.txt" 2> /dev/null | head -20; }
+# (round 190yh: a build without round 190xd's check would start the app normally on an unknown option: skip that part)
+if grep -qaF -- '--stab190xdtest' "$app"; then
+    run stab190xd 600 --stab190xdtest "$out/stab190xd-2screens.txt"
+    grep -q '^stab190xd=OK' "$out/stab190xd-2screens.txt" 2> /dev/null || { ok=0; grep -E '^FAIL|^stab190xd=' "$out/stab190xd-2screens.txt" 2> /dev/null | head -20; }
+else
+    echo "stab190xd: not in this build (skipped)"
+fi
 run menusweep 900 --menuwindows190sktest "$out/menusweep-2screens.txt"
 grep -q '^menuwindows190sk=OK' "$out/menusweep-2screens.txt" 2> /dev/null || { ok=0; grep -E '^FAIL|^menuwindows190sk=' "$out/menusweep-2screens.txt" 2> /dev/null | head -20; }
 stop_x

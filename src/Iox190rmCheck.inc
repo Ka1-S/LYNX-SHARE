@@ -4,6 +4,58 @@
     //   LYNX --convert190rm <in> <out.(lynx|flp|zip|als|dawproject|flm|mid)> [--savecopyfor <release>] [--package190rm]
     // (--package190rm: <out> is written as File › Export › Zipped loop package; --savecopyfor as Save a copy for an older LYNX)
     // The import report, the export's notes and "result=OK" / "result=ERROR <why>" go to "<out>.txt".
+    // Round 190yh (audit G-packages "the headless convert route cannot open a .zip", L-goldRenders "--export takes no
+    // .dawproject, rc 1 with no message"): what File › Open does with a file, without a window, for --convert190rm and
+    // --export. A package (.zip, a zipped .band / .blx) is unpacked into `unpacked` (a temporary folder the caller removes)
+    // and the project inside is opened; a MIDI file through the MIDI reader; .lynx / .json as LYNX projects; every other
+    // file through the import's pipeline (.flp, .als, .flm, .dawproject, .band, .blx, .mmp, modules). False with a reason.
+    struct HeadlessUnpacked
+    {
+        juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("lynx-unpacked", {}, false);
+        ~HeadlessUnpacked() { dir.deleteRecursively(); }
+    };
+    static bool openHeadless (lynx::AudioEngine& loader, juce::File input, const juce::File& unpacked, juce::String& error)
+    {
+        using namespace lynx;
+        if (! input.existsAsFile() && ! input.isDirectory())
+        {
+            error = "no such file: " + input.getFullPathName();
+            return false;
+        }
+        const auto zipped = [&input] {
+            juce::FileInputStream in (input);
+            return in.openedOk() && in.readByte() == 'P' && in.readByte() == 'K';
+        };
+        if (input.hasFileExtension ("zip") || (input.hasFileExtension ("band;blx") && input.existsAsFile() && zipped()))
+        {
+            unpacked.createDirectory();
+            const auto project = ProjectPackage::extractZip (input, unpacked, error);
+            if (project == juce::File())
+            {
+                if (error.isEmpty())
+                    error = "the package holds no project LYNX opens";
+                return false;
+            }
+            input = project;
+        }
+        auto ok = false;
+        if (input.hasFileExtension ("mid;midi"))
+        {
+            if (auto song = MidiFileIo::loadSong (input, error))
+                loader.setSong (std::move (*song)), ok = true;
+        }
+        else if (input.hasFileExtension (juce::String (ProjectFile::extension).substring (1)) || input.hasFileExtension ("json"))
+        {
+            if (auto song = ProjectFile::load (input, error))
+                loader.setSong (std::move (*song)), ok = true;
+        }
+        else
+            ok = loader.importFlpFile (input, error);
+        if (! ok && error.isEmpty())
+            error = "LYNX could not open " + input.getFileName();
+        return ok;
+    }
+
     void runConvert190rm (const juce::String& inputPath, const juce::String& outputPath)
     {
         using namespace lynx;
@@ -14,20 +66,10 @@
         // "timing.exportMs" in the report
         const auto t0 = juce::Time::getMillisecondCounterHiRes();
         auto tOpened = t0, tWritten = t0;
+        const HeadlessUnpacked unpacked; // (a package's files: removed when the route ends)
         {
             AudioEngine loader (false);
-            if (input.hasFileExtension ("mid;midi"))
-            {
-                if (auto song = MidiFileIo::loadSong (input, error))
-                    loader.setSong (std::move (*song)), ok = true;
-            }
-            else if (input.hasFileExtension (juce::String (ProjectFile::extension).substring (1)) || input.hasFileExtension ("json"))
-            {
-                if (auto song = ProjectFile::load (input, error))
-                    loader.setSong (std::move (*song)), ok = true;
-            }
-            else
-                ok = loader.importFlpFile (input, error);
+            ok = openHeadless (loader, input, unpacked.dir, error);
 
             tOpened = juce::Time::getMillisecondCounterHiRes();
             if (ok)
@@ -42,7 +84,7 @@
                 report << "import.converted=" << joined (r.converted) << "\nimport.approximated=" << joined (r.approximated)
                        << "\nimport.unsupported=" << joined (r.unsupported) << "\nimport.notReproduced=" << joined (r.notReproduced)
                        << "\nimport.droppedEffects=" << joined (r.droppedEffects) << "\nimport.partialEffects=" << joined (r.partialEffects)
-                       << "\nimport.missingSamples=" << r.missingSamples << "\n";
+                       << "\nimport.missingSamples=" << r.missingSamples << "\nimport.undecodableSamples=" << r.undecodableSamples << "\n";
                 loader.capturePluginStates();
                 const auto& song = loader.getSong();
                 juce::StringArray notes;
@@ -107,7 +149,11 @@
                         notes.add ((l.sound ? "sound: " : "other: ") + lynx::utf8text::toJuce (l.text).replace ("{0}", lynx::utf8text::toJuce (l.detail)));
                 }
                 else if (output.hasFileExtension ("mid;midi"))
+                {
                     ok = MidiFileIo::saveSong (song, output, error);
+                    for (const auto& l : exportopts::midiExportLosses (song)) // (round 190yh: what the .mid leaves out)
+                        notes.add ("sound: " + lynx::utf8text::toJuce (l.text).replace ("{0}", juce::String (l.count)));
+                }
                 else
                 {
                     ok = false;

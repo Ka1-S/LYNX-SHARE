@@ -83,6 +83,7 @@
 #include "core/BlxImport.h"  // round 190jr: BandLab projects (.blx)
 #include "core/LmmsImport.h" // round 190tx: LMMS projects (.mmp, .mmpz)
 #include "engine/ProjectPackage.h"
+#include "engine/MidiFileIo.h" // (round 190yh: Import tracks from a MIDI file)
 #include "core/LoadTrace.h"
 #include "core/Instruments.h"
 #include "core/Denormals.h"
@@ -5427,6 +5428,122 @@ bool rootReachable (const std::string& root)
     return result->load() == 1; // still unknown after 2 s: treated as missing (the probe thread finishes on its own)
 }
 
+// Round 190yh (audit G-flm 7b9bb8: an .flm with 85 missing samples took 16 s to open, 0.18 s per missing sample):
+// an import probes several candidate places per sample (the project's folder, the path saved on the device, each
+// resources folder...), and every probe of a file that is not there is a full file-system query, slow on network and
+// mounted drives; on Linux / macOS platform::localFile also listed the file's folder each time, to match FL's Windows
+// spelling in any letter case (Elvira, 84 missing: the project folder listed 84 times, 7.5 s on a mounted drive).
+// The folders asked about are listed once per open instead: a folder that does not exist answers
+// every file in it at once, a listed one answers from its names (a hit is still confirmed with the file system).
+// A folder with more than `maxEntries` files is not listed (its files are probed one by one, as before); anything
+// the import writes (an embedded sample saved) clears the index.
+class FolderIndex
+{
+public:
+    // `utf8Path` as the importers give it (FL's Windows spelling on Linux / macOS too): platform::localFile semantics
+    bool fileExists (const std::string& utf8Path)
+    {
+        auto text = lynx::utf8text::toJuce (utf8Path);
+       #if ! JUCE_WINDOWS
+        text = text.replaceCharacter ('\\', '/');
+       #endif
+        if (! juce::File::isAbsolutePath (text))
+            return platform::localFile (utf8Path).existsAsFile();
+        const juce::File file (text);
+        const auto folder = file.getParentDirectory().getFullPathName();
+        const auto name = key (file.getFileName());
+        // -1 = not indexed yet, 0 = not there, 1 = ask the file system, 2 = the folder is not there (in any letter case)
+        const auto answer = [&]() -> int {
+            const std::lock_guard<std::mutex> lock (mutex);
+            const auto it = folders.find (folder);
+            if (it == folders.end())
+                return -1;
+            if (it->second.state == Listing::missing)
+                return 2;
+            return it->second.state == Listing::listed && it->second.names.count (name) == 0 ? 0 : 1;
+        };
+        auto known = answer();
+        if (known < 0)
+        {
+            Listing made;
+            auto dir = file.getParentDirectory();
+           #if ! JUCE_WINDOWS
+            if (! dir.isDirectory())
+                dir = platform::localFile (dir.getFullPathName()); // (a folder spelt in another letter case: found once, not per file)
+           #endif
+            if (dir.isDirectory())
+            {
+                made.state = Listing::listed;
+                int seen = 0;
+                // (round 190xe, kept at rollup 190yj: std::filesystem gives names and types from the directory read itself;
+                // JUCE's iterator asks every entry's size and times, one round trip each on a network or WSL drive: Live's
+                // Sample Reference.als, 2,679 probes in 39 folders, took 48 s one by one. UTF-16 on Windows: core/Utf8Path.h)
+                std::error_code ec;
+                for (std::filesystem::directory_iterator it (lynx::upath::fromUtf8 (dir.getFullPathName().toStdString()), ec), end; ! ec && it != end; it.increment (ec))
+                {
+                    std::error_code typeError;
+                    if (it->is_directory (typeError))
+                        continue;
+                    if (++seen > maxEntries)
+                    {
+                        made.state = Listing::tooBig;
+                        made.names.clear();
+                        break;
+                    }
+                    made.names.insert (key (lynx::utf8text::toJuce (lynx::upath::toUtf8 (it->path().filename()))));
+                }
+                if (ec) // (a folder not read to its end: its files are asked one by one)
+                {
+                    made.state = Listing::tooBig;
+                    made.names.clear();
+                }
+            }
+            {
+                const std::lock_guard<std::mutex> lock (mutex);
+                folders.emplace (folder, std::move (made));
+            }
+            known = answer();
+        }
+        if (known == 0 || known == 2)
+            return false; // (no file of that name in any letter case, or no such folder: platform::localFile's walk would list the folders again)
+        {
+            const std::lock_guard<std::mutex> lock (mutex);
+            if (found.count (utf8Path) != 0)
+                return true; // (an importer asks for one file several times: candidates, then its length, then its data)
+        }
+        const auto exists = platform::localFile (utf8Path).existsAsFile(); // (a folder spelt in another case on Linux / macOS: the walk finds it)
+        if (exists)
+        {
+            const std::lock_guard<std::mutex> lock (mutex);
+            found.insert (utf8Path);
+        }
+        return exists;
+    }
+
+    void clear()
+    {
+        const std::lock_guard<std::mutex> lock (mutex);
+        folders.clear();
+        found.clear();
+    }
+
+    static constexpr int maxEntries = 5000; // (as the .blx folder walk: a project left in Downloads is not listed whole)
+
+private:
+    struct Listing
+    {
+        enum State { missing, listed, tooBig } state = missing;
+        std::set<juce::String> names;
+    };
+    static juce::String key (const juce::String& name)
+    {
+        return name.toLowerCase(); // (any letter case: platform::localFile matches names that way on Linux too)
+    }
+    std::mutex mutex;
+    std::map<juce::String, Listing> folders;
+    std::set<std::string> found; // paths found during this open
+};
+
 std::string userOf (const Song& song, std::size_t track)
 {
     return song.mixer[track].name.empty() ? (track == 0 ? std::string ("Master") : "Insert " + std::to_string (track)) : song.mixer[track].name;
@@ -5682,62 +5799,13 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             loadtrace::add ("probe_root", loadtrace::msSince (t));
             return ok;
         });
-        // round 190xe: a folder asked about a second time is listed once and answered from the list (Live's Sample
-        // Reference.als: 2,679 probes in 39 folders took 48 s one by one on a Windows drive seen from WSL); a name the list
-        // holds in another case only is still asked of the file system (case-insensitive drives)
-        struct FolderLists
-        {
-            std::mutex lock;
-            std::map<std::string, int> asked;
-            std::map<std::string, std::pair<std::set<std::string>, std::set<std::string>>> names; // (exact, lower case)
-        };
-        auto folders = std::make_shared<FolderLists>();
-        options.fileExists = [roots, folders] (const std::string& path) {
+        auto folderIndex = std::make_shared<FolderIndex>(); // (round 190yh: one listing per folder, not a query per file; round 190xe's listing: rollup 190yj)
+        options.fileExists = [roots, folderIndex] (const std::string& path) {
             if (! roots->rootAvailable (path))
                 return false;
             const auto t = std::chrono::steady_clock::now();
-            // (the path as it is when it is a plain absolute one: platform::localFile's own check of it, a file system
-            // round trip per sample on Linux / macOS, is what the folder's listing answers)
-            const auto raw = lynx::utf8text::toJuce (path);
-#if JUCE_WINDOWS
-            const auto file = platform::localFile (raw);
-#else
-            const auto file = ! raw.containsChar ('\\') && juce::File::isAbsolutePath (raw) ? juce::File (raw) : platform::localFile (raw);
-#endif
-            const auto folder = file.getParentDirectory().getFullPathName().toStdString();
-            const auto name = file.getFileName();
-            int answer = -1; // −1: ask the file system
-            {
-                const std::scoped_lock l (folders->lock);
-                auto it = folders->names.find (folder);
-                if (it == folders->names.end() && ++folders->asked[folder] >= 2)
-                {
-                    // (std::filesystem: names and types from the directory read itself; JUCE's iterator asks every
-                    // entry's size and times, one round trip each on a network or WSL drive)
-                    auto& lists = folders->names[folder];
-                    std::error_code ec;
-                    const auto dir = upath::fromUtf8 (folder); // (UTF-16 on Windows: core/Utf8Path.h)
-                    for (std::filesystem::directory_iterator it (dir, ec), end; ! ec && it != end; it.increment (ec))
-                    {
-                        std::error_code typeError;
-                        if (it->is_directory (typeError))
-                            continue;
-                        const auto entry = lynx::utf8text::toJuce (upath::toUtf8 (it->path().filename()));
-                        lists.first.insert (entry.toStdString());
-                        lists.second.insert (entry.toLowerCase().toStdString());
-                    }
-                    if (ec) // (a folder not read to its end: its files are asked one by one, as before, and it is not listed again)
-                    {
-                        folders->names.erase (folder);
-                        folders->asked[folder] = std::numeric_limits<int>::min() / 2;
-                    }
-                    it = folders->names.find (folder);
-                }
-                if (it != folders->names.end())
-                    answer = it->second.first.count (name.toStdString()) > 0 ? 1 : it->second.second.count (name.toLowerCase().toStdString()) > 0 ? -1 : 0;
-            }
-            const auto exists = answer >= 0 ? answer == 1 : platform::localFile (raw).existsAsFile();
-            loadtrace::add (answer >= 0 ? "probe_listed" : "probe_file", loadtrace::msSince (t));
+            const auto exists = folderIndex->fileExists (path);
+            loadtrace::add ("probe_file", loadtrace::msSince (t));
             return exists;
         };
         options.readFile = [roots] (const std::string& path) {
@@ -5765,7 +5833,8 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             return (double) sample->frames() / sample->sampleRate;
         };
         // WAV that only exists inside the .flp (Slicex): goes to %APPDATA%\LYNX\flp-embedded, keyed by content
-        options.saveEmbedded = [] (const std::vector<std::uint8_t>& wav, const std::string& name) -> std::string {
+        options.saveEmbedded = [folderIndex] (const std::vector<std::uint8_t>& wav, const std::string& name) -> std::string {
+            folderIndex->clear(); // (a file the index has not seen)
             const auto folder = PluginHost::settingsFolder().getChildFile ("flp-embedded");
             folder.createDirectory();
             const auto hash = juce::String::toHexString ((juce::int64) juce::DefaultHashFunctions::generateHash (
@@ -6006,16 +6075,20 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         const auto decodeStarted = std::chrono::steady_clock::now();
         std::atomic<std::size_t> next { 0 }, done { 0 };
         std::mutex keep;
+        std::vector<std::size_t> undecodable; // (round 190yh) found on disk, not decoded: they play silent
         auto worker = [&] {
             for (auto i = next++; i < paths.size(); i = next++)
             {
                 const auto t = std::chrono::steady_clock::now();
                 auto sample = library.load (lynx::utf8text::toJuce (paths[i]));
                 loadtrace::add ("sample_decode", loadtrace::msSince (t));
+                const auto unreadable = sample == nullptr && platform::localFile (paths[i]).existsAsFile();
                 {
                     const std::scoped_lock l (keep);
                     if (sample != nullptr)
                         out.decoded.push_back (std::move (sample));
+                    else if (unreadable)
+                        undecodable.push_back (i);
                 }
                 const auto n = ++done;
                 loadtrace::step ((int) n, (int) paths.size(),
@@ -6031,6 +6104,19 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             t.join();
         for (auto& d : *decoded)
             out.decoded.push_back (std::move (d));
+        // (round 190yh, audit G-audioDecode: a sample that exists but could not be decoded counted nowhere: no report line,
+        // missing_samples=0, and a silent export blamed muted clips) each one named with the reason and what to do
+        std::sort (undecodable.begin(), undecodable.end());
+        for (const auto i : undecodable)
+        {
+            const auto f = platform::localFile (paths[i]);
+            const auto reason = undecodableReason (f);
+            if (reason.empty())
+                continue; // (an audio file with no frames: silent in FL too)
+            ++out.report.undecodableSamples;
+            ++out.report.notReproduced["Could not decode " + f.getFileName().toStdString() + " (" + reason
+                                       + "): it plays silent - convert it to WAV"]; // (no ';': the report's list separator)
+        }
 
         // pitch-preserving stretch (audio clips that follow the tempo): the stretched copy too, in parallel, with the
         // same ratio the rack asks for (RackState::build) — it was computed on the message thread while building
@@ -6287,6 +6373,21 @@ bool AudioEngine::importFlpFile (const juce::File& file, juce::String& error, co
 
 bool AudioEngine::readOtherProject (const juce::File& file, OtherProject& out, juce::String& error)
 {
+    // (round 190yh, audit G-trackImport "MIDI files and zipped packages are not offered"): a MIDI file as File › Open
+    // reads it (one channel per track), a package unpacked as File › Open unpacks it, then the project inside
+    if (file.hasFileExtension ("mid;midi"))
+    {
+        auto song = MidiFileIo::loadSong (file, error);
+        if (! song)
+            return false;
+        out.song = std::move (*song);
+        return true;
+    }
+    if (file.hasFileExtension ("zip"))
+    {
+        const auto project = ProjectPackage::extractZip (file, ProjectPackage::defaultExtractRoot(), error);
+        return project != juce::File() && ! project.hasFileExtension ("zip") && readOtherProject (project, out, error);
+    }
     if (file.hasFileExtension (juce::String (ProjectFile::extension).substring (1)))
     {
         auto song = ProjectFile::load (file, error);
