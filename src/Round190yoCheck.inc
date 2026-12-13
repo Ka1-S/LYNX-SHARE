@@ -171,7 +171,7 @@
             const auto zoneMenu = instView->zoneMenuForCheck (1);
             const auto zoneItems = menuItems (zoneMenu);
             check ("the zone menu: Delete, Distribute Ranges Equally (Live's)", zoneItems == juce::StringArray { "Delete", "Distribute Ranges Equally" }, zoneItems.joinIntoString (" | "));
-            yoSnapMenu (tr ("Zones"), zoneMenu, "04-zone-menu");
+            yoSnapMenu ("Zones", zoneMenu, "04-zone-menu");
             run (zoneMenu, "Distribute Ranges Equally");
             for (int k = 0; k < 4; ++k)
                 offline.dispatchPendingMessages();
