@@ -827,20 +827,30 @@ private:
 // LYNX's stand-in for a sandboxed plugin's editor (inside LYNX's plugin window). The plugin's own window lives in the
 // child process: it is shown, owned by LYNX's plugin window, while this stand-in is on screen, and hidden when the stand-in
 // is not (the Wrapper settings tab, the window closed or the plugin removed; issues #8 / #9).
+// Round 190ye (ledger C-pluginWrapper bd66e9, FL-exact): FL's own stand-in for a bridged plugin's editor, its
+// TBridgedEditorForm (FLEngine_x64.dll DFM, read 12-13): a 353 x 186 panel, two centred lines at y 53 and 73
+// ("This plugin's editor window is detached." / "If you don't see it, click the button below to show it.") and a
+// 106 x 29 "Toggle" button at (124, 113), hint "Show plugin editor", whose click shows or hides the editor window.
 class RemoteEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     RemoteEditor (juce::AudioProcessor& p, std::function<void (juce::int64)> show, std::function<void()> hide)
         : AudioProcessorEditor (p), showWindow (std::move (show)), hideWindow (std::move (hide))
     {
-        text.setText (tr ("This plugin runs in a separate process: its interface opens in its own window."),
-                      juce::dontSendNotification);
-        text.setJustificationType (juce::Justification::centred);
-        button.setButtonText (tr ("Show the plugin window"));
-        button.onClick = [this] { showWindow (ownerHandle()); };
-        addAndMakeVisible (text);
+        for (auto* l : { &line1, &line2 })
+        {
+            l->setJustificationType (juce::Justification::centred);
+            l->setColour (juce::Label::textColourId, theme::colour::textSecondary);
+            l->setMinimumHorizontalScale (0.8f);
+            addAndMakeVisible (*l);
+        }
+        line1.setText (tr ("This plugin's editor window is detached."), juce::dontSendNotification);
+        line2.setText (tr ("If you don't see it, click the button below to show it."), juce::dontSendNotification);
+        button.setButtonText (tr ("Toggle"));
+        button.setTooltip (tr ("Show plugin editor"));
+        button.onClick = [this] { toggle(); };
         addAndMakeVisible (button);
-        setSize (380, 96);
+        setSize (353, 186);
         startTimerHz (4); // (a window shown, minimised or restored tells its children nothing: polled)
     }
 
@@ -859,9 +869,11 @@ public:
 
     void resized() override
     {
-        auto r = getLocalBounds().reduced (8);
-        button.setBounds (r.removeFromBottom (28).withSizeKeepingCentre (220, 28));
-        text.setBounds (r);
+        // FL's places in its 353 x 186 form, kept centred when the window is larger (a wider wrapper header)
+        const auto x = (getWidth() - 353) / 2, y = juce::jmax (0, (getHeight() - 186) / 2);
+        line1.setBounds (x + 9, y + 53 - 2, 336, 19);
+        line2.setBounds (x + 9, y + 73 - 2, 336, 19);
+        button.setBounds (x + 124, y + 113, 106, 29);
     }
 
 private:
@@ -880,12 +892,30 @@ private:
         return false;
     }
 
+    // FL's "Toggle": shows the editor window, or hides it while it is shown (it stays hidden until the next click)
+    void toggle()
+    {
+        hiddenByUser = shown;
+        if (shown)
+        {
+            shown = false;
+            hideWindow();
+        }
+        else
+        {
+            shown = true;
+            showWindow (ownerHandle());
+        }
+    }
+
     void follow()
     {
         const auto showing = isShowing() && getPeer() != nullptr && ! dialogOpen();
-        if (showing == shown)
+        if (! showing)
+            hiddenByUser = false; // (the window comes back the next time the stand-in is on screen)
+        if ((showing && ! hiddenByUser) == shown)
             return;
-        shown = showing;
+        shown = showing && ! hiddenByUser;
         if (shown)
             showWindow (ownerHandle());
         else
@@ -894,8 +924,8 @@ private:
 
     std::function<void (juce::int64)> showWindow;
     std::function<void()> hideWindow;
-    bool shown = false;
-    juce::Label text;
+    bool shown = false, hiddenByUser = false;
+    juce::Label line1, line2;
     juce::TextButton button;
 };
 
@@ -1216,6 +1246,12 @@ void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware
         remote->dpiAware = dpiAware, remote->scaleEditorDimensions = scaleEditorDimensions;
 }
 
+std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor& processor, std::function<void (juce::int64)> show,
+                                                                       std::function<void()> hide)
+{
+    return std::make_unique<RemoteEditor> (processor, std::move (show), std::move (hide));
+}
+
 int sandboxedPluginProcessId (const juce::AudioPluginInstance& plugin)
 {
     const auto* remote = dynamic_cast<const RemotePlugin*> (&plugin);
@@ -1237,6 +1273,7 @@ int sandboxTeardownsRunning() { return 0; }
 bool isBridged32 (const juce::AudioPluginInstance&) { return false; }
 int sandboxedPluginProcessId (const juce::AudioPluginInstance&) { return 0; }
 bool isSandboxedPlugin (const juce::AudioPluginInstance&) { return false; }
+std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor&, std::function<void (juce::int64)>, std::function<void()>) { return nullptr; }
 void setSandboxedEditorScaling (juce::AudioPluginInstance&, bool, bool) {}
 int sandboxProcessCount() { return 0; }
 juce::String sandboxGroupOf (const juce::AudioPluginInstance&) { return {}; }
