@@ -9,8 +9,9 @@ TEST (audit165_drop_targets_take_every_sample_the_browser_lists)
         CHECK (isSampleExtension (ext));
     for (const auto* ext : { "", ".", "mid", ".sf2", "flp", "wave", "w", "txt", "mp", "m4", "mp4", "m4v" })
         CHECK (! isSampleExtension (ext));
-    // + FL's .speech (round 168b), Kontakt's .ncw (round 190ii), M4A / AAC through the system's decoder (round 190ud, #375)
-    CHECK (lynx::sampleFileExtensions.size() == 11);
+    // + FL's .speech (round 168b), Kontakt's .ncw (round 190ii), M4A / AAC through the system's decoder (round 190ud, #375),
+    // Opus and WebM / Matroska audio (round 190xc)
+    CHECK (lynx::sampleFileExtensions.size() == 14);
     for (const auto* ext : { "m4a", ".m4a", "M4A", "aac", ".AAC" })
         CHECK (lynx::isSystemDecodedExtension (ext));
     for (const auto* ext : { "wav", "mp3", "ogg", "flac", "mp4", "", "m4" })

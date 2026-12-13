@@ -365,8 +365,9 @@ compensation.
 - **Open:** `.lynx`, `.flp` (also FL's zipped loop packages), `.als`, `.flm`, `.dawproject`, GarageBand `.band`,
   BandLab `.blx`, LMMS `.mmp` / `.mmpz`, tracker modules and MIDI files, plus DirectWave (`.dwp`, `.dwb`), GigaStudio (`.gig`) and Kontakt
   (`.nki`, `.ncw`) instruments and samples, and SoundFont (`.sf2`, `.sf3`) presets as DirectWave programs; video files on the Playlist. Details in [Opens your projects](#opens-your-projects).
-- **Samples and audio clips:** WAV, AIFF, FLAC, OGG, MP3, WavPack (`.wv`), Kontakt `.ncw` and M4A / AAC (`.m4a`, `.aac`:
-  the system's decoder on Windows and macOS, ffmpeg on Linux when it is installed), all listed in the Browser.
+- **Samples and audio clips:** WAV, AIFF, FLAC, OGG, MP3, Opus (`.opus`), WebM / Matroska audio (`.webm`, `.weba`,
+  `.mka`: Opus or Vorbis), WavPack (`.wv`), Kontakt `.ncw` and M4A / AAC (`.m4a`, `.aac`: the system's decoder on Windows
+  and macOS, ffmpeg on Linux when it is installed), all listed in the Browser.
 - **Export audio:** WAV (16/24/32-bit float), MP3, FLAC, OGG, AIFF (16/24-bit) and M4A (AAC, with the system's encoder
   on Windows and macOS): the song, one pattern, one file per marker or section, or stems (all mixer stems from one
   render), or one multichannel file with a channel per audio device output (the export window's *Channels* box:
@@ -846,7 +847,7 @@ src/core/     model, sequencer, instruments, effects and .flp import (plain C++,
 src/flp/      .flp format reader
 src/engine/   audio engine (JUCE): device, graph, samples, plugins, project files
 src/ui/       UI: Channel Rack, Piano Roll, Playlist, Mixer, windows
-third_party/  CLAP (MIT) and the WavPack decoder (BSD)
+third_party/  CLAP (MIT), the WavPack decoder and libopus (BSD), and the rest in THIRD_PARTY.md
 tests/        core tests
 tools/        flpdump, renderwav, comparewav, make_logo
 docs/         architecture, status, roadmap and notes on FL Studio's behaviour
@@ -887,7 +888,7 @@ them. VST is a registered trademark of Steinberg Media Technologies GmbH.
 Logo by **w3teal**.
 
 Built with [JUCE](https://juce.com), [CLAP](https://github.com/free-audio/clap), the [WavPack](https://www.wavpack.com)
-decoder, [ysfx](https://github.com/JoepVanlier/ysfx) with WDL's EEL2 (JSFX) and the Steinberg ASIO SDK; their licenses are listed in [`THIRD_PARTY.md`](THIRD_PARTY.md). Thanks to everyone
+decoder, [libopus](https://opus-codec.org), [ysfx](https://github.com/JoepVanlier/ysfx) with WDL's EEL2 (JSFX) and the Steinberg ASIO SDK; their licenses are listed in [`THIRD_PARTY.md`](THIRD_PARTY.md). Thanks to everyone
 who reported bugs and sent pull requests.
 
 ## Code signing policy

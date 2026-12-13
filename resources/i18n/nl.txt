@@ -14107,6 +14107,15 @@ countries: nl be
 "New audio in Downloads: {0}" = "Nieuwe audio in Downloads: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "{0} nieuwe audiobestanden in Downloads, de nieuwste: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "Zoek het tempo en de toonsoort en gebruik het in het project. Ook in Recente downloads in de Browser."
+# --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
+"The project has the sample's tempo and key, and the sample is on the Playlist." = "Het project heeft het tempo en de toonsoort van de sample, en de sample staat op de Playlist."
+"{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "{0} op de mixertrack van de sample kan de toonsoort volgen: Toonsoort {1}, Toonladder {2}"
+"Set key" = "Toonsoort instellen"
+"Newtone takes its key from its own sample: set its scale in Newtone." = "Newtone neemt zijn toonsoort uit zijn eigen sample: stel de toonladder in Newtone in."
+"Key {0}, Scale {1}" = "Toonsoort {0}, Toonladder {1}"
+"Set {0} in Auto-Tune by hand: it did not take them from LYNX." = "Stel {0} in Auto-Tune met de hand in: hij heeft ze niet van LYNX overgenomen."
+"The pitch correction follows the sample: {0}." = "De pitchcorrectie volgt de sample: {0}."
+
 # --- round 190vk (issue #398): Diptych, the dimension chorus
 "Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "Elke knop beweegt de twee vertragingslijnen dieper; de combinaties (1+4, 2+4, 3+4) gaan nog dieper en sneller"
 "Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "Stuurt de vertragingslijnen van schoon naar vies; de uitgang gaat evenveel omlaag, dus het niveau blijft gelijk"

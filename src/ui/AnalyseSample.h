@@ -57,11 +57,16 @@ juce::String fetchLink (const juce::String& url, const juce::File& folder, juce:
 // --- tests / shots -------------------------------------------------------------------------------------------------------
 // The Internet Archive's address for metadata and files ("" = https://archive.org): the check points it at a local server
 void setArchiveBaseForCheck (const juce::String& base);
+// Where the panel saves what a link brings (empty = Documents/LYNX/Downloaded): the checks' own folder (round 190xa)
+void setLinkFolderForCheck (const juce::File& folder);
 // The panel without a window (shots, --round190vjtest)
 std::unique_ptr<juce::Component> makePanel (AudioEngine& engine, Source source);
 // Whether its analysis is done, and what it shows ("bpm=120.0;conf=..;key=A minor;camelot=8A;relative=C major;bars=..;lufs=..")
 bool panelReady (juce::Component& panel);
 juce::String panelState (juce::Component& panel);
-// Presses one of its buttons by id: "half", "double", "useInProject", "fit", "sendToPlaylist", "audioEditor"; false if none
+// Presses one of its buttons by id: "half", "double", "useInProject", "fit", "sendToPlaylist", "audioEditor", "get" (Get, or
+// Cancel while a download runs), "tuneKey" (the "Set key" of Use in project's offer, round 190xa); false if none
 bool pressForCheck (juce::Component& panel, const juce::String& id);
+// Puts `url` in the link field (round 190xa: then pressForCheck "get")
+void setLinkForCheck (juce::Component& panel, const juce::String& url);
 } // namespace lynx::analysesample

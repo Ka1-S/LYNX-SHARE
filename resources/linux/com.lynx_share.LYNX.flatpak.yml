@@ -3,6 +3,8 @@
 #   stage/                          the LYNX-<version>-linux-x86_64.tar.gz unpacked with its leading directory removed
 #   com.lynx_share.LYNX.appdata.xml resources/linux/com.lynx_share.LYNX.appdata.xml with @VERSION@ and @DATE@ substituted
 # Exported files carry the app ID, as Flatpak only exports names starting with it; the upstream assets stay unchanged.
+# Flathub (PR #435, round 190xc): a Flathub build must compile LYNX with -DLYNX_DOWNLOADER=OFF (no downloader, as in the
+# Microsoft Store package) instead of repacking the GitHub tarball; see docs/LINUX.md, "Flathub builds".
 id: com.lynx_share.LYNX
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'

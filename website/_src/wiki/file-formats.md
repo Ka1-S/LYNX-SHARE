@@ -37,6 +37,7 @@ A project opened from another program's format is an import. `File › Save` the
 | `.aif`, `.aiff` | As a sample or an audio clip | `File › Export › AIFF file...`, 16-bit or 24-bit | |
 | `.m4a`, `.aac` | As a sample or an audio clip | `File › Export › M4A file...` (`.m4a`) | AAC (and Apple Lossless in `.m4a`). Opened with the system's decoder on Windows and macOS; on Linux with ffmpeg, when it is installed (LYNX SHARE says how to install it otherwise). Listed in the Browser like the other samples. Export: AAC with the system's encoder on Windows and macOS; not offered on Linux |
 | `.wv` | As a sample | No | WavPack samples, as shipped in FL Studio's packs |
+| `.opus`, `.webm`, `.weba`, `.mka` | As a sample or an audio clip | No | Opus (Ogg Opus, also inside `.ogg`) and WebM / Matroska audio with Opus or Vorbis, read by LYNX SHARE itself on every system (no ffmpeg). A `.webm` or `.mkv` with a video track opens as a video instead |
 | `.sf2`, `.sf3` | Played by LYNX Soundfont. A preset also opens as a DirectWave program: `Open in DirectWave` or `Send to the selected DirectWave` in the Browser, or DirectWave's `Open program / bank...` | No | SoundFonts. As a DirectWave program the zones, loops, tuning, the volume envelope, the filter, the modulation envelope and the vibrato are mapped onto DirectWave's controls |
 | `.dwp`, `.dwb` | Double-click in the Browser, a drop on the Channel rack, or DirectWave's `Open program / bank...` | DirectWave's program and bank save | DirectWave programs and banks. The samples are looked for where DirectWave looks for them |
 | `.gig` | As a DirectWave channel | No | GigaStudio instruments: velocity layers, round robin, release-trigger samples, keyswitches, loops, tuning, the amp envelope and compressed samples. Filters, LFOs and crossfades are listed in the import report |
@@ -78,7 +79,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 
 - Audio files longer than 30 seconds are streamed from a disk cache.
 - A `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` or `.mmp` / `.mmpz` is never written when you save. The export commands write new files.
-- `.wv` files are read only.
+- `.wv`, `.opus`, `.webm`, `.weba` and `.mka` files are read only.
 - A `.zip` is extracted to a folder first, then the project inside is opened.
 - Bitwig Studio's own `.bwproject` files do not open. Export a DAWproject from Bitwig and open that, and go back with `File › Export › DAWproject (.dawproject)...`.
 

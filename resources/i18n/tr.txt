@@ -14107,6 +14107,15 @@ countries: tr
 "New audio in Downloads: {0}" = "İndirilenler'de yeni ses: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "İndirilenler'de {0} yeni ses dosyası, en yenisi: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "Temposunu ve tonunu bulun, sonra projede kullanın. Browser'daki Son indirilenler'de de var."
+# --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
+"The project has the sample's tempo and key, and the sample is on the Playlist." = "Projede sample'ın temposu ve tonu var, sample de Playlist'te."
+"{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "Sample'ın mixer kanalındaki {0} onun tonunu izleyebilir: Ton {1}, Gam {2}"
+"Set key" = "Tonu ayarla"
+"Newtone takes its key from its own sample: set its scale in Newtone." = "Newtone tonunu kendi sample'ından alır: gamını Newtone'da ayarlayın."
+"Key {0}, Scale {1}" = "Ton {0}, Gam {1}"
+"Set {0} in Auto-Tune by hand: it did not take them from LYNX." = "{0} değerlerini Auto-Tune'da elle ayarlayın: LYNX'ten almadı."
+"The pitch correction follows the sample: {0}." = "Pitch düzeltme sample'ı izliyor: {0}."
+
 # --- round 190vk (issue #398): Diptych, the dimension chorus
 "Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "Her düğme iki gecikme hattını daha derin tarar; kombinasyonlar (1+4, 2+4, 3+4) daha da derin ve hızlıdır"
 "Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "Gecikme hatlarını temizden kirliye sürer; çıkış aynı miktarda kısılır, böylece seviye değişmez"

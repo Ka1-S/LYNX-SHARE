@@ -14,6 +14,9 @@
 #include "ui/I18nData.h"
 #include "ui/I18nEnglish.h"
 #include "ui/I18nLocale.h"
+#if LYNX_DOWNLOADER
+ #include "ui/I18nDownloader.h" // round 190xa: the downloader's texts, in its own tables (absent from builds without it)
+#endif
 
 namespace lynx
 {
@@ -271,7 +274,15 @@ void apply (const juce::String& id)
 {
     currentId() = id;
     // English has no translation table; its display table (resources/i18n/en/display.txt) changes what a few keys show
-    const auto table = id == "en" ? juce::String::fromUTF8 (data::englishDisplay) : tableText (id);
+    auto table = id == "en" ? juce::String::fromUTF8 (data::englishDisplay) : tableText (id);
+   #if LYNX_DOWNLOADER
+    // round 190xa: the downloader's own table joins the language's (resources/i18n/downloader/<id>.txt)
+    if (id != "en")
+        for (const auto& t : data::downloaderTables)
+            if (id == t.id)
+                if (const auto text = inflateZlib (t.zlib, t.zlibSize, false, t.textSize + 16); text && text->size() == t.textSize)
+                    table << "\n" << juce::String::fromUTF8 ((const char*) text->data(), (int) text->size());
+   #endif
     auto* strings = table.isEmpty() ? nullptr : new juce::LocalisedStrings (table, false);
     std::shared_ptr<const TextMap> map;
     if (strings != nullptr)

@@ -38,6 +38,7 @@ COMPONENTS = {
     "WavPack": dict(version="5.7.0", concluded="BSD-3-Clause", folders=["wavpack"]),
     "libogg 1.3.5 and libvorbis 1.3.7": dict(split=[("libogg", "1.3.5"), ("libvorbis", "1.3.7")],
                                              concluded="BSD-3-Clause", folders=["vorbis"]),
+    "libopus 1.5.2": dict(concluded="BSD-3-Clause", folders=["opus"]), # round 190xc: Ogg Opus / WebM audio
     "LAME 3.100": dict(concluded="LGPL-2.0-or-later", folders=["lame"]),
     "TinySoundFont 0.9": dict(concluded="MIT", folders=["tinysoundfont"]),
     "File-format references": dict(shipped=False),

@@ -852,7 +852,7 @@
 "faq.q10": "열 때 Windows나 macOS가 경고를 띄우는 이유는 무엇인가요?",
 "faq.a10": "<p>Windows 실행 파일은 아직 코드 서명이 없어서 SmartScreen이 경고할 수 있습니다. <code>More info</code>를 클릭한 다음 <code>Run anyway</code>를 클릭하세요. macOS 앱은 Apple의 공증을 받지 않았으므로, 처음에는 마우스 오른쪽 버튼으로 클릭해 <code>Open</code>을 선택하세요. 방법은 <a href=\"/wiki/troubleshooting/\">문제 해결</a> 페이지에 있습니다.</p>",
 "faq.q11": "데이터를 전송하나요?",
-"faq.a11": "<p>텔레메트리, 분석, 계정, 라이선스 확인이 없습니다. LYNX SHARE가 스스로 하는 연결은 하나뿐입니다. 시작하고 몇 초 뒤 GitHub에 최신 버전 번호를 묻는데, 처음 시작할 때나 <code>설정 › 일반 › 업데이트</code>에서 끌 수 있습니다. 그 밖의 모든 연결은 사용자가 요청할 때만 이루어집니다: 보내기에 동의한 충돌 보고서, 스템 모델 다운로드, 라이브 온라인 세션. 연결하는 모든 주소는 <a href=\"https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md\">개인정보 처리방침</a>에 나와 있습니다.</p>",
+"faq.a11": "<p>텔레메트리, 분석, 계정, 라이선스 확인이 없습니다. LYNX SHARE가 스스로 하는 연결은 하나뿐입니다. 시작하고 몇 초 뒤 GitHub에 최신 버전 번호를 묻는데, 처음 시작할 때나 <code>설정 › 일반 › 업데이트</code>에서 끌 수 있습니다. 그 밖의 모든 연결은 사용자가 요청할 때만 이루어집니다: 보내기에 동의한 충돌 보고서, 스템 모델 다운로드, 라이브 온라인 세션. LYNX는 '링크에서 가져오기'의 다운로더를 설치한 경우에만 그것을 위해 github.com에 연결합니다(GitHub 및 웹사이트 빌드만 해당). 연결하는 모든 주소는 <a href=\"https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md\">개인정보 처리방침</a>에 나와 있습니다.</p>",
 "faq.q12": "업데이트는 어떻게 받나요?",
 "faq.a12": "<p>새 버전이 있으면 툴바 아래의 바에 <code>업데이트</code>가 나타납니다. Windows 설치 프로그램 버전은 기존 설치 위에 바로 설치합니다. 포터블 버전과 macOS 버전은 새 파일을 다운로드 폴더에 저장합니다. Linux AppImage는 AppImageUpdate 또는 Gear Lever로 업데이트합니다. Microsoft Store 버전은 Store에서 업데이트하며 <code>업데이트</code> 버튼이 없습니다. 릴리스 노트는 <a href=\"/updates/\">업데이트 페이지</a>에 있습니다.</p>",
 "faq.q13": "인터페이스는 어떤 언어를 지원하나요?",

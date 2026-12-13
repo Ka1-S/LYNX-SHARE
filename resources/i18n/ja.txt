@@ -14107,6 +14107,15 @@ countries: jp
 "New audio in Downloads: {0}" = "「ダウンロード」に新しいオーディオ: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "「ダウンロード」に新しいオーディオファイルが {0} 個、最新: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "テンポとキーを調べてプロジェクトで使えます。ブラウザーの「最近のダウンロード」にもあります。"
+# --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
+"The project has the sample's tempo and key, and the sample is on the Playlist." = "プロジェクトにサンプルのテンポとキーが入り、サンプルがプレイリストに置かれました。"
+"{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "サンプルのミキサートラックの{0}は、そのキーに追従できます：キー {1}、スケール {2}"
+"Set key" = "キーを設定"
+"Newtone takes its key from its own sample: set its scale in Newtone." = "Newtoneは自身のサンプルからキーを取ります。Newtoneでスケールを設定してください。"
+"Key {0}, Scale {1}" = "キー {0}、スケール {1}"
+"Set {0} in Auto-Tune by hand: it did not take them from LYNX." = "{0}はAuto-Tuneで手動で設定してください。LYNXから取り込めませんでした。"
+"The pitch correction follows the sample: {0}." = "ピッチ補正がサンプルに追従します：{0}。"
+
 # --- round 190vk (issue #398): Diptych, the dimension chorus
 "Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "ボタンごとに2本のディレイラインを深く揺らします。組み合わせ (1+4、2+4、3+4) はさらに深く速くなります"
 "Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "ディレイラインをクリーンからダーティーまでドライブします。出力は同じ量だけ下がるので、レベルは変わりません"

@@ -1,0 +1,7 @@
+libopus 1.5.2 (https://opus-codec.org, https://github.com/xiph/opus), BSD 3-clause (COPYING).
+Source: opus-1.5.2.tar.gz, SHA-256 65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1 (the same file from
+downloads.xiph.org and the GitHub release). Kept: include/, celt/, silk/, silk/float/, src/ and the .mk source lists, as
+released, unchanged; left out: the SIMD code (arm/, x86/, mips/), fixed point (silk/fixed/), the DNN features (dnn/),
+tests, docs and the demo programs. Built as float, without run-time CPU detection (CMakeLists.txt opus_codec,
+scripts/build-windows-zig.sh, scripts/build-local.sh). Round 190xc: LYNX reads Ogg Opus and WebM / Matroska audio with
+it (src/core/OpusDecode); the encoder is only linked by the tests.

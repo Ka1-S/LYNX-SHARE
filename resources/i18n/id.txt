@@ -14107,6 +14107,15 @@ countries: id
 "New audio in Downloads: {0}" = "Audio baru di Unduhan: {0}"
 "{0} new audio files in Downloads, the newest: {1}" = "{0} file audio baru di Unduhan, yang terbaru: {1}"
 "Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads." = "Temukan tempo dan kunci nadanya, lalu gunakan di proyek. Juga ada di Unduhan terbaru pada Browser."
+# --- round 190xa: Use in project puts the sample on the Playlist and offers its key to the pitch correction (0.1.35)
+"The project has the sample's tempo and key, and the sample is on the Playlist." = "Proyek memiliki tempo dan kunci nada sample, dan sample ada di Playlist."
+"{0} on the sample's mixer track can follow its key: Key {1}, Scale {2}" = "{0} pada track mixer sample dapat mengikuti kunci nadanya: Kunci nada {1}, Tangga nada {2}"
+"Set key" = "Atur kunci nada"
+"Newtone takes its key from its own sample: set its scale in Newtone." = "Newtone mengambil kunci nadanya dari sample-nya sendiri: atur tangga nadanya di Newtone."
+"Key {0}, Scale {1}" = "Kunci nada {0}, Tangga nada {1}"
+"Set {0} in Auto-Tune by hand: it did not take them from LYNX." = "Atur {0} di Auto-Tune secara manual: ia tidak mengambilnya dari LYNX."
+"The pitch correction follows the sample: {0}." = "Koreksi pitch mengikuti sample: {0}."
+
 # --- round 190vk (issue #398): Diptych, the dimension chorus
 "Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster" = "Setiap tombol menyapu kedua delay line lebih dalam; kombinasi (1+4, 2+4, 3+4) lebih dalam dan lebih cepat lagi"
 "Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put" = "Mendorong delay line dari bersih ke kotor; output diturunkan sebesar yang sama, jadi levelnya tetap"
