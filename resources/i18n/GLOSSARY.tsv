@@ -379,7 +379,7 @@ Mod amp	zh-Hans	调制量
 Mod amp	zh-Hant	調變量
 Mod amp	id	Jumlah mod
 Mod amp	nl	Mod-diepte
-Wet	pt-BR	molhado	wet signal (effect mix); table majority (no glossary rule); owner decision: wet/dry as Brazilian producers say?
+Wet	pt-BR	wet | molhado	wet signal (effect mix); owner decision (190wt, 5cdc7bf776): wet / dry as Brazilian producers say them
 Wet	es	wet | procesada
 Wet	fr	wet
 Wet	de	Wet
@@ -393,7 +393,7 @@ Wet	zh-Hans	湿
 Wet	zh-Hant	濕
 Wet	id	wet
 Wet	nl	wet
-Dry	pt-BR	seco | seca	dry signal (effect mix); table majority (no glossary rule); owner decision: wet/dry as Brazilian producers say?
+Dry	pt-BR	dry | seco | seca	dry signal (effect mix); owner decision (190wt, 5cdc7bf776): wet / dry as Brazilian producers say them
 Dry	es	dry | seca | seco
 Dry	fr	dry | sec | sèche
 Dry	de	Dry | trockenes
