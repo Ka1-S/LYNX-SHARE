@@ -6,6 +6,7 @@
 #include <map>
 #include <set>
 #include <tuple>
+#include "core/SafeNumbers.h"
 
 namespace lynx::noteedit
 {
@@ -473,7 +474,10 @@ bool parseTime (const std::string& text, Meter meter, std::int64_t& ticks, bool 
             if (field.empty() || count >= 3)
                 return false;
 
-            parts[count++] = std::stoll (field);
+            const auto value = safenum::readLongLong (field); // (round 190xd: a number too long fails, never throws)
+            if (! value.has_value())
+                return false;
+            parts[count++] = *value;
             field.clear();
         }
         else if (c >= '0' && c <= '9')

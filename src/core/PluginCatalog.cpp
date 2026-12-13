@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <functional>
 #include <sstream>
+#include "core/SafeNumbers.h"
 
 namespace lynx::plugincatalog
 {
@@ -244,7 +245,7 @@ int naturalCompare (const std::string& a, const std::string& b)
             std::size_t i2 = i, j2 = j;
             while (i2 < a.size() && std::isdigit ((unsigned char) a[i2])) ++i2;
             while (j2 < b.size() && std::isdigit ((unsigned char) b[j2])) ++j2;
-            const auto na = std::stoull (a.substr (i, std::min<std::size_t> (18, i2 - i))), nb = std::stoull (b.substr (j, std::min<std::size_t> (18, j2 - j)));
+            const auto na = safenum::toULongLong (a.substr (i, std::min<std::size_t> (18, i2 - i))), nb = safenum::toULongLong (b.substr (j, std::min<std::size_t> (18, j2 - j)));
             if (na != nb) return na < nb ? -1 : 1;
             i = i2; j = j2;
             continue;

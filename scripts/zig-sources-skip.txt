@@ -1,0 +1,5 @@
+# Sources in CMakeLists.txt that scripts/build-windows-zig.sh leaves out on purpose (scripts/check-zig-sources.py,
+# tests/ZigSources190xqTests.inc). One path per line, then the reason. Objective-C++ (.mm) files are skipped by rule.
+src/engine/AacEncoderMac.cpp    macOS only (AudioToolbox); Windows has AacEncoderWindows.cpp
+src/ui/MotionOverlayX11.cpp     X11 only
+src/ui/XdndTestSourceX11.cpp    X11 only (the XDND test source)

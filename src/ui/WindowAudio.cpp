@@ -8,6 +8,7 @@
 #include "ui/I18n.h"
 #include "ui/LynxWindows.h"
 #include "ui/Theme.h"
+#include "engine/SafeParse.h"
 
 namespace lynx::windowaudio
 {
@@ -94,7 +95,7 @@ Link::Link (AudioEngine& e, Bar& b, std::function<void()> layout, std::function<
     : engine (e), bar (b), relayout (std::move (layout)), stopPlaying (std::move (stop))
 {
     // the setup Settings › Audio saved, read before this window's device opens (the main window is made first)
-    wanted = juce::XmlDocument::parse (PluginHost::settingsFolder().getChildFile ("audio-device.xml"));
+    wanted = safeparse::parseXml (PluginHost::settingsFolder().getChildFile ("audio-device.xml")); // (round 190xd: depth limit)
     bar.onPlayHere = [this] { playHere(); };
     engine.getDeviceManager().addChangeListener (this);
 }

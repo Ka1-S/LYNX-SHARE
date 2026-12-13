@@ -62,10 +62,15 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
     std::fill (outLeft, outLeft + numSamples, 0.0f);
     std::fill (outRight, outRight + numSamples, 0.0f);
 
+    // round 190xd (audit W6 F-metronome): playing as the renderer sees it for this block. Inside the device callback that is
+    // the callback's own copy (round 190hn): a Play that lands while a callback runs starts the music at the next block,
+    // and the first click with it, not one block before the music (it was: 64 samples early at 48 kHz / 64)
+    const auto playing = transport.inDeviceCallback.load (std::memory_order_relaxed) ? transport.callbackPlaying.load (std::memory_order_relaxed)
+                                                                                      : transport.playing.load (std::memory_order_relaxed);
     const auto countIn = transport.countIn.load (std::memory_order_relaxed);
-    const auto counting = countIn > 0.0 && ! transport.playing.load (std::memory_order_relaxed);
+    const auto counting = countIn > 0.0 && ! playing;
 
-    if (! counting && (! transport.playing.load (std::memory_order_relaxed) || ! transport.metronome.load (std::memory_order_relaxed)
+    if (! counting && (! playing || ! transport.metronome.load (std::memory_order_relaxed)
                        || (transport.metronomeOnlyRecording.load (std::memory_order_relaxed) && ! transport.recording.load (std::memory_order_relaxed))))
     {
         lastBeat = -1;

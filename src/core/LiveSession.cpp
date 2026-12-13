@@ -12,6 +12,7 @@
 #include "core/PatternBlocks.h"
 #include "core/SessionIds.h"
 #include "core/StandIns.h"
+#include "core/SafeNumbers.h"
 
 #ifndef TR_NOOP
  #define TR_NOOP(text) text // marks a literal for translation (tools/i18n_keys.py scans core too)
@@ -542,7 +543,7 @@ std::optional<Key> keyFromString (const std::string& s)
     auto number = [] (const std::string& n) -> std::optional<std::uint64_t> {
         if (n.empty() || n.size() > 6 || ! std::all_of (n.begin(), n.end(), [] (char c) { return c >= '0' && c <= '9'; }))
             return std::nullopt;
-        return (std::uint64_t) std::stoul (n);
+        return (std::uint64_t) safenum::toULongLong (n);
     };
     std::optional<std::uint64_t> v;
     switch (s[0])

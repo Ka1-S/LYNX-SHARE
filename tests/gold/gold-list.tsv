@@ -1,0 +1,43 @@
+# The gold render list (scripts/gold-gate.sh). <kind>\t<file name>; kinds:
+#   fl-demo    FL Studio's demo project (FL_DIR/Data/Demo projects, any subfolder; skipped without FL_DIR)
+#   fl-render  FL Studio's render test (FL_DIR/Data/System/Render tests; skipped without FL_DIR)
+#   extra      a project given in GOLD_EXTRA (e.g. a reporter's .lynx that is not in the repository; skipped without it)
+#   repo       a file of this repository (path from its root)
+#   perf       a synthetic project of core/PerfProjects.h, written by LYNX --perfgen (no data needed)
+fl-demo	Astes - Bien Duro.flp
+fl-demo	Atthar Feat Mehran Abbasi & Elise Chantelle - Right Night feeling.flp
+fl-demo	Bombs Away ft KARRA - I'm Awake.flp
+fl-demo	Edlan & Ella Noël - Song For You.flp
+fl-demo	Eric Kauffmann & NrgMind - Exoplanet.flp
+fl-demo	Ookay - Thief.flp
+fl-demo	Purps On The Beat Feat Luclover - Stroll Up.flp
+fl-demo	Sid De La Cruz - Secret Agent Rendezvous.flp
+fl-demo	Square a Saw - Lightning (VEELA Vocals Resynthesized).flp
+fl-demo	Vocodex demo.flp
+fl-demo	JuiceBass - SeamlessR - Menagerie.flp
+fl-demo	Treben - Gimbal and Sinan - RawFL.flp
+fl-render	Autogun.flp
+fl-render	Bassdrum.flp
+fl-render	Boobass.flp
+fl-render	Drumsynth Live.flp
+fl-render	EQUO.flp
+fl-render	FL Keys.flp
+fl-render	Fruity Convolver.flp
+fl-render	Fruity Love Philter.flp
+fl-render	GMS.flp
+fl-render	Gross Beat.flp
+fl-render	Hardcore.flp
+fl-render	Harmor.flp
+fl-render	Maximus.flp
+fl-render	MiniSynth.flp
+fl-render	Ogun.flp
+fl-render	Sawer.flp
+fl-render	Soundgoodizer.flp
+fl-render	Sytrus.flp
+fl-render	Vocodex.flp
+extra	try_lynx_its_cool.lynx
+# Live sets through the import (audit row 1341; files outside the repository, given in GOLD_EXTRA; baseline = the 0.1.34
+# release). No .dawproject row: `LYNX --export` takes flp/als/mod/xm/s3m/it/mmp/mmpz only (190xq, rc 1 without a message).
+extra	patience.als
+extra	myst-2020.als
+extra	jammur-test-set.als

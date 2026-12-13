@@ -8,6 +8,7 @@
 #include <sstream>
 
 #include "core/FlWrapper.h"
+#include "core/SafeNumbers.h"
 
 namespace lynx
 {
@@ -158,7 +159,10 @@ std::vector<FlPluginDbEntry> parseFlPluginNfo (const std::string& text, const st
         const auto index = key.substr (under + 1);
         if (index.empty() || ! std::all_of (index.begin(), index.end(), [] (char c) { return std::isdigit ((unsigned char) c); }))
             continue;
-        files[std::stoi (index)][key.substr (8, under - 8)] = value;
+        const auto at = safenum::readInt (index); // (round 190xd: a number too long is skipped, never throws)
+        if (! at.has_value())
+            continue;
+        files[*at][key.substr (8, under - 8)] = value;
     }
 
     std::vector<FlPluginDbEntry> out;
@@ -199,7 +203,7 @@ std::vector<FlPluginDbEntry> parseFlPluginNfo (const std::string& text, const st
                 e.vst2Id = ((std::uint32_t) (unsigned char) m[0] << 24) | ((std::uint32_t) (unsigned char) m[1] << 16)
                            | ((std::uint32_t) (unsigned char) m[2] << 8) | (std::uint32_t) (unsigned char) m[3];
             else if (std::all_of (m.begin(), m.end(), [] (char c) { return std::isdigit ((unsigned char) c); }) && m.size() <= 10)
-                e.vst2Id = (std::uint32_t) std::stoul (m);
+                e.vst2Id = (std::uint32_t) safenum::toULongLong (m); // (round 190xd: 10 digits overflow Windows' 32-bit unsigned long)
         }
         out.push_back (std::move (e));
     }

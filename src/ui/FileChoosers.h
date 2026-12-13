@@ -146,6 +146,13 @@ inline std::unique_ptr<juce::FileChooser> makeFileChooser (const juce::String& t
     return chooser;
 }
 
+// JUCE's built-in chooser, never the system's (the fallback below; round 190xd's check of a quit with it open)
+inline std::unique_ptr<juce::FileChooser> makeBuiltInFileChooser (const juce::String& title, const juce::File& start = {},
+                                                                  const juce::String& filters = {})
+{
+    return std::make_unique<juce::FileChooser> (title, start, filters, false);
+}
+
 inline std::shared_ptr<juce::FileChooser> makeSharedFileChooser (const juce::String& title, const juce::File& start = {},
                                                                  const juce::String& filters = {})
 {
@@ -160,7 +167,7 @@ void launchFallback (const Made& m, int flags, std::function<void (const juce::F
 {
     brokenThisSession() = true;
     juce::Logger::writeToLog ("File chooser: the system dialog did not open; using the built-in one from now on");
-    auto next = std::make_unique<juce::FileChooser> (m.title, m.start, m.filters, false);
+    auto next = makeBuiltInFileChooser (m.title, m.start, m.filters);
     auto* raw = next.get();
     replace (std::move (next));
     raw->launchAsync (flags, std::move (callback));

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# LYNX pre-push checks (round 190xq), cheap text checks only. Install once per clone / worktree:
+#   git config core.hooksPath scripts/git-hooks
+# 1. every source CMakeLists.txt builds is also in scripts/build-windows-zig.sh (else the Windows link fails)
+root="$(git rev-parse --show-toplevel)" || exit 0
+[[ -f "$root/scripts/check-zig-sources.py" ]] || exit 0
+python3 "$root/scripts/check-zig-sources.py" "$root" > /dev/null || { python3 "$root/scripts/check-zig-sources.py" "$root"; echo "pre-push: refused (git push --no-verify skips it)" >&2; exit 1; }

@@ -172,6 +172,20 @@ jobs:
           "$bin" --showcase "$PWD/Demo.lynx" || true
           test -s Demo.lynx
 
+      # round 190xd (audit W6 gap 10): the merged binary's symbol table for crash reports, kept beside the dmg (release.yml's
+      # publish job puts it in LYNX-<label>-symbols.zip). Release builds carry no DWARF (no -g), so a dSYM made here would hold
+      # nothing more than this symbol table; `atos -o LYNX-macos-universal.sym -arch arm64 -l 0x100000000 <address>` names a frame
+      - name: Keep the symbols
+        run: cp merged/LYNX.app/Contents/MacOS/LYNX LYNX-macos-universal.sym
+
+      - name: Upload symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: LYNX-symbols-macos-universal
+          path: LYNX-macos-universal.sym
+          retention-days: 90
+          if-no-files-found: warn
+
       - name: Package
         run: ./scripts/package-macos.sh merged/LYNX.app "$LABEL" dist Demo.lynx
 

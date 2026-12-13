@@ -33,6 +33,7 @@
 #include "core/Reeverb2.h"
 #include "core/DynamicsSuite.h"
 #include "core/ZipLite.h"
+#include "core/SafeNumbers.h"
 
 namespace lynx
 {
@@ -1509,7 +1510,7 @@ bool parseHex16 (const std::string& s, std::array<std::uint8_t, 16>& out)
     if (hex.size() != 32)
         return false;
     for (std::size_t i = 0; i < 16; ++i)
-        out[i] = (std::uint8_t) std::stoul (hex.substr (i * 2, 2), nullptr, 16);
+        out[i] = (std::uint8_t) safenum::toULong (hex.substr (i * 2, 2), 0, 16);
     return true;
 }
 
@@ -4680,7 +4681,7 @@ std::map<int, double> stateParams (const std::vector<std::uint8_t>& state)
             r.at += (std::size_t) size;
         }
         if (keep && name == "PARAM" && ! id.empty() && value && id.find_first_not_of ("0123456789") == std::string::npos && id.size() < 4)
-            out[std::stoi (id)] = *value;
+            out[safenum::toInt (id)] = *value;
         const auto children = r.compressed();
         if (! r.ok || children < 0 || children > 4096)
             return false;

@@ -9,6 +9,7 @@
 
 #include "core/MissingFiles.h"
 #include "core/Preferences.h"
+#include "core/SafeNumbers.h"
 
 namespace lynx::safety
 {
@@ -150,9 +151,14 @@ bool parseSessionMarker (const std::string& text, SessionMarker& out)
             return true;
         }
         out.startMs = std::stoll (value ("start="));
-        out.pid = (std::uint32_t) std::stoul (value ("pid="));
+        // (round 190xd: read without exceptions; a damaged number is a damaged marker, as when std::stoul threw)
+        const auto pid = safenum::readULongLong (value ("pid="));
         const auto ps = value ("processStart=");
-        out.processStart = ps.empty() ? 0 : std::stoull (ps);
+        const auto start = ps.empty() ? std::optional<unsigned long long> (0) : safenum::readULongLong (ps);
+        if (! pid.has_value() || *pid > 0xffffffffull || ! start.has_value())
+            return false;
+        out.pid = (std::uint32_t) *pid;
+        out.processStart = *start;
         return true;
     }
     catch (...)
@@ -184,6 +190,42 @@ bool isTemporarySaveName (const std::string& name)
     return true;
 }
 
+bool isStaleSaveTemp (const std::string& fileName, const std::string& stem)
+{
+    static const std::string ext = ".lynx";
+    if (fileName.size() < 1 + 5 + 1 + ext.size() || fileName[0] != '.' || fileName.compare (fileName.size() - ext.size(), ext.size(), ext) != 0)
+        return false;
+    auto name = fileName.substr (1, fileName.size() - 1 - ext.size());
+    // the number getNonexistentChildFile adds when the first name was taken: "2" ... or "(2)"
+    if (! name.empty() && name.back() == ')')
+    {
+        const auto open = name.rfind ('(');
+        if (open == std::string::npos || open + 2 >= name.size()
+            || ! std::all_of (name.begin() + (std::ptrdiff_t) open + 1, name.end() - 1, [] (char c) { return c >= '0' && c <= '9'; }))
+            return false;
+        name = name.substr (0, open);
+        while (! name.empty() && name.back() == ' ')
+            name.pop_back();
+    }
+    // ("_2" ...: the number goes after an underscore when the name already ends in a digit)
+    if (const auto under = name.find_last_of ('_'); under != std::string::npos && under + 1 < name.size() && under > 0
+        && std::isdigit ((unsigned char) name[under - 1]) && name.compare (under, 5, "_temp") != 0
+        && std::all_of (name.begin() + (std::ptrdiff_t) under + 1, name.end(), [] (char c) { return c >= '0' && c <= '9'; }))
+        name = name.substr (0, under);
+    const auto at = name.rfind ("_temp");
+    if (at == std::string::npos || (! stem.empty() && name.compare (0, at, stem) != 0) || (! stem.empty() && at != stem.size()))
+        return false;
+    // 1-8 hex digits (the random number), then possibly decimal digits of the added number: the whole tail is hex
+    // digits either way; at most 8 + 4 of them
+    const auto tail = name.size() - (at + 5);
+    if (tail < 1 || tail > 12)
+        return false;
+    for (auto i = at + 5; i < name.size(); ++i)
+        if (! std::isxdigit ((unsigned char) name[i]))
+            return false;
+    return true;
+}
+
 std::string uniqueName (const std::string& stem, const std::function<bool (const std::string&)>& taken)
 {
     if (! taken || ! taken (stem))
@@ -199,7 +241,7 @@ std::string nextVersionName (const std::string& stem, const std::function<bool (
     long long n = 1;
     if (const auto v = versionSuffix (stem); v != std::string::npos && stem.size() - v <= 10)
     {
-        n = std::stoll (stem.substr (v + 1));
+        n = safenum::toLongLong (stem.substr (v + 1), 1);
         base = stem.substr (0, v);
     }
     for (;;)
@@ -222,7 +264,7 @@ std::string familyOf (const std::string& stem, int* number)
     if (v == std::string::npos || stem.size() - v > 10)
         return stem;
     if (number != nullptr)
-        *number = (int) std::min<long long> (std::stoll (stem.substr (v + 1)), 2000000000LL);
+        *number = (int) std::min<long long> (safenum::toLongLong (stem.substr (v + 1), 1), 2000000000LL);
     return stem.substr (0, v);
 }
 

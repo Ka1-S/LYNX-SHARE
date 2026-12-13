@@ -33,6 +33,7 @@ struct GeneralOptions
     bool rackStepsChannelColour = true; // lit Channel Rack steps in their channel's colour (LYNX, round 170a2)
     bool splash = true, startupSound = true, scanAtStart = true;
     bool supportNote = true; // round 190fq: "Show the support note" (ui/SupportLynx.h; the note's own file)
+    bool openInRunning = true; // round 190xd: a double-clicked project opens in the running window (ui/LynxWindows.h handOff)
     int startupProject = 1;       // issue #123: FL's "Startup project" (StartupProject: 0 empty, 1 default template, 2 last)
     int newTrackSlots = 10;       // FL 2026.2's "Number of effect slots on new mixer tracks" (round 190qf; 1 .. 25, 10 as FL)
     juce::String defaultTemplate; // issue #123: TemplateChoice::toText of FL's "Default template" ("" = LYNX's default)

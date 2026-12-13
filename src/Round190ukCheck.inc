@@ -291,7 +291,9 @@
         // a reserved key the user bound himself stays his
         {
             const oskeys::Reserved* pick = nullptr;
-            for (const auto& r : oskeys::reservedKeys (host))
+            // (round 190xd, ASan selftest: the table outlives `pick`; it pointed into a temporary freed at the loop's end)
+            const auto reservedTable = oskeys::reservedKeys (host);
+            for (const auto& r : reservedTable)
                 if (pick == nullptr && r.lynxAction == nullptr && ! r.flKeeps && keyPressOf (r.key).has_value() && oskeys::chordOf (r.key, host.os).isValid())
                     pick = &r;
             if (pick != nullptr)

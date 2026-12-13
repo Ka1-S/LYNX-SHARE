@@ -57,6 +57,10 @@ void* hostWindowHandle (const juce::AudioPluginInstance& plugin);
 bool isPinnedOnTop (const juce::AudioPluginInstance& plugin);
 void setPinnedOnTop (juce::AudioPluginInstance& plugin, bool pinned);
 void closeAll();
+// Round 190xd (crash class "attachPluginWindow <- PluginWindows::open"): --selftest "stab190xd"'s part for the VST3 view's
+// attach. A stand-in plugin that calls itself VST3 opens its window; its editor must first count as showing from the
+// message loop after open() returned, with the window's native window there. "OK" or "ERROR ...", the steps in `log`.
+juce::String deferredAttachCheck (juce::String& log);
 // Closes now the windows whose plugin is no longer in the song (removed, replaced, its channel deleted); a timer
 // also does it on its own while a window is open.
 void closeOrphans();

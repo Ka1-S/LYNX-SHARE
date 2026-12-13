@@ -1060,7 +1060,37 @@ LRESULT CALLBACK pluginKeyProc (int code, WPARAM removal, LPARAM data)
 } // namespace
 #endif
 
-void closeModalWindows() { juce::ModalComponentManager::deleteInstance(); }
+void closeModalWindows()
+{
+    // Round 190xd (UI monkey under ASan, seed 3212: "attempting free on address which was not malloc()-ed" at quit, the
+    // heap corruption of seeds 3212 / 3213 / 3214 / 3201): JUCE's built-in file chooser (FileChooser::NonNative, used
+    // when no system dialog exists) puts its dialog box in the modal stack with deleteWhenDismissed, although the box is
+    // a member of the chooser. JUCE's own dismissal is the manager's update: it runs the box's callback, which ends the
+    // chooser (the box's deletion clears that flag), before it deletes anything. At quit that update never comes (JUCE
+    // posts no message once the quit is posted: a dismissed component stays in the stack), so deleting the manager
+    // deleted the member. So here the boxes still up are dismissed and the manager's update runs now, directly (a box
+    // dismissed within a second of opening can open the built-in one again: up to 4 rounds); then the manager goes.
+    if (auto* manager = juce::ModalComponentManager::getInstanceWithoutCreating())
+    {
+        auto* updates = (juce::AsyncUpdater*) manager; // (a private base of the manager, hence the C cast)
+        for (int round = 0; round < 4; ++round)
+        {
+            updates->handleAsyncUpdate(); // (removes the dismissed components after their callbacks; nothing else)
+            bool dismissed = false;
+            for (int i = manager->getNumModalComponents(); --i >= 0;)
+                if (auto* box = dynamic_cast<juce::FileChooserDialogBox*> (manager->getModalComponent (i)))
+                {
+                    box->exitModalState (0);
+                    dismissed = true;
+                }
+            if (! dismissed)
+                break;
+        }
+        updates->handleAsyncUpdate();
+        updates->cancelPendingUpdate();
+    }
+    juce::ModalComponentManager::deleteInstance();
+}
 
 bool modalDialogOpen()
 {

@@ -18256,6 +18256,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Q1a190rwTests.inc" // round 190rw (0.1.32 stage Q1 part A: Playlist, Piano roll, Channel rack): the defects it found and fixed
 #include "Q1c190rzTests.inc" // round 190rz (0.1.32 Q1 part C): the rows parts A and B left not exercised
 #include "Q1b190rxTests.inc" // round 190rx (0.1.32 Q1 part B): the defects the feature audit found and fixed
+#include "ZigSources190xqTests.inc" // round 190xq: CMake's sources are all in the Windows zig build (scripts/check-zig-sources.py)
 #include "Q3190ryTests.inc" // round 190ry (0.1.32 stage Q3, fluidity): native engines offered without listing FL's folders; the big UI project
 #include "Issues190seTests.inc" // round 190se: #324 a looped time selection past the song's end plays its clips once, #323 the Browser's double click
 #include "Issue325Tests.inc" // round 190sg (issue #325): a sample dropped on an audio clip replaces its channel's sample (FL 2026)
@@ -18307,3 +18308,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Bugs190wpTests.inc" // round 190wp (0.1.35 fix batch 3): FLAC in the tools, Maximus' other curve shapes, old FL packs
 #include "Bugs190wrTests.inc" // round 190wr (0.1.35 fix batch 4): freeze stems in the song's pieces, the split render with controllers, the smart jobs
 #include "Smart190xhTests.inc" // round 190xh (0.1.35, audit W2 gap #2): the smart tools' key, onset, tempo and chord detectors
+#include "Stab190xdTests.inc" // round 190xd (0.1.35 stability batch 8): safe numbers, settings depth cap, crash classes, save temps
