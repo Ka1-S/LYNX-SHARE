@@ -131,8 +131,13 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     bool hitTest (int x, int y) override; // only the buttons take the mouse
+    // round 190ws: the view listener registrations all cards hold now; a card holds one exactly while getView() is set
+    // (--round190wstest: never more than the cards that watch a view)
+    static int listeningForChecks() noexcept { return listening; }
 
 private:
+    void watch (juce::Component* view); // the one view the card listens to (nullptr: none)
+    static inline int listening = 0;
     void componentMovedOrResized (juce::Component&, bool, bool) override { place(); }
     void componentVisibilityChanged (juce::Component&) override { place(); }
     void componentParentHierarchyChanged (juce::Component& view) override { attachTo (&view); } // (a view docked elsewhere)
