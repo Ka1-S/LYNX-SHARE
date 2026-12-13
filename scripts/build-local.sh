@@ -85,6 +85,7 @@ CORE="$CORE src/core/PluginDbFolder.cpp"
 CORE="$CORE src/core/FolderWatcher.cpp"
 CORE="$CORE src/core/SampleAnalysis.cpp" # the Analyse sample panel's logic (round 190vj)
 CORE="$CORE src/core/Downloader.cpp" # the user's downloader, its logic (round 190xa; tests/Downloader190xaTests.inc)
+CORE="$CORE src/core/FpcEnvelopeEdit.cpp src/core/RawMidi.cpp src/core/ClipTools.cpp" # rounds 190xm (#472, #474) and 190xy (#367): their tests link them
 # project safety: backups, versions, packages (REA round 118)
 CORE="$CORE src/core/ProjectSafety.cpp"
 # Online Sessions P1: stable ids, parts, stand-ins (round 168a)
