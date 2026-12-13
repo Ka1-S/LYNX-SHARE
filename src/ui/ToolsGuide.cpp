@@ -838,7 +838,7 @@ std::vector<Row> Guide::rows() const
         // rollup 190yj (190xj's rows x 190xw's short tool sets): a tool the Simple / Clip-launch strip keeps in its
         // "More tools" menu is shown there
         if ((bit & pattern) == 0 && layoutstyle::shortToolSets && ! inShortToolSet ((bit & simple) != 0, t.tool))
-            r.target += "|in:playlist/tip:More tools";
+            r.target += "|in:playlist/id:moreTools";
         r.howto = inPlaylist ? howtowin::playlist : howtowin::pianoRoll;
         out.push_back (std::move (r));
     }

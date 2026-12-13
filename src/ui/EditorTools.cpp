@@ -154,6 +154,7 @@ ToolStrip::ToolStrip (bool includeSlip)
     moreButton.setOnColour (theme::colour::accent.withAlpha (0.3f));
     moreButton.setIconColourWhenOn (theme::colour::accentHover);
     moreButton.setTooltip (tr ("More tools"));
+    moreButton.setComponentID ("moreTools"); // (rollup 190yj: the Tools guide's Show me rings it for a tool the short set hides)
     moreButton.onClick = [this] {
         moreButton.setToggleState (! toolShown (tool), juce::dontSendNotification);
         moreToolsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
