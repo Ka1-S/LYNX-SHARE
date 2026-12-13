@@ -466,7 +466,7 @@ private:
         std::function<void()> onRightClick; // (issue #481)
         void mouseDown (const juce::MouseEvent& e) override
         {
-            if (e.mods.isPopupMenu() && onRightClick)
+            if (flmods::popup (e.mods) && onRightClick) // (rollup 190yj: FL's roles, as test sel168t asks)
             {
                 onRightClick();
                 return;

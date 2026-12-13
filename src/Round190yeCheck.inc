@@ -83,6 +83,7 @@
                 check ("its Toggle button, hint \"Show plugin editor\"", toggle != nullptr && toggle->getButtonText() == tr ("Toggle")
                                                                              && toggle->getTooltip() == tr ("Show plugin editor")
                                                                              && toggle->getBounds() == juce::Rectangle<int> (124, 113, 106, 29));
+#if JUCE_LINUX || JUCE_WINDOWS // (rollup 190yj: macOS has no dispatchNextMessageOnSystemQueue; the window part below is skipped there too)
                 if (toggle != nullptr)
                 {
                     toggle->triggerClick();
@@ -93,6 +94,7 @@
                     check ("Toggle shows the editor window, a second click hides it", shownOnce == 1 && hides == 1,
                            juce::String (shows) + " / " + juce::String (hides));
                 }
+#endif
                 yeSnap (*standIn, {}, "bridged-stand-in");
             }
             else

@@ -67,6 +67,9 @@
 #if ! defined(_WIN32)
  #include <sys/resource.h>
 #endif
+#if defined(__APPLE__) && ! defined(RUSAGE_THREAD)
+ #define RUSAGE_THREAD RUSAGE_SELF // (rollup 190yj: macOS has no per-thread usage; the process' counts there)
+#endif
 #if defined(__linux__)
  #include <linux/perf_event.h>
  #include <sys/ioctl.h>
