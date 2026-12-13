@@ -439,7 +439,11 @@ private:
     {
         auto pos = (float) w - d;
         if (pos < 0.0f)
+        {
             pos += (float) size;
+            if (pos >= (float) size) // round 190yf: a tiny negative w − d rounds up to `size` (it read past the line's end)
+                pos = 0.0f;
+        }
         const auto i = (int) pos;
         const auto j = i + 1 == size ? 0 : i + 1;
         const auto f = pos - (float) i;

@@ -459,14 +459,11 @@ private:
 // the new tempo's as LYNX's Delay does (FL's Fruity Delay 3 law, REA_rodada190ie): no click, the echoes bend like a tape.
 class TranceDelay final : public Effect
 {
-    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
-
 public:
     static constexpr double glideSeconds = 0.5;
 
     void prepare (double sampleRate) noexcept override
     {
-        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         capacity = std::max (1, (int) (2.0 * fs));
         size = (std::size_t) capacity + 2; // (room for a length of `capacity` and the sample before it)
@@ -478,7 +475,6 @@ public:
     }
     void reset() noexcept override
     {
-        restGuard.reset(); // round 190yf
         std::fill (lineL.begin(), lineL.end(), 0.0f);
         std::fill (lineR.begin(), lineR.end(), 0.0f);
         std::fill (lineP.begin(), lineP.end(), 0.0f);
@@ -489,9 +485,6 @@ public:
     }
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         if (lineL.empty())
             prepare (fs);
         static constexpr double beatsOf[5] { 0.25, 0.375, 0.5, 0.75, 1.0 };

@@ -9,7 +9,6 @@
 #include <cstring>
 
 #include "core/Effects.h"
-#include "core/FxSleep.h"
 
 namespace lynx::flextra
 {
@@ -94,19 +93,11 @@ namespace
 {
 class Mute2Effect final : public Effect
 {
-    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
-
 public:
     void prepare (double) noexcept override {}
-    void reset() noexcept override
-    {
-        restGuard.reset(); // round 190yf
-    }
+    void reset() noexcept override {}
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         mute2::process (left, right, n, params[mute], params[channel]);
     }
 };
