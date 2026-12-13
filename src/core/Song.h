@@ -1075,6 +1075,8 @@ struct ChannelDef
     // Player does (before: the pitch only).
     // Envelope Controller 6 (round 190qz): an output sends nothing to its links before
     // a note has reached it, so their targets keep their own values, as in FL (before: the output's base from the start).
+    // Sytrus 7 (round 190wp): FLAT on a Chocolate filter whose cutoff moves rescales the filter as FL's DLL does (FL's
+    // Fargas, Lemuria…; before: FLAT was ignored while the cutoff moved).
     // 8 (round 190wv, W4; 7 is round 190wp's Sytrus FLAT): an export with "HQ for all plugins" switches the channel's
     // instrument to its render mode as FL's export does (Sytrus, Ogun / Autogun, Granulizer: RackRenderer::
     // armRenderModeSwitch; before, only when the device's restart prepared the rack again, so a project exported right
@@ -1414,7 +1416,10 @@ struct EffectSlot
     // plugin quality gate): LYNX's own devices compute their per-sample tanh / exp / log / pow / sin with core/FastMath.h
     // (Effect::setEngineRev; a project saved with 0 or 1 keeps the C library's results, bit for bit). 3 (round 190qz): the
     // Peak Controller sends nothing to its links until it has processed a block (a slot bypassed from the start leaves its
-    // targets at their own values, as in FL; before: 0 from the start). 6 (round 190wv, W4; 4 and 5 are round 190wp's):
+    // targets at their own values, as in FL; before: 0 from the start). 4 (round 190wp): Maximus plays drawn curves with
+    // FL's other segment shapes (Double curve, Hold…: FL's "Destruction" and "Nawak" presets; before, such a state left
+    // the slot dry). 5 (round 190wp): Transporter gets FL's Flush when playback starts (its output fades out and back
+    // in, ~0.17 s at 44.1 kHz, as in FL's renders; before: it played through). 6 (round 190wv, W4):
     // LYNX's Pitch shift reports its average delay (1 + window / 2 samples) to PDC (before: 0, its path late by ~1441).
     // 7 (round 190wv, W4 P4): the LYNX reverbs' law 1 (core/LynxVerbs: Epoch, Atrium, Foil, Nebula, Halo, Horizon and the
     // devices that run them) turns its per-sample sines into rotations (the plugin quality gate: the same sound, cheaper).

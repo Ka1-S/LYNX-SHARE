@@ -32,7 +32,9 @@ std::vector<std::uint8_t> maximusStateAsV3 (const std::vector<std::uint8_t>& sta
 // Which build of the engine runs the state: Shared/SG_x64.dll (= Maximus_x64.dll, bit-identical on the demo states)
 // or the older copy inside Soundgoodizer_x64.dll (16-bit saturation tables, another curve end; REA_rodada40 §3)
 enum class MaximusBuild { shared, soundgoodizer };
-std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& state, MaximusBuild build);
+// allCurveTypes (round 190wp, EffectSlot::engineRev 4): drawn curves with FL's other segment shapes (Double curve, Hold…)
+// are accepted; false (old slots, the Harmless / Harmor / Ogun / Vocodex compressors): such a state is refused, as before
+std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& state, MaximusBuild build, bool allCurveTypes = false);
 
 class Maximus;
 

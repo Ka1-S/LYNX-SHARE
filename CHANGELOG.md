@@ -69,6 +69,33 @@ The short version of each release. The full notes, with measurements, known issu
   credit on its own line with full stops (#462). Suggested by stabbing-emoji.
 - The FPC and Browser sample previews ignore a sample whose rate isn't a usable number (a damaged file header) instead of
   stepping through it by NaN (found while looking into #468).
+- FL Studio's "Multi audio output" FPC kits (808 multi out, Rock lite, Breakbeat, the HQ kits…) now open as one FPC
+  channel whose pads play into the inserts after the channel's own, as in FL, and sound as FL renders them (808 multi out
+  now matches to −84 dB). They used to become one Sampler channel per pad, 1 to 6 dB off in level.
+- Maximus plays FL's "Destruction" and "Nawak" presets, and any curve drawn with FL's other segment shapes (Double
+  curve, Hold, Stairs…). Before, such a curve left the slot dry, or the import put a Limiter in its place. Maximus slots
+  of projects saved before keep playing as they did.
+- Wave Traveller's factory presets play their samples again: they point to FL Studio 4's sample folders, and LYNX now
+  finds those samples where FL keeps them today (Packs › Legacy), as FL's own sample search does.
+- Sytrus plays a FLAT Chocolate filter whose cutoff moves (a filter envelope, an LFO) as FL does. LYNX ignored FLAT
+  while the cutoff moved: FL's Fargas was 2 dB off and Lemuria 14 dB. 16 more of FL's older Sytrus presets now open
+  (Greasy, Gandalf the white, Popcorn, Pizzicato…). Sytrus channels of projects saved before keep their sound.
+- Fruity Vocodex keeps 12 of FL's 21 factory presets (Elderly, Helium, Droplets, Old school, Sidechained carrier…) on
+  import: they are saved in Vocodex's older state versions, which LYNX dropped (the slot played dry).
+- BeepMap plays FL's six "duda" presets: their 16-bit pictures are read as FL reads them (the left channel silent), so
+  the channel no longer falls back to a plain synth.
+- Transporter starts playback and exports the way FL does: FL flushes it when playback starts, so its output fades out
+  and back in over the first ~0.17 s (as FL's renders of its presets show). Transporter slots of projects saved before
+  keep playing through.
+- LYNX no longer crashes on Linux when a dialog or message is up while a window is kept above the main window
+  (opening a project, clicking, pressing Esc or dragging): the windows kept bringing each other to the front until the
+  app ran out of stack (crash report a07c8bfb). While a dialog is up the window order is now left alone and matched
+  again when it closes.
+- With *Separate plugin process* on, plugins with many outputs (Kontakt 8 has 64) no longer crash in their process
+  (#478): the block the two processes share holds 128 channels (it held 32), and a plugin with even more has its extra
+  output buses switched off, its main output always kept. Reported by YoussefZidan-1.
+- Clips edited in an ARA plugin (Melodyne) keep their clip gain and fades; both were ignored. A project whose only ARA
+  clip is muted exports again (the export never finished).
 
 **New**
 - Output guard (Settings › LYNX extras, on): if the sound turns invalid or runs away (a filter or a feedback loop that

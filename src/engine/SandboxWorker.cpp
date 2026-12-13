@@ -1,6 +1,7 @@
 #include "engine/SandboxWorker.h"
 
 #include <map>
+#include <vector>
 #include <optional>
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -223,7 +224,7 @@ private:
         if (shared->mode == 1 || shared->mode == 2)
         {
             plugin->setNonRealtime (shared->mode == 2);
-            sandboxhost::prepare (*plugin, sampleRate, blockSize); // (a VST3 takes the process mode when it is set up)
+            prepareInBlock(); // (a VST3 takes the process mode when it is set up)
         }
         if (shared->resetFirst != 0)
             plugin->reset();
@@ -241,13 +242,10 @@ private:
                 midiBuffer.addEvent (e.bytes, e.size, juce::jlimit (0, juce::jmax (0, frames - 1), (int) e.offset));
         }
 
-        float* pointers[SharedBlock::maxChannels];
+        // (pointers: the block's channels, then the spare ones of a plugin whose buses could not be fitted, #478)
         for (int c = 0; c < channels; ++c)
-        {
-            pointers[c] = shared->audio[c];
-            if (c >= shared->channels)
-                std::memset (shared->audio[c], 0, sizeof (float) * (std::size_t) frames);
-        }
+            if (c >= shared->channels || c >= SharedBlock::maxChannels)
+                std::memset (pointers[(std::size_t) c], 0, sizeof (float) * (std::size_t) frames);
         // round 190jg: the parent's timed parameter changes, for the plugin's host (engine/TimedParameters.h)
         const auto timed = juce::jlimit (0, SharedBlock::maxTimed, (int) shared->timedCount);
         for (int k = 0; k < timed; ++k)
@@ -262,7 +260,7 @@ private:
         juce::lynxTimedParamValues = timedValues.data();
         if (frames > 0)
         {
-            juce::AudioBuffer<float> buffer (pointers, channels, frames);
+            juce::AudioBuffer<float> buffer (pointers.data(), channels, frames);
             plugin->processBlock (buffer, midiBuffer);
         }
         juce::lynxTimedParamCount = 0;
@@ -286,6 +284,39 @@ private:
     // the plugin's play head: the parent's position for the block being processed (only read inside processBlock)
     juce::Optional<PositionInfo> getPosition() const override { return shared != nullptr ? readTransport (shared->transport) : juce::Optional<PositionInfo>(); }
 
+    // PluginHost's preparation, then issue #478's guard: a plugin with more channels than the shared block has its extra
+    // buses switched off (it plays the channels that fit; before, the child died on its first block)
+    void prepareInBlock()
+    {
+        sandboxhost::prepare (*plugin, sampleRate, blockSize);
+        auto layout = plugin->getBusesLayout();
+        if (fitBusesToBlock (layout))
+        {
+            auto mainOnly = layout;
+            for (auto* buses : { &mainOnly.outputBuses, &mainOnly.inputBuses })
+                for (int i = 1; i < buses->size(); ++i)
+                    buses->getReference (i) = juce::AudioChannelSet::disabled();
+            if (plugin->setBusesLayout (layout) || plugin->setBusesLayout (mainOnly))
+                plugin->prepareToPlay (sampleRate, blockSize);
+            trace ("child: buses fitted to the block, " + juce::String (plugin->getTotalNumInputChannels()) + " in / "
+                   + juce::String (plugin->getTotalNumOutputChannels()) + " out");
+        }
+        updateChannels();
+    }
+
+    // the buffer's channels: the block's, and spare ones past it when the plugin refused to drop buses (it then gets
+    // valid memory for every channel it processes, which LYNX does not hear)
+    void updateChannels()
+    {
+        channels = juce::jmax (2, plugin->getTotalNumInputChannels(), plugin->getTotalNumOutputChannels());
+        spare.resize ((std::size_t) juce::jmax (0, channels - SharedBlock::maxChannels));
+        for (auto& s : spare)
+            s.assign ((std::size_t) SharedBlock::maxFrames, 0.0f);
+        pointers.resize ((std::size_t) channels);
+        for (int c = 0; c < channels; ++c)
+            pointers[(std::size_t) c] = c < SharedBlock::maxChannels ? shared->audio[c] : spare[(std::size_t) (c - SharedBlock::maxChannels)].data();
+    }
+
     void parameterValueChanged (int index, float value) override { changed.push (index, value); }
     void parameterGestureChanged (int, bool) override {}
 
@@ -297,6 +328,8 @@ private:
     SharedBlock* shared = nullptr;
     int blockSize = 512, channels = 2;
     double sampleRate = 44100.0;
+    std::vector<float*> pointers;
+    std::vector<std::vector<float>> spare;
     std::atomic<bool> hang { false };
     juce::MidiBuffer midiBuffer;
     ParamQueue changed;
@@ -451,12 +484,13 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message)
         return fail (error.isEmpty() ? juce::String ("the plugin failed to open") : error);
 
     plugin->setPlayHead (this); // the host's position of each block (SharedBlock::transport)
-    sandboxhost::prepare (*plugin, sampleRate, blockSize);
+    prepareInBlock();
     if (const auto state = message["state"].toString(); state.isNotEmpty())
     {
         juce::MemoryBlock block;
         if (block.fromBase64Encoding (state))
             plugin->setStateInformation (block.getData(), (int) block.getSize());
+        updateChannels(); // (a state may change the plugin's buses)
     }
 
     reply.setProperty ("ins", plugin->getTotalNumInputChannels(), nullptr);
@@ -494,7 +528,6 @@ juce::ValueTree SandboxSlot::open (const juce::ValueTree& message)
     }
     reply.appendChild (params, nullptr);
 
-    channels = juce::jmin (SharedBlock::maxChannels, juce::jmax (2, plugin->getTotalNumInputChannels(), plugin->getTotalNumOutputChannels()));
     midiBuffer.ensureSize (8192);
     startThread (juce::Thread::Priority::highest);
     reply.setProperty ("ok", true, nullptr);

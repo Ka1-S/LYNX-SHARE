@@ -18302,3 +18302,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Perf190xzTests.inc" // round 190xz: the rack's activity lights on its frames (audit row 294)
 #include "Perf190y7Tests.inc" // round 190y7 (0.1.35 perf part 4): repaints of things that did not change
 #include "Perf190wvTests.inc" // round 190wv (W4 perf batch 6): the Ctrl+wheel zoom glide, Pitch shift reports its delay
+#include "Bugs190wpTests.inc" // round 190wp (0.1.35 fix batch 3): FLAC in the tools, Maximus' other curve shapes, old FL packs

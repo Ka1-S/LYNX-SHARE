@@ -72,7 +72,12 @@ struct Image
     const std::uint8_t* pixel (int x, int y) const noexcept { return bgr.data() + 3 * ((std::size_t) y * (std::size_t) width + (std::size_t) x); }
 };
 
-// uncompressed 24/32-bit BMP (BITMAPINFOHEADER or later); bottom-up or top-down
+// uncompressed 16/24/32-bit BMP (BITMAPINFOHEADER or later); bottom-up or top-down. Round 190wp: 16 bits per pixel
+// (BI_RGB, X1R5G5B5) is what FL's six factory "duda" channel presets store. FL's own bitmap class loads it with 5-5-5
+// masks but converts it to 32 bits reading each 16-bit pixel through the 8-8-8 masks of the new format [DECOMP
+// BeepMap_x64.dll FUN_007300d0 → FUN_0061cac0 / FUN_0061ce20, the loader FUN_0060f5c0, the mask helpers FUN_0060e020 /
+// FUN_0060e190]: red 0, green = the high byte, blue = the low byte. Heard in FL's renders: the left channel (red) is
+// silent and the right one about 6 dB below a 5-to-8-bit widening [EXEC: FL's renders of duda1/3/4/6]
 bool decodeBmp (const std::uint8_t* b, std::size_t n, Image& out)
 {
     if (n < 54 || b[0] != 'B' || b[1] != 'M')
@@ -84,7 +89,7 @@ bool decodeBmp (const std::uint8_t* b, std::size_t n, Image& out)
     const auto w = i32At (b + 18), hRaw = i32At (b + 22);
     const auto bpp = (int) (b[28] | b[29] << 8);
     const auto compression = (std::uint32_t) i32At (b + 30);
-    if (w <= 0 || w > 1 << 16 || hRaw == 0 || std::abs ((long long) hRaw) > 1 << 16 || (bpp != 24 && bpp != 32)
+    if (w <= 0 || w > 1 << 16 || hRaw == 0 || std::abs ((long long) hRaw) > 1 << 16 || (bpp != 16 && bpp != 24 && bpp != 32)
         || ! (compression == 0 || (compression == 3 && bpp == 32)))
         return false;
     const auto h = std::abs (hRaw);
@@ -98,7 +103,17 @@ bool decodeBmp (const std::uint8_t* b, std::size_t n, Image& out)
         const auto src = hRaw > 0 ? h - 1 - y : y; // bottom-up files store the last row first
         const auto* row = b + offset + stride * (std::size_t) src;
         for (int x = 0; x < w; ++x)
-            std::memcpy (out.bgr.data() + 3 * ((std::size_t) y * (std::size_t) w + (std::size_t) x), row + (std::size_t) x * (std::size_t) (bpp / 8), 3);
+        {
+            auto* px = out.bgr.data() + 3 * ((std::size_t) y * (std::size_t) w + (std::size_t) x);
+            if (bpp == 16)
+            {
+                px[0] = row[2 * x];     // blue: the low byte
+                px[1] = row[2 * x + 1]; // green: the high byte
+                px[2] = 0;              // red: none
+            }
+            else
+                std::memcpy (px, row + (std::size_t) x * (std::size_t) (bpp / 8), 3);
+        }
     }
     return true;
 }

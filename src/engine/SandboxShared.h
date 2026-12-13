@@ -12,6 +12,7 @@
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "engine/SandboxBuses.h"
 #include <cstddef>
 
 #if JUCE_WINDOWS
@@ -60,8 +61,8 @@ inline void trace (const juce::String& what)
 struct SharedBlock
 {
     static constexpr std::uint32_t magicValue = 0x4C594E58; // "LYNX"
-    // (32 channels: a bridged multi-output instrument keeps 16 stereo outputs for the wrapper's Connections, issue #114)
-    static constexpr int maxChannels = 32, maxFrames = 4096 /* PluginHost::maxBlockSize */, maxMidi = 1024, maxParams = 512, maxTimed = 512;
+    // (blockChannels, SandboxBuses.h: 128 since issue #478; 2 MB of audio)
+    static constexpr int maxChannels = blockChannels, maxFrames = 4096 /* PluginHost::maxBlockSize */, maxMidi = 1024, maxParams = 512, maxTimed = 512;
 
     struct Midi
     {

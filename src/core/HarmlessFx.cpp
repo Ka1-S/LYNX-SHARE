@@ -2,6 +2,7 @@
 #include "core/PlateReverb.h"
 #include "core/Simd.h"
 #include "core/CpuFeatures.h"
+#include "core/FlCurve.h"
 
 #include <algorithm>
 #include <cmath>
@@ -106,6 +107,7 @@ struct Point
     double dx = 0.0;
     float y = 0.0f, tension = 0.0f, q = 0.0f, b = 0.0f, c = 0.0f;
     int type = 0, sign = 0;
+    flcurve::Segment shape; // types other than 0, 1 and 7 (round 190wp)
 };
 
 // one drawn envelope (the compression curve) and its incremental evaluation (FUN_007885d0)
@@ -114,12 +116,16 @@ class Curve
 public:
     explicit Curve (std::vector<Point> pts) : p (std::move (pts)) {}
 
-    bool supported() const noexcept
+    // allTypes (round 190wp, EffectSlot::engineRev 4): the shared envelope library's other segment shapes too (Double
+    // curve, Hold, Stairs…; FL's factory presets "Destruction" (Double curve) and "Nawak" (Hold) use them), except
+    // Smooth (10), which needs its neighbours; before, a state with them was refused (the slot played dry or the import
+    // fell back to the Limiter)
+    bool supported (bool allTypes = false) const noexcept
     {
         if (p.empty())
             return false;
         for (std::size_t i = 1; i < p.size(); ++i)
-            if (p[i].type != 0 && p[i].type != 7)
+            if (p[i].type != 0 && p[i].type != 7 && (! allTypes || p[i].type < 0 || p[i].type >= flcurve::modeCount || p[i].type == flcurve::smooth))
                 return false;
         return true;
     }
@@ -165,12 +171,25 @@ public:
                 else if (pt.q < 0.0f)
                     s = (std::exp (s * (double) pt.c) - 1.0) * (double) pt.b;
             }
-            else // type 7
+            else if (pt.type == 7)
             {
                 const auto u = pt.sign > 0 ? 1.0 - s : s;
                 const auto u3 = u * u * u;
                 s = s - (u3 * u3 - u) * (double) pt.tension;
             }
+            else if (pt.type == 1) // Double curve: type 0's law on each half, mirrored (the point's own float q / b / c)
+            {
+                auto single = [&pt] (double x) {
+                    if (pt.q > 0.0f)
+                        return 1.0 - (std::exp ((1.0 - x) * (double) pt.c) - 1.0) * (double) pt.b;
+                    if (pt.q < 0.0f)
+                        return (std::exp (x * (double) pt.c) - 1.0) * (double) pt.b;
+                    return x;
+                };
+                s = s < 0.5 ? single (s * 2.0) * 0.5 : 1.0 - single ((1.0 - s) * 2.0) * 0.5;
+            }
+            else // round 190wp: the shared envelope library's other shapes (core/FlCurve: Hold = the start value…)
+                s = flcurve::evaluate (pt.shape, s);
         }
         return y0 + s * dy;
     }
@@ -236,6 +255,8 @@ Point makePoint (double dx, double y, float ten, int type, bool first)
         }
         if ((pt.type == 0 || pt.type == 7) && pt.tension == 0.0f)
             pt.sign = 2; // straight segment
+        if (pt.type != 0 && pt.type != 1 && pt.type != 7 && pt.type >= 0 && pt.type < flcurve::modeCount)
+            pt.shape = flcurve::prepare (pt.type, pt.tension);
     }
     return pt;
 }
@@ -436,7 +457,7 @@ std::vector<std::uint8_t> maximusStateAsV3 (const std::vector<std::uint8_t>& d)
     return v.empty() ? d : v;
 }
 
-std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& original, MaximusBuild build)
+std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& original, MaximusBuild build, bool allCurveTypes)
 {
     std::vector<std::uint8_t> converted;
     {
@@ -512,7 +533,7 @@ std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::u
             B.matrix = { 1.0f - h, 1.0f - h, h, h };
         }
         Curve curve (env[(std::size_t) (2 * b)]);
-        if (! curve.supported())
+        if (! curve.supported (allCurveTypes))
             return nullptr;
         buildGainTable (curve, m->scale, B, sgz);
         B.g20 = (B.pre * B.post) * B.gain[0];

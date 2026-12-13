@@ -93,6 +93,9 @@ public:
     const Patch* patch() const noexcept { return current.get(); }
     void setTempo (double bpm) noexcept;
     void setMaxPolyphony (int groups) noexcept { maxPoly = groups; }
+    // FLAT on a Chocolate filter whose cutoff moves rescales its damping as FL's DLL does (round 190wp; default on).
+    // Off: the ramped kernel ignores FLAT, as before (channels saved before ChannelDef::engineRev 7)
+    void setFlatRamp (bool on) noexcept;
 
     void noteOn (const NoteParams& note) noexcept;
     void release (std::int64_t id) noexcept;   // FL's Voice_Release for every voice of that note

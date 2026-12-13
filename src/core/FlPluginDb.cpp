@@ -385,6 +385,20 @@ std::string locateFlSample (const std::string& flPath, const FlPathRoots& roots,
                 candidates.push_back (roots.factoryData + rest);
         }
     }
+    // round 190wp: a sample of an old FL install's packs ("D:\Program Files\FLStudio4\Data\Patches\Packs\HipHop\HIP_Kick_3.wav":
+    // FL's factory Wave Traveller presets) → this FL's packs, where FL 2026 keeps the old packs under Packs\Legacy\ and
+    // the drum packs under Packs\Legacy\Drums\ (FL finds them with its own sample search by file name over its folders,
+    // REA_rodada190ii §1.3 step 2; the file names of those packs are unique, so the same file is found). Through FL's
+    // variable, so a POSIX root gets '/' and the spelling on disk.
+    if (const auto packs = l.find ("\\data\\patches\\packs\\"); packs != std::string::npos && ! roots.factoryData.empty())
+    {
+        const auto rest = path.substr (packs + std::string ("\\data\\patches\\packs\\").size());
+        auto inPacks = [&] (const std::string& sub) { return resolveFlPath ("%FLStudioFactoryData%\\Data\\Patches\\Packs\\" + sub + rest, roots); };
+        candidates.push_back (inPacks (""));
+        candidates.push_back (inPacks ("Legacy\\"));
+        for (const char* category : { "Drums", "FX", "Instruments", "Loops", "Vocals" })
+            candidates.push_back (inPacks (std::string ("Legacy\\") + category + "\\"));
+    }
     // another machine's FL Shared data folder ("...\Image-Line\Downloads\...", "...\Image-Line\My kicks\..."): this PC's
     if (const auto il = l.find ("\\image-line\\"); il != std::string::npos && ! roots.sharedData.empty())
     {

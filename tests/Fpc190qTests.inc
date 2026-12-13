@@ -413,8 +413,8 @@ TEST (fpc190q_flp_round_trip_is_byte_exact)
     flpexport::Report again;
     CHECK (flpexport::exportFlp (back, options, again) == file);
 
-    // the import before this round is still there (FlpImportOptions::fpcAsPads), and a kit with a pad on another
-    // insert keeps it (a channel per pad)
+    // the import before this round is still there (FlpImportOptions::fpcAsPads); a kit with a pad on another insert is
+    // one FPC channel too since round 190wp (FL's multi-out kits: the pad plays on the insert after the channel's)
     import.fpcAsPads = true;
     const auto pads = importFlp (project, import);
     CHECK (std::none_of (pads.channels.begin(), pads.channels.end(), [] (const ChannelDef& c) { return c.instrument == InstrumentKind::fpc; }));
@@ -426,7 +426,13 @@ TEST (fpc190q_flp_round_trip_is_byte_exact)
     setFpcKit (routedSong.channels[0], routed, {});
     flpexport::Report third;
     const auto routedBack = importFlp (flp::parseProject (flpexport::exportFlp (routedSong, options, third)), import);
-    CHECK (std::none_of (routedBack.channels.begin(), routedBack.channels.end(), [] (const ChannelDef& c) { return c.instrument == InstrumentKind::fpc; }));
+    const auto routedFpc = std::find_if (routedBack.channels.begin(), routedBack.channels.end(), [] (const ChannelDef& c) { return c.instrument == InstrumentKind::fpc; });
+    CHECK (routedFpc != routedBack.channels.end() && routedBack.channels.size() == back.channels.size());
+    if (routedFpc != routedBack.channels.end())
+    {
+        const auto routedPads = fpcChannelPads (*routedFpc);
+        CHECK (std::count_if (routedPads.begin(), routedPads.end(), [] (const DrumPad& p) { return p.mixerOffset == 1; }) == 1);
+    }
 }
 
 TEST (fpc190q_fl_projects_sound_the_same_and_go_back_byte_exact)

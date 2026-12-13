@@ -557,11 +557,11 @@ TEST (sytrus190su_factory_presets)
                 CHECK (stateVersion (channel->pluginState) == (syt ? 25 : 14));
         }
         std::printf ("  sytrus190su: %s %d presets, %d read (%d of %d old ones)\n", engine, total, read, oldRead, old);
-        if (syt && total == 984) // FL 2026's folder: 412 old states, 34 held back by the gate
+        if (syt && total == 984) // FL 2026's folder: 412 old states, 18 held back by the gate (34 before round 190wp)
         {
             CHECK (old == 412);
-            CHECK (oldRead == 378);
-            CHECK (read == 950);
+            CHECK (oldRead == 394);
+            CHECK (read == 966);
         }
         if (! syt && total == 229) // FL 2026's folder: 76 states below version 10, 12 held back by the gate
         {
