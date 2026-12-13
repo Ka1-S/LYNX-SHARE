@@ -638,14 +638,14 @@ float bendRangeOf (const flm::Module& m)
         }
         case flm::module::miniSynth: return 2.0f;
         case flm::module::superSaw:
-            return (float) std::clamp ((int) ((m.params.size() > 37 && std::isfinite (m.params[37]) ? m.params[37] : 0.1f) * 11.0f + 1.0f), 1, 12);
+            return (float) std::clamp ((int) std::clamp ((m.params.size() > 37 && std::isfinite (m.params[37]) ? m.params[37] : 0.1f) * 11.0f + 1.0f, 1.0f, 12.0f), 1, 12);
         case flm::module::gmSynth:
         {
             float r = 1.0f / 3.0f;
             if (m.custom.size() >= 12)
                 std::memcpy (&r, m.custom.data() + 8, 4);
             static constexpr float ranges[] = { 1.0f, 2.0f, 7.0f, 12.0f };
-            return std::isfinite (r) ? ranges[std::clamp ((int) std::lround (r * 3.0f), 0, 3)] : 2.0f;
+            return std::isfinite (r) ? ranges[std::clamp ((int) std::lround (std::clamp (r * 3.0f, 0.0f, 3.0f)), 0, 3)] : 2.0f;
         }
         // --- round 190dw item 4 (FLM_FORMAT §7.4): SoundFont Player's slot 75 (0x1807f0800) keeps half the rack's
         // 4v − 2 and its voices add it × 2 (a byte the constructor sets to 2, 0x1807ef331) semitones: ±2. Transistor

@@ -138,6 +138,9 @@ int read_hybrid_profile (WavpackStream *wps, WavpackMetadata *wpmd)
     unsigned char *byteptr = (unsigned char *)wpmd->data;
     unsigned char *endptr = byteptr + wpmd->byte_length;
 
+    if (!byteptr)   /* LYNX: an empty block (no data) fails below anyway; no pointer arithmetic on NULL */
+        return FALSE;
+
     if (wps->wphdr.flags & HYBRID_BITRATE) {
         if (byteptr + (wps->wphdr.flags & MONO_DATA ? 2 : 4) > endptr)
             return FALSE;

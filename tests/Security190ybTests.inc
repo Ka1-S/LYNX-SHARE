@@ -301,3 +301,42 @@ TEST (security190yb_flm_values_out_of_any_range)
     CHECK (flmdw::pitchSemitones (std::numeric_limits<float>::infinity()) == 0 && flmdw::pitchSemitones (std::numeric_limits<float>::quiet_NaN()) == 0);
     CHECK (flmdw::pitchSemitones (1.0e30f) == 1000 && flmdw::pitchSemitones (-1.0e30f) == -1000);
 }
+
+TEST (security190yb_flm_bend_ranges_out_of_any_range)
+{
+    // fuzzing, FL Studio Mobile: GMS's bend range float of 1e22 (× 3, rounded) and Super Saw's knob 37 of 1e30 (× 11)
+    // were cast to int out of range; both now saturate at the top of their range (12 semitones)
+    using namespace lynx;
+    namespace t = flm190bs;
+    const auto rackOf = [] (std::uint32_t type, const std::vector<float>& params, const flm182c::Bytes& custom) {
+        flm182c::Bytes r;
+        flm182c::u32 (r, flm::kindNormal);
+        flm182c::tag (r, "10KR");
+        flm182c::Bytes rprm;
+        for (const float v : { 0.853125f, 0.5f, 0.0f, 0.0f, 0.5f, 0.0f })
+            flm182c::f32 (rprm, v);
+        return flm182c::chunk ("RACK", flm182c::cat ({ r, flm182c::chunk ("RPRM", rprm), flm190de::moduleWith (type, 2, params, {}, custom) }));
+    };
+    flm182c::Bytes gmsCustom;
+    for (const float v : { 0.0f, 0.0f, 1.0e22f })
+        flm182c::f32 (gmsCustom, v);
+    auto sawParams = std::vector<float> (40, 0.5f);
+    sawParams[37] = 1.0e30f;
+    const auto bytes = t::song ({ flm190de::rack (flm::kindMaster, {}), rackOf (flm::module::gmSynth, std::vector<float> (8, 0.5f), gmsCustom),
+                                  rackOf (flm::module::superSaw, sawParams, {}),
+                                  t::channel (flm::kindMaster, "MASTER", 0, {}),
+                                  t::channel (flm::kindNormal, "Gms", 1, { t::lane (0, "Gms", { t::clip (0, 4, 4, 0, 1, { { 0, 1, 60 } }) }) }),
+                                  t::channel (flm::kindNormal, "Saw", 2, { t::lane (0, "Saw", { t::clip (0, 4, 4, 0, 1, { { 0, 1, 60 } }) }) }) });
+    FlpImportReport report;
+    const auto song = importFlm (bytes, t::anyFile (&report));
+    CHECK (song.has_value());
+    if (! song)
+        return;
+    const auto* gms = flm182c::channelNamed (*song, "Gms");
+    const auto* saw = flm182c::channelNamed (*song, "Saw");
+    CHECK (gms != nullptr && saw != nullptr);
+    if (gms != nullptr)
+        CHECK (gms->misc.pitchRange == 12);
+    if (saw != nullptr)
+        CHECK (saw->misc.pitchRange == 12);
+}

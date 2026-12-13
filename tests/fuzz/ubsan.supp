@@ -8,6 +8,9 @@ nonnull-attribute:juce_MemoryBlock.cpp
 # libogg's bit reader (third_party/vorbis/src/bitwise.c) shifts a byte into int's sign bit, valid streams included; the
 # bits above the read are masked off right after (upstream libogg behaviour)
 shift-base:third_party/vorbis/src/bitwise.c
+# libvorbis' codebook decode table (sharedbook.c) shifts the entry index into the top bits of an int it stores unsigned;
+# valid streams do it too (any book with a short first table)
+shift-base:third_party/vorbis/src/sharedbook.c
 # JUCE's bundled libFLAC (juce_audio_formats/codecs/flac): LPC / fixed-predictor restore of a corrupt frame overflows
 # int (the output is garbage samples, no memory access depends on it; upstream libFLAC behaviour, JUCE-owned code), and
 # an unknown entropy-coding method is loaded into the enum before the switch's default rejects the frame
