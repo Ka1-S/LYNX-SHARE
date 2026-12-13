@@ -1942,6 +1942,10 @@ const std::vector<Row>& rows()
         { S::playlist, TR_NOOP ("Track LED"), {}, TR_NOOP ("Mute the track") },
         { S::playlist, TR_NOOP ("Drag a track header"), { "playlist.moveTrackUp", "playlist.moveTrackDown" }, TR_NOOP ("Move the track (also with the keys)") }, // (round 190tp)
         { S::playlist, "", { "playlist.selectAll", "playlist.copy", "playlist.cut", "playlist.paste", "playlist.duplicate" }, TR_NOOP ("Edit and duplicate") },
+        // round 190y9: FL's Shift+Alt+wheel nudge (FL 2026 checked live: the selected clips move, wheel down = later; with
+        // nothing selected the content of the clip under the mouse shifts; Shift+wheel too while Edit › "Nudge clips with
+        // mouse wheel" is on)
+        { S::playlist, TR_NOOP ("Shift+Alt+wheel"), {}, TR_NOOP ("Nudge the selected clips, or the content of the clip under the mouse") },
     };
     return list;
 }

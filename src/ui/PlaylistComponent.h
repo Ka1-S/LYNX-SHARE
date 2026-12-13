@@ -177,9 +177,9 @@ public:
     // Round 190y1 (pro audit C35, a LYNX extra; owner decision): the waveforms' vertical zoom in the Playlist, a view
     // factor (1 = as before, up to waveZoomMax; every audio clip; not saved: a new session starts at 1). Alt+Shift+wheel over
     // an audio clip changes it (the hint bar shows the factor), Playlist › View › "Waveform zoom (LYNX)" too, with a Reset.
-    // FL's Shift+Alt+wheel nudges the selected clips and, with nothing selected, changes nothing (round 190y5, checked in
-    // FL 2026): the Pattern layout keeps that gesture as FL has it, so there the zoom is only in the View menu. The sound,
-    // the files and the clips are untouched.
+    // FL's Shift+Alt+wheel nudges: the selected clips move, or with nothing selected the content of the clip under the mouse
+    // shifts (round 190y9, checked live in FL 2026): the Pattern layout keeps that gesture as FL has it, so there the zoom
+    // is only in the View menu. The sound, the files and the clips are untouched.
     static inline float waveZoom = 1.0f;
     static constexpr float waveZoomMax = 16.0f;
     void setWaveZoom (float zoom, bool showHint = true);

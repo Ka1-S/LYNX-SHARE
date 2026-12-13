@@ -14300,3 +14300,5 @@ countries: it ch sm
 "Goniometer" = "Goniometro"
 "Waveform zoom" = "Zoom della forma d'onda"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (Alt+Maiusc+rotellina su un clip audio)"
+"Shift+Alt+wheel" = "Maiusc+Alt+rotellina"
+"Nudge the selected clips, or the content of the clip under the mouse" = "Sposta le clip selezionate o il contenuto della clip sotto il mouse"

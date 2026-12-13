@@ -14300,3 +14300,5 @@ countries: tw hk mo
 "Goniometer" = "測角儀"
 "Waveform zoom" = "波形縮放"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} %（在音訊片段上 Alt+Shift+滾輪）"
+"Shift+Alt+wheel" = "Shift+Alt+滾輪"
+"Nudge the selected clips, or the content of the clip under the mouse" = "微移所選片段，或滑鼠下片段的內容"

@@ -14300,3 +14300,5 @@ countries: tr
 "Goniometer" = "Goniometre"
 "Waveform zoom" = "Dalga formu yakınlaştırma"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "%{0} (bir ses klibinin üzerinde Alt+Shift+tekerlek)"
+"Shift+Alt+wheel" = "Shift+Alt+tekerlek"
+"Nudge the selected clips, or the content of the clip under the mouse" = "Seçili klipleri veya farenin altındaki klibin içeriğini kaydır"

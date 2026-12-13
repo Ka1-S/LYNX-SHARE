@@ -817,6 +817,19 @@ inline std::int64_t pixelStepTicks (double pixelsPerTick)
     return pixelsPerTick > 0.0 ? std::max<std::int64_t> (1, (std::int64_t) std::llround (1.0 / pixelsPerTick)) : 1;
 }
 
+// FL 2026's wheel nudge step (FUN_00e82270; measured live, round 190y9: 0.93 ticks a pixel -> 1 tick a notch, 1.08 and 1.48
+// -> 2, 2.36 -> 3, at FL's default 96 PPQ): the editor's ticks per pixel rounded UP, in FL's 96-PPQ ticks, never less
+// than one; the same for the selected clips' move and the content shift. In LYNX's ticks (ppq a quarter).
+inline std::int64_t wheelNudgeTicks (double pixelsPerTick)
+{
+    constexpr int flPpq = 96;
+    constexpr std::int64_t unit = ppq / flPpq;
+    if (! (pixelsPerTick > 0.0))
+        return unit;
+    const auto flTicksPerPixel = (double) flPpq / (double) ppq / pixelsPerTick;
+    return std::max<std::int64_t> (1, (std::int64_t) std::ceil (flTicksPerPixel - 1.0e-9)) * unit;
+}
+
 // After a keyboard shift FL keeps the edge that leads the move in view (FUN_00e51730 -> FUN_00e7e290 with 1/32 of the
 // view as the margin, round 190ag): `edge` is the earliest start (moving earlier) or the latest end (moving later) of
 // the moved clips. When it is closer than one margin to the side of the view it moves towards (or past it), the view
@@ -833,9 +846,10 @@ inline double scrollToShowEdge (double scrollTicks, double viewPixels, double pi
     return (double) edge < scrollTicks + margin * ticksPerPixel ? std::max (0.0, (double) edge - 3.0 * margin * ticksPerPixel) : scrollTicks;
 }
 
-// Playlist › Edit › "Nudge clips with mouse wheel" (Shift+wheel, FUN_00e82270, round 189g; checked in FL 2026: the clips
-// stay, their content moves, "playlist shift clip"): the content of the chosen clips moves `delta` ticks earlier (their
-// offset grows; negative = later), held so that no offset goes below 0. Returns the shift applied.
+// Playlist › Edit › "Nudge clips with mouse wheel" (Shift+wheel, FUN_00e82270, round 189g; checked live in FL 2026, round
+// 190y9: with nothing selected the clip under the mouse stays, its content moves, "playlist shift clip"): the content of
+// the chosen clips moves `delta` ticks earlier (their offset grows; negative = later), held so that no offset goes below
+// 0. Returns the shift applied.
 inline std::int64_t shiftClipContent (std::vector<Clip>& playlist, const std::vector<int>& clips, std::int64_t delta)
 {
     for (auto i : clips)

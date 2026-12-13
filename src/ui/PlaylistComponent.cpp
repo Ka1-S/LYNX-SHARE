@@ -18005,39 +18005,27 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         return;
     }
 
-    // FL's Edit › "Nudge clips with mouse wheel" (on by default; FUN_00e82270): Shift+wheel shifts the clips' content
+    // FL's wheel nudge (FUN_00e82270; round 190y9, checked live in FL 2026, raw/m0-m1, n0-n3, p0-p4, k4-k8 of the round):
+    // Shift+wheel while Edit › "Nudge clips with mouse wheel" is on (FL's default; off, Shift+wheel scrolls), and
+    // Shift+Alt+wheel whatever the option. Selected clips move; with none selected the content of the clip under the mouse
+    // (pattern, audio or automation) shifts; over an empty part of the grid nothing happens (nudgeWithWheel)
     if (shift && ! ctrl && ! alt && EditorGlobals::get().wheelNudging && gridArea().contains (e.getPosition()) && wheel.deltaY != 0.0f)
         if (nudgeWithWheel (e.getPosition(), wheel.deltaY))
             return;
 
     // round 190y1 (pro audit C35, LYNX extra): Alt+Shift+wheel over an audio clip zooms the waveforms vertically, in the
-    // Simple and Clip-launch layouts (round 190y5: the Pattern layout keeps FL's gesture, below)
+    // Simple and Clip-launch layouts. The Pattern layout keeps FL's gesture (below: FL 2026 shifts the clip's content there,
+    // round 190y9); there the zoom is in Playlist › View › "Waveform zoom (LYNX)"
     if (shift && alt && ! ctrl && wheel.deltaY != 0.0f && waveZoomWheelAt (e.getPosition()))
     {
         setWaveZoom (waveZoom * (float) gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth));
         return;
     }
 
-    // round 190y5 (FL-exact, checked live in FL 2026 with the default settings: raw/s04c, s05c, s11c of the round): with
-    // nothing selected, Shift+Alt+wheel over a Playlist clip changes nothing in FL - no content shift and no move, for
-    // pattern, audio and automation clips alike, full-length or shortened (FL only adds an empty "Playlist shift clip"
-    // step to its History each notch) - and the wheel does nothing else there. The Pattern layout takes the wheel the same
-    // way; the waveform zoom above keeps the gesture in the Simple and Clip-launch layouts (Playlist › View › "Waveform
-    // zoom (LYNX)" in this one)
-    if (shift && alt && ! ctrl && wheel.deltaY != 0.0f && selection.empty() && layoutstyle::current() == layoutstyle::Style::pattern
-        && gridArea().contains (e.getPosition()))
-        return;
-
-    if (shift && alt) // nudge the selected clips by the grid
+    if (shift && alt) // FL's nudge, whatever the option (issue #147)
     {
-        if (wheel.deltaY != 0.0f && ! selection.empty())
-        {
-            const auto now = juce::Time::getMillisecondCounter();
-            const auto newBurst = now - lastWheelEdit > 700; // one undo step per burst
-            lastWheelEdit = now;
-            engine.nameNextStep (undonames::Action::clipShift); // (round 190td: "playlist shift clip")
-            moveClips (selection, (wheel.deltaY > 0 ? 1 : -1) * gridTicks(), 0, newBurst, false); // (shared with Shift+arrows)
-        }
+        if (wheel.deltaY != 0.0f && (! selection.empty() || gridArea().contains (e.getPosition())))
+            nudgeWithWheel (e.getPosition(), wheel.deltaY);
         return;
     }
 
@@ -18081,25 +18069,33 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
 
 bool PlaylistComponent::nudgeWithWheel (juce::Point<int> p, float deltaY)
 {
-    // FL (FUN_00e82270, checked in FL 2026: "playlist shift clip" in the undo history): Shift+wheel shifts the CONTENT of
-    // the selected clips, or with none selected of the clip under the mouse, inside the clips' bounds: a notch is one
-    // pixel's worth of ticks at the current zoom (the PLForm's +0xb04, rounded), up = the content moves earlier. Over
-    // an empty part of the grid nothing happens and the wheel is still taken. One undo step per burst of the wheel.
-    const auto& song = engine.getSong();
-    std::vector<int> targets = selection;
-    if (targets.empty())
-    {
-        bool right = false, left = false;
-        if (const auto hit = clipAt (p.x, p.y, right, left); hit >= 0 && song.playlist[(std::size_t) hit].kind != ClipKind::automation)
-            targets = { hit };
-        else
-            return true;
-    }
-    const auto delta = (deltaY > 0 ? 1 : -1) * clipops::pixelStepTicks (pixelsPerTick);
+    // FL 2026 (FUN_00e82270; checked live, round 190y9, after 189g / 190y5 had it from the History entry only): a notch is
+    // ceil(ticks per pixel) at FL's 96 PPQ (clipops::wheelNudgeTicks), no snap, one "playlist shift clip" step per notch
+    // in FL (one per burst of the wheel here).
+    //  - clips selected: they MOVE, wheel down = later (the same move as Shift+arrows). The Simple and Clip-launch layouts
+    //    keep LYNX's grid step there, wheel up = later (issue #147);
+    //  - nothing selected: the CONTENT of the clip under the mouse shifts inside the clip's bounds (pattern, audio and
+    //    automation clips alike), wheel up = the content moves earlier; over an empty part of the grid nothing happens and
+    //    the wheel is still taken.
     const auto now = juce::Time::getMillisecondCounter();
-    const auto newBurst = now - lastWheelEdit > 700;
+    const auto newBurst = now - lastWheelEdit > 700; // one undo step per burst
+    if (! selection.empty())
+    {
+        lastWheelEdit = now;
+        engine.nameNextStep (undonames::Action::clipShift); // (round 190td: "playlist shift clip")
+        const auto flWay = layoutstyle::current() == layoutstyle::Style::pattern;
+        const auto step = flWay ? clipops::wheelNudgeTicks (pixelsPerTick) : gridTicks();
+        const auto later = flWay ? deltaY < 0.0f : deltaY > 0.0f;
+        moveClips (selection, (later ? 1 : -1) * step, 0, newBurst, false); // (shared with Shift+arrows)
+        return true;
+    }
+    bool right = false, left = false;
+    const auto hit = clipAt (p.x, p.y, right, left);
+    if (hit < 0)
+        return true;
     lastWheelEdit = now;
-    engine.editSong (undonames::Action::clipShift, [targets, delta] (Song& s) { clipops::shiftClipContent (s.playlist.edit(), targets, delta); }, newBurst);
+    const auto delta = (deltaY > 0 ? 1 : -1) * clipops::wheelNudgeTicks (pixelsPerTick);
+    engine.editSong (undonames::Action::clipShift, [hit, delta] (Song& s) { clipops::shiftClipContent (s.playlist.edit(), { hit }, delta); }, newBurst);
     return true;
 }
 
@@ -18612,8 +18608,8 @@ juce::Rectangle<int> PlaylistComponent::wideMeterWell (int track) const
 
 bool PlaylistComponent::waveZoomWheelAt (juce::Point<int> p) const
 {
-    // (round 190y5: not in the Pattern layout, which keeps FL's Shift+Alt+wheel; there the zoom is in Playlist › View ›
-    // "Waveform zoom (LYNX)")
+    // (not in the Pattern layout, which keeps FL's Shift+Alt+wheel: FL 2026 shifts the content of the clip under the mouse,
+    // round 190y9; there the zoom is in Playlist › View › "Waveform zoom (LYNX)")
     if (p.x < headerWidth || layoutstyle::current() == layoutstyle::Style::pattern)
         return false;
     bool right = false, left = false;

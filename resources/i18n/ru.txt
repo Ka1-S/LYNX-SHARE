@@ -14300,3 +14300,5 @@ countries: ru by kz
 "Goniometer" = "Гониометр"
 "Waveform zoom" = "Масштаб волны по вертикали"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (Alt+Shift+колесо над аудиоклипом)"
+"Shift+Alt+wheel" = "Shift+Alt+колесо"
+"Nudge the selected clips, or the content of the clip under the mouse" = "Сдвинуть выделенные клипы или содержимое клипа под мышью"

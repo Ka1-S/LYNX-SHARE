@@ -14470,3 +14470,5 @@ countries: br
 "Goniometer" = "Goniômetro"
 "Waveform zoom" = "Zoom da forma de onda"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (Alt+Shift+roda sobre um clipe de áudio)"
+"Shift+Alt+wheel" = "Shift+Alt+roda"
+"Nudge the selected clips, or the content of the clip under the mouse" = "Deslocar os clipes selecionados ou o conteúdo do clipe sob o mouse"
