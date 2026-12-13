@@ -88,7 +88,7 @@ bool isCustom (const AudioEngine& engine, int track);
 // The output target menu of a track.
 void showMenu (AudioEngine& engine, int track, juce::Component* target, juce::Rectangle<int> screenArea);
 // Issue #289 (round 190ya): the strip badge's text: the hardware target (label, compact) and / or the Master channel the
-// route to the Master lands on ("M C"); empty when both are the defaults.
+// route to the Master lands on (the speaker: "C", "Ls-Rs"); empty when both are the defaults.
 juce::String badge (const AudioEngine& engine, int track);
 // "Stereo" (translated), "5.1", "7.1", "7.1.4"
 juce::String layoutText (int channels);
