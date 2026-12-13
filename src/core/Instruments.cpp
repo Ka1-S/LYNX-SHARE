@@ -2920,6 +2920,11 @@ public:
     {
         if (! keyShift.load() && ! clipShift)
             return;
+        // round 190xe: no sample (missing, or read after the open: its channel gets another instrument with it) plays no
+        // voice (noteOnAt), so it needs no shifter; its plan counted all 8 for it (no voice length): 2,677 channels of Live's
+        // Sample Reference.als held 1.7 GB of shifters and their priming buffers for nothing
+        if (sample == nullptr && zones.empty())
+            return;
         const auto method = (StretchMethod) keyShiftMethod.load();
         // round 190gn (A1): with the rack's stock (and its rate), only the shifters the song can use at once are made
         // now; the other slots fill from the stock on the audio thread when a voice first reaches them

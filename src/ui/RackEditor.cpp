@@ -2840,13 +2840,13 @@ struct RackView::Impl
         PatchNode n;
         if (file.hasFileExtension ("adv;adg"))
         {
-            if (auto fx = importLiveDevicePreset (v))
+            if (auto fx = importLiveDevicePreset (v, livePresetImportOptions (file)))
             {
                 n.effect = std::move (fx->slot);
                 n.label = fx->name;
                 return n;
             }
-            if (auto inst = importLiveInstrumentPreset (v))
+            if (auto inst = importLiveInstrumentPreset (v, livePresetImportOptions (file)))
             {
                 n.generator = true;
                 n.channel = std::move (inst->channel);
@@ -3977,7 +3977,7 @@ std::optional<ChannelDef> instrumentFromLivePreset (const juce::File& file, juce
     }
     const auto* bytes = static_cast<const std::uint8_t*> (data.getData());
     std::string why;
-    if (auto p = importLiveInstrumentPreset (std::vector<std::uint8_t> (bytes, bytes + data.getSize()), {}, &why))
+    if (auto p = importLiveInstrumentPreset (std::vector<std::uint8_t> (bytes, bytes + data.getSize()), livePresetImportOptions (file), &why))
     {
         if (p->channel.name.empty())
             p->channel.name = file.getFileNameWithoutExtension().toStdString();

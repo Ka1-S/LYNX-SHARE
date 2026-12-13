@@ -12934,6 +12934,7 @@ countries: jp
 "Remove an effect from it, or select another insert in the Mixer." = "エフェクトを1つ外すか、ミキサーで別のインサートを選んでください。"
 "The backup copy could not be written" = "バックアップコピーを書き込めませんでした"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}。変更はまだ保存されていません: プロジェクトを保存してください ({1})。"
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}。プロジェクトは保存されましたが、前のバージョンのコピーがありません。古いバックアップは残っています。"
 "Saved as a new version" = "新しいバージョンとして保存しました"
 "Saved in its own folder" = "専用フォルダーに保存しました"
 "Saved to Clipboard files" = "クリップボードファイルに保存しました"

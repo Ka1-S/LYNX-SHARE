@@ -878,8 +878,61 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.approximate = true;
         ok = spectralResonatorToHarmonia (device, t);
     }
+    // ---- lot 7 (round 190xe) ----
+    else if (tag == "Amp")
+    {
+        t.from = "Amp";
+        t.to = "Fret Channel";
+        t.approximate = true;
+        ok = ampToFret (device, t);
+    }
+    else if (tag == "Cabinet")
+    {
+        t.from = "Cabinet";
+        t.to = "Facet EQ";
+        t.approximate = true;
+        ok = cabinetToFacet (device, t);
+    }
+    else if (tag == "Pedal")
+    {
+        t.from = "Pedal";
+        t.to = "Ember Saturator";
+        t.approximate = true;
+        ok = pedalToEmber (device, t);
+    }
+    else if (tag == "Tube")
+    {
+        t.from = "Dynamic Tube";
+        t.to = "Ember Saturator";
+        t.approximate = true;
+        ok = tubeToEmber (device, t);
+    }
+    else if (tag == "AutoPan2")
+    {
+        t.from = "Auto Pan-Tremolo";
+        t.to = "Auto-pan";
+        t.approximate = true;
+        ok = autoPan2ToAutoPan (device, context.bpm, t);
+    }
+    else if (tag == "SpectrumAnalyzer")
+    {
+        t.from = "Spectrum";
+        t.to = "Wave Candy";
+        ok = spectrumToWaveCandy (device, t);
+    }
+    else if (tag == "PhaserNew")
+    {
+        const auto mode = (int) device.number ("Mode/Manual", 0.0);
+        t.from = "Phaser-Flanger";
+        t.to = mode == 1 ? "Fruity Flanger" : mode == 2 ? "Orbit (Doubler)" : "Fruity Phaser";
+        t.approximate = true;
+        ok = phaserFlangerTo (device, t);
+    }
     if (! ok)
         return std::nullopt;
+    // round 190xe: lot 7's laws are read from the presets, not yet measured against Live's sound: the report says so
+    if (tag == "Amp" || tag == "Cabinet" || tag == "Pedal" || tag == "Tube")
+        t.notes.approximated.push_back ("approximated (its sound is not yet measured against Live's)");
     t.slot.enabled = device.boolean ("On/Manual", true);
     return t;
 }

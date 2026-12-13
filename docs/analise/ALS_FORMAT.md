@@ -791,3 +791,98 @@ Measured on 41 sets (Live's 26, 12 earlier probes, 3 of this round saved by Live
 - **Create Follow Action Chain [LIVE: s1-chain2 / s1-chain3].** Each selected clip: FollowActionEnabled, IsLinked,
   LoopIterations 1, FollowActionA 4 (Next) at FollowChanceA 100, FollowActionB 0 at 0, JumpIndexB 1, FollowTime 4; the
   last: FollowActionA 9 (Jump), JumpIndexA = the first clip's scene number (1-based).
+
+## 31. Envelopes as Live 12.4.16 plays them, translated devices back to Live, take lanes out (round 190xe, 2026-12-09) [LIVE renders, DATA]
+Window-by-window compares of LYNX's renders against Live 12.4.16's cached renders of round 190ug's probe sets
+(`/mnt/e/lynx-work/ableton034_190ug/live/renders`; 50 ms windows; numbers in `/mnt/e/lynx-work/als035_190xe/`).
+- **A clip modulation envelope's first event is its "before the song" event, whatever its time [LIVE renders s6 w0 / w1 /
+  w5, s2-synth clip 2: all modulation envelopes].** Sets Live writes put it at −63072000; generated sets put it at 0, and
+  Live keeps that 0 when it saves (s1-live). Arrangement envelopes Live saves hold a point at 0 besides the "before the
+  song" one (s2-live, s5-devauto-live), so theirs stay points; absolute clip envelopes starting at 0 were not rendered and
+  keep the first event as a point too. Live plays a 1 → 0 ramp stored as
+  (0, 1), (8, 0) at the second value from the start (s6 w0: −17 dB throughout, m = 0), a Pan modulation (0, −1), (8, 1)
+  hard right throughout (s6 w5). The import moves the first event before the song; a ramp keeps the value it has at
+  time 0 on the straight line from the first event to the second (`firstEventBeforeSong`).
+- **Two envelopes on one parameter: the first plays [LIVE render s2 / s2-voice].** Generated s2 sets hold the default
+  set's one-event tempo envelope (120) and, after it, a 120 → 140 ramp on the same `PointeeId`; Live plays 120 BPM
+  (onsets every 0.500 s). LYNX played the ramp (the Complex Pro clip measured as 1.16 × faster: the tempo, not the
+  warp engine). The import keeps the first envelope per target (track and clip envelopes alike) and says nothing of the
+  rest (Live shows only that one).
+- **Track Volume clip modulation runs −1 … 1 [LIVE render s6b].** At fader 0 dB: m = 1, ½, 0, −½, −1 → 0, −8.5, −17.0,
+  −32.9 dB, silence; at fader −12 dB: 0, −5.5, −14.4, −30.8, silence = the fader's position p0 × (1 + m) / 2 on its own
+  law (core/LiveFader.h). LYNX clamped m at 0.
+- **MIDI clips' relative modulation of the track's Volume / Pan, or of a Utility's Gain [LIVE renders s6 w2 / w3, s6b
+  w3 / w4, s2-synth clip 2].** Now pattern events (the values Live plays: Volume at p0 (1 + m) / 2, Pan at base + m,
+  Utility Gain at q0 (1 + m) / 2 on its knob law below), on a 1/32-beat grid; a clip that also has an absolute envelope
+  on the control keeps the old listing. **Utility's Gain knob law [FITTED on s6 / s6b, Gain at 0 dB]:** dB = 70 q − 35
+  for q ≥ 0.25 (0 dB at ½, +35 at 1), −17.5 + 40 log10 (q / 0.25) below (gain ∝ q², nearly the same slope at 0.25: 69.5 dB per unit): m = ½, 0,
+  −½, −1 → −8.75, −17.5, −29.6 dB, silence.
+- **Presets' samples [DATA: Core Library .adv, Live 12.4.16's Library.cfg].** A Simpler / Sampler preset's
+  `SampleRef/FileRef` has `RelativePathType` 5 and `RelativePath` from its library's root ("Samples/One Shots/…"), `Path`
+  from Ableton's build machine. A library or pack root holds an "Ableton Folder Info" folder. Live's own
+  `Preferences/Library.cfg` (per Live version, `%APPDATA%\Ableton\Live x.y.z\Preferences`) names the User Library:
+  `ContentLibrary/UserLibrary/LibraryProject{ProjectPath, ProjectName}` (here `C:/Users/…/Documentos/Ableton` + "User
+  Library") and `PreferredFactoryPacksInstallationPath`. LYNX reads a preset's samples against its own library first,
+  then Live's installed and configured libraries (`livePresetImportOptions`).
+- **Guitar devices, lot 7 [DATA: the Core Library's 12 Amp, 11 Cabinet, 15 Pedal, 6 Dynamic Tube presets; ASSUMED laws:
+  this Live cannot render].** Amp{AmpType 0 … 6 (Clean, Boost, Blues, Rock, Lead, Heavy, Bass), Gain 0 … 10, Bass /
+  Middle / Treble / Presence 0 … 10, Volume 0 … 10 (3.6 … 8.3 in the presets, 7 most often), DualMono, DryWet};
+  Cabinet{CabinetType 0 … 4 (1x12, 2x12, 4x12, 4x10, 4x10 Bass), MicrophonePosition 0 … 2 (Near On-Axis, Near Off-Axis,
+  Far), MicrophoneTypeSwitch (condenser), DualMono, DryWet}; Pedal{Type 0 … 2 (Overdrive, Distortion, Fuzz), Gain 0 … 1,
+  Output −7.6 … +1 dB, Bass / Mid / Treble −1 … 1, MidFreq 0 … 2, Sub, DryWet}; Tube{Type 0 … 2 (A, B, C), PreDrive
+  −4.3 … +12.1 dB, PostDrive, Bias, AutoBias (Envelope), AutoBiasAttack / Release, Tone, DryWet}. Translations:
+  core/AlsDevicesLot7.cpp (Fret Channel's amp, a Facet EQ speaker band, Ember Saturator), all reported as approximated
+  until Live can render them.
+  Auto Pan-Tremolo (Live 12's `AutoPan2`) [DATA: 23 Core Library presets]: `Mode` 0 pans, 1 is the tremolo;
+  `Modulation_Phase` (180 = a panner), `Modulation_TimeMode` 0 = `Modulation_Frequency` in Hz ("Pan Subtle Panning" 0.26 Hz,
+  the legacy "Subtle Stereo" 0.261 Hz), 2 = `Modulation_Sixteenth` [ASSUMED from the name], `Modulation_Amount` 0 … 1,
+  `Modulation_Waveform`, `Modulation_Spin`, `AttackTime`, `VintageMode`. The panner goes to Auto-pan as the legacy Auto
+  Pan does; the tremolo and the synced rates stay untranslated. Spectrum (`SpectrumAnalyzer`) → Wave Candy's spectrum view.
+- **Export: translated devices go back as themselves.** The import keeps each translated device's element
+  (`EffectSlot::liveOrigin`, saved in .lynx) and a fingerprint of the slot after the import; the export writes that
+  element back (its `On`, the slot's name as `UserName`, every `*Target` renumbered with the rest of the set). An edited
+  slot goes back with the changed settings mapped through the translator's links, each law inverted numerically over the
+  parameter's `MidiControllerRange`; LYNX settings with no Live counterpart are listed. Automation of such a slot's
+  parameter becomes an `AutomationEnvelope` on the device's own `AutomationTarget`, values through the same inversion.
+  **The header must know the device's class [LIVE 12.4.16]:** the round trip of s5-devauto, written with the 12.0 skeleton's
+  `MinorVersion="12.0_12117"`, was refused ("Unknown class 'AutoFilter2' encountered"); the same file saying
+  `12.0_12402` / `SchemaChangeCount="1"` (as 190ug's probe sets, which Live opened) opened with Auto Filter "Beat Mosaic
+  V2" as Live's own device and its Freq automated. A set that carries Live devices back therefore says 12.0_12402.
+- **Export: take lanes [LIVE: 190ug's s9-takelanes-live.als, saved by Live 12.4.16].** Track `TakeLanes{TakeLanes/TakeLane
+  {LomId 0, Height 51, IsContentSelectedInDocument, ClipAutomation/Events (arrangement clips), Name ("Take N"),
+  Annotation, Audition, ArrangementClipsListWrapper LomId 0}, AreTakeLanesFolded}`; each lane clip's `TakeId` is its
+  lane's number (1 …), the main lane's clips are the track's own. LYNX writes a take lane row's clips there (a comp
+  group's lanes, an imported track's lanes) instead of deactivated clips on the main lane (left out where they overlapped).
+- **Export: translated instruments go back as themselves.** Operator → Tetra and Meld → Braid keep the instrument's
+  element as well (`ChannelDef::liveOrigin`, saved in .lynx) with a fingerprint of the engine, its state and the wheel
+  range after the import. The export writes Live's Operator / Meld back on the MIDI track in place of "Instrument not
+  exported". When the Tetra / Braid state was edited in LYNX, the export notes that the edit is not carried (Tetra's and
+  Braid's states are Live's own values, so a reverse map is possible; it is not written yet).
+- **Export: the Main track's name [LIVE 12.4.16].** An empty `MainTrack/Name/EffectiveName` showed as "-3 Main" in Live;
+  Live's own sets say "Main" ("Master" in Live 11's `MasterTrack`), which the export now writes.
+- **Phaser-Flanger (`PhaserNew`) [DATA: its 12 Core Library presets].** `Mode` 0 Phaser, 1 Flanger, 2 Doubler; `Notches`
+  (4 … 35 in the presets; 8 … 13 on the phasers), `CenterFrequency` Hz, `Spread`, `Feedback` 0 … 1, `Warmth`, `SafeBassFrequency`,
+  `FlangerDelayTime` / `DoublerDelayTime` in seconds (0.0016 … 0.019 / 0.027 … 0.08), `ModulationBlend`,
+  `Modulation_{Amount, Waveform, Frequency (Hz), Sync, SyncedRate, PhaseOffset, Spin, EnvelopeEnabled, EnvelopeAmount}`,
+  `InvertWet`, `OutputGain` (a linear gain: 0.63 … 1.52 in the presets, 0.89 = −1 dB), `DryWet`. Translated by mode onto the FL-named LYNX
+  effects: Fruity Phaser (stages from Notches, sweep rate through Fruity Phaser's own Hz law, the depth range placed
+  around Center Frequency's position on 20 Hz … 20 kHz), Fruity Flanger (delay, depth and rate through its own curves),
+  Orbit's Doubler mode. All reported as approximated (no Live renders to fit them to).
+- **Not translated, and why.** Beat Repeat has no LYNX effect in its role (a buffer repeater triggered on a grid; Gross
+  Beat's engine is position-based and would need a translated time map: an L-size job). Filter Delay is three band-passed
+  delay lines (L, L+R, R) with their own feedback, pan and volume [DATA: "Ambidel"]: a rack of three filtered delays,
+  M–L size, left for a later lot.
+
+### Sample Reference.als: opening a set of 2,677 samples (round 190xe) [measured on this machine]
+Live's own Core Library set `Sample Reference.als` holds 2,679 Session audio clips, almost every one its own file shorter
+than 30 s, on 11 audio tracks, in 39 folders. Before: 133 s to open, 2.9 GB RSS (48.5 s of it 2,679 one-by-one file
+checks on a Windows drive seen from WSL; 62.8 s of decoding and 38 s of stretching; 21 s building the rack). The open now:
+- answers the file checks of a folder asked about twice from one listing of it (a name the listing holds only in another
+  case is still asked of the file system);
+- leaves the files only the clip grid plays (no Playlist clip, no other channel) out of the open when there are at least
+  256 of them; a background thread reads them afterwards from the memory-mapped disk cache (`SampleLibrary::loadMapped`),
+  stretches the warped ones there, and hands them to their channels in batches (one rack build each). Until its batch
+  arrives such a clip is silent;
+- prepares no pitch shifters for a sampler that has no sample yet (its voice plan counted all 8 for it: 1.7 GB here).
+After [measured 2026-12-09, cold cache, /mnt/c]: open 2.0 s, 615 MB RSS once open; the background read of the 2,677
+files takes about 6 minutes cold (seconds warm) and ends at 1.33 GB (the 209 warped clips' stretched copies ≈ 0.6 GB).

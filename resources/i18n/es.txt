@@ -12934,6 +12934,7 @@ countries: es mx ar co cl pe ve
 "Remove an effect from it, or select another insert in the Mixer." = "Quítale un efecto o selecciona otro insert en el Mixer."
 "The backup copy could not be written" = "No se pudo escribir la copia de seguridad"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}. Tus cambios aún no están guardados: guarda el proyecto ({1})."
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. El proyecto se guardó, pero falta la copia de su versión anterior; las copias de seguridad más antiguas se conservan."
 "Saved as a new version" = "Guardado como versión nueva"
 "Saved in its own folder" = "Guardado en su propia carpeta"
 "Saved to Clipboard files" = "Guardado en Archivos del portapapeles"

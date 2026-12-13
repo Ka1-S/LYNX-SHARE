@@ -12934,6 +12934,7 @@ countries: fr be ch ca lu
 "Remove an effect from it, or select another insert in the Mixer." = "Retirez-lui un effet, ou sélectionnez un autre insert dans le Mixer."
 "The backup copy could not be written" = "La copie de sauvegarde n'a pas pu être écrite"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}. Vos modifications ne sont pas encore enregistrées : enregistrez le projet ({1})."
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. Le projet est enregistré, mais la copie de sa version précédente manque ; les sauvegardes plus anciennes sont conservées."
 "Saved as a new version" = "Enregistré comme nouvelle version"
 "Saved in its own folder" = "Enregistré dans son propre dossier"
 "Saved to Clipboard files" = "Enregistré dans Fichiers du presse-papiers"

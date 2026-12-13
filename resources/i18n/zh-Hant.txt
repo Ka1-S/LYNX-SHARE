@@ -12934,6 +12934,7 @@ countries: tw hk mo
 "Remove an effect from it, or select another insert in the Mixer." = "從中移除一個效果器，或在混音器中選取另一個插入軌。"
 "The backup copy could not be written" = "無法寫入備份副本"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}。你的變更尚未儲存：請儲存專案 ({1})。"
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}。專案已儲存，但缺少其上一版本的副本；較早的備份仍保留。"
 "Saved as a new version" = "已另存為新版本"
 "Saved in its own folder" = "已儲存到其專屬資料夾"
 "Saved to Clipboard files" = "已儲存到剪貼簿檔案"

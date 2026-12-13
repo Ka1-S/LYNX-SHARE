@@ -12934,6 +12934,7 @@ countries: ru by kz
 "Remove an effect from it, or select another insert in the Mixer." = "Уберите из него эффект или выберите другой инсерт в Mixer."
 "The backup copy could not be written" = "Не удалось записать резервную копию"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}. Ваши изменения ещё не сохранены: сохраните проект ({1})."
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. Проект сохранён, но копии его предыдущей версии нет; более старые резервные копии сохранены."
 "Saved as a new version" = "Сохранено как новая версия"
 "Saved in its own folder" = "Сохранено в собственную папку"
 "Saved to Clipboard files" = "Сохранено в Файлы буфера обмена"

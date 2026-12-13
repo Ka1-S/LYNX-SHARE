@@ -12934,6 +12934,7 @@ countries: tr
 "Remove an effect from it, or select another insert in the Mixer." = "Ondan bir efekti kaldırın veya Mixer'da başka bir insert seçin."
 "The backup copy could not be written" = "Yedek kopya yazılamadı"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}. Değişiklikleriniz henüz kaydedilmedi: projeyi kaydedin ({1})."
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. Proje kaydedildi, ancak önceki sürümünün kopyası eksik; daha eski yedekler korunuyor."
 "Saved as a new version" = "Yeni sürüm olarak kaydedildi"
 "Saved in its own folder" = "Kendi klasörüne kaydedildi"
 "Saved to Clipboard files" = "Pano dosyalarına kaydedildi"

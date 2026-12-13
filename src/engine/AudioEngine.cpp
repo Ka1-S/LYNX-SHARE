@@ -60,6 +60,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <filesystem>
 #include <thread>
 #if defined(__GLIBC__)
  #include <malloc.h>
@@ -94,6 +95,7 @@
 #include "engine/PipeWireDevice.h"
 #include "platform/LinuxRealtime.h"
 #include "engine/PowerHints.h"
+#include "core/Utf8Path.h"
 #include "platform/PowerThrottling.h"
 #include "engine/Metronome.h"
 #include "core/NoteTools.h"
@@ -919,6 +921,7 @@ AudioEngine::~AudioEngine()
     }
     previewAlive->store (false); // (round 190aq: a preview still being prepared ends without touching the engine)
     previewJobs.stop();
+    stopLazySamples(); // (round 190xe: its reader is joined before the engine goes)
     stretchWorker = nullptr; // (round 190un: its render reads the sample library; it is cancelled and joined first)
     stopTimer();
     rackExchange.dispose = nullptr; // (from here the racks are freed at once)
@@ -3865,6 +3868,183 @@ void AudioEngine::setLinkStartStopSync (bool on)
     setMidiPrefs (p);
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Round 190xe: samples read after the open. Live's Sample Reference.als holds 2,677 Session audio clips, each its own file:
+// reading and decoding them all before the rack was built took most of its 133 s open and 2.9 GB. Files only the clip grid
+// plays are read after the open instead, from the disk cache (memory-mapped, SampleLibrary::loadMapped), and their
+// channels get them in batches (one rack build per batch, the channels' records in the last rack made unlike them, as
+// reloadSampleEverywhere does). Until then such a channel is silent.
+std::vector<std::string> AudioEngine::lazySamplesOf (const Song& song)
+{
+    std::set<int> played; // the channels a Playlist clip plays
+    for (const auto& c : song.playlist)
+        if (c.channel >= 0)
+            played.insert (c.channel);
+    std::map<std::string, bool> paths; // path → only grid-played audio-clip channels use it
+    const auto mark = [&paths] (const std::string& p, bool gridOnly) {
+        if (p.empty())
+            return;
+        const auto [it, fresh] = paths.emplace (p, gridOnly);
+        if (! fresh)
+            it->second = it->second && gridOnly;
+    };
+    for (std::size_t i = 0; i < song.channels.size(); ++i)
+    {
+        const auto& c = song.channels[i];
+        mark (c.samplePath, c.instrument == InstrumentKind::audioClip && c.zones.empty() && played.count ((int) i) == 0);
+        for (const auto& z : c.zones)
+            mark (z.path, false);
+    }
+    for (const auto& track : song.mixer)
+        for (const auto& fx : track.effects)
+            mark (fx.samplePath, false);
+    std::vector<std::string> out;
+    for (const auto& [p, lazyOk] : paths)
+        if (lazyOk)
+            out.push_back (p);
+    if (out.size() < lazySampleMinimum)
+        out.clear();
+    return out;
+}
+
+int AudioEngine::lazySamplesLeft() const
+{
+    const std::scoped_lock l (lazyLock);
+    return (int) lazyPending.size();
+}
+
+bool AudioEngine::isLazySample (const std::string& path) const
+{
+    const std::scoped_lock l (lazyLock);
+    return ! lazyPending.empty() && lazyPending.count (path) > 0;
+}
+
+void AudioEngine::stopLazySamples()
+{
+    lazyStop = true;
+    if (lazyReader.joinable())
+        lazyReader.join();
+    lazyStop = false;
+    ++lazyGeneration;
+    const std::scoped_lock l (lazyLock);
+    lazyPending.clear();
+}
+
+void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& song)
+{
+    stopLazySamples();
+    if (paths.empty())
+        return;
+    {
+        const std::scoped_lock l (lazyLock);
+        lazyPending.insert (paths.begin(), paths.end());
+    }
+    // the clips that follow the tempo: their stretched copy is made here too (the stretch the rack asks for, as the
+    // loader's: RackState::build), so the rack build that adopts them finds it ready instead of stretching on the
+    // message thread. (Clips with FL's precomputed effects are stretched by the rack, as before.)
+    struct Stretch
+    {
+        SamplerSettings sampler;
+        bool clip = false;
+    };
+    std::map<std::string, std::vector<Stretch>> stretches;
+    {
+        const std::set<std::string> lazySet (paths.begin(), paths.end());
+        for (const auto& c : song.channels)
+            if ((c.instrument == InstrumentKind::sampler || c.instrument == InstrumentKind::audioClip) && c.zones.empty() && c.sampler.keepPitch
+                && c.sampler.stretchBeats > 0.0f && lazySet.count (c.samplePath) > 0)
+            {
+                const auto clip = c.instrument == InstrumentKind::audioClip;
+                if ((clip ? c.sampler.precompute.any() : precompute::needed (c.sampler)) && c.sampler.warp.empty())
+                    continue;
+                stretches[c.samplePath].push_back ({ c.sampler, clip });
+            }
+    }
+    const auto bpm = std::max (1.0, song.bpm);
+    const auto generation = lazyGeneration.load();
+    lazyReader = std::thread ([this, generation, bpm, paths = std::move (paths), stretches = std::move (stretches)] {
+        powerhints::lowerWorkerThread();
+        const stretchdetail::CancelScope cancel (&lazyStop); // (a stretch under way gives up when the project goes)
+        SampleLibrary library; // (the process's one cache: the rack finds what this reads)
+        std::vector<std::string> batch;
+        std::vector<std::shared_ptr<const SampleData>> held; // kept until the rack that plays them is built
+        auto lastPost = std::chrono::steady_clock::now();
+        const auto post = [&] {
+            if (batch.empty())
+                return;
+            auto engine = this;
+            auto names = std::move (batch);
+            auto keep = std::move (held);
+            batch.clear();
+            held.clear();
+            lastPost = std::chrono::steady_clock::now();
+            juce::MessageManager::callAsync ([engine, generation, names = std::move (names), keep = std::move (keep)] {
+                {
+                    const std::scoped_lock l (liveEnginesLock());
+                    if (liveEnginesSet().count (engine) == 0)
+                        return;
+                }
+                if (engine->lazyGeneration.load() == generation)
+                    engine->adoptLazySamples (names);
+            });
+        };
+        for (const auto& p : paths)
+        {
+            if (lazyStop.load())
+                return;
+            const auto t = std::chrono::steady_clock::now();
+            const auto name = juce::String::fromUTF8 (p.c_str());
+            if (auto data = library.loadMapped (name))
+            {
+                if (const auto it = stretches.find (p); it != stretches.end() && data->frames() > 0)
+                    for (const auto& st : it->second)
+                    {
+                        if (lazyStop.load())
+                            return;
+                        const auto target = st.sampler.stretchBeats * 60.0 / bpm;
+                        const auto ratio = target / ((double) precompute::stretchedFrames (data, st.sampler, st.clip) / data->sampleRate);
+                        const auto map = warpStretchMap (st.sampler.warp, (double) data->frames(), data->sampleRate, (double) std::llround ((double) data->frames() * ratio));
+                        if (auto stretched = library.loadStretched (name, ratio, st.sampler.stretchMethod, (double) st.sampler.stretchPitch, map,
+                                                                    stretchOptionsOf (st.sampler)))
+                            held.push_back (std::move (stretched));
+                    }
+                held.push_back (std::move (data));
+            }
+            loadtrace::add ("lazy_sample_read", loadtrace::msSince (t));
+            batch.push_back (p);
+            // a batch a second at most (each one is a rack build), the first one sooner
+            if (std::chrono::steady_clock::now() - lastPost > std::chrono::milliseconds (held.size() < 32 ? 1000 : 400) && batch.size() >= 16)
+                post();
+        }
+        post();
+    });
+}
+
+void AudioEngine::adoptLazySamples (const std::vector<std::string>& paths)
+{
+    std::set<std::string> now;
+    {
+        const std::scoped_lock l (lazyLock);
+        for (const auto& p : paths)
+            if (lazyPending.erase (p) > 0)
+                now.insert (p);
+    }
+    if (now.empty())
+        return;
+    bool any = false;
+    auto& last = lastPublishedShape.song.channels.edit();
+    for (auto& c : last)
+        if (now.count (c.samplePath) > 0)
+        {
+            c.samplePath.clear();
+            c.instrument = InstrumentKind::patcher; // (never reused: another instrument is made, with its sample)
+            any = true;
+        }
+    const loadtrace::Scope timing ("lazy_sample_adopt");
+    if (any)
+        publishSong();
+}
+
 int AudioEngine::reloadSampleEverywhere (const juce::String& path, bool& araKept)
 {
     // Round 190tg: the sample's decoded copy on disk was damaged (SampleLibrary's check after the open); it is decoded
@@ -4264,10 +4444,13 @@ std::vector<std::string> songSamplePaths (const Song& song)
 // Round perfgate190id (community slice B12, the big-project gate): the samples of a song decoded in parallel (as an
 // .flp import does, round 112), so the rack build that follows finds them decoded instead of decoding them one by one
 // on the message thread. Keep the result alive until the song is published.
-std::vector<std::shared_ptr<const SampleData>> decodeSamplesInParallel (SampleLibrary& samples, const Song& forSong)
+std::vector<std::shared_ptr<const SampleData>> decodeSamplesInParallel (SampleLibrary& samples, const Song& forSong,
+                                                                      const std::function<bool (const std::string&)>& skip = {})
 {
     std::vector<std::shared_ptr<const SampleData>> decoded;
-    const auto paths = songSamplePaths (forSong);
+    auto paths = songSamplePaths (forSong);
+    if (skip) // (round 190xe: the samples read after the open)
+        paths.erase (std::remove_if (paths.begin(), paths.end(), skip), paths.end());
     if (paths.size() < 2) // (one file: the rack build decodes it as fast)
         return decoded;
     const loadtrace::Scope timing ("samples_parallel");
@@ -4297,6 +4480,10 @@ std::vector<std::shared_ptr<const SampleData>> decodeSamplesInParallel (SampleLi
 
 void AudioEngine::setSong (Song newSong)
 {
+    // round 190xe: another project: an earlier one's samples still being read after its open are not this one's (the
+    // open that started them sets keepLazyOnce)
+    if (! std::exchange (keepLazyOnce, false))
+        stopLazySamples();
     // round 190ap: another project in the engine that was opened without third-party plugins: the mode ends
     if (pluginHoldOwner.load() == this)
     {
@@ -4330,7 +4517,8 @@ void AudioEngine::setSong (Song newSong)
 
     // (round perfgate190id: a .lynx with 24 one-minute takes froze the window for 5-50 s while the rack build decoded
     // them one after the other into the stream cache)
-    const auto decoded = parallelSampleDecode ? decodeSamplesInParallel (samples, song) : std::vector<std::shared_ptr<const SampleData>> {};
+    const auto decoded = parallelSampleDecode ? decodeSamplesInParallel (samples, song, [this] (const std::string& p) { return isLazySample (p); })
+                                              : std::vector<std::shared_ptr<const SampleData>> {};
     publishSong();
 }
 
@@ -5186,9 +5374,76 @@ std::vector<std::string> liveLibraryRoots()
     const auto music = juce::File::getSpecialLocation (juce::File::userMusicDirectory).getChildFile ("Ableton");
     add (music.getChildFile ("User Library"));
     add (music.getChildFile ("Factory Packs"));
-    return roots;
+    // round 190xe: the User Library and Factory Packs folders the user set in Live (Live's Library.cfg, newest Live first:
+    // ContentLibrary/UserLibrary/LibraryProject{ProjectPath, ProjectName}, PreferredFactoryPacksInstallationPath [DATA,
+    // Live 12.4.16's own file on this PC])
+   #if JUCE_WINDOWS
+    const auto prefs = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Ableton");
+   #elif JUCE_MAC
+    const auto prefs = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Library/Preferences/Ableton");
+   #else
+    const juce::File prefs;
+   #endif
+    if (prefs.isDirectory())
+    {
+        auto lives = prefs.findChildFiles (juce::File::findDirectories, false, "Live*");
+        std::sort (lives.begin(), lives.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName() > b.getFileName(); });
+        for (const auto& live : lives)
+            for (const auto& cfg : { live.getChildFile ("Preferences/Library.cfg"), live.getChildFile ("Library.cfg") })
+                if (auto xml = juce::parseXML (cfg))
+                {
+                    if (auto* content = xml->getChildByName ("ContentLibrary"))
+                    {
+                        if (auto* user = content->getChildByName ("UserLibrary"))
+                            for (auto* project : user->getChildIterator())
+                            {
+                                const auto value = [project] (const char* tag) {
+                                    auto* e = project->getChildByName (tag);
+                                    return e != nullptr ? e->getStringAttribute ("Value") : juce::String();
+                                };
+                                const auto path = value ("ProjectPath");
+                                if (path.isNotEmpty() && juce::File::isAbsolutePath (path))
+                                {
+                                    const juce::File folder (path);
+                                    if (value ("ProjectName").isNotEmpty())
+                                        add (folder.getChildFile (value ("ProjectName")));
+                                    add (folder.getChildFile ("Factory Packs"));
+                                }
+                            }
+                        if (auto* packs = content->getChildByName ("PreferredFactoryPacksInstallationPath"))
+                            if (const auto path = packs->getStringAttribute ("Value"); path.isNotEmpty() && juce::File::isAbsolutePath (path))
+                                add (juce::File (path));
+                    }
+                }
+    }
+    std::vector<std::string> unique;
+    for (const auto& r : roots)
+        if (std::find (unique.begin(), unique.end(), r) == unique.end())
+            unique.push_back (r);
+    return unique;
 }
 } // namespace
+
+// Round 190xe (G-presets): the import options for a Live device / rack preset file — the library roots its samples'
+// RelativePath is read against: first the library the preset itself sits in (an ancestor folder that holds "Ableton
+// Folder Info", Live's own marker of a library or pack, or is named "Core Library" / "User Library"), then Live's
+// installed and configured libraries (liveLibraryRoots); the preset's folder for paths relative to it; files on disk.
+AlsImportOptions livePresetImportOptions (const juce::File& preset)
+{
+    AlsImportOptions o;
+    for (auto dir = preset.getParentDirectory(); dir.exists() && dir != dir.getParentDirectory(); dir = dir.getParentDirectory())
+        if (dir.getChildFile ("Ableton Folder Info").isDirectory() || dir.getFileName() == "Core Library" || dir.getFileName() == "User Library")
+        {
+            o.libraryRoots.push_back (dir.getFullPathName().toStdString());
+            break;
+        }
+    for (auto& r : liveLibraryRoots())
+        if (std::find (o.libraryRoots.begin(), o.libraryRoots.end(), r) == o.libraryRoots.end())
+            o.libraryRoots.push_back (std::move (r));
+    o.common.projectFolder = preset.getParentDirectory().getFullPathName().toStdString();
+    o.common.fileExists = [] (const std::string& p) { return platform::localFile (p).existsAsFile(); };
+    return o;
+}
 
 // round 190tx: where an LMMS project's factory samples ("drums/kick01.ogg", "factorysample:...") and the user's own LMMS
 // folder are on this computer: LYNX_LMMS_DATA (folders separated by ';' or ':'), then LMMS's install folders; only
@@ -5307,12 +5562,62 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             loadtrace::add ("probe_root", loadtrace::msSince (t));
             return ok;
         });
-        options.fileExists = [roots] (const std::string& path) {
+        // round 190xe: a folder asked about a second time is listed once and answered from the list (Live's Sample
+        // Reference.als: 2,679 probes in 39 folders took 48 s one by one on a Windows drive seen from WSL); a name the list
+        // holds in another case only is still asked of the file system (case-insensitive drives)
+        struct FolderLists
+        {
+            std::mutex lock;
+            std::map<std::string, int> asked;
+            std::map<std::string, std::pair<std::set<std::string>, std::set<std::string>>> names; // (exact, lower case)
+        };
+        auto folders = std::make_shared<FolderLists>();
+        options.fileExists = [roots, folders] (const std::string& path) {
             if (! roots->rootAvailable (path))
                 return false;
             const auto t = std::chrono::steady_clock::now();
-            const auto exists = platform::localFile (path).existsAsFile();
-            loadtrace::add ("probe_file", loadtrace::msSince (t));
+            // (the path as it is when it is a plain absolute one: platform::localFile's own check of it, a file system
+            // round trip per sample on Linux / macOS, is what the folder's listing answers)
+            const auto raw = juce::String::fromUTF8 (path.c_str());
+#if JUCE_WINDOWS
+            const auto file = platform::localFile (raw);
+#else
+            const auto file = ! raw.containsChar ('\\') && juce::File::isAbsolutePath (raw) ? juce::File (raw) : platform::localFile (raw);
+#endif
+            const auto folder = file.getParentDirectory().getFullPathName().toStdString();
+            const auto name = file.getFileName();
+            int answer = -1; // −1: ask the file system
+            {
+                const std::scoped_lock l (folders->lock);
+                auto it = folders->names.find (folder);
+                if (it == folders->names.end() && ++folders->asked[folder] >= 2)
+                {
+                    // (std::filesystem: names and types from the directory read itself; JUCE's iterator asks every
+                    // entry's size and times, one round trip each on a network or WSL drive)
+                    auto& lists = folders->names[folder];
+                    std::error_code ec;
+                    const auto dir = upath::fromUtf8 (folder); // (UTF-16 on Windows: core/Utf8Path.h)
+                    for (std::filesystem::directory_iterator it (dir, ec), end; ! ec && it != end; it.increment (ec))
+                    {
+                        std::error_code typeError;
+                        if (it->is_directory (typeError))
+                            continue;
+                        const auto entry = juce::String::fromUTF8 (upath::toUtf8 (it->path().filename()).c_str());
+                        lists.first.insert (entry.toStdString());
+                        lists.second.insert (entry.toLowerCase().toStdString());
+                    }
+                    if (ec) // (a folder not read to its end: its files are asked one by one, as before, and it is not listed again)
+                    {
+                        folders->names.erase (folder);
+                        folders->asked[folder] = std::numeric_limits<int>::min() / 2;
+                    }
+                    it = folders->names.find (folder);
+                }
+                if (it != folders->names.end())
+                    answer = it->second.first.count (name.toStdString()) > 0 ? 1 : it->second.second.count (name.toLowerCase().toStdString()) > 0 ? -1 : 0;
+            }
+            const auto exists = answer >= 0 ? answer == 1 : platform::localFile (raw).existsAsFile();
+            loadtrace::add (answer >= 0 ? "probe_listed" : "probe_file", loadtrace::msSince (t));
             return exists;
         };
         options.readFile = [roots] (const std::string& path) {
@@ -5552,10 +5857,15 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                 if (fx.kind == EffectKind::patcher)
                     patcherUses (fx.patcher, userOf (out.song, t));
 
-        // the samples, decoded now (in parallel, off the message thread) so building the rack only finds them ready
+        // the samples, decoded now (in parallel, off the message thread) so building the rack only finds them ready;
+        // round 190xe: those only the clip grid plays, in a project with hundreds of them, after the open (lazySamplesOf)
+        out.lazySamples = lazySamplesOf (out.song);
+        const std::set<std::string> lazySet (out.lazySamples.begin(), out.lazySamples.end());
+        loadtrace::add ("lazy_samples", 0.0, (int) lazySet.size());
         std::vector<std::string> paths;
-        auto addPath = [&paths] (const std::string& p) {
-            if (! p.empty() && std::find (paths.begin(), paths.end(), p) == paths.end())
+        std::set<std::string> pathSet; // (round 190xe: a set beside the list; 2,677 paths made the find() a quadratic scan)
+        auto addPath = [&paths, &pathSet, &lazySet] (const std::string& p) {
+            if (! p.empty() && lazySet.count (p) == 0 && pathSet.insert (p).second)
                 paths.push_back (p);
         };
         for (const auto& c : out.song.channels)
@@ -5618,7 +5928,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         std::vector<Stretch> stretches;
         for (const auto& c : out.song.channels)
             if ((c.instrument == InstrumentKind::sampler || c.instrument == InstrumentKind::audioClip) && c.zones.empty() && ! c.samplePath.empty()
-                && c.sampler.keepPitch && c.sampler.stretchBeats > 0.0f)
+                && c.sampler.keepPitch && c.sampler.stretchBeats > 0.0f && lazySet.count (c.samplePath) == 0)
                 if (const auto data = library.load (juce::String::fromUTF8 (c.samplePath.c_str())); data != nullptr && data->frames() > 0)
                 {
                     const auto target = c.sampler.stretchBeats * 60.0 / std::max (1.0, out.song.bpm);
@@ -5769,6 +6079,11 @@ bool AudioEngine::finishFlpImport (PreparedFlp&& prepared, bool asEdit)
 
     plugins.clearLoadFailures();
     loadtrace::stage (0.90, 0.99, TR_NOOP ("Building the mixer..."));
+    if (! asEdit || ! prepared.lazySamples.empty()) // (round 190xe: read after the open; the rack built next only looks them up)
+    {
+        startLazySamples (std::move (prepared.lazySamples), prepared.song);
+        keepLazyOnce = ! asEdit;
+    }
     {
         const loadtrace::Scope timing ("set_song");
         if (asEdit)
@@ -5998,16 +6313,32 @@ RackState::Factories AudioEngine::rackFactories()
 {
     RackState::Factories factories;
     factories.samples = [this] (const std::string& path) {
+        const auto name = juce::String::fromUTF8 (path.c_str());
+        if (isLazySample (path)) // (round 190xe: read after the open; the channel gets it with its batch)
+        {
+            const loadtrace::Scope timing ("rack_samples_lazy");
+            return samples.findLoaded (name);
+        }
+        const auto asked = std::chrono::steady_clock::now();
+        if (auto held = samples.findLoaded (name)) // (round 190xe: hits and reads apart in the load log)
+        {
+            loadtrace::add ("rack_samples_held", loadtrace::msSince (asked));
+            return held;
+        }
         const loadtrace::Scope timing ("rack_samples");
-        return samples.load (juce::String::fromUTF8 (path.c_str()));
+        return samples.load (name);
     };
     factories.stretchedSamples = [this] (const std::string& path, double ratio, StretchMethod method, double semitones, const StretchMap& map,
-                                         const StretchOptions& options) {
+                                         const StretchOptions& options) -> std::shared_ptr<const SampleData> {
+        if (isLazySample (path) && samples.findLoaded (juce::String::fromUTF8 (path.c_str())) == nullptr)
+            return nullptr; // (round 190xe: stretched once its file is read)
         const loadtrace::Scope timing ("rack_stretch");
         return samples.loadStretched (juce::String::fromUTF8 (path.c_str()), ratio, method, semitones, map, options);
     };
     factories.stretchedSpans = [this] (const std::string& path, const std::string& variant, const std::shared_ptr<const SampleData>& span,
-                                       double ratio, StretchMethod method, double semitones, const StretchOptions& options) {
+                                       double ratio, StretchMethod method, double semitones, const StretchOptions& options) -> std::shared_ptr<const SampleData> {
+        if (span == nullptr && isLazySample (path))
+            return nullptr; // (round 190xe)
         const loadtrace::Scope timing ("rack_stretch");
         return samples.loadStretchedSpan (juce::String::fromUTF8 (path.c_str()), variant, span, ratio, method, semitones, options);
     };

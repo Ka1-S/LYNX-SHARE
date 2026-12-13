@@ -12934,6 +12934,7 @@ countries: nl be
 "Remove an effect from it, or select another insert in the Mixer." = "Haal er een effect uit weg, of selecteer een andere insert in de Mixer."
 "The backup copy could not be written" = "De back-upkopie kon niet worden geschreven"
 "{0}. Your changes are not saved yet: save the project ({1})." = "{0}. Je wijzigingen zijn nog niet opgeslagen: sla het project op ({1})."
+"{0}. The project is saved, but the copy of its previous version is missing; the older backups are kept." = "{0}. Het project is opgeslagen, maar de kopie van de vorige versie ontbreekt; de oudere back-ups blijven bewaard."
 "Saved as a new version" = "Opgeslagen als nieuwe versie"
 "Saved in its own folder" = "Opgeslagen in een eigen map"
 "Saved to Clipboard files" = "Opgeslagen in Klembordbestanden"

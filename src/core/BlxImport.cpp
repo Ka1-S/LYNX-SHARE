@@ -529,14 +529,14 @@ std::optional<Project> parse (const std::vector<std::uint8_t>& bytes, std::strin
         return std::nullopt;
     };
     if (bytes.size() >= 2 && bytes[0] == 'P' && bytes[1] == 'K')
-        return failed ("a zipped BandLab project (unpack it first)");
+        return failed ("a zipped BandLab project: unpack it first, then open the .blx file inside");
     Json root;
     std::string why;
     if (! JsonReader (bytes.data(), bytes.size()).read (root, why))
-        return failed ("not a BandLab project: " + why);
+        return failed ("this BandLab file is damaged or not a BandLab project (" + why + "). Download the project again from BandLab, or export its tracks there as audio files");
     const auto* rev = findRevision (root);
     if (rev == nullptr)
-        return failed ("not a BandLab project: no tracks in the file");
+        return failed ("this BandLab file is damaged or not a BandLab project: no tracks in the file. Download the project again from BandLab, or export its tracks there as audio files");
 
     Project p;
     if (const auto* song = rev->get ("song"); song != nullptr)
