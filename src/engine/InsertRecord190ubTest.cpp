@@ -18,7 +18,6 @@
 //     empty one or "External input only" without an input records nothing.
 
 #include "engine/AudioEngine.h"
-#include "engine/SafeText.h"
 
 #include "engine/Exporter.h"
 #include "core/TakeRecording.h"
@@ -375,10 +374,10 @@ juce::String AudioEngine::insertRecord190ubSelfTest (const std::function<void (c
         {
             const auto& ch = rec.after.channels[c];
             Take t;
-            t.file = juce::File (lynx::utf8text::toJuce (ch.samplePath));
+            t.file = juce::File (juce::String::fromUTF8 (ch.samplePath.c_str()));
             t.playThrough = ch.mixerTrack;
             for (const auto a : armed)
-                if (t.file.getFileNameWithoutExtension().endsWith ("_" + lynx::utf8text::toJuce (song.mixer[(std::size_t) a].name)))
+                if (t.file.getFileNameWithoutExtension().endsWith ("_" + juce::String::fromUTF8 (song.mixer[(std::size_t) a].name.c_str())))
                     t.insert = a;
             for (const auto& clip : rec.after.playlist)
                 if (clip.kind == ClipKind::audio && clip.channel == (int) c)

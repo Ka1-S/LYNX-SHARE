@@ -1,5 +1,4 @@
 #include "ui/MapMode.h"
-#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +16,7 @@ namespace
 constexpr const char* tagProperty = "lynxMapTarget";
 constexpr int headerHeight = 24, rowHeight = 20, titleHeight = 26;
 
-juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 
 juce::String trackName (const Song& song, int track)
 {

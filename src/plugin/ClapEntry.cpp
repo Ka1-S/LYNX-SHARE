@@ -2,7 +2,6 @@
 // so this is the small bridge from the CLAP ABI (third_party/clap, MIT) to a juce::AudioProcessor. 32-bit float audio.
 
 #include <atomic>
-#include "engine/SafeText.h"
 #include <cstring>
 #include <initializer_list>
 #include <memory>
@@ -312,7 +311,7 @@ private:
                 auto* s = self (p);
                 if ((int) id >= s->parameters.size())
                     return false;
-                *value = s->parameters[(int) id]->getValueForText (lynx::utf8text::toJuce (text));
+                *value = s->parameters[(int) id]->getValueForText (juce::String::fromUTF8 (text));
                 return true;
             },
             [] (const clap_plugin_t* p, const clap_input_events_t* in, const clap_output_events_t* out) {

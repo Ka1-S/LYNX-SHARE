@@ -1,5 +1,4 @@
 #include "ui/SimpleWorkflow.h"
-#include "engine/SafeText.h"
 #include "ui/DemoMode.h"
 
 #include <algorithm>
@@ -354,7 +353,7 @@ public:
                 for (const auto* genre : config->listed())
                 {
                     genreIds.push_back (genre->id);
-                    genreButtons.push_back (std::make_unique<StarterRow> (lynx::utf8text::toJuce (genre->label),
+                    genreButtons.push_back (std::make_unique<StarterRow> (juce::String::fromUTF8 (genre->label.c_str()),
                                                                           tr ("{0} BPM", { juce::String (loopstarter::suggestedTempo (*genre)) })));
                 }
             // one click on a starter adds it (round 190t): nothing to pick first, nothing to confirm
@@ -1394,7 +1393,7 @@ void SimpleWorkflow::addFiles (const juce::Array<juce::File>& files, std::int64_
             relative.push_back (f.getRelativePathFrom (file).replaceCharacter ('\\', '/').toStdString());
         }
         for (const auto& item : simpletracks::folderPlan (relative))
-            list.push_back ({ file.getChildFile (lynx::utf8text::toJuce (item.path)), item.name, true, item.muted });
+            list.push_back ({ file.getChildFile (juce::String::fromUTF8 (item.path.c_str())), item.name, true, item.muted });
     }
     const auto muteLast = [this] (int firstTrack) {
         const auto last = lastAddedTrack;

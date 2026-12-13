@@ -1,5 +1,4 @@
 #include "ui/ThemeSettings.h"
-#include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 
@@ -174,16 +173,16 @@ juce::String toJson (const themes::Spec& spec)
     auto* o = new juce::DynamicObject();
     o->setProperty ("format", "LYNX theme");
     o->setProperty ("version", 1);
-    o->setProperty ("name", lynx::utf8text::toJuce (spec.name));
+    o->setProperty ("name", juce::String::fromUTF8 (spec.name.c_str()));
     o->setProperty ("accent", juce::String (themes::toHex (spec.accent)));
     o->setProperty ("background", juce::String (themes::toHex (spec.background)));
     o->setProperty ("workspace", spec.workspace == 0 ? juce::String ("auto") : juce::String (themes::toHex (spec.workspace)));
-    o->setProperty ("image", lynx::utf8text::toJuce (spec.image));
+    o->setProperty ("image", juce::String::fromUTF8 (spec.image.c_str()));
     o->setProperty ("fit", juce::String (themes::imageFitId (spec.fit)));
     o->setProperty ("imageOpacity", spec.imageOpacity);
     o->setProperty ("dim", spec.dim);
     if (! spec.startupSound.empty())
-        o->setProperty ("startupSound", lynx::utf8text::toJuce (spec.startupSound));
+        o->setProperty ("startupSound", juce::String::fromUTF8 (spec.startupSound.c_str()));
     // round 190jp (FW-20): the Adjustments and the colour dots, only when set (older files read as before)
     for (auto [key, value] : { std::pair<const char*, float> { "hue", spec.hue }, { "saturation", spec.saturation }, { "brightness", spec.brightness },
                                { "contrast", spec.contrast }, { "textAdjust", spec.text } })
@@ -307,7 +306,7 @@ juce::File imageFile (const std::string& image)
 {
     if (image.empty())
         return {};
-    const auto path = lynx::utf8text::toJuce (image);
+    const auto path = juce::String::fromUTF8 (image.c_str());
     return juce::File::isAbsolutePath (path) ? juce::File (path) : backgroundsFolder().getChildFile (path);
 }
 
@@ -737,7 +736,7 @@ public:
         soundButton.onClick = [this] { chooseSound(); };
         soundPlay.onClick = [this] {
             if (previewStartupSound)
-                previewStartupSound (lynx::utf8text::toJuce (spec.startupSound));
+                previewStartupSound (juce::String::fromUTF8 (spec.startupSound.c_str()));
         };
         soundDefault.onClick = [this] { edit ([] (themes::Spec& s) { s.startupSound.clear(); }); };
         styleNote (soundNote, tr ("Played when LYNX SHARE starts (if Settings › General › \"Play the startup sound\" is on). Default: LYNX SHARE's own sound."));
@@ -1195,7 +1194,7 @@ private:
         {
             if (chosen < 0 && t.accent == spec.accent && t.background == spec.background && ! spec.hasAdjustments() && ! spec.hasDots())
                 chosen = (int) items.size();
-            items.push_back ({ lynx::utf8text::toJuce (t.name) + (items.empty() ? " " + tr ("(default)") : juce::String()), t, {}, {} });
+            items.push_back ({ juce::String::fromUTF8 (t.name.c_str()) + (items.empty() ? " " + tr ("(default)") : juce::String()), t, {}, {} });
         }
         auto files = userThemesFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + fileExtension);
         files.sort();
@@ -1204,7 +1203,7 @@ private:
             {
                 if (*t == spec)
                     chosen = (int) items.size();
-                items.push_back ({ lynx::utf8text::toJuce (t->name), *t, f, {} });
+                items.push_back ({ juce::String::fromUTF8 (t->name.c_str()), *t, f, {} });
             }
         const auto count = items.size();
         presetGrid.setItems (std::move (items));
@@ -1228,7 +1227,7 @@ private:
         }
         imageList.setTextWhenNothingSelected (backgroundFiles.isEmpty() ? tr ("(no images in the folder yet)") : tr ("Pick an image..."));
         imageList.setEnabled (! backgroundFiles.isEmpty());
-        soundName.setText (spec.startupSound.empty() ? tr ("LYNX SHARE's own sound") : juce::File (lynx::utf8text::toJuce (spec.startupSound)).getFileName(),
+        soundName.setText (spec.startupSound.empty() ? tr ("LYNX SHARE's own sound") : juce::File (juce::String::fromUTF8 (spec.startupSound.c_str())).getFileName(),
                            juce::dontSendNotification);
         soundDefault.setEnabled (! spec.startupSound.empty());
         removeImage.setEnabled (! spec.image.empty());
@@ -1318,7 +1317,7 @@ private:
         if (asPreset)
         {
             auto* window = new juce::AlertWindow (tr ("Save theme preset"), tr ("Name of the preset:"), juce::MessageBoxIconType::NoIcon);
-            window->addTextEditor ("name", spec.name == "LYNX" ? tr ("My theme") : lynx::utf8text::toJuce (spec.name));
+            window->addTextEditor ("name", spec.name == "LYNX" ? tr ("My theme") : juce::String::fromUTF8 (spec.name.c_str()));
             window->addButton (tr ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
             window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
             window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window] (int result) {
@@ -1337,7 +1336,7 @@ private:
             return;
         }
         chooser = lynx::ui::makeFileChooser (tr ("Export theme"),
-                                                       userThemesFolder().getChildFile (juce::File::createLegalFileName (lynx::utf8text::toJuce (spec.name)) + fileExtension),
+                                                       userThemesFolder().getChildFile (juce::File::createLegalFileName (juce::String::fromUTF8 (spec.name.c_str())) + fileExtension),
                                                        juce::String ("*") + fileExtension);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe] (const juce::FileChooser& fc) {
             if (safe == nullptr || fc.getResult() == juce::File())

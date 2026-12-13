@@ -1,5 +1,4 @@
 #include "ui/Toolbar.h"
-#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "core/MixerRows.h"  // round 190so (widemeter::peakText)
@@ -2607,7 +2606,7 @@ void CustomizePanel::refreshPresetBox()
         presetBox.addSeparator();
         presetBox.addSectionHeading (tr ("User presets"));
         for (int i = 0; i < (int) presets.size(); ++i)
-            presetBox.addItem (lynx::utf8text::toJuce (presets[(std::size_t) i].name), toolbarlayout::presetCount + 1 + i);
+            presetBox.addItem (juce::String::fromUTF8 (presets[(std::size_t) i].name.c_str()), toolbarlayout::presetCount + 1 + i);
     }
     const auto mine = toolbarlayout::matchingUserPreset (presets, layout);
     const auto factory = toolbarlayout::matchingPreset (layout);
@@ -2854,11 +2853,11 @@ void CustomizePanel::paint (juce::Graphics& g)
                 g.fillRoundedRectangle (row.reduced (2).toFloat(), radius::md);
             }
             g.setColour (colour::textPrimary);
-            g.drawText (lynx::utf8text::toJuce (layout.pins[(std::size_t) i].name), row.reduced (10, 0).withTrimmedRight (row.getWidth() / 2),
+            g.drawText (juce::String::fromUTF8 (layout.pins[(std::size_t) i].name.c_str()), row.reduced (10, 0).withTrimmedRight (row.getWidth() / 2),
                         juce::Justification::centredLeft, true);
             g.setColour (colour::textSecondary);
             g.setFont (font (type::small));
-            auto id = lynx::utf8text::toJuce (layout.pins[(std::size_t) i].id);
+            auto id = juce::String::fromUTF8 (layout.pins[(std::size_t) i].id.c_str());
             if (id.startsWith ("menu:"))
                 id = id.substring (5);
             g.drawText (id, row.reduced (10, 0).withTrimmedLeft (row.getWidth() / 2), juce::Justification::centredLeft, true);
@@ -2998,7 +2997,7 @@ void EditOverlay::fillPresetBox()
     {
         presetBox.addSectionHeading (tr ("User presets"));
         for (int i = 0; i < (int) presets.size(); ++i)
-            presetBox.addItem (lynx::utf8text::toJuce (presets[(std::size_t) i].name), userPresetId + i);
+            presetBox.addItem (juce::String::fromUTF8 (presets[(std::size_t) i].name.c_str()), userPresetId + i);
     }
     const auto layout = host.layout();
     if (const auto mine = toolbarlayout::matchingUserPreset (presets, layout); mine >= 0)
@@ -3865,8 +3864,8 @@ void PinnedBar::setPins (const std::vector<toolbarlayout::Pin>& pins)
     juce::StringArray n, i;
     for (const auto& p : pins)
     {
-        n.add (lynx::utf8text::toJuce (p.name));
-        i.add (lynx::utf8text::toJuce (p.id));
+        n.add (juce::String::fromUTF8 (p.name.c_str()));
+        i.add (juce::String::fromUTF8 (p.id.c_str()));
     }
     if (n == names && i == ids)
         return;

@@ -1,5 +1,4 @@
 #include "engine/StreamPrefetcher.h"
-#include "engine/SafeText.h"
 
 #include "platform/PowerThrottling.h"
 
@@ -28,7 +27,7 @@ void StreamPrefetcher::update (const Song& song, SampleLibrary& samples)
             continue;
 
         // only what the rack already holds: a streamed file is held by its channel; never decode here (round 149)
-        auto sample = samples.findLoaded (lynx::utf8text::toJuce (song.channels[(std::size_t) c.channel].samplePath));
+        auto sample = samples.findLoaded (juce::String::fromUTF8 (song.channels[(std::size_t) c.channel].samplePath.c_str()));
 
         if (sample != nullptr && sample->isMapped())
             next.push_back ({ std::move (sample), (double) c.start, (double) c.end(), (double) c.offset * secondsPerTick });

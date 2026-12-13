@@ -1,5 +1,4 @@
 #include "ui/GroovePoolComponent.h"
-#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,7 +22,7 @@ namespace
 constexpr int titleHeight = 24, headHeight = 18, rowHeight = 20;
 constexpr int baseWidth = 52, valueWidth = 64, amountWidth = 56;
 
-juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 juce::String percent (float v) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; }
 
 // the folders of LYNX's own grooves, as shown

@@ -1,5 +1,4 @@
 #include "ui/NoteToolDialogs.h"
-#include "engine/SafeText.h"
 #include "core/NoteNames.h"
 
 #include <limits>
@@ -996,23 +995,23 @@ private:
             {
                 juce::StringArray presets { tr ("(typed or generated)") };
                 for (const auto& p : progressionPresets())
-                    presets.add (lynx::utf8text::toJuce (p.name) + (p.minor ? " (" + tr ("minor") + ")" : juce::String()));
+                    presets.add (juce::String::fromUTF8 (p.name.c_str()) + (p.minor ? " (" + tr ("minor") + ")" : juce::String()));
                 juce::StringArray rhythms { tr ("Held chords") };
                 for (const auto& r : rhythmPresets())
-                    rhythms.add (lynx::utf8text::toJuce (r.name));
+                    rhythms.add (juce::String::fromUTF8 (r.name.c_str()));
 
                 const auto first = progressionPresets().empty() ? std::string ("I-V-vi-IV") : progressionPresets().front().numerals;
                 add ({ Control::choice, tr ("Key"), 0, 11, 1, 0, {}, pitchClassNames() });
                 add ({ Control::choice, tr ("Scale"), 0, 1, 1, 0, {}, { tr ("Major"), tr ("Minor") } });
                 const auto preset = add ({ Control::choice, tr ("Preset"), 0, 0, 1, 1, {}, presets });
-                add ({ Control::text, tr ("Progression"), 0, 0, 0, 0, {}, {}, lynx::utf8text::toJuce (first) });
+                add ({ Control::text, tr ("Progression"), 0, 0, 0, 0, {}, {}, juce::String::fromUTF8 (first.c_str()) });
                 controls[preset].onChange = [this, preset] {
                     const auto p = intValue (preset) - 1;
                     if (p < 0 || p >= (int) progressionPresets().size())
                         return;
                     const auto& pr = progressionPresets()[(std::size_t) p];
                     setValue (1, pr.minor ? 1 : 0);
-                    setText (3, lynx::utf8text::toJuce (pr.numerals));
+                    setText (3, juce::String::fromUTF8 (pr.numerals.c_str()));
                 };
                 controls[3].onChange = [this] { setValue (2, 0); };
                 add ({ Control::slider, tr ("Chords to generate"), 2.0, 16.0, 1.0, 4.0, [] (double v) { return juce::String (juce::roundToInt (v)); } });
@@ -1124,7 +1123,7 @@ private:
         // (Rework, following the notes found)
         stripFromText();
         chordstrip::generate (chordState.strip, existingNotes, chordGenOptions());
-        setText (3, lynx::utf8text::toJuce (chordstrip::toText (chordState.strip)));
+        setText (3, juce::String::fromUTF8 (chordstrip::toText (chordState.strip).c_str()));
         setValue (2, 0);
 
         stripView = std::make_unique<ChordStripView> (engine, chordState, channel);
@@ -1191,7 +1190,7 @@ private:
     // the progression field shows the blocks (FL's "Get current progression")
     void syncChordText()
     {
-        setText (3, lynx::utf8text::toJuce (chordstrip::toText (chordState.strip)));
+        setText (3, juce::String::fromUTF8 (chordstrip::toText (chordState.strip).c_str()));
         setValue (2, 0);
         setValue (4, (double) chordState.strip.blocks.size());
         if (stripView != nullptr)
@@ -1508,7 +1507,7 @@ private:
 
                 juce::StringArray names;
                 for (const auto& b : chordState.strip.blocks)
-                    names.add (lynx::utf8text::toJuce (chordstrip::blockName (chordState.strip, b, false)));
+                    names.add (juce::String::fromUTF8 (chordstrip::blockName (chordState.strip, b, false).c_str()));
                 chordNames = tr ("Chords") + ": " + names.joinIntoString ("  ");
                 break;
             }

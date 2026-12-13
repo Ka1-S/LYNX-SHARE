@@ -3,7 +3,6 @@
 // live preview, and the result as one undo step.
 
 #include "ui/PianoRollComponent.h"
-#include "engine/SafeText.h"
 
 #include <thread>
 
@@ -116,7 +115,7 @@ void PianoRollComponent::addScriptItems (juce::PopupMenu& menu)
     for (const auto& b : prscript::builtins())
     {
         ScriptRef r;
-        r.name = lynx::utf8text::toJuce (b.name);
+        r.name = juce::String::fromUTF8 (b.name);
         r.key = "lynx:" + r.name;
         r.source = b.source;
         menu.addItem (r.name, free, false, [this, r] { runScript (r); });
@@ -300,7 +299,7 @@ void PianoRollComponent::scriptFinished (std::shared_ptr<ScriptJob> job, ScriptR
     if (out.status == S::failed)
     {
         // FL's wording (its script form: "Error|There was an error in the Python script:")
-        showScriptText (tr ("Script error"), lynx::utf8text::toJuce (out.error));
+        showScriptText (tr ("Script error"), juce::String::fromUTF8 (out.error.c_str()));
         return;
     }
     juce::Component::SafePointer<PianoRollComponent> self (this);
@@ -352,13 +351,13 @@ void PianoRollComponent::scriptFinished (std::shared_ptr<ScriptJob> job, ScriptR
             },
             nullptr, options);
         // (FL's window carries the form's title)
-        openToolWindow (std::move (panel), form.title.empty() ? job->ref.name : lynx::utf8text::toJuce (form.title), scriptWindowKey);
+        openToolWindow (std::move (panel), form.title.empty() ? job->ref.name : juce::String::fromUTF8 (form.title.c_str()), scriptWindowKey);
         return;
     }
 
     // done
     for (const auto& m : out.messages)
-        showScriptText (tr ("Script message"), lynx::utf8text::toJuce (m));
+        showScriptText (tr ("Script message"), juce::String::fromUTF8 (m.c_str()));
     if (! scriptTargetStill (*job) || ! (engine.getSong().patterns[(std::size_t) job->patternIndex] == job->start))
         return; // (the notes changed while the script ran: its result is dropped)
     commitScript (*job, r.pattern, r.selection, r.timeFrom, r.timeTo, true);

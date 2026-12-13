@@ -1,5 +1,4 @@
 #include "ui/SpeechDialog.h"
-#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "engine/AudioEngine.h"
@@ -127,7 +126,7 @@ public:
         title.setFont (theme::font (theme::type::title, true));
         addAndMakeVisible (title);
 
-        text.setText (lynx::utf8text::toJuce (settings.text), false);
+        text.setText (juce::String::fromUTF8 (settings.text.c_str()), false);
         text.setFont (theme::font (theme::type::display - 2.0f));
         text.setColour (juce::TextEditor::backgroundColourId, theme::colour::bg0);
         text.setColour (juce::TextEditor::textColourId, theme::colour::textPrimary);
@@ -374,10 +373,10 @@ void editThenLoad (AudioEngine& engine, const juce::File& file, std::function<vo
         // factory folder is read-only) without asking, numbering it when the name is taken
         auto folder = userSpeechFolder();
         folder.createDirectory();
-        auto target = folder.getChildFile (lynx::utf8text::toJuce (speech::suggestedFileName (edited)));
+        auto target = folder.getChildFile (juce::String::fromUTF8 (speech::suggestedFileName (edited).c_str()));
         if (target.existsAsFile())
             target = target.getNonexistentSibling (false);
-        if (! safewrite::replaceWithText (target, lynx::utf8text::toJuce (speech::write (edited)), false, false, "\r\n"))
+        if (! safewrite::replaceWithText (target, juce::String::fromUTF8 (speech::write (edited).c_str()), false, false, "\r\n"))
             return then (file);
         then (target);
     });

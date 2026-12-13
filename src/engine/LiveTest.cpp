@@ -1,5 +1,4 @@
 #include "engine/LiveTest.h"
-#include "engine/SafeText.h"
 
 #include <cmath>
 
@@ -22,7 +21,7 @@ namespace lynx::livetest
 {
 namespace
 {
-juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 
 void writeWav (const juce::File& file, float frequency, int samples)
 {

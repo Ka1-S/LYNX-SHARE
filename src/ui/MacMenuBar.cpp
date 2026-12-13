@@ -1,5 +1,4 @@
 #include "ui/MacMenuBar.h"
-#include "engine/SafeText.h"
 
 #include <cstdio>
 
@@ -55,9 +54,9 @@ juce::PopupMenu MacMenuModel::convert (const juce::PopupMenu& menu)
         if (! item.isSeparator && ! item.isSectionHeader)
         {
             const auto parts = macmenu::split (item.text.toStdString());
-            item.text = lynx::utf8text::toJuce (parts.title);
+            item.text = juce::String::fromUTF8 (parts.title.c_str());
             if (! parts.shortcut.empty() && item.subMenu == nullptr && item.action != nullptr && keyFor)
-                if (const auto key = keyFor (lynx::utf8text::toJuce (parts.shortcut)); key.has_value() && usableKey (*key))
+                if (const auto key = keyFor (juce::String::fromUTF8 (parts.shortcut.c_str())); key.has_value() && usableKey (*key))
                 {
                     item.commandManager = &keys;
                     item.itemID = commandFor (*key);

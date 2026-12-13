@@ -1,5 +1,4 @@
 #include "ui/PatternBlocksView.h"
-#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -305,7 +304,7 @@ void PatternBlocksView::paint (juce::Graphics& g)
             }
             g.setColour (current ? colour::textPrimary : colour::textSecondary);
             const auto& name = song.patterns[(std::size_t) r].name;
-            textcache::drawFittedText (g, name.empty() ? juce::String (r + 1) : lynx::utf8text::toJuce (name), 10,
+            textcache::drawFittedText (g, name.empty() ? juce::String (r + 1) : juce::String::fromUTF8 (name.c_str()), 10,
                                        y, playlist.headerWidth - 16, rowHeight, juce::Justification::centredLeft, 1, 1.0f);
         }
         g.setColour (colour::border);
@@ -678,7 +677,7 @@ ui::Hint PatternBlocksView::hintAt (juce::Point<int> p)
     if (row < 0)
         return {};
     const auto& name = engine.getSong().patterns[(std::size_t) row].name;
-    const auto label = name.empty() ? juce::String (row + 1) : lynx::utf8text::toJuce (name);
+    const auto label = name.empty() ? juce::String (row + 1) : juce::String::fromUTF8 (name.c_str());
     if (p.x < playlist.headerWidth)
         return { tr ("Pattern block row: click selects the pattern, double-click opens it, right-click renames and colours it"), label, false, true };
     const auto tool = playlist.currentTool();

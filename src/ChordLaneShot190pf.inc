@@ -103,7 +103,7 @@
         const auto names = [&engine] {
             juce::StringArray list;
             for (const auto& c : engine.getSong().chords())
-                list.add (lynx::utf8text::toJuce (chordlane::name (c)));
+                list.add (juce::String::fromUTF8 (chordlane::name (c).c_str()));
             return list.joinIntoString (",");
         };
 

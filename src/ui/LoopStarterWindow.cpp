@@ -1,5 +1,4 @@
 #include "ui/LoopStarterWindow.h"
-#include "engine/SafeText.h"
 
 #include <chrono>
 
@@ -41,7 +40,7 @@ Data& data()
     static Data d = [] {
         Data out;
         const auto roots = findFlStudioRoots();
-        const juce::File factory (lynx::utf8text::toJuce (roots.factoryData));
+        const juce::File factory (juce::String::fromUTF8 (roots.factoryData.c_str()));
         const auto notes = factory.getChildFile ("System/Tools/Chord progression/Notes");
         if (auto c = roots.factoryData.empty() ? std::nullopt : loopstarter::parseConfig (readText (notes.getChildFile ("genres.lstj"))))
             out.config = std::move (*c);
@@ -53,11 +52,11 @@ Data& data()
             const auto files = notes.getChildFile ("content").findChildFiles (juce::File::findFiles, false, "*.lstj");
             for (const auto& g : out.config.genres)
                 for (const auto& f : files)
-                    if (f.getFileName().equalsIgnoreCase (lynx::utf8text::toJuce (loopstarter::presetFileName (g.id))))
+                    if (f.getFileName().equalsIgnoreCase (juce::String::fromUTF8 (loopstarter::presetFileName (g.id).c_str())))
                         out.sources.presets[g.id] = loopstarter::parsePresets (readText (f));
         }
         // the local library: FL's installed packs (LYNX's built-in drums play the categories it has none of)
-        const juce::File packs (lynx::utf8text::toJuce (roots.data));
+        const juce::File packs (juce::String::fromUTF8 (roots.data.c_str()));
         if (! roots.data.empty())
             for (const auto& f : packs.getChildFile ("Patches/Packs").findChildFiles (juce::File::findFiles, true, "*.wav;*.wv;*.flac;*.ogg;*.mp3;*.aif;*.aiff"))
                 out.library.add (f.getFullPathName().toStdString());
@@ -77,7 +76,7 @@ juce::String categoryLabel (const std::string& category)
         { "tom", "Tom" }, { "hand drums", "Hand drums" }, { "cowbell", "Cowbell" },
     };
     const auto it = names.find (category);
-    return it != names.end() ? tr (it->second) : lynx::utf8text::toJuce (category);
+    return it != names.end() ? tr (it->second) : juce::String::fromUTF8 (category.c_str());
 }
 
 // the one-shot categories offered for a channel (FL's "One-shot category" list): the genre's kit, then the rest
@@ -235,7 +234,7 @@ public:
         int id = 1;
         for (const auto* g : config.listed())
         {
-            genreBox.addItem (lynx::utf8text::toJuce (g->label), id++);
+            genreBox.addItem (juce::String::fromUTF8 (g->label.c_str()), id++);
             genreIds.push_back (g->id);
         }
         genreBox.onChange = [this] { genreChanged(); };
@@ -433,7 +432,7 @@ private:
         diceButton.setEnabled (p >= 0);
         stepsButton.setEnabled (p >= 0);
         sendButton.setEnabled (p >= 0);
-        info.setText (p >= 0 ? lynx::utf8text::toJuce (s.patterns[(std::size_t) p].name) + "  ·  " + juce::String (juce::roundToInt (s.bpm)) + " BPM"
+        info.setText (p >= 0 ? juce::String::fromUTF8 (s.patterns[(std::size_t) p].name.c_str()) + "  ·  " + juce::String (juce::roundToInt (s.bpm)) + " BPM"
                              : tr ("The current pattern is not a Loop Starter pattern."),
                       juce::dontSendNotification);
 
@@ -444,8 +443,8 @@ private:
             const auto& c = s.channels[(std::size_t) ch];
             auto row = std::make_unique<Row>();
             row->channel = ch;
-            row->name.setText (lynx::utf8text::toJuce (c.loopStarterSlot) + "  " + lynx::utf8text::toJuce (c.name), juce::dontSendNotification);
-            row->name.setTooltip (c.samplePath.empty() ? tr ("LYNX's built-in drum") : lynx::utf8text::toJuce (c.samplePath));
+            row->name.setText (juce::String::fromUTF8 (c.loopStarterSlot.c_str()) + "  " + juce::String::fromUTF8 (c.name.c_str()), juce::dontSendNotification);
+            row->name.setTooltip (c.samplePath.empty() ? tr ("LYNX's built-in drum") : juce::String::fromUTF8 (c.samplePath.c_str()));
             row->categories = categoriesFor (genre);
             for (std::size_t i = 0; i < row->categories.size(); ++i)
                 row->category.addItem (categoryLabel (row->categories[i]), (int) i + 1);

@@ -1,5 +1,4 @@
 #include "ui/NotesPanel.h"
-#include "engine/SafeText.h"
 
 #include "core/Lyrics.h"
 #include "engine/AudioEngine.h"
@@ -13,7 +12,7 @@ namespace
 constexpr double commitAfterMs = 700.0;
 
 juce::String normalised (juce::String text) { return text.replace ("\r\n", "\n").replace ("\r", "\n"); }
-juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 
 // (own keys: "Notes" and "Clip" are musical notes and clipping in the tables)
 juce::String modeName (itemnotes::Kind k)

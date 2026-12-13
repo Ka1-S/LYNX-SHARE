@@ -1,5 +1,4 @@
 #include "ui/Controllers164.h"
-#include "engine/SafeText.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "ui/WindowPlaces.h"
 
@@ -23,7 +22,7 @@ namespace
 {
 juce::String utf8 (const std::string& s)
 {
-    return lynx::utf8text::toJuce (s);
+    return juce::String::fromUTF8 (s.c_str());
 }
 
 const char* const axisNames[] = { "X", "Y", "Z" };

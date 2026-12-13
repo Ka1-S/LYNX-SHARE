@@ -1,5 +1,4 @@
 #include "engine/RenderAgainTest.h"
-#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -321,7 +320,7 @@ juce::String check (std::function<void (const juce::String&)> log)
             std::vector<juce::File> out;
             for (const auto& x : r)
                 for (const auto& s : x.standIns)
-                    out.push_back (juce::File (lynx::utf8text::toJuce (s.path)));
+                    out.push_back (juce::File (juce::String::fromUTF8 (s.path.c_str())));
             return out;
         };
         const auto first = files (runs[0]), again = files (runs[1]);

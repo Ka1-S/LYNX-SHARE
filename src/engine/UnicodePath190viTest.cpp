@@ -10,7 +10,6 @@
 // --round190vitest <report>; --selftest "round190vi".
 
 #include "engine/UnicodePath190viTest.h"
-#include "engine/SafeText.h"
 
 #include "core/ExportOptions.h"
 #include "core/Sfz.h"
@@ -261,7 +260,7 @@ juce::String unicodePath190viSelfTest (const std::function<void (const juce::Str
         AudioEngine loader (false);
         if (! loader.importFlpFile (file, error))
             fail (".flp: not opened again: " + error);
-        else if (loader.getSong().channels.empty() || ! juce::File (lynx::utf8text::toJuce (loader.getSong().channels[0].samplePath)).existsAsFile())
+        else if (loader.getSong().channels.empty() || ! juce::File (juce::String::fromUTF8 (loader.getSong().channels[0].samplePath.c_str())).existsAsFile())
             fail (".flp: the sample in the Unicode folder is not found again");
         else
             pass (".flp " + file.getFileName());
@@ -317,8 +316,8 @@ juce::String unicodePath190viSelfTest (const std::function<void (const juce::Str
         if (const auto why = freezeChannelNow (engine, 0); why.isNotEmpty())
             fail ("Freeze: " + why);
         else if (const auto& f = engine.getSong().channels[0].freeze; ! f.on()
-                 || ! juce::File (lynx::utf8text::toJuce (f.stems[0].path)).existsAsFile()
-                 || ! juce::File (lynx::utf8text::toJuce (f.stems[0].path)).isAChildOf (folder))
+                 || ! juce::File (juce::String::fromUTF8 (f.stems[0].path.c_str())).existsAsFile()
+                 || ! juce::File (juce::String::fromUTF8 (f.stems[0].path.c_str())).isAChildOf (folder))
             fail ("Freeze: no frozen audio in the Unicode folder");
         else
         {
@@ -334,7 +333,7 @@ juce::String unicodePath190viSelfTest (const std::function<void (const juce::Str
         std::string error;
         const auto font = sfz::loadFile (file.getFullPathName().toStdString(), &error);
         if (font == nullptr)
-            fail ("SFZ: " + lynx::utf8text::toJuce (error));
+            fail ("SFZ: " + juce::String::fromUTF8 (error.c_str()));
         else
             pass ("SFZ " + file.getFileName());
     }

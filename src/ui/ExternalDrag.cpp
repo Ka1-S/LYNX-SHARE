@@ -1,5 +1,4 @@
 #include "ui/ExternalDrag.h"
-#include "engine/SafeText.h"
 
 #include "core/Song.h"
 #include "engine/PluginSandbox.h"
@@ -122,8 +121,8 @@ juce::StringArray filesOf (const juce::var& description, const Song* song)
         if (clip.kind == ClipKind::audio && clip.channel >= 0 && clip.channel < (int) song->channels.size())
         {
             const auto& path = song->channels[(std::size_t) clip.channel].samplePath;
-            if (! path.empty() && juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)))
-                if (const juce::File file (lynx::utf8text::toJuce (path)); file.existsAsFile())
+            if (! path.empty() && juce::File::isAbsolutePath (juce::String::fromUTF8 (path.c_str())))
+                if (const juce::File file (juce::String::fromUTF8 (path.c_str())); file.existsAsFile())
                     return juce::StringArray (file.getFullPathName());
         }
     }

@@ -1,5 +1,4 @@
 #include "core/SampleFiles.h"
-#include "engine/SafeText.h"
 #include "ui/FruitySlicerEditor.h"
 #include "engine/SafeWrite.h"
 
@@ -47,7 +46,7 @@ juce::String keyName (int key)
 
 juce::String fileName (const std::string& path)
 {
-    return lynx::utf8text::toJuce (path).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false);
+    return juce::String::fromUTF8 (path.c_str()).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -580,7 +579,7 @@ private:
             state = *s;
         else
             state = fslicer::fresh (samplePath, 44100);
-        original = samplePath.empty() ? nullptr : engine.getSampleLibrary().load (lynx::utf8text::toJuce (samplePath));
+        original = samplePath.empty() ? nullptr : engine.getSampleLibrary().load (juce::String::fromUTF8 (samplePath.c_str()));
         reprocess();
         refresh();
     }
@@ -603,7 +602,7 @@ private:
         const auto has = ! state.slices.empty();
         reverse.setToggleState (has && state.slices[(std::size_t) selected].reversed(), juce::dontSendNotification);
         sliceName.setText (has ? (state.slices[(std::size_t) selected].name.empty() ? tr ("Slice #{0}", { juce::String (selected + 1) })
-                                                                                  : lynx::utf8text::toJuce (state.slices[(std::size_t) selected].name))
+                                                                                  : juce::String::fromUTF8 (state.slices[(std::size_t) selected].name.c_str()))
                                : juce::String(),
                            juce::dontSendNotification);
         sliceKey.setText (has ? keyName (fslicer::sliceKey (state, selected)) : juce::String(), juce::dontSendNotification);
@@ -1033,7 +1032,7 @@ private:
         if (state.slices.empty())
             return;
         auto* w = new juce::AlertWindow (tr ("Rename..."), {}, juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", lynx::utf8text::toJuce (state.slices[(std::size_t) selected].name));
+        w->addTextEditor ("name", juce::String::fromUTF8 (state.slices[(std::size_t) selected].name.c_str()));
         w->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<FruitySlicerEditor> self (this);

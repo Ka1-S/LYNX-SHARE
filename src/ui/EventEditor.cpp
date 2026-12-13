@@ -1,5 +1,4 @@
 #include "core/ModifierMap.h"
-#include "engine/SafeText.h"
 #include "ui/FlMods.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
@@ -645,7 +644,7 @@ private:
     void updateTitle()
     {
         const auto name = target.kind == AutomationTargetKind::tempo ? describeAutomationTarget (engine, target)
-                                                                     : lynx::utf8text::toJuce (currentPattern().name);
+                                                                     : juce::String::fromUTF8 (currentPattern().name.c_str());
         const auto newTitle = tr ("Events - {0}", { name });
         if (newTitle != title.getText())
         {

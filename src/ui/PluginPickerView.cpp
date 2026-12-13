@@ -1,5 +1,4 @@
 #include "ui/PluginPickerView.h"
-#include "engine/SafeText.h"
 
 #include "core/PickerView.h"
 #include "core/PluginCatalog.h"
@@ -134,7 +133,7 @@ public:
                     return t.bounds;
         if (row == 1)
             for (int i = 0; i < tabs.count() && i < (int) tabRects.size(); ++i)
-                if (lynx::utf8text::toJuce (tabs.name (i)) == name || tr (lynx::utf8text::toJuce (tabs.name (i))) == name)
+                if (juce::String::fromUTF8 (tabs.name (i).c_str()) == name || tr (juce::String::fromUTF8 (tabs.name (i).c_str())) == name)
                     return tabRects[(std::size_t) i];
         return {};
     }

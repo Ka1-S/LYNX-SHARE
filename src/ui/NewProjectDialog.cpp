@@ -1,5 +1,4 @@
 #include "ui/NewProjectDialog.h"
-#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "platform/Paths.h"
 
@@ -38,9 +37,9 @@ Remembered loadRemembered()
 {
     Remembered r;
     const auto kv = prefs::parseKeyValues (newProjectSettingsFile().loadFileAsString().toStdString());
-    auto get = [&kv] (const char* key) { const auto it = kv.find (key); return it == kv.end() ? juce::String() : lynx::utf8text::toJuce (it->second); };
+    auto get = [&kv] (const char* key) { const auto it = kv.find (key); return it == kv.end() ? juce::String() : juce::String::fromUTF8 (it->second.c_str()); };
     r.show = get ("show") != "0";
-    r.folder = lynx::utf8text::toJuce (prefs::decodeSettingsPath (get ("folder").toStdString()));
+    r.folder = juce::String::fromUTF8 (prefs::decodeSettingsPath (get ("folder").toStdString()).c_str());
     r.author = get ("author");
     r.ownFolder = get ("ownFolder") != "0";
     r.defaultTemplate = get ("defaultTemplate");
@@ -51,7 +50,7 @@ Remembered loadRemembered()
 void saveRemembered (const Remembered& r)
 {
     juce::String text;
-    text << "show=" << (r.show ? 1 : 0) << "\nfolder=" << lynx::utf8text::toJuce (prefs::encodeSettingsPath (r.folder.toStdString()))
+    text << "show=" << (r.show ? 1 : 0) << "\nfolder=" << juce::String::fromUTF8 (prefs::encodeSettingsPath (r.folder.toStdString()).c_str())
          << "\nauthor=" << r.author << "\nownFolder=" << (r.ownFolder ? 1 : 0) << "\n";
     if (r.defaultTemplate.isNotEmpty())
         text << "defaultTemplate=" << r.defaultTemplate << "\n";
@@ -86,7 +85,7 @@ std::vector<TemplateItem> templateItems (bool sample)
     const char* const descriptions[] = { TR_NOOP ("Nothing in the patterns"), TR_NOOP ("A four-on-the-floor beat to start from"),
                                          TR_NOOP ("140 BPM, fast hats and an 808 with glide"), TR_NOOP ("124 BPM house groove with bass") };
     for (int i = 0; i < (int) names.size(); ++i)
-        items.push_back ({ tr (lynx::utf8text::toJuce (names[(std::size_t) i])), i < 4 ? tr (descriptions[i]) : juce::String(), i, {} });
+        items.push_back ({ tr (juce::String::fromUTF8 (names[(std::size_t) i].c_str())), i < 4 ? tr (descriptions[i]) : juce::String(), i, {} });
 
     if (sample)
     {
@@ -96,7 +95,7 @@ std::vector<TemplateItem> templateItems (bool sample)
     }
 
     for (const auto& f : userTemplatesFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + ProjectFile::extension))
-        items.push_back ({ lynx::utf8text::toJuce (templateDisplayName (f.getFileName().toStdString())), tr ("Your template"), -2, f });
+        items.push_back ({ juce::String::fromUTF8 (templateDisplayName (f.getFileName().toStdString()).c_str()), tr ("Your template"), -2, f });
 
     std::stable_sort (items.begin() + 1 + (long) names.size(), items.end(), [] (const TemplateItem& a, const TemplateItem& b) {
         return a.name.compareNatural (b.name) < 0;
@@ -476,7 +475,7 @@ private:
     void refreshAutoName()
     {
         auto s = setup();
-        const auto next = lynx::utf8text::toJuce (freeProjectName (s.folder, {}, s.ownFolder, ProjectFile::extension));
+        const auto next = juce::String::fromUTF8 (freeProjectName (s.folder, {}, s.ownFolder, ProjectFile::extension).c_str());
         if (autoName.isNotEmpty() && name.getText().trim() != autoName)
             return; // (the user's own name)
         autoName = next;
@@ -492,7 +491,7 @@ private:
         auto shown = setup();
         shown.name = freeProjectName (shown.folder, nameBase().toStdString(), shown.ownFolder, ProjectFile::extension);
         const auto path = newProjectPath (shown, ProjectFile::extension);
-        pathNote.setText (path.empty() ? tr ("Not saved until you choose File › Save") : lynx::utf8text::toJuce (path).replaceCharacter ('/', juce::File::getSeparatorChar()),
+        pathNote.setText (path.empty() ? tr ("Not saved until you choose File › Save") : juce::String::fromUTF8 (path.c_str()).replaceCharacter ('/', juce::File::getSeparatorChar()),
                           juce::dontSendNotification);
         create.setEnabled (true);
     }
@@ -525,7 +524,7 @@ private:
         juce::File file;
         if (const auto path = newProjectPath (s, ProjectFile::extension); ! path.empty())
         {
-            file = juce::File (lynx::utf8text::toJuce (path).replaceCharacter ('/', juce::File::getSeparatorChar()));
+            file = juce::File (juce::String::fromUTF8 (path.c_str()).replaceCharacter ('/', juce::File::getSeparatorChar()));
             if (file.existsAsFile())
             {
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New project"),
@@ -591,7 +590,7 @@ juce::File userTemplatesFolder()
 
 juce::File templateFileOf (const TemplateChoice& choice)
 {
-    return choice.kind == TemplateChoice::Kind::user ? userTemplatesFolder().getChildFile (lynx::utf8text::toJuce (choice.name)) : juce::File();
+    return choice.kind == TemplateChoice::Kind::user ? userTemplatesFolder().getChildFile (juce::String::fromUTF8 (choice.name.c_str())) : juce::File();
 }
 
 bool newProjectDialogEnabled()
@@ -607,7 +606,7 @@ TemplateChoice defaultTemplate()
 void setDefaultTemplate (const TemplateChoice& choice)
 {
     auto r = loadRemembered();
-    r.defaultTemplate = lynx::utf8text::toJuce (choice.toText());
+    r.defaultTemplate = juce::String::fromUTF8 (choice.toText().c_str());
     saveRemembered (r);
 }
 
@@ -640,8 +639,8 @@ juce::String templateChoiceName (const TemplateChoice& choice)
 {
     switch (choice.kind)
     {
-        case TemplateChoice::Kind::builtIn: return tr (lynx::utf8text::toJuce (choice.name));
-        case TemplateChoice::Kind::user: return lynx::utf8text::toJuce (templateDisplayName (choice.name));
+        case TemplateChoice::Kind::builtIn: return tr (juce::String::fromUTF8 (choice.name.c_str()));
+        case TemplateChoice::Kind::user: return juce::String::fromUTF8 (templateDisplayName (choice.name).c_str());
         case TemplateChoice::Kind::lynxDefault: break;
     }
     return tr ("Default");
@@ -657,7 +656,7 @@ std::optional<Song> makeFromTemplate (const TemplateChoice& choice)
             return std::nullopt;
         case TemplateChoice::Kind::user:
         {
-            const auto file = userTemplatesFolder().getChildFile (lynx::utf8text::toJuce (choice.name));
+            const auto file = userTemplatesFolder().getChildFile (juce::String::fromUTF8 (choice.name.c_str()));
             juce::String error;
             if (! file.existsAsFile())
                 return std::nullopt;
@@ -687,7 +686,7 @@ Song makeDefaultTemplateProject (bool* missing)
 
 bool saveUserTemplate (const Song& song, const juce::String& name, juce::String& error)
 {
-    const auto legal = lynx::utf8text::toJuce (legalProjectName (name.toStdString()));
+    const auto legal = juce::String::fromUTF8 (legalProjectName (name.toStdString()).c_str());
     const auto folder = userTemplatesFolder();
     if (! folder.createDirectory())
     {

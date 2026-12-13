@@ -1,5 +1,4 @@
 #include "ui/TextCache.h"
-#include "engine/SafeText.h"
 #include "ui/ClipGridComponent.h"
 #include "ui/TrackerComponent.h"
 #include "ui/PaintAB.h"
@@ -134,7 +133,7 @@ const std::pair<FollowKind, const char*> followNames[] = {
     { FollowKind::last, TR_NOOP ("Last") }, { FollowKind::any, TR_NOOP ("Any") }, { FollowKind::other, TR_NOOP ("Other") }
 };
 
-juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 
 // The Session Record button (round 190bv): a ring on a square button, red while slots record or overdub.
 class RingButton final : public juce::Button
@@ -2801,7 +2800,7 @@ public:
         else if (clip != nullptr && clip->kind == ClipKind::audio && clip->channel >= 0 && clip->channel < (int) engine.getSong().channels.size())
         {
             const auto& channel = engine.getSong().channels[(std::size_t) clip->channel];
-            const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (channel.samplePath));
+            const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (channel.samplePath.c_str()));
             if (grooveAndCommit)
             {
                 menu.addSubMenu (tr ("Groove"), grooveMenu (track, scene, slot->groove));
@@ -2810,7 +2809,7 @@ public:
                     repaint();
                 });
             }
-            const auto name = juce::File (lynx::utf8text::toJuce (channel.samplePath)).getFileNameWithoutExtension().toStdString();
+            const auto name = juce::File (juce::String::fromUTF8 (channel.samplePath.c_str())).getFileNameWithoutExtension().toStdString();
             if (extract)
             menu.addItem (tr ("Extract Groove(s)"), sample != nullptr, false, [this, track, scene, sample, name] {
                 engine.editSong ([=] (Song& s) {

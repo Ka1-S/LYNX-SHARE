@@ -1,5 +1,4 @@
 #include "ui/TouchKeyboard.h"
-#include "engine/SafeText.h"
 #include "core/NoteNames.h"
 
 #include <array>
@@ -28,7 +27,7 @@ juce::String keyName (int key)
     return juce::String (notenames::keyName (key)); // Settings › General › Note names (round 165f)
 }
 
-juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 
 // "A minor", "C Dorian" (the Key button's names)
 juce::String projectKeyText (const Song& song)
@@ -1100,7 +1099,7 @@ private:
         }
         const auto& song = engine.getSong();
         target.setText (channel >= 0 && channel < (int) song.channels.size()
-                            ? tr ("Plays: {0}", { lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name) })
+                            ? tr ("Plays: {0}", { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) })
                             : tr ("Select a channel in the Channel Rack"),
                         juce::dontSendNotification);
         // the key, the shared settings and the project's chord set may change elsewhere

@@ -146,7 +146,7 @@
         const auto referenced = [] (const Song& s) {
             juce::StringArray paths;
             for (const auto& p : safety::referencedSamples (s))
-                paths.add (lynx::utf8text::toJuce (p));
+                paths.add (juce::String::fromUTF8 (p.c_str()));
             return paths;
         };
         struct Ui

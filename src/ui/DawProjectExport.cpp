@@ -1,5 +1,4 @@
 #include "ui/DawProjectExport.h"
-#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <map>
@@ -165,7 +164,7 @@ bool writeWith (const Song& song, std::function<std::optional<ForeignPlugin> (co
     }
     catch (const std::exception& e)
     {
-        error = tr ("The DAWproject file could not be written") + ": " + lynx::utf8text::toJuce (e.what());
+        error = tr ("The DAWproject file could not be written") + ": " + juce::String::fromUTF8 (e.what());
         return false;
     }
     catch (...)

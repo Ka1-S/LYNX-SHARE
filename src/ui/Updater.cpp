@@ -1,5 +1,4 @@
 #include "ui/Updater.h"
-#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <atomic>
@@ -33,7 +32,7 @@ namespace
 const juce::String cancelledMarker ("\x01" "cancelled");
 
 juce::String env (const char* name) { return juce::SystemStats::getEnvironmentVariable (name, {}).trim(); }
-juce::String fromUtf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String fromUtf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 std::string utf8 (const juce::String& s) { return s.toStdString(); }
 
 // --- where things go (a test profile keeps them all inside it) --------------------------------------------------
@@ -1477,7 +1476,7 @@ public:
             add (tr ("This release has no notes."), theme::font (theme::type::body), theme::colour::textSecondary);
         for (const auto& l : lines)
         {
-            const auto t = lynx::utf8text::toJuce (l.text);
+            const auto t = juce::String::fromUTF8 (l.text.c_str());
             switch (l.kind)
             {
                 case K::heading:

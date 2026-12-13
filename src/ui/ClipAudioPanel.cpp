@@ -1,5 +1,4 @@
 #include "ui/ClipAudioPanel.h"
-#include "engine/SafeText.h"
 
 #include <cmath>
 #include <limits>
@@ -100,7 +99,7 @@ public:
         }
         // the clip's audio under the envelope, faint (Live draws the sample there): min / max per 2 px of its content
         if (c->channel >= 0 && c->channel < (int) song.channels.size())
-            if (const auto data = engine.getSampleLibrary().findLoaded (lynx::utf8text::toJuce (song.channels[(std::size_t) c->channel].samplePath));
+            if (const auto data = engine.getSampleLibrary().findLoaded (juce::String::fromUTF8 (song.channels[(std::size_t) c->channel].samplePath.c_str()));
                 data != nullptr && ! data->left.empty())
             {
                 const auto& ch = song.channels[(std::size_t) c->channel];
@@ -1216,7 +1215,7 @@ private:
         const auto& song = engine.getSong();
         if (! juce::isPositiveAndBelow (channel, (int) song.channels.size()))
             return;
-        const juce::File file (lynx::utf8text::toJuce (song.channels[(std::size_t) channel].samplePath));
+        const juce::File file (juce::String::fromUTF8 (song.channels[(std::size_t) channel].samplePath.c_str()));
         juce::AudioFormatManager formats;
         formats.registerBasicFormats();
         double rate = 0.0;
@@ -1235,7 +1234,7 @@ private:
             fileSeconds = (double) (data->isMapped() ? data->mappedFrames : data->left.size()) / data->sampleRate;
         }
         if (file.getFileName().isNotEmpty())
-            titleText = lynx::utf8text::toJuce (clipsample::infoText (file.getFileName().toStdString(), rate, bits, channels));
+            titleText = juce::String::fromUTF8 (clipsample::infoText (file.getFileName().toStdString(), rate, bits, channels).c_str());
     }
 
     static constexpr int columnWidth = 236;

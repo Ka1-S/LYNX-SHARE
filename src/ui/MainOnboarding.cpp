@@ -204,7 +204,7 @@ void MainComponent::showStartPage()
         host.saveOrder = [] (const std::vector<std::string>& order) {
             juce::StringArray lines;
             for (const auto& n : order)
-                lines.add (lynx::utf8text::toJuce (n));
+                lines.add (juce::String::fromUTF8 (n.c_str()));
             const auto file = platform::settingsFile ("start-page-order.txt");
             if (lines.isEmpty())
                 file.deleteFile();

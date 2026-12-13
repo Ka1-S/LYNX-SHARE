@@ -1,5 +1,4 @@
 #include "ui/ProjectPickerView.h"
-#include "engine/SafeText.h"
 
 #include "core/PickerView.h"
 #include "engine/GeneratorCatalog.h"
@@ -343,7 +342,7 @@ private:
             PTile t;
             t.kind = PTile::Kind::pattern;
             t.index = p;
-            t.name = lynx::utf8text::toJuce (song.patterns[(std::size_t) p].name);
+            t.name = juce::String::fromUTF8 (song.patterns[(std::size_t) p].name.c_str());
             t.colour = PlaylistComponent::patternColour (song, p);
             t.w = patternW;
             t.h = patternH;
@@ -375,7 +374,7 @@ private:
             const auto& ch = song.channels[(std::size_t) c];
             PTile t;
             t.index = c;
-            t.name = lynx::utf8text::toJuce (ch.name);
+            t.name = juce::String::fromUTF8 (ch.name.c_str());
             t.colour = ch.colour != 0 ? juce::Colour (ch.colour) : juce::Colour (0xff5f6b74);
             t.current = c == engine.getSelectedChannel();
             for (int p = 0; p < (int) song.patterns.size(); ++p)
@@ -392,7 +391,7 @@ private:
             {
                 t.kind = PTile::Kind::sample;
                 double seconds = 0.0;
-                if (const auto data = ch.samplePath.empty() ? nullptr : library.findLoaded (lynx::utf8text::toJuce (ch.samplePath));
+                if (const auto data = ch.samplePath.empty() ? nullptr : library.findLoaded (juce::String::fromUTF8 (ch.samplePath.c_str()));
                     data != nullptr && data->sampleRate > 0.0)
                 {
                     seconds = (double) data->frames() / data->sampleRate;
@@ -402,7 +401,7 @@ private:
                 const auto nameW = juce::GlyphArrangement::getStringWidthInt (nameFont, t.name) + 26; // (+ its glyph)
                 t.w = juce::jlimit (sampleMinW, sampleMaxW, juce::jmax (t.w, nameW));
                 if (t.peaks.size() != (std::size_t) t.w && ! t.peaks.empty())
-                    if (const auto data = library.findLoaded (lynx::utf8text::toJuce (ch.samplePath)))
+                    if (const auto data = library.findLoaded (juce::String::fromUTF8 (ch.samplePath.c_str())))
                         t.peaks = peaksOf (*data, t.w);
                 t.h = sampleH;
             }
@@ -436,7 +435,7 @@ private:
         if (ch.instrument == InstrumentKind::sampler)
             return tr ("Sampler");
         if (ch.instrument == InstrumentKind::plugin && ch.plugin.name.size() > 0)
-            return lynx::utf8text::toJuce (ch.plugin.name);
+            return juce::String::fromUTF8 (ch.plugin.name.c_str());
         for (const auto& e : entries)
             if (e.kind == ch.instrument && e.folder != 3)
                 return e.label;

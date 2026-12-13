@@ -1,5 +1,4 @@
 #include "plugin/ExportProcessor.h"
-#include "engine/SafeText.h"
 
 #include <array>
 #include <atomic>
@@ -138,7 +137,7 @@ public:
         {
             const auto& info = effectInfo (entry.effect);
             for (std::size_t i = 0; i < info.params.size(); ++i)
-                add (new Parameter (*this, (int) i, (int) i, lynx::utf8text::toJuce (info.params[i].name), slot().params[i]));
+                add (new Parameter (*this, (int) i, (int) i, juce::String::fromUTF8 (info.params[i].name), slot().params[i]));
         }
         if (! entry.instrument)
             live = slot().params;
@@ -418,7 +417,7 @@ juce::String Parameter::getText (float v, int) const
 {
     if (! owner.entry.instrument)
     {
-        return lynx::utf8text::toJuce (formatEffectParam (owner.entry.effect, engineIndex, v, 120.0));
+        return juce::String::fromUTF8 (formatEffectParam (owner.entry.effect, engineIndex, v, 120.0).c_str());
     }
     if (const auto* p = modelparams::find (owner.entry.synth, engineIndex))
         return juce::String (p->low + v * (p->high - p->low), 2);

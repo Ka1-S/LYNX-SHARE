@@ -1,5 +1,4 @@
 #include "core/SlicexInstrument.h"
-#include "engine/SafeText.h"
 #include "core/ClipLinks.h"
 #include "core/FlCurve.h"
 #include "ui/FlMods.h"
@@ -46,7 +45,7 @@ namespace
 {
 juce::String nameOf (const std::string& s)
 {
-    return lynx::utf8text::toJuce (s);
+    return juce::String::fromUTF8 (s.c_str());
 }
 
 juce::AudioPluginInstance* pluginFor (AudioEngine& engine, const AutomationTarget& t)
@@ -892,7 +891,7 @@ private:
         }
 
         if (auto* w = findParentComponentOfClass<juce::DocumentWindow>())
-            w->setName (tr ("Automation - {0}", { lynx::utf8text::toJuce (current()->name) }));
+            w->setName (tr ("Automation - {0}", { juce::String::fromUTF8 (current()->name.c_str()) }));
 
         refreshLfoPanel();
         repaint();
@@ -1657,7 +1656,7 @@ juce::String targetValueTextAt (AudioEngine& engine, const AutomationTarget& tar
             return text;
         }
     }
-    return lynx::utf8text::toJuce (lasttweak::valueText (engine.getSong(), target, value));
+    return juce::String::fromUTF8 (lasttweak::valueText (engine.getSong(), target, value).c_str());
 }
 
 juce::String describeTargetValue (AudioEngine& engine, const AutomationTarget& target)
@@ -1683,7 +1682,7 @@ juce::String describeTargetValue (AudioEngine& engine, const AutomationTarget& t
         }
     }
     const auto text = lasttweak::valueText (engine.getSong(), target, value);
-    return text.empty() ? juce::String (juce::roundToInt (value * 100.0f)) + "%" : lynx::utf8text::toJuce (text);
+    return text.empty() ? juce::String (juce::roundToInt (value * 100.0f)) + "%" : juce::String::fromUTF8 (text.c_str());
 }
 
 namespace
@@ -1723,7 +1722,7 @@ void createAutomationLane (AudioEngine& engine, const AutomationTarget& target, 
             placed = -1;
     });
     if (placed >= 0)
-        ui::postHint ({ tr ("Automation lane added under {0}", { tr ("Track {0}", { juce::String (placed + 1) }) }), lynx::utf8text::toJuce (name) }, 3000);
+        ui::postHint ({ tr ("Automation lane added under {0}", { tr ("Track {0}", { juce::String (placed + 1) }) }), juce::String::fromUTF8 (name.c_str()) }, 3000);
         howto::windowShown (howto::Window::automation, nullptr); // (round 190qx: the one-time tip)
 }
 
@@ -2145,7 +2144,7 @@ public:
         if (m == nullptr)
             return;
         const auto& song = engine.getSong();
-        name.setButtonText (lynx::utf8text::toJuce (m->name));
+        name.setButtonText (juce::String::fromUTF8 (m->name.c_str()));
         assign.setToggleState (modring::armed() == index, juce::dontSendNotification);
         shape.setSelectedId ((int) m->shape + 1, juce::dontSendNotification);
         sync.setToggleState (m->sync, juce::dontSendNotification);
@@ -2488,7 +2487,7 @@ private:
         if (m == nullptr)
             return;
         auto* window = new juce::AlertWindow (tr ("Rename"), {}, juce::MessageBoxIconType::NoIcon);
-        window->addTextEditor ("name", lynx::utf8text::toJuce (m->name));
+        window->addTextEditor ("name", juce::String::fromUTF8 (m->name.c_str()));
         window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<ModulatorRow> safe (this);
@@ -2692,7 +2691,7 @@ void addModulationItems (juce::PopupMenu& menu, AudioEngine& engine, const Autom
         const auto& mod = song.modulators[(std::size_t) m];
         const auto route = std::find_if (mod.routes.begin(), mod.routes.end(), [&] (const ModRoute& r) { return r.target == target; });
         const auto routed = route != mod.routes.end();
-        auto label = lynx::utf8text::toJuce (mod.name);
+        auto label = juce::String::fromUTF8 (mod.name.c_str());
         if (routed)
             label << "  (" << (route->depth > 0 ? "+" : "") << juce::roundToInt (route->depth * 100.0f) << "%)";
         sub.addItem (label, true, routed, [&engine, target, m, routed] {
@@ -2779,7 +2778,7 @@ std::vector<ControllerOutput> controllerOutputs (const Song& song)
         {
             ControllerOutput o;
             o.automation = a;
-            o.label = lynx::utf8text::toJuce (clip.name);
+            o.label = juce::String::fromUTF8 (clip.name.c_str());
             out.push_back (o);
         }
     return out;
@@ -3023,7 +3022,7 @@ void addPatcherParameterItems (juce::PopupMenu& menu, AudioEngine& engine, const
         target.param = k;
         juce::PopupMenu item;
         addAutomationItem (item, engine, target);
-        params.addSubMenu (juce::String (k + 1) + ". " + lynx::utf8text::toJuce (p.name), item);
+        params.addSubMenu (juce::String (k + 1) + ". " + juce::String::fromUTF8 (p.name.c_str()), item);
     }
     if (params.getNumItems() > 0)
         menu.addSubMenu (tr ("Automate Patcher parameter"), params);

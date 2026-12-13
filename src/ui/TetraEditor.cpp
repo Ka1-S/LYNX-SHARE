@@ -1,7 +1,6 @@
 // The Tetra editor (ui/TetraEditor.h): LYNX's own look, drawn by LYNX code.
 
 #include "ui/TetraEditor.h"
-#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <array>
@@ -22,7 +21,7 @@ namespace
 {
 namespace f = fm;
 
-juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 
 // the operators' own colours (LYNX's palette: the accent red, amber, teal, violet)
 juce::Colour opColour (int k)

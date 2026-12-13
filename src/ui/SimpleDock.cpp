@@ -1,5 +1,4 @@
 #include "ui/SimpleDock.h"
-#include "engine/SafeText.h"
 #include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
@@ -51,8 +50,8 @@ using namespace theme;
 
 namespace
 {
-juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
-juce::String glyph (const char* bytes) { return lynx::utf8text::toJuce (bytes); }
+juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String glyph (const char* bytes) { return juce::String::fromUTF8 (bytes); }
 
 // geometry (px at 100 %)
 constexpr int sideWidth = 212, cardWidth = 148, cardGap = 8, addWidth = 52, titleHeight = 26, pad = 8;

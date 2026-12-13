@@ -1,5 +1,4 @@
 #include "core/SampleFiles.h"
-#include "engine/SafeText.h"
 #include "ui/DirectWaveEditor.h"
 #include "engine/SafeWrite.h"
 #include "ui/FileChoosers.h"
@@ -1191,7 +1190,7 @@ private:
         const auto& roots = flStudioAccess().roots;
         auto path = resolveFlPath (flPath, roots);
         path = existingPathIgnoringCase (path);
-        return juce::File::isAbsolutePath (lynx::utf8text::toJuce (path)) && juce::File (lynx::utf8text::toJuce (path)).existsAsFile()
+        return juce::File::isAbsolutePath (juce::String::fromUTF8 (path.c_str())) && juce::File (juce::String::fromUTF8 (path.c_str())).existsAsFile()
                    ? path
                    : std::string();
     }
@@ -1259,7 +1258,7 @@ private:
         if (path.empty())
             return false;
         juce::MemoryBlock head;
-        juce::File (lynx::utf8text::toJuce (path)).loadFileAsData (head);
+        juce::File (juce::String::fromUTF8 (path.c_str())).loadFileAsData (head);
         const auto* b = (const std::uint8_t*) head.getData();
         return dw::isPcm16Wav (std::vector<std::uint8_t> (b, b + head.getSize()));
     }
@@ -1490,7 +1489,7 @@ private:
     juce::File homeFolder() const
     {
         const auto& roots = flStudioAccess().roots;
-        const juce::File packs (lynx::utf8text::toJuce (resolveFlPath ("%FLStudioFactoryData%\\Data\\Patches\\Packs", roots)));
+        const juce::File packs (juce::String::fromUTF8 (resolveFlPath ("%FLStudioFactoryData%\\Data\\Patches\\Packs", roots).c_str()));
         if (juce::File::isAbsolutePath (packs.getFullPathName()) && packs.isDirectory())
             return packs;
         return juce::File::getSpecialLocation (juce::File::userMusicDirectory);
@@ -1545,7 +1544,7 @@ private:
                 auto path = resolve (z.path);
                 if (path.empty()) // a sample next to the program file (FL's "Save for FL Studio Mobile" keeps them there)
                 {
-                    const auto name = lynx::utf8text::toJuce (z.path).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false);
+                    const auto name = juce::String::fromUTF8 (z.path.c_str()).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false);
                     for (const auto& c : { file.getSiblingFile (name), file.getParentDirectory().getChildFile (file.getFileNameWithoutExtension()).getChildFile (name) })
                         if (c.existsAsFile())
                             path = c.getFullPathName().toStdString();
@@ -1632,24 +1631,24 @@ private:
     {
         const auto folderPath = file.getParentDirectory().getFullPathName().toStdString();
         const auto parsed = sfz::parse (file.loadFileAsString().toStdString(), [&file] (const std::string& include) -> std::optional<std::string> {
-            const auto f = file.getParentDirectory().getChildFile (lynx::utf8text::toJuce (include));
+            const auto f = file.getParentDirectory().getChildFile (juce::String::fromUTF8 (include.c_str()));
             if (! f.existsAsFile())
                 return std::nullopt;
             return f.loadFileAsString().toStdString();
         });
         auto program = dw::programFromSfz (parsed, folderPath, [] (const std::string& p) {
             const auto found = existingPathIgnoringCase (p);
-            return juce::File (lynx::utf8text::toJuce (found)).existsAsFile() ? found : std::string();
+            return juce::File (juce::String::fromUTF8 (found.c_str())).existsAsFile() ? found : std::string();
         });
         std::vector<std::string> f;
         std::vector<dw::Zone> zones;
         for (auto& z : program.zones)
         {
-            const auto data = engine.getSampleLibrary().load (lynx::utf8text::toJuce (z.path));
+            const auto data = engine.getSampleLibrary().load (juce::String::fromUTF8 (z.path.c_str()));
             if (data == nullptr || data->frames() == 0)
                 continue;
             juce::MemoryBlock bytes;
-            juce::File (lynx::utf8text::toJuce (z.path)).loadFileAsData (bytes);
+            juce::File (juce::String::fromUTF8 (z.path.c_str())).loadFileAsData (bytes);
             const std::vector<std::uint8_t> raw ((const std::uint8_t*) bytes.getData(), (const std::uint8_t*) bytes.getData() + bytes.getSize());
             const auto fresh = dw::newZone (z.path, z.name, (std::int64_t) data->frames(), data->isStereo() ? 2 : 1, (float) data->sampleRate,
                                             dw::isPcm16Wav (raw) ? 16 : 32, z.root, z.lowKey, z.highKey);
@@ -1866,7 +1865,7 @@ private:
             return nullptr;
         const auto& f = programFiles[(std::size_t) shown];
         const auto& path = (std::size_t) currentZone < f.size() ? f[(std::size_t) currentZone] : std::string();
-        return path.empty() ? nullptr : engine.getSampleLibrary().load (lynx::utf8text::toJuce (path));
+        return path.empty() ? nullptr : engine.getSampleLibrary().load (juce::String::fromUTF8 (path.c_str()));
     }
 
     void previewCurrent()

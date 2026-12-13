@@ -1,5 +1,4 @@
 #include "ui/SessionDialogs.h"
-#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <memory>
@@ -22,7 +21,7 @@ namespace
 // stems are rendered at one rate on every PC (their hashes do not depend on the audio device)
 constexpr double stemRate = 44100.0;
 
-juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 
 std::unique_ptr<juce::FileChooser>& chooser()
 {

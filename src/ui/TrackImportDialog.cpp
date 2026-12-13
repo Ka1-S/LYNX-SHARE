@@ -1,5 +1,4 @@
 #include "ui/TrackImportDialog.h"
-#include "engine/SafeText.h"
 
 #include "ui/DialogFrame.h"
 #include "ui/I18n.h"
@@ -32,7 +31,7 @@ juce::String summaryOf (const trackimport::SourceTrack& t)
     if (t.takeLane)
         parts.add (tr ("take lane"));
     if (! t.insert.empty())
-        parts.add (tr ("plays through {0}", { lynx::utf8text::toJuce (t.insert) }));
+        parts.add (tr ("plays through {0}", { juce::String::fromUTF8 (t.insert.c_str()) }));
     if (parts.isEmpty())
         parts.add (tr ("empty"));
     return parts.joinIntoString (juce::String::fromUTF8 (" \xc2\xb7 "));
@@ -90,7 +89,7 @@ public:
     {
         for (const auto& t : trackimport::listTracks (source))
         {
-            auto row = std::make_unique<Row> (juce::String (t.track + 1) + ". " + lynx::utf8text::toJuce (t.name), summaryOf (t), t.depth);
+            auto row = std::make_unique<Row> (juce::String (t.track + 1) + ". " + juce::String::fromUTF8 (t.name.c_str()), summaryOf (t), t.depth);
             row->box.setToggleState (std::find (picked.begin(), picked.end(), t.track) != picked.end(), juce::dontSendNotification);
             trackRows.push_back ({ t.track, row.get() });
             rows.push_back (std::move (row));
@@ -101,7 +100,7 @@ public:
             rows.push_back (std::make_unique<Row> (tr ("Channel Rack channels no clip plays:"), juce::String(), 0, true));
             for (const auto& c : loose)
             {
-                auto row = std::make_unique<Row> (lynx::utf8text::toJuce (c.name), tr ("channel"), 0);
+                auto row = std::make_unique<Row> (juce::String::fromUTF8 (c.name.c_str()), tr ("channel"), 0);
                 channelRows.push_back ({ c.channel, row.get() });
                 rows.push_back (std::move (row));
             }
@@ -255,7 +254,7 @@ juce::String trackImportReport (const trackimport::Result& r, const juce::String
                    { juce::String ((int) r.tracks.size()), juce::String ((int) r.channels.size()), juce::String ((int) r.inserts.size()),
                      juce::String (r.patterns), juce::String (r.automations), juce::String (r.clips + r.gridClips) }));
     for (const auto& n : r.notes)
-        lines.add (juce::String::fromUTF8 ("\xe2\x80\xa2 ") + lynx::utf8text::toJuce (n));
+        lines.add (juce::String::fromUTF8 ("\xe2\x80\xa2 ") + juce::String::fromUTF8 (n.c_str()));
     for (const auto& p : missingPlugins)
         lines.add (juce::String::fromUTF8 ("\xe2\x80\xa2 ") + tr ("Plugin not found here: {0}", { p }));
     return lines.joinIntoString ("\n");

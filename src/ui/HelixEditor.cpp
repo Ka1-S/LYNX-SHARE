@@ -1,7 +1,6 @@
 // The Helix editor (ui/HelixEditor.h): Live's Wavetable layout (round 190ja shots), drawn by LYNX code.
 
 #include "ui/HelixEditor.h"
-#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
@@ -29,7 +28,7 @@ namespace
 {
 namespace w = wt;
 
-juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
+juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 // an automatable parameter by its engine index (Live's 0 … 99, then Helix+'s after Live's state; round 190mi)
 const EngineParam& paramOf (int index)
 {

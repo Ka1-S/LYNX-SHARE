@@ -1,5 +1,4 @@
 #include "ui/RecentDownloads.h"
-#include "engine/SafeText.h"
 
 #include "core/FolderWatcher.h"
 #include "core/SampleFiles.h"
@@ -48,7 +47,7 @@ juce::File osDownloadsFolder()
     const auto dirs = configDir.getChildFile ("user-dirs.dirs");
     if (dirs.existsAsFile() && dirs.getSize() < 65536)
         if (const auto xdg = sampleanalysis::xdgDownloadDir (dirs.loadFileAsString().toStdString(), home.getFullPathName().toStdString()); ! xdg.empty())
-            return juce::File (lynx::utf8text::toJuce (xdg));
+            return juce::File (juce::String::fromUTF8 (xdg.c_str()));
     return home.getChildFile ("Downloads");
    #endif
 }
@@ -186,7 +185,7 @@ void Service::handleAsyncUpdate()
     if (! notices || arrived.empty() || ! shown().load())
         return;
     // one notice for the newest file that came (it replaces the previous one: the same id)
-    const juce::File file (lynx::utf8text::toJuce (arrived.back()));
+    const juce::File file (juce::String::fromUTF8 (arrived.back().c_str()));
     if (! announced.insert (arrived.back()).second)
         return;
     ui::Notice n;
