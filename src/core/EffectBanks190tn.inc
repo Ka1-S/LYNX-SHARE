@@ -187,11 +187,11 @@ Quieter -6 dB        | Balance = Centre; Volume = -6 dB
 Louder +3 dB         | Balance = Centre; Volume = 3 dB
 
 [Fruity Blood Overdrive]
-Light crunch         | Pre band = 30 %; Color = 50 %; Pre amp = 25 %; x100 = Off; Post filter = 30 %; Post gain = 80 %
-Warm drive           | Pre band = 50 %; Color = 35 %; Pre amp = 45 %; x100 = Off; Post filter = 50 %; Post gain = 70 %
-Bright edge          | Pre band = 60 %; Color = 75 %; Pre amp = 40 %; x100 = Off; Post filter = 20 %; Post gain = 70 %
-Heavy fuzz           | Pre band = 50 %; Color = 50 %; Pre amp = 60 %; x100 = On; Post filter = 60 %; Post gain = 35 %
-Bass grit            | Pre band = 20 %; Color = 25 %; Pre amp = 35 %; x100 = Off; Post filter = 60 %; Post gain = 75 %
+Light crunch         | Pre band = 0.3000; Color = 0.5000; Pre amp = 0.2500; x100 = Off; Post filter = 0.3000; Post gain = -0.2000
+Warm drive           | Pre band = 0.5000; Color = 0.3500; Pre amp = 0.4500; x100 = Off; Post filter = 0.5000; Post gain = -0.3000
+Bright edge          | Pre band = 0.6000; Color = 0.7500; Pre amp = 0.4000; x100 = Off; Post filter = 0.2000; Post gain = -0.3000
+Heavy fuzz           | Pre band = 0.5000; Color = 0.5000; Pre amp = 0.6000; x100 = On; Post filter = 0.6000; Post gain = -0.6500
+Bass grit            | Pre band = 0.2000; Color = 0.2500; Pre amp = 0.3500; x100 = Off; Post filter = 0.6000; Post gain = -0.2500
 
 [Fruity Fast Dist]
 Soft warmth          | Pre amp = 0 dB; Threshold = 8; Type = A; Mix = 50 %; Post gain = -2 dB
