@@ -460,10 +460,12 @@ TEST (als190cf_filter_saturation_eq_chorus_pan_redux)
     // 5 Sinoid Fold, 6 Digital Clip, 7 Waveshaper → the Ember curve and drive offset that fit Live's curve best
     // round 190y3: Soft Sine, Medium Curve, Sinoid Fold and Digital Clip run Live's own curve (Ember's hidden liveCurve,
     // no note, no offset)
+    // round 190ym: Waveshaper at its default Ws values runs Live's own curve too (liveCurve 5); other Ws values keep the
+    // tape fit ("Waveshaper as Ember's tape", tests/Engine190ymTests.inc)
     const char* const curveNotes[8] { "Analog Clip as Ember's transistor", nullptr, "Bass Shaper as Ember's tape", nullptr,
-                                      "Hard Curve as Ember's tape", nullptr, nullptr, "Waveshaper as Ember's tape" };
-    const double offsets[8] { 0.5, 0.0, -1.5, 0.0, 17.0, 0.0, 0.0, 2.0 };
-    const int liveCurves[8] { 0, 1, 0, 3, 0, 2, 4, 0 };
+                                      "Hard Curve as Ember's tape", nullptr, nullptr, nullptr };
+    const double offsets[8] { 0.5, 0.0, -1.5, 0.0, 17.0, 0.0, 0.0, 0.0 };
+    const int liveCurves[8] { 0, 1, 0, 3, 0, 2, 4, 5 };
     for (int type = 0; type < 8; ++type)
     {
         const auto t = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", 12.0) + par ("Type", type) + par ("PostDrive", 0.0) + par ("DryWet", 1.0) + "</Saturator>");

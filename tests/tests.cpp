@@ -8535,6 +8535,34 @@ TEST (pitch_correction_bypass_is_a_pure_delay)
     CHECK (worst < 1e-5f);
 }
 
+TEST (pitch_correction_fl_render_preroll_and_no_pdc)
+{
+    // Round 190ym (EffectSlot::engineRev 10): FL's Pitcher reports no latency, and FL's render runs it on 256 samples
+    // of silence before the song; a slot below revision 10 keeps 9 samples of latency and no pre-roll
+    std::vector<float> in (48000);
+    for (std::size_t i = 0; i < in.size(); ++i)
+        in[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 452.0 * (double) i / 48000.0);
+    auto slot = lynx::makeEffectSlot (lynx::EffectKind::pitchCorrect); // chromatic, instant, A 440
+    CHECK (slot.engineRev >= 10);
+    auto now = lynx::makeEffect (slot);
+    auto old = slot;
+    old.engineRev = 9;
+    auto ref = lynx::makeEffect (old);
+    now->prepare (48000.0);
+    ref->prepare (48000.0);
+    std::vector<float> zl (256, 0.0f), zr (256, 0.0f);
+    ref->process (zl.data(), zr.data(), 256, old.params, 120.0); // the pre-roll by hand
+    auto l = in, r = in, l2 = in, r2 = in;
+    for (std::size_t i = 0; i < l.size(); i += 480)
+    {
+        now->process (l.data() + i, r.data() + i, 480, slot.params, 120.0);
+        ref->process (l2.data() + i, r2.data() + i, 480, old.params, 120.0);
+    }
+    CHECK (l == l2 && r == r2);
+    CHECK (now->latencySamples() == 0);
+    CHECK (ref->latencySamples() == 9);
+}
+
 TEST (pitch_correction_formant_path)
 {
     // Formant on: PSOLA keeps the correction (output pitch = grain spacing) while Gender resamples the grains:
@@ -10808,8 +10836,11 @@ TEST (harmless_rack)
         rms[4 + 4 * (7 + 13 * 3 + 12)] = 1; // RMS detector on the master (decoded in REA_rodada40)
         CHECK (lynx::hlfx::makeMaximusPreset (rms) != nullptr);
         auto masterMid = st;
-        masterMid[0x1fc] = 1; // "Master Mid mode": not decoded
+        masterMid[0x1fc] = 1; // "Master Mid mode": only where asked for (round 190ym: the Maximus effect, from revision 10)
         CHECK (lynx::hlfx::makeMaximusPreset (masterMid) == nullptr);
+        const auto mid = lynx::hlfx::makeMaximusPreset (masterMid, lynx::hlfx::MaximusBuild::shared, false, true);
+        CHECK (mid != nullptr && lynx::hlfx::maximusMidMode (*mid));
+        CHECK (lynx::hlfx::makeMaximusPreset (masterMid, lynx::hlfx::MaximusBuild::soundgoodizer, false, true) == nullptr);
     }
 }
 
@@ -14458,7 +14489,10 @@ TEST (fruity_phaser_engine)
     if (slot)
     {
         CHECK (lynx::phaserfx::fromParams (slot->params.data()) == ouch);
-        auto fx = lynx::makeEffect (*slot);
+        // the DLL goldens have no pre-roll: a slot below revision 10 (round 190ym) starts its LFO at phase 0
+        auto old = *slot;
+        old.engineRev = 9;
+        auto fx = lynx::makeEffect (old);
         fx->prepare (48000.0);
         std::vector<float> l (4096), r (4096);
         for (int n = 0; n < 4096; ++n)
@@ -14466,8 +14500,32 @@ TEST (fruity_phaser_engine)
             l[(std::size_t) n] = in[2 * (std::size_t) n];
             r[(std::size_t) n] = in[2 * (std::size_t) n + 1];
         }
-        fx->process (l.data(), r.data(), 4096, slot->params, 120.0);
+        fx->process (l.data(), r.data(), 4096, old.params, 120.0);
         CHECK (close (l[1000], -0.788047731f) && close (r[4095], -0.0348635167f));
+        // revision 10: FL's render pre-roll, one 256-sample block of silence after the flush, before the first sample
+        CHECK (slot->engineRev >= 10);
+        auto now = lynx::makeEffect (*slot);
+        now->prepare (48000.0);
+        std::vector<float> l2 (4096), r2 (4096), ref (2 * 4096 + 512, 0.0f);
+        for (int n = 0; n < 4096; ++n)
+        {
+            l2[(std::size_t) n] = in[2 * (std::size_t) n];
+            r2[(std::size_t) n] = in[2 * (std::size_t) n + 1];
+        }
+        now->process (l2.data(), r2.data(), 4096, slot->params, 120.0);
+        lynx::phaserfx::Engine e;
+        e.setRate (48000);
+        e.load (ouch);
+        e.reset();
+        e.render (ref.data(), ref.data(), 256);
+        std::copy (in.begin(), in.begin() + 2 * 4096, ref.begin());
+        for (int o = 0; o < 4096; o += 512)
+            e.render (ref.data() + 2 * o, ref.data() + 2 * o, 512);
+        bool same = true;
+        for (int n = 0; n < 4096; ++n)
+            same = same && l2[(std::size_t) n] == ref[2 * (std::size_t) n] && r2[(std::size_t) n] == ref[2 * (std::size_t) n + 1];
+        CHECK (same);
+        CHECK (! close (l2[1000], -0.788047731f) || ! close (r2[4095], -0.0348635167f)); // the LFO did move
     }
     auto v2 = bytes;
     v2[0] = 2; // FL reads only versions below 2
@@ -18344,3 +18402,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190ygTests.inc" // round 190yg (0.1.35 engine parity part 6, instruments): SimSynth revision 14, Patcher passes the song on
 #include "Rollup190yjTests.inc" // rollup 190yj (0.1.35 integration): revisions 14 (190yg) and 15 (190wp's Sytrus FLAT, moved) apart
 #include "Formatsci190yhTests.inc" // round 190yh (0.1.35 B11 formats leftovers + B9 release process): FLM automation, DAWproject sends, MIDI export notes
+#include "Engine190ymTests.inc" // round 190ym (0.1.35 engine parity part 7, effects): Drum Buss ceiling, Waveshaper, Utility beyond 24 dB, effect revision 10

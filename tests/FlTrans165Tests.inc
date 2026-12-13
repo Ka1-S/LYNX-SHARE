@@ -60,9 +60,12 @@ void render (const std::array<int, lynx::transmitter::count>& raw, std::vector<f
 {
     auto fx = lynx::makeEffect (lynx::EffectKind::transmitter);
     fx->prepare (44100.0);
+    // the goldens were taken from FL's engine fed the values of LYNX's law before round 190ym (every knob over 0…10000):
+    // the effect without a slot revision plays that law (legacyEngineValue), so the knobs go in as raw / 10000
     lynx::EffectParams p {};
     for (int k = 0; k < lynx::transmitter::count; ++k)
-        p[(std::size_t) k] = lynx::transmitter::paramFromRaw (k, raw[(std::size_t) k]);
+        p[(std::size_t) k] = k < lynx::transmitter::lookahead ? (float) std::clamp (raw[(std::size_t) k], 0, 10000) / 10000.0f
+                                                              : lynx::transmitter::paramFromRaw (k, raw[(std::size_t) k]);
     input (l, r);
     for (int s = 0; s < 44100; s += 512)
         fx->process (l.data() + s, r.data() + s, std::min (512, 44100 - s), p, 120.0);
@@ -84,9 +87,13 @@ TEST (fltrans165_controls_and_state)
     CHECK (controlRange (sensitivity).hi == 10000 && controlRange (mode).hi == 2 && controlRange (sustainEffect).hi == 5
            && controlRange (lookahead).hi == 1);
     CHECK (engineValue (hold, 10000) == 250.0f && engineValue (release, 0) == 1.0f);
-    CHECK (engineValue (transientLevel, 0) == -120.0f && engineValue (sustainLevel, 10000) == 12.0f);
+    CHECK (engineValue (transientLevel, 0) == -120.0f && engineValue (sustainLevel, 12800) == 12.0f);
+    // round 190ym: the levels over 0…12800 (FL's Default preset's 8743 = 0 dB), the synced times over 1…768 ticks
+    CHECK (controlRange (transientLevel).hi == 12800 && controlRange (tDelaySynced).lo == 1 && controlRange (sDelaySynced).hi == 768);
+    CHECK (std::abs (engineValue (transientLevel, 8743)) < 0.01f && std::abs (engineValue (tDelaySynced, 144) - 2.9831f) < 1e-3f);
+    CHECK (legacyEngineValue (sustainLevel, 1.0f) == 12.0f && legacyEngineValue (sDelaySynced, 0.5f) == 8.0f);
     CHECK (std::abs (engineValue (tDiffDelay, 0) - 0.1f) < 1e-6f && std::abs (engineValue (sDiffDelay, 10000) - 10.0f) < 1e-5f);
-    CHECK (std::abs (engineValue (tDelayTime, 10000) - 2.0f) < 1e-6f && engineValue (sDelaySynced, 5000) == 8.0f);
+    CHECK (std::abs (engineValue (tDelayTime, 10000) - 2.0f) < 1e-6f && engineValue (sDelaySynced, 768) == 16.0f);
     CHECK (std::abs (engineValue (tDiffFeedback, 10000) - 0.99f) < 1e-6f);
     for (int k = 0; k < count; ++k)
         for (const int raw : { controlRange (k).lo, (controlRange (k).lo + controlRange (k).hi) / 2, controlRange (k).hi })

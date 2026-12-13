@@ -76,6 +76,9 @@ struct Settings
     double outputDb = 0.0;
     bool measuredPunish = true;                 // round 165: Punish's measured law (false = round 136's +9.75 dB)
     bool hotCoupling = true;                    // round 190ar: the high-drive tables with the coupling (false = round trial187b's)
+    // round 190ym (190yf's D4, EffectSlot::engineRev 10): the curve's two power laws in float with LYNX's own log2 /
+    // exp2 (curveFast) instead of four libm pow calls in double per oversampled sample; false = the old law, bit for bit
+    bool fastCurve = false;
     bool operator== (const Settings&) const = default;
 };
 
@@ -174,6 +177,7 @@ private:
     void design();
     void block (float* left, float* right, int n) noexcept;
     float curve (float v, double& env, double& servo) const noexcept;
+    float curveFast (float v, double& env, double& servo) const noexcept;
 
     double sr = 48000.0;
     Settings s;

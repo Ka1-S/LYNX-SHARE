@@ -2350,6 +2350,7 @@ struct Module::Impl
     ModuleState st;
     double fs = 44100.0;
     double stateRate = 0.0; // the host rate when the state is loaded (0: the same as fs)
+    bool freshChorus = false; // round 190ym: see Module::setFreshChorus
     double loadRate() const noexcept { return stateRate > 0.0 ? stateRate : fs; }
     Distortion dist;
     Filter filt;
@@ -2398,6 +2399,8 @@ struct Module::Impl
         chorus->setTempo (120.0); // the chorus never syncs to the tempo
         for (int i = 0; i < 26; ++i)
             chorus->setParameter (i, init[i]);
+        if (freshChorus) // a new processor: its rate set-up (at 44.1 kHz) runs before the module's knobs reach it
+            chorus->setSampleRate (44100.0);
         const auto mode = std::clamp (st.chorusMode, 0, 2);
         static constexpr float type1[3] = { 0.330000013f, 0.0f, 0.660000026f }, spread5[3] = { 0.839999974f, 0.5f, 0.5f };
         chorus->setParameter (1, type1[mode]);
@@ -2411,8 +2414,10 @@ struct Module::Impl
         chorus->setParameter (12, (float) ((double) p[47] / 6000.0));
         chorus->setParameter (24, (float) (((double) p[48] + 3000.0) / 6000.0));
         // the module's rate set-up after the state: the engine behaves as if its rate set-up ran twice, first at the
-        // creation rate (as with Fruity Delay 3 itself, REA_rodada52 §2)
-        chorus->setSampleRate (44100.0);
+        // creation rate (as with Fruity Delay 3 itself, REA_rodada52 §2). A fresh chorus had its first one above: the
+        // knobs' new time then crossfades from the initial one (0.1 s) from the first sample, as in FL's renders
+        if (! freshChorus)
+            chorus->setSampleRate (44100.0);
         chorus->setSampleRate (fs);
     }
     void setupCab()
@@ -2528,6 +2533,7 @@ void Module::process (float* left, float* right, int n) noexcept
         left[i] = lr[(std::size_t) (2 * i)], right[i] = lr[(std::size_t) (2 * i + 1)];
 }
 void Module::processInterleaved (float* lr, int n) noexcept { impl->process (lr, n); }
+void Module::setFreshChorus (bool fresh) noexcept { impl->freshChorus = fresh; }
 void Module::setGains (int in, int mix, int out) noexcept
 {
     impl->st.p[36] = in, impl->st.p[37] = mix, impl->st.p[38] = out;
@@ -2542,6 +2548,7 @@ struct Engine::Impl
     int maxBlock = 512;
     std::vector<std::unique_ptr<Module>> mods;
     std::vector<float> lr;
+    bool flStartUp = false; // round 190ym: see Engine::setFlStartUp
 };
 Engine::Engine() : impl (std::make_unique<Impl>()) {}
 Engine::~Engine() = default;
@@ -2559,11 +2566,14 @@ void Engine::set (const State& s)
     {
         auto m = std::make_unique<Module>();
         m->prepare (impl->fs, impl->maxBlock, impl->stateRate);
+        // FL's default plug-in holds a chorus in its third slot: a chorus anywhere else is a new processor
+        m->setFreshChorus (impl->flStartUp && ms.type == (int) ModuleType::chorus && impl->mods.size() != 2);
         m->set (ms);
         impl->mods.push_back (std::move (m));
     }
 }
 void Engine::reset() { set (impl->st); }
+void Engine::setFlStartUp (bool on) noexcept { impl->flStartUp = on; }
 void Engine::setControls (const float* p) noexcept
 {
     auto raw = [] (float v) { return (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * 10000.0); };
@@ -2717,10 +2727,13 @@ public:
         if (valid)
         {
             engine.prepare (sampleRate, 512);
+            engine.setFlStartUp (rev >= 10);
             engine.set (state);
             haveParams = false;
+            warmUp = rev >= 10;
         }
     }
+    void setEngineRev (int r) noexcept override { rev = r; } // (round 190ym: 10 = the start-up pre-roll)
     void reset() noexcept override
     {
         if (valid)
@@ -2736,13 +2749,28 @@ public:
             haveParams = true;
             engine.setControls (p.data());
         }
+        if (warmUp)
+        {
+            // round 190ym (rea-luxe-distructor/NOTES.md): FL's mixer runs a plug-in for a few blocks of silence before a
+            // render starts (1024…2304 samples, most often 1536 / 1792 / 2048); the chorus module's LFO and the modules'
+            // glides run through it. FL's /R renders null against this engine (−62…−87 dB steady) once it has run the
+            // same silence; LYNX takes 1536 (3 blocks of 512), as Transmitter does
+            warmUp = false;
+            std::array<float, 512> zl {}, zr {};
+            for (int done = 0; done < 1536; done += 512)
+            {
+                zl.fill (0.0f), zr.fill (0.0f);
+                engine.process (zl.data(), zr.data(), 512);
+            }
+        }
         for (int i = 0; i < n; i += 512) // FL's blocks of at most 512 frames
             engine.process (left + i, right + i, std::min (512, n - i));
     }
 
 private:
     State state;
-    bool valid = false, haveParams = false;
+    bool valid = false, haveParams = false, warmUp = false;
+    int rev = 0;
     double rate = 44100.0;
     std::array<float, effectParams> last {};
     Engine engine;
