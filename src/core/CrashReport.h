@@ -77,6 +77,7 @@ struct ReportInput
     bool test = false;        // a test report (the server keeps it apart)
     std::string created;      // ISO 8601 time
     std::string version, build, commit, language;
+    std::string startMode;    // round 190yi (S9): how that session started (normal / asked / safe / clean; "" = unknown)
     std::string os, osVersion, cpu;
     int cpuCores = 0, memoryMb = 0;
     std::vector<Gpu> gpus;

@@ -80,7 +80,9 @@ inline const char* choiceText (Choice c) noexcept
         case Choice::mobile: return TR_NOOP ("A mobile or simple app. Simple layout: tracks, loops, a drum machine and quick recording.");
         case Choice::fl: return TR_NOOP ("Pattern layout: Channel Rack, Piano roll, Playlist and Mixer, with FL's shortcuts. Your .flp projects open.");
         case Choice::live: return TR_NOOP ("Clip-launch layout: a clip grid with scenes beside the arrangement. Your .als sets open.");
-        case Choice::timeline: return TR_NOOP ("Simple layout with the Mixer at hand: one track per instrument on a timeline.");
+        // (round 190yi, notes A15a / 190wg UX-H2-02, decided 12-05: "Simple" told a pro it was the reduced layout; the card
+        // promises the timeline, the layout it opens is still Simple)
+        case Choice::timeline: return TR_NOOP ("Timeline layout with the Mixer at hand: one track per instrument.");
         case Choice::newcomer: return TR_NOOP ("Simple layout and a short first-song tour (about five minutes).");
         default: return "";
     }

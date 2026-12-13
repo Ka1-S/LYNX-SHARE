@@ -18060,6 +18060,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "ApexMeter190gpTests.inc"
 #include "Toolchain190gtTests.inc"
 #include "RenderAhead190gqTests.inc"
+#include "Swing190yiTests.inc" // round 190yi (notes B43, #479): swing on an off-beat sixteenth, both modes, render-ahead
 #include "Morphine399_190vdTests.inc" // round 190vd (issue #399): Morphine chords (FL mono presets), notes deleted while they play
 #include "Diptych190vkTests.inc" // round 190vk (issue #398): Diptych, the dimension chorus (core/Diptych.h)
 #include "Ui034_190vmTests.inc" // round 190vm: #399, a native's preset changed while its notes sound

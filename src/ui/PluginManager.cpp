@@ -476,6 +476,9 @@ private:
             return tr ("Hidden: left out of the plugin lists (picker, menus, Quick-add palette). Projects still load it; click to switch.");
         if (column == statusColumn && r->status == prefs::PluginStatus::failed)
             return tr ("The scan couldn't load this file (it crashed, hung or isn't a plugin). Right-click > Try again.");
+        // round 190yi (notes B33, 190wt error-text item 10): the missing file's cell says what to do next too
+        if (column == statusColumn && r->status == prefs::PluginStatus::missingFile)
+            return tr ("This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row.");
         return u8 (r->file);
     }
 

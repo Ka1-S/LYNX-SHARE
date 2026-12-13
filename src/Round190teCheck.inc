@@ -167,6 +167,17 @@
                 window.setContentNonOwned (&ui, true);
                 window.setVisible (true);
                 ui.workspaceForTest().activate (Panel::channelRack);
+                // (round 190yi, notes B21: under a window manager the window is mapped and given the keys a moment later by the
+                // WM; on xd's openbox-at-200 % CI leg the click came first and found no focused window, so this waits on the
+                // clock, up to 3 s, until the window has the keys; a bare X server or Windows gives them at once)
+                window.toFront (true);
+                for (const auto until = juce::Time::getMillisecondCounter() + 3000u; juce::Time::getMillisecondCounter() < until;)
+                {
+                    settle();
+                    if (auto* p = window.getPeer(); p != nullptr && p->isFocused())
+                        break;
+                    juce::Thread::sleep (10);
+                }
                 ui.grabKeyboardFocus(); // (as the app's main window gives it at start)
                 for (int k = 0; k < 20; ++k)
                     settle();

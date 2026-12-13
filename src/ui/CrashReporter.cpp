@@ -222,6 +222,7 @@ cr::ReportInput makeInput (const Session& session, const juce::String& kind, juc
    #endif
     in.commit = LYNX_GIT_COMMIT;
     in.language = utf8 (i18n::current());
+    in.startMode = utf8 (session.info["startMode"]); // (round 190yi, S9; empty for an older LYNX's session)
     in.os = utf8 (juce::SystemStats::getOperatingSystemName());
     in.osVersion = utf8 (osVersion());
     in.cpu = utf8 (juce::SystemStats::getCpuModel().trim());

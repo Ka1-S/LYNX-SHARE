@@ -119,3 +119,30 @@ TEST (startup190vu_safe_start_is_honoured_at_start)
     CHECK (component.find ("startupOutcome = \"last project gone\";") != std::string::npos);
     CHECK (component.find ("startupOutcome = unreadable ? \"template unreadable\" : \"template missing\";") != std::string::npos);
 }
+
+// Round 190yi (notes C19 / 190we S9): the start mode of a session goes with its crash / freeze report ("app".startMode),
+// so a count of #433-like starts exists; an older LYNX's report has none (the server takes both)
+TEST (startup190yi_start_mode_in_reports)
+{
+    using namespace lynx::startupguard;
+    CHECK (std::string (startModeName (Why::none)) == "normal");
+    CHECK (std::string (startModeName (Why::asked)) == "asked");
+    CHECK (std::string (startModeName (Why::unfinishedStart)) == "safe");
+    CHECK (std::string (startModeName (Why::unfinishedSafe)) == "clean");
+    lynx::crashreport::ReportInput in;
+    in.id = "0f8b6a52-1c2d-4e3f-9a0b-1234567890ab";
+    in.kind = "crash";
+    in.version = "0.1.35";
+    const auto without = lynx::crashreport::buildJson (in, {});
+    CHECK (without.find ("startMode") == std::string::npos);
+    in.startMode = startModeName (Why::unfinishedStart);
+    const auto with = lynx::crashreport::buildJson (in, {});
+    CHECK (with.find ("\"language\": \"\", \"startMode\": \"safe\"},") != std::string::npos);
+    // written once the session has begun (after the safe-start decision), read back by the reporter
+    const auto main = startup190vu::sourceText ("Main.cpp");
+    const auto at = main.find ("setSessionInfo (\"startMode\", lynx::startupguard::startModeName (safeStartWhy));");
+    CHECK (at != std::string::npos && at > main.find ("beginSafeStartIfNeeded (args.contains (\"--safe-mode\"));"));
+    CHECK (startup190vu::sourceText ("ui/CrashReporter.cpp").find ("in.startMode = utf8 (session.info[\"startMode\"]);") != std::string::npos);
+    const auto server = startup190vu::sourceText ("../website/api/crash.php");
+    CHECK (server.find ("['normal', 'asked', 'safe', 'clean']") != std::string::npos);
+}

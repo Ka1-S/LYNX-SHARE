@@ -559,7 +559,8 @@ std::string build (const ReportInput& in, const Anonymiser& an, const Budget& b,
     j += std::string ("  \"test\": ") + (in.test ? "true" : "false") + ",\n";
     j += "  \"created\": " + raw (in.created) + ",\n";
     j += "  \"app\": {\"version\": " + raw (in.version) + ", \"build\": " + raw (in.build) + ", \"commit\": " + raw (in.commit)
-       + ", \"language\": " + raw (in.language) + "},\n";
+       + ", \"language\": " + raw (in.language)
+       + (in.startMode.empty() ? std::string() : ", \"startMode\": " + raw (truncateUtf8 (in.startMode, 16))) + "},\n";
 
     j += "  \"system\": {\"os\": " + str (in.os) + ", \"osVersion\": " + str (in.osVersion) + ", \"cpu\": " + str (in.cpu)
        + ", \"cores\": " + std::to_string (in.cpuCores) + ", \"memoryMb\": " + std::to_string (in.memoryMb) + ",\n    \"gpus\": [";
