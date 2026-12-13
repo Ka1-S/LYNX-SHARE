@@ -1,0 +1,98 @@
+# Fuzzing of LYNX's file readers per release (round 190yh, audit L-fuzz): the libFuzzer harnesses of round 190yb
+# (tests/fuzz, scripts/fuzz-readers.sh) built with Clang + AddressSanitizer + UBSan, then scripts/fuzz-release.sh: every
+# reader replays the committed seeds (tests/fuzz/seeds, small files LYNX itself wrote) and is fuzzed for `minutes`.
+# A crash or a sanitizer report fails the run; the findings and the grown corpora are kept as artifacts (14 days).
+#
+# When: on a release tag, once a week, by hand (Actions › Fuzz › Run workflow), and on a push to a wip/ branch that
+# changes the harnesses or this file. The big corpora a fuzz round grows stay on the machine that grew them; the release
+# checklist's local run replays them (scripts/fuzz-release.sh --corpora <folder>).
+name: Fuzz
+
+on:
+  push:
+    tags: ['v*']
+    branches: ['wip/**']
+    paths: ['tests/fuzz/**', 'scripts/fuzz-*.sh', '.github/workflows/fuzz.yml']
+  schedule:
+    - cron: '17 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Fuzzing minutes per reader (13 readers)'
+        default: '10'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUCE_VERSION: 8.0.4
+  JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
+
+jobs:
+  fuzz:
+    name: Readers (ASan + UBSan + libFuzzer)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build dependencies
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sudo apt-get update -q && sudo apt-get install -y -q clang-18 libclang-rt-18-dev ninja-build pkg-config libasound2-dev libjack-jackd2-dev \
+              libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev libfreetype-dev libfontconfig1-dev libgl-dev && break
+            [ $i = 6 ] && exit 1; sleep 30
+          done
+
+      - name: JUCE (checksum verified)
+        run: |
+          curl -fsSL -o juce.tar.gz "https://github.com/juce-framework/JUCE/archive/refs/tags/$JUCE_VERSION.tar.gz"
+          echo "$JUCE_SHA256  juce.tar.gz" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/juce" && tar xzf juce.tar.gz -C "$RUNNER_TEMP/juce" --strip-components 1 && rm juce.tar.gz
+
+      - name: Build the harnesses
+        env:
+          CC: clang-18
+          CXX: clang++-18
+          JUCE: ${{ runner.temp }}/juce
+          JOBS: '4'
+        run: scripts/fuzz-readers.sh build
+
+      # a release tag and the weekly run fuzz 10 minutes per reader (about 2.5 hours); a wip push only replays the
+      # seeds and fuzzes 1 minute each, to check the harnesses and this workflow
+      - name: Replay the seeds and fuzz every reader
+        env:
+          MINUTES: ${{ github.event.inputs.minutes || (startsWith(github.ref, 'refs/heads/wip/') && '1' || '10') }}
+        run: scripts/fuzz-release.sh --no-build --minutes "$MINUTES" --out fuzz-out
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '### Fuzzing of the file readers'; echo '```'; cat fuzz-out/summary.txt 2>/dev/null || echo 'no summary'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the findings and the grown corpora
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-findings
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            fuzz-out/summary.txt
+            fuzz-out/*/crashes/
+            fuzz-out/*/replay-crashes/
+            fuzz-out/*/fuzz.log
+            fuzz-out/*/replay.log
+
+      - name: Keep the grown corpora
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-corpora
+          retention-days: 14
+          if-no-files-found: ignore
+          path: fuzz-out/*/corpus/

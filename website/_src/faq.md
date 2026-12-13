@@ -94,3 +94,9 @@ Yes. The LYNX plugin pack has 39 of LYNX SHARE's own effects and instruments, fr
 ## Can several people work on one project?
 
 Yes. `File › Online session` sends a project to a friend as one file with its samples, or starts a live session for up to four people who edit the same project at once, end-to-end encrypted. The host decides what each guest may change, and can share plugins with guests who do not have them. See [Online sessions](/wiki/online-sessions/) and the [tutorial](/learn/online-session/).
+
+## Why does Windows Firewall ask to let LYNX SHARE use the network?
+
+Most often a third-party plugin asks, not LYNX SHARE. Some plugins start a small network service of their own for their license or account; this was seen with PACE / iLok-protected plugins and with sonible's. The plugin runs inside LYNX SHARE, or inside the LYNX SHARE process that scans it, so Windows names LYNX SHARE.
+
+Choosing `Cancel` does not affect LYNX SHARE, but the plugin's own online features may then not work. LYNX SHARE's own remote-control port listens on this computer only (127.0.0.1). Ableton Link is the one feature of LYNX SHARE's own that uses your local network: when you switch it on, allow private networks so it finds other Link apps.
