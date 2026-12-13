@@ -514,6 +514,11 @@
                 std::vector<float> played;
                 playSong (played);
                 auto exported = exportSong();
+                // (round 190yk: to the clip's end — from engine revision 16 a clip's sharp end fades its last frame out over
+                // 10 ms, as FL's does; the export keeps that tail, while playback wraps to the clip's start under it)
+                if (const auto first = firstSound (exported); first >= 0)
+                    exported.resize (std::min (exported.size(), (std::size_t) first
+                                                                    + (std::size_t) std::floor ((double) edited->frames() * setup.deviceRate / setup.fileRate)));
                 juce::String detail;
                 check (name + ": the Playlist plays the sent clip as the export renders it", compare (played, exported, detail), detail);
                 const auto a = firstSound (exported);
