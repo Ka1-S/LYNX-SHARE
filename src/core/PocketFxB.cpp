@@ -9,7 +9,6 @@
 
 #include "core/PocketGrid.h"
 #include "core/PocketTape.h"
-#include "core/FxSleep.h"
 
 // Pocket Wow & Flutter, Phaser, Flanger and Tremolo: FL Studio Mobile's modules 43, 14, 13 and 46, rebuilt from
 // REA_rodada182c.md "F5 effects, round 189h" (clean-room: FLM's laws restated in our own words, no Image-Line code).
@@ -317,12 +316,9 @@ private:
 // right side's LFO ahead in phase.
 class Phaser final : public Effect
 {
-    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
-
 public:
     void prepare (double sampleRate) noexcept override
     {
-        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         lo = (float) (50.0 / fs);
         hi = std::min ((float) (16000.0 / fs), 0.499f);
@@ -330,7 +326,6 @@ public:
     }
     void reset() noexcept override
     {
-        restGuard.reset(); // round 190yf
         for (auto& c : ch)
             c = {};
         grid.reset();
@@ -339,9 +334,6 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         beats = beats13[index13 (p[0])];
         depth = 0.25f * p[1] * p[1] * p[1];
         fb = 0.95f * p[2];

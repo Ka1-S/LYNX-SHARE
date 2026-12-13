@@ -17,7 +17,6 @@
 #include "core/MinPhaseBand.h"
 #include "core/MixSuite.h"
 #include "core/ParametricEqLinear.h"
-#include "core/FxSleep.h"
 
 // REA_rodada108. Published material the designs rest on:
 //  - feed-forward compressor with a log-domain level detector (branching attack / release), soft-knee gain computer:
@@ -5297,8 +5296,6 @@ namespace
 {
 class Gate final : public Effect
 {
-    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190yf: core/FxSleep.h (clean only when new)
-
 public:
     explicit Gate (const EffectParams* initial)
     {
@@ -5312,7 +5309,6 @@ public:
 
     void prepare (double rate) noexcept override
     {
-        restGuard.prepare (rate); // round 190yf
         sr = rate;
         laOn = -1;
         osFactor = 0;
@@ -5322,7 +5318,6 @@ public:
 
     void reset() noexcept override
     {
-        restGuard.reset(); // round 190yf
         delay.reset();
         gainDelay.reset();
         hp.reset();
@@ -5353,16 +5348,12 @@ public:
     float controlOutput (int k) const noexcept override { return meters.read (k); }
     void setSidechain (const float* l, const float* r) noexcept override
     {
-        restGuard.side (0, l, r); // round 190yf
         scL = l;
         scR = r;
     }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         if (n > maxBlock) // the oversampled path works on blocks of at most maxBlock samples
         {
             const auto* sl = scL;

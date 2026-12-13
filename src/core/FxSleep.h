@@ -26,6 +26,10 @@
 #include <cstdlib>
 #include <cstring>
 
+#if defined(__SSE2__) || defined(_M_X64)
+ #include <emmintrin.h>
+#endif
+
 namespace lynx::fxsleep
 {
 inline std::atomic<int>& enabledFlag() noexcept
@@ -53,13 +57,24 @@ inline const EffectParams& noParams() noexcept
     return none;
 }
 
-// Every bit of both channels zero (+0.0f). Stops at the first 16-sample chunk with another bit.
+// Every bit of both channels zero (+0.0f). Stops at the first 32-sample chunk with another bit. SSE2 where there is
+// one (x86-64 always), 64-bit words elsewhere.
 inline bool zeros (const float* l, const float* r, int n) noexcept
 {
     int i = 0;
-    for (; i + 16 <= n; i += 16)
+#if defined(__SSE2__) || defined(_M_X64)
+    for (; i + 32 <= n; i += 32)
     {
-        std::uint32_t a[16], b[16], any = 0;
+        __m128i a = _mm_setzero_si128();
+        for (int k = 0; k < 32; k += 4)
+            a = _mm_or_si128 (a, _mm_or_si128 (_mm_castps_si128 (_mm_loadu_ps (l + i + k)), _mm_castps_si128 (_mm_loadu_ps (r + i + k))));
+        if (_mm_movemask_epi8 (_mm_cmpeq_epi8 (a, _mm_setzero_si128())) != 0xffff)
+            return false;
+    }
+#else
+    for (; i + 32 <= n; i += 32)
+    {
+        std::uint64_t a[16], b[16], any = 0;
         std::memcpy (a, l + i, sizeof (a));
         std::memcpy (b, r + i, sizeof (b));
         for (int k = 0; k < 16; ++k)
@@ -67,6 +82,7 @@ inline bool zeros (const float* l, const float* r, int n) noexcept
         if (any != 0)
             return false;
     }
+#endif
     for (; i < n; ++i)
     {
         std::uint32_t a, b;
@@ -146,8 +162,73 @@ public:
         }
     }
 
+    // one process() call (through Pass): whether this block may be skipped. Out of line past the first test, so an effect
+    // that has heard sound pays one load and one branch, and its own loop keeps its registers.
+    bool begin (float* l, float* r, int n, const EffectParams& p, double tempo) noexcept
+    {
+        pending = clean;
+        return clean && beginClean (l, r, n, p, tempo);
+    }
+    void end() noexcept
+    {
+        if (pending)
+            endClean();
+    }
+
 private:
-    friend class Pass;
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    bool beginClean (float* l, float* r, int n, const EffectParams& p, double tempo) noexcept
+    {
+        blockL = l, blockR = r, blockN = n, blockP = &p, blockBpm = tempo;
+        silentIn = zeros (l, r, n);
+        for (int k = 0; k < 2 && silentIn; ++k)
+            if (sideL[k] != nullptr || sideR[k] != nullptr)
+                if (sideL[k] == nullptr || sideR[k] == nullptr || ! zeros (sideL[k], sideR[k], n))
+                    silentIn = false;
+        inZero = silentIn && n > 0 && enabled();
+        if (! inZero || quiet < hold || ! same (p, tempo))
+            return false;
+        pending = false; // skipped: nothing to count
+        skippedBlocks().fetch_add (1, std::memory_order_relaxed);
+        return true;
+    }
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void endClean() noexcept
+    {
+        pending = false;
+        if (! inZero)
+        {
+            // sound in (main or side): the state now carries it (zeros in with the switch off: still clean)
+            if (! silentIn)
+                clean = false;
+            quiet = 0;
+            return;
+        }
+        if (! same (*blockP, blockBpm))
+        {
+            params = *blockP;
+            bpm = blockBpm;
+            known = true;
+            quiet = 0;
+        }
+        quiet = zeros (blockL, blockR, blockN) ? quiet + blockN : 0;
+    }
+    bool same (const EffectParams& p, double tempo) const noexcept
+    {
+        return known && bpm == tempo && std::memcmp (params.data(), p.data(), sizeof (EffectParams)) == 0;
+    }
+
+    float* blockL = nullptr;
+    float* blockR = nullptr;
+    int blockN = 0;
+    const EffectParams* blockP = nullptr;
+    double blockBpm = 0.0;
+    bool pending = false, silentIn = false, inZero = false;
+
     double holdSeconds;
     std::int64_t hold = 48001, quiet = 0;
     bool clean = true, known = false, resetCleans = true;
@@ -159,59 +240,19 @@ private:
     const float* sideR[2] {};
 };
 
-// One process() call: decides whether the block may be skipped and, when it runs, counts its zeros afterwards.
+// One process() call: decides whether the block may be skipped and, when it runs, counts its zeros afterwards (at
+// the end of the scope: every return of process()).
 class Pass
 {
 public:
-    Pass (Guard& g, float* l, float* r, int n, const EffectParams& p, double bpm) noexcept
-        : g (g), l (l), r (r), n (n), p (p), bpm (bpm)
-    {
-        silentIn = g.clean && zeros (l, r, n);
-        for (int k = 0; k < 2 && silentIn; ++k)
-            if (g.sideL[k] != nullptr || g.sideR[k] != nullptr)
-                if (g.sideL[k] == nullptr || g.sideR[k] == nullptr || ! zeros (g.sideL[k], g.sideR[k], n))
-                    silentIn = false;
-        inZero = silentIn && n > 0 && enabled();
-    }
-    bool skip() noexcept
-    {
-        if (! inZero || g.quiet < g.hold || ! same())
-            return false;
-        skipped = true;
-        skippedBlocks().fetch_add (1, std::memory_order_relaxed);
-        return true;
-    }
-    ~Pass()
-    {
-        if (skipped)
-            return;
-        if (! inZero)
-        {
-            // sound in (main or side): the state now carries it (zeros in with the switch off: still clean)
-            if (! silentIn)
-                g.clean = false;
-            g.quiet = 0;
-            return;
-        }
-        if (! same())
-        {
-            g.params = p;
-            g.bpm = bpm;
-            g.known = true;
-            g.quiet = 0;
-        }
-        g.quiet = zeros (l, r, n) ? g.quiet + n : 0;
-    }
+    Pass (Guard& g, float* l, float* r, int n, const EffectParams& p, double bpm) noexcept : g (g), skipIt (g.begin (l, r, n, p, bpm)) {}
+    bool skip() const noexcept { return skipIt; }
+    ~Pass() { g.end(); }
+    Pass (const Pass&) = delete;
+    Pass& operator= (const Pass&) = delete;
 
 private:
-    bool same() const noexcept { return g.known && g.bpm == bpm && std::memcmp (g.params.data(), p.data(), sizeof (EffectParams)) == 0; }
-
     Guard& g;
-    float* l;
-    float* r;
-    int n;
-    const EffectParams& p;
-    double bpm;
-    bool silentIn = false, inZero = false, skipped = false;
+    bool skipIt;
 };
 } // namespace lynx::fxsleep

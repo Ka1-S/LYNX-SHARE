@@ -18,7 +18,6 @@
 #if (defined(__GNUC__) || defined(__clang__)) && (defined(__x86_64__) || defined(__i386__))
 #include <cpuid.h>
 #include "core/Simd.h"
-#include "core/FxSleep.h"
 #endif
 #endif
 
@@ -1381,28 +1380,18 @@ namespace
 {
 class VintageChorusEffect final : public Effect
 {
-    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
-
 public:
     explicit VintageChorusEffect (int instance) : engine (instance) {}
     void prepare (double sampleRate) noexcept override
     {
-        restGuard.prepare (sampleRate); // round 190yf
         rate = sampleRate;
         engine.setRate (sampleRate);
         engine.settle();
     }
-    void reset() noexcept override
-    {
-        restGuard.reset(); // round 190yf
-        engine.settle();
-    }
+    void reset() noexcept override { engine.settle(); }
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, left, right, n, params, bpm); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         const auto s = fromParams (params.data());
         bool changed = false;
         for (int i = 0; i < vintagechorusfx::params; ++i)

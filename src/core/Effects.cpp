@@ -946,8 +946,6 @@ private:
 
 class Reverb final : public Effect
 {
-    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
-
 public:
     Reverb()
     {
@@ -1015,8 +1013,14 @@ public:
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
         fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
+        if (! restPass.skip())
+            render (l, r, n, params);
+    }
+
+private:
+    // round 190yf: the block itself, apart from the sleep test (in process() its loops cost 3 % more instructions)
+    void render (float* l, float* r, int n, const EffectParams& params) noexcept
+    {
         const auto feedback = 0.7f + params[0] * 0.28f; // room size
         const auto damping = params[1] * 0.4f;
         const auto width = params[2];
@@ -1176,6 +1180,7 @@ private:
     float lastLowCut = -1.0f, lastHighCut = -1.0f;
     std::vector<float> predelayBuffer;
     int predelayWrite = 0;
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h (last: the reverb's own members keep their places)
 };
 // ---------------------------------------------------------------------------
 // Lookahead limiter: gain starts dropping before the peak arrives (1.5 ms delay,
@@ -1781,8 +1786,6 @@ int bandStages (const EffectParams& p, int band, double sr, std::array<Biquad, 4
 
 class ParametricEq final : public Effect
 {
-    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
-
 public:
     ParametricEq() = default;
     // a slot imported from FL: its engine is set up at once, so the latency is known before the first block
@@ -1799,7 +1802,6 @@ public:
 
     void prepare (double sr) noexcept override
     {
-        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         if (! flMode)
             lastParams.fill (-1.0f);
@@ -1810,7 +1812,6 @@ public:
 
     void reset() noexcept override
     {
-        restGuard.reset(); // round 190yf
         for (auto& band : stages)
             for (auto& s : band)
                 s.reset();
@@ -1824,9 +1825,6 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         if (peq::flLaw (params))
         {
             // FL's Parametric EQ 2 / Parametric EQ, exact (core/ParametricEqFl.h)
@@ -2139,12 +2137,9 @@ Design design (int c)
 
 class Crossover final : public Effect
 {
-    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
-
 public:
     void prepare (double sr) noexcept override
     {
-        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         last.fill (-1.0f);
         reset();
@@ -2152,7 +2147,6 @@ public:
 
     void reset() noexcept override
     {
-        restGuard.reset(); // round 190yf
         for (auto& side : sides)
         {
             for (auto& b : side.biquads)
@@ -2164,9 +2158,6 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         if (p[0] != last[0] || p[1] != last[1] || p[2] != last[2] || p[3] != last[3] || p[4] != last[4] || p[5] != last[5])
         {
             for (int i = 0; i < 6; ++i)
@@ -3435,20 +3426,12 @@ private:
 
 class Utility final : public Effect
 {
-    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
-
 public:
     void prepare (double) noexcept override {}
-    void reset() noexcept override
-    {
-        restGuard.reset(); // round 190yf
-    }
+    void reset() noexcept override {}
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         if (p[0] != lastGainParam) // pow only when the parameter changes (Patchers have dozens of utilities)
         {
             lastGainParam = p[0];
