@@ -2111,7 +2111,14 @@ public:
         addAndMakeVisible (resetBar);
         resetBar.pageChanged();
         setWantsKeyboardFocus (false);
-        setSize (680, 620 + findHeight);
+        // round 190yn (text-fit gate): 680 px, or wider when the tabs' captions need it (190xa's Downloader tab made the
+        // row too short for es / pl / ru, whose captions were cut with "...")
+        int tabsWidth = 0;
+        auto& bar = tabs.getTabbedButtonBar();
+        for (int i = 0; i < bar.getNumTabs(); ++i)
+            if (auto* b = bar.getTabButton (i))
+                tabsWidth += b->getBestTabLength (30);
+        setSize (juce::jmax (680, tabsWidth + 8), 620 + findHeight);
     }
 
     static constexpr int findHeight = 36;

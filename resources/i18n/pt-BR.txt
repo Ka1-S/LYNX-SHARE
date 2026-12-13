@@ -14890,3 +14890,6 @@ countries: br
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Exportar áudio: WAV, MP3, OGG, FLAC, AIFF ou M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Sem faixa do mixer: clique para dar uma a esta trilha (Modo da trilha > Trilha de áudio)"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "Este arquivo não está mais lá (movido, renomeado ou desinstalado). Buscar plugins novos o encontra no lugar novo; clique com o botão direito > Remover da lista apaga esta linha."
+"@Live monitor switch: In" = "In"
+"@Live monitor switch: Auto" = "Auto"
+"@Live monitor switch: Off" = "Off"

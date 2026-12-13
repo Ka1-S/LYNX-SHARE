@@ -41,6 +41,7 @@
 #include "ui/TextCache.h" // round 190td (#355)
 #include "ui/VideoTracks.h"
 
+#include <array>
 #include <thread>
 
 #include "core/LayoutStyle.h" // round 190vt
@@ -732,9 +733,13 @@ public:
 
         writeControls();
         // round 167l: the height the content needs (a fixed 486 left an empty band above "Mix"): the taller column (the
-        // right one with FLAC's two rows and, in some languages, "Also save" on its own line) plus the switches
-        setSize (620, wantedHeight());
+        // right one with FLAC's two rows and, in some languages, "Also save" on its own line) plus the switches.
+        // Round 190yn (text-fit gate): 620 px, or wider when the presets row's buttons leave its box less than
+        // minPresetBox (190wt's wider buttons left "Stems for..." in 58 px)
+        setSize (juce::jmax (620, additions ? 32 + presetRowFixedWidth() + minPresetBox : 0), wantedHeight());
     }
+
+    static constexpr int minPresetBox = 150;
 
     // --versionsshot (round 190ap): the window's additions in use — two presets, one chosen, sections on, a last export
     void setAdditionsForSnapshot()
@@ -808,31 +813,48 @@ public:
         setSize (620, wantedHeight());
     }
 
+    // --- the presets row's parts (round 190yn: shared by resized() and the width the constructor asks for)
+    int presetLabelWidth() { return theme::labelColumnWidth ({ &presetLabel }, 50, 110); }
+    int sameAsLastWidth() { return juce::jlimit (130, 200, sameAsLastButton.getBestWidthForHeight (26)); }
+    std::array<juce::Button*, 4> presetButtons() { return { &deletePresetButton, &renamePresetButton, &updatePresetButton, &savePresetButton }; }
+    int presetButtonWidth (juce::Button& b)
+    {
+        // (round 190oo WG-13: the buttons grow by what their translation needs, ru "Сохранить..." was "Сохранит..."
+        // in 72 px; English keeps 72)
+        // (issue #355, round 190td: Save as... | Update | Rename... | Delete, the toolbar presets' row; a little narrower)
+        const auto buttonFont = theme::font (theme::type::body);
+        const auto [english, base] = &b == &deletePresetButton ? std::pair<const char*, int> { "Delete", 56 }
+                                     : &b == &renamePresetButton ? std::pair<const char*, int> { "Rename...", 66 }
+                                     : &b == &updatePresetButton ? std::pair<const char*, int> { "Update", 58 }
+                                                                 : std::pair<const char*, int> { "Save as...", 66 };
+        // (round 190wt, audit W3 C-exportDialog: "Renam..." at 100 %: at least the width its text needs)
+        auto width = base + juce::jmin (48, theme::translationExtra (buttonFont, { english }));
+        if (auto* text = dynamic_cast<juce::TextButton*> (&b))
+            width = juce::jmax (width, juce::jmin (base + 48, text->getBestWidthForHeight (26)));
+        return width;
+    }
+    int presetRowFixedWidth()
+    {
+        auto w = presetLabelWidth() + sameAsLastWidth() + 14 + 4;
+        for (auto* b : presetButtons())
+            w += presetButtonWidth (*b) + 4;
+        return w;
+    }
+
     void resized() override
     {
         auto area = getLocalBounds().reduced (16, 12);
         if (additions) // round 190ap: the presets row above the two columns
         {
             auto row = area.removeFromTop (26);
-            presetLabel.setBounds (row.removeFromLeft (theme::labelColumnWidth ({ &presetLabel }, 50, 110)));
-            sameAsLastButton.setBounds (row.removeFromRight (juce::jlimit (130, 200, sameAsLastButton.getBestWidthForHeight (26))));
+            presetLabel.setBounds (row.removeFromLeft (presetLabelWidth()));
+            sameAsLastButton.setBounds (row.removeFromRight (sameAsLastWidth()));
             row.removeFromRight (14);
-            // (round 190oo WG-13: the buttons grow by what their translation needs, ru "Сохранить..." was "Сохранит..."
-            // in 72 px; English keeps 72)
-            const auto buttonFont = theme::font (theme::type::body);
-            // (issue #355, round 190td: Save as... | Update | Rename... | Delete, the toolbar presets' row; a little narrower)
-            const auto button = [&] (juce::Button& b, const char* english, int base) {
-                // (round 190wt, audit W3 C-exportDialog: "Renam..." at 100 %: at least the width its text needs)
-                auto width = base + juce::jmin (48, theme::translationExtra (buttonFont, { english }));
-                if (auto* text = dynamic_cast<juce::TextButton*> (&b))
-                    width = juce::jmax (width, juce::jmin (base + 48, text->getBestWidthForHeight (26)));
-                b.setBounds (row.removeFromRight (width));
+            for (auto* b : presetButtons())
+            {
+                b->setBounds (row.removeFromRight (presetButtonWidth (*b)));
                 row.removeFromRight (4);
-            };
-            button (deletePresetButton, "Delete", 56);
-            button (renamePresetButton, "Rename...", 66);
-            button (updatePresetButton, "Update", 58);
-            button (savePresetButton, "Save as...", 66);
+            }
             row.removeFromRight (4);
             presetBox.setBounds (row);
             // the mark sits under the box, in the row's gap, so the preset's name stays whole

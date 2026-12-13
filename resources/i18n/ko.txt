@@ -14720,3 +14720,6 @@ countries: kr
 "The update is installed. Restart LYNX SHARE when you're ready." = "업데이트가 설치되었습니다. 준비되면 LYNX SHARE를 다시 시작하세요."
 "No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "설치된 업데이트가 없습니다. LYNX SHARE를 따로 업데이트했다면 준비되면 다시 시작하세요."
 "Use your software center or run flatpak update com.lynx_share.LYNX." = "소프트웨어 센터를 사용하거나 flatpak update com.lynx_share.LYNX를 실행하세요."
+"@Live monitor switch: In" = "In"
+"@Live monitor switch: Auto" = "Auto"
+"@Live monitor switch: Off" = "Off"

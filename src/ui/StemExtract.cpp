@@ -3,6 +3,7 @@
 #include "ui/StemExtract.h"
 #include "engine/SafeWrite.h"
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -689,7 +690,8 @@ public:
         note.setFont (theme::font (theme::type::small));
         note.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         note.setJustificationType (juce::Justification::topLeft);
-        setSize (289, 322);
+        fitTexts();
+        setSize (formWidth, 322);
         refresh();
     }
 
@@ -718,31 +720,55 @@ public:
 
     void resized() override
     {
-        // FL's DFM coordinates (TDEMUCSFORM, 100 %)
+        // FL's DFM coordinates (TDEMUCSFORM, 100 %); round 190yn (text-fit gate): FL's widths are the minimum, a box,
+        // caption or button whose text (a longer translation, LYNX's font) needs more grows, and the form with it
         stems[0].setBounds (12, 11, 130, 21);
         stems[1].setBounds (143, 11, 130, 21);
         stems[2].setBounds (12, 32, 130, 21);
         stems[3].setBounds (143, 32, 130, 21);
         limitCpu.setBounds (12, 63, 114, 21);
         safeMode.setBounds (143, 63, 114, 21);
-        whenDone.setBounds (12, 94, 123, 23);
-        whenDoneLabel.setBounds (141, 94, 80, 23);
-        groupTracks.setBounds (12, 123, 233, 21);
-        newInserts.setBounds (12, 150, 233, 21);
+        whenDone.setBounds (12, 94, whenDoneWidth, 23);
+        whenDoneLabel.setBounds (whenDone.getRight() + 6, 94, whenDoneLabelWidth, 23);
+        groupTracks.setBounds (12, 123, getWidth() - 56, 21);
+        newInserts.setBounds (12, 150, getWidth() - 56, 21);
         // LYNX: the model and the two stems only the 6-stem model has
-        modelLabel.setBounds (12, 186, 50, 23);
-        model.setBounds (64, 186, 211, 23);
+        modelLabel.setBounds (12, 186, modelLabelWidth, 23);
+        model.setBounds (modelLabel.getRight() + 2, 186, getWidth() - 14 - (modelLabel.getRight() + 2), 23);
         stems[4].setBounds (12, 213, 130, 21);
         stems[5].setBounds (143, 213, 130, 21);
-        rest.setBounds (12, 236, 130, 21);
-        note.setBounds (12, 258, 265, 24);
-        cancel.setBounds (0, getHeight() - 29, 60, 29);
-        extractButton.setBounds (getWidth() - 61, getHeight() - 29, 60, 29);
+        rest.setBounds (12, 236, getWidth() - 24, 21);
+        note.setBounds (12, 258, getWidth() - 24, 24);
+        cancel.setBounds (0, getHeight() - 29, cancelWidth, 29);
+        extractButton.setBounds (getWidth() - 1 - extractWidth, getHeight() - 29, extractWidth, 29);
     }
 
     void pressExtractForSnapshot() { extract(); }
 
 private:
+    // round 190yn: the widths the texts need (FL's at the least), and the form's width from them
+    void fitTexts()
+    {
+        auto& lf = getLookAndFeel();
+        const auto width = [] (const juce::Font& f, const juce::String& t) { return juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (f, t))); };
+        whenDone.setSize (123, 23); // (the box's font follows its height: Theme.cpp getComboBoxFont)
+        const auto comboFont = lf.getComboBoxFont (whenDone);
+        int widest = 0;
+        for (int i = 0; i < whenDone.getNumItems(); ++i)
+            widest = juce::jmax (widest, width (comboFont, whenDone.getItemText (i)));
+        whenDoneWidth = juce::jmax (123, widest + 42); // (the text inset and the arrow: Theme.cpp positionComboBoxText)
+        const auto labelWidth = [&] (juce::Label& l) {
+            return width (lf.getLabelFont (l), l.getText()) + l.getBorderSize().getLeftAndRight() + 2;
+        };
+        whenDoneLabelWidth = juce::jmax (80, labelWidth (whenDoneLabel));
+        modelLabelWidth = juce::jmax (50, labelWidth (modelLabel));
+        const auto buttonWidth = [&] (juce::TextButton& b) { return juce::jmax (60, width (lf.getTextButtonFont (b, 29), b.getButtonText()) + 20); };
+        cancelWidth = buttonWidth (cancel);
+        extractWidth = buttonWidth (extractButton);
+        formWidth = std::max ({ 289, 12 + whenDoneWidth + 6 + whenDoneLabelWidth + 12, 12 + modelLabelWidth + 2 + 211 + 14,
+                                  cancelWidth + extractWidth + 24 });
+    }
+
     void refresh()
     {
         const auto o = current();
@@ -786,6 +812,7 @@ private:
     juce::ComboBox whenDone, model;
     juce::Label whenDoneLabel, modelLabel, note;
     juce::TextButton cancel, extractButton;
+    int whenDoneWidth = 123, whenDoneLabelWidth = 80, modelLabelWidth = 50, cancelWidth = 60, extractWidth = 60, formWidth = 289;
 };
 } // namespace
 

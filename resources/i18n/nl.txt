@@ -14720,3 +14720,6 @@ countries: nl be
 "The update is installed. Restart LYNX SHARE when you're ready." = "De update is geïnstalleerd. Start LYNX SHARE opnieuw wanneer het je uitkomt."
 "No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Er is geen update geïnstalleerd. Als je LYNX SHARE apart hebt bijgewerkt, start dan opnieuw wanneer het je uitkomt."
 "Use your software center or run flatpak update com.lynx_share.LYNX." = "Gebruik je softwarecentrum of voer flatpak update com.lynx_share.LYNX uit."
+"@Live monitor switch: In" = "In"
+"@Live monitor switch: Auto" = "Auto"
+"@Live monitor switch: Off" = "Off"

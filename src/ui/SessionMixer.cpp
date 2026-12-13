@@ -1443,9 +1443,12 @@ void SessionMixerComponent::paintStripLive (juce::Graphics& g, int column, int s
                 box (Part::inChannel, utf8 (sessionmixer::inputChannelText (m->inputChannel, m->inputStereo)), true, m->inputChannel >= (int) names.size());
             label (y0 + 51, tr ("Monitor"));
             const auto mode = sessionmixer::monitorOf (m->monitor);
-            toggle (Part::monIn, tr ("In"), mode == sessionmixer::Monitor::in);
-            toggle (Part::monAuto, tr ("Auto"), mode == sessionmixer::Monitor::autoMode);
-            toggle (Part::monOff, tr ("Off"), mode == sessionmixer::Monitor::off);
+            // round 190yn (text-fit gate): Live's switch keeps its short In / Auto / Off in its translated interfaces; the
+            // full words (ru "Вход", pt-BR "Desligado"...) can't fit its ~16-24 px parts. Own keys, so the words elsewhere
+            // stay translated; the tooltips say what each does in the language in use
+            toggle (Part::monIn, trc ("@Live monitor switch: In"), mode == sessionmixer::Monitor::in);
+            toggle (Part::monAuto, trc ("@Live monitor switch: Auto"), mode == sessionmixer::Monitor::autoMode);
+            toggle (Part::monOff, trc ("@Live monitor switch: Off"), mode == sessionmixer::Monitor::off);
         }
         if (m != nullptr)
         {

@@ -14720,3 +14720,6 @@ countries: jp
 "The update is installed. Restart LYNX SHARE when you're ready." = "アップデートがインストールされました。都合のよいときに LYNX SHARE を再起動してください。"
 "No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "アップデートはインストールされませんでした。LYNX SHARE を別の方法で更新した場合は、都合のよいときに再起動してください。"
 "Use your software center or run flatpak update com.lynx_share.LYNX." = "ソフトウェアセンターを使うか、flatpak update com.lynx_share.LYNX を実行してください。"
+"@Live monitor switch: In" = "In"
+"@Live monitor switch: Auto" = "Auto"
+"@Live monitor switch: Off" = "Off"

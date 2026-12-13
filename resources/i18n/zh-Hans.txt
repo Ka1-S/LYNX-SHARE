@@ -14721,3 +14721,6 @@ countries: cn sg
 "The update is installed. Restart LYNX SHARE when you're ready." = "更新已安装。准备好后请重新启动 LYNX SHARE。"
 "No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "未安装任何更新。如果你已单独更新 LYNX SHARE，准备好后请重新启动。"
 "Use your software center or run flatpak update com.lynx_share.LYNX." = "请使用软件中心，或运行 flatpak update com.lynx_share.LYNX。"
+"@Live monitor switch: In" = "In"
+"@Live monitor switch: Auto" = "Auto"
+"@Live monitor switch: Off" = "Off"
