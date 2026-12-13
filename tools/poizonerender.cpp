@@ -10,6 +10,13 @@
 
 #include "core/PoiZone.h"
 
+// (rollup 190yj) PoiZone.cpp's channel instrument asks core/FlCalls.h whether an export renders (round 190yg); this tool
+// links PoiZone.cpp alone and renders the engine directly, never that instrument: as before, nothing exports
+namespace lynx
+{
+bool renderInProgress() noexcept { return false; }
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 5)
