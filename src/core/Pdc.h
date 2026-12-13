@@ -86,6 +86,7 @@ public:
     DelayLine (int delaySamples, std::shared_ptr<DelayLine> previous, int previousDelay, int fadeSamples);
 
     int length() const noexcept { return delay; }
+    int ringLength() const noexcept { return capacity; } // (round 190yp: the samples the ring holds)
     // (audio thread, round 190qh) a line whose move to no delay is over: it changes nothing any more
     bool passesThrough() const noexcept { return delay == 0 && ! moving; }
     void process (float* left, float* right, int n) noexcept; // in place

@@ -44,6 +44,9 @@ public:
     void process (int channel, const NoteEvent* in, int inCount, double startTick, double tps, int numSamples,
                   const EchoSettings& settings, NoteEvent* out, float* gains, int& outCount) noexcept;
     void reset() noexcept { pendingCount = 0; heldCount = 0; }
+    // round 190yp: no echo pending: a process() without input emits nothing and changes nothing (the notes held only
+    // matter to a later input's "off")
+    bool resting() const noexcept { return pendingCount == 0; }
 
     std::array<NoteEvent, maxEvents> input {}, output {};
     std::array<float, maxEvents> outputGains {};

@@ -1366,6 +1366,10 @@ private:
         int k = 0, n = 0;   // the next step, the slide's length (FL ticks)
     };
     std::array<SlideTicks, maxChannels> slideTicks {};
+    // round 190yp (M-idle): the exact +0 samples fed in a row to each channel's PDC line, and the line they went into (a
+    // stopped, sleeping engine leaves out an idle channel whose line holds only those; renderChannel)
+    std::array<int, maxChannels> delayZeros {};
+    std::array<const DelayLine*, maxChannels> delayZerosLine {};
     // FL's slide notes move the note properties too (issue #236, round 190od; Song::slideNoteProps): each sounding key's
     // velocity, pan and Mod X / Y as the channel's voices have them now (set at note on, moved by slides), and a slide in
     // progress — the keys it moves, where they started and where they go — stepped on the slide's FL ticks

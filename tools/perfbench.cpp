@@ -42,6 +42,8 @@
 //   --stoppedfirst S (round 190xz, audit P8) S seconds rendered with the transport stopped first (not measured), as the
 //                   app's engine runs before Play; the measured part then plays from the song's start: the blocks after Play
 //   --firstblocks N (round 190xz) the wall time of each of the first N measured blocks
+//   --stoppedsleep  (round 190yp, M-idle) the renderer's sleep while stopped on (RackRenderer::setStoppedSleep), as the
+//                   app's live engine runs it (LYNX_STOPPED_SLEEP); with --stopped: the cost of an open, stopped project
 
 #include <algorithm>
 #include <atomic>
@@ -352,7 +354,7 @@ int main (int argc, char** argv)
     double stoppedFirst = 0.0; // (round 190xz)
     int firstBlocks = 0;
     bool offline = false, meters = true, stopped = scenario == "idle" || scenario == "afterstop", units = false, aheadMode = false, paced = false, appTransport = false,
-         aheadAlways = false, correlation = false;
+         aheadAlways = false, correlation = false, stoppedSleep = false;
     std::vector<int> liveChannels;
     std::vector<std::string> deactivateSpecs;
     int loopBars = 0;
@@ -379,6 +381,8 @@ int main (int argc, char** argv)
             raw = next();
         else if (a == "--stopped")
             stopped = true;
+        else if (a == "--stoppedsleep") // (round 190yp: the app's live engine, RackRenderer::setStoppedSleep, AudioEngine.cpp)
+            stoppedSleep = true;
         else if (a == "--warmup") // seconds rendered first and not measured (an idle project: past the effects' smart disable hold)
             warmup = std::max (0.0, std::atof (next()));
         else if (a == "--stoppedfirst") // (round 190xz, P8: the first blocks after Play)
@@ -564,6 +568,7 @@ int main (int argc, char** argv)
             renderer->setWorkerPool (pool.get());
         renderer->prepare (sampleRate, std::max (2048, blockSize));
         renderer->setProfiling (units);
+        renderer->setStoppedSleep (stoppedSleep);
         auto bank = std::make_unique<MeterBank>();
         bank->correlationWanted.store (correlation, std::memory_order_relaxed); // (round 190ro; nothing reads them, so they stay wanted)
         const auto levels = std::getenv ("LYNX_PB_LEVELS") != nullptr; // (round 190of)
