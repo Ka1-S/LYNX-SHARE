@@ -3,7 +3,8 @@
 // Each effect kind (made as nativebench makes it: natives::newEffect) runs a fixed script twice on fresh instances, with
 // fxsleep off and on, and the two outputs (and any sent outputs) must hash the same, sample for sample:
 //   0.0 - 2.5 s  zeros, settings P (the effect falls asleep after its hold)
-//   2.5 - 4.0 s  zeros, settings P2 (a change in the silence), tempo 120 -> 97 at 3.5 s
+//   2.5 - 4.0 s  zeros, settings P2 (a change in the silence), tempo 120 -> 97 at 2.6 s (glides and smoothers that
+//                outlast the 1-s hold would freeze asleep: the sound at 4 s shows it)
 //   4.0 - 5.0 s  the programme (kick, hats, a saw pad), settings P2
 //   5.0 - 6.5 s  zeros (the tail runs: sound ended the clean state)
 //   6.5 s        transport reset (reset: clean again)
@@ -186,7 +187,7 @@ Out runEffect (const EffectSlot& slot, const EffectParams& p1, const EffectParam
         std::fill (sl.begin(), sl.end(), 0.0f);
         std::fill (sr.begin(), sr.end(), 0.0f);
         const auto& p = (t >= 2.5 && t < 6.5) ? p2 : p1;
-        const double bpm = (t >= 3.5 && t < 6.5) ? 97.0 : 120.0;
+        const double bpm = (t >= 2.6 && t < 6.5) ? 97.0 : 120.0;
         fx->setSongPosition (t * 120.0 / 60.0 * 960.0);
         fx->process (l.data(), r.data(), n, p, bpm);
         o.l.insert (o.l.end(), l.begin(), l.begin() + n);

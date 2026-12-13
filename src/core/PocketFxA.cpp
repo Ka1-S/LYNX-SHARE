@@ -33,34 +33,23 @@ float flush (float x) noexcept { return x > -1e-15f && x < 1e-15f ? 0.0f : x; }
 // sample inside it. Per sample: g = 1 − env(phase)·√Ducking, then a one-pole of 0.01 per sample.
 class Autoduck final : public Effect
 {
-    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190yf: core/FxSleep.h (clean only when new)
-
 public:
     void prepare (double sampleRate) noexcept override
     {
-        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         reset();
     }
     void reset() noexcept override
     {
-        restGuard.reset(); // round 190yf
         ph = 0.0;
         gPrev = -1.0f;
         grid.reset();
     }
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / (double) ppq; }
-    void setPlaying (bool on) noexcept override
-    {
-        restGuard.playing (on); // round 190yf
-        playing = on;
-    }
+    void setPlaying (bool on) noexcept override { playing = on; }
 
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         take (p);
         auto dep = ducking;
         if (dep != 0.0f)

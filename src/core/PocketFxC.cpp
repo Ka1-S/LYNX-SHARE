@@ -344,12 +344,9 @@ constexpr double lfoBeats[10] { 0.125, 0.25, 0.375, 0.5, 0.75, 1.0, 2.0, 4.0, 8.
 
 class Waveshaper final : public Effect
 {
-    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190yf: core/FxSleep.h (clean only when new)
-
 public:
     void prepare (double sampleRate) noexcept override
     {
-        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         a = (float) (1.0 - 44.1 / fs);
         aAuto = (float) std::exp (-2.5132741228718345 / fs);
@@ -375,7 +372,6 @@ public:
     }
     void reset() noexcept override
     {
-        restGuard.reset(); // round 190yf
         // the transport's reset is FLM's sample-rate call: only the first-block flag (filter and EQ states stay)
         first = true;
         grid.reset();
@@ -384,9 +380,6 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         if (right == nullptr)
             return;
         ScopedFlushDenormals ftz;
