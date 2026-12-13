@@ -178,6 +178,8 @@
                        withCatalogue * 10 >= (gens + fxs) * 9);
 
                 // ---- Show me on every row (the plugins: a few of each kind, they share their kind's target)
+                // (round 190yn: Notes and Lyrics open docked; the docks Show me opened are closed after the rows)
+                const auto notesBefore = ui.isNotesShowing(), lyricsBefore = ui.isLyricsShowing();
                 juce::StringArray failed;
                 int shownCount = 0, geni = 0, fxi = 0;
                 for (const auto& r : rows)
@@ -207,6 +209,10 @@
                 }
                 check (L + ": Show me rings a control on screen for every row (" + juce::String (shownCount) + ")", failed.isEmpty(),
                        failed.joinIntoString (", "));
+                if (! notesBefore && ui.isNotesShowing())
+                    ui.hideNotes();
+                if (! lyricsBefore && ui.isLyricsShowing())
+                    ui.hideLyrics();
                 closeAllToolWindows();
                 if (auto* h = juce::Component::getCurrentlyModalComponent())
                     h->exitModalState (0);

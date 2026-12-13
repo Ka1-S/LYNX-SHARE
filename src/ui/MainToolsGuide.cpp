@@ -12,6 +12,8 @@
 #include "core/Workspace.h"
 #include "ui/HowTo.h"
 #include "ui/I18n.h"
+#include "ui/NewProjectDialog.h"
+#include "ui/PluginMonitorWindow.h"
 #include "ui/QuickPick.h"
 #include "ui/ToolsGuide.h"
 
@@ -88,6 +90,24 @@ toolsguide::Guide& MainComponent::getToolsGuide()
         }
         else if (what.rfind ("action:", 0) == 0)
             runAction (what.substr (7));
+        // round 190yn (190xj's window rows): the tool windows with no key of their own open as their menu items open them
+        else if (what == "window:lyrics")
+            showLyrics (false); // (View › Lyrics: docked beside the Playlist)
+        else if (what == "window:customize")
+            showCustomize (0);
+        else if (what == "window:plugin-manager")
+            showPluginManager();
+        else if (what == "window:plugin-monitor")
+            showPluginMonitor (engine);
+        else if (what == "window:new-project")
+            // (the window only: the project is replaced when its Create is clicked, after the usual "save changes?")
+            showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
+                if (safe != nullptr)
+                    safe->confirmDiscard ([safe, song = std::move (song), file]() mutable {
+                        if (safe != nullptr)
+                            safe->startNewProject (std::move (song), file);
+                    });
+            });
     };
     host.keys = [this] (const std::string& action) { return shortcutText (action.c_str()).trim(); };
     host.howto = [this] (int w) { howto::show ((howto::Window) w, guideAnchor ((howto::Window) w)); };

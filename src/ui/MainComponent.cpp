@@ -7263,6 +7263,7 @@ void MainComponent::showLyrics (bool floating)
                 safe->showLyrics (true);
         }); };
         lyricsDock = std::make_unique<LyricsPanel> (engine, std::move (hooks));
+        lyricsDock->setComponentID ("lyricsDock"); // (round 190yn: the Tools guide's Show me rings the docked panel)
     }
     // the dock on the right of the Playlist is one place: the Simple workflow's Finish dock gives way
     if (simpleWorkflow != nullptr && simpleWorkflow->isFinishShowing())
@@ -7427,7 +7428,10 @@ void MainComponent::showNotes (bool floating)
         return;
     }
     if (notesDock == nullptr)
+    {
         notesDock = makeNotesPanel (false);
+        notesDock->setComponentID ("notesDock"); // (round 190yn: the Tools guide's Show me rings the docked window)
+    }
     // the dock on the right of the Playlist is one place (Lyrics, the Loops dock, the Finish dock): the one shown last stays
     if (simpleWorkflow != nullptr && simpleWorkflow->isFinishShowing())
         simpleWorkflow->hideFinish();

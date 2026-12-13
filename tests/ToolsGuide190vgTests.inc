@@ -17,7 +17,16 @@ TEST (toolsguide190vg_rows_and_tour)
         CHECK (ids.insert (i.id).second); // (unique ids)
         CHECK (*i.name != 0 && *i.what != 0 && i.layouts != 0 && (i.layouts & ~(unsigned) every) == 0);
         CHECK (! parseTarget (i.target).empty());
-        CHECK (std::string (i.open).empty() || std::string (i.open).rfind ("panel:", 0) == 0 || std::string (i.open).rfind ("action:", 0) == 0);
+        CHECK (std::string (i.open).empty() || std::string (i.open).rfind ("panel:", 0) == 0 || std::string (i.open).rfind ("action:", 0) == 0
+               || std::string (i.open).rfind ("window:", 0) == 0);
+        // round 190yn: a "window:" open is one the host knows (ui/MainToolsGuide.cpp), and the row rings that window
+        if (std::string (i.open).rfind ("window:", 0) == 0)
+        {
+            static const std::set<std::string> hostWindows { "window:lyrics", "window:customize", "window:plugin-manager", "window:plugin-monitor",
+                                                             "window:new-project" };
+            CHECK (hostWindows.count (i.open) == 1);
+            CHECK (std::string (i.target).rfind (i.open, 0) == 0);
+        }
         if (std::string (i.action).size() > 0)
             CHECK (lynx::keys::findAction (i.action) != nullptr); // (the keys shown come from the key map)
         if (std::string (i.open).rfind ("action:", 0) == 0)
