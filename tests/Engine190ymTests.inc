@@ -126,8 +126,11 @@ TEST (engine190ym_revision_10_float_close)
     for (const auto kind : { EffectKind::ember, EffectKind::quellDenoiser })
     {
         auto slot = makeEffectSlot (kind);
-        if (kind == EffectKind::ember)
+        if (kind == EffectKind::ember) // the Classic voicing (its curve is what revision 10 changes)
+        {
+            slot.params[(std::size_t) mixsuite::ember::voicing] = 1.0f;
             slot.params[(std::size_t) mixsuite::ember::classicDrive] = 0.8f;
+        }
         auto old = slot;
         old.engineRev = 9;
         const auto a = ym190::render (old, in), b = ym190::render (slot, in), a2 = ym190::render (old, in);
@@ -139,7 +142,7 @@ TEST (engine190ym_revision_10_float_close)
         }
         std::printf ("  %s: revision 10 vs 9 at most %.2e (peak %.3f)\n", effectInfo (kind).name, err, ref);
         CHECK (a == a2);
-        CHECK (ref > 0.01 && err < 1.0e-4 * ref);
+        CHECK (ref > 0.01 && err < 1.0e-5 * ref); // (lab/emberlab: 5 styles × 4 drives at most 6.7e-7 of the peak, ESR −133 dB)
     }
 }
 
@@ -167,6 +170,25 @@ TEST (engine190ym_revision_10_flush_and_latency)
         auto v = makeEffect (vp);
         v->prepare (44100.0);
         CHECK (v->latencySamples() == (rev >= 10 ? 44 : 0));
+
+        // Gross Beat: 15 frames reported at revision 10, and held while the transport stands (the engine passes its
+        // input straight through then; a play from stop starts on such a block): the selftest's sample-zero check
+        auto gb = makeEffectSlot (EffectKind::grossBeat);
+        gb.engineRev = rev;
+        auto g = makeEffect (gb);
+        g->prepare (44100.0);
+        CHECK (g->latencySamples() == (rev >= 10 ? 15 : 0));
+        std::vector<float> gl (64, 0.0f), gr (64, 0.0f);
+        for (int block = 0; block < 2; ++block) // the song position does not move: stopped
+        {
+            std::fill (gl.begin(), gl.end(), 0.0f), std::fill (gr.begin(), gr.end(), 0.0f);
+            if (block == 1)
+                gl[0] = gr[0] = 1.0f;
+            g->setSongPosition (0.0);
+            g->process (gl.data(), gr.data(), 64, gb.params, 120.0);
+        }
+        const int at = (int) (std::max_element (gl.begin(), gl.end()) - gl.begin());
+        CHECK (at == (rev >= 10 ? 15 : 0) && std::abs (gl[(std::size_t) at] - 1.0f) < 1e-6f);
     }
 }
 

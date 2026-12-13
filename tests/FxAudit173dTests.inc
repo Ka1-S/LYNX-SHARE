@@ -84,6 +84,7 @@ const std::vector<Allowed>& allowed()
         { "Fruity Mute 2", "Mute", "silent", "behaviour: the mute switch" },
         { "Ember Saturator", "B* state", "silent", "behaviour: a band's mute option" },
         { "Apex Limiter", "Audition", "silent", "behaviour: plays what the limiter removes; nothing at −18 dBFS" },
+        { "Stereo Shaper", "Difference", "silent", "behaviour: outputs input − output; FL's default matrix is the identity, so nothing (round 190ym: FL's Flush at play start, revision 10, skips the creation fade that used to leave a fading difference)" },
         { "Fruity Flanger", "Invert wet", "click", "behaviour: flips the wet's polarity at once, as FL's switch does" },
         { "Lattice Mod", "Delay sync", "click", "behaviour: the taps glide to a new time over Smoothing (100 ms by default); a jump to a 1–2 bar time sweeps the read heads (a pitch sweep, not a step)" },
         { "Lattice Mod", "Sync", "click", "behaviour: the same tap glide (Smoothing) on a jump to a long synced time" },

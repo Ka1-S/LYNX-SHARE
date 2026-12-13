@@ -2310,6 +2310,8 @@ public:
         if (ok)
             engine.stop();
         lastTicks = -1.0;
+        stoppedLine.fill (0.0f);
+        stoppedPos = 0;
     }
 
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
@@ -2384,6 +2386,23 @@ public:
             engine.jump (flTicks);
         lastTicks = songTicks;
         expected = songTicks + (double) n * bpm / 60.0 * (double) ppq / (double) sampleRate;
+        // round 190ym (revision 10): the reported 15 frames hold when stopped too (the engine passes its input straight
+        // through then): the input runs through a 15-frame line of its own, fed all the time, so playback that starts
+        // on a block where the transport has not moved yet (a play from stop) is as late as the delay compensation says
+        if (engineRev >= 10)
+        {
+            const bool through = ! engine.playing();
+            for (int i = 0; i < n; ++i)
+            {
+                auto* d = stoppedLine.data() + 2 * stoppedPos;
+                const float dl = d[0], dr = d[1];
+                d[0] = l[i], d[1] = r[i];
+                if (through)
+                    l[i] = dl, r[i] = dr;
+                if (++stoppedPos >= 15)
+                    stoppedPos = 0;
+            }
+        }
         engine.process (l, r, n, flTicks);
         samplesDone += n;
         publishLive();
@@ -2448,6 +2467,8 @@ private:
     Engine engine;
     bool ok = false;
     int engineRev = 0; // (round 190ym: EffectSlot::engineRev)
+    std::array<float, 30> stoppedLine {}; // (round 190ym, revision 10: the 15 frames while the engine is stopped)
+    int stoppedPos = 0;
     int flPpq = 96, sampleRate = 44100;
     std::array<int, 9> raw {};
     double songTicks = 0.0, lastTicks = -1.0, expected = 0.0;
