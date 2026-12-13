@@ -1,17 +1,17 @@
 # round 190wt: text-fit gate baseline (cut texts per language, Linux 1600x900 at 100 %; '<lang>@windows' / '<lang>@macos' rows for those)
 # a language may not cut more texts than its row; lower the row when a fix lands (--textfitgate <dir> all prints the counts)
-en	1
+en	0
 zh-Hans	0
 zh-Hant	0
-nl	6
-fr	8
-de	7
-id	3
-it	8
-ja	1
-ko	1
-pl	7
-pt-BR	7
-ru	10
-es	4
-tr	5
+nl	3
+fr	5
+de	4
+id	2
+it	4
+ja	0
+ko	0
+pl	4
+pt-BR	2
+ru	6
+es	2
+tr	3
