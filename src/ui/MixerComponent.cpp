@@ -7590,7 +7590,7 @@ juce::String badge (const AudioEngine& engine, int track)
         auto name = juce::String (surround::channelLabel (n, bed.first));
         if (bed.second == OutputMode::stereo)
             name << "-" << surround::channelLabel (n, bed.first + 1);
-        text << (text.isEmpty() ? "" : " ") << "M " << name;
+        text << (text.isEmpty() ? "" : " ") << name; // (the speaker alone: "M LFE" did not fit a strip at 100 %)
     }
     return text;
 }
