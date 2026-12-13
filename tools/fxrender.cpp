@@ -21,6 +21,12 @@
 //     --settlesong             with --songpos: the song position runs through the settle too (round 190nh)
 //     --slotmix                apply the slot's dry / wet (a substitute's or translator's slot mix) as the mixer does
 //                              (round 190jh: dry + (wet - dry) * mix below 0.999; off by default so older banks reproduce)
+//     --fl <FL Data folder>    FL Studio's Data folder: the files an --fst preset only names (Convolver impulses, cabinets,
+//                              Soundgoodizer presets) are read from it (give it before --fst)
+//     --fst <preset.fst>       an FL effect preset (Plugin presets\Effects\…) loaded as LYNX loads it from an .flp slot or
+//                              the Browser (effectFromFlPreset); the <effect> argument is then ignored (any name, e.g. "-")
+//                              and replaced by the preset's effect (round 190wi, audit 0.1.35: the LYNX side of
+//                              scripts/audit/audit-fxbank.py)
 //     --list                   print the parameters (index, name, value, text) and exit
 //     --dump <file>            write the parameters ("index value" lines; LYNX --parityshot reads them)
 // Every input is processed from a reset; the output is a 32-bit float stereo WAV, not latency-compensated (the
@@ -37,11 +43,13 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "core/Effects.h"
 #include "core/FabFilterStates.h"
+#include "core/FlEffects.h"
 #include "core/PluginSubstitutes.h"
 
 using namespace lynx;
@@ -192,7 +200,7 @@ int main (int argc, char** argv)
     for (int k = 0; k <= (int) lastEffectKind; ++k)
         if (lower (effectInfo ((EffectKind) k).name) == lower (want) || std::to_string (k) == want)
             kindIndex = k;
-    const bool sub = std::any_of (argv + 2, argv + argc, [] (const char* a) { return std::strcmp (a, "--sub") == 0; });
+    const bool sub = std::any_of (argv + 2, argv + argc, [] (const char* a) { return std::strcmp (a, "--sub") == 0 || std::strcmp (a, "--fst") == 0; });
     if (kindIndex < 0 && sub)
         kindIndex = 0;
     if (kindIndex < 0)
@@ -209,7 +217,7 @@ int main (int argc, char** argv)
     double tickPpq = 0.0;
     int tickMode = 0;
     bool list = false, slotMix = false;
-    std::string dump;
+    std::string dump, flData;
     std::vector<std::string> files;
     for (int i = 2; i < argc; ++i)
     {
@@ -242,6 +250,40 @@ int main (int argc, char** argv)
             std::printf ("translated %d parameters (state %s, %u values)\n", n, state ? "read" : "not read", state ? state->count : 0u);
             if (n == 0) // as a substitute slot that cannot read the state: the effect's defaults
                 std::printf ("warning: state not translated, the effect's defaults are used\n");
+        }
+        else if (a == "--fl" && i + 1 < argc)
+            flData = argv[++i];
+        else if (a == "--fst" && i + 1 < argc)
+        {
+            const std::string path = argv[++i];
+            std::ifstream f (path, std::ios::binary);
+            const std::vector<std::uint8_t> bytes ((std::istreambuf_iterator<char> (f)), {});
+            std::optional<EffectSlot> made;
+            if (flData.empty())
+                made = effectFromFlPreset (bytes, 120.0);
+            else
+            {
+                // relative to %FLStudioFactoryData% (the folder that holds Data), as natives::flDataReader resolves it
+                auto factory = flData;
+                while (! factory.empty() && (factory.back() == '/' || factory.back() == '\\'))
+                    factory.pop_back();
+                factory = factory.substr (0, factory.find_last_of ("/\\"));
+                const FlDataReader reader = [factory] (const std::string& relative) {
+                    std::string p = factory + "/" + relative;
+                    std::replace (p.begin(), p.end(), '\\', '/');
+                    std::ifstream d (p, std::ios::binary);
+                    return std::vector<std::uint8_t> ((std::istreambuf_iterator<char> (d)), {});
+                };
+                made = effectFromFlPreset (bytes, 120.0, reader);
+            }
+            if (! made)
+            {
+                std::fprintf (stderr, "the preset is not an FL effect LYNX converts: %s\n", path.c_str());
+                return 3;
+            }
+            slot = *made;
+            kind = slot.kind;
+            std::printf ("fst %s: %s\n", path.c_str(), effectInfo (kind).name);
         }
         else if (a == "--sub" && i + 2 < argc)
         {

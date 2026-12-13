@@ -201,6 +201,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
  #include <unistd.h>
 #endif
 #include "engine/HostingTests.h"
+#include "engine/AuditW6.h"
 #include "engine/Modulators190oxTest.h"
 #include "ui/ModRing.h"
 #include "core/EdisonFx.h"
@@ -480,6 +481,9 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "core/OpusDecode.h" // round 190xc (--round190xctest: Opus / WebM test files)
 #include "engine/OpusFormat.h" // round 190xc
 #include "engine/Mp3Format.h" // round 190xc (registerAudioFormats)
+#include "core/AutoWarp.h"      // round 190wi: --autowarp (src/AuditRoutes190wi.inc)
+#include "core/ChordLaneOps.h"  // round 190wi: --chords
+#include "core/FlAutoSlicer.h"  // round 190wi: --slices
 #include "core/Details190mv.h" // (round 190mv)
 #include "ui/TextFitProbe.h" // round 190wt: painted-text cuts in checkTextFit
 #include "ui/PluginPickerView.h" // round 190wt: the picker tiles' purpose line
@@ -1854,6 +1858,14 @@ public:
         {
             // LYNX --timertest report.txt (round 174f): ui::TimerWhileShowing through hide / show / minimise (opens a small window)
             runTimerTest (juce::File (args[args.indexOf ("--timertest") + 1].unquoted()));
+            return;
+        }
+
+        // round 190wy (audit 0.1.35 Wave 6): the wave's headless routes, engine/AuditW6*.cpp (-1 = none on the command line)
+        if (const auto w6 = lynx::auditw6::dispatch (args); w6 >= 0)
+        {
+            setApplicationReturnValue (w6);
+            quit();
             return;
         }
 
@@ -6452,6 +6464,47 @@ public:
             return;
             wentOn = true; }))
                 return;
+        }
+        // round 190wi (audit 0.1.35 Wave 0): the audit's headless routes, src/AuditRoutes190wi.inc and engine/HostingTests
+        //   --projectjson <in> <out.json> · --windowshots <project|-> <outdir> · --editorshots <outdir> [--only a,b]
+        //   --analyse | --autowarp | --chords | --slices <in.wav> <out.json> · --hostlifecycle <plugin> <out.json> [--cases a,b]
+        if (args.contains ("--projectjson"))
+        {
+            const auto i = args.indexOf ("--projectjson");
+            setApplicationReturnValue (runProjectJson190wi (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
+        for (const auto* tool : { "--analyse", "--autowarp", "--chords", "--slices" })
+            if (args.contains (tool))
+            {
+                const auto i = args.indexOf (tool);
+                setApplicationReturnValue (runSmartTool190wi (juce::String (tool).substring (2), juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted())) ? 0 : 1);
+                quit();
+                return;
+            }
+        if (args.contains ("--windowshots"))
+        {
+            const auto i = args.indexOf ("--windowshots");
+            setApplicationReturnValue (runWindowShots190wi (args[i + 1].unquoted(), juce::File (args[i + 2].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--editorshots"))
+        {
+            const auto i = args.indexOf ("--editorshots");
+            const auto only = args.contains ("--only") ? args[args.indexOf ("--only") + 1].unquoted() : juce::String();
+            setApplicationReturnValue (runEditorShots190wi (juce::File (args[i + 1].unquoted()), only) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--hostlifecycle"))
+        {
+            const auto i = args.indexOf ("--hostlifecycle");
+            const auto cases = args.contains ("--cases") ? args[args.indexOf ("--cases") + 1].unquoted() : juce::String();
+            setApplicationReturnValue (lynx::runHostLifecycle (args[i + 1].unquoted(), args[i + 2].unquoted(), cases));
+            quit();
+            return;
         }
         // --issueshot190jz <prefix> (round 190jz, issues #192, #194, #195): src/IssuesShot190jz.inc
         if (args.contains ("--issueshot190jz"))
@@ -25856,6 +25909,7 @@ private:
 #include "IssuesShot190ng.inc" // round 190ng (issues #215, #217, #219, #220, #222)
 #include "TrackClipsShot190ne.inc" // round 190ne
 #include "TrackStatesShot190op.inc" // round 190op
+#include "AuditRoutes190wi.inc" // round 190wi: the audit 0.1.35 routes (--projectjson, --windowshots, --editorshots, smart tools)
 #include "AutoModesShot190pa.inc" // round 190pa
 #include "Tracks190peShot.inc" // round 190pe
 #include "HeaderGearShot248.inc" // rollup 0.1.31 step 7 (PRs #248 / #256)
@@ -46112,6 +46166,20 @@ private:
     }
 
     // walks the visible components under `root` and logs the texts that don't fit (labels, text buttons, tick boxes)
+    // round 190wi (audit 0.1.35, K.md §6): with LYNX_TEXTFIT_LOG=<file.tsv> every cut text is also kept as a row of
+    // window, component path, language, kind, text, the width the text needs and the width it has (--windowshots writes
+    // them); without it nothing more is done
+    static juce::StringArray& textFitRows()
+    {
+        static juce::StringArray rows;
+        return rows;
+    }
+    static bool textFitRowsOn()
+    {
+        static const bool on = juce::SystemStats::getEnvironmentVariable ("LYNX_TEXTFIT_LOG", {}).isNotEmpty();
+        return on;
+    }
+
     static void checkTextFit (juce::Component& root, const juce::String& where)
     {
         std::set<const juce::Component*> widgetCuts; // (round 190wt: not counted twice by the painted-text probe)
@@ -46120,26 +46188,33 @@ private:
                 return;
             juce::String text;
             bool cut = false;
+            std::optional<juce::Font> usedFont;
+            int available = 0;
             if (auto* label = dynamic_cast<juce::Label*> (&c); label != nullptr && ! label->isBeingEdited())
             {
                 const auto font = label->getLookAndFeel().getLabelFont (*label);
                 const auto area = label->getBorderSize().subtractedFrom (label->getLocalBounds());
                 text = label->getText();
                 cut = textIsCut (font, text, area, juce::jmax (1, (int) ((float) area.getHeight() / font.getHeight())));
+                usedFont = font, available = area.getWidth();
             }
             else if (auto* toggle = dynamic_cast<juce::ToggleButton*> (&c))
             {
                 const auto tick = juce::jmin (16.0f, (float) c.getHeight() - 4.0f);
                 text = toggle->getButtonText();
-                cut = textIsCut (juce::Font (lynx::theme::font (juce::jmin ((float) lynx::theme::type::body, (float) c.getHeight() * 0.75f))), text,
-                                 c.getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 8).withTrimmedRight (2), 2);
+                const juce::Font font (lynx::theme::font (juce::jmin ((float) lynx::theme::type::body, (float) c.getHeight() * 0.75f)));
+                const auto area = c.getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 8).withTrimmedRight (2);
+                cut = textIsCut (font, text, area, 2);
+                usedFont = font, available = area.getWidth();
             }
             else if (auto* button = dynamic_cast<juce::TextButton*> (&c);
                      button != nullptr && (int) button->getProperties().getWithDefault (lynx::theme::LookAndFeel::iconProperty, 0) == 0)
             {
                 text = button->getButtonText();
-                cut = textIsCut (button->getLookAndFeel().getTextButtonFont (*button, button->getHeight()), text,
-                                 button->getLocalBounds().reduced (juce::jmin (8, button->getWidth() / 6), 0), 2);
+                const auto font = button->getLookAndFeel().getTextButtonFont (*button, button->getHeight());
+                const auto area = button->getLocalBounds().reduced (juce::jmin (8, button->getWidth() / 6), 0);
+                cut = textIsCut (font, text, area, 2);
+                usedFont = font, available = area.getWidth();
             }
             if (cut)
             {
@@ -46151,6 +46226,16 @@ private:
                                   + (path.isEmpty() ? juce::String() : " | " + path);
                 textFitLog().addIfNotAlreadyThere (line);
                 widgetCuts.insert (&c);
+                if (textFitRowsOn() && usedFont)
+                {
+                    juce::GlyphArrangement full;
+                    full.addLineOfText (*usedFont, text, 0.0f, 0.0f);
+                    const auto needed = juce::roundToInt (full.getBoundingBox (0, -1, true).getWidth());
+                    auto clean = [] (const juce::String& t) { return t.replaceCharacters ("\t\r\n", "   "); };
+                    textFitRows().addIfNotAlreadyThere (clean (where) + "\t" + clean (path.isEmpty() ? juce::String (typeid (c).name()) : path) + "\t"
+                                                        + lynx::i18n::current() + "\tcut\t" + clean (text) + "\t" + juce::String (needed) + "\t"
+                                                        + juce::String (available));
+                }
             }
             for (auto* child : c.getChildren())
                 visit (*child);

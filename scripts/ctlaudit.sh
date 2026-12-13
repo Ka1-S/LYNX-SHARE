@@ -16,5 +16,5 @@ for f in $CORE tools/ctlaudit.cpp; do
     [[ $f != tools/* && -f $o && $o -nt $f && $o -nt $NEWEST_H ]] || echo "g++ $FL $extra -c $f -o $o"
 done | xargs -P "${JOBS:-8}" -I{} sh -c '{}'
 [[ -d build-local/wavpack ]] || { echo "run scripts/build-local.sh first (C decoders)"; exit 1; }
-g++ "${objs[@]}" build-local/wavpack/*.o build-local/vorbis/*.o build-local/lame/*.o build-local/pocketpy/*.o build-local/monocypher/*.o -o "$O/ctlaudit"
+g++ "${objs[@]}" build-local/wavpack/*.o build-local/vorbis/*.o build-local/lame/*.o build-local/pocketpy/*.o build-local/monocypher/*.o $(ls build-local/libxmp/*.o 2>/dev/null | tr "\n" " ") -o "$O/ctlaudit"
 "$O/ctlaudit" "$@"

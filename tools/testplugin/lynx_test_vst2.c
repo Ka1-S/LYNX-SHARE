@@ -16,6 +16,12 @@
  *   LYNX_TEST_VST2_LATENCY=<n>    reports n samples of latency (initialDelay)
  *   LYNX_TEST_VST2_TIMELOG=<file> the song position audioMasterGetTime gives in the first 64 playing processReplacing calls, one
  *                                 line each: "S <ppqPos> <playing>" ("S none <playing>" without ppqPos) (round 190te)
+ * Round 190ww (audit W5, issue #450): built with -DLYNX_TEST_VST2_SYNTH1LIKE it is "LYNX Test Synth1like": 8 programs
+ * (effSetProgram / effGetProgram / names) and Synth1's habit of keeping a heap pointer in 32 bits: every note-on allocates
+ * a voice buffer, keeps (uint32_t) of its address and writes through that truncated pointer on the next block. In a host
+ * whose heap lives above 4 GB (Windows x64 with high-entropy ASLR on, as LYNX.exe 0.1.34) that is an access violation on
+ * the first note played; FL64.exe (no high-entropy ASLR) and LYNX after round 190wm play it:
+ *   zig cc -shared -O2 -target x86_64-windows-gnu -DLYNX_TEST_VST2_SYNTH1LIKE tools/testplugin/lynx_test_vst2.c -o "LYNX Test Synth1like.dll"
  */
 #ifdef _WIN32
  #include <windows.h>
@@ -80,6 +86,8 @@ typedef struct
     int blocks, crash;
     void* window;
     int timed; /* round 190te: process calls written to LYNX_TEST_VST2_TIMELOG */
+    int program;              /* round 190ww (SYNTH1LIKE) */
+    uint32_t voice32;         /* round 190ww (SYNTH1LIKE): a voice buffer's address cut to 32 bits, as Synth1 keeps it */
 } Synth;
 
 #ifdef _WIN32
@@ -136,6 +144,12 @@ static intptr_t dispatch (Effect* e, int32_t op, int32_t index, intptr_t value, 
         case 1: free (s); return 0;                                 /* close */
         case 10: s->rate = opt; return 0;                           /* setSampleRate */
         case 8: strcpy ((char*) ptr, index == 0 ? "Gain" : index == 1 ? "Tempo" : "Bits"); return 0; /* getParamName */
+#ifdef LYNX_TEST_VST2_SYNTH1LIKE
+        case 2: s->program = (int) (value & 7); s->gain = 0.3f + 0.05f * (float) s->program; return 0; /* setProgram */
+        case 3: return s->program;                                  /* getProgram */
+        case 5: sprintf ((char*) ptr, "Program %d", s->program + 1); return 0; /* getProgramName */
+        case 29: sprintf ((char*) ptr, "Program %d", (int) index + 1); return index < 8; /* getProgramNameIndexed */
+#endif
 #ifdef _WIN32
         case 13:                                                    /* editGetRect */
         {
@@ -182,13 +196,24 @@ static intptr_t dispatch (Effect* e, int32_t op, int32_t index, intptr_t value, 
                         fclose (log);
                     }
                 }
-                if ((d[0] & 0xF0) == 0x90 && d[2] > 0) { s->note = d[1]; s->amplitude = d[2] / 127.0f; }
+                if ((d[0] & 0xF0) == 0x90 && d[2] > 0)
+                {
+                    s->note = d[1];
+                    s->amplitude = d[2] / 127.0f;
+#ifdef LYNX_TEST_VST2_SYNTH1LIKE
+                    s->voice32 = (uint32_t) (uintptr_t) malloc (65536); /* (leaked on purpose: a fresh block per note) */
+#endif
+                }
                 else if ((d[0] & 0xF0) == 0x80 || ((d[0] & 0xF0) == 0x90 && d[2] == 0)) { if (d[1] == s->note) s->amplitude = 0.0f; }
             }
             return 1;
         }
         case 35: return 2;                                          /* getPlugCategory: synth */
+#ifdef LYNX_TEST_VST2_SYNTH1LIKE
+        case 45: strcpy ((char*) ptr, "LYNX Test Synth1like"); return 1; /* getEffectName */
+#else
         case 45: strcpy ((char*) ptr, "LYNX Test Synth"); return 1; /* getEffectName */
+#endif
         case 47: strcpy ((char*) ptr, "LYNX"); return 1;            /* getVendorString */
         case 58: return 2400;                                       /* getVstVersion */
         default: return 0;
@@ -213,6 +238,10 @@ static void processReplacing (Effect* e, float** in, float** out, int32_t n)
     (void) in;
     if (s->crash && ++s->blocks == 20)
         *(volatile int*) 0 = 1;                                     /* LYNX_TEST_VST2_CRASH=process */
+#ifdef LYNX_TEST_VST2_SYNTH1LIKE
+    if (s->voice32 != 0)
+        ((volatile float*) (uintptr_t) s->voice32)[0] = s->amplitude; /* the truncated pointer, written through */
+#endif
     const TimeInfo* t = (const TimeInfo*) s->host (e, 7, 0, 0, 0, 0.0f);
     if (t != 0 && (t->flags & (1 << 10)))
         s->tempo = (float) (t->tempo / 1000.0);
@@ -263,7 +292,11 @@ __declspec (dllexport) Effect* VSTPluginMain (HostCallback host)
     s->effect.setParameter = setParam;
     s->effect.getParameter = getParam;
     s->effect.processReplacing = processReplacing;
+#ifdef LYNX_TEST_VST2_SYNTH1LIKE
+    s->effect.numPrograms = 8;
+#else
     s->effect.numPrograms = 1;
+#endif
     s->effect.numParams = 3;
     s->effect.numInputs = 0;
     s->effect.numOutputs = 2;
@@ -278,7 +311,11 @@ __declspec (dllexport) Effect* VSTPluginMain (HostCallback host)
         s->effect.initialDelay = latency != 0 ? atoi (latency) : 0;
     }
     s->effect.object = s;
+#ifdef LYNX_TEST_VST2_SYNTH1LIKE
+    s->effect.uniqueId = 0x4C585331;                    /* 'LXS1' */
+#else
     s->effect.uniqueId = 0x4C585632;                    /* 'LXV2' */
+#endif
     s->effect.version = 1;
     return &s->effect;
 }

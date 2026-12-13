@@ -60,4 +60,16 @@ juce::String latencyTransportSelfTest (juce::String& log);
 // JSFX latency script and after each "latent:<plugin>" given (a third-party effect that adds latency), in LYNX's process
 // and in a process of its own, off and on. A given plugin that reports no position is listed, not failed.
 int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::String& reportPath);
+
+// Round 190wi (audit 0.1.35, protocol H.md §5): --hostlifecycle <plugin file> <out.json> [--cases scan,load,process,state,params,
+// latency,midi,editor,reload]: one plugin's scripted life in LYNX's host, without a window or an audio device. Each case
+// writes pass / fail, its time and what it measured into the JSON ({"plugin","format","cases":{…},"pass","fail"}); a case
+// that cannot run (no editor, an effect asked for MIDI) is "skipped". The caller runs one plugin per process and kills it
+// on a timeout. Exit code 0 = every case that ran passed.
+// Round 190ww (audit W5) adds the cases notes (a note / chord / pitch-bend sequence), programs (each program set between
+// blocks), programs_race (programs changed on the message thread while another thread plays: issue #450's situation),
+// buses (layout as loaded, then every bus on), sandbox (the plugin in a separate process vs in LYNX's own) and isolation
+// (that child made to crash, then one made to hang); the JSON also says bits32 (bridged) and, on Windows, whether LYNX.exe
+// has high-entropy ASLR on. <out.json>.progress lists each case as it starts (a dead or hung process shows its case).
+int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPath, const juce::String& cases);
 } // namespace lynx
