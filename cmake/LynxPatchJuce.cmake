@@ -1171,6 +1171,16 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("named pipes closed on exec (fix 63)" "LYNX patch (fix 63, issue #359)"
             "        const auto flags = (isInput ? O_RDWR : O_WRONLY) | O_NONBLOCK;"
             "        // LYNX patch (fix 63, issue #359): closed on exec, so a program that LYNX or a plugin starts does not inherit|NL|        // the pipes of a plugin's own process (ChildProcessCoordinator's /tmp/p<hex>_in / _out) or of the windows inbox|NL|        const auto flags = (isInput ? O_RDWR : O_WRONLY) | O_NONBLOCK | O_CLOEXEC;")
+    elseif(file MATCHES "juce_JSON.cpp$")
+        # --- fix 93 (round 190yb, fuzzing): a JSON integer of more than 18 digits overflowed int64 (undefined behaviour) in
+        # a .lynx project, a channel / effect / mixer-track state or the clipboard. Unsigned arithmetic wraps the same
+        # way the machine did, without the undefined behaviour; every number that fits reads as before.
+        lynx_juce_fix("JSON integers without signed overflow (fix 93)" "LYNX patch (fix 93, round 190yb)"
+            "                intValue = intValue * 10 + digit;"
+            "                intValue = (int64) ((uint64) intValue * 10u + (uint64) digit); // LYNX patch (fix 93, round 190yb): no signed overflow")
+        lynx_juce_fix("JSON integers without signed overflow, sign (fix 93)" "LYNX patch (fix 93): the sign"
+            "        auto correctedValue = isNegative ? -intValue : intValue;"
+            "        auto correctedValue = isNegative ? (int64) (0u - (uint64) intValue) : intValue; // LYNX patch (fix 93): the sign")
     elseif(file MATCHES "juce_Direct2DHwndContext_windows.cpp$")
         lynx_juce_fix("Direct2D present pacing: declarations" "LYNX patch (round 190gv, fix 33): JUCE 8.0.4 paced"
             "namespace juce|NL|{|NL||NL|struct Direct2DHwndContext::HwndPimpl : public Direct2DGraphicsContext::Pimpl|NL|{"
@@ -1245,6 +1255,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_processors/format_types/juce_LV2PluginFormat.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_core/json/juce_JSON.cpp") # (fix 93)
     # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)
     if(APPLE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 67)
