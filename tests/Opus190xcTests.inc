@@ -281,7 +281,7 @@ TEST (opus190xc_damaged_files_never_crash_hang_or_balloon)
         for (int k = 0; k < 60; ++k)
         {
             auto b = src;
-            const auto at = random() % b.size(), len = 1 + random() % 64;
+            const std::size_t at = random() % b.size(), len = 1 + random() % 64; // (one type: macOS's mt19937 result is unsigned int)
             if (k % 2 == 0)
                 b.erase (b.begin() + (std::ptrdiff_t) at, b.begin() + (std::ptrdiff_t) std::min<std::size_t> (b.size(), at + len));
             else
