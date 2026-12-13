@@ -1,26 +1,31 @@
 ---
-source: 13e2294374
+source: 75df0b4d2b
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Mixer
 
-![Her iz için bir kanal bulunan Mixer](/assets/img/learn/mixing-basics-1.webp)
+![Her track için bir şerit bulunan Mixer](/assets/img/learn/mixing-basics-1.webp)
 
-1. Mixer'i `F9` ile açın. Her izin bir kanalı vardır: ad, pan, fader, sessiz, solo ve ölçer.
-2. Solda duran Master kanalı, duyduğunuz ve dışa aktarmanın yazdığı şeydir.
+1. Mixer'ı `F9` ile açın. Her track'in bir şeridi vardır: ad, pan, fader, mute, solo ve ölçer.
+2. Solda duran Master şeridi, duyduğunuz ve export'un yazdığı şeydir.
 
 ## Seviye ve pan
 
 ![Aşağı çekilmiş bir fader](/assets/img/learn/mixing-basics-2.webp)
 
-1. İzin seviyesini ayarlamak için bir fader'ı sürükleyin. Seviyeleri önce, herhangi bir efektten önce ayarlayın.
-2. Fader'ın üstündeki knob izi sola veya sağa kaydırır.
+1. Track'in seviyesini ayarlamak için bir fader'ı sürükleyin. Seviyeleri önce, herhangi bir efektten önce ayarlayın.
+2. Fader'ın üstündeki knob track'i sola veya sağa pan eder.
 
-## Sessiz, solo ve ölçer
+Bir sesi pan ettiğinizde seviyesi de biraz değişir. LYNX SHARE'de, FL Studio'da olduğu gibi, ortaya pan edilmiş bir track normal seviyesinde (0 dB) çalar. Knob'u ne kadar çevirirseniz, çevirdiğiniz taraf o kadar yükselir; en kenarda 3 dB'ye kadar daha yüksek olur, diğer taraf ise hiçbir şeye kadar kısılır. Yani tamamen sola veya sağa pan edilmiş bir ses, ortadaki aynı sesten biraz daha yüksektir. Seviyeleri ayarlarken bunu aklınızda tutun ve bir şeyi uzağa pan ettikten sonra dengeyi yeniden kontrol edin.
 
-![Bir izde solo](/assets/img/learn/mixing-basics-3.webp)
+Bu, FL Studio'nun `Dairesel` pan yasasıdır. Projeler bunun yerine, yüksek tarafın hiç güçlendirilmediği `Üçgen` yasasını kullanabilir. Seçim `Seçenekler › Proje ayarları (tempo, ölçü işareti)...` içinde, `Pan yasası` altındadır. FL Studio'dan gelen bir proje kendi ayarını da beraberinde getirir.
 
-1. Yeşil anahtar bir izi susturur; geri getirmek için tekrar tıklayın.
-2. `S` izi solo yapar: yalnızca onu duyarsınız. Her şeyi duymak için tekrar tıklayın.
-3. Master ölçerini izleyin: en yüksek tepeleri kırmızıdan uzak tutun.
+## Mute, solo ve ölçer
+
+![Bir track'te solo](/assets/img/learn/mixing-basics-3.webp)
+
+1. Yeşil anahtar bir track'i susturur; geri getirmek için tekrar tıklayın.
+2. `S` track'i solo yapar: yalnızca onu duyarsınız. Her şeyi duymak için tekrar tıklayın.
+3. Master ölçerini izleyin: en yüksek peak'leri kırmızıdan uzak tutun.
 
 Ayrıca bkz. [Mixer](/wiki/mixer/).

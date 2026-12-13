@@ -1,9 +1,10 @@
 ---
-source: 21b5d51f12
+source: 1c441a5451
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Das Clip-Start-Layout: ein Clip-Raster mit Szenen neben der Playlist](/assets/img/cliplaunch.webp)
 
-LYNX SHARE startet im Pattern-Arbeitsablauf: ein Channel Rack, Patterns und eine Playlist. Der Clip-Start-Arbeitsablauf ist optional und fügt neben der Playlist ein Clip-Raster mit Szenen hinzu. LYNX SHARE liest und schreibt `.als`-Sets. Es hat keine Verbindung zu Ableton.
+LYNX SHARE startet im Pattern-Layout: ein Channel Rack, Patterns und eine Playlist. Das Clip-Start-Layout ist optional und fügt neben der Playlist ein Clip-Raster mit Szenen hinzu. LYNX SHARE liest und schreibt `.als`-Sets. Es hat keine Verbindung zu Ableton.
 
 Diese Seite ist auch für Nutzer von Bitwig Studio: Das Clip-Raster funktioniert genauso, und die DAWproject-Dateien (`.dawproject`) von Bitwig öffnen sich mit `Datei › Öffnen...` und werden von `Datei › Exportieren › DAWproject (.dawproject)...` geschrieben.
 
@@ -17,7 +18,7 @@ Was anders ist als in Live:
 
 - Die Playlist ist das Arrangement, und ihre Spuren sind die Spalten des Rasters. Eine Spur, die einen Clip gestartet hat, bleibt im Raster, bis du `Zurück zur Playlist` drückst.
 - Außerhalb des Rasters gelten die Tasten von FL Studio. `Ctrl+Z` macht einen Schritt rückgängig, und noch einmal gedrückt wiederholt es ihn.
-- Nur einige der eigenen Geräte von Live werden umgewandelt (siehe Gut zu wissen). Plugins von Drittanbietern kommen mit ihrem Zustand mit.
+- Nur einige der eigenen Devices von Live werden umgewandelt (siehe Gut zu wissen). Plugins von Drittanbietern kommen mit ihrem Zustand mit.
 - Das Pattern-Layout, die Arbeitsweise von FL Studio mit Channel Rack und Patterns, arbeitet am selben Projekt.
 
 ## Ein Live-Set öffnen
@@ -33,7 +34,7 @@ Was anders ist als in Live:
 
 | In Live | In LYNX SHARE |
 |---|---|
-| Session-Ansicht | Das Clip-Raster des Clip-Start-Arbeitsablaufs |
+| Session-Ansicht | Das Clip-Raster des Clip-Start-Layouts |
 | Arrangement-Ansicht | Die Playlist |
 | Spuren | Playlist-Spuren, die die Spalten des Clip-Rasters sind |
 | Szenen | Szenen, die Zeilen des Clip-Rasters. Eine Szene kann beim Start das Tempo setzen |
@@ -42,7 +43,7 @@ Was anders ist als in Live:
 | Follow Actions | Action A und Action B mit je einer Wahrscheinlichkeit |
 | Clip-Stopp-Tasten | Ein leerer Slot kann eine Stopp-Taste haben |
 | Zurück zum Arrangement | `Zurück zur Playlist` |
-| Warp-Modi | `Schläge`, `Töne`, `Textur` und `Komplex` unter `Kanaleinstellungen › Time-Stretch` |
+| Warp-Modi | `Schläge`, `Töne`, `Textur`, `Re-Pitch`, `Komplex` und `Complex Pro` in der Clip-Ansicht des Clip-Start-Layouts; siehe [Stretch- und Warp-Modi](/wiki/stretch-and-warp-modes/) |
 | Simpler, Sampler und Drum Racks | Sampler von LYNX SHARE |
 | `.als`-Set | `.lynx`-Projektdatei |
 
@@ -58,7 +59,7 @@ Ein Slot enthält einen Pattern-Clip oder einen Audioclip.
 
 Follow Actions laufen nach einer Anzahl von Takten oder Durchgängen des Clips. Die Aktionen sind `Keine Aktion`, `Stopp`, `Erneut abspielen`, `Vorherige`, `Weiter`, `Erste`, `Letzter`, `Beliebige` und `Sonstige`. Ein Schalter aktiviert oder deaktiviert Follow Actions für das ganze Raster.
 
-Wähle mehrere Clips und dann `Folgeaktionskette erstellen` in ihrem Menü (`Ctrl+Shift+Enter`), wie in Live: Jeder Clip spielt einmal und geht zum nächsten über, und der letzte springt zurück zum ersten. Audio, das ins Raster oder in die Playlist des Clip-launch-Layouts gezogen wird, wird auf das Projekttempo gewarpt (`Im Clip-launch-Layout gezogenes Audio folgt dem Tempo` in den LYNX-Extras).
+Wähle mehrere Clips und dann `Folgeaktionskette erstellen` in ihrem Menü (`Ctrl+Shift+Enter`), wie in Live: Jeder Clip spielt einmal und geht zum nächsten über, und der letzte springt zurück zum ersten. Audio, das ins Raster oder in die Playlist des Clip-Start-Layouts gezogen wird, wird auf das Projekttempo gewarpt (`Im Clip-launch-Layout gezogenes Audio folgt dem Tempo` in den LYNX-Extras).
 
 ## Was aus einer .als importiert wird
 
@@ -88,17 +89,63 @@ Wähle mehrere Clips und dann `Folgeaktionskette erstellen` in ihrem Menü (`Ctr
 
 Ein Bericht nach dem Export listet auf, was ausgelassen wurde.
 
+## Die Devices von Live und was aus ihnen wird
+
+Wenn du ein `.als`-Set öffnest, wird jedes Live-Device in dieser Tabelle nachgeschlagen. Die Einstellungen und die Automation des Devices kommen mit, wo die Tabelle es sagt; der Importbericht listet auf, was ausgelassen wurde.
+
+| Live-Device | Wird in LYNX SHARE zu |
+|---|---|
+| Simpler, Sampler | Ein Sampler-Kanal, mit Zonen, Hüllkurven, Filter und Loop |
+| Drum Rack, Instrument Rack, Audio Effect Rack | Drum Rack, Instrument Rack und Audio Effect Rack, mit Ketten und Makros |
+| Operator | Tetra |
+| Wavetable | Helix |
+| Meld | Braid |
+| Drift | Der eingebaute Synth |
+| EQ Eight | Facet EQ |
+| EQ Three | Prism Multiband (3 Bänder) |
+| Channel EQ | EQ |
+| Utility | Utility |
+| Delay, Echo | Echoform |
+| Grain Delay | Echoform im Pitch-Modus |
+| Reverb | Atrium |
+| Hybrid Reverb | Ein Audio Effect Rack aus Atrium (Halo für Shimmer), Fruity Convolver, Facet EQ und Utility |
+| Compressor | Crest Compressor (Sentry Gate im Expand-Modus) |
+| Glue Compressor | Crest Compressor, Bus-Stil |
+| Multiband Dynamics | Prism Multiband |
+| Limiter | Apex Limiter |
+| Gate | Sentry Gate |
+| Saturator | Ember Saturator |
+| Overdrive | Distortion |
+| Drum Buss | Anvil Bus |
+| Roar | Ein Audio Effect Rack aus Ember Saturator oder Lo-fi, Filter, Facet EQ, Crest Compressor und Utility |
+| Auto Filter | Filter, mit einem Peak Controller für seinen LFO oder Envelope Follower |
+| Chorus-Ensemble | Chorus |
+| Auto Pan | Auto-pan, wenn es als Panner genutzt wird |
+| Redux | Lo-fi |
+| Erosion | Corrode |
+| Vinyl Distortion | Platter |
+| Corpus | Soundboard |
+| Spectral Time | Timeprism |
+| Spectral Resonator | Harmonia |
+| Looper | Ein leerer Edison oder ein stummgeschaltetes Utility |
+| Arpeggiator | Der Arpeggiator des Kanals |
+| Chord, Pitch, Velocity, Note Length | In die Noten der Clips geschrieben |
+| MIDI Effect Rack | Seine Devices wie auf der Spur, oder in die Noten geschrieben |
+| VST-, VST3- und AU-Plugins | Dasselbe Plugin, mit seinem gespeicherten Zustand |
+
+Für diese Live-Devices gibt es noch keine Entsprechung. Sie entfallen, und der Importbericht listet sie auf: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, die älteren Phaser, Flanger und Frequency Shifter, die MIDI-Effekte Scale und Random sowie Max-for-Live-Devices. Ein Instrument, das entfällt, hinterlässt auf seiner Spur den eingebauten Synth, sodass die Noten trotzdem spielen.
+
 ## Gut zu wissen
 
 - Viele der eigenen Devices von Live kommen als die von LYNX SHARE herein, mit ihren Einstellungen und ihrer Automation: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable und Meld. Die übrigen entfallen und stehen im Importbericht.
 - Instrument- und Audio-Effect-Racks kommen mit ihren Ketten, Zonen und Makros, und ein Drum Rack wird zum Drum Rack von LYNX SHARE. Der Arpeggiator von Live wird zum Arpeggiator des Kanals. Pitch, Velocity, Chord, Note Length und MIDI-Effect-Racks werden in die Noten geschrieben.
 - Der Importbericht listet auf, was ausgelassen wurde.
 - In der Device-Ansicht zeigt ein Rack die Devices seiner Ketten direkt an, und der Macro-Map-Modus (die `Map`-Buttons des Racks) gibt einen Device-Parameter an ein Makro, wie in Live.
-- Der Session-Mixer hat den Solo-/Cue-Schalter von Live, mit einem `Cue Out` für deine Kopfhörer und einer `Cue-Lautstärke`.
+- Der Session-Mixer hat den Solo-/Cue-Schalter von Live, mit einem `Cue Out` für deine Kopfhörer und einem `Cue-Lautstärke`.
 - Live kürzt Audioclips, die sich in einem exportierten Set überlappen.
 - Warp-Marker aus einem Live-Set bleiben beim Import erhalten und werden beim Export zurückgeschrieben.
 
-## Verwandt
+## Siehe auch
 
 - [Playlist](/wiki/playlist/)
 - [Layouts](/wiki/layouts/)

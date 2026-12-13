@@ -44,7 +44,7 @@ What is different from Live:
 | Follow actions | Action A and Action B with a chance for each |
 | Clip stop buttons | An empty slot can have a stop button |
 | Back to Arrangement | `Back to Playlist` |
-| Warp modes | `Beats`, `Tones`, `Texture` and `Complex` in `Channel settings › Time stretch` |
+| Warp modes | `Beats`, `Tones`, `Texture`, `Re-Pitch`, `Complex` and `Complex Pro` in the Clip-launch layout's clip view; see [Stretch and warp modes](/wiki/stretch-and-warp-modes/) |
 | Simpler, Sampler and drum racks | LYNX SHARE samplers |
 | `.als` set | `.lynx` project file |
 
@@ -89,6 +89,52 @@ Select several clips and choose `Create Follow Action Chain` in their menu (`Ctr
 | The clip grid as Session clips and scenes, racks and Drum Racks | |
 
 A report after the export lists what was left out.
+
+## Live's devices and what they become
+
+When you open a `.als` set, each Live device is looked up in this table. The device's settings and automation come across where the table says so; the import report lists anything that was left out.
+
+| Live device | Becomes in LYNX SHARE |
+|---|---|
+| Simpler, Sampler | A Sampler channel, with its zones, envelopes, filter and loop |
+| Drum Rack, Instrument Rack, Audio Effect Rack | The Drum Rack, Instrument Rack and Audio Effect Rack, with chains and macros |
+| Operator | Tetra |
+| Wavetable | Helix |
+| Meld | Braid |
+| Drift | The built-in Synth |
+| EQ Eight | Facet EQ |
+| EQ Three | Prism Multiband (3 bands) |
+| Channel EQ | EQ |
+| Utility | Utility |
+| Delay, Echo | Echoform |
+| Grain Delay | Echoform in Pitch mode |
+| Reverb | Atrium |
+| Hybrid Reverb | An Audio Effect Rack built from Atrium (Halo for Shimmer), Fruity Convolver, Facet EQ and Utility |
+| Compressor | Crest Compressor (Sentry Gate in Expand mode) |
+| Glue Compressor | Crest Compressor, Bus style |
+| Multiband Dynamics | Prism Multiband |
+| Limiter | Apex Limiter |
+| Gate | Sentry Gate |
+| Saturator | Ember Saturator |
+| Overdrive | Distortion |
+| Drum Buss | Anvil Bus |
+| Roar | An Audio Effect Rack built from Ember Saturator or Lo-fi, Filter, Facet EQ, Crest Compressor and Utility |
+| Auto Filter | Filter, with a Peak Controller for its LFO or envelope follower |
+| Chorus-Ensemble | Chorus |
+| Auto Pan | Auto-pan, when it is used as a panner |
+| Redux | Lo-fi |
+| Erosion | Corrode |
+| Vinyl Distortion | Platter |
+| Corpus | Soundboard |
+| Spectral Time | Timeprism |
+| Spectral Resonator | Harmonia |
+| Looper | An empty Edison, or a muted Utility |
+| Arpeggiator | The channel's arpeggiator |
+| Chord, Pitch, Velocity, Note Length | Written into the clips' notes |
+| MIDI Effect Rack | Its devices as on the track, or written into the notes |
+| VST, VST3 and AU plugins | The same plugin, with its saved state |
+
+These Live devices have no match yet. They are dropped, and the import report lists them: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, the legacy Phaser, Flanger and Frequency Shifter, the Scale and Random MIDI effects, and Max for Live devices. An instrument that is dropped leaves its track with the built-in Synth, so the notes still play.
 
 ## Good to know
 

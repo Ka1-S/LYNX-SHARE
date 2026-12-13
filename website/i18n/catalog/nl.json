@@ -204,5 +204,20 @@
 "c.gen-vfx-script": "Een Patcher-noteprocessor die door een Python-script wordt aangestuurd dat noten kan wijzigen, maken en vertragen. Draait met de ingebouwde Python van LYNX SHARE.",
 "c.gen-vfx-sequencer": "Een Patcher-noteprocessor die vastgehouden noten omzet in arpeggio's en stapsequenties, met een bank van 128 programma's met zes lanes van 64 stappen.",
 "c.gen-voltage-controller": "Zet noten om in stuurspanningen en klokpulsen voor modulaire apparatuur, via een DC-gekoppelde audio-interface. Maakt zelf geen hoorbaar geluid.",
-"c.gen-wave-traveller": "Speelt een geladen sample af door een leespositie langs een getekende curve te bewegen, met een tweede curve voor volume. Speelt geïmporteerde FL Studio Wave Traveller-kanalen."
+"c.gen-wave-traveller": "Speelt een geladen sample af door een leespositie langs een getekende curve te bewegen, met een tweede curve voor volume. Speelt geïmporteerde FL Studio Wave Traveller-kanalen.",
+"c.gen-sampler": "De basis-samplespeler: één sample per kanaal, bespeeld vanaf het toetsenbord of de Pianorol, met time stretching, vooraf berekende effecten, loop-punten en een LYNX-extrasectie voor envelope, filter en gain.",
+"c.gen-audio-clip": "Een kanaal dat één audiobestand helemaal afspeelt, zonder te transponeren. Audioclips in de Playlist gebruiken dezelfde pagina.",
+"c.gen-fruity-drumsynth-live": "Drumsynthesizer met 120 patches, één per toets, elk opgebouwd uit twee oscillators, een opgenomen golfvorm met ruismix, een retriggersectie en velocity-routing.",
+"c.gen-autogun": "Additieve synthesizer op de Ogun-engine, met een Magic Dust-trap, spectrale klankregelaars, unison, filter, driebands-EQ en chorus, delay en reverb.",
+"c.gen-directwave": "Multisample-speler opgebouwd uit zones, elk met een eigen toets- en velocitybereik, loop, twee filters, envelopes, LFO's en een modulatiematrix met 16 slots, plus delay, chorus, reverb en twee distortions op het programma.",
+"c.gen-tetra": "LYNX' eigen vier-operator-FM-synthesizer met elf algoritmen, operatorgolven, gevormde envelopes met loopmodi, een filter, een LFO, een pitch-envelope en een wave shaper.",
+"c.gen-helix": "LYNX' eigen wavetablesynthesizer met twee tabeloscillators plus een derde, een sub, een sample, granulaire en spectrale bronnen, twee filters, envelopes, LFO's, een modulatiematrix, unison en een effectenrack.",
+"c.gen-braid": "LYNX' eigen macrosynthesizer met twee engines, elk met een oscillator met 25 algoritmen, een filter met 17 typen, envelopes en twee LFO's, plus een modulatiematrix, unison en een drive en limiter per stem.",
+"c.gen-lynx-model": "LYNX' eigen physical-modellinginstrument voor mallet-geluiden: marimba, vibrafoon, xylofoon, glockenspiel, buisklokken en kalimba, bespeeld door een model van een aangeslagen staaf in plaats van samples.",
+"c.fx-anvil-bus": "Drumbusprocessor: een drivetrap met drie typen, crunch, damp, een transient shaper, een gestemde lage boom en een vaste drumcompressor, met meters.",
+"c.fx-corrode": "Degrader die een zeer korte delay beweegt met een sinus of banddoorlaatruis en zo gezoem, korreligheid en vervaging toevoegt die met de frequentie toenemen.",
+"c.fx-soundboard": "Resonerend lichaam: de ingang laat een bank gestemde modi klinken, opgesteld als een balk, marimbastaaf, snaar, membraan, plaat, pijp of buis.",
+"c.fx-platter": "Plaatslijtage-effect: naaldvolgfout en pinch-vervorming op twee banden van de ingang, plus oppervlaktekraken.",
+"c.fx-timeprism": "Spectrale delay en freezer: elke frequentie krijgt een eigen delaytijd, met tilt, spray, shift, feedback en een freezer die het geluid vasthoudt.",
+"c.fx-harmonia": "Spectrale resonator: de ingang prikkelt tot 256 partialen van een gekozen frequentie, met stretch, shift, damping, modulatie en unison."
 }

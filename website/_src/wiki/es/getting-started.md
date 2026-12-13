@@ -1,7 +1,8 @@
 ---
-source: 845f812ba3
+source: a82c560f81
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE es una DAW gratuita y de código abierto para Windows, macOS y Linux con tres diseños en un solo programa. El predeterminado es el diseño Patrón: programas patrones en el Channel Rack y el Piano Roll, los arreglas en la Playlist y los mezclas en el Mixer. El diseño de lanzamiento de clips lanza clips y escenas desde una cuadrícula, al estilo de Ableton Live, y el diseño simple mezcla el estilo accesible de una sola ventana de BandLab con la forma de trabajar de FL Studio Mobile. `Ver › Estilo de diseño` cambia entre ellos en cualquier momento. Abre proyectos de FL Studio (`.flp`), sets de Ableton Live (`.als`), proyectos de FL Studio Mobile (`.flm`), archivos DAWproject, proyectos de GarageBand y BandLab y módulos de tracker, exporta `.flp`, `.als`, `.dawproject` y `.flm`, y guarda su propio formato `.lynx`.
+LYNX SHARE es una DAW gratuita y de código abierto para Windows, macOS y Linux con tres diseños en un solo programa. El predeterminado es el flujo de trabajo de FL Studio: programas patrones en el Channel Rack y el Piano Roll, los arreglas en la Playlist y los mezclas en el Mixer. El diseño de lanzamiento de clips lanza clips y escenas desde una cuadrícula, al estilo de Ableton Live, y el diseño simple mezcla el estilo accesible de una sola ventana de BandLab con la forma de trabajar de FL Studio Mobile. `Ver › Estilo de diseño` cambia entre ellos en cualquier momento. Abre proyectos de FL Studio (`.flp`), sets de Ableton Live (`.als`), proyectos de FL Studio Mobile (`.flm`), archivos DAWproject, proyectos de GarageBand y BandLab y módulos de tracker, exporta `.flp`, `.als`, `.dawproject` y `.flm`, y guarda su propio formato `.lynx`.
 
 Es una beta. Espera errores y guarda a menudo.
 
@@ -27,7 +28,7 @@ Los plugins de terceros son opcionales. LYNX SHARE tiene sus propios instrumento
 
 ## Guarda tu trabajo
 
-`Ctrl+S` guarda, `Ctrl+Shift+S` guarda con un nombre nuevo y `Ctrl+Alt+S` guarda una versión nueva (Song_2, Song_3 y así sucesivamente); en el Diseño Pattern también lo hace `Ctrl+N`, como en FL Studio. Hay un autoguardado, accesible desde `Archivo › Abrir carpeta de autoguardado` y `Archivo › Revertir a la última copia de seguridad...`.
+`Ctrl+S` guarda, `Ctrl+Shift+S` guarda con un nombre nuevo y `Ctrl+Alt+S` guarda una versión nueva (Song_2, Song_3 y así sucesivamente); en el diseño Patrón también lo hace `Ctrl+N`, como en FL Studio. Hay un autoguardado, accesible desde `Archivo › Abrir carpeta de autoguardado` y `Archivo › Revertir a la última copia de seguridad...`.
 
 `Archivo › Nuevo desde plantilla` tiene cuatro puntos de partida: Empty, Basic beat, Trap with 808 y House.
 
@@ -45,7 +46,7 @@ LYNX.exe --showcase out.lynx
 
 | Quieres | Lee |
 |---|---|
-| Elegir un diseño | [Disposiciones](/wiki/layouts/), [Diseño sencillo](/wiki/simple-layout/) |
+| Elegir un diseño | [Disposiciones](/wiki/layouts/), [Diseño simple](/wiki/simple-layout/) |
 | Aprender cada ventana | [Channel Rack](/wiki/channel-rack/), [Piano Roll](/wiki/piano-roll/), [Playlist](/wiki/playlist/), [Mixer](/wiki/mixer/), [Browser](/wiki/browser/) |
 | Abrir un proyecto de otro programa | [Si vienes de FL Studio](/wiki/coming-from-fl-studio/), [Si vienes de Ableton Live](/wiki/coming-from-ableton/) |
 | Usar tus plugins VST, CLAP, LV2 o AU | [Plugins](/wiki/plugins/) |
@@ -66,3 +67,5 @@ LYNX.exe --showcase out.lynx
 - [Recorrido por la ventana](/wiki/tour/)
 - [Tu primera canción](/wiki/first-song/)
 - [Descargar](/download/)
+- [Canciones de demostración y contenido integrado](/wiki/demo-content/)
+- [Consejos de rendimiento](/wiki/performance-tips/)

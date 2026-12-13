@@ -1,14 +1,16 @@
 ---
-source: e954a3440f
+source: 3d9fec6199
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Bevor du anfängst
 
 - Schließe ein Mikrofon oder ein Headset an, und wähle es unter `Optionen › Audioeinstellungen...` als Eingabegerät.
 - Trage Kopfhörer, damit das Mikrofon die Wiedergabe nicht mit aufnimmt.
+- Stimme zuerst. Klicke in der oberen Leiste auf `Stimmgerät` und sing einen Ton oder spiel eine Saite. Die Nadel zeigt, wie weit du vom Ton entfernt bist, und wird grün, wenn du innerhalb von 3 Cent liegst. Zieh an der Referenzzahl, um sie von 440 Hz zu ändern, und doppelklicke darauf, um zurückzugehen.
 
 ## Füge eine Stimmenspur hinzu
 
-![Die Auswahl Neue Spur mit Voice / audio an erster Stelle](/assets/img/learn/record-voice-1.webp)
+![Die Auswahl New track mit Voice / audio an erster Stelle](/assets/img/learn/record-voice-1.webp)
 
 1. Klicke im Einfachen Layout auf `+ Spur hinzufügen`.
 2. Klicke auf `Stimme / Audio`. Eine Stimmenspur erscheint unter den anderen, scharfgeschaltet zur Aufnahme vom ersten Eingang deines Audiogeräts.
@@ -23,7 +25,7 @@ Die Schaltfläche `+ Stimme-Spur` auf der Karte `Als Nächstes: 3 Dinge zum Ausp
 1. Drücke Record in der Symbolleiste.
 2. Beim ersten Mal fragt ein Fenster, was aufgenommen werden soll. Wähle `Audio, in die Playlist als Audioclip`. Hake `Meine Auswahl merken (Rechtsklick auf die Aufnahmetaste für den Aufnahmefilter)` an, um diese Wahl zu behalten.
 3. Drücke Play, dann sing oder sprich. Der Take wird auf der Stimmenspur gezeichnet, während du aufnimmst.
-4. Drücke Stop. Der Take ist jetzt ein Audio-Clip auf der Zeitleiste.
+4. Drücke Stop. Der Take ist jetzt ein Audioclip auf der Zeitleiste.
 5. Drücke Record noch einmal, um die Aufnahme auszuschalten, damit das nächste Play nur abspielt.
 
 ![Der Take auf der Stimmenspur](/assets/img/learn/record-voice-3.webp)

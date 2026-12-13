@@ -1,16 +1,18 @@
 ---
-source: e954a3440f
+source: 3d9fec6199
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Antes de começar
 
 - Ligue um microfone ou um headset e escolha-o em `Opções › Configurações de áudio...` como dispositivo de entrada.
 - Use fones de ouvido, para que o microfone não capte o que está tocando.
+- Afine primeiro. Clique em `Afinador` na barra superior e cante uma nota, ou toque uma corda. A agulha mostra o quanto você está longe da nota e fica verde quando você está a até 3 cents. Arraste o número de referência para mudá-lo dos 440 Hz, e dê um clique duplo nele para voltar.
 
 ## Adicione uma faixa de voz
 
 ![O seletor de nova faixa com Voice / audio em primeiro](/assets/img/learn/record-voice-1.webp)
 
-1. No Layout Simple, clique em `+ Adicionar faixa`.
+1. No layout Simple, clique em `+ Adicionar faixa`.
 2. Clique em `Voz / áudio`. Uma faixa de voz aparece sob as outras, armada para gravar da primeira entrada do seu dispositivo de áudio.
 3. O dock sob a linha do tempo mostra a faixa, com o medidor `Nível de entrada` à direita. Cante uma nota e veja o medidor se mexer.
 
@@ -43,6 +45,6 @@ O botão `+ Faixa de voz` do cartão `Próximo: 3 coisas para testar` faz o mesm
 - Não entra som? Confira o dispositivo de entrada em `Opções › Configurações de áudio...`. Uma faixa de voz grava da primeira entrada do dispositivo.
 - `Preset`, acima dos efeitos, carrega uma cadeia pronta de efeitos para voz.
 - `Voz limpa`, no menu da faixa, reduz o ruído de fundo.
-- No Layout Pattern ou Clip-launch, escolha a entrada na caixa de entrada de uma trilha do Mixer e arme essa trilha, ou use `Ferramentas › Gravação de áudio com um clique › Na playlist como clipe de áudio`. Veja [Gravação](/wiki/recording/).
+- No layout Pattern ou Clip-launch, escolha a entrada na caixa de entrada de uma trilha do Mixer e arme essa trilha, ou use `Ferramentas › Gravação de áudio com um clique › Na playlist como clipe de áudio`. Veja [Gravação](/wiki/recording/).
 
 Veja também [Gravação](/wiki/recording/) e [Layout Simple](/wiki/simple-layout/).

@@ -1,5 +1,6 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La parte bassa della Gestione plugin, con la nota che ogni file di plugin viene esaminato in un processo separato](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -24,7 +25,7 @@ Al primo avvio, LYNX SHARE scansiona le cartelle dei plugin in background mentre
 
 Il VST2 non è ospitato su macOS. Su Linux, i plugin per Windows funzionano con [yabridge](https://github.com/robbert-vdh/yabridge) e Wine, che installi tu: aggiungi la cartella con cui yabridge si sincronizza come cartella dei plugin.
 
-Gli script JSFX, il formato di effetti e strumenti di REAPER, funzionano su ogni sistema: LYNX SHARE include 31 script gratuiti (di chokehold, licenza MIT), nel Browser in `Database dei plugin › Effetti › JSFX` e `Database dei plugin › Generatori › JSFX` e nel selettore dei plugin. Trova anche gli script in `Documents/LYNX/JSFX` e nella cartella Effects di REAPER, e `Impostazioni › File › Cartelle JSFX` aggiunge altre cartelle. LYNX SHARE mostra gli slider di uno script in un pannello proprio; uno script che disegna la propria schermata mostra solo i suoi slider.
+Gli script JSFX, il formato di effetti e strumenti di REAPER, funzionano su ogni sistema: LYNX SHARE include 31 script gratuiti (di chokehold, licenza MIT), nel Browser in `Database dei plugin › Effetti › JSFX` e `Database dei plugin › Generatori › JSFX` e nel selettore dei plugin. Trova anche gli script in `Documents/LYNX/JSFX` e nella cartella Effects di REAPER, e `Impostazioni › File › Cartelle JSFX` aggiunge altre cartelle. LYNX SHARE mostra gli slider di uno script in un pannello proprio. La sezione `@gfx`, la parte di uno script che disegna la propria grafica (meter, curve, tastiere), non viene disegnata: uno script così suona comunque, ma lo imposti solo con i suoi slider.
 
 ## La Gestione plugin
 

@@ -87,6 +87,10 @@ Errors have this form:
 ```
 
 Codes include `invalid`, `busy`, `changed`, `limit`, `failed` and `uncertain`.
+A request that needs playback and recording stopped is refused with `busy` while a recording or a held mouse
+gesture is active and for full project snapshots and edits. The typed pattern, instrument, plugin, Playlist and history
+operations answer `invalid` with the message "Stop playback ..." in the same situation, so a client should read the
+message as well as the code before it retries.
 An uncertain write may have committed. Inspect the project before deciding what
 to do; never automatically repeat it. Loss of a write response has the same
 ambiguity even when no structured error arrives. Authentication failures disclose

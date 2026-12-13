@@ -1,16 +1,18 @@
 ---
-source: e954a3440f
+source: 3d9fec6199
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Sebelum mulai
 
 - Colokkan mikrofon atau headset, dan pilih sebagai perangkat input di `Opsi › Pengaturan audio...`.
 - Pakai headphone, supaya mikrofon tidak menangkap suara pemutaran.
+- Setel nada dulu. Klik `Tuner` di bilah atas dan nyanyikan satu nada, atau petik satu senar. Jarum menunjukkan seberapa jauh kamu dari nada itu dan berubah hijau saat kamu berada dalam 3 cent. Seret angka referensi untuk mengubahnya dari 440 Hz, dan klik dua kali untuk kembali.
 
 ## Tambahkan track Voice
 
 ![Pemilih New track dengan Voice / audio di urutan pertama](/assets/img/learn/record-voice-1.webp)
 
-1. Di tata letak sederhana, klik `+ Tambah trek`.
+1. Di Simple layout, klik `+ Tambah trek`.
 2. Klik `Vokal / audio`. Track Voice muncul di bawah yang lain, siap merekam dari input pertama perangkat audiomu.
 3. Dock di bawah linimasa menampilkan track itu, dengan meter `Level input` di kanan. Nyanyikan satu nada dan lihat meter bergerak.
 
@@ -18,7 +20,7 @@ Tombol `+ Trek voice` di kartu `Berikutnya: 3 hal untuk dicoba` melakukan hal ya
 
 ## Rekam satu take
 
-![Jendela Perekaman: apa yang ingin kamu rekam?](/assets/img/learn/record-voice-2.webp)
+![Jendela Recording: apa yang ingin kamu rekam?](/assets/img/learn/record-voice-2.webp)
 
 1. Tekan Record di toolbar.
 2. Saat pertama kali, sebuah jendela menanyakan apa yang direkam. Pilih `Audio, ke Playlist sebagai clip audio`. Centang `Ingat pilihan saya (klik kanan tombol rekam untuk filter rekaman)` untuk mempertahankan pilihan itu.
@@ -43,6 +45,6 @@ Tombol `+ Trek voice` di kartu `Berikutnya: 3 hal untuk dicoba` melakukan hal ya
 - Tidak ada suara masuk? Periksa perangkat input di `Opsi › Pengaturan audio...`. Track Voice merekam dari input pertama perangkat.
 - `Preset` di atas efek memuat rantai efek siap pakai untuk suara.
 - `Suara bersih` di menu track mengurangi derau latar.
-- Di tata letak Pattern atau peluncuran klip, pilih input di kotak input sebuah track Mixer dan arm track itu, atau pakai `Alat › Rekaman audio sekali klik › Ke playlist sebagai klip audio`. Lihat [Merekam](/wiki/recording/).
+- Di Pattern layout atau Clip-launch layout, pilih input di kotak input sebuah track Mixer dan arm track itu, atau pakai `Alat › Rekaman audio sekali klik › Ke playlist sebagai klip audio`. Lihat [Merekam](/wiki/recording/).
 
-Lihat juga [Merekam](/wiki/recording/) dan [Tata letak sederhana](/wiki/simple-layout/).
+Lihat juga [Merekam](/wiki/recording/) dan [Simple layout](/wiki/simple-layout/).

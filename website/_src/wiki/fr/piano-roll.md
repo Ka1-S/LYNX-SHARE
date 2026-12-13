@@ -1,5 +1,6 @@
 ---
-source: a069aa377c
+source: 3081c60d56
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Le Piano Roll](/assets/img/pianoroll.webp)
 
@@ -42,7 +43,7 @@ Chaque outil a une touche-lettre. Les lettres fonctionnent quand le clavier-pian
 - Double-cliquez sur une note pour ouvrir ses propriétés.
 - `Alt`+molette sur une note change sa vélocité.
 - `Ctrl`+glisser sélectionne. `Ctrl`+clic sélectionne une note seule, et `Ctrl+Shift`+clic l'ajoute à la sélection ou l'en retire, comme dans FL Studio 2026.
-- `Maj sélectionne aussi avec l'outil Dessiner, et ne fait qu'ajouter (LYNX)` dans le menu Vue (désactivé par défaut) permet à `Shift`+glisser avec le Crayon de dessiner un cadre de sélection et à `Shift`+clic de sélectionner une note.
+- `Maj sélectionne aussi avec l'outil Dessiner, et ne fait qu'ajouter (LYNX)` dans le menu View (désactivé par défaut) permet à `Shift`+glisser avec le Crayon de dessiner un cadre de sélection et à `Shift`+clic de sélectionner une note.
 - Maintenez `Alt` en glissant pour ignorer le magnétisme. `Backspace` désactive et réactive le magnétisme.
 - Avec plusieurs notes sélectionnées, la poignée d'étirement les étire ou les comprime dans le temps.
 
@@ -67,13 +68,37 @@ Cliquez sur la règle pour fixer la position. `Ctrl`+glisser, glisser avec le cl
 | Suivre | La vue défile avec la tête de lecture pendant la lecture du pattern. |
 | Liste du couloir | Choisit ce que le couloir du bas édite : Vélocité, Pan, Hauteur fine, Release, Mod X, Mod Y, Chance ou Plage de vélocité. |
 
+## Step edit : saisir les notes une par une
+
+Le step edit vous permet d'écrire une ligne note par note depuis un clavier MIDI, sans pression sur votre timing. C'est idéal pour les lignes de basse et les accords.
+
+1. Sélectionnez un canal et le pattern dans lequel vous voulez écrire.
+2. Activez `Saisie pas à pas`, avec `Ctrl+E`, le bouton de la barre d'outils ou le menu clic droit du bouton d'enregistrement. Le transport doit être arrêté.
+3. Jouez une touche. La note est écrite à la position, longue d'un pas.
+4. Relâchez la touche. La position avance d'un pas, et la tête de lecture du Piano Roll montre où ira la note suivante.
+
+Pour écrire un accord, maintenez les touches ensemble. Toutes tombent sur le même pas, et la position avance une fois que chaque touche est relâchée.
+
+Rejouer la même touche sur le même pas remplace la note, donc une fausse note se corrige facilement. Pendant la lecture du morceau, le step edit s'efface et l'enregistrement normal prend le relais.
+
+### Quelle est la durée d'un pas ?
+
+Un pas est le magnétisme principal de la barre d'outils, comme dans FL Studio. Choisissez `1/16` et chaque note dure une double croche, et la position avance d'une double croche à la fois. Si le magnétisme principal n'a pas de taille propre (par exemple aucun), la grille du Piano Roll est utilisée à la place.
+
+### Ce qui n'existe pas encore
+
+- Vous ne pouvez pas saisir de silence. Les touches du pavé numérique de FL Studio qui sautent un pas ou reculent d'un pas ne sont pas encore dans LYNX SHARE. Pour laisser un trou, désactivez le step edit, cliquez sur la règle pour déplacer la position, et réactivez-le.
+- Il n'y a pas de touches pour la durée des notes ni pour les liaisons. Changez la durée d'une note ensuite dans le Piano Roll.
+
+Voir aussi [Enregistrer des notes](/wiki/recording/#recording-notes).
+
 ## Chance et plage de vélocité
 
 Chaque note a une Chance et une Plage de vélocité. La Chance indique la probabilité que la note joue à chaque passage. La Plage de vélocité laisse sa vélocité varier entre la vélocité de la note et cette vélocité plus la plage. Choisissez `Probabilité` ou `Plage de vélocité (LYNX)` dans la liste du couloir pour les éditer. `Outils › Probabilité (LYNX)` dans le menu du Piano Roll regroupe les notes sélectionnées de façon que toutes jouent ou qu'une seule joue, et propose `Réinitialiser probabilité et plage de vélocité`.
 
 ## Outils de notes
 
-Le menu `Outils` du Piano roll ouvre les outils de notes de FL Studio sous forme de boîtes de dialogue. Ils agissent sur les notes sélectionnées, ou sur toutes les notes quand aucune n'est sélectionnée. Quelques-uns :
+Le menu `Outils` du Piano Roll ouvre les outils de notes de FL Studio sous forme de boîtes de dialogue. Ils agissent sur les notes sélectionnées, ou sur toutes les notes quand aucune n'est sélectionnée. Quelques-uns :
 
 | Outil | Touche | Ce qu'il fait |
 |---|---|---|
@@ -83,7 +108,7 @@ Le menu `Outils` du Piano roll ouvre les outils de notes de FL Studio sous forme
 | Scale levels | `Alt+X` | Met à l'échelle un niveau de note du début à la fin de la sélection, avec `Décalage`, `Centre` (la valeur autour de laquelle il met à l'échelle) et `Tension` |
 | LFO | `Alt+O` | Écrit une forme de LFO dans un niveau de note. Faites un clic droit sur un curseur `Période` pour une liste de 1 pas à 512 pas |
 
-![Le Chopper du Piano roll : un motif de découpe, Time mul et les niveaux qu'il donne aux nouvelles notes](/assets/img/wiki/chopper.webp)
+![Le Chopper du Piano Roll : un motif de découpe, Time mul et les niveaux qu'il donne aux nouvelles notes](/assets/img/wiki/chopper.webp)
 
 ## Outils MIDI et scripts
 
@@ -114,7 +139,7 @@ La colonne `Scripts` du menu `Outils` liste les scripts du Piano Roll : ceux de 
 | Exporter en MIDI | `Ctrl+Shift+M` | Exporte le pattern en fichier MIDI |
 | Zoom | `PageUp` / `PageDown` | Zoome ou dézoome |
 
-Les outils de notes (Arpégiateur, Strum, Retourner, Rendre aléatoire, Quantifier, Hacher et d'autres) ouvrent des boîtes de dialogue. Leurs touches sont sur la page [Raccourcis](/wiki/shortcuts/).
+Les outils de notes (Arpeggiate, Strum, Flip, Randomize, Quantize, Chop et d'autres) ouvrent des boîtes de dialogue. Leurs touches sont sur la page [Raccourcis](/wiki/shortcuts/).
 
 ## Bon à savoir
 

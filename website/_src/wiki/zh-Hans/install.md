@@ -1,5 +1,6 @@
 ---
-source: dedae98ed7
+source: 7c7bc6f2e3
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 每个版本都在[发布页面](https://github.com/Ka1-S/LYNX-SHARE/releases)提供 Windows、macOS 和 Linux 的构建。这些文件由 GitHub Actions 根据带标签的源代码构建，并连同它们的 SHA-256 一起列在 `SHA256SUMS.txt` 中。[下载](/download/)页面链接到当前版本。
 
@@ -78,6 +79,26 @@ chmod +x LYNX-*.AppImage
 
 要关闭检查，请打开 `选项 › 常规设置...`，取消勾选 `自动检查更新`。
 
+## LYNX 能从桌面打开的文件
+
+当系统知道 LYNX SHARE 可以打开某种类型时，在文件管理器中双击文件就会用 LYNX SHARE 打开它。注册了哪些类型取决于你的安装方式。
+
+| 系统和安装方式 | 双击在 LYNX SHARE 中打开 | 仅列在“打开方式”下 |
+|---|---|---|
+| Windows 安装程序 | `.lynx`，以及 `.lynxpack`（会话工程包） | `.flp`，前提是你保持勾选安装程序中的 `Offer LYNX SHARE in "Open with" for FL Studio projects (.flp)` |
+| Windows 便携 zip | `.lynx` 和 `.lynxpack`，在 LYNX SHARE 首次启动时为你的用户注册 | 无 |
+| Microsoft Store | `.lynx`、`.flp`、`.mid` 和 `.midi`，由软件包声明 | 无 |
+| macOS `.dmg` | 声明了 `.lynx`、`.flp` 和 `.mid`，所以 Finder 会为它们提供 LYNX SHARE | |
+| Linux `.tar.gz` 和 AppImage 菜单项 | `.lynx` | |
+
+说明：
+
+- FL Studio 仍然是 `.flp` 的默认程序。要在 Windows 上更改，请使用系统的 *打开方式* 选项。
+- LYNX SHARE 能打开的其他类型（`.als`、`.flm`、`.dawproject`、`.band`、`.blx`、`.zip`、`.mid` 工程和 tracker 模块）用 `文件 › 打开...` 打开，或拖进窗口。LYNX SHARE 不会把它们注册到系统。如果你在系统中手动设置了某一种，LYNX SHARE 会在带着该文件启动时打开它。
+- 在 Windows 和 Linux 上，当 LYNX SHARE 已在运行时双击文件，会启动另一个 LYNX SHARE 窗口来打开该文件。在 macOS 上，文件会交给已经打开的窗口。见[同时打开多个工程](/wiki/multi-window/)。
+- 在 Linux 上，`.tar.gz` 里的 `install.sh` 和 `LYNX --menu-entry on`（AppImage）会注册 `.lynx` 类型和菜单项。你自己构建的 Flatpak 使用同样的类型。
+- 在浏览器中双击采样或工程是另一回事。见[浏览器](/wiki/browser/)。
+
 ## 卸载
 
 - Windows 安装程序：在 Windows 的 *应用和功能* 列表中卸载 LYNX SHARE。
@@ -98,3 +119,5 @@ chmod +x LYNX-*.AppImage
 - [故障排除](/wiki/troubleshooting/)
 - [下载](/download/)
 - [更新](/updates/)
+- [更新、通道与回退](/wiki/updates/)
+- [隐私与离线模式](/wiki/privacy-offline/)

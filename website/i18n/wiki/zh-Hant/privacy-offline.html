@@ -1,0 +1,15 @@
+<p>LYNX SHARE 沒有遙測、沒有分析、沒有廣告、沒有帳號，也沒有授權檢查。幾乎所有東西都留在你的電腦上。這一頁列出它少數會連線的時機，以及如何全部關閉。完整政策在 <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md">PRIVACY.md</a>。</p>
+<h2 id="what-lynx-share-contacts">LYNX SHARE 會連到哪裡</h2>
+<div class="tablewrap"><table><thead><tr><th>內容</th><th>去哪裡</th><th>何時</th><th>如何關閉</th></tr></thead><tbody><tr><td>更新檢查</td><td>GitHub 的公開發行清單</td><td>啟動後幾秒，最多每三小時一次，而且只有在你於歡迎卡片中保持開啟時</td><td><code>選項 › 一般設定...</code>，清除 <code>自動檢查更新</code></td></tr><tr><td>更新下載、<code>Go back to...</code></td><td>專案在 GitHub 上的發行版</td><td>只有在你點擊時</td><td>不要點擊</td></tr><tr><td>當機報告</td><td><code>lynx-share.com</code></td><td>只有在你點擊 <code>傳送</code>，或選了 <code>始終傳送</code> 時</td><td><code>選項 › 一般設定...</code>，<code>崩潰報告</code>，<code>從不傳送</code></td></tr><tr><td>分軌模型</td><td>Hugging Face</td><td>只有一次，且只在你選擇 <code>從取樣中提取分軌</code> 並同意下載之後。你的音訊不會被上傳</td><td>不要同意</td></tr><tr><td>即時工作階段</td><td><code>relay.lynx-share.com</code></td><td>只有在你處於即時工作階段時。它是端對端加密的，中繼伺服器無法讀取</td><td>離開工作階段</td></tr></tbody></table></div>
+<p>封包（<code>傳送專案...</code>、<code>合併部分...</code>）是一個檔案，不使用網路。<code>遠端控制</code> 選項只在你自己的電腦（<code>127.0.0.1</code>）上監聽，外掛掃描和沙盒都是在本機進行。</p>
+<p><code>說明</code> 選單、支援視窗、<code>專案資訊</code> 中的連結，以及翻譯連結，只有在你點擊時才會開啟你的網頁瀏覽器。之後建立連線的是瀏覽器，而不是 LYNX SHARE。</p>
+<p>第三方外掛是其他程式。它們可能自己檢查授權或開啟預設集商店，在掃描它們的時候也一樣。LYNX SHARE 無法從內部阻止這件事。</p>
+<h2 id="run-offline">離線執行</h2>
+<p>對於沒有網路的電腦，或封裝者的沙盒，請設定離線模式。無論設定怎麼寫，它都會保持開啟。</p>
+<ul><li>設定環境變數 <code>LYNX_OFFLINE=1</code>（<code>true</code>、<code>yes</code> 和 <code>開</code> 也可以），或是</li><li>以 <code>--offline</code> 啟動程式，例如 <code>LYNX.exe --offline</code>。</li></ul>
+<p>之後 LYNX SHARE 自己不會開啟任何網路連線：</p>
+<ul><li>更新檢查不會執行，<code>更新</code> 和 <code>Go back to...</code> 會說明程式處於離線狀態；</li><li><code>開始即時工作階段...</code> 和 <code>加入即時工作階段...</code> 會變灰並附上說明；</li><li>當機報告絕不會送出。它會留在設定資料夾中，之後若離線模式已關閉且你同意，才會送出；</li><li>分軌模型不會被下載。如果它已經安裝，則照常運作。若要離線使用，請把檔案複製到模型資料夾中。</li></ul>
+<p><code>傳送專案...</code> 和 <code>合併部分...</code> 仍然可以使用。這個模式不會更改任何設定：沒有這個變數時，同一個安裝會與之前一樣運作。設定中沒有它的開關。LYNX SHARE 不會替你啟動或停止它。</p>
+<p>即使沒有這個模式，LYNX SHARE 在沒有網路時也能啟動並完整運作。啟動時沒有任何東西在等它，更新檢查失敗時也不會出聲。</p>
+<h2 id="related">相關頁面</h2>
+<ul><li><a href="/wiki/updates/">更新、頻道與回退</a></li><li><a href="/wiki/online-sessions/">線上工作階段</a></li><li><a href="/wiki/command-line/">命令列</a></li><li><a href="/wiki/support/">支持這個專案</a></li></ul>

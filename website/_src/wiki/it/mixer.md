@@ -1,15 +1,16 @@
 ---
-source: c71428346f
+source: b4f1506b11
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Il Mixer](/assets/img/mixer.webp)
 
-Ogni canale suona attraverso un insert del Mixer (una traccia del Mixer, chiamata anche insert). Le tracce della Playlist non sono tracce del Mixer: contengono solo clip, e un clip suona attraverso gli insert dei suoi canali ovunque si trovi, quindi la traccia 1 della Playlist non è l'insert 1. Ogni insert ha un fader, il pan, mute e solo, un indicatore di picco, fino a 25 slot effetto con una quantità dry/wet ciascuno e un EQ integrato. Tutti gli insert finiscono nel Master, a meno che tu non li instradi altrove. Premi `F9` per mostrare o nascondere il Mixer.
+Ogni canale suona attraverso un insert del Mixer (una traccia del Mixer, chiamata anche insert). Le tracce della Playlist non sono tracce del Mixer: contengono solo clip, e una clip suona attraverso gli insert dei suoi canali ovunque si trovi, quindi la traccia 1 della Playlist non è l'insert 1. Ogni insert ha un fader, il pan, mute e solo, un indicatore di picco, fino a 25 slot effetto con una quantità dry/wet ciascuno e un EQ integrato. Tutti gli insert finiscono nel Master, a meno che tu non li instradi altrove. Premi `F9` per mostrare o nascondere il Mixer.
 
 Un progetto può avere fino a 500 insert. Il Mixer ha una striscia di aggiunta per un nuovo insert. Il riquadro nella barra del titolo del Mixer sceglie uno degli otto layout delle strisce, da `Compatto` a `Extra grande`.
 
 ## Mettere un effetto su un canale
 
-1. Nel [Channel Rack](/wiki/channel-rack/), seleziona il canale e premi `Ctrl+L`. Il canale va su un insert libero, che ne prende il nome e il colore.
+1. Nel [Channel rack](/wiki/channel-rack/), seleziona il canale e premi `Ctrl+L`. Il canale va su un insert libero, che ne prende il nome e il colore.
 2. Premi `F9` per mostrare il Mixer e clicca la striscia di quell'insert.
 3. Nel pannello degli effetti, clicca uno slot vuoto e scegli un effetto.
 4. Clicca il nome dello slot per mostrare o nascondere la finestra dell'effetto.
@@ -17,13 +18,13 @@ Un progetto può avere fino a 500 insert. Il Mixer ha una striscia di aggiunta p
 
 ## Inviare un canale a un insert
 
-Nel Channel Rack, trascina il riquadro di instradamento del canale (o usa la rotellina su di esso) per scegliere il numero dell'insert. Il doppio clic sul riquadro mostra quell'insert nel Mixer.
+Nel Channel rack, trascina il riquadro di instradamento del canale (o usa la rotellina su di esso) per scegliere il numero dell'insert. Il doppio clic sul riquadro mostra quell'insert nel Mixer.
 
-`Ctrl+L` nel Channel Rack funziona su più canali selezionati insieme. Ognuno va su un proprio insert libero.
+`Ctrl+L` nel Channel rack funziona su più canali selezionati insieme. Ognuno va su un proprio insert libero.
 
 Con il Mixer in primo piano, `Ctrl+L` (`Instrada i canali selezionati su questa traccia`) manda i canali selezionati all'insert selezionato e `Ctrl+Shift+L` (`Instrada i canali selezionati a partire da questa traccia`) li manda a insert consecutivi a partire da quello.
 
-Per abbinare le tracce della Playlist agli insert, `Collega le tracce della Playlist alle tracce del mixer` nel menu della Playlist collega la traccia 1 all'insert 1, la traccia 2 all'insert 2 e così via, per il progetto corrente. Puntando l'intestazione di una traccia della Playlist vedi dove si sentono i suoi clip (`Suggerimenti di instradamento (LYNX)` in Impostazioni › Extra di LYNX).
+Per abbinare le tracce della Playlist agli insert, `Collega le tracce della Playlist alle tracce del mixer` nel menu della Playlist collega la traccia 1 all'insert 1, la traccia 2 all'insert 2 e così via, per il progetto corrente. Puntando l'intestazione di una traccia della Playlist vedi dove si sentono le sue clip (`Suggerimenti di instradamento (LYNX)` in Settings › LYNX extras).
 
 ## Selezionare e spostare gli insert
 
@@ -36,6 +37,29 @@ Per abbinare le tracce della Playlist agli insert, `Collega le tracce della Play
 Spostare, inserire o eliminare insert mantiene mandate, sidechain e automazione sul loro insert.
 
 La sezione `Mixer` del menu dell'insert e `Opzioni › Mixer` hanno altri due comandi. `Disponi gli insert come la Playlist` sposta all'inizio gli insert collegati alle tracce della Playlist, nell'ordine della Playlist. Con `Mantieni i collegamenti agli insert eliminati, in grigio (LYNX)` attivo, le mandate che andavano in un insert eliminato restano, in grigio, così puoi ricollegarle.
+
+## Legge di panoramica
+
+La manopola del pan di un insert segue la legge di panoramica di FL Studio. Il progetto conserva la scelta in `Opzioni › Impostazioni del progetto (tempo, indicazione di tempo)...`, sotto `Legge di panoramica`. I nuovi progetti partono da `Circolare`. Un progetto importato da FL Studio mantiene la legge con cui è stato salvato.
+
+| Legge | Centro | Pan su un lato |
+|---|---|---|
+| `Circolare` | Entrambi i lati a 0 dB | Il lato verso cui fai il pan sale, fino a +3 dB al limite. L'altro lato scende ed è muto al limite |
+| `Triangolare` | Entrambi i lati a 0 dB | Il lato più forte resta a 0 dB, l'altro scende in linea retta fino al silenzio |
+
+Alcuni valori, per un suono mono con pan a destra:
+
+| Manopola | `Circolare` sinistra / destra | `Triangolare` sinistra / destra |
+|---|---|---|
+| Centro | 0 dB / 0 dB | 0 dB / 0 dB |
+| 50 % a destra | -5.3 dB / +2.3 dB | -6.0 dB / 0 dB |
+| 100 % a destra | muto / +3.0 dB | muto / 0 dB |
+
+La legge è usata dagli insert del Mixer e dai canali Sampler. Stabilisce anche il pan dei canali che ospitano plugin nei progetti con i livelli di FL. Per questi, il pan si muove a passi di 1/64, come in FL Studio.
+
+LYNX SHARE ha solo le due leggi di FL Studio. Non c'è un elenco di altre leggi (-2.5 dB, -4.5 dB, -6 dB) e per ora nessuna modalità di pan per singola traccia. Se un mix suona più forte ai lati di quanto ti aspettassi, prova `Triangolare`.
+
+Vedi [Nozioni base del mixaggio](/learn/mixing-basics/) per un'introduzione al pan per chi inizia.
 
 ## Mute e solo
 
@@ -88,7 +112,7 @@ Gli effetti con un ingresso laterale, come un compressore, hanno un selettore `S
 
 ## Gruppi e fader VCA
 
-I gruppi del Mixer si richiudono con il loro chevron (o `Alt`+clic per tutti i gruppi). Un fader VCA muove il livello degli insert che ne fanno parte, mentre questi mantengono i propri fader. Creane uno dal menu dell'insert: sotto Gruppo, scegli `VCA › Nuovo VCA dai selezionati`.
+I gruppi del Mixer si richiudono con il loro chevron (o `Alt`+clic per tutti i gruppi). Un fader VCA muove il livello degli insert che ne fanno parte, mentre questi mantengono i propri fader. Creane uno dal menu dell'insert: sotto Group, scegli `VCA › Nuovo VCA dai selezionati`.
 
 ## Registrazione
 
@@ -110,25 +134,27 @@ Quando scegli un ingresso esterno per un insert che registra anche altro audio, 
 | Solo con le sorgenti | `Alt+S` | Mette in solo gli insert selezionati e gli insert che li alimentano |
 | Eliminare gli insert | `Del` | Elimina gli insert selezionati, dopo una domanda |
 | Armare e registrare | `Shift+R` | Arma l'insert selezionato e avvia la registrazione |
-| Open audio editor | `Ctrl+E` | Carica Edison nel primo slot vuoto dell'insert e lo apre |
-| Open audio editor and record | `Shift+E` | Lo stesso, pronto a registrare quando il brano è in riproduzione |
+| Aprire l'editor audio | `Ctrl+E` | Carica Edison nel primo slot vuoto dell'insert e lo apre |
+| Aprire l'editor audio e registrare | `Shift+E` | Lo stesso, pronto a registrare quando il brano è in riproduzione |
 
 ## Da sapere
 
 - `Misuratore di loudness accanto al Master (LYNX)`, in `Opzioni › Mixer`, mostra la loudness a breve termine e integrata (LUFS) e il true peak dell'uscita del Master, con un pulsante `Ripristina`.
-- `Compensa anche le automazioni di fader e di routing (LYNX)`, in `Compensazione del ritardo dei plugin` nel menu dell'insert, è attivo nei nuovi progetti. È un'impostazione dell'intero progetto. Con plugin che aggiungono latenza, suona l'automazione di fader, pan, mandate e fader VCA tanto tardi quanto l'audio su cui agisce. FL Studio ritarda solo l'automazione delle manopole dei plugin, quindi lì lo stesso progetto suona un po' diverso. I progetti venuti da FL Studio e i progetti precedenti lo hanno disattivato, e `Come FL` non lo cambia.
+- `Compensa anche le automazioni di fader e di routing (LYNX)`, sotto `Compensazione del ritardo dei plugin` nel menu dell'insert, è attivo nei nuovi progetti. È un'impostazione dell'intero progetto. Con plugin che aggiungono latenza, suona l'automazione di fader, pan, mandate e fader VCA tanto tardi quanto l'audio su cui agisce. FL Studio ritarda solo l'automazione delle manopole dei plugin, quindi lì lo stesso progetto suona un po' diverso. I progetti venuti da FL Studio e i progetti precedenti lo hanno disattivato, e `Come FL` non lo cambia.
 - Un plugin strumento con più uscite può suonare ciascuna uscita su un proprio insert. Vedi [Plugin di terze parti](/wiki/plugins/).
-- `Ctrl+L` fa cose diverse nel Channel Rack e nel Mixer. Nel rack sceglie insert liberi. Nel Mixer usa l'insert selezionato.
+- `Ctrl+L` fa cose diverse nel Channel rack e nel Mixer. Nel rack sceglie insert liberi. Nel Mixer usa l'insert selezionato.
 - Gli interruttori di instradamento compaiono sulle altre strisce, non su quella selezionata.
 - Il limite è 500 insert per progetto e fino a 25 slot effetto per insert (in FL Studio sono 10 di base). I file `.flp` e `.flm` portano i 10 slot di FL; un'esportazione `.flp` elenca gli effetti oltre lo slot 10 come scartati.
 - `Numero di slot effetto delle nuove tracce del mixer`, in `Opzioni › Impostazioni generali`, imposta con quanti slot (da 1 a 25, 10 di base) partono gli insert che aggiungi.
 - La registrazione di Edison è conservata come file WAV nella cartella del progetto, non dentro il file del progetto.
-- Il Session mixer sotto la griglia di clip appartiene solo al flusso Clip-launch. Mostra gli stessi insert di questo Mixer. Vedi [Layout](/wiki/layouts/).
+- Il Session mixer sotto la griglia di clip appartiene solo al layout a lancio di clip. Mostra gli stessi insert di questo Mixer. Vedi [Layout](/wiki/layouts/).
 
 ## Correlati
 
-- [Channel Rack](/wiki/channel-rack/)
+- [Channel rack](/wiki/channel-rack/)
 - [Registrazione](/wiki/recording/)
 - [Automazione](/wiki/automation/)
 - [Plugin di terze parti](/wiki/plugins/)
 - [Strumenti ed effetti](/instruments-and-effects/)
+- [Misuratori di loudness](/wiki/loudness-meters/)
+- [Invio a hardware esterno](/wiki/hardware-outputs/)

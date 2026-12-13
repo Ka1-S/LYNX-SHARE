@@ -816,26 +816,26 @@ std::vector<Row> Guide::rows() const
             r.howto = i.howto;
             out.push_back (std::move (r));
         }
-    // the editing tools of the Piano roll (the Playlist's own Slip): editTools(), their keys from the key map
-    if ((bit & pattern) != 0)
-        for (const auto& t : editTools())
-        {
-            const auto inPlaylist = t.tool == EditTool::slip;
-            const std::string id = editToolId (t.tool);
-            Row r;
-            r.id = "tool." + id;
-            r.group = Group::editing;
-            r.name = utf8 (tr (t.name));
-            r.english = t.name;
-            r.what = utf8 (tr (t.description));
-            r.whatEnglish = t.description;
-            r.action = (inPlaylist ? "playlist.tool." : "pianoRoll.tool.") + id;
-            r.keys = keysOf (r.action);
-            r.open = inPlaylist ? "panel:playlist" : "panel:pianoRoll";
-            r.target = (inPlaylist ? "in:playlist/tip:" : "in:pianoRoll/tip:") + std::string (t.name);
-            r.howto = inPlaylist ? howtowin::playlist : howtowin::pianoRoll;
-            out.push_back (std::move (r));
-        }
+    // the editing tools of the Piano roll (the Playlist's own Slip): editTools(), their keys from the key map. Round 190xj (K-docs):
+    // Clip-launch and Simple show the Playlist's tool strip too, so they list the tools too (Show me points at the Playlist's strip)
+    for (const auto& t : editTools())
+    {
+        const auto inPlaylist = t.tool == EditTool::slip || (bit & pattern) == 0;
+        const std::string id = editToolId (t.tool);
+        Row r;
+        r.id = "tool." + id;
+        r.group = Group::editing;
+        r.name = utf8 (tr (t.name));
+        r.english = t.name;
+        r.what = utf8 (tr (t.description));
+        r.whatEnglish = t.description;
+        r.action = (inPlaylist ? "playlist.tool." : "pianoRoll.tool.") + id;
+        r.keys = keysOf (r.action);
+        r.open = inPlaylist ? "panel:playlist" : "panel:pianoRoll";
+        r.target = (inPlaylist ? "in:playlist/tip:" : "in:pianoRoll/tip:") + std::string (t.name);
+        r.howto = inPlaylist ? howtowin::playlist : howtowin::pianoRoll;
+        out.push_back (std::move (r));
+    }
     if (host.pluginRows)
         for (auto& r : host.pluginRows())
             out.push_back (std::move (r));

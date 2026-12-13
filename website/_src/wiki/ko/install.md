@@ -1,5 +1,6 @@
 ---
-source: dedae98ed7
+source: 7c7bc6f2e3
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 모든 릴리스에는 [릴리스 페이지](https://github.com/Ka1-S/LYNX-SHARE/releases)에 Windows, macOS, Linux용 빌드가 있습니다. 파일은 태그가 붙은 소스에서 GitHub Actions로 빌드되며, SHA-256 값과 함께 `SHA256SUMS.txt`에 나열됩니다. [다운로드](/download/) 페이지에서 최신 파일로 연결됩니다.
 
@@ -78,6 +79,26 @@ LYNX SHARE는 시작할 때 GitHub에 최신 버전 번호를 묻습니다. 사�
 
 확인을 끄려면 `옵션 › 일반 설정...` 메뉴를 열고 `자동으로 업데이트 확인` 옵션의 체크를 해제합니다.
 
+## 데스크톱에서 LYNX가 여는 파일
+
+파일 관리자에서 파일을 더블 클릭하면, 시스템이 LYNX SHARE가 그 형식을 연다는 것을 알고 있을 때 LYNX SHARE가 그 파일과 함께 시작됩니다. 어떤 형식이 등록되는지는 설치 방법에 따라 달라집니다.
+
+| 시스템과 설치 방법 | 더블 클릭하면 LYNX SHARE에서 열림 | "연결 프로그램" 목록에만 표시 |
+|---|---|---|
+| Windows 설치 프로그램 | `.lynx`, 그리고 `.lynxpack`(세션 패키지) | `.flp`: 설치 프로그램의 `Offer LYNX SHARE in "Open with" for FL Studio projects (.flp)`를 체크한 채로 두었을 때 |
+| Windows 포터블 zip | `.lynx`와 `.lynxpack`: LYNX SHARE를 처음 시작할 때 사용자에게 등록됩니다 | 없음 |
+| Microsoft Store | `.lynx`, `.flp`, `.mid`, `.midi`: 패키지가 선언합니다 | 없음 |
+| macOS `.dmg` | `.lynx`, `.flp`, `.mid`가 선언되어 있어 Finder가 LYNX SHARE를 제안합니다 | |
+| Linux `.tar.gz`와 AppImage 메뉴 항목 | `.lynx` | |
+
+참고:
+
+- `.flp`의 기본 프로그램은 계속 FL Studio입니다. Windows에서 바꾸려면 시스템의 *연결 프로그램* 선택을 사용하세요.
+- LYNX SHARE가 열 수 있는 다른 형식(`.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.zip`, `.mid` 프로젝트, 트래커 모듈)은 `파일 › 열기...`으로 열거나 창에 끌어다 놓아 엽니다. LYNX SHARE는 이들을 시스템에 등록하지 않습니다. 시스템에서 직접 하나를 지정해 두면, LYNX SHARE가 그 파일과 함께 시작될 때 엽니다.
+- Windows와 Linux에서는 LYNX SHARE가 이미 실행 중일 때 더블 클릭하면 그 파일을 연 또 다른 LYNX SHARE 창이 시작됩니다. macOS에서는 파일이 이미 열려 있는 창으로 갑니다. [여러 프로젝트를 동시에](/wiki/multi-window/)를 참고하세요.
+- Linux에서는 `.tar.gz`의 `install.sh`와 `LYNX --menu-entry on`(AppImage)이 `.lynx` 형식과 메뉴 항목을 등록합니다. 직접 빌드한 Flatpak도 같은 형식을 씁니다.
+- 브라우저 안에서 샘플이나 프로젝트를 더블 클릭하는 것은 다른 동작입니다. [브라우저](/wiki/browser/)를 참고하세요.
+
 ## 제거
 
 - Windows 설치 프로그램: Windows의 *앱 및 기능* 목록에서 LYNX SHARE를 제거합니다.
@@ -98,3 +119,5 @@ LYNX SHARE는 시작할 때 GitHub에 최신 버전 번호를 묻습니다. 사�
 - [문제 해결](/wiki/troubleshooting/)
 - [다운로드](/download/)
 - [업데이트](/updates/)
+- [업데이트, 채널, 이전 버전으로 되돌리기](/wiki/updates/)
+- [개인정보 보호와 오프라인 모드](/wiki/privacy-offline/)

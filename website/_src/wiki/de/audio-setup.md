@@ -1,5 +1,6 @@
 ---
-source: 3801d5daff
+source: 9385f9d67f
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Seite Audio im Einstellungsfenster, noch ohne gewähltes Ausgabegerät](/assets/img/wiki/settings-audio.webp)
 
@@ -32,6 +33,8 @@ Das Feld `Treiber` listet die Treibertypen deines Systems auf.
 
 Unter Linux öffnet der erste Start das erste von PipeWire, JACK und ALSA, das Geräte hat. Eine gespeicherte Wahl bleibt erhalten.
 
+`JACK / PipeWire` braucht einen laufenden JACK-Server (jackd oder jackdbus) oder PipeWire mit `pipewire-jack`. Wähle `ALSA` und ein `hw:`-Gerät für die niedrigste Latenz direkt zur Soundkarte. Die Linux-Anleitung, [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md), nennt die Einzelheiten: die Einrichtung der Echtzeitpriorität, den Flatpak-Hinweis (es hat keinen eigenständigen JACK-Client) und wie LYNX SHARE in den Werkzeugen von PipeWire erscheint.
+
 ## Die Einstellungen auf der Seite
 
 | Einstellung | Was sie tut |
@@ -51,6 +54,29 @@ Unter Linux öffnet der erste Start das erste von PipeWire, JACK und ALSA, das G
 | `Abgeschnittene Noten beim Transport spielen` | Spielt Noten, die über die Startposition hinausgehen |
 | `Plugins beim Transport zurücksetzen` | Löscht die Ausklänge der Effekte, wenn die Wiedergabe startet oder springt |
 
+## Render ahead
+
+`Vorausberechnen (weniger CPU bei kleinen Puffern)` ist standardmäßig an. Es steht im Bereich `CPU` der Audio-Seite, zusammen mit `Smart Disable` und den Multithreading-Optionen. Es ist ein Extra von LYNX SHARE, keine Einstellung von FL Studio.
+
+Ein kleiner Puffer ist gut zum Spielen, lässt dem Computer aber sehr wenig Zeit für jedes Stück Ton. Ein schweres Projekt kann dann knistern, obwohl seine durchschnittliche Last niedrig ist. Render ahead gibt den langsamen Teilen mehr Luft.
+
+Ist es an, werden die Teile des Projekts, die niemand live spielt, etwas früher auf einem anderen Thread gerendert und in eine Warteschlange gelegt. Der Audio-Callback, der Code, den das Soundgerät aufruft, muss dann nur noch den Live-Teil spielen und das Fertige dazumischen. Der Klang ist Bit für Bit derselbe wie ohne. Es ändert nur, wann die Arbeit erledigt wird.
+
+Manches bleibt immer in Echtzeit, damit du es sofort hörst:
+
+- Inserts mit einem Audioeingang, einem Hardware-Ausgang oder einem Hardware-Insert sowie Inserts, die aufnehmen
+- die Kanäle, die du gerade spielst: die gewählten Kanäle, die Noten von einem MIDI-Keyboard, alles, was du eben gespielt hast
+- der Master und alles, was die Live-Teile speisen, etwa Sends
+- das Metronom und die Plugin-Fenster, die Live-Pegelanzeigen zeigen
+
+Bei allem anderen hörst du eine Änderung, die während des Spielens gemacht wird, etwas verspätet: eine Reglerbewegung, eine Faderbewegung, eine Note, die du in einem Pattern bearbeitest, oder das eigene Fenster eines Plugins. Höchstens etwa 25 ms. Solange du weiter an einem Regler drehst, schrumpft die Verzögerung auf etwa einen Puffer und wächst eine Viertelsekunde nach dem Loslassen wieder an.
+
+Stoppen oder Springen im Song verwirft, was vorab gerendert wurde. Offline-Exporte nutzen Render ahead nie.
+
+Schalte es aus, wenn eine Änderung bei großem Puffer im selben Moment zu hören sein soll oder wenn du etwas gegen den reinen Echtzeitpfad testen willst. Läuft dein Projekt bei deiner Puffergröße schon gut, wirst du keinen Unterschied sehen.
+
+Eine Anzeige auf dem Bildschirm, die zeigt, wann Render ahead arbeitet, gibt es noch nicht.
+
 ## Wenn kein Ton kommt
 
 - Sieh zuerst auf `Status`. Ist kein Gerät geöffnet, wähle ein Ausgabegerät.
@@ -58,6 +84,29 @@ Unter Linux öffnet der erste Start das erste von PipeWire, JACK und ALSA, das G
 - Prüfe den Master-Fader im [Mixer](/wiki/mixer/) und den Regler `MASTER` in der Werkzeugleiste.
 - Im Pattern-Modus spielt nur das aktuelle Pattern. Ist es leer, hörst du nichts. Drücke `L` für den Song-Modus.
 - Wenn der Ton unter Linux aussetzt, zeigt `Status`, ob der Audio-Thread Echtzeitpriorität bekommen hat. Die Lösung steht unter [Fehlerbehebung](/wiki/troubleshooting/).
+
+## Wenn das Audiogerät stoppt
+
+Ein Audio-Interface kann mitten in einer Session verschwinden: Ein USB-Kabel wird gezogen, ein Treiber startet neu oder das System entfernt das Gerät. LYNX SHARE beobachtet das und lässt dich nicht im Ungewissen.
+
+Das passiert:
+
+1. LYNX SHARE zeigt einen Hinweis, `The audio device {name} stopped`, mit dem Namen des Geräts.
+2. Hast du aufgenommen, stoppt die Aufnahme und der Take bleibt erhalten. Der Hinweis sagt es: `Recording stopped and the take is kept.` Was die Datei erreicht hat, bevor das Gerät verschwand, steckt im Take.
+3. Das System schaltet währenddessen vielleicht auf seinen Standardausgang um. LYNX SHARE sieht das nicht als deine Wahl an.
+4. Wird das Gerät wieder aufgelistet, öffnet LYNX SHARE es erneut mit dem Treiber, der Samplerate und der Puffergröße, die es hatte. Es versucht das etwa alle 2 Sekunden und gibt nach etwa 20 Sekunden auf. Ein zweiter Hinweis lautet `{name} is back: LYNX SHARE uses it again`.
+
+Wählst du selbst in `Optionen › Audioeinstellungen...` ein anderes Gerät, während das erste fehlt, bleibt diese Wahl bestehen. LYNX SHARE schaltet nicht von selbst zurück.
+
+Öffnet es nicht von allein wieder:
+
+- Prüfe, ob das Gerät unter `Ausgabegerät` erscheint. Wähle es erneut und klicke auf `Testton abspielen`.
+- Probiere das Kabel und einen anderen USB-Port, dann `Geräteliste aktualisieren` auf der MIDI-Seite für MIDI-Geräte.
+- Bei einem Treiber, der einen Neustart braucht (zum Beispiel nach einem Update), wähle das Gerät nach dem Neustart des Treibers oder des Computers erneut.
+
+MIDI-Geräte folgen derselben Idee. Ein Keyboard, das du später ansteckst, erscheint ohne Neustart in der Liste `Eingabegeräte`.
+
+Beendet sich LYNX SHARE, während es ein Gerät öffnet, zum Beispiel weil der Treiber hängt, vermerkt der nächste Start das nach der Meldung über das unerwartete Ende: `It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.` Wähle das Gerät in `Optionen › Audioeinstellungen...` erneut, wenn sein Treiber funktioniert. Mehr steht unter [Fehlerbehebung](/wiki/troubleshooting/).
 
 ## Gut zu wissen
 
@@ -74,3 +123,5 @@ Unter Linux öffnet der erste Start das erste von PipeWire, JACK und ALSA, das G
 - [Aufnahme](/wiki/recording/)
 - [MIDI-Controller](/wiki/midi-controllers/)
 - [Fehlerbehebung](/wiki/troubleshooting/)
+- [Performance-Tipps](/wiki/performance-tips/)
+- [An Outboard-Geräte senden](/wiki/hardware-outputs/)

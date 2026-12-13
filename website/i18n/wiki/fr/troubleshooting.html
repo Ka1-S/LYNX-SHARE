@@ -16,6 +16,19 @@
 <pre><code>chmod +x LYNX-*.AppImage
 ./LYNX-*.AppImage</code></pre>
 <p><code>./install.sh</code> installe LYNX SHARE pour votre utilisateur sous <code>~/.local</code>, avec une entrée de menu. <code>./install.sh --uninstall</code> le supprime.</p>
+<h3 id="lynx-share-does-not-finish-starting">LYNX SHARE ne finit pas de démarrer</h3>
+<p>Si un démarrage s'arrête avant que la fenêtre soit prête (un plantage, un blocage, ou le système a mis fin au programme), le démarrage suivant est un <strong>démarrage sécurisé</strong>. LYNX SHARE le fait tout seul. Vous n'avez rien à faire, et le démarrage après le démarrage sécurisé est un démarrage normal.</p>
+<p>Un démarrage sécurisé saute ce qu'un démarrage lit de la dernière session et de vos plugins :</p>
+<ul><li>le projet de démarrage : un projet par défaut vide s'ouvre à la place. Un fichier que vous avez donné sur la ligne de commande s'ouvre sans ses plugins tiers ;</li><li>la page de démarrage ;</li><li>la position et la taille enregistrées de la fenêtre principale, et la disposition des panneaux. Les deux fichiers sont conservés, renommés <code>main-window (before safe start).txt</code> et <code>workspace (before safe start).txt</code> dans le <a href="/wiki/install/">dossier des réglages</a>, et ne sont pas lus ;</li><li>l'analyse des plugins au démarrage, et le chargement des plugins LV2 dans le programme.</li></ul>
+<p>Une notification nommée <code>Démarrage sécurisé</code> l'indique. Vos projets et vos autres réglages ne sont pas touchés.</p>
+<p>Si vous voulez un démarrage sécurisé exprès, par exemple pour trouver quel plugin arrête un démarrage, lancez :</p>
+<pre><code>LYNX.exe --safe-mode</code></pre>
+<p>L'option est la même sur tous les systèmes. Voir <a href="/wiki/command-line/">Ligne de commande</a>.</p>
+<h3 id="the-safe-start-does-not-finish-either">Le démarrage sécurisé ne finit pas non plus</h3>
+<p>Si un démarrage sécurisé s'arrête aussi trop tôt, le suivant est un <strong>démarrage propre</strong>. LYNX SHARE déplace les fichiers de réglages dans un dossier nommé <code>Settings before the clean start &lt;date&gt;</code> à l'intérieur du dossier des réglages, et démarre comme sur un nouvel ordinateur. Rien n'est supprimé. Votre langue, la configuration terminée, l'historique des plantages, vos sauvegardes et vos projets restent où ils étaient.</p>
+<p>Le message indique que les deux derniers démarrages ne se sont pas terminés. Pour trouver le fichier responsable, recopiez les fichiers depuis le nouveau dossier un par un et démarrez LYNX SHARE après chacun. Si un démarrage propre ne fonctionne toujours pas, <a href="#report-a-problem">signalez-le</a> et joignez les fichiers de plantage.</p>
+<h3 id="a-project-that-keeps-lynx-share-from-opening">Un projet qui empêche LYNX SHARE de s'ouvrir</h3>
+<p>Si c'est un seul projet qui plante, utilisez <code>Fichier › Ouvrir sans plugins tiers...</code>. Chaque plugin garde ses réglages. Voir <a href="/wiki/plugins/">Plugins</a>.</p>
 <h2 id="sound">Son</h2>
 <h3 id="no-sound-or-the-wrong-audio-device">Pas de son, ou mauvais périphérique audio</h3>
 <ol><li>Ouvrez <code>Options › Réglages audio...</code>.</li><li>Choisissez un pilote.</li><li>Choisissez un périphérique de sortie.</li></ol>
@@ -58,4 +71,4 @@
 <h2 id="good-to-know">À savoir</h2>
 <ul><li>Après un plantage, des copies de sauvegarde de votre projet se trouvent dans le dossier de sauvegarde automatique de LYNX SHARE.</li><li>Quand un plugin a participé au plantage, la question propose d'exécuter désormais ce plugin dans un processus séparé.</li><li>Le dossier des réglages est <code>%APPDATA%\LYNX</code> sous Windows, <code>~/Library/Application Support/LYNX</code> sous macOS et <code>~/.config/LYNX</code> sous Linux.</li></ul>
 <h2 id="related">Voir aussi</h2>
-<ul><li><a href="/wiki/audio-setup/">Configuration audio</a></li><li><a href="/wiki/plugins/">Plugins tiers</a></li><li><a href="/wiki/install/">Installation</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Protection contre les plantages</a></li></ul>
+<ul><li><a href="/wiki/audio-setup/">Configuration audio</a></li><li><a href="/wiki/plugins/">Plugins tiers</a></li><li><a href="/wiki/install/">Installation</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Protection contre les plantages</a></li><li><a href="/wiki/performance-tips/">Conseils de performance</a></li><li><a href="/wiki/support/">Soutenir le projet</a></li></ul>

@@ -204,5 +204,20 @@
 "c.gen-vfx-script": "Procesor nut Patchera sterowany skryptem Pythona, który może zmieniać, tworzyć i opóźniać nuty. Działa na wbudowanym Pythonie LYNX SHARE.",
 "c.gen-vfx-sequencer": "Procesor nut Patchera, który zamienia przytrzymane nuty w arpeggia i sekwencje kroków, z bankiem 128 programów po sześć ścieżek po 64 kroki.",
 "c.gen-voltage-controller": "Zamienia nuty na napięcia sterujące i impulsy zegara dla sprzętu modularnego, przez interfejs audio sprzężony DC. Sam nie wydaje słyszalnego dźwięku.",
-"c.gen-wave-traveller": "Odtwarza wczytany sample, przesuwając pozycję odczytu wzdłuż narysowanej krzywej, z drugą krzywą dla głośności. Gra zaimportowanymi kanałami Wave Traveller z FL Studio."
+"c.gen-wave-traveller": "Odtwarza wczytany sample, przesuwając pozycję odczytu wzdłuż narysowanej krzywej, z drugą krzywą dla głośności. Gra zaimportowanymi kanałami Wave Traveller z FL Studio.",
+"c.gen-sampler": "Podstawowy odtwarzacz sampli: jeden sampel na kanał, grany z klawiatury lub Piano roll, z time stretchingiem, wstępnie obliczonymi efektami, punktami loopa i sekcją dodatków LYNX dla obwiedni, filtra i wzmocnienia.",
+"c.gen-audio-clip": "Kanał, który odtwarza jeden plik audio w całości, bez transpozycji. Klipy audio w Playlist używają tej samej strony.",
+"c.gen-fruity-drumsynth-live": "Syntezator perkusji ze 120 patchami, po jednym na klawisz, każdy z dwóch oscylatorów, nagranej fali z domieszką szumu, sekcji retriggera i routingu velocity.",
+"c.gen-autogun": "Syntezator addytywny na silniku Ogun, ze stopniem Magic Dust, spektralnymi regulatorami barwy, unison, filtrem, trzypasmowym EQ oraz chorusem, delayem i reverbem.",
+"c.gen-directwave": "Odtwarzacz multisample zbudowany ze stref, każda z własnym zakresem klawiszy i velocity, loopem, dwoma filtrami, obwiedniami, LFO i 16-slotową macierzą modulacji, plus delay, chorus, reverb i dwie dystorsje na program.",
+"c.gen-tetra": "Własny czteroperatorowy syntezator FM LYNX z jedenastoma algorytmami, falami operatorów, kształtowanymi obwiedniami z trybami loopa, filtrem, LFO, obwiednią pitchu i wave shaperem.",
+"c.gen-helix": "Własny syntezator wavetable LYNX z dwoma oscylatorami tablicowymi plus trzecim, subem, samplem, źródłami granularnymi i spektralnymi, dwoma filtrami, obwiedniami, LFO, macierzą modulacji, unison i rackiem efektów.",
+"c.gen-braid": "Własny syntezator makro LYNX z dwoma silnikami, każdy z oscylatorem o 25 algorytmach, filtrem o 17 typach, obwiedniami i dwoma LFO, plus macierz modulacji, unison oraz drive i limiter na głos.",
+"c.gen-lynx-model": "Własny instrument LYNX do modelowania fizycznego dźwięków mallet: marimba, wibrafon, ksylofon, glockenspiel, dzwony rurowe i kalimba, grane przez model uderzanej sztabki zamiast sampli.",
+"c.fx-anvil-bus": "Procesor szyny perkusji: stopień drive z trzema typami, crunch, damp, transient shaper, nastrojony niski boom i stały kompresor perkusji, z miernikami.",
+"c.fx-corrode": "Degrader, który porusza bardzo krótkim delayem za pomocą sinusa lub szumu pasmowoprzepustowego, dodając buczenie, ziarno i rozmycie rosnące z częstotliwością.",
+"c.fx-soundboard": "Rezonujące pudło: wejście wprawia w drgania bank nastrojonych modów ułożonych jak belka, sztabka marimby, struna, membrana, płyta, piszczałka lub rura.",
+"c.fx-platter": "Efekt zużycia płyty: błąd śledzenia igły i zniekształcenie pinch na dwóch pasmach wejścia, plus trzaski powierzchni.",
+"c.fx-timeprism": "Delay i freezer spektralny: każda częstotliwość ma własny czas delaya, z tilt, spray, shift, feedbackiem i freezerem, który zatrzymuje dźwięk.",
+"c.fx-harmonia": "Rezonator spektralny: wejście pobudza do 256 składowych wybranej częstotliwości, ze stretch, shift, damping, modulacją i unison."
 }

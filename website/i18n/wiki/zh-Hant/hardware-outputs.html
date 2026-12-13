@@ -1,0 +1,20 @@
+<p>有兩個工具可以把 LYNX SHARE 的聲音送到真正的硬體。<code>音訊輸出目標</code> 把一條插入軌送到你音訊介面的輸出。<code>硬體插入</code> 是一個效果器，它把聲音送出去、再接收回來，並與其餘的混音對齊。</p>
+<p>兩者都需要有多個輸出或輸入的音訊裝置。請先在<a href="/wiki/audio-setup/">音訊設定</a>中選好它。</p>
+<h2 id="send-an-insert-to-an-output">把插入軌送到輸出</h2>
+<ol><li>開啟<a href="/wiki/mixer/">混音器</a>並選取一條插入軌。</li><li>在效果器面板中，點擊底部的輸出方塊。它的選單標題是 <code>音訊輸出目標</code>。</li><li>開啟 <code>傳送到硬體輸出（可選）</code>。在 Master 上，它叫做 <code>硬體輸出</code>。</li><li>選一個 <code>立體聲對</code>，或在 <code>單聲道（一個輸出）</code> 下選一個單一輸出。</li></ol>
+<p>插入軌仍然會經過 Master 播放。硬體輸出是它在推桿之後的訊號的額外副本。它會被延遲，以便與 Master 保持同步。</p>
+<p>對於單一輸出，每個通道都有一個小選單：</p>
+<div class="tablewrap"><table><thead><tr><th>選擇</th><th>送出什麼</th></tr></thead><tbody><tr><td><code>L + R之和（單聲道）</code></td><td>左右混合。置中的聲音維持原來的音量</td></tr><tr><td><code>僅左側</code></td><td>左側</td></tr><tr><td><code>僅右側</code></td><td>右側</td></tr></tbody></table></div>
+<p><code>恢復為僅主控</code> 會移除額外的輸出。在 Master 上，<code>恢復預設輸出</code> 會回到第一對，<code>（無）</code> 則關閉 Master 自己的輸出。裝置上沒有的選擇會顯示為 <code>（缺失）</code>。當你的裝置只有 2 個輸出時，清單下方的說明會提醒你。</p>
+<p>這可用於耳機混音、監聽控制器和現場演出設備。<code>檔案 › 匯出</code> 也可以把全部輸出寫進同一個檔案：在匯出視窗中把 <code>聲道</code> 設為 <code>硬體輸出，每個一個聲道 (LYNX)</code>。</p>
+<h2 id="run-a-track-through-outboard-gear">讓軌道經過外接器材</h2>
+<p><code>硬體插入</code> 是 LYNX SHARE 的額外功能。像任何效果器一樣把它加到效果器插槽上。</p>
+<div class="tablewrap"><table><thead><tr><th>控制項</th><th>作用</th></tr></thead><tbody><tr><td><code>傳送</code>、<code>Return</code></td><td>送出和返回的音量，兩個方向都是 24 dB</td></tr><tr><td><code>乾/濕</code></td><td><code>乾/濕</code> 在預設值時只送出返回的聲音。調低它可混入原始聲音</td></tr><tr><td><code>反轉</code></td><td>翻轉返回聲音的相位</td></tr><tr><td><code>輸出</code>、<code>Output mono</code></td><td>你的器材所接的裝置輸出，以立體聲對或單聲道</td></tr><tr><td><code>輸入</code>、<code>Input stereo</code></td><td>返回聲音所回來的裝置輸入，以立體聲對或單一聲道</td></tr><tr><td><code>Ping</code></td><td>測量往返延遲</td></tr></tbody></table></div>
+<p>每次設定只需做一次：</p>
+<ol><li>把輸出接線到你的器材，再從器材接回輸入。</li><li>選擇 <code>輸出</code> 和 <code>輸入</code>。在你選好之前，編輯器會顯示 <code>選擇你的裝置所連接的輸出和輸入</code>。</li><li>按一下 <code>Ping</code>。LYNX SHARE 會送出幾個節拍聲，並在返回端聆聽它們。視窗會以取樣和毫秒顯示往返延遲，然後顯示 <code>已測量：延遲已補償</code>。</li></ol>
+<p>往返延遲會被回報為外掛的延遲，所以其他軌道會被延遲相同的量，一切仍然同步。如果 Ping 失敗，視窗會說明原因：沒有節拍聲回來（請檢查接線和返回音量）、節拍聲有缺漏，或往返延遲不穩定。</p>
+<p>如果你更改了音訊裝置或緩衝區大小，先前測得的時間就不再適用。LYNX SHARE 注意到時會詢問 <code>立即Ping</code> 或 <code>稍後</code>，而插入軌會顯示 <code>在另一套音訊設定下測量</code>。</p>
+<h2 id="exports">匯出</h2>
+<p>器材無法比歌曲跑得更快，所以一般的匯出會讓乾訊號通過 Hardware Insert，並仍然被延遲以保持對齊。若要把返回的聲音留在檔案中，請在匯出視窗中勾選 <code>透過硬體即時渲染</code>。這樣匯出所花的時間會和歌曲一樣長，而且必須不去動走帶。請參閱<a href="/wiki/exporting/">匯出</a>。</p>
+<h2 id="related">相關頁面</h2>
+<ul><li><a href="/wiki/mixer/">混音器</a></li><li><a href="/wiki/audio-setup/">音訊設定</a></li><li><a href="/wiki/recording/">錄音</a></li></ul>

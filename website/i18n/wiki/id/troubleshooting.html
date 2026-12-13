@@ -16,10 +16,23 @@
 <pre><code>chmod +x LYNX-*.AppImage
 ./LYNX-*.AppImage</code></pre>
 <p><code>./install.sh</code> menginstal LYNX SHARE untuk penggunamu di bawah <code>~/.local</code> beserta entri menu. <code>./install.sh --uninstall</code> menghapusnya.</p>
+<h3 id="lynx-share-does-not-finish-starting">LYNX SHARE tidak selesai dimulai</h3>
+<p>Jika sebuah peluncuran berakhir sebelum jendela siap (crash, hang, atau sistem menghentikan program), peluncuran berikutnya adalah <strong>safe start</strong>. LYNX SHARE melakukannya sendiri. Kamu tidak perlu melakukan apa pun, dan peluncuran setelah safe start berjalan normal.</p>
+<p>Safe start melewati apa yang dibaca sebuah peluncuran dari sesi terakhir dan dari plugin-mu:</p>
+<ul><li>proyek start-up: proyek default kosong dibuka sebagai gantinya. File yang kamu berikan di command line dibuka tanpa plugin pihak ketiganya;</li><li>halaman awal;</li><li>posisi dan ukuran jendela utama yang tersimpan, serta tata letak panel. Kedua file disimpan, diganti nama menjadi <code>main-window (before safe start).txt</code> dan <code>workspace (before safe start).txt</code> di <a href="/wiki/install/">folder pengaturan</a>, dan tidak dibaca;</li><li>pemindaian plugin saat start-up, dan pemuatan plugin LV2 di dalam program.</li></ul>
+<p>Sebuah pemberitahuan bernama <code>Mulai aman</code> menyebutkannya. Proyek dan pengaturanmu yang lain tidak disentuh.</p>
+<p>Jika kamu ingin safe start dengan sengaja, misalnya untuk mencari tahu plugin mana yang menghentikan peluncuran, jalankan:</p>
+<pre><code>LYNX.exe --safe-mode</code></pre>
+<p>Opsinya sama di setiap sistem. Lihat <a href="/wiki/command-line/">Command line</a>.</p>
+<h3 id="the-safe-start-does-not-finish-either">Safe start juga tidak selesai</h3>
+<p>Jika safe start juga berhenti lebih awal, yang berikutnya adalah <strong>clean start</strong>. LYNX SHARE memindahkan file pengaturan ke folder bernama <code>Settings before the clean start &lt;date&gt;</code> di dalam folder pengaturan, dan mulai seperti di komputer baru. Tidak ada yang dihapus. Bahasamu, penyiapan yang sudah selesai, riwayat crash, cadangan, dan proyekmu tetap di tempatnya.</p>
+<p>Pesannya menyebutkan bahwa dua peluncuran terakhir tidak selesai. Untuk menemukan file penyebabnya, salin file kembali dari folder baru itu satu per satu dan jalankan LYNX SHARE setelah masing-masing. Jika clean start pun masih tidak berhasil, <a href="#report-a-problem">laporkan</a> dan lampirkan file crash-nya.</p>
+<h3 id="a-project-that-keeps-lynx-share-from-opening">Proyek yang membuat LYNX SHARE tidak bisa dibuka</h3>
+<p>Jika hanya satu proyek yang membuatnya crash, pakai <code>File › Buka tanpa plugin pihak ketiga...</code>. Setiap plugin mempertahankan pengaturannya. Lihat <a href="/wiki/plugins/">Plugin</a>.</p>
 <h2 id="sound">Suara</h2>
 <h3 id="no-sound-or-the-wrong-audio-device">Tidak ada suara, atau perangkat audio salah</h3>
 <ol><li>Buka <code>Opsi › Pengaturan audio...</code>.</li><li>Pilih driver.</li><li>Pilih perangkat output.</li></ol>
-<div class="tablewrap"><table><thead><tr><th>Sistem</th><th>Driver</th></tr></thead><tbody><tr><td>Windows</td><td>Windows Audio (WASAPI), DirectSound, ASIO, dan driver LYNX ASIO bawaan</td></tr><tr><td>macOS</td><td>Core Audio</td></tr><tr><td>Linux</td><td>PipeWire (native), JACK, dan ALSA. Pada awal pertama LYNX SHARE membuka yang pertama di antaranya yang punya perangkat</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Sistem</th><th>Driver</th></tr></thead><tbody><tr><td>Windows</td><td>Windows Audio (WASAPI), DirectSound, ASIO, dan driver LYNX ASIO bawaan</td></tr><tr><td>macOS</td><td>Core Audio</td></tr><tr><td>Linux</td><td>PipeWire (native), JACK, dan ALSA. Pada peluncuran pertama LYNX SHARE membuka yang pertama di antaranya yang punya perangkat</td></tr></tbody></table></div>
 <p>ASIO adalah model driver Windows dan hanya ada di Windows. <code>Opsi › Wizard penyiapan (bahasa, audio, folder plugin)...</code> juga menguji perangkat audio. Lihat <a href="/wiki/audio-setup/">Pengaturan audio</a>.</p>
 <h3 id="linux-the-sound-breaks-up">Linux: suara terputus-putus</h3>
 <p>Thread audio sebaiknya berjalan dengan prioritas real-time.</p>
@@ -45,8 +58,8 @@
 <h3 id="video-does-not-work-on-linux">Video tidak bekerja di Linux</h3>
 <p>Track video dan <code>Export with video</code> membutuhkan FFmpeg. LYNX SHARE menjelaskan cara menginstalnya.</p>
 <h2 id="crash-reports">Laporan crash</h2>
-<figure><a class="shot" href="/assets/img/wiki/crash-report.webp"><img src="/assets/img/wiki/crash-report.webp" srcset="/assets/img/wiki/crash-report.webp 1x, /assets/img/wiki/crash-report@2x.webp 2x" alt="Pertanyaan laporan crash yang tampil pada awal berikutnya, dengan Send, Show what will be sent, dan Don't send" loading="lazy" width="640" height="289"></a></figure>
-<p>Laporan crash bersifat opt-in. Setelah crash atau freeze, awal berikutnya menanyakan apakah laporan akan dikirim.</p>
+<figure><a class="shot" href="/assets/img/wiki/crash-report.webp"><img src="/assets/img/wiki/crash-report.webp" srcset="/assets/img/wiki/crash-report.webp 1x, /assets/img/wiki/crash-report@2x.webp 2x" alt="Pertanyaan laporan crash yang tampil pada peluncuran berikutnya, dengan Send, Show what will be sent, dan Don't send" loading="lazy" width="640" height="289"></a></figure>
+<p>Laporan crash bersifat opt-in. Setelah crash atau freeze, peluncuran berikutnya menanyakan apakah laporan akan dikirim.</p>
 <div class="tablewrap"><table><thead><tr><th>Perintah</th><th>Fungsinya</th></tr></thead><tbody><tr><td><code>Tampilkan yang akan dikirim</code></td><td>Menampilkan teks persisnya</td></tr><tr><td><code>Laporkan di GitHub saja</code></td><td>Membuka formulir issue GitHub, sudah terisi. Kamu melampirkan filenya sendiri</td></tr><tr><td><code>Buka folder berisi laporan</code></td><td>Menampilkan file laporan di komputermu</td></tr><tr><td><code>Include file names (projects, samples)</code></td><td>Jika mati, hanya ekstensi setiap file yang dikirim</td></tr><tr><td><code>Selalu kirim tanpa bertanya</code></td><td>Mengirim laporan berikutnya tanpa bertanya</td></tr></tbody></table></div>
 <p><code>Laporan crash</code> di <code>Opsi › Pengaturan umum...</code> mengatur <code>Ask</code> (default), <code>Selalu kirim</code>, atau <code>Jangan pernah kirim</code>.</p>
 <p>Laporan berisi versi LYNX SHARE, sistem operasi, CPU, kartu grafis beserta drivernya, ukuran layar, driver dan perangkat audio, file crash atau freeze, 60 langkah terakhir sesi, serta nama dan versi plugin pihak ketiga yang dimuat.</p>
@@ -58,4 +71,4 @@
 <h2 id="good-to-know">Perlu diketahui</h2>
 <ul><li>Setelah crash, salinan cadangan proyekmu ada di folder autosave LYNX SHARE.</li><li>Jika sebuah plugin terlibat dalam crash, pertanyaan itu menawarkan untuk mulai sekarang menjalankan plugin tersebut di proses terpisah.</li><li>Folder pengaturan adalah <code>%APPDATA%\LYNX</code> di Windows, <code>~/Library/Application Support/LYNX</code> di macOS, dan <code>~/.config/LYNX</code> di Linux.</li></ul>
 <h2 id="related">Terkait</h2>
-<ul><li><a href="/wiki/audio-setup/">Pengaturan audio</a></li><li><a href="/wiki/plugins/">Plugin pihak ketiga</a></li><li><a href="/wiki/install/">Instalasi</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Perlindungan crash</a></li></ul>
+<ul><li><a href="/wiki/audio-setup/">Pengaturan audio</a></li><li><a href="/wiki/plugins/">Plugin pihak ketiga</a></li><li><a href="/wiki/install/">Instalasi</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Perlindungan crash</a></li><li><a href="/wiki/performance-tips/">Tips performa</a></li><li><a href="/wiki/support/">Dukung proyek ini</a></li></ul>

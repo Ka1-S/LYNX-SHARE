@@ -1,5 +1,6 @@
 ---
-source: 2a57a8c867
+source: 46951eab95
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Zapisz jako
 
@@ -22,6 +23,18 @@ source: 2a57a8c867
 1. `Plik › Wersje...` wyświetla zapisane wersje i kopie zapasowe tego projektu, od najnowszej.
 2. Wybierz jedną i kliknij `Otwórz jako kopię`: otworzy się jako nowy, niezapisany projekt, a pliki zostaną bez zmian. `Etykieta...` dodaje do niej notatkę.
 3. `Plik › Przywróć ostatnią kopię zapasową...` zastępuje otwarty projekt jego najnowszą kopią zapasową. Sam plik projektu zmienia się dopiero, gdy zapiszesz.
+
+## Zapisz kopię dla starszego LYNX
+
+Znajomy ze starszym LYNX SHARE nie zawsze potrafi otworzyć projekt z nowszego, a projekt zapisany przez nowszą wersję może się nie otworzyć po powrocie do starszej. W obu przypadkach zrób kopię dla starszej wersji.
+
+1. Otwórz projekt i wybierz `Plik › Zapisz kopię dla starszego LYNX...`.
+2. W `Dla` wybierz wydanie, na przykład `LYNX SHARE 0.1.33`. Okno wymienia to, czego to wydanie nie potrafi zachować. Zmiany brzmienia są wymienione najpierw pod `Tam może brzmieć inaczej:`, potem `Pominięte (dźwięk zostaje):`. Jeśli widnieje `Nic nie ginie`, kopia zawiera cały projekt.
+3. Kliknij `Zapisz kopię...` i wybierz, gdzie ją zapisać.
+
+Otwarty projekt i jego plik nie są zmieniane. Kopia to zwykły plik `.lynx`. Efekt lub instrument, których stare wydanie nie ma, zamienia się w wyłączony lub zwykły zastępnik na swoim miejscu, więc kolejne sloty zachowują kolejność. Lista pokazuje te przypadki.
+
+Okno oferuje wydania, które zmieniły format projektu: 0.1.33, 0.1.32, 0.1.31, 0.1.30, 0.1.28 i 0.1.27. Wydań spoza listy (0.1.29 i wszystkich sprzed 0.1.27) nie oferuje.
 
 ## Przenieś projekt na inny komputer
 

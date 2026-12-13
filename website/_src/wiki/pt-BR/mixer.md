@@ -1,5 +1,6 @@
 ---
-source: c71428346f
+source: b4f1506b11
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![O Mixer](/assets/img/mixer.webp)
 
@@ -23,7 +24,7 @@ No Channel Rack, arraste a caixa de rota do canal (ou use a roda sobre ela) para
 
 Com o foco no Mixer, `Ctrl+L` (`Rotear canais selecionados para esta faixa`) envia os canais selecionados para o insert selecionado, e `Ctrl+Shift+L` (`Rotear canais selecionados a partir desta faixa`) os envia para inserts consecutivos a partir dele.
 
-Para parear faixas da Playlist com inserts, `Vincular faixas da Playlist às trilhas do mixer` no menu da Playlist liga a faixa 1 ao insert 1, a faixa 2 ao insert 2 e assim por diante, no projeto atual. Apontar para o cabeçalho de uma faixa da Playlist diz onde os clipes dela são ouvidos (`Dicas de roteamento (LYNX)` em Configurações › Extras do LYNX).
+Para parear faixas da Playlist com inserts, `Vincular faixas da Playlist às trilhas do mixer` no menu da Playlist liga a faixa 1 ao insert 1, a faixa 2 ao insert 2 e assim por diante, no projeto atual. Apontar para o cabeçalho de uma faixa da Playlist diz onde os clipes dela são ouvidos (`Dicas de roteamento (LYNX)` em Settings › LYNX extras).
 
 ## Selecionar e mover inserts
 
@@ -36,6 +37,29 @@ Para parear faixas da Playlist com inserts, `Vincular faixas da Playlist às tri
 Mover, inserir ou apagar inserts mantém os envios, sidechains e a automação no insert deles.
 
 A seção `Mixer` do menu do insert e `Opções › Mixer` têm mais dois comandos. `Organizar inserts como a Playlist` leva para a frente os inserts ligados a faixas da Playlist, na ordem da Playlist. Com `Manter ligações para inserts excluídos, em cinza (LYNX)` ligado, os envios que iam para um insert excluído continuam, em cinza, para você poder conectá-los de novo.
+
+## Lei de pan
+
+O knob de pan de um insert segue a lei de panorâmica do FL Studio. O projeto guarda a escolha em `Opções › Configurações do projeto (andamento, fórmula de compasso)...`, em `Lei de panorâmica`. Projetos novos começam em `Circular`. Um projeto importado do FL Studio mantém a lei com que foi salvo.
+
+| Lei | Centro | Com pan para um lado |
+|---|---|---|
+| `Circular` | Os dois lados em 0 dB | O lado para onde você faz o pan sobe, até +3 dB na ponta. O outro lado cai e fica mudo na ponta |
+| `Triangular` | Os dois lados em 0 dB | O lado mais alto fica em 0 dB, o outro cai em linha reta até o silêncio |
+
+Alguns valores, para um som mono com pan à direita:
+
+| Knob | `Circular` esquerda / direita | `Triangular` esquerda / direita |
+|---|---|---|
+| Centro | 0 dB / 0 dB | 0 dB / 0 dB |
+| 50 % à direita | -5,3 dB / +2,3 dB | -6,0 dB / 0 dB |
+| 100 % à direita | mudo / +3,0 dB | mudo / 0 dB |
+
+A lei vale para os inserts do Mixer e para os canais Sampler. Ela também define o pan dos canais que hospedam plugins em projetos com os níveis do FL. Nesses, o pan se move em passos de 1/64, como no FL Studio.
+
+O LYNX SHARE tem só as duas leis do FL Studio. Ainda não há uma lista de outras leis (-2,5 dB, -4,5 dB, -6 dB) nem um modo de pan por faixa. Se uma mixagem soa mais alta nas laterais do que você esperava, experimente `Triangular`.
+
+Veja [Noções básicas de mixagem](/learn/mixing-basics/) para uma visão de iniciante sobre o pan.
 
 ## Mudo e solo
 
@@ -110,20 +134,20 @@ Quando você escolhe uma entrada externa para um insert que também grava outro 
 | Solo com as fontes | `Alt+S` | Dá solo nos inserts selecionados e nos inserts que os alimentam |
 | Excluir inserts | `Del` | Exclui os inserts selecionados, depois de uma pergunta |
 | Armar e gravar | `Shift+R` | Arma o insert selecionado e começa a gravar |
-| Open audio editor | `Ctrl+E` | Carrega o Edison no primeiro slot vazio do insert e o abre |
-| Open audio editor and record | `Shift+E` | O mesmo, pronto para gravar quando a música toca |
+| Abrir o editor de áudio | `Ctrl+E` | Carrega o Edison no primeiro slot vazio do insert e o abre |
+| Abrir o editor de áudio e gravar | `Shift+E` | O mesmo, pronto para gravar quando a música toca |
 
 ## Bom saber
 
 - `Medidor de loudness ao lado do Master (LYNX)`, em `Opções › Mixer`, mostra o loudness de curto prazo e integrado (LUFS) e o true peak da saída do Master, com um botão `Restaurar`.
-- `Compensar também as automações de fader e de rota (LYNX)`, em `Compensação de latência de plugins` no menu do insert, vem ligado em projetos novos. É uma configuração do projeto inteiro. Com plugins que adicionam latência, ele toca a automação de faders, pan, envios e faders VCA tão tarde quanto o áudio em que ela age. O FL Studio atrasa só a automação dos knobs de plugins, então o mesmo projeto soa um pouco diferente lá. Projetos vindos do FL Studio e projetos antigos ficam com ele desligado, e `Igual ao FL` não o muda.
+- `Compensar também as automações de fader e de rota (LYNX)`, em `Compensação de latência de plugins` no menu do insert, vem ligado em projetos novos. É uma configuração do projeto inteiro. Com plugins que adicionam latência, ele toca a automação de faders, pans, envios e faders VCA tão tarde quanto o áudio em que ela age. O FL Studio atrasa só a automação dos knobs de plugins, então o mesmo projeto soa um pouco diferente lá. Projetos vindos do FL Studio e projetos antigos ficam com ele desligado, e `Igual ao FL` não o muda.
 - Um plugin de instrumento com várias saídas pode tocar cada saída em um insert próprio. Veja [Plugins de terceiros](/wiki/plugins/).
 - `Ctrl+L` faz coisas diferentes no Channel Rack e no Mixer. No rack, ele escolhe inserts livres. No Mixer, usa o insert selecionado.
 - Os interruptores de rota aparecem nas outras faixas, não na selecionada.
 - O limite é de 500 inserts por projeto e até 25 slots de efeito por insert (no FL Studio o padrão é 10). Arquivos `.flp` e `.flm` trazem os 10 slots do FL; uma exportação `.flp` lista os efeitos depois do slot 10 como descartados.
 - `Número de slots de efeito nas novas trilhas do mixer`, em `Opções › Configurações gerais`, define com quantos slots (de 1 a 25, padrão 10) começam os inserts que você adiciona.
 - A gravação do Edison é guardada como arquivo WAV na pasta do projeto, não dentro do arquivo do projeto.
-- O mixer Session sob a grade de clipes pertence só ao layout de lançamento de clipes. Ele mostra os mesmos inserts deste Mixer. Veja [Layouts](/wiki/layouts/).
+- O mixer Session sob a grade de clipes pertence só ao layout Clip-launch. Ele mostra os mesmos inserts deste Mixer. Veja [Layouts](/wiki/layouts/).
 
 ## Veja também
 
@@ -132,3 +156,5 @@ Quando você escolhe uma entrada externa para um insert que também grava outro 
 - [Automação](/wiki/automation/)
 - [Plugins de terceiros](/wiki/plugins/)
 - [Instrumentos e efeitos](/instruments-and-effects/)
+- [Medidores de loudness](/wiki/loudness-meters/)
+- [Enviar para equipamento externo](/wiki/hardware-outputs/)

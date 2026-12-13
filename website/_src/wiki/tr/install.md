@@ -1,5 +1,6 @@
 ---
-source: dedae98ed7
+source: 7c7bc6f2e3
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Her sürümün Windows, macOS ve Linux için derlemeleri [sürümler sayfasında](https://github.com/Ka1-S/LYNX-SHARE/releases) bulunur. Dosyalar, etiketlenmiş kaynaktan GitHub Actions ile derlenir ve SHA-256 değerleriyle `SHA256SUMS.txt` içinde listelenir. [İndir](/download/) sayfası güncel olanlara bağlanır.
 
@@ -52,7 +53,7 @@ Bazı dağıtımlar AppImage çalıştırmak için libfuse2'ye ihtiyaç duyar (U
 
 libfuse2 kurmak istemezseniz `LYNX-<version>-linux-x86_64.tar.gz` dosyasını kullanın: çıkarın ve `./install.sh` komutunu çalıştırın. Bu, LYNX SHARE'i kullanıcınız için `~/.local` altına bir menü girdisi, bir simge ve `.lynx` dosya türüyle kurar.
 
-Aynı `.tar.gz` dosyasından, kaynaktaki `resources/linux/com.lynx_share.LYNX.flatpak.yml` ile bir Flatpak derlenebilir (TheAifam5'in katkısı). Henüz Flathub'da değildir; bu yüzden onu kendiniz derler ve her sürüm için yeniden derlersiniz. PipeWire'ı veya PipeWire üzerinden JACK'i, ALSA sequencer üzerinden MIDI'yi kullanır ve eklentileri ev klasörünüzde ve LinuxAudio Flatpak uzantıları olarak kurulmuş olanlar arasında bulur. Adımlar [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak) içindedir.
+Aynı `.tar.gz` dosyasından, kaynaktaki `resources/linux/com.lynx_share.LYNX.flatpak.yml` ile bir Flatpak derlenebilir (TheAifam5'in katkısı). Henüz Flathub'da değildir; bu yüzden onu kendiniz derler ve her sürüm için yeniden derlersiniz. PipeWire'ı veya PipeWire üzerinden JACK'i, ALSA sequencer üzerinden MIDI'yi kullanır ve plugin'leri ev klasörünüzde ve LinuxAudio Flatpak uzantıları olarak kurulmuş olanlar arasında bulur. Adımlar [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md#flatpak) içindedir.
 
 ## Ayarların saklandığı yer
 
@@ -78,6 +79,26 @@ Açılışta LYNX SHARE, GitHub'dan en yeni sürüm numarasını sorar. Sizinle 
 
 Denetimi kapatmak için `Seçenekler › Genel ayarlar...` seçeneğini açın ve `Güncellemeleri otomatik denetle` işaretini kaldırın.
 
+## LYNX'in masaüstünden açtığı dosyalar
+
+Dosya yöneticinizde bir dosyaya çift tıklamak, sistem LYNX SHARE'in o türü açtığını biliyorsa LYNX SHARE'i o dosyayla başlatır. Nelerin kayıtlı olduğu, nasıl kurduğunuza bağlıdır.
+
+| Sistem ve kurulum | Çift tıklayınca LYNX SHARE'de açılır | Yalnızca "Birlikte aç" altında listelenir |
+|---|---|---|
+| Windows kurulum programı | `.lynx` ve `.lynxpack` (bir oturum paketi) | `.flp`, kurulum programındaki `Offer LYNX SHARE in "Open with" for FL Studio projects (.flp)` işaretli bırakılırsa |
+| Windows taşınabilir zip | `.lynx` ve `.lynxpack`, LYNX SHARE ilk başladığında kullanıcınız için kaydedilir | yok |
+| Microsoft Store | `.lynx`, `.flp`, `.mid` ve `.midi`, paket tarafından bildirilir | yok |
+| macOS `.dmg` | `.lynx`, `.flp` ve `.mid` bildirilir; bu yüzden Finder bunlar için LYNX SHARE'i önerir | |
+| Linux `.tar.gz` ve AppImage menü girdisi | `.lynx` | |
+
+Notlar:
+
+- `.flp` için varsayılan program FL Studio olarak kalır. Bunu Windows'ta değiştirmek için sisteminizin *Birlikte aç* seçimini kullanın.
+- LYNX SHARE'in açabildiği diğer türler (`.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.zip`, `.mid` projeleri ve tracker modülleri) `Dosya › Aç...` ile ya da pencereye sürüklenerek açılır. LYNX SHARE bunları sisteme kaydetmez. Birini sisteminizde elle ayarlarsanız, LYNX SHARE o dosyayla başlatıldığında onu açar.
+- Windows ve Linux'ta, LYNX SHARE zaten çalışırken yapılan bir çift tıklama, o dosyayla başka bir LYNX SHARE penceresi başlatır. macOS'ta dosya zaten açık olan pencereye gider. Bkz. [Aynı anda birden fazla proje](/wiki/multi-window/).
+- Linux'ta `.tar.gz`'in `install.sh` komutu ve `LYNX --menu-entry on` (AppImage), `.lynx` türünü ve menü girdisini kaydeder. Kendiniz derlediğiniz bir Flatpak aynı türü kullanır.
+- Browser içinde bir sample'a ya da projeye çift tıklamak farklı bir şeydir. Bkz. [Browser](/wiki/browser/).
+
 ## Kaldırma
 
 - Windows kurulum programı: LYNX SHARE'i Windows'un *Uygulamalar ve özellikler* listesinden kaldırın.
@@ -98,3 +119,5 @@ Denetimi kapatmak için `Seçenekler › Genel ayarlar...` seçeneğini açın v
 - [Sorun giderme](/wiki/troubleshooting/)
 - [İndir](/download/)
 - [Güncellemeler](/updates/)
+- [Güncellemeler, kanallar ve geri dönme](/wiki/updates/)
+- [Gizlilik ve çevrimdışı mod](/wiki/privacy-offline/)

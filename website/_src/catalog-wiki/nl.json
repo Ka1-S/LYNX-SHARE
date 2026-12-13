@@ -48,6 +48,74 @@
 "Willekeurige startfasen gelden in LYNX SHARE per instrument, terwijl FL Studio ze per sessie trekt."
 ]
 },
+"gen-autogun": {
+"source": "8b8f12a49d",
+"intro": "Autogun is een zusje van Ogun en draait op dezelfde additieve engine: elke stem bouwt zijn spectrum op uit partialen met willekeurige (seeded) gewichten en gaat dan door een filter, een EQ met drie banden en de chorus, delay en reverb. Er komt één knop bij, Dust, die de Magic Dust-trap regelt. Dust heeft het Autogun-databestand van een FL Studio-installatie nodig, dus het werkt alleen als FL Studio wordt gevonden.",
+"controls": [
+[
+"Master: Vol, Crs, Fine",
+"Mastervolume, grove toonhoogte en fijne toonhoogte."
+],
+[
+"Modulation: X, Y",
+"Modulatiewaarden X en Y. De pad stelt ze allebei tegelijk in."
+],
+[
+"Kwaliteit",
+"Renderkwaliteit. Hogere instellingen lezen de golftabellen met betere interpolatie."
+],
+[
+"Stof",
+"De hoeveelheid van de Magic Dust-trap."
+],
+[
+"Rijk",
+"Rijkdom: hoeveel partialen het spectrum heeft."
+],
+[
+"Pre, Dec, Rel",
+"Pre-decay, decay-tijd en release-tijd van het spectrum."
+],
+[
+"Full, Morph",
+"Vormgeving van de volheid en morph van het spectrum."
+],
+[
+"Seed 1, Seed 2",
+"Seeds voor de willekeurige gewichten van de partialen."
+],
+[
+"Unison: Ord, Pan, Vol, Pitch, Phase",
+"Unisono-orde, en de spreiding in panning, volume, toonhoogte en fase van de unisono-stemmen."
+],
+[
+"Filter: Freq, Res",
+"Filterfrequentie en resonantie."
+],
+[
+"EQ",
+"Drie banden, elk met een niveaufader en knoppen voor Freq en Width."
+],
+[
+"Chorus",
+"Ord, Dep, Spd, Del, Spr, Crs en Mix."
+],
+[
+"Delay",
+"Aan-schakelaar, Mode, Tempo, Fb, Time, Ofs en Vol."
+],
+[
+"Reverb",
+"Aan-schakelaar, Col, LC, HC, Pre, Size, Diff, Dec, HD en Wet."
+]
+],
+"tips": [
+"De delay en de reverb werken alleen zolang hun aan-schakelaars branden.",
+"Als een project uit FL Studio zonder het Dust-effect opent, is het Autogun-databestand op deze computer niet gevonden.",
+"Een instelling wijzigen bouwt het instrument opnieuw op. Verander seeds en rijkdom dus voordat je speelt, niet terwijl je een noot vasthoudt."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-beepmap": {
 "source": "63b52e203c",
 "intro": "BeepMap is een generator voor de Channel Rack die zijn geluid uit een bitmap opbouwt. LYNX SHARE draait hem op een beeldsynthese-engine die de stemverwerker van 3x Osc hergebruikt, en bij .flp-import opent hij de instellingen van de bijbehorende FL Studio-plugin. Alleen onbewerkte BMP-bestanden van 24 en 32 bit worden gelezen.",
@@ -117,6 +185,82 @@
 "tips": [
 "De paneltekst zegt of het geluid uit je FL Studio-installatie is gelezen."
 ]
+},
+"gen-braid": {
+"source": "dedefcf698",
+"intro": "Braid heeft twee engines, A en B, die samen spelen. Elke engine heeft een macro-oscillator met 25 algoritmen (vormen, zwermen, FM, ruis, texturen en akkoorden) met twee macroknoppen, een filter met 17 typen en twee macro's, een amp-envelope, een modulatie-envelope en twee LFO's. De engines worden per stem gemixt en aangedreven, en een modulatiematrix beweegt de knoppen. Ableton Live Meld-sets worden erop geïmporteerd. Het kanaalvenster toont de parameters als knoppen.",
+"controls": [
+[
+"A On, B On",
+"Een engine aan- of uitzetten."
+],
+[
+"A Osc Type, B Osc Type",
+"Het oscillatoralgoritme."
+],
+[
+"Osc Macro 1, Osc Macro 2",
+"De twee macro's van het gekozen algoritme, bijvoorbeeld Shape en Tone, of Motion en Spacing."
+],
+[
+"Transpose, Octave, Scale Degrees, Detune",
+"Toonhoogte van de engine."
+],
+[
+"Key Track and Osc Reset",
+"De toets volgen en de oscillator bij elke noot opnieuw starten."
+],
+[
+"Filter On, Type, Freq, Macro 1, Macro 2",
+"Het filter van de engine en de twee macro's van het type (bijvoorbeeld Q, Drive of Feedb)."
+],
+[
+"LFO 1 Type, Rate, Sync Rate, Phase, Macro 1 and 2",
+"De eerste LFO met een generatortype en twee transformers (LFO 1 FX 1 en 2) met hun macro's."
+],
+[
+"LFO 2 Wave, Rate, Sync Rate, Phase",
+"De tweede LFO: Sine, Tri, Saw Up, Saw Down, Rectangle of Random S&H."
+],
+[
+"Amp Attack, Decay, Release, Sustain, slopes, Loop",
+"De amp-envelope."
+],
+[
+"Mod Attack, Decay, Release, Initial, Peak, Sustain, Final, slopes, Loop",
+"De modulatie-envelope."
+],
+[
+"Tone, Pan, Volume, Glide Mode, Glide Time",
+"Toonfilter, positie, niveau en glide van de engine."
+],
+[
+"B Delay",
+"Vertraagt engine B ten opzichte van engine A."
+],
+[
+"Drive, Limiter, Link Envelopes",
+"Drive en een limiter per stem, en het koppelen van de twee amp-envelopes."
+],
+[
+"Spreiding",
+"Detuned en pant gestapelde stemmen uit elkaar."
+],
+[
+"Volume, Poly, Legato, Voices, Stacked Voices",
+"Uitgangsniveau, mono- of polymodus, legato, het aantal stemmen (2 tot 12) en het aantal gestapelde stemmen."
+],
+[
+"Modulation matrix",
+"Bronnen: de envelopes en LFO's van elke engine, velocity, toets, pitch bend, druk, modulatiewiel, willekeur en MPE-nootpitch, -slide en -druk. Doelen: de knoppen van beide engines."
+]
+],
+"tips": [
+"Begin bij het oscillatortype en gebruik de twee macro's ervan voordat je naar het filter grijpt.",
+"Zet B uit om één engine alleen te horen en haal B daarna terug met een ander oscillatortype om te layeren.",
+"Elke waarde in de lijst kan worden geautomatiseerd."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-fl-keys": {
 "source": "f2660f75f4",
@@ -563,6 +707,66 @@
 "Willekeurige reeksen gebruiken per instantie een vaste seed, terwijl FL de seed uit de klok haalt."
 ]
 },
+"gen-helix": {
+"source": "75d6c3d16f",
+"intro": "Helix leest golftabellen (wavetables): je kiest een tabel en verschuift de positie om het geluid te morphen. Hij heeft twee wavetable-oscillatoren en een suboscillator, twee filters, een amp-envelope en twee extra envelopes, twee LFO's en een modulatiematrix. Een Helix+-uitbreidingsblok voegt een derde oscillator toe, een sampleoscillator met granulaire en spectrale modi, vier extra warps, macro's, getekende LFO's en een rack met distortion, chorus, delay en reverb. Ableton Live Wavetable-sets worden erop geïmporteerd.",
+"controls": [
+[
+"Oscillator 1, 2, 3",
+"Table, Position, effect (FM, Classic met pulsbreedte en sync, Modern met warp en fold), Transpose, Detune, Pan en Gain. Oscillator 3 en de tweede warp horen bij Helix+."
+],
+[
+"Tabeleditor",
+"Teken een tabel, bouw hem op uit Harmonics, laat een Formula over de 64 frames lopen, importeer audio als golftabel of snijd een bestand in frames, en exporteer de tabel als WAV-bestand."
+],
+[
+"Sub",
+"Een suboscillator met Tone, Gain en Transpose."
+],
+[
+"Sample",
+"Speelt de sample van het kanaal af met Transpose, Detune, Gain, Pan, Start, Loop, een warp en een grondtoon. De modi Granular en Spectral maken er korrels of opnieuw gesynthetiseerde partialen van."
+],
+[
+"Ruis",
+"Voegt ruis toe met Level en Color."
+],
+[
+"Filter 1 and 2",
+"Aan-schakelaar, Type (laagdoorlaat, hoogdoorlaat, banddoorlaat, notch, morph), Slope (12 of 24 dB), Freq, Res, Drive en Morph, met seriële, parallelle of gesplitste routing."
+],
+[
+"Amp, Env 2, Env 3",
+"Envelopes met Attack, Decay, Sustain, Release en hellingen, en loopmodi."
+],
+[
+"LFO 1 and 2",
+"Shape, Rate of tempo-sync, Amount, Phase en Attack, met Retrigger. LFO Draw speelt een vorm af die je tekent."
+],
+[
+"Modulation: Mod Sources, Matrix, MIDI, MPE, Macros",
+"Sleep een bron op een knop om hem te moduleren, of stel hoeveelheden in de Matrix in. De tabs MIDI en MPE voegen velocity, toets, wielen en pitch, slide en druk per noot toe. Macro's 1 tot 8 zijn extra bronnen."
+],
+[
+"Unison",
+"Mode (Classic, Shimmer, Noise, Phase Sync, Position Spread, Random Note), Voices en Amount. Unison+ voegt een Stack van octaven of kwinten, Blend en Width toe."
+],
+[
+"Globaal",
+"Volume, Transpose, Glide, Poly of Mono, Voices en een schakelaar voor hoge kwaliteit."
+],
+[
+"Rack",
+"Distortion, Chorus, Delay en Reverb, plus frequentieverschuiver, EQ en multibandcompressor."
+]
+],
+"tips": [
+"Sleep een modulatiebron uit Mod Sources op een knop. Sleep de hoeveelheid op de knop om hem in te stellen.",
+"Zet een audiobestand op het tabelgedeelte neer om er een golftabel van te maken.",
+"De Helix+-bediening staat standaard uit, dus een nieuwe Helix klinkt als een gewone wavetable-synth met twee oscillatoren totdat je ze gebruikt."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-kepler": {
 "source": "43060e79ef",
 "intro": "Kepler is een polyfone generator, gebouwd op de engine van de FL-plugin met dezelfde naam: acht stemmen, elk met één oscillator (zaagtand, pulse met pulsbreedtemodulatie, sub-blokgolf en ruis) en een ladder-low-pass-filter, daarna een high-pass-filter en een chorus, met een LFO, één envelope en een arpeggiator. De LFO-vorm- en ruistabellen worden tijdens het draaien gelezen uit de engine-DLL in je eigen FL Studio-installatie, die een ondersteunde build moet zijn, en zitten er niet bij. Als dat bestand niet wordt gevonden, toont de editor een melding en blijft het kanaal stil, met behoud van zijn instellingen. Een nieuwe instantie begint bij de preset van de plugin in je eigen FL Studio-installatie, dus om er een toe te voegen moet FL Studio geïnstalleerd zijn. Anders vermeldt het menu Toevoegen hem als FL Studio vereist. Bij .flp-import zonder dat bestand gebruikt het kanaal een eenvoudiger synthconversie.",
@@ -686,6 +890,66 @@
 "Geïmporteerde Kepler Exo-kanalen behouden hun instellingen, inclusief de modulatiematrix.",
 "Toestanden die de 4x-oversamplingvlag gebruiken, worden door de engine geweigerd."
 ]
+},
+"gen-lynx-model": {
+"source": "e2a3033251",
+"intro": "LYNX Model speelt een bank van naklinkende modi die door een gesynthetiseerde hamer worden aangeslagen, dus er wordt geen opgenomen audio afgespeeld. Het geluid van elk instrument komt uit een kleine tabel met waarden die op opnames zijn afgestemd. Je kiest het instrument, sleept het aanslagpunt langs de staaf en vormt hamer, staaf en uitgang met knoppen.",
+"controls": [
+[
+"Model",
+"Marimba, Vibraphone, Xylophone, Glockenspiel, Tubular Bells of Kalimba."
+],
+[
+"Aanslagpunt",
+"Sleep langs de getekende staaf om Position in te stellen. Op het knooppunt van een modus wordt die modus niet aangeslagen."
+],
+[
+"Hardheid",
+"Hoe hard de hamer is. Hardere hamers prikkelen de hoge modi meer en klikken meer."
+],
+[
+"Positie",
+"Waar de staaf wordt aangeslagen."
+],
+[
+"Velocity",
+"Hoeveel de velocity het geluid verandert."
+],
+[
+"Ruis",
+"Niveau van de aanslagruis."
+],
+[
+"Demping",
+"Verkort of verlengt de naklank van elke modus."
+],
+[
+"Resonator",
+"De buizen onder de marimba en vibraphone: luider en korter."
+],
+[
+"Motor",
+"Zet de draaiende schijven van de vibraphone aan voor de tremolo."
+],
+[
+"Release",
+"Hoe snel de staven worden gedempt als de noot eindigt."
+],
+[
+"Klank",
+"Kantelt het spectrum donkerder of helderder."
+],
+[
+"Volume",
+"Uitgangsniveau."
+]
+],
+"tips": [
+"Verplaats Position naar het uiteinde van de staaf voor een dunnere, meer klokachtige toon. Naar het midden is hij ronder.",
+"Draai Motor op het vibraphone-model omhoog voor de langzame tremolo.",
+"Elke knop kan worden geautomatiseerd."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-minisynth": {
 "source": "898385d8c5",
@@ -1325,6 +1589,86 @@
 "Statussen ouder dan versie 17 gebruiken een eenvoudiger synthconversie in plaats van de engine."
 ]
 },
+"gen-tetra": {
+"source": "4922c35804",
+"intro": "Tetra maakt geluid met vier operators, A tot D, die elkaar in fase moduleren. Je kiest hoe ze verbonden zijn in een algoritmestrook en vormt dan elke operator met zijn eigen golf, frequentieverhouding of vaste frequentie, niveau, feedback en envelope. Een filter, een LFO, een pitch-envelope en een wave shaper maken de stem af. Ableton Live Operator-sets worden erop geïmporteerd.",
+"controls": [
+[
+"Algoritme",
+"Klik op een van de routings om te kiezen hoe de vier operators elkaar moduleren."
+],
+[
+"A, B, C, D switches",
+"Zet elke operator aan of uit."
+],
+[
+"Coarse and Fine",
+"Frequentieverhouding van de operator."
+],
+[
+"Niveau",
+"Uitgangsniveau van de operator."
+],
+[
+"Feedback",
+"Hoeveel de operator zichzelf moduleert."
+],
+[
+"Vel and Key",
+"Hoeveel velocity en toetspositie de operator schalen."
+],
+[
+"Fase",
+"Startfase van de operator."
+],
+[
+"Fixed and Freq",
+"Met Fixed negeert de operator de toets en speelt hij de frequentie die met Freq is ingesteld."
+],
+[
+"Retrig.",
+"Start de fase van de golf bij elke noot opnieuw."
+],
+[
+"LFO and Pitch Env (operator)",
+"Laat de LFO of de pitch-envelope deze operator bewegen."
+],
+[
+"Envelope tabs A, B, C, D, Filter, Pitch, LFO",
+"Voor elke operator, het filter, de pitch en de LFO één getekende envelope-editor, met Attack, Initial, A Slope, Decay, Peak, D Slope, Sustain, Release, End, R Slope, Loop, Loop Time, Repeat en Time < Vel."
+],
+[
+"Filter",
+"Aan-schakelaar, Type (laagdoorlaat, hoogdoorlaat, banddoorlaat, notch, morph), Slope (12 of 24 dB), Circuit (Clean, OSR, MS2, SMP, PRD), Freq, Res, Morph, Drive, Envelope, Key en Vel."
+],
+[
+"LFO",
+"Aan-schakelaar, Wave (Sine, Square, Triangle, Saw Up, Saw Down, S&H, Noise), Range (Low, High, Sync), Sync Rate, Rate, Amount, Amount A, Retrig en Filter."
+],
+[
+"Pitch-env.",
+"Aan-schakelaar met Amount en Amount A."
+],
+[
+"Shaper",
+"Off, Soft, Hard, Sine of 4 Bit, met Drive en Dry/Wet."
+],
+[
+"Globaal",
+"Volume, Pan, Transpose, Tone, Spread, Time, Glide, Voices, een Glide-schakelaar en Retrig."
+],
+[
+"Operator waves",
+"Sinus, gekwantiseerde sinussen, additieve zaagtanden, blokgolven en driehoek, twee ruissoorten en een eigen golf van 64 harmonischen."
+]
+],
+"tips": [
+"Houd voor klok- en elektrische-pianogeluiden een modulator op een verhouding rond 1 of 14 en laat zijn envelope sneller wegvallen dan die van de drager.",
+"Fixed met een lage Freq op een modulator voegt een constant, van de toets onafhankelijk gerommel toe aan een bas.",
+"Elke knop kan worden geautomatiseerd."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-toxic-biohazard": {
 "source": "7f61593111",
 "intro": "Toxic Biohazard is een FM-generator, gebouwd op de engine van de FL-plugin met dezelfde naam: zes oscillatoren die elkaar via een matrix moduleren, een 4-polig filter met zijn envelope, twee LFO's, een stapsequencer, distortion, twee effectslots en een EQ met acht banden. De ingebouwde golven 2 tot 32 worden tijdens het draaien uit je eigen FL Studio-installatie gelezen en zitten er niet bij. Golf 0 (het eigen spectrum van de preset) en golf 1 (een sinus) spelen zonder, en een golfdisplay waarvan de gegevens ontbreken toont Needs FL Studio's files. Hij kan zonder FL Studio worden toegevoegd en begint dan bij de eigen presetbank van LYNX SHARE. Bij .flp-import valt een patch die de ontbrekende golven nodig heeft terug op een eenvoudiger conversie met twee operators.",
@@ -1724,6 +2068,154 @@
 "Een noot die zonder volume-envelope wordt losgelaten, eindigt met een fade van 10 ms."
 ]
 },
+"gen-fruity-drumsynth-live": {
+"source": "9c9dbe89cd",
+"intro": "Fruity DrumSynth Live geeft elke toets een eigen drumpatch, zodat één kanaal een hele kit kan spelen. Elke patch bestaat uit twee oscillatoren, een opgenomen golfvorm met eigen stemming en mix, een klik en een retrigger-sectie. De knoppen bewerken altijd de patch van de toets die op het toetsenbord onderaan het venster is geselecteerd, en een morph-regelaar blendt hem naar een andere patch.",
+"controls": [
+[
+"Golf",
+"Waveform kiest een van de opgenomen golven. Tune stelt de toonhoogte in. Mix bepaalt hoeveel ervan je hoort. Vel bepaalt hoeveel de velocity de stemming verandert."
+],
+[
+"Trig.",
+"Stemmodus: Mono, Poly of Group 1 tot 4 (stemmen in dezelfde groep kappen elkaar af). Count, Rate en Dec stellen de retrigger in: hoeveel herhalingen, hoe snel en hoe snel ze wegsterven. Vel bepaalt hoeveel de velocity de toon verandert."
+],
+[
+"Osc 1",
+"Een frequentieschuif en een breedteschuif, plus knoppen voor Harm, Sweep, Dec en Mix. Schakelaars voor Noise en Invert wijzigen de bron en de polariteit. De Vel-knoppen bepalen hoeveel de velocity de frequentie, de harmonischen en het niveau verandert."
+],
+[
+"Osc 2",
+"Een frequentieschuif en een breedteschuif, plus knoppen voor Ring, Click, Tone, Att, Dec, Shape, Rel en Mix. De Vel-knoppen bepalen hoeveel de velocity de frequentie en het niveau verandert."
+],
+[
+"Hoofduitgang",
+"Vol en Pan van de patch, en Send to met Lvl, dat de patch naar een mixer-insertnummer stuurt."
+],
+[
+"Geselecteerd",
+"De toets waarvan de patch door de knoppen wordt bewerkt."
+],
+[
+"Klavier",
+"Klik op een toets om zijn patch te selecteren en te horen."
+],
+[
+"Morph naar",
+"Kies een andere patch en gebruik de verticale schuif voor de Morph-hoeveelheid om de geselecteerde patch ernaartoe te blenden."
+]
+],
+"tips": [
+"Patches volgen de toetsen, dus een kit kan vanuit één enkel pattern worden gespeeld.",
+"Zet twee hi-hats in dezelfde Group zodat de gesloten hi-hat de open afkapt.",
+"Zonder FL Studio-installatie wijkt de ruis iets af van het origineel. Hij houdt hetzelfde karakter."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"gen-audio-clip": {
+"source": "c7fd9f8c85",
+"intro": "Audio clip is het kanaaltype voor loops, zang en andere audio die je op de Playlist plaatst. Het speelt het hele bestand op zijn eigen toonhoogte af en stopt aan het einde van de clip. De pagina is de Sampler-pagina zonder het vak Playback en zonder de LYNX-extra's, dus je ziet alleen het bestand, de Content-opties, Time stretching en de Precomputed effects.",
+"controls": [
+[
+"File: load, locate, remove",
+"Een audiobestand laden (of er een op de golfvorm neerzetten), in de Browser tonen of verwijderen."
+],
+[
+"Content options",
+"Keep on disk, Resample, Load regions en Load slice markers: opties van FL, bewaard voor FL-projecten. LYNX streamt lange bestanden en resampelt zelf in realtime."
+],
+[
+"Declick-modus",
+"Hoe snel een afgekapte clip uitfade."
+],
+[
+"Pitch",
+"Pitchverschuiving van de stretch, -1200 tot +1200 cent."
+],
+[
+"Mul and Time",
+"Time stretch: Time is de lengte in tellen en Mul schaalt die. Het bestand volgt dan het projecttempo."
+],
+[
+"Modus",
+"Hoe de stretch wordt gemaakt: Resample, of met behoud van toonhoogte met General, Drums / transients, Vocal / mono, Beats, Tones, Texture of Complex."
+],
+[
+"Vooraf berekende effecten",
+"Remove DC offset, Normalize, Reverse, Reverse polarity, Fade stereo en Swap stereo, plus knoppen voor Smp start, Length, In, Out, Crossfade en Trim."
+],
+[
+"Verouderde effecten",
+"Boost, EQ, RM mix, RM freq, Cut, Res, Reverb, Stereo delay, Pogo en Clip, achter de keuzeschakelaar voor het effectdoel."
+]
+],
+"tips": [
+"Klik met rechts op het golfvormgedeelte van de pagina voor het audiobewerkingsmenu (audio bewerken, kopiëren en plakken, tempo detecteren).",
+"Noten op een audio-clipkanaal spelen de hele clip af vanaf C5, zoals een Sampler-noot. De eigen toets van de clip is de grondtoon.",
+"Om een loop naar het projecttempo te rekken, stel je Time in op de lengte van de loop in tellen en kies je een Mode die de toonhoogte behoudt."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"gen-directwave": {
+"source": "be28b6190d",
+"intro": "DirectWave speelt programma's: sets van zones, waarbij elke zone een sample is met een eigen toets- en velocitybereik en eigen steminstellingen. Hij opent zijn eigen programma's en banken (.dwp, .dwb) en leest ook SFZ-, SoundFont- (.sf2, .sf3), GigaStudio- (.gig) en onbeschermde Kontakt-instrumenten (.nki) als programma's. Het venster heeft bovenaan een zonekaart en toetsenbord, een bestandsbrowser en de pagina's SAMPLE, ZONE en PROGRAM.",
+"controls": [
+[
+"Zone map and keyboard",
+"Sleep een zone om zijn toetsen en velocity's te verplaatsen (houd Alt ingedrukt om ook de grondtoon te verplaatsen), of sleep de hoeken om hem van grootte te veranderen. Klik op het toetsenbord om te spelen."
+],
+[
+"Program menu",
+"Programma of bank openen, een programma (.dwp) of een bank (.dwb) opslaan, flush, en door de geheugenprogramma's stappen."
+],
+[
+"Browser: FOLDERS and OPTIONS",
+"Blader door een map, beluister samples en dubbelklik op een sample om hem als zone toe te voegen. Klik met rechts voor Add of Replace sample(s). Options heeft Clip volume en Compatible velocity."
+],
+[
+"Zone menu",
+"New zone, Delete, Duplicate, Automap, Remap as drumkit, Copy to all of selected zones, Lock en Unlock."
+],
+[
+"SAMPLE page: Start, Loop start, Loop end, Loop type",
+"Waar de sample begint en loopt. De looptypen zijn Disabled, One-Shot, Forward, Sustained en Bounce."
+],
+[
+"ZONE page: MAIN",
+"Pitch tune, Gain, Panning en Post gain, filter 1 en 2 met Type, Cutoff, Resonance en Shape, seriële of parallelle routing, en de envelopes AMP, ENV 1 en ENV 2 met Attack, Decay, Sustain en Release."
+],
+[
+"ZONE page: TIME",
+"Time stretching met Time, Grain en Smooth."
+],
+[
+"ZONE page: TRIGGER",
+"Trigger Group en Type (Normal, Cycle, Random, Avoid prev.) met Frequency en Overlap, voor round-robin en afwisselende samples."
+],
+[
+"Zone LFO 1 and 2",
+"Waveform (Sine, Abs Sine, Triangle, Square, Saw, Inv Saw, Random, LP Random), Rate, Phase en Attack, met een tempo-syncschakelaar."
+],
+[
+"MOD MATRIX",
+"Vier pagina's met vier slots. Elk slot heeft een bron, een bestemming en een Amount. Bronnen zijn onder meer toets, velocity, modulatiewiel, pitch bend, de LFO's en envelopes, samplepositie en willekeurige waarde."
+],
+[
+"Zone effects",
+"RINGMOD, DECIMATOR, QUANTIZER en PHASER, plus de sends Delay, Chorus en Reverb."
+],
+[
+"PROGRAM page",
+"Speelmodus (Poly, Mono, Legato), Volume, Glide, programma-LFO 1 en 2, FX DRIVE A en B, FX DELAY, FX REVERB en FX CHORUS."
+]
+],
+"tips": [
+"Zet een map met one-shots neer, selecteer de zones en gebruik Remap as drumkit om ze over de toetsen te verdelen.",
+"Open een .sfz-, .sf2- of .gig-bestand via Open program / bank om het te spelen en bewerk de zones daarna zoals elke andere.",
+"Gebruik Trigger Group en Type om meerdere samples van dezelfde noot af te wisselen, zodat herhaalde aanslagen niet identiek klinken."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-edison": {
 "source": "d470ae5709",
 "intro": "Edison is een audio-editor die in een mixerslot zit. Hij geeft de ingang van het slot ongewijzigd door, neemt die ingang op zolang Record aan staat en voegt zijn eigen weergave toe aan de uitgang. Er kunnen meerdere Edison-slots op één track staan. Voeg hem toe via de pluginlijst van het slot, of gebruik het menu van de mixertrack: Open audio editor (Ctrl+E) zet hem in het eerste lege slot en Open audio editor and record (Shift+E) zet hem ook klaar met Record mode On play, 5 min, Append uit en Slave aan. Zijn venster is de audio-editor van LYNX SHARE, met de opnamebediening van het slot erbij. De opname gaat door terwijl het venster gesloten is. Edison-slots in .flp-projecten openen als Edison, met hun instellingen en audio.",
@@ -1832,7 +2324,7 @@
 ]
 },
 "fx-fruity-scratcher": {
-"source": "884c5ecc7a",
+"source": "61a9509605",
 "intro": "Fruity Scratcher is een draaitafel over één sample, die in een mixer-insertslot aan het signaal wordt toegevoegd. De sample is één omwenteling van de platenspeler en loopt in een loop. Met Hold uit draait een motor de plaat, met Hold aan volgt de plaat de golfpositie, zodat je kunt scratchen door eraan te slepen.",
 "controls": [
 [
@@ -1878,12 +2370,22 @@
 [
 "Omwentelingen",
 "Aantal hele omwentelingen dat bij de golfpositie wordt opgeteld."
+],
+[
+"Timecodetype",
+"Kiest de timecode-plaat of cd (DVS) die de plaat aanstuurt vanaf de ingang van de insert: Serato Mk2 kant A of B, Serato CD, of Traktor Skratch Mk1 kant A of B. De Traktor Skratch Mk2-kanten en Timecode CD staan in de lijst als nog niet gedecodeerd."
+],
+[
+"RIAA-voorversterker",
+"Zet dit aan als de draaitafel rechtstreeks op een lijningang is aangesloten, zonder mixer of phono-voorversterker."
 ]
 ],
 "tips": [
-"Sleep een audiobestand op de editor of gebruik Load sample om de sample te wijzigen.",
-"Een stilstaande plaat in de holdmodus is stil, alleen zijn beweging maakt geluid."
-]
+"Zet een audiobestand op de editor neer of gebruik Load sample om de sample te wijzigen.",
+"Een stilstaande plaat in de holdmodus is stil, alleen zijn beweging maakt geluid.",
+"Om met echte draaitafels te scratchen, sluit je ze aan op de ingang van de insert, kies je het Timecode-type van je plaat en zet je zo nodig RIAA preamp aan. De plaat volgt dan de timecode-plaat."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-fruity-slicer": {
 "source": "15efce61bf",
@@ -2026,6 +2528,90 @@
 "Sleep een preset uit de lijst naar de Channel Rack om een nieuw kanaal ermee te krijgen.",
 "De reverb en chorus zijn die van LYNX SHARE zelf, niet het geluid van de ingebouwde exemplaren van FL Studio."
 ]
+},
+"gen-sampler": {
+"source": "5bde4d0113",
+"intro": "Sampler is het kanaaltype dat je krijgt als je een sample in het Channel Rack neerzet. Het kanaal speelt de sample over het toetsenbord af, getransponeerd vanaf de grondtoon C5. De Sample-pagina is ingedeeld zoals de Sampler-pagina van FL Studio: een rij File, de vakken Content, Playback, Time stretching en Precomputed effects, en daaronder de golfvorm. Een vak LYNX extras voegt gain, een ADSR-envelope, een filter en portamento toe.",
+"controls": [
+[
+"File: load, locate, remove",
+"Een sample laden (of er een op de golfvorm neerzetten), in de Browser tonen of verwijderen."
+],
+[
+"Keep on disk, Resample, Load regions, Load slice markers",
+"De laadopties van FL. Ze worden bewaard voor FL-projecten. LYNX streamt lange samples en resampelt zelf in realtime."
+],
+[
+"Declick-modus",
+"Hoe snel een afgekapte noot uitfade, van een fade van 10 ms tot een crossfade van 200 ms."
+],
+[
+"Startverschuiving",
+"Waar noten binnen de sample beginnen."
+],
+[
+"Start and End",
+"Begin- en eindposities van de loop, gebruikt als Use loop points aan staat."
+],
+[
+"Looppunten gebruiken",
+"Speelt de loop af die in het samplebestand is opgeslagen."
+],
+[
+"Pingpong-loop",
+"De loop speelt vooruit en daarna achteruit."
+],
+[
+"Pitch",
+"Pitchverschuiving van de stretch, -1200 tot +1200 cent."
+],
+[
+"Mul and Time",
+"Time stretch: Time is de lengte in tellen en Mul schaalt die."
+],
+[
+"Modus",
+"Hoe de stretch wordt gemaakt: Resample, of met behoud van toonhoogte met General, Drums / transients, Vocal / mono, Beats, Tones, Texture of Complex."
+],
+[
+"Vooraf berekende effecten",
+"Remove DC offset, Normalize, Reverse, Reverse polarity, Fade stereo en Swap stereo, plus knoppen voor Smp start, Length, In, Out, Crossfade en Trim."
+],
+[
+"Verouderde effecten",
+"Boost, EQ, RM mix, RM freq, Cut, Res, Reverb, Stereo delay, Pogo en Clip, achter de keuzeschakelaar voor het effectdoel."
+],
+[
+"Gain",
+"LYNX-extra: versterkt of verzwakt de sample met -24 tot +24 dB vóór het kanaalvolume."
+],
+[
+"Attack, Decay, Sustain, Release",
+"LYNX-extra: de volume-envelope. Met Release op 0 speelt de hele sample als one-shot."
+],
+[
+"Cutoff, Resonance, filter type",
+"LYNX-extra: een kanaalfilter (laagdoorlaat, banddoorlaat, hoogdoorlaat of notch). Op 20 kHz zonder resonantie staat het uit."
+],
+[
+"Kapt zichzelf af",
+"Een nieuwe noot kapt de vorige af, handig voor hi-hats en 808's."
+],
+[
+"Porta",
+"Portamento: de noot begint op de toonhoogte van de vorige noot. Met Cut itself geeft dit de 808-glide."
+],
+[
+"Modulatie (envelopes en LFO's)...",
+"Opent de envelopes en LFO's van het kanaal."
+]
+],
+"tips": [
+"Klik op de golfvorm om de sample te beluisteren en gebruik het muiswiel om te zoomen.",
+"Zet voor een 808 Cut itself en Porta aan en stel Release in boven 0.",
+"Speel de sample met de toetsen op toonhoogte. Om hem altijd op zijn eigen toonhoogte af te spelen, gebruik je in plaats daarvan een Audio clip-kanaal."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-slicex": {
 "source": "b1b0e1c0ba",
@@ -2622,6 +3208,74 @@
 "De uitgang van elke ingeschakelde unit wordt opgeteld, dus met NEXT op nul werken meerdere units als parallelle filters."
 ]
 },
+"fx-harmonia": {
+"source": "25ff5fc210",
+"intro": "Harmonia is een native LYNX SHARE-resonator. Het spectrum van de ingang prikkelt een bank van partialen, de harmonischen van een frequentie die je kiest, en die klinken na met een decay. De partialen kunnen worden uitgerekt of samengedrukt, aan de hoge of lage kant gedempt, gechoruseerd, laten zwerven of in korrels gebroken, en verdubbeld door ontstemde unisono-kopieën. Het resultaat wordt begrensd en met het droge geluid gemixt. De partialen klinken op hun exacte frequenties. De latency wordt aan de host doorgegeven.",
+"controls": [
+[
+"Frequentie",
+"Toonhoogte van de eerste partiaal die de ingang laat klinken, 8,2 Hz tot 2 kHz."
+],
+[
+"Decay",
+"Hoe lang de partialen nagalmen, 1 ms tot 20 s."
+],
+[
+"Stretch",
+"Drukt de partialen samen (links) of spreidt ze uiteen (rechts). Uiterst rechts blijven alleen oneven harmonischen over."
+],
+[
+"Shift",
+"Verschuift de toonhoogte van de ingang voordat die de partialen bereikt, -48 tot +48 halve tonen."
+],
+[
+"HF damp",
+"Laat de hoge partialen sneller wegsterven."
+],
+[
+"LF damp",
+"Laat de lage partialen sneller wegsterven."
+],
+[
+"Dry/Wet",
+"Blend van de droge ingang en de nagalmende partialen."
+],
+[
+"Mod",
+"Modulatie van de partialen: None, Chorus, Wander of Granular."
+],
+[
+"Mod-rate",
+"Snelheid van de modulatie."
+],
+[
+"Toonhoogtemod.",
+"Diepte van de pitchmodulatie, tot 4 halve tonen."
+],
+[
+"Harmonischen",
+"Hoeveel partialen klinken, 1 tot 256."
+],
+[
+"Unison",
+"Ontstemde kopieën van de partialen: 1, 3, 5 of 9."
+],
+[
+"Unison amount",
+"Hoe ver de unisono-kopieën worden ontstemd."
+],
+[
+"Ingang",
+"Niveau van het geluid dat de partialen prikkelt, -24 dB tot +24 dB."
+]
+],
+"tips": [
+"Zet Frequency op een noot van het nummer en plaats het effect op drums of ruis om er een getoonhoogte resonantie van te maken.",
+"Verlaag Decay voor een korte metalen klank, verhoog hem voor een lange drone.",
+"Voeg HF damp toe als de naklank te helder wordt."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-low-lifter": {
 "source": "2b4b698a3b",
 "intro": "Low Lifter is een bass enhancer. Een crossover splitst de lage band af, die door een pre-gain, een look-ahead-pieklimiter en een harmonische enhancer gaat en daarna weer wordt opgeteld bij de vertraagde hoge band. Hij laadt de instellingen van de FL Studio Low Lifter uit een geïmporteerd .flp-project.",
@@ -2907,6 +3561,162 @@
 "tips": [
 "Gain reduction-meters voor de compressor en de expander zitten rechtsonder."
 ]
+},
+"fx-soundboard": {
+"source": "05bb94c44a",
+"intro": "Soundboard is een native LYNX SHARE-resonator. De ingang prikkelt een bank van afgestemde modi die zich gedragen als een van zeven objecten, zodat een drumloop of een stem kan nagalmen als een plaat, een snaar of een buis. Elk kanaal laat zijn eigen bank nagalmen en het effect is op elk niveau lineair. De nagalmende klankkast wordt op 0 dBFS begrensd.",
+"controls": [
+[
+"Type",
+"Het object dat nagalmt: Beam, Marimba, String, Membrane, Plate, Pipe of Tube."
+],
+[
+"Kwaliteit",
+"Eco, Mid, High of Full: 4, 16, 31 of 72 modi. Meer modi klinken rijker en kosten meer CPU."
+],
+[
+"Stemming",
+"Toonhoogte van de eerste modus van de klankkast, ongeveer C0 tot C8."
+],
+[
+"Decay",
+"Hoe lang de klankkast nagalmt, van 0,1 s tot 31 s."
+],
+[
+"Materiaal",
+"Links: de hoge modi sterven het eerst weg (hout). Rechts: de lage modi sterven het eerst weg (metaal, glas)."
+],
+[
+"Helderheid",
+"Kantelt de niveaus van de modi naar de hoge of de lage kant."
+],
+[
+"Inharmonics",
+"Verplaatst de modi van hun natuurlijke posities, tot aan alle modi die op de eerste landen."
+],
+[
+"Radius",
+"Vormt de pipe en tube: het verandert hun toonhoogte en hoe snel de hogere harmonischen wegsterven."
+],
+[
+"Opening",
+"Voor Pipe en Tube: aan één kant gesloten geeft alleen oneven harmonischen, open geeft alle harmonischen."
+],
+[
+"Ratio",
+"Vormverhouding van de Membrane en Plate."
+],
+[
+"Slag",
+"Waar de klankkast wordt aangeslagen: verandert welke modi klinken."
+],
+[
+"Listen L / Listen R",
+"Waar elk kanaal het geluid van de klankkast oppikt."
+],
+[
+"Spreiding",
+"Ontstemt de linker- en rechterbank van elkaar, tot een halve toon."
+],
+[
+"Gain",
+"Niveau van de nagalmende klankkast, 0 tot +30 dB."
+],
+[
+"Bleed",
+"Laat een deel van de hoge tonen van de droge ingang door."
+],
+[
+"Dry/Wet",
+"Blend van de droge ingang en de nagalmende klankkast."
+],
+[
+"Breedte",
+"Stereobreedte van de twee banken. Op 0 worden ze tot mono opgeteld."
+],
+[
+"Filter",
+"Schakelaar voor een bandfilter op de nagalmende klankkast."
+],
+[
+"Filter freq.",
+"Midden van het filter, 50 Hz tot 18 kHz."
+],
+[
+"Filter width",
+"Breedte van het filter, 0,5 tot 9 octaven."
+]
+],
+"tips": [
+"Stem de klankkast af op de toonsoort van het nummer en gebruik korte, percussieve ingang zoals drums.",
+"Zet Decay hoger en Dry/Wet lager om een naklinkende staart onder een aanslag te leggen.",
+"Zet Type op String of Tube voor een duidelijke toonhoogte, en op Plate of Membrane voor een metalen of drumachtige kleur."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"fx-anvil-bus": {
+"source": "23a62fd9f5",
+"intro": "Anvil Bus is een native LYNX SHARE-effect voor een drumgroep. Eén apparaat kleurt, drijft, vormt en lijmt de drums: eerst komen Trim en een vaste drumcompressor, dan de drive-trap, een topafsnijding, een middencrunch en een afgestemde lage resonantie, en dan een transient shaper en de uitgang. De drive-trap wordt 4 keer geoversampled. Er is altijd een beetje kleur aanwezig, dus het apparaat is nooit helemaal transparant.",
+"controls": [
+[
+"Drive",
+"Hoeveelheid drive naar de drive-trap."
+],
+[
+"Drive type",
+"Soft vouwt de luidste pieken om. Medium en Hard clippen ze, elk met een eigen toon."
+],
+[
+"Crunch",
+"Tilt de midden- en hoge tonen op en maakt ze ruwer."
+],
+[
+"Demping",
+"Een zachte topafsnijding, 500 Hz tot 20 kHz, die scherpe hoge tonen afzwakt."
+],
+[
+"Transiënten",
+"Naar rechts meer attack en sustain, naar links een strakker en korter geluid. Midden is neutraal."
+],
+[
+"Boom",
+"Hoeveel van de afgestemde lage resonantie wordt toegevoegd."
+],
+[
+"Boom freq.",
+"Toonhoogte van de lage resonantie, 30 tot 90 Hz."
+],
+[
+"Boom decay",
+"Hoe lang de lage resonantie nagalmt."
+],
+[
+"Comp",
+"Schakelaar voor een vaste drumcompressor (ongeveer 4:1) met make-up gain."
+],
+[
+"Trimmen",
+"Niveau naar het apparaat, -70 dB tot 0 dB."
+],
+[
+"Uitgang",
+"Niveau uit het effect, -40 dB tot +12 dB."
+],
+[
+"Dry/Wet",
+"Blend van de bewerkte drums met de droge ingang."
+],
+[
+"Meters",
+"Piek van ingang en uitgang, de gain reduction van de compressor en de transient gain op dit moment."
+]
+],
+"tips": [
+"Zet hem op een drumgroep en verhoog Drive steeds een klein beetje. Gebruik daarna Output om het niveau terug te brengen.",
+"Draai Boom omhoog en stel Boom freq. in op de toonsoort van het nummer om een kick meer gewicht te geven.",
+"Gebruik Dry/Wet op ongeveer de helft voor parallelle drumcrush."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "fx-apex-limiter": {
 "source": "1b3edd96e8",
@@ -5697,6 +6507,106 @@
 "De gain van de feedbackloop is 1,5 keer de stand van de knop en wordt zacht begrensd, zodat hoge standen niet op hol slaan."
 ]
 },
+"fx-timeprism": {
+"source": "d64206719b",
+"intro": "Timeprism is een native LYNX SHARE-effect dat op het spectrum van het geluid werkt. De spectrale delay stuurt elke frequentie door zijn eigen delaytijd, die je naar de hoge of lage tonen kunt kantelen, willekeurig kunt verstrooien, aan één kant van het spectrum kunt maskeren en tussen links en rechts kunt spreiden. De herhalingen kunnen in frequentie omhoog of omlaag bewegen. De freezer houdt het geluid van één moment vast en blijft het afspelen, met de hand, op een vast interval of bij elke gedetecteerde onset. De delaytijd volgt in de notenmodi het projecttempo. De latency hangt af van Resolution en wordt aan de host doorgegeven.",
+"controls": [
+[
+"Tijd",
+"Delaytijd waar elke frequentie mee begint, 10 ms tot 3 s."
+],
+[
+"Feedback",
+"Hoeveel van het vertraagde geluid opnieuw rondgaat."
+],
+[
+"Shift",
+"Verschuift elke herhaling omhoog of omlaag in frequentie, -400 tot +400 Hz."
+],
+[
+"Tilt",
+"Rechts: de hoge tonen komen later terug. Links: de lage tonen komen later terug."
+],
+[
+"Spreiding",
+"Verstrooit de delaytijden van de frequenties willekeurig, tot 400 ms."
+],
+[
+"Delay mix",
+"Blend van de spectrale delay en het bevroren geluid."
+],
+[
+"Dry/Wet",
+"Blend van de droge ingang en het effect."
+],
+[
+"Masker",
+"Beperkt Tilt en Spray tot de hoge tonen (rechts) of de lage tonen (links)."
+],
+[
+"Stereo",
+"Spreidt de delaytijden tussen links en rechts."
+],
+[
+"Ingang",
+"Niveau van het geluid dat het effect binnenkomt."
+],
+[
+"Delay",
+"Schakelaar voor de spectrale delay."
+],
+[
+"Time mode",
+"Stelt de delaytijd in op Time (ms), Notes, 16th, 16th T (triool) of 16th D (gepunteerd)."
+],
+[
+"Notes / 16ths",
+"Notenverdeling of aantal zestienden die de tempo-gesynchroniseerde tijdmodi gebruiken."
+],
+[
+"Freezer",
+"Schakelaar voor de freezer."
+],
+[
+"Bevriezen",
+"Houdt het geluid van dit moment vast en blijft het afspelen."
+],
+[
+"Freeze mode",
+"Manual bevriest zolang Freeze aan staat. Retrigger neemt telkens opnieuw een nieuwe freeze."
+],
+[
+"Opnieuw triggeren",
+"In de modus Retrigger: Onsets bevriest bij elke gedetecteerde onset, Sync bevriest bij elk Interval."
+],
+[
+"Gevoeligheid",
+"Hoe makkelijk een onset wordt gedetecteerd."
+],
+[
+"Interval / Interval beats / Sync units",
+"Hoe vaak een Sync-freeze wordt genomen, in milliseconden of in notenlengtes."
+],
+[
+"Fade type / Fade in / Fade out / X-fade",
+"Crossfade laat een freeze in de volgende overgaan. Envelope geeft elke freeze een eigen fade-in en fade-out."
+],
+[
+"Resolutie",
+"Low, Mid, High of Ultra. Groter geeft fijnere frequenties maar vager timing en meer latency."
+],
+[
+"Orde",
+"Frz > Dly zet de freezer vóór de delay, Dly > Frz erna."
+]
+],
+"tips": [
+"Verhoog Feedback en verschuif Shift een beetje voor herhalingen die in toonhoogte stijgen of dalen.",
+"Zet Tilt naar rechts, dan komen de lage tonen het eerst en volgen de hoge tonen achteraan, wat een uitgesmeerde staart geeft.",
+"Gebruik Freeze in de modus Manual als snelle drone: bevries een akkoord en mix het onder het nummer."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-auto-pan": {
 "source": "8fd3333bbd",
 "intro": "Auto-pan beweegt een track heen en weer tussen links en rechts. De beweging komt uit een van drie bronnen: FL LFO, een driehoeksgolf die aan de songpositie vastzit, LFO, een vrije snelheid in Hz, of Rhythm steps, een aantal steps op het beatraster. Een strip in de sectie Pan toont de huidige positie.",
@@ -6792,6 +7702,38 @@
 "Min mag boven Max worden ingesteld: de twee waarden worden voor gebruik gesorteerd."
 ]
 },
+"fx-corrode": {
+"source": "ac86651242",
+"intro": "Corrode is een native LYNX SHARE-effect. Het stuurt het signaal door een heel korte delay, ongeveer 1 ms, en beweegt de delaytijd met een sinusgolf of met banddoorlaat-gefilterde ruis. De ingang krijgt fasenruis en gruis die naar de hoge tonen toe sterker worden. Bij Amount 0 gaat het geluid ongewijzigd door en stilte blijft stil. Het effect voegt 1 ms latency toe, die aan de host wordt doorgegeven.",
+"controls": [
+[
+"Hoeveelheid",
+"Hoe ver de kleine delay zwaait: meer gruis, gezoem en vervaging op hoge noten."
+],
+[
+"Frequentie",
+"Snelheid van de sinus, of midden van de ruisband, die de delay beweegt. 20 Hz tot 18 kHz."
+],
+[
+"Breedte",
+"Hoe breed de ruisband is, 0,1 tot 2,5 octaven. Breder is ruwer."
+],
+[
+"Ruis",
+"Blend van een zuivere sinus (metalen zijbanden) naar ruis (gesis en gruis)."
+],
+[
+"Stereo",
+"Verschuift de modulatie van het rechterkanaal van die van links voor een breder beeld. Bij 100 % staat de sinus in tegenfase en is de ruis onafhankelijk."
+]
+],
+"tips": [
+"Begin met Noise op 100 % en Frequency rond 2 kHz en verhoog dan Amount tot de hoge tonen gruizig worden.",
+"Haal Noise omlaag voor een metalen, ringgemoduleerde kleur van de sinus.",
+"Verhoog Stereo om het effect op een monobron te verbreden."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-distortion": {
 "source": "28106f3b56",
 "intro": "Distortion voegt harmonischen toe door het signaal in een verzadigende curve te duwen. Voeg hem toe aan een insertslot voor gitaren, drums, synths of om een bus wat scherpte te geven. De grafiek links toont de curve die in gebruik is.",
@@ -7162,6 +8104,70 @@
 "Verlaag Bits voor getrapte vervorming en verlaag Rate voor aliasing.",
 "Draai Mix terug om wat van het schone signaal eronder te houden."
 ]
+},
+"fx-platter": {
+"source": "fba577f77a",
+"intro": "Platter is een native LYNX SHARE-effect dat een versleten plaat nabootst. Twee banden van de ingang worden vervormd: Tracing voegt een gelijkgerichte kopie van zijn band toe, tegengesteld op de twee kanalen, en Pinch voegt zijn eigen vervorming toe, gelijk op beide kanalen. Een knisperaar voegt klikken toe die rond 1 kHz nagalmen. Zolang Drive 0 is, wordt er niets toegevoegd en gaat de ingang ongewijzigd door.",
+"controls": [
+[
+"Drive",
+"Totale hoeveelheid vervorming voor beide banden. Bij 0 wordt er niets toegevoegd."
+],
+[
+"Tracing drive",
+"Hoe hard de tracing-band wordt aangedreven."
+],
+[
+"Tracing freq.",
+"Midden van de tracing-band, 50 Hz tot 18 kHz."
+],
+[
+"Tracing width",
+"Breedte van de tracing-band."
+],
+[
+"Tracing",
+"Schakelaar voor de tracing-vervorming."
+],
+[
+"Pinch drive",
+"Hoe hard de pinch-band wordt aangedreven."
+],
+[
+"Pinch freq.",
+"Midden van de pinch-band, 50 Hz tot 18 kHz."
+],
+[
+"Pinch width",
+"Breedte van de pinch-band."
+],
+[
+"Pinch",
+"Schakelaar voor de pinch-vervorming."
+],
+[
+"Hard",
+"Soft: een zachte, constante kleur. Hard: gruis dat met het niveau groeit."
+],
+[
+"Mono",
+"Geeft de tracing-vervorming hetzelfde teken op beide kanalen, zodat ze in een monosom niet meer wegvalt."
+],
+[
+"Crackle volume",
+"Niveau van het oppervlakteknisperen."
+],
+[
+"Crackle density",
+"Hoeveel geknisper per seconde, 0 tot 50."
+]
+],
+"tips": [
+"Verhoog eerst Drive en stel dan de twee bandfrequenties in op het deel van het geluid dat je versleten wilt hebben.",
+"Gebruik Soft voor constante kleur en Hard voor gruis dat het spel volgt.",
+"Zet Mono aan als de tracing-vervorming dunner wordt wanneer je de mix in mono controleert."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "fx-pocket-distortion": {
 "source": "d41cff05f7",

@@ -1,0 +1,11 @@
+<p>Remote API 是一個給腳本、編輯器和其他程式使用的小型本機介面。透過它，你電腦上的程式可以讀取開啟中的專案、播放和停止、更改速度，並編輯樣式、通道、外掛和播放清單。它是給自己撰寫工具的人使用的。做音樂不需要它。</p>
+<p>它預設是關閉的，而且與把旋鈕連結到 MIDI 控制器的<a href="/wiki/midi-controllers/">控制器關聯</a>不同。</p>
+<h2 id="turn-it-on">開啟它</h2>
+<ol><li>開啟 <code>選項 › 一般設定...</code>。</li><li>在 <code>遠端控制</code> 區段，勾選 <code>允許這台電腦上的其他應用程式控制 LYNX（遠端 API）</code>。</li><li>它下方那一行會顯示 <code>遠端控制已啟用 — 本機用戶端可以讀取及編輯此專案。</code></li></ol>
+<p>清除勾選即可停止它。監聽器隨即關閉，讓程式找到它的那個檔案也會被移除。替你啟動 LYNX SHARE 的程式可以改設定 <code>LYNX_CONTROL_ENABLED=1</code>。</p>
+<h2 id="what-is-safe-about-it">它的安全之處</h2>
+<ul><li>它只在 <code>127.0.0.1</code>，也就是你自己的電腦上監聽。網路上的任何東西都無法連到它。請參閱<a href="/wiki/privacy-offline/">隱私與離線模式</a>。</li><li>程式必須證明它知道一個密鑰，LYNX SHARE 每次啟動監聽器時，都會把它寫進設定資料夾中的私人檔案（<code>control/connection.json</code>）。只有你自己的使用者能讀取該檔案。請把它當成密碼對待：絕不要把它貼進聊天或提示詞中。</li><li>編輯專案的程式必須說明它讀取的是哪個專案、哪個修訂版。如果這段期間你改了東西，編輯會被拒絕，並回傳代碼 <code>changed</code>，不會寫入任何內容。</li><li>當你正在錄音，或按住滑鼠在某個控制項上時，更動會被拒絕。大多數樣式、通道、外掛和播放清單的編輯，也需要播放處於停止狀態。</li><li>每一次被接受的編輯，都是<a href="/wiki/undo-history/">復原歷程</a>中的一個步驟，所以你可以復原它。</li></ul>
+<h2 id="for-developers">給開發者</h2>
+<p>完整說明在 <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/REMOTE_CONTROL.md">docs/REMOTE_CONTROL.md</a>：握手、每一個操作、限制和錯誤代碼。原始碼中的 <code>examples/remote_control.py</code> 是一個只使用 Python 標準函式庫的用戶端。預設情況下，它只讀取狀態。</p>
+<h2 id="related">相關頁面</h2>
+<ul><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/settings/">設定</a></li><li><a href="/wiki/command-line/">命令列</a></li></ul>

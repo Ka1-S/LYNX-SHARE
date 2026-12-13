@@ -1,5 +1,6 @@
 ---
-source: 2a57a8c867
+source: 46951eab95
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Enregistrer sous
 
@@ -22,6 +23,18 @@ source: 2a57a8c867
 1. `Fichier › Versions...` liste les versions enregistrées et les sauvegardes de ce projet, de la plus récente à la plus ancienne.
 2. Choisissez-en une et cliquez sur `Ouvrir comme copie` : elle s'ouvre comme un nouveau projet non enregistré, et les fichiers restent tels quels. `Étiquette...` y ajoute une note.
 3. `Fichier › Revenir à la dernière sauvegarde...` remplace le projet ouvert par sa sauvegarde la plus récente. Le fichier du projet ne change que lorsque vous enregistrez.
+
+## Enregistrer une copie pour un LYNX plus ancien
+
+Un ami avec un LYNX SHARE plus ancien ne peut pas toujours ouvrir un projet issu d'une version plus récente, et un projet enregistré par une version plus récente peut ne plus s'ouvrir si vous revenez en arrière. Dans les deux cas, faites une copie pour la version plus ancienne.
+
+1. Ouvrez le projet et choisissez `Fichier › Enregistrer une copie pour un ancien LYNX...`.
+2. Sous `Pour`, choisissez la version, par exemple `LYNX SHARE 0.1.33`. La fenêtre liste ce que cette version ne peut pas conserver. Les changements de son sont listés en premier sous `Peut sonner différemment là-bas :`, puis `Omis (le son reste) :`. Si elle indique `Rien n'est perdu`, la copie contient tout le projet.
+3. Cliquez sur `Enregistrer la copie...` et choisissez où l'enregistrer.
+
+Le projet ouvert et son fichier ne sont pas modifiés. La copie est un fichier `.lynx` normal. Un effet ou un instrument que l'ancienne version n'a pas devient à sa place un remplaçant désactivé ou simple, pour que les emplacements suivants gardent leur ordre. La liste indique ces cas.
+
+La fenêtre propose les versions qui ont changé le format de projet : 0.1.33, 0.1.32, 0.1.31, 0.1.30, 0.1.28 et 0.1.27. Les versions absentes de la liste (0.1.29 et toute version antérieure à 0.1.27) ne sont pas proposées.
 
 ## Déplacer un projet sur un autre ordinateur
 

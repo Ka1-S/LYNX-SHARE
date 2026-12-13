@@ -1,5 +1,6 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![插件管理器的下半部分，带有一条说明：每个插件文件都在独立进程中检查](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -24,14 +25,14 @@ LYNX SHARE 可以承载其他厂商的乐器和效果器插件。它通过扫描
 
 macOS 上不承载 VST2。在 Linux 上，Windows 插件可通过 [yabridge](https://github.com/robbert-vdh/yabridge) 和 Wine 使用，二者需要你自己安装：把 yabridge 同步到的文件夹添加为插件文件夹。
 
-JSFX 脚本是 REAPER 的效果器和乐器格式，可在所有系统上运行：LYNX SHARE 自带 31 个免费脚本（来自 chokehold，MIT 许可），位于浏览器的 `插件数据库 › 效果器 › JSFX` 和 `插件数据库 › 发生器 › JSFX`，也可在插件选择器中找到。`Documents/LYNX/JSFX` 和 REAPER 的 Effects 文件夹中的脚本也会被找到，`设置 › 文件 › JSFX 文件夹` 可添加更多文件夹。LYNX SHARE 在自己的面板中显示脚本的滑块；自己绘制界面的脚本只显示其滑块。
+JSFX 脚本是 REAPER 的效果器和乐器格式，可在所有系统上运行：LYNX SHARE 自带 31 个免费脚本（来自 chokehold，MIT 许可），位于浏览器的 `插件数据库 › 效果器 › JSFX` 和 `插件数据库 › 发生器 › JSFX`，也可在插件选择器中找到。`Documents/LYNX/JSFX` 和 REAPER 的 Effects 文件夹中的脚本也会被找到，`设置 › 文件 › JSFX 文件夹` 可添加更多文件夹。LYNX SHARE 在自己的面板中显示脚本的滑块。`@gfx` 部分，也就是脚本自己绘制图形（电平表、曲线、键盘）的那一段，不会被绘制：这样的脚本仍然可以播放，但你只能通过它的滑块来设置。
 
 ## 插件管理器
 
 | 控件 | 作用 |
 |---|---|
 | 搜索框 | 按名称、厂商、格式或文件筛选 |
-| `全部`、`乐器`、`效果器`、`收藏`、`失败` | 选择列出哪些插件 |
+| `全部`、`乐器`、`效果器`、`收藏夹`、`失败` | 选择列出哪些插件 |
 | 星标列 | 标记收藏 |
 | `位数` 列 | 32、64 或 32+64（Windows） |
 | `状态` 列 | `确定`、`未找到文件` 或 `加载失败` |
@@ -45,14 +46,14 @@ JSFX 脚本是 REAPER 的效果器和乐器格式，可在所有系统上运行�
 标准文件夹会被扫描，外加你添加的文件夹：
 
 - Windows：`Common Files\VST3`、`Common Files\CLAP`、`Common Files\VST2`，以及 Program Files 下的 `VSTPlugins` 和 `Steinberg\VSTPlugins`，如果安装了 FL Studio，还有它使用的文件夹。
-- macOS：`~/Library/Audio/Plug-Ins` 和 `/Library/Audio/Plug-Ins` 中的 `VST3`、`Components` 和 `CLAP`。
+- macOS：`VST3` 和 `Components` 中的 `CLAP`、`~/Library/Audio/Plug-Ins` 和 `/Library/Audio/Plug-Ins`。
 - Linux：`~/.vst3`、`~/.clap`、`~/.lv2`、`~/.vst`，以及 `/usr/lib` 和 `/usr/local/lib` 下的同名文件夹。
 
 ## 停靠和分离的插件窗口
 
 插件的编辑器像其他面板一样在主窗口内打开。插件窗口菜单中的 `已分离` 会给该插件一个独立窗口，同一菜单中的 `总在最前` 会让分离的窗口保持在 LYNX SHARE 其他窗口之上。
 
-`选项 › 常规设置...` 中的 `分离所有新插件` 会让你添加的每个插件都以分离方式打开。`工具 › 将所有插件编辑器切换为` 可把工程中所有插件设为 `已停靠` 或 `已分离`。
+`分离所有新插件` 中的 `选项 › 常规设置...` 会让你添加的每个插件都以分离方式打开。`工具 › 将所有插件编辑器切换为` 可把工程中所有插件设为 `已停靠` 或 `已分离`。
 
 ## 在独立进程中运行插件
 
@@ -72,7 +73,7 @@ JSFX 脚本是 REAPER 的效果器和乐器格式，可在所有系统上运行�
 
 ## 32 位插件（仅限 Windows）
 
-在 Windows 上，32 位的 VST2 和 VST3 插件通过桥接程序（`LYNX-bridge32.exe`）运行。桥接不会增加延迟。在其中崩溃的插件会自行停止，而 LYNX SHARE 继续播放。桥接插件的编辑器在它自己的窗口中打开，不能停靠或固定。当一个插件同时安装了 32 位和 64 位版本时，插件窗口 `封装器设置` 中的 `位数` 决定加载哪一个。
+在 Windows 上，32 位的 VST2 和 VST3 插件通过桥接程序（`LYNX-bridge32.exe`）运行。桥接不会增加延迟。在其中崩溃的插件会自行停止，而 LYNX SHARE 继续播放。桥接插件的编辑器在它自己的窗口中打开，不能停靠或固定。当一个插件同时安装了 32 位和 64 位版本时，插件窗口 `位数` 中的 `封装器设置` 决定加载哪一个。
 
 ## 插件性能监视器
 
@@ -94,7 +95,7 @@ JSFX 脚本是 REAPER 的效果器和乐器格式，可在所有系统上运行�
 
 ## FL Studio 自带的插件
 
-FL Studio 的原生插件，例如 Sytrus、Harmor 和 Patcher，只能在 FL Studio 内部运行。要在 LYNX SHARE 中使用它们，请使用随 FL Studio 附带的插件版本。在 Windows 上，它安装为 `C:\Program Files\Common Files\VST2` 中的 `FL Studio VSTi` 和 `FL Studio VSTi (Multi)`。在 macOS 上是 Audio Unit。
+FL Studio 的原生插件，例如 Sytrus、Harmor 和 Patcher，只能在 FL Studio 内部运行。要在 LYNX SHARE 中使用它们，请使用随 FL Studio 附带的插件版本。在 Windows 上，它安装为 `FL Studio VSTi` 中的 `FL Studio VSTi (Multi)` 和 `C:\Program Files\Common Files\VST2`。在 macOS 上是 Audio Unit。
 
 1. 扫描插件。两者都会作为乐器出现，厂商是 Image-Line。第一次扫描可能要一些时间，因为整个 FL Studio 都会在插件内启动。
 2. 把 `FL Studio VSTi` 添加到一个通道并打开它的窗口。点击 FL Studio 标志可打开 FL Studio 自己的窗口，里面有它的通道机架、混音台和浏览器。
@@ -133,7 +134,7 @@ LYNX SHARE 自己的效果器和乐器，例如 Facet EQ、Apex Limiter、LYNX T
 
 LYNX SHARE 先按标识符查找同一个插件，然后按文件，再按名称。以 VST2 保存的工程可以用同一产品的 VST3 打开，反过来也一样，但此时插件使用默认设置播放。
 
-如果某个效果器完全没有安装，一个作用相同的 LYNX SHARE 效果器会占据它的插槽，而原插件仍保留在工程中。如果能读取插件已保存的设置，替身会以相应的设置启动。开关是 `选项 › 常规设置...` 中的 `用LYNX SHARE对应插件替代缺失的插件`。见[内置乐器和效果器](/wiki/built-in/)。`帮助 › 缺失的文件...` 会列出被替换的插件。
+如果某个效果器完全没有安装，一个作用相同的 LYNX SHARE 效果器会占据它的插槽，而原插件仍保留在工程中。如果能读取插件已保存的设置，替身会以相应的设置启动。开关是 `用LYNX SHARE对应插件替代缺失的插件` 中的 `选项 › 常规设置...`。见[内置乐器和效果器](/wiki/built-in/)。`帮助 › 缺失的文件...` 会列出被替换的插件。
 
 ## 须知
 
@@ -141,7 +142,7 @@ LYNX SHARE 先按标识符查找同一个插件，然后按文件，再按名称
 - 监视器只在它的窗口打开时才测量。
 - 插件窗口获得焦点时，插件不用的按键会弹奏打字键盘钢琴。在 Windows 上，如果窗口标题栏中的键盘按钮关闭，LYNX SHARE 会先于插件处理按键，包括快捷键。
 - VST3 插件自己的参数菜单以 LYNX SHARE 的菜单项开头，例如 `创建自动化片段`。见[自动化](/wiki/automation/)。
-- 插件 `封装器设置` 中 `MIDI` 下的 `MPE` 会让每个音符在自己的 MIDI 通道上发送。见 [MIDI 控制器](/wiki/midi-controllers/)。
+- 插件 `MPE` 中 `MIDI` 下的 `封装器设置` 会让每个音符在自己的 MIDI 通道上发送。见 [MIDI 控制器](/wiki/midi-controllers/)。
 - 缺失的乐器目前不做替代。缺失的乐器插件会变成按通道名称选定的内置合成器。
 
 ## 相关

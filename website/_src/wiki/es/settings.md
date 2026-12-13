@@ -1,5 +1,6 @@
 ---
-source: fa1e3176f6
+source: 7abe4724cc
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La página General de la ventana Configuración, con las pestañas de página arriba](/assets/img/wiki/settings-general.webp)
 
@@ -39,7 +40,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Salto a marcador de la canción` | Las notas de este canal llevan la canción a un marcador en lugar de sonar |
 | `Pickup (modo de recogida)` | Un controlador mueve un parámetro solo después de alcanzar su valor actual |
 | `El pedal controla el final de las notas` | Activado por defecto: los pedales de sustain y sostenuto mantienen las notas. Desactivado, el pedal llega a los plugins |
-| `Usar un mando de juego` | Un mando de juegos controla el transporte y se puede vincular como un controlador MIDI. Desactivado por defecto |
+| `Usar un mando de juego` | Un mando de juego controla el transporte y se puede vincular como un controlador MIDI. Desactivado por defecto |
 | Vínculos | Los vínculos de controlador de este proyecto, luego los globales, con `Quitar vínculo` y `Quitar todo` |
 
 ## General
@@ -96,7 +97,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 
 ## LYNX extras
 
-`Opciones › Extras de LYNX...`. Las incorporaciones propias de LYNX SHARE en un solo lugar. Algunas que solo cambian el aspecto están activadas por defecto, y también unas pocas incorporaciones pequeñas: los archivos MIDI soltados en la Playlist se convierten en clips de patrón, el control de ganancia del clip sigue a la vista, los proyectos nuevos del diseño Clip-launch tienen una pista de mezclador para cada pista, la lista Recientes y una fila por plugin en las listas de plugins, la vista previa de MIDI, el autocompletado con Tab y las Descargas recientes en el Browser, y, en el diseño Clip-launch, el audio soltado sigue el tempo. Dos de las activadas cambian el sonido: los clips de patrón estirados repiten su patrón y, en el diseño Simple, un loop soltado toma el tempo y la tonalidad hallados en su audio. Las demás están desactivadas. **Igual que FL** desactiva todos los extras salvo dos que FL Studio también tiene: Esc cierra la ventana con el foco y la pantalla de inicio. **Recomendado** devuelve cada uno a su valor por defecto. Cada interruptor es el mismo ajuste que el del menú o la página que nombra su línea, y la línea de cada uno activado por defecto lo dice.
+`Opciones › Extras de LYNX...`. Las incorporaciones propias de LYNX SHARE en un solo lugar. Algunas que solo cambian el aspecto están activadas por defecto, y también unas pocas incorporaciones pequeñas: los archivos MIDI soltados en la Playlist se convierten en clips de patrón, el control de ganancia del clip sigue a la vista, los proyectos nuevos del diseño Clip-launch tienen una pista de mezclador para cada pista, la lista Recientes y una fila por plugin en las listas de plugins, la vista previa de MIDI, el autocompletado con Tab y las Descargas recientes en el Browser, y, en el diseño Clip-launch, el audio soltado sigue el tempo. Dos de las activadas cambian el sonido: los clips de patrón estirados repiten su patrón y, en el diseño Simple, un loop soltado toma el tempo y la tonalidad hallados en su audio. Las demás están desactivadas. **FL-exact** desactiva todos los extras salvo dos que FL Studio también tiene: Esc cierra la ventana con el foco y la pantalla de inicio. **Recommended** devuelve cada uno a su valor por defecto. Cada interruptor es el mismo ajuste que el del menú o la página que nombra su línea, y la línea de cada uno activado por defecto lo dice.
 
 | Ajuste | Qué hace |
 |---|---|
@@ -113,7 +114,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Usar un mando de juego` | El mismo interruptor que en la página MIDI |
 | `Arrastrar la cabecera de una pista mueve la pista (LYNX)` | Activado. Un arrastre simple en la cabecera de una pista de la Playlist mueve la pista. Desactivado, solo lo hace `Alt`+arrastrar, como en FL Studio |
 | `Ctrl+V pastes files copied in the file manager (LYNX)` | Activado. Los archivos de audio o MIDI copiados en tu gestor de archivos se pegan donde los colocaría al soltarlos: en la Playlist, el Channel Rack o el Browser |
-| `Arrastrar un slot de efecto a otro insert para copiarlo (LYNX)` | Activado. El nombre de una ranura arrastrado fuera del panel de efectos hasta una franja copia el efecto con sus ajustes |
+| `Arrastrar un slot de efecto a otro insert para copiarlo (LYNX)` | Activado. El nombre de un slot arrastrado fuera del panel de efectos hasta una franja copia el efecto con sus ajustes |
 | `Guardar como y Guardar en nueva carpeta de proyecto usan la ventana Guardar como (LYNX)` | Desactivado. En un proyecto ya guardado, Guardar como usa la ventana Guardar como en lugar del diálogo de archivos |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Activado. Con varios canales seleccionados en el Channel Rack, el control se mueve en cada uno de ellos |
 | `Los knobs y los interruptores de silencio de un canal seleccionado cambian todos los canales seleccionados (LYNX)` | Desactivado. Lo mismo sin `Shift`, también para un restablecimiento y el interruptor de silencio, como en el mixer de Ableton Live |
@@ -134,7 +135,7 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Swing`, `Tono maestro` | La cantidad de swing global y el tono master en cents |
 | `Fundidos cruzados automáticos` | Los clips de audio que se solapan en una pista hacen crossfade durante el solapamiento |
 | `Fundido predeterminado`, `Crossfade predeterminado` | En `Fundidos y crossfades de clips`: la duración y la forma de los fundidos que añade LYNX SHARE (5 ms, curva en S o recta) y de sus crossfades (10 ms, curva en S o potencia constante). Son ajustes tuyos, no del proyecto |
-| `Los clips de audio importados y soltados reciben un fundido de entrada y de salida (LYNX)`, `Los clips de audio grabados reciben un fundido de entrada y de salida (LYNX)`, `Un corte da a ambas partes un fundido en el corte (LYNX)` | Desactivados por defecto, ya que FL Studio no tiene ninguno de ellos. También están en Extras de LYNX |
+| `Los clips de audio importados y soltados reciben un fundido de entrada y de salida (LYNX)`, `Los clips de audio grabados reciben un fundido de entrada y de salida (LYNX)`, `Un corte da a ambas partes un fundido en el corte (LYNX)` | Desactivados por defecto, ya que FL Studio no tiene ninguno de ellos. También están en LYNX extras |
 | `Crossfade en un corte` | Sin crossfade, o uno a la izquierda del corte, a su derecha o centrado en él |
 | `Los de FL (sin fundidos)` | Desactiva todos los interruptores y restablece las duraciones y las formas |
 | `Fundido del comp` | La duración del crossfade al montar tomas, en milisegundos |
@@ -157,6 +158,38 @@ La ventana `Personalizar` no es una página de Configuración. Haz clic derecho 
 
 `Opciones › Información del proyecto...`. Título, autor, género, enlace web y comentarios del proyecto, y `Mostrar esta página al abrir el proyecto`. El pie muestra cuándo se creó el proyecto y el tiempo de trabajo.
 
+## Dónde guarda LYNX las cachés
+
+LYNX SHARE guarda parte del trabajo en disco para que la siguiente reproducción o apertura sea más rápida. Estos archivos se pueden borrar en cualquier momento. Se vuelven a crear cuando hacen falta y ningún proyecto depende de ellos, salvo un caso que se indica más abajo.
+
+| Qué | Dónde | Tamaño |
+|---|---|---|
+| Copias estiradas de samples (se crean al cambiar el tempo o el tono) | Una carpeta llamada `LYNX-cache` en la carpeta temporal del sistema | Se recorta a 3/4 de 1 GB cuando supera 1 GB, empezando por las más antiguas |
+| Copias decodificadas de samples que no son WAV, para una reproducción rápida | La misma carpeta `LYNX-cache` | Se recorta a 3/4 de 2 GB cuando supera 2 GB, empezando por las más antiguas |
+| Imágenes de formas de onda (`wavecache`) | Carpeta de caché de LYNX SHARE (abajo) | Como máximo 600 archivos; los más antiguos se van primero |
+| Imágenes de plugins para la lista de plugins (`plugin-thumbs`) | Carpeta de caché de LYNX SHARE | Pequeño |
+| Sonido extraído de un vídeo, M4A / AAC decodificado a WAV y pitidos de ADR (`video-audio`, `adr`) | Carpeta de caché de LYNX SHARE | Sin límite |
+
+La carpeta de caché de LYNX SHARE es `~/.cache/LYNX` en Linux (o bajo `$XDG_CACHE_HOME`), `~/Library/Caches/LYNX` en macOS, y la carpeta de configuración `LYNX` en Windows (`%APPDATA%\LYNX`).
+
+El recorte se ejecuta una vez por sesión, en segundo plano. También se eliminan los archivos temporales sobrantes de la caché de estiramiento que tengan más de una hora.
+
+Ten cuidado con un caso: cuando envías el sonido de un vídeo a la Playlist, el proyecto apunta al WAV extraído en `video-audio`. No vacíes esa carpeta mientras un proyecto la use. `Archivo › Reunir todo y guardar` copia esos archivos dentro del proyecto.
+
+## Limpiar un proyecto
+
+Estos comandos eliminan archivos de un proyecto y preguntan antes:
+
+| Comando | Qué hace |
+|---|---|
+| `Archivo › Eliminar grabaciones sin usar y guardar...` | Elimina las tomas de este proyecto en su carpeta `Audio/Recorded` que ningún canal ni clip usa, y luego guarda. Van a la papelera cuando el sistema tiene una. Guarda antes el proyecto. Al cerrar un proyecto que tiene tomas que no usará, LYNX SHARE hace la misma pregunta |
+| `Herram. › Macros › Purgar clips de audio no usados` | Elimina los clips de audio que no están colocados en ninguna pista de la Playlist |
+| `Archivo › Reunir todo y guardar` | Copia dentro de la carpeta del proyecto los archivos que están fuera de ella, y guarda |
+
+Las copias de seguridad y los autoguardados están en la carpeta `autosave` de la carpeta de configuración. LYNX SHARE los rota por sí solo.
+
+Si un guardado se interrumpe, puede quedar junto al proyecto un archivo oculto con un nombre como `.<project>_temp<letters>.lynx`. Es una copia parcial. Si el proyecto en sí se abre bien, puedes borrarlo.
+
 ## Conviene saber
 
 - La base de tiempo está fijada en 960 ticks por negra. Los proyectos de FL Studio se convierten a ella.
@@ -165,7 +198,7 @@ La ventana `Personalizar` no es una página de Configuración. Haz clic derecho 
 - Los ajustes de actualización no aparecen en la versión de Microsoft Store, porque la Store la actualiza.
 - Los atajos están en `Opciones › Gestionar atajos...`, no en una página de Configuración.
 - Algunos interruptores están en menús, no en esta ventana. `Baja latencia al grabar` está en el menú de opciones de grabación junto al botón de grabar y en el menú `Grabación en disco` del Mixer. `Estilo del teclado` está en el menú View del Piano Roll.
-- La Plugin database es una carpeta, `Base de plugins`, en la carpeta `LYNX` de tus documentos. Puedes organizarla en el administrador de archivos.
+- La base de datos de plugins es una carpeta, `Base de plugins`, en la carpeta `LYNX` de tus documentos. Puedes organizarla en el administrador de archivos.
 
 ## Relacionado
 

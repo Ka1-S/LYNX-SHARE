@@ -1,7 +1,8 @@
 ---
-source: 845f812ba3
+source: a82c560f81
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE is een gratis, opensource DAW voor Windows, macOS en Linux met drie lay-outs in één programma. De standaard is de Pattern-lay-out: je programmeert patterns in het Channel Rack en de Piano Roll, arrangeert ze in de Playlist en mixt ze in de Mixer. De Clipstart-lay-out start clips en scènes vanuit een raster, in de stijl van Ableton Live, en de Eenvoudige lay-out brengt de toegankelijke stijl met één venster van BandLab samen met de werkwijze van FL Studio Mobile. `Beeld › Lay-outstijl` wisselt er op elk moment tussen. Het opent FL Studio-projecten (`.flp`), Ableton Live-sets (`.als`), FL Studio Mobile-projecten (`.flm`), DAWproject-bestanden, GarageBand- en BandLab-projecten en trackermodules, exporteert `.flp`, `.als`, `.dawproject` en `.flm`, en slaat zijn eigen `.lynx`-formaat op.
+LYNX SHARE is een gratis, opensource DAW voor Windows, macOS en Linux met drie lay-outs in één programma. De standaard is de werkwijze van FL Studio: je programmeert patterns in het Channel Rack en de Piano Roll, arrangeert ze in de Playlist en mixt ze in de Mixer. De Clipstart-lay-out start clips en scenes vanuit een raster, in de stijl van Ableton Live, en de Eenvoudige lay-out brengt de toegankelijke stijl met één venster van BandLab samen met de werkwijze van FL Studio Mobile. `Beeld › Lay-outstijl` wisselt er op elk moment tussen. Het opent FL Studio-projecten (`.flp`), Ableton Live-sets (`.als`), FL Studio Mobile-projecten (`.flm`), DAWproject-bestanden, GarageBand- en BandLab-projecten en trackermodules, exporteert `.flp`, `.als`, `.dawproject` en `.flm`, en slaat zijn eigen `.lynx`-formaat op.
 
 Het is een bèta. Verwacht bugs en sla vaak op.
 
@@ -66,3 +67,5 @@ LYNX.exe --showcase out.lynx
 - [Rondleiding door het venster](/wiki/tour/)
 - [Je eerste nummer](/wiki/first-song/)
 - [Download](/download/)
+- [Demosongs en ingebouwde content](/wiki/demo-content/)
+- [Prestatietips](/wiki/performance-tips/)

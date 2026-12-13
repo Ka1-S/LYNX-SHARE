@@ -1,5 +1,6 @@
 ---
-source: a069aa377c
+source: 3081c60d56
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![El Piano Roll](/assets/img/pianoroll.webp)
 
@@ -42,7 +43,7 @@ Cada herramienta tiene una tecla de letra. Las letras funcionan mientras el pian
 - Haz doble clic en una nota para abrir sus propiedades.
 - `Alt`+rueda sobre una nota cambia su velocidad.
 - `Ctrl`+arrastrar selecciona. `Ctrl`+clic selecciona una nota sola, y `Ctrl+Shift`+clic la añade a la selección o la quita, como en FL Studio 2026.
-- `Shift también selecciona con la herramienta Dibujar, y solo añade (LYNX)` en el menú Ver (desactivado por defecto) hace que `Shift`+arrastrar con el Lápiz dibuje un cuadro de selección y que `Shift`+clic seleccione una nota.
+- `Shift también selecciona con la herramienta Dibujar, y solo añade (LYNX)` en el menú View (desactivado por defecto) hace que `Shift`+arrastrar con el Lápiz dibuje un cuadro de selección y que `Shift`+clic seleccione una nota.
 - Mantén `Alt` mientras arrastras para ignorar el ajuste. `Backspace` desactiva y activa el ajuste.
 - Con varias notas seleccionadas, el tirador de estiramiento las estira o las comprime en el tiempo.
 
@@ -65,25 +66,49 @@ Haz clic en la regla para fijar la posición. `Ctrl`+arrastrar, arrastrar con el
 | Notas fantasma (`Alt+V`) | Muestra las notas de los otros canales detrás de las tuyas. |
 | Color de nota | Las notas nuevas reciben este color. Hay 16. |
 | Seguir | La vista se desplaza con el cursor de reproducción mientras suena el patrón. |
-| Caja de carril | Elige qué edita el carril de abajo: Velocidad, Pan, Afinación fina, Liberación, Mod X, Mod Y, Probabilidad o Rango de velocidad. |
+| Caja de carril | Elige qué edita el carril de abajo: Velocity, Pan, Fine pitch, Release, Mod X, Mod Y, Chance o Velocity range. |
 
-## Probabilidad y rango de velocidad
+## Step edit: introducir las notas una a una
 
-Cada nota tiene una Probabilidad y un Rango de velocidad. La Probabilidad es cuán probable es que la nota suene cada vez que le toca. El Rango de velocidad deja que su velocidad varíe entre la velocidad de la nota y esa velocidad más el rango. Elige `Probabilidad` o `Rango de velocity (LYNX)` en la caja de carril para editarlos. `Herram. › Probabilidad (LYNX)` en el menú del Piano Roll agrupa las notas seleccionadas para que suenen todas o solo una de ellas, y tiene `Restablecer probabilidad y rango de velocity`.
+Step edit te permite escribir una línea nota a nota desde un teclado MIDI, sin presión sobre tu sentido del tiempo. Es bueno para líneas de bajo y acordes.
+
+1. Selecciona un canal y el patrón en el que quieres escribir.
+2. Activa `Edición por pasos`, con `Ctrl+E`, el botón de la barra de herramientas o el menú de clic derecho del botón de grabar. El transporte debe estar detenido.
+3. Toca una tecla. La nota se escribe en la posición, con un paso de duración.
+4. Suelta la tecla. La posición avanza un paso, y el cursor del Piano Roll muestra dónde irá la siguiente nota.
+
+Para escribir un acorde, mantén las teclas pulsadas a la vez. Todas caen en el mismo paso, y la posición avanza cuando se han soltado todas las teclas.
+
+Tocar la misma tecla otra vez en el mismo paso reemplaza la nota, así que es fácil corregir una nota equivocada. Mientras suena la canción, step edit se aparta y toma el control la grabación normal.
+
+### ¿Cuánto dura un paso?
+
+Un paso es el ajuste principal de la barra de herramientas, como en FL Studio. Elige `1/16` y cada nota dura una semicorchea, y la posición avanza una semicorchea cada vez. Si el ajuste principal no tiene un tamaño propio (por ejemplo, ninguno), se usa en su lugar la cuadrícula del Piano Roll.
+
+### Lo que aún no está
+
+- No se puede introducir un silencio. Las teclas del teclado numérico de FL Studio que saltan un paso o retroceden uno todavía no están en LYNX SHARE. Para dejar un hueco, desactiva step edit, haz clic en la regla para mover la posición y vuelve a activarlo.
+- No hay teclas para la duración de la nota ni para ligaduras. Cambia la duración de una nota después, en el Piano Roll.
+
+Consulta también [Grabar notas](/wiki/recording/#recording-notes).
+
+## Probabilidad y rango de velocity
+
+Cada nota tiene una Chance y un Velocity range. Chance es cuán probable es que la nota suene cada vez que le toca. Velocity range deja que su velocity varíe entre la velocity de la nota y esa velocity más el rango. Elige `Probabilidad` o `Rango de velocity (LYNX)` en la caja de carril para editarlos. `Herram. › Probabilidad (LYNX)` en el menú del Piano Roll agrupa las notas seleccionadas para que suenen todas o solo una de ellas, y tiene `Restablecer probabilidad y rango de velocity`.
 
 ## Herramientas de notas
 
-El menú `Herram.` del Piano roll abre las herramientas de notas de FL Studio como diálogos. Actúan sobre las notas seleccionadas, o sobre todas las notas cuando no hay ninguna seleccionada. Algunas de ellas:
+El menú `Herram.` del Piano Roll abre las herramientas de notas de FL Studio como diálogos. Actúan sobre las notas seleccionadas, o sobre todas las notas cuando no hay ninguna seleccionada. Algunas de ellas:
 
 | Herramienta | Tecla | Qué hace |
 |---|---|---|
 | Limit | `Alt+K` | Mueve las notas por octavas hasta un rango de teclas y luego las limita. Bajo `Restricción de tonalidad / escala` mantiene las notas en una tecla base y uno de los acordes o escalas de FL Studio, con `Ajuste` en `Arriba`, `Abajo` o `Alternar`. `Envolver hacia arriba / abajo` y `Transponer` fijan a dónde van las notas fuera del rango |
 | Flip | `Alt+Y` | `Invertir horizontalmente` refleja las notas en el tiempo. Con `Conservar los tiempos de inicio`, activado al principio, los tiempos de inicio se reflejan y las notas conservan su duración. `Invertir verticalmente` refleja las teclas alrededor del centro de su rango |
-| Randomise | `Alt+R` | Cambios aleatorios de velocidad, pan, afinación fina, tiempo y duración, y de Mod X, Mod Y y liberación |
+| Randomize | `Alt+R` | Cambios aleatorios de velocity, pan, afinación fina, tiempo y duración, y de Mod X, Mod Y y release |
 | Scale levels | `Alt+X` | Escala el nivel de una nota desde el inicio hasta el final de la selección, con `Desplazamiento`, `Centro` (el valor alrededor del que escala) y `Tensión` |
 | LFO | `Alt+O` | Escribe una forma de LFO en el nivel de una nota. Haz clic derecho en un deslizador `Periodo` para ver una lista de 1 paso a 512 pasos |
 
-![El Chopper del Piano roll: un patrón de troceado, Time mul y los niveles que pone a las notas nuevas](/assets/img/wiki/chopper.webp)
+![El Chopper del Piano Roll: un patrón de troceado, Time mul y los niveles que pone a las notas nuevas](/assets/img/wiki/chopper.webp)
 
 ## Herramientas MIDI y scripts
 
@@ -114,7 +139,7 @@ La columna `Scripts` del menú `Herram.` lista los scripts del Piano Roll: los p
 | Exportar MIDI | `Ctrl+Shift+M` | Exporta el patrón como archivo MIDI |
 | Zoom | `PageUp` / `PageDown` | Acerca o aleja |
 
-Las herramientas de notas (Arpegiar, Rasgueo, Invertir, Aleatorizar, Cuantizar, Trocear y otras) abren diálogos. Sus teclas están en la página [Atajos](/wiki/shortcuts/).
+Las herramientas de notas (Arpeggiate, Strum, Flip, Randomize, Quantize, Chop y otras) abren diálogos. Sus teclas están en la página [Atajos](/wiki/shortcuts/).
 
 ## Conviene saber
 

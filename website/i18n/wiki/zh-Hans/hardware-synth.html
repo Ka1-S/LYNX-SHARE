@@ -1,0 +1,16 @@
+<p><code>MIDI Out</code> 通道本身不发声。它把 MIDI 发送给你接到电脑上的键盘、合成器模块或鼓机。LYNX SHARE 会在你本该听到音符的那一刻发送它们，让硬件与歌曲的其余部分保持同步。</p>
+<h2 id="set-it-up">设置</h2>
+<ol><li>连接合成器。打开 <code>选项 › MIDI设置...</code>（<code>F10</code>）。在 <code>输出设备</code> 下应该能看到你的设备。如果没有，请单击 <code>刷新设备列表</code>。什么都没插时，页面会显示 <code>未找到MIDI输出设备。</code>。</li><li>给设备一个 <code>端口</code> 编号，例如 1。这个编号只是把通道和设备联系起来的名字。</li><li>在<a href="/wiki/channel-rack/">通道机架</a>中，单击 <code>+ 添加通道</code> 框并添加 <code>MIDI Out</code>。它在乐器菜单的 <code>MIDI</code> 下。</li><li>打开该通道。把它的 <code>端口</code> 设为同一个编号，并选择你的合成器所监听的 MIDI 通道（1 到 16）。</li><li>在<a href="/wiki/piano-roll/">钢琴卷帘</a>中为这个通道写入音符，或者直接弹奏。合成器就会演奏它们。</li></ol>
+<p>一个端口可以有多个设备，一个设备也可以由多个通道演奏。MIDI 输入端口编号相同的插件，也会演奏这个通道。</p>
+<h2 id="what-the-channel-sends">通道发送什么</h2>
+<p>窗口在 8 页上显示 72 个控件，每页 9 个旋钮。</p>
+<div class="tablewrap"><table><thead><tr><th>项目</th><th>作用</th></tr></thead><tbody><tr><td>音符</td><td>音符开和音符关。<code>将音符颜色映射到 MIDI 通道</code> 会把每个音符发送到与其颜色对应的通道</td></tr><tr><td>音色和 <code>Bank MSB / LSB</code></td><td>音色切换，可先带一个音色库选择</td></tr><tr><td>控件</td><td>每个旋钮发送一个控制器（CC）、RPN、NRPN、通道触后或一个音符。右键单击旋钮并选择 <code>配置...</code>，可设置它的 <code>类型</code>、<code>控制器</code>、<code>范围</code> 和 <code>通道覆盖</code></td></tr><tr><td><code>发送声像、音量和音高</code></td><td>通道自身的声像、音量和音高会作为 CC 10、CC 7 和弯音发出</td></tr><tr><td><code>重置</code></td><td>发送全部控制器关闭（CC 121）以及其余的复位消息</td></tr><tr><td><code>立即发送所有控件值</code></td><td>位于 <code>选项</code> 菜单中。把每个启用的控件的值再发送一遍</td></tr></tbody></table></div>
+<p>旋钮像其他任何旋钮一样，可以随自动化片段和样式事件移动。<code>预设</code> 以 FL Studio 的 <code>.fst</code> 预设加载和保存一组控件。你自己的预设在 <code>我的预设</code> 下。</p>
+<h2 id="timing">时序</h2>
+<p>LYNX SHARE 会计算你本该在何时听到每个音符：块的开始，加上缓冲区，加上音频设备的输出延迟，再加上它前面插件的延迟。它在那一刻发送消息。如果你的合成器的声音同时也经由音频设备播放，两者会保持一致。</p>
+<p>停止播放时仍被按住的音符会被结束，所以不会有音符悬挂。</p>
+<h2 id="what-does-not-work-yet">目前还不行的地方</h2>
+<ul><li>SysEx 消息不会发送到硬件端口。</li><li>在 Linux 上，消息发出时可能会晚几毫秒。设置了实时优先级后会更可靠，见<a href="/wiki/audio-setup/">音频设置</a>。</li><li>目前没有这样一种组合乐器：既向合成器发送 MIDI，又带延迟补偿地把它的音频接回来。请把合成器的音频接到一个输入上，并在混音台插入轨上使用它，或者使用<a href="/wiki/hardware-outputs/">硬件插入</a>。</li><li>这条路径是在没有真实端口的情况下，用一个替身测试的。如果它在你的设备上失败了，请报告。</li></ul>
+<p>如果还要同步合成器的时钟，请看<a href="/wiki/sync-with-hardware/">与硬件同步</a>。</p>
+<h2 id="related">相关页面</h2>
+<ul><li><a href="/wiki/sync-with-hardware/">与硬件同步</a></li><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/channel-rack/">通道机架</a></li><li><a href="/wiki/hardware-outputs/">发送到外部硬件</a></li></ul>

@@ -68,3 +68,5 @@ LYNX.exe --showcase out.lynx
 - [A tour of the window](/wiki/tour/)
 - [Your first song](/wiki/first-song/)
 - [Download](/download/)
+- [Demo songs and built-in content](/wiki/demo-content/)
+- [Performance tips](/wiki/performance-tips/)

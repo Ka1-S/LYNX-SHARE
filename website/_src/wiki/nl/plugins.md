@@ -1,5 +1,6 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Het onderste deel van het Pluginbeheer, met de opmerking dat elk pluginbestand in een apart proces wordt onderzocht](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -9,7 +10,7 @@ LYNX SHARE host instrument- en effectplugins van andere makers. Het vindt ze doo
 
 1. Kies `Opties › Plugins scannen`. De voortgang staat in de hintbalk en je kunt gewoon doorwerken.
 2. Staat de plugin in een eigen map, open dan `Opties › Pluginbeheer...`, klik op `Pluginmappen...`, voeg de map toe en klik op `Nieuwe plugins zoeken`.
-3. Druk op `F8` voor de Plugin-kiezer en typ een deel van de naam van de plugin.
+3. Druk op `F8` voor de pluginkiezer en typ een deel van de naam van de plugin.
 4. Dubbelklik erop of druk op `Enter`. Een instrument wordt een nieuw kanaal. Een effect komt in de geselecteerde Mixer-insert.
 
 Bij de eerste start scant LYNX SHARE de pluginmappen op de achtergrond terwijl de welkomstkaart open is. `Opties › Installatiewizard (taal, audio, pluginmappen)...` toont de mappen opnieuw. LYNX SHARE zoekt ook een paar seconden na elke start naar nieuwe plugins.
@@ -24,7 +25,7 @@ Bij de eerste start scant LYNX SHARE de pluginmappen op de achtergrond terwijl d
 
 VST2 wordt op macOS niet gehost. Op Linux werken Windows-plugins via [yabridge](https://github.com/robbert-vdh/yabridge) en Wine, die je zelf installeert: voeg de map waarmee yabridge synchroniseert toe als pluginmap.
 
-JSFX-scripts, het effect- en instrumentformaat van REAPER, draaien op elk systeem: LYNX SHARE levert 31 gratis scripts mee (van chokehold, MIT-licentie), in de Browser onder `Plugindatabase › Effecten › JSFX` en `Plugindatabase › Generators › JSFX` en in de pluginkiezer. Scripts in `Documents/LYNX/JSFX` en in de Effects-map van REAPER worden ook gevonden, en `Instellingen › Bestanden › JSFX-mappen` voegt meer mappen toe. LYNX SHARE toont de sliders van een script in een eigen paneel; een script dat zijn eigen scherm tekent, toont alleen zijn sliders.
+JSFX-scripts, het effect- en instrumentformaat van REAPER, draaien op elk systeem: LYNX SHARE levert 31 gratis scripts mee (van chokehold, MIT-licentie), in de Browser onder `Plugindatabase › Effecten › JSFX` en `Plugindatabase › Generators › JSFX` en in de pluginkiezer. Scripts in `Documents/LYNX/JSFX` en in de Effects-map van REAPER worden ook gevonden, en `Instellingen › Bestanden › JSFX-mappen` voegt meer mappen toe. LYNX SHARE toont de sliders van een script in een eigen paneel. De sectie `@gfx`, het deel van een script dat zijn eigen beeld tekent (meters, curves, toetsenborden), wordt niet getekend: zo'n script speelt nog steeds, maar je stelt het alleen in via zijn sliders.
 
 ## Het Pluginbeheer
 
@@ -72,7 +73,7 @@ Een plugin die binnen LYNX SHARE crasht, wordt uitgeschakeld, en ook in zijn mel
 
 ## 32-bit plugins (alleen Windows)
 
-Op Windows draaien 32-bit VST2- en VST3-plugins via een brug (`LYNX-bridge32.exe`). De brug voegt geen latentie toe. Een plugin die daarin crasht, stopt op zichzelf terwijl LYNX SHARE blijft afspelen. De editor van een plugin in de brug opent in een eigen venster en kan niet worden vastgemaakt of vastgezet. Als zowel een 32-bit- als een 64-bit-build van een plugin is geïnstalleerd, kiest `Bitgrootte` in `Wrapper-instellingen` van het pluginvenster welke wordt geladen.
+Op Windows draaien 32-bit VST2- en VST3-plugins via een brug (`LYNX-bridge32.exe`). De brug voegt geen latency toe. Een plugin die daarin crasht, stopt op zichzelf terwijl LYNX SHARE blijft afspelen. De editor van een plugin in de brug opent in een eigen venster en kan niet worden vastgemaakt of vastgezet. Als zowel een 32-bit- als een 64-bit-build van een plugin is geïnstalleerd, kiest `Bitgrootte` in `Wrapper-instellingen` van het pluginvenster welke wordt geladen.
 
 ## Prestatiemonitor voor plugins
 
@@ -97,8 +98,8 @@ Een instrumentplugin met meerdere uitgangen kan elke uitgang op een eigen Mixer-
 De eigen plugins van FL Studio, zoals Sytrus, Harmor en Patcher, werken alleen binnen FL Studio. Om ze in LYNX SHARE te gebruiken, gebruik je de pluginversie van FL Studio die erbij zit. Op Windows wordt die geïnstalleerd als `FL Studio VSTi` en `FL Studio VSTi (Multi)` in `C:\Program Files\Common Files\VST2`. Op macOS is het een Audio Unit.
 
 1. Scan naar plugins. Beide verschijnen als instrumenten met de leverancier Image-Line. De eerste scan kan even duren, omdat heel FL Studio binnen de plugin start.
-2. Voeg `FL Studio VSTi` toe aan een kanaal en open zijn venster. Klik op het FL Studio-logo om het eigen venster van FL Studio te openen, met zijn Channel Rack, Mixer en browser.
-3. Voeg in de Channel Rack van FL Studio een instrument toe. Een nieuwe FL Studio-plugin begint met één lege Sampler en maakt geen geluid tot je er een toevoegt. Noten van LYNX SHARE spelen het kanaal dat in de Channel Rack van FL Studio is geselecteerd.
+2. Voeg `FL Studio VSTi` toe aan een kanaal en open zijn venster. Klik op het FL Studio-logo om het eigen venster van FL Studio te openen, met zijn Channel rack, Mixer en browser.
+3. Voeg in het Channel rack van FL Studio een instrument toe. Een nieuwe FL Studio-plugin begint met één lege Sampler en maakt geen geluid tot je er een toevoegt. Noten van LYNX SHARE spelen het kanaal dat in het Channel rack van FL Studio is geselecteerd.
 4. De eigen patterns van FL Studio spelen mee als LYNX SHARE speelt, op het tempo van LYNX SHARE.
 
 Wat je binnen FL Studio bouwt, wordt met het LYNX SHARE-project opgeslagen. `FL Studio VSTi (Multi)` heeft 16 stereo-uitgangen, die op aparte inserts kunnen spelen (zie de sectie hierboven). Je FL Studio-licentie bepaalt welke FL-plugins erin werken. LYNX SHARE laadt de pluginbestanden van FL Studio niet zelf.
@@ -119,7 +120,7 @@ De volledige lijst staat in [PLUGINS-PACK.md](https://github.com/Ka1-S/LYNX-SHAR
 
 ## De map Plugin database
 
-De mappen van de Plugin database in de [Browser](/wiki/browser/), de plugin-kiezer en de pluginmenu's zijn een map op schijf: `LYNX/Plugin database` in je map Documenten. Om hem te openen klik je met rechts op `Plugindatabase` in de Browser en kies je `Openen`.
+De mappen van de Plugin database in de [Browser](/wiki/browser/), de pluginkiezer en de pluginmenu's zijn een map op schijf: `LYNX/Plugin database` in je map Documenten. Om hem te openen klik je met rechts op `Plugindatabase` in de Browser en kies je `Openen`.
 
 - `Effecten` en `Generators` bevatten één `.lynxplugin`-bestand per plugin. Maak mappen en submappen (tot 4 niveaus) en verplaats de bestanden erin.
 - Hernoem een bestand om de plugin in de menu's te hernoemen. Verwijder een bestand om de plugin uit de menu's te halen. Hij wordt niet gedeïnstalleerd.

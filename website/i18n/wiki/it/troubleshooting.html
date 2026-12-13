@@ -16,6 +16,19 @@
 <pre><code>chmod +x LYNX-*.AppImage
 ./LYNX-*.AppImage</code></pre>
 <p><code>./install.sh</code> installa LYNX SHARE per il tuo utente sotto <code>~/.local</code> con una voce di menu. <code>./install.sh --uninstall</code> la rimuove.</p>
+<h3 id="lynx-share-does-not-finish-starting">LYNX SHARE non finisce di avviarsi</h3>
+<p>Se un avvio termina prima che la finestra sia pronta (un crash, un blocco, o il sistema ha chiuso il programma), l'avvio successivo è un <strong>avvio sicuro</strong>. LYNX SHARE lo fa da solo. Non devi fare nulla, e l'avvio dopo l'avvio sicuro è normale.</p>
+<p>Un avvio sicuro salta ciò che un avvio legge dall'ultima sessione e dai tuoi plugin:</p>
+<ul><li>il progetto di avvio: si apre invece un progetto predefinito vuoto. Un file indicato dalla riga di comando si apre senza i suoi plugin di terze parti;</li><li>la pagina iniziale;</li><li>la posizione e la dimensione salvate della finestra principale, e il layout dei pannelli. Entrambi i file vengono conservati, rinominati <code>main-window (before safe start).txt</code> e <code>workspace (before safe start).txt</code> nella <a href="/wiki/install/">cartella delle impostazioni</a>, e non vengono letti;</li><li>la scansione dei plugin all'avvio, e il caricamento dei plugin LV2 all'interno del programma.</li></ul>
+<p>Un avviso chiamato <code>Avvio sicuro</code> lo comunica. I tuoi progetti e le altre impostazioni non vengono toccati.</p>
+<p>Se vuoi un avvio sicuro di proposito, per esempio per scoprire quale plugin blocca un avvio, esegui:</p>
+<pre><code>LYNX.exe --safe-mode</code></pre>
+<p>L'opzione è la stessa su ogni sistema. Vedi <a href="/wiki/command-line/">Riga di comando</a>.</p>
+<h3 id="the-safe-start-does-not-finish-either">Neanche l'avvio sicuro finisce</h3>
+<p>Se anche un avvio sicuro si interrompe prima della fine, il successivo è un <strong>avvio pulito</strong>. LYNX SHARE sposta i file delle impostazioni in una cartella chiamata <code>Settings before the clean start &lt;date&gt;</code> dentro la cartella delle impostazioni, e parte come su un computer nuovo. Non viene eliminato nulla. La tua lingua, la configurazione già completata, la cronologia dei crash, i tuoi backup e i tuoi progetti restano dove erano.</p>
+<p>Il messaggio dice che gli ultimi due avvii non sono terminati. Per trovare il file che ha causato il problema, copia i file indietro dalla nuova cartella uno alla volta e avvia LYNX SHARE dopo ciascuno. Se un avvio pulito continua a non funzionare, <a href="#report-a-problem">segnalalo</a> e allega i file del crash.</p>
+<h3 id="a-project-that-keeps-lynx-share-from-opening">Un progetto che impedisce l'apertura di LYNX SHARE</h3>
+<p>Se è un solo progetto a causare il crash, usa <code>File › Apri senza plugin di terze parti...</code>. Ogni plugin conserva le sue impostazioni. Vedi <a href="/wiki/plugins/">Plugin</a>.</p>
 <h2 id="sound">Suono</h2>
 <h3 id="no-sound-or-the-wrong-audio-device">Nessun suono, o dispositivo audio sbagliato</h3>
 <ol><li>Apri <code>Opzioni › Impostazioni audio...</code>.</li><li>Scegli un driver.</li><li>Scegli un dispositivo di uscita.</li></ol>
@@ -58,4 +71,4 @@
 <h2 id="good-to-know">Da sapere</h2>
 <ul><li>Dopo un crash, le copie di backup del tuo progetto sono nella cartella dei salvataggi automatici di LYNX SHARE.</li><li>Quando un plugin ha partecipato al crash, la domanda propone di eseguire da ora in poi quel plugin in un processo separato.</li><li>La cartella delle impostazioni è <code>%APPDATA%\LYNX</code> su Windows, <code>~/Library/Application Support/LYNX</code> su macOS e <code>~/.config/LYNX</code> su Linux.</li></ul>
 <h2 id="related">Correlati</h2>
-<ul><li><a href="/wiki/audio-setup/">Configurazione audio</a></li><li><a href="/wiki/plugins/">Plugin di terze parti</a></li><li><a href="/wiki/install/">Installazione</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Protezione dai crash</a></li></ul>
+<ul><li><a href="/wiki/audio-setup/">Configurazione audio</a></li><li><a href="/wiki/plugins/">Plugin di terze parti</a></li><li><a href="/wiki/install/">Installazione</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Protezione dai crash</a></li><li><a href="/wiki/performance-tips/">Consigli sulle prestazioni</a></li><li><a href="/wiki/support/">Sostieni il progetto</a></li></ul>

@@ -1,7 +1,8 @@
 ---
-source: 845f812ba3
+source: a82c560f81
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE è una DAW gratuita e open source per Windows, macOS e Linux con tre flussi di lavoro in un solo programma. Quello predefinito è il flusso di FL Studio: programmi i pattern nel Channel Rack e nel Piano Roll, li arrangi nella Playlist e li mixi nel Mixer. Il flusso a lancio di clip lancia clip e scene da una griglia, nello stile di Ableton Live, e il flusso semplice unisce lo stile accessibile a finestra unica di BandLab al modo di lavorare di FL Studio Mobile. `Vista › Stile del layout` passa dall'uno all'altro in qualsiasi momento. Apre i progetti di FL Studio (`.flp`), i set di Ableton Live (`.als`), i progetti di FL Studio Mobile (`.flm`), i file DAWproject, i progetti GarageBand e BandLab e i moduli tracker, esporta `.flp`, `.als`, `.dawproject` e `.flm`, e salva nel suo formato `.lynx`.
+LYNX SHARE è una DAW gratuita e open source per Windows, macOS e Linux con tre layout in un solo programma. Quello predefinito è il flusso di lavoro di FL Studio: programmi i pattern nel Channel Rack e nel Piano Roll, li arrangi nella Playlist e li mixi nel Mixer. Il Clip-launch layout lancia clip e scene da una griglia, nello stile di Ableton Live, e il Simple layout unisce lo stile accessibile a finestra unica di BandLab al modo di lavorare di FL Studio Mobile. `Vista › Stile del layout` passa dall'uno all'altro in qualsiasi momento. Apre i progetti di FL Studio (`.flp`), i set di Ableton Live (`.als`), i progetti di FL Studio Mobile (`.flm`), i file DAWproject, i progetti GarageBand e BandLab e i moduli tracker, esporta `.flp`, `.als`, `.dawproject` e `.flm`, e salva nel suo formato `.lynx`.
 
 È in versione beta. Aspettati dei bug e salva spesso.
 
@@ -9,7 +10,7 @@ LYNX SHARE è una DAW gratuita e open source per Windows, macOS e Linux con tre 
 
 1. Controlla la tabella qui sotto per vedere che il tuo sistema sia supportato.
 2. Scaricalo e installalo. [Installazione](/wiki/install/) ha i passaggi per ogni sistema.
-3. Avvialo. Una scheda di benvenuto chiede da dove vieni e apre con un clic il flusso corrispondente. Imposta anche la lingua, prova il suono e chiede se cercare gli aggiornamenti, mentre le cartelle dei plugin vengono scansionate in background. `Altre impostazioni (driver audio, cartelle dei plugin)...` apre la configurazione guidata completa, disponibile anche in `Opzioni › Configurazione guidata (lingua, audio, cartelle dei plugin)...`.
+3. Avvialo. Una scheda di benvenuto chiede da dove vieni e apre con un clic il layout corrispondente. Imposta anche la lingua, prova il suono e chiede se cercare gli aggiornamenti, mentre le cartelle dei plugin vengono scansionate in background. `Altre impostazioni (driver audio, cartelle dei plugin)...` apre la configurazione guidata completa, disponibile anche in `Opzioni › Configurazione guidata (lingua, audio, cartelle dei plugin)...`.
 4. Se non senti nulla, vai a [Configurazione audio](/wiki/audio-setup/).
 5. Leggi [Un giro della finestra](/wiki/tour/), poi fai [La tua prima canzone](/wiki/first-song/).
 
@@ -27,9 +28,9 @@ I plugin di terze parti sono facoltativi. LYNX SHARE ha i suoi strumenti ed effe
 
 ## Salvare il lavoro
 
-`Ctrl+S` salva, `Ctrl+Shift+S` salva con un nuovo nome e `Ctrl+Alt+S` salva una nuova versione (Song_2, Song_3 e così via); nel layout Pattern lo fa anche `Ctrl+N`, come in FL Studio. C'è un salvataggio automatico, raggiungibile da `File › Apri cartella dei salvataggi automatici` e `File › Ripristina l'ultimo backup...`.
+`Ctrl+S` salva, `Ctrl+Shift+S` salva con un nuovo nome e `Ctrl+Alt+S` salva una nuova versione (Song_2, Song_3 e così via); nel Pattern layout lo fa anche `Ctrl+N`, come in FL Studio. C'è un salvataggio automatico, raggiungibile da `File › Apri cartella dei salvataggi automatici` e `File › Ripristina l'ultimo backup...`.
 
-`File › Nuovo da modello` ha quattro punti di partenza: Vuoto, Basic beat, Trap with 808 e House.
+`File › Nuovo da modello` ha quattro punti di partenza: Empty, Basic beat, Trap with 808 e House.
 
 ## Il progetto demo
 
@@ -45,7 +46,7 @@ LYNX.exe --showcase out.lynx
 
 | Se vuoi | Leggi |
 |---|---|
-| Scegliere un flusso di lavoro | [Layout](/wiki/layouts/), [Layout semplice](/wiki/simple-layout/) |
+| Scegliere un layout | [Layout](/wiki/layouts/), [Simple layout](/wiki/simple-layout/) |
 | Imparare ogni finestra | [Channel Rack](/wiki/channel-rack/), [Piano Roll](/wiki/piano-roll/), [Playlist](/wiki/playlist/), [Mixer](/wiki/mixer/), [Browser](/wiki/browser/) |
 | Aprire un progetto di un altro programma | [Se vieni da FL Studio](/wiki/coming-from-fl-studio/), [Se vieni da Ableton Live](/wiki/coming-from-ableton/) |
 | Usare i tuoi plugin VST, CLAP, LV2 o AU | [Plugin](/wiki/plugins/) |
@@ -66,3 +67,5 @@ LYNX.exe --showcase out.lynx
 - [Un giro della finestra](/wiki/tour/)
 - [La tua prima canzone](/wiki/first-song/)
 - [Download](/download/)
+- [Demo e contenuti integrati](/wiki/demo-content/)
+- [Consigli sulle prestazioni](/wiki/performance-tips/)

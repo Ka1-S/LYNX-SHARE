@@ -204,5 +204,20 @@
 "c.gen-vfx-script": "Prosesor nada Patcher yang digerakkan skrip Python yang bisa mengubah, membuat, dan menunda nada. Berjalan dengan Python bawaan LYNX SHARE.",
 "c.gen-vfx-sequencer": "Prosesor nada Patcher yang mengubah nada yang ditahan menjadi arpeggio dan sekuens step, memakai bank 128 program dengan enam lane berisi 64 step.",
 "c.gen-voltage-controller": "Mengubah nada menjadi control voltage dan pulsa clock untuk gear modular, lewat audio interface DC-coupled. Ia sendiri tidak menghasilkan suara yang terdengar.",
-"c.gen-wave-traveller": "Memutar sample yang dimuat dengan menggerakkan posisi baca di sepanjang kurva yang digambar, dengan kurva kedua untuk volume. Memutar channel Wave Traveller FL Studio yang diimpor."
+"c.gen-wave-traveller": "Memutar sample yang dimuat dengan menggerakkan posisi baca di sepanjang kurva yang digambar, dengan kurva kedua untuk volume. Memutar channel Wave Traveller FL Studio yang diimpor.",
+"c.gen-sampler": "Pemutar sample dasar: satu sample per channel, dimainkan dari keyboard atau Piano roll, dengan time stretching, efek yang dihitung di muka, titik loop, dan bagian ekstra LYNX untuk envelope, filter, dan gain.",
+"c.gen-audio-clip": "Channel yang memutar satu file audio secara utuh, tanpa mentranspos-nya. Clip audio di Playlist memakai halaman yang sama.",
+"c.gen-fruity-drumsynth-live": "Synthesizer drum dengan 120 patch, satu per tuts, masing-masing dibuat dari dua oscillator, gelombang rekaman dengan campuran noise, bagian retrigger, dan routing velocity.",
+"c.gen-autogun": "Synthesizer aditif di mesin Ogun, dengan tahap Magic Dust, kontrol timbre spektral, unison, filter, EQ tiga band, serta chorus, delay, dan reverb.",
+"c.gen-directwave": "Pemutar multisample yang dibangun dari zona, masing-masing dengan rentang tuts dan velocity sendiri, loop, dua filter, envelope, LFO, dan matriks modulasi 16 slot, plus delay, chorus, reverb, dan dua distorsi pada program.",
+"c.gen-tetra": "Synthesizer FM empat operator milik LYNX sendiri dengan sebelas algoritma, gelombang operator, envelope berbentuk dengan mode loop, filter, LFO, envelope pitch, dan wave shaper.",
+"c.gen-helix": "Synthesizer wavetable milik LYNX sendiri dengan dua oscillator tabel plus yang ketiga, sub, sample, sumber granular dan spektral, dua filter, envelope, LFO, matriks modulasi, unison, dan rak efek.",
+"c.gen-braid": "Synthesizer makro milik LYNX sendiri dengan dua mesin, masing-masing dengan oscillator 25 algoritma, filter 17 tipe, envelope, dan dua LFO, plus matriks modulasi, unison, serta drive dan limiter per voice.",
+"c.gen-lynx-model": "Instrumen pemodelan fisik milik LYNX sendiri untuk suara mallet: marimba, vibraphone, xylophone, glockenspiel, lonceng tabung, dan kalimba, dimainkan oleh model bilah yang dipukul, bukan sample.",
+"c.fx-anvil-bus": "Prosesor bus drum: tahap drive dengan tiga tipe, crunch, damp, transient shaper, boom rendah yang disetel, dan kompresor drum tetap, dengan meter.",
+"c.fx-corrode": "Degrader yang menggerakkan delay yang sangat pendek dengan sinus atau noise band-pass, menambah dengung, kekasaran, dan keburaman yang membesar seiring frekuensi.",
+"c.fx-soundboard": "Badan resonan: input membunyikan sekumpulan mode tertala yang tersusun seperti balok, bilah marimba, senar, membran, pelat, pipa, atau tabung.",
+"c.fx-platter": "Efek keausan piringan hitam: kesalahan pelacakan jarum dan distorsi pinch pada dua band input, plus derak permukaan.",
+"c.fx-timeprism": "Delay spektral dan freezer: tiap frekuensi punya waktu delay sendiri, dengan tilt, spray, shift, feedback, dan freezer yang menahan suara.",
+"c.fx-harmonia": "Resonator spektral: input mengeksitasi hingga 256 parsial dari frekuensi terpilih, dengan stretch, shift, damping, modulasi, dan unison."
 }

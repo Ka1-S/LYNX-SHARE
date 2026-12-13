@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE działa też bez otwierania okna. Jedna opcja renderuje projekt do audio, inne konwertują go do projektu FL Studio albo setu Ableton Live, a kilka służy do testów. Własne testy projektu używają tych samych opcji.
 
@@ -30,6 +31,7 @@ Otwiera projekt `.lynx` bez wczytywania jego pluginów innych producentów, tak 
 
 | Opcja | Co robi |
 |---|---|
+| `--safe-mode` | Startuje jako bezpieczny start: pusty projekt, bez strony startowej, bez zapamiętanego położenia okna i układu paneli oraz bez skanowania pluginów. Zobacz [Rozwiązywanie problemów](/wiki/troubleshooting/) |
 | `--export <project> <out>` | Renderuje cały utwór razem z ogonem, tak jak okno eksportu. Rozszerzenie `<out>` wybiera format: `.wav` (24 bity), `.flac`, `.ogg`, `.mp3` (320 kb/s), `.aif` / `.aiff` (24 bity) lub `.m4a` (192 kb/s, nie w Linuksie) |
 | `--export ... --pattern` | Renderuje tylko bieżący pattern |
 | `--export ... --insert N` | Renderuje tylko wyjście inserta N Mixera |
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [Formaty plików](/wiki/file-formats/)
 - [Budowanie ze źródeł](/wiki/build-from-source/)
 - [Rozwiązywanie problemów](/wiki/troubleshooting/)
+- [Remote API](/wiki/remote-api/)

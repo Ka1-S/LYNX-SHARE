@@ -1,20 +1,21 @@
 ---
-source: e07aed1797
+source: 27f9c5cb3c
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist con clip sulle tracce](/assets/img/playlist.webp)
 
 La Playlist è dove i pattern diventano un brano. Contiene tre tipi di clip sulle sue tracce: clip di pattern, clip audio e clip di automazione. Premi `F5` per mostrarla o nasconderla, e `Enter` per ingrandirla o ripristinarla.
 
-Il trasporto ha due modalità. La modalità Pattern riproduce il pattern corrente in loop. La modalità Brano riproduce la Playlist. Premi `L` per passare dall'una all'altra.
+Il trasporto ha due modalità. La modalità Pattern riproduce il pattern corrente in loop. La modalità Song riproduce la Playlist. Premi `L` per passare dall'una all'altra.
 
 ## Piazzare un pattern nel brano
 
 1. Premi `F5` per mostrare la Playlist.
-2. Nel Pannello di selezione, fai clic su un pattern. Il Selettore elenca i pattern, l'audio e l'automazione del progetto, e quello su cui fai clic diventa la sorgente delle clip.
+2. Nel pannello Picker, fai clic su un pattern. Il Picker elenca i pattern, l'audio e l'automazione del progetto, e quello su cui fai clic diventa la sorgente delle clip.
 3. Premi `P` per la Matita.
 4. Fai clic su una traccia per piazzare la clip. Tieni premuto il pulsante e trascina per posizionarla.
 5. Premi `B` per il Pennello e trascina lungo una traccia per dipingere clip una dopo l'altra.
-6. Premi `L` per la modalità Brano, poi `Space` per riprodurre.
+6. Premi `L` per la modalità Song, poi `Space` per riprodurre.
 
 I file audio si possono trascinare dal [Browser](/wiki/browser/) sulla Playlist. `Ctrl+V` incolla anche i file audio o MIDI copiati in Esplora file, nel Finder o in un file manager di Linux, alla posizione del cursore di riproduzione sulla traccia selezionata (`Ctrl+V pastes files copied in the file manager (LYNX)`, attivo per impostazione predefinita). Anche `File › Importa › File audio...` mette lì i file.
 
@@ -26,7 +27,7 @@ Le lettere funzionano mentre il pianoforte sulla tastiera del PC (`Ctrl+T`) è s
 
 | Strumento | Tasto | Cosa fa |
 |---|---|---|
-| Matita | `P` | Il clic piazza la clip del Selettore |
+| Matita | `P` | Il clic piazza la clip del Picker |
 | Pennello | `B` | Trascinando dipinge clip una dopo l'altra |
 | Gomma | `D` | Il clic o il trascinamento elimina |
 | Mute | `T` | Il clic o il trascinamento silenzia o riattiva le clip |
@@ -40,7 +41,7 @@ Le lettere funzionano mentre il pianoforte sulla tastiera del PC (`Ctrl+T`) è s
 
 - Trascina una clip per spostarla. `Shift`+trascina ne fa una copia.
 - Trascina la fine di una clip per ridimensionarla. Trascinare l'inizio la rifila mentre il contenuto resta al suo posto.
-- Il clic destro elimina una clip. `Ctrl`+trascina seleziona. Nel flusso a pattern `Ctrl`+clic seleziona una clip da sola e `Ctrl+Shift`+clic la aggiunge alla selezione o la toglie, come in FL Studio 2026. I flussi a lancio di clip e semplice mantengono `Ctrl`+clic per questo.
+- Il clic destro elimina una clip. `Ctrl`+trascina seleziona. Nel Pattern layout `Ctrl`+clic seleziona una clip da sola e `Ctrl+Shift`+clic la aggiunge alla selezione o la toglie, come in FL Studio 2026. Il Clip-launch layout e il Simple layout mantengono `Ctrl`+clic per questo.
 - Fai doppio clic su una clip per aprirla.
 - Il pulsante in alto a sinistra di una clip apre il menu della clip (rendi unica, rinomina e colora, spezza e, per l'audio: pitch, adatta al tempo, reverse).
 - Il menu di una clip audio segue il layout di FL Studio su due colonne. La colonna sinistra ha la sezione `Clip audio` (`Anteprima`, `Silenziato`, `Rinomina e colora...`, `Cambia colore...`, `Colore casuale`, `Cambia icona...`, `Seleziona canale di origine`, `Impostazioni del canale`, `Rendi unico`, `Seleziona tutte le clip simili`, `Delete`, `Proprietà...`) e la sezione `Regione` (`Seleziona regione`, `Spezza`). La colonna destra ha `Sample` (`Rendi unico come campione`, `Modifica campione`, `Estrai stem dal sample`, `Rileva il tempo`, `Adatta al tempo`), `Automazione` (`Automatizza › Panning` o `Volume`, `Dissolvenza incrociata con`) e `Dissolvenze` (`Reimposta dissolvenze`). Le voci proprie di LYNX SHARE, come `Dividi qui`, `Reverse`, `Normalizza` e `Converti in MIDI`, vengono per ultime, sotto una linea.
@@ -60,7 +61,7 @@ Il menu della Playlist ha un sottomenu `Modifica` e uno `Seleziona`. `Modifica` 
 
 Nell'intestazione di una traccia, il clic seleziona, `Ctrl`+clic aggiunge o toglie, `Shift`+clic seleziona un intervallo e il clic destro apre il menu della traccia. `Shift`+rotella sposta la traccia su o giù. La spia della traccia la silenzia (clic) o la mette in solo (`Ctrl`+clic o clic destro). Trascina il divisore tra due tracce per ridimensionarne una, oppure `Shift`+trascina per ridimensionarle tutte.
 
-Un semplice trascinamento sull'intestazione di una traccia sposta la traccia su o giù, con il suo gruppo; trascinata a destra o a sinistra entra in un gruppo o ne esce. È `Trascinare l'intestazione di una traccia la sposta (LYNX)` in Impostazioni › Extra di LYNX, attivo per impostazione predefinita. FL Studio non fa nulla con quel trascinamento, e con l'extra disattivato solo `Alt`+trascina sposta una traccia. `Alt+Up` e `Alt+Down` spostano le tracce selezionate.
+Un semplice trascinamento sull'intestazione di una traccia sposta la traccia su o giù, con il suo gruppo; trascinata a destra o a sinistra entra in un gruppo o ne esce. È `Trascinare l'intestazione di una traccia la sposta (LYNX)` in Settings › LYNX extras, attivo per impostazione predefinita. FL Studio non fa nulla con quel trascinamento, e con l'extra disattivato solo `Alt`+trascina sposta una traccia. `Alt+Up` e `Alt+Down` spostano le tracce selezionate.
 
 Con `Collega le tracce della Playlist alle tracce del mixer` attivo, il mute di una traccia e l'interruttore della sua traccia del mixer vanno insieme: silenziare l'uno silenzia l'altro, così entrambi mostrano sempre lo stesso stato.
 
@@ -82,6 +83,19 @@ Con `Blocchi di pattern (progetto attuale)` attivo nel menu della Playlist, una 
 - `Alt+T` aggiunge un marker. Fai clic su un marker per saltarci.
 - `Ctrl`+rotella ingrandisce, `Alt`+rotella cambia l'altezza delle tracce.
 - La striscia sopra il righello mostra l'intero brano. Trascinala per scorrere, o trascina i bordi della sua finestra per fare zoom. Un semplice clic lì non fa nulla, così un clic pensato per il righello non può spostare la vista.
+
+### Marker del file nelle clip audio
+
+Un file WAV può contenere marker inseriti da un altro programma, come punti cue, regioni con nome, un loop e informazioni sul tempo. LYNX SHARE li legge quando il file è un `.wav`:
+
+- **I punti cue** appaiono come piccole bandiere sul bordo superiore della clip audio con una linea sottile lungo la clip: arancione per un marker, blu per l'inizio di una regione e un blu più scuro per la sua fine. I loro nomi vengono dal file. Punta una bandiera e la barra dei suggerimenti ne mostra il nome.
+- **Le regioni** sono punti cue con una durata. Clic destro sulla clip e apri `Regione › Seleziona regione`: la lista ha `Intera` e ogni punto cue con il suo nome, e sceglierne uno seleziona quella parte della clip.
+- `Copia i marcatori del file nella Playlist` nel menu della clip aggiunge i marker del file ai marker propri della Playlist (`Alt+T` ne aggiunge uno a mano).
+- Il **loop** del file (il primo nel suo chunk `smpl`) diventa il loop del sample. Vengono letti anche le sue informazioni sul **tempo** (i beat `acid`) e il numero di slice di FL.
+
+Quando esporti un WAV, le caselle `Informazioni di tempo`, `Marcatori di loop` e `Marcatori della playlist` della finestra di esportazione li riscrivono nel file: i marker della Playlist come punti cue con i loro nomi, il loop e il tempo. Vedi [Esportazione](/wiki/exporting/).
+
+Cosa non viene letto: i marker in altri tipi di file (AIFF, FLAC, MP3 e così via), nei file WAV il cui nome non finisce in `.wav`, o nei file WAV a 64 bit (RF64); e il riferimento orario broadcast e i dati `iXML`. Questi file suonano, ma senza i loro marker.
 
 ## Automazione
 
@@ -121,7 +135,7 @@ La casella dell'arrangiamento nella barra degli strumenti passa da un arrangiame
 
 ## Da sapere
 
-- La Playlist si sente solo in modalità Brano. In modalità Pattern, `Space` riproduce il pattern corrente, qualunque cosa ci sia sulle tracce.
+- La Playlist si sente solo in modalità Song. In modalità Pattern, `Space` riproduce il pattern corrente, qualunque cosa ci sia sulle tracce.
 - `Vista › Stile del layout › Flusso a lancio di clip` aggiunge una griglia di clip e scene accanto alla Playlist. È facoltativo. Vedi [Layout](/wiki/layouts/).
 - Con più clip di automazione sovrapposte su un solo controllo, la scelta di quale suoni può differire da quella di FL Studio (note di rilascio 0.1.25).
 - Come in FL Studio, un pattern suona da una sola clip alla volta. Quando parte una clip successiva dello stesso pattern, su qualsiasi traccia, la clip precedente non avvia più note da lì in poi. Le clip di pattern diversi suonano insieme. Questo vale nei nuovi progetti e nei progetti di FL Studio. Un progetto .lynx salvato prima della 0.1.27 continua a suonare ogni clip per intero.
@@ -135,3 +149,4 @@ La casella dell'arrangiamento nella barra degli strumenti passa da un arrangiame
 - [Registrazione](/wiki/recording/)
 - [Esportazione](/wiki/exporting/)
 - [Layout](/wiki/layouts/)
+- [Modalità stretch e warp](/wiki/stretch-and-warp-modes/)

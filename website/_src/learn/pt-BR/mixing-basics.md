@@ -1,5 +1,6 @@
 ---
-source: 13e2294374
+source: 75df0b4d2b
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## O Mixer
 
@@ -14,6 +15,10 @@ source: 13e2294374
 
 1. Arraste um fader para ajustar o nível da trilha. Ajuste os níveis primeiro, antes de qualquer efeito.
 2. O botão acima do fader leva a trilha para a esquerda ou para a direita.
+
+Quando você faz o pan de um som, o nível dele muda um pouco também. No LYNX SHARE, como no FL Studio, uma trilha com pan no centro toca no nível normal (0 dB). Quanto mais você gira o botão, mais alto fica o lado para onde gira, até 3 dB mais alto na ponta, enquanto o outro lado some até o silêncio. Então um som com pan total à esquerda ou à direita fica um pouco mais alto que o mesmo som no centro. Tenha isso em mente ao ajustar os níveis, e confira o equilíbrio de novo depois de levar algo bem para a ponta.
+
+Esta é a lei de pan `Circular` do FL Studio. Os projetos podem usar a lei `Triangular`, em que o lado mais alto nunca ganha reforço. A escolha fica em `Opções › Configurações do projeto (andamento, fórmula de compasso)...`, em `Lei de panorâmica`. Um projeto do FL Studio traz a própria configuração junto.
 
 ## Mute, solo e o medidor
 

@@ -1,7 +1,8 @@
 ---
-source: 845f812ba3
+source: a82c560f81
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE ist eine kostenlose Open-Source-DAW für Windows, macOS und Linux mit drei Arbeitsabläufen in einem Programm. Der Standard ist der FL-Studio-Arbeitsablauf: Du programmierst Patterns im Channel Rack und im Piano Roll, arrangierst sie in der Playlist und mischst sie im Mixer. Der Clip-Start-Arbeitsablauf startet Clips und Szenen aus einem Raster, im Stil von Ableton Live, und der Einfache Arbeitsablauf verbindet den zugänglichen Ein-Fenster-Stil von BandLab mit der Arbeitsweise von FL Studio Mobile. `Ansicht › Layout-Stil` wechselt jederzeit zwischen ihnen. Sie öffnet FL-Studio-Projekte (`.flp`), Ableton-Live-Sets (`.als`), FL-Studio-Mobile-Projekte (`.flm`), DAWproject-Dateien, GarageBand- und BandLab-Projekte und Tracker-Module, exportiert `.flp`, `.als`, `.dawproject` und `.flm` und speichert im eigenen Format `.lynx`.
+LYNX SHARE ist eine kostenlose Open-Source-DAW für Windows, macOS und Linux mit drei Layouts in einem Programm. Der Standard ist der FL-Studio-Arbeitsablauf: Du programmierst Patterns im Channel Rack und im Piano Roll, arrangierst sie in der Playlist und mischst sie im Mixer. Das Clip-Start-Layout startet Clips und Szenen aus einem Raster, im Stil von Ableton Live, und das Einfache Layout verbindet den zugänglichen Ein-Fenster-Stil von BandLab mit der Arbeitsweise von FL Studio Mobile. `Ansicht › Layout-Stil` wechselt jederzeit zwischen ihnen. Es öffnet FL-Studio-Projekte (`.flp`), Ableton-Live-Sets (`.als`), FL-Studio-Mobile-Projekte (`.flm`), DAWproject-Dateien, GarageBand- und BandLab-Projekte und Tracker-Module, exportiert `.flp`, `.als`, `.dawproject` und `.flm` und speichert im eigenen Format `.lynx`.
 
 Es ist eine Beta. Rechne mit Fehlern und speichere oft.
 
@@ -29,7 +30,7 @@ Plugins von Drittanbietern sind optional. LYNX SHARE hat eigene Instrumente und 
 
 `Ctrl+S` speichert, `Ctrl+Shift+S` speichert unter neuem Namen, und `Ctrl+Alt+S` speichert eine neue Version (Song_2, Song_3 und so weiter); im Pattern-Layout tut das wie in FL Studio auch `Ctrl+N`. Es gibt eine automatische Sicherung, erreichbar über `Datei › Ordner der automatischen Sicherung öffnen` und `Datei › Zur letzten Sicherung zurückkehren...`.
 
-`Datei › Neu aus Vorlage` bietet vier Ausgangspunkte: Leer, Basic beat, Trap with 808 und House.
+`Datei › Neu aus Vorlage` bietet vier Ausgangspunkte: Empty, Basic beat, Trap with 808 und House.
 
 ## Das Demo-Projekt
 
@@ -45,7 +46,7 @@ LYNX.exe --showcase out.lynx
 
 | Du möchtest | Lies |
 |---|---|
-| Einen Arbeitsablauf wählen | [Layouts](/wiki/layouts/), [Einfaches Layout](/wiki/simple-layout/) |
+| Ein Layout wählen | [Layouts](/wiki/layouts/), [Einfaches Layout](/wiki/simple-layout/) |
 | Jedes Fenster kennenlernen | [Channel Rack](/wiki/channel-rack/), [Piano Roll](/wiki/piano-roll/), [Playlist](/wiki/playlist/), [Mixer](/wiki/mixer/), [Browser](/wiki/browser/) |
 | Ein Projekt aus einem anderen Programm öffnen | [Umstieg von FL Studio](/wiki/coming-from-fl-studio/), [Umstieg von Ableton Live](/wiki/coming-from-ableton/) |
 | Deine VST-, CLAP-, LV2- oder AU-Plugins nutzen | [Plugins](/wiki/plugins/) |
@@ -59,10 +60,12 @@ LYNX.exe --showcase out.lynx
 - Auf einem System, dessen Sprache LYNX SHARE nicht hat, ist die Oberfläche standardmäßig Englisch. Du kannst das unter `Optionen › Allgemeine Einstellungen...` ändern. Eine neue Sprache gilt nach einem Neustart.
 - FLEX-Packs in FL-Studio-Projekten sind verschlüsselt und werden nie geöffnet. Diese Kanäle bekommen einen Synth-Patch, der nach dem Preset-Namen gewählt wird.
 
-## Verwandt
+## Siehe auch
 
 - [Installation](/wiki/install/)
 - [Audio einrichten](/wiki/audio-setup/)
 - [Rundgang durch das Fenster](/wiki/tour/)
 - [Dein erster Song](/wiki/first-song/)
 - [Download](/download/)
+- [Demo-Songs und eingebaute Inhalte](/wiki/demo-content/)
+- [Performance-Tipps](/wiki/performance-tips/)

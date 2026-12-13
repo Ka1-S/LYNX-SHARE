@@ -1,5 +1,6 @@
 ---
-source: 3801d5daff
+source: 9385f9d67f
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![设置窗口的音频页面，尚未选择输出设备](/assets/img/wiki/settings-audio.webp)
 
@@ -19,18 +20,20 @@ source: 3801d5daff
 
 | 系统 | 驱动程序 | 作用 |
 |---|---|---|
-| Windows | Windows音频（共享） | 其他程序的声音不受影响。Windows 以固定步长混合所有程序的声音，所以缓冲区不能小于这个步长 |
-| Windows | Windows音频（共享，低延迟周期） | 仍是共享模式，但会向 Windows 请求更短的混合周期。只有部分驱动程序支持 |
-| Windows | Windows音频（独占，最低延迟） | LYNX SHARE 独占设备。播放时其他程序没有声音 |
-| Windows | DirectSound（旧版） | 旧的 Windows 音频通道，延迟高。其他方式都不行时再用 |
+| Windows | Windows Audio (shared) | 其他程序的声音不受影响。Windows 以固定步长混合所有程序的声音，所以缓冲区不能小于这个步长 |
+| Windows | Windows Audio (shared, low-latency period) | 仍是共享模式，但会向 Windows 请求更短的混合周期。只有部分驱动程序支持 |
+| Windows | Windows Audio (exclusive, lowest latency) | LYNX SHARE 独占设备。播放时其他程序没有声音 |
+| Windows | DirectSound (legacy) | 旧的 Windows 音频通道，延迟高。其他方式都不行时再用 |
 | Windows | ASIO | 低延迟驱动程序。厂商的 ASIO 驱动程序配合它自己的设备使用 |
-| Windows | LYNX ASIO（内置） | LYNX SHARE 自带的 ASIO 驱动程序，适用于任何设备，支持播放和录音。`驱动程序设置...` 用来选择共享或独占模式以及设备 |
+| Windows | LYNX ASIO (built in) | LYNX SHARE 自带的 ASIO 驱动程序，适用于任何设备，支持播放和录音。`驱动程序设置...` 用来选择共享或独占模式以及设备 |
 | macOS | Core Audio | 系统自带的音频，与其他程序共享 |
-| Linux | PipeWire（原生） | LYNX SHARE 直接与 PipeWire 通信。`System default` 跟随系统声音设置中选择的输出 |
+| Linux | PipeWire (native) | LYNX SHARE 直接与 PipeWire 通信。`System default` 跟随系统声音设置中选择的输出 |
 | Linux | JACK / PipeWire | 用于正在运行的 JACK 服务器，或装有 `pipewire-jack` 的 PipeWire |
 | Linux | ALSA | 直接与声卡通信。`default` 或 `pipewire` 共享设备，`hw:` 设备则让 LYNX SHARE 独占声卡 |
 
 在 Linux 上，首次启动时会打开 PipeWire、JACK、ALSA 中第一个有设备的驱动程序。保存过的选择会保留。
+
+`JACK / PipeWire` 需要一个正在运行的 JACK 服务器（jackd 或 jackdbus），或装有 `pipewire-jack` 的 PipeWire。要获得直通声卡的最低延迟，请选择 `ALSA` 和一个 `hw:` 设备。Linux 指南 [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md) 有详细说明：实时优先级设置、Flatpak 的注意事项（它没有独立的 JACK 客户端），以及 LYNX SHARE 在 PipeWire 工具中如何显示。
 
 ## 页面上的设置
 
@@ -51,6 +54,29 @@ source: 3801d5daff
 | `走带时播放被截断的音符` | 播放跨越起始位置的音符 |
 | `走带时重置插件` | 播放开始或跳转时清除效果器的尾音 |
 
+## 提前渲染
+
+`提前渲染（小缓冲区下更省 CPU）` 默认开启。它位于音频页面的 `CPU` 部分，与 `智能禁用` 和多线程选项在一起。它是 LYNX SHARE 的附加功能，不是 FL Studio 的设置。
+
+小缓冲区适合演奏，但留给电脑处理每一小段声音的时间非常少。这时一个很重的工程可能会爆音，即使它的平均负载并不高。提前渲染给较慢的部分留出更多余地。
+
+开启后，工程中没有人在实时演奏的部分会稍微提前在另一个线程上渲染，并放进一个等待队列。这样，音频回调（声音设备调用的那段代码）只需要播放实时的部分，并混入已经准备好的内容。声音与不用它时逐位完全相同，它只改变工作完成的时间。
+
+有些内容始终保持实时，所以你会立即听到：
+
+- 带音频输入、硬件输出或硬件插入的插入轨，以及正在录音的插入轨
+- 你正在演奏的通道：所选通道、来自 MIDI 键盘的音符、你刚弹过的任何内容
+- 主控以及实时部分送入的一切，例如发送
+- 节拍器和显示实时电平表的插件窗口
+
+对于其余部分，播放时所做的更改会稍晚一点才能听到：旋钮的移动、推子的移动、你在样式中编辑的音符，或插件自己的窗口。最多约 25 毫秒。在你持续转动旋钮时，延迟会缩短到约一个缓冲区，停止后四分之一秒又会恢复。
+
+停止或在歌曲中跳转会丢弃提前渲染好的内容。离线导出从不使用提前渲染。
+
+如果你需要在大缓冲区下让编辑在同一瞬间被听到，或者想拿普通的实时路径来测试某些东西，就把它关掉。如果你的工程在当前缓冲区大小下已经运行良好，你不会看出差别。
+
+目前屏幕上还没有标记可以显示提前渲染何时在工作。
+
 ## 没有声音时
 
 - 先看 `状态`。如果没有打开任何设备，请选择一个输出设备。
@@ -58,6 +84,29 @@ source: 3801d5daff
 - 检查[混音台](/wiki/mixer/)中的主控推子，以及工具栏中的 `主控` 旋钮。
 - 在样式模式下，只会播放当前样式。如果它是空的，就什么也听不到。按 `L` 切换到歌曲模式。
 - 在 Linux 上，如果声音断断续续，`状态` 会显示音频线程是否获得了实时优先级。解决办法见[故障排除](/wiki/troubleshooting/)。
+
+## 如果音频设备停止了
+
+音频接口可能在一次工作过程中消失：USB 线被拔出、驱动程序重启，或系统移除了设备。LYNX SHARE 会留意这种情况，不会让你去猜。
+
+会发生什么：
+
+1. LYNX SHARE 会显示一条通知 `The audio device {name} stopped`，其中带有设备的名称。
+2. 如果你正在录音，录音会停止，这一遍录音会被保留。通知里会这样说：`Recording stopped and the take is kept.` 设备消失之前已经写入文件的内容都在这遍录音里。
+3. 与此同时，系统可能会切换到它的默认输出。LYNX SHARE 不会把这当作是你的选择。
+4. 设备重新出现在列表中时，LYNX SHARE 会用它原来的驱动程序、采样率和缓冲区大小重新打开它。它大约每 2 秒尝试一次，约 20 秒后放弃。第二条通知会说 `{name} is back: LYNX SHARE uses it again`。
+
+如果在第一个设备消失期间你自己在 `选项 › 音频设置...` 中选择了另一个设备，这个选择会保持不变。LYNX SHARE 不会自己切换回去。
+
+如果它没有自动重新打开：
+
+- 检查设备是否显示在 `输出设备` 中。重新选择它，然后点击 `播放测试音`。
+- 试试换线缆和另一个 USB 端口，MIDI 设备则在 MIDI 页面点击 `刷新设备列表`。
+- 对于需要重启的驱动程序（例如更新之后），重启驱动程序或电脑后再次选择该设备。
+
+MIDI 设备遵循同样的思路。你稍后插入的键盘会出现在 `输入设备` 列表中，无需重启。
+
+如果 LYNX SHARE 在打开某个设备时结束，例如因为驱动程序卡死，下次启动时会在关于意外结束的消息之后注明这一点：`It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.` 等它的驱动程序正常之后，请在 `选项 › 音频设置...` 中再次选择该设备。更多内容见[故障排除](/wiki/troubleshooting/)。
 
 ## 须知
 
@@ -74,3 +123,5 @@ source: 3801d5daff
 - [录音](/wiki/recording/)
 - [MIDI 控制器](/wiki/midi-controllers/)
 - [故障排除](/wiki/troubleshooting/)
+- [性能提示](/wiki/performance-tips/)
+- [发送到外部设备](/wiki/hardware-outputs/)

@@ -1,0 +1,16 @@
+<p>同步可讓兩台機器維持相同的速度，並停在歌曲中的同一個位置。LYNX SHARE 可以當領導者（傳送時脈），也可以當跟隨者（接收時脈）。兩者都在 MIDI 頁面：<code>選項 › MIDI設定...</code> 或 <code>F10</code>。</p>
+<h2 id="be-the-leader-send-sync">當領導者：傳送同步</h2>
+<ol><li>在 <code>輸出裝置</code> 底下找到你的裝置。如果沒有，請按 <code>重新整理裝置清單</code>。</li><li>勾選 <code>傳送主同步</code>。</li><li>在旁邊的方塊中選擇要傳送什麼：</li></ol>
+<div class="tablewrap"><table><thead><tr><th>選項</th><th>傳送內容</th></tr></thead><tbody><tr><td><code>MIDI時鐘</code></td><td>每四分音符 24 個脈衝，並附帶 Start、Continue、Stop 和 Song Position Pointer。最適合鼓機、音序器和模組化設備</td></tr><tr><td><code>MTC 24 fps</code>、<code>MTC 25 fps</code></td><td>電影或 PAL 速率的 MIDI Time Code</td></tr><tr><td><code>MTC 30 fps（不丟格）</code>、<code>MTC 30 fps（丟格）</code></td><td>每秒 30 格的 MTC</td></tr><tr><td><code>MTC 29.97 fps（不丟格）</code>、<code>MTC 29.97 fps（丟格）</code></td><td>NTSC 速率的 MTC</td></tr></tbody></table></div>
+<p>MTC 會把歌曲的時間以四分之一格送出，位置跳動時再加上一個完整格。適合搭配磁帶式錄音機和影片軟體。凡是依速度運作的設備，請使用 <code>MIDI時鐘</code>。</p>
+<ol><li>按下播放。另一台裝置會跟著 LYNX SHARE 一起開始。</li></ol>
+<p><code>偏移 (ms)</code> 可在 -1000 到 1000 毫秒之間位移同步。正值會較晚送出，負值則較早。設備落後時可使用。每個輸出各有自己的位移。</p>
+<p><code>傳送全部音符關閉</code> 會在 LYNX SHARE 啟動時以及匯出之後，向裝置傳送全部音符關閉訊息。當 <code>走帶時重設外掛</code> 開啟、而你跳到新的位置時，它也會在每個 MIDI 通道上送出全部音符關閉（CC 123），所以不會有音符卡住。</p>
+<h2 id="be-the-follower-external-clock">當跟隨者：外部時脈</h2>
+<p>在 <code>外部同步</code> 底下，於 <code>外部時鐘同步</code> 中選擇一個輸入。該輸入會自動在 <code>輸入裝置</code> 底下開啟。</p>
+<p>LYNX SHARE 接著會跟隨時脈的速度、Start、Continue、Stop 和 Song Position Pointer。它會把速度平均幾拍，所以不會因為每個小小的時間抖動而跳動，並且會忽略低於 0.1 BPM 的變化。如果偏離了節拍，它會以小幅度的速度變化拉回來。落差很大時，則會直接跳到正確的位置。</p>
+<p><code>外部同步偏移（毫秒）</code> 在正值時讓 LYNX SHARE 較晚播放，負值時較早播放。下方那行會顯示狀態：<code>無時鐘</code>、<code>就緒，無時鐘</code>、<code>Receiving clock ... BPM</code>、<code>Running: beat ..., ... BPM</code>，或 <code>時鐘過快！</code>。</p>
+<h2 id="good-to-know">注意事項</h2>
+<ul><li>LYNX SHARE 可以傳送 MTC，但無法跟隨它。若要跟隨外部設備，請使用 MIDI clock。</li><li>由時脈設定的速度不會調整音訊片段的大小。如果需要音訊吻合，請在專案中設定最終速度。</li><li>你可以一邊傳送同步，一邊把音符演奏給硬體合成器。請參閱<a href="/wiki/hardware-synth/">演奏硬體合成器</a>。</li></ul>
+<h2 id="related">相關內容</h2>
+<ul><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/hardware-synth/">演奏硬體合成器</a></li><li><a href="/wiki/audio-setup/">音訊設定</a></li></ul>

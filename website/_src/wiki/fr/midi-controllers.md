@@ -1,5 +1,6 @@
 ---
-source: cbd205f138
+source: 6b8eb94a84
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page MIDI des réglages : périphériques d'entrée, périphériques de sortie avec synchro maître, et synchro externe](/assets/img/wiki/settings-midi.webp)
 
@@ -36,9 +37,9 @@ Le lien est enregistré avec le projet. Pour le retirer, faites de nouveau un cl
 
 | Commande | Touche | Ce qu'elle fait |
 |---|---|---|
-| `Lier à un contrôleur...` | none | Ouvre la fenêtre `Réglages de la télécommande` pour le contrôle, où vous voyez et réglez sa liaison à la main (ci-dessous) |
+| `Lier à un contrôleur...` | aucune | Ouvre la fenêtre `Réglages de la télécommande` pour le contrôle, où vous voyez et réglez sa liaison à la main (ci-dessous) |
 | `Remplacer le lien global...` | aucune | Crée un lien valable dans tous les projets. Il est conservé dans les réglages, pas dans le projet |
-| `Remplacer le lien global... (pour tous les projets : bougez un bouton du contrôleur)` | none | Crée une liaison globale en une étape : bougez ensuite le contrôle matériel. L'élément sans les parenthèses ouvre à la place la fenêtre `Réglages du lien global` |
+| `Remplacer le lien global... (pour tous les projets : bougez un bouton du contrôleur)` | aucune | Crée une liaison globale en une étape : bougez ensuite le contrôle matériel. L'élément sans les parenthèses ouvre à la place la fenêtre `Réglages du lien global` |
 | `Retirer le lien global` | aucune | Le retire |
 | `Multilien vers les contrôleurs` | `Ctrl+J` | Tant qu'il est actif, les commandes que vous bougez sont liées, dans l'ordre, aux commandes du matériel que vous bougez ensuite. Il se trouve dans le menu `Options` |
 | `Reprise (mode takeover)` | aucune | Sur la page MIDI. Un contrôleur ne déplace un paramètre qu'après avoir atteint sa valeur actuelle, de sorte que rien ne saute |
@@ -47,7 +48,7 @@ La page MIDI liste les liens sous `Liens (ce projet, puis globaux)`. Un périph�
 
 Les paramètres d'un plugin tiers sont accessibles par `Automatiser un paramètre du plugin` dans le menu du canal ou le menu de l'emplacement d'effet. Chaque paramètre y a les mêmes entrées de lien. Voir [Automation](/wiki/automation/).
 
-## Réglages de la télécommande
+## Remote control settings
 
 `Lier à un contrôleur...` ouvre cette fenêtre, comme dans FL Studio. `Réglages du lien global` (depuis `Remplacer le lien global...`) a les mêmes champs sauf la liste des liaisons, `Omni`, le contrôleur interne et `Supprimer les conflits`. Un double-clic sur une liaison dans la liste de la page MIDI l'ouvre aussi.
 
@@ -57,7 +58,7 @@ Les paramètres d'un plugin tiers sont accessibles par `Automatiser un paramètr
 | `Détection automatique` | Activé par défaut. Bougez un contrôle de votre appareil et les numéros se remplissent |
 | `Omni` | La liaison suit le canal sélectionné, ou pour un effet dans un emplacement du Mixer, la piste du Mixer sélectionnée |
 | `Mode` | La façon dont agit une liaison de note ou de bouton. `Par défaut` et `Hold` suivent la touche : sa vélocité tant qu'elle est tenue, zéro au relâchement. `Verrouiller` bascule entre les deux extrémités à chaque pression. `Inc` fait monter la valeur d'un pas à chaque pression. `Rester` règle la vélocité et la garde après le relâchement |
-| Internal controller | Lie le contrôle à l'un des contrôleurs internes du projet à la place. Affiché seulement quand le projet en a un. `Enregistrer l'automation` permet d'enregistrer les mouvements de ce contrôleur comme automation |
+| Contrôleur interne | Lie le contrôle à l'un des contrôleurs internes du projet à la place. Affiché seulement quand le projet en a un. `Enregistrer l'automation` permet d'enregistrer les mouvements de ce contrôleur comme automation |
 | `Formule de mappage` | La façon dont l'entrée correspond au contrôle, avec la variable `Entrée`. `Presets` propose la liste de formules de FL. Appuyez sur `Enter` pour appliquer une formule saisie. La courbe à côté montre le résultat |
 | `Lissage` | Lisse les mouvements du contrôle. `Temps` règle la durée : 1 pôle pour les valeurs négatives, 3 pôles pour les valeurs positives |
 | `Supprimer les conflits` | Activé par défaut. Supprime les autres liaisons qui utilisent le même contrôleur quand vous cliquez sur `Accepter`. Il devient rouge tant qu'une telle liaison existe |
@@ -100,10 +101,10 @@ Le MPE en est à un premier stade. Un contrôleur MPE joue chaque note avec son 
 
 ## MIDI Map Mode et Key Map Mode
 
-Dans le [disposition par lancement de clips](/wiki/layouts/), les clips, les scènes et les boutons peuvent être mappés comme dans Ableton Live. Les boutons `MIDI` et `Tonalité` à côté du sélecteur `Les deux`, `Grille`, `Song` activent les modes, tout comme `Ctrl+M` et `Ctrl+K`.
+Dans la [disposition par lancement de clips](/wiki/layouts/), les clips, les scènes et les boutons peuvent être mappés comme dans Ableton Live. Les boutons `MIDI` et `Tonalité` à côté du sélecteur `Les deux`, `Grille`, `Song` activent les modes, tout comme `Ctrl+M` et `Ctrl+K`.
 
 1. Appuyez sur `Ctrl+M` pour le MIDI Map Mode, ou sur `Ctrl+K` pour le Key Map Mode. Chaque élément qui peut être mappé est teinté, en bleu pour le MIDI et en orange pour les touches.
-2. Cliquez sur un élément : un emplacement de clip, une scène, le bouton d'arrêt d'une piste, `Arrêter tous les clips`, lecture, arrêt, enregistrement, `Enregistrement de session`, le métronome, ou un bouton de la table de mixage de session ou de la Device View.
+2. Cliquez sur un élément : un emplacement de clip, une scène, le bouton d'arrêt d'une piste, `Arrêter tous les clips`, lecture, arrêt, enregistrement, `Enregistrement de session`, le métronome, ou un bouton du mixer Session ou de la Device View.
 3. Bougez un contrôle ou appuyez sur une touche de votre appareil MIDI, ou appuyez sur une touche de l'ordinateur en Key Map Mode. L'élément affiche son assignation, par exemple `1/19` (canal et contrôleur).
 4. Les mappages sont listés à la place du Browser : Channel, Note/Control ou Key, Path, Name, Min et Max. Glissez Min ou Max, ou double-cliquez pour saisir une valeur. Faites un clic droit sur une ligne pour `Inverser la plage` et `Delete`.
 5. Appuyez de nouveau sur la même touche pour quitter le mode.
@@ -136,7 +137,7 @@ Dans le [disposition par lancement de clips](/wiki/layouts/), les clips, les sc�
 
 `Synchro sur clock externe` fonctionne dans l'autre sens : LYNX SHARE suit l'horloge MIDI de l'entrée que vous choisissez, avec son tempo, Start, Continue, Stop et Song Position Pointer. `Décalage de la synchro externe (millisecondes)` fait jouer LYNX SHARE plus tard avec une valeur positive et plus tôt avec une valeur négative. `État` indique si une horloge tourne.
 
-## Bon à savoir
+## À savoir
 
 - Choisir une entrée pour `Synchro sur clock externe` active ce périphérique sous `Périphériques d'entrée`.
 - Un tempo déplacé par un contrôleur MIDI lié ne redimensionne pas les clips audio. Saisissez ou réglez plutôt le tempo final.
@@ -154,3 +155,7 @@ Dans le [disposition par lancement de clips](/wiki/layouts/), les clips, les sc�
 - [Channel Rack](/wiki/channel-rack/)
 - [Réglages](/wiki/settings/)
 - [Raccourcis](/wiki/shortcuts/)
+- [MPE : expression par note](/wiki/mpe/)
+- [Synchronisation avec du matériel](/wiki/sync-with-hardware/)
+- [Tactile et manette](/wiki/touch-and-gamepad/)
+- [Jouer un synthé matériel](/wiki/hardware-synth/)

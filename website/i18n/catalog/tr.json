@@ -204,5 +204,20 @@
 "c.gen-vfx-script": "Notaları değiştirebilen, oluşturabilen ve geciktirebilen bir Python betiğiyle çalışan Patcher nota işlemcisi. LYNX SHARE'in yerleşik Python'uyla çalışır.",
 "c.gen-vfx-sequencer": "Basılı tutulan notaları arpej ve step dizilerine çeviren Patcher nota işlemcisi; her biri 64 adımlık altı şeritli 128 programlık bir bank kullanır.",
 "c.gen-voltage-controller": "Notaları, DC-coupled bir ses arayüzü üzerinden modüler donanım için kontrol voltajlarına ve clock darbelerine çevirir. Kendisi duyulur ses çıkarmaz.",
-"c.gen-wave-traveller": "Yüklü bir sample'ı, okuma konumunu çizilmiş bir eğri boyunca hareket ettirerek çalar; volume için ikinci bir eğri vardır. İçe aktarılan FL Studio Wave Traveller kanallarını çalar."
+"c.gen-wave-traveller": "Yüklü bir sample'ı, okuma konumunu çizilmiş bir eğri boyunca hareket ettirerek çalar; volume için ikinci bir eğri vardır. İçe aktarılan FL Studio Wave Traveller kanallarını çalar.",
+"c.gen-sampler": "Temel sample çalıcı: kanal başına bir sample, klavyeden veya Piyano rulosundan çalınır; time stretching, önceden hesaplanmış efektler, loop noktaları ve envelope, filtre ve gain için bir LYNX ekstraları bölümü var.",
+"c.gen-audio-clip": "Bir ses dosyasını tonunu değiştirmeden tamamen çalan bir kanal. Playlist'teki ses klipleri aynı sayfayı kullanır.",
+"c.gen-fruity-drumsynth-live": "Her tuşa bir tane olmak üzere 120 patch'li davul synth'i; her biri iki osilatör, gürültü karışımlı kaydedilmiş bir dalga biçimi, bir retrigger bölümü ve velocity yönlendirmesinden oluşur.",
+"c.gen-autogun": "Ogun motoru üzerinde toplamalı synth; Magic Dust aşaması, spektral tını kontrolleri, unison, filtre, üç bantlı EQ ile chorus, delay ve reverb var.",
+"c.gen-directwave": "Her biri kendi tuş ve velocity aralığı, loop, iki filtre, envelope'lar, LFO'lar ve 16 slotlu modülasyon matrisine sahip bölgelerden kurulu multisample çalıcı; programda ayrıca delay, chorus, reverb ve iki distortion var.",
+"c.gen-tetra": "LYNX'in kendi dört operatörlü FM synth'i: on bir algoritma, operatör dalgaları, loop modlu şekillendirilmiş envelope'lar, bir filtre, bir LFO, bir pitch envelope'u ve bir wave shaper.",
+"c.gen-helix": "LYNX'in kendi wavetable synth'i: iki tablo osilatörü artı üçüncüsü, bir sub, bir sample, granüler ve spektral kaynaklar, iki filtre, envelope'lar, LFO'lar, bir modülasyon matrisi, unison ve bir efekt rafı.",
+"c.gen-braid": "LYNX'in kendi makro synth'i: iki motor, her birinde 25 algoritmalı osilatör, 17 tipli filtre, envelope'lar ve iki LFO; ayrıca modülasyon matrisi, unison ve ses başına drive ile limiter.",
+"c.gen-lynx-model": "Mallet sesleri için LYNX'in kendi fiziksel modelleme enstrümanı: marimba, vibrafon, ksilofon, glockenspiel, boru çanları ve kalimba; sample yerine vurulan bir çubuk modeliyle çalınır.",
+"c.fx-anvil-bus": "Davul bus işlemcisi: üç tipli bir drive aşaması, crunch, damp, bir transient shaper, akortlu bir alçak boom ve sabit bir davul kompresörü; metrelerle.",
+"c.fx-corrode": "Çok kısa bir delay'i sinüs veya band geçiren gürültüyle hareket ettiren bozucu; frekansla artan vızıltı, pürüz ve bulanıklık ekler.",
+"c.fx-soundboard": "Rezonanslı gövde: giriş; kiriş, marimba çubuğu, tel, zar, plaka, boru veya tüp gibi dizilmiş akortlu modlardan oluşan bir bankayı çınlatır.",
+"c.fx-platter": "Plak aşınması efekti: girişin iki bandında iğne izleme hatası ve pinch bozulması, ayrıca yüzey çıtırtısı.",
+"c.fx-timeprism": "Spektral delay ve freezer: her frekansın kendi delay süresi vardır; tilt, spray, shift, feedback ve sesi tutan bir freezer ile.",
+"c.fx-harmonia": "Spektral rezonatör: giriş, seçilen bir frekansın 256'ya kadar partiyelini uyarır; stretch, shift, damping, modülasyon ve unison ile."
 }

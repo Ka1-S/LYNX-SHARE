@@ -11,8 +11,9 @@
 
 namespace lynx::howto
 {
-enum class Window : int { playlist = 0, channelRack, pianoRoll, mixer, browser, clipGrid, deviceView, simple, tracker, automation, settings };
-inline constexpr int windowCount = 11;
+enum class Window : int { playlist = 0, channelRack, pianoRoll, mixer, browser, clipGrid, deviceView, simple, tracker, automation, settings,
+                         channelSettings, audioEditor }; // (round 190xj: the last two)
+inline constexpr int windowCount = 13;
 
 const char* windowId (Window w) noexcept;     // "playlist" (the card's component ID is "howto.<id>")
 const char* title (Window w) noexcept;        // English key: "How to use the Playlist"

@@ -16,6 +16,19 @@
 <pre><code>chmod +x LYNX-*.AppImage
 ./LYNX-*.AppImage</code></pre>
 <p><code>./install.sh</code> installiert LYNX SHARE für deinen Benutzer unter <code>~/.local</code>, mit Menüeintrag. <code>./install.sh --uninstall</code> entfernt es.</p>
+<h3 id="lynx-share-does-not-finish-starting">LYNX SHARE startet nicht vollständig</h3>
+<p>Endet ein Start, bevor das Fenster bereit ist (ein Absturz, ein Hänger oder das System hat das Programm beendet), ist der nächste Start ein <strong>abgesicherter Start</strong>. LYNX SHARE macht das von selbst. Du musst nichts tun, und der Start nach dem abgesicherten Start ist wieder ein normaler.</p>
+<p>Ein abgesicherter Start überspringt, was ein Start aus der letzten Sitzung und von deinen Plugins liest:</p>
+<ul><li>das Startprojekt: Stattdessen öffnet sich ein leeres Standardprojekt. Eine Datei, die du in der Befehlszeile angegeben hast, öffnet sich ohne ihre Plugins von Drittanbietern;</li><li>die Startseite;</li><li>die gespeicherte Position und Größe des Hauptfensters sowie das Panel-Layout. Beide Dateien bleiben erhalten, umbenannt in <code>main-window (before safe start).txt</code> und <code>workspace (before safe start).txt</code> im <a href="/wiki/install/">Einstellungsordner</a>, und werden nicht gelesen;</li><li>die Plugin-Suche beim Start und das Laden von LV2-Plugins im Programm.</li></ul>
+<p>Ein Hinweis namens <code>Sicherer Start</code> sagt das. Deine Projekte und übrigen Einstellungen bleiben unberührt.</p>
+<p>Willst du einen abgesicherten Start mit Absicht, zum Beispiel um herauszufinden, welches Plugin einen Start stoppt, führe aus:</p>
+<pre><code>LYNX.exe --safe-mode</code></pre>
+<p>Die Option ist auf jedem System dieselbe. Siehe <a href="/wiki/command-line/">Befehlszeile</a>.</p>
+<h3 id="the-safe-start-does-not-finish-either">Auch der abgesicherte Start endet nicht</h3>
+<p>Stoppt auch ein abgesicherter Start vorzeitig, ist der nächste ein <strong>sauberer Start</strong>. LYNX SHARE verschiebt die Einstellungsdateien in einen Ordner namens <code>Settings before the clean start &lt;date&gt;</code> im Einstellungsordner und startet wie auf einem neuen Computer. Nichts wird gelöscht. Deine Sprache, die abgeschlossene Einrichtung, der Absturzverlauf, deine Sicherungen und deine Projekte bleiben, wo sie waren.</p>
+<p>Die Meldung sagt, dass die letzten beiden Starts nicht fertig wurden. Um die verursachende Datei zu finden, kopiere Dateien einzeln aus dem neuen Ordner zurück und starte LYNX SHARE nach jeder. Funktioniert ein sauberer Start trotzdem nicht, <a href="#report-a-problem">melde es</a> und hänge die Absturzdateien an.</p>
+<h3 id="a-project-that-keeps-lynx-share-from-opening">Ein Projekt, das LYNX SHARE am Öffnen hindert</h3>
+<p>Stürzt es bei einem einzelnen Projekt ab, nutze <code>Datei › Ohne Plugins von Drittanbietern öffnen...</code>. Jedes Plugin behält seine Einstellungen. Siehe <a href="/wiki/plugins/">Plugins</a>.</p>
 <h2 id="sound">Ton</h2>
 <h3 id="no-sound-or-the-wrong-audio-device">Kein Ton, oder das falsche Audiogerät</h3>
 <ol><li>Öffne <code>Optionen › Audioeinstellungen...</code>.</li><li>Wähle einen Treiber.</li><li>Wähle ein Ausgabegerät.</li></ol>
@@ -58,4 +71,4 @@
 <h2 id="good-to-know">Gut zu wissen</h2>
 <ul><li>Nach einem Absturz liegen Sicherungskopien deines Projekts im Autosave-Ordner von LYNX SHARE.</li><li>War ein Plugin am Absturz beteiligt, bietet die Frage an, dieses Plugin ab jetzt in einem separaten Prozess auszuführen.</li><li>Der Einstellungsordner ist <code>%APPDATA%\LYNX</code> unter Windows, <code>~/Library/Application Support/LYNX</code> unter macOS und <code>~/.config/LYNX</code> unter Linux.</li></ul>
 <h2 id="related">Verwandt</h2>
-<ul><li><a href="/wiki/audio-setup/">Audio einrichten</a></li><li><a href="/wiki/plugins/">Plugins von Drittanbietern</a></li><li><a href="/wiki/install/">Installation</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Absturzschutz</a></li></ul>
+<ul><li><a href="/wiki/audio-setup/">Audio einrichten</a></li><li><a href="/wiki/plugins/">Plugins von Drittanbietern</a></li><li><a href="/wiki/install/">Installation</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Absturzschutz</a></li><li><a href="/wiki/performance-tips/">Performance-Tipps</a></li><li><a href="/wiki/support/">Das Projekt unterstützen</a></li></ul>

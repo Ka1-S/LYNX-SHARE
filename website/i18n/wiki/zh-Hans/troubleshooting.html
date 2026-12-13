@@ -16,6 +16,19 @@
 <pre><code>chmod +x LYNX-*.AppImage
 ./LYNX-*.AppImage</code></pre>
 <p><code>./install.sh</code> 会为你的用户把 LYNX SHARE 安装到 <code>~/.local</code> 下，并带有菜单项。<code>./install.sh --uninstall</code> 则将其移除。</p>
+<h3 id="lynx-share-does-not-finish-starting">LYNX SHARE 没能完成启动</h3>
+<p>如果某次启动在窗口准备好之前就结束了（崩溃、卡住，或被系统终止），下一次启动就是<strong>安全启动</strong>。这是 LYNX SHARE 自己完成的，你什么都不用做，安全启动之后的那一次是正常启动。</p>
+<p>安全启动会跳过启动时从上次会话和你的插件中读取的内容：</p>
+<ul><li>启动工程：改为打开一个空的默认工程。你在命令行中给出的文件会在不带第三方插件的情况下打开；</li><li>起始页；</li><li>主窗口保存的位置和大小，以及面板布局。这两个文件会保留下来，在<a href="/wiki/install/">设置文件夹</a>中被重命名为 <code>main-window (before safe start).txt</code> 和 <code>workspace (before safe start).txt</code>，并且不会被读取；</li><li>启动时的插件扫描，以及在程序内部加载 LV2 插件。</li></ul>
+<p>名为 <code>安全启动</code> 的通知会告诉你这一点。你的工程和其他设置不会被改动。</p>
+<p>如果你想有意进行安全启动，例如查明是哪个插件让启动中止，请运行：</p>
+<pre><code>LYNX.exe --safe-mode</code></pre>
+<p>这个选项在每个系统上都一样。见<a href="/wiki/command-line/">命令行</a>。</p>
+<h3 id="the-safe-start-does-not-finish-either">安全启动也没能完成</h3>
+<p>如果安全启动也提前中止，下一次就是<strong>干净启动</strong>。LYNX SHARE 会把设置文件移到设置文件夹内一个名为 <code>Settings before the clean start &lt;date&gt;</code> 的文件夹中，然后像在新电脑上那样启动。不会删除任何东西。你的语言、已完成的设置、崩溃记录、备份和工程都留在原处。</p>
+<p>提示信息会说明最近两次启动没有完成。要找出导致问题的文件，请一次一个地把文件从新文件夹复制回来，每复制一个就启动一次 LYNX SHARE。如果干净启动仍然不行，请<a href="#report-a-problem">报告问题</a>并附上崩溃文件。</p>
+<h3 id="a-project-that-keeps-lynx-share-from-opening">让 LYNX SHARE 打不开的工程</h3>
+<p>如果是某一个工程导致崩溃，请使用 <code>文件 › 不加载第三方插件打开...</code>。每个插件都会保留它的设置。见<a href="/wiki/plugins/">插件</a>。</p>
 <h2 id="sound">声音</h2>
 <h3 id="no-sound-or-the-wrong-audio-device">没有声音，或音频设备不对</h3>
 <ol><li>打开 <code>选项 › 音频设置...</code>。</li><li>选择一个驱动。</li><li>选择一个输出设备。</li></ol>
@@ -58,4 +71,4 @@
 <h2 id="good-to-know">须知</h2>
 <ul><li>崩溃之后，你的工程备份副本在 LYNX SHARE 的自动保存文件夹中。</li><li>如果崩溃与某个插件有关，询问中会提议今后让该插件在独立进程中运行。</li><li>设置文件夹在 Windows 上是 <code>%APPDATA%\LYNX</code>，在 macOS 上是 <code>~/Library/Application Support/LYNX</code>，在 Linux 上是 <code>~/.config/LYNX</code>。</li></ul>
 <h2 id="related">相关</h2>
-<ul><li><a href="/wiki/audio-setup/">音频设置</a></li><li><a href="/wiki/plugins/">第三方插件</a></li><li><a href="/wiki/install/">安装</a></li><li><a href="/faq/">常见问题</a></li><li><a href="/why/#crash">崩溃保护</a></li></ul>
+<ul><li><a href="/wiki/audio-setup/">音频设置</a></li><li><a href="/wiki/plugins/">第三方插件</a></li><li><a href="/wiki/install/">安装</a></li><li><a href="/faq/">常见问题</a></li><li><a href="/why/#crash">崩溃保护</a></li><li><a href="/wiki/performance-tips/">性能提示</a></li><li><a href="/wiki/support/">支持本项目</a></li></ul>

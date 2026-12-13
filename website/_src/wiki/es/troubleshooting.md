@@ -1,5 +1,6 @@
 ---
-source: e5206a071d
+source: 1bbce1aa88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Cada título de abajo es un problema. Si el tuyo no está, infórmalo como se describe al final.
 
@@ -45,6 +46,37 @@ chmod +x LYNX-*.AppImage
 
 `./install.sh` instala LYNX SHARE para tu usuario en `~/.local` con una entrada de menú. `./install.sh --uninstall` lo quita.
 
+### LYNX SHARE no termina de arrancar
+
+Si un arranque termina antes de que la ventana esté lista (un fallo, un cuelgue, o el sistema cerró el programa), el siguiente arranque es un **arranque seguro**. LYNX SHARE lo hace por sí mismo. No tienes que hacer nada, y el arranque posterior al arranque seguro es normal.
+
+Un arranque seguro se salta lo que un arranque lee de la última sesión y de tus plugins:
+
+- el proyecto de inicio: se abre en su lugar un proyecto predeterminado vacío. Un archivo que diste en la línea de comandos se abre sin sus plugins de terceros;
+- la página de inicio;
+- la posición y el tamaño guardados de la ventana principal, y la disposición de los paneles. Ambos archivos se conservan, renombrados a `main-window (before safe start).txt` y `workspace (before safe start).txt` en la [carpeta de configuración](/wiki/install/), y no se leen;
+- el escaneo de plugins al iniciar, y la carga de plugins LV2 dentro del programa.
+
+Un aviso llamado `Inicio seguro` lo indica. Tus proyectos y demás ajustes no se tocan.
+
+Si quieres un arranque seguro a propósito, por ejemplo para averiguar qué plugin impide un arranque, ejecuta:
+
+```
+LYNX.exe --safe-mode
+```
+
+La opción es la misma en todos los sistemas. Consulta [Línea de comandos](/wiki/command-line/).
+
+### El arranque seguro tampoco termina
+
+Si un arranque seguro también se detiene antes de tiempo, el siguiente es un **arranque limpio**. LYNX SHARE mueve los archivos de configuración a una carpeta llamada `Settings before the clean start <date>` dentro de la carpeta de configuración, y arranca como en un ordenador nuevo. No se borra nada. Tu idioma, la configuración inicial terminada, el historial de fallos, tus copias de seguridad y tus proyectos se quedan donde estaban.
+
+El mensaje dice que los dos últimos arranques no terminaron. Para encontrar el archivo que lo causó, copia archivos de vuelta desde la carpeta nueva de uno en uno e inicia LYNX SHARE tras cada uno. Si un arranque limpio sigue sin funcionar, [infórmalo](#report-a-problem) y adjunta los archivos del fallo.
+
+### Un proyecto que impide abrir LYNX SHARE
+
+Si es un proyecto concreto el que falla, usa `Archivo › Abrir sin plugins de terceros...`. Cada plugin conserva sus ajustes. Consulta [Plugins](/wiki/plugins/).
+
 ## Sonido
 
 ### No hay sonido, o el dispositivo de audio es el equivocado
@@ -83,7 +115,7 @@ La indicación nombra la causa del último corte:
 | El procesamiento llegó cerca del límite del búfer | La carga estuvo cerca del 100 % alrededor del corte | Sube el tamaño del búfer o congela los canales más pesados |
 | Latencia del driver o del sistema | El driver o el sistema llegó tarde mientras la carga se mantuvo baja. Ningún plugin lo causó | Sube el tamaño del búfer, prueba otro driver (en Windows, el driver ASIO de la interfaz) y, en Linux, comprueba la prioridad en tiempo real (arriba) |
 
-Cada corte también se escribe en `audio-glitches.log` en la carpeta de ajustes, con el dispositivo, el búfer y los canales más pesados.
+Cada corte también se escribe en `audio-glitches.log` en la carpeta de configuración, con el dispositivo, el búfer y los canales más pesados.
 
 ## Plugins
 
@@ -119,7 +151,7 @@ Un efecto se sustituye por un efecto de LYNX SHARE con la misma función, y sus 
 
 Las pistas de vídeo y `Export with video` necesitan FFmpeg. LYNX SHARE indica cómo instalarlo.
 
-## Informaciónrmes de fallos
+## Informes de fallos
 
 ![La pregunta del informe de fallos que aparece en el siguiente arranque, con Enviar, Mostrar lo que se enviará y No enviar](/assets/img/wiki/crash-report.webp)
 
@@ -139,7 +171,7 @@ Un informe contiene la versión de LYNX SHARE, el sistema operativo, la CPU, las
 
 No contiene audio, proyectos, samples, el nombre de tu ordenador ni tu nombre de usuario. El servidor no guarda ninguna dirección IP. Los ids enviados se listan en `crash-reports\sent.log` en la carpeta de configuración. Para que se borre un informe, abre una incidencia con su id. El texto completo está en la [política de privacidad](https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md).
 
-## Informaciónrmar de un problema
+## Informar de un problema
 
 ![La ventana Informar de un problema: un cuadro de descripción, una dirección de correo opcional y el botón Enviar](/assets/img/wiki/report-problem.webp)
 
@@ -164,3 +196,5 @@ También puedes abrir una incidencia en [github.com/Ka1-S/LYNX-SHARE/issues](htt
 - [Instalar](/wiki/install/)
 - [Preguntas frecuentes](/faq/)
 - [Protección contra fallos](/why/#crash)
+- [Consejos de rendimiento](/wiki/performance-tips/)
+- [Apoya el proyecto](/wiki/support/)

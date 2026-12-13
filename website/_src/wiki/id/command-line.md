@@ -1,5 +1,6 @@
 ---
-source: 4ad450a61a
+source: 3fa28e09e2
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 LYNX SHARE juga bisa berjalan tanpa membuka jendelanya. Satu opsi merender proyek menjadi audio, opsi lain mengonversinya ke proyek FL Studio atau set Ableton Live, dan beberapa lagi ada untuk pengujian. Pemeriksaan milik proyek ini sendiri memakai opsi yang sama.
 
@@ -30,7 +31,8 @@ Membuka proyek `.lynx` tanpa memuat plugin pihak ketiganya, seperti yang dilakuk
 
 | Opsi | Fungsinya |
 |---|---|
-| `--export <project> <out>` | Merender seluruh song beserta tail-nya, seperti jendela Ekspor. Ekstensi `<out>` menentukan format: `.wav` (24-bit), `.flac`, `.ogg`, `.mp3` (320 kbps), `.aif` / `.aiff` (24-bit), atau `.m4a` (192 kbps, tidak di Linux) |
+| `--safe-mode` | Memulai sebagai safe start: proyek kosong, tanpa halaman awal, tanpa posisi jendela atau tata letak panel tersimpan, dan tanpa pemindaian plugin. Lihat [Pemecahan masalah](/wiki/troubleshooting/) |
+| `--export <project> <out>` | Merender seluruh lagu beserta tail-nya, seperti jendela Export. Ekstensi `<out>` menentukan format: `.wav` (24-bit), `.flac`, `.ogg`, `.mp3` (320 kbps), `.aif` / `.aiff` (24-bit), atau `.m4a` (192 kbps, tidak di Linux) |
 | `--export ... --pattern` | Hanya merender pattern saat ini |
 | `--export ... --insert N` | Hanya merender output insert Mixer N |
 | `--export ... --rate N` | Merender dengan sample rate lain, dalam Hz |
@@ -78,7 +80,7 @@ Opsi ini ada untuk memeriksa LYNX SHARE itu sendiri. Berguna dalam laporan bug.
 | `--scantest <folder> <report.txt>` | Memindai folder untuk mencari plugin, di proses terpisah |
 | `--fldb <report.txt> [project.flp]` | Melaporkan instalasi FL Studio yang ditemukan di sini, database plugin-nya, dan kecocokan plugin sebuah proyek |
 | `--devicetest <type> <device> <report.txt>` | Membuka driver audio selama satu detik keheningan dan melaporkannya |
-| `--uiperf <project> <report.txt>` | Mengukur waktu penggambaran Mixer, Playlist, dan Channel Rack |
+| `--uiperf <project> <report.txt>` | Mengukur waktu penggambaran Mixer, Playlist, dan Channel rack |
 
 Contoh:
 
@@ -94,7 +96,7 @@ LYNX --devicetest PipeWire "System default" out.txt
 - Program membaca standard input. Dalam loop shell, tambahkan `< /dev/null` pada setiap pemanggilan.
 - `--snapshot` menggambar pada 1280x720 kecuali variabel lingkungan `LYNX_SNAPSHOT_SIZE` menyatakan lain, misalnya `1920x1080`.
 - `--lang` menerima id bahasa yang tercantum di `Opsi › Pengaturan umum...`, seperti `en`, `pt-BR`, `de`, `es`, `fr`, atau `ja`. Id yang tidak dikenal diabaikan.
-- `--export` memakai jalur render yang sama dengan jendela Ekspor, tetapi tanpa opsi lain dari jendela itu. Untuk dither, bit depth, atau normalisasi, pakai jendelanya.
+- `--export` memakai jalur render yang sama dengan jendela Export, tetapi tanpa opsi lain dari jendela itu. Untuk dither, bit depth, atau normalisasi, pakai jendelanya.
 - Source punya jauh lebih banyak opsi pengujian. Itu internal dan bisa berubah antarversi.
 
 ## Terkait
@@ -103,3 +105,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [Format file](/wiki/file-formats/)
 - [Build dari source](/wiki/build-from-source/)
 - [Pemecahan masalah](/wiki/troubleshooting/)
+- [Remote API](/wiki/remote-api/)

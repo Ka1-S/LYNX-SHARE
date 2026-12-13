@@ -1,5 +1,6 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Dolna część Menedżera pluginów z uwagą, że każdy plik pluginu jest badany w osobnym procesie](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -24,7 +25,7 @@ Przy pierwszym starcie LYNX SHARE skanuje foldery pluginów w tle, gdy karta pow
 
 VST2 nie jest hostowany w macOS. W Linuksie pluginy z Windows działają przez [yabridge](https://github.com/robbert-vdh/yabridge) i Wine, które instalujesz sam: dodaj folder, do którego synchronizuje yabridge, jako folder pluginów.
 
-Skrypty JSFX, format efektów i instrumentów REAPER-a, działają w każdym systemie: LYNX SHARE ma w zestawie 31 darmowych skryptów (od chokehold, licencja MIT), w Browserze w `Baza pluginów › Efekty › JSFX` i `Baza pluginów › Generatory › JSFX` oraz w wyborze pluginów. Znajduje też skrypty w `Documents/LYNX/JSFX` i w folderze Effects REAPER-a, a `Ustawienia › Pliki › Foldery JSFX` dodaje kolejne foldery. LYNX SHARE pokazuje suwaki skryptu we własnym panelu; skrypt, który rysuje własny ekran, pokazuje tylko swoje suwaki.
+Skrypty JSFX, format efektów i instrumentów REAPER-a, działają w każdym systemie: LYNX SHARE ma w zestawie 31 darmowych skryptów (od chokehold, licencja MIT), w Browserze w `Baza pluginów › Efekty › JSFX` i `Baza pluginów › Generatory › JSFX` oraz w wyborze pluginów. Znajduje też skrypty w `Documents/LYNX/JSFX` i w folderze Effects REAPER-a, a `Ustawienia › Pliki › Foldery JSFX` dodaje kolejne foldery. LYNX SHARE pokazuje suwaki skryptu we własnym panelu. Sekcja `@gfx`, czyli część skryptu, która rysuje własną grafikę (mierniki, krzywe, klawiatury), nie jest rysowana: taki skrypt nadal gra, ale ustawiasz go tylko przez jego suwaki.
 
 ## Menedżer pluginów
 

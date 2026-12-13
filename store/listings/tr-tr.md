@@ -36,6 +36,7 @@ tracker notaları düzenler.
 • Ses düzenleme: Melodyne gibi ARA 2 plugin'leri ses kliplerinde yerinde çalışır, polifonik bir nota editörü akorların içindeki tek tek notaları taşır ve yeniden akort eder, ses de MIDI'ye dönüştürülür.
 • Düşük gecikme: ASIO (her cihaz için LYNX SHARE'in kendi ASIO sürücüsü dahil), paylaşımlı ve özel modda WASAPI.
 • Ses ve MIDI kaydedin (MPE dahil), ses düzenleyin, her şeyi otomatikleştirin; WAV, FLAC, MP3, OGG, AIFF, M4A veya stem olarak dışa aktarın.
+• Örnekler ve ön ayarlar: WAV (cue noktalarıyla), AIFF, FLAC, OGG, MP3, M4A ve SFZ; eklenti ön ayarları .fst, .fxp, .fxb, .vstpreset ve .lynxpreset biçimlerinde.
 • Çevrimdışı çalışır: hesap yok ve siz izin verene kadar hiçbir şey çevrimiçi olmaz.
 • Türkçe, İngilizce, Portekizce, İspanyolca, Fransızca, Almanca, İtalyanca, Felemenkçe, Lehçe, Rusça, Japonca, Korece ve Çince dahil 15 dilde arayüz.
 

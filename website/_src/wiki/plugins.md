@@ -26,7 +26,7 @@ On first start, LYNX SHARE scans the plugin folders in the background while the 
 
 VST2 is not hosted on macOS. On Linux, Windows plugins work through [yabridge](https://github.com/robbert-vdh/yabridge) and Wine, which you install yourself: add the folder yabridge syncs to as a plugin folder.
 
-JSFX scripts, REAPER's effect and instrument format, run on every system: 31 free scripts (chokehold's, MIT license) come with LYNX SHARE, in the Browser under `Plugin database › Effects › JSFX` and `Plugin database › Generators › JSFX` and in the plugin picker. Scripts in `Documents/LYNX/JSFX` and in REAPER's Effects folder are found too, and `Settings › Files › JSFX folders` adds more folders. LYNX SHARE shows a script's sliders in its own panel; a script that draws its own display shows its sliders only.
+JSFX scripts, REAPER's effect and instrument format, run on every system: 31 free scripts (chokehold's, MIT license) come with LYNX SHARE, in the Browser under `Plugin database › Effects › JSFX` and `Plugin database › Generators › JSFX` and in the plugin picker. Scripts in `Documents/LYNX/JSFX` and in REAPER's Effects folder are found too, and `Settings › Files › JSFX folders` adds more folders. LYNX SHARE shows a script's sliders in its own panel. The `@gfx` section, the part of a script that draws its own graphics (meters, curves, keyboards), is not drawn: such a script still plays, but you set it through its sliders only.
 
 ## The Plugin manager
 

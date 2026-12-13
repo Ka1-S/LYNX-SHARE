@@ -58,6 +58,49 @@ The `Samples` tab lists every sample that was not found, with its saved path and
 
 The `Found automatically` tab lists files LYNX SHARE found in another folder by itself. Save the project to keep the new places.
 
+## When samples are missing
+
+A project points to its samples by their path. When you move a project to another drive or computer, those paths may no longer be right. LYNX SHARE tries to repair this by itself and tells you what is left.
+
+### Where it looks
+
+When a `.lynx` project opens, each sample that is not at its saved path is looked for by its file name, in this order, starting from the project's own folder:
+
+1. the project folder itself,
+2. `samples`, then `Samples`,
+3. `Audio`,
+4. `Audio/Recorded`.
+
+A sample saved with a path relative to the project is taken from the project folder. The first match wins.
+
+If something is still missing, the `Missing files` window opens. It then searches, without asking, in:
+
+- the project's folder, and the folder of an imported `.flp`,
+- the folders you searched before, if `Remember the folders I search` was ticked,
+- the folders of `Options › File settings (search folders)...` (`Search folders for missing samples` and `Browser folders`), each with its sub-folders.
+
+Files it finds this way appear in the `Found automatically` tab. Nothing is changed in the project until you click `Apply`, or until the files are found at open time, in which case you only need to save.
+
+The search is by file name. If two different files have the same name, check that the right one was found.
+
+### What to do with the rest
+
+- `Search folder...` looks through one folder and its sub-folders for everything that is missing. `Stop` ends the search.
+- `Locate...` asks where one sample is. Other missing samples in the same folder are picked up too.
+- `Skip` leaves a sample out. Its channel stays silent.
+- `Apply` uses what was found, `Close without changes` leaves things as they were. `Help › Missing files...` opens the window again later.
+
+### Keep a project together
+
+Once the samples are found, `File › Collect all and save` copies every file that lies outside the project's folder into `Samples/Imported` inside it, points the project to the copies and saves. Files that are already in the project's folder stay where they are, and files that are not on this computer are listed as left out. If the project was never saved, LYNX SHARE first asks where to save it. `File › Always collect and save` does the same on every save.
+
+Do this before you move a project: the folder then holds everything it needs.
+
+### Related
+
+- [Settings](/wiki/settings/)
+- [Save, versions and backups](/learn/save-backups/)
+
 ## Missing plugins
 
 LYNX SHARE looks for each third-party plugin by its identifier, then by its file, then by its name. A project saved with the VST2 opens with the VST3 of the same product and the other way round, but then with default settings.

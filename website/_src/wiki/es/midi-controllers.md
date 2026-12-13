@@ -1,5 +1,6 @@
 ---
-source: cbd205f138
+source: 6b8eb94a84
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La página MIDI de la configuración: dispositivos de entrada, dispositivos de salida con sincronización maestra y sincronización externa](/assets/img/wiki/settings-midi.webp)
 
@@ -154,3 +155,7 @@ En el [diseño Clip-launch](/wiki/layouts/), los clips, las escenas y los botone
 - [Channel Rack](/wiki/channel-rack/)
 - [Configuración](/wiki/settings/)
 - [Atajos](/wiki/shortcuts/)
+- [MPE: expresión por nota](/wiki/mpe/)
+- [Sincronizar con hardware](/wiki/sync-with-hardware/)
+- [Táctil y gamepad](/wiki/touch-and-gamepad/)
+- [Tocar un sintetizador de hardware](/wiki/hardware-synth/)

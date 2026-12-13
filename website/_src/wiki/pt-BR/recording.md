@@ -1,7 +1,8 @@
 ---
-source: 07de9be03b
+source: ceb759800e
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-![A janela Gravação pergunta o que gravar: áudio, notas e automação, tudo, ou áudio no editor de áudio](/assets/img/wiki/record-dialog.webp)
+![A janela Recording pergunta o que gravar: áudio, notas e automação, tudo, ou áudio no editor de áudio](/assets/img/wiki/record-dialog.webp)
 
 O botão de gravar no transporte, ou a tecla `R`, liga a gravação. Na primeira vez, uma janela pergunta o que você quer gravar. O áudio vai para a [Playlist](/wiki/playlist/) como clipes de áudio. As notas vão para o pattern atual. Os controles que você mexer viram automação.
 
@@ -30,7 +31,7 @@ Quando você escolhe uma entrada para um insert que grava mais do que essa entra
 | `No editor/gravador de áudio Edison` | Põe o Edison no insert, configurado para gravar quando a reprodução começa, e inicia a reprodução. Veja [Mixer](/wiki/mixer/) |
 | `Na playlist como clipe de áudio` | Troca para o modo Song, arma o insert, pede a entrada dele se não tiver nenhuma, e inicia a gravação e a reprodução. Inserts que já estão armados gravam como estão |
 
-## O que a janela Gravação oferece
+## O que a janela Recording oferece
 
 | Escolha | O que faz |
 |---|---|
@@ -59,8 +60,8 @@ As notas vêm de um teclado MIDI, do teclado do computador (`Ctrl+T`) ou do tecl
 
 - `Mesclar notas gravadas` (`Ctrl+B`) decide entre overdub e substituição. Ligado, as notas novas se juntam às notas do pattern. Desligado, as notas antigas de um canal gravado são apagadas.
 - `Quantizar as notas gravadas no snap global` está nas opções de gravação.
-- `Edição por passos` (`Ctrl+E`) funciona com a música parada: cada nota que você toca entra no pattern, um passo da grade depois do outro.
-- `Capturar MIDI` (`Ctrl+Shift+Alt+R`) põe no pattern as notas que você acabou de tocar, mesmo com a gravação desligada.
+- `Edição por passos` (`Ctrl+E`) funciona com a música parada: cada nota que você toca entra no pattern, um passo da grade depois do outro. Veja [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Capturar MIDI` (`Ctrl+Shift+Alt+R`) põe no pattern as notas que você acabou de tocar, mesmo com a gravação desligada. Veja [Capturar o que você acabou de tocar](#capture-what-you-just-played).
 - O pedal de sustain (CC 64) e o pedal de sostenuto (CC 66) seguram as notas que você toca, e uma nota gravada dura até o pedal subir. Um canal Layer repassa o pedal para os canais dele. Com `O pedal controla o fim das notas` desligado em `Opções › Configurações de MIDI...`, o pedal vai para os plugins como um controlador.
 - No modo Song, as notas gravadas em um clipe de pattern mais longo que o pattern ficam onde você as tocou, e o pattern cresce. O take não é dobrado de volta sobre os primeiros compassos do pattern. Com `Clipes de pattern esticados repetem o pattern (LYNX)` ligado, só as notas tocadas sobre compassos que já tinham notas entram no loop.
 
@@ -101,6 +102,152 @@ Com `Gravação em loop` ligado, a gravação repete a região de loop no modo S
 
 Cada passagem de uma gravação de áudio em loop cai na próxima faixa livre da Playlist, e as faixas formam um grupo. `Mesclar notas gravadas` decide o que toca depois que você para: desligado silencia todas as passagens, ligado toca todas. Clique com o botão direito em uma faixa do grupo e escolha `Fazer comp destas tomadas` para montar um único take com as passagens. `Após gravar em loop, só a última passagem toca`, nas opções de gravação, volta a uma só faixa.
 
+## Clique e contagem
+
+### O metrônomo
+
+O botão do metrônomo na barra de ferramentas (ou `Ctrl+M`) dá um clique em cada tempo enquanto a música toca. O primeiro tempo de cada compasso soa dois semitons mais agudo.
+
+Clique com o botão direito no botão para escolher o som: `Chimbal`, `Tique`, `Bipe`, `Cowbell` ou `Pulso`. Se o FL Studio estiver instalado, seus próprios samples de clique são usados; caso contrário, o LYNX SHARE toca sons de mesma duração e nível. O volume fica em `Opções › Volume do metrônomo`. O clique nunca faz parte de uma exportação ou de um bounce.
+
+Para mandar o clique só para os fones, ou por outro insert, abra `Opções › Configurações de áudio...` e defina `Faixa do metrônomo` na seção Mixer. `---` é o Master.
+
+No layout de lançamento de clipes, o mesmo menu também tem `Ativar só durante a gravação`.
+
+Ainda não há acento por tempo nem subdivisões.
+
+### A contagem
+
+Uma contagem dá a você compassos de clique antes de a gravação começar, para sentir o andamento.
+
+1. Clique no botão de contagem, ou clique nele com o botão direito, e escolha `1 compasso`, `2 compassos` ou `4 compassos` (ou `Desligado`). `Ctrl+P` alterna entre desligado e a última duração que você escolheu.
+2. Aperte Record e depois Play.
+3. O clique toca durante a contagem mesmo com o metrônomo desligado, e a gravação começa exatamente no próximo compasso. Uma contagem de 1 compasso a 120 BPM em 4/4 são quatro cliques e 2 segundos.
+
+A duração da contagem é exata até a amostra, e o take é posicionado com exatidão, então o áudio gravado fica na grade.
+
+### O ajuste da contagem: tocar um pouco adiantado
+
+Muitas vezes você começa um instante cedo demais. Com o ajuste ligado, uma nota tocada logo antes do tempo um é movida para o tempo um, em vez de cair antes do início da música. As notas tocadas durante a contagem não são descartadas.
+
+Clique com o botão direito no botão de gravar e abra `Notas tocadas logo antes do início vão para ele`:
+
+| Opção | Uma nota até esta distância antes do início é movida para ele |
+|---|---|
+| `Desligado (manter o tempo real)` | nada é movido |
+| `Fusa (1/32)` | uma nota de 1/32 |
+| `Semicolcheia (1/16)` | uma nota de 1/16 (padrão) |
+| `Colcheia (1/8)` | uma nota de 1/8 |
+| `Semínima (1/4)` | uma semínima |
+
+As notas mais cedo que isso mantêm o lugar real. No modo Song, uma nota tocada antes do início da música é descartada. No modo Pattern, uma nota mais cedo assume o lugar dela no loop do pattern, como se o pattern já tivesse tocado antes. Uma nota que você segura além do início termina no fim do loop. O ajuste vale só para notas, não para áudio.
+
+## Ouvir a si mesmo ao gravar
+
+Monitorar é ouvir a entrada (seu microfone ou guitarra) pelas caixas ou pelos fones enquanto você toca. Use fones, senão o microfone vai captar as caixas.
+
+### Escolha quando ouvir
+
+Cada insert do mixer tem uma configuração de monitor. Clique com o botão direito na caixa de entrada do insert no [Mixer](/wiki/mixer/) e veja em `Monitorar entrada externa`:
+
+| Modo | Você ouve a entrada |
+|---|---|
+| `Desligado` | nunca |
+| `Quando armado` | enquanto o insert está armado. É o padrão para inserts novos |
+| `Auto (quando armado, não durante a reprodução)` | quando o insert está armado e você está gravando ou parado, mas não enquanto a música toca sem gravar |
+| `Ligado` | sempre |
+
+O comando `Monitoramento da entrada liga/desliga (trilha do mixer selecionada)` alterna o insert selecionado entre `Ligado` e o modo anterior dele. Não tem tecla por padrão; atribua uma em [Atalhos](/wiki/shortcuts/) ou execute-o pela paleta de comandos. Uma dica informa o novo modo. Projetos salvos antes de `Quando armado` virar o padrão mantêm a configuração `Automático`.
+
+Se o Master tem uma entrada e um insert com os mesmos canais também tem, você ouviria a entrada duas vezes. O LYNX SHARE avisa quando você configura isso.
+
+### Mantenha o atraso pequeno
+
+O que você ouve é a entrada depois de passar pelos efeitos do insert. Efeitos que precisam de tempo para funcionar (alguns compressores, EQs de fase linear, plugins com look-ahead) acrescentam atraso. Cantar com esse atraso é difícil.
+
+Ligue `Baixa latência durante a gravação (ignora efeitos que adicionam latência nos inserts armados ou monitorados)`. Ele fica no menu do botão direito do botão de gravar e no menu do insert do Mixer, em `Gravação em disco`. Vem desligado por padrão. Enquanto está ligado:
+
+- Um insert armado, ou com o monitoramento em `Ligado`, pula os efeitos que acrescentam latência, então você ouve a sua entrada com quase nenhum atraso.
+- Um efeito pulado mostra uma luz âmbar. Passe o mouse por cima e a dica diz quantos milissegundos ele acrescenta.
+- Os efeitos voltam quando você desarma o insert.
+
+Isso muda o que você ouve, não o que é gravado. Se o take é captado depois dos efeitos (por exemplo `Pós-efeitos`), o take ainda os tem.
+
+Reduza também o tamanho do buffer em `Opções › Configurações de áudio...` até onde o seu computador aguentar; veja [Configuração de áudio](/wiki/audio-setup/). A chave de baixa latência do LYNX SHARE é uma chave global, não uma marca por faixa como no FL Studio.
+
+## Punch e gravação em loop
+
+### Punch in e out: corrigir uma frase
+
+O punch permite substituir uma parte de um take sem mexer no resto. Toque a música inteira, e só o áudio dentro de uma região é mantido.
+
+1. Defina a região de loop na [Playlist](/wiki/playlist/) sobre a parte a refazer.
+2. No menu do botão direito do botão de gravar, ligue `Áudio: punch in/out na região de loop (toca através dela, guarda só a região)`. O botão de punch da barra de ferramentas faz o mesmo.
+3. Opcional: defina `Áudio: pre-roll (toca antes do punch-in ou da posição de início)` e `Áudio: post-roll (toca depois do punch-out e para)` como Off, 1, 2 ou 4 compassos. O pre-roll deixa você ouvir a música antes de entrar.
+4. Arme um insert e aperte Record e Play.
+
+A música toca até a região. O clipe de áudio que você obtém é exatamente a região, nem uma amostra a mais, e a gravação para sozinha depois do post-roll.
+
+Os pontos de punch são as pontas da região de loop; ainda não há marcadores de punch separados.
+
+Punch e gravação em loop funcionam juntos: faça o punch da região de loop e ligue `Gravação em loop` para ter várias tentativas em uma frase; veja [Gravação em loop e takes](#loop-recording-and-takes). A chave `Contagem` também vale; veja [Clique e contagem](#click-and-count-in).
+
+## Capturar o que você acabou de tocar
+
+Você improvisa no teclado, toca algo ótimo e percebe que a gravação estava desligada. O `Capturar MIDI` traz isso de volta. O LYNX SHARE guarda as notas que você toca, então elas não se perdem.
+
+Execute-o pela entrada `Capturar MIDI: as notas recém-tocadas sem gravar vão para o pattern` do menu do botão direito do botão de gravar, ou aperte `Ctrl+Shift+Alt+R`. Funciona com um teclado MIDI, com o teclado do computador e com o teclado na tela.
+
+### Para onde vão as notas
+
+| Layout | As notas vão para |
+|---|---|
+| Modo Pattern e Song | o pattern atual, onde você as tocou |
+| [Layout de lançamento de clipes](/wiki/layouts/) com a grade de clipes à mostra | a faixa armada (ou a faixa selecionada da grade, se nenhuma estiver armada). Se essa faixa toca um clipe, as notas são acrescentadas a ele. Caso contrário, um novo clipe começa no slot da cena selecionada e é disparado na hora |
+
+Uma dica diz quantas notas foram capturadas, ou `nothing to capture (play some notes first, without recording)`. Um só `Ctrl+Z` desfaz a captura inteira.
+
+### Andamento na grade de clipes
+
+Se o transporte está parado quando você captura na grade de clipes, o LYNX SHARE lê o andamento da frase que você tocou, como o Ableton Live faz. Ele precisa de pelo menos três notas; com menos, o andamento do projeto permanece. No modo Pattern e no modo Song o andamento nunca é alterado.
+
+### Bom saber
+
+- `Capturar automação` (no mesmo menu) faz o mesmo para os movimentos de knob e fader que você acabou de fazer: eles viram automação.
+
+## Fazer o comp do melhor take
+
+Fazer comp é montar uma boa performance a partir de vários takes. Cante uma estrofe quatro vezes e depois fique com a melhor linha de cada passagem. O LYNX SHARE faz isso com lanes de take, e o resultado é uma faixa de áudio comum.
+
+### Colocar os takes em lanes
+
+Grave com `Gravação em loop` ligado (veja [Gravação em loop e takes](#loop-recording-and-takes)). Cada passagem cai na própria faixa da Playlist, e as faixas formam um grupo. Clique com o botão direito em uma delas e escolha `Fazer comp destas tomadas`.
+
+Uma nova faixa de comp aparece acima do grupo. Ela toca a última passagem, para começar. As faixas do grupo viram lanes de take, com nomes como `Vocal (take 1)`, `Vocal (take 2)`, e ficam silenciadas: só a faixa de comp toca. O comando fica cinza quando o grupo não tem áudio ou já tem um comp.
+
+### Escolher trechos: duas maneiras
+
+Use a que parecer melhor. As duas fazem a mesma coisa.
+
+- **Deslizar.** Arraste pelo corpo de um clipe em uma lane de take, sobre a parte de que você gosta. O intervalo aparece enquanto você arrasta e vai para a faixa de comp quando você solta. Segure `Alt` para arrastar sem grade. As bordas do clipe e `Ctrl` mantêm as funções de sempre (redimensionar, copiar).
+- **Selecionar e enviar.** Faça uma seleção de tempo na Playlist, clique com o botão direito na lane de take e escolha `Enviar a seleção de tempo ao comp`. O tempo selecionado vai para o comp, seja qual for o clipe de lane em que você clicar.
+
+Deslizar sobre uma parte de uma lane em que esse take não tem clipe de áudio limpa o comp ali. Cada deslize é um passo de desfazer, então `Ctrl+Z` desfaz uma escolha ruim.
+
+### Junções sem estalo
+
+Onde o comp passa de um take para outro, os dois trechos se sobrepõem por 5 ms com um crossfade de potência igual (os dois ganhos seguem um seno e um cosseno), então não há estalo. Se um take não tem áudio depois da troca, o fade é encurtado para caber.
+
+### Ouvir um take
+
+Cada lane de take tem um pequeno botão de audição à esquerda da linha da faixa. Clique nele e essa lane toca no lugar do comp. Clique de novo para voltar. Só uma lane faz audição por vez, e nada é salvo por isso.
+
+### Finalizar
+
+Quando estiver satisfeito, clique com o botão direito em uma faixa do grupo e escolha `Consolidar comp (mantém o que toca, remove as trilhas de takes)`. A faixa de comp mantém os clipes e as lanes saem. Até lá você pode mudar de ideia.
+
+Os trechos do comp são clipes de áudio comuns, então são salvos em `.lynx` e `.flp` como qualquer outro clipe. Gravar lanes de take de volta em `.als` ainda não foi feito, então um set exportado contém o comp apenas como clipes.
+
 ## Onde as gravações são salvas
 
 - Um projeto salvo guarda os takes dele em `Audio/Recorded`, ao lado do arquivo do projeto.
@@ -123,3 +270,5 @@ Cada passagem de uma gravação de áudio em loop cai na próxima faixa livre da
 - [Automação](/wiki/automation/)
 - [Controladores MIDI](/wiki/midi-controllers/)
 - [Solução de problemas](/wiki/troubleshooting/)
+- [Tocar um sintetizador de hardware](/wiki/hardware-synth/)
+- [Dicas de desempenho](/wiki/performance-tips/)

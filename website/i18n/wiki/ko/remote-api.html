@@ -1,0 +1,11 @@
+<p>Remote API는 스크립트, 에디터, 다른 프로그램을 위한 작은 로컬 인터페이스입니다. 이를 통해 내 컴퓨터의 프로그램이 열려 있는 프로젝트를 읽고, 재생과 정지를 하고, 템포를 바꾸고, 패턴, 채널, 플러그인, 플레이리스트를 편집할 수 있습니다. 자신만의 도구를 만드는 사람을 위한 것입니다. 음악을 만드는 데는 필요하지 않습니다.</p>
+<p>기본값은 꺼짐이며, 노브를 MIDI 컨트롤러에 묶는 <a href="/wiki/midi-controllers/">컨트롤러 연결</a>과는 다릅니다.</p>
+<h2 id="turn-it-on">켜기</h2>
+<ol><li><code>옵션 › 일반 설정...</code>를 엽니다.</li><li><code>원격 제어</code> 섹션에서 <code>이 PC의 다른 앱이 LYNX를 제어하도록 허용 (원격 API)</code>를 체크합니다.</li><li>그 아래 줄에 <code>원격 제어 활성 상태 — 로컬 클라이언트가 이 프로젝트를 읽고 편집할 수 있습니다.</code>라고 나옵니다.</li></ol>
+<p>멈추려면 체크를 해제하세요. 그러면 리스너가 닫히고 프로그램이 찾는 데 쓰는 파일이 삭제됩니다. LYNX SHARE를 대신 시작해 주는 프로그램은 대신 <code>LYNX_CONTROL_ENABLED=1</code>을 설정할 수 있습니다.</p>
+<h2 id="what-is-safe-about-it">무엇이 안전한가</h2>
+<ul><li><code>127.0.0.1</code>, 즉 내 컴퓨터에서만 대기합니다. 네트워크의 어떤 것도 닿을 수 없습니다. <a href="/wiki/privacy-offline/">개인정보와 오프라인 모드</a>를 참고하세요.</li><li>프로그램은 리스너가 시작될 때마다 LYNX SHARE가 설정 폴더의 비공개 파일(<code>control/connection.json</code>)에 쓰는 비밀 값을 알고 있음을 증명해야 합니다. 그 파일은 내 사용자만 읽을 수 있습니다. 비밀번호처럼 다루세요. 채팅이나 프롬프트에 붙여 넣지 마세요.</li><li>프로젝트를 편집하는 프로그램은 어느 프로젝트의 어느 리비전을 읽었는지 밝혀야 합니다. 그 사이에 내가 무언가를 바꾸었다면 편집은 <code>changed</code> 코드와 함께 거부되고 아무것도 기록되지 않습니다.</li><li>녹음 중이거나 컨트롤 위에서 마우스를 누르고 있는 동안에는 변경이 거부됩니다. 패턴, 채널, 플러그인, 플레이리스트의 대부분의 편집은 재생이 멈춰 있어야 합니다.</li><li>받아들여진 편집은 각각 <a href="/wiki/undo-history/">실행 취소 기록</a>의 한 단계이므로 되돌릴 수 있습니다.</li></ul>
+<h2 id="for-developers">개발자를 위해</h2>
+<p>전체 설명은 <a href="https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/REMOTE_CONTROL.md">docs/REMOTE_CONTROL.md</a>에 있습니다. 핸드셰이크, 모든 작업, 제한, 오류 코드입니다. 소스의 <code>examples/remote_control.py</code>는 Python 표준 라이브러리만 쓰는 클라이언트입니다. 기본적으로 상태만 읽습니다.</p>
+<h2 id="related">관련 문서</h2>
+<ul><li><a href="/wiki/midi-controllers/">MIDI 컨트롤러</a></li><li><a href="/wiki/settings/">설정</a></li><li><a href="/wiki/command-line/">명령줄</a></li></ul>

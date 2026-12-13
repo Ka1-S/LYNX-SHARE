@@ -42,6 +42,7 @@ embutido edita as notas.
 • Baixa latência: ASIO (inclusive o driver ASIO do próprio LYNX SHARE, para qualquer dispositivo), WASAPI compartilhado e
 exclusivo.
 • Grave áudio e MIDI (MPE também), edite áudio, automatize qualquer parâmetro, exporte em WAV, FLAC, MP3, OGG, AIFF, M4A ou stems.
+• Samples e presets: WAV (com seus pontos de cue), AIFF, FLAC, OGG, MP3, M4A e SFZ; presets de plugins em .fst, .fxp, .fxb, .vstpreset e .lynxpreset.
 • Funciona offline: sem conta, e nada vai para a internet até você permitir.
 • Interface em 15 idiomas: português do Brasil, inglês, espanhol, francês, alemão, italiano, holandês, polonês, russo, turco, indonésio, japonês, coreano e chinês (simplificado e tradicional).
 

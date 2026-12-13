@@ -1,0 +1,16 @@
+<p><code>MIDI Out</code> 채널은 스스로 소리를 내지 않습니다. 컴퓨터에 연결한 키보드, 신스 모듈, 드럼 머신으로 MIDI를 보냅니다. LYNX SHARE는 노트를 들리게 될 시점에 맞춰 보내므로, 하드웨어가 곡의 나머지와 박자를 맞춥니다.</p>
+<h2 id="set-it-up">설정하기</h2>
+<ol><li>신스를 연결합니다. <code>옵션 › MIDI 설정...</code>(<code>F10</code>)를 엽니다. <code>출력 장치</code> 아래에 장치가 나열되어야 합니다. 없으면 <code>장치 목록 새로 고침</code>를 클릭하세요. 아무것도 연결되어 있지 않으면 페이지에 <code>MIDI 출력 장치를 찾을 수 없습니다.</code>라고 나옵니다.</li><li>장치에 <code>포트</code> 번호를 붙입니다. 예를 들어 1입니다. 번호는 채널과 장치를 잇는 이름일 뿐입니다.</li><li><a href="/wiki/channel-rack/">채널 랙</a>에서 <code>+ 채널 추가</code> 상자를 클릭하고 <code>MIDI Out</code>을 추가합니다. 악기 메뉴의 <code>MIDI</code> 아래에 있습니다.</li><li>채널을 엽니다. <code>포트</code>를 같은 번호로 설정하고, 신스가 듣는 MIDI 채널(1~16)을 고릅니다.</li><li><a href="/wiki/piano-roll/">피아노 롤</a>에서 채널의 노트를 쓰거나 직접 연주합니다. 신스가 그 노트를 연주합니다.</li></ol>
+<p>포트 하나에 장치가 여러 개 있을 수 있고, 장치 하나를 여러 채널이 연주할 수도 있습니다. MIDI 입력 포트가 같은 번호인 플러그인도 그 채널을 함께 연주합니다.</p>
+<h2 id="what-the-channel-sends">채널이 보내는 것</h2>
+<p>창에는 8페이지에 걸쳐 컨트롤 72개가 있으며, 페이지당 노브 9개입니다.</p>
+<div class="tablewrap"><table><thead><tr><th>항목</th><th>기능</th></tr></thead><tbody><tr><td>노트</td><td>노트 온과 노트 오프. <code>노트 색상을 MIDI 채널에 매핑</code>은 각 노트를 그 색상의 채널로 보냅니다</td></tr><tr><td>패치와 <code>Bank MSB / LSB</code></td><td>프로그램 체인지이며, 필요하면 앞에 뱅크 셀렉트를 보냅니다</td></tr><tr><td>컨트롤</td><td>각 노브가 컨트롤러(CC), RPN, NRPN, 채널 애프터터치 또는 노트를 보냅니다. 노브를 우클릭하고 <code>설정...</code>를 선택하면 <code>유형</code>, <code>컨트롤러</code>, <code>범위</code>, <code>채널 재지정</code>를 설정할 수 있습니다</td></tr><tr><td><code>팬, 볼륨, 피치 보내기</code></td><td>채널 자체의 팬, 볼륨, 피치가 CC 10, CC 7, 피치 벤드로 나갑니다</td></tr><tr><td><code>초기화</code></td><td>all controllers off(CC 121)와 나머지 리셋을 보냅니다</td></tr><tr><td><code>모든 컨트롤 값을 지금 보내기</code></td><td><code>옵션</code> 메뉴에 있습니다. 활성화된 모든 컨트롤의 값을 다시 보냅니다</td></tr></tbody></table></div>
+<p>노브는 다른 노브처럼 오토메이션 클립과 패턴 이벤트로 움직입니다. <code>프리셋</code>는 컨트롤 세트를 FL Studio <code>.fst</code> 프리셋으로 불러오고 저장합니다. 직접 만든 프리셋은 <code>내 프리셋</code> 아래에 있습니다.</p>
+<h2 id="timing">타이밍</h2>
+<p>LYNX SHARE는 각 노트가 들릴 시점을 계산합니다. 블록의 시작에 버퍼, 오디오 장치의 출력 지연, 앞에 있는 플러그인의 지연을 더한 값입니다. 메시지는 그 시점에 보냅니다. 신스의 소리도 오디오 장치로 재생한다면 둘이 함께 맞습니다.</p>
+<p>재생을 멈출 때 누르고 있던 노트는 끝나므로, 소리가 걸려 있는 일은 없습니다.</p>
+<h2 id="what-does-not-work-yet">아직 되지 않는 것</h2>
+<ul><li>SysEx 메시지는 하드웨어 포트로 보내지지 않습니다.</li><li>Linux에서는 메시지가 몇 밀리초 늦게 나갈 수 있습니다. <a href="/wiki/audio-setup/">오디오 설정</a>처럼 실시간 우선순위를 설정하면 더 안정적입니다.</li><li>신스로 MIDI를 보내면서 지연 보정과 함께 그 오디오를 가져오는 통합 악기는 없습니다. 신스의 오디오를 입력에 연결해 믹서 인서트에서 쓰거나, <a href="/wiki/hardware-outputs/">Hardware Insert</a>를 사용하세요.</li><li>이 경로는 실제 포트 없이 대역으로 테스트했습니다. 사용하는 장치에서 실패하면 알려 주세요.</li></ul>
+<p>신스의 클럭도 동기화하려면 <a href="/wiki/sync-with-hardware/">하드웨어와 동기화</a>를 참고하세요.</p>
+<h2 id="related">관련 문서</h2>
+<ul><li><a href="/wiki/sync-with-hardware/">하드웨어와 동기화</a></li><li><a href="/wiki/midi-controllers/">MIDI 컨트롤러</a></li><li><a href="/wiki/channel-rack/">채널 랙</a></li><li><a href="/wiki/hardware-outputs/">아웃보드 장비로 보내기</a></li></ul>

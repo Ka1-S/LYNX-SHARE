@@ -1,5 +1,6 @@
 ---
-source: c71428346f
+source: b4f1506b11
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Der Mixer](/assets/img/mixer.webp)
 
@@ -23,7 +24,7 @@ Ziehe im Channel Rack das Routing-Feld des Kanals (oder nutze das Mausrad darauf
 
 Hat der Mixer den Fokus, schickt `Ctrl+L` (`Ausgewählte Kanäle auf diese Spur routen`) die gewählten Kanäle auf das gewählte Insert, und `Ctrl+Shift+L` (`Ausgewählte Kanäle ab dieser Spur routen`) schickt sie auf aufeinanderfolgende Inserts ab diesem.
 
-Um Playlist-Spuren mit Inserts zu paaren, verknüpft `Playlist-Spuren mit Mixer-Spuren verknüpfen` im Playlist-Menü Spur 1 mit Insert 1, Spur 2 mit Insert 2 und so weiter, für das aktuelle Projekt. Zeigst du auf den Kopf einer Playlist-Spur, siehst du, wo ihre Clips zu hören sind (`Routing-Hinweise (LYNX)` unter Einstellungen › LYNX-Extras).
+Um Playlist-Spuren mit Inserts zu paaren, verknüpft `Playlist-Spuren mit Mixer-Spuren verknüpfen` im Playlist-Menü Spur 1 mit Insert 1, Spur 2 mit Insert 2 und so weiter, für das aktuelle Projekt. Zeigst du auf den Kopf einer Playlist-Spur, siehst du, wo ihre Clips zu hören sind (`Routing-Hinweise (LYNX)` unter Settings › LYNX extras).
 
 ## Inserts auswählen und verschieben
 
@@ -37,6 +38,29 @@ Beim Verschieben, Einfügen oder Löschen von Inserts bleiben Sends, Sidechains 
 
 Der Abschnitt `Mixer` im Insert-Menü und `Optionen › Mixer` haben zwei weitere Befehle. `Inserts wie die Playlist anordnen` schiebt die Inserts, die mit Playlist-Spuren verknüpft sind, in der Reihenfolge der Playlist nach vorn. Ist `Verbindungen zu gelöschten Inserts grau behalten (LYNX)` an, bleiben die Sends, die in ein gelöschtes Insert gingen, ausgegraut erhalten, sodass du sie wieder verbinden kannst.
 
+## Panorama-Gesetz
+
+Der Pan-Regler eines Inserts folgt dem Panning-Gesetz von FL Studio. Das Projekt speichert die Wahl unter `Optionen › Projekteinstellungen (Tempo, Taktart)...`, bei `Panorama-Gesetz`. Neue Projekte starten mit `Kreisförmig`. Ein aus FL Studio importiertes Projekt behält das Gesetz, mit dem es gespeichert wurde.
+
+| Gesetz | Mitte | Zu einer Seite gepant |
+|---|---|---|
+| `Kreisförmig` | Beide Seiten bei 0 dB | Die Seite, zu der du pant, steigt bis +3 dB am Rand. Die andere fällt und ist am Rand still |
+| `Dreieckig` | Beide Seiten bei 0 dB | Die lautere Seite bleibt bei 0 dB, die andere fällt linear bis zur Stille |
+
+Einige Werte für einen Mono-Klang, der nach rechts gepant wird:
+
+| Regler | `Kreisförmig` links / rechts | `Dreieckig` links / rechts |
+|---|---|---|
+| Mitte | 0 dB / 0 dB | 0 dB / 0 dB |
+| 50 % rechts | -5,3 dB / +2,3 dB | -6,0 dB / 0 dB |
+| 100 % rechts | still / +3,0 dB | still / 0 dB |
+
+Das Gesetz gilt für die Mixer-Inserts und für die Sampler-Kanäle. Es bestimmt auch das Pan der Kanäle, die Plugins hosten, in Projekten mit FL-Pegeln. Dort bewegt sich das Pan in Schritten von 1/64, wie in FL Studio.
+
+LYNX SHARE hat nur die beiden Gesetze von FL Studio. Es gibt noch keine Liste weiterer Gesetze (-2,5 dB, -4,5 dB, -6 dB) und keinen Pan-Modus pro Spur. Klingt ein Mix an den Seiten lauter, als du erwartet hast, probiere `Dreieckig`.
+
+Eine Einführung ins Pan für Einsteiger findest du unter [Mixing-Grundlagen](/learn/mixing-basics/).
+
 ## Stumm und Solo
 
 Klicke auf das Stumm-Lämpchen, um ein Insert stummzuschalten. Mit Rechtsklick oder `Ctrl`+Klick darauf schaltest du es solo. `S` schaltet die gewählten Inserts solo, und `Alt+S` schaltet sie zusammen mit den Inserts solo, die sie speisen.
@@ -49,13 +73,13 @@ Der Effektbereich zeigt die Slots des gewählten Inserts, zehn Zeilen auf einmal
 
 - Ziehe einen Slot oder nutze das Mausrad darüber, um ihn nach oben oder unten zu verschieben.
 - Klicke mit rechts auf einen Slot für seine Optionen (ersetzen, verschieben, löschen).
-- `Löschen...` im Menü eines Slots, oder `Del`, solange das Menü offen ist, fragt nach, bevor es das Plugin löscht, wie in FL Studio. Mit angehaktem `Meine Auswahl merken` fragt es nicht mehr, und `Meldungen verwalten` in den Allgemeinen Einstellungen bringt die Frage zurück.
+- `Löschen...` im Menü eines Slots, oder `Del`, solange das Menü offen ist, fragt nach, bevor es das Plugin löscht, wie in FL Studio. Mit angehaktem `Meine Auswahl merken` fragt es nicht mehr, und `Meldungen verwalten` in den General settings bringt die Frage zurück.
 - `In Audio-Effekt-Rack gruppieren` im Menü des Slots legt den Effekt in ein neues Rack, und `Alle in Audio-Effekt-Rack gruppieren` tut das für die ganze Kette. `Gruppierung aufheben` legt die Effekte eines Racks mit einer Kette wieder in die Slots.
 - Der Schalter in der Kopfzeile des Bereichs schaltet alle Effekte des Inserts ein oder aus. Das tut auch der Stecker in der Symbolreihe unter jedem Streifen, wie in FL Studio; ein Rechtsklick darauf öffnet die Effekt-Editoren des Inserts.
 - Du kannst einen Effekt aus der Plugin-Datenbank des [Browsers](/wiki/browser/) auf ein Insert oder einen Effekt-Slot ziehen.
 - Um einen Effekt auf ein anderes Insert zu kopieren, ziehe `Preset speichern unter...` aus dem Menü des Slots auf den Streifen dieses Inserts (die Kopie kommt in seinen ersten freien Slot) oder auf einen Slot des Effektbereichs (sie ersetzt, was dort ist). Die Kopie behält die aktuellen Einstellungen des Plugins. Ist `Einen Effekt-Slot auf einen anderen Insert ziehen, um ihn zu kopieren (LYNX)` an, wie standardmäßig, kannst du auch den Namen des Slots aus dem Bereich auf einen Streifen ziehen.
 - Um ein ganzes Insert zu kopieren, ziehe `Mixer-Insert-Zustand speichern unter...` aus dem Untermenü `Datei` des Insert-Menüs auf einen anderen Streifen. Dieses Insert bekommt dieselben Effekte, denselben Pegel, Pan, EQ, Namen und dieselbe Farbe und behält sein eigenes Routing.
-- `Klare Stimme` im Insert-Menü legt eine fertige Kette zur Gesangsbereinigung auf den Insert.
+- `Klare Stimme` im Insert-Menü legt eine fertige Kette zur Gesangsbereinigung auf das Insert.
 
 ## Edison in einem Slot
 
@@ -94,7 +118,7 @@ Mixer-Gruppen klappst du mit ihrem Pfeil ein (oder mit `Alt`+Klick alle Gruppen)
 
 Jedes Insert hat einen Button zum Scharfschalten der Aufnahme: den Punkt in der Symbolreihe unter seinem Streifen und den Button neben dem Eingangsfeld des Effektbereichs. Ist ein Insert scharf, nehmen Rec und Wiedergabe seinen Audioeingang in einen Playlist-Clip auf. Ein scharfes Insert ohne Eingang nimmt das Audio auf, das in es geleitet wird, an der Stelle, die im Menü des Eingangsfelds gewählt ist (standardmäßig `Nach dem EQ`), sodass du ein Insert bouncen kannst, während du zuhörst. `Shift+R` schaltet das gewählte Insert scharf und startet die Aufnahme in einem Schritt. Siehe [Aufnahme](/wiki/recording/).
 
-Wählst du für einen Insert einen externen Eingang, der auch anderes Audio aufnimmt, fragt LYNX SHARE, ob er auf `Nur externer Eingang` umgeschaltet werden soll, damit die Aufnahme nur den Eingang enthält. `Mixer › Aufnahme auf Festplatte › Aufnahmen an die Audiolatenz angleichen` im Insert-Menü ist standardmäßig an. Ausgeschaltet, werden aufgenommene Takes ganz ohne Latenzausgleich platziert.
+Wählst du für ein Insert einen externen Eingang, das auch anderes Audio aufnimmt, fragt LYNX SHARE, ob es auf `Nur externer Eingang` umgeschaltet werden soll, damit die Aufnahme nur den Eingang enthält. `Mixer › Aufnahme auf Festplatte › Aufnahmen an die Audiolatenz angleichen` im Insert-Menü ist standardmäßig an. Ausgeschaltet, werden aufgenommene Takes ganz ohne Latenzausgleich platziert.
 
 ## Tasten
 
@@ -120,10 +144,10 @@ Wählst du für einen Insert einen externen Eingang, der auch anderes Audio aufn
 - Ein Instrument-Plugin mit mehreren Ausgängen kann jeden Ausgang auf einem eigenen Insert spielen. Siehe [Plugins von Drittanbietern](/wiki/plugins/).
 - `Ctrl+L` macht im Channel Rack und im Mixer Unterschiedliches. Im Rack wählt es freie Inserts. Im Mixer nutzt es das gewählte Insert.
 - Die Routing-Schalter erscheinen auf den anderen Streifen, nicht auf dem gewählten.
-- Das Limit sind 500 Inserts pro Projekt und bis zu 25 Effekt-Slots pro Insert (bei FL Studio sind es standardmäßig 10). `.flp`- und `.flm`-Dateien enthalten FLs 10 Slots; ein `.flp`-Export führt Effekte ab Slot 11 als verworfen auf.
+- Das Limit sind 500 Inserts pro Projekt und bis zu 25 Effekt-Slots pro Insert (bei FL Studio sind es standardmäßig 10). `.flp`- und `.flm`-Dateien enthalten FLs 10 Slots, ein `.flp`-Export führt Effekte jenseits von Slot 10 daher als verworfen auf.
 - `Anzahl der Effekt-Slots neuer Mixer-Spuren` unter `Optionen › Allgemeine Einstellungen` legt fest, mit wie vielen Slots (1 bis 25, Standard 10) die Inserts beginnen, die du hinzufügst.
 - Die Aufnahme von Edison wird als WAV-Datei im Ordner des Projekts gespeichert, nicht in der Projektdatei.
-- Der Session-Mixer unter dem Clip-Raster gehört nur zum Clip-Start-Arbeitsablauf. Er zeigt dieselben Inserts wie dieser Mixer. Siehe [Layouts](/wiki/layouts/).
+- Der Session-Mixer unter dem Clip-Raster gehört nur zum Clip-Launch-Layout. Er zeigt dieselben Inserts wie dieser Mixer. Siehe [Layouts](/wiki/layouts/).
 
 ## Siehe auch
 
@@ -132,3 +156,5 @@ Wählst du für einen Insert einen externen Eingang, der auch anderes Audio aufn
 - [Automation](/wiki/automation/)
 - [Plugins von Drittanbietern](/wiki/plugins/)
 - [Instrumente und Effekte](/instruments-and-effects/)
+- [Lautheitsanzeigen](/wiki/loudness-meters/)
+- [An Outboard-Geräte senden](/wiki/hardware-outputs/)

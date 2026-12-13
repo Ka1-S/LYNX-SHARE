@@ -1,5 +1,6 @@
 ---
-source: df14a107f8
+source: 7c87f88c07
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Il y a deux façons de travailler à plusieurs sur un projet, et les deux sont sous `Fichier › Session en ligne`. Un paquet est un fichier que vous envoyez à un ami, qui vous renvoie une partie. Il ne demande ni réseau, ni compte, ni serveur. Une session en direct relie tout le monde par internet via le relais LYNX SHARE, et chaque modification parvient à tous. Jusqu'à 4 personnes participent à un projet, vous compris.
 
@@ -71,9 +72,19 @@ Le menu `Fichier › Session en ligne` contient ces commandes tant qu'une sessio
 
 Dans `Personnes et autorisations...`, chaque personne reçoit l'un de quatre rôles : `Ses propres canaux, patterns, inserts et lignes`, `Ses propres parties + tempo et réglages du projet`, `Tout` ou `Écoute seule (aucune modification)`. Retirer une autorisation ne supprime jamais rien. Le cinquième choix, `Retirer de la session`, sort la personne de la session. Par défaut, la session reçoit alors un nouveau code d'invitation pour les nouvelles arrivées, et ceux qui y sont encore continuent ; `Garder le même code` garde l'ancien.
 
+### Limites du chat
+
+`Chat de la session...` est un chat en texte simple pour les personnes de la session. Ses limites :
+
+- Un message contient au plus 600 octets. Un texte plus long est coupé, jamais au milieu d'un caractère. Des lettres comme ä ou 例 prennent plus d'un octet, donc un message dans ces écritures contient moins de caractères.
+- Les caractères de contrôle sont supprimés, et les espaces et lignes vides au début et à la fin sont retirés.
+- Chaque ordinateur garde les 300 dernières lignes. Un invité qui arrive en retard reçoit les 60 plus récentes.
+- Rien n'est enregistré. Le chat ne fait pas partie du projet, et il disparaît à la fin de la session ou quand vous partez. Copiez ce que vous voulez garder.
+- Le message d'un invité va d'abord à l'hôte et revient à tout le monde dans l'ordre de l'hôte. Si vous n'êtes pas connecté, le chat indique que le message n'a pas été envoyé.
+
 ## Les plugins que les autres n'ont pas
 
-Un canal ou un insert dont le plugin n'est pas installé sur votre ordinateur joue un remplaçant, et affiche un badge ambre `R` dans le Channel Rack et le Mixer.
+Un canal ou un insert dont le plugin n'est pas installé sur votre ordinateur joue un remplaçant, et affiche un badge ambre `R` dans le Channel rack et le Mixer.
 
 - Dans un paquet, les remplaçants sont des rendus audio faits à l'enregistrement du paquet. Ils suivent les clips que vous déplacez, mais pas les modifications des notes d'un plugin que vous n'avez pas. Demandez un nouveau paquet à son propriétaire.
 - Dans une session en direct, les parties qui utilisent un plugin que quelqu'un n'a pas sont rendues par la personne qui l'a et diffusées aux autres sous forme d'audio.
@@ -99,6 +110,14 @@ Un invité fait ceci :
 - Un invité avec le rôle `Écoute seule (aucune modification)` ne peut pas utiliser les plugins partagés.
 - Certaines licences de plugin n'autorisent pas d'autres personnes à utiliser le plugin, même à distance. Vérifiez chaque licence avant de partager.
 
+Coût et limites :
+
+- L'ordinateur de l'hôte fait tout le travail. Il joue les notes de chaque invité dans le plugin partagé et fait le rendu du son, puis envoie l'audio à l'invité. Un hôte lent ou un plugin lourd ralentit le rendu pour tous ceux qui l'utilisent, et cela consomme du CPU chez l'hôte pendant que les invités éditent.
+- Les mouvements de curseurs d'un invité sont regroupés et envoyés quelques fois par seconde, pas à chaque mouvement de souris. L'hôte accepte au plus 40 changements de paramètres par seconde de chaque invité, avec une courte rafale allant jusqu'à 120. Au-delà, les changements sont refusés jusqu'à ce que la réserve se reconstitue, donc un balayage très rapide peut arriver par paliers.
+- L'hôte peut partager au plus 32 plugins à la fois. Un plugin liste au plus 1024 paramètres.
+- Seuls les notes, l'automation et les valeurs de paramètres de 0 à 1 voyagent vers l'hôte. L'état enregistré du plugin, ses presets et ses fichiers, non.
+- L'invité entend un rendu, donc un changement s'entend après un court instant. L'éditeur affiche `Joué par <host>`, et sa ligne d'état affiche `Updating...` pendant que l'hôte fait le rendu.
+
 ## Ce qui passe par le réseau
 
 Les paquets sont des fichiers. Rien n'est envoyé nulle part.
@@ -108,8 +127,8 @@ Une session en direct ne se connecte que pendant que vous y êtes. Tout passe pa
 ## Bon à savoir
 
 - `Seulement sa propre partie` est une courtoisie entre musiciens, pas une protection contre la copie. Le paquet est un zip normal.
-- Tous les participants d'une session devraient utiliser LYNX SHARE 0.1.33. Un invité en 0.1.32 peut rejoindre et modifier, mais il joue avec ses effets actifs une piste de mixage dont les effets sont désactivés, et il n'affiche ni les pistes épinglées ni les notes de pistes et de pistes de mixage ; le côté en 0.1.33 affiche un avis invitant à mettre à jour. Dans une session hébergée en 0.1.32, l'interrupteur d'effets, les pistes épinglées et les notes d'un invité en 0.1.33 ne sont pas conservés. Un invité en 0.1.31.x garde en plus son propre tempo et ses propres réglages de projet, et l'hôte en est informé. Le résumé du paquet avertit quand les versions diffèrent.
-- Pas encore partagés dans une session en direct : les VCA, le volume principal, les modulateurs, la grille de clips, les grooves, les instantanés de mixage et l'aspect du Master. Une modification de l'un d'eux reste sur votre ordinateur, et un message le dit la première fois.
+- Tous les participants d'une session devraient utiliser LYNX SHARE 0.1.33. Un invité en 0.1.32 peut rejoindre et modifier, mais il joue avec ses effets actifs un insert dont les effets sont désactivés, et il n'affiche ni les pistes épinglées ni les notes de pistes et d'inserts ; le côté en 0.1.33 affiche un avis invitant à mettre à jour. Dans une session hébergée en 0.1.32, l'interrupteur d'effets, les pistes épinglées et les notes d'un invité en 0.1.33 ne sont pas conservés. Un invité en 0.1.31.x garde en plus son propre tempo et ses propres réglages de projet, et l'hôte en est informé. Le résumé du paquet avertit quand les versions diffèrent.
+- Pas encore partagés dans une session en direct : les VCA, le volume principal, les modulateurs, la grille de clips, les grooves, les snapshots de mixage et l'aspect du Master. Une modification de l'un d'eux reste sur votre ordinateur, et un message le dit la première fois.
 - Un invité dont la connexion tombe se reconnecte tout seul et garde ses modifications.
 - Si LYNX SHARE se ferme chez l'hôte pendant une session, le démarrage suivant propose de la reprendre, et les invités se reconnectent tout seuls.
 - Si LYNX SHARE se ferme chez un invité pendant une session, le démarrage suivant demande s'il faut y retourner. `Y revenir` vous ramène en tant que la même personne, avec votre partie et tout ce que vous aviez modifié. Cela fonctionne pendant 12 heures.
@@ -124,3 +143,4 @@ Une session en direct ne se connecte que pendant que vous y êtes. Tout passe pa
 - [Plugins](/wiki/plugins/)
 - [Annuler et historique](/wiki/undo-history/)
 - [Dépannage](/wiki/troubleshooting/)
+- [Plusieurs projets à la fois](/wiki/multi-window/)

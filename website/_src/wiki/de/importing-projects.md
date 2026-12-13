@@ -1,5 +1,6 @@
 ---
-source: f8439fbe82
+source: 24c6b0d901
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 `Datei › Öffnen...` (`Ctrl+O`) öffnet die eigenen `.lynx`-Projekte von LYNX SHARE und außerdem `.flp`-, `.als`-, `.flm`-, `.dawproject`-, `.band`-, `.blx`-, `.mmp`-, `.mmpz`-, `.mid`-, `.zip`-Dateien und Tracker-Module (`.mod`, `.xm`, `.s3m`, `.it`). Ein Projekt aus einem anderen Programm ist ein Import: Es wird zu einem neuen, ungespeicherten LYNX-SHARE-Projekt, und die Originaldatei wird nie beschrieben.
 
@@ -19,8 +20,8 @@ source: f8439fbe82
 | `.als` (Live 11 und 12) | MIDI-, Audio-, Gruppen- und Return-Spuren, Tempo, Taktart, Locators, der Loop, Lautstärke, Pan, Mute, Solo und Sends mit ihrer Automation, Session-Clips und Szenen, Warp-Marker, Racks und Drum Racks sowie viele der eigenen Devices von Live (EQ Eight, Compressor, Glue Compressor, Reverb, Hybrid Reverb, Delay, Grain Delay, Auto Filter, Saturator, Roar, Utility, Simpler, Drift, Operator, Wavetable und mehr) als die von LYNX SHARE | Devices von Live ohne Entsprechung in LYNX SHARE (Amp, Cabinet, Beat Repeat, Vocoder und andere) entfallen und werden aufgelistet |
 | `.flm` (FL Studio Mobile) | Tempo, Taktart, ein Mixer-Insert pro Kanal, eine Playlist-Spur pro Spur, Patterns, Audioclips mit Offset und Tonhöhe, Drum-Kits, DW Sampler und `.dwp`-Programme, der Slicer, MiniSynth, Transistor Bass, 3x Osc, GMSynth und SuperSaw, die Effekte, die Automation und die Akkordsets | Andere FLM-Generatoren spielen den eingebauten Synth |
 | `.dawproject` (Bitwig Studio, Studio One, Cubase und andere Programme) | Spuren, Ordner, Clips, Noten, Audio mit seinen Warp-Markern, Automation, Tempo, Marker, der Mixer mit Sends, Szenen ins Clip-Raster sowie VST3-, VST2- und CLAP-Plugins mit ihrem Zustand. EQ, Kompressor, Gate und Limiter des Formats werden zu denen von LYNX SHARE | Notenmodulationen, Expressions pro Note und die eigenen Devices des anderen Programms stehen im Importbericht |
-| `.band` (GarageBand 10, GarageBand für iOS) | Spuren, MIDI- und Audio-Regionen, Tempo, Taktart, Tonart, Abschnitte als Marker, Pegel, Pan und Mute, als Spuren im Einfachen Arbeitsablauf. Sampler-Instrumente, die in GarageBand für iOS gemacht wurden | Instrumentenspuren spielen den eingebauten Synth und die Drums. Drummer-Regionen, Take-Ordner und Tempowechsel werden aufgelistet. Projekte aus GarageBand 11 und älter sind nicht lesbar |
-| `.blx` (BandLab) | Spuren, MIDI- und Audio-Regionen mit ihren Loops, Tempo, Taktart, Tonart, Lautstärke, Pan und Mute, Lautstärke- und Pan-Automation und die gängigen Effekte, als Spuren im Einfachen Arbeitsablauf | Instrumentenspuren spielen den eingebauten Synth und die Drums. Andere Effekte und das Mastering-Preset entfallen und werden aufgelistet. Nur mit ausgedachten Projekten getestet |
+| `.band` (GarageBand 10, GarageBand für iOS) | Spuren, MIDI- und Audio-Regionen, Tempo, Taktart, Tonart, Abschnitte als Marker, Pegel, Pan und Mute, als Spuren im Simple-Layout. Sampler-Instrumente, die in GarageBand für iOS gemacht wurden | Instrumentenspuren spielen den eingebauten Synth und die Drums. Drummer-Regionen, Take-Ordner und Tempowechsel werden aufgelistet. Projekte aus GarageBand 11 und älter sind nicht lesbar |
+| `.blx` (BandLab) | Spuren, MIDI- und Audio-Regionen mit ihren Loops, Tempo, Taktart, Tonart, Lautstärke, Pan und Mute, Lautstärke- und Pan-Automation und die gängigen Effekte, als Spuren im Simple-Layout | Instrumentenspuren spielen den eingebauten Synth und die Drums. Andere Effekte und das Mastering-Preset entfallen und werden aufgelistet. Nur mit ausgedachten Projekten getestet |
 | `.mid` | Noten, Taktarten und jeder Tempowechsel | Eine MIDI-Datei enthält keine Klänge: Kanäle bekommen den LYNX-SHARE-Synth oder einen MIDI-Out-Kanal |
 | `.mmp`, `.mmpz` (LMMS 1.2 und 1.3) | Song-Editor-Spuren und Patterns, der Beat/Bassline-Editor als Patterns, Sample-Spuren, Automation von Lautstärke, Pan, Tonhöhe, Mixer-Pegeln und Tempo, der FX-Mixer mit Sends; TripleOscillator auf 3x Osc, AudioFileProcessor auf dem Sampler, Kicker auf LYNX Kick, Sf2 Player auf LYNX Soundfont, VeSTige als VST-Plugin | Andere Instrumente werden zu leeren Sampler-Kanälen; LADSPA-Effekte, die meisten LMMS-Effekte, DrumSynth-Samples, Controller und Tonhöhenbeugungen von Noten stehen im Importbericht |
 | `.mod`, `.xm`, `.s3m`, `.it` (Tracker-Module) | Instrumente als Sampler-Kanäle mit ihren Samples, Patterns, die Reihenfolgeliste als Playlist, Speed und Tempo, Notenlautstärke, Pan, Delay und Cut; Lautstärke- und Pan-Änderungen als Events des Kanals (MOD und XM) sowie Slides, Vibrato, Arpeggios und Tonhöhenhüllkurven als Tonhöhenkurven der Noten | Andere Effekte und Instrumentenhüllkurven werden im Importbericht gezählt. `Ansicht › Tracker` bearbeitet die Noten auf Tracker-Art |
@@ -38,11 +39,11 @@ Eine `.flp`, die das „FL Studio Mobile Rack“ von FL Studio verwendet (das ei
 
 ## Werkssounds von FL Studio Mobile
 
-Die Werkssounds, die eine `.flm` verwendet (Drum-Kits, DirectWave-Programme, SoundFonts, die Wellenformen von GMSynth), gehören zu FL Studio Mobile und werden nie mit LYNX SHARE ausgeliefert. LYNX SHARE sucht sie in deiner eigenen Kopie des `Resources`-Ordners der App: Füge ihn unter `Einstellungen › Dateien › FL Studio Mobile-Ressourcen` hinzu (der Ordner darüber oder ein FL-Studio-Installationsordner funktioniert ebenfalls). Die Installation von FL Studio enthält nur einen Teil davon und wird nach deinen Ordnern durchsucht. Dateien, die weiterhin fehlen, werden im Fenster Fehlende Dateien aufgelistet.
+Die Werkssounds, die eine `.flm` verwendet (Drum-Kits, DirectWave-Programme, SoundFonts, die Wellenformen von GMSynth), gehören zu FL Studio Mobile und werden nie mit LYNX SHARE ausgeliefert. LYNX SHARE sucht sie in deiner eigenen Kopie des `Resources`-Ordners der App: Füge ihn unter `Einstellungen › Dateien › FL Studio Mobile-Ressourcen` hinzu (der Ordner darüber oder ein FL-Studio-Installationsordner funktioniert ebenfalls). Die Installation von FL Studio enthält nur einen Teil davon und wird nach deinen Ordnern durchsucht. Dateien, die weiterhin fehlen, werden im Fenster Missing files aufgelistet.
 
 ## Fehlende Samples
 
-![Das Fenster Fehlende Dateien im Reiter Samples: gefundene Dateien grün, fehlende bernsteinfarben, mit Search folder, Locate und Skip](/assets/img/wiki/missing-files.webp)
+![Das Fenster Missing files im Reiter Samples: gefundene Dateien grün, fehlende bernsteinfarben, mit Search folder, Locate und Skip](/assets/img/wiki/missing-files.webp)
 
 Der Reiter `Samples` listet jedes Sample auf, das nicht gefunden wurde, mit seinem gespeicherten Pfad und dem, was es verwendet.
 
@@ -55,6 +56,49 @@ Der Reiter `Samples` listet jedes Sample auf, das nicht gefunden wurde, mit sein
 `Anwenden` verwendet die Dateien, die gefunden wurden.
 
 Der Reiter `Automatisch gefunden` listet Dateien auf, die LYNX SHARE selbst in einem anderen Ordner gefunden hat. Speichere das Projekt, um die neuen Orte zu behalten.
+
+## Wenn Samples fehlen
+
+Ein Projekt verweist über ihren Pfad auf seine Samples. Verschiebst du ein Projekt auf ein anderes Laufwerk oder einen anderen Computer, stimmen diese Pfade womöglich nicht mehr. LYNX SHARE versucht, das von selbst zu reparieren, und sagt dir, was übrig bleibt.
+
+### Wo gesucht wird
+
+Wenn sich ein `.lynx`-Projekt öffnet, wird jedes Sample, das nicht an seinem gespeicherten Pfad liegt, anhand seines Dateinamens gesucht, in dieser Reihenfolge und ausgehend vom Ordner des Projekts selbst:
+
+1. der Projektordner selbst,
+2. `samples`, dann `Samples`,
+3. `Audio`,
+4. `Audio/Recorded`.
+
+Ein Sample, das mit einem relativen Pfad zum Projekt gespeichert wurde, wird aus dem Projektordner genommen. Der erste Treffer gewinnt.
+
+Fehlt weiterhin etwas, öffnet sich das Fenster `Fehlende Dateien`. Es sucht dann ohne Nachfrage in:
+
+- dem Ordner des Projekts und dem Ordner einer importierten `.flp`,
+- den Ordnern, die du zuvor durchsucht hast, wenn `Durchsuchte Ordner merken` angehakt war,
+- den Ordnern unter `Optionen › Dateieinstellungen (Suchordner)...` (`Suchordner für fehlende Samples` und `Browser-Ordner`), jeweils mit ihren Unterordnern.
+
+Dateien, die so gefunden werden, erscheinen im Reiter `Automatisch gefunden`. Am Projekt ändert sich nichts, bis du auf `Anwenden` klickst, oder bis die Dateien beim Öffnen gefunden werden, dann musst du nur noch speichern.
+
+Die Suche läuft über den Dateinamen. Haben zwei verschiedene Dateien denselben Namen, prüfe, ob die richtige gefunden wurde.
+
+### Was du mit dem Rest machst
+
+- `Ordner durchsuchen...` durchsucht einen Ordner und seine Unterordner nach allem, was fehlt. `Stopp` beendet die Suche.
+- `Suchen...` fragt, wo ein Sample liegt. Weitere fehlende Samples im selben Ordner werden gleich mit übernommen.
+- `Überspringen` lässt ein Sample weg. Sein Kanal bleibt stumm.
+- `Anwenden` verwendet, was gefunden wurde, `Ohne Änderungen schließen` lässt alles, wie es war. `Hilfe › Fehlende Dateien...` öffnet das Fenster später erneut.
+
+### Ein Projekt zusammenhalten
+
+Sind die Samples gefunden, kopiert `Datei › Alles sammeln und speichern` jede Datei außerhalb des Projektordners nach `Samples/Imported` darin, lässt das Projekt auf die Kopien zeigen und speichert. Dateien, die schon im Projektordner liegen, bleiben, wo sie sind, und Dateien, die nicht auf diesem Computer liegen, werden als ausgelassen aufgelistet. Wurde das Projekt noch nie gespeichert, fragt LYNX SHARE zuerst, wohin. `Datei › Immer sammeln und speichern` macht dasselbe bei jedem Speichern.
+
+Tu das, bevor du ein Projekt verschiebst: Der Ordner enthält dann alles, was er braucht.
+
+### Siehe auch
+
+- [Einstellungen](/wiki/settings/)
+- [Speichern, Versionen und Sicherungen](/learn/save-backups/)
 
 ## Fehlende Plugins
 
@@ -102,7 +146,7 @@ Um das echte Plugin zurückzubekommen, installiere es, wähle `Optionen › Nach
 ## Gut zu wissen
 
 - `Hilfe › Fehlende Dateien...` öffnet das Fenster später erneut. `Hilfe › Letzter Projekt-Importbericht` listet auf, was angenähert, ausgelassen oder nicht installiert war.
-- Session-Clips eines Live-Sets kommen ins Clip-Raster des Clip-Start-Layouts. `Session-Clips aus Live-Sets` unter `Optionen › Allgemeine Einstellungen...` legt sie stattdessen auf die Playlist.
+- Session-Clips eines Live-Sets kommen ins Clip-Raster des Clip-Launch-Layouts. `Session-Clips aus Live-Sets` unter `Optionen › Allgemeine Einstellungen...` legt sie stattdessen auf die Playlist.
 
 ## Verwandt
 

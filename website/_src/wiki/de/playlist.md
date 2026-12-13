@@ -1,5 +1,6 @@
 ---
-source: e07aed1797
+source: 27f9c5cb3c
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Playlist mit Clips auf Spuren](/assets/img/playlist.webp)
 
@@ -10,7 +11,7 @@ Der Transport hat zwei Modi. Der Pattern-Modus spielt das aktuelle Pattern in ei
 ## Ein Pattern im Song platzieren
 
 1. Drücke `F5`, um die Playlist anzuzeigen.
-2. Klicke im Bereich Auswahl auf ein Pattern. Die Auswahl listet die Patterns, das Audio und die Automation des Projekts auf, und was du anklickst, wird die Clip-Quelle.
+2. Klicke im Bereich Picker auf ein Pattern. Der Picker listet die Patterns, das Audio und die Automation des Projekts auf, und was du anklickst, wird die Clip-Quelle.
 3. Drücke `P` für den Stift.
 4. Klicke auf eine Spur, um den Clip zu platzieren. Halte die Taste gedrückt und ziehe, um ihn zu positionieren.
 5. Drücke `B` für den Pinsel und ziehe entlang einer Spur, um Clips lückenlos aneinanderzureihen.
@@ -26,7 +27,7 @@ Die Buchstaben funktionieren, solange das Tastaturklavier der Schreibtastatur (`
 
 | Werkzeug | Taste | Was es bewirkt |
 |---|---|---|
-| Stift | `P` | Klick platziert den Clip der Auswahl |
+| Stift | `P` | Klick platziert den Clip des Pickers |
 | Pinsel | `B` | Ziehen malt Clips lückenlos aneinander |
 | Radierer | `D` | Klicken oder Ziehen löscht |
 | Stumm | `T` | Klicken oder Ziehen schaltet Clips stumm oder wieder laut |
@@ -40,7 +41,7 @@ Die Buchstaben funktionieren, solange das Tastaturklavier der Schreibtastatur (`
 
 - Ziehe einen Clip, um ihn zu verschieben. `Shift`+Ziehen erzeugt eine Kopie.
 - Ziehe am Ende eines Clips, um seine Größe zu ändern. Ziehen am Anfang kürzt ihn, während der Inhalt an seinem Platz bleibt.
-- Rechtsklick löscht einen Clip. `Ctrl`+Ziehen wählt aus. Im Pattern-Arbeitsablauf wählt `Ctrl`+Klick einen Clip allein aus, und `Ctrl+Shift`+Klick fügt ihn zur Auswahl hinzu oder nimmt ihn heraus, wie in FL Studio 2026. Der Clip-Start- und der Einfache Arbeitsablauf behalten dafür `Ctrl`+Klick.
+- Rechtsklick löscht einen Clip. `Ctrl`+Ziehen wählt aus. Im Pattern-Layout wählt `Ctrl`+Klick einen Clip allein aus, und `Ctrl+Shift`+Klick fügt ihn zur Auswahl hinzu oder nimmt ihn heraus, wie in FL Studio 2026. Das Clip-Start- und das Einfache Layout behalten dafür `Ctrl`+Klick.
 - Doppelklicke einen Clip, um ihn zu öffnen.
 - Die Taste oben links an einem Clip öffnet das Clipmenü (eigenständig machen, umbenennen und färben, zerteilen, und bei Audio: Tonhöhe, ans Tempo anpassen, umkehren).
 - Das Menü eines Audioclips folgt dem Layout von FL Studio in zwei Spalten. Die linke Spalte hat den Abschnitt `Audioclip` (`Vorschau`, `Stumm`, `Umbenennen und färben...`, `Farbe ändern...`, `Zufällige Farbe`, `Symbol ändern...`, `Quellkanal auswählen`, `Kanaleinstellungen`, `Eigenständig machen`, `Alle ähnlichen Clips auswählen`, `Delete`, `Eigenschaften...`) und den Abschnitt `Region` (`Region auswählen`, `Zerhacken`). Die rechte Spalte hat `Sample` (`Als Sample eindeutig machen`, `Sample bearbeiten`, `Stems aus Sample extrahieren`, `Tempo erkennen`, `An Tempo anpassen`), `Automation` (`Automatisieren › Panning` oder `Lautstärke`, `Crossfade mit`) und `Fades` (`Fades zurücksetzen`). Eigene Einträge von LYNX SHARE, etwa `Hier teilen`, `Rückwärts`, `Normalisieren` und `In MIDI umwandeln`, stehen zuletzt unter einer Linie.
@@ -60,13 +61,13 @@ Das Menü der Playlist hat ein Untermenü `Bearbeiten` und eines `Auswählen`. `
 
 Im Kopf einer Spur wählt ein Klick aus, `Ctrl`+Klick fügt hinzu oder entfernt, `Shift`+Klick wählt einen Bereich, und Rechtsklick öffnet das Spurmenü. `Shift`+Mausrad schiebt die Spur nach oben oder unten. Das Lämpchen der Spur schaltet sie stumm (Klick) oder solo (`Ctrl`+Klick oder Rechtsklick). Ziehe die Trennlinie zwischen zwei Spuren, um eine in der Größe zu ändern, oder `Shift`+Ziehen für alle.
 
-Einfaches Ziehen am Kopf einer Spur verschiebt die Spur samt ihrer Gruppe nach oben oder unten; nach rechts oder links gezogen kommt sie in eine Gruppe oder aus ihr heraus. Das ist `Spurkopf ziehen verschiebt die Spur (LYNX)` unter Einstellungen › LYNX extras, standardmäßig an. FL Studio tut bei diesem Ziehen nichts, und mit ausgeschaltetem Extra verschiebt nur `Alt`+Ziehen eine Spur. `Alt+Up` und `Alt+Down` verschieben die gewählten Spuren.
+Einfaches Ziehen am Kopf einer Spur verschiebt die Spur samt ihrer Gruppe nach oben oder unten; nach rechts oder links gezogen kommt sie in eine Gruppe oder aus ihr heraus. Das ist `Spurkopf ziehen verschiebt die Spur (LYNX)` unter Settings › LYNX extras, standardmäßig an. FL Studio tut bei diesem Ziehen nichts, und mit ausgeschaltetem Extra verschiebt nur `Alt`+Ziehen eine Spur. `Alt+Up` und `Alt+Down` verschieben die gewählten Spuren.
 
 Ist `Playlist-Spuren mit Mixer-Spuren verknüpfen` an, gehen die Stummschaltung einer Spur und der Schalter ihrer Mixer-Spur zusammen: Wird einer stummgeschaltet, wird es auch der andere, sodass beide immer denselben Zustand zeigen.
 
 `Ansicht` im Menü der Playlist wählt, was die Spurköpfe zeigen: `Bedienelemente auf Audiospuren anzeigen`, `Pegel auf Audiospuren anzeigen` und `Pegel auf Instrumentenspuren anzeigen`.
 
-`Spurmodus` im Spurmenü macht eine Spur zu `Nicht zugewiesen`, einer `Audiospur` oder einer `Instrumentenspur`, wie in FL Studio. `Audiospur` listet zuerst `Neue Mixerspur(en)` auf und dann jeden Mixer-Insert mit Nummer und Name. Die Wahl gilt für alle gewählten Spuren. `Instrumentenspur` hat `Vorhandenen Kanal verwenden`, `Weitere Plugins...` und die Instrumentenliste des Channel Racks.
+`Spurmodus` im Spurmenü macht eine Spur zu `Nicht zugewiesen`, einer `Audiospur` oder einer `Instrumentenspur`, wie in FL Studio. `Audiospur` listet zuerst `Neue Mixerspur(en)` auf und dann jedes Mixer-Insert mit Nummer und Name. Die Wahl gilt für alle gewählten Spuren. `Instrumentenspur` hat `Vorhandenen Kanal verwenden`, `Weitere Plugins...` und die Instrumentenliste des Channel Racks.
 
 Das `+` oben links in den Spurköpfen öffnet dieselben Optionen für eine neue Spur: `Audiospur hinzufügen`, `Weitere Plugins...` und die Instrumente. Ein Rechtsklick auf `+` fügt sofort eine Audiospur hinzu.
 
@@ -82,6 +83,19 @@ Ist `Pattern-Blöcke (aktuelles Projekt)` im Menü der Playlist an, hat ein Bere
 - `Alt+T` fügt einen Marker hinzu. Klicke auf einen Marker, um dorthin zu springen.
 - `Ctrl`+Mausrad zoomt, `Alt`+Mausrad ändert die Spurhöhe.
 - Der Streifen über dem Lineal zeigt den ganzen Song. Ziehe ihn zum Scrollen, oder ziehe die Ränder seines Fensters zum Zoomen. Ein einfacher Klick dort tut nichts, sodass ein Klick, der für das Lineal gedacht war, die Ansicht nicht verschieben kann.
+
+### Datei-Marker in Audioclips
+
+Eine WAV-Datei kann Marker enthalten, die ein anderes Programm hineingeschrieben hat, etwa Cue-Punkte, benannte Regionen, einen Loop und Tempoinformationen. LYNX SHARE liest sie, wenn die Datei eine `.wav` ist:
+
+- **Cue-Punkte** erscheinen als kleine Fähnchen oben am Audioclip mit einer dünnen Linie durch den Clip: orange für einen Marker, blau für den Anfang einer Region und dunkleres Blau für ihr Ende. Ihre Namen stammen aus der Datei. Zeige auf ein Fähnchen, und die Hinweisleiste nennt seinen Namen.
+- **Regionen** sind Cue-Punkte mit einer Länge. Klicke mit rechts auf den Clip und öffne `Region › Region auswählen`: Die Liste hat `Ganz` und jeden Cue-Punkt mit seinem Namen, und die Wahl eines Eintrags wählt diesen Teil des Clips aus.
+- `Marker der Datei in die Playlist kopieren` im Menü des Clips fügt die Marker der Datei zu den eigenen Markern der Playlist hinzu (`Alt+T` setzt einen von Hand).
+- Der **Loop** der Datei (der erste in ihrem `smpl`-Chunk) wird zum Loop des Samples. Ihre **Tempo**-Information (die `acid`-Beats) und die Slice-Anzahl von FL werden ebenfalls gelesen.
+
+Exportierst du eine WAV, schreiben die Felder `Tempoinformation`, `Loop-Marker` und `Playlist-Marker` im Exportfenster sie zurück in die Datei: die Playlist-Marker als Cue-Punkte mit ihren Namen, den Loop und das Tempo. Siehe [Export](/wiki/exporting/).
+
+Nicht gelesen werden: Marker in anderen Dateitypen (AIFF, FLAC, MP3 und so weiter), in WAV-Dateien, deren Name nicht auf `.wav` endet, oder in 64-Bit-WAV-Dateien (RF64); außerdem die Broadcast-Zeitreferenz und `iXML`-Daten. Solche Dateien spielen, aber ohne ihre Marker.
 
 ## Automation
 
@@ -128,10 +142,11 @@ Das Arrangement-Feld in der Werkzeugleiste schaltet zwischen Arrangements um. Ei
 - Ein Tempo, das ein verknüpfter MIDI-Controller verstellt, ändert die Größe von Audioclips nicht.
 - Unter Linux braucht Video FFmpeg.
 
-## Verwandt
+## Siehe auch
 
 - [Channel Rack](/wiki/channel-rack/)
 - [Automation](/wiki/automation/)
 - [Aufnahme](/wiki/recording/)
 - [Export](/wiki/exporting/)
 - [Layouts](/wiki/layouts/)
+- [Stretch- und Warp-Modi](/wiki/stretch-and-warp-modes/)

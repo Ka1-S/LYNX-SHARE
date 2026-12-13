@@ -1,5 +1,6 @@
 ---
-source: e5206a071d
+source: 1bbce1aa88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Setiap judul di bawah adalah satu masalah. Jika masalahmu tidak ada di sini, laporkan seperti dijelaskan di bagian akhir.
 
@@ -45,6 +46,37 @@ chmod +x LYNX-*.AppImage
 
 `./install.sh` menginstal LYNX SHARE untuk penggunamu di bawah `~/.local` beserta entri menu. `./install.sh --uninstall` menghapusnya.
 
+### LYNX SHARE tidak selesai dimulai
+
+Jika sebuah peluncuran berakhir sebelum jendela siap (crash, hang, atau sistem menghentikan program), peluncuran berikutnya adalah **safe start**. LYNX SHARE melakukannya sendiri. Kamu tidak perlu melakukan apa pun, dan peluncuran setelah safe start berjalan normal.
+
+Safe start melewati apa yang dibaca sebuah peluncuran dari sesi terakhir dan dari plugin-mu:
+
+- proyek start-up: proyek default kosong dibuka sebagai gantinya. File yang kamu berikan di command line dibuka tanpa plugin pihak ketiganya;
+- halaman awal;
+- posisi dan ukuran jendela utama yang tersimpan, serta tata letak panel. Kedua file disimpan, diganti nama menjadi `main-window (before safe start).txt` dan `workspace (before safe start).txt` di [folder pengaturan](/wiki/install/), dan tidak dibaca;
+- pemindaian plugin saat start-up, dan pemuatan plugin LV2 di dalam program.
+
+Sebuah pemberitahuan bernama `Mulai aman` menyebutkannya. Proyek dan pengaturanmu yang lain tidak disentuh.
+
+Jika kamu ingin safe start dengan sengaja, misalnya untuk mencari tahu plugin mana yang menghentikan peluncuran, jalankan:
+
+```
+LYNX.exe --safe-mode
+```
+
+Opsinya sama di setiap sistem. Lihat [Command line](/wiki/command-line/).
+
+### Safe start juga tidak selesai
+
+Jika safe start juga berhenti lebih awal, yang berikutnya adalah **clean start**. LYNX SHARE memindahkan file pengaturan ke folder bernama `Settings before the clean start <date>` di dalam folder pengaturan, dan mulai seperti di komputer baru. Tidak ada yang dihapus. Bahasamu, penyiapan yang sudah selesai, riwayat crash, cadangan, dan proyekmu tetap di tempatnya.
+
+Pesannya menyebutkan bahwa dua peluncuran terakhir tidak selesai. Untuk menemukan file penyebabnya, salin file kembali dari folder baru itu satu per satu dan jalankan LYNX SHARE setelah masing-masing. Jika clean start pun masih tidak berhasil, [laporkan](#report-a-problem) dan lampirkan file crash-nya.
+
+### Proyek yang membuat LYNX SHARE tidak bisa dibuka
+
+Jika hanya satu proyek yang membuatnya crash, pakai `File › Buka tanpa plugin pihak ketiga...`. Setiap plugin mempertahankan pengaturannya. Lihat [Plugin](/wiki/plugins/).
+
 ## Suara
 
 ### Tidak ada suara, atau perangkat audio salah
@@ -57,7 +89,7 @@ chmod +x LYNX-*.AppImage
 |---|---|
 | Windows | Windows Audio (WASAPI), DirectSound, ASIO, dan driver LYNX ASIO bawaan |
 | macOS | Core Audio |
-| Linux | PipeWire (native), JACK, dan ALSA. Pada awal pertama LYNX SHARE membuka yang pertama di antaranya yang punya perangkat |
+| Linux | PipeWire (native), JACK, dan ALSA. Pada peluncuran pertama LYNX SHARE membuka yang pertama di antaranya yang punya perangkat |
 
 ASIO adalah model driver Windows dan hanya ada di Windows. `Opsi › Wizard penyiapan (bahasa, audio, folder plugin)...` juga menguji perangkat audio. Lihat [Pengaturan audio](/wiki/audio-setup/).
 
@@ -121,9 +153,9 @@ Track video dan `Export with video` membutuhkan FFmpeg. LYNX SHARE menjelaskan c
 
 ## Laporan crash
 
-![Pertanyaan laporan crash yang tampil pada awal berikutnya, dengan Send, Show what will be sent, dan Don't send](/assets/img/wiki/crash-report.webp)
+![Pertanyaan laporan crash yang tampil pada peluncuran berikutnya, dengan Send, Show what will be sent, dan Don't send](/assets/img/wiki/crash-report.webp)
 
-Laporan crash bersifat opt-in. Setelah crash atau freeze, awal berikutnya menanyakan apakah laporan akan dikirim.
+Laporan crash bersifat opt-in. Setelah crash atau freeze, peluncuran berikutnya menanyakan apakah laporan akan dikirim.
 
 | Perintah | Fungsinya |
 |---|---|
@@ -164,3 +196,5 @@ Kamu juga bisa membuka issue di [github.com/Ka1-S/LYNX-SHARE/issues](https://git
 - [Instalasi](/wiki/install/)
 - [FAQ](/faq/)
 - [Perlindungan crash](/why/#crash)
+- [Tips performa](/wiki/performance-tips/)
+- [Dukung proyek ini](/wiki/support/)

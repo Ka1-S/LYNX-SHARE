@@ -16,6 +16,19 @@
 <pre><code>chmod +x LYNX-*.AppImage
 ./LYNX-*.AppImage</code></pre>
 <p><code>./install.sh</code> instala o LYNX SHARE para o seu usuário em <code>~/.local</code>, com uma entrada de menu. <code>./install.sh --uninstall</code> o remove.</p>
+<h3 id="lynx-share-does-not-finish-starting">O LYNX SHARE não termina de iniciar</h3>
+<p>Se uma inicialização termina antes de a janela estar pronta (uma falha, um travamento, ou o sistema encerrou o programa), a próxima inicialização é uma <strong>inicialização segura</strong>. O LYNX SHARE faz isso sozinho. Você não precisa fazer nada, e a inicialização depois da segura é uma normal.</p>
+<p>Uma inicialização segura pula o que uma inicialização lê da última sessão e dos seus plugins:</p>
+<ul><li>o projeto de inicialização: abre em seu lugar um projeto padrão vazio. Um arquivo que você deu na linha de comando abre sem os plugins de terceiros dele;</li><li>a página inicial;</li><li>a posição e o tamanho salvos da janela principal, e o layout dos painéis. Os dois arquivos são mantidos, renomeados para <code>main-window (before safe start).txt</code> e <code>workspace (before safe start).txt</code> na <a href="/wiki/install/">pasta de configurações</a>, e não são lidos;</li><li>a busca de plugins na inicialização e o carregamento de plugins LV2 dentro do programa.</li></ul>
+<p>Um aviso chamado <code>Início seguro</code> informa isso. Seus projetos e as outras configurações não são tocados.</p>
+<p>Se você quer uma inicialização segura de propósito, por exemplo para descobrir qual plugin impede uma inicialização, execute:</p>
+<pre><code>LYNX.exe --safe-mode</code></pre>
+<p>A opção é a mesma em todos os sistemas. Veja <a href="/wiki/command-line/">Linha de comando</a>.</p>
+<h3 id="the-safe-start-does-not-finish-either">A inicialização segura também não termina</h3>
+<p>Se uma inicialização segura também para cedo, a próxima é uma <strong>inicialização limpa</strong>. O LYNX SHARE move os arquivos de configurações para uma pasta chamada <code>Settings before the clean start &lt;date&gt;</code> dentro da pasta de configurações, e inicia como num computador novo. Nada é apagado. Seu idioma, a configuração inicial concluída, o histórico de falhas, suas cópias de segurança e seus projetos ficam onde estavam.</p>
+<p>A mensagem diz que as duas últimas inicializações não terminaram. Para achar o arquivo que causou isso, copie arquivos de volta da pasta nova um de cada vez e inicie o LYNX SHARE depois de cada um. Se uma inicialização limpa ainda não funcionar, <a href="#report-a-problem">relate o problema</a> e anexe os arquivos de falha.</p>
+<h3 id="a-project-that-keeps-lynx-share-from-opening">Um projeto que impede o LYNX SHARE de abrir</h3>
+<p>Se é um projeto só que trava, use <code>Arquivo › Abrir sem plugins de terceiros...</code>. Cada plugin mantém as suas configurações. Veja <a href="/wiki/plugins/">Plugins</a>.</p>
 <h2 id="sound">Som</h2>
 <h3 id="no-sound-or-the-wrong-audio-device">Sem som, ou o dispositivo de áudio errado</h3>
 <ol><li>Abra <code>Opções › Configurações de áudio...</code>.</li><li>Escolha um driver.</li><li>Escolha um dispositivo de saída.</li></ol>
@@ -58,4 +71,4 @@
 <h2 id="good-to-know">Bom saber</h2>
 <ul><li>Depois de uma falha, cópias de segurança do seu projeto ficam na pasta de salvamento automático do LYNX SHARE.</li><li>Quando um plugin esteve envolvido na falha, a pergunta oferece rodar esse plugin em um processo separado daqui em diante.</li><li>A pasta de configurações é <code>%APPDATA%\LYNX</code> no Windows, <code>~/Library/Application Support/LYNX</code> no macOS e <code>~/.config/LYNX</code> no Linux.</li></ul>
 <h2 id="related">Veja também</h2>
-<ul><li><a href="/wiki/audio-setup/">Configuração de áudio</a></li><li><a href="/wiki/plugins/">Plugins de terceiros</a></li><li><a href="/wiki/install/">Instalação</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Proteção contra falhas</a></li></ul>
+<ul><li><a href="/wiki/audio-setup/">Configuração de áudio</a></li><li><a href="/wiki/plugins/">Plugins de terceiros</a></li><li><a href="/wiki/install/">Instalação</a></li><li><a href="/faq/">FAQ</a></li><li><a href="/why/#crash">Proteção contra falhas</a></li><li><a href="/wiki/performance-tips/">Dicas de desempenho</a></li><li><a href="/wiki/support/">Apoie o projeto</a></li></ul>

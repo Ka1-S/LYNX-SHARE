@@ -37,6 +37,7 @@ modifica le note.
 • Editing audio: i plugin ARA 2 come Melodyne lavorano direttamente sulle clip audio, un editor di note polifonico sposta e riaccorda le singole note all'interno degli accordi, e l'audio si converte in MIDI.
 • Bassa latenza: ASIO (compreso il driver ASIO di LYNX SHARE, per qualsiasi dispositivo), WASAPI in modalità condivisa ed esclusiva.
 • Registra audio e MIDI (anche MPE), modifica l'audio, automatizza qualsiasi parametro ed esporta in WAV, FLAC, MP3, OGG, AIFF, M4A o stem.
+• Campioni e preset: WAV (con i suoi punti cue), AIFF, FLAC, OGG, MP3, M4A e SFZ; preset dei plugin in .fst, .fxp, .fxb, .vstpreset e .lynxpreset.
 • Funziona offline: nessun account, e nulla si connette a internet finché non lo dici tu.
 • Interfaccia in 15 lingue, tra cui italiano, inglese, portoghese, spagnolo, francese, tedesco, olandese, polacco, russo, turco, giapponese, coreano e cinese.
 

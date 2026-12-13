@@ -1,5 +1,6 @@
 ---
-source: d0d9cb802d
+source: efb5c87576
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![각 플러그인 파일을 별도 프로세스에서 검사한다는 안내가 있는 플러그인 관리자 아래쪽](/assets/img/wiki/plugin-manager-scan.webp)
 
@@ -24,7 +25,7 @@ LYNX SHARE는 다른 제작사의 악기와 이펙트 플러그인을 호스팅�
 
 macOS에서는 VST2를 호스팅하지 않습니다. Linux에서는 직접 설치하는 [yabridge](https://github.com/robbert-vdh/yabridge)와 Wine을 통해 Windows 플러그인이 동작합니다. yabridge가 동기화하는 폴더를 플러그인 폴더로 추가하세요.
 
-REAPER의 이펙트·악기 형식인 JSFX 스크립트는 모든 시스템에서 실행됩니다. LYNX SHARE에는 무료 스크립트 31개(chokehold 제작, MIT 라이선스)가 함께 들어 있으며, 브라우저의 `플러그인 데이터베이스 › 이펙트 › JSFX`와 `플러그인 데이터베이스 › 제너레이터 › JSFX`, 플러그인 선택기에서 찾을 수 있습니다. `Documents/LYNX/JSFX`와 REAPER의 Effects 폴더에 있는 스크립트도 찾아내며, `설정 › 파일 › JSFX 폴더`에서 폴더를 더 추가할 수 있습니다. LYNX SHARE는 스크립트의 슬라이더를 자체 패널에 보여 줍니다. 자체 화면을 그리는 스크립트는 슬라이더만 보여 줍니다.
+REAPER의 이펙트·악기 형식인 JSFX 스크립트는 모든 시스템에서 실행됩니다. LYNX SHARE에는 무료 스크립트 31개(chokehold 제작, MIT 라이선스)가 함께 들어 있으며, 브라우저의 `플러그인 데이터베이스 › 이펙트 › JSFX`와 `플러그인 데이터베이스 › 제너레이터 › JSFX`, 플러그인 선택기에서 찾을 수 있습니다. `Documents/LYNX/JSFX`와 REAPER의 Effects 폴더에 있는 스크립트도 찾아내며, `설정 › 파일 › JSFX 폴더`에서 폴더를 더 추가할 수 있습니다. LYNX SHARE는 스크립트의 슬라이더를 자체 패널에 보여 줍니다. 스크립트가 자체 그래픽(미터, 곡선, 건반)을 그리는 부분인 `@gfx` 섹션은 그려지지 않습니다. 그런 스크립트도 소리는 나지만 슬라이더로만 설정할 수 있습니다.
 
 ## 플러그인 관리자
 
@@ -119,7 +120,7 @@ Facet EQ, Apex Limiter, LYNX Tune, LYNX Model 같은 LYNX SHARE 자체 이펙트
 
 ## Plugin database 폴더
 
-[Browser](/wiki/browser/)의 Plugin database 폴더, 플러그인 선택기, 플러그인 메뉴는 디스크의 폴더 하나, 즉 내 문서 폴더의 `LYNX/Plugin database`입니다. 열려면 Browser에서 `플러그인 데이터베이스`를 오른쪽 클릭하고 `열기`을 고르세요.
+[브라우저](/wiki/browser/)의 Plugin database 폴더, 플러그인 선택기, 플러그인 메뉴는 디스크의 폴더 하나, 즉 내 문서 폴더의 `LYNX/Plugin database`입니다. 열려면 브라우저에서 `플러그인 데이터베이스`를 오른쪽 클릭하고 `열기`을 고르세요.
 
 - `이펙트`와 `제너레이터`에는 플러그인마다 `.lynxplugin` 파일이 하나씩 들어 있습니다. 폴더와 하위 폴더(최대 4단계)를 만들어 파일을 옮기세요.
 - 파일 이름을 바꾸면 메뉴에 나오는 플러그인 이름이 바뀝니다. 파일을 삭제하면 그 플러그인이 메뉴에서 빠집니다. 플러그인이 제거되지는 않습니다.

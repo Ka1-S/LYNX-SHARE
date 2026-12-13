@@ -1,5 +1,6 @@
 ---
-source: cbd205f138
+source: 6b8eb94a84
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página MIDI das configurações: dispositivos de entrada, dispositivos de saída com sincronização mestre e sincronização externa](/assets/img/wiki/settings-midi.webp)
 
@@ -47,11 +48,11 @@ A página MIDI lista os vínculos em `Vínculos (deste projeto, depois os globai
 
 Os parâmetros de um plugin de terceiros são acessados por `Automatizar parâmetro do plugin` no menu do canal ou no menu do slot de efeito. Cada parâmetro ali tem os mesmos itens de vínculo. Veja [Automação](/wiki/automation/).
 
-## Configurações de controle remoto
+## Remote control settings
 
 `Vincular a controlador...` abre esta janela, como no FL Studio. `Configurações de vínculo global` (de `Substituir vínculo global...`) tem os mesmos campos, menos a lista de vínculos, `Omni`, o controlador interno e `Remover conflitos`. Um clique duplo em um vínculo na lista da página MIDI também a abre.
 
-| Configuração | O que faz |
+| Opção | O que faz |
 |---|---|
 | `Porta`, `Canal`, `Ctrl` | O número da porta de entrada MIDI, o canal MIDI e o número do controlador. Clique com o botão direito em `Ctrl` para ver os controladores padrão pelo nome. `Nota C0` nessa lista cria um vínculo de nota: aumente o número a partir daí para outra tecla |
 | `Detectar automaticamente` | Ligado por padrão. Mova um controle do seu dispositivo e os números são preenchidos |
@@ -74,7 +75,7 @@ Um perfil de controlador configura os botões de transporte, faders, knobs, pads
 
 | Perfil | O que ele mapeia |
 |---|---|
-| `Mackie Control Universal` | Faders para os volumes dos inserts e o Master. V-Pots para pan, para os parâmetros do plugin do canal selecionado ou para os volumes do Channel Rack. Arm, solo, mudo e seleção por strip, bancos de faders, play, stop, record, rewind, forward, modo Pattern ou Song, metrônomo, desfazer e a jog wheel. O display mostra nomes e valores |
+| `Mackie Control Universal` | Faders para os volumes dos inserts e o Master. V-Pots para pan, para os parâmetros do plugin do canal selecionado ou para os volumes do Channel Rack. Arm, solo, mute e seleção por strip, bancos de faders, play, stop, record, rewind, forward, modo Pattern ou Song, metrônomo, desfazer e a jog wheel. O display mostra nomes e valores |
 | `Mackie Control Extender (XT)` | O mesmo para mais 8 strips. As unidades dividem um só banco, na ordem da lista `Dispositivos de entrada` |
 | `Novation Launchkey MK3 (DAW mode)` | Pots para pan, volume ou parâmetros de plugin, faders para volume, botões dos faders selecionam um insert. Botões de banco, play, stop, record, loop, metrônomo e desfazer. Os pads Session são os 16 steps do canal selecionado. Use na segunda porta do teclado |
 | `Akai APC Key 25 mk2` | Knobs para volume, pan ou parâmetros de plugin. As duas fileiras de pads de cima são os 16 steps do canal selecionado, e as três de baixo tocam notas. Os botões de faixa selecionam um insert. Stop, play e record. Use na segunda porta |
@@ -134,12 +135,12 @@ No [layout de lançamento de clipes](/wiki/layouts/), clipes, cenas e botões po
 
 `Dispositivos de saída`, na página MIDI, envia o transporte para hardware e outros programas. Marque `Enviar sincronização mestre` para um dispositivo e escolha `MIDI clock` (com Start, Continue, Stop e Song Position Pointer) ou MIDI Time Code. `Deslocamento (ms)` envia a sincronização mais tarde com um valor positivo e mais cedo com um negativo. `Enviar all notes off` envia essa mensagem ao dispositivo na inicialização e depois de uma exportação.
 
-`Sincronizar com clock externo` funciona no sentido oposto: o LYNX SHARE segue o clock MIDI da entrada que você escolher, com o tempo, Start, Continue, Stop e Song Position Pointer dela. `Deslocamento da sincronização externa (milissegundos)` faz o LYNX SHARE tocar mais tarde com um valor positivo e mais cedo com um negativo. `Estado` mostra se há um clock em andamento.
+`Sincronizar com clock externo` funciona no sentido oposto: o LYNX SHARE segue o clock MIDI da entrada que você escolher, com o andamento, Start, Continue, Stop e Song Position Pointer dela. `Deslocamento da sincronização externa (milissegundos)` faz o LYNX SHARE tocar mais tarde com um valor positivo e mais cedo com um negativo. `Estado` mostra se há um clock em andamento.
 
 ## Bom saber
 
 - Escolher uma entrada para `Sincronizar com clock externo` liga esse dispositivo em `Dispositivos de entrada`.
-- Um tempo movido por um controlador MIDI vinculado não redimensiona os clipes de áudio. Digite ou defina o tempo final.
+- Um andamento movido por um controlador MIDI vinculado não redimensiona os clipes de áudio. Digite ou defina o andamento final.
 - Para gravar o que você toca, veja [Gravação](/wiki/recording/). As notas que chegam podem ser ajustadas a uma escala no [Piano Roll](/wiki/piano-roll/).
 - CC MIDI, aftertouch de canal e pitch bend enviados a um plugin podem ser automatizados com `Automatizar controlador MIDI (CC, aftertouch, pitch bend)`.
 - Uma nota segurada por um pedal é gravada até o momento em que o pedal sobe.
@@ -154,3 +155,7 @@ No [layout de lançamento de clipes](/wiki/layouts/), clipes, cenas e botões po
 - [Channel Rack](/wiki/channel-rack/)
 - [Configurações](/wiki/settings/)
 - [Atalhos](/wiki/shortcuts/)
+- [MPE: expressão por nota](/wiki/mpe/)
+- [Sincronizar com hardware](/wiki/sync-with-hardware/)
+- [Toque e gamepad](/wiki/touch-and-gamepad/)
+- [Tocar um sintetizador de hardware](/wiki/hardware-synth/)

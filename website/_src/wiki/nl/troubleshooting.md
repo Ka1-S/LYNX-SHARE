@@ -1,5 +1,6 @@
 ---
-source: e5206a071d
+source: 1bbce1aa88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Elke kop hieronder is één probleem. Staat het jouwe er niet bij, meld het dan zoals aan het einde beschreven.
 
@@ -44,6 +45,37 @@ chmod +x LYNX-*.AppImage
 ```
 
 `./install.sh` installeert LYNX SHARE voor jouw gebruiker onder `~/.local`, met een menu-item. `./install.sh --uninstall` verwijdert het.
+
+### LYNX SHARE start niet helemaal op
+
+Als een start eindigt voordat het venster klaar is (een crash, een vastloper, of het systeem beëindigde het programma), is de volgende start een **veilige start**. LYNX SHARE doet dit zelf. Je hoeft niets te doen, en de start na de veilige start is weer een gewone.
+
+Een veilige start slaat over wat een start uit de laatste sessie en uit je plugins inleest:
+
+- het startproject: er opent in plaats daarvan een leeg standaardproject. Een bestand dat je op de opdrachtregel meegaf, opent zonder zijn plugins van derden;
+- de startpagina;
+- de opgeslagen plek en grootte van het hoofdvenster, en de paneelindeling. Beide bestanden blijven bewaard, hernoemd naar `main-window (before safe start).txt` en `workspace (before safe start).txt` in de [instellingenmap](/wiki/install/), en worden niet ingelezen;
+- de pluginscan bij het opstarten, en het laden van LV2-plugins binnen het programma.
+
+Een melding met de naam `Veilige start` zegt dit. Je projecten en andere instellingen blijven onaangeroerd.
+
+Wil je met opzet een veilige start, bijvoorbeeld om uit te zoeken welke plugin een start tegenhoudt, voer dan uit:
+
+```
+LYNX.exe --safe-mode
+```
+
+De optie is op elk systeem hetzelfde. Zie [Opdrachtregel](/wiki/command-line/).
+
+### De veilige start eindigt ook niet
+
+Stopt een veilige start ook voortijdig, dan is de volgende een **schone start**. LYNX SHARE verplaatst de instellingenbestanden naar een map met de naam `Settings before the clean start <date>` in de instellingenmap, en start als op een nieuwe computer. Er wordt niets verwijderd. Je taal, de afgeronde setup, de crashgeschiedenis, je back-ups en je projecten blijven waar ze waren.
+
+De melding zegt dat de laatste twee starts niet zijn voltooid. Om het bestand te vinden dat het veroorzaakte, kopieer je bestanden één voor één uit de nieuwe map terug en start je LYNX SHARE na elk bestand. Werkt een schone start nog steeds niet, [meld het dan](#report-a-problem) en voeg de crashbestanden toe.
+
+### Een project waardoor LYNX SHARE niet opent
+
+Als één project de crash veroorzaakt, gebruik dan `Bestand › Openen zonder plugins van derden...`. Elke plugin behoudt zijn instellingen. Zie [Plugins](/wiki/plugins/).
 
 ## Geluid
 
@@ -137,7 +169,7 @@ Crashrapporten zijn opt-in. Na een crash of een vastloper vraagt de volgende sta
 
 Een rapport bevat de LYNX SHARE-versie, het besturingssysteem, de cpu, de videokaarten en hun drivers, de schermgrootte, de audiodriver en het apparaat, het crash- of freezebestand, de laatste 60 stappen van de sessie en de namen en versies van de geladen plugins van derden.
 
-Het bevat geen audio, projecten, samples, de naam van je computer of je gebruikersnaam. De server slaat geen IP-adres op. Verstuurde id's staan in `crash-reports\sent.log` in de map met instellingen. Om een rapport te laten verwijderen, open je een issue met de id ervan. De volledige tekst staat in het [privacybeleid](https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md).
+Het bevat geen audio, projecten, samples, de naam van je computer of je gebruikersnaam. De server slaat geen IP-adres op. Verstuurde id's staan in `crash-reports\sent.log` in de instellingenmap. Om een rapport te laten verwijderen, open je een issue met de id ervan. De volledige tekst staat in het [privacybeleid](https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md).
 
 ## Een probleem melden
 
@@ -153,9 +185,9 @@ Je kunt ook een issue openen op [github.com/Ka1-S/LYNX-SHARE/issues](https://git
 
 ## Goed om te weten
 
-- Na een crash staan back-ups van je project in de map van LYNX SHARE voor automatisch opslaan.
+- Na een crash staan back-ups van je project in de autosave-map van LYNX SHARE.
 - Als een plugin bij de crash betrokken was, biedt de vraag aan om die plugin voortaan in een apart proces te draaien.
-- De map met instellingen is `%APPDATA%\LYNX` op Windows, `~/Library/Application Support/LYNX` op macOS en `~/.config/LYNX` op Linux.
+- De instellingenmap is `%APPDATA%\LYNX` op Windows, `~/Library/Application Support/LYNX` op macOS en `~/.config/LYNX` op Linux.
 
 ## Gerelateerd
 
@@ -164,3 +196,5 @@ Je kunt ook een issue openen op [github.com/Ka1-S/LYNX-SHARE/issues](https://git
 - [Installeren](/wiki/install/)
 - [FAQ](/faq/)
 - [Crashbeveiliging](/why/#crash)
+- [Prestatietips](/wiki/performance-tips/)
+- [Het project steunen](/wiki/support/)

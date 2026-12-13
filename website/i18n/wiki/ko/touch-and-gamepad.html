@@ -1,0 +1,18 @@
+<p>LYNX SHARE의 두 가지 추가 기능은 마우스와 키보드 없이도 앱을 다룰 수 있게 해 줍니다. 둘 다 켜기 전까지는 꺼져 있으며, 무시해도 아무 부담이 없습니다.</p>
+<h2 id="touch-screen">터치 스크린</h2>
+<p>터치 모드는 터치 스크린이 있는 노트북과 태블릿을 위한 것입니다. 마우스는 전과 똑같이 동작합니다.</p>
+<ol><li>LYNX SHARE가 처음 손가락을 감지하면 <code>터치 모드 켜기</code>를 제안합니다. Simple 레이아웃의 <code>보기 › 터치 모드</code>나 <code>옵션 › LYNX 추가 기능...</code>의 스위치로도 켤 수 있습니다.</li><li>손가락을 사용합니다.</li></ol>
+<div class="tablewrap"><table><thead><tr><th>제스처</th><th>기능</th></tr></thead><tbody><tr><td>탭</td><td>클릭</td></tr><tr><td>드래그</td><td>마우스 드래그. 손가락이 약 10픽셀까지 움직여도 탭으로 인정됩니다</td></tr><tr><td>길게 누르기(약 0.5초)</td><td>그 자리의 우클릭: 손가락 아래에 있는 대상의 메뉴. 모든 레이아웃에서 작동합니다</td></tr><tr><td>노브를 길게 누르기</td><td><code>-</code>와 <code>+</code> 버튼이 있는 값 팝업이 열립니다</td></tr><tr><td>두 손가락을 함께 움직이기</td><td>타임라인과 에디터를 스크롤합니다</td></tr><tr><td>핀치</td><td>타임라인과 에디터를 확대, 축소합니다</td></tr></tbody></table></div>
+<p><a href="/wiki/simple-layout/">Simple 레이아웃</a>에서는 터치 모드가 컨트롤을 손가락 크기로 키우기도 합니다(<code>보기</code> 메뉴의 <code>큰 컨트롤 (터치 크기)</code>와 같습니다). 두 손가락 스크롤과 핀치는 Simple 레이아웃에서만 작동합니다. 다른 레이아웃에서는 탭, 드래그, 길게 누르기를 쓸 수 있습니다.</p>
+<p>손가락으로 노트를 연주하려면 <a href="/wiki/midi-controllers/">MIDI 컨트롤러</a>의 터치 키보드를 참고하세요.</p>
+<h2 id="game-controller">게임 컨트롤러</h2>
+<p>게임 컨트롤러로 트랜스포트를 조작할 수 있고, 어떤 컨트롤에도 연결할 수 있습니다. Windows에서 Xbox 스타일 컨트롤러로 동작합니다. 다른 시스템에서는 설정에 <code>이 시스템에서는 아직 게임 컨트롤러를 지원하지 않습니다.</code>라고 나옵니다.</p>
+<ol><li>컨트롤러를 연결합니다.</li><li><code>옵션 › MIDI 설정...</code>(<code>F10</code>)를 열고 <code>게임 컨트롤러 사용</code>를 체크합니다.</li><li>LYNX SHARE에 <code>게임 컨트롤러 연결됨</code>가 표시됩니다. 뽑으면 <code>게임 컨트롤러 연결 끊김</code>가 표시됩니다.</li></ol>
+<h3 id="the-default-map">기본 매핑</h3>
+<div class="tablewrap"><table><thead><tr><th>컨트롤</th><th>기능</th></tr></thead><tbody><tr><td><code>A</code></td><td>재생 / 정지</td></tr><tr><td><code>B</code></td><td>녹음</td></tr><tr><td><code>X</code></td><td>실행 취소</td></tr><tr><td><code>Y</code></td><td>메트로놈</td></tr><tr><td>D-pad 위 / 아래</td><td>이전 트랙 / 다음 트랙</td></tr><tr><td>D-pad 왼쪽 / 오른쪽</td><td>한 마디 뒤로 / 한 마디 앞으로</td></tr><tr><td><code>LB</code> / <code>RB</code></td><td>이전 패턴 / 다음 패턴</td></tr><tr><td><code>시작</code></td><td>내보내기 창</td></tr><tr><td><code>뒤로</code> (누르고 있기)</td><td>전체 매핑 그림을 보여 줍니다</td></tr><tr><td><code>LT</code> / <code>RT</code></td><td>누르고 있는 동안 선택한 트랙의 볼륨을 내림 / 올림. 끝까지 누르면 초당 12 dB</td></tr><tr><td>왼쪽 스틱, 좌우</td><td>선택한 트랙의 팬</td></tr><tr><td>오른쪽 스틱</td><td>비어 있음: 아무 노브에나 연결하세요</td></tr></tbody></table></div>
+<h3 id="link-a-button-or-stick-to-a-control">버튼이나 스틱을 컨트롤에 연결하기</h3>
+<p>모든 버튼과 스틱은 채널 16으로 MIDI 컨트롤러도 보냅니다. 버튼은 누르면 127, 떼면 0을 보냅니다. 스틱과 트리거는 0~127을 보내며, 스틱의 중앙은 64입니다.</p>
+<ol><li>노브를 우클릭하고 <code>MIDI 컨트롤러에 연결(컨트롤러의 노브를 움직이세요)</code>를 선택합니다.</li><li>컨트롤러의 스틱을 움직이거나 버튼을 누릅니다.</li></ol>
+<p>이 연결은 다른 <a href="/wiki/midi-controllers/">MIDI 컨트롤러 연결</a>과 똑같이 작동합니다. 사용되는 컨트롤러 번호는 버튼 14개에 102~115, 트리거에 20과 21, 스틱 축에 116~119입니다.</p>
+<h2 id="related">관련 문서</h2>
+<ul><li><a href="/wiki/simple-layout/">Simple 레이아웃</a></li><li><a href="/wiki/midi-controllers/">MIDI 컨트롤러</a></li><li><a href="/wiki/settings/">설정</a></li></ul>

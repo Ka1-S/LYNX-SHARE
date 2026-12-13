@@ -49,6 +49,7 @@ save CPU, a command search for every action, and two projects open side by side 
 retunes single notes inside chords, and audio converts to MIDI.
 • Low latency: ASIO (including LYNX SHARE's own ASIO driver for any device), WASAPI shared and exclusive modes.
 • Record audio and MIDI (MPE too), edit audio, automate anything, render to WAV, FLAC, MP3, OGG, AIFF, M4A or stems.
+• Samples and presets: WAV (with its cue points), AIFF, FLAC, OGG, MP3, M4A and SFZ; plugin presets in .fst, .fxp, .fxb, .vstpreset and .lynxpreset.
 • Works offline: no account, and nothing goes online until you say so.
 • Interface in 15 languages: English, Portuguese (Brazil), Spanish, French, German, Italian, Dutch, Polish, Russian, Turkish, Indonesian, Japanese, Korean and Chinese (Simplified and Traditional).
 

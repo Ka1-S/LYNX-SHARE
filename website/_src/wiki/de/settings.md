@@ -1,5 +1,6 @@
 ---
-source: fa1e3176f6
+source: 7abe4724cc
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Seite Allgemein des Einstellungsfensters, mit den Seitenreitern oben](/assets/img/wiki/settings-general.webp)
 
@@ -48,7 +49,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 
 | Einstellung | Was sie tut |
 |---|---|
-| `Layout-Stil` | Pattern-Arbeitsablauf (Standard), Clip-Start-Arbeitsablauf oder einfacher Arbeitsablauf |
+| `Layout-Stil` | Pattern-Layout (Standard), Clip-Launch-Layout oder einfaches Layout |
 | `Standardvorlage`, `Projekt beim Start` | Die Vorlage, die mit `Datei › Neu` öffnet, und was beim Start öffnet: `Leeres Projekt`, `Standardvorlage` oder `Zuletzt verwendetes Projekt`. Mit `Datei › Als Vorlage speichern...` fügst du eigene hinzu |
 | `Session-Clips aus Live-Sets` | Wohin die Session-Clips eines importierten Live-Sets gehen: ins Clip-Raster oder in die Playlist nach dem Arrangement |
 | `Sprache`, `Oberflächen-Schriftart` | Gelten ab dem nächsten Start. Die Schriftenliste zeigt jede Schrift in ihrem eigenen Schriftbild |
@@ -62,11 +63,11 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | Bearbeiten | Tastatur-Klavier, Kanal-Editoren offen halten, die Suchzeit merken, gedehnte Pattern-Clips loopen |
 | `Alle neuen Plugins ablösen` | An: Das Fenster eines neu hinzugefügten Plugins öffnet sich abgelöst, über den Panels. Aus (Standard): Es öffnet sich angedockt im Hauptfenster |
 | `Monophones Malen in der Piano Roll` | An: Das Werkzeug Zeichnen ersetzt die Noten unter jeder neuen Note, und Shift malt darüber. Aus: umgekehrt |
-| `Verknüpfte Module automatisch auswählen` | Wenn ein Plugin-Fenster den Fokus bekommt, wird seine Mixer-Spur gewählt. Standardmäßig an |
+| `Verknüpfte Module automatisch auswählen` | Wenn ein Plugin-Fenster den Fokus bekommt, wird seine Mixerspur gewählt. Standardmäßig an |
 | `Vorrang der Schreibmaschinentastatur standardmäßig deaktivieren` | Für Plugins, die du ab dann hinzufügst. Standardmäßig aus |
 | `Maximale Rückgängig-Schritte` | 25 bis 1000 |
 | `Meldungen verwalten` | Unter `Hinweise und Warnungen`. Angehakte Meldungen werden gezeigt. Nimm bei einer den Haken weg, um ihre Nachfrage zu überspringen |
-| Sicherung | Wie oft eine Sicherungskopie gespeichert wird, wie viele pro Projekt behalten werden, und `Sicherungsordner öffnen`. `Beim Speichern eines neuen Projekts nach Name und Ort fragen (FLs Speichern-unter-Fenster)` schaltet das Fenster „Save as“ nach `Nicht mehr anzeigen` wieder ein |
+| Sicherung | Wie oft eine Sicherungskopie gespeichert wird, wie viele pro Projekt behalten werden, und `Sicherungsordner öffnen`. `Beim Speichern eines neuen Projekts nach Name und Ort fragen (FLs Speichern-unter-Fenster)` schaltet das Speichern-unter-Fenster nach `Nicht mehr anzeigen` wieder ein |
 | `Plugins in einem separaten Prozess ausführen` | Ein abstürzendes Plugin reißt LYNX SHARE nicht mit. Standardmäßig aus |
 | `Fehlende Plugins durch LYNX-SHARE-Entsprechungen ersetzen` | Standardmäßig an. Nutzt ein Projekt ein Fremd-Plugin, das nicht installiert ist, lädt der Ersatz von LYNX SHARE mit passenden Einstellungen, wo es einen gibt. Das Projekt behält das Original-Plugin und nutzt es wieder, sobald es installiert ist |
 | `Anzahl offener Plugin-Editoren begrenzen` | Höchstens 25 Plugin-Editor-Fenster bleiben offen. Standardmäßig an |
@@ -96,13 +97,13 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 
 ## LYNX extras
 
-`Optionen › LYNX-Extras...`. Die eigenen Zusätze von LYNX SHARE an einem Ort. Einige, die nur das Aussehen ändern, sind standardmäßig an, ebenso ein paar kleine Ergänzungen: auf die Playlist gezogene MIDI-Dateien werden zu Pattern-Clips, der Gain-Griff eines Clips bleibt im Blick, neue Projekte im Clip-launch-Layout bekommen für jede Spur eine Mixerspur, die Liste „Zuletzt verwendet“ und eine Zeile pro Plugin in den Plugin-Listen sowie die MIDI-Vorschau, die Tab-Vervollständigung und Neueste Downloads im Browser, und im Clip-launch-Layout folgt abgelegtes Audio dem Tempo. Zwei der eingeschalteten ändern den Klang: Gedehnte Pattern-Clips wiederholen ihr Pattern, und im Simple-Layout übernimmt ein abgelegter Loop Tempo und Tonart aus seinem Audio. Die übrigen sind aus. **Wie FL** schaltet alle Extras aus bis auf zwei, die auch FL Studio hat: Esc schließt das fokussierte Fenster, und der Startbildschirm. **Empfohlen** setzt jedes auf seinen Standard zurück. Jeder Schalter ist dieselbe Einstellung wie im Menü oder auf der Seite, die seine Zeile nennt, und die Zeile jedes standardmäßig eingeschalteten sagt es.
+`Optionen › LYNX-Extras...`. Die eigenen Zusätze von LYNX SHARE an einem Ort. Einige, die nur das Aussehen ändern, sind standardmäßig an, ebenso ein paar kleine Ergänzungen: auf die Playlist gezogene MIDI-Dateien werden zu Pattern-Clips, der Gain-Griff eines Clips bleibt im Blick, neue Projekte im Clip-Launch-Layout bekommen für jede Spur eine Mixerspur, die Liste „Zuletzt verwendet“ und eine Zeile pro Plugin in den Plugin-Listen sowie die MIDI-Vorschau, die Tab-Vervollständigung und Neueste Downloads im Browser, und im Clip-Launch-Layout folgt abgelegtes Audio dem Tempo. Zwei der eingeschalteten ändern den Klang: Gedehnte Pattern-Clips wiederholen ihr Pattern, und im Simple-Layout übernimmt ein abgelegter Loop Tempo und Tonart aus seinem Audio. Die übrigen sind aus. **FL-exact** schaltet alle Extras aus bis auf zwei, die auch FL Studio hat: Esc schließt das fokussierte Fenster, und der Startbildschirm. **Recommended** setzt jedes auf seinen Standard zurück. Jeder Schalter ist dieselbe Einstellung wie im Menü oder auf der Seite, die seine Zeile nennt, und die Zeile jedes standardmäßig eingeschalteten sagt es.
 
-| Einstellung | Was sie macht |
+| Einstellung | Was sie tut |
 |---|---|
 | `Lautheitsanzeige neben dem Master (LYNX)` | Short-Term- und Integrated-Lautheit (LUFS) und True Peak des Masters, mit einem Reset-Button |
 | `Nur benutzte Inserts anzeigen` | Blendet die Mixer-Inserts aus, die nichts nutzt |
-| `Verbindungen zu gelöschten Inserts grau behalten (LYNX)` | Beim Löschen eines Inserts bleiben die Verbindungen, die in es gingen, erhalten, sodass sie wieder verbunden werden können |
+| `Verbindungen zu gelöschten Inserts grau behalten (LYNX)` | Beim Löschen eines Inserts bleiben die Verbindungen, die in ihn gingen, erhalten, sodass sie wieder verbunden werden können |
 | `Mixer-Gruppen folgen der Playlist (LYNX)` | Die Gruppen des Mixers spiegeln die Spurgruppen der Playlist |
 | `Automationsspuren` | Automation kann in Spuren unter einer Playlist-Spur liegen |
 | `Lineal: Song-Takte (LYNX)` | Das Lineal des Piano Roll zeigt die Taktnummern der Stelle im Song, an der das Pattern spielt |
@@ -114,11 +115,11 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Spurkopf ziehen verschiebt die Spur (LYNX)` | An. Einfaches Ziehen am Kopf einer Playlist-Spur verschiebt die Spur. Aus: Das tut nur `Alt`+Ziehen, wie in FL Studio |
 | `Ctrl+V pastes files copied in the file manager (LYNX)` | An. Audio- oder MIDI-Dateien, die du in deinem Dateimanager kopiert hast, werden so eingefügt, wie ein Ablegen sie platzieren würde: in der Playlist, im Channel Rack oder im Browser |
 | `Einen Effekt-Slot auf einen anderen Insert ziehen, um ihn zu kopieren (LYNX)` | An. Der Name eines Slots, aus dem Effektbereich auf einen Streifen gezogen, kopiert den Effekt mit seinen Einstellungen |
-| `Speichern unter und In neuem Projektordner speichern nutzen das Speichern-unter-Fenster (LYNX)` | Aus. Speichern unter nutzt bei einem schon gespeicherten Projekt das Fenster „Save as“ statt des Dateidialogs |
+| `Speichern unter und In neuem Projektordner speichern nutzen das Speichern-unter-Fenster (LYNX)` | Aus. Speichern unter nutzt bei einem schon gespeicherten Projekt das Speichern-unter-Fenster statt des Dateidialogs |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | An. Sind im Channel Rack mehrere Kanäle gewählt, bewegt sich der Regler auf jedem von ihnen |
 | `Regler und Stummschalter eines ausgewählten Kanals ändern alle ausgewählten Kanäle (LYNX)` | Aus. Dasselbe ohne `Shift`, auch für ein Zurücksetzen und den Stummschalter, wie im Mixer von Ableton Live |
 | `Neueste Downloads im Browser (LYNX)` | An. Der Browser listet die Audiodateien, die in deinem Downloads-Ordner ankommen, jede mit einer Schaltfläche `Analysieren`, und ein Hinweis bietet an, eine neue zu analysieren. Siehe [Browser](/wiki/browser/#recent-downloads) |
-| `Im Clip-launch-Layout gezogenes Audio folgt dem Tempo` | An. Im Clip-launch-Layout abgelegtes Audio wird auf das Projekttempo gewarpt (Auto-warp), im selben Rückgängig-Schritt wie das Ablegen |
+| `Im Clip-launch-Layout gezogenes Audio folgt dem Tempo` | An. Im Clip-Launch-Layout abgelegtes Audio wird auf das Projekttempo gewarpt (Auto-warp), im selben Undo-Schritt wie das Ablegen |
 | `Auf die Playlist gezogenes Audio folgt dem Tempo (Pattern-Layout, LYNX)` | Aus. Dasselbe im Pattern-Layout, wo FL Studio einen abgelegten Clip so lässt, wie er ist |
 
 ## Projekt
@@ -140,7 +141,7 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Comp-Überblendung` | Die Länge der Überblendung beim Comping von Takes, in Millisekunden |
 | `Abgeschnittene Noten in Clips spielen` | Eine Note, die vor einem Pattern-Clip beginnt, spielt ab dem Clipanfang |
 | `Schnelles Declick für Cut-Gruppen` | Schnelleres Ausblenden, wenn Cut-Gruppen Noten abschneiden |
-| `Panorama-Gesetz` | Kreisförmig (Mitte bei 0 dB, +3 dB auf der Seite, zu der gepant wird) oder Dreieckig (die lautere Seite behält ihren Pegel). Für Mixer-Inserts und Sampler-Kanäle |
+| `Panorama-Gesetz` | Circular (Mitte bei 0 dB, +3 dB auf der Seite, zu der gepant wird) oder Triangular (die lautere Seite behält ihren Pegel). Für Mixer-Inserts und Sampler-Kanäle |
 
 ## Anpassen
 
@@ -157,6 +158,38 @@ Das Fenster `Anpassen` ist keine Seite der Einstellungen. Klicke mit rechts auf 
 
 `Optionen › Projektinfo...`. Titel, Autor, Genre, Weblink und Kommentare des Projekts sowie `Diese Seite beim Öffnen des Projekts anzeigen`. Unten stehen der Zeitpunkt der Erstellung des Projekts und die Arbeitszeit.
 
+## Wo LYNX Caches ablegt
+
+LYNX SHARE legt einige Arbeitsergebnisse auf der Festplatte ab, damit das nächste Abspielen oder Öffnen schneller geht. Diese Dateien kannst du jederzeit löschen. Sie werden bei Bedarf neu erzeugt, und kein Projekt hängt von ihnen ab, bis auf einen Fall weiter unten.
+
+| Was | Wo | Größe |
+|---|---|---|
+| Gedehnte Kopien von Samples (entstehen, wenn du Tempo oder Tonhöhe änderst) | Ein Ordner namens `LYNX-cache` im temporären Ordner des Systems | Wird auf 3/4 von 1 GB gekürzt, wenn er über 1 GB liegt, die ältesten zuerst |
+| Dekodierte Kopien von Samples, die kein WAV sind, für schnelles Abspielen | Derselbe Ordner `LYNX-cache` | Wird auf 3/4 von 2 GB gekürzt, wenn er über 2 GB liegt, die ältesten zuerst |
+| Wellenform-Bilder (`wavecache`) | Cache-Ordner von LYNX SHARE (unten) | Höchstens 600 Dateien; die ältesten gehen zuerst |
+| Plugin-Bilder für die Plugin-Liste (`plugin-thumbs`) | Cache-Ordner von LYNX SHARE | Klein |
+| Aus einem Video geholter Ton, nach WAV dekodiertes M4A / AAC und ADR-Pieptöne (`video-audio`, `adr`) | Cache-Ordner von LYNX SHARE | Keine Grenze |
+
+Der Cache-Ordner von LYNX SHARE ist `~/.cache/LYNX` unter Linux (oder unter `$XDG_CACHE_HOME`), `~/Library/Caches/LYNX` unter macOS und der Einstellungsordner `LYNX` unter Windows (`%APPDATA%\LYNX`).
+
+Das Kürzen läuft einmal pro Sitzung im Hintergrund. Übrig gebliebene temporäre Dateien im Stretch-Cache, die älter als eine Stunde sind, werden ebenfalls entfernt.
+
+Achtung bei einem Fall: Wenn du den Ton eines Videos an die Playlist schickst, zeigt das Projekt auf die extrahierte WAV-Datei in `video-audio`. Leere diesen Ordner nicht, solange ein Projekt ihn nutzt. `Datei › Alles sammeln und speichern` kopiert solche Dateien ins Projekt.
+
+## Ein Projekt aufräumen
+
+Diese Befehle entfernen Dateien eines Projekts, und sie fragen vorher nach:
+
+| Befehl | Was er tut |
+|---|---|
+| `Datei › Unbenutzte Aufnahmen löschen und speichern...` | Löscht die Takes dieses Projekts in seinem Ordner `Audio/Recorded`, die kein Kanal und kein Clip nutzt, und speichert dann. Sie wandern in den Papierkorb, wenn das System einen hat. Speichere das Projekt vorher. Wenn du ein Projekt schließt, das Takes hat, die es nicht nutzt, fragt LYNX SHARE dasselbe |
+| `Tools › Makros › Unbenutzte Audio-Clips entfernen` | Entfernt die Audioclips, die auf keiner Playlist-Spur liegen |
+| `Datei › Alles sammeln und speichern` | Kopiert die Dateien von außerhalb des Projektordners hinein und speichert |
+
+Sicherungen und Autosaves liegen im Ordner `autosave` des Einstellungsordners. LYNX SHARE rotiert sie von selbst.
+
+Wird ein Speichern unterbrochen, kann neben dem Projekt eine versteckte Datei namens `.<project>_temp<letters>.lynx` übrig bleiben. Sie ist eine unvollständige Kopie. Öffnet sich das Projekt selbst ohne Probleme, kannst du sie löschen.
+
 ## Gut zu wissen
 
 - Die Zeitbasis ist fest auf 960 Ticks pro Viertelnote. Projekte aus FL Studio werden darauf umgerechnet.
@@ -165,7 +198,7 @@ Das Fenster `Anpassen` ist keine Seite der Einstellungen. Klicke mit rechts auf 
 - Die Update-Einstellungen fehlen in der Version aus dem Microsoft Store, weil der Store sie aktualisiert.
 - Tastenkürzel stehen unter `Optionen › Tastenkürzel verwalten...`, nicht auf einer Einstellungsseite.
 - Manche Schalter sind in Menüs, nicht in diesem Fenster. `Niedrige Latenz bei der Aufnahme` steht im Aufnahme-Optionsmenü neben dem Aufnahme-Button und im Menü `Aufnahme auf Festplatte` des Mixers. `Klaviatur-Stil` steht im Menü View des Piano Roll.
-- Die Plugin database ist ein Ordner, `Plugin-Datenbank` im Ordner `LYNX` deiner Dokumente. Du kannst sie im Dateimanager ordnen.
+- Die Plugin-Datenbank ist ein Ordner, `Plugin-Datenbank` im Ordner `LYNX` deiner Dokumente. Du kannst sie im Dateimanager ordnen.
 
 ## Siehe auch
 

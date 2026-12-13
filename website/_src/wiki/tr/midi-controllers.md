@@ -1,5 +1,6 @@
 ---
-source: cbd205f138
+source: 6b8eb94a84
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Ayarların MIDI sayfası: giriş aygıtları, master sync'li çıkış aygıtları ve harici sync](/assets/img/wiki/settings-midi.webp)
 
@@ -132,7 +133,7 @@ MPE ilk aşamadadır. Bir MPE kontrolcüsü her notayı kendi pitch bend'i, timb
 
 ## MIDI sync
 
-MIDI sayfasındaki `Çıkış aygıtları`, aktarımı donanıma ve diğer yazılımlara gönderir. Bir aygıt için `Master senkron gönder` kutusunu işaretleyin ve `MIDI clock` (Start, Continue, Stop ve Song Position Pointer ile) ya da MIDI Time Code seçin. `Ofset (ms)` pozitif değerle sync'i daha geç, negatif değerle daha erken gönderir. `All notes off gönder` bu mesajı başlatmada ve dışa aktarmadan sonra aygıta gönderir.
+MIDI sayfasındaki `Çıkış aygıtları`, aktarımı donanıma ve diğer yazılımlara gönderir. Bir aygıt için `Master senkron gönder` kutusunu işaretleyin ve `MIDI clock` (Start, Continue, Stop ve Song Position Pointer ile) ya da MIDI Time Code seçin. `Ofset (ms)` pozitif değerle sync'i daha geç, negatif değerle daha erken gönderir. `All notes off gönder` bu mesajı başlatmada ve export'tan sonra aygıta gönderir.
 
 `Harici clock senkronu` ters yönde çalışır: LYNX SHARE seçtiğiniz girişin MIDI clock'unu, tempo, Start, Continue, Stop ve Song Position Pointer ile birlikte izler. `Harici senkron ofseti (milisaniye)` pozitif değerle LYNX SHARE'i daha geç, negatif değerle daha erken çaldırır. `Durum` bir clock'un çalışıp çalışmadığını gösterir.
 
@@ -144,7 +145,7 @@ MIDI sayfasındaki `Çıkış aygıtları`, aktarımı donanıma ve diğer yazı
 - Bir plugin'e gönderilen MIDI CC, kanal aftertouch ve pitch bend, `MIDI kontrolcüyü otomatikleştir (CC, aftertouch, pitch bend)` ile otomatikleştirilebilir.
 - Pedalla tutulan bir nota, pedal kalkana kadar kaydedilir.
 - Bir otomasyon klibi, bir kontrolü kontrolcüden oynatırken onu geri almaz. Kontrol, çalma bir sonraki başladığında otomasyonunu yeniden izler.
-- `Uzaktan kontrol ayarları` içinde yapılan nota bağlantıları bir .flp dışa aktarımına yazılmaz.
+- `Uzaktan kontrol ayarları` içinde yapılan nota bağlantıları bir .flp export'una yazılmaz.
 - `Ctrl+M` ve `Ctrl+K` eşleme modlarını yalnızca Klip başlatma iş akışında başlatır. Map Mode'da henüz makro eşleme veya nota aralığı yoktur.
 
 ## İlgili sayfalar
@@ -154,3 +155,7 @@ MIDI sayfasındaki `Çıkış aygıtları`, aktarımı donanıma ve diğer yazı
 - [Channel Rack](/wiki/channel-rack/)
 - [Ayarlar](/wiki/settings/)
 - [Kısayollar](/wiki/shortcuts/)
+- [MPE: nota başına ifade](/wiki/mpe/)
+- [Donanımla senkron](/wiki/sync-with-hardware/)
+- [Dokunmatik ve gamepad](/wiki/touch-and-gamepad/)
+- [Donanım synth'i çalmak](/wiki/hardware-synth/)

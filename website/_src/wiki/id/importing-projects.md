@@ -1,5 +1,6 @@
 ---
-source: f8439fbe82
+source: 24c6b0d901
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 `File › Buka...` (`Ctrl+O`) membuka proyek `.lynx` milik LYNX SHARE sendiri dan juga file `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.mmp`, `.mmpz`, `.mid`, `.zip`, dan modul tracker (`.mod`, `.xm`, `.s3m`, `.it`). Proyek dari program lain adalah impor: ia menjadi proyek LYNX SHARE baru yang belum disimpan, dan file aslinya tidak pernah ditulisi.
 
@@ -19,10 +20,10 @@ source: f8439fbe82
 | `.als` (Live 11 dan 12) | Track MIDI, audio, grup, dan return, tempo, birama, locator, loop, volume, pan, mute, solo, dan send beserta otomasinya, clip Session dan scene, warp marker, rack dan Drum Rack, dan banyak device bawaan Live (EQ Eight, Compressor, Glue Compressor, Reverb, Hybrid Reverb, Delay, Grain Delay, Auto Filter, Saturator, Roar, Utility, Simpler, Drift, Operator, Wavetable, dan lainnya) sebagai milik LYNX SHARE sendiri | Device Live yang tidak punya padanan di LYNX SHARE (Amp, Cabinet, Beat Repeat, Vocoder, dan lainnya) dibuang dan dicantumkan |
 | `.flm` (FL Studio Mobile) | Tempo, birama, satu insert mixer per channel, satu track Playlist per lajur, pattern, clip audio dengan offset dan pitch, drum kit, DW Sampler dan program `.dwp`, Slicer, MiniSynth, Transistor Bass, 3x Osc, GMSynth, dan SuperSaw, efek, otomasi, dan chord set | Generator FLM lainnya memakai synth bawaan |
 | `.dawproject` (Bitwig Studio, Studio One, Cubase, dan aplikasi lain) | Track, folder, clip, not, audio beserta penanda warp-nya, otomasi, tempo, marker, mixer dengan send, scene ke dalam grid clip, dan plugin VST3, VST2, dan CLAP beserta state-nya. EQ, compressor, gate, dan limiter dari format ini menjadi milik LYNX SHARE sendiri | Efek not, ekspresi per not, dan device bawaan aplikasi lain dicantumkan di laporan impor |
-| `.band` (GarageBand 10, GarageBand untuk iOS) | Track, region MIDI dan audio, tempo, birama, nada dasar, section sebagai marker, level, pan, dan mute, sebagai track Alur kerja sederhana. Instrumen Sampler yang dibuat di GarageBand untuk iOS | Track instrumen memainkan synth dan drum bawaan. Region Drummer, folder take, dan perubahan tempo dicantumkan. Proyek dari GarageBand 11 dan yang lebih lama tidak bisa dibaca |
-| `.blx` (BandLab) | Track, region MIDI dan audio beserta loop-nya, tempo, birama, nada dasar, volume, pan, dan mute, otomasi volume dan pan, dan efek umum, sebagai track Alur kerja sederhana | Track instrumen memainkan synth dan drum bawaan. Efek lain dan preset Mastering dilewati dan dicantumkan. Hanya diuji pada proyek rekaan |
+| `.band` (GarageBand 10, GarageBand untuk iOS) | Track, region MIDI dan audio, tempo, birama, nada dasar, section sebagai marker, level, pan, dan mute, sebagai track layout Simple. Instrumen Sampler yang dibuat di GarageBand untuk iOS | Track instrumen memainkan synth dan drum bawaan. Region Drummer, folder take, dan perubahan tempo dicantumkan. Proyek dari GarageBand 11 dan yang lebih lama tidak bisa dibaca |
+| `.blx` (BandLab) | Track, region MIDI dan audio beserta loop-nya, tempo, birama, nada dasar, volume, pan, dan mute, otomasi volume dan pan, dan efek umum, sebagai track layout Simple | Track instrumen memainkan synth dan drum bawaan. Efek lain dan preset Mastering dilewati dan dicantumkan. Hanya diuji pada proyek rekaan |
 | `.mid` | Not, birama, dan setiap perubahan tempo | File MIDI tidak membawa suara: channel mendapat synth LYNX SHARE atau channel MIDI Out |
-| `.mmp`, `.mmpz` (LMMS 1.2 dan 1.3) | Track dan pattern Song Editor, editor Beat/Bassline sebagai pattern, track sampel, otomasi volume, pan, pitch, level mixer, dan tempo, mixer FX dengan send; TripleOscillator di 3x Osc, AudioFileProcessor di Sampler, Kicker di LYNX Kick, Sf2 Player di LYNX Soundfont, VeSTige sebagai plugin VST | Instrumen lain menjadi channel Sampler kosong; efek LADSPA, sebagian besar efek LMMS, sampel DrumSynth, controller, dan pitch bend not dicantumkan di laporan impor |
+| `.mmp`, `.mmpz` (LMMS 1.2 dan 1.3) | Track dan pattern Song Editor, editor Beat/Bassline sebagai pattern, track sample, otomasi volume, pan, pitch, level mixer, dan tempo, mixer FX dengan send; TripleOscillator di 3x Osc, AudioFileProcessor di Sampler, Kicker di LYNX Kick, Sf2 Player di LYNX Soundfont, VeSTige sebagai plugin VST | Instrumen lain menjadi channel Sampler kosong; efek LADSPA, sebagian besar efek LMMS, sample DrumSynth, controller, dan pitch bend not dicantumkan di laporan impor |
 | `.mod`, `.xm`, `.s3m`, `.it` (modul tracker) | Instrumen sebagai channel Sampler beserta sample-nya, pattern, daftar urutan sebagai Playlist, kecepatan dan tempo, volume not, pan, delay, dan cut; perubahan volume dan pan sebagai event channel (MOD dan XM), serta slide, vibrato, arpeggio, dan envelope pitch sebagai kurva pitch not | Efek lain dan envelope instrumen dihitung di laporan impor. `Tampilan › Tracker` mengedit not dengan cara tracker |
 | `.zip` | Paket loop zip FL Studio, atau proyek yang diekspor beserta sample-nya: diekstrak ke folder tersendiri, lalu proyek di dalamnya dibuka beserta sample-nya | |
 
@@ -38,7 +39,7 @@ File `.flp` yang memakai "FL Studio Mobile Rack" milik FL Studio ("Save as FLP" 
 
 ## Suara bawaan pabrik FL Studio Mobile
 
-Suara bawaan pabrik yang dipakai file `.flm` (drum kit, program DirectWave, SoundFont, wave GMSynth) milik FL Studio Mobile dan tidak pernah disertakan bersama LYNX SHARE. LYNX SHARE mencarinya di folder `Resources` salinan aplikasi milikmu sendiri: tambahkan di `Pengaturan › File › Sumber daya FL Studio Mobile` (memilih folder di atasnya, atau folder instalasi FL Studio, juga bisa). Instalasi FL Studio hanya memuat sebagian darinya, dan dicari setelah folder milikmu. File yang masih hilang dicantumkan di jendela File hilang.
+Suara bawaan pabrik yang dipakai file `.flm` (drum kit, program DirectWave, SoundFont, wave GMSynth) milik FL Studio Mobile dan tidak pernah disertakan bersama LYNX SHARE. LYNX SHARE mencarinya di folder `Resources` salinan aplikasi milikmu sendiri: tambahkan di `Pengaturan › File › Sumber daya FL Studio Mobile` (memilih folder di atasnya, atau folder instalasi FL Studio, juga bisa). Instalasi FL Studio hanya memuat sebagian darinya, dan dicari setelah folder milikmu. File yang masih hilang dicantumkan di jendela Missing files.
 
 ## Sample yang hilang
 
@@ -55,6 +56,49 @@ Tab `Sample` mencantumkan setiap sample yang tidak ditemukan, beserta path tersi
 `Terapkan` memakai file yang ditemukan.
 
 Tab `Ditemukan otomatis` mencantumkan file yang ditemukan LYNX SHARE sendiri di folder lain. Simpan proyek untuk mempertahankan lokasi barunya.
+
+## Saat sample hilang
+
+Sebuah proyek menunjuk ke sample-nya lewat path. Saat kamu memindahkan proyek ke drive atau komputer lain, path itu mungkin tidak lagi benar. LYNX SHARE mencoba memperbaikinya sendiri dan memberi tahu apa yang tersisa.
+
+### Tempat ia mencari
+
+Saat proyek `.lynx` dibuka, setiap sample yang tidak ada di path tersimpannya dicari lewat nama filenya, dengan urutan berikut, mulai dari folder proyek itu sendiri:
+
+1. folder proyek itu sendiri,
+2. `samples`, lalu `Sample`,
+3. `Audio`,
+4. `Audio/Recorded`.
+
+Sample yang disimpan dengan path relatif terhadap proyek diambil dari folder proyek. Yang cocok pertama menang.
+
+Jika masih ada yang hilang, jendela `File hilang` terbuka. Jendela itu lalu mencari, tanpa bertanya, di:
+
+- folder proyek, dan folder `.flp` yang diimpor,
+- folder yang pernah kamu cari sebelumnya, jika `Ingat folder yang saya cari` dicentang,
+- folder di `Opsi › Pengaturan file (folder pencarian)...` (`Folder pencarian untuk sample yang hilang` dan `Folder Browser`), masing-masing beserta subfoldernya.
+
+File yang ditemukan dengan cara ini muncul di tab `Ditemukan otomatis`. Tidak ada yang diubah di proyek sampai kamu mengklik `Terapkan`, atau sampai file ditemukan saat proyek dibuka, dan dalam hal itu kamu hanya perlu menyimpan.
+
+Pencarian dilakukan berdasarkan nama file. Jika dua file berbeda punya nama yang sama, pastikan yang benar yang ditemukan.
+
+### Yang dilakukan untuk sisanya
+
+- `Cari di folder...` menelusuri satu folder beserta subfoldernya untuk semua yang hilang. `Stop` mengakhiri pencarian.
+- `Cari lokasi...` menanyakan lokasi satu sample. Sample hilang lain di folder yang sama ikut terambil.
+- `Lewati` membiarkan sebuah sample tidak dipakai. Channel-nya tetap senyap.
+- `Terapkan` memakai yang ditemukan, `Tutup tanpa perubahan` membiarkan semuanya seperti semula. `Bantuan › File hilang...` membuka jendelanya lagi nanti.
+
+### Menjaga proyek tetap utuh
+
+Setelah sample ditemukan, `File › Kumpulkan semua dan simpan` menyalin setiap file yang ada di luar folder proyek ke `Samples/Imported` di dalamnya, mengarahkan proyek ke salinannya, dan menyimpan. File yang sudah ada di folder proyek tetap di tempatnya, dan file yang tidak ada di komputer ini dicantumkan sebagai tidak ikut. Jika proyek belum pernah disimpan, LYNX SHARE bertanya dulu tempat menyimpannya. `File › Selalu kumpulkan dan simpan` melakukan hal yang sama pada setiap penyimpanan.
+
+Lakukan ini sebelum memindahkan proyek: foldernya lalu berisi semua yang dibutuhkan.
+
+### Terkait
+
+- [Pengaturan](/wiki/settings/)
+- [Simpan, versi, dan cadangan](/learn/save-backups/)
 
 ## Plugin yang hilang
 
@@ -88,7 +132,7 @@ Untuk mendapatkan plugin aslinya kembali, instal, pilih `Opsi › Pindai plugin`
 | `Atur track mixer untuk channel baru` | Merutekan channel baru ke insert mixer berurutan |
 | `Impor birama` | Birama file menjadi birama proyek |
 
-`Ctrl+M` di [Piano Roll](/wiki/piano-roll/) mengimpor file MIDI ke channel saat ini.
+`Ctrl+M` di [Piano roll](/wiki/piano-roll/) mengimpor file MIDI ke channel saat ini.
 
 ## Impor track dari proyek lain
 
@@ -102,7 +146,7 @@ Untuk mendapatkan plugin aslinya kembali, instal, pilih `Opsi › Pindai plugin`
 ## Perlu diketahui
 
 - `Bantuan › File hilang...` membuka jendela itu lagi nanti. `Bantuan › Laporan impor proyek terakhir` mencantumkan apa yang didekati, tidak ikut, atau tidak terinstal.
-- Clip Session dari set Live masuk ke kisi klip pada layout Clip-launch. `Klip sesi dari set Live` di `Opsi › Pengaturan umum...` menaruhnya di Playlist sebagai gantinya.
+- Clip Session dari set Live masuk ke grid clip pada layout Clip-launch. `Klip sesi dari set Live` di `Opsi › Pengaturan umum...` menaruhnya di Playlist sebagai gantinya.
 
 ## Terkait
 

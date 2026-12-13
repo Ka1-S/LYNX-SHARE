@@ -1,5 +1,6 @@
 ---
-source: dedae98ed7
+source: 7c7bc6f2e3
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Elke release heeft builds voor Windows, macOS en Linux op de [releasepagina](https://github.com/Ka1-S/LYNX-SHARE/releases). De bestanden worden door GitHub Actions uit de getagde broncode gebouwd en staan met hun SHA-256 in `SHA256SUMS.txt`. De pagina [Download](/download/) verwijst naar de actuele.
 
@@ -78,6 +79,26 @@ Bij het opstarten vraagt LYNX SHARE GitHub om het nieuwste versienummer. Er word
 
 Om de controle uit te zetten, open je `Opties › Algemene instellingen...` en haal je het vinkje bij `Automatisch controleren op updates` weg.
 
+## Bestanden die LYNX vanaf het bureaublad opent
+
+Dubbelklikken op een bestand in je bestandsbeheer start LYNX SHARE ermee, als het systeem weet dat LYNX SHARE dat type opent. Wat is geregistreerd, hangt af van hoe je het hebt geïnstalleerd.
+
+| Systeem en installatie | Dubbelklikken opent in LYNX SHARE | Alleen vermeld onder "Openen met" |
+|---|---|---|
+| Windows-installatieprogramma | `.lynx` en `.lynxpack` (een sessiepakket) | `.flp`, als je `Offer LYNX SHARE in "Open with" for FL Studio projects (.flp)` van het installatieprogramma aangevinkt laat |
+| Draagbare Windows-zip | `.lynx` en `.lynxpack`, voor jouw gebruiker geregistreerd de eerste keer dat LYNX SHARE start | geen |
+| Microsoft Store | `.lynx`, `.flp`, `.mid` en `.midi`, aangegeven door het pakket | geen |
+| macOS `.dmg` | `.lynx`, `.flp` en `.mid` zijn aangegeven, dus Finder biedt LYNX SHARE ervoor aan | |
+| Linux `.tar.gz` en AppImage-menu-item | `.lynx` | |
+
+Opmerkingen:
+
+- FL Studio blijft het standaardprogramma voor `.flp`. Om dat op Windows te wijzigen, gebruik je de keuze *Openen met* van je systeem.
+- Andere typen die LYNX SHARE kan openen (`.als`, `.flm`, `.dawproject`, `.band`, `.blx`, `.zip`, `.mid`-projecten en trackermodules) open je met `Bestand › Openen...` of door ze in het venster te slepen. LYNX SHARE registreert ze niet bij het systeem. Als je er zelf een in je systeem instelt, opent LYNX SHARE het wanneer het met dat bestand wordt gestart.
+- Op Windows en Linux start een dubbelklik terwijl LYNX SHARE al draait een ander LYNX SHARE-venster met dat bestand. Op macOS gaat het bestand naar het venster dat al open is. Zie [Meerdere projecten tegelijk](/wiki/multi-window/).
+- Op Linux registreren `install.sh` van de `.tar.gz` en `LYNX --menu-entry on` (AppImage) het type `.lynx` en het menu-item. Een Flatpak die je zelf bouwt, gebruikt hetzelfde type.
+- Een dubbelklik op een sample of een project in de Browser is iets anders. Zie [Browser](/wiki/browser/).
+
 ## Verwijderen
 
 - Windows-installatieprogramma: verwijder LYNX SHARE via de lijst *Apps en onderdelen* van Windows.
@@ -98,3 +119,5 @@ Om de controle uit te zetten, open je `Opties › Algemene instellingen...` en h
 - [Probleemoplossing](/wiki/troubleshooting/)
 - [Download](/download/)
 - [Updates](/updates/)
+- [Updates, kanalen en teruggaan](/wiki/updates/)
+- [Privacy en offlinemodus](/wiki/privacy-offline/)

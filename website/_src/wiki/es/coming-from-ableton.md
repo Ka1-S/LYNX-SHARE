@@ -1,5 +1,6 @@
 ---
-source: 21b5d51f12
+source: 1c441a5451
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![El diseño de lanzamiento de clips: una cuadrícula de clips con escenas junto a la Playlist](/assets/img/cliplaunch.webp)
 
@@ -9,7 +10,7 @@ Esta página también es para quienes usan Bitwig Studio: la cuadrícula de clip
 
 ## Tus primeros pasos
 
-1. **Elige el diseño.** La primera vez que arranca LYNX SHARE, una tarjeta de bienvenida pregunta de dónde vienes. Haz clic en `Ableton Live o Bitwig`: se abre el Diseño de lanzamiento de clips. Más tarde, `Ver › Estilo de diseño › Diseño de lanzamiento de clips` cambia a él en cualquier momento.
+1. **Elige el diseño.** La primera vez que arranca LYNX SHARE, una tarjeta de bienvenida pregunta de dónde vienes. Haz clic en `Ableton Live o Bitwig`: se abre el diseño de lanzamiento de clips. Más tarde, `Ver › Estilo de diseño › Diseño de lanzamiento de clips` cambia a él en cualquier momento.
 2. **Llena una ranura.** Arrastra un sample o un patrón del Browser a una ranura, o haz clic derecho en una ranura vacía y elige `Poner un patrón aquí`.
 3. **Lanza.** Haz clic en el triángulo a la izquierda de un clip, o en el triángulo de una escena en la columna `Escenas` para lanzar toda la fila. O abre uno de tus sets `.als` (abajo).
 
@@ -18,7 +19,7 @@ Qué es distinto de Live:
 - La Playlist es el arreglo, y sus pistas son las columnas de la cuadrícula. Una pista que lanzó un clip se queda en la cuadrícula hasta que pulsas `Volver a la Playlist`.
 - Fuera de la cuadrícula, las teclas siguen a FL Studio. `Ctrl+Z` deshace un paso y, pulsado otra vez, lo rehace.
 - Solo se convierten algunos de los dispositivos propios de Live (consulta Conviene saber). Los plugins de terceros pasan con su estado.
-- El Diseño Patrón, la forma de trabajar de FL Studio con Channel Rack y patrones, funciona sobre el mismo proyecto.
+- El diseño Patrón, la forma de trabajar de FL Studio con Channel Rack y patrones, funciona sobre el mismo proyecto.
 
 ## Abrir un set de Live
 
@@ -42,7 +43,7 @@ Qué es distinto de Live:
 | Acciones siguientes | Acción A y Acción B con una probabilidad para cada una |
 | Botones de parada de clip | Una ranura vacía puede tener un botón de parada |
 | Volver a Arrangement | `Volver a la Playlist` |
-| Modos de warp | `Tiempos`, `Tonos`, `Textura` y `Complejo` en `Configuración del canal › Estirar el tiempo` |
+| Modos de warp | `Tiempos`, `Tonos`, `Textura`, `Re-Pitch`, `Complejo` y `Complex Pro` en la vista de clip del diseño de lanzamiento de clips; consulta [Modos de stretch y warp](/wiki/stretch-and-warp-modes/) |
 | Simpler, Sampler y racks de batería | Samplers de LYNX SHARE |
 | Set `.als` | Archivo de proyecto `.lynx` |
 
@@ -58,11 +59,11 @@ Una ranura contiene un clip de patrón o un clip de audio.
 
 Las acciones siguientes se ejecutan tras un número de compases o de pasadas del clip. Las acciones son `Sin acción`, `Detener`, `Reproducir de nuevo`, `Anterior`, `Siguiente`, `Primero`, `Último`, `Cualquiera` y `Otros`. Un interruptor activa o desactiva las acciones siguientes en toda la cuadrícula.
 
-Selecciona varios clips y elige `Crear cadena de acciones siguientes` en su menú (`Ctrl+Shift+Enter`), como en Live: cada clip suena una vez y pasa al siguiente, y el último salta de nuevo al primero. El audio soltado en la cuadrícula o en la Playlist del diseño Clip-launch se ajusta al tempo del proyecto (`El audio soltado en el diseño Clip-launch sigue el tempo` en los extras de LYNX).
+Selecciona varios clips y elige `Crear cadena de acciones siguientes` en su menú (`Ctrl+Shift+Enter`), como en Live: cada clip suena una vez y pasa al siguiente, y el último salta de nuevo al primero. El audio soltado en la cuadrícula o en la Playlist del diseño de lanzamiento de clips se ajusta al tempo del proyecto (`El audio soltado en el diseño Clip-launch sigue el tempo` en los extras de LYNX).
 
 ## Qué se importa de un .als
 
-- Pistas MIDI, de audio, de grupo y de retorno, tempo, compás, locators, el bucle, ajustes del mezclador (volumen, pan, silencio, solo, envíos) y su automatización.
+- Pistas MIDI, de audio, de grupo y de retorno, tempo, compás, locators, el bucle, ajustes del mixer (volumen, pan, silencio, solo, envíos) y su automatización.
 - Plugins VST2 y VST3 con su estado, si está instalado el mismo plugin. Consulta [Plugins de terceros](/wiki/plugins/).
 - Clips de sesión y escenas, en la cuadrícula de clips, con su modo de lanzamiento, cuantización, legato, bucle, acciones siguientes y botones de parada. Para colocarlos en la Playlist, una sección por escena, cambia `Clips de sesión de sets de Live` en `Opciones › Configuración general...`.
 - Envolventes de clips MIDI (la automatización de clips de Live), como carriles de eventos del patrón del clip. Las envolventes de dispositivos que no se convierten se listan en el informe.
@@ -88,13 +89,59 @@ Selecciona varios clips y elige `Crear cadena de acciones siguientes` en su men�
 
 Un informe tras la exportación lista lo que quedó fuera.
 
+## Los dispositivos de Live y en qué se convierten
+
+Cuando abres un set `.als`, cada dispositivo de Live se busca en esta tabla. Los ajustes y la automatización del dispositivo pasan donde la tabla lo indica; el informe de importación lista lo que quedó fuera.
+
+| Dispositivo de Live | En qué se convierte en LYNX SHARE |
+|---|---|
+| Simpler, Sampler | Un canal Sampler, con sus zonas, envolventes, filtro y bucle |
+| Drum Rack, Instrument Rack, Audio Effect Rack | El Drum Rack, el Instrument Rack y el Audio Effect Rack, con cadenas y macros |
+| Operator | Tetra |
+| Wavetable | Helix |
+| Meld | Braid |
+| Drift | El Synth integrado |
+| EQ Eight | Facet EQ |
+| EQ Three | Prism Multiband (3 bandas) |
+| Channel EQ | EQ |
+| Utility | Utility |
+| Delay, Echo | Echoform |
+| Grain Delay | Echoform en modo Pitch |
+| Reverb | Atrium |
+| Hybrid Reverb | Un Audio Effect Rack construido con Atrium (Halo para Shimmer), Fruity Convolver, Facet EQ y Utility |
+| Compressor | Crest Compressor (Sentry Gate en modo Expand) |
+| Glue Compressor | Crest Compressor, estilo Bus |
+| Multiband Dynamics | Prism Multiband |
+| Limiter | Apex Limiter |
+| Gate | Sentry Gate |
+| Saturator | Ember Saturator |
+| Overdrive | Distortion |
+| Drum Buss | Anvil Bus |
+| Roar | Un Audio Effect Rack construido con Ember Saturator o Lo-fi, Filter, Facet EQ, Crest Compressor y Utility |
+| Auto Filter | Filter, con un Peak Controller para su LFO o seguidor de envolvente |
+| Chorus-Ensemble | Chorus |
+| Auto Pan | Auto-pan, cuando se usa como panoramizador |
+| Redux | Lo-fi |
+| Erosion | Corrode |
+| Vinyl Distortion | Platter |
+| Corpus | Soundboard |
+| Spectral Time | Timeprism |
+| Spectral Resonator | Harmonia |
+| Looper | Un Edison vacío, o un Utility silenciado |
+| Arpeggiator | El arpegiador del canal |
+| Chord, Pitch, Velocity, Note Length | Se escriben en las notas de los clips |
+| MIDI Effect Rack | Sus dispositivos como en la pista, o se escribe en las notas |
+| Plugins VST, VST3 y AU | El mismo plugin, con su estado guardado |
+
+Estos dispositivos de Live todavía no tienen equivalente. Se descartan y el informe de importación los lista: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, el Phaser, Flanger y Frequency Shifter antiguos, los efectos MIDI Scale y Random, y los dispositivos Max for Live. Un instrumento descartado deja su pista con el Synth integrado, así que las notas siguen sonando.
+
 ## Conviene saber
 
 - Muchos de los dispositivos propios de Live entran como propios de LYNX SHARE, con sus ajustes y automatización: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable y Meld. Los demás se descartan y se listan en el informe de importación.
 - Los Instrument Racks y los Audio Effect Racks entran con sus cadenas, zonas y macros, y un Drum Rack pasa a ser el Drum Rack de LYNX SHARE. El Arpeggiator de Live pasa a ser el arpegiador del canal. Pitch, Velocity, Chord, Note Length y los MIDI Effect Racks se escriben en las notas.
 - El informe de importación lista lo que quedó fuera.
 - En la vista de dispositivo, un rack muestra en línea los dispositivos de sus cadenas, y el modo Macro Map (los botones `Map` del rack) da un parámetro de un dispositivo a una macro, como en Live.
-- El mezclador de sesión tiene el interruptor Solo / Cue de Live, con un `Cue Out` para tus auriculares y un `Volumen de escucha`.
+- El mixer de Session tiene el interruptor Solo / Cue de Live, con un `Cue Out` para tus auriculares y un `Volumen de escucha`.
 - Live recorta los clips de audio que se solapan en un set exportado.
 - Los marcadores de warp de un set de Live se conservan al importar y se escriben de nuevo al exportar.
 

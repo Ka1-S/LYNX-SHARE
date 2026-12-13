@@ -1,0 +1,18 @@
+<p>LYNX SHARE の 2 つの追加機能で、マウスとキーボードなしでもアプリを操作できます。どちらも、オンにするまでは無効で、使わなくても何の負担もありません。</p>
+<h2 id="touch-screen">タッチスクリーン</h2>
+<p>タッチモードは、タッチスクリーン付きのノート PC やタブレット向けです。マウスはこれまでどおり使えます。</p>
+<ol><li>LYNX SHARE が初めて指を検出すると、<code>タッチモードをオン</code> が表示されます。シンプルレイアウトの <code>表示 › タッチモード</code> や、<code>オプション › LYNX の追加機能...</code> のスイッチからもオンにできます。</li><li>指で操作します。</li></ol>
+<div class="tablewrap"><table><thead><tr><th>ジェスチャー</th><th>動作</th></tr></thead><tbody><tr><td>タップ</td><td>クリック</td></tr><tr><td>ドラッグ</td><td>マウスのドラッグ。指が約 10 ピクセルまで動いても、タップとして扱われます</td></tr><tr><td>長押し(約 0.5 秒)</td><td>その場所での右クリック。指の下にあるものに対するメニューが出ます。どのレイアウトでも使えます</td></tr><tr><td>ノブの長押し</td><td><code>-</code> と <code>+</code> ボタンのある値のポップアップが開きます</td></tr><tr><td>2 本の指をそろえて動かす</td><td>タイムラインとエディターをスクロールします</td></tr><tr><td>ピンチ</td><td>タイムラインとエディターをズームします</td></tr></tbody></table></div>
+<p><a href="/wiki/simple-layout/">シンプルレイアウト</a>では、タッチモードにするとコントロールも指で押しやすい大きさになります(<code>表示</code> メニューの <code>大きなコントロール（タッチ向けサイズ）</code> と同じです)。2 本指のスクロールとピンチは、シンプルレイアウトでのみ使えます。他のレイアウトでは、タップ、ドラッグ、長押しが使えます。</p>
+<p>指でノートを演奏するには、<a href="/wiki/midi-controllers/">MIDI コントローラー</a>のタッチキーボードをご覧ください。</p>
+<h2 id="game-controller">ゲームコントローラー</h2>
+<p>ゲームコントローラーでトランスポートを操作でき、任意のコントロールにリンクすることもできます。Windows の Xbox 系コントローラーで使えます。それ以外のシステムでは、設定に <code>このシステムではゲームコントローラーにまだ対応していません。</code> と表示されます。</p>
+<ol><li>コントローラーを接続します。</li><li><code>オプション › MIDI設定...</code>(<code>F10</code>)を開き、<code>ゲームコントローラーを使う</code> にチェックを入れます。</li><li>LYNX SHARE に <code>ゲームコントローラーが接続されました</code> と表示されます。抜くと <code>ゲームコントローラーが切断されました</code> と表示されます。</li></ol>
+<h3 id="the-default-map">既定の割り当て</h3>
+<div class="tablewrap"><table><thead><tr><th>コントロール</th><th>動作</th></tr></thead><tbody><tr><td><code>A</code></td><td>再生 / 停止</td></tr><tr><td><code>B</code></td><td>録音</td></tr><tr><td><code>X</code></td><td>元に戻す</td></tr><tr><td><code>Y</code></td><td>メトロノーム</td></tr><tr><td>十字キー上 / 下</td><td>前のトラック / 次のトラック</td></tr><tr><td>十字キー左 / 右</td><td>1 小節戻る / 1 小節進む</td></tr><tr><td><code>LB</code> / <code>RB</code></td><td>前のパターン / 次のパターン</td></tr><tr><td><code>開始</code></td><td>エクスポートウィンドウ</td></tr><tr><td><code>戻る</code>(長押し)</td><td>割り当て全体の図を表示します</td></tr><tr><td><code>LT</code> / <code>RT</code></td><td>押している間、選択したトラックのボリュームを下げる / 上げる。いっぱいまで押すと毎秒 12 dB</td></tr><tr><td>左スティックの左右</td><td>選択したトラックのパン</td></tr><tr><td>右スティック</td><td>未割り当て。任意のノブにリンクできます</td></tr></tbody></table></div>
+<h3 id="link-a-button-or-stick-to-a-control">ボタンやスティックをコントロールにリンクする</h3>
+<p>すべてのボタンとスティックは、チャンネル 16 で MIDI コントローラーも送ります。ボタンは押すと 127、離すと 0 を送ります。スティックとトリガーは 0 〜 127 を送り、スティックの中央は 64 です。</p>
+<ol><li>ノブを右クリックして <code>MIDIコントローラーにリンク (コントローラーのノブを動かす)</code> を選びます。</li><li>コントローラーのスティックを動かすか、ボタンを押します。</li></ol>
+<p>リンクは、他の <a href="/wiki/midi-controllers/">MIDI コントローラーのリンク</a>と同じように働きます。使われるコントローラー番号は、14 個のボタンが 102 〜 115、トリガーが 20 と 21、スティックの軸が 116 〜 119 です。</p>
+<h2 id="related">関連</h2>
+<ul><li><a href="/wiki/simple-layout/">シンプルレイアウト</a></li><li><a href="/wiki/midi-controllers/">MIDI コントローラー</a></li><li><a href="/wiki/settings/">設定</a></li></ul>

@@ -1,0 +1,18 @@
+<p>LYNX SHARE 有兩項額外功能，讓你不用滑鼠和鍵盤也能操作。兩者在你開啟之前都是關閉的，不用也沒有任何損失。</p>
+<h2 id="touch-screen">觸控螢幕</h2>
+<p>觸控模式是為有觸控螢幕的筆記型電腦和平板設計的。滑鼠仍然照常運作。</p>
+<ol><li>LYNX SHARE 第一次偵測到手指時，會提供 <code>開啟觸控模式</code>。你也可以在簡易版面中使用 <code>檢視 › 觸控模式</code>，或使用 <code>選項 › LYNX 附加功能...</code> 裡的開關。</li><li>用手指操作即可。</li></ol>
+<div class="tablewrap"><table><thead><tr><th>手勢</th><th>作用</th></tr></thead><tbody><tr><td>點一下</td><td>點擊</td></tr><tr><td>拖曳</td><td>滑鼠拖曳。手指移動約 10 像素以內仍算點一下</td></tr><tr><td>長按（約半秒）</td><td>在該處按右鍵：顯示手指下方項目的選單。在所有版面中都適用</td></tr><tr><td>長按旋鈕</td><td>開啟帶有 <code>-</code> 和 <code>+</code> 按鈕的數值彈出視窗</td></tr><tr><td>兩指一起移動</td><td>捲動時間軸和編輯器</td></tr><tr><td>兩指縮放</td><td>縮放時間軸和編輯器</td></tr></tbody></table></div>
+<p>在<a href="/wiki/simple-layout/">簡易版面</a>中，觸控模式也會讓控制項變成適合手指的大小（與 <code>檢視</code> 選單中的 <code>大型控制項（觸控尺寸）</code> 相同）。兩指捲動和縮放只在簡易版面中有效。在其他版面中，你可以使用點一下、拖曳和長按。</p>
+<p>若要用手指演奏音符，請參閱 <a href="/wiki/midi-controllers/">MIDI 控制器</a>中的觸控鍵盤。</p>
+<h2 id="game-controller">遊戲控制器</h2>
+<p>遊戲控制器可以操作走帶，也可以連結到任何控制項。它在 Windows 上適用於 Xbox 類型的控制器。在其他系統上，設定中會顯示 <code>此系統暫不支援遊戲手把。</code>。</p>
+<ol><li>接上控制器。</li><li>開啟 <code>選項 › MIDI設定...</code>（<code>F10</code>），並勾選 <code>使用遊戲手把</code>。</li><li>LYNX SHARE 會顯示 <code>遊戲手把已連線</code>。拔掉時會顯示 <code>遊戲手把已中斷連線</code>。</li></ol>
+<h3 id="the-default-map">預設對應</h3>
+<div class="tablewrap"><table><thead><tr><th>控制項</th><th>作用</th></tr></thead><tbody><tr><td><code>A</code></td><td>播放／停止</td></tr><tr><td><code>B</code></td><td>錄音</td></tr><tr><td><code>X</code></td><td>復原</td></tr><tr><td><code>Y</code></td><td>節拍器</td></tr><tr><td>方向鍵上／下</td><td>上一軌／下一軌</td></tr><tr><td>方向鍵左／右</td><td>後退一小節／前進一小節</td></tr><tr><td><code>LB</code> / <code>RB</code></td><td>上一個樣式／下一個樣式</td></tr><tr><td><code>起點</code></td><td>匯出視窗</td></tr><tr><td><code>返回</code>（按住）</td><td>顯示整個對應的圖片</td></tr><tr><td><code>LT</code> / <code>RT</code></td><td>按住時，所選音軌的音量降低／升高，完全按下時每秒 12 dB</td></tr><tr><td>左搖桿，左右</td><td>所選音軌的聲像</td></tr><tr><td>右搖桿</td><td>自由使用：可連結到任何旋鈕</td></tr></tbody></table></div>
+<h3 id="link-a-button-or-stick-to-a-control">把按鈕或搖桿連結到控制項</h3>
+<p>每個按鈕和搖桿也會在通道 16 上送出一個 MIDI 控制器。按鈕按下時送出 127，放開時送出 0。搖桿和扳機送出 0 到 127，搖桿置中時為 64。</p>
+<ol><li>在旋鈕上按右鍵，選擇 <code>關聯到MIDI控制器（轉動控制器上的旋鈕）</code>。</li><li>移動控制器上的搖桿或按下按鈕。</li></ol>
+<p>這個連結的運作方式與任何其他 <a href="/wiki/midi-controllers/">MIDI 控制器連結</a>相同。使用的控制器編號為：14 個按鈕是 102 到 115，扳機是 20 和 21，搖桿軸是 116 到 119。</p>
+<h2 id="related">相關內容</h2>
+<ul><li><a href="/wiki/simple-layout/">簡易版面</a></li><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/settings/">設定</a></li></ul>

@@ -1,0 +1,15 @@
+<p>MPE (MIDI Polyphonic Expression) を使うと、Seaboard、Linnstrument、Push 3のように、1つ1つのノートが独自のベンド、スライド、圧力を持てます。これはLYNX SHAREの追加機能で、FL StudioにはMPEのスイッチがありません。LYNX SHAREは、MPEをピアノロールがすでに持っているノートのプロパティに割り当てます。</p>
+<h2 id="what-each-gesture-becomes">各ジェスチャーが何になるか</h2>
+<div class="tablewrap"><table><thead><tr><th>コントローラーでの操作</th><th>MIDIメッセージ</th><th>ノートのプロパティ</th><th>確認できる場所</th></tr></thead><tbody><tr><td>指を横にスライドさせる、またはキーをベンドする</td><td>そのノート専用チャンネルのピッチベンド</td><td><code>ファインピッチ</code> (セント単位)</td><td>ピアノロールのレーンボックス: <code>ファインピッチ</code></td></tr><tr><td>指を上下にスライドさせる (スライド、音色)</td><td>CC 74</td><td><code>Mod X</code></td><td>レーンボックス: <code>Mod X</code></td></tr><tr><td>触れたあとにさらに強く押す</td><td>チャンネルプレッシャー</td><td><code>Mod Y</code></td><td>レーンボックス: <code>Mod Y</code></td></tr></tbody></table></div>
+<p>スケールは次のとおりです。</p>
+<ul><li>ピッチベンド: メンバーチャンネルのベンド幅は48半音で、MPE仕様の既定値です。ファインピッチは-120から+120セントを保持するので、大きなベンドは1.2半音で切り詰められます。</li><li>CC 74: 中央の値 (64) は <code>Mod X</code> の0.5、つまり中心です。それより低い値は0に向かって下がり、高い値は1に向かって上がります。</li><li>圧力: 圧力なしは <code>Mod Y</code> の0.5で、最大の圧力は1です。<code>Mod Y</code> が0.5より低いと、圧力は送られません。</li></ul>
+<h2 id="turn-it-on">オンにする</h2>
+<ol><li><code>オプション › MIDI設定...</code> (<code>F10</code>) を開きます。</li><li>デバイスを見つけます。<code>すべてのMIDIチャンネル</code> と表示された最初のリストで、<code>MPEコントローラー</code> (リストの末尾) を選びます。</li><li>その横のボックスで、<code>チャンネル2</code> から <code>Channels 2-16</code> までの範囲でメンバーチャンネルを選びます。MPEのロワーゾーンは、MIDIチャンネル1をマスターチャンネルとし、2以降のチャンネルを1ノートに1つずつ使います。</li><li>演奏します。<a href="/wiki/channel-rack/">チャンネルラック</a>で、これらの値に反応するインストゥルメントのチャンネルを選びます。</li></ol>
+<p>Samplerと、LYNX SHAREの内蔵シンセは、ファインピッチ、<code>Mod X</code>、<code>Mod Y</code> に反応します。サードパーティのプラグインは、プラグインウィンドウの <code>ラッパー設定</code> にある <code>MIDI</code> の下で <code>MPE</code> がオンのとき、MPEを受け取ります。このとき各ノートは、2から16までの独自のMIDIチャンネルで送られ、ファインピッチはそのチャンネルのピッチベンドに、<code>Mod X</code> はCC 74に、<code>Mod Y</code> はプレッシャーになります。VST3のノートごとのチューニングを読み取るプラグインは、その方法でピッチを受け取ります。</p>
+<h2 id="recording-and-editing">録音と編集</h2>
+<p>録音されたノートは、ノートごとに、この3つのそれぞれについて1つの値を保持します。<a href="/wiki/piano-roll/">ピアノロール</a>では通常のノートとして表示され、レーンボックスで編集できます。</p>
+<p>クリップ起動レイアウトのクリップビューでは、<code>MPE</code> タブに各ノートのカーブが表示されます。ノートごとの表現を含むLiveのセットは、そのカーブごと開きます。タブには、<code>スライド</code>、<code>プレッシャー</code>、<code>ベロシティ</code>、<code>リリースベロシティ</code> のレーンがあり、<code>レーンを表示:</code> メニューで選びます。レーンでは、線をクリックしてポイントを追加し、ポイントをドラッグして動かし、ダブルクリックして削除します。<code>B</code> は描画モードで、ドラッグしてカーブを描きます。カーブは、ピッチベンド、スライド、圧力に対応します。</p>
+<h2 id="limits">制限</h2>
+<ul><li>ロワーゾーンだけに対応しています。</li><li>MPEは、ファインピッチ、<code>Mod X</code>、<code>Mod Y</code> にだけ送られます。汎用のボイスごとのモジュレーションルーティングではありません。</li><li>ほかのプログラムで録音した基準データとの比較も、LYNX SHARE自身のテストでの実際のMPEコントローラーによる確認も、まだ行っていません。</li></ul>
+<h2 id="related">関連ページ</h2>
+<ul><li><a href="/wiki/midi-controllers/">MIDIコントローラー</a></li><li><a href="/wiki/piano-roll/">ピアノロール</a></li><li><a href="/wiki/layouts/">レイアウト</a></li></ul>

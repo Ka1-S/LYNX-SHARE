@@ -1,0 +1,50 @@
+---
+source: f1e2d4304c
+review: machine-translated, native review due in 0.1.36 (round 190xn)
+---
+O LYNX SHARE é atualizado com frequência. Ele pode avisar quando há uma nova versão, instalá-la e recolocar a anterior se a nova não servir para você. Não há conta nem servidor do LYNX nisso: a lista de versões vem da página pública de releases do projeto no GitHub.
+
+## Como funciona a verificação
+
+Na primeira vez que você inicia o LYNX SHARE, o cartão de boas-vindas mostra `Procurar atualizações automaticamente`, marcado. Nada é consultado antes de você responder ao cartão. Depois disso, alguns segundos após cada início, o LYNX SHARE lê a lista de releases e compara o número mais novo com o próprio. A lista é guardada por três horas, então a verificação consulta no máximo uma vez nesse intervalo.
+
+Quando existe uma versão mais nova, uma barra sob a barra de ferramentas mostra `O LYNX SHARE <version> está disponível`. Ela tem `Novidades`, um botão `Atualizar` (ou `Baixar...`, veja abaixo) e um botão de fechar que ignora essa versão. `Ajuda › Novidades desta versão...` abre as notas da versão no site.
+
+Para desligar a verificação automática, abra `Opções › Configurações gerais...` e desmarque `Procurar atualizações automaticamente` na seção `Atualizações`. `Procurar agora` ali e `Ajuda › Procurar atualizações...` consultam a qualquer momento. Se uma verificação falhar, só a manual avisa você; a automática fica em silêncio.
+
+## Canais
+
+Não há canal para escolher. O LYNX SHARE sempre oferece a release mais nova que tenha um número de versão maior que o seu, e a fase no nome dela (`alpha`, `beta`) não decide nada. Uma build e a release dela são a mesma versão, então para 0.1.34 não se oferece 0.1.34-beta.
+
+## O que `Atualizar` faz
+
+| Sua build | O que acontece |
+|---|---|
+| Instalador do Windows | Baixa o novo instalador, pede para salvar o projeto, instala e inicia de novo |
+| Zip portátil do Windows, macOS | Baixa o novo arquivo para a sua pasta Downloads e o mostra |
+| AppImage do Linux | Atualiza o arquivo AppImage no lugar, baixando só o que mudou quando possível |
+| Linux `.tar.gz` | `Baixar...` abre a página da release no navegador |
+| Microsoft Store | A Store atualiza. Esta build não tem verificação nem barra de atualização |
+
+Todo download é conferido com o `SHA256SUMS.txt` da release antes de ser usado. Um arquivo danificado é recusado. Depois de uma atualização do AppImage, a barra oferece `Excluir a cópia antiga...` e pergunta antes.
+
+## Voltar à versão anterior
+
+`Ajuda › Voltar para a <version>...` (também em `Opções › Configurações gerais...`, `Atualizações`) instala a versão que você tinha antes da última atualização. Se o LYNX SHARE não a conhece, o item aparece como `Voltar para a versão anterior...` e escolhe a release mais nova que seja anterior à sua.
+
+1. Escolha o item. O LYNX SHARE diz qual versão vai instalar.
+2. Clique em `Voltar`. Seu projeto é salvo antes e aberto de novo após a reinicialização.
+3. A versão mais antiga inicia. A verificação automática não oferece de novo, de imediato, a versão que você deixou. `Ajuda › Procurar atualizações...` ainda oferece.
+
+Projetos salvos com a versão mais nova ainda abrem na mais antiga. O LYNX SHARE avisa quando um projeto vem de uma versão mais nova. Se algo nele não for conhecido ali, use `Arquivo › Salvar uma cópia para um LYNX mais antigo...` antes de voltar (veja [Salvar, versões e backups](/learn/save-backups/)).
+
+## Offline
+
+Com `LYNX_OFFLINE=1` ou a opção `--offline`, nada é verificado nem baixado. Veja [Privacidade e modo offline](/wiki/privacy-offline/).
+
+## Veja também
+
+- [Instalar e atualizar](/wiki/install/)
+- [Privacidade e modo offline](/wiki/privacy-offline/)
+- [Atualizações](/updates/)
+- [Solução de problemas](/wiki/troubleshooting/)

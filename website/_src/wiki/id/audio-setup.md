@@ -1,9 +1,10 @@
 ---
-source: 3801d5daff
+source: 9385f9d67f
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-![Halaman Audio di jendela Pengaturan, belum ada perangkat output yang dipilih](/assets/img/wiki/settings-audio.webp)
+![Halaman Audio di jendela Settings, belum ada perangkat output yang dipilih](/assets/img/wiki/settings-audio.webp)
 
-Halaman Audio di jendela Pengaturan menentukan ke mana suara keluar dan dari mana rekaman masuk. Buka lewat `Opsi › Pengaturan audio...`. Wizard penyiapan (`Opsi › Wizard penyiapan (bahasa, audio, folder plugin)...`) juga menguji output audio.
+Halaman Audio di jendela Settings menentukan ke mana suara keluar dan dari mana rekaman masuk. Buka lewat `Opsi › Pengaturan audio...`. Wizard penyiapan (`Opsi › Wizard penyiapan (bahasa, audio, folder plugin)...`) juga menguji output audio.
 
 ## Mengeluarkan suara
 
@@ -19,18 +20,20 @@ Kotak `Driver` mencantumkan jenis driver di sistemmu.
 
 | Sistem | Driver | Fungsinya |
 |---|---|---|
-| Windows | Windows Audio (bersama) | Program lain tetap bersuara. Windows mencampur semua program dalam langkah tetap, jadi buffer tidak bisa lebih kecil dari langkah itu |
-| Windows | Windows Audio (bersama, periode latensi rendah) | Tetap bersama, tetapi meminta Windows memakai periode pencampuran yang lebih pendek. Hanya sebagian driver yang mendukungnya |
-| Windows | Windows Audio (eksklusif, latensi terendah) | LYNX SHARE memakai perangkat sendirian. Program lain jadi senyap selama LYNX SHARE memutar |
-| Windows | DirectSound (lama) | Jalur audio Windows lama dengan latensi tinggi. Dipakai kalau yang lain gagal |
+| Windows | Windows Audio (shared) | Program lain tetap bersuara. Windows mencampur semua program dalam langkah tetap, jadi buffer tidak bisa lebih kecil dari langkah itu |
+| Windows | Windows Audio (shared, low-latency period) | Tetap bersama, tetapi meminta Windows memakai periode pencampuran yang lebih pendek. Hanya sebagian driver yang mendukungnya |
+| Windows | Windows Audio (exclusive, lowest latency) | LYNX SHARE memakai perangkat sendirian. Program lain jadi senyap selama LYNX SHARE memutar |
+| Windows | DirectSound (legacy) | Jalur audio Windows lama dengan latensi tinggi. Dipakai kalau yang lain gagal |
 | Windows | ASIO | Driver latensi rendah. Driver ASIO dari pabrikan bekerja dengan perangkatnya sendiri |
-| Windows | LYNX ASIO (bawaan) | Driver ASIO milik LYNX SHARE, untuk perangkat apa pun, pemutaran dan perekaman. `Pengaturan driver...` memilih mode bersama atau eksklusif dan perangkatnya |
+| Windows | LYNX ASIO (built in) | Driver ASIO milik LYNX SHARE, untuk perangkat apa pun, pemutaran dan perekaman. `Pengaturan driver...` memilih mode bersama atau eksklusif dan perangkatnya |
 | macOS | Core Audio | Audio bawaan sistem, dipakai bersama program lain |
 | Linux | PipeWire (native) | LYNX SHARE berbicara langsung dengan PipeWire. `System default` mengikuti output yang dipilih di pengaturan suara sistem |
 | Linux | JACK / PipeWire | Untuk server JACK yang sedang berjalan, atau PipeWire dengan `pipewire-jack` |
 | Linux | ALSA | Berbicara langsung dengan kartu suara. `default` atau `pipewire` berbagi perangkat, sedangkan perangkat `hw:` mengambil kartunya untuk LYNX SHARE sendiri |
 
 Di Linux, saat pertama kali dijalankan, LYNX SHARE membuka yang pertama dari PipeWire, JACK dan ALSA yang punya perangkat. Pilihan yang tersimpan dipertahankan.
+
+`JACK / PipeWire` memerlukan server JACK yang sedang berjalan (jackd atau jackdbus), atau PipeWire dengan `pipewire-jack`. Pilih `ALSA` dan perangkat `hw:` untuk latensi terendah langsung ke kartu suara. Panduan Linux, [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md), punya rinciannya: penyiapan prioritas real-time, catatan Flatpak (tidak ada klien JACK mandiri) dan bagaimana LYNX SHARE tampil di alat PipeWire.
 
 ## Pengaturan di halaman ini
 
@@ -51,6 +54,29 @@ Di Linux, saat pertama kali dijalankan, LYNX SHARE membuka yang pertama dari Pip
 | `Putar not terpotong saat transport` | Memainkan not yang melewati posisi awal |
 | `Reset plugin saat transport` | Menghapus ekor efek saat pemutaran dimulai atau melompat |
 
+## Render ahead
+
+`Render lebih dulu (CPU lebih ringan pada buffer kecil)` menyala secara bawaan. Ada di bagian `CPU` pada halaman Audio, bersama `Smart disable` dan opsi multithread. Ini ekstra LYNX SHARE, bukan pengaturan FL Studio.
+
+Buffer kecil bagus untuk bermain, tetapi memberi komputer waktu yang sangat sedikit untuk tiap potongan suara. Proyek yang berat lalu bisa berderak, padahal beban rata-ratanya rendah. Render ahead memberi bagian-bagian yang lambat lebih banyak ruang.
+
+Saat menyala, bagian proyek yang tidak dimainkan langsung oleh siapa pun dirender sedikit lebih awal, di thread lain, dan ditaruh dalam antrean tunggu. Audio callback, kode yang dipanggil perangkat suara, lalu hanya perlu memainkan bagian live dan mencampur apa yang sudah siap. Suaranya sama persis bit demi bit seperti tanpa fitur ini. Yang berubah hanya kapan pekerjaannya dilakukan.
+
+Beberapa hal selalu tetap real-time, jadi kamu mendengarnya seketika:
+
+- insert dengan input audio, output hardware atau insert hardware, dan insert yang sedang merekam
+- channel yang sedang kamu mainkan: channel terpilih, not dari keyboard MIDI, apa pun yang baru kamu mainkan
+- Master dan semua yang diberi makan oleh bagian live, seperti send
+- metronom dan jendela plugin yang menampilkan meter live
+
+Untuk sisanya, perubahan yang dibuat saat memutar terdengar sedikit terlambat: gerakan knob, gerakan fader, not yang kamu edit di pattern, atau jendela milik plugin itu sendiri. Paling lama sekitar 25 ms. Selama kamu terus memutar knob, jedanya menyusut menjadi sekitar satu buffer, dan kembali membesar seperempat detik setelah kamu berhenti.
+
+Berhenti atau melompat-lompat di dalam lagu membuang apa yang sudah dirender lebih awal. Ekspor offline tidak pernah memakai render ahead.
+
+Matikan jika kamu butuh suatu edit terdengar pada saat yang sama di buffer besar, atau jika ingin menguji sesuatu terhadap jalur real-time biasa. Kalau proyekmu sudah berjalan baik pada ukuran buffermu, kamu tidak akan melihat perbedaan.
+
+Belum ada tanda di layar yang menunjukkan kapan render ahead bekerja.
+
 ## Kalau tidak ada suara
 
 - Lihat `Status` dulu. Kalau tidak ada perangkat yang terbuka, pilih perangkat output.
@@ -58,6 +84,29 @@ Di Linux, saat pertama kali dijalankan, LYNX SHARE membuka yang pertama dari Pip
 - Periksa fader Master di [Mixer](/wiki/mixer/) dan knob `MASTER` di toolbar.
 - Dalam mode Pattern hanya pattern saat ini yang diputar. Kalau kosong, kamu tidak mendengar apa-apa. Tekan `L` untuk mode Song.
 - Di Linux, kalau suara putus-putus, `Status` menunjukkan apakah thread audio mendapat prioritas real-time. Solusinya ada di [Pemecahan masalah](/wiki/troubleshooting/).
+
+## Kalau perangkat audio berhenti
+
+Audio interface bisa menghilang di tengah sesi: kabel USB tercabut, driver restart, atau sistem melepas perangkatnya. LYNX SHARE memantau hal ini dan tidak membiarkanmu menebak-nebak.
+
+Yang terjadi:
+
+1. LYNX SHARE menampilkan pemberitahuan, `The audio device {name} stopped`, dengan nama perangkatnya.
+2. Kalau kamu sedang merekam, perekaman berhenti dan take-nya disimpan. Pemberitahuan menyebutkannya: `Recording stopped and the take is kept.` Apa yang sempat masuk ke file sebelum perangkat hilang ada di dalam take.
+3. Sementara itu sistem mungkin beralih ke output bawaannya. LYNX SHARE tidak menganggap itu pilihanmu.
+4. Saat perangkat tercantum lagi, LYNX SHARE membukanya kembali dengan driver, sample rate, dan ukuran buffer yang tadi dipakai. Ia mencoba sekitar tiap 2 detik dan menyerah setelah sekitar 20 detik. Pemberitahuan kedua berbunyi `{name} is back: LYNX SHARE uses it again`.
+
+Kalau kamu memilih perangkat lain sendiri di `Opsi › Pengaturan audio...` saat yang pertama hilang, pilihan itu tetap. LYNX SHARE tidak beralih kembali dengan sendirinya.
+
+Kalau tidak terbuka kembali dengan sendirinya:
+
+- Periksa apakah perangkat muncul di `Perangkat output`. Pilih lagi dan klik `Putar suara uji`.
+- Coba kabelnya dan port USB lain, lalu `Segarkan daftar perangkat` di halaman MIDI untuk perangkat MIDI.
+- Dengan driver yang perlu di-restart (misalnya setelah update), pilih perangkat itu lagi setelah me-restart driver atau komputernya.
+
+Perangkat MIDI mengikuti gagasan yang sama. Keyboard yang kamu colok belakangan muncul di daftar `Perangkat input` tanpa restart.
+
+Kalau LYNX SHARE berakhir saat sedang membuka perangkat, misalnya karena driver hang, saat dijalankan berikutnya hal itu dicatat setelah pesan tentang akhir yang tak terduga: `It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.` Pilih perangkat itu lagi di `Opsi › Pengaturan audio...` kalau driver-nya sudah berfungsi. [Pemecahan masalah](/wiki/troubleshooting/) punya lebih banyak.
 
 ## Baik diketahui
 
@@ -74,3 +123,5 @@ Di Linux, saat pertama kali dijalankan, LYNX SHARE membuka yang pertama dari Pip
 - [Merekam](/wiki/recording/)
 - [Controller MIDI](/wiki/midi-controllers/)
 - [Pemecahan masalah](/wiki/troubleshooting/)
+- [Tips performa](/wiki/performance-tips/)
+- [Kirim ke gear outboard](/wiki/hardware-outputs/)

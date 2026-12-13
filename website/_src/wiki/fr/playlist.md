@@ -1,5 +1,6 @@
 ---
-source: e07aed1797
+source: 27f9c5cb3c
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist avec des clips sur des pistes](/assets/img/playlist.webp)
 
@@ -43,7 +44,7 @@ Les lettres fonctionnent tant que le piano du clavier de saisie (`Ctrl+T`) est d
 - Un clic droit supprime un clip. `Ctrl`+glissé sélectionne. Dans la disposition Pattern, `Ctrl`+clic sélectionne un clip seul et `Ctrl+Shift`+clic l'ajoute à la sélection ou l'en retire, comme dans FL Studio 2026. Les dispositions par lancement de clips et simple gardent `Ctrl`+clic pour cela.
 - Double-cliquez sur un clip pour l'ouvrir.
 - Le bouton en haut à gauche d'un clip ouvre le menu du clip (rendre unique, renommer et colorer, découper, et pour l'audio : hauteur, adapter au tempo, inverser).
-- Le menu d'un clip audio suit la disposition Pattern sur deux colonnes. La colonne de gauche a la section `Clip audio` (`Pré-écoute`, `Muet`, `Renommer et colorer...`, `Changer la couleur...`, `Couleur aléatoire`, `Changer l'icône...`, `Sélectionner le canal source`, `Réglages du canal`, `Rendre unique`, `Sélectionner tous les clips similaires`, `Delete`, `Propriétés...`) et la section `Région` (`Sélectionner une région`, `Hacher`). La colonne de droite a `Sample` (`Rendre unique comme échantillon`, `Éditer l'échantillon`, `Extraire les stems du sample`, `Détecter le tempo`, `Caler sur le tempo`), `Automation` (`Automatiser › Panoramique` ou `Volume`, `Fondu enchaîné avec`) et `Fondus` (`Réinitialiser les fondus`). Les éléments propres à LYNX SHARE, comme `Scinder ici`, `Inverser`, `Normaliser` et `Convertir en MIDI`, viennent en dernier, sous une ligne.
+- Le menu d'un clip audio suit la disposition de FL Studio sur deux colonnes. La colonne de gauche a la section `Clip audio` (`Pré-écoute`, `Muet`, `Renommer et colorer...`, `Changer la couleur...`, `Couleur aléatoire`, `Changer l'icône...`, `Sélectionner le canal source`, `Réglages du canal`, `Rendre unique`, `Sélectionner tous les clips similaires`, `Delete`, `Propriétés...`) et la section `Région` (`Sélectionner une région`, `Hacher`). La colonne de droite a `Sample` (`Rendre unique comme échantillon`, `Éditer l'échantillon`, `Extraire les stems du sample`, `Détecter le tempo`, `Caler sur le tempo`), `Automation` (`Automatiser › Panoramique` ou `Volume`, `Fondu enchaîné avec`) et `Fondus` (`Réinitialiser les fondus`). Les éléments propres à LYNX SHARE, comme `Scinder ici`, `Inverser`, `Normaliser` et `Convertir en MIDI`, viennent en dernier, sous une ligne.
 - `Automatiser › Panoramique` ou `Volume` crée un clip d'automation aussi long que le clip audio, sur sa piste, pour le pan ou le volume du réglage Levels du canal.
 - Maintenez `Alt` en glissant pour ignorer le magnétisme.
 - Les clips audio ont des poignées de fondu et un gain de clip que vous glissez vers le haut ou le bas. Faites un clic droit sur une poignée de fondu pour son menu, avec `Créer un fondu enchaîné`. Faites un clic droit sur la poignée de gain pour `Réinitialiser le gain` et `Normaliser`.
@@ -60,13 +61,13 @@ Le menu de la Playlist a un sous-menu `Éditer` et un sous-menu `Sélectionner`.
 
 Dans l'en-tête d'une piste, un clic sélectionne, `Ctrl`+clic ajoute ou retire, `Shift`+clic sélectionne une plage et un clic droit ouvre le menu de la piste. `Shift`+molette déplace la piste vers le haut ou le bas. Le voyant de la piste la coupe (clic) ou la met en solo (`Ctrl`+clic ou clic droit). Glissez la séparation entre deux pistes pour en redimensionner une, ou `Shift`+glissé pour toutes les redimensionner.
 
-Un simple glissé sur l'en-tête d'une piste déplace la piste vers le haut ou le bas, avec son groupe ; glissée vers la droite ou la gauche, elle entre dans un groupe ou en sort. C'est `Glisser l'en-tête d'une piste déplace la piste (LYNX)` dans Réglages › Extras LYNX, activé par défaut. FL Studio ne fait rien sur ce glissé, et avec l'extra désactivé seul `Alt`+glissé déplace une piste. `Alt+Up` et `Alt+Down` déplacent les pistes sélectionnées.
+Un simple glissé sur l'en-tête d'une piste déplace la piste vers le haut ou le bas, avec son groupe ; glissée vers la droite ou la gauche, elle entre dans un groupe ou en sort. C'est `Glisser l'en-tête d'une piste déplace la piste (LYNX)` dans Settings › LYNX extras, activé par défaut. FL Studio ne fait rien sur ce glissé, et avec l'extra désactivé seul `Alt`+glissé déplace une piste. `Alt+Up` et `Alt+Down` déplacent les pistes sélectionnées.
 
 Avec `Lier les pistes de la Playlist aux pistes de mixage` activé, le mute d'une piste et l'interrupteur de sa piste de mixer vont ensemble : couper l'un coupe l'autre, et les deux affichent donc toujours le même état.
 
 `Vue` dans le menu de la Playlist choisit ce qu'affichent les en-têtes de piste : `Afficher les contrôles sur les pistes audio`, `Afficher les niveaux sur les pistes audio` et `Afficher les niveaux sur les pistes d'instrument`.
 
-`Mode de piste`, dans le menu de la piste, fait d'une piste une piste `Non assignée`, une `Piste audio` ou une `Piste d'instrument`, comme dans FL Studio. `Piste audio` liste d'abord `Nouvelle(s) piste(s) de mixage` puis chaque insert du Mixer par numéro et par nom. Le choix s'applique à toutes les pistes sélectionnées. `Piste d'instrument` propose `Utiliser un canal existant`, `Plus de plugins...` et la liste des instruments du Channel rack.
+`Mode de piste`, dans le menu de la piste, fait d'une piste une piste `Non assignée`, une `Piste audio` ou une `Piste d'instrument`, comme dans FL Studio. `Piste audio` liste d'abord `Nouvelle(s) piste(s) de mixage` puis chaque insert du Mixer par numéro et par nom. Le choix s'applique à toutes les pistes sélectionnées. `Piste d'instrument` propose `Utiliser un canal existant`, `Plus de plugins...` et la liste des instruments du Channel Rack.
 
 Le `+` en haut à gauche des en-têtes de piste ouvre les mêmes choix pour une nouvelle piste : `Ajouter une piste audio`, `Plus de plugins...` et les instruments. Un clic droit sur `+` ajoute tout de suite une piste audio.
 
@@ -82,6 +83,19 @@ Avec `Blocs de pattern (projet actuel)` activé dans le menu de la Playlist, une
 - `Alt+T` ajoute un marqueur. Cliquez sur un marqueur pour y sauter.
 - `Ctrl`+molette zoome, `Alt`+molette change la hauteur des pistes.
 - La bande au-dessus de la règle montre tout le morceau. Glissez-la pour faire défiler, ou glissez les bords de sa fenêtre pour zoomer. Un simple clic à cet endroit ne fait rien, si bien qu'un clic destiné à la règle ne peut pas déplacer la vue.
+
+### Marqueurs de fichier dans les clips audio
+
+Un fichier WAV peut contenir des marqueurs qu'un autre programme y a placés, comme des points de repère (cue points), des régions nommées, une boucle et des informations de tempo. LYNX SHARE les lit quand le fichier est un `.wav` :
+
+- **Les points de repère** s'affichent sous forme de petits drapeaux en haut du clip audio, avec un trait fin le long du clip : orange pour un marqueur, bleu pour le début d'une région et bleu plus foncé pour sa fin. Leurs noms viennent du fichier. Pointez un drapeau et la barre d'aide le nomme.
+- **Les régions** sont des points de repère avec une longueur. Faites un clic droit sur le clip et ouvrez `Région › Sélectionner une région` : la liste contient `Entière` et chaque point de repère par son nom, et en choisir un sélectionne cette partie du clip.
+- `Copier les marqueurs du fichier dans la Playlist` dans le menu du clip ajoute les marqueurs du fichier aux marqueurs propres de la Playlist (`Alt+T` en ajoute un à la main).
+- La **boucle** du fichier (la première de son bloc `smpl`) devient la boucle du sample. Ses informations de **tempo** (les temps `acid`) et le nombre de tranches de FL sont lus aussi.
+
+Quand vous exportez un WAV, les cases `Informations de tempo`, `Marqueurs de boucle` et `Marqueurs de la playlist` de la fenêtre d'export les réécrivent dans le fichier : les marqueurs de la Playlist sous forme de points de repère avec leurs noms, la boucle et le tempo. Voir [Exporter](/wiki/exporting/).
+
+Ce qui n'est pas lu : les marqueurs d'autres types de fichiers (AIFF, FLAC, MP3, etc.), des fichiers WAV dont le nom ne se termine pas par `.wav`, ou des fichiers WAV 64 bits (RF64) ; ainsi que la référence de temps de diffusion et les données `iXML`. De tels fichiers se lisent, mais sans leurs marqueurs.
 
 ## Automation
 
@@ -135,3 +149,4 @@ La case d'arrangement de la barre d'outils permet de passer d'un arrangement à 
 - [Enregistrement](/wiki/recording/)
 - [Exporter](/wiki/exporting/)
 - [Dispositions](/wiki/layouts/)
+- [Modes d'étirement et de warp](/wiki/stretch-and-warp-modes/)

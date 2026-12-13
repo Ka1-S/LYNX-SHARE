@@ -1,5 +1,6 @@
 ---
-source: fa1e3176f6
+source: 7abe4724cc
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona Ogólne okna Ustawienia, z kartami stron na górze](/assets/img/wiki/settings-general.webp)
 
@@ -16,7 +17,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 
 ## Audio
 
-`Opcje › Ustawienia audio...`. Sterownik, urządzenia, częstotliwość próbkowania, rozmiar bufora i nagrywanie. Tę stronę opisuje [Ustawienia audio](/wiki/audio-setup/). W `Nagrywanie` `Format pliku` oferuje teraz także `WAV 16 bitów (częstotliwość próbkowania urządzenia)`.
+`Opcje › Ustawienia audio...`. Sterownik, urządzenia, częstotliwość próbkowania, rozmiar bufora i nagrywanie. Tę stronę opisuje [Ustawienia audio](/wiki/audio-setup/). W sekcji `Nagrywanie` pole `Format pliku` oferuje teraz także `WAV 16 bitów (częstotliwość próbkowania urządzenia)`.
 
 ## MIDI
 
@@ -53,7 +54,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Klipy sesji z zestawów Live` | Dokąd trafiają klipy sesji z zaimportowanego setu Live: do siatki klipów albo na Playlistę po aranżacji |
 | `Język`, `Czcionka interfejsu` | Zastosowane przy następnym uruchomieniu. Lista czcionek pokazuje każdą czcionkę jej własnym krojem |
 | `Rozmiar interfejsu`, `Odstępy w menu` | Skala całego interfejsu oraz kompaktowe lub przestronne menu |
-| `Przebiegi` | Clean (kolor klipu) albo kolory widmowe, opcjonalnie z osobnymi kanałami stereo |
+| `Przebiegi` | Czyste (kolor klipu) albo kolory widmowe, opcjonalnie z osobnymi kanałami stereo |
 | `Nazwy nut`, `Czarne klawisze` | Nazwy angielskie, germańskie lub solfeżowe, z krzyżykami albo bemolami |
 | `Styl pluginów` | Wygląd okien wbudowanych pluginów: automatyczny albo jeden styl dla każdego pluginu |
 | `Animacje`, `Częstotliwość animacji` | Animacje interfejsu i to, jak często poruszają się kursor odtwarzania i mierniki |
@@ -65,7 +66,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Automatycznie zaznaczaj powiązane moduły` | Fokus na oknie pluginu zaznacza jego ścieżkę Mixera. Domyślnie włączone |
 | `Domyślnie wyłącz priorytet klawiatury do grania` | Dla pluginów dodawanych od tej chwili. Domyślnie wyłączone |
 | `Maksymalna liczba kroków cofania` | Od 25 do 1000 |
-| `Zarządzaj komunikatami` | W `Wskazówki i ostrzeżenia`. Zaznaczone komunikaty są pokazywane. Odznacz jeden, żeby pominąć jego pytanie |
+| `Zarządzaj komunikatami` | W sekcji `Wskazówki i ostrzeżenia`. Zaznaczone komunikaty są pokazywane. Odznacz jeden, żeby pominąć jego pytanie |
 | Kopia zapasowa | Jak często zapisywana jest kopia, ile ich jest trzymanych na projekt, oraz `Otwórz folder kopii zapasowych`. `Pytaj o nazwę i lokalizację przy zapisie nowego projektu (okno Zapisz jako z FL)` włącza z powrotem okno Save as po `Nie pokazuj tego więcej` |
 | `Uruchamiaj pluginy w osobnym procesie` | Plugin, który się wiesza, nie zabiera LYNX SHARE ze sobą. Domyślnie wyłączone |
 | `Zastępuj brakujące pluginy odpowiednikami LYNX SHARE` | Domyślnie włączone. Gdy projekt używa pluginu innego producenta, który nie jest zainstalowany, wczytuje się zastępnik LYNX SHARE z pasującymi ustawieniami, jeśli taki ma. Projekt zachowuje oryginalny plugin i używa go ponownie, gdy zostanie zainstalowany |
@@ -96,7 +97,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 
 ## Dodatki LYNX
 
-`Opcje › Dodatki LYNX...`. Własne dodatki LYNX SHARE w jednym miejscu. Niektóre, które zmieniają tylko wygląd, są domyślnie włączone, podobnie jak kilka małych dodatków: pliki MIDI upuszczone na Playlist stają się klipami patternu, uchwyt wzmocnienia klipu zostaje w widoku, nowe projekty w układzie Clip-launch dostają ścieżkę miksera dla każdej ścieżki, lista Ostatnie i jeden wiersz na wtyczkę na listach wtyczek oraz podgląd MIDI, uzupełnianie klawiszem Tab i Ostatnio pobrane w Browserze, a w układzie Clip-launch upuszczone audio podąża za tempem. Dwa z włączonych zmieniają brzmienie: rozciągnięte klipy patternu powtarzają swój pattern, a w układzie Simple upuszczona pętla przyjmuje tempo i tonację znalezione w jej audio. Pozostałe są wyłączone. **Jak w FL** wyłącza wszystkie dodatki oprócz dwóch, które ma też FL Studio: Esc zamykający okno z fokusem i ekran powitalny. **Zalecane** przywraca każdemu wartość domyślną. Każdy przełącznik to to samo ustawienie co w menu lub na stronie, które wymienia jego wiersz, a wiersz każdego domyślnie włączonego to mówi.
+`Opcje › Dodatki LYNX...`. Własne dodatki LYNX SHARE w jednym miejscu. Niektóre, które zmieniają tylko wygląd, są domyślnie włączone, podobnie jak kilka małych dodatków: pliki MIDI upuszczone na Playlistę stają się klipami patternu, uchwyt wzmocnienia klipu zostaje w widoku, nowe projekty w układzie Clip-launch dostają ścieżkę miksera dla każdej ścieżki, lista Ostatnie i jeden wiersz na plugin na listach pluginów oraz podgląd MIDI, uzupełnianie klawiszem Tab i Ostatnio pobrane w Browserze, a w układzie Clip-launch upuszczone audio podąża za tempem. Dwa z włączonych zmieniają brzmienie: rozciągnięte klipy patternu powtarzają swój pattern, a w układzie Simple upuszczona pętla przyjmuje tempo i tonację znalezione w jej audio. Pozostałe są wyłączone. **FL-exact** wyłącza wszystkie dodatki oprócz dwóch, które ma też FL Studio: Esc zamykający okno z fokusem i ekran powitalny. **Recommended** przywraca każdemu wartość domyślną. Każdy przełącznik to to samo ustawienie co w menu lub na stronie, które wymienia jego wiersz, a wiersz każdego domyślnie włączonego to mówi.
 
 | Ustawienie | Co robi |
 |---|---|
@@ -142,9 +143,9 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Szybkie usuwanie trzasków dla grup cięcia` | Szybsze wygaszanie, gdy grupy cięcia ucinają nuty |
 | `Prawo panoramy` | Kołowe (środek przy 0 dB, +3 dB po stronie, w którą przesunięto panoramę) albo Trójkątne (głośniejsza strona zachowuje poziom). Dla insertów Mixera i kanałów Samplera |
 
-## Dostosuj
+## Customize
 
-Okno `Dostosuj` nie jest stroną Ustawień. Kliknij pasek narzędzi prawym przyciskiem i wybierz `Dostosuj pasek narzędzi...` albo kliknij prawym przyciskiem nagłówek ścieżki Playlisty i wybierz `Elementy nagłówka ścieżki...`.
+Okno `Dostosuj` nie jest stroną Ustawień. Kliknij pasek narzędzi prawym przyciskiem i wybierz `Dostosuj pasek narzędzi...`, albo kliknij prawym przyciskiem nagłówek ścieżki Playlisty i wybierz `Elementy nagłówka ścieżki...`.
 
 | Karta | Co robi |
 |---|---|
@@ -156,6 +157,38 @@ Okno `Dostosuj` nie jest stroną Ustawień. Kliknij pasek narzędzi prawym przyc
 ## Info
 
 `Opcje › Informacje o projekcie...`. Tytuł, autor, gatunek, link i komentarze projektu oraz `Pokazuj tę stronę po otwarciu projektu`. Stopka pokazuje, kiedy projekt powstał, i czas pracy.
+
+## Gdzie LYNX trzyma cache
+
+LYNX SHARE trzyma część pracy na dysku, żeby kolejne odtwarzanie lub otwarcie było szybsze. Te pliki można usunąć w każdej chwili. Powstają ponownie, gdy są potrzebne, i żaden projekt od nich nie zależy, poza jednym przypadkiem opisanym niżej.
+
+| Co | Gdzie | Rozmiar |
+|---|---|---|
+| Rozciągnięte kopie sampli (powstają, gdy zmieniasz tempo lub wysokość) | Folder `LYNX-cache` w systemowym folderze tymczasowym | Przycinany do 3/4 z 1 GB, gdy przekroczy 1 GB, od najstarszych |
+| Zdekodowane kopie sampli innych niż WAV, do szybkiego odtwarzania | Ten sam folder `LYNX-cache` | Przycinany do 3/4 z 2 GB, gdy przekroczy 2 GB, od najstarszych |
+| Obrazy przebiegów (`wavecache`) | Folder cache LYNX SHARE (niżej) | Najwyżej 600 plików; najstarsze znikają pierwsze |
+| Obrazy pluginów na liście pluginów (`plugin-thumbs`) | Folder cache LYNX SHARE | Małe |
+| Dźwięk wyciągnięty z wideo, M4A / AAC zdekodowane do WAV i piknięcia ADR (`video-audio`, `adr`) | Folder cache LYNX SHARE | Bez limitu |
+
+Folderem cache LYNX SHARE jest `~/.cache/LYNX` w Linuksie (lub pod `$XDG_CACHE_HOME`), `~/Library/Caches/LYNX` w macOS i folder ustawień `LYNX` w Windows (`%APPDATA%\LYNX`).
+
+Przycinanie działa raz na sesję, w tle. Pozostałe pliki tymczasowe w cache rozciągania starsze niż godzina są również usuwane.
+
+Uważaj na jeden przypadek: gdy wysyłasz dźwięk z wideo na Playlistę, projekt wskazuje na wyodrębniony plik WAV w `video-audio`. Nie opróżniaj tego folderu, dopóki projekt go używa. `Plik › Zbierz wszystko i zapisz` kopiuje takie pliki do projektu.
+
+## Posprzątaj projekt
+
+Te polecenia usuwają pliki projektu i najpierw pytają:
+
+| Polecenie | Co robi |
+|---|---|
+| `Plik › Usuń nieużywane nagrania i zapisz...` | Usuwa ujęcia tego projektu w jego folderze `Audio/Recorded`, których nie używa żaden kanał ani klip, a potem zapisuje. Trafiają do kosza, jeśli system go ma. Najpierw zapisz projekt. Gdy zamykasz projekt, który ma ujęcia, których nie użyje, LYNX SHARE pyta o to samo |
+| `Narzędzia › Makra › Usuń nieużywane klipy audio` | Usuwa klipy audio, które nie leżą na żadnej ścieżce Playlisty |
+| `Plik › Zbierz wszystko i zapisz` | Kopiuje do folderu projektu pliki spoza niego i zapisuje |
+
+Kopie zapasowe i autozapisy są w folderze `autosave` folderu ustawień. LYNX SHARE rotuje je samodzielnie.
+
+Jeśli zapis zostanie przerwany, obok projektu może zostać ukryty plik o nazwie w stylu `.<project>_temp<letters>.lynx`. To częściowa kopia. Jeśli sam projekt otwiera się poprawnie, możesz ją usunąć.
 
 ## Warto wiedzieć
 

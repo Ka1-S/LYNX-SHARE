@@ -16,6 +16,23 @@
 <div class="tablewrap"><table><thead><tr><th>Commande</th><th>Effet</th></tr></thead><tbody><tr><td><code>Rechercher dans un dossier...</code></td><td>Cherche tous les samples manquants dans un dossier et ses sous-dossiers</td></tr><tr><td><code>Localiser...</code></td><td>Demande où se trouve un sample. Les autres trouvés dans le même dossier sont repris aussi</td></tr><tr><td><code>Passer</code></td><td>Laisse le sample de côté. Son canal reste muet</td></tr></tbody></table></div>
 <p><code>Appliquer</code> utilise les fichiers qui ont été trouvés.</p>
 <p>L'onglet <code>Trouvés automatiquement</code> liste les fichiers que LYNX SHARE a trouvés tout seul dans un autre dossier. Enregistrez le projet pour garder les nouveaux emplacements.</p>
+<h2 id="when-samples-are-missing">Quand des samples manquent</h2>
+<p>Un projet pointe vers ses samples par leur chemin. Quand vous déplacez un projet vers un autre disque ou un autre ordinateur, ces chemins peuvent ne plus être bons. LYNX SHARE essaie de réparer cela tout seul et vous dit ce qui reste.</p>
+<h3 id="where-it-looks">Où il cherche</h3>
+<p>Quand un projet <code>.lynx</code> s'ouvre, chaque sample qui n'est pas à son chemin enregistré est cherché par son nom de fichier, dans cet ordre, en partant du dossier du projet lui-même :</p>
+<ol><li>le dossier du projet lui-même,</li><li><code>samples</code>, puis <code>Échantillons</code>,</li><li><code>Audio</code>,</li><li><code>Audio/Recorded</code>.</li></ol>
+<p>Un sample enregistré avec un chemin relatif au projet est pris dans le dossier du projet. La première correspondance l'emporte.</p>
+<p>Si quelque chose manque encore, la fenêtre <code>Fichiers manquants</code> s'ouvre. Elle cherche alors, sans rien demander, dans :</p>
+<ul><li>le dossier du projet, et le dossier d'un <code>.flp</code> importé,</li><li>les dossiers que vous avez déjà explorés, si <code>Mémoriser les dossiers où je cherche</code> était coché,</li><li>les dossiers de <code>Options › Réglages des fichiers (dossiers de recherche)...</code> (<code>Dossiers de recherche des samples manquants</code> et <code>Dossiers du Browser</code>), chacun avec ses sous-dossiers.</li></ul>
+<p>Les fichiers trouvés ainsi apparaissent dans l'onglet <code>Trouvés automatiquement</code>. Rien n'est modifié dans le projet tant que vous ne cliquez pas sur <code>Appliquer</code>, ou tant que les fichiers ne sont pas trouvés à l'ouverture, auquel cas il suffit d'enregistrer.</p>
+<p>La recherche se fait par nom de fichier. Si deux fichiers différents ont le même nom, vérifiez que le bon a été trouvé.</p>
+<h3 id="what-to-do-with-the-rest">Que faire du reste</h3>
+<ul><li><code>Rechercher dans un dossier...</code> parcourt un dossier et ses sous-dossiers à la recherche de tout ce qui manque. <code>Arrêter</code> arrête la recherche.</li><li><code>Localiser...</code> demande où se trouve un sample. Les autres samples manquants du même dossier sont repris aussi.</li><li><code>Passer</code> laisse un sample de côté. Son canal reste muet.</li><li><code>Appliquer</code> utilise ce qui a été trouvé, <code>Fermer sans modifier</code> laisse les choses comme elles étaient. <code>Aide › Fichiers manquants...</code> rouvre la fenêtre plus tard.</li></ul>
+<h3 id="keep-a-project-together">Garder un projet en un seul bloc</h3>
+<p>Une fois les samples trouvés, <code>Fichier › Tout rassembler et enregistrer</code> copie chaque fichier qui se trouve hors du dossier du projet dans <code>Samples/Imported</code> à l'intérieur de celui-ci, fait pointer le projet vers les copies et enregistre. Les fichiers qui sont déjà dans le dossier du projet restent où ils sont, et les fichiers qui ne sont pas sur cet ordinateur sont listés comme laissés de côté. Si le projet n'a jamais été enregistré, LYNX SHARE demande d'abord où l'enregistrer. <code>Fichier › Toujours rassembler et enregistrer</code> fait la même chose à chaque enregistrement.</p>
+<p>Faites-le avant de déplacer un projet : le dossier contient alors tout ce dont il a besoin.</p>
+<h3 id="related">Voir aussi</h3>
+<ul><li><a href="/wiki/settings/">Réglages</a></li><li><a href="/learn/save-backups/">Enregistrement, versions et sauvegardes</a></li></ul>
 <h2 id="missing-plugins">Plugins manquants</h2>
 <p>LYNX SHARE cherche chaque plugin tiers par son identifiant, puis par son fichier, puis par son nom. Un projet enregistré avec le VST2 s'ouvre avec le VST3 du même produit, et inversement, mais avec les réglages par défaut.</p>
 <p>Quand un effet n'est pas installé, un effet LYNX SHARE de même rôle prend le slot : une réverb pour une réverb, un compresseur pour un compresseur.</p>

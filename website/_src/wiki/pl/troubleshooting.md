@@ -1,7 +1,8 @@
 ---
-source: e5206a071d
+source: 1bbce1aa88
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-Każdy nagłówek poniżej to jeden problem. Jeśli Twojego tu nie ma, zgłoś go tak, jak opisano na końcu.
+Każdy nagłówek poniżej to jeden problem. Jeśli twojego tu nie ma, zgłoś go tak, jak opisano na końcu.
 
 ## Uruchamianie programu
 
@@ -43,7 +44,38 @@ chmod +x LYNX-*.AppImage
 ./LYNX-*.AppImage
 ```
 
-`./install.sh` instaluje LYNX SHARE dla Twojego użytkownika w `~/.local` z wpisem w menu. `./install.sh --uninstall` go usuwa.
+`./install.sh` instaluje LYNX SHARE dla twojego użytkownika w `~/.local` z wpisem w menu. `./install.sh --uninstall` go usuwa.
+
+### LYNX SHARE nie kończy się uruchamiać
+
+Jeśli start kończy się, zanim okno jest gotowe (awaria, zawieszenie albo system zakończył program), następny start jest **startem awaryjnym** (safe start). LYNX SHARE robi to sam. Nie musisz nic robić, a start po starcie awaryjnym jest już zwykły.
+
+Start awaryjny pomija to, co start czyta z ostatniej sesji i z twoich pluginów:
+
+- projekt startowy: otwiera się zamiast niego pusty projekt domyślny. Plik podany w wierszu poleceń otwiera się bez swoich pluginów innych firm;
+- ekran powitalny;
+- zapamiętane miejsce i rozmiar głównego okna oraz układ paneli. Oba pliki są zachowane, z nazwami zmienionymi na `main-window (before safe start).txt` i `workspace (before safe start).txt` w [folderze ustawień](/wiki/install/), i nie są czytane;
+- skan pluginów przy starcie oraz wczytywanie pluginów LV2 wewnątrz programu.
+
+Komunikat o nazwie `Bezpieczny start` o tym informuje. Twoje projekty i pozostałe ustawienia nie są ruszane.
+
+Jeśli chcesz uruchomić start awaryjny celowo, na przykład żeby sprawdzić, który plugin zatrzymuje start, uruchom:
+
+```
+LYNX.exe --safe-mode
+```
+
+Opcja jest taka sama w każdym systemie. Zobacz [Wiersz poleceń](/wiki/command-line/).
+
+### Start awaryjny też się nie kończy
+
+Jeśli start awaryjny także kończy się za wcześnie, następny jest **czystym startem** (clean start). LYNX SHARE przenosi pliki ustawień do folderu o nazwie `Settings before the clean start <date>` wewnątrz folderu ustawień i startuje jak na nowym komputerze. Nic nie jest usuwane. Twój język, zakończona konfiguracja, historia awarii, kopie zapasowe i projekty zostają tam, gdzie były.
+
+Komunikat mówi, że dwa ostatnie starty się nie skończyły. Aby znaleźć plik, który to spowodował, kopiuj pliki z nowego folderu z powrotem po jednym i po każdym uruchamiaj LYNX SHARE. Jeśli czysty start nadal nie działa, [zgłoś to](#report-a-problem) i dołącz pliki awarii.
+
+### Projekt, który nie pozwala otworzyć LYNX SHARE
+
+Jeśli to jeden projekt się wywala, użyj `Plik › Otwórz bez pluginów innych firm...`. Każdy plugin zachowuje swoje ustawienia. Zobacz [Pluginy](/wiki/plugins/).
 
 ## Dźwięk
 
@@ -73,7 +105,7 @@ Szczegóły są w [LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/
 
 ### Dźwięk trzeszczy lub się urywa
 
-LYNX SHARE zlicza każdy zanik (buffer underrun) i mówi, dlaczego do niego doszło. Wskaż wskaźnik `CPU` na pasku narzędzi albo otwórz `Narzędzia › Monitor wydajności pluginów...`. Czerwona liczba obok procentu CPU to licznik.
+LYNX SHARE zlicza każdy zanik (buffer underrun) i mówi, dlaczego do niego doszło. Wskaż miernik `CPU` na pasku narzędzi albo otwórz `Narzędzia › Monitor wydajności pluginów...`. Czerwona liczba obok procentu CPU to licznik.
 
 Podpowiedź podaje przyczynę ostatniego zaniku:
 
@@ -129,7 +161,7 @@ Raporty o awariach są dobrowolne. Po awarii albo zawieszeniu program przy nast�
 |---|---|
 | `Pokaż, co zostanie wysłane` | Pokazuje dokładny tekst |
 | `Zgłoś zamiast tego na GitHubie` | Otwiera formularz zgłoszenia na GitHubie, wstępnie wypełniony. Pliki dołączasz sam |
-| `Otwórz folder z raportem` | Pokazuje pliki raportu na Twoim komputerze |
+| `Otwórz folder z raportem` | Pokazuje pliki raportu na twoim komputerze |
 | `Include file names (projects, samples)` | Wyłączone: wysyłane jest tylko rozszerzenie każdego pliku |
 | `Zawsze wysyłaj bez pytania` | Wysyła przyszłe raporty bez pytania |
 
@@ -137,7 +169,7 @@ Raporty o awariach są dobrowolne. Po awarii albo zawieszeniu program przy nast�
 
 Raport zawiera wersję LYNX SHARE, system operacyjny, procesor, karty graficzne i ich sterowniki, rozmiar ekranu, sterownik i urządzenie audio, plik awarii lub zawieszenia, ostatnie 60 kroków sesji oraz nazwy i wersje wczytanych pluginów innych firm.
 
-Nie zawiera audio, projektów, sampli, nazwy Twojego komputera ani nazwy użytkownika. Serwer nie przechowuje adresu IP. Wysłane identyfikatory są wymienione w `crash-reports\sent.log` w folderze ustawień. Aby raport został usunięty, otwórz zgłoszenie z jego identyfikatorem. Pełny tekst jest w [polityce prywatności](https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md).
+Nie zawiera audio, projektów, sampli, nazwy twojego komputera ani nazwy użytkownika. Serwer nie przechowuje adresu IP. Wysłane identyfikatory są wymienione w `crash-reports\sent.log` w folderze ustawień. Aby raport został usunięty, otwórz zgłoszenie z jego identyfikatorem. Pełny tekst jest w [polityce prywatności](https://github.com/Ka1-S/LYNX-SHARE/blob/main/PRIVACY.md).
 
 ## Zgłoś problem
 
@@ -153,7 +185,7 @@ Możesz też otworzyć zgłoszenie na [github.com/Ka1-S/LYNX-SHARE/issues](https
 
 ## Warto wiedzieć
 
-- Po awarii kopie zapasowe Twojego projektu leżą w folderze autozapisu LYNX SHARE.
+- Po awarii kopie zapasowe twojego projektu leżą w folderze autozapisu LYNX SHARE.
 - Gdy w awarii brał udział jakiś plugin, pytanie proponuje uruchamianie tego pluginu odtąd w osobnym procesie.
 - Folder ustawień to `%APPDATA%\LYNX` w Windows, `~/Library/Application Support/LYNX` w macOS i `~/.config/LYNX` w Linuksie.
 
@@ -164,3 +196,5 @@ Możesz też otworzyć zgłoszenie na [github.com/Ka1-S/LYNX-SHARE/issues](https
 - [Instalacja](/wiki/install/)
 - [FAQ](/faq/)
 - [Ochrona przed awariami](/why/#crash)
+- [Wskazówki dotyczące wydajności](/wiki/performance-tips/)
+- [Wesprzyj projekt](/wiki/support/)

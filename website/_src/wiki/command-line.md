@@ -32,6 +32,7 @@ Opens a `.lynx` project without loading its third-party plugins, as `File › Op
 
 | Option | What it does |
 |---|---|
+| `--safe-mode` | Starts as a safe start: an empty project, no start page, no saved window place or panel layout and no plugin scan. See [Troubleshooting](/wiki/troubleshooting/) |
 | `--export <project> <out>` | Renders the whole song with its tail, as the Export window does. The extension of `<out>` picks the format: `.wav` (24-bit), `.flac`, `.ogg`, `.mp3` (320 kbps), `.aif` / `.aiff` (24-bit) or `.m4a` (192 kbps, not on Linux) |
 | `--export ... --pattern` | Renders the current pattern only |
 | `--export ... --insert N` | Renders the output of Mixer insert N only |
@@ -105,3 +106,4 @@ LYNX --devicetest PipeWire "System default" out.txt
 - [File formats](/wiki/file-formats/)
 - [Build from source](/wiki/build-from-source/)
 - [Troubleshooting](/wiki/troubleshooting/)
+- [Remote API](/wiki/remote-api/)

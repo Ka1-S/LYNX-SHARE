@@ -59,7 +59,7 @@ lang=pick(q)||pick(saved);
 if(!lang){var nl=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nl.length&&!lang;i++)lang=pick(nl[i]);}
 lang=lang||"en";
 if(q&&pick(q))try{localStorage.setItem("lynx-lang",lang);}catch(e){}
-window.LYNX_LANG=lang;window.LYNX_V="b02e6fae";
+window.LYNX_LANG=lang;window.LYNX_V="3d26b101";
 var F={"ja":"JP","ko":"KR","zh-Hans":"SC","zh-Hant":"TC"};
 (window.LYNX_FONT=function(l){if(!F[l]||document.getElementById("cjk-"+l))return;var k=document.createElement("link");k.id="cjk-"+l;k.rel="stylesheet";
   k.href="https://fonts.googleapis.com/css2?family=Noto+Sans+"+F[l]+":wght@400;500;700&display=swap";document.head.appendChild(k);})(lang);
@@ -77,7 +77,7 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=b02e6fae">
+<link rel="stylesheet" href="/assets/site.css?v=3d26b101">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -95,6 +95,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
 <h2 id="level-and-pan">Level and pan</h2>
 <figure><a class="shot" href="/assets/img/learn/mixing-basics-2.webp"><img src="/assets/img/learn/mixing-basics-2.webp" alt="A fader pulled down" loading="lazy" width="940" height="470"></a></figure>
 <ol><li>Drag a fader to set the track's level. Set the levels first, before any effect.</li><li>The knob above the fader pans the track left or right.</li></ol>
+<p>When you pan a sound, its level changes a little too. In LYNX SHARE, as in FL Studio, a track panned to the centre plays at its normal level (0 dB). The further you turn the knob, the louder the side you turn towards gets, up to 3 dB louder at the very edge, while the other side fades to nothing. So a sound panned hard left or right is a touch louder than the same sound in the centre. Keep that in mind when you set levels, and check the balance again after you pan something far out.</p>
+<p>This is FL Studio's <code>Circular</code> pan law. Projects can use the <code>Triangular</code> law instead, where the louder side never gets a boost. The choice is in <code>Options › Project settings (tempo, time signature)...</code>, under <code>Panning law</code>. A project from FL Studio brings its own setting along.</p>
 <h2 id="mute-solo-and-the-meter">Mute, solo and the meter</h2>
 <figure><a class="shot" href="/assets/img/learn/mixing-basics-3.webp"><img src="/assets/img/learn/mixing-basics-3.webp" alt="Solo on one track" loading="lazy" width="940" height="470"></a></figure>
 <ol><li>The green switch mutes a track; click it again to bring it back.</li><li><code>S</code> solos the track: you hear only it. Click it again to hear everything.</li><li>Watch the Master meter: keep the loudest peaks out of the red.</li></ol>
@@ -108,8 +110,8 @@ if(lang!=="en"){h.classList.add("i18n-wait");setTimeout(function(){h.classList.r
   <p class="legal" data-i18n="legal">LYNX SHARE is an independent project, not affiliated with or endorsed by Image-Line, Ableton or BandLab. FL Studio and FL Studio Mobile are trademarks of Image-Line Software; Ableton and Live are trademarks of Ableton AG; BandLab is a trademark of BandLab Technologies.</p>
 </div></footer>
 <script>window.LYNX_EN={"dl.yours":"Your system","aria.step":"{0}, step {1}","ws.none":"Nothing found","ws.ph":"Search the wiki"};</script>
-<script src="/assets/site.js?v=b02e6fae" defer></script>
-<script src="/assets/learn.js?v=b02e6fae" defer></script>
-<script src="/assets/motion.js?v=b02e6fae" defer></script>
+<script src="/assets/site.js?v=3d26b101" defer></script>
+<script src="/assets/learn.js?v=3d26b101" defer></script>
+<script src="/assets/motion.js?v=3d26b101" defer></script>
 </body>
 </html>

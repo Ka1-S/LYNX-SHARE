@@ -48,6 +48,74 @@
 "Losowe fazy początkowe są w LYNX SHARE przypisane do instrumentu, a FL Studio losuje je na sesję."
 ]
 },
+"gen-autogun": {
+"source": "8b8f12a49d",
+"intro": "Autogun to krewniak Ogun i działa na tym samym silniku addytywnym: każdy głos buduje widmo z alikwotów o losowych wagach (seed), a potem przechodzi przez filtr, trzypasmowy korektor oraz chorus, delay i pogłos. Dodaje jedno pokrętło, Dust, które steruje etapem Magic Dust. Dust wymaga pliku danych Autogun z instalacji FL Studio, więc działa tylko wtedy, gdy FL Studio zostanie znalezione.",
+"controls": [
+[
+"Master: Vol, Crs, Fine",
+"Głośność główna, strojenie zgrubne i strojenie dokładne."
+],
+[
+"Modulation: X, Y",
+"Wartości modulacji X i Y. Pad ustawia obie naraz."
+],
+[
+"Jakość",
+"Jakość renderowania. Wyższe ustawienia odczytują tablice fal z lepszą interpolacją."
+],
+[
+"Pył",
+"Ilość etapu Magic Dust."
+],
+[
+"Bog",
+"Bogactwo (Rich): ile alikwotów ma widmo."
+],
+[
+"Pre, Dec, Rel",
+"Pre-decay, czas wybrzmiewania (decay) i czas zwolnienia (release) widma."
+],
+[
+"Full, Morph",
+"Kształtowanie pełni (Full) i morfowanie widma."
+],
+[
+"Seed 1, Seed 2",
+"Ziarna (seed) losowych wag alikwotów."
+],
+[
+"Unison: Ord, Pan, Vol, Pitch, Phase",
+"Rząd unisono oraz rozrzut panoramy, głośności, wysokości i fazy głosów unisono."
+],
+[
+"Filter: Freq, Res",
+"Częstotliwość i rezonans filtra."
+],
+[
+"EQ",
+"Trzy pasma, każde z suwakiem poziomu oraz pokrętłami Freq i Width."
+],
+[
+"Chorus",
+"Ord, Dep, Spd, Del, Spr, Crs i Mix."
+],
+[
+"Opóźnienie",
+"Przełącznik On, Mode, Tempo, Fb, Time, Ofs i Vol."
+],
+[
+"Pogłos",
+"Przełącznik On, Col, LC, HC, Pre, Size, Diff, Dec, HD i Wet."
+]
+],
+"tips": [
+"Delay i pogłos działają tylko wtedy, gdy ich przełączniki On są zapalone.",
+"Jeśli projekt z FL Studio otwiera się bez efektu Dust, na tym komputerze nie znaleziono pliku danych Autogun.",
+"Zmiana ustawienia przebudowuje instrument, więc zmieniaj ziarna i bogactwo przed graniem, a nie podczas trzymania nuty."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-beepmap": {
 "source": "63b52e203c",
 "intro": "BeepMap to generator do Channel Rack, który buduje dźwięk z bitmapy. LYNX SHARE uruchamia go na silniku syntezy obrazu, który wykorzystuje procesor głosów 3x Osc, a przy imporcie .flp otwiera ustawienia odpowiedniego pluginu FL Studio. Odczytywane są tylko nieskompresowane pliki BMP 24- i 32-bitowe.",
@@ -117,6 +185,82 @@
 "tips": [
 "Tekst na panelu mówi, czy dźwięk został odczytany z twojej instalacji FL Studio."
 ]
+},
+"gen-braid": {
+"source": "dedefcf698",
+"intro": "Braid ma dwa silniki, A i B, które grają razem. Każdy silnik ma oscylator makro z 25 algorytmami (kształty, roje, FM, szumy, tekstury i akordy) z dwoma pokrętłami makro, filtr o 17 typach i dwóch makrach, obwiednię głośności, obwiednię modulacji i dwa LFO. Silniki są miksowane i przesterowywane w każdym głosie, a macierz modulacji porusza pokrętłami. Zestawy Ableton Live Meld importują się na ten syntezator. Okno kanału wyświetla jego parametry jako pokrętła.",
+"controls": [
+[
+"A On, B On",
+"Włącza lub wyłącza silnik."
+],
+[
+"A Osc Type, B Osc Type",
+"Algorytm oscylatora."
+],
+[
+"Osc Macro 1, Osc Macro 2",
+"Dwa makra wybranego algorytmu, na przykład Shape i Tone albo Motion i Spacing."
+],
+[
+"Transpose, Octave, Scale Degrees, Detune",
+"Wysokość dźwięku silnika."
+],
+[
+"Key Track and Osc Reset",
+"Podążanie za klawiszem i restart oscylatora przy każdej nucie."
+],
+[
+"Filter On, Type, Freq, Macro 1, Macro 2",
+"Filtr silnika i dwa makra jego typu (na przykład Q, Drive lub Feedb)."
+],
+[
+"LFO 1 Type, Rate, Sync Rate, Phase, Macro 1 and 2",
+"Pierwsze LFO z typem generatora oraz dwa transformery (LFO 1 FX 1 i 2) z ich makrami."
+],
+[
+"LFO 2 Wave, Rate, Sync Rate, Phase",
+"Drugie LFO: Sine, Tri, Saw Up, Saw Down, Rectangle lub Random S&H."
+],
+[
+"Amp Attack, Decay, Release, Sustain, slopes, Loop",
+"Obwiednia głośności."
+],
+[
+"Mod Attack, Decay, Release, Initial, Peak, Sustain, Final, slopes, Loop",
+"Obwiednia modulacji."
+],
+[
+"Tone, Pan, Volume, Glide Mode, Glide Time",
+"Filtr barwy, pozycja, poziom i glide silnika."
+],
+[
+"B Delay",
+"Opóźnia silnik B względem silnika A."
+],
+[
+"Drive, Limiter, Link Envelopes",
+"Przester i limiter dla każdego głosu oraz łączenie obu obwiedni głośności."
+],
+[
+"Rozrzut",
+"Rozstraja i rozsuwa w panoramie ułożone głosy."
+],
+[
+"Volume, Poly, Legato, Voices, Stacked Voices",
+"Poziom wyjściowy, tryb mono lub poly, legato, liczba głosów (od 2 do 12) i liczba ułożonych głosów."
+],
+[
+"Modulation matrix",
+"Źródła: obwiednie i LFO każdego silnika, welocity, klawisz, pitch bend, nacisk, kółko modulacji, losowość oraz wysokość, slide i nacisk nuty MPE. Cele: pokrętła obu silników."
+]
+],
+"tips": [
+"Zacznij od typu oscylatora, a potem użyj jego dwóch makr, zanim sięgniesz po filtr.",
+"Wyłącz B, żeby usłyszeć jeden silnik osobno, a potem włącz B z innym typem oscylatora, żeby nałożyć warstwy.",
+"Każdą wartość z listy można automatyzować."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-fl-keys": {
 "source": "f2660f75f4",
@@ -563,6 +707,66 @@
 "Losowe wartości używają stałego ziarna na instancję, podczas gdy FL bierze ziarno z zegara."
 ]
 },
+"gen-helix": {
+"source": "75d6c3d16f",
+"intro": "Helix odczytuje tablice fal (wavetable): wybierasz tablicę i przesuwasz pozycję, by morfować brzmienie. Ma dwa oscylatory wavetable i oscylator sub, dwa filtry, obwiednię głośności i dwie kolejne obwiednie, dwa LFO oraz macierz modulacji. Blok rozszerzenia Helix+ dodaje trzeci oscylator, oscylator samplowy z trybami granularnym i spektralnym, cztery dodatkowe warpy, makra, rysowane LFO oraz rack z przesterem, chorusem, delayem i pogłosem. Zestawy Ableton Live Wavetable importują się na ten syntezator.",
+"controls": [
+[
+"Oscillator 1, 2, 3",
+"Table, Position, efekt (FM, Classic z szerokością impulsu i synchronizacją, Modern z warpem i fałdowaniem), Transpose, Detune, Pan i Gain. Oscylator 3 i drugi warp należą do Helix+."
+],
+[
+"Edytor tablicy",
+"Narysuj tablicę, zbuduj ją z harmonicznych (Harmonics), uruchom Formula na 64 klatkach, zaimportuj dźwięk jako tablicę fal lub potnij plik na klatki, a potem wyeksportuj tablicę jako plik WAV."
+],
+[
+"Sub",
+"Oscylator sub z Tone, Gain i Transpose."
+],
+[
+"Sample",
+"Odtwarza sampel kanału z Transpose, Detune, Gain, Pan, Start, Loop, warpem i dźwiękiem podstawowym. Tryby Granular i Spectral zamieniają go w ziarna lub zsyntezowane na nowo alikwoty."
+],
+[
+"Szum",
+"Dodaje szum z Level i Color."
+],
+[
+"Filter 1 and 2",
+"Przełącznik On, Type (dolnoprzepustowy, górnoprzepustowy, pasmowy, notch, morph), Slope (12 lub 24 dB), Freq, Res, Drive i Morph, z routingiem szeregowym, równoległym lub dzielonym."
+],
+[
+"Amp, Env 2, Env 3",
+"Obwiednie z Attack, Decay, Sustain, Release i krzywiznami oraz tryby pętli."
+],
+[
+"LFO 1 and 2",
+"Shape, Rate lub synchronizacja z tempem, Amount, Phase i Attack, z Retrigger. LFO Draw odtwarza narysowany kształt."
+],
+[
+"Modulation: Mod Sources, Matrix, MIDI, MPE, Macros",
+"Przeciągnij źródło na pokrętło, by je modulować, albo ustaw wartości w Matrix. Zakładki MIDI i MPE dodają welocity, klawisz, kółka, wysokość nuty, slide i nacisk. Makra od 1 do 8 to dodatkowe źródła."
+],
+[
+"Unison",
+"Mode (Classic, Shimmer, Noise, Phase Sync, Position Spread, Random Note), Voices i Amount. Unison+ dodaje Stack oktaw lub kwint, Blend i Width."
+],
+[
+"Globalne",
+"Volume, Transpose, Glide, Poly lub Mono, Voices i przełącznik wysokiej jakości."
+],
+[
+"Rack",
+"Distortion, Chorus, Delay i Reverb, a także przesuwnik częstotliwości, korektor i kompresor wielopasmowy."
+]
+],
+"tips": [
+"Przeciągnij źródło modulacji z Mod Sources na pokrętło, a potem przeciągnij wartość na pokrętle, by ustawić ilość.",
+"Upuść plik audio na sekcję tablicy, by zamienić go w tablicę fal.",
+"Elementy Helix+ są domyślnie wyłączone, więc nowy Helix brzmi jak zwykły syntezator wavetable z dwoma oscylatorami, dopóki ich nie użyjesz."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-kepler": {
 "source": "43060e79ef",
 "intro": "Kepler to generator polifoniczny zbudowany na silniku pluginu FL o tej samej nazwie: osiem głosów, każdy z jednym oscylatorem (saw, pulse z modulacją szerokości impulsu, sub square i szum) oraz drabinkowym filtrem dolnoprzepustowym, a potem filtr górnoprzepustowy i chorus, z LFO, jedną obwiednią i arpeggiatorem. Kształt LFO i tablice szumu są odczytywane w czasie działania z DLL silnika w twojej własnej instalacji FL Studio, która musi być obsługiwanym buildem, i nie są dołączone. Gdy tego pliku nie ma, edytor pokazuje komunikat, a kanał milczy, zachowując swoje ustawienia. Nowa instancja startuje z presetu pluginu z twojej własnej instalacji FL Studio, więc dodanie jej wymaga zainstalowanego FL Studio; w przeciwnym razie menu Dodaj wymienia ją jako wymagającą FL Studio. Przy imporcie .flp bez tego pliku kanał używa prostszej konwersji na syntezator.",
@@ -686,6 +890,66 @@
 "Zaimportowane kanały Kepler Exo zachowują swoje ustawienia, w tym macierz modulacji.",
 "Stany używające flagi oversamplingu 4x są odrzucane przez silnik."
 ]
+},
+"gen-lynx-model": {
+"source": "e2a3033251",
+"intro": "LYNX Model odtwarza zestaw dzwoniących modów, w który uderza syntezowany młotek, więc nie jest odtwarzane żadne nagrane audio. Brzmienie każdego instrumentu pochodzi z małej tablicy wartości dopasowanych do nagrań. Wybierasz instrument, przeciągasz punkt uderzenia wzdłuż sztabki i kształtujesz młotek, sztabkę oraz wyjście pokrętłami.",
+"controls": [
+[
+"Model",
+"Marimba, Vibraphone, Xylophone, Glockenspiel, Tubular Bells lub Kalimba."
+],
+[
+"Punkt uderzenia",
+"Przeciągnij wzdłuż narysowanej sztabki, by ustawić Position. W węźle danego modu ten mod nie jest pobudzany."
+],
+[
+"Twardość",
+"Jak twardy jest młotek. Twardsze młotki mocniej pobudzają wysokie mody i bardziej stukają."
+],
+[
+"Pozycja",
+"Miejsce, w którym uderzana jest sztabka."
+],
+[
+"Velocity",
+"Jak mocno welocity zmienia brzmienie."
+],
+[
+"Szum",
+"Poziom szumu uderzenia."
+],
+[
+"Tłumienie",
+"Skraca lub wydłuża dźwięczenie każdego modu."
+],
+[
+"Rezonator",
+"Rury pod marimbą i wibrafonem: głośniejsze i krótsze."
+],
+[
+"Silnik",
+"Włącza obracające się tarcze wibrafonu dla tremola."
+],
+[
+"Release",
+"Jak szybko sztabki są tłumione po zakończeniu nuty."
+],
+[
+"Barwa",
+"Pochyla widmo w stronę ciemniejszego lub jaśniejszego brzmienia."
+],
+[
+"Głośność",
+"Poziom wyjściowy."
+]
+],
+"tips": [
+"Przesuń Position w stronę końca sztabki, by uzyskać cieńszy, bardziej dzwonowy ton; bliżej środka brzmienie jest bardziej okrągłe.",
+"Podnieś Motor w modelu wibrafonu, by uzyskać wolne tremolo.",
+"Każde pokrętło można automatyzować."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-minisynth": {
 "source": "898385d8c5",
@@ -1325,6 +1589,86 @@
 "Stany starsze niż wersja 17 używają prostszej konwersji na syntezator zamiast silnika."
 ]
 },
+"gen-tetra": {
+"source": "4922c35804",
+"intro": "Tetra tworzy dźwięk za pomocą czterech operatorów, od A do D, które modulują się nawzajem w fazie. Sposób ich połączenia wybierasz z paska algorytmów, a potem kształtujesz każdy operator jego własną falą, stosunkiem częstotliwości lub stałą częstotliwością, poziomem, sprzężeniem zwrotnym i obwiednią. Głos wykańczają filtr, LFO, obwiednia wysokości i waveshaper. Zestawy Ableton Live Operator importują się na ten syntezator.",
+"controls": [
+[
+"Algorytm",
+"Kliknij jedno z połączeń, by wybrać, jak cztery operatory modulują się nawzajem."
+],
+[
+"A, B, C, D switches",
+"Włącz lub wyłącz każdy operator."
+],
+[
+"Coarse and Fine",
+"Stosunek częstotliwości operatora."
+],
+[
+"Poziom",
+"Poziom wyjściowy operatora."
+],
+[
+"Sprzężenie",
+"Jak mocno operator moduluje samego siebie."
+],
+[
+"Vel and Key",
+"Jak mocno welocity i pozycja klawisza skalują operator."
+],
+[
+"Faza",
+"Faza początkowa operatora."
+],
+[
+"Fixed and Freq",
+"Fixed sprawia, że operator ignoruje klawisz i gra częstotliwość ustawioną w Freq."
+],
+[
+"Ponów",
+"Restartuje fazę fali przy każdej nucie."
+],
+[
+"LFO and Pitch Env (operator)",
+"Pozwala LFO lub obwiedni wysokości poruszać tym operatorem."
+],
+[
+"Envelope tabs A, B, C, D, Filter, Pitch, LFO",
+"Jeden rysowany edytor obwiedni dla każdego operatora, filtra, wysokości i LFO, z Attack, Initial, A Slope, Decay, Peak, D Slope, Sustain, Release, End, R Slope, Loop, Loop Time, Repeat i Time < Vel."
+],
+[
+"Filtr",
+"Przełącznik On, Type (dolnoprzepustowy, górnoprzepustowy, pasmowy, notch, morph), Slope (12 lub 24 dB), Circuit (Clean, OSR, MS2, SMP, PRD), Freq, Res, Morph, Drive, Envelope, Key i Vel."
+],
+[
+"LFO",
+"Przełącznik On, Wave (Sine, Square, Triangle, Saw Up, Saw Down, S&H, Noise), Range (Low, High, Sync), Sync Rate, Rate, Amount, Amount A, Retrig i Filter."
+],
+[
+"Obw. pitch",
+"Przełącznik On z Amount i Amount A."
+],
+[
+"Shaper",
+"Off, Soft, Hard, Sine lub 4 Bit, z Drive i Dry/Wet."
+],
+[
+"Globalne",
+"Volume, Pan, Transpose, Tone, Spread, Time, Glide, Voices, przełącznik Glide i Retrig."
+],
+[
+"Operator waves",
+"Sinus, skwantowane sinusy, piły addytywne, prostokąty i trójkąt, dwa szumy oraz fala użytkownika z 64 harmonicznych."
+]
+],
+"tips": [
+"Dla dzwonów i brzmień pianina elektrycznego trzymaj modulator przy stosunku bliskim 1 lub 14 i niech jego obwiednia wygasa szybciej niż obwiednia nośnej.",
+"Fixed z niską Freq na modulatorze dodaje basowi stały dudniący podkład, niezależny od klawisza.",
+"Każde pokrętło można automatyzować."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "gen-toxic-biohazard": {
 "source": "7f61593111",
 "intro": "Toxic Biohazard to generator FM zbudowany na silniku pluginu FL o tej samej nazwie: sześć oscylatorów modulujących się nawzajem przez macierz, 4-biegunowy filtr z obwiednią, dwa LFO, sekwencer kroków, distortion, dwa sloty efektów i ośmiopasmowy EQ. Wbudowane fale od 2 do 32 są odczytywane w czasie działania z twojej własnej instalacji FL Studio i nie są dołączone; fala 0 (własne spektrum presetu) i fala 1 (sinus) grają bez niej, a wyświetlacz fali, któremu brakuje danych, pokazuje Needs FL Studio's files. Można go dodać bez FL Studio i wtedy startuje z własnego banku presetów LYNX SHARE. Przy imporcie .flp patch, który potrzebuje brakujących fal, przechodzi na prostszą konwersję dwuoperatorową.",
@@ -1724,6 +2068,154 @@
 "Nuta puszczona bez obwiedni głośności kończy się 10-milisekundowym zanikiem."
 ]
 },
+"gen-fruity-drumsynth-live": {
+"source": "9c9dbe89cd",
+"intro": "Fruity DrumSynth Live daje każdemu klawiszowi własny patch perkusyjny, więc jeden kanał może zagrać cały zestaw. Każdy patch składa się z dwóch oscylatorów, nagranej fali z własnym strojeniem i miksem, kliknięcia oraz sekcji retriggera. Pokrętła zawsze edytują patch klawisza wybranego na klawiaturze u dołu okna, a kontrolka morph miesza go w stronę innego patcha.",
+"controls": [
+[
+"Fala",
+"Waveform wybiera jedną z nagranych fal; Tune ustawia jej wysokość; Mix ustawia, ile z niej słychać. Vel ustawia, jak mocno welocity zmienia strojenie."
+],
+[
+"Wyzw.",
+"Tryb głosu: Mono, Poly lub Group od 1 do 4 (głosy w tej samej grupie wzajemnie się ucinają). Count, Rate i Dec ustawiają retrigger: ile powtórzeń, jak szybko i jak szybko zanikają. Vel ustawia, jak mocno welocity zmienia ton."
+],
+[
+"Osc 1",
+"Suwak częstotliwości i suwak szerokości oraz pokrętła Harm, Sweep, Dec i Mix. Przełączniki Noise i Invert zmieniają jego źródło i polaryzację. Pokrętła Vel ustawiają, jak mocno welocity zmienia częstotliwość, harmoniczne i poziom."
+],
+[
+"Osc 2",
+"Suwak częstotliwości i suwak szerokości oraz pokrętła Ring, Click, Tone, Att, Dec, Shape, Rel i Mix. Pokrętła Vel ustawiają, jak mocno welocity zmienia częstotliwość i poziom."
+],
+[
+"Główne wyj.",
+"Vol i Pan patcha oraz Send to z Lvl, które wysyła patch do wstawki miksera o podanym numerze."
+],
+[
+"Wybrany",
+"Klawisz, którego patch edytują pokrętła."
+],
+[
+"Klawiatura",
+"Kliknij klawisz, by wybrać jego patch i go usłyszeć."
+],
+[
+"Morf do",
+"Wybierz inny patch i użyj pionowego suwaka Morph, by zmieszać wybrany patch w jego stronę."
+]
+],
+"tips": [
+"Patche podążają za klawiszami, więc zestaw można zagrać z jednego patternu.",
+"Umieść dwa hi-haty w tej samej Group, żeby zamknięty hi-hat ucinał otwarty.",
+"Bez instalacji FL Studio szum różni się nieznacznie od oryginału; zachowuje ten sam charakter."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"gen-audio-clip": {
+"source": "c7fd9f8c85",
+"intro": "Audio clip to typ kanału dla pętli, wokali i innego audio, które układasz w Playliście. Odtwarza cały plik z jego własną wysokością i kończy się wraz z końcem klipu. Strona to strona Samplera bez pola Playback i bez dodatków LYNX, więc widzisz tylko plik, opcje Content, Time stretching i Precomputed effects.",
+"controls": [
+[
+"File: load, locate, remove",
+"Wczytaj plik audio (lub upuść go na przebieg fali), pokaż go w Przeglądarce albo go usuń."
+],
+[
+"Content options",
+"Keep on disk, Resample, Load regions i Load slice markers: opcje FL, zachowane dla projektów FL. LYNX sam strumieniuje długie pliki i resampluje w czasie rzeczywistym."
+],
+[
+"Tryb usuwania trzasków",
+"Jak szybko ucięty klip wycisza się."
+],
+[
+"Pitch",
+"Przesunięcie wysokości rozciągnięcia, od -1200 do +1200 centów."
+],
+[
+"Mul and Time",
+"Rozciąganie w czasie: Time to długość w uderzeniach, a Mul ją skaluje. Plik podąża wtedy za tempem projektu."
+],
+[
+"Tryb",
+"Sposób rozciągania: Resample albo z zachowaniem wysokości: General, Drums / transients, Vocal / mono, Beats, Tones, Texture lub Complex."
+],
+[
+"Efekty obliczane z góry",
+"Remove DC offset, Normalize, Reverse, Reverse polarity, Fade stereo i Swap stereo oraz pokrętła Smp start, Length, In, Out, Crossfade i Trim."
+],
+[
+"Efekty starszego typu",
+"Boost, EQ, RM mix, RM freq, Cut, Res, Reverb, Stereo delay, Pogo i Clip, za selektorem celu efektów."
+]
+],
+"tips": [
+"Kliknij prawym przyciskiem myszy obszar przebiegu fali na stronie, by otworzyć menu edycji audio (edycja, kopiowanie i wklejanie audio, wykrywanie tempa).",
+"Nuty na kanale audio clip odtwarzają cały klip od C5, jak nuta w Samplerze; własny dźwięk klipu jest dźwiękiem podstawowym.",
+"Aby rozciągnąć pętlę do tempa projektu, ustaw Time na długość pętli w uderzeniach i wybierz Mode, który zachowuje wysokość."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"gen-directwave": {
+"source": "be28b6190d",
+"intro": "DirectWave odtwarza programy: zestawy stref, gdzie każda strefa to sampel z własnym zakresem klawiszy i welocity oraz własnymi ustawieniami głosu. Otwiera własne programy i banki (.dwp, .dwb), a także odczytuje jako programy instrumenty SFZ, SoundFont (.sf2, .sf3), GigaStudio (.gig) i niezabezpieczone Kontakt (.nki). Okno ma na górze mapę stref i klawiaturę, przeglądarkę plików oraz strony SAMPLE, ZONE i PROGRAM.",
+"controls": [
+[
+"Zone map and keyboard",
+"Przeciągnij strefę, by przesunąć jej klawisze i welocity (przytrzymaj Alt, by przesunąć też dźwięk podstawowy), albo przeciągnij jej rogi, by zmienić rozmiar. Kliknij klawiaturę, by zagrać."
+],
+[
+"Program menu",
+"Otwórz program lub bank, zapisz program (.dwp) lub bank (.dwb), opróżnij pamięć i przełączaj programy w pamięci."
+],
+[
+"Browser: FOLDERS and OPTIONS",
+"Przeglądaj folder, odsłuchuj sample i kliknij dwukrotnie jeden z nich, by dodać go jako strefę. Kliknij prawym przyciskiem, by wybrać Add lub Replace sample(s). Options ma Clip volume i Compatible velocity."
+],
+[
+"Zone menu",
+"New zone, Delete, Duplicate, Automap, Remap as drumkit, Copy to all lub selected zones, Lock i Unlock."
+],
+[
+"SAMPLE page: Start, Loop start, Loop end, Loop type",
+"Gdzie sampel się zaczyna i zapętla. Typy pętli to Disabled, One-Shot, Forward, Sustained i Bounce."
+],
+[
+"ZONE page: MAIN",
+"Pitch tune, Gain, Panning i Post gain, filtry 1 i 2 z Type, Cutoff, Resonance i Shape, routing szeregowy lub równoległy oraz obwiednie AMP, ENV 1 i ENV 2 z Attack, Decay, Sustain i Release."
+],
+[
+"ZONE page: TIME",
+"Rozciąganie w czasie z Time, Grain i Smooth."
+],
+[
+"ZONE page: TRIGGER",
+"Trigger Group i Type (Normal, Cycle, Random, Avoid prev.) z Frequency i Overlap, dla sampli round-robin i naprzemiennych."
+],
+[
+"Zone LFO 1 and 2",
+"Waveform (Sine, Abs Sine, Triangle, Square, Saw, Inv Saw, Random, LP Random), Rate, Phase i Attack, z przełącznikiem synchronizacji z tempem."
+],
+[
+"MOD MATRIX",
+"Cztery strony po cztery sloty. Każdy slot ma źródło, cel i Amount. Źródła to klawisz, welocity, kółko modulacji, pitch bend, LFO i obwiednie, pozycja w sampelu oraz wartość losowa."
+],
+[
+"Zone effects",
+"RINGMOD, DECIMATOR, QUANTIZER i PHASER oraz wysyłki Delay, Chorus i Reverb."
+],
+[
+"PROGRAM page",
+"Tryb grania (Poly, Mono, Legato), Volume, Glide, LFO 1 i 2 programu, FX DRIVE A i B, FX DELAY, FX REVERB i FX CHORUS."
+]
+],
+"tips": [
+"Upuść folder z jednorazowymi sampelami, zaznacz strefy i użyj Remap as drumkit, by rozłożyć je po klawiszach.",
+"Otwórz plik .sfz, .sf2 lub .gig przez Open program / bank, by go zagrać, a potem edytuj jego strefy jak każdy inny program.",
+"Użyj Trigger Group i Type, by przełączać kilka sampli tej samej nuty, żeby powtarzane uderzenia nie brzmiały identycznie."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-edison": {
 "source": "d470ae5709",
 "intro": "Edison to edytor audio, który siedzi w slocie miksera. Przepuszcza wejście slotu bez zmian, nagrywa je, gdy Record jest włączone, i dodaje do wyjścia własne odtwarzanie. Na jednej ścieżce może być kilka slotów Edison. Dodaj go z listy pluginów slotu albo z menu ścieżki miksera: Open audio editor (Ctrl+E) umieszcza go w pierwszym wolnym slocie, a Open audio editor and record (Shift+E) dodatkowo uzbraja go z trybem nagrywania On play, 5 min, Append wyłączonym i Slave włączonym. Jego okno to edytor audio LYNX SHARE z dodanymi elementami sterowania nagrywaniem slotu. Nagrywanie trwa, gdy okno jest zamknięte. Sloty Edison w projektach .flp otwierają się jako Edison, z ich ustawieniami i audio.",
@@ -1832,7 +2324,7 @@
 ]
 },
 "fx-fruity-scratcher": {
-"source": "884c5ecc7a",
+"source": "61a9509605",
 "intro": "Fruity Scratcher to gramofon nad jednym sampelem, dodawany do sygnału w slocie insertu miksera. Sampel to jeden obrót talerza i jest zapętlony. Przy wyłączonym Hold talerz obraca silnik, przy włączonym Hold talerz podąża za pozycją fali, więc możesz scratchować, przeciągając go.",
 "controls": [
 [
@@ -1878,12 +2370,22 @@
 [
 "Obroty",
 "Liczba pełnych obrotów dodanych do pozycji fali."
+],
+[
+"Typ timecode",
+"Wybiera płytę lub CD z kodem czasowym (DVS), która steruje talerzem z wejścia insertu: Serato Mk2 strona A lub B, Serato CD albo Traktor Skratch Mk1 strona A lub B. Strony Traktor Skratch Mk2 i Timecode CD są oznaczone jako jeszcze niedekodowane."
+],
+[
+"Przedwzmacniacz RIAA",
+"Włącz, gdy gramofon jest podłączony prosto do wejścia liniowego, bez miksera ani przedwzmacniacza gramofonowego."
 ]
 ],
 "tips": [
 "Upuść plik audio na edytor albo użyj Load sample, by zmienić sampel.",
-"Nieruchomy talerz w trybie hold milczy, dźwięk daje dopiero jego ruch."
-]
+"Nieruchomy talerz w trybie hold milczy, dźwięk daje dopiero jego ruch.",
+"Aby scratchować prawdziwymi gramofonami, podłącz je do wejścia insertu, wybierz Timecode type swojej płyty i w razie potrzeby ustaw RIAA preamp. Talerz podąża wtedy za płytą."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-fruity-slicer": {
 "source": "15efce61bf",
@@ -2026,6 +2528,90 @@
 "Przeciągnij preset z listy na Channel Rack, by dostać nowy kanał z nim.",
 "Pogłos i chorus są własne dla LYNX SHARE i nie brzmią jak wbudowane w FL Studio."
 ]
+},
+"gen-sampler": {
+"source": "5bde4d0113",
+"intro": "Sampler to typ kanału, który dostajesz po upuszczeniu sampla do Channel Rack. Kanał odtwarza sampel na całej klawiaturze, transponowany od dźwięku podstawowego C5. Strona Sample jest ułożona jak strona Samplera w FL Studio: wiersz File, pola Content, Playback, Time stretching i Precomputed effects oraz przebieg fali poniżej. Pole LYNX extras dodaje wzmocnienie, obwiednię ADSR, filtr i portamento.",
+"controls": [
+[
+"File: load, locate, remove",
+"Wczytaj sampel (lub upuść go na przebieg fali), pokaż go w Przeglądarce albo go usuń."
+],
+[
+"Keep on disk, Resample, Load regions, Load slice markers",
+"Opcje wczytywania FL. Są zachowane dla projektów FL; LYNX sam strumieniuje długie sample i resampluje w czasie rzeczywistym."
+],
+[
+"Tryb usuwania trzasków",
+"Jak szybko ucięta nuta wycisza się, od 10 ms zaniku po 200 ms crossfade."
+],
+[
+"Przesunięcie początku",
+"Gdzie nuty zaczynają się wewnątrz sampla."
+],
+[
+"Start and End",
+"Pozycje początku i końca pętli, używane, gdy Use loop points jest włączone."
+],
+[
+"Użyj punktów pętli",
+"Odtwarza pętlę zapisaną w pliku sampla."
+],
+[
+"Pętla ping-pong",
+"Pętla gra do przodu, a potem do tyłu."
+],
+[
+"Pitch",
+"Przesunięcie wysokości rozciągnięcia, od -1200 do +1200 centów."
+],
+[
+"Mul and Time",
+"Rozciąganie w czasie: Time to długość w uderzeniach, a Mul ją skaluje."
+],
+[
+"Tryb",
+"Sposób rozciągania: Resample albo z zachowaniem wysokości: General, Drums / transients, Vocal / mono, Beats, Tones, Texture lub Complex."
+],
+[
+"Efekty obliczane z góry",
+"Remove DC offset, Normalize, Reverse, Reverse polarity, Fade stereo i Swap stereo oraz pokrętła Smp start, Length, In, Out, Crossfade i Trim."
+],
+[
+"Efekty starszego typu",
+"Boost, EQ, RM mix, RM freq, Cut, Res, Reverb, Stereo delay, Pogo i Clip, za selektorem celu efektów."
+],
+[
+"Gain",
+"Dodatek LYNX: wzmacnia lub tłumi sampel o od -24 do +24 dB przed głośnością kanału."
+],
+[
+"Attack, Decay, Sustain, Release",
+"Dodatek LYNX: obwiednia głośności. Przy Release równym 0 cały sampel gra jako jednorazowy (one-shot)."
+],
+[
+"Cutoff, Resonance, filter type",
+"Dodatek LYNX: filtr kanału (dolnoprzepustowy, pasmowy, górnoprzepustowy lub notch). Przy 20 kHz bez rezonansu jest wyłączony."
+],
+[
+"Ucina sam siebie",
+"Nowa nuta ucina poprzednią, co przydaje się przy hi-hatach i 808."
+],
+[
+"Porta",
+"Portamento: nuta zaczyna od wysokości poprzedniej nuty. Razem z Cut itself daje glide 808."
+],
+[
+"Modulacja (obwiednie i LFO)...",
+"Otwiera obwiednie i LFO kanału."
+]
+],
+"tips": [
+"Kliknij przebieg fali, by odsłuchać sampel, i użyj kółka myszy do powiększania.",
+"Dla 808 włącz Cut itself i Porta oraz ustaw Release powyżej 0.",
+"Wysokość sampla zmieniasz klawiszami; aby za każdym razem grał własną wysokością, użyj zamiast tego kanału Audio clip."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "gen-slicex": {
 "source": "b1b0e1c0ba",
@@ -2622,6 +3208,74 @@
 "Wyjście każdej włączonej jednostki jest sumowane, więc przy NEXT na zero kilka jednostek pracuje jako filtry równoległe."
 ]
 },
+"fx-harmonia": {
+"source": "25ff5fc210",
+"intro": "Harmonia to natywny rezonator LYNX SHARE. Widmo wejścia pobudza zestaw alikwotów, czyli harmonicznych wybranej przez ciebie częstotliwości, które wybrzmiewają z zanikiem. Alikwoty można rozciągać lub ściskać, tłumić na górze lub na dole, chorusować, sprawiać, by wędrowały, albo rozbijać na ziarna, a także podwajać detunowanymi kopiami unisono. Wynik jest limitowany i mieszany z dźwiękiem suchym. Alikwoty brzmią dokładnie w swoich częstotliwościach. Opóźnienie jest zgłaszane hostowi.",
+"controls": [
+[
+"Częstotliwość",
+"Wysokość pierwszego alikwotu, który wejście wprawia w dźwięczenie, od 8,2 Hz do 2 kHz."
+],
+[
+"Decay",
+"Jak długo alikwoty dźwięczą, od 1 ms do 20 s."
+],
+[
+"Stretch",
+"Ściska alikwoty razem (w lewo) lub rozsuwa je (w prawo). Skrajnie w prawo zostają tylko harmoniczne nieparzyste."
+],
+[
+"Shift",
+"Przesuwa wysokość wejścia, zanim trafi do alikwotów, od -48 do +48 półtonów."
+],
+[
+"HF damp",
+"Sprawia, że wysokie alikwoty zanikają szybciej."
+],
+[
+"LF damp",
+"Sprawia, że niskie alikwoty zanikają szybciej."
+],
+[
+"Dry/Wet",
+"Balans dźwięku suchego z wejścia i dźwięczących alikwotów."
+],
+[
+"Mod",
+"Modulacja alikwotów: None, Chorus, Wander lub Granular."
+],
+[
+"Tempo mod.",
+"Szybkość modulacji."
+],
+[
+"Mod. wysokości",
+"Głębokość modulacji wysokości, do 4 półtonów."
+],
+[
+"Harmoniczne",
+"Ile alikwotów dźwięczy, od 1 do 256."
+],
+[
+"Unison",
+"Detunowane kopie alikwotów: 1, 3, 5 lub 9."
+],
+[
+"Unison amount",
+"O ile detunowane są kopie unisono."
+],
+[
+"Wejście",
+"Poziom dźwięku pobudzającego alikwoty, od -24 dB do +24 dB."
+]
+],
+"tips": [
+"Ustaw Frequency na dźwięk z utworu i nałóż efekt na perkusję lub szum, by zamienić je w rezonans o określonej wysokości.",
+"Zmniejsz Decay dla krótkiego metalicznego dźwięczenia, zwiększ go dla długiego bordonu.",
+"Dodaj HF damp, gdy dźwięczenie robi się zbyt jasne."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-low-lifter": {
 "source": "2b4b698a3b",
 "intro": "Low Lifter to wzmacniacz basu. Crossover odcina pasmo niskie, które przechodzi przez pre gain, limiter szczytów z look-ahead i enhancer harmonicznych, a potem jest dodawane z powrotem do opóźnionego pasma wysokiego. Wczytuje ustawienia FL Studio Low Lifter z zaimportowanego projektu .flp.",
@@ -2907,6 +3561,162 @@
 "tips": [
 "Mierniki redukcji gainu kompresora i ekspandera są w prawym dolnym rogu."
 ]
+},
+"fx-soundboard": {
+"source": "05bb94c44a",
+"intro": "Soundboard to natywny rezonator LYNX SHARE. Wejście pobudza zestaw nastrojonych modów, które zachowują się jak jeden z siedmiu obiektów, więc pętla perkusyjna czy głos może dźwięczeć jak płyta, struna lub rura. Każdy kanał dźwięczy własnym zestawem, a efekt jest liniowy przy każdym poziomie. Dźwięczące ciało jest limitowane przy 0 dBFS.",
+"controls": [
+[
+"Typ",
+"Obiekt, który dźwięczy: Beam, Marimba, String, Membrane, Plate, Pipe lub Tube."
+],
+[
+"Jakość",
+"Eco, Mid, High lub Full: 4, 16, 31 lub 72 mody. Więcej modów brzmi bogaciej i kosztuje więcej CPU."
+],
+[
+"Strój",
+"Wysokość pierwszego modu ciała, mniej więcej od C0 do C8."
+],
+[
+"Decay",
+"Jak długo ciało dźwięczy, od 0,1 s do 31 s."
+],
+[
+"Materiał",
+"W lewo: najpierw zanikają wysokie mody (drewno). W prawo: najpierw zanikają niskie mody (metal, szkło)."
+],
+[
+"Jasność",
+"Pochyla poziomy modów w stronę wysokich lub niskich."
+],
+[
+"Inharmonics",
+"Odsuwa mody od ich naturalnych położeń, aż do tego, że wszystkie mody lądują na pierwszym."
+],
+[
+"Radius",
+"Kształtuje rurę i tubę: zmienia ich wysokość i to, jak szybko zanikają wyższe harmoniczne."
+],
+[
+"Opening",
+"Dla Pipe i Tube: zamknięta z jednej strony daje tylko harmoniczne nieparzyste, otwarta daje wszystkie harmoniczne."
+],
+[
+"Ratio",
+"Współczynnik kształtu dla Membrane i Plate."
+],
+[
+"Uderzenie",
+"Gdzie ciało jest uderzane: zmienia, które mody brzmią."
+],
+[
+"Listen L / Listen R",
+"Skąd każdy kanał zbiera dźwięk z ciała."
+],
+[
+"Rozrzut",
+"Rozstraja lewy i prawy zestaw względem siebie, do jednego półtonu."
+],
+[
+"Gain",
+"Poziom dźwięczącego ciała, od 0 do +30 dB."
+],
+[
+"Bleed",
+"Przepuszcza trochę wysokich tonów suchego wejścia."
+],
+[
+"Dry/Wet",
+"Balans dźwięku suchego z wejścia i dźwięczącego ciała."
+],
+[
+"Szer.",
+"Szerokość stereo obu zestawów. Przy 0 są sumowane do mono."
+],
+[
+"Filtr",
+"Przełącznik filtra pasmowego na dźwięczącym ciele."
+],
+[
+"Filter freq.",
+"Środek filtra, od 50 Hz do 18 kHz."
+],
+[
+"Filter width",
+"Szerokość filtra, od 0,5 do 9 oktaw."
+]
+],
+"tips": [
+"Nastrój ciało na tonację utworu i używaj krótkiego, perkusyjnego wejścia, takiego jak perkusja.",
+"Zwiększ Decay i zmniejsz Dry/Wet, by dodać dźwięczący ogon pod uderzeniem.",
+"Ustaw Type na String lub Tube, by uzyskać wyraźną wysokość, a na Plate lub Membrane, by uzyskać metaliczną lub bębnową barwę."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
+"fx-anvil-bus": {
+"source": "23a62fd9f5",
+"intro": "Anvil Bus to natywny efekt LYNX SHARE dla grupy perkusji. Jedno urządzenie koloryzuje, przesterowuje, kształtuje i skleja perkusję: najpierw Trim i stały kompresor perkusyjny, potem stopień przesteru, odcięcie góry, środkowy chrupot i nastrojony niski rezonans, a na końcu kształtowanie transjentów i wyjście. Stopień przesteru jest oversamplowany 4 razy. Zawsze jest obecny odrobina koloru, więc urządzenie nigdy nie jest w pełni transparentne.",
+"controls": [
+[
+"Drive",
+"Ilość przesteru wchodzącego do stopnia przesteru."
+],
+[
+"Drive type",
+"Soft zaokrągla najgłośniejsze szczyty. Medium i Hard je przycinają, każdy z własnym tonem."
+],
+[
+"Crunch",
+"Podnosi i chropowaci środek i górę."
+],
+[
+"Tłumienie",
+"Delikatne odcięcie góry, od 500 Hz do 20 kHz, które łagodzi ostre wysokie tony."
+],
+[
+"Transjenty",
+"Bardziej w prawo więcej ataku i sustainu, w lewo brzmienie ciaśniejsze i krótsze. Środek jest neutralny."
+],
+[
+"Boom",
+"Ile nastrojonego niskiego rezonansu zostaje dodane."
+],
+[
+"Boom freq.",
+"Wysokość niskiego rezonansu, od 30 do 90 Hz."
+],
+[
+"Boom decay",
+"Jak długo niski rezonans dźwięczy."
+],
+[
+"Comp",
+"Przełącznik stałego kompresora perkusyjnego (około 4:1) ze wzmocnieniem wyrównawczym."
+],
+[
+"Przytnij",
+"Poziom wchodzący do urządzenia, od -70 dB do 0 dB."
+],
+[
+"Wyjście",
+"Poziom wychodzący z efektu, od -40 dB do +12 dB."
+],
+[
+"Dry/Wet",
+"Balans przetworzonej perkusji z suchym wejściem."
+],
+[
+"Mierniki",
+"Szczyt wejścia i wyjścia, redukcja wzmocnienia kompresora oraz wzmocnienie transjentów w tej chwili."
+]
+],
+"tips": [
+"Nałóż go na grupę perkusji i zwiększaj Drive po trochu, a potem użyj Output, by przywrócić poziom.",
+"Zwiększ Boom i ustaw Boom freq. na tonację utworu, by dodać kopniakowi więcej ciężaru.",
+"Użyj Dry/Wet w okolicy połowy dla równoległego zgniecenia perkusji."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "fx-apex-limiter": {
 "source": "1b3edd96e8",
@@ -5697,6 +6507,106 @@
 "Wzmocnienie pętli feedbacku to 1,5 razy wartość pokrętła i jest miękko limitowane, więc wysokie ustawienia nie uciekają."
 ]
 },
+"fx-timeprism": {
+"source": "d64206719b",
+"intro": "Timeprism to natywny efekt LYNX SHARE, który pracuje na widmie dźwięku. Delay spektralny posyła każdą częstotliwość przez jej własny czas opóźnienia, który możesz pochylić w stronę wysokich lub niskich tonów, rozproszyć losowo, zamaskować do jednej strony widma i rozłożyć między lewy i prawy kanał. Powtórzenia mogą wędrować w górę lub w dół w częstotliwości. Freezer zatrzymuje dźwięk jednej chwili i gra go dalej, ręcznie, w ustalonym odstępie lub przy każdym wykrytym początku dźwięku. W trybach nutowych czas opóźnienia podąża za tempem projektu. Opóźnienie zależy od Resolution i jest zgłaszane hostowi.",
+"controls": [
+[
+"Czas",
+"Czas opóźnienia, od którego startuje każda częstotliwość, od 10 ms do 3 s."
+],
+[
+"Sprzężenie",
+"Ile opóźnionego dźwięku wraca ponownie."
+],
+[
+"Shift",
+"Przesuwa każde powtórzenie w górę lub w dół w częstotliwości, od -400 do +400 Hz."
+],
+[
+"Tilt",
+"W prawo: wysokie tony wracają później. W lewo: niskie tony wracają później."
+],
+[
+"Rozrzut",
+"Losowo rozprasza czasy opóźnienia częstotliwości, do 400 ms."
+],
+[
+"Delay mix",
+"Balans delaya spektralnego i zamrożonego dźwięku."
+],
+[
+"Dry/Wet",
+"Balans dźwięku suchego z wejścia i efektu."
+],
+[
+"Maska",
+"Ogranicza Tilt i Spray do wysokich tonów (w prawo) lub do niskich (w lewo)."
+],
+[
+"Stereo",
+"Rozkłada czasy opóźnienia między lewy i prawy kanał."
+],
+[
+"Wejście",
+"Poziom dźwięku wchodzącego do efektu."
+],
+[
+"Opóźnienie",
+"Przełącznik delaya spektralnego."
+],
+[
+"Time mode",
+"Ustawia czas opóźnienia w Time (ms), Notes, 16th, 16th T (triola) lub 16th D (z kropką)."
+],
+[
+"Notes / 16ths",
+"Podział nutowy lub liczba szesnastek używana przez tryby czasu zsynchronizowane z tempem."
+],
+[
+"Freezer",
+"Przełącznik freezera."
+],
+[
+"Zamroź",
+"Zatrzymuje dźwięk tej chwili i gra go dalej."
+],
+[
+"Freeze mode",
+"Manual zamraża, dopóki Freeze jest włączone. Retrigger co chwilę robi nowe zamrożenie."
+],
+[
+"Retrigger",
+"W trybie Retrigger: Onsets zamraża przy każdym wykrytym początku dźwięku, Sync zamraża co Interval."
+],
+[
+"Czułość",
+"Jak łatwo wykrywany jest początek dźwięku."
+],
+[
+"Interval / Interval beats / Sync units",
+"Jak często robione jest zamrożenie Sync, w milisekundach lub w długościach nut."
+],
+[
+"Fade type / Fade in / Fade out / X-fade",
+"Crossfade łączy jedno zamrożenie z następnym. Envelope daje każdemu zamrożeniu własne wejście i wyjście."
+],
+[
+"Rozdzielczość",
+"Low, Mid, High lub Ultra. Większa wartość daje dokładniejsze częstotliwości, ale bardziej rozmyty rytm i większe opóźnienie."
+],
+[
+"Kolejność",
+"Frz > Dly umieszcza freezer przed delayem, Dly > Frz po nim."
+]
+],
+"tips": [
+"Zwiększ Feedback i lekko przesuń Shift, by uzyskać powtórzenia, które wznoszą się lub opadają w wysokości.",
+"Ustaw Tilt w prawo, a niskie tony przyjdą pierwsze, a wysokie zostaną z tyłu, co daje rozmazany ogon.",
+"Użyj Freeze w trybie Manual jako szybkiego bordonu: zamroź akord, a potem zmiksuj go pod utwór."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-auto-pan": {
 "source": "8fd3333bbd",
 "intro": "Auto-pan przesuwa ścieżkę między lewą a prawą stroną. Ruch pochodzi z jednego z trzech źródeł: FL LFO, fali trójkątnej zablokowanej do pozycji utworu, LFO, swobodnej szybkości w Hz, albo Rhythm steps, czyli liczby kroków na siatce miar. Pasek w sekcji Pan pokazuje bieżącą pozycję.",
@@ -6792,6 +7702,38 @@
 "Min może być ustawiony powyżej Max: obie wartości są przed użyciem sortowane."
 ]
 },
+"fx-corrode": {
+"source": "ac86651242",
+"intro": "Corrode to natywny efekt LYNX SHARE. Przepuszcza sygnał przez bardzo krótki delay, około 1 ms, i porusza czasem opóźnienia za pomocą sinusa lub szumu przepuszczonego przez filtr pasmowy. Wejście łapie szum fazowy i brud, które nasilają się ku wysokim tonom. Przy Amount 0 dźwięk przechodzi bez zmian, a cisza pozostaje ciszą. Efekt dodaje 1 ms opóźnienia, które jest zgłaszane hostowi.",
+"controls": [
+[
+"Ilość",
+"Jak mocno waha się maleńkie opóźnienie: więcej brudu, bzyczenia i rozmycia na wysokich nutach."
+],
+[
+"Częstotliwość",
+"Szybkość sinusa lub środek pasma szumu, które porusza opóźnieniem. Od 20 Hz do 18 kHz."
+],
+[
+"Szer.",
+"Jak szerokie jest pasmo szumu, od 0,1 do 2,5 oktawy. Szersze znaczy bardziej szorstkie."
+],
+[
+"Szum",
+"Przejście od czystego sinusa (metaliczne wstęgi boczne) do szumu (syk i brud)."
+],
+[
+"Stereo",
+"Odsuwa modulację prawego kanału od lewego dla szerszego obrazu. Przy 100 % sinus jest w przeciwfazie, a szum jest niezależny."
+]
+],
+"tips": [
+"Zacznij od Noise na 100 % i Frequency w okolicy 2 kHz, a potem zwiększaj Amount, aż wysokie tony zrobią się brudne.",
+"Zmniejsz Noise, by uzyskać metaliczną barwę z modulacją kołową z sinusa.",
+"Zwiększ Stereo, by poszerzyć efekt na źródle mono."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
+},
 "fx-distortion": {
 "source": "28106f3b56",
 "intro": "Distortion dodaje harmoniczne, wpychając sygnał w nasycającą krzywą. Dodaje się go do slotu insertu dla gitar, perkusji, syntezatorów albo by dodać szyny pazura. Wykres po lewej pokazuje używaną krzywą.",
@@ -7162,6 +8104,70 @@
 "Obniż Bity dla schodkowej dystorsji, a Rate dla aliasingu.",
 "Zmniejsz Mix, by zachować pod spodem trochę czystego sygnału."
 ]
+},
+"fx-platter": {
+"source": "fba577f77a",
+"intro": "Platter to natywny efekt LYNX SHARE, który imituje zużytą płytę. Dwa pasma wejścia są zniekształcane: Tracing dodaje wyprostowaną kopię swojego pasma, przeciwną na obu kanałach, a Pinch dodaje własne zniekształcenie, takie samo na obu kanałach. Generator trzasków dodaje kliknięcia, które dźwięczą w okolicy 1 kHz. Dopóki Drive wynosi 0, nic nie jest dodawane, a wejście przechodzi bez zmian.",
+"controls": [
+[
+"Drive",
+"Ogólna ilość zniekształcenia dla obu pasm. Przy 0 nic nie jest dodawane."
+],
+[
+"Tracing drive",
+"Jak mocno napędzane jest pasmo tracing."
+],
+[
+"Tracing freq.",
+"Środek pasma tracing, od 50 Hz do 18 kHz."
+],
+[
+"Tracing width",
+"Szerokość pasma tracing."
+],
+[
+"Tracing",
+"Przełącznik zniekształcenia tracing."
+],
+[
+"Pinch drive",
+"Jak mocno napędzane jest pasmo pinch."
+],
+[
+"Pinch freq.",
+"Środek pasma pinch, od 50 Hz do 18 kHz."
+],
+[
+"Pinch width",
+"Szerokość pasma pinch."
+],
+[
+"Pinch",
+"Przełącznik zniekształcenia pinch."
+],
+[
+"Twardy",
+"Soft: delikatny, stały kolor. Hard: brud rosnący wraz z poziomem."
+],
+[
+"Mono",
+"Nadaje zniekształceniu tracing ten sam znak na obu kanałach, więc nie znosi się już w sumie mono."
+],
+[
+"Crackle volume",
+"Poziom trzasków powierzchni."
+],
+[
+"Crackle density",
+"Ile trzasków na sekundę, od 0 do 50."
+]
+],
+"tips": [
+"Najpierw zwiększ Drive, a potem ustaw częstotliwości obu pasm na tę część dźwięku, którą chcesz zużyć.",
+"Użyj Soft dla stałego koloru, a Hard dla brudu, który podąża za graniem.",
+"Włącz Mono, jeśli zniekształcenie tracing ucieka z miksu, gdy sprawdzasz go w mono."
+],
+"review": "machine-translated, native review due in 0.1.36 (round 190xn)"
 },
 "fx-pocket-distortion": {
 "source": "d41cff05f7",

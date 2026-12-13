@@ -1,0 +1,20 @@
+<p>工具列中的 <code>CPU</code> 電平表顯示音訊用掉一個處理器核心的多少比例。100 % 表示在音訊持續的整段時間裡，有一個核心都處於忙碌狀態。快接近頂端時，聲音就會爆音。下面的步驟由最快到最大幅度依序排列。</p>
+<h2 id="1-find-what-is-heavy">1. 找出哪裡吃資源</h2>
+<ol><li>開啟 <code>工具 › 外掛效能監視器...</code>（對 <code>CPU</code> 電平表按兩下也能開啟）。</li><li>播放歌曲。每個外掛或內建效果器各佔一列，有 <code>目前</code>、<code>平均</code>、<code>峰值</code>、<code>最長</code> 和 <code>尖峰</code>。</li><li>點擊欄位可排序。<code>僅外掛</code> 會隱藏 LYNX SHARE 自己的樂器和效果器。<code>凍結</code> 讓數字停止跳動，方便你閱讀，<code>播放時重設</code> 則會在每次按下播放時重新計算平均值。</li><li>看看 <code>最長</code> 和 <code>尖峰</code>。即使平均值很低，單次呼叫就佔用緩衝區時間將近一半的外掛，就是讓聲音斷斷續續的那一個。</li></ol>
+<p>聲音中斷時，提示也會指出該區塊中最慢的通道或效果器。見<a href="/wiki/troubleshooting/">疑難排解</a>。</p>
+<h2 id="2-smart-disable">2. 智慧停用</h2>
+<p>啟用智慧停用的效果器或樂器，在沒有東西可播放時不會被呼叫，所以靜音時幾乎不花資源。它預設是開啟的。</p>
+<ul><li>在 <code>選項 › 音訊設定...</code> 的 <code>CPU</code> 區段中有 <code>智慧停用</code>。如果你把它關掉，每個效果器都會一直處理，不管它自己的開關怎麼設。</li><li><code>新樂器外掛使用智慧停用</code> 會讓每個新的樂器通道都帶有這個開關。這樣外掛在沒有收到音符，而且它的聲音已靜音 4 秒時，就不會被呼叫。</li><li>效果器插槽的選單和外掛視窗的選單裡有 <code>智慧停用</code>，可針對單一外掛設定。</li><li><code>工具 › 巨集 › 切換所有外掛的智慧停用</code> 會一次為所有外掛開啟它。當許多效果器都沒開啟時，LYNX SHARE 會顯示這個項目的提示。</li></ul>
+<p>帶有長尾音的外掛（例如殘響）會持續播放，直到尾音安靜下來。自己會發聲的外掛（沒有音符的樂器、雜訊產生器）不應該開啟它。</p>
+<h2 id="3-heavy-effects">3. 吃資源的效果器</h2>
+<p>LYNX SHARE 自己的大多數效果器都不太花資源。少數幾個比其他的重得多，主要是那些模擬很多東西或處理整個頻譜的效果器，例如 <code>Fruity Convolver</code>、<code>Ember Saturator</code>、<code>Quell Denoiser</code>、<code>Prism Multiband</code>、<code>LuxeVerb</code>、<code>Timeprism</code> 和較長的殘響。有幾個樂器也很重，例如 <code>Kepler</code>、<code>Morphine</code> 和 <code>Ogun</code>。</p>
+<ul><li>在一條匯流排上用一個，而不是每個通道都用。</li><li>編寫時調低重效果器的品質或過取樣，匯出時再調高。</li><li><code>選項 › 音訊設定...</code> 中的 <code>重新取樣品質</code> 在 64 點以上會更花資源。匯出一律使用 32 點 sinc。</li><li>凍結吃資源的通道：在通道機架中對它按右鍵並選擇 <code>凍結</code>。見<a href="/wiki/channel-rack/">通道機架</a>。</li></ul>
+<h2 id="4-buffer-size">4. 緩衝區大小</h2>
+<p>在 <code>選項 › 音訊設定...</code> 中，較大的 <code>緩衝區大小</code> 讓 CPU 有更多餘裕，爆音也比較少；較小的則在你彈奏鍵盤時反應更快。混音時調高，錄音時調低。見<a href="/wiki/audio-setup/">音訊設定</a>。</p>
+<h2 id="5-render-ahead">5. 預先算繪</h2>
+<p><code>提前算繪（小緩衝區下更省 CPU）</code> 在 <code>選項 › 音訊設定...</code> 的 <code>CPU</code> 區段中。它預設是開啟的。沒有人即時演奏的軌道會在另一個執行緒上稍微提前算繪，所以吃資源的專案也能維持小緩衝區。輸入、你演奏的通道，以及它們送往的所有東西，仍然是即時的。對其他軌道所做的編輯，可能最多晚約 25 毫秒才聽到。如果這讓你困擾，就把它關掉。</p>
+<p><code>產生器多執行緒處理</code> 和 <code>混音器多執行緒處理</code> 在同一個區段。它們在多核心的電腦上可能會提高 CPU 效能。</p>
+<h2 id="how-big-is-the-difference">差別有多大？</h2>
+<p>在作者的電腦上，FL Studio 自己的示範專案 Thief 和 Exoplanet 用 LYNX SHARE 播放時，大約只用 FL Studio 中 0.4 倍的 CPU。一個帶有重殘響的 Live 專案播放時，大約是它在 Live 中 CPU 的 0.6 倍。這些都是單一電腦上的量測結果，不是保證，其餘要看你用的外掛。</p>
+<h2 id="related">相關頁面</h2>
+<ul><li><a href="/learn/audio-setup/">設定你的音訊</a></li><li><a href="/wiki/troubleshooting/">疑難排解</a></li><li><a href="/wiki/channel-rack/">通道機架</a></li></ul>

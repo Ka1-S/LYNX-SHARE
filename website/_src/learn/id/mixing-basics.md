@@ -1,5 +1,6 @@
 ---
-source: 13e2294374
+source: 75df0b4d2b
+review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Mixer
 
@@ -14,6 +15,10 @@ source: 13e2294374
 
 1. Seret fader untuk mengatur level track. Atur level dulu, sebelum efek apa pun.
 2. Kenop di atas fader memutar track ke kiri atau kanan.
+
+Saat kamu mem-pan sebuah suara, levelnya ikut berubah sedikit. Di LYNX SHARE, seperti di FL Studio, track yang di-pan ke tengah diputar pada level normalnya (0 dB). Makin jauh kenop diputar, sisi yang kamu tuju makin keras, sampai 3 dB lebih keras di tepi paling ujung, sedangkan sisi satunya memudar sampai hilang. Jadi suara yang di-pan penuh ke kiri atau kanan sedikit lebih keras daripada suara yang sama di tengah. Ingat hal ini saat mengatur level, dan periksa lagi keseimbangannya setelah mem-pan sesuatu jauh ke samping.
+
+Ini adalah hukum pan `Sirkular` milik FL Studio. Proyek bisa memakai hukum `Segitiga`, yang sisi kerasnya tidak pernah mendapat tambahan. Pilihannya ada di `Opsi › Pengaturan proyek (tempo, birama)...`, di bawah `Hukum panning`. Proyek dari FL Studio membawa pengaturannya sendiri.
 
 ## Mute, solo, dan meter
 

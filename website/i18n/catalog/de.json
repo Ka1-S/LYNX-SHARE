@@ -204,5 +204,20 @@
 "c.gen-vfx-script": "Ein Patcher-Notenprozessor, der von einem Python-Skript gesteuert wird, das Noten ändern, erzeugen und verzögern kann. Läuft mit dem eingebauten Python von LYNX SHARE.",
 "c.gen-vfx-sequencer": "Ein Patcher-Notenprozessor, der gehaltene Noten in Arpeggios und Step-Sequenzen verwandelt, mit einer Bank aus 128 Programmen mit sechs Spuren zu je 64 Steps.",
 "c.gen-voltage-controller": "Wandelt Noten in Steuerspannungen und Taktimpulse für Modulargeräte um, über ein DC-gekoppeltes Audio-Interface. Er selbst macht keinen hörbaren Ton.",
-"c.gen-wave-traveller": "Spielt ein geladenes Sample ab, indem er eine Leseposition entlang einer gezeichneten Kurve bewegt, mit einer zweiten Kurve für die Lautstärke. Er spielt importierte FL-Studio-Wave-Traveller-Kanäle."
+"c.gen-wave-traveller": "Spielt ein geladenes Sample ab, indem er eine Leseposition entlang einer gezeichneten Kurve bewegt, mit einer zweiten Kurve für die Lautstärke. Er spielt importierte FL-Studio-Wave-Traveller-Kanäle.",
+"c.gen-sampler": "Der einfache Sample-Player: ein Sample pro Kanal, gespielt von der Tastatur oder dem Piano Roll, mit Time-Stretching, vorberechneten Effekten, Loop-Punkten und einem LYNX-Extras-Bereich für Hüllkurve, Filter und Gain.",
+"c.gen-audio-clip": "Ein Kanal, der eine Audiodatei vollständig abspielt, ohne sie zu transponieren. Audioclips in der Playlist nutzen dieselbe Seite.",
+"c.gen-fruity-drumsynth-live": "Drum-Synthesizer mit 120 Patches, einer pro Taste, jeder aus zwei Oszillatoren, einer aufgenommenen Wellenform mit Rauschanteil, einem Retrigger-Bereich und Velocity-Routing.",
+"c.gen-autogun": "Additiver Synthesizer auf der Ogun-Engine, mit einer Magic-Dust-Stufe, spektralen Klangreglern, Unison, Filter, Dreiband-EQ sowie Chorus, Delay und Reverb.",
+"c.gen-directwave": "Multisample-Player aus Zonen, jede mit eigenem Tasten- und Velocity-Bereich, Loop, zwei Filtern, Hüllkurven, LFOs und einer 16-Slot-Modulationsmatrix, dazu Delay, Chorus, Reverb und zwei Verzerrer im Programm.",
+"c.gen-tetra": "LYNX' eigener Vier-Operator-FM-Synthesizer mit elf Algorithmen, Operator-Wellenformen, geformten Hüllkurven mit Loop-Modi, einem Filter, einem LFO, einer Pitch-Hüllkurve und einem Wave Shaper.",
+"c.gen-helix": "LYNX' eigener Wavetable-Synthesizer mit zwei Tabellen-Oszillatoren plus einem dritten, einem Sub, einem Sample, granularen und spektralen Quellen, zwei Filtern, Hüllkurven, LFOs, einer Modulationsmatrix, Unison und einem Effekt-Rack.",
+"c.gen-braid": "LYNX' eigener Makro-Synthesizer mit zwei Engines, jede mit einem Oszillator mit 25 Algorithmen, einem Filter mit 17 Typen, Hüllkurven und zwei LFOs, dazu Modulationsmatrix, Unison sowie Drive und Limiter pro Stimme.",
+"c.gen-lynx-model": "LYNX' eigenes Physical-Modelling-Instrument für Mallet-Klänge: Marimba, Vibraphon, Xylophon, Glockenspiel, Röhrenglocken und Kalimba, gespielt über ein Modell eines angeschlagenen Stabs statt über Samples.",
+"c.fx-anvil-bus": "Drum-Bus-Prozessor: eine Drive-Stufe mit drei Typen, Crunch, Damp, ein Transient Shaper, ein gestimmtes tiefes Boom und ein fester Drum-Kompressor, mit Metern.",
+"c.fx-corrode": "Degrader, der ein sehr kurzes Delay mit einem Sinus oder bandpassgefiltertem Rauschen bewegt und Brummen, Körnigkeit und Unschärfe hinzufügt, die mit der Frequenz zunehmen.",
+"c.fx-soundboard": "Resonanzkörper: Das Eingangssignal bringt eine Bank gestimmter Moden zum Klingen, angeordnet wie ein Balken, Marimba-Stab, eine Saite, Membran, Platte, Pfeife oder Röhre.",
+"c.fx-platter": "Schallplatten-Verschleiß-Effekt: Nadel-Spurfehler und Pinch-Verzerrung auf zwei Bändern des Eingangs, dazu Oberflächenknistern.",
+"c.fx-timeprism": "Spektrales Delay und Freezer: Jede Frequenz bekommt ihre eigene Delay-Zeit, mit Tilt, Spray, Shift, Feedback und einem Freezer, der den Klang festhält.",
+"c.fx-harmonia": "Spektraler Resonator: Das Eingangssignal regt bis zu 256 Partialtöne einer gewählten Frequenz an, mit Stretch, Shift, Damping, Modulation und Unison."
 }
