@@ -745,7 +745,9 @@ MixerStrips::Rows MixerStrips::rows() const noexcept
     // C-mixer 12da05, X3: "In..t 1", "M..ter", "V..als" at the default docked size): FL 2026 on screen (190ye raw/f08) keeps
     // the names whole down to its Mixer's least height, where its name column is ~60 px and the fader is what shrinks; so
     // the column never goes under 64 px here (LYNX's labels are a size up from FL's 10 px glyphs) and the fader gives way
-    r.nameHeight = sp.verticalName ? juce::jlimit (64, 110, (getHeight() - 300) / 2) : 0;
+    // Below 420 px (FL's Mixer never gets that low) the column gives back up to 24 px, down to the old 40 at 360 px, so
+    // the fader keeps its room and its dB read-out never runs into the icon row
+    r.nameHeight = sp.verticalName ? juce::jlimit (64, 110, (getHeight() - 300) / 2) - juce::jlimit (0, 24, (420 - getHeight()) * 24 / 60) : 0;
     r.knobsHeight = ! sp.stereoKnob ? sp.knobSize + 8 : sp.stackedKnobs ? sp.knobSize + (sp.knobSize - 6) + 10 : 32;
     r.buttonsHeight = compact ? 32 : 20; // compact: mute above solo
     r.readoutHeight = sp.dbReadout ? 16 : 0;

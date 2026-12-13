@@ -1549,7 +1549,23 @@ public:
             }
         m.columnTracks.clear();
         m.trackColumns.clear();
-        for (int t = 0; t < launcher::maxTracks && (t < bound || (int) m.columnTracks.size() < minColumns); ++t)
+        // round 190ye (X2): a set whose tracks have a mode (Live's default set, an opened .als) shows its own tracks, as
+        // Live does ("Drop Files and Devices Here" beside them); the 8 grey columns stay for a song without any
+        const auto anyMode = std::any_of (song.playlistTracks.begin(), song.playlistTracks.end(),
+                                          [] (const PlaylistTrack& t) { return t.mode != PlaylistTrackMode::unassigned; });
+        const auto least = anyMode ? 1 : minColumns;
+        if (anyMode) // (and no trailing columns for the unnamed, unassigned tracks after the last real one)
+        {
+            auto last = 0;
+            for (int t = 0; t < (int) song.playlistTracks.size(); ++t)
+                if (const auto& row = song.playlistTracks[(std::size_t) t]; row.mode != PlaylistTrackMode::unassigned || ! row.name.empty())
+                    last = t + 1;
+            for (int t = 0; t < launcher::maxTracks; ++t)
+                if (holdsClips[(std::size_t) t])
+                    last = std::max (last, t + 1);
+            bound = last;
+        }
+        for (int t = 0; t < launcher::maxTracks && (t < bound || (int) m.columnTracks.size() < least); ++t)
         {
             // (a lane that holds grid clips keeps its column: nothing in the grid is ever out of reach)
             // (round 190op, P4: a hidden track has no column either, until Show hidden tracks; it still plays)
