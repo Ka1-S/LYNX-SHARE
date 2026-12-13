@@ -4137,6 +4137,12 @@ public:
     {
         return std::any_of (voices.begin(), voices.end(), [key] (const auto& v) { return v.active && ! v.stolen && v.key == key; }) ? 1 : 0;
     }
+    void handOverClipKey (int fromKey, int toKey) noexcept override // (round 190yj: 190xx's seamless Slice)
+    {
+        for (auto& v : voices)
+            if (v.active && ! v.stolen && v.key == fromKey)
+                v.key = toKey;
+    }
 
 public:
     float playPosition() const noexcept override { return shownPosition.load (std::memory_order_relaxed); }

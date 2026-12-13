@@ -1,6 +1,7 @@
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
 #include "core/ClipFollow.h"
+#include "core/ClipOps.h" // (round 190yj: seamlessContinuation)
 #include "core/FlCurve.h" // (round 190tk: flat automation segments)
 #include "core/SongWrap.h" // (round 190us: the plugins' transport in an empty song)
 #include "core/NativeData.h"
@@ -6829,6 +6830,24 @@ void RackRenderer::followClipsNow (const RackState& state, double startTick, dou
                 return -1;
         return x.state->instruments[(std::size_t) channel]->clipKeySounding (key);
     };
+    // round 190yj (190xx's item 4 for the rollup): a clip cut short behind the play head whose right piece continues it with
+    // no seam (clipops::seamlessContinuation, FL's Slice) hands its sounding voice to that piece: followClipsAt then finds
+    // the piece sounding (no restart) and the left piece's "off" finds no voice, so the sound plays on as FL's does
+    const auto& playlist = state.song.playlist.vec();
+    for (std::size_t i = 0; i < playlist.size(); ++i)
+    {
+        const auto& clip = playlist[i];
+        if (clip.kind != ClipKind::audio || (double) clip.end() > startTick || clip.channel < 0
+            || (std::size_t) clip.channel >= state.instruments.size() || state.instruments[(std::size_t) clip.channel] == nullptr
+            || foreignChannel (clip.channel))
+            continue;
+        auto& instrument = *state.instruments[(std::size_t) clip.channel];
+        if (instrument.clipKeySounding (audioClipKey (i)) != 1)
+            continue;
+        if (const auto j = clipops::seamlessContinuation (playlist, i); j >= 0 && (double) playlist[(std::size_t) j].start <= startTick
+            && startTick < (double) playlist[(std::size_t) j].end() && instrument.clipKeySounding (audioClipKey ((std::size_t) j)) == 0)
+            instrument.handOverClipKey (audioClipKey (i), audioClipKey ((std::size_t) j));
+    }
     const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
     if (followClipsAt (state.song, startTick, tps, events, state.schedule.songLength, wrap, sounding, &context) > 0)
         events.sortByOffset();

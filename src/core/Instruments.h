@@ -225,6 +225,10 @@ public:
     virtual void moveClipKeys (const std::int32_t* /*to*/, int /*count*/) noexcept {}
     // whether a voice plays Playlist clip key `key` now (not ending): 1 / 0, −1 = it doesn't say (core/ClipFollow.h)
     virtual int clipKeySounding (int /*key*/) const noexcept { return -1; }
+    // Round 190yj (190xx's item 4 with 190xm's clip follow): a voice that plays Playlist clip key `fromKey` now plays
+    // `toKey` (a Slice behind the play head: the right piece reads on from where the left one stopped, so the voice goes
+    // on, as in FL, instead of ending and the right piece starting again). Audio thread, no allocation.
+    virtual void handOverClipKey (int /*fromKey*/, int /*toKey*/) noexcept {}
     // Round 190ts: as Effect::setStoppedSleep (a generator Patcher's graph may sleep; asleep, idle() says so)
     virtual void setStoppedSleep (bool /*on*/) noexcept {}
     // The notes it sent out in its renders since the last call (a hosted plugin's MIDI output, FL's wrapper "Output
