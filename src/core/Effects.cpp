@@ -765,6 +765,8 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& params, double bpm) noexcept override
     {
+        if (current != restTarget)
+            restGuard.wake(); // round 190yf: a tempo glide still moving (it can outlast the hold) keeps the delay awake
         fxsleep::Pass restPass (restGuard, l, r, n, params, bpm); // round 190yf: asleep in silence, bit for bit
         if (restPass.skip())
             return;
@@ -782,6 +784,7 @@ public:
         // tempo change glides (the renderer steps the tempo at every block of a tempo clip: each step was a jump of
         // the read position, a click at the block rate that the feedback kept)
         const auto target = (double) delaySamples;
+        restTarget = target;
         if (! settled || index != lastIndex)
             current = target;
         settled = true;
@@ -932,6 +935,7 @@ public:
 private:
     double sampleRate = 44100.0;
     double glideK = 1.0;
+    double restTarget = 0.0; // round 190yf: the glide's last target (FxSleep)
     double current = 0.0; // the length read now (samples), gliding toward the tempo's
     int lastIndex = -1;
     bool settled = false;
