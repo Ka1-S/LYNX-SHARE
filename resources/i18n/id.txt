@@ -14339,4 +14339,3 @@ countries: id
 "Not enough free disk space: the file needs about {0}, the drive has {1} free" = "Ruang disk tidak cukup: file memerlukan sekitar {0}, drive memiliki {1} kosong"
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Ekspor audio: WAV, MP3, OGG, FLAC, AIFF atau M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Tanpa trek mixer: klik untuk memberi track ini satu (Mode track > Track audio)"
-"Click to add one" = "Klik untuk menambahkan"

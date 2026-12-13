@@ -14339,4 +14339,3 @@ countries: nl be
 "Not enough free disk space: the file needs about {0}, the drive has {1} free" = "Niet genoeg vrije schijfruimte: het bestand heeft ongeveer {0} nodig, de schijf heeft {1} vrij"
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Audio exporteren: WAV, MP3, OGG, FLAC, AIFF of M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Geen mixerspoor: klik om dit track er een te geven (Trackmodus > Audiotrack)"
-"Click to add one" = "Klik om er een toe te voegen"

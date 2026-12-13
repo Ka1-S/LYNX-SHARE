@@ -14339,4 +14339,3 @@ countries: ru by kz
 "Not enough free disk space: the file needs about {0}, the drive has {1} free" = "Недостаточно места на диске: файлу нужно около {0}, на диске свободно {1}"
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Экспорт аудио: WAV, MP3, OGG, FLAC, AIFF или M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Нет канала микшера: щёлкните, чтобы дать его этой дорожке (Режим дорожки > Аудиодорожка)"
-"Click to add one" = "Щёлкните, чтобы добавить"

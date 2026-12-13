@@ -1169,7 +1169,7 @@ void SessionMixerComponent::paintStrip (juce::Graphics& g, int column)
         {
             g.setColour (c::textSecondary); // (round 190oj CS-11: was 2.6:1)
             g.setFont (theme::font (theme::type::caption));
-            textcache::drawFittedText (g, strip.insertCount > 1 ? tr ("{0} mixer tracks", { juce::String (strip.insertCount) }) : emptyStripText (column),
+            textcache::drawFittedText (g, strip.insertCount > 1 ? tr ("{0} mixer tracks", { juce::String (strip.insertCount) }) : tr ("No mixer track"),
                               juce::Rectangle<int> (x0 + pad, top + 20, w - 2 * pad, 36), juce::Justification::centred, 2);
         }
         if (m != nullptr)
@@ -1482,7 +1482,7 @@ void SessionMixerComponent::paintStripLive (juce::Graphics& g, int column, int s
     if (m == nullptr && ! main)
     {
         g.setColour (lv::text); // (round 190oj CS-11: at 60 % it read 2.56:1 on the strip)
-        textcache::drawFittedText (g, strip.insertCount > 1 ? tr ("{0} mixer tracks", { juce::String (strip.insertCount) }) : emptyStripText (column),
+        textcache::drawFittedText (g, strip.insertCount > 1 ? tr ("{0} mixer tracks", { juce::String (strip.insertCount) }) : tr ("No mixer track"),
                                    juce::Rectangle<int> (content.getX() + 4, top + 20, content.getWidth() - 8, 36), juce::Justification::centred, 2);
     }
     if (m != nullptr)
@@ -1902,11 +1902,6 @@ void SessionMixerComponent::mouseExit (const juce::MouseEvent&)
 }
 
 juce::String SessionMixerComponent::getTooltip() { return tipFor (hover); }
-
-juce::String SessionMixerComponent::emptyStripText (int column) const
-{
-    return emptyStrip (column) ? tr ("No mixer track") + "\n" + tr ("Click to add one") : tr ("No mixer track");
-}
 
 bool SessionMixerComponent::emptyStrip (int column) const
 {

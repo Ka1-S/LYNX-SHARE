@@ -14339,4 +14339,3 @@ countries: pl
 "Not enough free disk space: the file needs about {0}, the drive has {1} free" = "Za mało wolnego miejsca: plik potrzebuje około {0}, na dysku jest {1} wolnego"
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Eksport audio: WAV, MP3, OGG, FLAC, AIFF lub M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Brak ścieżki miksera: kliknij, aby dać ją tej ścieżce (Tryb ścieżki > Ścieżka audio)"
-"Click to add one" = "Kliknij, aby dodać"

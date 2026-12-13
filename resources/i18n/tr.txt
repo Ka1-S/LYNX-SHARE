@@ -14339,4 +14339,3 @@ countries: tr
 "Not enough free disk space: the file needs about {0}, the drive has {1} free" = "Yeterli boş disk alanı yok: dosya yaklaşık {0} gerektiriyor, sürücüde {1} boş"
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Ses dışa aktar: WAV, MP3, OGG, FLAC, AIFF veya M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Mikser kanalı yok: bu ize bir tane vermek için tıklayın (İz modu > Ses izi)"
-"Click to add one" = "Eklemek için tıklayın"

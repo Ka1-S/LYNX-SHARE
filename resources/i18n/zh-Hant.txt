@@ -14339,4 +14339,3 @@ countries: tw hk mo
 "Not enough free disk space: the file needs about {0}, the drive has {1} free" = "磁碟空間不足：檔案約需 {0}，磁碟機剩餘 {1}"
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "匯出音訊：WAV、MP3、OGG、FLAC、AIFF或M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "無混音器軌道：按一下為此軌道指派一個（軌道模式 > 音訊軌道）"
-"Click to add one" = "按一下新增"

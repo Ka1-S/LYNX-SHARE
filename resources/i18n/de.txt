@@ -14339,4 +14339,3 @@ countries: de at ch li lu
 "Not enough free disk space: the file needs about {0}, the drive has {1} free" = "Nicht genug freier Speicherplatz: Die Datei braucht etwa {0}, das Laufwerk hat {1} frei"
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Audio exportieren: WAV, MP3, OGG, FLAC, AIFF oder M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Kein Mixerkanal: Klicken, um dieser Spur einen zu geben (Spurmodus > Audiospur)"
-"Click to add one" = "Klicken, um einen hinzuzufügen"
