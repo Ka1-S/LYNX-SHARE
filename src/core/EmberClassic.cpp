@@ -4,6 +4,8 @@
 #include <cmath>
 #include <complex>
 
+#include "core/FastMath.h"
+
 namespace lynx::emberclassic
 {
 namespace
@@ -405,6 +407,49 @@ float Engine::curve (float v, double& env, double& servo) const noexcept
     return (float) y;
 }
 
+namespace
+{
+// round 190ym: log2 of a positive normal float: the exponent, then the atanh series of the mantissa folded into
+// [√½, √2) (|s| <= 0.1716, to s^9: under 2e-8 absolute). LYNX's own textbook series, as core/FastMath.h's double one
+inline float log2Fast (float x) noexcept
+{
+    auto u = fastmath::detail::bitsOf (x);
+    int e = (int) (u >> 23) - 127;
+    float m = fastmath::detail::floatFromBits ((u & 0x7fffffu) | 0x3f800000u);
+    if (m > 1.41421356f)
+    {
+        m *= 0.5f;
+        ++e;
+    }
+    const float t = (m - 1.0f) / (m + 1.0f), t2 = t * t;
+    return (float) e + t * (2.88539008f + t2 * (0.961796694f + t2 * (0.577078016f + t2 * (0.412198583f + t2 * 0.320598898f))));
+}
+inline float exp2Fast (float y) noexcept { return fastmath::expf (std::clamp (y, -125.0f, 126.0f) * 0.693147181f); }
+} // namespace
+
+// round 190ym: the same curve with each x / (1 + |x / c|^p)^(1 / p) as x · 2^(−log2 (1 + 2^(p · log2 |x / c|)) / p) in
+// float (relative error ~1e-6 against the double libm law; |x / c| under 1e-20 is the curve's unit slope)
+float Engine::curveFast (float v, double& env, double& servo) const noexcept
+{
+    const double b = m.bias + m.biasDyn * env - servo;
+    auto side = [this] (double xd) noexcept
+    {
+        const float x = (float) xd;
+        const float c = x >= 0.0f ? (float) m.cPos : (float) m.cNeg, p = x >= 0.0f ? (float) m.pPos : (float) m.pNeg;
+        const float a = std::abs (x / c);
+        if (a < 1.0e-20f)
+            return (double) x;
+        const float t = exp2Fast (p * log2Fast (a));
+        return (double) (x * exp2Fast (-log2Fast (1.0f + t) / p));
+    };
+    const double z = side ((double) v + b);
+    const double y = z - side (b);
+    env = y + (y > env ? envA : envR) * (env - y);
+    if (servoK > 0.0)
+        servo = std::clamp (servo + servoK * (z - servoRest) - servoLeak * servo, -servoMax, servoMax);
+    return (float) y;
+}
+
 void Engine::process (float* left, float* right, int n) noexcept
 {
     for (int off = 0; off < n; off += maxBlock)
@@ -430,8 +475,16 @@ void Engine::block (float* left, float* right, int n) noexcept
             v = preHigh.process (v, c);
             wet[(size_t) i] = (float) (v * gain);
         }
-        auto f = [this, &k] (float v) noexcept { return curve (v, k.env, k.servo); };
-        k.os.process (wet.data(), n, f); // (round 190gp: block by block, the same samples as run() on each)
+        if (s.fastCurve) // round 190ym (engineRev 10)
+        {
+            auto f = [this, &k] (float v) noexcept { return curveFast (v, k.env, k.servo); };
+            k.os.process (wet.data(), n, f);
+        }
+        else
+        {
+            auto f = [this, &k] (float v) noexcept { return curve (v, k.env, k.servo); };
+            k.os.process (wet.data(), n, f); // (round 190gp: block by block, the same samples as run() on each)
+        }
         for (int i = 0; i < n; ++i)
         {
             float v = postLow.process (wet[(size_t) i], c);

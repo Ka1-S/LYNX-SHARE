@@ -108,6 +108,11 @@ public:
     // coefficients computed then; only the DC blocker and the chorus follow a later rate change). 0 = sampleRate.
     void prepare (double sampleRate, int maxBlock, double stateRate = 0.0);
     void set (const ModuleState& s); // a newly loaded state (as FL's state load: smoothers start from rest)
+    // round 190ym: FL builds the plug-in with its four default modules (distortion, filter, chorus, amp/cabinet) and then
+    // loads the state; a chorus that is not the default chorus (any slot but the third) gets a new processor whose time
+    // knob, set after the processor's own rate set-up, crossfades from its initial time (keep-pitch fade, 0.1 s).
+    // Call before set(); off (the default) = the processor set up at once, as before
+    void setFreshChorus (bool fresh) noexcept;
     void process (float* left, float* right, int n) noexcept;
     void processInterleaved (float* lr, int n) noexcept; // L, R pairs
     void setGains (int in, int mix, int out) noexcept;     // the module's controls 36…38 (FL's raw values)
@@ -125,6 +130,8 @@ public:
     ~Engine();
     void prepare (double sampleRate, int maxBlock, double stateRate = 0.0);
     void set (const State& s);
+    // round 190ym: FL's start-up of the modules a state brings in (see Module::setFreshChorus); off by default
+    void setFlStartUp (bool on) noexcept;
     void process (float* left, float* right, int n) noexcept; // FL processes blocks of ≤ 512 frames
     void reset();
     // the slot parameters (see effectParams) on the running engine: module gains and the clipper

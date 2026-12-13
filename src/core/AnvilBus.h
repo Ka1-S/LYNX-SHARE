@@ -36,7 +36,12 @@ enum Param { drive, driveType, crunch, damp, transients, boom, boomFreq, boomDec
              // BEFORE the curve, as Live's renders show (live-rows §4: the colouring is there at −20 dBFS and gone at
              // 0 dBFS, the curve squeezing the lifted lows), with its own fitted band (Tuning::typeEqPre*). Set by the
              // Drum Buss translator only; 0 = new instances and every project before (bit for bit)
-             revision = count };
+             revision = count,
+             // round 190ym, hidden the same way (a project file holds 0 … 1 per parameter, so not "revision 2"): Live's
+             // 0 dBFS output ceiling (Tuning::liveCeiling*). Every Drum Buss render of 190ei e1 peaks at or under 1.0
+             // (LYNX: up to +16 dBFS at Hard 100 %); the soft clip sits before Transients (Live's transient path is a gap
+             // of its own: clipping after it made those cases worse). Set by the Drum Buss translator only
+             liveCeilingOn };
 enum class Type { soft, medium, hard };
 
 // ---- the knob laws (all parameters 0..1) ---------------------------------------------------------------------------
@@ -164,6 +169,10 @@ struct Tuning
     double lowCutHz = 0.0;
     // the output stage's ceiling (0 = none): a soft clip whose peaks stay under `ceiling`
     double ceiling = 0.0, ceilingKnee = 0.7;
+    // round 190ym (liveCeilingOn): Live's output ceiling, the same soft clip before Transients [FITTED on 190ei e1, the
+    // audit's wave score over the 31 Drum Buss cases: mean 4.26 -> 4.45, d22 Hard 100 % 1 -> 4 (RMS +7.5 -> +0.x dB),
+    // knee 0.7 better than 0.85 / 0.95 / 0.99]
+    double liveCeiling = 1.0, liveCeilingKnee = 0.7;
 };
 
 // a value of a per-amount table (0, 25, 50, 100 %), piecewise linear in the amount
@@ -544,6 +553,14 @@ private:
         if (compOn && t.compPre == 0)
             compress (l, r, n);
 
+        // Live's output ceiling (round 190ym)
+        if (p[liveCeilingOn] >= 0.5f)
+            for (int i = 0; i < n; ++i)
+            {
+                l[i] = liveCeil (l[i]);
+                r[i] = liveCeil (r[i]);
+            }
+
         // Transients
         const auto amount = transientsAmount (p[transients]);
         lastAttackDb = lastSustainDb = 0.0;
@@ -595,6 +612,15 @@ private:
         }
         outGain = outTarget;
         wet = wetTarget;
+    }
+
+    float liveCeil (float x) const noexcept
+    {
+        const auto c = (float) tune.liveCeiling, knee = (float) tune.liveCeilingKnee * c, room = c - knee;
+        const auto a = std::abs (x);
+        if (a <= knee) return x;
+        const auto y = knee + room * std::tanh ((a - knee) / room);
+        return x < 0.0f ? -y : y;
     }
 
     float ceil (float x) const noexcept
