@@ -185,11 +185,12 @@
                 ui.resetLayoutForStyle();
                 pump (300);
                 const auto& song = offline.getSong();
+                // (round 190ye, owner decision X2: on, a new project is Live's default set, tracks 1-4 on inserts 1-4)
                 int linked = 0;
                 for (int t = 0; t < 16; ++t)
                     linked += autolink::linkedInsertOf (song, t) == t + 1 ? 1 : 0;
-                check (juce::String ("CS O-2 ") + (on ? "on" : "off") + ": tracks 1-16 on inserts 1-16: " + juce::String (linked),
-                       on ? linked == 16 : linked == 0);
+                check (juce::String ("CS O-2 ") + (on ? "on" : "off") + ": tracks 1-4 on inserts 1-4: " + juce::String (linked),
+                       on ? linked == 4 : linked == 0);
                 both (ui, ui.getLocalBounds(), juce::String ("c-new-project-strips-") + (on ? "on" : "off"));
             }
             newProjectDefaults().clipLaunchStrips = before;

@@ -150,6 +150,48 @@
                 pump();
                 yeSnap (ui, {}, "cliplaunch-default-set");
 
+                // X4: what one Session-meter step costs on the message thread (the meters' tick and the strips' paint),
+                // times the steps a second before (the display's rate) and after (at most 60)
+                if (auto* grid = ui.getClipGridForSnapshot())
+                {
+                    SessionMixerComponent* sm = nullptr;
+                    std::function<void (juce::Component&)> find = [&] (juce::Component& c) {
+                        for (auto* child : c.getChildren())
+                        {
+                            if (sm == nullptr)
+                                sm = dynamic_cast<SessionMixerComponent*> (child);
+                            if (sm == nullptr)
+                                find (*child);
+                        }
+                    };
+                    find (*grid);
+                    if (sm != nullptr && sm->getWidth() > 0 && sm->getHeight() > 0)
+                    {
+                        juce::Image im (juce::Image::ARGB, sm->getWidth(), sm->getHeight(), true);
+                        const auto steps = 300;
+                        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                        for (int k = 0; k < steps; ++k)
+                        {
+                            for (int col = 1; col <= 4; ++col) // (levels that move every step, as while playing)
+                            {
+                                const auto v = 0.2f + 0.6f * (float) ((k * 7 + col * 3) % 10) / 10.0f;
+                                sm->setMeterForSnapshot (col, v, v * 0.9f, v, v, v);
+                            }
+                            sm->tick();
+                            juce::Graphics g (im);
+                            sm->paintEntireComponent (g, false);
+                        }
+                        const auto perStep = (juce::Time::getMillisecondCounterHiRes() - t0) / steps;
+                        lynx::ui::MeterStep cap;
+                        int capped = 0;
+                        for (int f = 0; f < 1440; ++f)
+                            capped += cap.due (1000.0 + f * 1000.0 / 144.0) ? 1 : 0;
+                        log << "X4 Session mixer, one meter step (tick + whole paint, " << sm->getWidth() << "x" << sm->getHeight() << "): "
+                            << juce::String (perStep, 3) << " ms; at 144 Hz before: 144 steps/s = " << juce::String (perStep * 144.0, 1)
+                            << " ms/s, after: " << juce::String (capped / 10) << " steps/s = " << juce::String (perStep * capped / 10.0, 1) << " ms/s\n";
+                    }
+                }
+
                 // a song with notes (a template, a starter) is not replaced
                 auto withNotes = makeNewProject();
                 if (! withNotes.patterns.empty())

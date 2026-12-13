@@ -1,4 +1,5 @@
 #include "ui/PluginThumbs.h"
+#include "platform/ChildHygiene.h"
 #include "engine/SafeWrite.h"
 
 #include "core/NativeEngines.h"
@@ -550,6 +551,9 @@ bool ensureRendering (bool again)
         p.reset();
         return false;
     }
+    // round 190ye (the selftest's children190th after the Plugin picker opened): JUCE keeps the renderer's pipe open
+    // without close-on-exec, so every program started later (a plugin's helper) inherited it; closed on exec now
+    childhygiene::closeOnExecForOwnDescriptors();
     return true;
 }
 

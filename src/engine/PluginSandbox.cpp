@@ -841,7 +841,7 @@ public:
         {
             l->setJustificationType (juce::Justification::centred);
             l->setColour (juce::Label::textColourId, theme::colour::textSecondary);
-            l->setMinimumHorizontalScale (0.8f);
+            l->setMinimumHorizontalScale (1.0f); // (never squeezed: issue #379)
             addAndMakeVisible (*l);
         }
         line1.setText (tr ("This plugin's editor window is detached."), juce::dontSendNotification);
