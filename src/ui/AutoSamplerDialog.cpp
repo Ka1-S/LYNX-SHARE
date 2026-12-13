@@ -59,7 +59,7 @@ public:
             });
         }
         else if (! cancelled)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not sample the instrument"), error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not sample the instrument: see the reason below, then try again"), error);
         if (! ok || cancelled)
             folder.deleteRecursively();
         renderFile.deleteFile();

@@ -1395,7 +1395,7 @@ PlaylistComponent::PlaylistComponent (AudioEngine& e)
     ui::setQuickTip (snapBox, tr ("Playlist snap"));
     snapBox.setWantsKeyboardFocus (false);
     snapBox.setMouseClickGrabsKeyboardFocus (false);
-    snapBox.onChange = [this] { repaint(); };
+    snapBox.onChange = [this] { resized(); repaint(); }; // (round 190wt: the box follows its text's width)
     addAndMakeVisible (snapBox);
     tools.onChange = [this] (EditTool) { updateCursor (juce::ModifierKeys::currentModifiers); };
     tools.onZoomMenu = [this] (juce::Component& button) { // (round 190mp, DE-74)
@@ -2316,14 +2316,14 @@ void PlaylistComponent::resized()
         tools.setFlPlaylistLook (flClipLook() && ! simpleHeaders);
         if (flClipLook() && ! simpleHeaders)
         {
-            snapBox.setBounds (arrangementBox.getRight() + 8, 3, 128, h);
+            snapBox.setBounds (arrangementBox.getRight() + 8, 3, grid::editorBoxWidth (snapBox), h);
             tools.setBounds (snapBox.getRight() + 8, 3, tools.getIdealWidth (h), h);
             followButton.setBounds (tools.getRight() + 6, 3, h, h);
         }
         else
         {
             tools.setBounds (arrangementBox.getRight() + 8, 3, tools.getIdealWidth (h), h);
-            snapBox.setBounds (tools.getRight() + 8, 3, 128, h);
+            snapBox.setBounds (tools.getRight() + 8, 3, grid::editorBoxWidth (snapBox), h);
             followButton.setBounds (snapBox.getRight() + 6, 3, h, h);
         }
         stretchButton.setBounds (followButton.getRight() + 2, 3, h, h);
@@ -2339,6 +2339,8 @@ void PlaylistComponent::resized()
     };
     auto boxWidth = juce::jmin (150, getWidth() / 5);
     layoutToolbar (boxWidth);
+    if (snapBox.getWidth() != grid::editorBoxWidth (snapBox)) // (round 190wt: measured once the box has its label laid out)
+        layoutToolbar (boxWidth);
     // round 190sc: beside the clip grid (at 125 % the box read "Arrangeme..."), the box takes the width its name needs
     // from the room left after the last item shown, so nothing that showed goes; anywhere else nothing changes
     if (toolbarFitsNarrow)
@@ -19509,7 +19511,7 @@ juce::String PlaylistComponent::simpleDropRefusal (int track, ClipKind kind) con
     if (! simpleHeaders || kind != ClipKind::audio)
         return {};
     const auto k = simpletracks::kindOf (engine.getSong(), track);
-    return k && (*k == K::instrument || *k == K::drums || *k == K::sampler || *k == K::pads) ? tr ("Region not supported by this track") : juce::String();
+    return k && (*k == K::instrument || *k == K::drums || *k == K::sampler || *k == K::pads) ? tr ("This track takes no audio regions: drop it on an audio track") : juce::String();
 }
 
 // The ghost the drag shows now; only the old and the new ghost (and the Simple tag) are repainted, on drag moves only
@@ -19940,10 +19942,12 @@ void PatternPicker::paint (juce::Graphics& g)
                 g.setFont (font (type::caption, shown));
                 textcache::drawText (g, tr ("shown"), toggle, juce::Justification::centred, true);
                 g.setColour (colour::textPrimary);
-                g.setFont (font (type::small, true));
                 // (round 190oj CS-21: narrows to 80 % before an ellipsis — "Track clips (…" lost its count in a 142 px picker)
-                textcache::drawFittedText (g, row.name, juce::Rectangle<int> ((int) a.getRight() + 5, y + 2, toggle.getX() - (int) a.getRight() - 8, rowHeight - 4),
-                                           juce::Justification::centredLeft, 1, 1.0f);
+                // (round 190wt, audit W3: "Spur-Clips (1...", "Clips de pist...": the condensed face first; the whole name
+                // is in the row's hint)
+                const auto nameBox = juce::Rectangle<int> ((int) a.getRight() + 5, y + 2, toggle.getX() - (int) a.getRight() - 8, rowHeight - 4);
+                g.setFont (theme::labelFontToFit (row.name, type::small, true, (float) nameBox.getWidth()));
+                textcache::drawFittedText (g, row.name, nameBox, juce::Justification::centredLeft, 1, 1.0f);
                 continue;
             }
             const auto r = juce::Rectangle<int> (row.trackClip ? 12 : 4, y + 2, getWidth() - (row.trackClip ? 16 : 8), rowHeight - 4);

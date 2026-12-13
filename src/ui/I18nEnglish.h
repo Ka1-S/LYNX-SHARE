@@ -273,7 +273,6 @@ inline constexpr const char* englishDisplay =
     "\042Any control: right-click it > Automate in lane\042 = \042Any control: right-click it \342\200\272 Automate in lane\042\n"
     "\042No target yet: right-click any LYNX knob > Modulate > {0}\042 = \042No target yet: right-click any LYNX knob \342\200\272 Modulate > {0}\042\n"
     "\042Every button and stick can also be linked to a knob: right-click it > Link to MIDI controller, then move the stick.\042 = \042Every button and stick can also be linked to a knob: right-click it \342\200\272 Link to MIDI controller, then move the stick.\042\n"
-    "\042This plugin sends outputs to other mixer inserts (Processing > Connections): one frozen audio file could not keep them apart.\042 = \042This plugin sends outputs to other mixer inserts (Processing \342\200\272 Connections): one frozen audio file could not keep them apart.\042\n"
     "\042Collection: the items you put in it (right-click an item > Collections, or the keys 1-7 on a selected row)\042 = \042Collection: the items you put in it (right-click an item \342\200\272 Collections, or the keys 1-7 on a selected row)\042\n"
     "\042No noise threshold yet: select a part with only the background noise, then Tools > Acquire noise threshold\042 = \042No noise threshold yet: select a part with only the background noise, then Tools \342\200\272 Acquire noise threshold\042\n"
     "\042Every plugin runs in a separate process (Options > General settings).\042 = \042Every plugin runs in a separate process (Options \342\200\272 General settings).\042\n"

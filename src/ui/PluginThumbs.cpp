@@ -535,6 +535,11 @@ bool rendering()
     return p != nullptr && p->isRunning();
 }
 
+void skipRenderingForChecks()
+{
+    startedOnce = true;
+}
+
 bool ensureRendering (bool again)
 {
     if (rendering())

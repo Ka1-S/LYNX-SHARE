@@ -2866,7 +2866,7 @@ struct RackView::Impl
     {
         if (auto n = nodeFromFile (file))
             return dropNode (std::move (*n), p);
-        ui::postHint ({ tr ("LYNX SHARE can't build a device from this preset."), {} }, 3000);
+        ui::postHint ({ tr ("LYNX SHARE can't build a device from this preset. Try another preset."), {} }, 3000);
         return false;
     }
     int dropMarkerX = -1; // a drop over the devices pane: where it lands (paintDevices draws the marker)
@@ -3983,7 +3983,7 @@ std::optional<ChannelDef> instrumentFromLivePreset (const juce::File& file, juce
             p->channel.name = file.getFileNameWithoutExtension().toStdString();
         return std::move (p->channel);
     }
-    error = tr ("LYNX SHARE can't build an instrument from this preset.");
+    error = tr ("LYNX SHARE can't build an instrument from this preset. Try another preset.");
     return std::nullopt;
 }
 

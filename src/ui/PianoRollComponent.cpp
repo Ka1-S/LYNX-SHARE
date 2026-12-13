@@ -335,7 +335,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     ui::setQuickTip (snapBox, tr ("Piano Roll snap"));
     snapBox.setWantsKeyboardFocus (false);
     snapBox.setMouseClickGrabsKeyboardFocus (false);
-    snapBox.onChange = [this] { repaint(); };
+    snapBox.onChange = [this] { resized(); repaint(); }; // (round 190wt: the box follows its text's width)
     addAndMakeVisible (snapBox);
     // round 190hr: the reference's grid value and menu (docked only)
     liveGridButton.setConnectedEdges (0);
@@ -553,8 +553,9 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     laneBox.setWantsKeyboardFocus (false);
     laneBox.setMouseClickGrabsKeyboardFocus (false);
     laneBox.onChange = [this] {
-        if (fitKeysToNotes) // (round gap190og: the Live footer comes and goes with the Velocity lane)
-            resized();
+        // (round gap190og: the Live footer comes and goes with the Velocity lane; round 190wt: the chooser's width follows
+        // its choice)
+        resized();
         repaint();
     };
     addAndMakeVisible (laneBox);
@@ -1196,7 +1197,9 @@ void PianoRollComponent::resized()
     else
     {
         liveGridButton.setVisible (false);
-        place (snapBox, 128);
+        if (snapBox.getWidth() <= 0) // (round 190wt: its text's width, measured with its label: lay the box out once first)
+            snapBox.setSize (128, h);
+        place (snapBox, grid::editorBoxWidth (snapBox));
     }
     place (ghostButton, h);
     place (followButton, h);
@@ -1238,7 +1241,13 @@ void PianoRollComponent::resized()
         return loadStackedLanes(); // (it lays everything out again)
     const auto offered = stackingWas && velocityHeight >= 24 && ! mpeStacked;
     // (round 190qw: the "+" under the chooser, which keeps the keyboard's width: beside it the chooser was cut to "V...")
-    const auto buttonSide = 20, chooserWidth = keyboardWidth - 4;
+    // (round 190wt, audit W3 C-pianoRoll A05: "Velo..." at 100 %: the chooser overhangs into the lane, as FL's does, by what
+    // its shown choice needs; the keyboard's width stays its least)
+    // (measured with the box's own label once it is laid out)
+    const auto buttonSide = 20;
+    if (laneBox.getWidth() <= 0)
+        laneBox.setBounds (2, velocityArea().getY() + 4, keyboardWidth - 4, 20);
+    const auto chooserWidth = grid::comboWidthFor (laneBox, keyboardWidth - 4, keyboardWidth + 140);
     laneBox.setBounds (2, velocityArea().getY() + 4, chooserWidth, 20);
     addLaneButton.setBounds (2, velocityArea().getY() + 4 + 20 + 3, buttonSide, buttonSide);
     laidFooter = liveFooterHeight();
@@ -1951,7 +1960,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
             const auto selected = isSelected (i);
             const auto hovered = i == hover.note && drag == Drag::none;
             // a selected muted note keeps a muted look (round 167k: Alt+M on a selection showed no change)
-            auto fill = selected ? (n.muted ? accentHover.interpolatedWith (noteMuted, 0.6f) : accentHover.brighter (0.15f))
+            auto fill = selected ? theme::selectedNoteColour (n.muted) // (round 190wt: apart from the notes' red; FL-PROOF Q4)
                                  : n.muted ? noteMuted : theme::noteGroupColour (n.colour, n.velocity);
             if (liveLookNotes && ! selected && ! n.muted) // Live: the clip's colour × 0.86 with a black edge, square
             {
@@ -1967,7 +1976,8 @@ void PianoRollComponent::paint (juce::Graphics& g)
             {
                 if (hovered)
                     fill = fill.brighter (0.18f);
-                paintNoteBody (g, r, fill, selected ? textPrimary : hovered ? textPrimary.withAlpha (0.75f) : juce::Colour(), nolength::is (n) ? 3.0f : 2.0f);
+                // (round 190wt: a selected note is its colour alone, as FL's, its own edge; the hovered one keeps the light outline)
+                paintNoteBody (g, r, fill, hovered && ! selected ? textPrimary.withAlpha (0.75f) : juce::Colour(), nolength::is (n) ? 3.0f : 2.0f);
             }
             if (nolength::is (n)) // FL's pill (issue #272, round 190tc: every note of no length): the body alone
                 continue;
@@ -2231,7 +2241,13 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 // the lane's name in it, as FL writes it next to "Control" (round 149: the box on the left is narrow)
                 g.setColour (theme::colour::textSecondary.withAlpha (0.8f));
                 g.setFont (theme::font (theme::type::caption, true));
-                textcache::drawText (g, laneName(), lane.reduced (8, 3).removeFromTop (14), juce::Justification::topLeft, true);
+                // (round 190wt, audit W3: "Veloc..." in a narrow lane: the lane chooser beside it already names it, so a
+                // name that doesn't fit is left out rather than cut)
+                // (the chooser, as wide as its choice, may reach into the lane: it names the lane there itself)
+                const auto nameBox = lane.reduced (8, 3).removeFromTop (14);
+                const auto underChooser = laneBox.isVisible() && laneBox.getBounds().intersects (nameBox);
+                if (! underChooser && textcache::stringWidth (g.getCurrentFont(), laneName()) <= (float) nameBox.getWidth())
+                    textcache::drawText (g, laneName(), nameBox, juce::Justification::topLeft, true);
             }
 
             // round 190mf (DL-80, capture 190mf B2): in the Clip View's Live look the hovered note's velocity marker and its
@@ -2253,7 +2269,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                     && outside (juce::Rectangle<float> (x - 6.0f, (float) lane.getY(), 12.0f + juce::jmax (3.0f, (float) (n.length * pixelsPerTick)), (float) lane.getHeight()), 1.0f))
                     continue;
                 const auto top = (float) lane.getBottom() - 2.0f - usable * laneValue (n);
-                auto colour = isSelected (i) ? accentHover.brighter (0.15f) : theme::noteGroupColour (n.colour, n.velocity);
+                auto colour = isSelected (i) ? theme::selectedNoteColour() : theme::noteGroupColour (n.colour, n.velocity);
                 if (n.muted)
                     colour = noteMuted;
                 const auto hovered = i == hover.note && drag == Drag::none;
@@ -7786,7 +7802,7 @@ void PianoRollComponent::pasteFromMidiClipboard()
     const auto midi = MidiFileIo::parseBytes (smf->getData(), smf->getSize(), error);
     if (! midi)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Error parsing the MIDI data..."));
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Could not read the MIDI data in the clipboard. Copy the notes again, then paste."));
         return;
     }
     importMidi (*midi, tr ("MIDI from clipboard")); // (FL: the same "Import MIDI data" window, FUN_00e1d090)
@@ -7896,7 +7912,7 @@ void PianoRollComponent::loadBackgroundWave (const juce::File& file)
         juce::MessageManager::callAsync ([safe, wave] {
             if (wave->lo.empty())
             {
-                ui::postHint ({ tr ("This audio file could not be read") }, 2000);
+                ui::postHint ({ tr ("This audio file could not be read: try another one") }, 2000);
                 return;
             }
             backgroundWave() = wave;
@@ -8649,7 +8665,7 @@ void PianoRollComponent::paintMpeLane (juce::Graphics& g, juce::Rectangle<int> a
         if (x1 < (float) area.getX() || x0 > (float) area.getRight())
             continue;
         const auto selected = isSelected (i);
-        auto colour = selected ? accentHover.brighter (0.15f) : theme::noteGroupColour (n.colour, n.velocity);
+        auto colour = selected ? theme::selectedNoteColour() : theme::noteGroupColour (n.colour, n.velocity);
         if (n.muted)
             colour = noteMuted;
         // the note's length, faintly (where its curve lives)
@@ -9153,7 +9169,7 @@ void PianoRollComponent::paintMpeValueLane (juce::Graphics& g, juce::Rectangle<i
         if (x < (float) area.getX() - 4.0f || x > (float) area.getRight() + 4.0f)
             continue;
         const auto selected = isSelected (i);
-        auto colour = selected ? accentHover.brighter (0.15f) : theme::noteGroupColour (n.colour, n.velocity);
+        auto colour = selected ? theme::selectedNoteColour() : theme::noteGroupColour (n.colour, n.velocity);
         if (n.muted)
             colour = noteMuted;
         const auto y = (float) area.getBottom() - 2.0f - usable * mpeValueLaneValue (lane, n);

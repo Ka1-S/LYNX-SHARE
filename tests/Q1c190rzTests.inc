@@ -110,7 +110,7 @@ TEST (q1c190rz_missing_files_lists_a_plugin_once)
     std::vector<MissingPlugin> list { { "LYNX Test Missing", { "Clap" }, "Bypassed", {} } };
     CHECK (listsFailure (list, "LYNX Test Missing: plugin not installed or not scanned"));
     CHECK (listsFailure (list, "LYNX Test Missing"));
-    CHECK (! listsFailure (list, "LYNX Test Missing 2: the plugin could not start"));
+    CHECK (! listsFailure (list, "LYNX Test Missing 2: the plugin could not start (reinstall or rescan it)"));
     CHECK (! listsFailure (list, "Other: plugin not installed or not scanned"));
     CHECK (! listsFailure (list, "LYNX Test Missing:")); // (no reason after the name: not the host's form)
 }

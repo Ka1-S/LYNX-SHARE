@@ -644,8 +644,41 @@ bool MixerStrips::isInterestedInDragSource (const SourceDetails& details)
     return lastAnswer;
 }
 
+void MixerStrips::itemDragMove (const SourceDetails& details)
+{
+    const auto t = trackAt (details.localPosition.x);
+    const auto tracks = (int) engine.getSong().mixer.size();
+    // a plugin lands on a track; a mixer preset on a track, or on "+" / the empty space (a new track: "+" is marked)
+    const auto preset = BrowserComponent::isBrowserDrag (details);
+    setDropHover (t >= 0 && t < tracks ? t : preset ? tracks : -1);
+}
+
+void MixerStrips::setDropHover (int track)
+{
+    if (track == dropHover)
+        return;
+    const auto area = [this] (int t) {
+        return t < 0 ? juce::Rectangle<int>() : juce::Rectangle<int> (stripX (t), 0, stripWidthOf (t), getHeight()).expanded (2, 0);
+    };
+    repaint (area (dropHover));
+    dropHover = track;
+    repaint (area (dropHover));
+}
+
+void MixerStrips::paintOverChildren (juce::Graphics& g)
+{
+    if (dropHover < 0)
+        return;
+    const auto box = juce::Rectangle<int> (stripX (dropHover), 0, stripWidthOf (dropHover), getHeight()).toFloat().reduced (1.0f);
+    g.setColour (theme::colour::accent.withAlpha (0.10f));
+    g.fillRoundedRectangle (box, theme::radius::sm);
+    g.setColour (theme::colour::accent);
+    g.drawRoundedRectangle (box.reduced (0.5f), theme::radius::sm, 1.5f);
+}
+
 void MixerStrips::itemDropped (const SourceDetails& details)
 {
+    setDropHover (-1);
     const auto t = trackAt (details.localPosition.x);
     const auto tracks = (int) engine.getSong().mixer.size();
     // FL's mixer preset dropped from the Browser (WhatsNew): onto a track it loads there, onto the empty mixer space
@@ -2372,6 +2405,9 @@ void MixerStrips::paint (juce::Graphics& g)
         if (const auto box = nameArea (t); ! sp.verticalName)
         {
             const auto room = box.withTrimmedLeft (standIn || pluginOff ? 16 : 0);
+            // (round 190wt, audit W3: "In..t 1" at the default size: a name too wide takes the condensed face first,
+            // at the same size; theme::labelFontToFit)
+            g.setFont (labelFontToFit (name, compactLayout ? 10.0f : type::body, isSelected, (float) room.getWidth()));
             // (issue #379, round 190ul: FL's middle ellipsis at the box's own width, the glyphs no longer squeezed to 70 %)
             textcache::drawFittedText (g, fitMiddle (name, g.getCurrentFont(), (float) room.getWidth()), room, juce::Justification::centred, 1, 1.0f);
             if (standIn)
@@ -2396,6 +2432,7 @@ void MixerStrips::paint (juce::Graphics& g)
             juce::Graphics::ScopedSaveState state (g);
             g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) column.getCentreX(), (float) column.getCentreY()));
             const auto rotated = juce::Rectangle<int> (column.getHeight(), column.getWidth()).withCentre (column.getCentre());
+            g.setFont (labelFontToFit (name, compactLayout ? 10.0f : type::body, isSelected, (float) rotated.getWidth())); // (round 190wt)
             // FL's middle ellipsis ("CUTLAY..idated)", FM-14) at the column's length (issue #379, round 190ul: no longer
             // squeezed to 80 % first)
             textcache::drawFittedText (g, fitMiddle (name, g.getCurrentFont(), (float) rotated.getWidth()), rotated, juce::Justification::centredLeft, 1, 1.0f); // (laid out once: round 173f)
@@ -6287,7 +6324,7 @@ void EffectsPanel::groupIntoRack (int slot, bool all)
     if (at < 0 || ! rack::fromPatcher (trial.mixer[(std::size_t) t].effects[(std::size_t) at].patcher, values))
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Group into Audio Effect Rack"),
-                                                tr ("These effects can't go into a rack (a side-chain, or more than 16 automated parameters)."));
+                                                tr ("These effects can't go into a rack: remove the side-chain, or keep 16 automated parameters or fewer."));
         return;
     }
     int placed = -1;
@@ -8902,7 +8939,7 @@ bool EffectsPanel::dropPreset (const juce::File& file, juce::Point<int> position
         if (auto live = importLiveDevicePreset (std::vector<std::uint8_t> (bytes, bytes + data.getSize()), {}, &error))
             return dropEffect (std::move (live->slot), position);
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Preset"),
-                                                tr ("LYNX SHARE can't build an effect from this preset."));
+                                                tr ("LYNX SHARE can't build an effect from this preset. Load the plugin itself, then open the preset from its window's preset menu."));
         return false;
     }
     const auto fx = effectFromFlPreset (std::vector<std::uint8_t> (bytes, bytes + data.getSize()), engine.getSong().bpm, natives::flDataReader (flStudioAccess()));
@@ -8910,7 +8947,7 @@ bool EffectsPanel::dropPreset (const juce::File& file, juce::Point<int> position
     if (! fx)
     {
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Preset"),
-                                                tr ("LYNX SHARE can't build an effect from this preset."));
+                                                tr ("LYNX SHARE can't build an effect from this preset. Load the plugin itself, then open the preset from its window's preset menu."));
         return false;
     }
 
@@ -9952,7 +9989,7 @@ void showMenu (AudioEngine& engine, int track, juce::Component* target, std::fun
     if (track > 0) // record safe (round 163): the insert can't be armed by accident
     {
         menu.addSeparator();
-        menu.addItem (tr ("Record safe (can't be armed)"), true, mt.recordSafe,
+        menu.addItem (tr ("Record safe (arming locked)"), true, mt.recordSafe,
                       [&engine, track, safe = mt.recordSafe] { engine.setInsertRecordSafe (track, ! safe); });
     }
 

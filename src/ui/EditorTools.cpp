@@ -434,10 +434,41 @@ const std::vector<Option>& options()
     return list;
 }
 
+juce::String shortName (const juce::String& translatedName)
+{
+    auto cut = translatedName.length();
+    for (const auto* open : { " (", "(", "\xef\xbc\x88" /* U+FF08 fullwidth ( */ })
+        if (const auto at = translatedName.indexOf (juce::String::fromUTF8 (open)); at > 0)
+            cut = juce::jmin (cut, at);
+    return translatedName.substring (0, cut).trimEnd();
+}
+
 juce::String mainText()
 {
     const auto& option = options()[(std::size_t) juce::jlimit (0, (int) options().size() - 1, EditorGlobals::get().getGridOption())];
-    return tr ("Main: {0}", { tr (option.name).upToFirstOccurrenceOf (" (", false, false) });
+    return tr ("Main: {0}", { shortName (tr (option.name)) });
+}
+
+int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestItem)
+{
+    juce::Label* label = nullptr;
+    for (auto* child : box.getChildren())
+        if (auto* l = dynamic_cast<juce::Label*> (child))
+            label = l;
+    if (label == nullptr || box.getWidth() <= 0 || label->getWidth() <= 0)
+        return minWidth;
+    const auto font = label->getFont();
+    auto textWidth = juce::GlyphArrangement::getStringWidth (font, box.getText());
+    if (widestItem)
+        for (int i = 0; i < box.getNumItems(); ++i)
+            textWidth = juce::jmax (textWidth, juce::GlyphArrangement::getStringWidth (font, box.getItemText (i)));
+    const auto around = box.getWidth() - label->getWidth() + label->getBorderSize().getLeftAndRight();
+    return juce::jlimit (minWidth, juce::jmax (minWidth, maxWidth), (int) std::ceil (textWidth) + around + 2);
+}
+
+int editorBoxWidth (juce::ComboBox& box)
+{
+    return comboWidthFor (box, 128, 190);
 }
 
 void fillEditorBox (juce::ComboBox& box)
@@ -575,7 +606,7 @@ ui::Hint SnapBox::hintAt (juce::Point<int>)
     const auto what = followsMain ? tr ("Main: follows the toolbar snap, now {0}", { tr (option.name) }) + " - " + grid::describe (option)
                                   : tr (option.name) + ": " + grid::describe (option);
     h.text = h.text.isEmpty() ? what : what + "  |  " + h.text;
-    h.value = tr (option.name).upToFirstOccurrenceOf (" (", false, false);
+    h.value = grid::shortName (tr (option.name));
     return h;
 }
 

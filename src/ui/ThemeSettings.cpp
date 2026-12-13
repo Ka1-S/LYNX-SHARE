@@ -978,7 +978,8 @@ private:
             // round 190qh: the meters' own thresholds, under the dots (the Meters dot sets their green)
             auto r = row (24);
             meterZones.setBounds (r.removeFromLeft (juce::jmin (220, r.getWidth() / 3)));
-            const auto label = juce::jmin (90, r.getWidth() / 6);
+            // (round 190wt: the captions take their text's width; "Yellow fr..." was cut at 100 % in English)
+            const auto label = juce::jmin (r.getWidth() / 4, theme::labelColumnWidth ({ &meterYellowLabel, &meterRedLabel }, r.getWidth() / 6, 140));
             meterYellowLabel.setBounds (r.removeFromLeft (label));
             meterYellow.setBounds (r.removeFromLeft (juce::jmin (110, r.getWidth() / 2)));
             r.removeFromLeft (8);
@@ -1372,7 +1373,7 @@ private:
             const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (fc.getResult()));
             if (reader == nullptr || reader->sampleRate <= 0.0)
             {
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Startup sound"), tr ("LYNX SHARE can't read this audio file."));
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Startup sound"), tr ("LYNX SHARE can't read this audio file. Choose a WAV, AIFF or FLAC file."));
                 return;
             }
             if ((double) reader->lengthInSamples / reader->sampleRate > 30.0)
@@ -1444,7 +1445,7 @@ void chooseWorkspaceImage (std::function<void (const juce::File&)> done)
             return;
         if (! juce::ImageFileFormat::loadFrom (fc.getResult()).isValid())
         {
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Workspace image"), tr ("LYNX SHARE can't read this image (PNG, JPEG or GIF)."));
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Workspace image"), tr ("LYNX SHARE can't read this image. Choose a PNG, JPEG or GIF file."));
             return;
         }
         // kept in the Backgrounds folder (issue #12): a copy, unless it is there already (the same file under that

@@ -2361,7 +2361,7 @@ public:
         document.addListener (this);
         apply.setButtonText (tr ("Apply (Ctrl+Enter)"));
         apply.onClick = [this] { applySource(); };
-        ui::setHint (apply, tr ("Runs the edited script (and keeps it in the project). A script with an error is kept but not run."));
+        ui::setHint (apply, tr ("Runs the edited script (and keeps it in the project). A script with an error is kept but not run: correct it, then press Apply again."));
         revert.setButtonText (tr ("Revert"));
         revert.onClick = [this] { setEditorText (loaded); };
         ui::setHint (revert, tr ("Goes back to the script that is running"));

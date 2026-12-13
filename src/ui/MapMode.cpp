@@ -253,7 +253,7 @@ juce::String Overlay::refusalText (remotemap::Refusal r) const
     switch (r)
     {
         case remotemap::Refusal::sameTrack: return tr ("This control already launches another clip slot of the same track");
-        case remotemap::Refusal::usedBySlot: return tr ("This control already launches a clip slot: it can't launch a scene too");
+        case remotemap::Refusal::usedBySlot: return tr ("This control already launches a clip slot: use another one for the scene");
         case remotemap::Refusal::invalid: return tr ("Nothing to map here");
         case remotemap::Refusal::none: break;
     }

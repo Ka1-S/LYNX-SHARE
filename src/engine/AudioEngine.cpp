@@ -4876,6 +4876,18 @@ ChangeLabel AudioEngine::getHistoryLabel (int index) const
     return label;
 }
 
+void AudioEngine::resetHistory()
+{
+    if (isEditGestureHeld()) // (as the jumps: never under a held drag)
+        return;
+    lastWheelControl = 0;
+    undoStack.clear();
+    redoStack.clear();
+    sessionUndo.clear();
+    sessionRedo.clear();
+    sendChangeMessage();
+}
+
 void AudioEngine::jumpToHistory (int index)
 {
     lastWheelControl = 0; // (round 190tv: a wheel run ends at a history move)
@@ -8577,7 +8589,7 @@ void AudioEngine::failRemoteHistory (bool uncertain)
     remoteHistoryCode = uncertain ? "uncertain" : "failed";
     remoteHistoryError = uncertain
         ? tr ("The history operation did not finish; the project or its history may have changed. Inspect before further undo/redo.")
-        : tr ("The history operation could not be prepared. No history step was moved; inspect the device before retrying.");
+        : tr ("The history operation could not be prepared. No history step was moved; check the device, then try again.");
     try { juce::Logger::writeToLog (remoteHistoryError); } catch (...) {}
 }
 

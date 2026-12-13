@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 // Audio editor window (round 86; the feature set follows FL Studio's Edison, docs/analise/REA_rodada86.md — the
 // window and the drawing are LYNX's own). Waveform or spectrogram of one piece of audio with zoom/scroll, a
 // selection, markers/regions and a loop; edits from core/AudioEdit (cut/copy/paste, delete, trim, silence, fades
@@ -80,6 +82,11 @@ std::unique_ptr<juce::Component> makeAudioEditorForSnapshot (AudioEngine& engine
 // round 190jo (design190ia FW-S4): the editor with `file` opened as the Browser opens it (its WAV markers, regions and
 // loop kept), nothing selected, zoomed to fit; set its size before painting (Edison's layout from 900 x 420).
 std::unique_ptr<juce::Component> makeAudioEditorForFileSnapshot (AudioEngine& engine, const juce::File& file);
+// Round 190wt (tests): closing an editor with edits asks first (Send to channel / Save as..., Discard, Cancel). Makes an
+// edit when `makeEdit`, then asks with the scripted `answer` (1, 2, 0); `question` gets the text and buttons; `close` runs
+// when the window would close. Returns whether it asked (false: it would close at once).
+bool audioEditorCloseForCheck (juce::Component& editor, bool makeEdit, int answer, juce::String& question, std::function<void()> close);
+bool audioEditorHasUnsentEditsForCheck (juce::Component& editor);
 // --snapshot: the items of the editor's main menu, one per line ("Section > Item"), for the menu check.
 juce::StringArray audioEditorMenuForSnapshot (juce::Component& editor);
 // round 190ld (--details190ldshot): the hint bar's text over the waveform at (fx, fy) of its area: "s:ms  level dB linear"

@@ -55,6 +55,9 @@ juce::String checkEditors (const std::function<void (const juce::String&)>& befo
 // Starts the background drawing (a second LYNX process) when pictures are missing; at most one at a time, and only
 // once per run unless `again` (after a version change of the art, say). Returns whether one is running.
 bool ensureRendering (bool again = false);
+// (checks, round 190wt) the Plugin picker starts no renderer in this process from now on (ensureRendering(false) says
+// no): a check that opens the picker leaves no `--pluginthumbs` child (and its pipe) to the checks after it
+void skipRenderingForChecks();
 bool rendering();
 
 // A third-party plugin's editor that is open and drawn: its picture is captured once (when none is kept yet) and kept

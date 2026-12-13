@@ -178,6 +178,13 @@ public:
     std::function<void (int, ChannelDef)> onInstrumentDropped;
     bool isInterestedInDragSource (const SourceDetails& details) override;
     void itemDropped (const SourceDetails& details) override;
+    // Round 190wt (audit W3 C-mixer C01, K-feedback): the strip a Browser / picker drag would land on is outlined while
+    // the drag is over it (FL's Channel Rack and Live's tracks mark their drop target; the Mixer marked none)
+    void itemDragEnter (const SourceDetails& details) override { itemDragMove (details); }
+    void itemDragMove (const SourceDetails& details) override;
+    void itemDragExit (const SourceDetails&) override { setDropHover (-1); }
+    void paintOverChildren (juce::Graphics& g) override;
+    int dropHoverForCheck() const noexcept { return dropHover; }
 
     // Multi-selection (docs/WORKFLOW_FL.md P2, M1; FL's own, round 170b): Ctrl+click or Ctrl+drag across strips selects
     // a range, Ctrl+Shift adds or removes it, Shift+click selects a range (LYNX); selected faders and pans move together
@@ -389,6 +396,8 @@ private:
     MixerDock dockOf (int track) const noexcept;
     void moved() override { repaint(); }
     static constexpr int dockGap = 14, separatorGap = 8;
+    int dropHover = -1; // (round 190wt) the strip under a drop, -1 none; == tracks: the "+" button (a new track)
+    void setDropHover (int track);
     int stripWidthOf (int track) const noexcept
     {
         return track == 0 || track == currentStrip ? spec().masterWidth : isFoldTab (track) ? foldTabWidth : spec().stripWidth;

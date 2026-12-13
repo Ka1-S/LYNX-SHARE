@@ -873,7 +873,7 @@ private:
         if (const auto midi = MidiFileIo::parseBytes (smf->getData(), smf->getSize(), error))
             importMidi (*midi, tr ("MIDI from clipboard"));
         else
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Error parsing the MIDI data..."));
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Could not read the MIDI data in the clipboard. Copy the notes again, then paste."));
     }
 
     // FL replaces the shown lane with the chosen controller, value / 127 (REA_rodada178a §11), and adds the time signature to the

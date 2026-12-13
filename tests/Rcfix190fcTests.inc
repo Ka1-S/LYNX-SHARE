@@ -98,7 +98,7 @@ TEST (rcfix190fc_edison_slot_window_docks)
 {
     using namespace i18ntest;
     const auto editor = readFile ("src/ui/AudioEditor.cpp");
-    const auto open = editor.find ("AudioEditor* openWindow (AudioEngine& engine, Source source)");
+    const auto open = editor.find ("AudioEditor* openWindow (AudioEngine& engine, Source source"); // (round 190wt: + bool* reused)
     CHECK (open != std::string::npos);
     CHECK (rcfix190fc::after (editor, "if (source.kind == Source::Kind::slot)\n            dockOrKeepAbove (*window);", open) != std::string::npos);
     // --plugwintest clicks the docked editor where it can be seen (JUCE drops a button-down on a covered point)

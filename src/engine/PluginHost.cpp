@@ -4456,7 +4456,7 @@ juce::String failureLine (const PluginRef& ref, const juce::String& why)
 {
     const auto name = juce::String::fromUTF8 (ref.name.c_str());
     if (why.isEmpty())
-        return name + ": " + tr ("the plugin could not start");
+        return name + ": " + tr ("the plugin could not start (reinstall or rescan it)");
     return why.startsWith (name) ? why : name + ": " + why;
 }
 } // namespace

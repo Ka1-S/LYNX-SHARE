@@ -64,13 +64,13 @@ bool save (const ChannelDef& channel, const juce::String& name, juce::File& writ
     const auto folder = folderFor (channel.instrument);
     if (! folder.createDirectory())
     {
-        error = tr ("The file could not be written.");
+        error = tr ("The file could not be written. Check that the folder exists and is not read-only, then try again.");
         return false;
     }
     const auto file = folder.getChildFile (utf8 (genpresets::fileNameFor (name.toStdString())) + genpresets::extension);
     if (! safewrite::replaceWithText (file, utf8 (genpresets::toText (name.toStdString(), channel)), false, false, "\n"))
     {
-        error = tr ("The file could not be written.");
+        error = tr ("The file could not be written. Check that the folder exists and is not read-only, then try again.");
         return false;
     }
     written = file;

@@ -563,7 +563,7 @@ public:
         // tips the first time a window opens and when something can't work yet; on again also brings back "No more tips"
         styleToggle (showTips, tr ("Show tips and hints"));
         showTips.setComponentID ("general.showTips");
-        showTips.setTooltip (tr ("Hints over an empty Playlist, a short tip the first time the Mixer, the Piano roll, the Tracker or the Device view opens, and a tip when something can't work yet. Also in the Help menu."));
+        showTips.setTooltip (tr ("Hints over an empty Playlist, a short tip the first time the Mixer, the Piano roll, the Tracker or the Device view opens, and a tip when something isn't ready yet. Also in the Help menu."));
         showTips.getProperties().set ("lynxSearchText", "tips hints onboarding help don't show tips");
         showTips.setToggleState (hooks.tipsShown ? hooks.tipsShown() : true, juce::dontSendNotification);
         showTips.setEnabled (hooks.showTips != nullptr);
@@ -1228,12 +1228,17 @@ private:
         inputBox.setBounds (r.row (inputLabel, 0));
         rateBox.setBounds (r.row (rateLabel, 160));
         bufferBox.setBounds (r.row (bufferLabel, 260));
-        bufferNote.setBounds (r.indented (18).translated (0, -3));
+        bufferNote.setBounds (r.indentedNote (bufferNote, 18).translated (0, -3)); // (round 190wt: wraps; "...(fewe..." was cut)
         {
+            // (round 190wt, audit W3: es "Reproducir un sonido de prueba" wrapped over the button's edges: both buttons
+            // take their text's width, measured at their own height)
             auto row = r.indented();
-            panelButton.setBounds (row.removeFromLeft (170));
+            for (auto* b : { &panelButton, &testButton })
+                b->setSize (b->getWidth(), row.getHeight());
+            const auto panelWidth = theme::buttonWidth (panelButton, 170, 260);
+            panelButton.setBounds (row.removeFromLeft (panelWidth));
             row.removeFromLeft (8);
-            testButton.setBounds (row.removeFromLeft (150));
+            testButton.setBounds (row.removeFromLeft (juce::jmin (row.getWidth(), theme::buttonWidth (testButton, 150, 260))));
         }
         autoClose.setBounds (r.indented (24)); // (FL: "Auto close", under the device in the Input / output panel)
         safeOverloads.setBounds (r.indented (24)); // (round 190ok: FL's "Safe overloads", the same panel)
@@ -1841,6 +1846,7 @@ public:
             const auto id = type.getSelectedId();
             prefsNow.controller = id <= 1 ? std::string() : id == 2 ? std::string (controller::genericChoice) : typeIds[(std::size_t) (id - 3)];
             update();
+            resized(); // (round 190wt: the box follows its text's width)
         };
         styleCombo (type);
         addAndMakeVisible (type);
@@ -1959,7 +1965,11 @@ public:
         auto bottom = r.removeFromTop (26);
         bottom.removeFromLeft (28); // (under the name, past the check box)
         typeLabel.setBounds (bottom.removeFromLeft (110));
-        type.setBounds (bottom.removeFromLeft (juce::jmin (260, bottom.getWidth())));
+        // (round 190wt: "Detect automatically (Mackie Control Uni..." was cut: the box takes its text's width, up to the
+        // room left by the port box; the status line gives the room up)
+        const auto typeWants = (int) std::ceil (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getComboBoxFont (type), type.getText())) + 34;
+        const auto typeMin = juce::jmin (260, bottom.getWidth());
+        type.setBounds (bottom.removeFromLeft (juce::jlimit (typeMin, juce::jmax (typeMin, bottom.getWidth() - 110), typeWants)));
         bottom.removeFromLeft (10);
         port->setBounds (bottom.removeFromRight (48).reduced (0, 2));
         portLabel.setBounds (bottom.removeFromRight (44));
@@ -2571,7 +2581,7 @@ private:
         else if (! persistent)
             text = tr ("Running: beat {0}, {1} BPM", { "17", "120.0" }); // --snapshot
         else if (! engine.getActiveMidiInputs().contains (juce::String::fromUTF8 (p.clockInput.c_str())))
-            text = tr ("Error: the input is not open");
+            text = tr ("Error: the input is not open (enable it in Settings › MIDI)");
         else if (! sync.receiver().receiving (now))
             text = tr ("Ready, no clock");
         else if (sync.receiver().tooFast())

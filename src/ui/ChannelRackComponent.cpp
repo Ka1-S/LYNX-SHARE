@@ -2652,7 +2652,7 @@ void ChannelRackComponent::freezeChannels (std::vector<std::uint64_t> uids)
                 go.push_back (uid);
         }
         if (! refused.isEmpty())
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Some selected channels can't be frozen"),
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Some selected channels can't be frozen: see why below"),
                                                     refused.joinIntoString ("\n\n")
                                                         + (go.empty() ? juce::String() : "\n\n" + tr ("The other selected channels are frozen.")));
         uids = std::move (go);

@@ -120,6 +120,11 @@ public:
         setMouseClickGrabsKeyboardFocus (false);
     }
     static constexpr int width = 40;
+    // round 190wt (audit W3: es / pt-BR "ETIQUETAS" was clipped to "ETIQUET"): FL's 40 px, or its translation's width
+    static int wantedWidth()
+    {
+        return juce::jlimit (width, 84, (int) std::ceil (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::caption, true), tr ("TAGS"))) + 8);
+    }
 
     void paint (juce::Graphics& g) override
     {

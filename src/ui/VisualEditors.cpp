@@ -2354,7 +2354,7 @@ public:
             job.result.revealToUser();
         }
         else if (! cancelled && job.error.isNotEmpty())
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export the video"), job.error);
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export the video: see the reason below, then try again"), job.error);
         juce::MessageManager::callAsync ([this] { delete this; });
     }
 

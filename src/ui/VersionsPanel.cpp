@@ -240,7 +240,7 @@ private:
                                     return;
                                 if (! setVersionLabel (safe->shown, entry, w->getTextEditorContents ("label")))
                                     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Label"),
-                                                                            tr ("The label could not be written next to the file."));
+                                                                            tr ("The label could not be written next to the file. Check that the folder can be written."));
                                 safe->refresh();
                             }),
                             true);

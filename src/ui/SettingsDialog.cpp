@@ -367,7 +367,14 @@ private:
     void layoutClipFades (juce::Rectangle<int>& area)
     {
         area.removeFromTop (6);
-        clipFadesNote.setBounds (area.removeFromTop (22).withTrimmedLeft (4));
+        {
+            // (round 190wt, audit W3: cut in 13 languages: two lines when one doesn't hold it)
+            const auto width = area.getWidth() - 4 - clipFadesNote.getBorderSize().getLeftAndRight();
+            const auto twoLines = juce::GlyphArrangement::getStringWidth (clipFadesNote.getFont(), clipFadesNote.getText()) > (float) width;
+            clipFadesNote.setJustificationType (juce::Justification::centredLeft);
+            clipFadesNote.setMinimumHorizontalScale (1.0f);
+            clipFadesNote.setBounds (area.removeFromTop (twoLines ? 36 : 22).withTrimmedLeft (4));
+        }
         const auto lengthRow = [&area] (juce::Label& l, juce::Slider& sl, juce::ComboBox& box) {
             auto r = area.removeFromTop (28).withTrimmedLeft (24);
             l.setBounds (r.removeFromLeft (150));
@@ -742,7 +749,7 @@ private:
         const auto exists = ! check || juce::File (folders[row]).isDirectory();
         g.setFont (theme::font (theme::type::body));
         g.setColour (exists ? theme::colour::textPrimary : theme::colour::warning);
-        g.drawText (folders[row] + (exists ? juce::String() : "  (" + tr ("not found") + ")"), 10, 0, width - 20, height,
+        g.drawText (folders[row] + (exists ? juce::String() : "  (" + tr ("not found: remove it or choose it again") + ")"), 10, 0, width - 20, height,
                     juce::Justification::centredLeft, true);
     }
 
@@ -977,7 +984,7 @@ private:
             return;
         if (! setFlFolderSetting (folder))
         {
-            setStatus (tr ("The setting could not be saved."));
+            setStatus (tr ("The setting could not be saved. Check that the settings folder can be written, then try again."));
             return;
         }
         if (onChanged)

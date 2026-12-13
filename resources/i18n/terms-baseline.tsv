@@ -1,0 +1,18 @@
+# per language: glossary-term entries that miss the preferred term, multi-word entries left in English.
+# `python3 tools/i18n_tool.py terms` fails when a count goes UP; after fixing entries, lower it with
+# `python3 tools/i18n_tool.py terms --update-baseline` and commit this file.
+lang	term_offenders	english_left
+pt-BR	60	228
+es	139	231
+fr	104	260
+de	105	213
+it	77	345
+ru	78	205
+pl	72	366
+tr	85	381
+ja	69	176
+ko	54	154
+zh-Hans	63	168
+zh-Hant	71	170
+id	69	470
+nl	198	444

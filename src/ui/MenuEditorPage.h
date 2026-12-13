@@ -49,6 +49,7 @@ public:
     void setSelectedColour (int colour);
     void resetMenu();
     void resetAll();
+    void offerUndo (const juce::String& text, menucustom::Store before); // round 190wt: the reset's notice can undo it
     juce::StringArray menuIds() const;
 
 private:

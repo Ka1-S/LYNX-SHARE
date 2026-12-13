@@ -129,7 +129,9 @@
                 const auto zoomHint = ui::postedHint(); // (the Playlist's Shift+5 posts FL's "Zoom level N"; the view may glide there)
                 check ("F2 from the picker (two patterns) with Shift: their 4 clips selected and zoomed on",
                        both == 4 && mainUi.getPlaylistForSnapshot().getSelectedClips().size() == 4u && zoomHint.has_value()
-                           && zoomHint->text.startsWith (tr ("Zoom level")));
+                           && zoomHint->text.startsWith (tr ("Zoom level")),
+                       juce::String (both) + " picked, " + juce::String ((int) mainUi.getPlaylistForSnapshot().getSelectedClips().size())
+                           + " selected, hint: " + (zoomHint.has_value() ? zoomHint->text : juce::String ("none"))); // (round 190wt: why, when it fails)
                 mainUi.getWorkspaceForSnapshot().hide (workspace::Panel::browser);
                 mainUi.runActionForSnapshot ("pattern.openInBrowser");
                 settle (30);

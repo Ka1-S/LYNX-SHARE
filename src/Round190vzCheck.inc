@@ -53,7 +53,7 @@
         // 3. the notices in every language
         const char* const hostDiptych = "{0} uses LYNX SHARE {1}: update it so the Diptych effect stays in sync";
         const char* const guestDiptych = "The host uses LYNX SHARE {0}: ask the host to update it so the Diptych effect stays in sync";
-        const char* const toolate = "The Diptych effect is missing there too.";
+        const char* const toolate = "Its version also lacks the Diptych effect: updating adds it.";
         const auto languageWas = i18n::current();
         int languages = 0;
         juce::StringArray untranslated;

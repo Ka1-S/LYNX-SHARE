@@ -44,6 +44,7 @@
 #include "ui/WorkflowExtras.h" // round 190iu (issue #191.2)
 #include "ui/Theme.h"
 #include "ui/SmartJob.h" // round 190wr (audit W2 X3)
+#include "ui/LabelFont.h" // round 190wt (Stop all clips in the condensed face before it is cut)
 
 #ifndef TR_NOOP
  #define TR_NOOP(text) text
@@ -163,7 +164,8 @@ class ClipGridComponent final : public juce::Component,
                                 public mapmode::SpotSource,
                                 public juce::DragAndDropTarget,
                                 public juce::FileDragAndDropTarget,
-                                private juce::ComponentMovementWatcher
+                                private juce::ComponentMovementWatcher,
+                                private juce::ScrollBar::Listener
 {
 public:
     explicit ClipGridComponent (AudioEngine& e) : juce::ComponentMovementWatcher (this), engine (e)
@@ -171,6 +173,14 @@ public:
         setWantsKeyboardFocus (true);
         setTitle (tr ("Clip grid"));
         setAccessible (true);
+        // round 190wt (audit W3 C-clipGrid A04, ledger session-070): Live's Session View scrolls with bars at the bottom of the
+        // tracks and right of the scenes; the grid had none, so tracks past the width were reachable only by Shift + wheel
+        for (auto* bar : { &hScroll, &vScroll })
+        {
+            bar->setAutoHide (true);
+            bar->addListener (this);
+            addAndMakeVisible (*bar); // (ScrollBar::setVisible (true) lets it show; it still hides while everything fits)
+        }
         for (auto* b : { &stopAll, &backToPlaylist, &grooves, &mixerButton })
         {
             addAndMakeVisible (*b);
@@ -321,6 +331,21 @@ public:
                     g.fillRect (juce::Rectangle<int> (x, rowY (scenes), (int) columnWidth - 2, cells.getBottom() - rowY (scenes)).getIntersection (cells));
                 }
             }
+            // Round 190wt (audit W3, C-clipGrid C01): a column cut by the fixed Returns / Main no longer runs into them: a
+            // short shade and a dark line mark the cut edge (the scroll bar reaches the rest)
+            for (int t = firstColumn(); t < columns && columnX (t) < cells.getRight(); t = nextShown (t))
+                if (columnX (t) + (int) columnWidth > cells.getRight() + 1)
+                {
+                    const auto edge = (float) cells.getRight();
+                    const auto bottom = (float) (cells.getBottom() + statusHeight);
+                    // (three flat steps, not a gradient: the grid repaints every frame while clips play)
+                    g.setColour (juce::Colours::black.withAlpha (0.15f));
+                    g.fillRect (juce::Rectangle<float> (edge - 9.0f, 0.0f, 8.0f, bottom));
+                    g.fillRect (juce::Rectangle<float> (edge - 5.0f, 0.0f, 4.0f, bottom));
+                    g.setColour (juce::Colours::black.withAlpha (0.8f));
+                    g.fillRect (juce::Rectangle<float> (edge - 1.0f, 0.0f, 1.0f, bottom));
+                    break;
+                }
         }
 
         // the scene column stays in place
@@ -386,8 +411,16 @@ public:
         {
             const auto stop = stopAllBox();
             g.setColour (c::textSecondary);
-            g.setFont (theme::font (theme::type::caption));
-            g.drawText (tr ("Stop all clips"), stop.withX (stop.getRight() + 6).withWidth (sceneWidthNow() - 30), juce::Justification::centredLeft, true);
+            // (round 190wt, audit W3: "Alle Clips s...", "Detener to..." in 11 languages: the condensed face first, the
+            // whole name in the hint bar)
+            const auto stopText = tr ("Stop all clips");
+            const auto stopRoom = stop.withX (stop.getRight() + 6).withWidth (sceneWidthNow() - 30);
+            const auto stopFont = theme::labelFontToFit (stopText, theme::type::caption, false, (float) stopRoom.getWidth());
+            if (textcache::stringWidth (stopFont, stopText) <= (float) stopRoom.getWidth())
+            {
+                g.setFont (stopFont);
+                g.drawText (stopText, stopRoom, juce::Justification::centredLeft, true);
+            } // (a translation that doesn't fit even so: the square alone, as Live draws it; the hint bar names it)
             // (round 190oj CS-10: a solid square as Live's and as the tracks' stop squares; with a light outline it read
             // as an unticked checkbox)
             g.setColour (stopAllDown ? c::bg6 : juce::Colour (0xff1e1e1e));
@@ -783,7 +816,7 @@ public:
             const auto to = sessionmixer::stripOf (engine.getSong(), t).insert;
             if (to <= 0)
             {
-                ui::postHint ({ tr ("This track plays through no mixer track of its own: the device can't go there"), {} }, 3000);
+                ui::postHint ({ tr ("This track plays through no mixer track of its own: the device can't go there. Drop it on a track that has its own mixer track."), {} }, 3000);
                 return;
             }
             if (to == from)
@@ -1218,6 +1251,11 @@ public:
             return hint;
         const auto& song = engine.getSong();
         const auto cells = cellArea();
+        if (! buttonRow && p.x >= sceneX() && p.y >= cells.getBottom() && p.y < cells.getBottom() + statusHeight) // (round 190wt)
+        {
+            hint.text = tr ("Stop all clips");
+            return hint;
+        }
         if (const auto t = headerTrackAt (p); t >= 0 && p.x >= columnX (t) + columnWidth - 22 && trackTaken (t)) // (round 190lr)
         {
             hint.text = tr ("Back to Arrangement: [LMB] this track plays its Playlist clips again");
@@ -1328,6 +1366,8 @@ private:
 
     AudioEngine& engine;
     juce::TextButton stopAll, backToPlaylist, grooves, mixerButton;
+    juce::ScrollBar hScroll { false }, vScroll { true }; // round 190wt
+    bool scrollBarsUpdating = false;
     std::unique_ptr<SessionMixerComponent> mixer;
     RingButton sessionRecord;
     juce::ComboBox globalQuant;
@@ -1694,6 +1734,31 @@ public:
         scrollX = juce::jlimit (0, juce::jmax (0, shownColumns() * columnWidth - cells.getWidth()), scrollX);
         scrollY = juce::jlimit (0, juce::jmax (0, rowCount() * rowHeight - cells.getHeight()), scrollY);
         syncMixer();
+        updateScrollBars();
+    }
+    // round 190wt: the bars follow the grid (thin, over the cells' bottom / right edge; hidden when everything fits)
+    void updateScrollBars()
+    {
+        const auto cells = cellArea();
+        const auto thickness = 8;
+        const auto contentW = shownColumns() * (int) columnWidth, contentH = rowCount() * (int) rowHeight;
+        const juce::ScopedValueSetter<bool> quiet (scrollBarsUpdating, true);
+        hScroll.setBounds (cells.getX(), cells.getBottom() - thickness, juce::jmax (0, cells.getWidth() - (contentH > cells.getHeight() ? thickness : 0)), thickness);
+        vScroll.setBounds (cells.getRight() - thickness, cells.getY(), thickness, juce::jmax (0, cells.getHeight() - (contentW > cells.getWidth() ? thickness : 0)));
+        hScroll.setRangeLimits (0.0, (double) juce::jmax (contentW, cells.getWidth()), juce::dontSendNotification);
+        hScroll.setCurrentRange ((double) scrollX, (double) cells.getWidth(), juce::dontSendNotification);
+        vScroll.setRangeLimits (0.0, (double) juce::jmax (contentH, cells.getHeight()), juce::dontSendNotification);
+        vScroll.setCurrentRange ((double) scrollY, (double) cells.getHeight(), juce::dontSendNotification);
+        hScroll.setSingleStepSize ((double) (int) columnWidth);
+        vScroll.setSingleStepSize ((double) (int) rowHeight);
+    }
+    void scrollBarMoved (juce::ScrollBar* bar, double start) override
+    {
+        if (scrollBarsUpdating)
+            return;
+        (bar == &hScroll ? scrollX : scrollY) = juce::roundToInt (start);
+        clampScroll();
+        repaint();
     }
     void revealSelection()
     {

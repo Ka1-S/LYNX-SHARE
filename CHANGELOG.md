@@ -144,6 +144,48 @@ The short version of each release. The full notes, with measurements, known issu
 - Extract stems, Convert to MIDI, Slice to New MIDI Track, tempo, key and chord detection and Auto-warp are in the
   command palette (on the selected audio clip) and in the Tools guide, with the slicers.
 
+**Easier to use** (an audit of LYNX SHARE's windows, design and usability)
+- The Audio editor no longer throws your edits away when you close it. With edits not yet sent back, closing asks:
+  *Send to channel* (or *Save as...* for a file opened on its own), *Discard* or *Cancel*. Opening the same channel's
+  audio again while its editor still holds unsent edits brings that window to the front instead of reloading it.
+- History: a right-click on a step no longer jumps the project to it. It opens a menu (*Undo to this step* / *Redo to
+  this step*, *Copy name*, and FL Studio's *Reset history...*, which asks first); a click or Enter still jumps. The row
+  under the mouse is highlighted, and an empty History says what will appear there.
+- *Reset* in Customize toolbar and in Settings › Menus now shows a notice with *Undo* for ten seconds.
+- The Device View of a track without devices (Clip-launch) takes the first drop: an instrument, an audio effect or a
+  sample from the Browser makes the track's chain, as Live's does. The empty view says "Drop an Instrument or Sample Here"
+  and is outlined while something is dragged over it.
+- The Mixer outlines the strip a plugin or mixer preset from the Browser or the Plugin picker would land on.
+- The snap box's short label ("Main: Line") now works in Korean and Chinese, whose names use other brackets.
+- Tool windows (Audio editor, Event editor, plugin windows...) reopen where they were last closed, at their last size
+  when they can be resized; a place that is no longer on a screen is ignored.
+- The clip grid (Clip-launch) has scroll bars, so tracks and scenes past the edge can be reached with the mouse, and a
+  track cut by the Returns / Main columns ends in a shade instead of running into them.
+- The Plugin picker's hint says what each built-in plugin is for, in one sentence.
+- The Browser has FL Studio's daily folders: *Recent files* (the projects you opened lately) right under *Current
+  project*, *Recorded* (LYNX's recordings), *Rendered* (where your last export went) and *Backup* (the autosave copies).
+- Selected notes in the Piano roll are a pale rose instead of a brighter red, so they stand apart from LYNX's red notes
+  at a glance (FL Studio likewise swaps a selected note's colour, without an outline).
+- Less text cut short at the default size: the hint bar's value box gets the room a time readout needs ("77:01:00 for
+  4:00:00" was cut); Mixer strip names that don't fit take the narrower condensed face before they are
+  shortened; Channel settings' File and RANGE captions and a three-digit TRACK number fit; Settings' Buffer size
+  note wraps, the meter thresholds' captions (Theme) and a MIDI input's controller type fit; the Piano roll's lane chooser
+  shows "Velocity" whole; the Simple layout's dock tabs fit their names ("Edit..." was "Editor"); the Export window's
+  summary has a line of its own and its preset buttons fit their names. In the other languages: the editors' snap box
+  ("Principal: Lí..."), the Clip-launch bar's Key / MIDI / quantisation boxes ("Ta...", "1 m..."), *Stop all clips*
+  under the Main column, the *Track clips* header, the Browser's TAGS button ("ETIQUET"), the Simple layout's preset
+  *Save* button, its *Automation* / *Lyrics* / *Sections* / *Loops* buttons, the Pattern / Song switch and the Audio
+  settings' test buttons take the room their translation needs; the Info View's first line, the History window's note
+  and the clip fades note in Project settings wrap instead of being cut.
+- A new check finds text cut short in the main windows in every language, including the text the views draw
+  themselves (strip names, hint values, clip names); it runs on every change, so new cuts are caught before a release.
+- Error messages say what to do next: about a hundred of them (a plugin that won't load, a file that can't be read,
+  a drop that can't land...) now end with the step that gets you going again, in all 15 languages.
+- Translations use one word per idea: a glossary of LYNX SHARE's core terms in every language, and a check on every
+  change that keeps the tables to it. "Mod amp" (the modulation amount) is fixed in every language, *Save as* in
+  Japanese, Korean, German, Italian and Chinese, and Chinese uses one word for the Mixer and keeps "delay" (the effect)
+  apart from latency.
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a
