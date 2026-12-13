@@ -5966,7 +5966,8 @@ bool MixerStrips::liveFrame (double nowMs)
                 peakHeld.resize (levels.size() / 2, 0.0f);
             auto& held = peakHeld[i / 2];
             held = juce::jmax (held, std::isfinite (peak) ? peak : 0.0f);
-        } // ~20 dB/s bar falloff; FL's 2.6 s peak hold, then an accelerating fall (round 190jd)
+        } // the bar falls ~39 dB/s (x 0.86 per 1/30 s, PeakHold::advanceFl; FL's own fall speed not measured, round 190yk);
+          // FL's 2.6 s peak hold, then an accelerating fall (round 190jd)
         if (meterWaveforms && i < waveFrameMax.size()) // (round 190lr: the frame's peak for the waveform's next row)
             waveFrameMax[i] = juce::jmax (waveFrameMax[i], peak);
         // "Show only used inserts" (round 190am): an insert that receives audio always shows, whatever feeds it
