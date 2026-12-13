@@ -527,6 +527,9 @@ file(GLOB WAVPACK_SOURCES third_party/wavpack/src/*.c)
 add_library(wavpack_decoder STATIC ${WAVPACK_SOURCES})
 target_include_directories(wavpack_decoder PUBLIC third_party/wavpack/include PRIVATE third_party/wavpack/src)
 target_compile_definitions(wavpack_decoder PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:HAVE___BUILTIN_CLZ=1>)
+# (round 190yb, fuzzing: WavPack's decorrelation of a damaged stream overflows int, as upstream expects it to wrap;
+# -fwrapv makes that wrap defined behaviour. Valid files never overflow there and decode the same.)
+target_compile_options(wavpack_decoder PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>)
 target_link_libraries(lynx_core PUBLIC wavpack_decoder)
 
 # libogg + libvorbis decoder (BSD; third_party/vorbis, mdct.c modified as FL builds it, REA_rodada77) for FL's

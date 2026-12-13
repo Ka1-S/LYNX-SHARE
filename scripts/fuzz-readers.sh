@@ -36,7 +36,7 @@ run|repro)
     bin="$BUILD/fuzz_$reader"
     [[ -x "$bin" ]] || { echo "no $bin: run '$0 build' first" >&2; exit 2; }
     export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0:abort_on_error=1:symbolize=1:allocator_may_return_null=0}"
-    export UBSAN_OPTIONS="${UBSAN_OPTIONS:-halt_on_error=1:abort_on_error=1:print_stacktrace=1}"
+    export UBSAN_OPTIONS="${UBSAN_OPTIONS:-halt_on_error=1:abort_on_error=1:print_stacktrace=1:suppressions=$PWD/tests/fuzz/ubsan.supp}"
     if [[ "$cmd" == repro ]]; then
         shift 2
         "$bin" -rss_limit_mb=3072 -malloc_limit_mb=2048 -timeout=60 "$@"
