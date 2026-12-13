@@ -18302,3 +18302,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "ClipTools190xyTests.inc" // round 190xy (issue #367): Tame sibilance / Level the clip, the clip's pre-FX volume envelope
 #include "PreFx190y1Tests.inc" // round 190y1 (issue #315): Create pre-FX volume automation (Fruity Balance in slot 1 + its Volume clip)
 #include "FlpExport190y5Tests.inc" // round 190y5: every FL-native effect LYNX makes is exported as FL's own plugin + its automation
+#include "FlInterop190y9Tests.inc" // round 190y9: FL interop part 2 (Squeeze / Vintage Phaser / Pitch Shifter / LuxeVerb writers, BooBass automation, rack loops in MIDI / DAWproject)

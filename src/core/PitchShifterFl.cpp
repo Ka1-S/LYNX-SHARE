@@ -1031,6 +1031,22 @@ bool parsePitchShifter (const std::uint8_t* d, std::size_t n, State& out)
     return true;
 }
 
+std::vector<std::uint8_t> writeState (const State& s)
+{
+    std::vector<std::uint8_t> d (75, 0);
+    auto put = [&d] (std::size_t o, std::int32_t v) { std::memcpy (d.data() + o, &v, 4); };
+    put (0, 7);
+    for (int k = 0; k < 13; ++k)
+        put (4 + 4 * (std::size_t) k, std::clamp (s.params[(std::size_t) k], rawMin (k), rawMax (k)));
+    put (56, std::clamp (s.params[11], rawMin (11), rawMax (11))); // (the formant-correction knob's copy: FL keeps both)
+    d[60] = s.tempoSync ? 1 : 0;
+    put (61, s.engine != 0 ? 1 : 0);
+    put (65, s.detector != 0 ? 1 : 0);
+    put (69, 1000);
+    d[73] = d[74] = 1;
+    return d;
+}
+
 Engine::Engine() : psola (std::make_unique<Psola>()), gran (std::make_unique<Granular>())
 {
     prepare (44100.0);

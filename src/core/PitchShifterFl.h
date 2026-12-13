@@ -36,6 +36,10 @@ struct State
 };
 
 bool parsePitchShifter (const std::uint8_t* data, std::size_t size, State& out);
+// Round 190y9: the exact inverse, as FL 2026 saves it (75 bytes, version 7): the 13 parameters, the formant-correction
+// knob's copy, the tempo-sync byte, engine, detector, then the spectrum speed (1000) and the two display bytes (1, 1) of
+// FL's Default preset; the .flp export of a slot LYNX made or edited
+std::vector<std::uint8_t> writeState (const State& s);
 
 // Normalised parameter value of the plug-in's knob i (what FL automation and the engine see), from the raw value
 float normalised (int index, int raw) noexcept;

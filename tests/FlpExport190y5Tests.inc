@@ -11,13 +11,17 @@
 #include "core/FlpExport.h"
 #include "core/FlpImport.h"
 #include "core/FlStateWrite.h"
+#include "core/LuxeVerb.h"
 #include "flp/Flp.h"
 
 namespace c190y5
 {
 std::size_t named (lynx::EffectKind k)
 {
-    // (the Stereo Shaper's last, "Difference", is LYNX's own: not in FL's plugin)
+    // (the Stereo Shaper's last, "Difference", is LYNX's own: not in FL's plugin; so is LuxeVerb's Space engine, after
+    // FL's 53 values - round 190y9: a LuxeVerb with the Space engine on is rendered, not written as FL's plugin)
+    if (k == lynx::EffectKind::luxeVerb)
+        return (std::size_t) lynx::luxeVerbParamCount;
     return std::min (lynx::effectInfo (k).params.size(), lynx::EffectParams {}.size()) - (k == lynx::EffectKind::stereoShaper ? 1 : 0);
 }
 

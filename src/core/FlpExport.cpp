@@ -479,6 +479,11 @@ int flControlCount (EffectKind kind) noexcept
         case EffectKind::flLowLifter: return lowlifter::numParams;
         case EffectKind::flEmphasis: return emphasis::numParams;
         case EffectKind::fruityMultiband: return flmb::controls;
+        // round 190y9
+        case EffectKind::squeeze: return (int) squeezeMax.size();
+        case EffectKind::vintagePhaser: return vintagePhaserParamCount;
+        case EffectKind::flPitchShifter: return psfl::numParams; // (the 13 knobs, engine, detector, tempo sync: all FL's)
+        case EffectKind::luxeVerb: return luxeVerbParamCount;   // (the 49 controls and the 4 sync switches; the Space engine is LYNX's)
         default: return -1;
     }
 }
@@ -546,6 +551,11 @@ std::optional<std::pair<std::string, std::vector<std::uint8_t>>> freshNativeStat
         case EffectKind::flLowLifter: return P { "Low Lifter", flstate::lowLifter (p) };
         case EffectKind::flEmphasis: return P { "Emphasis", flstate::emphasisState (p) };
         case EffectKind::fruityMultiband: return P { "Fruity Multiband Compressor", flstate::multiband (p) };
+        // round 190y9
+        case EffectKind::squeeze: return P { "Fruity Squeeze", flstate::squeeze (p) };
+        case EffectKind::vintagePhaser: return P { "Vintage Phaser", flstate::vintagePhaser (p) };
+        case EffectKind::flPitchShifter: return P { "Pitch Shifter", flstate::pitchShifter (p) };
+        case EffectKind::luxeVerb: return P { "LuxeVerb", flstate::luxeVerb (p) };
         default: return std::nullopt;
     }
 }
@@ -1486,6 +1496,14 @@ struct Converter
                 // round 190ti: Slicex's masters, FL's own parameter numbers (slicex::automatable)
                 if (t.index >= 0 && t.index < (int) song.channels.size() && song.channels[(std::size_t) t.index].instrument == InstrumentKind::slicex
                     && slicex::automatable (t.param) && out.channels[(std::size_t) t.index].pluginName == "Slicex")
+                {
+                    id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + t.param);
+                    return id;
+                }
+                // round 190y9: BooBass's three knobs are FL's parameters 0 / 1 / 2 (its ProcessParam index, REA_rodada29 §4.5;
+                // checked in FL 2026: the exported clip drives the knob), whether LYNX made the channel or it came from an .flp
+                if (t.index >= 0 && t.index < (int) song.channels.size() && song.channels[(std::size_t) t.index].instrument == InstrumentKind::boobass
+                    && out.channels[(std::size_t) t.index].pluginName == "BooBass" && t.param >= 0 && t.param < 3)
                 {
                     id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + t.param);
                     return id;

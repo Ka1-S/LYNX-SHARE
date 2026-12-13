@@ -81,6 +81,10 @@ struct Settings
 Settings fromParams (const EffectParams& params) noexcept;
 void toParams (const Settings& s, EffectParams& params) noexcept;
 std::optional<Settings> parseState (const std::vector<std::uint8_t>& state);
+// Round 190y9: the exact inverse, the layout FL 2026 saves (version 9, 211 bytes: its Default preset and every preset
+// made since are version 9; REA_rodada60 §2.1 "saving writes version 9"): no side-chain input, the display switches
+// of FL's Default preset (1, 0, 0), the 49 controls, the four sync switches. The .flp export of a slot LYNX made or edited
+std::vector<std::uint8_t> writeState (const Settings& s);
 
 // The plugin's mapping of a control's integer to the engine parameter it sends (REA_rodada60 §3.2)
 float engineValue (int control, int raw) noexcept;

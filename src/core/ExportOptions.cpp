@@ -14,6 +14,7 @@
 #include <set>
 #include <sstream>
 
+#include "core/ChannelLoops.h" // round 190y9
 #include "core/MixerOps.h"
 #include "core/Patcher.h"
 #include "core/Fpc.h"
@@ -352,6 +353,15 @@ std::vector<Note> midiExportNotes (const Song& original)
     std::optional<Song> expanded; // Pattern Blocks (round 170f) export as their clips
     if (patternblocks::active (original))
         patternblocks::expandSong (expanded.emplace (original));
+    // round 190y9: the Channel rack's loops (FL's loop points, and the rows with a step length of their own) play their
+    // repeats; a MIDI file has no such loops, so the repeats are written out as notes, as LYNX plays them
+    // (channelloops::expandSong, the engine's own expansion), as the .flp and .als exports do
+    if (std::any_of (original.patterns.begin(), original.patterns.end(), [] (const Pattern& p) { return p.loopOn; }))
+    {
+        if (! expanded)
+            expanded.emplace (original);
+        channelloops::expandSong (*expanded);
+    }
     const Song& song = expanded ? *expanded : original;
     std::vector<Note> out;
     const auto trackMuted = [&song] (int track) {

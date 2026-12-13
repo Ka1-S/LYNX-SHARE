@@ -1,6 +1,7 @@
 #include "core/DawProject.h"
 #include "core/TrackVersions.h"
 #include "core/MixerOps.h"
+#include "core/ChannelLoops.h" // round 190y9
 
 #include <algorithm>
 #include <charconv>
@@ -2768,6 +2769,16 @@ DawProjectExportResult exportDawProject (const Song& input, const DawProjectExpo
             stripped = input;
         const auto off = mixerops::foldEffectsSwitch (*stripped);
         res.notes.push_back ("Effects switched off on " + std::to_string (off.size()) + " insert(s): written with every device disabled (DAWproject has no switch for a channel's whole device list)");
+    }
+    // round 190y9: the Channel rack's loops (FL's loop points, and the rows with a step length of their own that count them
+    // in their steps) play their repeats; a DAWproject clip has one loop for all its notes, so the repeats are written
+    // out as notes, as LYNX plays them (channelloops::expandSong, the engine's own expansion), as the .als export does
+    if (const auto looping = std::count_if (input.patterns.begin(), input.patterns.end(), [] (const Pattern& p) { return p.loopOn; }); looping > 0)
+    {
+        if (! stripped)
+            stripped = input;
+        channelloops::expandSong (*stripped);
+        res.notes.push_back ("Channel rack loops: " + std::to_string (looping) + " pattern(s) with looping channels written out as notes (a DAWproject clip has one loop for all its notes)");
     }
     const auto& song = stripped ? *stripped : input;
     Exp x (song, opt, res);

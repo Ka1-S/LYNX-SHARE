@@ -367,10 +367,13 @@ std::string sendParamText (int param, float v01)
 
 std::string bloodOverdriveParamText (int param, float v01)
 {
+    // round 190y9: FL's own hint text (FL 2026, the knob's hint bar: "Pre band: 0.8813", "Post gain: -0.6932"): the raw
+    // value over 10000 with four decimals, Post gain one less (raw 10000 = 0.0000, its default)
     char t[32];
     if (param == 3)
         return v01 >= 0.5f ? "On" : "Off";
-    std::snprintf (t, sizeof (t), "%.0f%%", std::clamp ((double) v01, 0.0, 1.0) * 100.0);
+    const auto raw = (int) std::lround (std::clamp ((double) v01, 0.0, 1.0) * 10000.0);
+    std::snprintf (t, sizeof (t), "%.4f", (param == 5 ? raw - 10000 : raw) / 10000.0);
     return t;
 }
 

@@ -29,10 +29,13 @@
 #include "core/FruityPhaser.h"
 #include "core/FruityShapers.h"
 #include "core/LowLifterFl.h"
+#include "core/LuxeVerb.h"
 #include "core/ParametricEqFl.h"
+#include "core/PitchShifterFl.h"
 #include "core/Reeverb2.h"
 #include "core/StereoFx.h"
 #include "core/Song.h"
+#include "core/VintagePhaser.h"
 
 namespace lynx::flstate
 {
@@ -387,4 +390,21 @@ inline std::vector<std::uint8_t> emphasisState (const EffectParams& p)
     d.push_back ((std::uint8_t) (r[15] != 0 ? 1 : 0));
     return d;
 }
+
+// ---- round 190y9: the next four, each the exact inverse of the import's reader, in the layout FL 2026 saves ----------
+// Fruity Squeeze (REA_rodada29 §2.1): version 0 + the 12 raw controls, value = raw / the DFM maximum (FlEffects squeeze;
+// 52 bytes, as all six FL 2026 presets)
+inline std::vector<std::uint8_t> squeeze (const EffectParams& p)
+{
+    std::array<int, 12> r {};
+    for (std::size_t k = 0; k < r.size(); ++k)
+        r[k] = (int) std::lround (std::clamp (p[k], 0.0f, 1.0f) * squeezeMax[k]);
+    return versioned (0, r.data(), 12);
+}
+// Vintage Phaser (REA_rodada29 §3.1): version 3, the 36 raw controls in VST order, the editor byte (149 bytes)
+inline std::vector<std::uint8_t> vintagePhaser (const EffectParams& p) { return vintagePhaserToFl (p); }
+// Pitch Shifter (REA_rodada61): version 7 (75 bytes, every FL 2026 preset)
+inline std::vector<std::uint8_t> pitchShifter (const EffectParams& p) { return psfl::writeState (psfl::fromParams (p)); }
+// LuxeVerb (REA_rodada60 §2.1): version 9 (211 bytes, FL 2026's Default preset's own version)
+inline std::vector<std::uint8_t> luxeVerb (const EffectParams& p) { return luxeverb::writeState (luxeverb::fromParams (p)); }
 } // namespace lynx::flstate
