@@ -12,10 +12,14 @@
 //   9.0 - 9.7 s  the programme, settings P
 // Blocks of changing odd sizes (control counters must not line up with them by chance). Setting 0 = the made slot's
 // own values for P (P2 random), the others random P and P2. Lines: "fx <kind> <name> <setting> <same|DIFF @t s> <skipped>".
-// Instruments (--inst): a note script (notes, 3 s of nothing, notes, transport reset, nothing, notes) the same way, for the
-// instruments whose idle test changed in this round.
+// Instruments (--inst, round 190yp): every native instrument (its default channel, and with --presets N that many of its
+// FL presets) runs a note script twice, with the sleep off and on (fxsleep::enabled() switches the instruments' exact
+// idle too), and the outputs must be the same in every bit (runInstrument has the script). Each line also gives the
+// instructions per second after the stop (sleep off / on), the peak per second and from which second the output is
+// exact zeros (an instrument can only sleep bit for bit where its output is +0.0f and its state no longer moves).
 //
-// usage: sleepcheck [--fl <FL Studio's Data folder>] [--settings N] [--only name[,name...]] [--rate R] [--inst [--quiet S]]
+// usage: sleepcheck [--fl <FL Studio's Data folder>] [--settings N] [--only name[,name...]] [--rate R]
+//                   [--inst [--quiet S] [--presets N]]
 
 #include <algorithm>
 #include <cmath>
@@ -257,12 +261,14 @@ Note benchNote (double beat, double beats, int key, float velocity)
 }
 
 // nativebench's instrument song: chords + an 8th-note line
-Song instrumentSong (const ChannelDef& channel, double beats)
+Song instrumentSong (const ChannelDef* channel, double beats)
 {
     Song song;
     song.bpm = benchBpm;
     song.mixer = Song::defaultMixer (2);
-    auto ch = channel;
+    if (channel == nullptr) // (the empty song: the renderer's own cost)
+        return song;
+    auto ch = *channel;
     ch.mixerTrack = 1;
     song.channels.push_back (ch);
     auto& p = song.patterns.emplace_back();
@@ -287,12 +293,19 @@ Song instrumentSong (const ChannelDef& channel, double beats)
 
 struct InstRun
 {
-    std::vector<long long> perSecond; // instructions in each second after the stop
+    std::vector<long long> perSecond;   // instructions in each second after the stop
+    std::vector<double> peak;           // peak |out| in each second after the stop
+    std::vector<char> zero;             // 1: every sample of that second is +0.0f in both channels
     std::vector<float> l, r;
 };
 
-// 2 s playing, `quietSeconds` stopped (counted per second), then 1.5 s playing again from the start
-InstRun runInstrument (const ChannelDef& ch, double rate, int block, int quietSeconds, bool sleepOn)
+// Round 190yp: the script (blocks of changing odd sizes, as the effects'; every bit compared):
+//   0 - 2 s       the song plays (chords + an 8th-note line)
+//   2 s           stop; `quietSeconds` stopped, counted per second
+//   2 + Q/2 s     a live note (key 60, 0.25 s) while stopped: a wake in the silence, then the silence again
+//   2 + Q s       play again from the start for 1.5 s
+//   then          stop, 1 s, a live chord (3 keys, 0.4 s), 2 s
+InstRun runInstrument (const ChannelDef* ch, double rate, int quietSeconds, bool sleepOn)
 {
     fxsleep::setEnabled (sleepOn);
     InstRun out;
@@ -302,33 +315,74 @@ InstRun runInstrument (const ChannelDef& ch, double rate, int block, int quietSe
     auto renderer = std::make_unique<RackRenderer>();
     renderer->prepare (rate, 2048);
     auto live = std::make_unique<LiveEventQueue>();
-    std::vector<float> l ((std::size_t) block), r ((std::size_t) block);
+    static const int sizes[] = { 512, 333, 97, 256, 480, 128, 441, 64, 389 };
+    std::vector<float> l (1024), r (1024);
     const auto tps = benchBpm / 60.0 * benchPpq / rate;
     double tick = 0.0;
-    auto play = [&] (bool on) {
-        renderer->process (state.get(), on, tick, block, l.data(), r.data(), live.get(), nullptr);
-        tick += on ? block * tps : 0.0;
-        out.l.insert (out.l.end(), l.begin(), l.end());
-        out.r.insert (out.r.end(), r.begin(), r.end());
-    };
-    const auto perSec = (int) std::lround (rate / block);
-    for (int b = 0; b < 2 * perSec; ++b)
-        play (true);
+    int k = 0;
+    std::int64_t pos = 0;
     Counter counter;
-    for (int s = 0; s < quietSeconds; ++s)
-    {
-        long long sum = 0;
-        for (int b = 0; b < perSec; ++b)
+    // renders up to `until` (samples from the start of the script); `counted`: per second after `from`
+    auto run = [&] (std::int64_t until, bool on, std::int64_t from, bool counted) {
+        while (pos < until)
         {
-            counter.start();
-            play (false);
-            sum += counter.stop();
+            const auto n = (int) std::min<std::int64_t> (sizes[k++ % (int) std::size (sizes)], until - pos);
+            if (counted)
+                counter.start();
+            renderer->process (state.get(), on, tick, n, l.data(), r.data(), live.get(), nullptr);
+            const auto v = counted ? counter.stop() : 0LL;
+            tick += on ? n * tps : 0.0;
+            if (counted)
+            {
+                const auto sec = (std::size_t) ((pos - from) / (std::int64_t) rate);
+                if (out.perSecond.size() <= sec)
+                {
+                    out.perSecond.resize (sec + 1, 0);
+                    out.peak.resize (sec + 1, 0.0);
+                    out.zero.resize (sec + 1, 1);
+                }
+                out.perSecond[sec] += v;
+                for (int i = 0; i < n; ++i)
+                {
+                    out.peak[sec] = std::max (out.peak[sec], (double) std::max (std::abs (l[(std::size_t) i]), std::abs (r[(std::size_t) i])));
+                    std::uint32_t a, b;
+                    std::memcpy (&a, &l[(std::size_t) i], 4);
+                    std::memcpy (&b, &r[(std::size_t) i], 4);
+                    if ((a | b) != 0)
+                        out.zero[sec] = 0;
+                }
+            }
+            out.l.insert (out.l.end(), l.begin(), l.begin() + n);
+            out.r.insert (out.r.end(), r.begin(), r.begin() + n);
+            pos += n;
         }
-        out.perSecond.push_back (sum);
-    }
+    };
+    auto note = [&] (bool onNote, int key) {
+        NoteEvent e;
+        e.type = onNote ? NoteEvent::Type::on : NoteEvent::Type::off;
+        e.channel = 0;
+        e.key = key;
+        e.velocity = onNote ? 0.8f : 0.0f;
+        live->push (e);
+    };
+    const auto sec = [rate] (double s) { return (std::int64_t) std::llround (s * rate); };
+    run (sec (2.0), true, 0, false);
+    const auto stop = pos;
+    const auto mid = stop + sec (quietSeconds / 2);
+    run (mid, false, stop, true);
+    note (true, 60);
+    run (mid + sec (0.25), false, stop, true);
+    note (false, 60);
+    run (stop + sec (quietSeconds), false, stop, true);
     tick = 0.0;
-    for (int b = 0; b < (int) (1.5 * perSec); ++b)
-        play (true);
+    run (pos + sec (1.5), true, 0, false);
+    run (pos + sec (1.0), false, 0, false);
+    for (int key : { 57, 60, 64 })
+        note (true, key);
+    run (pos + sec (0.4), false, 0, false);
+    for (int key : { 57, 60, 64 })
+        note (false, key);
+    run (pos + sec (2.0), false, 0, false);
     return out;
 }
 } // namespace
@@ -343,7 +397,7 @@ int main (int argc, char** argv)
     double rate = 48000.0;
     std::set<std::string> only;
     bool instMode = false, typesMode = false;
-    int quietSeconds = 12;
+    int quietSeconds = 12, presets = 0;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -355,36 +409,72 @@ int main (int argc, char** argv)
         else if (a == "--inst") instMode = true;
         else if (a == "--types") typesMode = true;
         else if (a == "--quiet") quietSeconds = std::max (1, std::atoi (next().c_str()));
+        else if (a == "--presets") presets = std::max (0, std::atoi (next().c_str()));
     }
     const auto fl = flAccess (flData);
     int same = 0, differ = 0;
     if (instMode)
     {
-        // the empty song's own cost per second (the renderer with no channel), taken off each instrument's
-        ChannelDef none;
-        none.instrument = InstrumentKind::synth;
+        // the empty song's own cost per second (the renderer with no channel): a channel that sleeps costs about this
+        {
+            const auto empty = runInstrument (nullptr, rate, quietSeconds, true);
+            std::printf ("empty | instr/sample per second after the stop:");
+            for (const auto v : empty.perSecond)
+                std::printf (" %.0f", (double) v / rate);
+            std::printf ("\n");
+        }
         for (const auto& e : natives::instrumentEngines())
         {
             if (! only.empty() && only.count (lower (e.name)) == 0)
                 continue;
-            auto c = natives::makeChannel (e.kind, fl);
-            if (! c)
-                continue;
-            const auto off = runInstrument (*c, rate, 512, quietSeconds, false);
-            const auto on = runInstrument (*c, rate, 512, quietSeconds, true);
-            const auto d = std::max (firstDiff (off.l, on.l), firstDiff (off.r, on.r));
-            (d < 0 ? same : differ) += 1;
-            std::printf ("inst %s %s", e.name, d < 0 ? "same" : "DIFF");
-            if (d >= 0)
-                std::printf (" @%.4f s", (double) d / rate);
-            std::printf (" | instr/sample per second after the stop, off:");
-            for (const auto v : off.perSecond)
-                std::printf (" %.0f", (double) v / rate);
-            std::printf (" | on:");
-            for (const auto v : on.perSecond)
-                std::printf (" %.0f", (double) v / rate);
-            std::printf ("\n");
-            std::fflush (stdout);
+            // the engine's default channel, then `presets` of its FL presets spread over the folder (round 190yp)
+            std::vector<std::pair<std::string, ChannelDef>> channels;
+            if (auto c = natives::makeChannel (e.kind, fl))
+                channels.emplace_back ("default", *c);
+            if (presets > 0 && ! flData.empty())
+            {
+                const auto list = natives::presetCandidates (natives::presetFolderOf (e.kind), true, fl);
+                const auto step = std::max<std::size_t> (1, list.size() / (std::size_t) presets);
+                for (std::size_t i = step / 2; i < list.size() && (int) channels.size() <= presets; i += step)
+                    if (auto c = natives::channelFromPresetFile (e.kind, list[i], fl))
+                    {
+                        auto name = fs::path (local (list[i])).stem().string();
+                        std::replace (name.begin(), name.end(), ' ', '_');
+                        channels.emplace_back (name, *c);
+                    }
+            }
+            for (const auto& [preset, c] : channels)
+            {
+                const auto off = runInstrument (&c, rate, quietSeconds, false);
+                const auto on = runInstrument (&c, rate, quietSeconds, true);
+                const auto d = std::max (firstDiff (off.l, on.l), firstDiff (off.r, on.r));
+                (d < 0 ? same : differ) += 1;
+                std::string name = e.name;
+                std::replace (name.begin(), name.end(), ' ', '_');
+                std::printf ("inst %s %s %s", name.c_str(), preset.c_str(), d < 0 ? "same" : "DIFF");
+                if (d >= 0)
+                    std::printf (" @%.4f s", (double) d / rate);
+                // the first second from which the output (sleep off) is +0.0f in every sample to the end of the silence,
+                // except the live note's second and the one after it
+                const auto q = (int) off.zero.size();
+                int zeroFrom = q;
+                for (int s = q - 1; s >= 0 && off.zero[(std::size_t) s]; --s)
+                    zeroFrom = s;
+                std::printf (" | zero-from %d of %d | instr/sample per second after the stop, off:", zeroFrom, q);
+                for (const auto v : off.perSecond)
+                    std::printf (" %.0f", (double) v / rate);
+                std::printf (" | on:");
+                for (const auto v : on.perSecond)
+                    std::printf (" %.0f", (double) v / rate);
+                std::printf (" | peak dB:");
+                for (const auto v : off.peak)
+                    std::printf (" %.0f", v > 0.0 ? 20.0 * std::log10 (v) : -999.0);
+                std::printf (" | zero:");
+                for (const auto z : off.zero)
+                    std::printf ("%d", (int) z);
+                std::printf ("\n");
+                std::fflush (stdout);
+            }
         }
         fxsleep::setEnabled (true);
         std::printf ("DONE same %d differ %d\n", same, differ);
