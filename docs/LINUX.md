@@ -121,8 +121,9 @@ reopen LYNX SHARE when you're ready. If the in-app install fails, use your softw
 The local build above does not have an update remote. To update that installation, repeat the build and install steps
 with the new release's tarball.
 
-**Flathub builds (PR #435, round 190xc):** a Flatpak meant for Flathub must not carry *Get from a link*'s downloader,
-like the Microsoft Store package. The manifest above repacks the released tarball, which is a GitHub build with the
+**A future Flathub submission (round 190xc):** a Flatpak meant for Flathub must not carry *Get from a link*'s
+downloader, like the Microsoft Store package. (LYNX's own signed Flatpak remote, PR #435, ships the GitHub tarball
+with the downloader, as a site build.) The manifest above repacks the released tarball, which is a GitHub build with the
 downloader, so a Flathub build has to compile LYNX itself with `-DLYNX_DOWNLOADER=OFF` (CMake; the same switch as
 `LYNX_DOWNLOADER=0 scripts/build-windows-zig.sh` for the Store). That build has no downloader, no JavaScript runtime
 and none of their words or network use; the Opus / WebM reader stays. The AppImage and the tarball keep the downloader.
