@@ -14282,3 +14282,5 @@ countries: cn sg
 "Can't extract stems while recording." = "录音时无法提取分轨。"
 "Please stop recording before extracting stems." = "请先停止录音，再提取分轨。"
 "Detecting the tempo..." = "正在检测速度..."
+"Detecting chords..." = "正在检测和弦..."
+"Unsure ({0} %): check it by ear" = "不确定（{0} %）：请用耳朵确认"

@@ -14282,3 +14282,5 @@ countries: de at ch li lu
 "Can't extract stems while recording." = "Stems können während der Aufnahme nicht extrahiert werden."
 "Please stop recording before extracting stems." = "Bitte stoppe die Aufnahme, bevor du Stems extrahierst."
 "Detecting the tempo..." = "Tempo wird erkannt..."
+"Detecting chords..." = "Akkorde werden erkannt..."
+"Unsure ({0} %): check it by ear" = "Unsicher ({0} %): nach Gehör prüfen"

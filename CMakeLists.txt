@@ -427,6 +427,10 @@ target_sources(lynx_core PRIVATE
     src/core/ModulatorExport.cpp
     src/core/QuickRender.cpp
     src/core/TempoDetect.cpp
+    src/core/AudioFeatures.cpp
+    src/core/KeyDetect.cpp
+    src/core/OnsetDetect.cpp
+    src/core/ChordDetect.cpp
     src/core/AutoWarp.cpp
     src/core/ScoreLog.cpp
     src/core/ChannelLoops.cpp

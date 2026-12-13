@@ -14282,3 +14282,5 @@ countries: ru by kz
 "Can't extract stems while recording." = "Нельзя извлекать стемы во время записи."
 "Please stop recording before extracting stems." = "Остановите запись перед извлечением стемов."
 "Detecting the tempo..." = "Определение темпа..."
+"Detecting chords..." = "Определение аккордов..."
+"Unsure ({0} %): check it by ear" = "Неточно ({0} %): проверьте на слух"

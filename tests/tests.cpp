@@ -18304,3 +18304,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Perf190wvTests.inc" // round 190wv (W4 perf batch 6): the Ctrl+wheel zoom glide, Pitch shift reports its delay
 #include "Bugs190wpTests.inc" // round 190wp (0.1.35 fix batch 3): FLAC in the tools, Maximus' other curve shapes, old FL packs
 #include "Bugs190wrTests.inc" // round 190wr (0.1.35 fix batch 4): freeze stems in the song's pieces, the split render with controllers, the smart jobs
+#include "Smart190xhTests.inc" // round 190xh (0.1.35, audit W2 gap #2): the smart tools' key, onset, tempo and chord detectors

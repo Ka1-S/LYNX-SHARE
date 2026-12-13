@@ -14282,3 +14282,5 @@ countries: jp
 "Can't extract stems while recording." = "録音中はステムを抽出できません。"
 "Please stop recording before extracting stems." = "ステムを抽出する前に録音を停止してください。"
 "Detecting the tempo..." = "テンポを検出中..."
+"Detecting chords..." = "コードを検出しています..."
+"Unsure ({0} %): check it by ear" = "不確か ({0} %): 耳で確かめてください"

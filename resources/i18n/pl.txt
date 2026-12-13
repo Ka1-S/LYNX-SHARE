@@ -14282,3 +14282,5 @@ countries: pl
 "Can't extract stems while recording." = "Nie można wyodrębniać stemów podczas nagrywania."
 "Please stop recording before extracting stems." = "Zatrzymaj nagrywanie przed wyodrębnieniem stemów."
 "Detecting the tempo..." = "Wykrywanie tempa..."
+"Detecting chords..." = "Wykrywanie akordów..."
+"Unsure ({0} %): check it by ear" = "Niepewne ({0} %): sprawdź na słuch"

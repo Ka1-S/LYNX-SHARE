@@ -6,7 +6,9 @@
 #include <cstring>
 #include <numeric>
 
+#include "core/AudioFeatures.h"
 #include "core/Instruments.h"
+#include "core/OnsetDetect.h"
 #include "core/TimeStretch.h"
 
 namespace lynx::audioedit
@@ -678,7 +680,7 @@ std::int64_t nearestZeroCrossing (const Audio& audio, std::int64_t frame, std::i
     return frame;
 }
 
-std::vector<std::int64_t> detectOnsets (const Audio& audio, float sensitivity)
+std::vector<std::int64_t> detectOnsetsEnergy (const Audio& audio, float sensitivity)
 {
     std::vector<std::int64_t> onsets;
     const auto n = audio.frames();
@@ -740,6 +742,22 @@ std::vector<std::int64_t> detectOnsets (const Audio& audio, float sensitivity)
         }
     }
     return onsets;
+}
+
+std::vector<std::int64_t> detectOnsets (const Audio& audio, float sensitivity)
+{
+    // round 190xh (audit W2 gap #2): core/OnsetDetect (SuperFlux with adaptive whitening), as the other LYNX slicers;
+    // E-GMD drum grooves, onset F1 at ± 25 ms 0.49 -> 0.83 (dev set)
+    std::vector<std::int64_t> out;
+    if (audio.frames() == 0 || audio.sampleRate <= 0.0 || audio.channels.empty())
+        return out;
+    const features::Mono mono { audio.channels[0].data(), audio.channels.size() > 1 ? audio.channels[1].data() : nullptr, (std::size_t) audio.frames(),
+                                audio.sampleRate };
+    onsetdetect::Options o;
+    o.sensitivity = std::clamp (sensitivity, 0.0f, 1.0f);
+    for (const auto& x : onsetdetect::detect (mono, o))
+        out.push_back (x.frame);
+    return out;
 }
 
 // --- history -----------------------------------------------------------------------------------------------------

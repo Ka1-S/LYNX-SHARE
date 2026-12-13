@@ -14282,3 +14282,5 @@ countries: nl be
 "Can't extract stems while recording." = "Kan geen stems halen tijdens het opnemen."
 "Please stop recording before extracting stems." = "Stop de opname voordat je stems haalt."
 "Detecting the tempo..." = "Tempo detecteren..."
+"Detecting chords..." = "Akkoorden worden herkend..."
+"Unsure ({0} %): check it by ear" = "Onzeker ({0} %): check op gehoor"

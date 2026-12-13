@@ -21,7 +21,9 @@
 #endif
 
 #include "core/AudioEditTools.h"
+#include "core/AudioFeatures.h"
 #include "core/Instruments.h"
+#include "core/KeyDetect.h"
 #include "core/PreviewTempo.h"
 #include "core/TempoDetect.h"
 
@@ -377,7 +379,8 @@ Tempo detectTempo (const SampleData& audio)
         // no backbeat: the octave tempodetect::detect (FL's "Detect tempo" in LYNX) reads, when it found this pulse
         if (chosen <= 0.0 && o.detectorOctave)
         {
-            const auto legacy = tempodetect::detect (audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, frames, rate).bpm;
+            // (round 190xh: the detector this rule was tuned with, now tempodetect::detectLegacy)
+            const auto legacy = tempodetect::detectLegacy (audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, frames, rate).bpm;
             for (const auto b : family)
                 if (legacy > 0.0 && b >= minBpm * 0.99 && b <= maxBpm * 1.01 && std::abs (legacy / b - 1.0) < 0.02)
                     chosen = b;
@@ -460,7 +463,7 @@ KeyOptions& keyOptions()
 // estimation by profile correlation), scored against key profiles on the 12 roots. The bass (below ~200 Hz) is also
 // kept as its own profile and added with a weight, since a loop's bass mostly plays the chords' roots (Pauws 2004,
 // "Musical key extraction from audio", ISMIR: a low-frequency emphasis for the tonic).
-keyfollow::Detection detectKey (const SampleData& audio)
+keyfollow::Detection detectKeyPeaks (const SampleData& audio)
 {
     const auto& o = keyOptions();
     keyfollow::Detection out;
@@ -650,6 +653,25 @@ keyfollow::Detection detectKey (const SampleData& audio)
         out.key = tonic (minorRoot) > tonic (majorRoot) ? keyfollow::LoopKey { minorRoot, true } : keyfollow::LoopKey { majorRoot, false };
     }
     return out;
+}
+
+// Round 190xh: the key every loop path applies without asking (Browser, clip menu, Simple drops): this detector's key
+// when it finds one (round 190kx's rules, tuned on LYNX's own loop corpus), else core/KeyDetect's (tuning, the harmonic
+// pitch class profile with the bass, LYNX's fitted profile) when it is sure and its profile fits well (correlation
+// >= 0.75). Measured: the loop corpus 30 -> 31 of 46 keys, drum loops given a key 1 -> 2 of 27; GiantSteps dev 30-s
+// excerpts (200, apart from the audit's) MIREX 0.337 -> 0.440. keydetect::detect alone also names an unsure key
+// (Analyse sample shows it as such).
+keyfollow::Detection detectKey (const SampleData& audio)
+{
+    auto peaks = detectKeyPeaks (audio);
+    if (peaks.key)
+        return peaks;
+    const features::Mono mono { audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, audio.frames(), audio.sampleRate };
+    const auto r = keydetect::detect (mono);
+    auto d = keydetect::asDetection (r);
+    if (! r.sure || r.correlation < 0.75f)
+        d.key.reset();
+    return d;
 }
 
 Result analyse (const SampleData& audio, const std::string& fileName, bool useNameAndAcid)

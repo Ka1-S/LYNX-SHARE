@@ -14282,3 +14282,5 @@ countries: id
 "Can't extract stems while recording." = "Tidak dapat mengekstrak stem saat merekam."
 "Please stop recording before extracting stems." = "Harap hentikan perekaman sebelum mengekstrak stem."
 "Detecting the tempo..." = "Mendeteksi tempo..."
+"Detecting chords..." = "Mendeteksi akor..."
+"Unsure ({0} %): check it by ear" = "Ragu ({0} %): cek dengan telinga"

@@ -14282,3 +14282,5 @@ countries: tw hk mo
 "Can't extract stems while recording." = "錄音時無法提取分軌。"
 "Please stop recording before extracting stems." = "請先停止錄音，再提取分軌。"
 "Detecting the tempo..." = "正在偵測速度..."
+"Detecting chords..." = "正在偵測和弦..."
+"Unsure ({0} %): check it by ear" = "不確定（{0} %）：請用耳朵確認"

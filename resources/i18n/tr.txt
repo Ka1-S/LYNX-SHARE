@@ -14282,3 +14282,5 @@ countries: tr
 "Can't extract stems while recording." = "Kayıt sırasında stem çıkarılamaz."
 "Please stop recording before extracting stems." = "Stem'leri çıkarmadan önce lütfen kaydı durdurun."
 "Detecting the tempo..." = "Tempo algılanıyor..."
+"Detecting chords..." = "Akorlar algılanıyor..."
+"Unsure ({0} %): check it by ear" = "Belirsiz ({0} %): kulakla dinleyin"

@@ -14452,3 +14452,5 @@ countries: br
 "Can't extract stems while recording." = "Não é possível extrair stems durante a gravação."
 "Please stop recording before extracting stems." = "Pare a gravação antes de extrair os stems."
 "Detecting the tempo..." = "Detectando o andamento..."
+"Detecting chords..." = "Detectando acordes..."
+"Unsure ({0} %): check it by ear" = "Incerto ({0} %): confira de ouvido"

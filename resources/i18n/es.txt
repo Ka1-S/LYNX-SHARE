@@ -14282,3 +14282,5 @@ countries: es mx ar co cl pe ve
 "Can't extract stems while recording." = "No se pueden extraer stems durante la grabación."
 "Please stop recording before extracting stems." = "Detén la grabación antes de extraer stems."
 "Detecting the tempo..." = "Detectando el tempo..."
+"Detecting chords..." = "Detectando acordes..."
+"Unsure ({0} %): check it by ear" = "Dudoso ({0} %): verifícalo a oído"

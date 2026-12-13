@@ -2144,7 +2144,7 @@ void drumloopStretch (Document& doc, Range r, const DrumStretchSettings& s, Prog
     if (starts.size() == 1)
     {
         const auto part = copy (doc.audio, r);
-        for (auto f : detectOnsets (part, (float) std::clamp (s.transient, 0.05, 1.0)))
+        for (auto f : detectOnsetsEnergy (part, (float) std::clamp (s.transient, 0.05, 1.0)))
             if (f > (std::int64_t) (sr * 0.01))
                 starts.push_back (r.start + f);
     }

@@ -14282,3 +14282,5 @@ countries: kr
 "Can't extract stems while recording." = "녹음 중에는 스템을 추출할 수 없습니다."
 "Please stop recording before extracting stems." = "스템을 추출하기 전에 녹음을 중지하세요."
 "Detecting the tempo..." = "템포를 감지하는 중..."
+"Detecting chords..." = "코드를 감지하는 중..."
+"Unsure ({0} %): check it by ear" = "불확실 ({0} %): 귀로 확인하세요"

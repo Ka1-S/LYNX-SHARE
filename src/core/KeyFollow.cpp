@@ -7,6 +7,9 @@
 #include <cstdlib>
 
 #include "core/AudioEditTools.h"
+#include "core/AudioFeatures.h"
+#include "core/KeyDetect.h"
+#include "core/LoopAnalysis.h"
 #include "core/Instruments.h"
 
 namespace lynx::keyfollow
@@ -164,7 +167,7 @@ std::optional<LoopKey> keyInName (const std::string& fileName)
     return bare;
 }
 
-Detection detectKey (const SampleData& audio)
+Detection detectKeyKrumhansl (const SampleData& audio)
 {
     Detection out;
     out.chroma.assign (12, 0.0f);
@@ -301,5 +304,11 @@ projectkey::Key projectKeyFor (const LoopKey& key)
 {
     const auto order = projectkey::commonFirst(); // Major (Ionian), Minor Natural (Aeolian) first
     return { ((key.root % 12) + 12) % 12, order[key.minor ? 1u : 0u] };
+}
+// Round 190xh: one key detector for every loop path: loopanalysis::detectKey (round 190kx's loop detector, then
+// core/KeyDetect when that one finds none and KeyDetect is sure).
+Detection detectKey (const SampleData& audio)
+{
+    return loopanalysis::detectKey (audio);
 }
 } // namespace lynx::keyfollow
