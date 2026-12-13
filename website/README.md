@@ -114,13 +114,13 @@ above its own size. `--artshot` also draws each editor at twice the size: that b
 other modes of the program draw at 100% only, so window and dialog pictures have no @2x file. A plugin without a
 render gets a name plate on its card, never a made-up picture.
 
-**The logo in the pictures.** Since 2026-11-13 the brand is the logo by w3teal in its app-icon form (the mark with a
-pepper stem on a dark tile: `resources/brand/lynx-share-logo.svg`; `python3 tools/make_logo.py site` writes
+**The logo in the pictures.** Since 2026-11-13 the brand is the logo by w3teal in its app-icon form (the mark on a dark
+tile, polished for 0.1.35: `resources/brand/lynx-share-logo.svg`; `python3 tools/make_logo.py site` writes
 `assets/img/logo.png`, the favicons, `assets/img/lynx-share-logo.svg`, the README logo, the social preview and the
-Store images from it). The pictures in `assets/img/` and `docs/img/` are still the 0.1.26 renders, whose program draws
-the earlier pepper in the logo button of a plugin's header: `scripts/site-shots.py R --logo-was <0.1.26 logo>`
-repainted that button with the mark (without the tile, on a dark disc, as the program draws it from 0.1.27). At the
-next release, whose program draws the new logo itself, run `site-shots.py` again WITHOUT `--logo-was` so nothing is painted.
+Store images from it). The screenshots in `assets/img/`, `docs/img/` and `store/screenshots/` are re-shot from each
+release candidate, whose program draws the current logo itself (plugin header buttons, title bars): run `site-shots.py`
+WITHOUT `--logo-was` then, so nothing is painted. Until the 0.1.35 candidate is shot they show 0.1.34's logo in those
+small places. `--logo-was` only repaints renders of an older build (0.1.27 used it for the 0.1.26 renders).
 
 **Hero, social preview, poster, Store.** `site-shots.py` takes the hero (`assets/img/hero.webp`), the README's
 `docs/img/workspace.png`, Store screenshot `01-workspace.png` and `assets/media/poster.jpg` from `snap/s-desktop-all.png`

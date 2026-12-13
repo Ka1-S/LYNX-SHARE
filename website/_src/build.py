@@ -33,7 +33,7 @@ _cmake_version = re.search(r"project\(LYNX VERSION ([0-9.]+)", (OUT.parent / "CM
 if not _cmake_version:
     sys.exit("build: no `project(LYNX VERSION x.y.z` in CMakeLists.txt")
 APP_V = _cmake_version.group(1)
-LOGO_V = "0.1.26-logo2"  # cache-buster of the logo pictures (logo by w3teal; its app-icon form since 2026-11-13)
+LOGO_V = "0.1.35-logo3"  # cache-buster of the logo pictures (logo by w3teal; its app-icon form since 2026-11-13, polished for 0.1.35)
 # the header/footer logo: at 1x the icon's small-size form (32 px, tools/make_logo.py), at 2x the 64 px icon, above that 256 px
 LOGO_SRCSET = (f"/assets/img/favicon-32.png?v={LOGO_V} 1x, /assets/img/favicon.png?v={LOGO_V} 2x, "
                f"/assets/img/logo.png?v={LOGO_V} 4x")

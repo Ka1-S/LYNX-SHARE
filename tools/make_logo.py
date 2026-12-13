@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Writes every LYNX SHARE logo picture from the brand's SVGs (the logo by w3teal, in the app-icon form chosen in 2026-11:
-w3teal's lynx in the red ring, a small green pepper stem on the ring, on a dark rounded-square tile).
+"""Writes every LYNX SHARE logo picture from the brand's SVGs (the logo by w3teal, in its app-icon form: w3teal's
+lynx in the red ring on a dark rounded-square tile; chosen in 2026-11, polished for 0.1.35).
 
     python3 tools/make_logo.py site   # README, website, social preview, Store images
     python3 tools/make_logo.py app    # app/document icons, macOS/Linux icons, embedded logo, splash source
     python3 tools/make_logo.py all
 
 Sources (resources/brand/):
-- lynx-share-logo.svg: the master. Groups: "tile" (the dark tile), "mark" (w3teal's lynx in the ring) and inside the
-  mark "stem" (the pepper stem).
+- lynx-share-logo.svg: the master. Groups: "tile" (the dark tile) and "mark" (w3teal's lynx in the ring, at 80 % of the
+  tile).
 - lynx-share-logo-small.svg: the same icon for 32 px and less: share lines and ring thicker, the mark larger in the tile
-  (at those sizes the master's lines are thinner than a pixel). The stem is left out at 20 px and less, where it is
-  only a stray pixel.
+  (88 %; at those sizes the master's lines are thinner than a pixel).
 Derived and written here: lynx-share-mark.svg (the master's mark without the tile, in the mark's own 512-unit frame) and
 the PNGs the app, the MSIX script and the site scripts read.
 
@@ -30,7 +29,6 @@ BRAND = os.path.join(ROOT, "resources", "brand")
 MASTER = os.path.join(BRAND, "lynx-share-logo.svg")
 SMALL = os.path.join(BRAND, "lynx-share-logo-small.svg")
 SMALL_MAX = 32       # icons up to this size use the small-size form
-STEM_MIN = 24        # ... and below this size leave the stem out
 TILE = (27, 29, 34)  # the tile's colour (#1b1d22)
 
 
@@ -115,10 +113,8 @@ class Logo:
         return self._cache[key]
 
     def form(self, size):
-        """The SVG used at an icon size (master, or the small-size form with or without the stem)."""
-        if size > SMALL_MAX:
-            return self.master
-        return self.small_svg if size >= STEM_MIN else without_group(self.small_svg, "stem")
+        """The SVG used at an icon size (the master, or the small-size form up to SMALL_MAX)."""
+        return self.master if size > SMALL_MAX else self.small_svg
 
     def icon(self, size):
         """The app icon (tile + mark) at size x size, with transparent corners."""
@@ -131,11 +127,8 @@ class Logo:
         return out
 
     def mark(self, size, small=False):
-        """The mark (with its stem) without the tile, in its 512-unit frame (transparent)."""
-        svg = self.mark_small_svg if small else self.mark_svg
-        if small and size < STEM_MIN:
-            svg = without_group(svg, "stem")
-        return self._render(svg, size).copy()
+        """The mark without the tile, in its 512-unit frame (transparent)."""
+        return self._render(self.mark_small_svg if small else self.mark_svg, size).copy()
 
     def placed(self, canvas, fraction):
         """The icon at `fraction` of a transparent square canvas, centred (macOS icon grid)."""
@@ -164,7 +157,6 @@ def brand(L):
     write_text(L.mark_svg, "resources", "brand", "lynx-share-mark.svg")
     # the small-size forms as pictures (the MSIX script and the site's header repaint read them)
     save(L._render(L.small_svg, 1024), "resources", "brand", "lynx-share-logo-small.png")
-    save(L._render(without_group(L.small_svg, "stem"), 1024), "resources", "brand", "lynx-share-logo-tiny.png")
     save(L.mark(1024, small=True), "resources", "brand", "lynx-share-mark-small.png")
 
 

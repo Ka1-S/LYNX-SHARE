@@ -186,6 +186,10 @@ The short version of each release. The full notes, with measurements, known issu
   Japanese, Korean, German, Italian and Chinese, and Chinese uses one word for the Mixer and keeps "delay" (the effect)
   apart from latency.
 
+**Look**
+- Logo polished: the pepper stem is gone, the curves are cleaner, and the mark is larger in the app icon, so it reads
+  better in the taskbar and title bars (logo by w3teal).
+
 ## 0.1.34 beta
 
 Brought forward to fix the Linux crash of 0.1.33, with everything that was ready: LMMS projects, more of Ableton Live, a
