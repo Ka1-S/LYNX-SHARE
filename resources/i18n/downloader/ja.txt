@@ -50,7 +50,6 @@ countries: jp
 "LYNX's copy, version {0}" = "LYNXのコピー、バージョン{0}"
 "Your own copy (custom path), version {0}" = "自分のコピー（独自のパス）、バージョン{0}"
 "Found on this computer, version {0}" = "このコンピューターで見つかりました、バージョン{0}"
-"Update now" = "今すぐアップデート"
 "unknown (it did not start)" = "不明（起動しませんでした）"
 "Downloader" = "ダウンローダー"
 "Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)" = "リンクの音声をDocuments/LYNX/Downloadedにダウンロードして解析（ページはダウンローダー経由）"

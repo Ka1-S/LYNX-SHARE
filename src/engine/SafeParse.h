@@ -12,6 +12,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include "engine/SafeJson.h" // (rollup 190yj: round 190wx's guard; the lint allows JUCE's parser only there)
+
 #include <cstring>
 #include <memory>
 
@@ -127,12 +129,12 @@ inline int jsonDepth (const juce::String& text, int stopAt = maxDepth + 1)
     return deepest;
 }
 
-// juce::JSON::parse with the depth limit (a void var for a text nested deeper than maxDepth)
+// JSON parsed with the depth limit (a void var for a text nested deeper than maxDepth)
 inline juce::var parseJson (const juce::String& text)
 {
     if (jsonDepth (text) > maxDepth)
         return {};
-    return juce::JSON::parse (text);
+    return lynx::safejson::parse (text); // (rollup 190yj: through round 190wx's guard as well, the one parser in src/)
 }
 
 inline juce::Result parseJson (const juce::String& text, juce::var& result)
@@ -142,6 +144,6 @@ inline juce::Result parseJson (const juce::String& text, juce::var& result)
         result = juce::var();
         return juce::Result::fail ("nested deeper than " + juce::String (maxDepth) + " levels");
     }
-    return juce::JSON::parse (text, result);
+    return lynx::safejson::parse (text, result);
 }
 } // namespace lynx::safeparse

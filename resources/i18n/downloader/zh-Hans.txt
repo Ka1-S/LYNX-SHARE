@@ -50,7 +50,6 @@ countries: cn sg
 "LYNX's copy, version {0}" = "LYNX 的副本，版本 {0}"
 "Your own copy (custom path), version {0}" = "你自己的副本（自定义路径），版本 {0}"
 "Found on this computer, version {0}" = "在这台电脑上找到，版本 {0}"
-"Update now" = "立即更新"
 "unknown (it did not start)" = "未知（未能启动）"
 "Downloader" = "下载器"
 "Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)" = "将链接的音频下载到 Documents/LYNX/Downloaded 并分析（网页通过下载器）"

@@ -50,7 +50,6 @@ countries: pl
 "LYNX's copy, version {0}" = "Kopia LYNX, wersja {0}"
 "Your own copy (custom path), version {0}" = "Twoja własna kopia (własna ścieżka), wersja {0}"
 "Found on this computer, version {0}" = "Znaleziono na tym komputerze, wersja {0}"
-"Update now" = "Aktualizuj teraz"
 "unknown (it did not start)" = "nieznana (nie uruchomił się)"
 "Downloader" = "Program pobierający"
 "Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)" = "Pobierz dźwięk z linku do Documents/LYNX/Downloaded i przeanalizuj go (strona przez program pobierający)"

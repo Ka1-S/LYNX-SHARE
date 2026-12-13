@@ -50,7 +50,6 @@ countries: tr
 "LYNX's copy, version {0}" = "LYNX'in kopyası, sürüm {0}"
 "Your own copy (custom path), version {0}" = "Kendi kopyanız (özel yol), sürüm {0}"
 "Found on this computer, version {0}" = "Bu bilgisayarda bulundu, sürüm {0}"
-"Update now" = "Şimdi güncelle"
 "unknown (it did not start)" = "bilinmiyor (başlamadı)"
 "Downloader" = "İndirici"
 "Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)" = "Bağlantının sesini Documents/LYNX/Downloaded klasörüne indir ve analiz et (bir sayfa, indirici üzerinden)"

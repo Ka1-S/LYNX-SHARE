@@ -3141,7 +3141,7 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
             {
                 copy.lost.push_back ({ TR_NOOP ("{0} Channel rack row(s) with their own step length get the usual 1/16 grid: their notes stay where they are and loops are written out as notes"),
                                        juce::String (rows), false });
-                auto again = juce::JSON::parse (ProjectFile::toJson (*song, false));
+                auto again = lynx::safejson::parse (ProjectFile::toJson (*song, false));
                 for (const auto& p : objectOf (root)->getProperties())
                     if (! objectOf (again)->hasProperty (p.name))
                         objectOf (again)->setProperty (p.name, p.value);

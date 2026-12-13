@@ -50,7 +50,6 @@ countries: kr
 "LYNX's copy, version {0}" = "LYNX의 사본, 버전 {0}"
 "Your own copy (custom path), version {0}" = "직접 지정한 사본(사용자 지정 경로), 버전 {0}"
 "Found on this computer, version {0}" = "이 컴퓨터에서 찾음, 버전 {0}"
-"Update now" = "지금 업데이트"
 "unknown (it did not start)" = "알 수 없음(시작되지 않음)"
 "Downloader" = "다운로더"
 "Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)" = "링크의 오디오를 Documents/LYNX/Downloaded에 다운로드하고 분석(페이지는 다운로더로)"

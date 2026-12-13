@@ -51,6 +51,7 @@
 #include "core/LiveSession.h"
 #include "core/MissingFiles.h"
 #include "core/ProjectSafety.h"
+#include "engine/SafeJson.h" // (rollup 190yj: round 190wx's JSON lint)
 #include "core/RemotePlugins.h"
 #include "core/SessionIds.h"
 #include "core/Sha256.h"
@@ -241,7 +242,7 @@ juce::String canonicalJson (LiveSessionManager& live)
     Song shared;
     live::apply (shared, patch);
     shared.session.me = 0;
-    const auto parsed = juce::JSON::parse (ProjectFile::toJson (shared, false));
+    const auto parsed = lynx::safejson::parse (ProjectFile::toJson (shared, false));
     return juce::JSON::toString (sortedVar (parsed), false) + "\n";
 }
 
@@ -715,7 +716,7 @@ int runRaw (const juce::StringArray& args)
                 using T = livelink::Event::Type;
                 if (e.type == T::text)
                 {
-                    const auto ctl = juce::JSON::parse (u8 (e.text));
+                    const auto ctl = lynx::safejson::parse (u8 (e.text));
                     if (ctl["type"].toString() == "welcome")
                     {
                         myPeer = (int) ctl["peer"];

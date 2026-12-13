@@ -49,7 +49,7 @@
             }
             if (ok)
             {
-                const auto parsed = juce::JSON::parse (lynx::ProjectFile::toJson (loader.getSong(), false));
+                const auto parsed = lynx::safejson::parse (lynx::ProjectFile::toJson (loader.getSong(), false));
                 const auto sorted = sortedVar190wi (parsed);
                 ok = output.replaceWithText (juce::JSON::toString (sorted, false) + "\n");
                 if (! ok)

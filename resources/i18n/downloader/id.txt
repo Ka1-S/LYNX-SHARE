@@ -50,7 +50,6 @@ countries: id
 "LYNX's copy, version {0}" = "Salinan LYNX, versi {0}"
 "Your own copy (custom path), version {0}" = "Salinan Anda sendiri (jalur khusus), versi {0}"
 "Found on this computer, version {0}" = "Ditemukan di komputer ini, versi {0}"
-"Update now" = "Perbarui sekarang"
 "unknown (it did not start)" = "tidak diketahui (tidak berjalan)"
 "Downloader" = "Pengunduh"
 "Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)" = "Unduh audio tautan ke Documents/LYNX/Downloaded lalu analisis (halaman melalui pengunduh)"

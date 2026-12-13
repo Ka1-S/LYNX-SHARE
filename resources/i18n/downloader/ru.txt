@@ -50,7 +50,6 @@ countries: ru by kz
 "LYNX's copy, version {0}" = "Копия LYNX, версия {0}"
 "Your own copy (custom path), version {0}" = "Ваша собственная копия (свой путь), версия {0}"
 "Found on this computer, version {0}" = "Найден на этом компьютере, версия {0}"
-"Update now" = "Обновить сейчас"
 "unknown (it did not start)" = "неизвестна (не запустился)"
 "Downloader" = "Загрузчик"
 "Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)" = "Скачать звук по ссылке в Documents/LYNX/Downloaded и проанализировать его (страница — через загрузчик)"

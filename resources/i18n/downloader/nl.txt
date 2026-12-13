@@ -50,7 +50,6 @@ countries: nl be
 "LYNX's copy, version {0}" = "LYNX-kopie, versie {0}"
 "Your own copy (custom path), version {0}" = "Je eigen kopie (eigen pad), versie {0}"
 "Found on this computer, version {0}" = "Gevonden op deze computer, versie {0}"
-"Update now" = "Nu bijwerken"
 "unknown (it did not start)" = "onbekend (hij is niet gestart)"
 "Downloader" = "Downloader"
 "Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)" = "De audio van de link downloaden naar Documents/LYNX/Downloaded en analyseren (een pagina via de downloader)"
