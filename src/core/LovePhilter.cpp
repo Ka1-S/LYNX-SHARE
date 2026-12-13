@@ -20,7 +20,6 @@
 #include "core/DelphiMath.h"
 #include "core/Inflate.h"
 #include "core/Instruments.h"
-#include "core/FxSleep.h"
 
 #if defined(__clang__)
 #pragma clang fp contract(off)
@@ -2081,8 +2080,6 @@ float valueFromRaw (int k, int raw) noexcept
 
 class PhilterEffect final : public Effect
 {
-    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190yf: core/FxSleep.h (clean only when new)
-
 public:
     explicit PhilterEffect (const EffectSlot& slot) : state (parse (slot.state)), last (slot.params)
     {
@@ -2100,7 +2097,6 @@ public:
 
     void prepare (double sr) noexcept override
     {
-        restGuard.prepare (sr); // round 190yf
         sampleRate = (int) std::lround (sr);
         if (! engine)
             return;
@@ -2113,7 +2109,6 @@ public:
 
     void reset() noexcept override
     {
-        restGuard.reset(); // round 190yf
         if (engine && playing)
             engine->setPlaying (false, 0.0);
         playing = false;
@@ -2124,9 +2119,6 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
-        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm); // round 190yf: asleep in silence, bit for bit
-        if (restPass.skip())
-            return;
         if (! engine || n <= 0)
             return;
         if (offlineRendering() != render)
