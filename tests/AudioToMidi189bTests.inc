@@ -103,7 +103,10 @@ TEST (a2m189b_basic_pitch_note_creation)
     options.minKey = 61;
     CHECK (notesFromPosteriorgram (pg, options).empty());
     CHECK (optionsFor (Mode::melody).melodiaTrick && ! optionsFor (Mode::harmony).melodiaTrick);
-    CHECK (optionsFor (Mode::melody).onsetThreshold == 0.7f && optionsFor (Mode::harmony).frameThreshold == 0.4f);
+    // (round 190wr: harmony at Basic Pitch's own 0.5 / 0.3; LYNX's earlier 0.7 / 0.4 as "Fewer ghost notes")
+    CHECK (optionsFor (Mode::melody).onsetThreshold == 0.7f && optionsFor (Mode::melody).frameThreshold == 0.4f);
+    CHECK (optionsFor (Mode::harmony).onsetThreshold == 0.5f && optionsFor (Mode::harmony).frameThreshold == 0.3f);
+    CHECK (optionsFor (Mode::harmony, true).onsetThreshold == 0.7f && optionsFor (Mode::harmony, true).frameThreshold == 0.4f);
 }
 
 TEST (a2m189b_melody_keeps_one_note_at_a_time)

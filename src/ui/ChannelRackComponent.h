@@ -421,6 +421,7 @@ private:
     bool refuseFrozenEdit (int channel);
     void freezeChannels (std::vector<std::uint64_t> uids);
     void sliceChannel (int channel);
+    void sliceChannelAt (int channel, const SampleData& sample, const std::vector<float>& slices); // (round 190wr: after the detection job)
     bool isEditorOpen (int channel);
     void closeEditor (int channel);
 

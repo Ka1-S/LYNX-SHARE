@@ -1,4 +1,5 @@
 #include <cstring>
+#include <mutex>
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/KeyRegions.h"     // round 190ti (Add key marker)
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
@@ -148,6 +149,7 @@
 #include "core/SliceExtras.h" // round 190st (#339, #340)
 #include "core/StretchGrip.h" // round 190st (#291)
 #include "ui/LoopInfo.h"
+#include "ui/SmartJob.h"     // round 190wr (audit W2 X3): detection jobs off the message thread
 
 #include <map>
 #include <unordered_map>
@@ -13574,6 +13576,28 @@ struct ClipSlices
     bool ok = false;
 };
 
+// Round 190wr (audit W2 X3): the transients of the last sample sliced, found once on a worker (the dialog's count line
+// and its OK read them again for every choice: the detection ran on the message thread each time)
+std::mutex transientLock;
+std::string transientPath;
+std::int64_t transientFrames = -1;
+std::vector<float> transientSlices;
+
+std::vector<float> transientsOf (const SampleData& sample, const std::string& path)
+{
+    {
+        const std::lock_guard<std::mutex> lock (transientLock);
+        if (path == transientPath && (std::int64_t) sample.frames() == transientFrames)
+            return transientSlices;
+    }
+    auto found = detectSlices (sample, 0.5f, rack::drumPadCount);
+    const std::lock_guard<std::mutex> lock (transientLock);
+    transientPath = path;
+    transientFrames = (std::int64_t) sample.frames();
+    transientSlices = found;
+    return found;
+}
+
 ClipSlices clipSlices (AudioEngine& engine, int clipIndex, rack::SlicePer per, bool preserveWarpedTiming)
 {
     ClipSlices out;
@@ -13599,7 +13623,7 @@ ClipSlices clipSlices (AudioEngine& engine, int clipIndex, rack::SlicePer per, b
     switch (per)
     {
         case rack::SlicePer::transient:
-            out.slices = rack::slicesInRegion (detectSlices (*sample, 0.5f, rack::drumPadCount), out.from, out.to);
+            out.slices = rack::slicesInRegion (transientsOf (*sample, channel.samplePath), out.from, out.to);
             break;
         case rack::SlicePer::warpMarker: // (seconds of the file)
         {
@@ -13731,6 +13755,37 @@ stripsilence::Options readSplitSilenceDialog (juce::AlertWindow& box)
     o.preRollMs = juce::jlimit (0.0, 2000.0, box.getTextEditorContents ("pre").trim().getDoubleValue());
     o.postRollMs = juce::jlimit (0.0, 5000.0, box.getTextEditorContents ("post").trim().getDoubleValue());
     return o;
+}
+
+void showSliceToNewTrackDialog (AudioEngine& engine, juce::Component& owner, int clipIndex, std::function<void()> done);
+
+// round 190wr: the clip's transients first, on a worker behind a progress window, then the dialog
+void startSliceToNewTrack (AudioEngine& engine, juce::Component& owner, int clipIndex, std::function<void()> done)
+{
+    const auto& song = engine.getSong();
+    if (clipIndex < 0 || clipIndex >= (int) song.playlist.size())
+        return;
+    const auto& clip = song.playlist[(std::size_t) clipIndex];
+    if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
+        return;
+    const auto path = song.channels[(std::size_t) clip.channel].samplePath;
+    const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (path.c_str()));
+    if (sample == nullptr || sample->frames() == 0)
+        return;
+    const auto uid = clip.uid;
+    ui::runSmartJob (tr ("Slice to New MIDI Track"), tr ("Finding the slices..."), [sample, path] (const ui::SmartJobContext&) { transientsOf (*sample, path); },
+                     [&engine, safe = juce::Component::SafePointer<juce::Component> (&owner), uid, clipIndex, done] {
+                         if (safe == nullptr)
+                             return;
+                         // (the clip again by its id: the index is checked, not trusted)
+                         const auto& playlist = engine.getSong().playlist;
+                         auto index = clipIndex < (int) playlist.size() && playlist[(std::size_t) clipIndex].uid == uid ? clipIndex : -1;
+                         for (int i = 0; index < 0 && uid != 0 && i < (int) playlist.size(); ++i)
+                             if (playlist[(std::size_t) i].uid == uid)
+                                 index = i;
+                         if (index >= 0)
+                             showSliceToNewTrackDialog (engine, *safe, index, done);
+                     });
 }
 
 void showSliceToNewTrackDialog (AudioEngine& engine, juce::Component& owner, int clipIndex, std::function<void()> done)
@@ -14548,7 +14603,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
     });
     // Live's Slice to New MIDI Track (round 190ec): a Drum Rack with a pad per slice and a pattern that replays them
     menu.addItem (tr ("Slice to New MIDI Track..."), sample != nullptr && ! clipops::playsBackwards (channel, clip), false,
-                  [this, index] { showSliceToNewTrackDialog (engine, *this, index, [this] { sortClips(); }); });
+                  [this, index] { startSliceToNewTrack (engine, *this, index, [this] { sortClips(); }); });
     menu.addItem (tr ("Pitch... (semitones, cents, keep length)"), sample != nullptr, false, [this, ch] { showSamplePitchDialog (engine, ch); });
     menu.addItem (tr ("Normalize"), [this, targets] { normalizeClips (targets); });
     {
@@ -14788,6 +14843,96 @@ void PlaylistComponent::showDetectTempo (int index, std::shared_ptr<const Sample
     r.hasTempoInfo = sample->acidBeats > 0.0f;
     r.apply = [fitTo = clipFitter (index, sample)] (double beats) { fitTo ((float) beats, beats > 0.0); };
     ui::showTempoDetectionDialog (std::move (r));
+}
+
+// --- round 190wr: the smart tools by their key-map actions (the command palette, the Tools guide) ------------------------
+int PlaylistComponent::selectedAudioClip() const
+{
+    const auto& song = engine.getSong();
+    for (const auto i : selection)
+        if (i >= 0 && i < (int) song.playlist.size() && song.playlist[(std::size_t) i].kind == ClipKind::audio)
+            return i;
+    return -1;
+}
+
+bool PlaylistComponent::runClipTool (const std::string& id)
+{
+    static const char* const tools[] { "tools.extractStems", "tools.convertToMidi", "tools.sliceToMidiTrack", "tools.detectTempo", "tools.detectChords", "tools.autoWarp" };
+    if (std::none_of (std::begin (tools), std::end (tools), [&id] (const char* t) { return id == t; }))
+        return false;
+    const auto index = selectedAudioClip();
+    const auto& song = engine.getSong();
+    if (index < 0)
+    {
+        ui::postHint ({ tr ("Select an audio clip in the Playlist first"), {}, false, false }, 3000);
+        return true;
+    }
+    const auto& clip = song.playlist[(std::size_t) index];
+    if (clip.channel < 0 || clip.channel >= (int) song.channels.size())
+        return true;
+    const auto& channel = song.channels[(std::size_t) clip.channel];
+    const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
+    const auto sample = engine.getSampleLibrary().load (path);
+    if (sample == nullptr)
+    {
+        ui::postHint ({ tr ("The clip's audio file can't be read"), {}, false, false }, 3000);
+        return true;
+    }
+    juce::Component::SafePointer<PlaylistComponent> self (this);
+    const auto sorted = [self] {
+        if (self != nullptr)
+            self->sortClips();
+    };
+    if (id == "tools.extractStems")
+        extractStemsFromClip (engine, index, sorted);
+    else if (id == "tools.convertToMidi")
+        showConvertOptions (engine, this, gridTicks(), [self, index, sorted] (const a2m::ConvertOptions& options) {
+            if (self != nullptr)
+                convertClipToMidi (self->engine, index, options, sorted);
+        });
+    else if (id == "tools.sliceToMidiTrack")
+    {
+        if (clipops::playsBackwards (channel, clip))
+            ui::postHint ({ tr ("A clip that plays backwards can't be sliced"), {}, false, false }, 3000);
+        else
+            startSliceToNewTrack (engine, *this, index, sorted);
+    }
+    else if (id == "tools.detectTempo")
+        showDetectTempo (index, sample);
+    else if (id == "tools.detectChords")
+    {
+        if (! chordLaneShown() || chordLane == nullptr)
+        {
+            workflowextras::setExtra ("playlist.chordLane", true); // (the lane the chords go to)
+            chordLaneChanged();
+        }
+        if (chordLane != nullptr)
+            chordLane->detectFromAudio (index);
+    }
+    else if (id == "tools.autoWarp")
+    {
+        if (clipops::playsBackwards (channel, clip))
+            ui::postHint ({ tr ("A clip that plays backwards can't be warped"), {}, false, false }, 3000);
+        else
+        {
+            auto found = std::make_shared<autowarp::Result>();
+            const auto file = juce::File (path).getFileNameWithoutExtension().toStdString();
+            ui::runSmartJob (tr ("Auto-warp"), tr ("Finding the beats..."),
+                             [found, sample, file, bpm = song.bpm, beats = song.beatsPerBar] (const ui::SmartJobContext&) {
+                                 *found = clipwarp::autoWarpAnalysis (*sample, bpm, beats, file);
+                             },
+                             [self, found, sample, index] {
+                                 if (self == nullptr)
+                                     return;
+                                 int placed = 0;
+                                 self->engine.editSong ([&] (Song& s) { placed = clipwarp::applyAutoWarp (s, index, *sample, *found); });
+                                 ui::postHint ({ placed > 0 ? tr ("Auto-warp: {0} markers", { juce::String (placed) }) : tr ("Auto-warp found no beat to lock to"), {}, false, false },
+                                               2500);
+                                 self->repaint();
+                             });
+        }
+    }
+    return true;
 }
 
 // --- Split at silence (round 190hp, slice B18; core/StripSilence.h) ------------------------------------------------------
@@ -17744,15 +17889,41 @@ void PlaylistComponent::filesDropped (const juce::StringArray& files, int x, int
                 if (auto data = engine.getSampleLibrary().load (juce::String::fromUTF8 (song.channels[c].samplePath.c_str())))
                     made.push_back ({ (int) c, data });
         // (part of the drop's own undo step: no step of its own, issue #325's one-step rule)
+        // round 190wr (audit W2 X3): the analysis on a worker behind a progress window (about 5 s per song); the result
+        // goes to the channels that still hold the dropped files
         if (! made.empty())
-            engine.editSong (
-                [made] (Song& s) {
-                    for (const auto& [channel, data] : made)
-                        if (channel < (int) s.channels.size())
-                            clipwarp::autoWarpDropped (s, channel, *data, juce::File (juce::String::fromUTF8 (s.channels[(std::size_t) channel].samplePath.c_str()))
-                                                                              .getFileNameWithoutExtension().toStdString());
-                },
-                false);
+        {
+            struct Item
+            {
+                int channel;
+                std::shared_ptr<const SampleData> data;
+                std::string path, name;
+                autowarp::Result result;
+            };
+            auto items = std::make_shared<std::vector<Item>>();
+            for (const auto& [channel, data] : made)
+            {
+                const auto path = song.channels[(std::size_t) channel].samplePath;
+                items->push_back ({ channel, data, path, juce::File (juce::String::fromUTF8 (path.c_str())).getFileNameWithoutExtension().toStdString(), {} });
+            }
+            ui::runSmartJob (tr ("Auto-warp"), tr ("Finding the beats..."),
+                             [items, bpm = song.bpm, beats = song.beatsPerBar] (const ui::SmartJobContext& job) {
+                                 for (auto& item : *items)
+                                     if (! job.cancelled())
+                                         item.result = clipwarp::dropAnalysis (*item.data, bpm, beats, item.name);
+                             },
+                             [safe = juce::Component::SafePointer<PlaylistComponent> (this), items] {
+                                 if (safe == nullptr)
+                                     return;
+                                 safe->engine.editSong (
+                                     [items] (Song& s) {
+                                         for (const auto& item : *items)
+                                             if (item.channel < (int) s.channels.size() && s.channels[(std::size_t) item.channel].samplePath == item.path)
+                                                 clipwarp::applyDropWarp (s, item.channel, *item.data, item.name, item.result);
+                                     },
+                                     false);
+                             });
+        }
     }
 }
 

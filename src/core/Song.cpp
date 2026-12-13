@@ -2394,6 +2394,7 @@ Song makeBounceSong (const Song& song, int track)
 
     for (auto& t : out.mixer)
         t.solo = false;
+    const auto mixHeard = out.soloAudible(); // (what the mix's own render hears: no solo)
 
     auto& insert = out.mixer[(std::size_t) track];
     insert.sends.clear();
@@ -2449,6 +2450,20 @@ Song makeBounceSong (const Song& song, int track)
                         inSet[(std::size_t) k] = 1;
                         stack.push_back (k);
                     }
+        // Round 190wr: an insert whose controller (Peak / Formula / X-Y / X-Y-Z Controller) moves other controls plays as
+        // in the mix too, unheard, so what it moves in the stem moves as it does in the mix (FL renders the split mixer
+        // tracks in one pass; until now the stem silenced it, its controller stopped, and every stem of such a song needed
+        // a render of its own: 46 renders for "Right Night feeling", 50 min)
+        for (int u = 1; u < n; ++u)
+            if (! heard[(std::size_t) u] && ! inSet[(std::size_t) u] && ! song.mixer[(std::size_t) u].muted && mixHeard[(std::size_t) u]
+                && std::any_of (out.mixer[(std::size_t) u].effects.begin(), out.mixer[(std::size_t) u].effects.end(), [] (const EffectSlot& fx) {
+                       return fx.kind == EffectKind::peakController || fx.kind == EffectKind::formulaController || fx.kind == EffectKind::xyController
+                              || fx.kind == EffectKind::xyzController;
+                   }))
+            {
+                inSet[(std::size_t) u] = 1;
+                stack.push_back (u);
+            }
         while (! stack.empty())
         {
             const auto u = stack.back();
@@ -2508,9 +2523,17 @@ Song makeBounceSong (const Song& song, int track)
     master.invertPhase = master.swapChannels = false;
     master.eq = {};
     auto onMaster = [] (const AutomationTarget& t) { return refs::targetsInsert (t) && t.index == 0; };
+    // (round 190wr: in the pieces the mix's render plays — the automation chunks while anything is automated, as the
+    // freeze's stems keep them since round 190ff, and FL's tick cuts: takeTargetAway — so the stem's own render and the
+    // split render's tap of the insert are the same samples when the Master's automation is the song's only one)
+    out.automationChunks = out.automationChunks
+                           || std::any_of (out.automations.begin(), out.automations.end(), [] (const Automation& a) { return a.target.kind != AutomationTargetKind::none; })
+                           || std::any_of (out.patterns.begin(), out.patterns.end(), [] (const Pattern& p) {
+                                  return std::any_of (p.events.begin(), p.events.end(), [] (const PatternEvents& lane) { return lane.target.kind != AutomationTargetKind::none; });
+                              });
     for (auto& a : out.automations)
         if (onMaster (a.target))
-            a.target = {};
+            takeTargetAway (a);
     for (auto& p : out.patterns)
         p.events.erase (std::remove_if (p.events.begin(), p.events.end(), [&] (const PatternEvents& lane) { return onMaster (lane.target); }),
                         p.events.end());

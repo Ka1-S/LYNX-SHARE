@@ -110,9 +110,11 @@ std::vector<Note> notesFromPosteriorgram (const Posteriorgram& pg, const NoteOpt
 // note inside a louder one (an overtone). Notes left shorter than `minSeconds` are dropped.
 std::vector<Note> monophonic (std::vector<Note> notes, double minSeconds);
 
-// The settings each mode uses (chosen on round a2m189b's measured clips: higher onset and frame thresholds than Basic
-// Pitch's defaults; melody keeps notes from 50 ms and the melodia trick, harmony leaves the melodia trick out).
-NoteOptions optionsFor (Mode mode) noexcept;
+// The settings each mode uses. Melody: onset 0.7 / frame 0.4 (round a2m189b's measured clips), notes from 50 ms and the
+// melodia trick. Harmony (round 190wr, coordinator decision after audit W2): Basic Pitch's own 0.5 / 0.3, +0.04-0.05
+// note F1 on BabySlakh, MAESTRO and GuitarSet against LYNX's earlier 0.7 / 0.4, which stay as "Fewer ghost notes"
+// (fewerGhostNotes); no melodia trick.
+NoteOptions optionsFor (Mode mode, bool fewerGhostNotes = false) noexcept;
 
 // Melody or harmony notes of a posteriorgram with the mode's settings; melody also moves each note's start back to where
 // its key's activation reached half its level (at most 5 frames, never into the previous note).
@@ -120,13 +122,15 @@ std::vector<Note> transcribe (const Posteriorgram& pg, Mode mode);
 
 // --- "Convert to MIDI (polyphonic)" with options (round 190lj) ---------------------------------------------------------
 // The dialog's settings. Sensitivities are NeuralNote's / Basic Pitch's two knobs turned round: note sensitivity =
-// 1 - frame threshold, split sensitivity = 1 - onset threshold (Basic Pitch's defaults 0.7 / 0.5; LYNX's harmony
-// settings 0.6 / 0.3, the defaults here).
+// 1 - frame threshold, split sensitivity = 1 - onset threshold (Basic Pitch's defaults 0.7 / 0.5, the defaults here
+// since round 190wr; LYNX's earlier 0.6 / 0.3 = the "Fewer ghost notes" preset).
+inline constexpr float basicPitchNoteSensitivity = 0.7f, basicPitchSplitSensitivity = 0.5f;
+inline constexpr float fewerGhostsNoteSensitivity = 0.6f, fewerGhostsSplitSensitivity = 0.3f;
 struct ConvertOptions
 {
     bool polyphonic = true;          // false: one note at a time (the Melody mode's decoder)
-    float noteSensitivity = 0.6f;    // 0..1
-    float splitSensitivity = 0.3f;   // 0..1
+    float noteSensitivity = basicPitchNoteSensitivity;   // 0..1
+    float splitSensitivity = basicPitchSplitSensitivity; // 0..1
     double minNoteMs = 127.7;        // Basic Pitch's 11 frames
     int minKey = lowestKey, maxKey = lowestKey + keys - 1;
     bool pitchBends = false;         // per-note bends from the contour output (Basic Pitch's get_pitch_bends)

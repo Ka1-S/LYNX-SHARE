@@ -110,7 +110,7 @@ void neutralise (Song& s)
     }
     for (auto& a : s.automations)
         if (targetsTrack (a.target, 0))
-            a.target = {};
+            takeTargetAway (a);
     s.initialValues.erase (std::remove_if (s.initialValues.begin(), s.initialValues.end(),
                                            [] (const Song::InitialValue& v) { return targetsTrack (v.target, 0); }),
                            s.initialValues.end());
@@ -140,7 +140,7 @@ void soloChannelRaw (Song& s, int channel, bool keepLevels = false)
     };
     for (auto& a : s.automations)
         if (own (a.target))
-            a.target = {};
+            takeTargetAway (a);
     for (auto& p : s.patterns)
         p.events.erase (std::remove_if (p.events.begin(), p.events.end(), [&] (const PatternEvents& lane) { return own (lane.target); }), p.events.end());
     s.initialValues.erase (std::remove_if (s.initialValues.begin(), s.initialValues.end(), [&] (const Song::InitialValue& v) { return own (v.target); }),
@@ -170,11 +170,18 @@ bool drivesChannelLevel (const AutomationTarget& t, int channel)
 }
 
 // every driver of `gone` targets loses its target: automation, pattern event lanes, initial values, modulator routes
-void detach (Song& s, const std::function<bool (const AutomationTarget&)>& gone)
+// (renderCopy: the song a render plays, whose automation keeps its FL tick cuts: takeTargetAway; false = the project
+// itself, as Flatten edits it)
+void detach (Song& s, const std::function<bool (const AutomationTarget&)>& gone, bool renderCopy = true)
 {
     for (auto& a : s.automations)
         if (gone (a.target))
-            a.target = {};
+        {
+            if (renderCopy)
+                takeTargetAway (a);
+            else
+                a.target = {};
+        }
     for (auto& p : s.patterns)
         for (auto& lane : p.events)
             if (gone (lane.target))
@@ -416,7 +423,7 @@ Song insertTimelineRender (const Song& song, int track)
         if ((a.target.kind == AutomationTargetKind::mixerVolume || a.target.kind == AutomationTargetKind::mixerPan
              || a.target.kind == AutomationTargetKind::mixerSend)
             && a.target.index == track)
-            a.target = {};
+            takeTargetAway (a);
     return s;
 }
 
@@ -511,7 +518,7 @@ Song project (const Song& song, const std::function<bool (const PluginRef&)>& mi
         auto own = [channel] (const AutomationTarget& t) { return t.kind == AutomationTargetKind::channelParam && t.index == channel; };
         for (auto& a : out.automations)
             if (own (a.target))
-                a.target = {};
+                takeTargetAway (a);
         for (auto& p : out.patterns)
             for (auto& lane : p.events)
                 if (own (lane.target))
@@ -811,7 +818,7 @@ void lighten (Song& s, int channel, int keepInsert)
     };
     for (auto& a : s.automations)
         if (gone (a.target))
-            a.target = {};
+            takeTargetAway (a);
     for (auto& p : s.patterns)
         for (auto& lane : p.events)
             if (gone (lane.target))
@@ -1007,18 +1014,18 @@ bool flatten (Song& song, int channel)
                                                     [channel] (const ChannelLoop& l) { return l.channel == channel; }),
                                     pattern.channelLoops.end());
     }
-    detach (song, [channel] (const AutomationTarget& t) { return t.kind == AutomationTargetKind::channelParam && t.index == channel; });
+    detach (song, [channel] (const AutomationTarget& t) { return t.kind == AutomationTargetKind::channelParam && t.index == channel; }, false);
     auto flat = standInChannel (old, whole->path, baked);
     flat.freeze = {};
     flat.standIns.clear();
     flat.name = old.name + " (Bounce)"; // (the reference names the bounced track and its clips so: Live 12 manual)
     song.channels[(std::size_t) channel] = std::move (flat);
     if (baked)
-        detach (song, [channel] (const AutomationTarget& t) { return drivesChannelLevel (t, channel); });
+        detach (song, [channel] (const AutomationTarget& t) { return drivesChannelLevel (t, channel); }, false);
     if (effectsBaked)
     {
         const auto insert = old.freeze.insert;
-        detach (song, [insert] (const AutomationTarget& t) { return drivesInsertEffects (t, insert); });
+        detach (song, [insert] (const AutomationTarget& t) { return drivesInsertEffects (t, insert); }, false);
         song.mixer[(std::size_t) insert].effects.clear();
         song.mixer[(std::size_t) insert].chainBlend = 1.0f;
         song.mixer[(std::size_t) insert].chainPreset.clear();

@@ -342,11 +342,14 @@ std::vector<Note> monophonic (std::vector<Note> notes, double minSeconds)
     return kept;
 }
 
-NoteOptions optionsFor (Mode mode) noexcept
+NoteOptions optionsFor (Mode mode, bool fewerGhostNotes) noexcept
 {
-    NoteOptions options;
-    options.onsetThreshold = 0.7f;
-    options.frameThreshold = 0.4f;
+    NoteOptions options; // (Basic Pitch's 0.5 / 0.3 for harmony: round 190wr)
+    if (mode == Mode::melody || fewerGhostNotes)
+    {
+        options.onsetThreshold = 0.7f;
+        options.frameThreshold = 0.4f;
+    }
     options.melodiaTrick = mode == Mode::melody;
     options.minNoteSeconds = mode == Mode::melody ? 0.05 : 0.1277;
     return options;

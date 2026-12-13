@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/ClipOps.h"
 #include "core/NoteEdit.h"
 #include "core/Song.h"
 
@@ -41,9 +42,12 @@ struct Options
     Model model = Model::standard;
     bool limitCpu = false;      // FL: "Limit separation to fewer CPU cores"
     bool safeMode = false;      // FL: "Use this for troubleshooting" (LYNX: no graph optimisation, one thread)
-    WhenDone whenDone = WhenDone::muteClip;
+    WhenDone whenDone = WhenDone::muteTrack; // (round 190wr: FL's default when never set, REA 167x F5 "When done" = 1)
     bool groupTracks = true;    // FL: "Group the playlist tracks for the separated stems" (under the source's track)
     bool newInserts = true;     // FL: "Assign each stem to a different mixer track"
+    // Round 190wr (audit W2 GAP-D-stems-04; FL's stem table has a 5th "residual", REA 167x F11, its form offers none):
+    // one more stem, the source minus the stems extracted, so that the stems sum back to the source
+    bool rest = false;
     bool operator== (const Options&) const = default;
 };
 
@@ -84,6 +88,60 @@ inline const ModelFile& modelFile (Model model, int stem = 0) noexcept
         case Model::standard: break;
     }
     return standard;
+}
+
+// Round 190wr: the "rest" stem's index and name (after the model's stems)
+inline constexpr int restStem = maxStems;
+inline const char* stemName (int stem) noexcept { return stem == restStem ? "rest" : allStemNames[(std::size_t) std::clamp (stem, 0, maxStems - 1)]; }
+// FL's track name for a stem (REA 167x F13: the stem's name, first letter upper-cased: "Drums", "Bass", "Instruments",
+// "Vocals"; LYNX's "Guitar", "Piano", "Rest" the same way)
+inline std::string trackName (const std::string& stem)
+{
+    auto out = stem;
+    if (! out.empty() && out[0] >= 'a' && out[0] <= 'z')
+        out[0] = (char) (out[0] - 'a' + 'A');
+    return out;
+}
+
+// Round 190wr (audit W2 GAP-D-stems-05): the disk the stem files take (32-bit float stereo at 44.1 kHz, plus the WAV
+// headers) for a source of `frames` frames at `rate`: checked against the free space before anything runs
+inline std::int64_t stemFileBytes (std::int64_t frames, double rate, int files) noexcept
+{
+    if (frames <= 0 || rate <= 0.0 || files <= 0)
+        return 0;
+    const auto outFrames = (std::int64_t) std::llround ((double) frames * sampleRate / rate);
+    return (std::int64_t) files * (outFrames * 2 * 4 + 4096);
+}
+
+// Round 190wr (FL F6 / F15, audit W2 GAP-D-stems-02): the part of its file a Playlist clip plays, in the file's frames.
+// `part`: the clip plays less than the whole file, so only [from, to) is separated, and each stem's clip plays its
+// whole region-sized file from its start (FL: the new clip has no offsets). A clip whose timing depends on the file's
+// length (stretched to beats, warped), one that plays backwards, loops past the end or whose channel processes the
+// sample first keeps the whole file, as before.
+struct SourceRegion
+{
+    std::int64_t from = 0, to = 0;
+    bool part = false;
+};
+inline SourceRegion clipRegion (const ChannelDef& channel, const Clip& clip, std::int64_t fileFrames, double fileRate, double bpm)
+{
+    SourceRegion whole { 0, std::max<std::int64_t> (0, fileFrames), false };
+    auto settings = channel.sampler;
+    settings.regionStart = 0.0f, settings.regionEnd = 1.0f; // (an audio clip plays the whole region: clipops::clipSpan)
+    if (fileFrames < 2 || fileRate <= 0.0 || clip.length <= 0 || channel.sampler.stretchBeats > 0.0f || ! channel.sampler.warp.empty()
+        || clipops::playsBackwards (channel, clip) || precompute::needed (settings))
+        return whole;
+    const auto perTick = clipops::framesPerTick (channel, clip, (double) fileFrames, fileRate, bpm);
+    if (! (perTick > 0.0))
+        return whole;
+    const auto from = (std::int64_t) std::llround ((double) clip.offset * perTick);
+    auto to = (std::int64_t) std::llround ((double) (clip.offset + clip.length) * perTick);
+    if (from < 0 || from >= fileFrames || to - from < 2 || to > fileFrames + (std::int64_t) std::ceil (perTick))
+        return whole; // (a clip that loops past the file's end)
+    to = std::min (to, fileFrames);
+    if (from == 0 && to >= fileFrames)
+        return whole;
+    return { from, to, true };
 }
 
 // The stems a model can give (4 or 6) and the ones the options ask for, in allStemNames order.
@@ -141,7 +199,8 @@ inline std::string toText (const Options& o)
     for (const auto b : o.stems)
         stems += b ? '1' : '0';
     return "stems=" + stems + " model=" + std::to_string ((int) o.model) + " cpu=" + (o.limitCpu ? "1" : "0") + " safe=" + (o.safeMode ? "1" : "0")
-           + " done=" + std::to_string ((int) o.whenDone) + " group=" + (o.groupTracks ? "1" : "0") + " inserts=" + (o.newInserts ? "1" : "0");
+           + " done=" + std::to_string ((int) o.whenDone) + " group=" + (o.groupTracks ? "1" : "0") + " inserts=" + (o.newInserts ? "1" : "0")
+           + " rest=" + (o.rest ? "1" : "0");
 }
 inline Options optionsFromText (const std::string& text)
 {
@@ -174,6 +233,8 @@ inline Options optionsFromText (const std::string& text)
             o.groupTracks = on;
         else if (key == "inserts")
             o.newInserts = on;
+        else if (key == "rest")
+            o.rest = on;
     }
     return o;
 }
@@ -263,6 +324,7 @@ struct Placement
     bool newInserts = true;               // each stem on an insert of its own (else the source channel's insert)
     bool groupTracks = false;             // the stems' tracks grouped under the source clip's track
     WhenDone whenDone = WhenDone::nothing;
+    bool region = false;                  // round 190wr: the files hold only the clip's region (clipRegion): no offset
 };
 
 // Round 190jr: the stems that were asked for, placed as the options say. False, with the song untouched, when
@@ -283,6 +345,8 @@ inline bool addStemClips (Song& song, int clipIndex, const std::string& sourcePa
         noteedit::insertTrack (song, track);
         if (place.groupTracks && track < (int) song.playlistTracks.size())
             song.playlistTracks[(std::size_t) track].grouped = true;
+        if (track < (int) song.playlistTracks.size()) // (round 190wr: FL names the track after the stem, F13)
+            song.playlistTracks[(std::size_t) track].name = trackName (stems[s].name);
 
         auto channel = sourceChannel;
         channel.name = sourceChannel.name + " - " + stems[s].name;
@@ -295,6 +359,8 @@ inline bool addStemClips (Song& song, int clipIndex, const std::string& sourcePa
         clip.channel = (int) song.channels.size() - 1;
         clip.track = track;
         clip.uid = 0; // (a new clip: uids::normalize gives it its own)
+        if (place.region)
+            clip.offset = 0; // (FL F15: the region-sized file from its start)
         song.playlist.push_back (clip);
     }
     if (place.whenDone == WhenDone::muteClip)

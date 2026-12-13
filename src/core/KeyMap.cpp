@@ -217,6 +217,15 @@ std::vector<Action> makeActions()
         { "help.toolsGuide", TR_NOOP ("Tools guide: every window, tool, instrument and effect, with Show me"), Context::global, {} },
         // round 190vj (LYNX's own): Tools › Analyse sample... (tempo, key, Camelot, length, loudness; Use in project); no key
         { "tools.analyseSample", TR_NOOP ("Analyse sample: the tempo, key and loudness of an audio file, and use them in the project"), Context::global, {} },
+        // round 190wr (audit W2 X5: the audio clip menu's smart tools were found only there): the same on the selected
+        // audio clip, for the command palette and the Tools guide; no keys of their own
+        { "tools.extractStems", TR_NOOP ("Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks"), Context::global, {} },
+        { "tools.convertToMidi", TR_NOOP ("Convert the selected audio clip to MIDI notes"), Context::global, {} },
+        { "tools.sliceToMidiTrack", TR_NOOP ("Slice the selected audio clip to a new MIDI track"), Context::global, {} },
+        { "tools.detectTempo", TR_NOOP ("Detect the tempo of the selected audio clip"), Context::global, {} },
+        { "tools.detectKey", TR_NOOP ("Detect the key of the selected audio clip (Analyse sample)"), Context::global, {} },
+        { "tools.detectChords", TR_NOOP ("Detect the chords of the selected audio clip to the Chord lane"), Context::global, {} },
+        { "tools.autoWarp", TR_NOOP ("Auto-warp the selected audio clip to the project's tempo"), Context::global, {} },
         // round 190on (research190oe P2, owner decision O-2): the command palette — the same box with the menus, the LYNX
         // extras, the Settings pages and the recent projects. O-2's keys are all taken: Ctrl+Shift+P is FL's "Open in
         // project browser" (its Patterns menu; live check 190on), Ctrl+Shift+Space starts FL's playback (live check) and

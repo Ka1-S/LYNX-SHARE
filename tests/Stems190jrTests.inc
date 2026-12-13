@@ -46,7 +46,7 @@ TEST (stems190jr_options_text_and_threads)
     o.limitCpu = o.safeMode = true;
     o.whenDone = WhenDone::nothing;
     o.groupTracks = o.newInserts = false;
-    CHECK (toText (o) == "stems=101010 model=2 cpu=1 safe=1 done=2 group=0 inserts=0");
+    CHECK (toText (o) == "stems=101010 model=2 cpu=1 safe=1 done=2 group=0 inserts=0 rest=0"); // (round 190wr: rest)
     CHECK (optionsFromText (toText (o)) == o);
     CHECK (optionsFromText ("") == Options {} && optionsFromText ("model=9 done=x junk stems=") == Options {});
     // FL's defaults (the form's DFM): every stem ticked, group and new mixer tracks on, Limit CPU and Safe mode off

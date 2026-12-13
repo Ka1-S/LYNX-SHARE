@@ -143,7 +143,8 @@ TEST (stems190gj_plan_says_which_stems_one_render_makes)
     CHECK (! plan (soloed, 1).ok);
     auto masterAuto = s;
     masterAuto.automations[0].target = { lynx::AutomationTargetKind::mixerVolume, 0 };
-    CHECK (! plan (masterAuto, 1).ok); // (the only automation: the stem render's blocks would be cut otherwise)
+    // (round 190wr: the only automation too — the stem render keeps the song's automation chunks and FL tick cuts)
+    CHECK (plan (masterAuto, 1).ok);
     masterAuto.automations.push_back (s.automations[0]);
     CHECK (plan (masterAuto, 1).ok);
     auto routeAuto = s;
@@ -153,7 +154,16 @@ TEST (stems190gj_plan_says_which_stems_one_render_makes)
     lynx::EffectSlot peak;
     peak.kind = lynx::EffectKind::peakController;
     peakCtl.mixer[3].effects.push_back (peak);
-    CHECK (! plan (peakCtl, 1).ok);   // insert 3 is silenced in insert 1's render: its controller would stop
+    // round 190wr: insert 3 plays unheard in insert 1's render (as a side-chain key does), so its controller moves what it
+    // moves as in the mix and the one render makes the stem (it used to need a render of its own)
+    CHECK (plan (peakCtl, 1).ok);
+    const auto ctlStem = lynx::makeBounceSong (peakCtl, 1);
+    CHECK (ctlStem.mixer[3].solo && ! ctlStem.mixer[3].toMaster);
+    auto hardware = s;
+    lynx::EffectSlot hw;
+    hw.kind = lynx::EffectKind::hardwareInsert;
+    hardware.mixer[3].effects.push_back (hw);
+    CHECK (! plan (hardware, 1).ok); // (a hardware insert still: it would play out loud)
     auto sources = s;
     sources.mixer[6].soloSources = false; // FL's plain solo: the bus alone, without what feeds it
     CHECK (! plan (sources, 6).ok);

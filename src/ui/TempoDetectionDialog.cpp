@@ -3,6 +3,7 @@
 #include "core/TempoDetect.h"
 #include "core/TempoDialog.h"
 #include "ui/I18n.h"
+#include "ui/SmartJob.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
 
@@ -17,12 +18,6 @@ class TempoDetectionPanel final : public juce::Component
 public:
     explicit TempoDetectionPanel (TempoDetectionRequest r) : request (std::move (r))
     {
-        const auto* sample = request.sample.get();
-        if (sample != nullptr && sample->frames() > 0 && sample->sampleRate > 0.0)
-        {
-            seconds = (double) sample->frames() / sample->sampleRate;
-            estimate = tempodetect::detect (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr, sample->frames(), sample->sampleRate);
-        }
         text.setReadOnly (true);
         text.setMultiLine (true);
         text.setCaretVisible (false);
@@ -32,6 +27,33 @@ public:
         text.setColour (juce::TextEditor::textColourId, theme::colour::textPrimary);
         text.setFont (juce::Font (theme::font (15.0f)));
         text.setIndents (0, 0);
+        addAndMakeVisible (text);
+        rebuild();
+        // round 190wr (audit W2 X3): the estimate on a worker (seconds for a whole song), the dialog's text and buttons
+        // when it is there; Cancel leaves the dialog without an estimate, as for a sample with no steady tempo
+        const auto sample = request.sample;
+        if (sample != nullptr && sample->frames() > 0 && sample->sampleRate > 0.0)
+        {
+            seconds = (double) sample->frames() / sample->sampleRate;
+            auto found = std::make_shared<tempodetect::Result>();
+            juce::Component::SafePointer<TempoDetectionPanel> safe (this);
+            runSmartJob (tr ("Tempo detection"), tr ("Detecting the tempo..."),
+                         [sample, found] (const SmartJobContext&) {
+                             *found = tempodetect::detect (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr, sample->frames(), sample->sampleRate);
+                         },
+                         [safe, found] {
+                             if (safe != nullptr)
+                             {
+                                 safe->estimate = *found;
+                                 safe->rebuild();
+                             }
+                         });
+        }
+    }
+
+    // the text and the buttons for the estimate as it is now
+    void rebuild()
+    {
         juce::String body = tr ("Please select the tempo range (in BPM) this sample is the most likely to be in, or choose to keep the tempo this sample is currently assigned to.");
         if (! request.hasTempoInfo)
             body << "\n\n"
@@ -41,8 +63,9 @@ public:
         body << "\n\n" << tr ("If you simply wish to synchronize this sample with the project, select the project's tempo.") << "\n\n"
              << tr ("If you believe this sample should not be tempo-synchronized, select no tempo.");
         text.setText (body, false);
-        addAndMakeVisible (text);
 
+        buttons.clear();
+        choices.clear();
         for (const auto& b : tempodlg::buttons (estimate.bpm, request.projectBpm))
         {
             auto* button = buttons.add (new juce::TextButton (label (b)));
@@ -50,7 +73,12 @@ public:
             addAndMakeVisible (button);
             choices.push_back (b);
         }
-        setSize (552, panelHeight + 14 + (int) choices.size() * 37 + 8);
+        const auto height = panelHeight + 14 + (int) choices.size() * 37 + 8;
+        if (auto* w = findParentComponentOfClass<juce::DialogWindow>(); w != nullptr && getHeight() != height)
+            w->setContentComponentSize (552, height);
+        else
+            setSize (552, height);
+        resized();
     }
 
     static juce::String label (const tempodlg::Button& b)
@@ -124,20 +152,30 @@ private:
             case tempodlg::Choice::noTempo: finish (0.0); return;
             case tempodlg::Choice::range:
             {
-                const auto* sample = request.sample.get();
+                const auto sample = request.sample;
                 if (sample == nullptr)
                     return;
                 tempodetect::Options options;
                 options.minBpm = b.low;
                 options.maxBpm = b.high;
-                const auto found = tempodetect::detect (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr, sample->frames(),
-                                                        sample->sampleRate, options);
-                if (found.bpm <= 0.0)
-                {
-                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Detect tempo"), tr ("No steady tempo was found in this sample."));
-                    return;
-                }
-                finish (found.beats);
+                // (round 190wr: on a worker behind a progress window with Cancel)
+                auto found = std::make_shared<tempodetect::Result>();
+                juce::Component::SafePointer<TempoDetectionPanel> safe (this);
+                runSmartJob (tr ("Tempo detection"), tr ("Detecting the tempo..."),
+                             [sample, options, found] (const SmartJobContext&) {
+                                 *found = tempodetect::detect (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr, sample->frames(),
+                                                               sample->sampleRate, options);
+                             },
+                             [safe, found] {
+                                 if (safe == nullptr)
+                                     return;
+                                 if (found->bpm <= 0.0)
+                                 {
+                                     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Detect tempo"), tr ("No steady tempo was found in this sample."));
+                                     return;
+                                 }
+                                 safe->finish (found->beats);
+                             });
                 return;
             }
             case tempodlg::Choice::typeBpm:
