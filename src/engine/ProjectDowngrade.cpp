@@ -2654,6 +2654,44 @@ void surroundFor0134 (juce::var& root, Losses& lost)
 // Granulizer in their render mode, as FL's export does) and EffectSlot::engineRev 6 (LYNX's Pitch shift reports its delay
 // to the delay compensation). 0.1.33 knows neither: a line for each the project has; the channels are written at revision 6
 // and the slots at 3, so the copy plays the same opened again in a newer LYNX.
+// Round 190yd (0.1.35; the rollup's own 0.1.34 step should take this over when it adds one): Newtone's native state
+// layout 6 (the Center law, each note's sibilant balance) — 0.1.34 and older read up to layout 5 and would drop the
+// slot's notes, so the state is written as layout 5 without them, one line — and engine revision 2 (the timbre kept),
+// which they would play as revision 1: written as 1, one line.
+void newtoneLayout6 (juce::var& root, Losses& lost)
+{
+    juce::StringArray where6, timbre;
+    forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
+        if (e.getProperty ("kind").toString() != "newtone")
+            return;
+        juce::MemoryOutputStream decoded;
+        if (! juce::Base64::convertFromBase64 (decoded, e.getProperty ("state").toString()))
+            return;
+        const auto* bytes = static_cast<const std::uint8_t*> (decoded.getData());
+        const std::vector<std::uint8_t> state (bytes, bytes + decoded.getDataSize());
+        const auto version = newtonefx::nativeVersionOf (state);
+        if (version < 4)
+            return;
+        if (auto track = newtonefx::parseNative (state); track && (version >= 6 || track->engine >= 2))
+        {
+            if (version >= 6)
+                addOnce (where6, where);
+            if (track->engine >= 2) // (engine 2's timbre keeping: older releases play revision 1)
+            {
+                track->engine = 1;
+                addOnce (timbre, where);
+            }
+            const auto older = newtonefx::writeNative (*track, std::min (version, 5u));
+            e.setProperty ("state", juce::Base64::toBase64 (older.data(), older.size()));
+        }
+    });
+    if (! where6.isEmpty())
+        lost.push_back ({ TR_NOOP ("Newtone's sibilant balance and the Center law that keeps small detunes are left out (the notes keep their pitches): {0}"),
+                          listOf (where6), true });
+    if (! timbre.isEmpty())
+        lost.push_back ({ TR_NOOP ("Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}"), listOf (timbre), true });
+}
+
 void toRelease0133 (juce::var& root, Losses& lost)
 {
     flattenEffects (root, { "diptych" },
@@ -2697,6 +2735,7 @@ void toRelease0133 (juce::var& root, Losses& lost)
                               {}, true });
     }
     surroundFor0134 (root, lost);
+    newtoneLayout6 (root, lost);
 }
 
 // --- 0.1.33 → 0.1.32 ------------------------------------------------------------------------------------------------------

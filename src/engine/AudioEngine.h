@@ -993,6 +993,11 @@ public:
     // at start ("<type>: <name>"); the default device is open instead. retryHungAudioDevice: one more bounded attempt
     // with the saved setup ("" = it opened; else why not, and the default device is open again). Message thread.
     std::function<void (const juce::String& device)> onAudioDeviceHung;
+    // Round 190yd (ledger B12): an ARA plugin's analysis progress (AraHost::onAnalysisProgress; an empty list when done)
+    std::function<void (const std::vector<AraHost::Progress>&)> onAraProgress;
+    // Round 190yd (B12, shared undo): an ARA plugin's document into the song (AraHost::onDocumentChanged): `undoable` =
+    // one undo step (the user edited in the plugin's window; the project is modified), else only what the song keeps
+    void takeAraArchive (const AraDocumentArchive& archive, bool undoable);
     juce::String retryHungAudioDevice();
     // --selftest "device_lost" (engine/DeviceChangeTest.cpp): the stand-in device in use unplugged while recording,
     // while playing, and while stopped, then plugged in again; and a device chosen while the lost one is away.

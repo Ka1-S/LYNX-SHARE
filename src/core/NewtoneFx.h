@@ -62,6 +62,11 @@ struct Note
     // into it and the glide out of it left out; exact periods, not FL's whole-sample ones). Engine 1's Center and its
     // drift / modulation pivot use it; 0 = not known (an older state: origPitch is used).
     double sungPitch = 0.0;
+    // round 190yd (LYNX extra, as Melodyne's Sibilant Balance, its law measured on Melodyne 5's exports: tools/vocallab):
+    // -1..1, 0 = as sung. Below 0 the note's unvoiced parts (its consonants, sibilants, breaths) are attenuated by
+    // 1 - |v|, above 0 its voiced part by 1 - v; never a boost; the change follows the voicing over ~50 ms. The natural
+    // engine renders it. Saved as layout 6, only when a note uses it.
+    double sibilant = 0.0;
     bool voiced() const noexcept { return validEnd != 0; }
     std::int64_t voicedEnd() const noexcept { return validEnd > origStart ? std::min (validEnd, origEnd) : origEnd; }
 
@@ -88,14 +93,20 @@ struct Track
     // round 190li: the render engine's revision. 0 = the engine as built up to round 190kx (FL's transitions, plain
     // TD-PSOLA; every older project and FL import keeps it, bit for bit); 1 = LYNX's natural engine (round 190li,
     // scored against Melodyne 5: tools/vocallab): a voicing-aware pitch-synchronous resynthesis, smooth note joins,
-    // the drift / modulation split. A new Newtone slot gets `latestEngine`.
+    // the drift / modulation split; 2 (round 190yd) = 1 with the source's spectral envelope kept (projects made with 1
+    // keep 1, bit for bit). A new Newtone slot gets `latestEngine`.
     int engine = 0;
     // rollup 0.1.30 step 8 (owner, 2026-11-18): the notes come from the "Separate close notes" analysis
     // (AnalyseOptions::fineSplit). Only an analysis sets it; saved as layout 5, only when set (else as before, byte for
     // byte). The editor's tick shows it.
     bool fineSplit = false;
+    // round 190yd (LYNX extra): how Center pulls a note's sung detune to its semitone. 0 = in proportion (FL's law: at
+    // 50 % half of every detune is left); 1 = small detunes kept, large ones pulled (Melodyne's Correct Pitch law, fitted
+    // to its exports: the detune left is d / sqrt (1 + (d / L)^2), L = 27.5 c × ((1 - amount) / amount)^0.85). Saved
+    // as layout 6, only when 1.
+    int centreLaw = 0;
 };
-constexpr int latestEngine = 1;
+constexpr int latestEngine = 2; // (round 190yd: 2 = engine 1 + the timbre kept, NewtoneFx.cpp keepTimbre)
 
 // The plugin's saved state (record 0xD5 of a mixer slot), REA_rodada73 §2
 struct State
@@ -183,6 +194,10 @@ void applyTransition (Track& track, double factor, const std::vector<int>& which
 void applyModulation (Track& track, double amount, const std::vector<int>& which = {});
 void applyPitchDrift (Track& track, double amount, const std::vector<int>& which = {});
 void correctPitch (Track& track, double centre, double drift, const std::vector<int>& which = {});
+// Round 190yd: the detune Center leaves (semitones) of a note sung `detune` off its semitone, at `amount` 0..1, by
+// `law` (Track::centreLaw). Sibilant balance (Note::sibilant) of the chosen notes, -1..1.
+double centreResidual (double detune, double amount, int law) noexcept;
+void applySibilant (Track& track, double amount, const std::vector<int>& which = {});
 // The nearest allowed note to `pitch` (MIDI) in a scale: `mask` bit n = pitch class (key + n) % 12 allowed;
 // 0xFFF = chromatic. Ties go down.
 double nearestInScale (double pitch, int key, std::uint16_t mask) noexcept;

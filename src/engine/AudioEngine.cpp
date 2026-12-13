@@ -4812,6 +4812,22 @@ bool AudioEngine::setChannelAra (int channel, const std::string& pluginId, const
     return true;
 }
 
+void AudioEngine::takeAraArchive (const AraDocumentArchive& archive, bool undoable)
+{
+    // (no publish: the rack plays nothing of it; the next sync finds the document holding what the song now says)
+    if (undoable)
+    {
+        nameNextStep (undonames::Action::channelEdit);
+        saveUndoStep();
+        modified = true;
+    }
+    auto it = std::find_if (song.araDocuments.begin(), song.araDocuments.end(), [&archive] (const AraDocumentArchive& a) { return a.pluginId == archive.pluginId; });
+    if (it != song.araDocuments.end())
+        *it = archive;
+    else
+        song.araDocuments.push_back (archive);
+}
+
 void AudioEngine::editSongPatternOrder (const std::function<void (Song&)>& edit)
 {
     saveUndoStep();
@@ -6650,6 +6666,12 @@ void AudioEngine::publishSong()
                     stop();
                 else // (round 190oq: through the tempo map)
                     seek (std::max (0.0, ara::timeMap (song).ticksAt (seconds)));
+            };
+            // round 190yd (B12): shared undo and the analysis progress
+            araHost->onDocumentChanged = [this] (const AraDocumentArchive& a, bool undoable) { takeAraArchive (a, undoable); };
+            araHost->onAnalysisProgress = [this] (const std::vector<AraHost::Progress>& p) {
+                if (onAraProgress)
+                    onAraProgress (p);
             };
         }
         araHost->sync (played, transport.sampleRate.load());
@@ -8586,6 +8608,9 @@ void AudioEngine::capturePluginStatesInto (Song& target, bool requireAll, int on
         for (auto& doc : araHost->archives())
         {
             auto it = std::find_if (target.araDocuments.begin(), target.araDocuments.end(), [&doc] (const AraDocumentArchive& a) { return a.pluginId == doc.pluginId; });
+            // (round 190yd: the live song keeps what the document now holds too, so no undo step is taken for it)
+            if (&target != &song)
+                takeAraArchive (doc, false);
             if (it != target.araDocuments.end())
                 *it = std::move (doc);
             else

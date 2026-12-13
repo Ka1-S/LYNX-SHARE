@@ -229,6 +229,33 @@ std::vector<a2m::Note> analyse (const std::vector<float>& mono, double rate, con
     }
     if (request.mode == a2m::Mode::drums)
         return a2m::drumHits (mono.data(), (std::int64_t) mono.size(), rate);
+    // round 190yd: Melody on a solo voice or instrument reads Newtone's notes (a2m::voiceMelody); other audio the model's
+    if (request.mode == a2m::Mode::melody && (! request.options || ! request.options->polyphonic))
+    {
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        a2m::VoiceOptions voice;
+        if (request.options)
+        {
+            const auto settings = a2m::noteOptionsOf (*request.options);
+            voice.minSeconds = settings.minNoteSeconds;
+            voice.minKey = settings.minKey;
+            voice.maxKey = settings.maxKey;
+            voice.bends = request.options->pitchBends;
+        }
+        if (progress)
+            progress (0.1);
+        if (auto notes = a2m::voiceMelody (mono.data(), (std::int64_t) mono.size(), rate, voice))
+        {
+            if (timing != nullptr)
+            {
+                timing[0] = timing[1] = 0.0;
+                timing[2] = (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0;
+            }
+            return std::move (*notes);
+        }
+        if (cancelled && cancelled())
+            return {};
+    }
     if (model == nullptr)
         return {};
 

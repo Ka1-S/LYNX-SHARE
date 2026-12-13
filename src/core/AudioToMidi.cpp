@@ -9,6 +9,9 @@
 
 #include "core/AudioEdit.h"
 #include "core/NoteEdit.h"
+#include "core/Instruments.h"
+#include "core/NewtoneFx.h"
+#include "core/VocalPitch.h"
 
 namespace lynx::a2m
 {
@@ -414,6 +417,251 @@ std::vector<Note> transcribe (const Posteriorgram& pg, const ConvertOptions& opt
         notes = melodyOf (pg, std::move (notes), settings.minNoteSeconds);
     if (options.pitchBends)
         addPitchBends (pg, notes);
+    return notes;
+}
+
+// --- Melody of a solo voice or instrument (round 190yd) -----------------------------------------------------------------
+namespace
+{
+struct VoiceFrames
+{
+    std::vector<vocal::PitchFrame> frames;
+    int hop = 128;
+    double seconds = 0.0; // per frame
+};
+VoiceFrames voiceFramesOf (const float* mono, std::int64_t n, double rate)
+{
+    VoiceFrames v;
+    v.hop = std::max (1, (int) std::lround (rate * 128.0 / 44100.0));
+    v.seconds = v.hop / rate;
+    v.frames = vocal::analysePitch (mono, (int) std::min<std::int64_t> (n, std::numeric_limits<int>::max()), rate, v.hop, 60.0, 1000.0, 0.15f);
+    return v;
+}
+double levelDb (const vocal::PitchFrame& f) noexcept { return 20.0 * std::log10 ((double) f.level + 1e-6); }
+
+// the power of `x` around sample `centre` (windowed by `window`) at `hz` (Goertzel)
+double powerAt (const float* x, std::int64_t n, std::int64_t centre, const std::vector<float>& window, double hz, double rate)
+{
+    const auto size = (int) window.size();
+    const auto w = 2.0 * std::cos (2.0 * 3.141592653589793 * hz / rate);
+    double s1 = 0.0, s2 = 0.0;
+    for (int i = 0; i < size; ++i)
+    {
+        const auto j = centre - size / 2 + i;
+        const auto v = j >= 0 && j < n ? (double) (x[j] * window[(std::size_t) i]) : 0.0;
+        const auto s0 = v + w * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+    }
+    return s1 * s1 + s2 * s2 - w * s1 * s2;
+}
+
+VoiceGate gateOf (const VoiceFrames& v, const float* x, std::int64_t n, double rate)
+{
+    VoiceGate g;
+    if (v.frames.empty())
+        return g;
+    std::vector<double> db;
+    db.reserve (v.frames.size());
+    for (const auto& f : v.frames)
+        db.push_back (levelDb (f));
+    auto sorted = db;
+    const auto at = (std::size_t) std::floor (0.99 * (double) (sorted.size() - 1));
+    std::nth_element (sorted.begin(), sorted.begin() + (std::ptrdiff_t) at, sorted.end());
+    const auto quiet = sorted[at] - 30.0;
+    std::size_t loud = 0, voiced = 0, clear = 0, tested = 0, sounding = 0;
+    std::vector<float> window ((std::size_t) (rate > 66000.0 ? 4096 : 2048));
+    for (std::size_t i = 0; i < window.size(); ++i)
+        window[i] = (float) (0.5 - 0.5 * std::cos (2.0 * 3.141592653589793 * (double) i / (double) window.size()));
+    for (std::size_t k = 0; k < v.frames.size(); ++k)
+        if (db[k] > quiet)
+        {
+            ++loud;
+            const auto hz = v.frames[k].hz;
+            if (hz > 0.0)
+            {
+                ++voiced;
+                clear += v.frames[k].clarity > 0.9f ? 1 : 0;
+                if (voiced % 8 == 1)
+                {
+                    ++tested;
+                    double first = 0.0, strongest = 0.0;
+                    for (int h = 1; h <= 8 && h * hz < 0.5 * rate; ++h)
+                    {
+                        const auto p = powerAt (x, n, (std::int64_t) k * v.hop, window, h * hz, rate);
+                        first = h == 1 ? p : first;
+                        strongest = std::max (strongest, p);
+                    }
+                    sounding += first >= 0.05 * strongest && strongest > 0.0 ? 1 : 0;
+                }
+            }
+        }
+    g.voiced = loud > 0 ? (double) voiced / (double) loud : 0.0;
+    g.clear = voiced > 0 ? (double) clear / (double) voiced : 0.0;
+    g.sounding = tested > 0 ? (double) sounding / (double) tested : 0.0;
+    return g;
+}
+
+struct VoiceNote
+{
+    double start = 0.0, end = 0.0, pitch = 0.0;
+};
+
+// a short note an octave off the note it joins (no gap) is the tracker's octave slip: folded into that note (and a
+// following note at the same pitch as the one before joins it too)
+std::vector<VoiceNote> foldOctaveSlips (const std::vector<VoiceNote>& in)
+{
+    constexpr double tolerance = 1.0, longest = 0.2, gap = 0.02;
+    auto slip = [] (double a, double b) { return std::abs (std::abs (a - b) - 12.0) < tolerance; };
+    auto ns = in;
+    std::vector<VoiceNote> out;
+    for (std::size_t i = 0; i < ns.size();)
+    {
+        const auto n = ns[i];
+        if (! out.empty())
+        {
+            auto& p = out.back();
+            if (slip (n.pitch, p.pitch) && n.end - n.start < longest && n.start - p.end < gap)
+            {
+                p.end = n.end;
+                if (i + 1 < ns.size() && std::abs (ns[i + 1].pitch - p.pitch) < 0.5 && ns[i + 1].start - n.end < gap)
+                {
+                    p.end = ns[i + 1].end;
+                    i += 2;
+                    continue;
+                }
+                ++i;
+                continue;
+            }
+        }
+        // a slip at the start of a run: folded into the next note
+        if (i + 1 < ns.size() && ! (! out.empty() && n.start - out.back().end < gap))
+        {
+            auto& q = ns[i + 1];
+            if (slip (n.pitch, q.pitch) && n.end - n.start < longest && q.start - n.end < gap)
+            {
+                q.start = n.start;
+                ++i;
+                continue;
+            }
+        }
+        out.push_back (n);
+        ++i;
+    }
+    return out;
+}
+
+// a held note split where its level dips 8 dB or more below both sides within 250 ms; the new note starts where the
+// level is half way back up
+std::vector<VoiceNote> splitAtDips (const std::vector<VoiceNote>& in, const VoiceFrames& v)
+{
+    constexpr double depth = 8.0, edgeSeconds = 0.05, windowSeconds = 0.25;
+    const auto count = (std::int64_t) v.frames.size();
+    std::vector<double> db ((std::size_t) count);
+    for (std::int64_t k = 0; k < count; ++k)
+    {
+        double sum = 0.0;
+        for (auto j = k - 1; j <= k + 1; ++j)
+            sum += j >= 0 && j < count ? levelDb (v.frames[(std::size_t) j]) : 20.0 * std::log10 (1e-6);
+        db[(std::size_t) k] = sum / 3.0;
+    }
+    const auto edge = (std::int64_t) (edgeSeconds / v.seconds), window = (std::int64_t) (windowSeconds / v.seconds);
+    std::vector<VoiceNote> out;
+    for (const auto& n : in)
+    {
+        const auto a = (std::int64_t) (n.start / v.seconds), b = std::min (count - 1, (std::int64_t) (n.end / v.seconds));
+        std::vector<std::int64_t> cuts;
+        for (auto k = a + edge; k < b - edge;)
+        {
+            if (k >= 1 && db[(std::size_t) k] <= db[(std::size_t) (k - 1)] && db[(std::size_t) k] <= db[(std::size_t) (k + 1)])
+            {
+                auto left = -1e9, right = -1e9;
+                for (auto j = std::max (a, k - window); j < k; ++j)
+                    left = std::max (left, db[(std::size_t) j]);
+                for (auto j = k; j < std::min (b, k + window); ++j)
+                    right = std::max (right, db[(std::size_t) j]);
+                if (std::min (left, right) - db[(std::size_t) k] >= depth)
+                {
+                    auto c = k;
+                    while (c < std::min (b, k + window) && db[(std::size_t) c] < db[(std::size_t) k] + 0.5 * (right - db[(std::size_t) k]))
+                        ++c;
+                    if (cuts.empty() || c - cuts.back() > edge)
+                        cuts.push_back (c);
+                    k += edge;
+                    continue;
+                }
+            }
+            ++k;
+        }
+        auto start = n.start;
+        for (const auto c : cuts)
+        {
+            out.push_back ({ start, (double) c * v.seconds, n.pitch });
+            start = (double) c * v.seconds;
+        }
+        out.push_back ({ start, n.end, n.pitch });
+    }
+    return out;
+}
+} // namespace
+
+VoiceGate voiceGateOf (const float* mono, std::int64_t frames, double sampleRate)
+{
+    if (mono == nullptr || frames <= 0 || sampleRate <= 0.0)
+        return {};
+    return gateOf (voiceFramesOf (mono, frames, sampleRate), mono, frames, sampleRate);
+}
+
+std::optional<std::vector<Note>> voiceMelody (const float* mono, std::int64_t frames, double sampleRate, const VoiceOptions& options)
+{
+    if (mono == nullptr || frames <= 0 || sampleRate <= 0.0)
+        return std::nullopt;
+    const auto v = voiceFramesOf (mono, frames, sampleRate);
+    if (! gateOf (v, mono, frames, sampleRate).monophonic())
+        return std::nullopt;
+
+    SampleData sample;
+    sample.sampleRate = sampleRate;
+    sample.left.assign (mono, mono + frames);
+    const auto track = newtonefx::analyseNotes (sample, newtonefx::AnalyseOptions {});
+    std::vector<VoiceNote> found;
+    for (const auto& p : track.pitches)
+        if (p.voiced() && p.voicedEnd() > p.origStart)
+            found.push_back ({ (double) p.origStart / sampleRate, (double) p.voicedEnd() / sampleRate, p.origPitch });
+    found = splitAtDips (foldOctaveSlips (found), v);
+
+    double loudest = -200.0;
+    for (const auto& f : v.frames)
+        loudest = std::max (loudest, levelDb (f));
+    std::vector<Note> notes;
+    for (const auto& f : found)
+    {
+        const auto key = (int) std::lround (f.pitch);
+        if (f.end - f.start < options.minSeconds || key < options.minKey || key > options.maxKey)
+            continue;
+        Note n;
+        n.start = f.start;
+        n.end = f.end;
+        n.key = key;
+        // the note's velocity from its peak level against the take's loudest (40 dB below -> 0.2)
+        const auto a = std::clamp ((std::int64_t) (f.start / v.seconds), (std::int64_t) 0, (std::int64_t) v.frames.size());
+        const auto b = std::clamp ((std::int64_t) (f.end / v.seconds) + 1, a, (std::int64_t) v.frames.size());
+        double peak = -200.0;
+        for (auto k = a; k < b; ++k)
+            peak = std::max (peak, levelDb (v.frames[(std::size_t) k]));
+        n.velocity = (float) std::clamp (1.0 + (peak - loudest) / 50.0, 0.2, 1.0);
+        if (options.bends)
+            for (auto k = a; k < b; ++k)
+            {
+                const auto hz = v.frames[(std::size_t) k].hz;
+                if (hz <= 0.0)
+                    continue;
+                const auto cents = (float) std::round ((vocal::hzToNote (hz) - key) * 100.0);
+                if (n.bends.empty() || std::abs (cents - n.bends.back().cents) >= 5.0f)
+                    n.bends.push_back ({ std::max (0.0, (double) k * v.seconds - n.start), cents });
+            }
+        notes.push_back (std::move (n));
+    }
     return notes;
 }
 
@@ -855,7 +1103,16 @@ int addClipPattern (Song& song, int clipIndex, const std::string& sourcePath, Mo
         const auto fromZero = timing.backwards ? timing.spanFrames - (frame - timing.zeroFrame) : frame - timing.zeroFrame;
         return fromZero / timing.framesPerTick - (double) source.offset;
     };
-    const auto patternIndex = addPattern (song, mode, notes, tickOf, source.length, names, place);
+    return addClipPatternAt (song, clipIndex, mode, notes, tickOf, names, place);
+}
+
+int addClipPatternAt (Song& song, int clipIndex, Mode mode, const std::vector<Note>& notes, const std::function<double (double)>& clipTickOf,
+                      const Names& names, const Placement& place)
+{
+    if (clipIndex < 0 || clipIndex >= (int) song.playlist.size() || song.playlist[(std::size_t) clipIndex].kind != ClipKind::audio)
+        return -1;
+    const auto source = song.playlist[(std::size_t) clipIndex];
+    const auto patternIndex = addPattern (song, mode, notes, clipTickOf, source.length, names, place);
     if (patternIndex < 0)
         return -1;
 

@@ -17,7 +17,12 @@
 #include "engine/AudioEngine.h"
 #include "engine/Exporter.h"
 #include "engine/ProjectFile.h"
+#include "core/AraContent.h"
 #include "core/AraRegions.h"
+#include "core/KeyRegions.h"
+#include "core/ProjectKey.h"
+
+#include <numeric>
 
 #if JUCE_WINDOWS || JUCE_LINUX
 namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // (juce_Messaging_*.cpp)
@@ -89,6 +94,397 @@ std::pair<int, double> bestLag (const std::vector<float>& a, const std::vector<f
 }
 
 juce::String db (double v) { return juce::String (juce::Decibels::gainToDecibels ((float) v, -200.0f), 2) + " dB"; }
+
+// Round 190xk (gap S7): LYNX_ARATEST_BENCH=1 (no editor) / 2 (the plugin's editor on screen): the UI thread's cost of
+// Playlist edits on a song with two ARA channels of eight clips each, as a user's edits arrive (a clip drag at 60 mouse
+// moves a second, keyboard nudges, edits that touch no ARA clip, a clip deleted ahead of them, clips added, a track muted
+// and unmuted). Per step: the edit plus the messages handled in its 16 ms frame (ms); after each scenario the host's
+// calls into the plugin and whether its regions are the song's. Writes <out>/arabench.txt.
+#if JUCE_WINDOWS || JUCE_LINUX
+double nowMs() { return juce::Time::getMillisecondCounterHiRes(); }
+
+// the message loop for `ms`: the time spent in message callbacks
+double pumpFor (double ms)
+{
+    double busy = 0.0;
+    const auto until = nowMs() + ms;
+    while (nowMs() < until)
+    {
+        const auto at = nowMs();
+        bool any = false;
+        for (int k = 0; k < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++k)
+            any = true;
+        if (any)
+            busy += nowMs() - at;
+        juce::Thread::sleep (1);
+    }
+    return busy;
+}
+
+juce::String araBench (const juce::PluginDescription& plugin, const juce::File& audio, double seconds, const juce::File& out, int mode,
+                       const std::function<void (const juce::String&)>& say)
+{
+    juce::StringArray lines, errors;
+    auto put = [&] (const juce::String& line) {
+        lines.add (line);
+        say (line);
+    };
+    Song song;
+    song.bpm = 120.0;
+    song.mixer = Song::defaultMixer();
+    song.mode = PlayMode::song;
+    const AraLink link { plugin.createIdentifierString().toStdString(), plugin.name.toStdString() };
+    for (int k = 0; k < 2; ++k)
+    {
+        ChannelDef ch;
+        ch.name = k == 0 ? "Vocal A" : "Vocal B";
+        ch.instrument = InstrumentKind::audioClip;
+        ch.samplePath = audio.getFullPathName().toStdString();
+        ch.volume = audioClipUnityVolume;
+        ch.uid = 4242 + (std::uint64_t) k;
+        ch.ara = link;
+        song.channels.push_back (ch);
+    }
+    // four pattern clips ahead of the audio clips in the Playlist (a deleted one moves every audio clip's index)
+    for (int k = 0; k < 4; ++k)
+    {
+        Clip p;
+        p.kind = ClipKind::pattern;
+        p.track = 4;
+        p.start = (std::int64_t) k * 4 * ppq;
+        p.length = 4 * ppq;
+        p.uid = 500 + (std::uint64_t) k;
+        song.playlist.push_back (p);
+    }
+    const auto spt = ara::secondsPerTick (song);
+    const auto bars2 = (std::int64_t) 8 * ppq; // (2 bars: 4 s at 120 BPM)
+    const auto sourceTicks = (std::int64_t) std::floor (seconds / spt);
+    for (int k = 0; k < 16; ++k)
+    {
+        Clip c;
+        c.kind = ClipKind::audio;
+        c.channel = k / 8;
+        c.track = k / 8;
+        c.start = (std::int64_t) (k % 8) * (bars2 + 2 * ppq);
+        c.length = std::min<std::int64_t> (bars2, std::max<std::int64_t> (ppq, sourceTicks / 2));
+        c.offset = sourceTicks > c.length ? ((std::int64_t) (k % 8) * 2 * ppq) % (sourceTicks - c.length) : 0;
+        c.uid = 900 + (std::uint64_t) k;
+        song.playlist.push_back (c);
+    }
+
+    AudioEngine live (false);
+    live.getTransport().sampleRate.store (48000.0);
+    live.setSong (song);
+    auto* host = live.getAraHost();
+    if (host == nullptr || host->instanceCount() != 2)
+        return "ERROR bench: " + juce::String (host != nullptr ? host->instanceCount() : 0) + " ARA instances (2 expected)";
+    bool gesture = false;
+    host->gestureActive = [&gesture] { return gesture; };
+    const auto start = nowMs();
+    while (host->analysing() && nowMs() - start < 180000.0)
+        pumpFor (50.0);
+    put ("bench: analysis " + juce::String ((nowMs() - start) / 1000.0, 2) + " s, mode " + juce::String (mode));
+
+    std::unique_ptr<juce::DocumentWindow> window;
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
+    if (mode == 2)
+        if (auto* instance = host->pluginOf (4242))
+            if ((editor.reset (instance->createEditorIfNeeded()), editor != nullptr))
+            {
+                window = std::make_unique<juce::DocumentWindow> ("LYNX 190xk ARA bench - " + plugin.name, juce::Colours::black, juce::DocumentWindow::closeButton);
+                window->setUsingNativeTitleBar (true);
+                window->setContentNonOwned (editor.get(), true);
+                window->setTopLeftPosition (60, 60);
+                window->setVisible (true);
+                host->showChannelsInEditor (4242, { 4242, 4243 });
+                pumpFor (3000.0);
+                put ("bench: editor on screen (" + juce::String (editor->getWidth()) + "x" + juce::String (editor->getHeight()) + ")");
+            }
+
+    // whether the plugin's regions are the song's now
+    auto consistent = [&] {
+        const auto& s = live.getSong();
+        for (int i = 0; i < 2; ++i)
+        {
+            auto want = ara::regionsOf (s, i, seconds);
+            auto have = host->placedRegions (s.channels[(std::size_t) i].uid);
+            if (want.size() != have.size())
+                return false;
+            for (const auto& w : want)
+            {
+                auto it = std::find_if (have.begin(), have.end(), [&w] (const auto& h) { return h.clipUid == w.clipUid; });
+                if (it == have.end() || std::abs (it->playStart - w.playStart) > 1e-9 || std::abs (it->playDuration - w.playDuration) > 1e-9
+                    || std::abs (it->sourceStart - w.sourceStart) > 1e-9 || std::abs (it->sourceDuration - w.sourceDuration) > 1e-9)
+                    return false;
+            }
+        }
+        return true;
+    };
+    auto indexOfUid = [&live] (std::uint64_t uid) {
+        const auto& pl = live.getSong().playlist;
+        for (std::size_t i = 0; i < pl.size(); ++i)
+            if (pl[i].uid == uid)
+                return (int) i;
+        return -1;
+    };
+
+    double totalBusy = 0.0, worst = 0.0;
+    auto scenario = [&] (const juce::String& name, int steps, double frameMs, bool inGesture, const std::function<void (Song&, int)>& edit) {
+        const auto before = host->stats();
+        std::vector<double> frames;
+        gesture = inGesture;
+        for (int k = 0; k < steps; ++k)
+        {
+            const auto t0 = nowMs();
+            live.editSong ([&edit, k] (Song& s) { edit (s, k); });
+            const auto took = nowMs() - t0;
+            frames.push_back (took + pumpFor (std::max (1.0, frameMs - took)));
+        }
+        gesture = false;
+        const auto settle = pumpFor (800.0);
+        const auto after = host->stats();
+        auto sorted = frames;
+        std::sort (sorted.begin(), sorted.end());
+        const auto sum = std::accumulate (frames.begin(), frames.end(), 0.0);
+        const auto p95 = sorted.empty() ? 0.0 : sorted[(std::size_t) std::min<double> ((double) sorted.size() - 1, std::ceil (0.95 * (double) sorted.size()) - 1)];
+        const auto ok = consistent();
+        totalBusy += sum + settle;
+        worst = std::max ({ worst, sorted.empty() ? 0.0 : sorted.back(), settle });
+        put ("bench " + name + ": steps " + juce::String (steps) + ", frame ms mean " + juce::String (sum / std::max<double> (1, steps), 2) + " p95 "
+             + juce::String (p95, 2) + " max " + juce::String (sorted.empty() ? 0.0 : sorted.back(), 2) + ", total " + juce::String (sum, 1)
+             + " ms, after the last step " + juce::String (settle, 1) + " ms; ARA: edit cycles " + juce::String ((int) (after.editCycles - before.editCycles))
+             + ", regions made " + juce::String ((int) (after.regionsMade - before.regionsMade)) + " changed "
+             + juce::String ((int) (after.regionsChanged - before.regionsChanged)) + " removed " + juce::String ((int) (after.regionsRemoved - before.regionsRemoved))
+             + ", re-prepared " + juce::String ((int) (after.reprepared - before.reprepared)) + ", context updates "
+             + juce::String ((int) (after.contextUpdates - before.contextUpdates)) + ", syncs " + juce::String ((int) (after.syncs - before.syncs))
+             + " (unchanged " + juce::String ((int) (after.unchanged - before.unchanged)) + ", held back " + juce::String ((int) (after.heldBack - before.heldBack))
+             + ", applied later " + juce::String ((int) (after.appliedLater - before.appliedLater)) + "), model ms "
+             + juce::String (after.modelMs - before.modelMs, 1) + " longest " + juce::String (after.longestMs, 1) + "; regions = song: " + (ok ? "yes" : "NO"));
+        if (! ok)
+            errors.add (name + ": the plugin's regions are not the song's");
+    };
+
+    const auto dragged = (std::uint64_t) 903;
+    scenario ("drag", 60, 16.0, true, [&] (Song& s, int) {
+        if (const auto i = indexOfUid (dragged); i >= 0)
+            s.playlist[(std::size_t) i].start += ppq / 4;
+    });
+    scenario ("nudge", 30, 33.0, false, [&] (Song& s, int) {
+        if (const auto i = indexOfUid (dragged); i >= 0)
+            s.playlist[(std::size_t) i].start -= ppq / 4;
+    });
+    scenario ("unrelated", 30, 16.0, false, [] (Song& s, int k) { s.mixer[3].volume = 0.5f + 0.01f * (float) (k % 10); });
+    scenario ("delete-ahead", 1, 16.0, false, [] (Song& s, int) {
+        if (! s.playlist.empty() && s.playlist.front().kind == ClipKind::pattern)
+            s.playlist.erase (s.playlist.begin());
+    });
+    scenario ("add", 3, 16.0, false, [&] (Song& s, int k) {
+        Clip c;
+        c.kind = ClipKind::audio;
+        c.channel = 0;
+        c.track = 0;
+        c.start = (std::int64_t) (90 + 4 * k) * ppq;
+        c.length = 2 * ppq;
+        c.uid = 1000 + (std::uint64_t) k;
+        s.playlist.push_back (c);
+    });
+    scenario ("mute-track", 2, 16.0, false, [] (Song& s, int k) {
+        if (s.playlistTracks.size() < 2)
+            s.playlistTracks.resize (2);
+        s.playlistTracks[1].muted = k == 0;
+    });
+
+    put ("bench total: UI busy " + juce::String (totalBusy, 1) + " ms, longest frame " + juce::String (worst, 1) + " ms");
+    if (window != nullptr)
+    {
+        window->clearContentComponent();
+        window.reset();
+        editor.reset();
+    }
+    out.getChildFile ("arabench.txt").replaceWithText (lines.joinIntoString ("\n") + "\n");
+    return errors.isEmpty() ? juce::String ("OK") : "ERROR " + errors.joinIntoString ("; ");
+}
+
+// Round 190yd (ledger B12): LYNX_ARATEST_PROBE=1 — what the plugin does with the host's key and chords, what it gives back
+// (notes, key, tempo, chords), its analysis progress, and the shared undo (its document archive given back into the
+// existing document by an undo / redo, and a "Stop editing" undone) with a project edited in its window. Facts in
+// <out>/araprobe.txt; ERROR only when the host side breaks (no instance, no read back where the plugin offers it).
+juce::String noteLine (const std::vector<ara::ReadNote>& notes, int count = 6)
+{
+    juce::String s;
+    for (int i = 0; i < (int) notes.size() && i < count; ++i)
+        s << " [" << juce::String (notes[(std::size_t) i].start, 3) << "+" << juce::String (notes[(std::size_t) i].length, 3) << " p"
+          << notes[(std::size_t) i].pitch << " v" << juce::String (notes[(std::size_t) i].volume, 2) << "]";
+    return s;
+}
+juce::String keyLine (const std::vector<ara::KeySig>& keys)
+{
+    juce::String s;
+    for (const auto& k : keys)
+    {
+        juce::String iv;
+        for (const auto v : k.intervals)
+            iv << (v != 0 ? "1" : "0");
+        const auto lk = ara::projectKeyOf (k);
+        s << " [" << k.quarters << "q root " << k.root << " " << iv << " '" << juce::String::fromUTF8 (k.name.c_str()) << "' = "
+          << (lk ? juce::String (projectkey::name (*lk)) : juce::String ("?")) << "]";
+    }
+    return s;
+}
+juce::String readLine (const ara::ReadBack& r)
+{
+    return "from " + juce::String (r.from) + ", notes " + (r.notesAvailable ? juce::String ((int) r.notes.size()) : juce::String ("n/a")) + noteLine (r.notes)
+           + "; tempo entries " + juce::String ((int) r.tempos.size()) + " (" + juce::String (ara::bpmOf (r.tempos), 3) + " BPM); keys "
+           + juce::String ((int) r.keys.size()) + keyLine (r.keys) + "; chords " + juce::String ((int) r.chords.size());
+}
+
+bool waitAnalysed (AudioEngine& e, double maxMs)
+{
+    const auto start = nowMs();
+    pumpFor (300.0);
+    while (e.getAraHost() != nullptr && e.getAraHost()->analysing() && nowMs() - start < maxMs)
+        pumpFor (100.0);
+    pumpFor (1500.0); // (the heartbeat takes the baseline archive after the analysis)
+    return e.getAraHost() != nullptr && ! e.getAraHost()->analysing();
+}
+
+juce::String araProbe (const juce::PluginDescription& plugin, const Song& base, const juce::File& project, const juce::File& out,
+                       const std::function<void (const juce::String&)>& say)
+{
+    juce::StringArray lines, errors;
+    auto put = [&] (const juce::String& line) {
+        lines.add (line);
+        say ("probe: " + line);
+    };
+    // 1. key and chords to the plugin, read back, progress
+    {
+        auto song = base;
+        song.channels[0].ara = { plugin.createIdentifierString().toStdString(), plugin.name.toStdString() };
+        projectkey::set (song, projectkey::Key { 9, keyregions::minorScale() }); // A minor
+        const int roots[] = { 9, 5, 0, 7 }; // Am F C G, a bar each
+        for (int k = 0; k < 8; ++k)
+        {
+            SongChord c;
+            c.start = (std::int64_t) k * 4 * ppq;
+            c.length = 4 * ppq;
+            c.root = roots[k % 4];
+            c.quality = k % 4 == 0 ? 1 : 0;
+            c.uid = 1 + (std::uint64_t) k;
+            song.chords().push_back (c);
+        }
+        put ("song: key " + juce::String (projectkey::name (*projectkey::get (song))) + ", " + juce::String ((int) ara::keySignatures (song).size())
+             + " key signature(s), " + juce::String ((int) ara::sheetChords (song).size()) + " sheet chord(s)");
+        AudioEngine live (false);
+        live.getTransport().sampleRate.store (48000.0);
+        std::vector<std::pair<double, float>> progress;
+        const auto t0 = nowMs();
+        live.onAraProgress = [&] (const std::vector<AraHost::Progress>& p) { progress.push_back ({ nowMs() - t0, p.empty() ? 2.0f : p.front().fraction }); };
+        live.setSong (song);
+        auto* host = live.getAraHost();
+        if (host == nullptr || host->instanceCount() != 1)
+            return "ERROR probe: no ARA instance";
+        const auto done = waitAnalysed (live, 180000.0);
+        juce::String p;
+        for (std::size_t i = 0; i < progress.size(); i += std::max<std::size_t> (1, progress.size() / 12))
+            p << " " << juce::String (progress[i].first / 1000.0, 1) << "s:" << juce::String (progress[i].second, 2);
+        if (! progress.empty())
+            p << " last " << juce::String (progress.back().first / 1000.0, 1) << "s:" << juce::String (progress.back().second, 2);
+        put ("progress: analysed " + juce::String (done ? "yes" : "NO") + ", " + juce::String ((int) progress.size()) + " report(s):" + p);
+        const auto cs = host->contentStats();
+        put ("the plugin read: tempo " + juce::String (cs.tempoReads) + "x, bars " + juce::String (cs.barReads) + "x, key " + juce::String (cs.keyReads)
+             + "x, chords " + juce::String (cs.chordReads) + "x; archive steps " + juce::String (cs.steps) + ", refreshes " + juce::String (cs.refreshes));
+        const auto uid = song.channels[0].uid;
+        put ("read back, clip: " + readLine (host->readBack (uid, song.playlist[0].uid)));
+        put ("read back, edited audio: " + readLine (host->readBackChannel (uid, false)));
+        put ("read back, source: " + readLine (host->readBackChannel (uid, true)));
+        put ("has edits (none made): " + juce::String (host->hasEdits (uid) ? "yes" : "no"));
+        // the key changes while the document exists: the plugin is told (harmonies scope) and may read it again
+        live.editSong ([] (Song& s) { projectkey::set (s, projectkey::Key { 2, keyregions::majorScale() }); });
+        pumpFor (1500.0);
+        const auto cs2 = host->contentStats();
+        put ("key changed to D major: key reads " + juce::String (cs.keyReads) + " -> " + juce::String (cs2.keyReads) + "; read back keys:"
+             + keyLine (host->readBack (uid, song.playlist[0].uid).keys));
+        if (! live.getSong().araDocuments.empty())
+            put ("the song keeps the document: " + juce::String ((int) live.getSong().araDocuments[0].archive.size()) + " base64 bytes");
+        else
+            errors.add ("probe: the song got no archive after the analysis");
+    }
+
+    // 2. shared undo with a project edited in the plugin's window
+    if (project.existsAsFile())
+    {
+        juce::String error;
+        auto edited = ProjectFile::load (project, error);
+        int ch = -1;
+        if (edited)
+            for (int i = 0; i < (int) edited->channels.size() && ch < 0; ++i)
+                if (ara::isAraChannel (*edited, i))
+                    ch = i;
+        if (! edited || ch < 0 || edited->araDocuments.empty())
+            errors.add ("probe: " + project.getFileName() + " has no ARA channel with a document");
+        else
+        {
+            const auto uid = edited->channels[(std::size_t) ch].uid;
+            std::vector<ara::ReadNote> unedited;
+            AraDocumentArchive plain;
+            {
+                auto fresh = *edited;
+                fresh.araDocuments.clear();
+                AudioEngine e2 (false);
+                e2.getTransport().sampleRate.store (48000.0);
+                e2.setSong (fresh);
+                waitAnalysed (e2, 180000.0);
+                if (auto* h = e2.getAraHost())
+                    unedited = h->readBackChannel (uid, false).notes;
+                if (! e2.getSong().araDocuments.empty())
+                    plain = e2.getSong().araDocuments[0];
+                put ("unedited document: " + juce::String ((int) unedited.size()) + " notes" + noteLine (unedited) + ", archive "
+                     + juce::String ((int) plain.archive.size()) + " bytes");
+            }
+            AudioEngine e1 (false);
+            e1.getTransport().sampleRate.store (48000.0);
+            e1.setSong (*edited);
+            waitAnalysed (e1, 180000.0);
+            auto* host = e1.getAraHost();
+            if (host == nullptr || plain.archive.empty())
+                errors.add ("probe: undo test could not start");
+            else
+            {
+                const auto notesNow = [&] { pumpFor (800.0); return host->readBackChannel (uid, false).notes; };
+                const auto editedNotes = notesNow();
+                put ("edited document: " + juce::String ((int) editedNotes.size()) + " notes" + noteLine (editedNotes) + "; differs from unedited: "
+                     + (ara::notesDiffer (editedNotes, unedited) ? "yes" : "no") + "; has edits: " + (host->hasEdits (uid) ? "yes" : "no"));
+                // an undo step that holds the unedited document (as an edit made in the plugin's window would be), then undo / redo
+                e1.editSong ([&plain] (Song& s) { s.araDocuments = { plain }; });
+                const auto a = notesNow();
+                e1.undo();
+                const auto b = notesNow();
+                e1.redo();
+                const auto c = notesNow();
+                const auto cs = host->contentStats();
+                const auto same = [] (const std::vector<ara::ReadNote>& x, const std::vector<ara::ReadNote>& y) { return ! ara::notesDiffer (x, y); };
+                put ("shared undo: step to the unedited document -> notes " + juce::String (same (a, unedited) ? "= unedited" : "differ")
+                     + "; undo -> " + (same (b, editedNotes) ? "= edited" : "differ") + "; redo -> " + (same (c, unedited) ? "= unedited" : "differ")
+                     + "; restores " + juce::String (cs.restores) + ", failures " + juce::String (cs.restoreFailures));
+                if (cs.restoreFailures > 0)
+                    errors.add ("probe: the plugin refused an archive given back into its document");
+                e1.undo(); // (back to the edited document)
+                notesNow();
+                // "Stop editing" (the channel back to its sampler), then undone: the edits come back
+                e1.setChannelAra (ch, {}, {});
+                pumpFor (500.0);
+                e1.undo();
+                waitAnalysed (e1, 180000.0);
+                host = e1.getAraHost();
+                const auto back = host != nullptr ? host->readBackChannel (uid, false).notes : std::vector<ara::ReadNote> {};
+                put ("stop editing, then undo: notes " + juce::String (same (back, editedNotes) ? "= edited (the edits came back)" : "differ"));
+            }
+        }
+    }
+    out.getChildFile ("araprobe.txt").replaceWithText (lines.joinIntoString ("\n") + "\n");
+    return errors.isEmpty() ? juce::String ("OK") : "ERROR " + errors.joinIntoString ("; ");
+}
+#endif
 } // namespace
 
 juce::String araSelfTest (const juce::File& pluginFile, const juce::File& audio, const juce::File& out, const juce::File& project,
@@ -121,6 +517,19 @@ juce::String araSelfTest (const juce::File& pluginFile, const juce::File& audio,
     }
     if (plugin.name.isEmpty())
         return "ERROR no ARA plugin in " + pluginFile.getFileName();
+
+#if JUCE_WINDOWS || JUCE_LINUX
+    // round 190xk: the edit-cost bench only (LYNX_ARATEST_BENCH=1, or 2 with the plugin's editor on screen)
+    if (const auto bench = juce::SystemStats::getEnvironmentVariable ("LYNX_ARATEST_BENCH", {}).getIntValue(); bench > 0)
+    {
+        juce::AudioFormatManager benchFormats;
+        benchFormats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> r (benchFormats.createReaderFor (audio));
+        if (r == nullptr || r->sampleRate <= 0.0)
+            return "ERROR can't read " + audio.getFullPathName();
+        return araBench (plugin, audio, (double) r->lengthInSamples / r->sampleRate, out, bench, log);
+    }
+#endif
 
     // 2. the song: the whole file as one clip at bar 2 (so a plugin's lead-in is inside the render)
     juce::AudioFormatManager formats;
@@ -166,6 +575,11 @@ juce::String araSelfTest (const juce::File& pluginFile, const juce::File& audio,
         return readWave (file);
     };
 
+#if JUCE_WINDOWS || JUCE_LINUX
+    // round 190yd (B12): the probe only (LYNX_ARATEST_PROBE=1)
+    if (juce::SystemStats::getEnvironmentVariable ("LYNX_ARATEST_PROBE", {}).getIntValue() > 0)
+        return araProbe (plugin, song, project, out, log);
+#endif
     const auto plain = render (song, "plain");
     auto araSong = song;
     araSong.channels[0].ara = { plugin.createIdentifierString().toStdString(), plugin.name.toStdString() };

@@ -5,13 +5,15 @@
 //  - melody and harmony read Spotify's Basic Pitch model (Apache-2.0; a 230 KB ONNX graph run by ui/AudioToMidi with the
 //    ONNX Runtime LYNX already ships): its note and onset posteriorgrams are stitched here from overlapping 2 s windows
 //    and decoded into notes with Basic Pitch's own note-creation rules (ported from basic_pitch/note_creation.py);
-//  - melody keeps one note at a time, the most salient one;
+//  - melody keeps one note at a time, the most salient one; on a solo voice or instrument it reads the notes Newtone's
+//    editor finds instead (round 190yd, voiceMelody below);
 //  - drums are LYNX's own: onsets in three filtered bands (kick, snare, hi-hat), no model;
 //  - the result becomes one pattern on new channels, placed on a new Playlist track under the source clip (one undo step).
 
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -148,6 +150,34 @@ NoteOptions noteOptionsOf (const ConvertOptions& options) noexcept;
 // contour is there.
 std::vector<Note> transcribe (const Posteriorgram& pg, const ConvertOptions& options);
 
+// --- Melody of a solo voice or instrument (round 190yd, ledger row 629) -------------------------------------------------
+// Convert to MIDI › Melody on monophonic audio (a sung line, a bass, a lead) reads the notes Newtone's editor finds
+// (newtonefx::analyseNotes, FL's segmentation with LYNX's octave guard) instead of Basic Pitch's: note F1 (onset ± 50 ms,
+// same semitone) on the 40 sung takes of vocadito 0.577 -> 0.665 (Basic Pitch python 0.486; round 190yd r629/). On top of
+// the editor's notes: a short note an octave off its neighbour that it joins without a gap is the pitch tracker's octave
+// slip, folded into that neighbour; a held note is split where its level dips 8 dB or more below both sides within
+// 250 ms (a new syllable on the same pitch), the new note starting where the level is half way back up.
+// The audio counts as monophonic when, of its loud frames (within 30 dB of its 99th-percentile level), 40 % or more are
+// voiced, 60 % or more of those are clearly periodic (YIN clarity above 0.9) and in 30 % or more of them (every 8th
+// tested) the found pitch itself sounds (its first harmonic at least 5 % of the strongest of its first eight in power: a
+// chord of steady tones is periodic too, at a pitch below its notes that does not sound). Every vocadito take passes
+// (the lowest 0.64 / 0.76 / 0.54), piano chords (0.19 / 0.22) and synthetic triads and fifths (0 sounding) do not, nor
+// does a mixed song; then the model's melody decoder is used as before (nullopt). `minSeconds` drops shorter notes; keys outside [minKey, maxKey] are left out; `bends` adds each
+// note's pitch curve (YIN, 5-cent steps) as its bends.
+struct VoiceOptions
+{
+    double minSeconds = 0.05;
+    int minKey = 0, maxKey = 127;
+    bool bends = false;
+};
+struct VoiceGate
+{
+    double voiced = 0.0, clear = 0.0, sounding = 0.0; // the three shares above
+    bool monophonic() const noexcept { return voiced >= 0.4 && clear >= 0.6 && sounding >= 0.3; }
+};
+VoiceGate voiceGateOf (const float* mono, std::int64_t frames, double sampleRate);
+std::optional<std::vector<Note>> voiceMelody (const float* mono, std::int64_t frames, double sampleRate, const VoiceOptions& options = {});
+
 // basic_pitch/note_creation.py get_pitch_bends (n_bins_tolerance 25): for each frame of each note the contour bin of
 // most weight within ±25 bins (8 1/3 semitones) of its key, weighted by a Gaussian of std 5 bins around it, as cents
 // off the key (1/3 semitone = 33.3 cents a bin). `bends` keeps the frames where the value changes (the first frame
@@ -224,6 +254,11 @@ int addPattern (Song& song, Mode mode, const std::vector<Note>& notes, const std
 // `sourcePath` or no note falls inside the clip.
 int addClipPattern (Song& song, int clipIndex, const std::string& sourcePath, Mode mode, const std::vector<Note>& notes,
                     std::int64_t analysedFirst, const ClipTiming& timing, const Names& names, const Placement& place = {});
+
+// Round 190yd (ARA read back, core/AraContent.h): the same with the notes' clip ticks given by `clipTickOf` (seconds as
+// the caller counts them → ticks from the clip's start; outside [0, clip length) cut or left out).
+int addClipPatternAt (Song& song, int clipIndex, Mode mode, const std::vector<Note>& notes, const std::function<double (double)>& clipTickOf,
+                      const Names& names, const Placement& place = {});
 
 // A channel the options dialog offers to play the notes: an instrument (no audio clip channel, no automation clip).
 bool canPlayNotes (const ChannelDef& channel) noexcept;

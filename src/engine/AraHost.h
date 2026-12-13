@@ -21,6 +21,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "core/AraContent.h"
 #include "core/AraLink.h"
 
 namespace lynx
@@ -47,12 +48,17 @@ public:
     static bool isAraInstrument (const Instrument* instrument) noexcept;
 
     // Brings the documents in line with `song` (its ARA channels, their clips, the tempo): creates what is new, updates
-    // what moved, removes what went. The first time a document is made for a plugin, the song's archive of it
+    // what moved, removes what went. Round 190xk (gap S7): only what changed is sent (a song edit that moves no ARA clip
+    // costs no plugin call), and region moves during a mouse gesture are held and sent together (at most four times a
+    // second, all at the drop; flush sends them at once). The first time a document is made for a plugin, the song's archive of it
     // (Song::araDocuments) is given back to the plugin. Message thread, before the rack is built from `song`.
     void sync (const Song& song, double sampleRate);
     // A new project: every document and instance goes (the instruments still playing keep theirs until the rack drops
     // them). Message thread.
     void reset();
+    // Round 190xk (gap S7): region moves held back during a gesture (a clip drag) go to the plugins now (a save, an
+    // export and the plugin's editor call it themselves). Message thread.
+    void flush();
 
     // The instrument of an ARA channel (the rack's factory; after sync). nullptr: the plugin is missing or failed (the
     // rack then plays the channel's clips as usual).
@@ -79,6 +85,59 @@ public:
     std::function<void (int request, double seconds)> onPlaybackRequest;
     // The last problem (a plugin that failed to load or has no ARA), for the UI; empty = none
     juce::String lastError() const { return error; }
+
+    // Round 190xk (gap S7): what the host asked of the plugins so far (tests, --aratest's bench): ARA edit cycles,
+    // playback regions made / changed / taken away, instances prepared again around a region set change, musical context
+    // updates; syncs, syncs that found nothing to change, changes held back during a gesture and applied later; the time
+    // spent in the plugins' model calls (ms)
+    struct Stats
+    {
+        std::uint64_t syncs = 0, unchanged = 0, editCycles = 0, regionsMade = 0, regionsChanged = 0, regionsRemoved = 0,
+                      reprepared = 0, contextUpdates = 0, heldBack = 0, appliedLater = 0;
+        double modelMs = 0.0, longestMs = 0.0;
+    };
+    Stats stats() const;
+    // A channel's playback regions as the plugin has them now (tests, the bench), by clip uid
+    struct PlacedRegion
+    {
+        std::uint64_t clipUid = 0;
+        double playStart = 0.0, playDuration = 0.0, sourceStart = 0.0, sourceDuration = 0.0;
+    };
+    std::vector<PlacedRegion> placedRegions (std::uint64_t channelUid) const;
+    // Whether the user is in the middle of a mouse gesture (a clip drag): region moves are then batched. Empty = a mouse
+    // button is down (tests and the bench set their own)
+    std::function<bool()> gestureActive;
+
+    // ---- round 190yd (ledger B12, core/AraContent.h) -----------------------------------------------------------------
+    // Read back: the notes, key, tempo and chords the plugin has for the audio of clip `clipUid` of the channel (its
+    // edits included); notes in timeline seconds. Empty when the plugin offers none. Message thread.
+    ara::ReadBack readBack (std::uint64_t channelUid, std::uint64_t clipUid);
+    // The same for the channel's whole audio (the audio modification; notes in source seconds), and for the unedited
+    // source (the plugin's analysis)
+    ara::ReadBack readBackChannel (std::uint64_t channelUid, bool unedited = false);
+    // Whether the channel's audio holds edits made in the plugin (this session's, or a saved document whose notes differ
+    // from the source's): "Stop editing" asks first then. Message thread.
+    bool hasEdits (std::uint64_t channelUid);
+    // Shared undo: the plugin's document changed. `undoable` = the user edited in its window (one undo step); false =
+    // the archive the song keeps follows the plugin (after its analysis, or after the host's own edits). The engine
+    // puts the archive into the song. Message thread (the heartbeat).
+    std::function<void (const AraDocumentArchive& archive, bool undoable)> onDocumentChanged;
+    // Analysis progress (the heartbeat, while a plugin analyses audio, and once with an empty list when it is done)
+    struct Progress
+    {
+        std::uint64_t channelUid = 0;
+        juce::String plugin, channel;
+        float fraction = -1.0f; // 0..1; -1 = the plugin gives no number
+    };
+    std::vector<Progress> analysisProgress() const;
+    std::function<void (const std::vector<Progress>&)> onAnalysisProgress;
+    // What the plugin read of the song's key / chords (content readers it asked for), and archives given back into an
+    // existing document (an undo / redo): tests and --aratest's probe
+    struct ContentStats
+    {
+        int keyReads = 0, chordReads = 0, tempoReads = 0, barReads = 0, restores = 0, restoreFailures = 0, steps = 0, refreshes = 0;
+    };
+    ContentStats contentStats() const;
 
 private:
     struct Impl;
