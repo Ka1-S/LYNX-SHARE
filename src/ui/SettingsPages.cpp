@@ -3109,12 +3109,20 @@ public:
     ExtrasPage (AudioEngine& e, SettingsHooks h, bool keep) : engine (e), hooks (std::move (h)), persistent (keep)
     {
         // (round 190qx, OPTIONS.md: since 190qk most visual extras stay off for their CPU, so the intro says "some")
-        styleNote (intro, tr ("LYNX's own improvements, grouped by area. The ones that change what a key, a click or a drag does are off, so "
-                              "LYNX SHARE works like FL Studio until you switch one on; some that only change what you see are on. Each switch "
-                              "is the same setting as in the place its line names, and the picture beside a visual one shows what it adds.")
-                              // round 190ro (EXTRAS-2.md § 7): the two on by default that change the sound, named
-                              + " " + tr ("Two that are on by default change the sound: stretched pattern clips loop their pattern, and in the Simple "
-                                          "layout a dropped loop takes the tempo and key found in its audio."));
+        // round 190yl (audit K-lynxExtras d81b3a / 427811): the intro said every gesture extra was off and named two sound
+        // changes; the gesture ones on by default now say so on their lines, and the sound ones are named from
+        // extras::soundOn (tests/Extras190ylTests.inc keeps the list true)
+        juce::StringArray soundTitles;
+        for (const auto id : extras::soundOn)
+            for (const auto& item : extras::items)
+                if (item.id == id)
+                    soundTitles.add (withoutLynxMark (tr (std::string (item.title).c_str())));
+        styleNote (intro, tr ("LYNX's own improvements, grouped by area. Most that change what a key, a click or a drag does are off, so "
+                              "LYNX SHARE works like FL Studio until you switch one on; the few on by default say so on their line. Some "
+                              "that only change what you see are on. Each switch is the same setting as in the place its line names, and "
+                              "the picture beside a visual one shows what it adds.")
+                              + " " + tr ("{0} that are on by default change the sound or its timing:", { juce::String (soundTitles.size()) }) + " "
+                              + soundTitles.joinIntoString ("; ") + ".");
         intro.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addFixed (intro);
         // round 190qk (owner's policy 11-23): every extra off at once, or each back at its default (core/ExtrasDefaults.h)
@@ -3159,7 +3167,9 @@ public:
             // (round 190qx: the hint bar and the tooltip say it too, and whether it is FL's behaviour or LYNX's)
             // (round 190ro, EXTRAS-2.md § 7: every extra that is on by default says so on its line; three notes say it already)
             auto note = tr (std::string (item.note).c_str());
-            if (extras::defaultOn (item.id) && ! juce::String (std::string (item.note)).containsIgnoreCase ("on by default"))
+            if (extras::defaultOn (item.id) && extras::gestureDefault (item.id)) // (round 190yl, d81b3a)
+                note << " " << tr ("On by default, and it changes what a key, a click or a drag does: FL-exact turns it off.");
+            else if (extras::defaultOn (item.id) && ! juce::String (std::string (item.note)).containsIgnoreCase ("on by default"))
                 note << " " << tr ("On by default.");
             row.toggle.setTooltip (note);
             styleNote (row.note, note);

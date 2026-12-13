@@ -64,6 +64,9 @@ bool anyTrack (const Song& song);
 // Playlist menu › "Drop strip under the tracks, always" in the Simple layout (ui-options.txt simpleDropStrip; off: the
 // strip shows only while the project is empty).
 inline bool dropStripAlways = false;
+// Round 190yl (audit C-simpleDock 18b4fd): the dock's Tracker tab on an instrument track (Settings › LYNX extras; off by
+// default since 0.1.35: six tabs were too many for the beginner's layout; the Pattern layout's Tracker window stays)
+inline bool trackerTab = false;
 
 struct Request
 {

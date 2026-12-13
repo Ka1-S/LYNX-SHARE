@@ -10,6 +10,7 @@
 #include "ui/PluginThumbs.h"
 #include "ui/QuickPick.h"
 #include "ui/Theme.h"
+#include "ui/Motion.h" // (round 190yl: the fade token)
 #include "ui/ValueControl.h"
 
 #if JUCE_WINDOWS
@@ -1174,7 +1175,7 @@ private:
     juce::Component::SafePointer<juce::Component> dragContainerOwner;
     float wheelAccum = 0.0f;
     double buildMs = 0.0, openedAt = 0.0, lastRenderingSeen = 0.0;
-    static constexpr double fadeMs = 140.0;
+    static constexpr double fadeMs = ui::motion::fastMs; // (round 190yl, audit K-animation 7aa8a2: the motion token; was 140)
 };
 } // namespace
 

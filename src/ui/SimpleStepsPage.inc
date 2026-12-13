@@ -8,9 +8,82 @@
 
 class SimpleDock::StepsPage final : public juce::Component,
                                     public juce::SettableTooltipClient,
-                                    public demo::CellSource
+                                    public demo::CellSource,
+                                    public juce::FileDragAndDropTarget,
+                                    public juce::DragAndDropTarget
 {
 public:
+    // Round 190yl (audit C-simpleDrumMachine cc092d / K-layoutSimple ed4a73): samples dropped on the grid (from the system
+    // or the Browser) become kit sounds of this Drums track, one row each: the Simple layout's way to fill an empty kit
+    // (the empty grid says so; the Channel rack it named is hidden in Simple)
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        return simplesteps::kitRows (engine.getSong(), track).size() < 64 && track >= 0
+               && std::any_of (files.begin(), files.end(), [] (const juce::String& f) { return SampleLibrary::isSampleFile (juce::File (f)); });
+    }
+    void fileDragEnter (const juce::StringArray&, int, int) override { setDropping (true); }
+    void fileDragExit (const juce::StringArray&) override { setDropping (false); }
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        setDropping (false);
+        std::vector<juce::File> samples;
+        for (const auto& f : files)
+            if (SampleLibrary::isSampleFile (juce::File (f)))
+                samples.emplace_back (f);
+        addSounds (samples);
+    }
+    bool isInterestedInDragSource (const SourceDetails& d) override
+    {
+        return track >= 0 && BrowserComponent::isBrowserDrag (d) && SampleLibrary::isSampleFile (BrowserComponent::draggedFile (d));
+    }
+    void itemDragEnter (const SourceDetails&) override { setDropping (true); }
+    void itemDragExit (const SourceDetails&) override { setDropping (false); }
+    void itemDropped (const SourceDetails& d) override
+    {
+        setDropping (false);
+        addSounds ({ BrowserComponent::draggedFile (d) });
+    }
+    // the files as new sounds of the kit (one undo step); the number of sounds added
+    int addSounds (const std::vector<juce::File>& files)
+    {
+        if (track < 0 || files.empty() || ! simplesteps::isDrumsTrack (engine.getSong(), track))
+            return 0;
+        int added = 0;
+        engine.editSong (undonames::Action::channelAdd, [this, &files, &added] (Song& s) {
+            const auto insert = simpletracks::insertOf (s, track);
+            if (insert <= 0)
+                return;
+            int group = -1;
+            std::uint32_t colour = 0;
+            for (const auto ch : simplesteps::kitRows (s, track)) // (the kit's own filter group and colour)
+                group = s.channels[(std::size_t) ch].group, colour = s.channels[(std::size_t) ch].colour;
+            for (const auto& file : files)
+            {
+                ChannelDef c;
+                c.name = file.getFileNameWithoutExtension().toStdString();
+                c.instrument = InstrumentKind::sampler;
+                c.samplePath = file.getFullPathName().toStdString();
+                c.mixerTrack = insert;
+                c.group = group;
+                if (colour != 0)
+                    c.colour = colour;
+                s.channels.push_back (std::move (c));
+                ++added;
+            }
+        });
+        update();
+        return added;
+    }
+    void setDropping (bool on)
+    {
+        if (dropping != on)
+        {
+            dropping = on;
+            repaint();
+        }
+    }
+    bool dropping = false;
+
     explicit StepsPage (AudioEngine& e) : engine (e)
     {
         setComponentID ("simple.dock.drumMachine"); // (round 190np: --demo finds it, and its cells, by this ID)
@@ -334,7 +407,16 @@ public:
         {
             g.setColour (colour::textSecondary);
             g.setFont (font (type::small));
-            g.drawFittedText (tr ("This drum track has no sounds. Add sounds to its group in the Channel Rack."), gridArea, juce::Justification::centred, 2);
+            // round 190yl (cc092d / ed4a73): the Simple layout's own way, not the Channel rack it hides
+            g.drawFittedText (tr ("This drum track has no sounds. Drag samples here from the Browser or your files: each becomes a row."), gridArea,
+                              juce::Justification::centred, 2);
+        }
+        if (dropping) // (round 190yl: where the drop lands)
+        {
+            g.setColour (colour::accent.withAlpha (0.10f));
+            g.fillRect (gridArea);
+            g.setColour (colour::accent);
+            g.drawRect (gridArea, 2);
         }
     }
 

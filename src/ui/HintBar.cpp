@@ -252,8 +252,19 @@ void postHint (const Hint& hint, int holdMs)
 
 void postNotice (const Hint& hint, int holdMs)
 {
+    // round 190yl (audit K-a11yScreenReader b1ace9): a notice (a refusal, an error, a warning) is also read out by a
+    // screen reader; the same text twice in a row is said once
+    static juce::String lastSaid;
+    static double lastSaidAt = 0.0;
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    if (const auto said = plainHint (hint.text).trim(); said.isNotEmpty() && (said != lastSaid || now - lastSaidAt > 3000.0))
+    {
+        juce::AccessibilityHandler::postAnnouncement (said, juce::AccessibilityHandler::AnnouncementPriority::high);
+        lastSaid = said;
+        lastSaidAt = now;
+    }
     notice().hint = hint;
-    notice().until = juce::Time::getMillisecondCounterHiRes() + holdMs;
+    notice().until = now + holdMs;
 }
 
 void clearPostedHint()
@@ -565,6 +576,25 @@ void setQuickTip (juce::Component& c, const juce::String& name, const juce::Stri
 {
     // (issue #393: a key written with Windows names as the platform writes it: "Alt+V" is ⌥V on a Mac)
     c.getProperties().set (quickTipProperty, shortcut.trim().isEmpty() ? name : name + "\t" + keytext::chordText (shortcut.trim()));
+    titleFromHint (c, name);
+}
+
+void titleFromHint (juce::Component& c, const juce::String& text)
+{
+    // (sliders keep theirs: ui::installSliderContract names the value controls, and checks find knobs by a title)
+    if (c.getTitle().isNotEmpty() || dynamic_cast<juce::Label*> (&c) != nullptr || dynamic_cast<juce::TextEditor*> (&c) != nullptr
+        || dynamic_cast<juce::Slider*> (&c) != nullptr)
+        return;
+    if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->getButtonText().isNotEmpty())
+        return;
+    auto title = plainHint (text).upToFirstOccurrenceOf ("\n", false, false).trim();
+    for (const auto* stop : { ": ", ". ", " (", "; " }) // (the name, not the explanation after it)
+        if (const auto at = title.indexOf (stop); at > 2)
+            title = title.substring (0, at);
+    if (title.length() > 80)
+        title = title.substring (0, 80).trimEnd() + "…";
+    if (title.isNotEmpty())
+        c.setTitle (title);
 }
 
 juce::String quickTipOf (const juce::Component& c)

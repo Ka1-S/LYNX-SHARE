@@ -40,7 +40,7 @@ void MainComponent::setUpLookParts()
     for (auto* c : std::initializer_list<juce::Component*> { &signatureBox, &quantBox, &saveStatus, &moreButton, &browserToggleButton,
                                                              &backToArrangementButton, &captureButton, &automationArmButton, &reEnableAutomationButton, &sessionRecordButton, &drawModeButton,
                                                              &keyMapButton, &midiMapButton, &sessionViewButton, &arrangementViewButton, &cycleButton, &metronomeMenuButton,
-                                                             &liveLoopButton, &punchOutButton, &nudgeDownButton, &nudgeUpButton })
+                                                             &liveLoopButton, &punchOutButton, &nudgeDownButton, &nudgeUpButton, &liveLoopStartField, &liveLoopLengthField })
     {
         addChildComponent (c);
         c->setMouseClickGrabsKeyboardFocus (false);
@@ -375,7 +375,7 @@ std::vector<juce::Component*> MainComponent::lookOnlyParts()
 {
     std::vector<juce::Component*> parts { &signatureBox, &quantBox, &saveStatus, &moreButton, &browserToggleButton, &backToArrangementButton, &captureButton, &automationArmButton, &reEnableAutomationButton,
                                           &sessionRecordButton, &drawModeButton, &keyMapButton, &midiMapButton, &sessionViewButton, &arrangementViewButton, &cycleButton, &metronomeMenuButton,
-                                          &liveLoopButton, &punchOutButton, &nudgeDownButton, &nudgeUpButton };
+                                          &liveLoopButton, &punchOutButton, &nudgeDownButton, &nudgeUpButton, &liveLoopStartField, &liveLoopLengthField };
     if (simpleWorkflow != nullptr)
         if (auto* finish = simpleWorkflow->finishComponent(); finish != nullptr && finish->getParentComponent() == this)
             parts.push_back (finish);
@@ -858,6 +858,8 @@ void MainComponent::layoutLiveControlBar (juce::Rectangle<int> bar, int menuWidt
             case I::punch: return &punchButton;
             case I::loopSwitch: return &liveLoopButton;
             case I::punchOut: return &punchOutButton;
+            case I::loopStart: return &liveLoopStartField;   // (round 190yl)
+            case I::loopLength: return &liveLoopLengthField;
             case I::draw: return &drawModeButton;
             case I::computerKeys: return &typingPianoButton;
             case I::keyMap: return &keyMapButton;
@@ -907,7 +909,7 @@ void MainComponent::layoutLiveControlBar (juce::Rectangle<int> bar, int menuWidt
     const auto rightW = runWidth (I::draw, I::arrangementView);
     placeRun (I::draw, I::arrangementView, rightEnd - rightW);
     const auto centreW = runWidth (I::backToArrangement, I::sessionRecord);
-    const auto punchW = runWidth (I::punch, I::punchOut); // (round 190lx: Punch-In, Loop, Punch-Out)
+    const auto punchW = runWidth (I::loopStart, I::loopLength); // (round 190lx: Punch-In, Loop, Punch-Out; 190yl: the loop boxes)
     const auto tail = punchW > 0 ? lb::sectionGap + punchW : 0;
     // the transport where Live's is: Live centres its transport group together with the loop / punch group after it
     // (CL-2: 716..1011 and 1033..1267 at 1920 px); LYNX has only punch there, so the group keeps Live's loop width
@@ -916,7 +918,7 @@ void MainComponent::layoutLiveControlBar (juce::Rectangle<int> bar, int menuWidt
     centreX = juce::jmax (centreX, leftEnd + lb::sectionGap);
     const auto centreEnd = placeRun (I::backToArrangement, I::sessionRecord, centreX);
     if (punchW > 0)
-        placeRun (I::punch, I::punchOut, centreEnd + lb::sectionGap);
+        placeRun (I::loopStart, I::loopLength, centreEnd + lb::sectionGap);
 }
 
 // --- paint --------------------------------------------------------------------------------------------------------------
@@ -1016,6 +1018,8 @@ void MainComponent::updateLookFields()
         backToArrangementButton.setToggleState (taken, juce::dontSendNotification);
     if (const auto on = engine.getSong().loopPlays(); liveLoopButton.getToggleState() != on) // round 190lx (DL-61)
         liveLoopButton.setToggleState (on, juce::dontSendNotification);
+    liveLoopStartField.update(); // (round 190yl: Live's Loop Start / Loop Length boxes)
+    liveLoopLengthField.update();
     if (const auto on = engine.isSessionRecording(); sessionRecordButton.getToggleState() != on)
         sessionRecordButton.setToggleState (on, juce::dontSendNotification);
     if (const auto on = engine.getRecordOptions().recordAutomation; automationArmButton.getToggleState() != on) // (round 190oa, DL-58)

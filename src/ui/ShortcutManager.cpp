@@ -718,7 +718,9 @@ void showShortcutManager (std::function<void()> onChanged, bool flFileKeys, cons
 {
     auto panel = std::make_unique<ShortcutPanel> (true, std::move (onChanged), flFileKeys);
     auto* raw = panel.get();
-    openToolWindow (std::move (panel), tr ("Manage shortcuts"), "shortcuts");
+    // round 190yl (audit C-shortcuts bb44c0): resizable, no narrower than its search row needs
+    if (auto* w = openToolWindow (std::move (panel), tr ("Manage shortcuts"), "shortcuts", true))
+        w->setResizeLimits (820, 480, 8192, 8192);
     if (! changeAction.empty())
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::Component> (raw), changeAction] {
             if (auto* p = dynamic_cast<ShortcutPanel*> (safe.getComponent()))

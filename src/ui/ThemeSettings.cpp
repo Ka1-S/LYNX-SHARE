@@ -974,12 +974,17 @@ private:
             // round 190qh: the meters' own thresholds, under the dots (the Meters dot sets their green)
             auto r = row (24);
             meterZones.setBounds (r.removeFromLeft (juce::jmin (220, r.getWidth() / 3)));
-            const auto label = juce::jmin (90, r.getWidth() / 6);
+            // round 190yl (audit K-theme 8eca4f): the labels as wide as their text ("Yellow from" was cut at 90 px)
+            const auto textWidth = [] (const juce::Label& l) {
+                return juce::GlyphArrangement::getStringWidthInt (l.getFont(), l.getText()) + l.getBorderSize().getLeftAndRight() + 4;
+            };
+            const auto label = juce::jmin (juce::jmax (textWidth (meterYellowLabel), textWidth (meterRedLabel)), r.getWidth() / 4);
+            const auto box = juce::jlimit (60, 110, (r.getWidth() - 2 * label - 8) / 2);
             meterYellowLabel.setBounds (r.removeFromLeft (label));
-            meterYellow.setBounds (r.removeFromLeft (juce::jmin (110, r.getWidth() / 2)));
+            meterYellow.setBounds (r.removeFromLeft (juce::jmin (box, r.getWidth() / 2)));
             r.removeFromLeft (8);
             meterRedLabel.setBounds (r.removeFromLeft (label));
-            meterRed.setBounds (r.removeFromLeft (juce::jmin (110, r.getWidth())));
+            meterRed.setBounds (r.removeFromLeft (juce::jmin (box, r.getWidth())));
         }
         adjustNote.setBounds (row (18));
         optionsTitle.setBounds (row (24)); // (FL's Options, round 190od)

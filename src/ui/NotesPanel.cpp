@@ -294,7 +294,7 @@ void NotesPanel::commit()
     const auto text = shownText.toStdString(); // (as typed: the window reads it back every check, a trimmed end would move the caret)
     const auto t = editedTarget;
     if (itemnotes::valid (engine.getSong(), t) && text != itemnotes::get (engine.getSong(), t))
-        engine.editSong ([&text, t] (Song& s) { itemnotes::set (s, t, text); });
+        engine.editSong (undonames::Action::notesEdit, [&text, t] (Song& s) { itemnotes::set (s, t, text); });
 }
 
 void NotesPanel::timerCallback()

@@ -306,6 +306,8 @@
                 {
                     ui.getPlaylistForSnapshot().selectTrack (track);
                     simple->trackSelected (track);
+                    const auto trackerTabWas = simpletracks::trackerTab;
+                    simpletracks::trackerTab = true; // (round 190yl: a LYNX extra, off by default)
                     dock->showTrack (track);
                     dock->setTab (SimpleDock::Tab::tracker);
                     engine.dispatchPendingMessages();
@@ -315,6 +317,8 @@
                                                                                           && ! t->layoutForCheck().placed.empty());
                     savePng (shot::paint (*dock, theme::colour::bg1), prefix + "-08-simple-tracker-tab.png");
                     savePng (shot::snapshot (ui), prefix + "-09-simple-layout.png");
+                    simpletracks::trackerTab = trackerTabWas;
+                    dock->showTrack (track);
                 }
                 else
                     check ("the Simple dock", false);

@@ -1225,7 +1225,7 @@ namespace livebar
 // one 38 px band; every control a 17 px box with 2 px gaps.
 inline constexpr int menuRow = 23, band = 38, box = 17, gap = 2, sectionGap = 14;
 // Live's loop / punch group (loop start, punch-in, loop switch, punch-out, loop length: x 1033..1267 at 1920 px); its
-// transport group is centred together with it
+// transport group is centred together with it (round 190yl: the two boxes too, capture 190yl L2)
 inline constexpr int loopSectionWidth = 234;
 
 enum class Item
@@ -1236,7 +1236,8 @@ enum class Item
     // (round 190oa, DL-58: Live's Automation Arm and Re-Enable Automation after the overdub "+")
     backToArrangement, position, play, stop, record, overdub, automationArm, reEnableAutomation, capture, sessionRecord,
     // after the transport (Live: loop / punch; round 190lx DL-61: Punch-In, Loop, Punch-Out as Live's three switches)
-    punch, loopSwitch, punchOut,
+    // (round 190yl, audit C-liveArrangement 2c7ece: Live's Loop Start and Loop Length boxes around them)
+    loopStart, punch, loopSwitch, punchOut, loopLength,
     // right
     draw, computerKeys, keyMap, midiMap, cpu, more, sessionView, arrangementView,
     count_
@@ -1246,7 +1247,7 @@ inline constexpr int itemCount = (int) Item::count_;
 enum class Section { left, centre, loop, right };
 inline Section sectionOf (Item i) noexcept
 {
-    return i <= Item::key ? Section::left : i <= Item::sessionRecord ? Section::centre : i <= Item::punchOut ? Section::loop : Section::right;
+    return i <= Item::key ? Section::left : i <= Item::sessionRecord ? Section::centre : i <= Item::loopLength ? Section::loop : Section::right;
 }
 
 // Live's measured widths at 100 % (CL-2): the boxes, text fields and glyph buttons.
@@ -1257,8 +1258,9 @@ inline int defaultWidth (Item i) noexcept
         0, 18, 25, 41, 16, 16, 41, 38, 44, 112,
         // back pos play stop rec overdub arm re-enable capture sessionRec (capture 190oa L1: 20 px apart)
         20, 82, 20, 20, 20, 16, 18, 18, 16, 16,
-        // punch-in loop punch-out (capture190ji live-loop-punch-z3: 21 px switches)
-        20, 20, 20,
+        // loopStart punch-in loop punch-out loopLength (capture190ji live-loop-punch-z3: 21 px switches; the boxes fill
+        // Live's 234 px group: 82 + 3 x 20 + 82 + 4 gaps of 2 = 232)
+        82, 20, 20, 20, 82,
         // draw keys keyMap midiMap cpu more session arrangement
         16, 16, 26, 30, 54, 18, 16, 16
     };
@@ -1272,7 +1274,7 @@ inline int priority (Item i) noexcept
     static constexpr std::array<int, itemCount> p {
         58, 42, 50, 100, 38, 38, 60, 80, 75, 70,
         85, 100, 100, 100, 100, 45, 41, 42, 40, 78,
-        35, 36, 35,
+        34, 35, 36, 35, 33,
         55, 52, 30, 30, 65, 100, 100, 100
     };
     return p[(std::size_t) i];

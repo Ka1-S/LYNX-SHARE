@@ -2,6 +2,7 @@
 
 #include <array>
 #include <functional>
+#include <optional>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -43,6 +44,39 @@ private:
     AudioEngine& engine;
     double shownFraction = -1.0;
     bool dragging = false;
+};
+
+// Round 190yl (audit C-liveArrangement 2c7ece, capture 190yl L2): Live's Loop Start and Loop Length boxes in the
+// Clip-launch control bar, around the Punch-In / Loop / Punch-Out switches ("3. 1. 1" and "4. 0. 0": bars. beats.
+// sixteenths, the start counted from 1, the length from 0). A vertical drag moves the part under the mouse (bars, beats or
+// sixteenths), a double-click types the value; with no loop yet the boxes are dimmed and the first edit makes one.
+class LoopField final : public juce::Component,
+                        public ui::HintSource
+{
+public:
+    enum class Kind { start, length };
+    LoopField (AudioEngine& e, Kind k);
+    void update();
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    ui::Hint hintAt (juce::Point<int> position) override;
+    void typeIn(); // the box that asks for the value (a double-click, the "⋯" menu's row)
+    // "3. 1. 1" (a start, from 1) or "4. 0. 0" (a length, from 0); `bar` / `beat` in ticks (a sixteenth is ppq / 4)
+    static juce::String format (std::int64_t ticks, bool length, std::int64_t bar, std::int64_t beat);
+    // the ticks of "3.1.1" / "4" / "2.2" (a start counts from 1, a length from 0); nullopt when it isn't one
+    static std::optional<std::int64_t> parse (const juce::String& text, bool length, std::int64_t bar, std::int64_t beat);
+    juce::String textForSnapshot() const;
+
+private:
+    std::int64_t value() const;  // the start or the length, in ticks (a default range when there is no loop)
+    void set (std::int64_t ticks); // one undo step
+    AudioEngine& engine;
+    Kind kind;
+    juce::String shown;
+    int dragPart = 0;          // 0 bars, 1 beats, 2 sixteenths
+    std::int64_t dragFrom = 0; // the value at the press
 };
 
 // The time display: bar : beat : step, minutes : seconds : hundredths or SMPTE time code (a click switches; the

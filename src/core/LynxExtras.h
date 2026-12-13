@@ -143,6 +143,10 @@ inline constexpr Item items[] = {
     { "simple.dropStrip", TR_NOOP ("Simple workflow"), TR_NOOP ("Show the drop strip under the tracks when the project has tracks"),
       TR_NOOP ("The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and the round + under the tracks adds a track. Also in the Playlist menu of the Simple layout."),
       "ui-options.txt:simpleDropStrip" },
+    // round 190yl (audit C-simpleDock 18b4fd): off by default (an instrument track showed six tabs); add, never remove
+    { "simple.trackerTab", TR_NOOP ("Simple workflow"), TR_NOOP ("Tracker tab in the track dock (LYNX)"),
+      TR_NOOP ("An instrument track's dock in the Simple layout shows a Tracker tab: its notes as rows typed from the keyboard. Off, the dock keeps Instrument, Keyboard, Editor and Effects; the Tracker window stays in the Pattern layout. Its only switch is here."),
+      "ui-options.txt:simpleTrackerTab" },
     { "simple.touchMode", TR_NOOP ("Simple workflow"), TR_NOOP ("Touch mode"),
       TR_NOOP ("For a touch screen: in the Simple layout the controls are finger-sized, two fingers scroll the timeline and the editor and a pinch zooms them, and a long press on a knob opens a value pop-up with - and +. In every layout a long press opens the menu of what is under the finger. A mouse works as before. Suggested once when a finger is first used. Also in the View menu of the Simple layout."),
       "ui-options.txt:touchMode" },
@@ -463,6 +467,10 @@ inline constexpr Item items[] = {
     { "patterns.cloneKeepsNames", TR_NOOP ("Playlist"), TR_NOOP ("Keep existing pattern names when cloning"),
       TR_NOOP ("On by default: Clone (Patterns menu, the Picker's pattern menu, Ctrl+Shift+C) names the copy after its source (\"Pattern 3 #2\") and leaves every other pattern's name as it is. Off, as in FL Studio: a copy of a pattern with a default name takes the next number and the default-named patterns after it move down one (Pattern 4 becomes Pattern 5). Its only switch is here."),
       "ui-options.txt:cloneKeepsNames" },
+    // round 190yl (K-animation 93d429, ui/Motion.h panelFade): visual only, on by default; FL shows a docked panel at once
+    { "appearance.panelFade", TR_NOOP ("Appearance"), TR_NOOP ("Panels fade in and out (LYNX)"),
+      TR_NOOP ("A docked panel (Channel rack, Mixer, Piano roll...) fades in or out in a tenth of a second when it opens or closes. FL Studio shows and hides it at once. Also switched off, with every other interface animation, by Settings › General › Animations."),
+      "ui-options.txt:panelFade" },
     // issue #422 (round 190xm, ui/Theme.h colour::areas): visual only, on by default
     { "appearance.areaTones", TR_NOOP ("Appearance"), TR_NOOP ("Each area keeps a tone of its own (LYNX)"),
       TR_NOOP ("The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere. Its only switch is here."),

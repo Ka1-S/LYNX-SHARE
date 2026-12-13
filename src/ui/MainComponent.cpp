@@ -472,6 +472,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     if (startupMark != nullptr) startupMark ("main window: settings, key map, start-up song, session");
     PianoRollComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
     PlaylistComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
+    ChannelRackComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yl)
+    // round 190yl (C-controlMenu 846138): Live's Edit MIDI Map / Edit Key Map in a control's menu (Clip-launch)
+    ui::onValueMenuEditMap = [this] (bool keyMode, const AutomationTarget& target) {
+        setMapMode (keyMode ? remotemap::Mode::key : remotemap::Mode::midi);
+        if (mapOverlay != nullptr)
+            mapOverlay->select (remotemap::Target::parameter (target));
+    };
     // FL's middle + right click tool menu (round 190mp, DE-62): the editor's main menu = its window's ▾ items
     pianoRoll.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::pianoRoll, m); return m; };
     playlist.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::playlist, m); return m; };
@@ -1253,6 +1260,14 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         // the letter of the typing key that plays `key` (FL's layout; the first key of the layout that does), Keys mode
         if (! typingPiano)
             return {};
+        if (liveTypingActive()) // round 190yl: Live's Computer MIDI Keyboard (core/LiveKeys.h)
+        {
+            for (const char letter : std::string ("AWSEDFTGYHUJKOLP;"))
+                if (const auto lk = livekeys::liveTypingKey (letter);
+                    livekeys::liveTypingBaseNote + 12 * liveTypingOctave + lk.semitone + typingRoot == key)
+                    return std::string (1, letter);
+            return {};
+        }
         for (const char letter : std::string ("ZSXDCVGBHNJMQ2W3ER5T6Y7UI9O0P,L.;/")) // (the Q row before its duplicates , . /)
             if (const auto notes = keys::typingPianoKey (letter, typingOctave, typingRoot, typingLayout).notes; ! notes.empty() && notes.front() == key)
                 return std::string (1, letter);
@@ -1568,6 +1583,8 @@ MainComponent::~MainComponent()
     EditorGlobals::get().onOptionsChanged = nullptr;
     PianoRollComponent::shortcutText = nullptr;
     PlaylistComponent::shortcutText = nullptr;
+    ChannelRackComponent::shortcutText = nullptr;
+    ui::onValueMenuEditMap = nullptr;
     saveUiSettings();
     workspace.saveState();
     // Round 190fc (0.1.27 RC blocker B1): the Simple workflow goes while everything its Host reaches still exists. As a
@@ -3014,6 +3031,20 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                 return true;
     }
 
+    // round 190yl: in the Clip-launch layout the typing keyboard is Live's Computer MIDI Keyboard (core/LiveKeys.h): Z / X
+    // its octave, C / V its velocity; B, M, N... stay Live's shortcuts
+    if (liveTypingActive() && isPlainKey (chord))
+        if (const auto lk = livekeys::liveTypingKey (key.getKeyCode()); lk.octaveStep != 0 || lk.velocityStep != 0)
+        {
+            if (lk.octaveStep != 0)
+                liveTypingOctave = juce::jlimit (livekeys::liveTypingOctaveMin, livekeys::liveTypingOctaveMax, liveTypingOctave + lk.octaveStep);
+            else
+                liveTypingVelocity = juce::jlimit (1, 127, liveTypingVelocity + lk.velocityStep * livekeys::liveTypingVelocityStep);
+            hintBar.setHint ({ lk.octaveStep != 0 ? tr ("Computer MIDI Keyboard: the A key plays C{0}", { juce::String (3 + liveTypingOctave) })
+                                                  : tr ("Computer MIDI Keyboard: velocity {0}", { juce::String (liveTypingVelocity) }),
+                               {}, false, false });
+            return true;
+        }
     // 1. the typing piano: the keys its layout takes (notes, FL's LOCK) win over the shortcuts; FL's FREE keys don't
     const auto typed = typingKey (key);
     if (typed.taken)
@@ -3040,7 +3071,8 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                 if (mode.mode != scalekeys::Mode::keys || mode.lockToKey)
                 {
                     const auto zRow = keys::typingPianoKey ('Z', typingOctave, 0, 0).notes; // (FL's own layout: Z = C)
-                    const auto baseC = zRow.empty() ? 60 : zRow.front();
+                    const auto baseC = liveTypingActive() ? livekeys::liveTypingBaseNote + 12 * liveTypingOctave // (round 190yl: Live's A key)
+                                                          : zRow.empty() ? 60 : zRow.front();
                     std::vector<int> mapped;
                     for (auto note : typed.notes)
                         for (auto n : scalekeys::typedNotes (engine.getSong(), mode, mode.mode == scalekeys::Mode::keys ? note : note - typingRoot, baseC))
@@ -3048,9 +3080,10 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                                 mapped.push_back (n);
                     notes = std::move (mapped);
                 }
+                const auto velocity = liveTypingActive() ? (float) liveTypingVelocity / 127.0f : 0.8f; // (round 190yl: Live's C / V)
                 for (auto c : engine.getSelectedChannels())
                     for (auto note : notes) // (a chord layout's key plays several)
-                        heldKeys.press (c, note, 0.8f, code);
+                        heldKeys.press (c, note, velocity, code);
             }
         }
         return true;
@@ -3174,6 +3207,54 @@ bool MainComponent::runLiveKey (livekeys::Command command)
                 || playlist.clipSelectionForTests().empty())
                 return false;
             return playlist.runAction ("playlist.duplicate");
+        // round 190yl (190vp OWNER-Q 5, owner decision D6): Live's Navigate keys, Alt+0 … Alt+7 (core/LiveKeys.h)
+        case C::focusControlBar:
+            playButton.setWantsKeyboardFocus (true); // (Space / Enter press it, Tab goes on along the bar)
+            playButton.grabKeyboardFocus();
+            return true;
+        case C::focusSession:
+            if (clipGridView == nullptr)
+                return false;
+            if (shownGridView == PlaylistArea::GridView::song)
+                setClipGridView (PlaylistArea::GridView::grid);
+            clipGridView->grabKeyboardFocus();
+            return true;
+        case C::focusArrangement:
+            if (clipGridView != nullptr && shownGridView == PlaylistArea::GridView::grid)
+                setClipGridView (PlaylistArea::GridView::song);
+            showPanel (Panel::playlist);
+            playlist.grabKeyboardFocus();
+            return true;
+        case C::focusClipView:
+        case C::focusDeviceView:
+            if (detailView == nullptr)
+                return false;
+            if (! DetailView::shownSetting)
+                runAction ("view.detailToggle");
+            detailView->setPage (command == C::focusClipView ? DetailView::Page::clip : DetailView::Page::devices);
+            detailView->setWantsKeyboardFocus (true);
+            detailView->grabKeyboardFocus();
+            return true;
+        case C::focusBrowser:
+            if (! workspace.isPanelVisible (Panel::browser))
+                showPanel (Panel::browser);
+            browser.grabKeyboardFocus();
+            return true;
+        case C::focusGroovePool:
+            if (clipGridView == nullptr)
+                return false;
+            if (! clipGridGroovePoolShown (*clipGridView))
+                setClipGridGroovePoolShown (*clipGridView, true);
+            if (shownGridView == PlaylistArea::GridView::song)
+                setClipGridView (PlaylistArea::GridView::grid);
+            return true;
+        case C::focusHelp: return runAction ("help.toolsGuide"); // (LYNX's Help View: every window and tool, with Show me)
+        case C::insertAudioTrack:
+        case C::insertMidiTrack:
+            if (clipGridView == nullptr)
+                return false;
+            clipGridInsertTrack (*clipGridView, command == C::insertMidiTrack);
+            return true;
         case C::continuePlay: // Live: playback goes on from the point where it stopped (not from where it started)
             if (engine.getTransport().playing.load() || engine.isWaitingForInput() || engine.isCountingIn())
                 return true;
@@ -3193,10 +3274,24 @@ bool MainComponent::isPlainKey (const keys::Chord& chord) noexcept
     return (chord.mods & (keys::ctrl | keys::alt | keys::shift)) == 0;
 }
 
+bool MainComponent::liveTypingActive() const noexcept
+{
+    return typingPiano && layoutStyle == layoutstyle::Style::clipLaunch && typingLayout == keys::typingpiano::pianoLayout();
+}
+
 keys::TypingKey MainComponent::typingKey (const juce::KeyPress& key) const
 {
     if (! typingPiano || ! isPlainKey (chordFromKeyPress (key)))
         return {};
+    if (liveTypingActive()) // round 190yl: Live's Computer MIDI Keyboard in the Clip-launch layout (core/LiveKeys.h)
+    {
+        const auto lk = livekeys::liveTypingKey (key.getKeyCode());
+        keys::TypingKey out;
+        if (const auto n = livekeys::liveTypingBaseNote + 12 * liveTypingOctave + lk.semitone + typingRoot; lk.semitone >= 0 && n >= 0 && n <= 127)
+            out.notes.push_back (n);
+        out.taken = lk.semitone >= 0;
+        return out;
+    }
     // the key's place (FL's table goes by scan code): a German keyboard's Y, left of X, is the Z row's first key
     const auto place = keys::typingpiano::physicalKey (key.getKeyCode(), [] (int code) { return scanCodeOfKeyCode (code); });
     return keys::typingPianoKey (keys::letterOfKeyCode (place), typingOctave, typingRoot, typingLayout);
@@ -4458,6 +4553,10 @@ void MainComponent::loadUiSettings()
         engine.setRecordOptions (o);
     }
 
+    // round 190yl (K-animation: the system's reduce-motion switch): until the user sets Settings › Animations, it follows
+    // the OS's "Show animations" (Windows: Accessibility › Visual effects); a saved key below wins
+    if (std::none_of (lines.begin(), lines.end(), [] (const juce::String& l) { return l.trim().startsWith ("uiAnimations="); }))
+        ui::motion::enabled() = ! skin::osReducedMotion();
     undokeys::SettingsReader undoSetting; // "Alternate undo mode" (round 190mz: two keys, read in any order)
     bool keyLabelsRead = false; // (round 190vt: FL's Key labels win over the older every-key switch)
     for (const auto& line : lines)
@@ -4474,7 +4573,9 @@ void MainComponent::loadUiSettings()
         else if (key == "trackerFollow")
             TrackerComponent::follow = on;
         else if (key == "typingPiano")
-            typingPiano = on;
+            typingPiano = typingPianoElsewhere = on;
+        else if (key == "typingPianoClipLaunch") // (round 190yl)
+            typingPianoClipLaunch = on;
         else if (key == "typingOctave")
             typingOctave = keys::typingpiano::clampOctave (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "typingRoot")
@@ -5009,7 +5110,10 @@ void MainComponent::saveUiSettings()
     if (! persistent)
         return;
 
-    const auto text = juce::String ("typingPiano=" + juce::String (typingPiano ? 1 : 0) + "\ntypingOctave=" + juce::String (typingOctave)
+    const auto clipLaunchNow = layoutStyle == layoutstyle::Style::clipLaunch; // (round 190yl: each value of its own layout)
+    const auto text = juce::String ("typingPiano=" + juce::String ((clipLaunchNow ? typingPianoElsewhere : typingPiano) ? 1 : 0)
+                                    + "\ntypingPianoClipLaunch=" + juce::String ((clipLaunchNow ? typingPiano : typingPianoClipLaunch) ? 1 : 0)
+                                    + "\ntypingOctave=" + juce::String (typingOctave)
                                       + "\ntypingRoot=" + juce::String (typingRoot)
                                       + "\ntypingLayout=" + juce::String (keys::typingpiano::layoutName (typingLayout)) + "\nkeepEditorsOpen="
                                       + juce::String (ChannelRackComponent::keepEditorsOpen ? 1 : 0)
@@ -5253,6 +5357,15 @@ void MainComponent::playStop()
     }
     else
     {
+        // round 190yl (190vp OWNER-Q 12, owner decision D6): in the Simple layout, with the song stopped, Space first ends
+        // a sounding preview (Browser, Loops, a sound row, Loop Starter); the next Space plays the song. The Pattern and
+        // Clip-launch layouts keep FL's / Live's Space (the song starts, the preview goes on until it ends)
+        if (layoutStyle == layoutstyle::Style::simple && engine.getPreviewPosition() >= 0.0)
+        {
+            engine.previewFile (juce::File());
+            ui::postHint ({ tr ("Preview stopped. Space again plays the song."), {}, false, false }, 1500);
+            return;
+        }
         notePlayStart (transportPaused);
         transportPaused = false;
         engine.startPlayback();
@@ -6005,6 +6118,14 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     if (! clipLaunch && detailView != nullptr) // (round 183a: a docked Piano roll goes back to its panel)
         detailView->releaseEditor();
     layoutStyle = style;
+    // round 190yl (audit K-a11yKeyboard db39cb, Live capture 190yl L2: Live's Computer MIDI Keyboard is off in a new set):
+    // the typing keyboard's on / off is kept for the Clip-launch layout apart from the other two (off there at first)
+    if ((from == Style::clipLaunch) != (style == Style::clipLaunch))
+    {
+        (from == Style::clipLaunch ? typingPianoClipLaunch : typingPianoElsewhere) = typingPiano;
+        if (const auto want = style == Style::clipLaunch ? typingPianoClipLaunch : typingPianoElsewhere; want != typingPiano)
+            setTypingPiano (want);
+    }
     if (style != from && (style == Style::pattern || from == Style::pattern))
         menuItemsChanged(); // (round 190xw: the bar shows PATTERNS in the Pattern layout only)
     ui::touchmode::simpleLayout() = style == Style::simple; // (round 190pm, P23: two-finger gestures, knob pop-ups)
@@ -8695,6 +8816,15 @@ void MainComponent::updateTransportStates (bool playing)
         recordButton.setToggleState (lit, juce::dontSendNotification);
     }
     updateSimpleTransport (playing, recording, countingIn);
+    // round 190yl (audit K-a11yScreenReader b1ace9): a screen reader hears the transport change (JUCE's announcement goes
+    // nowhere without an accessibility client). Once per change, not per timer tick; never in --snapshot states
+    if (const auto state = recording ? 2 : playing ? 1 : 0; state != announcedTransport && ! recordLitForSnapshot)
+    {
+        if (announcedTransport >= 0)
+            juce::AccessibilityHandler::postAnnouncement (state == 2 ? tr ("Recording") : state == 1 ? tr ("Playing") : tr ("Stopped"),
+                                                          juce::AccessibilityHandler::AnnouncementPriority::medium);
+        announcedTransport = state;
+    }
 }
 
 // Round 190jj (capture190ji §1d, shots/bl-d-transport-states.png; Simple layout only): BandLab's capsule while it runs —
@@ -14274,6 +14404,19 @@ void MainComponent::openRecent (int index)
         openFileRequest (file);
 }
 
+void MainComponent::forgetRecent (const juce::File& file)
+{
+    recent.removeFile (file);
+    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("recentes.txt"), recent.toString());
+    menuItemsChanged();
+}
+
+void MainComponent::locateRecent (const juce::File& file)
+{
+    forgetRecent (file);
+    runAction ("file.open"); // (the found project joins the list when it opens)
+}
+
 void MainComponent::rememberRecent (const juce::File& file)
 {
     recent.addFile (file);
@@ -14458,12 +14601,14 @@ void MainComponent::showHelp()
 {
     juce::DialogWindow::LaunchOptions options;
     // issue #234: the sheet's "Manage shortcuts..." link closes it and opens the Shortcut manager
-    options.content.setOwned (makeHelpContent (&keyMap, [safe = juce::Component::SafePointer<MainComponent> (this)] {
+    // round 190yl (audit C-shortcuts fa3c53): the 1500 px sheet scrolls on a smaller screen (its right columns were
+    // out of reach); a screen it fits gets it as before
+    options.content.setOwned (fitContentToScreen (makeHelpContent (&keyMap, [safe = juce::Component::SafePointer<MainComponent> (this)] {
                                   if (safe == nullptr)
                                       return;
                                   safe->closeHelp();
                                   safe->showShortcutManager();
-                              }).release());
+                              })).release());
     options.dialogTitle = tr ("LYNX SHARE shortcuts");
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;

@@ -26,6 +26,8 @@ std::string letterName (const Song& song, int track, int letter)
 bool validPattern (const Song& song, int pattern) { return pattern >= 0 && pattern < (int) song.patterns.size(); }
 } // namespace
 
+bool isDrumsTrack (const Song& song, int track) { return track >= 0 && track < (int) song.playlistTracks.size() && drumsTrack (song, track); }
+
 std::vector<int> kitRows (const Song& song, int track)
 {
     std::vector<int> out;

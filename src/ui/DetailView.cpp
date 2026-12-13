@@ -2339,7 +2339,7 @@ public:
         namespace lv = theme::livelook;
         const auto r = getLocalBounds().toFloat().withSizeKeepingCentre (13.0f, 13.0f);
         const auto ink = lv::drawWell (g, r, down, true);
-        g.setColour (isEnabled() ? ink : ink.withAlpha (0.35f));
+        g.setColour (isEnabled() ? ink : ink.withMultipliedAlpha (theme::colour::disabledAlpha)); // (round 190yl: the token, was 0.35)
         const auto cx = std::round (r.getCentreX()), cy = std::round (r.getCentreY());
         g.fillRect (cx - 3.0f, cy, 6.0f, 1.0f); // (→: the shaft and the head)
         g.fillRect (cx + 1.0f, cy - 2.0f, 1.0f, 5.0f);

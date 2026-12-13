@@ -722,6 +722,8 @@ juce::String liveItemText (toolbarlayout::livebar::Item i)
         case I::punch: return tr ("Punch-In");
         case I::loopSwitch: return tr ("Loop");
         case I::punchOut: return tr ("Punch-Out");
+        case I::loopStart: return tr ("Loop Start");   // (round 190yl)
+        case I::loopLength: return tr ("Loop Length");
         case I::draw: return tr ("Draw Mode");
         case I::computerKeys: return tr ("Typing keyboard to piano");
         case I::keyMap: return tr ("Key Map Mode: map computer keys to clips, scenes, buttons and controls (Ctrl+K)");
@@ -812,6 +814,8 @@ void MainComponent::addLookDroppedItems (juce::PopupMenu& menu)
                 case I::punch: menu.addItem (text, true, punchButton.getToggleState(), [this] { runAction ("record.punchIn"); }); break;
                 case I::loopSwitch: menu.addItem (text, true, liveLoopButton.getToggleState(), [this] { toggleLiveLoop(); }); break;
                 case I::punchOut: menu.addItem (text, true, punchOutButton.getToggleState(), [this] { runAction ("record.punchOut"); }); break;
+                case I::loopStart: menu.addItem (text + ": " + liveLoopStartField.textForSnapshot() + "...", [this] { liveLoopStartField.typeIn(); }); break;
+                case I::loopLength: menu.addItem (text + ": " + liveLoopLengthField.textForSnapshot() + "...", [this] { liveLoopLengthField.typeIn(); }); break;
                 case I::computerKeys: menu.addItem (text, true, typingPianoButton.getToggleState(), [this] { runAction ("view.typingPiano"); }); break;
                 case I::draw: menu.addItem (text, true, drawmode::isOn(), [] { drawmode::toggle(); }); break;
                 case I::keyMap: menu.addItem (text, true, getMapMode() == remotemap::Mode::key, [this] { keyMapButton.triggerClick(); }); break;

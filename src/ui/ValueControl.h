@@ -128,6 +128,13 @@ void sendWheelForTests (juce::Component& target, juce::Point<float> position, ju
 // The right-click menu. `set` receives the new value (typed or reset). `engine` may be null when the
 // control cannot be automated.
 void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current, std::function<void (double)> set);
+// Round 190yl (audit C-controlMenu 846138, Live capture 190yl L4): in the Clip-launch layout the menu is Live 12's device
+// parameter menu — Show Automation, Show Automation In New Lane / Return to Default / Edit MIDI Map Ctrl+M, Edit Key Map
+// Ctrl+K / Copy Parameter Name — with FL's whole menu under "More". The map modes are the main window's: it sets this
+// (`keyMode` false: MIDI Map Mode), the parameter selected in the mode.
+inline std::function<void (bool keyMode, const AutomationTarget& target)> onValueMenuEditMap;
+void addLiveValueItems (juce::PopupMenu& menu, juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current,
+                        std::function<void (double)> set);
 
 // A juce::Slider's parameter menu in FL's order (name: value, Reset, Automation, Remote control, Value), with the
 // automation items when `target` is set. A slider that shows it itself calls setOwnMenu, so the app-wide slider

@@ -8,6 +8,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "core/Instruments.h"
+#include "ui/Motion.h"
 
 // The start-up splash screen: the app icon (logo by w3teal) drops in with a bounce on a dark card, "LYNX" and the
 // version slide in, a thin accent bar fills while the app initialises, then it fades out. It is shown
@@ -19,9 +20,19 @@ struct StartupOptions
 {
     bool splash = true; // show the splash screen
     bool sound = true;  // play the start-up sound
+    // round 190yl (K-startupSound / K-animation C8): Settings › General › Animations ("uiAnimations"), read before the
+    // main window exists: off = the card shows still (the logo already landed, the words in place) and goes without a fade
+    bool animations = true;
 
-    static StartupOptions load(); // from ui-options.txt (keys "splash" and "startupSound")
+    static StartupOptions load(); // from ui-options.txt (keys "splash", "startupSound" and "uiAnimations")
 };
+
+// round 190yl: the card of this start is drawn still (StartupOptions::animations off; set by Main before the card is made)
+inline bool& splashStill()
+{
+    static bool still = false;
+    return still;
+}
 
 // LYNX's start-up sound (core/StartupSound.h) as a sample the preview player can play.
 std::shared_ptr<const SampleData> makeStartupSample();
@@ -83,6 +94,7 @@ struct SplashFrame
 {
     double t = 0.0;              // seconds of the clock (0: the still card before the drop)
     double barDuration = 2.1;    // the progress bar fills over this
+    bool still = false;          // round 190yl: Animations off: the landed card (the progress bar still follows t)
     juce::String status, subtitle, version;
     const juce::Image* logo = nullptr;
     const juce::Font* fonts = nullptr; // [4]: "LYNX", "SHARE", the subtitle, the small text (nullptr: made here)
@@ -110,7 +122,7 @@ public:
     // How long the card stays given that the process started `sinceProcessStart` seconds before its clock: the rest of
     // minimumDuration, but at least `landing` (the logo's drop, after which the main window is built).
     static double remainingDuration (double sinceProcessStart, double landing = 1.05);
-    static constexpr double fadeOutTime = 0.25;
+    static constexpr double fadeOutTime = ui::motion::slowMs / 1000.0; // (round 190yl: the slow motion token, was 0.25 s)
 
     void showOnDesktop() override;
     void startClock() override;

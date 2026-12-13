@@ -335,7 +335,7 @@ private:
         juce::PopupMenu m;
         const auto& song = engine.getSong();
         m.addItem (tr ("Burn-in timecode"), true, song.video.burnIn, [this] {
-            engine.editSong ([] (Song& s) { s.video.burnIn = ! s.video.burnIn; });
+            engine.editSong (undonames::Action::videoSettings, [] (Song& s) { s.video.burnIn = ! s.video.burnIn; });
         });
         m.addItem (tr ("Keep aspect ratio"), true, surface.keepAspect, [this] {
             surface.keepAspect = ! surface.keepAspect;
@@ -558,7 +558,7 @@ bool importVideo (AudioEngine& engine, const juce::File& file, double songSecond
     const auto duration = pr.info.duration > 0.0 ? pr.info.duration : 10.0;
     const auto fps = pr.info.fps;
     const auto start = std::max (0.0, songSeconds);
-    engine.editSong ([=] (Song& s) {
+    engine.editSong (undonames::Action::videoClipAdd, [=] (Song& s) {
         auto t = track;
         if (t < 0 || t >= (int) s.videoTracks.size())
         {
@@ -972,7 +972,7 @@ void VideoLanesView::mouseDown (const juce::MouseEvent& e)
     }
     if (h.part == Hit::mute && ! e.mods.isPopupMenu())
     {
-        engine.editSong ([t = h.track] (Song& s) { s.videoTracks[(std::size_t) t].muted = ! s.videoTracks[(std::size_t) t].muted; });
+        engine.editSong (undonames::Action::videoTrackEdit, [t = h.track] (Song& s) { s.videoTracks[(std::size_t) t].muted = ! s.videoTracks[(std::size_t) t].muted; });
         return;
     }
     if (h.part == Hit::header || h.part == Hit::mute)
@@ -988,7 +988,7 @@ void VideoLanesView::mouseDown (const juce::MouseEvent& e)
         if (h.clip >= 0 && ! e.mods.isShiftDown())
         {
             // FL's Playlist: right click deletes the clip
-            engine.editSong ([t = h.track, c = h.clip] (Song& s) {
+            engine.editSong (undonames::Action::videoClipDelete, [t = h.track, c = h.clip] (Song& s) {
                 auto& clips = s.videoTracks[(std::size_t) t].clips;
                 if (c < (int) clips.size())
                     clips.erase (clips.begin() + c);
@@ -1035,7 +1035,7 @@ void VideoLanesView::mouseDrag (const juce::MouseEvent& e)
     const auto frame = 1.0 / song.video.rate.fps();
     const auto kind = drag;
     auto newIndex = dragClip;
-    engine.editSong ([t = dragTrack, c = dragClip, at, frame, kind, &newIndex] (Song& s) {
+    engine.editSong (undonames::Action::videoClipEdit, [t = dragTrack, c = dragClip, at, frame, kind, &newIndex] (Song& s) {
         auto& vt = s.videoTracks[(std::size_t) t];
         if (kind == Drag::move)
             newIndex = videotrack::moveClip (vt, c, at);
@@ -1111,7 +1111,7 @@ void VideoLanesView::showHeaderMenu (int track)
             return;
         showNameAndColourDialog (tr ("Rename video track"), trackName (s, track), s.videoTracks[(std::size_t) track].colour,
                                  [this, track] (const juce::String& name, std::uint32_t colour) {
-                                     engine.editSong ([track, n = name.trim().toStdString(), colour] (Song& s2) {
+                                     engine.editSong (undonames::Action::videoTrackEdit, [track, n = name.trim().toStdString(), colour] (Song& s2) {
                                          if (track < (int) s2.videoTracks.size())
                                          {
                                              s2.videoTracks[(std::size_t) track].name = n;
@@ -1121,22 +1121,22 @@ void VideoLanesView::showHeaderMenu (int track)
                                  });
     });
     m.addItem (tr ("Mute"), true, song.videoTracks[(std::size_t) track].muted, [this, track] {
-        engine.editSong ([track] (Song& s) { s.videoTracks[(std::size_t) track].muted = ! s.videoTracks[(std::size_t) track].muted; });
+        engine.editSong (undonames::Action::videoTrackEdit, [track] (Song& s) { s.videoTracks[(std::size_t) track].muted = ! s.videoTracks[(std::size_t) track].muted; });
     });
     m.addItem (tr ("Open the video window"), [this, track] { videotracks::showWindow (engine, track); });
     juce::PopupMenu size;
     for (const auto px : { 36, 60, 90, 140 })
         size.addItem (juce::String (px) + " px", true, laneHeight (track) == px, [this, track, px] {
-            engine.editSong ([track, px] (Song& s) { s.videoTracks[(std::size_t) track].height = px; });
+            engine.editSong (undonames::Action::videoTrackEdit, [track, px] (Song& s) { s.videoTracks[(std::size_t) track].height = px; });
             playlist.setVideoHeight (0);
         });
     m.addSubMenu (tr ("Size"), size);
     m.addSeparator();
     m.addItem (tr ("Add a video track"), [this] {
-        engine.editSong ([] (Song& s) { s.videoTracks.push_back ({}); });
+        engine.editSong (undonames::Action::videoTrackAdd, [] (Song& s) { s.videoTracks.push_back ({}); });
     });
     m.addItem (tr ("Delete this video track"), [this, track] {
-        engine.editSong ([track] (Song& s) {
+        engine.editSong (undonames::Action::videoTrackDelete, [track] (Song& s) {
             if (track < (int) s.videoTracks.size())
                 s.videoTracks.erase (s.videoTracks.begin() + track);
         });
@@ -1155,14 +1155,14 @@ void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
         m.addSectionHeader (juce::File (juce::String::fromUTF8 (song.videoTracks[(std::size_t) t].clips[(std::size_t) c].path.c_str())).getFileName());
         m.addItem (tr ("Split at the play position"), [this, t, c] {
             const auto split = videotrack::snapToFrame (engine.getSong().video, playheadSeconds (engine));
-            engine.editSong ([t, c, split] (Song& s) {
+            engine.editSong (undonames::Action::videoClipSplit, [t, c, split] (Song& s) {
                 if (t < (int) s.videoTracks.size())
                     videotrack::splitClip (s.videoTracks[(std::size_t) t], c, split, uids::next (s));
             });
         });
         m.addItem (tr ("Move the clip's start to the play position"), [this, t, c] {
             const auto start = videotrack::snapToFrame (engine.getSong().video, playheadSeconds (engine));
-            engine.editSong ([t, c, start] (Song& s) {
+            engine.editSong (undonames::Action::videoClipEdit, [t, c, start] (Song& s) {
                 if (t < (int) s.videoTracks.size())
                     videotrack::moveClip (s.videoTracks[(std::size_t) t], c, start);
             });
@@ -1179,7 +1179,7 @@ void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
                     return;
                 const auto& s2 = engine.getSong();
                 if (const auto tc = vtime::parseSeconds (w->getTextEditorContents ("tc").toStdString(), s2.video.rate))
-                    engine.editSong ([t, c, start = videotrack::songOf (s2.video, *tc)] (Song& s3) {
+                    engine.editSong (undonames::Action::videoClipEdit, [t, c, start = videotrack::songOf (s2.video, *tc)] (Song& s3) {
                         if (t < (int) s3.videoTracks.size() && c < (int) s3.videoTracks[(std::size_t) t].clips.size())
                             videotrack::moveClip (s3.videoTracks[(std::size_t) t], c, std::max (0.0, start));
                     });
@@ -1187,7 +1187,7 @@ void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
         });
         m.addItem (tr ("Extract the sound to an audio clip"), [this, t, c] { extractAudio (t, c); });
         m.addItem (tr ("Delete"), [this, t, c] {
-            engine.editSong ([t, c] (Song& s) {
+            engine.editSong (undonames::Action::videoClipDelete, [t, c] (Song& s) {
                 auto& clips = s.videoTracks[(std::size_t) t].clips;
                 if (c < (int) clips.size())
                     clips.erase (clips.begin() + c);
@@ -1208,7 +1208,7 @@ void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
                                    videotracks::importVideo (self->engine, fc.getResult(), when, track);
                            });
     });
-    m.addItem (tr ("Add a video track"), [this] { engine.editSong ([] (Song& s) { s.videoTracks.push_back ({}); }); });
+    m.addItem (tr ("Add a video track"), [this] { engine.editSong (undonames::Action::videoTrackAdd, [] (Song& s) { s.videoTracks.push_back ({}); }); });
     if (h.track >= 0)
         m.addItem (tr ("Open the video window"), [this, track = h.track] { videotracks::showWindow (engine, track); });
     m.addSeparator();
@@ -1217,7 +1217,7 @@ void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
     {
         const auto r = vtime::rateAt (i);
         rates.addItem (juce::String (vtime::rateName (r)), true, song.video.rate == r, [this, r] {
-            engine.editSong ([r] (Song& s) {
+            engine.editSong (undonames::Action::videoSettings, [r] (Song& s) {
                 s.video.rate = r;
                 s.video.rateFromVideo = false;
             });
@@ -1234,14 +1234,14 @@ void VideoLanesView::showMenu (const Hit& h, juce::Point<int> at)
             if (r != 1)
                 return;
             if (const auto tc = vtime::parseSeconds (w->getTextEditorContents ("tc").toStdString(), engine.getSong().video.rate); tc && ! (*tc < 0.0))
-                engine.editSong ([v = *tc] (Song& s2) { s2.video.startTimecode = v; });
+                engine.editSong (undonames::Action::videoSettings, [v = *tc] (Song& s2) { s2.video.startTimecode = v; });
         }), true);
     });
     m.addItem (tr ("Timecode ruler"), true, song.video.showTimecodeRuler, [this] {
-        engine.editSong ([] (Song& s) { s.video.showTimecodeRuler = ! s.video.showTimecodeRuler; });
+        engine.editSong (undonames::Action::videoSettings, [] (Song& s) { s.video.showTimecodeRuler = ! s.video.showTimecodeRuler; });
     });
     m.addItem (tr ("Burn-in timecode"), true, song.video.burnIn, [this] {
-        engine.editSong ([] (Song& s) { s.video.burnIn = ! s.video.burnIn; });
+        engine.editSong (undonames::Action::videoSettings, [] (Song& s) { s.video.burnIn = ! s.video.burnIn; });
     });
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }

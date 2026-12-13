@@ -119,12 +119,26 @@ inline constexpr std::string_view onSince0135[] = {
     "appearance.areaTones",      // issue #422: the areas' own tones (Theme.h colour::areas)
     "simple.wheelByTrack",       // issues #488 / #489
     "playlist.shortToolSets",    // round 190xw (B8): the Simple / Clip-launch layouts only; every tool key works
+    "appearance.panelFade",      // round 190yl (K-animation): LYNX's docked-panel fade, listed so FL-exact turns it off
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
 inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "general.startPage", "simple.loopDetect", "general.stretchedClipsLoop" };
 // What FL Studio does: on for the two that are FL's own; every other extra off
 inline constexpr std::string_view onInFlExact[] = { "general.escCloses", "general.startPage" };
+
+// Round 190yl (audit K-lynxExtras d81b3a / 427811 / b44a9d): what the page says about the defaults. On by default and
+// acting on a key, a click, a drag or the wheel (their lines say so; most use one FL Studio leaves unused, Esc clearing the
+// selection is the owner's choice D1):
+inline constexpr std::string_view gestureOn[] = {
+    "general.emptyDoubleClick", "toolbar.keyboardMiddleClick", "toolbar.pinnedActions", "playlist.sliceEscape",
+    "general.escClearsSelection", "playlist.dragMovesTracks", "editing.pasteOsFiles", "mixer.slotDragCopy",
+    "rack.shiftDragSelection", "simple.wheelByTrack", "playlist.midiDrop", "browser.tabCompletes",
+};
+// On by default and changing the sound or its timing (the page's intro names each one, from this list)
+inline constexpr std::string_view soundOn[] = {
+    "general.stretchedClipsLoop", "simple.loopDetect", "audio.autoWarpDropClipLaunch", "plugins.latencyTransportOther",
+};
 
 constexpr bool listed (std::string_view id, const std::string_view* first, const std::string_view* last) noexcept
 {
@@ -142,6 +156,8 @@ constexpr bool defaultOn (std::string_view id) noexcept
 }
 // the default through 0.1.31 (files without the user-set list)
 constexpr bool defaultOnBefore0132 (std::string_view id) noexcept { return listed (id, std::begin (onBefore0132), std::end (onBefore0132)); }
+constexpr bool gestureDefault (std::string_view id) noexcept { return listed (id, std::begin (gestureOn), std::end (gestureOn)); }
+constexpr bool soundDefault (std::string_view id) noexcept { return listed (id, std::begin (soundOn), std::end (soundOn)); }
 // the page's "FL-exact" button
 constexpr bool flExactOn (std::string_view id) noexcept { return listed (id, std::begin (onInFlExact), std::end (onInFlExact)); }
 

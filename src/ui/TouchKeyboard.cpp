@@ -657,7 +657,7 @@ private:
         const auto laneChords = chordlane::padSet (song.chords());
         const auto addLaneItem = [this, &menu, laneChords] {
             menu.addItem (tr ("The song's chords (Chord lane)"), ! laneChords.empty(), false, [this, laneChords] {
-                engine.editSong ([laneChords] (Song& s) { s.keyboardChords = laneChords; });
+                engine.editSong (undonames::Action::chordPads, [laneChords] (Song& s) { s.keyboardChords = laneChords; });
                 scalekeys::current().projectChords = true;
                 repaint();
             });
@@ -677,7 +677,7 @@ private:
             if (quality >= 0)
                 set[(std::size_t) pad].quality = quality;
             set[(std::size_t) pad].extensions.clear();
-            engine.editSong ([set] (Song& s) { s.keyboardChords = set; });
+            engine.editSong (undonames::Action::chordPads, [set] (Song& s) { s.keyboardChords = set; });
             scalekeys::current().projectChords = true;
             repaint();
         };
@@ -691,13 +691,13 @@ private:
         menu.addItem (tr ("Add a pad"), fromSet && song.keyboardChords.size() < 24, false, [this] {
             auto set = engine.getSong().keyboardChords;
             set.push_back (set.empty() ? KeyboardChord {} : set.back());
-            engine.editSong ([set] (Song& s) { s.keyboardChords = set; });
+            engine.editSong (undonames::Action::chordPads, [set] (Song& s) { s.keyboardChords = set; });
         });
         menu.addItem (tr ("Remove this pad"), fromSet && song.keyboardChords.size() > 1, false, [this, pad] {
             auto set = engine.getSong().keyboardChords;
             if (pad < (int) set.size())
                 set.erase (set.begin() + pad);
-            engine.editSong ([set] (Song& s) { s.keyboardChords = set; });
+            engine.editSong (undonames::Action::chordPads, [set] (Song& s) { s.keyboardChords = set; });
         });
         menu.addItem (tr ("Back to the key's chords"), fromSet, false, [this] {
             scalekeys::current().projectChords = false;

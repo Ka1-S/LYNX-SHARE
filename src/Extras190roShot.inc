@@ -284,8 +284,8 @@
                 if (auto* label = dynamic_cast<juce::Label*> (&c))
                 {
                     const auto text = label->getText();
-                    if (intro == nullptr && text.contains (tr ("Two that are on by default change the sound: stretched pattern clips loop their pattern, and in the Simple "
-                                                               "layout a dropped loop takes the tempo and key found in its audio.")))
+                    // (round 190yl: the intro names the sound defaults from extras::soundOn, four now)
+                    if (intro == nullptr && text.contains (tr ("{0} that are on by default change the sound or its timing:", { "4" })))
                         intro = label;
                     if (text.contains ("gain handle (the half circle on its bottom edge)"))
                         gainNote = text;

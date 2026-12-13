@@ -5245,28 +5245,28 @@ juce::PopupMenu PianoRollComponent::moreMenu()
     menu.addSectionHeader (tr ("Note operations (selection, or all notes)"));
     menu.addItem (tr ("Chop to grid") + "\tCtrl+U", [this, grid] { runNamedOperation (undonames::Action::noteChop, [grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
     menu.addItem (tr ("Join touching notes") + "\tCtrl+G", [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
-    menu.addItem (tr ("Make legato") + "\tCtrl+L", [this] { runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
+    menu.addItem (tr ("Make legato") + "\tCtrl+L", [this] { runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
     menu.addItem (tr ("Shrink to grid") + keyText ("pianoRoll.shrinkToGrid"), [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { noteedit::shrinkToGrid (p, t, grid); return t; }); });
     menu.addItem (tr ("Discard lengths") + keyText ("pianoRoll.discardLengths"), [this] { discardLengths(); }); // (FL's, round 190tc)
     menu.addItem (tr ("Quantise starts") + keyText ("pianoRoll.quantizeStarts"), [this] { quantizeOperation (0); });
     menu.addItem (tr ("Quantise starts 50% (halfway to the grid)") + keyText ("pianoRoll.quantizeHalf"), [this] { quantizeOperation (2); });
     menu.addItem (tr ("Quantise starts and lengths") + keyText ("pianoRoll.quickQuantize"), [this] { quantizeOperation (1); });
-    menu.addItem (tr ("Rotate left within the bar") + "\tCtrl+Shift+Left", [this, grid, bar] { runOperation ([grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, -1); return t; }); });
-    menu.addItem (tr ("Rotate right within the bar") + "\tCtrl+Shift+Right", [this, grid, bar] { runOperation ([grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, 1); return t; }); });
+    menu.addItem (tr ("Rotate left within the bar") + "\tCtrl+Shift+Left", [this, grid, bar] { runNamedOperation (undonames::Action::noteRotate, [grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, -1); return t; }); });
+    menu.addItem (tr ("Rotate right within the bar") + "\tCtrl+Shift+Right", [this, grid, bar] { runNamedOperation (undonames::Action::noteRotate, [grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, 1); return t; }); });
     menu.addSeparator();
     menu.addSubMenu (theme::mnemonic (tr ("Tools"), 'T'), toolsMenu());
     menu.addSubMenu (theme::mnemonic (tr ("Select"), 'S'), selectMenu());
     {
         juce::PopupMenu zoom;
-        zoom.addItem (tr ("Zoom in") + "\tPageUp", [this] { runAction ("pianoRoll.zoomIn"); });
-        zoom.addItem (tr ("Zoom out") + "\tPageDown", [this] { runAction ("pianoRoll.zoomOut"); });
-        zoom.addItem (tr ("Zoom: one bar") + "\tShift+1", [this] { runAction ("pianoRoll.zoom1"); });
-        zoom.addItem (tr ("Zoom: four bars") + "\tShift+2", [this] { runAction ("pianoRoll.zoom2"); });
-        zoom.addItem (tr ("Zoom: sixteen bars") + "\tShift+3", [this] { runAction ("pianoRoll.zoom3"); });
-        zoom.addItem (tr ("Zoom to show everything") + "\tShift+4", [this] { runAction ("pianoRoll.zoomAll"); });
-        zoom.addItem (tr ("Zoom to the selection") + "\tShift+5", [this] { runAction ("pianoRoll.zoomSelection"); });
+        zoom.addItem (tr ("Zoom in") + keyText ("pianoRoll.zoomIn"), [this] { runAction ("pianoRoll.zoomIn"); });
+        zoom.addItem (tr ("Zoom out") + keyText ("pianoRoll.zoomOut"), [this] { runAction ("pianoRoll.zoomOut"); });
+        zoom.addItem (tr ("Zoom: one bar") + keyText ("pianoRoll.zoom1"), [this] { runAction ("pianoRoll.zoom1"); });
+        zoom.addItem (tr ("Zoom: four bars") + keyText ("pianoRoll.zoom2"), [this] { runAction ("pianoRoll.zoom2"); });
+        zoom.addItem (tr ("Zoom: sixteen bars") + keyText ("pianoRoll.zoom3"), [this] { runAction ("pianoRoll.zoom3"); });
+        zoom.addItem (tr ("Zoom to show everything") + keyText ("pianoRoll.zoomAll"), [this] { runAction ("pianoRoll.zoomAll"); });
+        zoom.addItem (tr ("Zoom to the selection") + keyText ("pianoRoll.zoomSelection"), [this] { runAction ("pianoRoll.zoomSelection"); });
         zoom.addItem (tr ("Previous view"), viewStack.depth() > 0, false, [this] { runAction ("pianoRoll.previousView"); }); // round 190qe
-        zoom.addItem (tr ("Centre the view on the playhead") + "\tShift+0", [this] { runAction ("pianoRoll.centrePlayhead"); });
+        zoom.addItem (tr ("Centre the view on the playhead") + keyText ("pianoRoll.centrePlayhead"), [this] { runAction ("pianoRoll.centrePlayhead"); });
         zoom.addSeparator();
         zoom.addItem (tr ("Taller keys") + "\tCtrl+Alt+Wheel", [this] { rowHeight = juce::jmin (gesture::maxKeyHeight, rowHeight + 2); updateScrollBars(); repaint(); });
         zoom.addItem (tr ("Shorter keys"), [this] { rowHeight = juce::jmax (gesture::minKeyHeight, rowHeight - 2); updateScrollBars(); repaint(); });
@@ -5475,37 +5475,37 @@ juce::PopupMenu PianoRollComponent::toolsMenu()
     const auto grid = gridTicks();
     // round 190vt (QW-F13): FL 2026's own labels in the Pattern layout (live190cq curves190bw-03): "Randomize...", "Glue"
     const auto flLabels = layoutstyle::current() == layoutstyle::Style::pattern;
-    auto tool = [this, &menu, flLabels] (NoteTool t, const char* key) {
+    auto tool = [this, &menu, flLabels] (NoteTool t, const char* key) { // key: the tool's key map action id
         const auto label = flLabels && t == NoteTool::randomise ? tr ("Randomize...") : tr (noteToolTitle (t)) + "...";
-        menu.addItem (label + (key != nullptr ? juce::String ("\t") + key : juce::String()), [this, t] { openNoteTool (t); });
+        menu.addItem (label + (key != nullptr ? keyText (key) : juce::String()), [this, t] { openNoteTool (t); }); // (round 190yl: the key map's key)
     };
     menu.addSectionHeader (tr ("Built-in"));
-    tool (NoteTool::riffMachine, "Alt+E");
-    menu.addItem (tr ("Generate chord progression...") + "\tAlt+P", [this] { openNoteTool (NoteTool::chordProgression); });
+    tool (NoteTool::riffMachine, "pianoRoll.riffMachine");
+    menu.addItem (tr ("Generate chord progression...") + keyText ("pianoRoll.chordProgression"), [this] { openNoteTool (NoteTool::chordProgression); });
     menu.addSeparator();
-    menu.addItem (tr ("Quick legato") + "\tCtrl+L", [this] { runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
-    tool (NoteTool::articulate, "Alt+L");
+    menu.addItem (tr ("Quick legato") + "\tCtrl+L", [this] { runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
+    tool (NoteTool::articulate, "pianoRoll.articulate");
     menu.addSeparator();
     menu.addItem (tr ("Quick quantize") + keyText ("pianoRoll.quickQuantize"), [this] { quantizeOperation (1); });
     menu.addItem (tr ("Quick quantize start times") + keyText ("pianoRoll.quantizeStarts"), [this] { quantizeOperation (0); });
     menu.addItem (tr ("Quick quantize 50% (halfway to the grid)") + keyText ("pianoRoll.quantizeHalf"), [this] { quantizeOperation (2); });
-    tool (NoteTool::quantize, "Alt+Q");
+    tool (NoteTool::quantize, "pianoRoll.quantize");
     menu.addSeparator();
     menu.addItem (tr ("Quick chop") + "\tCtrl+U", [this, grid] { runNamedOperation (undonames::Action::noteChop, [grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
-    tool (NoteTool::chop, "Alt+U");
+    tool (NoteTool::chop, "pianoRoll.chop");
     menu.addSeparator();
     menu.addItem ((flLabels ? trc ("@piano roll tools: Glue") : tr ("Glue notes")) + "\tCtrl+G", [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
     menu.addSeparator();
-    tool (NoteTool::arpeggiate, "Alt+A");
-    tool (NoteTool::strum, "Alt+S");
-    tool (NoteTool::flam, "Alt+F");
-    tool (NoteTool::claw, "Alt+W");
-    tool (NoteTool::limit, "Alt+K");
-    tool (NoteTool::flip, "Alt+Y");
-    tool (NoteTool::randomise, "Alt+R");
+    tool (NoteTool::arpeggiate, "pianoRoll.arpeggiate");
+    tool (NoteTool::strum, "pianoRoll.strum");
+    tool (NoteTool::flam, "pianoRoll.flam");
+    tool (NoteTool::claw, "pianoRoll.claw");
+    tool (NoteTool::limit, "pianoRoll.limit");
+    tool (NoteTool::flip, "pianoRoll.flip");
+    tool (NoteTool::randomise, "pianoRoll.randomise");
     menu.addSeparator();
-    tool (NoteTool::scaleLevels, "Alt+X");
-    tool (NoteTool::lfo, "Alt+O");
+    tool (NoteTool::scaleLevels, "pianoRoll.scaleLevels");
+    tool (NoteTool::lfo, "pianoRoll.lfo");
 
     // FL's second column ("Scripts": Python tools shipped with FL); LYNX has its own built-in versions
     menu.addSectionHeader (tr ("More tools"));
@@ -5921,7 +5921,7 @@ void PianoRollComponent::showColourMenu()
     for (int c = 0; c < noteColourCount; ++c)
         menu.addColouredItem (c + 1, tr ("Colour {0}", { juce::String (c + 1) }), theme::noteGroupColour (c, 0.9f), true, c == noteColour);
     menu.addSeparator();
-    menu.addItem (1000, tr ("Colour the selected notes with it") + "\tAlt+C", ! selection.empty());
+    menu.addItem (1000, tr ("Colour the selected notes with it") + keyText ("pianoRoll.colourSelected"), ! selection.empty());
     {
         juce::PopupMenu colourAs;
         for (int c = 0; c < noteColourCount; ++c)
@@ -5934,7 +5934,7 @@ void PianoRollComponent::showColourMenu()
         for (int c = 0; c < noteColourCount; ++c)
             select.addColouredItem (3001 + c, tr ("Colour {0}", { juce::String (c + 1) }), theme::noteGroupColour (c, 0.9f),
                                     ! notetools::selectByColour (pattern, channelNotes(), c).empty(), false);
-        menu.addSubMenu (tr ("Select by colour") + "\tShift+C", select);
+        menu.addSubMenu (tr ("Select by colour") + keyText ("pianoRoll.selectByColour"), select);
     }
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&colourButton), [safe = juce::Component::SafePointer (this)] (int id) {
         if (safe == nullptr || id <= 0)
@@ -5962,7 +5962,7 @@ juce::PopupMenu PianoRollComponent::selectMenu()
         setSelection (pick (currentPattern (engine.getSong()), channelNotes()));
     };
     menu.addItem (theme::mnemonic (tr ("All"), 'a') + keyText ("pianoRoll.selectAll"), [this] { selectAll(); });
-    menu.addItem (theme::mnemonic (tr ("Invert selection"), 'I') + "\tShift+I", [this] { runAction ("pianoRoll.invertSelection"); });
+    menu.addItem (theme::mnemonic (tr ("Invert selection"), 'I') + keyText ("pianoRoll.invertSelection"), [this] { runAction ("pianoRoll.invertSelection"); });
     // round 190ta: FL's next three Select items (pianoroll-0227..0229), as the Playlist's
     // (FL 2026 live, raw/fl-pr-select.png: enabled with nothing selected too; then the view's span, as the Playlist's)
     menu.addItem (tr ("Select time around selection") + keyText ("pianoRoll.selectTimeAround"), [this] { runAction ("pianoRoll.selectTimeAround"); });
@@ -5987,10 +5987,10 @@ juce::PopupMenu PianoRollComponent::selectMenu()
     menu.addItem (theme::mnemonic (tr ("Muted notes"), 'm'), [choose] { choose ([] (const Pattern& p, const std::vector<int>& t) { return notetools::selectMuted (p, t); }); });
     menu.addItem (tr ("Overlapping notes"), [choose] { choose ([] (const Pattern& p, const std::vector<int>& t) { return notetools::selectOverlapping (p, t); }); });
     menu.addItem (tr ("Stacked notes (hidden duplicates)"), [choose] { choose ([] (const Pattern& p, const std::vector<int>& t) { return notetools::selectStacked (p, t); }); });
-    menu.addItem (theme::mnemonic (tr ("Same colour as the selection"), 'c') + "\tShift+C", [this] { runAction ("pianoRoll.selectByColour"); });
+    menu.addItem (theme::mnemonic (tr ("Same colour as the selection"), 'c') + keyText ("pianoRoll.selectByColour"), [this] { runAction ("pianoRoll.selectByColour"); });
     menu.addSeparator();
-    menu.addItem (tr ("Group the selected notes") + "\tShift+G", selection.size() > 1, false, [this] { runAction ("pianoRoll.groupNotes"); });
-    menu.addItem (tr ("Ungroup the selected notes") + "\tAlt+G", ! selection.empty(), false, [this] { runAction ("pianoRoll.ungroupNotes"); });
+    menu.addItem (tr ("Group the selected notes") + keyText ("pianoRoll.groupNotes"), selection.size() > 1, false, [this] { runAction ("pianoRoll.groupNotes"); });
+    menu.addItem (tr ("Ungroup the selected notes") + keyText ("pianoRoll.ungroupNotes"), ! selection.empty(), false, [this] { runAction ("pianoRoll.ungroupNotes"); });
     // FL's last Select item, alone after a line (round 190mp, DE-71; capture 190mp A3.4): Magic lasso, no key, off
     menu.addSeparator();
     menu.addItem (tr ("Magic lasso"), true, EditorGlobals::get().pianoRollMagicLasso, [] {
@@ -6222,14 +6222,14 @@ juce::PopupMenu PianoRollComponent::liveGridMenu()
                       }));
     }
     menu.addSeparator();
-    menu.addItem (tr ("Triplet Grid") + "\tCtrl+3", true, liveGrid.triplet, change ([] (livegrid::Grid& g) { g.triplet = ! g.triplet; }));
-    menu.addItem (tr ("Snap to Grid") + "\tCtrl+4", true, liveGrid.snap, change ([] (livegrid::Grid& g) { g.snap = ! g.snap; }));
+    menu.addItem (tr ("Triplet Grid") + keyText ("pianoRoll.liveGridTriplet"), true, liveGrid.triplet, change ([] (livegrid::Grid& g) { g.triplet = ! g.triplet; }));
+    menu.addItem (tr ("Snap to Grid") + keyText ("pianoRoll.liveGridSnap"), true, liveGrid.snap, change ([] (livegrid::Grid& g) { g.snap = ! g.snap; }));
     menu.addSeparator();
-    menu.addItem (tr ("Narrow Grid") + "\tCtrl+1", true, false, change ([] (livegrid::Grid& g) { livegrid::narrower (g); }));
-    menu.addItem (tr ("Widen Grid") + "\tCtrl+2", true, false, change ([] (livegrid::Grid& g) { livegrid::wider (g); }));
+    menu.addItem (tr ("Narrow Grid") + keyText ("pianoRoll.liveGridNarrower"), true, false, change ([] (livegrid::Grid& g) { livegrid::narrower (g); }));
+    menu.addItem (tr ("Widen Grid") + keyText ("pianoRoll.liveGridWider"), true, false, change ([] (livegrid::Grid& g) { livegrid::wider (g); }));
     menu.addSeparator();
-    menu.addItem (tr ("Quantize") + "\tCtrl+U", onLiveQuantize != nullptr, false, [safe] { if (safe != nullptr && safe->onLiveQuantize != nullptr) safe->onLiveQuantize(); });
-    menu.addItem (tr ("Quantize Settings...") + "\tCtrl+Shift+U", onLiveQuantizeSettings != nullptr, false, [safe] {
+    menu.addItem (tr ("Quantize") + keyText ("pianoRoll.liveQuantize"), onLiveQuantize != nullptr, false, [safe] { if (safe != nullptr && safe->onLiveQuantize != nullptr) safe->onLiveQuantize(); });
+    menu.addItem (tr ("Quantize Settings...") + keyText ("pianoRoll.liveQuantizeSettings"), onLiveQuantizeSettings != nullptr, false, [safe] {
         if (safe != nullptr && safe->onLiveQuantizeSettings != nullptr)
             safe->onLiveQuantizeSettings();
     });
@@ -7097,7 +7097,7 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
 
     if (cmd && ! alt && letter == 'L') // (round 190rw: Ctrl+Alt+L is the global view.detailToggle, the Clip-launch detail view)
     {
-        runOperation ([] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; });
+        runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; });
         return true;
     }
 
@@ -7106,7 +7106,7 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
     if (cmd && shift && (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey))
     {
         const auto steps = code == juce::KeyPress::rightKey ? 1 : -1;
-        runOperation ([grid, bar, steps] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, steps); return t; });
+        runNamedOperation (undonames::Action::noteRotate, [grid, bar, steps] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, steps); return t; });
         return true;
     }
 
