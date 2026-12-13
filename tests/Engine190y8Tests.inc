@@ -81,11 +81,12 @@ TEST (engine190y8_sawer_rate_sets_after_the_state_from_revision_13)
     CHECK (b > 0.0 && a > 1.05 * b); // (0.00960 vs 0.00868: the low pass glide adds level at 12)
 }
 
-// Sawer revision 13 while the song plays: FL calls a native generator once per 1/96 beat (Frida on FL's /R render: call k
-// from sample rint (k · 229.6875) at 120 bpm / 44.1 kHz, ties to even) and Sawer's control chunks start again at each
-// call, so the engine renders whole calls, whatever the host's blocks: the same samples at any block size. A note inside
-// a call starts at the next one, as in FL. Revision 12 keeps the host's blocks, playing or not.
-TEST (engine190y8_sawer_renders_fl_calls_of_a_96th_beat_from_revision_13)
+// Sawer revision 13 while the song plays: FL calls a native generator once per tick of the project's PPQ (Frida on FL's
+// /R render: at PPQ 96, call k from sample rint (k · 229.6875) at 120 bpm / 44.1 kHz, ties to even; PPQ 960: 22 / 23
+// samples) and Sawer's control chunks start again at each call, so the engine renders whole calls, whatever the host's
+// blocks: the same samples at any block size. A note inside a call starts at the next one, as in FL. Revision 12 keeps
+// the host's blocks, playing or not.
+TEST (engine190y8_sawer_renders_fl_calls_of_a_ppq_tick_from_revision_13)
 {
     using namespace lynx;
     ChannelDef base;
@@ -97,7 +98,7 @@ TEST (engine190y8_sawer_renders_fl_calls_of_a_96th_beat_from_revision_13)
     struct Ev { double tick; int key; bool on; };
     const double sr = 44100.0, bpm = 120.0, tps = bpm * 960.0 / (60.0 * sr);
     // (ticks: a call start, a tie at 5512.5 samples (→ 5512), a note off, a note on in the middle of a call)
-    auto run = [&] (int rev, const std::vector<int>& blocks, bool playing, const std::vector<Ev>& evs) {
+    auto run = [&] (int rev, const std::vector<int>& blocks, bool playing, const std::vector<Ev>& evs, int ppqOfSong = 96) {
         auto d = *c;
         d.engineRev = rev;
         auto inst = makeInstrument (d.instrument);
@@ -113,7 +114,7 @@ TEST (engine190y8_sawer_renders_fl_calls_of_a_96th_beat_from_revision_13)
         for (std::size_t b = 0; pos < total; ++b)
         {
             const int n = (int) std::min<long long> (blocks[b % blocks.size()], total - pos);
-            inst->setSongPlaying (playing);
+            inst->setSongPlaying (playing, ppqOfSong);
             inst->setSongPosition ((double) pos * tps);
             std::fill (l.begin(), l.begin() + n, 0.0f);
             std::fill (r.begin(), r.begin() + n, 0.0f);
@@ -158,6 +159,9 @@ TEST (engine190y8_sawer_renders_fl_calls_of_a_96th_beat_from_revision_13)
     std::sort (late.begin(), late.end(), [] (const Ev& x, const Ev& y) { return x.tick < y.tick; });
     std::sort (there.begin(), there.end(), [] (const Ev& x, const Ev& y) { return x.tick < y.tick; });
     CHECK (run (13, { 256 }, true, late) == run (13, { 128 }, true, there));
+    // PPQ 960: calls of a 960th beat, again whatever the blocks, and not those of PPQ 96
+    const auto p1 = run (13, { 256 }, true, song, 960), p2 = run (13, { 64, 13 }, true, song, 960);
+    CHECK (p1 == p2 && p1 != a);
     // stopped: the host's blocks (live playing answers at once)
     const auto s1 = run (13, { 256 }, false, song), s2 = run (13, { 64 }, false, song);
     CHECK (s1 != a && s1 != s2);
