@@ -926,6 +926,49 @@ struct RackView::Impl
         return std::clamp ((float) zoneMin() + (float) (x - row.getX()) * (128.0f - (float) zoneMin()) / (float) row.getWidth(), (float) zoneMin(), 127.0f);
     }
 
+    // A zone's right-click menu (round 190yo, ledger A-InstrumentRack:6.0:150810; Live 12 checked, raw/l24 … l27): Live's
+    // Delete (the chain) and Distribute Ranges Equally, in Live's order. Live's third part (Small / Medium / Large, the
+    // zone editor's height) is not built: LYNX's zone rows have one height. Live has no "Select All With Same Range".
+    void showZoneMenu (int c)
+    {
+        edit ([c] (PatcherDoc& d) { rack::rackOf (d)->selectedChain = c; }, false);
+        zoneMenu (c).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&owner).withMousePosition());
+    }
+    juce::PopupMenu zoneMenu (int c)
+    {
+        juce::PopupMenu menu;
+        const auto* r = rack();
+        if (r == nullptr)
+            return menu;
+        addMenuItem (menu, tr ("Delete"), shortcut (juce::KeyPress::deleteKey, false), r->chains.size() > 1 || r->drum,
+                     [this, c] { edit ([c] (PatcherDoc& d) { rack::removeChain (d, c); }); });
+        menu.addSeparator();
+        menu.addItem (tr ("Distribute Ranges Equally"), r->chains.size() > 1, false, [this] { distributeZones(); });
+        return menu;
+    }
+
+    // Distribute Ranges Equally: the shown zones (Key, Vel or Chain) of every chain side by side over the whole range, in
+    // the chains' order, without fades (Live's "stairstep": one equal part each, the last one up to 127). LYNX selects one
+    // chain at a time, so every chain takes part (Live: the selected chains).
+    void distributeZones()
+    {
+        const auto lowest = zoneMin();
+        edit ([this, lowest] (PatcherDoc& d) {
+            const auto* r = rack::rackOf (d);
+            if (r == nullptr || r->chains.empty())
+                return;
+            const auto n = (int) r->chains.size();
+            const auto span = 128 - lowest;
+            for (int c = 0; c < n; ++c)
+            {
+                RackZone z;
+                z.lo = z.fadeLo = lowest + c * span / n;
+                z.hi = z.fadeHi = c + 1 == n ? 127 : lowest + (c + 1) * span / n - 1;
+                setZone (d, c, z);
+            }
+        });
+    }
+
     void setZone (PatcherDoc& d, int c, const RackZone& z)
     {
         auto* r = rack::rackOf (d);
@@ -2231,6 +2274,8 @@ struct RackView::Impl
             const auto row = zoneRow (c);
             if (! row.expanded (0, 1).contains (p))
                 continue;
+            if (e.mods.isPopupMenu())
+                return showZoneMenu (c);
             const auto z = zoneOf (r.chains[(std::size_t) c]);
             const auto x0 = zoneX (row, (float) z.lo), x1 = zoneX (row, (float) z.hi + 1.0f);
             const auto f0 = zoneX (row, (float) z.fadeLo), f1 = zoneX (row, (float) z.fadeHi + 1.0f);
@@ -2441,7 +2486,20 @@ struct RackView::Impl
             const auto to = r != nullptr ? padAt (*r, e.getPosition()) : -1;
             const auto from = dragKey;
             dragKey = -1;
-            if (r != nullptr && to >= 0 && to != from && e.getDistanceFromDragStart() > 4)
+#if JUCE_MAC
+            const auto copying = e.mods.isAltDown(); // (Live's copy-drag: Option on a Mac)
+#else
+            const auto copying = e.mods.isCtrlDown();
+#endif
+            if (r != nullptr && to >= 0 && to != from && e.getDistanceFromDragStart() > 4 && copying && rack::padChain (*r, from) >= 0)
+            {
+                // round 190yo (ledger A-DrumRack:9.0:7f8642; Live 12 checked, raw/l05 + l06): Ctrl-drag of a pad onto
+                // another copies it there: the target's chains go, the source's are copied onto the target's note (an
+                // empty target too); the source stays. Live's Edit menu has no Copy / Paste / Duplicate for a pad (raw/l03).
+                edit ([from, to] (PatcherDoc& d) { rack::copyPadOnto (d, from, to); });
+                emptyPadKey = -1;
+            }
+            else if (r != nullptr && to >= 0 && to != from && e.getDistanceFromDragStart() > 4)
             {
                 // Live's drag of a pad onto another: the two trade places (an empty one too)
                 const auto had = rack::padChain (*r, from) >= 0;
@@ -2537,7 +2595,9 @@ struct RackView::Impl
         });
     }
 
-    void showChainMenu (int c)
+    void showChainMenu (int c) { chainMenu (c).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&owner).withMousePosition()); }
+
+    juce::PopupMenu chainMenu (int c)
     {
         juce::PopupMenu menu;
         if (drum()) // (round 190ec) a Drum Rack: a new chain on the first free pad; return chains
@@ -2552,14 +2612,24 @@ struct RackView::Impl
             {
                 menu.addItem (tr ("Rename"), [this, c] { renameChain (c); });
                 menu.addItem (tr ("Delete return chain"), [this, k = c - (int) r->chains.size()] { edit ([k] (PatcherDoc& d) { rack::removeReturn (d, k); }); });
-                menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&owner).withMousePosition());
-                return;
+                return menu;
             }
         }
         else
             menu.addItem (tr ("Add chain"), [this] { edit ([] (PatcherDoc& d) { rack::addChain (d); }); });
+        // round 190yo (ledger A-InstrumentRack:4.5:c9d4e6, B-AudioEffectRack:4.5:c30590; Live 12 checked, raw/l07 + l08):
+        // Live's chain menu starts with Cut Ctrl+X and Copy Ctrl+C; Live pastes with Edit › Paste, which LYNX's rack has
+        // no route to, so Paste is the next item here (into a rack of the same kind: after the chain right-clicked)
+        menu.addSeparator();
         if (c >= 0)
         {
+            addMenuItem (menu, tr ("Cut"), shortcut ('X', true), true, [this, c] { copyChain (c, true); });
+            addMenuItem (menu, tr ("Copy"), shortcut ('C', true), true, [this, c] { copyChain (c, false); });
+        }
+        addMenuItem (menu, tr ("Paste"), shortcut ('V', true), canPasteChain(), [this, c] { pasteChain (c); });
+        if (c >= 0)
+        {
+            menu.addSeparator();
             menu.addItem (tr ("Rename"), [this, c] { renameChain (c); });
             menu.addItem (tr ("Duplicate"), [this, c] { edit ([c] (PatcherDoc& d) { rack::duplicateChain (d, c); }); });
             menu.addItem (tr ("Delete"), rack()->chains.size() > 1 || drum(), false, [this, c] { edit ([c] (PatcherDoc& d) { rack::removeChain (d, c); }); });
@@ -2589,7 +2659,7 @@ struct RackView::Impl
                 rack::compile (d);
             });
         });
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&owner).withMousePosition());
+        return menu;
     }
 
     void showVariationMenu (int v)
@@ -3063,10 +3133,59 @@ struct RackView::Impl
         });
     }
 
+    // The chain clipboard (round 190yo): the rack's document as it was when a chain was cut or copied, and that chain.
+    // One for the whole app, so a chain goes from one rack to another of the same kind.
+    struct ChainClipboard
+    {
+        std::optional<PatcherDoc> doc;
+        int chain = -1;
+    };
+    static ChainClipboard& chainClipboard()
+    {
+        static ChainClipboard clip;
+        return clip;
+    }
+    void copyChain (int c, bool cut)
+    {
+        const auto* r = rack();
+        if (r == nullptr || c < 0 || c >= (int) r->chains.size())
+            return;
+        chainClipboard() = { shown, c };
+        if (cut && (r->chains.size() > 1 || r->drum))
+            edit ([c] (PatcherDoc& d) { rack::removeChain (d, c); });
+    }
+    bool canPasteChain() const
+    {
+        const auto& clip = chainClipboard();
+        const auto* src = clip.doc ? rack::rackOf (*clip.doc) : nullptr;
+        const auto* r = rack();
+        return src != nullptr && r != nullptr && src->kind == r->kind && src->drum == r->drum;
+    }
+    void pasteChain (int after)
+    {
+        if (! canPasteChain())
+            return;
+        const auto clip = chainClipboard();
+        emptyPadKey = -1;
+        edit ([clip, after] (PatcherDoc& d) { rack::pasteChain (*clip.doc, clip.chain, d, after); });
+    }
+
     // the pad's own keys while it has the keyboard focus (Live's shortcuts in its pad menu)
     bool padKey (const juce::KeyPress& k)
     {
         const auto* r = rack();
+        // round 190yo: the chain menu's Cut / Copy / Paste keys while the chain list is shown (Live's Ctrl+X / C / V on a
+        // selected chain; a Drum Rack's pad itself has none in Live, raw/l03)
+        if (r != nullptr && r->showChains && k.getModifiers().isCommandDown() && ! k.getModifiers().isShiftDown() && ! k.getModifiers().isAltDown())
+        {
+            const auto code = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) k.getKeyCode());
+            const auto c = r->selectedChain;
+            const auto valid = c >= 0 && c < (int) r->chains.size() && (! r->drum || emptyPadKey < 0);
+            if ((code == 'C' || code == 'X') && valid)
+                return copyChain (c, code == 'X'), true;
+            if (code == 'V' && canPasteChain())
+                return pasteChain (valid ? c : -1), true;
+        }
         if (r == nullptr || ! r->drum || emptyPadKey >= 0)
             return false;
         const auto key = selectedPadKey (*r);
@@ -3712,6 +3831,17 @@ ui::Hint RackView::hintAt (juce::Point<int> p)
     return {};
 }
 int RackView::inlineDeviceCountForCheck() const { return (int) impl->inlineCards.size(); }
+juce::PopupMenu RackView::chainMenuForCheck (int chain)
+{
+    impl->refresh();
+    return impl->chainMenu (chain);
+}
+juce::PopupMenu RackView::zoneMenuForCheck (int chain)
+{
+    impl->refresh();
+    return impl->zoneMenu (chain);
+}
+void RackView::padCopyForCheck (int fromKey, int toKey) { impl->edit ([fromKey, toKey] (PatcherDoc& d) { rack::copyPadOnto (d, fromKey, toKey); }); }
 juce::Rectangle<int> RackView::inlineDeviceBoundsForCheck (int device) const
 {
     return device >= 0 && device < (int) impl->inlineCards.size() ? impl->inlineCards[(std::size_t) device].box : juce::Rectangle<int>();
