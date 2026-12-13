@@ -575,6 +575,10 @@ target_include_directories(perfbench PRIVATE tools)
 add_executable(nativebench tools/nativebench.cpp)
 target_link_libraries(nativebench PRIVATE lynx_core)
 target_include_directories(nativebench PRIVATE tools)
+# the native effects' sleep in silence, bit for bit: sleep off vs on over a script (round 190yf): sleepcheck [--fl <Data>] ...
+add_executable(sleepcheck tools/sleepcheck.cpp)
+target_link_libraries(sleepcheck PRIVATE lynx_core)
+target_include_directories(sleepcheck PRIVATE tools)
 # the recording path (take streams + WAV writers) without an audio device (round 190pz): recbench --dir <folder> [--takes N] ...
 add_executable(recbench tools/recbench.cpp)
 target_link_libraries(recbench PRIVATE lynx_core)

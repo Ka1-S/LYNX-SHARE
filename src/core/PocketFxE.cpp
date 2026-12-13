@@ -1,4 +1,5 @@
 #include "core/PocketFx.h"
+#include "core/FxSleep.h"
 
 // Pocket EQ, Pocket Graphic EQ and Pocket Filter: FL Studio Mobile's Equalizer ("Param EQ", module 3), Graphic EQ
 // (module 7) and Filter (module 9), rebuilt in round 190dw from FLM's laws (the study notes are
@@ -158,21 +159,28 @@ inline float biquad (const Coefs& c, float x0, float x1, float x2, float y1, flo
 // pipeline: the input enters band 4, and each band takes the output its neighbour produced one half-sample earlier.
 class Equalizer final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         gate.prepare (fs, 10.0);
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& ch : st)
             ch = {};
         dirty = true;
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         for (int k = 0; k < eqParams; ++k)
             if (p[(std::size_t) k] != last[(std::size_t) k])
                 dirty = true;
@@ -266,21 +274,28 @@ constexpr float graphicCentres[8] { 80.0f, 160.0f, 375.0f, 750.0f, 1500.0f, 3000
 
 class GraphicEq final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         gate.prepare (fs, 10.0);
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& ch : st)
             ch = {};
         dirty = true;
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         for (int k = 0; k < graphicEqParams; ++k)
             if (p[(std::size_t) k] != last[(std::size_t) k])
                 dirty = true;
@@ -354,21 +369,28 @@ private:
 // Type change), as FLM does.
 class Filter final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         gate.prepare (fs, 6.0);
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& ch : st)
             ch = {};
         dirty = true;
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (p[0] != last[0] || p[1] != last[1] || p[2] != last[2])
             dirty = true;
         const auto slope = (int) (p[3] + p[3]);

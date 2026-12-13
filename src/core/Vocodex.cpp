@@ -11,6 +11,7 @@
 #include "core/FlEffects.h"
 #include "core/Instruments.h"
 #include "core/SytrusEngine.h"
+#include "core/FxSleep.h"
 
 // The engine's rounding is part of its behaviour (the reference matches FL's DLL to the last bits): no fused
 // multiply-add contraction, whatever the target CPU.
@@ -2634,6 +2635,8 @@ namespace
 {
 class VocodexEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     static constexpr int chunk = 2048;
 
@@ -2682,6 +2685,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         delete pending.exchange (nullptr); // (set up for the previous rate)
         delete retired.exchange (nullptr);
         rate = sr;
@@ -2702,6 +2706,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         if (runsEngine())
             cur->engine.flush();
         sgEngine.reset();
@@ -2721,17 +2726,22 @@ public:
 
     void setSidechain (const float* left, const float* right) noexcept override
     {
+        restGuard.side (0, left, right); // round 190yf
         side[0] = { left, right };
         useSide[0] = true;
     }
     void setSidechain2 (const float* left, const float* right) noexcept override
     {
+        restGuard.side (1, left, right); // round 190yf
         side[1] = { left, right };
         useSide[1] = true;
     }
 
     void process (float* l, float* r, int n, const EffectParams& params, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto sides = side;
         const auto used = useSide;
         useSide = { false, false };
@@ -2838,6 +2848,7 @@ public:
     // switches) is set up here and handed over; a new layout, carrier or Soundgoodizer setting builds a new effect.
     bool acceptState (const std::vector<std::uint8_t>& slotState) noexcept override
     {
+        restGuard.wake(); // round 190yf
         if (cur == nullptr || rate <= 0.0 || ! runsEngine())
             return false;
         delete retired.exchange (nullptr, std::memory_order_acq_rel);

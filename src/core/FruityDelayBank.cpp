@@ -7,6 +7,7 @@
 
 #include "core/Effects.h"
 #include "core/StateHandoff.h"
+#include "core/FxSleep.h"
 
 // Bit-exactness with FL's plugin needs every float operation in the plugin's order and precision: no contraction into
 // fused multiply-adds, and the x87 extended precision of its pan law kept (long double; 80-bit on every x86 target LYNX
@@ -1058,6 +1059,8 @@ namespace
 {
 class DelayBankEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     explicit DelayBankEffect (const std::vector<std::uint8_t>& slotState) : state (parse (slotState).value_or (defaultState())), accepted (state) {}
 
@@ -1065,6 +1068,7 @@ public:
     // oversampling need a new engine
     bool acceptState (const std::vector<std::uint8_t>& bytes) noexcept override
     {
+        restGuard.wake(); // round 190yf
         const auto s = parse (bytes);
         if (! s || s->p[131] != accepted.p[131] || s->p[132] != accepted.p[132])
             return false;
@@ -1085,13 +1089,21 @@ public:
 
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = sampleRate;
         engine.reset();
     }
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
 
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         bpm = bpm > 0.0 ? bpm : 120.0;
         int g[globalControls];
         for (int i = 0; i < globalControls; ++i)

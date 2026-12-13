@@ -16,6 +16,7 @@
 #include <cstring>
 
 #include "core/PlateReverb.h"
+#include "core/FxSleep.h"
 
 namespace lynx
 {
@@ -999,9 +1000,12 @@ namespace
 {
 class Reeverb2Effect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = (int) std::lround (sampleRate);
         ready = false;
         engine.reserve (rate, 8192); // (its first block allocated its lines on the audio thread; round 167e)
@@ -1009,6 +1013,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         if (ready)
             engine.flush();
         directZ[0] = directZ[1] = 0.0;
@@ -1016,6 +1021,9 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto s = reeverb2::fromParams (params);
         if (! ready)
         {
@@ -1068,9 +1076,12 @@ std::int32_t i32 (const std::vector<std::uint8_t>& d, std::size_t at)
 }
 class Reeverb1Effect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = (int) std::lround (sampleRate);
         ready = false;
         engine.reserve (rate, 8192);
@@ -1078,12 +1089,16 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         if (ready)
             engine.flush();
     }
 
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto raw = reeverb1::fromParams (params);
         if (! ready)
         {

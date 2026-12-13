@@ -1,4 +1,5 @@
 #include "core/MaximusFx.h"
+#include "core/FxSleep.h"
 
 #include <cmath>
 #include <cstdio>
@@ -66,6 +67,8 @@ namespace
 {
 class MaximusEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     MaximusEffect (const std::vector<std::uint8_t>& slotState, int rev) : engineRev (rev)
     {
@@ -76,14 +79,22 @@ public:
 
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         if (preset != nullptr)
             engine.prepare (preset, sampleRate, mix, engineRev); // allocates; called off the audio thread by the host
     }
 
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
 
     void process (float* left, float* right, int n, const EffectParams&, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, fxsleep::noParams(), 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         engine.process (left, right, n);
     }
 

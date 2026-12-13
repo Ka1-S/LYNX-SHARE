@@ -46,10 +46,26 @@ namespace
 {
 class SoundboardFx final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
-    void prepare (double rate) noexcept override { engine.prepare (rate); }
-    void reset() noexcept override { engine.reset(); }
-    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override { engine.process (l, r, n, p.data()); }
+    void prepare (double rate) noexcept override
+    {
+        restGuard.prepare (rate); // round 190yf
+        engine.prepare (rate);
+    }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
+    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
+    {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
+        engine.process (l, r, n, p.data());
+    }
 
 private:
     soundboard::Engine engine;
@@ -102,10 +118,26 @@ namespace
 {
 class PlatterFx final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
-    void prepare (double rate) noexcept override { engine.prepare (rate); }
-    void reset() noexcept override { engine.reset(); }
-    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override { engine.process (l, r, n, p.data()); }
+    void prepare (double rate) noexcept override
+    {
+        restGuard.prepare (rate); // round 190yf
+        engine.prepare (rate);
+    }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
+    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
+    {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
+        engine.process (l, r, n, p.data());
+    }
 
 private:
     platter::Engine engine;

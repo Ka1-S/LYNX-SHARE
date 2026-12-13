@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "core/Denormals.h"
+#include "core/FxSleep.h"
 
 // Bit-exactness with FL's plugins needs every float operation in the plugin's order and precision: no contraction
 // into fused multiply-adds, and the x87 extended precision of Delay 2's loops kept (long double; 80-bit on every x86
@@ -1210,9 +1211,12 @@ int rawOf (float p, int lo, int hi) noexcept
 
 class Delay2Effect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         // the engine and its line (room for tempos down to 60 BPM) are made here, off the audio thread
         rate = sampleRate;
         Delay2State s;
@@ -1221,10 +1225,17 @@ public:
         engine->reserve (60.0);
         fresh = true;
     }
-    void reset() noexcept override { fresh = true; }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        fresh = true;
+    }
 
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         Delay2State s;
         for (int i = 0; i < delay2Controls; ++i)
             s.v[(std::size_t) i] = rawOf (params[(std::size_t) i], delay2Min[(std::size_t) i], delay2Max[(std::size_t) i]);

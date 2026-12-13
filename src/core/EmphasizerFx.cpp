@@ -8,6 +8,7 @@
 #include "core/DelphiMath.h"
 #include "core/Denormals.h"
 #include "core/IldspMath.h"
+#include "core/FxSleep.h"
 
 // Clean-room rebuild of FL's Emphasizer (docs/analise/REA_rodada154.md). Float32 throughout like the library; the
 // coefficient set-up uses double exp then rounds to float, the gains use the library's expf.
@@ -320,16 +321,25 @@ namespace
 {
 class EmphasizerEffect final : public Effect
 {
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190yf: core/FxSleep.h (clean only when new)
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = (float) sampleRate;
         ready = false;
     }
-    void reset() noexcept override {} // FL's flush only resets the plug-in's meters
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    } // FL's flush only resets the plug-in's meters
     int latencySamples() const noexcept override { return (int) std::lround (rate * 0.002f); } // reported to FL's PDC
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         std::array<int, numParams> raw {};
         for (int k = 0; k < numParams; ++k)
             raw[(std::size_t) k] = (int) std::lround (std::clamp (params[(std::size_t) k], 0.0f, 1.0f) * rawMax[(std::size_t) k]);

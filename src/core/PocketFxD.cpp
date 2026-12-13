@@ -8,6 +8,7 @@
 
 #include "core/Denormals.h"
 #include "core/PocketTape.h"
+#include "core/FxSleep.h"
 
 // Pocket Comb Filter: FL Studio Mobile's Comb Filter (module 40), rebuilt from docs/analise/REA_rodada190by.md
 // (clean-room: FLM's laws restated as formulas, no Image-Line code or data). Single precision like FLM, except where
@@ -408,15 +409,19 @@ struct MultibandBand
 
 class Multiband final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = (float) (sampleRate > 0.0 ? sampleRate : 44100.0);
         lowHz = highHz = -1.0f;
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& x : cross)
             x.clear();
         for (auto& b : bands)
@@ -425,6 +430,9 @@ public:
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         ScopedFlushDenormals ftz;
         if (const auto f = multibandCrossoverHz (p[1]); f != lowHz)
             cross[0].design (lowHz = f, fs);

@@ -212,9 +212,12 @@ namespace
 // ================================================================== Fret Channel: the effect
 class FretChannel final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         sr = rate;
         eqComp.prepare (rate);
         amp.prepare (rate);
@@ -222,6 +225,7 @@ public:
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         eqComp.reset();
         amp.reset();
         for (auto& line : phaseLine) line.fill (0.0f);
@@ -240,10 +244,13 @@ public:
         if (k == 0) return eqComp.controlOutput (0);
         return meters.read (k);
     }
-    void setSidechain (const float* l, const float* r) noexcept override { scL = l; scR = r; }
+    void setSidechain (const float* l, const float* r) noexcept override { restGuard.side (0, l, r); /* round 190yf */ scL = l; scR = r; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         namespace f = fret;
         const float* sideL = scL;
         const float* sideR = scR;
@@ -503,14 +510,18 @@ private:
 // ================================================================== Shell Channel: the effect
 class ShellChannel final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         sr = rate;
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& line : inLine) line.fill (0.0f);
         pos = 0;
         gateEnv = 0.0;
@@ -536,6 +547,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         namespace s = shell;
         design (p);
         const auto inGain = (float) dbToGain (s::gainDb (p[s::input]));
