@@ -241,7 +241,7 @@ int noteNumber (const std::string& textIn)
     if (i >= text.size())
         return -1;
     const auto octave = toInt (text.substr (i), -100);
-    if (octave == -100)
+    if (octave == -100 || octave < -1000 || octave > 1000) // (a damaged octave: no int overflow)
         return -1;
     return n + (octave + 1) * 12; // c4 = 60
 }

@@ -37,7 +37,12 @@ namespace lynx
 {
 namespace
 {
-std::int64_t ticksOf (double beats) noexcept { return (std::int64_t) std::llround (beats * ppq); }
+std::int64_t ticksOf (double beats) noexcept
+{
+    // (a damaged file's beats can be huge or not a number: ±1e12 ticks keeps every difference of two in int64)
+    const auto t = beats * ppq;
+    return std::isfinite (t) ? (std::int64_t) std::llround (std::clamp (t, -1.0e12, 1.0e12)) : 0;
+}
 
 std::string joinPath (const std::string& folder, const std::string& rel)
 {

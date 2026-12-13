@@ -5,6 +5,8 @@
 #include "core/Harmor.h"
 #include "core/MidiOut.h"
 #include "core/Morphine.h"
+#include "core/FlmDwSampler.h"
+#include "core/FlmImport.h"
 #include "core/Ogun.h"
 
 TEST (security190yb_love_philter_mode_out_of_range)
@@ -177,6 +179,9 @@ TEST (security190yb_sfz_network_paths_and_huge_numbers)
     rig.inst->noteOn (72, 0.8f);
     const auto x = rig.run (0.2);
     CHECK (std::all_of (x.begin(), x.end(), [] (float v) { return std::isfinite (v); }));
+    // fuzzing: a note name's octave of 800000001 overflowed int; such a name is no note
+    CHECK (lynx::sfz::noteNumber ("c800000001") == -1 && lynx::sfz::noteNumber ("g#-1837658567") == -1);
+    CHECK (lynx::sfz::noteNumber ("c4") == 60 && lynx::sfz::noteNumber ("c1000") == 12012 && lynx::sfz::noteNumber ("c1001") == -1);
 }
 
 namespace sec190yb
@@ -268,4 +273,31 @@ TEST (security190yb_morphine_point_list_that_does_not_fit)
                 break;
             }
     CHECK (patched > 0);
+}
+
+TEST (security190yb_flm_values_out_of_any_range)
+{
+    // fuzzing, FL Studio Mobile: a drum pad's huge time shift (1e20 or 1e300 beats: finite, so the reader kept it) put a
+    // note at INT64_MIN ticks (its length then overflowed), and a DirectWave pitch of inf overflowed int; such a note is
+    // not played, such a pitch is 0
+    using namespace lynx;
+    namespace t = flm190bs;
+    const std::vector<float> d (flm::samplepad::defaults, flm::samplepad::defaults + flm::samplepad::count);
+    const auto bytes = t::song ({ t::rack (flm::kindMaster, {}),
+                                  t::rack (flm::kindNormal, {}, { t::sampleOf ({ "Plain", d }), t::sampleOf ({ "Late", d, false, 1.0e300 }),
+                                                                  t::sampleOf ({ "Early", d, false, -1.0e300 }), t::sampleOf ({ "Later", d, false, 1.0e20 }) }),
+                                  t::channel (flm::kindMaster, "MASTER", 0, {}),
+                                  t::channel (flm::kindNormal, "Kit", 1, { t::lane (3, "Kit", { t::clip (0, 4, 4, 0, 1, { { 0, 0.25, 0 }, { 1, 0.25, 1 }, { 2, 0.25, 2 }, { 3, 0.25, 3 } }) }) }) });
+    FlpImportReport report;
+    const auto song = importFlm (bytes, t::anyFile (&report));
+    CHECK (song.has_value() && song->patterns.size() == 1);
+    if (! song || song->patterns.size() != 1)
+        return;
+    for (const auto& n : song->patterns[0].notes)
+        CHECK (n.start >= 0 && n.start < song->patterns[0].lengthTicks && n.length >= 1 && n.start + n.length <= song->patterns[0].lengthTicks);
+    CHECK (song->patterns[0].notes.size() == 2); // "Late" and "Later" (pushed past the clip) are not played; "Early" starts at 0
+
+    CHECK (flmdw::pitchSemitones (0.5f) == 0 && flmdw::pitchSemitones (1.0f) == 24 && flmdw::pitchSemitones (0.0f) == -24);
+    CHECK (flmdw::pitchSemitones (std::numeric_limits<float>::infinity()) == 0 && flmdw::pitchSemitones (std::numeric_limits<float>::quiet_NaN()) == 0);
+    CHECK (flmdw::pitchSemitones (1.0e30f) == 1000 && flmdw::pitchSemitones (-1.0e30f) == -1000);
 }

@@ -250,7 +250,11 @@ double onePoleRate (float v, double k) noexcept
     return 0.0002 / ((double) (a * a * a * a) * k);
 }
 
-int pitchSemitones (float v) noexcept { return (int) (v * 48.0f - 24.0f); }
+int pitchSemitones (float v) noexcept
+{
+    const auto st = v * 48.0f - 24.0f;
+    return std::isfinite (st) ? (int) std::clamp (st, -1000.0f, 1000.0f) : 0; // (a damaged value: no int overflow)
+}
 int filterKind (float v) noexcept { return std::clamp ((int) (v * 3.0f), 0, 3); }
 
 double cutoffHz (float cutoff, double keyTerm, double envTerm) noexcept
