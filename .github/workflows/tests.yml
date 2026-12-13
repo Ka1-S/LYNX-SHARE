@@ -202,7 +202,9 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          xvfb-run -a build/LYNX_artefacts/Release/LYNX --textfitgate "$PWD/textfit" "en pt-BR es fr de it ru pl tr id nl" \
+          # (round 190yn) on the baseline's screen, 1600 x 900 (tests/textfit-baseline.tsv's first line): xvfb-run's default
+          # 640 x 480 screen squeezes windows sized from the screen (the plugin picker cut its row texts in ru only)
+          xvfb-run -a -s "-screen 0 1600x900x24" build/LYNX_artefacts/Release/LYNX --textfitgate "$PWD/textfit" "en pt-BR es fr de it ru pl tr id nl" \
             --baseline "$PWD/tests/textfit-baseline.tsv" || { cat textfit/report.txt; tail -n +1 textfit/*-textfit.txt; exit 1; }
           cat textfit/report.txt
 
