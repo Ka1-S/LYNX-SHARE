@@ -1102,7 +1102,13 @@ struct ChannelDef
     // song position at the call's first sample). Sytrus keeps the host's blocks (core/FlCalls.h).
     // A generator node of a Patcher, 14 (round 190yg): it hears whether the song plays, the project's PPQ and the moving
     // tempo as a channel does (before: none of them), so a Sawer / SimSynth node renders FL's calls too.
-    int engineRev = 14;
+    // 15 is reserved for round 190wp's Sytrus fix (not in this line yet).
+    // Sampler / audio clip 16 (round 190yk, E-resampling): past the sample's end the voice keeps reading through FL's
+    // end fade, the taps past the last frame being that frame, as FL's render does (before: the last value read was
+    // held); an audio clip's sharp end (declick modes 0 / 1) holds its last frame through that fade (mode 1: its release),
+    // a clip from its sample's first frame takes no start transient (modes 1 / 2), and a start offset half-way between
+    // two frames plays from the even one (FL's renders, flpgen190yk clipend / clipstart / clipoffs).
+    int engineRev = 16;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1441,8 +1447,9 @@ struct EffectSlot
     // 190wv): Echoform's delay-time glide is bounded, so a large jump of the time (1/4 -> 8/1) no longer runs the read
     // head backwards at ~128x through the line (a burst of noise); before: a plain 0.12 s one-pole glide. 9 (round 190xs):
     // Echoform's Hybrid engine (both laws) and Tape voicings glide a new time the same way, reading between samples while
-    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes).
-    int engineRev = 9;
+    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes). 16 (round 190yk; 10…15 are
+    // left to the rounds that run beside it): Vintage Phaser reports its up-sampler's 44 samples of latency, as FL does.
+    int engineRev = 16;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

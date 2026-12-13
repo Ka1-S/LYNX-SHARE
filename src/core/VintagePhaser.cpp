@@ -371,6 +371,14 @@ public:
 
     void reset() noexcept override { prepare (fs); }
 
+    // Round 190yk (E-pdc 7bf33e, effect revision 16): FL reports the up-sampler's delay, 44 samples (88·OS + 1 taps of
+    // windowed sinc at OS times the rate: 44 at the rate whatever the oversampling), and its PDC delays the other paths
+    // by as much — FL's /R render of a burst through Vintage Phaser (insert 1) and dry (insert 2) puts the wet one 4
+    // samples after the dry one; LYNX, reporting 0, put it 48 after (the same output 44 samples later: -62 dB null).
+    // A slot of an earlier revision reports 0, as before.
+    int latencySamples() const noexcept override { return engineRev >= 16 ? 44 : 0; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
+
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / 960.0; }
 
     void process (float* l, float* r, int n, const EffectParams& params, double bpm) noexcept override
@@ -387,6 +395,8 @@ public:
     }
 
 private:
+    int engineRev = 0;
+
     void rebuild()
     {
         for (int i = 0; i < vintagePhaserParamCount; ++i)

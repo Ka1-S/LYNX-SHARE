@@ -14,7 +14,7 @@ struct Edge189i
 {
     std::vector<float> head, tail;
 };
-Edge189i edge189i (int mode, std::uint16_t shape, float fadeIn = 0.0f, float fadeOut = 0.0f, float elapsed = 0.0f)
+Edge189i edge189i (int mode, std::uint16_t shape, float fadeIn = 0.0f, float fadeOut = 0.0f, float elapsed = 0.0f, int rev = 14)
 {
     auto data = std::make_shared<lynx::SampleData>();
     data->sampleRate = 44100.0;
@@ -24,6 +24,7 @@ Edge189i edge189i (int mode, std::uint16_t shape, float fadeIn = 0.0f, float fad
     lynx::ChannelDef def;
     def.instrument = lynx::InstrumentKind::audioClip;
     def.sampler.declickMode = mode;
+    def.engineRev = rev; // (revision 16, round 190yk: a sharp end holds the last frame under FL's end fade)
     clip->configure (def, 120.0);
     const auto key = lynx::audioClipKey (3);
     clip->setNextClipFades (elapsed, 20000.0f, fadeIn, fadeOut, shape);
@@ -59,6 +60,15 @@ TEST (playlist189i_clip_end_declick)
     CHECK (std::abs (sounding189i (edge189i (2, 0).tail) - 882) <= 2); // Transient (bleeding): 20 ms
     CHECK (sounding189i (edge189i (0, 0).tail) == 0); // Out only: sharp
     CHECK (sounding189i (edge189i (1, 0).tail) == 0); // Transient (no bleeding): sharp
+    // Engine revision 16 (round 190yk, FL /R render flpgen190yk clipend): FL's "sharp" end of modes 0 / 1 is its sample
+    // end — the last frame held under the 441-step end fade (mode 1: its release) — not a cut to 0
+    for (const int mode : { 0, 1 })
+    {
+        const auto now = edge189i (mode, 0, 0.0f, 0.0f, 0.0f, 16);
+        CHECK (now.tail[0] > 0.9f * now.head.back() && now.tail[0] <= now.head.back() * 1.001f);
+        CHECK (sounding189i (now.tail) > 100 && sounding189i (now.tail) < 1000);
+    }
+    CHECK (sounding189i (edge189i (3, 64, 0.0f, 0.0f, 0.0f, 16).tail) == 0); // (Disabled / manual ends stay cut in mode 3)
     CHECK (sounding189i (edge189i (3, 64).tail) == 0);
     CHECK (sounding189i (edge189i (3, 256).tail) == 0);
     CHECK (sounding189i (edge189i (3, 0, 0.0f, 100.0f).tail) == 0);
