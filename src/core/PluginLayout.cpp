@@ -1244,6 +1244,7 @@ Layout lynxTune()
     // --- top bar: input
     v.push_back (section (0, 0, 334, 92, TR_NOOP ("INPUT")));
     v.push_back (knob (34, 44, 30, "Tracking", TR_NOOP ("TRACKING"), 70, 0));
+    v.back().captionW = 56; // (round 190yo: whole captions, "TRACKI…" / "THRO…" / "BREA…" before)
     menu (66, 40, 106, "Range", TR_NOOP ("Input type"), TR_NOOP ("Soprano|Alto / Tenor|Low male|Instrument"));
     menu (178, 40, 52, "Key", TR_NOOP ("Key"), "C|C#|D|D#|E|F|F#|G|G#|A|A#|B");
     menu (236, 40, 92, "Scale", TR_NOOP ("Scale"),
@@ -1261,8 +1262,11 @@ Layout lynxTune()
     // round 190bb (issue #103): + BREATH (Breathiness: aspiration noise with the voice's formants), the third knob of
     // the voice-character group; the transpose column moves 16 px right and loses 8 px of width to make room
     v.push_back (knob (506, 60, 22, "Formant shift", TR_NOOP ("SHIFT"), 82, bipolar));
+    v.back().captionW = 36;
     v.push_back (knob (542, 60, 22, "Throat length", TR_NOOP ("THROAT"), 82, 0));
+    v.back().captionW = 36;
     v.push_back (knob (578, 60, 22, "Breathiness", TR_NOOP ("BREATH"), 82, 0));
+    v.back().captionW = 36;
     v.push_back (when (stepper (600, 40, 70, 22, "Transpose", TR_NOOP ("Transpose"), 25), "Transpose in scale", 0.0f, 0.49f));
     v.push_back (when (stepper (600, 40, 70, 22, "Scale transpose", TR_NOOP ("Scale steps"), 15), "Transpose in scale", 0.5f, 1.0f));
     v.push_back (toggle (600, 66, 70, 18, "Transpose in scale", TR_NOOP ("In scale")));
@@ -1376,6 +1380,7 @@ Layout flEmphasis()
     auto& v = l.items;
     v.push_back (section (0, 0, 300, 96, nullptr, boxed));
     v.push_back (knob (50, 38, 34, "Input gain", TR_NOOP ("INPUT GAIN"), 82, showValue));
+    v.back().captionW = 64; // (round 190yo, ledger B-Emphasis 71ec3b: whole captions, "INPUT GA…" / "LINKI…" before)
     v.push_back (knob (150, 38, 44, "Emphasis", TR_NOOP ("EMPHASIS"), 82, showValue));
     v.push_back (knob (250, 38, 34, "Ceiling", TR_NOOP ("CEILING"), 82, showValue));
     v.push_back (display (304, 4, 252, 92, "meter"));
@@ -1385,6 +1390,7 @@ Layout flEmphasis()
     v.push_back (stepper (240, 116, 50, 30, "Envelope order", TR_NOOP ("ENVELOPE"), 4));
     v.push_back (stepper (304, 116, 50, 30, "Hardness", TR_NOOP ("HARDNESS"), 10));
     v.push_back (knob (400, 118, 22, "Linking", TR_NOOP ("LINKING"), 138, showValue));
+    v.back().captionW = 48;
     v.push_back (label (450, 102, 100, 14, TR_NOOP ("CHANNEL MODE"), alignLeft));
     v.push_back (radio (450, 118, 100, 26, "Channel mode", "L/R|M/S"));
     v.push_back (label (4, 154, 100, 16, "EMPHASIS", alignLeft));
@@ -4081,6 +4087,7 @@ Layout generated (EffectKind kind)
         const auto cx = 6.0f + cellW * ((float) (i % columns) + 0.5f);
         const auto cy = 6.0f + cellH * (float) (i / columns) + 26.0f;
         l.items.push_back (knob (cx, cy, 36, info.params[(std::size_t) i].name, info.params[(std::size_t) i].name, cy + 30.0f, showValue));
+        l.items.back().captionW = cellW - 6.0f; // (round 190yo: the caption takes the cell, "TRACING …" / "LFO AMO…" before)
     }
     if (count == 0)
         l.items.push_back (display (6, 6, (float) l.width - 12.0f, (float) l.height - 12.0f, "name"));
