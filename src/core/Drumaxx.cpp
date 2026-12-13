@@ -1,4 +1,5 @@
 #include "core/Drumaxx.h"
+#include "core/FlCalls.h"
 #include "core/DrumParamRanges.h"
 #include "core/HostSlide.h"
 
@@ -1266,10 +1267,13 @@ public:
         settle();
     }
 
-    void configure (const ChannelDef& channel, double) noexcept override
+    void configure (const ChannelDef& channel, double bpm) noexcept override
     {
         delete retired.exchange (nullptr);
         pitchCents.store (channel.sampler.pitch * 100.0f);
+        if (bpm > 0.0)
+            tempo.store (bpm);
+        flCalls.store (channel.engineRev >= 14); // round 190yg: FL's calls of one PPQ tick while the song plays
         if (channel.pluginState == state)
             return;
         auto k = std::make_unique<Kit>();
@@ -1339,7 +1343,7 @@ public:
         for (const auto& d : engine->pads)
             if (d.active)
                 return false;
-        return true;
+        return calls.drained();
     }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
@@ -1358,6 +1362,25 @@ public:
                 if (notePlayed[(std::size_t) k])
                     keyLevels (k);
         }
+        // round 190yg (ChannelDef::engineRev 14): FL's calls of one tick of the project's PPQ while the song plays
+        // (core/FlCalls.h): each call is one Gen_Render, with its slide step and engine blocks
+        if (n > 0 && calls.playing() && flCalls.load (std::memory_order_relaxed))
+        {
+            calls.render (left, right, n, rate, tempo.load(), [this] (float* l, float* r, int len) { renderCall (l, r, len); });
+            return;
+        }
+        const auto rest = n > 0 ? calls.stopped (left, right, n) : 0; // (the rest of a call when the song has just stopped)
+        renderCall (left + rest, right + rest, n - rest);
+    }
+
+    void setSongPlaying (bool playing, int ppqOfSong) noexcept override { calls.setSongPlaying (playing, ppqOfSong); }
+    void setSongTempo (double bpm) noexcept override { calls.setSongTempo (bpm); }
+    void setSongPosition (double ticks) noexcept override { calls.setSongPosition (ticks); }
+
+private:
+    // one host call (FL's Gen_Render): the slides' step, then the engine in blocks of at most blockSize
+    void renderCall (float* left, float* right, int n) noexcept
+    {
         for (int k = 0; k < 128; ++k) // slides (round 167a): the key's Final.Pitch offset this block
             if (auto& sl = keySlide[(std::size_t) k]; sl.moving())
             {
@@ -1377,7 +1400,6 @@ public:
         }
     }
 
-private:
     // The wrapper's per-key gains (engine_x64.dll FUN_180003e60, REA_rodada169l §1): every block it hands each held
     // voice's (Final.Pan, Final.Vol) to the host's ComputeLRVol (host slot 31, FL's law A: L = Vol·cos((1 + pan)π/4),
     // R = Vol·sin(…), 0.7071·Vol each at the centre) and stores L / R in the key tables the pads' gains scale by.
@@ -1429,6 +1451,9 @@ private:
     std::vector<std::uint8_t> state;
     std::array<float, blockSize> bufL {}, bufR {};
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0;
+    std::atomic<double> tempo { 120.0 };
+    std::atomic<bool> flCalls { false }; // (round 190yg: ChannelDef::engineRev >= 14)
+    FlCalls calls;
     float nextCents = 0.0f, nextPan = 0.0f;
     std::array<float, 128> notePan {}; // each key's last note pan (FL's Init.Pan)
     std::array<bool, 128> notePlayed {};

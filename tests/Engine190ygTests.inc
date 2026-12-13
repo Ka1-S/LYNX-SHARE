@@ -6,8 +6,15 @@ struct Ev { double tick; int key; bool on; };
 
 // the samples (interleaved) an instrument renders for `evs` over 3 s at 44.1 kHz / 120 bpm, the host's blocks cycling
 // through `blocks`, the events placed on the scheduler's samples (ties to even) as the rack places them
-std::vector<float> run (lynx::Instrument& inst, const std::vector<int>& blocks, bool playing, const std::vector<Ev>& evs, int ppqOfSong = 96)
+// (export: an offline render, FL's whole calls ahead; live: the calls cut at the host's blocks, nothing ahead)
+std::vector<float> run (lynx::Instrument& inst, const std::vector<int>& blocks, bool playing, const std::vector<Ev>& evs, int ppqOfSong = 96,
+                        bool exportRender = true)
 {
+    struct Flag
+    {
+        explicit Flag (bool on) { lynx::setRenderInProgress (on); }
+        ~Flag() { lynx::setRenderInProgress (false); }
+    } flag { exportRender };
     const double sr = 44100.0, bpm = 120.0, tps = bpm * 960.0 / (60.0 * sr);
     std::vector<float> out;
     const long long total = 3 * 44100;
@@ -139,4 +146,59 @@ TEST (engine190yg_patcher_passes_the_song_to_its_generators_from_revision_14)
     CHECK (o13 == o13s); // (revision 13: the host's blocks, playing or not)
     CHECK (o13 != o13b);
     CHECK (a != o13);
+}
+
+// Sytrus, Drumaxx and PoiZone from revision 14 (round 190yg): FL's calls of one PPQ tick while the song plays, as Sawer
+// (190y8) and SimSynth. Their FL banks (audit refs): Sytrus 6.72 -> 7.13 (9 presets better, none worse), Drumaxx
+// 7.20 -> 9.20, PoiZone 6.10 -> 6.50. Revision 14 gives the same samples at any host block size while the song plays;
+// revision 13 is the same playing or not, and stopped 14 plays as 13.
+TEST (engine190yg_sytrus_drumaxx_poizone_render_fl_calls_from_revision_14)
+{
+    using namespace lynx;
+    for (const auto kind : { InstrumentKind::sytrus, InstrumentKind::drumaxx, InstrumentKind::poizone })
+    {
+        ChannelDef base;
+        base.instrument = kind;
+        auto c = banks::withPreset (base, 0);
+        // (Drumaxx: its pads' keys, a kick / snare / hat line with a hit inside a call)
+        static const std::vector<engine190yg::Ev> drums { { 0, 36, true }, { 240, 42, true }, { 480, 38, true }, { 965, 42, true },
+                                                          { 1440, 36, true }, { 1920, 38, true } };
+        const auto& song = kind == InstrumentKind::drumaxx ? drums : engine190yg::song();
+        CHECK (c.has_value());
+        if (! c)
+            continue;
+        auto run = [&] (int rev, const std::vector<int>& blocks, bool playing) {
+            auto d = *c;
+            d.engineRev = rev;
+            auto inst = makeInstrument (d.instrument);
+            if (inst == nullptr)
+                return std::vector<float> {};
+            inst->prepare (44100.0);
+            inst->configure (d, 120.0);
+            return engine190yg::run (*inst, blocks, playing, song);
+        };
+        const auto a = run (14, { 256 }, true), b = run (14, { 64 }, true), m = run (14, { 100, 37, 511, 1 }, true);
+        CHECK (! a.empty() && noflnatives190rh::rms (a) > 1e-5);
+        CHECK (a == b && a == m);
+        const auto o13 = run (13, { 256 }, true), o13s = run (13, { 256 }, false);
+        CHECK (o13 == o13s);
+        CHECK (a != o13);
+        CHECK (run (14, { 256 }, false) == o13s);
+        // live: the host's blocks, as revision 13 (nothing rendered ahead: a block's work stays the block's)
+        {
+            auto d = *c;
+            d.engineRev = 14;
+            auto inst = makeInstrument (d.instrument);
+            CHECK (inst != nullptr);
+            if (inst != nullptr)
+            {
+                inst->prepare (44100.0);
+                inst->configure (d, 120.0);
+                const auto live = engine190yg::run (*inst, { 256 }, true, song, 96, false);
+                CHECK (live == o13);
+            }
+        }
+        std::printf ("  %s: rms %.4f\n", kind == InstrumentKind::sytrus ? "Sytrus" : kind == InstrumentKind::drumaxx ? "Drumaxx" : "PoiZone",
+                     noflnatives190rh::rms (a));
+    }
 }

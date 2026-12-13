@@ -8,6 +8,7 @@
 
 #include "core/SytrusEngine.h"
 #include "core/HostSlide.h"
+#include "core/FlCalls.h"
 
 #include <algorithm>
 #include <array>
@@ -5660,7 +5661,16 @@ public:
         engine->setTempo (tempo.load());
         const auto vol = std::sqrt ((gl * gl + gr * gr) * 0.5f);
         const auto pan = vol > 0.0f ? std::atan2 (gr, gl) * 1.2732395f - 1.0f : 0.0f;
-        engine->render (left, right, n, vol, pan);
+        // round 190yg (ChannelDef::engineRev 14): FL's calls of one tick of the project's PPQ while the song plays
+        // (core/FlCalls.h); each call is one Gen_Render, whose noise draws, sub-block ramps and envelope ticks start
+        // again with it, so the output no longer depends on LYNX's host blocks
+        if (n > 0 && calls.playing() && engineRev.load (std::memory_order_relaxed) >= 14)
+            calls.render (left, right, n, rate.load(), tempo.load(), [this, vol, pan] (float* l, float* r, int len) { engine->render (l, r, len, vol, pan); });
+        else
+        {
+            const auto rest = n > 0 ? calls.stopped (left, right, n) : 0; // (the rest of a call when the song has just stopped)
+            engine->render (left + rest, right + rest, n - rest, vol, pan);
+        }
         if (engine->activeVoices() > 0)
             quiet = 0;
         else
@@ -5678,8 +5688,12 @@ public:
     bool idle() const noexcept override
     {
         return engine == nullptr
-               || (engine->activeVoices() == 0 && quiet >= (long long) (2.0 * rate.load()) && ! engine->followsRunningTime());
+               || (engine->activeVoices() == 0 && quiet >= (long long) (2.0 * rate.load()) && ! engine->followsRunningTime() && calls.drained());
     }
+
+    void setSongPlaying (bool playing, int ppqOfSong) noexcept override { calls.setSongPlaying (playing, ppqOfSong); }
+    void setSongTempo (double bpm) noexcept override { calls.setSongTempo (bpm); }
+    void setSongPosition (double ticks) noexcept override { calls.setSongPosition (ticks); }
 
 private:
     static constexpr int block = 512;
@@ -5712,7 +5726,8 @@ private:
     float nextPan = 0.0f, nextCents = 0.0f;
     bool nextPorta = false;
     double nextFcut = 0.0, nextFres = 0.0;   // (round 190pr: the next note's Final.FCut / FRes)
-    std::atomic<int> engineRev { 2 };       // ChannelDef::engineRev (3: the notes' Mod X / Y reach the voices)
+    std::atomic<int> engineRev { 2 };       // ChannelDef::engineRev (3: the notes' Mod X / Y reach the voices; 14: FL's calls)
+    FlCalls calls; // (round 190yg)
     std::int64_t serial = 0;
     long long quiet = 1 << 30;
     std::array<int, 5> automated { INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN }; // (round 190pi, audio thread)
