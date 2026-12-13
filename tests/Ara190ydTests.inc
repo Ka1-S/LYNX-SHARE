@@ -82,10 +82,10 @@ TEST (ara190yd_chord_lane_as_sheet_chords)
         const std::array<std::uint8_t, 12> minor { 0xFF, 0, 0, 0xFF, 0, 0, 0, 0xFF, 0, 0, 0, 0 };
         CHECK (c[0].intervals == minor);
         CHECK (c[0].name == "Am");
-        CHECK (c[1].quarters == 4.0 && c[1].intervals == std::array<std::uint8_t, 12> {}); // (no chord)
+        CHECK (c[1].quarters == 4.0 && (c[1].intervals == std::array<std::uint8_t, 12> {})); // (no chord)
         CHECK (c[2].quarters == 8.0 && c[2].root == 1 && c[2].bass == 5); // G, bass B
         CHECK (c[2].name == "G/B");
-        CHECK (c[3].quarters == 12.0 && c[3].intervals == std::array<std::uint8_t, 12> {});
+        CHECK (c[3].quarters == 12.0 && (c[3].intervals == std::array<std::uint8_t, 12> {}));
     }
 }
 
