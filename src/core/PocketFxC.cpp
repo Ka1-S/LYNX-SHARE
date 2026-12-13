@@ -8,6 +8,7 @@
 #include "core/Denormals.h"
 #include "core/PocketGrid.h"
 #include "core/SpreaderEngine.h"
+#include "core/FxSleep.h"
 
 // Pocket Waveshaper, Pocket Compressor and Pocket Spreader: FL Studio Mobile's Waveshaper (module 41), Compressor
 // (module 8) and Spreader (module 44), rebuilt from REA_rodada182c.md "F5 effects, round 189h" (clean-room: FLM's laws
@@ -343,9 +344,12 @@ constexpr double lfoBeats[10] { 0.125, 0.25, 0.375, 0.5, 0.75, 1.0, 2.0, 4.0, 8.
 
 class Waveshaper final : public Effect
 {
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190yf: core/FxSleep.h (clean only when new)
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         a = (float) (1.0 - 44.1 / fs);
         aAuto = (float) std::exp (-2.5132741228718345 / fs);
@@ -371,6 +375,7 @@ public:
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         // the transport's reset is FLM's sample-rate call: only the first-block flag (filter and EQ states stay)
         first = true;
         grid.reset();
@@ -379,6 +384,9 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (right == nullptr)
             return;
         ScopedFlushDenormals ftz;
@@ -579,20 +587,27 @@ private:
 // (T, T) and (1, t2) where t2 is the dB ratio's output for a 0 dBFS input.
 class Compressor final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         last.fill (-1.0f);
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         hold = 0;
         peak = env = 0.0f;
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         update (p);
         for (int i = 0; i < n; ++i)
         {
@@ -654,9 +669,12 @@ private:
 
 class Spreader final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         const auto rate = (int) std::lround (sampleRate > 0.0 ? sampleRate : 44100.0);
         // FLM reports the engine's longest delay as the module's latency and FL compensates it (A/B, round 189h: FL's
         // render leads by exactly these 280 samples at 44.1 kHz), although the dry and low paths are not delayed
@@ -664,10 +682,17 @@ public:
         engine.constants (rate);
         engine.clear(); // FLM re-inits its Faust engine on every sample-rate call: Enable fades in again from 0
     }
-    void reset() noexcept override { engine.clear(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.clear();
+    }
     int latencySamples() const noexcept override { return latency; }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (right == nullptr)
             return;
         // FLM's zones: width 2v (unclamped: past 0.5 the delay stays at its maximum and only its level rises),

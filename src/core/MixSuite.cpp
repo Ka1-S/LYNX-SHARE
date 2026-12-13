@@ -30,6 +30,7 @@
 #include "core/Diptych.h"
 #include "core/VoiceMatch.h"
 #include "core/VoxStrip.h"
+#include "core/FxSleep.h"
 
 // REA_rodada96. Every formula below is textbook material, cited where it matters:
 //  - biquads: R. Bristow-Johnson, "Cookbook formulae for audio EQ biquad filter coefficients";
@@ -1313,21 +1314,31 @@ std::atomic<int> kilnGroupBypassVotes[9] {};
 
 class KilnChannel final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     ~KilnChannel() override { vote (0, false); }
 
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         drive.prepare (rate);
         reset();
     }
-    void reset() noexcept override { drive.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        drive.reset();
+    }
     int latencySamples() const noexcept override { return DriveStage::latency(); }
     // 0..3 = the suite's meters (2 / 3: input / output peaks), 4..7 = input L / R and output L / R (the side columns)
     float controlOutput (int k) const noexcept override { return k >= 4 && k < 8 ? sides[k - 4].load (std::memory_order_relaxed) : meters.read (k); }
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         namespace k = kiln;
         const auto group = k::groupOf (p[k::group]);
         const bool ownBypass = p[k::groupBypass] >= 0.5f;
@@ -1409,6 +1420,8 @@ namespace
 
 class Strip final : public Effect
 {
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190yf: core/FxSleep.h (clean only when new)
+
 public:
     // `initial` (may be null): the slot's parameters, so the latency (the Vocal voicing's look-ahead, the DRIVE
     // section) is known after prepare(), before the first block (issue #113)
@@ -1421,6 +1434,7 @@ public:
 
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         sr = rate;
         console.prepare (rate);
         modernEngine.prepare (rate);
@@ -1448,6 +1462,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         console.reset();
         modernEngine.reset();
         vocalEngine.reset();
@@ -1467,6 +1482,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (omni::omniLawOn (p)) // round 190mm (scheps): the hidden omni law (off = everything below, unchanged)
         {
             const auto inPeak = Meters::peak (l, r, n);
@@ -1734,9 +1752,12 @@ namespace
 {
 class Leveler final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         sr = rate;
         panelAttack = coef (0.001, sr);
         panelRelease = coef (0.030, sr);
@@ -1752,6 +1773,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         emph.reset();
         classicEngine.reset();
         panel = cellFast = cellSlow = memory = autoGr = 0.0;
@@ -1762,6 +1784,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto inPeak = Meters::peak (l, r, n);
         if (classic (p))
         {
@@ -2013,6 +2038,8 @@ namespace
 {
 class DeEsser final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     // `p` (may be null): the slot's parameters, so the latency (voicing, look-ahead, oversampling) is known before the
     // first block (issue #113: a Patcher plans its delay compensation right after building its nodes)
@@ -2033,6 +2060,7 @@ public:
 
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         sr = rate;
         setDelay (primedMs);
         classicEngine.prepare (rate);
@@ -2043,6 +2071,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         delay.reset();
         scDelay.reset();
         classicEngine.reset();
@@ -2080,10 +2109,13 @@ public:
         return delay.len + (osFactor > 1 ? Oversampler::latency() : 0);
     }
     float controlOutput (int k) const noexcept override { return meters.read (k); }
-    void setSidechain (const float* l, const float* r) noexcept override { scL = l; scR = r; }
+    void setSidechain (const float* l, const float* r) noexcept override { restGuard.side (0, l, r); /* round 190yf */ scL = l; scR = r; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (p[essLaw] >= 0.5f)
         {
             // round 190mm (dyn): the Renaissance de-esser law (set only by the RDeEsser translator); its own controls
@@ -2715,6 +2747,8 @@ private:
 
 class Air final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     // `initial` (may be null): the slot's parameters, so the model (the exciter path's latency) is known before the
     // first block (issue #113)
@@ -2728,6 +2762,7 @@ public:
 
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         sr = rate;
         dry.setLength (Oversampler::latency());
         dynEngine.prepare (rate);
@@ -2736,6 +2771,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& o : os)
             o.reset();
         dry.reset();
@@ -2751,6 +2787,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (p[vitLaw] >= 0.5f)
         {
             // round 190mm (dyn): the five-band harmonic enhancer law (set only by the Waves Vitamin translator)
@@ -3781,6 +3820,9 @@ const embertape::Model& tapeModel (int speed) noexcept
 
 class Saturator final : public Effect
 {
+    // round 190yf: core/FxSleep.h; asleep only while not modulated (its LFOs and follower run), clean only when new
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} };
+
 public:
     explicit Saturator (const EffectParams* initial = nullptr) noexcept
     {
@@ -3792,6 +3834,7 @@ public:
 
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         sr = rate;
         // round 152: the linear-phase crossovers (FFT convolvers) and their dry delays, the pitch drop, allocated here
         linLatency = linearLatency (rate);
@@ -3831,6 +3874,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         classic.reset();
         tapeWasOn = false;
         for (int c = 0; c < 2; ++c) // round 190fj
@@ -3895,8 +3939,11 @@ public:
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
         linOn = linearPhase (p); // round 152 (its latency follows)
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
         if (! modulated (p))
         {
+            if (restPass.skip())
+                return;
             processBlock (l, r, n, p);
             return;
         }

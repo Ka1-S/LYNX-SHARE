@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/PocketGrid.h"
+#include "core/FxSleep.h"
 
 // Pocket Autoduck, Chorus, Spacer and Stereoizer: FL Studio Mobile's modules 29, 11, 34 and 15, rebuilt from FLM's laws
 // as read in round 189h (REA_rodada182c.md "F5 effects, round 189h"). Clean-room: the formulas in our own words, no
@@ -32,23 +33,34 @@ float flush (float x) noexcept { return x > -1e-15f && x < 1e-15f ? 0.0f : x; }
 // sample inside it. Per sample: g = 1 − env(phase)·√Ducking, then a one-pole of 0.01 per sample.
 class Autoduck final : public Effect
 {
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190yf: core/FxSleep.h (clean only when new)
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         ph = 0.0;
         gPrev = -1.0f;
         grid.reset();
     }
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / (double) ppq; }
-    void setPlaying (bool on) noexcept override { playing = on; }
+    void setPlaying (bool on) noexcept override
+    {
+        restGuard.playing (on); // round 190yf
+        playing = on;
+    }
 
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         take (p);
         auto dep = ducking;
         if (dep != 0.0f)
@@ -208,9 +220,12 @@ private:
 // sample.
 class Spacer final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         const auto rate = sampleRate > 0.0 ? sampleRate : 44100.0;
         if (rate != fs || ring[0].empty())
         {
@@ -229,12 +244,16 @@ public:
     // The glides are FLM's: never reset.
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& r : ring)
             std::fill (r.begin(), r.end(), 0.0f);
         wLR = wMS = 0;
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (ring[0].empty())
             prepare (fs);
         if (right == nullptr)

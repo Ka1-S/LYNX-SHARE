@@ -67,6 +67,7 @@
 #include "core/ControlSurface.h"
 
 #include "core/HardwareInsert.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <atomic>
@@ -169,9 +170,12 @@ double tailOf (const Biquad& b) noexcept { return biquadTailSamples (b.a1, b.a2,
 
 class Eq final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         lastParams.fill (-1.0f); // force recalculation
         reset();
@@ -179,12 +183,16 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& b : bands)
             b.reset();
     }
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (params != lastParams)
         {
             lastParams = params;
@@ -224,6 +232,8 @@ private:
 
 class Compressor final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     // `initial` (may be null): the slot's parameters, so the voicing's latency is known after prepare(), before the
     // first block (issue #113: a Patcher plans its delay compensation right after building its nodes)
@@ -235,6 +245,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         vintage.prepare (sr);
         ren.prepare (sr);
@@ -246,6 +257,7 @@ public:
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         envelopeDb = 0.0f;
         inPower = outPower = 0.0f;
         autoGain = 1.0f;
@@ -289,6 +301,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (params[(std::size_t) compressorApiLaw] >= 0.5f)
         {
             // round 190mm (dyn): the VCA bus compressor law (core/BusComp2500.h; set only by the API-2500 translator)
@@ -541,6 +556,7 @@ public:
 
     void setSidechain (const float* left, const float* right) noexcept override
     {
+        restGuard.side (0, left, right); // round 190yf
         sideL = left;
         sideR = right;
         useSidechain = true;
@@ -713,6 +729,8 @@ int delayGlideChunk (double& cur, double target, double glideK, const float* buf
 
 class Delay final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     static constexpr double maxSeconds = 3.0;
     // Round 190ie (issue #185): a tempo change glides the delay to its new length in this time, as FL's Fruity Delay 3
@@ -729,6 +747,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         glideK = 1.0 - std::pow (0.01, 1.0 / (glideSeconds * sr));
         reset();
@@ -736,6 +755,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         std::fill (buffer[0].begin(), buffer[0].end(), 0.0f);
         std::fill (buffer[1].begin(), buffer[1].end(), 0.0f);
         damp[0] = damp[1] = 0.0f;
@@ -745,6 +765,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& params, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto index = delayIndex (params[0]);
         const auto beats = delayDivisions[(std::size_t) index];
         const auto seconds = std::min (maxSeconds - 0.01, beats * 60.0 / std::max (bpm, 20.0));
@@ -923,6 +946,8 @@ private:
 
 class Reverb final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     Reverb()
     {
@@ -944,6 +969,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         lastLowCut = lastHighCut = -1.0f;
         const auto scale = sr / 44100.0;
@@ -964,6 +990,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& side : combs)
             for (auto& c : side)
             {
@@ -987,6 +1014,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto feedback = 0.7f + params[0] * 0.28f; // room size
         const auto damping = params[1] * 0.4f;
         const auto width = params[2];
@@ -1153,6 +1183,8 @@ private:
 
 class Limiter final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     static constexpr double lookaheadSeconds = 0.0015;
 
@@ -1177,6 +1209,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         // (never past the delay line: it holds 1.5 ms at 192 kHz, and a device above that rate wrote past its end —
         // issue #134: the default project has this limiter on its Master)
@@ -1196,6 +1229,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         std::fill (delay[0].begin(), delay[0].end(), 0.0f);
         std::fill (delay[1].begin(), delay[1].end(), 0.0f);
         position = 0;
@@ -1214,6 +1248,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (limiterlaw::isL2 (params[(std::size_t) limiterlaw::lawParam]))
         {
             processL2 (l, r, n, params);
@@ -1463,9 +1500,12 @@ private:
 
 class Filter final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         last.fill (-1.0f);
         reset();
@@ -1473,12 +1513,16 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         biquad.reset();
         second.reset();
     }
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (params[0] != last[0] || params[1] != last[1] || params[2] != last[2] || params[4] != last[4]
             || params[filterLiveLaw] != last[filterLiveLaw])
         {
@@ -1549,18 +1593,28 @@ private:
 
 class Distortion final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         lastTone = -1.0f;
         reset();
     }
 
-    void reset() noexcept override { tone.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        tone.reset();
+    }
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (params[1] != lastTone)
         {
             lastTone = params[1];
@@ -1727,6 +1781,8 @@ int bandStages (const EffectParams& p, int band, double sr, std::array<Biquad, 4
 
 class ParametricEq final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     ParametricEq() = default;
     // a slot imported from FL: its engine is set up at once, so the latency is known before the first block
@@ -1743,6 +1799,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         if (! flMode)
             lastParams.fill (-1.0f);
@@ -1753,6 +1810,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& band : stages)
             for (auto& s : band)
                 s.reset();
@@ -1766,6 +1824,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (peq::flLaw (params))
         {
             // FL's Parametric EQ 2 / Parametric EQ, exact (core/ParametricEqFl.h)
@@ -2078,9 +2139,12 @@ Design design (int c)
 
 class Crossover final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         last.fill (-1.0f);
         reset();
@@ -2088,6 +2152,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& side : sides)
         {
             for (auto& b : side.biquads)
@@ -2099,6 +2164,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (p[0] != last[0] || p[1] != last[1] || p[2] != last[2] || p[3] != last[3] || p[4] != last[4] || p[5] != last[5])
         {
             for (int i = 0; i < 6; ++i)
@@ -2201,13 +2269,25 @@ double valueAt (const EffectParams& p, double u) noexcept
 
 class RhythmGain final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
-    void prepare (double sr) noexcept override { sampleRate = sr; }
-    void reset() noexcept override {}
+    void prepare (double sr) noexcept override
+    {
+        restGuard.prepare (sr); // round 190yf
+        sampleRate = sr;
+    }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    }
     void setSongPosition (double ticks) noexcept override { beats = ticks / 960.0; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto period = std::max (1e-3, (double) p[0] * 64.0);
         const auto step = std::max (bpm, 1.0) / 60.0 / sampleRate;
         if (p[38] > 0.5f) // control only: the value becomes a live automation source, audio passes through untouched
@@ -2292,14 +2372,18 @@ namespace
 {
 class Squeeze final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         rate = (float) (sr / 44100.0);
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto& f : filters)
             f.low = f.band = 0.0f;
         counterA = counterB = 0.0f;
@@ -2309,6 +2393,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         bool changed = false;
         for (std::size_t i = 0; i < 12; ++i)
             if (p[i] != last[i])
@@ -2680,6 +2767,8 @@ int raw (float v, int control)
 
 class Vocoder final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     explicit Vocoder (const std::vector<std::uint8_t>& state)
     {
@@ -2690,14 +2779,22 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         engine.prepare (sr);
         reset();
     }
 
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         bool changed = false;
         for (std::size_t i = 0; i < 16; ++i)
             if (p[i] != last[i])
@@ -2749,12 +2846,14 @@ public:
 
     void setSidechain (const float* left, const float* right) noexcept override
     {
+        restGuard.side (0, left, right); // round 190yf
         side[0] = { left, right };
         useSide[0] = true;
     }
 
     void setSidechain2 (const float* left, const float* right) noexcept override
     {
+        restGuard.side (1, left, right); // round 190yf
         side[1] = { left, right };
         useSide[1] = true;
     }
@@ -3336,12 +3435,20 @@ private:
 
 class Utility final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double) noexcept override {}
-    void reset() noexcept override {}
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    }
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (p[0] != lastGainParam) // pow only when the parameter changes (Patchers have dozens of utilities)
         {
             lastGainParam = p[0];

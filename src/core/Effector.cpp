@@ -1,5 +1,6 @@
 #include "core/Effector.h"
 #include "core/KiloheartsDsp.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <array>
@@ -236,6 +237,8 @@ private:
 
 class Effector final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     explicit Effector (bool kiloheartsLaw = false, int kiloheartsLatency = 0, int kiloheartsLawCode = 0)
         : khsBuffers (kiloheartsLaw), khsLatency (kiloheartsLatency), khsCreated (khsdsp::lawOf ((float) kiloheartsLawCode / 64.0f))
@@ -250,6 +253,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         fs = std::min (sr, maxRate);
         rev.prepare (fs);
         khs.prepare (fs, khsBuffers, khsCreated); // round 190nb: the Kilohearts laws' buffers, only for a slot created with one
@@ -258,6 +262,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         for (auto* lines : { &delayLine, &stutter, &shortLine })
             for (auto& line : *lines)
                 std::fill (line.begin(), line.end(), 0.0f);
@@ -297,6 +302,9 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (p[bypass] != 0.0f || n <= 0)
             return;
         // round 190nb: a Kilohearts snapin's law (hidden; 0 = FL's Effector, every project saved before)

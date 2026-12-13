@@ -1,5 +1,6 @@
 #include "core/StereoFx.h"
 #include "core/SpreaderEngine.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <array>
@@ -368,16 +369,26 @@ namespace
 {
 class StereoShaperEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         core.prepare (sampleRate);
         if (have)
             apply (st, true);
     }
-    void reset() noexcept override { core.snap(); } // FL's Flush: filter state cleared, gains jump to their targets
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        core.snap();
+    } // FL's Flush: filter state cleared, gains jump to their targets
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         apply (stereoShaperFromParams (params.data()), ! have);
         runMatrix (core, left, right, n, params[7] >= 0.5f);
     }
@@ -512,16 +523,26 @@ namespace
 {
 class StereoEnhancerEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         core.prepare (sampleRate);
         if (have)
             apply (st, true);
     }
-    void reset() noexcept override { core.snap(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        core.snap();
+    }
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         apply (stereoEnhancerFromParams (params.data()), ! have);
         runMatrix (core, left, right, n, false);
     }
@@ -851,16 +872,25 @@ private:
 
 class TransientProcessorEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         tail = (int) std::nearbyint (std::lround (fs) * 1.5) + 88;
         fresh = true;
     }
-    void reset() noexcept override {} // FL's Flush showed no effect on this plugin (REA_rodada54 §4.6)
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    } // FL's Flush showed no effect on this plugin (REA_rodada54 §4.6)
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto s = transientProcessorFromParams (params.data());
         if (fresh)
             start (s);
@@ -1009,16 +1039,26 @@ namespace
 {
 class SpreaderEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = (int) std::lround (sampleRate > 0.0 ? sampleRate : 44100.0);
         engine.constants (rate);
         engine.clear(); // the plugin clears its engine when the sample rate is set
     }
-    void reset() noexcept override { engine.clear(); } // FL's Flush clears the engine too
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.clear();
+    } // FL's Flush clears the engine too
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto s = spreaderFromParams (params.data());
         engine.width = (float) spreaderUnit (s.width, 0);
         engine.separation = (float) spreaderUnit (s.separation, 1);

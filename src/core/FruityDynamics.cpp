@@ -1,6 +1,7 @@
 #include "core/FruityDynamics.h"
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <atomic>
@@ -902,6 +903,8 @@ void readLimiter (const EffectParams& params, std::array<int, limiterControls>& 
 
 class FruityLimiterEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     // `initial` (may be null): the slot's parameters, so the look-ahead (latency) is known after prepare(), before the
     // first block (issue #113: a Patcher plans its delay compensation right after building its nodes)
@@ -914,6 +917,7 @@ public:
 
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         engine.prepare ((int) std::lround (rate)); // allocates; called off the audio thread by the host
         prepared = true;
         if (hasParams0)
@@ -926,10 +930,15 @@ public:
         lastLatency.store (engine.latency(), std::memory_order_relaxed);
     }
 
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
 
     void setSidechain (const float* left, const float* right) noexcept override
     {
+        restGuard.side (0, left, right); // round 190yf
         sideL = left;
         sideR = right;
         sideSet = true;
@@ -937,6 +946,9 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (! prepared)
             return;
         std::array<int, limiterControls> p {};
@@ -988,6 +1000,8 @@ private:
 
 class FruityCompressorEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     // `initial` (may be null): the slot's parameters, so the reported look-ahead latency is known before the first block
     explicit FruityCompressorEffect (const EffectParams* initial = nullptr)
@@ -998,15 +1012,21 @@ public:
 
     void prepare (double rate) noexcept override
     {
+        restGuard.prepare (rate); // round 190yf
         engine.prepare ((int) std::lround (rate));
         io.assign (1024, 0.0f);
         side.assign (1024, 0.0f);
     }
 
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
 
     void setSidechain (const float* left, const float* right) noexcept override
     {
+        restGuard.side (0, left, right); // round 190yf
         sideL = left;
         sideR = right;
         sideSet = true;
@@ -1014,6 +1034,9 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (io.empty())
             return;
         std::array<int, compressorControls> p {};

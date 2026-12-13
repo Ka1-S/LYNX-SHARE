@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "core/WavPack.h"
+#include "core/FxSleep.h"
 
 namespace lynx
 {
@@ -1764,6 +1765,8 @@ namespace
 {
 class ConvolverEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     explicit ConvolverEffect (const std::vector<std::uint8_t>& blob)
     {
@@ -1780,6 +1783,7 @@ public:
 
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         const int fs = (int) std::lround (sampleRate);
         if (valid && fs != rate)
         {
@@ -1794,10 +1798,17 @@ public:
         engine.reset();
     }
 
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
 
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (! ready)
             return;
         const auto raw = convolver::fromParams (params);

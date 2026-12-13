@@ -1,6 +1,7 @@
 #include "core/FruityMultiband.h"
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <cmath>
@@ -954,6 +955,8 @@ private:
 
 class MultibandEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     // `initial` (may be null): the slot's parameters, so the engine is set up in prepare() and its linear-phase
     // latency is known before the first block (issue #113)
@@ -966,6 +969,7 @@ public:
 
     void prepare (double r) noexcept override
     {
+        restGuard.prepare (r); // round 190yf
         sampleRate = std::max (1, (int) std::lround (r));
         prepared = true;
         configured = false;
@@ -979,10 +983,17 @@ public:
         }
     }
 
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
 
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (! prepared)
             return;
         std::array<int, controls> c {};
