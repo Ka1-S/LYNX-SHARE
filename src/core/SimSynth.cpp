@@ -4,6 +4,7 @@
 
 #include "core/SimSynth.h"
 #include "core/HostSlide.h"
+#include "core/FlCalls.h"
 
 #include <algorithm>
 #include <array>
@@ -1709,13 +1710,17 @@ public:
             o = false;
     }
 
-    void configure (const ChannelDef& channel, double) noexcept override
+    void configure (const ChannelDef& channel, double bpm) noexcept override
     {
         delete retired.exchange (nullptr);
+        if (bpm > 0.0)
+            tempo.store (bpm); // (the calls' tempo when the song's is not given, round 190yg)
         pitchCents.store (channel.sampler.pitch * 100.0f);
         // round 190om: engine revision 2 plays the note velocity as FL does (ChannelDef::engineRev; a project saved before
         // keeps its revision and plays every note at full level, as LYNX did)
         velocityLaw.store (channel.engineRev >= 2);
+        // round 190yg: engine revision 14 renders FL's calls of one PPQ tick while the song plays (core/FlCalls.h)
+        flCalls.store (channel.engineRev >= 14);
         const bool fl = channel.engineRev >= 12; // round 190y3: FL's project-load draws (build)
         const bool flChanged = fl != flLoad.exchange (fl);
         if (channel.pluginState == state && ! flChanged)
@@ -1867,7 +1872,7 @@ public:
         for (const auto& s : eng->slots)
             if (s.used)
                 return false;
-        return eng->tail == 0 && incoming.load() == nullptr;
+        return eng->tail == 0 && incoming.load() == nullptr && calls.drained();
     }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
@@ -1886,6 +1891,27 @@ public:
                 if (auto& s = eng->slots[i]; s.used && s.id >= 0 && s.id < 128)
                     s.vol = (float) vol * slotInit[i], s.pan = (int) std::lround (std::clamp (notePan[s.id] + (float) pan, -1.0f, 1.0f) * 64.0f);
         }
+        if (n <= 0)
+            return;
+        // round 190yg (ChannelDef::engineRev 14): FL's calls of one tick of the project's PPQ while the song plays
+        if (calls.playing() && flCalls.load (std::memory_order_relaxed))
+        {
+            calls.render (left, right, n, rate.load(), tempo.load(), [this] (float* l, float* r, int len) { renderPiece (l, r, len); });
+            return;
+        }
+        const auto rest = calls.stopped (left, right, n); // (the rest of a call when the song has just stopped)
+        if (rest < n)
+            renderPiece (left + rest, right + rest, n - rest);
+    }
+
+    void setSongPlaying (bool playing, int ppqOfSong) noexcept override { calls.setSongPlaying (playing, ppqOfSong); }
+    void setSongTempo (double bpm) noexcept override { calls.setSongTempo (bpm); }
+    void setSongPosition (double ticks) noexcept override { calls.setSongPosition (ticks); }
+
+private:
+    // one host call of the engine: FL's Gen_Render (a call is cut into pieces of at most 512 samples, as before)
+    void renderPiece (float* left, float* right, int n) noexcept
+    {
         constexpr int chunk = 512;
         for (int c0 = 0; c0 < n; c0 += chunk)
         {
@@ -1905,7 +1931,6 @@ public:
         }
     }
 
-private:
     void take() noexcept
     {
         if (retired.load() == nullptr)
@@ -1972,6 +1997,12 @@ private:
     // round 190om: FL's velocity law (engine revision 2) and each voice slot's Init.Vol (1 without the law)
     std::atomic<bool> velocityLaw { true };
     std::atomic<bool> flLoad { false }; // round 190y3 (engineRev 12)
+    // round 190yg (engineRev 14): FL's Gen_Render runs once per tick of the project's PPQ while the song plays (the y3
+    // Frida log of FL's /R render of SimSynth's Default: 48 calls between notes half a beat apart at PPQ 96), and the
+    // engine's per-call state (the voices' level ramps, the slides) starts again at each call
+    std::atomic<bool> flCalls { false };
+    std::atomic<double> tempo { 120.0 };
+    FlCalls calls;
     float slotInit[numVoices] { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     static float flInitVol (float velocity) noexcept
     {

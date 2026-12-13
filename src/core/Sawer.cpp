@@ -10,6 +10,7 @@
 #include "core/NativeData.h"
 #include "core/ModelParams.h"
 #include "core/HostSlide.h"
+#include "core/FlCalls.h"
 
 #include <algorithm>
 #include <array>
@@ -2622,7 +2623,7 @@ public:
                 plugin->noteOff (k);
     }
 
-    bool idle() const noexcept override { return plugin == nullptr || (plugin->idle() && callPos == callLen); }
+    bool idle() const noexcept override { return plugin == nullptr || (plugin->idle() && calls.drained()); }
 
     // automation of a parameter (round 168q): the clip's 0…1 over the parameter's range, as the editor's knob
     void setParameter (int index, float value) noexcept override
@@ -2650,93 +2651,30 @@ public:
         }
         if (n <= 0)
             return;
-        if (songPlaying && flCalls.load (std::memory_order_relaxed))
+        if (calls.playing() && flCalls.load (std::memory_order_relaxed))
         {
-            renderCalls (left, right, n);
+            calls.render (left, right, n, rate.load(), tempo.load(), [this] (float* l, float* r, int len) { plugin->render (l, r, len, -1.0); });
             return;
         }
-        const auto rest = takeCall (left, right, n); // (the rest of a call when the song has just stopped)
+        const auto rest = calls.stopped (left, right, n); // (the rest of a call when the song has just stopped)
         if (rest < n)
             plugin->render (left + rest, right + rest, n - rest, -1.0);
-        songSample = -1;
     }
 
-    void setSongPlaying (bool playing, int ppq) noexcept override { songPlaying = playing, songPpq = std::clamp (ppq, 1, 960); }
-    void setSongTempo (double bpm) noexcept override { songBpm = bpm; }
-    void setSongPosition (double ticks) noexcept override { songTicks = ticks, newBlock = true; }
+    void setSongPlaying (bool playing, int ppqOfSong) noexcept override { calls.setSongPlaying (playing, ppqOfSong); }
+    void setSongTempo (double bpm) noexcept override { calls.setSongTempo (bpm); }
+    void setSongPosition (double ticks) noexcept override { calls.setSongPosition (ticks); }
 
 private:
     // Round 190y8 (revision 13): while the song plays FL calls a native generator once per tick of the project's PPQ
     // (Frida on FL's /R render, engine_x64.dll's wrapper FUN_180004190: at PPQ 96, 120 bpm, 229 / 230 samples, call k
     // from sample rint (k · 229.6875), ties to even — 600 / 600 calls; the same project at PPQ 960: 22 / 23), and
-    // Sawer's own control chunks start again at each call. So the engine renders whole calls here, ahead, and the blocks read them out: the random state matches FL's
-    // at every call of the presets measured ("MC 80's Angry", "MC Chains": all of them). A note, a parameter or a slide
-    // that comes inside a call takes effect at the next one, as in FL. Stopped, the host's blocks (live playing).
-    static constexpr int callMax = 8192; // (a longer call, below ~22 bpm at 44.1 kHz and PPQ 96, is cut into pieces)
-    // the sample a position falls on, as FL's sequencer places it (core/Scheduler.cpp flSampleOf: ties to even)
-    static long long flSample (double samples) noexcept
-    {
-        const auto below = std::floor (samples);
-        if (std::abs (samples - below - 0.5) < 1.0e-6)
-            return (long long) (std::fmod (below, 2.0) == 0.0 ? below : below + 1.0);
-        return (long long) std::nearbyint (samples);
-    }
-    // takes up to n samples of the call rendered ahead; returns how many
-    int takeCall (float* left, float* right, int n) noexcept
-    {
-        const auto m = std::min (n, callLen - callPos);
-        for (int i = 0; i < m; ++i)
-            left[i] += callL[callPos + i], right[i] += callR[callPos + i];
-        callPos += m;
-        return m;
-    }
-    void renderCalls (float* left, float* right, int n) noexcept
-    {
-        const auto bpm = songBpm > 0.0 ? songBpm : tempo.load();
-        const auto spc = 60.0 * rate.load() / ((double) songPpq * bpm); // samples per call
-        if (newBlock || songSample < 0) // (the block's first piece: where the song is; a jump or a tempo change starts a call there)
-        {
-            newBlock = false;
-            const auto at = flSample (songTicks * 60.0 * rate.load() / ((double) ppq * bpm)); // (LYNX's ticks)
-            if (at != songSample || bpm != callBpm || songPpq != callPpq) // (the first call then runs up to the next tick)
-                callPos = callLen = 0, songSample = at;
-            callBpm = bpm, callPpq = songPpq;
-        }
-        for (int done = 0; done < n;)
-        {
-            if (callPos == callLen)
-            {
-                const auto s = songSample;
-                auto k = std::floor (((double) s + 0.5) / spc);
-                if (flSample ((k + 1.0) * spc) <= s)
-                    k += 1.0;
-                if (flSample (k * spc) > s)
-                    k -= 1.0;
-                const auto end = std::max (flSample ((k + 1.0) * spc), s + 1);
-                const auto len = (int) std::min<long long> (end - s, callMax);
-                if (len <= n - done) // (a call inside the block: straight into it, the same sums)
-                {
-                    plugin->render (left + done, right + done, len, -1.0);
-                    done += len, songSample += len;
-                    continue;
-                }
-                callLen = len;
-                callPos = 0;
-                std::fill (callL, callL + callLen, 0.0f);
-                std::fill (callR, callR + callLen, 0.0f);
-                plugin->render (callL, callR, callLen, -1.0);
-            }
-            const auto m = takeCall (left + done, right + done, n - done);
-            done += m, songSample += m;
-        }
-    }
+    // Sawer's own control chunks start again at each call. So the engine renders whole calls (core/FlCalls.h, round
+    // 190yg), ahead, and the blocks read them out: the random state matches FL's at every call of the presets measured
+    // ("MC 80's Angry", "MC Chains": all of them). A note, a parameter or a slide that comes inside a call takes effect
+    // at the next one, as in FL. Stopped, the host's blocks (live playing).
     std::atomic<bool> flCalls { false };
-    bool songPlaying = false, newBlock = false;
-    int songPpq = 96, callPpq = 96;
-    double songTicks = 0.0, songBpm = 0.0, callBpm = 0.0;
-    long long songSample = -1; // (the song's sample the calls have reached; -1: not playing)
-    int callPos = 0, callLen = 0;
-    float callL[callMax] {}, callR[callMax] {};
+    FlCalls calls;
 
     void rebuild (double sr) noexcept
     {

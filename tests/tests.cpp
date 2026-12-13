@@ -18301,3 +18301,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190xxTests.inc" // round 190xx (0.1.35 batch B4 part 3): a clip sliced while it plays, the Ogun bank data, the song end in renders
 #include "Engine190y3Tests.inc" // round 190y3 (0.1.35 engine parity part 4): Autogun's Magic Dust stage on AVX2 kernels, the same samples
 #include "Engine190y8Tests.inc" // round 190y8 (0.1.35 engine parity part 5): Sawer revision 13, FL's rate sets around the state
+#include "Engine190ygTests.inc" // round 190yg (0.1.35 engine parity part 6, instruments): SimSynth revision 14, Patcher passes the song on

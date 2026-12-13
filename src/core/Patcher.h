@@ -90,6 +90,10 @@ public:
     void prepare (double sampleRate) noexcept;
     void reset() noexcept;
     void setSongPosition (double ticks) noexcept;
+    // Round 190yg: what the rack tells a channel's instrument before each block (Instrument::setSongPlaying /
+    // setSongTempo), passed on to the generator nodes, so a native inside a generator Patcher renders FL's calls too
+    void setSongPlaying (bool playing, int ppqOfSong) noexcept;
+    void setSongTempo (double bpm) noexcept;
     void setPlaying (bool playing) noexcept;
     void setHeldNotes (const NoteMask* channels, int count) noexcept;
     bool followsHeldNotes() const noexcept; // (round 190kz: a node's effect reads them)
