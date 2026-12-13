@@ -103,6 +103,10 @@ struct SharedBlock
     // still held what went in.
     std::int32_t midiOutCount;
     Midi midiOut[maxMidi];
+    // round 190yb (Discord: "the VST's key changes on export"): the rate the parent prepared the plugin at. The child
+    // prepares it again when this differs from its own; before, it kept the rate it opened at, so an export at another
+    // rate than the device's (with the playing instance, round 190jb) played it out of tune
+    alignas (8) double sampleRate;
 };
 // one layout for the 64-bit LYNX and the 32-bit bridge (x86 MinGW aligns doubles to 8 as x64 does; alignas pins it)
 static_assert (offsetof (SharedBlock, transport) == 40 && sizeof (SharedBlock::Transport) == 64, "SharedBlock layout");

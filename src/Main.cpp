@@ -1418,6 +1418,23 @@ public:
             return;
         }
 
+        if (args.contains ("--ratechangetest"))
+        {
+            // LYNX --ratechangetest report.txt --plugin file (round 190yb): a plugin prepared at another rate keeps its pitch,
+            // in this process and in a separate one (an export at another rate than the device's). No window.
+            const auto i = args.indexOf ("--ratechangetest");
+            const juce::File report (args[i + 1].unquoted());
+            const auto pl = args.indexOf ("--plugin");
+            juce::String text;
+            const auto result = pl >= 0 ? lynx::AudioEngine::rateChangeSelfTest (args[pl + 1].unquoted(), [&text] (const juce::String& line) { text << line << "\n"; })
+                                        : juce::String ("ERROR no --plugin");
+            text << "rate_change=" << result << "\nresult=" << (result.startsWith ("OK") ? "OK" : "FAILED") << "\n";
+            report.replaceWithText (text);
+            setApplicationReturnValue (result.startsWith ("OK") ? 0 : 1);
+            quit();
+            return;
+        }
+
         if (args.contains ("--exportlivetest"))
         {
             // LYNX --exportlivetest report.txt [--plugin file]... (round 190jb): exports with the live plugin instances (as
@@ -28914,7 +28931,7 @@ private:
                         return std::vector<std::uint8_t> (b, b + block.getSize());
                     };
                     options.saveEmbedded = [out] (const std::vector<std::uint8_t>& wav, const std::string& name) {
-                        const auto f = out.getChildFile ("samples").getNonexistentChildFile (lynx::utf8text::toJuce (name), ".wav");
+                        const auto f = out.getChildFile ("samples").getNonexistentChildFile (juce::File::createLegalFileName (lynx::utf8text::toJuce (name)), ".wav"); // (190yb: no "../")
                         f.getParentDirectory().createDirectory();
                         f.replaceWithData (wav.data(), wav.size());
                         return f.getFullPathName().toStdString();

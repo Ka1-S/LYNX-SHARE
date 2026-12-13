@@ -1117,6 +1117,7 @@ public:
             shared->transport = {};
         shared->mode = pendingMode.exchange (0, std::memory_order_acq_rel);
         shared->resetFirst = pendingReset.exchange (0, std::memory_order_acq_rel);
+        shared->sampleRate = getSampleRate(); // (round 190yb: preparePlugin set it; the child follows)
 
         // a healthy plugin responds in well under one block; live, a late one costs this block (silence), not the whole
         // callback (round 190wx); an export waits for the plugin (a block dropped there was a gap in the file)

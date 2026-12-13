@@ -307,6 +307,17 @@ jobs:
           cat live.txt
           grep -q '^result=OK' live.txt
 
+      # Round 190yb (Discord: "the VST's key changes on export"): a plugin prepared at another rate (the export's hold
+      # with a device at another rate) keeps its pitch, in LYNX's process and in a separate one (the child kept the rate it
+      # opened at), 48 -> 44.1 kHz and 44.1 -> 48 kHz
+      - name: Rate change keeps the pitch (VST3, in process and in a separate process)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          LYNX_PROFILE_DIR="$PWD/rate-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --ratechangetest "$PWD/rate.txt" --plugin "$PWD/boot-plugin/LYNX Test Synth.vst3" || true
+          cat rate.txt
+          grep -q '^result=OK' rate.txt
+
       # Round 190dt: a hosted plugin that crashes in its audio processing (a null write, and a memcpy from null as in
       # issue #155) is switched off and LYNX keeps playing, saves and reloads it; a plugin that crashes on its saved state
       # is left out as the project opens; LYNX's own faults inside a plugin call still end in the crash handler.

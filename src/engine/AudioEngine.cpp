@@ -2153,7 +2153,7 @@ void AudioEngine::sendLiveNote (int channel, int key, float velocity, bool on, b
     e.channel = channel;
     e.key = key;
     e.velocity = velocity;
-    liveEvents.push (e);
+    liveBacklog.push (liveEvents, e);
     // (round 170d: recorded during the count-in too, at the audio clock's position)
     const auto now = juce::Time::getMillisecondCounterHiRes();
     const auto taking = record && transport.recording.load() && (transport.playing.load() || isCountingIn());
@@ -2177,7 +2177,7 @@ void AudioEngine::sendGuiNote (int channel, int key, float velocity, bool on)
     e.channel = channel;
     e.key = key;
     e.velocity = velocity;
-    liveEvents.push (e);
+    liveBacklog.push (liveEvents, e);
     const auto now = juce::Time::getMillisecondCounterHiRes();
     const auto taking = transport.recording.load() && (transport.playing.load() || isCountingIn());
     logPlayedNote (channel, key, velocity, on, transport.playing.load() ? recordTickFor (now) : -1.0, taking);
@@ -7245,6 +7245,8 @@ void AudioEngine::applyTargetValues (const std::vector<std::pair<AutomationTarge
 
 void AudioEngine::timerCallback()
 {
+    liveBacklog.flush (liveEvents); // (round 190yb: the note-offs that did not fit the live queue)
+
     // MIDI inputs: open the enabled devices that appeared (or were not ready) and reopen the ones that came back
     if (midiOpen && ++midiCheckTicks >= 60) // every 2 s
     {

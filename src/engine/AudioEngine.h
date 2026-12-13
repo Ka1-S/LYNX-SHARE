@@ -1464,6 +1464,10 @@ public:
     // (`plugins`: VST3 / CLAP files, e.g. the LYNX Test Synth with LYNX_TEST_SYNTH_SEED=1, Surge XT) exports what
     // playback played; playback after the export plays as before it; the plugins get their state and rate back.
     static juce::String exportLiveSelfTest (const std::function<void (const juce::String&)>& log = {}, const juce::StringArray& plugins = {});
+    // round 190yb (Discord: "the VST's key changes on export"): the plugin file's instrument plays a note, is prepared at
+    // another rate (as the export's hold does, 48 → 44.1 kHz and 44.1 → 48 kHz) and plays it again, in this process and
+    // in a separate one: the pitch in Hz must stay. "OK …" or "ERROR …"
+    static juce::String rateChangeSelfTest (const juce::String& pluginFile, const std::function<void (const juce::String&)>& log = {});
     // Self-tests (round 190hn, engine/ShortExportTest.cpp): an engine made without a device plays through a stand-in one
     // (engine/StandInAudioDevice.h: callbacks of `blockSize` from its own thread, faster than real time). Message thread;
     // empty = opened. `tap` (round 190uc): receives each callback's output on the device thread (what a device would play).
@@ -1601,6 +1605,7 @@ private:
     ControllerIo controllerIo; // (before the MIDI callbacks use it)
     SampleLibrary samples;
     LiveEventQueue liveEvents;   // UI -> audio
+    LiveBacklog liveBacklog;     // (message thread, round 190yb) played note-offs waiting for room in liveEvents
     LiveEventQueue midiEvents;   // MIDI thread -> audio
     InputHeldNotes midiHeld;     // MIDI thread: what each held MIDI key started
     // issue #108 (MIDI thread): the MPE controller's zone — its member channels' bend / CC 74 / pressure per note

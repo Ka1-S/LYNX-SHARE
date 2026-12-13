@@ -220,6 +220,13 @@ private:
     {
         if (hang) // only in the timeout test
             Thread::sleep (3000);
+        // round 190yb: the parent prepared the plugin at another rate (an export at another rate than the device's)
+        if (const auto rate = shared->sampleRate; rate >= 1000.0 && rate <= 768000.0 && rate != sampleRate)
+        {
+            sampleRate = rate;
+            plugin->releaseResources();
+            sandboxhost::prepare (*plugin, sampleRate, blockSize);
+        }
         if (shared->mode == 1 || shared->mode == 2)
         {
             plugin->setNonRealtime (shared->mode == 2);
