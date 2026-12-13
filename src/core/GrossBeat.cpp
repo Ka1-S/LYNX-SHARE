@@ -32,7 +32,11 @@ constexpr int intMax = std::numeric_limits<std::int32_t>::max();
 constexpr int holdNow = std::numeric_limits<std::int32_t>::min() + 1;
 
 // Delphi's Round (and cvtsd2si): to nearest, ties to even
-inline std::int64_t roundEven (double x) noexcept { return (std::int64_t) std::nearbyint (x); }
+// (round 190yb: NaN or out of range gives what cvtsd2si gives, the "integer indefinite" INT64_MIN, without the UB)
+inline std::int64_t roundEven (double x) noexcept
+{
+    return std::abs (x) < 9.2e18 ? (std::int64_t) std::nearbyint (x) : std::numeric_limits<std::int64_t>::min();
+}
 
 // The plugin's vector exp for the volume tension (IPP's 11-bit "A11" exp as dispatched on FMA-capable x86-64; its outputs
 // were matched sample for sample over |x| ≤ 7.5, the range the tension uses): x = n·ln2 + r with n the nearest integer to
