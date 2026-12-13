@@ -14712,3 +14712,11 @@ countries: tr
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Ses dışa aktar: WAV, MP3, OGG, FLAC, AIFF veya M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Mikser kanalı yok: bu ize bir tane vermek için tıklayın (İz modu > Ses izi)"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "Bu dosya artık orada değil (taşındı, yeniden adlandırıldı veya kaldırıldı). Yeni plugin bul onu yeni yerinde bulur; sağ tık > Listeden kaldır bu satırı siler."
+# Flatpak updates (PR #394; filled by rollup round 190yj)
+"Flatpak has an update for LYNX SHARE." = "Flatpak'te LYNX SHARE için bir güncelleme var."
+"Install update" = "Güncellemeyi yükle"
+"Installing the update: {0}%. You can keep working." = "Güncelleme yükleniyor: %{0}. Çalışmaya devam edebilirsiniz."
+"Installing the update. You can keep working." = "Güncelleme yükleniyor. Çalışmaya devam edebilirsiniz."
+"The update is installed. Restart LYNX SHARE when you're ready." = "Güncelleme yüklendi. Hazır olduğunuzda LYNX SHARE'i yeniden başlatın."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Hiçbir güncelleme yüklenmedi. LYNX SHARE'i ayrıca güncellediyseniz hazır olduğunuzda yeniden başlatın."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "Yazılım merkezinizi kullanın ya da flatpak update com.lynx_share.LYNX komutunu çalıştırın."

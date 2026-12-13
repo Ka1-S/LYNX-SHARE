@@ -14712,3 +14712,11 @@ countries: tw hk mo
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "匯出音訊：WAV、MP3、OGG、FLAC、AIFF或M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "無混音器軌道：按一下為此軌道指派一個（軌道模式 > 音訊軌道）"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "此檔案已不在原處（被移動、重新命名或解除安裝）。尋找新外掛 會在新位置找到它；右鍵 > 從清單中移除 會刪除這一列。"
+# Flatpak updates (PR #394; filled by rollup round 190yj)
+"Flatpak has an update for LYNX SHARE." = "Flatpak 有 LYNX SHARE 的更新。"
+"Install update" = "安裝更新"
+"Installing the update: {0}%. You can keep working." = "正在安裝更新：{0}%。你可以繼續工作。"
+"Installing the update. You can keep working." = "正在安裝更新。你可以繼續工作。"
+"The update is installed. Restart LYNX SHARE when you're ready." = "更新已安裝。準備好後請重新啟動 LYNX SHARE。"
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "未安裝任何更新。如果你已另外更新 LYNX SHARE，準備好後請重新啟動。"
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "請使用軟體中心，或執行 flatpak update com.lynx_share.LYNX。"

@@ -14712,3 +14712,11 @@ countries: jp
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "オーディオをエクスポート: WAV、MP3、OGG、FLAC、AIFF、M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "ミキサートラックなし: クリックしてこのトラックに割り当てます (トラックモード > オーディオトラック)"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "このファイルはもうありません (移動、名前の変更、またはアンインストール)。新しいプラグインを検索 で新しい場所から見つかります。右クリック > リストから削除 でこの行を消せます。"
+# Flatpak updates (PR #394; filled by rollup round 190yj)
+"Flatpak has an update for LYNX SHARE." = "Flatpak に LYNX SHARE のアップデートがあります。"
+"Install update" = "アップデートをインストール"
+"Installing the update: {0}%. You can keep working." = "アップデートをインストール中: {0}%。作業を続けられます。"
+"Installing the update. You can keep working." = "アップデートをインストール中です。作業を続けられます。"
+"The update is installed. Restart LYNX SHARE when you're ready." = "アップデートがインストールされました。都合のよいときに LYNX SHARE を再起動してください。"
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "アップデートはインストールされませんでした。LYNX SHARE を別の方法で更新した場合は、都合のよいときに再起動してください。"
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "ソフトウェアセンターを使うか、flatpak update com.lynx_share.LYNX を実行してください。"

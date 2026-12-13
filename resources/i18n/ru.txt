@@ -14712,3 +14712,11 @@ countries: ru by kz
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Экспорт аудио: WAV, MP3, OGG, FLAC, AIFF или M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Нет канала микшера: щёлкните, чтобы дать его этой дорожке (Режим дорожки > Аудиодорожка)"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "Этого файла там больше нет (перемещён, переименован или удалён). Найти новые плагины найдёт его на новом месте; правый клик > Убрать из списка удаляет эту строку."
+# Flatpak updates (PR #394; filled by rollup round 190yj)
+"Flatpak has an update for LYNX SHARE." = "Во Flatpak есть обновление LYNX SHARE."
+"Install update" = "Установить обновление"
+"Installing the update: {0}%. You can keep working." = "Установка обновления: {0}%. Можно продолжать работу."
+"Installing the update. You can keep working." = "Установка обновления. Можно продолжать работу."
+"The update is installed. Restart LYNX SHARE when you're ready." = "Обновление установлено. Перезапустите LYNX SHARE, когда будете готовы."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Обновление не установлено. Если вы обновили LYNX SHARE отдельно, перезапустите его, когда будете готовы."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "Используйте центр приложений или выполните flatpak update com.lynx_share.LYNX."

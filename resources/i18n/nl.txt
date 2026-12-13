@@ -14712,3 +14712,11 @@ countries: nl be
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Audio exporteren: WAV, MP3, OGG, FLAC, AIFF of M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Geen mixerspoor: klik om dit track er een te geven (Trackmodus > Audiotrack)"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "Dit bestand staat er niet meer (verplaatst, hernoemd of verwijderd). Nieuwe plugins zoeken vindt het op zijn nieuwe plek; rechtsklik > Verwijderen uit de lijst haalt deze rij weg."
+# Flatpak updates (PR #394; filled by rollup round 190yj)
+"Flatpak has an update for LYNX SHARE." = "Flatpak heeft een update voor LYNX SHARE."
+"Install update" = "Update installeren"
+"Installing the update: {0}%. You can keep working." = "Update wordt geïnstalleerd: {0}%. Je kunt doorwerken."
+"Installing the update. You can keep working." = "Update wordt geïnstalleerd. Je kunt doorwerken."
+"The update is installed. Restart LYNX SHARE when you're ready." = "De update is geïnstalleerd. Start LYNX SHARE opnieuw wanneer het je uitkomt."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Er is geen update geïnstalleerd. Als je LYNX SHARE apart hebt bijgewerkt, start dan opnieuw wanneer het je uitkomt."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "Gebruik je softwarecentrum of voer flatpak update com.lynx_share.LYNX uit."

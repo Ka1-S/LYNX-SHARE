@@ -14712,3 +14712,11 @@ countries: kr
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "오디오 내보내기: WAV, MP3, OGG, FLAC, AIFF 또는 M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "믹서 트랙 없음: 클릭하면 이 트랙에 하나를 지정합니다 (트랙 모드 > 오디오 트랙)"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "이 파일이 더 이상 그 자리에 없습니다(이동, 이름 변경 또는 제거). 새 플러그인 찾기로 새 위치에서 찾을 수 있고, 우클릭 > 목록에서 제거로 이 행을 지웁니다."
+# Flatpak updates (PR #394; filled by rollup round 190yj)
+"Flatpak has an update for LYNX SHARE." = "Flatpak에 LYNX SHARE 업데이트가 있습니다."
+"Install update" = "업데이트 설치"
+"Installing the update: {0}%. You can keep working." = "업데이트 설치 중: {0}%. 계속 작업할 수 있습니다."
+"Installing the update. You can keep working." = "업데이트 설치 중입니다. 계속 작업할 수 있습니다."
+"The update is installed. Restart LYNX SHARE when you're ready." = "업데이트가 설치되었습니다. 준비되면 LYNX SHARE를 다시 시작하세요."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "설치된 업데이트가 없습니다. LYNX SHARE를 따로 업데이트했다면 준비되면 다시 시작하세요."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "소프트웨어 센터를 사용하거나 flatpak update com.lynx_share.LYNX를 실행하세요."

@@ -14715,3 +14715,11 @@ countries: id
 "Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A" = "Ekspor audio: WAV, MP3, OGG, FLAC, AIFF atau M4A"
 "No mixer track: click to give this track one (Track mode > Audio track)" = "Tanpa trek mixer: klik untuk memberi track ini satu (Mode track > Track audio)"
 "This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row." = "File ini sudah tidak ada di sana (dipindah, diganti nama, atau dicopot). Cari plugin baru menemukannya di tempat barunya; klik kanan > Hapus dari daftar membuang baris ini."
+# Flatpak updates (PR #394; filled by rollup round 190yj)
+"Flatpak has an update for LYNX SHARE." = "Flatpak punya pembaruan untuk LYNX SHARE."
+"Install update" = "Pasang pembaruan"
+"Installing the update: {0}%. You can keep working." = "Memasang pembaruan: {0}%. Anda bisa terus bekerja."
+"Installing the update. You can keep working." = "Memasang pembaruan. Anda bisa terus bekerja."
+"The update is installed. Restart LYNX SHARE when you're ready." = "Pembaruan sudah terpasang. Mulai ulang LYNX SHARE saat Anda siap."
+"No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Tidak ada pembaruan yang dipasang. Jika Anda memperbarui LYNX SHARE secara terpisah, mulai ulang saat Anda siap."
+"Use your software center or run flatpak update com.lynx_share.LYNX." = "Gunakan pusat perangkat lunak Anda atau jalankan flatpak update com.lynx_share.LYNX."
