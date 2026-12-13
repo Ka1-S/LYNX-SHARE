@@ -99,8 +99,11 @@ juce::AudioFormatReader* Mp3AudioFormat::createReaderFor (juce::InputStream* sou
 void registerAudioFormats (juce::AudioFormatManager& formats)
 {
     formats.registerFormat (new Mp3AudioFormat(), false);
+    // Ogg Opus, WebM / Matroska audio (round 190xc). Round 190yn: before JUCE's basic formats, so LYNX's reader wins on
+    // every platform (macOS' CoreAudio format claimed .opus first); it takes only Opus in Ogg and audio-only Matroska
+    // (its content sniff), so an .ogg holding Vorbis still goes on to JUCE's Ogg Vorbis reader as before
+    formats.registerFormat (new OpusAudioFormat(), false);
     formats.registerBasicFormats();
     formats.registerFormat (new NcwAudioFormat(), false); // Kontakt's NCW samples (round 190ii, issue #149)
-    formats.registerFormat (new OpusAudioFormat(), false); // Ogg Opus, WebM / Matroska audio (round 190xc)
 }
 } // namespace lynx

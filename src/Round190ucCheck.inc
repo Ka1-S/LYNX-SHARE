@@ -190,7 +190,13 @@
             int slot = -1;
             offline.editSong ([&] (Song& s) { slot = mixerops::openSampleInMasterEditor (s, EffectKind::newtone, file.getFullPathName().toStdString()); }, false);
             auto editor = makeNewtoneEditor (offline, 0, slot);
-            pump (300, {}); // (a fresh slot commits its analysis asynchronously)
+            // (a fresh slot commits its analysis asynchronously.) Round 190yn: waited for, up to 10 s, instead of a fixed 300 ms:
+            // macOS CI's runner delivered the commit later than that (the knobs below found the notes; this check did not)
+            const auto committed = [&] {
+                const auto& fx = offline.getSong().mixer[0].effects;
+                return slot >= 0 && slot < (int) fx.size() && noteCountOf (newtonefx::trackOf (fx[(std::size_t) slot].state)) > 0;
+            };
+            pump (10000, committed);
             auto event = [] (juce::Component& target, juce::Point<int> p, juce::Point<int> down, bool dragged) {
                 auto source = juce::Desktop::getInstance().getMainMouseSource();
                 const auto now = juce::Time::getCurrentTime();

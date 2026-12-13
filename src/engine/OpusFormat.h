@@ -2,8 +2,9 @@
 
 // Round 190xc: Ogg Opus and WebM / Matroska audio (Opus or Vorbis) for JUCE, read-only, through core/OpusDecode
 // (libopus, LYNX's libvorbis). The whole file is decoded on open at its own rate (Opus: 48 kHz), like the MP3 reader.
-// registerAudioFormats (engine/Mp3Format.h) lists it after JUCE's basic formats, so an .ogg file holding Vorbis stays
-// JUCE's / FL's, and one holding Opus comes here.
+// registerAudioFormats (engine/Mp3Format.h) lists it before JUCE's basic formats (round 190yn: macOS' CoreAudio claimed
+// .opus otherwise); its content sniff refuses Ogg Vorbis, so an .ogg file holding Vorbis stays JUCE's / FL's, and one
+// holding Opus comes here.
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
