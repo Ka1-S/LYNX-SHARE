@@ -14721,3 +14721,5 @@ countries: cn sg
 "The update is installed. Restart LYNX SHARE when you're ready." = "更新已安装。准备好后请重新启动 LYNX SHARE。"
 "No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "未安装任何更新。如果你已单独更新 LYNX SHARE，准备好后请重新启动。"
 "Use your software center or run flatpak update com.lynx_share.LYNX." = "请使用软件中心，或运行 flatpak update com.lynx_share.LYNX。"
+"Distribute Ranges Equally" = "平均分配范围"
+"FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)" = "FLEX 替身：LYNX SHARE 不会打开 FLEX 的音色包，将播放按 FLEX 预设名称选出的 LYNX 合成器预设（导出到 FL Studio 时会带回 FLEX 设置）"

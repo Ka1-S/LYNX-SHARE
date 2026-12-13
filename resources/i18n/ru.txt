@@ -14720,3 +14720,5 @@ countries: ru by kz
 "The update is installed. Restart LYNX SHARE when you're ready." = "Обновление установлено. Перезапустите LYNX SHARE, когда будете готовы."
 "No update was installed. If you updated LYNX SHARE separately, restart when you're ready." = "Обновление не установлено. Если вы обновили LYNX SHARE отдельно, перезапустите его, когда будете готовы."
 "Use your software center or run flatpak update com.lynx_share.LYNX." = "Используйте центр приложений или выполните flatpak update com.lynx_share.LYNX."
+"Distribute Ranges Equally" = "Распределить диапазоны равномерно"
+"FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)" = "Замена FLEX: звуковые пакеты FLEX не открываются в LYNX SHARE, играет пресет синтезатора LYNX, выбранный по имени пресета FLEX (настройки FLEX возвращаются при экспорте в FL Studio)"
