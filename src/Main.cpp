@@ -44032,7 +44032,7 @@ private:
             {
                 lynx::i18n::apply (lang);
                 const auto text = lynx::ui::couldNotOpenText (juce::File ("/home/user/Music/Bien Duro.flp"), "damaged file: more than 4096 channels");
-                juce::AlertWindow box (lynx::tr ("Could not open"), text, juce::MessageBoxIconType::WarningIcon);
+                juce::AlertWindow box (lynx::tr ("Could not open: check the file below, then try again"), text, juce::MessageBoxIconType::WarningIcon);
                 box.addButton (lynx::tr ("OK"), 1);
                 box.setSize (820, 250);
                 save (box, juce::String ("damaged-file-box-") + lang + ".png");

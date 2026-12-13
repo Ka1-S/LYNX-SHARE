@@ -443,7 +443,7 @@ juce::String httpGet (const juce::String& url, const juce::File& dest, std::int6
                          "--speed-time", "45", "--max-filesize", juce::String (maxBytes), "-A", userAgent(), "-o", dest.getFullPathName(), "-w",
                          "%{http_code}", url },
                        juce::ChildProcess::wantStdOut))
-        return tr ("the curl program is missing");
+        return tr ("the curl program is missing (install curl, then try again)");
     while (child.isRunning())
     {
         if (cancelled && cancelled())
