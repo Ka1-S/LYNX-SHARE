@@ -5,9 +5,19 @@ namespace
 {
 class StrikeShaperFx final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
-    void prepare (double rate) noexcept override { shaper.prepare (rate); }
-    void reset() noexcept override { shaper.reset(); }
+    void prepare (double rate) noexcept override
+    {
+        restGuard.prepare (rate); // round 190yf
+        shaper.prepare (rate);
+    }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        shaper.reset();
+    }
     // 0 the attack gain, 1 the sustain gain (0.5 = 0 dB; ±0.5 = ±24 dB, signed), 2 / 3 input / output peaks
     float controlOutput (int k) const noexcept override
     {
@@ -19,6 +29,9 @@ public:
     }
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         inPeak.store (Meters::peak (l, r, n), std::memory_order_relaxed);
         shaper.process (l, r, n, p.data());
         outPeak.store (Meters::peak (l, r, n), std::memory_order_relaxed);

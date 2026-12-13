@@ -265,6 +265,9 @@ public:
     int historyCount() const noexcept { return cpuHistoryCount; }
 
     static std::int64_t processMemoryBytes(); // working set of this process (0 if unknown)
+    // round 190yf (M-memory): the working set of this process and of the processes it started (bridged plugin hosts,
+    // helpers), as the perf harness counts it; the toolbar's RAM readout. Message thread (the child list is cached 2 s).
+    static std::int64_t processTreeMemoryBytes();
     static std::int64_t processPrivateBytes(); // memory only this process holds (Windows: private bytes; else the working set)
 
 private:

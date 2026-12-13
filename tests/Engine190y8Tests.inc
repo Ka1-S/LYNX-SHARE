@@ -107,6 +107,8 @@ TEST (engine190y8_sawer_renders_fl_calls_of_a_ppq_tick_from_revision_13)
             return out;
         inst->prepare (sr);
         inst->configure (d, bpm);
+        lynx::setRenderInProgress (true); // (round 190yg: FL's whole calls ahead are an export's; live cuts them at the blocks)
+        struct Clear { ~Clear() { lynx::setRenderInProgress (false); } } clear;
         const long long total = 3 * 44100;
         std::vector<float> l (4096), r (4096);
         std::size_t next = 0;

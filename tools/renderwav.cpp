@@ -446,6 +446,7 @@ int main (int argc, char** argv)
 
     // like the app's export: instruments with FL render-quality settings use them (LYNX_LIVE=1: the live ones)
     lynx::setOfflineRendering (std::getenv ("LYNX_LIVE") == nullptr);
+    lynx::setRenderInProgress (true); // (an export, whatever its quality: FL's generator calls as FL's /R, core/FlCalls.h)
     std::map<std::string, std::shared_ptr<const lynx::SampleData>> cache;
     const auto buildStart = std::chrono::steady_clock::now();
     lynx::RackState::Factories factories;

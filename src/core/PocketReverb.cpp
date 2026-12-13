@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "core/Denormals.h"
+#include "core/FxSleep.h"
 
 namespace lynx::pocket
 {
@@ -477,11 +478,14 @@ private:
 // Shared host side: parameter changes reach the plate as FLM's setter calls; mono input is played as both sides
 class Base : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     Base (const Table& t, bool cube, int params) : plate (t, cube), count (params) { last.fill (-1.0f); }
 
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         plate.prepare (fs);
         gate.prepare (fs);
@@ -491,6 +495,7 @@ public:
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         plate.flush();
         gate.reset();
         resetModule();
@@ -498,6 +503,9 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         ScopedFlushDenormals ftz;
         for (int at = 0; at < n; at += chunk)
         {

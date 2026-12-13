@@ -1,5 +1,6 @@
 #include "core/PoiZone.h"
 #include "core/HostSlide.h"
+#include "core/FlCalls.h"
 
 #include <algorithm>
 #include <array>
@@ -1954,6 +1955,7 @@ public:
         delete retired.exchange (nullptr);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         tempo.store (bpm > 0.0 ? bpm : 120.0);
+        flCalls.store (channel.engineRev >= 14); // round 190yg: FL's calls of one PPQ tick while the song plays
         const int mp = channel.maxPolyphony == 1 ? 1 : 0 /* FL tells the generator its Max polyphony, not the Mono box (round 168l) */;
         const std::lock_guard<std::mutex> lock (buildMutex);
         // PoiZone's own MODULATION and PITCH BEND wheels (parameters 157 / 158, round 173d): not in FL's state, kept
@@ -2045,13 +2047,14 @@ public:
                 plugin->noteOff (k);
     }
 
-    bool idle() const noexcept override { return plugin == nullptr || plugin->idle(); }
+    bool idle() const noexcept override { return plugin == nullptr || (plugin->idle() && calls.drained()); }
 
     void setSongPosition (double ticks) noexcept override
     {
         playing = lastTicks >= 0.0 && ticks != lastTicks; // the transport plays when the position moves between blocks
         lastTicks = ticks;
         songBeats = ticks / (double) ppq;
+        calls.setSongPosition (ticks);
     }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
@@ -2072,8 +2075,23 @@ public:
         }
         if (n <= 0)
             return;
-        plugin->render (left, right, n, playing ? songBeats : -1.0);
+        // round 190yg (ChannelDef::engineRev 14): FL's calls of one tick of the project's PPQ while the song plays
+        // (core/FlCalls.h), each one Gen_Render with the song position at its first sample
+        if (calls.playing() && flCalls.load (std::memory_order_relaxed))
+        {
+            calls.render (left, right, n, rate.load(), tempo.load(),
+                          [this] (float* l, float* r, int len, double beats) {
+                              plugin->render (l, r, len, renderInProgress() ? beats : playing ? songBeats : -1.0); // (live: as before)
+                          });
+            return;
+        }
+        const auto rest = calls.stopped (left, right, n); // (the rest of a call when the song has just stopped)
+        if (rest < n)
+            plugin->render (left + rest, right + rest, n - rest, playing ? songBeats : -1.0);
     }
+
+    void setSongPlaying (bool on, int ppqOfSong) noexcept override { calls.setSongPlaying (on, ppqOfSong); }
+    void setSongTempo (double bpm) noexcept override { calls.setSongTempo (bpm); }
 
 private:
     void rebuild (double sr) noexcept
@@ -2141,6 +2159,8 @@ private:
     std::atomic<bool> clearPlugin { false };
     std::mutex buildMutex; // configure (UI thread) and prepare build plugins; the audio thread only takes them
     std::atomic<double> rate { 44100.0 }, tempo { 120.0 };
+    std::atomic<bool> flCalls { false }; // (round 190yg: ChannelDef::engineRev >= 14)
+    FlCalls calls;
     std::atomic<float> pitchCents { 0.0f };
     LiveChannelPitch live; // (audio thread)
     std::vector<std::uint8_t> loadedState;

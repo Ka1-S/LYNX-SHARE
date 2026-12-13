@@ -9,6 +9,7 @@
 
 #include "core/Loudness.h"
 #include "core/MixSuite.h"
+#include "core/FxSleep.h"
 
 namespace lynx::apex
 {
@@ -585,9 +586,12 @@ private:
 
 class ApexLimiterEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sr) noexcept override
     {
+        restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         base.prepare (sr);
         for (int k = 0; k < 3; ++k)
@@ -605,6 +609,7 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         base.reset();
         for (auto& c : over) c.reset();
         for (auto& o : os) o.reset();
@@ -617,7 +622,7 @@ public:
 
     int latencySamples() const noexcept override { return latency.load (std::memory_order_relaxed); }
 
-    void setSidechain (const float* l, const float* r) noexcept override { scL = l; scR = r; }
+    void setSidechain (const float* l, const float* r) noexcept override { restGuard.side (0, l, r); /* round 190yf */ scL = l; scR = r; }
     void presetLatency (const EffectParams& p) noexcept
     {
         knownFactor = oversamplingFactor (p[pOversampling]);
@@ -646,6 +651,9 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& pIn, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, pIn, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         // round 190lp, revision 1: the reference's output level is a gain after a limiter that holds 0 dB (measured: a
         // ceiling of −1 dB plays everything under the limit 1 dB lower too, its peaks at −1 dB). The chain runs at a
         // 0 dB ceiling without dither, then the level, then the dither

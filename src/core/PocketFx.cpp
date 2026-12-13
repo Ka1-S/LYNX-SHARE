@@ -1,5 +1,6 @@
 #include "core/PocketFx.h"
 #include "core/PocketTape.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <array>
@@ -145,19 +146,26 @@ private:
 // g = 1 − cos²(πt/2)·(1 − g₀), rate = 100·(0.2 − 0.2v)² + 1 per second. Output = g × (output gain / threshold).
 class LimiterClassic final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         reset();
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         t = 1.0f;
         g0 = 1.0f;
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto threshold = std::pow (10.0f, p[0] * 1.2f - 1.2f);
         const auto r = 0.19999999f - p[1] * 0.2f;
         const auto rate = r * r * 100.0f + 1.0f;
@@ -194,9 +202,12 @@ private:
 // in double precision). No make-up: the output is × Out Gain.
 class Limiter final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         length = std::max (1, (int) (fs * 0.002));
         lineL.assign ((std::size_t) length, 0.0f);
@@ -205,6 +216,7 @@ public:
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         std::fill (lineL.begin(), lineL.end(), 0.0f);
         std::fill (lineR.begin(), lineR.end(), 0.0f);
         at = 0;
@@ -214,6 +226,9 @@ public:
     int latencySamples() const noexcept override { return length; }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (lineL.empty())
             prepare (fs);
         const auto gIn = std::pow (10.0f, p[0] * 2.4f - 1.2f);
@@ -266,11 +281,20 @@ private:
 // its targets doesn't move); the first block after a reset starts on them.
 class Leveller final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double) noexcept override { reset(); }
-    void reset() noexcept override { cl = cr = -1.0f; }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        cl = cr = -1.0f;
+    }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto gain = std::pow (10.0f, std::pow (std::clamp (p[0], 0.0f, 1.0f), 0.6f) * 3.6f - 3.0f);
         const auto tl = gain * std::clamp (2.0f * (1.0f - p[1]), 0.0f, 1.0f);
         const auto tr = gain * std::clamp (2.0f * p[1], 0.0f, 1.0f);

@@ -15,6 +15,7 @@
 
 #include "core/Instruments.h"
 #include "core/StateHandoff.h"
+#include "core/FxSleep.h"
 
 #if defined(__clang__)
 #pragma clang fp contract(off)
@@ -726,11 +727,19 @@ namespace
 {
 class SoftClipperEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double) noexcept override {}
-    void reset() noexcept override {}
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    }
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto s = softClipperFromParams (params.data());
         softClip (left, n, s.threshold, s.post);
         softClip (right, n, s.threshold, s.post);
@@ -1267,6 +1276,8 @@ namespace
 {
 class WaveShaperEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     explicit WaveShaperEffect (const std::vector<WsPoint>& points)
     {
@@ -1274,12 +1285,21 @@ public:
         next.t[0].assign (16386, 0); // the sizes of the tables they will be swapped with (no allocation in process)
         next.t[1].assign (32770, 0);
     }
-    void prepare (double sampleRate) noexcept override { engine.prepare (sampleRate); }
-    void reset() noexcept override { engine.reset(); }
+    void prepare (double sampleRate) noexcept override
+    {
+        restGuard.prepare (sampleRate); // round 190yf
+        engine.prepare (sampleRate);
+    }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
     // the editor moved a point (round 165): the new tables are built here, off the audio thread, and swapped in at
     // the start of a later block, so the oversampling filters and the DC tracker keep running
     bool acceptState (const std::vector<std::uint8_t>& bytes) noexcept override
     {
+        restGuard.wake(); // round 190yf
         try
         {
             const auto s = parseWaveShaper (bytes);
@@ -1297,6 +1317,9 @@ public:
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (incoming.take (next))
             engine.swapCurve (next.t[0], next.t[1]);
         engine.setControls (rawFrom (p[0], 64, 192), rawFrom (p[1], 0, 128), rawFrom (p[2], 0, 128), rawFrom (p[3], 0, 4),

@@ -1,4 +1,5 @@
 #include "core/FruityBasicFx.h"
+#include "core/FxSleep.h"
 
 // Fruity PanOMatic, Fruity Balance and Fruity Blood Overdrive, exact engines (docs/analise/REA_rodada58.md).
 // Clean-room: written from the behaviour, formulas and data layouts described there; nothing of Image-Line's code or
@@ -765,19 +766,26 @@ private:
 
 class BalanceEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = (int) std::lround (sampleRate);
         ready = false;
     }
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190yf
         if (ready)
             engine.flush();
     }
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         engine.set (balanceFromParams (params.data()));
         if (! ready)
         {

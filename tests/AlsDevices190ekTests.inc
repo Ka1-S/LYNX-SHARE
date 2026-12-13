@@ -182,9 +182,20 @@ TEST (als190ek_drift_voice_modes_and_the_synths_measured_laws)
     {
         ChannelDef c;
         Notes n;
-        CHECK (run (drift (0, t, t < 5 ? t : 0, t % 2), c, n) && c.synth.osc[0].wave == one[t] && c.synth.ladder == (t % 2 == 1));
+        // (round 190yg) at Shape 0 Drift's own waves [MEASURED m1: osc 1 types 0, 1, 2, 3, 5] through the synth's spectral
+        // table: the louder oscillator takes it (equal levels: osc 1), osc 2 too when it plays the same wave
+        static constexpr bool spectral1[7] { true, true, true, true, false, true, false };
+        static constexpr bool spectral2[5] { true, true, false, false, false };
+        CHECK (run (drift (0, t, t < 5 ? t : 0, t % 2), c, n) && c.synth.ladder == (t % 2 == 1));
+        CHECK (c.synth.osc[0].wave == (spectral1[t] ? Waveform::spectral : one[t]));
         if (t < 5)
-            CHECK (c.synth.osc[1].wave == one[twoAsOne[t]]);
+            CHECK (c.synth.osc[1].wave == (spectral2[t] ? Waveform::spectral : one[twoAsOne[t]]));
+        if (t == 0) // (type 0: a sine of peak 1 = π/2 with H2 -27.2 and H3 -21.1 dBc [MEASURED m1 r00])
+            CHECK (als190ek::near (c.synth.spectrum[0], 1.5708, 1.0e-3) && als190ek::near (c.synth.spectrum[1], 0.0688, 1.0e-3)
+                   && als190ek::near (c.synth.spectrum[2], 0.1386, 1.0e-3));
+        ChannelDef shaped;
+        CHECK (run (drift (0, t, 0, 0).insert (std::string ("<Drift Id=\"8\">").size(), par ("Oscillator1_Shape", 0.5)), shaped, n));
+        CHECK (shaped.synth.osc[0].wave == one[t]); // (a shape: the nearest wave, as before)
         CHECK (als190ek::near (c.synth.attack, 0.01, 1.0e-6) && als190ek::near (c.synth.sustain, 0.6, 1.0e-6) && als190ek::near (c.synth.release, 0.4, 1.0e-6));
     }
     // Operator [MEASURED, the wave menu: 0 Sine … 21 Noise White, 22 User] (round 190hs: Tetra keeps the wave number)

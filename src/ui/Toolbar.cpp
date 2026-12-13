@@ -3868,6 +3868,8 @@ ui::Hint SaveStatus::hintAt (juce::Point<int>)
  #include <windows.h>
  #include <psapi.h>
  #include <tlhelp32.h>
+#elif JUCE_LINUX
+ #include <unistd.h> // getpid (round 190yf)
 #endif
 
 std::int64_t lynx::toolbar::PerformanceMeter::processPrivateBytes()
@@ -3930,6 +3932,82 @@ std::int64_t lynx::toolbar::PerformanceMeter::processMemoryBytes()
 #else
     return 0;
 #endif
+}
+
+// round 190yf (M-memory): the process tree's working set. The descendants (bridged plugin hosts and other helpers this
+// process started, and theirs) are listed again every 2 s; their working sets are read on every call.
+std::int64_t lynx::toolbar::PerformanceMeter::processTreeMemoryBytes()
+{
+    auto total = processMemoryBytes();
+#if JUCE_WINDOWS || JUCE_LINUX
+    static std::vector<std::int64_t> children;
+    static juce::uint32 listedAt = 0;
+    static bool listed = false;
+    const auto now = juce::Time::getMillisecondCounter();
+    if (! listed || now - listedAt > 2000)
+    {
+        listed = true;
+        listedAt = now;
+        children.clear();
+        std::vector<std::pair<std::int64_t, std::int64_t>> parentOf; // (pid, parent pid)
+   #if JUCE_WINDOWS
+        const auto snap = CreateToolhelp32Snapshot (TH32CS_SNAPPROCESS, 0);
+        if (snap != INVALID_HANDLE_VALUE)
+        {
+            PROCESSENTRY32W entry {};
+            entry.dwSize = sizeof (entry);
+            for (auto ok = Process32FirstW (snap, &entry); ok; ok = Process32NextW (snap, &entry))
+                parentOf.emplace_back ((std::int64_t) entry.th32ProcessID, (std::int64_t) entry.th32ParentProcessID);
+            CloseHandle (snap);
+        }
+        const auto self = (std::int64_t) GetCurrentProcessId();
+   #else
+        for (const auto& dir : juce::File ("/proc").findChildFiles (juce::File::findDirectories, false))
+        {
+            const auto pid = dir.getFileName().getLargeIntValue();
+            if (pid <= 0 || dir.getFileName() != juce::String (pid))
+                continue;
+            // /proc/<pid>/stat: "pid (name) state ppid ..."; the name may hold spaces, so read after its last ')'
+            const auto stat = dir.getChildFile ("stat").loadFileAsString();
+            const auto rest = juce::StringArray::fromTokens (stat.fromLastOccurrenceOf (")", false, false), " ", "");
+            if (rest.size() > 1)
+                parentOf.emplace_back ((std::int64_t) pid, rest[1].getLargeIntValue());
+        }
+        const auto self = (std::int64_t) getpid();
+   #endif
+        // the descendants, breadth first (a pid seen once only: a recycled pid cannot loop)
+        std::vector<std::int64_t> frontier { self };
+        while (! frontier.empty() && children.size() < 256)
+        {
+            std::vector<std::int64_t> next;
+            for (const auto& [pid, parent] : parentOf)
+                if (pid != self && std::find (frontier.begin(), frontier.end(), parent) != frontier.end()
+                    && std::find (children.begin(), children.end(), pid) == children.end())
+                {
+                    children.push_back (pid);
+                    next.push_back (pid);
+                }
+            frontier = std::move (next);
+        }
+    }
+    for (const auto pid : children)
+    {
+   #if JUCE_WINDOWS
+        if (const auto h = OpenProcess (PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD) pid))
+        {
+            PROCESS_MEMORY_COUNTERS counters {};
+            if (GetProcessMemoryInfo (h, &counters, sizeof (counters)))
+                total += (std::int64_t) counters.WorkingSetSize;
+            CloseHandle (h);
+        }
+   #else
+        const auto fields = juce::StringArray::fromTokens (juce::File ("/proc/" + juce::String (pid) + "/statm").loadFileAsString(), " ", "");
+        if (fields.size() > 1)
+            total += (std::int64_t) fields[1].getLargeIntValue() * 4096;
+   #endif
+    }
+#endif
+    return total;
 }
 
 // --- round 190ss (#306): the working time panel ----------------------------------------------------------------------

@@ -12,6 +12,7 @@
 
 #if defined(__SSE__) || defined(_M_X64) || defined(__x86_64__) || defined(__aarch64__) || defined(_M_ARM64) // x86 SSE, or ARM64 through core/Simd.h (sse2neon)
 #include "core/Simd.h"
+#include "core/FxSleep.h"
 #endif
 
 #if defined(__clang__)
@@ -691,15 +692,24 @@ private:
 
 class FreeFilterEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = (int) std::lround (sampleRate);
         ready = false;
     }
-    void reset() noexcept override {} // the plugin's flush leaves the filter as it is
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    } // the plugin's flush leaves the filter as it is
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto s = freeFilterFromParams (params.data());
         if (! ready)
         {
@@ -724,15 +734,24 @@ private:
 
 class FilterEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = (int) std::lround (sampleRate);
         ready = false;
     }
-    void reset() noexcept override {} // the plugin's flush leaves the filter as it is
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    } // the plugin's flush leaves the filter as it is
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto s = filterFromParams (params.data());
         if (! ready)
         {

@@ -5,9 +5,19 @@ namespace
 {
 class AnvilBusFx final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
-    void prepare (double rate) noexcept override { engine.prepare (rate); }
-    void reset() noexcept override { engine.reset(); }
+    void prepare (double rate) noexcept override
+    {
+        restGuard.prepare (rate); // round 190yf
+        engine.prepare (rate);
+    }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+        engine.reset();
+    }
     int latencySamples() const noexcept override { return anvil::Engine::latency(); }
     // 0 / 1 the input / output peaks, 2 Comp's gain reduction (0..1 = 0..24 dB), 3 the transient gain now (0.5 = 0 dB, ±24 dB)
     float controlOutput (int k) const noexcept override
@@ -20,6 +30,9 @@ public:
     }
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         inPeak.store (Meters::peak (l, r, n), std::memory_order_relaxed);
         engine.process (l, r, n, p.data());
         outPeak.store (Meters::peak (l, r, n), std::memory_order_relaxed);

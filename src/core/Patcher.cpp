@@ -902,6 +902,22 @@ void Graph::setSongPosition (double position) noexcept
     }
 }
 
+// (a generator node of engine revision 14 on, ChannelDef::engineRev: before, a node got neither, so it played the host's
+// blocks at the channel's own tempo, and a project saved then keeps that)
+void Graph::setSongPlaying (bool on, int ppqOfSong) noexcept
+{
+    for (auto& n : nodes)
+        if (n->instrument != nullptr && n->channel.engineRev >= 14)
+            n->instrument->setSongPlaying (on, ppqOfSong);
+}
+
+void Graph::setSongTempo (double bpm) noexcept
+{
+    for (auto& n : nodes)
+        if (n->instrument != nullptr && n->channel.engineRev >= 14)
+            n->instrument->setSongTempo (bpm);
+}
+
 void Graph::setPlaying (bool on) noexcept
 {
     playing = on;
@@ -2000,6 +2016,9 @@ public:
     void setNextNoteRelease (float velocity) noexcept override { graph.setNextNoteRelease (velocity); }
     void setNextNoteColour (int colour) noexcept override { graph.setNextNoteColour (colour); }
     void setSongPosition (double ticks) noexcept override { graph.setSongPosition (ticks); }
+    // (round 190yg: a native generator node renders FL's calls while the song plays, as on a channel of its own)
+    void setSongPlaying (bool playing, int ppqOfSong) noexcept override { graph.setSongPlaying (playing, ppqOfSong); }
+    void setSongTempo (double bpm) noexcept override { graph.setSongTempo (bpm); }
     void setParameter (int index, float value) noexcept override { graph.setPublished (index, value); }
     int latencySamples() const noexcept override { return graph.latencySamples(); }
     // (round 190ts: or its graph sleeps while stopped, Graph::setStoppedSleep)

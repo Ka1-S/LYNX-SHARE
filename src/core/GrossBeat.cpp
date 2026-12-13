@@ -1732,12 +1732,28 @@ struct Engine::Impl
         std::memcpy (ring.data(), frame (L - guard), sizeof (float) * 2 * guard);
     }
 
+    struct SetupMemo // round 190yf: kernel()'s last readerSetup (fr −1: none yet)
+    {
+        double fr = -1.0, c80 = 0.0, cutoff = 0.0, cw = 0.0, cc = 0.0;
+        float A[4] {}, B[4] {}, X[4] {};
+    } setupMemo;
+
     // windowed-sinc read of one frame at ring index `idx` + `fr` (0 ≤ fr < 1) with the reader's taps and cutoff
     void kernel (const Reader& R, const float* at, double fr, float& outL, float& outR) noexcept
     {
         fr = fr < 1e-25 ? 1e-25 : fr;
+        // round 190yf: the setup of the last read is used again when its five inputs are the same (a held or a
+        // whole-sample position: the same fraction every sample), bit for bit what readerSetup gives
+        auto& m = setupMemo;
+        if (! (fr == m.fr && R.c80 == m.c80 && R.cutoff == m.cutoff && R.cw == m.cw && R.cc == m.cc))
+        {
+            readerSetup (fr, R.c80, R.cutoff, R.cw, R.cc, m.A, m.B, m.X);
+            m.fr = fr, m.c80 = R.c80, m.cutoff = R.cutoff, m.cw = R.cw, m.cc = R.cc;
+        }
         float A[4], B[4], X[4];
-        readerSetup (fr, R.c80, R.cutoff, R.cw, R.cc, A, B, X);
+        std::memcpy (A, m.A, sizeof (A));
+        std::memcpy (B, m.B, sizeof (B));
+        std::memcpy (X, m.X, sizeof (X));
         const float C[4] { (float) R.cc, (float) R.cc, (float) R.cw, (float) R.cw };
 #if LYNX_GB_SSE
         __m128 a = _mm_loadu_ps (A), b = _mm_loadu_ps (B), xx = _mm_loadu_ps (X), c = _mm_loadu_ps (C);

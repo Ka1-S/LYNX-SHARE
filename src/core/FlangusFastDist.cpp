@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "core/Instruments.h"
+#include "core/FxSleep.h"
 
 #if defined(__clang__)
 #pragma clang fp contract(off)
@@ -274,12 +275,20 @@ namespace
 {
 class FastDistEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     FastDistEffect() { curves(); } // builds the tables off the audio thread
     void prepare (double) noexcept override {}
-    void reset() noexcept override {}
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    }
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         const auto s = fromParams (params.data());
         const bool render = offlineRendering();
         fastdistfx::process (left, n, s, render);

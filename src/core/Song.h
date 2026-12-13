@@ -1122,7 +1122,13 @@ struct ChannelDef
     // run with a rate of 0, which keeps the effects' rate state (Frida in FL's /R render: defaults, set, defaults, set,
     // the state, set, set). The state's filter output and master gain are there from the first sample (before: the
     // output weights glided from the default low pass, "FG Angry Walk" +6 dB).
-    int engineRev = 13;
+    // SimSynth 14 (round 190yg): while the song plays it renders FL's calls of one tick of the project's PPQ, as Sawer 13
+    // does (core/FlCalls.h; before: the host's blocks in 512-sample pieces), so its per-call state follows FL's.
+    // Drumaxx and PoiZone 14 (round 190yg): FL's calls too (each call one Gen_Render: Drumaxx's slide step, PoiZone's
+    // song position at the call's first sample). Sytrus keeps the host's blocks (core/FlCalls.h).
+    // A generator node of a Patcher, 14 (round 190yg): it hears whether the song plays, the project's PPQ and the moving
+    // tempo as a channel does (before: none of them), so a Sawer / SimSynth node renders FL's calls too.
+    int engineRev = 14;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

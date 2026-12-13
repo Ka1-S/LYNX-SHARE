@@ -10,6 +10,7 @@
 #include "core/DelphiMath.h"
 #include "core/Denormals.h"
 #include "core/IldspMath.h"
+#include "core/FxSleep.h"
 
 // Clean-room rebuild of FL's Low Lifter engine (docs/analise/REA_rodada154.md §5). Float32 like the library; the order
 // of every sum and product follows the library's build (the two channels were compiled with different groupings in a
@@ -448,19 +449,28 @@ namespace
 {
 class LowLifterEffect final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
+
 public:
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190yf
         rate = (int) std::lround (sampleRate);
         ready = false;
         bassOn = false;
     }
-    void reset() noexcept override {}
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190yf
+    }
     // what the plug-in reports to FL's PDC: the look-ahead, rint(rate · 0.01)
     explicit LowLifterEffect (bool la) : lookahead (la) {}
     int latencySamples() const noexcept override { return lookahead.load() ? (int) std::nearbyint ((double) rate * 0.01) : 0; }
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
+        if (restPass.skip())
+            return;
         if (params[(std::size_t) bassLaw] >= 0.5f)
         {
             // round 190mm (dyn): the psycho-acoustic bass law (set only by the Renaissance Bass / MaxxBass translators)
