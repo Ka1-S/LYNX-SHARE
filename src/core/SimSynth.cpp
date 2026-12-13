@@ -1660,6 +1660,9 @@ std::optional<State> parseState (const std::vector<std::uint8_t>& b)
     return st;
 }
 
+// round 190y3 (X4): the random-table draws of FL's project load before and after the state restore (see build)
+constexpr int flLoadDrawsBefore = 24 + 24 + 12, flLoadDrawsAfter = 12 + 12;
+
 // --------------------------------------------------------------------------------------------- LYNX front-end
 class SimSynthInstrument final : public Instrument
 {
@@ -1676,13 +1679,21 @@ public:
         delete retired.exchange (nullptr);
     }
 
-    // a plugin as FL creates it: created, the state restored, block size and sample rate set (§2.3)
-    static std::unique_ptr<Engine> build (const std::optional<State>& st, double sr)
+    // a plugin as FL creates it: created, the state restored, block size and sample rate set (§2.3). flLoad (round 190y3,
+    // ChannelDef::engineRev 12, X4): the draws of FL's project load around the state as well (Frida on FL's /R render,
+    // engine190y3 x4/v2): before the state the rate set's ProcessMode set-up, a second ProcessMode and one Dispatcher 2
+    // (voice reset) with the built-in patch take 24 + 24 + 12; after it two Dispatcher 2 take 12 + 12; then the last
+    // ProcessMode set-up (= setRate's). Their values are redrawn by that set-up, so only the read index moves.
+    static std::unique_ptr<Engine> build (const std::optional<State>& st, double sr, bool flLoad = false)
     {
         auto e = std::make_unique<Engine>();
         e->create();
+        if (flLoad)
+            e->g.ridx = (std::uint16_t) (e->g.ridx + flLoadDrawsBefore);
         if (st)
             e->load (st->p, st->s, st->version);
+        if (flLoad)
+            e->g.ridx = (std::uint16_t) (e->g.ridx + flLoadDrawsAfter);
         e->setRate (sr);
         return e;
     }
@@ -1691,7 +1702,7 @@ public:
     {
         delete incoming.exchange (nullptr);
         rate.store (sr);
-        eng = build (current, sr);
+        eng = build (current, sr, flLoad.load());
         for (auto& h : held)
             h = -1;
         for (auto& o : slotOpen)
@@ -1705,10 +1716,12 @@ public:
         // round 190om: engine revision 2 plays the note velocity as FL does (ChannelDef::engineRev; a project saved before
         // keeps its revision and plays every note at full level, as LYNX did)
         velocityLaw.store (channel.engineRev >= 2);
-        if (channel.pluginState == state)
+        const bool fl = channel.engineRev >= 12; // round 190y3: FL's project-load draws (build)
+        const bool flChanged = fl != flLoad.exchange (fl);
+        if (channel.pluginState == state && ! flChanged)
             return;
         // only knobs / switches changed (the editor, round 168o): the playing engine takes them, the notes go on
-        if (liveChange (state, channel.pluginState))
+        if (! flChanged && liveChange (state, channel.pluginState))
         {
             state = channel.pluginState;
             current = parseState (state);
@@ -1718,7 +1731,7 @@ public:
         current = parseState (state);
         // a new state restarts the plugin (its voices go silent, as when FL restores a state); built here, swapped in by
         // the audio thread
-        delete incoming.exchange (build (current, rate.load()).release());
+        delete incoming.exchange (build (current, rate.load(), fl).release());
     }
 
     // FL's slide notes move a sounding note's Final.Pan (issue #236, round 190od; FL's old voice record: integer pan) and,
@@ -1958,6 +1971,7 @@ private:
     float notePan[128] {};
     // round 190om: FL's velocity law (engine revision 2) and each voice slot's Init.Vol (1 without the law)
     std::atomic<bool> velocityLaw { true };
+    std::atomic<bool> flLoad { false }; // round 190y3 (engineRev 12)
     float slotInit[numVoices] { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     static float flInitVol (float velocity) noexcept
     {
@@ -2054,15 +2068,19 @@ std::vector<std::uint8_t> defaultState()
 }
 
 std::vector<float> renderReference (const std::vector<std::uint8_t>& state, const std::vector<RefNote>& notes, double sampleRate,
-                                    int length, int block, std::vector<std::int64_t>* counters)
+                                    int length, int block, std::vector<std::int64_t>* counters, bool flLoad)
 {
     const auto st = parseState (state);
     if (! st || length <= 0)
         return {};
     auto e = std::make_unique<Engine>();
     e->create();
+    if (flLoad)
+        e->g.ridx = (std::uint16_t) (e->g.ridx + flLoadDrawsBefore);
     const auto c0 = (std::int64_t) e->g.ridx;
     e->load (st->p, st->s, st->version);
+    if (flLoad)
+        e->g.ridx = (std::uint16_t) (e->g.ridx + flLoadDrawsAfter);
     const auto c1 = (std::int64_t) e->g.ridx;
     e->setRate (sampleRate);
     if (counters != nullptr)

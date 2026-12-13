@@ -3193,6 +3193,13 @@ bool anyAbove (const float* l, const float* r, int n, float level) noexcept
             if (_mm_movemask_ps (_mm_cmpgt_ps (m, threshold)) != 0)
                 return true;
         }
+        // round 190y8: the rest four at a time as well (blocks cut at events leave up to 31 samples: the scalar loop
+        // below was a tenth of runEffects' own time in Thief at 64-sample blocks)
+        auto m = _mm_setzero_ps();
+        for (; i + 4 <= n; i += 4)
+            m = _mm_max_ps (_mm_max_ps (_mm_and_ps (_mm_loadu_ps (l + i), mask), _mm_and_ps (_mm_loadu_ps (r + i), mask)), m);
+        if (_mm_movemask_ps (_mm_cmpgt_ps (m, threshold)) != 0)
+            return true;
     }
 #endif
     for (; i + 32 <= n; i += 32)
@@ -4706,6 +4713,8 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     {
         // (round 190hq: while the tempo can move, the tempo this chunk plays at; tempo-synced Resample samples follow it)
         state.instruments[(std::size_t) i]->setSongTempo (state.tempoMap || tempoOverride > 0.0 || playSpeed != 1.0 ? bpm : 0.0);
+        // (round 190y8: an imported .flp's PPQ, else FL's default 96)
+        state.instruments[(std::size_t) i]->setSongPlaying (chunkPlaying, state.song.flAutomationPpq > 0 ? state.song.flAutomationPpq : 96);
         state.instruments[(std::size_t) i]->setSongPosition (chunkTick);
     }
 
@@ -5448,6 +5457,11 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
     const auto autoPdc = state.song.autoPdc;
     const auto* slotLags = shiftTransport && autoPdc && (std::size_t) track < state.pdc.slotInput.size() ? &state.pdc.slotInput[(std::size_t) track] : nullptr;
     int chainBefore = 0;
+    // round 190y8: read once a block, not once per slot (the analyser's tapped slot, FL's global Smart disable switch;
+    // the insert's buffer is stored once, by the first slot that runs: trackBuffer)
+    const auto tappedKey = times->analyzer.key.load (std::memory_order_relaxed);
+    const auto smartGlobal = flsettings::options().smartDisable.load (std::memory_order_relaxed);
+    bool stored = false;
     const struct LateBack
     {
         bool on;
@@ -5459,13 +5473,18 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
     } lateBack { shiftTransport };
     for (std::size_t i = 0; i < effects.size() && i < slots.size(); ++i)
     {
-        const auto plan = plans != nullptr && i < plans->size() ? (*plans)[i] : RackState::planSlot (state, track, i);
+        // round 190y8: the slot and its effect once (each use of effects[i] / slots[i] was a reload after every call)
+        auto* const fx = effects[i].get();
+        const EffectSlot& slot = slots[i];
+        // (round 190y8: the plan by reference; worked out into `own` only for a state without plans)
+        RackState::SlotPlan own;
+        const auto& plan = plans != nullptr && i < plans->size() ? (*plans)[i] : (own = RackState::planSlot (state, track, i));
         int late = 0; // (samples: what this slot's play head goes back by)
         if (shiftTransport)
         {
             late = latencytransport::slotLate (autoPdc, slotLags != nullptr && i < slotLags->size() ? (*slotLags)[i] : 0, chainBefore);
             if (! autoPdc && plan.active)
-                chainBefore += std::max (0, effects[i]->latencySamples());
+                chainBefore += std::max (0, fx->latencySamples());
             setHostLatencyShift (late);
         }
         // LYNX's own effects that follow the song (Gross Beat, Effector…): the same position, never below the song's start
@@ -5486,16 +5505,16 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         if (fade != nullptr)
         {
             const auto target = plan.active ? 1.0f : 0.0f;
-            if (fade->effect != effects[i].get())
-                *fade = { effects[i].get(), target, target, 0 };
+            if (fade->effect != fx)
+                *fade = { fx, target, target, 0 };
             if (fade->target != target)
             {
                 fade->target = target;
                 // (switched on from off: its first `latency` samples are not its input's yet)
-                fade->hold = target > 0.0f && fade->gain <= 0.0f ? std::max (0, effects[i]->latencySamples()) : 0;
+                fade->hold = target > 0.0f && fade->gain <= 0.0f ? std::max (0, fx->latencySamples()) : 0;
             }
             // (not the hardware insert: its dry path is inside it, see `partial`; nor a slot the Mix knob keeps silent)
-            fading = (fade->gain != target || fade->hold > 0) && wet > 0.0f && slots[i].kind != EffectKind::hardwareInsert;
+            fading = (fade->gain != target || fade->hold > 0) && wet > 0.0f && slot.kind != EffectKind::hardwareInsert;
             if (! fading)
             {
                 fade->gain = target;
@@ -5524,7 +5543,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             if (lowLatencySkipped[at] != 0)
             {
                 lowLatencySkipped[at] = 0;
-                effects[i]->reset();
+                fx->reset();
             }
         }
 
@@ -5553,7 +5572,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
 
         // (not the slots RackState::planSlot lists, made with the snapshot; round 190gp — nor anything while FL's
         // Settings › Audio › CPU › "Smart disable" is off: the global switch, round 190bx)
-        const auto smartOn = key < smartDisable.size() && plan.smartEligible && flsettings::options().smartDisable.load (std::memory_order_relaxed);
+        const auto smartOn = key < smartDisable.size() && plan.smartEligible && smartGlobal;
         // round 190ts: stopped, LYNX's own devices sleep by the same rule (their declared tail, else 4 s of silence), unless
         // an editor is open on the slot; the count starts at the stop (stopSerial)
         const auto sleepOn = chunkSleeps && plan.stoppedSleep && ! smartOn && key < smartDisable.size()
@@ -5582,8 +5601,8 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         {
             auto& sd = smartDisable[key];
 
-            if (sd.effect != effects[i].get())
-                sd = { effects[i].get(), 0, 0, stopSerial };
+            if (sd.effect != fx)
+                sd = { fx, 0, 0, stopSerial };
             if (sleepOn && sd.stop != stopSerial)
             {
                 sd.stop = stopSerial;
@@ -5599,7 +5618,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             // input keeps it on. silent ≥ min (hold, t) ⇔ silent ≥ hold or silent ≥ t; the call was a cache miss on the
             // effect object of every waiting slot at every block)
             auto pastTail = [&] {
-                const auto tail = (plan.tailHold || sleepOn) && declaredTails() ? effects[i]->tailSamples() : -1;
+                const auto tail = (plan.tailHold || sleepOn) && declaredTails() ? fx->tailSamples() : -1;
                 return tail >= 0 && sd.silentSamples >= std::max (tail, 1);
             };
             if (audible == 1)
@@ -5615,10 +5634,14 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                 sd.silentSamples += n;
         }
 
-        (void) trackBuffer (track, 0); // (round 190gp: this slot runs: the insert's zeros are stored, if it has only those)
+        if (! stored) // (round 190gp: this slot runs: the insert's zeros are stored, if it has only those)
+        {
+            (void) trackBuffer (track, 0);
+            stored = true;
+        }
 
         // the editor's spectrum analyser listens to this slot: its input
-        const auto tapped = times->analyzer.key.load (std::memory_order_relaxed) == (int) key;
+        const auto tapped = tappedKey == (int) key;
         if (tapped)
         {
             auto& tap = times->analyzer;
@@ -5626,7 +5649,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             for (int k = 0; k < n; ++k)
                 tap.pre[(std::size_t) ((w + (std::uint32_t) k) & (ProcessTimes::AnalyzerTap::size - 1))].store (0.5f * (l[k] + r[k]), std::memory_order_relaxed);
             // round 166f: and its sidechain (Facet EQ draws its comparative target)
-            const auto source = slots[i].sidechain;
+            const auto source = slot.sidechain;
             const bool side = source >= 0 && source != track && source < (int) state.song.mixer.size();
             const bool sounding = side && (std::size_t) source < trackActive.size() && trackActive[(std::size_t) source] != 0;
             const auto* sl = sounding ? trackInput (source, 0) : nullptr;
@@ -5639,7 +5662,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         // dry/wet: keep the dry signal to mix later
         // (not the hardware insert: its dry path is delayed by its round trip inside it, so the slot's mix scales its own
         // dry/wet instead — round 164d)
-        const auto partial = (wet < 0.999f || fading) && slots[i].kind != EffectKind::hardwareInsert;
+        const auto partial = (wet < 0.999f || fading) && slot.kind != EffectKind::hardwareInsert;
 
         if (partial)
         {
@@ -5652,10 +5675,10 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                                dropouts::effectUnit (std::min (key, units->effectNs.size() - 1)));
 
         // the hardware insert (round 164d): this piece's device input and output buses (none during an export)
-        if (slots[i].kind == EffectKind::hardwareInsert || slots[i].kind == EffectKind::patcher) // (a Patcher hands them to its nodes, round 165c)
-            effects[i]->setHardwareIo (liveInput, hwOut != nullptr && hwOut->active.load (std::memory_order_relaxed) ? hwOut : nullptr, liveInputOffset);
-        if (slots[i].kind == EffectKind::patcher) // (round 190ts: stopped, its graph may sleep — not while an editor is open on it)
-            effects[i]->setStoppedSleep (sleepNow() && times->editorsOpen[std::min (key, times->editorsOpen.size() - 1)].load (std::memory_order_relaxed) == 0);
+        if (slot.kind == EffectKind::hardwareInsert || slot.kind == EffectKind::patcher) // (a Patcher hands them to its nodes, round 165c)
+            fx->setHardwareIo (liveInput, hwOut != nullptr && hwOut->active.load (std::memory_order_relaxed) ? hwOut : nullptr, liveInputOffset);
+        if (slot.kind == EffectKind::patcher) // (round 190ts: stopped, its graph may sleep — not while an editor is open on it)
+            fx->setStoppedSleep (sleepNow() && times->editorsOpen[std::min (key, times->editorsOpen.size() - 1)].load (std::memory_order_relaxed) == 0);
 
         // Fruity Send / Patcher / Transmitter / Transporter: what it sends goes to its own buffer, pulled by the destination insert
         // (processed later)
@@ -5671,17 +5694,17 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                 {
                     std::memset (tapBuffer (tap, 0), 0, sizeof (float) * (std::size_t) n);
                     std::memset (tapBuffer (tap, 1), 0, sizeof (float) * (std::size_t) n);
-                    effects[i]->setExtraOutput (o, tapBuffer (tap, 0), tapBuffer (tap, 1));
+                    fx->setExtraOutput (o, tapBuffer (tap, 0), tapBuffer (tap, 1));
                     tapActive[(std::size_t) tap] = 1;
                 }
                 else
-                    effects[i]->setExtraOutput (o, nullptr, nullptr);
+                    fx->setExtraOutput (o, nullptr, nullptr);
             }
         }
 
         // round 190gp: whether an editor shows the slot's live meters (Apex Limiter's loudness meter runs only then)
         if (plan.liveMeters && key < times->metersWanted.size())
-            effects[i]->setMetersShown (times->metersWanted[key].load (std::memory_order_relaxed) > 0);
+            fx->setMetersShown (times->metersWanted[key].load (std::memory_order_relaxed) > 0);
 
         // round 170c: the slot's input peak for an editor's level meter (only while an editor asks)
         const bool levels = key < times->levelWanted.size() && times->levelWanted[key].load (std::memory_order_relaxed) > 0;
@@ -5696,18 +5719,18 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             ir.store (std::max (ir.load (std::memory_order_relaxed), pr), std::memory_order_relaxed);
         }
 
-        if (slots[i].kind == EffectKind::hardwareInsert && wet < 0.999f)
+        if (slot.kind == EffectKind::hardwareInsert && wet < 0.999f)
         {
-            auto params = slots[i].params; // copy without allocation
+            auto params = slot.params; // copy without allocation
             if (state.hasAutomation)
             {
                 const auto& autos = state.effectParamAuto[(std::size_t) track][i];
-                const auto used = std::min (params.size(), effectInfo (slots[i].kind).params.size());
+                const auto used = std::min (params.size(), effectInfo (slot.kind).params.size());
                 for (std::size_t p = 0; p < used; ++p)
                     params[p] = automated (autos[p], params[p]);
             }
             params[(std::size_t) hwinsert::dryWet] *= wet;
-            timed (key, [&] { effects[i]->process (l, r, n, params, bpm); });
+            timed (key, [&] { fx->process (l, r, n, params, bpm); });
         }
         else if (state.hasAutomation && ! isPlugin)
         {
@@ -5721,31 +5744,33 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             EffectParams automatedParams; // (filled only when used)
             if (firstAutomated < used)
             {
-                automatedParams = slots[i].params;
+                automatedParams = slot.params;
                 for (std::size_t p = firstAutomated; p < used; ++p)
                     if (autos[p] >= 0)
                         automatedParams[p] = compensatedAutomation (state, autos[p], track, (int) i, automated (autos[p], automatedParams[p]));
             }
-            const auto& params = firstAutomated < used ? automatedParams : slots[i].params;
+            const auto& params = firstAutomated < used ? automatedParams : slot.params;
 
-            effects[i]->setSongPosition (slotTick);
-            effects[i]->setPlaying (chunkPlaying);
-            effects[i]->setHeldNotes (heldNotes.data(), maxChannels);
-            setSidechain (state, slots[i], *effects[i], track, (int) i, n);
+            fx->setSongPosition (slotTick);
+            fx->setPlaying (chunkPlaying);
+            fx->setHeldNotes (heldNotes.data(), maxChannels);
+            if (slot.sidechain >= 0 || slot.sidechain2 >= 0) // (round 190y8: no call for a slot without one)
+                setSidechain (state, slot, *fx, track, (int) i, n);
             if (connections != nullptr)
-                connect (state, *connections, *effects[i], track, (int) i, l, r, n);
-            timed (key, [&] { runGoalSlot (slots[i], *effects[i], key, l, r, n, params, bpm); });
+                connect (state, *connections, *fx, track, (int) i, l, r, n);
+            timed (key, [&] { runGoalSlot (slot, *fx, key, l, r, n, params, bpm); });
         }
         else
         {
-            effects[i]->setSongPosition (slotTick);
-            effects[i]->setPlaying (chunkPlaying);
-            effects[i]->setHeldNotes (heldNotes.data(), maxChannels);
-            setSidechain (state, slots[i], *effects[i], track, (int) i, n);
+            fx->setSongPosition (slotTick);
+            fx->setPlaying (chunkPlaying);
+            fx->setHeldNotes (heldNotes.data(), maxChannels);
+            if (slot.sidechain >= 0 || slot.sidechain2 >= 0) // (round 190y8: no call for a slot without one)
+                setSidechain (state, slot, *fx, track, (int) i, n);
             if (connections != nullptr)
-                connect (state, *connections, *effects[i], track, (int) i, l, r, n);
-            const auto& shown = overrideParams != nullptr && track == overrideTrack && (int) i == overrideSlot ? *overrideParams : slots[i].params;
-            timed (key, [&] { runGoalSlot (slots[i], *effects[i], key, l, r, n, shown, bpm); });
+                connect (state, *connections, *fx, track, (int) i, l, r, n);
+            const auto& shown = overrideParams != nullptr && track == overrideTrack && (int) i == overrideSlot ? *overrideParams : slot.params;
+            timed (key, [&] { runGoalSlot (slot, *fx, key, l, r, n, shown, bpm); });
         }
 
         // an effect that output NaN / inf (an unstable setting): this block of it is muted and its state reset, so the
@@ -5754,7 +5779,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         {
             std::memset (l, 0, sizeof (float) * (std::size_t) n);
             std::memset (r, 0, sizeof (float) * (std::size_t) n);
-            effects[i]->reset();
+            fx->reset();
             nonFiniteBlocks.fetch_add (1, std::memory_order_relaxed);
         }
 
@@ -5816,7 +5841,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         // live meters for the editor (the mixing suite's gain reduction, LYNX Tune's pitch, Facet EQ's dynamic gains)
         if (plan.liveMeters && key < (std::size_t) maxMixerTracks * maxEffectSlots)
             for (int o = 0; o < ProcessTimes::meterOutputs; ++o)
-                times->effectMeters[key * ProcessTimes::meterOutputs + (std::size_t) o].store (effects[i]->controlOutput (o), std::memory_order_relaxed);
+                times->effectMeters[key * ProcessTimes::meterOutputs + (std::size_t) o].store (fx->controlOutput (o), std::memory_order_relaxed);
 
         // the effect changed the signal: measure again (it is the next slot's input)
         audible = anyAbove (l, r, n, silenceLevel) ? 1 : 0;

@@ -121,6 +121,16 @@ The short version of each release. The full notes, with measurements, known issu
   removed hint. The hint now follows only the view it is shown over. Layout switches are also written to the session
   log, so a crash report shows them, and a test switches between all three layouts 20 times each way, with windows,
   docks and a project open.
+- Braid (LYNX's take on Live's Meld): LFO 1's two transformers now follow the order of their menu (None, Offset,
+  Attenuverter, Gate, Skew, Unipolarizer, Quantizer, S&H, Clipper, Fade In / Out, Slew, Trig Env, Comparator, Scrambler).
+  Before, most entries played a different transformer, so an imported Meld preset with Slew Down played an inverted LFO.
+  Braid channels of projects saved before keep playing as they did.
+- Tetra: an envelope looping in Sync mode now repeats while the song is stopped (playing the keyboard), as Beat mode
+  does, which is what Live's Operator does. It used to stay still. Tetra channels of projects saved before keep the
+  old behaviour.
+- Echoform: a large jump of the delay time (for example from 1/4 to 8 bars) now glides like tape instead of sweeping the
+  echo line backwards in a burst of noise. Echoform slots of projects saved before keep their old glide.
+- Transistor Bass: changing a step's octave while a pattern plays no longer cuts the sounding note.
 
 **New**
 - Output guard (Settings › LYNX extras, on): if the sound turns invalid or runs away (a filter or a feedback loop that

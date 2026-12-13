@@ -467,6 +467,7 @@ bool drumBussToEngine (const Element& device, Translated& out)
     p[an::trim] = an::trimValue (trimDb);
     p[an::output] = an::outputValue (outDb);
     p[an::dryWet] = unit (manual (device, "DryWet", 1.0));
+    p[an::revision] = 1.0f; // round 190y3: Medium's type EQ before the curve, as Live (live-rows §4)
 
     out.links.push_back ({ "DriveAmount", an::drive, [] (double v) { return unit (v); } });
     out.links.push_back ({ "DriveType", an::driveType, [] (double v) { return an::typeValue ((an::Type) std::clamp ((int) std::lround (v), 0, 2)); } });
@@ -689,12 +690,21 @@ void setOscillatorPitch (SynthOscillator& osc, double semitones) noexcept
 
 namespace
 {
-// the synth's level and the channel volume for a linear gain (the channel's curve tops at 1 = 0 dB)
+// the synth's level and the channel volume for a linear gain (the channel's curve tops at 1 = 0 dB); above 1 (round
+// 190y3) the channel's Levels adjustment multiplier carries the rest (up to its ×12)
 void setLevel (ChannelDef& channel, double gain)
 {
-    const auto g = std::clamp (gain, 0.0, 1.0);
-    channel.volume = g <= 0.0 ? 0.0f : (float) (std::log (10.0 * g + 1.0) / std::log (11.0));
+    const auto curve = [] (double g) { return g <= 0.0 ? 0.0f : (float) (std::log (10.0 * g + 1.0) / std::log (11.0)); };
+    const auto g = std::max (0.0, gain);
+    channel.volume = curve (std::min (g, 1.0));
+    if (g > 1.0)
+        channel.misc.levels.volume = std::min (2.0f, curve (g));
 }
+
+// round 190y3 (live-rows §10) [MEASURED: Live 190ei m1, osc tracks r00 / r01 / r04 (sine, triangle, saw at gain 1,
+// Global_Volume 0.316) 5.39 dB above the synth; the noise tracks r20 / r22 (below the filter) 4.08 dB under it after that]
+constexpr double driftLevelTrim = 1.8597;  // +5.39 dB
+constexpr double driftNoiseTrim = 0.33613; // −9.47 dB (the synth's noise against Drift's, before the level trim)
 
 } // namespace
 
@@ -707,7 +717,9 @@ bool driftToSynth (const Element& device, ChannelDef& channel, double bpm, Notes
     s = SynthSettings {};
     // oscillator 1 [DOC order: sine, triangle, shark tooth, saturated, saw, pulse, rectangle; DATA 0 … 6] and 2 [DOC:
     // sine, triangle, saturated, saw, rectangle; DATA 0 … 4] as the synth's nearest waves; octaves [DATA −2 … 3 / −3 … 2]
-    static constexpr Waveform waves1[7] { Waveform::sine, Waveform::triangle, Waveform::saw, Waveform::sine, Waveform::saw, Waveform::square, Waveform::square };
+    // (round 190y3: shark tooth as the triangle [MEASURED 190ei: = type 1 up to H6; m1 r02 octave-band error 11.8 dB as the
+    // saw, 2.4 as the triangle])
+    static constexpr Waveform waves1[7] { Waveform::sine, Waveform::triangle, Waveform::triangle, Waveform::sine, Waveform::saw, Waveform::square, Waveform::square };
     static constexpr Waveform waves2[5] { Waveform::sine, Waveform::triangle, Waveform::sine, Waveform::saw, Waveform::square };
     const auto t1 = std::clamp ((int) manual (device, "Oscillator1_Type", 0), 0, 6);
     const auto t2 = std::clamp ((int) manual (device, "Oscillator2_Type", 0), 0, 4);
@@ -719,9 +731,9 @@ bool driftToSynth (const Element& device, ChannelDef& channel, double bpm, Notes
     setOscillatorPitch (s.osc[1], 12.0 * manual (device, "Oscillator2_Transpose", 0.0) + manual (device, "Oscillator2_Detune", 0.0) + transpose);
     s.osc[1].level = manualBool (device, "Mixer_OscillatorOn2", true) ? (float) std::clamp (manual (device, "Mixer_OscillatorGain2", 1.0), 0.0, 1.0) : 0.0f;
     s.osc[2].wave = Waveform::noise;
-    s.osc[2].level = manualBool (device, "Mixer_NoiseOn", true) ? (float) std::clamp (manual (device, "Mixer_NoiseLevel", 0.0), 0.0, 1.0) : 0.0f;
+    s.osc[2].level = manualBool (device, "Mixer_NoiseOn", true) ? (float) (driftNoiseTrim * std::clamp (manual (device, "Mixer_NoiseLevel", 0.0), 0.0, 1.0)) : 0.0f;
     if (t1 == 2 || t1 == 3 || t2 == 2)
-        notes.approximated.push_back ("shark tooth / saturated waves as the synth's saw / sine");
+        notes.approximated.push_back ("shark tooth / saturated waves as the synth's triangle / sine");
     if (std::abs (manual (device, "Oscillator1_Shape", 0.0)) > 1.0e-3)
         notes.dropped.push_back ("oscillator 1 shape");
     // the filter: low pass [DOC: type I 12 dB/oct, II 24 dB/oct ladder; DATA Filter_Type 0 … 1], key tracking, the high pass
@@ -747,12 +759,23 @@ bool driftToSynth (const Element& device, ChannelDef& channel, double bpm, Notes
     const auto glide = manual (device, "Global_Glide", 0.0);
     s.porta = glide > 0.001;
     s.portaBeats = (float) (glide * bpm / 60.0);
-    setLevel (channel, manual (device, "Global_Volume", 0.5));
+    // (round 190y3) the ladder's feedback lowers its pass band by 1 + feedback (Instruments.cpp setLadder: feedback =
+    // resonance · R(fc)); Drift's type II keeps it [MEASURED m1 r22 / r23: res 0.5 at 1 kHz 10.3 dB under res 0]
+    auto passBand = 1.0;
+    if (s.ladder && s.resonance > 0.0f)
+    {
+        const auto fc = std::clamp ((double) s.cutoff, 32.0, 16384.0), f = 2.0 * fc / 44100.0;
+        const auto kk = 3.6 * f - 1.6 * f * f - 1.0, p = (kk + 1.0) / 2.0;
+        const auto u = std::clamp ((std::log2 (fc) - 5.0) / 9.0, 0.0, 1.0);
+        const auto r = 1.96 * std::pow (1.0 - u, 1.5) + 0.98 * (0.95 * std::exp ((1.0 - p) * 1.386249) + (u > 0.7 ? 8.0 / 9.0 * (u - 0.7) * (u - 0.7) : 0.0));
+        passBand = 1.0 + (double) s.resonance * r;
+    }
+    setLevel (channel, driftLevelTrim * passBand * manual (device, "Global_Volume", 0.5));
     // what the built-in synth has no place for
     notes.dropped.push_back ("modulation (envelope 2, LFO, cycling envelope and the modulation matrix)");
     if (manual (device, "Global_DriftDepth", 0.0) > 1.0e-3)
         notes.dropped.push_back ("drift (the random detune of each voice)");
-    notes.approximated.push_back ("oscillators, filter and amp envelope on the built-in synth (level not matched to Live's)");
+    notes.approximated.push_back ("oscillators, filter and amp envelope on the built-in synth");
     return true;
 }
 } // namespace lynx::alsdev

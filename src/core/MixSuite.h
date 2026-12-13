@@ -640,8 +640,18 @@ enum Param
     // `lawRate` 1 = the reference's High Quality "Off": those bands run their curve at the base rate (no oversampling,
     // the same latency); 0 = Ember's Oversampling.
     revision = count,
-    lawRate
+    lawRate,
+    // round 190y3, hidden like revision (no control, no text; saved while non-zero; set only by the Live Saturator
+    // translator): one of Live's memoryless Saturator curves in place of the Style menu's (single-band mode, no voice /
+    // character), measured on Live's renders (live190cz RESULTS §6, sat-curves.csv): value k / 8, k = 1 Soft Sine
+    // sin (πx/2) held at ±1, 2 Sinoid Fold sin (πx/2) unclamped, 3 Medium Curve the cubic soft clip, 4 Digital Clip.
+    // 0 = off: every project before (bit for bit)
+    liveCurve
 };
+constexpr int liveCurves = 4;
+int liveCurveIndex (float v) noexcept;          // 0 … 4
+float liveCurveValue (int k) noexcept;          // k / 8
+float liveCurveShape (int k, float x) noexcept; // curve k (1 … 4) at x (after the drive)
 // round 190kw: the Saturn law (`revision`). Ember's Drive keeps its scale (0 … +36 dB); the reference's normalised drive
 // is referenceDrive (driveDb) = 1.2 × the parameter value (the translator's value = 30 / 36 × the reference's drive)
 bool saturnLaw (const EffectParams& p) noexcept;

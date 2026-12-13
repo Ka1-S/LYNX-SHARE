@@ -92,8 +92,14 @@ enum Param
     // amplifier — LYNX's own static law of the amplifier stage after the FET (level-dependent H2 / H3, a DC part, the
     // harmonics led by a first-order pre-emphasis), fitted on our Comp Off / Comp On stairs of the reference (REA_rodada190mg_dyn
     // §3). The value carries the compressed path's level at the amplifier: (dB + 64) / 128 (the translator's Input + voicing gain)
-    fetAmp
+    fetAmp,
+    // round 190y3, hidden like fetLaw (saved while non-zero; 0 = off, every project before): Range at its top (60 dB)
+    // means no limit (120 dB), as Live's Glue Compressor's "Range >= 50" (live-rows §8: Live reached 78.6 dB of
+    // reduction where Crest stopped at 60). Set only by the Glue translator; below its top the Range knob limits as before
+    rangeOpen
 };
+// round 190y3: the reduction's limit (dB): Range, or 120 with rangeOpen on and Range at its top
+double rangeLimitDb (const EffectParams& p) noexcept;
 double fetAmpDb (float v) noexcept;   // the wet path's gain to the amplifier's reference level (dB)
 float fetAmpValue (double db) noexcept;
 constexpr int fetVoices = 10;

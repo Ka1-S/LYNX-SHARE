@@ -148,7 +148,12 @@ enum Param
     // ValhallaDelay translator (the substitute table's `replaced` items): the loop diffusion inside the echo time (the
     // reference keeps the time and smears around it) with its measured spread, and the loop gain over Feedback measured on
     // refcap030's captures (40 / 70 / 100 / 160 %). Without a voicing; 0 = as before (every other Echoform)
-    valhallaLaw // (rollup 0.1.30 step 10: after round 190lf's hybrid law, all hidden past revision)
+    valhallaLaw, // (rollup 0.1.30 step 10: after round 190lf's hybrid law, all hidden past revision)
+    // round 190xx, hidden (no control, no string; saved while non-zero): Live's Delay filter, set only by the Delay
+    // translator. 1 = the low and high cuts are 2nd-order Butterworth high / low passes at their labelled Hz inside the
+    // loop [MEASURED 190cw r1 r20 / r21: Live's band pass is exactly that pair at c · 2^(∓bw / 2)]; 0 = Echoform's one-pole
+    // cuts (the high cut at about half its label), as before
+    liveFilter
 };
 // round 190kw: the line law's read filter at `rate` — the taps of a linear-phase low-pass (2 · half + 1 of them, half ≤ 16)
 // fitted on the reference's echoes at 44.1 / 48 / 96 kHz (the nearest of those rates is used)

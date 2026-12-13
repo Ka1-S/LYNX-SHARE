@@ -10318,6 +10318,7 @@ TEST (sawer_engine)
     c.instrument = lynx::InstrumentKind::sawer;
     c.pluginState = dflt;
     c.samplePath = tablePath;
+    c.engineRev = 11; // (the reference is a fresh engine with 1 rate set; revision 12's FL rate sets: engine190y3)
     auto inst = lynx::makeInstrument (lynx::InstrumentKind::sawer);
     inst->configure (c, 120.0);
     inst->prepare (44100.0);
@@ -18325,3 +18326,8 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Security190ybTests.inc" // round 190yb: file-reader hardening (fuzzing + read-through), the damaged inputs
 #include "TypingKeys190ybTests.inc" // round 190yb (Discord): a typing-keyboard key that stayed stuck
 #include "FlInterop190y9Tests.inc" // round 190y9: FL interop part 2 (Squeeze / Vintage Phaser / Pitch Shifter / LuxeVerb writers, BooBass automation, rack loops in MIDI / DAWproject)
+#include "Engine190xoTests.inc" // round 190xo (0.1.35 batch B4 part 1): Braid's LFO 1 transformers, Tetra's Sync loop, Echoform's glide
+#include "Engine190xsTests.inc" // round 190xs (0.1.35 batch B4 part 2): Harmor / Transistor Bass live edits, Echoform Hybrid / Tape glide
+#include "Engine190xxTests.inc" // round 190xx (0.1.35 batch B4 part 3): a clip sliced while it plays, the Ogun bank data, the song end in renders
+#include "Engine190y3Tests.inc" // round 190y3 (0.1.35 engine parity part 4): Autogun's Magic Dust stage on AVX2 kernels, the same samples
+#include "Engine190y8Tests.inc" // round 190y8 (0.1.35 engine parity part 5): Sawer revision 13, FL's rate sets around the state

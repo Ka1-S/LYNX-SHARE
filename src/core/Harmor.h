@@ -82,6 +82,7 @@ struct FxHook
     virtual bool quiet() const noexcept = 0;
     virtual void process (float* left, float* right, const float* fxL, const float* fxR, int n, bool voices) noexcept = 0;
     virtual void advance (int n) noexcept = 0;
+    virtual int latency() const noexcept { return 0; } // (round 190xs: what the rack reports to the host)
 };
 
 // One note for the reference renderer (the verification harness drives the engine exactly like our Python model).

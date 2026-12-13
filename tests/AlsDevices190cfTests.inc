@@ -217,7 +217,8 @@ TEST (als190cf_delay_and_echo_become_echoform)
         CHECK (near (feedbackGain (p[feedback]), 0.5) && p[mix] == 0.3f && p[lynx::echosuite::echoform::freeze] == 0.0f && p[modDepth] == 0.0f && near (modRateHz (p[modRate]), 0.5, 1.0e-3));
         // the band-pass: two octaves either side of 1 kHz
         CHECK (near (lowCutHz (p[lowCut]), 250.0, 0.5) && near (highCutHz (p[highCut]), 4000.0, 0.5));
-        CHECK (als190cf::hasNote (synced->notes.approximated, "filter") && synced->notes.dropped.empty());
+        // (round 190xx) Live's filter exactly: the hidden liveFilter (2nd-order Butterworth at the labels), no note
+        CHECK (p[liveFilter] == 1.0f && ! als190cf::hasNote (synced->notes.approximated, "filter") && synced->notes.dropped.empty());
         // the routes for automation and macros, with the same laws
         const auto* fb = als190cf::linkOf (*synced, "Feedback");
         const auto* dw = als190cf::linkOf (*synced, "DryWet");
@@ -410,7 +411,7 @@ TEST (als190cf_filter_saturation_eq_chorus_pan_redux)
     using als190cf::par;
     using als190cf::flag;
     using als190cf::v;
-    const auto shown = [] (const EffectSlot& slot, int param) { return formatEffectParam (slot.kind, param, slot.params[(std::size_t) param], 120.0); };
+    const auto shown = [] (const EffectSlot& slot, int param) { return formatEffectParam (slot.kind, param, slot.params[(std::size_t) param], 120.0, slot.params); };
     // the older Auto Filter: high-pass at pitch 81 (880 Hz), resonance 0.75, an LFO and a 24 dB slope → listed
     const auto filter = als190cf::translate ("<AutoFilter Id=\"1\">" + als190cf::on() + par ("FilterType", 1) + par ("Cutoff", 81.0) + par ("Resonance", 0.75) + flag ("Slope", true) +
                                              par ("LfoAmount", 5.0) + par ("ModHub", 0.0) + par ("Drive", 0.0) + par ("CircuitLpHp", 0) + "</AutoFilter>");
@@ -431,11 +432,13 @@ TEST (als190cf_filter_saturation_eq_chorus_pan_redux)
                                               par ("Lfo_Amount", 0.0) + par ("Envelope_Amount", 0.0) + par ("DryWet", 0.5) + "</AutoFilter2>");
     CHECK (filter2 && shown (filter2->slot, 0) == "Low-pass" && shown (filter2->slot, 1) == "8000 Hz" && filter2->slot.params[3] == 0.5f && filter2->notes.dropped.empty() &&
            shown (filter2->slot, 4) == "12 dB/oct" && filter2->notes.approximated.empty());
-    // above the Filter's Q 12 (new device r 1 = Q 35.8) and the band pass (Live's peaks at Q) are listed
+    // round 190xx: the Filter's Live law reaches Live's Q (new device r 1 = Q 35.8) and its band pass peaks at Q, as Live's
+    // (before: Q 12 and a 0 dB band pass, both listed)
     const auto sharp = als190cf::translate ("<AutoFilter2 Id=\"1\">" + als190cf::on() + par ("Filter_Type", 2) + par ("Filter_Frequency", 1000.0) +
                                             par ("Filter_Resonance", 1.0) + par ("Filter_Slope", 1) + "</AutoFilter2>");
-    CHECK (sharp && shown (sharp->slot, 2) == "Q 12.00" && als190cf::hasNote (sharp->notes.approximated, "resonance 1.00 as Q 12 (Live: Q 35.8") &&
-           als190cf::hasNote (sharp->notes.approximated, "band pass 21.6 dB lower") && als190cf::hasNote (sharp->notes.approximated, "24 dB/oct band pass"));
+    CHECK (sharp && shown (sharp->slot, 2).rfind ("Q 35.", 0) == 0 && sharp->slot.params[(std::size_t) filterLiveLaw] == 1.0f &&
+           ! als190cf::hasNote (sharp->notes.approximated, "as Q 12") && ! als190cf::hasNote (sharp->notes.approximated, "dB lower") &&
+           als190cf::hasNote (sharp->notes.approximated, "24 dB/oct band pass"));
 
     // Saturator: 12 dB of drive, Hard Curve (type 4: the order seen in Live 12.4, round 190cw), −6 dB out, 80 % wet
     const auto sat = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", 12.0) + par ("Type", 4) + flag ("ColorOn", true) + par ("BaseDrive", 0.0) +
@@ -455,16 +458,26 @@ TEST (als190cf_filter_saturation_eq_chorus_pan_redux)
     }
     // the curve table (190cz fit, ana/satfit.py): 0 Analog Clip, 1 Soft Sine, 2 Bass Shaper, 3 Medium Curve, 4 Hard Curve,
     // 5 Sinoid Fold, 6 Digital Clip, 7 Waveshaper → the Ember curve and drive offset that fit Live's curve best
-    const char* const curveNotes[8] { "Analog Clip as Ember's transistor", "Soft Sine as Ember's transistor", "Bass Shaper as Ember's tape", "Medium Curve as Ember's transistor",
-                                      "Hard Curve as Ember's tape", "Sinoid Fold as Ember's Wavefold character", "Digital Clip as Ember's transistor", "Waveshaper as Ember's tape" };
-    const double offsets[8] { 0.5, 4.0, -1.5, 7.5, 17.0, -6.5, 0.0, 2.0 };
+    // round 190y3: Soft Sine, Medium Curve, Sinoid Fold and Digital Clip run Live's own curve (Ember's hidden liveCurve,
+    // no note, no offset)
+    const char* const curveNotes[8] { "Analog Clip as Ember's transistor", nullptr, "Bass Shaper as Ember's tape", nullptr,
+                                      "Hard Curve as Ember's tape", nullptr, nullptr, "Waveshaper as Ember's tape" };
+    const double offsets[8] { 0.5, 0.0, -1.5, 0.0, 17.0, 0.0, 0.0, 2.0 };
+    const int liveCurves[8] { 0, 1, 0, 3, 0, 2, 4, 0 };
     for (int type = 0; type < 8; ++type)
     {
         const auto t = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", 12.0) + par ("Type", type) + par ("PostDrive", 0.0) + par ("DryWet", 1.0) + "</Saturator>");
-        CHECK (t && als190cf::hasNote (t->notes.approximated, curveNotes[type]));
+        CHECK (t && (curveNotes[type] != nullptr ? als190cf::hasNote (t->notes.approximated, curveNotes[type]) : ! als190cf::hasNote (t->notes.approximated, "curve ")));
         CHECK (t && near (mixsuite::ember::driveDb (t->slot.params[mixsuite::ember::drive]), 12.0 + offsets[type], 1.0e-4));
-        CHECK (t && (type == 5) == (mixsuite::ember::characterIndex (t->slot.params[(std::size_t) mixsuite::ember::characterParam (0)]) == 26));
+        CHECK (t && mixsuite::ember::characterIndex (t->slot.params[(std::size_t) mixsuite::ember::characterParam (0)]) == 0);
+        CHECK (t && mixsuite::ember::liveCurveIndex (t->slot.params[(std::size_t) mixsuite::ember::liveCurve]) == liveCurves[type]);
     }
+    // the curves themselves (live190cz sat-curves.csv, drive 0): Soft Sine 0.707 at 0.5 and 1 above 1; Sinoid Fold
+    // folds (x 3.98 · 0.5 → 0.015); Medium Curve 0.917 at 0.5; Digital Clip 1 above 1
+    CHECK (near (mixsuite::ember::liveCurveShape (1, 0.5f), 0.70711, 1.0e-4) && mixsuite::ember::liveCurveShape (1, 1.7f) == 1.0f);
+    CHECK (near (mixsuite::ember::liveCurveShape (2, 3.98107f * 0.5f), 0.015, 2.0e-3) && near (mixsuite::ember::liveCurveShape (2, -3.98107f * 0.75f), 1.0, 2.0e-3));
+    CHECK (near (mixsuite::ember::liveCurveShape (3, 0.5f), 0.91667, 1.0e-4) && mixsuite::ember::liveCurveShape (3, -0.8f) == -1.0f);
+    CHECK (mixsuite::ember::liveCurveShape (4, 0.25f) == 0.25f && mixsuite::ember::liveCurveShape (4, -2.0f) == -1.0f);
     const auto quiet = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", -6.0) + par ("Type", 0) + par ("PostDrive", 0.0) + par ("DryWet", 1.0) + "</Saturator>");
     CHECK (quiet && quiet->slot.params[mixsuite::ember::drive] == 0.0f && near (mixsuite::ember::inputDb (quiet->slot.params[mixsuite::ember::inputGain]), -5.5, 1.0e-4));
 
@@ -737,7 +750,9 @@ TEST (als190cx_auto_filter_matches_the_live_renders)
     CHECK (older.has_value() && af2.has_value());
     if (! older || ! af2)
         return;
-    CHECK (als190cf::hasNote (af2->notes.dropped, "output gain -6.0 dB") && ! als190cf::hasNote (older->notes.approximated, "resonance"));
+    // (round 190xx: Output is the Filter's Live-law gain, no longer dropped)
+    CHECK (! als190cf::hasNote (af2->notes.dropped, "output gain") && af2->slot.params[(std::size_t) filterLiveGain] == 0.25f
+           && ! als190cf::hasNote (older->notes.approximated, "resonance"));
     for (int which = 0; which < 2; ++which)
     {
         const auto& slot = which == 0 ? older->slot : af2->slot;
@@ -753,7 +768,7 @@ TEST (als190cx_auto_filter_matches_the_live_renders)
             std::complex<double> sum = 0.0;
             for (int n = 0; n < 8192; ++n)
                 sum += (double) l[(std::size_t) n] * std::polar (1.0, -2.0 * 3.14159265358979323846 * hz[k] * n / 48000.0);
-            const auto live = which == 0 ? legacy[k] : newer[k] + 6.0206; // (LYNX's Filter has no output gain: listed)
+            const auto live = which == 0 ? legacy[k] : newer[k]; // (round 190xx: with Live's Output 0.5, −6.02 dB)
             worst = std::max (worst, std::abs (20.0 * std::log10 (std::abs (sum)) - live));
         }
         std::printf ("  Auto Filter %s, LP 1 kHz, resonance 0.5: worst %.3f dB\n", which == 0 ? "(older)" : "(new)", worst);
@@ -892,9 +907,12 @@ TEST (als190da_laws_match_the_live_190cz_renders)
         double drive, live100, live1k, tolerance;
     };
     // (the fitted curves are within 0.1 … 1.4 dB of these levels; before round 190da up to 11 dB off)
-    const Sat sats[] = { { 0, 0, -3.46, -15.05, 0.8 }, { 0, 12, -0.55, -3.48, 0.8 }, { 1, 0, -1.86, -11.30, 0.8 }, { 1, 12, -0.36, -1.87, 0.8 },
-                         { 2, 0, -6.36, -15.93, 0.8 }, { 2, 12, -1.31, -6.38, 0.8 }, { 3, 0, -1.14, -9.03, 1.5 }, { 3, 12, -0.25, -1.15, 1.5 },
-                         { 4, 0, -0.78, -3.62, 0.8 }, { 4, 12, 0.13, -0.79, 0.8 }, { 6, 0, -3.01, -15.05, 1.1 }, { 6, 12, -0.49, -3.05, 1.1 } };
+    // (round 190y3: Soft Sine, Medium Curve, Sinoid Fold and Digital Clip run Live's own curves: within 0.3 dB; Sinoid
+    // Fold's levels are its identified law's, sin (π·g·x/2))
+    const Sat sats[] = { { 0, 0, -3.46, -15.05, 0.8 }, { 0, 12, -0.55, -3.48, 0.8 }, { 1, 0, -1.86, -11.30, 0.3 }, { 1, 12, -0.36, -1.87, 0.3 },
+                         { 2, 0, -6.36, -15.93, 0.8 }, { 2, 12, -1.31, -6.38, 0.8 }, { 3, 0, -1.14, -9.03, 0.3 }, { 3, 12, -0.25, -1.15, 0.3 },
+                         { 4, 0, -0.78, -3.62, 0.8 }, { 4, 12, 0.13, -0.79, 0.8 }, { 5, 0, -1.86, -11.30, 0.3 }, { 5, 12, -3.71, -1.87, 0.3 },
+                         { 6, 0, -3.01, -15.05, 0.3 }, { 6, 12, -0.49, -3.05, 0.3 } };
     for (const auto& s : sats)
     {
         const auto t = als190cf::translate ("<Saturator Id=\"2\">" + als190cf::on() + par ("PreDrive", s.drive) + par ("Type", s.type) + par ("PostDrive", 0.0) +

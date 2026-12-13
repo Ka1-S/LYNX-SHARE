@@ -89,6 +89,8 @@
 #include "core/LynxDrums.h"
 #include "ui/RackEditor.h"
 #include "ui/HelixEditor.h"
+#include "ui/BraidMatrix.h" // round 190xs
+#include "core/Braid.h"
 #include "ui/LynxModelEditor.h"
 #include "core/physmod/LynxModel.h"
 #include "core/PluginCatalog.h"
@@ -2991,6 +2993,23 @@ public:
             const auto ok = runTextFitGate190wt (juce::File (args[i + 1].unquoted()), langs, b >= 0 ? juce::File (args[b + 1].unquoted()) : juce::File(),
                                                  args.contains ("--shots"));
             setApplicationReturnValue (ok ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--braid190xstest") || args.contains ("--braid190xsshot"))
+        {
+            // LYNX --braid190xstest report.txt | --braid190xsshot <prefix> [<Meld .adv>...] (round 190xs: Braid's modulation
+            // matrix page, owner decision; also in --selftest): src/Braid190xsCheck.inc
+            juce::String log;
+            const auto shot = args.contains ("--braid190xsshot");
+            const auto i = args.indexOf (shot ? "--braid190xsshot" : "--braid190xstest");
+            juce::StringArray presets;
+            for (int k = i + 2; k < args.size(); ++k)
+                if (args[k].unquoted().endsWithIgnoreCase (".adv"))
+                    presets.add (args[k].unquoted());
+            const auto result = braid190xsCheck (log, shot ? args[i + 1].unquoted() : juce::String(), presets);
+            juce::File (shot ? args[i + 1].unquoted() + "-checks.txt" : args[i + 1].unquoted()).replaceWithText (log + "braid190xs=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
         }
@@ -13146,8 +13165,8 @@ private:
             const auto rels = lynx::olderlynx::releases();
             if (oscParam < 0)
                 rollup032Result = "ERROR set-up: no 3x Osc FL target";
-            else if (song.channels[(std::size_t) first].engineRev != 8 || song.channels[(std::size_t) fontChannel].engineRev != 8) // (round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190wp: 7, Sytrus' FLAT on a moving cutoff; round 190wv: 8)
-                rollup032Result = "ERROR set-up: a new channel is not at revision 8";
+            else if (song.channels[(std::size_t) first].engineRev != 13 || song.channels[(std::size_t) fontChannel].engineRev != 13) // (round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190wp: 7, Sytrus' FLAT on a moving cutoff; round 190wv: 8, the export render mode; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
+                rollup032Result = "ERROR set-up: a new channel is not at revision 13";
             else if (rels.size() != 6 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.28" || rels[5] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first)
                 rollup032Result = "ERROR the release list: " + rels.joinIntoString (" ");
             for (const auto* release : { "0.1.31", "0.1.30", "0.1.28" })
@@ -13601,6 +13620,9 @@ private:
         // round 190wt: 0.1.35 UX fix batch 5, audit W3 (src/Round190wtCheck.inc)
         juce::String round190wtLog;
         const auto round190wtResult = round190wtCheck (round190wtLog);
+        // round 190xs: Braid's modulation matrix page (src/Braid190xsCheck.inc)
+        juce::String braid190xsLog;
+        const auto braid190xsResult = braid190xsCheck (braid190xsLog);
         // round 190vt: the 0.1.34 REA quick wins, FL / Live / FL Studio Mobile (src/Round190vtCheck.inc)
         juce::String round190vtLog;
         const auto round190vtResult = round190vtCheck (round190vtLog);
@@ -15190,7 +15212,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK" && bugs190wpResult == "OK" && round190wrResult == "OK" && round190wsResult == "OK" && round190wtResult == "OK" && round190xaResult == "OK" && round190xcResult == "OK" && stab190xdResult == "OK" && als190xeResult == "OK" && formats190xpResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190y9Result == "OK" && round190yaResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK" && bugs190wpResult == "OK" && round190wrResult == "OK" && round190wsResult == "OK" && round190wtResult == "OK" && round190xaResult == "OK" && round190xcResult == "OK" && stab190xdResult == "OK" && als190xeResult == "OK" && formats190xpResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190y9Result == "OK" && round190yaResult == "OK" && braid190xsResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -15359,6 +15381,7 @@ private:
                << "round190wr=" << round190wrResult << (round190wrResult == "OK" ? juce::String() : " | " + round190wrLog.replace ("\n", "; ")) << "\n"
                << "round190ws=" << round190wsResult << (round190wsResult == "OK" ? juce::String() : " | " + round190wsLog.replace ("\n", "; ")) << "\n"
                << "round190wt=" << round190wtResult << (round190wtResult == "OK" ? juce::String() : " | " + round190wtLog.replace ("\n", "; ")) << "\n"
+               << "braid190xs=" << braid190xsResult << (braid190xsResult == "OK" ? juce::String() : " | " + braid190xsLog.replace ("\n", "; ")) << "\n"
                << "round190vu=" << round190vuResult << (round190vuResult == "OK" ? juce::String() : " | " + round190vuLog.replace ("\n", "; ")) << "\n"
                << "stab190xd=" << stab190xdResult << (stab190xdResult == "OK" ? juce::String() : " | " + stab190xdLog.replace ("\n", "; ")) << "\n"
                << "round190vi=" << round190viResult << (round190viResult == "OK" ? juce::String() : " | " + round190viLog.replace ("\n", "; ")) << "\n"
@@ -26178,6 +26201,7 @@ private:
 #include "Perf190wvCheck.inc" // round 190wv: W4 P3, the layout saved off the message thread
 #include "Round190wsCheck.inc" // round 190ws: the Clip-launch re-entry crash (0.1.32-0.1.34), every layout transition
 #include "Round190wtCheck.inc" // round 190wt: 0.1.35 UX fix batch 5 (audit W3) + the text-fit gate
+#include "Braid190xsCheck.inc" // round 190xs: Braid's modulation matrix page
 #include "Round190vtCheck.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
 #include "Round190vmCheck.inc" // round 190vm: the 0.1.34 UI round (#405, #412)
 #include "Round190vuCheck.inc" // round 190vu: issue #433, the safe start after a start that did not finish; start-up project fallbacks

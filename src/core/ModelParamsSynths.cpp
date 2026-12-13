@@ -260,6 +260,10 @@ void ogunCommon (Builder& b)
     b.knob (46, "EQ band 1 width", 0, 65536);
     b.knob (47, "EQ band 2 width", 0, 65536);
     b.knob (48, "EQ band 3 width", 0, 65536);
+    // the FILTER section's type (0 LP, 1 BP, 2 BS, 3 HP), order (0 off, x1 … x3) and FLAT (round 190xx; REA_rodada37 §1.10)
+    b.knob (49, "Filter type", 0, 3);
+    b.knob (50, "Filter order", 0, 3);
+    b.sw (51, "Filter flat");
     b.knob (52, "Richness", 6, 16);
     b.knob (54, "Quality", 0, 4);
 }

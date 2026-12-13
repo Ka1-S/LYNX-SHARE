@@ -422,7 +422,8 @@ TEST (als190bq_compressor_becomes_crest)
     {
         const auto& g = glue->slot.params;
         CHECK (styleOf (g) == Style::bus && glue->from == "Glue Compressor" && glue->approximate);
-        CHECK (std::abs (thresholdDb (g[threshold]) + 17.14) < 1e-3 && std::abs (ratioOf (g[ratio]) - 10.0) < 1e-3);
+        // (round 190xx: Glue's static curve, glueStatic: the 10 button is threshold + 3.9 dB, ratio 11, a 3.5 dB knee)
+        CHECK (std::abs (thresholdDb (g[threshold]) + 17.14 - 3.9) < 1e-3 && std::abs (ratioOf (g[ratio]) - 11.0) < 1e-2 && std::abs (kneeDb (g[knee]) - 3.5) < 1e-3);
         CHECK (std::abs (attackMs (g[attack]) - 10.0) < 1e-2 && std::abs (releaseMs (g[release]) - 200.0) < 1e-1 && g[autoRelease] == 0.0f);
         // Range 25 → where Live's gain reduction stops (190cz: 1.1727·Range − 2.197 = 27.12 dB)
         CHECK (std::abs (rangeDb (g[range]) - 27.1205) < 1e-3 && std::abs (trimDb (g[output]) - 4.0) < 1e-4 && std::abs (g[mix] - 0.5f) < 1e-6);
@@ -433,7 +434,7 @@ TEST (als190bq_compressor_becomes_crest)
                par ("Release", 6) + par ("DryWet", 1.0) + "</GlueCompressor>");
     const auto automatic = alsdev::effectFromLiveDevice (doc.root());
     CHECK (automatic && automatic->slot.params[autoRelease] == 1.0f && std::abs (rangeDb (automatic->slot.params[range]) - 60.0) < 1e-6 &&
-           std::abs (ratioOf (automatic->slot.params[ratio]) - 4.0) < 1e-3);
+           std::abs (ratioOf (automatic->slot.params[ratio]) - 4.5) < 1e-2); // (round 190xx: the 4 button's effective 4.5)
     // Glue's Range law (190cz, ratio 10, 20 dB more input): 10 / 20 / 30 / 40 → the gain reduction stops at 9.53 / 21.20 /
     // 33.0 / 44.71 dB; 50 and up = no limit (Crest's 60 dB)
     for (const auto& [r, stop] : { std::array<double, 2> { 10.0, 9.53 }, { 20.0, 21.20 }, { 30.0, 33.0 }, { 40.0, 44.71 } })
@@ -651,7 +652,8 @@ TEST (als190bq_reverb_becomes_atrium)
     CHECK (std::abs ((0.5 + 1.5 * p[9]) - 1.0) < 1e-6);                        // low shelf off: bass multiplier 1 X
     // the high shelf (gain 0.7 = 3.1 dB per pass) as Atrium's High mult at this decay (190cz): 1 / (1 + 0.08 · 3.098 · 4)
     CHECK (std::abs ((0.1 + 0.9 * p[11]) - 1.0 / (1.0 + 0.08 * 3.0980392 * 4.0)) < 1e-4 && std::abs ((100.0 + 14900.0 * p[12]) - 4500.0) < 0.5);
-    CHECK (als190bq::hasNote (t->notes.approximated, "wet level (Atrium's fully wet tail is louder than Live's"));
+    // (round 190xx: Atrium's Live law trims the wet level with Decay; no longer listed)
+    CHECK (! als190bq::hasNote (t->notes.approximated, "wet level") && p[(std::size_t) verbs::atrium::liveLaw] == 1.0f);
     CHECK (p[16] == 0.0f && std::abs (p[18] - 0.5f) < 1e-6);                   // spin off; density 0.48 of 0.96
     CHECK (als190bq::hasNote (t->notes.dropped, "Freeze") && als190bq::hasNote (t->notes.dropped, "Stereo 120") && ! als190bq::hasNote (t->notes.dropped, "Shape"));
     doc.parse ("<Reverb>" + par ("PreDelay", 2.5) + par ("DecayTime", 60000.0) + par ("RoomSize", 500.0) + flag ("BandHighOn", false) + flag ("BandLowOn", false) + "</Reverb>");

@@ -8,6 +8,11 @@
 //   LYNX_REALTIME=1   paces the blocks at real time (the workers sleep between blocks, as with a sound card)
 //   LYNX_WARMUP=n     n samples of stopped-transport silence before the song, like FL's render warm-up (1536–2304
 //                     samples, REA round 154): the effects' parameter glides settle as in a running app (round 170i)
+//   LYNX_SONGEND=stop the transport stops at the song's end (before round 190xx; voices of engines whose stop kills
+//                     them, as Ogun / Drumpad / Sakura / BooBass, were cut there). Default: "song" renders play through
+//                     their empty tail as the app's export does, so the voices ring out (FL's render)
+//   LYNX_TRIM_PDC=0   keep the delay compensation's silence at the start (before round 190xx). Default: dropped, as the
+//                     app's export does (Export window "Trim PDC", on by default) and FL's render
 //   LYNX_STRETCH=0    keep-pitch samples unstretched (default since rollup 0.1.31 step 8: stretched to the tempo, as the app)
 //   LYNX_PROFILE=1    per-channel / per-insert-effect CPU time, heaviest first
 //   LYNX_ALLOCS=1     counts the heap allocations made while a block is processed (the audio thread and the
@@ -526,13 +531,19 @@ int main (int argc, char** argv)
     // output carries (the effects' look-ahead: Fruity Limiter 2 ms, Maximus's LMH delay) is cut from the start, so the
     // file lines up with the project's timeline; the render runs that much longer so the length stays the same.
     // LYNX_PDC_TRIM=0: the old file (the reported latency left in it: W1's 88 / 153-sample "lags" against FL)
-    const bool pdcTrimOn = std::getenv ("LYNX_PDC_TRIM") == nullptr || std::getenv ("LYNX_PDC_TRIM")[0] != '0';
+    // (round 190xx built the same trim as LYNX_TRIM_PDC: either variable at 0 keeps the latency; rollup 190yj)
+    const bool pdcTrimOn = (std::getenv ("LYNX_PDC_TRIM") == nullptr || std::getenv ("LYNX_PDC_TRIM")[0] != '0')
+                           && (std::getenv ("LYNX_TRIM_PDC") == nullptr || std::getenv ("LYNX_TRIM_PDC")[0] != '0');
     const auto pdcTrim = pdcTrimOn ? (std::size_t) std::max (0, state->pdc.total) : 0;
     const auto keptSamples = totalSamples;
     totalSamples += pdcTrim;
     if (pdcTrim > 0)
         std::printf ("PDC trim: %zu samples (the Master's reported latency; LYNX_PDC_TRIM=0 keeps it)\n", pdcTrim);
 
+    // round 190xx: a "song" render plays on through its empty tail, as the app's export (the render song's tail clip keeps
+    // the transport running); stopping at the music's end called every instrument's transportStopped(), which ends the
+    // voices of Ogun, Drumpad, Sakura and BooBass at once where FL (and the app) let them ring out
+    const bool playThroughTail = wholeSong && (std::getenv ("LYNX_SONGEND") == nullptr || std::string (std::getenv ("LYNX_SONGEND")) != "stop");
     std::vector<float> left (totalSamples), right (totalSamples);
     // the units whose latency is only known after their first block (the app then re-plans PDC once)
     const auto latenciesBefore = state->currentLatencies();
@@ -567,7 +578,7 @@ int main (int argc, char** argv)
     for (std::size_t pos = 0; pos < totalSamples; pos += blockSize)
     {
         const auto n = (int) std::min<std::size_t> (blockSize, totalSamples - pos);
-        const bool playing = tick < (double) (lengthTicks + playedTail);
+        const bool playing = playThroughTail || tick < (double) (lengthTicks + playedTail);
         const auto t0 = std::chrono::steady_clock::now();
         const auto c0 = threadCpuMs();
         const auto allocsBefore = allocs::count.load();

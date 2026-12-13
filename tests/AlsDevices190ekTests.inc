@@ -176,7 +176,7 @@ TEST (als190ek_drift_voice_modes_and_the_synths_measured_laws)
     }
     // osc 1 types 0 … 6 and osc 2 types 0 … 4 [MEASURED: osc 2's renders = osc 1's types 0, 1, 3, 4, 6], the filter
     // slopes [MEASURED: I 12 dB/oct, II 24 dB/oct], envelope 1 in seconds [MEASURED: peak at 10 ms, sustain 0.6]
-    static constexpr Waveform one[7] { Waveform::sine, Waveform::triangle, Waveform::saw, Waveform::sine, Waveform::saw, Waveform::square, Waveform::square };
+    static constexpr Waveform one[7] { Waveform::sine, Waveform::triangle, Waveform::triangle, Waveform::sine, Waveform::saw, Waveform::square, Waveform::square }; // (round 190y3: shark tooth as the triangle)
     static constexpr int twoAsOne[5] { 0, 1, 3, 4, 6 };
     for (int t = 0; t < 7; ++t)
     {

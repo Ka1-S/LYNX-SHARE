@@ -201,6 +201,9 @@ public:
     virtual int selectedProgram() const noexcept { return -1; }
     // Song position (ticks) at the start of the block, for the global LFOs. Audio thread.
     virtual void setSongPosition (double /*ticks*/) noexcept {}
+    // Round 190y8: whether the song plays in the block about to render, and the project's PPQ: FL calls a native
+    // generator once per tick of it then (Sawer revision 13). Audio thread, every block, before setSongPosition.
+    virtual void setSongPlaying (bool /*playing*/, int /*ppq*/) noexcept {}
     // The tempo (BPM) of the block about to render while the tempo can move (tempo automation, tempo markers; round
     // 190hq), 0 when it is the project's own. Audio thread, before setSongPosition.
     virtual void setSongTempo (double /*bpm*/) noexcept {}

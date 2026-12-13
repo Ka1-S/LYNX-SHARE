@@ -827,8 +827,33 @@ std::optional<std::vector<float>> drumSynthLiveParams (const std::vector<std::ui
     if (state.size() < 8)
         return std::nullopt;
     const auto version = u32 (0);
-    if (version < 2 || version > 4)
-        return std::nullopt; // version 1 (24-patch kits) is not handled
+    if (version > 4)
+        return std::nullopt;
+    if (version < 2)
+    {
+        // round 190xs: an old 24-patch kit (FL's own Default / Extra presets are version 1) [DECOMP FUN_00717770]: 24 names
+        // of 24 bytes (0x240), 24 × 38 ints read into slots 0…23; each patch's morph target (p34) += 48 and the patch
+        // copied to slot k·24 + i of all five 24-key groups; the editor key += 48; then the version < 4 rule for p36.
+        // Before, the state was refused and the import fell back to a sampler (a steady tone for every kit)
+        constexpr std::size_t names = 0x240, kit = 24;
+        if (state.size() < 8 + names + kit * (std::size_t) drumSynthPatchParams * 4)
+            return std::nullopt;
+        std::vector<float> out ((std::size_t) drumSynthParamCount, 0.0f);
+        for (std::size_t i = 0; i < kit; ++i)
+            for (int k = 0; k < drumSynthPatchParams; ++k)
+            {
+                auto v = (std::int32_t) u32 (8 + names + 4 * (i * (std::size_t) drumSynthPatchParams + (std::size_t) k));
+                if (k == 34)
+                    v += 48;
+                if (k == 36 && v == -1)
+                    v = 0;
+                for (std::size_t g = 0; g < 5 && g * kit + i < (std::size_t) drumSynthPatches; ++g)
+                    out[(g * kit + i) * (std::size_t) drumSynthPatchParams + (std::size_t) k] = (float) v;
+            }
+        out[(std::size_t) drumSynthEditorKeyIndex] = (float) std::clamp ((int) u32 (4) + 48, 0, 131);
+        out[(std::size_t) drumSynthEditorKeyIndex + 1] = (float) version;
+        return out;
+    }
     std::size_t pos = 8;
     for (int i = 0; i < drumSynthPatches; ++i)
     {

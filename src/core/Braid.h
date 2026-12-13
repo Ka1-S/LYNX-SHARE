@@ -101,6 +101,8 @@ public:
     double sampleRate() const noexcept;
     void setValues (const double* values) noexcept; // the whole state (stateSize values)
     void setParam (int index, double value) noexcept;
+    // the channel's engine revision (ChannelDef::engineRev): 9 on, LFO 1's transformers follow Live's menu (round 190xo)
+    void setRevision (int revision) noexcept;
     double param (int index) const noexcept;
     // velocity 0…1 (0 = note off), the note's own pitch offset (semitones), slide (0…1, −1 = none), pressure (0…1)
     void note (int key, float velocity, float pitch = 0.0f, float slide = -1.0f, float pressure = 0.0f) noexcept;
@@ -133,7 +135,7 @@ struct RefNote
 };
 // Renders a state with notes in blocks of `block` samples at `bpm`; interleaved stereo (tests, the CPU bench)
 std::vector<float> renderReference (const std::vector<double>& state, const std::vector<RefNote>& notes, double sampleRate, int length,
-                                    int block = 256, double bpm = 120.0);
+                                    int block = 256, double bpm = 120.0, int revision = 9);
 
 std::string paramText (int index, double v);
 std::string paramName (int index); // "A Osc Macro 1", "B Filter Freq", "Drive"…

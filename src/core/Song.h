@@ -575,6 +575,10 @@ struct SamplerSettings
     // FL's Init.Vol law (11^(v·0.01) − 1)/10, unity at velocity 100, instead of LYNX's linear velocity (REA_rodada76 §1,
     // REA_rodada170i §6)
     bool flVelocityLaw = false;
+    // round 190xx: Live Simpler's Vel > Vol amount (0 … 1; −1 = unset: LYNX's linear velocity, every project saved before):
+    // the level is (1 − a + a · velocity)^1.27 [MEASURED 190ug s14: −15.20 dB at amount 1, velocity 32; DOC: amount 0 =
+    // no velocity response; the amounts between assumed on that form]. Set only by the Simpler translator
+    float liveVelVol = -1.0f;
     // FL's "Declicking mode" (.flp 0xD7 byte 0x53, REA_rodada167h §3): 0 out only, 1 transient (no bleeding),
     // 2 transient, 3 generic, 4 smooth, 5 crossfade — how fast a cut voice fades out (10 / 10 / 20 / 20 / 100 / 200 ms)
     int declickMode = 0;
@@ -1101,7 +1105,24 @@ struct ChannelDef
     // instrument to its render mode as FL's export does (Sytrus, Ogun / Autogun, Granulizer: RackRenderer::
     // armRenderModeSwitch; before, only when the device's restart prepared the rack again, so a project exported right
     // after it was opened kept the playback mode).
-    int engineRev = 8;
+    // Braid 9 (round 190xo; 7 and 8 are taken by rounds 190wp / 190wv): LFO 1's two transformers play the types of
+    // Live's menu at their indices (before: a list of LYNX's own, so e.g. Slew Down played an inverted LFO); Tetra: an
+    // envelope looping in Sync mode behaves like Beat while the transport is stopped (before: it never restarted; a
+    // song's first block runs "stopped" too).
+    // Harmless / Harmor 10 (round 190xs): the rack compressor's latency is reported to the host, which compensates it as
+    // FL does (FL's renders start 88 / 153 samples earlier with compression type 1 / 2; before: reported 0).
+    // Harmless 11 (round 190xx): with Release velocity on, a note's release velocity scales its release time as in FL
+    // (2 - 2 x velocity; before: as released at the default 64).
+    // Sawer 12 (round 190y3, X4): the instance has been through FL's 4 rate sets when its first note comes (read with
+    // Frida in FL's process: the DLL's voice-reset generator at the first note-on; before: 1), so its voices start with
+    // FL's phases. SimSynth 12: its random-table index moves by FL's project-load draws around the state restore (+60
+    // before, +24 after; Frida: FL's index at the first note 780 for Default, LYNX's before 696), so its oscillators start
+    // with FL's phases.
+    // Sawer 13 (round 190y8): two of those four rate sets come after the state restore, and FL's repeats (sets 2 to 4)
+    // run with a rate of 0, which keeps the effects' rate state (Frida in FL's /R render: defaults, set, defaults, set,
+    // the state, set, set). The state's filter output and master gain are there from the first sample (before: the
+    // output weights glided from the default low pass, "FG Angry Walk" +6 dB).
+    int engineRev = 13;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1445,7 +1466,12 @@ struct EffectSlot
     // LYNX's Pitch shift reports its average delay (1 + window / 2 samples) to PDC (before: 0, its path late by ~1441).
     // 7 (round 190wv, W4 P4): the LYNX reverbs' law 1 (core/LynxVerbs: Epoch, Atrium, Foil, Nebula, Halo, Horizon and the
     // devices that run them) turns its per-sample sines into rotations (the plugin quality gate: the same sound, cheaper).
-    int engineRev = 7;
+    // 8 (round 190xo):
+    // Echoform's delay-time glide is bounded, so a large jump of the time (1/4 -> 8/1) no longer runs the read
+    // head backwards at ~128x through the line (a burst of noise); before: a plain 0.12 s one-pole glide. 9 (round 190xs):
+    // Echoform's Hybrid engine (both laws) and Tape voicings glide a new time the same way, reading between samples while
+    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes).
+    int engineRev = 9;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

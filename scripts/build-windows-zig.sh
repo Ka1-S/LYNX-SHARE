@@ -241,6 +241,7 @@ APP_SOURCES+=(src/ui/TetraEditor.cpp) # round 190hs
 APP_SOURCES+=(src/ui/LynxModelEditor.cpp) # round 190ni
 APP_SOURCES+=(src/ui/DirectWaveEditor.cpp) # round 190hz
 APP_SOURCES+=(src/ui/HelixEditor.cpp) # round 190ja
+APP_SOURCES+=(src/ui/BraidMatrix.cpp) # round 190xs
 APP_SOURCES+=(src/ui/ActionSearch.cpp) # round 190nq (#228)
 APP_SOURCES+=(src/ui/Onboarding.cpp src/ui/MainOnboarding.cpp src/ui/DemoMode.cpp) # round 190np (first-run onboarding, --demo)
 # Windows file association (.lynx) and its icon
