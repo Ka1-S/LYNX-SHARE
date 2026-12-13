@@ -327,6 +327,7 @@ public:
     juce::Rectangle<int> panAreaForSnapshot (int track) const { return panArea (track); }
     juce::Rectangle<int> soloAreaForSnapshot (int track) const { return soloArea (track); }
     juce::Rectangle<int> headerAreaForSnapshot (int track) const { return headerArea (track); }
+    juce::String nameShownForSnapshot (int track) const; // (round 190ye: the strip name as drawn, middle ellipsis included)
     juce::Rectangle<int> armAreaForSnapshot (int track) const { return armArea (track); } // (round 190rj: the automation mode's row 8)
     juce::Rectangle<int> effectSlotsIconForSnapshot (int track) const { return effectSlotsIcon (track); } // (round 190tm, #361)
     juce::Rectangle<int> currentPlugIconForSnapshot() const { return currentPlugIcon(); } // (round 190to)

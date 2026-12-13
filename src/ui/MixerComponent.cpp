@@ -741,8 +741,11 @@ MixerStrips::Rows MixerStrips::rows() const noexcept
     const auto compact = mixerlayout::isCompact (layout);
     Rows r;
     r.header = sp.verticalName ? 38 : 54;
-    // the vertical name column takes what the fader can spare (FL's runs the strip's upper part)
-    r.nameHeight = sp.verticalName ? juce::jlimit (40, 110, (getHeight() - 300) / 2) : 0;
+    // the vertical name column takes what the fader can spare (FL's runs the strip's upper part). Round 190ye (ledger
+    // C-mixer 12da05, X3: "In..t 1", "M..ter", "V..als" at the default docked size): FL 2026 on screen (190ye raw/f08) keeps
+    // the names whole down to its Mixer's least height, where its name column is ~60 px and the fader is what shrinks; so
+    // the column never goes under 64 px here (LYNX's labels are a size up from FL's 10 px glyphs) and the fader gives way
+    r.nameHeight = sp.verticalName ? juce::jlimit (64, 110, (getHeight() - 300) / 2) : 0;
     r.knobsHeight = ! sp.stereoKnob ? sp.knobSize + 8 : sp.stackedKnobs ? sp.knobSize + (sp.knobSize - 6) + 10 : 32;
     r.buttonsHeight = compact ? 32 : 20; // compact: mute above solo
     r.readoutHeight = sp.dbReadout ? 16 : 0;
@@ -1446,6 +1449,18 @@ juce::Rectangle<int> MixerStrips::nameArea (int t) const
     // the name runs up the strip's left part; the right part shows the meters (as FL's)
     const auto nameWidth = mixerlayout::isCompact (layout) ? w : juce::jmax (14, w - 2 * spec().meterWidth - 8);
     return { stripX (t), r.nameTop, nameWidth, r.nameHeight };
+}
+
+juce::String MixerStrips::nameShownForSnapshot (int t) const
+{
+    const auto& song = engine.getSong();
+    if (t < 0 || t >= (int) song.mixer.size())
+        return {};
+    const auto f = theme::labelFont (mixerlayout::isCompact (layout) ? 10.0f : theme::type::body, false);
+    const auto name = juce::String::fromUTF8 (song.mixer[(std::size_t) t].name.c_str());
+    const auto box = nameArea (t);
+    const auto room = spec().verticalName ? (float) box.reduced (2, 4).getHeight() : (float) box.getWidth();
+    return theme::fitMiddle (name, f, room);
 }
 
 bool MixerStrips::linkedToAudioTrack (const Song& song, int t) const

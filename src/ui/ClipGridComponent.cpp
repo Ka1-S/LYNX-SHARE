@@ -1,5 +1,6 @@
 #include "ui/TextCache.h"
 #include "ui/ClipGridComponent.h"
+#include "ui/MeterStep.h"
 #include "ui/TrackerComponent.h"
 #include "ui/PaintAB.h"
 #include "ui/PlaylistComponent.h"
@@ -3927,6 +3928,8 @@ private:
         }
     }
 
+    ui::MeterStep meterStep; // (round 190ye: the Session meters' 60 Hz cap, ui/MeterStep.h)
+
     // Only while the grid is on screen (round 190sz: one step of gridFrames)
     void timerCallback()
     {
@@ -3936,7 +3939,10 @@ private:
         {
             if (const auto want = mixerHeight(); want != mixer->getHeight())
                 resized();
-            mixer->tick(); // (its meters and arm buttons repaint themselves when they change)
+            // round 190ye (owner decision, X4): the Session meters step at most 60 times a second; the grid's own step
+            // keeps the display's rate (a 144 Hz display repainted the meters 144 times a second while playing)
+            if (meterStep.due (juce::Time::getMillisecondCounterHiRes()))
+                mixer->tick(); // (its meters and arm buttons repaint themselves when they change)
             if (! ui::paintSavings()) // (LYNX_PAINT_SAVINGS=0: the whole mixer every tick, as before)
                 mixer->repaint();
         }

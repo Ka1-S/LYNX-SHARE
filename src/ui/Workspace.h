@@ -98,6 +98,9 @@ public:
     std::function<void (Panel, const juce::MouseEvent&, const juce::MouseWheelDetails&)> onTitleWheel;
     std::function<void (Panel, const juce::MouseEvent&)> onTitleRightClick;
     std::function<void()> onDefaultLayout;
+    // Round 190ye (ledger C-pluginPicker 3c044b): a middle click on the empty workspace; FL 2026 opens its Plugin picker
+    // there (190ye raw/f17; a middle click on the empty Playlist grid opens nothing, raw/f15)
+    std::function<void()> onMiddleClick;
     // Adds the panel's own items to its options menu (the button at the left of its title bar).
     std::function<void (Panel, juce::PopupMenu&)> onPanelMenu;
     // round 190qx: which "How to use this..." guide a panel's menu offers (the Clip-launch / Simple layouts show other views
@@ -117,6 +120,7 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
     void mouseDoubleClick (const juce::MouseEvent& e) override; // round 190so (#305): the empty workspace shows the Playlist
+    void mouseDown (const juce::MouseEvent& e) override; // round 190ye: FL's middle click on the empty workspace (onMiddleClick)
     void childrenChanged() override; // (round 190jy: an editor drawn here put in front by toFront)
 
     // used by the frames

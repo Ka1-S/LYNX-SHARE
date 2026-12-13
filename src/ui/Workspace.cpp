@@ -1882,6 +1882,12 @@ void Workspace::mouseDoubleClick (const juce::MouseEvent& e)
     show (Panel::playlist);
 }
 
+void Workspace::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.eventComponent == this && e.mods.isMiddleButtonDown() && onMiddleClick)
+        onMiddleClick();
+}
+
 void Workspace::resetLayout()
 {
     layout = workspace::Layout::makeDefault (juce::jmax (1, getWidth()), juce::jmax (1, getHeight()));
