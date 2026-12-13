@@ -14,6 +14,7 @@
 #include "core/FlmFormat.h"
 #include "core/FlmSlicer.h"
 #include "core/GmsMobile.h"
+#include "core/MidiControls.h"
 #include "core/ModelParams.h"
 #include "core/ProjectKey.h"
 #include "core/ScaleKeys.h"
@@ -1350,7 +1351,18 @@ FlmExportResult exportFlm (const Song& song, const FlmExportOptions& options)
                         const auto* ep = (c.instrument == InstrumentKind::minisynth || c.instrument == InstrumentKind::pocketSuperSaw)
                                              ? modelparams::find (c.instrument, t.param)
                                              : nullptr;
-                        if (o != outOfChannel.end() && outs[(std::size_t) o->second].children.empty() && ep != nullptr
+                        // (round 190yh, audit G-flm "FLM automation not written back, Elvira 158 -> 44": 114 of the lost clips
+                        // were the rack's Pitch Bend lane) LYNX's pitch-bend automation on a channel is the rack's Pitch Bend
+                        // lane, value as it is (the import's addBendLane turned around); a Layer's children share the rack's
+                        if (t.param == midictl::pitchBendBase && o != outOfChannel.end())
+                        {
+                            l.out = o->second;
+                            l.module = 0;
+                            l.param = flm::rackparam::pitchBend;
+                            l.name = "Pitch Bend";
+                            l.value = [] (float v) { return std::clamp (v, 0.0f, 1.0f); };
+                        }
+                        else if (o != outOfChannel.end() && outs[(std::size_t) o->second].children.empty() && ep != nullptr
                             && ! (c.instrument == InstrumentKind::minisynth && t.param == 3) && t.param >= 0)
                         {
                             l.out = o->second;
@@ -1374,6 +1386,7 @@ FlmExportResult exportFlm (const Song& song, const FlmExportOptions& options)
             return l;
         };
         std::map<std::tuple<int, int, int>, std::size_t> laneIndex;
+        std::set<std::tuple<int, int, int, std::int64_t, std::int64_t, std::int64_t>> written; // (round 190yh) a rack lane's clip once
         for (const auto& clip : song.playlist)
         {
             if (clip.kind != ClipKind::automation || clip.automation < 0 || clip.automation >= (int) song.automations.size() || clip.muted
@@ -1386,6 +1399,9 @@ FlmExportResult exportFlm (const Song& song, const FlmExportOptions& options)
                 ++unsupported;
                 continue;
             }
+            // (round 190yh) the import gives a rack lane to each channel the rack plays (a Layer's children): one clip back
+            if (! written.emplace (l.out, l.module, l.param, (std::int64_t) clip.start, (std::int64_t) clip.offset, (std::int64_t) clip.length).second)
+                continue;
             auto& ch = l.out < 0 ? master : outs[(std::size_t) l.out].channel;
             const auto key = std::make_tuple (l.out, l.module, l.param);
             auto it = laneIndex.find (key);

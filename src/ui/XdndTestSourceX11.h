@@ -103,4 +103,13 @@ private:
 // holds it now, after an XSync (0xRRGGBB; -1 when it can't be read). Before the program paints, that is the window's
 // background, or with none, what was on screen there.
 long probePixel (void* display, unsigned long window, int x, int y);
+
+// Round 190yh (audit L-selftest, the window-manager leg): waits up to `ms` until `window` is viewable (mapped with all its
+// ancestors). Under a window manager a mapped window is shown only after the manager handled the map request (reparented
+// it), so a probe straight after setVisible saw no window yet. Only the X server is asked (XSync + XGetWindowAttributes):
+// no JUCE message is dispatched, so nothing gets painted while it waits. True when viewable.
+bool waitViewable (void* display, unsigned long window, int ms);
+
+// Round 190yh: true when a window manager runs on `display`'s default screen (_NET_SUPPORTING_WM_CHECK on the root).
+bool windowManagerRunning (void* display);
 } // namespace lynx::xdndtest

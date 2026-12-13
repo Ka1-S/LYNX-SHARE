@@ -40,6 +40,7 @@ struct FlpImportReport
     std::map<std::string, int> droppedEffects; // effects with no equivalent (removed from the mixer)
     std::map<std::string, int> partialEffects; // effects kept but approximated or partly reproduced (still in the mixer)
     int missingSamples = 0;
+    int undecodableSamples = 0; // (round 190yh) found but not decodable: they play silent (each also a notReproduced line)
     int relocatedSamples = 0; // found on this PC at another place than the project saved (core/FlPluginDb.h)
     std::vector<MissingFile> missingFiles; // the samples not found, with the channels/effects that use them (core/MissingFiles.h)
     std::vector<std::pair<std::string, std::string>> relocatedFiles; // saved path → the copy found elsewhere on this PC

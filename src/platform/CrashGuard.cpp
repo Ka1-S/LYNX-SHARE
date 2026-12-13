@@ -1692,6 +1692,35 @@ std::string timeStamp (const char* format)
     return stamp;
 }
 
+// Round 190yh (audit L-crashWindows "hang reports do not say whether the UI thread was inside a plugin"): the hosted
+// plugin (a module given to watchPluginModule) the sampled frames are in, nearest the top; empty when none is.
+std::string pluginInFrames (const std::vector<std::uintptr_t>& frames)
+{
+    for (const auto address : frames)
+    {
+#if defined(LYNX_WIN_THREAD_GUARD)
+        HMODULE module = nullptr;
+        if (! GetModuleHandleExW (GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                  reinterpret_cast<LPCWSTR> (address), &module) || module == nullptr)
+            continue;
+        wchar_t path[1024] = {};
+        if (GetModuleFileNameW (module, path, 1024) == 0)
+            continue;
+        if (const auto i = winWatchedModuleOf (path); i >= 0)
+            return winWatched[i].utf8;
+#elif defined(LYNX_PLUGIN_THREAD_GUARD) && defined(LYNX_EXECINFO)
+        Dl_info info {};
+        if (dladdr (reinterpret_cast<const void*> (address), &info) == 0 || info.dli_fname == nullptr)
+            continue;
+        if (const auto i = watchedModuleOf (info.dli_fname); i >= 0)
+            return watched[i].path;
+#else
+        (void) address;
+#endif
+    }
+    return {};
+}
+
 void watchLoop()
 {
     auto& w = hangWatch();
@@ -1728,11 +1757,18 @@ void watchLoop()
             file = w.folder + "/hang " + timeStamp ("%Y-%m-%d %H-%M-%S") + ".txt";
         }
         ++samples;
-        std::string text;
+        std::string text, plugin;
 #if defined(_WIN32) || defined(LYNX_EXECINFO)
-        text = formatFrames (sampleThread (w.uiThread));
+        {
+            const auto frames = sampleThread (w.uiThread);
+            text = formatFrames (frames);
+            plugin = pluginInFrames (frames);
+        }
 #endif
-        const auto header = "LYNX UI thread not responding for " + std::to_string (stalled) + " ms (sample " + std::to_string (samples) + ")\n";
+        auto header = "LYNX UI thread not responding for " + std::to_string (stalled) + " ms (sample " + std::to_string (samples) + ")\n";
+        // (round 190yh) whether the stall is inside a hosted plugin's code: the crash ranking files it under that plugin
+        if (! text.empty())
+            header += plugin.empty() ? std::string ("inside plugin: no\n") : "inside plugin: " + plugin + "\n";
         if (auto* f = openUtf8 (file, first ? "wb" : "ab"))
         {
             const auto all = header + (text.empty() ? std::string ("(no stack on this system)\n") : text) + "\n";
@@ -2894,6 +2930,21 @@ char* putNumber (char* out, unsigned long long v) noexcept
     return out;
 }
 
+// unsigned hexadecimal into `out` (no allocation); returns the end (round 190yh)
+char* putHex (char* out, unsigned long long v) noexcept
+{
+    char digits[20];
+    int n = 0;
+    do
+    {
+        digits[n++] = "0123456789abcdef"[v & 15u];
+        v >>= 4;
+    } while (v != 0 && n < 20);
+    while (n > 0)
+        *out++ = digits[--n];
+    return out;
+}
+
 void writeAll (int fd, const char* text) noexcept
 {
     auto left = std::strlen (text);
@@ -3032,6 +3083,39 @@ void writeHeapCrashFile (void* exceptionPointers) noexcept
     const auto n = wsprintfA (text, "LYNX crashed: heap corruption (exception 0x%08lx). The emergency save was skipped: the heap is broken.\r\n", code);
     DWORD written = 0;
     WriteFile (file, text, (DWORD) n, &written, nullptr);
+    // round 190yh (audit J-crashReports 4915f1): the frames as "module+0x<offset>" lines (the module's file name only),
+    // as the other crash files have them, so --symbolize names LYNX.exe's; nothing here allocates
+    WriteFile (file, "--- frames\r\n", 12, &written, nullptr);
+    void* frames[64] = {};
+    const auto count = RtlCaptureStackBackTrace (0, 64, frames, nullptr);
+    for (USHORT i = 0; i < count; ++i)
+    {
+        HMODULE module = nullptr;
+        char line[200];
+        int length = 0;
+        if (GetModuleHandleExW (GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                static_cast<LPCWSTR> (frames[i]), &module) && module != nullptr)
+        {
+            wchar_t modulePath[MAX_PATH] = {};
+            GetModuleFileNameW (module, modulePath, MAX_PATH);
+            const wchar_t* name = modulePath;
+            for (const wchar_t* c = modulePath; *c != 0; ++c)
+                if (*c == L'\\' || *c == L'/')
+                    name = c + 1;
+            char narrowName[120] = {};
+            WideCharToMultiByte (CP_UTF8, 0, name, -1, narrowName, (int) sizeof (narrowName) - 1, nullptr, nullptr);
+            const auto offset = (unsigned long long) ((std::uintptr_t) frames[i] - (std::uintptr_t) module);
+            length = (offset >> 32) != 0 ? wsprintfA (line, "%s+0x%lx%08lx\r\n", narrowName, (unsigned long) (offset >> 32), (unsigned long) (offset & 0xffffffffu))
+                                          : wsprintfA (line, "%s+0x%lx\r\n", narrowName, (unsigned long) offset);
+        }
+        else
+        {
+            const auto address = (unsigned long long) (std::uintptr_t) frames[i];
+            length = wsprintfA (line, "0x%lx%08lx\r\n", (unsigned long) (address >> 32), (unsigned long) (address & 0xffffffffu));
+        }
+        if (length > 0)
+            WriteFile (file, line, (DWORD) length, &written, nullptr);
+    }
     CloseHandle (file);
 #else
     if (crashFolderUtf8[0] == 0)
@@ -3065,9 +3149,44 @@ void writeHeapCrashFile (void* exceptionPointers) noexcept
     }
     writeAll (fd, "--- frames\n");
  #if defined(LYNX_EXECINFO)
+    // round 190yh (audit J-crashReports 4915f1): "module+0x<offset>  (symbol)" lines as the other crash files have, so
+    // --symbolize and the crash ranking read them, the module's file name only (backtrace_symbols_fd wrote absolute
+    // paths: the user's home folder); dladdr and these writes allocate nothing
     void* frames[64];
     const auto n = backtrace (frames, 64);
-    backtrace_symbols_fd (frames, n, fd);
+    for (int i = 0; i < n; ++i)
+    {
+        char line[160];
+        char* l = line;
+        Dl_info info {};
+        if (dladdr (frames[i], &info) != 0 && info.dli_fname != nullptr)
+        {
+            const char* base = std::strrchr (info.dli_fname, '/');
+            base = base != nullptr ? base + 1 : info.dli_fname;
+            const auto len = std::min<std::size_t> (std::strlen (base), 96);
+            std::memcpy (l, base, len);
+            l += len;
+            *l++ = '+';
+            *l++ = '0';
+            *l++ = 'x';
+            l = putHex (l, (unsigned long long) ((std::uintptr_t) frames[i] - (std::uintptr_t) info.dli_fbase));
+        }
+        else
+        {
+            *l++ = '0';
+            *l++ = 'x';
+            l = putHex (l, (unsigned long long) (std::uintptr_t) frames[i]);
+        }
+        *l = 0;
+        writeAll (fd, line);
+        if (info.dli_sname != nullptr)
+        {
+            writeAll (fd, "  (");
+            writeAll (fd, info.dli_sname);
+            writeAll (fd, ")");
+        }
+        writeAll (fd, "\n");
+    }
  #endif
     ::close (fd);
 #endif

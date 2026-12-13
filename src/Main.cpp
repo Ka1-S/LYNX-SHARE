@@ -111,6 +111,7 @@
 #include "core/NoteEdit.h"
 #include "core/PlaylistTrackOps.h" // round 190jf (FoldersShot190jf.inc)
 #include "ui/DawProjectExport.h" // round 190jf (--dawprojcheck190jf)
+#include "core/DawProject.h" // round 190yh (src/Formatsci190yhCheck.inc)
 #include "ui/FlmExportDialog.h" // round 190og (--export-flm, --flmexportshot)
 #include "core/NoteNames.h"
 #include "core/MaximusFx.h"
@@ -3332,6 +3333,18 @@ public:
             juce::String log;
             const auto result = round190tsCheck (log);
             juce::File (args[args.indexOf ("--round190tstest") + 1].unquoted()).replaceWithText (log + "round190ts=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--formatsci190yhtest"))
+        {
+            // LYNX --formatsci190yhtest report.txt (round 190yh, 0.1.35 audit B11 + B9: 64-bit float and multichannel WAV,
+            // an undecodable sample in the import report, the headless open of a .dawproject and a .zip, Move pattern's undo
+            // step; also in --selftest): src/Formatsci190yhCheck.inc
+            juce::String log;
+            const auto result = formatsci190yhCheck (log);
+            juce::File (args[args.indexOf ("--formatsci190yhtest") + 1].unquoted()).replaceWithText (log + "formatsci190yh=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -7728,6 +7741,13 @@ private:
                 if (juce::String (kind) == "heap" && (seconds > 20.0 || ! text.contains ("heap-corruption abort") || recovered != 0))
                     problems.add ("heap: " + juce::String (seconds, 1) + " s, " + (text.isEmpty() ? juce::String ("no crash file") : text.upToFirstOccurrenceOf ("\n", false, false))
                                   + ", " + juce::String (recovered) + " recovered project(s)");
+                // round 190yh (audit J-crashReports 4915f1): the heap file's frames are "module+0x<offset>" lines, no paths
+                if (juce::String (kind) == "heap" && text.isNotEmpty())
+                {
+                    const auto frames = text.fromFirstOccurrenceOf ("--- frames", false, false);
+                    if (! frames.contains ("+0x") || frames.contains ("\n/") || frames.contains (":\\"))
+                        problems.add ("heap: the frames are not module+offset lines: " + frames.substring (0, 160).replace ("\n", " | "));
+                }
                 continue;
             }
            #if JUCE_WINDOWS
@@ -12366,6 +12386,10 @@ private:
         // layout's loudness panel (src/Round190y1Check.inc)
         juce::String round190y1Log;
         const auto round190y1Result = round190y1Check (round190y1Log);
+        // round 190yh: 64-bit float / multichannel WAV, the undecodable-sample report, the headless .dawproject / .zip open,
+        // Move pattern's undo step (src/Formatsci190yhCheck.inc)
+        juce::String formatsci190yhLog;
+        const auto formatsci190yhResult = formatsci190yhCheck (formatsci190yhLog);
         // round 190uo: issue #383, a plain click on the overview strip above the ruler leaves the view (src/Round190uoCheck.inc)
         juce::String round190uoLog;
         const auto round190uoResult = round190uoCheck (round190uoLog);
@@ -13855,7 +13879,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && formatsci190yhResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -14040,6 +14064,7 @@ private:
                << "round190xv=" << round190xvResult << (round190xvResult == "OK" ? juce::String() : " | " + round190xvLog.replace ("\n", "; ")) << "\n"
                << "round190xy=" << round190xyResult << (round190xyResult == "OK" ? juce::String() : " | " + round190xyLog.replace ("\n", "; ")) << "\n"
                << "round190y1=" << round190y1Result << (round190y1Result == "OK" ? juce::String() : " | " + round190y1Log.replace ("\n", "; ")) << "\n"
+               << "formatsci190yh=" << formatsci190yhResult << (formatsci190yhResult == "OK" ? juce::String() : " | " + formatsci190yhLog.replace ("\n", "; ")) << "\n"
                << "round190uo=" << round190uoResult << (round190uoResult == "OK" ? juce::String() : " | " + round190uoLog.replace ("\n", "; ")) << "\n"
                << "round190up=" << round190upResult << (round190upResult == "OK" ? juce::String() : " | " + round190upLog.replace ("\n", "; ")) << "\n"
                << "round190uq=" << round190uqResult << (round190uqResult == "OK" ? juce::String() : " | " + round190uqLog.replace ("\n", "; ")) << "\n"
@@ -24558,6 +24583,7 @@ private:
 #include "Round190xvCheck.inc" // round 190xv: 0.1.35 NOTES-SWEEP, the opt-in session counter, CPU buffer hint, Master M / LRA
 #include "ClipTools190xyCheck.inc" // round 190xy: issue #367, the audio clip tools Tame sibilance / Level the clip
 #include "Round190y1Check.inc" // round 190y1: issue #315 Create pre-FX volume automation, the Master phase panel, the waveform zoom
+#include "Formatsci190yhCheck.inc" // round 190yh: 64-bit float / multichannel WAV, undecodable-sample report, headless .dawproject / .zip open, pattern move undo
 #include "Round190wxCheck.inc" // round 190wx: 0.1.35 robustness, damaged files refused with a reason, crash-prone plugins in a separate process
 #include "Round190uoCheck.inc" // round 190uo: issue #383, a plain click on the overview strip leaves the view
 #include "Round190upCheck.inc" // round 190up: PR #384, FL's Shift / Ctrl selection in the Piano roll and the PR's Shift extra
@@ -27369,6 +27395,7 @@ private:
         bool ok = false;
         const auto started = juce::Time::getMillisecondCounterHiRes();
         lynx::loadtrace::begin (inputPath.toStdString()); // phase times (round 112): report lines + load.log
+        const HeadlessUnpacked unpacked; // (round 190yh: a package's files, removed at the end)
         {
             lynx::AudioEngine loader (false);
             const juce::File input (inputPath);
@@ -27395,13 +27422,9 @@ private:
                     }
             }
 
-            if (input.hasFileExtension ("flp;als;mod;xm;s3m;it;mmp;mmpz")) // a Live set opens through the same import (round 182b); a module too (190nw)
-                ok = loader.importFlpFile (input, error);
-            else if (auto song = lynx::ProjectFile::load (input, error))
-            {
-                loader.setSong (std::move (*song));
-                ok = true;
-            }
+            // every project File › Open reads: .flp, .als, modules, LMMS as before, and (round 190yh) .dawproject, .flm,
+            // GarageBand / BandLab, MIDI and packages, which went to the .lynx reader and failed with no message
+            ok = openHeadless (loader, input, unpacked.dir, error);
 
             // M4A without a system AAC encoder (Linux): said before anything is rendered
             if (ok && juce::File (outputPath).hasFileExtension ("m4a;aac") && ! lynx::aac::available())
@@ -27481,7 +27504,8 @@ private:
                        << "not_reproduced=" << joined (importReport.notReproduced) << "\n" // (round qafix190kq)
                        << "dropped_effects=" << joined (importReport.droppedEffects) << "\n"
                        << "partial_effects=" << joined (importReport.partialEffects) << "\n"
-                       << "missing_samples=" << importReport.missingSamples << "\n";
+                       << "missing_samples=" << importReport.missingSamples << "\n"
+                       << "undecodable_samples=" << importReport.undecodableSamples << "\n"; // (round 190yh)
                 // third-party plugins: how each was found, or what plays in its place (diagnostics for level differences)
                 for (const auto& line : loader.getMatchedPlugins())
                     report << "plugin_found=" << line << "\n";
@@ -27532,6 +27556,9 @@ private:
                 {
                     ok = false;
                     error = lynx::utf8text::toJuce (lynx::exportsilence::reason (loader.getSong(), patternOnly));
+                    // (round 190yh) samples that could not be decoded are named first: they, not muted clips, may be why
+                    if (const auto n = loader.getImportReport().undecodableSamples; n > 0)
+                        error = juce::String (n) + " sample(s) could not be decoded and play silent (not_reproduced= names them; convert them to WAV); " + error;
                 }
             }
         }

@@ -8180,6 +8180,12 @@ void MainComponent::clonePatternNow()
 
 void MainComponent::movePatternNow (int delta)
 {
+    // (round 190yh, audit J-undo: the first pattern up / the last down by shortcut added an empty "Edit" step and marked
+    // the project changed) a move with nowhere to go changes nothing, as in FL
+    const auto& now = engine.getSong();
+    const auto to = now.currentPattern + (delta < 0 ? -1 : 1);
+    if (delta == 0 || now.currentPattern < 0 || now.currentPattern >= (int) now.patterns.size() || to < 0 || to >= (int) now.patterns.size())
+        return;
     engine.editSongPatternOrder ([delta] (Song& s) { movePattern (s, s.currentPattern, delta); });
 }
 
@@ -12432,7 +12438,8 @@ void MainComponent::importTracksFromProject()
     const auto folder = currentFile.existsAsFile() ? currentFile.getParentDirectory() : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
     fileChooser = lynx::ui::makeFileChooser (tr ("Import tracks from another project"), folder,
                                              juce::String ("*") + ProjectFile::extension
-                                                 + ";*.flp;*.als;*.flm;*.songtmpl;*.band;projectData;ProjectData;*.blx;*.dawproject;*.mod;*.xm;*.s3m;*.it;*.mmp;*.mmpz");
+                                                 + ";*.flp;*.als;*.flm;*.songtmpl;*.band;projectData;ProjectData;*.blx;*.dawproject;*.mod;*.xm;*.s3m;*.it;*.mmp;*.mmpz"
+                                                 + ";*.mid;*.midi;*.zip"); // (round 190yh: AudioEngine::readOtherProject reads them)
     juce::Component::SafePointer<MainComponent> safe (this);
     lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& fc) {
         if (const auto file = fc.getResult(); safe != nullptr && (file.existsAsFile() || file.isDirectory()))
@@ -12568,9 +12575,20 @@ void MainComponent::exportMidiFile()
                                       file = file.withFileExtension (".mid");
                                   juce::String error;
                                   if (! MidiFileIo::saveSong (safe->engine.getSong(), file, error))
+                                  {
                                       juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export"), error);
-                                  else
-                                      file.revealToUser();
+                                      return;
+                                  }
+                                  file.revealToUser();
+                                  // round 190yh (audit G-midiExport 395bd8): what a Standard MIDI File cannot hold is listed, as
+                                  // the DAWproject / .flm / .als exports list theirs (nothing is shown when nothing was left out)
+                                  if (const auto losses = exportopts::midiExportLosses (safe->engine.getSong()); ! losses.empty())
+                                  {
+                                      auto text = tr ("{0} saved.", { file.getFileName() }) + "\n\n" + tr ("Not carried over or approximated:");
+                                      for (const auto& loss : losses)
+                                          text << "\n- " << lynx::utf8text::toJuce (loss.text).replace ("{0}", juce::String (loss.count));
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Export MIDI file"), text, {}, safe.getComponent());
+                                  }
                               });
 }
 

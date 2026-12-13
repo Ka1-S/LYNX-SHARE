@@ -204,6 +204,16 @@ std::int64_t estimatedBytes (const Options& o, double seconds) noexcept;
 // issue #158, as playback), sorted; in pattern mode or with no pattern clip, the current pattern's notes.
 std::vector<Note> midiExportNotes (const Song& song);
 
+// Round 190yh (audit G-midiExport: "automation, note slides / pan / fine pitch and channel volume / pan left out of the
+// .mid with an empty report"): what the MIDI file export leaves out of `song`, as the other exports list it: an English
+// text with a {0} for the count, and the count. Empty when the file holds everything that plays.
+struct MidiExportLoss
+{
+    std::string text;
+    int count = 0;
+};
+std::vector<MidiExportLoss> midiExportLosses (const Song& song);
+
 // Remembered between sessions as "key=value" lines; unknown or bad values fall back to the defaults (clamped).
 std::string toText (const Options& o);
 Options fromText (const std::string& text);

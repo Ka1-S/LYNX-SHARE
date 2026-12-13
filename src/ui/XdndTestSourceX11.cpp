@@ -725,4 +725,53 @@ long probePixel (void* display, unsigned long window, int x, int y)
     image->f.destroy_image (image);
     return pixel;
 }
+
+bool waitViewable (void* display, unsigned long window, int ms)
+{
+    auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
+    if (lib == nullptr || display == nullptr)
+        return false;
+    auto* sync = reinterpret_cast<decltype (&::XSync)> (dlsym (lib, "XSync"));
+    auto* attributes = reinterpret_cast<decltype (&::XGetWindowAttributes)> (dlsym (lib, "XGetWindowAttributes"));
+    if (sync == nullptr || attributes == nullptr)
+        return false;
+    auto* d = static_cast<Display*> (display);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (ms);
+    for (;;)
+    {
+        sync (d, False);
+        XWindowAttributes a {};
+        if (attributes (d, (Window) window, &a) != 0 && a.map_state == IsViewable)
+            return true;
+        if (std::chrono::steady_clock::now() >= end)
+            return false;
+        std::this_thread::sleep_for (std::chrono::milliseconds (10));
+    }
+}
+
+bool windowManagerRunning (void* display)
+{
+    auto* lib = dlopen ("libX11.so.6", RTLD_NOW | RTLD_GLOBAL);
+    if (lib == nullptr || display == nullptr)
+        return false;
+    auto* internAtom = reinterpret_cast<decltype (&::XInternAtom)> (dlsym (lib, "XInternAtom"));
+    auto* getProperty = reinterpret_cast<decltype (&::XGetWindowProperty)> (dlsym (lib, "XGetWindowProperty"));
+    auto* freeData = reinterpret_cast<decltype (&::XFree)> (dlsym (lib, "XFree"));
+    auto* rootOf = reinterpret_cast<decltype (&::XDefaultRootWindow)> (dlsym (lib, "XDefaultRootWindow"));
+    if (internAtom == nullptr || getProperty == nullptr || freeData == nullptr || rootOf == nullptr)
+        return false;
+    auto* d = static_cast<Display*> (display);
+    const auto check = internAtom (d, "_NET_SUPPORTING_WM_CHECK", True);
+    if (check == None)
+        return false;
+    Atom type = None;
+    int format = 0;
+    unsigned long items = 0, after = 0;
+    unsigned char* data = nullptr;
+    const auto found = getProperty (d, rootOf (d), check, 0, 1, False, XA_WINDOW, &type, &format, &items, &after, &data) == Success
+                       && type == XA_WINDOW && items == 1 && data != nullptr;
+    if (data != nullptr)
+        freeData (data);
+    return found;
+}
 } // namespace lynx::xdndtest
