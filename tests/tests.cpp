@@ -17847,6 +17847,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "LynxModel190nmTests.inc" // round 190nm
 #include "LynxModel190nnTests.inc" // round 190nn
 #include "Tetra190ixTests.inc" // round 190ix
+#include "Tetra190yoTests.inc" // round 190yo (ledger A-Tetra)
 #include "Helix190jaTests.inc" // round 190ja
 #include "Helix190miTests.inc" // round 190mi
 #include "Helix190mlTests.inc" // round 190ml
@@ -18403,3 +18404,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Rollup190yjTests.inc" // rollup 190yj (0.1.35 integration): revisions 14 (190yg) and 15 (190wp's Sytrus FLAT, moved) apart
 #include "Formatsci190yhTests.inc" // round 190yh (0.1.35 B11 formats leftovers + B9 release process): FLM automation, DAWproject sends, MIDI export notes
 #include "Engine190ymTests.inc" // round 190ym (0.1.35 engine parity part 7, effects): Drum Buss ceiling, Waveshaper, Utility beyond 24 dB, effect revision 10
+#include "Rest190yoTests.inc" // round 190yo (0.1.35 audit batch B14): FPC multi-drop, Drum Rack pad copy, chain paste, FLM MiniSynth OSC Mod, FLEX note
