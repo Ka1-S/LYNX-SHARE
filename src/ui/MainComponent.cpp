@@ -548,7 +548,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     openButton.onClick = [this] { chooseFileToOpen(); };
     saveButton.setTooltip (withKey (tr ("Save project"), "file.save"));
     saveButton.onClick = [this] { save (false); };
-    exportButton.setTooltip (withKey (tr ("Export audio: WAV, FLAC or OGG"), "file.export"));
+    exportButton.setTooltip (withKey (tr ("Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A"), "file.export"));
     exportButton.onClick = [this] { exportAudio(); };
     undoButton.setTooltip (withKey (tr ("Undo"), "edit.undo"));
     undoButton.onClick = [this] { flUndo(); }; // FL's toolbar Undo is its Edit › Undo (UndoAction)
@@ -1050,6 +1050,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     workspace.onTitleRightClick = [this] (Panel panel, const juce::MouseEvent&) {
         if (panel == Panel::channelRack)
             showPatternMenu();
+    };
+    workspace.onMiddleClick = [this] { // (round 190ye: FL's middle click on the empty desktop opens the Plugin picker)
+        if (pluginPickerView == nullptr)
+            togglePluginPicker();
     };
     workspace.onDefaultLayout = [this] {
         fitChannelRack (true);
@@ -9405,7 +9409,7 @@ void MainComponent::setControlHints()
     ui::setHint (newButton, with (tr ("New project"), "file.new"));
     ui::setHint (openButton, with (tr ("Open a project (.lynx, FL Studio .flp, Ableton Live .als, FL Studio Mobile .flm, DAWproject, GarageBand .band, BandLab .blx, LMMS .mmp, tracker modules, MIDI, .zip)"), "file.open"));
     ui::setHint (saveButton, with (tr ("Save the project"), "file.save") + "  " + tr ("save as:") + " " + keyMarkup ("file.saveAs"));
-    ui::setHint (exportButton, with (tr ("Export audio: WAV, FLAC or OGG"), "file.export"));
+    ui::setHint (exportButton, with (tr ("Export audio: WAV, MP3, OGG, FLAC, AIFF or M4A"), "file.export"));
     ui::setHint (undoButton, with (tr ("Undo the last edit"), "edit.undo") + "  " + tr ("[RMB] undo history"), true);
     ui::setHint (redoButton, with (tr ("Redo"), "edit.redo") + "  " + tr ("[RMB] undo history"), true);
     ui::setHint (pluginPickerButton, with (tr ("Plugin picker: add an instrument or an effect by name"), "panel.quickAdd"));
@@ -11556,10 +11560,36 @@ Song MainComponent::withClipLaunchStrips (Song song)
 {
     if (newProjectDefaults().clipLaunchStrips && layoutstyle::current() == layoutstyle::Style::clipLaunch && song.playlist.empty())
     {
+        // round 190ye (owner decision): LYNX's own new project (not a template, a demo or a starter) becomes Live's
+        // default set in this layout, 2 MIDI + 2 Audio tracks and the two returns (core/LiveNewSet.h)
+        if (isLynxNewProject (song))
+        {
+            livenewset::makeDefaultSet (song);
+            return song;
+        }
         linkClipLaunchStrips (song, newProjectDefaults().playlistTracks);
         livenewset::addReturns (song); // round 190y2: Live's new set's A Reverb / B Delay returns (core/LiveNewSet.h)
     }
     return song;
+}
+
+// Round 190ye: whether `song` is LYNX's own new project as File > New makes it (makeNewProject: the same channels, the
+// same inserts, nothing on the Playlist, no notes), so the Clip-launch layout may give Live's default set in its place.
+bool MainComponent::isLynxNewProject (const Song& song)
+{
+    if (! song.playlist.empty() || ! defaultTemplate().isLynxDefault())
+        return false;
+    const auto fresh = makeNewProject();
+    if (song.channels.size() != fresh.channels.size() || song.mixer.size() != fresh.mixer.size() || song.patterns.size() != fresh.patterns.size())
+        return false;
+    for (std::size_t c = 0; c < song.channels.size(); ++c)
+        if (song.channels[c].name != fresh.channels[c].name || song.channels[c].instrument != fresh.channels[c].instrument
+            || song.channels[c].mixerTrack != fresh.channels[c].mixerTrack)
+            return false;
+    for (std::size_t m = 0; m < song.mixer.size(); ++m)
+        if (song.mixer[m].name != fresh.mixer[m].name || song.mixer[m].effects.size() != fresh.mixer[m].effects.size())
+            return false;
+    return std::all_of (song.patterns.begin(), song.patterns.end(), [] (const Pattern& p) { return p.notes.empty() && p.events.empty(); });
 }
 
 void MainComponent::startNewProject (Song song, const juce::File& file)

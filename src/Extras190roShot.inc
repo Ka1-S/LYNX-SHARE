@@ -219,10 +219,12 @@
             pump (300);
             ui.resetLayoutForStyle();
             pump (300);
+            // (round 190ye, owner decision X2: a new Clip-launch project is Live's default set, four tracks linked to
+            // inserts 1-4, no longer the 16-track kit)
             int linked = 0;
-            for (int t = 0; t < 16; ++t)
+            for (int t = 0; t < 4; ++t)
                 linked += autolink::linkedInsertOf (engine.getSong(), t) == t + 1 ? 1 : 0;
-            check ("ON-2: a new Clip-launch project links tracks 1-16 to inserts 1-16 (" + juce::String (linked) + ")", linked == 16);
+            check ("ON-2: a new Clip-launch project links tracks 1-4 to inserts 1-4 (" + juce::String (linked) + ")", linked == 4);
             both (ui, ui.getLocalBounds(), "on2-cliplaunch-new-project");
             ui.setLayoutStyle (layoutstyle::Style::pattern);
             ui.startNewProjectForSnapshot (makeNewProject());

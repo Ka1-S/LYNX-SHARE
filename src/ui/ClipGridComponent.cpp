@@ -1,5 +1,6 @@
 #include "ui/TextCache.h"
 #include "ui/ClipGridComponent.h"
+#include "ui/MeterStep.h"
 #include "ui/TrackerComponent.h"
 #include "ui/PaintAB.h"
 #include "ui/PlaylistComponent.h"
@@ -1591,7 +1592,23 @@ public:
             }
         m.columnTracks.clear();
         m.trackColumns.clear();
-        for (int t = 0; t < launcher::maxTracks && (t < bound || (int) m.columnTracks.size() < minColumns); ++t)
+        // round 190ye (X2): a set whose tracks have a mode (Live's default set, an opened .als) shows its own tracks, as
+        // Live does ("Drop Files and Devices Here" beside them); the 8 grey columns stay for a song without any
+        const auto anyMode = std::any_of (song.playlistTracks.begin(), song.playlistTracks.end(),
+                                          [] (const PlaylistTrack& t) { return t.mode != PlaylistTrackMode::unassigned; });
+        const auto least = anyMode ? 1 : minColumns;
+        if (anyMode) // (and no trailing columns for the unnamed, unassigned tracks after the last real one)
+        {
+            auto last = 0;
+            for (int t = 0; t < (int) song.playlistTracks.size(); ++t)
+                if (const auto& row = song.playlistTracks[(std::size_t) t]; row.mode != PlaylistTrackMode::unassigned || ! row.name.empty())
+                    last = t + 1;
+            for (int t = 0; t < launcher::maxTracks; ++t)
+                if (holdsClips[(std::size_t) t])
+                    last = std::max (last, t + 1);
+            bound = last;
+        }
+        for (int t = 0; t < launcher::maxTracks && (t < bound || (int) m.columnTracks.size() < least); ++t)
         {
             // (a lane that holds grid clips keeps its column: nothing in the grid is ever out of reach)
             // (round 190op, P4: a hidden track has no column either, until Show hidden tracks; it still plays)
@@ -4027,6 +4044,8 @@ private:
         }
     }
 
+    ui::MeterStep meterStep; // (round 190ye: the Session meters' 60 Hz cap, ui/MeterStep.h)
+
     // Only while the grid is on screen (round 190sz: one step of gridFrames)
     void timerCallback()
     {
@@ -4036,7 +4055,10 @@ private:
         {
             if (const auto want = mixerHeight(); want != mixer->getHeight())
                 resized();
-            mixer->tick(); // (its meters and arm buttons repaint themselves when they change)
+            // round 190ye (owner decision, X4): the Session meters step at most 60 times a second; the grid's own step
+            // keeps the display's rate (a 144 Hz display repainted the meters 144 times a second while playing)
+            if (meterStep.due (juce::Time::getMillisecondCounterHiRes()))
+                mixer->tick(); // (its meters and arm buttons repaint themselves when they change)
             if (! ui::paintSavings()) // (LYNX_PAINT_SAVINGS=0: the whole mixer every tick, as before)
                 mixer->repaint();
         }

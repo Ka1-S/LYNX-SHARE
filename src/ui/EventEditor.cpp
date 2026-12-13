@@ -1233,8 +1233,11 @@ std::function<void()> onBrowseAutomations;
 
 void openEventEditor (AudioEngine& engine, const AutomationTarget& target)
 {
-    // one event editor at a time: the same key replaces an open one
-    openToolWindow (std::make_unique<EventEditor> (engine, target), tr ("Event editor"), "eventeditor");
+    // round 190ye (ledger C-eventEditor 683049 / 30e2d2): one window per control, as FL opens an event editor per
+    // parameter (the same control's window is replaced, another control's stays open); resizable, as FL's is
+    const auto key = "eventeditor:" + juce::String ((int) target.kind) + ":" + juce::String (target.index) + ":" + juce::String (target.slot)
+                     + ":" + juce::String (target.param);
+    openToolWindow (std::make_unique<EventEditor> (engine, target), tr ("Event editor"), key, true);
 }
 
 std::unique_ptr<juce::Component> makeEventEditor (AudioEngine& engine, const AutomationTarget& target)

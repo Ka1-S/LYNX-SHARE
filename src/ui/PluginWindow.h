@@ -43,6 +43,8 @@ void setDockWorkspace (Workspace* workspace);
 void setDetached (juce::AudioPluginInstance& plugin, bool detached);
 // Round 190in (shots): FL's ▸ wrapper menu of the plugin's open window (nullopt: no window open).
 std::optional<juce::PopupMenu> wrapperMenuForSnapshot (juce::AudioPluginInstance& plugin);
+// Round 190ye (--selftest): an ARA editor's Detached (no plugin entry in the song) is kept for this run; "OK" or what failed.
+juce::String detachedWithoutEntryCheck (juce::AudioPluginInstance& plugin);
 // FL's Tools › Macros › "Switch all plugin editors to" › Attached / Detached (round 190i): every hosted plugin of the
 // song, and the open editors move to the other host.
 void setAllDetached (AudioEngine& engine, bool detached);

@@ -1,7 +1,7 @@
 <?php
 // Admin access to the stored crash reports (the LYNX maintainer only).
 // Authorization: Bearer <key> (or X-Admin-Key: <key>); only the key's SHA-256 is here.
-//   GET  reports.php?action=list[&month=YYYY-MM]   -> {"ok":true,"reports":[{id,month,received,kind,test,version,bytes}]}
+//   GET  reports.php?action=list[&month=YYYY-MM]   -> {"ok":true,"reports":[{id,month,received,kind,test,version,startMode,bytes}]}
 //   GET  reports.php?action=get&id=<id>            -> the report (application/gzip, the JSON gzip-compressed)
 //   POST reports.php?action=delete&id=<id>         -> {"ok":true}
 declare(strict_types=1);

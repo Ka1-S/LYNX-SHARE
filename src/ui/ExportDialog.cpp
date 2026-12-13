@@ -1704,6 +1704,12 @@ private:
         else if (realtime)
             warning = tr ("Real time ({0}): leave the transport alone while it records",
                           { juce::String (formatDuration (seconds)) });
+        else if (const auto folder = exportFolder(); (options.stems == Stems::none || realtime) && folder.isDirectory()
+                 && folder.getBytesFreeOnVolume() > 0 && estimatedBytes (shown, seconds) > folder.getBytesFreeOnVolume())
+            // round 190ye (ledger C-exportDialog ac0d0c): the estimate is checked against the free space where it goes
+            warning = tr ("Not enough free disk space: the file needs about {0}, the drive has {1} free",
+                          { juce::File::descriptionOfSizeInBytes (estimatedBytes (shown, seconds)),
+                            juce::File::descriptionOfSizeInBytes (folder.getBytesFreeOnVolume()) });
         else if (hwinsert::countActive (song) > 0) // round 164d: outboard gear can't run faster than real time
             warning = tr ("Hardware inserts pass their dry signal in an export (tick \"Render through the hardware in real time\" to keep their return)");
         warningLabel.setText (warning, juce::dontSendNotification);

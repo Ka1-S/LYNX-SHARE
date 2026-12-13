@@ -116,6 +116,7 @@ private:
         return column >= 0 && column < (int) columnTracks.size() ? columnTracks[(std::size_t) column] : column;
     }
     int columnOf (int track) const noexcept;
+    bool emptyStrip (int column) const; // (round 190ye: a track column with no mixer track and no channel; a click gives it one)
     int stripX (int column) const noexcept;
     int stripWidth (int column) const noexcept { return column == mainColumn ? mainWidth : columnWidth; }
     void layoutSections();

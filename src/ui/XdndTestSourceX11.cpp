@@ -718,6 +718,18 @@ long probePixel (void* display, unsigned long window, int x, int y)
         return -1;
     auto* d = static_cast<Display*> (display);
     sync (d, False);
+    // (round 190yi, notes B21: under a window manager the map request goes to the WM, which maps the window a moment
+    // later, so the read waits, without painting anything, until the window is viewable; on a bare X server it is at once)
+    if (auto* attributes = reinterpret_cast<decltype (&::XGetWindowAttributes)> (dlsym (lib, "XGetWindowAttributes")))
+    {
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (3);
+        XWindowAttributes a {};
+        while (attributes (d, (Window) window, &a) != 0 && a.map_state != IsViewable && std::chrono::steady_clock::now() < until)
+        {
+            std::this_thread::sleep_for (std::chrono::milliseconds (5));
+            sync (d, False);
+        }
+    }
     auto* image = getImage (d, (Window) window, x, y, 1, 1, AllPlanes, ZPixmap);
     if (image == nullptr)
         return -1;

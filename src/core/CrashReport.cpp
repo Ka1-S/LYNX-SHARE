@@ -565,6 +565,8 @@ std::string build (const ReportInput& in, const Anonymiser& an, const Budget& b,
                                       { "updateCheck", &in.updateCheck }, { "updateSkipped", &in.updateSkipped } })
         if (! value->empty())
             j += std::string (", \"") + key + "\": " + raw (truncateUtf8 (*value, 40));
+    if (! in.startMode.empty()) // (round 190yi, S9)
+        j += ", \"startMode\": " + raw (truncateUtf8 (in.startMode, 16));
     j += "},\n";
 
     j += "  \"system\": {\"os\": " + str (in.os) + ", \"osVersion\": " + str (in.osVersion) + ", \"cpu\": " + str (in.cpu)

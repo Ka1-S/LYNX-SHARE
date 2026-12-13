@@ -148,8 +148,9 @@ inline constexpr Item items[] = {
     // round 190pm (research190oe P23): a tablet or a touch screen (FL Studio Mobile and BandLab by finger, interpreted)
     // round 190qu (Discord 11-24, sidthenugget): the drop strip is for an empty project; once there are tracks it goes
     // (round 190uq, Discord 12-03: its round + stays under the last track)
+    // (round 190yi, notes B38: #455 (round 190wm) took "+ Add track" out of the title bar; the note no longer names it)
     { "simple.dropStrip", TR_NOOP ("Simple workflow"), TR_NOOP ("Show the drop strip under the tracks when the project has tracks"),
-      TR_NOOP ("The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and the round + under the tracks and + Add track in the title bar add a track. Also in the Playlist menu of the Simple layout."),
+      TR_NOOP ("The Simple layout shows the \"Drop a loop, audio or MIDI file here\" strip under the tracks only while the project is empty; on, it stays under the tracks. Files can be dropped under the tracks either way, and the round + under the tracks adds a track. Also in the Playlist menu of the Simple layout."),
       "ui-options.txt:simpleDropStrip" },
     // round 190wm (issue #467, audio2000): off = BandLab's pill with the chain preset's name (round 190ld DS-13)
     { "simple.fxCount", TR_NOOP ("Simple workflow"), TR_NOOP ("FX button shows the effect count, not the preset name"),

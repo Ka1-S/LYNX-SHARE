@@ -731,6 +731,7 @@ private:
     void newProject (bool askAlways = false); // File › New: the New project window unless turned off
     void startNewProject (Song song, const juce::File& file);
     static Song withClipLaunchStrips (Song song); // round 190oo (CS O-2)
+    static bool isLynxNewProject (const Song& song); // round 190ye: File > New's own song, untouched (Clip-launch: Live's default set)
     void saveAsTemplate();
     void saveCopyForOlder(); // round 190hq (B20): File › "Save a copy for an older LYNX..."
     void chooseFileToOpen();

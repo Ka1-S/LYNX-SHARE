@@ -85,6 +85,21 @@ inline Why decide (bool askedOnCommandLine, std::string_view uncleanSessionText,
     return Why::none;
 }
 
+// Round 190yi (notes C19, 190we S9 "safe starts are invisible"): how a session started, for its crash / freeze report
+// ("startMode" in the report's "app" part, kept in the session file as info.startMode): normal, asked (--safe-mode),
+// safe (the last start did not finish) or clean (the safe start did not finish either). A count of #433-like starts.
+inline const char* startModeName (Why why) noexcept
+{
+    switch (why)
+    {
+        case Why::asked: return "asked";
+        case Why::unfinishedStart: return "safe";
+        case Why::unfinishedSafe: return "clean";
+        case Why::none: break;
+    }
+    return "normal";
+}
+
 // This run is a safe start (set once, before the engine and the window are made; read by the PluginHost, the main
 // component and the start-up steps)
 inline bool& active() noexcept

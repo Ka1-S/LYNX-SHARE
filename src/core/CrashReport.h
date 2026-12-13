@@ -81,6 +81,7 @@ struct ReportInput
     // "macos", "appimage", "tarball"), the automatic check ("auto", "off"; "store": the Store updates it) and the version
     // the bar's "Skip this version" skipped ("" none). In "app" of the JSON; empty fields are left out.
     std::string flavour, updateCheck, updateSkipped;
+    std::string startMode;    // round 190yi (S9): how that session started (normal / asked / safe / clean; "" = unknown)
     std::string os, osVersion, cpu;
     int cpuCores = 0, memoryMb = 0;
     std::vector<Gpu> gpus;

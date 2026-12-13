@@ -1562,14 +1562,47 @@ bool dpiUnawareEditor (const juce::AudioPluginInstance& plugin, const PluginWind
    #endif
 }
 
-bool opensDetached (const juce::AudioPluginInstance& plugin, const PluginWindows::WrapperContext& context)
+// Round 190ye (190yd finding: an ARA editor's "Detached" opened no window of its own): an editor with no plugin entry in
+// the song (an ARA plugin's editor: the ARA host owns that instance, not a channel or a slot) keeps the Detached choice
+// here, for this run, keyed by the instance and its window title (a later instance at the same address with another
+// title is not taken for it). Plugins of the song keep theirs in the project, as before.
+std::map<const juce::AudioPluginInstance*, juce::String>& detachedWithoutEntry()
+{
+    static std::map<const juce::AudioPluginInstance*, juce::String> chosen;
+    return chosen;
+}
+
+bool hasSongEntry (const PluginWindows::WrapperContext& context)
+{
+    return context.engine != nullptr && context.find && context.find (const_cast<Song&> (context.engine->getSong())) != nullptr;
+}
+
+bool opensDetached (const juce::AudioPluginInstance& plugin, const PluginWindows::WrapperContext& context, const juce::String& title = {})
 {
     if (! canDock (plugin) || dpiUnawareEditor (plugin, context))
         return true;
     if (context.engine != nullptr && context.find)
         if (const auto* ref = context.find (const_cast<Song&> (context.engine->getSong())))
             return ref->detached;
-    return false;
+    const auto& chosen = detachedWithoutEntry();
+    const auto it = chosen.find (&plugin);
+    return it != chosen.end() && (title.isEmpty() || it->second == title);
+}
+
+// --selftest (round 190ye): an editor with no entry in the song keeps Detached for this run, for its own window title
+juce::String detachedWithoutEntryCheckImpl (juce::AudioPluginInstance& plugin)
+{
+    const PluginWindows::WrapperContext none;
+    if (! canDock (plugin))
+        return "OK"; // (no docked editors here: every editor opens detached)
+    if (opensDetached (plugin, none, "A"))
+        return "docked by default: no";
+    detachedWithoutEntry()[&plugin] = "A";
+    const auto chosen = opensDetached (plugin, none, "A"), other = opensDetached (plugin, none, "B");
+    detachedWithoutEntry().erase (&plugin);
+    const auto back = opensDetached (plugin, none, "A");
+    return chosen && ! other && ! back ? juce::String ("OK")
+                                       : "chosen " + juce::String ((int) chosen) + ", other title " + juce::String ((int) other) + ", after Attached " + juce::String ((int) back);
 }
 
 void setDetachedAndReopen (juce::AudioPluginInstance& plugin, bool detached, bool store = true);
@@ -1745,7 +1778,7 @@ public:
     void addDetachedItem (juce::PopupMenu& menu)
     {
         auto* p = &plugin;
-        const auto detached = opensDetached (plugin, context);
+        const auto detached = opensDetached (plugin, context, title);
         menu.addItem (tr ("Detached"), true, detached, [p, detached] {
             juce::MessageManager::callAsync ([p, detached] { setDetachedAndReopen (*p, ! detached); });
         });
@@ -1847,7 +1880,7 @@ public:
         };
         if (canDock (plugin))
         {
-            const auto detached = opensDetached (plugin, context);
+            const auto detached = opensDetached (plugin, context, title);
             spec.detached = detached;
             spec.toggleDetached = [p, detached] { juce::MessageManager::callAsync ([p, detached] { setDetachedAndReopen (*p, ! detached); }); };
         }
@@ -2747,7 +2780,7 @@ std::unique_ptr<EditorHost> makeHost (std::shared_ptr<void> owner, juce::AudioPl
     // issue #191: opened from a floating panel window in the Clip-launch or Simple layout, a docked frame would be behind
     // that window (it lives in the main window): the editor opens as a window of its own this time (not saved)
     const auto fromFloating = layoutstyle::current() != layoutstyle::Style::pattern && openedFromFloatingPanel();
-    if (! opensDetached (plugin, context) && ! fromFloating)
+    if (! opensDetached (plugin, context, title) && ! fromFloating)
         return std::make_unique<DockedPluginFrame> (std::move (owner), plugin, title, std::move (context), *dockWorkspace());
     return std::make_unique<PluginWindow> (std::move (owner), plugin, title, std::move (context));
 }
@@ -2763,12 +2796,20 @@ void setDetachedAndReopen (juce::AudioPluginInstance& plugin, bool detached, boo
     auto keep = it->second->keepAlive();
     const auto title = it->second->hostTitle();
     const auto context = it->second->getContext();
+    const auto songEntry = hasSongEntry (context);
     destroyHost (&plugin); // (round 190rp: inside the plugin guard)
-    if (store && context.engine != nullptr && context.find)
+    if (store && songEntry)
         context.engine->editSong ([find = context.find, detached] (Song& song) {
             if (auto* ref = find (song))
                 ref->detached = detached;
         });
+    else if (! songEntry) // (round 190ye: an ARA editor; kept for this run)
+    {
+        if (detached)
+            detachedWithoutEntry()[&plugin] = title;
+        else
+            detachedWithoutEntry().erase (&plugin);
+    }
     PluginWindows::open (std::move (keep), plugin, title, context);
 }
 
@@ -2956,6 +2997,8 @@ private:
 
 namespace PluginWindows
 {
+juce::String detachedWithoutEntryCheck (juce::AudioPluginInstance& plugin) { return detachedWithoutEntryCheckImpl (plugin); }
+
 std::optional<juce::PopupMenu> wrapperMenuForSnapshot (juce::AudioPluginInstance& plugin)
 {
     if (const auto it = windows().find (&plugin); it != windows().end())

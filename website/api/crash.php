@@ -80,6 +80,10 @@ foreach (['build', 'commit'] as $k) {
         lynx_fail(400, 'bad ' . $k);
     }
 }
+// round 190yi (S9): how the reported session started; reports from older LYNX versions have no startMode
+if (isset($app['startMode']) && !in_array($app['startMode'], ['normal', 'asked', 'safe', 'clean'], true)) {
+    lynx_fail(400, 'bad startMode');
+}
 foreach (['system', 'audio', 'settings', 'crash', 'hang', 'user'] as $k) {
     if (isset($report[$k]) && !is_array($report[$k])) {
         lynx_fail(400, 'bad ' . $k);
@@ -142,6 +146,7 @@ if (!file_exists($file)) { // the same report sent again (a lost answer) is stor
         'kind' => $report['kind'],
         'test' => (bool) ($report['test'] ?? false),
         'version' => $app['version'],
+        'startMode' => $app['startMode'] ?? '',
         'bytes' => strlen($data),
     ];
     file_put_contents($dir . '/index.jsonl', json_encode($summary, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);

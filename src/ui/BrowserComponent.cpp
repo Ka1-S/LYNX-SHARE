@@ -108,6 +108,12 @@
 
 namespace lynx
 {
+// Round 190ye: no FL Studio sounds on this PC (the roots' last rebuild found no FL "Packs" folder)
+static bool& noFlSounds()
+{
+    static bool none = false;
+    return none;
+}
 juce::ChangeBroadcaster& loopLengthsRead(); // (round 190mf, ui/LoopBrowserParts.inc: the Simple loop rows' lengths read)
 namespace
 {
@@ -5732,6 +5738,7 @@ void BrowserComponent::rebuildRoots()
     };
 
     const auto data = fl.getChildFile ("Data");
+    noFlSounds() = ! data.getChildFile ("Patches").getChildFile ("Packs").isDirectory(); // (round 190ye: see makeFactoryRoot's use)
     add (tr ("FL samples (Packs)"), data.getChildFile ("Patches").getChildFile ("Packs"), RootKind::flSamples);
     add (tr ("FL demo projects"), data.getChildFile ("Demo projects"), RootKind::flDemos);
     const auto userData = flInstall.userData;
@@ -5977,8 +5984,11 @@ void BrowserComponent::rebuildTree()
     // round 190vj (LYNX extra "browser.recentDownloads", on): Recent downloads, while a Downloads folder exists
     if ((liveLayout ? cat == Category::all : (allLike || tab == soundsTab)) && showsRecentDownloads())
         top.push_back (FileTree::makeDownloads (downloadsOpen));
-    // round 190ke (owner decision D2): LYNX's own content with its tags, in the Simple layout
-    if (! liveLayout && layoutstyle::current() == layoutstyle::Style::simple && (allLike || tab == presetsTab || tab == soundsTab))
+    // round 190ke (owner decision D2): LYNX's own content with its tags, in the Simple layout. Round 190ye (ledger C-browser
+    // 563b37, UX-browser-B01): in the Pattern layout too when no FL Studio sounds are on this PC (no FL samples (Packs)
+    // root): a user without FL had no sound to click in the Browser at all
+    if (! liveLayout && (layoutstyle::current() == layoutstyle::Style::simple || (layoutstyle::current() == layoutstyle::Style::pattern && noFlSounds()))
+        && (allLike || tab == presetsTab || tab == soundsTab))
         top.push_back (FileTree::makeFactoryRoot (*this, openFactoryFolders));
 
     if (liveLayout && cat == Category::templates) // round 190iz: Live's Templates: the user's project templates
@@ -7171,11 +7181,23 @@ void BrowserComponent::runSearch (bool quiet)
 
 // Round 190td (QUEUE 0.1.33 item 78): the empty result's text. Live 12.4 shows "No Results" in its Browser (capture L2 of
 // round 190tb): the Clip-launch layout says it so; the other layouts keep LYNX's sentence (FL shows an empty list).
-juce::String BrowserComponent::nothingFoundText (const juce::String& query)
+juce::String BrowserComponent::nothingFoundText (const juce::String& query, const juce::String& onlyIn)
 {
     if (layoutstyle::current() == layoutstyle::Style::clipLaunch)
         return tr ("No Results");
+    // round 190ye (ledger C-browser d23390, UX-browser-C01): a search kept to the selected folder says so and names the
+    // next step
+    if (onlyIn.isNotEmpty())
+        return tr ("Nothing found for \"{0}\" in {1}. Select no folder to search every folder.", { query, onlyIn });
     return tr ("Nothing found for \"{0}\".", { query });
+}
+
+// The folder a search was kept to (one folder that is not one of the roots), else ""
+juce::String BrowserComponent::narrowedTo (const juce::Array<juce::File>& scope) const
+{
+    if (scope.size() != 1 || roots.contains (scope[0]) || allRoots.contains (scope[0]))
+        return {};
+    return scope[0].getFileName();
 }
 
 juce::Array<juce::File> BrowserComponent::collectionMatches (const juce::String& query) const
@@ -7208,7 +7230,7 @@ void BrowserComponent::searchAnswered (const search::SearchResult& r, const juce
     const auto scroll = resultsView->getViewPosition();
     results->setFiles (found, scope,
                        found.isEmpty() ? (r.partial ? tr ("Indexing the folders... nothing found for \"{0}\" yet.", { query })
-                                                    : nothingFoundText (query))
+                                                    : nothingFoundText (query, narrowedTo (scope)))
                                        : juce::String());
     if (selected != juce::File())
         if (const auto row = found.indexOf (selected); row >= 0)

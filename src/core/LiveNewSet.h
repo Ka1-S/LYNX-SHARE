@@ -14,8 +14,11 @@
 #include <string>
 
 #include "core/AlsDevices.h"
+#include "core/AlsImport.h"
+#include "core/PlaylistOps.h"
 #include "core/SessionMixer.h"
 #include "core/Song.h"
+#include "core/TrackClips.h"
 #include "core/XmlLite.h"
 
 namespace lynx::livenewset
@@ -86,5 +89,63 @@ inline int addReturns (Song& song)
             }
     }
     return added;
+}
+// Round 190ye (owner decision, 12-13: "a new song in the Clip-launch layout starts with 2 MIDI + 2 Audio tracks, like
+// Live's default set"): Live 12's new set [its Builtin/Templates/DefaultLiveSet.als on this PC; 190xw raw/l05 on screen]
+// has the MIDI tracks "1 MIDI" / "2 MIDI" (colours 19, 18) and the audio tracks "3 Audio" / "4 Audio" (colours 20, 21),
+// no instrument, no clip, the returns above and the Main. `song` is LYNX's new project (its tempo, its Master and the
+// other new-project choices are kept); its channels, patterns and inserts are replaced by those four tracks, made the way
+// the .als import makes the same tracks (core/AlsImport.cpp: a MIDI track = an instrument track on its own insert whose
+// clips are its own, an audio track = a track linked to its insert), so the set reads as Live's opened in LYNX does.
+struct DefaultTrack
+{
+    const char* name;
+    int liveColour; // Live's palette index (alsLiveColour)
+    bool midi;
+};
+inline constexpr DefaultTrack defaultTracks[] = { { "1 MIDI", 19, true }, { "2 MIDI", 18, true }, { "3 Audio", 20, false }, { "4 Audio", 21, false } };
+
+inline void makeDefaultSet (Song& song)
+{
+    const auto master = song.mixer.empty() ? Song::defaultMixer (0).front() : song.mixer.front();
+    song.channels.clear();
+    song.patterns.clear();
+    song.playlist.clear();
+    song.channelGroups.clear();
+    song.mixer = Song::defaultMixer ((int) std::size (defaultTracks));
+    song.mixer[0] = master;
+    if (song.playlistTracks.size() < std::size (defaultTracks))
+        song.playlistTracks.resize (std::size (defaultTracks));
+    for (std::size_t i = 0; i < song.playlistTracks.size(); ++i)
+        song.playlistTracks[i] = PlaylistTrack {};
+    autolink::setOn (song, true);
+    for (int t = 0; t < (int) std::size (defaultTracks); ++t)
+    {
+        const auto& d = defaultTracks[(std::size_t) t];
+        auto& insert = song.mixer[(std::size_t) t + 1];
+        insert.name = d.name;
+        insert.colour = alsLiveColour (d.liveColour);
+        auto& row = song.playlistTracks[(std::size_t) t];
+        row.name = d.name;
+        row.colour = insert.colour;
+        if (d.midi)
+        {
+            ChannelDef c;
+            c.name = d.name;
+            c.colour = insert.colour;
+            c.volume = 1.0f; // (Live's track at unity, as the import gives it)
+            c.mixerTrack = t + 1;
+            song.channels.push_back (std::move (c));
+            trackmodes::makeInstrumentTrack (song, t, (int) song.channels.size() - 1);
+            trackclips::setOwnClips (song, t, true);
+        }
+        else
+            trackmodes::linkToMixerTrack (song, t, t + 1);
+    }
+    Pattern first;
+    first.name = "Pattern 1";
+    song.patterns.push_back (std::move (first));
+    song.currentPattern = 0;
+    addReturns (song);
 }
 } // namespace lynx::livenewset

@@ -167,6 +167,17 @@
                 window.setUsingNativeTitleBar (true);
                 window.setContentNonOwned (&ui, true);
                 window.setVisible (true);
+                // (round 190yi, notes B21: under a window manager the WM maps the window and gives it the keys a moment later;
+                // on xd's openbox-at-200 % CI leg the palette opened first and the keys went back to the window when its focus
+                // arrived, so this waits on the clock, up to 3 s, until the window has the keys; a bare X server: at once)
+                window.toFront (true);
+                for (const auto until = juce::Time::getMillisecondCounter() + 3000u; juce::Time::getMillisecondCounter() < until;)
+                {
+                    settle();
+                    if (auto* p = window.getPeer(); p != nullptr && p->isFocused())
+                        break;
+                    juce::Thread::sleep (10);
+                }
                 ui.grabKeyboardFocus(); // (as the app's main window gives it at start)
                 for (int k = 0; k < 10; ++k)
                     settle();

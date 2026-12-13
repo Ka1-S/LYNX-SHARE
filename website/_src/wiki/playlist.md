@@ -54,6 +54,17 @@ The letters work while the typing keyboard piano (`Ctrl+T`) is off.
 - `Make unique as sample` in an audio clip's menu gives the clip a new file that holds what it played, with its pitch, stretch and reverse already in the audio.
 - An audio clip with warp markers shows them as small flags on its top edge. Drag a flag sideways to move the marker.
 
+### When Auto-warp picks the wrong tempo
+
+Auto-warp reads the tempo from the file name first (`loop_140bpm.wav`), else from the audio. From the audio alone it can land on a related tempo instead of the right one: half or double (70 instead of 140 BPM), or two thirds or three halves (a shuffle read as straight). The clip then plays twice as fast, half as fast or out of step. To fix it, open the clip in the Audio editor (`Edit sample` in the clip's menu), turn on `Warp markers › Show warp markers` in its menu, and right-click the warp lane above the wave at the first downbeat. The same commands are in `Warp markers`:
+
+- `Warp from here (start at … BPM)` warps again, starting from the project's tempo. Set the project's tempo to the loop's real tempo first when you know it.
+- `Warp … BPM from here` sets the markers straight at the project's tempo, with no analysis. Use it for a loop played to a click.
+- `Warp as …-bar loop` fits the whole file to that many bars. Use it for a loop that is exactly 1, 2, 4 or 8 bars long.
+- `Set 1.1.1 here` moves the bar's start to the marker when the tempo is right but the clip starts half a beat off.
+
+`Remove all warp markers` and `Ctrl+Z` take the clip back to how it was.
+
 ## Edit and Select menus
 
 The Playlist's menu has an `Edit` and a `Select` submenu. `Edit` holds the clip commands: cut, copy and paste, `Shift left`, `Shift right`, `Shift up`, `Shift down`, `Make unique`, `Make unique as sample`, `Insert space`, `Delete space`, the merge commands and the fade options. `Select` has `Select by selected source` (`Shift+C`), `Invert selection` (`Shift+I`), `Deselect` (`Ctrl+D`), the muted and the overlapping clips, and `Magic lasso`. With `Magic lasso` on, move the mouse in a loop around clips, without pressing a button, to select them.

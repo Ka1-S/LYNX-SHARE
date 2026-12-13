@@ -1632,7 +1632,9 @@ public:
         {
             g.setColour (colour::textDisabled);
             g.setFont (font (type::body));
-            g.drawText (tr ("Double-click to add a band"), plot, juce::Justification::centred);
+            // round 190ye (ledger C-nativeEditorKit 988144): above the 0 dB line, not over the output curve drawn on it
+            g.drawText (tr ("Double-click to add a band"), plot.withBottom (yForDb (0.0) - 6.0f).withTrimmedTop (plot.getHeight() * 0.25f),
+                        juce::Justification::centredBottom);
         }
     }
 

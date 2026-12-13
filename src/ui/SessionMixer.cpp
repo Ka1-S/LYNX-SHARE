@@ -1,5 +1,6 @@
 #include "ui/TextCache.h"
 #include "ui/SessionMixer.h"
+#include "core/PlaylistOps.h"
 #include "ui/PaintAB.h"
 #include "ui/ReusedPaths.h" // round 190vf
 
@@ -1695,7 +1696,13 @@ void SessionMixerComponent::mouseDown (const juce::MouseEvent& e)
     const auto hit = hitAt (e.getPosition());
     dragging = {};
     if (hit.part == Part::none)
+    {
+        // round 190ye (ledger C-sessionMixer bb677d): a click on an empty track's "No mixer track" gives it one (FL's Track
+        // mode › Audio track: a mixer track nothing uses, named after the track), so the strip is no dead end
+        if (emptyStrip (hit.column) && e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu())
+            engine.editSong ([track = trackOf (hit.column)] (Song& s) { trackmodes::makeAudioTrack (s, track); });
         return;
+    }
     const auto& song = engine.getSong();
     const auto insert = insertFor (hit.column);
     const auto popup = e.mods.isPopupMenu();
@@ -1922,8 +1929,21 @@ void SessionMixerComponent::mouseExit (const juce::MouseEvent&)
 
 juce::String SessionMixerComponent::getTooltip() { return tipFor (hover); }
 
+bool SessionMixerComponent::emptyStrip (int column) const
+{
+    if (column < 0 || column == mainColumn || isReturn (column) || column >= columns)
+        return false;
+    const auto& song = engine.getSong();
+    const auto track = trackOf (column);
+    const auto strip = sessionmixer::stripOf (song, track);
+    return strip.insert < 0 && strip.insertCount == 0 && track >= 0
+           && (track >= (int) song.playlistTracks.size() || song.playlistTracks[(std::size_t) track].mode == PlaylistTrackMode::unassigned);
+}
+
 juce::String SessionMixerComponent::tipFor (const Hit& hit) const
 {
+    if (hit.part == Part::none && emptyStrip (hit.column)) // (round 190ye)
+        return tr ("No mixer track: click to give this track one (Track mode > Audio track)");
     switch (hit.part)
     {
         case Part::inType: return tr ("Audio From: the track's audio input (an insert takes one device input)");
