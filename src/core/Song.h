@@ -1098,8 +1098,8 @@ struct ChannelDef
     // output weights glided from the default low pass, "FG Angry Walk" +6 dB).
     // SimSynth 14 (round 190yg): while the song plays it renders FL's calls of one tick of the project's PPQ, as Sawer 13
     // does (core/FlCalls.h; before: the host's blocks in 512-sample pieces), so its per-call state follows FL's.
-    // Sytrus, Drumaxx and PoiZone 14 (round 190yg): FL's calls too (each call one Gen_Render: Drumaxx's slide step,
-    // PoiZone's song position at the call's first sample).
+    // Drumaxx and PoiZone 14 (round 190yg): FL's calls too (each call one Gen_Render: Drumaxx's slide step, PoiZone's
+    // song position at the call's first sample). Sytrus keeps the host's blocks (core/FlCalls.h).
     // A generator node of a Patcher, 14 (round 190yg): it hears whether the song plays, the project's PPQ and the moving
     // tempo as a channel does (before: none of them), so a Sawer / SimSynth node renders FL's calls too.
     int engineRev = 14;

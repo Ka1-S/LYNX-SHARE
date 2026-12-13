@@ -148,10 +148,11 @@ TEST (engine190yg_patcher_passes_the_song_to_its_generators_from_revision_14)
     CHECK (a != o13);
 }
 
-// Sytrus, Drumaxx and PoiZone from revision 14 (round 190yg): FL's calls of one PPQ tick while the song plays, as Sawer
-// (190y8) and SimSynth. Their FL banks (audit refs): Sytrus 6.72 -> 7.13 (9 presets better, none worse), Drumaxx
-// 7.20 -> 9.20, PoiZone 6.10 -> 6.50. Revision 14 gives the same samples at any host block size while the song plays;
-// revision 13 is the same playing or not, and stopped 14 plays as 13.
+// Drumaxx and PoiZone from revision 14 (round 190yg): FL's calls of one PPQ tick while the song plays, as Sawer (190y8)
+// and SimSynth. Their FL banks (audit refs): Drumaxx 7.20 -> 9.20, PoiZone 6.10 -> 6.50. Revision 14 gives the same
+// samples at any host block size while the song plays; revision 13 is the same playing or not, and stopped 14 plays as
+// 13. Sytrus keeps the host's blocks at 14 (its bank got better with FL's calls, but a demo's mono bass got worse
+// against FL: the round's HANDOFF), so its revision 14 renders as 13.
 TEST (engine190yg_sytrus_drumaxx_poizone_render_fl_calls_from_revision_14)
 {
     using namespace lynx;
@@ -179,6 +180,12 @@ TEST (engine190yg_sytrus_drumaxx_poizone_render_fl_calls_from_revision_14)
         };
         const auto a = run (14, { 256 }, true), b = run (14, { 64 }, true), m = run (14, { 100, 37, 511, 1 }, true);
         CHECK (! a.empty() && noflnatives190rh::rms (a) > 1e-5);
+        if (kind == InstrumentKind::sytrus)
+        {
+            CHECK (a == run (13, { 256 }, true)); // (the host's blocks: revision 14 = 13)
+            std::printf ("  Sytrus: rms %.4f (host blocks)\n", noflnatives190rh::rms (a));
+            continue;
+        }
         CHECK (a == b && a == m);
         const auto o13 = run (13, { 256 }, true), o13s = run (13, { 256 }, false);
         CHECK (o13 == o13s);
@@ -198,7 +205,7 @@ TEST (engine190yg_sytrus_drumaxx_poizone_render_fl_calls_from_revision_14)
                 CHECK (live == o13);
             }
         }
-        std::printf ("  %s: rms %.4f\n", kind == InstrumentKind::sytrus ? "Sytrus" : kind == InstrumentKind::drumaxx ? "Drumaxx" : "PoiZone",
+        std::printf ("  %s: rms %.4f\n", kind == InstrumentKind::drumaxx ? "Drumaxx" : "PoiZone",
                      noflnatives190rh::rms (a));
     }
 }

@@ -6,8 +6,9 @@
 // A generator whose state moves per call (control chunks, ramps, LFO steps that start again at each call) only plays
 // FL's samples when it is called the same way, whatever LYNX's host blocks are. Round 190yg moved the clock out of
 // Sawer.cpp so SimSynth (revision 14; FL's Gen_Render runs 48 times between notes a half beat apart, the y3 Frida log)
-// renders the same calls, and Sytrus, Drumaxx and PoiZone (revision 14: their FL banks got better, none worse; Ogun's
-// did not change, so it keeps the host's blocks).
+// renders the same calls, and Drumaxx and PoiZone (revision 14: their FL banks got better, none worse). Ogun's bank did
+// not change, so it keeps the host's blocks; Sytrus' bank got better but a demo's mono bass got worse against FL (a
+// re-triggered note starting one call later than FL's), so Sytrus keeps the host's blocks too.
 //
 // While an export renders (renderInProgress(): the app's Export, renderwav; FL's /R was measured) the owner renders whole
 // calls ahead and the host's blocks read them out; a call that fits inside the block renders straight into it. Playing
