@@ -56,6 +56,7 @@
 #include "core/LovePhilter.h"
 #include "core/HardwareInsert.h"
 #include "core/Diptych.h"
+#include "core/Surround.h" // round 190ya
 #include "engine/Text.h"
 #include "ui/DynamicsDisplays.h"
 #include "ui/HintBar.h"
@@ -3538,6 +3539,54 @@ public: // (the class stays public from here, as before)
                 g.drawText (juce::String (k), juce::Rectangle<float> (right ? area.getX() + 8.0f * s : area.getX(), y - 5.0f * s, area.getWidth() - 8.0f * s, 10.0f * s),
                             right ? juce::Justification::centredLeft : juce::Justification::centredRight, false);
             }
+            return;
+        }
+        else if (id == "surroundradar") // round 190ya (issue #289): the Surround Panner's ring, its speakers and the source
+        {
+            namespace sp = surround::panner;
+            const auto channels = sp::layoutChannels (fx.params[(std::size_t) sp::layout]);
+            const auto azimuth = sp::azimuthDegrees (fx.params[(std::size_t) sp::azimuth]);
+            const auto spread = juce::jlimit (0.0f, 1.0f, fx.params[(std::size_t) sp::spread]);
+            std::array<float, surround::maxChannels> gains {};
+            surround::vbapGains (channels, azimuth, spread, gains);
+            const auto area = r.reduced (6.0f * s);
+            const auto side = juce::jmin (area.getWidth(), area.getHeight());
+            const auto circle = juce::Rectangle<float> (side, side).withCentre (area.getCentre()).reduced (14.0f * s);
+            const auto c = circle.getCentre();
+            const auto radius = circle.getWidth() * 0.5f;
+            const auto at = [&] (float degrees, float k) {
+                const auto a = juce::degreesToRadians (degrees);
+                return juce::Point<float> (c.x + radius * k * std::sin (a), c.y - radius * k * std::cos (a));
+            };
+            g.setColour (colour::bg0);
+            g.fillEllipse (circle);
+            g.setColour (colour::gridBar);
+            g.drawEllipse (circle, 1.0f);
+            g.drawEllipse (circle.reduced (radius * 0.5f), 1.0f);
+            g.drawLine (c.x, circle.getY(), c.x, circle.getBottom(), 1.0f);
+            g.drawLine (circle.getX(), c.y, circle.getRight(), c.y, 1.0f);
+            // the speakers: lit by the gain they get now
+            const auto ring = surround::ringOf (channels);
+            g.setFont (font (juce::jmax (7.5f, 9.0f * s), true));
+            for (int i = 0; i < ring.count; ++i)
+            {
+                const auto k = ring.channel[(std::size_t) i];
+                const auto p = at (ring.azimuth[(std::size_t) i], 1.0f);
+                const auto lit = juce::jlimit (0.0f, 1.0f, gains[(std::size_t) k]);
+                g.setColour (colour::bg4.interpolatedWith (accent, lit));
+                g.fillEllipse (juce::Rectangle<float> (11.0f * s, 11.0f * s).withCentre (p));
+                g.setColour (lit > 0.05f ? colour::textPrimary : colour::textSecondary);
+                const auto label = at (ring.azimuth[(std::size_t) i], 1.0f + 15.0f * s / radius);
+                g.drawText (surround::channelLabel (channels, k), juce::Rectangle<float> (30.0f * s, 12.0f * s).withCentre (label), juce::Justification::centred, false);
+            }
+            // the source: nearer the centre as it spreads
+            const auto src = at (azimuth, 1.0f - 0.7f * spread);
+            g.setColour (colour::textSecondary.withAlpha (0.5f));
+            g.drawLine (c.x, c.y, src.x, src.y, 1.0f);
+            g.setColour (fx.enabled ? accent : colour::textDisabled);
+            g.fillEllipse (juce::Rectangle<float> (13.0f * s, 13.0f * s).withCentre (src));
+            g.setColour (colour::textPrimary);
+            g.drawEllipse (juce::Rectangle<float> (13.0f * s, 13.0f * s).withCentre (src), 1.0f);
             return;
         }
         else if (id == "panpos") // round 135: where the panner has the sound now (the rhythmic panners' L … C … R strip)

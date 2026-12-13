@@ -56,7 +56,7 @@ TEST (diptych190vk_registration_texts_and_presets)
     namespace d = diptych;
     const auto& info = effectInfo (EffectKind::diptych);
     CHECK (std::string (info.name) == "Diptych" && (int) info.params.size() == d::count);
-    CHECK (lastEffectKind == EffectKind::diptych);
+    CHECK ((int) lastEffectKind >= (int) EffectKind::diptych); // (round 190ya: the Surround Panner after it)
     CHECK (plugui::paramIndex (EffectKind::diptych, "Cross-mix") == d::cross);
     const auto p = diptych190vk::fresh();
     CHECK (d::modeOf (p[d::mode]) == 1 && std::abs (d::inputDb (p[d::input])) < 1e-5 && p[d::cross] == 1.0f && ! d::monoInput (p[d::inputMode]));

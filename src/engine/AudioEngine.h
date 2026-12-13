@@ -772,6 +772,20 @@ public:
     void setTrackOutput (int track, int channel, OutputMode mode);
     // Opens the device output channels the song's targets need (that the device has). UI thread.
     void openTargetedOutputs();
+    // --- issue #289 (round 190ya, core/Surround.h): the N-channel Master ---
+    // The Master's channels (2, 6, 8 or 12; undoable): opens the device outputs they need.
+    void setMasterChannels (int channels);
+    // "Fold down to stereo for monitoring" (undoable, saved with the project).
+    void setMasterFoldDown (bool on);
+    // Insert `track`'s route to the Master: −1 = the Master's pair as always, else Master channel `channel` (0-based) with
+    // `mode` (mono sum / left / right, or stereo = channels k, k + 1). Undoable.
+    void setTrackMasterChannel (int track, int channel, OutputMode mode);
+    // The 5.1 / 7.1 helper: the inserts `inserts` (in order) go to Master channels 1, 2, … alone (mono sum), named and
+    // coloured after the layout's speakers, the Master takes the layout if it has fewer channels. One undo step.
+    // Returns how many inserts were set.
+    int setupSurroundBed (const std::vector<int>& inserts, int channels);
+    // Whether the Master's channels 3… play folded into its pair right now (the switch, or a device without the outputs).
+    bool masterFoldsNow() const noexcept { return hwOutput.masterFold.load (std::memory_order_relaxed); }
     // Round 190nc (DL-110, Live's Solo/Cue, core/SessionMixer.h): the Main strip's Cue Out (outputDefault = as Main Out;
     // opens its channels), Solo/Cue Mode switch and Cue Volume (0..1, Live's volume taper; `undoable` false while dragged).
     // Undoable edits of the clip grid's SessionCue (made with the grid). UI thread.
@@ -2022,6 +2036,11 @@ private:
     std::array<int, HardwareOutput::maxChannels> outputSlot {}; // device output channel -> callback output index (-1: closed)
     std::atomic<int> masterOutChannel { outputDefault };  // the Master's target (UI -> audio)
     std::atomic<int> masterOutMode { 0 };
+    // (round 190ya) the Master's layout / fold switch as published, for the device thread's fold check
+    std::atomic<int> masterLayoutNow { 2 };
+    std::atomic<bool> masterFoldWanted { false };
+    std::atomic<bool> hardwareRenderRunning { false };
+    void refreshMasterFold (juce::AudioIODevice* device) noexcept;
     std::vector<float> masterScratch = std::vector<float> (2 * HardwareOutput::capacity, 0.0f);
     void routeOutputs (float* const* outputs, int numOutputs, int n) noexcept; // audio thread
     std::array<float, maxMixerTracks * 2> lastInputPeaks {};

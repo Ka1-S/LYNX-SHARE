@@ -1374,10 +1374,11 @@ enum class EffectKind : std::uint8_t
     platter,         // LYNX's record-wear effect (round 190kk, core/Platter.h): tracing / pinch distortion on a band, crackle; Live's Vinyl Distortion imports onto it
     timeprism,       // LYNX's spectral freezer and delay (round 190ko, core/Timeprism.h); Live's Spectral Time imports onto it
     harmonia,        // LYNX's spectral resonator (round 190ko, core/Harmonia.h): a bank of partials the input's spectrum excites; Live's Spectral Resonator imports onto it
-    diptych          // LYNX's stereo dimension chorus (round 190vk, issue #398, core/Diptych.h): two companded BBD lines swept in opposite phase, 7 controls
+    diptych,         // LYNX's stereo dimension chorus (round 190vk, issue #398, core/Diptych.h): two companded BBD lines swept in opposite phase, 7 controls
+    surroundPanner   // LYNX's 2D VBAP panner (round 190ya, issue #289, core/SurroundPanner.h): sends its input to the Master's channels or to bed inserts
 };
 // the last EffectKind (loops over every kind; update when one is appended)
-constexpr EffectKind lastEffectKind = EffectKind::diptych;
+constexpr EffectKind lastEffectKind = EffectKind::surroundPanner;
 
 // round 165x: 160 → 192 (Ember had reached 160; a slot's parameters are 768 bytes, project files store only an engine's
 // own count, so older projects load unchanged). Round 150: 128 → 160 (Prism Multiband 155, Ember 133).
@@ -1791,6 +1792,12 @@ struct MixerTrack
     // Master (and its sends) as in FL — the hardware output is a parallel path
     int outputChannel = outputDefault;
     OutputMode outputMode = OutputMode::stereo;
+    // Issue #289 (round 190ya, a LYNX extra): where the insert's route to the Master lands. −1 = the Master's own pair
+    // as always; k ≥ 0 = Master channel k + 1 alone (masterMode: the mono sum (L+R)/2, the left or the right side) or,
+    // in stereo mode, channels k + 1 and k + 2. A channel the Master's layout lacks (Song::masterChannels) plays as −1.
+    // The route keeps its level knob, the insert's fader, pan and sends. Saved ("masterChannel", "masterMode").
+    int masterChannel = -1;
+    OutputMode masterMode = OutputMode::monoSum;
     // FL's mixer track menu "CPU › Allow threaded processing" (REA round 134): off = this insert always runs on the
     // audio thread itself (as do inserts holding a plugin whose own option is off)
     bool threaded = true;
@@ -3411,6 +3418,15 @@ struct Song
     // mixer's centre 0 dB, +3 dB on the side panned to), triangular = linear (the louder side stays at the level, the
     // other falls to 0). It sets the mixer inserts' pan (FLEngine FUN_0127b050) and the FL Sampler voices' pan.
     bool panTriangular = false;
+    // Issue #289 (round 190ya, a LYNX extra; FL Studio's Master is stereo): the Master's channel count, 2 (stereo, every
+    // project before), 6 (5.1), 8 (7.1) or 12 (7.1.4); core/Surround.h names the channels. Channels 1-2 are the Master's
+    // own pair (its effects, EQ, pan); the others take the inserts routed to them (MixerTrack::masterChannel), pass its
+    // fader and mute, and leave on the device outputs after the Master's pair (or fold to stereo, below). Saved only
+    // when not 2 ("masterChannels"); an .flp / .als export writes the stereo mix.
+    int masterChannels = 2;
+    // Issue #289 (round 190ya): "Fold down to stereo for monitoring" — the Master's channels play folded into its pair
+    // (ITU-R BS.775, core/Surround.h) even on a device that has the outputs. A stereo export always folds. Saved when on.
+    bool masterFoldDown = false;
     // FL's levels for hosted plugins (round 190ad, REA_rodada190ad.md): Fruity Wrapper scales a plugin's output by the
     // host's pan kernel of (channel pan, 2 × the channel volume curve), i.e. √2 (+3.01 dB) at the centre where LYNX's
     // own channel law is 1, and sends a note's velocity as round(128 v) where LYNX sends round(127 v). On: this

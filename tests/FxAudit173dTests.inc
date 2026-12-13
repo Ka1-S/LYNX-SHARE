@@ -57,6 +57,8 @@ const std::vector<Allowed>& allowed()
         { "Fruity Delay 3", "Keep pitch", "inert", "not-in-programme: acts only while the delay time is being changed (automation); a fixed time renders the same" },
         { "Fruity Delay 3", "Time smoothing", "inert", "not-in-programme: the glide time of a delay-time change; a fixed time renders the same" },
         { "Vintage Phaser", "Keep pitch", "inert", "not-in-programme: acts only while the delay time is being changed (automation)" },
+        { "Surround Panner", "Send to", "inert", "routing (round 190ya, #289): picks where the feeds go (the Master's channels or a bed's inserts); one instance alone folds to stereo either way" },
+        { "Surround Panner", "LFE", "inert", "routing (round 190ya, #289): the LFE feed goes to channel 4 alone; the stereo fold-down leaves the LFE out (ITU-R BS.775), and the audit has no 6-channel bus (tests/Surround190yaTests.inc checks the feed)" },
         { "Transporter", "Send to", "inert", "routing: picks the insert its loops' send goes to; the send buffer is pulled by that insert, not this one" },
         { "LYNX Tune", "Receive", "inert", "routing: takes the scale another LYNX Tune instance sends; one instance alone has nothing to receive" },
         { "Pitch correction", "MIDI port", "inert", "routing (round 190ee): the MIDI Out port whose notes reach MIDI mode / Harmonize (RackRenderer); the audit hands the notes to the effect itself" },

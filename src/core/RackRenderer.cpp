@@ -49,6 +49,7 @@
 #include "core/MidiOut.h"
 #include "core/Patcher.h"
 #include "core/LatencyTransport.h"
+#include "core/Surround.h"
 
 #include <optional>
 #include "core/LoadTrace.h"
@@ -1499,6 +1500,10 @@ void RackState::buildMixerGraph()
 
     const auto tracks = std::max<int> (1, (int) song.mixer.size());
     mixerInputs.assign ((std::size_t) tracks, {});
+    // issue #289 (round 190ya): the N-channel Master's layout and the routes into its channels (none in a stereo song)
+    masterChannels = surround::layoutOf (song.masterChannels);
+    bedInputs.clear();
+    masterBusFirst = song.mixer.empty() || song.mixer[0].outputChannel == outputDefault ? 0 : song.mixer[0].outputChannel;
     sendTaps.clear();
     slotTap.assign ((std::size_t) tracks, {});
     preTap.assign ((std::size_t) tracks, -1);
@@ -1549,7 +1554,13 @@ void RackState::buildMixerGraph()
         };
 
         if (track.toMaster)
-            mixerInputs[0].push_back ({ t, 0, track.masterLevel, -1, routeAuto (0) });
+        {
+            const MixerInput in { t, 0, track.masterLevel, -1, routeAuto (0) };
+            if (const auto bed = masterBedRoute (track, masterChannels); bed.first >= 0) // (issue #289, round 190ya)
+                bedInputs.push_back ({ in, bed.first, bed.second });
+            else
+                mixerInputs[0].push_back (in);
+        }
 
         for (std::size_t k = 0; k < track.sends.size(); ++k)
         {
@@ -1589,7 +1600,11 @@ void RackState::buildMixerGraph()
             if (key >= slotTap[(std::size_t) t].size())
                 slotTap[(std::size_t) t].resize (key + 1, -1);
             slotTap[(std::size_t) t][key] = (int) sendTaps.size();
-            mixerInputs[(std::size_t) target].push_back ({ t, (int) (1 + track.sends.size() + j), 1.0f, (int) sendTaps.size() });
+            if (target == 0 && (std::size_t) slot < track.effects.size() && track.effects[(std::size_t) slot].kind == EffectKind::surroundPanner)
+                // issue #289 (round 190ya): a Surround Panner's output k feeds Master channel k (its feed is on both sides)
+                bedInputs.push_back ({ { t, (int) (1 + track.sends.size() + j), 1.0f, (int) sendTaps.size() }, taps[j].output, OutputMode::monoLeft });
+            else
+                mixerInputs[(std::size_t) target].push_back ({ t, (int) (1 + track.sends.size() + j), 1.0f, (int) sendTaps.size() });
             sendTaps.push_back ({ t, slot, target });
             depth[(std::size_t) target] = std::max (depth[(std::size_t) target], depth[(std::size_t) t] + 1);
         }
@@ -1962,6 +1977,22 @@ void RackState::buildPdc (const RackState* previous)
                     sideLines[t][s][k] = std::move (line);
                 }
             }
+    }
+
+    // issue #289 (round 190ya): Master channels 3… skip the Master's effects: held back by their latency, one line per pair
+    bedDelays.clear();
+    masterChannels = surround::layoutOf (song.masterChannels); // (set again by buildMixerGraph, which runs after this)
+    if (masterChannels > 2 && ! song.mixer.empty())
+    {
+        const auto chain = insertEffectsLatency (pdc, song, 0, sampleRate);
+        for (int pair = 0; pair < (masterChannels - 2) / 2; ++pair)
+        {
+            const std::shared_ptr<DelayLine>* old = previous != nullptr && previous->masterChannels == masterChannels
+                                                            && (std::size_t) pair < previous->bedDelays.size()
+                                                        ? &previous->bedDelays[(std::size_t) pair]
+                                                        : nullptr;
+            bedDelays.push_back (line (chain, old));
+        }
     }
 
     // inserts with a hardware output target: aligned with the Master's output (which waits for the longest path)
@@ -3350,6 +3381,8 @@ void RackRenderer::prepare (double sr, int maxBlockSize)
     livePendingB.assign ((std::size_t) graphCapacity, 0);
     zeroBlock.assign ((std::size_t) blockCapacity, 0.0f);
     hwScratch.assign (2 * (std::size_t) blockCapacity, 0.0f);
+    bedBuffers.assign ((std::size_t) (surround::maxChannels - 2 + 2) * (std::size_t) blockCapacity, 0.0f); // (round 190ya)
+    bedGainSet = false;
     layerPick.assign ((std::size_t) maxChannels * 128, (std::int16_t) -1);
     voiceOrderScratch.assign ((std::size_t) maxChannels, {});
     heldScratch.assign ((std::size_t) maxChannels, {});
@@ -5195,7 +5228,7 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
     p.longHold = p.isPlugin || slot.kind == EffectKind::patcher;
     p.liveMeters = hasLiveMeters (slot.kind);
     p.sends = slot.kind == EffectKind::fruitySend || slot.kind == EffectKind::patcher || slot.kind == EffectKind::transmitter
-              || slot.kind == EffectKind::flTransporter || slot.kind == EffectKind::equo || p.routed;
+              || slot.kind == EffectKind::flTransporter || slot.kind == EffectKind::equo || slot.kind == EffectKind::surroundPanner || p.routed;
     // smart disable (runEffects; FL's global switch is read there, live):
     // (not Gross Beat: its buffer must keep recording the silence it may play back later, as in FL)
     // (nor Newtone / Newtime: in slave mode they play their sample whatever the input)
@@ -7573,6 +7606,8 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
     if (renderTaps != nullptr) // round 190gj: what the Master holds before its routes (its own channels)
         copyToRenderTap (0, trackBuffer (0, 0), trackBuffer (0, 1), numSamples);
     pullInputs (state, 0, numSamples);
+    if (state.masterChannels > 2 || ! state.bedInputs.empty()) // (issue #289, round 190ya: the N-channel Master)
+        pullBedInputs (state, numSamples);
     // round 190to (FL 2026 live check, raw a09: the Master has FL's "Arm disk recording" too, "Record to: <project>_<date>_Master.wav"):
     // the Master's recording taps, at the same "Record" positions as an insert's (processTrack)
     const auto masterTaps = liveInput != nullptr ? liveInput->tappedPoints (0) : 0u;
@@ -7596,6 +7631,7 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
 
     MixerMatrix target; // without a mixer: unity
     std::optional<MixerMatrix> mutedLevel; // issue #144: a muted Master's meter shows its level without the mute (FL)
+    auto bedGain = 1.0f; // (round 190ya) Master channels 3…: the fader alone (no pan or separation), the mute
 
     if (! song.mixer.empty())
     {
@@ -7606,6 +7642,8 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
         const auto pan = state.hasAutomation ? automatedLevel (state, state.mixerPanAuto[0], (knob + 1.0f) * 0.5f, 0) * 2.0f - 1.0f : knob;
         const auto level = mixerMatrix (master, volume, pan, song.panTriangular, liveLevel (state, &LiveLevels::mixerStereo, 0, master.stereo));
         target = master.muted ? MixerMatrix { 0.0f, 0.0f, 0.0f, 0.0f } : level;
+        if (state.masterChannels > 2)
+            bedGain = master.muted ? 0.0f : mixerMatrix (master, volume, 0.0f, song.panTriangular, 0.0f).ll;
         if (master.muted && meters != nullptr && ! song.mutedInsertsSkip)
             mutedLevel = level;
         // (round 190to) the Master's "Post level and panning" tap: the fader, pan and separation without the mute
@@ -7629,18 +7667,22 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
     }
 
     lastTrackGain[0] = applyMatrix (trackBuffer (0, 0), trackBuffer (0, 1), left, right, numSamples, lastTrackGain[0], target);
+    // issue #289 (round 190ya): the Master's channels 3… to the device, or folded into its pair; the panels get the fold-down
+    std::pair<const float*, const float*> folded { left, right };
+    if (state.masterChannels > 2)
+        folded = runMasterBed (state, bedGain, left, right, numSamples, meters);
     tapMaster (RecordSource::postTrack, left, right); // (round 190to: what leaves the Master)
 
     if (meters != nullptr)
     {
         meters->accumulate (0, peakOf (left, numSamples), peakOf (right, numSamples));
         meterPower (meters, 0, left, right, numSamples);
-        meters->capture.push (0, left, right, numSamples);
-        meters->logTap.push (0, left, right, numSamples);
-        meters->loudness.push (left, right, numSamples, sampleRate); // (round 190am: one atomic load while it is off)
-        meters->scope.push (left, right, numSamples); // (round 190y1: the phase panel; one atomic load while it is off)
+        meters->capture.push (0, folded.first, folded.second, numSamples); // (round 190ya: stereo taps take the fold-down)
+        meters->logTap.push (0, folded.first, folded.second, numSamples);
+        meters->loudness.push (folded.first, folded.second, numSamples, sampleRate); // (round 190am: one atomic load while it is off)
+        meters->scope.push (folded.first, folded.second, numSamples); // (round 190y1: the phase panel; one atomic load while it is off)
         if (chunkPlaying)
-            meters->bounceTap.push (0, left, right, numSamples);
+            meters->bounceTap.push (0, folded.first, folded.second, numSamples);
     }
 
     // FL's Current track on the Master (round 190mv: REA 190mv R, the Master selected — or the Current track itself — is its
@@ -7652,6 +7694,131 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
         mixHardwareOutputs (state, numSamples);
     if (workers != nullptr)
         lastChunkNs = ProcessTimes::now() - chunkStartNs;
+}
+
+// Issue #289 (round 190ya): Master channel c's buffer (0, 1: the Master's own pair; 2…: bedBuffers), for this chunk
+float* RackRenderer::bedBuffer (int channel) noexcept
+{
+    if (channel < 2)
+        return trackBuffer (0, channel);
+    if (channel >= surround::maxChannels)
+        return nullptr;
+    return bedBuffers.data() + (std::size_t) (channel - 2) * (std::size_t) blockCapacity;
+}
+
+// 3a) the routes into the Master's channels (MixerTrack::masterChannel, a Surround Panner's sends), with the same PDC
+//     lines, levels and automation as pullInputs gives the Master's own routes; channels 3… start from silence
+void RackRenderer::pullBedInputs (const RackState& state, int n) noexcept
+{
+    for (int c = 2; c < state.masterChannels; ++c)
+        std::memset (bedBuffer (c), 0, sizeof (float) * (std::size_t) n);
+    auto* scratchL = bedBuffers.data() + (std::size_t) (surround::maxChannels - 2) * (std::size_t) blockCapacity;
+    auto* scratchR = hwScratch.data();
+
+    for (const auto& bed : state.bedInputs)
+    {
+        const auto& in = bed.in;
+        const auto tap = in.tap >= 0 && in.tap < RackState::maxSendTaps ? in.tap : -1;
+        const auto routeAutomation = in.automation >= 0 ? automatedLevel (state, in.automation, std::numeric_limits<float>::quiet_NaN(), in.source)
+                                                        : std::numeric_limits<float>::quiet_NaN();
+        const auto level = std::isnan (routeAutomation) ? in.level : faderGain (routeAutomation);
+        const auto active = tap >= 0 ? tapActive[(std::size_t) tap] != 0 : trackActive[(std::size_t) in.source] == 1;
+        const auto& delays = state.sendDelays[(std::size_t) in.source];
+        auto* delay = (std::size_t) in.delay < delays.size() ? delays[(std::size_t) in.delay].get() : nullptr;
+        if (pdcBypassNow && (tap < 0 || in.pre) && state.bypassWhenIdle[(std::size_t) in.source] != 0)
+            delay = nullptr;
+        const auto* sl = tap >= 0 ? tapBuffer (tap, 0) : trackInput (in.source, 0);
+        const auto* sr = tap >= 0 ? tapBuffer (tap, 1) : trackInput (in.source, 1);
+
+        if (delay != nullptr)
+        {
+            std::memset (scratchL, 0, sizeof (float) * (std::size_t) n);
+            std::memset (scratchR, 0, sizeof (float) * (std::size_t) n);
+            delay->mixInto (active ? sl : nullptr, active ? sr : nullptr, level, scratchL, scratchR, n);
+        }
+        else if (! active)
+            continue;
+        else
+            for (int i = 0; i < n; ++i)
+            {
+                scratchL[i] = sl[i] * level;
+                scratchR[i] = sr[i] * level;
+            }
+        const auto count = bed.mode == OutputMode::stereo ? 2 : 1;
+        if (bed.channel < 0 || bed.channel + count > state.masterChannels)
+            continue;
+        addToOutput (scratchL, scratchR, bed.mode, bedBuffer (bed.channel), count > 1 ? bedBuffer (bed.channel + 1) : nullptr, n);
+    }
+}
+
+// 3c) the Master's channels 3… after its fader (see the header)
+std::pair<const float*, const float*> RackRenderer::runMasterBed (const RackState& state, float gain, float* left, float* right, int n,
+                                                                  MeterBank* meters) noexcept
+{
+    const auto channels = std::min (state.masterChannels, (int) surround::maxChannels);
+    std::array<float*, surround::maxChannels - 2> extra {};
+    for (int c = 2; c < channels; ++c)
+        extra[(std::size_t) c - 2] = bedBuffer (c);
+
+    // the Master chain's latency (its effects run on channels 1-2 only)
+    for (std::size_t p = 0; p < state.bedDelays.size() && 2 * p + 1 < (std::size_t) channels - 2; ++p)
+        if (auto* d = state.bedDelays[p].get())
+            d->process (extra[2 * p], extra[2 * p + 1], n);
+
+    // the fader's gain, ramped from the last block's
+    const auto from = bedGainSet ? lastBedGain : gain;
+    lastBedGain = gain;
+    bedGainSet = true;
+    for (int c = 0; c < channels - 2; ++c)
+    {
+        auto* x = extra[(std::size_t) c];
+        if (from == gain)
+        {
+            if (gain != 1.0f)
+                for (int i = 0; i < n; ++i)
+                    x[i] *= gain;
+        }
+        else
+        {
+            const auto step = (gain - from) / (float) std::max (1, n);
+            for (int i = 0; i < n; ++i)
+                x[i] *= from + step * (float) (i + 1);
+        }
+    }
+
+    if (meters != nullptr)
+    {
+        std::array<float, surround::maxChannels> peaks {};
+        peaks[0] = peakOf (left, n);
+        peaks[1] = peakOf (right, n);
+        for (int c = 2; c < channels; ++c)
+            peaks[(std::size_t) c] = peakOf (extra[(std::size_t) c - 2], n);
+        meters->accumulateBed (channels, peaks.data());
+    }
+
+    const auto spread = hwOut != nullptr && hwOut->active.load (std::memory_order_relaxed) && ! hwOut->masterFold.load (std::memory_order_relaxed)
+                        && state.masterBusFirst >= 0;
+    if (! spread)
+    {
+        surround::foldInto (channels, extra.data(), left, right, n);
+        return { left, right };
+    }
+    for (int c = 2; c < channels; ++c)
+        if (auto* bus = hwOut->bus (state.masterBusFirst + c, liveInputOffset, n))
+        {
+            const auto* x = extra[(std::size_t) c - 2];
+            for (int i = 0; i < n; ++i)
+                bus[i] += x[i];
+        }
+    if (meters == nullptr)
+        return { left, right };
+    // the stereo fold-down for the loudness and phase panels (what a stereo export of the mix holds)
+    auto* fl = bedBuffers.data() + (std::size_t) (surround::maxChannels - 2) * (std::size_t) blockCapacity;
+    auto* fr = hwScratch.data();
+    std::memcpy (fl, left, sizeof (float) * (std::size_t) n);
+    std::memcpy (fr, right, sizeof (float) * (std::size_t) n);
+    surround::foldInto (channels, extra.data(), fl, fr, n);
+    return { fl, fr };
 }
 
 // 4) inserts with a hardware output target: their post-fader output (the same signal the Master gets) into the

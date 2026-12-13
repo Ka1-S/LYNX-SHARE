@@ -166,6 +166,9 @@ private:
     bool runRealtime (const std::function<bool (double)>& progress, juce::String& error);
     // Issue #289 (round 190sw): Channels › "Hardware outputs", one channel per device output (core/HardwareOutput.h)
     bool runHardwareOutputs (const std::function<bool (double)>& progress, juce::String& error);
+    bool runMasterChannels (const std::function<bool (double)>& progress, juce::String& error); // (round 190ya)
+    // (round 190ya) writes planar `data` as the export's file: `layout` set = its WAV channel mask (empty: JUCE's own for the count)
+    bool writeChannelsFile (std::vector<std::vector<float>>& data, const juce::AudioChannelSet& layout, juce::String& error);
 
     std::shared_ptr<LiveExportHold> hold; // (round 190jb: declared before the engine, which holds its units: released after it)
     std::unique_ptr<AudioEngine> engine;

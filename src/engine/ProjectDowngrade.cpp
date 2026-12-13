@@ -9,6 +9,7 @@
 #include "core/DynamicsSuite.h"
 #include "core/EchoSuite.h"
 #include "core/FacetEq.h"
+#include "core/Surround.h" // round 190ya
 #include "core/GeneratorPresets.h"
 #include "core/Harmor.h"
 #include "core/KiloheartsDsp.h"
@@ -2606,6 +2607,37 @@ void toRelease0131 (juce::var& root, Losses& lost)
     });
 }
 
+// Round 190ya (issue #289, a 0.1.35 round; the rollup moves this into its 0.1.35 → 0.1.34 step when the version is bumped):
+// the N-channel Master ("masterChannels", "masterFoldDown") and the inserts' routes into its channels ("masterChannel",
+// "masterMode") are dropped, so every insert plays into the Master's pair again (a sound line naming the layout; 0.1.34
+// would ignore the keys anyway: dropped so a copy opened again here shows what 0.1.34 shows); the effect
+// "surroundPanner" becomes a switched-off Utility in its slot (flattenEffects).
+void surroundFor0134 (juce::var& root, Losses& lost)
+{
+    flattenEffects (root, { "surroundPanner" },
+                    TR_NOOP ("The Surround Panner is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
+                    lost);
+    auto* o = objectOf (root);
+    if (o == nullptr)
+        return;
+    const auto channels = (int) o->getProperty ("masterChannels");
+    drop (*o, "masterChannels");
+    drop (*o, "masterFoldDown");
+    int routed = 0;
+    if (auto* mixer = arrayOf (root["mixer"]))
+        for (auto& m : *mixer)
+            if (auto* t = objectOf (m))
+            {
+                if (t->hasProperty ("masterChannel"))
+                    ++routed;
+                drop (*t, "masterChannel");
+                drop (*t, "masterMode");
+            }
+    if (channels > 2 || routed > 0)
+        lost.push_back ({ TR_NOOP ("The Master's channels (5.1 / 7.1) are not in this release: every insert plays into the Master's stereo pair ({0})"),
+                          juce::String (surround::layoutName (surround::layoutOf (channels))) + ", " + juce::String (routed), true });
+}
+
 // --- 0.1.34 → 0.1.33 ------------------------------------------------------------------------------------------------------
 // Rollup 0.1.34 (round 190vo): what the 0.1.34 rounds save that 0.1.33 cannot hold, each loss reported only when the project
 // has it (the running list: rollup034/MERGES.md; checked against `git diff v0.1.33-alpha..wip/rollup034` on the project
@@ -2664,6 +2696,7 @@ void toRelease0133 (juce::var& root, Losses& lost)
             lost.push_back ({ TR_NOOP ("Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off"),
                               {}, true });
     }
+    surroundFor0134 (root, lost);
 }
 
 // --- 0.1.33 → 0.1.32 ------------------------------------------------------------------------------------------------------

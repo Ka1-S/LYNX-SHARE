@@ -161,6 +161,18 @@ public:
     // bar), so it takes no peaks from the Mixer's Master strip.
     float takeMasterBarPeak (int channel) noexcept { return masterBar[(std::size_t) (channel & 1)].exchange (0.0f, std::memory_order_relaxed); }
 
+    // Issue #289 (round 190ya): the N-channel Master's channels, peaks since the last read (Master channel k; written only
+    // while the Master has more than 2 channels, `bedChannels` then holds the count, else 2)
+    static constexpr int maxBedChannels = 12;
+    void accumulateBed (int channels, const float* peaks) noexcept
+    {
+        bedChannels.store (channels, std::memory_order_relaxed);
+        for (int k = 0; k < channels && k < maxBedChannels; ++k)
+            raise (bed[(std::size_t) k], peaks[k]);
+    }
+    float takeBedPeak (int k) noexcept { return k >= 0 && k < maxBedChannels ? bed[(std::size_t) k].exchange (0.0f, std::memory_order_relaxed) : 0.0f; }
+    std::atomic<int> bedChannels { 2 };
+
     // the audio editor's recording tap (round 86): input, Master (0) or a mixer insert
     AudioCapture capture;
     // the audio logger's tap (REA round 153): the Master, while Tools > Audio logger is on
@@ -204,5 +216,6 @@ private:
     static_assert (sizeof (TrackPeaks) == 64);
     std::array<TrackPeaks, maxMixerTracks> tracks {};
     std::array<std::atomic<float>, 2> masterBar {};
+    std::array<std::atomic<float>, maxBedChannels> bed {}; // (round 190ya)
 };
 } // namespace lynx
