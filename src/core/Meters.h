@@ -7,6 +7,7 @@
 
 #include "core/AudioCapture.h"
 #include "core/MasterLoudness.h"
+#include "core/MasterScope.h"
 #include "core/RollingAudioLog.h"
 #include "core/Song.h"
 
@@ -171,6 +172,8 @@ public:
     AudioCapture bounceTap;
     // the Master's loudness readout (round 190am): Mixer menu > "Loudness meter beside the Master", off by default
     MasterLoudness loudness;
+    // the Master's output for the Mixer's phase panel (round 190y1: correlation + goniometer; only while the panel asks)
+    MasterScope scope;
 
 private:
     static void addTo (std::atomic<float>& slot, float value) noexcept

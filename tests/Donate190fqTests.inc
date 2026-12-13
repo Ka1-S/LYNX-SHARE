@@ -179,7 +179,8 @@ TEST (donate190fq_one_donation_url_everywhere)
             CHECK (false);
         }
     }
-    CHECK (fileText ("src/ui/SupportLynx.cpp").find ("juce::URL (links::donate).launchInDefaultBrowser()") != std::string::npos);
+    // (round 190xr: through lynx::openWebLink, which copies the address instead in offline mode, ui/OpenLink.h)
+    CHECK (fileText ("src/ui/SupportLynx.cpp").find ("lynx::openWebLink (links::donate)") != std::string::npos);
     // the repository's texts carry the same page
     CHECK (fileText (".github/FUNDING.yml").find ("ko_fi: " + name + "\n") != std::string::npos);
     CHECK (fileText ("README.md").find (url) != std::string::npos);

@@ -20,6 +20,7 @@
 #include "ui/PolyEditor.h"
 #include "ui/AraMenu.h"
 #include "ui/TempoDetectionDialog.h"
+#include "ui/ClipToolsDialog.h"
 #include "ui/ClipGridComponent.h"
 #include "ui/CleanVoiceMenu.h"
 #include "ui/FlMods.h"
@@ -4516,6 +4517,7 @@ void PlaylistComponent::addSmallClip (SmallClips& batch, float physicalScale, co
         auto style = ui::currentWaveStyle (colour, juce::jmin (ui::normalisingGain (*summary), 4.0f) * c.gain);
         if (! style.spectral && c.gain > 1.0f)
             style.gain = juce::jmin (style.gain, 8.0f);
+        style.gain *= waveZoom; // (round 190y1: the waveform zoom, 1 = as before)
         if (! style.spectral)
             ui::appendWaveformPath (batch.waves[colour.getARGB()], physicalScale, wave, wave, *summary, startFrame,
                                     (forward ? perTick : -perTick) / pixelsPerTick, style);
@@ -4618,6 +4620,7 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
                                            juce::jmin (ui::normalisingGain (*summary), 4.0f) * c.gain);
         if (! style.spectral && c.gain > 1.0f) // louder clip gain: the shape may hit the top, which is honest
             style.gain = juce::jmin (style.gain, 8.0f);
+        style.gain *= waveZoom; // (round 190y1: the waveform zoom, 1 = as before)
         if (fl || liveLook)
             style.silenceLine = style.classic; // FL's 1 px silence line, in the waveform's colour (Live draws one too: audiolane y 476)
         // issue #277 (round 190qr): zoomed in under ui::sampleDetailFrames frames a pixel (FL's deeper zoom), the samples
@@ -14652,6 +14655,11 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
         }
         menu.addSubMenu (tr ("Clip envelope"), env);
     }
+    // round 190xy (#367, ui/ClipToolsDialog): two tools that write that volume envelope (the clip's pre-FX volume)
+    menu.addItem (tr ("Tame sibilance..."), ui::cliptoolsdlg::canUse (engine, index), false,
+                  [this, index] { ui::cliptoolsdlg::open (engine, index, ui::cliptoolsdlg::Tool::sibilance, [this] { repaint(); }); });
+    menu.addItem (tr ("Level the clip..."), ui::cliptoolsdlg::canUse (engine, index), false,
+                  [this, index] { ui::cliptoolsdlg::open (engine, index, ui::cliptoolsdlg::Tool::level, [this] { repaint(); }); });
     // round 190kc: Live's Extract Groove on an Arrangement audio clip (its attacks' timing and levels; Clip-launch layout)
     if (layoutstyle::current() == layoutstyle::Style::clipLaunch && sample != nullptr)
         menu.addItem (tr ("Extract Groove(s)"), [this, index, sample, name = juce::File (path).getFileNameWithoutExtension().toStdString()] {
@@ -18356,6 +18364,24 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         if (nudgeWithWheel (e.getPosition(), wheel.deltaY))
             return;
 
+    // round 190y1 (pro audit C35, LYNX extra): Alt+Shift+wheel over an audio clip zooms the waveforms vertically, in the
+    // Simple and Clip-launch layouts (round 190y5: the Pattern layout keeps FL's gesture, below)
+    if (shift && alt && ! ctrl && wheel.deltaY != 0.0f && waveZoomWheelAt (e.getPosition()))
+    {
+        setWaveZoom (waveZoom * (float) gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth));
+        return;
+    }
+
+    // round 190y5 (FL-exact, checked live in FL 2026 with the default settings: raw/s04c, s05c, s11c of the round): with
+    // nothing selected, Shift+Alt+wheel over a Playlist clip changes nothing in FL - no content shift and no move, for
+    // pattern, audio and automation clips alike, full-length or shortened (FL only adds an empty "Playlist shift clip"
+    // step to its History each notch) - and the wheel does nothing else there. The Pattern layout takes the wheel the same
+    // way; the waveform zoom above keeps the gesture in the Simple and Clip-launch layouts (Playlist › View › "Waveform
+    // zoom (LYNX)" in this one)
+    if (shift && alt && ! ctrl && wheel.deltaY != 0.0f && selection.empty() && layoutstyle::current() == layoutstyle::Style::pattern
+        && gridArea().contains (e.getPosition()))
+        return;
+
     if (shift && alt) // nudge the selected clips by the grid
     {
         if (wheel.deltaY != 0.0f && ! selection.empty())
@@ -18948,6 +18974,35 @@ juce::Rectangle<int> PlaylistComponent::wideMeterWell (int track) const
     if (h < 8)
         return {};
     return { headerWidth - widemeter::width, trackToY (track) + 1, widemeter::width - trackhdr::selectionStripWidth - 1, h - 3 };
+}
+
+bool PlaylistComponent::waveZoomWheelAt (juce::Point<int> p) const
+{
+    // (round 190y5: not in the Pattern layout, which keeps FL's Shift+Alt+wheel; there the zoom is in Playlist › View ›
+    // "Waveform zoom (LYNX)")
+    if (p.x < headerWidth || layoutstyle::current() == layoutstyle::Style::pattern)
+        return false;
+    bool right = false, left = false;
+    const auto hit = clipAt (p.x, p.y, right, left);
+    const auto& clips = engine.getSong().playlist;
+    return hit >= 0 && hit < (int) clips.size() && clips[(std::size_t) hit].kind == ClipKind::audio;
+}
+
+void PlaylistComponent::setWaveZoom (float zoom, bool showHint)
+{
+    // (round 190y1: snapped to 1 near it, so the wheel finds the plain view again)
+    zoom = juce::jlimit (1.0f, waveZoomMax, std::isfinite (zoom) ? zoom : 1.0f);
+    if (std::abs (zoom - 1.0f) < 0.04f)
+        zoom = 1.0f;
+    const auto changed = zoom != waveZoom;
+    waveZoom = zoom;
+    if (showHint)
+        ui::postHint ({ tr ("Waveform zoom"), layoutstyle::current() == layoutstyle::Style::pattern // (round 190y5: no wheel gesture there)
+                                                  ? juce::String (juce::roundToInt (zoom * 100.0f)) + " %"
+                                                  : tr ("{0} % (Alt+Shift+wheel over an audio clip)", { juce::String (juce::roundToInt (zoom * 100.0f)) }) },
+                      1500);
+    if (changed)
+        repaint();
 }
 
 void PlaylistComponent::headerOptionsChanged()

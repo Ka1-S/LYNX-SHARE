@@ -332,6 +332,8 @@ std::shared_ptr<const State> parse (const std::vector<std::uint8_t>& blob)
         for (auto& p : u.p)
             p = r.i32();
         u.mode = r.i32();
+        if (u.mode > 5) // (round 190yb: FL's modes are 0…5; a larger one addressed more filter stages than a unit has)
+            return nullptr;
         u.type = r.i32();
         u.flat = r.u8() != 0;
         u.enabled = r.u8() != 0;

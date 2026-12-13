@@ -77,4 +77,46 @@ public:
 private:
     Device running, gone, fallbackDevice;
 };
+
+// Round 190xr (audit F-pipewire, row 633): a device that opened but never asks for audio. With PipeWire this is what
+// happens when no session manager (WirePlumber) links LYNX's streams to the hardware: the streams exist, the process
+// callback never runs, and the user hears nothing with no message at all. update() is fed twice a second with the
+// device open now, whether it is started, and the time of the last audio block; it says true once per opening when
+// `limitMs` passed without a block.
+class SilenceWatch
+{
+public:
+    bool update (const Device& now, bool started, double lastBlockMs, double nowMs, double limitMs = 1500.0)
+    {
+        if (! started || now.empty())
+        {
+            device = {};
+            return false;
+        }
+        if (now != device)
+        {
+            device = now;
+            sinceMs = nowMs;
+            blockAtStart = lastBlockMs;
+            done = false;
+            return false;
+        }
+        if (done)
+            return false;
+        if (lastBlockMs != blockAtStart)
+        {
+            done = true; // it runs: nothing to say for this opening
+            return false;
+        }
+        if (nowMs - sinceMs < limitMs)
+            return false;
+        done = true;
+        return true;
+    }
+
+private:
+    Device device;
+    double sinceMs = 0.0, blockAtStart = 0.0;
+    bool done = false;
+};
 } // namespace lynx::deviceloss

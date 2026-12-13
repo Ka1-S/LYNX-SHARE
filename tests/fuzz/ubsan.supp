@@ -1,0 +1,19 @@
+# UBSan suppressions of the fuzzing harnesses (scripts/fuzz-readers.sh). Only reports judged harmless go here, each with
+# its reason.
+# WavPack (third_party/wavpack): its decorrelation wraps int on purpose; built with -fwrapv (CMakeLists.txt), where the
+# wrap is defined, but Clang still instruments it
+signed-integer-overflow:third_party/wavpack/src/*
+# JUCE MemoryBlock copy of an empty block: memcpy (nullptr, nullptr, 0), copies nothing
+nonnull-attribute:juce_MemoryBlock.cpp
+# libogg's bit reader (third_party/vorbis/src/bitwise.c) shifts a byte into int's sign bit, valid streams included; the
+# bits above the read are masked off right after (upstream libogg behaviour)
+shift-base:third_party/vorbis/src/bitwise.c
+# libvorbis' codebook decode table (sharedbook.c) shifts the entry index into the top bits of an int it stores unsigned;
+# valid streams do it too (any book with a short first table)
+shift-base:third_party/vorbis/src/sharedbook.c
+# JUCE's bundled libFLAC (juce_audio_formats/codecs/flac): LPC / fixed-predictor restore of a corrupt frame overflows
+# int (the output is garbage samples, no memory access depends on it; upstream libFLAC behaviour, JUCE-owned code), and
+# an unknown entropy-coding method is loaded into the enum before the switch's default rejects the frame
+signed-integer-overflow:codecs/flac/libFLAC/lpc_flac.c
+signed-integer-overflow:codecs/flac/libFLAC/fixed.c
+enum:codecs/flac/libFLAC/stream_decoder.c

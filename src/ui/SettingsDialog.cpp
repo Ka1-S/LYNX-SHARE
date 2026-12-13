@@ -1,4 +1,6 @@
 #include "core/FlInstall.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/NativeEngines.h"
 #include "engine/FlStudio.h"
@@ -483,9 +485,7 @@ public:
         genreMenu.onClick = [this] { showGenres(); };
         add (genreMenu);
         openLink.onClick = [this] {
-            const juce::URL link (url.getText().trim());
-            if (url.getText().trim().isNotEmpty())
-                link.launchInDefaultBrowser();
+            lynx::openWebLink (url.getText().trim()); // (round 190xr: offline mode copies it instead)
         };
         add (openLink);
 
@@ -1795,6 +1795,7 @@ std::function<void()> resetPage (AudioEngine& engine, const SettingsHooks& hooks
             fresh.layoutStyle = before.layoutStyle;
             fresh.menuEntry = before.menuEntry;
             fresh.crashReports = before.crashReports;
+            fresh.sessionCounter = before.sessionCounter; // (round 190xv)
             fresh.checkUpdates = before.checkUpdates;
             hooks.setGeneral (fresh);
             const flsettings::Options defaults;

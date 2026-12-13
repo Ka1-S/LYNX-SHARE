@@ -409,8 +409,13 @@ TEST (flpexport171e_reexport_keeps_fl_states)
     CHECK (! imported.mixer[2].effects.empty() && imported.mixer[2].effects[0].flOrigin.fingerprint == flpexport::fingerprint (imported.mixer[2].effects[0]));
     if (! imported.mixer[2].effects.empty())
     {
-        imported.mixer[2].effects[0].params[0] += 0.25f;
-        CHECK (! flpexport::effectExportable (imported.mixer[2].effects[0], options));
+        auto& edited = imported.mixer[2].effects[0];
+        edited.params[0] += 0.25f;
+        CHECK (edited.flOrigin.fingerprint != flpexport::fingerprint (edited));
+        // (round 190y5: an edited Fruity Limiter is no longer rendered: it goes out as FL's plugin with a state written
+        // from its settings, not the import's bytes)
+        const auto fresh = flpexport::freshNativeState (edited);
+        CHECK (flpexport::effectExportable (edited, options) && fresh && fresh->second != edited.flOrigin.state);
     }
 }
 

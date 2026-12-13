@@ -292,7 +292,7 @@ APP_SOURCES+=(src/core/MissingFiles.cpp src/core/ProjectSafety.cpp src/ui/Missin
 # Online Sessions P1: stable ids, parts, stand-ins, packages and their dialogs (round 168a)
 APP_SOURCES+=(src/core/SessionIds.cpp src/core/SessionParts.cpp src/core/StandIns.cpp src/engine/SessionPack.cpp src/ui/SessionDialogs.cpp)
 # Online Sessions P2: live sessions over the relay (round 169b)
-APP_SOURCES+=(src/core/LiveSession.cpp src/core/LiveCrypto.cpp src/engine/LiveLink.cpp src/engine/LiveSessions.cpp src/engine/MediaPack.cpp src/ui/LiveChat.cpp src/engine/LiveTest.cpp src/ui/LiveSessionUi.cpp)
+APP_SOURCES+=(src/core/LiveSession.cpp src/core/LiveCrypto.cpp src/engine/LiveLink.cpp src/engine/LiveSessions.cpp src/engine/MediaPack.cpp src/ui/LiveChat.cpp src/engine/LiveTest.cpp src/engine/LiveSoak.cpp src/ui/LiveSessionUi.cpp)
 # Online Sessions P5-A1: remote plugins (round 190ai)
 APP_SOURCES+=(src/core/RemotePlugins.cpp src/engine/LiveRemotePlugins.cpp src/ui/LiveRemoteUi.cpp)
 # round 190c: the device-change and short-export self-tests (issues #134, #138)
@@ -370,6 +370,8 @@ APP_SOURCES+=(src/ui/NewProjectDialog.cpp src/ui/SaveProjectDialog.cpp src/ui/Cl
 APP_SOURCES+=(src/core/PluginLayout.cpp src/core/StateParams.cpp src/ui/PluginEditors.cpp src/ui/PatcherEditor.cpp src/ui/RackEditor.cpp src/ui/DrumRackShot.cpp)
 # crash / freeze reports: consent, anonymiser, upload, GitHub form (round 159)
 APP_SOURCES+=(src/core/CrashReport.cpp src/ui/CrashReporter.cpp)
+# opt-in anonymous session counter (round 190xv)
+APP_SOURCES+=(src/ui/SessionCounter.cpp)
 # in-app update check + Update button (round 166b)
 APP_SOURCES+=(src/core/UpdateCheck.cpp src/ui/Updater.cpp)
 APP_SOURCES+=(src/core/AudioCheck.cpp src/ui/AudioCheck.cpp)
@@ -391,6 +393,7 @@ if [[ "$LYNX_DOWNLOADER" != 0 ]]; then
 fi
 export DOWNLOADER_FILES
 echo "the downloader: $([[ "$LYNX_DOWNLOADER" != 0 ]] && echo "in (GitHub / site build)" || echo "out (Microsoft Store build)")"
+APP_SOURCES+=(src/core/ClipTools.cpp src/ui/ClipToolsDialog.cpp) # round 190xy (#367: Tame sibilance, Level the clip)
 
 for lib in wavpack vorbis opus lame pocketpy monocypher; do declare "TP_KEY_$lib=$(tree_hash third_party/$lib)"; done
 TP_KEY_libxmp_lite="$(tree_hash third_party/libxmp-lite)"
@@ -400,7 +403,7 @@ mkdir -p "$OUT/wavpack"
 for f in third_party/wavpack/src/*.c; do
     obj="$OUT/wavpack/$(basename "$f" .c).o"
     if [[ ! -f "$obj" || "$f" -nt "$obj" ]]; then
-        cached "$obj" "$TP_KEY_wavpack" -- "$ZIG" cc -target "$TARGET" -O2 -w -DHAVE___BUILTIN_CLZ=1 -Ithird_party/wavpack/include -Ithird_party/wavpack/src -c "$f" -o "$obj"
+        cached "$obj" "$TP_KEY_wavpack" -- "$ZIG" cc -target "$TARGET" -O2 -w -fwrapv -DHAVE___BUILTIN_CLZ=1 -Ithird_party/wavpack/include -Ithird_party/wavpack/src -c "$f" -o "$obj"
     fi
 done
 

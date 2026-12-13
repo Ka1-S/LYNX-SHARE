@@ -14,8 +14,10 @@ namespace lynx::livecrypto
 namespace
 {
 constexpr const char* alphabet = "abcdefghijklmnopqrstuvwxyz234567";
-constexpr std::uint8_t magic = 0x4C, version = 1;
+constexpr std::uint8_t magic = 0x4C;
 const std::string ad = "LYNX SHARE live session v1";
+const std::string channelAd = "LYNX SHARE live channel v2"; // (round 190xf)
+const std::string& adOf (std::uint8_t ver) { return ver == channelFrames ? channelAd : ad; }
 
 void put64 (std::uint8_t* p, std::uint64_t v)
 {
@@ -122,7 +124,7 @@ Keys derive (const Invite& invite)
     return keys;
 }
 
-Sealer::Sealer (const std::array<std::uint8_t, 32>& k) : key (k)
+Sealer::Sealer (const std::array<std::uint8_t, 32>& k, std::uint8_t frameVersion) : key (k), ver (frameVersion)
 {
     std::uint8_t id[8];
     randomBytes (id, 8);
@@ -138,14 +140,24 @@ std::vector<std::uint8_t> Sealer::seal (const std::vector<std::uint8_t>& plain)
         std::memcpy (inner.data() + 16, plain.data(), plain.size());
     std::vector<std::uint8_t> out (2 + 24 + 16 + inner.size());
     out[0] = magic;
-    out[1] = version;
+    out[1] = ver;
     randomBytes (out.data() + 2, 24);
-    crypto_aead_lock (out.data() + 42, out.data() + 26, key.data(), out.data() + 2, (const std::uint8_t*) ad.data(), ad.size(), inner.data(), inner.size());
+    const auto& a = adOf (ver);
+    crypto_aead_lock (out.data() + 42, out.data() + 26, key.data(), out.data() + 2, (const std::uint8_t*) a.data(), a.size(), inner.data(), inner.size());
     crypto_wipe (inner.data(), inner.size());
     return out;
 }
 
-Opener::Opener (const std::array<std::uint8_t, 32>& k) : key (k) {}
+Sealer::~Sealer() { crypto_wipe (key.data(), key.size()); }
+
+Opener::Opener (const std::array<std::uint8_t, 32>& k, std::uint8_t frameVersion) : key (k), ver (frameVersion) {}
+
+Opener::~Opener() { crypto_wipe (key.data(), key.size()); }
+
+std::uint8_t Opener::versionOf (const std::vector<std::uint8_t>& frame) noexcept
+{
+    return frame.size() >= overhead && frame[0] == magic ? frame[1] : 0;
+}
 
 bool Opener::fresh (Seen& s, std::uint64_t counter) noexcept
 {
@@ -177,10 +189,11 @@ bool Opener::fresh (Seen& s, std::uint64_t counter) noexcept
 
 std::optional<std::vector<std::uint8_t>> Opener::open (const std::vector<std::uint8_t>& frame, std::uint64_t* senderOut)
 {
-    if (frame.size() < overhead || frame[0] != magic || frame[1] != version)
+    if (frame.size() < overhead || frame[0] != magic || frame[1] != ver)
         return std::nullopt;
     std::vector<std::uint8_t> inner (frame.size() - 42);
-    if (crypto_aead_unlock (inner.data(), frame.data() + 26, key.data(), frame.data() + 2, (const std::uint8_t*) ad.data(), ad.size(), frame.data() + 42,
+    const auto& a = adOf (ver);
+    if (crypto_aead_unlock (inner.data(), frame.data() + 26, key.data(), frame.data() + 2, (const std::uint8_t*) a.data(), a.size(), frame.data() + 42,
                             inner.size())
         != 0)
         return std::nullopt;
@@ -243,6 +256,87 @@ bool checkHost (const PublicKey& key, const std::string& room, const std::string
 {
     const auto m = hostMessage (room, nonce);
     return crypto_eddsa_check (signature.data(), key.data(), m.data(), m.size()) == 0;
+}
+
+// --- forward secrecy (round 190xf) -----------------------------------------------------------------------------------
+
+Ephemeral::~Ephemeral()
+{
+    crypto_wipe (secret.data(), secret.size());
+}
+
+ChannelKeys::~ChannelKeys()
+{
+    crypto_wipe (hostToGuest.data(), hostToGuest.size());
+    crypto_wipe (guestToHost.data(), guestToHost.size());
+}
+
+void newEphemeral (Ephemeral& out)
+{
+    randomBytes (out.secret.data(), out.secret.size());
+    crypto_x25519_public_key (out.pub.data(), out.secret.data());
+}
+
+bool channelKeys (const Ephemeral& mine, const PublicKey& theirs, const std::array<std::uint8_t, 32>& sessionKey, const std::string& room,
+                  const PublicKey& guestPub, const PublicKey& hostPub, ChannelKeys& out)
+{
+    std::uint8_t shared[32];
+    crypto_x25519 (shared, mine.secret.data(), theirs.data());
+    std::uint8_t zero = 0;
+    for (auto b : shared)
+        zero |= b;
+    if (zero == 0) // (a low-order point: the "secret" is known to anyone)
+    {
+        crypto_wipe (shared, sizeof shared);
+        return false;
+    }
+    // BLAKE2b-512 keyed with the session key over (domain, room, X25519 secret, guest half, host half): 64 bytes, one
+    // key per direction (a frame sent back to its sender by the relay does not open there)
+    const std::string domain = "LYNX SHARE live channel v1|" + room + "|";
+    crypto_blake2b_ctx ctx;
+    crypto_blake2b_keyed_init (&ctx, 64, sessionKey.data(), sessionKey.size());
+    crypto_blake2b_update (&ctx, (const std::uint8_t*) domain.data(), domain.size());
+    crypto_blake2b_update (&ctx, shared, sizeof shared);
+    crypto_blake2b_update (&ctx, guestPub.data(), guestPub.size());
+    crypto_blake2b_update (&ctx, hostPub.data(), hostPub.size());
+    std::uint8_t both[64];
+    crypto_blake2b_final (&ctx, both);
+    std::memcpy (out.hostToGuest.data(), both, 32);
+    std::memcpy (out.guestToHost.data(), both + 32, 32);
+    crypto_wipe (both, sizeof both);
+    crypto_wipe (shared, sizeof shared);
+    return true;
+}
+
+namespace
+{
+std::vector<std::uint8_t> exchangeMessage (const std::string& room, const PublicKey& guestPub, const PublicKey& hostPub)
+{
+    const std::string head = "LYNX SHARE live exchange v1|" + room + "|";
+    std::vector<std::uint8_t> m (head.begin(), head.end());
+    m.insert (m.end(), guestPub.begin(), guestPub.end());
+    m.insert (m.end(), hostPub.begin(), hostPub.end());
+    return m;
+}
+} // namespace
+
+Signature signExchange (const Seed& seed, const std::string& room, const PublicKey& guestPub, const PublicKey& hostPub)
+{
+    auto copy = seed;
+    std::uint8_t secret[64];
+    PublicKey pub {};
+    crypto_eddsa_key_pair (secret, pub.data(), copy.data());
+    const auto m = exchangeMessage (room, guestPub, hostPub);
+    Signature sig {};
+    crypto_eddsa_sign (sig.data(), secret, m.data(), m.size());
+    crypto_wipe (secret, sizeof secret);
+    return sig;
+}
+
+bool checkExchange (const PublicKey& hostKey, const std::string& room, const PublicKey& guestPub, const PublicKey& hostPub, const Signature& signature)
+{
+    const auto m = exchangeMessage (room, guestPub, hostPub);
+    return crypto_eddsa_check (signature.data(), hostKey.data(), m.data(), m.size()) == 0;
 }
 
 std::string toHex (const std::uint8_t* data, std::size_t size)

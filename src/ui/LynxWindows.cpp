@@ -1,4 +1,5 @@
 #include "ui/LynxWindows.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 
 #include <juce_events/juce_events.h>
@@ -339,7 +340,7 @@ std::vector<Entry> others()
     const auto me = processId();
     for (const auto& file : folder().findChildFiles (juce::File::findFiles, false, "*.json"))
     {
-        const auto e = fromVar (safeparse::parseJson (file.loadFileAsString())); // (round 190xd: depth limit)
+        const auto e = fromVar (lynx::safejson::parse (file.loadFileAsString()));  // (rounds 190xd / 190wx: depth limit)
         if (e.pid <= 0 || e.pid == me)
             continue;
 #if JUCE_WINDOWS
@@ -365,7 +366,7 @@ bool send (int pid, const juce::String& verb, const juce::String& argument)
     const auto file = entryFile (pid);
     if (! file.existsAsFile())
         return false;
-    const auto e = fromVar (safeparse::parseJson (file.loadFileAsString()));
+    const auto e = fromVar (lynx::safejson::parse (file.loadFileAsString()));  // (rounds 190xd / 190wx: depth limit)
     auto line = verb + " " + juce::String (processId());
     if (argument.isNotEmpty())
         line << " " << argument.replaceCharacters ("\r\n", "  ");

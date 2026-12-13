@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <vector>
 
 #include "core/Scheduler.h"
 
@@ -52,4 +53,35 @@ private:
 };
 
 using LiveEventQueue = SpscQueue<NoteEvent, 256>;
+
+// Round 190yb (Discord: a typing-keyboard key stayed stuck): the producer side of a live queue that never drops a
+// note-off. When the queue is full, a note-off waits here, and so does everything pushed after it (the order stays);
+// flush() sends what fits (call it again later: the next push does, and the engine's timer). Other events are dropped
+// on a full queue as before. Producer thread only.
+class LiveBacklog
+{
+public:
+    void push (LiveEventQueue& queue, const NoteEvent& e)
+    {
+        flush (queue);
+        if (waiting.empty() && queue.push (e))
+            return;
+        if ((e.type == NoteEvent::Type::off || ! waiting.empty()) && waiting.size() < 4096)
+            waiting.push_back (e);
+    }
+
+    void flush (LiveEventQueue& queue) noexcept
+    {
+        std::size_t sent = 0;
+        while (sent < waiting.size() && queue.push (waiting[sent]))
+            ++sent;
+        if (sent > 0)
+            waiting.erase (waiting.begin(), waiting.begin() + (std::ptrdiff_t) sent);
+    }
+
+    std::size_t size() const noexcept { return waiting.size(); }
+
+private:
+    std::vector<NoteEvent> waiting;
+};
 } // namespace lynx

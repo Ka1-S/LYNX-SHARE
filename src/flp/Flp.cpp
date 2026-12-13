@@ -1,16 +1,26 @@
 #include "flp/Flp.h"
+#include "core/SafeLimits.h"
 
 #include <algorithm>
+#include <climits>
 #include <cctype>
 #include <limits>
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <unordered_map>
 
 namespace flp
 {
 namespace
 {
+// round 190wx (W5): one warning per malformed event made 3 file bytes into ~70 bytes of text: the first 1000 are kept
+void warn (Project& project, std::string text)
+{
+    if (project.warnings.size() < 1000)
+        project.warnings.push_back (std::move (text));
+}
+
 // Event IDs (names describe the meaning, they do not follow any API)
 enum : std::uint32_t
 {
@@ -200,6 +210,12 @@ std::string decodeUtf16 (std::span<const std::uint8_t> s)
         if (cp >= 0xD800 && cp <= 0xDFFF)
             cp = 0xFFFD;
 
+        // round 190wx (B4-1, FL's "Bien Duro" demo): a lone surrogate is not a character. Encoded as it was, it made
+        // invalid UTF-8 that the save's read-back refused ("cannot be saved after import"): U+FFFD, as FL's own text
+        // controls show it
+        if (cp >= 0xD800 && cp < 0xE000)
+            cp = 0xFFFD;
+
         appendUtf8 (out, cp);
     }
 
@@ -220,6 +236,11 @@ std::string decodeAnsi (std::span<const std::uint8_t> s)
 
     return out;
 }
+
+// round 190wx: FL's own limits (FL 2026: 999 patterns; Master + 126 inserts + Current; the Channel rack and the
+// arrangements are not limited this low in FL's UI, so their caps are far above any real project)
+constexpr std::size_t maxFlpPatterns = 1024, maxFlpChannels = 4096, maxFlpArrangements = 1024;
+constexpr int maxFlpInserts = 128; // (entries 0 … 127; one spare past them takes the events of a flood)
 
 template <typename T>
 T& findOrAdd (std::vector<T>& items, int index)
@@ -505,6 +526,8 @@ struct OldStepGrids
     static constexpr std::uint8_t defaults[rows] = { 64, 100, 64, 128, 128, 120, 0, 0, 60, 0 };
 
     std::map<std::pair<int, int>, std::vector<std::uint8_t>> grids; // (pattern, channel) -> rows * steps bytes
+    // round 190wx (G-5): 20 KB per grid from a 6-byte event; FL 1-11 projects use a few hundred
+    bool full() const { return grids.size() >= 8192; }
 
     std::vector<std::uint8_t>& grid (int pattern, int channel)
     {
@@ -522,7 +545,7 @@ struct OldStepGrids
     void set (int pattern, int channel, int row, int step, int value)
     {
         const auto it = grids.find ({ pattern, channel });
-        if (it == grids.end() && value == defaults[row])
+        if (it == grids.end() && (value == defaults[row] || full()))
             return;
         grid (pattern, channel)[(std::size_t) row * steps + (std::size_t) step] = (std::uint8_t) value;
     }
@@ -537,12 +560,13 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
     project.header = reader.header();
 
     if (project.header.format != 0 && kind == FileKind::project)
-        project.warnings.push_back ("format " + std::to_string (project.header.format) + " is not a project");
+        warn (project, "format " + std::to_string (project.header.format) + " is not a project");
 
     // Events are contextual: a NewChannel/NewPattern/Arrangement determines
     // who the following events belong to, until the next selector.
     enum class Section { global, channel, arrangement, mixer } section = Section::global;
     int currentChannel = -1, currentPattern = -1, currentArrangement = -1;
+    bool mixerOverflow = false; // round 190wx (G-6)
     // round 168g: 0x94 markers right after a pattern's 0x41 (before the next channel / playlist / arrangement / mixer
     // section) are that pattern's Piano roll markers, not the Playlist's (FL's demos: Edlan & Ella Noël pattern 10,
     // Sid De La Cruz's patterns' time signatures)
@@ -593,9 +617,28 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
     {
         return project.versionNumber > version (11, 5, 4) ? decodeUtf16 (e.data) : decodeAnsi (e.data);
     };
-    auto channel = [&]() -> Channel& { return findOrAdd (project.channels, currentChannel); };
-    auto pattern = [&]() -> Pattern& { return findOrAdd (project.patterns, currentPattern); };
-    auto arrangement = [&]() -> Arrangement& { return findOrAdd (project.arrangements, currentArrangement); };
+    // round 190wx (G-5): an index → position map instead of a linear search per event (65,536 channel events made
+    // 2e9 compares: a hang), and FL's own limits on how many there can be (a file past them is damaged, not a project)
+    std::unordered_map<int, std::size_t> channelAt, patternAt, arrangementAt;
+    auto indexed = [] (auto& items, std::unordered_map<int, std::size_t>& at, int index, std::size_t limit, const char* what) -> auto& {
+        if (const auto it = at.find (index); it != at.end() && it->second < items.size() && items[it->second].index == index)
+            return items[it->second];
+        for (std::size_t k = 0; k < items.size(); ++k) // (not in the map, or the list changed under it)
+            if (items[k].index == index)
+            {
+                at[index] = k;
+                return items[k];
+            }
+        if (items.size() >= limit)
+            throw Error (lynx::saferead::damaged (std::string ("more than ") + std::to_string (limit) + " " + what));
+        auto& item = items.emplace_back();
+        item.index = index;
+        at[index] = items.size() - 1;
+        return item;
+    };
+    auto channel = [&]() -> Channel& { return indexed (project.channels, channelAt, currentChannel, maxFlpChannels, "channels"); };
+    auto pattern = [&]() -> Pattern& { return indexed (project.patterns, patternAt, currentPattern, maxFlpPatterns, "patterns"); };
+    auto arrangement = [&]() -> Arrangement& { return indexed (project.arrangements, arrangementAt, currentArrangement, maxFlpArrangements, "arrangements"); };
     // FL before 12 (11.0.3 / 11.1.0 in the demos: Housework, Overcome) numbered a channel's plugin parameters from 0x2000,
     // FL 12 on from 0x8000 (ControlId::pluginParamBase); every FL 12+ demo uses 0x8000 and no other channel control lies in
     // 0x2000…0x7FFF (round 190pi: Overcome's "Cut" / "Res" / "Vol" clips on Sytrus' parameters 18 / 19 / 0 [EXEC: FL 2026
@@ -1066,7 +1109,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
             // FL <= 11 step grids (FUN_00f46490 → FUN_012d45b0): (value << 8) | step
             case 0x48: case 0x49: case 0x4D: case 0x4E: case 0x57: case 0x58: case 0x5B: case 0x5C:
             {
-                if (currentChannel < 0 || stepPattern < 0)
+                if (currentChannel < 0 || stepPattern < 0 || project.versionNumber >= version (11, 5, 0)) // (190wx: only FL 1-11 use them)
                     break;
                 const int step = (int) (e.value & 0xFF);
                 int value = (int) (e.value >> 8);
@@ -1098,7 +1141,8 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
             }
 
             case 0x44: // FL 1-3: bit i = step i on (FUN_00f46490 allocates the grid in any case)
-                if (currentChannel >= 0 && stepPattern >= 0)
+                if (currentChannel >= 0 && stepPattern >= 0 && project.versionNumber < version (11, 5, 0)
+                    && (oldSteps.grids.count ({ stepPattern, currentChannel }) != 0 || ! oldSteps.full()))
                 {
                     auto& g = oldSteps.grid (stepPattern, currentChannel);
                     for (int bit = 15; bit >= 0; --bit)
@@ -1144,7 +1188,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
 
                 if (e.data.size() % noteRecordSize != 0)
                 {
-                    project.warnings.push_back ("notes of pattern " + std::to_string (currentPattern)
+                    warn (project, "notes of pattern " + std::to_string (currentPattern)
                                                 + " have an unexpected size; ignored");
                     break;
                 }
@@ -1325,7 +1369,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
 
                 if (recordSize == 0)
                 {
-                    project.warnings.push_back ("playlist items with unexpected size; ignored");
+                    warn (project, "playlist items with unexpected size; ignored");
                     break;
                 }
 
@@ -1446,8 +1490,12 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
                     // files older than 5.3.7 store these at 1/100 scale (REA_rodada3 §2)
                     const auto scale = project.versionNumber != 0 && project.versionNumber < version (5, 3, 7) ? 100 : 1;
                     c.hasLevelAdjust = true;
-                    c.panAdj = readLE<std::int32_t> (e.data, 0) * scale;
-                    c.volAdj = readLE<std::int32_t> (e.data, 4) * scale;
+                    // (round 190yb: no int overflow on a damaged file's huge value)
+                    const auto scaled = [scale] (std::int32_t v) {
+                        return (std::int32_t) std::clamp<std::int64_t> ((std::int64_t) v * scale, INT32_MIN, INT32_MAX);
+                    };
+                    c.panAdj = scaled (readLE<std::int32_t> (e.data, 0));
+                    c.volAdj = scaled (readLE<std::int32_t> (e.data, 4));
                     if (e.data.size() >= 20) // (round 190dz) the rest of FL's Levels adjustment
                     {
                         c.adjUnknown = readLE<std::int32_t> (e.data, 8);
@@ -1591,7 +1639,7 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
 
                 if (automationHeaderSize + (std::size_t) count * automationPointSize > e.data.size())
                 {
-                    project.warnings.push_back ("automation of channel " + std::to_string (currentChannel) + " truncated; ignored");
+                    warn (project, "automation of channel " + std::to_string (currentChannel) + " truncated; ignored");
                     break;
                 }
 
@@ -1748,7 +1796,12 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
                 inPattern = false;
                 lastMarkers = nullptr;
                 section = Section::mixer;
-                auto& insert = mixerPreset ? project.mixer[1] : project.mixer.emplace_back();
+                // round 190wx (G-6): FL has 127 inserts and the Master; ten million 0xEC events made ten million
+                // inserts (2.3 GB). Past that the events go to one spare insert that is dropped at the end
+                if (! mixerPreset && project.mixer.size() > (std::size_t) maxFlpInserts)
+                    project.mixer.back() = {};
+                auto& insert = mixerPreset ? project.mixer[1] : project.mixer.size() > (std::size_t) maxFlpInserts ? project.mixer.back() : project.mixer.emplace_back();
+                mixerOverflow = mixerOverflow || project.mixer.size() > (std::size_t) maxFlpInserts;
                 if (! mixerPreset)
                 {
                     insert.index = (int) project.mixer.size() - 1;
@@ -1781,6 +1834,11 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
 
     if (section == Section::mixer)
         closeOldSlot();
+    if (mixerOverflow && project.mixer.size() > (std::size_t) maxFlpInserts)
+    {
+        project.mixer.pop_back();
+        warn (project, "mixer inserts past FL's 127 ignored");
+    }
 
     if (mixerPreset)
     {

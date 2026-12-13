@@ -126,7 +126,9 @@ std::size_t lengthHint (const std::uint8_t* bytes, std::size_t size) noexcept
             for (int k = 7; k >= 0; --k)
                 g = (g << 8) | bytes[at + 6 + (std::size_t) k];
             // (−1: no packet ends on that page; anything beyond 24 hours at 384 kHz: not a length)
-            return g == ~std::uint64_t { 0 } || g > 384000ull * 86400ull ? 0 : (std::size_t) g;
+            // (round 190wx, L-6: and no more than the file can hold. A 1 s file whose last granule said 3e10 reserved
+            // 133 GB per channel. Vorbis needs well over 1 bit per 16 samples even at its lowest rates)
+            return g == ~std::uint64_t { 0 } || g > 384000ull * 86400ull || g > (std::uint64_t) size * 128 ? 0 : (std::size_t) g;
         }
     return 0;
 }
@@ -134,6 +136,7 @@ std::size_t lengthHint (const std::uint8_t* bytes, std::size_t size) noexcept
 
 bool decode (const std::uint8_t* bytes, std::size_t size, Decoded& out)
 {
+    const auto maxFrames = std::min<std::uint64_t> (4ull * 3600ull * 192000ull, (std::uint64_t) size * 2048 + (1u << 22));
     out = {};
 
     if (bytes == nullptr || size == 0)
@@ -217,6 +220,9 @@ bool decode (const std::uint8_t* bytes, std::size_t size, Decoded& out)
 
                 for (int n; (n = vorbis_synthesis_pcmout (&link.dsp, &pcm)) > 0;)
                 {
+                    // round 190wx: no more samples than the file can hold (a "silence bomb" grew without end)
+                    if (out.data[0].size() + (std::size_t) n > maxFrames)
+                        return out.channels > 0 && ! out.data[0].empty();
                     for (int c = 0; c < channels; ++c)
                         out.data[(std::size_t) c].insert (out.data[(std::size_t) c].end(), pcm[c], pcm[c] + n);
                     vorbis_synthesis_read (&link.dsp, n);

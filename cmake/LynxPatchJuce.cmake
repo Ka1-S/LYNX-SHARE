@@ -1240,6 +1240,16 @@ function(lynx_patch_juce_file file)
         lynx_juce_fix("Direct2D buffers grow: members (fix 68)" "LYNX patch (round 190wv, fix 68): the buffers' size and"
             "    ComSmartPtr<IDXGISwapChain1> chain;|NL|    ComSmartPtr<ID2D1Bitmap1> buffer;|NL|    std::optional<WindowsScopedEvent> swapChainEvent;|NL|};"
             "    ComSmartPtr<IDXGISwapChain1> chain;|NL|    ComSmartPtr<ID2D1Bitmap1> buffer;|NL|    std::optional<WindowsScopedEvent> swapChainEvent;|NL||NL|    // LYNX patch (round 190wv, fix 68): the buffers' size and the part of them shown|NL|    Rectangle<int> lynxAlloc, lynxSource;|NL||NL|    static bool lynxGrowOn()|NL|    {|NL|        static const bool on = SystemStats::getEnvironmentVariable (\"LYNX_D2D_GROW\", {}) != \"0\";|NL|        return on;|NL|    }|NL||NL|    static Rectangle<int> lynxGrown (Rectangle<int> size)|NL|    {|NL|        const auto up = [] (int v) { return (v + 64 + 127) / 128 * 128; };|NL|        return Rectangle<int> (up (size.getWidth()), up (size.getHeight()))|NL|                   .getIntersection ({ Direct2DGraphicsContext::maxFrameSize, Direct2DGraphicsContext::maxFrameSize });|NL|    }|NL||NL|    bool lynxSetSource (Rectangle<int> size)|NL|    {|NL|        ComSmartPtr<IDXGISwapChain2> chain2;|NL|        if (chain == nullptr || FAILED (chain.QueryInterface (chain2)) || chain2 == nullptr)|NL|            return false;|NL||NL|        if (FAILED (chain2->SetSourceSize ((UINT) size.getWidth(), (UINT) size.getHeight())))|NL|            return false;|NL||NL|        lynxSource = size;|NL|        return true;|NL|    }|NL|};")
+    elseif(file MATCHES "juce_JSON.cpp$")
+        # --- fix 93 (round 190yb, fuzzing): a JSON integer of more than 18 digits overflowed int64 (undefined behaviour) in
+        # a .lynx project, a channel / effect / mixer-track state or the clipboard. Unsigned arithmetic wraps the same
+        # way the machine did, without the undefined behaviour; every number that fits reads as before.
+        lynx_juce_fix("JSON integers without signed overflow (fix 93)" "LYNX patch (fix 93, round 190yb)"
+            "                intValue = intValue * 10 + digit;"
+            "                intValue = (int64) ((uint64) intValue * 10u + (uint64) digit); // LYNX patch (fix 93, round 190yb): no signed overflow")
+        lynx_juce_fix("JSON integers without signed overflow, sign (fix 93)" "LYNX patch (fix 93): the sign"
+            "        auto correctedValue = isNegative ? -intValue : intValue;"
+            "        auto correctedValue = isNegative ? (int64) (0u - (uint64) intValue) : intValue; // LYNX patch (fix 93): the sign")
     elseif(file MATCHES "juce_Direct2DHwndContext_windows.cpp$")
         lynx_juce_fix("Direct2D present pacing: declarations" "LYNX patch (round 190gv, fix 33): JUCE 8.0.4 paced"
             "namespace juce|NL|{|NL||NL|struct Direct2DHwndContext::HwndPimpl : public Direct2DGraphicsContext::Pimpl|NL|{"
@@ -1314,6 +1324,7 @@ function(lynx_patch_juce juce_dir)
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_processors/format_types/juce_LV2PluginFormat.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp")
     lynx_patch_juce_file("${juce_dir}/modules/juce_core/native/juce_NamedPipe_posix.cpp") # (fix 63)
+    lynx_patch_juce_file("${juce_dir}/modules/juce_core/json/juce_JSON.cpp") # (fix 93)
     # (macOS only, round 190vq: a Linux or Windows configure never rewrites it in a JUCE checkout that others share)
     if(APPLE)
         lynx_patch_juce_file("${juce_dir}/modules/juce_gui_basics/native/juce_NSViewComponentPeer_mac.mm") # (fix 67)

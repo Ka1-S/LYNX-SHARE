@@ -1,4 +1,6 @@
 #include "engine/AudioEngine.h"
+#include "engine/SafeText.h"
+#include "core/SafeLimits.h"
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
@@ -2158,7 +2160,7 @@ void AudioEngine::sendLiveNote (int channel, int key, float velocity, bool on, b
     e.channel = channel;
     e.key = key;
     e.velocity = velocity;
-    liveEvents.push (e);
+    liveBacklog.push (liveEvents, e);
     // (round 170d: recorded during the count-in too, at the audio clock's position)
     const auto now = juce::Time::getMillisecondCounterHiRes();
     const auto taking = record && transport.recording.load() && (transport.playing.load() || isCountingIn());
@@ -2182,7 +2184,7 @@ void AudioEngine::sendGuiNote (int channel, int key, float velocity, bool on)
     e.channel = channel;
     e.key = key;
     e.velocity = velocity;
-    liveEvents.push (e);
+    liveBacklog.push (liveEvents, e);
     const auto now = juce::Time::getMillisecondCounterHiRes();
     const auto taking = transport.recording.load() && (transport.playing.load() || isCountingIn());
     logPlayedNote (channel, key, velocity, on, transport.playing.load() ? recordTickFor (now) : -1.0, taking);
@@ -3099,7 +3101,10 @@ void AudioEngine::finishAudioTake()
 
     // FL: Loop record over a loop region, without a punch
     const auto loopRecorded = recordOptions.loopRecord && ! keepPunch.has_value() && song.mode == PlayMode::song && song.loopPlays();
-    const takes::TakeOptions takeOptions { loopRecorded, recordOptions.mode == RecordMode::overdub, recordOptions.lastLoopPassPlays };
+    // (FL sets its group / name flags only with "Auto-create audio clip" on, FUN_0126e690: round 190xr)
+    const takes::TakeOptions takeOptions { loopRecorded, recordOptions.mode == RecordMode::overdub, recordOptions.lastLoopPassPlays,
+                                           recordOptions.autoCreateClip && recordOptions.groupLoopTakes,
+                                           recordOptions.autoCreateClip && recordOptions.autoNameTracks };
     // (one undo step for every take of the recording; placeTakeClips places each file on its own, in this order)
     editSong ([made, takeOptions] (Song& s) {
         for (const auto& [file, parts] : made)
@@ -3543,6 +3548,19 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
     {
         const auto cc = m.getControllerNumber();
         controllerQueue.push ({ cc, m.getChannel() - 1, m.getControllerValue(), device.port });
+        // round 190xr: FL's step edit, "If you have a sustain pedal, press it to skip steps" (manual "Step edit"): the
+        // pedal going down is a skip (MainComponent::applyStepEdit); a half-pedal's stream of values counts once
+        if (cc == 64 && stepEditOn.load (std::memory_order_relaxed))
+        {
+            if (m.getControllerValue() < 64)
+                stepPedalDown.store (false, std::memory_order_relaxed);
+            else if (! stepPedalDown.exchange (true, std::memory_order_relaxed))
+            {
+                const juce::SpinLock::ScopedLockType lock (scoreLogLock);
+                if (stepEditQueue.size() < 512)
+                    stepEditQueue.push_back ({ -1, 0, 0.0f, true, true });
+            }
+        }
         // FL's "Foot pedal controls note off" (round 187a [DECOMP FUN_00fdb260]): with it on, CC 64 / CC 66 hold the
         // played channels' notes and don't reach the plugins
         if (const auto mode = PedalHold::modeFor (cc, m.getControllerValue()); mode >= 0 && footPedalNoteOff.load (std::memory_order_relaxed))
@@ -5521,6 +5539,12 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
     const auto bandFolder = ProjectPackage::garageBandPackage (file);
     {
         const loadtrace::Scope timing ("read_project");
+        // (round 190wx, W5: a project file past 1 GB is not one; the readers' values cost 10 to 50 times the file)
+        if (bandFolder == juce::File() && ! file.hasFileExtension ("zip") && file.getSize() > (1ll << 30))
+        {
+            out.error = utf8 (saferead::damaged ("the file is larger than 1 GB").c_str());
+            return;
+        }
         if (bandFolder == juce::File() && ! file.loadFileAsData (data))
         {
             out.error = utf8 ("could not read the file");
@@ -5992,6 +6016,18 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
     {
         out.error = juce::String::fromUTF8 (e.what());
     }
+    // round 190wx (G-3, L-9): a file whose sizes ask for more memory than there is, or that makes a reader throw, is
+    // refused as damaged; an uncaught std::bad_alloc ended LYNX
+    catch (const std::bad_alloc&)
+    {
+        out.ok = false;
+        out.error = juce::String (saferead::damaged ("it asks for more memory than any project needs").c_str());
+    }
+    catch (const std::exception& e)
+    {
+        out.ok = false;
+        out.error = juce::String (saferead::damaged (e.what()).c_str());
+    }
 }
 
 void AudioEngine::adoptPrepared (PreparedFlp& prepared)
@@ -6134,7 +6170,7 @@ bool AudioEngine::importFlpFile (const juce::File& file, juce::String& error, co
             PluginHost::newOpen();
             plugins.startModulesFor (flpForeignPlugins (flp::parseProject ({ static_cast<const std::uint8_t*> (data.getData()), data.getSize() })));
         }
-        catch (const flp::Error&)
+        catch (const std::exception&) // (round 190wx: also std::bad_alloc; flp::Error is one)
         {
         }
     PreparedFlp prepared;
@@ -7557,6 +7593,8 @@ void AudioEngine::applyTargetValues (const std::vector<std::pair<AutomationTarge
 
 void AudioEngine::timerCallback()
 {
+    liveBacklog.flush (liveEvents); // (round 190yb: the note-offs that did not fit the live queue)
+
     // MIDI inputs: open the enabled devices that appeared (or were not ready) and reopen the ones that came back
     if (midiOpen && ++midiCheckTicks >= 60) // every 2 s
     {
@@ -7670,6 +7708,11 @@ void AudioEngine::watchAudioDevice()
             }
         return false;
     };
+    // round 190xr: PipeWire with no session manager opens and never calls back (core/DeviceLoss.h SilenceWatch)
+    if (silenceWatch.update (now, device != nullptr && device->isPlaying(), blockTimeMs.load (std::memory_order_acquire),
+                             juce::Time::getMillisecondCounterHiRes())
+        && now.type == "PipeWire" && onAudioDeviceNoCallbacks)
+        onAudioDeviceNoCallbacks (lynx::utf8text::toJuce (now.name));
     switch (deviceWatch.update (now, listed))
     {
         case deviceloss::Event::none:

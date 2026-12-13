@@ -1,7 +1,9 @@
 #include "core/XmlLite.h"
+#include "core/SafeLimits.h"
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstdlib>
 
 namespace lynx::xml
@@ -100,6 +102,7 @@ bool Document::parse (std::string text, std::string* error)
         i = 3; // UTF-8 BOM
 
     std::vector<std::uint32_t> stack, lastChild;
+    const std::size_t maxNodes = 24u << 20; // round 190wx: about 1 GB of nodes; Live's biggest sets hold under 2 M
     // texts are collected per node while it is open, then appended contiguously when it closes
     std::vector<std::vector<std::string_view>> pendingText;
     nodes.reserve (n / 40);
@@ -222,6 +225,12 @@ bool Document::parse (std::string text, std::string* error)
             ++j;
         }
         node.attrCount = (std::uint32_t) attrs.size() - node.firstAttr;
+        // round 190wx: a damaged or hostile file cannot make every recursive walk over the tree overflow its stack
+        // (.dawproject, .als, .mmp, .band plists: one limit for all), nor turn 4 bytes per element into 40
+        if (stack.size() >= (std::size_t) saferead::maxNesting)
+            return fail ("damaged file: elements nested too deep", i);
+        if (nodes.size() >= maxNodes)
+            return fail ("damaged file: too many elements", i);
         const auto index = (std::uint32_t) nodes.size();
         nodes.push_back (node);
         if (! stack.empty())
@@ -367,7 +376,8 @@ double Element::number (std::string_view p, double fallback) const
     const auto v = e.attr ("Value");
     char* end = nullptr;
     const auto d = std::strtod (v.c_str(), &end);
-    return end != v.c_str() ? d : fallback;
+    // (round 190yb: "nan" / "inf" — never in a real file — read as absent: the readers convert numbers to integers)
+    return end != v.c_str() && std::isfinite (d) ? d : fallback;
 }
 
 bool Element::boolean (std::string_view p, bool fallback) const

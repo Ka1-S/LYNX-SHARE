@@ -1,4 +1,5 @@
 #include "engine/ClapFormat.h"
+#include "engine/SafeText.h"
 #include "engine/JsfxFormat.h"
 #include "engine/Vst2Format.h"
 
@@ -112,17 +113,17 @@ bool hasFeature (const clap_plugin_descriptor_t& d, const char* feature)
 
 int idHash (const char* pluginId)
 {
-    return juce::String::fromUTF8 (pluginId).hashCode();
+    return lynx::utf8text::toJuce (pluginId).hashCode();
 }
 
 juce::PluginDescription describe (const clap_plugin_descriptor_t& d, const juce::File& file, int pluginsInFile)
 {
     juce::PluginDescription p;
-    p.name = juce::String::fromUTF8 (d.name);
-    p.descriptiveName = juce::String::fromUTF8 (d.description != nullptr ? d.description : d.name);
+    p.name = lynx::utf8text::toJuce (d.name);
+    p.descriptiveName = lynx::utf8text::toJuce (d.description != nullptr ? d.description : d.name);
     p.pluginFormatName = ClapPluginFormat::formatName;
-    p.manufacturerName = juce::String::fromUTF8 (d.vendor != nullptr ? d.vendor : "");
-    p.version = juce::String::fromUTF8 (d.version != nullptr ? d.version : "");
+    p.manufacturerName = lynx::utf8text::toJuce (d.vendor != nullptr ? d.vendor : "");
+    p.version = lynx::utf8text::toJuce (d.version != nullptr ? d.version : "");
     p.fileOrIdentifier = file.getFullPathName();
     p.lastFileModTime = file.getLastModificationTime();
     p.lastInfoUpdateTime = juce::Time::getCurrentTime();
@@ -134,7 +135,7 @@ juce::PluginDescription describe (const clap_plugin_descriptor_t& d, const juce:
 
     juce::StringArray features;
     for (auto* f = d.features; f != nullptr && *f != nullptr; ++f)
-        features.add (juce::String::fromUTF8 (*f));
+        features.add (lynx::utf8text::toJuce (*f));
     p.category = features.joinIntoString ("|");
     return p;
 }
@@ -226,7 +227,7 @@ public:
           maximum (info.max_value),
           defaultValue (info.default_value),
           flags (info.flags),
-          name (juce::String::fromUTF8 (info.name))
+          name (lynx::utf8text::toJuce (info.name))
     {
         normalised.store (toNormalised (current));
     }
@@ -960,8 +961,8 @@ public:
             if (! remoteControlsExt->get (plugin, i, &page))
                 continue;
             ClapRemotePage out;
-            out.section = juce::String::fromUTF8 (page.section_name);
-            out.name = juce::String::fromUTF8 (page.page_name);
+            out.section = lynx::utf8text::toJuce (page.section_name);
+            out.name = lynx::utf8text::toJuce (page.page_name);
             out.forPreset = page.is_for_preset;
             for (int k = 0; k < CLAP_REMOTE_CONTROLS_COUNT; ++k)
             {
@@ -1018,7 +1019,7 @@ public:
         char text[256] {};
 
         if (params != nullptr && juce::MessageManager::existsAndIsCurrentThread() && params->value_to_text (plugin, id, value, text, sizeof (text)))
-            return juce::String::fromUTF8 (text);
+            return lynx::utf8text::toJuce (text);
 
         return juce::String (value, 3);
     }
@@ -1647,7 +1648,7 @@ std::vector<FoundPreset> discoverPresets (const ClapModule& module)
         indexer.indexer_data = &crawl;
         indexer.declare_filetype = [] (const clap_preset_discovery_indexer_t* x, const clap_preset_discovery_filetype_t* t) {
             if (t != nullptr)
-                static_cast<Crawl*> (x->indexer_data)->extensions.add (juce::String::fromUTF8 (t->file_extension != nullptr ? t->file_extension : ""));
+                static_cast<Crawl*> (x->indexer_data)->extensions.add (lynx::utf8text::toJuce (t->file_extension != nullptr ? t->file_extension : ""));
             return true;
         };
         indexer.declare_location = [] (const clap_preset_discovery_indexer_t* x, const clap_preset_discovery_location_t* l) {
@@ -1655,8 +1656,8 @@ std::vector<FoundPreset> discoverPresets (const ClapModule& module)
                 return false;
             auto* c = static_cast<Crawl*> (x->indexer_data);
             c->locations.push_back (*l);
-            c->locationNames.push_back (juce::String::fromUTF8 (l->name != nullptr ? l->name : ""));
-            c->locationPaths.push_back (juce::String::fromUTF8 (l->location != nullptr ? l->location : ""));
+            c->locationNames.push_back (lynx::utf8text::toJuce (l->name != nullptr ? l->name : ""));
+            c->locationPaths.push_back (lynx::utf8text::toJuce (l->location != nullptr ? l->location : ""));
             return true;
         };
         indexer.declare_soundpack = [] (const clap_preset_discovery_indexer_t*, const clap_preset_discovery_soundpack_t*) { return true; };
@@ -1675,8 +1676,8 @@ std::vector<FoundPreset> discoverPresets (const ClapModule& module)
                 if (c->found.size() >= maxPresets)
                     return false;
                 FoundPreset p;
-                p.preset.name = juce::String::fromUTF8 (name != nullptr ? name : "");
-                p.preset.loadKey = juce::String::fromUTF8 (key != nullptr ? key : "");
+                p.preset.name = lynx::utf8text::toJuce (name != nullptr ? name : "");
+                p.preset.loadKey = lynx::utf8text::toJuce (key != nullptr ? key : "");
                 p.preset.location = c->path;
                 p.preset.kind = c->kind;
                 if (p.preset.name.isEmpty())
@@ -1687,7 +1688,7 @@ std::vector<FoundPreset> discoverPresets (const ClapModule& module)
             receiver.add_plugin_id = [] (const clap_preset_discovery_metadata_receiver_t* r, const clap_universal_plugin_id_t* id) {
                 auto* c = static_cast<Crawl*> (r->receiver_data);
                 if (id != nullptr && id->id != nullptr && ! c->found.empty() && (id->abi == nullptr || std::strcmp (id->abi, "clap") == 0))
-                    c->found.back().pluginIds.add (juce::String::fromUTF8 (id->id));
+                    c->found.back().pluginIds.add (lynx::utf8text::toJuce (id->id));
             };
             receiver.set_soundpack_id = [] (const clap_preset_discovery_metadata_receiver_t*, const char*) {};
             receiver.set_flags = [] (const clap_preset_discovery_metadata_receiver_t*, uint32_t) {};
@@ -1793,7 +1794,7 @@ const std::vector<ClapInstance::Preset>& ClapInstance::presets()
         if (found == nullptr)
             return none; // (still being found: the preset bar asks again when its menu opens)
         presetsFound = true;
-        const auto ownId = juce::String::fromUTF8 (plugin->desc != nullptr && plugin->desc->id != nullptr ? plugin->desc->id : "");
+        const auto ownId = lynx::utf8text::toJuce (plugin->desc != nullptr && plugin->desc->id != nullptr ? plugin->desc->id : "");
         for (const auto& p : *found)
             if (p.pluginIds.isEmpty() || p.pluginIds.contains (ownId))
                 presetList.push_back (p.preset);
@@ -1961,7 +1962,7 @@ juce::String describeClapPlugin (juce::AudioPluginInstance& plugin)
     if (clap == nullptr)
         return "not a CLAP plugin\n";
     juce::String out;
-    out << "plugin=" << plugin.getName() << " id=" << juce::String::fromUTF8 (clap->plugin->desc != nullptr ? clap->plugin->desc->id : "?") << "\n";
+    out << "plugin=" << plugin.getName() << " id=" << lynx::utf8text::toJuce (clap->plugin->desc != nullptr ? clap->plugin->desc->id : "?") << "\n";
     out << "extensions=" << clap->extensionsOffered().joinIntoString (" ") << "\n";
     out << "parameters=" << plugin.getParameters().size() << "\n";
     out << "latency=" << plugin.getLatencySamples() << " tail_seconds=" << plugin.getTailLengthSeconds() << "\n";

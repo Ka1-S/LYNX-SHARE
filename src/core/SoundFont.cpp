@@ -502,6 +502,14 @@ std::string fileStamp (const std::string& path)
 }
 } // namespace
 
+std::shared_ptr<FontHandle> FontLibrary::adopt (std::shared_ptr<const Font> font)
+{
+    auto handle = std::make_shared<FontHandle> (font != nullptr ? font->path : std::string());
+    const auto failed = font == nullptr;
+    handle->finish (std::move (font), failed ? "no font" : std::string());
+    return handle;
+}
+
 std::shared_ptr<FontHandle> FontLibrary::obtain (const std::string& path, bool now)
 {
     const auto key = path + "|" + fileStamp (path);
@@ -538,6 +546,97 @@ std::shared_ptr<FontHandle> FontLibrary::obtain (const std::string& path, bool n
         std::thread (load).detach();
     return handle;
 }
+
+// --- SoundFont 2.01 modulators (round 190yb) --------------------------------------------------------------------------
+
+namespace mods
+{
+const std::array<Modulator, 10>& defaults() noexcept
+{
+    // spec §8.4.1 … §8.4.10 (source, destination generator, amount source, transform, amount)
+    static const std::array<Modulator, 10> list { {
+        { 0x0502, 48, 0, 0, 960.0f },     // velocity (negative, concave) → initial attenuation
+        { 0x0102, 8, 0, 0, -2400.0f },    // velocity (negative, linear) → initial filter cut-off
+        { 0x000D, 6, 0, 0, 50.0f },       // channel pressure → vibrato LFO to pitch
+        { 0x0081, 6, 0, 0, 50.0f },       // CC 1 (mod wheel) → vibrato LFO to pitch
+        { 0x0587, 48, 0, 0, 960.0f },     // CC 7 (volume, negative, concave) → initial attenuation
+        { 0x028A, 17, 0, 0, 1000.0f },    // CC 10 (pan, bipolar) → pan
+        { 0x058B, 48, 0, 0, 960.0f },     // CC 11 (expression, negative, concave) → initial attenuation
+        { 0x00DB, 16, 0, 0, 200.0f },     // CC 91 → reverb send
+        { 0x00DD, 15, 0, 0, 200.0f },     // CC 93 → chorus send
+        { 0x020E, 52, 0x0010, 0, 12700.0f }, // pitch wheel (bipolar) × pitch wheel sensitivity → fine tune
+    } };
+    return list;
+}
+
+namespace
+{
+bool sourceKnown (std::uint16_t src, bool primary) noexcept
+{
+    if ((src >> 10) > 3) // curve types beyond switch: reserved
+        return false;
+    const auto index = src & 0x7F;
+    if ((src & 0x80) != 0) // a MIDI controller: not bank select, data entry, (N)RPN or the channel mode messages
+        return ! (index == 0 || index == 6 || index == 32 || index == 38 || (index >= 98 && index <= 101) || index >= 120);
+    // general controllers: no controller (FluidSynth ignores a modulator whose primary source is none), velocity, key,
+    // poly pressure, channel pressure, pitch wheel, its sensitivity; 127 (a link to another modulator) is not supported
+    return (index == 0 && ! primary) || index == 2 || index == 3 || index == 10 || index == 13 || index == 14 || index == 16;
+}
+
+// −(20/96) · log10((1 − x)²): the spec's concave curve (0…1; 960 cB of it is 40·log10 of the velocity)
+float concave (float x) noexcept
+{
+    if (x <= 0.0f)
+        return 0.0f;
+    if (x >= 1.0f)
+        return 1.0f;
+    return std::clamp (-(20.0f / 96.0f) * std::log10 ((1.0f - x) * (1.0f - x)), 0.0f, 1.0f);
+}
+} // namespace
+
+bool supported (const Modulator& m) noexcept
+{
+    if ((m.dest & 0x8000) != 0 || ! std::isfinite (m.amount)) // (a destination that is another modulator: not supported)
+        return false;
+    switch (m.dest)
+    {
+        case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 13: // LFO / envelope routings, cut-off, Q, tremolo
+        case 15: case 16: case 17:                                         // chorus, reverb, pan
+        case 21: case 22: case 23: case 24:                                // LFO delays and frequencies
+        case 25: case 26: case 27: case 28: case 29: case 30:              // modulation envelope
+        case 33: case 34: case 35: case 36: case 37: case 38:              // volume envelope
+        case 48: case 51: case 52:                                         // attenuation, coarse / fine tune
+            break;
+        default:
+            return false;
+    }
+    return (m.trans == 0 || m.trans == 2) && sourceKnown (m.src, true) && sourceKnown (m.amtSrc, false);
+}
+
+float mapSource (std::uint16_t src, float x01) noexcept
+{
+    const auto type = src >> 10;
+    auto x = std::clamp (x01, 0.0f, 1.0f);
+    if ((src & 0x100) != 0) // negative direction: max → min
+        x = 1.0f - x;
+    const auto curve = [type] (float t) {
+        switch (type)
+        {
+            case 1: return concave (t);
+            case 2: return 1.0f - concave (1.0f - t); // convex
+            case 3: return t >= 0.5f ? 1.0f : 0.0f;   // switch
+            default: return t;                        // linear
+        }
+    };
+    if ((src & 0x200) == 0) // unipolar 0…1
+        return curve (x);
+    if (type == 0)
+        return 2.0f * x - 1.0f;
+    if (type == 3)
+        return x >= 0.5f ? 1.0f : -1.0f;
+    return x >= 0.5f ? curve (2.0f * x - 1.0f) : -curve (1.0f - 2.0f * x); // bipolar concave / convex
+}
+} // namespace mods
 
 // --- the voice engine ---------------------------------------------------------------------------------------------------
 
@@ -828,6 +927,10 @@ struct Voice
     // issue #271 (round 190qo): what a slide note's velocity / pan moves — the level and cut-off without the velocity,
     // and the region's own pan
     float levelBase = 1, cutoffBase = 13500, regionPan = 0;
+    // round 190yb: the region has its own SF2 modulators (Region::modulators); false = the defaults only, as before
+    bool modulated = false;
+    int playedKey = 60;
+    float notePan = 0, velPart = 1, qDb = 0; // (the velocity's share of the level, the note's pan, the filter's Q in dB)
 };
 
 // Freeverb-style stereo reverb (mono in), buffers sized in prepare()
@@ -1252,6 +1355,8 @@ private:
     void controller (int cc, int value) noexcept
     {
         const auto v = (float) value / 127.0f;
+        if (cc >= 0 && cc < 128)
+            ccValues[(std::size_t) cc] = (std::uint8_t) std::clamp (value, 0, 127); // (round 190yb: modulator sources)
         switch (cc)
         {
             case 0: bankSelect = value; break;
@@ -1287,6 +1392,7 @@ private:
                 break;
             case 121: // reset all controllers
                 modWheel = 0, ccExpression = 1, ccPan = 0, bend = 0, pressure = 0, sustainPedal = false, rpnBend = -1;
+                ccValues[1] = 0, ccValues[10] = 64, ccValues[11] = 127, ccValues[64] = 0;
                 break;
             case 123: case 124: case 125: case 126: case 127:
                 allNotesOff();
@@ -1476,6 +1582,67 @@ private:
         }
     }
 
+    // --- SF2 modulators (round 190yb) --------------------------------------------------------------------------------
+
+    using GenSums = std::array<float, 61>; // a modulated voice's per-generator offsets (spec units: cents, cB, 0.1 %, timecents)
+
+    // A modulator source's controller position, 0…1: a 7-bit value / 128, the pitch wheel / 16384, as SoundFont
+    // players (FluidSynth) normalise them
+    float modInput (std::uint16_t src, const Voice& v) const noexcept
+    {
+        const auto index = src & 0x7F;
+        if ((src & 0x80) != 0)
+            return index == 1 ? std::max (modWheel, param (pModWheel)) * (127.0f / 128.0f) // (the MOD knob: the wheel's rest)
+                              : (float) ccValues[(std::size_t) index] / 128.0f;
+        switch (index)
+        {
+            case 2: return (float) v.velocity / 128.0f;
+            case 3: return (float) v.playedKey / 128.0f;
+            case 13: return pressure * (127.0f / 128.0f);
+            case 14: return std::clamp ((bend + 1.0f) * 0.5f, 0.0f, 1.0f); // (raw / 16384)
+            case 16: return std::clamp ((rpnBend >= 0 ? rpnBend : param (pBendRange)) / 128.0f, 0.0f, 1.0f);
+            default: return 0.0f; // (poly pressure: LYNX keeps none)
+        }
+    }
+
+    // Whether LYNX's own code plays default modulator k for this voice (not replaced by the font, or the user's velocity
+    // curve chosen over the font's velocity → attenuation)
+    bool builtinDefault (const Voice& v, int k) const noexcept
+    {
+        if ((v.region->overriddenDefaults & (1u << k)) == 0)
+            return true;
+        return k == 0 && (v.region->sfz || (int) param (pVelocityCurve) != 0);
+    }
+
+    void modSums (const Voice& v, GenSums& g) const noexcept
+    {
+        g.fill (0.0f);
+        const auto& defaults = mods::defaults();
+        for (const auto& m : v.region->modulators)
+        {
+            if (mods::identical (m, defaults[0]) && builtinDefault (v, 0))
+                continue;
+            if (mods::identical (m, defaults[1]) && param (pVelocityToCutoff) < 0.5f) // (FL's "velocity → cut-off" switch)
+                continue;
+            auto value = m.amount * mods::mapSource (m.src, modInput (m.src, v));
+            if ((m.amtSrc & 0xFF) != 0)
+                value *= mods::mapSource (m.amtSrc, modInput (m.amtSrc, v));
+            if (m.dest < g.size())
+                g[m.dest] += m.trans == 2 ? std::abs (value) : value;
+        }
+    }
+
+    // a time in seconds (or in timecents: `inTimecents`) moved by `cents` timecents
+    static float movedTime (float value, float cents, bool inTimecents) noexcept
+    {
+        if (cents == 0.0f)
+            return value;
+        if (inTimecents)
+            return value + cents;
+        const auto tc = (value <= 0.0f ? -12000.0f : 1200.0f * std::log2 (value)) + cents;
+        return timecentsToSeconds (tc);
+    }
+
     void startVoice (Voice& v, const Region& r, int presetIndex, int key, int playedKey, int vel, float notePan, float noteCents, bool drums) noexcept
     {
         if (r.sfz && r.group != 0) // SFZ: this region's group stops the voices whose off_by is that group
@@ -1500,31 +1667,47 @@ private:
         v.loopUntilRelease = loops && r.loop == LoopMode::untilRelease;
         v.baseCents = (float) (playedKey - r.rootKey) * (float) r.keyTrack + (float) r.transpose * 100.0f + (float) r.tune + noteCents;
         v.restAtStart = restCents;
+        v.playedKey = playedKey, v.notePan = notePan;
+        // round 190yb: the font's own modulators at the note's start (velocity, key, the controllers as they are now);
+        // the envelopes and LFOs take their offsets here, the rest moves in renderBlock
+        v.modulated = ! r.modulators.empty();
+        GenSums g {};
+        if (v.modulated)
+            modSums (v, g);
+        const auto mt = [&g, &v] (float value, float perKey, int gen) {
+            return v.modulated ? movedTime (value, g[(std::size_t) gen], perKey != 0.0f) : value;
+        };
+        const auto mfreq = [&g, &v] (int cents, int gen) { return v.modulated ? (float) cents + g[(std::size_t) gen] : (float) cents; };
 
         // envelopes: the region's, the overrides when their knob is above the minimum
         const auto keyAdjust = [playedKey] (float value, float perKey) { return perKey != 0.0f ? timecentsToSeconds (value + perKey * (float) (60 - playedKey)) : value; };
-        auto attack = r.ampEnv.attack, decay = keyAdjust (r.ampEnv.decay, r.ampEnv.keynumToDecay), sustainGain = r.ampEnv.sustain, rel = r.ampEnv.release;
-        const auto hold = keyAdjust (r.ampEnv.hold, r.ampEnv.keynumToHold);
+        auto attack = mt (r.ampEnv.attack, 0.0f, 34), decay = keyAdjust (mt (r.ampEnv.decay, r.ampEnv.keynumToDecay, 36), r.ampEnv.keynumToDecay),
+             sustainGain = v.modulated && g[37] != 0.0f ? r.ampEnv.sustain * dbToGain (-0.1f * g[37]) : r.ampEnv.sustain,
+             rel = mt (r.ampEnv.release, 0.0f, 38);
+        const auto hold = keyAdjust (mt (r.ampEnv.hold, r.ampEnv.keynumToHold, 35), r.ampEnv.keynumToHold);
         if (param (pAttack) > 0.0f) attack = knobSeconds (param (pAttack));
         if (param (pDecay) > 0.0f) decay = knobSeconds (param (pDecay));
         if (param (pSustain) > 0.0f) sustainGain = param (pSustain);
         if (param (pRelease) > 0.0f) rel = knobSeconds (param (pRelease));
-        v.amp.start (r.ampEnv.delay, attack, hold, decay, sustainGain, rel, param (pEmuEnvelope) >= 0.5f);
-        v.mod.start (r.modEnv.delay, r.modEnv.attack, keyAdjust (r.modEnv.hold, r.modEnv.keynumToHold),
-                     keyAdjust (r.modEnv.decay, r.modEnv.keynumToDecay), r.modEnv.sustain, r.modEnv.release);
-        v.modLfo.start (r.delayModLfo, 8.176f * centsToRatio ((float) r.freqModLfo));
+        v.amp.start (mt (r.ampEnv.delay, 0.0f, 33), attack, hold, decay, sustainGain, rel, param (pEmuEnvelope) >= 0.5f);
+        v.mod.start (mt (r.modEnv.delay, 0.0f, 25), mt (r.modEnv.attack, 0.0f, 26), keyAdjust (mt (r.modEnv.hold, r.modEnv.keynumToHold, 27), r.modEnv.keynumToHold),
+                     keyAdjust (mt (r.modEnv.decay, r.modEnv.keynumToDecay, 28), r.modEnv.keynumToDecay),
+                     v.modulated ? std::clamp (r.modEnv.sustain - g[29] / 1000.0f, 0.0f, 1.0f) : r.modEnv.sustain, mt (r.modEnv.release, 0.0f, 30));
+        v.modLfo.start (mt (r.delayModLfo, 0.0f, 21), 8.176f * centsToRatio (mfreq (r.freqModLfo, 22)));
         if (param (pLfoAmount) > 0.0f || param (pLfoSpeed) > 0.0f || param (pLfoDelay) > 0.0f)
-            v.vibLfo.start (param (pLfoDelay) > 0.0f ? knobSeconds (param (pLfoDelay)) : r.delayVibLfo,
-                            param (pLfoSpeed) > 0.0f ? knobLfoHz (param (pLfoSpeed)) : 8.176f * centsToRatio ((float) r.freqVibLfo));
+            v.vibLfo.start (param (pLfoDelay) > 0.0f ? knobSeconds (param (pLfoDelay)) : mt (r.delayVibLfo, 0.0f, 23),
+                            param (pLfoSpeed) > 0.0f ? knobLfoHz (param (pLfoSpeed)) : 8.176f * centsToRatio (mfreq (r.freqVibLfo, 24)));
         else
-            v.vibLfo.start (r.delayVibLfo, 8.176f * centsToRatio ((float) r.freqVibLfo));
+            v.vibLfo.start (mt (r.delayVibLfo, 0.0f, 23), 8.176f * centsToRatio (mfreq (r.freqVibLfo, 24)));
 
         // level: attenuation (EMU's 0.4 scaling of centibels, as SoundFont players do), velocity, the region's pan
         const auto sfzVelocity = r.sfz && (int) param (pVelocityCurve) == 0; // SFZ's amp_veltrack curve, unless overridden
         const auto v01 = (float) vel / 127.0f;
         v.levelBase = dbToGain (-0.04f * r.attenuation);
-        v.gainBase = v.levelBase * (sfzVelocity ? 1.0f - r.ampVelTrack + r.ampVelTrack * v01 * v01
-                                    : flVelocityLaw() ? flVelocityGain (startingVelocity01) : velocityGain (vel));
+        const auto velGain = sfzVelocity ? 1.0f - r.ampVelTrack + r.ampVelTrack * v01 * v01
+                                         : flVelocityLaw() ? flVelocityGain (startingVelocity01) : velocityGain (vel);
+        v.gainBase = v.levelBase * velGain;
+        v.velPart = v.modulated && ! builtinDefault (v, 0) ? 1.0f : velGain; // (the font's velocity → attenuation instead)
         v.regionPan = r.pan * 2.0f;
         const auto pan = std::clamp (r.pan * 2.0f + notePan, -1.0f, 1.0f);
         const auto angle = (pan + 1.0f) * 0.25f * 3.14159265f;
@@ -1536,11 +1719,15 @@ private:
         if (param (pCutoff) > 0.0f)
             v.filterBaseCents = (float) knobCutoffCents (param (pCutoff));
         v.cutoffBase = v.filterBaseCents;
-        if (param (pVelocityToCutoff) >= 0.5f)
+        if (param (pVelocityToCutoff) >= 0.5f && builtinDefault (v, 1))
             v.filterBaseCents -= 2400.0f * (1.0f - (float) vel / 127.0f);
         const auto qDb = param (pResonance) > 0.0f ? param (pResonance) * 24.0f : (float) r.filterQ / 10.0f;
         v.filterQ = std::pow (10.0f, qDb / 20.0f) * 0.7071f;
+        v.qDb = qDb;
         v.filter.on = v.filterBaseCents < 13450.0f || qDb > 0.0f || r.modEnvToFilterFc != 0 || r.modLfoToFilterFc != 0 || param (pCutoffMod) > 0.0f;
+        if (v.modulated) // (a modulator on the cut-off, the Q or their LFO / envelope routings)
+            for (const auto& m : r.modulators)
+                v.filter.on = v.filter.on || (m.dest >= 8 && m.dest <= 11);
     }
 
     // issue #271: a slide note's velocity (0..1, FL's velocity / 128 as the notes') or pan (−1..1) on the key's sounding
@@ -1555,12 +1742,19 @@ private:
                 {
                     const auto v01 = std::clamp (value, 1.0f / 127.0f, 1.0f); // (startNote's round(v · 127) / 127, unrounded)
                     const auto sfzVelocity = r.sfz && (int) param (pVelocityCurve) == 0;
-                    v.gainBase = v.levelBase * (sfzVelocity ? 1.0f - r.ampVelTrack + r.ampVelTrack * v01 * v01
-                                                : flVelocityLaw() ? flVelocityGain (value) : velocityGain01 (v01));
-                    v.filterBaseCents = v.cutoffBase - (param (pVelocityToCutoff) >= 0.5f ? 2400.0f * (1.0f - v01) : 0.0f);
+                    const auto velGain = sfzVelocity ? 1.0f - r.ampVelTrack + r.ampVelTrack * v01 * v01
+                                                     : flVelocityLaw() ? flVelocityGain (value) : velocityGain01 (v01);
+                    v.gainBase = v.levelBase * velGain;
+                    v.filterBaseCents = v.cutoffBase - (param (pVelocityToCutoff) >= 0.5f && builtinDefault (v, 1) ? 2400.0f * (1.0f - v01) : 0.0f);
+                    if (v.modulated) // (round 190yb: the modulators' velocity source moves with it)
+                    {
+                        v.velocity = std::clamp ((int) std::lround (v01 * 127.0f), 1, 127);
+                        v.velPart = builtinDefault (v, 0) ? velGain : 1.0f;
+                    }
                 }
                 else
                 {
+                    v.notePan = value;
                     const auto pan = std::clamp (v.regionPan + value, -1.0f, 1.0f);
                     const auto angle = (pan + 1.0f) * 0.25f * 3.14159265f;
                     v.panL = std::cos (angle) * 1.41421356f, v.panR = std::sin (angle) * 1.41421356f;
@@ -1655,28 +1849,73 @@ private:
                     v.slideCents += v.slideStep, --v.stepsLeft, v.stepDue += v.stepEvery;
                 v.stepDue -= (double) n;
             }
-            auto cents = v.baseCents + knobCents + (restCents - v.restAtStart) + v.slideCents + bendCents + modLevel * (float) r.modEnvToPitch + modLfo * (float) r.modLfoToPitch;
-            cents += vibLfo * ((lfoOverride ? lfoDepth : (float) r.vibLfoToPitch) + (std::max (modWheel, param (pModWheel)) + pressure) * 50.0f);
-            const auto step = (double) centsToRatio (cents) * (double) r.sampleRate / (double) rate;
-            if (v.filter.on)
+            float cents, tremolo, gainBase = v.gainBase, mst = master, revSend, choSend;
+            float panL = v.panL, panR = v.panR, cPanL = ccPanL, cPanR = ccPanR;
+            if (! v.modulated)
             {
-                const auto envToFc = cutMod > 0.0f ? cutMod * 4800.0f : (float) r.modEnvToFilterFc;
-                const auto fc = v.filterBaseCents + modLevel * envToFc + modLfo * (float) r.modLfoToFilterFc;
-                v.filter.lowpass (8.176f * centsToRatio (std::clamp (fc, 1500.0f, 13500.0f)), v.filterQ, rate);
+                cents = v.baseCents + knobCents + (restCents - v.restAtStart) + v.slideCents + bendCents + modLevel * (float) r.modEnvToPitch + modLfo * (float) r.modLfoToPitch;
+                cents += vibLfo * ((lfoOverride ? lfoDepth : (float) r.vibLfoToPitch) + (std::max (modWheel, param (pModWheel)) + pressure) * 50.0f);
+                if (v.filter.on)
+                {
+                    const auto envToFc = cutMod > 0.0f ? cutMod * 4800.0f : (float) r.modEnvToFilterFc;
+                    const auto fc = v.filterBaseCents + modLevel * envToFc + modLfo * (float) r.modLfoToFilterFc;
+                    v.filter.lowpass (8.176f * centsToRatio (std::clamp (fc, 1500.0f, 13500.0f)), v.filterQ, rate);
+                }
+                tremolo = r.modLfoToVolume != 0 ? dbToGain (-0.1f * modLfo * (float) r.modLfoToVolume) : 1.0f;
+                // sends: the preset's own (+ CC 91 / 93 as the SF2 default modulators: 20 %), times FL's level multiplier when
+                // "custom level" is on (FL Soundfont Player: 0 .. 1 at the centre .. 20)
+                revSend = std::min (1.0f, (v.reverb + 0.2f * ccReverb) * (revOverride ? revMult : 1.0f));
+                choSend = std::min (1.0f, (v.chorus + 0.2f * ccChorus) * (choOverride ? choMult : 1.0f));
             }
-            const auto tremolo = r.modLfoToVolume != 0 ? dbToGain (-0.1f * modLfo * (float) r.modLfoToVolume) : 1.0f;
+            else
+            {
+                // round 190yb: the region's own SF2 modulators on top of (or instead of, when the font replaced them) the
+                // default ones LYNX plays itself
+                GenSums g;
+                modSums (v, g);
+                cents = v.baseCents + knobCents + (restCents - v.restAtStart) + v.slideCents + (builtinDefault (v, 9) ? bendCents : 0.0f)
+                        + g[51] * 100.0f + g[52] + modLevel * ((float) r.modEnvToPitch + g[7]) + modLfo * ((float) r.modLfoToPitch + g[5]);
+                const auto wheelAndPressure = (builtinDefault (v, 3) ? std::max (modWheel, param (pModWheel)) : 0.0f) + (builtinDefault (v, 2) ? pressure : 0.0f);
+                cents += vibLfo * ((lfoOverride ? lfoDepth : (float) r.vibLfoToPitch) + g[6] + wheelAndPressure * 50.0f);
+                if (v.filter.on)
+                {
+                    const auto envToFc = cutMod > 0.0f ? cutMod * 4800.0f : (float) r.modEnvToFilterFc + g[11];
+                    const auto fc = v.filterBaseCents + g[8] + modLevel * envToFc + modLfo * ((float) r.modLfoToFilterFc + g[10]);
+                    const auto q = g[9] != 0.0f ? std::pow (10.0f, std::clamp (v.qDb + g[9] / 10.0f, 0.0f, 96.0f) / 20.0f) * 0.7071f : v.filterQ;
+                    v.filter.lowpass (8.176f * centsToRatio (std::clamp (fc, 1500.0f, 13500.0f)), q, rate);
+                }
+                const auto lfoToVolume = (float) r.modLfoToVolume + g[13];
+                tremolo = lfoToVolume != 0.0f ? dbToGain (-0.1f * modLfo * lfoToVolume) : 1.0f;
+                // the level: the region's attenuation (EMU's 0.4) + the modulators' centibels (unscaled, as FluidSynth), 0…144 dB
+                gainBase = dbToGain (-0.1f * std::clamp (0.4f * r.attenuation + g[48], 0.0f, 1440.0f)) * v.velPart;
+                mst = dbToGain (param (pVolume)) * (builtinDefault (v, 4) ? ccVolume * ccVolume : 1.0f) * (builtinDefault (v, 6) ? ccExpression * ccExpression : 1.0f);
+                if (g[17] != 0.0f || ! builtinDefault (v, 5))
+                {
+                    const auto pan = std::clamp (v.regionPan + v.notePan + g[17] / 500.0f, -1.0f, 1.0f);
+                    const auto angle = (pan + 1.0f) * 0.25f * 3.14159265f;
+                    panL = std::cos (angle) * 1.41421356f, panR = std::sin (angle) * 1.41421356f;
+                    if (! builtinDefault (v, 5))
+                        cPanL = cPanR = 1.0f;
+                }
+                const auto rev = v.reverb + g[16] / 1000.0f + (builtinDefault (v, 7) ? 0.2f * ccReverb : 0.0f);
+                const auto cho = v.chorus + g[15] / 1000.0f + (builtinDefault (v, 8) ? 0.2f * ccChorus : 0.0f);
+                revSend = std::clamp (rev * (revOverride ? revMult : 1.0f), 0.0f, 1.0f);
+                choSend = std::clamp (cho * (choOverride ? choMult : 1.0f), 0.0f, 1.0f);
+            }
+            const auto step = (double) centsToRatio (cents) * (double) r.sampleRate / (double) rate;
+            if (! (step < 65536.0)) // (round 190yb: a damaged pitch — keytrack / transpose far out — or NaN: the voice ends)
+            {
+                v.active = false;
+                continue;
+            }
             v.amp.advance (dt);
             v.mod.advance (dt);
             v.modLfo.advance (dt);
             v.vibLfo.advance (dt);
-            const auto target = v.amp.gain() * v.gainBase * tremolo * master;
+            const auto target = v.amp.gain() * gainBase * tremolo * mst;
             const auto g0 = v.lastGain;
             const auto gStep = (target - g0) / (float) n;
             v.lastGain = target;
-            // sends: the preset's own (+ CC 91 / 93 as the SF2 default modulators: 20 %), times FL's level multiplier when
-            // "custom level" is on (FL Soundfont Player: 0 .. 1 at the centre .. 20)
-            const auto revSend = std::min (1.0f, (v.reverb + 0.2f * ccReverb) * (revOverride ? revMult : 1.0f));
-            const auto choSend = std::min (1.0f, (v.chorus + 0.2f * ccChorus) * (choOverride ? choMult : 1.0f));
             anySend = anySend || revSend > 0.0f || choSend > 0.0f;
 
             auto pos = v.pos;
@@ -1694,8 +1933,8 @@ private:
                     s = v.filter.process (s);
                 g += gStep;
                 const auto out = s * g;
-                left[i] += out * v.panL * ccPanL * gainLeft;
-                right[i] += out * v.panR * ccPanR * gainRight;
+                left[i] += out * panL * cPanL * gainLeft;
+                right[i] += out * panR * cPanR * gainRight;
                 monoRev[(std::size_t) i] += out * revSend;
                 monoCho[(std::size_t) i] += out * choSend;
                 pos += step;
@@ -1771,6 +2010,13 @@ private:
     std::atomic<int> polyLimit { 0 };
     // MIDI state
     float bend = 0, modWheel = 0, pressure = 0, ccVolume = 1, ccExpression = 1, ccPan = 0, ccReverb = 0, ccChorus = 0, rpnBend = -1;
+    // every controller's last value, for the SF2 modulators' sources (round 190yb); volume and expression start full and
+    // the pan centred, as the gains above do
+    std::array<std::uint8_t, 128> ccValues = [] {
+        std::array<std::uint8_t, 128> c {};
+        c[7] = 127, c[10] = 64, c[11] = 127;
+        return c;
+    }();
     bool sustainPedal = false;
     int bankSelect = 0, bankOverride = -1, programOverride = -1, rpnMsb = 127, rpnLsb = 127, rpn = -1;
     // effects

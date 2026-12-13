@@ -38,15 +38,22 @@ Keys derive (const Invite& invite);
 void randomBytes (std::uint8_t* out, std::size_t size);
 
 // One computer's sending side: frames sealed with the session key, numbered.
+// `frameVersion`: 1 = sealed with the invite code's session key; 2 = with one host <-> guest channel's key (round 190xf,
+// forward secrecy, below). The version byte and the associated data differ, so one kind is never taken for the other.
+constexpr std::uint8_t sessionFrames = 1, channelFrames = 2;
 class Sealer
 {
 public:
-    explicit Sealer (const std::array<std::uint8_t, 32>& key);
+    explicit Sealer (const std::array<std::uint8_t, 32>& key, std::uint8_t frameVersion = sessionFrames);
+    ~Sealer();
+    Sealer (const Sealer&) = delete;
+    Sealer& operator= (const Sealer&) = delete;
     std::vector<std::uint8_t> seal (const std::vector<std::uint8_t>& plain);
     std::uint64_t id() const noexcept { return sender; }
 
 private:
     std::array<std::uint8_t, 32> key;
+    std::uint8_t ver = sessionFrames;
     std::uint64_t sender = 0, counter = 0;
 };
 
@@ -54,8 +61,13 @@ private:
 class Opener
 {
 public:
-    explicit Opener (const std::array<std::uint8_t, 32>& key);
+    explicit Opener (const std::array<std::uint8_t, 32>& key, std::uint8_t frameVersion = sessionFrames);
+    ~Opener();
+    Opener (const Opener&) = delete;
+    Opener& operator= (const Opener&) = delete;
     std::optional<std::vector<std::uint8_t>> open (const std::vector<std::uint8_t>& frame, std::uint64_t* sender = nullptr);
+    // the frame's version byte (0 when it is no sealed frame at all): which key to try, before any work
+    static std::uint8_t versionOf (const std::vector<std::uint8_t>& frame) noexcept;
 
     // Round 190oh: a frame is a replay when its sender's counter was seen before. Each sender has the highest counter
     // seen and a window of the 64 below it (IPsec's anti-replay window): a frame that arrives a little out of order (a
@@ -72,6 +84,7 @@ private:
         std::uint64_t order = 0;  // when this sender was first seen
     };
     std::array<std::uint8_t, 32> key;
+    std::uint8_t ver = sessionFrames;
     std::map<std::uint64_t, Seen> senders;
     std::uint64_t sendersSeen = 0;
     bool fresh (Seen& s, std::uint64_t counter) noexcept;
@@ -88,6 +101,37 @@ Seed newSeed();
 PublicKey publicKeyOf (const Seed& seed);
 Signature signHost (const Seed& seed, const std::string& room, const std::string& nonce);
 bool checkHost (const PublicKey& key, const std::string& room, const std::string& nonce, const Signature& signature);
+
+// --- forward secrecy (round 190xf) -----------------------------------------------------------------------------------
+// The invite code's key is the same for the whole session, so whoever records the relay's traffic and later learns the
+// code (it travels in chats and e-mails) could read everything. Now the host and each guest agree on keys of their own
+// for every connection: both make a fresh X25519 key pair, swap the public halves inside frames sealed with the
+// session key, and derive two channel keys (one per direction) from the X25519 secret, bound to the session key, the
+// room and both public keys. The secret halves are wiped as soon as the keys exist, and the channel keys when the
+// connection ends: a recording plus the invite code reads nothing of what went through a channel. The host signs its
+// half with its identity (Ed25519, see above), so a guest coming back checks it talks to the same host.
+struct Ephemeral
+{
+    std::array<std::uint8_t, 32> secret {}, pub {};
+    Ephemeral() = default;
+    Ephemeral (const Ephemeral&) = delete;
+    Ephemeral& operator= (const Ephemeral&) = delete;
+    ~Ephemeral();
+};
+// a fresh key pair from the OS random generator
+void newEphemeral (Ephemeral& out);
+struct ChannelKeys
+{
+    std::array<std::uint8_t, 32> hostToGuest {}, guestToHost {};
+    ~ChannelKeys();
+};
+// The channel's keys, the same on both sides (`mine`: this side's pair; `theirs`: the other's public key). false when
+// `theirs` is a weak point (the X25519 secret is all zero): the exchange is refused.
+bool channelKeys (const Ephemeral& mine, const PublicKey& theirs, const std::array<std::uint8_t, 32>& sessionKey, const std::string& room,
+                  const PublicKey& guestPub, const PublicKey& hostPub, ChannelKeys& out);
+// the host's signature over its half of an exchange (and the guest's half it answers)
+Signature signExchange (const Seed& seed, const std::string& room, const PublicKey& guestPub, const PublicKey& hostPub);
+bool checkExchange (const PublicKey& hostKey, const std::string& room, const PublicKey& guestPub, const PublicKey& hostPub, const Signature& signature);
 
 std::string toHex (const std::uint8_t* data, std::size_t size);
 template <std::size_t N>

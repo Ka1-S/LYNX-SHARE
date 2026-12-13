@@ -400,6 +400,13 @@ public:
         // FL's Mixer › Disk recording › "Latency compensation" (round 190dx; checked by default in FL's form): off, takes
         // are placed with no latency compensation at all (takes::compensation)
         bool latencyCompensation = true;
+        // FL's Mixer › Disk recording › "Auto name playlist tracks" and "Group loop recorded takes" (round 190xr; both on
+        // in FL 2026's globals and its menu, enabled only while "Auto-create audio clip" is on, REA FUN_0129d440): a loop
+        // record's later passes take the first pass's track name and colour / join its track group
+        // (takes::TakeOptions). Saved in the UI settings as FL names them in its own (AutoNamePLTracksFromRec,
+        // AutoGroupLoopRecordedTakes).
+        bool autoNameTracks = true;
+        bool groupLoopTakes = true;
         // FL's record menu "Quantize" section (REA round 139); `quantise` is the grid. quantiseStarts = "Note start
         // time", noteEnd = "Note end time" (quantize) / "Leave note duration" (keepLength) / neither (keepEnd),
         // toStepSequencer = "Record to step sequencer"
@@ -965,6 +972,9 @@ public:
     // onAudioDeviceBack gets its name. Checked twice a second from the engine's timer. UI thread.
     std::function<void (const juce::String& device, bool recordingStopped)> onAudioDeviceLost;
     std::function<void (const juce::String& device)> onAudioDeviceBack;
+    // Round 190xr (audit F-pipewire, row 633): the PipeWire device opened but asked for no audio in 1.5 s (no session
+    // manager linked its streams: nothing plays and nothing records). Once per opening, with the device's name. UI thread.
+    std::function<void (const juce::String& device)> onAudioDeviceNoCallbacks;
     // Round 190rp (crash group G1, engine/DeviceGuard.h): the saved device's driver did not answer within the time limit
     // at start ("<type>: <name>"); the default device is open instead. retryHungAudioDevice: one more bounded attempt
     // with the saved setup ("" = it opened; else why not, and the default device is open again). Message thread.
@@ -1479,6 +1489,10 @@ public:
     // (`plugins`: VST3 / CLAP files, e.g. the LYNX Test Synth with LYNX_TEST_SYNTH_SEED=1, Surge XT) exports what
     // playback played; playback after the export plays as before it; the plugins get their state and rate back.
     static juce::String exportLiveSelfTest (const std::function<void (const juce::String&)>& log = {}, const juce::StringArray& plugins = {});
+    // round 190yb (Discord: "the VST's key changes on export"): the plugin file's instrument plays a note, is prepared at
+    // another rate (as the export's hold does, 48 → 44.1 kHz and 44.1 → 48 kHz) and plays it again, in this process and
+    // in a separate one: the pitch in Hz must stay. "OK …" or "ERROR …"
+    static juce::String rateChangeSelfTest (const juce::String& pluginFile, const std::function<void (const juce::String&)>& log = {});
     // Self-tests (round 190hn, engine/ShortExportTest.cpp): an engine made without a device plays through a stand-in one
     // (engine/StandInAudioDevice.h: callbacks of `blockSize` from its own thread, faster than real time). Message thread;
     // empty = opened. `tap` (round 190uc): receives each callback's output on the device thread (what a device would play).
@@ -1631,6 +1645,7 @@ private:
     ControllerIo controllerIo; // (before the MIDI callbacks use it)
     SampleLibrary samples;
     LiveEventQueue liveEvents;   // UI -> audio
+    LiveBacklog liveBacklog;     // (message thread, round 190yb) played note-offs waiting for room in liveEvents
     LiveEventQueue midiEvents;   // MIDI thread -> audio
     InputHeldNotes midiHeld;     // MIDI thread: what each held MIDI key started
     // issue #108 (MIDI thread): the MPE controller's zone — its member channels' bend / CC 74 / pressure per note
@@ -1871,6 +1886,7 @@ private:
     // round 190rp: the audio device in use going away and coming back (watchAudioDevice, from the timer)
     void watchAudioDevice();
     deviceloss::Watch deviceWatch;
+    deviceloss::SilenceWatch silenceWatch; // round 190xr: PipeWire opened but never called back
     juce::AudioDeviceManager::AudioDeviceSetup runningDeviceSetup, lostDeviceSetup;
     juce::String hungDeviceSetup; // (round 190rp: the saved setup whose open hung, for retryHungAudioDevice)
     int deviceWatchTicks = 0, deviceReopenTries = 0;
@@ -1938,6 +1954,7 @@ private:
     scorelog::Log scoreLog;
     std::atomic<bool> stepEditOn { false };
     std::vector<stepedit::Played> stepEditQueue;     // under scoreLogLock
+    std::atomic<bool> stepPedalDown { false };       // round 190xr: the sustain pedal's last state while step editing
     std::map<std::tuple<int, int, int, int, int, int>, prefs::PickupState> pickups; // (cc, channel, target) -> takeover
     // settings / log files written off the message thread (issue #13's freezes); declared before the saver so it
     // outlives it, and its destructor writes what is still queued

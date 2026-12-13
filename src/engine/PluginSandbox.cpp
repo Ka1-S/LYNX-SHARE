@@ -1,4 +1,5 @@
 #include "engine/PluginSandbox.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <array>
@@ -111,6 +112,53 @@ void setPluginAlwaysSeparate (const juce::String& name, bool on)
     safewrite::replaceWithText (separateListFile(), list.joinIntoString ("\n") + (list.isEmpty() ? "" : "\n"));
 }
 
+// Round 190wx (C11): plugins LYNX runs in a separate process by itself, a LYNX extra on by default (Settings › LYNX
+// extras › "Crash-prone plugins run in a separate process"). 94 % of the crash reports that named plugins (0.1.30 to
+// 0.1.34) ran everything in LYNX's own process, and the sandbox caught every crash of 49 plugins in tests. Two sources:
+// the plugins at the top of the crash service's list (faults in their own module, several machines), and any plugin
+// that crashed or stopped responding on this computer before (crashed-plugins.txt, written when LYNX catches it).
+namespace
+{
+juce::File crashedListFile() { return PluginHost::settingsFolder().getChildFile ("crashed-plugins.txt"); }
+std::atomic<bool> crashProneOn { true }; // (ui-options.txt "crashProneSeparate", read by ui/WorkflowExtras.cpp)
+const char* const crashServiceTop[] = { "Serum 2", "Vital", "DecentSampler", "LABS", "ValhallaVintageVerb" };
+} // namespace
+
+bool crashProneSeparate() { return crashProneOn.load(); }
+void setCrashProneSeparate (bool on) { crashProneOn = on; }
+
+bool pluginIsCrashProne (const juce::String& name)
+{
+    const auto n = name.trim();
+    if (n.isEmpty())
+        return false;
+    for (const auto* top : crashServiceTop)
+        if (n.equalsIgnoreCase (top))
+            return true;
+    auto lines = juce::StringArray::fromLines (crashedListFile().loadFileAsString());
+    lines.trim();
+    return lines.contains (n, true);
+}
+
+bool pluginSeparateByDefault (const juce::String& name)
+{
+    return crashProneSeparate() && pluginIsCrashProne (name);
+}
+
+void rememberPluginCrash (const juce::String& name)
+{
+    const auto n = name.trim();
+    if (n.isEmpty() || n == "?")
+        return;
+    auto lines = juce::StringArray::fromLines (crashedListFile().loadFileAsString());
+    lines.trim();
+    lines.removeEmptyStrings();
+    if (lines.contains (n, true))
+        return;
+    lines.add (n);
+    safewrite::replaceWithText (crashedListFile(), lines.joinIntoString ("\n") + "\n");
+}
+
 namespace
 {
 std::atomic<bool> showAlerts { true };
@@ -153,7 +201,7 @@ std::vector<SandboxDeath> pluginSandboxDeaths()
     for (int i = juce::jmax (0, n - deathSlots); i < n; ++i)
     {
         const auto& slot = deathSlotsArray[(std::size_t) (i % deathSlots)];
-        out.push_back ({ juce::String::fromUTF8 (slot.name), slot.crashed, slot.bits32, juce::String::fromUTF8 (slot.group), slot.alone });
+        out.push_back ({ lynx::utf8text::toJuce (slot.name), slot.crashed, slot.bits32, lynx::utf8text::toJuce (slot.group), slot.alone });
     }
     return out;
 }
@@ -689,6 +737,39 @@ public:
             process->tell (message.setProperty ("slot", slot, nullptr));
     }
 
+    // Round 190wx (C12): a block on the live audio thread waits for the child at most `waitMs` (about a block and a half).
+    // A child that misses it is "late": its block is silence, the shared block stays its own until its answer comes
+    // (catchUp, at the next blocks), and only a child late for `hungAfterMs` in all is marked as not responding. Before,
+    // one block waited up to 500 ms, and the whole audio callback (every other track) stalled with it.
+    bool isLate() const noexcept { return late; }
+
+    bool runBlockShort (int waitMs) noexcept
+    {
+        if (dead)
+            return false;
+        channel.signalRequest();
+        if (channel.waitResponse (waitMs))
+            return ! dead;
+        late = true;
+        lateSinceMs = juce::Time::getMillisecondCounterHiRes() - waitMs;
+        return false;
+    }
+
+    // the late block's answer: true once it came (the next block can go); false = still late (silence) or dead
+    bool catchUp (int waitMs) noexcept
+    {
+        if (dead)
+            return false;
+        if (channel.waitResponse (waitMs))
+        {
+            late = false;
+            return ! dead;
+        }
+        if (juce::Time::getMillisecondCounterHiRes() - lateSinceMs >= hungAfterMs)
+            markDead (false);
+        return false;
+    }
+
     // one audio block (audio thread): false = the child didn't respond
     bool runBlock (int timeoutMs) noexcept
     {
@@ -708,6 +789,9 @@ private:
     const int slot;
     juce::String baseName, pluginName;
     char nameCopy[128] {}, groupCopy[64] {};
+    bool late = false; // (audio thread only: round 190wx)
+    double lateSinceMs = 0.0;
+    static constexpr double hungAfterMs = 500.0;
     SandboxChannel channel;
     bool created = false;
     std::atomic<bool> dead { false };
@@ -986,6 +1070,18 @@ public:
             midi.clear(); // (rollup 0.1.30: nothing came out)
             return;
         }
+        // round 190wx: the child is still on an earlier block: this one is silence until it answers (see runBlockShort)
+        const auto realtime = ! isNonRealtime();
+        const auto blockMs = 1000.0 * frames / std::max (1.0, getSampleRate());
+        // (live: about one and a half blocks, the most the callback can give before every track glitches; a late child is
+        // then only polled, so the callback never waits on it again until it has answered)
+        const auto waitMs = realtime ? juce::jlimit (5, 500, (int) std::ceil (1.5 * blockMs)) : 30000;
+        if (session->isLate() && ! session->catchUp (0))
+        {
+            buffer.clear();
+            midi.clear();
+            return;
+        }
 
         shared->frames = frames;
         shared->channels = channels;
@@ -1021,10 +1117,11 @@ public:
             shared->transport = {};
         shared->mode = pendingMode.exchange (0, std::memory_order_acq_rel);
         shared->resetFirst = pendingReset.exchange (0, std::memory_order_acq_rel);
+        shared->sampleRate = getSampleRate(); // (round 190yb: preparePlugin set it; the child follows)
 
-        // timeout: 0.5 s (a healthy plugin responds in well under one block); an export waits for the plugin (a block
-        // dropped there was a gap in the file)
-        if (! session->runBlock (isNonRealtime() ? 30000 : 500))
+        // a healthy plugin responds in well under one block; live, a late one costs this block (silence), not the whole
+        // callback (round 190wx); an export waits for the plugin (a block dropped there was a gap in the file)
+        if (! (realtime ? session->runBlockShort (waitMs) : session->runBlock (waitMs)))
         {
             buffer.clear();
             midi.clear(); // (rollup 0.1.30: nothing came out)
@@ -1109,7 +1206,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
             trace ("parent: starting child " + executable.getFileName());
             if (! process->start (executable))
             {
-                error = juce::String::fromUTF8 (bridged32 ? "could not start the 32-bit bridge (LYNX-bridge32.exe)" : "could not start the plugin process");
+                error = lynx::utf8text::toJuce (bridged32 ? "could not start the 32-bit bridge (LYNX-bridge32.exe)" : "could not start the plugin process");
                 return nullptr;
             }
             fresh = true;
@@ -1133,7 +1230,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
     open.setProperty ("description", description.createXml()->toString(), nullptr);
     open.setProperty ("sampleRate", sampleRate, nullptr);
     open.setProperty ("blockSize", blockSize, nullptr);
-    open.setProperty ("state", juce::String::fromUTF8 (stateBase64.c_str()), nullptr);
+    open.setProperty ("state", lynx::utf8text::toJuce (stateBase64), nullptr);
 
     trace ("parent: open");
     const auto info = session->ask (open, 30000);

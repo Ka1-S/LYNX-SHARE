@@ -1,5 +1,8 @@
 #include "ui/AutoLookEditor.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
+#include "engine/SafeText.h"
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
+#include "core/Offline.h" // round 190xr: the "(offline)" title tag
 #include "ui/FlMods.h"
 #include <thread> // (round 190wv: prefetchTypingLayouts)
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
@@ -37,6 +40,9 @@
 #include "ui/ThemeSettings.h"
 #include "ui/ColourPicker.h"
 #include "core/AutoScanPolicy.h"
+#if JUCE_LINUX
+ #include <dlfcn.h> // (round 190yb: keyDownNow asks the X server for the keys held)
+#endif
 #include "core/Crossfader.h"
 #include "core/RenderAhead.h"
 #include "core/DrawMode.h"
@@ -82,6 +88,7 @@
 
 #include "core/TransportEdit.h"
 #include "ui/CrashReporter.h"
+#include "ui/SessionCounter.h" // round 190xv
 #include "ui/DanceView.h"
 #include "engine/AudioLogger.h"
 #include "engine/JsfxFormat.h"
@@ -394,6 +401,14 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     mixeroptions::setShowLoudness = [safe = juce::Component::SafePointer<MainComponent> (this)] (bool on) {
         if (safe != nullptr)
             safe->mixer.getStripsForSnapshot().setShowLoudness (on);
+    };
+    mixeroptions::setShowLoudnessSimple = [safe = juce::Component::SafePointer<MainComponent> (this)] (bool on) { // (round 190y1)
+        if (safe != nullptr)
+            safe->mixer.getStripsForSnapshot().setShowLoudnessSimple (on);
+    };
+    mixeroptions::setShowPhase = [safe = juce::Component::SafePointer<MainComponent> (this)] (bool on) { // (round 190y1)
+        if (safe != nullptr)
+            safe->mixer.getStripsForSnapshot().setShowPhase (on);
     };
     mixeroptions::setShowStripInserts = [safe = juce::Component::SafePointer<MainComponent> (this)] (bool on) {
         if (safe != nullptr)
@@ -1380,6 +1395,17 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         n.holdMs = recordingStopped ? 10 * 60 * 1000 : 0;
         ui::notify (std::move (n));
     };
+    // round 190xr (audit F-pipewire, row 633): PipeWire opened the device but never asked for audio (no session manager)
+    engine.onAudioDeviceNoCallbacks = [] (const juce::String& device) {
+        platform::testModeLog ("audio device silent: " + device);
+        ui::Notice n;
+        n.kind = ui::Notice::Kind::problem;
+        n.id = "audio.noCallbacks";
+        n.text = tr ("PipeWire did not connect LYNX SHARE to {0}", { device });
+        n.detail = tr ("Nothing plays or records. Is the session manager (WirePlumber) running? Start it, or choose ALSA in Settings › Audio.");
+        n.holdMs = 60 * 1000;
+        ui::notify (std::move (n));
+    };
     // round 190rp (crash group G1, engine/DeviceGuard.h): the saved device's driver did not answer within the time limit
     engine.onAudioDeviceHung = [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& hung) {
         if (safe == nullptr)
@@ -1520,6 +1546,7 @@ MainComponent::~MainComponent()
     engine.onSessionUndoSkipped = nullptr;
     engine.onMidiDevicesChanged = nullptr;
     engine.onAudioDeviceLost = nullptr;
+    engine.onAudioDeviceNoCallbacks = nullptr;
     engine.onAudioDeviceBack = nullptr;
     engine.onAudioDeviceHung = nullptr;
     PianoRollComponent::onSelectedKeys = nullptr;
@@ -3175,10 +3202,49 @@ keys::TypingKey MainComponent::typingKey (const juce::KeyPress& key) const
     return keys::typingPianoKey (keys::letterOfKeyCode (place), typingOctave, typingRoot, typingLayout);
 }
 
+// Whether a held key (a key press's code) is still down. Round 190yb (Discord: a typing-keyboard key stayed stuck): on
+// Linux JUCE keeps its own table of the keys its windows saw go down and up, so a key let go while the keyboard focus
+// was in a plugin's own view (another X client: its key-up never reaches LYNX) stayed down, its note sounding, until
+// that key was pressed and let go in LYNX again. There the X server's own key map is asked (the state of the physical
+// keys, whatever window had them). Windows asks the system's key state already (GetAsyncKeyState).
+static bool keyDownNow (int keyCode)
+{
+   #if JUCE_LINUX
+    struct X11
+    {
+        void* lib = dlopen ("libX11.so.6", RTLD_LAZY | RTLD_LOCAL);
+        using OpenDisplay = void* (*) (const char*);
+        using QueryKeymap = int (*) (void*, char[32]);
+        using KeysymToKeycode = unsigned char (*) (void*, unsigned long);
+        QueryKeymap query = lib != nullptr ? (QueryKeymap) dlsym (lib, "XQueryKeymap") : nullptr;
+        KeysymToKeycode toKeycode = lib != nullptr ? (KeysymToKeycode) dlsym (lib, "XKeysymToKeycode") : nullptr;
+        void* display = lib != nullptr && query != nullptr && toKeycode != nullptr && dlsym (lib, "XOpenDisplay") != nullptr
+                            ? ((OpenDisplay) dlsym (lib, "XOpenDisplay")) (nullptr) : nullptr;
+    };
+    static X11 x; // (a connection of its own, message thread only)
+    if (x.display != nullptr)
+    {
+        // the key symbol as JUCE's own isKeyCurrentlyDown makes it (juce_XWindowSystem_linux.cpp)
+        unsigned long keysym = (unsigned long) keyCode;
+        if ((keyCode & 0x10000000) != 0) // (JUCE's Linux extendedKeyModifier)
+            keysym = 0xff00 | (unsigned long) (keyCode & 0xff);
+        else if (keysym == 0x09 || keysym == 0x0d || keysym == 0x1b || keysym == 0x08)
+            keysym |= 0xff00;
+        if (const auto code = x.toKeycode (x.display, keysym); code != 0)
+        {
+            char keys[32] = {};
+            x.query (x.display, keys);
+            return (keys[code >> 3] & (1 << (code & 7))) != 0;
+        }
+    }
+   #endif
+    return juce::KeyPress::isKeyCurrentlyDown (keyCode);
+}
+
 void MainComponent::releaseTypingLaunches (bool all)
 {
     for (auto it = typingLaunches.begin(); it != typingLaunches.end();)
-        if (all || ! juce::KeyPress::isKeyCurrentlyDown (it->first))
+        if (all || ! keyDownNow (it->first))
         {
             for (auto note : it->second)
                 if (perf::Command c; typingPerformance.note (note, false, c))
@@ -3682,6 +3748,8 @@ bool MainComponent::runAction (const std::string& id)
         stepSeekTick = stepPrevTick = -1.0; // starts at the position shown now
         refreshRecordOptionButtons();
     }
+    else if (is ("record.stepSkip") || is ("record.stepBack"))
+        return stepEditKey (is ("record.stepSkip")); // (false while step edit is off or playing: the key goes on)
     else if (is ("rack.graphEditor")) rack.toggleGraphLanes();
     else if (is ("rack.pianoRollView"))
     {
@@ -3937,7 +4005,7 @@ bool MainComponent::keyStateChanged (bool)
     // channel and key, so the selection changing meanwhile can't leave one sounding)
     std::vector<int> released;
     heldKeys.forEachTag ([&released] (int code) {
-        if (! juce::KeyPress::isKeyCurrentlyDown (code))
+        if (! keyDownNow (code))
             released.push_back (code);
     });
 
@@ -3947,7 +4015,7 @@ bool MainComponent::keyStateChanged (bool)
 
     // round 190ef: a mapped computer key let go: its mappings get the release (a clip in Gate mode stops)
     for (auto it = heldMappedKeys.begin(); it != heldMappedKeys.end();)
-        if (! juce::KeyPress::isKeyCurrentlyDown (*it))
+        if (! keyDownNow (*it))
         {
             for (const auto& f : remotemap::keyFires (engine.getSong(), *it, false))
                 fireRemote (f);
@@ -4865,10 +4933,11 @@ void MainComponent::loadUiSettings()
             engine.setUndoLevels (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "askWhatToRecord" || key == "recordNotes" || key == "recordAudio" || key == "recordStartsPlayback" || key == "disarmOnStop"
                  || key == "recordOffOnStop" || key == "unarmAfterRender" || key == "renderAutoClip" || key == "lowLatencyRecording"
-                 || key == "recLatencyCompensation")
+                 || key == "recLatencyCompensation" || key == "AutoNamePLTracksFromRec" || key == "AutoGroupLoopRecordedTakes")
         {
             auto o = engine.getRecordOptions();
-            (key == "askWhatToRecord" ? o.askWhatToRecord : key == "recordNotes" ? o.recordNotes : key == "recordAudio" ? o.recordAudio
+            (key == "AutoNamePLTracksFromRec" ? o.autoNameTracks : key == "AutoGroupLoopRecordedTakes" ? o.groupLoopTakes
+             : key == "askWhatToRecord" ? o.askWhatToRecord : key == "recordNotes" ? o.recordNotes : key == "recordAudio" ? o.recordAudio
              : key == "lowLatencyRecording" ? o.lowLatencyRecording : key == "recLatencyCompensation" ? o.latencyCompensation
              : key == "disarmOnStop" ? o.disarmOnStop : key == "recordOffOnStop" ? o.recordOffOnStop : key == "unarmAfterRender" ? o.unarmAfterRender
              : key == "renderAutoClip"                                                                                         ? o.autoCreateClip
@@ -4952,6 +5021,12 @@ void MainComponent::loadUiSettings()
             audioEditorWheelScrollsLynx() = on;
         else if (key == "mixerLoudness") // round 190am (also starts the measurement)
             mixer.getStripsForSnapshot().setShowLoudness (on);
+        else if (key == "mixerLoudnessSimple") // round 190y1: the Simple layout's own switch (on by default)
+            mixer.getStripsForSnapshot().setShowLoudnessSimple (on);
+        else if (key == "mixerPhase") // round 190y1: the phase panel beside the Master
+            mixer.getStripsForSnapshot().setShowPhase (on);
+        else if (key == "mixerGoniometer")
+            mixer.getStripsForSnapshot().setPhaseGoniometer (on);
         else if (key == "grossBeatFlLocator") // round 190jd: Gross Beat's locator in FL's colours
             gblocator::setFlStyle (on);
         else if (key == "mixerStripInserts") // round 190io (issue #154 part 2)
@@ -5184,6 +5259,8 @@ void MainComponent::saveUiSettings()
                                       + "\nunarmAfterRender=" + juce::String (engine.getRecordOptions().unarmAfterRender ? 1 : 0)
                                       + "\nrenderAutoClip=" + juce::String (engine.getRecordOptions().autoCreateClip ? 1 : 0)
                                       + "\nrecLatencyCompensation=" + juce::String (engine.getRecordOptions().latencyCompensation ? 1 : 0)
+                                      + "\nAutoNamePLTracksFromRec=" + juce::String (engine.getRecordOptions().autoNameTracks ? 1 : 0)
+                                      + "\nAutoGroupLoopRecordedTakes=" + juce::String (engine.getRecordOptions().groupLoopTakes ? 1 : 0)
                                       + "\nrecordQuantiseStarts=" + juce::String (recordQuantiseOn ? 1 : 0)
                                       + "\nrecordNoteEnd=" + juce::String ((int) engine.getRecordOptions().noteEnd)
                                       + "\nrecordToStepSequencer=" + juce::String (engine.getRecordOptions().toStepSequencer ? 1 : 0)
@@ -5205,7 +5282,7 @@ void MainComponent::saveUiSettings()
                                       + "\nmetronomeOn=" + juce::String (engine.getTransport().metronome.load() ? 1 : 0)
                                       + "\nrecordCatchWindow=" + juce::String (engine.getRecordOptions().catchWindow)
                                       + "\nrecordCompensateOutput=" + juce::String (engine.getRecordOptions().compensateOutput ? 1 : 0)
-                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
+                                      + "\nrecordPostRoll=" + juce::String (engine.getRecordOptions().postRollBars) + "\nmixerUsedOnly=" + juce::String (MixerStrips::showUsedOnly ? 1 : 0) + "\nmixerWaveforms=" + juce::String (MixerStrips::meterWaveforms ? 1 : 0) + "\nmixerPeakValues=" + juce::String (MixerStrips::showPeakValues ? 1 : 0) + "\nmixerCorrelation=" + juce::String (MixerStrips::showCorrelation ? 1 : 0) + "\naudioEditorWheelScrolls=" + juce::String (audioEditorWheelScrollsLynx() ? 1 : 0) + "\nmixerLoudness=" + juce::String (MixerStrips::showLoudness ? 1 : 0) + "\nmixerLoudnessSimple=" + juce::String (MixerStrips::showLoudnessSimple ? 1 : 0) + "\nmixerPhase=" + juce::String (MixerStrips::showPhase ? 1 : 0) + "\nmixerGoniometer=" + juce::String (MixerStrips::phaseGoniometer ? 1 : 0) + "\nmixerStripInserts=" + juce::String (MixerStrips::showStripInserts ? 1 : 0) + "\ngrossBeatFlLocator=" + juce::String (gblocator::flStyle() ? 1 : 0) + "\nmixerKeepLostLinks=" + juce::String (MixerStrips::keepLostLinks ? 1 : 0) + "\nmixerFollowPlaylist=" + juce::String (MixerStrips::followPlaylist ? 1 : 0) + "\nmixerLayout=" + juce::String ((int) MixerStrips::layout)
                                       + "\nquantizeSongJumps=" + juce::String (engine.quantizeSongJumps.load()) + "\n"
                                       + juce::String (newProjectDefaults().toText()));
     // round 190qk (core/ExtrasDefaults.h): the LYNX extras the user set, so the others follow a new default
@@ -5984,6 +6061,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     engine.layoutStyleChanged(); // (round 190us: Clip-launch plays on past the song's end, as Live; Pattern / Simple loop there, as FL)
     if (meterLawChanged) // (round 190mf: FL's meter law in Pattern, the straight axis in the other layouts)
         mixer.repaint();
+    mixer.getStripsForSnapshot().applyLoudness(); // (round 190y1: the Simple layout's loudness panel has its own switch)
     BrowserComponent::layoutStyleChanged(); // (round 190ke: "LYNX content" and its tags in the Simple layout)
     if (! clipLaunch && getMapMode() != remotemap::Mode::off) // (round 190ef: the map modes belong to the Clip-launch layout)
         setMapMode (remotemap::Mode::off);
@@ -6711,6 +6789,17 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                     playlist.headerOptionsChanged();
                     saveUiSettings();
                 });
+                // round 190y1 (pro audit C35, LYNX extra): the waveforms' vertical zoom (also Alt+Shift+wheel over an audio clip)
+                {
+                    juce::PopupMenu waves;
+                    // (round 190y5: the wheel gesture is not in the Pattern layout, which keeps FL's Shift+Alt+wheel)
+                    const auto wheelZoom = layoutstyle::current() != layoutstyle::Style::pattern;
+                    waves.addItem (tr ("Zoom in") + (wheelZoom ? "\tAlt+Shift+" + tr ("wheel") : juce::String()), PlaylistComponent::waveZoom < PlaylistComponent::waveZoomMax, false,
+                                   [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom * 1.5f); });
+                    waves.addItem (tr ("Zoom out"), PlaylistComponent::waveZoom > 1.0f, false, [this] { playlist.setWaveZoom (PlaylistComponent::waveZoom / 1.5f); });
+                    waves.addItem (tr ("Reset (100 %)"), PlaylistComponent::waveZoom != 1.0f, false, [this] { playlist.setWaveZoom (1.0f); });
+                    view.addSubMenu (tr ("Waveform zoom (LYNX)"), waves);
+                }
                 view.addSectionHeader (tr ("Track headers"));
                 option (tr ("Show controls on audio tracks"), PlaylistComponent::showAudioTrackControls);
                 option (tr ("Show levels on audio tracks"), PlaylistComponent::showAudioTrackLevels);
@@ -9107,6 +9196,8 @@ juce::String MainComponent::idleHint() const
     if (engine.isMultilinkOn())
         return tr ("Please tweak the controls you want to link...");
 
+    if (const auto scan = engine.getPluginHost().backgroundScan(); scan.waitingForWindow) // (round 190wx, C13)
+        return tr ("Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager.", { scan.file });
     if (const auto scan = engine.getPluginHost().backgroundScan(); scan.running)
         return tr ("Scanning for plugins in the background: {0}% {1}", { juce::String (juce::roundToInt (scan.progress * 100.0f)), scan.file });
 
@@ -9276,12 +9367,8 @@ void MainComponent::setQuickTips()
 // FL's Step edit (round 170e3): the notes played since the last tick go into the current pattern at the position, a
 // snap step of the Piano Roll long; when every key is up the position moves on a step (core/StepEdit.h). While the
 // transport plays they are left to the recording, as in FL.
-void MainComponent::applyStepEdit()
+void MainComponent::syncStepWriter()
 {
-    auto played = engine.takeStepEditNotes();
-    if (played.empty() || engine.getTransport().playing.load())
-        return;
-
     const auto now = engine.getTransport().positionTicks.load();
     // the position moved by anything else (a click on a ruler, Stop): start from there
     if (now != stepSeekTick && now != stepPrevTick)
@@ -9291,30 +9378,85 @@ void MainComponent::applyStepEdit()
         stepWriter.reset (at >= 0.0 ? (std::int64_t) std::llround (at) : 0);
         stepSeekTick = stepPrevTick = now;
     }
+}
 
+std::int64_t MainComponent::stepEditStep() const
+{
     // the toolbar (main) snap is FL's step-edit step (round 170e5)
     const auto& mainSnap = grid::options()[(std::size_t) juce::jlimit (0, (int) grid::options().size() - 1, EditorGlobals::get().getGridOption())];
     const auto mainTicks = mainSnap.kind == grid::Kind::ticks ? (std::int64_t) mainSnap.ticks
                            : mainSnap.kind == grid::Kind::bar ? engine.getSong().barTicks()
                                                               : 0;
-    const auto step = stepedit::stepLength (mainTicks, pianoRoll.gridForSnapshot());
+    return stepedit::stepLength (mainTicks, pianoRoll.gridForSnapshot());
+}
+
+void MainComponent::seekToStepWriter()
+{
+    const auto& song = engine.getSong();
+    const auto target = transportedit::patternSeekTarget (song, song.currentPattern, (double) stepWriter.getPosition(),
+                                                          engine.getTransport().positionTicks.load());
+    if (target >= 0.0)
+    {
+        stepPrevTick = engine.getTransport().positionTicks.load();
+        stepSeekTick = target;
+        engine.seek (target);
+    }
+}
+
+void MainComponent::stepEditSkip (std::int64_t step)
+{
+    if (stepWriter.heldKeys() <= 0) // a rest: nothing in the pattern changes
+    {
+        Pattern none;
+        stepWriter.skip (none, step);
+        return;
+    }
+    engine.editSong ([&] (Song& s) { // the held notes get longer: one undo step
+        if (! s.patterns.empty())
+            stepWriter.skip (s.patterns[(std::size_t) juce::jlimit (0, (int) s.patterns.size() - 1, s.currentPattern)], step);
+    });
+}
+
+// Round 190xr: FL's Number pad * (skip forward: a rest, or a longer note while keys are held; the sustain pedal does the
+// same) and / (step back). Only while step edit is on and the transport is stopped.
+bool MainComponent::stepEditKey (bool forward)
+{
+    if (! engine.isStepEdit() || engine.getTransport().playing.load())
+        return false;
+    applyStepEdit(); // (notes still queued go first, so a skip lengthens what was just played)
+    syncStepWriter();
+    const auto step = stepEditStep();
+    if (forward)
+        stepEditSkip (step);
+    else if (! stepWriter.back (step))
+        return true;
+    seekToStepWriter();
+    return true;
+}
+
+void MainComponent::applyStepEdit()
+{
+    auto played = engine.takeStepEditNotes();
+    if (played.empty() || engine.getTransport().playing.load())
+        return;
+
+    syncStepWriter();
+    const auto step = stepEditStep();
     for (const auto& p : played)
     {
+        if (p.skip) // the sustain pedal (round 190xr)
+        {
+            stepEditSkip (step);
+            seekToStepWriter();
+            continue;
+        }
         auto moved = false;
         engine.editSong ([&] (Song& s) {
             if (! s.patterns.empty())
                 moved = stepWriter.play (p, s.patterns[(std::size_t) juce::jlimit (0, (int) s.patterns.size() - 1, s.currentPattern)], step);
         }, p.on);
-        if (! moved)
-            continue;
-        const auto& song = engine.getSong();
-        const auto target = transportedit::patternSeekTarget (song, song.currentPattern, (double) stepWriter.getPosition(), now);
-        if (target >= 0.0)
-        {
-            stepPrevTick = engine.getTransport().positionTicks.load();
-            stepSeekTick = target;
-            engine.seek (target);
-        }
+        if (moved)
+            seekToStepWriter();
     }
 }
 
@@ -9737,6 +9879,7 @@ void MainComponent::timerCallback()
     smartTipTick(); // (round 190ok, D1)
     engine.getMeters().expirePower (juce::Time::getMillisecondCounter()); // (round 190lr: the RMS sums stop with their reader)
     engine.getMeters().expireCorrelation (juce::Time::getMillisecondCounter()); // (round 190qh: the correlation sums too)
+    engine.getMeters().scope.expire (juce::Time::getMillisecondCounter()); // (round 190y1: the phase panel's tap too)
     {
         const uitrace::Scope part ("timer: toolbar displays", false);
         masterVolume.update();
@@ -9844,6 +9987,8 @@ void MainComponent::timerCallback()
                        + juce::String::toHexString ((juce::int64) c.code));
         }
         PluginHost::settingsFolder().getChildFile ("plugin-crashes.log").appendText (lines[lines.size() - 1] + "\n");
+        for (const auto& n : names) // round 190wx (C11): from its next load on, in a process of its own (the LYNX extra)
+            rememberPluginCrash (n);
         // round 190ao: "Reload" starts it again without reopening the project (only on request: a plugin that crashes
         // again shows this again)
         const auto crashedName = names[names.size() - 1];
@@ -9886,6 +10031,7 @@ void MainComponent::timerCallback()
                 juce::Time::getCurrentTime().toISO8601 (true) + "  " + d.plugin + "  " + (d.crashed ? "crashed" : "stopped responding")
                 + (d.bits32 ? " (32-bit bridge)" : d.group.isNotEmpty() ? " (process group " + d.group + ")" : " (separate process)")
                 + (withIt.isEmpty() ? juce::String() : ", with " + withIt.joinIntoString (", ")) + "\n");
+            rememberPluginCrash (d.plugin); // (round 190wx: kept in a process of its own from now on)
             announceSeparateProcessCrash (d.plugin, d.crashed, d.bits32, withIt);
         }
     }
@@ -9895,6 +10041,8 @@ void MainComponent::timerCallback()
     {
         editorCrashesSeen = crashes;
         const auto all = PluginWindows::editorCrashes();
+        if (! all.empty())
+            rememberPluginCrash (all.back().plugin); // (round 190wx)
         if (! all.empty())
             announceEditorCrash (all.back().plugin);
     }
@@ -9911,10 +10059,15 @@ void MainComponent::timerCallback()
 
     auto& transport = engine.getTransport();
 
-    if (! heldKeys.empty())
+    // (round 190yb: Performance mode's launches too: they were only looked at with a note held, and stayed launched
+    // when LYNX went to the background)
+    if (! heldKeys.empty() || ! typingLaunches.empty())
     {
         if (! juce::Process::isForegroundProcess()) // switched to another app with keys down: no key-up will come
+        {
             heldKeys.releaseAll();
+            releaseTypingLaunches (true);
+        }
         else // keys released while another window (a detached panel, a dialog) had the focus
             keyStateChanged (false);
     }
@@ -10042,6 +10195,7 @@ void MainComponent::timerCallback()
             if (heaviest.size() < 3 && u.load >= 0.01)
                 heaviest.add (u.name + " " + juce::String (juce::roundToInt (u.load * 100.0)) + "%");
         auto* device = engine.getDeviceManager().getCurrentAudioDevice();
+        perfMeter.setDeviceBuffer (device != nullptr ? device->getCurrentBufferSizeSamples() : 0, device != nullptr ? device->getCurrentSampleRate() : 0.0);
         perfMeter.setRealtime (rt.overBudget, rt.lateCalls, engine.getRtStats().takeWindowMaxLoad(), heaviest,
                                device != nullptr ? device->getXRunCount() : -1);
         perfMeter.setDropouts (describeDropouts (engine)); // (round 190gg: how many, when, why)
@@ -10129,8 +10283,11 @@ void MainComponent::updateTitle()
         }
         // round 190ap: opened without third-party plugins, while some are still off
         const auto pluginsOff = engine.pluginsOff() ? " " + tr ("(third-party plugins off)") : juce::String();
+        // round 190xr (audit I-offline): offline mode is visible (Settings › General, LYNX_OFFLINE or --offline)
+        const auto offlineTag = offline::enabled() ? " " + tr ("(offline)") : juce::String();
         window->setName ((engine.isModified() ? "* " : "")
-                         + (projectName.isNotEmpty() ? "LYNX SHARE - " + projectName : juce::String ("LYNX SHARE")) + importedSuffix + pluginsOff + liveState);
+                         + (projectName.isNotEmpty() ? "LYNX SHARE - " + projectName : juce::String ("LYNX SHARE")) + importedSuffix + pluginsOff
+                         + offlineTag + liveState);
     }
 }
 
@@ -10370,6 +10527,11 @@ void MainComponent::autosave()
                 safe->rotateBackups (stem);
                 safe->lastBackupMs = juce::Time::currentTimeMillis(); // (the Simple workflow's "Backed up ... ago")
                 safe->lastBackupProject = safe->engine.getSong().projectId;
+                // round 190xv (pro audit DET:82 / UX:37): the hint bar says it once, for 2.5 s ("Backup saved 14:19"), then
+                // the hover hints come back
+                ui::Hint saved;
+                saved.text = tr ("Backup saved {0}", { juce::Time::getCurrentTime().formatted ("%H:%M") });
+                ui::postHint (saved, 2500);
             }
         });
     });
@@ -11870,6 +12032,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.sampleAccurateAutomation = sampleAccurateAutomation();
         o.limitEditors = editorlimit::enabled();
         o.crashReports = (int) crashreporter::consent();
+        o.sessionCounter = sessioncounter::enabled(); // (round 190xv)
         o.checkUpdates = updater::automatic();
         o.remoteControl = remoteui::enabled();
         return o;
@@ -11943,6 +12106,8 @@ SettingsHooks MainComponent::settingsHooks()
             setPluginSubstitutesEnabled (o.pluginSubstitutes);
         if (o.crashReports != (int) crashreporter::consent())
             crashreporter::setConsent ((crashreport::Consent) juce::jlimit (0, 2, o.crashReports));
+        if (o.sessionCounter != sessioncounter::enabled()) // (round 190xv)
+            sessioncounter::setEnabled (o.sessionCounter);
         updater::setAutomatic (o.checkUpdates);
         remoteui::setEnabled (o.remoteControl);
         ChannelRackComponent::keepEditorsOpen = o.keepEditorsOpen;
@@ -12023,6 +12188,10 @@ SettingsHooks MainComponent::settingsHooks()
             safe->showPluginManager();
     };
     hooks.runAction = [safe] (const std::string& id) { return safe != nullptr && safe->runAction (id); };
+    hooks.offlineChanged = [safe] { // round 190xr: the title says "(offline)"
+        if (safe != nullptr)
+            safe->updateTitle();
+    };
     hooks.linkToggleShown = [safe] { return safe != nullptr && safe->toolbarLayout.isShown (toolbarlayout::Group::link); };
     hooks.toolbarGrouped = [safe] { return safe != nullptr && safe->toolbarLayout.grouped; }; // (rollup 0.1.32 step 2: the extras page)
     hooks.setToolbarGrouped = [safe] (bool on) {
@@ -13872,13 +14041,12 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // round 190rs (G-20, G-21): the site's tutorials, manual, FAQ and this version's notes, in the app's language (FL's
         // Help index and tutorials, Live's manual item, BandLab's video tutorials and help centre)
         menu.addSeparator();
-        menu.addItem (tr ("Tutorials (lynx-share.com/learn)..."), [] { juce::URL (howto::siteUrl ("learn/")).launchInDefaultBrowser(); });
-        menu.addItem (tr ("Manual (wiki)..."), [] { juce::URL (howto::siteUrl ("wiki/")).launchInDefaultBrowser(); });
-        menu.addItem (tr ("FAQ and troubleshooting..."), [] { juce::URL (howto::siteUrl ("faq/")).launchInDefaultBrowser(); });
+        menu.addItem (tr ("Tutorials (lynx-share.com/learn)..."), [] { lynx::openWebLink (howto::siteUrl ("learn/")); });
+        menu.addItem (tr ("Manual (wiki)..."), [] { lynx::openWebLink (howto::siteUrl ("wiki/")); });
+        menu.addItem (tr ("FAQ and troubleshooting..."), [] { lynx::openWebLink (howto::siteUrl ("faq/")); });
         menu.addItem (tr ("What's new in this version..."), [] {
             // (round 190vr: the Updates page's anchor is the release tag, "v0.1.34-beta"; the stage comes from CMake)
-            juce::URL (howto::siteUrl ("updates/") + "#" + juce::String (lynx::update::releaseTag (JUCE_APPLICATION_VERSION_STRING, LYNX_RELEASE_STAGE)))
-                .launchInDefaultBrowser();
+            lynx::openWebLink (howto::siteUrl ("updates/") + "#" + juce::String (lynx::update::releaseTag (JUCE_APPLICATION_VERSION_STRING, LYNX_RELEASE_STAGE)));
         });
         menu.addSeparator();
         // #228 (round 190nq); round 190rs (G-12): in Live's look "?" toggles the Info View, so the item shows the key that
@@ -13901,7 +14069,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                 showImportReport();
         });
         menu.addItem (tr ("Built-in plugins (online list)..."), [] {
-            juce::URL ("https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS.md").launchInDefaultBrowser();
+            lynx::openWebLink ("https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/PLUGINS.md");
         });
         menu.addItem (tr ("Test audio output..."), [this] { showAudioCheck (engine); }); // (round 190gh, B23)
         menu.addItem (tr ("Report a problem..."), [this] { crashreporter::showManualReport (&engine.getDeviceManager()); });

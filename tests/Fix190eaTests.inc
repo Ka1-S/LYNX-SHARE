@@ -485,11 +485,13 @@ TEST (fix190ea_fl_export_of_a_look)
     flpexport::Report report;
     const auto bytes = flpexport::exportFlp (song, {}, report);
     CHECK (! bytes.empty());
-    // FL's four plugins are written exactly; the true-peak stage has no FL equivalent and is listed as left out
+    // FL's four plugins are written exactly; the true-peak stage (Apex Limiter) goes as a Fruity Limiter with its gain and
+    // ceiling (round 190wx, W5 G-flpExport gap 2: left out, the export played up to its gain quieter)
     int fl = 0;
     for (const auto& e : report.exact)
         for (const char* name : { "Fruity Parametric EQ 2", "Fruity Multiband Compressor", "Fruity Soft Clipper", "Fruity Limiter" })
             fl += e.find (name) != std::string::npos ? 1 : 0;
     CHECK (fl >= 4);
-    CHECK (std::any_of (report.dropped.begin(), report.dropped.end(), [] (const std::string& d) { return d.find ("Apex Limiter") != std::string::npos; }));
+    CHECK (std::none_of (report.dropped.begin(), report.dropped.end(), [] (const std::string& d) { return d.find ("Apex Limiter") != std::string::npos; }));
+    CHECK (std::any_of (report.substituted.begin(), report.substituted.end(), [] (const std::string& d) { return d.find ("Apex Limiter → Fruity Limiter") != std::string::npos; }));
 }

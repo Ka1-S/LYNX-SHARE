@@ -1,4 +1,5 @@
 #include "core/WavPack.h"
+#include "core/SafeLimits.h"
 
 #include <cstdio>
 #include <algorithm>
@@ -26,6 +27,8 @@ std::int32_t readBytes (void* id, void* dest, std::int32_t count)
     auto& m = *static_cast<Memory*> (id);
     auto* out = static_cast<std::uint8_t*> (dest);
     std::int32_t done = 0;
+    if (count <= 0) // (round 190yb: hardening; the library never asks for a negative count)
+        return 0;
     if (m.pushed >= 0 && count > 0)
     {
         *out++ = (std::uint8_t) m.pushed;
@@ -105,13 +108,20 @@ bool decodeWavPack (const std::uint8_t* data, std::size_t size, DecodedAudio& ou
         return false;
     }
 
-    out.channels.assign ((std::size_t) channels, std::vector<float> ((std::size_t) total));
+    // round 190wx (L-9): total_samples is the header's claim (a 1 s file said 2^31: 2 × 8.6 GB of zeros up front). The
+    // vectors are sized to what the file can hold (WavPack spends at least ~1 bit per sample even on silence; 64 frames
+    // per byte is far above that) and grow as the samples are really decoded
+    const auto plausible = (std::int64_t) std::min<std::uint64_t> ((std::uint64_t) total, (std::uint64_t) size * 64);
+    out.channels.assign ((std::size_t) channels, std::vector<float> ((std::size_t) plausible));
     const auto scale = isFloat ? 1.0f : 1.0f / (float) (1u << (bits - 1)); // right-aligned integers
     std::vector<std::int32_t> buffer (4096 * (std::size_t) channels);
     std::int64_t done = 0;
-    while (done < total)
+    // round 190yb: the library fills a jump in the blocks' sample index with silence, so a few bytes can still decode to
+    // 2^31 frames; in memory a sample holds at most saferead::maxInMemoryFrames (10 minutes at 192 kHz), as elsewhere
+    const auto limit = std::min<std::int64_t> (total, (std::int64_t) saferead::maxInMemoryFrames);
+    while (done < limit)
     {
-        const auto want = (std::uint32_t) std::min<std::int64_t> (4096, total - done);
+        const auto want = (std::uint32_t) std::min<std::int64_t> (4096, limit - done);
         const auto got = WavpackUnpackSamples (wpc, buffer.data(), want);
         if (got == 0)
             break;
@@ -124,7 +134,10 @@ bool decodeWavPack (const std::uint8_t* data, std::size_t size, DecodedAudio& ou
                     std::memcpy (&v, &raw, 4);
                 else
                     v = (float) raw * scale;
-                out.channels[(std::size_t) c][(std::size_t) (done + i)] = std::isfinite (v) ? v : 0.0f;
+                auto& dest = out.channels[(std::size_t) c];
+                if ((std::size_t) (done + i) >= dest.size())
+                    dest.resize (std::min<std::size_t> ((std::size_t) total, std::max<std::size_t> (dest.size() * 2, 65536)));
+                dest[(std::size_t) (done + i)] = std::isfinite (v) ? v : 0.0f;
             }
         done += got;
     }

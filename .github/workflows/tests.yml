@@ -28,6 +28,10 @@ jobs:
         run: python3 scripts/check-zig-sources.py
       - run: /usr/bin/python3 -m unittest discover -s server/tests -p 'test_*.py' -v
       - run: /usr/bin/python3 -m unittest discover -s tools/physmod -p 'test_*.py' -v
+      # round 190wx (W6-I-2): text from outside (relays, files, plugins) reaches JUCE through lynx::utf8text::toJuce, never
+      # the length-less juce::String::fromUTF8 (a heap overflow on broken UTF-8) or juce::String (X.c_str())
+      - name: Outside UTF-8 lint
+        run: /usr/bin/python3 tools/safe_fromutf8.py --check
 
   # Round 190wt: the translation tables (placeholders, escapes, % signs, missing keys) and the terminology gate:
   # a language may not get worse than resources/i18n/terms-baseline.tsv (glossary terms, entries left in English).
@@ -166,11 +170,11 @@ jobs:
           # -j 3 on Linux (rollup 0.1.34 batch 5): ninja's default there is 6 on the 4-core, 16 GB ubuntu-24.04 runner; with
           # src/Main.cpp (GCC peaks ~8 GB on it) and the big UI objects at once, the runner went away twice at the same build edge
           # (~584 / 783, "The runner has received a shutdown signal": out of memory). Three at a time leaves it room.
-          cmake --build build --target LYNX lynx_remote_project_tests perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
+          cmake --build build --target LYNX lynx_remote_project_tests lynx_utf8_text_tests perfbench -- -k 0 ${{ runner.os == 'macOS' && '-j 2' || '-j 3' }}
           ccache --show-stats || true
 
-      - name: Remote project document regressions
-        run: ctest --test-dir build --output-on-failure -R '^lynx_remote_project_tests$'
+      - name: Remote project document and outside-UTF-8 regressions
+        run: ctest --test-dir build --output-on-failure -R '^(lynx_remote_project_tests|lynx_utf8_text_tests)$'
 
       - uses: actions/cache/save@v4
         if: always() && (github.ref == 'refs/heads/main' || (runner.os == 'macOS' && startsWith(github.ref, 'refs/heads/wip/')))
@@ -313,6 +317,15 @@ jobs:
           cat lv2scan.txt
           grep -q '^result=OK' lv2scan.txt
 
+      # Round 190wx (0.1.35 robustness, audit W5): damaged files never crash, hang, fill the disk or take the RAM. Small
+      # damaged files (deep JSON / XML, a .dawproject clip that refers to itself, an SFZ that includes itself or doubles its
+      # defines, a WAV whose data size lies, MIDI floods and a MIDI file without a time division) are opened the way File ›
+      # Open does, each under a 4 GB address-space cap, a 1.5 GB file-size cap and a 60 s timeout (tools/robustfiles.py)
+      - name: Damaged files (fuzz smoke)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python3 tools/robustfiles.py run --app build/LYNX_artefacts/Release/LYNX --smoke --out robustfiles.jsonl
+
       # Round 170c (issue #11): the plugin editors as this platform draws them (macOS = CoreGraphics), one PNG each,
       # and the renderer probe (gradient text / empty paths must stay inside their shapes). Kept as an artifact.
       - name: Editor pictures
@@ -406,6 +419,17 @@ jobs:
           LYNX_TEST_SYNTH_SEED=1 LYNX_PROFILE_DIR="$PWD/live-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --exportlivetest "$PWD/live.txt" --plugin "$PWD/boot-plugin/LYNX Test Synth.vst3" || true
           cat live.txt
           grep -q '^result=OK' live.txt
+
+      # Round 190yb (Discord: "the VST's key changes on export"): a plugin prepared at another rate (the export's hold
+      # with a device at another rate) keeps its pitch, in LYNX's process and in a separate one (the child kept the rate it
+      # opened at), 48 -> 44.1 kHz and 44.1 -> 48 kHz
+      - name: Rate change keeps the pitch (VST3, in process and in a separate process)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          LYNX_PROFILE_DIR="$PWD/rate-profile" xvfb-run -a build/LYNX_artefacts/Release/LYNX --ratechangetest "$PWD/rate.txt" --plugin "$PWD/boot-plugin/LYNX Test Synth.vst3" || true
+          cat rate.txt
+          grep -q '^result=OK' rate.txt
 
       # Round 190dt: a hosted plugin that crashes in its audio processing (a null write, and a memcpy from null as in
       # issue #155) is switched off and LYNX keeps playing, saves and reloads it; a plugin that crashes on its saved state

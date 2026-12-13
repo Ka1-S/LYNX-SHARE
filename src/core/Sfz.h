@@ -39,6 +39,7 @@ struct Parsed
     std::vector<ParsedRegion> regions;
     std::map<std::string, std::string> control; // <control>
     int unknownHeaders = 0;
+    std::string damaged; // round 190wx: why the file was refused (it expands too much); empty when read
 };
 
 // Parses SFZ text. `readInclude` returns the text of an #include'd file (relative to the .sfz's folder), or nullopt.

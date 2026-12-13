@@ -1,4 +1,8 @@
 #include "engine/LiveSessions.h"
+#include "engine/SafeText.h"
+#include "engine/RemoteJsonLimits.h"
+#include "engine/LiveAdmission.h" // round 190xf
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 
 #include "core/LiveRekey.h" // round 190on (removing a guest)
@@ -39,6 +43,9 @@ const juce::String tokenPrefix = "lynx-media:";
 constexpr juce::int64 inlineHashBytes = 1 << 20; // files above this are hashed off the message thread
 constexpr int chatShown = 60;                    // chat lines a late guest gets
 constexpr juce::int64 silenceMs = 35000;         // nothing at all from the relay for this long: the connection is dead
+// round 190xf: the relay's close code for "restarting: the rooms are kept, connect again" (server/app/lynx_relay.py)
+constexpr int closeRestart = 4004;
+constexpr juce::int64 relayGoneWaitMs = 3 * 60 * 1000; // guests: how long a 404 after a relay restart is waited out
 constexpr double standInRate = 44100.0;          // (P1's stand-ins: 32-bit float WAV at 44.1 kHz)
 
 // a host run's epoch (core/LiveSession.h): 48 random bits (exact in a JSON number)
@@ -77,7 +84,7 @@ std::set<live::Key> keysFromVar (const juce::var& v)
     return out;
 }
 
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 std::string utf8 (const juce::String& s) { return s.toStdString(); }
 
 std::uint32_t colourOf (std::uint32_t tag)
@@ -150,7 +157,7 @@ RelayAnswer relayRequest (const juce::String& method, const juce::String& url, c
             headers.push_back (utf8 ("Authorization: Bearer " + bearer));
         const auto r = livelink::http (utf8 (method), utf8 (url), headers, utf8 (json), userAgent(), std::max (1, timeoutMs / 1000));
         answer.status = r.status;
-        answer.body = juce::JSON::parse (str (r.body));
+        answer.body = lynx::safejson::parse (str (r.body));
         return answer;
     }
     juce::StringArray headers;
@@ -167,7 +174,7 @@ RelayAnswer relayRequest (const juce::String& method, const juce::String& url, c
     if (json.isNotEmpty())
         target = target.withPOSTData (json);
     if (auto in = target.createInputStream (method == "POST" ? options : options.withHttpRequestCmd (method)))
-        answer.body = juce::JSON::parse (in->readEntireStreamAsString());
+        answer.body = lynx::safejson::parse (in->readEntireStreamAsString());
     return answer;
 }
 
@@ -415,6 +422,7 @@ void LiveSessionManager::start (const Options& o)
     myNeed.clear();
     renderedSig.clear();
     hostSeed = livecrypto::newSeed();
+    channels.clear();
     journalFile = options.journal != juce::File() ? options.journal : defaultJournal();
     guestJournalFile = juce::File();
     budget = {};
@@ -534,6 +542,8 @@ void LiveSessionManager::join (const juce::String& code, const Options& o)
     myNeed.clear();
     renderedSig.clear();
     hostKey = {};
+    channels.clear();
+    legacyHost = false;
     resumeToken.clear();
     seekNonce.clear();
     hostPeer = 0;
@@ -634,6 +644,9 @@ void LiveSessionManager::end (const juce::String& text, bool keepPart)
     refused.clear();
     limitAsked.clear();
     rejoining = resumeHeld = fetchMissing = false;
+    channels.clear();
+    myExchange.reset();
+    chatOutbox.clear();
     authority.reset();
     replica.reset();
     uploads.clear();
@@ -665,7 +678,13 @@ void LiveSessionManager::sendRaw (int dest, const std::vector<std::uint8_t>& pla
 {
     if (! sealer || ! link.isOpen())
         return;
-    const auto sealed = sealer->seal (plain);
+    // round 190xf: to a peer with a forward-secret channel, with its key (only broadcasts and the exchange itself go
+    // with the invite code's key)
+    auto* with = sealer.get();
+    if (dest != 0)
+        if (auto c = channels.find (dest); c != channels.end())
+            with = c->second.sealer.get();
+    const auto sealed = with->seal (plain);
     ++stats.sent;
     stats.bytesSent += (juce::int64) sealed.size();
     if (sealed.size() <= fragmentSize)
@@ -755,6 +774,32 @@ void LiveSessionManager::pump()
     runCompletions();
     if (! isActive())
         return;
+    if (reRegistering)
+    {
+        // round 190xf: the host's room registered again at the relay (under its own id) or not
+        RoomAnswer answer;
+        {
+            const std::lock_guard<std::mutex> g (roomLock);
+            answer = roomAnswer;
+        }
+        if (! answer.done)
+            return;
+        if (httpThread.joinable())
+            httpThread.join();
+        reRegistering = false;
+        if (answer.room != roomId && answer.retry)
+        {
+            // (no relay yet, or it is busy: connect again later; a 404 then registers the room again)
+            reRegisterTried = false;
+            return scheduleReconnect();
+        }
+        if (answer.room != roomId)
+            return end (answer.error.isNotEmpty() ? answer.error : tr ("The live session is over: the relay no longer has it."), false);
+        if (onHint)
+            onHint (tr ("The LYNX SHARE relay restarted: the session goes on."));
+        connect();
+        return;
+    }
     for (auto& e : link.events())
     {
         lastEventMs = juce::Time::currentTimeMillis();
@@ -842,6 +887,13 @@ void LiveSessionManager::pump()
                 writeGuestJournal (false);
         }
     }
+    if (! host && state == State::live && hostPeer != 0 && ! chatOutbox.empty() && ! resuming)
+    {
+        auto lines = std::move (chatOutbox);
+        chatOutbox.clear();
+        for (const auto& l : lines)
+            sendChat (l);
+    }
     pumpUploads();
 }
 
@@ -850,11 +902,23 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
     using T = livelink::Event::Type;
     if (e.type == T::text)
     {
-        const auto ctl = juce::JSON::parse (str (e.text));
+        // round 190wx (W6-I-2): only canonical UTF-8 reaches JUCE (LiveLink already closes on a frame that is not)
+        if (! remote_json::canonicalUtf8 (e.text))
+            return;
+        // round 190xf: the relay's control messages are small and flat (welcome / join / leave / pong / peers, 4 KiB at
+        // most): anything bigger or nested deeper is not the relay's, and a peer number outside 1..255 is ignored
+        if (! liveadmission::relayShape (e.text))
+            return;
+        const auto ctl = lynx::safejson::parse (str (e.text));
         const auto type = ctl["type"].toString();
+        const int relayPeerOf = (int) ctl["peer"];
+        if ((type == "welcome" || type == "join" || type == "leave") && (relayPeerOf < 1 || relayPeerOf > 255))
+            return;
         if (type == "welcome")
         {
             myPeer = (int) ctl["peer"];
+            relayRestarting = reRegisterTried = false; // (round 190xf)
+            relayGoneSinceMs = 0;
             if (state == State::reconnecting)
             {
                 ++stats.reconnects;
@@ -887,6 +951,7 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
                 set (hello, "name", options.name.isNotEmpty() ? options.name : juce::String ("Guest"));
                 set (hello, "version", JUCE_APPLICATION_VERSION_STRING);
                 set (hello, "protocol", live::protocolVersion);
+                addExchange (hello); // (round 190xf)
                 sendJson (0, hello);
                 setState (State::knocking, tr ("Waiting for the host to let you in..."));
             }
@@ -902,6 +967,7 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
             if (! host && peer == hostPeer && hostPeer != 0 && state == State::live)
             {
                 // the host's connection dropped (or its LYNX SHARE closed without ending): wait for it, edits wait too
+                channels.erase (hostPeer); // (round 190xf)
                 hostPeer = 0;
                 droppedAtMs = juce::Time::currentTimeMillis();
                 uploads.clear();
@@ -926,6 +992,7 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
                         journalDirty = true;
                     }
                     peers.erase (it);
+                    channels.erase (peer); // (round 190xf: its keys go with its connection)
                     for (auto& u : uploads)
                         if (u.peer == peer)
                             u.next = -1;
@@ -956,6 +1023,29 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
     {
         // a session that was running reconnects by itself (unless the room is gone or the code no longer works)
         const bool running = state == State::live || state == State::waitingHost || state == State::reconnecting;
+        // round 190xf: the relay restarts (4004; a relay before 0.1.35 said 4000 "relay restarting") — it keeps the rooms:
+        // connect again (the host's own "end" message is the only thing that says the host ended the session)
+        const bool restarting = e.code == closeRestart || (e.code == 4000 && e.text.find ("restarting") != std::string::npos);
+        if (running && restarting)
+        {
+            relayRestarting = true;
+            return lostConnection (tr ("The LYNX SHARE relay is restarting."));
+        }
+        if (running && e.code == 404)
+        {
+            // the relay no longer has the room (it crashed, so it kept nothing): the host registers it again under the
+            // same id, so the invite code still works; guests keep trying while the host does that
+            const auto now = juce::Time::currentTimeMillis();
+            if (relayGoneSinceMs == 0)
+                relayGoneSinceMs = now;
+            if (host && hostToken.isNotEmpty() && ! reRegisterTried)
+                return registerRoomAgain();
+            if (! host && now - relayGoneSinceMs < relayGoneWaitMs)
+            {
+                relayRestarting = true;
+                return lostConnection (tr ("The LYNX SHARE relay restarted."));
+            }
+        }
         if (running && e.code != 401 && e.code != 403 && e.code != 404 && e.code != 4000 && e.code != 4001 && e.code != 4003)
             return lostConnection (tr ("The connection to the session was lost."));
         juce::String why;
@@ -971,8 +1061,10 @@ void LiveSessionManager::handleEvent (const livelink::Event& e)
             why = tr ("The session is full.");
         else if (e.code == 429)
             why = tr ("Too many attempts. Try again in a minute.");
-        else if (e.code == 4000)
-            why = host ? tr ("The relay closed the session.") : tr ("The host ended the live session.");
+        else if (e.code == 4000) // (round 190xf: the relay closed the room; a host that ends says so in its "end" message first)
+            why = tr ("The relay closed the session.");
+        else if (restarting)
+            why = tr ("The LYNX SHARE relay restarted while you were joining. Try again in a moment.");
         else if (e.code == 4001)
             why = tr ("The LYNX SHARE relay closed this live session: it reached the relay's traffic limit or stayed open too long. Start a new one in File › Online session.");
         else
@@ -988,6 +1080,15 @@ void LiveSessionManager::handleFrame (int from, std::vector<std::uint8_t> payloa
 {
     if (from <= 0 || from == myPeer || payload.empty())
         return;
+    // round 190xf (rest of W6-I-1): a peer the host has not let in (and, for a guest, anyone but its host) may only send
+    // one small control message: no pieces of a big frame, nothing past controlBytes, nothing but 'J'
+    const auto trust = trustOf (from);
+    const auto channel = channels.find (from);
+    if (trust == Trust::control && payload[0] != 1)
+    {
+        ++stats.droppedUnadmitted;
+        return;
+    }
     std::vector<std::uint8_t> sealed;
     if (payload[0] == 1)
         sealed.assign (payload.begin() + 1, payload.end());
@@ -1014,40 +1115,158 @@ void LiveSessionManager::handleFrame (int from, std::vector<std::uint8_t> payloa
     }
     else
         return;
-    auto plain = opener->open (sealed);
-    if (! plain && previousOpener != nullptr) // (round 190on: sealed before its sender switched to the new code)
-        plain = previousOpener->open (sealed);
+    // round 190xf: a channel's frames open with its key only; the invite code's key opens the rest, which from a peer
+    // with a channel (or one not let in) is control messages only
+    std::optional<std::vector<std::uint8_t>> plain;
+    const bool viaChannel = livecrypto::Opener::versionOf (sealed) == livecrypto::channelFrames;
+    if (viaChannel)
+    {
+        if (channel != channels.end())
+            plain = channel->second.opener->open (sealed);
+    }
+    else
+    {
+        const bool controlOnly = trust == Trust::control || channel != channels.end();
+        if (controlOnly && sealed.size() > controlBytes + 1 + livecrypto::overhead)
+        {
+            ++stats.droppedUnadmitted;
+            return;
+        }
+        plain = opener->open (sealed);
+        if (! plain && previousOpener != nullptr) // (round 190on: sealed before its sender switched to the new code)
+            plain = previousOpener->open (sealed);
+        if (plain && ! plain->empty() && controlOnly)
+        {
+            ++stats.received;
+            const auto m = controlMessage (plain->data(), plain->size(), host);
+            if (m.isObject())
+                handleMessage (from, m);
+            else
+                ++stats.droppedUnadmitted;
+            return;
+        }
+    }
     if (! plain || plain->empty())
         return; // another key (a wrong code), changed on the way or replayed
     ++stats.received;
     const auto type = (*plain)[0];
     if (type == 'M' || type == 'F')
         return handleMediaChunk (from, plain->data() + 1, plain->size() - 1, type == 'F');
-    juce::String text;
+    const auto m = frameMessage (type, plain->data() + 1, plain->size() - 1);
+    if (m.isObject())
+        handleMessage (from, m);
+}
+
+juce::var LiveSessionManager::controlMessage (const std::uint8_t* plain, std::size_t size, bool toHost)
+{
+    // (before any JSON: the kind of frame, its size, UTF-8 and how deep it nests: engine/LiveAdmission.h)
+    if (! liveadmission::controlShape (plain, size))
+        return {};
+    auto m = lynx::safejson::parse (utf8text::toJuce (std::string_view ((const char*) plain + 1, size - 1)));
+    return m.isObject() && liveadmission::controlKind (toHost, utf8 (m["t"].toString())) ? m : juce::var();
+}
+
+LiveSessionManager::Trust LiveSessionManager::trustOf (int from) const
+{
+    if (host)
+    {
+        const auto it = peers.find (from);
+        return it != peers.end() && it->second.accepted ? Trust::full : Trust::control;
+    }
+    if (hostPeer != 0)
+        return from == hostPeer ? Trust::full : Trust::control;
+    // (knocking: the first answer is the host's; a host before 0.1.35 sends its snapshot at once, in pieces)
+    return state == State::knocking ? Trust::full : Trust::control;
+}
+
+// --- round 190xf: forward secrecy (core/LiveCrypto.h) -----------------------------------------------------------------
+
+void LiveSessionManager::addExchange (juce::var& m)
+{
+    myExchange.reset();
+    if (options.noExchange)
+        return;
+    myExchange = std::make_unique<livecrypto::Ephemeral>();
+    livecrypto::newEphemeral (*myExchange);
+    set (m, "kx", juce::String (livecrypto::toHex (myExchange->pub)));
+    set (m, "fs", 1);
+}
+
+void LiveSessionManager::sendExchange (int to, const livecrypto::PublicKey& guestHalf)
+{
+    livecrypto::Ephemeral mine;
+    livecrypto::newEphemeral (mine);
+    livecrypto::ChannelKeys k;
+    channels.erase (to); // (the exchange itself goes with the invite code's key)
+    if (! livecrypto::channelKeys (mine, guestHalf, keys.key, utf8 (roomId), guestHalf, mine.pub, k))
+        return; // (a weak half: this guest stays on the session key)
+    auto m = message ("kx");
+    set (m, "pub", juce::String (livecrypto::toHex (mine.pub)));
+    set (m, "hostKey", juce::String (livecrypto::toHex (livecrypto::publicKeyOf (hostSeed))));
+    set (m, "sig", juce::String (livecrypto::toHex (livecrypto::signExchange (hostSeed, utf8 (roomId), guestHalf, mine.pub))));
+    sendJson (to, m);
+    auto& c = channels[to];
+    c.sealer = std::make_unique<livecrypto::Sealer> (k.hostToGuest, livecrypto::channelFrames);
+    c.opener = std::make_unique<livecrypto::Opener> (k.guestToHost, livecrypto::channelFrames);
+    ++stats.channelsOpened;
+}
+
+void LiveSessionManager::onExchange (int from, const juce::var& m)
+{
+    if (host || myExchange == nullptr)
+        return;
+    if (hostPeer != 0 && from != hostPeer)
+        return;
+    livecrypto::PublicKey half {}, key {};
+    livecrypto::Signature sig {};
+    if (! livecrypto::fromHex (utf8 (m["pub"].toString()), half) || ! livecrypto::fromHex (utf8 (m["hostKey"].toString()), key)
+        || ! livecrypto::fromHex (utf8 (m["sig"].toString()), sig))
+        return;
+    // a host we know already (coming back) must be the same one; the first time, its key comes with the exchange and
+    // must be the one the snapshot then names
+    const bool known = hostKey != livecrypto::PublicKey {};
+    if ((known && key != hostKey) || ! livecrypto::checkExchange (key, utf8 (roomId), myExchange->pub, half, sig))
+        return;
+    livecrypto::ChannelKeys k;
+    if (! livecrypto::channelKeys (*myExchange, half, keys.key, utf8 (roomId), myExchange->pub, half, k))
+        return;
+    myExchange.reset(); // (the secret half is wiped: nobody can make these keys again)
+    if (hostPeer == 0)
+        hostPeer = from;
+    hostKey = key;
+    auto& c = channels[from];
+    c.sealer = std::make_unique<livecrypto::Sealer> (k.guestToHost, livecrypto::channelFrames);
+    c.opener = std::make_unique<livecrypto::Opener> (k.hostToGuest, livecrypto::channelFrames);
+    legacyHost = false;
+    ++stats.channelsOpened;
+}
+
+juce::var LiveSessionManager::frameMessage (std::uint8_t type, const std::uint8_t* body, std::size_t size)
+{
+    std::string_view text;
+    juce::MemoryOutputStream inflated;
     if (type == 'J')
-        text = juce::String::fromUTF8 ((const char*) plain->data() + 1, (int) plain->size() - 1);
+        text = std::string_view ((const char*) body, size);
     else if (type == 'Z')
     {
-        juce::GZIPDecompressorInputStream gz (new juce::MemoryInputStream (plain->data() + 1, plain->size() - 1, false), true,
-                                              juce::GZIPDecompressorInputStream::gzipFormat);
-        juce::MemoryOutputStream out;
+        juce::GZIPDecompressorInputStream gz (new juce::MemoryInputStream (body, size, false), true, juce::GZIPDecompressorInputStream::gzipFormat);
         char buffer[65536];
         for (;;)
         {
             const auto n = gz.read (buffer, sizeof buffer);
             if (n <= 0)
                 break;
-            out.write (buffer, (size_t) n);
-            if (out.getDataSize() > maxJsonBytes)
-                return;
+            inflated.write (buffer, (size_t) n);
+            if (inflated.getDataSize() > maxJsonBytes)
+                return {};
         }
-        text = out.toUTF8();
+        text = std::string_view ((const char*) inflated.getData(), inflated.getDataSize());
     }
     else
-        return;
-    const auto m = juce::JSON::parse (text);
-    if (m.isObject())
-        handleMessage (from, m);
+        return {};
+    if (text.size() > maxJsonBytes || ! remote_json::canonicalUtf8 (text))
+        return {};
+    return lynx::safejson::parse (utf8text::toJuce (text)); // (void past saferead::maxNesting levels)
 }
 
 void LiveSessionManager::handleMessage (int from, const juce::var& m)
@@ -1104,6 +1323,7 @@ void LiveSessionManager::handleMessage (int from, const juce::var& m)
         {
             const auto name = peer.name;
             peers.erase (it);
+            channels.erase (from);
             journalDirty = true;
             sendPeople (true);
             broadcastNeeds();
@@ -1114,6 +1334,8 @@ void LiveSessionManager::handleMessage (int from, const juce::var& m)
     }
     // a guest: only the host speaks to us (the first one who lets us in or turns us away; after a drop, the one who
     // proves it is the same host)
+    if (t == "kx") // round 190xf: the host's half of the key exchange
+        return onExchange (from, m);
     if (t == "host")
         return onHostAnswer (from, m);
     if (t == "back")
@@ -1278,6 +1500,7 @@ void LiveSessionManager::removeGuest (std::uint32_t tag, bool newCode)
             name = it->second.name;
             sendJson (relayPeer, message ("removed")); // (before the relay closes the connection: the guest says why)
             peers.erase (it);
+            channels.erase (relayPeer);
             break;
         }
     if (auto a = away.find (tag); a != away.end()) // (a guest whose connection dropped can't come back either)
@@ -1379,6 +1602,7 @@ void LiveSessionManager::onHello (int from, const juce::var& m)
     if (p.name.isEmpty())
         p.name = "Guest";
     p.version = m["version"].toString().substring (0, 32);
+    p.forwardSecret = livecrypto::fromHex (utf8 (m["kx"].toString()), p.exchange); // (round 190xf)
     p.asking = true;
     peers[from] = p;
     const auto name = p.name;
@@ -1456,6 +1680,10 @@ void LiveSessionManager::accept (int from)
     journalDirty = true;
     broadcastCommit (authority->setParticipants (song.session.participants));
     peer.accepted = true;
+    if (peer.forwardSecret) // round 190xf: the channel first, then everything else through it
+        sendExchange (from, peer.exchange);
+    else
+        ++stats.legacyPeers;
     sendSnapshot (from);
     sendPeople (true);
     // round 190rj: a guest of 0.1.31.x keeps his own tempo and project settings against the host's: say who should update
@@ -1482,6 +1710,8 @@ void LiveSessionManager::accept (int from)
             notice += " " + tr ("Its version also lacks the Diptych effect: updating adds it.");
         onHint (notice);
     }
+    else if (onHint && ! hasChannel (from))
+        onHint (tr ("{0} uses LYNX SHARE {1}: update it so the session gets the newer encryption (new keys for every connection)", { name, peer.version }));
     else if (onHint)
         onHint (tr ("{0} joined the live session", { name }));
     setState (State::live, tr ("Live"));
@@ -1671,7 +1901,19 @@ void LiveSessionManager::onSnapshot (const juce::var& m)
     myPerms.editEverything = editEverything;
     myPerms.listener = (bool) m["perms"]["listener"];
     myPerms.settings = (bool) m["perms"]["settings"];
-    livecrypto::fromHex (utf8 (m["hostKey"].toString()), hostKey);
+    {
+        // round 190xf: the host named in the snapshot is the one of the exchange (when there was one)
+        livecrypto::PublicKey named {};
+        livecrypto::fromHex (utf8 (m["hostKey"].toString()), named);
+        if (hasChannel (hostPeer) && named != hostKey)
+            return;
+        hostKey = named;
+        if (! hasChannel (hostPeer) && ! legacyHost)
+        {
+            legacyHost = true; // (a host before 0.1.35: the session key only)
+            ++stats.legacyPeers;
+        }
+    }
     resumeToken = m["resume"].toString().substring (0, 64);
     allNeed = keysFromVar (m["needs"]);
     const auto rev = (std::uint64_t) (juce::int64) m["rev"];
@@ -2511,8 +2753,54 @@ void LiveSessionManager::finishMedia (const juce::String& sha, bool ok)
 
 void LiveSessionManager::scheduleReconnect()
 {
-    reconnectAtMs = juce::Time::currentTimeMillis() + reconnectDelayMs;
-    reconnectDelayMs = std::min (30000, reconnectDelayMs * 2);
+    // 1 s, 2 s, 4 s … 30 s apart; while the relay restarts (round 190xf) 1 s, 1.5 s … 5 s, so the session is back a few
+    // seconds after the relay is. A random quarter on top keeps the peers of a room (and every room) from all knocking
+    // in the same instant.
+    const auto jitter = juce::Random::getSystemRandom().nextInt (reconnectDelayMs / 4 + 1);
+    reconnectAtMs = juce::Time::currentTimeMillis() + reconnectDelayMs + jitter;
+    reconnectDelayMs = relayRestarting ? std::min (5000, reconnectDelayMs * 3 / 2) : std::min (30000, reconnectDelayMs * 2);
+}
+
+void LiveSessionManager::registerRoomAgain()
+{
+    // round 190xf: POST /v1/rooms with the room id, the room token and the host token (docs/design/SHARE_API.md §3.5)
+    reRegisterTried = true;
+    reRegistering = true;
+    reconnectAtMs = 0;
+    link.close();
+    (void) link.events();
+    if (state != State::reconnecting)
+    {
+        droppedAtMs = juce::Time::currentTimeMillis();
+        setState (State::reconnecting, tr ("The LYNX SHARE relay restarted.") + " " + tr ("Connecting again..."));
+    }
+    if (httpThread.joinable())
+        httpThread.join();
+    {
+        const std::lock_guard<std::mutex> g (roomLock);
+        roomAnswer = {};
+    }
+    const auto relay = options.relay.trimCharactersAtEnd ("/");
+    auto request = object();
+    set (request, "token", str (keys.relayToken));
+    set (request, "room", roomId);
+    set (request, "hostToken", hostToken);
+    httpThread = std::thread ([this, relay, body = juce::JSON::toString (request, true), want = roomId] {
+        const auto answer = relayRequest ("POST", relay + "/v1/rooms", {}, body, 15000);
+        juce::String room, error;
+        if ((answer.status == 200 || answer.status == 201) && answer.body["room"].toString() == want)
+            room = want;
+        else if (answer.status == 201)
+        {
+            // (a relay before 0.1.35 ignores "room" and opens a new one: that one goes again, the session cannot go on)
+            const auto other = answer.body["room"].toString(), otherHost = answer.body["hostToken"].toString();
+            if (other.isNotEmpty() && otherHost.isNotEmpty())
+                relayRequest ("DELETE", relay + "/v1/rooms/" + other, otherHost, {}, 8000);
+        }
+        const bool retry = answer.status == 0 || answer.status == 429 || answer.status >= 500;
+        const std::lock_guard<std::mutex> g (roomLock);
+        roomAnswer = { true, room, {}, {}, retry };
+    });
 }
 
 void LiveSessionManager::lostConnection (const juce::String& why)
@@ -2521,6 +2809,8 @@ void LiveSessionManager::lostConnection (const juce::String& why)
     (void) link.events(); // (what the closed connection still had to say)
     fragments.clear();
     uploads.clear();
+    channels.clear(); // (round 190xf: every channel's keys go with the connection; the next one makes new ones)
+    myExchange.reset();
     if (state != State::reconnecting)
     {
         droppedAtMs = juce::Time::currentTimeMillis();
@@ -2582,6 +2872,7 @@ void LiveSessionManager::onHostAnswer (int from, const juce::var& m)
         || ! livecrypto::checkHost (hostKey, utf8 (roomId), utf8 (seekNonce), sig))
         return; // (not the host of this session)
     seekNonce.clear();
+    channels.clear(); // (round 190xf: the host's new connection gets a new exchange with the resume)
     hostPeer = from;
     reroute (session::hostTag, from);
     resuming = true;
@@ -2603,6 +2894,8 @@ void LiveSessionManager::sendResume()
     set (m, "rev", (juce::int64) (replica ? replica->revision() : 0));
     set (m, "epoch", (juce::int64) (replica ? replica->epoch : 0));
     set (m, "protocol", live::protocolVersion);
+    channels.erase (hostPeer); // (round 190xf: a new exchange for the new connection)
+    addExchange (m);
     sendJson (hostPeer, m);
     setState (State::waitingHost, tr ("Catching up with the session..."));
 }
@@ -2648,6 +2941,7 @@ void LiveSessionManager::onResume (int from, const juce::var& m)
         if (it->second.accepted && it->second.tag == tag)
         {
             back = it->second; // (its old connection is not gone yet on the relay)
+            channels.erase (it->first);
             peers.erase (it);
             break;
         }
@@ -2657,7 +2951,13 @@ void LiveSessionManager::onResume (int from, const juce::var& m)
     back->relayPeer = from;
     back->accepted = true;
     back->asking = false;
+    // round 190xf: new keys for the new connection (a guest before 0.1.35 sends no half: it stays on the session key)
+    back->forwardSecret = livecrypto::fromHex (utf8 (m["kx"].toString()), back->exchange);
     peers[from] = *back;
+    if (back->forwardSecret)
+        sendExchange (from, back->exchange);
+    else
+        channels.erase (from);
     authority->setPermissions (tag, back->perms);
     reroute (tag, from);
     const auto rev = (std::uint64_t) (juce::int64) m["rev"];
@@ -2693,10 +2993,12 @@ void LiveSessionManager::onResume (int from, const juce::var& m)
         onHint (tr ("{0} is back in the live session", { back->name }));
 }
 
-void LiveSessionManager::dropConnection()
+void LiveSessionManager::dropConnection (bool restarting)
 {
-    if (state == State::live || state == State::waitingHost)
-        lostConnection (tr ("The connection to the session was lost."));
+    if (state != State::live && state != State::waitingHost)
+        return;
+    relayRestarting = restarting;
+    lostConnection (restarting ? tr ("The LYNX SHARE relay is restarting.") : tr ("The connection to the session was lost."));
 }
 
 void LiveSessionManager::abandon()
@@ -2815,7 +3117,7 @@ std::optional<LiveSessionManager::JournalInfo> LiveSessionManager::readJournal (
 {
     if (! file.existsAsFile() || file.getSize() > ((juce::int64) 256 << 20))
         return std::nullopt;
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     if (! j.isObject() || (int) j["version"] != 1)
         return std::nullopt;
     livecrypto::Invite invite { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
@@ -2837,7 +3139,7 @@ std::optional<LiveSessionManager::JournalInfo> LiveSessionManager::readJournal (
 
 void LiveSessionManager::discardJournal (const juce::File& file, const juce::String& relayDefault)
 {
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     file.deleteFile();
     const auto room = j["room"].toString(), token = j["hostToken"].toString();
     auto relay = j["relay"].toString();
@@ -2853,7 +3155,7 @@ bool LiveSessionManager::resumeHost (const juce::File& file, const Options& o)
 {
     if (isActive())
         return false;
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     if (! j.isObject() || (int) j["version"] != 1)
         return false;
     livecrypto::Invite inv { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
@@ -2878,6 +3180,7 @@ bool LiveSessionManager::resumeHost (const juce::File& file, const Options& o)
     host = true;
     me = session::hostTag;
     peers.clear();
+    channels.clear(); // (round 190xf)
     away.clear();
     stats = {};
     chat.clear();
@@ -3025,7 +3328,7 @@ std::optional<LiveSessionManager::GuestJournalInfo> LiveSessionManager::readGues
 {
     if (! file.existsAsFile() || file.getSize() > ((juce::int64) 512 << 20))
         return std::nullopt;
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     if (! j.isObject() || (int) j["version"] != 1 || j["kind"].toString() != "guest")
         return std::nullopt;
     livecrypto::Invite invite { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
@@ -3045,7 +3348,7 @@ std::optional<LiveSessionManager::GuestJournalInfo> LiveSessionManager::readGues
 
 void LiveSessionManager::discardGuestJournal (const juce::File& file, const juce::String& relayDefault)
 {
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     file.deleteFile();
     livecrypto::Invite invite { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
     const auto token = j["token"].toString();
@@ -3097,7 +3400,7 @@ bool LiveSessionManager::resumeGuest (const juce::File& file, const Options& o)
 {
     if (isActive() || ! readGuestJournal (file))
         return false;
-    const auto j = juce::JSON::parse (file.loadFileAsString());
+    const auto j = lynx::safejson::parse (file.loadFileAsString());
     livecrypto::Invite inv { utf8 (j["room"].toString()), utf8 (j["secret"].toString()) };
     const auto parsed = livecrypto::parseCode (livecrypto::formatCode (inv));
     livecrypto::PublicKey key {};
@@ -3119,6 +3422,7 @@ bool LiveSessionManager::resumeGuest (const juce::File& file, const Options& o)
     me = (std::uint32_t) (int) j["tag"];
     engine.getPluginHost().setSessionTag (me); // (P5-A1: plugins the host plays are not loaded here, also after a restart)
     peers.clear();
+    channels.clear(); // (round 190xf)
     away.clear();
     people.clear();
     stats = {};
@@ -3176,6 +3480,13 @@ bool LiveSessionManager::resumeGuest (const juce::File& file, const Options& o)
 
 // What the confirmed song is, the same on every computer: every entity through the wire's own JSON, sample paths as
 // their content hashes (the name and the folder differ from one computer to the next).
+std::optional<Song> LiveSessionManager::sharedSong() const
+{
+    if (! replica)
+        return std::nullopt;
+    return authority ? authority->confirmed() : replica->confirmed();
+}
+
 juce::String LiveSessionManager::digest()
 {
     if (! replica)
@@ -3210,7 +3521,7 @@ void LiveSessionManager::addChat (ChatLine line)
     while (chat.size() > live::chatKeep)
         chat.pop_front();
     if (! line.mine)
-        ++unread;
+        unread = std::min (unread + 1, (int) chat.size()); // (round 190xf: never more than the lines kept)
     if (onChat)
         onChat (line);
     if (onChange)
@@ -3229,7 +3540,17 @@ void LiveSessionManager::markChatRead()
 void LiveSessionManager::sendChat (const juce::String& text)
 {
     const auto clean = str (live::cleanChat (utf8 (text)));
-    if (clean.isEmpty() || state != State::live)
+    if (clean.isEmpty())
+        return;
+    if (! host && (state == State::reconnecting || state == State::waitingHost))
+    {
+        // round 190xf: a guest's connection is down for a moment: the line goes out when it is back (in order)
+        chatOutbox.push_back (clean);
+        while (chatOutbox.size() > 20)
+            chatOutbox.pop_front();
+        return;
+    }
+    if (state != State::live)
         return;
     if (! host)
     {

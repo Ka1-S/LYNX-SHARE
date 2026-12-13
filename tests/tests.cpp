@@ -17641,6 +17641,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Menus168zTests.inc"
 #include "Session168aTests.inc"
 #include "Live169bTests.inc"
+#include "Collab190xfTests.inc" // round 190xf: live sessions — forward secrecy, admission, delivery / order, trim, chat
 #include "Hotfix01313Tests.inc" // round 190rj: hotfix 0.1.31.3 (Online Sessions, PipeWire channel order)
 #include "Live169jTests.inc"
 #include "Live190ahTests.inc"
@@ -18311,3 +18312,12 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Bugs190wrTests.inc" // round 190wr (0.1.35 fix batch 4): freeze stems in the song's pieces, the split render with controllers, the smart jobs
 #include "Smart190xhTests.inc" // round 190xh (0.1.35, audit W2 gap #2): the smart tools' key, onset, tempo and chord detectors
 #include "Stab190xdTests.inc" // round 190xd (0.1.35 stability batch 8): safe numbers, settings depth cap, crash classes, save temps
+#include "Robust190wxTests.inc" // round 190wx (0.1.35 robustness batch 7): nesting, size clamps, SFZ budgets, scan licence windows
+#include "Recio190xrTests.inc" // round 190xr (0.1.35 batch B10): Disk recording options, step edit keys, I/O and collaboration small features
+#include "Sweep190xvTests.inc" // round 190xv (0.1.35 NOTES-SWEEP): the opt-in anonymous session counter (core/SessionCounter.h)
+#include "ClipTools190xyTests.inc" // round 190xy (issue #367): Tame sibilance / Level the clip, the clip's pre-FX volume envelope
+#include "PreFx190y1Tests.inc" // round 190y1 (issue #315): Create pre-FX volume automation (Fruity Balance in slot 1 + its Volume clip)
+#include "FlpExport190y5Tests.inc" // round 190y5: every FL-native effect LYNX makes is exported as FL's own plugin + its automation
+#include "Sf2Mods190ybTests.inc" // round 190yb (Discord): SoundFont 2.01 modulators (pmod / imod, the default modulators)
+#include "Security190ybTests.inc" // round 190yb: file-reader hardening (fuzzing + read-through), the damaged inputs
+#include "TypingKeys190ybTests.inc" // round 190yb (Discord): a typing-keyboard key that stayed stuck

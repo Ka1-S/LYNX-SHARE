@@ -370,7 +370,7 @@ bool parseState (const std::vector<std::uint8_t>& s, Kit& kit)
     int i = 0;
     for (; i < paramCount; ++i)
     {
-        if (left < 3)
+        if (left < 4) // (round 190yb: was < 3, a 1-byte read past the end)
             return false;
         std::memcpy (&kit.P[(std::size_t) i], d + o, 4);
         o += 4, left -= 4;

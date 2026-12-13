@@ -25,6 +25,9 @@ ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 LockPersonality=yes
 ReadOnlyPaths=/opt/lynx
+# round 190xf: the rooms wait in /var/lib/lynx/relay-restart.json while the relay restarts (written at shutdown, read and
+# deleted at start)
+ReadWritePaths=/var/lib/lynx
 UMask=0077
 
 [Install]

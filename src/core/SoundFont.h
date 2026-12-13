@@ -45,6 +45,32 @@ struct Envelope
 
 enum class LoopMode : std::uint8_t { none, continuous, untilRelease };
 
+// A SoundFont 2.01 modulator (round 190yb, spec §8.2 / §9.5): source → (transform) → generator `dest`, scaled by
+// `amount` and by the amount source. The fields as stored in pmod / imod.
+struct Modulator
+{
+    std::uint16_t src = 0, dest = 0, amtSrc = 0, trans = 0;
+    float amount = 0; // (identical preset-level modulators add to the instrument's: the sum can pass ±32768)
+};
+
+namespace mods
+{
+// The spec's ten default modulators (§8.4), bit k of Region::overriddenDefaults = default k: 0 velocity → attenuation,
+// 1 velocity → cut-off, 2 channel pressure → vibrato depth, 3 mod wheel (CC 1) → vibrato depth, 4 CC 7 → attenuation,
+// 5 CC 10 → pan, 6 CC 11 → attenuation, 7 CC 91 → reverb send, 8 CC 93 → chorus send, 9 pitch wheel → pitch
+const std::array<Modulator, 10>& defaults() noexcept;
+// Two modulators are identical when their source, destination and amount source are (spec §9.5.1)
+constexpr bool identical (const Modulator& a, const Modulator& b) noexcept
+{
+    return a.src == b.src && a.dest == b.dest && a.amtSrc == b.amtSrc;
+}
+// Whether LYNX can apply it: a known source (no links between modulators, no reserved controllers), a linear or
+// absolute-value transform, a generator destination
+bool supported (const Modulator& m) noexcept;
+// A source's value for a controller position 0…1: direction, polarity and curve (linear, concave, convex, switch)
+float mapSource (std::uint16_t src, float x01) noexcept;
+} // namespace mods
+
 struct Region
 {
     std::uint8_t loKey = 0, hiKey = 127, loVel = 0, hiVel = 127;
@@ -63,6 +89,11 @@ struct Region
     int freqModLfo = 0, freqVibLfo = 0;     // absolute cents (8.176 Hz · 2^(c/1200))
     int modLfoToPitch = 0, vibLfoToPitch = 0;
     float chorusSend = 0, reverbSend = 0;   // 0…1
+    // Round 190yb: the font's own modulators for this region (its preset and instrument zones' pmod / imod, merged as
+    // the spec says), without the defaults it leaves as they are; empty = only the default modulators (as before).
+    // `overriddenDefaults`: the defaults (bit k = mods::defaults()[k]) the font replaced; their entry is in `modulators`.
+    std::vector<Modulator> modulators;
+    std::uint16_t overriddenDefaults = 0;
 
     // SFZ regions (core/Sfz.h, round 167o): what SF2 has no generator for. `sfz` false = a SoundFont region (none of
     // these apply).
@@ -245,6 +276,8 @@ public:
     std::shared_ptr<FontHandle> getNow (const std::string& path);
     // called (on the loader thread) after each load finishes, e.g. to refresh an open editor
     void setListener (std::function<void (const std::string& path)> f);
+    // round 190yb: a handle for a font already parsed in memory (tests, the fuzz harness): ready at once, not cached
+    static std::shared_ptr<FontHandle> adopt (std::shared_ptr<const Font> font);
 
 private:
     std::shared_ptr<FontHandle> obtain (const std::string& path, bool now);
@@ -268,6 +301,8 @@ struct TestPreset
     int bank = 0, program = 0;
     int exclusiveClass = 0;
     bool loop = true;
+    // round 190yb: modulators of every instrument zone (imod) and of the preset's zone (pmod); none = the bytes as before
+    std::vector<Modulator> instMods, presetMods;
 };
 std::vector<std::uint8_t> makeTestFont (const std::vector<TestPreset>& presets, int layers = 2, int sampleRate = 22050);
 } // namespace lynx::sf

@@ -5316,7 +5316,11 @@ mix). Revision 1 was never released (not in main, no tag), so it changes freely.
 1 4.1 … 5.9 % (190lg-r2's 4.5 … 5.6 %), revision 0 6.1 … 8.0 %: the 79 taps cost what the skipped early / 2-line networks
 save at Distance ≤ ½.
 
-## Round 190lz (Pro-R 2 → LuxeVerb Space revision 1: the taps' tone and the Space-½ level) — NOT merged
+## Round 190lz (Pro-R 2 → LuxeVerb Space revision 1: the taps' tone and the Space-½ level) — merged in 0.1.30
+
+(Round 190xv, 2026-12-10: this section was written before the owner's call. The branch was merged into rollup 0.1.30
+(b9e2a58548 "Merge pror2_190lz-taps"), so the 3.77 revision is what LYNX ships; `src/core/SpaceVerb.h` holds
+`Fit1::tapEqDb` / `spaceDb`. Revision 0 stays bit-identical for old projects.)
 
 Owner decision on 190lp's taps (options b + c): one more refit of the music level at Space ≤ ¼, the three two-step
 1 kHz-tone drops accepted as a modal lottery, then the re-gate. Measured black-box (docs/analise/REA_rodada190lz.md):

@@ -22,6 +22,7 @@
 #include "engine/ChannelRackProcessor.h"
 #include "engine/Exporter.h"
 #include "engine/PluginHost.h"
+#include "engine/PluginSandbox.h"
 #include "engine/ProjectFile.h"
 #include "engine/SessionPack.h"
 #include "ui/ExportDialog.h" // (round 190jx: Render to audio and Freeze, as the menus run them)
@@ -1066,5 +1067,68 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
         return "ERROR " + errors.joinIntoString ("; ");
     return "OK (export, Render to audio and Freeze with the live instances = playback: " + checked.joinIntoString (", ") + "; restored after"
            + (notes.isEmpty() ? juce::String() : "; " + notes.joinIntoString (", ")) + ")";
+}
+juce::String AudioEngine::rateChangeSelfTest (const juce::String& pluginFile, const std::function<void (const juce::String&)>& log)
+{
+    PluginHost host (false);
+    host.addPluginFile (juce::File (pluginFile));
+    std::optional<juce::PluginDescription> type;
+    for (const auto& t : host.getKnownPlugins().getTypes())
+        if (t.isInstrument && ! type)
+            type = t;
+    if (! type)
+        return "ERROR no instrument in " + pluginFile;
+    setPluginSandboxAlerts (false);
+    // the frequency of the left channel's zero crossings (one sine note) over its second half
+    const auto hz = [] (const std::vector<float>& x, double rate) {
+        int crossings = 0;
+        std::size_t first = 0, last = 0;
+        for (std::size_t i = x.size() / 2 + 1; i < x.size(); ++i)
+            if (x[i - 1] < 0.0f && x[i] >= 0.0f)
+            {
+                if (crossings++ == 0)
+                    first = i;
+                last = i;
+            }
+        return crossings > 1 ? (crossings - 1) * rate / (double) (last - first) : 0.0;
+    };
+    juce::StringArray errors, lines;
+    for (const auto separate : { false, true })
+        for (const auto& [from, to] : { std::pair { 48000.0, 44100.0 }, std::pair { 44100.0, 48000.0 } })
+        {
+            const auto what = juce::String (separate ? "separate process" : "in process") + ", " + juce::String (from / 1000.0, 1) + " -> "
+                              + juce::String (to / 1000.0, 1) + " kHz";
+            juce::String error;
+            auto instance = separate ? createSandboxedPlugin (*type, from, 512, {}, error) : host.getFormats().createPluginInstance (*type, from, 512, error);
+            if (instance == nullptr)
+            {
+                errors.add (what + ": the plugin did not open (" + error + ")");
+                continue;
+            }
+            preparePlugin (*instance, from, 512);
+            PluginInstrument instrument (std::move (instance), 512);
+            const auto play = [&instrument] (double rate) {
+                std::vector<float> l ((std::size_t) rate), r ((std::size_t) rate);
+                instrument.noteOn (69, 0.9f);
+                for (std::size_t at = 0; at < l.size(); at += 512)
+                    instrument.render (l.data() + at, r.data() + at, (int) std::min<std::size_t> (512, l.size() - at), 1.0f, 1.0f);
+                instrument.allNotesOff();
+                std::vector<float> tail (4096), tailR (4096);
+                instrument.render (tail.data(), tailR.data(), 512, 1.0f, 1.0f);
+                return l;
+            };
+            const auto before = hz (play (from), from);
+            const auto changed = instrument.changeRate (to);
+            const auto after = hz (play (to), to);
+            lines.add (what + ": " + juce::String (before, 2) + " Hz, then " + juce::String (after, 2) + " Hz");
+            if (log)
+                log (lines[lines.size() - 1]);
+            if (! changed || before < 100.0 || std::abs (after / before - 1.0) > 0.003)
+                errors.add (what + ": " + juce::String (before, 2) + " Hz before, " + juce::String (after, 2) + " Hz at the new rate"
+                            + (changed ? juce::String() : juce::String (" (the rate was refused)")));
+        }
+    if (! errors.isEmpty())
+        return "ERROR " + errors.joinIntoString ("; ");
+    return "OK (" + lines.joinIntoString ("; ") + ")";
 }
 } // namespace lynx

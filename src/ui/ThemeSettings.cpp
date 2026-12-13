@@ -1,4 +1,5 @@
 #include "ui/ThemeSettings.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "engine/SafeWrite.h"
 
 #include <array>
@@ -220,7 +221,7 @@ juce::String toJson (const themes::Spec& spec)
 
 std::optional<themes::Spec> fromJson (const juce::String& json)
 {
-    const auto v = safeparse::parseJson (json); // (round 190xd: depth limit)
+    const auto v = lynx::safejson::parse (json);  // (rounds 190xd / 190wx: depth limit)
     if (! v.isObject())
         return std::nullopt;
     themes::Spec spec;

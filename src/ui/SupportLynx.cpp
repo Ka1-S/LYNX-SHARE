@@ -1,4 +1,5 @@
 #include "ui/SupportLynx.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeWrite.h"
 
 #include <cmath>
@@ -103,7 +104,7 @@ void styleButton (juce::TextButton& b, bool primary)
 
 void openDonatePage()
 {
-    juce::URL (links::donate).launchInDefaultBrowser();
+    lynx::openWebLink (links::donate);
 }
 
 std::unique_ptr<juce::AlertWindow> makeSupportWindow()

@@ -6,13 +6,26 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "core/SafeLimits.h"
 #include "ui/I18n.h"
 
 namespace lynx::ui
 {
-// The box's text: the full path, a blank line, the reason (the reason alone when it already names the path).
-inline juce::String couldNotOpenText (const juce::File& file, const juce::String& error)
+// Round 190wx: a file a reader refused as damaged (core/SafeLimits.h: nested too deep, sizes it cannot hold, a zip
+// bomb...) gets one plain message with what to do next; the reader's own words follow as the detail.
+inline juce::String readableReason (const juce::String& error)
 {
+    const auto mark = juce::String (saferead::damagedMark.data(), saferead::damagedMark.size());
+    if (! error.contains (mark))
+        return error;
+    return tr ("This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again.")
+           + "\n\n" + tr ("Detail: {0}", { error.fromFirstOccurrenceOf (mark, false, false) });
+}
+
+// The box's text: the full path, a blank line, the reason (the reason alone when it already names the path).
+inline juce::String couldNotOpenText (const juce::File& file, const juce::String& rawError)
+{
+    const auto error = readableReason (rawError);
     const auto path = file.getFullPathName();
     if (path.isEmpty() || error.contains (path))
         return error;

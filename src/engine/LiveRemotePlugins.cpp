@@ -10,6 +10,7 @@
 // other edit after remoteplug::sanitize and the per-guest rate limit.
 
 #include "engine/LiveSessions.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -28,7 +29,7 @@ constexpr double stemRate = 44100.0;       // (the live stand-ins' rate, as in L
 constexpr juce::int64 hostedTickMs = 250;
 constexpr float sameValue = 0.002f;        // a value read back from the plugin within this of the song's is the song's
 
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 std::string utf8 (const juce::String& s) { return s.toStdString(); }
 
 juce::var object() { return juce::var (new juce::DynamicObject()); }

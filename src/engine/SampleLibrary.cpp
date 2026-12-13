@@ -1,4 +1,6 @@
 #include "engine/FileSort.h"
+#include "engine/SafeText.h"
+#include "core/SafeLimits.h"
 #include "engine/SampleLibrary.h"
 #include "core/FlSettings.h"
 #include "core/CacheBudget.h"
@@ -292,6 +294,24 @@ std::atomic<SampleLibrary::SoundFileDecoder> soundFileDecoder { nullptr };
 
 void SampleLibrary::setSoundFileDecoder (SoundFileDecoder decoder) noexcept { soundFileDecoder.store (decoder); }
 
+// Round 190wx (L-1, L-9): how many frames a file of this size can really hold. A header's length is never compared with
+// the file by JUCE: a 22 KB WAV whose data chunk claims 2 GB wrote 4.29 GB of stream cache (FLAC STREAMINFO and RF64's
+// ds64 the same). PCM stores every frame; a compressed stream costs at least a few bytes per 4,096 frames even for
+// digital silence (FLAC's constant subframes), so 2,048 frames per byte is far above any real file.
+juce::int64 SampleLibrary::framesFileCanHold (const juce::File& file, const juce::AudioFormatReader& reader)
+{
+    const auto bytes = std::max<juce::int64> (0, file.getSize());
+    const auto format = reader.getFormatName();
+    // (an M4A / AAC file off macOS is read from the WAV the system decoder wrote: the WAV reader, the small AAC file;
+    // the Windows self-test's 1.5 s tone came out 0.1 s long with the PCM bound)
+    // (JUCE's own two names exactly: "WavPack" contains "WAV", and FL's packed .wv samples were cut to an eighth or so)
+    const bool pcm = (format == "WAV file" || format == "AIFF file")
+                     && ! isSystemDecodedExtension (file.getFileExtension().toStdString());
+    const auto frameBytes = (juce::int64) std::max (1, (int) reader.numChannels) * std::max (1, (int) reader.bitsPerSample / 8);
+    const auto bound = pcm ? bytes / frameBytes : bytes * 2048;
+    return std::min<juce::int64> (bound, (juce::int64) saferead::maxStreamFrames);
+}
+
 std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce::File& file)
 {
     // a video file: its sound track, decoded by the system into a cached WAV (round als190ka, issue #193); a WebM /
@@ -303,6 +323,31 @@ std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce
                 return std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (wav));
         return nullptr;
     }
+
+    // round 190wx: the length and rate a file claims, checked against what it can hold (see framesFileCanHold); a rate
+    // outside 1 kHz … 768 kHz is not audio (a 200 MHz header scaled the in-memory cap to a 4.3 GB buffer, L-9)
+    auto checked = [&file] (std::unique_ptr<juce::AudioFormatReader> reader) -> std::unique_ptr<juce::AudioFormatReader> {
+        if (reader == nullptr)
+            return nullptr;
+        if (! (reader->sampleRate >= saferead::minFileRate && reader->sampleRate <= saferead::maxFileRate) || reader->numChannels > 64)
+            return nullptr;
+        reader->lengthInSamples = std::min (reader->lengthInSamples, framesFileCanHold (file, *reader));
+        return reader;
+    };
+    // round 190wx (W6-L-2): every reader that decodes up front (MP3, FL's Ogg, WavPack, NCW) can run out of memory on
+    // a long file; that fails this file's load as unreadable, it never ends LYNX (field crash 6e571509: bad_alloc out of
+    // the MP3 reader while a project opened)
+    const auto guarded = [&checked] (auto&& open) -> std::unique_ptr<juce::AudioFormatReader> {
+        try
+        {
+            return checked (open());
+        }
+        catch (const std::bad_alloc&)
+        {
+            return nullptr;
+        }
+    };
+    return guarded ([&]() -> std::unique_ptr<juce::AudioFormatReader> {
 
     // round 190ud (issue #375): M4A / AAC. macOS: JUCE's CoreAudioFormat reads them (by extension); elsewhere the app's
     // decoder writes a cached WAV. Never tried by content: no other reader here reads MPEG-4, and an ADTS stream could
@@ -338,6 +383,7 @@ std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce
     }
 
     return nullptr;
+    });
 }
 
 namespace
@@ -865,7 +911,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStretchedSpan (const juce::
         return nullptr;
     if (! stretchBakesPitch (method, options.modes))
         semitones = 0.0;
-    const auto key = path + "|span|" + juce::String::fromUTF8 (variantKey.c_str()) + "|" + juce::String (ratio, 10) + "|"
+    const auto key = path + "|span|" + lynx::utf8text::toJuce (variantKey) + "|" + juce::String (ratio, 10) + "|"
                      + juce::String ((int) method) + (semitones != 0.0 ? "|st" + juce::String (semitones, 6) : juce::String())
                      + juce::String (stretchOptionsKey (options, method));
     auto& shared = sharedCache();
@@ -1187,7 +1233,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
         sameFile.deleteFile();
         diffFile.deleteFile();
         rightIsLeft = false;
-        bool same = channels > 1;
+        bool same = channels > 1, writeFailed = false;
         {
             juce::FileOutputStream outL (leftFile);
             std::unique_ptr<juce::FileOutputStream> outR;
@@ -1213,14 +1259,19 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
             {
                 const auto n = (int) juce::jmin<juce::int64> (block, frames - done);
                 reader.read (&buffer, 0, n, done, true, channels > 1);
-                outL.write (buffer.getReadPointer (0), (size_t) n * sizeof (float));
+                // round 190wx (L-1): a failed write (a full disk) stops the decode; it went on to the claimed length
+                if (! outL.write (buffer.getReadPointer (0), (size_t) n * sizeof (float))
+                    || (outR != nullptr && ! outR->write (buffer.getReadPointer (1), (size_t) n * sizeof (float))))
+                {
+                    writeFailed = true;
+                    break;
+                }
                 auto t = juce::Time::getMillisecondCounterHiRes();
                 hashL.add (buffer.getReadPointer (0), (size_t) n * sizeof (float));
                 sealMs += juce::Time::getMillisecondCounterHiRes() - t;
 
                 if (outR != nullptr)
                 {
-                    outR->write (buffer.getReadPointer (1), (size_t) n * sizeof (float));
                     t = juce::Time::getMillisecondCounterHiRes();
                     hashR.add (buffer.getReadPointer (1), (size_t) n * sizeof (float));
                     sealMs += juce::Time::getMillisecondCounterHiRes() - t;
@@ -1232,13 +1283,22 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
                 return out.setPosition ((juce::int64) cachecheck::pcm::hashOffset) && out.write (&hash, sizeof (hash));
             };
             loadtrace::add ("cache_seal", sealMs);
-            sealed (outL, hashL.value());
-            outL.flush();
-            if (outR != nullptr)
+            if (! writeFailed)
             {
-                sealed (*outR, hashR.value());
-                outR->flush();
+                sealed (outL, hashL.value());
+                outL.flush();
+                if (outR != nullptr)
+                {
+                    sealed (*outR, hashR.value());
+                    outR->flush();
+                }
             }
+        }
+        if (writeFailed) // (the streams are closed: the partial files go, the sample is not loaded)
+        {
+            leftFile.deleteFile();
+            rightFile.deleteFile();
+            return nullptr;
         }
         // (the right file is written as it decodes — whether the channels match is only known at the end — and dropped
         // then; the marker is made once the left file is complete)
@@ -1376,7 +1436,17 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
         }
         shared.loading.insert (path);
     }
-    auto data = decode (path, mapped);
+    // round 190wx: a file that asks for more memory than there is (or that a decoder throws on) is unreadable, never
+    // the end of LYNX: std::bad_alloc from a decoder went uncaught (L-6, L-9)
+    std::shared_ptr<const SampleData> data;
+    try
+    {
+        data = decode (path, mapped);
+    }
+    catch (const std::exception&)
+    {
+        data = nullptr;
+    }
     // round 190ks: a sample decoded into RAM whose audio another file already holds shares that one's (mapped ones are
     // the OS's page cache already). The print is made outside the lock.
     const auto print = data != nullptr && ! data->isMapped() && data->frames() > 0 && contentshare::enabled() ? contentPrint (*data) : 0;
@@ -1614,7 +1684,8 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& pat
         if (auto streamed = loadStreamed (file, *reader))
             return streamed;
     // In memory: 10-minute safety limit (long ones go through the disk cache).
-    const auto frames = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 600.0));
+    // (round 190wx: in frames, not seconds at the file's own rate, so no header can scale it: 10 minutes at 192 kHz)
+    const auto frames = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 600.0), (juce::int64) saferead::maxInMemoryFrames);
     const auto channels = juce::jmin (2, (int) reader->numChannels);
 
     auto data = std::make_shared<SampleData>();

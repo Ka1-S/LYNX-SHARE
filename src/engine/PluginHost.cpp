@@ -1,4 +1,5 @@
 #include "engine/PluginHost.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "core/Lv2Path.h"
 #include "core/PluginPicks.h"
@@ -42,6 +43,8 @@
  #include <psapi.h>
 #else
  #include <sys/resource.h>
+ #include <dlfcn.h>
+ #include <unistd.h>
 #endif
 
 namespace lynx
@@ -407,7 +410,7 @@ int switchOffPluginsOfThreadFaults()
         for (const auto& n : names)
             recordCrash (n, f->code);
         if (names.empty()) // (no instance left: still said, under the module's name)
-            recordCrash (juce::File (juce::String::fromUTF8 (f->module.c_str())).getFileNameWithoutExtension().toStdString(), f->code);
+            recordCrash (juce::File (lynx::utf8text::toJuce (f->module)).getFileNameWithoutExtension().toStdString(), f->code);
     }
     return switched;
 }
@@ -554,7 +557,7 @@ bool guardedRestore (juce::AudioPluginInstance& plugin, HostedParameterChanges& 
 {
     if (crashed.load()) return false;
     juce::MemoryBlock state;
-    if (encoded.empty() || ! state.fromBase64Encoding (juce::String::fromUTF8 (encoded.c_str()))) return false;
+    if (encoded.empty() || ! state.fromBase64Encoding (lynx::utf8text::toJuce (encoded))) return false;
     const juce::ScopedLock lock (plugin.getCallbackLock());
     if (crashed.load (std::memory_order_relaxed)) return false;
     // This acquisition is the restore boundary. Requests made before it cannot overwrite the restored state;
@@ -2030,7 +2033,7 @@ juce::String pluginStateContentionSelfTest()
         }
         return "OK (" + juce::String (checks) + " checks)";
     }
-    catch (const std::exception& e) { return "ERROR " + juce::String::fromUTF8 (e.what()); }
+    catch (const std::exception& e) { return "ERROR " + lynx::utf8text::toJuce (e.what()); }
 }
 
 // Round 190ok (owner decision D2): FL's generator smart disable through PluginInstrument, with an in-process probe synth
@@ -2409,7 +2412,7 @@ juce::String lv2Stamp (const juce::FileSearchPath& folders)
                 newest = juce::jmax (newest, (long long) ttl.getLastModificationTime().toMilliseconds());
             bundles.emplace_back (bundle.getFullPathName().toStdString(), newest);
         }
-    return juce::String::fromUTF8 (scanpolicy::lv2Stamp (std::move (bundles)).c_str());
+    return lynx::utf8text::toJuce (scanpolicy::lv2Stamp (std::move (bundles)));
 }
 } // namespace
 
@@ -2536,7 +2539,7 @@ juce::FileSearchPath PluginHost::suggestedFolders()
         add (juce::File (folder));
     for (const auto& folder : flPluginDatabase().pluginFolders())
     {
-        const auto path = juce::String::fromUTF8 (folder.c_str());
+        const auto path = lynx::utf8text::toJuce (folder);
         if (juce::File::isAbsolutePath (path))
             add (juce::File (path));
     }
@@ -2750,6 +2753,87 @@ bool scanResultComplete (const juce::File& result)
     return xml != nullptr && xml->hasTagName ("PLUGINS") && xml->getNumChildElements() > 0;
 }
 
+// round 190wx (C13/C14): the child's process id (the parent looks for its windows itself) and why a module didn't load
+juce::File pidFile (const juce::File& result) { return result.withFileExtension ("pid"); }
+juce::File loadErrorFile (const juce::File& result) { return result.withFileExtension ("error"); }
+
+// the child's visible top-level windows, counted by the parent (Windows; elsewhere the child's own report says it).
+// The first time one shows, it is brought to the front: a licence box behind LYNX looked like a hung scan.
+bool childShowsWindow (const juce::File& result, bool bringToFront)
+{
+   #if JUCE_WINDOWS
+    const auto pid = (DWORD) pidFile (result).loadFileAsString().getLargeIntValue();
+    if (pid == 0)
+        return false;
+    struct Find
+    {
+        DWORD pid;
+        HWND window = nullptr;
+    } find { pid };
+    EnumWindows ([] (HWND window, LPARAM data) -> BOOL {
+        auto& f = *reinterpret_cast<Find*> (data);
+        DWORD owner = 0;
+        GetWindowThreadProcessId (window, &owner);
+        if (owner == f.pid && IsWindowVisible (window)) // (a licence box is often owned by a hidden window of its own)
+        {
+            f.window = window;
+            return FALSE;
+        }
+        return TRUE;
+    }, (LPARAM) &find);
+    if (find.window != nullptr && bringToFront)
+        SetForegroundWindow (find.window);
+    return find.window != nullptr;
+   #else
+    juce::ignoreUnused (result, bringToFront);
+    return false;
+   #endif
+}
+
+// child side (round 190wx, C14): the plugin's module could not be loaded at all (a missing runtime DLL, the wrong
+// architecture, a damaged file): the system's reason, or empty when it loads (then it simply holds no plugin)
+juce::String moduleLoadError (const juce::String& formatName, const juce::String& path)
+{
+    if (! juce::File::isAbsolutePath (path) || ! (formatName == "VST3" || formatName == "VST" || formatName == "CLAP"))
+        return {};
+    juce::File binary (path);
+   #if JUCE_WINDOWS
+    if (binary.isDirectory())
+        binary = binary.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile (binary.getFileName());
+    if (! binary.existsAsFile())
+        return {};
+    const auto module = LoadLibraryExW (binary.getFullPathName().toWideCharPointer(), nullptr, 0);
+    if (module != nullptr)
+    {
+        FreeLibrary (module);
+        return {};
+    }
+    const auto code = GetLastError();
+    wchar_t* text = nullptr;
+    FormatMessageW (FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code,
+                    MAKELANGID (LANG_ENGLISH, SUBLANG_ENGLISH_US), (LPWSTR) &text, 0, nullptr);
+    auto why = text != nullptr ? juce::String (text).trim() : juce::String();
+    if (text != nullptr)
+        LocalFree (text);
+    return (why.isEmpty() ? juce::String ("the module did not load") : why) + " (error " + juce::String ((int) code) + ")";
+   #elif JUCE_LINUX || JUCE_BSD
+    if (binary.isDirectory()) // bundle: Contents/x86_64-linux/<name>.so
+        binary = binary.getChildFile ("Contents").getChildFile ("x86_64-linux").getChildFile (binary.getFileNameWithoutExtension() + ".so");
+    if (! binary.existsAsFile())
+        return {};
+    if (auto* module = dlopen (binary.getFullPathName().toRawUTF8(), RTLD_LAZY | RTLD_LOCAL))
+    {
+        dlclose (module);
+        return {};
+    }
+    const auto* why = dlerror();
+    return why != nullptr ? lynx::utf8text::toJuce (why) : juce::String ("the module did not load");
+   #else
+    juce::ignoreUnused (binary);
+    return {};
+   #endif
+}
+
 // why a plugin file was not described (%APPDATA%\LYNX\scan-failures.log), so a "missing" plugin can be explained
 void logScanFailure (const juce::String& file, const juce::String& why, juce::uint32 elapsedMs)
 {
@@ -2779,17 +2863,21 @@ bool PluginHost::scanOne (juce::AudioPluginFormat& format, const juce::String& f
         result.deleteFile();
         classCountFile (result).deleteFile();
         activityFile (result).deleteFile();
+        pidFile (result).deleteFile();
+        loadErrorFile (result).deleteFile();
     };
+    juce::String reason; // (round 190wx, C14: the Plugin manager's "Failed to load" rows say why)
     if (ok)
     {
         // wait in short steps so a cancelled scan (or LYNX closing) doesn't wait for a slow plugin; a file holding
         // many plugins (Waves shell) gets more time once the child has said how many, and a child that is still
         // working (FL Studio's own plugin boots the FL engine) or shows a window gets more time (core/PluginScanPolicy.h)
         auto watch = makeChildWatch();
-        auto classesKnown = false;
+        auto classesKnown = false, shownWindow = false;
         auto lastReport = 0u;
         const auto elapsed = [started] { return (int) (juce::Time::getMillisecondCounter() - started); };
-        while (child.isRunning() && ! stopScan && ! watch.expired (elapsed()))
+        skipScanFile = false;
+        while (child.isRunning() && ! stopScan && ! watch.expired (elapsed()) && ! (skipScanFile && watch.waitingForWindow()))
         {
             child.waitForProcessToFinish (100);
             if (keepGoing && ! keepGoing())
@@ -2799,17 +2887,35 @@ bool PluginHost::scanOne (juce::AudioPluginFormat& format, const juce::String& f
                 classesKnown = true;
                 watch.setClasses (classCountFile (result).loadFileAsString().getIntValue());
             }
-            if ((juce::uint32) elapsed() - lastReport >= 500 && activityFile (result).existsAsFile())
+            if ((juce::uint32) elapsed() - lastReport >= 500)
             {
                 lastReport = (juce::uint32) elapsed();
-                watch.report (elapsed(), readActivity (activityFile (result)));
+                if (activityFile (result).existsAsFile())
+                    watch.report (elapsed(), readActivity (activityFile (result)));
+                // round 190wx (C13): a window of the child (a licence box) waits for the user, as in FL Studio
+                const auto before = watch.waitingForWindow();
+                watch.windowSeen (elapsed(), childShowsWindow (result, ! shownWindow));
+                shownWindow = shownWindow || watch.waitingForWindow();
+                if (watch.waitingForWindow() != before)
+                    scanWaitsForWindow = watch.waitingForWindow();
             }
         }
+        scanWaitsForWindow = false;
         if (child.isRunning())
         {
             child.kill();
             if (stopScan) // not the plugin's fault: try it again next time
             {
+                scanWaitsForWindow = false;
+                cleanUp();
+                return false;
+            }
+            if (skipScanFile.exchange (false)) // round 190wx (C13): Skip while its window was open: failed, "Try again" asks again
+            {
+                scanWaitsForWindow = false;
+                logScanFailure (file, "skipped by the user while it showed a window", juce::Time::getMillisecondCounter() - started);
+                known.addToBlacklist (file);
+                rememberScanReason (file, "skipped while it showed a window (a licence or first-run box): Try again answers it");
                 cleanUp();
                 return false;
             }
@@ -2819,10 +2925,17 @@ bool PluginHost::scanOne (juce::AudioPluginFormat& format, const juce::String& f
                                      : juce::String (classesKnown ? "timeout while describing" : "timeout before the class count") + " ("
                                            + watch.why (elapsed()) + ")",
                             juce::Time::getMillisecondCounter() - started);
+            reason = "stopped responding while it was examined (" + juce::String (watch.why (elapsed())) + ", "
+                     + juce::String (elapsed() / 1000) + " s)";
         }
         else if (child.getExitCode() != 0)
+        {
             logScanFailure (file, "exit code " + juce::String ((int) child.getExitCode()), juce::Time::getMillisecondCounter() - started);
+            reason = "crashed while it was examined (exit code " + juce::String::toHexString ((juce::int64) child.getExitCode()).toUpperCase() + ")";
+        }
     }
+    else
+        reason = "the scan process could not start";
     ok = ok && (child.isRunning() || child.getExitCode() == 0 || scanResultComplete (result));
     const auto xml = ok ? safeparse::parseXml (result) : nullptr;
     if (xml != nullptr)
@@ -2834,14 +2947,27 @@ bool PluginHost::scanOne (juce::AudioPluginFormat& format, const juce::String& f
             if (d.loadFromXml (*e))
                 added += known.addType (d) ? 1 : 0;
         }
+        // round 190wx (C14): its module did not load (the child said why): a failed row with the reason, not a file
+        // that silently holds nothing (it is tried again by "Try again" or a full rescan)
+        if (const auto loadError = loadErrorFile (result).loadFileAsString().trim();
+            xml->getNumChildElements() == 0 && added == 0 && loadError.isNotEmpty())
+        {
+            logScanFailure (file, "module did not load: " + loadError, juce::Time::getMillisecondCounter() - started);
+            known.addToBlacklist (file);
+            rememberScanReason (file, "its module did not load: " + loadError);
+            cleanUp();
+            return false;
+        }
         if (xml->getNumChildElements() == 0 && added == 0)
             rememberEmptyScan (file); // nothing in it: not described again on every open until it changes
+        rememberScanReason (file, {});
     }
     else
     {
         if (ok) // on Linux and macOS, JUCE reports exit code 0 for a child killed by a signal: no answer is the only sign
             logScanFailure (file, "ended without an answer", juce::Time::getMillisecondCounter() - started);
         known.addToBlacklist (file);
+        rememberScanReason (file, reason.isNotEmpty() ? reason : juce::String ("crashed while it was examined (it ended without an answer)"));
     }
     cleanUp();
     return xml != nullptr; // a child can also end "well" without an answer
@@ -3033,6 +3159,40 @@ juce::String emptyScanFile (const juce::String& line)
 }
 } // namespace
 
+// Round 190wx (C14): why the scan could not use a file, kept in scan-reasons.txt ("file<TAB>reason" lines)
+juce::String PluginHost::scanFailureReason (const juce::String& file) const
+{
+    const std::scoped_lock lock (reasonsLock);
+    if (! reasonsRead && persistent)
+    {
+        juce::StringArray lines;
+        lines.addLines (settingsFolder().getChildFile ("scan-reasons.txt").loadFileAsString());
+        for (const auto& line : lines)
+            if (line.containsChar ('\t'))
+                reasons.set (line.upToFirstOccurrenceOf ("\t", false, false), line.fromFirstOccurrenceOf ("\t", false, false));
+    }
+    reasonsRead = true;
+    return reasons[file];
+}
+
+void PluginHost::rememberScanReason (const juce::String& file, const juce::String& reason)
+{
+    scanFailureReason (file); // (read the file first)
+    const std::scoped_lock lock (reasonsLock);
+    if (reasons[file] == reason)
+        return;
+    if (reason.isEmpty())
+        reasons.remove (juce::StringRef (file));
+    else
+        reasons.set (file, reason.replaceCharacters ("\t\r\n", "   "));
+    if (! persistent)
+        return;
+    juce::StringArray lines;
+    for (int i = 0; i < reasons.size(); ++i)
+        lines.add (reasons.getAllKeys()[i] + "\t" + reasons.getAllValues()[i]);
+    safewrite::replaceWithText (settingsFolder().getChildFile ("scan-reasons.txt"), lines.joinIntoString ("\n") + "\n");
+}
+
 void PluginHost::forgetFile (const juce::String& file)
 {
     for (const auto& t : known.getTypes())
@@ -3098,14 +3258,14 @@ namespace
 juce::String missKey (const FlpPluginUse& use)
 {
     const auto& p = use.plugin;
-    juce::String key = juce::String ((int) p.format) + ":" + (use.instrument ? "i" : "e") + ":" + juce::String::fromUTF8 (p.name.c_str()) + ":"
-                       + juce::String::fromUTF8 (p.path.c_str()) + ":" + juce::String ((juce::int64) p.vst2Id);
+    juce::String key = juce::String ((int) p.format) + ":" + (use.instrument ? "i" : "e") + ":" + lynx::utf8text::toJuce (p.name) + ":"
+                       + lynx::utf8text::toJuce (p.path) + ":" + juce::String ((juce::int64) p.vst2Id);
     if (p.hasClassId)
         key << ":" << juce::String::toHexString (p.classId.data(), (int) p.classId.size(), 0);
     if (! p.clapId.empty())
-        key << ":" << juce::String::fromUTF8 (p.clapId.c_str());
+        key << ":" << lynx::utf8text::toJuce (p.clapId);
     // a Waves shell: the sub-plugin's name says which one
-    key << ":" << juce::String::fromUTF8 (wavesPluginName (pluginIdentity (p).state).c_str());
+    key << ":" << lynx::utf8text::toJuce (wavesPluginName (pluginIdentity (p).state));
     return key.replaceCharacters ("\r\n", "  ");
 }
 
@@ -3171,7 +3331,7 @@ void PluginHost::notePluginPicked (const std::string& key)
         return;
     recentKeys = std::move (now);
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-recent.txt"), juce::String::fromUTF8 (pluginpicks::formatRecent (recentKeys).c_str()));
+        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-recent.txt"), lynx::utf8text::toJuce (pluginpicks::formatRecent (recentKeys)));
 }
 
 void PluginHost::setHidden (const std::string& id, bool hidden)
@@ -3179,18 +3339,18 @@ void PluginHost::setHidden (const std::string& id, bool hidden)
     if (id.empty() || (hidden ? ! hiddenIds.insert (id).second : hiddenIds.erase (id) == 0))
         return;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-hidden.txt"), juce::String::fromUTF8 (prefs::formatFavourites (hiddenIds).c_str()));
+        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-hidden.txt"), lynx::utf8text::toJuce (prefs::formatFavourites (hiddenIds)));
 }
 
 void PluginHost::setPluginName (const std::string& key, const std::string& name)
 {
-    auto clean = juce::String::fromUTF8 (name.c_str()).replaceCharacters ("\t\r\n", "   ").trim().toStdString();
+    auto clean = lynx::utf8text::toJuce (name).replaceCharacters ("\t\r\n", "   ").trim().toStdString();
     if (clean.empty())
         userNames.erase (key);
     else
         userNames[key] = clean;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-names.txt"), juce::String::fromUTF8 (prefs::formatPluginNames (userNames).c_str()));
+        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
     if (onDatabaseEdited)
         onDatabaseEdited();
 }
@@ -3201,7 +3361,7 @@ void PluginHost::setDatabaseFolders (const plugincatalog::Folders& folders)
                           && folders.hidden == userFolders.hidden && folders.top == userFolders.top;
     userFolders = folders;
     if (persistent)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-database.txt"), juce::String::fromUTF8 (plugincatalog::formatFolders (userFolders).c_str()));
+        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-database.txt"), lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
     if (onDatabaseEdited && ! viewOnly)
         onDatabaseEdited();
 }
@@ -3218,9 +3378,9 @@ void PluginHost::adoptDatabase (const plugincatalog::Folders& folders, const std
         return;
     const auto databaseFile = settingsFolder().getChildFile ("plugin-database.txt");
     if (foldersChanged || ! databaseFile.existsAsFile())
-        safewrite::replaceWithText (databaseFile, juce::String::fromUTF8 (plugincatalog::formatFolders (userFolders).c_str()));
+        safewrite::replaceWithText (databaseFile, lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
     if (namesChanged)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-names.txt"), juce::String::fromUTF8 (prefs::formatPluginNames (userNames).c_str()));
+        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
 }
 
 void PluginHost::startBackgroundScan (const juce::FileSearchPath& paths)
@@ -3242,7 +3402,9 @@ void PluginHost::startBackgroundScan (const juce::FileSearchPath& paths)
 PluginHost::ScanState PluginHost::backgroundScan() const
 {
     const std::scoped_lock lock (stateLock);
-    return state;
+    auto now = state;
+    now.waitingForWindow = now.running && scanWaitsForWindow.load(); // (round 190wx)
+    return now;
 }
 
 void PluginHost::cancelBackgroundScan()
@@ -3257,6 +3419,14 @@ void PluginHost::cancelBackgroundScan()
 
 int PluginHost::scanOneFile (const juce::String& formatName, const juce::String& file, const juce::File& output)
 {
+    // round 190wx (C13): first of all, who this child is: the parent looks for its windows itself
+    pidFile (output).replaceWithText (juce::String ((juce::int64)
+                                                   #if JUCE_WINDOWS
+                                                    GetCurrentProcessId()
+                                                   #else
+                                                    getpid()
+                                                   #endif
+                                                    ));
     // what this child is doing, for the parent's limit (round 190fw): a plugin that boots slowly is not a hung one
     const ActivityReporter activity (activityFile (output));
     // first tell the parent how many plugins this file holds, so it waits long enough for a large bundle
@@ -3300,6 +3470,10 @@ int PluginHost::scanOneFile (const juce::String& formatName, const juce::String&
             }
             format->findAllTypesForFile (found, file);
         }
+    // round 190wx (C14): nothing found: did its module load at all? (the parent shows the reason)
+    if (found.isEmpty())
+        if (const auto why = moduleLoadError (formatName, file); why.isNotEmpty())
+            loadErrorFile (output).replaceWithText (why);
     juce::XmlElement xml ("PLUGINS");
     for (auto* d : found)
         xml.addChildElement (d->createXml().release());
@@ -3394,7 +3568,7 @@ std::unique_ptr<juce::PluginDescription> PluginHost::otherBuild (const juce::Plu
 
 std::unique_ptr<juce::PluginDescription> PluginHost::buildFor (const PluginRef& ref) const
 {
-    auto description = find (juce::String::fromUTF8 (ref.id.c_str()));
+    auto description = find (lynx::utf8text::toJuce (ref.id));
     if (description == nullptr)
         return nullptr;
     // FL's wrapper "Bit size" [UI fl33c/fl36c]: Native loads the 64-bit build of a "32+64" plugin, "32 bit" the other
@@ -3453,14 +3627,14 @@ std::optional<juce::PluginDescription> PluginHost::findForeign (const ForeignPlu
         return std::optional<juce::PluginDescription> (d);
     };
     auto fileName = plainName (juce::File::createFileWithoutCheckingPath (
-        juce::String::fromUTF8 (plugin.path.c_str()).replaceCharacter ('\\', '/')).getFileNameWithoutExtension());
-    auto name = plainName (juce::String::fromUTF8 (plugin.name.c_str()));
+        lynx::utf8text::toJuce (plugin.path).replaceCharacter ('\\', '/')).getFileNameWithoutExtension());
+    auto name = plainName (lynx::utf8text::toJuce (plugin.name));
     // a Waves shell holds many plugins: its file name says nothing; the sub-plugin's name is in its state
     const auto shell = name.startsWith ("waveshell") || fileName.startsWith ("waveshell");
     if (shell)
     {
         fileName = {};
-        name = plainName (juce::String::fromUTF8 (wavesPluginName (pluginIdentity (plugin).state).c_str()));
+        name = plainName (lynx::utf8text::toJuce (wavesPluginName (pluginIdentity (plugin).state)));
     }
     // a list entry whose file is gone (an uninstalled older version next to the current one, round 113) never matches:
     // loading it fails and the slot would play nothing
@@ -3478,15 +3652,15 @@ std::optional<juce::PluginDescription> PluginHost::findForeign (const ForeignPlu
             && (juce::uint32) d.uniqueId == plugin.vst2Id)
             return found (d, TR_NOOP ("same VST2 ID"));
         if (plugin.format == ForeignPlugin::Format::clap && ! plugin.clapId.empty() && d.pluginFormatName == ClapPluginFormat::formatName
-            && d.uniqueId == juce::String::fromUTF8 (plugin.clapId.c_str()).hashCode())
+            && d.uniqueId == lynx::utf8text::toJuce (plugin.clapId).hashCode())
             return found (d, TR_NOOP ("same CLAP id"));
     }
     // 2) the file FL Studio uses for it on this PC (its plugin database), or the very file the project saved
     auto sameFile = [&] (const std::string& path) -> const juce::PluginDescription* {
        #if JUCE_WINDOWS
-        const auto p = juce::String::fromUTF8 (path.c_str()).replaceCharacter ('/', '\\');
+        const auto p = lynx::utf8text::toJuce (path).replaceCharacter ('/', '\\');
        #else
-        const auto p = juce::String::fromUTF8 (path.c_str());
+        const auto p = lynx::utf8text::toJuce (path);
        #endif
         if (p.isEmpty() || ! juce::File::isAbsolutePath (p))
             return nullptr;
@@ -3547,7 +3721,7 @@ bool PluginHost::isInstalled (const PluginRef& ref)
 {
     if (ref.id.empty() || playedElsewhere (ref)) // (another participant of the live session plays it: P5-A1)
         return false;
-    const auto d = find (juce::String::fromUTF8 (ref.id.c_str()));
+    const auto d = find (lynx::utf8text::toJuce (ref.id));
     return d != nullptr && fileStillThere (d->fileOrIdentifier);
 }
 
@@ -3564,7 +3738,7 @@ bool sharedParameter (const juce::AudioProcessorParameter& p)
 
 std::optional<remoteplug::Shared> PluginHost::describeForSharing (const std::string& id, juce::String* error)
 {
-    const auto description = find (juce::String::fromUTF8 (id.c_str()));
+    const auto description = find (lynx::utf8text::toJuce (id));
     if (description == nullptr || ! fileStillThere (description->fileOrIdentifier))
     {
         if (error != nullptr)
@@ -3649,11 +3823,11 @@ std::vector<std::pair<int, float>> PluginHost::readValues (juce::AudioPluginInst
 
 std::optional<PluginHost::Identity> PluginHost::portableIdentity (const PluginRef& ref) const
 {
-    const auto d = find (juce::String::fromUTF8 (ref.id.c_str()));
+    const auto d = find (lynx::utf8text::toJuce (ref.id));
     if (d == nullptr)
         return std::nullopt;
     Identity id;
-    id.ref = juce::String::fromUTF8 (ref.id.c_str());
+    id.ref = lynx::utf8text::toJuce (ref.id);
     id.name = d->name;
     id.format = d->pluginFormatName;
     id.manufacturer = d->manufacturerName;
@@ -3714,9 +3888,9 @@ juce::StringArray PluginHost::filesToScanFor (const std::vector<FlpPluginUse>& u
     };
     auto addExisting = [&] (const std::string& path) {
        #if JUCE_WINDOWS
-        const auto p = juce::String::fromUTF8 (path.c_str()).replaceCharacter ('/', '\\');
+        const auto p = lynx::utf8text::toJuce (path).replaceCharacter ('/', '\\');
        #else
-        const auto p = juce::String::fromUTF8 (path.c_str());
+        const auto p = lynx::utf8text::toJuce (path);
        #endif
         if (p.isNotEmpty() && juce::File::isAbsolutePath (p) && hosted (p) && juce::File (p).exists())
             files.addIfNotAlreadyThere (juce::File (p).getFullPathName(), true);
@@ -3790,19 +3964,19 @@ int PluginHost::adoptFlPlugins (Song& song, juce::StringArray* missing, juce::St
         if (! d)
         {
             if (missing != nullptr)
-                missing->addIfNotAlreadyThere (juce::String::fromUTF8 (ref.foreign.name.c_str()));
+                missing->addIfNotAlreadyThere (lynx::utf8text::toJuce (ref.foreign.name));
             ref.foreign = {};
             return false;
         }
 
         if (matched != nullptr)
-            matched->addIfNotAlreadyThere (juce::String::fromUTF8 (ref.foreign.name.c_str()) + " -> " + d->fileOrIdentifier + " (" + tr (how) + ")");
+            matched->addIfNotAlreadyThere (lynx::utf8text::toJuce (ref.foreign.name) + " -> " + d->fileOrIdentifier + " (" + tr (how) + ")");
         ref.id = d->createIdentifierString().toStdString();
         ref.name = d->name.toStdString();
         ref.state = convertState (ref.foreign, *d);
         // found, but the project's settings could not be carried over: it plays its default sound
         if (ref.state.empty() && ! ref.foreign.state.empty() && withoutState != nullptr)
-            withoutState->addIfNotAlreadyThere (juce::String::fromUTF8 (ref.foreign.name.c_str()) + " (" + d->pluginFormatName + ")");
+            withoutState->addIfNotAlreadyThere (lynx::utf8text::toJuce (ref.foreign.name) + " (" + d->pluginFormatName + ")");
         ref.foreign = {};
         ++found;
         return true;
@@ -3882,8 +4056,8 @@ int PluginHost::adoptFlPlugins (Song& song, juce::StringArray* missing, juce::St
             if (pluginSubstitutesEnabled() && ! findForeign (foreign, false) && substituteEffectSlot (fx, pluginIdentity (foreign), context))
             {
                 if (substituted != nullptr)
-                    substituted->addIfNotAlreadyThere (juce::String::fromUTF8 (substituteOriginalName (fx).c_str()) + " -> "
-                                                       + juce::String::fromUTF8 (effectInfo (fx.kind).name));
+                    substituted->addIfNotAlreadyThere (lynx::utf8text::toJuce (substituteOriginalName (fx)) + " -> "
+                                                       + lynx::utf8text::toJuce (effectInfo (fx.kind).name));
                 continue;
             }
             if (! adopt (fx.plugin, false))
@@ -3913,8 +4087,8 @@ int PluginHost::adoptFlPlugins (Song& song, juce::StringArray* missing, juce::St
                     if (pluginSubstitutesEnabled() && ! findForeign (foreign, false) && substituteEffectSlot (fx, pluginIdentity (foreign), context))
                     {
                         if (substituted != nullptr)
-                            substituted->addIfNotAlreadyThere (juce::String::fromUTF8 (substituteOriginalName (fx).c_str()) + " -> "
-                                                               + juce::String::fromUTF8 (effectInfo (fx.kind).name));
+                            substituted->addIfNotAlreadyThere (lynx::utf8text::toJuce (substituteOriginalName (fx)) + " -> "
+                                                               + lynx::utf8text::toJuce (effectInfo (fx.kind).name));
                     }
                     else
                         adopt (fx.plugin, false);
@@ -3942,7 +4116,7 @@ PluginIdentity PluginHost::identityOf (const PluginRef& ref)
     PluginIdentity id;
     id.name = ref.name;
     // JUCE's identifier: "<format>-<name>-<file hash>-<unique id>" (hex)
-    const auto text = juce::String::fromUTF8 (ref.id.c_str());
+    const auto text = lynx::utf8text::toJuce (ref.id);
     const auto format = text.upToFirstOccurrenceOf ("-", false, false);
     id.format = format == "VST3"                           ? ForeignPlugin::Format::vst3
                 : format == Vst2PluginFormat::formatName   ? ForeignPlugin::Format::vst2
@@ -3952,7 +4126,7 @@ PluginIdentity PluginHost::identityOf (const PluginRef& ref)
         id.vst2Id = (std::uint32_t) text.fromLastOccurrenceOf ("-", false, false).getHexValue64();
 
     juce::MemoryBlock state;
-    if (ref.state.empty() || ! state.fromBase64Encoding (juce::String::fromUTF8 (ref.state.c_str())))
+    if (ref.state.empty() || ! state.fromBase64Encoding (lynx::utf8text::toJuce (ref.state)))
         return id;
     const auto* bytes = static_cast<const std::uint8_t*> (state.getData());
     if (id.format == ForeignPlugin::Format::vst3)
@@ -3993,7 +4167,7 @@ int PluginHost::applySubstitutes (Song& song, int* restored, int* substituted)
                 const auto& original = fx.substituteFor;
                 const auto installed = original.foreign.format != ForeignPlugin::Format::none
                                            ? findForeign (original.foreign, false).has_value()
-                                           : find (juce::String::fromUTF8 (original.id.c_str())) != nullptr;
+                                           : find (lynx::utf8text::toJuce (original.id)) != nullptr;
                 if (installed)
                 {
                     foreignBack = foreignBack || original.foreign.format != ForeignPlugin::Format::none;
@@ -4003,7 +4177,7 @@ int PluginHost::applySubstitutes (Song& song, int* restored, int* substituted)
             }
             // (an insert with a stand-in render plays that in place of its chain: no substitute; round 168a)
             else if (substitute && track.standIns.empty() && fx.kind == EffectKind::plugin && fx.plugin.foreign.format == ForeignPlugin::Format::none
-                     && ! fx.plugin.id.empty() && find (juce::String::fromUTF8 (fx.plugin.id.c_str())) == nullptr)
+                     && ! fx.plugin.id.empty() && find (lynx::utf8text::toJuce (fx.plugin.id)) == nullptr)
             {
                 if (substituteEffectSlot (fx, identityOf (fx.plugin), context))
                     ++replaced;
@@ -4121,7 +4295,7 @@ pluginhold::State& holdState()
 }
 juce::String heldMessage (const PluginRef& ref)
 {
-    return juce::String::fromUTF8 (ref.name.c_str()) + ": " + tr ("switched off (the project was opened without third-party plugins)");
+    return lynx::utf8text::toJuce (ref.name) + ": " + tr ("switched off (the project was opened without third-party plugins)");
 }
 } // namespace
 
@@ -4173,7 +4347,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::instantiate (const Plugin
     if (playedElsewhere (ref)) // Online Sessions P5-A1: the session's host plays it; here its stand-ins play
     {
         if (error != nullptr)
-            *error = juce::String::fromUTF8 (ref.name.c_str()) + ": played by another computer in the live session";
+            *error = lynx::utf8text::toJuce (ref.name) + ": played by another computer in the live session";
         return nullptr;
     }
     auto instance = instantiateOnce (ref, sampleRate, error);
@@ -4243,7 +4417,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
         return nullptr;
     }
     if (onInstantiate)
-        onInstantiate (juce::String::fromUTF8 (ref.name.c_str()));
+        onInstantiate (lynx::utf8text::toJuce (ref.name));
     const loadtrace::Scope timing ("plugin_instantiate");
     const loadtrace::Scope each ("plugin " + ref.name); // per plugin in load.log: which one is slow
     const auto description = buildFor (ref); // (the 32-bit or the 64-bit build: "Bit size", round 176a)
@@ -4251,7 +4425,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
     if (description == nullptr)
     {
         if (error != nullptr)
-            *error = juce::String::fromUTF8 (ref.name.c_str()) + juce::String::fromUTF8 (": plugin not installed or not scanned");
+            *error = lynx::utf8text::toJuce (ref.name) + juce::String::fromUTF8 (": plugin not installed or not scanned");
         return nullptr;
     }
 
@@ -4269,24 +4443,29 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
     const auto bits32 = isPlugin32Bit (*description);
     // the session's plugin list (round 159: an opt-in crash report names the third-party plugins that were loaded)
     crashguard::notePlugin ((description->name + "|" + description->manufacturerName + "|" + description->pluginFormatName + "|" + description->version
-                             + (bits32 ? "|32-bit bridge" : (pluginSandboxEnabled() || ref.separateProcess || pluginAlwaysSeparate (description->name) ? "|separate process" : "")))
+                             + (bits32 ? "|32-bit bridge" : (pluginSandboxEnabled() || ref.separateProcess || pluginAlwaysSeparate (description->name) || pluginSeparateByDefault (description->name) ? "|separate process" : "")))
                                 .toStdString());
     // a 32-bit plugin always runs in the 32-bit bridge (round 176a; FL bridges them the same way, whatever "Make bridged" says)
-    if (bits32 || pluginSandboxEnabled() || ref.separateProcess || pluginAlwaysSeparate (description->name))
+    // round 190wx (C11): a crash-prone plugin runs by itself in a separate process too (LYNX extra, on by default); when
+    // that process can't start, it loads here as before
+    const auto crashProne = ! bits32 && ! pluginSandboxEnabled() && ! ref.separateProcess && ! pluginAlwaysSeparate (description->name)
+                            && pluginSeparateByDefault (description->name);
+    if (bits32 || pluginSandboxEnabled() || ref.separateProcess || pluginAlwaysSeparate (description->name) || crashProne)
     {
         // separate process (for every plugin, or this one only — FL's "Make bridged"): the child prepares the plugin and applies the state.
         // Round 190jg: with the option's per-vendor / all-together modes the plugin joins its group's process; one the user
         // separated by itself ("Make bridged", "Always run in a separate process") keeps a process of its own.
-        const auto own = ref.separateProcess || pluginAlwaysSeparate (description->name);
+        const auto own = ref.separateProcess || pluginAlwaysSeparate (description->name) || crashProne;
         const auto group = own ? juce::String() : sandboxGroupFor (*description, pluginSandboxMode());
         if (auto remote = createSandboxedPlugin (*description, sampleRate, preparedBlock, ref.state, message, group))
         {
             setSandboxedEditorScaling (*remote, ref.dpiAware, ref.scaleEditorDimensions); // (round 190oh, P3)
             return remote;
         }
-        if (error != nullptr)
-            *error = juce::String::fromUTF8 (ref.name.c_str()) + ": " + message;
-        return nullptr;
+        if (! crashProne && error != nullptr)
+            *error = lynx::utf8text::toJuce (ref.name) + ": " + message;
+        if (! crashProne)
+            return nullptr;
     }
 
     crashguard::note (("loading plugin " + description->name + " (" + description->pluginFormatName + ", "
@@ -4319,7 +4498,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
     {
         juce::MemoryBlock state;
 
-        if (state.fromBase64Encoding (juce::String::fromUTF8 (ref.state.c_str())))
+        if (state.fromBase64Encoding (lynx::utf8text::toJuce (ref.state)))
         {
             // round 190dt: guarded like the audio calls (a plugin that crashes on its own saved settings took LYNX down
             // while the project opened). It is left out: the slot keeps those settings, so the project saves them.
@@ -4331,7 +4510,7 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
                 crashguard::note (("plugin " + description->name + " crashed while loading its saved settings (" + crashguard::describe (code)
                                    + "): left out").toStdString());
                 if (error != nullptr)
-                    *error = tr ("{0} crashed and was switched off.", { juce::String::fromUTF8 (ref.name.c_str()) }) + " ("
+                    *error = tr ("{0} crashed and was switched off.", { lynx::utf8text::toJuce (ref.name) }) + " ("
                              + crashguard::describe (code) + ")";
                 return nullptr;
             }
@@ -4376,7 +4555,7 @@ std::vector<StartedModule>& startedModules()
 // The factory is kept: JUCE's later GetPluginFactory gets the same, already listed one.
 bool loadModuleAhead (const std::string& path)
 {
-    juce::File file (juce::String::fromUTF8 (path.c_str()));
+    juce::File file (lynx::utf8text::toJuce (path));
     if (file.isDirectory()) // a bundle folder
         file = file.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile (file.getFileName());
     const auto module = LoadLibraryW (file.getFullPathName().toWideCharPointer());
@@ -4460,7 +4639,7 @@ namespace
 {
 juce::String failureLine (const PluginRef& ref, const juce::String& why)
 {
-    const auto name = juce::String::fromUTF8 (ref.name.c_str());
+    const auto name = lynx::utf8text::toJuce (ref.name);
     if (why.isEmpty())
         return name + ": " + tr ("the plugin could not start (reinstall or rescan it)");
     return why.startsWith (name) ? why : name + ": " + why;
@@ -4545,7 +4724,7 @@ std::vector<std::uint8_t> blockBytes (const juce::MemoryBlock& m)
 std::vector<std::uint8_t> juceStateBytes (const std::string& base64)
 {
     juce::MemoryBlock m;
-    if (base64.empty() || ! m.fromBase64Encoding (juce::String::fromUTF8 (base64.c_str())))
+    if (base64.empty() || ! m.fromBase64Encoding (lynx::utf8text::toJuce (base64)))
         return {};
     return blockBytes (m);
 }
@@ -4620,7 +4799,7 @@ std::optional<std::array<std::uint8_t, 16>> vst3ClassIdOf (const juce::PluginDes
 
 std::optional<ForeignPlugin> PluginHost::flWrapperRecord (const PluginRef& ref, bool instrument)
 {
-    const auto d = find (juce::String::fromUTF8 (ref.id.c_str()));
+    const auto d = find (lynx::utf8text::toJuce (ref.id));
     if (d == nullptr)
         return std::nullopt;
     ForeignPlugin p;

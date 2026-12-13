@@ -1,4 +1,6 @@
 #include "ui/FlExtraEditors.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
+#include "engine/SafeText.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "engine/SafeWrite.h"
 #include "ui/WindowPlaces.h"
@@ -771,7 +773,7 @@ private:
             return;
         const auto text = juce::String::fromUTF8 (a.c_str());
         if (fx::htmlnotebook::isWebAddress (a))
-            juce::URL (text.startsWithIgnoreCase ("www.") ? "https://" + text : text).launchInDefaultBrowser();
+            lynx::openWebLink (text.startsWithIgnoreCase ("www.") ? "https://" + text : text);
         else
             juce::File (text).startAsProcess();
     }

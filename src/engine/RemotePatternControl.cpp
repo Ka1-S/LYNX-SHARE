@@ -1,4 +1,5 @@
 #include "engine/RemotePatternControl.h"
+#include "engine/SafeText.h"
 #include "engine/AudioEngine.h"
 #include "engine/RemoteError.h"
 #include "engine/RemotePatternEdits.h"
@@ -12,7 +13,7 @@ namespace lynx
 namespace
 {
 [[noreturn]] void invalid (const juce::String& why) { throw std::runtime_error (why.toStdString()); }
-juce::String text (const std::string& value) { return juce::String::fromUTF8 (value.c_str()); }
+juce::String text (const std::string& value) { return lynx::utf8text::toJuce (value); }
 void fields (const juce::var& value, std::initializer_list<const char*> allowed)
 {
     const auto* source = value.getDynamicObject();

@@ -1,4 +1,5 @@
 #include "ui/SimpleDock.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
 #include "core/PluginPicks.h" // round 190qi
@@ -2669,7 +2670,7 @@ public:
         const auto target = kitFile.getSiblingFile (name + ".lynxkit");
         if (name.length() < 2 || name.length() > 50 || target.exists() || ! kitFile.existsAsFile())
             return false;
-        auto json = safeparse::parseJson (kitFile.loadFileAsString()); // (round 190xd: depth limit)
+        auto json = lynx::safejson::parse (kitFile.loadFileAsString());  // (rounds 190xd / 190wx: depth limit)
         if (auto* o = json.getDynamicObject())
             o->setProperty ("name", name);
         return safewrite::replaceWithText (target, juce::JSON::toString (json)) && kitFile.deleteFile();
@@ -2715,7 +2716,7 @@ public:
 
     bool openKit (const juce::File& file)
     {
-        const auto json = safeparse::parseJson (file.loadFileAsString()); // (round 190xd: depth limit)
+        const auto json = lynx::safejson::parse (file.loadFileAsString());  // (rounds 190xd / 190wx: depth limit)
         if ((int) json.getProperty ("lynxSamplerKit", 0) != 1)
             return false;
         struct Loaded

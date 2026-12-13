@@ -147,11 +147,16 @@ void readTracks (State& s)
                 ++t.notes;
                 t.edited = t.edited || noteEdited (xml, note);
                 const auto v = [&] (const char* name, double fallback) { return number (xml, note, name, fallback); };
+                // (round 190yb: sample positions as whole numbers within ±2^40, whatever the file says)
+                const auto pos = [&] (const char* name, double fallback) {
+                    const auto d = v (name, fallback);
+                    return (std::int64_t) (std::isfinite (d) ? std::clamp (d, -1.0e12, 1.0e12) : 0.0);
+                };
                 Note p;
-                p.origStart = (std::int64_t) v ("iOrigStartSamplePos", 0.0);
-                p.origEnd = (std::int64_t) v ("iOrigEndSamplePos", (double) p.origStart);
-                p.curStart = (std::int64_t) v ("iCurStartSamplePos", (double) p.origStart);
-                p.curEnd = (std::int64_t) v ("iCurEndSamplePos", (double) p.origEnd);
+                p.origStart = pos ("iOrigStartSamplePos", 0.0);
+                p.origEnd = pos ("iOrigEndSamplePos", (double) p.origStart);
+                p.curStart = pos ("iCurStartSamplePos", (double) p.origStart);
+                p.curEnd = pos ("iCurEndSamplePos", (double) p.origEnd);
                 p.origPitch = v ("fOrigPitch", 0.0);
                 p.shift = v ("fCurrentPitchOffset", 0.0) + v ("fAdditionalPitchOffset", 0.0);
                 p.stretch = v ("fCurInvStretchFactor", 1.0);
@@ -674,6 +679,8 @@ std::shared_ptr<SampleData> renderNatural (const SampleData& source, const Track
         covered = std::max (covered, b);
         length = std::max (length, b);
     }
+    if (length > 16 * n + (std::int64_t) (600.0 * std::min (fs, 1.0e6))) // (round 190yb: notes far past the audio: a damaged state)
+        return nullptr;
     auto adjacent = [&] (std::size_t j, std::size_t k) {
         return notes[j].curEnd == notes[k].curStart && voicedAt ((double) notes[k].origStart);
     };
@@ -1103,6 +1110,8 @@ std::shared_ptr<SampleData> renderEdits (const SampleData& source, const Track& 
         covered = std::max (covered, b);
         length = std::max (length, b);
     }
+    if (length > 16 * n + (std::int64_t) (600.0 * std::min (fs, 1.0e6))) // (round 190yb: notes far past the audio: a damaged state)
+        return nullptr;
 
     // pitch shift (semitones) of note k at output sample t, with the transitions to its neighbours (§2.4)
     auto adjacent = [&] (std::size_t j, std::size_t k) {

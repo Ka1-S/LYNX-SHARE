@@ -36,12 +36,23 @@
 
 api.lynx-share.com {
 	import common
-	# share uploads: at most 2 GiB per file (the service checks the declared size too)
-	request_body {
-		max_size 2100MB
+	# round 190xv: the app's opt-in anonymous session counter (server/app/lynx_session.py). Only this exact path goes
+	# there (its /v1/session/stats answers on the VPS itself only)
+	@session path /v1/session
+	handle @session {
+		request_body {
+			max_size 1KB
+		}
+		reverse_proxy 127.0.0.1:8083
 	}
-	reverse_proxy 127.0.0.1:8081 {
-		flush_interval -1
+	handle {
+		# share uploads: at most 2 GiB per file (the service checks the declared size too)
+		request_body {
+			max_size 2100MB
+		}
+		reverse_proxy 127.0.0.1:8081 {
+			flush_interval -1
+		}
 	}
 }
 

@@ -8,6 +8,7 @@ Everything that runs on the LYNX SHARE VPS, as code. The website stays on Hostin
 | `https://api.lynx-share.com/health` | health of the API service | `app/lynx_api.py` |
 | `https://api.lynx-share.com/v1/shares…`, `/s/<id>` | share links for `.lynxpack` files (Online Sessions P1) | `app/lynx_api.py` |
 | `https://relay.lynx-share.com/health`, `/v1/rooms…`, `wss://…/v1/rooms/<room>/ws` | WebSocket relay skeleton (Online Sessions P2/P4) | `app/lynx_relay.py` |
+| `https://api.lynx-share.com/v1/session` (POST only) | the app's **opt-in** anonymous session counter (round 190xv): one count per ended session, six fields, no IDs; `/v1/session/stats` answers on the VPS only | `app/lynx_session.py` (127.0.0.1:8083) |
 
 API contract: [`docs/design/SHARE_API.md`](../docs/design/SHARE_API.md). Design background:
 [`docs/design/ONLINE_SESSIONS.md`](../docs/design/ONLINE_SESSIONS.md). Crash-report move (planned, not switched):

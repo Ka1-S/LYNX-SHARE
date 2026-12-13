@@ -1,5 +1,6 @@
 """Offline regressions: python3 -m unittest discover -s server/tests -p 'test_*.py'."""
 import asyncio
+import json
 import sys
 import tempfile
 import unittest
@@ -410,3 +411,70 @@ class RelayKickTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RelayRestartTests(RelayKickTests):
+    """Round 190xf: a relay restart keeps the rooms (close code 4004, the rooms written to a file and read back), and a
+    host can register its room again under the same id when the relay lost it (a crash: nothing was written)."""
+
+    async def test_restart_keeps_the_rooms_and_says_restarting(self):
+        code = "r" * 43
+        room, host_token = await self.open_room(code)
+        host, _ = await self.join(room, code, "192.0.2.1")
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "relay-restart.json")
+            with patch.object(relay, "STATE_FILE", path):
+                await relay.close_for_restart()
+                while True:
+                    msg = await host.receive(timeout=3)
+                    if msg.type.name in ("CLOSE", "CLOSED"):
+                        break
+                self.assertEqual(host.close_code, relay.CLOSE_RESTART)
+                self.assertTrue(Path(path).exists())
+                self.assertEqual(oct(Path(path).stat().st_mode & 0o777), "0o600")
+                saved = Path(path).read_text()
+                self.assertNotIn(code, saved)          # only hashes
+                self.assertNotIn("192.0.2.1", saved)   # never an address
+                relay.rooms.clear()                    # (the new process starts empty)
+                self.assertEqual(relay.load_rooms(), 1)
+                self.assertFalse(Path(path).exists())  # (read once, then gone)
+        # the same code connects again, the host token still closes the room
+        again, _ = await self.join(room, code, "192.0.2.1")
+        await again.close()
+        r = await self.client.delete(f"/v1/rooms/{room}", headers={"Authorization": f"Bearer {host_token}"})
+        self.assertEqual(r.status, 204)
+
+    async def test_load_leaves_out_expired_and_damaged_rooms(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / "s.json")
+            now = 1_000_000.0
+            good = {"id": "abcdefghij", "token": "a" * 64, "host": "b" * 64, "created": now - 60, "touched": now - 60}
+            old = dict(good, id="bcdefghijk", touched=now - (relay.ROOM_HOURS * 3600 + 5))
+            bad = dict(good, id="BAD/../x", token="zz")
+            short = dict(good, id="cdefghijkl", token="c" * 10)
+            Path(path).write_text(json.dumps({"version": 1, "rooms": [good, old, bad, short, "junk"]}))
+            self.assertEqual(relay.load_rooms(path, now), 1)
+            self.assertEqual(list(relay.rooms), ["abcdefghij"])
+            Path(path).write_text("not json")
+            self.assertEqual(relay.load_rooms(path, now), 0)
+
+    async def test_a_host_registers_a_lost_room_again(self):
+        code = "s" * 43
+        room, host_token = await self.open_room(code)
+        relay.rooms.clear()  # (the relay crashed: nothing kept)
+        self.assertEqual(await self.try_join(room, code, "198.51.100.7"), 404)
+        body = {"token": code, "room": room, "hostToken": host_token}
+        r = await self.client.post("/v1/rooms", json=body, headers={"X-Forwarded-For": "192.0.2.1"})
+        self.assertEqual(r.status, 201)
+        self.assertEqual((await r.json())["room"], room)
+        self.assertEqual(await self.try_join(room, code, "198.51.100.7"), 101)
+        # again with the right host token: fine (and it may change the token); a wrong host token cannot take it
+        r = await self.client.post("/v1/rooms", json=dict(body, token="t" * 43), headers={"X-Forwarded-For": "192.0.2.1"})
+        self.assertEqual(r.status, 200)
+        self.assertEqual(await self.try_join(room, "t" * 43, "198.51.100.7"), 101)
+        r = await self.client.post("/v1/rooms", json=dict(body, hostToken="h" * 43), headers={"X-Forwarded-For": "192.0.2.9"})
+        self.assertEqual(r.status, 409)
+        for bad in ({"token": code, "room": "short", "hostToken": host_token}, {"token": code, "room": room},
+                    {"room": room, "hostToken": host_token}, {"token": code, "room": 5, "hostToken": host_token}):
+            r = await self.client.post("/v1/rooms", json=bad, headers={"X-Forwarded-For": "192.0.2.1"})
+            self.assertEqual(r.status, 400, bad)

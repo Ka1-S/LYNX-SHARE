@@ -1,4 +1,6 @@
 #include "core/SampleFiles.h"
+#include "ui/OpenLink.h" // round 190xr: links in offline mode
+#include "engine/SafeText.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/SlotAltClick.h" // (issue #320, round 190sr)
@@ -45,6 +47,7 @@
 #include "core/Templates.h"
 #include "core/RackOps.h"
 #include "ui/AutomationUi.h"
+#include "core/MasterScope.h" // round 190y1
 #include "ui/BrowserComponent.h"
 #include "ui/ExportDialog.h"
 
@@ -516,6 +519,7 @@ void MixerStrips::layoutStrips()
     separatorLines.clear();
     vcaXs.clear();
     loudnessX = hiddenX;
+    phaseX = hiddenX; // (round 190y1)
     currentX = hiddenX;
 
     int x = 4;
@@ -565,10 +569,15 @@ void MixerStrips::layoutStrips()
             }
             stripXs[(std::size_t) t] = x;
             x += stripWidthOf (t);
-            if (t == 0 && showLoudness) // the loudness panel: right of the Master, in its dock (round 190am)
+            if (t == 0 && loudnessOn()) // the loudness panel: right of the Master, in its dock (round 190am)
             {
                 loudnessX = x;
                 x += loudnessWidth;
+            }
+            if (t == 0 && showPhase) // the phase panel next (round 190y1)
+            {
+                phaseX = x;
+                x += phaseWidth;
             }
             any = true;
             first = false;
@@ -2115,10 +2124,15 @@ void MixerStrips::mouseMove (const juce::MouseEvent& e)
         setHover (vcaPartAt (i, e.getPosition()), vcaStrip (i));
         return;
     }
-    if (const auto over = showLoudness && loudnessResetArea().contains (e.getPosition()); over != loudnessResetHovered)
+    if (const auto over = loudnessOn() && loudnessResetArea().contains (e.getPosition()); over != loudnessResetHovered)
     {
         loudnessResetHovered = over;
         repaint (loudnessResetArea().expanded (2));
+    }
+    if (const auto over = showPhase && phaseButtonArea().contains (e.getPosition()); over != phaseButtonHovered) // (round 190y1)
+    {
+        phaseButtonHovered = over;
+        repaint (phaseButtonArea().expanded (2));
     }
     const auto t = trackAt (e.x);
     const auto part = t >= 0 ? partAt (t, e.getPosition()) : Part::none;
@@ -2744,11 +2758,17 @@ void MixerStrips::paint (juce::Graphics& g)
         paintCurrentStrip (g); // (round 190mv)
         for (int i = 0; i < (int) vcaXs.size(); ++i)
             paintVcaStrip (g, i);
-        if (showLoudness && g.clipRegionIntersects (loudnessArea().expanded (3)))
+        if (loudnessOn() && g.clipRegionIntersects (loudnessArea().expanded (3)))
         {
             paintLoudnessPanel (g);
             if (! cachePainting) // (cached: drawn over the picture, paintMeterLevels)
                 paintLoudnessValues (g);
+        }
+        if (showPhase && g.clipRegionIntersects (phaseArea().expanded (3))) // (round 190y1, the same way)
+        {
+            paintPhasePanel (g);
+            if (! cachePainting)
+                paintPhaseValues (g);
         }
     }
     paintDividers (pass);
@@ -2811,12 +2831,24 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
         vcaMouseDown (e, i);
         return;
     }
-    if (showLoudness && loudnessArea().contains (e.getPosition())) // round 190am: Reset, or the panel's menu
+    if (loudnessOn() && loudnessArea().contains (e.getPosition())) // round 190am: Reset, or the panel's menu
     {
         if (flmods::popup (e.mods))
             showLoudnessMenu();
         else if (loudnessResetArea().contains (e.getPosition()))
             resetLoudness();
+        return;
+    }
+    if (showPhase && phaseArea().contains (e.getPosition())) // round 190y1: the goniometer button, or the panel's menu
+    {
+        if (flmods::popup (e.mods))
+            showPhaseMenu();
+        else if (phaseButtonArea().contains (e.getPosition()))
+        {
+            setPhaseGoniometer (! phaseGoniometer);
+            if (mixeroptions::changed) // (kept in ui-options.txt)
+                mixeroptions::changed();
+        }
         return;
     }
 
@@ -3787,7 +3819,18 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
     }
     if (const auto i = vcaAt (p.x); i >= 0 && dragPart == Part::none)
         return vcaHint (i, p);
-    if (showLoudness && dragPart == Part::none && loudnessArea().contains (p))
+    if (showPhase && dragPart == Part::none && phaseArea().contains (p)) // round 190y1
+    {
+        ui::Hint h;
+        h.hasMenu = true;
+        h.text = phaseButtonArea().contains (p)
+                     ? tr ("Show or hide the goniometer")
+                     : tr ("Stereo correlation of the Master: +1 = mono, 0 = wide or unrelated, -1 = out of phase (it cancels in mono). "
+                           "Goniometer: a vertical line is mono, a horizontal one out of phase.");
+        h.value = tr ("Correlation") + " " + phaseShownText;
+        return h;
+    }
+    if (loudnessOn() && dragPart == Part::none && loudnessArea().contains (p))
     {
         ui::Hint h;
         h.hasMenu = true;
@@ -3796,7 +3839,10 @@ ui::Hint MixerStrips::hintAt (juce::Point<int> p)
         else
         {
             h.text = tr ("Loudness of the Master: S = short-term (3 s), I = integrated since the last reset (LUFS), TP = true peak (dBTP)");
-            h.value = "S " + juce::String (formatLoudness (loudnessShown.shortTerm)) + "  I " + juce::String (formatLoudness (loudnessShown.integrated))
+            // round 190xv (pro audit C34): the momentary loudness and the loudness range too (shown as rows when they fit)
+            h.text << "  " << tr ("M = momentary (400 ms, LUFS), LRA = loudness range (LU)");
+            h.value = "M " + juce::String (formatLoudness (loudnessShown.momentary)) + "  S " + juce::String (formatLoudness (loudnessShown.shortTerm))
+                      + "  I " + juce::String (formatLoudness (loudnessShown.integrated)) + "  LRA " + juce::String (formatLoudness (loudnessShown.range))
                       + "  TP " + juce::String (formatLoudness (loudnessShown.truePeak));
         }
         return h;
@@ -4775,6 +4821,8 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         else
             openAudioEditorRecording (engine);
     });
+    // issue #315 (round 190y1, LYNX extra): Fruity Balance in slot 1 + an automation clip of its Volume, in one step
+    menu.addItem (tr ("Create pre-FX volume automation"), ! isCurrent, false, [this, t] { createPreFxVolumeAutomation (engine, t); });
     menu.addSeparator(); // (FL: a line before Reset)
     menu.addItem (tr ("Reset selected track(s) to default"), [this, targets] {
         // FL warns first: the reset removes the plugins (FUN_012a39c0)
@@ -5131,6 +5179,13 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         // (LYNX caption: the owner's wording, 11-25; FL's name stays in core/FlTrackMenus.h)
         disk.addItem (tr ("Line up recordings with the audio latency"), true, ro.latencyCompensation,
                       [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.latencyCompensation = ! r.latencyCompensation; }); });
+        // FL 2026's next two (RecAutoNamePLTracksMenu / RecAutoGroupTakesMenu, round 190xr): ticked by default, greyed while
+        // "Auto-create audio clip" is off (FUN_0129d440). FL's "Ignore silent takes" and "Apply track level and mute when
+        // recording" sit between them in its form but FL 2026 hides both every time the menu opens, so LYNX shows neither.
+        disk.addItem (tr ("Auto name playlist tracks"), ro.autoCreateClip, ro.autoNameTracks,
+                      [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.autoNameTracks = ! r.autoNameTracks; }); });
+        disk.addItem (tr ("Group loop recorded takes"), ro.autoCreateClip, ro.groupLoopTakes,
+                      [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.groupLoopTakes = ! r.groupLoopTakes; }); });
         disk.addItem (tr ("Disarm the inserts when recording stops"), true, ro.disarmOnStop,
                       [setRecord] { setRecord ([] (AudioEngine::RecordOptions& r) { r.disarmOnStop = ! r.disarmOnStop; }); });
         // LYNX's own (round 190aq): also in the record button's menu
@@ -5410,6 +5465,38 @@ float loudnessBarPosition (float lufs) noexcept
     return juce::jlimit (0.0f, 1.0f, (lufs - loudnessBarBottom) / (loudnessBarTop - loudnessBarBottom));
 }
 constexpr int loudnessRowsTop = 24, loudnessRowHeight = 16;
+
+// Round 190xv (pro audit C34): the panel's value rows. With room above the faders: M (momentary), S, I, LRA, TP; else
+// the three of round 190am (S, I, TP). `which`: 0 M, 1 S, 2 I, 3 LRA, 4 TP.
+struct LoudnessRow
+{
+    const char* caption;
+    int which;
+};
+struct LoudnessRows
+{
+    std::array<LoudnessRow, 5> rows;
+    int count;
+    int size() const noexcept { return count; }
+    const LoudnessRow& operator[] (size_t i) const noexcept { return rows[i]; }
+};
+LoudnessRows loudnessRows (int faderTop) noexcept // (no allocation: called from paint)
+{
+    if (loudnessRowsTop + 5 * loudnessRowHeight + 2 <= faderTop)
+        return { { { { "M", 0 }, { "S", 1 }, { "I", 2 }, { "LRA", 3 }, { "TP", 4 } } }, 5 };
+    return { { { { "S", 1 }, { "I", 2 }, { "TP", 4 }, { "", 4 }, { "", 4 } } }, 3 };
+}
+float loudnessValue (const MasterLoudness::Reading& v, int which) noexcept
+{
+    switch (which)
+    {
+        case 0: return v.momentary;
+        case 1: return v.shortTerm;
+        case 2: return v.integrated;
+        case 3: return v.range;
+        default: return v.truePeak;
+    }
+}
 } // namespace
 
 void MixerStrips::paintCorrelation (juce::Graphics& g, int t) const
@@ -5613,6 +5700,23 @@ void MixerStrips::toggleInputMonitoring()
 void MixerStrips::setShowLoudness (bool on)
 {
     showLoudness = on;
+    applyLoudness();
+}
+
+void MixerStrips::setShowLoudnessSimple (bool on)
+{
+    showLoudnessSimple = on;
+    applyLoudness();
+}
+
+bool MixerStrips::loudnessOn() noexcept
+{
+    return layoutstyle::current() == layoutstyle::Style::simple ? showLoudnessSimple : showLoudness;
+}
+
+void MixerStrips::applyLoudness()
+{
+    const auto on = loudnessOn();
     engine.getMeters().loudness.setEnabled (on); // (off: the audio thread measures nothing)
     loudnessShown = {};
     updateSize();
@@ -5628,7 +5732,7 @@ void MixerStrips::resetLoudness()
 
 juce::Rectangle<int> MixerStrips::loudnessArea() const noexcept
 {
-    if (! showLoudness || loudnessX == hiddenX)
+    if (! loudnessOn() || loudnessX == hiddenX)
         return {};
     return { loudnessX + pinOffset (dockOf (0)), 2, loudnessWidth - spec().gap, laneTop() - 2 };
 }
@@ -5660,11 +5764,13 @@ void MixerStrips::paintLoudnessPanel (juce::Graphics& g) const
     g.setFont (font (type::caption, true));
     textcache::drawFittedText (g, "LUFS", juce::Rectangle<int> (area.getX(), 4, area.getWidth(), 13), juce::Justification::centred, 1, 1.0f);
 
-    // the captions of the three values (EBU R 128's letters; the hint bar spells them out)
+    // the captions of the values (EBU R 128's letters; the hint bar spells them out)
     g.setFont (font (9.0f, true));
-    const char* captions[] = { "S", "I", "TP" };
-    for (int i = 0; i < 3; ++i)
-        textcache::drawText (g, captions[i], juce::Rectangle<int> (area.getX() + 5, loudnessRowsTop + i * loudnessRowHeight, 14, loudnessRowHeight),
+    const auto shownRows = loudnessRows (rows().faderTop);
+    for (int i = 0; i < shownRows.size(); ++i)
+        textcache::drawText (g, shownRows[(size_t) i].caption,
+                             juce::Rectangle<int> (area.getX() + 5, loudnessRowsTop + i * loudnessRowHeight, shownRows[(size_t) i].which == 3 ? 22 : 14,
+                                                   loudnessRowHeight),
                              juce::Justification::centredLeft, false);
 
     // the short-term bar's well and scale (LUFS, 6 LU apart, as many as fit)
@@ -5699,15 +5805,18 @@ void MixerStrips::paintLoudnessValues (juce::Graphics& g) const
     using namespace theme;
     const auto area = loudnessArea();
     const auto& v = loudnessShown;
-    const float values[] = { v.shortTerm, v.integrated, v.truePeak };
     g.setFont (font (type::small, true));
-    for (int i = 0; i < 3; ++i)
+    const auto shownRows = loudnessRows (rows().faderTop);
+    for (int i = 0; i < shownRows.size(); ++i)
     {
-        const auto known = MasterLoudness::measured (values[i]);
+        const auto which = shownRows[(size_t) i].which;
+        const auto value = loudnessValue (v, which);
+        const auto known = MasterLoudness::measured (value);
         // the true peak warns like the peak meters: amber from -1 dBTP, red above 0 dBTP
+        const auto peak = which == 4;
         g.setColour (! known ? colour::textDisabled
-                             : i == 2 && values[i] > 0.0f ? colour::meterClip : i == 2 && values[i] > -1.0f ? colour::meterMid : colour::textPrimary);
-        textcache::drawFittedText (g, juce::String (formatLoudness (values[i])),
+                             : peak && value > 0.0f ? colour::meterClip : peak && value > -1.0f ? colour::meterMid : colour::textPrimary);
+        textcache::drawFittedText (g, juce::String (formatLoudness (value)),
                                    juce::Rectangle<int> (area.getX() + 18, loudnessRowsTop + i * loudnessRowHeight, area.getWidth() - 23, loudnessRowHeight),
                                    juce::Justification::centredRight, 1, 1.0f);
     }
@@ -5733,8 +5842,243 @@ void MixerStrips::showLoudnessMenu()
     menu.addItem (tr ("Reset"), [this] { resetLoudness(); });
     menu.addSeparator();
     menu.addItem (tr ("Loudness meter beside the Master (LYNX)"), true, true, [] {
-        if (mixeroptions::setShowLoudness)
+        const auto simple = layoutstyle::current() == layoutstyle::Style::simple; // (round 190y1: the Simple layout's own switch)
+        if (simple && mixeroptions::setShowLoudnessSimple)
+            mixeroptions::setShowLoudnessSimple (false);
+        else if (! simple && mixeroptions::setShowLoudness)
             mixeroptions::setShowLoudness (false);
+        if (mixeroptions::changed)
+            mixeroptions::changed();
+    });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+}
+
+// --- the phase panel beside the Master (round 190y1, pro audit C35; LYNX's own, Mixer menu, off by default) --------------
+namespace
+{
+juce::String phaseText (float correlation, bool known)
+{
+    if (! known)
+        return juce::String::fromUTF8 ("\xe2\x80\x93"); // (an en dash: nothing heard yet)
+    const auto v = juce::roundToInt (correlation * 100.0f);
+    return (v > 0 ? "+" : v < 0 ? "-" : "") + juce::String (std::abs (v) / 100) + "." + juce::String (std::abs (v) % 100).paddedLeft ('0', 2);
+}
+} // namespace
+
+void MixerStrips::setShowPhase (bool on)
+{
+    showPhase = on;
+    phaseCorrelation = phaseEnvelope = 0.0f;
+    phaseHeard = false;
+    phasePoints.clear();
+    phaseShownText = {};
+    updateSize();
+    repaint();
+}
+
+void MixerStrips::setPhaseGoniometer (bool on)
+{
+    phaseGoniometer = on;
+    phasePoints.clear();
+    repaint (phaseArea());
+}
+
+juce::Rectangle<int> MixerStrips::phaseArea() const noexcept
+{
+    if (! showPhase || phaseX == hiddenX)
+        return {};
+    return { phaseX + pinOffset (dockOf (0)), 2, phaseWidth - spec().gap, laneTop() - 2 };
+}
+
+juce::Rectangle<int> MixerStrips::phaseButtonArea() const noexcept
+{
+    const auto area = phaseArea();
+    if (area.isEmpty())
+        return {};
+    return { area.getX() + 4, rows().faderBottom + 3, area.getWidth() - 8, 15 };
+}
+
+juce::Rectangle<int> MixerStrips::phaseBarArea() const noexcept
+{
+    const auto area = phaseArea();
+    if (area.isEmpty())
+        return {};
+    return { area.getX() + 6, rows().faderBottom - 22, area.getWidth() - 12, 6 };
+}
+
+juce::Rectangle<int> MixerStrips::phaseScopeArea() const noexcept
+{
+    const auto area = phaseArea();
+    if (area.isEmpty() || ! phaseGoniometer)
+        return {};
+    const auto top = loudnessRowsTop + loudnessRowHeight + 4, bottom = phaseBarArea().getY() - 6;
+    const auto side = juce::jmin (area.getWidth() - 8, bottom - top);
+    if (side < 24)
+        return {};
+    return { area.getCentreX() - side / 2, top + (bottom - top - side) / 2, side, side };
+}
+
+void MixerStrips::paintPhasePanel (juce::Graphics& g) const
+{
+    using namespace theme;
+    const auto area = phaseArea();
+    theme::fillRoundRect (g, area.toFloat(), radius::md, colour::bg2);
+    g.setColour (colour::border);
+    g.drawRoundedRectangle (area.toFloat().reduced (0.5f), radius::md, 1.0f);
+
+    g.setColour (colour::textSecondary);
+    g.setFont (font (type::caption, true));
+    textcache::drawFittedText (g, tr ("Phase"), juce::Rectangle<int> (area.getX(), 4, area.getWidth(), 13), juce::Justification::centred, 1, 1.0f);
+
+    // the goniometer's well: the mono line (vertical) and the L / R axes (the diagonals), quiet
+    if (const auto sq = phaseScopeArea().toFloat(); ! sq.isEmpty())
+    {
+        theme::fillRoundRect (g, sq, 2.0f, colour::bg0);
+        g.setColour (colour::border);
+        g.drawLine (sq.getCentreX(), sq.getY() + 2.0f, sq.getCentreX(), sq.getBottom() - 2.0f, 1.0f);
+        g.drawLine (sq.getX() + 2.0f, sq.getCentreY(), sq.getRight() - 2.0f, sq.getCentreY(), 1.0f);
+        g.setColour (colour::border.withAlpha (0.6f));
+        g.drawLine (sq.getX() + 3.0f, sq.getY() + 3.0f, sq.getRight() - 3.0f, sq.getBottom() - 3.0f, 1.0f);
+        g.drawLine (sq.getRight() - 3.0f, sq.getY() + 3.0f, sq.getX() + 3.0f, sq.getBottom() - 3.0f, 1.0f);
+        g.setColour (colour::textSecondary);
+        g.setFont (font (9.0f));
+        textcache::drawText (g, "L", juce::Rectangle<int> ((int) sq.getX() + 3, (int) sq.getY() + 2, 8, 10), juce::Justification::centredLeft, false);
+        textcache::drawText (g, "R", juce::Rectangle<int> ((int) sq.getRight() - 11, (int) sq.getY() + 2, 8, 10), juce::Justification::centredRight, false);
+    }
+
+    // the correlation bar's well and its scale (-1, 0, +1)
+    const auto bar = phaseBarArea();
+    theme::fillRoundRect (g, bar.toFloat(), 1.5f, colour::bg0);
+    g.setColour (colour::textSecondary);
+    g.fillRect (juce::Rectangle<float> ((float) bar.getCentreX() - 0.5f, (float) bar.getY() - 2.0f, 1.0f, (float) bar.getHeight() + 4.0f));
+    g.setFont (font (9.0f));
+    const auto labels = juce::Rectangle<int> (bar.getX() - 2, bar.getBottom() + 2, bar.getWidth() + 4, 10);
+    textcache::drawText (g, "-1", labels, juce::Justification::centredLeft, false);
+    textcache::drawText (g, "0", labels, juce::Justification::centred, false);
+    textcache::drawText (g, "+1", labels, juce::Justification::centredRight, false);
+
+    // the goniometer's button (lit while the goniometer shows)
+    const auto button = phaseButtonArea().toFloat();
+    theme::fillRoundRect (g, button, radius::sm, phaseButtonHovered ? colour::bg5 : colour::bg0);
+    if (phaseGoniometer)
+    {
+        g.setColour (colour::accent.withAlpha (0.6f));
+        g.drawRoundedRectangle (button.reduced (0.5f), radius::sm, 1.0f);
+    }
+    // (a small goniometer glyph instead of a word: no text to fit in 14 languages)
+    g.setColour (phaseGoniometer || phaseButtonHovered ? colour::textPrimary : colour::textSecondary);
+    const auto glyph = juce::Rectangle<float> (9.0f, 9.0f).withCentre (button.getCentre());
+    g.drawRect (glyph, 1.0f);
+    g.drawLine (glyph.getCentreX(), glyph.getY() + 1.5f, glyph.getCentreX(), glyph.getBottom() - 1.5f, 1.0f);
+    g.drawLine (glyph.getX() + 1.5f, glyph.getY() + 1.5f, glyph.getRight() - 1.5f, glyph.getBottom() - 1.5f, 1.0f);
+}
+
+void MixerStrips::paintPhaseValues (juce::Graphics& g) const
+{
+    using namespace theme;
+    const auto area = phaseArea();
+    const auto known = phaseHeard || phaseCorrelation != 0.0f;
+    // the number: red while the Master is out of phase (it would cancel in mono)
+    g.setFont (font (type::small, true));
+    g.setColour (! known ? colour::textDisabled : phaseCorrelation < -0.05f ? colour::meterClip : colour::textPrimary);
+    textcache::drawFittedText (g, phaseShownText.isNotEmpty() ? phaseShownText : phaseText (phaseCorrelation, known),
+                               juce::Rectangle<int> (area.getX() + 4, loudnessRowsTop, area.getWidth() - 8, loudnessRowHeight), juce::Justification::centred, 1, 1.0f);
+
+    // the bar: from the middle to the value, green to the right (in phase), red to the left
+    const auto bar = phaseBarArea();
+    if (const auto w = juce::roundToInt (std::abs (phaseCorrelation) * (float) bar.getWidth() * 0.5f); w > 0)
+    {
+        g.setColour (phaseCorrelation >= 0.0f ? colour::meterLow : colour::meterClip);
+        g.fillRect (phaseCorrelation >= 0.0f ? juce::Rectangle<int> (bar.getCentreX(), bar.getY() + 1, w, bar.getHeight() - 2)
+                                             : juce::Rectangle<int> (bar.getCentreX() - w, bar.getY() + 1, w, bar.getHeight() - 2));
+    }
+
+    // the goniometer: this frame's points, small and soft
+    const auto sq = phaseScopeArea().toFloat().reduced (2.0f);
+    if (sq.isEmpty() || phasePoints.empty())
+        return;
+    const juce::Graphics::ScopedSaveState keep (g);
+    g.reduceClipRegion (sq.toNearestInt());
+    g.setColour (colour::meterLow.withAlpha (0.65f));
+    const auto cx = sq.getCentreX(), cy = sq.getCentreY(), half = sq.getWidth() * 0.5f;
+    juce::RectangleList<float> dots;
+    dots.ensureStorageAllocated ((int) phasePoints.size());
+    for (const auto& p : phasePoints)
+        dots.addWithoutMerging ({ cx + p.x * half - 0.75f, cy - p.y * half - 0.75f, 1.5f, 1.5f });
+    g.fillRectList (dots);
+}
+
+void MixerStrips::takePhaseFrames (const float* left, const float* right, int n, double elapsedMs)
+{
+    auto peak = 0.0f;
+    for (int i = 0; i < n; ++i)
+        peak = std::max (peak, std::max (std::abs (left[i]), std::abs (right[i])));
+    const auto heard = n > 0 && peak > 1.0e-4f && std::isfinite (peak);
+    // the correlation, settled over ~300 ms (as the strips' bars); back to 0 in silence
+    const auto now = heard ? scope::correlation (left, right, n) : 0.0f;
+    phaseCorrelation = now + (phaseCorrelation - now) * (float) std::exp (-elapsedMs / 300.0);
+    if (std::abs (phaseCorrelation) < 1.0e-3f)
+        phaseCorrelation = 0.0f;
+    // the goniometer's scale follows the level (at once up, over ~1.5 s down), so a quiet mix fills the square too
+    phaseEnvelope = heard ? std::max (peak, phaseEnvelope * (float) std::exp (-elapsedMs / 1500.0)) : 0.0f;
+    phaseHeard = heard;
+    phasePoints.clear();
+    if (! heard || ! phaseGoniometer)
+        return;
+    const auto scale = 1.0f / (1.41421356f * std::max (phaseEnvelope, 0.02f)); // (mid / side reach sqrt 2 x the peak)
+    const auto step = std::max (1, n / 192); // (at most ~192 points a frame)
+    for (int i = 0; i < n; i += step)
+    {
+        const auto p = scope::goniometer (left[i], right[i]);
+        phasePoints.push_back ({ juce::jlimit (-1.0f, 1.0f, p.x * scale), juce::jlimit (-1.0f, 1.0f, p.y * scale) });
+    }
+}
+
+void MixerStrips::advancePhase (double elapsedMs, juce::Rectangle<int>& dirty, bool showing)
+{
+    if (! showing) // (no read: the tap lapses a second later and the audio thread copies nothing)
+        return;
+    auto& tap = engine.getMeters().scope;
+    tap.want (juce::Time::getMillisecondCounter());
+    phaseLeft.resize ((std::size_t) MasterScope::readMax);
+    phaseRight.resize ((std::size_t) MasterScope::readMax);
+    const auto hadPoints = ! phasePoints.empty();
+    const auto n = tap.read (phaseLeft.data(), phaseRight.data(), MasterScope::readMax);
+    takePhaseFrames (phaseLeft.data(), phaseRight.data(), n, elapsedMs);
+    const auto text = phaseText (phaseCorrelation, phaseHeard || phaseCorrelation != 0.0f);
+    const auto px = juce::roundToInt (phaseCorrelation * (float) phaseBarArea().getWidth() * 0.5f);
+    if (text != phaseShownText || px != phaseShownPx || hadPoints || ! phasePoints.empty())
+    {
+        phaseShownText = text;
+        phaseShownPx = px;
+        const auto area = phaseArea();
+        dirty = dirty.isEmpty() ? area : dirty.getUnion (area);
+    }
+}
+
+void MixerStrips::feedPhaseForSnapshot (const float* left, const float* right, int n)
+{
+    phaseCorrelation = 0.0f;
+    phaseEnvelope = 0.0f;
+    for (int k = 0; k < 8; ++k) // (as eight frames of the same sound: the smoothing settles)
+        takePhaseFrames (left, right, n, 1000.0 / 30.0 * 8.0);
+    phaseShownText = phaseText (phaseCorrelation, phaseHeard || phaseCorrelation != 0.0f);
+    phaseShownPx = juce::roundToInt (phaseCorrelation * (float) phaseBarArea().getWidth() * 0.5f);
+    repaint();
+}
+
+void MixerStrips::showPhaseMenu()
+{
+    juce::PopupMenu menu;
+    menu.addItem (tr ("Goniometer"), true, phaseGoniometer, [this] {
+        setPhaseGoniometer (! phaseGoniometer);
+        if (mixeroptions::changed)
+            mixeroptions::changed();
+    });
+    menu.addSeparator();
+    menu.addItem (tr ("Phase meter beside the Master (LYNX)"), true, true, [] {
+        if (mixeroptions::setShowPhase)
+            mixeroptions::setShowPhase (false);
         if (mixeroptions::changed)
             mixeroptions::changed();
     });
@@ -5930,13 +6274,21 @@ void MixerStrips::paintMeterLevels (juce::Graphics& g) const
                     g.excludeClipRegion (r);
             paintVcaMeter (g, i);
         }
-    if (showLoudness && loudnessArea().intersects (clip))
+    if (loudnessOn() && loudnessArea().intersects (clip))
     {
         const juce::Graphics::ScopedSaveState state (g);
         if (dockOf (0) == MixerDock::middle)
             for (const auto& r : pinned)
                 g.excludeClipRegion (r);
         paintLoudnessValues (g);
+    }
+    if (showPhase && phaseArea().intersects (clip)) // (round 190y1)
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        if (dockOf (0) == MixerDock::middle)
+            for (const auto& r : pinned)
+                g.excludeClipRegion (r);
+        paintPhaseValues (g);
     }
 }
 
@@ -6086,12 +6438,15 @@ bool MixerStrips::liveFrame (double nowMs)
         moving = moving || std::any_of (waveQuiet.begin(), waveQuiet.end(), [] (int q) { return q < waveRows; });
     }
     // the loudness panel (round 190am; nothing while it is off): repainted when a shown number or the bar changes
-    if (showLoudness && showing)
+    if (loudnessOn() && showing)
         if (const auto now = meters.loudness.read(); ! (now == loudnessShown))
         {
             const auto same = [] (float a, float b) { return formatLoudness (a) == formatLoudness (b); };
             const auto changed = ! same (now.shortTerm, loudnessShown.shortTerm) || ! same (now.integrated, loudnessShown.integrated)
-                                 || ! same (now.truePeak, loudnessShown.truePeak);
+                                 || ! same (now.truePeak, loudnessShown.truePeak)
+                                 // (round 190xv: the momentary and LRA rows, when they are shown)
+                                 || (loudnessRows (rows().faderTop).size() == 5
+                                     && (! same (now.momentary, loudnessShown.momentary) || ! same (now.range, loudnessShown.range)));
             loudnessShown = now;
             if (changed)
             {
@@ -6099,6 +6454,11 @@ bool MixerStrips::liveFrame (double nowMs)
                 dirty = dirty.isEmpty() ? area : dirty.getUnion (area);
             }
         }
+    if (showPhase) // round 190y1: the phase panel (nothing read while it is off or not on screen)
+    {
+        advancePhase (elapsed, dirty, showing);
+        moving = moving || phaseHeard || phaseCorrelation != 0.0f;
+    }
     if (! dirty.isEmpty())
     {
         meterRepaintOnly = meterCacheOn; // (the cached picture under the meters stays valid: they are drawn over it)
@@ -6755,6 +7115,8 @@ namespace mixeroptions
 std::function<void()> changed;
 std::function<void (bool)> setShowUsedOnly;
 std::function<void (bool)> setShowLoudness;
+std::function<void (bool)> setShowLoudnessSimple; // round 190y1
+std::function<void (bool)> setShowPhase; // round 190y1
 std::function<void (bool)> setShowStripInserts;
 std::function<void (bool)> setShowPeakValues, setShowCorrelation; // (rollup 0.1.32 step 2)
 std::function<void (std::vector<int>, std::function<void (const std::vector<juce::File>&, const exportopts::Options&)>)> renderTracks;
@@ -6866,12 +7228,29 @@ void addItems (juce::PopupMenu& menu, AudioEngine& engine, bool newProjects)
         notifyChanged();
     });
     // LYNX's own (round 190am; off = FL's mixer): the Master's loudness in LUFS and its true peak, beside the Master
-    menu.addItem (tr ("Loudness meter beside the Master (LYNX)"), true, MixerStrips::showLoudness, [] {
-        const auto on = ! MixerStrips::showLoudness;
-        if (setShowLoudness)
+    // (round 190y1: in the Simple layout the item is that layout's own switch, on by default)
+    menu.addItem (tr ("Loudness meter beside the Master (LYNX)"), true, MixerStrips::loudnessOn(), [] {
+        const auto on = ! MixerStrips::loudnessOn();
+        if (layoutstyle::current() == layoutstyle::Style::simple)
+        {
+            if (setShowLoudnessSimple)
+                setShowLoudnessSimple (on);
+            else
+                MixerStrips::showLoudnessSimple = on;
+        }
+        else if (setShowLoudness)
             setShowLoudness (on);
         else
             MixerStrips::showLoudness = on;
+        notifyChanged();
+    });
+    // LYNX's own (round 190y1, pro audit C35; off = FL's mixer): the Master's stereo correlation and a goniometer
+    menu.addItem (tr ("Phase meter beside the Master (LYNX)"), true, MixerStrips::showPhase, [] {
+        const auto on = ! MixerStrips::showPhase;
+        if (setShowPhase)
+            setShowPhase (on);
+        else
+            MixerStrips::showPhase = on;
         notifyChanged();
     });
     menu.addSubMenu (tr ("Mix snapshots (LYNX)"), snapshotsMenu (engine));
@@ -9536,7 +9915,7 @@ void EffectsPanel::showSlotMenu (int slot)
     // wrapper menu, round 190oa); a hosted plugin has none of LYNX's
     if (! isPlugin)
         menu.addItem (tr ("Help"), [url = pluginhelp::pageFor (effectInfo (fx.kind).name, false)] {
-            juce::URL (juce::String::fromUTF8 (url.c_str())).launchInDefaultBrowser();
+            lynx::openWebLink (lynx::utf8text::toJuce (url));
         });
     else
         menu.addItem (tr ("Help"), false, false, [] {});

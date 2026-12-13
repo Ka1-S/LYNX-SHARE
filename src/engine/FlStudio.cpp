@@ -1,4 +1,5 @@
 #include "engine/FlStudio.h"
+#include "engine/SafeText.h"
 
 #include "core/CacheCheck.h"
 #include "core/FlInstall.h"
@@ -79,7 +80,7 @@ bool hasData (const juce::File& install)
    #if JUCE_WINDOWS
     return false;
    #else
-    return juce::File (juce::String::fromUTF8 (existingPathIgnoringCase (install.getChildFile ("Data").getFullPathName().toStdString()).c_str())).isDirectory();
+    return juce::File (lynx::utf8text::toJuce (existingPathIgnoringCase (install.getChildFile ("Data").getFullPathName().toStdString()))).isDirectory();
    #endif
 }
 
@@ -108,7 +109,7 @@ juce::StringArray detectFlFolders()
         if (hasData (dir))
             out.addIfNotAlreadyThere (dir.getFullPathName());
     for (const auto& dir : flinstall::onMountedDrives())
-        out.addIfNotAlreadyThere (juce::String::fromUTF8 (dir.c_str()));
+        out.addIfNotAlreadyThere (lynx::utf8text::toJuce (dir));
     return out;
 }
 

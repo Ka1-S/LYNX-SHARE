@@ -1,4 +1,6 @@
 #include "engine/SessionPack.h"
+#include "engine/SafeText.h"
+#include "engine/SafeJson.h" // round 190wx: depth-checked JSON (G-1)
 
 #include <mutex>
 
@@ -25,7 +27,7 @@ namespace lynx::sessionpack
 {
 namespace
 {
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 std::string utf8 (const juce::String& s) { return s.toStdString(); }
 
 juce::String colourHex (std::uint32_t c) { return juce::String::toHexString ((juce::int64) (c & 0xFFFFFF)).paddedLeft ('0', 6); }
@@ -289,7 +291,7 @@ juce::String manifestToJson (const Manifest& m)
 std::optional<Manifest> manifestFromJson (const juce::String& json, juce::String& error)
 {
     juce::var root;
-    if (juce::JSON::parse (json, root).failed() || root["format"].toString() != "lynxpack")
+    if (lynx::safejson::parse (json, root).failed() || root["format"].toString() != "lynxpack")
     {
         error = "not a LYNX SHARE package";
         return std::nullopt;

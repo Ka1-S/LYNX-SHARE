@@ -484,6 +484,32 @@ messages per join):
 >   the session (they were let in by the host anyway); there is no forward secrecy (a code that leaks later decrypts
 >   a recording of the traffic — the code dies with the session); no per-install identity keys yet. A PAKE + Noise
 >   handshake (below) fixes these and fits behind the same `Sealer` / `Opener` when direct links come.
+>
+> **Round 190xf (0.1.35): forward secrecy, admission, relay restarts.**
+>
+> - **Key exchange per connection**: a guest's `hello` / `resume` carries `"kx"` (a fresh X25519 public key, hex) and
+>   `"fs":1`. When the host lets it in (or takes it back) the host answers, still under the session key, with
+>   `{"t":"kx","pub","hostKey","sig"}`: its own fresh X25519 key and an Ed25519 signature (the host identity key that
+>   seek / host already prove) over "LYNX SHARE live exchange v1|room|" + both public keys. The guest checks the
+>   signature and that `hostKey` is the host it knocked on. Both sides then take **channel keys**: BLAKE2b-512 keyed
+>   with the session key over (domain, room, X25519 shared secret, guest key, host key), split into host→guest and
+>   guest→host keys. Everything after that between the two goes in **version-2 frames** (`[0x4C][2]…`, additional
+>   data "LYNX SHARE live channel v2", XChaCha20-Poly1305 as before). The ephemeral secrets and channel keys are wiped
+>   when the connection ends (leave, removal, a drop, the end); every reconnect makes new ones. So a recording of the
+>   traffic plus a code that leaks later no longer opens the session's content, and one participant can no longer read
+>   another one's channel. All primitives are Monocypher's (X25519, BLAKE2b, Ed25519, XChaCha20-Poly1305).
+> - **Before 0.1.35**: `protocolVersion` stays 4. A guest without `kx` is still let in and stays on the session key
+>   (the host's hint bar says to update it); a 0.1.35 guest at an older host sees no `kx` answer and stays on the
+>   session key too.
+> - **Admission (audit W6-I-1)**: before anything is parsed, a frame from a peer the host has not let in (on a guest:
+>   anyone but its host, and session-key frames from a peer that has a channel) may only be one small `J` control
+>   message: ≤ 4096 bytes, JSON nesting ≤ 8, canonical UTF-8, and a type from a short list (host side: hello, seek,
+>   resume, bye; guest side: kx, host, back, deny). Fragments and media from such a peer are dropped before
+>   reassembly. Relay text frames are checked the same way (≤ 4096 bytes, nesting ≤ 4, peer numbers 1..255).
+> - **Relay restarts**: the relay saves its rooms on a clean shutdown and closes sockets with **4004 "relay
+>   restarting"** (SHARE_API.md §3.5). Clients show "Reconnecting…", retry with a short backoff (×1.5 up to 5 s, with
+>   jitter) and resume from the journal / replay log; a host whose room is gone (a relay crash) registers it again
+>   under the same id and token. Only the host's own `end` tells guests "The host ended the live session".
 
 - **Invite code** `LYNX-7F3K-Q9WM`: `7F3K` = the room id (server-side lookup), `Q9WM` = a 20-bit secret made by the
   host's LYNX and never sent to the server. The **whole code** is the password of a PAKE (CPace over X25519 with

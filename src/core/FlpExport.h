@@ -118,8 +118,16 @@ std::vector<std::uint8_t> exportFlp (const Song& song, const Options& options, R
 std::vector<std::uint8_t> fruityLimiterDefaultState();
 // A fresh FL 2026 Fruity Parametric EQ 2 (version 8, 354 bytes), as FL saves a new instance (round 189k capture)
 std::vector<std::uint8_t> parametricEq2DefaultState();
-// The FL plugin and state a Master look's slot (EffectSlot::look) is written as; nullopt for any other slot
+// The FL plugin and state a Master look's slot (EffectSlot::look) is written as, and a Fruity Balance LYNX made (round
+// 190y1, #315); nullopt for any other slot
 std::optional<std::pair<std::string, std::vector<std::uint8_t>>> nativeLookState (const EffectSlot& slot);
+// Round 190y5: the FL plugin and state an FL-native slot LYNX made (or one imported from an .flp and edited since) is
+// written as: FL's own plugin with the slot's settings (core/FlStateWrite.h), so it reaches FL with its automation
+// instead of being rendered into its insert. nullopt: the kind has no known FL layout, or the slot holds LYNX-only
+// settings FL's plugin can't (the export then renders the insert, as before). An unchanged import keeps FL's own bytes
+// (originMatches) and is not asked here. `kinds` lists every kind that has a writer (HANDOFF table, tests).
+std::optional<std::pair<std::string, std::vector<std::uint8_t>>> freshNativeState (const EffectSlot& slot);
+std::vector<EffectKind> freshNativeKinds();
 // LYNX's 3x Osc with no state, as FL's own version-14 state
 std::vector<std::uint8_t> defaultThreeOscState();
 

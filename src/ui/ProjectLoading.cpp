@@ -2,6 +2,9 @@
 #include "engine/SafeWrite.h"
 
 #include <atomic>
+#include <condition_variable>
+#include <memory>
+#include <mutex>
 #include <thread>
 
 #include "core/FlPluginDb.h"
@@ -19,6 +22,24 @@ namespace lynx
 namespace
 {
 std::atomic<bool> running { false };
+
+// round 190wx: the reading step (parse, import, decode the samples) on its own state, so a cancelled open lets it finish
+// on its own while the project you had is used again at once; the next open's reading waits for it (one at a time)
+struct PrepareState
+{
+    AudioEngine::PreparedFlp prepared;
+    std::atomic<bool> done { false };
+};
+std::mutex prepareMutex;
+std::condition_variable prepareIdle;
+int preparesRunning = 0;
+
+void waitForPrepares()
+{
+    std::unique_lock<std::mutex> lock (prepareMutex);
+    prepareIdle.wait (lock, [] { return preparesRunning == 0; });
+}
+
 class LoadPanel;
 LoadPanel* current = nullptr; // message thread
 
@@ -44,6 +65,20 @@ public:
             skipButton.setVisible (false);
         };
         addChildComponent (skipButton);
+        // round 190wx (0.1.35 robustness): a big file can take a while to read; after a moment the panel offers Cancel.
+        // The project you had stays as it was (nothing of the new one has reached the engine yet) and is usable at once:
+        // the plugin search stops, and a reading still running (it has no point to stop at) finishes alone in the
+        // background, its result dropped; the next open's reading waits for it
+        cancelButton.setButtonText (tr ("Cancel"));
+        cancelButton.setComponentID ("projectLoading.cancel");
+        cancelButton.onClick = [this] {
+            cancelled = true;
+            abort = true;
+            cancelButton.setEnabled (false);
+            statusText = tr ("Cancelling... Your current project stays open.");
+            repaint();
+        };
+        addChildComponent (cancelButton);
         startScan();
         startTimerHz (30);
     }
@@ -94,6 +129,7 @@ public:
     {
         const auto box = panelBounds().reduced (20, 16);
         skipButton.setBounds (box.getRight() - 170, box.getBottom() - 26, 170, 26);
+        cancelButton.setBounds (box.getRight() - 110, box.getBottom() - 26, 110, 26);
     }
     void mouseDown (const juce::MouseEvent&) override {}
     bool keyPressed (const juce::KeyPress&) override { return true; } // nothing reaches the project being replaced
@@ -111,7 +147,7 @@ private:
 
     juce::Rectangle<int> panelBounds() const
     {
-        return juce::Rectangle<int> (0, 0, juce::jmin (480, getWidth() - 32), slowWait ? 158 : 104).withCentre (getLocalBounds().getCentre());
+        return juce::Rectangle<int> (0, 0, juce::jmin (480, getWidth() - 32), slowWait ? 158 : cancelButton.isVisible() ? 140 : 104).withCentre (getLocalBounds().getCentre());
     }
 
     // 1. the project's plugins LYNX doesn't know yet, and has not searched for already: a scan of just their files
@@ -138,7 +174,7 @@ private:
                     else
                         uses = flpForeignPlugins (flp::parseProject ({ bytes, data.getSize() }));
                 }
-                catch (const flp::Error&)
+                catch (const std::exception&) // (round 190wx: also std::bad_alloc; flp::Error is one)
                 {
                 }
             auto& host = engine.getPluginHost();
@@ -197,9 +233,28 @@ private:
         resumeBackground = false;
         step = Step::preparing;
         stageDone = false;
-        worker = std::thread ([this] {
-            AudioEngine::prepareFlpImport (file, {}, engine.getSampleLibrary(), prepared);
-            stageDone = true;
+        // (round 190wx: the thread uses only its own state, never the panel: a cancelled open leaves it to finish alone)
+        worker = std::thread ([state = prep, f = file, &library = engine.getSampleLibrary()] {
+            {
+                std::unique_lock<std::mutex> lock (prepareMutex);
+                prepareIdle.wait (lock, [] { return preparesRunning == 0; }); // (a cancelled open still reading)
+                ++preparesRunning;
+            }
+            try
+            {
+                AudioEngine::prepareFlpImport (f, {}, library, state->prepared);
+            }
+            catch (const std::exception& e)
+            {
+                state->prepared.ok = false;
+                state->prepared.error = e.what();
+            }
+            state->done = true;
+            {
+                const std::lock_guard<std::mutex> lock (prepareMutex);
+                --preparesRunning;
+            }
+            prepareIdle.notify_all();
         });
     }
 
@@ -222,17 +277,39 @@ private:
     {
         if (auto* parent = getParentComponent(); parent != nullptr && getBounds() != parent->getLocalBounds())
             setBounds (parent->getLocalBounds()); // (the main window may still be settling its size at start-up)
+        // (round 190wx) Cancel: offered while the project is read and its plugins looked for, after a moment
+        const auto early = step == Step::scanning || step == Step::preparing;
+        if (early && ! cancelButton.isVisible() && std::chrono::steady_clock::now() - opened > cancelAfter)
+        {
+            cancelButton.setVisible (true);
+            resized();
+            repaint();
+        }
+        if (cancelled && step == Step::preparing && worker.joinable())
+            worker.detach(); // (it finishes on its own state; the next open waits for it)
+        if (cancelled && early && (step == Step::preparing || stageDone))
+        {
+            if (worker.joinable())
+                worker.join();
+            if (resumeBackground)
+                engine.getPluginHost().startBackgroundScan();
+            resumeBackground = false;
+            finishCancelled();
+            return;
+        }
         if (step == Step::scanning && stageDone)
             startPrepare();
-        else if (step == Step::preparing && stageDone)
+        else if (step == Step::preparing && prep->done)
         {
             worker.join();
-            if (! prepared.ok)
+            if (! prep->prepared.ok)
             {
-                finish (false, prepared.error);
+                finish (false, prep->prepared.error);
                 return;
             }
             step = Step::modules;
+            cancelButton.setVisible (false);
+            resized();
             modulesWaitStarted = std::chrono::steady_clock::now();
             loadtrace::stage (0.55, 0.90, TR_NOOP ("Loading plugins..."), TR_NOOP ("Loading {0}... {1}/{2}"));
             refresh();
@@ -262,7 +339,7 @@ private:
             step = Step::plugins;
             // each hosted plugin named as it is created (also the ones the VST3 automation remap creates first)
             engine.getPluginHost().onInstantiate = [this] (const juce::String& name) {
-                const auto total = juce::jmax ((int) (prepared.adopted ? prepared.pluginQueue.size() : prepared.uses.size()), created + 1);
+                const auto total = juce::jmax ((int) (this->prep->prepared.adopted ? prep->prepared.pluginQueue.size() : prep->prepared.uses.size()), created + 1);
                 loadtrace::step (created, total, name.toStdString(), created + 1);
                 ++created;
                 refresh();
@@ -273,7 +350,7 @@ private:
         else if (step == Step::plugins)
         {
             // 3. one hosted plugin per turn, so the panel repaints between them
-            if (! engine.preloadNextPlugin (prepared))
+            if (! engine.preloadNextPlugin (prep->prepared))
             {
                 step = Step::finishing;
                 loadtrace::stage (0.90, 0.99, TR_NOOP ("Building the mixer..."));
@@ -284,7 +361,7 @@ private:
         else if (step == Step::finishing)
         {
             // 4. the rack (everything decoded and created already)
-            const auto ok = engine.finishFlpImport (std::move (prepared), false);
+            const auto ok = engine.finishFlpImport (std::move (prep->prepared), false);
             finish (ok, ok ? juce::String() : juce::String ("could not import the project"));
             return;
         }
@@ -307,12 +384,24 @@ private:
         const auto target = loadtrace::progress();
         shown = juce::jmax (shown, target);
         const auto st = loadtrace::status();
-        statusText = juce::String::fromUTF8 (loadtrace::describe (st, [] (const std::string& s) { return tr (juce::String::fromUTF8 (s.c_str())).toStdString(); }).c_str());
+        statusText = cancelled ? tr ("Cancelling... Your current project stays open.")
+                               : juce::String::fromUTF8 (loadtrace::describe (st, [] (const std::string& s) { return tr (juce::String::fromUTF8 (s.c_str())).toStdString(); }).c_str());
         repaint();
         // the next plugin blocks this thread: paint now, not when the message queue happens to be empty
         if (step == Step::plugins || step == Step::finishing)
             if (auto* peer = getPeer())
                 peer->performAnyPendingRepaintsNow();
+    }
+
+    // (round 190wx) the open was cancelled: no project replaced, no message (the user asked for it)
+    void finishCancelled()
+    {
+        engine.getPluginHost().onInstantiate = nullptr;
+        step = Step::finished;
+        stopTimer();
+        loadtrace::end();
+        running = false;
+        delete this;
     }
 
     void finish (bool ok, const juce::String& error)
@@ -335,14 +424,17 @@ private:
     AudioEngine& engine;
     juce::File file;
     std::function<void (bool, const juce::String&)> done;
-    AudioEngine::PreparedFlp prepared;
+    std::shared_ptr<PrepareState> prep = std::make_shared<PrepareState>();
     std::thread worker;
     std::atomic<bool> stageDone { false }, abort { false };
     bool resumeBackground = false;
     Step step = Step::scanning;
     double shown = 0.0;
     std::vector<FlpPluginUse> allUses;
-    juce::TextButton skipButton;
+    juce::TextButton skipButton, cancelButton;
+    bool cancelled = false;
+    const std::chrono::steady_clock::time_point opened = std::chrono::steady_clock::now();
+    static constexpr std::chrono::milliseconds cancelAfter { 1500 };
     bool slowWait = false;
     std::chrono::steady_clock::time_point modulesWaitStarted = std::chrono::steady_clock::now();
     int created = 0; // hosted plugins created so far
@@ -366,7 +458,8 @@ bool projectLoadRunning()
 
 void cancelProjectLoad()
 {
-    delete current; // (joins its thread; the project being opened is dropped)
+    delete current;    // (joins its thread; the project being opened is dropped)
+    waitForPrepares(); // (round 190wx: and a cancelled open's reading, which uses the engine's sample library)
 }
 
 void writeLoadLog()

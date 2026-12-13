@@ -127,8 +127,7 @@ and "Open it with LYNX SHARE". Later (P3) it can also offer a `lynx://open?share
 
 A dumb, end-to-end-blind forwarder for sessions whose peers cannot reach each other directly (ONLINE_SESSIONS.md
 §6.1 `RelayLink`, §9 P4). LYNX encrypts every frame before it reaches the relay (§6.4); the relay only routes by a
-one-byte peer number. Rooms live in memory: a relay restart drops them (clients reconnect and the host opens a new
-room). Today it only forwards/echoes; the session protocol on top is the app's (§6.2).
+one-byte peer number. Rooms live in memory; a relay restart keeps them (round 190xf, §3.5). Today it only forwards/echoes; the session protocol on top is the app's (§6.2).
 
 ### 3.1 Rooms
 
@@ -155,7 +154,8 @@ room). Today it only forwards/echoes; the session protocol on top is the app's (
   `LYNX_RELAY_ROOM_MAX_HOURS` 72 h for a room's whole life, `LYNX_RELAY_ROOM_IDLE_HOURS` 12 h connected without a
   frame, 4 KiB per control (text) message. A room or connection that hits one is closed with WebSocket code **4001**
   (the app then tells the user and does not reconnect). `/health` → `relay.limits` lists them and `limitsHit` counts
-  how often one was hit; no addresses are logged. Rooms live in memory only: nothing is written to disk.
+  how often one was hit; no addresses are logged. Rooms live in memory; only a restart writes them down for a moment
+  (§3.5).
 - **Per-peer outboxes (round 190oh)**: every peer has its own queue, written by a task of its own, so a peer that
   reads slowly never holds up what its sender sends to the others (before, one 128 KiB/s reader delayed another peer's
   edits by 4.5 s median, 12 s at worst; now 0.5 ms median locally). A peer with more than `LYNX_RELAY_PEER_QUEUE`
@@ -201,6 +201,23 @@ alive.
 - `400` for a body that is not a JSON object or a field of the wrong shape, `401` wrong host token, `404` unknown room.
 - LYNX SHARE also calls it (with `ban`, no `token`) for a knocker the host turned away, so that one can't knock again
   with the same code.
+
+### 3.5 Restarts (round 190xf)
+
+- On shutdown (a deploy, `systemctl restart`) the relay writes every room to `LYNX_RELAY_STATE` (default
+  `$LYNX_DATA_DIR/relay-restart.json`, mode 600) and closes every peer with WebSocket code **4004** ("relay restarting").
+  The file holds what the relay already keeps in memory: room ids, SHA-256 hashes of the room and host tokens, times,
+  byte counts and the salted client keys of the limits and bans — no address, no frame. The new process reads it at
+  start and deletes it; rooms that expired or went over a limit meanwhile are left out. `/health` → `restored`.
+- LYNX SHARE treats 4004 (and an older relay's 4000 "relay restarting") as a dropped connection: it reconnects with
+  back-off (about 1 s, then up to 5 s apart while the relay restarts), shows *Reconnecting...* and the session goes on
+  from where it was (guests find the host again and resume from the commits they missed). Only the host's own "end"
+  message says the host ended the session.
+- A relay that crashed kept nothing: the host gets `404` when it reconnects and registers its room again with
+  `POST /v1/rooms` and the body `{"token": "<room token>", "room": "<id>", "hostToken": "<its host token>"}` → `201`
+  (the same id, so the guests' invite code still works; `200` when the room is still there, which also sets the token).
+  A wrong `hostToken` for a room that exists → `409`; a malformed id or a missing token → `400`. Guests that get `404`
+  keep trying for 3 minutes before they give up.
 
 ### 3.3 Mapping to ONLINE_SESSIONS.md
 

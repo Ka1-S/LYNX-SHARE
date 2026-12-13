@@ -434,6 +434,7 @@ target_sources(lynx_core PRIVATE
     src/core/KeyDetect.cpp
     src/core/OnsetDetect.cpp
     src/core/ChordDetect.cpp
+    src/core/ClipTools.cpp
     src/core/AutoWarp.cpp
     src/core/ScoreLog.cpp
     src/core/ChannelLoops.cpp
@@ -533,6 +534,9 @@ file(GLOB WAVPACK_SOURCES third_party/wavpack/src/*.c)
 add_library(wavpack_decoder STATIC ${WAVPACK_SOURCES})
 target_include_directories(wavpack_decoder PUBLIC third_party/wavpack/include PRIVATE third_party/wavpack/src)
 target_compile_definitions(wavpack_decoder PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:HAVE___BUILTIN_CLZ=1>)
+# (round 190yb, fuzzing: WavPack's decorrelation of a damaged stream overflows int, as upstream expects it to wrap;
+# -fwrapv makes that wrap defined behaviour. Valid files never overflow there and decode the same.)
+target_compile_options(wavpack_decoder PRIVATE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>)
 target_link_libraries(lynx_core PUBLIC wavpack_decoder)
 
 # libogg + libvorbis decoder (BSD; third_party/vorbis, mdct.c modified as FL builds it, REA_rodada77) for FL's
@@ -623,6 +627,22 @@ endif()
 # ---------------------------------------------------------------------------
 # App (JUCE)
 
+# libFuzzer harnesses of the file readers (round 190yb, tests/fuzz, scripts/fuzz-readers.sh): Clang only, configured with
+# -DLYNX_SANITIZE=address,undefined,fuzzer-no-link -DLYNX_BUILD_FUZZERS=ON. Off by default (nothing of it is built in the
+# normal builds); the readers that go through JUCE (MIDI files, .lynx projects, JUCE's audio formats) are with the app below.
+option(LYNX_BUILD_FUZZERS "Build the libFuzzer harnesses of the file readers (Clang; scripts/fuzz-readers.sh)" OFF)
+if(LYNX_BUILD_FUZZERS)
+    foreach(reader flp flpstate als containers flm dawproject otherprojects sf2 sfz audio)
+        add_executable(fuzz_${reader} tests/fuzz/fuzz_${reader}.cpp)
+        target_include_directories(fuzz_${reader} PRIVATE src)
+        target_link_libraries(fuzz_${reader} PRIVATE lynx_core)
+        target_link_options(fuzz_${reader} PRIVATE -fsanitize=fuzzer)
+    endforeach()
+    add_executable(fuzz_seeds tests/fuzz/fuzz_seeds.cpp) # (seed corpora, not a fuzzer)
+    target_include_directories(fuzz_seeds PRIVATE src)
+    target_link_libraries(fuzz_seeds PRIVATE lynx_core)
+endif()
+
 option(LYNX_BUILD_APP "Build the app with JUCE" ON)
 
 if(LYNX_BUILD_APP)
@@ -691,6 +711,7 @@ if(LYNX_BUILD_APP)
         src/engine/LiveSessions.cpp
         src/engine/MediaPack.cpp
         src/engine/LiveTest.cpp
+        src/engine/LiveSoak.cpp
         src/engine/DeviceChangeTest.cpp
         src/engine/ShortExportTest.cpp
         src/engine/ExportParityTest.cpp
@@ -880,6 +901,7 @@ if(LYNX_BUILD_APP)
         src/ui/TempoTapper.cpp
         src/ui/TempoDetectionDialog.cpp
         src/ui/SmartJob.cpp
+        src/ui/ClipToolsDialog.cpp
         src/ui/LoopStarterWindow.cpp
         src/ui/SimpleWorkflow.cpp
         src/ui/LoopInfo.cpp
@@ -934,6 +956,7 @@ if(LYNX_BUILD_APP)
         src/ui/PluginThumbs.cpp
         src/ui/PluginPicker.cpp
         src/ui/CrashReporter.cpp
+        src/ui/SessionCounter.cpp
         src/ui/Updater.cpp
         src/ui/AudioCheck.cpp
         src/ui/StemExtract.cpp
@@ -1068,6 +1091,16 @@ if(LYNX_BUILD_APP)
             target_link_libraries(lynx_remote_project_tests PRIVATE bcrypt advapi32)
         endif()
         add_test(NAME lynx_remote_project_tests COMMAND lynx_remote_project_tests)
+        # round 190wx (W6-I-2): outside UTF-8 through JUCE's text, a sanitizer regression test (the hostile relay's frame)
+        add_executable(lynx_utf8_text_tests tests/Utf8TextJuceTests.cpp)
+        target_include_directories(lynx_utf8_text_tests PRIVATE src)
+        target_compile_definitions(lynx_utf8_text_tests PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0
+            JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+        target_link_libraries(lynx_utf8_text_tests PRIVATE juce::juce_core)
+        if(WIN32)
+            target_link_libraries(lynx_utf8_text_tests PRIVATE bcrypt advapi32)
+        endif()
+        add_test(NAME lynx_utf8_text_tests COMMAND lynx_utf8_text_tests)
         # round 190nz (issue #232 stage 2): the cross-window clipboard's documents and side file
         add_executable(lynx_crossclipboard_tests
             tests/CrossClipboardTests.cpp
@@ -1082,6 +1115,20 @@ if(LYNX_BUILD_APP)
             target_link_libraries(lynx_crossclipboard_tests PRIVATE bcrypt advapi32)
         endif()
         add_test(NAME lynx_crossclipboard_tests COMMAND lynx_crossclipboard_tests)
+    endif()
+    if(LYNX_BUILD_FUZZERS) # round 190yb: the readers that go through JUCE (see above)
+        add_executable(fuzz_midi tests/fuzz/fuzz_midi.cpp src/engine/MidiFileIo.cpp tests/TrEnglish.cpp)
+        target_link_libraries(fuzz_midi PRIVATE lynx_core juce::juce_audio_basics)
+        add_executable(fuzz_lynx tests/fuzz/fuzz_lynx.cpp src/engine/ProjectFile.cpp tests/TrEnglish.cpp)
+        target_link_libraries(fuzz_lynx PRIVATE lynx_core juce::juce_core)
+        add_executable(fuzz_juceaudio tests/fuzz/fuzz_juceaudio.cpp src/engine/Mp3Format.cpp src/engine/NcwFormat.cpp src/engine/WavPackFormat.cpp)
+        target_link_libraries(fuzz_juceaudio PRIVATE lynx_core juce::juce_audio_formats)
+        foreach(reader midi lynx juceaudio)
+            target_include_directories(fuzz_${reader} PRIVATE src)
+            target_compile_definitions(fuzz_${reader} PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_USE_MP3AUDIOFORMAT=0
+                JUCE_STANDALONE_APPLICATION=0 JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")
+            target_link_options(fuzz_${reader} PRIVATE -fsanitize=fuzzer)
+        endforeach()
     endif()
 endif()
 
