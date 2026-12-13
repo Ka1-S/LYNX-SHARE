@@ -307,8 +307,10 @@ bool decodeImpl (const std::uint8_t* data, std::size_t size, Decoded& out, Timin
         auto trim = [first, last] (std::vector<float>& v) {
             if (v.empty())
                 return;
-            v.erase (v.begin() + (std::ptrdiff_t) last, v.end());
-            v.erase (v.begin(), v.begin() + (std::ptrdiff_t) first);
+            // (round 190yb: within what this channel holds)
+            const auto end = std::min ((std::size_t) std::max<std::int64_t> (0, last), v.size()), start = std::min ((std::size_t) first, end);
+            v.erase (v.begin() + (std::ptrdiff_t) end, v.end());
+            v.erase (v.begin(), v.begin() + (std::ptrdiff_t) start);
             v.shrink_to_fit();
         };
         trim (out.left);

@@ -272,6 +272,8 @@ void mml (const Reader& r, std::size_t o, std::int32_t n, MorphLine& ml)
     const auto e = at (o, n);
     const auto cnt = r.i32 (o + 4), step = r.i32 (o + 8);
     o += 12;
+    if (cnt > 0 && (step < 12 || (std::size_t) cnt > r.n / (std::size_t) step)) // (round 190yb: points that don't fit)
+        throw std::runtime_error ("MML0 points");
     for (int k = 0; k < cnt; ++k)
     {
         ml.pts.push_back ({ cl01 (r.f32 (o)), cl01 (r.f32 (o + 4)), (double) std::max (1, r.i32 (o + 8)) });
@@ -297,6 +299,8 @@ void meg (const Reader& r, std::size_t o, std::int32_t n, Env& ev)
     const auto e = at (o, n);
     const auto cnt = r.i32 (o + 4), step = r.i32 (o + 8);
     o += 12;
+    if (cnt > 0 && (step < 8 || (std::size_t) cnt > r.n / (std::size_t) step)) // (round 190yb: points that don't fit)
+        throw std::runtime_error ("MEG0 points");
     for (int k = 0; k < cnt; ++k)
     {
         ev.pts.push_back ({ cl01 (r.f32 (o)), (double) std::max (1, r.i32 (o + 4)) });

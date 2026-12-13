@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstdlib>
 
 namespace lynx::xml
@@ -375,7 +376,8 @@ double Element::number (std::string_view p, double fallback) const
     const auto v = e.attr ("Value");
     char* end = nullptr;
     const auto d = std::strtod (v.c_str(), &end);
-    return end != v.c_str() ? d : fallback;
+    // (round 190yb: "nan" / "inf" — never in a real file — read as absent: the readers convert numbers to integers)
+    return end != v.c_str() && std::isfinite (d) ? d : fallback;
 }
 
 bool Element::boolean (std::string_view p, bool fallback) const

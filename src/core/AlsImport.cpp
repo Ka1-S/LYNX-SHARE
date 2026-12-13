@@ -1,3 +1,4 @@
+#include "core/SafeLimits.h"
 #include "core/AlsImport.h"
 #include "core/TrackClips.h"
 #include "core/ClipEnvelope.h"
@@ -359,12 +360,12 @@ std::optional<ForeignPlugin> pluginOf (const Element& device)
         {
             FlVst2State s;
             s.currentProgram = (std::int32_t) preset.number ("ProgramNumber", 0);
-            const auto params = (std::size_t) std::max (0.0, preset.number ("ParameterCount", 0));
+            const auto params = (std::size_t) std::clamp (preset.number ("ParameterCount", 0), 0.0, 1.0e9);
             // VstPreset/Type is the fxp/fxb four-character code [LIVE: kHs Gain VST2 saved by Live 12.4 = 'FBCh', Buffer
             // = the raw effGetChunk bytes]: 'FBCh' / 'FPCh' → a chunk; 'FxBk' / 'FxCk' → the parameter values
-            const auto type = (std::uint32_t) (std::int64_t) preset.number ("Type", 0);
+            const auto type = (std::uint32_t) (std::int64_t) std::clamp (preset.number ("Type", 0), -4.0e9, 4.0e9);
             const auto usesChunks = type == 0x46426368u || type == 0x46506368u;
-            if (! usesChunks && params > 0 && buffer.size() == params * 4)
+            if (! usesChunks && params > 0 && buffer.size() % 4 == 0 && buffer.size() / 4 == params) // (190yb: no wrap)
             {
                 // a plugin without chunks: its parameter values, 32-bit floats [model; TODO-LIVE: the byte order]
                 const auto big = preset.number ("ByteOrder", 0) != 0;
@@ -1949,7 +1950,7 @@ int patternFromMidiClip (Ctx& ctx, const Element& clip, int channel, double leng
             const auto t = numberAttr (n, "Time"), d = numberAttr (n, "Duration", 0.25);
             const auto grouped = groupOfNote.find ((int) numberAttr (n, "NoteId", -1));
             const auto curves = n.hasAttr ("NoteId") ? curvesOfNote.find ((int) numberAttr (n, "NoteId", -1)) : curvesOfNote.end();
-            for (std::size_t passIndex = 0; passIndex < passes.size(); ++passIndex)
+            for (std::size_t passIndex = 0; passIndex < passes.size() && p.notes.size() < saferead::maxPatternNotes; ++passIndex)
             {
                 const auto& pass = passes[passIndex];
                 // (round 190ug) Live's own notes may sit a hair before the start (−0.00000026 beat: 68 notes of "Patience"
@@ -2730,7 +2731,7 @@ void addClipEnvelopeLanes (Ctx& ctx)
             for (const auto& pass : pending.passes)
             {
                 const auto t0 = ticksOf (pass.at), t1 = ticksOf (pass.at + (pass.to - pass.from));
-                if (t1 <= t0)
+                if (t1 <= t0 || (t1 - t0) / step > (1 << 20)) // (round 190yb: a clip of more than 32768 beats: damaged)
                     continue;
                 const auto contentAt = [&] (std::int64_t tick) { return pass.from + (double) (tick - t0) / ppq; };
                 std::vector<std::int64_t> ticks;
@@ -3634,6 +3635,8 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
             ctx.insertOfTrack[intOf (tracks[i].attr ("Id"), -1)] = insertOf[i];
     for (std::size_t i = 0; i < tracks.size(); ++i)
     {
+        if (insertOf[i] == 0) // (round 190yb: a track past LYNX's mixer limit has no insert and no row: not imported)
+            continue;
         const auto& t = tracks[i];
         const auto kind = t.name();
         const auto devices = t.path ("DeviceChain/DeviceChain/Devices").children();

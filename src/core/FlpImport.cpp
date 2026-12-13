@@ -1,3 +1,4 @@
+#include "core/SafeLimits.h"
 #include "core/FlCurve.h"
 #include "core/Utf8Path.h"
 #include "core/StepSlide.h"
@@ -1086,6 +1087,11 @@ static int flPatcherParam (const PatchNode& node, const std::string& flPlugin, i
 
 Song importFlp (const flp::Project& input, const FlpImportOptions& options)
 {
+    // round 190yb: Patchers inside Patchers come back here; a damaged file could nest them until the stack ran out
+    // (real projects nest a few levels; each level is a large frame, so the limit is far below saferead::maxNesting)
+    const saferead::RecursionGuard nesting (16);
+    if (nesting.tooDeep())
+        throw flp::Error (saferead::damaged ("Patchers nested too deeply"));
     // Patcher used as an instrument: the channel becomes the main generator inside it (REA_rodada14 §1)
     std::optional<flp::Project> unpacked;
     for (std::size_t i = 0; i < input.channels.size(); ++i)
@@ -1279,7 +1285,7 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         if (c.hasLevels)
         {
             def.volume = std::clamp (c.volume / 12800.0f, 0.0f, 1.0f); // same curve (channelGain)
-            def.pan = std::clamp ((c.pan - 6400) / 6400.0f, -1.0f, 1.0f);
+            def.pan = std::clamp (((float) c.pan - 6400.0f) / 6400.0f, -1.0f, 1.0f); // (190yb: no int overflow on damaged files)
             def.sampler.pitch = std::clamp (c.pitchCents / 100.0f, -24.0f, 24.0f);
         }
 
@@ -2895,6 +2901,9 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
     // Sidechain" on bus 1 and 4 is track 81, named "7 Sidechain"; issue #112: "Master"), REA round 182e
     int patcherSidechain = -1;
     patcherFromFl = [&] (const std::vector<std::uint8_t>& state, const flp::Channel* asChannel) -> std::optional<PatcherDoc> {
+        const saferead::RecursionGuard nesting (16); // (round 190yb: a Patcher effect inside a Patcher effect ...)
+        if (nesting.tooDeep())
+            throw flp::Error (saferead::damaged ("Patchers nested too deeply"));
         const auto graph = parsePatcher (state);
         if (! graph)
             return std::nullopt;
@@ -3079,7 +3088,8 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 w.fromPort = src->node < 0 ? (src->index > 0 ? 1 : 0) : std::max (0, src->index);
                 if (src->node < 0 && src->index > 0)
                     patcherSidechain = src->index;
-                w.toPort = dst->node < 0 ? std::max (0, dst->index) : std::min (1, std::max (0, dst->index));
+                // (an output pin's bus: at most one per insert; round 190yb, a damaged bus number grew the list unbounded)
+                w.toPort = dst->node < 0 ? std::clamp (dst->index, 0, maxMixerTracks) : std::min (1, std::max (0, dst->index));
                 if (w.to == patchToHost && w.toPort > 0) // an extra output: "Insert N" names its insert
                 {
                     while ((int) doc.outputTracks.size() < w.toPort)

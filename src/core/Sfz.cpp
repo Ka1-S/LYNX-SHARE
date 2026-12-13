@@ -190,7 +190,8 @@ float toFloat (const std::string& s, float fallback)
     {
         std::size_t used = 0;
         const auto v = std::stof (s, &used);
-        return used > 0 ? v : fallback;
+        // (round 190yb: finite and within ±10^9, so the integer opcodes convert defined)
+        return used > 0 && std::isfinite (v) ? std::clamp (v, -1.0e9f, 1.0e9f) : fallback;
     }
     catch (...)
     {
@@ -396,6 +397,16 @@ bool isSfzPath (const std::string& path)
     return path.size() > 4 && lower (path.substr (path.size() - 4)) == ".sfz";
 }
 
+namespace
+{
+// Round 190yb: an SFZ names its files relative to its folder (or on this computer); a network path (\\\\host\\share,
+// //host/share) is never opened — on Windows that alone sends the user's credentials to the host
+bool networkPath (const std::string& path) noexcept
+{
+    return path.size() >= 2 && (path[0] == '/' || path[0] == '\\') && (path[1] == '/' || path[1] == '\\');
+}
+} // namespace
+
 std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::string& folder, const std::string& name, std::string* error, Report* report)
 {
     Report local;
@@ -403,6 +414,8 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
     const auto parsed = parse (text, [&folder] (const std::string& file) {
         auto p = file;
         std::replace (p.begin(), p.end(), '\\', '/');
+        if (networkPath (p))
+            return std::optional<std::string> {};
         auto found = readText (utf8 (u8path (folder) / u8path (p)));
         if (! found)
             found = readText (existingPathIgnoringCase (utf8 (u8path (folder) / u8path (p))));
@@ -506,6 +519,8 @@ std::shared_ptr<const sf::Font> loadText (const std::string& text, const std::st
             continue;
         samplePath = pr.get ("__default_path") + samplePath;
         std::replace (samplePath.begin(), samplePath.end(), '\\', '/');
+        if (networkPath (samplePath))
+            continue;
         auto full = utf8 (u8path (folder) / u8path (samplePath));
         if (std::error_code ec; ! fs::exists (u8path (full), ec))
             full = existingPathIgnoringCase (full);

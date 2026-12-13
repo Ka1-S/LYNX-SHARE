@@ -1,4 +1,5 @@
 #include "core/WavPack.h"
+#include "core/SafeLimits.h"
 
 #include <cstdio>
 #include <algorithm>
@@ -26,6 +27,8 @@ std::int32_t readBytes (void* id, void* dest, std::int32_t count)
     auto& m = *static_cast<Memory*> (id);
     auto* out = static_cast<std::uint8_t*> (dest);
     std::int32_t done = 0;
+    if (count <= 0) // (round 190yb: hardening; the library never asks for a negative count)
+        return 0;
     if (m.pushed >= 0 && count > 0)
     {
         *out++ = (std::uint8_t) m.pushed;
@@ -113,9 +116,12 @@ bool decodeWavPack (const std::uint8_t* data, std::size_t size, DecodedAudio& ou
     const auto scale = isFloat ? 1.0f : 1.0f / (float) (1u << (bits - 1)); // right-aligned integers
     std::vector<std::int32_t> buffer (4096 * (std::size_t) channels);
     std::int64_t done = 0;
-    while (done < total)
+    // round 190yb: the library fills a jump in the blocks' sample index with silence, so a few bytes can still decode to
+    // 2^31 frames; in memory a sample holds at most saferead::maxInMemoryFrames (10 minutes at 192 kHz), as elsewhere
+    const auto limit = std::min<std::int64_t> (total, (std::int64_t) saferead::maxInMemoryFrames);
+    while (done < limit)
     {
-        const auto want = (std::uint32_t) std::min<std::int64_t> (4096, total - done);
+        const auto want = (std::uint32_t) std::min<std::int64_t> (4096, limit - done);
         const auto got = WavpackUnpackSamples (wpc, buffer.data(), want);
         if (got == 0)
             break;

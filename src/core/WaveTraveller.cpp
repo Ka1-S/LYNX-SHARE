@@ -146,7 +146,9 @@ void buildTable (const std::vector<Point>& pts, float* table, int& n) noexcept
     {
         const auto& p0 = pts[k];
         const auto& p1 = pts[k + 1];
-        auto cnt = (int) roundEven ((double) ((p1.x - p0.x) * 1023.0f));
+        // (round 190yb: a damaged state's x far out or NaN: at most 65536 steps, none for NaN; a real one spans 0…1023)
+        const auto span = (double) ((p1.x - p0.x) * 1023.0f);
+        auto cnt = std::isfinite (span) ? (int) roundEven (std::clamp (span, -65536.0, 65536.0)) : 0;
         --w;
         const float y0 = p0.y, y1 = p1.y;
         switch (p0.type)

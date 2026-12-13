@@ -36,24 +36,25 @@ struct DamagedFile : std::runtime_error
 };
 
 // The deepest '[' / '{' nesting of a JSON text, outside strings. Stops counting at `stopAt` (returns it): a linear scan
-// with no allocation, run before the (recursive) parser sees the text.
+// with no allocation, run before the (recursive) parser sees the text. Strings in single quotes count too: JUCE's parser
+// takes them (round 190yb: brackets inside a '…' string hid the real nesting from this scan).
 inline int jsonNestingDepth (const char* text, std::size_t size, int stopAt = maxNesting + 1) noexcept
 {
     int depth = 0, deepest = 0;
-    bool inString = false;
+    char quote = 0; // the open string's quote, 0 outside strings
     for (std::size_t i = 0; i < size; ++i)
     {
         const char c = text[i];
-        if (inString)
+        if (quote != 0)
         {
             if (c == '\\')
                 ++i;
-            else if (c == '"')
-                inString = false;
+            else if (c == quote)
+                quote = 0;
             continue;
         }
-        if (c == '"')
-            inString = true;
+        if (c == '"' || c == '\'')
+            quote = c;
         else if (c == '[' || c == '{')
         {
             if (++depth > deepest && (deepest = depth) >= stopAt)
@@ -108,6 +109,8 @@ inline constexpr std::uint64_t maxInMemoryFrames = 600ull * 192000ull;
 inline constexpr double minFileRate = 1000.0, maxFileRate = 768000.0;
 // Playlist clips one import may create (FL projects hold well under 100,000)
 inline constexpr std::size_t maxImportedClips = 1000000;
+// Notes one imported pattern may hold (a looped clip's passes copy its notes; round 190yb: a damaged loop made billions)
+inline constexpr std::size_t maxPatternNotes = 2000000;
 // The most frames any sample may claim (streamed from disk): 4 hours at 192 kHz.
 inline constexpr std::uint64_t maxStreamFrames = 4ull * 3600ull * 192000ull;
 } // namespace lynx::saferead

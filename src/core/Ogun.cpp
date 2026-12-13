@@ -455,6 +455,8 @@ struct Curve
         if (pts.empty())
             pts.push_back (Point {}); // (an empty envelope; never in FL's data)
         const auto n = pts.size();
+        if (sus >= (int) n || loop >= (int) n - 1) // (round 190yb: a damaged state's points past the end: none)
+            sus = sus >= (int) n ? -1 : sus, loop = loop >= (int) n - 1 ? -1 : loop;
         dx.resize (n), y.resize (n), T.resize (n), mode.resize (n);
         for (std::size_t i = 0; i < n; ++i)
         {

@@ -268,7 +268,8 @@ std::optional<DirectWaveProgram> directWaveProgram (const std::vector<std::uint8
                         zone.loopMode = mode == 3 ? 2 : 1;
                     }
                 }
-                else if (c.id == 0x205 && frames > 0 && channels >= 1 && channels <= 2 && (bits == 16 || bits == 32))
+                else if (c.id == 0x205 && frames > 0 && (std::uint64_t) frames <= (std::uint64_t) c.size // (190yb: no wrap below)
+                         && channels >= 1 && channels <= 2 && (bits == 16 || bits == 32))
                 {
                     // embedded audio (REA_rodada9 §2.5): channels in blocks of (frames + 512) samples, with 256
                     // of padding before and after the audio [DATA: exactly 257 zeros at each end]

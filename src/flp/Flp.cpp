@@ -2,6 +2,7 @@
 #include "core/SafeLimits.h"
 
 #include <algorithm>
+#include <climits>
 #include <cctype>
 #include <limits>
 #include <cmath>
@@ -1483,8 +1484,12 @@ Project parseEvents (std::span<const std::uint8_t> file, FileKind kind)
                     // files older than 5.3.7 store these at 1/100 scale (REA_rodada3 §2)
                     const auto scale = project.versionNumber != 0 && project.versionNumber < version (5, 3, 7) ? 100 : 1;
                     c.hasLevelAdjust = true;
-                    c.panAdj = readLE<std::int32_t> (e.data, 0) * scale;
-                    c.volAdj = readLE<std::int32_t> (e.data, 4) * scale;
+                    // (round 190yb: no int overflow on a damaged file's huge value)
+                    const auto scaled = [scale] (std::int32_t v) {
+                        return (std::int32_t) std::clamp<std::int64_t> ((std::int64_t) v * scale, INT32_MIN, INT32_MAX);
+                    };
+                    c.panAdj = scaled (readLE<std::int32_t> (e.data, 0));
+                    c.volAdj = scaled (readLE<std::int32_t> (e.data, 4));
                     if (e.data.size() >= 20) // (round 190dz) the rest of FL's Levels adjustment
                     {
                         c.adjUnknown = readLE<std::int32_t> (e.data, 8);

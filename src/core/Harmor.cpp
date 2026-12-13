@@ -918,6 +918,8 @@ struct EnvDef
             scale[(std::size_t) i] = f32 (kn[(std::size_t) i] / 128.0);
         rate = r;
         const auto n = c.size();
+        if (sus >= n || loop >= n - 1) // (round 190yb: a damaged state's points past the end: none)
+            sus = sus >= n ? -1 : sus, loop = loop >= n - 1 ? -1 : loop;
         rel = sus >= 0 ? sus : (loop >= 0 ? n - 1 : -1);
         weights();
         // arpeggio markers act when one lies at or before the sustain point and the loop has a length (+0x8d, +0x8c)

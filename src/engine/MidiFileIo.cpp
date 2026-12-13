@@ -147,6 +147,21 @@ juce::MemoryBlock smfTrackChunksOnly (juce::MemoryBlock data)
 // array (O(n²) for notes without offs: 2,000,000 note-ons were minutes) and reorders each run of events at one time
 // stamp in O(k²); and each event costs JUCE about 100 bytes. LYNX pairs notes itself (O(n), below) and refuses, before
 // JUCE reads anything, a file of more than 4,000,000 events or more than 65,536 events at one moment of one track.
+// A time-signature meta event's numerator and denominator (0, 0 when its data is short or the denominator's power is
+// beyond 2^6). Round 190yb: JUCE's getTimeSignatureInfo shifts 1 by the file's byte (undefined past 31) and reads two
+// bytes whatever the event's length.
+void timeSignatureOf (const juce::MidiMessage& m, int& num, int& den)
+{
+    num = den = 0;
+    if (! m.isTimeSignatureMetaEvent() || m.getMetaEventLength() < 2)
+        return;
+    const auto* d = m.getMetaEventData();
+    if (d[1] > 6)
+        return;
+    num = d[0];
+    den = 1 << d[1];
+}
+
 // The SMF event walk: a variable-length delta, a status (running status allowed), its data (sysex / meta: a length).
 juce::String midiTooHeavy (const juce::MemoryBlock& data)
 {
@@ -186,21 +201,28 @@ juce::String midiTooHeavy (const juce::MemoryBlock& data)
                     return "more than 65,536 MIDI events at one moment";
                 if (p >= end)
                     break;
+                // (round 190yb: as JUCE reads it, only a channel message's status runs on; a meta or SysEx status kept
+                // here made the count drift from JUCE's, and the caps above stopped applying)
+                auto now = status;
                 if (d[p] >= 0x80)
-                    status = d[p++];
-                if (status == 0xFF)
+                {
+                    now = d[p++];
+                    if (now < 0xF0)
+                        status = now;
+                }
+                if (now == 0xFF)
                 {
                     ++p; // (type)
                     const auto n = vlq (p, end);
                     p += n;
                 }
-                else if (status == 0xF0 || status == 0xF7)
+                else if (now == 0xF0 || now == 0xF7)
                 {
                     const auto n = vlq (p, end);
                     p += n;
                 }
-                else if (status >= 0x80)
-                    p += (status & 0xF0) == 0xC0 || (status & 0xF0) == 0xD0 ? 1 : 2;
+                else if (now >= 0x80)
+                    p += (now & 0xF0) == 0xC0 || (now & 0xF0) == 0xD0 ? 1 : 2;
                 else
                     break; // (no status yet: JUCE refuses the file)
             }
@@ -274,7 +296,7 @@ std::optional<Parsed> parse (const juce::File& file, juce::String& error)
             if (m.isTimeSignatureMetaEvent() && out.numerator == 0)
             {
                 int num = 0, den = 0;
-                m.getTimeSignatureInfo (num, den);
+                timeSignatureOf (m, num, den);
                 if (num > 0 && den > 0)
                 {
                     out.numerator = num;
@@ -314,7 +336,7 @@ std::optional<Parsed> parse (const juce::File& file, juce::String& error)
             else if (m.isTimeSignatureMetaEvent()) // (later signatures: markers, as FL's import makes them)
             {
                 int num = 0, den = 0;
-                m.getTimeSignatureInfo (num, den);
+                timeSignatureOf (m, num, den);
                 if (num > 0 && den > 0 && toTicks (m.getTimeStamp()) > 0)
                     out.signatures.push_back ({ toTicks (m.getTimeStamp()), num, den });
             }
@@ -497,7 +519,7 @@ static std::optional<midiimport::ParsedMidi> parseStream (juce::InputStream& sou
             if (m.isTimeSignatureMetaEvent() && out.numerator == 0)
             {
                 int num = 0, den = 0;
-                m.getTimeSignatureInfo (num, den);
+                timeSignatureOf (m, num, den);
                 if (num > 0 && den > 0)
                 {
                     out.numerator = num;

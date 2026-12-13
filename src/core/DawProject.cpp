@@ -1,3 +1,4 @@
+#include "core/SafeLimits.h"
 #include "core/DawProject.h"
 #include "core/TrackVersions.h"
 #include "core/MixerOps.h"
@@ -417,7 +418,8 @@ namespace
 using xml::Element;
 using namespace dawproject;
 
-std::int64_t ticksOf (double beats) noexcept { return (std::int64_t) std::llround (beats * ppq); }
+// (round 190yb: as AlsImport's, finite and within ±10^9 beats — llround of a larger value is undefined)
+std::int64_t ticksOf (double beats) noexcept { return (std::int64_t) std::llround (std::clamp (std::isfinite (beats) ? beats : 0.0, -1e9, 1e9) * ppq); }
 
 double numberOf (const std::string& s, double fallback) noexcept
 {
@@ -1429,7 +1431,7 @@ struct Imp
         inner.top = false;
         inner.wins.clear();
         for (const auto& w : s.wins)
-            for (std::size_t k = 0; k < passes.size(); ++k)
+            for (std::size_t k = 0; k < passes.size() && inner.wins.size() < saferead::maxImportedClips; ++k) // (190yb: nested loops multiply)
             {
                 const auto& p = passes[k];
                 const auto dshift = tb + p.at - p.from; // content c → parent time c + dshift
@@ -1561,7 +1563,7 @@ struct Imp
                 c.length += c.start;
                 c.start = 0;
             }
-            if (c.length > 0)
+            if (c.length > 0 && clipsOut().size() < saferead::maxImportedClips)
                 clipsOut().push_back (c);
         }
     }
@@ -1778,7 +1780,7 @@ struct Imp
                 c.length += c.start;
                 c.start = 0;
             }
-            if (c.length > 0)
+            if (c.length > 0 && clipsOut().size() < saferead::maxImportedClips)
                 clipsOut().push_back (c);
         }
     }
