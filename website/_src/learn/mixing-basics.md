@@ -24,4 +24,10 @@ summary: The Mixer's strips: set each track's level with its fader, place it lef
 2. `S` solos the track: you hear only it. Click it again to hear everything.
 3. Watch the Master meter: keep the loudest peaks out of the red.
 
+## Headroom
+
+1. Inside LYNX SHARE a track or the Master can go above 0 dB without damage: the mix is computed with far more room than a file has.
+2. What leaves LYNX SHARE has a ceiling. The sound card, and 16-bit or 24-bit, MP3, OGG and M4A exports, cut every sample above full scale to full scale. There is no soft clipper on the Master, so loud overs sound harsh. A 32-bit float WAV keeps them.
+3. Leave a few dB of headroom: pull the faders down rather than pushing the Master, or put a limiter last on the Master.
+
 See also [Mixer](/wiki/mixer/).

@@ -57,6 +57,47 @@ The buttons choose the format. M4A is offered only where the system has an AAC e
 | `Tempo information`, `Loop markers`, `Playlist markers` | WAV only: store the tempo, the loop and the Playlist's markers in the file |
 | `Show the file(s) when complete` | Opens the file manager on the result |
 
+## Export quality: what can sound different from playback
+
+An export renders faster than real time, and with `HQ for all plugins` on (the default) some built-in plugins switch to a finer render mode, as they do in FL Studio. The file can then differ a little from what you heard while playing. These are the ones that change:
+
+| Plugin | In the export |
+|---|---|
+| Sampler, audio clips, Slicex | 32-point sinc interpolation instead of the `Resampling quality` setting (24-point by default) |
+| Sytrus (also inside Vocodex) | The patch's render oversampling and finer tables: most patches run 8 times oversampled |
+| 3x Osc | FL Studio's HQ render: anti-aliased oscillators render several phase-offset copies |
+| Fruity Granulizer | 32-point sinc instead of 24-point |
+| Wave Traveller | A 256-tap sinc instead of a 6-point curve |
+| Ogun | Quality 4, whatever the patch is set to |
+| Love Philter | Twice oversampled, with finer steps |
+| Fast Dist, Fruit Kick's distortion, Fruity WaveShaper | The interpolating shaper curve; WaveShaper's HQ switch is forced on |
+
+With `HQ for all plugins` off, the export uses the playback quality of all of these, so the file matches what you heard. A real-time export (through hardware) always plays at playback quality.
+
+Some things change in every export, whatever `HQ for all plugins` says:
+
+- Sawer, SimSynth, Drumaxx and PoiZone render in FL Studio's own steps of one tick of the project's PPQ, as FL Studio's render does. While you play, they follow the audio buffer.
+- LYNX SoundFont and the video's audio wait for their files to finish loading, so nothing is left out at the start.
+- Samplers that keep their pitch while stretched get a pitch shifter for every voice at once, so no note starts late.
+
+## Dither
+
+`Dither` adds a tiny noise before the samples are rounded to 16 or 24 bits. It turns the rounding error, which would follow the music and can sound like a gritty buzz on quiet fades, into a steady hiss far below the music.
+
+| Choice | What it does |
+|---|---|
+| `Off` | The samples are only rounded. Choose it when the file goes on to another program that works at a higher depth |
+| `TPDF` | Triangular noise of ±1 step of the last bit, the standard dither. The hiss is flat across the spectrum |
+| `TPDF + noise shaping` | The same noise, with the rounding error pushed toward the highest frequencies, where the ear is least sensitive. It is the default |
+
+Dither applies only to 16- and 24-bit WAV, FLAC and AIFF. 32-bit float files keep every value exactly, and MP3, OGG and M4A encoders do their own rounding. The dither noise always starts the same way, so two exports of the same song are identical.
+
+## Resampling quality
+
+A sample played at another pitch, or at a sample rate other than its own, has to be read between its stored values. `Settings › Audio › Resampling quality` picks how, as FL Studio's setting does: `2-point linear` and `6-point Hermite` are the cheapest, the `sinc` choices are cleaner, and the more points, the less aliasing at high pitches but the more CPU. The default, 24-point sinc, is FL Studio's. From 64 points up the CPU cost grows a lot while playing.
+
+The setting is for playback. With `HQ for all plugins` on, an export uses 32-point sinc, as FL Studio's render does. With it off, the export uses the setting.
+
 ## Stems and tracks
 
 ![The export window set to FLAC with one file per mixer insert, nine files in total](/assets/img/wiki/export-flac-stems.webp)
@@ -104,6 +145,8 @@ The `.dawproject` holds tracks, folders, clips, notes, audio with its warp marke
 - If the Master insert is muted, the window warns that the file will be silent.
 - `Also write a video with this mix` appears only when the project has a video track, and it needs FFmpeg.
 - `Render through the hardware in real time` appears only when the project has an active hardware insert. That export takes as long as the song.
+- Overs: 16-bit and 24-bit files and MP3, OGG and M4A cut any sample above full scale (0 dBFS) to full scale, which can sound harsh. A 32-bit float WAV keeps the overs, so it can be turned down later without damage. See [Headroom and overs](/wiki/mixer/#headroom-and-overs).
+- Null tests: two exports of the same project are identical, sample for sample. Fruity Reeverb 2 adds a constant of 10⁻²⁰ (about −400 dB) inside its tank to keep its tail from slowing the CPU (denormal numbers), so in a silent part a null against another render can show a residue that small. It is far below anything a file can hold.
 - Render to audio, where an insert is bounced to an audio clip, plays about 5 dB louder than the insert it replaces in this version.
 - To move a project to another computer, `File › Collect all and save` copies the samples and recordings from outside the project's folder into it (`File › Always collect and save` does it on every save), and `File › Export › Zipped loop package...` puts the project and every file it uses in one `.zip`.
 

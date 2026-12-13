@@ -92,6 +92,10 @@ Effects with a side input, such as a compressor, have a `Sidechain from` picker 
 
 Mixer groups fold with their chevron (or `Alt`+click for all groups). A VCA fader moves the level of its member inserts while they keep their own faders. Create one from the insert menu: under Group, choose `VCA › New VCA from selected`.
 
+## Headroom and overs
+
+The Mixer computes in 32-bit floating point, so a track or the Master can go above 0 dB and come back down later without damage. The ceiling is at the way out: the sound card, and 16-bit or 24-bit WAV, FLAC, AIFF, MP3, OGG and M4A exports, cut every sample above full scale to exactly full scale. LYNX SHARE has no hidden soft clipper on the Master, so overs that reach the output sound harsh, and the Master meter turns red when they happen. A 32-bit float WAV keeps the overs. To stay clean, leave a few dB of headroom on the Master: pull the track faders down, or end the Master's chain with a limiter.
+
 ## Recording
 
 Each insert has a record-arm button: the dot in the row of icons under its strip, and the button beside the input box of the effects panel. With an insert armed, Rec and Play record its audio input into a Playlist clip. An armed insert with no input records the audio routed into it, at the position chosen in the input box's menu (`Post EQ` by default), so you can bounce an insert while you listen. `Shift+R` arms the selected insert and starts recording in one step. See [Recording](/wiki/recording/).
