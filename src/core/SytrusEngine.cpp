@@ -3449,6 +3449,7 @@ struct Engine::Impl
     std::vector<float> Ml, Mr, Fl, Fr;
     std::vector<double> Mdl, Mdr, Fdl, Fdr;
     std::vector<BandTable> bands;
+    static constexpr std::size_t bandSlots = 128; // (made with their room in configure: see there)
     std::uint64_t bandStamp = 0;
     std::vector<cd> bandX, bandA; // (round 190pz) bandLimited's scratch, sized in configure
     std::vector<double> bandG, bandY;
@@ -3547,9 +3548,12 @@ struct Engine::Impl
         // thread: an empty slot never matches and has the oldest stamp (0), so it is taken first. The slots are a cache
         // of pure functions of (operator, band, size): which one is kept or rebuilt never changes a sample. 64: a chord
         // and a line with their release tails held up to ~45 at once (24 used to be filled before reusing; past them
-        // every table in use got a new slot, allocated); more than 64 at once still adds slots as before
-        bands.reserve (64);
-        bands.resize (64);
+        // every table in use got a new slot, allocated); more than 64 at once still adds slots as before.
+        // Round 190yn (0.1.35 fix round): 128. nativebench's Sytrus line (FL's default patch, unison voices, the chord and
+        // the line with their tails) held 77 tables at once and made the 13 slots past 64 on the audio thread (13 x 16 KB
+        // allocations a run); 128 slots cost 1 MB more per instance live (4 MB in an offline render), never a sample
+        bands.reserve (bandSlots);
+        bands.resize (bandSlots);
         for (auto& b : bands)
             b.t.reserve ((std::size_t) (renderMode ? 16384 : 4096) + 1);
         counter = 0;
