@@ -592,6 +592,16 @@ public:
             NativeEffectWindows::switchEmberEditor (engine, track, slot, false);
     }
 
+    // Round 190ye (ledger C-nativeEditorKit 2067f5): a knob's read-out in its column. Whole when it fits (narrowed down to
+    // 80 %); else its short form, without the part in brackets ("1/8 dot. (375 ms)" -> "1/8 dot."). The hint bar keeps the
+    // whole value.
+    static juce::String shortReadout (const juce::String& full, const juce::Font& f, float width)
+    {
+        if (juce::GlyphArrangement::getStringWidth (f, full) * 0.8f <= width || ! full.contains (" ("))
+            return full;
+        return full.upToFirstOccurrenceOf (" (", false, false).trimEnd();
+    }
+
     juce::String valueText (int param, float value) const
     {
         const auto* fx = current();
@@ -1224,7 +1234,10 @@ public: // (the class stays public from here, as before)
                         break;
                     g.setColour (hot ? look.accent.brighter (0.3f) : skin::valueColour (false));
                     g.setFont (font (juce::jmax (8.0f, 10.5f * s * skin::captionScale()), skin::captionScale() > 1.0f));
-                    g.drawFittedText (valueText (param, value), below.withHeight (13.0f * s * skin::captionScale()).expanded (10.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                    {
+                        const auto box = below.withHeight (13.0f * s * skin::captionScale()).expanded (10.0f * s, 0.0f);
+                        g.drawFittedText (shortReadout (valueText (param, value), g.getCurrentFont(), box.getWidth()), box.toNearestInt(), juce::Justification::centred, 1, 0.8f); // (round 190ye)
+                    }
                 }
                 else if (hasStyle (item, plugui::hoverValue)) // round tp172b5: the caption, the value under it on hover / drag
                 {
@@ -1244,8 +1257,11 @@ public: // (the class stays public from here, as before)
                     {
                         g.setColour (hot ? look.accent.brighter (0.3f) : skin::valueColour (false));
                         g.setFont (font (juce::jmax (8.0f, 10.5f * s * skin::captionScale()), skin::captionScale() > 1.0f));
-                        g.drawFittedText (valueText (param, value), below.withTrimmedTop (12.0f * s).withHeight (13.0f * s * skin::captionScale()).toNearestInt(),
-                                          juce::Justification::centred, 1, 1.0f);
+                        // round 190ye (ledger C-nativeEditorKit 2067f5, "1/8 dot...." / "+0.0 ..."): the read-out is the only place
+                        // the value shows, so it takes the gap beside the knob and narrows to 80 % before it is ever cut
+                        const auto box = below.withTrimmedTop (12.0f * s).withHeight (13.0f * s * skin::captionScale()).expanded (10.0f * s, 0.0f);
+                        g.drawFittedText (shortReadout (valueText (param, value), g.getCurrentFont(), box.getWidth()), box.toNearestInt(),
+                                          juce::Justification::centred, 1, 0.8f);
                     }
                 }
                 break;

@@ -1,5 +1,6 @@
 #include "ui/TextCache.h"
 #include "ui/SessionMixer.h"
+#include "core/PlaylistOps.h"
 #include "ui/PaintAB.h"
 #include "ui/ReusedPaths.h" // round 190vf
 
@@ -1168,7 +1169,7 @@ void SessionMixerComponent::paintStrip (juce::Graphics& g, int column)
         {
             g.setColour (c::textSecondary); // (round 190oj CS-11: was 2.6:1)
             g.setFont (theme::font (theme::type::caption));
-            textcache::drawFittedText (g, strip.insertCount > 1 ? tr ("{0} mixer tracks", { juce::String (strip.insertCount) }) : tr ("No mixer track"),
+            textcache::drawFittedText (g, strip.insertCount > 1 ? tr ("{0} mixer tracks", { juce::String (strip.insertCount) }) : emptyStripText (column),
                               juce::Rectangle<int> (x0 + pad, top + 20, w - 2 * pad, 36), juce::Justification::centred, 2);
         }
         if (m != nullptr)
@@ -1481,7 +1482,7 @@ void SessionMixerComponent::paintStripLive (juce::Graphics& g, int column, int s
     if (m == nullptr && ! main)
     {
         g.setColour (lv::text); // (round 190oj CS-11: at 60 % it read 2.56:1 on the strip)
-        textcache::drawFittedText (g, strip.insertCount > 1 ? tr ("{0} mixer tracks", { juce::String (strip.insertCount) }) : tr ("No mixer track"),
+        textcache::drawFittedText (g, strip.insertCount > 1 ? tr ("{0} mixer tracks", { juce::String (strip.insertCount) }) : emptyStripText (column),
                                    juce::Rectangle<int> (content.getX() + 4, top + 20, content.getWidth() - 8, 36), juce::Justification::centred, 2);
     }
     if (m != nullptr)
@@ -1669,7 +1670,13 @@ void SessionMixerComponent::mouseDown (const juce::MouseEvent& e)
     const auto hit = hitAt (e.getPosition());
     dragging = {};
     if (hit.part == Part::none)
+    {
+        // round 190ye (ledger C-sessionMixer bb677d): a click on an empty track's "No mixer track" gives it one (FL's Track
+        // mode › Audio track: a mixer track nothing uses, named after the track), so the strip is no dead end
+        if (emptyStrip (hit.column) && e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu())
+            engine.editSong ([track = trackOf (hit.column)] (Song& s) { trackmodes::makeAudioTrack (s, track); });
         return;
+    }
     const auto& song = engine.getSong();
     const auto insert = insertFor (hit.column);
     const auto popup = e.mods.isPopupMenu();
@@ -1896,8 +1903,26 @@ void SessionMixerComponent::mouseExit (const juce::MouseEvent&)
 
 juce::String SessionMixerComponent::getTooltip() { return tipFor (hover); }
 
+juce::String SessionMixerComponent::emptyStripText (int column) const
+{
+    return emptyStrip (column) ? tr ("No mixer track") + "\n" + tr ("Click to add one") : tr ("No mixer track");
+}
+
+bool SessionMixerComponent::emptyStrip (int column) const
+{
+    if (column < 0 || column == mainColumn || isReturn (column) || column >= columns)
+        return false;
+    const auto& song = engine.getSong();
+    const auto track = trackOf (column);
+    const auto strip = sessionmixer::stripOf (song, track);
+    return strip.insert < 0 && strip.insertCount == 0 && track >= 0
+           && (track >= (int) song.playlistTracks.size() || song.playlistTracks[(std::size_t) track].mode == PlaylistTrackMode::unassigned);
+}
+
 juce::String SessionMixerComponent::tipFor (const Hit& hit) const
 {
+    if (hit.part == Part::none && emptyStrip (hit.column)) // (round 190ye)
+        return tr ("No mixer track: click to give this track one (Track mode > Audio track)");
     switch (hit.part)
     {
         case Part::inType: return tr ("Audio From: the track's audio input (an insert takes one device input)");
