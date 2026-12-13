@@ -9,6 +9,15 @@
 //   restored when a pattern clip ends. Before any write, the project tempo (or the first tempo clip's value, as LYNX's
 //   tempo automation already did).
 // JUCE-free, header-only and allocation-free: the audio thread calls it once per block when a song has tempo events.
+//
+// Round 190xg (0.1.35, E-tempoMap; Song::tempoRev 2; docs/analise/REA_rodada190xg.md): how FL reads a tempo automation
+// clip, fitted on FL's own renders of 42 test ramps (every curve mode, PPQ 72 / 96 / 960, a clip that starts late,
+// Ookay - Thief's own clip at beat 544) to the sample:
+// - the clip's time runs on (double) (float) (1 / PPQ) beats per FL tick from the clip's start: at 96 PPQ 1 + 2.98e-8 of
+//   the song's (FL's tick in single precision). A Stairs or Pulse tie therefore falls just past the tie (FL's next
+//   stair), and Thief's ramp 217 s into the song lands where FL plays it (the song's own tick: up to 1 sample early);
+// - the tempo FL sets is an integer of 0.001 BPM: the clip's value as FL hands it (× 2^30, rounded) scaled onto
+//   10 000…522 000, rounded to even (FL's global control setter for the tempo, REA FUN_01046a70).
 
 #include <algorithm>
 #include <cmath>
@@ -49,6 +58,29 @@ inline bool active (const Song& song) noexcept
         return song.currentPattern >= 0 && song.currentPattern < (int) song.patterns.size()
                && tempoLane (song.patterns[(std::size_t) song.currentPattern]) != nullptr;
     return tempoAutomation (song) >= 0 || hasTempoEvents (song);
+}
+
+// Round 190xg (tempoRev 2): the tempo FL sets for a clip / event value 0..1 (an integer of 0.001 BPM, see the top)
+inline double flTempoFromValue (float v) noexcept
+{
+    const auto clip = std::nearbyint ((double) std::clamp (v, 0.0f, 1.0f) * 1073741824.0); // (FL's clip value × 2^30)
+    return (10000.0 + std::nearbyint (clip * (512000.0 / 1073741824.0))) / 1000.0;
+}
+
+// The tempo of a value: FL's integer 0.001 BPM from tempoRev 2, LYNX's continuous range before
+inline double tempoOf (const Song& song, float v) noexcept
+{
+    return song.tempoRev >= 2 ? flTempoFromValue (v) : tempoFromValue (v);
+}
+
+// Round 190xg (tempoRev 2): a tempo clip's own time per song tick: FL moves a clip on by (float) (1 / PPQ) beats a tick
+// (the FL timing's PPQ; LYNX's own songs FL's default 96). 1 before.
+inline double clipTimeRate (const Song& song) noexcept
+{
+    if (song.tempoRev < 2)
+        return 1.0;
+    const auto flPpq = (double) (song.flAutomationPpq > 0 ? song.flAutomationPpq : 96);
+    return (double) (float) (1.0 / flPpq) * flPpq;
 }
 
 struct Write
@@ -149,7 +181,7 @@ double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
         const auto* e = lastEvent (*lane, std::max (0.0, tick) - pass * length);
         if (e == nullptr && pass > 0.0)
             e = lastEvent (*lane, length - 1.0e-6); // the previous loop's last event holds
-        return e != nullptr ? tempoFromValue (e->value) : base;
+        return e != nullptr ? tempoOf (song, e->value) : base;
     }
 
     // the tempo automations (issue #97, the rule of every target, RackRenderer's automationValueAt): inside clips the
@@ -183,8 +215,8 @@ double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
             else if (ended == nullptr || c.end() > ended->end() || (c.end() == ended->end() && c.start > ended->start))
                 ended = &c;
         }
-        if (inside != nullptr)
-            return tempoFromValue (song.automations[(std::size_t) inside->automation].playAt (tick - (double) inside->start + (double) inside->offset, tick));
+        if (inside != nullptr) // (round 190xg: tempoRev 2 moves the clip's own time on as FL does, clipTimeRate)
+            return tempoOf (song, song.automations[(std::size_t) inside->automation].playAt ((tick - (double) inside->start) * clipTimeRate (song) + (double) inside->offset, tick));
         if (ended != nullptr)
             automation = { (double) ended->end(), song.automations[(std::size_t) ended->automation].playAt ((double) (ended->length + ended->offset), (double) ended->end()) };
         else if (first != nullptr)
@@ -202,9 +234,9 @@ double tempoAtIn (const Song& song, const Clips& playlist, double tick) noexcept
             }
 
     if (events.any() && (! automation.any() || events.tick > automation.tick))
-        return tempoFromValue (events.value);
+        return tempoOf (song, events.value);
     if (automation.any())
-        return tempoFromValue (automation.value);
+        return tempoOf (song, automation.value);
     return base;
 }
 } // namespace lynx::tempomap

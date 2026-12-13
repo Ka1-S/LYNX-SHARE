@@ -481,6 +481,11 @@ struct Engine::Impl
     bool toneDesigned = false, toneOn = false;
     double lfoC[lineCount] {}, lfoS[lineCount] {}, lfoRc[lineCount] {}, lfoRs[lineCount] {}, lfoInc[lineCount] {};
     double mmC = 1.0, mmS = 0.0, mmRc = 1.0, mmRs = 0.0, mmInc = -1.0;
+    // round 190wv (W4 P4, EffectSlot::engineRev 7): law 1's per-sample sines as rotations — the early taps' modulator a
+    // rotating pair (set from its phase at each block's start), the dense tank's swinging cross rotation by the 8-line
+    // tank's polynomial. false: std::sin / std::cos as before (projects saved before), bit for bit
+    bool fastMod = false;
+    double eRc = 1.0, eRs = 0.0, eRInc = -1.0;
     unsigned renorm = 0;
     Line onsetLine[onsetSteps][onsetChans];
     Biquad bell[3];
@@ -969,7 +974,17 @@ struct Engine::Impl
         }
     }
 
+    // (round 190wv: one copy per revision, so revision 6's loop is the one it was — no test per sample)
     void processLaw1 (float* L, float* R, int n, const Settings& s) noexcept
+    {
+        if (fastMod)
+            processLaw1Of<true> (L, R, n, s);
+        else
+            processLaw1Of<false> (L, R, n, s);
+    }
+
+    template <bool FastMod>
+    void processLaw1Of (float* L, float* R, int n, const Settings& s) noexcept
     {
         update (s);
         const auto pd = std::clamp ((int) std::lround (s.predelaySec * sr), 0, pre[0].mask - 2);
@@ -1029,6 +1044,20 @@ struct Engine::Impl
                 mmRs = std::sin (inc);
             }
         }
+        // (round 190wv: the early modulator's pair at this block's phase; its step's rotation when the rate moved)
+        double eC = 0.0, eS = 0.0;
+        if (FastMod && eModDepth > 0.0)
+        {
+            eC = std::cos (eModPhase);
+            eS = std::sin (eModPhase);
+            if (eModInc != eRInc)
+            {
+                eRInc = eModInc;
+                eRc = std::cos (eModInc);
+                eRs = std::sin (eModInc);
+            }
+        }
+        constexpr double c09 = 0.62160996827066439, s09 = 0.78332690962748341; // cos 0.9, sin 0.9
         const auto norm = (float) (1.0 / std::sqrt ((double) lineCount));
         const auto early = (float) s.earlyLevel, late = (float) s.lateLevel, send = (float) s.earlySend;
         const auto gated = s.gateSec > 0.0, build = gated || s.buildSec > 0.0005;
@@ -1085,8 +1114,19 @@ struct Engine::Impl
                 if ((early != 0.0f || send != 0.0f) && eModDepth > 0.0)
                 {
                     double eLfo[4];
-                    for (int j = 0; j < 4; ++j)
-                        eLfo[j] = 0.5 * eModDepth * (1.0 + std::sin (eModPhase + 1.5707963267948966 * j + 0.9 * c));
+                    if (FastMod)
+                    {
+                        // sin (φ + 0.9 c + j π/2): ± sin, ± cos of φ + 0.9 c
+                        const auto sn = c == 0 ? eS : eS * c09 + eC * s09, cs = c == 0 ? eC : eC * c09 - eS * s09;
+                        const auto h = 0.5 * eModDepth;
+                        eLfo[0] = h * (1.0 + sn);
+                        eLfo[1] = h * (1.0 + cs);
+                        eLfo[2] = h * (1.0 - sn);
+                        eLfo[3] = h * (1.0 - cs);
+                    }
+                    else
+                        for (int j = 0; j < 4; ++j)
+                            eLfo[j] = 0.5 * eModDepth * (1.0 + std::sin (eModPhase + 1.5707963267948966 * j + 0.9 * c));
                     const auto longest = (double) (raw[c].mask - 3);
                     for (int k = 0; k < earlyTaps; ++k)
                         er += eW[c][k] * raw[c].readFrac (std::min (longest, (double) eD[c][k] + eLfo[k & 3]));
@@ -1164,6 +1204,12 @@ struct Engine::Impl
             eModPhase += eModInc;
             if (eModPhase > 2.0 * pi)
                 eModPhase -= 2.0 * pi;
+            if (FastMod && eModDepth > 0.0)
+            {
+                const auto rc = eC * eRc - eS * eRs;
+                eS = eS * eRc + eC * eRs;
+                eC = rc;
+            }
 
             // onset: three diffusion steps on four channels
             float on[2] = { 0.0f, 0.0f }, onOut[2] = { 0.0f, 0.0f };
@@ -1286,8 +1332,19 @@ struct Engine::Impl
                     mmS = mmS * mmRc + mmC * mmRs;
                     mmC = c;
                     const auto dlt = mmDepth * mmS;
-                    crossCos = (float) std::cos (crossAngle + dlt);
-                    crossSin = (float) std::sin (crossAngle + dlt);
+                    if (FastMod) // (round 190wv: the 8-line tank's polynomial, |dlt| <= 0.7)
+                    {
+                        const auto d2 = dlt * dlt;
+                        const auto cd = 1.0 - d2 * (0.5 - d2 * (1.0 / 24.0 - d2 * (1.0 / 720.0)));
+                        const auto sd = dlt * (1.0 - d2 * (1.0 / 6.0 - d2 * (1.0 / 120.0 - d2 * (1.0 / 5040.0))));
+                        crossCos = (float) (crossCos0 * cd - crossSin0 * sd);
+                        crossSin = (float) (crossSin0 * cd + crossCos0 * sd);
+                    }
+                    else
+                    {
+                        crossCos = (float) std::cos (crossAngle + dlt);
+                        crossSin = (float) std::sin (crossAngle + dlt);
+                    }
                 }
                 crossCos *= 0.25f;
                 crossSin *= 0.25f;
@@ -1720,6 +1777,7 @@ Engine::~Engine() = default;
 void Engine::prepare (double sampleRate) { impl->prepare (sampleRate); }
 void Engine::reset() noexcept { impl->reset(); }
 void Engine::process (float* left, float* right, int n, const Settings& s) noexcept { impl->process (left, right, n, s); }
+void Engine::setFastMod (bool on) noexcept { impl->fastMod = on; }
 
 // =================================================================================================================
 // front-ends
@@ -1901,6 +1959,8 @@ public:
         rate = sampleRate;
         engine.prepare (sampleRate);
     }
+    // round 190wv (W4 P4): from EffectSlot::engineRev 7 law 1's per-sample sines run as rotations (Engine::setFastMod)
+    void setEngineRev (int rev) noexcept override { engine.setFastMod (rev >= 7); }
     void reset() noexcept override
     {
         engine.reset();

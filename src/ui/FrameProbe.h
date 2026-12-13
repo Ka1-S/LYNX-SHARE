@@ -30,11 +30,15 @@ public:
 
     // message thread: the time of the frame (ms, Time::getMillisecondCounterHiRes) and the bounds of its dirty area
     std::function<void (double, juce::Rectangle<int>)> onFrame;
+    // round 190y4: the frame's Graphics too (its clip region: which components it repaints; diagnostics only)
+    std::function<void (juce::Graphics&)> onFrameGraphics;
 
     void paint (juce::Graphics& g) override
     {
         if (onFrame)
             onFrame (juce::Time::getMillisecondCounterHiRes(), g.getClipBounds());
+        if (onFrameGraphics)
+            onFrameGraphics (g);
     }
 };
 

@@ -1,6 +1,7 @@
 #include "ui/AutoLookEditor.h"
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
 #include "ui/FlMods.h"
+#include <thread> // (round 190wv: prefetchTypingLayouts)
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/UndoNameText.h" // round 190td
 #include "ui/OsKeysUi.h" // round 190uk (issue #378)
@@ -63,6 +64,7 @@
 #include "ui/FileChoosers.h"
 #include "ui/ProjectLoading.h"
 #include "ui/UiTrace.h"
+#include "ui/WindowFrames.h" // (round 190wd)
 #include "core/LoadTrace.h"
 #include "ui/MainComponent.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
@@ -409,6 +411,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         autolookui::load(); // issue #239 (round 190od): the user's automatic colour / icon rules
         loadOnboarding(); // round 190np: the welcome card's answer, the Next-3 ticks, the tips seen
         onboardingOn = true;
+        if (! typingLayoutsRead) // (round 190wv: off the message thread, before a menu needs them)
+            prefetchTypingLayouts();
         // round 190qx: once per version (not on a first start), a notice names what is new for finding your way
         juce::Timer::callAfterDelay (5000, [safe = juce::Component::SafePointer<MainComponent> (this)] {
             if (safe != nullptr)
@@ -1260,6 +1264,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         *last = rt;
         return text;
     });
+    if (uitrace::enabled()) // (round 190wd: LYNX_TRACE_UI, every native window's frames in ui.log every 5 s)
+        ui::windowframes::Registry::get().startTrace();
 
     // new or updated plugins since the last run: an incremental scan in the background (unchanged files are
     // skipped), a few seconds after start so it doesn't compete with loading; the first run asks in the wizard
@@ -1502,7 +1508,10 @@ MainComponent::~MainComponent()
     setLinkedWindowFocusHandler (nullptr);
     cancelProjectLoad(); // an open in progress uses the engine from its thread
     if (sessionMarker != juce::File()) // a clean exit: no "LYNX did not close properly" next time
+    {
+        safewrite::flushPendingWrites(); // (round 190wv: the marker is written off the message thread; it lands before it goes)
         sessionMarker.deleteFile();
+    }
     mixerinput::openAudioSettings = nullptr;
     openMixerInsertHandler() = nullptr;
     channelWrapperItemsHandler() = nullptr;
@@ -1513,7 +1522,7 @@ MainComponent::~MainComponent()
     PianoRollComponent::shortcutText = nullptr;
     PlaylistComponent::shortcutText = nullptr;
     saveUiSettings();
-    workspace.saveState();
+    workspace.saveState (true);
     // Round 190fc (0.1.27 RC blocker B1): the Simple workflow goes while everything its Host reaches still exists. As a
     // member it was destroyed after `workspace` (declared later, destroyed first), and its destructor leaves the style
     // (SimpleWorkflow::left): Host::setTitleAccessory then reached the destroyed Workspace's panel frames — an access
@@ -6808,15 +6817,23 @@ void MainComponent::togglePluginPicker()
         safe->browser.showPluginDatabase (category.empty() ? juce::String() : tr (category.c_str()), category.empty() ? -1 : (generators ? 1 : 0));
     };
     targets.dragOwner = [safe]() -> juce::Component* { return safe.getComponent(); };
-    pluginPickerView = makePluginPickerView (engine, std::move (targets));
+    // (round 190y4, audit row 298: LYNX_TRACE_UI logs each part of the opening that takes long)
+    {
+        const uitrace::Scope part ("plugin picker: view made", false);
+        pluginPickerView = makePluginPickerView (engine, std::move (targets));
+    }
     // FL's picker form covers the work area of the main window's monitor, whatever the main window's size (round 175b:
     // FL at 1280 × 720 in a 1920 screen still opens it over the whole screen), and lets the screen show through
     const auto* top = getTopLevelComponent();
     const auto& displays = juce::Desktop::getInstance().getDisplays();
     const auto* display = displays.getDisplayForRect (top != nullptr ? top->getScreenBounds() : getScreenBounds());
     const auto area = display != nullptr ? display->userArea : getScreenBounds();
-    takePluginPickerBackdrop (*pluginPickerView, area);
+    {
+        const uitrace::Scope part ("plugin picker: screen taken", false);
+        takePluginPickerBackdrop (*pluginPickerView, area);
+    }
     pluginPickerView->setBounds (area);
+    const uitrace::Scope part ("plugin picker: window made", false);
     pluginPickerView->addToDesktop (0); // (no frame, not on the taskbar)
     pluginPickerView->setVisible (true);
     pluginPickerView->toFront (true);
@@ -7743,11 +7760,13 @@ juce::File MainComponent::typingLayoutsFolder()
     return platform::settingsFolder().getChildFile ("Typing to piano");
 }
 
-int MainComponent::reloadTypingLayouts (const std::string& keep)
+namespace
+{
+// The .scr files of FL's "Typing to piano" folder and LYNX's (issue #270). Touches no shared state: any thread.
+std::vector<keys::typingpiano::UserLayout> readTypingLayoutFiles (const std::vector<juce::File>& folders)
 {
     std::vector<keys::typingpiano::UserLayout> files;
-    const auto flFolder = findFlStudio().installDir.getChildFile ("System").getChildFile ("Config").getChildFile ("Typing to piano");
-    for (const auto& folder : { flFolder, typingLayoutsFolder() })
+    for (const auto& folder : folders)
     {
         if (folder == juce::File() || ! folder.isDirectory())
             continue;
@@ -7761,9 +7780,39 @@ int MainComponent::reloadTypingLayouts (const std::string& keep)
             files.push_back ({ f.getFileNameWithoutExtension().toStdString(), sub.toStdString(), f.loadFileAsString().toStdString() });
         }
     }
-    keys::typingpiano::setUserLayouts (files);
+    return files;
+}
+} // namespace
+
+std::vector<juce::File> MainComponent::typingLayoutFolders()
+{
+    return { findFlStudio().installDir.getChildFile ("System").getChildFile ("Config").getChildFile ("Typing to piano"), typingLayoutsFolder() };
+}
+
+int MainComponent::reloadTypingLayouts (const std::string& keep)
+{
+    keys::typingpiano::setUserLayouts (readTypingLayoutFiles (typingLayoutFolders()));
     typingLayoutsRead = true;
     return keys::typingpiano::layoutIndex (keep);
+}
+
+// Round 190wv (W4 P3, item 1): the View and Options menus hold the typing keyboard's submenu, and the first one built read
+// FL's "Typing to piano" folder on the message thread (31 files: 520-640 ms of the View menu's first open on Linux, where
+// FL's folder is on a 9p mount; the Windows menu paid it too). The files are now read on a thread at start-up and put in
+// place on the message thread; a menu built before they arrive still reads them itself, as before.
+void MainComponent::prefetchTypingLayouts()
+{
+    std::thread ([safe = juce::Component::SafePointer<MainComponent> (this), folders = typingLayoutFolders()] {
+        auto files = std::make_shared<std::vector<keys::typingpiano::UserLayout>> (readTypingLayoutFiles (folders));
+        juce::MessageManager::callAsync ([safe, files] {
+            if (safe == nullptr || safe->typingLayoutsRead) // (a menu read them meanwhile, or a file was added since)
+                return;
+            const auto keep = keys::typingpiano::layoutName (safe->typingLayout);
+            keys::typingpiano::setUserLayouts (*files);
+            safe->typingLayoutsRead = true;
+            safe->typingLayout = keys::typingpiano::layoutIndex (keep);
+        });
+    }).detach();
 }
 
 void MainComponent::showTypingPianoMenu()
@@ -9215,10 +9264,14 @@ void MainComponent::applyStepEdit()
 
 bool MainComponent::toolbarFrame (double nowMs)
 {
-    const auto moved = output.update (nowMs);
-    timeDisplay.update();
-    secondaryTime.update(); // (round 190so: nothing while hidden)
-    songPosition.update();
+    const auto moved = output.update (nowMs); // (the display's rate: on Windows its own GPU overlay)
+    // round 190y4 (P1): the time readouts and the song position on the readouts' frames (ui/FrameTicker.h)
+    if (ui::FrameTicker::readoutFrame())
+    {
+        timeDisplay.update();
+        secondaryTime.update(); // (round 190so: nothing while hidden)
+        songPosition.update();
+    }
     return moved || engine.getTransport().playing.load (std::memory_order_relaxed);
 }
 
@@ -10860,7 +10913,10 @@ void MainComponent::startSession()
         });
     }
     sessionMarker = folder.getChildFile ("session-running-" + juce::String (crashguard::processId()) + ".txt");
-    safewrite::replaceWithText (sessionMarker, juce::String::fromUTF8 (safety::sessionMarkerText (juce::Time::getCurrentTime().toMilliseconds(),
+    // round 190wv (W4 P3): written off the message thread — its flush to the disk held the start-up 0.3 s, and 14.6 s
+    // once while other programs wrote a lot (strace of the Linux start); it is on the disk a moment later, long before a
+    // session has work a backup would bring back
+    safewrite::replaceWithTextLater (sessionMarker, juce::String::fromUTF8 (safety::sessionMarkerText (juce::Time::getCurrentTime().toMilliseconds(),
                                                                                                     crashguard::processId(), crashguard::processStartTime())
                                                                           .c_str()));
     // takes that were recording when LYNX stopped (crash, power loss, closed while recording): after the backup offer

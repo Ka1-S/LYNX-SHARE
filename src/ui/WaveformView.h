@@ -51,12 +51,24 @@ public:
     // --snapshot / tests: waits until every queued analysis is done.
     bool waitUntilIdle (int timeoutMs);
 
+    // Round 190wv (W4 P9): other work for the views that must stay off the message thread (a clip's played span that
+    // needs its file decoded), on the same workers: waitUntilIdle covers it, and shut-down waits for it
+    void runInBackground (std::function<void()> work);
+
     // UI thread (round 190tm): the file changed on disk (Channel settings › Reload): the waveform held for `path` goes, and
     // one still being analysed is dropped when it ends; the next find() analyses the file again. Every view repaints.
     void forget (const juce::String& path);
 
     // the settings changed: every view repaints
-    void settingsChanged() { sendChangeMessage(); }
+    void settingsChanged()
+    {
+        ++repaintAll;
+        sendChangeMessage();
+    }
+
+    // (round 190y7) counts the changes every view repaints for (settingsChanged, forget); the other changes are a waveform
+    // that became ready, which only a view still waiting for one needs (message thread)
+    unsigned repaintAllCount() const noexcept { return repaintAll; }
 
     static juce::File diskFolder();
 
@@ -76,6 +88,7 @@ private:
     std::map<juce::String, bool> state; // true = pending, false = failed
     std::set<juce::String> stale;       // (round 190tm) forgotten while pending: that analysis is dropped
     std::atomic<bool> cancel { false };
+    unsigned repaintAll = 0; // (round 190y7, message thread)
     juce::AudioFormatManager formats;
     juce::Image scratch;
     juce::ThreadPool pool { juce::ThreadPoolOptions {}.withThreadName ("LYNX waveforms").withNumberOfThreads (2) };

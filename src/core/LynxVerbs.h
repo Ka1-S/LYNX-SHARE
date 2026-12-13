@@ -163,6 +163,8 @@ public:
     void reset() noexcept;
     // processes the wet signal in place (the dry/wet is the front-end's)
     void process (float* left, float* right, int n, const Settings& s) noexcept;
+    // round 190wv (W4 P4, EffectSlot::engineRev 7): law 1's per-sample sines as rotations; false = std::sin as before
+    void setFastMod (bool on) noexcept;
 
 private:
     struct Impl;

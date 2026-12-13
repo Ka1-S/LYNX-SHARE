@@ -1754,8 +1754,18 @@ bool dockOrKeepAbove (juce::DocumentWindow& window)
     // issue #191: opened from a floating panel window in the Clip-launch or Simple layout, it would dock behind that
     // window: it opens as a window of its own (above the main window, as the panel) instead
     const auto fromFloating = layoutstyle::current() != layoutstyle::Style::pattern && openedFromFloatingPanel();
-    if (area == nullptr || editorsDetached || fromFloating || ! nativechild::dockingEnabled() || ! area->isShowing() || ! window.isOnDesktop())
+    // round 190wv (W4 item 1, Windows): a window made off the desktop (DocumentWindow's addToDesktop false) docks without a
+    // top-level window made first (three native windows per editor before: made, made again for the native title bar,
+    // then a child window), and goes on the desktop only when it does not dock
+    const auto madeOff = ! window.isOnDesktop() && window.getParentComponent() == nullptr;
+    const auto toDesktop = [&window, madeOff] {
+        if (! madeOff)
+            return;
+        window.addToDesktop (window.getDesktopWindowStyleFlags()); // (shown as its visible flag says)
+    };
+    if (area == nullptr || editorsDetached || fromFloating || ! nativechild::dockingEnabled() || ! area->isShowing() || ! (window.isOnDesktop() || madeOff))
     {
+        toDesktop();
         keepAboveMainWindow (window);
         return false;
     }

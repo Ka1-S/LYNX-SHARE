@@ -14,6 +14,14 @@
 
 namespace lynx
 {
+namespace
+{
+thread_local bool tickFrame = false; // (ScopedTickFrame; blockGrid below)
+} // namespace
+
+ScopedTickFrame::ScopedTickFrame (bool on) noexcept : was (tickFrame) { tickFrame = on; }
+ScopedTickFrame::~ScopedTickFrame() noexcept { tickFrame = was; }
+
 void EventBuffer::add (const NoteEvent& e) noexcept
 {
     if (count < capacity)
@@ -61,6 +69,44 @@ double flSampleOf (double samples) noexcept
     return std::nearbyint (samples);
 }
 
+// Round 190wv (Song::tempoRev 1, a moving tempo held per FL tick): the renderer cuts its blocks where the tempo moves on,
+// and such a block starts between two samples of tick / tps's grid (ScopedTickFrame). A tick's sample then counts from the
+// block's own start, ties upwards (the same rounding on both sides of a tempo stretch's border: the note on a stretch's
+// first tick plays once, in the stretch that holds its sample). A block on a whole sample of tick / tps — every block of
+// a song of one tempo, also with a tempo clip that holds it, and tempoRev 0's block-held tempo — keeps FL's ties to even
+// (flSampleOf), bit for bit as before (the final gold 32: Thief's flat tempo clip moved its off-grid notes and cuts one
+// sample at 183.75 samples per tick). (tickFrame, above)
+
+// The block's first sample on tick / tps's grid: fractional in a tick frame unless within 1e-3 of a whole sample (the
+// renderer's position adds up block by block, so a song of one tempo drifts off its whole samples: ~2e-6 samples after
+// 4 minutes at 150 BPM, past 1e-6 from ~110 s on. A tick frame's piece that starts that near a whole sample rounds as
+// FL's ties to even — the same sample but within 1e-3 of a tie). Worked out once per block and note: the per-event
+// rounding below then only tests the flag (the plugin quality gate: nativebench's instruments, +2.8 instr/sample at
+// 128 when it tested the tick frame and floor (first) per event)
+struct BlockGrid
+{
+    double first;
+    bool fractional;
+};
+
+BlockGrid blockGrid (double start, double tps) noexcept
+{
+    const auto q = start / tps;
+    const auto whole = std::nearbyint (q);
+    if (tickFrame) [[unlikely]]
+        if (std::abs (q - whole) > 1.0e-3)
+            return { q, true };
+    return { whole, false };
+}
+
+// Tick `tick`'s sample in the block that starts at `grid` (blockGrid)
+double sampleInBlock (double tick, double tps, const BlockGrid& grid) noexcept
+{
+    if (grid.fractional) [[unlikely]]
+        return std::floor (tick / tps - grid.first + 0.5);
+    return flSampleOf (tick / tps) - grid.first;
+}
+
 // Emits an event for each repetition of tick `t` (within the pattern) whose sample (FL's rounding) falls in the block
 // [start, end).
 // `roll` (a note with Chance or a Velocity Range, round 187c): repetition k is pass k of its draw (core/NoteChance.h), so
@@ -69,13 +115,16 @@ void emitOccurrences (double t, std::int64_t loopLength, double start, double en
                       NoteEvent event, EventBuffer& out, const chance::Roll* roll = nullptr) noexcept
 {
     const auto len = (double) loopLength;
-    const auto first = std::nearbyint (start / tps); // the block's first sample (start is a whole sample)
     // first repetition k with t + k*len >= start - one sample
     auto k = std::ceil ((start - tps - t) / len);
+    auto tick = t + k * len;
+    if (tick >= end)
+        return; // (most calls: no repetition in this block, nothing to round — round 190wv: the grid only from here)
+    const auto grid = blockGrid (start, tps); // the block's first sample (start is a whole sample, but in a tick frame)
 
-    for (auto tick = t + k * len; tick < end; tick += len, k += 1.0)
+    for (; tick < end; tick += len, k += 1.0)
     {
-        const auto offset = flSampleOf (tick / tps) - first;
+        const auto offset = sampleInBlock (tick, tps, grid);
         if (offset < 0.0 || offset >= (double) numSamples)
             continue;
         event.sampleOffset = (int) offset;
@@ -129,19 +178,19 @@ void emitCurves (const Note& note, double occurrence, std::int64_t length, doubl
     const bool lanes[3] = { c.moves (NoteCurveLane::pitch), c.moves (NoteCurveLane::timbre), c.moves (NoteCurveLane::pressure) };
     if (! lanes[0] && ! lanes[1] && ! lanes[2])
         return;
-    const auto first = std::nearbyint (startTick / tps);
+    const auto first = blockGrid (startTick, tps).first;
     const auto step = std::max (64, (numSamples + 15) / 16);
     const auto from = std::max (0.0, std::floor (occurrence / tps - first) + 1.0);
     const auto to = std::min ((double) numSamples - 1.0, std::ceil (((double) occurrence + (double) length) / tps - first) - 1.0);
     if (to < from)
         return;
-    const auto grid = (std::int64_t) first;
+    const auto grid = (std::int64_t) std::nearbyint (first);
     auto j = (std::int64_t) from;
     if (const auto r = (grid + j) % step; r != 0)
         j += step - (r < 0 ? r + step : r);
     for (; (double) j <= to; j += step)
     {
-        const auto rel = (double) (grid + j) * tps - occurrence;
+        const auto rel = (first + (double) j) * tps - occurrence; // (first = grid but in a tick frame)
         if (rel <= 0.0 || rel >= (double) length)
             continue;
         const auto v = curveValuesAt (note, rel);
@@ -221,7 +270,7 @@ void schedulePatternLoop (const Pattern& pattern,
         const auto tick = linearOrigin + t;
         if (tick < startTick - tps || tick >= endTick)
             return;
-        const auto offset = flSampleOf (tick / tps) - std::nearbyint (startTick / tps);
+        const auto offset = sampleInBlock (tick, tps, blockGrid (startTick, tps));
         if (offset < 0.0 || offset >= (double) numSamples)
             return;
         auto e = event;

@@ -3063,6 +3063,19 @@ MixerTrack mixerTrackFromVar (const juce::var& t)
     return track;
 }
 
+// Round 190wv: the tempo can move while the song plays (a tempo automation, a pattern's Tempo events): Song::tempoRev matters
+static bool tempoMovesIn (const Song& song)
+{
+    for (const auto& a : song.automations)
+        if (a.target.kind == AutomationTargetKind::tempo)
+            return true;
+    for (const auto& p : song.patterns)
+        for (const auto& lane : p.events)
+            if (lane.target.kind == AutomationTargetKind::tempo && ! lane.events.empty())
+                return true;
+    return false;
+}
+
 juce::String toJson (const Song& song, bool stampVersion)
 {
     auto root = std::make_unique<juce::DynamicObject>();
@@ -3079,6 +3092,8 @@ juce::String toJson (const Song& song, bool stampVersion)
         root->setProperty ("beatUnit", meterUnit (song.beatUnit));
     if (song.flAutomationPpq > 0) // (round 190tk: FL's automation timing, an imported FL project's PPQ; older files: LYNX's)
         root->setProperty ("flAutomationPpq", song.flAutomationPpq);
+    if (song.tempoRev > 0 && tempoMovesIn (song)) // (round 190wv: a moving tempo held per FL tick; older files: per audio block)
+        root->setProperty ("tempoRev", song.tempoRev);
 
     if (song.swing > 0.0f)
         root->setProperty ("swing", projectNumber (song.swing, 1000.0f));
@@ -5408,6 +5423,11 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
         for (auto& c : song.channels)
             if (c.instrument == InstrumentKind::audioClip)
                 c.sampler.clipNoteLegacy = true;
+    // Round 190wv (W4 E-tempoMap): a file with a moving tempo and no "tempoRev" (saved before 0.1.35) holds it per audio
+    // block as it did; one whose tempo never moves has nothing to hear either way and gets FL's per-tick law (the key is
+    // written only with a moving tempo, so a song without one saves as before). Round 190xg: 2 = FL's tempo clip reading
+    // too (Song::tempoRev); a file saved with 1 keeps 1, one without a moving tempo gets the newest.
+    song.tempoRev = root.hasProperty ("tempoRev") ? juce::jlimit (0, Song::newestTempoRev, (int) root.getProperty ("tempoRev", Song::newestTempoRev)) : (tempoMovesIn (song) ? 0 : Song::newestTempoRev);
     return song;
 }
 } // namespace

@@ -369,7 +369,7 @@ public:
     void setScrollTicksForTests (double t) { scrollTicks = juce::jmax (0.0, t); updateScrollBars(); repaint(); } // (round 190uo)
     OverviewBar& overviewForSnapshot() noexcept { return overview; }                                          // (round 190uo)
     static constexpr int rulerTopForSnapshot() noexcept { return rulerTop; }                                  // (round 190uo)
-    void settleViewForSnapshot() { settleViewGlide(); }                                                       // (round 190uo)
+    void settleViewForSnapshot() { settleViewGlide(); for (int i = 0; i < 200 && zoomGlide.active; ++i) zoomGlideFrame(); }                                                       // (round 190uo; 190wv: the zoom glide too)
     double pixelsPerTickForTests() const noexcept { return pixelsPerTick; }
     int scrollYForTests() const noexcept { return scrollY; } // (round 190tb: FL's plain arrows scroll)
     void setViewForTests (double firstTick, int rowPixels, int centreKey)
@@ -965,7 +965,9 @@ private:
     // `immediate`: a trackpad's smooth scroll moves the view at once (the fingers carry it; round 170e)
     void glideBy (double ticks, double pixels, bool immediate = false);
     void glideFrame();
-    ui::OnDemandVBlank vblank { *this, [this] { glideFrame(); return gliding; } }; // (attached only while gliding)
+    gesture::ZoomGlide zoomGlide; // round 190wv (W4 P1): Ctrl+wheel zoom on the display's frames
+    void zoomGlideFrame();
+    ui::OnDemandVBlank vblank { *this, [this] { glideFrame(); zoomGlideFrame(); return gliding || zoomGlide.active; } }; // (attached only while gliding)
     ui::FrameTicker frames { *this, [this] (double ms) { return playheadFrame (ms); } };
     // round 190ip: while playing, the GPU moves the playhead over the view (ui/MotionOverlay.h) instead of repainting its
     // column every frame; stopped (or when the overlay cannot) it is painted as before

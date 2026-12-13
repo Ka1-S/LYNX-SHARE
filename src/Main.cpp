@@ -25,6 +25,7 @@
 #include "core/SongBytes.h" // round 190rn (src/Perf190rnCheck.inc)
 #include "core/SectionOps.h"    // round 190ol (P1: the Sections lane)
 #include "core/SignatureEdit.h" // round 190ol (P6)
+#include "ui/ImageCaches.h" // round 190wv
 #include "ui/SectionsLane190ol.h" // round 190ol (P1: the shot route drives the lane)
 #include "ui/ChordLane190pf.h"  // round 190pf (P13: the shot route drives the lane)
 #include "ui/SmartTempo190pf.h" // round 190pf (P12)
@@ -338,6 +339,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "core/SoundLibrary.h"
 #include "ui/MidiToolsPanel.h"
 #include "ui/FrameProbe.h"
+#include "ui/WindowFrames.h" // (round 190wd: --uiperf frames per native window)
 #include "ui/MotionOverlay.h"
 #include "ui/UiTrace.h"
 #include "core/MixerOps.h"
@@ -2615,6 +2617,18 @@ public:
             const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
             const auto result = round190wcCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190wc=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--perf190wvtest"))
+        {
+            // LYNX --perf190wvtest report.txt (round 190wv, W4 P3: the layout saved off the message thread; also in
+            // --selftest): src/Perf190wvCheck.inc
+            juce::String log;
+            const auto i = args.indexOf ("--perf190wvtest");
+            const auto result = perf190wvCheck (log);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "perf190wv=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -7335,6 +7349,9 @@ public:
         remoteControl = nullptr; // cancels queued control work before its engine and UI go
         quitMark ("quit: window state saved, remote control closed");
         mainWindow = nullptr; // the UI goes before the engine
+        // round 190wv: the drawing caches' pictures (some drawn without readback, ui/ImageReadback.h) go while the graphics
+        // device is still there, not at exit with the statics that hold them
+        lynx::ui::clearImageCaches();
         quitMark ("quit: main window deleted");
         graphicsDeviceJob = {}; // (round 190hd: the graphics device's holder, after every window)
         lynx::updater::shutdown(); // (a check or download in flight stops)
@@ -11791,8 +11808,8 @@ private:
             const auto rels = lynx::olderlynx::releases();
             if (oscParam < 0)
                 rollup032Result = "ERROR set-up: no 3x Osc FL target";
-            else if (song.channels[(std::size_t) first].engineRev != 6 || song.channels[(std::size_t) fontChannel].engineRev != 6) // (round 190qo: 5, issue #271's slide velocity; round 190qz: 6)
-                rollup032Result = "ERROR set-up: a new channel is not at revision 6";
+            else if (song.channels[(std::size_t) first].engineRev != 8 || song.channels[(std::size_t) fontChannel].engineRev != 8) // (round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190wv: 8)
+                rollup032Result = "ERROR set-up: a new channel is not at revision 8";
             else if (rels.size() != 6 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.28" || rels[5] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first)
                 rollup032Result = "ERROR the release list: " + rels.joinIntoString (" ");
             for (const auto* release : { "0.1.31", "0.1.30", "0.1.28" })
@@ -12215,6 +12232,9 @@ private:
         // round 190vq: #411 the Piano roll Chopper, #407 Clone keeps names, #412 the shortcut set (src/Round190vqCheck.inc)
         juce::String round190vqLog;
         const auto round190vqResult = round190vqCheck (round190vqLog);
+        // round 190wv: W4 P3, the layout saved off the message thread (src/Perf190wvCheck.inc)
+        juce::String perf190wvLog;
+        const auto perf190wvResult = perf190wvCheck (perf190wvLog);
         // round 190vy: #437 the wheel gesture latch on the Theme page (src/Round190vyCheck.inc)
         juce::String round190vyLog;
         const auto round190vyResult = round190vyCheck (round190vyLog);
@@ -13781,7 +13801,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -13943,6 +13963,7 @@ private:
                << "round190vy=" << round190vyResult << (round190vyResult == "OK" ? juce::String() : " | " + round190vyLog.replace ("\n", "; ")) << "\n"
                << "round190wc=" << round190wcResult << (round190wcResult == "OK" ? juce::String() : " | " + round190wcLog.replace ("\n", "; ")) << "\n"
                << "round190wm=" << round190wmResult << (round190wmResult == "OK" ? juce::String() : " | " + round190wmLog.replace ("\n", "; ")) << "\n"
+               << "perf190wv=" << perf190wvResult << (perf190wvResult == "OK" ? juce::String() : " | " + perf190wvLog.replace ("\n", "; ")) << "\n"
                << "round190vu=" << round190vuResult << (round190vuResult == "OK" ? juce::String() : " | " + round190vuLog.replace ("\n", "; ")) << "\n"
                << "round190vi=" << round190viResult << (round190viResult == "OK" ? juce::String() : " | " + round190viLog.replace ("\n", "; ")) << "\n"
                << "round190vm=" << round190vmResult << (round190vmResult == "OK" ? juce::String() : " | " + round190vmLog.replace ("\n", "; ")) << "\n"
@@ -19598,11 +19619,13 @@ private:
             LynxApplication& app;
             juce::File report;
             juce::String text;
+            std::shared_ptr<UiPerfLatency> wheelLatency; // round 190xz: every wheel step's input -> paint (wheelAt arms it)
             std::vector<Step> steps;
             std::size_t step = 0;
             int frame = -1;
             std::vector<double> times, rendered; // whole frames (event + paint + blit, when this timer paints) / the window's paints
             std::vector<double> frames;          // round 173f: the time of every frame the window painted (ui/FrameProbe.h)
+            std::pair<int, int> overlayStart;    // round 190y4: MotionOverlay framesShown / fallbacks at the step's start
             double paintedPixels = 0.0;          // round 190ge: the dirty area of those frames, summed (overdraw / repaint storms)
             double setupMs = 0.0, wallStart = 0.0;
             double cpuStart = 0.0; // process CPU seconds (std::clock is wall time on Windows)
@@ -19661,15 +19684,28 @@ private:
                 auto& s = steps[step];
                 if (frame < 0)
                 {
+                    // round 190wv: the stall sampler runs from before the step's set-up, so a slow "show" (a window or menu
+                    // opening) is sampled too; setup-<step>.txt holds the set-up's span (the samples' clock)
+                    if (stallsFolder.isNotEmpty())
+                        lynx::crashguard::startStallSampler ({ "swap chain", "VBlank", "Timer" }, 2000, &app.engine->getOverloadGuard().stateTag());
                     const auto t0 = juce::Time::getMillisecondCounterHiRes();
                     if (s.setup)
                         s.setup();
                     paintNow();
                     setupMs = juce::Time::getMillisecondCounterHiRes() - t0;
+                    if (stallsFolder.isNotEmpty())
+                    {
+                        juce::File (stallsFolder).createDirectory();
+                        juce::File (stallsFolder).getChildFile ("setup-" + juce::String ((int) step) + ".txt")
+                            .replaceWithText (juce::String (t0, 3) + " " + juce::String (t0 + setupMs, 3) + "\n");
+                    }
                     times.clear();
                     rendered.clear();
                     frames.clear();
+                    if (wheelLatency != nullptr) // (round 190xz: the set-up's own wheel, none expected, is not this step's)
+                        wheelLatency->take ({});
                     paintedPixels = 0.0;
+                    lynx::ui::windowframes::Registry::get().reset(); // (round 190wd: every native window's frames)
                     wallStart = juce::Time::getMillisecondCounterHiRes();
                     cpuStart = lynx::processCpuSeconds();
                     messageCpuStart = lynx::threadCpuSeconds();
@@ -19684,8 +19720,6 @@ private:
                     if (const auto prio = juce::SystemStats::getEnvironmentVariable ("LYNX_UIPERF_DRVPRIO", {}); prio.isNotEmpty())
                         text << "    (driver threads at priority " << prio.getIntValue() << ": "
                              << lynx::setThreadPriorities ({ "module:nvwgf2um", "module:amdxx", "module:atidxx", "module:igd10", "module:igd12" }, false, prio.getIntValue()) << " set)\n";
-                    if (stallsFolder.isNotEmpty())
-                        lynx::crashguard::startStallSampler ({ "swap chain", "VBlank", "Timer" }, 2000, &app.engine->getOverloadGuard().stateTag());
                     presentsStart = uiPerfPresents();
                     if (threadsWanted) // round 190ih: LYNX_UIPERF_THREADS=1, the CPU of every thread over the step
                         threadsStart = lynx::threadCpuList();
@@ -19693,6 +19727,7 @@ private:
                     cyclesStart = lynx::processCpuCycles();
                     tickersStart = lynx::ui::FrameTicker::perOwner();
                     coveredStart = lynx::nativechild::coveredSkips().load();
+                    overlayStart = { lynx::ui::MotionOverlay::framesShown().load(), lynx::ui::MotionOverlay::fallbacks().load() };
                     if (const auto* pool = app.engine->getWorkerPool())
                         poolStart = pool->stats();
                     rtStart = app.engine->getRtStats().snapshot();
@@ -19719,9 +19754,14 @@ private:
                      << "    timed here (event + paint + blit): " << stats (times)
                      << "\n    window frames (probe): " << lynx::ui::FrameStats::of (frames, wall).describe()
                      << ", painted " << juce::String (wall > 0.0 ? paintedPixels / wall / 1000.0 : 0.0, 2) << " Mpx/s"
+                     << [] { const auto t = lynx::ui::windowframes::Registry::get().describe ("    per "); return t.isEmpty() ? juce::String() : "\n" + t.trimEnd(); }()
                      << "\n    CPU " << juce::String (wall > 0.0 ? 100.0 * cpu / wall : 0.0, 0) << "% (process, " << juce::String (wall / 1000.0, 1) << " s), message thread "
                      << juce::String (wall > 0.0 ? 100.0 * messageCpu / wall : 0.0, 1) << "%, audio device "
                      << juce::String (audioLoadTicks > 0 ? 100.0 * audioLoadSum / audioLoadTicks : 0.0, 1) << "%\n";
+                // round 190xz: a step that turned the wheel: each event to the first frame over its view ("missed": an event
+                // whose view painted nothing before the next one, e.g. a scroll already at its end)
+                if (wheelLatency != nullptr && (wheelLatency->armedAt >= 0.0 || ! wheelLatency->ms.empty() || wheelLatency->missed > 0))
+                    text << wheelLatency->take ("a wheel event, its first frame over the view");
                 if (peerPid > 0 && wall > 0.0)
                     text << "    peer process " << peerPid << " CPU " << juce::String (100.0 * 1000.0 * (peerCpuSeconds (peerPid) - peerCpuStart) / wall, 1) << "%\n";
                 // round 190jy: every LYNX window's Direct2D presents (the main window's and each native child's) and how
@@ -19814,6 +19854,14 @@ private:
                     }
                     text << "; covered skips " << juce::String (1000.0 * (double) (lynx::nativechild::coveredSkips().load() - coveredStart) / wall, 0) << "/s\n";
                 }
+                // round 190y4: the moving marks on the GPU overlay (ui/MotionOverlay.h): the frames it showed (a playhead
+                // moved without any window's paint) and the show() calls that fell back to the view's own paint
+                if (wall > 0.0)
+                    if (const auto shown = lynx::ui::MotionOverlay::framesShown().load() - overlayStart.first,
+                        fell = lynx::ui::MotionOverlay::fallbacks().load() - overlayStart.second;
+                        shown > 0 || fell > 0)
+                        text << "    overlay: " << juce::String (1000.0 * shown / wall, 1) << " frames/s shown, " << juce::String (1000.0 * fell / wall, 1)
+                             << " fallbacks/s, readouts at " << juce::String (lynx::ui::FrameTicker::readoutHz(), 1) << " Hz\n";
                 if (stallsFolder.isNotEmpty())
                 {
                     juce::File (stallsFolder).createDirectory();
@@ -19857,6 +19905,7 @@ private:
                 text << "mouse position query: " << juce::String ((juce::Time::getMillisecondCounterHiRes() - q0) / 100.0, 3) << " ms\n";
                 app.mainWindow->onFrame = nullptr;
                 app.mainWindow->watchFrames ({});
+                lynx::ui::windowframes::Registry::get().onAnyFrame = nullptr;
                 app.engine->stop();
                 text << "result=OK\n";
                 report.replaceWithText (text);
@@ -19866,10 +19915,31 @@ private:
         };
 
         auto* ui = &mainWindow->getContent();
-        auto wheelAt = [this] (juce::Component& target, float dx, float dy, juce::ModifierKeys mods) {
-            auto* peer = mainWindow->getPeer();
+        // round 190xz: on Windows a notch of the wheel is what JUCE reports for one (60/256, core/EditorGestures.h
+        // windowsWheelNotch). The steps' 0.15 is under 3/4 of it, so on Windows every event was a touchpad's piece of a
+        // notch (flmods::normalisedWheel: smooth, no glide, a small part of a notch's distance): the Windows wheel rows
+        // (zoom 20 fps, the Browser's 10 frames, the scrolls at the event rate) measured that path, not a wheel's.
+        // LYNX_UIPERF_WHEEL=touchpad keeps those pieces (the earlier rounds' numbers); elsewhere 0.15 is a notch already.
+        static const bool windowsNotches = [] {
+           #if JUCE_WINDOWS
+            return juce::SystemStats::getEnvironmentVariable ("LYNX_UIPERF_WHEEL", {}) != "touchpad";
+           #else
+            return false;
+           #endif
+        }();
+        auto wheelLatency = std::make_shared<UiPerfLatency>(); // (round 190xz)
+        auto wheelAt = [this, wheelLatency] (juce::Component& target, float dx, float dy, juce::ModifierKeys mods) {
+            auto* peer = target.getPeer(); // (round 190wd: the target's own window: on Windows the docked panels are native child windows)
             if (peer == nullptr || ! target.isShowing())
                 return;
+            if (mainWindow != nullptr)
+                wheelLatency->arm (mainWindow->getLocalArea (&target, target.getLocalBounds()));
+            if (windowsNotches)
+            {
+                constexpr auto notch = 60.0f / 256.0f; // (core/EditorGestures.h windowsWheelNotch)
+                dx = dx > 0.0f ? notch : dx < 0.0f ? -notch : 0.0f;
+                dy = dy > 0.0f ? notch : dy < 0.0f ? -notch : 0.0f;
+            }
             juce::ModifierKeys::currentModifiers = mods;
             const auto local = peer->globalToLocal (target.localPointToGlobal (target.getLocalBounds().getCentre()).toFloat());
             juce::MouseWheelDetails wheel { dx, dy, false, false, false };
@@ -19878,11 +19948,12 @@ private:
         };
 
         auto run = std::make_unique<UiPerf> (*this, report);
+        run->wheelLatency = wheelLatency;
         mainWindow->onFrame = [r = run.get()] (double ms) { if (r->frame >= 0) r->rendered.push_back (ms); };
         // round 173f: every frame the window paints; a fader drag's moves count as shown when a frame covers the fader
         auto drag = std::make_shared<UiPerfDrag>();
         auto latency = std::make_shared<UiPerfLatency>(); // (round 190ry)
-        mainWindow->watchFrames ([r = run.get(), drag, latency] (double now, juce::Rectangle<int> area) {
+        mainWindow->watchFrames ([r = run.get(), drag, latency, wheelLatency] (double now, juce::Rectangle<int> area) {
             if (r->frame >= 0)
             {
                 r->frames.push_back (now);
@@ -19890,14 +19961,28 @@ private:
             }
             drag->framePainted (now, area);
             latency->framePainted (now, area);
+            wheelLatency->framePainted (now, area);
         });
+        // round 190wd: a probe on every native window (ui/WindowFrames.h); the frames of the windows other than the main one
+        // (on Windows the docked Playlist, Piano roll, Channel rack and Mixer are native child windows) also count for the
+        // fader drag and the input -> paint latency, in the main window's coordinates (they were "missed" there before)
+        lynx::ui::windowframes::Registry::get().onAnyFrame = [this, drag, latency, wheelLatency] (juce::Component& window, double now, juce::Rectangle<int> area) {
+            if (mainWindow == nullptr || &window == mainWindow.get())
+                return;
+            const auto inMain = mainWindow->getLocalArea (nullptr, window.localAreaToGlobal (area));
+            drag->framePainted (now, inMain);
+            latency->framePainted (now, inMain);
+            wheelLatency->framePainted (now, inMain);
+        };
+        lynx::ui::windowframes::Registry::get().start();
         run->text << "project: " << project.getFullPathName() << "\n"
                    << "LYNX " << getApplicationVersion() << ", " << juce::SystemStats::getOperatingSystemName() << ", "
                    << juce::SystemStats::getCpuModel() << ", window " << mainWindow->getWidth() << "x" << mainWindow->getHeight()
                    << ", scale " << juce::String (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr
                                                      ? juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->scale : 1.0, 2)
                    << ", audio device " << (engine->getDeviceManager().getCurrentAudioDevice() != nullptr ? engine->getDeviceManager().getCurrentAudioDevice()->getName() : juce::String ("none")) << "\n"
-                   << "load " << juce::String (loadMs / 1000.0, 2) << " s\n";
+                   << "load " << juce::String (loadMs / 1000.0, 2) << " s\n"
+                   << "wheel steps: " << (windowsNotches ? "a Windows notch per event (60/256)" : "0.15 per event") << "\n";
         const auto none = juce::ModifierKeys();
         // discussion #10 (round 173f): the reporter's screen — the Channel Rack and the Mixer open, the pattern playing —
         // watched as it is, then insert 3's fader dragged up and down with the mouse (125 moves a second through the
@@ -19953,10 +20038,10 @@ private:
                                         strips.setLayout (lynx::mixerlayout::Layout::extraLarge);
                                     }
                                 },
-                                [this, ui, scrollTrace] (int f) {
+                                [ui, scrollTrace] (int f) {
                                    auto& mixer = ui->getMixerForSnapshot();
                                    auto& strips = mixer.getStripsForSnapshot();
-                                   auto* peer = mainWindow->getPeer();
+                                   auto* peer = strips.getPeer(); // (round 190wd: the Mixer's own window when docked)
                                    if (peer == nullptr || ! strips.isShowing())
                                        return;
                                    const auto centre = strips.getLocalPoint (&mixer, mixer.getLocalBounds().getCentre());
@@ -20021,10 +20106,12 @@ private:
         run->steps.push_back ({ "playlist scroll sideways", {},
                                  [wheelAt, ui, none] (int f) { wheelAt (ui->getPlaylistForSnapshot(), f < 40 ? -0.15f : 0.15f, 0.0f, none); }, 80 });
         // round 174f: Ctrl+wheel zoom, a notch every third frame (~20 a second), three in then three out, as dupmon drives it
+        // (round 190wv, W4 P1's A/B: LYNX_UIPERF_ZOOM_EVERY=<n> frames between notches, default 3)
+        static const int zoomEvery = juce::jlimit (1, 30, juce::SystemStats::getEnvironmentVariable ("LYNX_UIPERF_ZOOM_EVERY", "3").getIntValue());
         run->steps.push_back ({ "playlist zoom (Ctrl+wheel)", {},
                                  [wheelAt, ui] (int f) {
-                                     if (f % 3 == 0)
-                                         wheelAt (ui->getPlaylistForSnapshot(), 0.0f, (f / 9) % 2 == 0 ? 0.15f : -0.15f, juce::ModifierKeys (juce::ModifierKeys::ctrlModifier));
+                                     if (f % zoomEvery == 0)
+                                         wheelAt (ui->getPlaylistForSnapshot(), 0.0f, (f / zoomEvery / 3) % 2 == 0 ? 0.15f : -0.15f, juce::ModifierKeys (juce::ModifierKeys::ctrlModifier));
                                  }, 120 });
         run->steps.push_back ({ "playlist after the zoom (settles)", {}, {}, 500 });
         // round 190qe (TOP-NEXT R1): "edgescroll" — a clip held 20 px past the Playlist's right edge for 2 s: the view runs on
@@ -20040,8 +20127,8 @@ private:
                 int stalls = 0, longestStall = 0, run = 0;
             };
             auto feel = std::make_shared<FeelPerf>();
-            auto inject = [this] (juce::Component& target, juce::Point<int> p, bool down) {
-                auto* peer = mainWindow->getPeer();
+            auto inject = [] (juce::Component& target, juce::Point<int> p, bool down) {
+                auto* peer = target.getPeer(); // (round 190wd: the target's own window)
                 if (peer == nullptr)
                     return;
                 const auto mods = down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys();
@@ -20123,8 +20210,28 @@ private:
                                    } });
         }
         run->steps.push_back ({ "whole window repainted", {}, [this] (int) { mainWindow->repaint(); }, 40 });
-        run->steps.push_back ({ "channel rack scroll", [ui] { ui->selectTabForSnapshot (0); },
-                                 [wheelAt, ui, none] (int f) { wheelAt (ui->getRackViewportForSnapshot(), 0.0f, f < 30 ? -0.25f : 0.25f, none); }, 60 });
+        // (round 190xz, audit row 108: how many of the wheel events moved the view, and its range: a rack shorter than a few
+        // notches past the view ends its scroll early, and the frames stop with it)
+        auto rackScroll = std::make_shared<std::array<int, 4>>(); // moves, events, lowest y, highest y
+        run->steps.push_back ({ "channel rack scroll", [ui, rackScroll] { ui->selectTabForSnapshot (0); *rackScroll = { 0, 0, 1 << 30, -1 }; },
+                                 [wheelAt, ui, none, rackScroll] (int f) {
+                                     auto* vp = dynamic_cast<juce::Viewport*> (&ui->getRackViewportForSnapshot());
+                                     const auto before = vp != nullptr ? vp->getViewPositionY() : 0;
+                                     wheelAt (ui->getRackViewportForSnapshot(), 0.0f, f < 30 ? -0.25f : 0.25f, none);
+                                     const auto after = vp != nullptr ? vp->getViewPositionY() : 0;
+                                     auto& r = *rackScroll;
+                                     r[0] += after != before ? 1 : 0;
+                                     ++r[1];
+                                     r[2] = juce::jmin (r[2], after);
+                                     r[3] = juce::jmax (r[3], after);
+                                 }, 60, [ui, rackScroll] {
+                                     auto* vp = dynamic_cast<juce::Viewport*> (&ui->getRackViewportForSnapshot());
+                                     const auto& r = *rackScroll;
+                                     return "    wheel events that moved the view: " + juce::String (r[0]) + " of " + juce::String (r[1]) + ", view y "
+                                            + juce::String (r[2]) + " .. " + juce::String (r[3]) + " (content "
+                                            + juce::String (vp != nullptr && vp->getViewedComponent() != nullptr ? vp->getViewedComponent()->getHeight() : 0)
+                                            + " px, view " + juce::String (vp != nullptr ? vp->getViewHeight() : 0) + " px)\n";
+                                 } });
         // round 190ge: the other main views while the pattern plays, then every view with the transport stopped and
         // nothing moving (an idle view should paint nothing: its frames and painted area are the repaint storms), then
         // the Clip-launch grid playing
@@ -20250,7 +20357,11 @@ private:
                                    engine->launcherCommand ({ lynx::launcher::Command::Type::stopAll });
                                    return "    tracks playing a clip: " + juce::String (playing) + "\n";
                                } });
-        run->steps.push_back ({ "idle: clip grid, stopped", [this] { engine->stop(); }, {}, 3000, [ui] { ui->setClipLaunchWorkflow (false); return juce::String(); } });
+        run->steps.push_back ({ "idle: clip grid, stopped", [this] { engine->stop(); }, {}, 3000 });
+        // round 190xz (audit row 295): the step above is the Session mixer's meters falling after Stop (their hold line, then
+        // the fall); this one, 3 to 9 s after Stop, shows the frames end once they rest
+        run->steps.push_back ({ "idle: clip grid, 3 to 9 s after Stop (the meters settle)", {}, {}, 6000,
+                                 [ui] { ui->setClipLaunchWorkflow (false); return juce::String(); } });
         // round 190jn: the Clip-launch layout's Arrangement (Live's look: 19 px lanes, colour blocks, dark waveforms) playing,
         // then idle
         run->steps.push_back ({ "clip arrangement, song playing", [this, ui] {
@@ -20606,8 +20717,8 @@ private:
                         if (auto* p = c->getPeer())
                             p->performAnyPendingRepaintsNow();
             };
-            auto mouse = [this] (juce::Component& target, juce::Point<int> p, juce::ModifierKeys mods) {
-                auto* peer = mainWindow->getPeer();
+            auto mouse = [] (juce::Component& target, juce::Point<int> p, juce::ModifierKeys mods) {
+                auto* peer = target.getPeer(); // (round 190wd: the target's own window)
                 if (peer == nullptr)
                     return;
                 juce::ModifierKeys::currentModifiers = mods;
@@ -20632,8 +20743,8 @@ private:
                                      [wheelAt, ui, none] (int f) { wheelAt (ui->getPlaylistForSnapshot(), f < 40 ? -0.15f : 0.15f, 0.0f, none); }, 80 });
             run->steps.push_back ({ "q3 playlist zoom (Ctrl+wheel), song playing", {},
                                      [wheelAt, ui, ctrl] (int f) {
-                                         if (f % 3 == 0)
-                                             wheelAt (ui->getPlaylistForSnapshot(), 0.0f, (f / 9) % 2 == 0 ? 0.15f : -0.15f, ctrl);
+                                         if (f % zoomEvery == 0)
+                                             wheelAt (ui->getPlaylistForSnapshot(), 0.0f, (f / zoomEvery / 3) % 2 == 0 ? 0.15f : -0.15f, ctrl);
                                      }, 120 });
             run->steps.push_back ({ "q3 piano roll scroll down/up, pattern playing", [this, ui, playSong] {
                                        engine->stop();
@@ -20645,8 +20756,8 @@ private:
                                      [wheelAt, ui, none] (int f) { wheelAt (ui->getPianoRollForSnapshot(), f < 40 ? -0.15f : 0.15f, 0.0f, none); }, 80 });
             run->steps.push_back ({ "q3 piano roll zoom (Ctrl+wheel), pattern playing", {},
                                      [wheelAt, ui, ctrl] (int f) {
-                                         if (f % 3 == 0)
-                                             wheelAt (ui->getPianoRollForSnapshot(), 0.0f, (f / 9) % 2 == 0 ? 0.15f : -0.15f, ctrl);
+                                         if (f % zoomEvery == 0)
+                                             wheelAt (ui->getPianoRollForSnapshot(), 0.0f, (f / zoomEvery / 3) % 2 == 0 ? 0.15f : -0.15f, ctrl);
                                      }, 120 });
             run->steps.push_back ({ "q3 mixer scroll sideways, song playing", [this, ui, playSong] {
                                        engine->stop();
@@ -20868,6 +20979,88 @@ private:
                                          return juce::String();
                                      } });
             run->steps.push_back ({ "q3 open: Pattern layout again", [ui, paintAll] { ui->setClipLaunchWorkflow (false); paintAll(); }, {}, 800 });
+        }
+        // round 190wd (0.1.35 performance audit): the views and gestures the steps above leave out - the Browser scrolled
+        // (stopped, then with the song playing), the workspace's panels laid out again as its width changes 4 px a frame (a
+        // panel resize: every docked panel placed again), the Tools guide's window, and a hosted plugin's own editor (the
+        // first plugin channel's) open while the song plays. LYNX_UIPERF_ONLY="q35" runs these alone.
+        {
+            auto playSong = [this] (bool song) {
+                engine->getTransport().songMode = song;
+                engine->rewind();
+                engine->play();
+            };
+            // (round 190xz, audit row 557: the Browser's folders were all closed: 16 rows that fit its view, nothing to scroll,
+            // so the wheel steps measured nothing. The Plugin database is open now (its 1,475 entries), and the report says
+            // how many wheel events moved the list and its range)
+            auto browserScroll = std::make_shared<std::array<int, 4>>(); // moves, events, lowest y, highest y
+            auto browserWheel = [wheelAt, ui, none, browserScroll] (int f) {
+                auto* tree = ui->getBrowserForSnapshot().treeViewForTests();
+                const auto before = tree != nullptr ? tree->getViewPositionY() : 0;
+                wheelAt (tree != nullptr && tree->isShowing() ? static_cast<juce::Component&> (*tree) : ui->getBrowserForSnapshot(), 0.0f,
+                         f < 40 ? -0.15f : 0.15f, none);
+                const auto after = tree != nullptr ? tree->getViewPositionY() : 0;
+                auto& r = *browserScroll;
+                r[0] += after != before ? 1 : 0;
+                ++r[1];
+                r[2] = juce::jmin (r[2], after);
+                r[3] = juce::jmax (r[3], after);
+            };
+            auto browserReport = [ui, browserScroll] {
+                auto* tree = ui->getBrowserForSnapshot().treeViewForTests();
+                const auto& r = *browserScroll;
+                // (what the wheel lands on: the component under the list's centre)
+                juce::String under ("none");
+                if (tree != nullptr && tree->isShowing())
+                    if (auto* c = juce::Desktop::getInstance().findComponentAt (tree->localPointToGlobal (tree->getLocalBounds().getCentre())))
+                        under = juce::String (typeid (*c).name()) + " \"" + c->getComponentID() + "\"";
+                const auto text = "    wheel events that moved the Browser's list: " + juce::String (r[0]) + " of " + juce::String (r[1]) + ", view y "
+                                  + juce::String (r[2]) + " .. " + juce::String (r[3]) + " (content "
+                                  + juce::String (tree != nullptr && tree->getViewedComponent() != nullptr ? tree->getViewedComponent()->getHeight() : 0)
+                                  + " px, view " + juce::String (tree != nullptr ? tree->getViewHeight() : 0) + " px), under the wheel " + under + "\n";
+                *browserScroll = { 0, 0, 1 << 30, -1 };
+                return text;
+            };
+            *browserScroll = { 0, 0, 1 << 30, -1 };
+            run->steps.push_back ({ "q35 browser scroll down/up, stopped", [this, ui] {
+                                       engine->stop();
+                                       ui->showDesktopForSnapshot (false);
+                                       ui->getBrowserForSnapshot().showPluginDatabaseForSnapshot();
+                                   }, browserWheel, 80, browserReport });
+            run->steps.push_back ({ "q35 browser scroll down/up, song playing", [playSong] { playSong (true); }, browserWheel, 80, browserReport });
+            auto workspaceBounds = std::make_shared<juce::Rectangle<int>>();
+            run->steps.push_back ({ "q35 panels resized (the workspace narrower, then wider), song playing", [ui, workspaceBounds] {
+                                       *workspaceBounds = ui->getWorkspaceForSnapshot().getBounds();
+                                   },
+                                     [ui, workspaceBounds] (int f) {
+                                         ui->getWorkspaceForSnapshot().setBounds (workspaceBounds->withTrimmedRight (6 * (f < 30 ? f : 60 - f)));
+                                     }, 60, [ui, workspaceBounds] {
+                                         ui->getWorkspaceForSnapshot().setBounds (*workspaceBounds);
+                                         return juce::String();
+                                     } });
+            run->steps.push_back ({ "q35 open: Tools guide window", [this, ui] {
+                                       engine->stop();
+                                       ui->showToolsGuide();
+                                   }, {}, 1500 });
+            run->steps.push_back ({ "q35 Tools guide open, song playing", [playSong] { playSong (true); }, {}, 3000, [this, ui] {
+                                       engine->stop();
+                                       ui->getToolsGuide().closeWindow();
+                                       return juce::String();
+                                   } });
+            auto pluginChannel = std::make_shared<int> (-1);
+            run->steps.push_back ({ "q35 open: a hosted plugin's editor", [this, ui, pluginChannel] {
+                                       engine->stop();
+                                       const auto& channels = engine->getSong().channels;
+                                       for (int c = 0; c < (int) channels.size() && *pluginChannel < 0; ++c)
+                                           if (channels[(std::size_t) c].instrument == lynx::InstrumentKind::plugin)
+                                               *pluginChannel = c;
+                                       if (*pluginChannel >= 0)
+                                           ui->getRackForSnapshot().showEditor (*pluginChannel);
+                                   }, {}, 2000, [pluginChannel] { return "    plugin channel " + juce::String (*pluginChannel) + "\n"; } });
+            run->steps.push_back ({ "q35 hosted plugin's editor open, song playing", [playSong] { playSong (true); }, {}, 4000, [this] {
+                                       engine->stop();
+                                       return juce::String();
+                                   } });
         }
         // LYNX_UIPERF_ONLY=text: only the steps whose name has that text (round 190ry: "a|b|c", any of them)
         if (const auto only = juce::SystemStats::getEnvironmentVariable ("LYNX_UIPERF_ONLY", {}); only.isNotEmpty())
@@ -24563,6 +24756,7 @@ private:
 #include "Round190vyCheck.inc" // round 190vy: #437 the wheel gesture latch (Theme page knobs)
 #include "Round190wcCheck.inc" // round 190wc: #457 the wheel setting, #459 / #460 the pins, #455 Simple's + and Add
 #include "Round190wmCheck.inc" // round 190wm: 0.1.35's second batch (#469 #470 #473 #466 #471 #467 #454 #468 #462)
+#include "Perf190wvCheck.inc" // round 190wv: W4 P3, the layout saved off the message thread
 #include "Round190vtCheck.inc" // round 190vt: the 0.1.34 REA quick wins (FL, Live, FL Studio Mobile)
 #include "Round190vmCheck.inc" // round 190vm: the 0.1.34 UI round (#405, #412)
 #include "Round190vuCheck.inc" // round 190vu: issue #433, the safe start after a start that did not finish; start-up project fallbacks

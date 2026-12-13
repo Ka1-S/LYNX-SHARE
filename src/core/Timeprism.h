@@ -137,6 +137,7 @@ public:
         rng.s = 0x2468aceu;
         for (std::size_t k = 0; k < sprayL.size(); ++k)
             sprayL[k] = rng.uni(), sprayR[k] = rng.uni();
+        timesValid = false;
     }
     // always the largest frame's latency (it does not change with Resolution: the smaller frames wait the difference)
     int latency() const noexcept { return maxFrame; }
@@ -411,6 +412,12 @@ private:
         const auto T = delaySeconds (p, bpm);
         const auto tl = tiltOf (p[tilt]), sp = sprayOf (p[spray]), mk = maskOf (p[mask]), st = (double) std::clamp (p[stereo], 0.0f, 1.0f);
         const auto hopS = hopSeconds (hop);
+        // (round 190wv, W4 P15: the per-bin delays only when what they are made of changed — not every frame; the same bits)
+        const std::array<double, 9> key { T, tl, sp, mk, st, hopS, (double) bins, (double) N, (double) maxFrames };
+        if (timesValid && key == timesKey)
+            return;
+        timesKey = key;
+        timesValid = true;
         // Stereo: the right channel's tilt goes to the opposite side and its spray to its own pattern [MEASURED t05: Stereo 1 =
         // tilt +1 left / −1 right; the sprays uncorrelated]
         const auto tiltR = tl * (1.0 - 2.0 * st);
@@ -443,12 +450,15 @@ private:
         const auto whole = (int) std::lround (hz * N / rate);
         shiftPhase = std::fmod (shiftPhase + 2.0 * spectral::pi * hz * (double) hop / rate, 2.0 * spectral::pi);
         const auto turn = std::polar (1.0f, (float) shiftPhase);
+        // (round 190wv: the ring's frame wrapped once instead of two divisions per bin; delays are 1 … maxFrames − 1)
+        const auto now = (int) (frameIndex % maxFrames);
         for (int k = 0; k < bins; ++k)
         {
-            const auto rl = ringL[((std::size_t) ((frameIndex - delayOffL[(std::size_t) k]) % maxFrames + maxFrames) % (std::size_t) maxFrames) * (std::size_t) bins + (std::size_t) k];
-            const auto rr = ringR[((std::size_t) ((frameIndex - delayOffR[(std::size_t) k]) % maxFrames + maxFrames) % (std::size_t) maxFrames) * (std::size_t) bins + (std::size_t) k];
-            tmpL[(std::size_t) k] = rl;
-            tmpR[(std::size_t) k] = rr;
+            auto fl = now - delayOffL[(std::size_t) k], fr = now - delayOffR[(std::size_t) k];
+            fl += fl < 0 ? maxFrames : 0;
+            fr += fr < 0 ? maxFrames : 0;
+            tmpL[(std::size_t) k] = ringL[(std::size_t) fl * (std::size_t) bins + (std::size_t) k];
+            tmpR[(std::size_t) k] = ringR[(std::size_t) fr * (std::size_t) bins + (std::size_t) k];
         }
         for (int k = 0; k < bins; ++k)
         {
@@ -492,6 +502,8 @@ private:
     std::vector<spectral::cpx> ringL, ringR, tmpL, tmpR;
     std::vector<float> frozenMagL, frozenMagR, frozenDphL, frozenDphR, phaseL, phaseR, lastPhL, lastPhR, lastMag;
     std::vector<int> delayOffL, delayOffR;
+    std::array<double, 9> timesKey {};
+    bool timesValid = false; // (delayOffL / R were made from timesKey and the current spray tables)
     std::vector<float> sprayL, sprayR;
     std::array<Freeze, slots> freezes {};
     std::vector<std::array<float, 2>> dry, pad;

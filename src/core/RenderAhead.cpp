@@ -2,6 +2,7 @@
 #include "core/OverloadGuard.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -72,7 +73,7 @@ bool TransportModel::operator== (const TransportModel& o) const noexcept
                                                      [] (const MarkerJump& a, const MarkerJump& b) { return a.at == b.at && a.to == b.to && a.kind == b.kind; })));
 }
 
-SubBlock planSubBlock (const TransportModel& m, double position, int done, double tps) noexcept
+SubBlock planSubBlock (const TransportModel& m, double position, int done, double tps, double movedTps) noexcept
 {
     // AudioEngine::audioDeviceIOCallbackWithContext, one turn of its loop while playing (not counting in): the same
     // values in the same order, so the positions come out bit for bit as the callback's
@@ -101,7 +102,7 @@ SubBlock planSubBlock (const TransportModel& m, double position, int done, doubl
     }
     s.start = position;
     s.samples = n;
-    auto after = position + n * tps;
+    auto after = position + n * (movedTps > 0.0 ? movedTps : tps);
     if (userJump && transportReached (after, m.pendingAt))
         s.last = true; // the user's quantized jump: the callback moves the position
     else if (jump != nullptr && transportReached (after, (double) jump->at))
@@ -170,6 +171,7 @@ RenderAhead::RenderAhead (RackRenderer& liveRenderer)
       current (std::make_unique<Partition>()),
       next (std::make_unique<Partition>()),
       wake (std::make_unique<OsSemaphore>()),
+      ownerFree (std::make_unique<OsSemaphore>()),
       forward (std::make_unique<LiveEventQueue>()),
       localEvents (std::make_unique<LiveEventQueue>())
 {
@@ -800,7 +802,7 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
         }
         if (! producing() || aheadState == nullptr) // (the callback asked for a drain meanwhile)
         {
-            owner.store (0, std::memory_order_release);
+            releaseOwnerFromThread();
             continue;
         }
         if (const auto* s = aheadNext.load (std::memory_order_acquire); s != nullptr && s != aheadState)
@@ -811,7 +813,8 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
         const auto w = writeIndex.load (std::memory_order_relaxed);
         const auto fill = w - readIndex.load (std::memory_order_acquire);
         auto& entry = *entries[(std::size_t) (w % entryCount.load (std::memory_order_relaxed))];
-        const auto sb = planSubBlock (model, nextPosition, nextDone, transportTps (ahead->currentBpm(), model.sampleRate));
+        const auto plannedTps = transportTps (ahead->currentBpm(), model.sampleRate);
+        auto sb = planSubBlock (model, nextPosition, nextDone, plannedTps);
         // (serial while the window is comfortable: no hand-off cost; the workers when it runs thin)
         // (macOS: the workers may sit in the device's Audio Workgroup, round 190gt; render-ahead is not deadline work and
         // stays on its own thread there)
@@ -842,13 +845,16 @@ void RenderAhead::threadLoop (std::function<void()> onStart)
             serialLoadSeen.store ((float) serialLoad, std::memory_order_relaxed);
             jobsSinceSerial = 0;
         }
+        // (round 190wv: a block whose tempo moved tick by tick: the callback moves on with its averaged tempo, so does this)
+        if (ahead->tickExactBlock())
+            sb = planSubBlock (model, nextPosition, nextDone, plannedTps, transportTps (ahead->currentBpm(), model.sampleRate));
         nextPosition = sb.next;
         nextDone = nextDone + sb.samples >= model.deviceBlock ? 0 : nextDone + sb.samples;
         modelStop.store (sb.last, std::memory_order_release);
         if (useWorkers && (fill + 1 >= targetFill.load (std::memory_order_relaxed) || sb.last))
             pool->park(); // (the window is full: the workers sleep instead of spinning)
         writeIndex.store (w + 1, std::memory_order_release);
-        owner.store (0, std::memory_order_release);
+        releaseOwnerFromThread();
        #if ! defined(__APPLE__)
         // round 190px (perf 7, fluidity): the UI starving while two or more blocks wait in the ring — the callbacks are
         // served — the thread gives the screen as long as the block took (0.5 … 4 ms), so a window refilled after an
@@ -941,12 +947,44 @@ void RenderAhead::noteLoad (double ns, int samples, bool playing) noexcept
 
 bool RenderAhead::claimForCallback() noexcept
 {
-    for (int spins = 0;; ++spins)
+    for (;;)
     {
         auto expected = 0;
         if (owner.compare_exchange_strong (expected, 2, std::memory_order_acq_rel))
             return true;
-        WorkerPool::relax(); // the thread is finishing a block
+        waitWhileThreadRenders(); // the thread is finishing a block
+    }
+}
+
+void RenderAhead::releaseOwnerFromThread() noexcept
+{
+    owner.store (0, std::memory_order_seq_cst);
+    if (ownerWaiters.load (std::memory_order_seq_cst) > 0)
+        ownerFree->release();
+}
+
+void RenderAhead::waitWhileThreadRenders() noexcept
+{
+    static const std::int64_t spinNs = [] {
+        const auto* v = std::getenv ("LYNX_RA_SPIN_US");
+        return v != nullptr ? (std::int64_t) std::atoi (v) * 1000 : (std::int64_t) 50000;
+    }();
+    const auto start = ProcessTimes::now();
+    for (int spins = 0; owner.load (std::memory_order_acquire) == 1; ++spins)
+    {
+        if (spinNs >= 0 && (spins & 63) == 63 && (std::int64_t) (ProcessTimes::now() - start) > spinNs)
+        {
+            // (the thread lets go with a seq_cst store and then reads ownerWaiters: one of the two sees the other)
+            ownerWaiters.fetch_add (1, std::memory_order_seq_cst);
+            if (owner.load (std::memory_order_seq_cst) == 1)
+            {
+                counters.waitSleeps.fetch_add (1, std::memory_order_relaxed);
+                ownerFree->acquire();
+            }
+            ownerWaiters.fetch_sub (1, std::memory_order_seq_cst);
+            continue;
+        }
+        WorkerPool::relax();
         if ((spins & 1023) == 1023)
             std::this_thread::yield(); // (as WorkerPool's wait: never starve the thread of its core)
     }
@@ -1052,7 +1090,8 @@ void RenderAhead::account (double wallNs, double cpuNs, int samples, bool playin
     lastAheadCpu = aheadNs;
     if (! playing)
         return;
-    recentOverruns += std::min (1.0, seconds / 2.0) * ((over ? 1.0 / seconds : 0.0) - recentOverruns);
+    recentOverruns = overrunAverage (recentOverruns, seconds, 2.0, over);
+    recentMisses = overrunAverage (recentMisses, seconds, probeMissSeconds, over);
     if (! engagedNow.load (std::memory_order_relaxed))
         workShare += std::min (1.0, seconds / 2.0) * (live.lastWorkShare() - workShare);
     const auto engaged = engagedNow.load (std::memory_order_relaxed);
@@ -1060,7 +1099,7 @@ void RenderAhead::account (double wallNs, double cpuNs, int samples, bool playin
     switch (probe)
     {
         case Probe::none:
-            if (! engaged && (recentOverruns >= probeTriggerOverruns || loadAverage >= probeTriggerLoad) && workShare <= probeMaxWork)
+            if (! engaged && probeWanted (recentOverruns, recentMisses, loadAverage, workShare))
             {
                 probe = Probe::off;
                 probeLeft = probeSeconds;
@@ -1352,12 +1391,7 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
             counters.waited.fetch_add (1, std::memory_order_relaxed);
             if (tweakHoldSamples.load (std::memory_order_relaxed) == 0) // (a drag holds the window at one block: waits are expected)
                 ++windowWaits;
-            for (int spins = 0; owner.load (std::memory_order_acquire) == 1; ++spins)
-            {
-                WorkerPool::relax();
-                if ((spins & 1023) == 1023)
-                    std::this_thread::yield();
-            }
+            waitWhileThreadRenders(); // (round 190wv: spins briefly, then sleeps until the thread lets go)
             continue;
         }
         claimForCallback();
@@ -1409,7 +1443,8 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         if (tweakHoldSamples.load (std::memory_order_relaxed) == 0)
             ++windowWaits;
         // the thread goes on after this block: where the callback will put the position
-        const auto sb = planSubBlock (*m, b.startTick, m->offset, b.tps);
+        // (round 190wv: the part rendered ahead just now tells whether its tempo moved tick by tick; both parts move alike)
+        const auto sb = planSubBlock (*m, b.startTick, m->offset, b.tps, ahead->tickExactBlock() ? transportTps (ahead->currentBpm(), m->sampleRate) : 0.0);
         if (sb.start == b.startTick && sb.samples == b.samples)
         {
             nextPosition = sb.next;

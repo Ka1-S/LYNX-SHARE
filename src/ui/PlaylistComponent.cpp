@@ -730,6 +730,8 @@ public:
             softwareImage = software;
             lossesSeen = losses;
             spare = {};
+            spare2 = {};
+            zoomBase = {};
             valid.clear();
         }
         ui::notePicture ("Playlist", image, scale, softwareImage, owner, noted);
@@ -753,14 +755,29 @@ public:
         const auto view = owner.cacheView();
         CacheShift shift;
         Zoom zoom;
+        auto fromBase = false;
         if (view != drawnView)
         {
             shift = owner.cacheShift (drawnView, view, scale);
-            if (shift.area.isEmpty())
+            if (shift.area.isEmpty() && zoomBaseOn() && owner.zoomGesture)
+            {
+                // (round 190wv) the base: the picture now when its lanes are exact (the gesture's first frame), else the
+                // one kept; anything that repainted part of the lanes since drops it (valid then lacks them)
+                if (! lanesScaled && valid.containsRectangle (lanes))
+                    zoomBase = image, zoomBaseView = drawnView;
+                if (zoomBase.isValid() && valid.containsRectangle (lanes))
+                {
+                    zoom = zoomFrom (zoomBaseView, view, lanes, true);
+                    fromBase = zoom.on;
+                }
+            }
+            if (shift.area.isEmpty() && ! zoom.on)
                 zoom = zoomFrom (drawnView, view, lanes);
             if (shift.area.isEmpty() && ! zoom.on)
                 valid.clear();
         }
+        if (! fromBase && ! zoom.on)
+            zoomBase = {};
         auto validNow = valid;
         if (! shift.area.isEmpty())
         {
@@ -805,6 +822,8 @@ public:
         const auto moving = ! shift.area.isEmpty() || zoom.on;
         if (moving || ! invalid.isEmpty())
         {
+            if (moving && zoomBase.isValid() && spare.getPixelData() == zoomBase.getPixelData())
+                std::swap (spare, spare2); // (round 190wv: the base's pixels stay as they are)
             if (moving && (spare.isNull() || spare.getBounds() != image.getBounds()))
             {
                 spare = ui::makePicture (image.getWidth(), image.getHeight(), softwareImage);
@@ -833,7 +852,8 @@ public:
                 else if (! zoom.covered.isEmpty() && imageGraphics.reduceClipRegion ((zoom.covered.toFloat() * scale).getSmallestIntegerContainer()))
                 {
                     imageGraphics.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
-                    imageGraphics.drawImageTransformed (image, juce::AffineTransform ((float) zoom.a, 0.0f, (float) zoom.b * scale, 0.0f, 1.0f, 0.0f), false);
+                    imageGraphics.drawImageTransformed (fromBase ? zoomBase : image,
+                                                        juce::AffineTransform ((float) zoom.a, 0.0f, (float) zoom.b * scale, 0.0f, 1.0f, 0.0f), false);
                 }
             }
             if (! shift.heldBands.empty()) // (round 190im: the held titles' bands, each by its own clip)
@@ -864,6 +884,7 @@ public:
         {
             lanesScaled = false; // (the lanes were all painted exactly)
             scaledSteps = 0;
+            zoomBase = {}, spare2 = {}; // (round 190wv: the gesture is over: its third picture goes)
         }
         valid = bounds;
         drawnView = view;
@@ -921,10 +942,10 @@ private:
         double a = 1.0, b = 0.0;
         juce::Rectangle<int> covered; // the part of the lanes the scaled picture fills
     };
-    Zoom zoomFrom (const CacheView& from, const CacheView& to, juce::Rectangle<int> lanes) const
+    Zoom zoomFrom (const CacheView& from, const CacheView& to, juce::Rectangle<int> lanes, bool fromBase = false) const
     {
         Zoom z;
-        if (! owner.zoomGesture || owner.blocksShown || image.isNull() || from.pixelsPerTick <= 0.0 || scaledSteps >= maxScaledSteps
+        if (! owner.zoomGesture || owner.blocksShown || image.isNull() || from.pixelsPerTick <= 0.0 || (scaledSteps >= maxScaledSteps && ! fromBase)
             || from.scrollY != to.scrollY || from.tracksHeight != to.tracksHeight || from.tracks != to.tracks || from.overlays || to.overlays
             || from.width != to.width || from.height != to.height || lanes.isEmpty())
             return z;
@@ -972,6 +993,17 @@ private:
 
     PlaylistComponent& owner;
     juce::Image image, spare; // spare: the shifted / scaled copy is drawn into it, then they swap
+    // round 190wv (W4 P1's zoom glide: about nine frames a notch): the last exact picture of the lanes and its view. A
+    // zoom frame scales this one, not the frame before, so the frames of a glide do not blur on (no step limit) and none
+    // of them paints the lanes again until the zoom leaves 1/2 … 2x of it. spare2: the third picture then (spare must not
+    // be the base's pixels)
+    juce::Image zoomBase, spare2;
+    CacheView zoomBaseView;
+    static bool zoomBaseOn() noexcept
+    {
+        static const bool on = [] { const auto* v = std::getenv ("LYNX_ZOOM_BASE"); return v == nullptr || v[0] != '0'; }(); // (0: A/B)
+        return on;
+    }
     juce::RectangleList<int> valid;
     CacheView drawnView;
     bool lanesScaled = false; // the lanes are a zoom gesture's scaled picture
@@ -4319,42 +4351,84 @@ namespace
 // the project opened, and the files coming and going in memory). A file nothing holds is now decoded once: its span is
 // kept per path, channel settings (what precompute::playedSpan depends on) and waveform summary (a file read again
 // gets a new one). Message thread.
+// Round 190wv (W4 P9, 190wd F15): the span of a channel with a precomputed effect needs its file decoded, and that ran
+// here, in paint: the first Playlist paint after an open decoded Ogg on the message thread (oggvorbis 31 % of a 529 M-
+// instruction paint, a 0.2-0.5 s hitch). It is now decoded on the waveform cache's workers (a SampleLibrary of the job's
+// own: nothing of the engine is touched off the message thread); until then the clip is drawn over the file's length
+// (the summary's), then the Playlist repaints with the exact span. LYNX_SPAN_SYNC=1: decoded here, as before (A/B).
+struct DrawnSpanEntry
+{
+    juce::String path;
+    std::weak_ptr<const wave::Summary> summary;
+    float regionStart, regionEnd;
+    bool reverse, loops, whole;
+    std::int64_t loopStart, loopEnd;
+    std::vector<std::int32_t> flChannel;
+    SamplePrecompute precompute;
+    precompute::PlayedSpan span;
+    std::uint64_t id = 0; // (a decode on its way fills the entry with this id)
+};
+
+std::vector<DrawnSpanEntry>& drawnSpanCache()
+{
+    static std::vector<DrawnSpanEntry> cache; // (message thread)
+    return cache;
+}
+
 precompute::PlayedSpan drawnSpan (SampleLibrary& samples, const ChannelDef& channel, const juce::String& path,
-                                  const std::shared_ptr<const wave::Summary>& summary)
+                                  const std::shared_ptr<const wave::Summary>& summary, juce::Component* repaintWhenReady = nullptr)
 {
     if (const auto held = samples.findLoaded (path)) // (held by the rack: playedSpan keeps its own span for it)
         return clipops::clipSpan (channel, held);
     const auto whole = channel.instrument == InstrumentKind::audioClip;
     const auto& s = channel.sampler;
-    struct Entry
-    {
-        juce::String path;
-        std::weak_ptr<const wave::Summary> summary;
-        float regionStart, regionEnd;
-        bool reverse, loops, whole;
-        std::int64_t loopStart, loopEnd;
-        std::vector<std::int32_t> flChannel;
-        SamplePrecompute precompute;
-        precompute::PlayedSpan span;
-    };
-    static std::vector<Entry> cache;
+    auto& cache = drawnSpanCache();
     for (const auto& e : cache)
         if (e.path == path && e.whole == whole && e.regionStart == s.regionStart && e.regionEnd == s.regionEnd && e.reverse == s.reverse
             && e.loops == s.useLoopPoints && e.loopStart == s.loopStart && e.loopEnd == s.loopEnd && e.flChannel == s.flChannel
             && e.precompute == s.precompute && ! e.summary.expired() && e.summary.lock() == summary)
             return e.span;
     // round 190rd (perf 9: a 200-450 ms paint after an edit or a project open): a channel without a precomputed effect has
-    // its span from the summary's length (the file's); only one with one decodes the file here (nothing holds it)
+    // its span from the summary's length (the file's); only one with one decodes the file (nothing holds it)
     auto span = precompute::playedSpanOfLength ((std::int64_t) summary->frames, s, whole).value_or (precompute::PlayedSpan { -1, -1 });
+    static std::uint64_t nextId = 0;
+    std::uint64_t pendingId = 0;
     if (span.first < 0)
     {
-        const auto data = samples.load (path);
-        span = data != nullptr ? clipops::clipSpan (channel, data) : precompute::PlayedSpan { 0, (std::int64_t) summary->frames };
+        static const bool sync = [] { const auto* v = std::getenv ("LYNX_SPAN_SYNC"); return v != nullptr && juce::String (v) == "1"; }();
+        const auto placeholder = precompute::PlayedSpan { 0, (std::int64_t) summary->frames };
+        if (sync)
+        {
+            const auto data = samples.load (path);
+            span = data != nullptr ? clipops::clipSpan (channel, data) : placeholder;
+        }
+        else
+        {
+            span = placeholder;
+            pendingId = ++nextId;
+            juce::Component::SafePointer<juce::Component> target (repaintWhenReady);
+            ui::WaveformCache::getInstance()->runInBackground ([pendingId, channel, path, placeholder, target] {
+                SampleLibrary own;
+                const auto data = own.load (path);
+                const auto exact = data != nullptr ? clipops::clipSpan (channel, data) : placeholder;
+                juce::MessageManager::callAsync ([pendingId, exact, target] {
+                    for (auto& e : drawnSpanCache())
+                        if (e.id == pendingId)
+                        {
+                            e.span = exact;
+                            e.id = 0;
+                            if (target != nullptr)
+                                target->repaint();
+                            break;
+                        }
+                });
+            });
+        }
     }
-    std::erase_if (cache, [] (const Entry& e) { return e.summary.expired(); });
+    std::erase_if (cache, [] (const DrawnSpanEntry& e) { return e.summary.expired(); });
     if (cache.size() >= 256)
         cache.erase (cache.begin());
-    cache.push_back ({ path, summary, s.regionStart, s.regionEnd, s.reverse, s.useLoopPoints, whole, s.loopStart, s.loopEnd, s.flChannel, s.precompute, span });
+    cache.push_back ({ path, summary, s.regionStart, s.regionEnd, s.reverse, s.useLoopPoints, whole, s.loopStart, s.loopEnd, s.flChannel, s.precompute, span, pendingId });
     return span;
 }
 } // namespace
@@ -4421,13 +4495,13 @@ void PlaylistComponent::addSmallClip (SmallClips& batch, float physicalScale, co
     {
         const auto& channel = song.channels[(std::size_t) c.channel];
         const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
-        const auto summary = ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().load (path); });
+        const auto summary = ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().findLoaded (path); });
         if (summary == nullptr)
             return;
         // the same mapping as paintAudioClip
         const auto wave = body.reduced (0.0f, body.getHeight() >= 14.0f ? 2.0f : 1.0f);
         // what the clip plays of the file (its Trim; round 180d): the same frames as the playback
-        const auto span = drawnSpan (engine.getSampleLibrary(), channel, path, summary);
+        const auto span = drawnSpan (engine.getSampleLibrary(), channel, path, summary, this);
         const auto total = (double) span.frames;
         const auto perTick = clipops::framesPerTick (channel, c, total, summary->sampleRate, song.bpm);
         const auto startTick = (double) c.offset + (double) (wave.getX() - r.getX()) / pixelsPerTick;
@@ -4522,13 +4596,13 @@ void PlaylistComponent::paintAudioClip (juce::Graphics& g, const Clip& c, juce::
     const auto path = juce::String::fromUTF8 (channel.samplePath.c_str());
     // (round 190jn: a collapsed Live lane draws no waveform, so it does not ask for one — nor load the file for it)
     const auto summary = liveLook && body.isEmpty() ? nullptr
-                                                    : ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().load (path); });
+                                                    : ui::WaveformCache::getInstance()->find (path, [this, path] { return engine.getSampleLibrary().findLoaded (path); });
 
     if (summary != nullptr && body.getHeight() >= 3.0f && body.getWidth() >= 3.0f) // (narrower: the body colour says enough)
     {
         const auto wave = body.reduced (0.0f, body.getHeight() >= 14.0f ? 2.0f : 1.0f);
         // what the clip plays of the file (its Trim; round 180d): the same frames as the playback
-        const auto span = drawnSpan (engine.getSampleLibrary(), channel, path, summary);
+        const auto span = drawnSpan (engine.getSampleLibrary(), channel, path, summary, this);
         const auto total = (double) span.frames;
         const auto perTick = clipops::framesPerTick (channel, c, total, summary->sampleRate, song.bpm);
         // r's left edge is the clip start, i.e. tick `offset` of the audio (counted from the played span's end when
@@ -17928,6 +18002,15 @@ void PlaylistComponent::glideBy (double ticks, double pixels, bool immediate)
     glideFrame();
 }
 
+void PlaylistComponent::zoomGlideFrame()
+{
+    if (! zoomGlide.step (pixelsPerTick, scrollTicks))
+        return;
+    updateScrollBars();
+    zoomGlide.last = pixelsPerTick; // (the scroll bars may have clamped the scroll, never the zoom)
+    repaintZoomed();
+}
+
 void PlaylistComponent::glideFrame()
 {
     if (! gliding)
@@ -18134,10 +18217,26 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         const auto grid = gridArea();
         const auto anchorPixels = zoomanchor::anchorX (zoomanchor::atSongPosition(), (double) juce::jmax (0, e.x - headerWidth),
                                                        tickToX ((double) songPositionTick()) - headerWidth, 0.0, (double) grid.getWidth());
+        zoomBeforeAll = 0.0;
+        // round 190wv (W4 P1). Only where Direct2D draws the window: drawn by the CPU (Linux, macOS, Windows without the GPU)
+        // each glide frame scales the whole lanes of the picture (Linux uiperf Thief: 73 frames of 16 ms where the jump
+        // drew 41 of 0.9 ms)
+       #if JUCE_WINDOWS
+        const auto glideDrawn = ! ui::windowDrawnByCpu (*this);
+       #else
+        const auto glideDrawn = false;
+       #endif
+        if (! wheel.isSmooth && ui::motion::enabled() && gesture::ZoomGlide::enabled() && glideDrawn)
+        {
+            zoomGlide.aim (pixelsPerTick, gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), 4.0 / (4 * ppq), maxPixelsPerTick, anchorPixels);
+            vblank.start();
+            zoomGlideFrame(); // (the notch's first step now: the input shows on the next frame, as before)
+            return;
+        }
+        zoomGlide.active = false;
         const auto zoomed = juce::jlimit (4.0 / (4 * ppq), maxPixelsPerTick, pixelsPerTick * gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth));
         scrollTicks = gesture::zoomAnchored (scrollTicks, pixelsPerTick, zoomed, anchorPixels);
         pixelsPerTick = zoomed;
-        zoomBeforeAll = 0.0;
         updateScrollBars();
         repaintZoomed();
         return;
@@ -18194,7 +18293,10 @@ void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
         onCablesStale();
     if (source == ui::WaveformCache::getInstanceWithoutCreating())
     {
-        repaint();
+        // round 190y7 (0.1.35 perf part 4): only the lanes show waveforms. The whole Playlist (its toolbar, overview,
+        // headers) was painted again for every waveform the cache finished: a burst of whole-panel frames while a
+        // project's audio clips were analysed after it opened, playing or not
+        repaint (gridArea());
         return;
     }
 
@@ -18310,19 +18412,8 @@ static bool activityLevelSteps()
     return on;
 }
 
-// (rollup 0.1.30) `c` or one of its parents lies wholly under a later, visible, opaque sibling (a maximised panel's
-// frame): repainting it would only make that sibling paint again
-static bool hiddenBehindOpaque (const juce::Component& c)
-{
-    for (const auto* a = &c; a->getParentComponent() != nullptr; a = a->getParentComponent())
-    {
-        const auto* parent = a->getParentComponent();
-        for (int i = parent->getIndexOfChildComponent (a) + 1; i < parent->getNumChildComponents(); ++i)
-            if (const auto* s = parent->getChildComponent (i); s->isVisible() && s->isOpaque() && s->getBounds().contains (a->getBounds()))
-                return true;
-    }
-    return false;
-}
+// (rollup 0.1.30) hiddenBehindOpaque: ui/ShotShowing.h (round 190y7: the Channel rack uses it too)
+using ui::hiddenBehindOpaque;
 
 // the strip's brightness step 1..4 for a level (-1: no audio, full)
 static char activityStepOf (float level)
@@ -18449,13 +18540,17 @@ bool PlaylistComponent::liveFrame (double nowMs)
     const auto seen = ui::showingOrShot (*this) && ! hiddenBehindOpaque (*this);
 
     // round 190im (R5, DC-6): the song position in the overview strip while playing (none when stopped, as FL)
-    overview.setPosition (playing && seen ? tick : -1.0);
+    // (round 190y4, P1: on the readouts' frames, ui/FrameTicker.h)
+    if (ui::FrameTicker::readoutFrame())
+        overview.setPosition (playing && seen ? tick : -1.0);
 
     // round 190ig (FM-28): FL's activity column beside the headers — a track's strip lit while a clip of it plays under the
     // playhead; only the strips that flip are repainted, nothing runs while stopped once they are dark
     // round 190im (R5, DC-3): the same pass finds the patterns that play, for the picker's marks
     const auto pickerShown = livePicker != nullptr && ui::showingOrShot (*livePicker) && ! hiddenBehindOpaque (*livePicker);
-    if ((flHeaders() && seen && (playing || ! activityShown.empty())) || (pickerShown && (playing || ! livePicker->playingPatterns.empty())))
+    // (round 190y4, P1: on the readouts' frames, ui/FrameTicker.h)
+    if (ui::FrameTicker::readoutFrame()
+        && ((flHeaders() && seen && (playing || ! activityShown.empty())) || (pickerShown && (playing || ! livePicker->playingPatterns.empty()))))
     {
         std::vector<char> now;
         std::vector<int> patternsNow;

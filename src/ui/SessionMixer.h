@@ -158,6 +158,7 @@ private:
     std::vector<int> groupedInserts (int column) const; // round 190lr (DL-109)
     std::vector<int> paintGroup;                         // (the tracks selected together, read at each paint)
     std::vector<float> rms;                           // round 190lr (DL-108): per insert, left / right, the RMS bar (linear)
+    double lastTickMs = 0.0;                          // round 190y4: when tick() last ran (the meters fall per second, not per step)
     int selectedShown = -1;                           // round 190jn: the grid's selected track the strips last showed
     std::uint64_t armsShownState = 0;                 // round 190ge: the arms the last tick saw (tick repaints on a change)
     ui::ValueDrag drag;

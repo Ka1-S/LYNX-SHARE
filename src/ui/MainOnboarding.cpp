@@ -51,13 +51,18 @@ void markSimpleWelcomeSeen (SimpleWorkflow* simple, bool persistent)
 
 void MainComponent::loadOnboarding()
 {
+    safewrite::flushPendingWrites(); // (round 190wv: a save still on its way lands first)
     onboard = onboarding::parse (onboardingFile().loadFileAsString().toStdString());
 }
 
+// Round 190wv (W4 P3): written off the message thread (safewrite::LaterWriter). A window's first tip saved it at once,
+// and the file's flush to the disk (FlushFileBuffers) held the message thread 241 ms of the Mixer's 367 ms maximise in W4's
+// stall sampler (LYNX.pdb: maybeShowWindowTip → saveOnboarding → safewrite::writeWith → FileOutputStream::flush).
+// The state in memory is the truth meanwhile; the app's quit flushes what is pending (Workspace's destructor).
 void MainComponent::saveOnboarding()
 {
     if (persistent)
-        safewrite::replaceWithText (onboardingFile(), juce::String (onboarding::serialize (onboard)));
+        safewrite::replaceWithTextLater (onboardingFile(), juce::String (onboarding::serialize (onboard)));
 }
 
 void MainComponent::setOnboardingForSnapshot (bool on)

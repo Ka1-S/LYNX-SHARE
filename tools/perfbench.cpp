@@ -39,8 +39,13 @@
 //   --latency356on  (round 190te) the LYNX extra "Tempo-synced effects follow the latency before them" on (issue #356)
 //   --paced         the blocks come at real time, as a device's callbacks: reports the callbacks that ran past their
 //                   block's duration (dropouts), the worst callback, and the process CPU (every thread)
+//   --stoppedfirst S (round 190xz, audit P8) S seconds rendered with the transport stopped first (not measured), as the
+//                   app's engine runs before Play; the measured part then plays from the song's start: the blocks after Play
+//   --firstblocks N (round 190xz) the wall time of each of the first N measured blocks
 
 #include <algorithm>
+#include <atomic>
+#include <new>
 #include <cctype>
 #include <chrono>
 #include <ctime>
@@ -275,6 +280,54 @@ std::pair<double, double> levelDb (const std::vector<float>& l, const std::vecto
 }
 } // namespace
 
+// Round 190y4 (audit P8): the allocations made while the blocks render (operator new on any thread while the timed part
+// of a block runs: the audio thread and the workers; must be 0 once playing), printed per repetition
+namespace
+{
+std::atomic<bool> pbCountingAllocs { false };
+std::atomic<long long> pbAllocs { 0 }, pbAllocBytes { 0 };
+inline void pbNoteAlloc (std::size_t size) noexcept
+{
+    if (pbCountingAllocs.load (std::memory_order_relaxed))
+    {
+        pbAllocs.fetch_add (1, std::memory_order_relaxed);
+        pbAllocBytes.fetch_add ((long long) size, std::memory_order_relaxed);
+    }
+}
+} // namespace
+
+void* operator new (std::size_t size)
+{
+    pbNoteAlloc (size);
+    if (auto* p = std::malloc (size == 0 ? 1 : size))
+        return p;
+    throw std::bad_alloc();
+}
+void* operator new[] (std::size_t size) { return operator new (size); }
+void* operator new (std::size_t size, const std::nothrow_t&) noexcept
+{
+    pbNoteAlloc (size);
+    return std::malloc (size == 0 ? 1 : size);
+}
+void* operator new[] (std::size_t size, const std::nothrow_t& t) noexcept { return operator new (size, t); }
+void* operator new (std::size_t size, std::align_val_t al)
+{
+    pbNoteAlloc (size);
+    const auto a = std::max<std::size_t> ((std::size_t) al, sizeof (void*));
+    if (auto* p = std::aligned_alloc (a, (size + a - 1) / a * a))
+        return p;
+    throw std::bad_alloc();
+}
+void* operator new[] (std::size_t size, std::align_val_t al) { return operator new (size, al); }
+void operator delete (void* p) noexcept { std::free (p); }
+void operator delete[] (void* p) noexcept { std::free (p); }
+void operator delete (void* p, std::size_t) noexcept { std::free (p); }
+void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
+void operator delete (void* p, std::align_val_t) noexcept { std::free (p); }
+void operator delete[] (void* p, std::align_val_t) noexcept { std::free (p); }
+void operator delete (void* p, std::size_t, std::align_val_t) noexcept { std::free (p); }
+void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept { std::free (p); }
+
 int main (int argc, char** argv)
 {
     if (argc < 2)
@@ -293,6 +346,8 @@ int main (int argc, char** argv)
     }
     int blockSize = 256, threads = 0, reps = 5;
     double seconds = 0.0, warmup = 0.0;
+    double stoppedFirst = 0.0; // (round 190xz)
+    int firstBlocks = 0;
     bool offline = false, meters = true, stopped = scenario == "idle" || scenario == "afterstop", units = false, aheadMode = false, paced = false, appTransport = false,
          aheadAlways = false, correlation = false;
     std::vector<int> liveChannels;
@@ -323,6 +378,10 @@ int main (int argc, char** argv)
             stopped = true;
         else if (a == "--warmup") // seconds rendered first and not measured (an idle project: past the effects' smart disable hold)
             warmup = std::max (0.0, std::atof (next()));
+        else if (a == "--stoppedfirst") // (round 190xz, P8: the first blocks after Play)
+            stoppedFirst = std::max (0.0, std::atof (next()));
+        else if (a == "--firstblocks")
+            firstBlocks = std::max (0, std::atoi (next()));
         else if (a == "--units") // the renderer's own per-channel / per-slot CPU (as renderwav's LYNX_PROFILE)
             units = true;
         else if (a == "--ahead")
@@ -563,6 +622,14 @@ int main (int argc, char** argv)
         };
         auto stepTicks = [&] (int n) { return appTransport ? n * renderahead::transportTps (bpmNow, sampleRate) : n * tps; };
         double warmTick = 0.0;
+        if (stoppedFirst > 0.0) // (round 190xz: the engine runs stopped before Play, at the song's start)
+        {
+            std::vector<float> wl ((std::size_t) blockSize), wr ((std::size_t) blockSize);
+            blockPlaying = false;
+            for (int done = 0, total = (int) (stoppedFirst * sampleRate); done < total; done += blockSize)
+                renderBlock (0.0, blockSize, wl.data(), wr.data());
+            blockPlaying = ! stopped;
+        }
         if (warmup > 0.0) // (stopped: the same position; playing: the song advances and the measured part starts later)
         {
             std::vector<float> wl ((std::size_t) blockSize), wr ((std::size_t) blockSize);
@@ -590,7 +657,25 @@ int main (int argc, char** argv)
         std::vector<double> callbackMs;
         const auto processCpu0 = cpuMs (CLOCK_PROCESS_CPUTIME_ID);
         const auto pool0 = pool != nullptr ? pool->stats() : WorkerPool::Stats {}; // (round 190kb)
+        // round 190y4 (audit P8): LYNX_PB_SPIKES=1: for each callback over its block, (with --units) the units that took the
+        // most of it (channels and insert slots, any thread), the worker pool's rounds and waits in it, the calling thread's instructions in it, and its page faults /
+        // context switches: work, or waiting?
+        static const bool spikes = std::getenv ("LYNX_PB_SPIKES") != nullptr;
+        std::vector<std::uint64_t> unitsBefore;
+        const auto unitCount = song.channels.size() + song.mixer.size() * (std::size_t) maxEffectSlots;
+        const auto snapUnits = [&] (std::vector<std::uint64_t>& to) {
+            const auto& u = renderer->unitTimes();
+            to.resize (unitCount);
+            for (std::size_t c = 0; c < song.channels.size() && c < (std::size_t) RackRenderer::maxChannels; ++c)
+                to[c] = u.channelNs[c].load (std::memory_order_relaxed);
+            for (std::size_t k = 0; k < song.mixer.size() * (std::size_t) maxEffectSlots; ++k)
+                to[song.channels.size() + k] = u.effectNs[k].load (std::memory_order_relaxed);
+        };
+        long long spikeInstr0 = 0;
+        rusage spikeUsage0 {};
+        WorkerPool::Stats spikePool0 {};
         counter.start();
+        const auto allocs0 = pbAllocs.load(), allocBytes0 = pbAllocBytes.load();
         for (std::size_t pos = 0; pos < totalSamples; pos += (std::size_t) blockSize)
         {
             const auto n = (int) std::min<std::size_t> ((std::size_t) blockSize, totalSamples - pos);
@@ -603,8 +688,18 @@ int main (int argc, char** argv)
                 spinMs += cpuMs (CLOCK_THREAD_CPUTIME_ID) - spin0;
                 due += std::chrono::duration_cast<std::chrono::steady_clock::duration> (period);
             }
+            if (spikes)
+            {
+                if (units)
+                    snapUnits (unitsBefore);
+                spikeInstr0 = counter.read();
+                getrusage (RUSAGE_THREAD, &spikeUsage0);
+                if (pool != nullptr)
+                    spikePool0 = pool->stats();
+            }
             const auto c0 = cpuMs (clock);
             const auto w0 = std::chrono::steady_clock::now();
+            pbCountingAllocs.store (true, std::memory_order_relaxed);
             if (appTransport && ! stopped)
             {
                 // the callback's loop: sub-blocks up to the loop's end, the position as Transport moves it
@@ -625,21 +720,78 @@ int main (int argc, char** argv)
                 renderBlock (stopped ? 0.0 : tick, n, left.data() + pos, right.data() + pos);
                 tick += stopped ? 0.0 : step;
             }
+            pbCountingAllocs.store (false, std::memory_order_relaxed);
             const auto spent = cpuMs (clock) - c0;
             const auto wallSpent = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - w0).count();
+            // round 190y4 (P8): LYNX_PB_BLOCKLOG=<file>: every measured block of rep 0: its index, wall ms and the calling
+            // thread's instructions (with --threads 0, all of the block's work: which blocks are heavy, whatever the load)
+            if (static auto* blockLog = std::getenv ("LYNX_PB_BLOCKLOG") != nullptr && rep == 0 ? std::fopen (std::getenv ("LYNX_PB_BLOCKLOG"), "w") : nullptr; blockLog != nullptr && rep == 0)
+            {
+                static long long lastInstr = 0;
+                const auto nowInstr = counter.read();
+                std::fprintf (blockLog, "%zu %.4f %lld\n", pos / (std::size_t) blockSize, wallSpent, nowInstr - lastInstr);
+                lastInstr = nowInstr;
+            }
             if (paced)
             {
                 callbackMs.push_back (wallSpent);
                 worstMs = std::max (worstMs, wallSpent);
                 if (wallSpent > 1000.0 * n / sampleRate)
                     ++over; // the callback itself took longer than its block lasts
+                if (spikes && wallSpent > 1000.0 * n / sampleRate)
+                {
+                    std::vector<std::uint64_t> after;
+                    if (units)
+                        snapUnits (after);
+                    else
+                        after = unitsBefore; // (no units: none listed)
+                    rusage u1 {};
+                    getrusage (RUSAGE_THREAD, &u1);
+                    std::vector<std::pair<std::uint64_t, std::size_t>> top;
+                    std::uint64_t sum = 0;
+                    for (std::size_t k = 0; k < after.size(); ++k)
+                        if (after[k] > unitsBefore[k])
+                            top.push_back ({ after[k] - unitsBefore[k], k }), sum += after[k] - unitsBefore[k];
+                    std::sort (top.begin(), top.end(), [] (const auto& a, const auto& b) { return a.first > b.first; });
+                    std::printf ("spike: rep %d block %zu %.3f ms, units %.3f ms, caller %.0f k instructions, minflt %ld majflt %ld nvcsw %ld nivcsw %ld:",
+                                 rep, pos / (std::size_t) blockSize, wallSpent, (double) sum * 1e-6, (double) (counter.read() - spikeInstr0) * 1e-3,
+                                 u1.ru_minflt - spikeUsage0.ru_minflt, u1.ru_majflt - spikeUsage0.ru_majflt, u1.ru_nvcsw - spikeUsage0.ru_nvcsw,
+                                 u1.ru_nivcsw - spikeUsage0.ru_nivcsw);
+                    if (pool != nullptr)
+                    {
+                        const auto p1 = pool->stats();
+                        std::printf (" pool rounds %llu, caller wait %.3f ms (sleeps %llu), waits %.3f ms (sleeps %llu), worker sleeps %llu;",
+                                     (unsigned long long) (p1.rounds - spikePool0.rounds), (double) (p1.callerWaitNs - spikePool0.callerWaitNs) * 1e-6,
+                                     (unsigned long long) (p1.callerSleeps - spikePool0.callerSleeps), (double) (p1.waitNs - spikePool0.waitNs) * 1e-6,
+                                     (unsigned long long) (p1.waitSleeps - spikePool0.waitSleeps), (unsigned long long) (p1.sleeps - spikePool0.sleeps));
+                    }
+                    for (std::size_t i = 0; i < top.size() && i < 4; ++i)
+                    {
+                        const auto k = top[i].second;
+                        if (k < song.channels.size())
+                            std::printf (" [ch %zu %s %.3f ms]", k, song.channels[k].name.c_str(), (double) top[i].first * 1e-6);
+                        else
+                        {
+                            const auto t = (k - song.channels.size()) / (std::size_t) maxEffectSlots, slot = (k - song.channels.size()) % (std::size_t) maxEffectSlots;
+                            std::printf (" [insert %zu slot %zu %s %.3f ms]", t, slot + 1,
+                                         slot < song.mixer[t].effects.size() ? effectInfo (song.mixer[t].effects[slot].kind).name : "?", (double) top[i].first * 1e-6);
+                        }
+                    }
+                    std::printf ("\n");
+                }
                 if (std::chrono::steady_clock::now() > due) // finished after the next block was due: a dropout
                 {
+                    // round 190wv (W4 P8): LYNX_PB_DROPOUTS=1 says which blocks were late (the first blocks after Play?)
+                    static const bool sayDropouts = std::getenv ("LYNX_PB_DROPOUTS") != nullptr;
+                    if (sayDropouts)
+                        std::printf ("dropout: rep %d block %zu took %.3f ms\n", rep, pos / (std::size_t) blockSize, wallSpent);
                     ++dropouts;
                     due = std::chrono::steady_clock::now(); // (the device goes on from now)
                 }
             }
             used += spent;
+            if (const auto b = pos / (std::size_t) blockSize; (int) b < firstBlocks) // (round 190xz)
+                std::printf ("first blocks: rep %d block %zu took %.3f ms (wall)\n", rep, b, wallSpent);
             blockCpu.push_back (paced ? wallSpent : spent);
             if (meters) // the UI's meter reads (Mixer + Playlist headers), as often as a 60 Hz timer would
                 if ((pos / (std::size_t) blockSize) % std::max<std::size_t> (1, (std::size_t) (sampleRate / 60 / blockSize)) == 0)
@@ -706,13 +858,14 @@ int main (int argc, char** argv)
         {
             const auto& st = ahead->stats();
             std::printf ("ahead: blocks %llu, from ring %llu, waited %llu, inline %llu, flushes %llu, drains %llu, engagements %llu, ahead channels %d, "
-                         "ahead inserts %d, boundary %d, window %d samples, split mismatches %llu, backoffs %llu, probes %llu, kept on %llu (for fewer overruns %llu), kept off %llu (probe cpu %.1f%% off / %.1f%% on, overruns %.0f / %.0f per minute)\n",
+                         "ahead inserts %d, boundary %d, window %d samples, split mismatches %llu, backoffs %llu, probes %llu, kept on %llu (for fewer overruns %llu), kept off %llu (probe cpu %.1f%% off / %.1f%% on, overruns %.0f / %.0f per minute), wait sleeps %llu\n",
                          (unsigned long long) st.blocks.load(), (unsigned long long) st.fromRing.load(), (unsigned long long) st.waited.load(),
                          (unsigned long long) st.inline_.load(), (unsigned long long) st.flushes.load(), (unsigned long long) st.drains.load(),
                          (unsigned long long) st.engagements.load(), st.aheadChannels.load(), st.aheadTracks.load(), st.boundary.load(), st.window.load(),
                          (unsigned long long) st.splitMismatches.load(), (unsigned long long) st.backoffs.load(),
                          (unsigned long long) st.probes.load(), (unsigned long long) st.keptOn.load(), (unsigned long long) st.keptForOverruns.load(), (unsigned long long) st.keptOff.load(),
-                         (double) st.probeCpuOff.load(), (double) st.probeCpuOn.load(), (double) st.probeOverOff.load(), (double) st.probeOverOn.load());
+                         (double) st.probeCpuOff.load(), (double) st.probeCpuOn.load(), (double) st.probeOverOff.load(), (double) st.probeOverOn.load(),
+                         (unsigned long long) st.waitSleeps.load()); // (round 190wv)
         }
         counter.pause();
         const auto wallMs = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - wall0).count();
@@ -747,6 +900,7 @@ int main (int argc, char** argv)
                      "block p99 %.1f%% of budget, hash %016llx\n",
                      rep, used, 100.0 * used / audioMs, wallMs, used * 1e6 / (double) totalSamples, (double) instructions * 1e-9,
                      (double) instructions / (double) totalSamples, 100.0 * p99 / budget, (unsigned long long) h);
+        std::printf ("rep %d: allocations while rendering: %lld (%lld bytes), any thread\n", rep, pbAllocs.load() - allocs0, pbAllocBytes.load() - allocBytes0);
         if (units && rep == 0)
         {
             const auto& u = renderer->unitTimes();

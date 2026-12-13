@@ -10,6 +10,7 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include "ui/LiveLook.h"
 #include "ui/TextCache.h"
 #include "ui/ReusedPaths.h" // round 190vf
+#include "ui/ImageReadback.h" // round 190wv
 
 #include "core/MenuMnemonic.h"
 
@@ -298,9 +299,15 @@ int spriteScale (juce::Graphics& g)
 struct SpriteCache
 {
     std::unordered_map<std::uint64_t, juce::Image> images;
+    int lossSeen = lynx::ui::pictureLossCount(); // (round 190wv: a tile drawn without readback lost with its device)
 
     juce::Image* find (std::uint64_t key)
     {
+        if (const auto lost = lynx::ui::pictureLossCount(); lost != lossSeen) // (its tiles drawn again)
+        {
+            images.clear();
+            lossSeen = lost;
+        }
         const auto it = images.find (key);
         return it != images.end() ? &it->second : nullptr;
     }
@@ -377,6 +384,9 @@ bool drawTile (juce::Graphics& g, SpriteCache& cache, juce::Rectangle<float> bou
         juce::Image image (juce::Image::ARGB, (int) std::ceil (w) + 1, (int) std::ceil (h) + 1, true,
                            native ? (const juce::ImageType&) juce::NativeImageType() : (const juce::ImageType&) juce::SoftwareImageType());
         {
+            // round 190wv (W4 item 1, Windows): a tile is only ever drawn to a window, so JUCE's readback of each new one
+            // (a GPU stall: 15-22 % of opening 30 effect windows, every knob value a new tile) is put off
+            const lynx::ui::ScopedNoImageReadback noReadback (image);
             juce::Graphics ig (image);
             ig.addTransform (juce::AffineTransform::scale (s).translated ((float) at.fx * 0.125f, (float) at.fy * 0.125f));
             const auto p = (float) qp * 0.125f / s;
@@ -921,6 +931,7 @@ void drawKnob (juce::Graphics& g, juce::Rectangle<float> bounds, float value01, 
         juce::Image image (juce::Image::ARGB, (int) std::ceil (w) + 1, (int) std::ceil (h) + 1, true,
                            nativeTiles ? (const juce::ImageType&) juce::NativeImageType() : (const juce::ImageType&) juce::SoftwareImageType());
         {
+            const lynx::ui::ScopedNoImageReadback noReadback (image); // (round 190wv: as drawTile's)
             juce::Graphics ig (image);
             ig.addTransform (juce::AffineTransform::scale ((float) scale).translated ((float) at.fx * 0.125f, (float) at.fy * 0.125f));
             drawKnobDirect (ig, { (float) eighth (bounds.getWidth() * (float) scale) * 0.125f / (float) scale,

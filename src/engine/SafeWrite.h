@@ -19,8 +19,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <functional>
+#include <map>
 #include <memory>
+#include <mutex>
+#include <thread>
 
 namespace lynx::safewrite
 {
@@ -215,4 +220,112 @@ private:
     juce::File path;
     std::shared_ptr<StreamState> state;
 };
+
+// Round 190wv (W4 P3): a settings / layout file written off the message thread. Every write above flushes the file to the
+// disk (FlushFileBuffers on Windows), and on a busy disk that waits: maximising the Mixer saved the workspace layout at
+// once (issue #62) and the message thread spent 241 ms of a 367 ms show in FlushFileBuffers (W4 stall sampler). Files the
+// user does not wait for (layouts, view settings) go through replaceWithTextLater: one writer thread takes the newest
+// text per file ~0.3 s after the last request (a burst of saves is one write) and writes it the checked way above.
+// flushPendingWrites() waits until everything asked for is on disk (shut-down, tests). Thread-safe.
+class LaterWriter final
+{
+public:
+    static LaterWriter& get()
+    {
+        static LaterWriter writer; // (its destructor writes what is still pending, then ends the thread)
+        return writer;
+    }
+
+    void request (const juce::File& target, const juce::String& text, bool asUnicode, bool writeHeaderBytes, const char* lineFeed)
+    {
+        {
+            const std::lock_guard<std::mutex> lock (mutex);
+            pending[target.getFullPathName().toStdString()] = Job { target, text, asUnicode, writeHeaderBytes, lineFeed };
+            ++requested;
+            if (! worker.joinable())
+                worker = std::thread ([this] { run(); });
+        }
+        wake.notify_all();
+    }
+
+    // true when every write asked for before this call is done (false: still busy after `timeoutMs`)
+    bool flush (int timeoutMs = 10000)
+    {
+        std::unique_lock<std::mutex> lock (mutex);
+        const auto target = requested;
+        hurry = true;
+        wake.notify_all();
+        const auto ok = done.wait_for (lock, std::chrono::milliseconds (timeoutMs), [this, target] { return written >= target; });
+        hurry = false;
+        return ok;
+    }
+
+    ~LaterWriter()
+    {
+        {
+            const std::lock_guard<std::mutex> lock (mutex);
+            quit = true;
+        }
+        wake.notify_all();
+        if (worker.joinable())
+            worker.join();
+    }
+
+    static constexpr int debounceMs = 300;
+
+private:
+    struct Job
+    {
+        juce::File target;
+        juce::String text;
+        bool asUnicode = false, writeHeaderBytes = false;
+        const char* lineFeed = "\r\n";
+    };
+
+    void run()
+    {
+        std::unique_lock<std::mutex> lock (mutex);
+        for (;;)
+        {
+            wake.wait (lock, [this] { return quit || ! pending.empty(); });
+            if (pending.empty())
+                return; // (quit, nothing left)
+            // a burst of requests is one write: wait until none came for debounceMs (unless someone waits or we quit)
+            for (auto seen = requested; ! quit && ! hurry; seen = requested)
+                if (! wake.wait_for (lock, std::chrono::milliseconds (debounceMs), [this, seen] { return quit || hurry || requested != seen; }))
+                    break;
+            auto jobs = std::move (pending);
+            pending.clear();
+            const auto upTo = requested;
+            lock.unlock();
+            for (auto& [path, job] : jobs)
+            {
+                juce::String error;
+                writeText (job.target, job.text, error, job.asUnicode, job.writeHeaderBytes, job.lineFeed);
+            }
+            lock.lock();
+            written = upTo; // (everything asked for up to the jobs taken; newer requests are pending)
+            done.notify_all();
+        }
+    }
+
+    std::mutex mutex;
+    std::condition_variable wake, done;
+    std::map<std::string, Job> pending;
+    std::uint64_t requested = 0, written = 0;
+    bool quit = false, hurry = false;
+    std::thread worker;
+};
+
+// replaceWithText's arguments; returns at once (the write happens on LaterWriter's thread)
+inline void replaceWithTextLater (const juce::File& target, const juce::String& text, bool asUnicode = false, bool writeHeaderBytes = false,
+                                  const char* lineFeed = "\r\n")
+{
+    LaterWriter::get().request (target, text, asUnicode, writeHeaderBytes, lineFeed);
+}
+
+inline bool flushPendingWrites (int timeoutMs = 10000)
+{
+    return LaterWriter::get().flush (timeoutMs);
+}
 } // namespace lynx::safewrite

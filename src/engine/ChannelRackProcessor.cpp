@@ -115,6 +115,7 @@ void ChannelRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const auto* state = ahead->currentState();
     if (state != nullptr && state->tempoMap && transport.overrideBpm() <= 0.0)
         transport.bpm.store (renderer.currentBpm() / speed, std::memory_order_relaxed); // (the transport scales it itself)
+    transport.tickExact.store (renderer.tickExactBlock(), std::memory_order_relaxed); // (round 190wv)
     // (round 190gl) the song's own tempo now, for the Link session: it proposes the song's tempo automation to the peers
     if (state != nullptr)
     {

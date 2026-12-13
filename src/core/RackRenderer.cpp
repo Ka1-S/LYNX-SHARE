@@ -1393,6 +1393,7 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     }
     state->launchers = ! state->performanceZone.empty() || state->clipLauncher != nullptr;
     state->sampleRate = sampleRate;
+    state->builtOffline = offlineRendering();
     state->buildMidiRoutes();
     state->buildAutomationTables();
     {
@@ -2763,6 +2764,10 @@ void RackState::buildAutomationTables()
 
     // the tempo can move while playing: tempo automation or FL's pattern Tempo events (issue #86)
     tempoMap = tempoAutomation >= 0 || tempomap::hasTempoEvents (song);
+    tempoClipIndex.clear();
+    if (tempoMap) // (round 190xz: every tempoRev: the block's own tempo reads it too, RackRenderer::process)
+        for (const auto* c : tempomap::tempoClips (song))
+            tempoClipIndex.push_back ((int) (c - song.playlist.vec().data()));
 
     buildFlChangeTicks (count); // (round 190tk)
 }
@@ -3113,6 +3118,26 @@ bool finiteBlock (const float* l, const float* r, int n) noexcept
 
 std::atomic<std::uint64_t> nonFiniteBlocks { 0 };
 std::atomic<std::uint64_t> nonFiniteInstrumentBlocksCount { 0 }; // (round 190sm)
+
+// Round 190wv: every sample +0.0f (all bits zero: not −0.0, not a denormal)
+// (in chunks of 16, so that a block of sound — the usual case while playing — stops at its first chunk)
+static bool allBitsZero (const float* l, const float* r, int n) noexcept
+{
+    for (int from = 0; from < n; from += 16)
+    {
+        std::uint32_t any = 0;
+        for (int i = from, to = std::min (n, from + 16); i < to; ++i)
+        {
+            std::uint32_t a, b;
+            std::memcpy (&a, l + i, sizeof a);
+            std::memcpy (&b, r + i, sizeof b);
+            any |= a | b;
+        }
+        if (any != 0)
+            return false;
+    }
+    return true;
+}
 
 // Any sample above `level`? Stops at the first: with sound (the common case) it costs almost nothing.
 bool anyAbove (const float* l, const float* r, int n, float level) noexcept
@@ -5112,6 +5137,46 @@ static bool hasLiveMeters (EffectKind kind) noexcept
            || kind == EffectKind::pitchCorrect; // round 190oa: Pitcher's input / output pitch strips
 }
 
+// Round 190wv (W4 P14): LYNX_PLAY_SLEEP=off: no play sleep (A/B); =all: every kind that sleeps stopped (nativebench --wake
+// finds the kinds whose wake is bit for bit; playSleepKind's list)
+static int playSleepMode() noexcept
+{
+    static const int mode = [] {
+        const char* e = std::getenv ("LYNX_PLAY_SLEEP");
+        const std::string v = e != nullptr ? e : "";
+        return v == "off" || v == "0" ? 0 : v == "all" ? 2 : 1;
+    }();
+    return mode;
+}
+
+bool RackRenderer::playSleepEnabled() noexcept
+{
+    return playSleepMode() != 0;
+}
+
+// The kinds whose settled state is all zeros, so that skipping them in exact silence changes no bit of what they play
+// next: nativebench --wake (a programme, 12 s of silence, the programme again; each kind with its default and two
+// random settings) gave the same output with and without play sleep, and they did sleep. Not listed: kinds whose
+// silence keeps time (LFOs, tempo-synced or free-running modulation, envelope followers that keep decaying below what
+// reaches the output, noise generators) and the ones that never settle to exact zeros in that time.
+// (round 190wv, nativebench --wake 5 at 48 kHz / 512: 153 kinds × 5 settings; these four slept in every setting and
+// woke bit for bit. Utility and Parametric EQ slept in some settings only; the others never reached exact zeros in
+// 12 s — anti-denormal offsets, float tails that keep moving, modulation — so they are not listed)
+constexpr EffectKind playSleepKinds[] = { EffectKind::eq, EffectKind::limiter, EffectKind::filter, EffectKind::distortion };
+
+bool playSleepKind (EffectKind kind) noexcept
+{
+    if (playSleepMode() == 2)
+        return true;
+    static const auto table = [] {
+        std::array<bool, (std::size_t) lastEffectKind + 1> t {};
+        for (const auto k : playSleepKinds)
+            t[(std::size_t) k] = true;
+        return t;
+    }();
+    return (std::size_t) kind < table.size() && table[(std::size_t) kind];
+}
+
 RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std::size_t i) noexcept
 {
     SlotPlan p;
@@ -5178,6 +5243,11 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
         while (p.firstAutomated < p.used && autos[(std::size_t) p.firstAutomated] < 0)
             ++p.firstAutomated;
     }
+    // round 190wv (W4 P14): may sleep while playing (RackRenderer::runEffects): a built-in that may sleep stopped, with a
+    // declared tail and no side input, of a kind whose settled state is all zeros (playSleepKind: checked bit for bit by
+    // nativebench --wake), sending nowhere, with nothing automated (a parameter moved in silence moves its smoothing)
+    p.playSleep = p.stoppedSleep && p.tailHold && ! p.sends && ! p.liveMeters && p.firstAutomated >= p.used && p.mixAuto < 0
+                  && playSleepKind (slot.kind);
     return p;
 }
 
@@ -5435,12 +5505,32 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         // an editor is open on the slot; the count starts at the stop (stopSerial)
         const auto sleepOn = chunkSleeps && plan.stoppedSleep && ! smartOn && key < smartDisable.size()
                              && times->editorsOpen[std::min (key, times->editorsOpen.size() - 1)].load (std::memory_order_relaxed) == 0;
+        // round 190wv (W4 P14): playing (or stopped with stopped sleep off), a built-in whose state has settled to exact
+        // zeros sleeps: in and out every bit zero for its declared tail (at least 1,024 samples). Its next output is then
+        // what running it would give, bit for bit (nativebench --wake checks each kind), so an export plays the same
+        const auto playSleepOn = plan.playSleep && ! smartOn && ! sleepOn && playSleepEnabled() && key < smartDisable.size()
+                                 && times->editorsOpen[std::min (key, times->editorsOpen.size() - 1)].load (std::memory_order_relaxed) == 0;
+        auto zeroIn = false;
+        if (playSleepOn)
+        {
+            auto& sd = smartDisable[key];
+            if (sd.effect != effects[i].get())
+                sd = { effects[i].get(), 0, 0, stopSerial };
+            zeroIn = trackZeros (track) || allBitsZero (l, r, n);
+            if (! zeroIn)
+                sd.zeroSamples = 0;
+            else if (const auto tail = effects[i]->tailSamples(); tail >= 0 && sd.zeroSamples >= std::max (tail, 1024))
+            {
+                playSleepSkips.fetch_add (1, std::memory_order_relaxed);
+                continue; // (its output: the zeros it has as input)
+            }
+        }
         if (smartOn || sleepOn)
         {
             auto& sd = smartDisable[key];
 
             if (sd.effect != effects[i].get())
-                sd = { effects[i].get(), 0, stopSerial };
+                sd = { effects[i].get(), 0, 0, stopSerial };
             if (sleepOn && sd.stop != stopSerial)
             {
                 sd.stop = stopSerial;
@@ -5677,6 +5767,11 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
 
         // the effect changed the signal: measure again (it is the next slot's input)
         audible = anyAbove (l, r, n, silenceLevel) ? 1 : 0;
+        if (playSleepOn) // (round 190wv: zeros in and out count towards play sleep; any other bit starts again)
+        {
+            auto& sd = smartDisable[key];
+            sd.zeroSamples = zeroIn && audible == 0 && allBitsZero (l, r, n) ? sd.zeroSamples + n : 0;
+        }
 
         if (audible == 1 && key < smartDisable.size())
             smartDisable[key].silentSamples = 0; // tail (reverb, delay): keep processing
@@ -5728,6 +5823,69 @@ std::uint64_t RackRenderer::nonFiniteInstrumentBlocks() noexcept
     return nonFiniteInstrumentBlocksCount.load (std::memory_order_relaxed);
 }
 
+namespace
+{
+// round 190wv: the tempo clips of a snapshot (RackState::tempoClipIndex) as tempomap::tempoAtIn reads a playlist
+struct TempoClipsView
+{
+    const std::vector<Clip>* playlist;
+    const std::vector<int>* index;
+    struct It
+    {
+        const std::vector<Clip>* playlist;
+        const int* p;
+        const Clip& operator*() const noexcept { return (*playlist)[(std::size_t) *p]; }
+        It& operator++() noexcept { ++p; return *this; }
+        bool operator!= (const It& o) const noexcept { return p != o.p; }
+    };
+    It begin() const noexcept { return { playlist, index->data() }; }
+    It end() const noexcept { return { playlist, index->data() + index->size() }; }
+};
+} // namespace
+
+// Round 190wv (W4 E-tempoMap; Song::tempoRev 1): FL holds a moving tempo over each tick of the project's PPQ, at the
+// tempo of the tick's start, whatever the audio block (W4: FL's render of a 90 → 180 BPM ramp matches that law within
+// 0.49 samples; a tempo held per 512-sample block landed up to 98 samples later after 32 beats). The block is cut into
+// stretches of one tempo: FL tick j (the FL timing's PPQ, RackState::flTick; LYNX's own projects FL's default 96) plays
+// at tempoAt (j × T); a tick ending inside a sample hands over there, the next tick starting at its exact position. Runs
+// of ticks of one tempo are one stretch. Audio thread, allocation-free.
+void RackRenderer::planTempoSegments (const RackState& state, double startTick, int numSamples) noexcept
+{
+    const auto T = state.flTick > 0.0 ? state.flTick : (double) ppq / 96.0;
+    const auto songMode = state.song.mode == PlayMode::song;
+    const auto length = (double) std::max<std::int64_t> (1, state.schedule.songLength);
+    const TempoClipsView clips { &state.song.playlist.vec(), &state.tempoClipIndex };
+    const auto tempoAtTick = [&] (double t) {
+        const auto x = songMode ? linearSongTick (liveInput, t, length) : std::max (0.0, t);
+        return (songMode && ! state.tempoClipIndex.empty() ? tempomap::tempoAtIn (state.song, clips, x) : tempomap::tempoAt (state.song, x)) * playSpeed;
+    };
+    auto j = std::floor (startTick / T + 1.0e-9); // (the FL tick the block starts in)
+    const auto firstBpm = std::max (1.0, tempoAtTick (j * T));
+    tempoSeg[0] = { 0, startTick, firstBpm, ticksPerSample (firstBpm, sampleRate) };
+    tempoSegs = 1;
+    for (;;)
+    {
+        const auto& g = tempoSeg[(std::size_t) tempoSegs - 1];
+        // tick j ends at sample `exact` (a fraction: FL's time runs on between samples); the first sample at or past it
+        // plays in tick j + 1, already (next − exact) samples into it
+        const auto end = (j + 1.0) * T;
+        const auto exact = (double) g.offset + (end - g.tick) / g.tps;
+        const auto next = std::max (g.offset + 1, (int) std::ceil (exact - 1.0e-9));
+        if (next >= numSamples)
+            break;
+        j += 1.0;
+        const auto nextBpm = std::max (1.0, tempoAtTick (j * T));
+        if (nextBpm == g.bpm)
+            continue; // (the same tempo: the stretch goes on, its positions as they were)
+        if (tempoSegs == maxTempoSegs) // (very short ticks: the last stretch's tempo to the block's end)
+            break;
+        const auto nextTps = ticksPerSample (nextBpm, sampleRate);
+        tempoSeg[(std::size_t) tempoSegs++] = { next, end + ((double) next - exact) * nextTps, nextBpm, nextTps };
+    }
+    const auto& last = tempoSeg[(std::size_t) tempoSegs - 1];
+    tempoEndTick = last.tick + (double) (numSamples - last.offset) * last.tps;
+}
+
 void RackRenderer::process (const RackState* state,
                             bool playing,
                             double startTick,
@@ -5768,6 +5926,23 @@ void RackRenderer::process (const RackState* state,
             if (! foreignTrack ((int) t))
                 for (auto& effect : state->effects[t])
                     effect->prepare (sampleRate);
+    }
+    // round 190wv (W4 P7): an export's render mode, switched on after this snapshot was built (armRenderModeSwitch; the
+    // render's own thread, before its first block: prepare() may allocate there)
+    else if (state != lastState && state->builtOffline != offlineRendering() && renderModeSwitch.load (std::memory_order_relaxed))
+    {
+        // (the engines whose render mode W4 measured closer to FL's /R render: Sytrus −39 → −87 dB, Ogun +1.5 → −79,
+        // Granulizer −31.5 → −83; Autogun is Ogun's engine. Wave Traveller's and Slicex's render modes are not closer to
+        // FL yet (−31.2 → −26.5, −80.4 → −75.3 dB): they keep playing as heard, and nothing else is re-prepared here)
+        for (std::size_t c = 0; c < state->instruments.size() && c < state->song.channels.size(); ++c)
+        {
+            const auto& def = state->song.channels[c];
+            const auto kind = def.instrument;
+            if (! foreignChannel ((int) c) && def.engineRev >= renderSwitchRev && state->instruments[c] != nullptr
+                && (kind == InstrumentKind::sytrus || kind == InstrumentKind::ogun || kind == InstrumentKind::autogun
+                    || kind == InstrumentKind::granulizer))
+                state->instruments[c]->prepare (sampleRate);
+        }
     }
 
     // channels inserted, removed or moved (round 168s): their held keys and voice order go with them
@@ -5877,15 +6052,31 @@ void RackRenderer::process (const RackState* state,
     // current pattern's. A tempo the user is dragging over its automation holds (as before).
     // (round 190gl: evaluated under an override too: the Link session proposes the song's own tempo to its peers)
     // (round 190hq: a launched scene's tempo holds the tempo map, as Live's scene tempo overrides its tempo automation)
-    if (state->tempoMap && ! state->song.sceneTempoHold && ! (state->tempoAutomation >= 0 && isSlotOverridden (state->tempoAutomation)))
+    const auto mapInCharge = state->tempoMap && ! state->song.sceneTempoHold && ! (state->tempoAutomation >= 0 && isSlotOverridden (state->tempoAutomation));
+    if (mapInCharge)
     {
         const auto songMode = state->song.mode == PlayMode::song;
         const auto length = (double) std::max<std::int64_t> (1, state->schedule.songLength);
-        ownBpm = tempomap::tempoAt (state->song, songMode ? linearSongTick (liveInput, startTick, length) : std::max (0.0, startTick));
+        // round 190xz (audit P8): over the snapshot's tempo clips only (tempomap::tempoAtIn over tempomap::tempoClips is
+        // tempoAt); tempoAt read every playlist clip at every block: ~10,000 instructions a block in Thief (1,495 clips)
+        const auto at = songMode ? linearSongTick (liveInput, startTick, length) : std::max (0.0, startTick);
+        ownBpm = songMode ? tempomap::tempoAtIn (state->song, TempoClipsView { &state->song.playlist.vec(), &state->tempoClipIndex }, at)
+                          : tempomap::tempoAt (state->song, at);
     }
     bpm = (tempoOverride > 0.0 ? tempoOverride : ownBpm) * playSpeed; // (round 190mp: FL's Half speed)
+    // round 190wv (W4 E-tempoMap): from Song::tempoRev 1 the moving tempo holds over each FL tick, not over the block
+    // (planTempoSegments); the stretches of the block then each play at their own tempo below
+    tempoSegs = 0;
+    if (mapInCharge && playing && tempoOverride <= 0.0 && state->song.tempoRev >= 1 && numSamples > 0)
+        planTempoSegments (*state, startTick, numSamples);
+    if (tempoSegs > 0)
+        bpm = tempoSeg[0].bpm;
+    std::optional<ScopedTickFrame> tickFrame; // (the block's pieces start between samples of tick / tps's grid)
+    if (tempoSegs > 0) [[unlikely]]
+        tickFrame.emplace (true);
     // issue #187 (round 190ik): warped samples follow the playing tempo (automation, Tempo events, a dragged or Link
     // tempo); at the song's own fixed tempo the ratio is exactly 1 and nothing changes
+    const auto followTempo = [&] {
     if (tempofollow::enabled())
     {
         const auto moves = state->tempoMap || tempoOverride > 0.0 || playSpeed != 1.0;
@@ -5910,9 +6101,11 @@ void RackRenderer::process (const RackState* state,
                         state->instruments[c]->setTempoRatio (ratio, moves);
                 }
     }
+    };
+    followTempo();
 
     const auto tps = ticksPerSample (bpm, sampleRate);
-    expectedTick = startTick + numSamples * tps;
+    expectedTick = tempoSegs > 0 ? tempoEndTick : startTick + numSamples * tps;
 
     for (auto* queue : { live, moreLive })
     {
@@ -6159,7 +6352,7 @@ void RackRenderer::process (const RackState* state,
         flClock.exact = false;
 
     // round 190kz (sched): the same pieces with one task-graph round for the whole block, where that is exact
-    const auto batch = batchable (*state, numSamples);
+    const auto batch = tempoSegs <= 1 && batchable (*state, numSamples); // (round 190wv: one tempo for the block)
     const auto batched = batch && planPieces (*state, playing, startTick, numSamples, tps, chunk, grid);
     // (round 190lv: a refused plan is counted, and the block then plays piece by piece below — before, it was not rendered
     // at all: a block of more than maxPieces pieces came out as whatever the output buffers held)
@@ -6167,20 +6360,41 @@ void RackRenderer::process (const RackState* state,
         ++batchRefused[(std::size_t) BatchRefusal::manyPieces];
     else if (batch && ! batched && pieceCount == -2) // (round 190lv: a later piece goes on without its live values)
         ++batchRefused[(std::size_t) BatchRefusal::liveControllers];
-    if (batched)
-        processBatched (*state, playing, numSamples, left, right, meters);
-    else
+    // round 190wv: the piece loop compiled twice, without tempo stretches (every block but a moving tempoRev 1 tempo's: the
+    // loop as it was, instruction for instruction — the plugin quality gate measured +2.8 instr/sample at 128 on every
+    // instrument when one loop served both) and with them
+    const auto pieceLoop = [&]<bool Stretches>() {
+    [[maybe_unused]] int seg = 0;
     for (int done = 0; done < numSamples;)
     {
         auto n = std::min (chunk, numSamples - done);
         auto continuing = false;
         const auto pos = gridSample + done;
+        // round 190wv: the stretch of the block's tempo this piece is in (no stretches: the block's own tempo); the song
+        // position at sample d of the block is base + d * ptps, and a piece ends where the tempo moves on
+        auto ptps = tps;
+        auto base = startTick;
+        [[maybe_unused]] auto segEnd = numSamples;
+        if constexpr (Stretches)
+        {
+            while (seg + 1 < tempoSegs && tempoSeg[(std::size_t) seg + 1].offset <= done)
+                ++seg;
+            const auto& g = tempoSeg[(std::size_t) seg];
+            ptps = g.tps;
+            base = g.tick - g.offset * ptps;
+            segEnd = seg + 1 < tempoSegs ? tempoSeg[(std::size_t) seg + 1].offset : numSamples;
+            if (bpm != g.bpm)
+            {
+                bpm = g.bpm;
+                followTempo();
+            }
+        }
         if (grid)
         {
             const auto blockEnd = (pos / exportBlock + 1) * exportBlock;
             // (round 190tk: with FL's timing, a piece that starts in an FL change range runs to the next FL cut, not 128 samples)
             const auto pieceLength = [&] (std::int64_t from) {
-                return flCuts != 0 && flTicksGrid() && flInRange (*state, startTick + (double) (done - (pos - from)) * tps, from, tps) ? exportBlock : piece;
+                return flCuts != 0 && flTicksGrid() && flInRange (*state, base + (double) (done - (pos - from)) * ptps, from, ptps) ? exportBlock : piece;
             };
             auto pieceEnd = std::min<std::int64_t> (pieceStart + pieceLength (pieceStart), blockEnd);
             if (pos >= pieceEnd)
@@ -6190,7 +6404,7 @@ void RackRenderer::process (const RackState* state,
             }
             continuing = pos > pieceStart;
             // (round 190tk: a block that starts on the first sample of an FL tick where a value changes starts a piece)
-            if (continuing && flCuts != 0 && flCutStartsAt (*state, startTick + done * tps, pos, tps, flCuts))
+            if (continuing && flCuts != 0 && flCutStartsAt (*state, base + done * ptps, pos, ptps, flCuts))
             {
                 pieceStart = pos;
                 pieceEnd = std::min<std::int64_t> (pos + pieceLength (pos), blockEnd);
@@ -6198,21 +6412,23 @@ void RackRenderer::process (const RackState* state,
             }
             n = (int) std::min<std::int64_t> (std::min (blockCapacity, numSamples - done), pieceEnd - pos);
         }
+        if constexpr (Stretches)
+            n = std::min (n, segEnd - done);
 
         // pattern events take effect at their own sample, as in FL (REA_rodada85 §3): a chunk ends where one falls
         auto atEvent = false;
-        if (playing && ! state->eventLanes.empty() && tps > 0.0)
+        if (playing && ! state->eventLanes.empty() && ptps > 0.0)
         {
-            const auto ahead = ticksToNextEvent (*state, startTick + done * tps);
-            if (ahead < (double) n * tps)
+            const auto ahead = ticksToNextEvent (*state, base + done * ptps);
+            if (ahead < (double) n * ptps)
             {
-                n = std::max (1, (int) std::ceil (ahead / tps - 1.0e-9));
+                n = std::max (1, (int) std::ceil (ahead / ptps - 1.0e-9));
                 atEvent = true;
             }
         }
         // round 190tk (FL's automation timing): a piece ends at FL's next tick, where FL hands the next value
         if (flCuts != 0)
-            if (const auto b = samplesToFlCut (*state, startTick + done * tps, grid ? pos : -1, tps, flCuts); b < n)
+            if (const auto b = samplesToFlCut (*state, base + done * ptps, grid ? pos : -1, ptps, flCuts); b < n)
             {
                 n = b;
                 atEvent = true;
@@ -6224,7 +6440,7 @@ void RackRenderer::process (const RackState* state,
         const auto ownNotes = ownAnyOn || ownWantedAny.load (std::memory_order_acquire); // (round 190ks)
         if (ownNotes)
             ownNotesBeforeChunk (*state);
-        processChunk (*state, playing, startTick + done * tps, n, left + done, right + done, meters, continuing);
+        processChunk (*state, playing, base + done * ptps, n, left + done, right + done, meters, continuing);
         if (! state->hardwareMidiChannels.empty())
             hardwareMidiAfterChunk (*state, n);
         if (ownNotes)
@@ -6237,11 +6453,22 @@ void RackRenderer::process (const RackState* state,
         if (grid && atEvent)
             pieceStart = pos + n; // (the next piece starts at the event, as in an export)
     }
+    };
+    if (batched)
+        processBatched (*state, playing, numSamples, left, right, meters);
+    else if (tempoSegs > 1) [[unlikely]] // (one stretch: the block's own tempo and start, the loop as it was)
+        pieceLoop.template operator()<true>();
+    else
+        pieceLoop.template operator()<false>();
     if (playing && tps > 0.0)
     {
         gridSample += numSamples;
-        gridNextTick = startTick + numSamples * tps;
+        gridNextTick = tempoSegs > 0 ? tempoEndTick : startTick + numSamples * tps;
     }
+    // round 190wv: a block whose tempo moved tick by tick reports its averaged tempo, so the transport moving on with it
+    // (n × its ticks per sample) lands where the block's last stretch ended
+    if (tempoSegs > 0)
+        bpm = (tempoEndTick - startTick) / (double) numSamples * 60.0 * sampleRate / (double) ppq;
     publishSoundingKeys ((int) state->song.channels.size());
 
     if (timing)

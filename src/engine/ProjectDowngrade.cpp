@@ -2617,11 +2617,52 @@ void toRelease0131 (juce::var& root, Losses& lost)
 // project already holds, pattern event lanes, follow actions, warp, effect and channel kinds 0.1.33 has), Create Follow
 // Action Chain (the clip's existing follow fields), the Analyse sample panel and Recent downloads (nothing is stored in a
 // project), the mixer's row options, auto-warp on drop, the Tools guide and the 0.1.34 extras (settings and the profile).
+// Round 190wv (0.1.35, W4): ChannelDef::engineRev 8 (an export with "HQ for all plugins" plays Sytrus, Ogun / Autogun and
+// Granulizer in their render mode, as FL's export does) and EffectSlot::engineRev 6 (LYNX's Pitch shift reports its delay
+// to the delay compensation). 0.1.33 knows neither: a line for each the project has; the channels are written at revision 6
+// and the slots at 3, so the copy plays the same opened again in a newer LYNX.
 void toRelease0133 (juce::var& root, Losses& lost)
 {
     flattenEffects (root, { "diptych" },
                     TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
                     lost);
+    juce::StringArray renderMode, pitchShift;
+    forEachChannel (root, [&] (juce::DynamicObject& c, int i) {
+        const auto kind = c.getProperty ("instrument").toString();
+        if ((int) c.getProperty ("engineRev") >= 8 && (kind == "sytrus" || kind == "ogun" || kind == "autogun" || kind == "granulizer"))
+            addOnce (renderMode, channelName (juce::var (&c), i));
+        if (c.hasProperty ("engineRev") && (int) c.getProperty ("engineRev") > 6)
+            c.setProperty ("engineRev", 6);
+    });
+    forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
+        if (e.getProperty ("kind").toString() == "pitchShift" && (int) e.getProperty ("engineRev") >= 6)
+            addOnce (pitchShift, where);
+        if ((int) e.getProperty ("engineRev") > 3)
+            e.setProperty ("engineRev", 3);
+    });
+    if (! renderMode.isEmpty())
+        lost.push_back ({ TR_NOOP ("Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}"),
+                          listOf (renderMode), true });
+    if (! pitchShift.isEmpty())
+        lost.push_back ({ TR_NOOP ("Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}"),
+                          listOf (pitchShift), true });
+    // Song::tempoRev 1 / 2: a moving tempo held per FL tick (2: FL's tempo clip reading too, round 190xg); 0.1.33 holds it per
+    // audio block (a line when the tempo moves)
+    if (auto* o = objectOf (root); o != nullptr && drop (*o, "tempoRev"))
+    {
+        bool moves = false;
+        if (auto* automations = arrayOf (root["automations"]))
+            for (const auto& a : *automations)
+                moves = moves || a["target"][0].toString() == "tempo";
+        if (auto* patterns = arrayOf (root["patterns"]))
+            for (const auto& p : *patterns)
+                if (const auto* lanes = p["events"].getArray())
+                    for (const auto& l : *lanes)
+                        moves = moves || l["target"][0].toString() == "tempo";
+        if (moves)
+            lost.push_back ({ TR_NOOP ("Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off"),
+                              {}, true });
+    }
 }
 
 // --- 0.1.33 → 0.1.32 ------------------------------------------------------------------------------------------------------

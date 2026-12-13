@@ -12,11 +12,14 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <mutex>
+#include <thread>
+#include <condition_variable>
 
 #include "core/EngineParams.h"
 #include "core/HarmlessFx.h"
@@ -2186,6 +2189,116 @@ struct Voice
     int tstate = 0, band = 0, tfirst = 0, tlast = 0;
 };
 
+// round 190wv (W4 P15): voices made off the audio thread. An engine's pool starts with a few voices; when the playing
+// notes come near its size the audio thread asks (one flag, one wake) and the voice maker thread fills the engine's
+// spare slots, which the pool takes without allocating. Only when the spares are not there yet (a chord far past the
+// pool at once) does the audio thread still make voices itself, as before. The voices are the same fresh voices in the
+// same pool order either way: the sound does not change, only where the memory is taken.
+struct VoiceShape
+{
+    int N = 0, M = 0, B = 0, forder = 0;
+    bool alt = false, sinc = false;
+};
+
+static std::unique_ptr<Voice> makeVoice (const VoiceShape& s)
+{
+    auto v = std::make_unique<Voice>();
+    v->tA.assign ((std::size_t) s.N + 64, 0.0f);
+    v->tB.assign ((std::size_t) s.N + 64, 0.0f);
+    v->eRe.assign ((std::size_t) s.M, 0.0f), v->eIm.assign ((std::size_t) s.M, 0.0f);
+    if (s.alt)
+        v->tgRe.assign ((std::size_t) s.M, 0.0f), v->tgIm.assign ((std::size_t) s.M, 0.0f);
+    v->fac.assign ((std::size_t) s.M, 0.0f), v->Bw.assign ((std::size_t) s.M, 0.0f);
+    v->xL.assign ((std::size_t) s.B, 0.0f), v->xR.assign ((std::size_t) s.B, 0.0f);
+    v->fL.assign (2 * (std::size_t) s.B, 0.0f), v->fR.assign (2 * (std::size_t) s.B, 0.0f);
+    v->fst.assign ((std::size_t) std::max (0, s.forder), std::array<double, 8> {});
+    if (s.sinc)
+        v->sinc.assign (9, SincTables {});
+    return v;
+}
+
+struct SpareVoices
+{
+    static constexpr int slots = 8;
+    VoiceShape shape;
+    std::array<std::atomic<Voice*>, slots> slot {};
+    std::atomic<bool> wanted { false };
+    ~SpareVoices()
+    {
+        for (auto& v : slot)
+            delete v.exchange (nullptr);
+    }
+};
+
+static std::atomic<long long> audioThreadVoices { 0 }; // voices the audio thread still had to make (tests, perfbench)
+static std::atomic<bool> voiceMakerOn { [] {
+    const auto* e = std::getenv ("LYNX_OGUN_VOICES");
+    return e == nullptr || std::strcmp (e, "audio") != 0;
+}() };
+
+class VoiceMaker
+{
+public:
+    static VoiceMaker& instance()
+    {
+        static auto* maker = new VoiceMaker(); // (never destroyed: its thread may outlive static destruction)
+        return *maker;
+    }
+
+    void add (const std::shared_ptr<SpareVoices>& box)
+    {
+        const std::lock_guard<std::mutex> lock (mutex);
+        boxes.erase (std::remove_if (boxes.begin(), boxes.end(), [] (const auto& w) { return w.expired(); }), boxes.end());
+        boxes.push_back (box);
+    }
+
+    // audio thread: one wake (the flag was clear); never blocks on the maker's work
+    void wake() noexcept
+    {
+        pending.store (true, std::memory_order_release);
+        cv.notify_one();
+    }
+
+private:
+    VoiceMaker()
+    {
+        std::thread ([this] { run(); }).detach();
+    }
+
+    void run()
+    {
+        for (;;)
+        {
+            std::vector<std::shared_ptr<SpareVoices>> live;
+            {
+                std::unique_lock<std::mutex> lock (mutex);
+                cv.wait_for (lock, std::chrono::milliseconds (50), [this] { return pending.load (std::memory_order_acquire); });
+                pending.store (false, std::memory_order_relaxed);
+                for (const auto& w : boxes)
+                    if (auto b = w.lock(); b != nullptr && b->wanted.load (std::memory_order_acquire))
+                        live.push_back (std::move (b));
+            }
+            for (auto& b : live)
+            {
+                b->wanted.store (false, std::memory_order_relaxed);
+                for (auto& v : b->slot)
+                    if (v.load (std::memory_order_acquire) == nullptr)
+                    {
+                        auto made = makeVoice (b->shape);
+                        Voice* none = nullptr;
+                        if (v.compare_exchange_strong (none, made.get(), std::memory_order_acq_rel))
+                            made.release();
+                    }
+            }
+        }
+    }
+
+    std::mutex mutex;
+    std::condition_variable cv;
+    std::atomic<bool> pending { false };
+    std::vector<std::weak_ptr<SpareVoices>> boxes;
+};
+
 class Engine
 {
 public:
@@ -2241,8 +2354,15 @@ public:
         quietFor = quietNeeded;
         pool.reserve (maxVoices);
         order.reserve (maxVoices);
+        spares = std::make_shared<SpareVoices>();
+        spares->shape = { p.N, p.M, p.B, p.forder, p.alt, p.interp == 6 };
         grow (std::min (4, maxVoices));
+        if (offThreadVoices())
+            VoiceMaker::instance().add (spares);
     }
+
+    // (round 190wv: LYNX_OGUN_VOICES=audio / ogun::setVoiceMaker (false) make every voice on the audio thread, as before)
+    static bool offThreadVoices() noexcept { return voiceMakerOn.load (std::memory_order_relaxed); }
 
     const Patch& patch() const noexcept { return *pt; }
 
@@ -2497,6 +2617,7 @@ public:
 private:
     std::shared_ptr<Patch> pt; // this engine's own copy: automation changes it in place (setParam)
     std::vector<std::unique_ptr<Voice>> pool;
+    std::shared_ptr<SpareVoices> spares; // (round 190wv: voices the voice maker thread made for this pool)
     std::vector<Voice*> order; // listed voices in note-on order
     std::vector<std::pair<Voice*, int>> j0Map;
     long long serial = 0;
@@ -2622,33 +2743,45 @@ private:
 
     void grow (int count)
     {
-        const auto& p = *pt;
         for (int i = 0; i < count && (int) pool.size() < maxVoices; ++i)
-        {
-            auto v = std::make_unique<Voice>();
-            v->tA.assign ((std::size_t) p.N + 64, 0.0f);
-            v->tB.assign ((std::size_t) p.N + 64, 0.0f);
-            v->eRe.assign ((std::size_t) p.M, 0.0f), v->eIm.assign ((std::size_t) p.M, 0.0f);
-            if (p.alt)
-                v->tgRe.assign ((std::size_t) p.M, 0.0f), v->tgIm.assign ((std::size_t) p.M, 0.0f);
-            v->fac.assign ((std::size_t) p.M, 0.0f), v->Bw.assign ((std::size_t) p.M, 0.0f);
-            v->xL.assign ((std::size_t) p.B, 0.0f), v->xR.assign ((std::size_t) p.B, 0.0f);
-            v->fL.assign (2 * (std::size_t) p.B, 0.0f), v->fR.assign (2 * (std::size_t) p.B, 0.0f);
-            v->fst.assign ((std::size_t) std::max (0, p.forder), std::array<double, 8> {});
-            if (p.interp == 6)
-                v->sinc.assign (9, SincTables {});
-            pool.push_back (std::move (v));
-        }
+            pool.push_back (makeVoice (spares->shape));
+    }
+
+    // (round 190wv) the spares the voice maker left, into the pool (reserved: no allocation); fresh voices as grow's
+    bool adoptSpares() noexcept
+    {
+        bool any = false;
+        for (auto& s : spares->slot)
+            if ((int) pool.size() < maxVoices)
+                if (auto* v = s.exchange (nullptr, std::memory_order_acq_rel))
+                    pool.emplace_back (v), any = true;
+        return any;
     }
 
     Voice* freeVoice() noexcept
     {
+        Voice* found = nullptr;
+        int unused = 0;
         for (auto& v : pool)
-            if (! v->used)
-                return v.get();
+            if (! v->used && unused++ == 0)
+                found = v.get();
+        if (found != nullptr)
+        {
+            // (round 190wv) near the pool's end: ask the voice maker for more before they are needed
+            if (unused <= 2 && (int) pool.size() < maxVoices && offThreadVoices() && ! spares->wanted.exchange (true))
+                VoiceMaker::instance().wake();
+            return found;
+        }
         if ((int) pool.size() < maxVoices)
         {
-            grow (std::min (8, maxVoices - (int) pool.size())); // (allocates: only when the polyphony reaches a new high)
+            const auto before = pool.size();
+            if (! adoptSpares())
+            {
+                grow (std::min (8, maxVoices - (int) pool.size())); // (allocates: the spares were not there yet)
+                audioThreadVoices.fetch_add ((long long) (pool.size() - before), std::memory_order_relaxed);
+            }
+            if (offThreadVoices() && (int) pool.size() < maxVoices && ! spares->wanted.exchange (true))
+                VoiceMaker::instance().wake();
             for (auto& v : pool)
                 if (! v->used)
                     return v.get();
@@ -4397,6 +4530,9 @@ std::unique_ptr<Instrument> makeAutogunInstrument() { return std::make_unique<Og
 
 namespace ogun
 {
+void setVoiceMaker (bool on) noexcept { voiceMakerOn.store (on); }
+long long audioThreadVoiceCount() noexcept { return audioThreadVoices.load(); }
+
 std::vector<float> renderReference (const std::vector<std::uint8_t>& state, const std::vector<RefNote>& notes, double sampleRate,
                                     int length, const RefOptions& opt)
 {

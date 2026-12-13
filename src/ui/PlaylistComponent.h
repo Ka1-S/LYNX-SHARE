@@ -1689,7 +1689,9 @@ private:
     // `immediate`: a trackpad's smooth scroll moves the view at once (the fingers carry it; round 170e)
     void glideBy (double ticks, double pixels, bool immediate = false);
     void glideFrame();
-    ui::OnDemandVBlank vblank { *this, [this] { glideFrame(); return gliding; } }; // (attached only while gliding)
+    gesture::ZoomGlide zoomGlide; // round 190wv (W4 P1): Ctrl+wheel zoom on the display's frames
+    void zoomGlideFrame();
+    ui::OnDemandVBlank vblank { *this, [this] { glideFrame(); zoomGlideFrame(); return gliding || zoomGlide.active; } }; // (attached only while gliding)
     ui::FrameTicker frames { *this, [this] (double ms) { return liveFrame (ms); } };
     // round 190w: the track headers' level meters (FL's "Show levels on audio / instrument tracks")
     int meteredInsertOf (int track) const;
@@ -1764,7 +1766,7 @@ public:
     void resetTrackZoomForSnapshot() { trackZoom = 1.0; refreshTrackLayout(); updateScrollBars(); repaint(); }
     OverviewBar& overviewForSnapshot() noexcept { return overview; }
     static constexpr int rulerTopForSnapshot() noexcept { return rulerTop; } // (round 190uo)
-    void settleViewForSnapshot() { settleViewGlide(); }                     // (round 190uo)
+    void settleViewForSnapshot() { settleViewGlide(); for (int i = 0; i < 200 && zoomGlide.active; ++i) zoomGlideFrame(); }                     // (round 190uo; 190wv: the zoom glide too)
     std::vector<int> clipSelectionForSnapshot() const { return selection; }
     viewstack::View viewNowForTests() const { return currentView(); }
 

@@ -33,6 +33,7 @@
 // The audio thread never allocates, locks or waits on a lock here; it may spin briefly while the render-ahead thread
 // finishes the very block it needs.
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -111,7 +112,9 @@ struct SubBlock
     double next = 0.0;  // the transport's position after it (wrapped at the loop's end)
     bool last = false;  // a marker jump / pause is due after it: nothing after it can be foreseen
 };
-SubBlock planSubBlock (const TransportModel& model, double position, int done, double tps) noexcept;
+// `movedTps` > 0 (round 190wv): the block's tempo moved tick by tick (RackRenderer::tickExactBlock), and the position
+// moves on with this (the rack's averaged tempo after it, as the callback does); the samples are planned with `tps`
+SubBlock planSubBlock (const TransportModel& model, double position, int done, double tps, double movedTps = 0.0) noexcept;
 // the transport's ticks per sample at `bpm` (engine/Transport.h ticksPerSample, the same arithmetic)
 inline double transportTps (double bpm, double sampleRate) noexcept { return bpm * ppq / (60.0 * sampleRate); }
 
@@ -138,7 +141,8 @@ struct Stats
     std::atomic<std::uint64_t> blocks { 0 }, fromRing { 0 }, waited { 0 }, inline_ { 0 }, flushes { 0 }, drains { 0 },
         engagements { 0 }, partitionChanges { 0 }, promoted { 0 }, splitMismatches { 0 }, statesSwapped { 0 }, backoffs { 0 },
         probes { 0 }, keptOn { 0 }, keptOff { 0 },
-        keptForOverruns { 0 }; // (perfgate190id: kept on by favourFewerOverruns alone, not by a CPU win)
+        keptForOverruns { 0 }, // (perfgate190id: kept on by favourFewerOverruns alone, not by a CPU win)
+        waitSleeps { 0 }; // (round 190wv: waits for the thread that slept on ownerFree after the spin budget)
     // the last probe: the rack's CPU (% of a core) and overruns per minute, render-ahead off and on
     std::atomic<float> probeCpuOff { 0.0f }, probeCpuOn { 0.0f }, probeOverOff { 0.0f }, probeOverOn { 0.0f };
     std::atomic<int> aheadChannels { 0 }, aheadTracks { 0 }, boundary { 0 }, window { 0 };
@@ -283,6 +287,27 @@ private:
     static constexpr double probeMaxWork = 0.7;
     double workShare = 0.0; // (an average of RackRenderer::lastWorkShare while off)
     double recentOverruns = 0.0; // (an average of overruns per second, the last couple of seconds)
+    // round 190wv (#427): isolated misses — a heavy plugin's 10…35 ms block now and then, two or three in a few seconds —
+    // never reached probeTriggerOverruns (the 2 s average peaks near 0.75 a second) and the load average stays low, so
+    // render-ahead was never tried on them. A slower average (probeMissSeconds) starts a probe from probeTriggerMisses: three
+    // misses within about six seconds of playback (two at once do not). The probe's verdict decides as before.
+    double recentMisses = 0.0;
+
+public:
+    static constexpr double probeMissSeconds = 10.0, probeTriggerMisses = 0.22;
+    // the averages (overruns per second over `tau` seconds) after a block of `seconds`
+    static double overrunAverage (double average, double seconds, double tau, bool over) noexcept
+    {
+        return average + std::min (1.0, seconds / tau) * ((over ? 1.0 / seconds : 0.0) - average);
+    }
+    // whether a probe starts (render-ahead off, measured while playing)
+    static bool probeWanted (double recentOverruns, double recentMisses, double loadAverage, double workShare) noexcept
+    {
+        return (recentOverruns >= probeTriggerOverruns || recentMisses >= probeTriggerMisses || loadAverage >= probeTriggerLoad)
+               && workShare <= probeMaxWork;
+    }
+
+private:
     double offHold = decidedSeconds; // a "kept off" verdict holds this long; doubled for each one in a row (max 10 min)
     // a project where render-ahead cuts the overruns 5-20x for a few % more CPU (at most probeCpuMargin): kept on.
     // Owner decision for 0.1.28 (rollup step 9): on by default — synth100-type projects keep render-ahead (its probe:
@@ -305,6 +330,11 @@ private:
     bool producing() const noexcept;
     void wakeThread() noexcept;
     bool claimForCallback() noexcept; // waits while the thread renders; true when the callback holds the renderer
+    // Round 190wv (W4 P13, E-renderAhead): the callback waits for the thread finishing a block — it spun until then (an
+    // unpaced run burned a core on it: big200's process CPU 2x). It spins at most spinBudgetNs (the thread is usually just
+    // finishing), then sleeps on ownerFree until the thread lets go. LYNX_RA_SPIN_US=<µs> (A/B; -1 = always spin).
+    void waitWhileThreadRenders() noexcept;
+    void releaseOwnerFromThread() noexcept;
     void releaseClaim() noexcept;
     void renderJob (Entry& entry, const RackState& state, double startTick, int samples, bool playing, bool useWorkers) noexcept;
     void harvestMeters (Entry& entry) noexcept;
@@ -354,6 +384,8 @@ private:
     std::atomic<bool> engagedNow { false };
     std::atomic<double> pinned { 0.0 };
     std::unique_ptr<OsSemaphore> wake;
+    std::atomic<int> ownerWaiters { 0 }; // round 190wv (waitWhileThreadRenders)
+    std::unique_ptr<OsSemaphore> ownerFree;
     std::thread worker;
 
     // the thread's model of the transport (written by whoever holds the claim)

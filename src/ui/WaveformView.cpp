@@ -1,6 +1,7 @@
 #include "ui/WaveformView.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
 #include "engine/SafeWrite.h"
+#include "engine/SampleLibrary.h" // (round 190wv: Job::build's own library)
 
 #include "core/SamplerPage.h"
 #include "core/Spectrogram.h"
@@ -97,6 +98,14 @@ private:
         // 2. the audio: from the engine, or decoded here
         if (data == nullptr && onDisk)
             data = decode (file);
+        // (round 190wv, W4 P9: the Playlist no longer loads a file the engine does not hold on the message thread to give
+        // it here; what this job's reader can't take — longer than longestDecodedSeconds, a format only the library
+        // reads — comes through a SampleLibrary of the job's own, as the engine would have loaded it)
+        if (data == nullptr && onDisk && ! cache.cancel.load())
+        {
+            SampleLibrary own;
+            data = own.load (path);
+        }
         if (data == nullptr || data->frames() == 0 || cache.cancel.load())
             return nullptr;
 
@@ -182,6 +191,12 @@ std::shared_ptr<const wave::Summary> WaveformCache::find (const juce::String& pa
     return nullptr;
 }
 
+void WaveformCache::runInBackground (std::function<void()> work)
+{
+    if (work != nullptr && ! cancel.load())
+        pool.addJob (std::move (work));
+}
+
 bool WaveformCache::isPending (const juce::String& path) const
 {
     std::lock_guard<std::mutex> guard (lock);
@@ -224,6 +239,7 @@ void WaveformCache::forget (const juce::String& path)
         else
             state.erase (path);
     }
+    ++repaintAll; // (round 190y7: every view repaints)
     sendChangeMessage();
 }
 

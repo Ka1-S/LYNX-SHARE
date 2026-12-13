@@ -126,6 +126,7 @@ TEST (tempomarkers190hq_resampled_audio_stays_on_the_beat)
         std::vector<long> heard, expected;
         long last = -100000;
         int beat = 0;
+        double truth = 0.0; // (round 190wv: where the song is at each sample — Song::tempoRev 1 holds the tempo per 1/96 beat)
         for (long b = 0; b * 256 < (long) (6.0 * rate) && beat < 8; ++b)
         {
             r.process (state.get(), true, tick, 256, l.data(), rr.data());
@@ -138,12 +139,16 @@ TEST (tempomarkers190hq_resampled_audio_stays_on_the_beat)
                     heard.push_back (at);
                     last = at;
                 }
-                // the song reaches beat k at this sample (the transport moves with the block's tempo, as the engine's)
-                while (beat < 8 && tick + (i + 1) * tps > (double) beat * ppq)
+                // the song reaches beat k at this sample (round 190wv: the tempo moves on at its own tick, not at the block's
+                // start: the song's position sample by sample, each sample at the tempo of the 1/96 beat it starts in)
+                constexpr double holdTicks = ppq / 96.0;
+                const auto next = truth + ticksPerSample (song.tempoAt (std::floor (truth / holdTicks + 1.0e-9) * holdTicks), rate);
+                while (beat < 8 && next > (double) beat * ppq)
                 {
                     expected.push_back (at);
                     ++beat;
                 }
+                truth = next;
             }
             tick += 256 * tps;
         }
@@ -152,7 +157,7 @@ TEST (tempomarkers190hq_resampled_audio_stays_on_the_beat)
         for (std::size_t k = 0; k < std::min (heard.size(), expected.size()); ++k)
             worst = std::max (worst, std::labs (heard[k] - expected[k]));
         std::printf ("  resampled clicks vs beats (%s): worst %ld samples\n", markers ? "tempo markers" : "steady", worst);
-        CHECK (worst <= 8); // (< 0.2 ms: the resampler's interpolation and the block's tempo step)
+        CHECK (worst <= 8); // (< 0.2 ms: the resampler's interpolation)
     }
 }
 

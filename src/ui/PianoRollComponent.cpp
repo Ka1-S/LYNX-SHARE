@@ -6503,6 +6503,15 @@ void PianoRollComponent::wheelNoteProperty (int note, float deltaY, bool fine, j
     });
 }
 
+void PianoRollComponent::zoomGlideFrame()
+{
+    if (! zoomGlide.step (pixelsPerTick, scrollTicks))
+        return;
+    updateScrollBars();
+    zoomGlide.last = pixelsPerTick;
+    repaint();
+}
+
 void PianoRollComponent::glideBy (double ticks, double pixels, bool immediate)
 {
     if (! gliding)
@@ -6751,6 +6760,14 @@ void PianoRollComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::
         // song position", the playhead when it is in view)
         const auto anchorPixels = zoomanchor::anchorX (zoomanchor::atSongPosition() && playheadTick >= 0.0, (double) juce::jmax (0, e.x - keyboardWidth),
                                                        tickToX (playheadTick) - keyboardWidth, 0.0, (double) gridArea().getWidth());
+        if (! wheel.isSmooth && ui::motion::enabled() && gesture::ZoomGlide::enabled()) // round 190wv (W4 P1)
+        {
+            zoomGlide.aim (pixelsPerTick, gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), 2.0 / ticksPerStep, maxPixelsPerTick, anchorPixels);
+            vblank.start();
+            zoomGlideFrame(); // (the notch's first step now)
+            return;
+        }
+        zoomGlide.active = false;
         const auto zoomed = juce::jlimit (2.0 / ticksPerStep, maxPixelsPerTick, pixelsPerTick * gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth));
         scrollTicks = gesture::zoomAnchored (scrollTicks, pixelsPerTick, zoomed, anchorPixels);
         pixelsPerTick = zoomed;

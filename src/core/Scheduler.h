@@ -301,6 +301,20 @@ PlayedTiming playedTiming (const Note& note, float swing, const ChannelDef* c) n
 // The largest Misc › Shift of the channels, in ticks.
 std::int64_t maxChannelShift (const std::vector<ChannelDef>& channels) noexcept;
 
+// Round 190wv (Song::tempoRev 1): while one lives on this thread, the blocks scheduled start between two samples of
+// tick / tps's grid (a moving tempo held per FL tick: RackRenderer::planTempoSegments), and an event's sample counts from
+// the block's own start. Without one, a block starts on a whole sample of tick / tps (one tempo; tempoRev 0).
+struct ScopedTickFrame
+{
+    explicit ScopedTickFrame (bool on) noexcept;
+    ~ScopedTickFrame() noexcept;
+    ScopedTickFrame (const ScopedTickFrame&) = delete;
+    ScopedTickFrame& operator= (const ScopedTickFrame&) = delete;
+
+private:
+    bool was;
+};
+
 ScheduleIndex makeScheduleIndex (const Song& song);
 // ScheduleIndex::songLength of a song: max (songLength(), loopEnd) while the time selection loops (loopPlays()), else
 // songLength(). The transport keeps the position inside [loopStart, loopEnd) then, so nothing wraps inside the selection.

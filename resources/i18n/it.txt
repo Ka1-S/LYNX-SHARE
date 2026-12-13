@@ -14234,3 +14234,6 @@ countries: it ch sm
 "Every open-source component and its licence: THIRD_PARTY.md." = "Ogni componente open source e la sua licenza: THIRD_PARTY.md."
 "Track I/O: input, output and sends of its mixer track  [LMB] select the track  [Ctrl+LMB] show it in the Mixer, where they are set" = "I/O della traccia: ingresso, uscita e mandate della sua traccia del mixer  [LMB] seleziona la traccia  [Ctrl+LMB] mostrali nel Mixer, dove si impostano"
 "Favourite" = "Preferito"
+"Exports can play these channels in their playback mode in this release, not in the render mode FL exports them with: {0}" = "In questa versione le esportazioni possono suonare questi canali nella modalità di riproduzione, non nella modalità di render con cui FL li esporta: {0}"
+"Pitch shift's delay is not compensated in this release (its sound comes about half its Window late): {0}" = "In questa versione il ritardo di Pitch shift non è compensato (il suo suono arriva in ritardo di circa metà della sua Window): {0}"
+"Tempo changes hold for each audio block in this release, not for each tick as in FL: on a tempo ramp the beats can land a few milliseconds off" = "In questa versione i cambi di tempo valgono per ogni blocco audio, non per ogni tick come in FL: su una rampa di tempo i battiti possono cadere fuori di qualche millisecondo"
