@@ -1,0 +1,1 @@
+{"revisionId":"seed","song":{"tempo":120,"tracks":[{"id":"t1","name":"Synth","volume":0.8,"pan":0,"type":"midi","regions":[{"id":"r1","startPosition":0,"endPosition":2,"notes":[{"pitch":60,"startPosition":0,"endPosition":0.5,"velocity":100}]}]}]}}

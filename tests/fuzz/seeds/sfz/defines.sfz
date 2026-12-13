@@ -1,0 +1,6 @@
+#define $KEY 60
+<master> volume=-3
+<group> trigger=attack seq_length=2
+<region> sample=a.wav key=$KEY seq_position=1
+<region> sample=b.wav key=$KEY seq_position=2 tune=-10
+<curve> curve_index=7 v000=0 v127=1
