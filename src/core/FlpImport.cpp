@@ -1011,17 +1011,17 @@ std::vector<std::uint8_t> wrappedFruityState (const ForeignPlugin& plugin)
         return true;
     };
 
-    // Fruity Phaser (REA_rodada105_phaser): the nine floats over the native ranges, except the stage count, which the
-    // old plugin kept over 0…23 stages (FL's render test: an untouched instance saves 8/23 for the native 8 stages =
-    // raw 7) [DATA; only the defaults were seen, the other values' mapping is not confirmed]
+    // Fruity Phaser (REA_rodada105_phaser): the nine floats over the native ranges, the stage count included. FL hands a
+    // wrapped VST's floats to the native plugin as MIDI-scaled values (ProcessParam's from-MIDI flag: raw = min +
+    // Round(v · (max − min))), so the render test's untouched 8/23 becomes raw round(7.65) = 8 = 9 stages, not 7
+    // (round 190ym: FL's render of that test nulls at the 16-bit floor with 9 stages, −36.8 dB on its own; 8 stages −12.7)
     if (name == "fruity phaser" && state.params.size() >= (std::size_t) phaserfx::params)
     {
         phaserfx::State s {};
         for (int k = 0; k < phaserfx::params; ++k)
         {
             const auto v = (double) std::clamp (state.params[(std::size_t) k], 0.0f, 1.0f);
-            s[(std::size_t) k] = k == 5 ? std::clamp ((int) std::lround (v * 23.0) - 1, 0, phaserfx::rawMax[5])
-                                        : (int) std::lround (v * phaserfx::rawMax[(std::size_t) k]);
+            s[(std::size_t) k] = (int) std::lround (v * phaserfx::rawMax[(std::size_t) k]);
         }
         return phaserfx::serialize (s);
     }

@@ -206,8 +206,13 @@ struct MaximusPreset
     bool valid = false;
     bool legacyFir = false; // "Linear-phase filters (legacy mode)": windowed-sinc FIR band split (FUN_0083c200)
     bool linearPhaseSplit = false; // the v14+ linear-phase band split option: not decoded, the normal crossover is used
+    // round 190ym: "Master mid mode" (0x1FC): the mid band's gain, computed from its filtered signal, applied to the whole
+    // input (low / high muted; FUN_00843a40 at 0x843e7e: the mid split out of place, at 0x844596: the band's buffer = x)
+    bool midMode = false;
     MaximusBuild build = MaximusBuild::shared;
 };
+
+bool maximusMidMode (const MaximusPreset& preset) noexcept { return preset.midMode; }
 
 
 
@@ -437,7 +442,7 @@ std::vector<std::uint8_t> maximusStateAsV3 (const std::vector<std::uint8_t>& d)
     return v.empty() ? d : v;
 }
 
-std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& original, MaximusBuild build)
+std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& original, MaximusBuild build, bool midModeOk)
 {
     std::vector<std::uint8_t> converted;
     {
@@ -469,10 +474,12 @@ std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::u
     m->oversampling = byteAt (0x1f4) | (byteAt (0x1f5) << 8) | (byteAt (0x1f6) << 16) | (byteAt (0x1f7) << 24);
     if (m->oversampling < 0 || m->oversampling > 1)
         return nullptr; // only ×1 and ×2 are used by the presets and the demo projects
-    // menu options read with the block: "Master Mid mode" (+0x324) is not decoded for rendering; the legacy
-    // linear-phase FIR crossover (+0x325) and solo (+0x317) of the editor's band (+0x308) are (REA_rodada40 §2.5)
-    if (byteAt (0x1fc) != 0)
-        return nullptr;
+    // menu options read with the block: "Master mid mode" (+0x324; round 190ym, REA rea-maximus/NOTES.md: the loader
+    // keeps it from v6 on, 0 before — the block above does not reach it), the legacy linear-phase FIR crossover (+0x325)
+    // and solo (+0x317) of the editor's band (+0x308) (REA_rodada40 §2.5)
+    m->midMode = byteAt (0x1fc) != 0;
+    if (m->midMode && (! midModeOk || build != MaximusBuild::shared))
+        return nullptr; // (the older copy in Soundgoodizer_x64.dll is not checked for it)
     m->legacyFir = byteAt (0x1fd) != 0;
     const auto solo = byteAt (0x1ef) != 0;
     const auto soloBand = i32At (d, 0x1e0);
@@ -520,7 +527,9 @@ std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::u
         // effective mode (FUN_008417e0): with solo on and another band selected, the master is at least
         // "compression off" and the other bands are muted
         B.mode = mode;
-        if (solo && soloBand != 3 && b != soloBand)
+        if (m->midMode && (b == 0 || b == 2))
+            B.mode = 2; // round 190ym: mid mode mutes the low and high bands (even "off" ones; solo is skipped for them)
+        else if (solo && soloBand != 3 && b != soloBand)
             B.mode = std::max (B.mode, b == 3 ? 1 : 2);
         B.rms = q (19) != 0;
         const auto thr = q (11);
@@ -1587,6 +1596,7 @@ public:
     {
         doubleSmoothers = engineRev >= 1;
         pr = std::move (preset);
+        midMode = pr->midMode; // (round 190ym)
         fs = rate;
         const auto& P = *pr;
         const auto& p = P.p;
@@ -1799,7 +1809,7 @@ public:
         // reads after it
         const auto inPlace1 = std::clamp (inPlaceStages, 0, (int) stages[1].size());
         const auto rest1 = (int) stages[1].size() - inPlace1;
-        const bool paired = ! firOn && first == 0 && cpu::hasAvx2() && inPlace1 >= 1 && inPlace1 <= 4 && rest1 >= 1 && rest1 <= 4
+        const bool paired = ! firOn && ! midMode && first == 0 && cpu::hasAvx2() && inPlace1 >= 1 && inPlace1 <= 4 && rest1 >= 1 && rest1 <= 4
                             && ! stages[0].empty() && stages[0].size() <= 4 && ! stages[2].empty() && stages[2].size() <= 4;
         if (paired)
         {
@@ -1825,6 +1835,8 @@ public:
                 std::copy (XL, XL + nb, yl), std::copy (XR, XR + nb, yr);
             else if (firOn) // the legacy linear-phase split: every band from the input (FUN_0083bce0)
                 fir[(std::size_t) b].process (XL, XR, yl, yr, nb);
+            else if (b == 1 && midMode) // round 190ym: mid mode splits the mid band out of place (the input stays whole)
+                biquadChain (st.data(), (int) st.size(), XL, XR, yl, yr, nb);
             else if (b == 1 && b != first)
             {
                 // the first inPlaceStages stages write the split signal in place (the high band reads it after), the
@@ -1840,7 +1852,7 @@ public:
             auto& B = band[(std::size_t) b];
             if (metering) // (round 190oa, DP-27: the band's levels for the Monitor; measured only while it shows)
                 meterPeaks[(std::size_t) (2 * b)] = std::max (meterPeaks[(std::size_t) (2 * b)], peakOf (yl, yr, nb));
-            processBand (b, yl, yr, nb);
+            processBand (b, yl, yr, nb, b == 1 && midMode ? XL : nullptr, XR);
             if (metering)
                 meterPeaks[(std::size_t) (2 * b + 1)] = std::max (meterPeaks[(std::size_t) (2 * b + 1)], B.mode < 2 ? peakOf (yl, yr, nb) : 0.0f);
             if (B.mode < 2)
@@ -1898,7 +1910,8 @@ private:
         FrameDelay delay;
     };
 
-    void processBand (int b, float* xl, float* xr, int n) noexcept
+    // wholeL / wholeR (round 190ym, mid mode): after the detector the band's buffer takes the whole input (0x844596)
+    void processBand (int b, float* xl, float* xr, int n, const float* wholeL = nullptr, const float* wholeR = nullptr) noexcept
     {
         auto& B = band[(std::size_t) b];
         const auto& S = pr->band[(std::size_t) b];
@@ -1931,6 +1944,8 @@ private:
             gainRead (g, n, t, S.size, k, pp, hiGain);
             smootherChain (B.att.data(), (int) B.att.size(), g, n, doubleSmoothers);
         }
+        if (wholeL != nullptr)
+            std::copy (wholeL, wholeL + n, xl), std::copy (wholeR, wholeR + n, xr);
         B.delay.run (xl, xr, n);
         const auto keepDry = mixOn && b < 3;
         if (keepDry)
@@ -1981,6 +1996,7 @@ public:
 private:
     std::shared_ptr<const MaximusPreset> pr;
     bool doubleSmoothers = false; // round 190kz: MaximusProcessor::prepare's engineRev >= 1
+    bool midMode = false;         // round 190ym: the preset's "Master mid mode"
     double fs = 44100.0;
     int K = 1, first = 0, inPlaceStages = 0, tailLength = 0, counter = 0, reportedLatency = 0, firLatency = 0;
     bool firOn = false;

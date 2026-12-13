@@ -1441,8 +1441,10 @@ struct EffectSlot
     // 190wv): Echoform's delay-time glide is bounded, so a large jump of the time (1/4 -> 8/1) no longer runs the read
     // head backwards at ~128x through the line (a burst of noise); before: a plain 0.12 s one-pole glide. 9 (round 190xs):
     // Echoform's Hybrid engine (both laws) and Tape voicings glide a new time the same way, reading between samples while
-    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes).
-    int engineRev = 9;
+    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes). 10 (round 190ym, 190yf's
+    // owner decision D4 through the plugin quality gate): CPU rewrites whose output moves only at float precision (Ember's
+    // classic curve in float with LYNX's own log2 / exp2, …), and the FL-parity fixes of that round for FL imports.
+    int engineRev = 10;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

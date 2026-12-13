@@ -32,7 +32,11 @@ std::vector<std::uint8_t> maximusStateAsV3 (const std::vector<std::uint8_t>& sta
 // Which build of the engine runs the state: Shared/SG_x64.dll (= Maximus_x64.dll, bit-identical on the demo states)
 // or the older copy inside Soundgoodizer_x64.dll (16-bit saturation tables, another curve end; REA_rodada40 §3)
 enum class MaximusBuild { shared, soundgoodizer };
-std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& state, MaximusBuild build);
+// midMode (round 190ym): accept "Master mid mode" (state byte 0x1FC, v6+: the mid band's gain on the whole input; only the
+// shared build's, REA 190ym rea-maximus/NOTES.md); false = such states are not supported (nullptr), as before
+std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& state, MaximusBuild build, bool midMode = false);
+// round 190ym: true when the preset runs "Master mid mode"
+bool maximusMidMode (const MaximusPreset& preset) noexcept;
 
 class Maximus;
 

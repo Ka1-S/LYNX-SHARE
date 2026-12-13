@@ -2314,6 +2314,12 @@ public:
 
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
 
+    // round 190ym (EffectSlot::engineRev 10): FL compensates the engine's 15-frame dry / read delay (§2.2) as a latency:
+    // FL's /R renders of its render test and 24 slot-selecting presets all sit 15 samples ahead of LYNX's (lag 15, ESR
+    // −80 dB once aligned); before, LYNX played the 15 frames late
+    int latencySamples() const noexcept override { return engineRev >= 10 && ok ? 15 : 0; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
+
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
         if (! ok)
@@ -2441,6 +2447,7 @@ private:
     std::atomic<bool> incomingFull { false };
     Engine engine;
     bool ok = false;
+    int engineRev = 0; // (round 190ym: EffectSlot::engineRev)
     int flPpq = 96, sampleRate = 44100;
     std::array<int, 9> raw {};
     double songTicks = 0.0, lastTicks = -1.0, expected = 0.0;

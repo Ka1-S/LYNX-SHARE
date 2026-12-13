@@ -2,6 +2,7 @@
 #include "core/SpaceVerb.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1577,6 +1578,7 @@ public:
         if (created) engine.flush();
         spaceEngine.reset();
     }
+    void setEngineRev (int r) noexcept override { rev = r; } // (round 190ym: 10 = the start-up pre-roll)
     void setSidechain (const float* l, const float* r) noexcept override
     {
         // called only when the slot has a side input: a silent source is silence (FL hands the plugin its buffer)
@@ -1609,6 +1611,19 @@ public:
             }
             engine.load (s, t);
             ready = true;
+            if (rev >= 10)
+            {
+                // round 190ym (rea-luxe-distructor/NOTES.md): FL's mixer runs a plug-in for a few blocks of silence before
+                // a render starts (1024…2304 samples, most often 1536 / 1792 / 2048), and the modulation LFOs run free
+                // through it. FL's /R renders of all 12 factory presets null against this engine (−76…−82 dB) once it has
+                // run the same silence first; LYNX takes 1536 (3 blocks of 512), as Transmitter does
+                std::array<float, 512> zl {}, zr {};
+                for (int done = 0; done < 1536; done += 512)
+                {
+                    zl.fill (0.0f), zr.fill (0.0f);
+                    engine.process (zl.data(), zr.data(), 512, nullptr, nullptr);
+                }
+            }
         }
         else engine.set (s, t);
         if (scL == zeros.data() && (int) zeros.size() < n) // longer than the silence buffer: follow the input
@@ -1623,6 +1638,7 @@ private:
     bool spaceOn = false;
     int rate = 44100;
     bool created = false, ready = false;
+    int rev = 0;
     const float* scL = nullptr;
     const float* scR = nullptr;
     std::vector<float> zeros = std::vector<float> (8192, 0.0f);
