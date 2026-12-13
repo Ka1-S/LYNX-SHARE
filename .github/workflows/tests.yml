@@ -203,7 +203,7 @@ jobs:
         shell: bash
         run: |
           xvfb-run -a build/LYNX_artefacts/Release/LYNX --textfitgate "$PWD/textfit" "en pt-BR es fr de it ru pl tr id nl" \
-            --baseline "$PWD/tests/textfit-baseline.tsv" || { cat textfit/report.txt; exit 1; }
+            --baseline "$PWD/tests/textfit-baseline.tsv" || { cat textfit/report.txt; tail -n +1 textfit/*-textfit.txt; exit 1; }
           cat textfit/report.txt
 
       # Round 190xd (audit W6 gap 6), blocking since round 190yh: the second Linux self-test leg: openbox as the window
