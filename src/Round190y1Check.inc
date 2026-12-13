@@ -9,7 +9,8 @@
     //  2. the phase panel beside the Master: off by default (nothing read); on, it sits right of the Master (and of the
     //     loudness panel); mono reads +1.00, out of phase -1.00 in red, two unrelated sides about 0; the goniometer view
     //     and its button; the hint; the paint time of the panel; shots;
-    //  3. round 190y5: in the Pattern layout with nothing selected Shift+Alt+wheel over a clip changes nothing (FL 2026's);
+    //  3. round 190y9: in the Pattern layout with nothing selected Shift+Alt+wheel over a clip shifts its content (FL 2026's,
+    //     checked live in round 190y9; round 190y5 had read it as doing nothing), no zoom;
     //     the waveform zoom: Alt+Shift+wheel over an audio clip zooms (the Simple / Clip-launch layouts since round 190y5)
     //     (the factor in the hint bar), not over an empty
     //     spot; in the Pattern layout a selection keeps FL's Shift+Alt+wheel nudge (the clips move, the zoom stays); the
@@ -294,9 +295,9 @@
             const auto centre = box.getCentre().translated (0, box.getHeight() / 4);
             playlist.selectForSnapshot ({});
             PlaylistComponent::waveZoom = 1.0f;
-            // round 190y5 (FL-exact, checked live in FL 2026): in the Pattern layout, with nothing selected, Shift+Alt+wheel
-            // over a clip changes nothing (no content shift, no move, no waveform zoom), whatever Edit › "Nudge clips with
-            // mouse wheel" says, and leaves nothing to undo
+            // round 190y9 (FL-exact, checked live in FL 2026): in the Pattern layout, with nothing selected, Shift+Alt+wheel
+            // over a clip shifts the clip's content (a notch up = one step earlier), whatever Edit › "Nudge clips with mouse
+            // wheel" says: no waveform zoom, the clip stays; undo puts it back
             {
                 const auto clipNow = [&eng] {
                     for (const auto& c : eng.getSong().playlist)
@@ -305,25 +306,28 @@
                     return Clip {};
                 };
                 const auto before = clipNow();
+                const auto step = clipops::wheelNudgeTicks (playlist.pixelsPerTickForTests());
                 auto& nudging = EditorGlobals::get().wheelNudging;
                 const auto nudgingBefore = nudging;
                 for (const bool option : { true, false })
                 {
                     nudging = option;
-                    const auto undoBefore = eng.canUndo();
+                    settle (750); // (a new burst)
                     wheelAt (centre, 0.25f);
-                    wheelAt (centre, -0.25f);
-                    wheelAt (centre, -0.25f);
                     settle (30);
                     eng.dispatchPendingMessages();
                     const auto after = clipNow();
-                    check (juce::String ("Pattern layout, nothing selected: Shift+Alt+wheel changes nothing (Nudge with wheel ")
+                    check (juce::String ("Pattern layout, nothing selected: Shift+Alt+wheel up over the audio clip shifts its content a step earlier, no zoom (Nudge with wheel ")
                                + (option ? "on" : "off") + ")",
-                           after.start == before.start && after.length == before.length && after.offset == before.offset
-                               && PlaylistComponent::waveZoom == 1.0f && eng.canUndo() == undoBefore,
+                           after.start == before.start && after.length == before.length && after.offset == before.offset + step
+                               && PlaylistComponent::waveZoom == 1.0f,
                            "start " + juce::String ((juce::int64) before.start) + " -> " + juce::String ((juce::int64) after.start) + ", offset "
                                + juce::String ((juce::int64) before.offset) + " -> " + juce::String ((juce::int64) after.offset) + ", zoom "
                                + juce::String (PlaylistComponent::waveZoom, 2));
+                    eng.undo();
+                    settle (30);
+                    eng.dispatchPendingMessages();
+                    check ("undo puts the content back", clipNow().offset == before.offset);
                 }
                 nudging = nudgingBefore;
             }
@@ -345,10 +349,10 @@
             const auto clipStart = eng.getSong().playlist[(std::size_t) audioIndex].start;
             wheelAt ({ box.getRight() + 200, box.getCentreY() + 200 }, 0.25f);
             check ("not over an audio clip: no zoom", PlaylistComponent::waveZoom == 4.0f);
-            // Pattern layout, a clip selected: FL's Shift+Alt+wheel nudge, no zoom
+            // Pattern layout, a clip selected: FL's Shift+Alt+wheel nudge, no zoom (round 190y9: FL's way, wheel down = later)
             layoutstyle::setCurrent (layoutstyle::Style::pattern);
             playlist.selectForSnapshot ({ audioIndex });
-            wheelAt (centre, 0.25f);
+            wheelAt (centre, -0.25f);
             settle (40);
             eng.dispatchPendingMessages();
             {

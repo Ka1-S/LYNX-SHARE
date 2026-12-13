@@ -14504,3 +14504,5 @@ countries: cn sg
 "Goniometer" = "测角仪"
 "Waveform zoom" = "波形缩放"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} %（在音频片段上 Alt+Shift+滚轮）"
+"Shift+Alt+wheel" = "Shift+Alt+滚轮"
+"Nudge the selected clips, or the content of the clip under the mouse" = "微移所选片段，或鼠标下片段的内容"

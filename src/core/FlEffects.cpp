@@ -1826,6 +1826,16 @@ std::optional<FlParamMap> effectParamFromFl (const std::string& pluginName, int 
     // Transmitter: its 42 controls over their ranges (the switches and selectors on their steps)
     if (is ("Transmitter") && k >= 0 && k < transmitter::count)
         return FlParamMap { k, [k] (float v) { return transmitter::paramFromRaw (k, transmitter::rawFromParam (k, v)); } };
+    // round 190y9: the exact Squeeze takes FL's 12 controls as raw / maximum (REA_rodada29 §2.1); FL's value runs over the
+    // control's range, which starts at 0 except Steps (1…32768)
+    if (is ("Fruity Squeeze") && k >= 0 && k < (int) squeezeMax.size())
+        return FlParamMap { k, [k] (float v) {
+                               const auto x = std::clamp (v, 0.0f, 1.0f);
+                               return k == 2 ? (float) ((1.0 + (double) x * (squeezeMax[2] - 1.0)) / squeezeMax[2]) : x; } };
+    // round 190y9: the exact Vintage Phaser's 36 controls (FL's value = (raw − min) / range, REA_rodada29 §3.1), VST indices
+    // 22 and 23 on the core's slots the other way round
+    if (is ("Vintage Phaser") && k >= 0 && k < vintagePhaserParamCount)
+        return FlParamMap { vintagePhaserCoreIndex (k), [] (float v) { return std::clamp (v, 0.0f, 1.0f); } };
     // the exact Fruity Phaser likewise (its nine controls; FL normalises them over their ranges)
     if (is ("Fruity Phaser") && k >= 0 && k < phaserfx::params)
         return FlParamMap { k, [] (float v) { return std::clamp (v, 0.0f, 1.0f); } };

@@ -14504,3 +14504,5 @@ countries: nl be
 "Goniometer" = "Goniometer"
 "Waveform zoom" = "Golfvormzoom"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (Alt+Shift+wiel boven een audioclip)"
+"Shift+Alt+wheel" = "Shift+Alt+muiswiel"
+"Nudge the selected clips, or the content of the clip under the mouse" = "Geselecteerde clips verschuiven, of de inhoud van de clip onder de muis"

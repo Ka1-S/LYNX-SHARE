@@ -14504,3 +14504,5 @@ countries: kr
 "Goniometer" = "고니오미터"
 "Waveform zoom" = "파형 확대"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (오디오 클립 위에서 Alt+Shift+휠)"
+"Shift+Alt+wheel" = "Shift+Alt+휠"
+"Nudge the selected clips, or the content of the clip under the mouse" = "선택한 클립 또는 마우스 아래 클립의 내용을 미세 이동"

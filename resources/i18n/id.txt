@@ -14504,3 +14504,5 @@ countries: id
 "Goniometer" = "Goniometer"
 "Waveform zoom" = "Zoom bentuk gelombang"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (Alt+Shift+roda di atas klip audio)"
+"Shift+Alt+wheel" = "Shift+Alt+roda"
+"Nudge the selected clips, or the content of the clip under the mouse" = "Geser klip terpilih, atau isi klip di bawah mouse"

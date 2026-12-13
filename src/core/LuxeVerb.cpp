@@ -1368,6 +1368,22 @@ std::optional<Settings> parseState (const std::vector<std::uint8_t>& d)
     return s;
 }
 
+std::vector<std::uint8_t> writeState (const Settings& s)
+{
+    std::vector<std::uint8_t> d (13 + 4 * (size_t) luxeVerbControlCount + 2, 0);
+    auto put = [&d] (size_t o, std::int32_t v) { std::memcpy (d.data() + o, &v, 4); };
+    put (0, 9);
+    put (4, 0); // no side-chain input
+    d[8] = s.sync[0] ? 1 : 0;
+    d[9] = s.sync[1] ? 1 : 0;
+    d[10] = 1; // (the three display switches as FL's Default preset has them)
+    for (int k = 0; k < luxeVerbControlCount; ++k)
+        put (13 + 4 * (size_t) k, std::clamp (s.raw[(size_t) k], ranges[(size_t) k].lo, ranges[(size_t) k].hi));
+    d[13 + 4 * (size_t) luxeVerbControlCount] = s.sync[2] ? 1 : 0;
+    d[13 + 4 * (size_t) luxeVerbControlCount + 1] = s.sync[3] ? 1 : 0;
+    return d;
+}
+
 // ------------------------------------------------------------------------------------------------- engine
 
 namespace

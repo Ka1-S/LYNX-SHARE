@@ -13,6 +13,7 @@
 #include <limits>
 #include <map>
 
+#include "core/ChannelLoops.h" // round 190y9
 #include "core/ExportOptions.h"
 #include "core/KeyRegions.h"
 #include "core/TempoMap.h"
@@ -646,6 +647,13 @@ bool writeMidi (const Song& song, int patternIndex, const juce::File& file, juce
 
 bool savePattern (const Song& song, int patternIndex, const juce::File& file, juce::String& error)
 {
+    // round 190y9: a pattern whose Channel rack rows loop is written as it plays, the repeats as notes (as saveSong)
+    if (patternIndex >= 0 && patternIndex < (int) song.patterns.size() && song.patterns[(std::size_t) patternIndex].loopOn)
+    {
+        auto played = song;
+        channelloops::expandSong (played);
+        return writeMidi (played, patternIndex, file, error, nullptr);
+    }
     return writeMidi (song, patternIndex, file, error, nullptr);
 }
 

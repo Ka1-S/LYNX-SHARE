@@ -18321,3 +18321,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Sf2Mods190ybTests.inc" // round 190yb (Discord): SoundFont 2.01 modulators (pmod / imod, the default modulators)
 #include "Security190ybTests.inc" // round 190yb: file-reader hardening (fuzzing + read-through), the damaged inputs
 #include "TypingKeys190ybTests.inc" // round 190yb (Discord): a typing-keyboard key that stayed stuck
+#include "FlInterop190y9Tests.inc" // round 190y9: FL interop part 2 (Squeeze / Vintage Phaser / Pitch Shifter / LuxeVerb writers, BooBass automation, rack loops in MIDI / DAWproject)

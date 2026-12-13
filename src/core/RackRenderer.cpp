@@ -2364,6 +2364,8 @@ void RackState::buildAutomationTables()
                                       && t.param < surface::maxOutputs)
                                   || (song.channels[(std::size_t) t.index].instrument == InstrumentKind::voltage && t.param >= 0
                                       && t.param < voltage::paramCount)
+                                  // BooBass's Bass / Mid / Treble: FL's parameters 0 / 1 / 2 (round 190y9; an .flp's clips on them)
+                                  || (song.channels[(std::size_t) t.index].instrument == InstrumentKind::boobass && t.param >= 0 && t.param < 3)
                                   // the Sampler's knobs (issue #12)
                                   || (song.channels[(std::size_t) t.index].instrument == InstrumentKind::sampler && t.param >= 0
                                       && t.param < samplerparam::count)

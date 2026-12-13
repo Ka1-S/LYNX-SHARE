@@ -2014,6 +2014,19 @@ public:
         velocityLevel.store (channel.engineRev >= 5); // (issue #271)
     }
 
+    // round 190y9: automation of the three knobs, FL's parameters 0 / 1 / 2 (Bass, Mid, Treble: ProcessParam's index,
+    // REA_rodada29 §4.5): the clip's 0…1 over the knob's 0…65535, taken as the knobs are (the gains glide to it)
+    void setParameter (int index, float value) noexcept override
+    {
+        if (index < 0 || index >= 3 || ! std::isfinite (value))
+            return;
+        std::array<float, 3> k;
+        if (knobs.read (k))
+            knobNow = k;
+        knobNow[(std::size_t) index] = std::clamp (value, 0.0f, 1.0f) * 65535.0f;
+        setKnobs (knobNow);
+    }
+
     void setNextNoteExpression (float, float cents, bool) noexcept override { nextCents = cents; }
 
     // FL's PITCH knob and main pitch move the sounding note too (round 167a)
@@ -2130,7 +2143,10 @@ private:
     {
         std::array<float, 3> k;
         if (knobs.read (k))
+        {
+            knobNow = k;
             setKnobs (k);
+        }
         if (retired.load() == nullptr)
             if (auto* t = incoming.exchange (nullptr))
             {
@@ -2283,6 +2299,7 @@ private:
     BooBassTables* tables = nullptr; // audio thread
     std::string loadedPath;          // configure() side
     Mailbox<std::array<float, 3>> knobs;
+    std::array<float, 3> knobNow { 32767.0f, 32767.0f, 32767.0f }; // (audio thread: the knobs in use, round 190y9)
     double fs = 44100.0;
     float k44 = 1, fs44 = 1, c1 = 0.025f, c2 = 0.155f, inc0 = 6.0f, rate0 = 0.36f, pa = 0, pb = 0;
     std::array<float, 50> gainCurve {};

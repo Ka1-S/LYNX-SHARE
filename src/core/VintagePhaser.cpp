@@ -753,9 +753,24 @@ std::optional<EffectSlot> vintagePhaserFromFl (const std::vector<std::uint8_t>& 
     {
         const auto [lo, hi] = frontRanges[(std::size_t) i];
         const auto x = std::clamp ((double) (raw[(std::size_t) i] - lo) / (double) (hi - lo), 0.0, 1.0);
-        const auto core = i == 22 ? 23 : i == 23 ? 22 : i; // the engine swaps VST indices 22 and 23
+        const auto core = vintagePhaserCoreIndex (i); // the engine swaps VST indices 22 and 23
         slot.params[(std::size_t) core] = (float) x;
     }
     return slot;
+}
+
+std::vector<std::uint8_t> vintagePhaserToFl (const EffectParams& params)
+{
+    std::vector<std::uint8_t> d (4 + 36 * 4 + 1, 0);
+    const std::int32_t version = 3;
+    std::memcpy (d.data(), &version, 4);
+    for (int i = 0; i < 36; ++i)
+    {
+        const auto [lo, hi] = frontRanges[(std::size_t) i];
+        const auto x = std::clamp ((double) params[(std::size_t) vintagePhaserCoreIndex (i)], 0.0, 1.0);
+        const auto raw = (std::int32_t) (lo + std::llround (x * (double) (hi - lo)));
+        std::memcpy (d.data() + 4 + 4 * i, &raw, 4);
+    }
+    return d; // (the last byte: the editor toggle, 0 in every FL 2026 state)
 }
 } // namespace lynx

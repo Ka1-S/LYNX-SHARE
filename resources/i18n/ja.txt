@@ -14504,3 +14504,5 @@ countries: jp
 "Goniometer" = "ゴニオメーター"
 "Waveform zoom" = "波形ズーム"
 "{0} % (Alt+Shift+wheel over an audio clip)" = "{0} % (オーディオクリップ上で Alt+Shift+ホイール)"
+"Shift+Alt+wheel" = "Shift+Alt+ホイール"
+"Nudge the selected clips, or the content of the clip under the mouse" = "選択したクリップ、またはマウス下のクリップの内容を微調整"
