@@ -202,3 +202,56 @@ TEST (engine190yg_sytrus_drumaxx_poizone_render_fl_calls_from_revision_14)
                      noflnatives190rh::rms (a));
     }
 }
+
+// Harmor (190yb's finding): a damaged state's plain parameter far outside its knob's range (2^30, −2^30) rendered
+// non-finite samples (part A / B oscillator, filter and level maths, global effects) or crashed the effects rack (global
+// 26 / 43). Each plain parameter is now held to FL's raw range (harmor::flParamRange): every render is finite, and a
+// value at either end of FL's range renders as before.
+TEST (engine190yg_harmor_parameters_far_out_of_range_render_finite)
+{
+    using namespace lynx;
+    if (realFlpDir.empty())
+        return;
+    std::filesystem::path f;
+    for (const auto& root : { std::filesystem::path (realFlpDir) / "Data" / "Patches", std::filesystem::path (realFlpDir) / "Patches" })
+        if (const auto c = root / "Plugin presets" / "Generators" / "Harmor" / "Sequence" / "Endive.fst"; std::filesystem::exists (c))
+            f = c;
+    if (f.empty())
+        return;
+    std::ifstream in (f, std::ios::binary);
+    const std::vector<std::uint8_t> bytes ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());
+    const auto state = midiout::stateFromFst (bytes);
+    if (! harmorStateUsable (state))
+        return;
+    const std::vector<harmor::RefNote> note { { 0, 60, 0.8, 1.0, 0.0, 384 } };
+    int tried = 0, bad = 0, endsChanged = 0;
+    for (const int k : { 8, 11, 12, 39, 52, 54, 55, 57, 60, 69, 394, 397, 398, 425, 438, 440, 455, 783, 784, 789, 791, 798, 800, 805, 810, 815 })
+    {
+        const auto slot = *harmor::flParamSlot (k);
+        const auto off = harmorParamOffset (state, slot.first, slot.second);
+        CHECK (off >= 0);
+        if (off < 0)
+            continue;
+        const auto r = *harmor::flParamRange (k);
+        for (const std::int32_t far : { (std::int32_t) 0x40000000, (std::int32_t) -0x40000000 })
+        {
+            auto s = state, e = state;
+            std::memcpy (s.data() + off, &far, 4);
+            const std::int32_t end = far > 0 ? r.second : r.first;
+            std::memcpy (e.data() + off, &end, 4);
+            const auto out = harmor::renderReference (s, note, 44100.0, 768);
+            ++tried;
+            CHECK (! out.empty());
+            for (const auto x : out)
+                if (! std::isfinite (x))
+                {
+                    ++bad;
+                    break;
+                }
+            endsChanged += out != harmor::renderReference (e, note, 44100.0, 768) ? 1 : 0; // (2^30 plays as FL's end of the range)
+        }
+    }
+    std::printf ("  Harmor: %d far values, %d non-finite, %d differ from the range's end\n", tried, bad, endsChanged);
+    CHECK (bad == 0);
+    CHECK (endsChanged == 0);
+}

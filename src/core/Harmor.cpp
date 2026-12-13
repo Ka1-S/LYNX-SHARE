@@ -504,6 +504,21 @@ std::optional<StateData> parseCurrent (const std::vector<std::uint8_t>& d)
     }
     if (! S.hasGlobal)
         return std::nullopt;
+    // Round 190yg (190yb's finding): a damaged state's plain parameter far outside its knob's range made the voice / filter
+    // / effects maths non-finite (2^30 in part 8, 11, 12, 39, 52, 54, 55, 57, 60, 69 and global 11, 12, 17, 19, 28, 33, 38),
+    // and two global words crashed the rack (26: a reverb buffer, 43: a vector past max_size). Each plain parameter is held
+    // to the raw range FL's ProcessParam gives it (harmor::flParamRange, read from the DLL, REA_rodada190pr H2); at both
+    // ends of every range the render is finite. Part parameter 32 keeps its value: FL's own "FX Inferno" stores 9 (range
+    // −1…8). Every factory preset (326) renders bit for bit as before.
+    for (int part = 0; part < 2; ++part)
+        if (S.parts[(std::size_t) part].present)
+            for (int i = 0; i < 386; ++i)
+                if (i != 32 && harmor::flParamInState (i))
+                    if (const auto r = harmor::flParamRange (i))
+                        S.parts[(std::size_t) part].p[(std::size_t) i] = std::clamp (S.parts[(std::size_t) part].p[(std::size_t) i], r->first, r->second);
+    for (int i = 0; i < 53; ++i)
+        if (const auto r = harmor::flParamRange (772 + i))
+            S.g[(std::size_t) i] = std::clamp (S.g[(std::size_t) i], r->first, r->second);
     return S;
 }
 
@@ -918,6 +933,8 @@ struct EnvDef
             scale[(std::size_t) i] = f32 (kn[(std::size_t) i] / 128.0);
         rate = r;
         const auto n = c.size();
+        if (sus >= n || loop >= n - 1) // (round 190yb: a damaged state's points past the end: none)
+            sus = sus >= n ? -1 : sus, loop = loop >= n - 1 ? -1 : loop;
         rel = sus >= 0 ? sus : (loop >= 0 ? n - 1 : -1);
         weights();
         // arpeggio markers act when one lies at or before the sustain point and the loop has a length (+0x8d, +0x8c)
