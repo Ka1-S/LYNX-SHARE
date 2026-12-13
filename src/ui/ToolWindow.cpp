@@ -3,6 +3,7 @@
 
 #include "platform/Paths.h"
 #include "ui/Theme.h"
+#include "ui/WindowHints.h"
 #include "ui/WindowOwner.h"
 
 #include <map>
@@ -64,18 +65,24 @@ CloseGuard* guardOf (juce::Component* content)
         return dynamic_cast<CloseGuard*> (viewport->getViewedComponent());
     return nullptr;
 }
+std::uint64_t windowsStamp = 0; // (round 190xm: toolWindowsStamp)
 
 class ToolWindow final : public juce::DocumentWindow
 {
 public:
     ToolWindow (const juce::String& title, const juce::String& k)
-        : juce::DocumentWindow (title, theme::colour::bg2, juce::DocumentWindow::closeButton), key (k)
+        : juce::DocumentWindow (title, theme::colour::bg2, juce::DocumentWindow::closeButton, windowhints::addToDesktopNow), key (k)
     {
         setUsingNativeTitleBar (true);
         all().add (this);
+        ++windowsStamp;
     }
 
-    ~ToolWindow() override { all().removeFirstMatchingValue (this); }
+    ~ToolWindow() override
+    {
+        all().removeFirstMatchingValue (this);
+        ++windowsStamp;
+    }
 
     void closeButtonPressed() override { requestClose(); }
 
@@ -139,6 +146,7 @@ public:
         if (isVisible() && ! isMinimised() && ! isFullScreen())
             rememberPlace (key, getBounds()); // (round 190wt: it reopens here)
         setVisible (false);
+        ++windowsStamp;
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::Component> (this)] { delete safe.getComponent(); });
     }
 
@@ -209,7 +217,7 @@ juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, 
             window->setBounds (wanted.constrainedWithin (display->userArea));
     }
 
-    window->setVisible (true);
+    windowhints::show (*window); // (round 190xm, issues #487 / #499: hints and place before it is shown)
     keepAboveMainWindow (*window);
     window->toFront (true);
     // issue #244: a window with a search box opens with the caret in it (the "Find an effect" and "Manage shortcuts"
@@ -263,4 +271,16 @@ juce::DocumentWindow* findToolWindow (const juce::String& key)
             return w;
     return nullptr;
 }
+
+bool closeToolWindow (const juce::String& key)
+{
+    if (auto* w = dynamic_cast<ToolWindow*> (findToolWindow (key)))
+    {
+        w->closeSoon();
+        return true;
+    }
+    return false;
+}
+
+std::uint64_t toolWindowsStamp() noexcept { return windowsStamp; }
 } // namespace lynx

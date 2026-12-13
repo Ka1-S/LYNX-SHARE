@@ -1206,6 +1206,7 @@ public:
     }
 
     bool idle() const noexcept override { return engine.count == 0; }
+    int voicesSounding() const noexcept override { return engine.count; } // (issue #496)
 
     // automation (round 168q): the clip's 0…1 over the knob's range; "Key to" too. The transients source and tempo
     // lock re-slice the sample: those follow the channel's state, not the clip.

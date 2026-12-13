@@ -40,6 +40,10 @@
 
 namespace lynx
 {
+namespace clipfollow
+{
+struct Step;
+}
 // Issue #187 (round 190ik): warped samples follow the playing tempo (Instrument::setTempoRatio, every block). The switch
 // exists for the tests' A/B (off = the renderer before 190ik); it is always on in the app.
 namespace tempofollow
@@ -91,6 +95,9 @@ struct RackState
     std::uint64_t serial = 0, builtFrom = 0;
     std::vector<int> channelFrom;
     bool channelsMoved = false;
+    // Issue #493 (round 190xm, core/ClipFollow.h): how its Playlist's audio clips follow from the snapshot it was built from
+    // (and the steps before that one); null = built from none
+    std::shared_ptr<const clipfollow::Step> clipStep;
     // Round 190un (issue #381, core/StretchDefer.h): [channel] 1 = its instrument is the previous build's, kept while the
     // stretch for its new settings (a new tempo, other warp markers) renders off the message thread; it plays the old
     // stretch at the new length meanwhile. The next build makes it again once the render is ready. Empty = none.
@@ -1405,9 +1412,19 @@ private:
     void stepPropSlide (Instrument& instrument, int channel, int step) noexcept;
     std::array<NoteMask, maxChannels> publishedNotes {};     // what soundingKeys holds (stored only on a change)
     std::atomic<bool> keepReleasedOnPlay { false };         // (round 190oa, DL-58)
-    // round 190oa (DF-29): per channel, the notes released since the channel last fell silent (their voices still
-    // release; renderChannel zeroes it once the channel is idle / below −100 dB), and the block's total
-    std::array<std::uint16_t, maxChannels> releasingVoices {};
+    // round 190oa (DF-29): per channel, the keys released since the channel last fell silent (their voices still
+    // release; renderChannel clears them once the channel is idle / below −100 dB), and the block's total.
+    // Issue #496 (round 190xm): a key mask, not a count of every note off — a channel that never falls silent (a
+    // melody on a long sample, a pad) made the count climb for ever (167 voices where FL showed 13-16); only for
+    // instruments that don't count their own voices (Instrument::voicesSounding() −1)
+    std::array<NoteMask, maxChannels> releasingKeys {};
+    // issue #496: the voices the channel's instrument said it was mixing after its last render, + 1 (0 = it doesn't
+    // say, or wasn't rendered: the held / releasing keys count instead)
+    std::array<std::int16_t, maxChannels> instrumentVoices {};
+    // issue #493 (round 190xm, core/ClipFollow.h): the Playlist's audio clips changed while playing: at the next chunk the
+    // clips in progress that no voice plays start (resumeUnplayedClips)
+    bool followClips = false;
+    void followClipsNow (const RackState& state, double startTick, double tps) noexcept;
     std::atomic<int> voicesNow { 0 };
     int publishedTop = 0;                                   // channels past it have nothing published
     void publishSoundingKeys (int channels) noexcept;

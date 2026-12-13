@@ -72,6 +72,13 @@ inline bool legacyClipLaunchFlag (Style s) noexcept { return s == Style::clipLau
 inline int comboId (Style s) noexcept { return (int) s + 1; }
 inline Style fromComboId (int comboId) noexcept { return comboId == 2 ? Style::clipLaunch : comboId == 3 ? Style::simple : Style::pattern; }
 
+// Round 190xw (B8: UX-simpleTimeline-A18 / B01, C-liveArrangement A15): the Simple and Clip-launch layouts' Playlist
+// toolbar shows a short tool set (Simple: BandLab's draw, split, delete and select; Clip-launch: Live's Draw and pointer)
+// and a "More tools" button with every tool. A LYNX extra, on by default (no FL gesture: the Pattern layout keeps FL's
+// strip and every tool key works everywhere); off shows FL's whole strip in every layout. Settings › LYNX extras
+// "playlist.shortToolSets", the "More tools" menu; ui-options.txt "shortToolSets".
+inline bool shortToolSets = true;
+
 // Reads the two settings keys whatever their order in the file: "layoutStyle" wins over round 181a's
 // "clipLaunchWorkflow", which is read only when no "layoutStyle" line was seen.
 struct SettingsReader

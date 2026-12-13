@@ -4,6 +4,7 @@
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
+#include "engine/RawMidiInput.h" // issue #474 (round 190xm)
 #include <cstring> // (round 190nw: the module import's sample files)
 #include "core/AutomationModes.h" // round 190pa (P21)
 #include "core/History.h" // (keepProjectClock: round 190re)
@@ -891,6 +892,12 @@ void AudioEngine::openMidiDevices()
                 deviceManager.setDefaultMidiOutputDevice (out.identifier);
                 break;
             }
+    // issue #474 (round 190xm): LYNX's raw MIDI inputs (Linux), opened with the others by enableAllMidiInputs
+    if (rawMidi == nullptr)
+        rawMidi = std::make_unique<RawMidiInputs> ([this] (const std::string& name, const juce::MidiMessage& m) {
+            const juce::SpinLock::ScopedLockType lock (midiInputLock);
+            handleMidiInput (nullptr, name, m, true);
+        });
     enableAllMidiInputs();
     configureMidiOutputs();
     midiSync.sendAllNotesOff(); // FL's "Send all notes off": on init and after a render
@@ -957,6 +964,7 @@ AudioEngine::~AudioEngine()
     mark ("quit:   engine: previews, racks, takes, record thread");
     prefetcher = nullptr;
     midiDevicesChanged = {};
+    rawMidi = nullptr; // (issue #474: its readers stop before the queues they feed go)
     deviceStateSaver = nullptr;
     deviceManager.removeMidiInputDeviceCallback ({}, this);
     deviceManager.removeAudioCallback (this);
@@ -2236,6 +2244,11 @@ double AudioEngine::songPlayheadTicks() const noexcept
     const auto tick = juce::jmax (0.0, transport.positionTicks.load (std::memory_order_relaxed));
     if (song.loopPlays() || liveInput.linearSong.load (std::memory_order_relaxed))
         return tick;
+    // issue #431 (round 190xm): stopped, a position past the end of an arranged song is shown where it is. FL 2026's ruler
+    // click sets the song position there unclamped (the ruler's handler FUN_00e57670 -> FUN_011e7a10) and Play goes back to
+    // the start at once (FUN_00d0d4c0; LYNX's audio thread does the same, transportReached -> songWrap)
+    if (! transport.playing.load (std::memory_order_relaxed) && song.mode == PlayMode::song && songwrap::arranged (song))
+        return tick;
     // round 190uq: with nothing arranged the transport runs on (core/SongWrap.h). The Clip-launch layout shows it running
     // on, as Live's empty Arrangement does; the Pattern and Simple layouts show FL's empty song looping its bar
     if (! songwrap::arranged (song) && layoutstyle::current() == layoutstyle::Style::clipLaunch)
@@ -3369,10 +3382,11 @@ void AudioEngine::setInsertRecordDryToo (int track, bool on)
 
 void AudioEngine::handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& m)
 {
+    const juce::SpinLock::ScopedLockType lock (midiInputLock); // (issue #474: the raw ports' readers are MIDI threads too)
     handleMidiInput (source, source != nullptr ? source->getName().toStdString() : std::string(), m);
 }
 
-void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& deviceName, const juce::MidiMessage& m)
+void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& deviceName, const juce::MidiMessage& m, bool rawPort)
 {
     // MIDI thread: queues and atomics only (and a short copy of the device settings)
     prefs::MidiInputPrefs device;
@@ -3408,7 +3422,8 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
         return;
 
     // the external clock LYNX follows (round 165f): clock, start / stop / continue, song position
-    if (m.getRawDataSize() > 0 && (m.getRawData()[0] >= 0xf2) && source != nullptr && midiSync.handleInput (source->getName(), m))
+    if (m.getRawDataSize() > 0 && (m.getRawData()[0] >= 0xf2) && (source != nullptr || rawPort)
+        && midiSync.handleInput (source != nullptr ? source->getName() : juce::String::fromUTF8 (deviceName.c_str()), m))
         return;
 
     midiActivity.fetch_add (1, std::memory_order_relaxed); // the toolbar's MIDI input light
@@ -3736,21 +3751,42 @@ void AudioEngine::enableAllMidiInputs()
         if (deviceManager.isMidiInputDeviceEnabled (device.identifier))
             open.push_back (device.identifier.toStdString());
     }
+    // issue #474 (round 190xm): LYNX's raw MIDI ports (ids "raw:hw:X,Y") go through the same plan
+    const auto rawPorts = getRawMidiPorts();
+    for (const auto& port : rawPorts)
+    {
+        const auto id = RawMidiInputs::idOf (port);
+        available.push_back ({ id, port.name });
+        if (rawMidi != nullptr && rawMidi->isOpen (id))
+            open.push_back (id);
+    }
+    const auto isOpenNow = [this] (const std::string& id) {
+        return RawMidiInputs::isRawId (id) ? rawMidi != nullptr && rawMidi->isOpen (id) : deviceManager.isMidiInputDeviceEnabled (juce::String (id));
+    };
+    const auto setOpen = [this, &rawPorts] (const std::string& id, bool on) {
+        if (! RawMidiInputs::isRawId (id))
+            deviceManager.setMidiInputDeviceEnabled (juce::String (id), on);
+        else if (rawMidi != nullptr && ! on)
+            rawMidi->close (id);
+        else if (rawMidi != nullptr)
+            for (const auto& port : rawPorts)
+                if (RawMidiInputs::idOf (port) == id)
+                    rawMidi->open (port);
+    };
     // round 190gh (B8): an input that was open and is no longer listed (unplugged) is closed at once
     for (const auto& id : lastMidiInputIds)
-        if (std::none_of (available.begin(), available.end(), [&id] (const prefs::MidiPort& p) { return p.id == id; })
-            && deviceManager.isMidiInputDeviceEnabled (juce::String (id)))
+        if (std::none_of (available.begin(), available.end(), [&id] (const prefs::MidiPort& p) { return p.id == id; }) && isOpenNow (id))
             open.push_back (id);
 
     const auto plan = prefs::planMidiInputs (midiPrefs, available, lastMidiInputIds, open);
     for (const auto* list : { &plan.close, &plan.gone })
         for (const auto& id : *list)
-            deviceManager.setMidiInputDeviceEnabled (juce::String (id), false);
+            setOpen (id, false);
     for (const auto& id : plan.reopen) // it went away and came back: the old handle may be dead
-        deviceManager.setMidiInputDeviceEnabled (juce::String (id), false);
+        setOpen (id, false);
     for (const auto* list : { &plan.reopen, &plan.open })
         for (const auto& id : *list)
-            deviceManager.setMidiInputDeviceEnabled (juce::String (id), true);
+            setOpen (id, true);
 
     lastMidiInputIds.clear();
     for (const auto& port : available)
@@ -3815,7 +3851,35 @@ void AudioEngine::reconnectMidiInputs()
     for (const auto& device : juce::MidiInput::getAvailableDevices())
         if (deviceManager.isMidiInputDeviceEnabled (device.identifier))
             deviceManager.setMidiInputDeviceEnabled (device.identifier, false);
+    if (rawMidi != nullptr) // (issue #474: the raw ports too)
+        rawMidi->closeAll();
     enableAllMidiInputs();
+}
+
+std::vector<rawmidi::Port> AudioEngine::getRawMidiPorts() const
+{
+    return RawMidiInputs::list (midiPrefs.rawInputs, midiPrefs.rawAlways);
+}
+
+rawmidi::Error AudioEngine::getRawMidiError (const std::string& name) const
+{
+    return rawMidi != nullptr ? rawMidi->error (name) : rawmidi::Error::none;
+}
+
+void AudioEngine::standInRawMidi (std::function<std::vector<std::pair<rawmidi::Address, std::string>>()> ports, std::function<bool()> sequencer)
+{
+    RawMidiInputs::stand().ports = std::move (ports);
+    RawMidiInputs::stand().sequencer = std::move (sequencer);
+}
+
+juce::StringArray AudioEngine::getMidiInputNames() const
+{
+    juce::StringArray names;
+    for (const auto& d : juce::MidiInput::getAvailableDevices())
+        names.add (d.name);
+    for (const auto& port : getRawMidiPorts())
+        names.addIfNotAlreadyThere (juce::String::fromUTF8 (port.name.c_str()));
+    return names;
 }
 
 void AudioEngine::configureMidiOutputs()
@@ -4140,6 +4204,9 @@ juce::StringArray AudioEngine::getActiveMidiInputs() const
     for (const auto& device : juce::MidiInput::getAvailableDevices())
         if (deviceManager.isMidiInputDeviceEnabled (device.identifier))
             names.add (device.name);
+    if (rawMidi != nullptr) // (issue #474)
+        for (const auto& name : rawMidi->openNames())
+            names.add (juce::String::fromUTF8 (name.c_str()));
 
     return names;
 }
@@ -4526,7 +4593,7 @@ void AudioEngine::setSong (Song newSong)
     sessionAfterOpen = false;
     song = std::move (newSong);
     ++openCount; // (round 190oo: getOpenCount)
-    workSince = (double) juce::Time::currentTimeMillis();
+    workSince = workPaused ? 0.0 : (double) juce::Time::currentTimeMillis(); // (issue #498: a paused clock stays paused)
     flsettings::forgetSolos(); // (round 190bx: a solo's remembered mute states belong to the project that had it)
     clipops::updateCrossfades (song);
     selectedChannel = 0;
@@ -5091,7 +5158,11 @@ ChangeLabel AudioEngine::getHistoryLabel (int index) const
         const auto& step = i < sessionUndo.size() ? sessionUndo[i] : sessionRedo[sessionRedo.size() - 1 - (i - sessionUndo.size())];
         auto label = describeChange (step.first, i + 1 == sessionUndo.size() && sessionAfterOpen ? song : step.second);
         if (step.action != undonames::Action::none)
+        {
             label.action = step.action;
+            if (const auto* own = undonames::names (step.action).lynx) // (round 190y0: LYNX's name of a range edit)
+                label.text = own, label.arg.clear();
+        }
         return label;
     }
 
@@ -5101,7 +5172,11 @@ ChangeLabel AudioEngine::getHistoryLabel (int index) const
     const auto step = (std::size_t) index - 1;
     const auto named = step < undoStack.size() ? undoStack[step].action : redoStack[redoStack.size() - 1 - (step - undoStack.size())].action;
     if (named != undonames::Action::none)
+    {
         label.action = named;
+        if (const auto* own = undonames::names (named).lynx) // (round 190y0: LYNX's name of a range edit, the Simple layout's)
+            label.text = own, label.arg.clear();
+    }
     return label;
 }
 
@@ -8454,7 +8529,17 @@ void AudioEngine::stampWorkTime()
     const auto now = (double) juce::Time::currentTimeMillis();
     if (workSince > 0.0 && now > workSince)
         song.info.workSeconds += (now - workSince) / 1000.0;
-    workSince = now;
+    workSince = workPaused ? 0.0 : now;
+}
+
+void AudioEngine::setWorkClockRunning (bool running)
+{
+    if (running == ! workPaused)
+        return;
+    if (! running)
+        stampWorkTime(); // (the time so far, before it stops)
+    workPaused = ! running;
+    workSince = running ? (double) juce::Time::currentTimeMillis() : 0.0;
 }
 
 double AudioEngine::workSecondsNow() const
@@ -8469,7 +8554,7 @@ void AudioEngine::resetWorkTime()
 {
     const auto now = (double) juce::Time::currentTimeMillis();
     lynx::resetWorkTime (song.info, now / 1000.0);
-    workSince = now;
+    workSince = workPaused ? 0.0 : now;
     modified = true;
     sendChangeMessage(); // (the Info page; nothing the audio thread plays changed)
 }

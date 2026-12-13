@@ -16,6 +16,11 @@ namespace lynx
 // started. Two clips of the same channel overlapping (FL's crossfaded vocal comps) both play, as in FL (REA_rodada107 §5).
 constexpr int audioClipKeyBase = 128;
 constexpr int audioClipKey (std::size_t playlistIndex) noexcept { return audioClipKeyBase + (int) (playlistIndex % 1000000u); }
+namespace clipfollow
+{
+// Issue #493 (round 190xm, core/ClipFollow.h): the key a voice of a Playlist clip that is gone takes (no clip has it)
+constexpr int goneKey (int previousIndex) noexcept { return audioClipKeyBase + 1000000 + (previousIndex % 1000000); }
+} // namespace clipfollow
 
 constexpr float noOffLength = -2.0f; // NoteEvent::lengthTicks of a note that gets no "off" (round 190tc)
 
@@ -198,6 +203,13 @@ inline double ticksPerSample (double bpm, double sampleRate) noexcept
 // declick bits, where its file starts): the Scheduler's, and the Playlist's clip Preview through the clip's channel
 // (round 190ey, live check 190ew PL-3). `tps` = ticks per sample.
 NoteEvent audioClipNote (const Song& song, const Clip& clip, std::size_t clipIndex, double tps) noexcept;
+// Issue #493 (round 190xm, core/ClipFollow.h): after the Playlist's audio clips changed while playing, at startTick (the
+// block's first sample): each audio clip in progress that plays in the song and whose voice does not sound
+// (sounding (context, channel, key) == 0; −1 = not this renderer's channel, left alone) starts there, mid-way, as a
+// start of playback starts it; each audio clip already over (cut or trimmed before the play head) whose voice still
+// sounds gets its "off". Returns how many events it added (unsorted).
+int followClipsAt (const Song& song, double startTick, double ticksPerSampleValue, EventBuffer& out, std::int64_t songLength, bool wrap,
+                   int (*sounding) (void* context, int channel, int key), void* context) noexcept;
 
 // Generates the pattern's events (playing in a loop) in the interval [startTick, startTick + numSamples * tps).
 // A note starting at t generates "on" at t and "off" at t + length.

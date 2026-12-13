@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/FlExtraEditors.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
@@ -1280,7 +1281,7 @@ class ExtraWindow final : public juce::DocumentWindow
 {
 public:
     ExtraWindow (const VisualTarget& target, EffectKind kind, const juce::String& title)
-        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton)
+        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton, windowhints::addToDesktopNow)
     {
         setUsingNativeTitleBar (true);
         setContentOwned (makeFlExtraEditor (target, kind, false).release(), true);
@@ -1294,7 +1295,7 @@ public:
         else
             setResizeLimits (360, 240, 3000, 2400);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
         if (target.track >= 0 && target.engine != nullptr)
             gone = std::make_unique<ui::SlotGoneWatcher> (*target.engine, target.track, target.slot, [this] { closeButtonPressed(); });

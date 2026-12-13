@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/AlsExportDialog.h"
 #include "engine/SafeWrite.h"
 
@@ -79,7 +80,7 @@ void showAlsReport (const juce::File& target, const juce::String& text)
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;
     options.resizable = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 } // namespace
@@ -458,7 +459,7 @@ void showAlsExportDialog (AudioEngine& engine, const juce::File& suggestedFolder
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;
     options.resizable = false;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 

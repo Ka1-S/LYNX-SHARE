@@ -193,7 +193,10 @@ std::vector<Action> makeActions()
         { "file.recent8", TR_NOOP ("Open recent project 8"), Context::global, { chord ('8', alt) } },
         { "file.recent9", TR_NOOP ("Open recent project 9"), Context::global, { chord ('9', alt) } },
         { "file.recent10", TR_NOOP ("Open recent project 10"), Context::global, { chord ('0', alt) } },
-        { "file.export", TR_NOOP ("Export audio"), Context::global, { chord ('R', ctrl) } },
+        // round 190xt (audit UX-exportDialog-A23): FL's Ctrl+R renders a Wave file (File › Export › Wave file...);
+        // "Last exported format(s)..." (file.export) has no key in FL (REA_rodada139 B1, REA_rodada167j-gaps)
+        { "file.export", TR_NOOP ("Export audio"), Context::global, {} },
+        { "file.exportWav", TR_NOOP ("Export a Wave file"), Context::global, { chord ('R', ctrl) } },
         { "file.exportMp3", TR_NOOP ("Export an MP3 file"), Context::global, { chord ('R', ctrl | shift) } },
         { "file.exportMidi", TR_NOOP ("Export a MIDI file"), Context::global, { chord ('M', ctrl | shift) } },
         // FL's File › Export › Master... (FileExportMasterAction, Ctrl+Alt+M; REA round 168e)
@@ -238,6 +241,12 @@ std::vector<Action> makeActions()
         // first free one: Ctrl+Shift+Y — in no list of Live 12's (its manual's chapter 42), nothing in FL 2026 with the
         // Playlist, Channel rack, Piano roll, Mixer or Browser focused (live check 190on), free in LYNX
         { "view.commandPalette", TR_NOOP ("Command palette: find and run any command, menu item, LYNX extra or setting"), Context::global, { chord ('Y', ctrl | shift) } },
+        // round 190xm (LYNX's own, no default keys): #449 File › Start page... and #453 Options › Manage shortcuts... as actions
+        // to bind and pin (again: closes them), #458 the pin pages
+        { "view.startPage", TR_NOOP ("Start page: the recent projects and templates (press again to close)"), Context::global, {} },
+        { "view.shortcutManager", TR_NOOP ("Manage shortcuts (press again to close)"), Context::global, {} },
+        { "view.pinPageNext", TR_NOOP ("Pinned actions: next page"), Context::global, {} },
+        { "view.pinPagePrevious", TR_NOOP ("Pinned actions: previous page"), Context::global, {} },
         { "browser.search", TR_NOOP ("Search the Browser"), Context::global, { chord ('F', ctrl) } },
 
         // Channel Rack (focused)
@@ -579,6 +588,10 @@ std::vector<Action> makeActions()
         // issue #285 (round 190rc, LYNX extra): FL slices with the Slice tool only (no command, no key); Live's Split is
         // Ctrl+E in the Clip-launch layout. No default key, so FL's list stays as it is
         { "playlist.splitAtPlayhead", TR_NOOP ("Cut clips at the song position (the selected ones, else every clip there)"), Context::playlist, {} },
+        // issue #424 (round 190xm, LYNX's own: FL has the gain handle's menu only): its Type in value... and Reset gain as actions
+        // on the selected audio clips; no default keys
+        { "playlist.clipGainSet", TR_NOOP ("Set clip gain... (the selected audio clips: type a value in dB)"), Context::playlist, {} },
+        { "playlist.clipGainReset", TR_NOOP ("Reset clip gain (the selected audio clips back to 0 dB)"), Context::playlist, {} },
         // round 190cg: Live's arrangement commands on the time selection (no default keys: FL's stay as they are)
         { "playlist.loopSwitch", TR_NOOP ("Loop the time selection on/off (the range stays)"), Context::playlist, {} },
         { "playlist.loopHalve", TR_NOOP ("Halve the time selection"), Context::playlist, {} },
@@ -633,6 +646,8 @@ std::vector<Action> makeActions()
         { "browser.historyForward", TR_NOOP ("Next location"), Context::browser, { chord (backspace, shift), chord (']', ctrl) } },
         // round 190ta (the 0.1.33 REA gap-hunt): FL's Browser collapse button, hint "Ctrl+Up Collapse structure" (SBCollapseBtn)
         { "browser.collapseAll", TR_NOOP ("Collapse structure (close every folder)"), Context::browser, { chord (up, ctrl) } },
+        // issue #440 (round 190xm): FL's Browser menu "Reread structure", Ctrl+R (REA_rodada165z-a 9.1); Shift+F5 as asked
+        { "browser.reread", TR_NOOP ("Reread structure (list the open folders again)"), Context::browser, { chord ('R', ctrl), chord (f5, shift) } },
         // issue #366 (round 190tp, LYNX's own; FL 2026's Browser pastes nothing): files copied in the file manager are copied
         // into the selected folder, as a drop there; with nothing such on the clipboard Ctrl+V does what it did before
         { "browser.paste", TR_NOOP ("Paste files copied in the file manager into the selected folder"), Context::browser, { chord ('V', ctrl) } },
@@ -1913,7 +1928,7 @@ const std::vector<Row>& rows()
         { S::general, "", { "edit.undo", "edit.redo" }, TR_NOOP ("Undo / redo") },
         { S::general, "", { "file.new", "file.open" }, TR_NOOP ("New project / open") },
         { S::general, "", { "file.save", "file.saveAs" }, TR_NOOP ("Save / save as") },
-        { S::general, "", { "file.export" }, TR_NOOP ("Export audio") },
+        { S::general, "", { "file.exportWav" }, TR_NOOP ("Export a Wave file") }, // (round 190xt: FL's Ctrl+R)
         { S::general, "", { "panel.maximisePlaylist" }, TR_NOOP ("Maximize or restore the Playlist") },
         { S::general, "", { "transport.toggleMode" }, TR_NOOP ("Pattern / song mode") },
         { S::general, "", { "view.typingPiano" }, TR_NOOP ("Typing keyboard to piano on/off") },

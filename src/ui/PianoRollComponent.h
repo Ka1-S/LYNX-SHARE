@@ -224,6 +224,12 @@ public:
     std::function<void()> onBrowseScores;
     // "Note names on every key" was switched in the menu (the main window saves its settings)
     std::function<void()> onNoteNamesChanged;
+    // Issue #481 (round 190xm): a right-click on the channel box opens the channel's instrument window (FL's Target
+    // channel: "Right-Click to open the target Channel instrument's interface"); the main window opens it as the Channel
+    // rack's button does
+    std::function<void (int channel)> onOpenChannelInstrument;
+    juce::Component& channelBoxForSnapshot() noexcept { return channelBox; } // (--round190xmtest ui, issue #481)
+    void openTargetChannelInstrument();
     // round 190im (R13): set by the Clip View while this editor is docked for a clip of the grid: the clip's pattern
     // position while it is launched (−1: not playing); the playhead shows it
     std::function<double()> launchedPlayhead;
@@ -457,6 +463,16 @@ private:
     {
     public:
         std::function<void (int direction, bool all)> onStep;
+        std::function<void()> onRightClick; // (issue #481)
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && onRightClick)
+            {
+                onRightClick();
+                return;
+            }
+            juce::ComboBox::mouseDown (e);
+        }
         void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
         {
             if (onStep && wheel.deltaY != 0.0f)
@@ -852,11 +868,18 @@ private:
     void scriptStep (std::shared_ptr<ScriptJob> job, std::vector<scriptform::Form> answers, bool preview);
     void scriptFinished (std::shared_ptr<ScriptJob> job, ScriptResult& result, bool preview, std::uint64_t ticket);
     bool scriptTargetStill (const ScriptJob& job) const;
+    void showScriptError (const ScriptJob& job, const juce::String& error); // (round 190xt)
     void showScriptPattern (const Pattern& pattern, const std::vector<int>& select, bool undoable);
     void commitScript (const ScriptJob& job, const Pattern& result, const std::vector<int>& select, std::int64_t from, std::int64_t to, bool takeTimeSelection);
     void showScriptText (const juce::String& title, const juce::String& text);
     ScriptRef lastScript;
     bool scriptBusy = false;
+    std::shared_ptr<ScriptJob> runningScript; // (round 190xt: the run Stop ends)
+public:
+    // round 190xt (audit UX-scriptPanel-D01): Tools › "Stop the running script" (also --selftest)
+    void stopRunningScript();
+    bool isScriptRunning() const noexcept { return scriptBusy; }
+private:
     std::uint64_t scriptTicket = 0;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::PopupMenu midiMenu();

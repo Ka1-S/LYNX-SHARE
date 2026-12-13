@@ -365,7 +365,7 @@ APP_SOURCES+=(src/core/DirectWaveState.cpp)
 # Ogg Vorbis decoding as FL does (REA round 77)
 APP_SOURCES+=(src/core/OggVorbis.cpp src/core/OpusDecode.cpp)
 # export options + MP3, plugin performance monitor, clip properties / arrangements, new project, touch keyboard (round 84)
-APP_SOURCES+=(src/core/ExportOptions.cpp src/core/Mp3Encoder.cpp src/core/Mp3Decoder.cpp src/core/PluginMonitor.cpp src/core/PlaylistOps.cpp src/core/QuickRender.cpp src/core/ProjectContents.cpp src/core/TempoDetect.cpp src/core/AudioFeatures.cpp src/core/KeyDetect.cpp src/core/OnsetDetect.cpp src/core/ChordDetect.cpp src/core/AutoWarp.cpp src/core/ScoreLog.cpp src/core/ChannelLoops.cpp src/core/PatternBlocks.cpp src/core/ChannelBurn.cpp src/core/AutoSampler.cpp)
+APP_SOURCES+=(src/core/ExportOptions.cpp src/core/Mp3Encoder.cpp src/core/Mp3Decoder.cpp src/core/PluginMonitor.cpp src/core/PlaylistOps.cpp src/core/QuickRender.cpp src/core/ProjectContents.cpp src/core/TempoDetect.cpp src/core/AudioFeatures.cpp src/core/KeyDetect.cpp src/core/OnsetDetect.cpp src/core/ChordDetect.cpp src/core/AutoWarp.cpp src/core/ScoreLog.cpp src/core/ChannelLoops.cpp src/core/PatternBlocks.cpp src/core/ChannelBurn.cpp src/core/AutoSampler.cpp src/core/RowGrid.cpp)
 APP_SOURCES+=(src/ui/NewProjectDialog.cpp src/ui/SaveProjectDialog.cpp src/ui/ClipProperties.cpp src/ui/PluginMonitorWindow.cpp src/ui/TouchKeyboard.cpp)
 # native plugin editors in FL's arrangement (round 93)
 APP_SOURCES+=(src/core/PluginLayout.cpp src/core/StateParams.cpp src/ui/PluginEditors.cpp src/ui/PatcherEditor.cpp src/ui/RackEditor.cpp src/ui/DrumRackShot.cpp)
@@ -395,6 +395,7 @@ fi
 export DOWNLOADER_FILES
 echo "the downloader: $([[ "$LYNX_DOWNLOADER" != 0 ]] && echo "in (GitHub / site build)" || echo "out (Microsoft Store build)")"
 APP_SOURCES+=(src/core/ClipTools.cpp src/ui/ClipToolsDialog.cpp) # round 190xy (#367: Tame sibilance, Level the clip)
+APP_SOURCES+=(src/core/FpcEnvelopeEdit.cpp src/core/RawMidi.cpp src/engine/RawMidiInput.cpp src/ui/WindowHints.cpp src/ui/WindowHintsX11.cpp src/ui/MacUpdateInstall.cpp) # round 190xm (#472 FPC envelope, #474 raw MIDI, #487 #499 window hints, #441 mac update)
 
 for lib in wavpack vorbis opus lame pocketpy monocypher; do declare "TP_KEY_$lib=$(tree_hash third_party/$lib)"; done
 TP_KEY_libxmp_lite="$(tree_hash third_party/libxmp-lite)"

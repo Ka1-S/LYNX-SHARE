@@ -84,6 +84,8 @@ juce::Rectangle<int> clipGridCellForSnapshot (juce::Component& grid, int kind, i
 void clipGridHoverForSnapshot (juce::Component& grid, int kind, int track, int scene);
 void clipGridSelectRangeForSnapshot (juce::Component& grid, int track0, int scene0, int track1, int scene1);
 int clipGridSelectedCountForSnapshot (juce::Component& grid);
+// round 190xt (190xe KLM gap 1): a Ctrl+click on a slot (adds it to the selection or takes it out)
+void clipGridPickSlotForSnapshot (juce::Component& grid, int track, int scene);
 std::pair<int, bool> clipGridSceneSelectionForSnapshot (juce::Component& grid);
 void selectClipGridSlotForSnapshot (juce::Component& grid, int track, int scene);
 std::pair<juce::String, juce::String> clipGridHintForSnapshot (juce::Component& grid, juce::Point<int> p);

@@ -64,6 +64,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         add (S::root, "playlistTracksHidden"); // (round 190op, P4: hidden Playlist tracks)
         add (S::root, "playlistTracksPinned"); // (round 190so, issue #293: pinned Playlist tracks)
         add (S::root, "trackRange automationWriteMode"); // (round 190pa: P14 range on chosen tracks, P21 automation write mode)
+        add (S::root, "moreRanges"); // (round 190y2, issue #426: the range set's other ranges)
         // rollup 0.1.28: the fields merged after round 190ha's base — 190gw's default row height, 190gz's link switch
         // (editable), 190gx's Beats-law mark (what the file was saved by) and 190gw's automation target links (read-only:
         // formulas and targets, as remoteMappings)
@@ -82,6 +83,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         add (S::mixer, "notes");
         add (S::arrangement, "markerNotes playlistClipNotes");
         add (S::channel, "followChords");
+        add (S::channel, "stepTicks"); // (round 190y6, issue #451: the row's step length)
         add (S::channel, "ara polyEdit", S::readOnly);
         add (S::effect, "displayView");
         add (S::effect, "ara", S::readOnly);

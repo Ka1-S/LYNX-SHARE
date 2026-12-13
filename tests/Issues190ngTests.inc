@@ -110,7 +110,8 @@ TEST (issues190ng_215_export_name_wildcards)
     CHECK (resolve ("$bpm", c) == "87.5");
     c.bpm = 140.25;
     CHECK (resolve ("$bpm", c) == "140.25");
-    CHECK (resolve ("$pattern - $bitdepth", c) == "Verse - 24bit");
+    CHECK (resolve ("$pattern - $bitdepthunit", c) == "Verse - 24bit"); // (issue #483: $bitdepth is the number alone)
+    CHECK (resolve ("$pattern - $bitdepth", c) == "Verse - 24");
     CHECK (resolve ("$PROJECT", c) == "MySong");          // case ignored
     CHECK (resolve ("$projectX $unknown $$5", c) == "MySongX $unknown $5"); // longest match, unknown kept, $$ = $
     CHECK (resolve ("", c) == "MySong");                  // empty: the default "$project"

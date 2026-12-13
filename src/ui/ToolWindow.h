@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <cstdint>
 #include <memory>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -47,4 +48,8 @@ void requestCloseToolWindowOf (juce::Component& content);
 // The place of a kind (empty: none yet) and forgetting them all (tests).
 juce::Rectangle<int> rememberedToolWindowPlace (const juce::String& key);
 void forgetToolWindowPlace (const juce::String& key); // (that kind's only)
+// Round 190xm (#438, #453): closes the open tool window with this key (false: none was open)
+bool closeToolWindow (const juce::String& key);
+// A number that changes whenever a tool window opens or closes (the pinned actions' lit states follow their windows)
+std::uint64_t toolWindowsStamp() noexcept;
 } // namespace lynx

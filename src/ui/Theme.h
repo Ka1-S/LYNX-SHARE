@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace lynx
 {
@@ -183,6 +184,64 @@ inline juce::Colour softened (juce::Colour c)
         return c;
     return c.withMultipliedSaturation (0.62f).withBrightness (juce::jmin (c.getBrightness(), 0.5f));
 }
+
+// Issue #422 (round 190xm, LYNX extra "appearance.areaTones", visual only, on by default): each big area keeps a tone
+// of its own, worked out from the theme's tokens (so every theme gets them): the top bar a baked-in band (lighter at its
+// top edge, darker at its foot), the Browser a cool, slightly deeper tint behind its names (more contrast for the text),
+// the Mixer a deeper well with a lit top edge, so it stands apart as a unit (Bitwig's areas). Off = one surface everywhere.
+namespace colour::areas
+{
+inline bool tones = true;
+inline juce::Colour browser() { return tones ? bg2.interpolatedWith (info, 0.035f).darker (0.12f) : bg2; }
+inline juce::Colour toolbarTop() { return tones ? bg3.brighter (0.06f) : bg3; }
+inline juce::Colour toolbarFoot() { return tones ? bg3.darker (0.18f) : bg3; }
+inline juce::Colour mixer() { return tones ? bg1.darker (0.22f) : bg1; }
+inline juce::Colour mixerEdge() { return bg5; } // (the lit top edge, drawn only with the tones)
+// The top bar's band: a vertical gradient is one colour a row, and over the bar's height its 8-bit colours repeat, so it is
+// filled as a few solid runs of equal rows (cached per size and theme), not with JUCE's per-pixel gradient fill over the
+// full-width bar (the paint gate measured that at +5..13 % a frame), and only where the repaint is. Off: bg3.
+struct BandRun { int y0, y1; juce::Colour colour; };
+inline const std::vector<BandRun>& toolbarBandRuns (juce::Colour top, juce::Colour foot, int rows)
+{
+    static std::vector<BandRun> runs;
+    static juce::uint32 keyTop = 0, keyFoot = 0;
+    static int keyRows = -1;
+    if (keyTop != top.getARGB() || keyFoot != foot.getARGB() || keyRows != rows)
+    {
+        keyTop = top.getARGB(); keyFoot = foot.getARGB(); keyRows = rows;
+        runs.clear();
+        for (int y = 0; y < rows; ++y)
+        {
+            const auto c = top.interpolatedWith (foot, ((float) y + 0.5f) / (float) rows);
+            if (! runs.empty() && runs.back().colour == c)
+                runs.back().y1 = y + 1;
+            else
+                runs.push_back ({ y, y + 1, c });
+        }
+    }
+    return runs;
+}
+inline void fillToolbarBand (juce::Graphics& g, juce::Rectangle<int> bar)
+{
+    if (! tones || bar.getHeight() <= 1)
+    {
+        g.setColour (bg3);
+        g.fillRect (bar);
+        return;
+    }
+    const auto shown = g.getClipBounds().getIntersection (bar);
+    if (shown.isEmpty())
+        return;
+    for (const auto& run : toolbarBandRuns (toolbarTop(), toolbarFoot(), bar.getHeight()))
+    {
+        const auto row = juce::Rectangle<int> (shown.getX(), bar.getY() + run.y0, shown.getWidth(), run.y1 - run.y0).getIntersection (shown);
+        if (row.isEmpty())
+            continue;
+        g.setColour (run.colour);
+        g.fillRect (row);
+    }
+}
+} // namespace colour::areas
 
 // User themes (round 162d): the tokens above hold LYNX's built-in look until a theme replaces them (ui/ThemeSettings.h
 // applies one live). Code reads the tokens when it paints, so never copy one into a member or a static.

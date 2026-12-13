@@ -56,4 +56,11 @@ void showColourPickerPopup (juce::Rectangle<int> screenArea, const juce::String&
 // The "Change color" submenu of mixer tracks, channels, patterns, playlist tracks and clips: Default, LYNX's palette and
 // "Custom color..." (the picker in a pop-up at `screenArea`). `set` gets the chosen colour (0 = default).
 juce::PopupMenu colourMenu (std::uint32_t current, std::function<void (std::uint32_t)> set, juce::Rectangle<int> screenArea);
+
+// Round 190xt (190xe KLM gap 2, Live 12.4.16's clip and scene menus [SHOT als035_190xe/shots/klm-live05.png, klm-live12c.png]):
+// the colours inline in the menu itself, as Live shows them: "No Color", then a grid of `count` swatches `columns` wide
+// (Live: its 70 colours, 14 x 5) — a click on one sets it and closes the menu; then LYNX's "Custom color..." (the
+// picker at `screenArea`). `paletteAt` gives swatch i's colour. `set` gets the chosen colour (0 = none).
+void addColourSwatches (juce::PopupMenu& menu, std::uint32_t current, std::function<void (std::uint32_t)> set, std::function<std::uint32_t (int)> paletteAt,
+                        int count, int columns, juce::Rectangle<int> screenArea);
 } // namespace lynx::ui

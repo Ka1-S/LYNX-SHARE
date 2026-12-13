@@ -1,5 +1,6 @@
 #include "core/RackOps.h"
 #include "core/RackAutomation.h" // round 190oo (PAT-7)
+#include "core/RowGrid.h" // round 190y6 (issue #451)
 #include "core/TrackClips.h"
 
 #include "core/CopyName.h"
@@ -473,16 +474,16 @@ int patternSteps (const Song& song, const Pattern& pattern) noexcept
     return std::clamp ((int) (pattern.effectiveLength (song.meter()) / ticksPerStep), 1, 512);
 }
 
-bool showsNotePreview (const Pattern& pattern, int channel) noexcept
+bool showsNotePreview (const Pattern& pattern, int channel, int unit) noexcept
 {
-    return std::any_of (pattern.notes.begin(), pattern.notes.end(), [channel] (const Note& n) {
-        return n.channel == channel && (n.start % ticksPerStep != 0 || n.length > ticksPerStep || n.key != 60 || n.slide || n.porta);
+    return std::any_of (pattern.notes.begin(), pattern.notes.end(), [channel, unit] (const Note& n) {
+        return n.channel == channel && ! rowgrid::isRowStep (n, unit);
     });
 }
 
-bool showsNotePreview (const Pattern& pattern, int channel, bool pianoRollView) noexcept
+bool showsNotePreview (const Pattern& pattern, int channel, bool pianoRollView, int unit) noexcept
 {
-    return pianoRollView || showsNotePreview (pattern, channel);
+    return pianoRollView || showsNotePreview (pattern, channel, unit);
 }
 
 std::pair<int, int> channelKeyRange (const Pattern& pattern, int channel) noexcept
@@ -517,13 +518,13 @@ std::vector<bool> euclideanRhythm (int pulses, int steps, int rotation)
     return out;
 }
 
-void fillEverySteps (Pattern& pattern, int channel, int every, int steps, int offset)
+void fillEverySteps (Pattern& pattern, int channel, int every, int steps, int offset, int unit)
 {
     every = std::max (1, every);
 
     for (int s = std::max (0, offset); s < steps; s += every)
-        if (! pattern.hasStep (channel, s))
-            pattern.toggleStep (channel, s);
+        if (! pattern.hasStep (channel, s, unit))
+            pattern.toggleStep (channel, s, false, unit);
 }
 
 std::int64_t lengthWithStep (std::int64_t lengthTicks, int step, std::int64_t ticksPerStep, std::int64_t barTicks) noexcept
@@ -558,12 +559,12 @@ bool growSetLengthToNotes (Pattern& pattern, std::int64_t endBefore, std::int64_
     return true;
 }
 
-void setStepRhythm (Pattern& pattern, int channel, const std::vector<bool>& rhythm, int steps)
+void setStepRhythm (Pattern& pattern, int channel, const std::vector<bool>& rhythm, int steps, int unit)
 {
-    const auto end = (std::int64_t) steps * ticksPerStep;
+    const auto end = (std::int64_t) steps * unit;
     auto& notes = pattern.notes;
     notes.erase (std::remove_if (notes.begin(), notes.end(),
-                                 [&] (const Note& n) { return n.channel == channel && n.start < end && n.start % ticksPerStep == 0; }),
+                                 [&] (const Note& n) { return n.channel == channel && n.start < end && n.start % unit == 0; }),
                  notes.end());
 
     if (! rhythm.empty())
@@ -571,7 +572,8 @@ void setStepRhythm (Pattern& pattern, int channel, const std::vector<bool>& rhyt
             if (rhythm[(std::size_t) s % rhythm.size()])
             {
                 Note n;
-                n.start = (std::int64_t) s * ticksPerStep;
+                n.start = (std::int64_t) s * unit;
+                n.length = unit; // (round 190y6: one step of the row)
                 n.channel = channel;
                 notes.push_back (n);
             }
@@ -579,13 +581,13 @@ void setStepRhythm (Pattern& pattern, int channel, const std::vector<bool>& rhyt
     pattern.sortNotes();
 }
 
-void rotateSteps (Pattern& pattern, int channel, int delta, int steps)
+void rotateSteps (Pattern& pattern, int channel, int delta, int steps, int unit)
 {
     if (steps <= 0)
         return;
 
-    const auto length = (std::int64_t) steps * ticksPerStep;
-    const auto shift = (std::int64_t) delta * ticksPerStep;
+    const auto length = (std::int64_t) steps * unit;
+    const auto shift = (std::int64_t) delta * unit;
 
     for (auto& n : pattern.notes)
         if (n.channel == channel && n.start < length)
@@ -601,15 +603,15 @@ bool hasPianoRollNotes (const Pattern& pattern) noexcept
     });
 }
 
-std::vector<int> notesInStep (const Pattern& pattern, int channel, int step)
+std::vector<int> notesInStep (const Pattern& pattern, int channel, int step, int unit)
 {
-    const auto from = (std::int64_t) step * ticksPerStep;
+    const auto from = (std::int64_t) step * unit;
     std::vector<int> out;
 
     for (int i = 0; i < (int) pattern.notes.size(); ++i)
     {
         const auto& n = pattern.notes[(std::size_t) i];
-        if (n.channel == channel && n.start >= from && n.start < from + ticksPerStep)
+        if (n.channel == channel && n.start >= from && n.start < from + unit)
             out.push_back (i);
     }
 

@@ -1186,6 +1186,7 @@ public:
     }
 
     bool idle() const noexcept override { return engine.count == 0; }
+    int voicesSounding() const noexcept override { return engine.count; } // (issue #496)
 
     // round 190fe: a lane of an imported .flm on FLM's parameter k (threeosc::flmParamBase + k, FLM's own value)
     void setParameter (int index, float value) noexcept override

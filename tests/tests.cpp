@@ -18218,6 +18218,9 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "AutoLinks190ovTests.inc" // round 190ov (0.1.31): FL automation clips linked to several controls
 #include "PluginPack190ovTests.inc" // round 190ov (0.1.31): the later LYNX-own engines in the plugin pack
 #include "AutoModes190paTests.inc" // round 190pa (0.1.31): automation write modes (P21), range edits on chosen tracks (P14)
+#include "Razor190y0Tests.inc" // round 190y0 (0.1.35, issue #426): razor edits on audio / pattern / automation clips, copy by drag
+#include "Razor190y2Tests.inc" // round 190y2 (0.1.35, issue #426 part 2): stretch a range, several ranges at once
+#include "Polymeter190y6Tests.inc" // round 190y6 (0.1.35, issue #451): per-row step length (polyrhythm), loop points in row steps, exports
 #include "Tracks190peTests.inc" // round 190pe (0.1.31): track versions (P20) and the import of tracks from another project (P11)
 #include "Jsfx190pjTests.inc" // round 190pj (0.1.32): JSFX support stages 1-2 (issue #241)
 #include "Issue258_190pvTests.inc" // round 190pv: issue #258, a cloned channel's own automation drives its sound
@@ -18331,3 +18334,8 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190xxTests.inc" // round 190xx (0.1.35 batch B4 part 3): a clip sliced while it plays, the Ogun bank data, the song end in renders
 #include "Engine190y3Tests.inc" // round 190y3 (0.1.35 engine parity part 4): Autogun's Magic Dust stage on AVX2 kernels, the same samples
 #include "Engine190y8Tests.inc" // round 190y8 (0.1.35 engine parity part 5): Sawer revision 13, FL's rate sets around the state
+#include "Issues190xmUiTests.inc" // round 190xm (0.1.35 GitHub issues batch): #483 export wildcards
+#include "Issues190xmPlTests.inc" // round 190xm part pl (#439, #477, #484, #488-#490): the Playlist's mouse, wheel and zoom extras
+#include "Issues190xmDevTests.inc" // round 190xm part dev: issues #474 (raw MIDI on Linux), #472 (FPC envelope editor)
+#include "Issues190xmPinsTests.inc" // round 190xm part pins: #430 pin colours, #458 pin pages, #425 the shortcuts switch, #424 #449 #453 key-map actions
+#include "Issues190xmEngTests.inc" // round 190xm part eng (0.1.35): #496 polyphony counts voices, #493 track delete / undo silence

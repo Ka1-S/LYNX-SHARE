@@ -158,6 +158,11 @@ inline constexpr Item items[] = {
     { "simple.touchMode", TR_NOOP ("Simple workflow"), TR_NOOP ("Touch mode"),
       TR_NOOP ("For a touch screen: in the Simple layout the controls are finger-sized, two fingers scroll the timeline and the editor and a pinch zooms them, and a long press on a knob opens a value pop-up with - and +. In every layout a long press opens the menu of what is under the finger. A mouse works as before. Suggested once when a finger is first used. Also in the View menu of the Simple layout."),
       "ui-options.txt:touchMode" },
+    // issues #488 / #489 (round 190xm, core/PlaylistMouseExtras.h): BandLab's track list; on by default (the Simple layout
+    // only, no FL gesture there)
+    { "simple.wheelByTrack", TR_NOOP ("Simple workflow"), TR_NOOP ("The mouse wheel scrolls one track at a time"),
+      TR_NOOP ("In the Simple layout each notch of the mouse wheel scrolls the Playlist by exactly one track, whatever the tracks' heights, so a track's top always lines up with the top of the pane. Off: the wheel scrolls freely by a fixed distance. A trackpad always scrolls freely. Its only switch is here."),
+      "ui-options.txt:simpleWheelByTrack" },
     { "record.lastLoopPassPlays", TR_NOOP ("Recording"), TR_NOOP ("After loop recording, only the last pass plays"),
       TR_NOOP ("The earlier passes stay under it, muted, to pick from. Also in the recording options menu."),
       "ui-options.txt:recordLastPassPlays" },
@@ -236,9 +241,10 @@ inline constexpr Item items[] = {
     { "general.startPage", TR_NOOP ("Windows"), TR_NOOP ("Show the start page when LYNX starts (recent projects and templates)"),
       TR_NOOP ("At start-up a page lists the recent projects (with a search box) and the templates over the start-up project, which stays open behind it (Esc keeps it). Not on the first start, which shows the welcome card, nor when a project is opened from a file. Also in File › Start page..."),
       "ui-options.txt:startPage" },
-    // round 190pa (research190oe P14): REAPER's razor edits; FL's Playlist has no range on some tracks only
+    // round 190pa (research190oe P14): REAPER's razor edits; FL's Playlist has no range on some tracks only (round 190y0,
+    // issue #426: the Razor switch, Ctrl+drag copies, the Simple layout always)
     { "playlist.rangeEdits", TR_NOOP ("Playlist"), TR_NOOP ("Range edits on chosen tracks (Ctrl+Alt+drag)"),
-      TR_NOOP ("Ctrl+Alt+drag in the Playlist draws a time range over only the tracks (or the one automation lane) it crosses: Delete, Cut, Copy, Paste, Duplicate, Split and Render to audio then act on just that part, clips and automation lanes, and a drag inside it moves it. The other tracks stay as they are. Also always on in the Clip-launch layout's Arrangement."),
+      TR_NOOP ("Ctrl+Alt+drag in the Playlist draws a time range over only the tracks (or the one automation lane) it crosses: Delete, Cut, Copy, Paste, Duplicate, Split and Render to audio then act on just that part, clips and automation lanes; a drag inside it moves it, Ctrl+drag copies it. The tool strip also gets the Razor switch: while it is on, any drag draws a range (REAPER's razor edits). Alt+drag of a range's edge stretches what it holds, and Shift+drag adds another range: the commands then act on every range. The other tracks stay as they are. Also always on in the Simple layout and in the Clip-launch layout's Arrangement."),
       "ui-options.txt:rangeEdits" },
     // round 190qo (issue #251): Live's Collect All and Save on every save; FL and Live save the project where it is
     { "file.alwaysCollect", TR_NOOP ("Files"), TR_NOOP ("Always collect and save"),
@@ -405,6 +411,19 @@ inline constexpr Item items[] = {
     { "playlist.sliceHoverLine", TR_NOOP ("Playlist"), TR_NOOP ("The Slice tool shows its line before you click (LYNX)"),
       TR_NOOP ("With the Slice tool, a faint line follows the mouse over the clips and shows where a click would cut, snapped to the grid as the cut will be. FL Studio shows its line only while the button is held. Its only switch is here."),
       "ui-options.txt:sliceHoverLine" },
+    // issue #490 (round 190xm): FL 2026's Alt+wheel zooms the track heights around the mouse; off by default
+    { "playlist.zoomKeepsTrackTop", TR_NOOP ("Playlist"), TR_NOOP ("Vertical zoom keeps the hovered track's top in place (LYNX)"),
+      TR_NOOP ("Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centres on the mouse. Its only switch is here."),
+      "ui-options.txt:zoomKeepsTrackTop" },
+    // issue #477 (round 190xm): FL's right click deletes in the Pattern layout; Live's and BandLab's opens the clip menu
+    { "playlist.rightClickDeletes", TR_NOOP ("Playlist"), TR_NOOP ("Right-click deletes Playlist clips in every layout (FL)"),
+      TR_NOOP ("In the Clip-launch and Simple layouts a right click on a Playlist clip deletes it, and a right drag deletes every clip it crosses, as in FL Studio and the Pattern layout. The clip menu stays on the small menu icon at the clip's top left. The clip grid keeps its own menu. Off: a right click on a clip opens its menu there. Its only switch is here."),
+      "ui-options.txt:rightClickDeletesClips" },
+    // round 190xw (B8): the Simple / Clip-launch Playlist's short tool set (core/LayoutStyle.h); on by default, FL's
+    // Pattern layout keeps its whole strip
+    { "playlist.shortToolSets", TR_NOOP ("Playlist"), TR_NOOP ("Short tool sets in the Simple and Clip-launch layouts"),
+      TR_NOOP ("The Simple layout's Playlist toolbar shows Draw, Slice, Delete and Select, the Clip-launch layout's Draw and Select, and a More tools button lists every tool. Every tool key works as before. Off: FL Studio's whole tool strip in every layout. Also in the More tools menu."),
+      "ui-options.txt:shortToolSets" },
     // #316 (round 190st): FL 2026 draws a WAV's cue points on the clip without names (live check 190st fl-04)
     { "playlist.fileMarkerHints", TR_NOOP ("Playlist"), TR_NOOP ("Name a file's markers in the hint bar (LYNX)"),
       TR_NOOP ("Pointing at a marker or region flag of a WAV on an audio clip shows its name and time in the hint bar. FL Studio draws the flags without names. Its only switch is here."),
@@ -448,6 +467,11 @@ inline constexpr Item items[] = {
     { "rack.shiftDragSelection", TR_NOOP ("Channel Rack"), TR_NOOP ("Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)"),
       TR_NOOP ("With several channels selected in the Channel rack, Shift+drag on the volume or pan knob of one of them moves that knob on every selected channel, each by the same amount. FL Studio's Shift does nothing on these knobs. Its only switch is here."),
       "ui-options.txt:rackShiftDragSelection" },
+    // issue #451 (round 190y6, core/RowGrid.h): FL 2026 has no step length per channel (REA: its rack and channel forms);
+    // on by default: a column and a menu, FL's 1/16 rows, gestures and files unchanged until a row gets a length
+    { "rack.stepLengths", TR_NOOP ("Channel Rack"), TR_NOOP ("Step length per row: polyrhythms in the step sequencer (LYNX)"),
+      TR_NOOP ("Each Channel rack row can have its own step length (1/8, 1/8T, 1/16 5:4...): its steps are drawn at their real duration and its loop point counts them, so rows of different lengths and rates play against each other. Set it in the step-length column (shown with Advanced looping or once a row has a length) or the channel menu's Step length. FL Studio's rows all use 1/16; exports write the notes where they play. Its only switch is here."),
+      "ui-options.txt:rackStepLengths" },
     { "rack.selectionControls", TR_NOOP ("Channel Rack"), TR_NOOP ("Knobs and mute switches of a selected channel change every selected channel (LYNX)"),
       TR_NOOP ("With several channels selected in the Channel rack, a plain drag or reset of one of their volume or pan knobs, and a click on one of their mute switches, act on every selected channel, as Ableton Live's mixer does. Off, as in FL Studio: only that channel changes (the channel menu's Mute selected stays). Its only switch is here."),
       "ui-options.txt:rackSelectionControls" },
@@ -472,6 +496,21 @@ inline constexpr Item items[] = {
     { "plugins.crashProneSeparate", TR_NOOP ("Plugins"), TR_NOOP ("Crash-prone plugins run in a separate process (LYNX)"),
       TR_NOOP ("Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here."),
       "ui-options.txt:crashProneSeparate" },
+    // issue #422 (round 190xm, ui/Theme.h colour::areas): visual only, on by default
+    { "appearance.areaTones", TR_NOOP ("Appearance"), TR_NOOP ("Each area keeps a tone of its own (LYNX)"),
+      TR_NOOP ("The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere. Its only switch is here."),
+      "ui-options.txt:areaTones" },
+    // issues #376 / #377 (round 190xm, core/ClipCues.h): visual only, on by default
+    { "playlist.channelVolumeCue", TR_NOOP ("Playlist"), TR_NOOP ("Clips say when their channel is at -inf dB (LYNX)"),
+      TR_NOOP ("An audio clip whose channel's volume is all the way down shows \"(channel at -inf dB)\" after its name, so a clip that stays silent shows why. FL Studio has no such cue. Its only switch is here."),
+      "ui-options.txt:channelVolumeCue" },
+    { "playlist.insertSoloCue", TR_NOOP ("Playlist"), TR_NOOP ("Show a Mixer solo that no Playlist track shows (LYNX)"),
+      TR_NOOP ("When an insert is soloed in the Mixer and no Playlist track is linked to it, a tag in the Playlist's top-right corner names it: everything else is silent. FL Studio has no such tag. Its only switch is here."),
+      "ui-options.txt:insertSoloCue" },
+    // issue #498 (round 190xm, core/WorkClock.h): FL's working time counts all the time the project is open (REA 167g)
+    { "files.workTimeActive", TR_NOOP ("Files"), TR_NOOP ("Working time counts only while you work (LYNX)"),
+      TR_NOOP ("Project info's working time stops while LYNX is in the background and after 5 minutes without a click, a key or playback. Off, as in FL Studio: it counts all the time the project is open. Its only switch is here."),
+      "ui-options.txt:workTimeActive" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },
@@ -497,7 +536,7 @@ inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixe
                                                   "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
                                                   "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
                                                   "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped",
-                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds" };
+                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds", "appearance.areaTones" };
 
 constexpr bool isVisual (std::string_view id) noexcept
 {

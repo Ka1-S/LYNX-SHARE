@@ -34,6 +34,7 @@ public:
     // `content` is not owned (it must outlive the workspace).
     void setContent (Panel panel, juce::Component& content, const juce::String& title, Icon icon);
     void setTitle (Panel panel, const juce::String& title);
+    juce::String getTitle (Panel panel) const; // (round 190xw)
     void setTitleTooltip (Panel panel, const juce::String& tooltip);
     // A control shown in the title bar after the title (not owned), e.g. the Channel Rack's swing knob.
     void setTitleAccessory (Panel panel, juce::Component* accessory, int width);

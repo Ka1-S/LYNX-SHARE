@@ -173,6 +173,8 @@ public:
     // Round 190rs (G-01, queue item 92), a LYNX extra on by default (text only): an unassigned track's header hint says
     // where its clips are heard ("plays Kick → insert 1 (KICK)"); off = FL's bare name ("routingHints")
     static inline bool routingHints = true;
+    // Round 190xw (B8): the Simple and Clip-launch layouts' short tool set (core/LayoutStyle.h layoutstyle::shortToolSets)
+    void updateToolSet(); // the strip for the layout shown now (and the snap box's "Main" / "Snap" entry)
     static juce::String routeHintFor (const Song& song, int track);
     // Round 190y1 (pro audit C35, a LYNX extra; owner decision): the waveforms' vertical zoom in the Playlist, a view
     // factor (1 = as before, up to waveZoomMax; every audio clip; not saved: a new session starts at 1). Alt+Shift+wheel over
@@ -265,6 +267,11 @@ public:
     // FL's gain handle menu of clip `index` (round 166e; Normalize items round 189n): what showGainMenu opens; public for
     // --snapshot, which also sets the selection it reads (selectForSnapshot)
     juce::PopupMenu gainMenu (int index);
+    // issue #424 (round 190xm): the gain handle's "Type in value..." box for `targets` (audio clips), starting at `db`; and the
+    // key-map actions' targets: the selected audio clips
+    void askClipGain (std::vector<int> targets, double db);
+    std::vector<int> selectedAudioClips() const;
+    juce::Component* clipGainBoxForCheck() const { return clipGainBox.getComponent(); }
     void selectForSnapshot (std::vector<int> indices) { setSelection (std::move (indices)); }
     juce::PopupMenu selectMenu();
     // The shortcut text of a key map action for menus ("\tShift+C"; empty when unbound), set by the main window.
@@ -467,6 +474,9 @@ public:
     // round 190ef (--drawshot190ef): where a lane's curve is drawn, and the x of a tick
     juce::Rectangle<float> laneBodyForSnapshot (int track, int lane) const { return laneBody (track, lane); }
     juce::Rectangle<int> trackRowForSnapshot (int track) const { return { 0, trackToY (track), getWidth(), heightOf (track) }; } // (round 190fc)
+    // round 190xw (checks): the toolbar's tool strip, the track menu (as a right-click on a header builds it)
+    ToolStrip& toolStripForCheck() noexcept { return tools; }
+    juce::PopupMenu trackMenuForCheck (int track) { return buildTrackMenu (track); }
     void setTrackHeightsForTest (std::vector<int> tracks, int height) { setTrackHeights (std::move (tracks), height); } // (round 190ng, issue #222)
     std::vector<int> selectedTracksForSnapshot() const { return sortedTrackSelection(); } // (round 190ft)
     void selectTracksForSnapshot (std::vector<int> tracks) { selectedTracks = std::move (tracks); } // (round 190ri)
@@ -498,6 +508,12 @@ public:
     juce::Rectangle<int> trackLaneArrowForSnapshot (int track) const { return trackLaneArrow (track); }
     double xOfTickForSnapshot (double tick) const { return tickToX (tick); }
     juce::Rectangle<int> clipBoundsForSnapshot (int clip) const { return clipBounds (clip); } // (round 190gi)
+    // round 190xm (part pl): #485 the edge grip the hovered edge shows, #477 a clip's menu icon
+    bool edgeGripForCheck() const
+    {
+        return drag == Drag::none && (hover.target == gesture::Target::leftEdge || hover.target == gesture::Target::rightEdge) && edgeResizesHere (hover.target);
+    }
+    juce::Rectangle<int> clipMenuButtonForCheck (int clip) const { return clipMenuButton (clip); }
     ui::DeleteFade& deleteFadeForSnapshot() noexcept { return deleteFade; } // (round 190oq, issue #250)
     void deleteSelectionForSnapshot() { deleteSelection(); }
     // round 190nx (--demo, ui.clipmenu): selects the clip and opens its context menu at the clip, as a right-click on it does,
@@ -1025,6 +1041,7 @@ private:
     Clip makeSourceClip (ClipKind kind, int index, int track, std::int64_t start) const; // a Picker entry's plain clip
     // FL's Slice (round 190st, live check raw/g-s*): a plain drag cuts every track from the press's to the pointer's at the
     // pointer's x; `slanted` (Shift held, as FL) cuts each track where the line from the press point passes its middle
+    bool edgeResizesHere (gesture::Target edge) const; // #485 (round 190xm): the edge grip shows only then
     gesture::Action leftActionFor (gesture::Target target, gesture::Mods mods) const; // (round 190ut: the press's action, per layout)
     void cutWithKnife (juce::Point<int> from, juce::Point<int> to, bool snapOn, bool slanted = true);
     // the rows a plain Slice drag cuts (the press's track to the pointer's), as y from / to (round 190st)
@@ -1202,6 +1219,7 @@ public:
 private:
     void pasteClips (std::int64_t at = -1);
     void normalizeClips (const std::vector<int>& targets, bool asGroup = false);
+    juce::Component::SafePointer<juce::Component> clipGainBox; // (round 190xm: the open Clip gain box, for the checks)
     juce::PopupMenu buildClipMenu (int index, int mouseX);
     void addKeyFollowItems (juce::PopupMenu& menu, int index, const std::vector<int>& targets); // round 190ds
     void addGrooveItems (juce::PopupMenu& menu, int index, const std::vector<int>& targets); // round 190fm: Playlist clip grooves
@@ -1245,6 +1263,10 @@ private:
     void freezeTrackChannels (std::vector<std::uint64_t> uids); // round 190fo: the Simple track menu's Freeze
     void showTrackMenu (int track);
     juce::PopupMenu buildTrackMenu (int track);
+    // round 190xw (B8, UX-simpleTimeline-C01): FL's whole Playlist track menu (the Pattern and Clip-launch layouts' menu;
+    // the Simple layout's "More" submenu), and the Simple track's own items (Export, Freeze, Reset all, Unsolo all)
+    juce::PopupMenu buildFlTrackMenu (int track);
+    void addSimpleTrackItems (juce::PopupMenu& menu, int track);
     void openClipSource (int clip, bool other); // double click: the clip's pattern / automation (Alt: the other editor)
     juce::Rectangle<int> trackLed (int track) const;   // the mute LED on the right of a header (Simple headers: the M button)
     // the Simple headers' controls (round 184a): empty with FL's headers, a row too short or a track without an insert
@@ -1466,7 +1488,8 @@ private:
     juce::ModifierKeys downMods;
     bool startedOnEmpty = false, erasedSomething = false, holdExpired = false;
     std::vector<int> touchedClips;
-    std::int64_t nextPaintTick = 0;
+    std::int64_t paintAnchor = 0; // #439 (round 190xm): the paint stroke's last slot, and the track of its last copy
+    int paintTrack = -1;
     Clip paintClip;
     juce::Point<int> knifeFrom, knifeTo;
     // issue #340 (round 190st, LYNX extra sliceextras::hoverLine): the x where a click of the Slice tool would cut, while
@@ -1538,7 +1561,9 @@ private:
     // round 190pa (research190oe P14, core/RangeEdit.h; PlaylistRange190pa.inc): a range on chosen tracks (REAPER's razor
     // edit). A plain drag on empty space draws it in the Clip-launch Arrangement (Live's time selection, rollup 0.1.31 step 7);
     // Ctrl+Alt+drag in the Pattern layout with Settings › LYNX extras "Range edits on chosen tracks"; a drag inside it moves its content, Delete / Ctrl+X / C / V / B / D / E act on it,
-    // a right-click opens its menu, Esc or a press elsewhere clears it. Song::trackRange holds it.
+    // a right-click opens its menu, Esc or a press elsewhere clears it. Song::trackRange holds it. Round 190y0 (issue #426):
+    // also in the Simple layout (Ctrl+Alt+drag, or any drag with the tool strip's Razor switch on, REAPER's razor button),
+    // Ctrl+drag inside it copies, every command is one named undo step.
 public:
     enum class RangeCommand { cut, copy, paste, clear, duplicate, split, render, deselect };
     bool rangeEditsOn() const;
@@ -1547,6 +1572,13 @@ public:
     juce::PopupMenu rangeMenuForSnapshot() { return makeRangeMenu(); }
     // the drawn range at a corner pair as the gesture leaves it (tests / shots: Ctrl+Alt+drag from `a` to `b`)
     void drawRangeForSnapshot (juce::Point<int> a, juce::Point<int> b);
+    // round 190y0 (issue #426): the layout as core/RangeEdit.h names it, and the Razor switch on the tool strip
+    rangeedit::Layout rangeLayout() const;
+    void setRazorSwitch (bool on);
+    rangeedit::RangeSetClip& rangeClipboardForCheck() { return rangeClipboard(); }
+    // round 190y2 (issue #426): several ranges at once (Shift+drag adds one, REAPER), all of them in Song::trackRange +
+    // Song::moreRanges; every command acts on all of them
+    void setRangeSetForSnapshot (const rangeedit::RangeSet& set) { setRangeSet (set); }
 private:
     bool rangeMouseDown (const juce::MouseEvent& e);
     void rangeMouseDrag (const juce::MouseEvent& e);
@@ -1557,13 +1589,28 @@ private:
     std::vector<juce::Rectangle<int>> rangeRects (const TrackRange& r) const;
     bool rangeHit (juce::Point<int> p) const;
     void setTrackRange (const TrackRange& r);
+    void setRangeSet (const rangeedit::RangeSet& set); // (round 190y2: normalised, no undo step of its own)
     TrackRange rangeAt (juce::Point<int> a, juce::Point<int> b) const;
     TrackRange rangeDraft;
     juce::Point<int> rangeDownPos;
     // (rollup 0.1.31 step 7) the Clip-launch Arrangement's plain drag on empty space: its press, replayed when it was a click
     bool rangePlainPress = false, rangeReplaying = false;
+    bool rangeCopying = false; // (round 190y0: Ctrl+drag inside the range lays a copy, REAPER / Live)
+    // (round 190y0: a drag of the range's left (1) or right (2) edge moves that edge, REAPER's "Move razor selection
+    // edges"; the other edge's tick stays in rangeEdgeFixed, -1 = no edge drag)
+    std::int64_t rangeEdgeFixed = -1;
+    int rangeEdgeAt (juce::Point<int> p, int* index = nullptr) const;
+    // round 190y2 (issue #426): Shift adds the drawn range to the set (REAPER's "Add to existing razor selection
+    // area"); an edge's drag acts on range `rangeGrabbed` of the set; with Alt it stretches the content of every range
+    // (REAPER's "Stretch razor selection area: Alt left drag either edge"); rangeDraftSet shows where a move, a copy or a
+    // stretch of the whole set lands
+    bool rangeAdding = false, rangeStretching = false, rangeGrabRight = false, rangeNoSnap = false;
+    int rangeGrabbed = -1;
+    rangeedit::RangeSet rangeDraftSet;
+    std::int64_t rangeEdgeTick (const juce::MouseEvent& e) const;
+    double rangeStretchRatio (std::int64_t edgeTick) const;
     std::optional<juce::MouseEvent> rangePress;
-    static rangeedit::RangeClip& rangeClipboard();
+    static rangeedit::RangeSetClip& rangeClipboard();
     static bool& rangeClipboardNewest();
     static int& rangeClipboardTop();
     void clearPointSelection();
@@ -1696,7 +1743,8 @@ private:
     juce::uint32 lastWheelEdit = 0;
     magiclasso::Trail lassoPath; // FL's Magic lasso (round 189g): the mouse trail while the option is on
     void feedMagicLasso (juce::Point<int> p, bool buttonDown);
-    bool nudgeWithWheel (juce::Point<int> p, float deltaY); // FL's Shift+wheel nudge (round 189g); true = handled
+    bool nudgeWithWheel (juce::Point<int> p, float deltaY);
+    double wheelTrackStop (int direction) const; // #488 / #489 (round 190xm): the Simple layout's wheel, a track a notch // FL's Shift+wheel nudge (round 189g); true = handled
     double zoomBeforeAll = 0.0, scrollBeforeAll = 0.0; // Ctrl+right-click: zoom to everything and back
 
     // smooth wheel scrolling

@@ -187,6 +187,8 @@ add_library(lynx_core STATIC
     src/core/Fpc.cpp
     src/core/FpcInstrument.cpp
     src/core/FpcEnvelope.cpp
+    src/core/FpcEnvelopeEdit.cpp
+    src/core/RawMidi.cpp
     src/core/FlSynths.cpp
     src/core/FlSytrus.cpp
     src/core/FlGenerators.cpp
@@ -438,6 +440,7 @@ target_sources(lynx_core PRIVATE
     src/core/AutoWarp.cpp
     src/core/ScoreLog.cpp
     src/core/ChannelLoops.cpp
+    src/core/RowGrid.cpp
     src/core/PatternBlocks.cpp
     src/core/ChannelBurn.cpp
     src/core/AutoSampler.cpp)
@@ -767,6 +770,7 @@ if(LYNX_BUILD_APP)
         src/engine/MidiFileIo.cpp
         src/engine/AudioLogger.cpp
         src/engine/MidiSyncIo.cpp
+        src/engine/RawMidiInput.cpp
         src/engine/AbletonLink.cpp
         src/engine/ControllerIo.cpp
         src/engine/PreviewPlayer.cpp
@@ -859,6 +863,8 @@ if(LYNX_BUILD_APP)
         src/ui/MotionOverlay.cpp
         src/ui/ExternalDrag.cpp
         src/ui/ExternalDragX11.cpp
+        src/ui/WindowHints.cpp # issues #487 / #499 (round 190xm): secondary windows on X11
+        src/ui/WindowHintsX11.cpp
         src/platform/OsClipboardFiles.cpp # issue #366 (round 190tp): files copied in the file manager, for Ctrl+V
         src/ui/ValueControl.cpp
         src/ui/Dialogs.cpp
@@ -959,6 +965,7 @@ if(LYNX_BUILD_APP)
         src/ui/CrashReporter.cpp
         src/ui/SessionCounter.cpp
         src/ui/Updater.cpp
+        src/ui/MacUpdateInstall.cpp
         src/ui/AudioCheck.cpp
         src/ui/StemExtract.cpp
         src/ui/AudioToMidi.cpp
@@ -1029,6 +1036,9 @@ if(LYNX_BUILD_APP)
         # round 190ur, platform/HelperDock.h)
         target_sources(LYNX PRIVATE src/platform/HelperDockMac.mm)
         set_source_files_properties(src/platform/HelperDockMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
+        # a plugin's view gives up the window's first responder before its editor is deleted (issue #495, round 190xm)
+        target_sources(LYNX PRIVATE src/platform/EditorCloseMac.mm)
+        set_source_files_properties(src/platform/EditorCloseMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         target_sources(LYNX PRIVATE src/ui/MotionOverlayMac.mm)
         set_source_files_properties(src/ui/MotionOverlayMac.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
         target_link_libraries(LYNX PRIVATE "-framework QuartzCore")

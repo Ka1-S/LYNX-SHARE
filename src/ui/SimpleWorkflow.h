@@ -46,6 +46,7 @@ public:
         // round 190t
         std::function<juce::File()> sampleFolder;          // where the Sampler tile's file dialog starts (the Browser's samples)
         std::function<void (int format)> exportAudio;      // the Export window on one format (0 WAV, 1 MP3): the Finish dock
+        std::function<void (int format)> exportQuick;      // round 190xt: the Finish dock's rows save at once in that format
         std::function<void()> exportOtherApps;             // File › Export › For other apps
         std::function<juce::String()> saveStatus;          // "Backed up 2 min ago", "Not saved yet"... (round 190iv: the top bar shows it)
         std::function<void()> saveStatusChanged;           // round 190iv: the song changed; the top bar's status may have
@@ -199,6 +200,8 @@ private:
     Host host;
     bool active = false;
     std::string dismissedFor; // the project (Song::projectId) whose chooser was closed by hand
+    std::string firstTrackFor; // round 190xw: the project whose first track was selected on open (once per project)
+    void selectFirstTrackOnOpen();
     std::unique_ptr<juce::Component> startFrom, lyricsButton; // round 190ch
     std::unique_ptr<juce::Component> automationButton;        // round 190jr
     std::unique_ptr<juce::Component> loopsButton;             // round 190lx (DS-42)

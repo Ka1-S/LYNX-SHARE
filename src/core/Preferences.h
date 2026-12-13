@@ -254,6 +254,10 @@ struct MidiPrefs
     // like the reference DAW's, they belong to the app, not to a project.
     bool link = false;
     bool linkStartStopSync = false;
+    // Issue #474 (round 190xm, Linux): the raw MIDI ports added by hand ("hw:1,0", core/RawMidi.h), and whether the raw
+    // ports are listed even when ALSA's sequencer exists (off: only when it is missing, as on Armbian's kernel)
+    std::vector<std::string> rawInputs;
+    bool rawAlways = false;
 
     // The settings of a device (the defaults when it was never changed).
     MidiInputPrefs input (const std::string& name) const;

@@ -47,6 +47,7 @@
 #include "core/ProjectSafety.h"
 #include "core/CrashReport.h" // round 190wx: repairUtf8
 #include "core/RemotePlugins.h"
+#include "core/RowGrid.h" // round 190y6 (issue #451)
 #include "core/SessionOps.h"
 #include "core/Surround.h"
 #include "engine/Text.h"
@@ -2210,6 +2211,8 @@ juce::var channelToVar (const ChannelDef& c)
         o->setProperty ("editorScale", c.editorScale);
     if (c.followChords != 0) // round 190pf: the channel's notes follow the Chord lane (absent = off, as every project before)
         o->setProperty ("followChords", (int) c.followChords);
+    if (c.stepTicks != 0) // round 190y6 (issue #451): the row's own step length in the Channel rack (absent = FL's 1/16)
+        o->setProperty ("stepTicks", c.stepTicks);
         if (c.flWrapperFlags >= 0)
             o->setProperty ("flWrapperFlags", c.flWrapperFlags);
         if (c.smartDisable) // (round 190ok: FL's generator smart disable; absent = off, as every project before it)
@@ -2565,6 +2568,9 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
     def.flWrapperFlags = (int) c.getProperty ("flWrapperFlags", -1);
     def.smartDisable = (bool) c.getProperty ("smartDisable", false); // (round 190ok)
     def.followChords = (std::uint8_t) juce::jlimit (0, 2, (int) c.getProperty ("followChords", 0)); // (round 190pf)
+    // round 190y6 (issue #451): the row's step length; a value LYNX cannot use reads as FL's step
+    if (const auto ticks = (int) c.getProperty ("stepTicks", 0); ticks >= rowgrid::minTicks && ticks <= rowgrid::maxTicks && ticks != ticksPerStep)
+        def.stepTicks = ticks;
     if (c.hasProperty ("flOrigin"))
         def.flOrigin = flOriginFromVar (c["flOrigin"]);
     if (c.hasProperty ("liveOrigin"))
@@ -4222,18 +4228,28 @@ juce::String toJson (const Song& song, bool stampVersion)
     if (song.loopOff) // round 190cg: the loop switch (only when off: older versions loop the range, as before)
         root->setProperty ("loopOff", true);
     // round 190pa (P14): the range on chosen tracks, {from, to, tracks[, lane]}; none written without one
-    if (! song.trackRange.empty())
     {
-        auto* range = new juce::DynamicObject();
-        range->setProperty ("from", (juce::int64) song.trackRange.from);
-        range->setProperty ("to", (juce::int64) song.trackRange.to);
-        juce::Array<juce::var> tracks;
-        for (const auto t : song.trackRange.tracks)
-            tracks.add (t);
-        range->setProperty ("tracks", tracks);
-        if (song.trackRange.laneAutomation >= 0)
-            range->setProperty ("lane", song.trackRange.laneAutomation);
-        root->setProperty ("trackRange", juce::var (range));
+        const auto rangeVar = [] (const TrackRange& r) {
+            auto* range = new juce::DynamicObject();
+            range->setProperty ("from", (juce::int64) r.from);
+            range->setProperty ("to", (juce::int64) r.to);
+            juce::Array<juce::var> tracks;
+            for (const auto t : r.tracks)
+                tracks.add (t);
+            range->setProperty ("tracks", tracks);
+            if (r.laneAutomation >= 0)
+                range->setProperty ("lane", r.laneAutomation);
+            return juce::var (range);
+        };
+        if (! song.trackRange.empty())
+            root->setProperty ("trackRange", rangeVar (song.trackRange));
+        // round 190y2 (issue #426): the other ranges of the set, the same form; none written without them
+        juce::Array<juce::var> more;
+        for (const auto& r : song.moreRanges)
+            if (! r.empty())
+                more.add (rangeVar (r));
+        if (! more.isEmpty() && ! song.trackRange.empty())
+            root->setProperty ("moreRanges", more);
     }
     // round 190pa (P21): the automation write mode, only when not Read (FL's Record automation)
     if (song.automationWriteMode != 0)
@@ -5365,8 +5381,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
         song.loopEnd = juce::jmax<juce::int64> (song.loopStart, (juce::int64) loop[1]);
     }
     song.loopOff = (bool) root.getProperty ("loopOff", false);
-    if (const auto& range = root["trackRange"]; range.isObject()) // round 190pa (P14)
-    {
+    const auto readRange = [] (const juce::var& range) {
         TrackRange r;
         r.from = juce::jmax<juce::int64> (0, (juce::int64) range.getProperty ("from", 0));
         r.to = juce::jmax<juce::int64> (r.from, (juce::int64) range.getProperty ("to", 0));
@@ -5379,9 +5394,16 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
         r.laneAutomation = (int) range.getProperty ("lane", -1);
         if (r.laneAutomation < -1)
             r.laneAutomation = -1;
-        if (! r.empty())
+        return r;
+    };
+    if (const auto& range = root["trackRange"]; range.isObject()) // round 190pa (P14)
+        if (const auto r = readRange (range); ! r.empty())
             song.trackRange = r;
-    }
+    if (const auto* more = root["moreRanges"].getArray(); more != nullptr && ! song.trackRange.empty()) // round 190y2 (#426)
+        for (const auto& range : *more)
+            if (range.isObject())
+                if (const auto r = readRange (range); ! r.empty())
+                    song.moreRanges.push_back (r);
     song.automationWriteMode = (int) automodes::fromId (root.getProperty ("automationWriteMode", "read").toString().toStdString()); // round 190pa (P21)
     if (const auto& view = root["tempoView"]; view.isArray() && view.size() == 2 && (double) view[1] > (double) view[0])
     {
@@ -5503,13 +5525,15 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
 juce::String withWindowLayout (const juce::String& json, const WindowLayout& layout)
 {
     const auto end = json.lastIndexOfChar ('}');
-    if ((layout.text.isEmpty() && layout.places.isVoid()) || end < 0)
+    if ((layout.text.isEmpty() && layout.places.isVoid() && layout.clipLaunchView < 0) || end < 0)
         return json;
     juce::String add;
     if (layout.text.isNotEmpty())
         add << ",\n  \"windowLayout\": " << juce::JSON::toString (juce::var (juce::Array<juce::var> { layout.style, layout.text }), true);
     if (! layout.places.isVoid()) // (round 190oa, DF-130)
         add << ",\n  \"windowPlaces\": " << juce::JSON::toString (layout.places, true);
+    if (layout.clipLaunchView >= 0 && layout.clipLaunchView <= 2) // (round 190xw)
+        add << ",\n  \"clipLaunchView\": \"" << (layout.clipLaunchView == 1 ? "session" : layout.clipLaunchView == 2 ? "arrangement" : "both") << "\"";
     return json.substring (0, end).trimEnd() + add + "\n" + json.substring (end);
 }
 
@@ -5522,6 +5546,8 @@ WindowLayout windowLayoutOf (const juce::var& root)
         layout.text = v[1].toString();
     }
     layout.places = root["windowPlaces"]; // (round 190oa, DF-130)
+    if (const auto view = root["clipLaunchView"].toString(); view.isNotEmpty()) // (round 190xw)
+        layout.clipLaunchView = view == "session" ? 1 : view == "arrangement" ? 2 : view == "both" ? 0 : -1;
     return layout;
 }
 

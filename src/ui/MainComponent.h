@@ -266,6 +266,8 @@ public:
     // Issue #252 (round 190oq, LYNX extra; core/StartPage.h): the start page over the window — recent projects and
     // templates; at start-up when switched on (never over the welcome card), and File › Start page... at any time.
     void showStartPage();
+    bool isStartPageShowing() const; // (issue #449, round 190xm: the Start page action closes it when it is up)
+    void closeStartPage();
     // issue #433 (round 190vu): what openStartupProject did at this start ("default project", "last project", "last project
     // gone", "default template", "template missing", "template unreadable", "safe start: the default project"; for checks)
     const juce::String& startupOutcomeForCheck() const noexcept { return startupOutcome; }
@@ -429,6 +431,11 @@ public:
     juce::PopupMenu getMultilinkMenuForSnapshot();
     PlaylistComponent& getPlaylistForSnapshot() { return playlist; }
     void outputGuardTrippedForCheck() { outputGuardTripped(); } // (issue #468, round 190wm: the notice, for checks and shots)
+    // round 190xw (checks): the Clip-launch view shown / kept with the project, the Playlist panel's title, a Live set's view
+    PlaylistArea::GridView shownGridViewForCheck() const noexcept { return shownGridView; }
+    int projectGridViewForCheck() const noexcept { return projectGridView; }
+    juce::String playlistTitleForCheck() const;
+    static int alsSavedViewForCheck (const juce::File& file);
     // round 190sq (issue #251 follow-up): Save / Save as with the dialog's answer given (no dialog), the dialog's title,
     // and the project file now
     void saveForCheck (bool askForFile, const juce::File& answer = {}) { saveChoiceForCheck = answer; save (askForFile); }
@@ -633,6 +640,11 @@ private:
     // its id ("File", ... "Help", "Window"), and any menu Customize › Menus lists, built as it would open now
     juce::PopupMenu buildBarMenu (int index, const juce::String& name);
     std::string barMenuId (int index) const;
+    // round 190xw (B8, UX-simpleTimeline-A19 / K-layoutClipLaunch): the Simple and Clip-launch layouts have no PATTERNS
+    // menu (FL's pattern model; Live and BandLab have none). The bar's index of a menu → its index in the Pattern layout's
+    // order (File Edit Add Patterns View Options Tools [Window] Help). The palette and Customize › Menus still list it.
+    bool patternsMenuHidden() const noexcept { return layoutStyle != layoutstyle::Style::pattern && ! indexingMenusForPalette; }
+    int fullBarIndex (int barIndex) const noexcept { return patternsMenuHidden() && barIndex >= 3 ? barIndex + 1 : barIndex; }
     juce::PopupMenu menuForCustomize (const std::string& id);
     void menuItemSelected (int, int) override {}
     void rememberRecent (const juce::File& file);
@@ -847,7 +859,7 @@ private:
     juce::String simpleSaveStatus() const;
 public:
     // --simpleshot: the status texts as drawn (saved, not saved yet, backed up now / minutes ago)
-    static juce::String simpleSaveStatusText (bool modified, bool hasFile, juce::int64 backupMs, juce::int64 nowMs);
+    static juce::String simpleSaveStatusText (bool modified, bool hasFile, juce::int64 backupMs, juce::int64 nowMs, const juce::String& importedFrom = {});
 private:
     bool backupWaitsForQuiet = true;              // (round 177d) also while playing / right after MIDI input
     int backupLongestWaitMinutes = prefs::defaultBackupLongestWaitMinutes; // ...but a backup is written after this long
@@ -886,6 +898,21 @@ private:
     void openRecent (int index); // round 190ih: Alt+1 … Alt+0
     bool runLiveKey (livekeys::Command command); // round 190ih: Live's keys in the Clip-launch layout
     PlaylistArea::GridView shownGridView = PlaylistArea::GridView::beside;
+    // round 190xw (B8, C-clipGrid A05 / A06 / C03): the project's Clip-launch view, as a Live set keeps its view: picked by
+    // the user (or read from the project / the .als), saved with the project (ProjectFile::WindowLayout::clipLaunchView),
+    // shown again on every entry to the Clip-launch layout; -1 = none yet (LYNX's "Both")
+    int projectGridView = -1;
+    // round 190y0 (part A2, owner rule: Clip-launch = Live-exact): a song without a view of its own shows Live's Session
+    // when it is a new song (Live 12 opens a new set in Session, 190xw l05), LYNX's "Both" when it was opened or imported
+    // (an older .lynx, an .flp: its arrangement stays in sight)
+    bool gridViewNewSong = true;
+    PlaylistArea::GridView unpickedGridView() const noexcept { return gridViewNewSong ? PlaylistArea::GridView::grid : PlaylistArea::GridView::beside; }
+    PlaylistArea::GridView projectGridViewOr (PlaylistArea::GridView fallback) const noexcept
+    {
+        return projectGridView >= 0 && projectGridView <= 2 ? (PlaylistArea::GridView) projectGridView : fallback;
+    }
+    void projectGridViewChanged(); // the project's view now shows (in the Clip-launch layout)
+    void titlePlaylistPanel();     // "Playlist" (FL), or Live's "Session" / "Arrangement" in the Clip-launch layout
     void updateSaveReminder();   // round 190ih: backups off = a reminder every 10 min, Save blinks
     int saveReminderTicks = 0;
 public:
@@ -1223,6 +1250,15 @@ private:
     void migratePins();                                      // (round 190ss: translated menu paths -> English, once)
     bool pinsMigrated = false;
     void placePinnedRow();                                   // the own row under the toolbar (or hides it)
+    // round 190xm (#458 pin pages, #425 their shortcuts, #430 colours, #438 the flash): the shown page's pins to the bar
+    void pinsToBar();
+    void stepPinPage (int delta);                            // (the bar's arrows, the key-map actions)
+    void showPinPage (int page);
+    void showPinPagesMenu();
+    void addPinPageItems (juce::PopupMenu& menu);            // New page, Rename / Delete this page, the pages
+    void addPinItems190xm (juce::PopupMenu& menu, int index); // a pin's menu: Set color, Move to page
+    int keyActionOn (const std::string& id) const;           // a key-map action's on state: 1 on, 0 off, -1 none (#438)
+    std::uint64_t pinWindowsStamp = 0;                       // (toolWindowsStamp when the pins' states were asked)
     void showWorkTimeMenu();
     void openPlayedInstrument();                             // #307: the typing keyboard's instrument, else the Channel rack
     int handWidth (toolbarlayout::Group g, int natural, int least) const; // a width set by hand, or `natural`
@@ -1247,6 +1283,9 @@ public:
     toolbar::CustomizePanel::Host customizeHostForSnapshot() { return customizeHost(); }
     void openPlayedInstrumentForSnapshot() { openPlayedInstrument(); }
     int pinRowHeightForSnapshot() const noexcept { return pinRowHeight; }
+    void showPinMenuForCheck (int index) { showPinMenu (index); } // (round 190xm)
+    juce::PopupMenu pinPagesMenuForCheck() { juce::PopupMenu m; addPinPageItems (m); return m; }
+    void runPinForCheck (int index) { runPin (index); }
     juce::Rectangle<int> panelBoundsForSnapshot (toolbarlayout::Group g) const { return panelBounds[(std::size_t) g]; }
     juce::Rectangle<int> fixedToolbarAreaForSnapshot() const { return fixedToolbarArea; }
     PaletteItem resolvePaletteEntry (const std::string& id); // a palette entry by its id (run / state), without the whole list
@@ -1466,6 +1505,7 @@ private:
     juce::String saveDialogTitleForCheck; // round 190sq: the last save dialog's title
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx
+    juce::String importedFileName; // round 190xw: that file's name ("Ookay - Thief.flp"), for the Simple save status
     juce::String projectName; // suggested name for export (also from an imported .flp)
     juce::String startupOutcome; // issue #433 (round 190vu): what openStartupProject did (startupOutcomeForCheck)
     HeldNotes heldKeys; // notes the typing piano is playing (tag: the key code)
@@ -1513,6 +1553,19 @@ private:
         MainComponent& owner;
     };
     TouchWatcher touchWatcher { *this };
+    // issue #498 (round 190xm, LYNX extra core/WorkClock.h): when the mouse last moved or clicked anywhere in LYNX (a key in
+    // the main window counts too); the working time pauses after 5 minutes without one when the extra is on
+    struct WorkInput final : public juce::MouseListener
+    {
+        double lastMs = juce::Time::getMillisecondCounterHiRes();
+        void mouseMove (const juce::MouseEvent&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
+        void mouseDown (const juce::MouseEvent&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
+        void mouseDrag (const juce::MouseEvent&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
+    };
+    WorkInput workInput;
+    double workClockCheckedMs = 0.0;
+    void workClockTick();
     std::unique_ptr<juce::Component> touchSuggestion;
     bool touchMadeLarge = false; // Touch mode switched Large controls on (and switches them off again)
     void hideTouchSuggestion();

@@ -1,5 +1,6 @@
 // The Helix editor (ui/HelixEditor.h): Live's Wavetable layout (round 190ja shots), drawn by LYNX code.
 
+#include "ui/WindowHints.h"
 #include "ui/HelixEditor.h"
 #include "engine/SafeWrite.h"
 
@@ -2721,7 +2722,7 @@ void openTableEditor (const Page& page, int osc)
     options.dialogBackgroundColour = theme::colour::bg1;
     options.useNativeTitleBar = true;
     options.resizable = false;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 

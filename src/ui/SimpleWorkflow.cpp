@@ -1,4 +1,5 @@
 #include "ui/SimpleWorkflow.h"
+#include "ui/TrackIcons.h" // (issue #443)
 #include "ui/DemoMode.h"
 
 #include <algorithm>
@@ -82,13 +83,27 @@ juce::Path glyphPath (Glyph glyph)
             p.addRectangle (0.14f, 0.7f, 0.72f, 0.16f);
             break;
         }
-        case Glyph::guitar: // a body and a neck
-            p.addEllipse (0.1f, 0.5f, 0.34f, 0.34f);
-            p.addEllipse (0.22f, 0.36f, 0.26f, 0.26f);
-            p.startNewSubPath (0.38f, 0.56f);
-            p.lineTo (0.84f, 0.1f);
-            p.addEllipse (0.24f, 0.62f, 0.08f, 0.08f);
+        case Glyph::guitar: // issue #443 (round 190xm): one guitar outline (two bouts and a waist), sound hole, bridge, neck
+        {                   // and head, drawn upright and turned 45 degrees (the Rename menu's Acoustic guitar, as one shape)
+            const auto pi = juce::MathConstants<float>::pi;
+            // bouts: the lower (0, 0.17) r 0.2 and the upper (0, -0.12) r 0.15 meet at (+-0.0964, -0.0052)
+            const auto lowerFrom = std::atan2 (0.0964f, 0.1752f), upperFrom = 2.0f * pi - (pi - std::atan2 (0.0964f, 0.1148f));
+            juce::Path g;
+            g.addCentredArc (0.0f, 0.17f, 0.2f, 0.2f, 0.0f, lowerFrom, 2.0f * pi - lowerFrom, true);
+            g.addCentredArc (0.0f, -0.12f, 0.15f, 0.15f, 0.0f, upperFrom, 4.0f * pi - upperFrom, false); // (over the top)
+            g.closeSubPath();
+            g.addEllipse (-0.055f, 0.02f, 0.11f, 0.11f); // the sound hole
+            g.startNewSubPath (-0.07f, 0.25f);           // the bridge
+            g.lineTo (0.07f, 0.25f);
+            g.startNewSubPath (0.0f, -0.27f);            // the neck
+            g.lineTo (0.0f, -0.6f);
+            g.startNewSubPath (-0.05f, -0.66f);          // the head
+            g.lineTo (0.05f, -0.56f);
+            g.applyTransform (juce::AffineTransform::rotation (pi / 4.0f));
+            g.applyTransform (g.getTransformToScaleToFit (0.1f, 0.06f, 0.8f, 0.88f, true));
+            p = g;
             break;
+        }
         case Glyph::import: // an arrow into a tray
             p.startNewSubPath (0.5f, 0.1f);
             p.lineTo (0.5f, 0.6f);
@@ -100,12 +115,18 @@ juce::Path glyphPath (Glyph glyph)
             p.lineTo (0.86f, 0.86f);
             p.lineTo (0.86f, 0.62f);
             break;
-        case Glyph::loops: // a circle of arrows
-            p.addCentredArc (0.5f, 0.5f, 0.32f, 0.32f, 0.0f, 0.4f, 5.6f, true);
-            p.startNewSubPath (0.62f, 0.12f);
-            p.lineTo (0.7f, 0.22f);
-            p.lineTo (0.56f, 0.28f);
+        case Glyph::loops: // issue #443 (round 190xm): a circular arrow whose head sits at the arc's end and points the way
+        {                  // the arc runs (it pointed back into the arc)
+            const auto from = 0.75f, to = 5.75f, r = 0.32f;
+            p.addCentredArc (0.5f, 0.5f, r, r, 0.0f, from, to, true);
+            const juce::Point<float> tip { 0.5f + r * std::sin (to), 0.5f - r * std::cos (to) };
+            const juce::Point<float> along { std::cos (to), std::sin (to) }, across { -along.y, along.x };
+            const auto back = tip - along * 0.13f;
+            p.startNewSubPath (back + across * 0.11f);
+            p.lineTo (tip + along * 0.02f);
+            p.lineTo (back - across * 0.11f);
             break;
+        }
     }
     return p;
 }
@@ -118,10 +139,18 @@ void drawGlyph (juce::Graphics& g, Glyph glyph, juce::Rectangle<float> box, juce
     g.setColour (tint);
     g.fillRoundedRectangle (box, box.getWidth() * 0.19f);
     const auto inner = box.reduced (box.getWidth() * 0.22f);
+    const auto white = ui::simplelook::contrast (juce::Colours::white, tint) >= 3.0f;
+    const auto ink = white ? juce::Colours::white : juce::Colour (0xff0e0f12);
+    // issue #443 (round 190xm, the reporter's suggestion): Guitar / bass and Loops draw the track icons of the same name
+    // (Rename track's "Acoustic guitar" and "Loop"), so the two pictures match the ones the new track then shows
+    if (glyph == Glyph::guitar || glyph == Glyph::loops)
+    {
+        ui::drawTrackIcon (g, glyph == Glyph::guitar ? trackicons::Icon::acousticGuitar : trackicons::Icon::loop, box.reduced (box.getWidth() * 0.16f), ink);
+        return;
+    }
     auto path = glyphPath (glyph);
     path.applyTransform (juce::AffineTransform::scale (inner.getWidth(), inner.getHeight()).translated (inner.getX(), inner.getY()));
-    const auto white = ui::simplelook::contrast (juce::Colours::white, tint) >= 3.0f;
-    g.setColour (white ? juce::Colours::white : juce::Colour (0xff0e0f12));
+    g.setColour (ink);
     g.strokePath (path, juce::PathStrokeType (juce::jmax (1.6f, box.getWidth() / 28.0f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
@@ -574,7 +603,9 @@ public:
     }
     void resized() override
     {
-        auto r = getLocalBounds();
+        // issue #461 (round 190xm): as tall as the Playlist bar's Arrangement box (24 px) and centred in the bar, with the
+        // same room above as below (they filled the bar from its top)
+        auto r = getLocalBounds().withSizeKeepingCentre (getWidth(), juce::jmin (getHeight(), 24));
         automation.setBounds (r.removeFromLeft (widthOf (automation, automationWidth)));
         r.removeFromLeft (6);
         lyrics.setBounds (r.removeFromLeft (widthOf (lyrics, 80)));
@@ -666,7 +697,9 @@ SimpleWorkflow::SimpleWorkflow (AudioEngine& e, Host h) : engine (e), host (std:
             showChooser(); // (the first step's control: the Drums tile)
     };
     t.saveSong = [this] {
-        if (host.exportAudio)
+        if (host.exportQuick) // (round 190xt: as the Finish dock's WAV row, no settings window)
+            host.exportQuick (0);
+        else if (host.exportAudio)
             host.exportAudio (0);
     };
     t.songIsEmpty = [this] { return simpletracks::isEmptySong (engine.getSong()); };
@@ -758,7 +791,7 @@ juce::Component* SimpleWorkflow::startFromForSnapshot()
 void SimpleWorkflow::showFinish()
 {
     if (finishDock == nullptr)
-        finishDock = std::make_unique<FinishDock> (engine, [this] { hideFinish(); }, FinishDock::Saving { host.exportAudio, host.exportOtherApps, host.showReferenceMatch });
+        finishDock = std::make_unique<FinishDock> (engine, [this] { hideFinish(); }, FinishDock::Saving { host.exportAudio, host.exportOtherApps, host.showReferenceMatch, host.exportQuick });
     static_cast<FinishDock&> (*finishDock).refresh();
     if (host.setSideDock)
         host.setSideDock (finishDock.get(), FinishDock::width);
@@ -1062,6 +1095,7 @@ void SimpleWorkflow::songChanged()
         static_cast<FinishDock&> (*finishDock).refresh();
     if (host.saveStatusChanged) // (round 190iv: the top bar's "Last saved")
         host.saveStatusChanged();
+    selectFirstTrackOnOpen();
     updateDock();
     if (tour != nullptr)
         tour->songChanged(); // (round 190dv: a step the song shows done moves the tour on)
@@ -1081,6 +1115,25 @@ void SimpleWorkflow::songChanged()
         if (tour != nullptr && tour->isWelcomeShowing())
             tour->hideWelcome();
     }
+}
+
+// Round 190xw (B8, UX-simpleDock B01 / A22 / C02, K-layoutSimple: BandLab-exact): a song opened (or the layout entered)
+// with no track selected gets its first track selected, so the dock shows that track's controls instead of a quarter of
+// the window of dimmed ones; once per project, and never over the user's own pick
+void SimpleWorkflow::selectFirstTrackOnOpen()
+{
+    const auto& song = engine.getSong();
+    if (! active || song.projectId == firstTrackFor || host.selectedTrack == nullptr || host.trackAdded == nullptr)
+        return;
+    firstTrackFor = song.projectId;
+    if (host.selectedTrack() >= 0)
+        return;
+    for (int t = 0; t < (int) song.playlistTracks.size(); ++t)
+        if (simpletracks::kindOf (song, t).has_value())
+        {
+            host.trackAdded (t); // (the Playlist selects it, as after "+ Add track")
+            return;
+        }
 }
 
 void SimpleWorkflow::showChooser()

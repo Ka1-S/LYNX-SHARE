@@ -184,6 +184,14 @@ juce::Font labelFontToFit (const juce::String& text, float size, bool bold, floa
     return cachedFont (size, bold ? 4 : 3);
 }
 
+// round 190xt (audit UX-playlist-A01 / B01 / C01): FL's Playlist track header names in FL's size, condensed
+juce::Font condensedFont (float size, bool bold)
+{
+    if (condensedFace (bold) == nullptr) // (no face decoded: the interface font, as before)
+        return font (size, bold);
+    return cachedFont (size, bold ? 4 : 3);
+}
+
 void setCondensedLabels (bool on)
 {
     if (on != condensedOn)

@@ -283,6 +283,10 @@ public:
     {
         return std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
     }
+    int voicesSounding() const noexcept override // (issue #496)
+    {
+        return (int) std::count_if (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
+    }
 
 private:
     float nextSample (DrumVoice& v) noexcept
@@ -1767,6 +1771,10 @@ public:
     bool idle() const noexcept override
     {
         return chorusTail <= 0 && std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
+    }
+    int voicesSounding() const noexcept override // (issue #496: the chorus tail is not a voice)
+    {
+        return (int) std::count_if (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
     }
 
 private:
@@ -4106,6 +4114,28 @@ public:
     bool idle() const noexcept override
     {
         return std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
+    }
+    int voicesSounding() const noexcept override // (issue #496)
+    {
+        return (int) std::count_if (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
+    }
+    void moveClipKeys (const std::int32_t* to, int count) noexcept override // (issue #493)
+    {
+        auto gone = false;
+        for (auto& v : voices)
+            if (const auto o = v.key - audioClipKeyBase; v.active && o >= 0 && o < count && o < 1000000)
+            {
+                v.key = to[o] >= 0 ? audioClipKey ((std::size_t) to[o]) : clipfollow::goneKey (o);
+                gone = gone || to[o] < 0;
+            }
+        if (gone) // (its clip's end: the clip's declick, as the end of a clip cut there)
+            for (const auto& v : voices)
+                if (v.active && ! v.stolen && v.key >= audioClipKeyBase + 1000000)
+                    noteOff (v.key);
+    }
+    int clipKeySounding (int key) const noexcept override // (issue #493)
+    {
+        return std::any_of (voices.begin(), voices.end(), [key] (const auto& v) { return v.active && ! v.stolen && v.key == key; }) ? 1 : 0;
     }
 
 public:

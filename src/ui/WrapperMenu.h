@@ -73,6 +73,20 @@ struct Spec
     Fill extra;
 };
 
+// Round 190xt (audit UX-pluginWrapper-C02): the menu's key captions come from the key map (MainComponent sets the
+// lookup: the action's first key, "" when it has none); without a lookup, FL's keys
+inline std::function<juce::String (const char* actionId)>& keyCaptionLookup()
+{
+    static std::function<juce::String (const char*)> lookup;
+    return lookup;
+}
+
+inline juce::String keyCaption (const char* actionId, const char* flKey)
+{
+    const auto& lookup = keyCaptionLookup();
+    return lookup ? lookup (actionId) : juce::String (flKey);
+}
+
 inline void item (juce::PopupMenu& menu, const juce::String& text, const Action& action, bool ticked = false, const juce::String& key = {})
 {
     juce::PopupMenu::Item i (text);
@@ -120,7 +134,7 @@ inline juce::PopupMenu build (const Spec& s)
 
     m.addSeparator();
     item (m, tr ("Make editor thumbnail"), s.thumbnail);
-    item (m, tr ("Rename, color and icon..."), s.rename, false, "F2");
+    item (m, tr ("Rename, color and icon..."), s.rename, false, keyCaption ("rack.rename", "F2"));
     sub (m, tr ("Change color..."), s.changeColour);
     item (m, tr ("Random color"), s.randomColour);
     item (m, tr ("Change icon..."), s.changeIcon);
@@ -150,7 +164,7 @@ inline juce::PopupMenu build (const Spec& s)
         item (m, tr ("Save channel state as..."), s.saveChannelState);
         item (m, tr ("Browse channel states"), s.browseChannelStates);
         m.addSeparator();
-        item (m, tr ("Route to free mixer track"), s.routeToFreeMixerTrack, false, "Ctrl+L");
+        item (m, tr ("Route to free mixer track"), s.routeToFreeMixerTrack, false, keyCaption ("rack.sendToInserts", "Ctrl+L"));
         if (s.sample != nullptr) // (FL: last in the Channel column)
             sub (m, tr ("Sample"), s.sample);
     }

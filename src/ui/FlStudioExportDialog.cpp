@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/FlStudioExportDialog.h"
 
 #include "core/MessageThreadOwned.h"
@@ -83,7 +84,7 @@ void showReport (const juce::File& target, const flstudio::Written& written)
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;
     options.resizable = true;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 
@@ -282,7 +283,7 @@ void showFlStudioExportDialog (AudioEngine& engine, const juce::File& suggestedF
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;
     options.resizable = false;
-    if (auto* dialog = options.launchAsync())
+    if (auto* dialog = windowhints::launchAsync (options))
         keepAboveMainWindow (*dialog);
 }
 

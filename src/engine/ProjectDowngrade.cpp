@@ -29,6 +29,7 @@
 #include "core/NoteRepeat.h"
 #include "core/PeakShapes.h"
 #include "core/RackRenderer.h"
+#include "core/RowGrid.h"
 #include "core/TrackVersions.h"
 #include "core/Reeverb2.h"
 #include "core/VoiceShift.h"
@@ -2282,6 +2283,7 @@ void toRelease0130 (juce::var& root, Losses& lost)
             lost.push_back ({ TR_NOOP ("The automation write mode ({0}) goes back to FL's Record automation (Read)"), mode.substring (0, 1).toUpperCase() + mode.substring (1), false });
     }
     // round 190pa (P14): the range on chosen tracks (a selection: nothing plays differently)
+    drop (o, "moreRanges"); // (round 190y2: the set's other ranges, said with the line below; toRelease0133 drops them first)
     if (drop (o, "trackRange"))
         lost.push_back ({ TR_NOOP ("The range selected on some Playlist tracks is left out"), juce::String(), false });
 
@@ -2694,6 +2696,11 @@ void newtoneLayout6 (juce::var& root, Losses& lost)
 
 void toRelease0133 (juce::var& root, Losses& lost)
 {
+    // round 190y2 (issue #426): the Playlist's other ranges ("moreRanges", 0.1.35; a selection, nothing plays
+    // differently): dropped without a line, the first range ("trackRange", 0.1.31 on) stays. (A 0.1.34 step, once there
+    // is one, takes this line.)
+    if (auto* o = objectOf (root))
+        drop (*o, "moreRanges");
     flattenEffects (root, { "diptych" },
                     TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
                     lost);
@@ -3120,6 +3127,28 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
         }
         else
             drop (*objectOf (root), "playlistTrackVersions");
+    }
+    // round 190y6 (issue #451, 0.1.35): a Channel rack row's own step length ("stepTicks") is newer than every release a
+    // copy is for. Each such row gets FL's step again with its notes where they are (the copy plays the same); a loop point
+    // counted in the row's steps is written in FL steps when it fills whole ones, else its repeats are written out as notes
+    // (rowgrid::flattenToFlSteps, as the .flp export does)
+    if (projectJson.contains ("\"stepTicks\""))
+    {
+        juce::String error;
+        if (auto song = ProjectFile::fromJson (juce::JSON::toString (root, true), error))
+        {
+            if (const auto rows = rowgrid::flattenToFlSteps (*song); rows > 0)
+            {
+                copy.lost.push_back ({ TR_NOOP ("{0} Channel rack row(s) with their own step length get the usual 1/16 grid: their notes stay where they are and loops are written out as notes"),
+                                       juce::String (rows), false });
+                auto again = juce::JSON::parse (ProjectFile::toJson (*song, false));
+                for (const auto& p : objectOf (root)->getProperties())
+                    if (! objectOf (again)->hasProperty (p.name))
+                        objectOf (again)->setProperty (p.name, p.value);
+                root = again;
+            }
+        }
+        forEachChannel (root, [] (juce::DynamicObject& c, int) { drop (c, "stepTicks"); });
     }
     for (const auto& s : steps)
     {

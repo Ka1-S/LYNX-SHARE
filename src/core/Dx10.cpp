@@ -690,6 +690,7 @@ public:
     std::atomic<bool> voiceProps { true }; // (ChannelDef::engineRev >= 5)
 
     bool idle() const noexcept override { return engine.count == 0; }
+    int voicesSounding() const noexcept override { return engine.count; } // (issue #496)
 
     // while the transport moves, FL's sequencer ticks fall on the song's PPQ grid
     void setSongPosition (double ticks) noexcept override

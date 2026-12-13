@@ -115,11 +115,22 @@ inline constexpr std::string_view onSince0135Hosting[] = { "plugins.crashProneSe
 // Round 190y1 (pro audit C34, the owner's decision): the Master's loudness panel in the Simple layout (visual only; Simple is
 // not FL, and the Pattern layout's own switch stays off)
 inline constexpr std::string_view onSince0135Simple[] = { "mixer.loudnessSimple" };
+// On by default since 0.1.35 (round 190xm): visual only, drawn only in the case they name (a channel at -inf dB, a solo the
+// Playlist doesn't show), the areas' tones; and the Simple layout's wheel scrolls a track a notch (issues #488 / #489; no
+// FL gesture: the Pattern layout keeps FL's wheel)
+inline constexpr std::string_view onSince0135[] = {
+    "playlist.channelVolumeCue", // issue #376
+    "playlist.insertSoloCue",    // issue #377
+    "appearance.areaTones",      // issue #422: the areas' own tones (Theme.h colour::areas)
+    "simple.wheelByTrack",       // issues #488 / #489
+    "playlist.shortToolSets",    // round 190xw (B8): the Simple / Clip-launch layouts only; every tool key works
+    "rack.stepLengths",          // issue #451 (round 190y6): a column and a menu; FL's 1/16 rows stay until one is changed
+    // round 190wm (issue #468, the owner's decision): the output guard mutes only a signal that blew up (NaN / inf, +60 dBFS,
+    // or over +24 dBFS for 0.3 s); a sane signal passes bit-exact. "FL-exact" turns it off
+    "audio.outputGuard",
+};
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
-// On by default since 0.1.35 (round 190wm, issue #468, the owner's decision): the output guard mutes only a signal that blew
-// up (NaN / inf, +60 dBFS, or over +24 dBFS for 0.3 s); a sane signal passes bit-exact. "FL-exact" turns it off
-inline constexpr std::string_view onSince0135[] = { "audio.outputGuard" };
 inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "general.startPage", "simple.loopDetect", "general.stretchedClipsLoop" };
 // What FL Studio does: on for the two that are FL's own; every other extra off
 inline constexpr std::string_view onInFlExact[] = { "general.escCloses", "general.startPage" };

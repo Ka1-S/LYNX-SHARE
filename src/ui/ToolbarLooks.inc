@@ -187,6 +187,7 @@ public:
             repaint (volumeText);
         };
         volume.onDragEnd = [this] { save(); };
+        ui::setOwnReadout (volume); // (issue #445: the dB on the right is its read-out; no bubble over the title)
         addAndMakeVisible (volume);
         const juce::String names[] { tr ("Off"), tr ("1 Bar"), tr ("2 Bars") };
         for (int i = 0; i < 3; ++i)
@@ -948,8 +949,7 @@ void MainComponent::paintLookToolbar (juce::Graphics& g)
     }
     else
     {
-        g.setColour (colour::bg3);
-        g.fillRect (bar);
+        colour::areas::fillToolbarBand (g, bar); // issue #422 (round 190xm): the top bar's baked-in band
         g.setColour (colour::border);
         g.fillRect (bar.withHeight (1).withY (bar.getBottom() - 1));
         // BandLab's capsules: bg4, fully round, 1 px darker lines between the segments (SG-1)
@@ -1052,7 +1052,10 @@ void MainComponent::refreshSaveStatus()
     if (saveStatusFrozen || toolbarLook != Look::simple)
         return;
     const auto backedUp = lastBackupProject == engine.getSong().projectId && lastBackupMs > 0;
-    const auto state = toolbarlayout::saveState (engine.isModified(), currentFile.existsAsFile(), backedUp);
+    auto state = toolbarlayout::saveState (engine.isModified(), currentFile.existsAsFile(), backedUp);
+    // round 190xw (B8): an imported song is not "fresh": it is not in a LYNX song file yet (the "not saved" look)
+    if (state == toolbarlayout::SaveState::fresh && importedFileName.isNotEmpty())
+        state = toolbarlayout::SaveState::unsaved;
     const auto text = state == toolbarlayout::SaveState::fresh ? tr ("Nothing to save yet") : simpleSaveStatus();
     saveStatus.set (state, text);
 }

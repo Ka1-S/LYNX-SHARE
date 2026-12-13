@@ -11,7 +11,7 @@
 // docs/analise/REA_rodada190ef.md):
 //   Ctrl+I        Insert Scene, with the clip grid focused                × record.waitForInput
 //   Ctrl+Shift+I  Capture and Insert Scene, with the clip grid focused    (free in the key map today)
-//   Ctrl+R        Rename the selected scene / track, clip grid focused    × file.export
+//   Ctrl+R        Rename the selected scene / track, clip grid focused    × file.exportWav (round 190xt; was file.export)
 //   B             Draw Mode on / off                                      × playlist.tool.brush, pianoRoll.tool.brush
 //   Ctrl+M        MIDI Map Mode on / off                                  × transport.metronome
 //   Ctrl+K        Key Map Mode on / off                                   × rack.graphEditor (Channel Rack focus)

@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/ModRing.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include "engine/SafeWrite.h" // (rollup 0.1.32 step 6: Gross Beat's .fnv save, ui/GrossBeatEditor.inc)
@@ -7476,7 +7477,7 @@ class NativeEffectWindow final : public juce::DocumentWindow
 {
 public:
     NativeEffectWindow (AudioEngine& engine, int track, int slot, const juce::String& title)
-        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, false),
+        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
           gone (engine, track, slot, [this] { closeButtonPressed(); })
     {
         // (round 190wv, W4 item 1: made off the desktop; dockOrKeepAbove docks it, or puts it on the desktop when it does
@@ -7496,7 +7497,7 @@ public:
             c->setMaximumSize (design.x * 3, design.y * 3 + 200);
         }
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         markLinkedWindow (*this, -1, track); // FL's Auto select linked modules (round 187a)
         dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
         skin::playOpenAnimation (*editor, editor->editorStyle()); // round 126: fade / scale in

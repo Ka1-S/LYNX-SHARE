@@ -160,7 +160,7 @@
             engine.setSong (song);
             juce::String preview, resolved;
             const auto when = juce::Time (2026, 10, 20, 17, 20, 0, 0, true); // (20 November 2026, the issue's comment)
-            auto panel = makeExportPanelWithName (engine, "LYNX SHARE", "/BOUNCE/$project_D$day-M$month-Y$year_$bpm-BPM_$samplerateHz-$bitdepth", when,
+            auto panel = makeExportPanelWithName (engine, "LYNX SHARE", "/BOUNCE/$project_D$day-M$month-Y$year_$bpm-BPM_$samplerateHz-$bitdepthunit", when, // (issue #483: the unit twin)
                                                   preview, resolved);
             report.add ("preview: " + preview);
             check ("215_folder_in_the_name", resolved.startsWith ("BOUNCE/LYNX SHARE_D20-M11-Y2026_130-BPM_") && resolved.endsWith ("Hz-24bit"), resolved);

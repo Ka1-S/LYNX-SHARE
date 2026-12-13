@@ -291,6 +291,12 @@ public:
         list.setWantsKeyboardFocus (false);
         addAndMakeVisible (list);
         addAndMakeVisible (note);
+        // round 190xt (audit UX-palette-D01): no match says so and what to try, not only "0 items"
+        nothingLine.setJustificationType (juce::Justification::centredTop);
+        nothingLine.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+        nothingLine.setFont (theme::font (theme::type::small));
+        nothingLine.setInterceptsMouseClicks (false, false);
+        addChildComponent (nothingLine);
         refilter();
     }
 
@@ -301,6 +307,9 @@ public:
         list.selectRow (0);
         list.repaint();
         note.setCount ((int) shown.size()); // (issue #395: "Pick: [↑ / ↓]  Run: [↩]  Close: [⎋]", the count on the right)
+        const auto typed = field.getText().trim();
+        nothingLine.setText (tr ("Nothing matches \"{0}\". Try fewer letters or another word.", { typed }), juce::dontSendNotification);
+        nothingLine.setVisible (shown.empty() && typed.isNotEmpty());
     }
 
     void step (int delta)
@@ -346,6 +355,7 @@ public:
         note.setBounds (r.removeFromBottom (20));
         r.removeFromBottom (4);
         list.setBounds (r);
+        nothingLine.setBounds (r.reduced (8, 12));
     }
 
     void grabField() { field.grabKeyboardFocus(); }
@@ -477,6 +487,7 @@ private:
     Field field;
     juce::ListBox list;
     PaletteFooter note;
+    juce::Label nothingLine; // (round 190xt)
 
     friend class ActionSearchOverlay;
 };

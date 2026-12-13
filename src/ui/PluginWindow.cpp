@@ -10,6 +10,7 @@
 #include <map>
 
 #if JUCE_WINDOWS
+ #include <cwchar>
  #include <windows.h>
 #endif
 
@@ -28,15 +29,18 @@
 #include "engine/PluginSandbox.h"
 #include "engine/Text.h"
 #include "platform/CrashGuard.h"
+#include "platform/EditorClose.h"
 #include "ui/I18n.h"
 #include "ui/Icons.h"
 #include "ui/NativeChild.h"
+#include "ui/Notices.h"
 #include "ui/LiveRemoteUi.h"
 #include "ui/PluginHeader.h"
 #include "ui/RemoteControl.h"
 #include "ui/Workspace.h"
 #include "ui/WrapperMenu.h"
 #include "ui/WindowPlaces.h"
+#include "ui/WindowHints.h"
 #include "ui/ChannelSettings.h"
 #include "platform/Paths.h"
 #include "platform/NativeEmbed.h"
@@ -58,6 +62,41 @@ namespace lynx
 {
 namespace
 {
+// Round 190xt (190xk finding): the keyboard focus to the plugin's own view inside `window` (Windows: the first child
+// window of the editor that is not one of JUCE's; elsewhere the plugin's view takes it on its own click). True: given.
+bool focusPluginViewIn (juce::Component& window)
+{
+   #if JUCE_WINDOWS
+    auto* own = static_cast<HWND> (window.getWindowHandle());
+    if (own == nullptr)
+        return false;
+    struct Find
+    {
+        HWND found = nullptr;
+        static BOOL CALLBACK each (HWND h, LPARAM data)
+        {
+            auto& f = *reinterpret_cast<Find*> (data);
+            wchar_t cls[64] = {};
+            GetClassNameW (h, cls, 63);
+            if (IsWindowVisible (h) && std::wcsncmp (cls, L"JUCE_", 5) != 0)
+            {
+                f.found = h;
+                return FALSE;
+            }
+            return TRUE;
+        }
+    } find;
+    EnumChildWindows (own, &Find::each, reinterpret_cast<LPARAM> (&find));
+    if (find.found == nullptr)
+        return false;
+    SetFocus (find.found);
+    return true;
+   #else
+    juce::ignoreUnused (window);
+    return false;
+   #endif
+}
+
 // FL's "Spare state" of a hosted plugin [PluginMenu Sparestate1] (the wrapper ▸ menu and the preset menu, round
 // 190in): the kept state belongs to this plugin instance and is only flipped into the same plugin
 std::map<const void*, juce::String>& spareKeptFor()
@@ -1685,6 +1724,24 @@ public:
     void pollNow() { timerCallback(); }
     juce::Component* contentForShot() const noexcept { return shownContent; }
 
+    // Issue #495 (round 190xm): the first half of closing (destroyHost): the host leaves the screen and the editor is
+    // deleted while the window and the plugin are still alive. On macOS the plugin's view first gives the window's first
+    // responder back to the window's own view (platform/EditorClose.h: AppKit keeps it unretained, and the window's
+    // teardown touched the freed view). Idempotent; the host's destructor does it when nobody did before.
+    void closeEditor()
+    {
+        if (editorClosed)
+            return;
+        editorClosed = true;
+        stopHost();
+        if (auto* peer = hostComponent().getPeer())
+            platform::releasePluginViewFocus (peer->getNativeHandle());
+        shownEditor = nullptr;
+        hideHost();
+        removeEditor();
+        shownContent = nullptr;
+    }
+
     void addDetachedItem (juce::PopupMenu& menu)
     {
         auto* p = &plugin;
@@ -1814,6 +1871,9 @@ protected:
 
     void stopHost()
     {
+        if (hostStopped) // (round 190xm: once; the step was noted twice, by the window and by the host)
+            return;
+        hostStopped = true;
         if (context.engine != nullptr)
             context.engine->setEditorOpen (this, {}, -1, false);
         editorlimit::forget (&plugin);
@@ -1836,8 +1896,12 @@ protected:
             linkedWindowFocused (hostComponent());
         }
     }
+    // closeEditor's two steps (issue #495): the host off the screen, then the editor (the content) deleted
+    virtual void hideHost() = 0;
+    virtual void removeEditor() = 0;
     bool editorResizable = false;
     bool keysFromPluginView = false; // issue #96: the editor's unused keys come back (listenForKeysPluginLeaves)
+    bool editorClosed = false, hostStopped = false;
 
 private:
     // round 162d (issue #8): many plugins move their parameters without begin/end gestures, so their knobs never
@@ -1908,12 +1972,29 @@ private:
 void closeHostOf (const juce::AudioPluginInstance* plugin);
 void pinnedWindowsChanged();
 
+// round 190oa (DF-130): the key a plugin's window keeps its place under (ui/WindowPlaces.h): a mixer slot's by its place,
+// a channel's by the channel; empty: none
+juce::String placeKeyFor (const PluginWindows::WrapperContext& context)
+{
+    if (context.track >= 0 && context.slot >= 0)
+        return windowplaces::slotKey (context.track, context.slot);
+    if (context.channel && context.engine != nullptr && context.find)
+    {
+        auto& song = const_cast<Song&> (context.engine->getSong());
+        if (const auto* channelRef = context.find (song))
+            for (int c = 0; c < (int) song.channels.size(); ++c)
+                if (&song.channels[(std::size_t) c].plugin == channelRef)
+                    return windowplaces::channelKey (song.channels[(std::size_t) c].uid, c);
+    }
+    return {};
+}
+
 // FL's "Detached": the editor in a top-level window of its own, kept above the main window (LYNX's only kind so far).
 class PluginWindow final : public juce::DocumentWindow, public EditorHost
 {
 public:
     PluginWindow (std::shared_ptr<void> keepAlive, juce::AudioPluginInstance& p, const juce::String& title, PluginWindows::WrapperContext context)
-        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton),
+        : DocumentWindow (title, theme::colour::bg1, DocumentWindow::closeButton | DocumentWindow::minimiseButton, windowhints::addToDesktopNow),
           EditorHost (std::move (keepAlive), p, title, std::move (context))
     {
         setUsingNativeTitleBar (true);
@@ -1925,7 +2006,7 @@ public:
         keepViewWaiting(); // (round 190xd)
         setResizable (editorResizable, false);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this, placeKeyFor (getContext())); // (round 190xm, issue #487: placed and sized before it is shown)
         revealEditorWhenReady (*this); // (round 190xd: the VST3 view attaches once this window is on the screen)
         keepAboveMainWindow (*this);
         startHost();
@@ -2004,15 +2085,21 @@ public:
 
     ~PluginWindow() override
     {
+        closeEditor(); // (done before by destroyHost: issue #495)
+    }
+
+    void hideHost() override
+    {
         // round 165q: closing the active plugin window (its X, F12, Alt+F12, removing the plugin) let Windows hand the
         // activation to another program (seen: a terminal on the second screen) instead of LYNX, so Space and the
         // shortcuts went there. The main window takes it first, while LYNX is still the foreground program.
         if (isActiveWindow())
             activateMainWindow();
-        stopHost();
-        // the UI must be destroyed before the plugin (which may die together with the host's keep-alive)
-        clearContentComponent();
+        setVisible (false);
     }
+
+    // the UI must be destroyed before the plugin (which may die together with the host's keep-alive)
+    void removeEditor() override { clearContentComponent(); }
 
     void closeButtonPressed() override { closeHostOf (key()); }
 
@@ -2235,15 +2322,10 @@ public:
 
     ~DockedPluginFrame() override
     {
-        stopHost();
+        closeEditor(); // (done before by destroyHost: issue #495)
         workspace.removeDockedFrame (*this);
-        if (content != nullptr)
-            content->removeMouseListener (this);
         corner = nullptr;
-        // the UI goes before the plugin (which may die together with the host's keep-alive), and the native window
-        // before the frame
-        removeChildComponent (content.get());
-        content = nullptr;
+        // the native window before the frame
         nativechild::detach (*this);
         if (auto* parent = getParentComponent())
             parent->removeChildComponent (this);
@@ -2251,6 +2333,18 @@ public:
 
     juce::Component& hostComponent() override { return *this; }
     bool hostMinimised() override { return minimised; }
+
+    void hideHost() override { setVisible (false); }
+
+    // the UI goes before the plugin (which may die together with the host's keep-alive)
+    void removeEditor() override
+    {
+        if (content != nullptr)
+            content->removeMouseListener (this);
+        titlePresets = nullptr; // (the wrapper's)
+        removeChildComponent (content.get());
+        content = nullptr;
+    }
 
     bool hostActive() override
     {
@@ -2268,7 +2362,13 @@ public:
     {
         if (minimised)
             setMinimisedFrame (false);
+        // round 190xt (190xk finding: "Open Melodyne editor" on an open editor did not bring it back): a hidden frame shows
+        // again, and it comes in front of the panels the way a click on it does (a native child: toFront asks the system)
+        if (! isVisible())
+            setVisible (true);
         toFront (true);
+        if (nativechild::isAttached (*this))
+            toFront (false);
         noteEditorRaised (*this); // (issue #191)
         nativechild::raiseOverlays();
         lastUsed() = key();
@@ -2278,7 +2378,12 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        toFront (false);
+        // round 190xt (190xk finding: Ctrl+Z did not reach the docked Melodyne view after a click on the header): a press on
+        // the frame itself (its title strip) gives it the keyboard focus, as FL's plugin windows take it when activated;
+        // presses inside the editor keep the editor's own focus handling
+        toFront (e.eventComponent == this);
+        if (e.eventComponent == this && e.y < titleHeight && ! e.mods.isPopupMenu() && nativechild::isAttached (*this))
+            focusPluginViewIn (*this); // (its own native window: only its own plugin's views are inside)
         nativechild::raiseOverlays();
         lastUsed() = key();
         editorlimit::touch (key()); // (round 189o: the limit closes the least recently used editors)
@@ -2476,7 +2581,67 @@ std::map<juce::AudioPluginInstance*, std::unique_ptr<EditorHost>>& windows()
 // guard (as onEditorFault's does). When the plugin faults there, the window object is left behind and LYNX goes on;
 // the session notes it as an editor crash (so a later unclean end offers the plugin a separate process) and
 // plugin-crashes.log lists it. The EditorHost keeps the plugin alive, so its name is read before.
-void destroyHost (const juce::AudioPluginInstance* key)
+void noteEditorCloseFault (const juce::String& name, int code)
+{
+    crashguard::note ((juce::String (crashreport::editorCrashStepPrefix) + name + " (" + crashguard::describe (code) + " while its window closed): left behind")
+                          .toStdString());
+    PluginHost::settingsFolder().getChildFile ("plugin-crashes.log")
+        .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + name + "  editor close: " + crashguard::describe (code) + " 0x"
+                     + juce::String::toHexString ((juce::int64) code) + "\n");
+}
+
+// Issue #495 (round 190xm, macOS: SynthMaster 2 FX / Synplant AU, Pro-Q 4 and Plastic Funeral CLAP): one `delete` freed
+// the editor's view, destroyed the window and could release the plugin, all in one message callback; AppKit then
+// touched the freed view (the window's first responder / focus ring) when the window's view left it and when the
+// message's autorelease pool drained, outside the guard. Closing is two steps now, each in its own autorelease pool and
+// inside the guard: the editor first (EditorHost::closeEditor, the window hidden and still alive), then the empty
+// window, then the plugin's keep-alive (the plugin outlives its editor and its window). The second step runs on a later
+// turn of the message loop for a close the user or the editor limit asked for and for orphans; at once when the
+// project closes and when the editor opens again elsewhere (Detached, the wrapper's options).
+struct ClosingHost
+{
+    EditorHost* host = nullptr;
+    std::shared_ptr<void> keep; // (the plugin, until its window is gone)
+    juce::String name;
+};
+
+std::vector<ClosingHost>& closingHosts()
+{
+    static std::vector<ClosingHost> list;
+    return list;
+}
+
+void finishClosing (EditorHost* host)
+{
+    auto& list = closingHosts();
+    const auto it = std::find_if (list.begin(), list.end(), [host] (const ClosingHost& c) { return c.host == host; });
+    if (it == list.end())
+        return;
+    auto closing = std::move (*it);
+    list.erase (it);
+    if (const auto code = crashguard::run ([raw = closing.host] {
+            JUCE_AUTORELEASEPOOL
+            {
+                delete raw;
+            }
+        });
+        code != 0)
+    {
+        noteEditorCloseFault (closing.name, code);
+        (void) new std::shared_ptr<void> (std::move (closing.keep)); // (left behind with its window, as before)
+        return;
+    }
+    if (const auto code = crashguard::run ([&closing] {
+            JUCE_AUTORELEASEPOOL
+            {
+                closing.keep = nullptr;
+            }
+        });
+        code != 0)
+        noteEditorCloseFault (closing.name, code);
+}
+
+void destroyHost (const juce::AudioPluginInstance* key, bool windowLater = false)
 {
     auto& open = windows();
     const auto it = open.find (const_cast<juce::AudioPluginInstance*> (key));
@@ -2485,21 +2650,42 @@ void destroyHost (const juce::AudioPluginInstance* key)
     const auto name = it->first->getPluginDescription().name;
     auto* raw = it->second.release();
     open.erase (it);
-    if (const auto code = crashguard::run ([raw] { delete raw; }); code != 0)
+    closingHosts().push_back ({ raw, raw->keepAlive(), name });
+    if (const auto code = crashguard::run ([raw] {
+            JUCE_AUTORELEASEPOOL
+            {
+                raw->closeEditor();
+            }
+        });
+        code != 0)
     {
-        crashguard::note ((juce::String (crashreport::editorCrashStepPrefix) + name + " (" + crashguard::describe (code)
-                           + " while its window closed): left behind")
-                              .toStdString());
-        PluginHost::settingsFolder().getChildFile ("plugin-crashes.log")
-            .appendText (juce::Time::getCurrentTime().toISO8601 (true) + "  " + name + "  editor close: " + crashguard::describe (code) + " 0x"
-                         + juce::String::toHexString ((juce::int64) code) + "\n");
+        // the editor faulted while it closed: its host is left behind with the plugin's keep-alive
+        auto& list = closingHosts();
+        if (const auto c = std::find_if (list.begin(), list.end(), [raw] (const ClosingHost& h) { return h.host == raw; }); c != list.end())
+        {
+            (void) new std::shared_ptr<void> (std::move (c->keep));
+            list.erase (c);
+        }
+        noteEditorCloseFault (name, code);
+        return;
     }
+    if (windowLater)
+        juce::MessageManager::callAsync ([raw] { finishClosing (raw); });
+    else
+        finishClosing (raw);
+}
+
+// every window whose second closing step is still to come (the project closes)
+void finishAllClosing()
+{
+    while (! closingHosts().empty())
+        finishClosing (closingHosts().front().host);
 }
 
 void closeHostOf (const juce::AudioPluginInstance* plugin)
 {
-    // close after leaving this callback (the window deletes itself)
-    juce::MessageManager::callAsync ([plugin] { destroyHost (plugin); });
+    // close after leaving this callback (the window deletes itself); the empty window goes on a later turn (#495)
+    juce::MessageManager::callAsync ([plugin] { destroyHost (plugin, true); });
 }
 
 // Round 190ao, "Pin on top": pinned plugin windows stay above LYNX's other secondary windows. Like them they are owned by
@@ -2610,7 +2796,7 @@ public:
                     if (window->orphaned())
                         gone.push_back (key);
                 for (auto* key : gone)
-                    destroyHost (key);
+                    destroyHost (key, true); // (round 190xm: the empty window on a later turn, issue #495)
                 if (all.empty())
                     stopTimer();
             });
@@ -2869,19 +3055,8 @@ void open (std::shared_ptr<void> owner, juce::AudioPluginInstance& plugin, const
     if (unaware || scaleDims)
         if (auto* editor = plugin.getActiveEditor())
             platform::setEditorScaling (*editor, unaware, scaleDims);
-    // round 190oa (DF-130): the window keeps its place with the project (FL's wrapper record): a mixer slot's by its
-    // place, a channel's by the channel
-    juce::String placeKey;
-    if (context.track >= 0 && context.slot >= 0)
-        placeKey = windowplaces::slotKey (context.track, context.slot);
-    else if (context.channel && context.engine != nullptr && context.find)
-    {
-        auto& song = const_cast<Song&> (context.engine->getSong());
-        if (const auto* channelRef = context.find (song))
-            for (int c = 0; c < (int) song.channels.size(); ++c)
-                if (&song.channels[(std::size_t) c].plugin == channelRef)
-                    placeKey = windowplaces::channelKey (song.channels[(std::size_t) c].uid, c);
-    }
+    // round 190oa (DF-130): the window keeps its place with the project (FL's wrapper record)
+    const auto placeKey = placeKeyFor (context);
     open[&plugin] = makeHost (std::move (owner), plugin, title, std::move (context));
     dpi.reset();
     if (auto* window = dynamic_cast<juce::Component*> (open[&plugin].get()); window != nullptr && placeKey.isNotEmpty())
@@ -2964,6 +3139,7 @@ void closeAll()
         keys.push_back (key);
     for (auto* key : keys)
         destroyHost (key);
+    finishAllClosing(); // (round 190xm: the windows still closing, with their plugins' keep-alive)
     reaper().stopTimer();
 }
 
@@ -3034,8 +3210,22 @@ int reload (AudioEngine& engine, const std::vector<AudioEngine::HostedSlot>& whi
         for (std::size_t i = 0; i < which.size(); ++i)
             if (instanceAt (engine, which[i]) == nullptr || engine.hostedPluginDown (which[i]))
                 failed.addIfNotAlreadyThere (names[(int) i]);
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Plugin"),
-                                                tr ("{0} could not be started again.", { failed.joinIntoString (", ") }));
+        // round 190xt (audit C-pluginWrapper B02, "a dead end"): a notice that says what to do next, with the Plugin
+        // manager one click away (as the "Couldn't open" notice), not a box with only OK
+        ui::Notice n;
+        n.kind = ui::Notice::Kind::problem;
+        n.id = "plugin.notRestarted";
+        n.text = tr ("{0} could not be started again.", { failed.joinIntoString (", ") });
+        n.detail = tr ("Its slot keeps its settings. Check it in the Plugin manager, or save and open the project again.");
+        if (ui::openPluginManager)
+        {
+            n.actionText = tr ("Plugin manager...");
+            n.action = [] {
+                if (ui::openPluginManager)
+                    ui::openPluginManager();
+            };
+        }
+        ui::notify (std::move (n));
     }
     return running;
 }

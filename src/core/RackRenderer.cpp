@@ -1,5 +1,6 @@
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
+#include "core/ClipFollow.h"
 #include "core/FlCurve.h" // (round 190tk: flat automation segments)
 #include "core/SongWrap.h" // (round 190us: the plugins' transport in an empty song)
 #include "core/NativeData.h"
@@ -1037,6 +1038,21 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         for (std::size_t c = 0; c < channelOrigin.size(); ++c)
             state->channelsMoved = state->channelsMoved || channelOrigin[c] != (long) c;
         state->channelsMoved = state->channelsMoved || (previous != nullptr && previous->song.channels.size() != channelOrigin.size());
+    }
+    // issue #493 (round 190xm): which of the previous snapshot's audio clips each one is (core/ClipFollow.h)
+    if (previous != nullptr)
+    {
+        auto step = std::make_shared<clipfollow::Step>();
+        step->from = previous->serial;
+        if (! song.playlist.sharesWith (previous->song.playlist))
+            if (auto m = clipfollow::match (previous->song.playlist.vec(), song.playlist.vec()); m.moved)
+                step->match = std::move (m);
+        if (previous->clipStep != nullptr && previous->clipStep->depth < clipfollow::Step::maxDepth)
+        {
+            step->before = previous->clipStep;
+            step->depth = previous->clipStep->depth + 1;
+        }
+        state->clipStep = std::move (step);
     }
 
     for (std::size_t i = 0; i < song.channels.size(); ++i)
@@ -4677,7 +4693,8 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 {
     if (foreignChannel (i)) // (render-ahead: the other renderer renders it; the boundary brings it here)
     {
-        releasingVoices[(std::size_t) i] = 0; // (round 190oa: its tail isn't heard here)
+        releasingKeys[(std::size_t) i] = {}; // (round 190oa: its tail isn't heard here)
+        instrumentVoices[(std::size_t) i] = 1; // (issue #496: the other renderer counts its voices)
         importChannel (i, n);
         return;
     }
@@ -4749,7 +4766,8 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
         && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); }))
     {
         channelSilent[(std::size_t) i] = 1;
-        releasingVoices[(std::size_t) i] = 0; // (round 190oa: no tail left)
+        releasingKeys[(std::size_t) i] = {}; // (round 190oa: no tail left)
+        instrumentVoices[(std::size_t) i] = 1;  // (issue #496: none)
         return;
     }
     channelSilent[(std::size_t) i] = 0;
@@ -5108,7 +5126,13 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 
     // round 190oa (DF-29): released voices count until the channel's tail has died away (−100 dB); looked at only
     // while there are some
-    if (auto& releasing = releasingVoices[(std::size_t) i]; releasing != 0)
+    // issue #496 (round 190xm): an instrument that counts its own voices says how many it mixes (FL's POLY counts its
+    // voice pool: a voice from its note on until its release has ended)
+    const auto own = instrument.voicesSounding();
+    instrumentVoices[(std::size_t) i] = (std::int16_t) (own >= 0 ? std::min (own, 30000) + 1 : 0);
+    if (auto& releasing = releasingKeys[(std::size_t) i]; own >= 0)
+        releasing = {};
+    else if ((releasing[0] | releasing[1]) != 0)
     {
         const auto quiet = [n] (const float* x) {
             float peak = 0.0f;
@@ -5117,7 +5141,7 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
             return peak < 1.0e-5f;
         };
         if (instrument.idle() || (quiet (l) && quiet (r)))
-            releasing = 0;
+            releasing = {};
     }
 
     // PDC: this channel arrives before the track's others; delay until aligned
@@ -6047,6 +6071,32 @@ void RackRenderer::process (const RackState* state,
             if (auto* block = propsOf ((std::size_t) ch))
                 block->slide.count = 0;
     }
+    // issue #493 (round 190xm, core/ClipFollow.h): the Playlist's audio clips were cut, trimmed, deleted or moved in the
+    // list: the voices of this renderer's channels take their clips' keys now (a gone clip's voice ends here)
+    if (state != lastState && lastState != nullptr && state->clipStep != nullptr && clipfollow::enabled().load (std::memory_order_relaxed))
+    {
+        // (the steps since the snapshot this renderer played last, oldest first; none when it is not among them)
+        std::array<const clipfollow::Step*, clipfollow::Step::maxDepth> path {};
+        int steps = 0;
+        for (const auto* s = state->clipStep.get(); s != nullptr && steps < (int) path.size(); s = s->before.get())
+        {
+            path[(std::size_t) steps++] = s;
+            if (s->from == lastSerial)
+                break;
+        }
+        auto moved = false;
+        if (steps > 0 && path[(std::size_t) steps - 1]->from == lastSerial)
+            for (int k = steps - 1; k >= 0; --k)
+                if (const auto& m = path[(std::size_t) k]->match; m.moved)
+                {
+                    const auto clips = (int) m.to.size();
+                    for (std::size_t c = 0; c < state->instruments.size(); ++c)
+                        if (! foreignChannel ((int) c) && state->instruments[c] != nullptr)
+                            state->instruments[c]->moveClipKeys (m.to.data(), clips);
+                    moved = true;
+                }
+        followClips = moved && playing && wasPlaying;
+    }
     const auto newSnapshot = state != lastState; // (round 190un)
     lastState = state; // so prepare() knows which instruments to reconfigure
     lastSerial = state->serial;
@@ -6741,14 +6791,18 @@ void RackRenderer::publishSoundingKeys (int channels) noexcept
                 strikes[(std::size_t) i].store (strikes[(std::size_t) i].load (std::memory_order_relaxed) + 1u, std::memory_order_relaxed);
             struck = {};
         }
-        auto& releasing = releasingVoices[(std::size_t) i];
-        if (now != was) // the keys let go of this block start releasing
-            releasing = (std::uint16_t) std::min (999, (int) releasing + bits ({ was[0] & ~now[0], was[1] & ~now[1] }));
+        auto& releasing = releasingKeys[(std::size_t) i];
+        if (now != was) // the keys let go of this block start releasing (issue #496: a key struck again is held, not both)
+            releasing = { (releasing[0] | (was[0] & ~now[0])) & ~now[0], (releasing[1] | (was[1] & ~now[1])) & ~now[1] };
+        auto& own = instrumentVoices[(std::size_t) i];
         if (i >= channels)
-            releasing = 0;
-        voices += bits (now) + releasing;
-        if (now[0] != 0 || now[1] != 0 || releasing != 0)
+            releasing = {}, own = 0;
+        // issue #496: the instrument's own count when it keeps one (its voices, released ones until their end), else
+        // the keys held and the keys still releasing
+        voices += own > 0 ? own - 1 : bits (now) + bits (releasing);
+        if (now[0] != 0 || now[1] != 0 || releasing[0] != 0 || releasing[1] != 0 || own > 1)
             publishedTop = i + 1;
+        own = 0; // (read once: a channel not rendered in the next block counts its keys)
         if (now == was)
             continue;
         was = now;
@@ -6756,6 +6810,28 @@ void RackRenderer::publishSoundingKeys (int channels) noexcept
         sounding[(std::size_t) i][1].store (now[1], std::memory_order_relaxed);
     }
     voicesNow.store (voices, std::memory_order_relaxed);
+}
+
+void RackRenderer::followClipsNow (const RackState& state, double startTick, double tps) noexcept
+{
+    struct Context
+    {
+        const RackRenderer* self;
+        const RackState* state;
+    } context { this, &state };
+    const auto sounding = [] (void* c, int channel, int key) -> int {
+        const auto& x = *static_cast<const Context*> (c);
+        if (channel < 0 || (std::size_t) channel >= x.state->instruments.size() || x.state->instruments[(std::size_t) channel] == nullptr
+            || x.self->foreignChannel (channel))
+            return -1; // (render-ahead: the other renderer's channel follows there)
+        for (const auto& e : x.self->events) // (started or ended in this block already by the song's scheduler)
+            if (e.channel == channel && e.key == key)
+                return -1;
+        return x.state->instruments[(std::size_t) channel]->clipKeySounding (key);
+    };
+    const auto wrap = liveInput == nullptr || ! liveInput->linearSong.load (std::memory_order_relaxed);
+    if (followClipsAt (state.song, startTick, tps, events, state.schedule.songLength, wrap, sounding, &context) > 0)
+        events.sortByOffset();
 }
 
 double RackRenderer::ticksToNextEvent (const RackState& state, double tick) noexcept
@@ -7260,6 +7336,15 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         schedulePatternLoop (pattern, pattern.effectiveLength (song.meter()), startTick, numSamples,
                              ticksPerSample (bpm, sampleRate), events, song.swing, &song.channels.vec(), chaseNotes,
                              liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0, song.chanceSeed, fill);
+    }
+
+    // issue #493 (round 190xm): after an edit of the Playlist's audio clips, the clips in progress no voice plays go on
+    // and the voices of clips cut short behind the play head end
+    if (followClips)
+    {
+        followClips = false;
+        if (songPlaying && ! resumeAudio && ! state.launchers && ! launchersRunning)
+            followClipsNow (state, startTick, ticksPerSample (bpm, sampleRate));
     }
 
     // each started note ends where it was going to, whatever was edited meanwhile (FL, round 169d)
@@ -9653,6 +9738,10 @@ void RackRenderer::silenceChannels (const RackState& state, const char* channels
         if (c < state.echoes.size() && state.echoes[c] != nullptr)
             state.echoes[c]->reset();
     }
+    // issue #493 (round 190xm): the transport goes on (render-ahead dropped its blocks: a drop the window did not foresee,
+    // no jump): the audio clips in progress on these channels start again where it is, as after an edit of the clips
+    // (before, they stayed silent until the next Stop / Play or jump)
+    followClips = true;
 }
 
 // --- round 190un (issue #381): the live engine's deferred stretch renders (core/StretchDefer.h) ------------------------------

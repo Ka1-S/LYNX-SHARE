@@ -358,7 +358,8 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     };
     addAndMakeVisible (tools);
 
-    channelBox.setTooltip (tr ("Channel being edited (marked: has notes in this pattern); \"All\" at the top edits every channel's notes at once. Wheel: channels with notes; Ctrl+wheel: all"));
+    channelBox.setTooltip (tr ("Channel being edited (marked: has notes in this pattern); \"All\" at the top edits every channel's notes at once. Wheel: channels with notes; Ctrl+wheel: all; right-click: open the channel's instrument"));
+    channelBox.onRightClick = [this] { openTargetChannelInstrument(); }; // (issue #481)
     channelBox.setWantsKeyboardFocus (false);
     channelBox.setMouseClickGrabsKeyboardFocus (false);
     channelBox.onChange = [this] {
@@ -1314,6 +1315,10 @@ void PianoRollComponent::scrollToNotes (bool fitPattern)
     }
     const auto centreKey = high >= 0 ? (low + high) / 2 : 66;
     scrollY = rowFor (centreKey) * rowHeight - gridArea().getHeight() / 2;
+    // round 190xt (audit C-pianoRoll A02 / C04: the first view hid the top note under the ruler): the highest note keeps
+    // one free row above it, as FL's first view; a range taller than the view shows from its top down
+    if (high >= 0)
+        scrollY = juce::jmin (scrollY, (rowFor (high) - 1) * rowHeight);
     scrollTicks = 0.0;
 
     // FL opens the Piano Roll with the whole pattern across the view (at least one bar)
@@ -6671,6 +6676,15 @@ PianoRollComponent::NoteOnScreen PianoRollComponent::firstVisibleNoteForSnapshot
         }
     }
     return best;
+}
+
+// Issue #481 (round 190xm): FL's Target channel, right-click: the channel's instrument window (its plugin, or its channel
+// settings for FL's own generators), the channel being edited ("All": the selected channel)
+void PianoRollComponent::openTargetChannelInstrument()
+{
+    const auto channel = engine.getSelectedChannel();
+    if (onOpenChannelInstrument && channel >= 0 && channel < (int) engine.getSong().channels.size())
+        onOpenChannelInstrument (channel);
 }
 
 void PianoRollComponent::showToolModeMenu()

@@ -61,6 +61,11 @@ public:
     // FL's rack option "Show complete piano roll preview" (feedback 190bm): a row's miniature shows the whole pattern
     // in the visible width when the pattern is longer than the rack shows; off: step-aligned, it scrolls with the steps
     static inline std::atomic<bool> completePreview { true };
+    // round 190y6 (--selftest round190y6): a step of a row on its own grid, the rate box, the side columns' width
+    juce::Rectangle<int> rowStepBoundsForTests (int row, int step) const { return rowStepBounds (row, step); }
+    juce::Rectangle<int> rateBoxBoundsForTests (int row) const { return rateBoxBounds (row); }
+    bool rateColumnShownForTests() const { return rateColumnShown(); }
+    juce::PopupMenu rateMenuForTests (int row) { return rateMenu (row); }
     explicit ChannelRackComponent (AudioEngine& engine);
     ~ChannelRackComponent() override;
     void visibilityChanged() override;
@@ -271,7 +276,7 @@ private:
     // automation's index (Song::automations), never a channel
     // round 190ow (DE-123): its mute light, MIN / MAX knobs, selector and steps
     enum class Area { none, mute, pan, volume, route, name, select, grid, addRow, laneLevels, lane, loop, zipped, autoName, autoRow,
-                      autoMute, autoMin, autoMax, autoSelect, autoStep };
+                      autoMute, autoMin, autoMax, autoSelect, autoStep, rate };
     static bool isAutomationArea (Area a) noexcept
     {
         return a == Area::autoName || a == Area::autoRow || a == Area::autoMute || a == Area::autoMin || a == Area::autoMax
@@ -304,6 +309,27 @@ private:
     void setLoopPoint (int row, int setting);
     int loopDragRow = -1, loopDragStart = 0;
     float loopDragY = 0.0f;
+    // Issue #451 (round 190y6, core/RowGrid.h): a row's own step length. Its steps are cells at their real duration
+    // (stepWidth per 1/16), its loop point counts them. rowUnit = its length in ticks (FL's 240 for every other row).
+    int rowUnit (int row) const;
+    bool ownRateRow (int row) const { return rowUnit (row) != ticksPerStep; }
+    int rowStepAt (int row, int x) const;              // the row's step under x (its own grid; FL's step otherwise)
+    int gridStepAt (int row, int x) const;             // the same, a loop repeat mapped to the step it repeats
+    int rowPatternSteps (int row) const;               // the row's steps in the pattern (numSteps() for FL's step)
+    int rowShownSteps (int row) const;                 // ... and in the ghost steps after it (shownSteps())
+    juce::Rectangle<int> rowStepBounds (int row, int step) const;
+    void paintRateRow (juce::Graphics& g, int row, const Pattern& pattern, bool selected, juce::Colour stepOn, juce::Rectangle<int> clip);
+    // the step-length column (LYNX extra): left of the loop column, shown with it or while a row has a length of its own
+    bool rateColumnShown() const;
+    static constexpr int rateColumnWidth = 58;
+    int sideColumnsWidth() const;                      // the loop + step-length columns at the right edge (0: none)
+    juce::Rectangle<int> rateBoxBounds (int row) const;
+    void paintRateColumn (juce::Graphics& g);
+    juce::PopupMenu rateMenu (int row);
+    void showRateMenu (int row);
+    void setRowRate (int row, int ticks);
+    double playheadTicks = -1.0;                       // the playing position in the pattern (ticks; −1 stopped)
+    std::uint64_t rateCellsKey = 0;                    // the playing cells of the rows with their own length
     void parentSizeChanged() override { updateSize(); repaint(); } // (the fitted miniatures follow the visible width)
     int nameLeft() const noexcept { return muteWidth + 2 * knobWidth + (showMixerSelectors ? routeWidth : 0) + 2; }
     int selectLeft() const noexcept { return nameLeft() + nameWidth + 4; }

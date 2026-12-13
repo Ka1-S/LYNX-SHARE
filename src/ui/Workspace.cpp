@@ -915,6 +915,11 @@ void Workspace::setTitle (Panel panel, const juce::String& title)
         w->setName ("LYNX SHARE - " + title);
 }
 
+juce::String Workspace::getTitle (Panel panel) const
+{
+    return frames[(std::size_t) panel]->getTitle();
+}
+
 void Workspace::setTitleTooltip (Panel panel, const juce::String& tooltip)
 {
     frames[(std::size_t) panel]->setTitleTooltip (tooltip);

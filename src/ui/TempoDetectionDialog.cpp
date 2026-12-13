@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/TempoDetectionDialog.h"
 
 #include "core/TempoDetect.h"
@@ -238,7 +239,7 @@ void showTempoDetectionDialog (TempoDetectionRequest request)
     o.escapeKeyTriggersCloseButton = true;
     o.useNativeTitleBar = true;
     o.resizable = false;
-    if (auto* w = o.launchAsync())
+    if (auto* w = windowhints::launchAsync (o))
         keepAboveMainWindow (*w);
 }
 } // namespace lynx::ui

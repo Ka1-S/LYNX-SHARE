@@ -107,7 +107,7 @@ inline const std::vector<Item>& items()
         { "win.mixer", G::windows, TR_NOOP ("Mixer"), TR_NOOP ("Inserts with effect slots and faders; every sound ends in the Master."),
           TR_NOOP ("To balance levels, add effects and send sounds to each other."), "panel.mixer", "panel:mixer", "panel:mixer", every, howtowin::mixer },
         { "win.clipGrid", G::windows, TR_NOOP ("Clip grid"), TR_NOOP ("Tracks as columns and scenes as rows: clips and scenes start in time with the song."),
-          TR_NOOP ("To jam, try ideas side by side and play live."), "", "", "panel:clipGrid", clipLaunch, howtowin::clipGrid },
+          TR_NOOP ("To jam, try ideas side by side and play live."), "", "panel:clipGrid", "panel:clipGrid", clipLaunch, howtowin::clipGrid }, // (round 190y0: opens the Session view when the Arrangement is shown)
         { "win.detail", G::windows, TR_NOOP ("Clip view and Device view"),
           TR_NOOP ("Under the grid: the selected clip's notes or audio, or the selected track's instrument and effects."),
           TR_NOOP ("To edit a clip, or to add and tweak a track's devices."), "view.detailToggle", "", "panel:detail", clipLaunch, howtowin::deviceView },

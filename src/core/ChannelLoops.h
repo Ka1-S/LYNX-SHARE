@@ -22,16 +22,18 @@ void setSetting (Pattern& pattern, int channel, int setting);
 
 // The loop point the channel plays with: none while the pattern's looping is off; otherwise its stored one, or (FL's
 // "Loop step channels" / "Loop all channels" without one) the next bar — step channels only for the first type.
-int effectiveSetting (const Pattern& pattern, int channel) noexcept;
+// Round 190y6 (issue #451): `unit` = the row's step length (core/RowGrid.h; FL's step for every row that has none of its
+// own): its loop point counts its own steps, and FL's "step channel" test uses its grid.
+int effectiveSetting (const Pattern& pattern, int channel, int unit = ticksPerStep) noexcept;
 
 // The last tick a channel's (not muted) notes cover in the pattern: start + length − 1 of the latest one (−1: none).
 std::int64_t lastTick (const Pattern& pattern, int channel) noexcept;
 
 // The loop length in ticks for `setting` (0: none): the next step / beat / bar after the channel's last note, or N steps;
 // at most the pattern's length (`patternLength`), and the whole pattern when it would be 0.
-std::int64_t loopLength (const Pattern& pattern, int channel, int setting, std::int64_t patternLength, Meter meter) noexcept;
+std::int64_t loopLength (const Pattern& pattern, int channel, int setting, std::int64_t patternLength, Meter meter, int unit = ticksPerStep) noexcept;
 // FL's "Set to next beat" / "Set to next bar": the fixed setting (in steps) of the next beat / bar after the last note.
-int nextBoundarySteps (const Pattern& pattern, int channel, int boundary, Meter meter) noexcept; // boundary = nextBeat / nextBar
+int nextBoundarySteps (const Pattern& pattern, int channel, int boundary, Meter meter, int unit = ticksPerStep) noexcept; // boundary = nextBeat / nextBar
 
 // The notes the channel plays in one pass of the pattern with loop length `length` (> 0, < patternLength): its own
 // notes before the loop point, then repeated every `length` ticks while they start before the pattern's end (the
@@ -40,15 +42,16 @@ void expandChannel (Pattern& pattern, int channel, std::int64_t length, std::int
 
 // What the engine plays: every looping channel of a pattern with looping on written out as notes (the pattern keeps
 // its length). Run on the snapshot the audio thread gets, never on the edited song.
-void expandPattern (Pattern& pattern, Meter meter);
+// `units`: each channel's step length (rowgrid::units; empty = FL's step for all).
+void expandPattern (Pattern& pattern, Meter meter, const std::vector<int>& units = {});
 void expandSong (Song& song);
 
 // "Burn to pattern": the channel's repeats become real notes and its loop point is "Don't loop". Returns false when the
 // channel did not loop (nothing changed).
-bool burnChannel (Pattern& pattern, int channel, Meter meter);
+bool burnChannel (Pattern& pattern, int channel, Meter meter, int unit = ticksPerStep);
 // "Burn all looping channels" (selectedOnly empty) / "Burn selected channels": how many channels were burnt.
-int burnChannels (Pattern& pattern, const std::vector<int>& channels, Meter meter);
-std::vector<int> loopingChannels (const Pattern& pattern, Meter meter);
+int burnChannels (Pattern& pattern, const std::vector<int>& channels, Meter meter, const std::vector<int>& units = {});
+std::vector<int> loopingChannels (const Pattern& pattern, Meter meter, const std::vector<int>& units = {});
 
 // The text FL's loop control shows: "..." none, "Step", "Beat", "Bar", or the steps ("12").
 std::string settingText (int setting);

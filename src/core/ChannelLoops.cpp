@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "core/RowGrid.h"
+
 namespace lynx::channelloops
 {
 namespace
@@ -15,10 +17,10 @@ const ChannelLoop* findEntry (const Pattern& pattern, int channel) noexcept
 }
 
 // FL's step channel (FUN_01001570: no note of its own length): the rack shows it as steps
-bool isStepChannel (const Pattern& pattern, int channel) noexcept
+bool isStepChannel (const Pattern& pattern, int channel, int unit) noexcept
 {
-    return std::none_of (pattern.notes.begin(), pattern.notes.end(), [channel] (const Note& n) {
-        return n.channel == channel && (n.start % ticksPerStep != 0 || n.length > ticksPerStep || n.key != 60 || n.slide || n.porta);
+    return std::none_of (pattern.notes.begin(), pattern.notes.end(), [channel, unit] (const Note& n) {
+        return n.channel == channel && ! rowgrid::isRowStep (n, unit); // (round 190y6: on the row's own grid)
     });
 }
 
@@ -48,14 +50,14 @@ void setSetting (Pattern& pattern, int channel, int setting)
     pattern.channelLoops.push_back ({ channel, setting });
 }
 
-int effectiveSetting (const Pattern& pattern, int channel) noexcept
+int effectiveSetting (const Pattern& pattern, int channel, int unit) noexcept
 {
     if (! pattern.loopOn)
         return ChannelLoop::dontLoop;
     if (const auto* e = findEntry (pattern, channel))
         return e->setting;
     // FL fills in "Bar" for the channels the type loops when it is switched on (FUN_01045450)
-    if (pattern.loopMode == RackLoopMode::all || (pattern.loopMode == RackLoopMode::steps && isStepChannel (pattern, channel)))
+    if (pattern.loopMode == RackLoopMode::all || (pattern.loopMode == RackLoopMode::steps && isStepChannel (pattern, channel, unit)))
         return ChannelLoop::nextBar;
     return ChannelLoop::dontLoop;
 }
@@ -71,30 +73,31 @@ std::int64_t lastTick (const Pattern& pattern, int channel) noexcept
 
 namespace
 {
-std::int64_t boundaryAfter (std::int64_t last, int setting, Meter meter) noexcept
+std::int64_t boundaryAfter (std::int64_t last, int setting, Meter meter, int step = ticksPerStep) noexcept
 {
     last = std::max<std::int64_t> (last, 0);
-    const auto unit = setting == ChannelLoop::nextStep ? (std::int64_t) ticksPerStep
+    const auto unit = setting == ChannelLoop::nextStep ? (std::int64_t) step
                     : setting == ChannelLoop::nextBeat ? meter.beat() // (round 190fg: the meter's beat, FL's steps per beat)
                                                        : meter.bar();
     return (last / unit + 1) * unit;
 }
 } // namespace
 
-std::int64_t loopLength (const Pattern& pattern, int channel, int setting, std::int64_t patternLength, Meter meter) noexcept
+std::int64_t loopLength (const Pattern& pattern, int channel, int setting, std::int64_t patternLength, Meter meter, int unit) noexcept
 {
     if (setting == ChannelLoop::dontLoop || patternLength <= 0)
         return 0;
-    std::int64_t length = setting > 0 ? (std::int64_t) setting * ticksPerStep
-                                      : boundaryAfter (lastTick (pattern, channel), setting, meter);
+    std::int64_t length = setting > 0 ? (std::int64_t) setting * unit
+                                      : boundaryAfter (lastTick (pattern, channel), setting, meter, unit);
     length = std::min (length, patternLength);
     return length > 0 ? length : patternLength;
 }
 
-int nextBoundarySteps (const Pattern& pattern, int channel, int boundary, Meter meter) noexcept
+int nextBoundarySteps (const Pattern& pattern, int channel, int boundary, Meter meter, int unit) noexcept
 {
     const auto ticks = boundaryAfter (lastTick (pattern, channel), boundary == ChannelLoop::nextBar ? ChannelLoop::nextBar : ChannelLoop::nextBeat, meter);
-    return (int) std::max<std::int64_t> (1, ticks / ticksPerStep);
+    unit = unit > 0 ? unit : ticksPerStep;
+    return (int) std::max<std::int64_t> (1, (ticks + unit / 2) / unit); // (a row's own step: the nearest whole count)
 }
 
 void expandChannel (Pattern& pattern, int channel, std::int64_t length, std::int64_t patternLength)
@@ -105,28 +108,16 @@ void expandChannel (Pattern& pattern, int channel, std::int64_t length, std::int
     std::vector<Note> kept;
     kept.reserve (pattern.notes.size());
     for (const auto& n : pattern.notes)
-    {
-        if (n.channel != channel)
-            kept.push_back (n);
-        else if (n.start < length) // FL plays only the notes before the loop point (FUN_01064140)
-            source.push_back (n);
-    }
-    for (const auto& n : source)
-        kept.push_back (n);
-    for (std::int64_t offset = length; offset < patternLength; offset += length)
-        for (auto n : source)
-        {
-            n.start += offset;
-            if (n.start >= patternLength)
-                continue;
-            n.length = std::min (n.length, patternLength - n.start);
-            kept.push_back (n);
-        }
+        (n.channel != channel ? kept : source).push_back (n);
+    // (round 190y6: the row's repeats from the pure expansion, rowgrid::expandRow; FL plays only the notes before the
+    // loop point, FUN_01064140)
+    for (auto& n : rowgrid::expandRow (source, length, patternLength))
+        kept.push_back (std::move (n));
     pattern.notes = std::move (kept);
     pattern.sortNotes();
 }
 
-void expandPattern (Pattern& pattern, Meter meter)
+void expandPattern (Pattern& pattern, Meter meter, const std::vector<int>& units)
 {
     if (! pattern.loopOn)
         return;
@@ -148,7 +139,7 @@ void expandPattern (Pattern& pattern, Meter meter)
         if (n.channel < 0)
             continue;
         present[(std::size_t) n.channel] = 1;
-        if (n.start % ticksPerStep != 0 || n.length > ticksPerStep || n.key != 60 || n.slide || n.porta) // as isStepChannel
+        if (! rowgrid::isRowStep (n, rowgrid::unitOf (units, n.channel))) // as isStepChannel
             notStep[(std::size_t) n.channel] = 1;
         if (! n.muted)
             last[(std::size_t) n.channel] = std::max (last[(std::size_t) n.channel], n.start + std::max<std::int64_t> (n.length - 1, 0));
@@ -167,7 +158,8 @@ void expandPattern (Pattern& pattern, Meter meter)
         std::int64_t l = 0;
         if (setting != ChannelLoop::dontLoop && patternLength > 0)
         {
-            l = setting > 0 ? (std::int64_t) setting * ticksPerStep : boundaryAfter (last[(std::size_t) c], setting, meter);
+            const auto unit = rowgrid::unitOf (units, c); // (round 190y6: the row's own step)
+            l = setting > 0 ? (std::int64_t) setting * unit : boundaryAfter (last[(std::size_t) c], setting, meter, unit);
             l = std::min (l, patternLength);
             if (l <= 0)
                 l = patternLength;
@@ -211,11 +203,12 @@ void expandPattern (Pattern& pattern, Meter meter)
 
 void expandSong (Song& song)
 {
+    const auto units = rowgrid::units (song); // (round 190y6: empty while no row has a step length of its own)
     for (auto& p : song.patterns)
-        expandPattern (p, song.meter());
+        expandPattern (p, song.meter(), units);
 }
 
-std::vector<int> loopingChannels (const Pattern& pattern, Meter meter)
+std::vector<int> loopingChannels (const Pattern& pattern, Meter meter, const std::vector<int>& units)
 {
     std::vector<int> out;
     if (! pattern.loopOn)
@@ -228,22 +221,23 @@ std::vector<int> loopingChannels (const Pattern& pattern, Meter meter)
     std::sort (channels.begin(), channels.end());
     for (auto c : channels)
     {
-        const auto length = loopLength (pattern, c, effectiveSetting (pattern, c), patternLength, meter);
+        const auto unit = rowgrid::unitOf (units, c);
+        const auto length = loopLength (pattern, c, effectiveSetting (pattern, c, unit), patternLength, meter, unit);
         if (length > 0 && length < patternLength)
             out.push_back (c);
     }
     return out;
 }
 
-bool burnChannel (Pattern& pattern, int channel, Meter meter)
+bool burnChannel (Pattern& pattern, int channel, Meter meter, int unit)
 {
     if (! pattern.loopOn || ! hasNotes (pattern, channel))
         return false;
-    const auto setting = effectiveSetting (pattern, channel);
+    const auto setting = effectiveSetting (pattern, channel, unit);
     if (setting == ChannelLoop::dontLoop)
         return false;
     const auto patternLength = pattern.effectiveLength (meter);
-    const auto length = loopLength (pattern, channel, setting, patternLength, meter);
+    const auto length = loopLength (pattern, channel, setting, patternLength, meter, unit);
     const auto auto_ = pattern.setLength() <= 0; // (round 190uf: setLength)
     if (length > 0 && length < patternLength)
         expandChannel (pattern, channel, length, patternLength);
@@ -254,12 +248,12 @@ bool burnChannel (Pattern& pattern, int channel, Meter meter)
     return true;
 }
 
-int burnChannels (Pattern& pattern, const std::vector<int>& channels, Meter meter)
+int burnChannels (Pattern& pattern, const std::vector<int>& channels, Meter meter, const std::vector<int>& units)
 {
     int burnt = 0;
-    const auto list = channels.empty() ? loopingChannels (pattern, meter) : channels;
+    const auto list = channels.empty() ? loopingChannels (pattern, meter, units) : channels;
     for (auto c : list)
-        if (burnChannel (pattern, c, meter))
+        if (burnChannel (pattern, c, meter, rowgrid::unitOf (units, c)))
             ++burnt;
     return burnt;
 }

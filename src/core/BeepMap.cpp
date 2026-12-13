@@ -717,6 +717,7 @@ public:
     }
 
     bool idle() const noexcept override { return engine->count == 0; }
+    int voicesSounding() const noexcept override { return engine->count; } // (issue #496)
 
     void setSongPosition (double ticks) noexcept override
     {

@@ -9,6 +9,7 @@
 #include "core/NoteTools.h"
 #include "core/NoteRepeat.h"
 #include "core/NoteConditions.h"
+#include "core/PlaylistMouseExtras.h" // round 190xm (#477)
 #include "ui/PianoRollComponent.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
@@ -98,8 +99,13 @@ constexpr int toolGroupGap = 6;
 
 void ToolStrip::refreshKeys (const std::function<juce::String (EditTool)>& keyOf)
 {
+    keyCaptions.clear();
     for (std::size_t i = 0; i < tools.size() && i < buttons.size(); ++i)
-        setKeyTip (*buttons[i], editToolInfo (tools[i]), keyOf (tools[i]));
+    {
+        const auto key = keyOf (tools[i]);
+        setKeyTip (*buttons[i], editToolInfo (tools[i]), key);
+        keyCaptions[tools[i]] = key; // (round 190xw: the "More tools" menu's key column)
+    }
 }
 
 ToolStrip::ToolStrip (bool includeSlip)
@@ -140,6 +146,97 @@ ToolStrip::ToolStrip (bool includeSlip)
         buttons.push_back (std::move (button));
         tools.push_back (info.tool);
     }
+    // round 190xw: the compact strip's "More tools" button (hidden while every tool shows)
+    moreButton.setFlat (true);
+    moreButton.setWantsKeyboardFocus (false);
+    moreButton.setMouseClickGrabsKeyboardFocus (false);
+    moreButton.setOnColour (theme::colour::accent.withAlpha (0.3f));
+    moreButton.setIconColourWhenOn (theme::colour::accentHover);
+    moreButton.setTooltip (tr ("More tools"));
+    moreButton.onClick = [this] {
+        moreButton.setToggleState (! toolShown (tool), juce::dontSendNotification);
+        moreToolsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
+    };
+    addChildComponent (moreButton);
+    // round 190y0 (issue #426): the Razor switch (hidden until offered)
+    razorButton.setFlat (true);
+    razorButton.setClickingTogglesState (true);
+    razorButton.setWantsKeyboardFocus (false);
+    razorButton.setMouseClickGrabsKeyboardFocus (false);
+    razorButton.setOnColour (theme::colour::accent.withAlpha (0.3f));
+    razorButton.setIconColourWhenOn (theme::colour::accentHover);
+    razorButton.setTooltip (tr ("Razor edits") + "\n" + tr ("On: a drag over the tracks draws a range (clips and automation), whatever the tool; drag inside it to move it, Ctrl+drag to copy it, Delete to clear it"));
+    ui::setQuickTip (razorButton, tr ("Razor edits"), {});
+    razorButton.onClick = [this] {
+        if (onRazorChange)
+            onRazorChange (razorButton.getToggleState());
+    };
+    addChildComponent (razorButton);
+}
+
+void ToolStrip::setRazorOffered (bool offered)
+{
+    if (offered == razorOffered)
+        return;
+    razorOffered = offered;
+    razorButton.setVisible (offered);
+    resized();
+    repaint();
+}
+
+void ToolStrip::setRazorOn (bool on)
+{
+    razorButton.setToggleState (on, juce::dontSendNotification);
+}
+
+void ToolStrip::setShownTools (std::vector<EditTool> shown)
+{
+    if (shown == shownTools)
+        return;
+    shownTools = std::move (shown);
+    moreButton.setVisible (isCompact());
+    refreshMoreButton();
+    resized();
+    repaint();
+}
+
+void ToolStrip::refreshMoreButton()
+{
+    // a hidden tool in use: the button lights with its icon (the strip's other buttons are all off then)
+    const auto hiddenInUse = isCompact() && ! toolShown (tool);
+    moreButton.setIcon (hiddenInUse ? editToolInfo (tool).icon : Icon::more);
+    moreButton.setToggleState (hiddenInUse, juce::dontSendNotification);
+    moreButton.setTooltip (hiddenInUse ? tr ("More tools") + " (" + tr (editToolInfo (tool).name) + ")" : tr ("More tools"));
+}
+
+juce::PopupMenu ToolStrip::moreToolsMenu()
+{
+    juce::PopupMenu menu;
+    menu.addSectionHeader (tr ("Tools"));
+    for (const auto t : tools)
+    {
+        const auto& info = editToolInfo (t);
+        const auto key = keyCaptions.find (t);
+        menu.addItem (tr (info.name) + (key != keyCaptions.end() && key->second.isNotEmpty() ? "\t" + key->second : juce::String()), true, t == tool,
+                      [safe = juce::Component::SafePointer<ToolStrip> (this), t] {
+                          if (safe != nullptr)
+                              safe->setTool (t);
+                      });
+    }
+    if (razorOffered) // (round 190y0, issue #426)
+    {
+        menu.addSeparator();
+        menu.addItem (tr ("Razor edits"), true, razorButton.getToggleState(), [safe = juce::Component::SafePointer<ToolStrip> (this)] {
+            if (safe != nullptr && safe->onRazorChange != nullptr)
+                safe->onRazorChange (! safe->razorButton.getToggleState());
+        });
+    }
+    menu.addSeparator();
+    menu.addItem (tr ("Show every tool on the toolbar"), true, ! isCompact(), [safe = juce::Component::SafePointer<ToolStrip> (this), all = isCompact()] {
+        if (safe != nullptr && safe->onShowAll != nullptr)
+            safe->onShowAll (all);
+    });
+    return menu;
 }
 
 void ToolStrip::setFlPlaylistLook (bool on)
@@ -172,6 +269,7 @@ void ToolStrip::setTool (EditTool newTool)
             for (std::size_t j = 0; j < buttons.size(); ++j)
                 if (j != i)
                     buttons[j]->setToggleState (false, juce::dontSendNotification);
+            refreshMoreButton(); // (round 190xw)
 
             if (onChange)
                 onChange (tool);
@@ -182,10 +280,25 @@ void ToolStrip::setTool (EditTool newTool)
 
 int ToolStrip::getIdealWidth (int height) const
 {
-    int groups = 0;
+    int groups = 0, shown = 0, lastGroup = -1;
     for (std::size_t i = 0; i < tools.size(); ++i)
-        groups += (i == 0 || toolGroup (tools[i]) != toolGroup (tools[i - 1])) ? 1 : 0;
-    return (int) buttons.size() * toolbarlayout::toolButtonWidth (iconSize, height) + juce::jmax (0, groups - 1) * toolGroupGap;
+        if (toolShown (tools[i]))
+        {
+            groups += toolGroup (tools[i]) != lastGroup ? 1 : 0;
+            lastGroup = toolGroup (tools[i]);
+            ++shown;
+        }
+    if (isCompact()) // (round 190xw: the "More tools" button, a group of its own)
+    {
+        ++shown;
+        ++groups;
+    }
+    if (razorOffered) // (round 190y0: the Razor switch, a group of its own)
+    {
+        ++shown;
+        ++groups;
+    }
+    return shown * toolbarlayout::toolButtonWidth (iconSize, height) + juce::jmax (0, groups - 1) * toolGroupGap;
 }
 
 void ToolStrip::resized()
@@ -195,14 +308,23 @@ void ToolStrip::resized()
     const auto icon = toolbarlayout::toolIconPx (iconSize);
 
     wells.clear();
-    int x = 0;
+    int x = 0, lastGroup = -1;
+    // (round 190xw: a compact strip keeps room for its "More tools" button at the end; round 190y0: and the Razor switch)
+    const auto end = getWidth() - (isCompact() ? width + toolGroupGap : 0) - (razorOffered ? width + toolGroupGap : 0);
     for (std::size_t i = 0; i < buttons.size(); ++i)
     {
-        if (i > 0 && toolGroup (tools[i]) != toolGroup (tools[i - 1]))
+        if (! toolShown (tools[i]))
+        {
+            buttons[i]->setVisible (false);
+            continue;
+        }
+        const auto newGroup = toolGroup (tools[i]) != lastGroup;
+        if (newGroup && lastGroup >= 0)
             x += toolGroupGap;
+        lastGroup = toolGroup (tools[i]);
         // (narrower than its ideal width: a button that does not fit whole goes)
-        const auto fits = x + width <= getWidth();
-        if (fits && (i == 0 || toolGroup (tools[i]) != toolGroup (tools[i - 1])))
+        const auto fits = x + width <= end;
+        if (fits && (newGroup || wells.empty()))
             wells.push_back ({ x, 0, 0, size });
         buttons[i]->setIconSizing (1.0f, icon);
         buttons[i]->setBounds (x, 0, width, size);
@@ -210,6 +332,30 @@ void ToolStrip::resized()
         x += width;
         if (fits)
             wells.back().setRight (x);
+    }
+    if (razorOffered) // (round 190y0: the Razor switch in its own well, after the tools)
+    {
+        if (lastGroup >= 0)
+            x += toolGroupGap;
+        lastGroup = 99;
+        razorButton.setIconSizing (1.0f, icon);
+        razorButton.setBounds (x, 0, width, size);
+        const auto fits = x + width <= getWidth();
+        razorButton.setVisible (fits);
+        if (fits)
+            wells.push_back ({ x, 0, width, size });
+        x += width;
+    }
+    if (isCompact())
+    {
+        if (lastGroup >= 0)
+            x += toolGroupGap;
+        moreButton.setIconSizing (1.0f, icon);
+        moreButton.setBounds (x, 0, width, size);
+        const auto fits = x + width <= getWidth();
+        moreButton.setVisible (fits);
+        if (fits)
+            wells.push_back ({ x, 0, width, size });
     }
 }
 
@@ -237,10 +383,18 @@ void ToolStrip::step (int direction)
 {
     if (tools.empty() || direction == 0)
         return;
-    const auto at = (int) (std::find (tools.begin(), tools.end(), tool) - tools.begin());
-    const auto next = juce::jlimit (0, (int) tools.size() - 1, at + (direction > 0 ? 1 : -1));
-    if (tools[(std::size_t) next] != tool)
-        setTool (tools[(std::size_t) next]);
+    // (round 190xw: a compact strip steps through the tools it shows)
+    std::vector<EditTool> order;
+    for (const auto t : tools)
+        if (toolShown (t))
+            order.push_back (t);
+    if (order.empty())
+        return;
+    const auto found = std::find (order.begin(), order.end(), tool);
+    const auto at = found == order.end() ? (direction > 0 ? -1 : (int) order.size()) : (int) (found - order.begin());
+    const auto next = juce::jlimit (0, (int) order.size() - 1, at + (direction > 0 ? 1 : -1));
+    if (order[(std::size_t) next] != tool)
+        setTool (order[(std::size_t) next]);
 }
 
 juce::PopupMenu quickZoomMenu (const std::string& prefix, const std::function<bool (const std::string&)>& run,
@@ -380,8 +534,10 @@ juce::String actionHint (gesture::Action action, bool playlist)
                    + "  " + common;
         case A::move:
             // (round 190rw: in the Clip-launch and Simple layouts a right-click on a clip opens its menu, as Live and BandLab)
-            return (playlist ? (layoutstyle::current() == layoutstyle::Style::pattern ? tr ("Clip: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] opens  [RMB] deletes")
-                                                                                      : tr ("Clip: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] opens  [RMB] menu"))
+            // (#477, round 190xm: the LYNX extra "Right-click deletes Playlist clips in every layout")
+            return (playlist ? (layoutstyle::current() == layoutstyle::Style::pattern || plmouse::rightClickDeletesEverywhere
+                                    ? tr ("Clip: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] opens  [RMB] deletes")
+                                    : tr ("Clip: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] opens  [RMB] menu"))
                              : tr ("Note: [LMB] drag moves  [Shift][LMB] copies  [2xLMB] properties  [RMB] deletes  [Alt][Wheel] velocity"));
         case A::copyMove: return playlist ? tr ("[Shift][LMB] drags a copy of the clip (selection)") : tr ("[Shift][LMB] drags a copy of the note (selection)");
         case A::resizeRight:
@@ -446,7 +602,12 @@ juce::String shortName (const juce::String& translatedName)
 juce::String mainText()
 {
     const auto& option = options()[(std::size_t) juce::jlimit (0, (int) options().size() - 1, EditorGlobals::get().getGridOption())];
-    return tr ("Main: {0}", { shortName (tr (option.name)) });
+    const auto name = shortName (tr (option.name)); // (round 190wt: the short label that fits in KO / ZH too)
+    // round 190xw (B8): only FL's Pattern layout has a main toolbar snap to follow; the Simple and Clip-launch layouts
+    // name the entry by what it does
+    if (layoutstyle::current() != layoutstyle::Style::pattern)
+        return tr ("Snap: {0}", { name });
+    return tr ("Main: {0}", { name });
 }
 
 int comboWidthFor (juce::ComboBox& box, int minWidth, int maxWidth, bool widestItem)
@@ -583,8 +744,10 @@ void SnapBox::refreshMainText()
 {
     if (! editor || getNumItems() == 0)
         return;
+    // (round 190xw: read the pick first; JUCE's getSelectedId() is 0 once the label no longer matches the item's text)
+    const auto following = getSelectedId() == grid::followId;
     changeItemText (grid::followId, grid::mainText());
-    if (getSelectedId() == grid::followId) // the label shows the new name
+    if (following) // the label shows the new name
         setSelectedId (grid::followId, juce::dontSendNotification);
     repaint();
 }

@@ -1,3 +1,4 @@
+#include "ui/WindowHints.h"
 #include "ui/VisualEditors.h"
 #include "engine/SafeWrite.h"
 #include "ui/WindowPlaces.h"
@@ -3120,7 +3121,7 @@ private:
         o.useNativeTitleBar = true;
         o.resizable = false;
         o.componentToCentreAround = this;
-        o.launchAsync();
+        windowhints::launchAsync (o);
     }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override
@@ -3185,14 +3186,14 @@ class VisualWindow final : public juce::DocumentWindow
 {
 public:
     VisualWindow (const VisualTarget& target, EffectKind kind, const juce::String& title)
-        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton)
+        : DocumentWindow (title, theme::colour::bg2, DocumentWindow::closeButton, windowhints::addToDesktopNow)
     {
         setUsingNativeTitleBar (true);
         setContentOwned (makeEditorFor (target, kind, false).release(), true);
         setResizable (true, false);
         setResizeLimits (kind == EffectKind::waveCandy ? 300 : 900, kind == EffectKind::waveCandy ? 260 : 620, 4000, 3000);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
+        windowhints::show (*this); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         // (round 190jy: its GPU preview is a native OpenGL window of its own: never drawn by the main window)
         getProperties().set ("lynxKeepOwnWindow", true);
         dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)

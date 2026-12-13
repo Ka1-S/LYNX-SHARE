@@ -1,11 +1,13 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 
 // Shared pieces of the Piano Roll and Playlist editors: the edit tools, the global grid (with the
 // per-editor "Follow global" choice and the default note length) and the Note inspector.
 
 #include <functional>
+#include <map>
 #include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -100,11 +102,36 @@ public:
     const std::vector<EditTool>& toolList() const noexcept { return tools; }
     // FL's Zoom tool icon: a right-click opens its quick-zoom menu (round 190mp, DE-74); the owner builds and shows it.
     std::function<void (juce::Component& zoomButton)> onZoomMenu;
+    // Round 190xw (B8: UX-simpleTimeline-A18 / B01, C-liveArrangement A15): the Simple and Clip-launch layouts show a short
+    // tool set (`shown`; empty = every tool, FL's strip) and a "More tools" button whose menu lists every tool (the one in
+    // use ticked) and the switch back to the whole strip (`onShowAll`, `allShown`). A tool from the menu or its key while
+    // hidden lights the button with that tool's icon. Every tool and key keeps working.
+    void setShownTools (std::vector<EditTool> shown);
+    bool isCompact() const noexcept { return ! shownTools.empty(); }
+    std::function<void (bool showAll)> onShowAll;
+    juce::PopupMenu moreToolsMenu();
+    juce::Component& moreButtonForSnapshot() noexcept { return moreButton; }
+    // Round 190y0 (issue #426): the Playlist's Razor switch (REAPER's razor edit button, core/RangeEdit.h razorSwitch), a
+    // switch of its own after the tools (not a tool: the wheel, FL's "Mode" column and toolList() leave it out) and a
+    // ticked entry in "More tools". Shown only where the owner offers it (`offered`); without it the strip is as before.
+    void setRazorOffered (bool offered);
+    bool isRazorOffered() const noexcept { return razorOffered; }
+    void setRazorOn (bool on); // (no callback)
+    bool isRazorOn() const noexcept { return razorButton.getToggleState(); }
+    std::function<void (bool on)> onRazorChange;
+    IconButton& razorButtonForCheck() noexcept { return razorButton; }
 
 private:
+    bool toolShown (EditTool t) const noexcept { return shownTools.empty() || std::find (shownTools.begin(), shownTools.end(), t) != shownTools.end(); }
+    void refreshMoreButton();
     EditTool tool = EditTool::pencil;
     std::vector<std::unique_ptr<IconButton>> buttons;
     std::vector<EditTool> tools;
+    std::vector<EditTool> shownTools; // (round 190xw: empty = all)
+    std::map<EditTool, juce::String> keyCaptions; // (round 190xw: refreshKeys' keys, for the "More tools" menu)
+    IconButton moreButton { "moreTools", Icon::more };
+    IconButton razorButton { "razor", Icon::razor }; // (round 190y0)
+    bool razorOffered = false;
     std::vector<juce::Rectangle<int>> wells; // one per tool group (round 170e3)
     bool flPlaylistLook = false;
 };

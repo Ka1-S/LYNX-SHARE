@@ -134,6 +134,9 @@ void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpe
 // contract does not open its plain value menu on top of it (two menus at once, round 165z-b).
 void showSliderMenu (juce::Slider& slider, AudioEngine* engine, const std::optional<AutomationTarget>& target);
 void setOwnMenu (juce::Slider& slider);
+// Issue #445 (round 190xm): a slider whose value is already shown beside it (a dB read-out drawn by its owner) gets no
+// floating value bubble while dragged (the bubble covered the title above it)
+void setOwnReadout (juce::Slider& slider);
 
 // A context menu's title band in the colour of what it is about (FL tints a mixer track's menu with the track's
 // colour; LYNX draws a band in its own style): `kind` in small caps ("Mixer track"), then `name`. A transparent
