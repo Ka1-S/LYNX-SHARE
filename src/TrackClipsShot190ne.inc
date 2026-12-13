@@ -198,7 +198,7 @@
         click (pl, { (int) pl.xOfTickForSnapshot ((double) (12 * bar + ppq / 4)), leadRow.getCentreY() });
         check ("pencil_draws_a_new_clip", song.patterns.size() == patternsBefore + 1 && tracks (1) == 5 && song.patterns.back().trackClip
                                               && song.patterns.back().notes.empty() && song.currentPattern == (int) song.patterns.size() - 1,
-               juce::String::fromUTF8 (song.patterns.back().name.c_str()));
+               lynx::utf8text::toJuce (song.patterns.back().name));
         check ("new_clip_name", song.patterns.back().name == "Lead \xC2\xB7 clip 4");
         int drawn = -1;
         for (int i = 0; i < (int) song.playlist.size(); ++i)

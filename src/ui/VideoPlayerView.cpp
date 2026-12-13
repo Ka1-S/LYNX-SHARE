@@ -1,4 +1,5 @@
 #include "ui/VideoPlayerView.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <array>
@@ -580,7 +581,7 @@ private:
         else if (settings.path.empty())
             surface.message = tr ("No video") + "\n" + tr ("Load a video file (or drop one here)");
         else if (! resolveVideo (settings.path).existsAsFile())
-            surface.message = tr ("The video was not found:") + "\n" + juce::String::fromUTF8 (settings.path.c_str());
+            surface.message = tr ("The video was not found:") + "\n" + lynx::utf8text::toJuce (settings.path);
         else if (unreadable)
             surface.message = media::cannotReadMessage (resolveVideo (settings.path).getFullPathName());
         else
@@ -1023,7 +1024,7 @@ private:
         if (! info.hasVideo)
             return;
         window = std::make_unique<DetachedWindow> (*this);
-        window->setName (juce::File (juce::String::fromUTF8 (settings.path.c_str())).getFileName());
+        window->setName (juce::File (lynx::utf8text::toJuce (settings.path)).getFileName());
         detachedSurface = window->surface;
         detachButton.setToggleState (true, juce::dontSendNotification);
         frames = -1;

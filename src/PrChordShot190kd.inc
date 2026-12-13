@@ -89,7 +89,7 @@
                 engine.dispatchPendingMessages();
                 juce::StringArray names;
                 for (const auto& b : state->strip.blocks)
-                    names.add (juce::String::fromUTF8 (chordstrip::blockName (state->strip, b, false).c_str()));
+                    names.add (lynx::utf8text::toJuce (chordstrip::blockName (state->strip, b, false)));
                 check ("analyze_first_bar_a_chord_of_a", state->strip.blocks.front().chord.root == 9 || state->strip.blocks.front().chord.root == 4,
                        names.joinIntoString (" "));
                 state->selected = { 0 };

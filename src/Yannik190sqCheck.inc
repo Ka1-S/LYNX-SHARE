@@ -67,7 +67,7 @@
                    safety::filesInCommandLine ("%F") .empty() && safety::filesInCommandLine ("%u /x/a.lynx") == std::vector<std::string> { "/x/a.lynx" });
             const auto percent = root.getChildFile ("100% beat.lynx");
             percent.replaceWithText ("{}");
-            const auto exists = [] (const std::string& p) { return juce::File (juce::String::fromUTF8 (p.c_str())).exists(); };
+            const auto exists = [] (const std::string& p) { return juce::File (lynx::utf8text::toJuce (p)).exists(); };
             check ("346 an escaped %% names the file with one %",
                    safety::fileArgumentPath (root.getChildFile ("100%% beat.lynx").getFullPathName().toStdString(), exists) == percent.getFullPathName().toStdString());
 
@@ -108,7 +108,7 @@
             const auto referenced = [] (const Song& s) {
                 juce::StringArray paths;
                 for (const auto& p : safety::referencedSamples (s))
-                    paths.add (juce::String::fromUTF8 (p.c_str()));
+                    paths.add (lynx::utf8text::toJuce (p));
                 return paths;
             };
             const auto allInside = [] (const juce::StringArray& paths, const juce::File& folder) {

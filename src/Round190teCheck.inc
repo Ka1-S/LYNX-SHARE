@@ -74,9 +74,9 @@
                 juce::String d;
                 const auto& s = offline.getSong();
                 for (std::size_t c = 0; c < s.channels.size(); ++c)
-                    d << juce::String::fromUTF8 (s.channels[c].name.c_str()) << "->" << s.channels[c].mixerTrack << " ";
+                    d << lynx::utf8text::toJuce (s.channels[c].name) << "->" << s.channels[c].mixerTrack << " ";
                 for (int t = 3; t <= 5 && t < (int) s.mixer.size(); ++t)
-                    d << "| " << t << " " << juce::String::fromUTF8 (s.mixer[(std::size_t) t].name.c_str()) << " " << juce::String::toHexString ((int) s.mixer[(std::size_t) t].colour);
+                    d << "| " << t << " " << lynx::utf8text::toJuce (s.mixer[(std::size_t) t].name) << " " << juce::String::toHexString ((int) s.mixer[(std::size_t) t].colour);
                 return d;
             };
             // channels 1 and 2 selected, insert 3 selected: 1 -> 3, 2 -> 4, the inserts named and coloured after them

@@ -1,4 +1,5 @@
 #include "platform/Paths.h"
+#include "engine/SafeText.h"
 
 #include "core/FlatpakPlugins.h"
 #include "core/FlpImport.h"
@@ -59,7 +60,7 @@ juce::File profileOverride()
         const auto dir = testprofile::profileDirFrom (envValue ("LYNX_PROFILE_DIR").c_str());
         if (! dir)
             return juce::File();
-        juce::File f (juce::String::fromUTF8 (dir->c_str()));
+        juce::File f (lynx::utf8text::toJuce (dir->c_str()));
         f.createDirectory();
         return f;
     }();
@@ -156,7 +157,7 @@ juce::FileSearchPath standardPluginFolders()
                 && ! lib.getChildFile (format).isSymbolicLink())
                 paths.add (lib.getChildFile (format));
         if (const auto path = flatpak::pluginFolder (format, inFlatpak); ! path.empty())
-            paths.add (juce::File (juce::String::fromUTF8 (path.string().c_str())));
+            paths.add (juce::File (lynx::utf8text::toJuce (path.string())));
     }
    #endif
     paths.add (settingsFolder().getChildFile ("Plugins"));
@@ -184,13 +185,13 @@ juce::File localFile (const juce::String& path)
     const auto posix = path.replaceCharacter ('\\', '/');
     if (! juce::File::isAbsolutePath (posix))
         return {};
-    return juce::File (juce::String::fromUTF8 (existingPathIgnoringCase (posix.toStdString()).c_str()));
+    return juce::File (lynx::utf8text::toJuce (existingPathIgnoringCase (posix.toStdString())));
    #endif
 }
 
 juce::File localFile (const std::string& utf8Path)
 {
-    return localFile (juce::String::fromUTF8 (utf8Path.c_str()));
+    return localFile (lynx::utf8text::toJuce (utf8Path));
 }
 
 bool relaunchFromAsciiPath (int& exitCode)

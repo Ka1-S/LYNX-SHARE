@@ -293,8 +293,8 @@
             flpexport::Options options;
             flpexport::Report report;
             const auto project = flp::parseProject (flpexport::exportFlp (now, options, report));
-            check (".flp export writes the project notes as FL's Comments", juce::String::fromUTF8 (project.comments.c_str()).replace ("\r", "\n") == juce::String::fromUTF8 (now.info.comments.c_str()),
-                   juce::String::fromUTF8 (project.comments.c_str()).substring (0, 60));
+            check (".flp export writes the project notes as FL's Comments", lynx::utf8text::toJuce (project.comments).replace ("\r", "\n") == lynx::utf8text::toJuce (now.info.comments),
+                   lynx::utf8text::toJuce (project.comments).substring (0, 60));
             const auto imported = importFlp (project);
             check (".flp import reads them back as the project notes", imported.info.comments == now.info.comments);
         }

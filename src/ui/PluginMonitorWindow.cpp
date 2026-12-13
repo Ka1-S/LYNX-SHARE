@@ -1,4 +1,5 @@
 #include "ui/PluginMonitorWindow.h"
+#include "engine/SafeText.h"
 
 #include "core/PluginMonitor.h"
 #include "core/RackRenderer.h"
@@ -71,7 +72,7 @@ public:
         {
             const auto on = keys[c] == sort && c != 1;
             g.setColour (on ? theme::colour::textPrimary : theme::colour::textSecondary);
-            g.drawText (names[c].toUpperCase() + (on ? juce::String::fromUTF8 (c == 0 ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : juce::String()),
+            g.drawText (names[c].toUpperCase() + (on ? lynx::utf8text::toJuce (c == 0 ? " \xe2\x96\xb4" : " \xe2\x96\xbe") : juce::String()),
                         cols[c].withTrimmedLeft (8).withTrimmedRight (8).withHeight (headerHeight), c >= 2 ? juce::Justification::centredRight : juce::Justification::centredLeft);
         }
         g.setColour (theme::colour::border);
@@ -98,10 +99,10 @@ public:
             }
             g.setFont (theme::font (theme::type::body, r.source.plugin));
             g.setColour (theme::colour::textPrimary);
-            g.drawText (juce::String::fromUTF8 (r.source.name.c_str()), cols[0].withY (y).withHeight (rowHeight).reduced (8, 0), juce::Justification::centredLeft, true);
+            g.drawText (lynx::utf8text::toJuce (r.source.name), cols[0].withY (y).withHeight (rowHeight).reduced (8, 0), juce::Justification::centredLeft, true);
             g.setFont (theme::font (theme::type::small));
             g.setColour (theme::colour::textSecondary);
-            g.drawText (describe ? describe (r.source) : juce::String::fromUTF8 (r.source.where.c_str()), cols[1].withY (y).withHeight (rowHeight).reduced (8, 0),
+            g.drawText (describe ? describe (r.source) : lynx::utf8text::toJuce (r.source.where), cols[1].withY (y).withHeight (rowHeight).reduced (8, 0),
                         juce::Justification::centredLeft, true);
 
             // "now": a bar under the number (full width = 100% of one core)
@@ -332,8 +333,8 @@ private:
         const auto& song = engine.getSong();
         if (s.channel >= 0)
         {
-            const auto name = s.channel < (int) song.channels.size() ? juce::String::fromUTF8 (song.channels[(std::size_t) s.channel].name.c_str()) : juce::String();
-            return tr ("Channel {0}", { juce::String (s.channel + 1) }) + (name.isNotEmpty() && name != juce::String::fromUTF8 (s.name.c_str()) ? " - " + name : juce::String());
+            const auto name = s.channel < (int) song.channels.size() ? lynx::utf8text::toJuce (song.channels[(std::size_t) s.channel].name) : juce::String();
+            return tr ("Channel {0}", { juce::String (s.channel + 1) }) + (name.isNotEmpty() && name != lynx::utf8text::toJuce (s.name) ? " - " + name : juce::String());
         }
         const auto track = s.track == 0 ? tr ("Master") : tr ("Insert {0}", { juce::String (s.track) });
         return track + "  ·  " + tr ("slot {0}", { juce::String (s.slot + 1) });

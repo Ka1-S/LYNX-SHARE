@@ -1,4 +1,5 @@
 #include "ui/LatencyNotice.h"
+#include "engine/SafeText.h"
 
 #include "core/LatencyOffer.h"
 #include "engine/PluginHost.h"
@@ -26,7 +27,7 @@ void markOffered (const juce::String& type, const juce::String& output, const ju
 {
     auto offered = loadOffered();
     offered.insert (latencyoffer::pairKey (type.toStdString(), output.toStdString(), input.toStdString()));
-    safewrite::replaceWithText (offeredFile(), juce::String::fromUTF8 (latencyoffer::format (offered).c_str()));
+    safewrite::replaceWithText (offeredFile(), lynx::utf8text::toJuce (latencyoffer::format (offered)));
 }
 
 Card::Card (juce::String d, std::function<void (bool)> onChoice) : devices (std::move (d)), choice (std::move (onChoice))

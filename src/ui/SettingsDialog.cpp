@@ -39,7 +39,7 @@ namespace lynx
 {
 namespace
 {
-juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 using namespace settingsui;
 
@@ -859,7 +859,7 @@ public:
     }
 
 private:
-    static juce::String u8s (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+    static juce::String u8s (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
     // the installation in use: read on any thread, said on the message thread
     struct Found

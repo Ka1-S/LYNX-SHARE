@@ -16,6 +16,7 @@
 // channels follow them. Header only: included by PlaylistComponent.cpp (its side in ChordLane190pf.inc) and the shot route.
 
 #include <algorithm>
+#include "engine/SafeText.h"
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -43,7 +44,7 @@ namespace lynx
 // The lane's name of a chord in the spelling the app shows (flats when the note names use flats)
 inline juce::String chordLaneName (const SongChord& c)
 {
-    return juce::String::fromUTF8 (chordlane::name (c, notenames::currentFlats.load()).c_str());
+    return lynx::utf8text::toJuce (chordlane::name (c, notenames::currentFlats.load()));
 }
 
 // The chord picker (a block's menu and a new block's): the degree chords of the key in force there (triads, then a
@@ -57,10 +58,10 @@ inline void addChordPicker (juce::PopupMenu& menu, const Song& song, std::int64_
     const auto key = chordlane::keyAt (song, tick).value_or (projectkey::Key { 0, keyregions::majorScale() });
     menu.addSectionHeader (tr ("Chords of {0}", { juce::String (projectkey::rootName (key.root)) + " " + tr (notetools::flReferenceScales()[(std::size_t) std::max (0, key.flScale)].name) }));
     for (const auto& d : chordlane::degreeChords (key))
-        menu.addItem (juce::String::fromUTF8 (d.numeral.c_str()) + "\t" + chordLaneName (d.chord), true, same (d.chord), [pick, c = d.chord] { pick (c); });
+        menu.addItem (lynx::utf8text::toJuce (d.numeral) + "\t" + chordLaneName (d.chord), true, same (d.chord), [pick, c = d.chord] { pick (c); });
     juce::PopupMenu sevenths;
     for (const auto& d : chordlane::degreeChords (key, keyregions::DegreeSize::seventh))
-        sevenths.addItem (juce::String::fromUTF8 (d.numeral.c_str()) + "\t" + chordLaneName (d.chord), true, same (d.chord), [pick, c = d.chord] { pick (c); });
+        sevenths.addItem (lynx::utf8text::toJuce (d.numeral) + "\t" + chordLaneName (d.chord), true, same (d.chord), [pick, c = d.chord] { pick (c); });
     menu.addSubMenu (tr ("Sevenths"), sevenths);
     menu.addSeparator();
     juce::PopupMenu roots;
@@ -597,7 +598,7 @@ public:
                     modes.addItem (tr (text), true, ch.followChords == mode, [this, c, m = mode] {
                         engine.editSong ([c, m] (Song& s) { s.channels[(std::size_t) c].followChords = (std::uint8_t) m; });
                     });
-                follow.addSubMenu (juce::String (c + 1) + "  " + juce::String::fromUTF8 (ch.name.c_str()), modes, true, nullptr, ch.followChords != 0);
+                follow.addSubMenu (juce::String (c + 1) + "  " + lynx::utf8text::toJuce (ch.name), modes, true, nullptr, ch.followChords != 0);
             }
             menu.addSubMenu (tr ("Channels that follow the chords"), follow, shown > 0);
         }

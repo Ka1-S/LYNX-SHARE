@@ -100,7 +100,7 @@
                 bool toneFound = false;
                 for (const auto& c : s.channels)
                     if (c.name == "Tone")
-                        toneFound = juce::File (juce::String::fromUTF8 (c.samplePath.c_str())) == folder.getChildFile ("tone.wav");
+                        toneFound = juce::File (lynx::utf8text::toJuce (c.samplePath)) == folder.getChildFile ("tone.wav");
                 check ("the AudioFileProcessor's sample is found beside the project", toneFound);
                 check ("rows: the Song Editor's 7 tracks", s.playlistTracks.size() == 7, juce::String ((int) s.playlistTracks.size()));
                 int beatClips = 0, audioClips = 0, autoClips = 0;

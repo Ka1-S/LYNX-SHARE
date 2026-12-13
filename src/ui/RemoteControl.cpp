@@ -1,4 +1,5 @@
 #include "ui/RemoteControl.h"
+#include "engine/SafeText.h"
 
 #include "core/ClipLinks.h"
 #include "core/FlControlMenus.h"
@@ -613,7 +614,7 @@ private:
         omni.setToggleState (l.omni && omni.isEnabled(), juce::dontSendNotification);
         modeSelect.setSelectedId (juce::jlimit (0, linkformula::linkModeCount - 1, l.mode) + 1, juce::dontSendNotification);
         modeChanged();
-        formulaEdit.setText (l.formula.empty() ? juce::String ("Input") : juce::String::fromUTF8 (l.formula.c_str()), juce::dontSendNotification);
+        formulaEdit.setText (l.formula.empty() ? juce::String ("Input") : lynx::utf8text::toJuce (l.formula), juce::dontSendNotification);
         smoothTime.setValue (l.smoothing, juce::dontSendNotification);
         smoothOn.setToggleState (l.smooth, juce::dontSendNotification);
         formulaChanged();
@@ -677,7 +678,7 @@ private:
         }
         else
         {
-            message.set (juce::String::fromUTF8 (error.c_str()), red);
+            message.set (lynx::utf8text::toJuce (error), red);
             graph.state = MappingGraph::State::error;
         }
         const auto bad = at >= 0;

@@ -161,7 +161,7 @@
             trackmovedrag::plainDragMoves = true;
             const auto hintOn = pl.hintAt ({ hx, row (2).getCentreY() }).text;
             // (rollup 0.1.33: the hint's key as tr() writes it on this platform: "[Alt]" on Linux / Windows, "[⌥]" on macOS, #393)
-            const auto altDrag = juce::String::fromUTF8 (lynx::keytext::platformText ("[Alt] drag", lynx::keytext::displayOs()).c_str());
+            const auto altDrag = lynx::utf8text::toJuce (lynx::keytext::platformText ("[Alt] drag", lynx::keytext::displayOs()));
             check (tag + "the header hint: \"drag: move up / down\" (on), \"[Alt] drag\" (off)",
                    hintOn.contains ("drag: move up / down") && ! hintOn.contains (altDrag) && hintOff.contains (altDrag + ": move"), hintOn + " | " + hintOff);
             if (pattern && shots.isNotEmpty())
@@ -223,8 +223,8 @@
                         moveDown = i;
                 }
                 // (rollup 0.1.33: the keys as this platform names them in menus: Alt+Up on Linux / Windows, ⌥↑ on macOS, issue #393)
-                const auto upKey = juce::String::fromUTF8 (lynx::keys::displayString ({ lynx::keys::up, lynx::keys::alt }).c_str());
-                const auto downKey = juce::String::fromUTF8 (lynx::keys::displayString ({ lynx::keys::down, lynx::keys::alt }).c_str());
+                const auto upKey = lynx::utf8text::toJuce (lynx::keys::displayString ({ lynx::keys::up, lynx::keys::alt }));
+                const auto downKey = lynx::utf8text::toJuce (lynx::keys::displayString ({ lynx::keys::down, lynx::keys::alt }));
                 check (tag + "the track menu's Move up / down show Alt+Up / Alt+Down", moveUp.contains (upKey) && moveDown.contains (downKey),
                        moveUp + " | " + moveDown + " (expected " + upKey + " / " + downKey + ")");
                 if (pattern && shots.isNotEmpty())
@@ -248,7 +248,7 @@
             const auto audioAt = [&song] (int track, std::int64_t start, const juce::String& file) {
                 return std::any_of (song.playlist.begin(), song.playlist.end(), [&] (const Clip& c) {
                     return c.kind == ClipKind::audio && c.track == track && c.start == start && c.channel >= 0 && c.channel < (int) song.channels.size()
-                           && juce::File (juce::String::fromUTF8 (song.channels[(std::size_t) c.channel].samplePath.c_str())) == juce::File (file);
+                           && juce::File (lynx::utf8text::toJuce (song.channels[(std::size_t) c.channel].samplePath)) == juce::File (file);
                 });
             };
             check (tag + "Ctrl+V: the two files at the playhead (bar 3), on the selected track and the one under it",
@@ -311,7 +311,7 @@
                 ui.runActionForSnapshot ("rack.paste");
                 settle();
                 check ("Channel rack: Ctrl+V's files become two new channels", song.channels.size() == channels + 2
-                           && juce::File (juce::String::fromUTF8 (song.channels.back().samplePath.c_str())) == juce::File (copied[1]),
+                           && juce::File (lynx::utf8text::toJuce (song.channels.back().samplePath)) == juce::File (copied[1]),
                        juce::String ((int) (song.channels.size() - channels)));
                 offline.setSelectedChannel (0);
                 rack.copySelected();

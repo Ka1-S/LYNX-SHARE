@@ -12,6 +12,7 @@
 //    same edit (restoreObjectsFromArchive, ARA 2.0 Final).
 
 #include "engine/AraHost.h"
+#include "engine/SafeText.h"
 
 #include "core/AraRegions.h"
 #include "core/Instruments.h"
@@ -883,7 +884,7 @@ struct AraHost::Impl : private juce::Timer
     bool restoreInto (Doc& doc, const std::string& base64, const std::string& archiveId, const ARA::ARARestoreObjectsFilter* filter, bool inEdit)
     {
         juce::MemoryOutputStream decoded;
-        if (! juce::Base64::convertFromBase64 (decoded, juce::String::fromUTF8 (base64.c_str())))
+        if (! juce::Base64::convertFromBase64 (decoded, lynx::utf8text::toJuce (base64)))
             return false;
         ArchiveIn block;
         block.data = juce::MemoryBlock (decoded.getData(), decoded.getDataSize());
@@ -959,7 +960,7 @@ struct AraHost::Impl : private juce::Timer
         for (const auto& [id, doc] : docs)
             for (const auto& [uid, c] : doc->channels)
                 if (c->data != nullptr && c->data->analysing.load (std::memory_order_relaxed) != 0)
-                    out.push_back ({ uid, doc->description.name, juce::String::fromUTF8 (c->name.c_str()), c->data->progress.load (std::memory_order_relaxed) });
+                    out.push_back ({ uid, doc->description.name, lynx::utf8text::toJuce (c->name), c->data->progress.load (std::memory_order_relaxed) });
         return out;
     }
     void reportProgress()
@@ -1197,7 +1198,7 @@ struct AraHost::Impl : private juce::Timer
                 continue;
             auto [it, made] = at.try_emplace (c.ara.pluginId, plan.docs.size());
             if (made)
-                plan.docs.push_back ({ c.ara.pluginId, juce::String::fromUTF8 (c.ara.pluginName.c_str()), {} });
+                plan.docs.push_back ({ c.ara.pluginId, lynx::utf8text::toJuce (c.ara.pluginName), {} });
             auto regions = ara::regionsOf (song, i, 0.0, &plan.map);
             auto levels = std::make_shared<const ara::ClipLevels> (ara::clipLevelsOf (song, regions));
             plan.docs[it->second].channels.push_back ({ c.uid, c.samplePath, c.name, std::move (regions), std::move (levels) });
@@ -1441,7 +1442,7 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
                 c->seen = true;
             continue;
         }
-        auto description = plugins.find (juce::String::fromUTF8 (pluginId.c_str()));
+        auto description = plugins.find (lynx::utf8text::toJuce (pluginId));
         if (description == nullptr)
         {
             // (not failed for good: the plugin list may still be loading, or a scan may add it; asked again next time)
@@ -1519,7 +1520,7 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
                     slot = std::make_unique<Chan>();
                     if (! makeChannel (*doc, *slot, def, order))
                     {
-                        logLine ("channel " + juce::String::fromUTF8 (def.name.c_str()) + ": its sample is not loaded (" + juce::String::fromUTF8 (def.path.c_str()) + ")");
+                        logLine ("channel " + lynx::utf8text::toJuce (def.name) + ": its sample is not loaded (" + lynx::utf8text::toJuce (def.path) + ")");
                         doc->channels.erase (def.uid);
                         continue;
                     }
@@ -1569,7 +1570,7 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
                     if (it->pluginId == pluginId)
                     {
                         juce::MemoryOutputStream decoded;
-                        if (juce::Base64::convertFromBase64 (decoded, juce::String::fromUTF8 (it->archive.c_str())))
+                        if (juce::Base64::convertFromBase64 (decoded, lynx::utf8text::toJuce (it->archive)))
                         {
                             ArchiveIn block;
                             block.data = juce::MemoryBlock (decoded.getData(), decoded.getDataSize());
@@ -1634,7 +1635,7 @@ void AraHost::Impl::apply (const Plan& plan, juce::String& hostError)
             }
             made = true;
             c->binding = bind (*doc, *c, std::move (instance));
-            logLine (description->name + " bound to channel " + juce::String::fromUTF8 (c->name.c_str()) + (c->binding != nullptr ? ": ok" : ": " + error)
+            logLine (description->name + " bound to channel " + lynx::utf8text::toJuce (c->name) + (c->binding != nullptr ? ": ok" : ": " + error)
                      + " (" + juce::String ((int) c->regions.size()) + " region(s))");
         }
     }

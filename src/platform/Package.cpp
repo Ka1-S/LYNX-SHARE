@@ -1,4 +1,5 @@
 #include "platform/Package.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "core/StorePackage.h"
@@ -108,7 +109,7 @@ juce::File packagedSettingsFolder()
         const auto path = store::packagedSettingsFolder (local.toStdString(), packageFamilyName().toStdString());
         if (path.empty())
             return juce::File();
-        juce::File f (juce::String::fromUTF8 (path.c_str()));
+        juce::File f (lynx::utf8text::toJuce (path));
         if (! f.createDirectory())
             return juce::File();
         migrateFromUnpackaged (f);

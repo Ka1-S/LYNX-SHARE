@@ -1,4 +1,5 @@
 #include "ui/QuickPick.h"
+#include "engine/SafeText.h"
 
 #include "core/PluginPicks.h" // (round 190qi's Recent list: the extra's switch)
 #include "core/Rack.h"
@@ -161,7 +162,7 @@ bool categorizedItems (juce::PopupMenu& menu, AudioEngine& engine, const std::ve
     };
     std::function<juce::PopupMenu (const plugincatalog::MenuFolder&)> submenu = [&] (const plugincatalog::MenuFolder& f) {
         juce::PopupMenu m;
-        for (const auto& sub : f.sub) m.addSubMenu (juce::String::fromUTF8 (sub.name.c_str()), submenu (sub));
+        for (const auto& sub : f.sub) m.addSubMenu (lynx::utf8text::toJuce (sub.name), submenu (sub));
         addItems (m, f.items);
         return m;
     };
@@ -180,11 +181,11 @@ bool categorizedItems (juce::PopupMenu& menu, AudioEngine& engine, const std::ve
         {
             if (view == plugincatalog::MenuView::tree)
             {
-                menu.addSubMenu (juce::String::fromUTF8 (f.name.c_str()), submenu (f));
+                menu.addSubMenu (lynx::utf8text::toJuce (f.name), submenu (f));
                 continue;
             }
-            menu.addSectionHeader (juce::String::fromUTF8 (f.name.c_str()));
-            for (const auto& sub : f.sub) menu.addSubMenu (juce::String::fromUTF8 (sub.name.c_str()), submenu (sub));
+            menu.addSectionHeader (lynx::utf8text::toJuce (f.name));
+            for (const auto& sub : f.sub) menu.addSubMenu (lynx::utf8text::toJuce (sub.name), submenu (sub));
             addItems (menu, f.items);
         }
         // Tree: the folders as submenus first, then the root entries
@@ -291,13 +292,13 @@ juce::File pluginDatabaseFolder()
 
 juce::File pluginDatabaseFolder (bool instruments, const std::string& userFolder)
 {
-    return juce::File (juce::String::fromUTF8 (plugindb::folderOnDisk (pluginDatabaseFolder().getFullPathName().toStdString(), instruments, userFolder).c_str()));
+    return juce::File (lynx::utf8text::toJuce (plugindb::folderOnDisk (pluginDatabaseFolder().getFullPathName().toStdString(), instruments, userFolder)));
 }
 
 juce::File pluginDatabaseEntry (const std::string& key, bool instruments)
 {
     const auto path = plugindb::entryFile (pluginDatabaseFolder().getFullPathName().toStdString(), key, instruments);
-    return path.empty() ? juce::File() : juce::File (juce::String::fromUTF8 (path.c_str()));
+    return path.empty() ? juce::File() : juce::File (lynx::utf8text::toJuce (path));
 }
 
 namespace
@@ -401,19 +402,19 @@ juce::String shownName (AudioEngine& engine, const std::string& key, const juce:
 {
     const auto& names = engine.getPluginHost().pluginNames();
     if (const auto it = names.find (key); it != names.end())
-        return juce::String::fromUTF8 (it->second.c_str());
+        return lynx::utf8text::toJuce (it->second);
     return original;
 }
 
 juce::String slotName (AudioEngine& engine, const EffectSlot& slot)
 {
     if (! slot.title.empty()) // (round 190tc: the slot's own name, FL's "Plugin name" box / the .flp's)
-        return juce::String::fromUTF8 (slot.title.c_str());
-    const auto original = juce::String::fromUTF8 (projectcontents::effectSlotName (slot).c_str());
+        return lynx::utf8text::toJuce (slot.title);
+    const auto original = lynx::utf8text::toJuce (projectcontents::effectSlotName (slot));
     if (slot.kind == EffectKind::plugin)
         return slot.plugin.id.empty() ? original : shownName (engine, slot.plugin.id, original);
     if (slot.kind == EffectKind::patcher && slot.patcher.isRack()) // (round 183c: a rack: its name, else its kind's)
-        return slot.patcher.rack.front().name.empty() ? tr ("Audio Effect Rack") : juce::String::fromUTF8 (slot.patcher.rack.front().name.c_str());
+        return slot.patcher.rack.front().name.empty() ? tr ("Audio Effect Rack") : lynx::utf8text::toJuce (slot.patcher.rack.front().name);
     if (slot.isSubstitute() || original != juce::String (effectInfo (slot.kind).name)) // (a stand-in shows what it stands for)
         return original;
     return shownName (engine, std::string ("lynx:fx:") + effectInfo (slot.kind).name, original);
@@ -450,7 +451,7 @@ std::vector<Pick> renamed (AudioEngine& engine, const std::vector<Entry>& entrie
     const auto& names = engine.getPluginHost().pluginNames();
     for (const auto& e : entries)
         if (const auto it = names.find (e.key); it != names.end())
-            out.push_back ({ juce::String::fromUTF8 (it->second.c_str()), [make = e.make, add] {
+            out.push_back ({ lynx::utf8text::toJuce (it->second), [make = e.make, add] {
                                 if (auto thing = make())
                                     add (std::move (*thing));
                             } });

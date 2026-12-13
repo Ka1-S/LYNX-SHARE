@@ -82,7 +82,7 @@
                     if (fx == nullptr || ! unresolved.empty() || ! finite || rms < 0.003 || peak > 1.0)
                     {
                         ++bad;
-                        problems.add (juce::String (effectInfo (kind).name) + " / " + juce::String::fromUTF8 (preset.name.c_str()) + ": "
+                        problems.add (juce::String (effectInfo (kind).name) + " / " + lynx::utf8text::toJuce (preset.name) + ": "
                                       + (fx == nullptr ? juce::String ("no effect")
                                                        : ! unresolved.empty() ? "unresolved " + juce::String (unresolved.front())
                                                                               : "rms " + juce::String (rms, 4) + " peak " + juce::String (peak, 3) + (finite ? "" : " NaN")));
@@ -181,9 +181,9 @@
             const auto menu = nativePresetMenuForCheck (*editor);
             const auto list = rows (menu);
             log << "     " << name << " list: " << list.joinIntoString (" | ").substring (0, 400) << "\n";
-            const auto firstOwn = bank.empty() ? -1 : list.indexOf (juce::String::fromUTF8 (bank.front().name.c_str()));
+            const auto firstOwn = bank.empty() ? -1 : list.indexOf (lynx::utf8text::toJuce (bank.front().name));
             const auto header = list.indexOf ("#LYNX");
-            check (name + ": LYNX's bank in the list", firstOwn >= 0 && list.indexOf (juce::String::fromUTF8 (bank.back().name.c_str())) > firstOwn);
+            check (name + ": LYNX's bank in the list", firstOwn >= 0 && list.indexOf (lynx::utf8text::toJuce (bank.back().name)) > firstOwn);
             check (name + ": FL's presets first, then the \"LYNX\" group (none without FL)",
                    (header < 0 && firstOwn == 0) || (header > 0 && header == firstOwn - 1), "header " + juce::String (header) + ", first " + juce::String (firstOwn));
             check (name + ": Randomize and Hybridize after the presets", list.indexOf (tr ("Randomize")) > firstOwn && list.indexOf (tr ("Hybridize")) > firstOwn);
@@ -199,24 +199,24 @@
             const auto& afterStep = engine.getSong().mixer[1].effects[0];
             const auto stepLabel = engine.getHistoryLabel (engine.getHistoryPosition());
             check (name + ": ▶ loads the list's first preset", ! afterStep.presetName.empty() && (withFl || afterStep.presetName == bank.front().name),
-                   juce::String::fromUTF8 (afterStep.presetName.c_str()));
+                   lynx::utf8text::toJuce (afterStep.presetName));
             check (name + ": ▶ is one undo step \"next/previous preset\" and marks the project modified",
                    stepLabel.action == undonames::Action::presetStep && engine.isModified() && engine.canUndo());
             // ◀ from the first wraps to the last: LYNX's last (a test profile has no user presets)
             nativePresetStepForCheck (*editor, -1);
             settle (10);
             check (name + ": ◀ wraps to the end of the list", withFl || engine.getSong().mixer[1].effects[0].presetName == bank.back().name,
-                   juce::String::fromUTF8 (engine.getSong().mixer[1].effects[0].presetName.c_str()));
+                   lynx::utf8text::toJuce (engine.getSong().mixer[1].effects[0].presetName));
 
             // a pick from the list: LYNX's second preset, one undo step "select preset"
             const auto chosen = bank.size() > 1 ? bank[1] : bank.front();
-            const auto picked = pick (nativePresetMenuForCheck (*editor), juce::String::fromUTF8 (chosen.name.c_str()));
+            const auto picked = pick (nativePresetMenuForCheck (*editor), lynx::utf8text::toJuce (chosen.name));
             settle (10);
             const auto& afterPick = engine.getSong().mixer[1].effects[0];
-            check (name + ": a pick from the list loads it", picked && afterPick.presetName == chosen.name, juce::String::fromUTF8 (afterPick.presetName.c_str()));
+            check (name + ": a pick from the list loads it", picked && afterPick.presetName == chosen.name, lynx::utf8text::toJuce (afterPick.presetName));
             check (name + ": the pick is one undo step \"select preset\"",
                    engine.getHistoryLabel (engine.getHistoryPosition()).action == undonames::Action::presetSelect);
-            check (name + ": the box shows the preset's name", nativePresetTextForCheck (*editor) == juce::String::fromUTF8 (chosen.name.c_str()));
+            check (name + ": the box shows the preset's name", nativePresetTextForCheck (*editor) == lynx::utf8text::toJuce (chosen.name));
             if (! chosen.state.empty())
                 check (name + ": the preset brings its own state", afterPick.state.vec() == chosen.state);
             save (*editor, juce::String (c.shot) + "-picked");

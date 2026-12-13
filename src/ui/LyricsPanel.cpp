@@ -1,4 +1,5 @@
 #include "ui/LyricsPanel.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "engine/AudioEngine.h"
@@ -214,7 +215,7 @@ void LyricsPanel::refresh()
 {
     if (dirty)
         return; // (what is being typed wins; it reaches the project at the next pause)
-    const auto want = juce::String::fromUTF8 (engine.getSong().info.comments.c_str());
+    const auto want = lynx::utf8text::toJuce (engine.getSong().info.comments);
     if (want != editorText())
     {
         const juce::ScopedValueSetter<bool> guard (updating, true);
@@ -373,7 +374,7 @@ void LyricsPanel::exportAs (lyrics::Stamps stamps)
 {
     commit();
     const auto& song = engine.getSong();
-    auto name = juce::String::fromUTF8 (song.info.title.c_str()).trim();
+    auto name = lynx::utf8text::toJuce (song.info.title).trim();
     if (name.isEmpty())
         name = tr ("Lyrics");
     const auto start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::File::createLegalFileName (name) + ".txt");
@@ -386,7 +387,7 @@ void LyricsPanel::exportAs (lyrics::Stamps stamps)
                            if (! file.hasFileExtension ("txt"))
                                file = file.withFileExtension ("txt");
                            const auto text = lyrics::exportText (engine.getSong(), stamps);
-                           if (! safewrite::replaceWithText (file, juce::String::fromUTF8 (text.c_str()), false, false, "\n"))
+                           if (! safewrite::replaceWithText (file, lynx::utf8text::toJuce (text), false, false, "\n"))
                                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export the notes"),
                                                                        tr ("Could not write {0}", { file.getFileName() }));
                        });

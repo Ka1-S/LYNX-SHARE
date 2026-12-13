@@ -989,7 +989,7 @@ LONG CALLBACK faultProbe (EXCEPTION_POINTERS* ep)
 }
 } // namespace
 void installFaultProbe() { AddVectoredExceptionHandler (1, faultProbe); }
-juce::String faultProbeText() { return probeFaulted.load() ? juce::String::fromUTF8 (probeText) : juce::String ("none"); }
+juce::String faultProbeText() { return probeFaulted.load() ? lynx::utf8text::toJuce (probeText) : juce::String ("none"); }
 #else
 void installFaultProbe() {}
 juce::String faultProbeText() { return "n/a"; }

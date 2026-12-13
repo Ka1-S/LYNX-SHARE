@@ -328,7 +328,7 @@
             return result;
         }
         const auto sound = sounds.front();
-        const auto label = juce::String::fromUTF8 (sound.name.c_str());
+        const auto label = lynx::utf8text::toJuce (sound.name);
         BrowserComponent::setDraggedPluginForCheck ([sound]() { return soundlib::channelFor (sound); }, nullptr);
         const juce::var drag (juce::String (BrowserComponent::generatorDragDescription) + "|" + label);
         const auto w = 1600, h = 900;
@@ -404,7 +404,7 @@
             const auto made = tracksBefore;
             const auto kind = st::kindOf (song, made);
             check ("dropped: a new instrument track", kind.has_value() && *kind == st::Kind::instrument && st::nextEmptyTrack (song) == made + 1);
-            const auto name = made < (int) song.playlistTracks.size() ? juce::String::fromUTF8 (song.playlistTracks[(std::size_t) made].name.c_str()) : juce::String();
+            const auto name = made < (int) song.playlistTracks.size() ? lynx::utf8text::toJuce (song.playlistTracks[(std::size_t) made].name) : juce::String();
             check ("named after the sound", name == label, name + " / " + label);
             const Clip* clip = nullptr;
             for (const auto& c : song.playlist)
@@ -415,7 +415,7 @@
             bool soundKept = false;
             if (const auto expected = soundlib::channelFor (sound))
                 for (const auto& c : song.channels)
-                    soundKept = soundKept || (c.instrument == expected->instrument && juce::String::fromUTF8 (c.name.c_str()) == label);
+                    soundKept = soundKept || (c.instrument == expected->instrument && lynx::utf8text::toJuce (c.name) == label);
             check ("the track plays the sound", soundKept);
             check ("one undo step", offline.getHistorySize() == history + 1, juce::String (history) + " -> " + juce::String (offline.getHistorySize()));
             if (shots.isNotEmpty())

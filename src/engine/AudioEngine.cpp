@@ -160,7 +160,7 @@ juce::File saveEmbeddedOnce (const juce::File& file, const std::vector<std::uint
 
 juce::String embeddedSampleFileName (const std::string& name, const juce::String& hash)
 {
-    auto stem = juce::String::fromUTF8 (name.c_str());
+    auto stem = lynx::utf8text::toJuce (name);
     juce::String ext (".wav");
     const auto dot = stem.lastIndexOfChar ('.');
     if (dot > 0)
@@ -2506,7 +2506,7 @@ void AudioEngine::updateAudioRecording()
         if (take->failed.load() && recordingError.isEmpty())
         {
             recordingError = take->writer.error().empty() ? juce::String ("could not write ") + take->file.getFullPathName()
-                                                          : juce::String::fromUTF8 (take->writer.error().c_str()) + ": " + take->file.getFullPathName();
+                                                          : lynx::utf8text::toJuce (take->writer.error()) + ": " + take->file.getFullPathName();
             notify (InputIssue::failed, take->track, recordingError);
         }
 
@@ -2591,7 +2591,7 @@ void AudioEngine::setRecordingSettings (const RecordingSettings& settings)
          << "pingOutput=" << settings.pingOutput << "\n"
          << "pingInput=" << settings.pingInput << "\n";
     for (const auto& [key, samples] : settings.measured)
-        text << "measured=" << samples << "\t" << juce::String::fromUTF8 (key.c_str()) << "\n";
+        text << "measured=" << samples << "\t" << lynx::utf8text::toJuce (key) << "\n";
     if (deviceStateSaver != nullptr) // (a headless engine — tests, export — keeps the user's file as it is)
         safewrite::replaceWithText (recordingSettingsFile(), text);
     sendChangeMessage();
@@ -2823,13 +2823,13 @@ void AudioEngine::startAudioTake()
     {
         juce::String insert;
         if (w.track >= 0) // (round 190to: the Master's take is "<project>_<date>_Master", FL's name, raw a09)
-            insert = ! song.mixer[(std::size_t) w.track].name.empty() ? juce::String::fromUTF8 (song.mixer[(std::size_t) w.track].name.c_str())
+            insert = ! song.mixer[(std::size_t) w.track].name.empty() ? lynx::utf8text::toJuce (song.mixer[(std::size_t) w.track].name)
                      : w.track == 0                                    ? juce::String ("Master")
                                                                        : "Insert " + juce::String (w.track);
         if (w.dry)
             insert += " DI"; // the dry take of "also record the dry input (LYNX)"
         juce::File file;
-        auto recordTo = w.track >= 0 ? juce::String::fromUTF8 (song.mixer[(std::size_t) w.track].recordTo.c_str()) : juce::String();
+        auto recordTo = w.track >= 0 ? lynx::utf8text::toJuce (song.mixer[(std::size_t) w.track].recordTo) : juce::String();
         if (! juce::File::isAbsolutePath (recordTo)) // (an imported "C:\\..." on Linux / macOS: not a place here; round 190ri)
             recordTo.clear();
         if (w.dry && recordTo.isNotEmpty())
@@ -2841,17 +2841,17 @@ void AudioEngine::startAudioTake()
             const auto target = juce::File (recordTo).withFileExtension (".wav");
             target.getParentDirectory().createDirectory();
             const auto unique = safety::uniqueName (target.getFileNameWithoutExtension().toStdString(), [&target, &made] (const std::string& n) {
-                const auto f = target.getSiblingFile (juce::String::fromUTF8 (n.c_str()) + ".wav");
+                const auto f = target.getSiblingFile (lynx::utf8text::toJuce (n) + ".wav");
                 return f.exists() || std::any_of (made.begin(), made.end(), [&f] (const std::shared_ptr<Take>& t) { return t->file == f; });
             });
-            file = target.getSiblingFile (juce::String::fromUTF8 (unique.c_str()) + ".wav");
+            file = target.getSiblingFile (lynx::utf8text::toJuce (unique) + ".wav");
         }
         else if (recordingSettings.trackTakeNames)
         {
             // "<Insert>_Take<N>.wav", N raised until the name is free (round 163)
             for (int n = 1; n < 100000; ++n)
             {
-                file = folder.getChildFile (juce::File::createLegalFileName (juce::String::fromUTF8 (takes::takeName (insert.toStdString(), n).c_str())) + ".wav");
+                file = folder.getChildFile (juce::File::createLegalFileName (lynx::utf8text::toJuce (takes::takeName (insert.toStdString(), n))) + ".wav");
                 if (! file.exists() && std::none_of (made.begin(), made.end(), [&file] (const std::shared_ptr<Take>& t) { return t->file == file; }))
                     break;
             }
@@ -2859,13 +2859,12 @@ void AudioEngine::startAudioTake()
         else
         {
             // FL's name (REA round 134): "<project>_<yyyy-mm-dd hh-mm-ss>_<insert name>", "_2", "_3"... when taken
-            const auto name = juce::File::createLegalFileName (juce::String::fromUTF8 (
-                safety::recordingName (recordingStem.toStdString(), now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(),
-                                       now.getMinutes(), now.getSeconds(), insert.toStdString()).c_str()));
+            const auto name = juce::File::createLegalFileName (lynx::utf8text::toJuce (safety::recordingName (recordingStem.toStdString(), now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(),
+                                       now.getMinutes(), now.getSeconds(), insert.toStdString())));
             const auto unique = safety::uniqueName (name.toStdString(), [&folder] (const std::string& n) {
-                return folder.getChildFile (juce::String::fromUTF8 (n.c_str()) + ".wav").exists();
+                return folder.getChildFile (lynx::utf8text::toJuce (n) + ".wav").exists();
             });
-            file = folder.getChildFile (juce::String::fromUTF8 (unique.c_str()) + ".wav");
+            file = folder.getChildFile (lynx::utf8text::toJuce (unique) + ".wav");
         }
 
         auto take = std::make_shared<Take>();
@@ -2954,7 +2953,7 @@ void AudioEngine::writeJournals()
         j.playlistTrack = -1;
         j.project = recordingStem.toStdString();
         const auto journal = journalFor (take->file);
-        safewrite::replaceWithText (journal, juce::String::fromUTF8 (takes::journalText (j).c_str()));
+        safewrite::replaceWithText (journal, lynx::utf8text::toJuce (takes::journalText (j)));
         list.addIfNotAlreadyThere (journal.getFullPathName());
         ++k;
     }
@@ -3177,7 +3176,7 @@ int AudioEngine::placeRecoveredTakes (const std::vector<takes::Journal>& recover
         const auto placement = takes::place (j.firstTick, (double) frames * j.ticksPerSample, j.ticksPerSample, j.latency);
         if (! placement.valid())
             continue;
-        const juce::File wav (juce::String::fromUTF8 (j.wav.c_str()));
+        const juce::File wav (lynx::utf8text::toJuce (j.wav));
         placed.push_back ({ { j.wav, wav.getFileNameWithoutExtension().toStdString(), j.insert }, takes::punch (placement, {}) });
     }
     if (! placed.empty())
@@ -3194,7 +3193,7 @@ void AudioEngine::forgetInterruptedTakes (const std::vector<takes::Journal>& rec
     juce::StringArray list (juce::StringArray::fromLines (inProgressFile().loadFileAsString()));
     for (const auto& j : recovered)
     {
-        const auto journal = journalFor (juce::File (juce::String::fromUTF8 (j.wav.c_str())));
+        const auto journal = journalFor (juce::File (lynx::utf8text::toJuce (j.wav)));
         journal.deleteFile();
         list.removeString (journal.getFullPathName());
     }
@@ -3423,7 +3422,7 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
 
     // the external clock LYNX follows (round 165f): clock, start / stop / continue, song position
     if (m.getRawDataSize() > 0 && (m.getRawData()[0] >= 0xf2) && (source != nullptr || rawPort)
-        && midiSync.handleInput (source != nullptr ? source->getName() : juce::String::fromUTF8 (deviceName.c_str()), m))
+        && midiSync.handleInput (source != nullptr ? source->getName() : lynx::utf8text::toJuce (deviceName), m))
         return;
 
     midiActivity.fetch_add (1, std::memory_order_relaxed); // the toolbar's MIDI input light
@@ -3823,9 +3822,9 @@ void AudioEngine::enableAllMidiInputs()
         configureMidiOutputs(); // (sync / notes-off / port outputs: closed when gone, opened again by name)
         juce::StringArray added, removed;
         for (const auto& n : change.added)
-            added.add (juce::String::fromUTF8 (n.c_str()));
+            added.add (lynx::utf8text::toJuce (n));
         for (const auto& n : change.removed)
-            removed.add (juce::String::fromUTF8 (n.c_str()));
+            removed.add (lynx::utf8text::toJuce (n));
         if (onMidiDevicesChanged && (! added.isEmpty() || ! removed.isEmpty()))
             onMidiDevicesChanged (added, removed);
         sendChangeMessage();
@@ -3878,7 +3877,7 @@ juce::StringArray AudioEngine::getMidiInputNames() const
     for (const auto& d : juce::MidiInput::getAvailableDevices())
         names.add (d.name);
     for (const auto& port : getRawMidiPorts())
-        names.addIfNotAlreadyThere (juce::String::fromUTF8 (port.name.c_str()));
+        names.addIfNotAlreadyThere (lynx::utf8text::toJuce (port.name));
     return names;
 }
 
@@ -4081,7 +4080,7 @@ void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& 
             if (lazyStop.load())
                 return;
             const auto t = std::chrono::steady_clock::now();
-            const auto name = juce::String::fromUTF8 (p.c_str());
+            const auto name = lynx::utf8text::toJuce (p);
             if (auto data = library.loadMapped (name))
             {
                 if (const auto it = stretches.find (p); it != stretches.end() && data->frames() > 0)
@@ -4179,7 +4178,7 @@ int AudioEngine::restretchAll()
     for (const auto& c : song.channels)
         if ((c.instrument == InstrumentKind::sampler || c.instrument == InstrumentKind::audioClip) && ! c.samplePath.empty()
             && c.sampler.keepPitch && c.sampler.stretchBeats > 0.0f)
-            samples.forget (juce::String::fromUTF8 (c.samplePath.c_str()));
+            samples.forget (lynx::utf8text::toJuce (c.samplePath));
     lastPublishedShape.song.bpm = -1.0; // (no stretched channel is kept from the last rack: each one is built again)
     publishSong();
     return count;
@@ -4206,7 +4205,7 @@ juce::StringArray AudioEngine::getActiveMidiInputs() const
             names.add (device.name);
     if (rawMidi != nullptr) // (issue #474)
         for (const auto& name : rawMidi->openNames())
-            names.add (juce::String::fromUTF8 (name.c_str()));
+            names.add (lynx::utf8text::toJuce (name));
 
     return names;
 }
@@ -4549,7 +4548,7 @@ std::vector<std::shared_ptr<const SampleData>> decodeSamplesInParallel (SampleLi
     std::mutex keep;
     auto worker = [&] {
         for (auto i = next++; i < paths.size(); i = next++)
-            if (auto sample = samples.load (juce::String::fromUTF8 (paths[i].c_str())))
+            if (auto sample = samples.load (lynx::utf8text::toJuce (paths[i])))
             {
                 const std::scoped_lock l (keep);
                 decoded.push_back (std::move (sample));
@@ -4994,7 +4993,7 @@ void AudioEngine::sessionStep (bool redo)
         const auto savedTargetHash = remote ? remoteDeviceStateHashOf (next) : juce::String();
         juce::StringArray names;
         for (const auto& key : skipped)
-            names.addIfNotAlreadyThere (juce::String::fromUTF8 (live::describe (key, song, [] (const char* s) { return tr (s).toStdString(); }).c_str()));
+            names.addIfNotAlreadyThere (lynx::utf8text::toJuce (live::describe (key, song, [] (const char* s) { return tr (s).toStdString(); })));
         const auto fresh = remote ? remoteFreshTargets (*before, next) : std::unordered_set<std::uint64_t>();
         const juce::ScopedValueSetter<std::unordered_set<std::uint64_t>> freshPolicy (remoteFreshInstances, fresh);
         if (remoteHistoryApiStep && remoteHistoryCancelled && remoteHistoryCancelled())
@@ -5699,7 +5698,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             const auto t = std::chrono::steady_clock::now();
             // (the path as it is when it is a plain absolute one: platform::localFile's own check of it, a file system
             // round trip per sample on Linux / macOS, is what the folder's listing answers)
-            const auto raw = juce::String::fromUTF8 (path.c_str());
+            const auto raw = lynx::utf8text::toJuce (path);
 #if JUCE_WINDOWS
             const auto file = platform::localFile (raw);
 #else
@@ -5723,7 +5722,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                         std::error_code typeError;
                         if (it->is_directory (typeError))
                             continue;
-                        const auto entry = juce::String::fromUTF8 (upath::toUtf8 (it->path().filename()).c_str());
+                        const auto entry = lynx::utf8text::toJuce (upath::toUtf8 (it->path().filename()));
                         lists.first.insert (entry.toStdString());
                         lists.second.insert (entry.toLowerCase().toStdString());
                     }
@@ -5753,13 +5752,13 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         };
         auto decoded = std::make_shared<std::vector<std::shared_ptr<const SampleData>>>();
         options.sampleFrames = [&library, decoded] (const std::string& path) -> std::int64_t {
-            const auto sample = library.load (juce::String::fromUTF8 (path.c_str()));
+            const auto sample = library.load (lynx::utf8text::toJuce (path));
             if (sample != nullptr)
                 decoded->push_back (sample); // kept: the rack uses it next (it was decoded twice before)
             return sample != nullptr ? (std::int64_t) sample->frames() : 0;
         };
         options.sampleSeconds = [&library, decoded] (const std::string& path) -> double {
-            const auto sample = library.load (juce::String::fromUTF8 (path.c_str()));
+            const auto sample = library.load (lynx::utf8text::toJuce (path));
             if (sample == nullptr || sample->sampleRate <= 0.0)
                 return 0.0;
             decoded->push_back (sample);
@@ -5854,7 +5853,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                     folder.createDirectory();
                 }
                 moduleOptions.saveSample = [folder] (const std::vector<std::uint8_t>& wav, const std::string& name) -> std::string {
-                    const auto target = folder.getChildFile (juce::File::createLegalFileName (juce::String::fromUTF8 (name.c_str())));
+                    const auto target = folder.getChildFile (juce::File::createLegalFileName (lynx::utf8text::toJuce (name)));
                     juce::MemoryBlock existing;
                     if (target.existsAsFile() && target.loadFileAsData (existing) && existing.getSize() == wav.size()
                         && std::memcmp (existing.getData(), wav.data(), wav.size()) == 0)
@@ -6011,7 +6010,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             for (auto i = next++; i < paths.size(); i = next++)
             {
                 const auto t = std::chrono::steady_clock::now();
-                auto sample = library.load (juce::String::fromUTF8 (paths[i].c_str()));
+                auto sample = library.load (lynx::utf8text::toJuce (paths[i]));
                 loadtrace::add ("sample_decode", loadtrace::msSince (t));
                 {
                     const std::scoped_lock l (keep);
@@ -6020,7 +6019,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                 }
                 const auto n = ++done;
                 loadtrace::step ((int) n, (int) paths.size(),
-                                 juce::File::createFileWithoutCheckingPath (juce::String::fromUTF8 (paths[i].c_str())).getFileName().toStdString());
+                                 juce::File::createFileWithoutCheckingPath (lynx::utf8text::toJuce (paths[i])).getFileName().toStdString());
             }
         };
         const auto threads = (std::size_t) juce::jlimit (1, 6, juce::SystemStats::getNumCpus() - 1);
@@ -6050,7 +6049,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         for (const auto& c : out.song.channels)
             if ((c.instrument == InstrumentKind::sampler || c.instrument == InstrumentKind::audioClip) && c.zones.empty() && ! c.samplePath.empty()
                 && c.sampler.keepPitch && c.sampler.stretchBeats > 0.0f && lazySet.count (c.samplePath) == 0)
-                if (const auto data = library.load (juce::String::fromUTF8 (c.samplePath.c_str())); data != nullptr && data->frames() > 0)
+                if (const auto data = library.load (lynx::utf8text::toJuce (c.samplePath)); data != nullptr && data->frames() > 0)
                 {
                     const auto target = c.sampler.stretchBeats * 60.0 / std::max (1.0, out.song.bpm);
                     const auto method = c.sampler.stretchMethod;
@@ -6088,10 +6087,10 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
             auto stretchWorker = [&] {
                 for (auto i = nextStretch++; i < stretches.size(); i = nextStretch++)
                     if (auto stretched = ! stretches[i].variant.empty()
-                                             ? library.loadStretchedSpan (juce::String::fromUTF8 (stretches[i].path.c_str()), stretches[i].variant,
+                                             ? library.loadStretchedSpan (lynx::utf8text::toJuce (stretches[i].path), stretches[i].variant,
                                                                           stretches[i].span, stretches[i].ratio, stretches[i].method, stretches[i].semitones,
                                                                           stretches[i].options)
-                                             : library.loadStretched (juce::String::fromUTF8 (stretches[i].path.c_str()), stretches[i].ratio, stretches[i].method, stretches[i].semitones, stretches[i].map,
+                                             : library.loadStretched (lynx::utf8text::toJuce (stretches[i].path), stretches[i].ratio, stretches[i].method, stretches[i].semitones, stretches[i].map,
                                                                       stretches[i].options))
                     {
                         const std::scoped_lock l (keep); // held until the rack is built (the cache drops unused lengths)
@@ -6111,7 +6110,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
     }
     catch (const flp::Error& e)
     {
-        out.error = juce::String::fromUTF8 (e.what());
+        out.error = lynx::utf8text::toJuce (e.what());
     }
     // round 190wx (G-3, L-9): a file whose sizes ask for more memory than there is, or that makes a reader throw, is
     // refused as damaged; an uncaught std::bad_alloc ended LYNX
@@ -6446,7 +6445,7 @@ RackState::Factories AudioEngine::rackFactories()
 {
     RackState::Factories factories;
     factories.samples = [this] (const std::string& path) {
-        const auto name = juce::String::fromUTF8 (path.c_str());
+        const auto name = lynx::utf8text::toJuce (path);
         if (isLazySample (path)) // (round 190xe: read after the open; the channel gets it with its batch)
         {
             const loadtrace::Scope timing ("rack_samples_lazy");
@@ -6463,17 +6462,17 @@ RackState::Factories AudioEngine::rackFactories()
     };
     factories.stretchedSamples = [this] (const std::string& path, double ratio, StretchMethod method, double semitones, const StretchMap& map,
                                          const StretchOptions& options) -> std::shared_ptr<const SampleData> {
-        if (isLazySample (path) && samples.findLoaded (juce::String::fromUTF8 (path.c_str())) == nullptr)
+        if (isLazySample (path) && samples.findLoaded (lynx::utf8text::toJuce (path)) == nullptr)
             return nullptr; // (round 190xe: stretched once its file is read)
         const loadtrace::Scope timing ("rack_stretch");
-        return samples.loadStretched (juce::String::fromUTF8 (path.c_str()), ratio, method, semitones, map, options);
+        return samples.loadStretched (lynx::utf8text::toJuce (path), ratio, method, semitones, map, options);
     };
     factories.stretchedSpans = [this] (const std::string& path, const std::string& variant, const std::shared_ptr<const SampleData>& span,
                                        double ratio, StretchMethod method, double semitones, const StretchOptions& options) -> std::shared_ptr<const SampleData> {
         if (span == nullptr && isLazySample (path))
             return nullptr; // (round 190xe)
         const loadtrace::Scope timing ("rack_stretch");
-        return samples.loadStretchedSpan (juce::String::fromUTF8 (path.c_str()), variant, span, ratio, method, semitones, options);
+        return samples.loadStretchedSpan (lynx::utf8text::toJuce (path), variant, span, ratio, method, semitones, options);
     };
     factories.pluginInstruments = [this] (const PluginRef& ref, double sr) { return plugins.makeInstrument (ref, sr); };
     factories.pluginEffects = [this] (const PluginRef& ref, double sr) { return plugins.makeEffect (ref, sr); };
@@ -6677,7 +6676,7 @@ void AudioEngine::publishSong()
         if (const auto& f = songNow.channels[i].freeze; f.on())
         {
             const auto* whole = standins::find (f.stems, 0, false);
-            if (whole != nullptr && juce::File (juce::String::fromUTF8 (whole->path.c_str())).existsAsFile())
+            if (whole != nullptr && juce::File (lynx::utf8text::toJuce (whole->path)).existsAsFile())
                 continue;
             if (! thawedSong)
                 thawedSong = song;
@@ -6733,7 +6732,7 @@ void AudioEngine::publishSong()
     {
         if (araHost == nullptr)
         {
-            araHost = std::make_unique<AraHost> (plugins, [this] (const std::string& path) { return samples.load (juce::String::fromUTF8 (path.c_str())); });
+            araHost = std::make_unique<AraHost> (plugins, [this] (const std::string& path) { return samples.load (lynx::utf8text::toJuce (path)); });
             araHost->onPlaybackRequest = [this] (int request, double seconds) {
                 if (request == 0)
                     play();
@@ -7809,7 +7808,7 @@ void AudioEngine::watchAudioDevice()
         for (auto* type : deviceManager.getAvailableDeviceTypes())
             if (type->getTypeName().toStdString() == d.type)
             {
-                const auto name = juce::String::fromUTF8 (d.name.c_str());
+                const auto name = lynx::utf8text::toJuce (d.name);
                 return type->getDeviceNames (false).contains (name) || type->getDeviceNames (true).contains (name);
             }
         return false;
@@ -7830,7 +7829,7 @@ void AudioEngine::watchAudioDevice()
             lostDeviceSetup = runningDeviceSetup;
             deviceReopenTries = 0;
             deviceReopenMs = juce::Time::getMillisecondCounter();
-            const auto name = juce::String::fromUTF8 (deviceWatch.lost().name.c_str());
+            const auto name = lynx::utf8text::toJuce (deviceWatch.lost().name);
             const auto recordingStopped = transport.recording.load();
             if (recordingStopped)
             {
@@ -7848,9 +7847,9 @@ void AudioEngine::watchAudioDevice()
                 return;
             deviceReopenMs = ms;
             const auto wanted = deviceWatch.lost();
-            const auto name = juce::String::fromUTF8 (wanted.name.c_str());
+            const auto name = lynx::utf8text::toJuce (wanted.name);
             if (deviceManager.getCurrentAudioDeviceType().toStdString() != wanted.type)
-                deviceManager.setCurrentAudioDeviceType (juce::String::fromUTF8 (wanted.type.c_str()), true);
+                deviceManager.setCurrentAudioDeviceType (lynx::utf8text::toJuce (wanted.type), true);
             const auto error = deviceManager.setAudioDeviceSetup (lostDeviceSetup, true);
             auto* opened = deviceManager.getCurrentAudioDevice();
             const deviceloss::Device after { opened != nullptr ? opened->getTypeName().toStdString() : std::string(),
@@ -8188,7 +8187,7 @@ void AudioEngine::updateRealtimeStats()
         auto& mutableUnits = const_cast<RackRenderer::UnitTimes&> (units);
         for (std::size_t c = 0; c < units.channelNs.size(); ++c)
             take (units.channelNs[c], lastChannelNs[c], mutableUnits.channelMaxNs[c], [&] {
-                return c < song.channels.size() ? juce::String::fromUTF8 (song.channels[c].name.c_str()) : "Channel " + juce::String ((int) c + 1);
+                return c < song.channels.size() ? lynx::utf8text::toJuce (song.channels[c].name) : "Channel " + juce::String ((int) c + 1);
             });
         for (std::size_t k = 0; k < units.effectNs.size(); ++k)
             take (units.effectNs[k], lastEffectNs[k], mutableUnits.effectMaxNs[k], [&] {
@@ -8197,9 +8196,9 @@ void AudioEngine::updateRealtimeStats()
                 if (t < song.mixer.size() && slot < song.mixer[t].effects.size())
                 {
                     const auto& fx = song.mixer[t].effects[slot];
-                    effect = juce::String::fromUTF8 (fx.plugin.name.empty() ? effectInfo (fx.kind).name : fx.plugin.name.c_str());
+                    effect = lynx::utf8text::toJuce (fx.plugin.name.empty() ? effectInfo (fx.kind).name : fx.plugin.name);
                 }
-                const auto track = t == 0 ? juce::String ("Master") : (t < song.mixer.size() && ! song.mixer[t].name.empty() ? juce::String::fromUTF8 (song.mixer[t].name.c_str())
+                const auto track = t == 0 ? juce::String ("Master") : (t < song.mixer.size() && ! song.mixer[t].name.empty() ? lynx::utf8text::toJuce (song.mixer[t].name)
                                                                                                                : "Insert " + juce::String ((int) t));
                 return track + " / " + juce::String ((int) slot + 1) + " " + effect;
             });
@@ -8251,7 +8250,7 @@ juce::String AudioEngine::unitDisplayName (std::uint32_t unit) const
     if (dropouts::isChannel (unit))
     {
         const auto c = (std::size_t) dropouts::channelOf (unit);
-        return c < song.channels.size() ? juce::String::fromUTF8 (song.channels[c].name.c_str()) : "Channel " + juce::String ((int) c + 1);
+        return c < song.channels.size() ? lynx::utf8text::toJuce (song.channels[c].name) : "Channel " + juce::String ((int) c + 1);
     }
     const auto k = dropouts::effectKeyOf (unit);
     const auto t = k / (std::size_t) maxEffectSlots, slot = k % (std::size_t) maxEffectSlots;
@@ -8259,9 +8258,9 @@ juce::String AudioEngine::unitDisplayName (std::uint32_t unit) const
     if (t < song.mixer.size() && slot < song.mixer[t].effects.size())
     {
         const auto& fx = song.mixer[t].effects[slot];
-        effect = juce::String::fromUTF8 (fx.plugin.name.empty() ? effectInfo (fx.kind).name : fx.plugin.name.c_str());
+        effect = lynx::utf8text::toJuce (fx.plugin.name.empty() ? effectInfo (fx.kind).name : fx.plugin.name);
     }
-    const auto track = t == 0 ? juce::String ("Master") : (t < song.mixer.size() && ! song.mixer[t].name.empty() ? juce::String::fromUTF8 (song.mixer[t].name.c_str())
+    const auto track = t == 0 ? juce::String ("Master") : (t < song.mixer.size() && ! song.mixer[t].name.empty() ? lynx::utf8text::toJuce (song.mixer[t].name)
                                                                                                                : "Insert " + juce::String ((int) t));
     return track + " / " + juce::String ((int) slot + 1) + " " + effect;
 }
@@ -8973,7 +8972,7 @@ void validateRemoteStates (const Song& song)
     const auto check = [] (const PluginRef& ref) {
         if (ref.state.empty()) return;
         juce::MemoryBlock bytes;
-        if (! bytes.fromBase64Encoding (juce::String::fromUTF8 (ref.state.c_str())))
+        if (! bytes.fromBase64Encoding (lynx::utf8text::toJuce (ref.state)))
             throw RemoteError ("invalid", "Hosted device state must use the native base64 encoding");
     };
     std::function<void (const PatcherDoc&)> graph;

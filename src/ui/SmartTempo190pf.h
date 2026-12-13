@@ -7,6 +7,7 @@
 // Header only: included by PlaylistComponent.cpp (and the shot route, which pictures the window without showing it).
 
 #include <algorithm>
+#include "engine/SafeText.h"
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -220,7 +221,7 @@ inline std::vector<float> smartTempoAudio (AudioEngine& engine, int clipIndex, d
     const auto& clip = song.playlist[(std::size_t) clipIndex];
     if (clip.kind != ClipKind::audio || clip.channel < 0 || clip.channel >= (int) song.channels.size())
         return {};
-    const auto sample = engine.getSampleLibrary().load (juce::String::fromUTF8 (song.channels[(std::size_t) clip.channel].samplePath.c_str()));
+    const auto sample = engine.getSampleLibrary().load (lynx::utf8text::toJuce (song.channels[(std::size_t) clip.channel].samplePath));
     if (sample == nullptr || sample->frames() == 0)
         return {};
     rate = sample->sampleRate;

@@ -46,7 +46,7 @@
         const auto find = [&offline] (const char* name) {
             const auto& song = offline.getSong();
             for (int a = 0; a < (int) song.automations.size(); ++a)
-                if (juce::String::fromUTF8 (song.automations[(std::size_t) a].name.c_str()).startsWithIgnoreCase (name))
+                if (lynx::utf8text::toJuce (song.automations[(std::size_t) a].name).startsWithIgnoreCase (name))
                     return a;
             return -1;
         };
@@ -94,7 +94,7 @@
                             if (it->second == c.index)
                                 ++same;
                             else
-                                moved << " " << juce::String::fromUTF8 (c.name.c_str()) << " " << it->second << "->" << c.index;
+                                moved << " " << lynx::utf8text::toJuce (c.name) << " " << it->second << "->" << c.index;
                         }
                 check ("export in rack order: " + juce::String (same) + " of " + juce::String (compared)
                            + " automation clip channels keep FL's channel number" + moved,

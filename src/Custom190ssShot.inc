@@ -489,7 +489,7 @@
             i18n::apply ("de");
             ui.refreshPinStatesForSnapshot();
             const auto inGerman = ui.resolvePaletteEntry (menuPin.toStdString());
-            check ("#352 pinned in English, the language switched to German: still active (\"" + juce::String::fromUTF8 (inGerman.entry.text.c_str()) + "\")",
+            check ("#352 pinned in English, the language switched to German: still active (\"" + lynx::utf8text::toJuce (inGerman.entry.text) + "\")",
                    inGerman.run != nullptr && inGerman.entry.enabled && ui.pinnedBarForSnapshot().hasPins());
             // a pin kept under its German path (before the ids were English) is read back into the English one
             juce::String germanId;
@@ -510,7 +510,7 @@
             ui.migratePinsForSnapshot();
             const auto& now = ui.getToolbarLayoutForSnapshot().pins;
             check ("#352 a pin saved under the German path (" + germanId + ") is migrated to the English id",
-                   germanId.isNotEmpty() && germanId != menuPin && now.size() == 1 && juce::String::fromUTF8 (now[0].id.c_str()) == menuPin);
+                   germanId.isNotEmpty() && germanId != menuPin && now.size() == 1 && lynx::utf8text::toJuce (now[0].id) == menuPin);
             i18n::apply (langWas);
             l.pins.clear();
             ui.setToolbarLayoutForSnapshot (l);

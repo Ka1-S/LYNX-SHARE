@@ -20,7 +20,7 @@
         const auto& fl = lynx::flStudioAccess();
         if (! fl.roots.data.empty())
         {
-            const auto empty = juce::File (juce::String::fromUTF8 (fl.roots.data.c_str()))
+            const auto empty = juce::File (lynx::utf8text::toJuce (fl.roots.data))
                                    .getChildFile ("Patches/Plugin presets/Generators/Transistor Bass/Empty.fst");
             if (auto tb = lynx::natives::channelFromPresetFile (lynx::InstrumentKind::transistorbass, empty.getFullPathName().toStdString(), fl))
             {

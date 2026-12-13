@@ -31,8 +31,8 @@
         const auto names = [] (const FlPluginDb& db) {
             juce::StringArray s;
             for (const auto& e : db.entries())
-                s.add (juce::String::fromUTF8 (e.name.c_str()) + "|" + juce::String::fromUTF8 (e.vendor.c_str()) + "|" + juce::String::fromUTF8 (e.path.c_str())
-                       + "|" + juce::String ((int) e.format) + "|" + juce::String (e.role) + "|" + juce::String::fromUTF8 (e.source.c_str()));
+                s.add (lynx::utf8text::toJuce (e.name) + "|" + lynx::utf8text::toJuce (e.vendor) + "|" + lynx::utf8text::toJuce (e.path)
+                       + "|" + juce::String ((int) e.format) + "|" + juce::String (e.role) + "|" + lynx::utf8text::toJuce (e.source));
             return s.joinIntoString ("\n");
         };
 

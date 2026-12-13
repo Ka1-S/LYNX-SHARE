@@ -1,4 +1,5 @@
 #include "engine/MidiSyncIo.h"
+#include "engine/SafeText.h"
 
 #include "core/ControllerProfile.h"
 
@@ -51,7 +52,7 @@ void MidiSyncIo::configure (const prefs::MidiPrefs& prefs, bool devices, bool dr
     dry.store (dryRun);
     {
         const juce::SpinLock::ScopedLockType lock (clockNameLock);
-        clockName = juce::String::fromUTF8 (prefs.clockInput.c_str());
+        clockName = lynx::utf8text::toJuce (prefs.clockInput);
     }
     clockOffsetMs.store (juce::jlimit (-1000, 1000, prefs.clockOffsetMs));
     // (the receiver belongs to the MIDI thread: it resets itself on its next message)

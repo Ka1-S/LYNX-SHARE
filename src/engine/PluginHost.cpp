@@ -2375,7 +2375,7 @@ juce::FileSearchPath lv2SearchFolders()
     // round 190xp (W5 K5): LV2_PATH's folders too, as other Linux hosts read them (Nix, Guix, custom prefixes); the scan
     // and the separate-process child both come here
     for (const auto& folder : lv2path::entries (std::getenv ("LV2_PATH"), juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName().toStdString()))
-        folders.addIfNotAlreadyThere (juce::File (juce::String::fromUTF8 (folder.c_str())));
+        folders.addIfNotAlreadyThere (juce::File (lynx::utf8text::toJuce (folder)));
     juce::StringArray lines;
     lines.addLines (platform::settingsFile ("plugin-folders.txt").loadFileAsString());
     for (const auto& line : lines)

@@ -207,7 +207,7 @@
                                                     && song().channels[channels].name == "Bass",
                    juce::String ((int) song().channels.size()));
             check ("mid_drop_pattern_named_after_file", song().patterns.back().name == "workflow-groove" || song().patterns.back().name.find ("groove") != std::string::npos,
-                   juce::String::fromUTF8 (song().patterns.back().name.c_str()));
+                   lynx::utf8text::toJuce (song().patterns.back().name));
             snap ("-mid-dropped.png", 9);
             // on the Lead instrument track: the notes go to its channel
             const auto leadTrack = 2;

@@ -1,4 +1,5 @@
 #include "ui/ChordHelper.h"
+#include "engine/SafeText.h"
 
 #include <limits>
 
@@ -610,7 +611,7 @@ void ChordHelperPanel::resized() {}
 // --- texts ----------------------------------------------------------------------------------------------------------
 juce::String ChordHelperPanel::keyText (const Scale& s) const
 {
-    const auto tonic = juce::String::fromUTF8 (spelledName (spellDegree (s, 0)).c_str());
+    const auto tonic = lynx::utf8text::toJuce (spelledName (spellDegree (s, 0)));
     if (s.mode == Mode::ionian)
         return tr ("{0} major", { tonic });
     if (s.mode == Mode::aeolian)
@@ -623,7 +624,7 @@ juce::String ChordHelperPanel::signatureText (const Scale& s) const
     const auto sig = signatureOf (s);
     juce::StringArray names;
     for (const auto& n : sig.notes)
-        names.add (juce::String::fromUTF8 (spelledName (n).c_str()));
+        names.add (lynx::utf8text::toJuce (spelledName (n)));
     juce::String text;
     if (sig.notes.empty())
         text = tr ("No sharps or flats");
@@ -632,13 +633,13 @@ juce::String ChordHelperPanel::signatureText (const Scale& s) const
     else
         text = sig.flats == 1 ? tr ("1 flat ({0})", { names.joinIntoString (", ") }) : tr ("{0} flats ({1})", { juce::String (sig.flats), names.joinIntoString (", ") });
     if (sig.raised)
-        text += " + " + juce::String::fromUTF8 (spelledName (*sig.raised).c_str());
+        text += " + " + lynx::utf8text::toJuce (spelledName (*sig.raised));
     return text;
 }
 
 juce::String ChordHelperPanel::chordText (const Borrowed& b) const
 {
-    return juce::String::fromUTF8 ((spelledName (b.root) + chordSuffix (b.chord.intervals)).c_str());
+    return lynx::utf8text::toJuce ((spelledName (b.root) + chordSuffix (b.chord.intervals)));
 }
 
 juce::String ChordHelperPanel::movementText (const Borrowed& b) const
@@ -661,7 +662,7 @@ juce::String ChordHelperPanel::detailText (const Borrowed& b) const
     text += juce::String::fromUTF8 ("  \xc2\xb7  ");
     text += b.commonTones == 0 ? tr ("no common tones") : b.commonTones == 1 ? tr ("1 common tone") : tr ("{0} common tones", { juce::String (b.commonTones) });
     if (! b.target.empty() && b.secondaryDominant)
-        text += juce::String::fromUTF8 ("  \xc2\xb7  ") + tr ("leads to {0}", { juce::String::fromUTF8 (b.target.c_str()) });
+        text += juce::String::fromUTF8 ("  \xc2\xb7  ") + tr ("leads to {0}", { lynx::utf8text::toJuce (b.target) });
     return text;
 }
 
@@ -739,15 +740,15 @@ void ChordHelperPanel::paint (juce::Graphics& g)
         };
         if (result.valid)
         {
-            chip (k, juce::String::fromUTF8 (spelledName (spellDegree (result.key, 0)).c_str()), result.forcedTonic);
+            chip (k, lynx::utf8text::toJuce (spelledName (spellDegree (result.key, 0))), result.forcedTonic);
             chip (m, tr (modeName (result.key.mode)), result.forcedMode);
             auto rest = juce::Rectangle<int> (m.getRight() + 14, h.getY(), auditionBox().getX() - m.getRight() - 20, h.getHeight());
             g.setColour (p.dim);
             g.setFont (font (p.small));
             g.drawText (tr ("Chord"), rest.removeFromLeft (44), juce::Justification::centredLeft);
             // (round 190ty: the root spelled in the key, the numeral with its seventh, "Dm7 (ii7)" in C)
-            const auto name = juce::String::fromUTF8 ((spelledName (spellIn (result.key, result.chord.root, result.quality)) + chordSuffix (result.chord.intervals)).c_str());
-            const auto roman = juce::String::fromUTF8 (numeralFigure (result.key, result.chord, result.quality).c_str());
+            const auto name = lynx::utf8text::toJuce ((spelledName (spellIn (result.key, result.chord.root, result.quality)) + chordSuffix (result.chord.intervals)));
+            const auto roman = lynx::utf8text::toJuce (numeralFigure (result.key, result.chord, result.quality));
             g.setColour (p.text);
             g.setFont (font (p.body + 1.0f, true));
             const auto nameW = juce::jmin (rest.getWidth(), juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), name + " (" + roman + ")") + 12);
@@ -853,7 +854,7 @@ void ChordHelperPanel::paint (juce::Graphics& g)
     // panel 2: the borrowed chords
     {
         const auto a = chordsArea();
-        const auto root = result.valid ? juce::String::fromUTF8 (spelledName (spellIn (result.key, result.chord.root, result.quality)).c_str()) : juce::String ("-");
+        const auto root = result.valid ? lynx::utf8text::toJuce (spelledName (spellIn (result.key, result.chord.root, result.quality))) : juce::String ("-");
         const auto chordW = 92, moveW = juce::jmax (200, (a.getWidth() - 24 - chordW) * 60 / 100);
         listFrame (a, tr ("Borrowed chords"), { { "#", 24 }, { tr ("Chord"), chordW }, { tr ("Movement from {0}", { root }), moveW }, { tr ("Mood"), 0 } });
         juce::Graphics::ScopedSaveState clip (g);
@@ -884,7 +885,7 @@ void ChordHelperPanel::paint (juce::Graphics& g)
             g.drawText (chordText (b), juce::Rectangle<int> (x, r.getY() + 2, chordW - 6, two), juce::Justification::bottomLeft, true);
             g.setColour (dim);
             g.setFont (font (p.caption));
-            g.drawText (juce::String::fromUTF8 (b.numeral.c_str()), juce::Rectangle<int> (x, r.getY() + two, chordW - 6, two - 2), juce::Justification::topLeft, true);
+            g.drawText (lynx::utf8text::toJuce (b.numeral), juce::Rectangle<int> (x, r.getY() + two, chordW - 6, two - 2), juce::Justification::topLeft, true);
             x += chordW;
             g.setColour (ink);
             g.setFont (font (p.small));
@@ -1106,7 +1107,7 @@ void ChordHelperPanel::showKeyMenu()
     });
     menu.addSeparator();
     for (int t = 0; t < 12; ++t)
-        menu.addItem (juce::String::fromUTF8 (spelledName (spellDegree ({ t, result.key.mode }, 0)).c_str()), true, forcedTonic && *forcedTonic == t, [safe, t] {
+        menu.addItem (lynx::utf8text::toJuce (spelledName (spellDegree ({ t, result.key.mode }, 0))), true, forcedTonic && *forcedTonic == t, [safe, t] {
             if (safe != nullptr)
                 safe->overrideKey (t, safe->forcedMode);
         });

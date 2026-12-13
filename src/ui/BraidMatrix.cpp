@@ -1,6 +1,7 @@
 // Braid's modulation matrix page (ui/BraidMatrix.h, round 190xs): Live's Meld matrix as read on screen, drawn by LYNX code.
 
 #include "ui/BraidMatrix.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,7 +27,7 @@ bool isPitchRow (int target) noexcept
     const auto t = target % b::tgt::perEngine;
     return t == b::tgt::pitch || t == b::tgt::pitchQuant;
 }
-juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 // a target's name on the page: the engine's own row names (Live: "Detune", "Pitch Mod"…, the engine is the shown tab)
 juce::String rowName (int target)
 {

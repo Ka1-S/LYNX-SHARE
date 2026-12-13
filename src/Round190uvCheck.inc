@@ -73,7 +73,7 @@
                 // 1. the Browser's placeholder
                 browser.refreshKeyTexts();
                 const auto shown = browser.searchPlaceholderForSnapshot();
-                const auto key = juce::String::fromUTF8 (keytext::actionLabel (platformMap, "browser.search", os).c_str());
+                const auto key = lynx::utf8text::toJuce (keytext::actionLabel (platformMap, "browser.search", os));
                 const auto expectedKey = os == Os::mac ? cmd + "F" : juce::String ("Ctrl+F");
                 const auto ok = key == expectedKey && shown.contains (expectedKey) && shown == trKeys ("Search ({0})", { key }) && ! shown.contains ("{0}")
                                 && (os != Os::mac || (! hasWord (shown, "Ctrl") && ! hasWord (shown, "Strg")));
@@ -180,7 +180,7 @@
                 juce::StringArray sheetBad;
                 for (const auto& row : keys::sheet::rows())
                 {
-                    const auto text = juce::String::fromUTF8 (keys::sheet::keysText (row, platformMap, keytext::displayOs()).c_str());
+                    const auto text = lynx::utf8text::toJuce (keys::sheet::keysText (row, platformMap, keytext::displayOs()));
                     if (os == Os::mac && (hasWord (text, "Ctrl") || hasWord (text, "Alt")))
                         sheetBad.add (text);
                 }

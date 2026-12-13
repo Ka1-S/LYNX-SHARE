@@ -7,6 +7,7 @@
 // platform's names (ui/I18n.cpp).
 
 #include "core/KeyMap.h"
+#include "engine/SafeText.h"
 #include "core/KeyText.h"
 
 #include <juce_core/juce_core.h>
@@ -33,13 +34,13 @@ inline const keys::KeyMap& map()
 // The first key of `actionId` as the platform writes it ("Ctrl+F"; macOS "⌘F"); "" when it has none
 inline juce::String action (const char* actionId)
 {
-    return juce::String::fromUTF8 (lynx::keytext::actionLabel (map(), actionId, lynx::keytext::displayOs()).c_str());
+    return lynx::utf8text::toJuce (lynx::keytext::actionLabel (map(), actionId, lynx::keytext::displayOs()));
 }
 
 // A chord as the platform writes it
 inline juce::String chord (const keys::Chord& c)
 {
-    return juce::String::fromUTF8 (lynx::keytext::chordLabel (c, lynx::keytext::displayOs()).c_str());
+    return lynx::utf8text::toJuce (lynx::keytext::chordLabel (c, lynx::keytext::displayOs()));
 }
 
 // A key text written with Windows names ("Ctrl+Shift+J", a menu's shortcut column) as the platform writes it; a text that
@@ -50,6 +51,6 @@ inline juce::String chordText (const juce::String& windowsText)
         return windowsText;
     if (const auto c = keys::parseChord (windowsText.trim().toStdString()); c.has_value() && c->isValid())
         return chord (*c);
-    return juce::String::fromUTF8 (lynx::keytext::platformText (windowsText.toStdString(), modmap::Os::mac).c_str());
+    return lynx::utf8text::toJuce (lynx::keytext::platformText (windowsText.toStdString(), modmap::Os::mac));
 }
 } // namespace lynx::ui::keytext

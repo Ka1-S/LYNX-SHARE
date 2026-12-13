@@ -287,14 +287,14 @@
             engine.dispatchPendingMessages();
             pl.repaint();
             const auto& a = engine.getSong().automations.front();
-            check ("deleting VERB: the send's clip controls nothing and says so (\"" + juce::String::fromUTF8 (a.name.c_str()) + "\")",
-                   a.target.kind == AutomationTargetKind::none && juce::String::fromUTF8 (a.name.c_str()).endsWith ("(target deleted)"));
+            check ("deleting VERB: the send's clip controls nothing and says so (\"" + lynx::utf8text::toJuce (a.name) + "\")",
+                   a.target.kind == AutomationTargetKind::none && lynx::utf8text::toJuce (a.name).endsWith ("(target deleted)"));
             write (pl, clipArea, "226-after");
             engine.undo();
             engine.dispatchPendingMessages();
             check ("undo brings the track and the clip's target and name back",
                    engine.getSong().mixer[2].name == "VERB" && engine.getSong().automations.front().target.kind == AutomationTargetKind::mixerSend
-                       && ! juce::String::fromUTF8 (engine.getSong().automations.front().name.c_str()).contains ("deleted"));
+                       && ! lynx::utf8text::toJuce (engine.getSong().automations.front().name).contains ("deleted"));
         }
 
         // ================= #218 follow-up: Enter with the Browser focused =================
@@ -415,13 +415,13 @@
             for (const auto& v : s.videoTracks)
                 for (const auto& c : v.clips)
                     line (tag + " video clip: start " + juce::String (c.start, 3) + " s, file offset " + juce::String (c.offset, 3) + " s, length " + juce::String (c.length, 3)
-                          + " s, file " + juce::String (c.duration, 3) + " s: " + juce::File (juce::String::fromUTF8 (c.path.c_str())).getFileName());
+                          + " s, file " + juce::String (c.duration, 3) + " s: " + juce::File (lynx::utf8text::toJuce (c.path)).getFileName());
             for (const auto& a : s.automations)
-                line (tag + " automation: " + juce::String::fromUTF8 (a.name.c_str()) + " (" + juce::String ((int) a.points.size()) + " points)");
+                line (tag + " automation: " + lynx::utf8text::toJuce (a.name) + " (" + juce::String ((int) a.points.size()) + " points)");
             const auto& report = liveEngine.getImportReport();
             for (const auto* group : { &report.notReproduced, &report.approximated, &report.unsupported, &report.droppedEffects, &report.partialEffects })
                 for (const auto& [what, count] : *group)
-                    line (tag + " report: " + juce::String::fromUTF8 (what.c_str()) + " x" + juce::String (count));
+                    line (tag + " report: " + lynx::utf8text::toJuce (what) + " x" + juce::String (count));
             if (tag == "193")
                 check ("193: the set opens with its video track", ! s.videoTracks.empty());
             line (tag + ": missing samples " + juce::String (report.missingSamples));

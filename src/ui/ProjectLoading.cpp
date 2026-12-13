@@ -1,4 +1,5 @@
 #include "ui/ProjectLoading.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <atomic>
@@ -329,7 +330,7 @@ private:
                     resized();
                 }
                 statusText = tr (modulewarm::waitTemplate (w).c_str(),
-                                 { juce::String::fromUTF8 (modulewarm::displayName (w.file).c_str()), juce::String (juce::roundToInt (w.seconds)) });
+                                 { lynx::utf8text::toJuce (modulewarm::displayName (w.file)), juce::String (juce::roundToInt (w.seconds)) });
                 repaint();
                 return;
             }
@@ -385,7 +386,7 @@ private:
         shown = juce::jmax (shown, target);
         const auto st = loadtrace::status();
         statusText = cancelled ? tr ("Cancelling... Your current project stays open.")
-                               : juce::String::fromUTF8 (loadtrace::describe (st, [] (const std::string& s) { return tr (juce::String::fromUTF8 (s.c_str())).toStdString(); }).c_str());
+                               : lynx::utf8text::toJuce (loadtrace::describe (st, [] (const std::string& s) { return tr (lynx::utf8text::toJuce (s)).toStdString(); }));
         repaint();
         // the next plugin blocks this thread: paint now, not when the message queue happens to be empty
         if (step == Step::plugins || step == Step::finishing)
@@ -469,7 +470,7 @@ void writeLoadLog()
     auto text = log.loadFileAsString();
     if (text.length() > 60000)
         text = text.substring (text.length() - 40000);
-    text << juce::Time::getCurrentTime().toString (true, true) << "\n" << juce::String::fromUTF8 (loadtrace::table().c_str());
+    text << juce::Time::getCurrentTime().toString (true, true) << "\n" << lynx::utf8text::toJuce (loadtrace::table());
     // round 190gd: where the project's memory goes (the samples' share of the process's private bytes)
     const auto mb = [] (std::int64_t bytes) { return juce::String ((double) bytes / 1048576.0, 1); };
     const auto use = SampleLibrary::memoryUse();

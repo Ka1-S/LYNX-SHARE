@@ -213,9 +213,9 @@ InstrumentKind instrumentFromId (const juce::String& id)
 juce::String str (const std::string& s)
 {
     if (utf8clean::isValid (s))
-        return juce::String::fromUTF8 (s.c_str());
+        return lynx::utf8text::toJuce (s);
     const auto clean = utf8clean::valid (s);
-    return juce::String::fromUTF8 (clean.c_str());
+    return lynx::utf8text::toJuce (clean);
 }
 
 const char* effectId (EffectKind k)

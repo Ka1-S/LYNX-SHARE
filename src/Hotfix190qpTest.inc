@@ -210,7 +210,7 @@
     {
         using K = lynx::AutomationTargetKind;
         const auto track = [&song] (int i) {
-            return i >= 0 && i < (int) song.mixer.size() ? juce::String (i) + " " + juce::String::fromUTF8 (song.mixer[(std::size_t) i].name.c_str()) : juce::String (i);
+            return i >= 0 && i < (int) song.mixer.size() ? juce::String (i) + " " + lynx::utf8text::toJuce (song.mixer[(std::size_t) i].name) : juce::String (i);
         };
         switch (t.kind)
         {
@@ -246,7 +246,7 @@
             int clips = 0;
             for (const auto& c : song.playlist)
                 clips += c.kind == lynx::ClipKind::automation && c.automation == a ? 1 : 0;
-            log << "  automation " << a << " \"" << juce::String::fromUTF8 (x.name.c_str()) << "\": kind " << (int) x.target.kind << " index "
+            log << "  automation " << a << " \"" << lynx::utf8text::toJuce (x.name) << "\": kind " << (int) x.target.kind << " index "
                 << x.target.index << " slot " << x.target.slot << " param " << x.target.param << ", links " << (int) x.links.size() << ", clips "
                 << clips << (x.muted ? ", muted" : "") << "\n";
         }

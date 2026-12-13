@@ -1,4 +1,5 @@
 #include "ui/AutoLookEditor.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include "engine/AudioEngine.h"
@@ -24,7 +25,7 @@ void save()
 {
     const auto f = file();
     f.getParentDirectory().createDirectory();
-    safewrite::replaceWithText (f, juce::String::fromUTF8 (autolook::toText (autolook::current()).c_str()));
+    safewrite::replaceWithText (f, lynx::utf8text::toJuce (autolook::toText (autolook::current())));
 }
 } // namespace autolookui
 
@@ -224,7 +225,7 @@ void AutoLookEditor::addRow (int index)
             autolook::current().list[(std::size_t) index].match = (autolook::Match) juce::jlimit (0, 2, row.match.getSelectedId() - 1);
         changed();
     };
-    row.text.setText (juce::String::fromUTF8 (rule.text.c_str()), false);
+    row.text.setText (lynx::utf8text::toJuce (rule.text), false);
     row.text.setFont (theme::font (theme::type::body));
     row.text.setIndents (6, 5);
     row.text.setTextToShowWhenEmpty (tr ("Name or part of it"), theme::colour::textDisabled);

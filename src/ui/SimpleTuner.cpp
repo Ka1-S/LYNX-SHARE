@@ -1,4 +1,5 @@
 #include "ui/SimpleTuner.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <cmath>
@@ -23,7 +24,7 @@ namespace
 namespace st = simpletuner;
 namespace ft = flextra::tuner;
 
-juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 juce::File referenceFile() { return PluginHost::settingsFolder().getChildFile ("simple-tuner.txt"); }
 

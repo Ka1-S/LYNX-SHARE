@@ -139,7 +139,7 @@
             const auto names = [&engine] {
                 juce::StringArray n;
                 for (const auto& t : engine.getSong().playlistTracks)
-                    n.add (juce::String::fromUTF8 (t.name.c_str()));
+                    n.add (lynx::utf8text::toJuce (t.name));
                 return n;
             };
             const auto before = names();

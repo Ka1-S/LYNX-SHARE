@@ -14,6 +14,7 @@
 // Perf: no timer runs unless a preview is sounding or Learn from MIDI input is on; paint is a few dozen rectangles.
 
 #include <functional>
+#include "engine/SafeText.h"
 #include <set>
 
 #include "core/ChordStrip.h"
@@ -512,7 +513,7 @@ private:
 
         // the name in its label
         {
-            const auto name = juce::String::fromUTF8 (chordstrip::blockName (state.strip, b, state.relativeNames).c_str());
+            const auto name = lynx::utf8text::toJuce (chordstrip::blockName (state.strip, b, state.relativeNames));
             g.setFont (theme::font (theme::type::title, false));
             const auto w = juce::jmin ((int) rf.getWidth() - 8, juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), name) + 10);
             const auto label = juce::Rectangle<float> ((float) w, 22.0f).withCentre ({ rf.getCentreX(), rf.getY() + rf.getHeight() * 0.45f });
@@ -612,7 +613,7 @@ private:
             b.chord = alternativesList[(std::size_t) k];
             g.setColour (textPrimary);
             g.setFont (theme::font (theme::type::body));
-            g.drawFittedText (juce::String::fromUTF8 (chordstrip::blockName (state.strip, b, state.relativeNames).c_str()), c, juce::Justification::centred, 1, 1.0f);
+            g.drawFittedText (lynx::utf8text::toJuce (chordstrip::blockName (state.strip, b, state.relativeNames)), c, juce::Justification::centred, 1, 1.0f);
         }
     }
 
@@ -1050,7 +1051,7 @@ private:
     {
         auto* w = new juce::AlertWindow (tr ("Type in chord name..."), tr ("A chord name (C, Am7, F#m add9) or a Roman numeral (vi, IV)."),
                                          juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", juce::String::fromUTF8 (chordstrip::blockName (state.strip, state.strip.blocks[(std::size_t) i], state.relativeNames).c_str()));
+        w->addTextEditor ("name", lynx::utf8text::toJuce (chordstrip::blockName (state.strip, state.strip.blocks[(std::size_t) i], state.relativeNames)));
         w->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<ChordStripView> (this), w, i] (int result) {

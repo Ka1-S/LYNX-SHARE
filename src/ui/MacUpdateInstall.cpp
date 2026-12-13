@@ -1,4 +1,5 @@
 #include "ui/MacUpdateInstall.h"
+#include "engine/SafeText.h"
 #include "core/MacUpdateSwap.h"
 
 #if ! JUCE_WINDOWS
@@ -107,7 +108,7 @@ bool startSwap (const juce::File& staged, const juce::File& installed, const juc
     plan.project = project.existsAsFile() ? project.getFullPathName().toStdString() : std::string();
     plan.log = logFile.getFullPathName().toStdString();
     const auto script = logFile.getSiblingFile ("lynx-swap-update.sh");
-    if (! script.replaceWithText (juce::String::fromUTF8 (swapScript (plan).c_str())))
+    if (! script.replaceWithText (lynx::utf8text::toJuce (swapScript (plan))))
     {
         error = "can't write " + script.getFullPathName();
         return false;

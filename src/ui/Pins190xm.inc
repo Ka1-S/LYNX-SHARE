@@ -26,7 +26,7 @@ void MainComponent::pinsToBar()
         pins.push_back (toolbarLayout.pins[(std::size_t) i]);
     juce::StringArray names;
     for (int p = 0; p < toolbarLayout.pinPageCount(); ++p)
-        names.add (juce::String::fromUTF8 (toolbarLayout.pinPageName (p).c_str()));
+        names.add (lynx::utf8text::toJuce (toolbarLayout.pinPageName (p)));
     pinnedBar.setShowKeys (toolbarLayout.pinKeys);
     pinnedBar.setPages (toolbarLayout.pinPageCount(), page, names);
     pinnedBar.setPins (pins, indices);
@@ -67,7 +67,7 @@ void MainComponent::stepPinPage (int delta)
     auto layout = toolbarLayout;
     layout.stepPinPage (delta);
     showPinPage (layout.pinPage);
-    const auto name = juce::String::fromUTF8 (toolbarLayout.pinPageName (toolbarLayout.shownPinPage()).c_str());
+    const auto name = lynx::utf8text::toJuce (toolbarLayout.pinPageName (toolbarLayout.shownPinPage()));
     ui::postHint ({ tr ("Page {0} of {1}", { juce::String (toolbarLayout.shownPinPage() + 1), juce::String (toolbarLayout.pinPageCount()) })
                     + (name.isNotEmpty() ? ": " + name : juce::String()) }, 2000);
 }
@@ -88,7 +88,7 @@ void MainComponent::addPinPageItems (juce::PopupMenu& menu)
     juce::PopupMenu pages;
     for (int p = 0; p < count; ++p)
     {
-        const auto name = juce::String::fromUTF8 (toolbarLayout.pinPageName (p).c_str());
+        const auto name = lynx::utf8text::toJuce (toolbarLayout.pinPageName (p));
         const auto n = (int) toolbarLayout.pinsOnPage (p).size();
         pages.addItem (tr ("Page {0}", { juce::String (p + 1) }) + (name.isNotEmpty() ? ": " + name : juce::String()) + "  (" + juce::String (n) + ")", true,
                        p == shown, [safe, p] {
@@ -101,7 +101,7 @@ void MainComponent::addPinPageItems (juce::PopupMenu& menu)
     pages.addItem (tr ("Rename this page..."), [safe, shown, edit] {
         if (safe == nullptr)
             return;
-        askText (*safe, tr ("Rename the pin page"), juce::String::fromUTF8 (safe->toolbarLayout.pinPageName (shown).c_str()),
+        askText (*safe, tr ("Rename the pin page"), lynx::utf8text::toJuce (safe->toolbarLayout.pinPageName (shown)),
                  [edit, shown] (const juce::String& name) { edit ([shown, name] (toolbarlayout::Layout& l) { l.setPinPageName (shown, name.toStdString()); }); });
     });
     pages.addItem (tr ("Delete this page (its pins go to the page before it)"), count > 1, false,
@@ -169,7 +169,7 @@ void MainComponent::addPinItems190xm (juce::PopupMenu& menu, int index)
     };
     for (int p = 0; p < count; ++p)
     {
-        const auto name = juce::String::fromUTF8 (toolbarLayout.pinPageName (p).c_str());
+        const auto name = lynx::utf8text::toJuce (toolbarLayout.pinPageName (p));
         pages.addItem (tr ("Page {0}", { juce::String (p + 1) }) + (name.isNotEmpty() ? ": " + name : juce::String()), p != on, p == on, [moveTo, p] { moveTo (p, false); });
     }
     pages.addSeparator();

@@ -1,4 +1,5 @@
 #include "ui/MissingFilesDialog.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ namespace lynx
 {
 namespace
 {
-juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // "Used by" names come from core/MissingFiles in English ("Audio clip: Hook", "Insert 3: effect", "Master: effect")
 juce::String userName (const std::string& user)

@@ -1,4 +1,5 @@
 #include "ui/Downloader.h"
+#include "engine/SafeText.h"
 
 // Round 190xa: see ui/Downloader.h. Only in builds with LYNX_DOWNLOADER (never in the Microsoft Store package).
 
@@ -35,7 +36,7 @@ namespace lynx::downloader
 {
 namespace
 {
-juce::String fromUtf8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String fromUtf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 juce::String env (const char* name) { return juce::SystemStats::getEnvironmentVariable (name, {}).trim(); }
 
 const char* osName()

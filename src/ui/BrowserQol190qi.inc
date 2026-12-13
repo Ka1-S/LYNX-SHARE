@@ -369,7 +369,7 @@ void BrowserComponent::askHiddenFolderNames()
                                           tr ("Folders with these names are left out of this Browser's lists and searches (nothing is deleted). "
                                               "Separate names with commas; * stands for any text: Backup, old*, *_bak"),
                                           juce::MessageBoxIconType::NoIcon);
-    window->addTextEditor ("names", juce::String::fromUTF8 (browserview::joinFolderNames (view.hiddenFolderNames).c_str()));
+    window->addTextEditor ("names", lynx::utf8text::toJuce (browserview::joinFolderNames (view.hiddenFolderNames)));
     window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     juce::Component::SafePointer<BrowserComponent> safe (this);

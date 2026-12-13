@@ -21,6 +21,7 @@
 //       "Open without third-party plugins" over a list of projects: every project opened with the plugins held, saved,
 //       read back; the hosted plugins' saved states must come back byte-identical (core/PluginHold.h's rule).
 #include "engine/AuditW6.h"
+#include "engine/SafeText.h"
 
 #include <chrono>
 #include <cstdio>
@@ -105,9 +106,9 @@ juce::File newBackupFileIn (const juce::File& folder, const juce::String& stem, 
     const auto now = juce::Time::getCurrentTime();
     const auto name = safety::backupName (stem.toStdString(), kind, now.getYear(), now.getMonth() + 1, now.getDayOfMonth(), now.getHours(), now.getMinutes());
     const auto unique = safety::uniqueName (name, [&folder] (const std::string& n) {
-        return folder.getChildFile (juce::String::fromUTF8 (n.c_str()) + ProjectFile::extension).exists();
+        return folder.getChildFile (lynx::utf8text::toJuce (n) + ProjectFile::extension).exists();
     });
-    return folder.getChildFile (juce::String::fromUTF8 (unique.c_str()) + ProjectFile::extension);
+    return folder.getChildFile (lynx::utf8text::toJuce (unique) + ProjectFile::extension);
 }
 
 int runSaveFault (const juce::StringArray& args)
@@ -161,7 +162,7 @@ int runSaveFault (const juce::StringArray& args)
         const auto ok = ProjectFile::save (song, target, why, layout);
         if (backupOk)
             for (const auto& old : safety::backupsToRemove (backupFilesIn (backups), stem.toStdString(), keep))
-                backups.getChildFile (juce::String::fromUTF8 (old.c_str()) + ProjectFile::extension).deleteFile();
+                backups.getChildFile (lynx::utf8text::toJuce (old) + ProjectFile::extension).deleteFile();
         say ("loop " + juce::String (loop) + " " + (variant == 0 ? "A" : "B") + " " + (ok ? juce::String ("ok") : "FAIL " + why));
         if (! ok && ++failures >= 3)
             return 1;
@@ -546,7 +547,7 @@ int runRelink (const juce::StringArray& args)
     AudioEngine engine (false);
     juce::String error;
     const auto exists = [] (const std::string& path) {
-        const auto p = juce::String::fromUTF8 (path.c_str());
+        const auto p = lynx::utf8text::toJuce (path);
         return juce::File::isAbsolutePath (p) && juce::File (p).existsAsFile();
     };
     auto* o = new juce::DynamicObject();
@@ -566,9 +567,9 @@ int runRelink (const juce::StringArray& args)
     juce::StringArray refs, refsExist;
     for (const auto& r : referenced)
     {
-        refs.add (juce::String::fromUTF8 (r.c_str()));
+        refs.add (lynx::utf8text::toJuce (r));
         if (exists (r))
-            refsExist.add (juce::String::fromUTF8 (r.c_str()));
+            refsExist.add (lynx::utf8text::toJuce (r));
     }
     o->setProperty ("referenced", refs);
     o->setProperty ("referenced_found_after_open", refsExist);
@@ -581,12 +582,12 @@ int runRelink (const juce::StringArray& args)
         missing = engine.getImportReport().missingFiles;
         juce::StringArray relocated;
         for (const auto& [from, to] : engine.getImportReport().relocatedFiles)
-            relocated.add (juce::String::fromUTF8 (from.c_str()) + " -> " + juce::String::fromUTF8 (to.c_str()));
+            relocated.add (lynx::utf8text::toJuce (from) + " -> " + lynx::utf8text::toJuce (to));
         o->setProperty ("importer_relocated", relocated);
     }
     juce::StringArray reported;
     for (const auto& m : missing)
-        reported.add (juce::String::fromUTF8 (m.path.c_str()));
+        reported.add (lynx::utf8text::toJuce (m.path));
     o->setProperty ("reported_missing", reported);
     // the window's automatic search: the project's folder first, then the remembered / Browser folders
     juce::StringArray folders;
@@ -597,7 +598,7 @@ int runRelink (const juce::StringArray& args)
     for (const auto& f : folders)
     {
         const auto found = searchFolderForMissing (missing, f.toStdString(), [] (const std::string& folder, const std::function<bool (const std::string&, bool)>& onEntry) {
-            for (const auto& entry : juce::RangedDirectoryIterator (juce::File (juce::String::fromUTF8 (folder.c_str())), false, "*",
+            for (const auto& entry : juce::RangedDirectoryIterator (juce::File (lynx::utf8text::toJuce (folder)), false, "*",
                                                                     juce::File::findFilesAndDirectories))
                 if (! onEntry (entry.getFile().getFullPathName().toStdString(), entry.isDirectory()))
                     return;
@@ -611,9 +612,9 @@ int runRelink (const juce::StringArray& args)
     juce::StringArray foundPairs, still;
     for (const auto& m : missing)
         if (! m.found.empty())
-            foundPairs.add (juce::String::fromUTF8 (m.path.c_str()) + " -> " + juce::String::fromUTF8 (m.found.c_str()));
+            foundPairs.add (lynx::utf8text::toJuce (m.path) + " -> " + lynx::utf8text::toJuce (m.found));
         else
-            still.add (juce::String::fromUTF8 (m.path.c_str()));
+            still.add (lynx::utf8text::toJuce (m.path));
     o->setProperty ("found_pairs", foundPairs);
     o->setProperty ("still_missing", still);
     report.replaceWithText (juce::JSON::toString (juce::var (o), false) + "\n");

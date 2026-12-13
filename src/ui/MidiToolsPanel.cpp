@@ -1,4 +1,5 @@
 #include "ui/MidiToolsPanel.h"
+#include "engine/SafeText.h"
 #include "ui/FileChoosers.h"
 
 #include <algorithm>
@@ -398,7 +399,7 @@ private:
 
 // --- round 190fm: the Generate panels' pieces ---------------------------------------------------------------------
 
-juce::String keyText (double v) { return juce::String::fromUTF8 (notenames::keyName (juce::jlimit (0, 127, juce::roundToInt (v))).c_str()); }
+juce::String keyText (double v) { return lynx::utf8text::toJuce (notenames::keyName (juce::jlimit (0, 127, juce::roundToInt (v)))); }
 // a duration as log2 of a whole note: -3 = "1/8", 0 = "1/1"
 juce::String log2Text (double v)
 {
@@ -960,7 +961,7 @@ struct MidiToolsPanel::Body final : public juce::Component
         auto& value = box (tr ("Rotate"), { w - 66, 102, 40, 17 }, makeSpec ({}, -32, 32, 0, 1.0, whole), [&o] { return (double) o.rotate; },
                            [this, &o] (double v) { o.rotate = juce::roundToInt (v); repaint(); });
         const auto step = [this, &o, &value] (juce::Rectangle<int> bounds, const char* text, int by) {
-            auto& b = add (std::make_unique<juce::TextButton> (juce::String::fromUTF8 (text)), bounds);
+            auto& b = add (std::make_unique<juce::TextButton> (lynx::utf8text::toJuce (text)), bounds);
             b.setConnectedEdges (0);
             b.onClick = [this, &o, &value, by] {
                 o.rotate = std::clamp (o.rotate + by, -32, 32);
@@ -1118,7 +1119,7 @@ struct MidiToolsPanel::Body final : public juce::Component
         label (tr ("Freq"), { 84, 102, 28, 16 });
         auto& freq = box (tr ("Accent frequency"), { 112, 102, 24, 16 }, wholeSpec (0, 16, 4), [&o] { return (double) o.period; }, [&o] (double v) { o.period = juce::roundToInt (v); });
         const auto arrow = [this, &o, &freq] (juce::Rectangle<int> bounds, const char* text, int by, const char* hint) {
-            auto& b = add (std::make_unique<juce::TextButton> (juce::String::fromUTF8 (text)), bounds);
+            auto& b = add (std::make_unique<juce::TextButton> (lynx::utf8text::toJuce (text)), bounds);
             b.setConnectedEdges (0);
             b.setTooltip (tr (hint));
             b.onClick = [this, &o, &freq, by] {
@@ -1206,7 +1207,7 @@ struct MidiToolsPanel::Body final : public juce::Component
         const auto w = getWidth(), quarter = w / 4;
         const auto scale = panel.projectScale();
         const auto nameOf = [this, scale] (const midigen::StackChord& c) {
-            return juce::String::fromUTF8 (midigen::stackChordName (c, scale, panel.chordBank()).c_str());
+            return lynx::utf8text::toJuce (midigen::stackChordName (c, scale, panel.chordBank()));
         };
         add (std::make_unique<ChordStrip> ([&s] { return (int) s.sequence.size(); }, [&s] { return s.selected; },
                                            [&s, nameOf] (int i) { return i < (int) s.sequence.size() ? nameOf (s.sequence[(std::size_t) i]) : juce::String(); },
@@ -1216,7 +1217,7 @@ struct MidiToolsPanel::Body final : public juce::Component
                                                rebuildLater();
                                            }), { 0, 0, w - 40, 20 });
         const auto edit = [this, &s] (juce::Rectangle<int> bounds, const char* text, bool append, const char* hint) {
-            auto& b = add (std::make_unique<juce::TextButton> (juce::String::fromUTF8 (text)), bounds);
+            auto& b = add (std::make_unique<juce::TextButton> (lynx::utf8text::toJuce (text)), bounds);
             b.setConnectedEdges (0);
             b.setTooltip (tr (hint));
             b.setEnabled (append ? s.sequence.size() < 64 : s.sequence.size() > 1);
@@ -1282,7 +1283,7 @@ struct MidiToolsPanel::Body final : public juce::Component
         box (tr ("Offset (sixteenths)"), { 3 * quarter, 82, w - 3 * quarter, 16 }, wholeSpec (-16, 16, 0), [this] { return (double) chord().offset; },
              [this] (double v) { chord().offset = (float) v; });
         auto& bank = add (std::make_unique<juce::TextButton> (s.bankFile.empty() ? tr ("Chord bank: LYNX")
-                                                                                 : tr ("Chord bank: {0}").replace ("{0}", juce::File (juce::String::fromUTF8 (s.bankFile.c_str())).getFileNameWithoutExtension())),
+                                                                                 : tr ("Chord bank: {0}").replace ("{0}", juce::File (lynx::utf8text::toJuce (s.bankFile)).getFileNameWithoutExtension())),
                           { 0, 102, w, 16 });
         bank.setConnectedEdges (0);
         bank.setTooltip (tr ("The chord shapes: LYNX's own bank, or a .stacks chord bank file of yours"));
@@ -1498,7 +1499,7 @@ const midigen::ChordBank& MidiToolsPanel::chordBank()
     {
         loadedBank.path = path;
         loadedBank.bank.reset();
-        const juce::File file (juce::String::fromUTF8 (path.c_str()));
+        const juce::File file (lynx::utf8text::toJuce (path));
         if (file.existsAsFile() && file.getSize() < 4 * 1024 * 1024)
         {
             std::string error;
@@ -1514,7 +1515,7 @@ void MidiToolsPanel::chooseChordBank()
     menu.addItem (1, tr ("LYNX chord bank"), true, gen.stacksOptions.bankFile.empty());
     menu.addItem (2, tr ("Open a .stacks chord bank..."));
     if (! gen.stacksOptions.bankFile.empty())
-        menu.addItem (3, juce::File (juce::String::fromUTF8 (gen.stacksOptions.bankFile.c_str())).getFileName(), false, true);
+        menu.addItem (3, juce::File (lynx::utf8text::toJuce (gen.stacksOptions.bankFile)).getFileName(), false, true);
     const juce::Component::SafePointer<MidiToolsPanel> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&transformButton), [safe] (int chosen) {
         if (safe == nullptr)

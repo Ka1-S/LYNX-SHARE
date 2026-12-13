@@ -1,4 +1,5 @@
 #include "ui/PluginsOffPanel.h"
+#include "engine/SafeText.h"
 
 #include "engine/ProjectFile.h"
 #include "platform/CrashGuard.h"
@@ -123,7 +124,7 @@ private:
     // the plugin did not come up after it was switched on (the host's own line: "name: reason")
     juce::String failureOf (const pluginhold::Use& u) const
     {
-        const auto name = juce::String::fromUTF8 (u.name.c_str());
+        const auto name = lynx::utf8text::toJuce (u.name);
         for (const auto& line : failed)
             if (line.startsWith (name + ":"))
                 return line.fromFirstOccurrenceOf (":", false, false).trim();
@@ -158,7 +159,7 @@ private:
         const auto textWidth = width - stateWidth - 34;
         g.setFont (theme::font (theme::type::body, true));
         g.setColour (u.off ? theme::colour::textSecondary : theme::colour::textPrimary);
-        g.drawText (juce::String::fromUTF8 (u.name.c_str()), 12, 4, textWidth, 18, juce::Justification::centredLeft, true);
+        g.drawText (lynx::utf8text::toJuce (u.name), 12, 4, textWidth, 18, juce::Justification::centredLeft, true);
 
         juce::StringArray where;
         for (const auto& w : u.usedBy)
@@ -187,7 +188,7 @@ private:
     // pluginhold's owner ("Channel: Lead", "Master", "Insert 3: Vocals", each maybe with " (Patcher)") in the UI language
     static juce::String ownerText (const std::string& owner)
     {
-        const auto text = juce::String::fromUTF8 (owner.c_str());
+        const auto text = lynx::utf8text::toJuce (owner);
         if (text.startsWith ("Channel: "))
             return tr ("Channel: {0}", { text.substring (9) });
         if (text.startsWith ("Master"))

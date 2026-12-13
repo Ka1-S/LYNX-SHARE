@@ -71,7 +71,7 @@ private:
                 continue;
             }
             double secs = 0.0;
-            if (std::unique_ptr<juce::AudioFormatReader> reader { formats.createReaderFor (juce::File (juce::String::fromUTF8 (path.c_str()))) })
+            if (std::unique_ptr<juce::AudioFormatReader> reader { formats.createReaderFor (juce::File (lynx::utf8text::toJuce (path))) })
                 if (reader->sampleRate > 0.0)
                     secs = (double) reader->lengthInSamples / reader->sampleRate;
             bool last = false;
@@ -447,7 +447,7 @@ void BrowserComponent::loopsAnswered (std::uint64_t id, std::vector<loopkeys::Lo
                         info.keywords.insert (a);
                 }
     std::stable_sort (infos.begin(), infos.end(), [] (const loopkeys::LoopInfo& a, const loopkeys::LoopInfo& b) {
-        return juce::String::fromUTF8 (a.name.c_str()).compareNatural (juce::String::fromUTF8 (b.name.c_str())) < 0;
+        return lynx::utf8text::toJuce (a.name).compareNatural (lynx::utf8text::toJuce (b.name)) < 0;
     });
     // round 190kx: the loops whose name gives no tempo or key are analysed (ui/LoopInfo; the answers fill the Tempo and
     // Key columns and the filters as they come)
@@ -508,7 +508,7 @@ void BrowserComponent::applyLoopFilter()
         else
         {
             n = std::make_unique<FileTree::Node>();
-            n->file = juce::File (juce::String::fromUTF8 (info.path.c_str()));
+            n->file = juce::File (lynx::utf8text::toJuce (info.path));
         }
         // GarageBand's Tempo and Key columns ("Display original tempo and key"), on the row's right
         const auto tempo = loopkeys::tempoText (info), key = loopkeys::keyText (info);

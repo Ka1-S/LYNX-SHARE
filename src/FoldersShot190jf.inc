@@ -362,7 +362,7 @@
             const auto& r = back.getImportReport();
             const auto list = [&report] (const char* what, const std::map<std::string, int>& m) {
                 for (const auto& [name, count] : m)
-                    report.add (juce::String ("import report: ") + what + " " + juce::String::fromUTF8 (name.c_str()) + " x" + juce::String (count));
+                    report.add (juce::String ("import report: ") + what + " " + lynx::utf8text::toJuce (name) + " x" + juce::String (count));
             };
             list ("converted", r.converted);
             list ("approximated", r.approximated);

@@ -7,6 +7,7 @@
 // Only ProEditors.cpp includes it.
 
 #include <juce_dsp/juce_dsp.h>
+#include "engine/SafeText.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -296,7 +297,7 @@ protected:
     {
         const auto& mixer = engine.getSong().mixer;
         if (track == 0) return tr ("Master");
-        const auto name = track < (int) mixer.size() ? juce::String::fromUTF8 (mixer[(std::size_t) track].name.c_str()) : juce::String();
+        const auto name = track < (int) mixer.size() ? lynx::utf8text::toJuce (mixer[(std::size_t) track].name) : juce::String();
         return name.isNotEmpty() ? name : tr ("Insert {0}", { juce::String (track) });
     }
 

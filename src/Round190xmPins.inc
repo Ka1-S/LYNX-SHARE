@@ -108,7 +108,7 @@
             const auto menuPin = std::string ("menu:Options > Manage shortcuts...");
             const auto viaMenu = ui.resolvePaletteEntry (menuPin);
             kit.check ("#438 a pin of the menu item Options › Manage shortcuts... is lit too",
-                       viaMenu.run != nullptr && viaMenu.entry.state == tr ("on").toStdString(), juce::String::fromUTF8 (viaMenu.entry.state.c_str()));
+                       viaMenu.run != nullptr && viaMenu.entry.state == tr ("on").toStdString(), lynx::utf8text::toJuce (viaMenu.entry.state));
             // the menu item again: the same window comes to the front (it was closed and opened again: the flicker)
             if (viaMenu.run != nullptr)
                 viaMenu.run();

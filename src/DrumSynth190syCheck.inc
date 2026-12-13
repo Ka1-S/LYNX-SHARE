@@ -94,7 +94,7 @@
                 int knobs = 0;
                 for (const auto& p : lynxdrums::params (kind))
                 {
-                    auto* k = dynamic_cast<juce::Slider*> (drum190syFind (*frame, juce::String::fromUTF8 (p.name.c_str())));
+                    auto* k = dynamic_cast<juce::Slider*> (drum190syFind (*frame, lynx::utf8text::toJuce (p.name)));
                     const auto ok = k != nullptr && k->isVisible() && k->getWidth() > 10
                                     && std::abs (k->getValue() - lynxdrums::defaultValue (kind, p.index)) < 1e-3;
                     knobs += ok ? 1 : 0;

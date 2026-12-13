@@ -22,7 +22,7 @@
             if (! ok && result == "OK")
                 result = "ERROR " + what + (detail.isNotEmpty() ? " " + detail : juce::String());
         };
-        const auto u8 = [] (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); };
+        const auto u8 = [] (const std::string& s) { return lynx::utf8text::toJuce (s); };
         const auto keysOf = [&] (const keys::KeyMap& m, const char* id) {
             juce::StringArray out;
             for (const auto& c : m.chordsFor (id))

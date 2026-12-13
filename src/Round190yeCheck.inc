@@ -223,7 +223,7 @@
                 const auto& s = offline.getSong();
                 juce::StringArray cut;
                 for (int t = 0; t < juce::jmin (6, (int) s.mixer.size()); ++t)
-                    if (const auto shownName = strips.nameShownForSnapshot (t); shownName != juce::String::fromUTF8 (s.mixer[(std::size_t) t].name.c_str()))
+                    if (const auto shownName = strips.nameShownForSnapshot (t); shownName != lynx::utf8text::toJuce (s.mixer[(std::size_t) t].name))
                         cut.add (shownName);
                 check ("Master and the inserts' names whole at 450 px", cut.isEmpty(), cut.joinIntoString (", "));
                 const auto fader = strips.faderRailForSnapshot (1);

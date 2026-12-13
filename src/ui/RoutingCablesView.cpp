@@ -1,4 +1,5 @@
 #include "ui/RoutingCablesView.h"
+#include "engine/SafeText.h"
 
 #include <cmath>
 
@@ -306,7 +307,7 @@ int RoutingCablesView::socketAt (const Layout& l, juce::Point<float> p) const
 juce::String RoutingCablesView::describe (const routecables::Cable& c) const
 {
     const auto& song = engine.getSong();
-    const auto name = c.insert == 0 ? tr ("the Master") : juce::String::fromUTF8 (projectcontents::insertName (song, c.insert).c_str());
+    const auto name = c.insert == 0 ? tr ("the Master") : lynx::utf8text::toJuce (projectcontents::insertName (song, c.insert));
     const auto number = juce::String (c.insert);
     const auto db = [] (float gain) {
         return gain <= 0.0f ? juce::String ("-inf dB") : juce::String (juce::Decibels::gainToDecibels (gain), 1) + " dB";
@@ -339,7 +340,7 @@ ui::Hint RoutingCablesView::hintAt (juce::Point<int> position)
     {
         const auto& socket = l.sockets[(std::size_t) s];
         const auto& song = engine.getSong();
-        const auto name = socket.insert == 0 ? tr ("the Master") : socket.insert > 0 ? juce::String::fromUTF8 (projectcontents::insertName (song, socket.insert).c_str()) : juce::String();
+        const auto name = socket.insert == 0 ? tr ("the Master") : socket.insert > 0 ? lynx::utf8text::toJuce (projectcontents::insertName (song, socket.insert)) : juce::String();
         if (socket.tag)
             h.text = tr ("{0} (insert {1}) has no row in view  [2xLMB] open the Mixer on it", { name, juce::String (socket.insert) });
         else if (socket.track >= 0)

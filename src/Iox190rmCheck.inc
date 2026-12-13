@@ -35,7 +35,7 @@
                 const auto joined = [] (const std::map<std::string, int>& items) {
                     juce::StringArray names;
                     for (const auto& [name, count] : items)
-                        names.add (juce::String::fromUTF8 (name.c_str()) + " x" + juce::String (count));
+                        names.add (lynx::utf8text::toJuce (name) + " x" + juce::String (count));
                     return names.joinIntoString ("; ");
                 };
                 const auto& r = loader.getImportReport();
@@ -104,7 +104,7 @@
                     FlmExportResult result;
                     ok = writeFlmCopy (song, output, result, error);
                     for (const auto& l : result.lost)
-                        notes.add ((l.sound ? "sound: " : "other: ") + juce::String::fromUTF8 (l.text.c_str()).replace ("{0}", juce::String::fromUTF8 (l.detail.c_str())));
+                        notes.add ((l.sound ? "sound: " : "other: ") + lynx::utf8text::toJuce (l.text).replace ("{0}", lynx::utf8text::toJuce (l.detail)));
                 }
                 else if (output.hasFileExtension ("mid;midi"))
                     ok = MidiFileIo::saveSong (song, output, error);
@@ -431,7 +431,7 @@
             const auto ok = loader.importFlpFile (dp, error);
             const auto it = std::find_if (loader.getSong().channels.begin(), loader.getSong().channels.end(),
                                           [] (const ChannelDef& c) { return c.instrument == InstrumentKind::audioClip; });
-            const auto path = it != loader.getSong().channels.end() ? juce::String::fromUTF8 (it->samplePath.c_str()) : juce::String();
+            const auto path = it != loader.getSong().channels.end() ? lynx::utf8text::toJuce (it->samplePath) : juce::String();
             check ("DAWproject import: an embedded FLAC is saved as .flac (" + juce::File (path).getFileName() + ")",
                    ok && path.endsWithIgnoreCase (".flac") && ! path.containsIgnoreCase (".flac-"));
         }

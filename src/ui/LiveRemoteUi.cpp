@@ -1,4 +1,5 @@
 #include "ui/LiveRemoteUi.h"
+#include "engine/SafeText.h"
 
 #include <cmath>
 #include <map>
@@ -21,7 +22,7 @@ namespace
 {
 using HostedState = LiveSessionManager::HostedState;
 
-juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String str (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 LiveSessionManager* liveSession = nullptr;
 AudioEngine* sessionEngine = nullptr;

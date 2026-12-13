@@ -394,11 +394,11 @@
                 check ("1 Cancel keeps the window and the edits", closed == 0 && audioEditorHasUnsentEditsForCheck (*editor));
                 audioEditorCloseForCheck (*editor, false, 1, question, [&closed] { ++closed; });
                 settle (30);
-                const auto path = juce::String::fromUTF8 (offline.getSong().channels[0].samplePath.c_str());
+                const auto path = lynx::utf8text::toJuce (offline.getSong().channels[0].samplePath);
                 check ("1 Send to channel: the channel plays the edited audio, then the window closes",
                        closed == 1 && path != wav.getFullPathName() && ! audioEditorHasUnsentEditsForCheck (*editor), path);
                 audioEditorCloseForCheck (*editor, true, 2, question, [&closed] { ++closed; });
-                check ("1 Discard closes without sending", closed == 2 && juce::String::fromUTF8 (offline.getSong().channels[0].samplePath.c_str()) == path);
+                check ("1 Discard closes without sending", closed == 2 && lynx::utf8text::toJuce (offline.getSong().channels[0].samplePath) == path);
                 juce::File (path).deleteFile();
             }
             editor.reset();

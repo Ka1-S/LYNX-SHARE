@@ -1,4 +1,5 @@
 #include "ui/AraMenu.h"
+#include "engine/SafeText.h"
 
 #include "platform/Paths.h"
 
@@ -81,14 +82,14 @@ bool openEditor (AudioEngine& engine, int clipIndex)
     if (plugin == nullptr || owner == nullptr)
     {
         platform::settingsFile ("ara.log").appendText (juce::Time::getCurrentTime().toString (true, true, true, true) + " no instance for "
-                                                       + juce::String::fromUTF8 (channel.name.c_str()) + ": " + host->lastError() + "\n");
-        hint (tr ("{0} could not be started: {1}", { juce::String::fromUTF8 (link.pluginName.c_str()), host->lastError() }));
+                                                       + lynx::utf8text::toJuce (channel.name) + ": " + host->lastError() + "\n");
+        hint (tr ("{0} could not be started: {1}", { lynx::utf8text::toJuce (link.pluginName), host->lastError() }));
         return false;
     }
     platform::settingsFile ("ara.log").appendText (juce::Time::getCurrentTime().toString (true, true, true, true) + " editor of "
-                                                   + juce::String::fromUTF8 (channel.name.c_str()) + ": " + plugin->getName()
+                                                   + lynx::utf8text::toJuce (channel.name) + ": " + plugin->getName()
                                                    + (plugin->hasEditor() ? " (has an editor)" : " (no editor)") + "\n");
-    PluginWindows::open (owner, *plugin, juce::String::fromUTF8 (link.pluginName.c_str()) + " - " + juce::String::fromUTF8 (channel.name.c_str()));
+    PluginWindows::open (owner, *plugin, lynx::utf8text::toJuce (link.pluginName) + " - " + lynx::utf8text::toJuce (channel.name));
     host->showInEditor (channel.uid, { clip.uid });
     return true;
 }
@@ -118,9 +119,9 @@ std::optional<Back> readClip (AudioEngine& engine, int clipIndex)
     const auto& channel = song.channels[(std::size_t) clip.channel];
     Back b;
     b.channel = clip.channel;
-    b.plugin = juce::String::fromUTF8 (link.pluginName.c_str());
-    b.clipName = channel.name.empty() ? juce::File (juce::String::fromUTF8 (channel.samplePath.c_str())).getFileNameWithoutExtension()
-                                      : juce::String::fromUTF8 (channel.name.c_str());
+    b.plugin = lynx::utf8text::toJuce (link.pluginName);
+    b.clipName = channel.name.empty() ? juce::File (lynx::utf8text::toJuce (channel.samplePath)).getFileNameWithoutExtension()
+                                      : lynx::utf8text::toJuce (channel.name);
     b.content = host->readBack (channel.uid, clip.uid);
     return b;
 }
@@ -138,8 +139,8 @@ void stopEditing (AudioEngine& engine, int channel)
         engine.setChannelAra (channel, {}, {});
         return;
     }
-    const auto plugin = juce::String::fromUTF8 (c.ara.pluginName.c_str());
-    const auto name = juce::String::fromUTF8 (c.name.c_str());
+    const auto plugin = lynx::utf8text::toJuce (c.ara.pluginName);
+    const auto name = lynx::utf8text::toJuce (c.name);
     auto options = juce::MessageBoxOptions()
                        .withIconType (juce::MessageBoxIconType::QuestionIcon)
                        .withTitle (tr ("Stop editing in {0}", { plugin }))
@@ -254,7 +255,7 @@ bool openInsertEditor (AudioEngine& engine, int track)
     if (slot < 0 || ! AraHost::available())
         return false;
     const auto& ref = song.mixer[(std::size_t) track].effects[(std::size_t) slot].plugin;
-    const auto name = juce::String::fromUTF8 ((ref.name.empty() ? ref.id : ref.name).c_str());
+    const auto name = lynx::utf8text::toJuce ((ref.name.empty() ? ref.id : ref.name));
     const auto channels = ara::insertChannels (song, track);
     if (channels.empty())
     {
@@ -279,7 +280,7 @@ bool openInsertEditor (AudioEngine& engine, int track)
         return true;
     }
     const auto& insert = song.mixer[(std::size_t) track];
-    const auto insertName = track == 0 ? tr ("Master") : (insert.name.empty() ? tr ("Insert {0}", { juce::String (track) }) : juce::String::fromUTF8 (insert.name.c_str()));
+    const auto insertName = track == 0 ? tr ("Master") : (insert.name.empty() ? tr ("Insert {0}", { juce::String (track) }) : lynx::utf8text::toJuce (insert.name));
     PluginWindows::open (owner, *plugin, name + " - " + insertName);
     host->showChannelsInEditor (uids.front(), uids);
     return true;
@@ -293,7 +294,7 @@ void addSlotItems (juce::PopupMenu& menu, AudioEngine& engine, int track, int sl
     const auto& fx = song.mixer[(std::size_t) track].effects[(std::size_t) slot];
     if (fx.kind != EffectKind::plugin || ! AraHost::available())
         return;
-    const auto description = engine.getPluginHost().find (juce::String::fromUTF8 (fx.plugin.id.c_str()));
+    const auto description = engine.getPluginHost().find (lynx::utf8text::toJuce (fx.plugin.id));
     if (description == nullptr || ! AraHost::isAra (*description))
         return;
     const auto routed = ara::routedAudioClipChannels (song, track);
@@ -316,7 +317,7 @@ void hintSlotAra (AudioEngine& engine, int track, int slot, bool on)
     if (track < 0 || track >= (int) song.mixer.size() || slot >= (int) song.mixer[(std::size_t) track].effects.size())
         return;
     const auto& ref = song.mixer[(std::size_t) track].effects[(std::size_t) slot].plugin;
-    const auto name = juce::String::fromUTF8 ((ref.name.empty() ? ref.id : ref.name).c_str());
+    const auto name = lynx::utf8text::toJuce ((ref.name.empty() ? ref.id : ref.name));
     const auto routed = ara::routedAudioClipChannels (song, track);
     if (! on)
         hint (tr ("{0} is a plain insert effect again: the routed audio clips play unedited", { name }));
@@ -330,7 +331,7 @@ bool araByDefault (AudioEngine& engine, int track, const PluginRef& plugin)
 {
     if (! AraHost::available() || track <= 0 || plugin.id.empty())
         return false;
-    const auto description = engine.getPluginHost().find (juce::String::fromUTF8 (plugin.id.c_str()));
+    const auto description = engine.getPluginHost().find (lynx::utf8text::toJuce (plugin.id));
     const auto& song = engine.getSong();
     return description != nullptr && AraHost::isAra (*description) && ara::routedAudioClipChannels (song, track) > 0
            && ara::araInsertSlot (song, track) < 0;
@@ -394,20 +395,20 @@ juce::PopupMenu forClip (AudioEngine& engine, int clipIndex)
     // round 190oq (issue #243): edited through an ARA insert on its mixer track
     if (const auto viaInsert = ara::insertLink (song, ch); viaInsert.active())
     {
-        const auto name = juce::String::fromUTF8 (viaInsert.pluginName.c_str());
+        const auto name = lynx::utf8text::toJuce (viaInsert.pluginName);
         menu.addItem (tr ("Edited in {0} on mixer track {1} (ARA insert)", { name, juce::String (channel.mixerTrack) }), false, true, [] {});
         menu.addItem (tr ("Open {0} editor", { name }), [&engine, clipIndex] { openEditor (engine, clipIndex); });
     }
     if (channel.ara.active())
     {
-        const auto name = juce::String::fromUTF8 (channel.ara.pluginName.c_str());
+        const auto name = lynx::utf8text::toJuce (channel.ara.pluginName);
         menu.addItem (tr ("Open {0} editor", { name }), [&engine, clipIndex] { openEditor (engine, clipIndex); });
         menu.addItem (tr ("Stop editing in {0}", { name }), [&engine, ch] { stopEditing (engine, ch); }); // (round 190yd: asks first)
     }
     // round 190yd (B12): what the plugin found in the clip, back into the project
     if (ara::effectiveLink (song, ch).active())
     {
-        const auto name = juce::String::fromUTF8 (ara::effectiveLink (song, ch).pluginName.c_str());
+        const auto name = lynx::utf8text::toJuce (ara::effectiveLink (song, ch).pluginName);
         menu.addSeparator();
         menu.addItem (tr ("Notes from {0} to a new pattern", { name }), [&engine, clipIndex] { notesToPattern (engine, clipIndex); });
         menu.addItem (tr ("Use {0}'s tempo", { name }), [&engine, clipIndex] { useTempo (engine, clipIndex); });

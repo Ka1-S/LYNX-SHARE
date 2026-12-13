@@ -19,7 +19,7 @@ static bool runAudioEdit190stShot (const juce::String& prefix, const juce::File&
     AudioEngine shotEngine (false);
     for (const auto& ch : song->channels) // (the samples the clips play: a WAV's cue points are read with it, issue #316)
         if (! ch.samplePath.empty())
-            shotEngine.getSampleLibrary().load (juce::String::fromUTF8 (ch.samplePath.c_str()));
+            shotEngine.getSampleLibrary().load (lynx::utf8text::toJuce (ch.samplePath));
     shotEngine.setSong (std::move (*song));
     PlaylistComponent playlist (shotEngine);
     playlist.setBounds (0, 0, 1400, 260);

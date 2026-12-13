@@ -1,6 +1,7 @@
 // The LYNX Model editor (ui/LynxModelEditor.h): LYNX's own look, drawn by LYNX code.
 
 #include "ui/LynxModelEditor.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 #include <array>
@@ -20,7 +21,7 @@ namespace
 {
 namespace p = lm::p;
 
-juce::String u8 (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
+juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // the models' own tints (the bar's material in the view; the knobs keep the accent)
 juce::Colour material (int model)

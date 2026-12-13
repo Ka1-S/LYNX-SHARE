@@ -14,6 +14,7 @@
 // Writes <out>/aratest.txt; result=OK when 1-3, 5 and 6 hold.
 
 #include "engine/AraHost.h"
+#include "engine/SafeText.h"
 #include "engine/AudioEngine.h"
 #include "engine/Exporter.h"
 #include "engine/ProjectFile.h"
@@ -326,7 +327,7 @@ juce::String keyLine (const std::vector<ara::KeySig>& keys)
         for (const auto v : k.intervals)
             iv << (v != 0 ? "1" : "0");
         const auto lk = ara::projectKeyOf (k);
-        s << " [" << k.quarters << "q root " << k.root << " " << iv << " '" << juce::String::fromUTF8 (k.name.c_str()) << "' = "
+        s << " [" << k.quarters << "q root " << k.root << " " << iv << " '" << lynx::utf8text::toJuce (k.name) << "' = "
           << (lk ? juce::String (projectkey::name (*lk)) : juce::String ("?")) << "]";
     }
     return s;

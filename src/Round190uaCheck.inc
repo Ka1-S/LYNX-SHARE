@@ -350,7 +350,7 @@
                                                                                                 && offline.getSong().mixer[3].effects.size() == offline.getSong().mixer[1].effects.size(),
                        juce::String (hitPanel == static_cast<slotdrag::Target*> (&panel) ? "the panel" : hitPanel == static_cast<slotdrag::Target*> (&strips) ? "the strips" : hitPanel != nullptr ? "another target" : "no target")
                            + ", selected " + juce::String (strips.getSelectedTrack()) + ", slot " + panel.slotBoundsForCheck (0).toString() + ", names "
-                           + juce::String::fromUTF8 (offline.getSong().mixer[2].name.c_str()) + " / " + juce::String::fromUTF8 (offline.getSong().mixer[3].name.c_str()));
+                           + lynx::utf8text::toJuce (offline.getSong().mixer[2].name) + " / " + lynx::utf8text::toJuce (offline.getSong().mixer[3].name));
                 offline.undo();
                 settle (30);
             }

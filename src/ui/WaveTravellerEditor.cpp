@@ -1,4 +1,5 @@
 #include "core/SampleFiles.h"
+#include "engine/SafeText.h"
 #include "ui/WaveTravellerEditor.h"
 #include "ui/FileChoosers.h"
 #include "ui/PluginSkin.h"
@@ -543,9 +544,9 @@ private:
     {
         const auto& p = current();
         sampleLabel.setText (samplePath.empty() ? tr ("No sample: the channel is silent (load or drop one)")
-                                                : juce::String::fromUTF8 (samplePath.c_str()).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false),
+                                                : lynx::utf8text::toJuce (samplePath).fromLastOccurrenceOf ("\\", false, false).fromLastOccurrenceOf ("/", false, false),
                              juce::dontSendNotification);
-        keyLabel.setText (tr ("Key") + " " + keyName (state.selectedKey) + (p.name.empty() ? juce::String() : " - " + juce::String::fromUTF8 (p.name.c_str())),
+        keyLabel.setText (tr ("Key") + " " + keyName (state.selectedKey) + (p.name.empty() ? juce::String() : " - " + lynx::utf8text::toJuce (p.name)),
                           juce::dontSendNotification);
         mode.setSelectedId (p.splineType == 1 ? 2 : 1, juce::dontSendNotification);
         speedTempo->setVisible (p.splineType != 1);

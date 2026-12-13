@@ -1,4 +1,5 @@
 #include "core/LayoutStyle.h"
+#include "engine/SafeText.h"
 #include "ui/Motion.h"
 #include "ui/FlMods.h"
 #include "ui/EditorTools.h"
@@ -594,7 +595,7 @@ juce::String shortName (const juce::String& translatedName)
 {
     auto cut = translatedName.length();
     for (const auto* open : { " (", "(", "\xef\xbc\x88" /* U+FF08 fullwidth ( */ })
-        if (const auto at = translatedName.indexOf (juce::String::fromUTF8 (open)); at > 0)
+        if (const auto at = translatedName.indexOf (lynx::utf8text::toJuce (open)); at > 0)
             cut = juce::jmin (cut, at);
     return translatedName.substring (0, cut).trimEnd();
 }

@@ -1,4 +1,5 @@
 #include "ui/ParametricEqEditor.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 #include "ui/PluginEditors.h"
 #include "core/ParametricEqFl.h"
@@ -58,7 +59,7 @@ const char* const bandTypeNames[] = { TR_NOOP ("Off"), TR_NOOP ("Peak"), TR_NOOP
 juce::String bandTypeName (peq::BandType t)
 {
     const auto i = (int) t;
-    return i >= 0 && i < (int) std::size (bandTypeNames) ? tr (bandTypeNames[i]) : juce::String::fromUTF8 (peq::typeName (t));
+    return i >= 0 && i < (int) std::size (bandTypeNames) ? tr (bandTypeNames[i]) : lynx::utf8text::toJuce (peq::typeName (t));
 }
 
 bool hasGain (peq::BandType t)
@@ -196,7 +197,7 @@ void showBandMenu (juce::Component& target, const EffectParams& params, int band
         {
             p[(std::size_t) (peq::slopeParam + band)] = (float) order / 6.0f;
             const auto current = (int) std::lround (params[(std::size_t) (peq::slopeParam + band)] * 6.0f) == order;
-            menu.addItem (juce::String::fromUTF8 (peq::orderText (p, band).c_str()), true, current,
+            menu.addItem (lynx::utf8text::toJuce (peq::orderText (p, band)), true, current,
                           [set, band, order] { set ({ { peq::slopeParam + band, (float) order / 6.0f } }); });
         }
     }
@@ -245,16 +246,16 @@ juce::String bandText (const EffectParams& p, int band)
     const auto t = peq::type (p[(std::size_t) peq::param (band, 0)]);
     juce::String text;
     text << tr ("Band {0}: {1}", { juce::String (band + 1), lynx::bandTypeName (t) }) << "   "
-         << juce::String::fromUTF8 (formatEffectParam (EffectKind::parametricEq, peq::param (band, 1), p[(std::size_t) peq::param (band, 1)], 120.0).c_str());
+         << lynx::utf8text::toJuce (formatEffectParam (EffectKind::parametricEq, peq::param (band, 1), p[(std::size_t) peq::param (band, 1)], 120.0));
     if (lynx::hasGain (t))
-        text << "   " << juce::String::fromUTF8 (formatEffectParam (EffectKind::parametricEq, peq::param (band, 2), p[(std::size_t) peq::param (band, 2)], 120.0).c_str());
+        text << "   " << lynx::utf8text::toJuce (formatEffectParam (EffectKind::parametricEq, peq::param (band, 2), p[(std::size_t) peq::param (band, 2)], 120.0));
     // FL's modes (imported Parametric EQ 2): bandwidth and FL's order for every band type
     if (peq::flLaw (p))
-        text << "   " << juce::String::fromUTF8 (peq::widthText (p, band).c_str()) << "   " << juce::String::fromUTF8 (peq::orderText (p, band).c_str());
+        text << "   " << lynx::utf8text::toJuce (peq::widthText (p, band)) << "   " << lynx::utf8text::toJuce (peq::orderText (p, band));
     else if (t == peq::BandType::lowCut || t == peq::BandType::highCut)
-        text << "   " << juce::String::fromUTF8 (peq::orderText (p, band).c_str());
+        text << "   " << lynx::utf8text::toJuce (peq::orderText (p, band));
     else
-        text << "   " << juce::String::fromUTF8 (peq::widthText (p, band).c_str());
+        text << "   " << lynx::utf8text::toJuce (peq::widthText (p, band));
     return text;
 }
 } // namespace peqview

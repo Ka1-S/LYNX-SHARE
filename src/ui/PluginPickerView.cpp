@@ -1,4 +1,5 @@
 #include "ui/PluginPickerView.h"
+#include "engine/SafeText.h"
 
 #include "core/PickerView.h"
 #include "core/PluginCatalog.h"
@@ -136,7 +137,7 @@ public:
                     return t.bounds;
         if (row == 1)
             for (int i = 0; i < tabs.count() && i < (int) tabRects.size(); ++i)
-                if (juce::String::fromUTF8 (tabs.name (i).c_str()) == name || tr (juce::String::fromUTF8 (tabs.name (i).c_str())) == name)
+                if (lynx::utf8text::toJuce (tabs.name (i)) == name || tr (lynx::utf8text::toJuce (tabs.name (i))) == name)
                     return tabRects[(std::size_t) i];
         return {};
     }
@@ -432,12 +433,12 @@ public:
     {
         const auto wanted = tile.name.trim();
         for (const auto& p : toolsguide::catalog::plugins)
-            if (wanted.equalsIgnoreCase (juce::String::fromUTF8 (p.name)) && (juce::String (p.id).startsWith ("gen-") == tile.generator))
+            if (wanted.equalsIgnoreCase (lynx::utf8text::toJuce (p.name)) && (juce::String (p.id).startsWith ("gen-") == tile.generator))
             {
                 const auto text = tr (p.what);
                 for (const auto* end : { ". ", "\xe3\x80\x82", "\xef\xbc\x8e" }) // ". ", "。", "．"
-                    if (const auto at = text.indexOf (juce::String::fromUTF8 (end)); at > 0)
-                        return text.substring (0, at + (end[0] == '.' ? 1 : (int) juce::String::fromUTF8 (end).length()));
+                    if (const auto at = text.indexOf (lynx::utf8text::toJuce (end)); at > 0)
+                        return text.substring (0, at + (end[0] == '.' ? 1 : (int) lynx::utf8text::toJuce (end).length()));
                 return text;
             }
         return {};

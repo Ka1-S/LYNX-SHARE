@@ -187,7 +187,7 @@
                 }
                 line ("polyphony: idle " + juce::String (idle) + ", two keys held " + juce::String (held) + ", just released " + juce::String (released)
                       + ", back to 0 after " + juce::String (blocks) + " blocks of 512 (" + juce::String (blocks * 512.0 / 48.0, 0) + " ms) on "
-                      + juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()));
+                      + lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name));
                 check ("polyphony: two held keys = 2 voices", idle == 0 && held == 2);
                 check ("polyphony: the released voices count while they still sound, then drop to 0 (FL)", released == 2 && blocks < 2000);
             }

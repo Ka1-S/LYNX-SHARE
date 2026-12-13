@@ -89,12 +89,12 @@
             {
                 const auto trackName = song.playlistTracks[(std::size_t) track].name;
                 const auto before = song.channels[(std::size_t) channel].name;
-                line ("track " + juce::String (track + 1) + " \"" + juce::String::fromUTF8 (trackName.c_str()) + "\": audio clip channel \""
-                      + juce::String::fromUTF8 (before.c_str()) + "\"");
+                line ("track " + juce::String (track + 1) + " \"" + lynx::utf8text::toJuce (trackName) + "\": audio clip channel \""
+                      + lynx::utf8text::toJuce (before) + "\"");
                 pl.autoNameClipsForSnapshot (track);
                 offline.dispatchPendingMessages();
                 const auto after = offline.getSong().channels[(std::size_t) channel].name;
-                line ("after Auto name clips: \"" + juce::String::fromUTF8 (after.c_str()) + "\"");
+                line ("after Auto name clips: \"" + lynx::utf8text::toJuce (after) + "\"");
                 check ("Auto name clips: the audio clip's channel takes the track's name (FL: Main Vox -> Thief Vox)",
                        after == trackName || after.rfind (trackName + " #", 0) == 0);
                 offline.undo();

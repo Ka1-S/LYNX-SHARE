@@ -73,7 +73,7 @@
                     last.push_back (i);
             return last;
         };
-        const auto roman = [] (const modalhelp::Analysis& a) { return juce::String::fromUTF8 (modalhelp::numeralFigure (a.key, a.chord, a.quality).c_str()); };
+        const auto roman = [] (const modalhelp::Analysis& a) { return lynx::utf8text::toJuce (modalhelp::numeralFigure (a.key, a.chord, a.quality)); };
         const auto keyName = [] (const modalhelp::Analysis& a) {
             return juce::String (a.key.tonic) + " " + juce::String (modalhelp::modeName (a.key.mode));
         };

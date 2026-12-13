@@ -3,6 +3,7 @@
 // live preview, and the result as one undo step.
 
 #include "ui/PianoRollComponent.h"
+#include "engine/SafeText.h"
 
 #include <atomic>
 #include <thread>
@@ -122,7 +123,7 @@ void PianoRollComponent::addScriptItems (juce::PopupMenu& menu)
     for (const auto& b : prscript::builtins())
     {
         ScriptRef r;
-        r.name = juce::String::fromUTF8 (b.name);
+        r.name = lynx::utf8text::toJuce (b.name);
         r.key = "lynx:" + r.name;
         r.source = b.source;
         menu.addItem (r.name, free, false, [this, r] { runScript (r); });
@@ -363,7 +364,7 @@ void PianoRollComponent::scriptFinished (std::shared_ptr<ScriptJob> job, ScriptR
     }
     if (out.status == S::failed)
     {
-        showScriptError (*job, juce::String::fromUTF8 (out.error.c_str()));
+        showScriptError (*job, lynx::utf8text::toJuce (out.error));
         return;
     }
     juce::Component::SafePointer<PianoRollComponent> self (this);
@@ -415,14 +416,14 @@ void PianoRollComponent::scriptFinished (std::shared_ptr<ScriptJob> job, ScriptR
             },
             nullptr, options);
         // (FL's window carries the form's title)
-        openToolWindow (std::move (panel), form.title.empty() ? job->ref.name : juce::String::fromUTF8 (form.title.c_str()), scriptWindowKey);
+        openToolWindow (std::move (panel), form.title.empty() ? job->ref.name : lynx::utf8text::toJuce (form.title), scriptWindowKey);
         return;
     }
 
     // done; round 190xt (audit C-scriptPanel): the script's messages in one box (each had its own)
     juce::StringArray messages;
     for (const auto& m : out.messages)
-        messages.add (juce::String::fromUTF8 (m.c_str()));
+        messages.add (lynx::utf8text::toJuce (m));
     if (! messages.isEmpty())
         showScriptText (tr ("Script message"), messages.joinIntoString ("\n\n"));
     if (! scriptTargetStill (*job) || ! (engine.getSong().patterns[(std::size_t) job->patternIndex] == job->start))

@@ -59,7 +59,7 @@
         preset.getParentDirectory().createDirectory();
         const auto options = livePresetImportOptions (preset);
         check ("a preset's samples are looked up in its own library first",
-               ! options.libraryRoots.empty() && juce::File (juce::String::fromUTF8 (options.libraryRoots.front().c_str())) == root.getChildFile ("My Pack"));
+               ! options.libraryRoots.empty() && juce::File (lynx::utf8text::toJuce (options.libraryRoots.front())) == root.getChildFile ("My Pack"));
         root.deleteRecursively();
         // a translated instrument's Live device through a .lynx save too (ChannelDef::liveOrigin: Operator / Meld)
         {

@@ -1,4 +1,5 @@
 #include "ui/SetupWizard.h"
+#include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
 
 #include <array>
@@ -111,9 +112,9 @@ public:
             // name is the button just above it, so the line keeps only what follows the colon
             auto text = note.getText();
             for (const auto* colon : { ":", "\xef\xbc\x9a" }) // (an ASCII or a full-width colon, as the translations use)
-                if (const auto at = text.indexOf (juce::String::fromUTF8 (colon)); at > 0 && at < 40)
+                if (const auto at = text.indexOf (lynx::utf8text::toJuce (colon)); at > 0 && at < 40)
                 {
-                    text = text.substring (at + juce::String::fromUTF8 (colon).length()).trim();
+                    text = text.substring (at + lynx::utf8text::toJuce (colon).length()).trim();
                     text = text.substring (0, 1).toUpperCase() + text.substring (1);
                     break;
                 }
@@ -153,7 +154,7 @@ public:
         int id = 1;
         for (const auto& l : i18n::languages())
         {
-            languageBox.addItem (juce::String::fromUTF8 (l.nativeName), id);
+            languageBox.addItem (lynx::utf8text::toJuce (l.nativeName), id);
             if (i18n::current() == l.id)
                 languageBox.setSelectedId (id, juce::dontSendNotification);
             ++id;

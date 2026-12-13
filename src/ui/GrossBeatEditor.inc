@@ -1256,7 +1256,7 @@
     void gbRename()
     {
         auto* window = new juce::AlertWindow (tr ("Rename"), tr ("Name of the slot:"), juce::MessageBoxIconType::NoIcon);
-        window->addTextEditor ("name", juce::String::fromUTF8 (gbState().slots[(std::size_t) gbSlotIndex()].name.c_str()));
+        window->addTextEditor ("name", lynx::utf8text::toJuce (gbState().slots[(std::size_t) gbSlotIndex()].name));
         window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         juce::Component::SafePointer<NativeEffectEditor> self (this);
@@ -1386,7 +1386,7 @@
     juce::String gbSlotTitle (int kindIndex, int slot) const
     {
         const auto& name = gbState().slots[(std::size_t) (kindIndex * grossbeat::slotsPerKind + slot)].name;
-        return name.empty() ? tr ("Slot {0}", { juce::String (slot + 1) }) : juce::String::fromUTF8 (name.c_str());
+        return name.empty() ? tr ("Slot {0}", { juce::String (slot + 1) }) : lynx::utf8text::toJuce (name);
     }
 
     // the factory slot browser: LYNX SHARE's slots of the shown kind; the one picked replaces the selected slot
@@ -1396,7 +1396,7 @@
         juce::PopupMenu menu;
         for (int i = 0; i < grossbeat::slotsPerKind; ++i)
             if (const auto& slot = factory.slots[(std::size_t) (gbEditKind * grossbeat::slotsPerKind + i)]; ! slot.name.empty())
-                menu.addItem (juce::String::fromUTF8 (slot.name.c_str()), [this, slot] {
+                menu.addItem (lynx::utf8text::toJuce (slot.name), [this, slot] {
                     auto now = gbState().slots[(std::size_t) gbSlotIndex()];
                     now.name = slot.name;
                     now.points = slot.points;
@@ -1795,12 +1795,12 @@
                 g.setFont (font (juce::jmax (7.0f, 8.5f * s), isSel));
                 if (named && ! flat) // a dark backing keeps the name readable over the thumbnail
                 {
-                    const auto tw = juce::jmin (cell.getWidth() - 4.0f * s, (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), juce::String::fromUTF8 (slot.name.c_str())) + 6.0f * s);
+                    const auto tw = juce::jmin (cell.getWidth() - 4.0f * s, (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), lynx::utf8text::toJuce (slot.name)) + 6.0f * s);
                     g.setColour (colour::bg0.withAlpha (0.62f));
                     g.fillRoundedRectangle (juce::Rectangle<float> (tw, 11.0f * s).withCentre (cell.getCentre()), 2.0f * s);
                 }
                 g.setColour (isSel ? colour::textPrimary : named ? colour::textPrimary.withAlpha (0.85f) : colour::textDisabled);
-                g.drawFittedText (named ? juce::String::fromUTF8 (slot.name.c_str()) : juce::String (i + 1), cell.reduced (3.0f * s, 0.0f).toNearestInt(),
+                g.drawFittedText (named ? lynx::utf8text::toJuce (slot.name) : juce::String (i + 1), cell.reduced (3.0f * s, 0.0f).toNearestInt(),
                                   juce::Justification::centred, 1, 1.0f);
                 if (isSel || (gbLive.playing && i == gbLive.queued[(std::size_t) k])) // (FL: "rectangle = queued for playback")
                 {
@@ -1853,7 +1853,7 @@
             g.fillRoundedRectangle (r, radius::sm * s);
             g.setFont (font (juce::jmax (8.0f, 10.0f * s)));
             const auto shown = gbSlot();
-            const auto name = shown.name.empty() ? tr ("Slot {0}", { juce::String (gbSlotOf (gbEditKind) + 1) }) : juce::String::fromUTF8 (shown.name.c_str());
+            const auto name = shown.name.empty() ? tr ("Slot {0}", { juce::String (gbSlotOf (gbEditKind) + 1) }) : lynx::utf8text::toJuce (shown.name);
             g.setColour (kindColour);
             g.drawFittedText ((gbEditKind == 0 ? tr ("Time") : tr ("Volume")) + ": " + name, gbBarCell (item, 0).reduced (5.0f * s, 0.0f).toNearestInt(),
                               juce::Justification::centredLeft, 1, 1.0f);

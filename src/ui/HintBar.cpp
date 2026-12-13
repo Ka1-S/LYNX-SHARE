@@ -1,4 +1,5 @@
 #include "ui/FlMods.h"
+#include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/ReusedPaths.h" // round 190vf (QUEUE-0.1.34 #16)
 #include "ui/HintBar.h"
@@ -80,7 +81,7 @@ std::vector<Item> makeItems (const juce::String& text, const juce::Font& font, c
     {
         // macOS: FL-for-Mac key names (Ctrl -> ⌘, Alt -> ⌥) in the key caps and in the words: tr() writes them (issue #393, round
         // 190uv: knowing the English, so Turkish "Alt" = lower stays; core/KeyText.h)
-        const auto value = juce::String::fromUTF8 (segment.value.c_str());
+        const auto value = lynx::utf8text::toJuce (segment.value);
 
         if (segment.kind != hintmarkup::Segment::Kind::text)
         {
@@ -281,7 +282,7 @@ juce::String plainHint (const juce::String& markup)
 {
     const std::vector<std::string> words { tr ("click").toStdString(), tr ("double-click").toStdString(), tr ("right-click").toStdString(),
                                            tr ("middle-click").toStdString(), tr ("wheel").toStdString() };
-    return juce::String::fromUTF8 (hintmarkup::plain (markup.toStdString(), words).c_str()); // (the keys' names: tr(), issue #393)
+    return lynx::utf8text::toJuce (hintmarkup::plain (markup.toStdString(), words)); // (the keys' names: tr(), issue #393)
 }
 
 juce::String withMarkup (const juce::String& text)

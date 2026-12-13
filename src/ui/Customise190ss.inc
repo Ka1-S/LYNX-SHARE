@@ -173,7 +173,7 @@ void MainComponent::initCustomise()
         auto layout = safe->toolbarLayout;
         layout.pins[(std::size_t) pin].page = juce::jlimit (0, layout.pinPageCount() - 1, page);
         safe->setToolbarLayout (layout);
-        ui::postHint ({ tr ("Moved to page {0}: {1}", { juce::String (page + 1), juce::String::fromUTF8 (layout.pins[(std::size_t) pin].name.c_str()) }) }, 2500);
+        ui::postHint ({ tr ("Moved to page {0}: {1}", { juce::String (page + 1), lynx::utf8text::toJuce (layout.pins[(std::size_t) pin].name) }) }, 2500);
     };
     // the palette's row menu and its pins
     ActionSearchOverlay::rowMenuHook() = [safe] (juce::PopupMenu& menu, const actionsearch::Entry& e) {
@@ -181,7 +181,7 @@ void MainComponent::initCustomise()
             return;
         const auto pinned = safe->isPinned (e.id);
         // (issue #429, round 190vm: one name, the tick shows the state)
-        menu.addItem (tr ("Pin to toolbar"), true, pinned, [safe, id = e.id, name = juce::String::fromUTF8 (e.text.c_str())] {
+        menu.addItem (tr ("Pin to toolbar"), true, pinned, [safe, id = e.id, name = lynx::utf8text::toJuce (e.text)] {
             if (safe != nullptr)
                 safe->pinAction (id, name);
         });
@@ -210,7 +210,7 @@ void MainComponent::writeUserPresets()
 {
     if (! persistent)
         return;
-    userPresetsFile().replaceWithText (juce::String::fromUTF8 (toolbarlayout::presetsToText (userPresets).c_str()));
+    userPresetsFile().replaceWithText (lynx::utf8text::toJuce (toolbarlayout::presetsToText (userPresets)));
 }
 
 void MainComponent::addPresetItems (juce::PopupMenu& presets)
@@ -229,7 +229,7 @@ void MainComponent::addPresetItems (juce::PopupMenu& presets)
     {
         presets.addSectionHeader (tr ("User presets"));
         for (int i = 0; i < (int) userPresets.size(); ++i)
-            presets.addItem (juce::String::fromUTF8 (userPresets[(std::size_t) i].name.c_str()), true, mine == i, [this, i] {
+            presets.addItem (lynx::utf8text::toJuce (userPresets[(std::size_t) i].name), true, mine == i, [this, i] {
                 if (juce::isPositiveAndBelow (i, (int) userPresets.size()))
                     setToolbarLayout (toolbarlayout::applyUserPreset (toolbarLayout, userPresets[(std::size_t) i]));
             });
@@ -244,7 +244,7 @@ void MainComponent::savePresetAs (std::function<void()> then)
 {
     readUserPresets();
     const auto mine = toolbarlayout::matchingUserPreset (userPresets, toolbarLayout);
-    const auto initial = mine >= 0 ? juce::String::fromUTF8 (userPresets[(std::size_t) mine].name.c_str()) : tr ("My toolbar");
+    const auto initial = mine >= 0 ? lynx::utf8text::toJuce (userPresets[(std::size_t) mine].name) : tr ("My toolbar");
     askText (*this, tr ("Save preset as"), initial, [safe = juce::Component::SafePointer<MainComponent> (this), then] (const juce::String& name) {
         if (safe == nullptr)
             return;
@@ -260,7 +260,7 @@ void MainComponent::savePresetAs (std::function<void()> then)
                 then();
         };
         const auto exists = std::any_of (safe->userPresets.begin(), safe->userPresets.end(),
-                                         [&name] (const auto& p) { return juce::String::fromUTF8 (p.name.c_str()).equalsIgnoreCase (name); });
+                                         [&name] (const auto& p) { return lynx::utf8text::toJuce (p.name).equalsIgnoreCase (name); });
         if (! exists)
             return store();
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, tr ("Save preset as"),
@@ -277,7 +277,7 @@ void MainComponent::deleteUserPreset (int index)
     readUserPresets();
     if (! juce::isPositiveAndBelow (index, (int) userPresets.size()))
         return;
-    const auto name = juce::String::fromUTF8 (userPresets[(std::size_t) index].name.c_str());
+    const auto name = lynx::utf8text::toJuce (userPresets[(std::size_t) index].name);
     userPresets.erase (userPresets.begin() + index);
     writeUserPresets();
     if (toolbarEditor != nullptr)
@@ -400,7 +400,7 @@ void MainComponent::runPin (int index)
     ++pinsRun190wc;
     const auto pin = toolbarLayout.pins[(std::size_t) index];
     auto item = resolvePaletteEntry (pin.id);
-    const auto name = juce::String::fromUTF8 (pin.name.c_str());
+    const auto name = lynx::utf8text::toJuce (pin.name);
     if (item.run == nullptr || ! item.entry.enabled || ! item.run())
         ui::postHint ({ tr ("{0}: can't run now", { name }), {}, false, false }, 3000);
     else
@@ -463,7 +463,7 @@ void MainComponent::refreshPinStates()
         toolbar::PinnedBar::State st;
         st.enabled = item.run != nullptr && item.entry.enabled;
         st.lit = item.entry.state == tr ("on").toStdString();
-        st.keys = juce::String::fromUTF8 (item.entry.keys.c_str()).upToFirstOccurrenceOf ("   ", false, false).trim(); // (the first one)
+        st.keys = lynx::utf8text::toJuce (item.entry.keys).upToFirstOccurrenceOf ("   ", false, false).trim(); // (the first one)
         if (item.run == nullptr)
             st.why = tr ("this action isn't there now: its menu item, LYNX extra or setting may be off");
         else if (! item.entry.enabled)
@@ -484,7 +484,7 @@ juce::PopupMenu MainComponent::pinnedActionsMenu()
     {
         const auto& pin = toolbarLayout.pins[(std::size_t) i];
         const auto item = resolvePaletteEntry (pin.id);
-        juce::PopupMenu::Item entry (juce::String::fromUTF8 (pin.name.c_str()));
+        juce::PopupMenu::Item entry (lynx::utf8text::toJuce (pin.name));
         entry.isEnabled = item.run != nullptr && item.entry.enabled;
         entry.isTicked = item.entry.state == tr ("on").toStdString();
         // issue #459 (round 190wc): a right-click opens the pin's menu, as on its chip, instead of running it
@@ -533,7 +533,7 @@ void MainComponent::showPinMenu (int index)
     menu.addItem (tr ("Rename..."), [safe, index, edit] {
         if (safe == nullptr)
             return;
-        askText (*safe, tr ("Rename the pinned action"), juce::String::fromUTF8 (safe->toolbarLayout.pins[(std::size_t) index].name.c_str()),
+        askText (*safe, tr ("Rename the pinned action"), lynx::utf8text::toJuce (safe->toolbarLayout.pins[(std::size_t) index].name),
                  [edit, index] (const juce::String& name) {
                      edit ([index, name] (toolbarlayout::Layout& l) {
                          l.pins[(std::size_t) index].name = name.toStdString();
@@ -630,7 +630,7 @@ void MainComponent::openPlayedInstrument()
         return;
     }
     rack.toggleEditor (channel, true);
-    ui::postHint ({ tr ("The instrument the typing keyboard plays: {0}", { juce::String::fromUTF8 (channels[(std::size_t) channel].name.c_str()) }) }, 2500);
+    ui::postHint ({ tr ("The instrument the typing keyboard plays: {0}", { lynx::utf8text::toJuce (channels[(std::size_t) channel].name) }) }, 2500);
 }
 
 // --- hand widths ---------------------------------------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 #include "ui/DanceView.h"
+#include "engine/SafeText.h"
 
 #include <algorithm>
 
@@ -261,14 +262,14 @@ std::map<std::string, CachedSheet>& sheetCache()
 juce::File namesFileOf (const std::string& path)
 {
     const auto names = dance::sheetNamesPath (path);
-    const auto text = juce::String::fromUTF8 (names.c_str());
+    const auto text = lynx::utf8text::toJuce (names);
     return juce::File::isAbsolutePath (text) ? juce::File (text) : juce::File();
 }
 
 void readSheet (const std::string& path, CachedSheet& c)
 {
     c.sheet.reset();
-    const auto text = juce::String::fromUTF8 (path.c_str());
+    const auto text = lynx::utf8text::toJuce (path);
     const auto file = juce::File::isAbsolutePath (text) ? juce::File (text) : juce::File();
     if (! file.existsAsFile())
     {
@@ -376,7 +377,7 @@ std::shared_ptr<const Sheet> sheetFor (const std::string& path, SheetError* erro
         readSheet (path, c);
     else if (now - c.checkedMs > 1000.0 || error != nullptr) // its files changed (a sheet being drawn, a names file added)
     {
-        const auto text = juce::String::fromUTF8 (path.c_str());
+        const auto text = lynx::utf8text::toJuce (path);
         const auto file = juce::File::isAbsolutePath (text) ? juce::File (text) : juce::File();
         const auto namesFile = namesFileOf (path);
         const auto exists = file.existsAsFile();
@@ -966,13 +967,13 @@ void DanceStage::showMenu (Dancer& d)
     const auto channel = d.channel;
     const auto& song = engine.getSong();
     if (channel >= 0 && channel < (int) song.channels.size())
-        menu.addSectionHeader (juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()));
+        menu.addSectionHeader (lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name));
     // a sheet's moves are its own: Freestyle, then its names (FL's list)
     juce::StringArray moves;
     if (d.sheet != nullptr)
     {
         for (const auto& name : dance::sheetMoveNames (d.sheet->names))
-            moves.add (moves.isEmpty() ? tr ("Freestyle") : juce::String::fromUTF8 (name.c_str()));
+            moves.add (moves.isEmpty() ? tr ("Freestyle") : lynx::utf8text::toJuce (name));
     }
     else
         for (int m = 0; m < dance::moveCount; ++m)
@@ -1100,7 +1101,7 @@ public:
         loadSheet.setButtonText (tr ("Load sprite sheet..."));
         loadSheet.setTooltip (tr ("A picture (PNG) in Fruity Dance's format: 8 frames across, one row per move, and a text file of the same name with one move name per line"));
         loadSheet.onClick = [this] {
-            const auto now = juce::String::fromUTF8 (settings.sheet.c_str());
+            const auto now = lynx::utf8text::toJuce (settings.sheet);
             chooser = lynx::ui::makeFileChooser (tr ("Load sprite sheet"), juce::File::isAbsolutePath (now) ? juce::File (now) : juce::File(), "*.png;*.jpg;*.jpeg");
             lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                      [safe = juce::Component::SafePointer<DanceEditor> (this)] (const juce::FileChooser& fc) {
@@ -1171,7 +1172,7 @@ public:
         if (! settings.sheet.empty())
         {
             // the sheet's file (in the warning colour when it cannot be shown: LYNX's dancer stands in)
-            const auto name = juce::File::createLegalFileName (juce::String::fromUTF8 (settings.sheet.c_str()).replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false));
+            const auto name = juce::File::createLegalFileName (lynx::utf8text::toJuce (settings.sheet).replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false));
             g.setColour (sheet != nullptr ? theme::colour::textSecondary : theme::colour::warning);
             g.drawText (sheet != nullptr ? name : tr ("Could not read {0}", { name }), sheetName, juce::Justification::centredLeft);
         }
@@ -1253,7 +1254,7 @@ private:
             for (const auto& name : dance::sheetMoveNames (sheet->names))
             {
                 ++id;
-                moveBox.addItem (id == 1 ? tr ("Freestyle") : name.empty() ? juce::String (id - 1) : juce::String::fromUTF8 (name.c_str()), id);
+                moveBox.addItem (id == 1 ? tr ("Freestyle") : name.empty() ? juce::String (id - 1) : lynx::utf8text::toJuce (name), id);
             }
         }
         else
@@ -1273,7 +1274,7 @@ private:
                                                     error == dancer::SheetError::size
                                                         ? tr ("Bitmap size is incorrect.") + "\n\n"
                                                               + tr ("The picture's width must be 8 frames and its height one frame for each line of the names file ({0}).",
-                                                                    { juce::String::fromUTF8 (dance::sheetNamesPath (file.getFileName().toStdString()).c_str()) })
+                                                                    { lynx::utf8text::toJuce (dance::sheetNamesPath (file.getFileName().toStdString())) })
                                                         : tr ("Could not read {0}", { file.getFileName() }));
             return;
         }
@@ -1332,7 +1333,7 @@ private:
             if (keys.size() > 12)
                 moves << ", ...";
             if (const auto last = dance::sheetHeldName (sheet->names); ! last.empty())
-                held = " " + tr ("{0} (the sheet's last row) shows while the dancer is held with the mouse.", { juce::String::fromUTF8 (last.c_str()) });
+                held = " " + tr ("{0} (the sheet's last row) shows while the dancer is held with the mouse.", { lynx::utf8text::toJuce (last) });
         }
         else
             for (int m = 0; m < dance::moveCount; ++m)
