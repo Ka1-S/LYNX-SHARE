@@ -115,6 +115,19 @@
         check ("the reason: not an audio file", undecodableReason (text) == "not an audio format LYNX reads", undecodableReason (text));
         check ("the reason: a damaged WAV", juce::String (undecodableReason (broken)).contains ("WAV file"), undecodableReason (broken));
         {
+            // (FL keeps zero-length WAVs inside some templates: silent in FL too, not reported as a decoding failure)
+            const auto none = dir.getChildFile ("noframes.wav");
+            {
+                juce::WavAudioFormat wav;
+                std::unique_ptr<juce::OutputStream> stream (none.createOutputStream());
+                std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (stream.get(), 44100.0, 2, 32, {}, 0));
+                if (writer != nullptr)
+                    stream.release();
+            }
+            check ("the reason: a WAV without frames is no failure (\"\")", none.getSize() > 0 && undecodableReason (none).empty(),
+                   juce::String (undecodableReason (none)) + " (" + juce::String (none.getSize()) + " bytes)");
+        }
+        {
             Song song;
             song.channels.clear();
             song.patterns.clear();

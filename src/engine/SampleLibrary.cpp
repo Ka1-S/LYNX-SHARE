@@ -1900,6 +1900,13 @@ std::string undecodableReason (const juce::File& file)
         container = "MP4 / M4A";
     if (container == nullptr)
         return "not an audio format LYNX reads";
+    {
+        // a well-formed file without a single frame (an empty "data" chunk): silence, as in FL, not a decoding failure
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        if (const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file)); reader != nullptr && reader->lengthInSamples == 0)
+            return {};
+    }
     return std::string ("a ") + container + " file whose encoding LYNX does not decode, or a damaged one";
 }
 } // namespace lynx

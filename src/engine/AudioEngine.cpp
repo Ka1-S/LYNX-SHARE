@@ -5725,9 +5725,12 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         for (const auto i : undecodable)
         {
             const auto f = platform::localFile (paths[i]);
+            const auto reason = undecodableReason (f);
+            if (reason.empty())
+                continue; // (an audio file with no frames: silent in FL too)
             ++out.report.undecodableSamples;
-            ++out.report.notReproduced["Could not decode " + f.getFileName().toStdString() + " (" + undecodableReason (f)
-                                       + "; convert it to WAV): it plays silent"];
+            ++out.report.notReproduced["Could not decode " + f.getFileName().toStdString() + " (" + reason
+                                       + "): it plays silent - convert it to WAV"]; // (no ';': the report's list separator)
         }
 
         // pitch-preserving stretch (audio clips that follow the tempo): the stretched copy too, in parallel, with the
