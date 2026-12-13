@@ -99,6 +99,7 @@ public:
         for (auto& w : windows)
         {
             w->times.clear();
+            w->pixelOnly = 0;
             w->pixels = 0.0;
             w->dirty.clear();
         }
@@ -115,11 +116,52 @@ public:
             if (w->times.size() >= 2)
                 busy.push_back (w.get());
         std::sort (busy.begin(), busy.end(), [] (const Window* a, const Window* b) { return a->times.size() > b->times.size(); });
+        // round 190yf: the top-level window the docked panels show through (the biggest window that is not docked)
+        const Window* top = nullptr;
+        for (const auto& w : windows)
+            if (! w->docked && w->owner != nullptr && w->times.size() >= 2
+                && (top == nullptr || top->owner == nullptr
+                    || w->owner->getWidth() * w->owner->getHeight() > top->owner->getWidth() * top->owner->getHeight()))
+                top = w.get();
         juce::String text;
         for (const auto* w : busy)
         {
             text << indent << "window \"" << w->name << "\": " << Numbers::of (w->times, span, period).describe() << ", painted "
-                 << juce::String (span > 0.0 ? w->pixels / span / 1000.0 : 0.0, 2) << " Mpx/s\n";
+                 << juce::String (span > 0.0 ? w->pixels / span / 1000.0 : 0.0, 2) << " Mpx/s";
+            // round 190yf: a window's own frames, apart from the 1-pixel frames JUCE fix 34 / 89 presents only so that a docked
+            // panel's frame shows (Windows): "main fps" counted those too, so it fell when fix 89 merged them into own frames
+            if (w->pixelOnly > 0 && span > 0.0)
+                text << ", own frames " << juce::String (1000.0 * (double) ((int) w->times.size() - w->pixelOnly) / span, 1) << " fps + pixel-only "
+                     << juce::String (1000.0 * (double) w->pixelOnly / span, 1) << "/s";
+            // round 190yf: a docked panel's frame reaches the screen with the top-level window's next present (fix 34 / 89):
+            // how long after the panel's frame that came, and how many panel frames another panel frame replaced first
+            if (w->docked && top != nullptr && top != w)
+            {
+                std::vector<double> waits;
+                int replaced = 0;
+                std::size_t j = 0;
+                for (std::size_t i = 0; i < w->times.size(); ++i)
+                {
+                    const auto t = w->times[i];
+                    while (j < top->times.size() && top->times[j] < t)
+                        ++j;
+                    if (j == top->times.size())
+                        break;
+                    if (i + 1 < w->times.size() && w->times[i + 1] <= top->times[j])
+                        ++replaced;
+                    else
+                        waits.push_back (top->times[j] - t);
+                }
+                if (! waits.empty())
+                {
+                    std::sort (waits.begin(), waits.end());
+                    const auto at = [&waits] (double q) { return waits[std::min (waits.size() - 1, (std::size_t) (q * (double) waits.size()))]; };
+                    text << ", shown by the top window's next frame: " << juce::String ((int) waits.size()) << " after p50 "
+                         << juce::String (at (0.5), 2) << " / p95 " << juce::String (at (0.95), 2) << " / max "
+                         << juce::String (waits.back(), 2) << " ms, replaced before shown " << juce::String (replaced);
+                }
+            }
+            text << "\n";
             if (! w->dirty.empty() && span > 0.0) // (round 190y4, LYNX_UIPERF_DIRTY=1: what the frames repainted)
             {
                 std::vector<std::pair<Dirty, juce::String>> rows;
@@ -156,6 +198,8 @@ private:
         std::unique_ptr<FrameProbe> probe;
         juce::String name;
         std::vector<double> times;
+        int pixelOnly = 0;   // (round 190yf) frames of at most 2 x 2 pixels: fix 34 / 89's pixel for a docked panel
+        bool docked = false; // (round 190yf) a docked panel's own native window
         double pixels = 0.0;
         std::map<juce::String, Dirty> dirty; // (round 190y4) frames that repainted each component
     };
@@ -285,9 +329,11 @@ private:
             auto w = std::make_unique<Window>();
             w->owner = c;
             w->name = nameOf (*c);
+            w->docked = nativechild::isAttached (*c);
             w->probe = std::make_unique<FrameProbe>();
             w->probe->onFrame = [this, entry = w.get()] (double now, juce::Rectangle<int> area) {
                 entry->times.push_back (now);
+                entry->pixelOnly += area.getWidth() <= 2 && area.getHeight() <= 2 && ! area.isEmpty() ? 1 : 0;
                 entry->pixels += (double) area.getWidth() * (double) area.getHeight();
                 if (onAnyFrame != nullptr && entry->owner != nullptr)
                     onAnyFrame (*entry->owner, now, area);
