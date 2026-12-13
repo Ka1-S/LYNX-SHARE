@@ -3,3 +3,4 @@
 src/engine/AacEncoderMac.cpp    macOS only (AudioToolbox); Windows has AacEncoderWindows.cpp
 src/ui/MotionOverlayX11.cpp     X11 only
 src/ui/XdndTestSourceX11.cpp    X11 only (the XDND test source)
+src/platform/FlatpakPortal.cpp  Linux only (the Flatpak portal over D-Bus / libgio; PR #394)
