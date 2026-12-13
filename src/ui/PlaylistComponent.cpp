@@ -11684,10 +11684,14 @@ void PlaylistComponent::updateToolSet()
     // BandLab's timeline has select, split and delete (+ drawing MIDI); Live's Arrangement a pointer and Draw Mode
     if (! layoutstyle::shortToolSets || (! simpleHeaders && ! liveStyle))
         tools.setShownTools ({});
-    else if (simpleHeaders)
-        tools.setShownTools ({ EditTool::pencil, EditTool::knife, EditTool::eraser, EditTool::lasso });
     else
-        tools.setShownTools ({ EditTool::pencil, EditTool::lasso });
+    {
+        std::vector<EditTool> shown; // (core/EditorGestures.h inShortToolSet: the Tools guide reads the same sets)
+        for (const auto t : { EditTool::pencil, EditTool::knife, EditTool::eraser, EditTool::lasso })
+            if (inShortToolSet (simpleHeaders, t))
+                shown.push_back (t);
+        tools.setShownTools (shown);
+    }
     // round 190y0 (issue #426): the Razor switch where it is offered (Simple; Pattern with the extra; core/RangeEdit.h)
     tools.setRazorOffered (rangeedit::razorOffered (rangeLayout()));
     tools.setRazorOn (rangeedit::razorSwitch());

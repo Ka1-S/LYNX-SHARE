@@ -28,6 +28,14 @@ enum class EditTool
     slip    // Playlist only: drag inside a clip to move its content under it
 };
 
+// Round 190xw (B8): the Playlist's short tool set of the Simple layout (BandLab's draw, split, delete and select) and of
+// the Clip-launch layout (Live's Draw and pointer), shown while the extra "playlist.shortToolSets" is on; the other tools
+// are in the strip's "More tools" menu (and their keys work). Shared by the Playlist and the Tools guide (rollup 190yj).
+inline bool inShortToolSet (bool simpleLayout, EditTool t) noexcept
+{
+    return t == EditTool::pencil || t == EditTool::lasso || (simpleLayout && (t == EditTool::knife || t == EditTool::eraser));
+}
+
 namespace gesture
 {
 // --- hit testing -------------------------------------------------------------------------------
