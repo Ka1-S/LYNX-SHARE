@@ -246,6 +246,90 @@ struct Hydra
 
 float timecentsOrSeconds (float v) noexcept { return std::isfinite (v) ? v : 0.0f; }
 
+// Round 190yb: a region's own modulators, merged as SoundFont 2.01 §9.5 says. The instrument level starts from the
+// default modulators; its global zone's modulators replace identical ones, its own zone's replace those. The preset level
+// (global, then its own zone, the same way) adds to the instrument level: an identical modulator adds its amount, any
+// other is one more. Modulators LYNX can't apply are ignored, as invalid ones are. At most 64 per region (FluidSynth's
+// limit per voice: a damaged font can't make a voice slow).
+struct ModEntry
+{
+    Modulator m;
+    int defaultIndex = -1; // ≥ 0: that default modulator, unchanged while `changed` is false
+    bool changed = true;
+};
+
+void addZoneMods (std::vector<ModEntry>& list, const tsf_hydra& h, int bag, bool preset)
+{
+    if (bag < 0)
+        return;
+    const auto bags = preset ? h.pbagNum : h.ibagNum;
+    if (bag + 1 >= bags)
+        return;
+    const int from = preset ? h.pbags[bag].modNdx : h.ibags[bag].instModNdx;
+    const int to = std::min<int> (preset ? h.pbags[bag + 1].modNdx : h.ibags[bag + 1].instModNdx, preset ? h.pmodNum : h.imodNum);
+    for (int i = from; i < to && i - from < 256; ++i)
+    {
+        Modulator m;
+        if (preset)
+            m = { h.pmods[i].modSrcOper, h.pmods[i].modDestOper, h.pmods[i].modAmtSrcOper, h.pmods[i].modTransOper, (float) h.pmods[i].modAmount };
+        else
+            m = { h.imods[i].modSrcOper, h.imods[i].modDestOper, h.imods[i].modAmtSrcOper, h.imods[i].modTransOper, (float) h.imods[i].modAmount };
+        if (! mods::supported (m))
+            continue;
+        auto same = std::find_if (list.begin(), list.end(), [&m] (const ModEntry& e) { return mods::identical (e.m, m); });
+        if (same != list.end())
+        {
+            same->m = m;
+            // (a copy of a default modulator changes nothing: the default stays LYNX's own, e.g. FL's velocity law)
+            same->changed = same->defaultIndex < 0 || m.trans != mods::defaults()[(std::size_t) same->defaultIndex].trans
+                            || m.amount != mods::defaults()[(std::size_t) same->defaultIndex].amount;
+        }
+        else if (list.size() < 64 + mods::defaults().size())
+            list.push_back ({ m, -1, true });
+    }
+}
+
+void regionModulators (Region& out, const tsf_hydra& h, const tsf_region& s)
+{
+    const bool any = [&] {
+        for (const auto bag : { s.lynxInstGlobalBag, s.lynxInstBag })
+            if (bag >= 0 && bag + 1 < h.ibagNum && h.ibags[bag].instModNdx < std::min<int> (h.ibags[bag + 1].instModNdx, h.imodNum))
+                return true;
+        for (const auto bag : { s.lynxPresetGlobalBag, s.lynxPresetBag })
+            if (bag >= 0 && bag + 1 < h.pbagNum && h.pbags[bag].modNdx < std::min<int> (h.pbags[bag + 1].modNdx, h.pmodNum))
+                return true;
+        return false;
+    }();
+    if (! any) // (most fonts: the defaults only, as before)
+        return;
+    std::vector<ModEntry> inst;
+    for (std::size_t k = 0; k < mods::defaults().size(); ++k)
+        inst.push_back ({ mods::defaults()[k], (int) k, false });
+    addZoneMods (inst, h, s.lynxInstGlobalBag, false);
+    addZoneMods (inst, h, s.lynxInstBag, false);
+    std::vector<ModEntry> preset;
+    addZoneMods (preset, h, s.lynxPresetGlobalBag, true);
+    addZoneMods (preset, h, s.lynxPresetBag, true);
+    for (const auto& p : preset)
+    {
+        auto same = std::find_if (inst.begin(), inst.end(), [&p] (const ModEntry& e) { return mods::identical (e.m, p.m); });
+        if (same != inst.end())
+        {
+            if (p.m.amount != 0.0f)
+                same->m.amount += p.m.amount, same->changed = true;
+        }
+        else if (inst.size() < 64 + mods::defaults().size())
+            inst.push_back (p);
+    }
+    for (const auto& e : inst)
+        if (e.changed && out.modulators.size() < 64)
+        {
+            out.modulators.push_back (e.m);
+            if (e.defaultIndex >= 0)
+                out.overriddenDefaults = (std::uint16_t) (out.overriddenDefaults | (1u << e.defaultIndex));
+        }
+}
+
 Envelope envelopeOf (const tsf_envelope& e)
 {
     Envelope o;
@@ -344,7 +428,7 @@ std::shared_ptr<const Font> parseFontImpl (const std::vector<std::uint8_t>& byte
             if ((h.shdrs[i].sampleType & 0x30) != 0 && (h.shdrs[i].start > h.shdrs[i].end || h.shdrs[i].end > c.smpl.size))
                 h.shdrs[i].start = h.shdrs[i].end = h.shdrs[i].startLoop = h.shdrs[i].endLoop = 0;
         float* decoded = nullptr;
-        unsigned int count = (unsigned int) c.smpl.size;
+        unsigned int count = (unsigned int) c.smpl.size & ~1u; // (round 190yb: whole 16-bit samples; an odd chunk was read 1 past)
         if (! tsf_decode_sf3_samples (c.smpl.data, &decoded, &count, &h))
         {
             std::free (decoded);
@@ -399,6 +483,7 @@ std::shared_ptr<const Font> parseFontImpl (const std::vector<std::uint8_t>& byte
             o.delayModLfo = timecentsOrSeconds (s.delayModLFO), o.delayVibLfo = timecentsOrSeconds (s.delayVibLFO);
             o.freqModLfo = s.freqModLFO, o.freqVibLfo = s.freqVibLFO, o.modLfoToPitch = s.modLfoToPitch, o.vibLfoToPitch = s.vibLfoToPitch;
             o.chorusSend = std::clamp (s.chorusSend / 1000.0f, 0.0f, 1.0f), o.reverbSend = std::clamp (s.reverbSend / 1000.0f, 0.0f, 1.0f);
+            regionModulators (o, h, s);
             preset.regions.push_back (o);
         }
         font->presets.push_back (std::move (preset));
@@ -700,20 +785,27 @@ std::vector<std::uint8_t> makeTestFont (const std::vector<TestPreset>& presets, 
     pdta.id ("pdta");
     // instruments: one per preset; zones = 2 keys × layers velocity
     Writer phdr, pbag, pmod, pgen, inst, ibag, imod, igen, shdr;
-    int pgenCount = 0, igenCount = 0, ibagCount = 0;
+    int pgenCount = 0, igenCount = 0, ibagCount = 0, pmodCount = 0, imodCount = 0;
+    const auto mod = [] (Writer& w, const Modulator& m) {
+        w.w16 (m.src), w.w16 (m.dest), w.w16 ((std::uint32_t) ((int) m.amount & 0xffff)), w.w16 (m.amtSrc), w.w16 (m.trans);
+    };
     const auto gen = [] (Writer& w, int op, int amount) { w.w16 ((std::uint32_t) op), w.w16 ((std::uint32_t) (amount & 0xffff)); };
     const auto range = [] (Writer& w, int op, int lo, int hi) { w.w16 ((std::uint32_t) op), w.b.push_back ((std::uint8_t) lo), w.b.push_back ((std::uint8_t) hi); };
     for (std::size_t p = 0; p < presets.size(); ++p)
     {
         phdr.name20 (presets[p].name), phdr.w16 ((std::uint32_t) presets[p].program), phdr.w16 ((std::uint32_t) presets[p].bank), phdr.w16 ((std::uint32_t) p);
         phdr.w32 (0), phdr.w32 (0), phdr.w32 (0);
-        pbag.w16 ((std::uint32_t) pgenCount), pbag.w16 (0);
+        pbag.w16 ((std::uint32_t) pgenCount), pbag.w16 ((std::uint32_t) pmodCount);
         gen (pgen, 41, (int) p), ++pgenCount;
+        for (const auto& m : presets[p].presetMods)
+            mod (pmod, m), ++pmodCount;
         inst.name20 ("i" + std::to_string (p)), inst.w16 ((std::uint32_t) ibagCount);
         for (int zone = 0; zone < 2; ++zone)
             for (int layer = 0; layer < layers; ++layer)
             {
-                ibag.w16 ((std::uint32_t) igenCount), ibag.w16 (0), ++ibagCount;
+                ibag.w16 ((std::uint32_t) igenCount), ibag.w16 ((std::uint32_t) imodCount), ++ibagCount;
+                for (const auto& m : presets[p].instMods)
+                    mod (imod, m), ++imodCount;
                 range (igen, 43, zone == 0 ? 0 : 60, zone == 0 ? 59 : 127), ++igenCount;
                 range (igen, 44, layer * 128 / layers, (layer + 1) * 128 / layers - 1), ++igenCount;
                 gen (igen, 34, -7973), ++igenCount; // attack 10 ms
@@ -725,12 +817,12 @@ std::vector<std::uint8_t> makeTestFont (const std::vector<TestPreset>& presets, 
             }
     }
     phdr.name20 ("EOP"), phdr.w16 (0), phdr.w16 (0), phdr.w16 ((std::uint32_t) presets.size()), phdr.w32 (0), phdr.w32 (0), phdr.w32 (0);
-    pbag.w16 ((std::uint32_t) pgenCount), pbag.w16 (0);
-    pmod.b.assign (10, 0);
+    pbag.w16 ((std::uint32_t) pgenCount), pbag.w16 ((std::uint32_t) pmodCount);
+    pmod.b.insert (pmod.b.end(), 10, 0);
     gen (pgen, 0, 0);
     inst.name20 ("EOI"), inst.w16 ((std::uint32_t) ibagCount);
-    ibag.w16 ((std::uint32_t) igenCount), ibag.w16 (0);
-    imod.b.assign (10, 0);
+    ibag.w16 ((std::uint32_t) igenCount), ibag.w16 ((std::uint32_t) imodCount);
+    imod.b.insert (imod.b.end(), 10, 0);
     gen (igen, 0, 0);
     for (std::size_t i = 0; i < shdrs.size(); ++i)
     {

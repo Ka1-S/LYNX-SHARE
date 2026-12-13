@@ -16,6 +16,9 @@
 
    LYNX modification (2026-12-08, round 190wx): tsf_decode_sf3_samples checks a raw record of an SF3 against the
    sample chunk (an out-of-bounds read before).
+   LYNX modification (2026-12-12, round 190yb): the SF3 decoder stops at 2^28 decoded samples (TSF_LYNX_MAX_DECODED).
+   LYNX modification (2026-12-12, round 190yb): tsf_region records the preset and instrument zones (and their global
+   zones) each region was built from (lynxPresetBag ... lynxInstGlobalBag), so LYNX applies the zones' modulators.
    LYNX modification (2026-10-25): tsf_region also keeps the ChorusEffectsSend and ReverbEffectsSend generators
    (fields chorusSend / reverbSend); LYNX renders its own voices from the parsed regions.
 
@@ -443,6 +446,9 @@ struct tsf_region
 	float delayVibLFO;
 	int freqVibLFO, vibLfoToPitch;
 	float chorusSend, reverbSend; // LYNX modification: ChorusEffectsSend / ReverbEffectsSend in 0.1 % units (0..1000)
+	// LYNX modification (round 190yb): the zones this region was built from (indices into pbags / ibags; -1 = no global
+	// zone), so LYNX can merge their modulators (pmod / imod) the way the SoundFont 2.01 spec does
+	int lynxPresetBag, lynxPresetGlobalBag, lynxInstBag, lynxInstGlobalBag;
 };
 
 struct tsf_preset
@@ -775,6 +781,7 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 			return 0;
 		}
 		tsf_region_clear(&globalRegion, TSF_TRUE);
+		int lynxPresetGlobal = -1; // LYNX modification (round 190yb): the preset's global zone, if it has one
 
 		// Zones.
 		for (ppbag = hydra->pbags + pphdr->presetBagNdx, ppbagEnd = hydra->pbags + pphdr[1].presetBagNdx; ppbag != ppbagEnd; ppbag++)
@@ -793,6 +800,7 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 					tsf_u16 whichInst = ppgen->genAmount.wordAmount;
 					if (whichInst >= hydra->instNum) continue;
 
+					int lynxInstGlobal = -1; // LYNX modification (round 190yb): the instrument's global zone, if any
 					tsf_region_clear(&instRegion, TSF_FALSE);
 					pinst = &hydra->insts[whichInst];
 					for (pibag = hydra->ibags + pinst->instBagNdx, pibagEnd = hydra->ibags + pinst[1].instBagNdx; pibag != pibagEnd; pibag++)
@@ -839,6 +847,8 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 								if (zoneRegion.end && zoneRegion.end < fontSampleCount) zoneRegion.end++;
 								else zoneRegion.end = fontSampleCount;
 
+								zoneRegion.lynxPresetBag = (int)(ppbag - hydra->pbags), zoneRegion.lynxPresetGlobalBag = lynxPresetGlobal; // (LYNX)
+								zoneRegion.lynxInstBag = (int)(pibag - hydra->ibags), zoneRegion.lynxInstGlobalBag = lynxInstGlobal;
 								preset->regions[region_index] = zoneRegion;
 								region_index++;
 								hadSampleID = 1;
@@ -848,7 +858,7 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 
 						// Handle instrument's global zone.
 						if (pibag == hydra->ibags + pinst->instBagNdx && !hadSampleID)
-							instRegion = zoneRegion;
+							instRegion = zoneRegion, lynxInstGlobal = (int)(pibag - hydra->ibags);
 
 						// Modulators (TODO)
 						//if (ibag->instModNdx < ibag[1].instModNdx) addUnsupportedOpcode("any modulator");
@@ -863,13 +873,17 @@ static int tsf_load_presets(tsf* res, struct tsf_hydra *hydra, unsigned int font
 
 			// Handle preset's global zone.
 			if (ppbag == hydra->pbags + pphdr->presetBagNdx && !hadGenInstrument)
-				globalRegion = presetRegion;
+				globalRegion = presetRegion, lynxPresetGlobal = (int)(ppbag - hydra->pbags);
 		}
 	}
 	return 1;
 }
 
 #ifdef STB_VORBIS_INCLUDE_STB_VORBIS_H
+// LYNX modification (round 190yb): the most samples an SF3 may decode to (2^28, 1 GB of floats; real fonts stay far
+// below), so overlapping or repeated Ogg streams can neither exhaust the memory nor wrap the 32-bit sample counters
+#define TSF_LYNX_MAX_DECODED 0x10000000u
+
 static int tsf_decode_ogg(const tsf_u8 *pSmpl, const tsf_u8 *pSmplEnd, float** pRes, tsf_u32* pResNum, tsf_u32* pResMax, tsf_u32 resInitial)
 {
 	float *res = *pRes, *oldres; tsf_u32 resNum = *pResNum; tsf_u32 resMax = *pResMax; stb_vorbis *v;
@@ -897,13 +911,14 @@ static int tsf_decode_ogg(const tsf_u8 *pSmpl, const tsf_u8 *pSmplEnd, float** p
 		#endif
 
 		// Expand our output buffer if necessary then copy over the decoded frame samples
+		if (n_samples < 0 || (tsf_u32)n_samples > TSF_LYNX_MAX_DECODED - resNum) { TSF_FREE(res); *pRes = TSF_NULL; stb_vorbis_close(v); return 0; } // (LYNX)
 		resNum += n_samples;
 		if (resNum > resMax)
 		{
 			do { resMax += (resMax ? (resMax < 1048576 ? resMax : 1048576) : resInitial); } while (resNum > resMax);
 			oldres = res;
 			res = (float*)TSF_REALLOC(res, resMax * sizeof(float));
-			if (!res) { TSF_FREE(oldres); stb_vorbis_close(v); return 0; }
+			if (!res) { TSF_FREE(oldres); *pRes = TSF_NULL; stb_vorbis_close(v); return 0; } // (LYNX: the caller frees *pRes)
 		}
 		TSF_MEMCPY(res + resNum - n_samples, outputs[0], n_samples * sizeof(float));
 	}
@@ -964,6 +979,7 @@ static int tsf_decode_sf3_samples(const void* rawBuffer, float** pFloatBuffer, u
 			if (inEnd <= in) continue;
 
 			// expand our output buffer if necessary then convert the PCM data from short to float
+			if ((tsf_u32)(inEnd - in) > TSF_LYNX_MAX_DECODED - resNum) { TSF_FREE(res); return 0; } // (LYNX, round 190yb)
 			resNum += (tsf_u32)(inEnd - in);
 			if (resNum > resMax)
 			{
