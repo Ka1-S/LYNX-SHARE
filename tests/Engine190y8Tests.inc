@@ -80,3 +80,85 @@ TEST (engine190y8_sawer_rate_sets_after_the_state_from_revision_13)
     std::printf ("  high pass, first 100 ms: rms revision 12 %.5f, revision 13 %.5f\n", a, b);
     CHECK (b > 0.0 && a > 1.05 * b); // (0.00960 vs 0.00868: the low pass glide adds level at 12)
 }
+
+// Sawer revision 13 while the song plays: FL calls a native generator once per 1/96 beat (Frida on FL's /R render: call k
+// from sample rint (k · 229.6875) at 120 bpm / 44.1 kHz, ties to even) and Sawer's control chunks start again at each
+// call, so the engine renders whole calls, whatever the host's blocks: the same samples at any block size. A note inside
+// a call starts at the next one, as in FL. Revision 12 keeps the host's blocks, playing or not.
+TEST (engine190y8_sawer_renders_fl_calls_of_a_96th_beat_from_revision_13)
+{
+    using namespace lynx;
+    ChannelDef base;
+    base.instrument = InstrumentKind::sawer;
+    auto c = banks::withPreset (base, 0);
+    CHECK (c.has_value());
+    if (! c)
+        return;
+    struct Ev { double tick; int key; bool on; };
+    const double sr = 44100.0, bpm = 120.0, tps = bpm * 960.0 / (60.0 * sr);
+    // (ticks: a call start, a tie at 5512.5 samples (→ 5512), a note off, a note on in the middle of a call)
+    auto run = [&] (int rev, const std::vector<int>& blocks, bool playing, const std::vector<Ev>& evs) {
+        auto d = *c;
+        d.engineRev = rev;
+        auto inst = makeInstrument (d.instrument);
+        std::vector<float> out;
+        if (inst == nullptr)
+            return out;
+        inst->prepare (sr);
+        inst->configure (d, bpm);
+        const long long total = 3 * 44100;
+        std::vector<float> l (4096), r (4096);
+        std::size_t next = 0;
+        long long pos = 0;
+        for (std::size_t b = 0; pos < total; ++b)
+        {
+            const int n = (int) std::min<long long> (blocks[b % blocks.size()], total - pos);
+            inst->setSongPlaying (playing);
+            inst->setSongPosition ((double) pos * tps);
+            std::fill (l.begin(), l.begin() + n, 0.0f);
+            std::fill (r.begin(), r.begin() + n, 0.0f);
+            int done = 0;
+            while (done < n)
+            {
+                // the event's sample as the scheduler places it (ties to even)
+                const auto evAt = [&] (const Ev& e) { const auto x = e.tick / tps; const auto f = std::floor (x);
+                                                     return (long long) (std::abs (x - f - 0.5) < 1e-6 ? (std::fmod (f, 2.0) == 0.0 ? f : f + 1.0) : std::nearbyint (x)); };
+                int end = n;
+                if (next < evs.size())
+                    end = (int) std::clamp<long long> (evAt (evs[next]) - pos, done, n);
+                if (end > done)
+                    inst->render (l.data() + done, r.data() + done, end - done, 1.0f, 1.0f);
+                done = end;
+                while (next < evs.size() && evAt (evs[next]) == pos + done)
+                {
+                    if (evs[next].on)
+                        inst->noteOn (evs[next].key, 0.8f);
+                    else
+                        inst->noteOff (evs[next].key);
+                    ++next;
+                }
+            }
+            for (int i = 0; i < n; ++i)
+                out.push_back (l[(std::size_t) i]), out.push_back (r[(std::size_t) i]);
+            pos += n;
+        }
+        return out;
+    };
+    const std::vector<Ev> song { { 0, 48, true }, { 240, 55, true }, { 480, 48, false }, { 960, 60, true }, { 1440, 55, false }, { 1920, 60, false } };
+    const auto a = run (13, { 256 }, true, song), b = run (13, { 64 }, true, song), m = run (13, { 100, 37, 511, 1 }, true, song);
+    CHECK (! a.empty() && noflnatives190rh::rms (a) > 1e-4);
+    CHECK (a == b && a == m); // (the calls, not the blocks)
+    const auto o12 = run (12, { 256 }, true, song), o12s = run (12, { 256 }, false, song), o12b = run (12, { 64 }, true, song);
+    CHECK (o12 == o12s); // (revision 12: as before, playing or not)
+    CHECK (o12 != o12b); // (its blocks show: control chunks start again at each)
+    CHECK (a != o12);
+    // a note on at tick 1445 (inside the call from 1440) sounds from the call at 1450, as one put there
+    auto late = song, there = song;
+    late.push_back ({ 1445, 67, true }), there.push_back ({ 1450, 67, true });
+    std::sort (late.begin(), late.end(), [] (const Ev& x, const Ev& y) { return x.tick < y.tick; });
+    std::sort (there.begin(), there.end(), [] (const Ev& x, const Ev& y) { return x.tick < y.tick; });
+    CHECK (run (13, { 256 }, true, late) == run (13, { 128 }, true, there));
+    // stopped: the host's blocks (live playing answers at once)
+    const auto s1 = run (13, { 256 }, false, song), s2 = run (13, { 64 }, false, song);
+    CHECK (s1 != a && s1 != s2);
+}

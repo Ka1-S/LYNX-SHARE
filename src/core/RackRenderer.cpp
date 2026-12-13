@@ -4633,6 +4633,7 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     {
         // (round 190hq: while the tempo can move, the tempo this chunk plays at; tempo-synced Resample samples follow it)
         state.instruments[(std::size_t) i]->setSongTempo (state.tempoMap || tempoOverride > 0.0 || playSpeed != 1.0 ? bpm : 0.0);
+        state.instruments[(std::size_t) i]->setSongPlaying (chunkPlaying); // (round 190y8)
         state.instruments[(std::size_t) i]->setSongPosition (chunkTick);
     }
 
