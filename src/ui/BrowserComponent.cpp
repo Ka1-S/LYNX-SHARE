@@ -759,6 +759,12 @@ public:
     {
         setWantsKeyboardFocus (false);
         setMouseClickGrabsKeyboardFocus (false);
+        // paints every pixel (paint() starts with an opaque fillAll): the Browser behind it is no longer filled under it on
+        // every frame (round 190yn, perf, as round 190ms's Channel rack; Linux only for the same reason: on Direct2D the
+        // parent's clip would become a rectangle list)
+       #if JUCE_LINUX || JUCE_BSD
+        setOpaque (true);
+       #endif
     }
 
     enum class Kind
@@ -4358,6 +4364,9 @@ private:
 BrowserComponent::BrowserComponent (AudioEngine& e, Role r)
     : engine (e), role (r)
 {
+   #if JUCE_LINUX || JUCE_BSD
+    setOpaque (true); // (round 190yn, perf: paint() starts with an opaque fillAll; the panel behind is not filled under it)
+   #endif
     tabs = std::make_unique<TabBar> (*this);
     addAndMakeVisible (*tabs);
     // round 190iz: FL's TAGS button and tags panel, Live's sidebar (the Clip-launch layout shows it)

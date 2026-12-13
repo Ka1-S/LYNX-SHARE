@@ -57,6 +57,7 @@
 #include "core/TempoMarkers.h"
 #include "core/PaintTemplate.h"
 #include "ui/PaintAB.h" // (round 190md: LYNX_PAINT_SAVINGS=0 paints the end veil as before)
+#include "ui/ReusedPaths.h" // (round 190yn)
 #include "core/PickerDrop.h"
 #include "core/ChainPresets.h"
 #include "core/ClipLauncher.h"
@@ -565,7 +566,9 @@ juce::Rectangle<float> paintClipFrame (juce::Graphics& g, juce::Rectangle<float>
     }
 
     g.setColour (bodyColour);
-    g.fillRoundedRectangle (r, radius::sm);
+    // (round 190yn: JUCE's shapes on kept paths, skipped where the repainted region misses them: ui/ReusedPaths.h; the
+    // GPU renderers' own primitives as before)
+    ui::paths::fillRoundedRectangle (g, r, radius::sm);
 
     if (title.getHeight() >= 4.0f)
     {
@@ -574,7 +577,7 @@ juce::Rectangle<float> paintClipFrame (juce::Graphics& g, juce::Rectangle<float>
         // a gradient brush, which cost a GPU geometry each for every clip)
         const auto header = headerColour;
         g.setColour (header);
-        g.fillRoundedRectangle (title, radius::sm);
+        ui::paths::fillRoundedRectangle (g, title, radius::sm);
         g.fillRect (title.withTrimmedTop (juce::jmin (radius::sm, title.getHeight() * 0.5f)));
         g.setColour (header.brighter (0.06f));
         g.fillRect (title.reduced (juce::jmin (radius::sm, title.getWidth() * 0.5f), 0.0f).withHeight (title.getHeight() * 0.45f).withTrimmedTop (1.0f));
@@ -651,12 +654,12 @@ void paintClipOutline (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour
     if (selected)
     {
         g.setColour (colour::selection);
-        g.drawRoundedRectangle (r.reduced (0.5f), radius::sm, 2.0f);
+        ui::paths::drawRoundedRectangle (g, r.reduced (0.5f), radius::sm, 2.0f); // (round 190yn: kept paths)
     }
     else
     {
         g.setColour (current ? colour::textPrimary.withAlpha (0.55f) : colour::bg0.withAlpha (0.85f));
-        g.drawRoundedRectangle (r.reduced (0.5f), radius::sm, current ? 1.2f : 1.0f);
+        ui::paths::drawRoundedRectangle (g, r.reduced (0.5f), radius::sm, current ? 1.2f : 1.0f);
     }
 }
 
@@ -2556,6 +2559,37 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
     }
     else
     {
+        // round 190yn (perf): not under the lanes. Each row of the grid (its lane and its automation lanes) is filled with an
+        // opaque colour just below, every pixel of the grid's width, so the window's background there was painted for
+        // nothing: 3.6 M instructions a whole frame on Thief's desktop once round 190xt's 16-step Channel rack showed
+        // ~300 px more Playlist. The same pixels; Live's look (lanes not filled), another renderer or LYNX_PAINT_SAVINGS=0:
+        // as before.
+        const juce::Graphics::ScopedSaveState keep (g);
+        if (! live && ui::paintSavings() && ! grid.isEmpty() && colour::bg1.isOpaque() && colour::bg2.isOpaque() && colour::textPrimary.isOpaque()
+            && dynamic_cast<const juce::LowLevelGraphicsSoftwareRenderer*> (&g.getInternalContext()) != nullptr)
+        {
+            int runTop = 0, runBottom = 0; // (rows that touch: one rectangle)
+            const auto flush = [&] {
+                if (runBottom > runTop)
+                    if (const auto run = juce::Rectangle<int> (grid.getX(), runTop, grid.getWidth(), runBottom - runTop).getIntersection (grid); ! run.isEmpty())
+                        g.excludeClipRegion (run);
+            };
+            for (int t = 0; t < rows; ++t)
+            {
+                const auto top = trackToY (t), height = heightOf (t) + laneBlockHeight (t);
+                if (height <= 0)
+                    continue;
+                if (runBottom > runTop && top == runBottom)
+                {
+                    runBottom = top + height;
+                    continue;
+                }
+                flush();
+                runTop = top;
+                runBottom = top + height;
+            }
+            flush();
+        }
         g.fillAll (colour::bg1);
     }
 
@@ -2811,8 +2845,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
 
             const auto r = clipRectAt (x0, x1, y, trackHeight);
 
-            if (! g.getClipBounds().toFloat().intersects (r.expanded (1.0f)))
-                continue; // outside the area being repainted
+            // outside the area being repainted. Round 190yn: the clip REGION, not its bounding box (a repaint of a few
+            // separate rectangles, a region with holes: a clip in none of them was laid out, its paths and texts built)
+            if (! g.clipRegionIntersects (r.expanded (1.0f).getSmallestIntegerContainer()))
+                continue;
 
             if (noteedit::isFoldedAway (song, c.track)) // a folded group: each member's clips as a thin bar (FL)
             {
@@ -4968,14 +5004,14 @@ void PlaylistComponent::paintAutomationClip (juce::Graphics& g, const Clip& c, j
             g.fillPath (under);
         }
         g.setColour (look.content);
-        g.strokePath (curve, juce::PathStrokeType (1.5f));
+        ui::paths::strokePath (g, curve, 1.5f); // (round 190yn: JUCE's stroke, its path kept between clips)
         paintFlClipTitle (g, r, look, lynx::utf8text::toJuce (automation.name), ClipGlyph::automation, shownMuted (engine.getSong(), c), band, heldTitleLeft, false);
     }
     else
     {
         g.setColour (liveLook ? liveLook->content
                      : automation.target.kind == AutomationTargetKind::none ? theme::colour::textSecondary : theme::colour::automation.brighter (0.3f));
-        g.strokePath (curve, juce::PathStrokeType (1.5f));
+        ui::paths::strokePath (g, curve, 1.5f);
     }
 
     // round 165: FL's tension handles between the points (hollow circles: drag up / down bends the segment)
@@ -4991,7 +5027,7 @@ void PlaylistComponent::paintAutomationClip (juce::Graphics& g, const Clip& c, j
                 continue;
             const auto y = body.getBottom() - automation.valueAt (mid) * body.getHeight();
             g.setColour (theme::colour::automation.brighter (0.2f).withAlpha (0.9f));
-            g.drawEllipse (midX - 3.0f, y - 3.0f, 6.0f, 6.0f, 1.2f);
+            ui::paths::drawEllipse (g, { midX - 3.0f, (float) y - 3.0f, 6.0f, 6.0f }, 1.2f); // (round 190yn: JUCE's shapes on kept paths)
         }
 
     // the points inside the clip, as handles (edited right here)
@@ -5003,10 +5039,12 @@ void PlaylistComponent::paintAutomationClip (juce::Graphics& g, const Clip& c, j
                 continue;
             const auto x = (float) tickToX (songTick);
             const auto y = body.getBottom() - p.value * body.getHeight();
+            if (! g.clipRegionIntersects (juce::Rectangle<float> (x - 4.5f, y - 4.5f, 9.0f, 9.0f).getSmallestIntegerContainer()))
+                continue; // (round 190yn: a handle the repainted region misses)
             g.setColour (theme::colour::bg0);
-            g.fillEllipse (x - 3.5f, y - 3.5f, 7.0f, 7.0f);
+            ui::paths::fillEllipse (g, { x - 3.5f, y - 3.5f, 7.0f, 7.0f });
             g.setColour (theme::colour::automation.brighter (0.5f));
-            g.fillEllipse (x - 2.5f, y - 2.5f, 5.0f, 5.0f);
+            ui::paths::fillEllipse (g, { x - 2.5f, y - 2.5f, 5.0f, 5.0f });
         }
 }
 

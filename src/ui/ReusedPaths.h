@@ -153,6 +153,21 @@ inline void drawRoundedRectangle (juce::Graphics& g, juce::Rectangle<float> r, f
     detail::strokeShape (g, p, lineThickness);
 }
 
+// Round 190yn: Graphics::strokePath (path, PathStrokeType (thickness)) — a plain stroke, no transform — with the stroke's
+// path kept between calls (JUCE's LowLevelGraphicsContext::strokePath makes a new one each time) and a path the clip
+// region misses skipped
+inline void strokePath (juce::Graphics& g, const juce::Path& path, float lineThickness)
+{
+    if (! detail::reuse (g))
+    {
+        g.strokePath (path, juce::PathStrokeType (lineThickness));
+        return;
+    }
+    if (path.isEmpty() || ! detail::visible (g, path.getBounds(), lineThickness + 2.0f))
+        return;
+    detail::strokeShape (g, path, lineThickness);
+}
+
 inline void drawLine (juce::Graphics& g, juce::Line<float> line, float lineThickness)
 {
     if (! detail::reuse (g))
