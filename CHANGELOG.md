@@ -49,6 +49,21 @@ The short version of each release. The full notes, with measurements, known issu
   quieter (the demo Sunrise by 3.3 dB).
 - Opening a big project from another program (.flp, .als, .mid, .dawproject…) offers Cancel after a moment: the project
   you had stays as it was and is usable at once.
+- Hardened file readers: every reader of a file or preset someone could send you (FL Studio projects and plugin states,
+  Ableton Live sets, FL Studio Mobile, DAWproject, LYNX projects, MIDI, SoundFonts, SFZ and audio files) was checked
+  again and run against millions of generated damaged files under memory checkers. What turned up is fixed, and each
+  fix has a test. As before, a damaged file is refused with a message, never a crash.
+- SoundFonts: the font's own modulators (SoundFont 2.01: velocity, key, pressure, pitch wheel or any controller moving
+  pitch, filter, level, pan, vibrato and the other targets, with their curves) now play, as in FluidSynth; they were
+  skipped, so fonts such as GeneralUser GS lost their controller routings. Fonts without modulators sound exactly as
+  before.
+- Exporting at another sample rate than your audio device's no longer changes the key of a plugin that runs in a
+  separate process (the default for a few plugins and for any that crashed before): it kept playing at the device's rate.
+- A typing-keyboard note no longer stays stuck: when many notes went to the audio engine at once (a chord layout on
+  several selected channels, or keys played while the audio was busy), the key's note-off could be lost, and the note
+  sounded until its piano-roll key was clicked. Note-offs now always arrive. On Linux a key let go while a plugin's
+  window had the focus is seen too, and Performance-mode launches from the typing keyboard end when LYNX goes to the
+  background.
 
 ## 0.1.34 beta
 
