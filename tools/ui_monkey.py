@@ -148,6 +148,10 @@ class Monkey:
         f = Path(__file__).resolve().parent.parent / "src/core/KeyMap.cpp"
         import re
         ids = sorted(set(re.findall(r'\{\s*"([a-z]+\.[A-Za-z0-9.]+)"', f.read_text(errors="replace")))) if f.exists() else []
+        # (round 190wq: actions that end the session on purpose are not drawn at random: a W3 run "crashed" on file.exit,
+        # which only quit; closing / quitting stays covered by save_reload and the harness's own app.quit)
+        quits = {"file.exit", "file.quit", "app.quit", "file.close", "window.close"}
+        ids = [i for i in ids if i not in quits]
         return ids or ["edit.undo", "edit.redo"]
 
     def xdo(self, *args):
@@ -177,7 +181,8 @@ class Monkey:
 
     # --- one random action, resolved to a replayable record --------------------------------------------------------
     def plan(self, rng):
-        weights = {k: (0 if self.a.api_only and (k.startswith("x_") or k == "escape") else v) for k, v in WEIGHTS.items()}
+        skip = set(self.a.skip or [])  # (round 190wq: --skip layout keeps a known crash from ending every run)
+        weights = {k: (0 if k in skip or (self.a.api_only and (k.startswith("x_") or k == "escape")) else v) for k, v in WEIGHTS.items()}
         kind = rng.choices(list(weights), weights=list(weights.values()))[0]
         if kind == "api_click":
             c = self.control(rng)
@@ -201,7 +206,7 @@ class Monkey:
                     "button": rng.choice([1, 1, 3]), "mod": rng.choice(["", "", "ctrl", "shift", "alt"]), "steps": rng.randint(2, 12)}
         if kind == "x_wheel":
             x, y = self.point(rng)
-            return {"k": kind, "x": x, "y": y, "button": rng.choice([4, 5, 6, 7]), "n": rng.randint(1, 8),
+            return {"k": kind, "x": x, "y": y, "button": rng.choice([4, 5, 6, 7]), "clicks": rng.randint(1, 8),
                     "mod": rng.choice(["", "", "ctrl", "shift", "alt"])}
         if kind == "x_key":
             return {"k": kind, "key": rng.choice(KEYS)}
@@ -252,7 +257,9 @@ class Monkey:
             self.xdo("mousemove", act["x"], act["y"])
             if act["mod"]:
                 self.xdo("keydown", act["mod"])
-            self.xdo("click", "--repeat", act["n"], "--delay", 30, act["button"])
+            # (round 190wq: the wheel count was logged as "n", which is also the action's index: results named the wrong
+            # action; older logs still replay, their "n" is the count)
+            self.xdo("click", "--repeat", act.get("clicks", act.get("n", 1)), "--delay", 30, act["button"])
             if act["mod"]:
                 self.xdo("keyup", act["mod"])
         elif k == "x_key":
@@ -351,9 +358,15 @@ class Monkey:
             reports += sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("crash *.txt"))
             if hasattr(self.proc, "close"):
                 self.proc.close()
+        # (round 190wq: LYNX's own crash report and its hang watch's samples, on Linux too: a release build has no sanitizer
+        # report, and a message-thread stall of more than ~2 s that recovers is no "hang" for the harness but a finding)
+        own_crashes = sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("crash *.txt"))
+        stalls = sorted(str(p.relative_to(self.out)) for p in self.profile.rglob("hang *.txt"))
+        if not self.a.windows:
+            reports += own_crashes
         result = {"status": status, "detail": detail, "actions": self.count, "rc": rc, "seed": self.a.seed,
                   "layout": self.a.layout, "project": self.a.project, "sanitizer_reports": reports,
-                  "seconds": round(time.time() - self.t0, 1)}
+                  "ui_stalls": stalls, "seconds": round(time.time() - self.t0, 1)}
         (self.out / "result.json").write_text(json.dumps(result, indent=1))
         if self.a.windows:  # (the run's caches, hundreds of MB on the system drive: the logs and crash files stay)
             import shutil
@@ -393,6 +406,11 @@ class Monkey:
                 pass
             time.sleep(self.a.delay)
             if not self.alive():
+                # (round 190wq: a process that exited with code 0 quit through the UI, e.g. a random menu click on Exit or a key
+                # chord bound to it: report it as "quit", not as a crash; a signal or a non-zero code stays a crash)
+                rc = self.proc.poll() if self.proc is not None else None
+                if rc == 0:
+                    return self.finish("quit", f"quit with code 0 after action {act['n']} ({act['k']})")
                 return self.finish("crash", f"died after action {act['n']} ({act['k']})")
             if self.count % 10 == 0 and not self.responsive():
                 return self.finish("hang", f"no API answer for {self.a.hang_seconds} s after action {act['n']}")
@@ -411,6 +429,8 @@ def parse():
     p.add_argument("--project", default="")
     p.add_argument("--projects", nargs="*", default=[], help="files the 'open' action picks from")
     p.add_argument("--replay", default="")
+    p.add_argument("--skip", nargs="*", default=[], choices=sorted(WEIGHTS),
+                   help="action kinds never drawn (e.g. layout while a known layout-switch crash is open)")
     p.add_argument("--delay", type=float, default=0.08, help="seconds after each action")
     p.add_argument("--hang-seconds", type=float, default=45)
     p.add_argument("--start-seconds", type=float, default=240)
