@@ -145,6 +145,17 @@ struct LiveColour
     }
     bool isPlain (Role r) const noexcept { return role == r && alpha >= 1.0f; } // the role itself, opaque
 
+    // A role given by name, with the colour it has in the default theme (round 190yn): for colours defined at namespace
+    // scope, which must not read another global colour while statics are initialised (that order is not fixed across
+    // translation units: the zig / MinGW Windows build initialised skin::colour::crimson before theme::colour::accent)
+    static LiveColour ofRole (Role r, juce::Colour defaultLook) noexcept
+    {
+        LiveColour l {};
+        l.role = r;
+        l.fixed = defaultLook;
+        return l;
+    }
+
     // juce::Colour's own calls, on the colour now (a drop-in for a member that was a juce::Colour)
     juce::Colour withAlpha (float a) const noexcept { return get().withAlpha (a); }
     juce::Colour withMultipliedAlpha (float a) const noexcept { return get().withMultipliedAlpha (a); }

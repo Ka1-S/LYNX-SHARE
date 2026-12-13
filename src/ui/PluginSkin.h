@@ -31,7 +31,9 @@ namespace colour
 {
 // = the theme's accent (EQ, filters, LYNX's own default). Issue #454 (round 190wm, the owner's decision): it FOLLOWS the
 // accent, also after a live change (a colour role, resolved where it is used); the other families keep their own hue
-inline const theme::LiveColour crimson { theme::colour::accent };
+// (round 190yn: the role by name, not LiveColour::of (theme::colour::accent), which compared with the accent while statics
+// were initialised; on Windows that ran before the accent's own initialisation, so crimson stayed a fixed red)
+inline const theme::LiveColour crimson = theme::LiveColour::ofRole (theme::LiveColour::Role::accent, juce::Colour (0xffe5383b));
 inline const juce::Colour violet { 0xffa48bff };  // reverbs
 inline const juce::Colour azure { 0xff5aa2ff };   // delays / echoes
 inline const juce::Colour teal { 0xff3fd0c2 };    // modulation
