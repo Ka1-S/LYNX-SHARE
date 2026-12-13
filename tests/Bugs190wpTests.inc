@@ -371,7 +371,7 @@ TEST (sytrus190wp_flat_chocolate_moving_cutoff)
     }
     // FLAT changes the sound of a moving Chocolate filter (before the fix the ramped kernel ignored it: ~1 dB apart)
     CHECK (leftRmsDb (sytRender (flatChocolateState (false, 1))) - leftRmsDb (sytRender (flatChocolateState (true, 1))) > 3.0);
-    // a channel saved before revision 7 keeps the old ramped kernel (Engine::setFlatRamp (false): LYNX's level before)
+    // a channel saved before revision 15 (round 190wp's 7, moved at rollup 190yj) keeps the old ramped kernel (Engine::setFlatRamp (false): LYNX's level before)
     auto patch = lynx::sytrus::parsePatch (flatChocolateState (true, 1));
     CHECK (patch != nullptr);
     if (patch != nullptr)

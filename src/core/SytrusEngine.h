@@ -94,7 +94,7 @@ public:
     void setTempo (double bpm) noexcept;
     void setMaxPolyphony (int groups) noexcept { maxPoly = groups; }
     // FLAT on a Chocolate filter whose cutoff moves rescales its damping as FL's DLL does (round 190wp; default on).
-    // Off: the ramped kernel ignores FLAT, as before (channels saved before ChannelDef::engineRev 7)
+    // Off: the ramped kernel ignores FLAT, as before (channels saved before ChannelDef::engineRev 15: round 190wp's 7, moved at rollup 190yj)
     void setFlatRamp (bool on) noexcept;
 
     void noteOn (const NoteParams& note) noexcept;

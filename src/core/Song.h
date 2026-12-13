@@ -1099,8 +1099,8 @@ struct ChannelDef
     // Player does (before: the pitch only).
     // Envelope Controller 6 (round 190qz): an output sends nothing to its links before
     // a note has reached it, so their targets keep their own values, as in FL (before: the output's base from the start).
-    // Sytrus 7 (round 190wp): FLAT on a Chocolate filter whose cutoff moves rescales the filter as FL's DLL does (FL's
-    // Fargas, Lemuria…; before: FLAT was ignored while the cutoff moved).
+    // 7 (round 190wp): taken by its Sytrus FLAT fix in its own branch; that fix plays from 15 (rollup 190yj, below), so 7
+    // changes nothing any more.
     // 8 (round 190wv, W4; 7 is round 190wp's Sytrus FLAT): an export with "HQ for all plugins" switches the channel's
     // instrument to its render mode as FL's export does (Sytrus, Ogun / Autogun, Granulizer: RackRenderer::
     // armRenderModeSwitch; before, only when the device's restart prepared the rack again, so a project exported right
@@ -1128,7 +1128,10 @@ struct ChannelDef
     // song position at the call's first sample). Sytrus keeps the host's blocks (core/FlCalls.h).
     // A generator node of a Patcher, 14 (round 190yg): it hears whether the song plays, the project's PPQ and the moving
     // tempo as a channel does (before: none of them), so a Sawer / SimSynth node renders FL's calls too.
-    int engineRev = 14;
+    // Sytrus 15 (round 190wp's 7, moved at rollup 190yj so channels saved at 7 … 14 keep their sound): FLAT on a Chocolate
+    // filter whose cutoff moves rescales the filter as FL's DLL does (FL's Fargas, Lemuria…; before: FLAT was ignored while
+    // the cutoff moved).
+    int engineRev = 15;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

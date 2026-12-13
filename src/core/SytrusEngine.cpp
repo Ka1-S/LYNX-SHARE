@@ -1678,7 +1678,7 @@ struct FiltDef
 {
     int type = 3, mode = 0, n = -1, nph = 0;
     bool hq = false, flat = false, os2 = false, alt = false;
-    bool flatRamp = true; // FLAT also in the ramped kernel (ChannelDef::engineRev 7 on, round 190wp; Engine::setFlatRamp)
+    bool flatRamp = true; // FLAT also in the ramped kernel (ChannelDef::engineRev 15 on: round 190wp's 7, moved at rollup 190yj; Engine::setFlatRamp)
     double k184 = 1.0, qexp = 1.0, fmode = 0.0, gL = 0, gB = 0, gH = 0;
     int p[10] {};
     std::vector<double> tab;
@@ -5550,7 +5550,9 @@ public:
         loadedMode = render;
         auto e = std::make_unique<sytrus::Engine>();
         e->setTempo (tempo.load());
-        e->setFlatRamp (engineRev.load() >= 7); // (round 190wp: channels saved before keep the old ramped FLAT)
+        // round 190wp's FLAT on a moving cutoff, gated at revision 7 in its branch; the rollup (190yj) moved it to 15, so
+        // projects saved at revisions 7 … 14 (0.1.34 and the 0.1.35 lines without it) keep their sound
+        e->setFlatRamp (engineRev.load() >= 15); // (channels saved before keep the old ramped FLAT)
         e->prepare (loadedRate, render, block);
         if (patch != nullptr)
             e->setPatch (patch);
