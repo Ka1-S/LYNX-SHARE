@@ -14806,3 +14806,12 @@ countries: de at ch li lu
 # --- round 190yz (B14 part 2)
 "Braid — LYNX's own synth with two engines (Live's Meld imports onto it)" = "Braid — LYNX' eigener Synth mit zwei Engines (Lives Meld wird darauf importiert)"
 "Empty pedal slot: choose a pedal in the menu under it" = "Leerer Pedalplatz: Wähle im Menü darunter ein Pedal"
+"Freezer" = "Freezer"
+"Manual|Retrigger" = "Manuell|Retrigger"
+"Onsets|Sync" = "Onsets|Sync"
+"X-Fade" = "X-Fade"
+"Interval" = "Intervall"
+"Crossfade|Envelope" = "Crossfade|Hüllkurve"
+"Time|Notes|16th|16th T|16th D" = "Zeit|Noten|16tel|16tel T|16tel P"
+"Low|Mid|High|Ultra" = "Niedrig|Mittel|Hoch|Ultra"
+"Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"

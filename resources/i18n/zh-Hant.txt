@@ -14806,3 +14806,12 @@ countries: tw hk mo
 # --- round 190yz (B14 part 2)
 "Braid — LYNX's own synth with two engines (Live's Meld imports onto it)" = "Braid — LYNX 自有的雙引擎合成器（Live 的 Meld 會匯入到它上面）"
 "Empty pedal slot: choose a pedal in the menu under it" = "空的效果器槽位：在下方的選單中選擇一個效果器"
+"Freezer" = "凍結器"
+"Manual|Retrigger" = "手動|重觸發"
+"Onsets|Sync" = "起音|同步"
+"X-Fade" = "交叉淡化"
+"Interval" = "間隔"
+"Crossfade|Envelope" = "交叉淡化|包絡"
+"Time|Notes|16th|16th T|16th D" = "時間|音符|16分|16分三連|附點16分"
+"Low|Mid|High|Ultra" = "低|中|高|超高"
+"Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
