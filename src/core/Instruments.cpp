@@ -4057,7 +4057,7 @@ public:
                     }
                     if (! v.endByDeclicker && ! v.reversed && v.position >= v.first && ! shifts[(std::size_t) (&v - voices.data())].on
                         && endReads.load (std::memory_order_relaxed))
-                        readFrame (v, l, r, lastFrame, false, sl, sr, v.rate * v.pitchMul * bendMul);
+                        readFrame<true> (v, l, r, lastFrame, false, sl, sr, v.rate * v.pitchMul * bendMul);
                     else
                         sl = v.holdL, sr = v.holdR;
                 }
@@ -4151,6 +4151,9 @@ public:
     // looped, taps before the loop start wrapping to its end), a reversed voice reading the region backwards
     // (always inlined: revision 16's fourth call, the end tail's read, tipped GCC's choices in render(); with the held
     // end folded into pastEnd above, perfbench "stream" is +1.0 % instructions instead of +4.0 %, round 190yk)
+    // (round 190yy: Tail = the end tail's read, the only call whose position may pass the last frame; the others test
+    // that before they read, so their copy needs no clamp: perfbench "stream" -0.8 % instructions, the same samples)
+    template <bool Tail = false>
     [[gnu::always_inline]] inline void readFrame (SamplerVoice& v, const float* l, const float* r, double lastFrame, bool looping, float& outL, float& outR, double speed) noexcept
     {
         v.kernel.setSpeed (speed);
@@ -4164,7 +4167,7 @@ public:
         // at the original rate on a whole frame FL copies the sample instead of interpolating
         if (speed == 1.0 && frac == 0.0)
         {
-            const auto at = std::min (whole, last); // (past the end only from engine revision 16: the end fade reads on)
+            const auto at = Tail ? std::min (whole, last) : whole; // (past the end only from engine revision 16: the end fade reads on)
             const auto q = v.reversed ? first + last - at : at;
             outL = l[q];
             outR = r[q];
