@@ -4775,8 +4775,11 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     const auto routed = [sources] (int channel) {
         return sources != nullptr && std::find (sources->begin(), sources->end(), channel) != sources->end();
     };
-    if (! hasDelay && ! hasArp && instrument.idle()
-        && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); }))
+    // (round 190yp: the notes first — an instrument asked idle() then skips this chunk for sure if it says yes: Sytrus
+    // replays a skipped chunk's time at the next beginChunk)
+    if (! hasDelay && ! hasArp
+        && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); })
+        && instrument.idle())
     {
         channelSilent[(std::size_t) i] = 1;
         releasingKeys[(std::size_t) i] = {}; // (round 190oa: no tail left)
