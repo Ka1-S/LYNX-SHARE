@@ -43,9 +43,16 @@ inline lynx::Song withModClip (lynx::ChannelDef c, int rev, int param = lynx::le
 TEST (engine190yt_levels_mod_offsets_follow_their_automation)
 {
     using namespace lynx;
-    for (const auto& c : { issue311::threeOsc(), issue311::sampler() })
+    for (const auto& plain : { issue311::threeOsc(), issue311::sampler() })
         for (const auto param : { leveladjust::modX, leveladjust::modY })
         {
+            auto c = plain;
+            if (param == leveladjust::modY && c.instrument == InstrumentKind::sampler)
+            {
+                // (Mod Y offsets the resonance: a resonant filter below the tone's partials, so a lower one is heard)
+                c.sampler.cutoff = 1500.0f;
+                c.sampler.resonance = 0.8f;
+            }
             const auto none = issue311::render (engine190yt::withModClip (c, 17, param, false));
             const auto old = issue311::render (engine190yt::withModClip (c, 16, param));
             const auto now = issue311::render (engine190yt::withModClip (c, 17, param));
