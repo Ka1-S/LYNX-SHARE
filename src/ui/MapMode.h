@@ -41,6 +41,11 @@ public:
     virtual void mapSpots (std::vector<Spot>& out) = 0;
 };
 
+// Round 190yz: "Edit MIDI Map" / "Edit Key Map" for an element that is not a parameter (a rack's variation commands): the
+// main window turns the map mode on with `target` selected, as ui::onValueMenuEditMap does for a parameter. Null while no
+// main window listens.
+inline std::function<void (bool keyMode, const remotemap::Target& target)> onEditMap;
+
 // The whole component is one mappable element.
 void tag (juce::Component& c, const remotemap::Target& target);
 std::optional<remotemap::Target> tagOf (const juce::Component& c);

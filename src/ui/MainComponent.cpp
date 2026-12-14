@@ -519,6 +519,12 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (mapOverlay != nullptr)
             mapOverlay->select (remotemap::Target::parameter (target));
     };
+    // round 190yz: the same for an element that is not a parameter (a rack's variation commands, ui/RackEditor.cpp)
+    mapmode::onEditMap = [this] (bool keyMode, const remotemap::Target& target) {
+        setMapMode (keyMode ? remotemap::Mode::key : remotemap::Mode::midi);
+        if (mapOverlay != nullptr)
+            mapOverlay->select (target);
+    };
     // FL's middle + right click tool menu (round 190mp, DE-62): the editor's main menu = its window's ▾ items
     pianoRoll.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::pianoRoll, m); return m; };
     playlist.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::playlist, m); return m; };
@@ -1652,6 +1658,7 @@ MainComponent::~MainComponent()
     PlaylistComponent::shortcutText = nullptr;
     ChannelRackComponent::shortcutText = nullptr;
     ui::onValueMenuEditMap = nullptr;
+    mapmode::onEditMap = nullptr; // (round 190yz)
     saveUiSettings();
     workspace.saveState (true);
     // Round 190fc (0.1.27 RC blocker B1): the Simple workflow goes while everything its Host reaches still exists. As a
@@ -4405,6 +4412,17 @@ void MainComponent::fireRemote (const remotemap::Fire& f)
         case RemoteAction::punchOut:
             if (press)
                 runAction (t.action == RemoteAction::punchIn ? "record.punchIn" : "record.punchOut");
+            break;
+        // round 190yz: a rack's variation commands (Live 12's MIDI Map Mode): a press acts; Variation Select follows its
+        // controller's every value (ui/RackEditor.cpp runVariationCommand, on this message thread)
+        case RemoteAction::rackVariationLaunch:
+        case RemoteAction::rackVariationUp:
+        case RemoteAction::rackVariationDown:
+        case RemoteAction::rackVariationSelect:
+        case RemoteAction::rackVariationLatest:
+        case RemoteAction::rackVariationNew:
+            if (const auto command = rack::variationCommandOf (t.action); command && (press || (t.action == RemoteAction::rackVariationSelect && f.value >= 0)))
+                RackWindows::runVariationCommand (engine, t.param, *command, f.value);
             break;
     }
 }

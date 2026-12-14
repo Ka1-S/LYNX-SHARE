@@ -14806,3 +14806,10 @@ countries: pl
 # --- round 190yz (B14 part 2)
 "Braid — LYNX's own synth with two engines (Live's Meld imports onto it)" = "Braid — własny syntezator LYNX z dwoma silnikami (Meld z Live importuje się na niego)"
 "Empty pedal slot: choose a pedal in the menu under it" = "Puste miejsce na efekt: wybierz efekt w menu pod spodem"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "Uruchom wariację"
+"Variation Up" = "Wariacja w górę"
+"Variation Down" = "Wariacja w dół"
+"Variation Select" = "Wybór wariacji"
+"Latest Variation Launch" = "Uruchom ostatnią wariację"

@@ -14806,3 +14806,10 @@ countries: tw hk mo
 # --- round 190yz (B14 part 2)
 "Braid — LYNX's own synth with two engines (Live's Meld imports onto it)" = "Braid — LYNX 自有的雙引擎合成器（Live 的 Meld 會匯入到它上面）"
 "Empty pedal slot: choose a pedal in the menu under it" = "空的效果器槽位：在下方的選單中選擇一個效果器"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "啟動變化"
+"Variation Up" = "上一個變化"
+"Variation Down" = "下一個變化"
+"Variation Select" = "選擇變化"
+"Latest Variation Launch" = "啟動最近的變化"

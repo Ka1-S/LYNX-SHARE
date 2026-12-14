@@ -51,6 +51,13 @@ bool valid (const Target& t) noexcept
         case RemoteAction::loopSwitch:
         case RemoteAction::punchIn:
         case RemoteAction::punchOut: return true;
+        case RemoteAction::rackVariationLaunch: // (round 190yz: a channel's or a mixer slot's rack)
+        case RemoteAction::rackVariationUp:
+        case RemoteAction::rackVariationDown:
+        case RemoteAction::rackVariationSelect:
+        case RemoteAction::rackVariationLatest:
+        case RemoteAction::rackVariationNew:
+            return (t.param.kind == AutomationTargetKind::channelParam || t.param.kind == AutomationTargetKind::effectParam) && t.param.index >= 0;
     }
     return false;
 }
@@ -61,6 +68,11 @@ Target targetOf (const RemoteMapping& m)
     t.action = m.action;
     if (m.action == RemoteAction::parameter)
         t.param = m.target;
+    if (isRackCommand (m.action)) // (round 190yz)
+    {
+        t.param = m.target;
+        t.param.param = 0;
+    }
     if (m.action == RemoteAction::clipSlot || m.action == RemoteAction::trackStop || m.action == RemoteAction::launchSelectedClip)
         t.track = m.track;
     if (m.action == RemoteAction::clipSlot || m.action == RemoteAction::sceneLaunch)
@@ -119,6 +131,8 @@ Refusal assignMidi (Song& song, const Target& target, MidiControl control)
     m.number = control.number;
     m.port = control.port;
     m.action = target.action;
+    if (isRackCommand (target.action)) // (round 190yz: the rack)
+        m.target = target.param;
     m.track = target.track;
     m.scene = target.scene;
     song.remoteMappings.push_back (m);
@@ -143,7 +157,7 @@ Refusal assignKey (Song& song, const Target& target, int key)
     m.source = RemoteMapping::Source::key;
     m.key = key;
     m.action = target.action;
-    if (target.action == RemoteAction::parameter)
+    if (target.action == RemoteAction::parameter || isRackCommand (target.action))
         m.target = target.param;
     m.track = target.track;
     m.scene = target.scene;
@@ -349,6 +363,12 @@ bool canBeGlobal (const Target& t) noexcept
         case RemoteAction::clipSlot:
         case RemoteAction::trackStop:
         case RemoteAction::launchSelectedClip: return false;
+        case RemoteAction::rackVariationLaunch: // (round 190yz: a rack belongs to one project's channel or insert)
+        case RemoteAction::rackVariationUp:
+        case RemoteAction::rackVariationDown:
+        case RemoteAction::rackVariationSelect:
+        case RemoteAction::rackVariationLatest:
+        case RemoteAction::rackVariationNew: return false;
     }
     return false;
 }
@@ -590,11 +610,20 @@ std::vector<Fire> midiFires (const Song& song, int channel, int number, int valu
 {
     std::vector<Fire> out;
     const auto edge = midiEdge (number, value, previous);
-    if (edge == Edge::none)
+    // round 190yz: a controller on "Variation Select" (Live: "preferably an endless encoder, to scroll through the
+    // variations") acts on every new value, not only on its presses
+    const auto moved = number >= 0 && number < 128 && value != previous;
+    if (edge == Edge::none && ! moved)
         return out;
     for (const auto& m : song.remoteMappings)
         if (m.action != RemoteAction::parameter && sameMidi (m, channel, number, port))
-            out.push_back ({ targetOf (m), edge, m.min, m.max });
+        {
+            if (m.action == RemoteAction::rackVariationSelect ? ! moved : edge == Edge::none)
+                continue;
+            Fire f { targetOf (m), edge, m.min, m.max };
+            f.value = isNoteLink (number) ? -1 : value;
+            out.push_back (f);
+        }
     return out;
 }
 

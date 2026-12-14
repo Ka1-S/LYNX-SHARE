@@ -493,7 +493,8 @@ void Song::removeDeadMidiLinks()
                          initialValues.end());
     remoteMappings.erase (std::remove_if (remoteMappings.begin(), remoteMappings.end(), // (round 190ef)
                                           [] (const RemoteMapping& m) {
-                                              return m.action == RemoteAction::parameter && m.target.kind == AutomationTargetKind::none;
+                                              return (m.action == RemoteAction::parameter || isRackCommand (m.action)) // (190yz: its rack went)
+                                                     && m.target.kind == AutomationTargetKind::none;
                                           }),
                           remoteMappings.end());
 }
