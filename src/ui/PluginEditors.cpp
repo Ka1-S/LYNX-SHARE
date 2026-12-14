@@ -3726,7 +3726,7 @@ public: // (the class stays public from here, as before)
             g.setFont (font (juce::jmax (8.0f, 9.5f * s), true));
             g.setColour (colour::textSecondary);
             g.drawText (caps (tr ("Mode")) + " " + juce::String (m.name) + "   " + juce::String (m.rateHz, 2) + " Hz   "
-                            + juce::String (m.baseMs - d::offsetMs (m) - 0.5 * m.sweepMs, 2) + juce::String::fromUTF8 (" \xe2\x80\xa6 ")
+                            + juce::String (m.baseMs - d::offsetMs (m) - 0.5 * m.sweepMs, 2) + juce::String::fromUTF8 (" \xe2\x80\x93 ") // round 190yz: a range dash (the "…" read as cut text)
                             + juce::String (m.baseMs + d::offsetMs (m) + 0.5 * m.sweepMs, 2) + " ms",
                         area.withHeight (13.0f * s), juce::Justification::topLeft, false);
             g.setColour (lineColour[0]);
