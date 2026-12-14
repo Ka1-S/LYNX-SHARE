@@ -1858,6 +1858,8 @@ void RackState::buildPdc (const RackState* previous)
     }
 
     latencies = currentLatencies();
+    if (pdcbench::off.load (std::memory_order_relaxed)) // (round 190yk: perfbench --nopdc)
+        std::fill (latencies.begin(), latencies.end(), 0);
 
     std::vector<int> channelLatency (latencies.begin(), latencies.begin() + (std::ptrdiff_t) instruments.size());
     std::vector<std::vector<int>> slotLatency (effects.size());

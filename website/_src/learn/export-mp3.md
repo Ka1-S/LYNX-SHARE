@@ -25,4 +25,9 @@ summary: Turn your project into a file anyone can play: File › Export › MP3 
 1. Click `Export...` and choose where to save. LYNX renders faster than real time.
 2. When it is done, the hint bar shows where the file is.
 
+## Will the file sound like playback?
+
+1. With `HQ for all plugins` on (the default), the Sampler and some built-in plugins, such as Sytrus, 3x Osc and Ogun, render at a finer quality than while playing. The file can differ a little from what you heard. Untick it to export exactly the playback quality.
+2. The list of plugins that change is in [Exporting](/wiki/exporting/#export-quality-what-can-sound-different-from-playback).
+
 See also [Exporting](/wiki/exporting/).
