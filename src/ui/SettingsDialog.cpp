@@ -34,6 +34,8 @@
 #include "core/LynxExtras.h"
 #include "core/RenderAhead.h"
 #include "core/Onboarding.h"
+#include "ui/MainComponent.h" // round 190yv (647559): restartForSettings (confirmDiscard)
+#include "platform/Package.h"
 
 namespace lynx
 {
@@ -206,7 +208,7 @@ public:
         add (panLawLabel);
         panLaw.addItem (tr ("Circular"), 1);
         panLaw.addItem (tr ("Triangular"), 2);
-        panLaw.setTooltip (tr ("Circular: centre at 0 dB, +3 dB on the side panned to. Triangular: the louder side keeps its level. Mixer inserts and Sampler channels."));
+        panLaw.setTooltip (tr ("Circular: center at 0 dB, +3 dB on the side panned to. Triangular: the louder side keeps its level. Mixer inserts and Sampler channels."));
         panLaw.onChange = [this] { edit ([on = panLaw.getSelectedId() == 2] (Song& s) { s.panTriangular = on; }); };
         add (panLaw);
 
@@ -2611,5 +2613,21 @@ bool settingsShowPageForSnapshot (juce::Component& panel, SettingsPage page)
         return false;
     p->showPage (page);
     return p->currentPage() == page;
+}
+// round 190yv (C-settings 647559): the main window found among the desktop's windows (its content), its save question,
+// then the relaunch the language prompt uses (platform/Package.h: through the package in the Store build)
+void restartForSettings()
+{
+    auto& desktop = juce::Desktop::getInstance();
+    for (int i = 0; i < desktop.getNumComponents(); ++i)
+        if (auto* window = dynamic_cast<juce::ResizableWindow*> (desktop.getComponent (i)))
+            if (auto* main = dynamic_cast<MainComponent*> (window->getContentComponent()))
+            {
+                main->confirmDiscard ([] {
+                    lynx::platform::relaunchApp();
+                    juce::JUCEApplication::quit();
+                });
+                return;
+            }
 }
 } // namespace lynx

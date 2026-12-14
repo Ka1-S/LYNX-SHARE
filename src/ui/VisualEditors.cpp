@@ -2731,7 +2731,7 @@ public:
         {
             auto& b = k == 0 ? colourA : colourB;
             b.onClick = [this, k] { pickColour (k); };
-            ui::setHint (b, k == 0 ? tr ("Main colour") : tr ("Second colour (gradient, glow)"));
+            ui::setHint (b, k == 0 ? tr ("Main color") : tr ("Second color (gradient, glow)"));
             addAndMakeVisible (b);
         }
         text.setMultiLine (true, false);
@@ -2781,7 +2781,7 @@ public:
                          (juce::Component*) &blendBox })
             if (c->isVisible())
                 g.drawText (c == &bandBox ? tr ("Reacts to") : c == &count ? tr ("Count") : c == &effectBox ? tr ("Effect") : c == &blendBox ? tr ("Blend")
-                                                                                                                                  : tr ("Colours"),
+                                                                                                                                  : tr ("Colors"),
                             c->getBounds().withX (propsX).withWidth (70), juce::Justification::centredLeft);
         if (gpuNote.isNotEmpty())
         {

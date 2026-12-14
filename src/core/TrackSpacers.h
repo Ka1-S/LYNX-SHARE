@@ -85,4 +85,107 @@ inline bool anyAround (const Song& song, const std::vector<int>& tracks) noexcep
             return true;
     return false;
 }
+// Issue #503 for the Mixer (round 190yv, 190yr's plan): the same band right of a strip (MixerTrack::spacerAfter), from the
+// Mixer track menu's Visual spacer › Insert spacer left / right and Remove spacers. A view: no group meaning (FL's own
+// Group › Separator keeps that), nothing that plays changes, saved per track only when on. The Pattern layout's Mixer
+// only, as the Playlist's. Its own switch: Settings › LYNX extras "Visual spacers between Mixer strips"
+// (ui-options.txt mixerSpacers), on by default.
+namespace mixer
+{
+inline bool enabled = true;
+
+// the band's width (logical pixels; the Playlist's height)
+inline constexpr int gapWidth = gapHeight;
+
+inline bool after (const Song& song, int track) noexcept
+{
+    return track >= 0 && track < (int) song.mixer.size() && song.mixer[(std::size_t) track].spacerAfter;
+}
+
+inline bool any (const Song& song) noexcept
+{
+    for (const auto& t : song.mixer)
+        if (t.spacerAfter)
+            return true;
+    return false;
+}
+
+// the strip shown left of `track`: the one before it in the same dock block (-1 none). The Master (0) counts: a spacer
+// may sit right of it.
+inline int previousInBlock (const Song& song, int track) noexcept
+{
+    if (track <= 0 || track >= (int) song.mixer.size())
+        return -1;
+    const auto dock = song.mixer[(std::size_t) track].dock;
+    for (int t = track - 1; t >= 0; --t)
+        if (song.mixer[(std::size_t) t].dock == dock)
+            return t;
+    return -1;
+}
+
+// the strip shown right of `track` in its block (-1 none)
+inline int nextInBlock (const Song& song, int track) noexcept
+{
+    if (track < 0 || track >= (int) song.mixer.size())
+        return -1;
+    const auto dock = song.mixer[(std::size_t) track].dock;
+    for (int t = track + 1; t < (int) song.mixer.size(); ++t)
+        if (song.mixer[(std::size_t) t].dock == dock)
+            return t;
+    return -1;
+}
+
+inline void set (Song& song, int track, bool on)
+{
+    if (track >= 0 && track < (int) song.mixer.size())
+        song.mixer[(std::size_t) track].spacerAfter = on;
+}
+
+// `tracks` sorted (the Mixer's selection): left = right of the strip before the first; right = right of the last
+inline bool canInsertLeft (const Song& song, const std::vector<int>& tracks) noexcept
+{
+    if (tracks.empty())
+        return false;
+    const auto p = previousInBlock (song, tracks.front());
+    return p >= 0 && ! after (song, p);
+}
+
+inline bool canInsertRight (const Song& song, const std::vector<int>& tracks) noexcept
+{
+    return ! tracks.empty() && nextInBlock (song, tracks.back()) >= 0 && ! after (song, tracks.back());
+}
+
+inline void insertLeft (Song& song, const std::vector<int>& tracks)
+{
+    if (! tracks.empty())
+        set (song, previousInBlock (song, tracks.front()), true);
+}
+
+inline void insertRight (Song& song, const std::vector<int>& tracks)
+{
+    if (! tracks.empty())
+        set (song, tracks.back(), true);
+}
+
+inline bool anyAround (const Song& song, const std::vector<int>& tracks) noexcept
+{
+    if (tracks.empty())
+        return false;
+    if (after (song, previousInBlock (song, tracks.front())))
+        return true;
+    for (const auto t : tracks)
+        if (after (song, t))
+            return true;
+    return false;
+}
+
+inline void removeAround (Song& song, const std::vector<int>& tracks)
+{
+    if (tracks.empty())
+        return;
+    set (song, previousInBlock (song, tracks.front()), false);
+    for (const auto t : tracks)
+        set (song, t, false);
+}
+} // namespace mixer
 } // namespace lynx::spacers

@@ -34,7 +34,7 @@ namespace lynx::menucustom
 constexpr int colourCount = 7;
 inline const char* colourName (int c)
 {
-    static constexpr std::array<const char*, colourCount> names { TR_NOOP ("No colour"), TR_NOOP ("Red"),  TR_NOOP ("Orange"), TR_NOOP ("Yellow"),
+    static constexpr std::array<const char*, colourCount> names { TR_NOOP ("No color"), TR_NOOP ("Red"),  TR_NOOP ("Orange"), TR_NOOP ("Yellow"),
                                                                   TR_NOOP ("Green"),     TR_NOOP ("Blue"), TR_NOOP ("Purple") };
     return names[(std::size_t) std::clamp (c, 0, colourCount - 1)];
 }

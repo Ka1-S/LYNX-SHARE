@@ -461,7 +461,7 @@ private:
             switch (r.kind)
             {
                 case Group::Kind::all: name = tr ("All"); break;
-                case Group::Kind::favourites: name = star + " " + tr ("Favourites"); break;
+                case Group::Kind::favourites: name = star + " " + tr ("Favorites"); break;
                 case Group::Kind::recent: name = tr ("Recent"); break;
                 case Group::Kind::category: name = tr (juce::String (r.value)); break;
                 case Group::Kind::vendor: name = lynx::utf8text::toJuce (r.value); break;
@@ -660,7 +660,7 @@ private:
             menu.addSeparator();
         }
         // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
-        menu.addItem (tr ("Favourite"), true, isFavouriteEntry (index), [safe, row] {
+        menu.addItem (tr ("Favorite"), true, isFavouriteEntry (index), [safe, row] {
             if (safe != nullptr)
                 safe->toggleFavourite (row);
         });

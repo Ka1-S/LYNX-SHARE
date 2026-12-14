@@ -165,9 +165,14 @@ void typeValue (juce::Component& target, const ValueSpec& spec, double current, 
 // `control` is the control's area in `over`'s coordinates; the tip sits above it.
 void showValueTip (juce::Component& over, juce::Rectangle<int> control, const juce::String& text);
 void flashValueTip (juce::Component& over, juce::Rectangle<int> control, const juce::String& text);
+// issue #501 (round 190yv): the hover read-out's showValueTip, which glides after the pointer and fades in (Animations on)
+void showHoverValueTip (juce::Component& over, juce::Rectangle<int> control, const juce::String& text);
 // (issue #299, round 190ri; tests) one pass of the tip's watch now — true when it hid the tip — and whether it shows
 bool checkValueTipNow();
 bool valueTipShown();
+// issue #501 (round 190yv): checks step the read-out's glide / fade by hand; its bounds now
+bool stepValueTipForCheck (double ms);
+juce::Rectangle<int> valueTipBoundsForCheck();
 void hideValueTip();
 
 // --- hints -----------------------------------------------------------------------------------------
@@ -202,6 +207,17 @@ void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectang
 
 // A fixed hint for a component (stored in its properties; wins over the tooltip).
 void setHint (juce::Component& c, const juce::String& text, bool hasMenu = false, bool automatable = false);
+
+// round 190yv (C-controlMenu f0e1ec): a hint-bar text for a menu item, as FL's hint bar describes the highlighted menu item.
+// The item carries it (a PopupMenu::CustomCallback that lets the item run as before); the menu look calls
+// menuItemHighlighted for the highlighted row it draws (ui/Theme.cpp), which posts the item's hint while that menu shows
+// (an item without one takes the hint away). Copies of the item (Customize › Menus, the Simple layout's short menu) keep it.
+void setMenuItemHint (juce::PopupMenu::Item& item, const juce::String& hint);
+juce::String menuItemHint (const juce::PopupMenu::Item& item); // "" when none
+void menuItemHighlighted (const juce::PopupMenu::Item& item);
+// menu.addItem (text, enabled, false, action) with a hint
+void addItemWithHint (juce::PopupMenu& menu, const juce::String& text, bool enabled, std::function<void()> action, const juce::String& hint);
+juce::String menuHintShownForCheck(); // the menu hint the bar is given now ("" none)
 
 // The hint for the component under the mouse (walks up to the parents).
 Hint hintFor (juce::Component* component, juce::Point<int> positionInComponent);

@@ -12,6 +12,7 @@
 #include "core/BrowserCollections.h"
 #include "core/BrowserPlaces.h"
 #include "core/BrowserSend.h"
+#include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "core/BrowserTags.h"
 #include "core/LoopKeywords.h"
 #include "core/ProjectKey.h"
@@ -64,11 +65,15 @@ class Service;
 //  - the Plugin database's plugins can be dragged onto the Channel Rack (generators) and the Mixer (effects)
 class BrowserComponent final : public juce::Component,
                                public juce::FileDragAndDropTarget, // (issue #200: a dropped folder joins the list)
+                               public ui::ContextMenuTarget, // (round 190yv, a11yKeyboard 4d044a)
                                private juce::TextEditor::Listener,
                                private juce::ChangeListener,
                                private juce::Timer
 {
 public:
+    // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key: the selected row's menu (as a right-click on it), at
+    // the row; false when no row of the tree is selected (a focused search box keeps its own text menu: menukey::openFor)
+    bool openContextMenuFromKeyboard() override;
     static bool listsFile (const juce::File& file); // whether the Browser lists a file of this type (round 190vh)
     static juce::String nothingFoundText (const juce::String& query, const juce::String& onlyIn = {}); // (round 190td: Live's "No Results" in Clip-launch)
     juce::String narrowedTo (const juce::Array<juce::File>& scope) const; // (round 190ye)

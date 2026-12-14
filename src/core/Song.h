@@ -1864,6 +1864,10 @@ struct MixerTrack
     // LYNX's folded mixer group (round 177a, an addition to FL's groups): set on a group's first strip, the group is shown
     // folded — only its bus strip when the group is a summing group, else a slim tab (mixerops::foldView). View only.
     bool folded = false;
+    // Issue #503 (round 190yv, core/TrackSpacers.h; REAPER's "Visual spacer", the Playlist's spacers' twin): an empty band
+    // right of this strip in the Pattern layout's Mixer, to set groups of strips apart. View only, no group meaning (FL's
+    // own Separator above keeps that); saved ("spacerAfter") only when on.
+    bool spacerAfter = false;
     // FL's "Layout › Dock to" (.flp insert flags bits 6-7 = dock 0 left / 1 middle / 2 right): the strip is shown in the
     // left block, the middle or the right block of the mixer
     MixerDock dock = MixerDock::middle;

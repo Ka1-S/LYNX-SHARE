@@ -143,7 +143,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:simpleLoopDetect" },
     // round 190oo (design review 2, O-4 / CS-28): BandLab names the project above its transport
     { "simple.projectName", TR_NOOP ("Simple workflow"), TR_NOOP ("Project name at the top (BandLab)"),
-      TR_NOOP ("In the Simple layout the project's name shows centred at the top of the window, over the transport, as BandLab shows it. Also in the View menu of the Simple layout."),
+      TR_NOOP ("In the Simple layout the project's name shows centered at the top of the window, over the transport, as BandLab shows it. Also in the View menu of the Simple layout."),
       "ui-options.txt:simpleProjectName" },
     // round 190pm (research190oe P23): a tablet or a touch screen (FL Studio Mobile and BandLab by finger, interpreted)
     // round 190qu (Discord 11-24, sidthenugget): the drop strip is for an empty project; once there are tracks it goes
@@ -154,7 +154,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:simpleDropStrip" },
     // round 190wm (issue #467, audio2000): off = BandLab's pill with the chain preset's name (round 190ld DS-13)
     { "simple.fxCount", TR_NOOP ("Simple workflow"), TR_NOOP ("FX button shows the effect count, not the preset name"),
-      TR_NOOP ("In the Simple layout a track with an effects chain preset keeps the plain \"FX n\" button with its effect count, as the other tracks, so the volume line keeps its width. Off, as in BandLab: a coloured \"Fx <preset name>\" pill. Its only switch is here."),
+      TR_NOOP ("In the Simple layout a track with an effects chain preset keeps the plain \"FX n\" button with its effect count, as the other tracks, so the volume line keeps its width. Off, as in BandLab: a colored \"Fx <preset name>\" pill. Its only switch is here."),
       "ui-options.txt:simpleFxCount" },
     // round 190yl (audit C-simpleDock 18b4fd): off by default (an instrument track showed six tabs); add, never remove
     { "simple.trackerTab", TR_NOOP ("Simple workflow"), TR_NOOP ("Tracker tab in the track dock (LYNX)"),
@@ -168,6 +168,10 @@ inline constexpr Item items[] = {
     { "simple.wheelByTrack", TR_NOOP ("Simple workflow"), TR_NOOP ("The mouse wheel scrolls one track at a time"),
       TR_NOOP ("In the Simple layout each notch of the mouse wheel scrolls the Playlist by exactly one track, whatever the tracks' heights, so a track's top always lines up with the top of the pane. Off: the wheel scrolls freely by a fixed distance. A trackpad always scrolls freely. Its only switch is here."),
       "ui-options.txt:simpleWheelByTrack" },
+    // round 190yv (190vp owner question B-Q2, FL Studio Mobile 5.0's paste preview; core/PastePreview.h)
+    { "simple.pastePreview", TR_NOOP ("Simple workflow"), TR_NOOP ("Paste shows where the clips land first"),
+      TR_NOOP ("In the Simple layout Ctrl+V first shows a ghost of the copied clips that follows the mouse along the timeline, as FL Studio Mobile does; a click drops them there, Enter drops them where the ghost is and Esc cancels. The clips keep their tracks. Off: Ctrl+V pastes at once at the playhead. The Pattern layout keeps FL Studio's paste. Its only switch is here."),
+      "ui-options.txt:pastePreview" },
     { "record.lastLoopPassPlays", TR_NOOP ("Recording"), TR_NOOP ("After loop recording, only the last pass plays"),
       TR_NOOP ("The earlier passes stay under it, muted, to pick from. Also in the recording options menu."),
       "ui-options.txt:recordLastPassPlays" },
@@ -271,7 +275,7 @@ inline constexpr Item items[] = {
     // round 190ro (EXTRAS-2.md D-2; FL 2026 checked live 11-26): round 190qe's zoom keys, which had no switch. FL zooms around
     // the pointer and a second Shift+5 changes nothing, so the LYNX behaviour is an extra, off in the Pattern layout
     { "editing.zoomKeysLynx", TR_NOOP ("Editing"), TR_NOOP ("Zoom keys: LYNX's anchor, and Shift+5 again goes back (LYNX)"),
-      TR_NOOP ("PgUp and PgDn zoom the Playlist and the Piano roll around the playhead while it plays on screen, else around the selected clips or notes, else around the view's centre, and the zoom-to-selection key (Shift+5) pressed again goes back to the view before. Off, as in FL Studio: the keys zoom around the mouse pointer (or keep the view's left edge when the pointer is elsewhere) and Shift+5 pressed again changes nothing. Always on in the Clip-launch and Simple layouts. Also in the Playlist ruler's right-click menu › Zoom."),
+      TR_NOOP ("PgUp and PgDn zoom the Playlist and the Piano roll around the playhead while it plays on screen, else around the selected clips or notes, else around the view's center, and the zoom-to-selection key (Shift+5) pressed again goes back to the view before. Off, as in FL Studio: the keys zoom around the mouse pointer (or keep the view's left edge when the pointer is elsewhere) and Shift+5 pressed again changes nothing. Always on in the Clip-launch and Simple layouts. Also in the Playlist ruler's right-click menu › Zoom."),
       "ui-options.txt:zoomKeysLynx" },
     // round 190qr (issue #274): FL draws the clip gain handle in the clip's middle, off screen when zoomed in on a long clip
     { "playlist.gainHandleFollowsView", TR_NOOP ("Playlist"), TR_NOOP ("The clip gain handle stays in view"),
@@ -300,7 +304,7 @@ inline constexpr Item items[] = {
     // rollup 0.1.32 step 3 (the owner's step-2 decisions): issue #238's theme option (round 190qj, kept in the theme) and
     // round 190qi's picker / Browser extras (LYNX-only lists; they had no switch), at their defaults: on
     { "theme.tracksFromAccent", TR_NOOP ("Appearance"), TR_NOOP ("Tracks take a muted shade of the accent color"),
-      TR_NOOP ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's grey. The Tracks dot overrides it. Also in Options › Theme."),
+      TR_NOOP ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's gray. The Tracks dot overrides it. Also in Options › Theme."),
       "theme.lynxtheme:tracksFromAccent" },
     { "plugins.recent", TR_NOOP ("Plugins"), TR_NOOP ("Recent plugins in the plugin lists"),
       TR_NOOP ("The last 8 plugins you picked, at the top of the Quick-add palette, the Plugin picker, the empty mixer slot's menu and the Channel rack's + menu. FL Studio has no Recent list. Its only switch is here."),
@@ -321,7 +325,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:browserDoubleClickAdds" },
     // round 190vj (0.1.34 block C, the owner's 12-02 decision on study 190uh, option A): on by default, it only lists files
     { "browser.recentDownloads", TR_NOOP ("Browser"), TR_NOOP ("Recent downloads in the Browser (LYNX)"),
-      TR_NOOP ("The Browser lists the audio files that arrive in your Downloads folder, newest first, each with an Analyse button (tempo, key, loudness, Use in project), and a notice offers to analyse a new one. LYNX watches the folder only once you open the entry, on the system's change notifications. Off: no entry and no notice. Its only switch is here."),
+      TR_NOOP ("The Browser lists the audio files that arrive in your Downloads folder, newest first, each with an Analyze button (tempo, key, loudness, Use in project), and a notice offers to analyze a new one. LYNX watches the folder only once you open the entry, on the system's change notifications. Off: no entry and no notice. Its only switch is here."),
       "ui-options.txt:browserRecentDownloads" },
     // round 190so (0.1.33 block A3, the Playlist view group; FL 2026 checked live 11-29, NOTES.md of the round)
     // #293: REAPER's "Pin tracks to top of arrange view"; FL's track menu has no pin (on: nothing shows until a track is pinned)
@@ -330,6 +334,11 @@ inline constexpr Item items[] = {
     { "playlist.trackSpacers", TR_NOOP ("Playlist"), TR_NOOP ("Visual spacers between Playlist tracks (LYNX)"),
       TR_NOOP ("The Playlist track menu gets Visual spacer: Insert spacer above or below the selected tracks leaves an empty band there, to set groups of tracks apart (the drums from the vocals, a reference track at the top), as in REAPER. Remove spacers takes them away. The spacers are saved with the project; nothing that plays changes. Off: the menu goes and the tracks sit together, as in FL Studio; the spacers stay in the project. Its only switch is here."),
       "ui-options.txt:trackSpacers" },
+    // issue #503 for the Mixer (round 190yv): the same band between Mixer strips; FL's Mixer has its own Separator (a line
+    // that also sets groups apart), this one is a view only (on: nothing shows until a spacer is inserted)
+    { "mixer.trackSpacers", TR_NOOP ("Mixer"), TR_NOOP ("Visual spacers between Mixer strips (LYNX)"),
+      TR_NOOP ("The Mixer track menu gets Visual spacer: Insert spacer left or right of the selected strips leaves an empty band there, to set groups of strips apart, as in REAPER. Unlike FL Studio's Separator it does not make a group. Remove spacers takes them away. The spacers are saved with the project; nothing that plays changes. Off: the menu goes and the strips sit together, as in FL Studio; the spacers stay in the project. Its only switch is here."),
+      "ui-options.txt:mixerSpacers" },
     { "playlist.pinnedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Pin tracks to the top of the Playlist (LYNX)"),
       TR_NOOP ("The Playlist track menu gets Pin to top: a pinned track stays in a band under the ruler while the other tracks scroll under it, as in REAPER (a pinned group header takes its group along). The pins are saved with the project. Off: the menu item goes and every track scrolls, as in FL Studio; the pins stay in the project. Its only switch is here."),
       "ui-options.txt:pinnedTracks" },
@@ -423,7 +432,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:sliceHoverLine" },
     // issue #490 (round 190xm): FL 2026's Alt+wheel zooms the track heights around the mouse; off by default
     { "playlist.zoomKeepsTrackTop", TR_NOOP ("Playlist"), TR_NOOP ("Vertical zoom keeps the hovered track's top in place (LYNX)"),
-      TR_NOOP ("Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centres on the mouse. Its only switch is here."),
+      TR_NOOP ("Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centers on the mouse. Its only switch is here."),
       "ui-options.txt:zoomKeepsTrackTop" },
     // issue #477 (round 190xm): FL's right click deletes in the Pattern layout; Live's and BandLab's opens the clip menu
     { "playlist.rightClickDeletes", TR_NOOP ("Playlist"), TR_NOOP ("Right-click deletes Playlist clips in every layout (FL)"),

@@ -1685,7 +1685,7 @@ const char* noteToolTitle (NoteTool tool)
         case NoteTool::strum: return TR_NOOP ("Strum");
         case NoteTool::arpeggiate: return TR_NOOP ("Arpeggiate");
         case NoteTool::flip: return TR_NOOP ("Flip");
-        case NoteTool::randomise: return TR_NOOP ("Randomise");
+        case NoteTool::randomise: return TR_NOOP ("Randomize");
         case NoteTool::scaleLevels: return TR_NOOP ("Scale levels");
         case NoteTool::limit: return TR_NOOP ("Limit");
         case NoteTool::quantize: return TR_NOOP ("Quantize");

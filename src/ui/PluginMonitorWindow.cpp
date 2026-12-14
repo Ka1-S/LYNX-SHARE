@@ -93,7 +93,12 @@ public:
             if (y > getHeight())
                 break;
             const auto& r = rows[(std::size_t) i];
-            if (i == rowHover.row()) // (round 190yq, audit K-feedback 2456cc: the row under the mouse, to read across it)
+            if (r.source.key == selectedKey) // round 190yv (pluginMonitor d4d7bf): the selected row (a click, Up / Down)
+            {
+                g.setColour (theme::colour::accentMuted);
+                g.fillRect (0, y, getWidth(), rowHeight);
+            }
+            else if (i == rowHover.row()) // (round 190yq, audit K-feedback 2456cc: the row under the mouse, to read across it)
                 ui::RowHover::fill (g, { 0, y, getWidth(), rowHeight });
             else if (i % 2 == 1)
             {
@@ -144,6 +149,94 @@ public:
         return {};
     }
 
+    // round 190yv (pluginMonitor d4d7bf): a click on a row selects it and gives the table the keys (Up / Down, Ctrl+C);
+    // a right-click selects it too and opens Copy table / Copy row. The selection follows the plugin, not the place: the
+    // rows re-sort four times a second.
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.y < headerHeight)
+            return;
+        const auto i = (e.y - headerHeight) / rowHeight;
+        if (juce::isPositiveAndBelow (i, (int) rows.size()))
+            select (i);
+        grabKeyboardFocus();
+        if (e.mods.isPopupMenu())
+            showMenu();
+    }
+
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        if (k == juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0))
+        {
+            juce::SystemClipboard::copyTextToClipboard (tableText());
+            return true;
+        }
+        const auto at = selectedRow();
+        if (k == juce::KeyPress::upKey || k == juce::KeyPress::downKey)
+        {
+            if (! rows.empty())
+                select (at < 0 ? 0 : juce::jlimit (0, (int) rows.size() - 1, at + (k == juce::KeyPress::upKey ? -1 : 1)));
+            return true;
+        }
+        if (k == juce::KeyPress::homeKey || k == juce::KeyPress::endKey)
+        {
+            if (! rows.empty())
+                select (k == juce::KeyPress::homeKey ? 0 : (int) rows.size() - 1);
+            return true;
+        }
+        return false;
+    }
+
+    void showMenu()
+    {
+        juce::PopupMenu menu;
+        menu.addItem (tr ("Copy table"), ! rows.empty(), false, [safe = juce::Component::SafePointer<MonitorTable> (this)] {
+            if (safe != nullptr)
+                juce::SystemClipboard::copyTextToClipboard (safe->tableText());
+        });
+        const auto row = selectedRow();
+        menu.addItem (tr ("Copy row"), row >= 0, false, [safe = juce::Component::SafePointer<MonitorTable> (this), row] {
+            if (safe != nullptr && juce::isPositiveAndBelow (row, (int) safe->rows.size()))
+                juce::SystemClipboard::copyTextToClipboard (safe->rowLine (safe->rows[(std::size_t) row]));
+        });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    }
+
+    // the table as tab-separated text: the header line, then one line per row, the numbers as shown
+    juce::String tableText() const
+    {
+        auto text = headerLine() + "\n";
+        for (const auto& r : rows)
+            text << rowLine (r) << "\n";
+        return text;
+    }
+
+    int selectedRow() const
+    {
+        for (int i = 0; i < (int) rows.size(); ++i)
+            if (rows[(std::size_t) i].source.key == selectedKey)
+                return i;
+        return -1;
+    }
+
+    void select (int i)
+    {
+        if (! juce::isPositiveAndBelow (i, (int) rows.size()))
+            return;
+        selectedKey = rows[(std::size_t) i].source.key;
+        // (keeps the row in the window's scrolling view)
+        if (auto* viewport = findParentComponentOfClass<juce::Viewport>())
+        {
+            const auto top = headerHeight + i * rowHeight;
+            const auto view = viewport->getViewArea();
+            if (top - headerHeight < view.getY())
+                viewport->setViewPosition (view.getX(), juce::jmax (0, top - headerHeight));
+            else if (top + rowHeight > view.getBottom())
+                viewport->setViewPosition (view.getX(), top + rowHeight - view.getHeight());
+        }
+        repaint();
+    }
+
     void mouseUp (const juce::MouseEvent& e) override
     {
         if (e.y >= headerHeight)
@@ -161,6 +254,7 @@ public:
 
     MonitorTable()
     {
+        setWantsKeyboardFocus (true); // round 190yv (d4d7bf): Up / Down and Ctrl+C after a click on the table
         rowHover.attach (*this,
                          [this] (juce::Point<int> p) {
                              const auto i = p.y >= headerHeight ? (p.y - headerHeight) / rowHeight : -1;
@@ -175,8 +269,21 @@ public:
     int idealHeight() const { return headerHeight + juce::jmax (1, (int) rows.size()) * rowHeight; }
     double bufferMs = 0.0; // the device's buffer (round 190of: Longest turns red from half of it)
     ui::RowHover rowHover; // (round 190yq)
+    int selectedKey = -1;  // round 190yv (d4d7bf): the selected row's source (perfmon::Source::key), -1 = none
 
 private:
+    juce::String headerLine() const
+    {
+        return juce::StringArray { tr ("Plugin"), tr ("Where"), tr ("Now"), tr ("Average"), tr ("Peak"), tr ("Longest"), tr ("Spikes") }.joinIntoString ("\t");
+    }
+    juce::String rowLine (const perfmon::Row& r) const
+    {
+        return juce::StringArray { lynx::utf8text::toJuce (r.source.name), describe ? describe (r.source) : lynx::utf8text::toJuce (r.source.where),
+                                   percent (r.current), percent (r.average), percent (r.peak), milliseconds (r.longestMs),
+                                   r.spikes > 0 ? juce::String ((juce::int64) r.spikes) : juce::String ("-") }
+            .joinIntoString ("\t");
+    }
+
     static constexpr int columnCount = 7;
     static std::array<perfmon::SortBy, columnCount> sortKeys()
     {
@@ -245,6 +352,7 @@ public:
         table.describe = [this] (const perfmon::Source& s) { return describe (s); };
         table.onSort = [this] { refreshRows(); };
         viewport.setViewedComponent (&table, false);
+        focusOnOpen (table); // round 190yv (d4d7bf): the window opens with the keys on the table (Up / Down, Ctrl+C)
         viewport.setScrollBarsShown (true, false);
         addAndMakeVisible (viewport);
 
@@ -316,6 +424,8 @@ public:
     }
 
     void paint (juce::Graphics& g) override { g.fillAll (theme::colour::bg2); }
+
+    MonitorTable& tableForCheck() noexcept { return table; } // (round 190yv: checks)
 
     void resized() override
     {
@@ -438,6 +548,22 @@ void showPluginMonitor (AudioEngine& engine)
 juce::String describeDropouts (AudioEngine& engine)
 {
     return describeDropoutInfo (engine.dropoutInfo());
+}
+
+juce::String pluginMonitorTextForCheck (juce::Component& panel)
+{
+    auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
+    return p != nullptr ? p->tableForCheck().tableText() : juce::String();
+}
+
+int pluginMonitorKeyForCheck (juce::Component& panel, const juce::KeyPress& key)
+{
+    auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
+    if (p == nullptr)
+        return -2;
+    if (key.isValid())
+        p->tableForCheck().keyPressed (key);
+    return p->tableForCheck().selectedRow();
 }
 
 std::unique_ptr<juce::Component> makePluginMonitorPanel (AudioEngine& engine)

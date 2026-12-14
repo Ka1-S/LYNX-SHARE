@@ -529,6 +529,68 @@ private:
 
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { startCatching (true); }
 
+    // round 190yv (shortcuts bb44c0): a right-click on a row opens its menu; every item is one of the editor's buttons
+    // (Change / Add shortcut, Reset to default, Remove) or the finder (#298) run with the row's keys
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            showRowMenu (row);
+    }
+
+public:
+    // (`atMouse` false: under the row, for checks)
+    void showRowMenu (int row, bool atMouse = true)
+    {
+        if (! juce::isPositiveAndBelow (row, (int) visible.size()))
+            return;
+        if (list.getSelectedRow() != row)
+            list.selectRow (row);
+        const auto* a = selectedAction();
+        if (a == nullptr)
+            return;
+        const auto id = std::string (a->id);
+        const auto chords = map.chordsFor (id);
+        juce::PopupMenu menu;
+        menu.addItem (tr ("Change shortcut..."), [this, has = ! chords.empty()] { startCatching (has); });
+        menu.addItem (tr ("Reset to default"), ! map.isDefault (id), false, [this, id] { setChords (map.defaultsFor (id)); });
+        menu.addItem (tr ("Remove shortcut"), ! chords.empty(), false, [this] { setChords ({}); });
+        menu.addSeparator();
+        if (chords.size() > 1) // (one item per key: the finder takes one combination)
+        {
+            juce::PopupMenu each;
+            for (const auto& c : chords)
+                each.addItem (chordText (c), [this, c] { found (c); });
+            menu.addSubMenu (tr ("Find conflicts"), each);
+        }
+        else
+        {
+            menu.addItem (tr ("Find conflicts"), ! chords.empty(), false, [this, c = chords.empty() ? keys::Chord() : chords.front()] {
+                if (c.isValid())
+                    found (c);
+            });
+        }
+        menu.addItem (tr ("Copy"), [text = rowTextForCopy (*a)] { juce::SystemClipboard::copyTextToClipboard (text); });
+        auto options = juce::PopupMenu::Options().withTargetComponent (list.getComponentForRowNumber (row));
+        menu.showMenuAsync (atMouse ? options.withMousePosition() : options);
+    }
+    // the row as text: "Action<TAB>Keys" (several keys joined by ", ")
+    juce::String rowTextForCopy (const keys::Action& a) const
+    {
+        juce::StringArray keysText;
+        for (const auto& c : map.chordsFor (a.id))
+            keysText.add (chordText (c));
+        return tr (a.description) + "\t" + keysText.joinIntoString (", ");
+    }
+    // (round 190yv: checks) the Copy text of `id`'s row
+    juce::String copyTextForCheck (const std::string& id)
+    {
+        if (const auto* a = keys::findAction (id))
+            return rowTextForCopy (*a);
+        return {};
+    }
+
+private:
+
     const keys::Action* selectedAction() const
     {
         const auto row = list.getSelectedRow();
@@ -747,6 +809,12 @@ juce::String changeShortcutForCheck (juce::Component& panel, const std::string& 
     if (press.isValid()) // (no key: left waiting, for the pictures)
         p->caughtForCheck (press);
     return p->messageForCheck();
+}
+
+juce::String shortcutRowCopyTextForCheck (juce::Component& panel, const std::string& id)
+{
+    auto* p = dynamic_cast<ShortcutPanel*> (&panel);
+    return p != nullptr ? p->copyTextForCheck (id) : juce::String();
 }
 
 juce::StringArray findShortcutForCheck (juce::Component& panel, keys::Chord chord, juce::String* countText)

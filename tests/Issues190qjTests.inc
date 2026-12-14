@@ -136,7 +136,9 @@ TEST (issue238_presets_give_tracks_a_muted_accent)
         dot.dots[(std::size_t) Dot::tracks] = 0xff102030; // the Tracks dot wins
         CHECK (defaultTrackColour (dot) == 0xff102030u);
     }
-    CHECK (tinted == (int) builtInThemes().size() - 1);
+    // (round 190yv: the Light preset also keeps LYNX's red, so every preset but those with the default accent is tinted)
+    const auto withDefaultAccent = (int) std::count_if (builtInThemes().begin(), builtInThemes().end(), [] (const auto& t) { return t.accent == defaultAccent; });
+    CHECK (withDefaultAccent == 2 && tinted == (int) builtInThemes().size() - withDefaultAccent);
     // Amber's muted shade is warm, Ocean's cool
     const auto amber = mutedAccent (0xfff0a020), ocean = mutedAccent (0xff3d8bfd);
     CHECK (((amber >> 16) & 0xff) > (amber & 0xff) && (ocean & 0xff) > ((ocean >> 16) & 0xff));

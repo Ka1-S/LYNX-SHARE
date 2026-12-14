@@ -40,6 +40,8 @@ struct Palette
 constexpr double textContrastFloor = 4.5;
 constexpr double partContrastFloor = 3.0;
 constexpr double disabledContrastFloor = 3.0;
+// round 190yv: a background this dark (pure black, the "High contrast" preset) gets derivePalette's high-contrast lifts
+constexpr double highContrastLuminance = 0.002;
 // `colour` moved away from `background` (towards white on a dark one, black on a light one) just far enough to reach
 // `ratio`; unchanged when it already does.
 std::uint32_t withContrast (std::uint32_t colour, std::uint32_t background, double ratio);
@@ -236,6 +238,21 @@ Palette withAdjustments (Palette palette, const Spec& spec);
 Palette withDots (Palette palette, const Spec& spec);
 // derivePalette, the Adjustments, the dots: the palette a theme draws with.
 Palette adjustedPalette (const Spec& spec);
+
+// --- Settings › Theme › Import: FL Studio's theme files (round 190yv, K-theme:4.0:361b53) ------------------------------------
+// FL's .flstheme (its Theme page's presets, Artwork/Themes): UTF-8 "Key=Value" lines (a BOM, CRLF). The Adjustments (Hue,
+// Saturation, Lightness, Contrast, Text: -256..256) and colours saved as Windows COLORREF integers (0x??BBGGRR, signed;
+// the top byte 00 or FF). Mapped onto a Spec, what maps cleanly (clean-room, read from FL's own saved files):
+//   Highlight -> the accent (FL's orange in its default theme); Lightness -> the background's brightness (LYNX's own tint);
+//   Hue / Saturation / Contrast / Text -> the Adjustments (Lightness is the background, so Brightness stays 0);
+//   Selected -> the Selection dot, Option -> Option, Meter0 -> Meters, WaveClr0 -> Waves, TextColor -> Text;
+//   OverrideClips -> clipsUseNoteColours.
+// Left out: Mute (FL's colour of muted items, not a text colour: LYNX's Mute dot is the disabled text), StepEven / StepOdd
+// (FL's empty-step greys; LYNX's Steps dot is the lit step), the 16 note colours, the grids, the backdrop picture.
+// False when the text has none of FL's theme keys. `name` becomes the Spec's name.
+bool parseFlTheme (const std::string& text, const std::string& name, Spec& out);
+// One COLORREF value of the file as opaque ARGB
+std::uint32_t flThemeColour (long long value);
 
 // --- colour maths ------------------------------------------------------------------------------------------------
 double relativeLuminance (std::uint32_t argb);              // WCAG 2 (0..1)

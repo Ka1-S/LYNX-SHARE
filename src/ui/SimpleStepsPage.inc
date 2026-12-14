@@ -87,7 +87,10 @@ public:
     explicit StepsPage (AudioEngine& e) : engine (e)
     {
         setComponentID ("simple.dock.drumMachine"); // (round 190np: --demo finds it, and its cells, by this ID)
-        setWantsKeyboardFocus (false);
+        // round 190yv (029115): a click gives the grid the keys (arrows move a cursor over the steps, Space turns the step
+        // under it over); until an arrow is pressed Space still plays the song, as on the dock's knobs (round 190fc)
+        setWantsKeyboardFocus (true);
+        getProperties().set ("lynxClickKeepsKeys", true);
         setRepaintsOnMouseActivity (false);
     }
 
@@ -97,6 +100,9 @@ public:
         {
             letter = 0;
             stopPreview();
+            seenCurrentPattern = -2; // round 190yv (60303e): a track just shown opens on the clicked clip's letter
+            cursorRow = cursorStep = 0;
+            cursorShown = false;
         }
         track = newTrack;
         hideMessage();
@@ -106,6 +112,7 @@ public:
     void update()
     {
         const auto& song = engine.getSong();
+        followCurrentPattern();
         rows = simplesteps::kitRows (song, track);
         pattern = simplesteps::letterPattern (song, track, letter);
         if (pattern < 0 && letter != 0)
@@ -114,8 +121,25 @@ public:
             pattern = simplesteps::letterPattern (song, track, 0);
         }
         steps = pattern >= 0 ? simplesteps::stepCount (song, pattern) : 16;
+        cursorRow = juce::jlimit (0, juce::jmax (0, (int) rows.size() - 1), cursorRow); // (round 190yv, 029115)
+        cursorStep = juce::jlimit (0, juce::jmax (0, steps - 1), cursorStep);
         resized();
         repaint();
+    }
+
+    // Round 190yv (audit C-simpleDrumMachine 60303e): a click on one of the track's pattern clips makes its pattern the
+    // song's current one (PlaylistComponent); the page then shows that clip's letter, so the letter edited is the clicked
+    // clip's. Not while the song plays: the page shows the letter under the playhead then (BandLab, capture C b), so the
+    // letter edited is always the one playing and "Editing A, playing B" never arises here.
+    void followCurrentPattern()
+    {
+        const auto& song = engine.getSong();
+        const auto current = song.currentPattern;
+        if (current == seenCurrentPattern || songPlaying || previewing)
+            return;
+        seenCurrentPattern = current;
+        if (const auto l = simplesteps::letterOf (song, track, current); l >= 0)
+            letter = l;
     }
 
     // Round 190rb (crash report 00d9f624, 0.1.31.1 Linux: a step's tooltip read song.channels[rows[...]]): the song can
@@ -160,6 +184,13 @@ public:
             songPlaying = song;
             repaint (topArea);
         }
+        if (! song && isShowing() && engine.getSong().currentPattern != seenCurrentPattern) // round 190yv (60303e): a clicked clip
+        {
+            const auto before = letter;
+            followCurrentPattern();
+            if (letter != before)
+                update();
+        }
         if (song && isShowing())
         {
             const auto& s = engine.getSong();
@@ -188,10 +219,21 @@ public:
     void clickStepForCheck (int row, int step) { toggle (row, step); }
     void pickLetterForCheck (int l) { pickLetter (l); }
     juce::PopupMenu rowMenuForCheck (int row) { return rowMenu (row); } // (round 190vt)
+    // round 190yv (tests): a pattern letter's menu, the grid's keys, the cursor (row, step; -1, -1 while hidden), the kit
+    juce::PopupMenu letterMenuForCheck (int l) { return letterMenu (l); }
+    bool keyForCheck (const juce::KeyPress& key) { return keyPressed (key); }
+    juce::Point<int> cursorForCheck() const noexcept { return cursorShown ? juce::Point<int> (cursorRow, cursorStep) : juce::Point<int> (-1, -1); }
+    juce::String kitNameForCheck() const { return kitName(); }
+    void stepKitForCheck (int delta) { stepKit (delta); }
+    int kitCountForCheck() const { return (int) kits().size(); }
+    juce::PopupMenu kitMenuForCheck() { return kitMenu(); }
 
     // Round 190vt (QW-S2, FL Studio Mobile 4.9's Drums sequencer): a right-click on a row's head — Rotate left / right moves
     // the row's steps one step inside the letter's pattern, wrapping at its length (one undo step); greyed while the song
-    // plays, as the page's other edits
+    // plays, as the page's other edits.
+    // Round 190yv (audit C-simpleDrumMachine 23729a): the same menu on a right-click of an empty step (a right-click on a
+    // lit step still clears it, a right-drag clears along the row: FL's and BandLab's grid), with the Channel rack's
+    // fills (core/RackOps.h fillEverySteps) and Clear row; each one undo step ("step seq edit")
     juce::PopupMenu rowMenu (int row)
     {
         juce::PopupMenu menu;
@@ -207,7 +249,56 @@ public:
         };
         menu.addItem (tr ("Rotate left"), ok, false, [rotate] { rotate (-1); });
         menu.addItem (tr ("Rotate right"), ok, false, [rotate] { rotate (1); });
+        // round 190yv (23729a): fill every 2nd / 4th step of the row (lit steps stay), clear the row
+        const auto fill = [this, row] (int every) {
+            if (songPlaying || pattern < 0 || row < 0 || row >= (int) rows.size())
+                return;
+            engine.editSong (undonames::Action::stepEdit, [p = pattern, ch = rows[(std::size_t) row], every, n = steps] (Song& s) {
+                if (p >= 0 && p < (int) s.patterns.size())
+                    fillEverySteps (s.patterns[(std::size_t) p], ch, every, n);
+            });
+            repaint();
+        };
+        bool rowHasNotes = false;
+        if (ok)
+            for (const auto& n : engine.getSong().patterns[(std::size_t) pattern].notes)
+                rowHasNotes = rowHasNotes || n.channel == rows[(std::size_t) row];
+        menu.addSeparator();
+        menu.addItem (tr ("Fill each 2 steps"), ok, false, [fill] { fill (2); });
+        menu.addItem (tr ("Fill each 4 steps"), ok, false, [fill] { fill (4); });
+        menu.addItem (tr ("Clear row"), ok && rowHasNotes, false, [this, row] {
+            if (songPlaying || pattern < 0 || row < 0 || row >= (int) rows.size())
+                return;
+            engine.editSong (undonames::Action::stepEdit, [p = pattern, ch = rows[(std::size_t) row]] (Song& s) {
+                if (p < 0 || p >= (int) s.patterns.size())
+                    return;
+                auto& notes = s.patterns[(std::size_t) p].notes;
+                notes.erase (std::remove_if (notes.begin(), notes.end(), [ch] (const Note& n) { return n.channel == ch; }), notes.end());
+            });
+            repaint();
+        });
         return menu;
+    }
+
+    // Round 190yv (audit C-simpleDrumMachine 23729a): a right-click on a pattern letter — Copy pattern / Paste pattern /
+    // Clear pattern / Duplicate to the next letter. The copy keeps the steps by row (row 0 = the bottom row), so it pastes
+    // onto another Drums track's rows too; a paste replaces the letter's steps and length. Each edit is one undo step and
+    // shows the letter it changed. Letters are greyed while the song plays (BandLab, capture C b): no menu then.
+    juce::PopupMenu letterMenu (int l)
+    {
+        juce::PopupMenu m;
+        if (l < 0 || l >= simplesteps::letterCount)
+            return m;
+        const auto& song = engine.getSong();
+        const auto p = simplesteps::letterPattern (song, track, l);
+        const auto hasNotes = p >= 0 && ! song.patterns[(std::size_t) p].notes.empty();
+        const auto ok = ! songPlaying && track >= 0;
+        m.addItem (tr ("Copy pattern"), ok && hasNotes, false, [this, l] { copyLetter (l); });
+        m.addItem (tr ("Paste pattern"), ok && patternClipboard().has, false, [this, l] { pasteLetter (l); });
+        m.addItem (tr ("Clear pattern"), ok && hasNotes, false, [this, l] { clearLetter (l); });
+        if (l + 1 < simplesteps::letterCount)
+            m.addItem (tr ("Duplicate to {0}", { letterText (l + 1) }), ok && hasNotes, false, [this, l] { duplicateLetter (l); });
+        return m;
     }
     void addClipForCheck() { addClip(); }
     int messagesShownForCheck() const // visible bubbles on the page
@@ -247,6 +338,24 @@ public:
         {
             g.setFont (font (type::body, true));
             g.setColour (colour::textPrimary);
+            // round 190yv (b3735c / ed4a73): BandLab's kit picker, "Instrument ‹ 808 ›" (bandlab190p shots/09-drum-machine-dock.png,
+            // bandlab182d shots/03-drum-machine-dock.jpg): the name in a capsule with the arrows inside it
+            if (! kitBox.isEmpty())
+            {
+                if (! kitLabel.isEmpty())
+                    g.drawText (tr ("Instrument"), kitLabel, juce::Justification::centredRight, false);
+                fillRoundRect (g, kitBox.toFloat(), radius::md, hover == Part::kitName ? colour::bg5 : colour::bg4);
+                for (const auto part : { Part::kitPrevious, Part::kitNext })
+                {
+                    const auto r = kitArea (part).toFloat();
+                    if (hover == part)
+                        fillRoundRect (g, r.reduced (2.0f), radius::sm, colour::bg5);
+                    ui::simplelook::drawGlyph (g, part == Part::kitPrevious ? ui::simplelook::Glyph::chevronLeft : ui::simplelook::Glyph::chevronRight,
+                                               r.withSizeKeepingCentre (5.0f, 9.0f), hover == part ? colour::textPrimary : colour::textSecondary, 1.5f);
+                }
+                g.setColour (colour::textPrimary);
+                g.drawText (kitName(), kitArea (Part::kitName).reduced (2, 0), juce::Justification::centred, true);
+            }
             g.drawText (tr ("Length"), lengthLabel, juce::Justification::centredRight, false);
             // BandLab's Edit: the pointer (click steps on / off) | V (drag a step up / down: its velocity)
             g.drawText (tr ("Edit"), editLabel, juce::Justification::centredRight, false);
@@ -403,6 +512,12 @@ public:
                 }
             }
         }
+        // round 190yv (029115): the keyboard's cursor on its step, in the focus ring's colour (ui/DialogFrame.h keyring)
+        if (cursorShown && hasKeyboardFocus (false) && cursorRow < (int) rows.size() && cursorStep < steps)
+        {
+            g.setColour (colour::accentHover);
+            g.drawRect (cursorArea(), 2);
+        }
         if (rows.empty() && g.clipRegionIntersects (gridArea))
         {
             g.setColour (colour::textSecondary);
@@ -425,8 +540,29 @@ public:
         auto r = getLocalBounds().reduced (12, 6);
         topArea = r.removeFromTop (30);
         auto top = topArea;
-        // left: Length and Swing (BandLab: Edit, Length, Swing in the middle of the row; the kit picker LYNX has no
-        // equivalent of sits left of them there)
+        // round 190yv (b3735c): the kit picker first, as BandLab's "Instrument ‹ 808 ›" left of Edit; it narrows with the
+        // dock (the label goes first) and leaves when there is no room for it
+        {
+            constexpr int leftNeed = 34 + 8 + 76 + 20 + 52 + 8 + 92 + 20 + 46 + 10 + 110 + 8 + 44;
+            constexpr int rightNeed = 58 + 6 + simplesteps::letterCount * 32 + 4 + 6 + 64 + 8 + 28;
+            const auto labelWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font (type::body, true), tr ("Instrument"))) + 2;
+            const auto spare = top.getWidth() - leftNeed - rightNeed - 16 - 20;
+            const auto withLabel = juce::jmin (160, spare - labelWidth - 8);
+            kitLabel = kitBox = {};
+            if (withLabel >= 96)
+            {
+                kitLabel = top.removeFromLeft (labelWidth);
+                top.removeFromLeft (8);
+                kitBox = top.removeFromLeft (withLabel).withSizeKeepingCentre (withLabel, 28);
+                top.removeFromLeft (20);
+            }
+            else if (spare >= 96)
+            {
+                kitBox = top.removeFromLeft (juce::jmin (160, spare)).withSizeKeepingCentre (juce::jmin (160, spare), 28);
+                top.removeFromLeft (20);
+            }
+        }
+        // left: Edit, Length and Swing (BandLab: Edit, Length, Swing in the middle of the row, the kit picker left of them)
         editLabel = top.removeFromLeft (34);
         top.removeFromLeft (8);
         editBox = top.removeFromLeft (76).withSizeKeepingCentre (76, 28);
@@ -484,6 +620,15 @@ public:
         revalidate();
         const auto p = e.getPosition();
         paintRow = -1;
+        menuRow = menuStep = -1;
+        setCursorShown (false); // round 190yv (029115): the mouse took over; an arrow brings the cursor back
+        if (kitArea (Part::kitPrevious).contains (p) || kitArea (Part::kitNext).contains (p)) // round 190yv (b3735c)
+            return stepKit (kitArea (Part::kitNext).contains (p) ? 1 : -1);
+        if (kitBox.contains (p))
+        {
+            kitMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (kitBox)));
+            return;
+        }
         if (lengthBox.contains (p))
         {
             lengthMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (lengthBox)),
@@ -510,7 +655,13 @@ public:
             return songPlaying ? void() : togglePreview();
         for (int l = 0; l < simplesteps::letterCount; ++l)
             if (letterBox (l).contains (p))
-                return songPlaying ? void() : pickLetter (l);
+            {
+                if (songPlaying)
+                    return;
+                if (e.mods.isPopupMenu()) // round 190yv (23729a): the letter's own menu
+                    return letterMenu (l).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (letterBox (l))));
+                return pickLetter (l);
+            }
         if (addButton.contains (p))
             return songPlaying ? void() : addClip();
         if (const auto row = rowAt (p.y); row >= 0 && p.x < gridArea.getX() + headWidth && p.x >= gridArea.getX())
@@ -522,8 +673,11 @@ public:
         const auto [row, step] = cellAt (p);
         if (row < 0 || pattern < 0)
             return;
+        cursorRow = row, cursorStep = step; // (round 190yv: the arrows go on from the clicked step)
         // FL's and BandLab's grid: a click turns the step over; a drag paints that state along the row; right-click clears
         const auto& pat = engine.getSong().patterns[(std::size_t) pattern];
+        if (e.mods.isPopupMenu() && stepVelocity (pat, rows[(std::size_t) row], step) < 0.0f)
+            menuRow = row, menuStep = step; // round 190yv (23729a): released here without a drag, the row's menu opens
         if (velocityTool && ! e.mods.isPopupMenu()) // (BandLab's V: a vertical drag on a step sets its velocity)
         {
             if (stepVelocity (pat, rows[(std::size_t) row], step) >= 0.0f)
@@ -554,6 +708,8 @@ public:
             return;
         const auto [row, step] = cellAt ({ e.x, rowY (paintRow) + rowHeight / 2 });
         juce::ignoreUnused (row);
+        if (step >= 0 && step != menuStep)
+            menuRow = menuStep = -1; // (round 190yv: a right-drag clears along the row, no menu)
         if (step >= 0)
             paintStep (step);
     }
@@ -565,18 +721,75 @@ public:
         velocityRow = velocityStep = -1;
         draggingSwing = false;
         paintRow = -1;
+        if (menuRow >= 0 && menuRow < (int) rows.size()) // round 190yv (23729a): a right-click on an empty step
+            rowMenu (menuRow).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+        menuRow = menuStep = -1;
     }
+
+    // Round 190yv (audit C-simpleDrumMachine 029115): the grid's keys while it has the keyboard (a click on the page gives
+    // it). The arrows show the cursor and move it over the steps (Up = the row above; it stops at the edges), Space or
+    // Enter turns the step under it over (one undo step; a step turned on plays its sound, as a click does), Esc hides it.
+    // Without the cursor shown Space / Enter / Esc and every other key go on to the main window (Space plays the song,
+    // the row letters play their sounds).
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key.getModifiers().isAnyModifierKeyDown())
+            return false;
+        revalidate();
+        if (rows.empty() || pattern < 0)
+            return false;
+        cursorRow = juce::jlimit (0, (int) rows.size() - 1, cursorRow);
+        cursorStep = juce::jlimit (0, juce::jmax (0, steps - 1), cursorStep);
+        const auto code = key.getKeyCode();
+        const auto rowDelta = code == juce::KeyPress::upKey ? 1 : code == juce::KeyPress::downKey ? -1 : 0;
+        const auto stepDelta = code == juce::KeyPress::rightKey ? 1 : code == juce::KeyPress::leftKey ? -1 : 0;
+        if (rowDelta != 0 || stepDelta != 0)
+        {
+            repaint (cursorArea().expanded (1));
+            if (cursorShown)
+            {
+                cursorRow = juce::jlimit (0, (int) rows.size() - 1, cursorRow + rowDelta);
+                cursorStep = juce::jlimit (0, juce::jmax (0, steps - 1), cursorStep + stepDelta);
+            }
+            cursorShown = true;
+            repaint (cursorArea().expanded (1));
+            return true;
+        }
+        if (! cursorShown)
+            return false;
+        if (code == juce::KeyPress::spaceKey || code == juce::KeyPress::returnKey)
+        {
+            const auto turnsOn = stepVelocity (engine.getSong().patterns[(std::size_t) pattern], rows[(std::size_t) cursorRow], cursorStep) < 0.0f;
+            {
+                const AudioEngine::NamedEdit named (engine, undonames::Action::stepEdit);
+                toggle (cursorRow, cursorStep);
+            }
+            if (turnsOn)
+                audition (cursorRow);
+            return true;
+        }
+        if (code == juce::KeyPress::escapeKey)
+        {
+            setCursorShown (false);
+            return true;
+        }
+        return false;
+    }
+    void focusLost (FocusChangeType) override { repaint (cursorArea().expanded (1)); } // (the cursor shows only with the keys)
+    void focusGained (FocusChangeType) override { repaint (cursorArea().expanded (1)); }
 
     // a row's sound was played (its key, a click on its header): the header lights for a moment
     void lightRow (int row)
     {
+        if (! ui::motion::enabled()) // round 190yv (029115): the flash is motion: Settings › Animations off, none
+            return;
         litRow = row;
         litAt = juce::Time::getMillisecondCounter();
         repaint (gridArea.withWidth (headWidth));
     }
 
 private:
-    enum class Part { none, length, swing, play, letter, add, cell };
+    enum class Part { none, length, swing, play, letter, add, cell, kitPrevious, kitNext, kitName }; // (round 190yv: the kit parts)
     static constexpr int minHeadWidth = 96, keyBadgeWidth = 16, gap = 2, maxSteps = 1024;
     int headWidth = minHeadWidth; // (round 190np: follows the names, resized())
     juce::String rowName (int channel) const
@@ -589,7 +802,17 @@ private:
     int track = -1, letter = 0, pattern = -1, steps = 16, rowHeight = 20;
     std::vector<int> rows;
     juce::Rectangle<int> topArea, editLabel, editBox, lengthLabel, lengthBox, swingLabel, swingBar, swingValue, playButton, patternsLabel, lettersArea, addButton,
-        rulerArea, gridArea;
+        rulerArea, gridArea, kitLabel, kitBox;
+    // round 190yv (029115): the keyboard's cursor (row 0 = the bottom row), shown from the first arrow until a click / Esc
+    int cursorRow = 0, cursorStep = 0;
+    bool cursorShown = false;
+    // round 190yv (23729a): an empty step right-clicked; its row's menu opens on the release unless the mouse dragged
+    int menuRow = -1, menuStep = -1;
+    // round 190yv (60303e): the song's current pattern the page last followed (-2: none yet)
+    int seenCurrentPattern = -2;
+    // round 190yv (b3735c): the kit last picked here and its track (session only: the project keeps the rows' sounds)
+    juce::String pickedKit;
+    int pickedKitTrack = -1, pickedKitIndex = -1;
     Part hover = Part::none;
     int hoverIndex = -1;
     int shownStep = -1;
@@ -685,6 +908,256 @@ private:
     juce::Rectangle<int> letterBox (int l) const { return { lettersArea.getX() + l * 32 + 2, lettersArea.getY(), 28, lettersArea.getHeight() }; }
     float swingAt (int x) const { return juce::jlimit (0.0f, 1.0f, (float) (x - swingBar.getX()) / (float) juce::jmax (1, swingBar.getWidth())); }
 
+    // ---- round 190yv (029115): the keyboard's cursor
+    juce::Rectangle<int> cursorArea() const
+    {
+        return cursorRow >= 0 && cursorRow < (int) rows.size() && cursorStep >= 0 && cursorStep < steps ? cellBounds (cursorRow, cursorStep).expanded (2)
+                                                                                                       : juce::Rectangle<int>();
+    }
+    void setCursorShown (bool on)
+    {
+        if (cursorShown == on)
+            return;
+        cursorShown = on;
+        repaint (cursorArea().expanded (1));
+    }
+
+    // ---- round 190yv (23729a): a pattern letter's Copy / Paste / Clear / Duplicate
+    struct PatternCopy
+    {
+        bool has = false;
+        std::int64_t length = 0;
+        bool draft = false;
+        std::vector<Note> notes; // (`channel` = the row, 0 = the bottom row)
+    };
+    static PatternCopy& patternClipboard()
+    {
+        static PatternCopy copy;
+        return copy;
+    }
+    static juce::String letterText (int l) { return juce::String::charToString ((juce::juce_wchar) ('A' + l)); }
+
+    void copyLetter (int l)
+    {
+        const auto& song = engine.getSong();
+        const auto p = simplesteps::letterPattern (song, track, l);
+        if (p < 0)
+            return;
+        const auto& pat = song.patterns[(std::size_t) p];
+        PatternCopy copy;
+        copy.has = true;
+        copy.length = pat.lengthTicks;
+        copy.draft = pat.draftLength;
+        for (auto n : pat.notes)
+            if (const auto it = std::find (rows.begin(), rows.end(), n.channel); it != rows.end())
+            {
+                n.channel = (int) (it - rows.begin());
+                copy.notes.push_back (n);
+            }
+        patternClipboard() = std::move (copy);
+    }
+    void pasteLetter (int l)
+    {
+        if (! patternClipboard().has || track < 0 || songPlaying)
+            return;
+        engine.editSong (undonames::Action::stepEdit, [t = track, l, target = rows, copy = patternClipboard()] (Song& s) {
+            const auto p = simplesteps::ensureLetter (s, t, l);
+            if (p < 0)
+                return;
+            std::vector<Note> notes;
+            for (auto n : copy.notes)
+                if (n.channel >= 0 && n.channel < (int) target.size())
+                {
+                    n.channel = target[(std::size_t) n.channel];
+                    notes.push_back (n);
+                }
+            auto& pat = s.patterns[(std::size_t) p];
+            pat.notes = std::move (notes);
+            pat.lengthTicks = copy.length;
+            pat.draftLength = copy.draft;
+            pat.sortNotes();
+        });
+        pickLetter (l);
+    }
+    void clearLetter (int l)
+    {
+        if (track < 0 || songPlaying)
+            return;
+        engine.editSong (undonames::Action::stepEdit, [t = track, l] (Song& s) {
+            if (const auto p = simplesteps::letterPattern (s, t, l); p >= 0)
+                s.patterns[(std::size_t) p].notes = std::vector<Note>();
+        });
+        pickLetter (l);
+    }
+    void duplicateLetter (int l)
+    {
+        if (track < 0 || songPlaying || l + 1 >= simplesteps::letterCount)
+            return;
+        engine.editSong (undonames::Action::patternClone, [t = track, l] (Song& s) {
+            const auto from = simplesteps::letterPattern (s, t, l);
+            const auto to = from >= 0 ? simplesteps::ensureLetter (s, t, l + 1) : -1;
+            if (to < 0 || to == from)
+                return;
+            const auto source = s.patterns[(std::size_t) from]; // (a copy: ensureLetter may have moved the list)
+            auto& target = s.patterns[(std::size_t) to];
+            target.notes = source.notes;
+            target.lengthTicks = source.lengthTicks;
+            target.draftLength = source.draftLength;
+        });
+        pickLetter (l + 1);
+    }
+
+    // ---- round 190yv (audit C-simpleDrumMachine b3735c, K-layoutSimple ed4a73): BandLab's "Instrument ‹ 808 ›". The kits:
+    // LYNX's own (Loop Starter's genre kits, core/LoopStarter.h: with FL Studio installed its genre kits and installed
+    // one-shot packs, else LYNX's built-in drums), then the user's Sampler kits (Documents/LYNX/Sampler kits, the Pads
+    // tab's "Save the pads as a kit..."). A pick swaps the rows' sounds in one undo step and keeps every step: a row takes
+    // the kit's sound of the same name ("Kick"), the other rows the kit's remaining sounds in order; rows past the kit's
+    // sounds keep theirs. The project keeps only the rows' sounds (no file change); the name shown is the last kit picked
+    // here, else "Custom" (BandLab's word for a kit of its own, Sampler kits capture).
+    juce::Rectangle<int> kitArea (Part part) const
+    {
+        if (kitBox.isEmpty())
+            return {};
+        auto r = kitBox;
+        const auto previous = r.removeFromLeft (24);
+        const auto next = r.removeFromRight (24);
+        return part == Part::kitPrevious ? previous : part == Part::kitNext ? next : r;
+    }
+    struct Kit
+    {
+        juce::String name;
+        std::string genre; // a LYNX kit: Loop Starter's genre id
+        juce::File file;   // a Sampler kit of the user's
+    };
+    struct KitSound
+    {
+        std::string name;
+        InstrumentKind instrument = InstrumentKind::sampler;
+        std::string samplePath;
+    };
+    std::vector<Kit> kits() const
+    {
+        std::vector<Kit> out;
+        const auto& sources = loopstarterui::sources(); // (read once; a Drums track was made from it already)
+        if (sources.config != nullptr)
+            for (const auto* g : sources.config->listed())
+                out.push_back ({ utf8 (g->label), g->id, {} });
+        auto files = PadsPage::kitsFolder().findChildFiles (juce::File::findFiles, false, "*.lynxkit");
+        std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
+        for (const auto& f : files)
+            out.push_back ({ f.getFileNameWithoutExtension(), {}, f });
+        return out;
+    }
+    std::vector<KitSound> kitSounds (const Kit& kit) const
+    {
+        std::vector<KitSound> out;
+        if (! kit.genre.empty())
+        {
+            // (a fixed seed: a kit is the same sounds each time it is picked)
+            for (const auto& c : loopstarter::kitChannels (loopstarter::generate (loopstarterui::sources(), kit.genre, 190)))
+                out.push_back ({ c.name, c.instrument, c.samplePath });
+            return out;
+        }
+        const auto json = lynx::safejson::parse (kit.file.loadFileAsString()); // (the Pads tab's own reader's checks)
+        if ((int) json.getProperty ("lynxSamplerKit", 0) != 1)
+            return out;
+        std::vector<std::pair<int, KitSound>> pads;
+        if (const auto* list = json.getProperty ("pads", {}).getArray())
+            for (const auto& v : *list)
+            {
+                const juce::File f (v.getProperty ("file", "").toString());
+                if (! f.existsAsFile() || ! SampleLibrary::isSampleFile (f))
+                    continue;
+                pads.push_back ({ (int) v.getProperty ("pad", 0),
+                                  { v.getProperty ("name", f.getFileNameWithoutExtension()).toString().toStdString(), InstrumentKind::sampler, f.getFullPathName().toStdString() } });
+            }
+        std::stable_sort (pads.begin(), pads.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+        for (auto& p : pads)
+            out.push_back (std::move (p.second));
+        return out;
+    }
+    juce::String kitName() const { return pickedKitTrack == track && pickedKit.isNotEmpty() ? pickedKit : tr ("Custom"); }
+    void applyKit (const Kit& kit, int index)
+    {
+        if (track < 0 || rows.empty())
+            return;
+        const auto sounds = kitSounds (kit);
+        if (sounds.empty())
+            return;
+        std::vector<int> pick (rows.size(), -1);
+        std::vector<bool> used (sounds.size(), false);
+        for (std::size_t r = 0; r < rows.size(); ++r)
+            for (std::size_t i = 0; i < sounds.size(); ++i)
+                if (! used[i] && rowName (rows[r]).equalsIgnoreCase (utf8 (sounds[i].name)))
+                {
+                    pick[r] = (int) i;
+                    used[i] = true;
+                    break;
+                }
+        std::size_t next = 0;
+        for (auto& p : pick)
+            if (p < 0)
+            {
+                while (next < sounds.size() && used[next])
+                    ++next;
+                if (next < sounds.size())
+                    p = (int) next, used[next] = true;
+            }
+        engine.editSong (undonames::Action::channelSample, [rowsNow = rows, pick, sounds] (Song& s) {
+            for (std::size_t r = 0; r < rowsNow.size(); ++r)
+                if (pick[r] >= 0 && rowsNow[r] >= 0 && rowsNow[r] < (int) s.channels.size())
+                {
+                    auto& c = s.channels[(std::size_t) rowsNow[r]];
+                    const auto& sound = sounds[(std::size_t) pick[r]];
+                    c.name = sound.name;
+                    c.instrument = sound.instrument;
+                    if (sound.instrument == InstrumentKind::sampler)
+                        c.samplePath = sound.samplePath;
+                    else
+                        c.samplePath.clear();
+                }
+        });
+        pickedKit = kit.name;
+        pickedKitTrack = track;
+        pickedKitIndex = index;
+        update();
+    }
+    void stepKit (int delta)
+    {
+        const auto list = kits();
+        if (list.empty() || track < 0)
+            return;
+        const auto count = (int) list.size();
+        auto i = pickedKitTrack == track ? pickedKitIndex : -1;
+        if (i >= count || (i >= 0 && list[(std::size_t) i].name != pickedKit)) // (the list changed: find the kit by its name)
+        {
+            i = -1;
+            for (int k = 0; k < count && i < 0; ++k)
+                if (list[(std::size_t) k].name == pickedKit)
+                    i = k;
+        }
+        i = i < 0 ? (delta > 0 ? 0 : count - 1) : ((i + delta) % count + count) % count;
+        applyKit (list[(std::size_t) i], i);
+    }
+    juce::PopupMenu kitMenu()
+    {
+        juce::PopupMenu m;
+        const auto list = kits();
+        const auto ok = track >= 0 && ! rows.empty();
+        bool mine = false;
+        for (int i = 0; i < (int) list.size(); ++i)
+        {
+            const auto& kit = list[(std::size_t) i];
+            if (kit.genre.empty() && ! mine)
+            {
+                m.addSectionHeader (tr ("My kits"));
+                mine = true;
+            }
+            m.addItem (kit.name, ok, pickedKitTrack == track && kit.name == pickedKit, [this, kit, i] { applyKit (kit, i); });
+        }
+        return m;
+    }
+
     juce::PopupMenu lengthMenu() const
     {
         juce::PopupMenu m;
@@ -698,7 +1171,9 @@ private:
     {
         auto part = Part::none;
         int index = -1;
-        if (lengthBox.contains (p))
+        if (kitBox.contains (p)) // round 190yv (b3735c)
+            part = kitArea (Part::kitPrevious).contains (p) ? Part::kitPrevious : kitArea (Part::kitNext).contains (p) ? Part::kitNext : Part::kitName;
+        else if (lengthBox.contains (p))
             part = Part::length;
         else if (playButton.contains (p))
             part = Part::play;
@@ -723,6 +1198,9 @@ private:
                 case Part::add: return addButton;
                 case Part::letter: return letterBox (i);
                 case Part::cell: return cellBounds (i / maxSteps, i % maxSteps).expanded (1);
+                case Part::kitPrevious:
+                case Part::kitNext:
+                case Part::kitName: return kitBox; // (round 190yv)
                 default: return {};
             }
         };
@@ -730,7 +1208,11 @@ private:
         hover = part;
         hoverIndex = index;
         repaint (area (hover, hoverIndex));
-        if (part == Part::play)
+        if (part == Part::kitPrevious || part == Part::kitNext) // round 190yv (b3735c)
+            setTooltip (part == Part::kitNext ? tr ("Next kit") : tr ("Previous kit"));
+        else if (part == Part::kitName)
+            setTooltip (tr ("Pick a drum kit: the steps stay, each row takes the new kit's sound"));
+        else if (part == Part::play)
             setTooltip (previewing ? tr ("Stop the pattern") : tr ("Play this pattern on its own"));
         else if (part == Part::add)
             setTooltip (tr ("Put this pattern on the track at the song position"));
@@ -818,8 +1300,13 @@ private:
         hideMessage();
         const auto wasPreviewing = previewing;
         update();
-        if (wasPreviewing && pattern >= 0)
-            engine.editSong ([p = pattern] (Song& s) { s.currentPattern = p; }, false); // (the preview goes on with the new letter)
+        // (the preview goes on with the new letter.) Round 190yv (60303e): the picked letter is the song's current pattern
+        // too (not undoable, as a clip click makes it), so a later click on a clip of another letter shows that letter
+        if (pattern >= 0 && (wasPreviewing || (! songPlaying && engine.getSong().currentPattern != pattern)))
+        {
+            seenCurrentPattern = pattern;
+            engine.editSong ([p = pattern] (Song& s) { s.currentPattern = p; }, false);
+        }
     }
 
     void addClip()
