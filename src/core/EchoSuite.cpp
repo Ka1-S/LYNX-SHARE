@@ -3735,6 +3735,7 @@ int latticeFeedMode() noexcept
 class LatticeMod final : public Effect
 {
 public:
+    void setEngineRev (int rev) noexcept override { engineRev = rev; } // (round 190yz: 19, the bounded tap glide)
     void prepare (double rate) noexcept override
     {
         sr = rate;
@@ -3844,6 +3845,10 @@ public:
         // round 173d (issue #77): the taps glide to new times over the smoothing time (it glided a constant 1, so
         // Smoothing did nothing and a new delay time or sync value jumped the read heads: a click)
         const auto glideA = 1.0 - std::exp (-1.0 / std::max (1.0, smoothS * sr));
+        // round 190yz (EffectSlot::engineRev 19 on; fxaudit's click on Delay sync = 1/2, 1/1, 2/1, 9.7 … 13.2 dB): a tap's
+        // glide moves at most 0.9 sample per sample, so its read head runs between 0.1x and 1.9x the line's speed, as
+        // Echoform's (round 190xo); before, a 10 ms → 1 s jump swept the line backwards at ~10x in the first milliseconds
+        const auto bounded = engineRev >= 19;
         for (int c = 0; c < 2; ++c)
             for (int k = 0; k < nTaps; ++k)
                 if (! tapsLive || k >= liveTaps)
@@ -3856,7 +3861,10 @@ public:
                 for (int k = 0; k < nTaps; ++k)
                 {
                     auto& t = tapNow[(std::size_t) c][(std::size_t) k];
-                    t += (tap[(std::size_t) c][(std::size_t) k] - t) * glideA;
+                    if (bounded)
+                        t += std::clamp ((tap[(std::size_t) c][(std::size_t) k] - t) * glideA, -0.9, 0.9);
+                    else
+                        t += (tap[(std::size_t) c][(std::size_t) k] - t) * glideA;
                 }
             vibPhase += vibHz / sr;
             vibPhase -= std::floor (vibPhase);
@@ -3941,6 +3949,7 @@ private:
     std::array<std::array<double, 16>, 2> tapNow {}; // the taps' gliding read positions (samples)
     bool tapsLive = false;
     int liveTaps = 0;
+    int engineRev = 0;
 };
 } // namespace
 } // namespace lattice

@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "core/Song.h"
@@ -41,6 +43,41 @@ inline float utilityWideValue (double db) noexcept
 {
     return db == 0.0 ? 0.0f : (float) std::max (1.0e-6, std::min (1.0, db / 96.0 + 0.5));
 }
+
+// Round 190yz (rows B-Utility / B-LiveUtility): Live Utility's own controls on LYNX's Utility page, as hidden parameters
+// after 6 (each saved only while used; all 0 = the Utility as before, so every project before plays and saves bit for
+// bit). After the stereo matrix, in Live's order: Phase L / R (0 / 1), Width (Live's mid / side width 0 … 400 %), Bass
+// Mono (the side signal high-passed: mono below the frequency, Live's 50 … 500 Hz), then the Balance knob (parameter 1)
+// with Live's constant-power law when "Live balance" is on (0 = LYNX's own, the opposite side lowered), then the gain.
+// Width and the bass frequency keep 0 for Live's default (100 %, 120 Hz); a value is stored as 1 + the knob's 0 … 1.
+namespace utilstage
+{
+constexpr int phaseL = 7, phaseR = 8, bassMono = 9, liveBalance = 10, width = 11, bassHz = 12, lastParam = 12;
+constexpr float widthDefaultKnob = 0.25f;                 // 100 % of 0 … 400 %
+inline float knobOf (float stored, float defaultKnob) noexcept { return stored >= 1.0f ? std::min (stored - 1.0f, 1.0f) : defaultKnob; }
+inline float storedOf (float knob) noexcept { return 1.0f + (knob <= 0.0f ? 0.0f : knob >= 1.0f ? 1.0f : knob); }
+inline double widthOfKnob (float knob) noexcept { return 4.0 * (double) (knob <= 0.0f ? 0.0f : knob >= 1.0f ? 1.0f : knob); }
+inline double bassHzOfKnob (float knob) noexcept { return 50.0 * std::pow (10.0, (double) (knob <= 0.0f ? 0.0f : knob >= 1.0f ? 1.0f : knob)); }
+inline float bassKnobOfHz (double hz) noexcept { return (float) std::log10 (std::clamp (hz, 50.0, 500.0) / 50.0); }
+inline float bassDefaultKnob() noexcept { return bassKnobOfHz (120.0); } // Live's default
+inline double widthOf (float stored) noexcept { return widthOfKnob (knobOf (stored, widthDefaultKnob)); }
+inline double bassHzOf (float stored) noexcept { return bassHzOfKnob (knobOf (stored, bassDefaultKnob())); }
+// Live's balance law (constant power, +3 dB at the near side: alsdev::utilityBalanceGains, measured 190cw r15)
+inline std::pair<double, double> liveBalanceGains (double balance) noexcept
+{
+    const auto t = (std::clamp (balance, -1.0, 1.0) + 1.0) * 0.25 * 3.14159265358979323846;
+    return { 1.4142135623730951 * std::cos (t), 1.4142135623730951 * std::sin (t) };
+}
+// any of the controls above in use (else the Utility runs its matrix as before)
+template <class Params>
+inline bool stageUsed (const Params& p) noexcept
+{
+    for (int i = phaseL; i <= lastParam; ++i)
+        if (p[(std::size_t) i] != 0.0f)
+            return true;
+    return false;
+}
+} // namespace utilstage
 
 // Text for a parameter value, converted to its real unit (dB, ms, %...).
 std::string formatEffectParam (EffectKind kind, int param, float value01, double bpm);

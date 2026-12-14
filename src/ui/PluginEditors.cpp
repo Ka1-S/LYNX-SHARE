@@ -529,7 +529,15 @@ public:
         const auto* fx = current();
         if (isStateParam (param))
             return fx != nullptr ? plugui::stateValue01 (kind, param, fx->state) : 0.0f;
+        if (fx != nullptr && kind == EffectKind::utility && (param == utilstage::width || param == utilstage::bassHz)) // round 190yz
+            return utilstage::knobOf (fx->params[(std::size_t) param], utilityDefault (param));
         return fx != nullptr && param >= 0 && param < maxEffectParams ? fx->params[(std::size_t) param] : 0.0f;
+    }
+
+    // round 190yz: the knob position of Live Utility's controls at their defaults (100 %, 120 Hz; off)
+    static float utilityDefault (int param)
+    {
+        return param == utilstage::width ? utilstage::widthDefaultKnob : param == utilstage::bassHz ? utilstage::bassDefaultKnob() : 0.0f;
     }
 
     // round 190kl (issue #197): the Peak Controller's LYNX extra LFO shape shown on FL's Shape menu (0 = FL's shape)
@@ -588,6 +596,11 @@ public:
         }
         if (usesBar())
             bar.willEdit();
+        if (kind == EffectKind::utility && (param == utilstage::width || param == utilstage::bassHz)) // round 190yz: 1 + the knob
+        {
+            editSlot ([param, v = utilstage::storedOf (value)] (EffectSlot& target) { target.params[(std::size_t) param] = v; });
+            return;
+        }
         editSlot ([param, v = juce::jlimit (0.0f, 1.0f, value)] (EffectSlot& target) { target.params[(std::size_t) param] = v; });
         // round tp172d: "Advanced" (the Voicing off) swaps this Classic panel for Ember's multiband page
         if (kind == EffectKind::ember && param == (int) mixsuite::ember::voicing && value < 0.5f && track >= 0 && node.locate == nullptr)
@@ -727,6 +740,18 @@ public:
             return spec;
         }
 
+        if (kind == EffectKind::utility && param > (int) info.params.size()) // round 190yz: Live Utility's controls (hidden)
+            if (const auto* hidden = hiddenEffectParamName (kind, param))
+            {
+                spec.name = trackName() + " - " + utf8 (info.name) + " - " + utf8 (hidden);
+                spec.defaultValue = utilityDefault (param);
+                spec.pixelsForRange = 180.0;
+                if (param < utilstage::width)
+                    spec.interval = 1.0;
+                spec.toText = [this, param] (double v) { return valueText (param, (float) v); };
+                spec.fromText = ui::inverseOf (spec.toText, 0.0, 1.0);
+                return spec;
+            }
         if (param < 0 || param >= (int) info.params.size())
             return spec;
 

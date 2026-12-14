@@ -14802,3 +14802,6 @@ countries: tw hk mo
 "Show empty patterns" = "顯示空樣式"
 "Rescan all plugins, even if they were already scanned before" = "重新掃描所有外掛，即使之前已掃描過"
 "Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?" = "重新掃描所有外掛可能需要很長時間。LYNX SHARE會忘記它找到的所有外掛（以及失敗的外掛），並重新檢查所有外掛資料夾；期間仍可使用。確定嗎？"
+
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Live balance" = "Live 聲像平衡"

@@ -14802,3 +14802,6 @@ countries: nl be
 "Show empty patterns" = "Lege patterns tonen"
 "Rescan all plugins, even if they were already scanned before" = "Alle plugins opnieuw scannen, ook als ze al eerder gescand zijn"
 "Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?" = "Alle plugins opnieuw scannen kan heel lang duren. LYNX SHARE vergeet elke plugin die het vond (en de mislukte) en onderzoekt alle pluginmappen opnieuw; ondertussen blijft het bruikbaar. Weet je het zeker?"
+
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Live balance" = "Live-balans"

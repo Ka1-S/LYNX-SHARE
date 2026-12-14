@@ -14802,3 +14802,6 @@ countries: fr be ch ca lu
 "Show empty patterns" = "Afficher les patterns vides"
 "Rescan all plugins, even if they were already scanned before" = "Analyser à nouveau tous les plugins, même ceux déjà analysés auparavant"
 "Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?" = "Analyser à nouveau tous les plugins peut prendre très longtemps. LYNX SHARE oublie tous les plugins trouvés (et ceux qui ont échoué) et examine de nouveau tous les dossiers de plugins ; il reste utilisable entre-temps. Êtes-vous sûr ?"
+
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Live balance" = "Balance Live"

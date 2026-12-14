@@ -385,7 +385,9 @@ bool decodeUserData (const std::vector<std::uint8_t>& bytes, HelixUserData& out)
         else if (std::memcmp (tag, "SMPL", 4) == 0)
         {
             out.sampleName = r.str();
-            out.sample.rate = std::clamp (r.f64(), 1000.0, 768000.0);
+            // (round 190yz, helixfuzz: std::clamp lets a NaN through, and a NaN rate made every read position NaN)
+            const auto rate = r.f64();
+            out.sample.rate = std::isfinite (rate) ? std::clamp (rate, 1000.0, 768000.0) : 44100.0;
             const auto ch = std::clamp ((int) r.u8(), 1, 2);
             const auto frames = (std::size_t) r.u32();
             if (frames > 0 && r.need (frames * (std::size_t) ch * 2))
