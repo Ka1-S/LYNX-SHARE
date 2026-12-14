@@ -242,13 +242,13 @@
                 const juce::MouseEvent e (source, at, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &playlist, &playlist, now, at, now, 1, false);
                 const auto smoothBefore = ui::motion::smoothView();
                 ui::motion::smoothView() = false;
-                playlist.mouseWheelMove (e, wheel);
+                static_cast<juce::Component&> (playlist).mouseWheelMove (e, wheel);
                 const auto jumped = playlist.viewForSnapshot();
                 const auto movedAtOnce = jumped.scrollTicks != before.scrollTicks || jumped.scrollY != before.scrollY;
                 playlist.setScrollYForSnapshot (before.scrollY);
                 ui::motion::smoothView() = true;
                 const auto start = playlist.viewForSnapshot();
-                playlist.mouseWheelMove (e, wheel);
+                static_cast<juce::Component&> (playlist).mouseWheelMove (e, wheel);
                 settle (600);
                 const auto glided = playlist.viewForSnapshot();
                 ui::motion::smoothView() = smoothBefore;
