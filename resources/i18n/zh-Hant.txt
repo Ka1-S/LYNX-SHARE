@@ -14764,3 +14764,5 @@ countries: tw hk mo
 "Copy effect chain" = "複製效果鏈"
 "Paste effect chain" = "貼上效果鏈"
 "Effect chain copied: Paste effect chain puts it on another track" = "效果鏈已複製：用「貼上效果鏈」把它放到另一條軌道上"
+"Distribute Ranges Equally" = "平均分配範圍"
+"FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)" = "FLEX 替身：LYNX SHARE 不會開啟 FLEX 的音色包，將播放依 FLEX 預設集名稱選出的 LYNX 合成器預設集（匯出到 FL Studio 時會帶回 FLEX 設定）"

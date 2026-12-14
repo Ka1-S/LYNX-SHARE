@@ -14764,3 +14764,5 @@ countries: es mx ar co cl pe ve
 "Copy effect chain" = "Copiar cadena de efectos"
 "Paste effect chain" = "Pegar cadena de efectos"
 "Effect chain copied: Paste effect chain puts it on another track" = "Cadena de efectos copiada: Pegar cadena de efectos la pone en otra pista"
+"Distribute Ranges Equally" = "Distribuir rangos equitativamente"
+"FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)" = "Sustituto de FLEX: los paquetes de sonido de FLEX no se abren en LYNX SHARE, suena un preset de synth de LYNX elegido por el nombre del preset de FLEX (los ajustes de FLEX vuelven al exportar a FL Studio)"

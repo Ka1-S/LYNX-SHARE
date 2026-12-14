@@ -644,14 +644,15 @@ enum Param
     // round 190y3, hidden like revision (no control, no text; saved while non-zero; set only by the Live Saturator
     // translator): one of Live's memoryless Saturator curves in place of the Style menu's (single-band mode, no voice /
     // character), measured on Live's renders (live190cz RESULTS §6, sat-curves.csv): value k / 8, k = 1 Soft Sine
-    // sin (πx/2) held at ±1, 2 Sinoid Fold sin (πx/2) unclamped, 3 Medium Curve the cubic soft clip, 4 Digital Clip.
+    // sin (πx/2) held at ±1, 2 Sinoid Fold sin (πx/2) unclamped, 3 Medium Curve the cubic soft clip, 4 Digital Clip,
+    // 5 (round 190ym) Waveshaper at its default Ws values: 0.493·x + sin (0.314·x²), then Ember's DC blocker.
     // 0 = off: every project before (bit for bit)
     liveCurve
 };
-constexpr int liveCurves = 4;
-int liveCurveIndex (float v) noexcept;          // 0 … 4
+constexpr int liveCurves = 5;
+int liveCurveIndex (float v) noexcept;          // 0 … 5
 float liveCurveValue (int k) noexcept;          // k / 8
-float liveCurveShape (int k, float x) noexcept; // curve k (1 … 4) at x (after the drive)
+float liveCurveShape (int k, float x) noexcept; // curve k (1 … 5) at x (after the drive)
 // round 190kw: the Saturn law (`revision`). Ember's Drive keeps its scale (0 … +36 dB); the reference's normalised drive
 // is referenceDrive (driveDb) = 1.2 × the parameter value (the translator's value = 30 / 36 × the reference's drive)
 bool saturnLaw (const EffectParams& p) noexcept;

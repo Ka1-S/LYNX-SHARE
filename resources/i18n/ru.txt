@@ -14764,3 +14764,5 @@ countries: ru by kz
 "Copy effect chain" = "Копировать цепочку эффектов"
 "Paste effect chain" = "Вставить цепочку эффектов"
 "Effect chain copied: Paste effect chain puts it on another track" = "Цепочка эффектов скопирована: «Вставить цепочку эффектов» поставит её на другую дорожку"
+"Distribute Ranges Equally" = "Распределить диапазоны равномерно"
+"FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)" = "Замена FLEX: звуковые пакеты FLEX не открываются в LYNX SHARE, играет пресет синтезатора LYNX, выбранный по имени пресета FLEX (настройки FLEX возвращаются при экспорте в FL Studio)"

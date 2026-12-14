@@ -762,6 +762,15 @@ int main (int argc, char** argv)
         own ("Hat", InstrumentKind::hat);
         own ("Clap", InstrumentKind::clap);
         own ("Fruity DrumSynth Live", InstrumentKind::drumsynth);
+        // round 190yo (ledger A-Sampler:6.0:f3bf76): the Sampler channel playing a sample (the programme, resampled per
+        // note: the chord and the line are 5 voices at other pitches), as a new Sampler channel plays it
+        {
+            ChannelDef ch;
+            ch.name = "Sampler (programme sample)";
+            ch.instrument = InstrumentKind::sampler;
+            ch.samplePath = "/nativebench/programme.wav";
+            items.push_back ({ ch.name, ch });
+        }
         for (const auto& e : natives::instrumentEngines())
         {
             auto c = natives::makeChannel (e.kind, fl);

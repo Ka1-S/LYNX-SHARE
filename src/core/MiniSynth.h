@@ -47,6 +47,10 @@ std::unique_ptr<Instrument> makeMiniSynthInstrument();
 // desktop depth and clamped, the first note glides from its own key, the effects really stop 0.5 s after the last
 // voice). A channel imported from a .flm asks for it with modelParams = { 1 } (saved with the project).
 bool miniSynthIsFlm (const ChannelDef& channel) noexcept;
+// round 190yo (ledger A-MiniSynth:6.0:255249): modelParams = { 2 }: FLM's build that also keeps FLM's MW Dest law, int(2p)
+// with its third destination OSC Mod (m = OSC Mod + MW Amount · wheel, clamped to ±1); a .flm import asks for it only for a
+// module whose MW Dest is OSC Mod (every other one keeps { 1 } and the folded desktop value, as before)
+bool miniSynthFlmMwLaw (const ChannelDef& channel) noexcept;
 
 // true when `path` is an oscdata.dat the engine can read (here, or in this computer's FL installation: core/NativeData.h)
 bool miniSynthDataUsable (const std::string& path);

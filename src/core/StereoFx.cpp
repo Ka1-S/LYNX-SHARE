@@ -246,6 +246,29 @@ struct MatrixCore
     }
 };
 
+// Round 190ym (EffectSlot::engineRev 10): FL's Flush when playback starts. FL sends it to every plug-in as the transport
+// starts (an export included); for the two matrix plug-ins it is their reset (gains jump to their targets, the all-pass
+// cleared), so their creation fade-in (prepare) is already over in FL's renders. FL's /R renders of the Stereo Shaper
+// and Stereo Enhancer factory presets (audit035 bank) start at full level and null against LYNX at −84 dB after the
+// first ~1000 samples, where LYNX faded in from 0 (FL / LYNX 25.8× at sample 0). Older slots keep the fade.
+struct PlayFlush
+{
+    bool on = false, playing = false, was = false, pending = false;
+
+    void block() noexcept // once per process(), before the sleep guard may skip it
+    {
+        if (on && playing && ! was)
+            pending = true;
+        was = playing;
+    }
+    bool take() noexcept // after the block's parameters are applied
+    {
+        const bool p = pending;
+        pending = false;
+        return p;
+    }
+};
+
 // stereo, in place, split into FL-sized blocks; `difference` outputs input − output
 void runMatrix (MatrixCore& core, float* left, float* right, int n, bool difference) noexcept
 {
@@ -384,16 +407,22 @@ public:
         restGuard.reset(); // round 190yf
         core.snap();
     } // FL's Flush: filter state cleared, gains jump to their targets
+    void setPlaying (bool on) noexcept override { flush.playing = on; }
+    void setEngineRev (int rev) noexcept override { flush.on = rev >= 10; } // round 190ym: FL's Flush at play start
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        flush.block(); // round 190ym
         fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
         if (restPass.skip())
             return;
         apply (stereoShaperFromParams (params.data()), ! have);
+        if (flush.take())
+            core.snap();
         runMatrix (core, left, right, n, params[7] >= 0.5f);
     }
 
 private:
+    PlayFlush flush;
     MatrixCore core;
     StereoShaperState st;
     bool have = false;
@@ -538,16 +567,22 @@ public:
         restGuard.reset(); // round 190yf
         core.snap();
     }
+    void setPlaying (bool on) noexcept override { flush.playing = on; }
+    void setEngineRev (int rev) noexcept override { flush.on = rev >= 10; } // round 190ym: FL's Flush at play start
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        flush.block(); // round 190ym
         fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
         if (restPass.skip())
             return;
         apply (stereoEnhancerFromParams (params.data()), ! have);
+        if (flush.take())
+            core.snap();
         runMatrix (core, left, right, n, false);
     }
 
 private:
+    PlayFlush flush;
     MatrixCore core;
     StereoEnhancerState st;
     bool have = false;

@@ -476,6 +476,28 @@ std::string toUtf8 (const std::u16string& text)
     return out;
 }
 
+int dropSamples (Pad& pad, const std::vector<std::string>& files, int row, const std::vector<std::string>& names)
+{
+    const auto hasSample = [] (const Layer& l) { return ! l.path.empty() && l.path.front() != u'\0'; };
+    auto last = -1;
+    for (std::size_t f = 0; f < files.size(); ++f)
+    {
+        auto target = row;
+        if (target < 0 || target >= (int) pad.layers.size())
+        {
+            const auto free = std::find_if (pad.layers.begin(), pad.layers.end(), [&] (const Layer& l) { return ! hasSample (l); });
+            target = (int) (free - pad.layers.begin());
+            if (free == pad.layers.end())
+                pad.layers.emplace_back();
+        }
+        pad.layers[(std::size_t) target].path = fromUtf8 (files[f]);
+        last = target;
+        if (pad.layers.size() == 1 && pad.name.empty() && f < names.size())
+            pad.name = fromUtf8 (names[f]);
+    }
+    return last;
+}
+
 std::u16string fromUtf8 (const std::string& text)
 {
     std::u16string out;
