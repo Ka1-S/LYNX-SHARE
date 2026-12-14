@@ -325,6 +325,68 @@
             settle (30);
         }
 
+        // ---- #513: the New-track chooser's Guitar | Bass pair keeps a gap (they touched), at every window and UI scale
+        {
+            layoutstyle::setCurrent (layoutstyle::Style::simple);
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            auto main = std::make_unique<MainComponent> (engine, false);
+            main->setSize (1600, 900);
+            main->setLayoutStyle (layoutstyle::Style::simple); // (the Simple layout's own parts are made here)
+            settle (30);
+            juce::Component* chooser = nullptr;
+            if (auto* simple = main->getSimpleWorkflowForSnapshot())
+                chooser = simple->chooserForSnapshot();
+            std::vector<juce::TextButton*> pair;
+            const std::function<void (juce::Component&)> find = [&] (juce::Component& c) {
+                for (auto* child : c.getChildren())
+                {
+                    if (auto* b = dynamic_cast<juce::TextButton*> (child); b != nullptr && b->getRadioGroupId() == 1184)
+                        pair.push_back (b);
+                    find (*child);
+                }
+            };
+            if (chooser != nullptr)
+                find (*chooser);
+            check ("#513 the chooser has the Guitar | Bass pair", pair.size() == 2,
+                   main->getSimpleWorkflowForSnapshot() == nullptr ? "no Simple workflow" : chooser == nullptr ? "no chooser" : juce::String ((int) pair.size()) + " buttons");
+            if (pair.size() == 2)
+            {
+                const auto font = theme::font (theme::type::body);
+                juce::String worst;
+                int sizes = 0;
+                // the windows of common screens (and the smallest LYNX window) at 100 / 125 / 150 / 175 / 200 %
+                for (const auto screen : { juce::Point<int> (1280, 720), juce::Point<int> (1366, 768), juce::Point<int> (1440, 900),
+                                           juce::Point<int> (1512, 982), juce::Point<int> (1920, 1080), juce::Point<int> (2560, 1440),
+                                           juce::Point<int> (3024, 1964), juce::Point<int> (3840, 2160) })
+                    for (const auto scale : { 1.0, 1.25, 1.5, 1.75, 2.0 })
+                    {
+                        const auto w = (int) (screen.x / scale), h = (int) (screen.y / scale) - 60;
+                        if (w < 640 || h < 400)
+                            continue;
+                        chooser->setSize (w, h);
+                        ++sizes;
+                        const auto a = chooser->getLocalArea (pair[0]->getParentComponent(), pair[0]->getBounds());
+                        const auto b = chooser->getLocalArea (pair[1]->getParentComponent(), pair[1]->getBounds());
+                        const auto& left = a.getX() <= b.getX() ? a : b;
+                        const auto& right = a.getX() <= b.getX() ? b : a;
+                        const auto tile = chooser->getLocalArea (pair[0]->getParentComponent()->getParentComponent(), pair[0]->getParentComponent()->getBounds());
+                        const auto fits = [&] (juce::TextButton& t, juce::Rectangle<int> r) {
+                            return (float) r.getWidth() >= juce::GlyphArrangement::getStringWidth (font, t.getButtonText()) + 12.0f;
+                        };
+                        const auto gap = right.getX() - left.getRight();
+                        if (gap < 8 || ! tile.contains (left) || ! tile.contains (right) || ! fits (*pair[0], a) || ! fits (*pair[1], b))
+                            worst << w << "x" << h << " (" << juce::String (scale, 2) << "): gap " << gap << " " << left.toString() << " | " << right.toString() << "; ";
+                    }
+                check ("#513 Guitar and Bass keep an 8 px gap, inside their tile, each wide enough for its text (" + juce::String (sizes) + " window sizes)",
+                       worst.isEmpty() && sizes > 10, worst);
+                chooser->setSize (760, 520);
+                yvSnap (*chooser, {}, "513-new-track");
+            }
+            main.reset();
+            settle (30);
+        }
+
         layoutstyle::setCurrent (before);
         return result;
     }
