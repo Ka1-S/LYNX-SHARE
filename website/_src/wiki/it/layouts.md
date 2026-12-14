@@ -3,13 +3,13 @@ source: 686cbe39d7
 ---
 ![Il Clip-launch workflow: una griglia di clip e scene a sinistra, il Selettore e la Playlist a destra](/assets/img/cliplaunch.webp)
 
-`Vista › Stile del layout` ha tre voci: `Flusso a pattern (predefinito)`, `Flusso a lancio di clip` e `Flusso semplice`. La stessa scelta è in `Opzioni › Impostazioni generali`, sotto Flusso di lavoro. La scelta si mantiene quando chiudi il programma. La prima volta che LYNX SHARE si avvia, una scheda di benvenuto chiede da dove vieni e sceglie il layout adatto.
+`Vista › Stile del layout` ha tre voci: `Layout Pattern (predefinito)`, `Layout Clip-launch` e `Layout Simple`. La stessa scelta è in `Opzioni › Impostazioni generali`, sotto Flusso di lavoro. La scelta si mantiene quando chiudi il programma. La prima volta che LYNX SHARE si avvia, una scheda di benvenuto chiede da dove vieni e sceglie il layout adatto.
 
 Il flusso a pattern, quello predefinito, funziona come FL Studio: il Channel Rack, i pattern, il Piano Roll, la Playlist e il Mixer. Il flusso a lancio di clip, nello stile di Ableton Live, aggiunge una griglia di clip con scene accanto alla Playlist, un mixer della sessione e le viste clip e dispositivo; i pattern e il Channel Rack restano disponibili. Il flusso semplice unisce lo stile accessibile a finestra unica di BandLab al modo di lavorare di FL Studio Mobile: tracce e timeline, loop, pad e registrazione rapida. Cambiare flusso sposta solo le finestre: il progetto resta lo stesso.
 
 ## Lanciare le clip nella griglia
 
-1. Scegli `Vista › Stile del layout › Flusso a lancio di clip`. La griglia di clip compare accanto alla Playlist.
+1. Scegli `Vista › Stile del layout › Layout Clip-launch`. La griglia di clip compare accanto alla Playlist.
 2. Clicca con il tasto destro su uno slot vuoto, scegli `Metti un pattern qui` e seleziona un pattern. Il doppio clic su uno slot vuoto ci mette il pattern corrente.
 3. Clicca il triangolo a sinistra della clip per lanciarla. Se il trasporto è fermo, parte.
 4. Clicca il triangolo di una scena, nella colonna `Scene`, per lanciare ogni clip di quella riga.
@@ -64,13 +64,13 @@ Quando apri un set di Live, le sue clip Session e le sue scene vanno nella grigl
 
 ## Il flusso Simple
 
-`Vista › Stile del layout › Flusso semplice` è una sola finestra con le tracce e la timeline, nello stile di BandLab e FL Studio Mobile, ed è adatto a un primo brano. `Vista › Pannello della traccia` mostra sotto la timeline un pannello per la traccia selezionata, con le schede `Effetti`, `Strumento`, `Tastiera` e `Editor`. In questo flusso, il menu `Aiuto` ha `Tour della prima canzone` e `Schermata di benvenuto...`, che offre un primo brano in sette passi, un brano dimostrativo o un progetto vuoto. Vedi [Layout Simple](/wiki/simple-layout/).
+`Vista › Stile del layout › Layout Simple` è una sola finestra con le tracce e la timeline, nello stile di BandLab e FL Studio Mobile, ed è adatto a un primo brano. `Vista › Pannello della traccia` mostra sotto la timeline un pannello per la traccia selezionata, con le schede `Effetti`, `Strumento`, `Tastiera` e `Editor`. In questo flusso, il menu `Aiuto` ha `Tour della prima canzone` e `Schermata di benvenuto...`, che offre un primo brano in sette passi, un brano dimostrativo o un progetto vuoto. Vedi [Layout Simple](/wiki/simple-layout/).
 
 `Testo`, `Appunti` e `Abbinamento al riferimento...` nel menu `Vista`, e `Voce pulita` nel menu di un insert del Mixer, ci sono in ogni layout. Nel flusso Simple, `Voce pulita` è anche nel menu di una traccia.
 
 ## Tornare indietro
 
-Scegli `Vista › Stile del layout › Flusso a pattern (predefinito)`. Il layout delle finestre che avevi nel flusso a pattern torna, e le corsie di automazione tornano all'impostazione che avevano prima. Le clip nella griglia restano nel progetto.
+Scegli `Vista › Stile del layout › Layout Pattern (predefinito)`. Il layout delle finestre che avevi nel flusso a pattern torna, e le corsie di automazione tornano all'impostazione che avevano prima. Le clip nella griglia restano nel progetto.
 
 ## Da sapere
 

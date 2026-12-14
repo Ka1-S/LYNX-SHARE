@@ -8,7 +8,7 @@ source: 9f3db1c1e6
 1. Avvia LYNX SHARE. La prima volta, una scheda di benvenuto chiede da dove vieni.
 2. Clicca `BandLab, FL Studio Mobile o GarageBand`. La finestra passa al layout semplice, e un beat di partenza viene messo su una traccia Drums.
 
-Senza la scheda, scegli `Vista › Stile del layout › Flusso semplice`, clicca `+ Aggiungi traccia`, poi `Batteria`, e scegli uno dei beat di partenza. Lo stesso menu cambia layout in qualsiasi momento. Il progetto resta com'è.
+Senza la scheda, scegli `Vista › Stile del layout › Layout Simple`, clicca `+ Aggiungi traccia`, poi `Batteria`, e scegli uno dei beat di partenza. Lo stesso menu cambia layout in qualsiasi momento. Il progetto resta com'è.
 
 ## Riproduci il beat
 

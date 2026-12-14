@@ -1,5 +1,5 @@
 ---
-source: 27f9c5cb3c
+source: 76d8d7206a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist con clip sulle tracce](/assets/img/playlist.webp)
@@ -53,6 +53,17 @@ Le lettere funzionano mentre il pianoforte sulla tastiera del PC (`Ctrl+T`) è s
 - `Rendi unico come campione` nel menu di una clip audio dà alla clip un nuovo file che contiene ciò che ha suonato, con intonazione, stretch e reverse già nell'audio.
 - Una clip audio con warp marker li mostra come piccole bandiere sul bordo superiore. Trascina una bandiera di lato per spostare il marker.
 
+### Quando Auto-warp sbaglia il tempo
+
+Auto-warp legge il tempo prima dal nome del file (`loop_140bpm.wav`), altrimenti dall'audio. Dal solo audio può finire su un tempo imparentato invece di quello giusto: la metà o il doppio (70 invece di 140 BPM), oppure due terzi o tre mezzi (uno shuffle letto come dritto). La clip allora suona due volte più veloce, a metà velocità o fuori tempo. Per correggerlo, apri la clip nell'editor audio (`Modifica campione` nel menu della clip), attiva `Marker di warp › Mostra i marker di warp` nel suo menu e fai clic destro sulla corsia di warp sopra la forma d'onda, sul primo battere. Gli stessi comandi sono in `Marker di warp`:
+
+- `Warp from here (start at … BPM)` rifà il warp partendo dal tempo del progetto. Imposta prima il tempo del progetto sul tempo reale del loop, se lo conosci.
+- `Warp … BPM from here` mette i marker direttamente al tempo del progetto, senza analisi. Usalo per un loop suonato con il click.
+- `Warp as …-bar loop` adatta l'intero file a quel numero di battute. Usalo per un loop lungo esattamente 1, 2, 4 o 8 battute.
+- `Imposta 1.1.1 qui` sposta l'inizio della battuta sul marker quando il tempo è giusto ma la clip parte mezzo beat fuori.
+
+`Rimuovi tutti i marker di warp` e `Ctrl+Z` riportano la clip com'era.
+
 ## Menu Edit e Select
 
 Il menu della Playlist ha un sottomenu `Modifica` e uno `Seleziona`. `Modifica` contiene i comandi sulle clip: taglia, copia e incolla, `Sposta a sinistra`, `Sposta a destra`, `Sposta su`, `Sposta giù`, `Rendi unico`, `Rendi unico come campione`, `Inserisci spazio`, `Elimina spazio`, i comandi di unione e le opzioni di fade. `Seleziona` ha `Seleziona per sorgente selezionata` (`Shift+C`), `Inverti selezione` (`Shift+I`), `Deseleziona` (`Ctrl+D`), le clip mute e quelle sovrapposte, e `Lazo magico`. Con `Lazo magico` attivo, muovi il mouse in un giro intorno alle clip, senza premere un pulsante, per selezionarle.
@@ -90,10 +101,10 @@ Un file WAV può contenere marker inseriti da un altro programma, come punti cue
 
 - **I punti cue** appaiono come piccole bandiere sul bordo superiore della clip audio con una linea sottile lungo la clip: arancione per un marker, blu per l'inizio di una regione e un blu più scuro per la sua fine. I loro nomi vengono dal file. Punta una bandiera e la barra dei suggerimenti ne mostra il nome.
 - **Le regioni** sono punti cue con una durata. Clic destro sulla clip e apri `Regione › Seleziona regione`: la lista ha `Intera` e ogni punto cue con il suo nome, e sceglierne uno seleziona quella parte della clip.
-- `Copia i marcatori del file nella Playlist` nel menu della clip aggiunge i marker del file ai marker propri della Playlist (`Alt+T` ne aggiunge uno a mano).
+- `Copia i marker del file nella Playlist` nel menu della clip aggiunge i marker del file ai marker propri della Playlist (`Alt+T` ne aggiunge uno a mano).
 - Il **loop** del file (il primo nel suo chunk `smpl`) diventa il loop del sample. Vengono letti anche le sue informazioni sul **tempo** (i beat `acid`) e il numero di slice di FL.
 
-Quando esporti un WAV, le caselle `Informazioni di tempo`, `Marcatori di loop` e `Marcatori della playlist` della finestra di esportazione li riscrivono nel file: i marker della Playlist come punti cue con i loro nomi, il loop e il tempo. Vedi [Esportazione](/wiki/exporting/).
+Quando esporti un WAV, le caselle `Informazioni di tempo`, `Marker di loop` e `Marker della playlist` della finestra di esportazione li riscrivono nel file: i marker della Playlist come punti cue con i loro nomi, il loop e il tempo. Vedi [Esportazione](/wiki/exporting/).
 
 Cosa non viene letto: i marker in altri tipi di file (AIFF, FLAC, MP3 e così via), nei file WAV il cui nome non finisce in `.wav`, o nei file WAV a 64 bit (RF64); e il riferimento orario broadcast e i dati `iXML`. Questi file suonano, ma senza i loro marker.
 
@@ -136,7 +147,7 @@ La casella dell'arrangiamento nella barra degli strumenti passa da un arrangiame
 ## Da sapere
 
 - La Playlist si sente solo in modalità Song. In modalità Pattern, `Space` riproduce il pattern corrente, qualunque cosa ci sia sulle tracce.
-- `Vista › Stile del layout › Flusso a lancio di clip` aggiunge una griglia di clip e scene accanto alla Playlist. È facoltativo. Vedi [Layout](/wiki/layouts/).
+- `Vista › Stile del layout › Layout Clip-launch` aggiunge una griglia di clip e scene accanto alla Playlist. È facoltativo. Vedi [Layout](/wiki/layouts/).
 - Con più clip di automazione sovrapposte su un solo controllo, la scelta di quale suoni può differire da quella di FL Studio (note di rilascio 0.1.25).
 - Come in FL Studio, un pattern suona da una sola clip alla volta. Quando parte una clip successiva dello stesso pattern, su qualsiasi traccia, la clip precedente non avvia più note da lì in poi. Le clip di pattern diversi suonano insieme. Questo vale nei nuovi progetti e nei progetti di FL Studio. Un progetto .lynx salvato prima della 0.1.27 continua a suonare ogni clip per intero.
 - Un tempo spostato da un controller MIDI collegato non ridimensiona le clip audio.

@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![A janela Manage shortcuts: uma lista pesquisável de ações com as teclas de cada uma](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ O LYNX SHARE deixa as teclas do macOS, do GNOME e do KDE Plasma para o sistema. 
 | `Ctrl+I` | Liga ou desliga a espera da gravação pela primeira nota |
 | `Ctrl+B` | Liga ou desliga a mistura das notas gravadas |
 | `Ctrl+E` | Liga ou desliga a edição por steps |
+| `Numpad *` / `Numpad /` | Edição por passos: pula um passo (uma pausa, ou uma nota segurada mais longa) / volta um passo |
 | `Ctrl+H` | Interrompe o som (all notes off) |
 | `Ctrl+T` | Liga ou desliga o teclado de digitação como piano |
 | `Alt+Numpad *` / `Alt+Numpad /` | Salta para o marcador de música seguinte ou anterior |

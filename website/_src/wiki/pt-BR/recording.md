@@ -1,5 +1,5 @@
 ---
-source: ceb759800e
+source: 8bdc0bcf95
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A janela Recording pergunta o que gravar: áudio, notas e automação, tudo, ou áudio no editor de áudio](/assets/img/wiki/record-dialog.webp)
@@ -60,7 +60,7 @@ As notas vêm de um teclado MIDI, do teclado do computador (`Ctrl+T`) ou do tecl
 
 - `Mesclar notas gravadas` (`Ctrl+B`) decide entre overdub e substituição. Ligado, as notas novas se juntam às notas do pattern. Desligado, as notas antigas de um canal gravado são apagadas.
 - `Quantizar as notas gravadas no snap global` está nas opções de gravação.
-- `Edição por passos` (`Ctrl+E`) funciona com a música parada: cada nota que você toca entra no pattern, um passo da grade depois do outro. Veja [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Edição por passos` (`Ctrl+E`) funciona com a música parada: cada nota que você toca entra no pattern, um passo da grade depois do outro. Como no FL Studio, `Numpad *` pula um passo (uma pausa) e `Numpad /` volta um. Segure uma nota e aperte `Numpad *` para deixá-la um passo mais longa a cada vez. O pedal de sustain também pula um passo. Veja [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
 - `Capturar MIDI` (`Ctrl+Shift+Alt+R`) põe no pattern as notas que você acabou de tocar, mesmo com a gravação desligada. Veja [Capturar o que você acabou de tocar](#capture-what-you-just-played).
 - O pedal de sustain (CC 64) e o pedal de sostenuto (CC 66) seguram as notas que você toca, e uma nota gravada dura até o pedal subir. Um canal Layer repassa o pedal para os canais dele. Com `O pedal controla o fim das notas` desligado em `Opções › Configurações de MIDI...`, o pedal vai para os plugins como um controlador.
 - No modo Song, as notas gravadas em um clipe de pattern mais longo que o pattern ficam onde você as tocou, e o pattern cresce. O take não é dobrado de volta sobre os primeiros compassos do pattern. Com `Clipes de pattern esticados repetem o pattern (LYNX)` ligado, só as notas tocadas sobre compassos que já tinham notas entram no loop.
@@ -100,7 +100,7 @@ No [layout de lançamento de clipes](/wiki/layouts/), os takes podem ir para a g
 
 Com `Gravação em loop` ligado, a gravação repete a região de loop no modo Song, ou o pattern no modo Pattern. Desligado, a gravação segue direto.
 
-Cada passagem de uma gravação de áudio em loop cai na próxima faixa livre da Playlist, e as faixas formam um grupo. `Mesclar notas gravadas` decide o que toca depois que você para: desligado silencia todas as passagens, ligado toca todas. Clique com o botão direito em uma faixa do grupo e escolha `Fazer comp destas tomadas` para montar um único take com as passagens. `Após gravar em loop, só a última passagem toca`, nas opções de gravação, volta a uma só faixa.
+Cada passagem de uma gravação de áudio em loop cai na próxima faixa livre da Playlist, e as faixas formam um grupo. Duas chaves no menu `Gravação em disco` do Mixer decidem isso, as duas ligadas por padrão como no FL Studio: `Agrupar takes gravados em loop` põe as passagens seguintes no grupo da primeira, e `Nomear faixas da playlist automaticamente` dá a elas o nome e a cor da faixa da primeira passagem. Elas valem enquanto `Criar clipe de áudio automaticamente` está ligado. `Mesclar notas gravadas` decide o que toca depois que você para: desligado silencia todas as passagens, ligado toca todas. Clique com o botão direito em uma faixa do grupo e escolha `Fazer comp destas tomadas` para montar um único take com as passagens. `Após gravar em loop, só a última passagem toca`, nas opções de gravação, volta a uma só faixa.
 
 ## Clique e contagem
 

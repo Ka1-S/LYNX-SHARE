@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![O Mixer](/assets/img/mixer.webp)
@@ -24,7 +24,7 @@ No Channel Rack, arraste a caixa de rota do canal (ou use a roda sobre ela) para
 
 Com o foco no Mixer, `Ctrl+L` (`Rotear canais selecionados para esta faixa`) envia os canais selecionados para o insert selecionado, e `Ctrl+Shift+L` (`Rotear canais selecionados a partir desta faixa`) os envia para inserts consecutivos a partir dele.
 
-Para parear faixas da Playlist com inserts, `Vincular faixas da Playlist às trilhas do mixer` no menu da Playlist liga a faixa 1 ao insert 1, a faixa 2 ao insert 2 e assim por diante, no projeto atual. Apontar para o cabeçalho de uma faixa da Playlist diz onde os clipes dela são ouvidos (`Dicas de roteamento (LYNX)` em Settings › LYNX extras).
+Para parear faixas da Playlist com inserts, `Vincular faixas da Playlist às faixas do mixer` no menu da Playlist liga a faixa 1 ao insert 1, a faixa 2 ao insert 2 e assim por diante, no projeto atual. Apontar para o cabeçalho de uma faixa da Playlist diz onde os clipes dela são ouvidos (`Dicas de roteamento (LYNX)` em Settings › LYNX extras).
 
 ## Selecionar e mover inserts
 
@@ -87,7 +87,7 @@ O Edison, o editor e gravador de áudio, pode ficar em qualquer slot de efeito, 
 
 - `Abrir editor de áudio` (`Ctrl+E`) no menu do insert carrega o Edison no primeiro slot vazio do insert e o abre. `Abrir editor de áudio e gravar` (`Shift+E`) o carrega pronto para gravar quando a música toca.
 - Os modos de gravação são `Agora`, `Na entrada` (o padrão: espera a entrada passar de um limiar), `Entrada` e `Ao tocar`. `Anexar` põe uma gravação nova depois do áudio que já está lá. O tempo máximo de gravação é `Sem limite` ou 1, 3, 5, 10, 30 ou 60 minutos: um slot novo começa em 30, `Abrir editor de áudio e gravar` define 5.
-- `Sync` toca o áudio do Edison no tempo da música enquanto a música toca.
+- `Sincronia` toca o áudio do Edison no tempo da música enquanto a música toca.
 - O Edison continua gravando depois de você fechar a janela dele.
 - `Ferramentas › Macros › Remover todas as instâncias do Edison` esvazia todos os slots do Edison do projeto, depois de uma pergunta.
 - Slots do Edison em projetos do FL Studio (.flp) abrem com o áudio deles.
@@ -106,13 +106,17 @@ Selecione o insert que você quer rotear. Cada uma das outras faixas passa a ter
 - `Ctrl`+clique roteia só para aquele insert.
 - `Shift`+clique cria um envio de sidechain. `Ctrl+Shift`+clique cria um só de sidechain.
 - O clique com o botão direito abre as mesmas escolhas como menu.
-- Para um envio pré-fader, clique com o botão direito na chave de rota ou no knob de nível do envio e marque `Envio pré-fader (o fader desta trilha não o altera)`. O envio fica então marcado como `PRE`.
+- Para um envio pré-fader, clique com o botão direito na chave de rota ou no knob de nível do envio e marque `Envio pré-fader (o fader desta faixa não o altera)`. O envio fica então marcado como `PRÉ`.
 
 Efeitos com entrada lateral, como um compressor, têm um seletor `Sidechain de` que lista os inserts a escutar. Escolher um cria a rota para você.
 
 ## Grupos e faders VCA
 
 Os grupos do Mixer se recolhem com o chevron (ou `Alt`+clique para todos os grupos). Um fader VCA move o nível dos inserts membros enquanto eles mantêm os próprios faders. Crie um pelo menu do insert: em Group, escolha `VCA › Novo VCA dos selecionados`.
+
+## Headroom e excessos
+
+O Mixer calcula em ponto flutuante de 32 bits, então uma faixa ou o Master pode passar de 0 dB e voltar depois sem estrago. O teto fica na saída: a placa de som e as exportações WAV, FLAC, AIFF de 16 ou 24 bits, MP3, OGG e M4A cortam toda amostra acima do fundo de escala exatamente no fundo de escala. O LYNX SHARE não tem soft clipper escondido no Master, então os excessos que chegam à saída soam ásperos, e o medidor do Master fica vermelho quando eles acontecem. Um WAV de 32 bits float mantém os excessos. Para ficar limpo, deixe alguns dB de headroom no Master: abaixe os faders das faixas ou termine a cadeia do Master com um limiter.
 
 ## Gravação
 

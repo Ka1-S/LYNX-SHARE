@@ -1,5 +1,5 @@
 ---
-source: cac8c5d026
+source: 16fe8a573b
 ---
 LYNX SHARE salva i progetti come file `.lynx`. Apre anche i progetti di altri programmi, carica i comuni file audio ed esporta audio, MIDI e progetti per altri programmi. La tabella elenca ogni formato della 0.1.33 alpha.
 
@@ -28,13 +28,14 @@ Un progetto aperto dal formato di un altro programma è un'importazione. `File �
 | `.mmp`, `.mmpz` | `File › Apri...`, un trascinamento sulla finestra o un doppio clic nel Browser | No | Progetto LMMS 1.2 e 1.3: tracce del Song Editor con i loro pattern, l'editor Beat/Bassline (Pattern) come pattern, tracce di campioni, automazione di volume, pan, pitch, livelli del mixer e tempo, e il mixer FX con i suoi send. TripleOscillator suona su 3x Osc, AudioFileProcessor sul Sampler, Kicker su LYNX Kick e Sf2 Player su LYNX Soundfont. Parziale: gli altri strumenti diventano canali Sampler vuoti, e gli effetti LADSPA, la maggior parte degli effetti LMMS, i campioni DrumSynth e i controller sono elencati nel report di importazione |
 | `.mid`, `.midi` | `File › Apri...` crea un nuovo progetto. `File › Importa › File MIDI...` e il Piano Roll importano in quello corrente | `File › Esporta › File MIDI...` (`Ctrl+Shift+M`) | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `File › Apri...` | No | Moduli tracker (ProTracker, FastTracker 2, Scream Tracker 3, Impulse Tracker). Gli strumenti diventano canali Sampler con i loro campioni, il brano diventa clip di pattern con i suoi cambi di tempo, e `Vista › Tracker` modifica le note. Parziale: effetti come slide, vibrato e arpeggi, inviluppi e cambi di volume su una nota che suona sono elencati nel rapporto di importazione |
-| `.wav` | Come sample o come clip audio. I suoi cue point e le sue regioni appaiono come bandierine sulla clip, e `Copia i marcatori del file nella Playlist` nel menu della clip li trasforma in marcatori del brano | `File › Esporta › File Wave...`, 16 bit, 24 bit o 32 bit float | Dither, informazioni di tempo, marcatori di loop e marcatori della Playlist opzionali |
+| `.wav` | Come sample o come clip audio. I suoi cue point e le sue regioni appaiono come bandierine sulla clip, e `Copia i marker del file nella Playlist` nel menu della clip li trasforma in marcatori del brano | `File › Esporta › File Wave...`, 16 bit, 24 bit o 32 bit float | Dither, informazioni di tempo, marcatori di loop e marcatori della Playlist opzionali |
 | `.mp3` | Come sample o come clip audio | `File › Esporta › File MP3...` | Bitrate costante |
 | `.ogg` | Come sample o come clip audio | `File › Esporta › File OGG...` | |
 | `.flac` | Come sample o come clip audio | `File › Esporta › File FLAC...`, compressione da 0 a 8 | Senza perdita a ogni livello |
 | `.aif`, `.aiff` | Come sample o come clip audio | `File › Esporta › File AIFF...`, 16 bit o 24 bit | |
 | `.m4a`, `.aac` | Come sample o come clip audio | `File › Esporta › File M4A...` (`.m4a`) | AAC (e Apple Lossless in `.m4a`). Aperto con il decoder del sistema su Windows e macOS; su Linux con ffmpeg, se è installato (altrimenti LYNX SHARE spiega come installarlo). Elencato nel Browser come gli altri sample. Esportazione: AAC con l'encoder del sistema su Windows e macOS; non offerto su Linux |
 | `.wv` | Come sample | No | Sample WavPack, come distribuiti nei pacchetti di FL Studio |
+| `.opus`, `.webm`, `.weba`, `.mka` | Come sample o clip audio | No | Opus (Ogg Opus, anche dentro `.ogg`) e audio WebM / Matroska con Opus o Vorbis, letti da LYNX SHARE stesso su ogni sistema (senza ffmpeg). Un `.webm` o `.mkv` con una traccia video si apre invece come video |
 | `.sf2`, `.sf3` | Suonati da LYNX Soundfont. Un preset si apre anche come programma DirectWave: `Apri in DirectWave` o `Invia al DirectWave selezionato` nel Browser, o `Apri programma / bank...` di DirectWave | No | SoundFont. Come programma DirectWave, zone, loop, accordatura, inviluppo del volume, filtro, inviluppo di modulazione e vibrato vengono riportati sui controlli di DirectWave |
 | `.dwp`, `.dwb` | Doppio clic nel Browser, un trascinamento sul Channel Rack, o `Apri programma / bank...` di DirectWave | Salvataggio di programmi e banchi di DirectWave | Programmi e banchi di DirectWave. I sample vengono cercati dove li cerca DirectWave |
 | `.gig` | Come canale DirectWave | No | Strumenti GigaStudio: livelli di velocity, round robin, sample di release, keyswitch, loop, accordatura, inviluppo dell'ampli e sample compressi. Filtri, LFO e crossfade sono elencati nel report di importazione |
@@ -76,7 +77,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 
 - I file audio più lunghi di 30 secondi vengono letti in streaming da una cache su disco.
 - Un `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` o `.mmp` / `.mmpz` non viene mai scritto quando salvi. I comandi di esportazione scrivono file nuovi.
-- I file `.wv` sono di sola lettura.
+- I file `.wv`, `.opus`, `.webm`, `.weba` e `.mka` sono di sola lettura.
 - Uno `.zip` viene prima estratto in una cartella, poi si apre il progetto al suo interno.
 - I file `.bwproject` di Bitwig Studio non si aprono. Esporta un DAWproject da Bitwig e apri quello, e per tornare indietro usa `File › Esporta › DAWproject (.dawproject)...`.
 

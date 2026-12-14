@@ -184,3 +184,9 @@ Attack/Decay/Sustain/Release/Hold knob labels (ADSR), Ratio, Gate, Drive, Pitch 
 | `[double-click]` (plain bracket tag, not a HintMarkup mouse token) | `[doppio clic]` | ASCII; [LMB]/[2xLMB]/[RMB]/[MMB]/[Wheel] stay untouched |
 | Patcher pins "From LYNX" / "To LYNX" | "Da LYNX" / "Verso LYNX" | hints that name them use the same words |
 | algorithm / preset name lists (reverb spaces, plate metals, echo machines, compressor styles) | kept in English | only functional words (Off, Free, Sine...) are translated |
+| marker (any: Playlist, warp, stretch, slice, beat) | marker (masc., invariable) | never "marcatore" (round 190zc-T unified 51 entries) |
+| workflow / layout (Settings › Layout, View › Layout style) | Layout Pattern / Layout Clip-launch / Layout Simple | the three layout names stay as in English, after "layout": "nel layout Simple" (round 190zc-T) |
+| Mixer track (a Mixer insert) | traccia del Mixer | "insert" also accepted where FL says insert |
+| dry (signal) | dry | "ingresso dry", "segnale dry"; not secco / asciutto |
+| Save as (File menu / window) | Salva con nome | "Salva come WAV / modello / MIDI" only for "save as <format>" |
+| counts with "(s)" ("{0} recording(s)") | "Etichetta: {0}" or "nome/i" | never a plural-only form ("1 registrazioni"): put the count after a colon, or use "nota/e" |

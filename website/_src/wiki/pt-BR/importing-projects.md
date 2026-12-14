@@ -128,15 +128,15 @@ Para recuperar o plugin de verdade, instale-o, escolha `Opções › Procurar pl
 | `Quais canais importar?` | Clique em um canal MIDI para deixá-lo de fora. Clique com o botão direito mantém só esse |
 | `Tipo de canal` | `Synth do LYNX SHARE` ou `MIDI Out` |
 | `Iniciar novo projeto` | Começa um projeto em branco. Desligado: adiciona ao projeto aberto |
-| `Criar um canal por trilha` | Desligado: um canal por canal MIDI |
-| `Definir trilhas do mixer para os novos canais` | Roteia os novos canais para inserts consecutivos do mixer |
+| `Criar um canal por faixa` | Desligado: um canal por canal MIDI |
+| `Definir faixas do mixer para os novos canais` | Roteia os novos canais para inserts consecutivos do mixer |
 | `Importar fórmulas de compasso` | A fórmula de compasso do arquivo passa a ser a do projeto |
 
 `Ctrl+M` no [Piano Roll](/wiki/piano-roll/) importa um arquivo MIDI para o canal atual.
 
 ## Importar faixas de outro projeto
 
-`Arquivo › Importar › Trilhas de outro projeto...` traz faixas de outro projeto para o aberto, sem fechá-lo. Ele lê todos os formatos que `Arquivo › Abrir...` lê.
+`Arquivo › Importar › Faixas de outro projeto...` traz faixas de outro projeto para o aberto, sem fechá-lo. Ele lê todos os formatos que `Arquivo › Abrir...` lê.
 
 1. Escolha o projeto. Uma janela lista as faixas da Playlist dele e o que cada uma contém.
 2. Marque as faixas que você quer.

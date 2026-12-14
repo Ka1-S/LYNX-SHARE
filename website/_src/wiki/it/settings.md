@@ -1,5 +1,5 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La pagina Generale della finestra Impostazioni, con le schede delle pagine in alto](/assets/img/wiki/settings-general.webp)
@@ -67,12 +67,13 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 | `Disattiva per impostazione predefinita la priorità della tastiera di digitazione` | Per i plugin che aggiungi da quel momento. Disattivato per impostazione predefinita |
 | `Livelli massimi di annullamento` | Da 25 a 1000 |
 | `Gestisci messaggi` | Sotto `Suggerimenti e avvisi`. I messaggi spuntati vengono mostrati. Togli la spunta a uno per saltare la sua domanda |
-| Backup | Ogni quanto viene salvata una copia di backup, quante se ne conservano per progetto, e `Apri cartella dei backup`. `Chiedi nome e posizione quando salvi un nuovo progetto (la finestra Salva come di FL)` riattiva la finestra Salva come dopo `Non mostrare più` |
+| Backup | Ogni quanto viene salvata una copia di backup, quante se ne conservano per progetto, e `Apri cartella dei backup`. `Chiedi nome e posizione quando salvi un nuovo progetto (la finestra Salva con nome di FL)` riattiva la finestra Salva come dopo `Non mostrare più` |
 | `Esegui i plugin in un processo separato` | Un plugin che va in crash non trascina giù LYNX SHARE. Disattivato per impostazione predefinita |
 | `Sostituisci i plugin mancanti con equivalenti LYNX SHARE` | Attivo per impostazione predefinita. Quando un progetto usa un plugin di terze parti che non è installato, si carica il sostituto di LYNX SHARE con impostazioni corrispondenti dove ne ha uno. Il progetto conserva il plugin originale e lo usa di nuovo una volta installato |
 | `Limita il numero di editor di plugin aperti` | Restano aperte al massimo 25 finestre di editor di plugin. Attivo per impostazione predefinita |
 | `Report di crash` | Chiedi dopo un crash o un blocco (predefinito), invia sempre o non inviare mai |
-| `Cerca aggiornamenti automaticamente` | La ricerca di aggiornamenti all'avvio, con `Cerca ora` |
+| `Cerca aggiornamenti automaticamente` | La ricerca di aggiornamenti all'avvio, con `Cerca ora`. Quando l'ultima ricerca automatica è fallita, una riga sotto dice quando e perché |
+| `Modalità offline (nessuna connessione di rete)` | Nessuna ricerca di aggiornamenti, invio di rapporti di arresto anomalo, download di modelli o sessione live, dal momento in cui lo attivi e a ogni avvio. Il titolo della finestra dice `(offline)`, e i link web vengono copiati invece di aprire il browser. `LYNX_OFFLINE=1` o `--offline` lo attivano per un'esecuzione |
 
 ## Tema
 
@@ -115,7 +116,7 @@ La finestra Impostazioni ha otto pagine: Audio, MIDI, Generale, Tema, File, LYNX
 | `Trascinare l'intestazione di una traccia la sposta (LYNX)` | Attivo. Un semplice trascinamento sull'intestazione di una traccia della Playlist sposta la traccia. Disattivato, lo fa solo `Alt`+trascina, come in FL Studio |
 | `Ctrl+V pastes files copied in the file manager (LYNX)` | Attivo. I file audio o MIDI copiati nel tuo file manager vengono incollati dove li metterebbe un rilascio: nella Playlist, nel Channel rack o nel Browser |
 | `Trascina uno slot effetto su un altro insert per copiarlo (LYNX)` | Attivo. Il nome di uno slot trascinato fuori dal pannello degli effetti su una striscia copia l'effetto con le sue impostazioni |
-| `Salva come e Salva in una nuova cartella di progetto usano la finestra Salva come (LYNX)` | Disattivato. Per un progetto già salvato, Salva come usa la finestra Salva come invece della finestra di dialogo dei file |
+| `Salva con nome e Salva in una nuova cartella di progetto usano la finestra Salva con nome (LYNX)` | Disattivato. Per un progetto già salvato, Salva come usa la finestra Salva come invece della finestra di dialogo dei file |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Attivo. Con più canali selezionati nel Channel rack, la manopola si muove su ciascuno di essi |
 | `Manopole e interruttori di mute di un canale selezionato cambiano tutti i canali selezionati (LYNX)` | Disattivato. Lo stesso senza `Shift`, anche per un ripristino e per l'interruttore di mute, come nel mixer di Ableton Live |
 | `Download recenti nel Browser (LYNX)` | Attivo. Il Browser elenca i file audio che arrivano nella tua cartella Download, ognuno con un pulsante `Analizza`, e un avviso propone di analizzarne uno nuovo. Vedi [Browser](/wiki/browser/#recent-downloads) |

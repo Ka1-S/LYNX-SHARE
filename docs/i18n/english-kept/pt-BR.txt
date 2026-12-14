@@ -1,0 +1,237 @@
+# Entries of resources/i18n/pt-BR.txt that stay in English on purpose (round 190zc-T).
+# One key per line, escaped as in the table; audit-i18n-terms / i18n_tool 'english-left' minus this list = forgotten strings.
+
+# Plugin, device, window, preset and mode names (FL / Live / BandLab / LYNX)
+Playlist, Channel Rack, Piano Roll, Mixer
+Piano Roll
+Channel Rack
+Claw machine
+Riff machine
+Fast dist
+JACK / PipeWire
+Vari-mu
+Flex-Tune
+Electro|Opto
+Formula Controller
+Peak Controller
+Envelope Controller
+MIDI Out
+Tempo tapper...
+Tempo tapper
+Voice Shift
+Claw machine...
+Riff machine...
+LYNX|RComp
+Stack crunch
+Hush|Vocal
+Smart bend
+Hardware Insert
+Canvas (GPU)
+Feedback (GPU)
+LYNX Dance
+Timecode CD
+Loop Starter
+Frequency Shifter
+Kiln Channel
+Fret Channel
+Shell Channel
+Pocket Distortion
+Pocket Limiter Classic
+Pocket Limiter
+Pocket Leveller
+Pocket Gate
+Pocket Trance Delay
+Pocket Tape Delay
+Pocket MultiFX
+Pocket Autoduck
+Pocket Chorus
+Pocket Spacer
+Pocket Stereoizer
+Pocket Wow & Flutter
+Pocket Phaser
+Pocket Flanger
+Pocket Tremolo
+Pocket Waveshaper
+Pocket Compressor
+Pocket Spreader
+Pocket SuperSaw
+Pocket Comb Filter
+Pocket Multiband Compressor
+Pocket Tape Stop
+Launchpad XY - X
+Launchpad XY - Y
+Groove Pool
+Re-Pitch
+Pocket EQ
+Pocket Graphic EQ
+Pocket Filter
+Pocket Reverb Classic
+Pocket Reverb 2
+Pocket Reverb
+Ableton Link
+Complex Pro
+Max for Live
+DAWproject (.dawproject)...
+Constant Power
+Slow Fade
+Slow Cut
+Fast Cut
+Drum Machine
+Auto Select
+Cue Out
+Main Out
+FL Studio
+Channel Rack (F6)
+Automation Arm
+Mission Control
+Fruity Slicer
+
+# Parameter names the plugin itself shows in English
+AM osc 3
+Layer - Pan
+Fl1 Cutoff
+Fl1 Resonance
+Fl1 Shape
+Fl2 Cutoff
+Fl2 Resonance
+Fl2 Shape
+Amp Env Att
+Amp Env Dec
+Amp Env Sus
+Amp Env Rel
+Ring Mode Rate
+Ring Mode Mix
+Decimator Stp
+Decimator Mix
+Reducer Bits
+Reducer Mix
+Phaser Freq
+Phaser Mix
+Ts. Time
+Ts. Grain
+Ts. Smooth
+Mod Amt P1-1
+Mod Amt P1-2
+Mod Amt P1-3
+Mod Amt P1-4
+Mod Amt P2-1
+Mod Amt P2-2
+Mod Amt P2-3
+Mod Amt P2-4
+Mod Amt P3-1
+Mod Amt P3-2
+Mod Amt P3-3
+Mod Amt P3-4
+Mod Amt P4-1
+Mod Amt P4-2
+Mod Amt P4-3
+Mod Amt P4-4
+FM <- Osc
+AM <- Osc
+RM <- Osc
+Osc 1 Warp 2
+Osc 2 Warp 2
+Osc 3 Pitch
+Osc 3 Pos
+Osc 3 FX 1
+Osc 3 FX 2
+Osc 3 Pan
+Osc 3 Warp 2
+
+# Mode, preset and choice lists (names the plugin shows)
+Mid|Side
+Bipolar|Unipolar
+Comp|Sat|Clip
+Delay|Vol|Pan
+ARC|Manual
+Env1|Gate|Env2
+Exp|Lin
+20 kHz|200 Hz|Tempo
+
+# Formats, units and technical labels
+WAV 16 bits
+WAV 24 bits
+WAV 32 bits (float)
+FLAC 24 bits
+32 bits (float)
+TPDF + noise shaping
+Lookahead 2 ms
+Clock {0} PPQ
+MTC 24 fps
+MTC 25 fps
+MTC 30 fps (non-drop)
+Volume {0} dB
+(fundamental {0} Hz)
+Bank MSB / LSB
+Mixdown (WAV)
+Pre-roll (ms)
+Post-roll (ms)
+Handles: {0} (GDI) / {1} (USER)
+
+# Terms producers in this language use in English (see the glossary doc)
+Plugin (VST/VST3/CLAP)
+Trance gate
+Low shelf
+High shelf
+Fade-in
+base {0}, env {1}
+Tap tempo...
+{0} Playlist   {1} Channel Rack   {2} Piano Roll   {3} Mixer   {4} Browser
+Fade in
+Fade out
+Song (Playlist)
+Dry-wet
+Noise gate
+Soft clipper
+Pull-down
+De-esser
+Picker: patterns
+Dry/wet
+Tilt shelf
+Dry / wet
+Tap tempo
+[RMB] menu
+Pan: mid / side
+Pitch bend
+True peak
+Side-chain
+De-ploser
+Dry/Wet
+Extreme HQ
+Synth lead
+Synth pad
+(pitch: [RMB] › Pitch...)
+MIDI clock
+Scratch (envelope)
+Program change
+Sub kick
+Lo-fi
+Punch in/out
+Pre-roll
+Post-roll
+Pre / post
+Channel strips
+Pre\npost
+All-pass
+EQ post
+Listen mic
+Free jazz
+Auto-warp
+Chance (LYNX)
+power chord
+Hip hop
+Manual (wiki)...
+One-shot
+Punch in / out
+Fade in: {0}
+Fade out: {0}
+Funk / Disco
+Drum & Bass
+Rock / Blues
+Country / Folk
+Ambient / Chill
+Pitch bends
+Punch-In
+Punch-Out
+Ratchets (LYNX)
+Pattern / Song

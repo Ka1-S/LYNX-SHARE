@@ -10,7 +10,7 @@ O layout Pattern, o que abre de início, funciona como o FL Studio: o Channel Ra
 ## Disparar clipes na grade
 
 1. Escolha `Exibir › Estilo de layout › Layout de lançamento de clipes`. A grade de clipes aparece ao lado da Playlist.
-2. Clique com o botão direito em um slot vazio, escolha `Colocar um padrão aqui` e selecione um pattern. Dar um clique duplo em um slot vazio coloca ali o pattern atual.
+2. Clique com o botão direito em um slot vazio, escolha `Colocar um pattern aqui` e selecione um pattern. Dar um clique duplo em um slot vazio coloca ali o pattern atual.
 3. Clique no triângulo à esquerda do clipe para disparar. Se o transporte estiver parado, ele começa.
 4. Clique no triângulo de uma cena, na coluna `Cenas`, para disparar todos os clipes daquela linha.
 5. Clique em `Parar todos os clipes` para pará-los.

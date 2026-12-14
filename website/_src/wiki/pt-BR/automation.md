@@ -45,8 +45,8 @@ Marque `LFO` no alto do editor. Agora uma forma de onda molda o valor do clipe, 
 
 | Opção | O que faz |
 |---|---|
-| `SPD` | A duração de um ciclo, em tempos |
-| `TNS` | Tensão da onda |
+| `VELOC.` | A duração de um ciclo, em tempos |
+| `TENS.` | Tensão da onda |
 | `SKEW` | Inclinação da onda |
 | `LP` | Largura de pulso |
 | `AMNT` | Quanto o LFO move o valor |

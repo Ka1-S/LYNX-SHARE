@@ -19,7 +19,7 @@ source: d1745d3bfa
 ![Vista › Stile del layout](/assets/img/learn/switch-layouts-2.webp)
 
 1. Scegli `Vista › Stile del layout`.
-2. Seleziona `Flusso a pattern (predefinito)`, `Flusso a lancio di clip` o `Flusso semplice`.
+2. Seleziona `Layout Pattern (predefinito)`, `Layout Clip-launch` o `Layout Simple`.
 3. La finestra cambia; il progetto no. Il beat di partenza è ora un pattern nel Channel Rack e una clip nella Playlist.
 
 ![Lo stesso brano nel layout Pattern](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![Lo stesso brano nel layout Clip-launch](/assets/img/learn/switch-layouts-4.webp)
 
-1. Scegli `Vista › Stile del layout › Flusso a lancio di clip`.
+1. Scegli `Vista › Stile del layout › Layout Clip-launch`.
 2. Le tracce della Playlist sono le colonne della griglia di clip, e l'arrangiamento sta accanto.
 3. Premi Play. Tutti e tre i layout riproducono e salvano lo stesso progetto.
 

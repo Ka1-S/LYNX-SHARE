@@ -1,5 +1,5 @@
 ---
-source: 9385f9d67f
+source: 2ade46d778
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página Audio da janela Settings, ainda sem dispositivo de saída escolhido](/assets/img/wiki/settings-audio.webp)
@@ -114,8 +114,20 @@ Se o LYNX SHARE terminar enquanto abre um dispositivo, por exemplo porque o driv
 - Com `Windows Audio (compartilhado)`, o menor buffer é o passo de mixagem do sistema. A nota embaixo da caixa `Driver` dá o valor para o seu dispositivo. Para menos latência, use o modo exclusivo ou um driver ASIO.
 - Com o PipeWire, o buffer vai de 32 a 2048 amostras e a taxa de amostragem de 44,1 a 192 kHz. Se o PipeWire mantiver a taxa dele, ele reamostra o fluxo do LYNX SHARE.
 - Com o PipeWire, quando um dispositivo nomeado é desconectado, o LYNX SHARE volta para `System default` e mantém o tamanho do buffer.
-- O `Estado` também mostra a carga de CPU do áudio e conta as falhas (buffer underruns).
+- Se o PipeWire abre o dispositivo mas nunca pede áudio ao LYNX SHARE, uma mensagem avisa depois de um segundo e meio. Isso acontece quando nenhum gerenciador de sessão (WirePlumber) está rodando para conectar os fluxos. Inicie-o, por exemplo com `systemctl --user start wireplumber`, ou escolha ALSA.
+- O `Estado` também mostra a carga de CPU do áudio e conta as falhas (buffer underruns). Com uma entrada aberta, mostra a latência de entrada e a ida e volta: a medida, quando `Medir a ida e volta` tem um resultado para esta configuração, senão os números do driver.
 - Você pode listar os drivers e dispositivos sem abrir a janela. Veja `--devices` em [Linha de comando](/wiki/command-line/).
+
+## Vindo do FL Studio: as opções de buffer dele
+
+As configurações de áudio do FL Studio têm quatro chaves de buffer. O LYNX SHARE não tem nenhuma delas, por estes motivos:
+
+| FL Studio | No LYNX SHARE |
+|---|---|
+| `Mix in buffer switch` (ASIO) | Sempre ligado: o LYNX SHARE mixa dentro da troca de buffer do driver |
+| `Triple buffer` (ASIO) | Use `Renderizar adiantado (menos CPU com buffers pequenos)` (ligado por padrão) ou um buffer maior. Os dois evitam estalos perto do limite da CPU |
+| `Use hardware buffer` (Primary Sound Driver) | O Windows não mixa DirectSound em hardware desde o Vista |
+| `Use 32-bit buffer` (Primary Sound Driver) | `Windows Audio` e ASIO já rodam em 32 bits float. `DirectSound (antigo)` continua em 16 bits |
 
 ## Veja também
 

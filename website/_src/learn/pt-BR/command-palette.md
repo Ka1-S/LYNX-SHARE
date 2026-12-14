@@ -21,6 +21,6 @@ source: 22aa96a12a
 ## Deixe os plugins descansarem
 
 - `Ferramentas › Ativar a desativação inteligente em todos os plugins` deixa cada plugin em pausa enquanto recebe silêncio e não produz som, como o Smart disable do FL Studio.
-- No Layout Clip-launch, clique com o botão direito no título de uma faixa e escolha `Desativar trilha` para descarregar os devices dela até você precisar deles de novo.
+- No Layout Clip-launch, clique com o botão direito no título de uma faixa e escolha `Desativar faixa` para descarregar os devices dela até você precisar deles de novo.
 
 Veja também [Atalhos de teclado](/wiki/shortcuts/).

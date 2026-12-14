@@ -20,6 +20,6 @@ source: b86a79fa67
 ![O modo Song tocando a curva](/assets/img/learn/automation-lanes-3.webp)
 
 1. Toque a música: o parâmetro segue a curva.
-2. Os clipes de automação do FL Studio continuam funcionando, e `Clipes de automação como faixas sob suas trilhas` nos LYNX extras os desenha no mesmo lugar. O menu de clique direito de qualquer controle tem `Automatizar em faixa`.
+2. Os clipes de automação do FL Studio continuam funcionando, e `Clipes de automação como faixas sob suas faixas` nos LYNX extras os desenha no mesmo lugar. O menu de clique direito de qualquer controle tem `Automatizar em faixa`.
 
 Veja também [Automação](/wiki/automation/) e [Automatize um knob](/learn/automation-basics/).

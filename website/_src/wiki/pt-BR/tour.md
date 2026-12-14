@@ -23,7 +23,7 @@ Da esquerda para a direita, com o layout padrão:
 |---|---|
 | Menu e barra de dicas | Os menus `Arquivo`, `Editar`, `Adicionar`, `Patterns`, `Exibir`, `Opções`, `Ferramentas` e `Ajuda`, com a barra de dicas embaixo deles. Sempre primeiro |
 | Transporte | Os botões de modo `Pattern` e `Song`, Tocar, Parar e Gravar, o tempo em BPM e a posição como compasso, tempo e step |
-| Volume e pitch master | O knob de volume `MASTER` e o knob `AFINAÇÃO`, em cents |
+| Volume e pitch master | O knob de volume `MASTER` e o knob `PITCH`, em cents |
 | Opções de gravação | Metrônomo, contagem, gravação em loop, edição por steps e as outras chaves de gravação |
 | Snap e pattern | A grade principal (`Linha (segue o zoom)` por padrão), o pattern atual, um botão de novo pattern e o menu de patterns |
 | Atalhos das janelas | Um botão por janela, e o seletor de plugins |

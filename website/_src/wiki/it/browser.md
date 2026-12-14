@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![Il Browser a sinistra con le sue tre schede, la casella di ricerca, l'albero delle cartelle e la barra di anteprima](/assets/img/wiki/browser-tree.webp)
 
@@ -19,14 +19,14 @@ Il Browser elenca le tue cartelle di sample, il contenuto del progetto corrente 
 |---|---|
 | TUTTO | Il progetto corrente, il database dei plugin e ogni cartella di sample |
 | PROGETTO | Solo ciò che usa il progetto corrente: pattern, effetti, generatori, automazione, file audio |
-| PREFERITI | I file e le cartelle che hai contrassegnato (clic destro, poi `Preferito`) |
+| PREFERITI | I file e le cartelle che hai contrassegnato (clic destro, poi `Preferiti`) |
 
 ## Sfogliare e ascoltare l'anteprima
 
 - Fai clic su una cartella per aprirla o chiuderla. Clic destro per un menu (comprimi tutto, mostra nel file manager).
 - Fai clic su un file audio per ascoltarlo. La barra di anteprima sotto l'elenco ne mostra la forma d'onda. Fai clic sulla barra per riascoltare il file, oppure trascina da lì come se fosse il file.
 - Il pannello sopra la barra di anteprima mostra data, dimensione e percorso del file selezionato.
-- Viene elencato ogni file audio che LYNX SHARE può caricare: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A e AAC. Il filtro `Audio` e il menu Tipi di file usano lo stesso elenco.
+- Viene elencato ogni file audio che LYNX SHARE può caricare: WAV, AIFF, FLAC, OGG, Opus, audio WebM / Matroska, MP3, WavPack, M4A e AAC. Il filtro `Audio` e il menu Tipi di file usano lo stesso elenco.
 
 ## Usare un sample
 

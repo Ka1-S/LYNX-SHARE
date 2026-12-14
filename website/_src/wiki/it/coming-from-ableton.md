@@ -10,7 +10,7 @@ Questa pagina è anche per chi usa Bitwig Studio: la griglia di clip funziona al
 
 ## I tuoi primi passi
 
-1. **Scegli il layout.** La prima volta che LYNX SHARE si avvia, una scheda di benvenuto chiede da dove vieni. Clicca `Ableton Live o Bitwig`: si apre il Clip-launch layout. Più tardi, `Vista › Stile del layout › Flusso a lancio di clip` passa ad esso in qualsiasi momento.
+1. **Scegli il layout.** La prima volta che LYNX SHARE si avvia, una scheda di benvenuto chiede da dove vieni. Clicca `Ableton Live o Bitwig`: si apre il Clip-launch layout. Più tardi, `Vista › Stile del layout › Layout Clip-launch` passa ad esso in qualsiasi momento.
 2. **Riempi uno slot.** Trascina un sample o un pattern dal Browser in uno slot, oppure clicca con il tasto destro su uno slot vuoto e scegli `Metti un pattern qui`.
 3. **Lancia.** Clicca il triangolo a sinistra di una clip, oppure il triangolo di una scena nella colonna `Scene` per lanciare l'intera riga. Oppure apri uno dei tuoi set `.als` (sotto).
 
@@ -24,11 +24,11 @@ Cosa cambia rispetto a Live:
 ## Aprire un set di Live
 
 1. Scegli `File › Apri...` (`Ctrl+O`) e seleziona il file `.als`. Vengono letti i set salvati da Live 11 e Live 12.
-2. Scegli `Vista › Stile del layout › Flusso a lancio di clip` per lavorare con la griglia di clip, dove vanno le clip Session e le scene del set.
+2. Scegli `Vista › Stile del layout › Layout Clip-launch` per lavorare con la griglia di clip, dove vanno le clip Session e le scene del set.
 3. Usa l'interruttore `Grid / Both / Song` nella barra del titolo della Playlist per mostrare la griglia, la Playlist o entrambe.
 4. Scegli `File › Salva`. Ti chiede dove scrivere un file `.lynx`. Il file `.als` non viene modificato.
 
-`Vista › Stile del layout › Flusso a pattern (predefinito)` torna indietro. La stessa scelta è in `Opzioni › Impostazioni generali...`. I pattern e il Channel Rack restano disponibili in entrambi i layout.
+`Vista › Stile del layout › Layout Pattern (predefinito)` torna indietro. La stessa scelta è in `Opzioni › Impostazioni generali...`. I pattern e il Channel Rack restano disponibili in entrambi i layout.
 
 ## Cosa corrisponde a cosa
 
