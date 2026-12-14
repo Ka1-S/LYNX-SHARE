@@ -426,6 +426,7 @@ bool moveToEveryProject (Song& song, prefs::MidiPrefs& prefs, const Row& row)
         g.mode = l.mode;
         g.min = l.min;
         g.max = l.max;
+        g.encoding = l.encoding; // (round 190zb)
         auto& list = prefs.globalLinks;
         list.erase (std::remove_if (list.begin(), list.end(),
                                     [&] (const prefs::GlobalLink& o) {
@@ -470,6 +471,7 @@ bool moveToThisProject (Song& song, prefs::MidiPrefs& prefs, const Row& row)
         l.mode = g.mode;
         l.min = g.min;
         l.max = g.max;
+        l.encoding = g.encoding; // (round 190zb)
         song.midiLinks.erase (std::remove_if (song.midiLinks.begin(), song.midiLinks.end(), [&] (const MidiLink& o) { return o.target == l.target; }),
                               song.midiLinks.end());
         song.midiLinks.push_back (std::move (l));

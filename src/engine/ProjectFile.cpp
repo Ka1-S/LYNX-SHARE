@@ -3717,6 +3717,8 @@ juce::String toJson (const Song& song, bool stampVersion)
                 o.setProperty ("omni", true);
             if (l.mode != 0) // FL's link Mode (round 190cs)
                 o.setProperty ("mode", l.mode);
+            if (l.encoding != 0) // round 190zb (LYNX extra): a 14-bit pair or an endless encoder
+                o.setProperty ("encoding", l.encoding);
             if (l.min != 0.0f || l.max != 1.0f) // the mapping range (round 190ef, Live's Min / Max)
             {
                 o.setProperty ("min", l.min);
@@ -4836,6 +4838,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
             l.smoothing = juce::jlimit (-1024, 1024, (int) o["smoothing"]);
         l.omni = (bool) o["omni"];
         l.mode = juce::jlimit (0, 4, (int) o["mode"]); // (round 190cs)
+        l.encoding = juce::jlimit (0, 4, (int) o["encoding"]); // (round 190zb: 14-bit / endless, core/MidiLearnDetect.h)
         if (o.hasProperty ("min") || o.hasProperty ("max")) // (round 190ef)
         {
             l.min = juce::jlimit (0.0f, 1.0f, (float) (double) o.getProperty ("min", 0.0));
