@@ -14045,6 +14045,10 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addSeparator();
         menu.addItem (tr ("Versions..."), [this] { showVersions(); }); // round 190ap: the saved versions and the backups in one list
         menu.addItem (tr ("Revert to last backup..."), [this] { revertToLastBackup(); });
+        // round 190yw (J-saveSafety:f233ef): when this session last backed the project up, a greyed line under Revert
+        // (LYNX's; FL's File menu says nothing of it). Only for the project open now, after its first timed backup.
+        if (lastBackupMs > 0 && lastBackupProject == engine.getSong().projectId)
+            menu.addItem (tr ("Last backup: {0}", { juce::Time (lastBackupMs).formatted ("%H:%M") }), false, false, [] {});
         menu.addItem (tr ("Open autosave folder"), [] {
             autosaveFolder().createDirectory();
             autosaveFolder().startAsProcess();
