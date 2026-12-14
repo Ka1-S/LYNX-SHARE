@@ -924,10 +924,7 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
-        bool changed = false;
-        for (int i = 0; i < storedParamCount; ++i)
-            if (params[(std::size_t) i] != cached[(std::size_t) i]) { changed = true; break; }
-        if (changed)
+        if (paramsDiffer (params, cached, storedParamCount)) // (round 190ys: without the early exit, vectorised)
             update (params);
 
         // round 166f: comparative EQ — keep the source (this input) and the target (the sidechain) for `listen`

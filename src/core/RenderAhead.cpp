@@ -173,7 +173,8 @@ RenderAhead::RenderAhead (RackRenderer& liveRenderer)
       wake (std::make_unique<OsSemaphore>()),
       ownerFree (std::make_unique<OsSemaphore>()),
       forward (std::make_unique<LiveEventQueue>()),
-      localEvents (std::make_unique<LiveEventQueue>())
+      localEvents (std::make_unique<LiveEventQueue>()),
+      forwardClock (std::make_unique<SpscQueue<std::int64_t, 256>>())
 {
     ahead->shareTimesWith (live);
     ahead->setLiveInput (aheadInput.get());
@@ -721,13 +722,8 @@ void RenderAhead::disengage (const RackState* state, bool dropped) noexcept
     ahead->setSplit (nullptr);
     ahead->setSplitBlock (nullptr);
     ahead->forgetState();
-    // live notes still waiting for the part rendered ahead: the live renderer plays them now
-    NoteEvent e;
-    while (forward->pop (e))
-    {
-        localEvents->push (e);
-        localPending = true;
-    }
+    // live notes still waiting for the part rendered ahead: the live renderer plays them now, spaced as they came
+    handBack();
     aheadState = nullptr;
     aheadNext.store (nullptr, std::memory_order_release);
     aheadAck.store (nullptr, std::memory_order_release);
@@ -881,7 +877,10 @@ void RenderAhead::renderJob (Entry& entry, const RackState& state, double startT
     ahead->setTempoOverride (0.0);
     entry.block.chunks = 0;
     ahead->setSplitBlock (&entry.block);
-    ahead->process (&state, playing, startTick, samples, scratchL.data(), scratchR.data(), forward.get(), aheadMeters.get(), nullptr);
+    stageForward(); // (round 190ys: the live notes at their distances)
+    releaseAhead (samples);
+    ahead->process (&state, playing, startTick, samples, scratchL.data(), scratchR.data(), &aheadEvents, aheadMeters.get(), nullptr);
+    aheadClock += std::max (0, samples);
     harvestMeters (entry);
     entry.start = startTick;
     entry.samples = samples;
@@ -1002,15 +1001,22 @@ void RenderAhead::routeLiveEvents (LiveEventQueue* queue) noexcept
     NoteEvent e;
     while (queue->pop (e))
     {
+        if (deferredCount > 0 && e.channel < 0) // (round 190ys: a panic: the notes a disengage handed back go first)
+            releaseDeferred (true, true);
+        if (deferredCount > 0 && defers (e.channel)) // (round 190ys: behind the channel's notes a disengage handed back)
+        {
+            deferBehind (e);
+            continue;
+        }
         if (e.channel < 0) // panic, Stop sound: both parts
         {
             localEvents->push (e);
-            forward->push (e);
+            pushForward (e);
             continue;
         }
         if (e.channel < RackRenderer::maxChannels && current->aheadChannel[(std::size_t) e.channel] != 0)
         {
-            forward->push (e); // played there at the next block it renders (a window late)...
+            pushForward (e); // played there at the next block it renders (a window late)...
             auto known = false;
             for (int i = 0; i < promotedCount; ++i)
                 known = known || promotedChannels[(std::size_t) i] == e.channel;
@@ -1023,6 +1029,137 @@ void RenderAhead::routeLiveEvents (LiveEventQueue* queue) noexcept
             continue;
         }
         localEvents->push (e);
+    }
+}
+
+void RenderAhead::pushForward (const NoteEvent& e) noexcept
+{
+    if (forward->push (e))
+        forwardClock->push (liveClock); // (the same room: it fits)
+}
+
+void RenderAhead::stageForward() noexcept
+{
+    NoteEvent e;
+    std::int64_t stamp = 0;
+    while (aheadWaitCount < (int) aheadWait.size() && forward->pop (e))
+    {
+        // its clock: pushed right after it (pushForward), so a pop that finds none caught the callback between the two
+        // pushes on another thread: it comes at once (on the callback's own thread the pair is always whole)
+        auto tries = 0;
+        while (! forwardClock->pop (stamp))
+            if (++tries > (1 << 20))
+            {
+                stamp = aheadLastSet ? aheadLastStamp : 0; // (never: a safety net)
+                break;
+            }
+        // as far after the event before it as it came after it, and never earlier than now
+        const auto at = aheadLastSet ? std::max (aheadClock, aheadLastAt + std::max<std::int64_t> (0, stamp - aheadLastStamp)) : aheadClock;
+        aheadLastSet = true;
+        aheadLastStamp = stamp;
+        aheadLastAt = at;
+        aheadWait[(std::size_t) ((aheadWaitHead + aheadWaitCount++) % (int) aheadWait.size())] = { e, at, stamp };
+    }
+}
+
+void RenderAhead::releaseAhead (int samples) noexcept
+{
+    while (aheadWaitCount > 0 && aheadWait[(std::size_t) aheadWaitHead].at < aheadClock + std::max (1, samples))
+    {
+        if (! aheadEvents.push (aheadWait[(std::size_t) aheadWaitHead].event))
+            break; // (full: the rest at the next block)
+        aheadWaitHead = (aheadWaitHead + 1) % (int) aheadWait.size();
+        --aheadWaitCount;
+    }
+}
+
+void RenderAhead::handBack() noexcept
+{
+    // (the thread is idle) the notes the part rendered ahead has not played: first those it took (`aheadWait`, then
+    // `aheadEvents` if a block was cut short), then `forward`'s, in order with the callback's clocks they came at. The
+    // first plays now; each other one as far after it as it came after it
+    stageForward();
+    auto& left = handScratch;
+    int count = 0;
+    for (NoteEvent e; count < (int) left.size() && aheadEvents.pop (e);)
+        left[(std::size_t) count++] = { e, 0, aheadLastSet ? aheadLastStamp : liveClock };
+    for (; aheadWaitCount > 0 && count < (int) left.size(); --aheadWaitCount)
+    {
+        left[(std::size_t) count++] = aheadWait[(std::size_t) aheadWaitHead];
+        aheadWaitHead = (aheadWaitHead + 1) % (int) aheadWait.size();
+    }
+    aheadWaitHead = aheadWaitCount = 0;
+    aheadLastSet = false;
+    if (count == 0)
+        return;
+    const auto first = left[0].stamp;
+    for (int i = 0; i < count; ++i)
+    {
+        const auto& e = left[(std::size_t) i].event;
+        const auto at = liveClock + std::max<std::int64_t> (0, left[(std::size_t) i].stamp - first);
+        if (deferredCount == 0 && at <= liveClock)
+        {
+            localEvents->push (e);
+            localPending = true;
+        }
+        else if (deferredCount < (int) deferred.size())
+            deferred[(std::size_t) ((deferredHead + deferredCount++) % (int) deferred.size())] = { e, std::max (at, liveClock), left[(std::size_t) i].stamp };
+        else
+        {
+            localEvents->push (e); // (no room: at once, as before round 190ys)
+            localPending = true;
+        }
+    }
+}
+
+bool RenderAhead::defers (int channel) const noexcept
+{
+    if (channel < 0) // (a panic: everything waiting goes first, at once; releaseDeferred's caller then plays the panic)
+        return false;
+    for (int i = 0; i < deferredCount; ++i)
+        if (deferred[(std::size_t) ((deferredHead + i) % (int) deferred.size())].event.channel == channel)
+            return true;
+    return false;
+}
+
+void RenderAhead::deferBehind (const NoteEvent& e) noexcept
+{
+    // (never ahead of what waits: at the queue's last time at the earliest)
+    const auto tail = deferred[(std::size_t) ((deferredHead + deferredCount - 1) % (int) deferred.size())].at;
+    if (deferredCount < (int) deferred.size())
+        deferred[(std::size_t) ((deferredHead + deferredCount++) % (int) deferred.size())] = { e, std::max (tail, liveClock), liveClock };
+    else
+        localEvents->push (e);
+}
+
+void RenderAhead::releaseDeferred (bool engaged, bool all) noexcept
+{
+    while (deferredCount > 0 && (all || deferred[(std::size_t) deferredHead].at <= liveClock))
+    {
+        const auto e = deferred[(std::size_t) deferredHead].event;
+        deferredHead = (deferredHead + 1) % (int) deferred.size();
+        --deferredCount;
+        // (engaged again: the channel may be rendered ahead once more; else the live renderer's)
+        if (engaged && e.channel >= 0 && e.channel < RackRenderer::maxChannels && current->aheadChannel[(std::size_t) e.channel] != 0)
+            pushForward (e);
+        else
+            localEvents->push (e);
+        localPending = localPending || ! engaged;
+    }
+}
+
+void RenderAhead::takeLiveQueue (LiveEventQueue* queue) noexcept
+{
+    if (queue == nullptr)
+        return;
+    for (NoteEvent e; queue->pop (e);)
+    {
+        if (deferredCount > 0 && e.channel < 0) // (a panic: what waits goes first)
+            releaseDeferred (false, true);
+        if (deferredCount > 0 && defers (e.channel))
+            deferBehind (e);
+        else
+            localEvents->push (e);
     }
 }
 
@@ -1043,6 +1180,7 @@ void RenderAhead::process (SnapshotExchange<RackState>& exchange, const Block& b
     const auto wall0 = ProcessTimes::now();
     const auto cpu0 = WorkerPool::threadCpuNs();
     processBlock (exchange, b, left, right, liveQueue, meters, moreLive);
+    liveClock += std::max (0, b.samples); // (round 190ys: the callback's clock, for the live notes handed back)
     const auto cpu = (double) (WorkerPool::threadCpuNs() - cpu0);
     account ((double) (ProcessTimes::now() - wall0), cpu, b.samples, b.playing, liveState);
     // round 190of (P24): the live part's share (the callback's own time here) for the split CPU meter
@@ -1244,13 +1382,12 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
         if (! engaged)
         {
             const auto start = ProcessTimes::now();
-            if (localPending) // (live notes a disengage handed back: they play first, then the queues' own)
+            if (localPending || deferredCount > 0) // (live notes a disengage handed back: they play first, then the queues' own)
             {
+                releaseDeferred (false); // (round 190ys: those due now; the rest keep their spacing, the queues wait behind them)
                 localPending = false;
-                for (auto* q : { liveQueue, moreLive })
-                    if (q != nullptr)
-                        for (NoteEvent e; q->pop (e);)
-                            localEvents->push (e);
+                takeLiveQueue (liveQueue);
+                takeLiveQueue (moreLive);
                 live.process (state, b.playing, b.startTick, b.samples, left, right, localEvents.get(), meters, nullptr);
             }
             else
@@ -1262,6 +1399,8 @@ void RenderAhead::processBlock (SnapshotExchange<RackState>& exchange, const Blo
     }
 
     // --- engaged
+    if (deferredCount > 0) // (round 190ys: live notes a disengage handed back, due now)
+        releaseDeferred (true);
     routeLiveEvents (liveQueue);
     routeLiveEvents (moreLive);
 

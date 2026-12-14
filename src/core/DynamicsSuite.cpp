@@ -2133,6 +2133,13 @@ private:
     {
         EffectParams fp;
         scEqParams (p, fp);
+        // (round 190ys: the same bands at the same rate design the same sections: kept from the last block. A tempo
+        // automation splits blocks at FL's ticks, and every piece came here)
+        if (scEqKept && sr == scEqRate && std::memcmp (fp.data(), scEqFrom.data(), sizeof (EffectParams)) == 0)
+            return;
+        scEqKept = true;
+        scEqRate = sr;
+        scEqFrom = fp;
         bool any = false;
         for (int b = 0; b < scBands; ++b)
         {
@@ -2148,6 +2155,28 @@ private:
             any = any || count > 0;
         }
         scEqOn = any;
+    }
+
+    // round 190ys: context() for these parameters at this rate, kept from the last call made with them (every value it reads
+    // is in the key: the parameters, the rate, the auto threshold's programme level while it is on, the look-ahead the
+    // latency was set for, the engine revision; the law tables are constants). A tempo automation splits each block at
+    // FL's ticks, and the pieces of one block (and every block of an insert nobody automates) asked it again
+    const Ctx& keptContext (const EffectParams& p, double rate) noexcept
+    {
+        const auto program = on (p[autoThreshold]) ? programDb : 0.0;
+        const auto same = [] (double a, double b) { return std::memcmp (&a, &b, sizeof (double)) == 0; };
+        if (! ctxKept || ! same (rate, ctxRate) || ! same (program, ctxProgram) || ! same (latencyMs, ctxLatency) || engineRev != ctxRev
+            || std::memcmp (p.data(), ctxParams.data(), sizeof (EffectParams)) != 0)
+        {
+            ctxKeptValue = context (p, rate);
+            ctxKept = true;
+            ctxRate = rate;
+            ctxProgram = program;
+            ctxLatency = latencyMs;
+            ctxRev = engineRev;
+            ctxParams = p;
+        }
+        return ctxKeptValue;
     }
 
     Ctx context (const EffectParams& p, double rate) const noexcept
@@ -3060,7 +3089,7 @@ private:
         {
             // round 190al: the measured two-way law works in three bands (at the base rate; with oversampling on, the
             // summed bands go through the oversampler for the character stage and the same latency)
-            auto x = context (p, sr);
+            auto x = keptContext (p, sr);
             const auto att = attackMs (p[attack]);
             const auto bandLag = std::clamp ((int) std::lround ((latencyMs - la) * 0.001 * sr), 0, bandGainCapacity - 1);
             // (the detector's signal is the audio itself unless a side-chain option or the look-ahead sets them apart:
@@ -3145,7 +3174,7 @@ private:
         }
         else if (factor == 1)
         {
-            maxGr = gains (sideL.data(), sideR.data(), n, detLink, lag, context (p, sr), gl.data(), gr.data());
+            maxGr = gains (sideL.data(), sideR.data(), n, detLink, lag, keptContext (p, sr), gl.data(), gr.data());
             if (ms)
                 routeMs (mode, gl.data(), gr.data(), n);
             for (int i = 0; i < n; ++i)
@@ -3169,7 +3198,7 @@ private:
                     return 0.0f;
                 });
             }
-            maxGr = gains (upL.data(), upR.data(), m, detLink, lag, context (p, sr * factor), upGl.data(), upGr.data());
+            maxGr = gains (upL.data(), upR.data(), m, detLink, lag, keptContext (p, sr * factor), upGl.data(), upGr.data());
             if (ms)
                 routeMs (mode, upGl.data(), upGr.data(), m);
             for (int c = 0; c < 2; ++c)
@@ -3292,6 +3321,12 @@ private:
     std::array<std::array<Biquad, facet::maxSections>, scBands> scEq;
     std::array<int, scBands> scCount {};
     bool scEqOn = false;
+    // round 190ys: what the side chain's sections and context() were last worked out from (designScEq, keptContext)
+    bool scEqKept = false, ctxKept = false;
+    double scEqRate = 0.0, ctxRate = 0.0, ctxProgram = 0.0, ctxLatency = 0.0;
+    int ctxRev = 0;
+    EffectParams scEqFrom {}, ctxParams {};
+    Ctx ctxKeptValue {};
     std::array<Detector, 2> det {};
     std::array<SlidingMax, 2> holdMax; // round 190kw: Mastering's 10 ms peak hold (sized in prepare for up to 8x)
     std::array<std::array<float, peakWindow>, 2> peaks {};

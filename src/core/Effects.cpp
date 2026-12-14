@@ -449,48 +449,36 @@ public:
             return;
         }
         latency.store (0, std::memory_order_relaxed);
-        // round 190gp: its declared tail — the output is the input times a gain (silence in, silence out); what settles
-        // is the envelope, which falls with the release until it snaps to 0 (under 1e-4 dB of a reduction under 200 dB:
-        // 15 time constants), and the output limiter's gain (50 ms). Auto gain follows its powers for seconds: the
-        // fixed hold then.
+        // (round 190ys: the settings below depend on the parameters and the rate alone: worked out again only when one of
+        // them changed, the same values. A tempo automation splits blocks at FL's ticks, and every piece came here)
+        if (! basicKept || basicRate != sampleRate || std::memcmp (basicFrom.data(), params.data(), sizeof (EffectParams)) != 0)
         {
-            const auto releaseSamples = (params[13] >= 0.5f ? rcReleaseMs (params[17]) : compReleaseMs (params[3])) * 0.001 * sampleRate;
-            const auto limitSamples = params[12] >= 0.5f ? 0.05 * sampleRate : 0.0;
-            tail = params[5] >= 0.5f ? -1 : tailOf (16.0 * std::max (releaseSamples, limitSamples) + 64.0);
+            basic = basicSettings (params);
+            basicKept = true;
+            basicRate = sampleRate;
+            basicFrom = params;
         }
-        // "Auto gain" (round 107): the long-term level stays where it was (slow in/out power match, ±12 dB), so the
-        // compressor shapes the dynamics without making the track quieter. Used where its settings are a guess (a
-        // substitute for a missing plugin, whose own makeup gain is unknown).
-        const auto levelMatch = params[5] >= 0.5f;
-        const auto powerCoeff = (float) std::exp (-1.0 / (1.5 * sampleRate));
-        const auto gainCoeff = (float) std::exp (-1.0 / (0.05 * sampleRate));
-        const bool rc = params[13] >= 0.5f; // round 150: the RComp ranges (ratio below 1 = upward expansion)
-        const auto threshold = compThresholdDb (params[0]);
-        const auto ratio = rc ? rcRatio (params[14]) : compRatio (params[1]);
-        const auto attack = (float) std::exp (-1.0 / ((rc ? rcAttackMs (params[16]) : compAttackMs (params[2])) * 0.001 * sampleRate));
-        const auto release = (float) std::exp (-1.0 / ((rc ? rcReleaseMs (params[17]) : compReleaseMs (params[3])) * 0.001 * sampleRate));
-        const auto makeup = dbToGain (rc ? rcGainDb (params[15]) : compMakeupDb (params[4]));
-        const bool expand = ratio < 1.0f;
-        const auto slope = expand ? 1.0f / ratio - 1.0f : 1.0f - 1.0f / ratio; // dB of change per dB over the threshold
-        const auto thresholdGain = dbToGain (threshold);
-        // round 190ar: the classic voicing's FET law (off by default: nothing changes for existing projects). Measured
-        // black-box on FET-style compressors' tone-burst probes: a 5 dB knee, and a recovery that is not one time
-        // constant — deep reduction comes back fast, the last decibels slowly. Per second the reduction G (dB) falls by
-        // G / tail + G² / (10 dB · release), tail = the release time (at most 2.7 s): the classic exponential for
-        // small reductions, 2 × as fast at 10 dB, 3 × at 20 dB.
-        const bool fet = params[19] >= 0.5f && ! expand;
-        const auto fetReleaseS = (rc ? rcReleaseMs (params[17]) : compReleaseMs (params[3])) * 0.001;
-        const auto fetTail = (float) (1.0 / (std::min (fetReleaseS, 2.7) * sampleRate));
-        const auto fetDeep = (float) (1.0 / (10.0 * fetReleaseS * sampleRate));
+        tail = basic.tail;
+        const auto levelMatch = basic.levelMatch;
+        const auto powerCoeff = basic.powerCoeff;
+        const auto gainCoeff = basic.gainCoeff;
+        const auto threshold = basic.threshold;
+        const auto attack = basic.attack;
+        const auto release = basic.release;
+        const auto makeup = basic.makeup;
+        const bool expand = basic.expand;
+        const auto slope = basic.slope;
+        const auto thresholdGain = basic.thresholdGain;
+        const bool fet = basic.fet;
+        const auto fetTail = basic.fetTail;
+        const auto fetDeep = basic.fetDeep;
         constexpr float fetKnee = 5.0f;
-        const auto fetKneeGain = dbToGain (threshold - 0.5f * fetKnee);
+        const auto fetKneeGain = basic.fetKneeGain;
         const auto sidechain = useSidechain;
         useSidechain = false;
         float peakIn = 0.0f, peakOut = 0.0f, maxGr = 0.0f;
-        // round 129: parallel mix (dry with the compressed signal) and a trim after it (±18 dB); older projects load
-        // 100 % / 0 dB
-        const auto wetMix = std::clamp (params[6], 0.0f, 1.0f);
-        const auto trim = dbToGain (-18.0f + 36.0f * std::clamp (params[7], 0.0f, 1.0f));
+        const auto wetMix = basic.wetMix;
+        const auto trim = basic.trim;
 
         for (int i = 0; i < n; ++i)
         {
@@ -566,6 +554,63 @@ public:
     int tailSamples() const noexcept override { return tail; }
 
 private:
+    // the classic voicing's settings for these parameters at this rate (round 190ys: kept between blocks, process())
+    struct BasicSettings
+    {
+        int tail = -1;
+        bool levelMatch = false, expand = false, fet = false;
+        float powerCoeff = 0.0f, gainCoeff = 0.0f, threshold = 0.0f, attack = 0.0f, release = 0.0f, makeup = 1.0f, slope = 0.0f,
+              thresholdGain = 1.0f, fetTail = 0.0f, fetDeep = 0.0f, fetKneeGain = 1.0f, wetMix = 1.0f, trim = 1.0f;
+    };
+    BasicSettings basicSettings (const EffectParams& params) const noexcept
+    {
+        BasicSettings b;
+        // round 190gp: its declared tail — the output is the input times a gain (silence in, silence out); what settles
+        // is the envelope, which falls with the release until it snaps to 0 (under 1e-4 dB of a reduction under 200 dB:
+        // 15 time constants), and the output limiter's gain (50 ms). Auto gain follows its powers for seconds: the
+        // fixed hold then.
+        {
+            const auto releaseSamples = (params[13] >= 0.5f ? rcReleaseMs (params[17]) : compReleaseMs (params[3])) * 0.001 * sampleRate;
+            const auto limitSamples = params[12] >= 0.5f ? 0.05 * sampleRate : 0.0;
+            b.tail = params[5] >= 0.5f ? -1 : tailOf (16.0 * std::max (releaseSamples, limitSamples) + 64.0);
+        }
+        // "Auto gain" (round 107): the long-term level stays where it was (slow in/out power match, ±12 dB), so the
+        // compressor shapes the dynamics without making the track quieter. Used where its settings are a guess (a
+        // substitute for a missing plugin, whose own makeup gain is unknown).
+        b.levelMatch = params[5] >= 0.5f;
+        b.powerCoeff = (float) std::exp (-1.0 / (1.5 * sampleRate));
+        b.gainCoeff = (float) std::exp (-1.0 / (0.05 * sampleRate));
+        const bool rc = params[13] >= 0.5f; // round 150: the RComp ranges (ratio below 1 = upward expansion)
+        b.threshold = compThresholdDb (params[0]);
+        const auto ratio = rc ? rcRatio (params[14]) : compRatio (params[1]);
+        b.attack = (float) std::exp (-1.0 / ((rc ? rcAttackMs (params[16]) : compAttackMs (params[2])) * 0.001 * sampleRate));
+        b.release = (float) std::exp (-1.0 / ((rc ? rcReleaseMs (params[17]) : compReleaseMs (params[3])) * 0.001 * sampleRate));
+        b.makeup = dbToGain (rc ? rcGainDb (params[15]) : compMakeupDb (params[4]));
+        b.expand = ratio < 1.0f;
+        b.slope = b.expand ? 1.0f / ratio - 1.0f : 1.0f - 1.0f / ratio; // dB of change per dB over the threshold
+        b.thresholdGain = dbToGain (b.threshold);
+        // round 190ar: the classic voicing's FET law (off by default: nothing changes for existing projects). Measured
+        // black-box on FET-style compressors' tone-burst probes: a 5 dB knee, and a recovery that is not one time
+        // constant — deep reduction comes back fast, the last decibels slowly. Per second the reduction G (dB) falls by
+        // G / tail + G² / (10 dB · release), tail = the release time (at most 2.7 s): the classic exponential for
+        // small reductions, 2 × as fast at 10 dB, 3 × at 20 dB.
+        b.fet = params[19] >= 0.5f && ! b.expand;
+        const auto fetReleaseS = (rc ? rcReleaseMs (params[17]) : compReleaseMs (params[3])) * 0.001;
+        b.fetTail = (float) (1.0 / (std::min (fetReleaseS, 2.7) * sampleRate));
+        b.fetDeep = (float) (1.0 / (10.0 * fetReleaseS * sampleRate));
+        constexpr float fetKnee = 5.0f;
+        b.fetKneeGain = dbToGain (b.threshold - 0.5f * fetKnee);
+        // round 129: parallel mix (dry with the compressed signal) and a trim after it (±18 dB); older projects load
+        // 100 % / 0 dB
+        b.wetMix = std::clamp (params[6], 0.0f, 1.0f);
+        b.trim = dbToGain (-18.0f + 36.0f * std::clamp (params[7], 0.0f, 1.0f));
+        return b;
+    }
+    BasicSettings basic;
+    bool basicKept = false;
+    double basicRate = 0.0;
+    EffectParams basicFrom {};
+
     // round 190mm: the Renaissance Channel's EQ — up to four bands of sections from Facet's Waves design law, redesigned
     // when their parameters change; transposed direct form II per channel
     void channelDesign (const EffectParams& params) noexcept
@@ -1869,7 +1914,7 @@ public:
         if (peq::flLaw (params))
         {
             // FL's Parametric EQ 2 / Parametric EQ, exact (core/ParametricEqFl.h)
-            if (params != lastParams || ! flMode)
+            if (paramsDiffer (params, lastParams) || ! flMode)
             {
                 lastParams = params;
                 flMode = true;
@@ -1887,7 +1932,7 @@ public:
             publishLatency();
         }
 
-        if (params != lastParams)
+        if (paramsDiffer (params, lastParams))
         {
             lastParams = params;
             active = 0;

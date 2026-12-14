@@ -411,6 +411,38 @@ private:
     std::array<int, 64> promotedChannels {};
     int promotedCount = 0;
     bool promotionPending = false;
+    // Round 190ys (typing190yb_live_note_off: a quick key tap on a channel rendered ahead was silent): live notes for the
+    // part rendered ahead lost their spacing on the way. A note-on waited in `forward` while the ring drained (the
+    // promotion's sync) and the key's note-off joined it there, so a disengage handed both back in one block; or the
+    // thread, held off the CPU, took both in one block it rendered. Either way the note started and ended at once: nothing
+    // heard. Now each event pushed to `forward` carries the callback's clock (samples it has played, `forwardClock`, in
+    // the same order), and both sides keep the events as far apart as they came: the part rendered ahead takes them at
+    // its own clock (`aheadWait`: an event no earlier than the one before it plus the time between them), a disengage
+    // plays the first one handed back at once and the rest at their distances (`deferred`; a channel's new live notes
+    // queue behind its notes there, never ahead of a note-off).
+    struct Deferred
+    {
+        NoteEvent event;
+        std::int64_t at = 0;    // the clock (the callback's, or the part rendered ahead's) when it plays
+        std::int64_t stamp = 0; // the callback's clock when it came
+    };
+    std::unique_ptr<SpscQueue<std::int64_t, 256>> forwardClock; // (beside `forward`, one per event)
+    std::array<Deferred, 256> deferred {}, aheadWait {};
+    std::array<Deferred, 512> handScratch {}; // (handBack's, off the audio thread's stack)
+    int deferredHead = 0, deferredCount = 0, aheadWaitHead = 0, aheadWaitCount = 0;
+    std::int64_t liveClock = 0;  // the callback's clock at this block's start (audio thread)
+    std::int64_t aheadClock = 0; // samples the part rendered ahead has rendered (its renderer's owner)
+    std::int64_t aheadLastStamp = 0, aheadLastAt = 0; // the last event `aheadWait` took: its stamp and its time there
+    bool aheadLastSet = false;
+    LiveEventQueue aheadEvents; // (what a block rendered ahead plays: `aheadWait`'s events due in it)
+    void pushForward (const NoteEvent& e) noexcept;
+    void stageForward() noexcept;               // (the ahead renderer's owner) `forward` into `aheadWait`, spaced
+    void releaseAhead (int samples) noexcept;   // `aheadWait`'s events due in the next `samples` into `aheadEvents`
+    void handBack() noexcept;                   // (disengage) the waiting notes to the live renderer, spaced as they came
+    void releaseDeferred (bool engaged, bool all = false) noexcept;
+    bool defers (int channel) const noexcept;
+    void deferBehind (const NoteEvent& e) noexcept;
+    void takeLiveQueue (LiveEventQueue* queue) noexcept; // (not engaged) a live queue into localEvents, behind `deferred`
 
     // the engine's targets as last read
     std::array<int, renderahead::Targets::maxChannels> targetChannels {};
