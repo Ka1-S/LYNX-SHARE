@@ -3,6 +3,8 @@
 #include "engine/SafeWrite.h"
 
 #include "platform/Paths.h"
+#include "ui/HintBar.h" // (round 190yl: a row's hint)
+#include "ui/ValueControl.h" // (round 190yl: the field's hint, ui::setHint)
 #include "ui/I18n.h"
 #include "ui/Icons.h" // (round 190ss: the pin)
 #include "ui/Theme.h"
@@ -286,10 +288,12 @@ public:
         field.onEscapeKey = [this] { owner.close(); };
         field.onArrow = [this] (int delta) { step (delta); };
         addAndMakeVisible (field);
+        ui::setHint (field, tr ("Type to search. Up / Down choose a row, Enter runs it, Esc closes")); // (round 190yl, aa4de1)
         list.setModel (this);
         list.setRowHeight (26);
         list.setColour (juce::ListBox::backgroundColourId, theme::colour::bg2);
         list.setWantsKeyboardFocus (false);
+        list.addMouseListener (this, true); // (round 190yl, audit C-palette aa4de1: the row under the mouse)
         addAndMakeVisible (list);
         addAndMakeVisible (note);
         // round 190xt (audit UX-palette-D01): no match says so and what to try, not only "0 items"
@@ -414,6 +418,8 @@ private:
         const auto& e = entries[(std::size_t) shown[(std::size_t) row]];
         if (selected)
             g.fillAll (theme::colour::accentMuted);
+        else if (row == hoverRow) // (round 190yl, aa4de1)
+            g.fillAll (theme::colour::bg3);
         const auto keysWidth = juce::jmin (160, width / 5), whereWidth = juce::jmin (200, width / 4);
         auto text = lynx::utf8text::toJuce (e.text);
         g.setFont (theme::font (theme::type::body));
@@ -480,6 +486,26 @@ public:
     }
 
 private:
+    // round 190yl (audit C-palette aa4de1): the row under the mouse is lit, and the hint bar says what a click does
+    void mouseMove (const juce::MouseEvent& e) override { setHoverRow (list.getRowContainingPosition (e.getEventRelativeTo (&list).x, e.getEventRelativeTo (&list).y)); }
+    void mouseExit (const juce::MouseEvent&) override
+    {
+        if (! list.getScreenBounds().contains (juce::Desktop::getMousePosition()))
+            setHoverRow (-1);
+    }
+    void setHoverRow (int row)
+    {
+        if (! juce::isPositiveAndBelow (row, (int) shown.size()))
+            row = -1;
+        if (row == hoverRow)
+            return;
+        const auto old = std::exchange (hoverRow, row);
+        list.repaintRow (old);
+        list.repaintRow (row);
+        if (row >= 0)
+            ui::postHint ({ tr ("Click or Enter runs it; right-click to change its shortcut or pin it to the toolbar"), {}, false, false });
+    }
+    int hoverRow = -1;
 
     ActionSearchOverlay& owner;
     std::vector<PaletteItem> items;

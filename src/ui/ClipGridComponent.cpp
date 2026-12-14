@@ -29,6 +29,7 @@
 #include "core/Groove.h"
 #include "core/GrooveAudio.h"
 #include "core/AlsImport.h"
+#include "core/LiveKeys.h" // (round 190yl)
 #include "core/SessionKeys.h"
 #include "core/SessionOps.h"
 #include "core/NoteEdit.h"
@@ -882,14 +883,14 @@ public:
             if (! clipGridDragHolds (engine.getSong(), details.description)) // (round 190rw: the song changed under the drag)
                 return;
             const auto copy = juce::ModifierKeys::currentModifiers.isCommandDown();
-            engine.editSong ([=] (Song& s) { session::moveClip (s, fromTrack, fromScene, hit.track, hit.scene, copy); });
+            engine.editSong (undonames::Action::clipMove, [=] (Song& s) { session::moveClip (s, fromTrack, fromScene, hit.track, hit.scene, copy); });
         }
         else if (int index = 0; playlistClipDrag (details.description, index))
         {
             if (! playlistClipDragHolds (engine.getSong(), details.description)) // (round 190rw)
                 return;
             // round 190ef: a Playlist clip dragged onto a slot: a copy of it there (the Playlist keeps it)
-            engine.editSong ([=] (Song& s) { session::fromPlaylist (s, (std::size_t) index, hit.track, hit.scene, false); });
+            engine.editSong (undonames::Action::clipMove, [=] (Song& s) { session::fromPlaylist (s, (std::size_t) index, hit.track, hit.scene, false); });
         }
         else if (const auto pattern = BrowserComponent::draggedPattern (details); pattern >= 0)
             putPattern (hit.track, hit.scene, pattern);
@@ -983,6 +984,17 @@ public:
     int selectedSceneNow() const noexcept { return selectedScene; }
 
     // The Groove Pool under the grid (made the first time it is shown).
+    // round 190yl (C-clipGrid 81904b): Live's Ctrl+T / Ctrl+Shift+T from any panel (core/LiveKeys.h): a new audio or MIDI
+    // track right of the selected one (the last track when none is selected)
+    void insertTrackFromKey (bool midi)
+    {
+        const auto tracks = (int) engine.getSong().playlistTracks.size();
+        const auto at = selectedTrack >= 0 ? selectedTrack : juce::jmax (0, tracks - 1);
+        if (midi)
+            insertMidiTrackNow (at);
+        else
+            insertAudioTrackNow (at);
+    }
     void showGroovePool (bool show)
     {
         if (show && groovePool == nullptr)
@@ -1160,7 +1172,7 @@ public:
             return true;
         }
         // round 190rs (G-30): Live's Insert MIDI Track (Ctrl+Shift+T) and Insert Return Track (Ctrl+Alt+T), right of the
-        // selected track; free keys in this layout (Ctrl+T stays the typing keyboard)
+        // selected track; free keys in this layout (round 190yl: Ctrl+T, Live's Insert Audio Track, from any panel: core/LiveKeys.h)
         if (key.getModifiers().isCommandDown() && juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) code) == 'T')
         {
             const auto shift = key.getModifiers().isShiftDown(), alt = key.getModifiers().isAltDown();
@@ -1180,7 +1192,7 @@ public:
             if (pickedLive()) // round 190xt: every Ctrl+click-picked slot, one undo step
             {
                 const auto slots = picked;
-                engine.editSong ([slots] (Song& s) {
+                engine.editSong (undonames::Action::clipDelete, [slots] (Song& s) {
                     for (const auto& [t, r] : slots)
                         launcher::clearClip (s, t, r);
                 });
@@ -1191,7 +1203,7 @@ public:
             {
                 const auto t0 = juce::jmin (rangeTrack0, selectedTrack), t1 = juce::jmax (rangeTrack0, selectedTrack);
                 const auto r0 = juce::jmin (rangeScene0, selectedScene), r1 = juce::jmax (rangeScene0, selectedScene);
-                engine.editSong ([=] (Song& s) {
+                engine.editSong (undonames::Action::clipDelete, [=] (Song& s) {
                     for (int t = t0; t <= t1; ++t)
                         for (int r = r0; r <= r1; ++r)
                             launcher::clearClip (s, t, r);
@@ -1200,7 +1212,7 @@ public:
                 return true;
             }
             const int t = selectedTrack, r = selectedScene;
-            engine.editSong ([t, r] (Song& s) { launcher::clearClip (s, t, r); });
+            engine.editSong (undonames::Action::clipDelete, [t, r] (Song& s) { launcher::clearClip (s, t, r); });
             repaint();
             return true;
         }
@@ -2764,7 +2776,7 @@ public:
             copiedSlot.reset();
             copiedSlotStamp = PlaylistComponent::copiedStamp();
             if (cutToo)
-                engine.editSong ([=] (Song& s) { session::clearBlock (s, t0, s0, t1, s1); });
+                engine.editSong (undonames::Action::clipCut, [=] (Song& s) { session::clearBlock (s, t0, s0, t1, s1); });
             repaint();
             return;
         }
@@ -2781,7 +2793,7 @@ public:
         copiedSlot = std::move (content);
         copiedSlotStamp = PlaylistComponent::copiedStamp();
         if (cutToo)
-            engine.editSong ([=] (Song& s) { launcher::clearClip (s, track, scene); });
+            engine.editSong (undonames::Action::clipCut, [=] (Song& s) { launcher::clearClip (s, track, scene); });
         repaint();
     }
     // round 190ne (core/TrackClips.h): what a copied slot's track clip gives the shared clipboard
@@ -2812,7 +2824,7 @@ public:
             if (! clips.empty())
             {
                 clips.resize (1);
-                engine.editSong ([&incoming, track, scene] (Song& s) {
+                engine.editSong (undonames::Action::clipPaste, [&incoming, track, scene] (Song& s) {
                     const auto pasted = crosspaste::importClips (s, incoming->fragment);
                     if (! pasted.empty())
                         session::putClip (s, pasted.front(), track, scene);
@@ -2824,14 +2836,14 @@ public:
         }
         if (copiedBlock && copiedSlotStamp == PlaylistComponent::copiedStamp()) // round 190lx (DL-29): top-left on the slot
         {
-            engine.editSong ([=, block = *copiedBlock] (Song& s) { session::pasteBlock (s, track, scene, block); });
+            engine.editSong (undonames::Action::clipPaste, [=, block = *copiedBlock] (Song& s) { session::pasteBlock (s, track, scene, block); });
             if (copiedBlock->tracks > 1 || copiedBlock->scenes > 1)
                 selectRectangle (track, scene, track + copiedBlock->tracks - 1, scene + copiedBlock->scenes - 1);
             repaint();
             return;
         }
         if (copiedSlot && copiedSlotStamp == PlaylistComponent::copiedStamp())
-            engine.editSong ([=, content = *copiedSlot] (Song& s) { session::paste (s, track, scene, content); });
+            engine.editSong (undonames::Action::clipPaste, [=, content = *copiedSlot] (Song& s) { session::paste (s, track, scene, content); });
         else
         {
             // copied in the Playlist: its first pattern or audio clip
@@ -2839,7 +2851,7 @@ public:
             const auto it = std::find_if (clips.begin(), clips.end(), [] (const Clip& c) { return c.kind == ClipKind::pattern || c.kind == ClipKind::audio; });
             if (it == clips.end())
                 return;
-            engine.editSong ([=, clip = *it, carried = PlaylistComponent::copiedPatterns()] (Song& s) {
+            engine.editSong (undonames::Action::clipPaste, [=, clip = *it, carried = PlaylistComponent::copiedPatterns()] (Song& s) {
                 std::vector<Clip> one { clip };
                 trackclips::materialize (s, one, carried); // (round 190ne: a copied track clip comes back as a copy of its own)
                 session::putClip (s, one.front(), track, scene);
@@ -2852,14 +2864,14 @@ public:
         if (int t0, s0, t1, s1; rangeAround (track, scene, t0, s0, t1, s1)) // round 190lx (DL-29): the rectangle, under it
         {
             auto at = -1;
-            engine.editSong ([&] (Song& s) { at = session::duplicateBlock (s, t0, s0, t1, s1); });
+            engine.editSong (undonames::Action::clipDuplicate, [&] (Song& s) { at = session::duplicateBlock (s, t0, s0, t1, s1); });
             if (at >= 0)
                 selectRectangle (t0, at, t1, at + (s1 - s0));
             repaint();
             return;
         }
         auto to = -1;
-        engine.editSong ([&] (Song& s) { to = session::duplicate (s, track, scene); });
+        engine.editSong (undonames::Action::clipDuplicate, [&] (Song& s) { to = session::duplicate (s, track, scene); });
         if (to >= 0)
         {
             selectedScene = to;
@@ -2870,7 +2882,7 @@ public:
     }
     void insertEmptyClip (int track, int scene)
     {
-        engine.editSong ([=] (Song& s) { session::insertEmptyClip (s, track, scene); });
+        engine.editSong (undonames::Action::clipAdd, [=] (Song& s) { session::insertEmptyClip (s, track, scene); });
         repaint();
     }
 
@@ -2879,7 +2891,7 @@ public:
     {
         juce::PopupMenu menu;
         const auto set = [this, track, scene] (std::uint32_t id) {
-            engine.editSong ([=] (Song& s) { groove::setClipGroove (s, track, scene, id); });
+            engine.editSong (undonames::Action::clipEdit, [=] (Song& s) { groove::setClipGroove (s, track, scene, id); });
             repaint();
         };
         menu.addItem (tr ("None"), true, current == 0, [set] { set (0); });
@@ -3054,7 +3066,7 @@ public:
             menu.addItem (tr ("Copy") + "\tCtrl+C", [this, track, scene] { copySlot (track, scene, false); });
             menu.addItem (tr ("Duplicate") + "\tCtrl+D", [this, track, scene] { duplicateSlot (track, scene); });
             menu.addItem (tr ("Delete") + "\tDel", [this, track, scene] {
-                engine.editSong ([=] (Song& s) { launcher::clearClip (s, track, scene); });
+                engine.editSong (undonames::Action::clipDelete, [=] (Song& s) { launcher::clearClip (s, track, scene); });
                 repaint();
             });
             menu.addSeparator();
@@ -3130,7 +3142,7 @@ public:
             menu.addItem (tr ("Paste") + "\tCtrl+V", canPaste(), false, [this, track, scene] { pasteSlot (track, scene); });
             menu.addItem (tr ("Duplicate") + "\tCtrl+D", [this, track, scene] { duplicateSlot (track, scene); });
             menu.addItem (tr ("Delete") + "\tDel", [this, track, scene] { // (round 190kn, DL-26: Live's shortcut column)
-                engine.editSong ([=] (Song& s) { launcher::clearClip (s, track, scene); });
+                engine.editSong (undonames::Action::clipDelete, [=] (Song& s) { launcher::clearClip (s, track, scene); });
                 repaint();
             });
         }
@@ -3141,7 +3153,7 @@ public:
                           [this, track, scene] { insertEmptyClip (track, scene); });
             const auto has = launcher::hasStopButton (*grid, track, scene);
             menu.addItem (tr ("Stop button (a scene stops this track here)"), true, has, [this, track, scene, has] {
-                engine.editSong ([=] (Song& s) { launcher::setStopButton (s, track, scene, ! has); });
+                engine.editSong (undonames::Action::clipEdit, [=] (Song& s) { launcher::setStopButton (s, track, scene, ! has); });
                 repaint();
             });
         }
@@ -3192,7 +3204,7 @@ private:
         static const ClipFollow none;
         const auto& f = grid != nullptr && scene >= 0 && scene < (int) grid->scenes.size() ? grid->scenes[(std::size_t) scene].follow : none;
         const auto edit = [this, scene] (std::function<void (ClipFollow&)> fn) {
-            engine.editSong ([scene, fn] (Song& s) {
+            engine.editSong (undonames::Action::clipEdit, [scene, fn] (Song& s) {
                 auto& g = launcher::ensureGrid (s);
                 while ((int) g.scenes.size() <= scene)
                     g.scenes.emplace_back();
@@ -3301,12 +3313,12 @@ public:
     // round 190rs (G-30): Live's track commands, from the header menu and their keys (core/SessionKeys.h), one undo step each
     void duplicateTrackNow (int track)
     {
-        engine.editSong ([track] (Song& s) { session::duplicateTrack (s, track); });
+        engine.editSong (undonames::Action::trackDuplicate, [track] (Song& s) { session::duplicateTrack (s, track); });
         repaint();
     }
     void deleteTrackNow (int track)
     {
-        engine.editSong ([track] (Song& s) { noteedit::removeTrack (s, track); });
+        engine.editSong (undonames::Action::trackDelete, [track] (Song& s) { noteedit::removeTrack (s, track); });
         selectedTrack = juce::jmax (0, juce::jmin (selectedTrack, track - 1));
         clearRange();
         repaint();
@@ -3318,7 +3330,7 @@ public:
         noteedit::insertTrack (trial, track + 1);
         if (! trackmodes::makeAudioTrack (trial, track + 1))
             return;
-        engine.editSong ([track] (Song& s) {
+        engine.editSong (undonames::Action::trackInsert, [track] (Song& s) {
             noteedit::insertTrack (s, track + 1);
             trackmodes::makeAudioTrack (s, track + 1);
         });
@@ -3329,7 +3341,7 @@ public:
     }
     void insertMidiTrackNow (int track)
     {
-        engine.editSong ([track] (Song& s) { noteedit::insertTrack (s, track + 1); });
+        engine.editSong (undonames::Action::trackInsertMidi, [track] (Song& s) { noteedit::insertTrack (s, track + 1); });
         selectedTrack = track + 1;
         clearRange();
         repaint();
@@ -3339,7 +3351,7 @@ public:
     {
         if ((int) sessionmixer::returnsOf (engine.getSong()).size() >= sessionmixer::maxReturns)
             return;
-        engine.editSong ([] (Song& s) {
+        engine.editSong (undonames::Action::insertAdd, [] (Song& s) {
             launcher::ensureGrid (s);
             sessionmixer::insertReturn (s, "Return");
         });
@@ -3393,7 +3405,8 @@ public:
         // MIDI track says; a return after the others)
         menu.addSeparator();
         {
-            menu.addItem (tr ("Insert Audio Track"), [this, track] { insertAudioTrackNow (track); }); // (Live's Ctrl+T is LYNX's typing keyboard)
+            menu.addItem (tr ("Insert Audio Track") + livekeys::menuKey (livekeys::Command::insertAudioTrack, layoutstyle::current()),
+                          [this, track] { insertAudioTrackNow (track); }); // (round 190yl: Live's Ctrl+T, core/LiveKeys.h)
         }
         menu.addItem (tr ("Insert MIDI Track") + sessionkeys::menuKey (sessionkeys::Command::gridInsertMidiTrack), [this, track] { insertMidiTrackNow (track); });
         menu.addItem (tr ("Insert Return Track") + sessionkeys::menuKey (sessionkeys::Command::gridInsertReturnTrack),
@@ -3410,7 +3423,7 @@ public:
         menu.addSeparator();
         const auto colour = track < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) track].colour : 0u;
         menu.addSubMenu (tr ("Change color"), ui::colourMenu (colour, [this, track] (std::uint32_t c) {
-            engine.editSong ([track, c] (Song& s) {
+            engine.editSong (undonames::Action::trackName, [track, c] (Song& s) {
                 if ((int) s.playlistTracks.size() <= track)
                     s.playlistTracks.resize ((std::size_t) track + 1);
                 s.playlistTracks[(std::size_t) track].colour = c;
@@ -3419,7 +3432,7 @@ public:
         }, mouseArea()));
         {
             menu.addItem (tr ("Assign Track Color to Clips"), gridClips, false, [this, track] {
-                engine.editSong ([track] (Song& s) { session::assignTrackColourToClips (s, track); });
+                engine.editSong (undonames::Action::clipColour, [track] (Song& s) { session::assignTrackColourToClips (s, track); });
                 repaint();
             });
         }
@@ -3437,7 +3450,7 @@ public:
             });
             const auto hidden = trackstates::isHidden (song, track);
             menu.addItem (tr ("Show Track"), true, ! hidden, [this, track, hidden] { // (issue #429: the tick means shown, as Show ghost notes)
-                engine.editSong ([track, hidden] (Song& s) { trackstates::setHidden (s, { track }, ! hidden); });
+                engine.editSong (undonames::Action::trackEdit, [track, hidden] (Song& s) { trackstates::setHidden (s, { track }, ! hidden); });
                 repaint();
             });
         }
@@ -3455,7 +3468,7 @@ public:
         menu.addItem (tr ("Cancel Scene Launch"), queuedScene >= 0, false, [this] { cancelSceneLaunch(); });
         menu.addSeparator();
         menu.addItem (tr ("Insert scene") + sessionkeys::menuKey (sessionkeys::Command::gridInsertScene), [this, scene] {
-            engine.editSong ([scene] (Song& s) { launcher::insertScene (s, scene); });
+            engine.editSong (undonames::Action::sceneInsert, [scene] (Song& s) { launcher::insertScene (s, scene); });
             clampScroll();
             repaint();
         });
@@ -3471,7 +3484,7 @@ public:
         static const ClipGridScene unnamed;
         const auto& info = grid != nullptr && scene < (int) grid->scenes.size() ? grid->scenes[(std::size_t) scene] : unnamed;
         menu.addSubMenu (tr ("Change color"), ui::colourMenu (info.colour, [this, scene] (std::uint32_t c) {
-            engine.editSong ([scene, c] (Song& s) {
+            engine.editSong (undonames::Action::sceneEdit, [scene, c] (Song& s) {
                 auto& g = launcher::ensureGrid (s);
                 while ((int) g.scenes.size() <= scene)
                     g.scenes.emplace_back();
@@ -3483,10 +3496,10 @@ public:
         menu.addItem (info.tempo > 0.0 ? tr ("Scene tempo: {0} (remove)", { juce::String (info.tempo, 2) })
                                        : tr ("Scene tempo: take {0} when launched", { juce::String (tempo, 2) }),
                       [this, scene, tempo, had = info.tempo > 0.0] {
-                          engine.editSong ([=] (Song& s) { session::setSceneTempo (s, scene, had ? 0.0 : tempo); });
+                          engine.editSong (undonames::Action::sceneEdit, [=] (Song& s) { session::setSceneTempo (s, scene, had ? 0.0 : tempo); });
                       });
         if (info.beatsPerBar > 0)
-            menu.addItem (tr ("Disable scene time signature"), [this, scene] { engine.editSong ([scene] (Song& s) { session::setSceneBeats (s, scene, 0); }); });
+            menu.addItem (tr ("Disable scene time signature"), [this, scene] { engine.editSong (undonames::Action::sceneEdit, [scene] (Song& s) { session::setSceneBeats (s, scene, 0); }); });
         menu.addSubMenu (tr ("Follow Action"), sceneFollowMenu (scene)); // round 190lr (DL-14)
         menu.addSeparator();
         addGridOptions (menu);
@@ -3506,7 +3519,7 @@ public:
         menu.addItem (tr ("Rename") + sessionkeys::menuKey (sessionkeys::Command::gridRename), [this, scene] { renameScene (scene); });
         menu.addSeparator();
         menu.addItem (tr ("Insert Scene") + sessionkeys::menuKey (sessionkeys::Command::gridInsertScene), [this, scene] {
-            engine.editSong ([scene] (Song& s) { launcher::insertScene (s, scene); });
+            engine.editSong (undonames::Action::sceneInsert, [scene] (Song& s) { launcher::insertScene (s, scene); });
             clampScroll();
             repaint();
         });
@@ -3543,15 +3556,15 @@ public:
         menu.addItem (info.tempo > 0.0 ? tr ("Scene tempo: {0} (remove)", { juce::String (info.tempo, 2) })
                                        : tr ("Scene tempo: take {0} when launched", { juce::String (tempo, 2) }),
                       [this, scene, tempo, had = info.tempo > 0.0] {
-                          engine.editSong ([=] (Song& s) { session::setSceneTempo (s, scene, had ? 0.0 : tempo); });
+                          engine.editSong (undonames::Action::sceneEdit, [=] (Song& s) { session::setSceneTempo (s, scene, had ? 0.0 : tempo); });
                       });
         if (info.beatsPerBar > 0)
-            menu.addItem (tr ("Disable scene time signature"), [this, scene] { engine.editSong ([scene] (Song& s) { session::setSceneBeats (s, scene, 0); }); });
+            menu.addItem (tr ("Disable scene time signature"), [this, scene] { engine.editSong (undonames::Action::sceneEdit, [scene] (Song& s) { session::setSceneBeats (s, scene, 0); }); });
         menu.addSubMenu (tr ("Follow Action"), sceneFollowMenu (scene)); // round 190lr (DL-14)
         // round 190xt (190xe KLM gap 2): Live's colours inline at the scene menu's end [SHOT als035_190xe/shots/klm-live12c.png]
         menu.addSeparator();
         ui::addColourSwatches (menu, info.colour, [this, scene] (std::uint32_t c) {
-            engine.editSong ([scene, c] (Song& s) {
+            engine.editSong (undonames::Action::sceneEdit, [scene, c] (Song& s) {
                 auto& g = launcher::ensureGrid (s);
                 while ((int) g.scenes.size() <= scene)
                     g.scenes.emplace_back();
@@ -3665,14 +3678,14 @@ private:
     void insertSceneBelow (int scene)
     {
         auto at = -1;
-        engine.editSong ([scene, &at] (Song& s) { at = launcher::insertScene (s, scene + 1); });
+        engine.editSong (undonames::Action::sceneInsert, [scene, &at] (Song& s) { at = launcher::insertScene (s, scene + 1); });
         selectNewScene (at);
     }
 
     int duplicateScene (int scene)
     {
         auto at = -1;
-        engine.editSong ([scene, &at] (Song& s) { at = session::duplicateScene (s, scene); });
+        engine.editSong (undonames::Action::sceneDuplicate, [scene, &at] (Song& s) { at = session::duplicateScene (s, scene); });
         selectNewScene (at);
         return at;
     }
@@ -3682,7 +3695,7 @@ private:
         const auto* grid = gridOf();
         if (grid == nullptr || grid->scenes.size() <= 1 || scene >= (int) grid->scenes.size())
             return;
-        engine.editSong ([scene] (Song& s) { launcher::removeScene (s, scene); });
+        engine.editSong (undonames::Action::sceneDelete, [scene] (Song& s) { launcher::removeScene (s, scene); });
         selectedScene = juce::jmax (0, selectedScene - (selectedScene >= scene ? 1 : 0));
         clampScroll();
         repaint();
@@ -3705,7 +3718,7 @@ private:
     {
         const auto playing = given != nullptr ? *given : playingRows();
         auto at = -1;
-        engine.editSong ([&] (Song& s) { at = session::captureScene (s, scene, playing); });
+        engine.editSong (undonames::Action::sceneCapture, [&] (Song& s) { at = session::captureScene (s, scene, playing); });
         selectNewScene (at);
         return at;
     }
@@ -3737,13 +3750,13 @@ private:
         if (fieldKind == 1)
         {
             const auto bpm = e.mods.isCommandDown() ? fieldStart + dy * 0.01 : session::sceneTempoDragged (fieldStart, dy);
-            engine.editSong ([scene, bpm] (Song& s) { session::setSceneTempo (s, scene, bpm); }, undoable);
+            engine.editSong (undonames::Action::sceneEdit, [scene, bpm] (Song& s) { session::setSceneTempo (s, scene, bpm); }, undoable);
         }
         else
         {
             const auto beats = fieldKind == 2 ? session::sceneBeatsDragged ((int) fieldStart, dy) : fieldOtherPart;
             const auto unit = fieldKind == 3 ? session::sceneUnitDragged ((int) fieldStart, dy) : fieldOtherPart;
-            engine.editSong ([scene, beats, unit] (Song& s) { session::setSceneSignature (s, scene, beats, unit); }, undoable);
+            engine.editSong (undonames::Action::sceneEdit, [scene, beats, unit] (Song& s) { session::setSceneSignature (s, scene, beats, unit); }, undoable);
         }
         repaint();
     }
@@ -3773,9 +3786,9 @@ private:
             const auto unitText = typed.fromFirstOccurrenceOf ("/", false, false).trim();
             const auto unit = unitText.containsAnyOf ("0123456789") ? unitText.getIntValue() : 4;
             if (field == 1)
-                self->engine.editSong ([scene, v = text.getDoubleValue()] (Song& s) { session::setSceneTempo (s, scene, v); });
+                self->engine.editSong (undonames::Action::sceneEdit, [scene, v = text.getDoubleValue()] (Song& s) { session::setSceneTempo (s, scene, v); });
             else
-                self->engine.editSong ([scene, v = text.getIntValue(), unit] (Song& s) { session::setSceneSignature (s, scene, juce::jmax (1, v), unit); });
+                self->engine.editSong (undonames::Action::sceneEdit, [scene, v = text.getIntValue(), unit] (Song& s) { session::setSceneSignature (s, scene, juce::jmax (1, v), unit); });
             self->repaint();
         }), false);
     }
@@ -3805,9 +3818,9 @@ public:
         if (field == 1 ? info.tempo <= 0.0 : info.beatsPerBar <= 0)
             return;
         if (field == 1)
-            engine.editSong ([scene] (Song& s) { session::setSceneTempo (s, scene, 0.0); });
+            engine.editSong (undonames::Action::sceneEdit, [scene] (Song& s) { session::setSceneTempo (s, scene, 0.0); });
         else
-            engine.editSong ([scene] (Song& s) { session::setSceneBeats (s, scene, 0); });
+            engine.editSong (undonames::Action::sceneEdit, [scene] (Song& s) { session::setSceneBeats (s, scene, 0); });
         repaint();
     }
 
@@ -3826,7 +3839,7 @@ private:
             if (result == 1 && self != nullptr)
             {
                 const auto name = owned->getTextEditorContents ("name").trim().toStdString();
-                self->engine.editSong ([=] (Song& s) {
+                self->engine.editSong (undonames::Action::trackName, [=] (Song& s) {
                     if ((int) s.playlistTracks.size() <= track)
                         s.playlistTracks.resize ((std::size_t) track + 1);
                     s.playlistTracks[(std::size_t) track].name = name;
@@ -3944,7 +3957,7 @@ private:
                                      if (self == nullptr)
                                          return;
                                      const auto name = text.toStdString();
-                                     self->engine.editSong ([=] (Song& s) {
+                                     self->engine.editSong (undonames::Action::sceneEdit, [=] (Song& s) {
                                          auto& g = launcher::ensureGrid (s); // (a row shown under the last scene becomes one)
                                          while ((int) g.scenes.size() <= scene)
                                              g.scenes.emplace_back();
@@ -3964,7 +3977,7 @@ private:
             if (result == 1 && self != nullptr)
             {
                 const auto name = owned->getTextEditorContents ("name").toStdString();
-                self->engine.editSong ([=] (Song& s) {
+                self->engine.editSong (undonames::Action::sceneEdit, [=] (Song& s) {
                     auto& g = launcher::ensureGrid (s); // (a row shown under the last scene becomes one)
                     while ((int) g.scenes.size() <= scene)
                         g.scenes.emplace_back();
@@ -4433,6 +4446,12 @@ void setClipGridPickListener (juce::Component& grid, std::function<void (int, in
 {
     if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
         g->onPick = std::move (listener);
+}
+
+void clipGridInsertTrack (juce::Component& grid, bool midi)
+{
+    if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
+        g->insertTrackFromKey (midi);
 }
 
 void setClipGridGroovePoolShown (juce::Component& grid, bool shown)

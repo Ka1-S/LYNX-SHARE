@@ -297,8 +297,9 @@ public:
     bool keyPressed (const juce::KeyPress& key) override { return handleKey (key); }
 
 private:
-    // FL's first row "Other projects..." (only without a search), then the recent projects
-    int firstRecentRow() const noexcept { return search.getText().trim().isEmpty() ? 1 : 0; }
+    // FL's first row "Other projects..." (only without a search), then the recent projects. Round 190yl (audit
+    // C-startPage 6a8fd1): a search that matches nothing keeps the row, so the list never leaves a dead end.
+    int firstRecentRow() const noexcept { return search.getText().trim().isEmpty() || shown.empty() ? 1 : 0; }
 
     static void paintRowBack (juce::Graphics& g, juce::Rectangle<int> area, bool selected)
     {
@@ -352,6 +353,38 @@ private:
     {
         recentList.selectRow (row);
         openSelected();
+    }
+    // round 190yl (audit C-startPage 907248): a recent project's right-click: Open, Locate... (a missing one), Show in
+    // folder, Remove from the list
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            return;
+        const auto index = row - firstRecentRow();
+        if (index < 0 || index >= (int) shown.size())
+            return;
+        recentList.selectRow (row);
+        const auto r = host.recent[(std::size_t) shown[(std::size_t) index]];
+        const auto path = u8 (r.path);
+        juce::PopupMenu menu;
+        menu.addItem (tr ("Open"), r.exists, false, [this] { openSelected(); });
+        if (host.locate != nullptr)
+            menu.addItem (tr ("Locate..."), ! r.exists, false, [this, path] { host.locate (path); });
+        menu.addItem (tr ("Show in folder"), r.exists, false, [path] { juce::File (path).revealToUser(); });
+        if (host.forget != nullptr)
+        {
+            menu.addSeparator();
+            menu.addItem (tr ("Remove from the list"), [safe = juce::Component::SafePointer<Card> (this), path] {
+                if (safe == nullptr)
+                    return;
+                safe->host.forget (path);
+                auto& list = safe->host.recent;
+                list.erase (std::remove_if (list.begin(), list.end(), [&path] (const startpage::Recent& x) { return u8 (x.path) == path; }), list.end());
+                safe->refilter();
+                safe->recentList.updateContent();
+            });
+        }
+        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
     }
     void returnKeyPressed (int) override { openSelected(); }
     juce::String getTooltipForRow (int row) override

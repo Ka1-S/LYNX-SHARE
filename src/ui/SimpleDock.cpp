@@ -18,6 +18,8 @@
 #include "core/GoalKnobs.h"
 #include "core/KeyFollow.h"
 #include "core/MixerOps.h"
+#include "core/SlotCopy.h"  // (round 190yl: Paste effect chain)
+#include "core/StandIns.h" // (round 190yl: freeze::frozenByInsert)
 #include "core/SimplePads.h"
 #include "core/SimpleSteps.h"
 #include "core/SmartControls.h"
@@ -643,6 +645,9 @@ public:
             menu.addSubMenu (tr ("Delete one of my presets"), bin);
         }
         menu.addSeparator();
+        // round 190yl (audit C-simpleDock 4f5791): the chain to another track, as the Mixer copies an insert's state
+        menu.addItem (tr ("Copy effect chain"), hasEffects(), false, [this] { copyChain(); });
+        menu.addItem (tr ("Paste effect chain"), ! chainClipboard().slots.empty() && insert > 0, false, [this] { pasteChain(); });
         menu.addItem (tr ("Remove all effects"), hasEffects(), false, [this] {
             const auto t = insert;
             engine.editSongStructural ([t] (Song& s) { chains::applyChain (s, t, {}, 1.0f, {}); });
@@ -1076,6 +1081,56 @@ private:
     {
         const auto& song = engine.getSong();
         return insert >= 0 && insert < (int) song.mixer.size() && ! song.mixer[(std::size_t) insert].effects.empty();
+    }
+
+    // round 190yl (audit C-simpleDock 4f5791): Copy / Paste effect chain (the slots with their running plugins' states,
+    // the Blend and the sound's name), as the Mixer's insert state is copied (ui/SlotCopyDrag.cpp)
+    struct ChainClipboard
+    {
+        std::vector<EffectSlot> slots;
+        float blend = 1.0f;
+        std::string name;
+    };
+    static ChainClipboard& chainClipboard()
+    {
+        static ChainClipboard c;
+        return c;
+    }
+    void copyChain()
+    {
+        const auto& song = engine.getSong();
+        if (! hasEffects())
+            return;
+        ChainClipboard c;
+        const auto& fx = song.mixer[(std::size_t) insert].effects;
+        for (std::size_t i = 0; i < fx.size(); ++i)
+        {
+            auto live = engine.liveEffectSlot (insert, (int) i);
+            c.slots.push_back (live ? std::move (*live) : fx[i]);
+        }
+        c.blend = song.mixer[(std::size_t) insert].chainBlend;
+        c.name = song.mixer[(std::size_t) insert].chainPreset;
+        chainClipboard() = std::move (c);
+        ui::postHint ({ tr ("Effect chain copied: Paste effect chain puts it on another track"), {}, false, false }, 2500);
+    }
+    void pasteChain()
+    {
+        const auto& song = engine.getSong();
+        const auto& c = chainClipboard();
+        if (c.slots.empty() || insert <= 0 || insert >= (int) song.mixer.size())
+            return;
+        if (const auto channel = freeze::frozenByInsert (song, insert); channel >= 0)
+        {
+            ui::postNotice ({ tr ("{0} is frozen with its effects: Unfreeze the track to edit them",
+                                  { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) }), {} }, 3000);
+            return;
+        }
+        std::vector<EffectSlot> copies;
+        for (const auto& slot : c.slots)
+            copies.push_back (slotcopy::copyOf (slot, insert, slotcopy::Mode::exact)); // (new devices; the settings as they are)
+        const auto t = insert;
+        const AudioEngine::NamedEdit named (engine, undonames::Action::insertState);
+        engine.editSongStructural ([t, copies, blend = c.blend, name = c.name] (Song& s) { chains::applyChain (s, t, copies, blend, name); });
     }
 
     int nextFreeRow() const
@@ -2101,7 +2156,10 @@ public:
             // ink of the pad at rest, as BandLab's glyph keeps its colour
             const auto rest = has ? tint.withMultipliedBrightness (0.55f).withMultipliedSaturation (0.8f) : colour::bg2;
             const auto press = pressShown[(std::size_t) p];
-            const auto fill = has && press > 0.0f ? rest.withMultipliedBrightness (1.0f - pressDepth * press) : rest;
+            // round 190yl (audit C-simpleSampler 34d1f8): the pad under the mouse lifts a little (the theme's hover rule)
+            const auto hovered = p == hoverPad && press <= 0.0f;
+            const auto fill = has && press > 0.0f ? rest.withMultipliedBrightness (1.0f - pressDepth * press)
+                              : hovered ? rest.withMultipliedBrightness (1.12f) : rest;
             const auto ink = ui::simplelook::inkOn (rest);
             if (has)
             {
@@ -2112,7 +2170,7 @@ public:
             }
             else
             {
-                fillRoundRect (g, r, radius::md, p == dropTarget ? colour::bg4 : colour::bg2);
+                fillRoundRect (g, r, radius::md, p == dropTarget ? colour::bg4 : hovered ? colour::bg5 : colour::bg2);
                 juce::Path frame, dashed;
                 frame.addRoundedRectangle (r.reduced (0.5f), radius::md);
                 const float dashes[] { 3.0f, 3.0f };
@@ -2436,6 +2494,19 @@ private:
             repaint();
         }
     }
+    void mouseMove (const juce::MouseEvent& e) override { setHoverPad (padAt (e.getPosition())); } // (round 190yl, 34d1f8)
+    void mouseExit (const juce::MouseEvent&) override { setHoverPad (-1); }
+    void setHoverPad (int p)
+    {
+        if (p == hoverPad)
+            return;
+        if (hoverPad >= 0)
+            repaint (padBounds (hoverPad).expanded (2));
+        hoverPad = p;
+        if (p >= 0)
+            repaint (padBounds (p).expanded (2));
+    }
+    int hoverPad = -1;
 
     std::int64_t framesOf (const ChannelDef& c)
     {
@@ -2626,7 +2697,7 @@ private:
         {
             mine.addItem (f.getFileNameWithoutExtension(), [this, f] { openKit (f); });
             rename.addItem (f.getFileNameWithoutExtension(), [this, f] { askRename (f); });
-            remove.addItem (f.getFileNameWithoutExtension(), [f] { f.moveToTrash(); });
+            remove.addItem (f.getFileNameWithoutExtension(), [f] { confirmDeleteKit (f); });
         }
         m.addSubMenu (tr ("My kits"), mine, ! sorted.isEmpty());
         m.addItem (tr ("Fill the pads from a folder..."), track >= 0, false, [this] { chooseKitFolder(); });
@@ -2636,6 +2707,17 @@ private:
         return m;
     }
     void showKitMenu() { kitMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&kit)); }
+    // round 190yl (audit C-simpleSampler 964ffe): a kit goes to the recycle bin only after asking (one click did it)
+    static void confirmDeleteKit (const juce::File& f)
+    {
+        juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::WarningIcon, tr ("Delete a kit"),
+                                            tr ("Move \"{0}\" to the recycle bin?", { f.getFileName() }), tr ("Delete"), tr ("Cancel"), nullptr,
+                                            juce::ModalCallbackFunction::create ([f] (int result) {
+                                                if (result != 0 && ! f.moveToTrash())
+                                                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Delete a kit"),
+                                                                                            tr ("The file could not be deleted."));
+                                            }));
+    }
 
     void askKitName()
     {
@@ -2928,18 +3010,23 @@ private:
         recordingPad = selected;
         engine.getMeters().capture.setSource (AudioCapture::input);
         recording = true;
-        recorder.tick = [this] { pullRecording(); };
+        recorder.tick = [this] { pullRecording (true); };
         recorder.startTimerHz (20);
         update();
     }
-    void pullRecording()
+    // `atLimitStops`: the timer's pull, which ends a take at maxPadSeconds. Round 190yl (audit C-simpleSampler 9380d2):
+    // that stop is told in the hint bar (it was silent), and Stop's own last pull no longer re-enters Stop at the limit.
+    void pullRecording (bool atLimitStops = false)
     {
         std::vector<float> l, r;
         engine.getMeters().capture.pull (l, r);
         recL.insert (recL.end(), l.begin(), l.end());
         recR.insert (recR.end(), r.begin(), r.end());
-        if ((double) recL.size() >= recRate * maxPadSeconds) // (a pad holds a sound, not a song: it stops by itself)
+        if (atLimitStops && (double) recL.size() >= recRate * maxPadSeconds) // (a pad holds a sound, not a song: it stops by itself)
+        {
             stopPadRecording();
+            ui::postHint ({ tr ("A pad holds up to {0} seconds: recording stopped", { juce::String ((int) maxPadSeconds) }), {}, false, false }, 4000);
+        }
     }
     void releaseInput()
     {
@@ -3204,12 +3291,12 @@ void SimpleDock::refresh()
     instrumentButton.setVisible (instrumentTab);
     keyboardButton.setVisible (playTabs);
     editorButton.setVisible (playTabs);
-    trackerButton.setVisible (playTabs);
+    trackerButton.setVisible (playTabs && simpletracks::trackerTab); // (round 190yl: a LYNX extra, off by default)
     padsButton.setVisible (padsTab);
     stepsButton.setVisible (stepsTab);
     controlsTab = track >= 0 && insert > 0 && insert < (int) song.mixer.size();
     controlsButton.setVisible (controlsTab);
-    if ((tab == Tab::instrument && ! instrumentTab) || ((tab == Tab::keyboard || tab == Tab::editor || tab == Tab::tracker) && ! playTabs) || (tab == Tab::pads && ! padsTab)
+    if ((tab == Tab::instrument && ! instrumentTab) || ((tab == Tab::keyboard || tab == Tab::editor || tab == Tab::tracker) && ! playTabs) || (tab == Tab::tracker && ! simpletracks::trackerTab) || (tab == Tab::pads && ! padsTab)
         || (tab == Tab::controls && ! controlsTab) || (tab == Tab::steps && ! stepsTab))
         tab = Tab::effects;
     if (! tabChosen && (instrumentTab || playTabs))
@@ -3236,7 +3323,7 @@ void SimpleDock::refresh()
 void SimpleDock::setTab (Tab t)
 {
     tabChosen = true; // (a refresh keeps a tab that was asked for)
-    if ((t == Tab::instrument && ! instrumentTab) || ((t == Tab::keyboard || t == Tab::editor || t == Tab::tracker) && ! playTabs) || (t == Tab::pads && ! padsTab)
+    if ((t == Tab::instrument && ! instrumentTab) || ((t == Tab::keyboard || t == Tab::editor || t == Tab::tracker) && ! playTabs) || (t == Tab::tracker && ! simpletracks::trackerTab) || (t == Tab::pads && ! padsTab)
         || (t == Tab::controls && ! controlsTab) || (t == Tab::steps && ! stepsTab))
         t = Tab::effects;
     const auto padsBefore = tab == Tab::pads;
@@ -3254,7 +3341,11 @@ void SimpleDock::cycleTab()
     if (instrumentTab)
         shown.push_back (Tab::instrument);
     if (playTabs)
-        shown.push_back (Tab::keyboard), shown.push_back (Tab::editor), shown.push_back (Tab::tracker);
+    {
+        shown.push_back (Tab::keyboard), shown.push_back (Tab::editor);
+        if (simpletracks::trackerTab)
+            shown.push_back (Tab::tracker);
+    }
     if (padsTab)
         shown.push_back (Tab::pads);
     if (stepsTab)
@@ -3707,7 +3798,11 @@ void SimpleDock::resized()
     if (instrumentTab)
         shown.push_back (&instrumentButton);
     if (playTabs)
-        shown.push_back (&keyboardButton), shown.push_back (&editorButton), shown.push_back (&trackerButton);
+    {
+        shown.push_back (&keyboardButton), shown.push_back (&editorButton);
+        if (simpletracks::trackerTab)
+            shown.push_back (&trackerButton);
+    }
     if (padsTab)
         shown.push_back (&padsButton);
     if (stepsTab)

@@ -6103,7 +6103,7 @@ juce::String PlaylistComponent::curveValueText (int clip, float value) const
 {
     const auto curve = curveOf (clip);
     if (curve.automation >= 0)
-        return automationPointValueText (engine.getSong().automations[(std::size_t) curve.automation].target, value);
+        return automationPointValueText (engine, engine.getSong().automations[(std::size_t) curve.automation].target, value);
     if (curve.lane == clipenv::panLane)
     {
         const auto pan = juce::roundToInt (clipenv::panOf (value) * 100.0f);
@@ -9352,7 +9352,7 @@ bool PlaylistComponent::makeDragHint (ui::Hint& hint)
             if (drag == Drag::laneTension && autoPoint + 1 < (int) automation.points.size()) // (round 190im, DE-118: the segment's tension)
                 hint.value = tensionText (automation.points[(std::size_t) autoPoint].tension);
             else
-                hint.value = automationPointValueText (automation.target, automation.points[(std::size_t) autoPoint].value) + "  "
+                hint.value = automationPointValueText (engine, automation.target, automation.points[(std::size_t) autoPoint].value) + "  "
                              + position (automation.points[(std::size_t) autoPoint].tick);
             break;
         }
@@ -11008,7 +11008,8 @@ void PlaylistComponent::paintSimpleHeaderControls (juce::Graphics& g, int t, juc
         g.fillRoundedRectangle (fx, fx.getHeight() * 0.5f);
         g.setColour (count > 0 ? colour::accentHover : colour::textSecondary);
         g.setFont (buttonFont);
-        g.drawText (count > 0 ? "FX " + juce::String (count) : juce::String ("+ FX"), fx, juce::Justification::centred, false);
+        // round 190yl (C-simpleTimeline 6b0b29): "Fx ·4", BandLab's word and a count, not FL's "FX 4" (which reads as mixer insert 4)
+        g.drawText (count > 0 ? juce::String::fromUTF8 ("Fx \xc2\xb7") + juce::String (count) : juce::String ("+ Fx"), fx, juce::Justification::centred, false);
     }
 }
 
@@ -17569,7 +17570,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             const auto& automation = song.automations[(std::size_t) a];
             hint.value = lynx::utf8text::toJuce (automation.name);
             if (p.x >= headerWidth)
-                hint.value << "  " << automationPointValueText (automation.target, automation.valueAt (juce::jmax (0.0, xToTick (p.x))));
+                hint.value << "  " << automationPointValueText (engine, automation.target, automation.valueAt (juce::jmax (0.0, xToTick (p.x))));
         }
         return hint;
     }

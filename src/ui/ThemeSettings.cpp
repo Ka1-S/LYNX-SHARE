@@ -983,11 +983,12 @@ private:
             meterZones.setBounds (r.removeFromLeft (juce::jmin (220, r.getWidth() / 3)));
             // (round 190wt: the captions take their text's width; "Yellow fr..." was cut at 100 % in English)
             const auto label = juce::jmin (r.getWidth() / 4, theme::labelColumnWidth ({ &meterYellowLabel, &meterRedLabel }, r.getWidth() / 6, 140));
+            const auto box = juce::jlimit (60, 110, (r.getWidth() - 2 * label - 8) / 2);
             meterYellowLabel.setBounds (r.removeFromLeft (label));
-            meterYellow.setBounds (r.removeFromLeft (juce::jmin (110, r.getWidth() / 2)));
+            meterYellow.setBounds (r.removeFromLeft (juce::jmin (box, r.getWidth() / 2)));
             r.removeFromLeft (8);
             meterRedLabel.setBounds (r.removeFromLeft (label));
-            meterRed.setBounds (r.removeFromLeft (juce::jmin (110, r.getWidth())));
+            meterRed.setBounds (r.removeFromLeft (juce::jmin (box, r.getWidth())));
         }
         adjustNote.setBounds (row (18));
         optionsTitle.setBounds (row (24)); // (FL's Options, round 190od)

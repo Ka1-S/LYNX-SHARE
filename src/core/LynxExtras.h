@@ -156,6 +156,10 @@ inline constexpr Item items[] = {
     { "simple.fxCount", TR_NOOP ("Simple workflow"), TR_NOOP ("FX button shows the effect count, not the preset name"),
       TR_NOOP ("In the Simple layout a track with an effects chain preset keeps the plain \"FX n\" button with its effect count, as the other tracks, so the volume line keeps its width. Off, as in BandLab: a coloured \"Fx <preset name>\" pill. Its only switch is here."),
       "ui-options.txt:simpleFxCount" },
+    // round 190yl (audit C-simpleDock 18b4fd): off by default (an instrument track showed six tabs); add, never remove
+    { "simple.trackerTab", TR_NOOP ("Simple workflow"), TR_NOOP ("Tracker tab in the track dock (LYNX)"),
+      TR_NOOP ("An instrument track's dock in the Simple layout shows a Tracker tab: its notes as rows typed from the keyboard. Off, the dock keeps Instrument, Keyboard, Editor and Effects; the Tracker window stays in the Pattern layout. Its only switch is here."),
+      "ui-options.txt:simpleTrackerTab" },
     { "simple.touchMode", TR_NOOP ("Simple workflow"), TR_NOOP ("Touch mode"),
       TR_NOOP ("For a touch screen: in the Simple layout the controls are finger-sized, two fingers scroll the timeline and the editor and a pinch zooms them, and a long press on a knob opens a value pop-up with - and +. In every layout a long press opens the menu of what is under the finger. A mouse works as before. Suggested once when a finger is first used. Also in the View menu of the Simple layout."),
       "ui-options.txt:touchMode" },
@@ -497,6 +501,10 @@ inline constexpr Item items[] = {
     { "plugins.crashProneSeparate", TR_NOOP ("Plugins"), TR_NOOP ("Crash-prone plugins run in a separate process (LYNX)"),
       TR_NOOP ("Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here."),
       "ui-options.txt:crashProneSeparate" },
+    // round 190yl (K-animation 93d429, ui/Motion.h panelFade): visual only, on by default; FL shows a docked panel at once
+    { "appearance.panelFade", TR_NOOP ("Appearance"), TR_NOOP ("Panels fade in and out (LYNX)"),
+      TR_NOOP ("A docked panel (Channel rack, Mixer, Piano roll...) fades in or out in a tenth of a second when it opens or closes. FL Studio shows and hides it at once. Also switched off, with every other interface animation, by Settings › General › Animations."),
+      "ui-options.txt:panelFade" },
     // issue #422 (round 190xm, ui/Theme.h colour::areas): visual only, on by default
     { "appearance.areaTones", TR_NOOP ("Appearance"), TR_NOOP ("Each area keeps a tone of its own (LYNX)"),
       TR_NOOP ("The top bar gets a baked-in band, the Browser a slightly deeper, cooler tint behind its names and the Mixer a deeper well with a lit top edge, so the areas stand apart. Worked out from the theme's colors. Off: one surface everywhere. Its only switch is here."),

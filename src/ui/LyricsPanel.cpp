@@ -268,7 +268,7 @@ void LyricsPanel::commit()
     dirty = false;
     const auto text = editorText().trimEnd().toStdString();
     if (text != engine.getSong().info.comments)
-        engine.editSong ([&text] (Song& s) { s.info.comments = text; });
+        engine.editSong (undonames::Action::lyricsEdit, [&text] (Song& s) { s.info.comments = text; });
 }
 
 int LyricsPanel::caretLine() const
@@ -299,7 +299,7 @@ void LyricsPanel::markAtPlayhead (double ticks)
     const auto line = caretLine();
     const auto tick = (std::int64_t) std::llround (juce::jmax (0.0, ticks));
     bool ok = false;
-    engine.editSong ([&ok, line, tick] (Song& s) { ok = lyrics::markAtPlayhead (s, line, tick); });
+    engine.editSong (undonames::Action::lyricsPosition, [&ok, line, tick] (Song& s) { ok = lyrics::markAtPlayhead (s, line, tick); });
     if (! ok)
         return;
     refresh();
@@ -364,7 +364,7 @@ void LyricsPanel::showExportMenu()
     menu.addItem (tr ("Remove this line's position"), [this] {
         commit();
         const auto line = caretLine();
-        engine.editSong ([line] (Song& s) { s.info.comments = lyrics::withoutStamp (s.info.comments, line); });
+        engine.editSong (undonames::Action::lyricsPosition, [line] (Song& s) { s.info.comments = lyrics::withoutStamp (s.info.comments, line); });
         refresh();
     });
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (exportButton));

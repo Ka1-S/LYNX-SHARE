@@ -271,7 +271,7 @@ public:
         lf.drawButtonBackground (g, *this, findColour (getToggleState() ? buttonOnColourId : buttonColourId), over, down);
         const auto font = theme::font (theme::type::body, primary);
         const auto text = getButtonText();
-        const auto fg = findColour (textColourOffId).withMultipliedAlpha (isEnabled() ? 1.0f : 0.45f);
+        const auto fg = findColour (textColourOffId).withMultipliedAlpha (isEnabled() ? 1.0f : theme::colour::disabledAlpha);
         g.setColour (fg);
         g.setFont (font);
         const auto area = getLocalBounds().reduced (8, 0);
