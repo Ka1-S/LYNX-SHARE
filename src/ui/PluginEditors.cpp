@@ -1254,14 +1254,19 @@ public: // (the class stays public from here, as before)
                 }
                 else if (! hasStyle (item, plugui::noCaption))
                 {
-                    caption (g, item, below.withHeight (12.0f * s));
+                    // round 190yo (ledger B-LYNXTune aacac3, B-Filter 41bdc4, B-Platter / Pocket grids): a knob given the room
+                    // beside it (captionW) writes its caption and value across it, whole
+                    const auto wide = item.captionW * s > below.getWidth() ? below.withSizeKeepingCentre (item.captionW * s, below.getHeight()) : below;
+                    caption (g, item, wide.withHeight (12.0f * s));
                     if (hasStyle (item, plugui::showValue))
                     {
                         g.setColour (hot ? look.accent.brighter (0.3f) : skin::valueColour (false));
                         g.setFont (font (juce::jmax (8.0f, 10.5f * s * skin::captionScale()), skin::captionScale() > 1.0f));
                         // round 190ye (ledger C-nativeEditorKit 2067f5, "1/8 dot...." / "+0.0 ..."): the read-out is the only place
                         // the value shows, so it takes the gap beside the knob (its short form when that is not enough)
-                        const auto box = below.withTrimmedTop (12.0f * s).withHeight (13.0f * s * skin::captionScale()).expanded (10.0f * s, 0.0f);
+                        auto box = below.withTrimmedTop (12.0f * s).withHeight (13.0f * s * skin::captionScale()).expanded (10.0f * s, 0.0f);
+                        if (wide.getWidth() > box.getWidth())
+                            box = box.withSizeKeepingCentre (wide.getWidth(), box.getHeight());
                         g.drawFittedText (shortReadout (valueText (param, value), g.getCurrentFont(), box.getWidth()), box.toNearestInt(),
                                           juce::Justification::centred, 1, 1.0f);
                     }

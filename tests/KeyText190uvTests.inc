@@ -35,6 +35,7 @@ const Allowed allowed[] = {
     { "Cut the selection (Ctrl+X)", false },          // audio editor
     { "Copy the selection (Ctrl+C)", false },
     { "Paste at the cursor, or over the selection (Ctrl+V)", false },
+    { "Keep only the selection (Ctrl+Del)", false }, // (round 190yq: Edison's Trim key, read by the audio editor)
     { "Copy the reference audio first (Ctrl+C in any audio editor), then open Match spectrum.", false },
     { "Ctrl+F finds a setting on every page and outlines it; Enter goes to the next match.", false }, // Settings window
     { "Find a setting (Ctrl+F)", false },

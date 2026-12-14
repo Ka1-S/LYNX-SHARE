@@ -1477,7 +1477,7 @@ TrackerComponent::TrackerComponent (AudioEngine& e, bool compactIn) : engine (e)
     i.rpbBox.onChange = [this] {
         const auto r = impl->rpbBox.getSelectedId();
         if (r > 0 && r != engine.getSong().tracker.rowsPerBeat)
-            engine.editSong ([r] (Song& s) { s.tracker.rowsPerBeat = r; });
+            engine.editSong (undonames::Action::trackerView, [r] (Song& s) { s.tracker.rowsPerBeat = r; });
     };
     addAndMakeVisible (i.rpbBox);
     setupLabel (i.highlightLabel);
@@ -1528,9 +1528,9 @@ TrackerComponent::TrackerComponent (AudioEngine& e, bool compactIn) : engine (e)
     i.columnsButton.onClick = [this] {
         juce::PopupMenu m;
         const auto& t = engine.getSong().tracker;
-        m.addItem (tr ("Pan"), true, t.showPan, [this] { engine.editSong ([] (Song& s) { s.tracker.showPan = ! s.tracker.showPan; }); });
-        m.addItem (tr ("Delay"), true, t.showDelay, [this] { engine.editSong ([] (Song& s) { s.tracker.showDelay = ! s.tracker.showDelay; }); });
-        m.addItem (tr ("Effects"), true, t.showFx, [this] { engine.editSong ([] (Song& s) { s.tracker.showFx = ! s.tracker.showFx; }); });
+        m.addItem (tr ("Pan"), true, t.showPan, [this] { engine.editSong (undonames::Action::trackerView, [] (Song& s) { s.tracker.showPan = ! s.tracker.showPan; }); });
+        m.addItem (tr ("Delay"), true, t.showDelay, [this] { engine.editSong (undonames::Action::trackerView, [] (Song& s) { s.tracker.showDelay = ! s.tracker.showDelay; }); });
+        m.addItem (tr ("Effects"), true, t.showFx, [this] { engine.editSong (undonames::Action::trackerView, [] (Song& s) { s.tracker.showFx = ! s.tracker.showFx; }); });
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&impl->columnsButton));
     };
     addAndMakeVisible (i.columnsButton);
@@ -2147,7 +2147,7 @@ void TrackerComponent::mouseDown (const juce::MouseEvent& e)
     if (hit.header)
     {
         if (hit.mute)
-            engine.editSong ([channels = track.channels] (Song& s) {
+            engine.editSong (undonames::Action::channelMute, [channels = track.channels] (Song& s) {
                 bool allMuted = true;
                 for (auto c : channels)
                     allMuted = allMuted && c < (int) s.channels.size() && s.channels[(std::size_t) c].muted;
@@ -2176,7 +2176,7 @@ void TrackerComponent::mouseDown (const juce::MouseEvent& e)
                         if (c < (int) engine.getSong().channels.size())
                             uids.push_back (engine.getSong().channels[(std::size_t) c].uid);
                 const auto name = l.tracks[(std::size_t) t].name;
-                engine.editSong ([uids, name] (Song& s) {
+                engine.editSong (undonames::Action::trackerGroup, [uids, name] (Song& s) {
                     // the channels leave the groups they were in
                     for (auto& g : s.tracker.groups)
                         g.channels.erase (std::remove_if (g.channels.begin(), g.channels.end(), [&uids] (std::uint64_t u) {
@@ -2192,7 +2192,7 @@ void TrackerComponent::mouseDown (const juce::MouseEvent& e)
                 for (auto c : channels)
                     if (c < (int) engine.getSong().channels.size())
                         uids.push_back (engine.getSong().channels[(std::size_t) c].uid);
-                engine.editSong ([uids] (Song& s) {
+                engine.editSong (undonames::Action::trackerUngroup, [uids] (Song& s) {
                     s.tracker.groups.erase (std::remove_if (s.tracker.groups.begin(), s.tracker.groups.end(), [&uids] (const TrackerGroup& g) {
                         return ! g.channels.empty() && std::find (uids.begin(), uids.end(), g.channels.front()) != uids.end();
                     }), s.tracker.groups.end());

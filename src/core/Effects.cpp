@@ -4880,7 +4880,18 @@ std::string formatEffectParam (EffectKind kind, int param, float v, double bpm)
         case EffectKind::vintagePhaser:
             switch (param)
             {
-                case 0: case 1: case 4: std::snprintf (text, sizeof (text), "%.0f Hz", 1.25 * std::pow (2.0, 14.0 * v)); break;
+                // round 190yl: FL's hint texts (FL 2026 hover, 190y9 raw/vp_hints.png: "87.24 Hz", "Feedback: 74.3%", "Speed:
+                // 0.340 Hz", "Mix: 75% Dry / 25% Wet", "Noise: -∞", "Tension: 0.0%"); Speed by the DSP's law at Rate 1 / Rate 2's
+                // defaults (0.025 Hz × 6000^v). Feedback keeps LYNX's linear law: FL's 74.3 % for LYNX's 75 % needs a second
+                // FL reading (HANDOFF 190y9 / 190yl)
+                case 0: case 1: case 4: std::snprintf (text, sizeof (text), "%.2f Hz", 1.25 * std::pow (2.0, 14.0 * v)); break;
+                case 2: case 9: std::snprintf (text, sizeof (text), "%.1f%%", v * 100.0f); break;
+                case 6: std::snprintf (text, sizeof (text), "%.3f Hz", 0.025 * std::pow (6000.0, (double) v)); break;
+                case 21: std::snprintf (text, sizeof (text), "%.0f%% Dry / %.0f%% Wet", (1.0f - v) * 100.0f, v * 100.0f); break;
+                case 22:
+                    if (v <= 0.0f)
+                        return "-\xe2\x88\x9e"; // (−∞)
+                    std::snprintf (text, sizeof (text), "%.1f dB", 20.0 * std::log10 (std::pow (10.0, v * 2.5 - 4.5) * 0.35)); break;
                 case 3: case 5: case 7: case 12: case 13: case 17: case 23: case 24: case 33: case 35: return v >= 0.5f ? "on" : "off";
                 case 8: return v >= 0.5f ? "sine" : "triangle";
                 case 25: std::snprintf (text, sizeof (text), "%.1f dB", 30.0f * v); break;

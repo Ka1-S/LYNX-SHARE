@@ -17988,6 +17988,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "LynxModel190nmTests.inc" // round 190nm
 #include "LynxModel190nnTests.inc" // round 190nn
 #include "Tetra190ixTests.inc" // round 190ix
+#include "Tetra190yoTests.inc" // round 190yo (ledger A-Tetra)
 #include "Helix190jaTests.inc" // round 190ja
 #include "Helix190miTests.inc" // round 190mi
 #include "Helix190mlTests.inc" // round 190ml
@@ -18097,6 +18098,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Extras190amTests.inc"
 #include "Extras190qkTests.inc" // round 190qk: the extras on by default, the user-set list
 #include "Extras190roTests.inc" // round 190ro: Clip-launch strips on (the .flp export unchanged), one-row picks into .als
+#include "Extras190ylTests.inc" // round 190yl: the extras page names its gesture and sound defaults from lists
 #include "PlaylistView190soTests.inc" // round 190so: pinned tracks, mixer rows, wide meters, marker keys, FL's Playlist digits
 #include "Workflow190iuTests.inc" // round 190iu: issues #186 and #191
 #include "Reload190aoTests.inc"
@@ -18422,6 +18424,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Razor190y2Tests.inc" // round 190y2 (0.1.35, issue #426 part 2): stretch a range, several ranges at once
 #include "Polymeter190y6Tests.inc" // round 190y6 (0.1.35, issue #451): per-row step length (polyrhythm), loop points in row steps, exports
 #include "UiText190yeTests.inc" // round 190ye (0.1.35, B13 UI text + owner items): Live's default set for a new Clip-launch song
+#include "UiText190yqTests.inc" // round 190yq (0.1.35, B13 UI text / windows + B5 docs): Show empty patterns, Tools guide rows, row hover lint
 #include "Tracks190peTests.inc" // round 190pe (0.1.31): track versions (P20) and the import of tracks from another project (P11)
 #include "Jsfx190pjTests.inc" // round 190pj (0.1.32): JSFX support stages 1-2 (issue #241)
 #include "Issue258_190pvTests.inc" // round 190pv: issue #258, a cloned channel's own automation drives its sound
@@ -18546,3 +18549,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190ymTests.inc" // round 190ym (0.1.35 engine parity part 7, effects): Drum Buss ceiling, Waveshaper, Utility beyond 24 dB, effect revision 10
 #include "Engine190ytTests.inc" // round 190yt (0.1.35 engine part 8): #502 Mod X / Y offset automation (revision 17), #479 8th-note swing, stopped quiet instruments
 #include "Timing190ykTests.inc" // round 190yk (0.1.35 batch B15, engine timing): revision 16, the Sampler end reads and the clip end fade
+#include "Rest190yoTests.inc" // round 190yo (0.1.35 audit batch B14): FPC multi-drop, Drum Rack pad copy, chain paste, FLM MiniSynth OSC Mod, FLEX note

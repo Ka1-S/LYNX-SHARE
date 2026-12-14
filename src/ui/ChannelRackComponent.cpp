@@ -93,6 +93,9 @@ namespace
 {
 void sliceChannelToDrumRack (AudioEngine& engine, int channel); // (round 190ec, below)
 
+// round 190yo: an FL import's FLEX channel still playing the synth preset the import chose in its place
+bool playsFlexStandIn (const ChannelDef& c) noexcept { return c.instrument == InstrumentKind::synth && c.flOrigin.plugin == "FLEX"; }
+
 // English name (used for new channel names stored in the song)
 juce::String instrumentName (InstrumentKind k)
 {
@@ -367,7 +370,7 @@ void ChannelRackComponent::showFilterMenu (juce::Component* target)
         menu.addItem (e.name, true, filterGroup == e.filter, [this, f = e.filter] { setFilterGroup (f); });
 
     menu.addSeparator();
-    menu.addItem (tr ("Group selected...") + "\tAlt+G", [this] { groupSelected(); });
+    menu.addItem (tr ("Group selected...") + menuKey ("rack.groupSelected", "Alt+G"), [this] { groupSelected(); });
     {
         juce::PopupMenu move;
         move.addItem (tr ("(no group)"), [this] { moveSelectedToGroup (-1); });
@@ -1666,6 +1669,18 @@ void ChannelRackComponent::paint (juce::Graphics& g)
                     g.setColour (bg1);
                     g.setFont (theme::font (10.0f, true));
                     g.drawText ("R", tag, juce::Justification::centred, false);
+                }
+                // round 190yo (ledger A-FLEX:9.0:6f4c39): an FL import's FLEX channel plays a LYNX synth preset in its place
+                // (FLEX's sound packs are never opened): the stand-in's amber tag, "S" (synth)
+                else if (playsFlexStandIn (channel))
+                {
+                    badgeWidth = 16.0f;
+                    juce::Graphics::ScopedSaveState keepFont (g);
+                    const auto tag = juce::Rectangle<float> (nameArea.getRight() - (locked ? 34.0f : 18.0f), nameArea.getCentreY() - 6.5f, 14.0f, 13.0f);
+                    theme::fillRoundRect (g, tag, 3.0f, warning.withAlpha (0.85f));
+                    g.setColour (bg1);
+                    g.setFont (theme::font (10.0f, true));
+                    g.drawText ("S", tag, juce::Justification::centred, false);
                 }
                 // round 190ap: opened without third-party plugins, this channel's plugin is still off (a grey power tag);
                 // round 190op (P4): a deactivated channel has the same tag and a dimmed plate
@@ -3785,7 +3800,7 @@ void ChannelRackComponent::mouseDown (const juce::MouseEvent& e)
                     menu.addItem (tr ("Next free insert"), [this, row] {
                         engine.editSong ([row] (Song& s) { s.channels[(std::size_t) row].mixerTrack = s.claimFreeInsert(); });
                     });
-                    menu.addItem (tr ("Route to free mixer track") + "\tCtrl+L", [this] { sendSelectedToInserts(); });
+                    menu.addItem (tr ("Route to free mixer track") + menuKey ("rack.sendToInserts", "Ctrl+L"), [this] { sendSelectedToInserts(); });
 
                     if (onOpenMixerInsert)
                         menu.addItem (tr ("Show this insert in the Mixer"), [this, row] {
@@ -4320,6 +4335,8 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
                 h.text << "  " << tr ("(locked: receives the notes of {0})", { lynx::utf8text::toJuce (song.channels[(std::size_t) row].receiveFrom) });
             if (engine.playsStandIn (row))
                 h.text = name + " - " + tr ("Stand-in: its plugin is not installed on this PC, a render of this part plays (the plugin's settings are kept)");
+            else if (row >= 0 && row < (int) song.channels.size() && playsFlexStandIn (song.channels[(std::size_t) row])) // round 190yo
+                h.text = name + " - " + tr ("FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)");
             else if (engine.channelPluginOff (row)) // round 190ap
                 h.text = name + " - " + tr ("Plugin switched off: the project was opened without third-party plugins (its settings are kept; File › Switch plugins back on...)");
             if (engine.channelDeactivated (row)) // round 190op (P4)
@@ -4541,7 +4558,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     const auto selected = (int) engine.getSelectedChannels().size();
     const auto count = (int) engine.getSong().channels.size();
 
-    menu.addItem (tr ("Piano Roll") + "\tF7", [this] {
+    menu.addItem (tr ("Piano Roll") + menuKey ("panel.pianoRoll", "F7"), [this] {
         if (onOpenPianoRoll)
             onOpenPianoRoll();
     });
@@ -4559,9 +4576,9 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         if (onOpenTracker)
             onOpenTracker (channel);
     });
-    menu.addItem (tr ("Graph editor") + "\tCtrl+K", true, graphLanes, [this] { toggleGraphLanes(); });
+    menu.addItem (tr ("Graph editor") + menuKey ("rack.graphEditor", "Ctrl+K"), true, graphLanes, [this] { toggleGraphLanes(); });
     menu.addSeparator();
-    menu.addItem (theme::mnemonic (tr ("Rename, color and icon..."), 'R') + "\tF2", [this, channel] { rename (channel); }); // (FL's text, round 190ng)
+    menu.addItem (theme::mnemonic (tr ("Rename, color and icon..."), 'R') + menuKey ("rack.rename", "F2"), [this, channel] { rename (channel); }); // (FL's text, round 190ng)
     menu.addSubMenu (tr ("Change color"), ui::colourMenu (c.colour, [this, channel] (std::uint32_t colour) {
                          if (channel < (int) engine.getSong().channels.size())
                              engine.editSong ([channel, colour] (Song& s) { s.channels[(std::size_t) channel].colour = colour; });
@@ -4669,15 +4686,15 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     }
     // FL's Loop Starter channel menu (round 168b): Replace sample, Generate steps, Locked, One-shot category
     loopstarterui::addChannelMenu (menu, engine, channel);
-    menu.addItem (selected > 1 ? theme::mnemonic (tr ("Clone {0} channels", { juce::String (selected) }), 'C') : theme::mnemonic (tr ("Clone"), 'C') + "\tAlt+C", [this] { cloneSelected(); });
+    menu.addItem (selected > 1 ? theme::mnemonic (tr ("Clone {0} channels", { juce::String (selected) }), 'C') : theme::mnemonic (tr ("Clone"), 'C') + menuKey ("rack.clone", "Alt+C"), [this] { cloneSelected(); });
     // issue #232 stage 2 (round 190nz, LYNX extra): the channels themselves, also to another LYNX SHARE window
     menu.addItem (selected > 1 ? tr ("Copy {0} channels", { juce::String (selected) }) : tr ("Copy channel"), [this] { copyChannels(); });
     menu.addItem (tr ("Paste channels"), canPasteChannels(), false, [this] { pasteChannels(); });
 
     if (selected > 1)
-        menu.addItem (theme::mnemonic (tr ("Delete {0} channels", { juce::String (selected) }), 'D') + "\tAlt+Del", selected < count, false, [this] { deleteSelected(); });
+        menu.addItem (theme::mnemonic (tr ("Delete {0} channels", { juce::String (selected) }), 'D') + menuKey ("rack.deleteSelected", "Alt+Del"), selected < count, false, [this] { deleteSelected(); });
     else
-        menu.addItem (theme::mnemonic (tr ("Delete..."), 'D') + "\tAlt+Del", count > 1, false, [this, channel] {
+        menu.addItem (theme::mnemonic (tr ("Delete..."), 'D') + menuKey ("rack.deleteSelected", "Alt+Del"), count > 1, false, [this, channel] {
             // round 190xt (audit C-channelRack A04; FL 2026 on screen, ux035b_190xt/shots/fl-channel-delete-confirm.png):
             // FL asks first — "Confirm", "The selected channel is about to be deleted.", Remember my choice, Ok / Cancel
             const auto remove = [safe = juce::Component::SafePointer<ChannelRackComponent> (this), channel] {
@@ -4812,9 +4829,9 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         const auto hasNotes = std::any_of (notes.begin(), notes.end(), [&selection] (const Note& n) {
             return std::binary_search (selection.begin(), selection.end(), n.channel);
         });
-        menu.addItem (theme::mnemonic (tr ("Cut"), 't') + "\tCtrl+X", hasNotes, false, [this] { cutSelected(); });
-        menu.addItem (theme::mnemonic (tr ("Copy"), 'o') + "\tCtrl+C", hasNotes, false, [this] { copySelected(); });
-        menu.addItem (theme::mnemonic (tr ("Paste"), 'p') + "\tCtrl+V", ! stepClipboard.empty() || windowclip::hasIncoming (crossclipboard::Kind::steps), false,
+        menu.addItem (theme::mnemonic (tr ("Cut"), 't') + menuKey ("rack.cut", "Ctrl+X"), hasNotes, false, [this] { cutSelected(); });
+        menu.addItem (theme::mnemonic (tr ("Copy"), 'o') + menuKey ("rack.copy", "Ctrl+C"), hasNotes, false, [this] { copySelected(); });
+        menu.addItem (theme::mnemonic (tr ("Paste"), 'p') + menuKey ("rack.paste", "Ctrl+V"), ! stepClipboard.empty() || windowclip::hasIncoming (crossclipboard::Kind::steps), false,
                       [this] { pasteSelected(); });
     }
     menu.addSeparator();
@@ -4823,8 +4840,8 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     menu.addItem (theme::mnemonic (tr ("Fill each 8 steps"), '8'), [this] { fillSelected (8); });
     menu.addItem (theme::mnemonic (tr ("Advanced fill..."), 'f'), [this, channel] { showEuclideanFill (channel); });
     menu.addSeparator();
-    menu.addItem (tr ("Rotate left") + "\tShift+Ctrl+Left", [this] { rotateSelected (-1); });
-    menu.addItem (tr ("Rotate right") + "\tShift+Ctrl+Right", [this] { rotateSelected (1); });
+    menu.addItem (tr ("Rotate left") + menuKey ("rack.rotateLeft", "Ctrl+Shift+Left"), [this] { rotateSelected (-1); });
+    menu.addItem (tr ("Rotate right") + menuKey ("rack.rotateRight", "Ctrl+Shift+Right"), [this] { rotateSelected (1); });
     menu.addSeparator();
     {
         // FL's "Receive notes from" (round 165f-rack): a MIDI input device (any or one MIDI channel) plays only this channel
@@ -4908,9 +4925,9 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
 
     // organisation (acts on the selection; FL keeps these in the rack's options menu)
     menu.addSeparator();
-    menu.addItem (tr ("Move up") + "\tAlt+Up", engine.getSelectedChannels().front() > 0, false, [this] { moveSelected (-1); });
-    menu.addItem (tr ("Move down") + "\tAlt+Down", engine.getSelectedChannels().back() < count - 1, false, [this] { moveSelected (1); });
-    menu.addItem (tr ("Route to free mixer track") + "\tCtrl+L", [this] { sendSelectedToInserts(); });
+    menu.addItem (tr ("Move up") + menuKey ("rack.moveUp", "Alt+Up"), engine.getSelectedChannels().front() > 0, false, [this] { moveSelected (-1); });
+    menu.addItem (tr ("Move down") + menuKey ("rack.moveDown", "Alt+Down"), engine.getSelectedChannels().back() < count - 1, false, [this] { moveSelected (1); });
+    menu.addItem (tr ("Route to free mixer track") + menuKey ("rack.sendToInserts", "Ctrl+L"), [this] { sendSelectedToInserts(); });
     {
         juce::PopupMenu sort;
         sort.addItem (tr ("By name"), [this] { sortChannels (ChannelSort::name); });
@@ -4920,7 +4937,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
         menu.addSubMenu (tr ("Sort channels"), sort);
     }
     menu.addItem (tr ("Select unused channels"), [this] { selectUnused(); });
-    menu.addItem (theme::mnemonic (tr ("Group selected..."), 'G') + "\tAlt+G", [this] { groupSelected(); });
+    menu.addItem (theme::mnemonic (tr ("Group selected..."), 'G') + menuKey ("rack.groupSelected", "Alt+G"), [this] { groupSelected(); });
     menu.addItem (tr ("Transpose selected..."), [this] { transposeSelected(); }); // (round 190ri, FL's Channel rack menu item)
     return menu;
 }

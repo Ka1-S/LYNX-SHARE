@@ -64,8 +64,10 @@ inline const char* choiceTitle (Choice c) noexcept
 {
     switch (c)
     {
-        case Choice::mobile: return TR_NOOP ("BandLab, FL Studio Mobile or GarageBand");
-        case Choice::fl: return TR_NOOP ("FL Studio");
+        // (round 190yl, audit K-onboarding 4d80ab: FL Studio Mobile is a step sequencer, channels and a piano roll, so its
+        // users go to the Pattern layout, FL's; it was grouped with BandLab and GarageBand, the Simple layout)
+        case Choice::mobile: return TR_NOOP ("BandLab or GarageBand");
+        case Choice::fl: return TR_NOOP ("FL Studio or FL Studio Mobile");
         case Choice::live: return TR_NOOP ("Ableton Live or Bitwig");
         case Choice::timeline: return TR_NOOP ("Logic, Cubase, Reaper, Pro Tools or Studio One");
         case Choice::newcomer: return TR_NOOP ("I'm new to making music");

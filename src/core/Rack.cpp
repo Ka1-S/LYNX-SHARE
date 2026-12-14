@@ -704,6 +704,58 @@ int duplicateChain (PatcherDoc& doc, int chain)
     return chain + 1;
 }
 
+int pasteChain (const PatcherDoc& from, int chain, PatcherDoc& to, int after)
+{
+    const auto* src = rackOf (from);
+    auto* r = rackOf (to);
+    if (src == nullptr || r == nullptr || chain < 0 || chain >= (int) src->chains.size() || src->kind != r->kind || src->drum != r->drum)
+        return -1;
+    auto copy = src->chains[(std::size_t) chain];
+    for (auto& n : copy.nodes)
+    {
+        if (n < 0 || n >= (int) from.nodes.size())
+            return -1;
+        auto node = from.nodes[(std::size_t) n];
+        node.effect.instance = {};
+        n = newNode (to, std::move (node));
+    }
+    copy.mixer = copy.gate = -1;
+    copy.solo = false;
+    copy.audioTo = -1;
+    r = rackOf (to);
+    copy.sends.assign (r->returns.size(), RackSend {});
+    addChainNodes (to, copy, r->kind);
+    r = rackOf (to);
+    r->chains.push_back (std::move (copy));
+    const auto last = (int) r->chains.size() - 1;
+    const auto at = after < 0 || after + 1 >= last ? last : after + 1;
+    compile (to);
+    if (at != last)
+        moveChain (to, last, at);
+    rackOf (to)->selectedChain = at;
+    return at;
+}
+
+bool copyPadOnto (PatcherDoc& doc, int fromKey, int toKey)
+{
+    const auto source = doc; // (copyPad reads one document and writes another)
+    const auto* src = rackOf (source);
+    if (src == nullptr || ! src->drum || fromKey == toKey || padChain (*src, fromKey) < 0)
+        return false;
+    for (auto* r = rackOf (doc); r != nullptr;)
+    {
+        const auto c = padChain (*r, toKey);
+        if (c < 0)
+            break;
+        removeChain (doc, c);
+        r = rackOf (doc);
+    }
+    for (int c = 0; c < (int) src->chains.size(); ++c)
+        if (src->chains[(std::size_t) c].receive == fromKey)
+            copyPad (source, c, doc, toKey);
+    return true;
+}
+
 bool moveChain (PatcherDoc& doc, int from, int to)
 {
     auto* r = rackOf (doc);

@@ -277,6 +277,25 @@ bool movePattern (Song& song, int index, int delta)
 
 // --- pattern hygiene (round 177d) ------------------------------------------------------------------
 
+bool blankPattern (const Song& song, int index)
+{
+    if (index < 0 || index >= (int) song.patterns.size() || index == song.currentPattern)
+        return false;
+    const auto& p = song.patterns[(std::size_t) index];
+    if (! p.notes.empty() || ! p.autoNotes.empty() || ! p.markers.empty() || ! p.loopStarterGenre.empty() || p.colour != 0)
+        return false;
+    for (const auto& lane : p.events)
+        if (! lane.events.empty())
+            return false;
+    // its number for a name: "" (FL's own patterns have none) or "Pattern <digits>" (LYNX's and the import's default)
+    const std::string prefix = "Pattern ";
+    if (p.name.empty())
+        return true;
+    if (p.name.size() <= prefix.size() || p.name.compare (0, prefix.size(), prefix) != 0)
+        return false;
+    return std::all_of (p.name.begin() + (std::ptrdiff_t) prefix.size(), p.name.end(), [] (char c) { return c >= '0' && c <= '9'; });
+}
+
 std::vector<int> unusedPatterns (const Song& song)
 {
     std::vector<char> used (song.patterns.size(), 0);

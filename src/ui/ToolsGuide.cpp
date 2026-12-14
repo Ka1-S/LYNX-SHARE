@@ -8,6 +8,7 @@
 #include "ui/EditorTools.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
+#include "ui/RowHover.h"
 #include "ui/NativeChild.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
@@ -512,6 +513,7 @@ public:
         list.setComponentID ("toolsGuide.list");
         list.addKeyListener (this);
         addAndMakeVisible (list);
+        rowHover.attach (list); // (round 190yq, audit K-feedback 2456cc: the row under the mouse)
 
         for (auto* b : { &showButton, &howtoButton, &wikiButton })
         {
@@ -619,6 +621,8 @@ public:
             g.setColour (theme::colour::accent);
             g.fillRect (0, 0, 3, height);
         }
+        else if (index == rowHover.row()) // (round 190yq, 2456cc: bg3 is the selected row's here, so one step under it)
+            ui::RowHover::fill (g, { width, height }, theme::colour::bg2);
         g.setColour (theme::colour::border.withAlpha (0.6f));
         g.fillRect (12, height - 1, width - 24, 1);
         auto r = juce::Rectangle<int> (0, 0, width, height).reduced (14, 6);
@@ -736,6 +740,7 @@ private:
             chip->setButtonText ((i < 0 ? tr ("All") : tr (groupName ((Group) i))) + "  " + juce::String (n));
             chip->setToggleState (groupShown == i, juce::dontSendNotification);
         }
+        rowHover.reset(); // (round 190yq: the rows moved under the mouse)
         list.updateContent();
         list.repaint();
         repaint (search.getBounds()); // (the hint)
@@ -765,6 +770,7 @@ private:
     juce::TextEditor search;
     juce::OwnedArray<juce::TextButton> chips;
     juce::ListBox list;
+    ui::RowHover rowHover; // (round 190yq; after the list: detached first)
 };
 
 // --- Guide ---------------------------------------------------------------------------------------------------------------

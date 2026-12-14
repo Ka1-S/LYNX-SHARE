@@ -8,6 +8,7 @@
 #include "core/StartupSound.h"
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
+#include "ui/PluginSkin.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
 
@@ -75,6 +76,7 @@ double impactAt (double t)
 StartupOptions StartupOptions::load()
 {
     StartupOptions options;
+    options.animations = ! skin::osReducedMotion(); // (round 190yl: the OS's reduce-motion switch until the user sets one)
     juce::StringArray lines;
     lines.addLines (PluginHost::settingsFolder().getChildFile ("ui-options.txt").loadFileAsString());
 
@@ -87,6 +89,8 @@ StartupOptions StartupOptions::load()
             options.splash = on;
         else if (key == "startupSound")
             options.sound = on;
+        else if (key == "uiAnimations") // round 190yl: the same key MainComponent reads into ui::motion
+            options.animations = on;
     }
 
     return options;
@@ -172,7 +176,7 @@ void SplashScreen::timerCallback()
 
     if (fadeStartMs >= 0.0)
     {
-        const auto f = (juce::Time::getMillisecondCounterHiRes() - fadeStartMs) / 1000.0 / fadeOutTime;
+        const auto f = splashStill() ? 1.0 : (juce::Time::getMillisecondCounterHiRes() - fadeStartMs) / 1000.0 / fadeOutTime; // (190yl: no fade)
         setAlpha ((float) (1.0 - clamp01 (f)));
 
         if (f >= 1.0)
@@ -206,6 +210,7 @@ void SplashScreen::paint (juce::Graphics& g)
 
     SplashFrame frame;
     frame.t = time;
+    frame.still = splashStill();
     frame.barDuration = barDuration;
     frame.status = status;
     frame.subtitle = tr ("Digital audio workstation");
@@ -232,7 +237,9 @@ std::array<juce::Font, 4> makeSplashFonts()
 void drawSplashFrame (juce::Graphics& g, const SplashFrame& frame)
 {
     using namespace theme;
-    const auto t = frame.t;
+    // round 190yl (K-startupSound / C8): Animations off draws the card as it rests after the drop (the logo landed, the
+    // ripple gone, the words and the line in place); only the progress bar follows the clock
+    const auto t = frame.still ? 3.0 : frame.t;
     std::optional<std::array<juce::Font, 4>> made;
     if (frame.fonts == nullptr)
         made = makeSplashFonts();
@@ -363,7 +370,7 @@ void drawSplashFrame (juce::Graphics& g, const SplashFrame& frame)
         g.setColour (colour::bg4);
         g.fillRoundedRectangle (bar, 1.5f);
         g.setColour (colour::accent);
-        g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * (float) easeOutCubic (juce::jmin (1.0, t / juce::jmax (0.1, frame.barDuration)))), 1.5f);
+        g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * (float) easeOutCubic (juce::jmin (1.0, frame.t / juce::jmax (0.1, frame.barDuration)))), 1.5f);
         g.setColour (colour::textSecondary); // (round 190je, design190ia SG-23: was textDisabled, 3.1:1)
         g.setFont (fonts[3]);
         g.drawText (frame.status, juce::Rectangle<float> (24.0f, bar.getY() - 24.0f, card.getWidth() - 48.0f, 18.0f), juce::Justification::centredLeft);
@@ -596,7 +603,7 @@ private:
             auto alpha = 1.0;
             if (fade >= 0.0)
             {
-                const auto f = (now - fade) / SplashScreen::fadeOutTime;
+                const auto f = splashStill() ? 1.0 : (now - fade) / SplashScreen::fadeOutTime; // (190yl: no fade)
                 alpha = 1.0 - clamp01 (f);
                 if (f >= 1.0)
                 {
@@ -777,6 +784,7 @@ juce::Array<juce::File> writeSplashShots (const juce::File& folder)
                     g.addTransform (juce::AffineTransform::scale (scale));
                     SplashFrame frame;
                     frame.t = t;
+                    frame.still = splashStill();
                     frame.barDuration = 1.05;
                     frame.status = tr ("Loading the workspace...");
                     frame.subtitle = tr ("Digital audio workstation");

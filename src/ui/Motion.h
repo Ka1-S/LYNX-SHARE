@@ -15,5 +15,20 @@ inline bool& enabled()
     return on;
 }
 
-constexpr int panelFadeMs = 110; // a docked panel opening or closing
+// round 190yl (K-animation C9: six different durations, target two): the interface's two motion lengths. Every fade
+// that is there to look smooth takes one of them; live indicators (the clip grid's launch blink, Live's 400 ms and FL's
+// 150 ms phase) keep their apps' own rates and are not motion.
+constexpr int fastMs = 110; // a panel, a hover, a picker: small things that should not keep the hand waiting
+constexpr int slowMs = 220; // a whole card or window going away (the start-up card's fade)
+
+constexpr int panelFadeMs = fastMs; // a docked panel opening or closing
+
+// round 190yl (K-animation: the panel fade is LYNX's own, FL shows a panel at once): Settings › LYNX extras ›
+// "Panels fade in and out (LYNX)" ("panelFade" in ui-options.txt). On by default (visual only); the Animations switch
+// above still turns every fade off
+inline bool& panelFade()
+{
+    static bool on = true;
+    return on;
+}
 } // namespace lynx::ui::motion

@@ -1153,6 +1153,7 @@ public:
             heldKey = -1;
         };
         ui::setHint (grid, tr ("Click a pad to select and play it; drop a sample on a pad to load it"));
+        grid.setName ("fpc pads"); // (round 190yo: found by --selftest's drop)
         addAndMakeVisible (grid);
 
         layerView.setViewedComponent (&layerList, false);
@@ -1260,24 +1261,66 @@ public:
             noteMenu();
     }
 
-    // a sample dropped on a pad loads into its first layer; anywhere else, into the selected layer
+    // Samples dropped on the editor, as FL 2026's FPC takes them (round 190yo, REA rea-fpc/NOTES.md, FPC_x64.dll
+    // DropFileTargetDrop 0x861C50): the FIRST file's type decides (a sample: the drop is taken; anything else: nothing),
+    // each further file that is not a sample is skipped. One or several files:
+    //  - on a pad (or the layer list's empty part): that pad is selected; each file in turn goes into the pad's first
+    //    layer without a sample, or a new layer (CREATE's: full velocity range) after the last one; layers that hold a
+    //    sample are never replaced and nothing is spread (Spread Even stays the user's step, as FL's manual says);
+    //  - on one layer's row: every file loads into that layer in turn (the last one stays);
+    //  - on the waveform: the first file replaces the selected layer's sample.
+    // The pad is named after the file only while it has one layer and no name (a fresh pad: the first file's name). The
+    // layer that took the last file is selected. Elsewhere FL refuses the drop. One undo step in LYNX.
     bool isInterestedInFileDrag (const juce::StringArray& dropped) override
     {
-        return dropped.size() == 1 && SampleLibrary::isSampleFile (juce::File (dropped[0]));
+        return ! dropped.isEmpty() && SampleLibrary::isSampleFile (juce::File (dropped[0]));
     }
 
     void filesDropped (const juce::StringArray& dropped, int x, int y) override
     {
-        if (dropped.isEmpty())
+        if (dropped.isEmpty() || ! SampleLibrary::isSampleFile (juce::File (dropped[0])))
             return;
-        const auto at = juce::Point<int> (x, y) - grid.getPosition();
+        std::vector<std::string> samples;
+        for (const auto& f : dropped)
+            if (SampleLibrary::isSampleFile (juce::File (f)))
+                samples.push_back (f.toStdString());
+        const auto point = juce::Point<int> (x, y);
+        const auto at = point - grid.getPosition();
         for (int pad = 0; pad < 16; ++pad)
             if (PadGrid::cell (pad).contains (at))
             {
                 selectPad (bank() * 16 + pad, false);
-                selectedLayer = 0;
+                return addDroppedLayers (samples, -1);
             }
-        loadSample (dropped[0]);
+        if (scope.getBounds().contains (point))
+            return loadSample (lynx::utf8text::toJuce (samples.front()));
+        if (layerView.getBounds().contains (point))
+        {
+            const auto inList = layerList.getLocalPoint (this, point);
+            for (std::size_t i = 0; i < rows.size(); ++i)
+                if (rows[i]->getBounds().contains (inList))
+                    return addDroppedLayers (samples, (int) i);
+            return addDroppedLayers (samples, -1);
+        }
+    }
+
+    // FL's pad drop (0x861370) or a layer row's (0x861860, row >= 0): fpc::dropSamples
+    void addDroppedLayers (const std::vector<std::string>& samples, int row)
+    {
+        std::vector<std::string> names;
+        for (const auto& file : samples)
+            names.push_back (juce::File (lynx::utf8text::toJuce (file)).getFileNameWithoutExtension().toStdString());
+        edit ([this, samples, names, row] (fpc::Kit& k) {
+            auto& pad = k.pads[(std::size_t) selectedPad];
+            auto& padFiles = files[(std::size_t) selectedPad];
+            const auto before = pad.layers;
+            if (const auto last = fpc::dropSamples (pad, samples, row, names); last >= 0)
+                selectedLayer = last;
+            padFiles.resize (pad.layers.size());
+            for (std::size_t i = 0; i < pad.layers.size(); ++i)
+                if (i >= before.size() || pad.layers[i].path != before[i].path)
+                    padFiles[i] = fpc::toUtf8 (pad.layers[i].path);
+        });
     }
 
 private:

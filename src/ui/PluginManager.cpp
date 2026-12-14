@@ -9,6 +9,7 @@
 #include "engine/PluginHost.h"
 #include "engine/PluginSandbox.h"
 #include "platform/Paths.h"
+#include "ui/RowHover.h"
 #include "ui/DemoMode.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
@@ -134,6 +135,7 @@ public:
         table.setColour (juce::ListBox::outlineColourId, theme::colour::border);
         table.setOutlineThickness (1);
         addAndMakeVisible (table);
+        rowHover.attach (table); // (round 190yq, audit K-feedback 2456cc: the row under the mouse)
         // an empty list is not "no plugins": LYNX's own instruments and effects are never listed here (GitHub issue #2)
         emptyHint.setText (tr ("No third-party plugins found yet ({0}). Press Find new plugins, or add folders with Plugin folders...", { platform::pluginFormatNames() })
                                + "\n\n"
@@ -176,6 +178,8 @@ public:
         table.setComponentID ("pluginManager.list");
         scanNew.setComponentID ("pluginManager.scanNew");
         rescanAll.setComponentID ("pluginManager.rescanAll");
+        // (round 190yq, 40b5b3: FL's hint for its "Rescan previously verified plugins" option, which this button is)
+        rescanAll.setTooltip (tr ("Rescan all plugins, even if they were already scanned before"));
         stop.setComponentID ("pluginManager.stop");
         skip.setComponentID ("pluginManager.skip");
         foldersButton.setComponentID ("pluginManager.folders");
@@ -320,6 +324,7 @@ private:
             default: break;
         }
         visible = prefs::visiblePlugins (rows, search.getText().toStdString(), filter, sort, ! table.getHeader().isSortedForwards());
+        rowHover.reset(); // (round 190yq: the rows moved under the mouse)
         table.updateContent();
         table.repaint();
         emptyHint.setVisible (persistent && rows.empty());
@@ -358,6 +363,8 @@ private:
     {
         if (selected)
             g.fillAll (theme::colour::accentMuted);
+        else if (row == rowHover.row()) // (round 190yq, 2456cc)
+            ui::RowHover::fill (g, g.getClipBounds());
         else if (row % 2 == 1)
             g.fillAll (theme::colour::bg1.withAlpha (0.5f));
     }
@@ -604,8 +611,11 @@ public:
     void confirmRescanAll()
     {
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, tr ("Rescan all plugins"),
-                                            tr ("LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders "
-                                                "again. This can take a few minutes; LYNX SHARE stays usable meanwhile."),
+                                            // round 190yq (ledger C-pluginManager 40b5b3, flchg-0159): FL 2025's warning first, word for
+                                            // word ("Rescanning all plugins can take a very long time.", PluginManager.exe), then what
+                                            // LYNX does
+                                            tr ("Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones "
+                                                "that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?"),
                                             tr ("Rescan"), tr ("Cancel"), this,
                                             juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<PluginManagerPanel> (this)] (int result) {
                                                 if (safe != nullptr && result == 1)
@@ -699,6 +709,7 @@ public:
     std::array<juce::TextButton, filterCount> filterButtons;
     juce::Label count, scanStatus, emptyHint;
     juce::TableListBox table;
+    ui::RowHover rowHover; // (round 190yq; after the table: detached first)
     juce::ProgressBar progress { progressValue };
     juce::TextButton scanNew { tr ("Find new plugins") }, rescanAll { tr ("Rescan all...") }, stop { tr ("Stop") }, skip { tr ("Skip") },
         foldersButton { tr ("Plugin folders...") }, addFile { tr ("Add plugin file...") };
@@ -708,7 +719,9 @@ public:
 
 void showPluginManager (AudioEngine& engine, std::function<void()> onFolders)
 {
-    openToolWindow (std::make_unique<PluginManagerPanel> (engine, true, std::move (onFolders)), tr ("Plugin manager"), "plugin-manager");
+    // round 190yl (audit C-pluginManager 7eb558): resizable, no smaller than its top row of filters needs
+    if (auto* w = openToolWindow (std::make_unique<PluginManagerPanel> (engine, true, std::move (onFolders)), tr ("Plugin manager"), "plugin-manager", true))
+        w->setResizeLimits (820, 420, 8192, 8192);
 }
 
 std::unique_ptr<juce::Component> makePluginManagerPanel (AudioEngine& engine, bool persistent, std::function<void()> onFolders)

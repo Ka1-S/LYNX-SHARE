@@ -98,6 +98,7 @@ struct LayoutItem
     int colour = -1;                   // ≥ 0: one of the editor's band colours (EQ bands, multiband bands)
     int columns = 0;                   // radio: options in a grid of this many columns (0 = one column)
     const char* param2 = nullptr;      // display "xy": the parameter on the vertical axis (`param` is the horizontal one)
+    float captionW = 0;                // round 190yo: knob: its caption's (and value's) width, centred under it (0 = the knob's)
 };
 
 struct Layout

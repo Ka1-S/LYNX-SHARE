@@ -14,6 +14,7 @@
 #include "core/FlmFormat.h"
 #include "core/FlmSlicer.h"
 #include "core/GmsMobile.h"
+#include "core/MiniSynth.h"
 #include "core/MidiControls.h"
 #include "core/ModelParams.h"
 #include "core/ProjectKey.h"
@@ -267,7 +268,7 @@ std::vector<float> miniSynthValues (const std::vector<std::uint8_t>& state)
     return {};
 }
 
-bool flmBuild (const ChannelDef& c) noexcept { return c.modelParams.size() == 1 && c.modelParams[0] == 1.0f; }
+bool flmBuild (const ChannelDef& c) noexcept { return c.modelParams.size() == 1 && (c.modelParams[0] == 1.0f || (c.instrument == InstrumentKind::minisynth && c.modelParams[0] == 2.0f)); }
 
 // The channel's instrument as an FLM module; false = FLM has none (the caller writes the stand-in and lists it)
 bool instrumentModule (Ctx& ctx, const ChannelDef& c, flm::Module& m)
@@ -285,8 +286,8 @@ bool instrumentModule (Ctx& ctx, const ChannelDef& c, flm::Module& m)
             for (std::size_t k = 0; k < 43; ++k)
             {
                 auto x = std::isfinite (v[k]) ? std::clamp (v[k], 0.0f, 1.0f) : 0.0f;
-                if (k == 3) // MW Dest: desktop 1 = LFO amount = FLM's middle step; 0 = the filter
-                    x = x >= 1.0f ? 0.5f : 0.0f;
+                if (k == 3 && ! miniSynthFlmMwLaw (c)) // MW Dest: desktop 1 = LFO amount = FLM's middle step; 0 = the filter
+                    x = x >= 1.0f ? 0.5f : 0.0f;  // (round 190yo: FLM's own law, modelParams { 2 }, is FLM's value already)
                 m.params.push_back (x);
             }
             if (! flmBuild (c))

@@ -6141,7 +6141,7 @@ juce::String PlaylistComponent::curveValueText (int clip, float value) const
 {
     const auto curve = curveOf (clip);
     if (curve.automation >= 0)
-        return automationPointValueText (engine.getSong().automations[(std::size_t) curve.automation].target, value);
+        return automationPointValueText (engine, engine.getSong().automations[(std::size_t) curve.automation].target, value);
     if (curve.lane == clipenv::panLane)
     {
         const auto pan = juce::roundToInt (clipenv::panOf (value) * 100.0f);
@@ -9390,7 +9390,7 @@ bool PlaylistComponent::makeDragHint (ui::Hint& hint)
             if (drag == Drag::laneTension && autoPoint + 1 < (int) automation.points.size()) // (round 190im, DE-118: the segment's tension)
                 hint.value = tensionText (automation.points[(std::size_t) autoPoint].tension);
             else
-                hint.value = automationPointValueText (automation.target, automation.points[(std::size_t) autoPoint].value) + "  "
+                hint.value = automationPointValueText (engine, automation.target, automation.points[(std::size_t) autoPoint].value) + "  "
                              + position (automation.points[(std::size_t) autoPoint].tick);
             break;
         }
@@ -11046,7 +11046,8 @@ void PlaylistComponent::paintSimpleHeaderControls (juce::Graphics& g, int t, juc
         g.fillRoundedRectangle (fx, fx.getHeight() * 0.5f);
         g.setColour (count > 0 ? colour::accentHover : colour::textSecondary);
         g.setFont (buttonFont);
-        g.drawText (count > 0 ? "FX " + juce::String (count) : juce::String ("+ FX"), fx, juce::Justification::centred, false);
+        // round 190yl (C-simpleTimeline 6b0b29): "Fx ·4", BandLab's word and a count, not FL's "FX 4" (which reads as mixer insert 4)
+        g.drawText (count > 0 ? juce::String::fromUTF8 ("Fx \xc2\xb7") + juce::String (count) : juce::String ("+ Fx"), fx, juce::Justification::centred, false);
     }
 }
 
@@ -17607,7 +17608,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
             const auto& automation = song.automations[(std::size_t) a];
             hint.value = lynx::utf8text::toJuce (automation.name);
             if (p.x >= headerWidth)
-                hint.value << "  " << automationPointValueText (automation.target, automation.valueAt (juce::jmax (0.0, xToTick (p.x))));
+                hint.value << "  " << automationPointValueText (engine, automation.target, automation.valueAt (juce::jmax (0.0, xToTick (p.x))));
         }
         return hint;
     }
@@ -20140,7 +20141,8 @@ const std::vector<PatternPicker::Row>& PatternPicker::rows() const
 {
     const auto& song = engine.getSong();
     // round 190ne: built once per published song (and view, group state, clip look), not at every paint and mouse move
-    const auto key = view | (trackClipsOpen ? 4 : 0) | (flClipLook() ? 8 : 0);
+    // (round 190yq: + Show empty patterns and the current pattern, which a blank pattern needs to stay listed)
+    const auto key = view | (trackClipsOpen ? 4 : 0) | (flClipLook() ? 8 : 0) | (showEmptyPatterns ? 16 : 0) | ((song.currentPattern + 1) << 5);
     if (engine.getPublishCount() == rowCacheStamp && key == rowCacheKey)
         return rowCache;
     rowCacheStamp = engine.getPublishCount();
@@ -20156,6 +20158,8 @@ const std::vector<PatternPicker::Row>& PatternPicker::rows() const
         for (int i = 0; i < (int) song.patterns.size(); ++i)
             if (song.patterns[(std::size_t) i].trackClip)
                 ++trackClips;
+            else if (! showEmptyPatterns && blankPattern (song, i)) // (round 190yq: FL's Show empty patterns, off)
+                continue;
             else
                 list.push_back ({ ClipKind::pattern, i, lynx::utf8text::toJuce (song.patterns[(std::size_t) i].name),
                                   PlaylistComponent::patternColour (song, i) });
@@ -20508,6 +20512,17 @@ juce::PopupMenu PatternPicker::pickerMenu()
     };
 
     juce::PopupMenu menu, select, sort, sortMenu;
+    // round 190yq (ledger C-patterns 6d1565): FL's "Misc. options" section and its first item (FL 2026, capture 190yq g05)
+    menu.addSectionHeader (tr ("Misc. options"));
+    menu.addItem (tr ("Show empty patterns"), true, showEmptyPatterns, [safe] {
+        showEmptyPatterns = ! showEmptyPatterns;
+        if (safe != nullptr)
+        {
+            safe->repaint();
+            if (safe->onOptionsChanged)
+                safe->onOptionsChanged();
+        }
+    });
     menu.addSectionHeader (tr ("Tools")); // (FL: Playlist menu › Picker panel › Tools, checked in FL in round 177d)
     select.addItem (tr ("Patterns ({0})", { juce::String ((int) unused.size()) }), ! unused.empty(), false, [safe, unused] {
         if (safe == nullptr)
