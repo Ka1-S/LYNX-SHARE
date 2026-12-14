@@ -2,7 +2,7 @@
 
 Reference for `resources/i18n/zh-Hans.txt` (language header "简体中文", mainland China). English is the source
 language; the pt-BR table was only used as a hint for meaning. This table is also the base for zh-Hant
-(Traditional Chinese): the terms below are chosen so that they convert cleanly (钢琴卷帘 → 鋼琴捲簾, 混音台 → 混音台,
+(Traditional Chinese): the terms below are chosen so that they convert cleanly (钢琴卷帘 → 鋼琴捲軸, 混音器 → 混音器,
 工程 → 工程); Taiwan-specific vocabulary differences are noted in the last column where they matter.
 
 ## Register and style
@@ -48,7 +48,7 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | English | 简体中文 | note |
 |---|---|---|
 | Channel Rack | 通道机架 | window name (FL Studio 中文版) |
-| Piano Roll | 钢琴卷帘 | window name; zh-Hant 鋼琴捲簾 |
+| Piano Roll | 钢琴卷帘 | window name; zh-Hant 鋼琴捲軸 (the Taiwanese DAW term) |
 | Playlist | 播放列表 | window name |
 | Mixer | 混音器 | window name (FL Studio's own Chinese term, Image-Line manual; 0.1.35: was 混音台, unified) |
 | Browser | 浏览器 | window name; zh-Hant 瀏覽器 |
@@ -58,7 +58,7 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | arrangement | 编排 | |
 | clip | 片段 | audio clip = 音频片段, automation clip = 自动化片段, pattern clip = 样式片段 |
 | track (Playlist) | 轨道 | "Track {0}" = 轨道{0} |
-| Mixer track / insert | 混音器轨道 / 插入轨 | FL manual: 混音器轨道 (混音轨道 also accepted) |
+| Mixer track / insert | 混音器轨道 / 插入轨 | FL manual: 混音器轨道; "mixer insert" = 混音器插入轨. Not 混音轨道 / 混音插入轨 / 插入通道 (0.1.35, unified) |
 | channel | 通道 | |
 | send | 发送 | |
 | slot | 插槽 | effect slot = 效果插槽 |
@@ -68,10 +68,11 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | step | 步 | step sequencer = 步进音序器 |
 | tick | tick | kept |
 | note | 音符 | "note" as a remark = 备注 |
-| velocity | 力度 | release velocity = 释放力度 |
+| velocity | 力度 | release velocity = 释放力度 (also "Release Velocity") |
 | pan | 声像 | |
 | volume | 音量 | |
 | gain | 增益 | |
+| Amp (knob / audio editor menu) | 增幅 | "Amp..." = 增幅...; amplitude = 振幅 |
 | mute / unmute | 静音 / 取消静音 | |
 | solo | 独奏 | |
 | preset | 预设 | |
@@ -88,7 +89,7 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | render | 渲染 | |
 | export / import | 导出 / 导入 | |
 | stem | 分轨 | stems = 分轨 |
-| tempo | 速度 | BPM stays; tempo automation = 速度自动化 |
+| tempo | 速度 | BPM stays; tempo automation = 速度自动化; tap tempo = 敲击速度 |
 | time signature | 拍号 | |
 | swing | 摇摆 | |
 | pitch | 音高 | fine pitch = 微调音高 |
@@ -101,7 +102,7 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | wet / dry | 湿 / 干 | |
 | mix (knob) | 混合 | |
 | latency | 延迟 | |
-| delay (effect, time) | 延时 | distinct from latency 延迟 |
+| delay (effect, time) | 延时 | distinct from latency 延迟 (delay compensation = 延迟补偿; Track Delay = 轨道延时); "delay" as a verb on notes / playback = 延后 |
 | buffer | 缓冲区 | buffer size = 缓冲区大小 |
 | audio device | 音频设备 | sound card = 声卡 |
 | input / output | 输入 / 输出 | |
@@ -131,7 +132,7 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | freeze | 冻结 | |
 | sidechain | 侧链 | |
 | compressor / limiter / gate | 压缩器 / 限制器 / 门 | noise gate = 噪声门; threshold = 阈值; ratio = 压缩比 |
-| reverb / delay / chorus / flanger / phaser / distortion | 混响 / 延时 / 合唱 / 镶边 / 移相 / 失真 | |
+| reverb / delay / chorus / flanger / phaser / distortion | 混响 / 延时 / 合唱 / 镶边 / 移相 / 失真 | in plugin descriptions attack / release are 起音 / 释音, not left in English |
 | EQ (parametric) | EQ / 参数均衡器 | band = 频段; shelf = 搁架; low/high cut = 低切/高切; band-pass = 带通; notch = 陷波; peak = 峰值 |
 | oscillator | 振荡器 | |
 | waveform: sine / triangle / saw / square / pulse / noise | 正弦波 / 三角波 / 锯齿波 / 方波 / 脉冲波 / 噪声 | |
@@ -202,3 +203,11 @@ SoundFont, CPU, preset/algorithm names in "|" lists.
 | Patcher / Layer (plugins) | Patcher / Layer | kept; Layer children = 子通道 |
 | "round NNN" (dev versions in a few strings) | 第NNN轮 | |
 | Name lists of algorithms/amp models/presets ("Clean|Tape|…", "Glass valve") | kept in English | functional lists (Off/On, Low/Mid/High, waveforms) are translated |
+
+## Names kept in English and the allow-list (0.1.35)
+
+Entries that stay English on purpose (preset / algorithm / amp-model lists, plugin and device names, parameter names the
+plugin shows in English, Live button names in the Clip-launch layout such as `Automation Arm`, `Punch-In`, `Groove Pool`)
+are listed in [english-kept/zh-Hans.txt](english-kept/zh-Hans.txt). Every other multi-word entry is translated.
+Upper-case keys (`FILTER 1`, `PREVIEW`) get the same words as their mixed-case twins (`Filter 1`, `Preview`); numbers
+touch the Chinese counter word without a space (`1小节`, `滤波器2`).

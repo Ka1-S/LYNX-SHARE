@@ -45,7 +45,7 @@ algorithm names in "|" lists.
 | Channel Rack | 通道機架 | window name; same as zh-Hans |
 | Piano Roll | 鋼琴捲軸 | window name; zh-Hans 钢琴卷帘 (捲軸 is the Taiwanese/HK DAW term) |
 | Playlist | 播放清單 | window name; zh-Hans 播放列表 (Taiwan: 清單) |
-| Mixer | 混音器 | window name; zh-Hans 混音台 |
+| Mixer | 混音器 | window name, FL Studio's Chinese term; zh-Hans 混音器. An analog console is 調音台 (never 混音台, too close to 混音器) |
 | Browser | 瀏覽器 | window name |
 | project | 專案 | zh-Hans 工程 |
 | pattern | 樣式 | Pattern/Song mode = 樣式模式 / 歌曲模式 |
@@ -53,7 +53,7 @@ algorithm names in "|" lists.
 | arrangement | 編排 | |
 | clip | 片段 | audio clip = 音訊片段, automation clip = 自動化片段 |
 | track (Playlist) | 軌道 | "Track {0}" = 軌道{0} |
-| Mixer track / insert | 混音軌道 / 插入軌 | |
+| Mixer track / insert | 混音器軌道 / 插入軌 | "mixer insert" = 混音器插入軌; a mixer insert is never 插槽 (slot), 插入通道 or a bare 插入 (0.1.35, unified) |
 | channel | 通道 | audio channel (L/R) = 聲道 |
 | send | 傳送 | zh-Hans 发送 (Taiwan: 傳送, also for "send a report") |
 | slot | 插槽 | |
@@ -63,6 +63,7 @@ algorithm names in "|" lists.
 | velocity | 力度 | release velocity = 釋放力度 |
 | pan | 聲像 | |
 | volume / gain | 音量 / 增益 | |
+| Amp (knob / audio editor menu) | 增幅 | "Amp..." = 增幅...; amplitude = 振幅 |
 | mute / solo | 靜音 / 獨奏 | |
 | preset | 預設集 | zh-Hans 预设; Taiwan 預設 means "default", so presets are 預設集 (Adobe/Microsoft zh-TW) |
 | default | 預設 | zh-Hans 默认 |
@@ -73,7 +74,7 @@ algorithm names in "|" lists.
 | instrument | 樂器 | |
 | automation | 自動化 | |
 | quantize | 量化 | |
-| snap | 貼齊 | zh-Hans 吸附 (Taiwan Microsoft "貼齊格線") |
+| snap | 貼齊 | zh-Hans 吸附 (Taiwan Microsoft "貼齊格線"); never 吸附 in this table |
 | grid | 網格 | |
 | loop | 循環 | |
 | render | 渲染 | |
@@ -206,3 +207,14 @@ algorithm names in "|" lists.
 | cable (Patcher) / cable (physical) | 連線 / 纜線 | |
 | return (hardware insert) | 回送 | |
 | via / through (a tool) | 透過 | "passes through unchanged" stays 原樣通過 |
+
+## Layout names, kept English and the allow-list (0.1.35)
+
+The three layouts are 樣式版面 (Pattern), 片段啟動版面 (Clip-launch) and 簡易版面 (Simple); their workflow names are
+樣式工作流程 / 片段啟動工作流程 / 簡易工作流程. Envelope is always 波封 (not 包絡), hi-hat 腳踏鈸, delay time 延時 and
+latency 延遲; "delay" as a verb on notes or playback is 延後. Upper-case keys (`FILTER 1`, `PREVIEW`) get the same words as
+their mixed-case twins; numbers touch the counter word without a space (`1小節`, `濾波器2`).
+
+Entries that stay English on purpose (preset / algorithm / amp-model lists, plugin and device names, parameter names the
+plugin shows in English, Live button names in the Clip-launch layout such as `Automation Arm`, `Punch-In`, `Groove Pool`)
+are listed in [english-kept/zh-Hant.txt](english-kept/zh-Hant.txt). Every other multi-word entry is translated.

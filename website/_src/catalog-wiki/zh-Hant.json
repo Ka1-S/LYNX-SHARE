@@ -188,7 +188,7 @@
 },
 "gen-braid": {
 "source": "dedefcf698",
-"intro": "Braid 有兩個引擎 A 和 B，一起發聲。每個引擎有一個帶 25 種演算法（波形、群集、FM、雜訊、質感和和弦）的巨集振盪器，附兩個巨集旋鈕，一個有 17 種類型和兩個巨集的濾波器，一個音量包絡、一個調變包絡和兩個 LFO。兩個引擎在每個聲部中混合並推動，調變矩陣則會移動旋鈕。Ableton Live Meld 的套裝可以匯入到它上面。通道視窗會把它的參數列為旋鈕。",
+"intro": "Braid 有兩個引擎 A 和 B，一起發聲。每個引擎有一個帶 25 種演算法（波形、群集、FM、雜訊、質感和和弦）的巨集振盪器，附兩個巨集旋鈕，一個有 17 種類型和兩個巨集的濾波器，一個音量波封、一個調變波封和兩個 LFO。兩個引擎在每個聲部中混合並推動，調變矩陣則會移動旋鈕。Ableton Live Meld 的套裝可以匯入到它上面。通道視窗會把它的參數列為旋鈕。",
 "controls": [
 [
 "A On, B On",
@@ -224,11 +224,11 @@
 ],
 [
 "Amp Attack, Decay, Release, Sustain, slopes, Loop",
-"音量包絡。"
+"音量波封。"
 ],
 [
 "Mod Attack, Decay, Release, Initial, Peak, Sustain, Final, slopes, Loop",
-"調變包絡。"
+"調變波封。"
 ],
 [
 "Tone, Pan, Volume, Glide Mode, Glide Time",
@@ -240,7 +240,7 @@
 ],
 [
 "Drive, Limiter, Link Envelopes",
-"每個聲部的 Drive 和限制器，以及連結兩個音量包絡。"
+"每個聲部的 Drive 和限制器，以及連結兩個音量波封。"
 ],
 [
 "擴散",
@@ -252,7 +252,7 @@
 ],
 [
 "Modulation matrix",
-"來源：每個引擎的包絡和 LFO、力度、琴鍵、彎音、壓力、調變輪、隨機，以及 MPE 的音符音高、滑動和壓力。目標：兩個引擎的旋鈕。"
+"來源：每個引擎的波封和 LFO、力度、琴鍵、彎音、壓力、調變輪、隨機，以及 MPE 的音符音高、滑動和壓力。目標：兩個引擎的旋鈕。"
 ]
 ],
 "tips": [
@@ -485,7 +485,7 @@
 "Rate 和 Amt 推桿，Sync（None、Beat 或 Bar），Retrig、Inv，Dest（Flt、Mod、Freq 或 Level）以及 Shape（Sine、Triangle、Saw 或 Square）。"
 ],
 [
-"電平包絡",
+"電平波封",
 "Amp 電平，以及電平波封的 Att、Dec、Sus 和 Rel。"
 ],
 [
@@ -619,7 +619,7 @@
 ],
 [
 "LFO",
-"Shape 從 14 種來源中選擇，包括波形，以及濾波器包絡、濾波器頻率、聲部隨機、力度和音高。Att 是 LFO 起音，Speed 是它的速度，Global 切換全域 LFO。"
+"Shape 從 14 種來源中選擇，包括波形，以及濾波器波封、濾波器頻率、聲部隨機、力度和音高。Att 是 LFO 起音，Speed 是它的速度，Global 切換全域 LFO。"
 ],
 [
 "效果器",
@@ -709,7 +709,7 @@
 },
 "gen-helix": {
 "source": "75d6c3d16f",
-"intro": "Helix 讀取波表：你選一個波表，移動位置就能變形聲音。它有兩個波表振盪器和一個次低音振盪器、兩個濾波器、一個音量包絡和另外兩個包絡、兩個 LFO，以及一個調變矩陣。Helix+ 擴充區塊增加了第三個振盪器、一個帶顆粒與頻譜模式的取樣振盪器、四種額外的彎曲、巨集、手繪 LFO，以及一個帶失真、合唱、延遲和殘響的機架。Ableton Live Wavetable 的套裝可以匯入到它上面。",
+"intro": "Helix 讀取波表：你選一個波表，移動位置就能變形聲音。它有兩個波表振盪器和一個次低音振盪器、兩個濾波器、一個音量波封和另外兩個波封、兩個 LFO，以及一個調變矩陣。Helix+ 擴充區塊增加了第三個振盪器、一個帶顆粒與頻譜模式的取樣振盪器、四種額外的彎曲、巨集、手繪 LFO，以及一個帶失真、合唱、延遲和殘響的機架。Ableton Live Wavetable 的套裝可以匯入到它上面。",
 "controls": [
 [
 "Oscillator 1, 2, 3",
@@ -737,7 +737,7 @@
 ],
 [
 "Amp, Env 2, Env 3",
-"包絡，帶有 Attack、Decay、Sustain、Release 和曲線斜率，以及循環模式。"
+"波封，帶有 Attack、Decay、Sustain、Release 和曲線斜率，以及循環模式。"
 ],
 [
 "LFO 1 and 2",
@@ -980,7 +980,7 @@
 "同時設定截止和共振的板子、與旋鈕相同的這兩個值，以及琴鍵和力度跟隨。"
 ],
 [
-"濾波器包絡",
+"濾波器波封",
 "起音、衰減、延音和釋放推桿，以及可雙向作用的量旋鈕。"
 ],
 [
@@ -1033,7 +1033,7 @@
 "力度曲線。"
 ],
 [
-"主包絡",
+"主波封",
 "主音量波封的起音、衰減、延音和釋放。"
 ],
 [
@@ -1403,7 +1403,7 @@
 "截止、共振、Key（琴鍵追蹤）和 Vel（力度追蹤），模式有 Low、Band、High 和 Notch。"
 ],
 [
-"濾波器包絡",
+"濾波器波封",
 "A、D、S、R 和 Amount，送到 Cutoff、Sync、Sub phase 或 Pitch。"
 ],
 [
@@ -1591,7 +1591,7 @@
 },
 "gen-tetra": {
 "source": "4922c35804",
-"intro": "Tetra 用四個運算元 A 到 D 發聲，它們以相位互相調變。你從演算法條中選擇它們的連接方式，再用每個運算元自己的波形、頻率比或固定頻率、電平、回授和包絡來塑造它。濾波器、LFO、音高包絡和波形整形器為聲部收尾。Ableton Live Operator 的套裝可以匯入到它上面。",
+"intro": "Tetra 用四個運算元 A 到 D 發聲，它們以相位互相調變。你從演算法條中選擇它們的連接方式，再用每個運算元自己的波形、頻率比或固定頻率、電平、回授和波封來塑造它。濾波器、LFO、音高波封和波形整形器為聲部收尾。Ableton Live Operator 的套裝可以匯入到它上面。",
 "controls": [
 [
 "演算法",
@@ -1631,11 +1631,11 @@
 ],
 [
 "LFO and Pitch Env (operator)",
-"讓 LFO 或音高包絡移動這個運算元。"
+"讓 LFO 或音高波封移動這個運算元。"
 ],
 [
 "Envelope tabs A, B, C, D, Filter, Pitch, LFO",
-"每個運算元、濾波器、音高和 LFO 各有一個手繪的包絡編輯器，帶有 Attack、Initial、A Slope、Decay、Peak、D Slope、Sustain、Release、End、R Slope、Loop、Loop Time、Repeat 和 Time < Vel。"
+"每個運算元、濾波器、音高和 LFO 各有一個手繪的波封編輯器，帶有 Attack、Initial、A Slope、Decay、Peak、D Slope、Sustain、Release、End、R Slope、Loop、Loop Time、Repeat 和 Time < Vel。"
 ],
 [
 "濾波器",
@@ -1663,7 +1663,7 @@
 ]
 ],
 "tips": [
-"要做鐘聲和電鋼琴音色，讓調變器保持在接近 1 或 14 的頻率比，並讓它的包絡比載波衰減得更快。",
+"要做鐘聲和電鋼琴音色，讓調變器保持在接近 1 或 14 的頻率比，並讓它的波封比載波衰減得更快。",
 "在調變器上使用低 Freq 的 Fixed，會為貝斯加入一種穩定、與琴鍵無關的低沉隆隆聲。",
 "每個旋鈕都可以自動化。"
 ],
@@ -1678,7 +1678,7 @@
 "Transp.（移調）、Poly（複音）、Voices（齊奏聲部），附失諧和擴散、滑音模式（Bend VT、Held VT、Bend ST 或 Held ST）及其 Time。"
 ],
 [
-"主包絡",
+"主波封",
 "主音量波封的 Att、Dec、Sus 和 Rel、Vel 曲線、Drive（失真）和 Master（增益）。"
 ],
 [
@@ -2182,7 +2182,7 @@
 ],
 [
 "ZONE page: MAIN",
-"音高微調、Gain、Panning 和 Post gain，濾波器 1 和 2 帶有 Type、Cutoff、Resonance 和 Shape，串聯或並聯路由，以及 AMP、ENV 1 和 ENV 2 包絡，帶有 Attack、Decay、Sustain 和 Release。"
+"音高微調、Gain、Panning 和 Post gain，濾波器 1 和 2 帶有 Type、Cutoff、Resonance 和 Shape，串聯或並聯路由，以及 AMP、ENV 1 和 ENV 2 波封，帶有 Attack、Decay、Sustain 和 Release。"
 ],
 [
 "ZONE page: TIME",
@@ -2198,7 +2198,7 @@
 ],
 [
 "調變矩陣",
-"四頁，每頁四個插槽。每個插槽有一個來源、一個目的地和一個 Amount。來源包括琴鍵、力度、調變輪、彎音、LFO 和包絡、取樣位置和隨機值。"
+"四頁，每頁四個插槽。每個插槽有一個來源、一個目的地和一個 Amount。來源包括琴鍵、力度、調變輪、彎音、LFO 和波封、取樣位置和隨機值。"
 ],
 [
 "Zone effects",
@@ -2531,7 +2531,7 @@
 },
 "gen-sampler": {
 "source": "5bde4d0113",
-"intro": "Sampler 是你把取樣放進通道機架時得到的通道類型。通道會以 C5 為根音，在整個鍵盤上移調播放該取樣。Sample 頁面的配置和 FL Studio 的 Sampler 頁面一樣：一列 File、Content、Playback、Time stretching 和 Precomputed effects 方塊，下方是波形。LYNX extras 方塊增加了增益、ADSR 包絡、濾波器和滑音。",
+"intro": "Sampler 是你把取樣放進通道機架時得到的通道類型。通道會以 C5 為根音，在整個鍵盤上移調播放該取樣。Sample 頁面的配置和 FL Studio 的 Sampler 頁面一樣：一列 File、Content、Playback、Time stretching 和 Precomputed effects 方塊，下方是波形。LYNX extras 方塊增加了增益、ADSR 波封、濾波器和滑音。",
 "controls": [
 [
 "File: load, locate, remove",
@@ -2587,7 +2587,7 @@
 ],
 [
 "Attack, Decay, Sustain, Release",
-"LYNX 額外功能：音量包絡。Release 為 0 時，整個取樣會以單擊方式播放。"
+"LYNX 額外功能：音量波封。Release 為 0 時，整個取樣會以單擊方式播放。"
 ],
 [
 "Cutoff, Resonance, filter type",
@@ -2603,7 +2603,7 @@
 ],
 [
 "調變（波封和LFO）...",
-"開啟通道的包絡和 LFO。"
+"開啟通道的波封和 LFO。"
 ]
 ],
 "tips": [
@@ -5989,10 +5989,10 @@
 ],
 [
 "質數",
-"將延時時間吸附到質數個取樣。"
+"將延時時間貼齊到質數個取樣。"
 ],
 [
-"點擊速度",
+"敲擊速度",
 "敲擊按鍵以設定左側回音時間。讀數顯示速度。"
 ],
 [
@@ -8035,11 +8035,11 @@
 },
 "fx-kiln-channel": {
 "source": "17c4eb0b73",
-"intro": "Kiln Channel 是 LYNX SHARE 原生的效果器，為混音台的一個通道建模。你從六種混音台模型中選一種，再用驅動控制項推它。它用來為個別軌道加入混音台的特性。",
+"intro": "Kiln Channel 是 LYNX SHARE 原生的效果器，為調音台的一個通道建模。你從六種調音台模型中選一種，再用驅動控制項推它。它用來為個別軌道加入調音台的特性。",
 "controls": [
 [
 "輸入",
-"進入混音台模型的電平，-18 到 +18。"
+"進入調音台模型的電平，-18 到 +18。"
 ],
 [
 "輸出",
@@ -8051,7 +8051,7 @@
 ],
 [
 "驅動",
-"混音台驅動量，0 到 18。"
+"調音台驅動量，0 到 18。"
 ],
 [
 "群組",
@@ -8059,7 +8059,7 @@
 ],
 [
 "降噪",
-"開關混音台底噪的降低。"
+"開關調音台底噪的降低。"
 ],
 [
 "編組旁通",
@@ -8075,7 +8075,7 @@
 ]
 ],
 "tips": [
-"根據文件，關閉降噪時，每種混音台都會加上自己的底噪。",
+"根據文件，關閉降噪時，每種調音台都會加上自己的底噪。",
 "共用同一編組編號的通道會一起被旁通。"
 ]
 },
@@ -9239,7 +9239,7 @@
 "controls": [
 [
 "部分",
-"選擇要編輯的內容：包絡、LFO、鍵盤映射、力度映射、Modulation X 或 Y 映射，或隨機。"
+"選擇要編輯的內容：波封、LFO、鍵盤映射、力度映射、Modulation X 或 Y 映射，或隨機。"
 ],
 [
 "基準",

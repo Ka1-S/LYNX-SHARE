@@ -1,5 +1,5 @@
 ---
-source: cac8c5d026
+source: 16fe8a573b
 ---
 LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專案、載入常見的音訊檔案，並匯出音訊、MIDI 和給其他程式使用的專案。下表列出 0.1.33 alpha 的所有格式。
 
@@ -35,9 +35,10 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 | `.aif`、`.aiff` | 作為取樣或音訊片段 | `檔案 › 匯出 › AIFF檔案...`，16 位元或 24 位元 | |
 | `.m4a`, `.aac` | 作為取樣或音訊片段 | `檔案 › 匯出 › M4A檔案...` (`.m4a`) | AAC（以及 `.m4a` 中的 Apple Lossless）。在 Windows 和 macOS 上用系統的解碼器開啟；在 Linux 上，如已安裝 ffmpeg 則用 ffmpeg 開啟（否則 LYNX SHARE 會說明如何安裝）。瀏覽器會像其他取樣一樣列出它們。匯出：在 Windows 和 macOS 上使用系統的編碼器產生 AAC；Linux 上不提供 |
 | `.wv` | 作為取樣 | 否 | WavPack 取樣，與 FL Studio 的套件中附帶的相同 |
-| `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。預設集也能作為 DirectWave 程式開啟：瀏覽器中的 `在 DirectWave 中開啟` 或 `傳送到所選 DirectWave`，或 DirectWave 的 `開啟程式 / 音色庫...` | 否 | SoundFont。作為 DirectWave 程式時，區域、循環、調音、音量包絡、濾波器、調變包絡和顫音會對應到 DirectWave 的控制項上 |
+| `.opus`、`.webm`、`.weba`、`.mka` | 作為取樣或音訊片段 | 否 | Opus（Ogg Opus，也可在 `.ogg` 中）以及帶 Opus 或 Vorbis 的 WebM / Matroska 音訊，由 LYNX SHARE 自己在所有系統上讀取（不需要 ffmpeg）。帶影片軌的 `.webm` 或 `.mkv` 會作為影片開啟 |
+| `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。預設集也能作為 DirectWave 程式開啟：瀏覽器中的 `在 DirectWave 中開啟` 或 `傳送到所選 DirectWave`，或 DirectWave 的 `開啟程式 / 音色庫...` | 否 | SoundFont。作為 DirectWave 程式時，區域、循環、調音、音量波封、濾波器、調變波封和顫音會對應到 DirectWave 的控制項上 |
 | `.dwp`、`.dwb` | 在瀏覽器中按兩下、拖放到通道機架，或使用 DirectWave 的 `開啟程式 / 音色庫...` | DirectWave 的程式和音色庫儲存 | DirectWave 程式和音色庫。取樣會在 DirectWave 尋找它們的位置尋找 |
-| `.gig` | 作為 DirectWave 通道 | 否 | GigaStudio 樂器：力度層、輪流取樣、釋放觸發取樣、鍵位切換、循環、調音、放大包絡和壓縮取樣。濾波器、LFO 和交叉淡化會列在匯入報告中 |
+| `.gig` | 作為 DirectWave 通道 | 否 | GigaStudio 樂器：力度層、輪流取樣、釋放觸發取樣、鍵位切換、循環、調音、放大波封和壓縮取樣。濾波器、LFO 和交叉淡化會列在匯入報告中 |
 | `.nki` | 作為 DirectWave 通道，或使用 DirectWave 的 `開啟程式 / 音色庫...` | 否 | 未受保護的 Kontakt 樂器（Kontakt 1 至 8）：區域、循環、調音、輪流取樣、釋放觸發群組和鍵位切換群組。帶指令碼的樂器會帶入其取樣和對應。受保護的音色庫會被拒絕，永遠不會被解密：這類音色庫請把 Kontakt 作為外掛載入 |
 | `.ncw` | 作為取樣或音訊片段 | 否 | Kontakt 的壓縮取樣 |
 | `.fst` | 從瀏覽器開啟 | 否 | FL Studio 原生外掛的預設集。僅限 LYNX SHARE 有對應引擎的外掛 |
@@ -49,7 +50,7 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 
 | 指令 | 作用 |
 |---|---|
-| 匯出視窗的 `檔案` 選項 | 分軌：每個混音插入軌、每個通道，或僅樂器的每個通道各一個檔案 |
+| 匯出視窗的 `檔案` 選項 | 分軌：每個混音器插入軌、每個通道，或僅樂器的每個通道各一個檔案 |
 | 匯出視窗 `聲道` 方框中的 `硬體輸出，每個一個聲道 (LYNX)` | 一個檔案，音訊裝置的每個輸出各佔一個聲道，各插入軌依混音器輸出方框的設定送到對應的輸出（5.1 或 7.1 聲床、現場演出用的分軌）。WAV 或 AIFF；FLAC 最多 8 個聲道 |
 | `檔案 › 匯出 › 所有 Playlist 軌道` | 每條播放清單軌道一個檔案 |
 | `檔案 › 匯出 › 所有 Playlist 軌道群組` | 每個軌道群組一個檔案 |
@@ -76,7 +77,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 
 - 長度超過 30 秒的音訊檔案會從磁碟快取串流播放。
 - 儲存時絕不會寫入 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx` 或 `.mmp` / `.mmpz`。要用匯出指令來寫入新檔案。
-- `.wv` 檔案是唯讀的。
+- `.wv`、`.opus`、`.webm`、`.weba` 和 `.mka` 檔案是唯讀的。
 - `.zip` 會先解壓縮到資料夾，再開啟裡面的專案。
 - Bitwig Studio 自己的 `.bwproject` 檔案無法開啟。請從 Bitwig 匯出 DAWproject 再開啟它，要回到 Bitwig 則用 `檔案 › 匯出 › DAWproject (.dawproject)...`。
 

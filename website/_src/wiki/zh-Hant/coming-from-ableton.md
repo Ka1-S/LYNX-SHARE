@@ -59,14 +59,14 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 
 跟隨動作會在片段播放若干小節或若干遍之後執行。動作有 `無動作`、`停止`、`再次播放`、`上一個`、`下一個`、`第一個`、`最後`、`任意` 和 `其他`。有一個開關可為整個格線開啟或關閉跟隨動作。
 
-與 Live 一樣，選取多個片段，在它們的選單中選擇 `建立跟隨動作鏈`（`Ctrl+Shift+Enter`）：每個片段播放一遍後接著播放下一個，最後一個跳回第一個。拖入片段啟動版面的格線或播放清單的音訊會被彎曲到專案的速度（LYNX extras 中的 `在 Clip-launch 版面中拖入的音訊跟隨速度`）。
+與 Live 一樣，選取多個片段，在它們的選單中選擇 `建立跟隨動作鏈`（`Ctrl+Shift+Enter`）：每個片段播放一遍後接著播放下一個，最後一個跳回第一個。拖入片段啟動版面的格線或播放清單的音訊會被彎曲到專案的速度（LYNX extras 中的 `在 片段啟動版面中拖入的音訊跟隨速度`）。
 
 ## 從 .als 匯入的內容
 
 - MIDI、音訊、群組和回傳軌道，速度、拍號、定位點、循環、混音設定（音量、聲像、靜音、獨奏、傳送）及其自動化。
 - VST2 和 VST3 外掛及其狀態，前提是裝有同一個外掛。請參閱[第三方外掛](/wiki/plugins/)。
 - Session 片段和場景，會匯入片段格線，連同其啟動模式、量化、連奏、循環、跟隨動作和停止按鈕。若想改放到播放清單上，每個場景一個區段，請修改 `選項 › 一般設定...` 中的 `Live 專案的工作階段片段`。
-- MIDI 片段包絡（Live 的片段自動化），作為該片段樣式的事件通道。未轉換的裝置的包絡會列在報告中。
+- MIDI 片段波封（Live 的片段自動化），作為該片段樣式的事件通道。未轉換的裝置的波封會列在報告中。
 - 片段邊界之外的音符。只播放一次的片段會保留它們，所以移動片段邊界時，以及再次匯出該套裝時，它們都會回來。
 - 彎曲標記。
 
@@ -84,7 +84,7 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 | 群組、回傳和傳送 | 插入軌到插入軌的路由 |
 | VST2 和 VST3 外掛及其狀態 | |
 | 標記，以及音量、聲像和速度的自動化 | |
-| 軌道音量、聲像和傳送的 MIDI 片段包絡 | |
+| 軌道音量、聲像和傳送的 MIDI 片段波封 | |
 | 以 Session 片段和場景呈現的片段格線，以及機架和 Drum Rack | |
 
 匯出之後的報告會列出被省略的內容。
@@ -95,7 +95,7 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 
 | Live 裝置 | 在 LYNX SHARE 中變成 |
 |---|---|
-| Simpler、Sampler | 一個 Sampler 通道，連同它的區域、包絡、濾波器和循環 |
+| Simpler、Sampler | 一個 Sampler 通道，連同它的區域、波封、濾波器和循環 |
 | Drum Rack、Instrument Rack、Audio Effect Rack | Drum Rack、Instrument Rack 和 Audio Effect Rack，連同鏈和巨集 |
 | Operator | Tetra |
 | Wavetable | Helix |
@@ -118,7 +118,7 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 | Overdrive | Distortion |
 | Drum Buss | Anvil Bus |
 | Roar | 由 Ember Saturator 或 Lo-fi、Filter、Facet EQ、Crest Compressor 和 Utility 組成的 Audio Effect Rack |
-| Auto Filter | Filter，其 LFO 或包絡跟隨器用 Peak Controller |
+| Auto Filter | Filter，其 LFO 或波封跟隨器用 Peak Controller |
 | Chorus-Ensemble | Chorus |
 | Auto Pan | Auto-pan（當它作為聲像器使用時） |
 | Redux | Lo-fi |

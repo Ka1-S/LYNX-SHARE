@@ -2,7 +2,7 @@
 source: a82c560f81
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-LYNX SHARE 是一款免費、開放原始碼的 DAW，支援 Windows、macOS 和 Linux，一個程式裡有三種版面。預設是 FL Studio 的工作流程：你在通道機架和鋼琴捲簾中編寫樣式，在播放清單中編排，在混音器中混音。片段啟動版面以 Ableton Live 的風格從格線啟動片段和場景，簡易版面則把 BandLab 易上手的單一視窗風格和 FL Studio Mobile 的工作方式結合在一起。`檢視 › 版面樣式` 可隨時在它們之間切換。它可以開啟 FL Studio 專案（`.flp`）、Ableton Live 套裝（`.als`）、FL Studio Mobile 專案（`.flm`）、DAWproject 檔案、GarageBand 和 BandLab 專案以及 tracker 模組，匯出 `.flp`、`.als`、`.dawproject` 和 `.flm`，並以自己的 `.lynx` 格式儲存。
+LYNX SHARE 是一款免費、開放原始碼的 DAW，支援 Windows、macOS 和 Linux，一個程式裡有三種版面。預設是 FL Studio 的工作流程：你在通道機架和鋼琴捲軸中編寫樣式，在播放清單中編排，在混音器中混音。片段啟動版面以 Ableton Live 的風格從格線啟動片段和場景，簡易版面則把 BandLab 易上手的單一視窗風格和 FL Studio Mobile 的工作方式結合在一起。`檢視 › 版面樣式` 可隨時在它們之間切換。它可以開啟 FL Studio 專案（`.flp`）、Ableton Live 套裝（`.als`）、FL Studio Mobile 專案（`.flm`）、DAWproject 檔案、GarageBand 和 BandLab 專案以及 tracker 模組，匯出 `.flp`、`.als`、`.dawproject` 和 `.flm`，並以自己的 `.lynx` 格式儲存。
 
 它目前是 beta 版。預期會有錯誤，請經常儲存。
 
@@ -47,7 +47,7 @@ LYNX.exe --showcase out.lynx
 | 你想要 | 閱讀 |
 |---|---|
 | 選擇版面 | [版面](/wiki/layouts/)、[簡易版面](/wiki/simple-layout/) |
-| 了解各個視窗 | [通道機架](/wiki/channel-rack/)、[鋼琴捲簾](/wiki/piano-roll/)、[播放清單](/wiki/playlist/)、[混音器](/wiki/mixer/)、[瀏覽器](/wiki/browser/) |
+| 了解各個視窗 | [通道機架](/wiki/channel-rack/)、[鋼琴捲軸](/wiki/piano-roll/)、[播放清單](/wiki/playlist/)、[混音器](/wiki/mixer/)、[瀏覽器](/wiki/browser/) |
 | 開啟其他程式的專案 | [從 FL Studio 轉換](/wiki/coming-from-fl-studio/)、[從 Ableton Live 轉換](/wiki/coming-from-ableton/) |
 | 使用你的 VST、CLAP、LV2 或 AU 外掛 | [外掛](/wiki/plugins/) |
 | 查詢按鍵 | [快速鍵](/wiki/shortcuts/) |
