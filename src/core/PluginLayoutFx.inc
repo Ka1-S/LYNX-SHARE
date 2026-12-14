@@ -580,6 +580,7 @@ Layout vocodexLayout()
     v.push_back (knob (435, 178, 28, p ("Mod band width"), nullptr, 0, noCaption));
     v.push_back (label (410, 201, 50, 12, TR_NOOP ("Mod width")));
     v.push_back (knob (500, 178, 36, p ("Mod pitch"), TR_NOOP ("Mod pitch"), 207, bipolar));
+    v.back().captionW = 56; // round 190yz (ledger B-Vocodex 3c7256): the caption at the others' size ("MOD PITCH" was shrunk into the knob's width)
     v.push_back (knob (560, 178, 36, p ("Unison"), TR_NOOP ("Unison"), 207, 0, 4));
     v.push_back (knob (379, 236, 22, p ("Flatness"), nullptr, 0, noCaption));
     v.push_back (label (354, 250, 50, 12, TR_NOOP ("Flatness")));
