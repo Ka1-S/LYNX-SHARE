@@ -12,6 +12,7 @@
 #include "core/NoteRepeat.h"
 #include "core/PlaylistOps.h"
 #include "core/FlpExport.h"
+#include "core/FlGeneratorRanges.h"
 #include "core/FlpImport.h" // (round 190rm: flRawRange, the song-start values' ranges)
 #include "core/TrackVersions.h"
 #include "core/RackAutomation.h" // round 190ow (PAT-7: FL's channel order)
@@ -1567,7 +1568,16 @@ struct Converter
                     const auto kind = song.channels[(std::size_t) t.index].instrument;
                     if (kind == InstrumentKind::soundfont || kind == InstrumentKind::dashboard || kind == InstrumentKind::voltage)
                         return std::nullopt;
-                    if (kind == InstrumentKind::threeosc && (t.param == 110 || t.param == 111))
+                    // round 190zb (issue #510): a GMS of engine revision 19 on names its parameters by LYNX's own numbers
+                    // (its state floats; the import translates FL's): back to FL's ProcessParam number, none = no lane
+                    const auto& channel = song.channels[(std::size_t) t.index];
+                    const auto gmsLynxNumbers = kind == InstrumentKind::gms && channel.engineRev >= 19
+                                                && ! (channel.modelParams.size() == 1 && channel.modelParams[0] == 1.0f);
+                    if (gmsLynxNumbers && flgen::gmsToFl (t.param) < 0)
+                        return std::nullopt;
+                    if (gmsLynxNumbers)
+                        id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + flgen::gmsToFl (t.param));
+                    else if (kind == InstrumentKind::threeosc && (t.param == 110 || t.param == 111))
                         id.raw = ((std::uint32_t) t.index << 16) | (t.param == 110 ? 2u : 3u);
                     else
                         id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + t.param);

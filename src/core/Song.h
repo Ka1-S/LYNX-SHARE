@@ -1143,7 +1143,12 @@ struct ChannelDef
     // 17 (round 190yt, issue #502): an automation clip on the Misc tab's Levels adjustment Mod X / Mod Y offset moves the
     // channel's Mod X / Y (before: the rack bound only the pan and volume offsets, so the clip did nothing), and the
     // offsets add to the knobs' own automation and to an FL Sampler voice's filter, as FL's FUN_00fea140 adds them.
-    int engineRev = 17;
+    // GMS 19 (round 190zb, issue #510; 18 is taken by rounds 190yu / 190yy): the channel's automation names LYNX's own GMS
+    // parameters (its state floats P[i]), which the .flp import translates FL's ProcessParam numbers to and the .flp export
+    // translates back (core/FlGeneratorRanges.h). Before, an imported clip kept FL's number and moved another float
+    // (FL's filter cutoff, 32, moved the first LFO's shape), and the export wrote LYNX's numbers as FL's. Nothing else
+    // plays differently.
+    int engineRev = 19;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
