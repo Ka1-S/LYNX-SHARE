@@ -48,7 +48,7 @@ TEST (helix190yz_backwards_grains_survive_a_shorter_sample)
         helix190oc::x4 (s, w::ext4::grainReverse, 1.0);
         s[(std::size_t) (w::ext2Base + w::ext2::sampleRoot)] = 60.0;
         const auto longOne = helix190mt::saw (110.0, 4.0);
-        const auto shortOne = helix190mt::saw (220.0, 0.01);
+        const auto shortOne = helix190mt::saw (220.0, 0.25); // (the old grains sit at 3.6 s, far past its end)
         const auto longLevels = w::sampleLevels (longOne), shortLevels = w::sampleLevels (shortOne);
         w::Engine e;
         e.prepare (48000.0);
@@ -61,7 +61,7 @@ TEST (helix190yz_backwards_grains_survive_a_shorter_sample)
         e.setSampleLevels (clean ? shortLevels.get() : nullptr);
         std::vector<float> after;
         CHECK (helix190yz::play (e, 24000, &after));
-        // the new sample's own grains go on (it is long enough for them: 441 frames)
+        // the new sample's own grains go on (it holds whole grains)
         CHECK (helix190ja::rms (after, 12000, 24000, 1) > 1.0e-4);
     }
 }

@@ -12366,10 +12366,14 @@ TEST (fruity_panomatic_balance_blood_overdrive)
 
     // the mixer effects from the FL import: controls as parameters; host blocks of any size
     auto viaImport = [&] (const char* plugin, const std::vector<std::uint8_t>& st, lynx::EffectKind kind, std::initializer_list<Gold> gold) {
-        const auto slot = lynx::effectFromFl (plugin, st, 120.0);
+        auto slot = lynx::effectFromFl (plugin, st, 120.0);
         CHECK (slot && slot->kind == kind);
         if (! slot)
             return;
+        // (round 190yz: the DLL goldens start the engine as the harness did, one frame and a flush; from revision 19 a
+        // PanOMatic slot also runs FL's mixer call on silence first: Dspfix190yzTests.inc)
+        if (kind == lynx::EffectKind::fruityPanOMatic)
+            slot->engineRev = 18;
         auto fx = lynx::makeEffect (*slot);
         fx->prepare (44100.0);
         std::vector<float> l (inL), r (inR);
