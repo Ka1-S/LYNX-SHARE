@@ -162,6 +162,7 @@ struct DrumVoice
     int age = 0;            // samples since the hit
     float panL = 1.0f, panR = 1.0f; // the note's own pan (issue #63)
     double pitchRatio = 1.0;        // the note's fine pitch
+    Noise noise;                    // round 190yu (ChannelDef::engineRev 18): the voice's own noise (snare / hat / clap)
 };
 
 void voicePan (float pan, float& left, float& right) noexcept;
@@ -200,6 +201,7 @@ public:
         }
         if (changed)
             version.fetch_add (1);
+        sampleExact.store (channel.engineRev >= 18, std::memory_order_relaxed); // (round 190yu, see render)
     }
 
     // automation and links (AutomationTargetKind::channelParam with the parameter's index), 0…1 over its range
@@ -231,6 +233,11 @@ public:
         }
 
         *target = {};
+        if (sampleExact.load (std::memory_order_relaxed)) // round 190yu: the voice's noise starts from a draw of the instrument's generator at the hit
+        {
+            noiseGen.next();
+            target->noise.state = noiseGen.state | 1u;
+        }
         target->active = true;
         target->level = 1.0f;
         target->velocity = velocity;
@@ -258,9 +265,26 @@ public:
             v.active = false;
     }
 
+    // Round 190yu (ChannelDef::engineRev 18): a voice ends at the sample its level falls below 0.0005 (before: at the
+    // end of the host's block, so it sounded on for up to a block and the next hit's noise started further along the
+    // shared generator), and each voice draws its noise from its own generator (before: the voices took turns on the
+    // instrument's one, a block each, so overlapping hits shared the noise by block). Every host block size then gives
+    // the same samples (Kick ESR −72.6 dB, Snare / Hat / Clap +2 … +3 dB between blocks 32 and 512 before).
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
         take();
+        exactVoices = sampleExact.load (std::memory_order_relaxed);
+        // Round 190yu (revision 18): the noise's high pass keeps its corner in Hz (the Tone coefficient is the one at
+        // 44.1 kHz: a^(44100 / rate)) and the white noise keeps its level per Hz (× √(rate / 44100)); before, both were
+        // per sample, so at 96 kHz the corner sat an octave higher and the noise 3.4 dB lower in every band
+        if (! exactVoices)
+            hpCoef = settings.highPass, noiseGain = 1.0f;
+        else if (hpFrom != settings.highPass || hpRate != sampleRate)
+        {
+            hpFrom = settings.highPass, hpRate = sampleRate;
+            hpCoef = (float) std::pow ((double) settings.highPass, 44100.0 / sampleRate);
+            noiseGain = (float) std::sqrt (sampleRate / 44100.0);
+        }
         const auto level = settings.level;
         for (auto& v : voices)
         {
@@ -272,6 +296,8 @@ public:
                 const auto s = nextSample (v) * v.velocity * level; // (Level 100 % = × 1: exact)
                 left[i] += s * gl * v.panL;
                 right[i] += s * gr * v.panR;
+                if (exactVoices && v.level < 0.0005f)
+                    break;
             }
 
             if (v.level < 0.0005f)
@@ -308,13 +334,13 @@ private:
                 const auto hz = (settings.minHz + sweepHz * v.pitchEnv) * v.pitchRatio; // (240 → 180 Hz)
                 v.phase += twoPi * hz / sampleRate;
                 const auto tone = (float) std::sin (v.phase) * (float) v.pitchEnv;
-                const auto noise = highPass (v, noiseGen.next());
+                const auto noise = highPass (v, exactVoices ? noiseGain * v.noise.next() : noiseGen.next());
                 out = (settings.body * tone + settings.snap * noise) * v.level; // (Body 50 %, Snap 70 %)
                 break;
             }
 
             case InstrumentKind::hat:
-                out = 0.8f * highPass (v, noiseGen.next()) * v.level;
+                out = 0.8f * highPass (v, exactVoices ? noiseGain * v.noise.next() : noiseGen.next()) * v.level;
                 break;
 
             case InstrumentKind::clap:
@@ -322,7 +348,7 @@ private:
                 // A few short snaps (Snaps, Spread ms apart; 3 × 10 ms) followed by a tail: mimics several hands.
                 const auto ms = v.age * 1000.0 / sampleRate;
                 const auto burst = ms < burstMs ? (float) std::exp (-std::fmod (ms, settings.spreadMs) / 2.0) : 1.0f;
-                out = 0.8f * bandPass (v, noiseGen.next()) * v.level * burst;
+                out = 0.8f * bandPass (v, exactVoices ? noiseGain * v.noise.next() : noiseGen.next()) * v.level * burst;
                 break;
             }
 
@@ -392,7 +418,7 @@ private:
     // Simple 1st-order high-pass (difference), good enough for cymbal noise (Tone: the coefficient, 0.85 by default).
     float highPass (DrumVoice& v, float x) const noexcept
     {
-        const auto y = settings.highPass * (v.filterState + x - v.lastNoise);
+        const auto y = hpCoef * (v.filterState + x - v.lastNoise); // (settings.highPass before revision 18)
         v.lastNoise = x;
         v.filterState = y;
         return y;
@@ -434,6 +460,10 @@ private:
     std::array<DrumVoice, 4> voices {};
     Noise noiseGen;
     float nextPan = 0.0f, nextCents = 0.0f;
+    std::atomic<bool> sampleExact { false }; // round 190yu: the channel's revision is 18 or later (configure)
+    bool exactVoices = false;                // (the audio thread's copy, taken at each render)
+    float hpCoef = 0.85f, noiseGain = 1.0f, hpFrom = -1.0f; // (round 190yu: the noise's high pass and level at the rate)
+    double hpRate = 0.0;
 };
 
 // Per-voice pan gains (constant power, 1 at center).

@@ -1601,6 +1601,32 @@ private:
 
 // ---------------------------------------------------------------------------
 
+// Round 190yu (EffectSlot::engineRev 18): a second-order low pass whose magnitude follows the analog prototype
+// 1 / (1 + s/(Q w) + (s/w)^2) at any sample rate, after M. Vicanek's "Matched Second Order Digital Filters" (2016): the
+// poles by the impulse-invariant map, the zeros chosen so the magnitude matches the prototype's at DC, at Nyquist and at
+// the cutoff (at a quarter of the rate when the cutoff is above it, so a cutoff near Nyquist does not overshoot). The
+// cookbook's bilinear form squeezes the response towards Nyquist, so the same tone setting sounded darker at 44.1 kHz
+// than at 96 kHz (Distortion's default 7.6 kHz tone: −17.8 / −16.4 / −12.4 dB at 14.5 kHz at 44.1 / 48 / 96 kHz, the
+// analog −11.5); this one stays within 0.5 dB of itself across the rates below 15 kHz.
+static void matchedLowPass (Biquad& f, double sr, double hz, double q) noexcept
+{
+    constexpr double pi = 3.141592653589793;
+    hz = std::clamp (hz, 1.0, 0.49 * sr);
+    const auto w0 = 2.0 * pi * hz / sr, z = 0.5 / q;
+    const auto e = std::exp (-z * w0);
+    const auto a1 = -2.0 * e * (z <= 1.0 ? std::cos (std::sqrt (1.0 - z * z) * w0) : std::cosh (std::sqrt (z * z - 1.0) * w0));
+    const auto a2 = e * e;
+    const auto A0 = (1.0 + a1 + a2) * (1.0 + a1 + a2), A1 = (1.0 - a1 + a2) * (1.0 - a1 + a2), A2 = -4.0 * a2;
+    const auto analog2 = [hz, q] (double f) { const auto x = f / hz; return 1.0 / ((1.0 - x * x) * (1.0 - x * x) + x * x / (q * q)); };
+    const auto fm = std::min (hz, 0.25 * sr), sm = std::sin (pi * fm / sr);
+    const auto p1 = sm * sm, p0 = 1.0 - p1, p2 = 4.0 * p0 * p1;
+    const auto B0 = A0, B1 = A1 * analog2 (0.5 * sr);
+    const auto B2 = ((A0 * p0 + A1 * p1 + A2 * p2) * analog2 (fm) - B0 * p0 - B1 * p1) / p2;
+    const auto W = 0.5 * (std::sqrt (B0) + std::sqrt (B1));
+    const auto b0 = 0.5 * (W + std::sqrt (std::max (W * W + B2, 0.0)));
+    f.set (b0, 0.5 * (std::sqrt (B0) - std::sqrt (B1)), -B2 / (4.0 * b0), 1.0, a1, a2);
+}
+
 class Distortion final : public Effect
 {
     fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
@@ -1628,7 +1654,10 @@ public:
         if (params[1] != lastTone)
         {
             lastTone = params[1];
-            tone.filter (sampleRate, 0, distortionToneHz (params[1]), 0.707);
+            if (engineRev >= 18) // round 190yu: the same tone at every sample rate (matchedLowPass)
+                matchedLowPass (tone, sampleRate, distortionToneHz (params[1]), 0.707);
+            else
+                tone.filter (sampleRate, 0, distortionToneHz (params[1]), 0.707);
             tail = tailOf (tailOf (tone)); // (round 190gp: the shaper has no memory; the tone filter rings out)
         }
 
@@ -1648,12 +1677,19 @@ public:
     }
 
     int tailSamples() const noexcept override { return tail; }
+    void setEngineRev (int rev) noexcept override
+    {
+        if (rev != engineRev)
+            lastTone = -1.0f; // (the tone filter is designed again by the revision's law)
+        engineRev = rev;
+    }
 
 private:
     double sampleRate = 44100.0;
     Biquad tone;
     float lastTone = -1.0f;
     int tail = -1;
+    int engineRev = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -1971,9 +2007,17 @@ public:
     void prepare (double sr) noexcept override { sampleRate = sr; }
     void reset() noexcept override { gain = 1.0f; }
     void setSongPosition (double ticks) noexcept override { tick = ticks; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
+        // Round 190yu (EffectSlot::engineRev 18): a step boundary that the position reaches exactly (at 120 bpm and 48 kHz
+        // every 6000 samples) was decided by the last bits of the position, which a host block starting elsewhere sums
+        // differently (the song position the host sends, or this effect's own per-block tick, against the per-sample
+        // sum): the step moved by one sample with the host's block size (ESR −67 dB between blocks 32 / 100 and 512).
+        // From 18 a position within a millionth of a step of the boundary counts as past it, so every block size
+        // switches at the same sample. A slot of an earlier revision keeps the old comparison.
+        const auto edge = engineRev >= 18 ? 1.0e-6 : 0.0;
         const auto mix = std::clamp (p[gate::mixParam], 0.0f, 1.0f);
         const auto up = (float) (1.0 - std::exp (-1.0 / (std::max (0.05, gate::attackMs (p[gate::attackParam])) * 0.001 * sampleRate)));
         const auto down = (float) (1.0 - std::exp (-1.0 / (std::max (0.05, gate::releaseMs (p[gate::releaseParam])) * 0.001 * sampleRate)));
@@ -1981,9 +2025,13 @@ public:
         const auto bar = 4.0 * ppq;
         auto position = std::fmod (std::max (0.0, tick), bar);
 
+        static_assert ((gate::steps & (gate::steps - 1)) == 0, "the revision-18 step wraps with a mask");
+        const auto stepsPerTick = (double) gate::steps / bar;
         for (int i = 0; i < n; ++i)
         {
-            const auto step = std::clamp ((int) (position / bar * gate::steps), 0, gate::steps - 1);
+            // (from 18: just short of the bar's end is the next bar's first step, hence the wrap)
+            const auto step = edge > 0.0 ? (int) (position * stepsPerTick + edge) & (gate::steps - 1)
+                                         : std::clamp ((int) (position / bar * gate::steps), 0, gate::steps - 1);
             const auto target = 1.0f - mix + mix * std::clamp (p[(std::size_t) step], 0.0f, 1.0f);
             gain += (target - gain) * (target > gain ? up : down);
             l[i] *= gain;
@@ -1998,6 +2046,7 @@ public:
 private:
     double sampleRate = 44100.0, tick = 0.0;
     float gain = 1.0f;
+    int engineRev = 0;
 };
 
 // Real-time pitch shift: two read heads on a delay line whose delay varies as a sawtooth
@@ -2540,6 +2589,7 @@ public:
     void prepare (double sr) noexcept override { sampleRate = sr; rhythm.prepare (sr); dcA = (float) std::exp (-2.0 * 3.14159265358979323846 * 8.0 / sr); }
     void reset() noexcept override { rhythm.reset(); lfo = 0.0; smooth = 0.0; dcX[0] = dcX[1] = dcY[0] = dcY[1] = 0.0f; }
     void setSongPosition (double ticks) noexcept override { beats = ticks / 960.0; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
@@ -2605,6 +2655,12 @@ public:
         const auto depth = 2.0 * p[1] - 1.0, fixed = 2.0 * p[3] - 1.0;
         const auto step = std::max (bpm, 1.0) / 60.0 / sampleRate / period;
         auto phase = 0.75 + p[2] + beats / period;
+        // Round 190yu (EffectSlot::engineRev 18): the FL source's wave follows the song position the host sends before
+        // each block; a host that sends none (an offline render of the slot alone, fxrender) restarted the wave at every
+        // block (ESR −33 dB between block sizes). From 18 the position also moves on by the block's length here, so such
+        // a host hears the wave run on; the mixer sends the position before every block, so a song plays as before.
+        if (engineRev >= 18)
+            beats += (double) n * std::max (bpm, 1.0) / 60.0 / sampleRate;
         {
             const auto f = phase + step * n - std::floor (phase + step * n);
             current = (float) ((f < 0.5 ? 1.0 - 4.0 * f : -3.0 + 4.0 * f) + 1.0) * 0.5f; // wave in 0..1
@@ -2753,6 +2809,7 @@ private:
     std::atomic<float> position { 0.5f }, peakIn { 0.0f }, peakOut { 0.0f };
     rhythmpan::Engine rhythm; // round 136
     rhythmpan::Settings rhythmSet;
+    int engineRev = 0;
 };
 
 // Vocoder = FL's Fruity Vocoder, exact engine (core/FruityVocoder.h, REA_rodada70; laws first read in REA_rodada20

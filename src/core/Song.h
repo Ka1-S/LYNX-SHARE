@@ -1138,7 +1138,13 @@ struct ChannelDef
     // two frames plays from the even one (FL's renders, flpgen190yk clipend / clipstart / clipoffs).
     // (17 is round 190yt's.) GMS 18 (round 190yu): the voices' random phases start where FL's /R render has them, four
     // voice resets further on the LCG (FL's GMS renders: the first note of "Default" within -78 dB of FL; before: the
-    // phases of the constructor's and the rate set's resets only).
+    // phases of the constructor's and the rate set's resets only). Also 18 (round 190yu, DSP health): LYNX's Kick / Snare /
+    // Hat / Clap end a voice at the sample its level runs out and give each voice its own noise (the same samples at every
+    // host block size), their noise keeps its high-pass corner and level per Hz at any rate; LYNX Model's strike noise
+    // keeps its level per Hz at any rate; LYNX Drumpad tests a voice's end on a 512-sample grid counted from its hit
+    // (before: at each host block's end); Kepler / Kepler Exo carry the song position on through the pieces of a block
+    // and stop on test points of their own rendered time (before: the beat clock went back at every note and the stop
+    // fell at a host block's end).
     int engineRev = 18;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
@@ -1504,7 +1510,12 @@ struct EffectSlot
     // render does (before: 85 samples late against FL with Draft on). An imported FL Studio Mobile Rack FX runs 8 × 256
     // samples of silence through its modules once (FL's start-up run), its Comb Filter starts on its pitch, its reverbs'
     // modulation runs from the first call and its Gate reports FLM's 256 samples. The round's other parity fixes under
-    // 18 say so at their code ("Round 190yu (EffectSlot::engineRev 18)").
+    // 18 say so at their code ("Round 190yu (EffectSlot::engineRev 18)"). DSP health (also 18): Volume gate's steps
+    // switch at the same sample whatever the host's block size; Auto-pan's FL source runs on through a block when the
+    // host sends no song position; Distortion's tone filter keeps its response at every sample rate (a matched low pass
+    // in place of the cookbook's bilinear one); Glow Leveler's Opto classic voicing moves its idle response to the
+    // running rate (before: its 48 kHz coefficients at every rate); Corrode reads its moving delay through a windowed
+    // sinc (before: a four-point Lagrange read that lost up to 1.7 dB at 14.5 kHz at 44.1 kHz and 0.1 dB at 96 kHz).
     int engineRev = 18;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin

@@ -1781,6 +1781,7 @@ public:
     }
 
     float controlOutput (int k) const noexcept override { return meters.read (k); }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; } // (round 190yu)
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
@@ -1802,6 +1803,7 @@ public:
             c.memory = on (p[optoMemory]);
             c.scWeighting = on (p[scWeighting]) ? 1 : 0;
             c.cellLaw = on (p[cellLaw]) ? 1 : 0; // round 190lf (hidden)
+            c.rateIdle = engineRev >= 18; // round 190yu: the idle response at the running rate (VoiceMatch.h)
             const auto mx = std::clamp (p[mix], 0.0f, 1.0f);
             const int hz = analogHz (p[analog]);
             const auto trimGain = (float) dbToGain (trimDb (p[trim]));
@@ -1935,6 +1937,7 @@ private:
     double autoGr = 0, autoCoef = 0;
     float lastL = 0, lastR = 0;
     Meters meters;
+    int engineRev = 0;
 };
 } // namespace
 } // namespace glow

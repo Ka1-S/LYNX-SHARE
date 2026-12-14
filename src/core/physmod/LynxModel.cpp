@@ -568,6 +568,7 @@ struct Engine::Impl
     std::array<Voice, maxVoices> voices {};
     std::array<double, stateSize> values = defaults();
     double rate = 48000.0;
+    bool rateNoise = false; // (round 190yu: setRateNoise)
     const Table* override = nullptr;
     float pitch = 0.0f;
     double motorPhase = 0.0;
@@ -701,6 +702,11 @@ struct Engine::Impl
             v.a2 = (float) (g * v.a1);
             v.a3 = (float) (g * v.a2);
             v.nAmp = (float) ((double) nm.noiseAmp * std::pow (10.0, nDb / 20.0) * std::pow (hr, 0.7));
+            // Round 190yu (revision 18): the strike noise is white per sample, so at a higher rate the same amplitude
+            // spread its power over more Hz and the band-passed click came out quieter (−3.0 dB at 96 kHz against
+            // 48 kHz); × √(rate / 48 kHz) keeps its level per Hz, as an analog noise source band-limited at Nyquist
+            if (rateNoise)
+                v.nAmp *= (float) std::sqrt (rate / 48000.0);
             v.nEnv = 1.0f;
             v.nMul = (float) std::exp (-1.0 / (std::max ((double) nm.noiseMs, 0.5) * 0.001 * rate));
             v.nPeakAt = v.peakAt;
@@ -907,6 +913,7 @@ void Engine::note (int key, float velocity, float cents) noexcept
 }
 
 void Engine::setPitchOffset (float semitones) noexcept { impl->pitch = std::isfinite (semitones) ? semitones : 0.0f; }
+void Engine::setRateNoise (bool on) noexcept { impl->rateNoise = on; } // (round 190yu)
 
 void Engine::allNotesOff() noexcept
 {
@@ -1128,6 +1135,7 @@ public:
         }
         if (changed)
             version.fetch_add (1);
+        rateNoise.store (channel.engineRev >= 18, std::memory_order_relaxed); // (round 190yu: Engine::setRateNoise)
     }
 
     void setParameter (int index, float value) noexcept override
@@ -1147,6 +1155,7 @@ public:
     void noteOn (int key, float velocity) noexcept override
     {
         take();
+        engine.setRateNoise (rateNoise.load (std::memory_order_relaxed));
         engine.note (std::clamp (key, 0, 127), std::max (std::clamp (velocity, 0.0f, 1.0f), 1.0f / 127.0f), nextCents - liveRest());
         nextCents = 0.0f;
     }
@@ -1196,6 +1205,7 @@ private:
     std::atomic<std::uint32_t> version { 1 };
     std::uint32_t taken = 0;
     std::atomic<float> pitchCents { 0.0f };
+    std::atomic<bool> rateNoise { false }; // round 190yu: the channel's revision is 18 or later
     LiveChannelPitch live;
     float nextCents = 0.0f, bend = 0.0f;
     double rate = 48000.0;

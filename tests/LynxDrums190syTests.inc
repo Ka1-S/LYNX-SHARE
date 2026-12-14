@@ -222,11 +222,14 @@ inline std::vector<float> oldRender (InstrumentKind kind, double rate, int lengt
 
 // mode 0: no configure; 1: configured from a channel without values (every project before this round); 2: configured
 // with the defaults written out (a channel whose knobs were put back)
-inline std::vector<float> newRender (InstrumentKind kind, double rate, int length, int block, int mode, const ChannelDef* channel = nullptr)
+inline std::vector<float> newRender (InstrumentKind kind, double rate, int length, int block, int mode, const ChannelDef* channel = nullptr,
+                                     int rev = -1)
 {
     auto d = makeInstrument (kind);
     ChannelDef c;
     c.instrument = kind;
+    if (rev >= 0) // (round 190yu: from revision 18 the voices end per sample and own their noise, see below)
+        c.engineRev = rev;
     if (mode == 2)
         for (const auto& p : lynxdrums::params (kind))
             lynxdrums::setValue (c, p.index, lynxdrums::defaultValue (kind, p.index));
@@ -265,13 +268,35 @@ TEST (drums190sy_defaults_render_bit_identical_to_the_old_engine)
                 CHECK (energy (old) > 1.0); // (the reference plays)
                 for (int mode = 0; mode <= 2; ++mode)
                 {
-                    const auto now = newRender (kind, rate, 48000, block, mode);
+                    const auto now = newRender (kind, rate, 48000, block, mode, nullptr, 17); // (a project saved before 190yu)
                     const auto same = bitIdentical (old, now);
                     CHECK (same);
                     if (! same)
                         std::printf ("  %s rate %.0f block %d mode %d differs\n", lynxdrums::drumName (kind), rate, block, mode);
                 }
             }
+}
+
+// round 190yu (ChannelDef::engineRev 18): a voice ends at the sample its level runs out (before: at the end of the host
+// block it ran out in) and owns its noise (before: one generator shared by the voices in the order the blocks reached
+// them), so the drums render the same samples at every host block size
+TEST (drums190yu_same_samples_at_every_block_size)
+{
+    using namespace drums190sy;
+    for (const auto kind : kinds)
+        for (const auto rate : { 44100.0, 96000.0 })
+        {
+            // (blocks that divide every hit's place, 50 samples apart at most, so the hits fall at the same samples)
+            const auto ref = newRender (kind, rate, 48000, 50, 1);
+            CHECK (energy (ref) > 1.0);
+            for (const auto block : { 10, 25 })
+            {
+                const auto same = bitIdentical (ref, newRender (kind, rate, 48000, block, 1));
+                CHECK (same);
+                if (! same)
+                    std::printf ("  %s rate %.0f block %d differs from block 50\n", lynxdrums::drumName (kind), rate, block);
+            }
+        }
 }
 
 TEST (drums190sy_parameters_change_the_sound)
