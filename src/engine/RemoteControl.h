@@ -13,8 +13,9 @@ class AudioEngine;
 class RemoteControl final
 {
 public:
+    using ProjectFileHandler = std::function<juce::var (const juce::String&, const juce::var&, const std::function<bool()>&)>;
     static std::unique_ptr<RemoteControl> create (AudioEngine&, bool enabled, std::function<juce::String()> projectName,
-                                                 std::function<juce::String()> projectPath = {});
+                                                 std::function<juce::String()> projectPath = {}, ProjectFileHandler projectFiles = {});
     ~RemoteControl();
     bool active() const noexcept;
     juce::File discoveryFile() const;

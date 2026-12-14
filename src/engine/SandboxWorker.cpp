@@ -381,7 +381,21 @@ void SandboxSlot::handle (const juce::ValueTree& message)
             if (state.fromBase64Encoding (message["state"].toString()))
                 plugin->setStateInformation (state.getData(), (int) state.getSize());
         }
-        worker.reply (message, juce::ValueTree ("ok"));
+        // The parent holds its own copy of these values, filled when the slot opens and by each block's
+        // changes. A restore changes them without a block, so the reply carries what the plugin holds now;
+        // a plugin that could not take the state still reports the values it has, which is what the parent
+        // should show until the next block reports its own changes.
+        juce::ValueTree answer ("ok");
+        if (plugin != nullptr)
+        {
+            juce::ValueTree params ("params");
+            const auto& list = plugin->getParameters();
+            for (int i = 0; i < list.size(); ++i)
+                params.appendChild (juce::ValueTree ("p").setProperty ("index", i, nullptr)
+                                                         .setProperty ("value", list[i]->getValue(), nullptr), nullptr);
+            answer.appendChild (params, nullptr);
+        }
+        worker.reply (message, answer);
     }
     else if (message.hasType ("hang"))
         hang = true;

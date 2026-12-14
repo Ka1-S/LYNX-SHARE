@@ -1253,7 +1253,7 @@ public:
         // round 190jg (BUILD-LIST 11 + 18, engine/HostingTests.h): grouped plugin processes, CLAP extensions, timing
         if (args.contains ("--sandboxgrouptest") || args.contains ("--sandboxbench") || args.contains ("--clapext")
             || args.contains ("--automationtimingtest") || args.contains ("--pluginbench") || args.contains ("--temposynctest")
-            || args.contains ("--latency356test"))
+            || args.contains ("--latency356test") || args.contains ("--remoteparams"))
         {
             const auto value = [&args] (const char* name, int fallback) {
                 return args.contains (name) ? args[args.indexOf (name) + 1].getIntValue() : fallback;
@@ -1288,6 +1288,14 @@ public:
                 for (int k = lt + 2; k < args.size() && ! args[k].startsWith ("--"); ++k)
                     plugins.add (args[k].unquoted());
                 code = lynx::runLatencyTransportTest (plugins, args[lt + 1].unquoted());
+            }
+            else if (const auto rp = args.indexOf ("--remoteparams"); rp >= 0)
+            {
+                juce::StringArray plugins;
+                for (int k = rp + 2; k < args.size() && ! args[k].startsWith ("--"); ++k)
+                    plugins.add (args[k].unquoted());
+                if (! plugins.isEmpty())
+                    code = lynx::runRemotePluginParametersTest (plugins, args[rp + 1].unquoted());
             }
             setApplicationReturnValue (code);
             quit();
@@ -7012,6 +7020,10 @@ public:
                 }, [this] {
                     const auto file = mainWindow != nullptr ? mainWindow->getContent().getCurrentProjectFile() : juce::File();
                     return file == juce::File() ? juce::String() : file.getFullPathName();
+                }, [this] (const juce::String& op, const juce::var& args, const std::function<bool()>& cancelled) {
+                    if (mainWindow == nullptr)
+                        throw lynx::RemoteError ("busy", "No project window is available");
+                    return mainWindow->getContent().dispatchRemoteProjectFile (op, args, cancelled);
                 });
             lynx::remoteui::setRuntimeStatus (remoteControl != nullptr && remoteControl->active());
         });

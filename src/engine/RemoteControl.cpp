@@ -17,6 +17,7 @@
 #include "engine/RemoteError.h"
 #include "engine/RemoteFileSecurity.h"
 #include "engine/RemoteProjectControl.h"
+#include "engine/RemoteRenderControl.h"
 #include "engine/RemoteNotes.h"
 #include "platform/Paths.h"
 #include <deque>
@@ -119,18 +120,29 @@ void RemoteControl::setExtension (juce::StringArray operations, Extension handle
     extensionHandler() = std::move (handler);
 }
 
+namespace
+{
+bool isProjectFileOperation (const juce::String& op)
+{
+    return op == "project.open" || op == "project.save_copy" || op == "asset.import_audio";
+}
+}
+
 struct RemoteControl::Impl final : juce::Thread
 {
     struct State
     {
-        State (AudioEngine& e, std::function<juce::String()> name, std::function<juce::String()> path)
-            : engine (e), projectName (std::move (name)), projectPath (std::move (path)), controlEpoch (randomToken()), projectControl (e) {}
+        State (AudioEngine& e, std::function<juce::String()> name, std::function<juce::String()> path, ProjectFileHandler files)
+            : engine (e), projectName (std::move (name)), projectPath (std::move (path)), projectFiles (std::move (files)),
+              controlEpoch (randomToken()), projectControl (e), renderControl (e) {}
         AudioEngine& engine;
         std::function<juce::String()> projectName, projectPath;
+        ProjectFileHandler projectFiles;
         // Public boot identity, generated independently of the private authentication token.
         const juce::String controlEpoch;
         std::atomic<bool> active { true };
         RemoteProjectControl projectControl;
+        RemoteRenderControl renderControl;
         struct Change { std::uint64_t revision; juce::String kind; };
         std::deque<Change> changes;
         std::uint64_t observedRevision = 0;
@@ -242,8 +254,11 @@ struct RemoteControl::Impl final : juce::Thread
                 return object ({ { "protocol", protocol }, { "apiVersion", 1 }, { "projectFormat", "lynx-json/1" },
                     { "maxRequestBytes", (int) maxMessage }, { "maxResponseBytes", (int) maxMessage },
                     { "authentication", "hmac-sha256-mutual" }, { "capabilities", status()["capabilities"] },
-                    { "operations", juce::var ([] {
+                    { "operations", juce::var ([this] {
                           juce::StringArray ops { "api.describe", "status", "changes", "session.inspect", "device.state", "project.read", "project.edit", "pattern.create", "pattern.clone", "pattern.set", "pattern.notes", "plugin.inspect", "effect.catalog", "instrument.catalog", "playlist.inspect", "tempo.set", "mixer.set", "channel.set", "channel.create", "instrument.replace", "pattern.replace_notes", "plugin.parameters_set", "effect.load", "effect.remove", "playlist.edit", "transport.play", "transport.stop", "history.undo", "history.redo" };
+                          ops.addArray ({ "render.start", "render.status", "render.cancel" });
+                          if (projectFiles)
+                              ops.addArray ({ "project.open", "asset.import_audio", "project.save_copy" });
                           if (extensionHandler())
                               ops.addArray (extensionOperations()); // (round 190np: --demo)
                           return ops;
@@ -281,10 +296,14 @@ struct RemoteControl::Impl final : juce::Thread
                 return object ({ { "playing", false } });
             }
 
+            if (op == "render.status" || op == "render.cancel") return renderControl.dispatch (op, args, cancelled);
+
+            const auto projectFile = isProjectFileOperation (op) && (bool) projectFiles;
+            const auto renderStart = op == "render.start";
             if (op != "transport.play" && op != "transport.stop" && op != "tempo.set" && op != "mixer.set"
                 && op != "channel.set" && op != "pattern.replace_notes" && op != "history.undo" && op != "history.redo"
                 && ! isRemotePluginOperation (op) && ! isRemotePlaylistOperation (op) && ! isRemoteInstrumentOperation (op)
-                && ! isRemoteProjectOperation (op) && ! isRemotePatternOperation (op))
+                && ! isRemoteProjectOperation (op) && ! isRemotePatternOperation (op) && ! projectFile && ! renderStart)
                 invalid ("Unsupported operation: " + op);
 
             // Every mutation is bound to the project and revision Remote actually observed. This also protects shared
@@ -305,6 +324,10 @@ struct RemoteControl::Impl final : juce::Thread
             if (args.hasProperty ("expectedDeviceStateHash") && (op == "history.undo" || op == "history.redo"))
                 if (! args["expectedDeviceStateHash"].isString() || args["expectedDeviceStateHash"].toString() != engine.remoteDeviceStateHash())
                     throw RemoteError ("changed", "A device changed since the observed history fence; undo was refused");
+            if ((projectFile || renderStart) && engine.getTransport().playing.load())
+                throw RemoteError ("busy", "Stop playback before opening, importing, saving or rendering through remote control");
+            if (projectFile) return projectFiles (op, args, cancelled);
+            if (renderStart) return renderControl.dispatch (op, args, cancelled);
             if (isRemoteProjectOperation (op)) return projectControl.dispatch (op, args, cancelled);
             if (isRemotePluginOperation (op))
                 return dispatchRemotePlugin (engine, op, args, cancelled);
@@ -407,8 +430,8 @@ struct RemoteControl::Impl final : juce::Thread
         std::atomic<bool> cancelled { false };
     };
 
-    Impl (AudioEngine& engine, std::function<juce::String()> name, std::function<juce::String()> path, juce::File file)
-        : juce::Thread ("LYNX Remote Control"), state (std::make_shared<State> (engine, std::move (name), std::move (path))),
+    Impl (AudioEngine& engine, std::function<juce::String()> name, std::function<juce::String()> path, ProjectFileHandler files, juce::File file)
+        : juce::Thread ("LYNX Remote Control"), state (std::make_shared<State> (engine, std::move (name), std::move (path), std::move (files))),
           discovery (std::move (file)), token (randomToken())
     {
         if (! listener.createListener (0, "127.0.0.1"))
@@ -499,7 +522,7 @@ struct RemoteControl::Impl final : juce::Thread
                                 || work->op == "history.undo" || work->op == "history.redo"
                                 || work->op == "channel.create" || work->op == "instrument.replace"
                                 || work->op == "project.read" || work->op == "project.edit" || work->op == "device.state"
-                                || work->op == "playlist.edit"
+                                || work->op == "playlist.edit" || work->op == "render.start" || isProjectFileOperation (work->op)
                                 || isRemotePatternOperation (work->op);
         const auto deadline = juce::Time::getMillisecondCounterHiRes() + (longOperation ? 60000.0 : 5000.0);
         while (state->active && ! threadShouldExit() && juce::Time::getMillisecondCounterHiRes() < deadline)
@@ -508,7 +531,8 @@ struct RemoteControl::Impl final : juce::Thread
         work->cancelled = true;
         const auto readOnly = work->op == "status" || work->op == "changes" || work->op == "api.describe" || work->op == "device.state"
             || work->op == "session.inspect" || work->op == "project.read" || work->op == "pattern.notes"
-            || work->op == "plugin.inspect" || work->op == "effect.catalog" || work->op == "instrument.catalog" || work->op == "playlist.inspect";
+                            || work->op == "plugin.inspect" || work->op == "effect.catalog" || work->op == "instrument.catalog"
+                            || work->op == "playlist.inspect" || work->op == "render.status";
         return failure (readOnly ? "LYNX read timed out; retry after checking the application"
                                 : "LYNX did not answer in time; the change may have run. Inspect the session before retrying",
                         readOnly ? "failed" : "uncertain", ! readOnly);
@@ -645,7 +669,7 @@ bool RemoteControl::active() const noexcept { return impl != nullptr && impl->st
 juce::File RemoteControl::discoveryFile() const { return impl != nullptr ? impl->discovery : juce::File(); }
 
 std::unique_ptr<RemoteControl> RemoteControl::create (AudioEngine& engine, bool enabled, std::function<juce::String()> name,
-                                                    std::function<juce::String()> projectPath)
+                                                    std::function<juce::String()> projectPath, ProjectFileHandler projectFiles)
 {
     if (! enabled) return {};
     const auto override = juce::SystemStats::getEnvironmentVariable ("LYNX_CONTROL_DISCOVERY", {});
@@ -654,7 +678,8 @@ std::unique_ptr<RemoteControl> RemoteControl::create (AudioEngine& engine, bool 
         if (override.isNotEmpty() && ! juce::File::isAbsolutePath (override))
             invalid ("LYNX_CONTROL_DISCOVERY must be an absolute path");
         const auto file = override.isEmpty() ? platform::settingsFile ("control/connection.json") : juce::File (override);
-        return std::unique_ptr<RemoteControl> (new RemoteControl (std::make_unique<Impl> (engine, std::move (name), std::move (projectPath), file)));
+        return std::unique_ptr<RemoteControl> (new RemoteControl (std::make_unique<Impl> (engine, std::move (name), std::move (projectPath),
+                                                                                        std::move (projectFiles), file)));
     }
     catch (const std::exception& e)
     {
