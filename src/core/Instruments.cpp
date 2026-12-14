@@ -3612,6 +3612,9 @@ public:
             const auto* l = v.data->leftData();
             const auto* r = v.data->rightData();
             const auto lastFrame = std::min ((double) (v.data->frames() - 1), v.last);
+            // a held clip end (revision 16, set only by a note-off between blocks) reads as past the end: one test per
+            // sample for both (round 190yk: three per sample cost perfbench "stream" +4 % instructions)
+            const auto endAt = v.endHold ? -1.0 : lastFrame;
             // the note's own Mod X / Y: its own filter, from the channel's moved by the note (issue #63)
             const auto ownFilter = v.noteCut != 0.0f || v.noteRes != 0.0f;
             const auto voiceFc = ownFilter ? notemod::cutoff (fc, v.noteCut) : fc;
@@ -3634,15 +3637,14 @@ public:
                     ++v.loops;
                 }
 
-                const auto pastEnd = (double) flrs::wholeFrames (v.position) > lastFrame || v.position < v.first;
+                const auto pastEnd = (double) flrs::wholeFrames (v.position) > endAt || v.position < v.first;
                 // FL holds an audio clip's last value as DC to the clip's end (its note-off): the clip does not end with
                 // the sample (FL renders, REA_rodada167l §1 / round 168j); other voices end with their region.
                 // Round qafix190kq (QA-6 of 0.1.30): a NOTE of an audio clip channel (a step, a Piano roll note; keys below
                 // audioClipKeyBase) has no clip end since round 190jd lets it play the whole clip — it ends with the
                 // sample, as FL's 1 / 2 / 5 s renders do. It held the sample's last value for ever: every hi-hat step of
                 // "Never Out" left its DC voice, -73 dBFS summed, and the export's tail never fell silent.
-                if ((pastEnd && (! clipMode || v.key < audioClipKeyBase)) || (v.stolen && v.fade <= 0.0f) || (v.env <= 0.0f && v.stage >= 1)
-                    || (v.endHold && v.endFade >= (int) flvp::endTable().size()))
+                if ((pastEnd && (! clipMode || v.key < audioClipKeyBase)) || (v.stolen && v.fade <= 0.0f) || (v.env <= 0.0f && v.stage >= 1))
                 {
                     v.active = false;
                     break;
@@ -3679,10 +3681,21 @@ public:
                     }
                 }
 
-                float sl, sr;
+                float sl, sr, holdGain = 1.0f;
                 auto& ks = shifts[(std::size_t) (&v - voices.data())];
-                if (pastEnd || v.endHold) // (clips only, above; endHold: the clip's sharp end, revision 16)
+                if (pastEnd) [[unlikely]] // (clips only, above; or the clip's held sharp end, revision 16: endAt)
+                {
                     sl = v.holdL, sr = v.holdR;
+                    if (v.endHold && v.endFade >= 0) [[unlikely]] // FL's 10 ms end fade of the held frame (round 190yk; mode 1: its release)
+                    {
+                        if (v.endFade >= (int) flvp::endTable().size())
+                        {
+                            v.active = false;
+                            break;
+                        }
+                        holdGain = flvp::endTable()[(std::size_t) v.endFade++];
+                    }
+                }
                 else
                 {
                     if (ks.on)
@@ -3734,9 +3747,7 @@ public:
 
                 clipAttack (v, sl, sr);
                 cutFollow (v, sl, sr);
-                auto gain = v.velocity * v.fade * v.env * v.lfoGain * v.zoneGain;
-                if (v.endHold && v.endFade >= 0) // FL's 10 ms end fade of the held frame (round 190yk; mode 1: its release)
-                    gain *= flvp::endTable()[(std::size_t) v.endFade++];
+                auto gain = v.velocity * v.fade * v.env * v.lfoGain * v.zoneGain * holdGain;
 
                 if (v.flEnvelope)
                 {
@@ -4088,7 +4099,9 @@ public:
     // FL's sampler read (REA_rodada69 §1): the kernel's taps around the read position, frames outside the region
     // repeating its first/last frame, taps past the loop end wrapping to the loop start (and, once the voice has
     // looped, taps before the loop start wrapping to its end), a reversed voice reading the region backwards
-    void readFrame (SamplerVoice& v, const float* l, const float* r, double lastFrame, bool looping, float& outL, float& outR, double speed) noexcept
+    // (always inlined: revision 16's fourth call, the end tail's read, tipped GCC's choices in render(); with the held
+    // end folded into pastEnd above, perfbench "stream" is +1.0 % instructions instead of +4.0 %, round 190yk)
+    [[gnu::always_inline]] inline void readFrame (SamplerVoice& v, const float* l, const float* r, double lastFrame, bool looping, float& outL, float& outR, double speed) noexcept
     {
         v.kernel.setSpeed (speed);
         const auto half = v.kernel.halfWidth;
