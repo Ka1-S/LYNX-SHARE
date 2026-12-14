@@ -1834,7 +1834,7 @@ std::function<void()> resetPage (AudioEngine& engine, const SettingsHooks& hooks
                 auto& t = engine.getTransport();
                 t.playTruncatedOnTransport.store (a.truncated);
                 t.resetPluginsOnTransport.store (a.resetFx);
-                t.metronomeTrack.store (a.metronome);
+                engine.setMetronomeTrack (a.metronome);
             };
             const flsettings::Options defaults;
             apply ({ defaults.interpolation.load(), defaults.multithreadGenerators.load(), defaults.multithreadMixer.load(), defaults.smartDisable.load(),
