@@ -270,6 +270,10 @@ public:
     // glides from its own key, LFO → OSC Mod adds 1·L (clamped to ±1) instead of 12·L, the effects' silence gate
     // looks at every 32-sample block, 5 voices
     bool flm = false, flmPlayed = false;
+    // round 190yo: FLM's own MW Dest law, int(2p): 0 filter, 1 LFO amount, 2 OSC Mod (spec-minisynth-diff §3.2 / §3.3,
+    // PROVEN-REA 0x1806aab90); only a channel imported with OSC Mod asks for it (miniSynthFlmMwLaw), every other one keeps
+    // the desktop law int(p) its import folded FLM's value into
+    bool flmMw = false;
     std::uint32_t counter = 1;
     float keyL[128] {}, keyR[128] {}, keyPitch[128] {}, keyFcut[128] {}, keyFres[128] {};
     float bend = 0.0f, mw = 0.0f;
@@ -366,7 +370,7 @@ public:
                 slide = (float) ((double) (t * t) * 0.9 + 0.01);
                 break;
             }
-            case 3: mwDest = (int) v; break;
+            case 3: mwDest = flmMw ? (int) (v * 2.0f) : (int) v; break;
             case 4: mwAmt = v; break;
             case 5: kind = (int) (v * 9.0f); break;
             case 6: oscmod = v; break;
@@ -844,7 +848,9 @@ void Voice::oscSetup() noexcept
 {
     const auto f = freq;
     auto m = e->oscmod;
-    if (e->lfoDest == 2)
+    if (e->flm && e->mwDest == 2) // (round 190yo: FLM's MW → OSC Mod, then its LFO, then the clamp; mwDest is 2 only with flmMw)
+        m = std::clamp (m + e->mwAmt * e->mw + (e->lfoDest == 2 ? e->lfo : 0.0f), -1.0f, 1.0f);
+    else if (e->lfoDest == 2)
         m = e->flm ? std::clamp (m + e->lfo, -1.0f, 1.0f) : m + e->lfo * 12.0f;
     const auto expo = (float) i32 (m * 24.0f - 12.0f) * 0.0833333358168602f + 0.006250000558793545f;
     const auto r = (double) powf32 (2.0, (double) expo);
@@ -1077,12 +1083,14 @@ public:
     // FL Studio Mobile's module around the engine (round 190n): the note's velocity is the voice's as it is, the
     // per-note levels are a linear balance (centre 1, 1), at most 5 voices
     bool flm = false;
+    bool flmMw = false; // round 190yo: FLM's MW Dest law (Engine::flmMw)
     bool playing = false, changed = false;
 
     // a freshly created plugin (its own 44.1 kHz set-up), then the host's sample rate when it differs (§2.4)
     void init (double fs, const float* params)
     {
         eng.init();
+        eng.flmMw = flm && flmMw;
         if (params != nullptr)
             for (int i = 0; i < paramCount; ++i)
                 eng.setParam (i, params[i]);
@@ -1223,7 +1231,7 @@ struct Setup
 {
     std::array<float, paramCount> P {};
     std::shared_ptr<const Tables> tabs;
-    bool flm = false;
+    bool flm = false, flmMw = false;
 };
 
 class MiniSynthInstrument final : public Instrument
@@ -1258,13 +1266,16 @@ public:
         pitchCents.store (channel.sampler.pitch * 100.0f);
         tempo.store (bpm > 0.0 ? bpm : 120.0);
         const auto variant = miniSynthIsFlm (channel);
-        if (channel.pluginState == state && channel.samplePath == oscdata && variant == flmVariant)
+        const auto mwLaw = miniSynthFlmMwLaw (channel);
+        if (channel.pluginState == state && channel.samplePath == oscdata && variant == flmVariant && mwLaw == flmMwVariant)
             return;
         state = channel.pluginState;
         oscdata = channel.samplePath;
         flmVariant = variant;
+        flmMwVariant = mwLaw;
         auto s = std::make_unique<Setup>();
         s->flm = variant;
+        s->flmMw = mwLaw;
         if (auto p = parseState (state))
             s->P = *p;
         else
@@ -1424,6 +1435,7 @@ private:
     {
         plugin.eng.tabs = setup->tabs;
         plugin.flm = setup->flm;
+        plugin.flmMw = setup->flmMw;
         plugin.init (sr, setup->P.data());
         plugin.eng.bpm = tempo.load();
         quiet = 0;
@@ -1438,9 +1450,10 @@ private:
             setup = s;
             // a new patch: the plugin restores the state (its parameters) without resetting its voices
             plugin.eng.tabs = setup->tabs;
-            if (plugin.flm != setup->flm) // the other build of the engine: a fresh plugin
+            if (plugin.flm != setup->flm || plugin.flmMw != setup->flmMw) // the other build of the engine: a fresh plugin
             {
                 plugin.flm = setup->flm;
+                plugin.flmMw = setup->flmMw;
                 plugin.init (rate, setup->P.data());
                 plugin.eng.bpm = tempo.load();
             }
@@ -1456,7 +1469,7 @@ private:
     LiveChannelPitch live; // (audio thread)
     std::atomic<double> tempo { 120.0 };
     std::vector<std::uint8_t> state;
-    bool flmVariant = false;
+    bool flmVariant = false, flmMwVariant = false;
     std::string oscdata;
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0, lastTicks = -1.0, songBeats = 0.0;
     bool playing = false;
@@ -1478,6 +1491,11 @@ bool miniSynthDataUsable (const std::string& path)
 bool miniSynthIsFlm (const ChannelDef& channel) noexcept
 {
     return channel.instrument == InstrumentKind::minisynth && ! channel.modelParams.empty() && channel.modelParams[0] >= 0.5f;
+}
+
+bool miniSynthFlmMwLaw (const ChannelDef& channel) noexcept
+{
+    return miniSynthIsFlm (channel) && channel.modelParams[0] >= 1.5f;
 }
 
 std::vector<float> miniSynthParams (const std::vector<std::uint8_t>& state)

@@ -14764,3 +14764,5 @@ countries: tr
 "Copy effect chain" = "Efekt zincirini kopyala"
 "Paste effect chain" = "Efekt zincirini yapıştır"
 "Effect chain copied: Paste effect chain puts it on another track" = "Efekt zinciri kopyalandı: Efekt zincirini yapıştır onu başka bir parçaya koyar"
+"Distribute Ranges Equally" = "Aralıkları eşit dağıt"
+"FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)" = "FLEX yedeği: FLEX'in ses paketleri LYNX SHARE'de açılmaz, FLEX preset'inin adına göre seçilen bir LYNX synth preset'i çalar (FLEX ayarları FL Studio'ya dışa aktarımda geri gider)"

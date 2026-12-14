@@ -83,6 +83,11 @@ public:
     void toggleInlineFoldForCheck (int device);
     juce::Rectangle<int> mapButtonBoundsForCheck (int macro) const;
     juce::Component* mappingsListForCheck() const;
+    // (round 190yo) the chain list's and the zone editor's right-click menus of chain `chain`, as they open; a Ctrl-drag
+    // of a Drum Rack pad onto another (Live's copy) as the drop does it
+    juce::PopupMenu chainMenuForCheck (int chain);
+    juce::PopupMenu zoneMenuForCheck (int chain);
+    void padCopyForCheck (int fromKey, int toKey);
     static constexpr int titleAccessoryWidth = 66;
 
     void paint (juce::Graphics& g) override;

@@ -52,6 +52,8 @@ Range controlRange (int k);               // FL's raw control range
 int rawFromParam (int k, float v);        // LYNX 0…1 → FL raw (rounded)
 float paramFromRaw (int k, int raw);      // FL raw → LYNX 0…1
 float engineValue (int k, int raw);       // FL's front-end mapping: raw control → the engine's value (ms, dB, …)
+// a slot saved before round 190ym (EffectSlot::engineRev < 10): its 0…1 value as it played, every knob over 0…10000
+float legacyEngineValue (int k, float v);
 std::array<float, count> defaults();      // FL's Default preset
 std::string paramText (int k, float v);   // FL's value texts
 std::string syncedText (int raw);         // the tempo-synced delay time as FL shows it: steps:ticks (16 steps, 48 ticks each)

@@ -426,7 +426,8 @@ StereoMatrix utilityMatrix (const LiveUtility& u) noexcept
 bool utilityIsExact (const LiveUtility& u) noexcept
 {
     const auto db = dbOfGain (u.gain);
-    const auto gainOk = u.mute || u.gain <= 0.0 || (db > -24.0 && db <= 24.0);
+    // (round 190ym: Live's whole range: −∞ … +35 dB, the part beyond ±24 dB in Utility's hidden parameter 6, ±72 dB)
+    const auto gainOk = u.mute || u.gain <= 0.0 || (db > -72.0 && db <= 72.0);
     // [MEASURED 190cw r13–r17, 190cz u00–u13]: width M + w·S, the mid/side balance, the balance law after the width /
     // mono / mid-side stage and phase before channel mode are Live's; the matrix (balance included) must fit LYNX's ±2
     // coefficients
@@ -468,8 +469,13 @@ bool utilityToUtility (const Element& device, EffectSlot& slot, Notes& notes)
     else
     {
         p[0] = std::max (1.0e-4f, linValue (db, -24.0, 24.0));
-        if (db > 24.0 || db <= -24.0)
-            notes.approximated.push_back (text ("gain %.1f dB (Utility: -24 … +24 dB)", db));
+        // round 190ym: beyond the knob's ±24 dB, the rest in the hidden parameter 6 (±48 dB more; before: held at the
+        // knob's end, so 190cz's +35 dB / −35 dB pairs around a Glue drove it 11 dB less and left it 10 dB louder)
+        const auto rest = db - ((double) p[0] - 0.5) * 48.0;
+        if (std::abs (rest) > 1.0e-6)
+            p[6] = utilityWideValue (std::clamp (rest, -48.0, 48.0));
+        if (std::abs (rest) > 48.0)
+            notes.approximated.push_back (text ("gain %.1f dB (Utility: -72 … +72 dB)", db));
     }
     // the balance is in the matrix (Live's constant-power law); LYNX's own balance stays centred
     p[1] = 0.5f;
@@ -503,7 +509,7 @@ std::optional<LiveUtility> liveUtilityOf (const EffectSlot& slot) noexcept
         u.gain = 1.0;
     }
     else
-        u.gain = gainOfDb (((double) p[0] - 0.5) * 48.0);
+        u.gain = gainOfDb (((double) p[0] - 0.5) * 48.0 + utilityWideDb (p[6])); // (round 190ym: + the hidden rest)
     const auto near = [] (double a, double b) { return std::abs (a - b) < 1.0e-6; };
     const double ll = p[2] * 4.0 - 2.0, rl = p[3] * 4.0 - 2.0, lr = p[4] * 4.0 - 2.0, rr = p[5] * 4.0 - 2.0;
     for (int mode = 0; mode < 4; ++mode)
@@ -540,6 +546,10 @@ float atriumEarlyLateOf (double reflect, double diffuse) noexcept
 double reverbInputLowHz (double centre, double width) noexcept { return centre * std::pow (2.0, -0.5 * width); }
 double reverbInputHighHz (double centre, double width) noexcept { return centre * std::pow (2.0, 0.5 * width); }
 
+// Atrium's own delay before its first reflection, beyond the pre-delay (round 190ym, measured: Live Reverb renders z1
+// r00–r04 against the imports with taillab)
+constexpr double atriumPreDelayOffsetMs = 3.8;
+
 bool reverbToAtrium (const Element& device, EffectSlot& slot, Notes& notes)
 {
     if (! has (device, "DecayTime") || ! has (device, "PreDelay"))
@@ -548,7 +558,9 @@ bool reverbToAtrium (const Element& device, EffectSlot& slot, Notes& notes)
     auto& p = slot.params;
     p[(std::size_t) verbs::atrium::revision] = 0.0f; // round 190it: this map was measured on the 0.1.27 law (round 190cz)
     p[0] = unit (manual (device, "MixDirect", 0.55));                      // Dry/Wet
-    p[1] = linValue (manual (device, "PreDelay", 2.5), 0.0, 500.0);        // ms [DATA: 0.5 … 250]
+    // ms [DATA: 0.5 … 250]. Round 190ym (taillab, z1 r00–r04): Atrium's first arrival sits ~3.8 ms after its pre-delay
+    // (6.5 ms measured at 2.5 ms set, Live 2.7 ms), so the pre-delay is set that much shorter (0 at the least)
+    p[1] = linValue (std::max (0.0, manual (device, "PreDelay", 2.5) - atriumPreDelayOffsetMs), 0.0, 500.0);
     // Decay [DATA: 200 … 60000 ms; MEASURED 190cz r00–r04: Live's 1 kHz T30 ≈ 0.91 × the setting] → Atrium's decay
     // × 0.94 with the high damping below (a grid of Atrium decays and High mults against the T30 of Live's renders per
     // octave, 125 Hz … 8 kHz, at Decay 1 / 2.5 / 5 s: no octave further from Live than before, most 3 … 10 × closer)
@@ -681,8 +693,10 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.from = "Utility";
         t.to = "Utility";
         ok = utilityToUtility (device, t.slot, t.notes);
+        // (round 190ym: around the hidden rest of a gain beyond ±24 dB, which stays: the knob covers rest ± 24 dB)
+        const auto rest = (double) utilityWideDb (t.slot.params[6]);
         if (ok && ! device.boolean ("LegacyMode", false))
-            link ("Gain", 0, [] (double gain) { return gain <= 0.0 ? 0.0f : std::max (1.0e-4f, linValue (dbOfGain (gain), -24.0, 24.0)); });
+            link ("Gain", 0, [rest] (double gain) { return gain <= 0.0 ? 0.0f : std::max (1.0e-4f, linValue (dbOfGain (gain) - rest, -24.0, 24.0)); });
         // (190cx) no Balance link: Live's balance (constant power with a boost) sits in the Utility's matrix, which no
         // single LYNX control moves — its automation / macros are listed as not carried instead of half-applied
     }

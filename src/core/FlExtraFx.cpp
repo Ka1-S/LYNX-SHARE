@@ -713,6 +713,10 @@ std::string inertPluginNote (const std::string& flPluginName)
         return "ReWired (ReWire is discontinued; the channel is left silent)";
     if (flPluginName == "FL Studio Mobile Rack FX")
         return "FL Studio Mobile Rack FX (its modules are not reproduced; the slot is left out)";
+    // round 190yo (ledger A-FLEX:9.0:6f4c39; the owner's standing rule: FLEX packs are Image-Line's encrypted content and
+    // are never decrypted): say which channels are stand-ins and how their preset was chosen
+    if (flPluginName == "FLEX")
+        return "FLEX (its sound packs are Image-Line content LYNX SHARE does not open: the synth preset is picked by the FLEX preset's name)";
     if (flPluginName == "FL Studio Mobile" || flPluginName == "FL Studio Mobile Rack")
         return flPluginName + " (its instruments are not reproduced; played with a LYNX SHARE synth preset)";
     return {};

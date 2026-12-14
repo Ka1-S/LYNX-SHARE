@@ -2941,7 +2941,9 @@ public:
         dsp.reset();
         dsp.allNotesOff();
         sounding = {};
+        primed = false;
     }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
     // round 190oa (DP-81): the editor's input / output pitch strips, 1 + the pitch class (1 … 13 from C; 0 = none, as an
     // unpublished meter reads)
     float controlOutput (int output) const noexcept override { return 1.0f + (output == 0 ? dsp.inputClass() : output == 1 ? dsp.outputClass() : -1.0f); }
@@ -3013,17 +3015,35 @@ public:
         q.vel = on (37);
         for (int j = 0; j < 4; ++j)
             q.voicePan[(std::size_t) j] = p[(std::size_t) (38 + j)];
+        // Round 190ym (EffectSlot::engineRev 10): FL's render runs a fresh Pitcher on one 256-sample block of silence
+        // before the song's first sample; the detector's N-sample frames and the delay line's write position start
+        // 256 samples on, which sets every correction step and splice instant (FL's render test nulls at the 16-bit
+        // floor with it, −23 dB without)
+        if (! primed)
+        {
+            primed = true;
+            if (engineRev >= 10)
+            {
+                std::array<float, preRoll> zl {}, zr {};
+                dsp.process (zl.data(), zr.data(), preRoll, q);
+            }
+        }
         dsp.process (l, r, n, q);
         latency.store (dsp.latency(), std::memory_order_relaxed);
     }
 
     // The DSP's own delay: 9 samples on the plain path, 257 on the formant path (its pass-through delay; voiced
-    // PSOLA grains are placed about one period + 70 samples back). FL's reported PDC latency is not confirmed.
-    int latencySamples() const noexcept override { return latency.load (std::memory_order_relaxed); }
+    // PSOLA grains are placed about one period + 70 samples back). Round 190ym (engineRev 10): FL's Pitcher reports
+    // no latency to FL's PDC (its DLL never sends the host's latency call; FL's render of the render test starts 9
+    // samples late and nulls only untrimmed), so a slot of revision 10 reports none either; older slots keep 9 / 257.
+    int latencySamples() const noexcept override { return engineRev >= 10 ? 0 : latency.load (std::memory_order_relaxed); }
 
 private:
+    static constexpr int preRoll = 256; // FL's render pre-roll (one block)
     pitcher::Pitcher dsp;
     std::atomic<int> latency { 9 };
+    int engineRev = 0;
+    bool primed = false;
     const NoteMask* held = nullptr;
     int heldCount = 0;
     NoteMask sounding {};
@@ -3453,10 +3473,12 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
-        if (p[0] != lastGainParam) // pow only when the parameter changes (Patchers have dozens of utilities)
+        if (p[0] != lastGainParam || p[6] != lastWideParam) // pow only when the parameter changes (Patchers have dozens of utilities)
         {
             lastGainParam = p[0];
-            cachedGain = p[0] <= 0.0f ? 0.0f : std::pow (10.0f, utilityGainDb (p[0]) / 20.0f); // at the bottom = mute
+            lastWideParam = p[6];
+            // round 190ym: + the hidden gain beyond ±24 dB that only the Live Utility translator sets (utilityWideDb)
+            cachedGain = p[0] <= 0.0f ? 0.0f : std::pow (10.0f, (utilityGainDb (p[0]) + utilityWideDb (p[6])) / 20.0f); // at the bottom = mute
         }
         const auto gain = cachedGain;
         const auto pan = std::clamp (p[1] * 2.0f - 1.0f, -1.0f, 1.0f);
@@ -3495,7 +3517,7 @@ public:
     int tailSamples() const noexcept override { return 0; } // (round 190gp: no memory)
 
 private:
-    float lastGainParam = -1.0f, cachedGain = 1.0f;
+    float lastGainParam = -1.0f, lastWideParam = -1.0f, cachedGain = 1.0f;
 };
 } // namespace
 

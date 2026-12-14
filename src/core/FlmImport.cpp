@@ -502,16 +502,17 @@ bool miniSynthState (Ctx& ctx, const flm::Module& m, ChannelDef& c)
     body.insert (body.end(), { 'D', 'A', 'T', 'A' });
     u32 (4 + 43 * 4);
     body.insert (body.end(), { '0', 'r', 'e', 'v' });
+    // MW Dest has three steps in FLM (filter, LFO amount, OSC Mod) and two on the desktop (below 1 = filter, 1 = LFO
+    // amount). Round 190yo (ledger A-MiniSynth:6.0:255249): a module whose MW Dest is OSC Mod keeps FLM's own value and
+    // amount and plays FLM's law (modelParams { 2 }: core/MiniSynth.h miniSynthFlmMwLaw); before, OSC Mod had no
+    // destination and its wheel amount went to 0 (spec-minisynth-diff §3.2), as every other module still folds it
+    const auto oscModWheel = std::clamp (m.params[4], 0.0f, 1.0f) >= 1.0f;
     for (std::size_t i = 1; i <= 43; ++i)
     {
         std::uint32_t bits;
         auto v = std::clamp (m.params[i], 0.0f, 1.0f);
-        // MW Dest has three steps in FLM (filter, LFO amount, OSC Mod) and two on the desktop (below 1 = filter,
-        // 1 = LFO amount); OSC Mod has no desktop twin, so its wheel amount goes to 0 (spec-minisynth-diff §3.2)
-        if (i == 4)
+        if (i == 4 && ! oscModWheel)
             v = v >= 0.5f && v < 1.0f ? 1.0f : 0.0f;
-        if (i == 5 && m.params[4] >= 1.0f)
-            v = 0.0f;
         std::memcpy (&bits, &v, 4);
         u32 (bits);
     }
@@ -523,7 +524,7 @@ bool miniSynthState (Ctx& ctx, const flm::Module& m, ChannelDef& c)
     if (! miniSynthStateUsable (state))
         return false;
     c.instrument = InstrumentKind::minisynth;
-    c.modelParams = { 1.0f }; // FLM's build of the engine: velocity as it is, balance pan, 5 voices (core/MiniSynth.h)
+    c.modelParams = { oscModWheel ? 2.0f : 1.0f }; // FLM's build of the engine: velocity as it is, balance pan, 5 voices (core/MiniSynth.h)
     c.pluginState = std::move (state);
     c.samplePath = oscdata;
     ctx.note (&FlpImportReport::converted, "FL Studio Mobile: MiniSynth");
@@ -755,7 +756,7 @@ std::optional<GeneratorLaneTarget> generatorLaneTarget (const Song& song, int in
             out = engine (param - 1, same);
             break;
         case InstrumentKind::minisynth:
-            if (param == 4)
+            if (param == 4 && ! miniSynthFlmMwLaw (c)) // (round 190yo: FLM's own law keeps FLM's values)
                 out = engine (3, [] (float v) { return v >= 0.5f && v < 1.0f ? 1.0f : 0.0f; });
             else if (param >= 1 && param <= 43)
                 out = engine (param - 1, same);

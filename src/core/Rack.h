@@ -94,6 +94,12 @@ void compile (PatcherDoc& doc);
 int addChain (PatcherDoc& doc, const std::string& name = {});
 bool removeChain (PatcherDoc& doc, int chain);
 int duplicateChain (PatcherDoc& doc, int chain);
+// Paste (round 190yo, Live's chain Cut / Copy then Paste): chain `chain` of the rack in `from` (another rack's document,
+// or a copy of this one) copied into the rack in `to` after its chain `after` (-1 = at the end): its devices, name, colour,
+// activator, volume, pan, zones and a Drum Rack pad's Receive / Play notes and choke group. Its audio goes to the rack's
+// output with no sends (the return chains were the source rack's); macro mappings stay behind. Only between racks of the
+// same kind (an Audio Effect chain into an Audio Effect Rack, a pad into a Drum Rack...): -1 otherwise. Returns its index.
+int pasteChain (const PatcherDoc& from, int chain, PatcherDoc& to, int after = -1);
 bool moveChain (PatcherDoc& doc, int from, int to);
 // A device into chain `chain` at `position` (−1 = last; an Instrument Rack keeps MIDI effects, the instrument, then
 // audio effects in that order: the node goes to the first place that keeps it). Returns its node index, or −1.
@@ -237,6 +243,9 @@ int addPad (PatcherDoc& doc, int key, const std::string& name, std::optional<Pat
 int copyPad (const PatcherDoc& from, int chain, PatcherDoc& to, int key, const std::string& samplePath = {});
 // Live's drag of a pad onto another: the chains of the two keys trade their Receive notes (also onto an empty pad)
 bool swapPads (PatcherDoc& doc, int fromKey, int toKey);
+// Live's Ctrl-drag of a pad onto another (round 190yo, Live 12 checked): the chains of pad `fromKey` copied onto pad
+// `toKey`, whose own chains go (on toKey's note). False when the source pad has no chain or both are the same pad.
+bool copyPadOnto (PatcherDoc& doc, int fromKey, int toKey);
 // The I/O section (each recompiles): Receive (0…127, −1 all notes), Play (0…127), Choke (0 none, 1…16), Audio To
 // (−1 the rack's output, k return chain k), a send (return k: linear gain and on)
 void setReceive (PatcherDoc& doc, int chain, int key);

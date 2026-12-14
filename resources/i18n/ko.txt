@@ -14764,3 +14764,5 @@ countries: kr
 "Copy effect chain" = "이펙트 체인 복사"
 "Paste effect chain" = "이펙트 체인 붙여넣기"
 "Effect chain copied: Paste effect chain puts it on another track" = "이펙트 체인을 복사했습니다: 이펙트 체인 붙여넣기로 다른 트랙에 넣을 수 있습니다"
+"Distribute Ranges Equally" = "범위를 균등하게 분배"
+"FLEX stand-in: FLEX's sound packs are not opened in LYNX SHARE, a LYNX synth preset chosen by the FLEX preset's name plays (the FLEX settings go back with an export to FL Studio)" = "FLEX 대체 음원: FLEX의 사운드 팩은 LYNX SHARE에서 열리지 않으며, FLEX 프리셋 이름으로 고른 LYNX 신스 프리셋이 재생됩니다(FLEX 설정은 FL Studio로 내보낼 때 되돌아갑니다)"

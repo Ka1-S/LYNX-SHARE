@@ -20,13 +20,13 @@ lynx::EffectSlot plainTransmitter()
 TEST (ntt167_transmitter_synced_text_and_columns)
 {
     using namespace lynx::transmitter;
-    // FL: 768 positions (16 steps × 48 ticks), shown one tick on
-    CHECK (syncedText (10000) == "16:0");
-    CHECK (syncedText (0) == "0:1");
-    CHECK (syncedText (2500) == "4:1");   // 0.25 · 767 + 0.5 → 192 → 193 = 4 steps 1 tick
-    CHECK (syncedText (144) == "0:12");   // FL's Default preset's transient delay
-    CHECK (paramText (tDelaySynced, paramFromRaw (tDelaySynced, 10000)) == "16:0");
-    CHECK (paramText (sDelaySynced, paramFromRaw (sDelaySynced, 3156)) == "5:3");
+    // FL: 768 positions (16 steps × 48 ticks); round 190ym: the raw value is the tick itself (1…768, FL's editor form)
+    CHECK (syncedText (768) == "16:0");
+    CHECK (syncedText (1) == "0:1");
+    CHECK (syncedText (193) == "4:1");
+    CHECK (syncedText (144) == "3:0");    // FL's Default preset's transient delay (FL shows 3:0; an echo every 3 sixteenths)
+    CHECK (paramText (tDelaySynced, paramFromRaw (tDelaySynced, 768)) == "16:0");
+    CHECK (paramText (sDelaySynced, paramFromRaw (sDelaySynced, 240)) == "5:0");
     // the envelope view: FL's Default speed 90 → 2.87 ms columns at 44.1 kHz, speed 50 → 12.2 ms, never under 16
     CHECK (columnSamples (44100, 90) == (int) std::lround (44100 * ((std::pow (601.0, 0.1) - 1) * 0.0004125 + 0.0025)));
     CHECK (columnSamples (44100, 90) == 127);
@@ -109,7 +109,9 @@ TEST (ntt167_transmitter_sends_route_to_inserts)
         t.sendTracks = { 0, 2 };
         s.mixer[1].effects.push_back (t);
     }, 1, 4000);
-    CHECK (std::abs (l1[3999] - 0.25f) < 1e-3f);
+    // (round 190ym, revision 10: with FL's knob ranges and after FL's pre-roll of silence the detector takes the step
+    // for an onset and the transient part lets go later: 0.2450 at 4000 samples (48 kHz), 0.2500 from the start before)
+    CHECK (std::abs (l1[3999] - 0.25f) < 1e-2f);
 
     // a send is a route: the destination after the source, no route back, renumbered / dropped with the inserts
     Song song;
