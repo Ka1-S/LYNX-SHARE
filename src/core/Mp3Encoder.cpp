@@ -74,7 +74,7 @@ Mp3Encoder::~Mp3Encoder()
 }
 
 bool Mp3Encoder::open (int inputRate, int outputRate, int numChannels, int kbps, std::string& error,
-                       const std::string& title, const std::string& artist)
+                       const std::string& title, const std::string& artist, int vbrQuality)
 {
     auto* gf = lame_init();
     if (gf == nullptr)
@@ -88,7 +88,14 @@ bool Mp3Encoder::open (int inputRate, int outputRate, int numChannels, int kbps,
     lame_set_out_samplerate (gf, outputRate);
     lame_set_num_channels (gf, channels);
     lame_set_mode (gf, channels == 1 ? MONO : JOINT_STEREO);
-    lame_set_brate (gf, kbps);
+    if (vbrQuality >= 0 && vbrQuality <= 9)
+    {
+        // round 190yw: LAME's default VBR mode (vbr_default = vbr_mtrh in 3.100) at quality vbrQuality, as "lame -V<q>"
+        lame_set_VBR (gf, vbr_default);
+        lame_set_VBR_quality (gf, (float) vbrQuality);
+    }
+    else
+        lame_set_brate (gf, kbps);
     lame_set_quality (gf, 2); // near-best psychoacoustics
     // round 190wx (W5 interop): the LAME "Info" tag (the Xing frame of a constant-bitrate file) with the encoder delay and
     // padding, so players and DAWs that read it (foobar2000, iTunes, Reaper, Live) play the export gapless, without the

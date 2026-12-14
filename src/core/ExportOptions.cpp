@@ -51,8 +51,17 @@ const std::vector<int>& aacBitrates()
 
 const std::vector<double>& sampleRates()
 {
-    static const std::vector<double> list { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 };
+    // round 190yw (audit G-audioExport:3.0): 22.05 / 32 / 176.4 kHz added in order (the window lists them; settings saved
+    // with the old five keep their rate)
+    static const std::vector<double> list { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
     return list;
+}
+
+int mp3VbrKbps (int q) noexcept
+{
+    // LAME 3.100's -V table (its usage text / hydrogenaudio's "LAME settings": the average bitrate of typical music)
+    static constexpr int table[10] { 245, 225, 190, 175, 165, 130, 115, 100, 85, 65 };
+    return q >= 0 && q <= 9 ? table[q] : 0;
 }
 
 const char* extension (Format format)
@@ -268,6 +277,7 @@ Options clamped (Options o)
     if (o.aiffBits != 16 && o.aiffBits != 24) o.aiffBits = d.aiffBits;
     o.flacLevel = std::clamp (o.flacLevel, 0, 8);
     o.mp3Kbps = nearest (mp3Bitrates(), o.mp3Kbps);
+    if (o.mp3Vbr < -1 || o.mp3Vbr > 9) o.mp3Vbr = d.mp3Vbr; // (round 190yw)
     o.oggKbps = nearest (oggBitrates(), o.oggKbps);
     o.aacKbps = nearest (aacBitrates(), o.aacKbps);
     o.sampleRate = nearest (sampleRates(), o.sampleRate);
@@ -301,7 +311,7 @@ std::int64_t estimatedBytes (const Options& o, double seconds) noexcept
         {
             case Format::wav: total += (std::int64_t) (seconds * o.sampleRate * channels * (o.wavBits / 8.0)) + 44; break;
             case Format::flac: total += (std::int64_t) (seconds * o.sampleRate * channels * (o.flacBits / 8.0) * 0.6); break; // ~60 % of PCM
-            case Format::mp3: total += (std::int64_t) (seconds * o.mp3Kbps * 1000.0 / 8.0); break;
+            case Format::mp3: total += (std::int64_t) (seconds * (o.mp3Vbr >= 0 ? mp3VbrKbps (o.mp3Vbr) : o.mp3Kbps) * 1000.0 / 8.0); break; // (VBR: round 190yw)
             case Format::ogg: total += (std::int64_t) (seconds * o.oggKbps * 1000.0 / 8.0); break;
             case Format::aiff: total += (std::int64_t) (seconds * o.sampleRate * channels * (o.aiffBits / 8.0)) + 54; break; // FORM + COMM + SSND headers
             case Format::aac: total += (std::int64_t) (seconds * o.aacKbps * 1000.0 / 8.0); break;
@@ -549,7 +559,10 @@ std::string toText (const Options& o)
       << "wavBits=" << o.wavBits << "\n"
       << "flacBits=" << o.flacBits << "\n"
       << "flacLevel=" << o.flacLevel << "\n"
-      << "mp3Kbps=" << o.mp3Kbps << "\n"
+      << "mp3Kbps=" << o.mp3Kbps << "\n";
+    if (o.mp3Vbr >= 0) // (round 190yw: only when VBR is on, so constant-bitrate settings write what they wrote before)
+        s << "mp3Vbr=" << o.mp3Vbr << "\n";
+    s
       << "oggKbps=" << o.oggKbps << "\n"
       << "aiffBits=" << o.aiffBits << "\n"
       << "aacKbps=" << o.aacKbps << "\n"
@@ -593,6 +606,7 @@ Options fromText (const std::string& text)
     o.flacBits = toInt (kv, "flacBits", d.flacBits);
     o.flacLevel = toInt (kv, "flacLevel", d.flacLevel);
     o.mp3Kbps = toInt (kv, "mp3Kbps", d.mp3Kbps);
+    o.mp3Vbr = toInt (kv, "mp3Vbr", d.mp3Vbr); // (round 190yw; absent = constant bitrate, as before)
     o.oggKbps = toInt (kv, "oggKbps", d.oggKbps);
     o.aiffBits = toInt (kv, "aiffBits", d.aiffBits);
     o.aacKbps = toInt (kv, "aacKbps", d.aacKbps);
@@ -1574,7 +1588,39 @@ WavExtras wavExtras (const Song& song, const Options& o, double sampleRate)
                 x.markers.push_back ({ (std::int64_t) std::llround ((song.secondsForTicks (m.tick) - startSeconds) * sampleRate), m.name });
         std::stable_sort (x.markers.begin(), x.markers.end(), [] (const auto& a, const auto& b) { return a.frame < b.frame; });
     }
+    // round 190yw (G-audioExport:6.0): the Project info for the LIST/INFO chunk (ISFT: set by the export, which knows the
+    // program's version)
+    x.info.title = song.info.title;
+    x.info.artist = song.info.author;
+    x.info.comment = song.info.comments;
     return x;
+}
+
+std::vector<std::uint8_t> wavInfoChunk (const WavExtras::Info& info)
+{
+    std::vector<std::uint8_t> out;
+    if (! info.any())
+        return out;
+    // LIST "INFO" then one sub-chunk per text: id, size (the text's bytes and its ending 0), the text, a pad byte when the
+    // size is odd (RIFF's rule; Microsoft's RIFF spec "INFO list chunk", as ffmpeg / sox / Audacity write it)
+    std::vector<std::uint8_t> list;
+    putTag (list, "INFO");
+    const auto text = [&list] (const char* id, const std::string& value) {
+        std::vector<std::uint8_t> b;
+        for (const auto c : value)
+            if (c != '\0')
+                b.push_back ((std::uint8_t) c);
+        if (b.empty())
+            return;
+        b.push_back (0);
+        chunk (list, id, b);
+    };
+    text ("INAM", info.title);
+    text ("IART", info.artist);
+    text ("ICMT", info.comment);
+    text ("ISFT", info.software);
+    chunk (out, "LIST", list);
+    return out;
 }
 
 std::vector<std::uint8_t> wavExtraChunks (const WavExtras& x, double sampleRate, std::int64_t dataFrames)
@@ -1662,6 +1708,11 @@ std::vector<std::uint8_t> wavExtraChunks (const WavExtras& x, double sampleRate,
             chunk (out, "tlst", tlst);
         }
     }
+    if (x.info.any()) // (round 190yw: LYNX's LIST/INFO after FL's chunks)
+    {
+        const auto info = wavInfoChunk (x.info);
+        out.insert (out.end(), info.begin(), info.end());
+    }
     return out;
 }
 
@@ -1726,7 +1777,7 @@ std::int64_t wavDataFrames (const std::string& path)
 
 bool appendWavExtras (const std::string& path, const WavExtras& x, double sampleRate)
 {
-    if (! x.loop && ! x.acid && x.markers.empty())
+    if (! x.loop && ! x.acid && x.markers.empty() && ! x.info.any())
         return true;
     const auto frames = wavDataFrames (path);
     if (frames < 0)
