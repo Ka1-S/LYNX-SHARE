@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 
 #if defined(__SSE__) || defined(_M_X64) || defined(__x86_64__) // x86 only: rcpps cannot be reproduced through NEON; ARM64 takes the plain path
@@ -85,6 +86,28 @@ inline double polySine (double x) noexcept // x in [0, 2π)
     return q * r;
 }
 
+#if LYNX_FLRS_SSE
+// Round 190yt (190yp: sincSeeds was 31 % of the Sampler's time): polySine for two angles at once in SSE2's two double
+// lanes — the same IEEE double operations in the same order as polySine (fp-contract off, no FMA), the range reduction
+// picked with masks instead of branches, so each lane gives polySine's bits (tests/Engine190ytTests.inc)
+inline __m128d polySine2 (__m128d x) noexcept // x in [0, 2π)
+{
+    const __m128d pi = _mm_set1_pd (3.141592653589793), halfPi = _mm_set1_pd (1.5707963267948966);
+    const __m128d negPi = _mm_set1_pd (-3.141592653589793), negHalfPi = _mm_set1_pd (-1.5707963267948966);
+    const auto pick = [] (__m128d mask, __m128d a, __m128d b) { return _mm_or_pd (_mm_and_pd (mask, a), _mm_andnot_pd (mask, b)); };
+    __m128d r = pick (_mm_cmpgt_pd (x, pi), _mm_sub_pd (x, _mm_set1_pd (6.283185307179586)), x);
+    r = pick (_mm_cmpgt_pd (r, halfPi), _mm_sub_pd (pi, r), pick (_mm_cmplt_pd (r, negHalfPi), _mm_sub_pd (negPi, r), r));
+    const __m128d r2 = _mm_mul_pd (r, r);
+    static constexpr double c[12] = { 1.0, -1.0 / 6.0, 1.0 / 120.0, -1.0 / 5040.0, 1.0 / 362880.0, -1.0 / 39916800.0, 1.0 / 6227020800.0,
+                                      -1.0 / 1307674368000.0, 1.0 / 355687428096000.0, -1.0 / 121645100408832000.0,
+                                      1.0 / 51090942171709440000.0, -1.0 / 25852016738884976640000.0 };
+    __m128d q = _mm_set1_pd (c[11]);
+    for (int j = 10; j >= 0; --j)
+        q = _mm_add_pd (_mm_mul_pd (q, r2), _mm_set1_pd (c[j]));
+    return _mm_mul_pd (q, r);
+}
+#endif
+
 // seeds from s0…s3 (the sines at e0, e0 − step, e2, e2 + cutoff); `guard`: false when a seed lies within 1e-14 of a
 // float rounding boundary
 inline bool seedsFrom (const Kernel& k, double s0, double s1, double s2, double s3, float* seed, bool guard) noexcept
@@ -115,12 +138,56 @@ inline bool seedsFrom (const Kernel& k, double s0, double s1, double s2, double 
 }
 } // namespace
 
+bool polySinesMatch (const double* x, int n) noexcept
+{
+#if LYNX_FLRS_SSE
+    for (int i = 0; i + 1 < n; i += 2)
+    {
+        alignas (16) double v[2];
+        _mm_store_pd (v, polySine2 (_mm_setr_pd (x[i], x[i + 1])));
+        const double a = polySine (x[i]), b = polySine (x[i + 1]);
+        if (std::memcmp (&v[0], &a, sizeof a) != 0 || std::memcmp (&v[1], &b, sizeof b) != 0)
+            return false;
+    }
+#else
+    (void) x, (void) n;
+#endif
+    return true;
+}
+
 void sincSeeds (const Kernel& k, double a0, double a1, double a2, double a3, float* seed, bool plain) noexcept
 {
     const auto inRange = [] (double x) { return x >= 0.0 && x < 6.283185307179586; };
+#if LYNX_FLRS_SSE
+    if (! plain && inRange (a0) && inRange (a1) && inRange (a2) && inRange (a3))
+    {
+        // (round 190yy) the seeds and their guard in SSE2's double lanes, pairs (step, cutoff) — the x87 seeds' guard took
+        // half of sincSeeds. The double recurrence is up to ~3e-15 off the extended one, which with the polynomial's 3e-15
+        // stays far inside the guard's 1e-14: a seed that passes rounds to the library's float either way (the same
+        // proof as before, tests/Dsp190kzTests.inc checks the seeds against the library path bit for bit)
+        const __m128d a = polySine2 (_mm_setr_pd (a0, a2)), b = polySine2 (_mm_setr_pd (a1, a3));
+        const __m128d c2 = _mm_setr_pd (k.twoCosStep, k.twoCosCutoff);
+        const __m128d t = _mm_sub_pd (_mm_mul_pd (a, c2), b);
+        const __m128d u = _mm_sub_pd (_mm_mul_pd (t, c2), a);
+        const __m128d margin = _mm_set1_pd (1.0e-14);
+        const auto floats = [] (__m128d lo, __m128d hi) { return _mm_movelh_ps (_mm_cvtpd_ps (lo), _mm_cvtpd_ps (hi)); };
+        const __m128 ut = floats (u, t), ba = floats (b, a); // u.s, u.c, t.s, t.c / b.s, b.c, a.s, a.c
+        const __m128 sureUt = _mm_cmpeq_ps (floats (_mm_sub_pd (u, margin), _mm_sub_pd (t, margin)), floats (_mm_add_pd (u, margin), _mm_add_pd (t, margin)));
+        const __m128 sureBa = _mm_cmpeq_ps (floats (_mm_sub_pd (b, margin), _mm_sub_pd (a, margin)), floats (_mm_add_pd (b, margin), _mm_add_pd (a, margin)));
+        if (_mm_movemask_ps (_mm_and_ps (sureUt, sureBa)) == 15)
+        {
+            // seed order 0…7: u.c, b.c, u.s, b.s, t.c, a.c, t.s, a.s (lanes swapped in pairs, then interleaved)
+            const __m128 x = _mm_shuffle_ps (ut, ut, _MM_SHUFFLE (2, 3, 0, 1)), y = _mm_shuffle_ps (ba, ba, _MM_SHUFFLE (2, 3, 0, 1));
+            _mm_storeu_ps (seed, _mm_unpacklo_ps (x, y));
+            _mm_storeu_ps (seed + 4, _mm_unpackhi_ps (x, y));
+            return;
+        }
+    }
+#else
     if (! plain && inRange (a0) && inRange (a1) && inRange (a2) && inRange (a3)
         && seedsFrom (k, polySine (a0), polySine (a1), polySine (a2), polySine (a3), seed, true))
         return;
+#endif
     seedsFrom (k, std::sin (a0), std::sin (a1), std::sin (a2), std::sin (a3), seed, false);
 }
 
@@ -151,6 +218,7 @@ void sinc (const Kernel& k, const float* tl, const float* tr, double fracIn, flo
     const int centre = n - 1; // tap index of frame i
 
 #if LYNX_FLRS_SSE
+    const auto pair = [] (const float* p) { return _mm_castsi128_ps (_mm_loadl_epi64 (reinterpret_cast<const __m128i*> (p))); }; // (two floats, unaligned)
     __m128 den = _mm_loadu_ps (denominators), next = _mm_loadu_ps (seed), cur = _mm_loadu_ps (seed + 4);
     const __m128 twoCos = _mm_setr_ps (cw, cw, cn, cn);
     const __m128 c0 = _mm_setr_ps (0.36f, 0.36f, 0.0f, 0.0f), c2 = _mm_setr_ps (0.64f, 0.64f, 1.0f, 1.0f);
@@ -173,7 +241,11 @@ void sinc (const Kernel& k, const float* tl, const float* tr, double fracIn, flo
         r = _mm_movehl_ps (r, r);
         v = _mm_mul_ps (v, win);
         v = _mm_shuffle_ps (v, v, 0x50);
-        acc = _mm_add_ps (acc, _mm_mul_ps (v, _mm_setr_ps (tl[fwd], tr[fwd], tl[back + 1], tr[back + 1])));
+        // (round 190yy) the four taps of each half as two pairs per side: frames fwd, fwd + 1 and back, back + 1 of the left
+        // and right lines, interleaved, then picked: the same values as four single loads each, in fewer instructions
+        const __m128 ahead = _mm_unpacklo_ps (pair (tl + fwd), pair (tr + fwd));   // L[fwd], R[fwd], L[fwd + 1], R[fwd + 1]
+        const __m128 behind = _mm_unpacklo_ps (pair (tl + back), pair (tr + back)); // L[back], R[back], L[back + 1], R[back + 1]
+        acc = _mm_add_ps (acc, _mm_mul_ps (v, _mm_shuffle_ps (ahead, behind, _MM_SHUFFLE (3, 2, 1, 0))));
 
         hi = _mm_movehl_ps (hi, cur);
         v = cur;
@@ -182,7 +254,7 @@ void sinc (const Kernel& k, const float* tl, const float* tr, double fracIn, flo
         next = _mm_sub_ps (_mm_mul_ps (next, twoCos), v);
         v = _mm_mul_ps (_mm_mul_ps (v, r), win);
         v = _mm_shuffle_ps (v, v, 0x50);
-        acc = _mm_add_ps (acc, _mm_mul_ps (v, _mm_setr_ps (tl[fwd + 1], tr[fwd + 1], tl[back], tr[back])));
+        acc = _mm_add_ps (acc, _mm_mul_ps (v, _mm_shuffle_ps (ahead, behind, _MM_SHUFFLE (1, 0, 3, 2))));
     }
     const __m128 sum = _mm_mul_ps (_mm_add_ps (_mm_movehl_ps (acc, acc), acc), _mm_set1_ps (0.5f));
     float o[4];
