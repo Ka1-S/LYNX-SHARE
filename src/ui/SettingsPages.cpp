@@ -1290,7 +1290,7 @@ private:
         }
         metronomeTrackBox.setSelectedId (engine.getTransport().metronomeTrack.load() + 1, juce::dontSendNotification);
         metronomeTrackBox.onChange = [this] {
-            engine.getTransport().metronomeTrack.store (juce::jmax (0, metronomeTrackBox.getSelectedId() - 1));
+            engine.setMetronomeTrack (juce::jmax (0, metronomeTrackBox.getSelectedId() - 1));
             if (mixeroptions::changed)
                 mixeroptions::changed(); // (ui-options.txt)
         };
