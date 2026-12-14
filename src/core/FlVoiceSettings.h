@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <vector>
 
 #include "core/FlVoiceProcessor.h"
@@ -129,4 +130,46 @@ inline void addLevelOffsets (std::uint8_t* block, float modXOffset, float modYOf
     add (0x15c, modXOffset);
     add (0x160, modYOffset);
 }
+// Issue #502 (round 190yt, ChannelDef::engineRev 17 on): an automation clip on the Levels adjustment's Mod X / Y offsets
+// (Instrument::setLevelModOffsets). An FL engine keeps its block's knobs before the saved offsets (`knob`, from the
+// channel's state) and, once a clip has spoken, writes knob + the clip's offset into its working block (the same sum as
+// addLevelOffsets, so a clip that holds the saved offset gives the same bytes). Audio thread, no allocation.
+struct LiveLevelOffsets
+{
+    std::int32_t knobX = 256, knobY = 0; // the block's Mod X / Y before any offset (configure)
+    float x = std::numeric_limits<float>::quiet_NaN(), y = std::numeric_limits<float>::quiet_NaN(); // the clip's (NaN: none yet)
+    bool live = false; // revision 17 on (configure)
+
+    void setKnobs (const std::uint8_t* blockBeforeOffsets) noexcept
+    {
+        std::memcpy (&knobX, blockBeforeOffsets + 0x15c, 4);
+        std::memcpy (&knobY, blockBeforeOffsets + 0x160, 4);
+    }
+    bool spoken() const noexcept { return live && (std::isfinite (x) || std::isfinite (y)); }
+    // a new value from the clip: true when the block has to change
+    bool take (float nx, float ny) noexcept
+    {
+        if (! live || ! std::isfinite (nx) || ! std::isfinite (ny))
+            return false;
+        nx = std::clamp (nx, -1.0f, 1.0f);
+        ny = std::clamp (ny, -1.0f, 1.0f);
+        if (nx == x && ny == y)
+            return false;
+        x = nx, y = ny;
+        return true;
+    }
+    // the block's Mod X / Y = knob + the clip's offset (after a new setup too); the values written in modX / modY
+    void write (std::uint8_t* block, std::int32_t& modX, std::int32_t& modY) const noexcept
+    {
+        if (! spoken())
+            return;
+        const auto sum = [] (std::int32_t knob, float offset) {
+            return offset == 0.0f ? knob : std::clamp (knob + (std::int32_t) std::lround (offset * 256.0f), 0, 256);
+        };
+        modX = sum (knobX, std::isfinite (x) ? x : 0.0f);
+        modY = sum (knobY, std::isfinite (y) ? y : 0.0f);
+        std::memcpy (block + 0x15c, &modX, 4);
+        std::memcpy (block + 0x160, &modY, 4);
+    }
+};
 } // namespace lynx::flvoice

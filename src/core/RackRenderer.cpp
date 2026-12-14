@@ -1858,6 +1858,8 @@ void RackState::buildPdc (const RackState* previous)
     }
 
     latencies = currentLatencies();
+    if (pdcbench::off.load (std::memory_order_relaxed)) // (round 190yk: perfbench --nopdc)
+        std::fill (latencies.begin(), latencies.end(), 0);
 
     std::vector<int> channelLatency (latencies.begin(), latencies.begin() + (std::ptrdiff_t) instruments.size());
     std::vector<std::vector<int>> slotLatency (effects.size());
@@ -2346,6 +2348,7 @@ void RackState::buildAutomationTables()
     channelPitchAuto.assign (song.channels.size(), -1);
     channelPanAuto.assign (song.channels.size(), -1);
     channelAdjustAuto.assign (song.channels.size(), { -1, -1 });
+    channelModAuto.assign (song.channels.size(), { -1, -1 });
     mixerVolumeAuto.assign (song.mixer.size(), -1);
     mixerPanAuto.assign (song.mixer.size(), -1);
     vcaLevelAuto.assign (song.vcas.size(), -1);
@@ -2379,9 +2382,12 @@ void RackState::buildAutomationTables()
         {
             case AutomationTargetKind::channelVolume: if (channelOk) channelVolumeAuto[(std::size_t) t.index] = a; else used = false; break;
             case AutomationTargetKind::channelPan: if (channelOk) channelPanAuto[(std::size_t) t.index] = a; else used = false; break;
-            case AutomationTargetKind::channelAdjust: // (pan and volume move live; Mod X / Y offsets are not automatable yet)
+            case AutomationTargetKind::channelAdjust: // (pan and volume move live; Mod X / Y offsets from revision 17, issue #502)
                 if (channelOk && (t.param == leveladjust::pan || t.param == leveladjust::volume))
                     channelAdjustAuto[(std::size_t) t.index][(std::size_t) t.param] = a;
+                else if (channelOk && (t.param == leveladjust::modX || t.param == leveladjust::modY)
+                         && song.channels[(std::size_t) t.index].engineRev >= 17)
+                    channelModAuto[(std::size_t) t.index][t.param == leveladjust::modX ? 0u : 1u] = a;
                 else
                     used = false;
                 break;
@@ -2700,6 +2706,8 @@ void RackState::buildAutomationTables()
             case AutomationTargetKind::channelVolume: return channelOk ? channelVolumeAuto[(std::size_t) t.index] : -1;
             case AutomationTargetKind::channelPan: return channelOk ? channelPanAuto[(std::size_t) t.index] : -1;
             case AutomationTargetKind::channelAdjust:
+                if (channelOk && (t.param == leveladjust::modX || t.param == leveladjust::modY)) // (issue #502)
+                    return channelModAuto[(std::size_t) t.index][t.param == leveladjust::modX ? 0u : 1u];
                 return channelOk && (t.param == leveladjust::pan || t.param == leveladjust::volume)
                            ? channelAdjustAuto[(std::size_t) t.index][(std::size_t) t.param]
                            : -1;
@@ -4579,6 +4587,7 @@ channelpoly::Mode RackRenderer::polyMode (const ChannelDef& c, const Instrument&
     m.echo = c.misc.echo.feedback > 0.0f;
     m.slides = instrument.followsSlides();
     m.glidesIn = instrument.followsChannelPorta();
+    m.voiceLife = c.engineRev >= 17; // (round 190yt: FL's Mono follows the voice, channelpoly::Mode::voiceLife)
     return m;
 }
 
@@ -4690,6 +4699,61 @@ void RackRenderer::stepPropSlide (Instrument& instrument, int channel, int step)
         p.count = 0;
 }
 
+// Round 190yt (190yp's owner decision D3): while the live engine sleeps stopped (sleepNow(): never while playing, an
+// export or a tool's render), one of LYNX's native instruments whose output has stayed below −120 dBFS for a second,
+// with no key held on its channel, sleeps until a note or the transport wakes it. Its tail (Morphine, Ogun, LYNX
+// Model, Sakura, Autogun…: decaying, never exact zero before the engine's own cut) is not heard: −120 dB is under any
+// output's noise. Hosted plugins, Patchers (they sleep by themselves) and the channels that make no sound are left out.
+bool RackRenderer::quietEligible (InstrumentKind kind) noexcept
+{
+    switch (kind)
+    {
+        case InstrumentKind::plugin:
+        case InstrumentKind::patcher:
+        case InstrumentKind::controller:
+        case InstrumentKind::midiOut:
+        case InstrumentKind::layer:
+        case InstrumentKind::dashboard:
+        case InstrumentKind::voltage:
+        case InstrumentKind::vfx:
+        case InstrumentKind::videoplayer:
+            return false;
+        default:
+            return true;
+    }
+}
+
+// (each channel's count belongs to the snapshot it was made in: a new one — an edit, a moved channel — counts again)
+bool RackRenderer::quietAsleep (const RackState& state, int channel, InstrumentKind kind) const noexcept
+{
+    const auto at = (std::size_t) channel;
+    return quietSleepOn() && sleepNow() && at < stoppedQuiet.size() && quietEligible (kind) && stoppedQuietSerial[at] == state.serial
+           && stoppedQuiet[at] >= (std::int64_t) sampleRate && (heldNotes[at][0] | heldNotes[at][1]) == 0;
+}
+
+void RackRenderer::countQuiet (const RackState& state, int channel, InstrumentKind kind, const float* l, const float* r, int n, bool keepAwake) noexcept
+{
+    const auto at = (std::size_t) channel;
+    if (at >= stoppedQuiet.size())
+        return;
+    auto& quiet = stoppedQuiet[at];
+    if (stoppedQuietSerial[at] != state.serial)
+    {
+        stoppedQuietSerial[at] = state.serial;
+        quiet = 0;
+    }
+    if (! sleepNow() || keepAwake || ! quietSleepOn() || ! quietEligible (kind) || (heldNotes[at][0] | heldNotes[at][1]) != 0)
+    {
+        quiet = 0;
+        return;
+    }
+    constexpr float floor = 1.0e-6f; // −120 dBFS
+    float peak = 0.0f;
+    for (int k = 0; k < n; ++k)
+        peak = std::max (peak, std::max (std::abs (l[k]), std::abs (r[k])));
+    quiet = peak < floor ? std::min<std::int64_t> (quiet + n, std::int64_t { 1 } << 40) : 0;
+}
+
 void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 {
     if (foreignChannel (i)) // (render-ahead: the other renderer renders it; the boundary brings it here)
@@ -4747,6 +4811,12 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     // (round 167a: the native generators move their sounding notes with it, as FL's do)
     // (round 173d: + the controller's pitch wheel, which FL's generators follow through the channel's pitch)
     instrument.setChannelPitchNow (channelKnobCents (state, i), c.misc.fineTune + (c.misc.mainPitch ? state.song.masterPitch : 0.0f) + instrument.wheelCents());
+    // issue #502 (round 190yt, revision 17 on): the Levels adjustment's Mod X / Y offsets as their clips have them now (an
+    // offset without a clip keeps its saved value); bound only then, so every other channel skips this
+    if (automation && (std::size_t) i < state.channelModAuto.size())
+        if (const auto& mod = state.channelModAuto[(std::size_t) i]; mod[0] >= 0 || mod[1] >= 0)
+            instrument.setLevelModOffsets (automated (mod[0], (c.misc.levels.modX + 1.0f) * 0.5f) * 2.0f - 1.0f,
+                                           automated (mod[1], (c.misc.levels.modY + 1.0f) * 0.5f) * 2.0f - 1.0f);
     if (c.instrument == InstrumentKind::patcher) // its Hardware Insert nodes: this chunk's device buses (round 165c)
     {
         instrument.setHardwareIo (liveInput, hwOut != nullptr && hwOut->active.load (std::memory_order_relaxed) ? hwOut : nullptr, liveInputOffset);
@@ -4754,17 +4824,32 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     }
 
     // idle channel, no notes in this chunk and no PDC: nothing to do (neither clear nor sum into the mixer)
-    const auto hasDelay = (std::size_t) i < state.channelDelays.size() && state.channelDelays[(std::size_t) i] != nullptr
-                          && ! state.channelDelays[(std::size_t) i]->passesThrough(); // (round 190qh: a line moved to no delay)
-    const auto hasArp = ((std::size_t) i < state.arpeggiators.size() && state.arpeggiators[(std::size_t) i] != nullptr)
-                        || ((std::size_t) i < state.echoes.size() && state.echoes[(std::size_t) i] != nullptr);
+    // (round 190yp, M-idle: while the live engine sleeps stopped, a PDC line that took only exact +0 samples for its whole
+    // ring holds nothing but silence: the channel stays out while its instrument is idle, as one without a line; the
+    // ring keeps its zeros, so what comes out later is the same. Not while playing or rendering: there the idle
+    // instrument still renders, and its free-running state is part of the sound.)
+    const auto* line = (std::size_t) i < state.channelDelays.size() ? state.channelDelays[(std::size_t) i].get() : nullptr;
+    const auto lineEmpty = line != nullptr && sleepNow() && delayZerosLine[(std::size_t) i] == line && line->settled()
+                           && delayZeros[(std::size_t) i] >= line->ringLength();
+    const auto hasDelay = line != nullptr && ! line->passesThrough() && ! lineEmpty; // (round 190qh: a line moved to no delay)
+    // (round 190yp, M-idle: while the live engine sleeps stopped (sleepNow(): never playing, an export or a tool), an
+    // arpeggiator / echo delay at rest — nothing held, sounding or pending — adds nothing to a chunk without the channel's
+    // notes, so the channel stays out while its instrument is idle, as one without them. Not while playing or rendering:
+    // there the idle instrument still renders, and its free-running state (an LFO's phase) is part of the sound.)
+    const auto stoppedRest = sleepNow();
+    const auto busy = [stoppedRest] (const auto* unit) { return unit != nullptr && ! (stoppedRest && unit->resting()); };
+    const auto hasArp = ((std::size_t) i < state.arpeggiators.size() && busy (state.arpeggiators[(std::size_t) i].get()))
+                        || ((std::size_t) i < state.echoes.size() && busy (state.echoes[(std::size_t) i].get()));
     const auto* sources = state.hasMidiRoutes && (std::size_t) i < state.midiSources.size() && ! state.midiSources[(std::size_t) i].empty()
                               ? &state.midiSources[(std::size_t) i] : nullptr;
     const auto routed = [sources] (int channel) {
         return sources != nullptr && std::find (sources->begin(), sources->end(), channel) != sources->end();
     };
-    if (! hasDelay && ! hasArp && instrument.idle()
-        && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); }))
+    // (round 190yp: the notes first — an instrument asked idle() then skips this chunk for sure if it says yes: Sytrus
+    // replays a skipped chunk's time at the next beginChunk)
+    if (! hasDelay && ! hasArp
+        && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); })
+        && (instrument.idle() || quietAsleep (state, i, c.instrument)))
     {
         channelSilent[(std::size_t) i] = 1;
         releasingKeys[(std::size_t) i] = {}; // (round 190oa: no tail left)
@@ -4959,9 +5044,11 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
                 const auto noteCents = e.cents + c.misc.fineTune + instrument.wheelCents()
                                        + (c.misc.mainPitch && c.instrument != InstrumentKind::audioClip ? state.song.masterPitch : 0.0f);
                 // FL's channel Mono / Porta (round 168l): a Mono note over a held one moves the sounding voice instead
-                const auto mode = polyMode (c, instrument);
+                auto mode = polyMode (c, instrument);
                 const auto glideSamples = (float) (channelpoly::glideBeats (mode.portaBeats) * ppq / std::max (1.0e-9, chunkTps.get()));
                 auto& poly = polyLayers[(std::size_t) i];
+                if (mode.mono && mode.voiceLife)
+                    mode.alive = instrument.keySounding (poly.soundingKey (e.colour));
                 // (an echo delay's repeats are FL's generated voices: they don't enter the Mono list)
                 const auto on = e.echo ? channelpoly::On {} : poly.noteOn (mode, e.key, noteCents, e.porta, e.colour);
                 if (on.release >= 0)
@@ -5125,6 +5212,8 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
         nonFiniteInstrumentBlocksCount.fetch_add (1, std::memory_order_relaxed);
     }
 
+    countQuiet (state, i, c.instrument, l, r, n, hasDelay || hasArp); // (round 190yt, 190yp's D3)
+
     // round 190oa (DF-29): released voices count until the channel's tail has died away (−100 dB); looked at only
     // while there are some
     // issue #496 (round 190xm): an instrument that counts its own voices says how many it mixes (FL's POLY counts its
@@ -5147,7 +5236,23 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 
     // PDC: this channel arrives before the track's others; delay until aligned
     if ((std::size_t) i < state.channelDelays.size() && state.channelDelays[(std::size_t) i] != nullptr)
-        state.channelDelays[(std::size_t) i]->process (l, r, n);
+    {
+        auto* line = state.channelDelays[(std::size_t) i].get();
+        // (round 190yp: the exact +0 run going in, counted only while the stopped engine sleeps, see the idle test above)
+        auto& zeros = delayZeros[(std::size_t) i];
+        if (delayZerosLine[(std::size_t) i] != line)
+            delayZerosLine[(std::size_t) i] = line, zeros = 0;
+        if (sleepNow())
+        {
+            auto plusZero = true;
+            for (int k = 0; k < n && plusZero; ++k)
+                plusZero = std::bit_cast<std::uint32_t> (l[k]) == 0u && std::bit_cast<std::uint32_t> (r[k]) == 0u;
+            zeros = plusZero ? std::min (zeros + n, 1 << 30) : 0;
+        }
+        else
+            zeros = 0;
+        line->process (l, r, n);
+    }
 }
 
 void RackRenderer::applyTrackEq (const MixerTrack& track, int t, bool bypassed, float* l, float* r, int n) noexcept
@@ -6414,8 +6519,10 @@ void RackRenderer::process (const RackState* state,
                 const auto cents = c.misc.fineTune + (c.misc.mainPitch ? state->song.masterPitch : 0.0f) + instrument.wheelCents()
                                    + (e.expression ? e.cents : 0.0f);
                 // FL's channel Mono / Porta (round 168l), as for the song's notes
-                const auto mode = polyMode (c, instrument);
+                auto mode = polyMode (c, instrument);
                 const auto glideSamples = (float) (channelpoly::glideBeats (mode.portaBeats) * ppq / std::max (1.0e-9, tps));
+                if (mode.mono && mode.voiceLife)
+                    mode.alive = instrument.keySounding (poly.soundingKey (e.colour));
                 const auto on = poly.noteOn (mode, e.key, cents, false, e.colour);
                 if (on.release >= 0)
                 {
@@ -7356,7 +7463,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         const auto patternIndex = std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1);
         const auto& pattern = song.patterns[(std::size_t) patternIndex];
         schedulePatternLoop (pattern, pattern.effectiveLength (song.meter()), startTick, numSamples,
-                             ticksPerSample (bpm, sampleRate), events, song.swing, &song.channels.vec(), chaseNotes,
+                             ticksPerSample (bpm, sampleRate), events, scheduledSwing (song.swing, song.swingEighths), &song.channels.vec(), chaseNotes,
                              liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0, song.chanceSeed, fill);
     }
 
@@ -8556,7 +8663,8 @@ bool RackRenderer::buildLivePlan (const RackState& state) noexcept
         if ((at < state.channelVolumeAuto.size() && ! readOk (c, state.channelVolumeAuto[at]))
             || (at < state.channelPanAuto.size() && ! readOk (c, state.channelPanAuto[at]))
             || (at < state.channelPitchAuto.size() && ! readOk (c, state.channelPitchAuto[at]))
-            || (at < state.channelAdjustAuto.size() && (! readOk (c, state.channelAdjustAuto[at][0]) || ! readOk (c, state.channelAdjustAuto[at][1]))))
+            || (at < state.channelAdjustAuto.size() && (! readOk (c, state.channelAdjustAuto[at][0]) || ! readOk (c, state.channelAdjustAuto[at][1])))
+            || (at < state.channelModAuto.size() && (! readOk (c, state.channelModAuto[at][0]) || ! readOk (c, state.channelModAuto[at][1]))))
             return lateRead (c);
     }
     for (int t = 1; t < tracks; ++t)

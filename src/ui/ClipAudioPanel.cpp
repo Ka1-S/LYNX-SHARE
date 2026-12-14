@@ -660,7 +660,13 @@ public:
             editClip ([on = fade.getToggleState(), tempo = engine.getSong().bpm] (Clip& c) { clipsample::setEdgeFades (c, on, tempo); });
         };
 
-        for (auto* b : { &warp, &reverse, &fade })
+        // round 190yt (LYNX's own, off by default): Complex / Complex Pro splice the hits back unstretched
+        transients.setButtonText (tr ("Transients"));
+        transients.setClickingTogglesState (true);
+        transients.setTooltip (tr ("Transients (LYNX): Complex and Complex Pro keep the drum hits sharp, putting each hit back unstretched. Off by default; the render takes about twice as long"));
+        transients.onClick = [this] { editMode ([on = transients.getToggleState()] (Song& s, int c) { warpmodes::setComplexTransients (s, c, on); }); };
+
+        for (auto* b : { &warp, &reverse, &fade, &transients })
         {
             b->setColour (juce::TextButton::buttonOnColourId, colour::accent);
             b->setColour (juce::TextButton::textColourOnId, colour::onAccent);
@@ -668,7 +674,7 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &warp, &mode, bpm.get(), &halve, &twice, &gain, &pitchKnob, &semitones, &cents, &reverse, &edit, &fade })
             addAndMakeVisible (*c);
         for (auto* c : std::initializer_list<juce::Component*> { &preserve, &loopMode, envelope.get(), grainTones.get(), grainTexture.get(), flux.get(),
-                                                                 proFormants.get(), proEnvelope.get(), &beatsLaw, &warpLaw })
+                                                                 proFormants.get(), proEnvelope.get(), &beatsLaw, &warpLaw, &transients })
             addChildComponent (*c);
 
         editor = makeAudioEditorPanel (engine, channel, -1, true);
@@ -851,6 +857,14 @@ public:
             flux->setBounds (row3);
             proEnvelope->setBounds (row3);
             beatsLaw.setBounds (row3.isEmpty() ? row3 : row3.withTrimmedTop (3)); // (Beats, projects saved before its newest law only)
+            // (round 190yt: Complex / Complex Pro's Transients switch in a row of its own under the mode's settings)
+            if (transients.isVisible() && left.getHeight() >= 23)
+            {
+                left.removeFromTop (3);
+                transients.setBounds (take (20));
+            }
+            else
+                transients.setBounds ({});
             // (round 190ik: Texture / Complex Pro, projects saved before 190ik: beside the Flux / Envelope label, whose row is free there)
             warpLaw.setBounds (modeLabel2.withTrimmedLeft (modeLabel2.getWidth() / 2 + 2).withTrimmedBottom (2));
         }
@@ -1003,6 +1017,13 @@ private:
                 flux->setBounds (row3);
                 proEnvelope->setBounds (row3);
                 beatsLaw.setBounds (row3);
+                if (transients.isVisible() && left.getHeight() >= row + 3) // (round 190yt)
+                {
+                    left.removeFromTop (3);
+                    transients.setBounds (take (row));
+                }
+                else
+                    transients.setBounds ({});
             }
             // the right part: Gain over its rail and dB, then Pitch, its knob, "st" and the st | ct fields at the bottom
             gainLabel = right.removeFromTop (row);
@@ -1184,6 +1205,9 @@ private:
         if (proMode)
             mode.setSelectedId (complexProId, n);
         flux->setVisible (texture && warpmodes::textureFluxPlays (s.warpModes));
+        // (round 190yt) Complex and Complex Pro
+        transients.setVisible (warped && s.keepPitch && s.stretchMethod == StretchMethod::complex);
+        transients.setToggleState (s.warpModes.complexTransients, n);
         proFormants->setVisible (pro);
         proEnvelope->setVisible (pro);
         warpLawShown = warpLawShown || ((texture || proMode) && s.warpModes.warpLaw == WarpModeSettings::warpLawClassic);
@@ -1241,7 +1265,7 @@ private:
     static constexpr int columnWidth = 236;
     AudioEngine& engine;
     int track, scene, channel;
-    juce::TextButton warp, halve, twice, reverse, edit, fade;
+    juce::TextButton warp, halve, twice, reverse, edit, fade, transients;
     juce::ComboBox mode, preserve, beatsLaw, warpLaw;
     bool lawShown = false;                         // round 190gx: a channel on an older Beats law was shown (the chooser stays)
     bool warpLawShown = false;                     // round 190ik: the same for Texture / Complex Pro

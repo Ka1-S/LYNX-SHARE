@@ -2336,6 +2336,8 @@ juce::var channelToVar (const ChannelDef& c)
             juce::Array<juce::var> list;
             for (const auto v : warpmodes::toList (c.sampler.warpModes))
                 list.add (v);
+            if (c.sampler.warpModes.complexTransients) // (round 190yt: the twelfth number, only when on)
+                list.add (1.0);
             sampler->setProperty ("warpModes", list);
         }
         if (! c.sampler.warp.empty()) // warp markers (round 175a, M1): [seconds, beats] pairs
@@ -3164,6 +3166,8 @@ juce::String toJson (const Song& song, bool stampVersion)
 
     if (song.swing > 0.0f)
         root->setProperty ("swing", projectNumber (song.swing, 1000.0f));
+    if (song.swingEighths) // (issue #479, round 190yt: only when on, so every other file stays as it was)
+        root->setProperty ("swingEighths", true);
     if (song.chanceSeed != 0)
         root->setProperty ("chanceSeed", (juce::int64) song.chanceSeed);
     if (! song.channelGroups.empty())
@@ -4347,6 +4351,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
     song.beatUnit = meterUnit ((int) root.getProperty ("beatUnit", 4));
     song.flAutomationPpq = juce::jlimit (0, 960, (int) root.getProperty ("flAutomationPpq", 0)); // (round 190tk)
     song.swing = juce::jlimit (0.0f, 1.0f, (float) (double) root.getProperty ("swing", 0.0));
+    song.swingEighths = (bool) root.getProperty ("swingEighths", false); // (issue #479)
     song.chanceSeed = (std::uint32_t) (juce::int64) root.getProperty ("chanceSeed", 0);
     if (auto* groups = root["channelGroups"].getArray())
         for (const auto& name : *groups)

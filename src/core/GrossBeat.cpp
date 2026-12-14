@@ -5,6 +5,7 @@
 
 #include "core/GrossBeat.h"
 #include "core/FlCurve.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <atomic>
@@ -1371,6 +1372,17 @@ struct Engine::Impl
     std::vector<float> gain, spd, timeL, timeR, oldL, oldR, dryL, dryR;
     std::vector<double> cutoffs, ccs;
 
+    // Round 190yp (exact silent blocks, fxsleep::enabled()): which ring frames may hold anything but +0. Counted back
+    // from the write head (offset 0 = the oldest frame, L − 1 the newest): the newest `ringQuiet` frames are +0, the
+    // `ringSound` before them may not be, every other frame is +0 (ringQuiet = L: the whole ring, after a clear). And the
+    // +0 input frames in a row the 15-frame dry delay has taken (15: it holds only +0). A block of +0 input whose reads
+    // (and dry delay) see only +0 frames gives +0 before the volume stage: its ring writes, delay, reads, declick and
+    // mixes are left out (their state advanced as they would have moved it); the control logic (slots, hold, timing,
+    // envelopes, followers) runs as it is.
+    std::uint32_t ringQuiet = 0, ringSound = 0;
+    int inQuiet = 15;
+    std::vector<float> zeroBuf; // +0, never written
+
     const Slot& slotOf (int kind, int index) const noexcept
     {
         return st.slots[(std::size_t) (kind * slotsPerKind + std::clamp (index, 0, slotsPerKind - 1))];
@@ -1453,6 +1465,7 @@ struct Engine::Impl
             std::fill (ring.begin(), ring.end(), 0.0f);
         write = (std::uint32_t) (size + 16);
         dirty = 0;
+        ringQuiet = L, ringSound = 0;
         const auto cap = (std::size_t) maxBlock + 8;
         for (auto* v : { &pos, &frac, &posCopy, &cutoffs, &ccs })
             v->assign (cap, 0.0);
@@ -1461,6 +1474,7 @@ struct Engine::Impl
         ipos.assign (cap, 0);
         for (auto* v : { &gain, &spd, &timeL, &timeR, &oldL, &oldR, &dryL, &dryR })
             v->assign (cap, 0.0f);
+        zeroBuf.assign (cap, 0.0f);
         reader.taps = 0;
         reader.setTaps (8);
         fadeReader.taps = 0;
@@ -1650,6 +1664,7 @@ struct Engine::Impl
         dcS[0] = dcS[1] = dcV[0] = dcV[1] = 0.0L;
         clearRing();
         delayBuf.fill (0.0f);
+        inQuiet = 15;
         resetPending = true;
         prevPos = 0.0;
         reader.speed.state = 1.0;
@@ -1715,6 +1730,80 @@ struct Engine::Impl
             std::fill (ring.end() - 2 * guard, ring.end(), 0.0f);
         }
         dirty = 0;
+        ringQuiet = L, ringSound = 0;
+    }
+
+    // the ring's +0 bookkeeping after `n` frames were written: `quiet` = all +0 (known), else anything (or not known)
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void noteWrite (int n, bool quiet) noexcept
+    {
+        const auto m = (std::uint32_t) n;
+        if (quiet)
+        {
+            ringQuiet = std::min (L, ringQuiet + m);
+            ringSound = std::min (ringSound, L - ringQuiet); // (the oldest frames were written over)
+        }
+        else
+        {
+            ringSound = ringSound == 0 ? std::min (L, m) : std::min (L, ringQuiet + ringSound + m);
+            ringQuiet = 0;
+        }
+    }
+
+    // writeRing() of n frames of +0 (round 190yp): frames already +0 are not written again
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline, cold))
+#endif
+    void zeroRing (int n) noexcept
+    {
+        if (ringSound > 0)
+        {
+            auto w = write;
+            for (auto left = (std::uint32_t) n; left > 0;)
+            {
+                const auto run = std::min (left, L - w);
+                std::fill (frame (w), frame (w) + 2 * (std::size_t) run, 0.0f);
+                left -= run;
+                w = w + run >= L ? 0 : w + run;
+            }
+            std::memcpy (frame (L), frame (0), sizeof (float) * 2 * guard);
+            std::memcpy (ring.data(), frame (L - guard), sizeof (float) * 2 * guard);
+        }
+        write = (std::uint32_t) (((std::uint64_t) write + (std::uint64_t) n) % L);
+        dirty = std::min (L, dirty + (std::uint32_t) n);
+    }
+
+    // Round 190yp: whether every frame read() with reader base `base` reads for the positions p[0 … n) (kernel(): frames
+    // idx − taps + 1 … idx + taps, taps ≤ 16; guard frames = their circular copies) lies outside the ring's part that may
+    // not be +0
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline, cold))
+#endif
+    bool readsQuiet (std::uint32_t base, const double* p, int n) const noexcept
+    {
+        if (ringSound == 0)
+            return true;
+        std::int64_t lo = (std::int64_t) p[0], hi = lo;
+        for (int i = 1; i < n; ++i)
+        {
+            const auto ip = (std::int64_t) p[i];
+            lo = std::min (lo, ip), hi = std::max (hi, ip);
+        }
+        if ((std::int64_t) base + lo < 0) // (read() would wrap through 2^64: not followed here)
+            return false;
+        const auto Ls = (std::int64_t) L;
+        const auto span = (hi - lo) + (std::int64_t) n - 1 + 34; // the frames read: `first` … `first` + span
+        if (span >= Ls)
+            return false;
+        const auto first = (std::int64_t) base + lo - 17;
+        const auto s = (((first - (std::int64_t) write) % Ls) + Ls) % Ls; // as an offset from the write head
+        const auto b0 = Ls - (std::int64_t) ringQuiet - (std::int64_t) ringSound, b1 = Ls - (std::int64_t) ringQuiet;
+        const auto meets = [b0, b1] (std::int64_t a0, std::int64_t a1) { return a0 < b1 && b0 < a1; }; // [a0, a1) ∩ [b0, b1)
+        if (s + span < Ls)
+            return ! meets (s, s + span + 1);
+        return ! meets (s, Ls) && ! meets (0, s + span + 1 - Ls);
     }
 
     void writeRing (const float* l, const float* r, int n) noexcept
@@ -1850,8 +1939,19 @@ struct Engine::Impl
         }
     }
 
+    // a quiet read (round 190yp): what read() leaves in the reader — its base moved by n, the last cutoff — with +0 out
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline, cold))
+#endif
+    void skipRead (Reader& R, int n, bool perSample) noexcept
+    {
+        R.base += (std::uint32_t) n;
+        if (perSample)
+            R.cutoff = cutoffs[(std::size_t) n - 1], R.cc = ccs[(std::size_t) n - 1];
+    }
+
     // ---- block ---------------------------------------------------------------------------------------------------
-    void process (float* l, float* r, int n, double ticks) noexcept
+    void process (float* l, float* r, int n, double ticks, int inputZero = -1) noexcept
     {
         hostTicks = ticks;
         if (! enabled)
@@ -1871,17 +1971,48 @@ struct Engine::Impl
         }
         while (n > maxBlock)
         {
-            block (l, r, maxBlock);
+            block (l, r, maxBlock, inputZero);
             l += maxBlock, r += maxBlock, n -= maxBlock;
             hostTicks += (double) maxBlock * (double) tempo / 60.0 * (double) ppq / (double) fs;
         }
-        block (l, r, n);
+        block (l, r, n, inputZero);
     }
 
-    void block (float* l, float* r, int n) noexcept
+    // +0 in every bit of both channels, with the sleep on (round 190yp; the first frame first: sound ends it at once)
+    static bool silentInput (const float* l, const float* r, int n) noexcept
+    {
+        return n > 0 && (floatBits (l[0]) | floatBits (r[0])) == 0 && fxsleep::enabled() && fxsleep::zeros (l, r, n);
+    }
+
+    // the DC blocker's four states are +0 (round 190yp)
+    bool dcZero() const noexcept
+    {
+        for (int c = 0; c < 2; ++c)
+            if (dcS[c] != 0.0L || std::signbit (dcS[c]) || dcV[c] != 0.0L || std::signbit (dcV[c]))
+                return false;
+        return true;
+    }
+
+    // round 190yp: a block of +0 input (every bit, the sleep on) runs blockOf<true>, which leaves out the work whose result
+    // it knows; any other block runs blockOf<false> (the engine as it was: those branches compile away) and marks the
+    // ring and the dry delay as holding sound
+    void block (float* l, float* r, int n, int inputZero) noexcept
     {
         if (n <= 0)
             return;
+        if (inputZero >= 0 ? inputZero == 1 : silentInput (l, r, n))
+            blockOf<true> (l, r, n);
+        else
+        {
+            blockOf<false> (l, r, n);
+            inQuiet = 0;
+            noteWrite (n, false); // (also when frozen and nothing was written: more marked than needed, never less)
+        }
+    }
+
+    template <bool zin>
+    void blockOf (float* l, float* r, int n) noexcept
+    {
         const auto now = (double) hostPos();
         for (int k = 0; k < 2; ++k)
             if ((double) kinds[(std::size_t) k].pendingTime <= now)
@@ -1920,17 +2051,35 @@ struct Engine::Impl
             }
         }
 
+        // round 190yp (zin: +0 input, every bit, the sleep on): with a dry delay that holds only +0 the dry path is +0
+        const bool dryQuiet = zin && inQuiet >= 15;
+
         // the dry path is delayed by 15 frames; the input also feeds the buffer
         if (! frozen)
-            writeRing (l, r, n);
-        for (int i = 0; i < n; ++i)
         {
-            auto* d = delayBuf.data() + 2 * delayPos;
-            dryL[(std::size_t) i] = d[0], dryR[(std::size_t) i] = d[1];
-            d[0] = l[i], d[1] = r[i];
-            if (++delayPos >= 15)
-                delayPos = 0;
+            if constexpr (zin)
+            {
+                zeroRing (n);
+                noteWrite (n, true);
+            }
+            else
+                writeRing (l, r, n);
         }
+        if (dryQuiet) // (+0 in, +0 out: only the position moves)
+            delayPos = (int) (((std::int64_t) delayPos + n) % 15);
+        else
+            for (int i = 0; i < n; ++i)
+            {
+                auto* d = delayBuf.data() + 2 * delayPos;
+                dryL[(std::size_t) i] = d[0], dryR[(std::size_t) i] = d[1];
+                d[0] = l[i], d[1] = r[i];
+                if (++delayPos >= 15)
+                    delayPos = 0;
+            }
+        if constexpr (zin)
+            inQuiet = std::min (15, inQuiet + n);
+        float* dL = dryQuiet ? zeroBuf.data() : dryL.data();
+        float* dR = dryQuiet ? zeroBuf.data() : dryR.data();
         reader.base = reader.base % L + L;
 
         const auto& tslot = currentSlot (0);
@@ -1939,8 +2088,9 @@ struct Engine::Impl
                                     return std::abs (v - scratch) > 5.96e-8;
                                 });
         const bool timeOn = (! tslot.flat && P[2] != 0) || frozen || clickOffL != 0.0f || clickOffR != 0.0f || holdStart || scratching;
-        float* outL = dryL.data();
-        float* outR = dryR.data();
+        float* outL = dL;
+        float* outR = dR;
+        bool quietOut = dryQuiet; // round 190yp: every sample before the volume stage is +0
         if (timeOn)
         {
             auto& K = kinds[0];
@@ -1959,11 +2109,20 @@ struct Engine::Impl
                 }
             const auto fading = fadeLeft > 0;
             if (fading)
+            {
                 std::copy (pos.begin(), pos.begin() + n, posCopy.begin());
+                for (int i = 0; i < n; ++i)
+                    posCopy[(std::size_t) i] *= fadeSpan;
+            }
             for (int i = 0; i < n; ++i)
                 pos[(std::size_t) i] *= span;
             if (resetPending)
                 prevPos = pos[0];
+            // round 190yp: every read lands on +0 frames and the declick is at rest (+0 offsets, +0 last output): the
+            // time path gives +0 in every sample and leaves its declick as it is
+            const bool quietRead = dryQuiet && floatBits (clickOffL) == 0 && floatBits (clickOffR) == 0
+                                   && (! declick || (floatBits (prevOutL) == 0 && floatBits (prevOutR) == 0))
+                                   && readsQuiet (reader.base, pos.data(), n) && (! fading || readsQuiet (fadeReader.base, posCopy.data(), n));
             bool perSample = false;
             int taps = 8;
             float* dspeed = spd.data();
@@ -2009,7 +2168,7 @@ struct Engine::Impl
                 else
                 {
                     taps = 16;
-                    for (int i = 0; i < n; ++i)
+                    for (int i = quietRead ? n - 1 : 0; i < n; ++i) // (a quiet read keeps only the last one)
                     {
                         const auto sp = (double) std::max (gain[(std::size_t) i], 1.0f);
                         cutoffs[(std::size_t) i] = pi / sp;
@@ -2018,11 +2177,17 @@ struct Engine::Impl
                 }
             }
             reader.setTaps (taps);
-            read (reader, pos.data(), timeL.data(), timeR.data(), n, perSample);
-            if (fading)
+            if (quietRead)
+                skipRead (reader, n, perSample);
+            else
+                read (reader, pos.data(), timeL.data(), timeR.data(), n, perSample);
+            if (fading && quietRead)
             {
-                for (int i = 0; i < n; ++i)
-                    posCopy[(std::size_t) i] *= fadeSpan;
+                skipRead (fadeReader, n, perSample);
+                fadeLeft = 0;
+            }
+            else if (fading)
+            {
                 read (fadeReader, posCopy.data(), oldL.data(), oldR.data(), n, perSample);
                 const auto len = std::min (fadeLen, n);
                 for (int i = 0; i < n; ++i)
@@ -2035,7 +2200,7 @@ struct Engine::Impl
                 }
                 fadeLeft = 0;
             }
-            if (declick)
+            if (declick && ! quietRead)
             {
                 if (holdStart)
                     dspeed[0] = jumpLevel * 2.0f;
@@ -2058,17 +2223,18 @@ struct Engine::Impl
                 flush (clickOffL);
                 flush (clickOffR);
             }
-            if (P[2] != 256)
+            if (P[2] != 256 && ! quietRead)
             {
                 const auto m = (float) P[2] * 0.00390625f;
                 for (int i = 0; i < n; ++i)
                 {
-                    timeL[(std::size_t) i] = timeL[(std::size_t) i] * m + dryL[(std::size_t) i] * (1.0f - m);
-                    timeR[(std::size_t) i] = timeR[(std::size_t) i] * m + dryR[(std::size_t) i] * (1.0f - m);
+                    timeL[(std::size_t) i] = timeL[(std::size_t) i] * m + dL[i] * (1.0f - m);
+                    timeR[(std::size_t) i] = timeR[(std::size_t) i] * m + dR[i] * (1.0f - m);
                 }
             }
-            outL = timeL.data();
-            outR = timeR.data();
+            outL = quietRead ? zeroBuf.data() : timeL.data();
+            outR = quietRead ? zeroBuf.data() : timeR.data();
+            quietOut = quietRead;
         }
         else
         {
@@ -2081,6 +2247,7 @@ struct Engine::Impl
         // volume
         const auto& vslot = currentSlot (1);
         auto* g = gain.data();
+        bool unity = false, atOne = false;
         if (! vslot.flat && P[3] != 0)
         {
             kinds[1].player.render (vslot.points, g, n, step);
@@ -2110,19 +2277,42 @@ struct Engine::Impl
         else
         {
             kinds[1].player.advance (vslot.points, (double) n * step);
-            std::fill (g, g + n, 1.0f);
+            // round 190yp: a gain of 1 into followers at 1 (or set to it: resetPending) stays 1 in every sample, whatever
+            // the input ((1 − 1)·c + 1 = 1, c finite), so their runs are left out; with +0 before the volume stage the
+            // product 1 × (+0) is the +0 input itself and the fill and the multiply go too (not with sound: 1 × x is
+            // not x for a denormal under DAZ)
+            atOne = fxsleep::enabled() && (resetPending || (volFollow[0].state == 1.0 && volFollow[1].state == 1.0));
+            unity = quietOut && atOne;
+            if (! unity)
+                std::fill (g, g + n, 1.0f);
         }
-        if (resetPending)
-            for (auto& f : volFollow)
-                f.state = (double) g[0];
-        for (auto& f : volFollow)
-            f.run (g, n);
-        for (int i = 0; i < n; ++i)
+        if (unity)
         {
-            l[i] = g[i] * outL[i];
-            r[i] = g[i] * outR[i];
+            for (auto& f : volFollow)
+                f.state = 1.0;
         }
-        if (st.options[4] != 0)
+        else
+        {
+            if (resetPending)
+                for (auto& f : volFollow)
+                    f.state = (double) g[0];
+            if (atOne)
+                for (auto& f : volFollow)
+                    f.state = 1.0;
+            else
+                for (auto& f : volFollow)
+                    f.run (g, n);
+            for (int i = 0; i < n; ++i)
+            {
+                l[i] = g[i] * outL[i];
+                r[i] = g[i] * outR[i];
+            }
+        }
+        // round 190yp: the DC blocker at rest (+0 states) passes ±0 as it is and stays at rest
+        const bool dcRest = quietOut && dcZero();
+        if (quietOut)
+            fxsleep::skippedBlocks().fetch_add (1, std::memory_order_relaxed);
+        if (st.options[4] != 0 && ! dcRest)
             for (int i = 0; i < n; ++i)
             {
                 ext x = (ext) l[i];
@@ -2136,7 +2326,7 @@ struct Engine::Impl
                 dcV[1] = dcV[1] * (ext) dcC1;
                 r[i] = (float) (x - dcS[1]);
             }
-        if (st.options[4] != 0) // states kept as doubles between blocks, tiny ones flushed to zero
+        if (st.options[4] != 0 && ! dcRest) // states kept as doubles between blocks, tiny ones flushed to zero
         {
             const auto keep = [] (ext v) { return (ext) (double) (std::fabs (v) <= (ext) 5.96046448e-08f ? 0.0L : v); };
             for (int c = 0; c < 2; ++c)
@@ -2211,6 +2401,7 @@ void Engine::jump (double ticks)
 }
 
 void Engine::process (float* left, float* right, int n, double ticks) noexcept { impl->process (left, right, n, ticks); }
+void Engine::process (float* left, float* right, int n, double ticks, int inputZero) noexcept { impl->process (left, right, n, ticks, inputZero); }
 
 // ---------------------------------------------------------------------------------------------------------------
 // LYNX effect wrapper
@@ -2314,9 +2505,18 @@ public:
         if (ok)
             engine.stop();
         lastTicks = -1.0;
+        stoppedLine.fill (0.0f);
+        stoppedPos = 0;
+        lineQuiet = 15;
     }
 
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
+
+    // round 190ym (EffectSlot::engineRev 10): FL compensates the engine's 15-frame dry / read delay (§2.2) as a latency:
+    // FL's /R renders of its render test and 24 slot-selecting presets all sit 15 samples ahead of LYNX's (lag 15, ESR
+    // −80 dB once aligned); before, LYNX played the 15 frames late
+    int latencySamples() const noexcept override { return engineRev >= 10 && ok ? 15 : 0; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
@@ -2382,7 +2582,32 @@ public:
             engine.jump (flTicks);
         lastTicks = songTicks;
         expected = songTicks + (double) n * bpm / 60.0 * (double) ppq / (double) sampleRate;
-        engine.process (l, r, n, flTicks);
+        // round 190ym (revision 10): the reported 15 frames hold when stopped too (the engine passes its input straight
+        // through then): the input runs through a 15-frame line of its own, fed all the time, so playback that starts
+        // on a block where the transport has not moved yet (a play from stop) is as late as the delay compensation says
+        // round 190yp: the input +0 in every bit (sleep on), worked out once for the line and the engine
+        const bool zin = Engine::Impl::silentInput (l, r, n);
+        if (engineRev >= 10)
+        {
+            const bool through = ! engine.playing();
+            // round 190yp: +0 input into a line that holds only +0: the line gives +0 (the input as it is) and stays +0
+            if (zin && lineQuiet >= 15)
+                stoppedPos = (int) (((std::int64_t) stoppedPos + n) % 15);
+            else
+                for (int i = 0; i < n; ++i)
+                {
+                    auto* d = stoppedLine.data() + 2 * stoppedPos;
+                    const float dl = d[0], dr = d[1];
+                    d[0] = l[i], d[1] = r[i];
+                    if (through)
+                        l[i] = dl, r[i] = dr;
+                    if (++stoppedPos >= 15)
+                        stoppedPos = 0;
+                }
+            lineQuiet = zin ? std::min (15, lineQuiet + n) : 0;
+        }
+        // (playing, the line leaves the input as it is; stopped, the engine does not look at it)
+        engine.process (l, r, n, flTicks, zin ? 1 : 0);
         samplesDone += n;
         publishLive();
     }
@@ -2445,6 +2670,10 @@ private:
     std::atomic<bool> incomingFull { false };
     Engine engine;
     bool ok = false;
+    int engineRev = 0; // (round 190ym: EffectSlot::engineRev)
+    std::array<float, 30> stoppedLine {}; // (round 190ym, revision 10: the 15 frames while the engine is stopped)
+    int stoppedPos = 0;
+    int lineQuiet = 15; // (round 190yp: +0 frames in a row the line has taken; 15 = it holds only +0)
     int flPpq = 96, sampleRate = 44100;
     std::array<int, 9> raw {};
     double songTicks = 0.0, lastTicks = -1.0, expected = 0.0;

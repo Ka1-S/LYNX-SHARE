@@ -112,7 +112,7 @@ std::vector<Note> playedNotes (const Song& song, int patternIndex, int channel)
         // only the timing: swing, shift, gate
         for (auto n : source)
         {
-            const auto t = playedTiming (n, song.swing, &c);
+            const auto t = playedTiming (n, scheduledSwing (song.swing, song.swingEighths), &c);
             // FL's note repeat (issue #208): each strike becomes a note of its own (round 190pm: the ratchets too, at their
             // velocity bend)
             const auto strikes = noterepeat::strikeCount (n, std::max<std::int64_t> (1, t.length));
@@ -137,7 +137,7 @@ std::vector<Note> playedNotes (const Song& song, int patternIndex, int channel)
     std::int64_t lastEvent = 0;
     for (const auto& n : source)
     {
-        const auto t = playedTiming (n, song.swing, &c);
+        const auto t = playedTiming (n, scheduledSwing (song.swing, song.swingEighths), &c);
         if (n.slide)
         {
             auto copy = n;

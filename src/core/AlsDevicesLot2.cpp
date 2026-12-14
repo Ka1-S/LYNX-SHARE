@@ -597,7 +597,13 @@ bool saturatorToEmber (const Element& device, Translated& out)
     // Type [DATA 0 … 7; the order seen in Live 12.4's menu, round 190cw]: the Ember curve and the drive / output offsets
     // that fit Live's curve best (saturatorFit)
     const auto type = std::clamp ((int) manual (device, "Type", 0), 0, 7);
-    const auto& fit = saturatorFit (type);
+    auto fit = saturatorFit (type);
+    // round 190ym: Waveshaper with the device's default Ws values (the only ones measured, live190cz x70 / x71) runs
+    // Live's own curve (liveCurve 5); other Ws values keep the tape fit, noted as approximated
+    const auto near = [&device] (const char* name, double v) { return std::abs (manual (device, name, v) - v) < 1.0e-4; };
+    if (type == 7 && near ("WsDrive", 1.0) && near ("WsLin", 0.5) && near ("WsCurve", 0.05) && near ("WsDamp", 0.0)
+        && near ("WsDepth", 0.0) && near ("WsPeriod", 0.0))
+        fit = SaturatorFit { "Waveshaper", 2, 0, 0.0, 0.0, 5 };
     static const char* const styleNames[4] { "tube", "tape", "transistor", "fuzz" };
     p[style] = (float) fit.style / (float) (styles - 1);
     // round 190fj: the fits above were made on the Classic tape curve (Bass Shaper, Hard Curve); the measured magnetic

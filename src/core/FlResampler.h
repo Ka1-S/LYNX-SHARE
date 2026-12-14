@@ -43,6 +43,8 @@ void interpolate (const Kernel& k, const float* tapsL, const float* tapsR, doubl
 // The sinc kernel's eight float seeds from the sines at a0…a3 (round 190kz): a guarded polynomial sine whose seeds are the
 // library sines' bit for bit, or (plain) the library sines themselves — the two give the same floats (tests)
 void sincSeeds (const Kernel& k, double a0, double a1, double a2, double a3, float* seed, bool plain = false) noexcept;
+// (tests) the two-lane SSE2 sine sincSeeds uses (round 190yt) gives the scalar polynomial's bits for each of x[0…n)
+bool polySinesMatch (const double* x, int n) noexcept;
 
 // The read speed FL computes for a pitch in cents and a rate ratio (sample rate / output rate):
 // exactly `ratio` at 0 cents, else exp(cents · ln2/1200) · ratio.

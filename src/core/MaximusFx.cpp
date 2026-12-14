@@ -42,7 +42,7 @@ std::optional<Blob> unpack (const std::vector<std::uint8_t>& bytes)
 
 std::shared_ptr<const hlfx::MaximusPreset> presetOf (const Blob& blob, bool allCurveTypes)
 {
-    return hlfx::makeMaximusPreset (blob.state, blob.build, allCurveTypes);
+    return hlfx::makeMaximusPreset (blob.state, blob.build, allCurveTypes, true); // (round 190ym: mid mode too; MaximusEffect runs it from revision 10)
 }
 
 std::optional<SoundgoodizerState> parseSoundgoodizer (const std::vector<std::uint8_t>& state)
@@ -74,7 +74,13 @@ public:
     {
         if (const auto blob = unpack (slotState))
             if ((preset = presetOf (*blob, rev >= 4)) != nullptr) // (round 190wp: engineRev 4 plays every curve shape)
-                mix = blob->mix >= 0 ? blob->mix : hlfx::maximusMixParameter (*preset);
+            {
+                // round 190ym: "Master mid mode" from EffectSlot::engineRev 10; before, such a state was not supported
+                if (rev < 10 && hlfx::maximusMidMode (*preset))
+                    preset = nullptr;
+                else
+                    mix = blob->mix >= 0 ? blob->mix : hlfx::maximusMixParameter (*preset);
+            }
     }
 
     void prepare (double sampleRate) noexcept override

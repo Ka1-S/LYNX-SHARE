@@ -270,6 +270,9 @@ ChannelDef standInChannel (const ChannelDef& c, const std::string& path, bool le
     // voice ends with a sharp cut at its note's end — in Pattern mode the next pass continues it sample for sample
     // (a release there would fade the file's held last frame into the next pass: a click at every loop wrap)
     f.sampler.declickMode = 0;
+    // (round 190yk: revision 14's clip edges — revision 16 holds a sharp end's last frame under FL's end fade, as FL ends
+    // a clip; a stand-in's file continues itself across that end, and the held frame would sound on top of the next pass)
+    f.engineRev = 14;
     return f;
 }
 } // namespace

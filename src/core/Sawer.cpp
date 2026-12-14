@@ -10,6 +10,7 @@
 #include "core/NativeData.h"
 #include "core/ModelParams.h"
 #include "core/HostSlide.h"
+#include "core/FxSleep.h" // round 190yp: fxsleep::enabled()
 #include "core/FlCalls.h"
 
 #include <algorithm>
@@ -2519,6 +2520,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         rate.store (sr);
         {
@@ -2575,13 +2577,14 @@ public:
     void setChannelPitchNow (float knob, float rest) noexcept override
     {
         live.set (knob, rest);
-        if (plugin != nullptr)
+        if (plugin != nullptr && ! (idleKnown == 1 && fxsleep::enabled())) // (round 190yp: idle, no key on)
             plugin->followPitch (live.now());
     }
 
     bool followsChannelPorta() const noexcept override { return true; } // (round 168l: HostSlide::anchor)
     void slideTo (int key, float cents, float samples) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
             plugin->slide (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
@@ -2589,6 +2592,7 @@ public:
 
     void noteOn (int key, float velocity) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         if (plugin == nullptr)
             return;
@@ -2605,6 +2609,7 @@ public:
 
     void noteOff (int key) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         // (round 190ej: FL's Sawer keeps one note per key: a later note of the key takes it over and only the end of
         // the note holding it ends it; the earlier note's end does nothing [EXEC: /R render, round 190ej])
         if (! owners.ends (key, endingNoteId()))
@@ -2617,17 +2622,29 @@ public:
 
     void allNotesOff() noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
             for (int k = 0; k < 128; ++k)
                 plugin->noteOff (k);
     }
 
-    bool idle() const noexcept override { return plugin == nullptr || (plugin->idle() && calls.drained()); }
+    // round 190yp: with the sleep on, the plugin's answer is kept until a render, a note, a parameter or a new engine can
+    // change it (its scan of the voices and keys cost a few instructions per sample on an idle channel)
+    bool idle() const noexcept override
+    {
+        if (plugin == nullptr || ! fxsleep::enabled())
+            return plugin == nullptr || (plugin->idle() && calls.drained());
+        if (idleKnown < 0)
+            idleKnown = plugin->idle() ? 1 : 0;
+        return idleKnown != 0 && calls.drained();
+    }
+    mutable int idleKnown = -1;
 
     // automation of a parameter (round 168q): the clip's 0…1 over the parameter's range, as the editor's knob
     void setParameter (int index, float value) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         if (const auto* p = findEngineParam (sawerParams(), index); p != nullptr && std::isfinite (value) && plugin != nullptr)
             plugin->eng.setParam (index, p->raw (value));
@@ -2635,6 +2652,7 @@ public:
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         if (plugin == nullptr)
             return;
@@ -2700,6 +2718,7 @@ private:
 
     void take() noexcept
     {
+        idleKnown = -1; // (round 190yp)
         if (clearPlugin.exchange (false))
             delete retired.exchange (plugin.release());
         if (auto* p = incoming.exchange (nullptr))
