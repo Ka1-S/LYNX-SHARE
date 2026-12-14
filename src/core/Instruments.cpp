@@ -3259,10 +3259,15 @@ public:
 
     int keySounding (int key) const noexcept override
     {
+        // held (not released), or released and playing on as FL's sampler voice without a volume envelope does (FL's
+        // mono-gap render: the taken-over voice is such a one). A voice in its envelope's release counts as ended: FL's
+        // law for taking one over is not measured, so a new voice starts there as before revision 17.
         if (clipMode)
             return -1;
+        const auto ringsOn = modulation.fl.recs[1].enabled == 0;
         for (const auto& v : voices)
-            if (v.active && v.key == key && ! v.stolen)
+            if (v.active && v.key == key && ! v.stolen
+                && (v.stage < 3 || (v.flVoice && ringsOn && ! v.flEnvelope && v.offFade < 0)))
                 return 1;
         return 0;
     }

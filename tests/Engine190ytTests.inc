@@ -10,6 +10,7 @@ inline lynx::Song withModClip (lynx::ChannelDef c, int rev, int param = lynx::le
     using namespace lynx;
     c.engineRev = rev;
     auto s = issue311::song (c);
+    s.mode = PlayMode::song; // (the Playlist's automation clips play in Song mode)
     if (! clip)
         return s;
     Automation a;
@@ -131,9 +132,11 @@ TEST (engine190yt_swing_on_eighths)
 TEST (engine190yt_stopped_quiet_instruments_sleep)
 {
     using namespace lynx;
+  for (const auto kind : { InstrumentKind::pocketSuperSaw, InstrumentKind::sakura })
+  {
     auto s = Song::makeDefault();
     ChannelDef c;
-    c.instrument = InstrumentKind::sakura;
+    c.instrument = kind;
     s.channels = { c };
     s.patterns.resize (1);
     Note n;
@@ -181,9 +184,12 @@ TEST (engine190yt_stopped_quiet_instruments_sleep)
             firstZero = k;
             break;
         }
-    std::printf ("  D3 Sakura stopped: the tail sleeps from %.2f s, worst difference %.3g (−120 dB = 1e-6)\n",
-                 firstZero < asleep.size() ? (double) firstZero / rate : -1.0, worst);
+    std::printf ("  D3 %s stopped: the tail sleeps from %.2f s, worst difference %.3g (−120 dB = 1e-6)\n",
+                 kind == InstrumentKind::sakura ? "Sakura" : "Pocket SuperSaw", firstZero < asleep.size() ? (double) firstZero / rate : -1.0, worst);
     CHECK (worst < 1.0e-6);
+    if (kind == InstrumentKind::pocketSuperSaw) // (its delay's 4 s hold: it sleeps by itself only after that)
+        CHECK (firstZero < asleep.size() && (double) firstZero / rate < 4.0);
+  }
 }
 
 // 190yp's Sampler cost (81 % in FL's sinc, 31 % in its seeds): the seeds' four sines now run two at a time in SSE2's
