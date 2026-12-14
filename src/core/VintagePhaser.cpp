@@ -371,9 +371,12 @@ public:
 
     void reset() noexcept override { prepare (fs); }
 
-    // Round 190ym (EffectSlot::engineRev 10): the latency the plug-in reports to FL's PDC, the up-sampler's group delay
-    // ((88·OS + 1 taps − 1) / 2 at the oversampled rate = 44 samples): FL's /R renders of the factory presets sit 44
-    // samples ahead of LYNX's (Default nulls at −34.7 dB once shifted, −4 dB before). Older slots report none.
+    // Round 190ym (EffectSlot::engineRev 10) and round 190yk (E-pdc 7bf33e, revision 16; the same finding, merged at round
+    // 190yt so the report starts at 10): FL reports the up-sampler's delay, 44 samples ((88·OS + 1 taps − 1) / 2 at the
+    // oversampled rate = 44 at the rate whatever the oversampling), and its PDC delays the other paths by as much — FL's
+    // /R renders of the factory presets sit 44 samples ahead of LYNX's (Default nulls at −34.7 dB once shifted, −4 dB
+    // before); a burst through Vintage Phaser (insert 1) and dry (insert 2) puts the wet one 4 samples after the dry one.
+    // A slot of an earlier revision reports 0, as before.
     int latencySamples() const noexcept override { return engineRev >= 10 ? 44 : 0; }
     void setEngineRev (int rev) noexcept override { engineRev = rev; }
 

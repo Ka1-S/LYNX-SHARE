@@ -20,6 +20,9 @@
 //                    [--only name[,name...]] [--kinds fx|inst|all] [--tsv file] [--hashes file]
 //   --hashes: one line per engine, mode and configuration with the hash of the output (a change that must be exact
 //             gives the same file before and after)
+//   --stoppedsleep (round 190yt): the renderer's sleep while stopped on (RackRenderer::setStoppedSleep), as the app's
+//             live engine runs it: the instruments' "silence" row is then what an open, stopped project pays after the
+//             notes (190yp's D3: a native instrument quiet under -120 dB for 1 s sleeps; LYNX_QUIET_SLEEP=0 = without)
 
 #include <algorithm>
 #include <atomic>
@@ -286,6 +289,8 @@ std::uint64_t hashOf (const std::vector<float>& l, const std::vector<float>& r)
 
 constexpr double bpm = 120.0;
 
+bool stoppedSleep = false; // (round 190yt: --stoppedsleep)
+
 // renders `song` for warmup + seconds (playing), measures the last `seconds`
 // `playSeconds` >= 0: the transport stops after that many seconds (the instruments' silence: their notes end, the song stops)
 Run render (const Song& song, const RackState::SampleProvider& provider, const Config& c, double warmup, double seconds, double playSeconds = -1.0)
@@ -296,6 +301,7 @@ Run render (const Song& song, const RackState::SampleProvider& provider, const C
     run.heapAfterBuild = heapBytes();
     auto renderer = std::make_unique<RackRenderer>();
     renderer->prepare (c.rate, std::max (2048, c.block));
+    renderer->setStoppedSleep (stoppedSleep);
     auto live = std::make_unique<LiveEventQueue>();
     const auto tps = ticksPerSample (bpm, c.rate);
     std::vector<float> l ((std::size_t) c.block), r ((std::size_t) c.block);
@@ -512,6 +518,8 @@ int main (int argc, char** argv)
                 only.insert (lower (n));
         else if (a == "--wake")
             wake = std::max (1, std::atoi (next().c_str()));
+        else if (a == "--stoppedsleep")
+            stoppedSleep = true;
     }
     for (const auto r : rates)
         for (const auto b : blocks)

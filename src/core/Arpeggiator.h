@@ -23,6 +23,9 @@ public:
                   const ArpSettings& settings, NoteEvent* out, int& outCount) noexcept;
 
     void reset() noexcept;
+    // round 190yp: nothing held, nothing sounding, no step due: a process() without input emits nothing and changes
+    // nothing (the renderer may then leave an idle channel out, as one without an arpeggiator)
+    bool resting() const noexcept { return heldCount == 0 && sounding < 0 && soundingCount == 0 && nextStep < 0.0; }
     // FL's slide law (Song::slideNoteProps, round 190pi): a Slide arpeggio's voice takes the first held note's velocity
     // and expression (off: the note it starts on, as before)
     bool flSlideLaw = false;

@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <string_view>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -176,6 +178,10 @@ struct RackState
     // FL's Levels adjustment (round 190dz): the automation slot of each channel's pan / volume offset ([channel][param],
     // leveladjust::pan / volume; −1 = none). Mod X / Y offsets apply when the instrument is configured.
     std::vector<std::array<int, 2>> channelAdjustAuto;
+    // Issue #502 (round 190yt): the automation slots of each channel's Mod X / Mod Y offsets ([channel][0 = Mod X, 1 = Mod
+    // Y]; −1 = none), bound only on a channel of engine revision 17 on (before, their clips did nothing: older projects
+    // keep that). The instrument takes them every block through Instrument::setLevelModOffsets.
+    std::vector<std::array<int, 2>> channelModAuto;
     std::vector<int> mixerVolumeAuto, mixerPanAuto;
     std::vector<std::vector<std::array<int, maxEffectParams>>> effectParamAuto; // [track][slot][param] (built-in)
     std::vector<std::vector<int>> effectMixAuto;                                 // [track][slot]: dry/wet
@@ -827,6 +833,12 @@ public:
     // While the transport is stopped, the Patcher graphs of channels and inserts may put their silent built-in devices to
     // sleep and skip themselves once all sleep (patcher::Graph::setStoppedSleep). LYNX_STOPPED_SLEEP=0 switches it off.
     void setStoppedSleep (bool on) noexcept { stoppedSleep.store (on, std::memory_order_relaxed); }
+    // round 190yt (190yp's D3): whether channel `channel` sleeps as a stopped quiet instrument now (tests, nativebench)
+    bool channelQuietAsleep (const RackState& state, int channel) const noexcept
+    {
+        return channel >= 0 && (std::size_t) channel < state.song.channels.size()
+               && quietAsleep (state, channel, state.song.channels[(std::size_t) channel].instrument);
+    }
     // Round 190wv (W4 P14): built-ins settled to exact zeros sleep while playing too (runEffects, playSleepKind);
     // LYNX_PLAY_SLEEP=off turns it off. playSleepSkips: the slot-blocks skipped so (nativebench, perfbench)
     static bool playSleepEnabled() noexcept;
@@ -1366,6 +1378,10 @@ private:
         int k = 0, n = 0;   // the next step, the slide's length (FL ticks)
     };
     std::array<SlideTicks, maxChannels> slideTicks {};
+    // round 190yp (M-idle): the exact +0 samples fed in a row to each channel's PDC line, and the line they went into (a
+    // stopped, sleeping engine leaves out an idle channel whose line holds only those; renderChannel)
+    std::array<int, maxChannels> delayZeros {};
+    std::array<const DelayLine*, maxChannels> delayZerosLine {};
     // FL's slide notes move the note properties too (issue #236, round 190od; Song::slideNoteProps): each sounding key's
     // velocity, pan and Mod X / Y as the channel's voices have them now (set at note on, moved by slides), and a slide in
     // progress — the keys it moves, where they started and where they go — stepped on the slide's FL ticks
@@ -1568,6 +1584,22 @@ private:
     std::atomic<bool> stoppedSleep { false }; // round 190ts (setStoppedSleep)
     std::atomic<bool> renderModeSwitch { false }; // round 190wv (armRenderModeSwitch)
     bool sleepNow() const noexcept { return ! chunkPlaying && stoppedSleep.load (std::memory_order_relaxed); }
+    // round 190yt (190yp's D3): a native instrument quiet under −120 dB for a second, stopped, sleeps (renderChannel);
+    // the samples each channel has stayed that quiet while the stopped engine sleeps (0 otherwise). LYNX_QUIET_SLEEP=0
+    // switches it off (A/B).
+    std::array<std::int64_t, maxChannels> stoppedQuiet {};
+    std::array<std::uint64_t, maxChannels> stoppedQuietSerial {}; // (the RackState::serial each count was made in)
+    static bool quietEligible (InstrumentKind kind) noexcept;
+    static bool quietSleepOn() noexcept
+    {
+        static const bool on = [] {
+            const auto* v = std::getenv ("LYNX_QUIET_SLEEP");
+            return v == nullptr || std::string_view (v) != "0";
+        }();
+        return on;
+    }
+    bool quietAsleep (const RackState& state, int channel, InstrumentKind kind) const noexcept;
+    void countQuiet (const RackState& state, int channel, InstrumentKind kind, const float* l, const float* r, int n, bool keepAwake) noexcept;
     std::unique_ptr<UnitTimes> ownUnits = std::make_unique<UnitTimes>();
     std::unique_ptr<ProcessTimes> ownTimes = std::make_unique<ProcessTimes>();
     UnitTimes* units = ownUnits.get();

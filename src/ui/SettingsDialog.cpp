@@ -97,6 +97,11 @@ public:
         tempo.onValueChange = [this] { edit ([v = tempo.getValue()] (Song& s) { clipops::followTempo (s, v); }); };
         beats.onValueChange = [this] { edit ([v = (int) beats.getValue()] (Song& s) { s.beatsPerBar = v; }); };
         swing.onValueChange = [this] { edit ([v = (float) (swing.getValue() / 100.0)] (Song& s) { s.swing = v; }); };
+        // issue #479 (round 190yt, LYNX extra; FL has none): the swing on eighths, for this project; off = FL's sixteenths
+        swingEighths.setButtonText (tr ("Swing on 8th notes (LYNX)"));
+        swingEighths.setTooltip (tr ("The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off, as in FL Studio: only sixteenths swing."));
+        swingEighths.onClick = [this] { edit ([on = swingEighths.getToggleState()] (Song& s) { s.swingEighths = on; }); };
+        add (swingEighths);
         pitch.onValueChange = [this] { edit ([v = (float) pitch.getValue()] (Song& s) { s.masterPitch = v; }); };
 
         for (auto* l : { &ppqText, &stepsText, &signatureText })
@@ -234,6 +239,12 @@ private:
         grooveTitle.setBounds (area.removeFromTop (28));
         area.removeFromTop (8);
         row (swingLabel, swing);
+        {
+            auto r = area.removeFromTop (26); // (issue #479: under the Swing knob, at its column)
+            r.removeFromLeft (150);
+            swingEighths.setBounds (r);
+            area.removeFromTop (4);
+        }
         row (pitchLabel, pitch);
         gridTitle.setBounds (area.removeFromTop (28));
         area.removeFromTop (6);
@@ -274,6 +285,7 @@ private:
         beats.setValue (s.beatsPerBar, juce::dontSendNotification);
         shownUnit = meterUnit (s.beatUnit);
         swing.setValue (s.swing * 100.0, juce::dontSendNotification);
+        swingEighths.setToggleState (s.swingEighths, juce::dontSendNotification);
         pitch.setValue (s.masterPitch, juce::dontSendNotification);
         crossfades.setToggleState (s.autoCrossfades, juce::dontSendNotification);
         linkTracks.setToggleState (s.linkTracksToMixer, juce::dontSendNotification);
@@ -441,7 +453,7 @@ private:
         playlistTitle { tr ("Playlist") };
     juce::Label tempoLabel, beatsLabel, swingLabel, pitchLabel, ppqText, stepsText, signatureText, panLawLabel, timeModeLabel;
     juce::Slider tempo, beats, swing, pitch;
-    juce::ToggleButton crossfades, crossfadesNew, linkTracks, linkTracksNew, truncated, fastDeclick;
+    juce::ToggleButton crossfades, crossfadesNew, linkTracks, linkTracksNew, truncated, fastDeclick, swingEighths;
     juce::Label compFadeLabel;
     juce::Slider compFade;
     juce::ComboBox panLaw, timeMode;

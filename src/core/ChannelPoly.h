@@ -42,6 +42,15 @@ struct Mode
     bool echo = false;        // FL: no glide with the echo delay's feedback up (0xd237e0 / 0xd26460, channel +0x200)
     bool slides = true;       // the instrument can move a sounding voice's pitch (Instrument::slideTo)
     bool glidesIn = true;     // the instrument's new voices can glide from another pitch (Instrument::followsChannelPorta)
+    // Round 190yt (190yk's E-voices 7a6757, channel revision 17): FL's Mono follows the VOICE, not the held keys. FL's
+    // renders (timing035_190yk flp/mono-gap, mono-short: a 10 s and a 0.3 s sine sample, notes A3 0-1, E4 2-3, A3 4-5,
+    // A4 5-7, E4 5.5-6 beats): while the group's voice still sounds — held or ringing after its note's end — a new note
+    // takes it over and glides it (no new voice, the sample not restarted); with no key held any more the voice glides
+    // back to its own note's pitch; once the voice has ended a note starts a new voice, at its own pitch (held keys or
+    // not: LYNX's old law slid the ended voice and the note was silent). `alive` = whether the group's voice still sounds
+    // (Instrument::keySounding of soundingKey()): −1 = the instrument cannot tell, the old law (held keys) stays.
+    bool voiceLife = false;
+    int alive = -1;
 };
 
 // What the rack does for a note on
@@ -75,7 +84,22 @@ public:
         const auto g = (std::size_t) std::clamp (colour, 0, groups - 1);
         const auto pitch = 100.0f * (float) key + cents;
         const auto glideOk = ! m.arpeggiator && ! m.echo;
-        if (m.mono && ! m.arpeggiator)
+        if (m.mono && ! m.arpeggiator && m.voiceLife && m.alive >= 0)
+        {
+            push (key, cents, (int) g);
+            if (sounding[g] >= 0 && m.alive > 0 && m.slides)
+            {
+                on.start = false;
+                on.slide = glideOk;
+                last[g] = pitch;
+                return on;
+            }
+            if (sounding[g] >= 0 && m.alive > 0) // (an instrument that cannot slide: the new note takes the voice over)
+                on.release = sounding[g];
+            sounding[g] = key;
+            own[g] = { (std::int16_t) key, (std::int8_t) g, cents };
+        }
+        else if (m.mono && ! m.arpeggiator)
         {
             const auto overlapping = held (g) > 0 && sounding[g] >= 0;
             push (key, cents, (int) g);
@@ -115,6 +139,19 @@ public:
         if (held (g) == 0)
         {
             off.release = sounding[g] >= 0 ? sounding[g] : key;
+            if (m.voiceLife && sounding[g] >= 0 && own[g].group == (int) g && own[g].key == sounding[g])
+            {
+                // (round 190yt: the voice rings on as its own group's voice and glides back to its own note's pitch)
+                const auto home = 100.0f * (float) own[g].key + own[g].cents;
+                if (m.slides && ! m.echo && last[g] != home)
+                {
+                    off.slide = true;
+                    off.key = own[g].key;
+                    off.cents = own[g].cents;
+                }
+                last[g] = home;
+                return off;
+            }
             sounding[g] = -1;
             return off;
         }
@@ -142,6 +179,8 @@ public:
         last.fill (NAN);
     }
     bool active() const noexcept { return count > 0; }
+    // the key of a colour group's voice (−1: none), for Mode::alive
+    int soundingKey (int colour) const noexcept { return sounding[(std::size_t) std::clamp (colour, 0, groups - 1)]; }
 
 private:
     struct Held
@@ -190,6 +229,7 @@ private:
     int count = 0;
     std::array<int, groups> sounding = filled (-1);
     std::array<float, groups> last = filledF (NAN); // pitch (cents) of each group's last note
+    std::array<Held, groups> own {}; // (round 190yt, Mode::voiceLife) the note each group's voice started with
 
     static constexpr std::array<int, groups> filled (int v) noexcept
     {

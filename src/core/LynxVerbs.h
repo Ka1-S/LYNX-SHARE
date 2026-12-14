@@ -165,6 +165,13 @@ public:
     void process (float* left, float* right, int n, const Settings& s) noexcept;
     // round 190wv (W4 P4, EffectSlot::engineRev 7): law 1's per-sample sines as rotations; false = std::sin as before
     void setFastMod (bool on) noexcept;
+    // Round 190yp (exact sleep, core/FxSleep.h): false once law 1 has run since reset() (its tank takes a constant 1e-18
+    // against denormals: it never rests and its output is never exact zeros)
+    bool restExact() const noexcept;
+    // Round 190yp: n samples of exact zeros into an engine that has heard nothing since reset() and runs law 0, with the
+    // settings of its last block: moves what process() would (write positions, modulator phases, the length glide),
+    // with the same operations; the output would be exact zeros
+    void rest (int n) noexcept;
 
 private:
     struct Impl;

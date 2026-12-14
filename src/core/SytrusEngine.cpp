@@ -8,6 +8,7 @@
 
 #include "core/SytrusEngine.h"
 #include "core/HostSlide.h"
+#include "core/FxSleep.h" // round 190yp (D3): the rack skips an idle Sytrus, its running time replayed
 
 #include <algorithm>
 #include <array>
@@ -5021,6 +5022,19 @@ struct Engine::Impl
             releaseVoice (*v.slaves[s]);
     }
 
+    // renderBlock with nothing sounding and the effects silent for 2 s (nv = the block's samples × K): only the running
+    // time advances. Round 190yp: also Engine::advanceIdle's step (a block the rack skipped)
+    void idleBlock (int nv) noexcept
+    {
+        counter += nv;
+        for (int i = 0; i < kNumArts; ++i)
+            if (glfoOn[i])
+                glfoPhase[i] = (u32) (glfoPhase[i] + (u32) (std::uint64_t) rnd ((double) nv / tick * (double) lfoInc[i]));
+        fxTail = 0;
+        if (post.hasChorus)
+            post.chorus.advance (nv >> (order - post.fo));
+    }
+
     // ---------------------------------------------------------------- one host block (Gen_Render)
     void renderBlock (float* left, float* right, int hb, float finalVol, float finalPan)
     {
@@ -5029,13 +5043,7 @@ struct Engine::Impl
         // LFO phases, chorus LFOs) — the post chain's states are (numerically) zero
         if (act.empty() && silentOut > (long long) (2.0 * fs))
         {
-            counter += nv;
-            for (int i = 0; i < kNumArts; ++i)
-                if (glfoOn[i])
-                    glfoPhase[i] = (u32) (glfoPhase[i] + (u32) (std::uint64_t) rnd ((double) nv / tick * (double) lfoInc[i]));
-            fxTail = 0;
-            if (post.hasChorus)
-                post.chorus.advance (nv >> (order - post.fo));
+            idleBlock (nv);
             return;
         }
         std::fill (Ml.begin(), Ml.begin() + nv, 0.0f);
@@ -5477,6 +5485,20 @@ void Engine::render (float* left, float* right, int n, float finalVol, float fin
 
 bool Engine::idle() const noexcept { return impl->P == nullptr || (impl->act.empty() && impl->silentOut > (long long) (2.0 * impl->fs)); }
 
+// round 190yp: what render (n) does while idle() (no voice to slide, every block through renderBlock's idle path),
+// without the buffers
+void Engine::advanceIdle (int n) noexcept
+{
+    if (impl->P == nullptr)
+        return;
+    while (n > 0 && impl->act.empty() && impl->silentOut > (long long) (2.0 * impl->fs))
+    {
+        const auto hb = std::min (n, impl->maxBlock);
+        impl->idleBlock (hb * impl->K);
+        n -= hb;
+    }
+}
+
 int Engine::activeVoices() const noexcept { return (int) impl->act.size(); }
 
 bool Engine::followsRunningTime() const noexcept { return impl->runningTime; }
@@ -5511,6 +5533,10 @@ void Engine::setRandSeed (std::uint32_t seed) noexcept { impl->randseed = seed; 
 
 namespace lynx
 {
+namespace tempofollow
+{
+bool enabled() noexcept; // (core/RackRenderer.h: whether the rack calls setTempoRatio at each block's start)
+}
 namespace
 {
 class SytrusInstrument final : public Instrument
@@ -5527,6 +5553,7 @@ public:
     void prepare (double sr) noexcept override
     {
         take();
+        armed = false, skipped = false; // (round 190yp: prepare starts the running time again)
         rate.store (sr);
         mode.store (offlineRendering());
         if (engine != nullptr)
@@ -5580,6 +5607,9 @@ public:
 
     void noteOn (int key, float velocity) noexcept override
     {
+        // (round 190yp: a live note at the start of the block after a skipped chunk: that chunk's running time first)
+        if (armed && skipped && newBlock)
+            catchUp();
         take();
         if (engine == nullptr)
             return;
@@ -5616,6 +5646,8 @@ public:
     void slideTo (int key, float cents, float samples) noexcept override
     {
         take();
+        // (round 190yp: the rack splits the renders on the slide's ticks until it ends, so none is skipped until then)
+        slideLeft = std::max (slideLeft, (long long) std::max (0.0f, std::min (samples, 1.0e9f)) + 8192);
         if (engine != nullptr)
             engine->slideTo (100.0 * std::clamp (key, 0, 127) - 6000.0 + (double) channelCents.load() + (double) cents, samples);
     }
@@ -5671,6 +5703,7 @@ public:
     // gr = √2·V·sin(…), from which V and p are recovered exactly; the output is then added at unit gain.
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
+        armed = false, skipped = false; // (round 190yp: rendered, not skipped)
         take();
         if (engine == nullptr)
             return;
@@ -5694,17 +5727,54 @@ public:
     // running time (GLOBAL LFO / operator phase), which advances with every block in FL
     bool idle() const noexcept override
     {
-        return engine == nullptr
-               || (engine->activeVoices() == 0 && quiet >= (long long) (2.0 * rate.load()) && ! engine->followsRunningTime());
+        if (engine == nullptr
+            || (engine->activeVoices() == 0 && quiet >= (long long) (2.0 * rate.load()) && ! engine->followsRunningTime()))
+            return true;
+        // Round 190yp (owner decision D3): a patch that follows the running time, with no voice and its effects silent
+        // for 2 s, renders nothing but the running time moving on (Engine::render's idle path, +0 out): the rack may skip
+        // it when the rack asks (beginChunk came first: a Patcher's node keeps rendering it), and the next beginChunk
+        // replays the skipped render's running time (Engine::advanceIdle, the same blocks at the tempo it had). A live note
+        // comes before the next beginChunk, at the start of the next block: the rack's setTempoRatio, called first at
+        // every block's start (while tempofollow is on, asked here), tells it from a note of this chunk's own (those come
+        // after idle(), before this chunk's render), so the note replays it first
+        if (armed && fxsleep::enabled() && tempofollow::enabled() && slideLeft <= 0 && incoming.load (std::memory_order_relaxed) == nullptr
+            && engine->activeVoices() == 0 && engine->followsRunningTime() && engine->idle())
+        {
+            skipped = true;
+            skippedTempo = tempo.load();
+            return true;
+        }
+        return false;
     }
+    void beginChunk (int n) noexcept override
+    {
+        if (armed && skipped) // the last chunk was skipped: its render, without the buffers
+            catchUp();
+        slideLeft = std::max (0LL, slideLeft - (long long) std::max (n, 0));
+        armed = true, skipped = false, newBlock = false, armedN = n;
+    }
+    void setTempoRatio (double, bool) noexcept override { newBlock = true; } // (round 190yp: a block starts)
 
 private:
     static constexpr int block = 512;
+
+    // round 190yp: the skipped chunk's render (armedN samples at skippedTempo), as Engine::render's idle path does it
+    void catchUp() noexcept
+    {
+        if (engine != nullptr)
+        {
+            engine->setTempo (skippedTempo);
+            engine->advanceIdle (armedN);
+            quiet += armedN; // (render's count of trailing silence: the whole call)
+        }
+        armed = false, skipped = false;
+    }
 
     void take() noexcept
     {
         if (auto* e = incoming.exchange (nullptr))
         {
+            armed = false, skipped = false; // (round 190yp: a skipped render's running time was the old engine's)
             delete retired.exchange (engine.release());
             engine.reset (e);
             quiet = 1 << 30;
@@ -5732,6 +5802,13 @@ private:
     std::atomic<int> engineRev { 2 };       // ChannelDef::engineRev (3: the notes' Mod X / Y reach the voices)
     std::int64_t serial = 0;
     long long quiet = 1 << 30;
+    // round 190yp: beginChunk came and no render since (armedN: its samples); skipped: idle() let the rack skip it, at
+    // skippedTempo; slideLeft: samples until a slide's ticks may still split the renders
+    bool armed = false, newBlock = false; // (newBlock: setTempoRatio came since the last beginChunk)
+    mutable bool skipped = false;
+    mutable double skippedTempo = 120.0;
+    int armedN = 0;
+    long long slideLeft = 0;
     std::array<int, 5> automated { INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN }; // (round 190pi, audio thread)
 };
 } // namespace

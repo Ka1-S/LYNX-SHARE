@@ -74,6 +74,10 @@ int pitchBend (int cents) noexcept;
 int midiPan (double pan) noexcept;
 void hostGains (int pan, float channelGain, float& left, float& right) noexcept;
 
+// Round 190yp (tests): a hash of the whole engine state of an FL Slayer instrument (its strings, lines, effect buffers,
+// counters, event queue), 0 for another instrument; the sleep (Instrument::idle) must leave it as running would
+std::uint64_t stateDigest (const Instrument& instrument);
+
 // the MIDI velocity the front-end sends for a voice's Init.Vol (TriggerVoice: Round(127·ln(10·v + 1)/ln 21.551182), ≤ 127)
 int midiVelocity (double initVol) noexcept;
 

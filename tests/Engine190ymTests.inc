@@ -121,7 +121,7 @@ TEST (engine190ym_utility_gain_beyond_24_db)
 TEST (engine190ym_revision_10_float_close)
 {
     using namespace lynx;
-    CHECK (makeEffectSlot (EffectKind::ember).engineRev == 10);
+    CHECK (makeEffectSlot (EffectKind::ember).engineRev >= 10); // (merge 190yt: 16 since 190yk)
     const auto in = ym190::drums (48000);
     for (const auto kind : { EffectKind::ember, EffectKind::quellDenoiser })
     {

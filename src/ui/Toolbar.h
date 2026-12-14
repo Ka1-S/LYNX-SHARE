@@ -43,6 +43,11 @@ private:
     juce::Rectangle<float> track() const;
     AudioEngine& engine;
     double shownFraction = -1.0;
+    // round 190yt (190yp's D6: Song::songLength walks every clip; this bar asked it at every timer tick): the length kept
+    // for the engine's publish / open count, the mode and the current pattern it was worked out for
+    mutable double lengthKept = 1.0;
+    mutable std::uint64_t lengthPublish = ~std::uint64_t { 0 }, lengthOpen = 0;
+    mutable int lengthMode = -1, lengthPattern = -2;
     bool dragging = false;
 };
 

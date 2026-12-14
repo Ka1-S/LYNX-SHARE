@@ -159,7 +159,17 @@ SongPositionBar::SongPositionBar (AudioEngine& e) : engine (e)
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
 
-double SongPositionBar::length() const { return loopLength (engine.getSong()); }
+double SongPositionBar::length() const
+{
+    const auto& song = engine.getSong();
+    const auto publish = engine.getPublishCount(), open = engine.getOpenCount();
+    if (publish != lengthPublish || open != lengthOpen || (int) song.mode != lengthMode || song.currentPattern != lengthPattern)
+    {
+        lengthKept = loopLength (song);
+        lengthPublish = publish, lengthOpen = open, lengthMode = (int) song.mode, lengthPattern = song.currentPattern;
+    }
+    return lengthKept;
+}
 double SongPositionBar::position() const { return playheadTicks (engine); }
 
 juce::Rectangle<float> SongPositionBar::track() const

@@ -94,6 +94,7 @@
 #include "core/BeepMap.h"
 #include "core/Sawer.h"
 #include "core/Slayer.h"
+#include "core/FxSleep.h"
 #include "core/Toxic.h"
 #include "core/Harmless.h"
 #include "core/Harmor.h"
@@ -15782,6 +15783,146 @@ TEST (slayer_host_levels_and_automation)
     CHECK (plain != ref);
 }
 
+TEST (slayer_sleep_exact)
+{
+    // round 190yp: FL Slayer skips its renders while it rests (Instrument::idle, the rack's beginChunk / idle / render
+    // order) bit for bit: the output and the whole engine state (slayer::stateDigest) equal the sleep-off run's, with
+    // settings (latch, mode, effect, mod wheel), channel pitch and tempo changed in the silence, notes in other modes and
+    // odd block sizes
+    const auto dll = slayerDll();
+    if (dll.empty() || ! lynx::slayerDllUsable (dll))
+        return;
+    const bool wasOn = lynx::fxsleep::enabled();
+    const double rate = 48000.0;
+    struct Step
+    {
+        double at;
+        int kind; // 0 note on, 1 note off, 2 parameter before the chunk, 3 parameter inside it (with notes), 4 channel pitch, 5 tempo
+        int a;
+        float b;
+    };
+    const std::vector<Step> script = {
+        { 0.0, 0, 48, 0.8f }, { 0.0, 0, 55, 0.7f }, { 0.5, 1, 48, 0 }, { 0.5, 1, 55, 0 },
+        { 1.5, 2, 26, 1.0f },        // latch on in the silence (the engine's idle count moves)
+        { 2.0, 2, 24, 3.0f / 5.0f }, // strum mode
+        { 2.3, 2, 28, 0.3f },        // mod wheel (a queued CC 1)
+        { 2.6, 4, 0, 0.5f },         // channel pitch (a pitch bend)
+        { 2.8, 5, 0, 97.0f },        // tempo
+        { 3.0, 2, 20, 9.0f / 15.0f }, // the chorus (never rests)
+        { 3.4, 2, 20, -1.0f },       // back to the run's effect
+        { 3.8, 2, 26, 0.0f },        // latch off
+        { 4.0, 0, 52, 0.9f }, { 4.0, 3, 13, 0.3f }, { 4.0, 0, 59, 0.6f }, { 4.3, 1, 52, 0 }, { 4.3, 1, 59, 0 },
+        { 6.0, 2, 24, 4.0f / 5.0f }, // solo glide
+        { 6.5, 0, 50, 0.8f }, { 6.7, 0, 57, 0.8f }, { 6.9, 1, 57, 0 }, { 7.0, 1, 50, 0 },
+        { 9.0, 2, 24, 0.0f }, { 9.0, 0, 60, 0.7f }, { 9.2, 1, 60, 0 },
+    };
+    static const int sizes[] = { 512, 333, 97, 256, 480, 128, 441, 64, 389, 1024, 17, 700 };
+    const auto total = (std::int64_t) (11.0 * rate);
+    struct Out
+    {
+        std::vector<float> l, r;
+        std::map<int, std::uint64_t> digests; // chunk index → state after its render
+        int skipped = 0;
+    };
+    // `want`: the chunks to take the state after (the sleep-on run's: after a wake, a step and at the end)
+    auto run = [&] (const std::vector<std::uint8_t>& st, int fx, bool sleep, const std::map<int, std::uint64_t>* want) {
+        lynx::fxsleep::setEnabled (sleep);
+        Out o;
+        o.l.assign ((std::size_t) total, 0.0f);
+        o.r.assign ((std::size_t) total, 0.0f);
+        lynx::ChannelDef c;
+        c.instrument = lynx::InstrumentKind::slayer;
+        c.pluginState = st;
+        c.samplePath = dll;
+        c.modelParams = { 0.0f };
+        auto inst = lynx::makeInstrument (lynx::InstrumentKind::slayer);
+        inst->configure (c, 140.0);
+        inst->prepare (rate);
+        const auto fxValue = fx >= 0 ? (float) fx / 15.0f : (float) lynx::slayerStateParams (st)[20] / 15.0f;
+        if (fx >= 0)
+            inst->setParameter (20, fxValue);
+        std::int64_t pos = 0;
+        int chunk = 0;
+        bool slept = false;
+        while (pos < total)
+        {
+            const auto n = (int) std::min<std::int64_t> (sizes[chunk % (int) std::size (sizes)], total - pos);
+            bool notes = false, stepHere = false;
+            for (const auto& s : script)
+            {
+                const auto at = (std::int64_t) (s.at * rate);
+                if (at < pos || at >= pos + n)
+                    continue;
+                stepHere = true;
+                notes = notes || s.kind == 0 || s.kind == 1 || s.kind == 3;
+                if (s.kind == 2)
+                    inst->setParameter (s.a, s.b < 0.0f ? fxValue : s.b);
+                else if (s.kind == 4 || s.kind == 5)
+                {
+                    if (s.kind == 4)
+                        c.sampler.pitch = s.b;
+                    inst->configure (c, s.kind == 5 ? (double) s.b : 140.0);
+                }
+            }
+            inst->beginChunk (n);
+            const auto last = pos + n >= total;
+            const auto wasAsleep = slept;
+            slept = ! notes && ! last && inst->idle();
+            if (slept)
+                ++o.skipped;
+            else
+            {
+                for (const auto& s : script)
+                    if (const auto at = (std::int64_t) (s.at * rate); at >= pos && at < pos + n)
+                    {
+                        if (s.kind == 3)
+                            inst->setParameter (s.a, s.b);
+                        else if (s.kind == 0)
+                            inst->noteOn (s.a, s.b);
+                        else if (s.kind == 1)
+                            inst->noteOff (s.a);
+                    }
+                inst->render (o.l.data() + pos, o.r.data() + pos, n, 0.8f, 0.7f);
+                if (want != nullptr ? want->count (chunk) != 0 : wasAsleep || stepHere || last)
+                    o.digests[chunk] = lynx::slayer::stateDigest (*inst);
+            }
+            pos += n;
+            ++chunk;
+        }
+        return o;
+    };
+    struct Case
+    {
+        const char* preset;
+        int fx; // −1: the preset's own
+        bool rests;
+    };
+    const Case cases[] = { { "BASS Ebass", -1, true }, { "ELEKTRO Pumpy Bass", -1, true }, { "BASS Slap 3", -1, true }, { "DIST WahWah", -1, true },
+                           { "BASS Ebass", 0, true }, { "BASS Ebass", 12, true }, { "BASS Ebass", 13, true }, { "BASS Ebass", 9, false },
+                           { "BASS Ebass", 14, false }, { "BASS Ebass", 1, false }, { "POWER Rock", -1, false } };
+    for (const auto& k : cases)
+    {
+        const auto st = slayerPreset (k.preset);
+        CHECK (! st.empty());
+        if (st.empty())
+            continue;
+        const auto on = run (st, k.fx, true, nullptr);
+        const auto off = run (st, k.fx, false, &on.digests);
+        CHECK (off.skipped == 0);
+        CHECK (off.l == on.l && off.r == on.r);
+        int compared = 0, same = 0;
+        for (const auto& [chunk, d] : on.digests)
+            if (const auto it = off.digests.find (chunk); it != off.digests.end())
+                ++compared, same += it->second == d;
+        CHECK (compared > 0 && same == compared);
+        CHECK (k.rests ? on.skipped > 100 : on.skipped == 0);
+        if (off.l != on.l || off.r != on.r || same != compared || (k.rests ? on.skipped <= 100 : on.skipped != 0))
+            std::printf ("  slayer sleep: %s fx %d: skipped %d, digests %d of %d, output %s\n", k.preset, k.fx, on.skipped, same, compared,
+                         off.l == on.l && off.r == on.r ? "same" : "DIFF");
+    }
+    lynx::fxsleep::setEnabled (wasOn);
+}
+
 TEST (slayer_and_fruity_dance_import)
 {
     // FL Slayer plays on the exact engine when the installation's engine DLL is there (otherwise on the engine with LYNX SHARE's own data);
@@ -18406,4 +18547,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Rollup190yjTests.inc" // rollup 190yj (0.1.35 integration): revisions 14 (190yg) and 15 (190wp's Sytrus FLAT, moved) apart
 #include "Formatsci190yhTests.inc" // round 190yh (0.1.35 B11 formats leftovers + B9 release process): FLM automation, DAWproject sends, MIDI export notes
 #include "Engine190ymTests.inc" // round 190ym (0.1.35 engine parity part 7, effects): Drum Buss ceiling, Waveshaper, Utility beyond 24 dB, effect revision 10
+#include "Engine190ytTests.inc" // round 190yt (0.1.35 engine part 8): #502 Mod X / Y offset automation (revision 17), #479 8th-note swing, stopped quiet instruments
+#include "Timing190ykTests.inc" // round 190yk (0.1.35 batch B15, engine timing): revision 16, the Sampler end reads and the clip end fade
 #include "Rest190yoTests.inc" // round 190yo (0.1.35 audit batch B14): FPC multi-drop, Drum Rack pad copy, chain paste, FLM MiniSynth OSC Mod, FLEX note
