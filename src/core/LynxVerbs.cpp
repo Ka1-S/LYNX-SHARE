@@ -2942,6 +2942,23 @@ protected:
             const auto rtLive = atriumDecaySec (p[2]) / 0.94;
             s.gain *= std::pow (10.0, std::clamp (-12.4 + 12.6 * std::log10 (std::max (rtLive, 0.01)), -24.0, 3.0) / 20.0);
         }
+        // round 190yu (liveLaw 2, set by the Live Reverb translator from this round; a set saved with 1 keeps 1): Live's
+        // diffusion network [MEASURED 190cz z1 r00–r04 with taillab: Live's echo density reaches half its diffuse value
+        // after ~135 ms and 90 % after ~240 ms at every Decay (Atrium: 13 / 45 ms), C80 −4.7 dB at the default (Atrium
+        // −0.1), the side 2.3 dB under the mid (Atrium +0.5)]: no onset burst and no input all-passes (the field starts
+        // as the early taps, spread over 150 ms), the tank fed over 240 ms, a looser mixing in the tank, the side at
+        // 0.72 and +1.5 dB to keep the wet energy. Tail scores r00–r04 6.46 / 6.46 / 6.62 / 6.36 / 6.36 → 7.55 / 7.55 /
+        // 6.71 / 7.36 / 7.61 (density 2.9 → 6.6, stereo 6.4 → 9.4, early 7.3 → 8.2)
+        if (p[atrium::liveLaw] >= 1.5f && s.law == 1)
+        {
+            s.onsetLevel = 0.0;
+            s.inDiffusion = 0.0;
+            s.buildSec = 0.24;
+            s.earlySec = 0.15;
+            s.mixAngle = 0.6;
+            s.width *= 0.72;
+            s.gain *= std::pow (10.0, 1.5 / 20.0);
+        }
     }
 };
 

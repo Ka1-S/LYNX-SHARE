@@ -292,6 +292,14 @@ double ratioOf (float v) noexcept { return v >= 1.0f ? 1.0e9 : ratioLaw (v); }
 float ratioValue (double r) noexcept { return ratioLawValue (r); }
 double kneeDb (float v) noexcept { return lin (v, 0.0, 72.0); }
 double rangeDb (float v) noexcept { return lin (v, 0.0, 60.0); }
+// round 190yu [MEASURED live190cz z3 d4xx / d5xx]: Live's Glue input clamp (hard; fitted 26.0 dBFS from the crest factor
+// and H3 of the clipped stair steps, +28 … +50 dBFS in)
+constexpr float liveGlueClamp = 20.0f;
+// round 190yu [MEASURED live190cz z2 c02 / c16, z3 d404 / d504, ratio 10, 1 kHz stairs to +50 dBFS]: past ~12 dB Live's
+// Glue reduces more than its fitted curve (glueStatic) by a share that grows with the square of the reduction: +0.16 dB at
+// 33 dB of reduction, +0.30 at 40, +0.58 at 51, +0.72 at 56 (the same at every pre-gain: a function of the reduction alone).
+// Fitted on those four stairs: extra = k · (reduction − 11.5 dB)², rms error 0.004 dB
+constexpr double liveGlueBendDb = 11.5, liveGlueBendK = 3.79e-4;
 double rangeLimitDb (const EffectParams& p) noexcept
 {
     return p[rangeOpen] >= 0.5f && p[range] >= 1.0f ? 120.0 : rangeDb (p[range]);
@@ -2042,6 +2050,7 @@ private:
         int holdSamples, window;
         bool autoRel;
         bool fast = false; // round 190ok (D3): EffectSlot::engineRev 2: the detector's log10 / exp / log and dB-to-gain via FastMath
+        bool liveGlue = false; // round 190yu: Live's Glue law (the hidden liveGlue): its deeper reduction past 11.5 dB
         // round 190v: two-way / vari-mu run their measured laws, set up once per chunk
         Curve curve = Curve::downward;
         const StyleDef* def = &styleDefs[0];
@@ -2152,6 +2161,7 @@ private:
         c.rat = ratioOf (p[ratio]);
         c.kn = kneeDb (p[knee]);
         c.rng = std::max (0.01, rangeLimitDb (p));
+        c.liveGlue = p[liveGlue] >= 0.75f; // (0.5: the clamp only)
         // round tp172b [EXEC] (Pro-C 3 trial, equal-RMS sine / noise stairs and −40 → −6 → −40 dBFS steps): Clean's, Allround's and
         // Opto's detector never follows faster than τ = 1 ms (noise at the fastest attack read only ~1.5 dB over a sine of the same RMS,
         // not ~4.5), and the release shortens as the attack lengthens — 50 % release 63 / 84 / 66 ms at attack 0.1 / 10 /
@@ -2842,6 +2852,8 @@ private:
             g *= std::clamp ((d.env - (floorDb - fadeDb)) / fadeDb, 0.0, 1.0);
             g = std::min ({ g, maxLiftDb, std::max (0.0, x.thr - d.peak) });
         }
+        if (x.liveGlue && g < -liveGlueBendDb)
+            g = std::max (-x.rng, g - liveGlueBendK * (g + liveGlueBendDb) * (g + liveGlueBendDb));
         d.sustain = x.slowCoef * d.sustain + (1.0 - x.slowCoef) * std::max (0.0, -g);
         return g;
     }
@@ -2950,8 +2962,19 @@ private:
         const bool autoThr = on (p[autoThreshold]);
         const auto la = std::min (lookaheadMs (p[lookahead]), latencyMs);
         const auto factor = osFactor > 1 ? osFactor : 1;
-        const auto lag = std::clamp ((int) std::lround ((latencyMs - la) * 0.001 * sr * factor), 0, gainCapacity - 1);
+        // round 190yu: Live's Glue applies each gain one sample late (the hidden liveGlue) [MEASURED 190cz z1: a one-sample
+        // 0 dBFS impulse leaves Live's Glue at 0.91, threshold −40 dB, ratio 10, where Crest took 33 dB off it]
+        const auto lag = std::clamp ((int) std::lround ((latencyMs - la) * 0.001 * sr * factor) + (p[liveGlue] >= 0.5f ? factor : 0), 0, gainCapacity - 1);
 
+        // round 190yu: Live's Glue clamps its input at ±20 (+26 dBFS; the hidden liveGlue, set only by its translator); a
+        // pass of its own, so the loop below stays as it was for every other Crest
+        const bool glueClamp = p[liveGlue] >= 0.5f;
+        if (glueClamp && inGain > 0.0f)
+            for (int i = 0; i < n; ++i)
+            {
+                l[i] = std::clamp (l[i] * inGain, -liveGlueClamp, liveGlueClamp) / inGain;
+                r[i] = std::clamp (r[i] * inGain, -liveGlueClamp, liveGlueClamp) / inGain;
+            }
         // the side chain (base rate) and the audio through the look-ahead delay
         for (int i = 0; i < n; ++i)
         {
@@ -3007,6 +3030,12 @@ private:
             wr[(std::size_t) i] = b;
         }
 
+        if (glueClamp) // (the detector's level stops there too, after the side-chain EQ: Live's reduction holds still on
+            for (int i = 0; i < n; ++i) // the clamped square at any frequency, 190cz z1 g10's sweep)
+            {
+                sideL[(std::size_t) i] = std::clamp (sideL[(std::size_t) i], -liveGlueClamp, liveGlueClamp);
+                sideR[(std::size_t) i] = std::clamp (sideR[(std::size_t) i], -liveGlueClamp, liveGlueClamp);
+            }
         if (on (p[scListen])) // the detector's signal
         {
             for (int i = 0; i < n; ++i)
