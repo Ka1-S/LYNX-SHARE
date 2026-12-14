@@ -515,6 +515,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // FL's middle + right click tool menu (round 190mp, DE-62): the editor's main menu = its window's ▾ items
     pianoRoll.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::pianoRoll, m); return m; };
     pianoRoll.runAppAction = [this] (const std::string& id) { return runAction (id); }; // (round 190yw, J-undo)
+    engine.onBeforeRiskyEdit = [this] (bool riskyEdit) { backupBeforeEdit (riskyEdit); }; // (round 190yw, J-saveSafety)
     playlist.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::playlist, m); return m; };
     pianoRoll.onNoteNamesChanged = [this] { saveUiSettings(); };
     pianoRoll.onOpenChannelInstrument = [this] (int channel) { rack.showEditor (channel); }; // (issue #481, round 190xm)
@@ -1594,6 +1595,7 @@ MainComponent::~MainComponent()
     engine.setControllerSurface (nullptr); // (the controllers get their closing messages)
     engine.selectedMixerTrackForLinks = nullptr;
     engine.onRemoteFire = nullptr;
+    engine.onBeforeRiskyEdit = nullptr; // (round 190yw)
     engine.setMapMode (remotemap::Mode::off);
     closeRemoteControlSettings();
     gamepadInput.reset();
@@ -4963,6 +4965,8 @@ void MainComponent::loadUiSettings()
             PlaylistComponent::editPatternsIn = juce::jlimit (0, 2, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "autosaveMinutes")
             autosaveMinutes = prefs::clampAutosaveMinutes (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+        else if (key == "autosaveBeforeRisky") // (round 190yw; written only when on)
+            autosaveBeforeRisky = on;
         else if (key == "askUnusedRecordings")
             askUnusedRecordings = on;
         else if (key == "askSaveWindow") // round 190ue (PR #373)
@@ -5315,6 +5319,7 @@ void MainComponent::saveUiSettings()
                                       + "\ntoolbarPins=" + lynx::utf8text::toJuce (toolbarlayout::pinsToString (toolbarLayout.pins))
                                       + "\ntoolbarPinOptions=" + lynx::utf8text::toJuce (toolbarlayout::pinOptionsToString (toolbarLayout)) // (round 190xm)
                                       + "\nautosaveMinutes=" + juce::String (autosaveMinutes) + "\nautosaveKeep=" + juce::String (autosaveKeep)
+                                      + (autosaveBeforeRisky ? juce::String ("\nautosaveBeforeRisky=1") : juce::String()) // (round 190yw)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
                                       + "\naskSaveWindow=" + juce::String (askSaveWindow ? 1 : 0)
                                       + "\nmessagesHidden=" + messages::hiddenList()
@@ -10736,6 +10741,25 @@ void MainComponent::autosave()
     });
 }
 
+// Round 190yw (J-saveSafety:2153cf): FL's backup before a risky edit or a deletion (prefs::editBackup, FL's FUN_011ff450).
+// Postponed = the timed backup is made due, so the timer writes it at the next quiet moment.
+void MainComponent::backupBeforeEdit (bool riskyEdit)
+{
+    const auto busy = engine.getTransport().playing.load();
+    switch (prefs::editBackup (autosaveMinutes, autosaveBeforeRisky, riskyEdit, busy, engine.isRecording()))
+    {
+        case prefs::EditBackup::none:
+            break;
+        case prefs::EditBackup::postpone:
+            autosaveTicks = juce::jmax (autosaveTicks, 30 * 60 * autosaveMinutes);
+            break;
+        case prefs::EditBackup::now:
+            autosaveTicks = 0;
+            autosave();
+            break;
+    }
+}
+
 // The Simple workflow's line beside "+ Add track" (round 190t): what a beginner needs to know about their work — LYNX
 // backs it up by itself. Empty when there is nothing to say (a new project with nothing in it yet).
 juce::String MainComponent::simpleSaveStatus() const
@@ -12264,6 +12288,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.macMenuBar = (int) macmenu::mode(); // (issue #322)
         o.undoLevels = safe->engine.getUndoLevels();
         o.autosaveMinutes = safe->autosaveMinutes;
+        o.autosaveBeforeRisky = safe->autosaveBeforeRisky;
         o.autosaveKeep = safe->autosaveKeep;
         o.askUnusedRecordings = safe->askUnusedRecordings;
         o.askSaveWindow = safe->askSaveWindow;
@@ -12391,6 +12416,7 @@ SettingsHooks MainComponent::settingsHooks()
         self.startup.sound = o.startupSound;
         self.engine.setUndoLevels (o.undoLevels);
         self.autosaveMinutes = prefs::clampAutosaveMinutes (o.autosaveMinutes);
+        self.autosaveBeforeRisky = o.autosaveBeforeRisky;
         self.autosaveKeep = prefs::clampAutosaveKeep (o.autosaveKeep);
         self.askUnusedRecordings = o.askUnusedRecordings;
         self.askSaveWindow = o.askSaveWindow;
