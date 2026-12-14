@@ -3755,7 +3755,8 @@ int firstChannelWithNotes (const Song& song, int pattern) noexcept;
 // Issue #479 (round 190yr): what FL's swing can move in pattern `pattern`, for the hint the Swing knob gives. `moves`: a
 // note (not muted) starts near an odd 1/16 step (FL's off-beat sixteenths, the ones swingDelay moves) on a channel whose
 // Swing mix is above 0. Otherwise why nothing is heard: no notes, no note on an off-beat sixteenth (eighth notes and
-// beats only), or the channels with off-beat notes have Swing mix 0 %.
+// beats only), or the channels with off-beat notes have Swing mix 0 %. With Song::swingEighths on (round 190yt) the same
+// on the grid of eighths: `moves` means a note near an off-beat eighth, `noOffbeatSixteenths` none there.
 enum class SwingReach { moves, noNotes, noOffbeatSixteenths, swingMixZero };
 SwingReach swingReach (const Song& song, int pattern) noexcept;
 

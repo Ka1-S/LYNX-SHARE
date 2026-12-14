@@ -2297,7 +2297,9 @@ SwingReach swingReach (const Song& song, int pattern) noexcept
 {
     if (pattern < 0 || pattern >= (int) song.patterns.size())
         return SwingReach::noNotes;
-    constexpr std::int64_t s = ticksPerStep;
+    // (integration 190yx: with Song::swingEighths on (round 190yt) the swing moves the off-beat eighths, swingDelay's grid of
+    // two steps, so the reach is asked on that grid; scheduledSwing / swingDelay read it the same way)
+    const std::int64_t s = song.swingEighths ? 2 * ticksPerStep : ticksPerStep;
     bool any = false, offbeat = false;
     for (const auto& n : song.patterns[(std::size_t) pattern].notes)
     {

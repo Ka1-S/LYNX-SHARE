@@ -10610,6 +10610,10 @@ juce::String MainComponent::swingSilentReason (const Song& song)
         if (rank (reach) > rank (best))
             best = reach;
     }
+    // (integration 190yx: both texts name FL's 1/16 grid; with "Swing on 8th notes" on, swingReach asks the eighths' grid
+    // and no hint is given rather than a wrong one)
+    if (song.swingEighths)
+        return {};
     if (best == SwingReach::noOffbeatSixteenths)
         return tr ("Swing moves only the notes on the off-beat 1/16 steps (steps 2, 4, 6...). These notes are all on eighths and beats.");
     if (best == SwingReach::swingMixZero)

@@ -71,6 +71,31 @@ TEST (issues190yr_479_swing_reach)
     CHECK (swingReach (song, 0) == SwingReach::noOffbeatSixteenths);
 }
 
+// Integration 190yx (190yr's #479 hint x 190yt's "Swing on 8th notes"): with the eighths' swing on, the reach is asked on
+// the grid swingDelay then uses, so the reporter's eighths do move and an off-beat sixteenth alone does not
+TEST (int190yx_479_swing_reach_follows_swing_eighths)
+{
+    using namespace lynx;
+    Song song;
+    song.channels.resize (1);
+    song.patterns.resize (1);
+    song.swing = 0.5f;
+    auto note = [] (std::int64_t start) { Note n; n.start = start; n.channel = 0; return n; };
+    for (int k = 0; k < 16; k += 2) // eighths: steps 0, 2, 4...
+        song.patterns[0].notes.push_back (note (k * ticksPerStep));
+    CHECK (swingReach (song, 0) == SwingReach::noOffbeatSixteenths);
+    song.swingEighths = true;
+    CHECK (swingReach (song, 0) == SwingReach::moves);
+    CHECK (swingDelay (2 * ticksPerStep, scheduledSwing (song.swing, true)) > 0); // (the off-beat eighth swingReach found)
+    song.patterns[0].notes.clear();
+    song.patterns[0].notes.push_back (note (4 * ticksPerStep));
+    song.patterns[0].notes.push_back (note (3 * ticksPerStep)); // an off-beat sixteenth: on the eighths' grid it sits between two eighths
+    CHECK (swingDelay (3 * ticksPerStep, scheduledSwing (song.swing, true)) == 0);
+    CHECK (swingReach (song, 0) == SwingReach::noOffbeatSixteenths);
+    song.swingEighths = false;
+    CHECK (swingReach (song, 0) == SwingReach::moves);
+}
+
 // Issue #508: "Silence at start" (REAPER's negative render start): saved only when set, the smpl loop and the markers after it
 TEST (issues190yr_508_lead_silence_options)
 {
