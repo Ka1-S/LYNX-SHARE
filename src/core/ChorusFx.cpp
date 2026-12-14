@@ -1172,7 +1172,7 @@ struct Engine::Impl
         const float c = (y2 - y0) * 0.5f, A = y1 - y2, B = A + c, D = (y3 - y1) * 0.5f + (B + A);
         return ((((D * f) - (D + B)) * f) + c) * f + y1;
     }
-    void sample (float& L, float& R, double tempo, double ppq) noexcept
+    [[gnu::always_inline]] void sample (float& L, float& R, double tempo, double ppq) noexcept // (inlined: see render)
     {
         if (mono)
         {
@@ -1310,8 +1310,8 @@ void Engine::setParam (int index, float value) noexcept
 float Engine::param (int index) const noexcept { return d->value[index]; }
 void Engine::settle() noexcept { d->settle(); }
 void Engine::flush() noexcept { d->flush(); }
-// (round 190yu: kept out of line: inlined into both of the effect's calls since the warm-up, it no longer inlined its
-// per-sample core: +8 % instructions per sample in the LTO build, same output)
+// (round 190yu: with the warm-up's second call, LTO stopped inlining Impl::sample into this loop, +8 % instructions per
+// sample; sample is now always inlined and render kept out of line: back to the base's cost, same output)
 [[gnu::noinline]] void Engine::render (const float* in, float* out, int n, double tempo, double ppq, bool playing) noexcept
 {
     CsrMode mode (0x8040u);
