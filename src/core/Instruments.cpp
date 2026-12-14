@@ -2318,8 +2318,19 @@ public:
         porta.store (s.porta);
         portaBeats.store (std::max (0.0f, s.portaBeats));
         // (with the Misc tab's Levels adjustment Mod X / Mod Y offsets, round 190dz)
+        // Issue #502 (round 190yt, revision 17 on): the offsets also add to the knobs' own automation and to FL's voice
+        // (FL FUN_00fea140: Mod X / Y = (knob + offset) / 256 on sampler-type channels; LYNX's FL voice took the knob
+        // alone), and an automation clip moves them (setLevelModOffsets). The saved offsets stand until a clip says else.
+        const auto onKnobs = channel.engineRev >= 17;
+        modOffsetX.store (onKnobs ? channel.misc.levels.modX : 0.0f, std::memory_order_relaxed);
+        modOffsetY.store (onKnobs ? channel.misc.levels.modY : 0.0f, std::memory_order_relaxed);
+        modOffsetsOnKnobs.store (onKnobs, std::memory_order_relaxed);
         knob (samplerparam::cutoff, adjustedCutoff (s.cutoff, channel.misc.levels.modX));
         knob (samplerparam::resonance, adjustedResonance (s.resonance, channel.misc.levels.modY));
+        if (! automatedKnob[(std::size_t) samplerparam::cutoff].load (std::memory_order_relaxed))
+            cutoffBase.store (s.cutoff, std::memory_order_relaxed);
+        if (! automatedKnob[(std::size_t) samplerparam::resonance].load (std::memory_order_relaxed))
+            resonanceBase.store (s.resonance, std::memory_order_relaxed);
         filterType.store (std::clamp (s.filterType, 0, 3));
         outGain.store (samplerGain (s.gainDb));
         bpm.store (std::max (1.0, songBpm)); // before the mailbox: the synced LFO reads it when updating
@@ -2336,6 +2347,7 @@ public:
                 const auto ppq = std::clamp ((int) s.flChannel[88], 24, 3840);
                 m.flNative = true;
                 m.fl.build (snap.data(), ppq, std::max (1.0, songBpm));
+                m.knobModX = m.fl.modX, m.knobModY = m.fl.modY; // (issue #502: the knobs, before any offset)
                 m.ticksPerSecond = (double) ppq * std::max (1.0, songBpm) / 60.0;
             }
             else if (s.flVolumeEnvelope.size() == 18)
@@ -4278,6 +4290,23 @@ private:
         }
     }
 
+    // Issue #502 (round 190yt): the Levels adjustment's Mod X / Y offsets on the knobs (revision 17 on; else 0 and off)
+    std::atomic<bool> modOffsetsOnKnobs { false };
+    std::atomic<float> modOffsetX { 0.0f }, modOffsetY { 0.0f };
+    std::atomic<float> cutoffBase { 20000.0f }, resonanceBase { 0.0f }; // the knobs without the offsets (song or clip)
+
+    // FL's voice: its Mod X / Y with the offsets, as addLevelOffsets adds them to the other FL engines' (audio thread)
+    void applyFlModOffsets() noexcept
+    {
+        if (! modulation.flNative || ! modOffsetsOnKnobs.load (std::memory_order_relaxed))
+            return;
+        const auto add = [] (std::int32_t knob, float offset) {
+            return offset == 0.0f ? knob : std::clamp (knob + (std::int32_t) std::lround (offset * 256.0f), 0, 256);
+        };
+        modulation.fl.modX = add (modulation.knobModX, modOffsetX.load (std::memory_order_relaxed));
+        modulation.fl.modY = add (modulation.knobModY, modOffsetY.load (std::memory_order_relaxed));
+    }
+
 public:
     // an automation clip on one of the Sampler's knobs (samplerparam, issue #12). Audio thread.
     void setParameter (int index, float value) noexcept override
@@ -4285,7 +4314,39 @@ public:
         if (index < 0 || index >= samplerparam::count)
             return;
         automatedKnob[(std::size_t) index].store (true, std::memory_order_relaxed);
-        storeKnob (index, samplerparam::toNatural (index, value));
+        const auto natural = samplerparam::toNatural (index, value);
+        if (modOffsetsOnKnobs.load (std::memory_order_relaxed) && (index == samplerparam::cutoff || index == samplerparam::resonance))
+        {
+            // (revision 17: FL's knob + offset; the clip moves the knob, the offset stays added)
+            if (index == samplerparam::cutoff)
+            {
+                cutoffBase.store (std::clamp (natural, 20.0f, 20000.0f), std::memory_order_relaxed);
+                storeKnob (index, adjustedCutoff (std::clamp (natural, 20.0f, 20000.0f), modOffsetX.load (std::memory_order_relaxed)));
+            }
+            else
+            {
+                resonanceBase.store (std::clamp (natural, 0.0f, 1.0f), std::memory_order_relaxed);
+                storeKnob (index, adjustedResonance (std::clamp (natural, 0.0f, 1.0f), modOffsetY.load (std::memory_order_relaxed)));
+            }
+            return;
+        }
+        storeKnob (index, natural);
+    }
+
+    // Issue #502 (round 190yt): a clip on the Levels adjustment's Mod X / Y offsets (revision 17 on). Audio thread.
+    void setLevelModOffsets (float x, float y) noexcept override
+    {
+        if (! modOffsetsOnKnobs.load (std::memory_order_relaxed) || ! std::isfinite (x) || ! std::isfinite (y))
+            return;
+        x = std::clamp (x, -1.0f, 1.0f);
+        y = std::clamp (y, -1.0f, 1.0f);
+        if (x == modOffsetX.load (std::memory_order_relaxed) && y == modOffsetY.load (std::memory_order_relaxed))
+            return;
+        modOffsetX.store (x, std::memory_order_relaxed);
+        modOffsetY.store (y, std::memory_order_relaxed);
+        storeKnob (samplerparam::cutoff, adjustedCutoff (cutoffBase.load (std::memory_order_relaxed), x));
+        storeKnob (samplerparam::resonance, adjustedResonance (resonanceBase.load (std::memory_order_relaxed), y));
+        applyFlModOffsets();
     }
 
 private:
@@ -4323,6 +4384,7 @@ private:
         double ticksPerSecond = 0; // FL steps it once per sequencer tick
         bool flNative = false;     // FL's whole sampler voice (SamplerSettings::flChannel)
         flvp::Settings fl {};
+        std::int32_t knobModX = 256, knobModY = 0; // (issue #502: fl's Mod X / Y knobs before the Levels offsets)
     };
     SettingsMailbox<Modulation> envelopeMailbox;
     Modulation modulation;
@@ -4334,6 +4396,7 @@ private:
         anyLfo = false;
         if (modulation.flNative)
             modulation.fl.setRate (sampleRate); // FLEngine FUN_006a0230: ratio 44100/fs, ramp limit ratio·0.001
+        applyFlModOffsets(); // (issue #502, revision 17 on)
 
         for (std::size_t e = 0; e < 2; ++e)
             modEnv[e] = ModCoefficients::make (modulation.envelopes[e], sampleRate);

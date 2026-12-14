@@ -991,6 +991,9 @@ struct Setup
     double tempo = 140.0;
     bool mobile = false; // a channel from a .flm: FLM's envelope stepping and whole-sample ticks (core/ThreeOsc.h)
     std::array<std::uint8_t, stateSize> raw {}; // round 190fe: the normalised state as saved (the .flm lanes write on a copy)
+    // issue #502 (round 190yt): the Mod X / Y knobs before the Levels adjustment offsets, and the saved offsets
+    std::int32_t knobModX = 256, knobModY = 0;
+    float levelX = 0.0f, levelY = 0.0f;
 };
 
 class ThreeOscInstrument final : public Instrument
@@ -1039,6 +1042,7 @@ public:
         const auto mobile = threeOscIsFlm (channel);
         // round 190rt (issue #311): the Misc tab's Levels adjustment Mod X / Y offsets add to the block's Mod X / Y (FL render)
         const auto levelX = mobile ? 0.0f : channel.misc.levels.modX, levelY = mobile ? 0.0f : channel.misc.levels.modY;
+        levelsLive.store (channel.engineRev >= 17 && ! mobile, std::memory_order_relaxed); // (issue #502)
         if (channel.pluginState == state && ppq == lastPpq && tempo == lastTempo && channel.samplePath == wavePath && mobile == lastMobile
             && levelX == lastLevelX && levelY == lastLevelY)
             return;
@@ -1050,6 +1054,9 @@ public:
         std::memcpy (s->snap.data(), channel.pluginState.data() + 0x60, snapshotSize);
         s->ppq = ppq, s->tempo = tempo, s->mobile = mobile;
         std::memcpy (s->raw.data(), channel.pluginState.data(), (std::size_t) stateSize); // (parseNormalised: ≥ stateSize)
+        std::memcpy (&s->knobModX, s->raw.data() + 0x60 + 0x15c, 4);
+        std::memcpy (&s->knobModY, s->raw.data() + 0x60 + 0x160, 4);
+        s->levelX = levelX, s->levelY = levelY;
         flvoice::addLevelOffsets (s->snap.data(), levelX, levelY);
         flvoice::addLevelOffsets (s->raw.data() + 0x60, levelX, levelY);
         if (channel.samplePath == wavePath)
@@ -1206,6 +1213,8 @@ public:
             deskAuto[(std::size_t) index] = raw;
             anyDeskAuto = true;
             threeosc::writeFlParam (work.data(), index, raw);
+            if (index == 110 || index == 111) // (issue #502, revision 17 on: FL's knob + offset)
+                writeModOffsets();
             loadWork();
             return;
         }
@@ -1360,6 +1369,12 @@ private:
             for (int k = 0; k < (int) deskAuto.size(); ++k)
                 if (deskAuto[(std::size_t) k] != noDeskAuto)
                     threeosc::writeFlParam (work.data(), k, deskAuto[(std::size_t) k]);
+            writeModOffsets();
+            loadWork();
+            return;
+        }
+        if (! current.mobile && (std::isfinite (liveLevelX) || std::isfinite (liveLevelY)) && writeModOffsets()) // (issue #502)
+        {
             loadWork();
             return;
         }
@@ -1379,6 +1394,43 @@ private:
         if (gain)
             applyGain();
     }
+    // Issue #502 (round 190yt, revision 17 on): the Mod X / Y of the working state = the knob (its automation or the
+    // state's) + the Levels adjustment offset (a clip's, else the saved one), as FL's FUN_00fea140 adds them and as
+    // configure's addLevelOffsets does. False (nothing written) before revision 17 and for a .flm channel.
+    bool writeModOffsets() noexcept
+    {
+        if (! levelsLive.load (std::memory_order_relaxed) || current.mobile)
+            return false;
+        const auto put = [this] (int at, int deskIndex, std::int32_t knob, float live, float saved) {
+            if (deskAuto[(std::size_t) deskIndex] != noDeskAuto)
+                knob = deskAuto[(std::size_t) deskIndex];
+            const auto offset = std::isfinite (live) ? live : saved;
+            const auto v = offset == 0.0f ? knob : std::clamp (knob + (std::int32_t) std::lround (offset * 256.0f), 0, 256);
+            std::memcpy (work.data() + 0x60 + at, &v, 4);
+        };
+        put (0x15c, 110, current.knobModX, liveLevelX, current.levelX);
+        put (0x160, 111, current.knobModY, liveLevelY, current.levelY);
+        return true;
+    }
+    std::atomic<bool> levelsLive { false };
+    float liveLevelX = NAN, liveLevelY = NAN; // a clip's offsets (audio thread; NaN = none yet)
+
+public:
+    void setLevelModOffsets (float x, float y) noexcept override
+    {
+        take();
+        if (! levelsLive.load (std::memory_order_relaxed) || current.mobile || ! std::isfinite (x) || ! std::isfinite (y))
+            return;
+        x = std::clamp (x, -1.0f, 1.0f);
+        y = std::clamp (y, -1.0f, 1.0f);
+        if (x == liveLevelX && y == liveLevelY)
+            return;
+        liveLevelX = x, liveLevelY = y;
+        writeModOffsets();
+        loadWork();
+    }
+
+private:
     std::array<float, threeosc::flmParamCount> flmAuto = [] { std::array<float, threeosc::flmParamCount> a; a.fill (NAN); return a; }();
     std::array<std::uint8_t, stateSize> work {};
     std::array<float, maxVoices> slotVel {};

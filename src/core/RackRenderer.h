@@ -176,6 +176,10 @@ struct RackState
     // FL's Levels adjustment (round 190dz): the automation slot of each channel's pan / volume offset ([channel][param],
     // leveladjust::pan / volume; −1 = none). Mod X / Y offsets apply when the instrument is configured.
     std::vector<std::array<int, 2>> channelAdjustAuto;
+    // Issue #502 (round 190yt): the automation slots of each channel's Mod X / Mod Y offsets ([channel][0 = Mod X, 1 = Mod
+    // Y]; −1 = none), bound only on a channel of engine revision 17 on (before, their clips did nothing: older projects
+    // keep that). The instrument takes them every block through Instrument::setLevelModOffsets.
+    std::vector<std::array<int, 2>> channelModAuto;
     std::vector<int> mixerVolumeAuto, mixerPanAuto;
     std::vector<std::vector<std::array<int, maxEffectParams>>> effectParamAuto; // [track][slot][param] (built-in)
     std::vector<std::vector<int>> effectMixAuto;                                 // [track][slot]: dry/wet

@@ -2348,6 +2348,7 @@ void RackState::buildAutomationTables()
     channelPitchAuto.assign (song.channels.size(), -1);
     channelPanAuto.assign (song.channels.size(), -1);
     channelAdjustAuto.assign (song.channels.size(), { -1, -1 });
+    channelModAuto.assign (song.channels.size(), { -1, -1 });
     mixerVolumeAuto.assign (song.mixer.size(), -1);
     mixerPanAuto.assign (song.mixer.size(), -1);
     vcaLevelAuto.assign (song.vcas.size(), -1);
@@ -2381,9 +2382,12 @@ void RackState::buildAutomationTables()
         {
             case AutomationTargetKind::channelVolume: if (channelOk) channelVolumeAuto[(std::size_t) t.index] = a; else used = false; break;
             case AutomationTargetKind::channelPan: if (channelOk) channelPanAuto[(std::size_t) t.index] = a; else used = false; break;
-            case AutomationTargetKind::channelAdjust: // (pan and volume move live; Mod X / Y offsets are not automatable yet)
+            case AutomationTargetKind::channelAdjust: // (pan and volume move live; Mod X / Y offsets from revision 17, issue #502)
                 if (channelOk && (t.param == leveladjust::pan || t.param == leveladjust::volume))
                     channelAdjustAuto[(std::size_t) t.index][(std::size_t) t.param] = a;
+                else if (channelOk && (t.param == leveladjust::modX || t.param == leveladjust::modY)
+                         && song.channels[(std::size_t) t.index].engineRev >= 17)
+                    channelModAuto[(std::size_t) t.index][t.param == leveladjust::modX ? 0u : 1u] = a;
                 else
                     used = false;
                 break;
@@ -2702,6 +2706,8 @@ void RackState::buildAutomationTables()
             case AutomationTargetKind::channelVolume: return channelOk ? channelVolumeAuto[(std::size_t) t.index] : -1;
             case AutomationTargetKind::channelPan: return channelOk ? channelPanAuto[(std::size_t) t.index] : -1;
             case AutomationTargetKind::channelAdjust:
+                if (channelOk && (t.param == leveladjust::modX || t.param == leveladjust::modY)) // (issue #502)
+                    return channelModAuto[(std::size_t) t.index][t.param == leveladjust::modX ? 0u : 1u];
                 return channelOk && (t.param == leveladjust::pan || t.param == leveladjust::volume)
                            ? channelAdjustAuto[(std::size_t) t.index][(std::size_t) t.param]
                            : -1;
@@ -4749,6 +4755,12 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     // (round 167a: the native generators move their sounding notes with it, as FL's do)
     // (round 173d: + the controller's pitch wheel, which FL's generators follow through the channel's pitch)
     instrument.setChannelPitchNow (channelKnobCents (state, i), c.misc.fineTune + (c.misc.mainPitch ? state.song.masterPitch : 0.0f) + instrument.wheelCents());
+    // issue #502 (round 190yt, revision 17 on): the Levels adjustment's Mod X / Y offsets as their clips have them now (an
+    // offset without a clip keeps its saved value); bound only then, so every other channel skips this
+    if (automation && (std::size_t) i < state.channelModAuto.size())
+        if (const auto& mod = state.channelModAuto[(std::size_t) i]; mod[0] >= 0 || mod[1] >= 0)
+            instrument.setLevelModOffsets (automated (mod[0], (c.misc.levels.modX + 1.0f) * 0.5f) * 2.0f - 1.0f,
+                                           automated (mod[1], (c.misc.levels.modY + 1.0f) * 0.5f) * 2.0f - 1.0f);
     if (c.instrument == InstrumentKind::patcher) // its Hardware Insert nodes: this chunk's device buses (round 165c)
     {
         instrument.setHardwareIo (liveInput, hwOut != nullptr && hwOut->active.load (std::memory_order_relaxed) ? hwOut : nullptr, liveInputOffset);
@@ -8589,7 +8601,8 @@ bool RackRenderer::buildLivePlan (const RackState& state) noexcept
         if ((at < state.channelVolumeAuto.size() && ! readOk (c, state.channelVolumeAuto[at]))
             || (at < state.channelPanAuto.size() && ! readOk (c, state.channelPanAuto[at]))
             || (at < state.channelPitchAuto.size() && ! readOk (c, state.channelPitchAuto[at]))
-            || (at < state.channelAdjustAuto.size() && (! readOk (c, state.channelAdjustAuto[at][0]) || ! readOk (c, state.channelAdjustAuto[at][1]))))
+            || (at < state.channelAdjustAuto.size() && (! readOk (c, state.channelAdjustAuto[at][0]) || ! readOk (c, state.channelAdjustAuto[at][1])))
+            || (at < state.channelModAuto.size() && (! readOk (c, state.channelModAuto[at][0]) || ! readOk (c, state.channelModAuto[at][1]))))
             return lateRead (c);
     }
     for (int t = 1; t < tracks; ++t)

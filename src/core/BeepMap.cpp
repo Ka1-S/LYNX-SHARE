@@ -550,6 +550,7 @@ struct Setup
     Params P;
     int ppq = 96;
     double tempo = 140.0;
+    std::int32_t knobModX = 256, knobModY = 0; // (issue #502: the snapshot's Mod X / Y before the Levels offsets)
 };
 
 class BeepMapInstrument final : public Instrument
@@ -587,6 +588,7 @@ public:
         const auto ppq = channel.modelParams.empty() ? 96 : std::clamp ((int) channel.modelParams[0], 1, 1 << 16);
         const auto tempo = bpm > 0.0 ? bpm : 140.0;
         const auto levelX = channel.misc.levels.modX, levelY = channel.misc.levels.modY; // (round 190rt, issue #311)
+        levelsLive.store (channel.engineRev >= 17, std::memory_order_relaxed); // (issue #502)
         if (channel.pluginState == state && ppq == lastPpq && tempo == lastTempo && levelX == lastLevelX && levelY == lastLevelY)
             return;
         Params p;
@@ -603,6 +605,8 @@ public:
         lastMaxHeight = p.P[14];
         auto s = std::make_unique<Setup>();
         s->P = std::move (p);
+        std::memcpy (&s->knobModX, s->P.snap.data() + 0x15c, 4);
+        std::memcpy (&s->knobModY, s->P.snap.data() + 0x160, 4);
         flvoice::addLevelOffsets (s->P.snap.data(), levelX, levelY);
         s->ppq = ppq, s->tempo = tempo;
         state = channel.pluginState, lastPpq = ppq, lastTempo = tempo, lastLevelX = levelX, lastLevelY = levelY;
@@ -803,11 +807,29 @@ private:
             if (newImage)
                 engine->reset(); // (FL: loading a bitmap kills every voice, FUN_0072f780)
             engine->P = current.P;
+            levelOffsets.knobX = current.knobModX, levelOffsets.knobY = current.knobModY; // (issue #502)
+            levelOffsets.live = levelsLive.load (std::memory_order_relaxed);
+            levelOffsets.write (engine->P.snap.data(), engine->S.modX, engine->S.modY);
             engine->timing (current.ppq, current.tempo);
             engine->update();
             retired.store (s);
         }
     }
+
+public:
+    // Issue #502 (round 190yt, revision 17 on): a clip on the Levels adjustment's Mod X / Y offsets moves the channel
+    // filter's Mod X / Y (Settings::modX / modY, read by every filter step), as the saved offsets do at configure
+    void setLevelModOffsets (float x, float y) noexcept override
+    {
+        take();
+        levelOffsets.live = levelsLive.load (std::memory_order_relaxed);
+        if (levelOffsets.take (x, y))
+            levelOffsets.write (engine->P.snap.data(), engine->S.modX, engine->S.modY);
+    }
+
+private:
+    flvoice::LiveLevelOffsets levelOffsets; // (audio thread)
+    std::atomic<bool> levelsLive { false };
 
     static constexpr int blockSize = 512;
     std::unique_ptr<Engine> engine;
