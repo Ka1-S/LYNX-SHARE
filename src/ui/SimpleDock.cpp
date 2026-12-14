@@ -1122,7 +1122,7 @@ private:
         if (const auto channel = freeze::frozenByInsert (song, insert); channel >= 0)
         {
             ui::postNotice ({ tr ("{0} is frozen with its effects: Unfreeze the track to edit them",
-                                  { juce::String::fromUTF8 (song.channels[(std::size_t) channel].name.c_str()) }), {} }, 3000);
+                                  { utf8 (song.channels[(std::size_t) channel].name) }), {} }, 3000);
             return;
         }
         std::vector<EffectSlot> copies;

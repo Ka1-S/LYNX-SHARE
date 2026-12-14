@@ -121,7 +121,7 @@
         }
         // ---- leftovers: Vintage Phaser's texts as FL's hints show them (190y9 raw/vp_hints.png)
         {
-            const auto text = [] (int param, float v) { return juce::String::fromUTF8 (formatEffectParam (EffectKind::vintagePhaser, param, v, 120.0).c_str()); };
+            const auto text = [] (int param, float v) { return lynx::utf8text::toJuce (formatEffectParam (EffectKind::vintagePhaser, param, v, 120.0)); };
             check ("VP: Min Frequency 87.24 Hz", text (0, 0.4375f) == "87.24 Hz", text (0, 0.4375f));
             check ("VP: Max Frequency 2326.96 Hz", text (1, 0.7758789f) == "2326.96 Hz", text (1, 0.7758789f));
             check ("VP: Speed 0.340 Hz", text (6, 0.3f) == "0.340 Hz", text (6, 0.3f));
