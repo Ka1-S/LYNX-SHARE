@@ -116,7 +116,7 @@
             {
                 monitor->setSize (840, 380);
                 const auto text = pluginMonitorTextForCheck (*monitor);
-                check ("d4d7bf the Plugin monitor copies its table with the header line", text.startsWith ("Plugin\tWhere\tNow\tAverage\tPeak\tLongest\tSpikes"),
+                check ("d4d7bf the Plugin monitor copies its table with the header line", text.startsWith (tr ("Plugin") + "\t" + tr ("Where") + "\t" + tr ("Now") + "\t" + tr ("Average") + "\t" + tr ("Peak") + "\t" + tr ("Longest") + "\t" + tr ("Spikes")),
                        text.upToFirstOccurrenceOf ("\n", false, false));
             }
             check ("4d044a Shift+F10 is the menu key, F10 and Ctrl+Shift+F10 are not",
@@ -132,6 +132,9 @@
         {
             juce::Component host;
             host.setSize (600, 300);
+            host.setOpaque (true);
+            host.addToDesktop (juce::ComponentPeer::windowIsTemporary); // (the read-out shows only over a control on screen)
+            host.setVisible (true);
             ui::hideValueTip();
             ui::showHoverValueTip (host, { 100, 150, 40, 40 }, "0.0 dB");
             ui::stepValueTipForCheck (200.0);
@@ -141,9 +144,13 @@
             for (int i = 0; i < 40; ++i)
                 ui::stepValueTipForCheck (16.0);
             const auto landed = ui::valueTipBoundsForCheck();
-            check ("501 the read-out lands on the new control", ui::valueTipShown() && std::abs (landed.getCentreX() - (400 + 20)) <= 2,
-                   first.toString() + " -> " + target.toString() + " -> " + landed.toString());
+            if (! host.isShowing())
+                log << "501: no window can show here: the read-out's glide is not checked\n";
+            else
+                check ("501 the read-out lands on the new control", ui::valueTipShown() && std::abs (landed.getCentreX() - (400 + 20)) <= 2,
+                       first.toString() + " -> " + target.toString() + " -> " + landed.toString());
             ui::hideValueTip();
+            host.removeFromDesktop();
         }
 
         // ---- D1: the Light and High contrast themes read
