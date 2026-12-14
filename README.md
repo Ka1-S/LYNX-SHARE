@@ -10,7 +10,7 @@ Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableto
 <p align="center">
   <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/badge/Download-0.1.34%20beta-d9534f?style=for-the-badge" alt="Download LYNX SHARE"></a>
   <a href="https://apps.microsoft.com/detail/9NQRFBFDCX6N"><img src="https://get.microsoft.com/images/en-us%20dark.svg" height="28" alt="Get it from Microsoft"></a>
-  <a href="https://discord.gg/XHKkbtbkY"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the LYNX SHARE Discord"></a>
+  <a href="https://discord.gg/7FDWSkKg8j"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join the LYNX SHARE Discord"></a>
   <br>
   <a href="https://github.com/Ka1-S/LYNX-SHARE/releases"><img src="https://img.shields.io/github/downloads/Ka1-S/LYNX-SHARE/total?style=for-the-badge&label=downloads&color=24292f" alt="Total downloads"></a>
   <a href="https://github.com/Ka1-S/LYNX-SHARE/stargazers"><img src="https://img.shields.io/github/stars/Ka1-S/LYNX-SHARE?style=for-the-badge&color=24292f" alt="GitHub stars"></a>
@@ -24,7 +24,7 @@ Free and open source, for Windows, macOS and Linux. Opens your FL Studio, Ableto
   <a href="#features">Features</a> ·
   <a href="#opens-your-projects">Your projects</a> ·
   <a href="#status-beta">Status</a> ·
-  <a href="https://discord.gg/XHKkbtbkY">Discord</a> ·
+  <a href="https://discord.gg/7FDWSkKg8j">Discord</a> ·
   <a href="#building">Build from source</a>
 </p>
 
@@ -771,7 +771,7 @@ is approximated, what is missing) and the plan in [`docs/ROADMAP.md`](docs/ROADM
 
 ## Community and contributing
 
-- **Discord:** [discord.gg/XHKkbtbkY](https://discord.gg/XHKkbtbkY) for chat, help, feedback and release announcements.
+- **Discord:** [discord.gg/7FDWSkKg8j](https://discord.gg/7FDWSkKg8j) for chat, help, feedback and release announcements.
 - **Bugs and ideas:** open an [issue](https://github.com/Ka1-S/LYNX-SHARE/issues/new/choose) (*Bug report*, *Feature request* or *Sound / plugin difference*). Several fixes in recent releases started as user reports.
 - **Pull requests** are welcome: read [`CONTRIBUTING.md`](CONTRIBUTING.md) first, including the clean-room rule.
 - **Radiant** ([Kenneth-Cho-InfoSec/Radiant](https://github.com/Kenneth-Cho-InfoSec/Radiant)) is an independent, unofficial Android adaptation of LYNX SHARE for tablets and phones. It is a separate community project, not maintained or reviewed by us.
