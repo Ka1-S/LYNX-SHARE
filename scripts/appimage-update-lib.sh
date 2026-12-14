@@ -43,10 +43,11 @@ update_htaccess()
 }
 
 # Uploads one file to a path of the site, nothing else: site_upload <local file> <path on the site>
+# CI passes its scoped token in HOSTINGER_API_TOKEN; local callers keep the token file.
 site_upload()
 {
     local token base=https://developers.hostinger.com answer url auth rest size
-    token="$(cat ~/.config/hostinger/token)"
+    token="${HOSTINGER_API_TOKEN:-$(cat ~/.config/hostinger/token)}"
     answer="$(curl -sf -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
               -d '{"username":"u258086853","domain":"lynx-share.com"}' "$base/api/hosting/v1/files/upload-urls")" || return 1
     url="$(python3 -c "import json,sys;print(json.load(sys.stdin)['url'])" <<<"$answer")"

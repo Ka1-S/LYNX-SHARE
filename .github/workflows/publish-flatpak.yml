@@ -1,0 +1,418 @@
+# Publishes the Flatpak bundles of a published GitHub release as a signed OCI remote, run by hand after the release.
+#
+#   export   (no secrets)  downloads LYNX-<label>-linux-{x86_64,aarch64}.flatpak and SHA256SUMS.txt from the release,
+#                          checks both against their one SHA256SUMS.txt line, and exports each bundle's
+#                          app/com.lynx_share.LYNX/<arch>/stable ref as an OCI image layout; nothing is rebuilt
+#   publish  (environment flatpak-publish)  pushes ghcr.io/ka1-s/lynx-share:<label>-<arch>, signs each published
+#                          manifest for two identities, uploads the descriptor to the site root and the signatures
+#                          and static index under lynx-share.com/flatpak/ (index last, no site deploy)
+#
+# Users add the remote with:
+#   flatpak remote-add --user --if-not-exists lynx-share https://lynx-share.com/lynx-share.flatpakrepo
+# (or --system). Each manifest digest has two signatures in the lookaside store: signature-1 for
+# ghcr.io/ka1-s/lynx-share, which per-user installs check, and signature-2 for lynx-share.com/ka1-s/lynx-share,
+# which the system helper checks because it takes the identity from the remote's URL
+# (https://github.com/flatpak/flatpak/issues/6962).
+name: Publish Flatpak remote
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Published release tag, for example v0.1.33'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One publisher at a time, so signature, descriptor and index uploads never interleave.
+concurrency:
+  group: publish-flatpak
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.release_tag }}
+  APP_ID: com.lynx_share.LYNX
+  APP_BRANCH: stable
+  REGISTRY: ghcr.io
+  IMAGE_REPO: ka1-s/lynx-share
+  SITE_HOST: lynx-share.com
+  SITE_PREFIX: flatpak
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  export:
+    name: Check and export the bundles
+    if: github.repository == 'Ka1-S/LYNX-SHARE' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      label: ${{ steps.release.outputs.label }}
+      layouts_sha256: ${{ steps.export.outputs.layouts_sha256 }}
+      digest_x86_64: ${{ steps.export.outputs.digest_x86_64 }}
+      digest_aarch64: ${{ steps.export.outputs.digest_aarch64 }}
+    steps:
+      - name: Check the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::not a release tag: ${TAG}"; exit 1; }
+          draft="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.draft')"
+          [[ "${draft}" == false ]] || { echo "::error::${TAG} is not a published release"; exit 1; }
+          echo "label=${TAG#v}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download and verify the release bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ steps.release.outputs.label }}
+        run: |
+          set -euo pipefail
+          mkdir assets
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir assets --pattern SHA256SUMS.txt \
+            --pattern "LYNX-${LABEL}-linux-x86_64.flatpak" --pattern "LYNX-${LABEL}-linux-aarch64.flatpak"
+          cd assets
+          : > check.txt
+          for arch in x86_64 aarch64; do
+            name="LYNX-${LABEL}-linux-${arch}.flatpak"
+            [[ -f "${name}" ]] || { echo "::error::${TAG} has no ${name}"; exit 1; }
+            lines="$(awk -v f="${name}" '$2 == f || $2 == "*" f' SHA256SUMS.txt)"
+            [[ -n "${lines}" && "$(wc -l <<<"${lines}")" -eq 1 ]] || { echo "::error::SHA256SUMS.txt needs exactly one line for ${name}"; exit 1; }
+            printf '%s\n' "${lines}" >> check.txt
+          done
+          sha256sum --check --strict check.txt
+
+      - name: Install flatpak, ostree and skopeo
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends flatpak ostree skopeo jq
+
+      - name: Export OCI images
+        id: export
+        env:
+          LABEL: ${{ steps.release.outputs.label }}
+        run: |
+          set -euo pipefail
+          repo="${RUNNER_TEMP}/repo"
+          ostree init --mode=archive-z2 --repo="${repo}"
+          for arch in x86_64 aarch64; do
+            flatpak build-import-bundle --no-update-summary "${repo}" "assets/LYNX-${LABEL}-linux-${arch}.flatpak"
+          done
+          want="$(printf 'app/%s/%s/%s\n' "${APP_ID}" aarch64 "${APP_BRANCH}" "${APP_ID}" x86_64 "${APP_BRANCH}")"
+          have="$(ostree refs --repo="${repo}" | sort)"
+          [[ "${have}" == "${want}" ]] || { echo "::error::the bundles carry refs '${have}', expected '${want}'"; exit 1; }
+          mkdir oci
+          for arch in x86_64 aarch64; do
+            case "${arch}" in x86_64) oci_arch=amd64 ;; aarch64) oci_arch=arm64 ;; esac
+            flatpak build-bundle --oci --arch="${arch}" "${repo}" "oci/${arch}" "${APP_ID}" "${APP_BRANCH}"
+            # build-bundle stamps history[].created with the wall clock, so a re-export of the same bundle would get a
+            # new digest and the immutable tag would refuse it. Set each history entry to the config's commit-derived
+            # .created and rewrite config, manifest and index; layer blobs stay untouched.
+            python3 - "oci/${arch}" <<'EOF'
+          import hashlib, json, os, sys
+          root = sys.argv[1]
+          def blob(d):
+              algo, hexd = d["digest"].split(":", 1)
+              assert algo == "sha256", d["digest"]
+              data = open(os.path.join(root, "blobs", algo, hexd), "rb").read()
+              assert hashlib.sha256(data).hexdigest() == hexd and len(data) == d["size"], d["digest"]
+              return data
+          def put(old, data):
+              hexd = hashlib.sha256(data).hexdigest()
+              with open(os.path.join(root, "blobs", "sha256", hexd), "wb") as f:
+                  f.write(data)
+              if old["digest"] != "sha256:" + hexd:
+                  os.remove(os.path.join(root, "blobs", "sha256", old["digest"].split(":", 1)[1]))
+              return dict(old, digest="sha256:" + hexd, size=len(data))
+          canon = lambda o: json.dumps(o, sort_keys=True, separators=(",", ":")).encode()
+          index = json.load(open(os.path.join(root, "index.json")))
+          assert len(index["manifests"]) == 1
+          manifest = json.loads(blob(index["manifests"][0]))
+          config = json.loads(blob(manifest["config"]))
+          created = config["created"]
+          for entry in config.get("history", []):
+              entry["created"] = created
+          manifest["config"] = put(manifest["config"], canon(config))
+          index["manifests"][0] = put(index["manifests"][0], canon(manifest))
+          with open(os.path.join(root, "index.json"), "wb") as f:
+              f.write(canon(index))
+          EOF
+            [[ "$(jq '.manifests | length' "oci/${arch}/index.json")" -eq 1 ]] || { echo "::error::oci/${arch} holds more than one manifest"; exit 1; }
+            digest="$(jq -r '.manifests[0].digest' "oci/${arch}/index.json")"
+            [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::bad digest ${digest}"; exit 1; }
+            [[ "sha256:$(skopeo inspect --raw "oci:oci/${arch}" | sha256sum | cut -d' ' -f1)" == "${digest}" ]] || { echo "::error::oci/${arch} manifest does not match its digest"; exit 1; }
+            skopeo inspect --config --raw "oci:oci/${arch}" > config.json
+            jq -e --arg a "${oci_arch}" --arg r "app/${APP_ID}/${arch}/${APP_BRANCH}" \
+              '.os == "linux" and .architecture == $a and .config.Labels["org.flatpak.ref"] == $r' config.json > /dev/null \
+              || { echo "::error::oci/${arch} config does not describe ${APP_ID} ${arch} ${APP_BRANCH}"; exit 1; }
+            echo "digest_${arch}=${digest}" >> "${GITHUB_OUTPUT}"
+          done
+          tar -C oci -cf oci-layouts.tar x86_64 aarch64
+          echo "layouts_sha256=$(sha256sum oci-layouts.tar | cut -d' ' -f1)" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload OCI layouts
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-oci-layouts
+          path: oci-layouts.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish the signed remote
+    needs: export
+    runs-on: ubuntu-24.04
+    # The environment holds FLATPAK_OCI_GPG_PRIVATE_KEY, HOSTINGER_API_TOKEN and FLATPAK_OCI_GPG_FINGERPRINT.
+    environment: flatpak-publish
+    permissions:
+      contents: read
+      packages: write
+    env:
+      LABEL: ${{ needs.export.outputs.label }}
+      DIGEST_x86_64: ${{ needs.export.outputs.digest_x86_64 }}
+      DIGEST_aarch64: ${{ needs.export.outputs.digest_aarch64 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: flatpak-oci-layouts
+
+      - name: Unpack the checked OCI layouts
+        env:
+          LAYOUTS_SHA256: ${{ needs.export.outputs.layouts_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$(sha256sum oci-layouts.tar | cut -d' ' -f1)" == "${LAYOUTS_SHA256}" ]] || { echo "::error::OCI layouts changed between jobs"; exit 1; }
+          mkdir oci work
+          tar -C oci -xf oci-layouts.tar
+          for arch in x86_64 aarch64; do
+            want="DIGEST_${arch}"
+            [[ "$(jq -r '.manifests[0].digest' "oci/${arch}/index.json")" == "${!want}" ]] || { echo "::error::oci/${arch} digest changed"; exit 1; }
+          done
+
+      - name: Install skopeo
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends skopeo jq gnupg
+
+      # The key must have no passphrase: CI has no pinentry, so a protected key fails the signing step.
+      - name: Import the signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_OCI_GPG_PRIVATE_KEY }}
+          GPG_FINGERPRINT: ${{ vars.FLATPAK_OCI_GPG_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          [[ -n "${GPG_PRIVATE_KEY}" ]] || { echo "::error::FLATPAK_OCI_GPG_PRIVATE_KEY is not set"; exit 1; }
+          [[ "${GPG_FINGERPRINT}" =~ ^[0-9A-F]{40}$ ]] || { echo "::error::FLATPAK_OCI_GPG_FINGERPRINT must be 40 uppercase hex digits"; exit 1; }
+          export GNUPGHOME="${RUNNER_TEMP}/gnupg"
+          install -d -m 700 "${GNUPGHOME}"
+          gpg --batch --quiet --import <<<"${GPG_PRIVATE_KEY}"
+          keys="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "sec" {k = 1; next} k && $1 == "fpr" {print $10; k = 0}')"
+          [[ "${keys}" == "${GPG_FINGERPRINT}" ]] || { echo "::error::the private key is not exactly ${GPG_FINGERPRINT}"; exit 1; }
+          gpg --batch --export "${GPG_FINGERPRINT}" | base64 -w0 > work/gpgkey.b64
+          [[ -s work/gpgkey.b64 ]]
+          echo "GNUPGHOME=${GNUPGHOME}" >> "${GITHUB_ENV}"
+
+      - name: Write the descriptor and check the public remote
+        run: |
+          set -euo pipefail
+          base="https://${SITE_HOST}/${SITE_PREFIX}"
+          printf '%s\n' '[Flatpak Repo]' 'Title=LYNX SHARE' "Url=oci+${base}" 'Homepage=https://lynx-share.com/' \
+            "GPGKey=$(cat work/gpgkey.b64)" "SignatureLookaside=${base}/signatures" > work/lynx-share.flatpakrepo
+          get() { curl -sS --max-time 60 -o "$2" -w '%{http_code}' "$1?check=${RANDOM}${RANDOM}"; }
+          # A changed key would lock out every install that trusts the old one.
+          code="$(get "https://${SITE_HOST}/lynx-share.flatpakrepo" work/live.flatpakrepo)"
+          case "${code}" in
+            200)
+              live_key="$(sed -n 's/^GPGKey=//p' work/live.flatpakrepo)"
+              [[ "${live_key}" == "$(cat work/gpgkey.b64)" ]] || { echo "::error::the published descriptor trusts a different key"; exit 1; } ;;
+            404) echo "No published descriptor: first publish" ;;
+            *) echo "::error::descriptor: HTTP ${code}"; exit 1 ;;
+          esac
+          # label_newer <a> <b>: succeeds when a is newer than b. Numeric bases compare first; for an equal base a final
+          # label is newer than its prereleases (plain sort -V puts 0.1.35 before 0.1.35-alpha).
+          label_newer()
+          {
+            local a="${1%%-*}" b="${2%%-*}" as="" bs=""
+            [[ "$1" == *-* ]] && as="${1#*-}"
+            [[ "$2" == *-* ]] && bs="${2#*-}"
+            if [[ "${a}" != "${b}" ]]; then
+              [[ "$(printf '%s\n%s\n' "${a}" "${b}" | sort -V | tail -n1)" == "${a}" ]]; return
+            fi
+            [[ "${as}" == "${bs}" ]] && return 1
+            [[ -z "${as}" ]] && return 0
+            [[ -z "${bs}" ]] && return 1
+            [[ "$(printf '%s\n%s\n' "${as}" "${bs}" | sort -V | tail -n1)" == "${as}" ]]
+          }
+          label_re='^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.]+)?$'
+          code="$(get "${base}/index/static" work/live-index.json)"
+          case "${code}" in
+            200)
+              labels="$(jq -r '.Results[].Images[].Tags[]' work/live-index.json | sed -E 's/-(x86_64|aarch64)$//')" \
+                || { echo "::error::the published index is not valid"; exit 1; }
+              live=""
+              while IFS= read -r l; do
+                [[ "${l}" =~ ${label_re} ]] || { echo "::error::the published index names an invalid release '${l}'"; exit 1; }
+                if [[ -z "${live}" ]] || label_newer "${l}" "${live}"; then live="${l}"; fi
+              done <<<"${labels}"
+              [[ -n "${live}" ]] || { echo "::error::the published index names no release"; exit 1; }
+              ! label_newer "${live}" "${LABEL}" || { echo "::error::the index already serves ${live}, newer than ${LABEL}"; exit 1; } ;;
+            404) echo "No published index: first publish" ;;
+            *) echo "::error::index: HTTP ${code}"; exit 1 ;;
+          esac
+
+      - name: Push the OCI images
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export REGISTRY_AUTH_FILE="${RUNNER_TEMP}/registry-auth.json"
+          trap 'skopeo logout --all > /dev/null 2>&1 || true; rm -f -- "${REGISTRY_AUTH_FILE}"' EXIT
+          skopeo login --username "${GITHUB_ACTOR}" --password-stdin "${REGISTRY}" <<<"${GITHUB_TOKEN}"
+          for arch in x86_64 aarch64; do
+            want="DIGEST_${arch}"
+            ref="docker://${REGISTRY}/${IMAGE_REPO}:${LABEL}-${arch}"
+            # A versioned tag is never moved: an existing one must already be this image.
+            if skopeo inspect --raw "${ref}" > "work/existing-${arch}.json" 2> work/err; then
+              [[ "sha256:$(sha256sum < "work/existing-${arch}.json" | cut -d' ' -f1)" == "${!want}" ]] \
+                || { echo "::error::${ref} already names another image"; exit 1; }
+            elif grep -qiE 'manifest unknown|name unknown' work/err; then
+              skopeo copy --preserve-digests --format oci "oci:oci/${arch}" "${ref}"
+            else
+              cat work/err >&2; exit 1
+            fi
+          done
+
+      - name: Verify the public images
+        run: |
+          set -euo pipefail
+          for arch in x86_64 aarch64; do
+            case "${arch}" in x86_64) oci_arch=amd64 ;; aarch64) oci_arch=arm64 ;; esac
+            want="DIGEST_${arch}"
+            image="docker://${REGISTRY}/${IMAGE_REPO}"
+            skopeo inspect --raw --no-creds "${image}@${!want}" > "work/manifest-${arch}.json"
+            [[ "sha256:$(sha256sum < "work/manifest-${arch}.json" | cut -d' ' -f1)" == "${!want}" ]] || { echo "::error::public ${arch} manifest differs"; exit 1; }
+            [[ "sha256:$(skopeo inspect --raw --no-creds "${image}:${LABEL}-${arch}" | sha256sum | cut -d' ' -f1)" == "${!want}" ]] \
+              || { echo "::error::public tag ${LABEL}-${arch} does not name ${!want}"; exit 1; }
+            jq -e '.mediaType == "application/vnd.oci.image.manifest.v1+json"' "work/manifest-${arch}.json" > /dev/null
+            skopeo inspect --config --raw --no-creds "${image}@${!want}" > "work/config-${arch}.json"
+            [[ "sha256:$(sha256sum < "work/config-${arch}.json" | cut -d' ' -f1)" == "$(jq -r '.config.digest' "work/manifest-${arch}.json")" ]] \
+              || { echo "::error::public ${arch} config differs from its manifest"; exit 1; }
+            jq -e --arg a "${oci_arch}" --arg r "app/${APP_ID}/${arch}/${APP_BRANCH}" \
+              '.os == "linux" and .architecture == $a and .config.Labels["org.flatpak.ref"] == $r' "work/config-${arch}.json" > /dev/null \
+              || { echo "::error::public ${arch} config does not describe ${APP_ID} ${arch} ${APP_BRANCH}"; exit 1; }
+          done
+
+      # Lookaside layout of https://github.com/containers/image/blob/main/docs/signature-protocols.md as Flatpak reads it:
+      # <SignatureLookaside>/<repository>@sha256=<hex>/signature-<n>, from n = 1 until the first 404.
+      - name: Sign and upload the signatures
+        env:
+          HOSTINGER_API_TOKEN: ${{ secrets.HOSTINGER_API_TOKEN }}
+          GPG_FINGERPRINT: ${{ vars.FLATPAK_OCI_GPG_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          [[ -n "${HOSTINGER_API_TOKEN}" ]] || { echo "::error::HOSTINGER_API_TOKEN is not set"; exit 1; }
+          . scripts/appimage-update-lib.sh
+          identities=("${REGISTRY}/${IMAGE_REPO}" "${SITE_HOST}/${IMAGE_REPO}")
+          for arch in x86_64 aarch64; do
+            want="DIGEST_${arch}"
+            dir="${SITE_PREFIX}/signatures/${IMAGE_REPO}@sha256=${!want#sha256:}"
+            codes=()
+            for n in 1 2 3; do
+              codes+=("$(curl -sS --max-time 60 -o "work/live-${arch}-${n}.sig" -w '%{http_code}' "https://${SITE_HOST}/${dir}/signature-${n}?check=${RANDOM}${RANDOM}")")
+            done
+            [[ "${codes[2]}" == 404 ]] || { echo "::error::${dir}/signature-3: HTTP ${codes[2]}, expected 404"; exit 1; }
+            [[ "${codes[0]}" != 404 || "${codes[1]}" == 404 ]] || { echo "::error::${dir} has signature-2 without signature-1"; exit 1; }
+            for n in 1 2; do
+              ref="${identities[n-1]}:${LABEL}-${arch}"
+              sig="work/${arch}-${n}.sig"
+              case "${codes[n-1]}" in
+                200)
+                  # Existing signatures are kept, never replaced; they must already be valid.
+                  mv "work/live-${arch}-${n}.sig" "${sig}"
+                  skopeo standalone-verify "work/manifest-${arch}.json" "${ref}" "${GPG_FINGERPRINT}" "${sig}" \
+                    || { echo "::error::${dir}/signature-${n} is not a valid signature for ${ref}"; exit 1; } ;;
+                404)
+                  skopeo standalone-sign "work/manifest-${arch}.json" "${ref}" "${GPG_FINGERPRINT}" --output "${sig}"
+                  skopeo standalone-verify "work/manifest-${arch}.json" "${ref}" "${GPG_FINGERPRINT}" "${sig}"
+                  site_upload "${sig}" "${dir}/signature-${n}" || { echo "::error::upload of ${dir}/signature-${n} failed"; exit 1; } ;;
+                *) echo "::error::${dir}/signature-${n}: HTTP ${codes[n-1]}"; exit 1 ;;
+              esac
+            done
+          done
+
+      - name: Verify the public signatures
+        env:
+          GPG_FINGERPRINT: ${{ vars.FLATPAK_OCI_GPG_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          identities=("${REGISTRY}/${IMAGE_REPO}" "${SITE_HOST}/${IMAGE_REPO}")
+          for arch in x86_64 aarch64; do
+            want="DIGEST_${arch}"
+            url="https://${SITE_HOST}/${SITE_PREFIX}/signatures/${IMAGE_REPO}@sha256=${!want#sha256:}"
+            for n in 1 2; do
+              ok=
+              for _ in $(seq 30); do
+                if curl -sSf --max-time 60 -o work/public.sig "${url}/signature-${n}" && cmp -s work/public.sig "work/${arch}-${n}.sig"; then ok=1; break; fi
+                sleep 10
+              done
+              [[ -n "${ok}" ]] || { echo "::error::${url}/signature-${n} does not serve the uploaded signature"; exit 1; }
+              skopeo standalone-verify "work/manifest-${arch}.json" "${identities[n-1]}:${LABEL}-${arch}" "${GPG_FINGERPRINT}" work/public.sig
+            done
+            code="$(curl -sS --max-time 60 -o /dev/null -w '%{http_code}' "${url}/signature-3")"
+            [[ "${code}" == 404 ]] || { echo "::error::${url}/signature-3: HTTP ${code}, expected 404"; exit 1; }
+          done
+
+      - name: Upload the descriptor and the index
+        env:
+          HOSTINGER_API_TOKEN: ${{ secrets.HOSTINGER_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ -n "${HOSTINGER_API_TOKEN}" ]] || { echo "::error::HOSTINGER_API_TOKEN is not set"; exit 1; }
+          . scripts/appimage-update-lib.sh
+          base="https://${SITE_HOST}/${SITE_PREFIX}"
+          for arch in x86_64 aarch64; do
+            want="DIGEST_${arch}"
+            jq -n --arg tag "${LABEL}-${arch}" --arg digest "${!want}" \
+              --slurpfile m "work/manifest-${arch}.json" --slurpfile c "work/config-${arch}.json" \
+              '{Tags: [$tag], Digest: $digest, MediaType: $m[0].mediaType, OS: $c[0].os, Architecture: $c[0].architecture,
+                Annotations: ($m[0].annotations // {}), Labels: $c[0].config.Labels}' > "work/image-${arch}.json"
+          done
+          jq -n --arg registry "https://${REGISTRY}" --arg name "${IMAGE_REPO}" \
+            --slurpfile x work/image-x86_64.json --slurpfile a work/image-aarch64.json \
+            '{Registry: $registry, Results: [{Name: $name, Images: ($x + $a), Lists: []}]}' > work/index.json
+          printf '%s\n' '<IfModule mod_headers.c>' 'Header always set Cache-Control "no-cache"' '</IfModule>' > work/index.htaccess
+          # upload_verified <local file> <site-relative path>: uploads when the public bytes differ, then waits for them.
+          upload_verified()
+          {
+            local url="https://${SITE_HOST}/$2"
+            if ! curl -sSf --max-time 60 -o work/public "${url}?check=${RANDOM}${RANDOM}" || ! cmp -s work/public "$1"; then
+              site_upload "$1" "$2" || { echo "::error::upload of $2 failed"; return 1; }
+            fi
+            for _ in $(seq 30); do
+              curl -sSf --max-time 60 -o work/public "${url}" && cmp -s work/public "$1" && return 0
+              sleep 10
+            done
+            echo "::error::${url} does not serve the uploaded file"; return 1
+          }
+          upload_verified work/lynx-share.flatpakrepo lynx-share.flatpakrepo
+          upload_verified work/index.htaccess "${SITE_PREFIX}/index/.htaccess"
+          upload_verified work/index.json "${SITE_PREFIX}/index/static"
+          for oci_arch in amd64 arm64; do
+            curl -sSf --max-time 60 -o work/public \
+              "${base}/index/static?architecture=${oci_arch}&label%3Aorg.flatpak.ref%3Aexists=1&os=linux&tag=latest"
+            cmp -s work/public work/index.json || { echo "::error::Flatpak's index query for ${oci_arch} gets other bytes"; exit 1; }
+          done
+          {
+            echo "### Flatpak remote"
+            echo "Published ${LABEL}: \`flatpak remote-add --if-not-exists lynx-share https://${SITE_HOST}/lynx-share.flatpakrepo\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
