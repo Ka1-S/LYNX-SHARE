@@ -108,7 +108,7 @@ public:
     {
         sincRead = rev >= 18;
         if (sincRead)
-            sinc = &sincTable(); // (built here, off the audio thread)
+            sinc = &sincRows(); // (built here, off the audio thread)
     }
     void reset() noexcept
     {
@@ -142,31 +142,58 @@ public:
         if (smoothed < 0.0)
             smoothed = amt;
         const auto glide = 1.0 - std::exp (-1.0 / (0.005 * rate)); // (Amount moves within ~5 ms)
+        // Round 190yy (0.1.35 perf part 3, the same samples bit for bit): the loop is built per read (sinc / Lagrange) and per
+        // sine use. The default (Noise 1) has no sine in the delay: sineD is +0, so sineD · sin is ±0 and the delay comes out
+        // the same (base + ±0 = base, and x + ±0 = x for any other x ≠ 0) without the two sines; Stereo 0 gives the right
+        // channel the left one's sine (phase + 0 = phase)
+        const Loop loop { amt, sineD, noiseD, c, s, rightPhase, dphi, limit, glide };
+        if (sincRead)
+            sineD != 0.0 ? run<true, true> (l, r, n, loop) : run<true, false> (l, r, n, loop);
+        else
+            sineD != 0.0 ? run<false, true> (l, r, n, loop) : run<false, false> (l, r, n, loop);
+    }
+
+private:
+    struct Loop
+    {
+        double amt, sineD, noiseD, c, s, rightPhase, dphi, limit, glide;
+    };
+    template <bool Sinc, bool Sines>
+    void run (float* l, float* r, int n, const Loop& k) noexcept
+    {
+        const bool sameSine = k.rightPhase == 0.0; // (Stereo 0)
         float* io[2] { l, r };
         for (int i = 0; i < n; ++i)
         {
-            smoothed += (amt - smoothed) * glide;
-            const auto scale = amt > 1.0e-9 ? smoothed / amt : 0.0;
+            smoothed += (k.amt - smoothed) * k.glide;
+            const auto scale = k.amt > 1.0e-9 ? smoothed / k.amt : 0.0;
             // the noise: one white source per channel through the band pass; the right one blends to its own
             const auto n0 = band (0, white()), n1 = band (1, white());
-            const auto noiseL = n0, noiseR = c * n0 + s * n1;
-            const auto sl = std::sin (phase), sr = std::sin (phase + rightPhase);
-            phase += dphi;
+            const auto noiseL = n0, noiseR = k.c * n0 + k.s * n1;
+            double sl = 0.0, sr = 0.0;
+            if constexpr (Sines)
+            {
+                sl = std::sin (phase);
+                sr = sameSine ? sl : std::sin (phase + k.rightPhase);
+            }
+            phase += k.dphi;
             if (phase > 6.283185307179586)
                 phase -= 6.283185307179586;
-            const double dev[2] { scale * (sineD * sl + noiseD * noiseL), scale * (sineD * sr + noiseD * noiseR) };
+            const double dev[2] { scale * (k.sineD * sl + k.noiseD * noiseL), scale * (k.sineD * sr + k.noiseD * noiseR) };
             for (int ch = 0; ch < 2; ++ch)
             {
                 auto& line = lines[(std::size_t) ch];
                 line[(std::size_t) write] = io[ch][i];
-                const auto delay = (double) base + std::clamp (dev[ch], -limit, limit);
-                io[ch][i] = sincRead ? readSinc (line, delay) : read (line, delay);
+                const auto delay = (double) base + std::clamp (dev[ch], -k.limit, k.limit);
+                if constexpr (Sinc)
+                    io[ch][i] = readSinc (line, delay);
+                else
+                    io[ch][i] = read (line, delay);
             }
             write = (write + 1) & mask;
         }
     }
 
-private:
     static constexpr int size = 1 << 12; // (1 ms base at 192 kHz = 192 samples; room for the swing)
     static constexpr int mask = size - 1;
     struct Band
@@ -228,6 +255,28 @@ private:
     // Live's Erosion), each phase normalised to unit DC gain; 512 phases, linear between neighbouring phases
     static constexpr int sincHalf = 6, sincTaps = 2 * sincHalf, sincPhases = 512;
     using SincTable = std::array<std::array<float, sincTaps>, sincPhases + 1>;
+    // (round 190yy) per phase: its taps and the step to the next phase's (next − this, the float the read used to work
+    // out per sample: the same bits), side by side so one read touches one 96-byte row
+    struct SincRow
+    {
+        float at[sincTaps], step[sincTaps];
+    };
+    using SincRows = std::array<SincRow, sincPhases>;
+    static const SincRows& sincRows() noexcept
+    {
+        static const SincRows rows = [] {
+            SincRows t {};
+            const auto& table = sincTable();
+            for (int ph = 0; ph < sincPhases; ++ph)
+                for (int k = 0; k < sincTaps; ++k)
+                {
+                    t[(std::size_t) ph].at[k] = table[(std::size_t) ph][(std::size_t) k];
+                    t[(std::size_t) ph].step[k] = table[(std::size_t) ph + 1][(std::size_t) k] - table[(std::size_t) ph][(std::size_t) k];
+                }
+            return t;
+        }();
+        return rows;
+    }
     static const SincTable& sincTable() noexcept
     {
         static const SincTable table = [] {
@@ -272,8 +321,7 @@ private:
         const auto at = (pos - (double) ip) * sincPhases;
         const auto ph = std::min ((int) at, sincPhases - 1);
         const auto mu = (float) (at - (double) ph);
-        const float* a = (*sinc)[(std::size_t) ph].data();
-        const float* b = (*sinc)[(std::size_t) ph + 1].data();
+        const SincRow& row = (*sinc)[(std::size_t) ph];
         const auto start = (ip - (sincHalf - 1)) & mask;
         const float* x = line.data() + start; // (the usual case: the taps lie in one piece of the ring)
         float wrapped[sincTaps];
@@ -288,19 +336,18 @@ private:
         auto acc = _mm_setzero_ps();
         for (int k = 0; k < sincTaps; k += 4)
         {
-            const auto wa = _mm_loadu_ps (a + k);
-            const auto w = _mm_add_ps (wa, _mm_mul_ps (m, _mm_sub_ps (_mm_loadu_ps (b + k), wa)));
+            const auto w = _mm_add_ps (_mm_loadu_ps (row.at + k), _mm_mul_ps (m, _mm_loadu_ps (row.step + k)));
             acc = _mm_add_ps (acc, _mm_mul_ps (w, _mm_loadu_ps (x + k)));
         }
-        alignas (16) float lane[4];
-        _mm_store_ps (lane, acc);
-        return (lane[0] + lane[1]) + (lane[2] + lane[3]);
+        // (lanes 0 + 1 and 2 + 3 in place, then the two pair sums: the same additions as through memory)
+        const auto pairs = _mm_add_ps (acc, _mm_shuffle_ps (acc, acc, _MM_SHUFFLE (2, 3, 0, 1)));
+        return _mm_cvtss_f32 (_mm_add_ss (pairs, _mm_movehl_ps (pairs, pairs)));
     }
 
     double rate = 48000.0;
     int base = 48;
     bool sincRead = false;
-    const SincTable* sinc = nullptr;
+    const SincRows* sinc = nullptr;
     std::array<std::array<float, size>, 2> lines {};
     int write = 0;
     double phase = 0.0;
