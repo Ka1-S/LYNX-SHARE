@@ -21,6 +21,9 @@ class AudioEngine;
 namespace adrwindow
 {
 void show (AudioEngine& engine);
+// Closes the window if it is open (integration 190yx, UI monkey seed 3212: while LYNX quits, before the engine goes; the
+// window lives in a function-local static, so an ADR window left open was deleted at exit after the engine it listens to)
+void close();
 // The window's content on its own (the --videotrackshot screenshots)
 std::unique_ptr<juce::Component> makePanel (AudioEngine& engine);
 }

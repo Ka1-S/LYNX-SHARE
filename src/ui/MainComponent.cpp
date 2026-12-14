@@ -1625,6 +1625,7 @@ MainComponent::~MainComponent()
     engine.onRemoteFire = nullptr;
     engine.setMapMode (remotemap::Mode::off);
     closeRemoteControlSettings();
+    adrwindow::close(); // (integration 190yx: before the engine goes, not at exit)
     gamepadInput.reset();
     if (detailView != nullptr) // (round 183a: a docked Piano roll goes home while the workspace still exists)
         detailView->releaseEditor();

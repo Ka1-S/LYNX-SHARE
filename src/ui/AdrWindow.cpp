@@ -1366,6 +1366,11 @@ void show (AudioEngine& engine)
     w->toFront (true);
 }
 
+void close()
+{
+    AdrWindow::window().reset();
+}
+
 std::unique_ptr<juce::Component> makePanel (AudioEngine& engine)
 {
     return std::make_unique<AdrPanel> (engine);
