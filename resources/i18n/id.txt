@@ -14854,3 +14854,7 @@ countries: id
 "Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link: belum ada aplikasi Link lain yang ditemukan. Aplikasi lain harus berada di jaringan yang sama, dan firewall mungkin memblokir Link (port UDP 20808): izinkan LYNX SHARE di jaringan pribadi."
 "Undo in the Piano roll's Edit menu (LYNX)" = "Urungkan di menu Edit Piano roll (LYNX)"
 "The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here." = "Menu Edit Piano roll dimulai dengan Urungkan dan Urungkan mundur dari menu Edit utama (Urungkan dan Ulangi di tata letak Clip-launch dan Simple). FL Studio hanya memilikinya di menu Edit utamanya: matikan ini untuk menu Piano roll FL. Satu-satunya sakelarnya ada di sini."
+"Update channel" = "Kanal pembaruan"
+"Stable (final releases only)" = "Stabil (hanya rilis final)"
+"Beta (test versions too)" = "Beta (termasuk versi uji)"
+"Stable offers only final releases. Beta also offers test versions, which come sooner and may have more bugs." = "Stabil hanya menawarkan rilis final. Beta juga menawarkan versi uji, yang datang lebih cepat dan mungkin punya lebih banyak bug."

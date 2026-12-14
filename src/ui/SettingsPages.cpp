@@ -193,7 +193,7 @@ public:
                                                                  &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
                                                                  &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &detachNew,
                                                                  &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote, &shortcutSetLabel, &shortcutSetBox,
-                                                                 &reportsTitle, &crashLabel, &crashBox, &crashNote, &sessionCounter, &sessionCounterNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote,
+                                                                 &reportsTitle, &crashLabel, &crashBox, &crashNote, &sessionCounter, &sessionCounterNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &channelLabel, &channelBox,
                                                                  &previousLabel, &goBack, &lastCheckNote, &offlineTitle, &offlineMode, &offlineNote, &autoNameChannels, &restoreAfterSolo, &readSampleTempo, &historyNewestFirst, &projectLayout, &historyOnUndo, &undoKnobTweaks, &dataSizeLabel, &dataSizeBox, &clickHold, &bothButtons })
             add (*c);
 
@@ -689,6 +689,13 @@ public:
         // round 166b: the update check (ui/Updater.h); the Store build has none (the Store updates it)
         toggle (checkUpdates, tr ("Check for updates automatically"), options.checkUpdates, [this] (bool on) { options.checkUpdates = on; });
         checkNow.onClick = [] { updater::checkNow(); };
+        // round 190zb_b (audit I-updateCheck 5f5fb5): the update channel (ids: update::Channel + 1)
+        styleLabel (channelLabel, tr ("Update channel"));
+        channelBox.addItem (tr ("Stable (final releases only)"), 1);
+        channelBox.addItem (tr ("Beta (test versions too)"), 2);
+        channelBox.setSelectedId (juce::jlimit (0, 1, options.updateChannel) + 1, juce::dontSendNotification);
+        channelBox.onChange = [this] { change ([&] { options.updateChannel = channelBox.getSelectedId() - 1; }); };
+        channelBox.setTooltip (tr ("Stable offers only final releases. Beta also offers test versions, which come sooner and may have more bugs."));
         styleNote (updatesNote, tr ("At start-up LYNX SHARE asks GitHub for the newest version number (nothing about you is sent) and shows a bar "
                                     "when a new version is out. Help > Check for updates... asks at any time.")
                                     // round 190ns (issue #233)
@@ -706,7 +713,7 @@ public:
             goBack.setTooltip (tr ("Installs the earlier version again, checked like an update. Your projects stay as they are."));
             goBack.onClick = [] { updater::goBack(); };
         }
-        for (auto* c : std::initializer_list<juce::Component*> { &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &previousLabel, &goBack })
+        for (auto* c : std::initializer_list<juce::Component*> { &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &channelLabel, &channelBox, &previousLabel, &goBack })
             c->setVisible (updater::offered());
         // round 190xr (audit I-updateCheck): a failed automatic check is said here, until a good check clears it
         styleNote (lastCheckNote, updater::lastAutomaticFailure()); // (read only: test pages show it too)
@@ -826,10 +833,11 @@ public:
             words (sessionCounter, "session counter statistics stability crash-free telemetry privacy anonymous");
             checkNow.setTooltip (tr ("Asks now whether a newer version of LYNX SHARE is out"));
             words (checkUpdates, "update new version online privacy");
+            words (channelBox, "update channel stable beta prerelease test version");
             words (remoteControl, "API automation script local control");
         }
 
-        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &shortcutSetBox })
+        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &shortcutSetBox, &channelBox })
             styleCombo (*b);
         juce::ignoreUnused (engine, persistent);
     }
@@ -974,6 +982,7 @@ private:
             checkNow.setBounds (row.removeFromRight (juce::jmin (row.getWidth() / 3, 150)));
             checkUpdates.setBounds (row.withTrimmedRight (8));
             updatesNote.setBounds (r.full (32).translated (0, -1));
+            channelBox.setBounds (r.row (channelLabel, 260)); // (round 190zb_b)
             row = r.full (24);
             goBack.setBounds (row.removeFromRight (juce::jmin (row.getWidth() / 3, 150)));
             previousLabel.setBounds (row.withTrimmedRight (8));
@@ -1146,7 +1155,7 @@ private:
         inputTitle { tr ("Input") }, miscTitle { tr ("Miscellaneous") }, undoTitle { tr ("Undo history") }, // (round 190qx)
         backupTitle { tr ("Backup") }, hintsTitle { tr ("Hints and warnings") }, pluginsTitle { tr ("Plugins and shortcuts") }, reportsTitle { tr ("Crash reports") }, updatesTitle { tr ("Updates") }, remoteTitle { tr ("Remote control") },
         offlineTitle { tr ("Offline mode") };
-    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, macMenuLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, sessionCounterNote, updatesNote, previousLabel, lastCheckNote, offlineNote;
+    juce::Label longestWaitLabel, animationLabel, animationNote, languageLabel, languageNote, scaleLabel, menuLabel, wavesLabel, noteNamesLabel, blackNotesLabel, pluginStyleLabel, editInLabel, knobWheelLabel, macMenuLabel, undoLabel, autosaveLabel, keepLabel, sandboxLabel, sandboxNote, substitutesNote, shortcutsNote, crashLabel, crashNote, sessionCounterNote, updatesNote, previousLabel, lastCheckNote, offlineNote, channelLabel;
     juce::Label fontLabel, fontPreview, fontNote, textSizeLabel, boldLabel;
     juce::ComboBox fontBox, textSizeBox, boldBox;
     juce::ToggleButton condensedLabels;
@@ -1158,7 +1167,7 @@ private:
     juce::ToggleButton remoteControl;
     juce::Label remoteStatus;
     juce::HyperlinkButton translationLink;
-    juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox;
+    juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox, channelBox;
     juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, uiAnimations, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, openInRunning, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked, offlineMode, sessionCounter;
     juce::ToggleButton autoNameChannels, restoreAfterSolo, readSampleTempo, historyNewestFirst; // FL's options of round 190bx (core/FlSettings.h)
     juce::ToggleButton projectLayout, historyOnUndo; // round 190mr (DF-141, DF-135)

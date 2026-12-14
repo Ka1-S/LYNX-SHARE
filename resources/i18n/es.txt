@@ -14851,3 +14851,7 @@ countries: es mx ar co cl pe ve
 "Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link: todavía no se encontró otra app con Link. La otra app debe estar en la misma red, y un firewall puede estar bloqueando Link (puerto UDP 20808): permite LYNX SHARE en redes privadas."
 "Undo in the Piano roll's Edit menu (LYNX)" = "Deshacer en el menú Editar del Piano roll (LYNX)"
 "The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here." = "El menú Editar del Piano roll empieza con Deshacer y Deshacer hacia atrás del menú Editar principal (Deshacer y Rehacer en los diseños Clip-launch y Simple). FL Studio los tiene solo en su menú Editar principal: desactiva esto para el menú del Piano roll de FL. Su único interruptor está aquí."
+"Update channel" = "Canal de actualizaciones"
+"Stable (final releases only)" = "Estable (solo versiones finales)"
+"Beta (test versions too)" = "Beta (también versiones de prueba)"
+"Stable offers only final releases. Beta also offers test versions, which come sooner and may have more bugs." = "Estable ofrece solo versiones finales. Beta también ofrece versiones de prueba, que llegan antes y pueden tener más errores."

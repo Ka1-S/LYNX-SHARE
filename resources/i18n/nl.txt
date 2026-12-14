@@ -14851,3 +14851,7 @@ countries: nl be
 "Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link: nog geen andere Link-app gevonden. De andere app moet op hetzelfde netwerk zitten, en een firewall blokkeert Link misschien (UDP-poort 20808): sta LYNX SHARE toe op privénetwerken."
 "Undo in the Piano roll's Edit menu (LYNX)" = "Ongedaan maken in het Bewerken-menu van de Piano roll (LYNX)"
 "The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here." = "Het Bewerken-menu van de Piano roll begint met Ongedaan maken en Achterwaarts ongedaan maken uit het hoofdmenu Bewerken (Ongedaan maken en Opnieuw in de layouts Clip-launch en Simple). FL Studio heeft ze alleen in zijn hoofdmenu Bewerken: zet dit uit voor het Piano roll-menu van FL. De enige schakelaar ervoor is hier."
+"Update channel" = "Updatekanaal"
+"Stable (final releases only)" = "Stabiel (alleen definitieve versies)"
+"Beta (test versions too)" = "Bèta (ook testversies)"
+"Stable offers only final releases. Beta also offers test versions, which come sooner and may have more bugs." = "Stabiel biedt alleen definitieve versies aan. Bèta biedt ook testversies aan, die eerder komen en meer fouten kunnen hebben."

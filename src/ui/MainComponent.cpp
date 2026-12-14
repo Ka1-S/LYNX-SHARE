@@ -12577,6 +12577,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.crashReports = (int) crashreporter::consent();
         o.sessionCounter = sessioncounter::enabled(); // (round 190xv)
         o.checkUpdates = updater::automatic();
+        o.updateChannel = (int) updater::channel(); // (round 190zb_b)
         o.remoteControl = remoteui::enabled();
         return o;
     };
@@ -12652,6 +12653,7 @@ SettingsHooks MainComponent::settingsHooks()
         if (o.sessionCounter != sessioncounter::enabled()) // (round 190xv)
             sessioncounter::setEnabled (o.sessionCounter);
         updater::setAutomatic (o.checkUpdates);
+        updater::setChannel (o.updateChannel == 0 ? update::Channel::stable : update::Channel::beta); // (saved only when it changes)
         remoteui::setEnabled (o.remoteControl);
         ChannelRackComponent::keepEditorsOpen = o.keepEditorsOpen;
         ChannelRackComponent::selectFirstChannelWithNotes = o.selectFirstChannelWithNotes;

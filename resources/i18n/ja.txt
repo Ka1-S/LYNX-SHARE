@@ -14851,3 +14851,7 @@ countries: jp
 "Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link: 他の Link アプリがまだ見つかりません。相手のアプリは同じネットワーク上にある必要があり、ファイアウォールが Link（UDP ポート 20808）をブロックしている可能性があります: プライベート ネットワークで LYNX SHARE を許可してください。"
 "Undo in the Piano roll's Edit menu (LYNX)" = "ピアノロールの編集メニューに元に戻す (LYNX)"
 "The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here." = "ピアノロールの編集メニューの先頭に、メインの編集メニューの「元に戻す」と「さかのぼって元に戻す」を表示します (Clip-launch と Simple レイアウトでは「元に戻す」と「やり直し」)。FL Studio ではメインの編集メニューにしかありません。FL のピアノロールメニューにするにはオフにします。切り替えはここだけです。"
+"Update channel" = "アップデートチャンネル"
+"Stable (final releases only)" = "安定版（正式リリースのみ）"
+"Beta (test versions too)" = "ベータ（テスト版も含む）"
+"Stable offers only final releases. Beta also offers test versions, which come sooner and may have more bugs." = "安定版は正式リリースのみを提供します。ベータはテスト版も提供します。テスト版は早く届きますが、不具合が多い場合があります。"

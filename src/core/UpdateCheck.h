@@ -183,11 +183,37 @@ struct Settings
     // last automatic check could not reach or read the release list, and why (one line). A good check clears both.
     std::int64_t lastFailMs = 0;
     std::string lastFailure;
+    // Round 190zb_b (audit I-updateCheck 5f5fb5 / L-releaseProcess 4cdb7c): the update channel the user chose in Settings ›
+    // General › Updates, "stable" or "beta"; empty = never chosen, the build's own channel (defaultChannel below). Written
+    // only once the user picks one (an older LYNX ignores the line).
+    std::string channel;
 };
 Settings parseSettings (const std::string& text);
 std::string formatSettings (const Settings&);
 // (Every version since 0.1.21 reads updates.txt line by line and ignores keys it does not know; "skipped" is read by
 // all of them, so a version left by going back is skipped in the older version too.)
+
+// --- update channel (round 190zb_b) ---------------------------------------------------------------------------------
+// Stable: only the releases GitHub does not mark as a pre-release. Beta: every release, pre-releases included (what every
+// LYNX SHARE up to 0.1.34 offered: all its releases so far are pre-releases, "-alpha" and "-beta").
+enum class Channel { stable, beta };
+const char* channelId (Channel) noexcept; // "stable", "beta"
+// "stable" / "beta" (any case); anything else = nullopt-like: `fallback`
+Channel channelFromId (const std::string& id, Channel fallback);
+// The channel of a build whose user never chose one. `runningStage` is the build's release stage (CMake's
+// LYNX_RELEASE_STAGE: "alpha", "beta", "rc.1"; empty for a final release). A build with a stage IS a pre-release, its user
+// installed a test version, so it follows beta (unchanged behaviour for everyone on 0.1.34-beta and older); a final
+// build follows stable, so a user on a stable version is never pushed to a beta.
+Channel defaultChannel (const std::string& runningStage);
+// The channel in force: the user's choice when there is one, else defaultChannel
+Channel effectiveChannel (const Settings& settings, const std::string& runningStage);
+// Whether `release` belongs to `channel` (drafts never do)
+bool onChannel (const Release& release, Channel channel);
+// The releases of `channel`, in their order (the update check, the crash dialog's offer; going back is not filtered)
+std::vector<Release> releasesOnChannel (std::vector<Release> releases, Channel channel);
+// The settings after the user picked `chosen` in Settings: saved only when it differs from the channel in force (so a
+// user who never touches it keeps following the build's default, also after a stable release)
+Settings withChannel (Settings settings, Channel chosen, const std::string& runningStage);
 
 // Whether the bar shows `release`: a manual check always, an automatic one unless that version (or a newer one)
 // was skipped.
