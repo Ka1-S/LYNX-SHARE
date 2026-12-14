@@ -413,7 +413,7 @@ Layout lynxUtility()
     v.push_back (toggle (498, 30, 70, 18, "Phase R", TR_NOOP ("Phase R")));
     v.push_back (knob (458, 82, 34, "Width", TR_NOOP ("Width"), 114, showValue));
     v.push_back (knob (534, 82, 34, "Bass Mono freq", TR_NOOP ("Bass freq"), 114, showValue));
-    v.push_back (toggle (424, 136, 144, 18, "Bass Mono", TR_NOOP ("Mono bass")));
+    v.push_back (toggle (424, 136, 144, 18, "Bass Mono", TR_NOOP ("Bass Mono"))); // (Live's name)
     v.push_back (toggle (424, 164, 144, 18, "Live balance", TR_NOOP ("Live balance")));
     return l;
 }

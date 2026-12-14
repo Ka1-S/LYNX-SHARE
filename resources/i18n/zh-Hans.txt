@@ -14805,4 +14805,5 @@ countries: cn sg
 "Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?" = "重新扫描所有插件可能需要很长时间。LYNX SHARE会忘记它找到的所有插件（以及失败的插件），并重新检查所有插件文件夹；期间仍可使用。确定吗？"
 
 # --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Bass Mono" = "单声道低频"
 "Live balance" = "Live 声像平衡"

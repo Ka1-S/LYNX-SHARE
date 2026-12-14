@@ -14804,4 +14804,5 @@ countries: tr
 "Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?" = "Tüm plugin'leri yeniden taramak çok uzun sürebilir. LYNX SHARE bulduğu her plugin'i (ve başarısız olanları) unutur ve tüm plugin klasörlerini baştan inceler; bu sırada kullanılabilir kalır. Emin misin?"
 
 # --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Bass Mono" = "Mono bas"
 "Live balance" = "Live dengesi"
