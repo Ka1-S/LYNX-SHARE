@@ -404,7 +404,7 @@ public:
             if (handle >= 0) // FL: right-click on the tension handle = straight segment
             {
                 automationPointMemory().tension = 0.0f; // FL's "default tension" also clears the editor's memory
-                edit ([handle] (Automation& x) { setAutomationSegmentTension (editedPoints (x), handle, 0.0f); });
+                edit ([handle] (Automation& x) { setAutomationSegmentTension (editedPoints (x), handle, 0.0f); }, undonames::Action::pointTension);
                 return;
             }
             // FL: right-click adds a point there, dragged while the button is held (Shift: on the curve, keeping its
@@ -457,7 +457,7 @@ public:
         }
 
         AutomationPoint p;
-        p.tick = snap (xToTick (e.x), ! e.mods.isShiftDown());
+        p.tick = snap (xToTick (e.x), ! e.mods.isAltDown()); // (round 190yl, C-automation 263570: Alt, FL's no-snap key, as everywhere here)
         p.value = yToValue (e.y);
         addAndDrag (p);
     }
@@ -467,7 +467,8 @@ public:
     void addAndDrag (const AutomationPoint& p)
     {
         int added = -1;
-        edit ([p, &added, m = automationPointMemory()] (Automation& x) { added = insertAutomationPoint (editedPoints (x), p, m.mode, m.tension); });
+        edit ([p, &added, m = automationPointMemory()] (Automation& x) { added = insertAutomationPoint (editedPoints (x), p, m.mode, m.tension); },
+              undonames::Action::pointAdd);
         dragPoint = added;
     }
 
@@ -532,7 +533,7 @@ public:
             const auto up = -(float) e.getDistanceFromDragStartY() / (flmods::ctrl (e.mods) ? 400.0f : 100.0f);
             const auto tension = juce::jlimit (-1.0f, 1.0f, tensionStart + tensionSign * up); // the segment follows the mouse
             automationPointMemory().tension = tension;
-            edit ([i = tensionPoint, tension] (Automation& x) { setAutomationSegmentTension (editedPoints (x), i, tension); });
+            edit ([i = tensionPoint, tension] (Automation& x) { setAutomationSegmentTension (editedPoints (x), i, tension); }, undonames::Action::pointTension);
             return;
         }
 
@@ -541,7 +542,7 @@ public:
 
         // the point can't pass its neighbours (order doesn't change while dragging)
         const auto& points = editedPoints (*a);
-        auto tick = snap (xToTick (e.x), ! e.mods.isShiftDown() && ! e.mods.isAltDown());
+        auto tick = snap (xToTick (e.x), ! e.mods.isAltDown()); // (round 190yl: Alt only; Shift after the click keeps the time)
         const auto lo = dragPoint > 0 ? points[(std::size_t) dragPoint - 1].tick : 0;
         const auto hi = dragPoint + 1 < (int) points.size() ? points[(std::size_t) dragPoint + 1].tick : std::numeric_limits<std::int64_t>::max();
         tick = juce::jlimit (lo, hi, tick);
@@ -556,7 +557,7 @@ public:
         edit ([i = dragPoint, tick, value] (Automation& x) {
             editedPoints (x)[(std::size_t) i].tick = tick;
             editedPoints (x)[(std::size_t) i].value = value;
-        });
+        }, undonames::Action::pointMove);
     }
 
     void mouseUp (const juce::MouseEvent& e) override
@@ -600,7 +601,7 @@ private:
         const auto* a = current();
         if (a != nullptr && a->lfo.on) // the LFO's amplitude
             return tr ("LFO amplitude") + " " + juce::String (juce::roundToInt (v * 100.0f)) + "%";
-        return a != nullptr ? automationPointValueText (a->target, v) : juce::String();
+        return a != nullptr ? automationPointValueText (engine, a->target, v) : juce::String();
     }
 
     void showPointMenu (int point)
@@ -616,22 +617,22 @@ private:
             edit ([point] (Automation& x) {
                 if (editedPoints (x).size() > 1)
                     eraseAutomationPoint (editedPoints (x), point);
-            });
+            }, undonames::Action::pointDelete);
         });
         addAutomationModeItems (menu, automationPointMode (editedPoints (*a), point), point > 0,
-                                [this, point] (int mode) { edit ([point, mode] (Automation& x) { setAutomationPointMode (editedPoints (x), point, mode); }); });
+                                [this, point] (int mode) { edit ([point, mode] (Automation& x) { setAutomationPointMode (editedPoints (x), point, mode); }, undonames::Action::pointCurve); });
         menu.addSeparator();
         menu.addItem (tr ("Copy value"), [value] { copiedAutomationValue() = value; });
         menu.addItem (tr ("Paste value"), copiedAutomationValue() >= 0.0f, false, [this, point] {
             edit ([point, v = copiedAutomationValue()] (Automation& x) {
                 if (point < (int) editedPoints (x).size())
                     editedPoints (x)[(std::size_t) point].value = v;
-            });
+            }, undonames::Action::pointMove);
         });
         menu.addItem (tr ("Type in value..."), [this, point] { typeValue (point); });
         menu.addSeparator();
         menu.addItem (tr ("Straight segment (reset the curve)"), [this, point] {
-            edit ([point] (Automation& x) { setAutomationSegmentTension (editedPoints (x), point, 0.0f); });
+            edit ([point] (Automation& x) { setAutomationSegmentTension (editedPoints (x), point, 0.0f); }, undonames::Action::pointTension);
         });
         menu.addSubMenu (tr ("Whole curve"), curveMenu());
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
@@ -693,9 +694,11 @@ private:
         return automation >= 0 && automation < (int) song.automations.size() ? &song.automations[(std::size_t) automation] : nullptr;
     }
 
-    void edit (const std::function<void (Automation&)>& fn)
+    // round 190yl (C-automation e93a4b): every point edit is a named undo step (FL's names in Pattern, Live's in
+    // Clip-launch, core/UndoNames.h)
+    void edit (const std::function<void (Automation&)>& fn, undonames::Action action = undonames::Action::automationEdit)
     {
-        engine.editSong ([this, &fn] (Song& s) {
+        engine.editSong (action, [this, &fn] (Song& s) {
             if (automation >= 0 && automation < (int) s.automations.size())
                 fn (s.automations[(std::size_t) automation]);
         });
@@ -722,7 +725,7 @@ private:
 
     void addLfoKnob (const juce::String& name, const juce::String& shortName, double lo, double hi, double initial,
                      std::function<juce::String (double)> text, std::function<double (const AutomationLfo&)> get,
-                     std::function<void (AutomationLfo&, double)> set)
+                     std::function<void (AutomationLfo&, double)> set, const juce::String& lfoHelp = {})
     {
         ui::ValueSpec spec;
         spec.name = name;
@@ -735,6 +738,9 @@ private:
             &engine, spec, [this, get] { const auto* a = current(); return a != nullptr ? get (a->lfo) : 0.0; },
             [this, set] (double v) { editLfo ([&set, v] (AutomationLfo& l) { set (l, v); }); });
         knob->shortName = shortName;
+        // round 190yq (audit C-automation 911a61, UX-automation-C02): what each LFO knob does, in the hint bar
+        if (lfoHelp.isNotEmpty())
+            ui::setHint (*knob, lfoHelp, true); // (its name first: the title for screen readers stays "LFO speed"...)
         addChildComponent (*knob);
         lfoKnobs.push_back (knob.get());
         ownedKnobs.push_back (std::move (knob));
@@ -756,16 +762,18 @@ private:
                 return beats >= 1.0 ? tr ("{0} beats", { juce::String (beats, beats < 10.0 ? 2 : 1) })
                                     : "1/" + juce::String (1.0 / beats, 1) + " " + tr ("beat");
             },
-            [] (const AutomationLfo& l) { return (double) l.speed; }, [] (AutomationLfo& l, double v) { l.speed = (int) v; });
+            [] (const AutomationLfo& l) { return (double) l.speed; }, [] (AutomationLfo& l, double v) { l.speed = (int) v; },
+            tr ("LFO speed: how long one cycle of the waveform lasts, in beats of the song"));
         addLfoKnob (tr ("LFO tension"), tr ("TNS"), -128, 128, 0, plain, [] (const AutomationLfo& l) { return (double) l.tension; },
-                    [] (AutomationLfo& l, double v) { l.tension = (int) v; });
+                    [] (AutomationLfo& l, double v) { l.tension = (int) v; }, tr ("LFO tension: how curved the waveform's slopes are (0: straight)"));
         addLfoKnob (tr ("LFO skew"), tr ("SKEW"), -128, 128, 0, plain, [] (const AutomationLfo& l) { return (double) l.skew; },
-                    [] (AutomationLfo& l, double v) { l.skew = (int) v; });
+                    [] (AutomationLfo& l, double v) { l.skew = (int) v; }, tr ("LFO skew: moves the waveform's peak toward the start or the end of each cycle"));
         addLfoKnob (tr ("LFO pulse width"), tr ("PW"), -112, 112, 0, plain, [] (const AutomationLfo& l) { return (double) l.pulseWidth; },
-                    [] (AutomationLfo& l, double v) { l.pulseWidth = (int) v; });
+                    [] (AutomationLfo& l, double v) { l.pulseWidth = (int) v; }, tr ("LFO pulse width: how much of each cycle the waveform stays up"));
         // FL's AMNT: the LFO's level (the clip's PHASE stays a passthrough value: FL shows no control for it)
         addLfoKnob (tr ("LFO amount"), tr ("AMNT"), -128, 128, 64, plain, [] (const AutomationLfo& l) { return (double) l.level; },
-                    [] (AutomationLfo& l, double v) { l.level = (int) v; });
+                    [] (AutomationLfo& l, double v) { l.level = (int) v; },
+                    tr ("LFO amount: how far the LFO moves the value; below 0 the waveform is upside down"));
 
         mulButton.setButtonText (tr ("MUL"));
         mulButton.setTooltip (tr ("Multiply with envelope level (off: the LFO is added)"));
@@ -1436,6 +1444,16 @@ void AutomationWindow::closeButtonPressed()
 juce::String automationPointValueText (const AutomationTarget& target, float v)
 {
     return target.kind == AutomationTargetKind::tempo ? juce::String (tempoFromValue (v), 2) + " BPM" : juce::String (v * 100.0f, 1) + "%";
+}
+
+juce::String automationPointValueText (AudioEngine& engine, const AutomationTarget& target, float v)
+{
+    // round 190yl (C-automation 8a95b6, K-feedback 6bba32): the target's own unit ("-6.0 dB", "L 25", "440 Hz") when its
+    // control has one; the clip's own 0..100 % otherwise
+    if (target.kind != AutomationTargetKind::tempo)
+        if (const auto text = targetValueTextAt (engine, target, v); text.isNotEmpty())
+            return text;
+    return automationPointValueText (target, v);
 }
 
 float& copiedAutomationValue()

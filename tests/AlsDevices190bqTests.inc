@@ -596,11 +596,13 @@ TEST (als190bq_utility_is_the_same_maths)
     std::printf ("  Utility through LYNX's effect vs the device's maths: worst %.2e\n", worst);
     CHECK (worst < 1e-6);
 
-    // outside the exact part: kept, and listed
+    // beyond the knob's ±24 dB (round 190ym): the rest in the hidden parameter 6, exact, no note
     auto t = alsdev::effectFromLiveDevice (als190bq::parse (doc, device (56.2341309, false, false, false, 1, 1.0, false, 0.0)));
-    CHECK (t && std::abs (als190bq::utilDb (t->slot.params[0]) - 24.0f) < 1e-4 && als190bq::hasNote (t->notes.approximated, "gain 35.0 dB"));
+    CHECK (t && std::abs (als190bq::utilDb (t->slot.params[0]) - 24.0f) < 1e-4 && std::abs (utilityWideDb (t->slot.params[6]) - 11.0f) < 1e-3
+           && ! als190bq::hasNote (t->notes.approximated, "gain 35.0 dB"));
     t = alsdev::effectFromLiveDevice (als190bq::parse (doc, device (0.01, false, false, false, 1, 1.0, false, 0.0)));
-    CHECK (t && t->slot.params[0] > 0.0f && als190bq::hasNote (t->notes.approximated, "gain -40.0 dB")); // (never the knob's "mute")
+    CHECK (t && t->slot.params[0] > 0.0f && std::abs (utilityWideDb (t->slot.params[6]) + 16.0f) < 1e-2
+           && ! als190bq::hasNote (t->notes.approximated, "gain -40.0 dB")); // (never the knob's "mute")
     t = alsdev::effectFromLiveDevice (als190bq::parse (doc, device (1.0, false, false, false, 1, 4.0, false, -0.5, true)));
     CHECK (t && als190bq::hasNote (t->notes.approximated, "width 400 % with a balance") && als190bq::hasNote (t->notes.dropped, "Bass Mono (below 120 Hz)"));
     CHECK (t && std::abs (t->slot.params[1] - 0.5f) < 1e-6); // the balance is in the matrix, LYNX's own stays centred
@@ -643,7 +645,7 @@ TEST (als190bq_reverb_becomes_atrium)
     const auto& p = t->slot.params;
     CHECK (t->slot.kind == EffectKind::atrium && t->approximate && t->from == "Reverb" && t->to == "Atrium");
     CHECK (std::abs (p[0] - 0.35f) < 1e-6);                                    // dry/wet
-    CHECK (std::abs (500.0 * p[1] - 25.0) < 1e-3);                             // predelay, ms
+    CHECK (std::abs (500.0 * p[1] - (25.0 - 3.8)) < 1e-3);                     // predelay, ms (190ym: less Atrium's own 3.8 ms)
     CHECK (std::abs (verbs::atrium::decaySec (p[2]) - 0.94 * 4.0) < 1e-3);     // decay, s (190cz / 190da: × 0.94)
     CHECK (std::abs ((100.0 + 14900.0 * p[3]) - 3200.0) < 0.5);                // input high edge 800 · 2² Hz
     CHECK (std::abs (1000.0 * p[21] - 200.0) < 0.1);                           // input low edge 800 / 2² Hz

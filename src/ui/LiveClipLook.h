@@ -38,7 +38,7 @@ public:
         g.fillRoundedRectangle (r, radius);
         g.setColour (juce::Colour (0xff1e1e1e));
         g.fillRoundedRectangle (r.reduced (1.0f), juce::jmax (0.0f, radius - 1.0f));
-        g.setColour (ll::text.withMultipliedAlpha (isEnabled() ? 1.0f : 0.45f));
+        g.setColour (ll::text.withMultipliedAlpha (isEnabled() ? 1.0f : theme::colour::disabledAlpha));
         g.setFont (theme::font (theme::type::small));
         g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred, false);
     }
@@ -61,7 +61,7 @@ struct Laf final : juce::LookAndFeel_V4
         g.fillRoundedRectangle (r, 2.0f);
         g.setColour (on ? ll::on : highlighted ? ll::raised : pill);
         g.fillRoundedRectangle (r.reduced (1.0f), 1.5f);
-        g.setColour ((on ? ll::ink : ll::text).withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.45f));
+        g.setColour ((on ? ll::ink : ll::text).withMultipliedAlpha (b.isEnabled() ? 1.0f : theme::colour::disabledAlpha));
         g.setFont (theme::font (theme::type::small));
         g.drawText (b.getButtonText(), b.getLocalBounds(), juce::Justification::centred, true);
     }

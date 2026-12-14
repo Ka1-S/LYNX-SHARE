@@ -4,6 +4,7 @@
 // Buffers are allocated in the constructor already sized for 192 kHz, so prepare() and
 // process() never allocate and can run on the audio thread.
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -30,6 +31,16 @@ struct EffectInfo
 };
 
 const EffectInfo& effectInfo (EffectKind kind);
+
+// Round 190ym: the Utility's hidden parameter 6 (no control, no text; saved while non-zero), set only by the Live
+// Utility translator: the part of Live's gain (−∞ … +35 dB) beyond the knob's ±24 dB, so Live's +35 / −35 dB pairs
+// around a device keep their level into it (190cz z1 / z3 Glue cases). 0 = none (every project before, bit for bit);
+// otherwise (v − 0.5) · 96 dB.
+inline float utilityWideDb (float v) noexcept { return v <= 0.0f ? 0.0f : (std::min (v, 1.0f) - 0.5f) * 96.0f; }
+inline float utilityWideValue (double db) noexcept
+{
+    return db == 0.0 ? 0.0f : (float) std::max (1.0e-6, std::min (1.0, db / 96.0 + 0.5));
+}
 
 // Text for a parameter value, converted to its real unit (dB, ms, %...).
 std::string formatEffectParam (EffectKind kind, int param, float value01, double bpm);

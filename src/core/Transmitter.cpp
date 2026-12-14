@@ -581,6 +581,11 @@ float dbToGain (float db) { return expF (db * 0.115129255f); }
 // ---- the front end's mapping (REA §1)
 Range controlRange (int k)
 {
+    // round 190ym (rea-transmitter/NOTES.md, FL's editor form data): the two levels run 0…12800 (raw 8743 = 0 dB: FL's
+    // Default preset) and the two synced delay times 1…768 ticks (16 steps of 48); before, every knob was read over
+    // 0…10000, so FL's presets imported +7.6 dB too loud and their synced delays ~13× too short
+    if (k == transientLevel || k == sustainLevel) return { 0, 12800 };
+    if (k == tDelaySynced || k == sDelaySynced) return { 1, 768 };
     if (k < lookahead) return { 0, 10000 };
     if (k == mode) return { 0, 2 };
     if (k == transientEffect || k == sustainEffect) return { 0, 5 };
@@ -604,11 +609,10 @@ namespace
 double curve (double x, double lo, double hi, double c) { return x <= 0 ? lo : lo + (hi - lo) * std::exp (std::log (x) / c); }
 } // namespace
 
-float engineValue (int k, int raw)
+namespace
 {
-    if (k >= lookahead)
-        return (float) raw;
-    const double x = std::clamp (raw, 0, 10000) * 0.0001;
+float valueAt (int k, double x) // x: the knob's position 0…1
+{
     switch (k)
     {
         case hold: case release: return (float) curve (x, 1, 250, 1);
@@ -622,6 +626,24 @@ float engineValue (int k, int raw)
         case tDelaySynced: case sDelaySynced: return (float) (x * 16);
         default: return (float) x;
     }
+}
+} // namespace
+
+float engineValue (int k, int raw)
+{
+    if (k >= lookahead)
+        return (float) raw;
+    const auto r = controlRange (k);
+    return valueAt (k, (double) (std::clamp (raw, r.lo, r.hi) - r.lo) / (double) (r.hi - r.lo));
+}
+
+float legacyEngineValue (int k, float v)
+{
+    if (k >= lookahead)
+        return engineValue (k, rawFromParam (k, v));
+    // before round 190ym: every knob over 0…10000 (the slot's 0…1 value, rounded to it)
+    const int raw = (int) std::lround (std::clamp (v, 0.0f, 1.0f) * 10000.0f);
+    return valueAt (k, std::clamp (raw, 0, 10000) * 0.0001);
 }
 
 std::array<float, count> defaults()
@@ -638,9 +660,8 @@ std::array<float, count> defaults()
 
 std::string syncedText (int raw)
 {
-    // FL's front end (REA_rodada167b §2): the control over 768 positions (16 steps of 48 ticks), shown one tick on
-    const double x = std::clamp (raw, 0, 10000) * 0.0001;
-    const int i = (int) std::floor (x * 767.0 + 0.5) + 1;
+    // FL's front end (REA_rodada167b §2; round 190ym: the raw value is the tick, 1…768): steps:ticks of 48
+    const int i = std::clamp (raw, 1, 768);
     return std::to_string (i / 48) + ":" + std::to_string (i % 48);
 }
 
@@ -899,13 +920,30 @@ public:
             lastBpm = bpm;
             engine.setTempo (bpm);
         }
+        const bool starting = first;
         for (int k = 0; k < count; ++k)
             if (first || params[(std::size_t) k] != last[(std::size_t) k])
             {
                 last[(std::size_t) k] = params[(std::size_t) k];
-                engine.setRaw (k, rawFromParam (k, params[(std::size_t) k]));
+                if (engineRev >= 10)
+                    engine.setRaw (k, rawFromParam (k, params[(std::size_t) k]));
+                else // a slot saved before round 190ym: its values as they played (every knob over 0…10000)
+                    engine.setValue (k, legacyEngineValue (k, params[(std::size_t) k]));
             }
         first = false;
+        if (starting && engineRev >= 10)
+        {
+            // round 190ym (rea-transmitter/NOTES.md): FL's mixer has run the plug-in for a few blocks before a render
+            // starts, so the level gains (which start at 0 and glide up) are open at the first sample; FL's /R renders
+            // of the factory presets null against FL's own engine after 1536 samples of silence (3 blocks of 512).
+            // Without it LYNX cut the first onset (Transient_only −20 dB)
+            std::array<float, 512> zl {}, zr {}, ol {}, orr {};
+            for (int done = 0; done < 1536; done += 512)
+            {
+                zl.fill (0.0f), zr.fill (0.0f);
+                engine.process (zl.data(), zr.data(), ol.data(), orr.data(), 512, hasSide, nullptr, nullptr);
+            }
+        }
         engine.process (left, right, left, right, n, hasSide, sideL, sideR);
         hasSide = false;
         sideL = sideR = nullptr;
@@ -940,6 +978,7 @@ public:
         }
     }
     int latencySamples() const noexcept override { return engine.latency(); }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; first = true; } // (round 190ym)
 
     EnvelopeView view;
 
@@ -969,6 +1008,7 @@ private:
     std::array<float, count> last {};
     double rate = 44100, lastBpm = 0;
     bool first = true, hasSide = false;
+    int engineRev = 0; // EffectSlot::engineRev (round 190ym: 10 = FL's level / synced ranges and the warm-up)
     const float *sideL = nullptr, *sideR = nullptr;
     float* sendL[2] { nullptr, nullptr };
     float* sendR[2] { nullptr, nullptr };

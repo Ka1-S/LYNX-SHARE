@@ -550,6 +550,11 @@ private:
     // too takes the plain letter keys for the piano: P / E / R played notes and K (next channel) did nothing.
     bool typingPiano = true;
     int typingOctave = keys::typingpiano::defaultOctave, typingRoot = 0; // the button's right-click menu, as FL's
+    // round 190yl: Live's Computer MIDI Keyboard in the Clip-launch layout (Z / X octave, C / V velocity; core/LiveKeys.h)
+    int liveTypingOctave = 0, liveTypingVelocity = livekeys::liveTypingVelocityStart;
+    bool liveTypingActive() const noexcept;
+    bool typingPianoClipLaunch = false, typingPianoElsewhere = true; // round 190yl: the typing keyboard per layout (Live: off)
+    int announcedTransport = -1; // round 190yl (a11y): the transport state last announced (0 stopped, 1 playing, 2 recording)
     int typingLayout = keys::typingpiano::pianoLayout();
     // the typing keyboard's notes launching performance clips (FL: they are MIDI channel 1, see keyPressed): its own
     // offsets and modifier keys (notes 120..127), and the keys held down with the notes they launched
@@ -648,6 +653,8 @@ private:
     juce::PopupMenu menuForCustomize (const std::string& id);
     void menuItemSelected (int, int) override {}
     void rememberRecent (const juce::File& file);
+    void forgetRecent (const juce::File& file); // round 190yl: off File › Open recent's list (the start page's row menu)
+    void locateRecent (const juce::File& file); // round 190yl: a moved project: off the list, then File › Open from its old folder
     // `picked`: the patterns picked in the Playlist picker when the menu opens from there (FL renders all of them)
     juce::PopupMenu makePatternMenu (std::vector<int> picked = {});
     juce::PopupMenu playlistTrackExportMenu (bool groups); // File › Export / Playlist Tools: the three starts (round 168e)
@@ -1304,6 +1311,9 @@ private:
     // round 190lx (DL-61): Live's Loop and Punch-Out switches beside the Punch-In one (punchButton) in the Clip-launch bar
     IconButton liveLoopButton { "liveLoop", Icon::liveLoop };
     IconButton punchOutButton { "punchOut", Icon::punchOut };
+    // round 190yl (audit C-liveArrangement 2c7ece): Live's Loop Start and Loop Length boxes around them
+    toolbar::LoopField liveLoopStartField { engine, toolbar::LoopField::Kind::start };
+    toolbar::LoopField liveLoopLengthField { engine, toolbar::LoopField::Kind::length };
     toolbar::PhaseNudge nudgeDownButton { engine, false }, nudgeUpButton { engine, true }; // round 190mv (DL-51): Live's phase nudge
     void toggleLiveLoop();
     bool punchHintLive = false; // (the punch button's hint is Live's Punch-In one)

@@ -1897,6 +1897,7 @@ public:
 
     std::function<void (bool altDown)> onOpenPattern;
     std::function<void()> onPatternMenu; // right click on a pattern (it is the current one by then)
+    std::function<void()> onOptionsChanged; // (round 190yq: Show empty patterns changed: save the UI options)
     std::function<void()> onNewPattern;  // the "+" under the pattern list
     static constexpr int width = 150;
 
@@ -1904,6 +1905,7 @@ public:
     // "Sort › Patterns › By name / By color" (EEPickerSelectUnusedPatternsMenu, EEPickerSortPatternsBy*Menu; FL's Audio
     // and Automations entries are left out: the LYNX picker selects patterns only), then LYNX's own "Delete unused
     // patterns" and "Merge identical patterns".
+    // Round 190yq: FL's "Misc. options" section first, with "Show empty patterns" (FL main form DFM, captures 190yq g05).
     juce::PopupMenu pickerMenu();
 
     // round 190im (R5, DC-3): the patterns playing now, marked as FL marks them (a light-blue bar at the entry's right
@@ -1935,6 +1937,9 @@ public:
     // the kind listed: 0 = patterns, 1 = audio clips, 2 = automation clips
     void setView (int newView);
     int getView() const noexcept { return view; }
+    // Round 190yq (ledger C-patterns 6d1565): FL's Picker panel › Show empty patterns (off by default, as FL): off, the
+    // list leaves out blank patterns (core/RackOps.h blankPattern). App-wide, ui-options.txt "pickerShowEmpty".
+    static inline bool showEmptyPatterns = false;
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;

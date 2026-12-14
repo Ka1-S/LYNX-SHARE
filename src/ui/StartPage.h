@@ -32,6 +32,9 @@ struct Host
     std::vector<std::string> templateOrder;
     std::function<void (const std::vector<std::string>&)> saveOrder;
     std::function<void()> openDialog;            // File › Open...
+    // round 190yl (audit C-startPage 907248): a recent row's right-click menu. `forget` takes a project off File › Open
+    // recent's list, `locate` asks where a moved one went (both null: not offered)
+    std::function<void (const juce::String& path)> forget, locate;
     std::function<void()> close;                 // Esc / ×: the project behind stays
     bool showAtStart = false;
     std::function<void (bool)> setShowAtStart;

@@ -41,6 +41,9 @@ inline juce::Colour outline { 0xff747983 };      // outlines that must read at 3
 inline juce::Colour textPrimary { 0xffeceef2 };
 inline juce::Colour textSecondary { 0xffa1a6b0 };
 inline juce::Colour textDisabled { 0xff767b85 }; // round 190je: 3.6:1 on bg3 (was #60656F, 2.6:1)
+// round 190yl (audit C15, B7 "a disabled-alpha token"): one alpha for a disabled control's own colour (it was 0.35, 0.4,
+// 0.45 and 0.5 in places; 0.45 was the most used). textPrimary itself goes to textDisabled instead.
+inline constexpr float disabledAlpha = 0.45f;
 
 // the red accent
 inline juce::Colour accent { 0xffe5383b };

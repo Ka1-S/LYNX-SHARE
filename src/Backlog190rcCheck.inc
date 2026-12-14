@@ -23,7 +23,8 @@
                     rows (*item.subMenu, out);
                 else if (! item.isSeparator && ! item.isSectionHeader && item.isEnabled && item.action != nullptr
                          && plain (item.text) != tr ("Save preset...") && ! plain (item.text).startsWith (tr ("Delete preset \"{0}\"", { "" }).upToFirstOccurrenceOf ("\"", false, false))
-                         && plain (item.text) != tr ("Show the presets folder"))
+                         && plain (item.text) != tr ("Show the presets folder")
+                         && plain (item.text) != tr ("Store in spare state") && plain (item.text) != tr ("Flip with spare state")) // (round 190yq)
                     out.push_back (item);
             }
         };

@@ -195,7 +195,10 @@ void MainComponent::showStartPage()
     {
         host.templates.push_back (e.name);
         using Kind = startfrom::Entry::Kind;
-        host.templateDetails.push_back (e.kind == Kind::demo ? tr ("Demo song") : e.kind == Kind::lynxDefault ? tr ("LYNX SHARE's default project")
+        // round 190yl (C-startPage 3f016d): a template's own line, as the New project window has it
+        const auto own = e.kind == Kind::lynxDefault || e.kind == Kind::builtIn ? templateChoiceDescription (e.choice) : juce::String();
+        host.templateDetails.push_back (own.isNotEmpty() ? own
+                                        : e.kind == Kind::demo ? tr ("Demo song") : e.kind == Kind::lynxDefault ? tr ("LYNX SHARE's default project")
                                         : e.kind == Kind::builtIn ? tr ("Template") : tr ("Your template"));
     }
     // issue #418 (round 190vm): the user's order of these entries, one name a line in the settings folder
@@ -229,13 +232,35 @@ void MainComponent::showStartPage()
         });
     };
     host.close = [closeThen] { closeThen ({}); };
+    // round 190yl (audit C-startPage 907248): the recent rows' menu
+    host.forget = [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& path) {
+        if (safe != nullptr)
+            safe->forgetRecent (juce::File (path));
+    };
+    host.locate = [closeThen] (const juce::String& path) {
+        closeThen ([path] (MainComponent& m) { m.locateRecent (juce::File (path)); });
+    };
     host.open = [closeThen] (const juce::String& path) {
         closeThen ([path] (MainComponent& m) {
             const juce::File file (path);
             if (! file.existsAsFile())
             {
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Open"),
-                                                        tr ("{0} is no longer there.", { file.getFullPathName() }));
+                // round 190yl (audit C-startPage 907248): a moved project offers its way out, not only the alert
+                juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                                  .withIconType (juce::MessageBoxIconType::WarningIcon)
+                                                  .withTitle (tr ("Open"))
+                                                  .withMessage (tr ("{0} is no longer there.", { file.getFullPathName() }))
+                                                  .withButton (tr ("Locate..."))
+                                                  .withButton (tr ("Remove from the list"))
+                                                  .withButton (tr ("Cancel")),
+                                              [safe = juce::Component::SafePointer<MainComponent> (&m), file] (int result) {
+                                                  if (safe == nullptr)
+                                                      return;
+                                                  if (result == 1)
+                                                      safe->locateRecent (file);
+                                                  else if (result == 2)
+                                                      safe->forgetRecent (file);
+                                              });
                 return;
             }
             m.confirmDiscard ([safe = juce::Component::SafePointer<MainComponent> (&m), file] {
