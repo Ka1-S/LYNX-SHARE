@@ -16787,12 +16787,20 @@ juce::Rectangle<int> PlaylistComponent::clipBounds (int index) const
 
 juce::Rectangle<int> PlaylistComponent::clipMenuButton (int index) const
 {
-    const auto r = clipBounds (index);
+    // with "Keep labels on screen" the title stays at the visible left edge, so the button follows it;
+    // with it off the title scrolls away with the clip, so the button does too
+    const auto full = clipBounds (index);
+    const auto visible = keeplabels::on ? full.getIntersection (gridArea()) : full;
 
-    if (r.getWidth() < 40)
+    // shrink the button to fit short clips or the last sliver of a scrolled clip, instead of hiding it;
+    // 4px stay free on the right so the clip's right edge can still be grabbed
+    const auto w = juce::jmin (13, visible.getWidth() - 6);
+    const auto h = juce::jmin ((int) clipTitleHeight - 2, visible.getHeight() - 2);
+
+    if (w < 5 || h < 5)
         return {};
 
-    return { r.getX() + 2, r.getY() + 1, 13, (int) clipTitleHeight - 2 };
+    return { visible.getX() + 2, visible.getY() + 1, w, h};
 }
 
 int PlaylistComponent::trackClipUseCount (int pattern) const
