@@ -287,7 +287,8 @@ struct ScheduleIndex
     std::vector<int> nextOfPattern;
     // Round 190gp: the Playlist's clips by time, so a block visits only the clips it can reach instead of every clip.
     // Bucket b holds, in Playlist order, the clips whose [start, end + 1] meets [b · bucketTicks, (b + 1) · bucketTicks)
-    // (the first bucket also every clip that starts before 0, the last every clip that reaches past it).
+    // (the first bucket also every clip that starts before 0, the last every clip that reaches past it). Round 190ys: the
+    // automation clips are in none (nothing that visits the buckets plays them).
     // bucketTicks 0 = none (every clip is visited, as before). `clipCount`: the Playlist it was built for.
     std::int64_t bucketTicks = 0;
     std::size_t clipCount = 0;

@@ -198,16 +198,18 @@ Bytes write (const Patch& patch)
     return w.out;
 }
 
-Preset make (const char* name, const char* category, const std::function<void (Patch&)>& design, std::vector<std::string> tags = {})
+Preset make (const char* name, const char* category, std::function<void (Patch&)> design, std::vector<std::string> tags = {})
 {
-    Patch patch;
-    design (patch);
     Preset out;
     out.name = name;
     out.category = category;
     out.tags = std::move (tags);
-    out.apply = [state = write (patch)] (ChannelDef& c) {
-        c.pluginState = state;
+    // (round 190ys: the state is written when the preset is applied, the same bytes: the bank kept 24 written states, ~2 MB,
+    // from the moment the Browser's LYNX content listed it, in the Pattern layout of a PC without FL Studio's sounds too)
+    out.apply = [design = std::move (design)] (ChannelDef& c) {
+        Patch patch;
+        design (patch);
+        c.pluginState = write (patch);
         c.modelParams.clear(); // (no compressor preset)
         c.samplePath.clear();
     };

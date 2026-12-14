@@ -660,10 +660,15 @@ ScheduleIndex makeScheduleIndex (const Song& song)
             bucket *= 2;
         const auto buckets = (std::size_t) (last / bucket + 1);
         auto of = [&] (std::int64_t tick) { return (std::size_t) std::clamp<std::int64_t> (tick < 0 ? 0 : tick / bucket, 0, (std::int64_t) buckets - 1); };
+        // (round 190ys: not the automation clips — every visit of the buckets skips them: scheduleClip plays pattern and
+        // audio clips, the resumes and mute follows audio clips. The automation scenario's 400 were ~85 % of the clips
+        // each block visited, and a tempo automation, which splits blocks at FL's ticks, visited them again per piece)
+        const auto bucketed = [] (const Clip& c) { return c.kind != ClipKind::automation; };
         index.bucketFirst.assign (buckets + 1, 0);
         for (const auto& c : song.playlist)
-            for (auto b = of (c.start); b <= of (c.end() + 1); ++b)
-                ++index.bucketFirst[b + 1];
+            if (bucketed (c))
+                for (auto b = of (c.start); b <= of (c.end() + 1); ++b)
+                    ++index.bucketFirst[b + 1];
         for (std::size_t b = 0; b < buckets; ++b)
             index.bucketFirst[b + 1] += index.bucketFirst[b];
         index.bucketClips.assign (index.bucketFirst.back(), 0);
@@ -671,8 +676,9 @@ ScheduleIndex makeScheduleIndex (const Song& song)
         for (std::size_t i = 0; i < song.playlist.size(); ++i)
         {
             const auto& c = song.playlist[i];
-            for (auto b = of (c.start); b <= of (c.end() + 1); ++b)
-                index.bucketClips[fill[b]++] = (std::uint32_t) i;
+            if (bucketed (c))
+                for (auto b = of (c.start); b <= of (c.end() + 1); ++b)
+                    index.bucketClips[fill[b]++] = (std::uint32_t) i;
         }
         index.bucketTicks = bucket;
         index.clipCount = song.playlist.size();

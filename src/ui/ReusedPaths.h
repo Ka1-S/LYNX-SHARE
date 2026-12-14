@@ -12,7 +12,11 @@
 
 #include <juce_graphics/juce_graphics.h>
 
+#include <array>
 #include <atomic>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <typeinfo>
 
 #include "ui/PaintAB.h"
@@ -77,11 +81,55 @@ inline juce::Path& freshShape()
     return p;
 }
 
+// Round 190ys: the strokes of the last shapes, each kept with the shape, thickness and pixel scale it was made from (64
+// slots, chosen by the shape's bounds). A whole repaint strokes the same outlines at the same places again (the Playlist's
+// clip outlines: ~11,000 instructions a clip to make each stroke); a shape equal point for point, at the same thickness
+// and scale, gets the very stroke createStrokedPath would make, and JUCE's fillPath (fix 150: its edge table kept too)
+// draws the same pixels.
+struct KeptStroke
+{
+    juce::Path shape, stroke;
+    juce::Rectangle<float> bounds;
+    float thickness = -1.0f, scale = 0.0f;
+};
+
+inline const juce::Path& keptStroke (const juce::Path& shape, float lineThickness, float scale)
+{
+    thread_local std::array<KeptStroke, 64> kept;
+    const auto b = shape.getBounds();
+    std::uint32_t h = 2166136261u;
+    for (const auto v : { b.getX(), b.getY(), b.getWidth(), b.getHeight(), lineThickness, scale })
+    {
+        std::uint32_t u;
+        std::memcpy (&u, &v, sizeof (u));
+        h = (h ^ u) * 16777619u;
+    }
+    auto& k = kept[(std::size_t) ((h ^ (h >> 16)) & 63u)];
+    if (k.thickness == lineThickness && k.scale == scale && k.bounds == b && k.shape == shape)
+        return k.stroke;
+    k.shape = shape;
+    k.bounds = b;
+    k.thickness = lineThickness;
+    k.scale = scale;
+    juce::PathStrokeType (lineThickness).createStrokedPath (k.stroke, shape, {}, scale);
+    return k.stroke;
+}
+
 inline void strokeShape (juce::Graphics& g, const juce::Path& shape, float lineThickness)
 {
     // LowLevelGraphicsContext::strokePath: the stroke made at the context's pixel scale, then filled
+    const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+    static const bool keep = [] { // (LYNX_STROKE_CACHE=0: made each time, for A/B)
+        const auto* v = std::getenv ("LYNX_STROKE_CACHE");
+        return v == nullptr || std::strcmp (v, "0") != 0;
+    }();
+    if (keep)
+    {
+        g.getInternalContext().fillPath (keptStroke (shape, lineThickness, scale), {});
+        return;
+    }
     auto& stroke = scratch().stroke;
-    juce::PathStrokeType (lineThickness).createStrokedPath (stroke, shape, {}, g.getInternalContext().getPhysicalPixelScaleFactor());
+    juce::PathStrokeType (lineThickness).createStrokedPath (stroke, shape, {}, scale);
     g.getInternalContext().fillPath (stroke, {});
 }
 } // namespace detail
