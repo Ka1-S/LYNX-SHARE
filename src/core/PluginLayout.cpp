@@ -2413,6 +2413,53 @@ Layout surroundPannerLayout()
     return l;
 }
 
+// round 190yz (ledger B-Timeprism bfc905): Timeprism, LYNX's spectral delay / freezer (Live's Spectral Time imports onto
+// it). The reference's grouping left to right [Live 12 Spectral Time panel, /mnt/e/lynx-work/meld190ko/raw/dv-st.png]:
+// FREEZER (Manual / Retrigger, Onsets / Sync, X-Fade, Sensitivity or the sync interval, the fades, the big Freeze key) |
+// DELAY (Time / Notes / 16ths by the Mode menu, Feedback, Shift; Stereo, Mix; Tilt, Spray, Mask) | OUTPUT (Resolution,
+// the processing order, Input, Dry/Wet). The reference's sonogram is not drawn (LYNX has no spectral read-out yet)
+LayoutItem stepped (LayoutItem i, int steps); // (below)
+
+Layout timeprismLayout()
+{
+    Layout l;
+    l.width = 780;
+    l.height = 300;
+    auto& v = l.items;
+    v.push_back (section (8, 8, 250, 284, TR_NOOP ("Freezer")));
+    v.push_back (toggle (20, 32, 108, 20, "Freezer", TR_NOOP ("On")));
+    v.push_back (tabs (20, 60, 108, 20, "Freeze mode", TR_NOOP ("Manual|Retrigger"), { 0.0f, 1.0f }));
+    v.push_back (tabs (20, 86, 108, 20, "Retrigger", TR_NOOP ("Onsets|Sync"), { 0.0f, 1.0f }));
+    v.push_back (dial (74, 146, 40, "X-fade", TR_NOOP ("X-Fade")));
+    v.push_back (toggle (20, 236, 108, 44, "Freeze", TR_NOOP ("Freeze")));
+    v.push_back (when (dial (194, 60, 40, "Sensitivity", TR_NOOP ("Sensitivity")), "Retrigger", 0.0f, 0.5f));
+    v.push_back (when (toggle (146, 32, 100, 20, "Sync units", TR_NOOP ("Beats")), "Retrigger", 0.5f, 1.0f));
+    v.push_back (when (when (dial (194, 84, 40, "Interval", TR_NOOP ("Interval")), "Retrigger", 0.5f, 1.0f), "Sync units", 0.0f, 0.5f));
+    v.push_back (when (when (stepped (dial (194, 84, 40, "Interval beats", TR_NOOP ("Interval")), 22), "Retrigger", 0.5f, 1.0f), "Sync units", 0.5f, 1.0f));
+    v.push_back (tabs (140, 150, 108, 20, "Fade type", TR_NOOP ("Crossfade|Envelope"), { 0.0f, 1.0f }));
+    v.push_back (when (dial (166, 208, 30, "Fade in", TR_NOOP ("Fade in")), "Fade type", 0.5f, 1.0f));
+    v.push_back (when (dial (222, 208, 30, "Fade out", TR_NOOP ("Fade out")), "Fade type", 0.5f, 1.0f));
+    v.push_back (section (266, 8, 330, 284, TR_NOOP ("Delay")));
+    v.push_back (toggle (278, 32, 70, 20, "Delay", TR_NOOP ("On")));
+    v.push_back (menuOf (452, 32, 132, 20, "Time mode", TR_NOOP ("Mode"), TR_NOOP ("Time|Notes|16th|16th T|16th D")));
+    v.push_back (when (dial (320, 100, 44, "Time", TR_NOOP ("Time"), big), "Time mode", 0.0f, 0.125f));
+    v.push_back (when (stepped (dial (320, 100, 44, "Notes", TR_NOOP ("Time"), big), 22), "Time mode", 0.125f, 0.375f));
+    v.push_back (when (stepped (dial (320, 100, 44, "16ths", TR_NOOP ("Time"), big), 16), "Time mode", 0.375f, 1.0f));
+    v.push_back (dial (431, 100, 44, "Feedback", TR_NOOP ("Feedback")));
+    v.push_back (dial (542, 100, 44, "Shift", TR_NOOP ("Shift"), bipolar));
+    v.push_back (dial (300, 210, 34, "Stereo", TR_NOOP ("Stereo")));
+    v.push_back (dial (366, 210, 34, "Delay mix", TR_NOOP ("Mix")));
+    v.push_back (dial (432, 210, 34, "Tilt", TR_NOOP ("Tilt"), bipolar));
+    v.push_back (dial (498, 210, 34, "Spray", TR_NOOP ("Spray")));
+    v.push_back (dial (564, 210, 34, "Mask", TR_NOOP ("Mask"), bipolar));
+    v.push_back (section (604, 8, 168, 284, TR_NOOP ("Output")));
+    v.push_back (menuOf (616, 32, 144, 20, "Resolution", TR_NOOP ("Resolution"), TR_NOOP ("Low|Mid|High|Ultra")));
+    v.push_back (tabs (616, 60, 144, 20, "Order", TR_NOOP ("Frz > Dly|Dly > Frz"), { 0.0f, 1.0f }));
+    v.push_back (dial (650, 130, 40, "Input", TR_NOOP ("Input")));
+    v.push_back (dial (726, 130, 40, "Dry/Wet", TR_NOOP ("Dry/Wet")));
+    return l;
+}
+
 // round 190fk: Anvil Bus, LYNX's drum-bus processor (the editor draws the forged-steel look, ui/PluginArtEffects.inc).
 // Round 190gx: the controls in the reference's four columns, top to bottom [Live 12.4 Drum Buss panel shot,
 // /mnt/e/lynx-work/live190gu/drumbus/live-drumbuss-panel-type0-drive25.png]: Drive, the three types stacked, Trim, Comp |
@@ -4145,7 +4192,9 @@ const std::vector<EffectKind>& ownLayoutKinds()
                                                  EffectKind::eq, EffectKind::delay, EffectKind::reverb, EffectKind::limiter, EffectKind::filter,
                                                  EffectKind::distortion, EffectKind::chorus, EffectKind::utility, EffectKind::lofi,
                                                  EffectKind::crossover, EffectKind::pitchShift, EffectKind::freqShift, EffectKind::rhythmGain,
-                                                 EffectKind::volumeGate };
+                                                 EffectKind::volumeGate,
+                                                 // round 190yz
+                                                 EffectKind::timeprism };
     return kinds;
 }
 
@@ -4225,6 +4274,7 @@ const Layout& layoutFor (EffectKind kind)
         case EffectKind::strikeShaper: l = strikeLayout(); break;
         case EffectKind::anvilBus: l = anvilLayout(); break;
         case EffectKind::diptych: l = diptychLayout(); break; // round 190vk
+        case EffectKind::timeprism: l = timeprismLayout(); break; // round 190yz
         case EffectKind::surroundPanner: l = surroundPannerLayout(); break; // round 190ya
         case EffectKind::epochVerb: l = captionsAbove (epochVerbLayout()); break;
         case EffectKind::atrium: l = captionsAbove (atriumLayout()); break;
