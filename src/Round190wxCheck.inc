@@ -62,7 +62,7 @@
                 i18n::apply (lang);
                 for (const char* key : { "This file is damaged or incomplete, so LYNX did not open it, and nothing was changed. Open a backup or an earlier copy of it, or ask for the file again.",
                                          "Crash-prone plugins run in a separate process (LYNX)",
-                                         "Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip.",
+                                         "Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip.",
                                          "Cancelling... Your current project stays open." })
                     if (tr (key) == juce::String (key))
                         untranslated.add (lang);

@@ -508,8 +508,8 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     chordBox.iconLit = [this] { return chordBox.getSelectedId() > 1; };
     scaleBox.iconLit = [this] { return scaleIndex() > 0; };
 
-    colourButton.setTooltip (trKeys ("Note colour: new notes get this colour. Click: choose it, colour the selection ({0}), "
-                                     "select by colour ({1})",
+    colourButton.setTooltip (trKeys ("Note color: new notes get this color. Click: choose it, color the selection ({0}), "
+                                     "select by color ({1})",
                                      { ui::keytext::action ("pianoRoll.colourSelected"), ui::keytext::action ("pianoRoll.selectByColour") }));
     ui::setQuickTip (colourButton, tr ("Note color"));
     colourButton.setWantsKeyboardFocus (false);

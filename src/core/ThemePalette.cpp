@@ -123,6 +123,10 @@ Palette derivePalette (std::uint32_t accentIn, std::uint32_t backgroundIn)
     p.textSecondary = withContrast (p.textSecondary, p.bg3, textContrastFloor);
     p.textDisabled = withContrast (p.textDisabled, p.bg3, disabledContrastFloor);
     p.outline = withContrast (p.outline, p.bg4, partContrastFloor); // (controls also sit on bg4 toolbars)
+    // round 190yv (the "Light" preset): the accent's hover shade, made lighter for a dark theme, is the touched number
+    // box's digits on bg0: on a light background it darkens until it reaches the parts' floor
+    if (light)
+        p.accentHover = withContrast (p.accentHover, p.bg0, partContrastFloor);
     // round 190yv (the "High contrast" preset, audit K-a11yVision 5217cf): a pure black background asks for the most
     // contrast — the hairlines and outlines reach the parts' floor against every surface they divide (not only bg4), the
     // secondary text WCAG AAA (7:1), the disabled text the text floor (4.5:1). Only lifts: every floor above still holds

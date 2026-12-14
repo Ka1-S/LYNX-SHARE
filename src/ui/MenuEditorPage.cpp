@@ -385,7 +385,7 @@ void MenuEditorPage::paint (juce::Graphics& g)
 {
     g.setFont (theme::font (theme::type::small, true));
     g.setColour (theme::colour::textSecondary);
-    g.drawFittedText (trKeys ("Hide, move or colour the items of a menu, or add separators. Hidden items still run from the command palette ({0}) and from their shortcuts. Saved for you, not in the project.", { ui::keytext::action ("view.commandPalette") }),
+    g.drawFittedText (trKeys ("Hide, move or color the items of a menu, or add separators. Hidden items still run from the command palette ({0}) and from their shortcuts. Saved for you, not in the project.", { ui::keytext::action ("view.commandPalette") }),
                       getLocalBounds().withHeight (36), juce::Justification::topLeft, 2, 1.0f);
 }
 

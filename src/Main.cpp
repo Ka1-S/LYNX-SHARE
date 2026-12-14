@@ -11989,7 +11989,7 @@ private:
                      || parsed["mixer"][1]["effects"][0]["params"].size() > lynx::voiceshift::revision
                      || parsed["mixer"][3]["effects"][0]["params"].size() > lynx::mixsuite::hush::timing)
                 rollup030Result = "ERROR effects";
-            else if (copy.json.contains ("mixSnapshots") || ! said ("Mix snapshots") || ! said ("Automation clip colours")
+            else if (copy.json.contains ("mixSnapshots") || ! said ("Mix snapshots") || ! said ("Automation clip colors")
                      || std::any_of (back->automations.begin(), back->automations.end(), [] (const lynx::Automation& a) { return a.colour != 0; }))
                 rollup030Result = "ERROR view items";
             else if (! wtEmpty || ! said ("Helix is not in this release"))
@@ -12104,7 +12104,7 @@ private:
                      ! plain.ok || std::any_of (plain.lost.begin(), plain.lost.end(), [] (const lynx::olderlynx::Loss& l) {
                          const auto t = juce::String (l.text);
                          return t.startsWith ("Tetra") || t.contains ("MPE") || t.contains ("Pattern Block") || t.contains ("Voice Shift")
-                                || t.contains ("Ridge") || t.contains ("Hush") || t.startsWith ("Automation clip colours") || t.startsWith ("Mix snapshots")
+                                || t.contains ("Ridge") || t.contains ("Hush") || t.startsWith ("Automation clip colors") || t.startsWith ("Mix snapshots")
                                 || t.startsWith ("Helix") || t.contains ("Echoform") || t.contains ("Halo") || t.contains ("Lattice") || t.contains ("LuxeVerb")
                                 || t.contains ("Texture") || t.contains ("Beats'") || t.startsWith ("Warped") || t.contains ("deactivated")
                                 || t.contains ("Facet") || t.contains ("MIDI Out") || t.contains ("hosted CLAP") || t.contains ("nested Playlist")

@@ -357,7 +357,7 @@ public:
         });
         button (getButton, tr ("Get"), tr ("Download the link into Documents/LYNX/Downloaded and analyze it"), "get", [this] { fetch (linkBox.getText()); });
        #if LYNX_DOWNLOADER
-        getButton.setTooltip (downloader::trd ("Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)"));
+        getButton.setTooltip (downloader::trd ("Download the link's audio into Documents/LYNX/Downloaded and analyze it (a page through the downloader)"));
        #endif
         for (auto* t : { &useTempo, &useKey })
         {
