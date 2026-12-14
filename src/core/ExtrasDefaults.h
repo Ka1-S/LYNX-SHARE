@@ -128,6 +128,9 @@ inline constexpr std::string_view onSince0135[] = {
     // round 190wm (issue #468, the owner's decision): the output guard mutes only a signal that blew up (NaN / inf, +60 dBFS,
     // or over +24 dBFS for 0.3 s); a sane signal passes bit-exact. "FL-exact" turns it off
     "audio.outputGuard",
+    // round 190yw (audit J-undo, the coordinator's decision): Undo / Undo backwards on top of the Piano roll's Edit menu
+    // (FL has them only in its main Edit menu); two menu items, no gesture: "FL-exact" turns it off
+    "pianoRoll.undoItems",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

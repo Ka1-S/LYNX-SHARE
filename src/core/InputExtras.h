@@ -16,6 +16,11 @@ namespace lynx::inputextras
 {
 inline bool mapModesInPattern = false; // ui-options.txt "mapModesPattern"
 inline bool velocityKeys = false;      // ui-options.txt "typingVelocityKeys"
+// "pianoRoll.undoItems" (audit J-undo:3.0:648480): the Piano roll's Edit menu starts with the main Edit menu's Undo items.
+// FL Studio's Piano roll Edit menu has none (FLEngine DFM EEEditMenu: Cut, Copy, Paste, ...; its Undo is the main Edit
+// menu's): a LYNX extra, on by default (no FL gesture changes, two menu items only); off and in FL-exact the Piano roll's
+// Edit menu is FL's.
+inline bool pianoRollUndo = true;      // ui-options.txt "pianoRollUndoItems"
 
 // Whether the map modes may be on in a layout: always in Clip-launch; in Pattern with the extra; never in Simple
 constexpr bool mapModesAllowed (bool clipLaunch, bool patternLayout, bool extraOn) noexcept

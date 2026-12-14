@@ -14751,3 +14751,5 @@ countries: tw hk mo
 "While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here." = "電腦鍵盤演奏音符時，C 將力度降低 20，V 提高 20，與 Ableton Live 的電腦鍵盤相同；這兩個鍵隨後不再演奏音符。它唯一的開關在這裡。"
 "Typing keyboard velocity: {0}" = "電腦鍵盤力度：{0}"
 "Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link：尚未找到其他 Link 應用程式。對方應用程式必須在同一網路中，防火牆也可能正在封鎖 Link（UDP 連接埠 20808）：請在私人網路上允許 LYNX SHARE。"
+"Undo in the Piano roll's Edit menu (LYNX)" = "鋼琴捲軸編輯選單中的復原 (LYNX)"
+"The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here." = "鋼琴捲軸的編輯選單以主編輯選單的「復原」和「向後復原」開頭（在 Clip-launch 與 Simple 版面中為「復原」和「重做」）。FL Studio 只在其主編輯選單中提供它們：關閉此項即為 FL 的鋼琴捲軸選單。唯一的開關在這裡。"

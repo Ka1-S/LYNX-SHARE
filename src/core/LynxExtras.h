@@ -520,6 +520,10 @@ inline constexpr Item items[] = {
     { "typing.velocityKeys", TR_NOOP ("Controllers"), TR_NOOP ("C and V set the typing keyboard's velocity (LYNX)"),
       TR_NOOP ("While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here."),
       "ui-options.txt:typingVelocityKeys" },
+    // round 190yw (audit J-undo:3.0:648480, core/InputExtras.h): on by default (two menu items, no FL gesture changes)
+    { "pianoRoll.undoItems", TR_NOOP ("Piano Roll"), TR_NOOP ("Undo in the Piano roll's Edit menu (LYNX)"),
+      TR_NOOP ("The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here."),
+      "ui-options.txt:pianoRollUndoItems" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

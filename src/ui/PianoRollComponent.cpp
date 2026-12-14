@@ -4,6 +4,7 @@
 #include "ui/ShotShowing.h"
 #include "core/HoverReadout.h" // round 190tb
 #include "core/ArrowKeys.h" // round 190tb
+#include "core/InputExtras.h" // round 190yw (J-undo: the LYNX extra "pianoRoll.undoItems")
 #include "engine/SafeWrite.h"
 #include "ui/WorkflowExtras.h" // round 190pf (the chord highlight switch)
 #include "ui/FlMods.h"
@@ -7995,11 +7996,12 @@ juce::PopupMenu PianoRollComponent::editMenu()
     const auto hasTime = timeFrom >= 0 && timeTo > timeFrom;
     const auto grid = gridTicks();
     juce::PopupMenu menu;
-    // round 190yw (J-undo): the app's Undo on top, so the Piano roll's own menu reaches it too. FL 2026's EE Edit menu
-    // (FLEngine DFM EEEditMenu: Cut, Copy, Paste, Duplicate, ...) has none; FL's Undo is the main Edit menu's
-    // (ShortcutsModule EditUndoAction "Undo" Ctrl+Z, EditUndoBackwardsAction "Undo backwards" Ctrl+Alt+Z): the same
-    // items and words here, Live's Undo / Redo in the Clip-launch and Simple layouts (as the main Edit menu)
-    if (runAppAction != nullptr)
+    // round 190yw (J-undo; LYNX extra "pianoRoll.undoItems", core/InputExtras.h): the app's Undo on top, so the Piano
+    // roll's own menu reaches it too. FL 2026's EE Edit menu (FLEngine DFM EEEditMenu: Cut, Copy, Paste, Duplicate, ...)
+    // has none; FL's Undo is the main Edit menu's (ShortcutsModule EditUndoAction "Undo" Ctrl+Z, EditUndoBackwardsAction
+    // "Undo backwards" Ctrl+Alt+Z): the same items and words here, Live's Undo / Redo in the Clip-launch and Simple
+    // layouts (as the main Edit menu). The extra off (and in FL-exact): FL's menu, without them
+    if (runAppAction != nullptr && inputextras::pianoRollUndo)
     {
         const auto flStyle = layoutstyle::current() == layoutstyle::Style::pattern;
         menu.addItem (tr ("Undo") + keyText ("edit.undo"), engine.canUndo() || (flStyle && engine.canRedo()), false,

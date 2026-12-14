@@ -97,3 +97,17 @@ TEST (misc190yw_map_modes_and_typing_velocity_extras)
     }
     CHECK (mapListed && velocityListed);
 }
+
+// J-undo (the coordinator's decision): FL's Piano roll Edit menu has no Undo, so the Undo items there are a LYNX extra,
+// on by default, off in FL-exact (then the menu is FL's)
+TEST (misc190yw_piano_roll_undo_items_are_an_extra)
+{
+    using namespace lynx;
+    CHECK (extras::defaultOn ("pianoRoll.undoItems") && ! extras::flExactOn ("pianoRoll.undoItems"));
+    CHECK (inputextras::pianoRollUndo == extras::defaultOn ("pianoRoll.undoItems"));
+    bool listed = false;
+    for (const auto& item : extras::items)
+        if (item.id == std::string_view ("pianoRoll.undoItems"))
+            listed = item.note.ends_with ("Its only switch is here.") && extras::uiKeyOf (item) == "pianoRollUndoItems";
+    CHECK (listed);
+}

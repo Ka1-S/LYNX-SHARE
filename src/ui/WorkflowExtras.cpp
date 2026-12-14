@@ -270,6 +270,8 @@ bool readUiOption (const juce::String& key, bool on)
         inputextras::mapModesInPattern = on;
     else if (key == "typingVelocityKeys") // round 190yw (F-typingKeyboard)
         inputextras::velocityKeys = on;
+    else if (key == "pianoRollUndoItems") // round 190yw (J-undo, LYNX extra, on)
+        inputextras::pianoRollUndo = on;
     else if (key == "channelVolumeCue") // issue #376 (round 190xm)
         clipcues::channelVolume = on;
     else if (key == "insertSoloCue") // issue #377 (round 190xm)
@@ -456,7 +458,8 @@ juce::String uiOptionsText()
            + "\nshortToolSets=" + juce::String (layoutstyle::shortToolSets ? 1 : 0) // (round 190xw, B8)
            // (round 190yw: written only when on)
            + (inputextras::mapModesInPattern ? juce::String ("\nmapModesPattern=1") : juce::String())
-           + (inputextras::velocityKeys ? juce::String ("\ntypingVelocityKeys=1") : juce::String());
+           + (inputextras::velocityKeys ? juce::String ("\ntypingVelocityKeys=1") : juce::String())
+           + "\npianoRollUndoItems=" + juce::String (inputextras::pianoRollUndo ? 1 : 0); // (round 190yw, J-undo: on by default)
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -588,6 +591,8 @@ std::optional<bool> extraOn (std::string_view id)
         return inputextras::mapModesInPattern;
     if (id == "typing.velocityKeys") // round 190yw
         return inputextras::velocityKeys;
+    if (id == "pianoRoll.undoItems") // round 190yw (J-undo)
+        return inputextras::pianoRollUndo;
     if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
         return clipcues::channelVolume;
     if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)
@@ -786,6 +791,8 @@ bool setExtra (std::string_view id, bool on)
         inputextras::mapModesInPattern = on;
     else if (id == "typing.velocityKeys") // round 190yw
         inputextras::velocityKeys = on;
+    else if (id == "pianoRoll.undoItems") // round 190yw (J-undo)
+        inputextras::pianoRollUndo = on;
     else if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
         clipcues::channelVolume = on;
     else if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)
