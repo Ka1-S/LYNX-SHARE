@@ -2041,8 +2041,11 @@ public:
                                                                : n.file.getFileNameWithoutExtension();
             const auto bold = (n.folder && n.expanded) || n.current || n.kind == Kind::project;
             // round 190iz: FL's tree face one step larger (FM-9); Live's list a step smaller. Round 190je: the FL tree is
-            // condensed with FL-style labels on (theme::labelFont = theme::font while the option is off)
-            const juce::Font font (live ? theme::font (theme::type::small, bold) : theme::labelFont (theme::type::body + 1.0f, bold));
+            // condensed with FL-style labels on (theme::labelFont = theme::font while the option is off). Round 190yn: a name
+            // wider than its row takes the condensed face at the same size first (theme::labelFontToFit, as the Mixer strip
+            // and Playlist track names since round 190wt), so ru's "Initialized controls" shows whole in the default tree
+            const juce::Font font (live ? theme::font (theme::type::small, bold)
+                                        : theme::labelFontToFit (name, theme::type::body + 1.0f, bold, (float) text.getWidth()));
             g.setFont (font);
 
             auto nameColour = playing ? accentHover : n.folder || i == hovered || i == selected ? textPrimary : textPrimary.withAlpha (0.86f);
