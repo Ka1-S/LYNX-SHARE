@@ -74,6 +74,7 @@
 #include "core/DetailChain.h"
 #include "core/SessionMixer.h"
 #include "core/PlaylistOps.h"
+#include "core/PluginDrop.h" // (round 190yz rackcmd check)
 #include "core/LastTweaked.h"
 #include "core/ClipOps.h"
 #include "core/TransportEdit.h" // (round 190jz: --issueshot190jz)
@@ -3343,6 +3344,19 @@ public:
             const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
             const auto result = round190yoCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190yo=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--rackcmd190yztest"))
+        {
+            // LYNX --rackcmd190yztest report.txt [shot prefix] [--lang xx] (round 190yz rackcmd: Live's mappable rack
+            // variation commands and chain / pad extract): src/RackCmd190yzCheck.inc
+            juce::String log;
+            const auto i = args.indexOf ("--rackcmd190yztest");
+            const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            const auto result = rackcmd190yzCheck (log, shots);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "rackcmd190yz=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -26450,6 +26464,7 @@ private:
 #include "Round190y6Check.inc" // round 190y6: issue #451, a Channel rack row's own step length (polyrhythm), loop points in its steps
 #include "Round190y2Check.inc" // round 190y2: issue #426 part 2 (range stretch, several ranges), 190xw leftovers (Live returns, Duplicate track)
 #include "Round190yoCheck.inc" // round 190yo: audit batch B14 (FPC drop, Drum Rack pad copy, chain paste, zone menu, FLEX)
+#include "RackCmd190yzCheck.inc" // round 190yz rackcmd: rack variation commands (map strip, learn, firing), chain / pad extract
 #include "Round190yqCheck.inc" // round 190yq: audit batch B13 (Show empty patterns, row hover, Edison keys, rescan hint)
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)

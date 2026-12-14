@@ -144,59 +144,31 @@ TEST (rackcmd190yz_mapping_fires_and_follows_its_rack)
     CHECK (unmap (again, launch, Mode::midi) == 1 && again.remoteMappings.empty());
 }
 
-TEST (rackcmd190yz_mappings_save_load_and_old_files_stay_identical)
+TEST (rackcmd190yz_rack_command_mappings_follow_mixer_slots)
 {
     using namespace lynx;
     using namespace lynx::remotemap;
-    // a project without rack mappings writes exactly what it wrote before (no new field), and reads back the same
-    auto plain = rackcmd190yz::songWithRackChannel();
-    assignKey (plain, Target::of (RemoteAction::play), 'P');
-    const auto plainText = ProjectFile::toJson (plain, false);
-    CHECK (! plainText.contains ("latestVariation"));
-    juce::String error;
-    const auto plainBack = ProjectFile::fromJson (plainText, error);
-    CHECK (plainBack.has_value() && ProjectFile::toJson (*plainBack, false) == plainText);
-    CHECK (plainBack->remoteMappings.size() == 1 && plainBack->remoteMappings[0].target.kind == AutomationTargetKind::none);
-    // launching a variation (the session's latest) changes nothing in the file
-    auto launched = plain;
-    rack::launchVariation (launched.channels[0].patcher, 1);
-    auto reference = plain;
-    rack::rackOf (reference.channels[0].patcher)->selectedVariation = 1;
-    rack::setMacro (reference.channels[0].patcher, 0, 60.0f);
-    CHECK (ProjectFile::toJson (launched, false) == ProjectFile::toJson (reference, false));
-
-    // rack commands keep their rack (a channel's and a mixer slot's) through a save and a load
-    auto song = rackcmd190yz::songWithRackChannel();
+    // (the .lynx save / load round trip is checked in the app: --rackcmd190yztest, src/RackCmd190yzCheck.inc)
+    Song song;
     song.mixer.resize (3);
+    song.mixer[2].effects.push_back (makeEffectSlot (EffectKind::utility));
     song.mixer[2].effects.push_back (rack::makeRackSlot (RackDoc::Kind::audioEffect));
     AutomationTarget slotRack;
     slotRack.kind = AutomationTargetKind::effectParam;
     slotRack.index = 2;
+    slotRack.slot = 1;
+    CHECK (rack::rackAt (song, slotRack) == &song.mixer[2].effects[1].patcher);
     slotRack.slot = 0;
-    CHECK (rack::rackAt (song, slotRack) == &song.mixer[2].effects[0].patcher);
-    for (const auto a : { RemoteAction::rackVariationLaunch, RemoteAction::rackVariationUp, RemoteAction::rackVariationDown,
-                          RemoteAction::rackVariationSelect, RemoteAction::rackVariationLatest, RemoteAction::rackVariationNew })
-        CHECK (assignMidi (song, Target::rackCommand (a, rackcmd190yz::channelRack (0)), { 1, 30 + (int) a, 2 }) == Refusal::none);
+    CHECK (rack::rackAt (song, slotRack) == nullptr); // (a plain effect is no rack)
+    slotRack.slot = 1;
     CHECK (assignKey (song, Target::rackCommand (RemoteAction::rackVariationNew, slotRack), 'N') == Refusal::none);
-    const auto text = ProjectFile::toJson (song, false);
-    const auto back = ProjectFile::fromJson (text, error);
-    CHECK (back.has_value() && back->remoteMappings == song.remoteMappings && ProjectFile::toJson (*back, false) == text);
-    CHECK (back->remoteMappings.size() == 7 && back->remoteMappings[6].target == slotRack && back->remoteMappings[6].key == 'N'
-           && back->remoteMappings[1].action == RemoteAction::rackVariationUp && back->remoteMappings[1].port == 2);
-    // a rack command whose rack is missing in the file is left out on load (as a parameter mapping without a target)
-    auto parsed = juce::JSON::parse (text);
-    auto removed = 0;
-    if (auto* list = parsed["remoteMappings"].getArray())
-        for (auto& m : *list)
-            if ((int) m.getProperty ("action", -1) == (int) RemoteAction::rackVariationNew)
-                if (auto* o = m.getDynamicObject(); o != nullptr && o->hasProperty ("target"))
-                {
-                    o->removeProperty ("target");
-                    ++removed;
-                }
-    CHECK (removed == 2);
-    const auto dropped = ProjectFile::fromJson (juce::JSON::toString (parsed), error);
-    CHECK (dropped.has_value() && dropped->remoteMappings.size() == 5);
+    CHECK (song.remoteMappings.size() == 1 && song.remoteMappings[0].target == slotRack);
+    // the slot before it goes: the mapping follows the rack to slot 0; the rack goes: so does the mapping
+    song.removeEffectSlot (2, 0);
+    CHECK (song.remoteMappings.size() == 1 && song.remoteMappings[0].target.slot == 0
+           && rack::rackAt (song, song.remoteMappings[0].target) == &song.mixer[2].effects[0].patcher);
+    song.removeEffectSlot (2, 0);
+    CHECK (song.remoteMappings.empty());
 }
 
 TEST (rackcmd190yz_extract_chain_and_pad_to_new_tracks)
