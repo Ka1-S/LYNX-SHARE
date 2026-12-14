@@ -9,6 +9,7 @@
 
 #include "core/Biquad.h"
 #include "core/Effects.h"
+#include "core/FastMath.h"
 #include "core/LrCrossover.h"
 
 // REA_rodada119. Literature behind the two engines:
@@ -723,12 +724,16 @@ public:
                 const auto e = 0.5 * ((double) band[0][b] * band[0][b] + (double) band[1][b] * band[1][b]);
                 auto& pw = power[(std::size_t) b];
                 pw = e + (pw - e) * (e > pw ? detA : detR);
-                const auto levelDb = 10.0 * std::log10 (2.0 * pw + 1e-30); // a sine reads its peak level
+                // round 190ym (EffectSlot::engineRev 10, 190yf's D4): LYNX's own log10 / exp2 (under 1e-15 relative:
+                // the float gains match the C library's but for the last bit now and then) instead of two libm calls
+                // per band and sample
+                const bool fast = engineRev >= 10;
+                const auto levelDb = 10.0 * (fast ? fastmath::log10 (2.0 * pw + 1e-30) : std::log10 (2.0 * pw + 1e-30)); // a sine reads its peak level
                 const auto target = -reductionDb (tuning, b, levelDb, amt);
                 auto& g = gainDb[(std::size_t) b];
                 g = target + (g - target) * (target > g ? openC : closeC);
                 sumRed[(std::size_t) b] += -g;
-                const auto lin = (float) dbToGain (g);
+                const auto lin = (float) (fast ? fastmath::exp2 (g * 0.16609640474436811) : dbToGain (g));
                 yl += lin * band[0][b];
                 yr += lin * band[1][b];
                 dl += (1.0f - lin) * band[0][b];
@@ -751,8 +756,10 @@ public:
     {
         return k >= 0 && k <= bands ? meter[(std::size_t) k].load (std::memory_order_relaxed) : 0.0f;
     }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
 private:
+    int engineRev = 0;
     Tuning tuning;
     Track track;
     double sr = 48000.0, detA = 0.0, detR = 0.0, openC = 0.0, closeC = 0.0;

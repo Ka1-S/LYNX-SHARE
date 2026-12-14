@@ -94,6 +94,7 @@
 #include "core/BeepMap.h"
 #include "core/Sawer.h"
 #include "core/Slayer.h"
+#include "core/FxSleep.h"
 #include "core/Toxic.h"
 #include "core/Harmless.h"
 #include "core/Harmor.h"
@@ -8535,6 +8536,34 @@ TEST (pitch_correction_bypass_is_a_pure_delay)
     CHECK (worst < 1e-5f);
 }
 
+TEST (pitch_correction_fl_render_preroll_and_no_pdc)
+{
+    // Round 190ym (EffectSlot::engineRev 10): FL's Pitcher reports no latency, and FL's render runs it on 256 samples
+    // of silence before the song; a slot below revision 10 keeps 9 samples of latency and no pre-roll
+    std::vector<float> in (48000);
+    for (std::size_t i = 0; i < in.size(); ++i)
+        in[i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 452.0 * (double) i / 48000.0);
+    auto slot = lynx::makeEffectSlot (lynx::EffectKind::pitchCorrect); // chromatic, instant, A 440
+    CHECK (slot.engineRev >= 10);
+    auto now = lynx::makeEffect (slot);
+    auto old = slot;
+    old.engineRev = 9;
+    auto ref = lynx::makeEffect (old);
+    now->prepare (48000.0);
+    ref->prepare (48000.0);
+    std::vector<float> zl (256, 0.0f), zr (256, 0.0f);
+    ref->process (zl.data(), zr.data(), 256, old.params, 120.0); // the pre-roll by hand
+    auto l = in, r = in, l2 = in, r2 = in;
+    for (std::size_t i = 0; i < l.size(); i += 480)
+    {
+        now->process (l.data() + i, r.data() + i, 480, slot.params, 120.0);
+        ref->process (l2.data() + i, r2.data() + i, 480, old.params, 120.0);
+    }
+    CHECK (l == l2 && r == r2);
+    CHECK (now->latencySamples() == 0);
+    CHECK (ref->latencySamples() == 9);
+}
+
 TEST (pitch_correction_formant_path)
 {
     // Formant on: PSOLA keeps the correction (output pitch = grain spacing) while Gender resamples the grains:
@@ -10808,8 +10837,11 @@ TEST (harmless_rack)
         rms[4 + 4 * (7 + 13 * 3 + 12)] = 1; // RMS detector on the master (decoded in REA_rodada40)
         CHECK (lynx::hlfx::makeMaximusPreset (rms) != nullptr);
         auto masterMid = st;
-        masterMid[0x1fc] = 1; // "Master Mid mode": not decoded
+        masterMid[0x1fc] = 1; // "Master Mid mode": only where asked for (round 190ym: the Maximus effect, from revision 10)
         CHECK (lynx::hlfx::makeMaximusPreset (masterMid) == nullptr);
+        const auto mid = lynx::hlfx::makeMaximusPreset (masterMid, lynx::hlfx::MaximusBuild::shared, false, true);
+        CHECK (mid != nullptr && lynx::hlfx::maximusMidMode (*mid));
+        CHECK (lynx::hlfx::makeMaximusPreset (masterMid, lynx::hlfx::MaximusBuild::soundgoodizer, false, true) == nullptr);
     }
 }
 
@@ -14458,7 +14490,10 @@ TEST (fruity_phaser_engine)
     if (slot)
     {
         CHECK (lynx::phaserfx::fromParams (slot->params.data()) == ouch);
-        auto fx = lynx::makeEffect (*slot);
+        // the DLL goldens have no pre-roll: a slot below revision 10 (round 190ym) starts its LFO at phase 0
+        auto old = *slot;
+        old.engineRev = 9;
+        auto fx = lynx::makeEffect (old);
         fx->prepare (48000.0);
         std::vector<float> l (4096), r (4096);
         for (int n = 0; n < 4096; ++n)
@@ -14466,8 +14501,32 @@ TEST (fruity_phaser_engine)
             l[(std::size_t) n] = in[2 * (std::size_t) n];
             r[(std::size_t) n] = in[2 * (std::size_t) n + 1];
         }
-        fx->process (l.data(), r.data(), 4096, slot->params, 120.0);
+        fx->process (l.data(), r.data(), 4096, old.params, 120.0);
         CHECK (close (l[1000], -0.788047731f) && close (r[4095], -0.0348635167f));
+        // revision 10: FL's render pre-roll, one 256-sample block of silence after the flush, before the first sample
+        CHECK (slot->engineRev >= 10);
+        auto now = lynx::makeEffect (*slot);
+        now->prepare (48000.0);
+        std::vector<float> l2 (4096), r2 (4096), ref (2 * 4096 + 512, 0.0f);
+        for (int n = 0; n < 4096; ++n)
+        {
+            l2[(std::size_t) n] = in[2 * (std::size_t) n];
+            r2[(std::size_t) n] = in[2 * (std::size_t) n + 1];
+        }
+        now->process (l2.data(), r2.data(), 4096, slot->params, 120.0);
+        lynx::phaserfx::Engine e;
+        e.setRate (48000);
+        e.load (ouch);
+        e.reset();
+        e.render (ref.data(), ref.data(), 256);
+        std::copy (in.begin(), in.begin() + 2 * 4096, ref.begin());
+        for (int o = 0; o < 4096; o += 512)
+            e.render (ref.data() + 2 * o, ref.data() + 2 * o, 512);
+        bool same = true;
+        for (int n = 0; n < 4096; ++n)
+            same = same && l2[(std::size_t) n] == ref[2 * (std::size_t) n] && r2[(std::size_t) n] == ref[2 * (std::size_t) n + 1];
+        CHECK (same);
+        CHECK (! close (l2[1000], -0.788047731f) || ! close (r2[4095], -0.0348635167f)); // the LFO did move
     }
     auto v2 = bytes;
     v2[0] = 2; // FL reads only versions below 2
@@ -15722,6 +15781,146 @@ TEST (slayer_host_levels_and_automation)
     // the changes really change the sound: the same render without them differs
     const auto plain = lynx::slayer::renderReference (params, dll, { { 1, 52, vel, -1 } }, 44100.0, blocks * n + 1);
     CHECK (plain != ref);
+}
+
+TEST (slayer_sleep_exact)
+{
+    // round 190yp: FL Slayer skips its renders while it rests (Instrument::idle, the rack's beginChunk / idle / render
+    // order) bit for bit: the output and the whole engine state (slayer::stateDigest) equal the sleep-off run's, with
+    // settings (latch, mode, effect, mod wheel), channel pitch and tempo changed in the silence, notes in other modes and
+    // odd block sizes
+    const auto dll = slayerDll();
+    if (dll.empty() || ! lynx::slayerDllUsable (dll))
+        return;
+    const bool wasOn = lynx::fxsleep::enabled();
+    const double rate = 48000.0;
+    struct Step
+    {
+        double at;
+        int kind; // 0 note on, 1 note off, 2 parameter before the chunk, 3 parameter inside it (with notes), 4 channel pitch, 5 tempo
+        int a;
+        float b;
+    };
+    const std::vector<Step> script = {
+        { 0.0, 0, 48, 0.8f }, { 0.0, 0, 55, 0.7f }, { 0.5, 1, 48, 0 }, { 0.5, 1, 55, 0 },
+        { 1.5, 2, 26, 1.0f },        // latch on in the silence (the engine's idle count moves)
+        { 2.0, 2, 24, 3.0f / 5.0f }, // strum mode
+        { 2.3, 2, 28, 0.3f },        // mod wheel (a queued CC 1)
+        { 2.6, 4, 0, 0.5f },         // channel pitch (a pitch bend)
+        { 2.8, 5, 0, 97.0f },        // tempo
+        { 3.0, 2, 20, 9.0f / 15.0f }, // the chorus (never rests)
+        { 3.4, 2, 20, -1.0f },       // back to the run's effect
+        { 3.8, 2, 26, 0.0f },        // latch off
+        { 4.0, 0, 52, 0.9f }, { 4.0, 3, 13, 0.3f }, { 4.0, 0, 59, 0.6f }, { 4.3, 1, 52, 0 }, { 4.3, 1, 59, 0 },
+        { 6.0, 2, 24, 4.0f / 5.0f }, // solo glide
+        { 6.5, 0, 50, 0.8f }, { 6.7, 0, 57, 0.8f }, { 6.9, 1, 57, 0 }, { 7.0, 1, 50, 0 },
+        { 9.0, 2, 24, 0.0f }, { 9.0, 0, 60, 0.7f }, { 9.2, 1, 60, 0 },
+    };
+    static const int sizes[] = { 512, 333, 97, 256, 480, 128, 441, 64, 389, 1024, 17, 700 };
+    const auto total = (std::int64_t) (11.0 * rate);
+    struct Out
+    {
+        std::vector<float> l, r;
+        std::map<int, std::uint64_t> digests; // chunk index → state after its render
+        int skipped = 0;
+    };
+    // `want`: the chunks to take the state after (the sleep-on run's: after a wake, a step and at the end)
+    auto run = [&] (const std::vector<std::uint8_t>& st, int fx, bool sleep, const std::map<int, std::uint64_t>* want) {
+        lynx::fxsleep::setEnabled (sleep);
+        Out o;
+        o.l.assign ((std::size_t) total, 0.0f);
+        o.r.assign ((std::size_t) total, 0.0f);
+        lynx::ChannelDef c;
+        c.instrument = lynx::InstrumentKind::slayer;
+        c.pluginState = st;
+        c.samplePath = dll;
+        c.modelParams = { 0.0f };
+        auto inst = lynx::makeInstrument (lynx::InstrumentKind::slayer);
+        inst->configure (c, 140.0);
+        inst->prepare (rate);
+        const auto fxValue = fx >= 0 ? (float) fx / 15.0f : (float) lynx::slayerStateParams (st)[20] / 15.0f;
+        if (fx >= 0)
+            inst->setParameter (20, fxValue);
+        std::int64_t pos = 0;
+        int chunk = 0;
+        bool slept = false;
+        while (pos < total)
+        {
+            const auto n = (int) std::min<std::int64_t> (sizes[chunk % (int) std::size (sizes)], total - pos);
+            bool notes = false, stepHere = false;
+            for (const auto& s : script)
+            {
+                const auto at = (std::int64_t) (s.at * rate);
+                if (at < pos || at >= pos + n)
+                    continue;
+                stepHere = true;
+                notes = notes || s.kind == 0 || s.kind == 1 || s.kind == 3;
+                if (s.kind == 2)
+                    inst->setParameter (s.a, s.b < 0.0f ? fxValue : s.b);
+                else if (s.kind == 4 || s.kind == 5)
+                {
+                    if (s.kind == 4)
+                        c.sampler.pitch = s.b;
+                    inst->configure (c, s.kind == 5 ? (double) s.b : 140.0);
+                }
+            }
+            inst->beginChunk (n);
+            const auto last = pos + n >= total;
+            const auto wasAsleep = slept;
+            slept = ! notes && ! last && inst->idle();
+            if (slept)
+                ++o.skipped;
+            else
+            {
+                for (const auto& s : script)
+                    if (const auto at = (std::int64_t) (s.at * rate); at >= pos && at < pos + n)
+                    {
+                        if (s.kind == 3)
+                            inst->setParameter (s.a, s.b);
+                        else if (s.kind == 0)
+                            inst->noteOn (s.a, s.b);
+                        else if (s.kind == 1)
+                            inst->noteOff (s.a);
+                    }
+                inst->render (o.l.data() + pos, o.r.data() + pos, n, 0.8f, 0.7f);
+                if (want != nullptr ? want->count (chunk) != 0 : wasAsleep || stepHere || last)
+                    o.digests[chunk] = lynx::slayer::stateDigest (*inst);
+            }
+            pos += n;
+            ++chunk;
+        }
+        return o;
+    };
+    struct Case
+    {
+        const char* preset;
+        int fx; // −1: the preset's own
+        bool rests;
+    };
+    const Case cases[] = { { "BASS Ebass", -1, true }, { "ELEKTRO Pumpy Bass", -1, true }, { "BASS Slap 3", -1, true }, { "DIST WahWah", -1, true },
+                           { "BASS Ebass", 0, true }, { "BASS Ebass", 12, true }, { "BASS Ebass", 13, true }, { "BASS Ebass", 9, false },
+                           { "BASS Ebass", 14, false }, { "BASS Ebass", 1, false }, { "POWER Rock", -1, false } };
+    for (const auto& k : cases)
+    {
+        const auto st = slayerPreset (k.preset);
+        CHECK (! st.empty());
+        if (st.empty())
+            continue;
+        const auto on = run (st, k.fx, true, nullptr);
+        const auto off = run (st, k.fx, false, &on.digests);
+        CHECK (off.skipped == 0);
+        CHECK (off.l == on.l && off.r == on.r);
+        int compared = 0, same = 0;
+        for (const auto& [chunk, d] : on.digests)
+            if (const auto it = off.digests.find (chunk); it != off.digests.end())
+                ++compared, same += it->second == d;
+        CHECK (compared > 0 && same == compared);
+        CHECK (k.rests ? on.skipped > 100 : on.skipped == 0);
+        if (off.l != on.l || off.r != on.r || same != compared || (k.rests ? on.skipped <= 100 : on.skipped != 0))
+            std::printf ("  slayer sleep: %s fx %d: skipped %d, digests %d of %d, output %s\n", k.preset, k.fx, on.skipped, same, compared,
+                         off.l == on.l && off.r == on.r ? "same" : "DIFF");
+    }
+    lynx::fxsleep::setEnabled (wasOn);
 }
 
 TEST (slayer_and_fruity_dance_import)
@@ -18344,4 +18543,5 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190ygTests.inc" // round 190yg (0.1.35 engine parity part 6, instruments): SimSynth revision 14, Patcher passes the song on
 #include "Rollup190yjTests.inc" // rollup 190yj (0.1.35 integration): revisions 14 (190yg) and 15 (190wp's Sytrus FLAT, moved) apart
 #include "Formatsci190yhTests.inc" // round 190yh (0.1.35 B11 formats leftovers + B9 release process): FLM automation, DAWproject sends, MIDI export notes
+#include "Engine190ymTests.inc" // round 190ym (0.1.35 engine parity part 7, effects): Drum Buss ceiling, Waveshaper, Utility beyond 24 dB, effect revision 10
 #include "Timing190ykTests.inc" // round 190yk (0.1.35 batch B15, engine timing): revision 16, the Sampler end reads and the clip end fade

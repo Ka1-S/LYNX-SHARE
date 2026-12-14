@@ -81,6 +81,11 @@ public:
     void reset() noexcept;
     // Writes the wet signal only (the dry / wet mix is the caller's). The outputs may be the inputs.
     void process (const float* inLeft, const float* inRight, float* outLeft, float* outRight, int n, const Controls& c) noexcept;
+    // Round 190yp (exact sleep): n samples of exact zeros in, for a network whose lines and states hold exact zeros
+    // (nothing heard since reset()): moves what process() would — its modulator, glided controls and line lengths, write
+    // positions — with process()'s operations, sample by sample; the output would be exact zeros. Called with the same
+    // pieces process() would have had (the modulator is set up again at each one).
+    void rest (int n, const Controls& c) noexcept;
 
 private:
     struct Impl;

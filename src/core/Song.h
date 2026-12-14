@@ -1489,8 +1489,12 @@ struct EffectSlot
     // Echoform's delay-time glide is bounded, so a large jump of the time (1/4 -> 8/1) no longer runs the read
     // head backwards at ~128x through the line (a burst of noise); before: a plain 0.12 s one-pole glide. 9 (round 190xs):
     // Echoform's Hybrid engine (both laws) and Tape voicings glide a new time the same way, reading between samples while
-    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes). 16 (round 190yk; 10…15 are
-    // left to the rounds that run beside it): Vintage Phaser reports its up-sampler's 44 samples of latency, as FL does.
+    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes). 10 (round 190ym, 190yf's
+    // owner decision D4 through the plugin quality gate): CPU rewrites whose output moves only at float precision (Ember's
+    // classic curve in float with LYNX's own log2 / exp2, …), and the FL-parity fixes of that round for FL imports
+    // (Vintage Phaser's 44 samples of latency among them). 16 (round 190yk; 11…15 are left to the rounds that run beside
+    // it): Vintage Phaser reports its up-sampler's 44 samples of latency, as FL does (the same fix as 190ym's 10, found
+    // apart; merge 190yt keeps the report from 10).
     int engineRev = 16;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin

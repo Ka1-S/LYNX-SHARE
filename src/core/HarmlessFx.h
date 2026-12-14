@@ -33,8 +33,13 @@ std::vector<std::uint8_t> maximusStateAsV3 (const std::vector<std::uint8_t>& sta
 // or the older copy inside Soundgoodizer_x64.dll (16-bit saturation tables, another curve end; REA_rodada40 §3)
 enum class MaximusBuild { shared, soundgoodizer };
 // allCurveTypes (round 190wp, EffectSlot::engineRev 4): drawn curves with FL's other segment shapes (Double curve, Hold…)
-// are accepted; false (old slots, the Harmless / Harmor / Ogun / Vocodex compressors): such a state is refused, as before
-std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& state, MaximusBuild build, bool allCurveTypes = false);
+// are accepted; false (old slots, the Harmless / Harmor / Ogun / Vocodex compressors): such a state is refused, as before.
+// midModeOk (round 190ym): accept "Master mid mode" (state byte 0x1FC, v6+: the mid band's gain on the whole input; only the
+// shared build's, REA 190ym rea-maximus/NOTES.md); false = such states are not supported (nullptr), as before
+std::shared_ptr<const MaximusPreset> makeMaximusPreset (const std::vector<std::uint8_t>& state, MaximusBuild build, bool allCurveTypes = false,
+                                                       bool midModeOk = false);
+// round 190ym: true when the preset runs "Master mid mode"
+bool maximusMidMode (const MaximusPreset& preset) noexcept;
 
 class Maximus;
 

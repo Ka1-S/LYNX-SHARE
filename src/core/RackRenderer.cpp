@@ -4756,17 +4756,32 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     }
 
     // idle channel, no notes in this chunk and no PDC: nothing to do (neither clear nor sum into the mixer)
-    const auto hasDelay = (std::size_t) i < state.channelDelays.size() && state.channelDelays[(std::size_t) i] != nullptr
-                          && ! state.channelDelays[(std::size_t) i]->passesThrough(); // (round 190qh: a line moved to no delay)
-    const auto hasArp = ((std::size_t) i < state.arpeggiators.size() && state.arpeggiators[(std::size_t) i] != nullptr)
-                        || ((std::size_t) i < state.echoes.size() && state.echoes[(std::size_t) i] != nullptr);
+    // (round 190yp, M-idle: while the live engine sleeps stopped, a PDC line that took only exact +0 samples for its whole
+    // ring holds nothing but silence: the channel stays out while its instrument is idle, as one without a line; the
+    // ring keeps its zeros, so what comes out later is the same. Not while playing or rendering: there the idle
+    // instrument still renders, and its free-running state is part of the sound.)
+    const auto* line = (std::size_t) i < state.channelDelays.size() ? state.channelDelays[(std::size_t) i].get() : nullptr;
+    const auto lineEmpty = line != nullptr && sleepNow() && delayZerosLine[(std::size_t) i] == line && line->settled()
+                           && delayZeros[(std::size_t) i] >= line->ringLength();
+    const auto hasDelay = line != nullptr && ! line->passesThrough() && ! lineEmpty; // (round 190qh: a line moved to no delay)
+    // (round 190yp, M-idle: while the live engine sleeps stopped (sleepNow(): never playing, an export or a tool), an
+    // arpeggiator / echo delay at rest — nothing held, sounding or pending — adds nothing to a chunk without the channel's
+    // notes, so the channel stays out while its instrument is idle, as one without them. Not while playing or rendering:
+    // there the idle instrument still renders, and its free-running state (an LFO's phase) is part of the sound.)
+    const auto stoppedRest = sleepNow();
+    const auto busy = [stoppedRest] (const auto* unit) { return unit != nullptr && ! (stoppedRest && unit->resting()); };
+    const auto hasArp = ((std::size_t) i < state.arpeggiators.size() && busy (state.arpeggiators[(std::size_t) i].get()))
+                        || ((std::size_t) i < state.echoes.size() && busy (state.echoes[(std::size_t) i].get()));
     const auto* sources = state.hasMidiRoutes && (std::size_t) i < state.midiSources.size() && ! state.midiSources[(std::size_t) i].empty()
                               ? &state.midiSources[(std::size_t) i] : nullptr;
     const auto routed = [sources] (int channel) {
         return sources != nullptr && std::find (sources->begin(), sources->end(), channel) != sources->end();
     };
-    if (! hasDelay && ! hasArp && instrument.idle()
-        && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); }))
+    // (round 190yp: the notes first — an instrument asked idle() then skips this chunk for sure if it says yes: Sytrus
+    // replays a skipped chunk's time at the next beginChunk)
+    if (! hasDelay && ! hasArp
+        && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); })
+        && instrument.idle())
     {
         channelSilent[(std::size_t) i] = 1;
         releasingKeys[(std::size_t) i] = {}; // (round 190oa: no tail left)
@@ -5149,7 +5164,23 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 
     // PDC: this channel arrives before the track's others; delay until aligned
     if ((std::size_t) i < state.channelDelays.size() && state.channelDelays[(std::size_t) i] != nullptr)
-        state.channelDelays[(std::size_t) i]->process (l, r, n);
+    {
+        auto* line = state.channelDelays[(std::size_t) i].get();
+        // (round 190yp: the exact +0 run going in, counted only while the stopped engine sleeps, see the idle test above)
+        auto& zeros = delayZeros[(std::size_t) i];
+        if (delayZerosLine[(std::size_t) i] != line)
+            delayZerosLine[(std::size_t) i] = line, zeros = 0;
+        if (sleepNow())
+        {
+            auto plusZero = true;
+            for (int k = 0; k < n && plusZero; ++k)
+                plusZero = std::bit_cast<std::uint32_t> (l[k]) == 0u && std::bit_cast<std::uint32_t> (r[k]) == 0u;
+            zeros = plusZero ? std::min (zeros + n, 1 << 30) : 0;
+        }
+        else
+            zeros = 0;
+        line->process (l, r, n);
+    }
 }
 
 void RackRenderer::applyTrackEq (const MixerTrack& track, int t, bool bypassed, float* l, float* r, int n) noexcept

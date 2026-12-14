@@ -861,6 +861,12 @@ public:
     }
 
     void reset() noexcept override { engine.reset(); }
+    // Round 190ym (EffectSlot::engineRev 10): FL's Flush when playback starts (FL sends it to every plug-in as the transport
+    // starts, an export included): filters cleared, the gains jump to their targets (Engine::flush). FL's /R renders of
+    // the EQUO factory presets (audit035 bank) start at full level and null against LYNX at −82 dB after the first
+    // ~1000 samples, where LYNX's gains ramped up from 0 (FL / LYNX 222× at sample 0). Older slots keep the ramp.
+    void setPlaying (bool on) noexcept override { playing = on; }
+    void setEngineRev (int rev) noexcept override { flushOnPlay = rev >= 10; }
 
     // the editor drew in the band table: the running engine glides to the new values
     bool acceptState (const std::vector<std::uint8_t>& bytes) noexcept override
@@ -898,6 +904,9 @@ public:
         }
         if (bpm > 0)
             engine.setSamplesPerTick (rate * 60.0 / (bpm * 96.0)); // FL's default 96 ticks per beat (not confirmed)
+        if (flushOnPlay && playing && ! wasPlaying)
+            engine.flush(); // round 190ym
+        wasPlaying = playing;
         engine.process (left, right, n, sendLeft, sendRight);
     }
 
@@ -908,6 +917,7 @@ private:
     State state, next;
     StateHandoff<State> incoming;
     bool valid = false, haveParams = false;
+    bool playing = false, wasPlaying = false, flushOnPlay = false; // (round 190ym)
     double rate = 44100.0;
     float *sendLeft = nullptr, *sendRight = nullptr;
     EffectParams lastParams {};
