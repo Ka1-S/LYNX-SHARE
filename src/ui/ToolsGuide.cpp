@@ -2,12 +2,15 @@
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 
+#include <map>
+
 #include "engine/SafeWrite.h"
 #include "platform/Paths.h"
 #include "ui/CoachFind.h"
 #include "ui/EditorTools.h"
 #include "ui/HintBar.h"
 #include "ui/I18n.h"
+#include "ui/Icons.h"
 #include "ui/RowHover.h"
 #include "ui/NativeChild.h"
 #include "ui/Theme.h"
@@ -102,6 +105,33 @@ juce::Component* hostWindowOf (juce::Component& main, juce::Component& target)
         if (auto* content = rw->getContentComponent())
             return content;
     return top;
+}
+
+// Round 190zc-D (audit C-toolbar e041f5, K-icons 987a9c): each row's glyph, the one its control already shows in the app
+// (the toolbar's buttons, the window buttons, the Piano roll's chord box...). No new drawings: a row whose control has no
+// glyph of its own keeps an empty one. The editing tools take their tool button's; the instruments and effects the
+// Browser's plugin glyph.
+Icon glyphFor (const std::string& id)
+{
+    static const std::map<std::string, Icon> glyphs {
+        { "win.browser", Icon::browser }, { "win.channelRack", Icon::channelRack }, { "win.pianoRoll", Icon::pianoRoll },
+        { "win.playlist", Icon::playlist }, { "win.mixer", Icon::mixer }, { "win.clipGrid", Icon::sessionView },
+        { "win.liveArrangement", Icon::arrangementView }, { "win.audioEditor", Icon::scissors }, { "win.pluginPicker", Icon::pluginPicker },
+        { "win.settings", Icon::settings }, { "win.automation", Icon::automate }, { "win.controlMenu", Icon::rightClick },
+        { "win.pluginMonitor", Icon::graph }, { "win.pluginWindow", Icon::plugin }, { "win.slidePorta", Icon::slide },
+        { "win.patterns", Icon::pattern }, { "win.newProject", Icon::newFile }, { "win.sessionMixer", Icon::mixer },
+        { "simple.addTrack", Icon::plus }, { "simple.keyboard", Icon::keyboard }, { "simple.automation", Icon::automate },
+        { "tb.play", Icon::play }, { "tb.record", Icon::record }, { "tb.mode", Icon::song }, { "tb.metronome", Icon::metronome },
+        { "tb.typingPiano", Icon::keyboard }, { "tb.tapTempo", Icon::tapTempo }, { "tb.snap", Icon::magnet }, { "tb.pattern", Icon::pattern },
+        { "tb.masterVolume", Icon::mixer }, { "tb.cpu", Icon::graph }, { "tb.output", Icon::equalizer }, { "tb.undo", Icon::undo },
+        { "tb.save", Icon::save }, { "tb.export", Icon::exportAudio }, { "tb.stop", Icon::stop }, { "tb.countIn", Icon::countIn },
+        { "tb.waitInput", Icon::waitInput }, { "tb.blend", Icon::blend }, { "tb.loopRecord", Icon::loopRecord },
+        { "tb.stepEdit", Icon::stepEdit }, { "tb.multilink", Icon::link }, { "tb.punch", Icon::punch }, { "tb.masterPitch", Icon::tuningFork },
+        { "tb.open", Icon::open }, { "tb.redo", Icon::redo }, { "tb.recordOptions", Icon::mic }, { "tb.detectedChord", Icon::pianoRoll },
+        { "tool.chordStamp", Icon::chord }, { "help.palette", Icon::search },
+    };
+    const auto it = glyphs.find (id);
+    return it == glyphs.end() ? Icon::none : it->second;
 }
 
 const Row* findRow (const std::vector<Row>& rows, const std::string& id)
@@ -453,6 +483,73 @@ private:
     Guide& owner;
 };
 
+// --- the selected row's whole text, under the list --------------------------------------------------------------------
+// Round 190zc-D (audit C-toolsGuide 9df309, UX-toolsGuide-D02): a row shows one line of each text, cut at the list's width;
+// the selected row's full text (what it is, when to use it, where it is) is shown here, wrapped, so it is not only in the
+// tooltip. Painted only when the selection changes (no timer).
+class DetailText final : public juce::Component
+{
+public:
+    DetailText()
+    {
+        setComponentID ("toolsGuide.details");
+        setInterceptsMouseClicks (false, false);
+    }
+
+    void set (const juce::String& newWhat, const juce::String& newWhen, const juce::String& newWhere)
+    {
+        if (newWhat == what && newWhen == when && newWhere == where)
+            return;
+        what = newWhat;
+        when = newWhen;
+        where = newWhere;
+        repaint();
+    }
+    const juce::String& whatText() const noexcept { return what; }
+    const juce::String& whenText() const noexcept { return when; }
+    const juce::String& whereText() const noexcept { return where; }
+
+    // the height the three texts need at `width` (at most `maxHeight`)
+    int heightFor (int width, int maxHeight) const
+    {
+        const auto w = (float) juce::jmax (40, width - 2 * pad);
+        auto h = 2 * pad;
+        if (what.isNotEmpty())
+            h += textHeight (what, theme::font (theme::type::small), w);
+        for (const auto* t : { &when, &where })
+            if (t->isNotEmpty())
+                h += gap + textHeight (*t, theme::font (theme::type::caption), w);
+        return juce::jlimit (0, maxHeight, h);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        auto r = getLocalBounds().toFloat();
+        g.setColour (theme::colour::bg1);
+        g.fillRoundedRectangle (r, theme::radius::md);
+        g.setColour (theme::colour::border);
+        g.drawRoundedRectangle (r.reduced (0.5f), theme::radius::md, 1.0f);
+        auto area = getLocalBounds().reduced (pad);
+        const auto w = (float) area.getWidth();
+        const auto block = [&] (const juce::String& text, const juce::Font& font, juce::Colour colour) {
+            if (text.isEmpty() || area.getHeight() <= 0)
+                return;
+            const auto h = juce::jmin (area.getHeight(), textHeight (text, font, w));
+            g.setColour (colour);
+            g.setFont (font);
+            g.drawFittedText (text, area.removeFromTop (h), juce::Justification::topLeft, juce::jmax (1, (int) ((float) h / font.getHeight())), 1.0f);
+            area.removeFromTop (gap);
+        };
+        block (what, theme::font (theme::type::small), theme::colour::textPrimary);
+        block (when, theme::font (theme::type::caption), theme::colour::textSecondary);
+        block (where, theme::font (theme::type::caption), theme::colour::textSecondary.interpolatedWith (theme::colour::textPrimary, 0.3f));
+    }
+
+private:
+    static constexpr int pad = 8, gap = 3;
+    juce::String what, when, where;
+};
+
 // --- the guide's window -------------------------------------------------------------------------------------------------
 class Guide::Window final : public juce::Component,
                             private juce::ListBoxModel,
@@ -460,6 +557,7 @@ class Guide::Window final : public juce::Component,
 {
 public:
     static constexpr int rowHeight = 62;
+    static constexpr int glyphSize = 16, glyphColumn = glyphSize + 8; // (round 190zc-D)
 
     Window (Guide& g, std::vector<Row> all, const juce::String& query, int group, const std::string& selectedId)
         : owner (g), rows (std::move (all))
@@ -514,6 +612,7 @@ public:
         list.addKeyListener (this);
         addAndMakeVisible (list);
         rowHover.attach (list); // (round 190yq, audit K-feedback 2456cc: the row under the mouse)
+        addChildComponent (details); // (round 190zc-D, 9df309: the selected row's whole text)
 
         for (auto* b : { &showButton, &howtoButton, &wikiButton })
         {
@@ -597,6 +696,13 @@ public:
         r.removeFromTop (10);
         auto footer = r.removeFromBottom (32);
         r.removeFromBottom (10);
+        // round 190zc-D (9df309): the selected row's whole text under the list, as tall as it needs (at most a quarter of
+        // the list's room, so the list keeps its rows)
+        if (const auto h = details.isVisible() ? details.heightFor (r.getWidth(), juce::jmax (48, r.getHeight() / 4)) : 0; h > 0)
+        {
+            details.setBounds (r.removeFromBottom (h));
+            r.removeFromBottom (8);
+        }
         list.setBounds (r);
         for (auto* b : { &showButton, &howtoButton, &wikiButton })
             if (b->isVisible())
@@ -626,6 +732,14 @@ public:
         g.setColour (theme::colour::border.withAlpha (0.6f));
         g.fillRect (12, height - 1, width - 24, 1);
         auto r = juce::Rectangle<int> (0, 0, width, height).reduced (14, 6);
+        // round 190zc-D (e041f5, 987a9c): the control's own glyph in a column of its own; every row keeps the column, so
+        // the names line up whether a row has a glyph or not
+        {
+            auto column = r.removeFromLeft (glyphColumn);
+            if (row.glyph > 0 && row.glyph < iconCount)
+                icons::draw (g, (Icon) row.glyph, column.removeFromTop (20).withSizeKeepingCentre (glyphSize, glyphSize).toFloat(),
+                             isSelected ? theme::colour::textPrimary : theme::colour::textSecondary);
+        }
         auto line1 = r.removeFromTop (20);
         const auto small = theme::font (theme::type::small, true);
         if (! row.keys.empty())
@@ -786,6 +900,9 @@ private:
             auto* chip = chips[i + 1];
             chip->setButtonText ((i < 0 ? tr ("All") : tr (groupName ((Group) i))) + "  " + juce::String (n));
             chip->setToggleState (groupShown == i, juce::dontSendNotification);
+            // round 190zc-D (audit C-toolsGuide f8d158): a group with nothing to list can't be picked (dimmed); the group
+            // shown stays live, so it can be left
+            chip->setEnabled (n > 0 || groupShown == i);
         }
         rowHover.reset(); // (round 190yq: the rows moved under the mouse)
         list.updateContent();
@@ -800,6 +917,10 @@ private:
     void updateButtons()
     {
         const auto* r = selected();
+        // round 190zc-D (9df309, e03a99): the selected row's whole text: what it is, when to use it, where it is
+        if (r != nullptr)
+            details.set (str (r->what), str (r->when), str (r->where));
+        details.setVisible (r != nullptr);
         showButton.setEnabled (r != nullptr);
         howtoButton.setVisible (r != nullptr && r->howto >= 0);
         wikiButton.setVisible (r != nullptr && ! r->wiki.empty());
@@ -817,7 +938,13 @@ private:
     juce::TextEditor search;
     juce::OwnedArray<juce::TextButton> chips;
     juce::ListBox list;
+    DetailText details; // (round 190zc-D)
     ui::RowHover rowHover; // (round 190yq; after the list: detached first)
+
+public:
+    // (round 190zc-D: checks) the detail pane and the group chips
+    const DetailText& detailsForCheck() const noexcept { return details; }
+    juce::TextButton* chipForCheck (int group) const { return chips[group + 1]; }
 };
 
 // --- Guide ---------------------------------------------------------------------------------------------------------------
@@ -869,6 +996,8 @@ std::vector<Row> Guide::rows() const
             r.open = i.open;
             r.target = i.target;
             r.howto = i.howto;
+            r.keywords = i.keywords;
+            r.glyph = (int) glyphFor (r.id);
             out.push_back (std::move (r));
         }
     // the editing tools of the Piano roll (the Playlist's own Slip): editTools(), their keys from the key map. Round 190xj (K-docs):
@@ -893,11 +1022,22 @@ std::vector<Row> Guide::rows() const
         if ((bit & pattern) == 0 && layoutstyle::shortToolSets && ! inShortToolSet ((bit & simple) != 0, t.tool))
             r.target += "|in:playlist/id:moreTools";
         r.howto = inPlaylist ? howtowin::playlist : howtowin::pianoRoll;
+        r.glyph = (int) t.icon;
         out.push_back (std::move (r));
     }
     if (host.pluginRows)
         for (auto& r : host.pluginRows())
+        {
+            // round 190zc-D (audit C-toolsGuide e03a99): the instruments' and effects' "when" (by their category) and "where"
+            const auto generator = r.group == Group::instruments;
+            if (r.when.empty())
+                r.when = utf8 (tr (pluginWhen (r.categoryId, generator)));
+            if (r.where.empty())
+                r.where = utf8 (tr (pluginWhere (generator, layout)));
+            if (r.glyph == 0)
+                r.glyph = (int) Icon::plugin;
             out.push_back (std::move (r));
+        }
     return out;
 }
 
@@ -1199,6 +1339,24 @@ int Guide::listedForCheck() const
     if (auto* w = dynamic_cast<Window*> (windowContentPtr.getComponent()))
         return w->listed();
     return -1;
+}
+
+// round 190zc-D: the detail pane's three texts (none while it is hidden) and whether a group's chip can be clicked
+juce::StringArray Guide::detailsForCheck() const
+{
+    juce::StringArray out;
+    if (auto* w = dynamic_cast<Window*> (windowContentPtr.getComponent()))
+        if (const auto& d = w->detailsForCheck(); d.isVisible())
+            out.addArray ({ d.whatText(), d.whenText(), d.whereText() });
+    return out;
+}
+
+bool Guide::chipEnabledForCheck (int group) const
+{
+    if (auto* w = dynamic_cast<Window*> (windowContentPtr.getComponent()))
+        if (auto* chip = w->chipForCheck (group))
+            return chip->isEnabled();
+    return false;
 }
 
 juce::StringArray Guide::rowMenuForCheck (int row) const

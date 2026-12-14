@@ -1170,7 +1170,7 @@
   "name": "Epoch Verb",
   "cat": "reverb",
   "flp": "",
-  "desc": "Reverb with 22 algorithms covering halls, plates, rooms, chorused and random spaces and gated tails, in three colours of converter character.",
+  "desc": "Reverb with 22 algorithms covering halls, plates, rooms, chorused and random spaces and gated tails, in three colors of converter character.",
   "img": "art/epoch-verb-after-100.png",
   "wiki": {
    "intro": "Epoch Verb is a reverb effect slot plugin. It has 22 algorithms and three colours (1970s, 1980s and Now). Use it for halls, plates and rooms on sends or inserts.",
@@ -1883,7 +1883,7 @@
   "name": "Fruity Blood Overdrive",
   "cat": "distortion",
   "flp": "Fruity Blood Overdrive",
-  "desc": "An overdrive with a pre filter, a colour control, a large pre-amp knob with an x100 switch, and a post filter and gain.",
+  "desc": "An overdrive with a pre filter, a color control, a large pre-amp knob with an x100 switch, and a post filter and gain.",
   "img": "art/fruity-blood-overdrive-after-100.png",
   "wiki": {
    "intro": "An overdrive effect for mixer inserts. The signal passes a pre band filter, is driven by the pre-amp, then shaped by a post filter and gain. It opens the settings of the matching effect from an imported FL Studio project.",
@@ -5396,7 +5396,7 @@
   "name": "Pocket Phaser",
   "cat": "modulation",
   "flp": "",
-  "desc": "Six-stage phaser with feedback, a centre frequency, a tempo-synced or free LFO with three shapes, and a stereo phase offset. Rebuilt from FL Studio Mobile's Phaser.",
+  "desc": "Six-stage phaser with feedback, a center frequency, a tempo-synced or free LFO with three shapes, and a stereo phase offset. Rebuilt from FL Studio Mobile's Phaser.",
   "img": "thumbs/fx-pocket-phaser-71135523.png",
   "wiki": {
    "intro": "Pocket Phaser runs the sound through six first-order all-pass stages that an LFO sweeps, and adds the result on top of the dry signal. It is the engine that FL Studio Mobile projects (.flm) load their Phaser module on, with every value copied as it is, and it can also be added to any mixer slot.",
@@ -6307,7 +6307,7 @@
   "name": "Reeverb",
   "cat": "reverb",
   "flp": "Fruity Reeverb",
-  "desc": "Compact reverb with low and high cut, pre-delay, room size, diffusion, colour, decay and damping. It runs the engine of the FL Studio original.",
+  "desc": "Compact reverb with low and high cut, pre-delay, room size, diffusion, color, decay and damping. It runs the engine of the FL Studio original.",
   "img": "art/fruity-reeverb-after-100.png",
   "wiki": {
    "intro": "Reeverb is a simple reverb for a mixer insert, using the engine of FL Studio's first Fruity Reeverb. It opens the settings of that plugin when a .flp project is imported. Every control is a knob with a read-out beside it.",
@@ -9843,7 +9843,7 @@
   "name": "Plucked!",
   "cat": "synth",
   "flp": "Plucked!",
-  "desc": "Plucked string synthesizer using a Karplus-Strong delay line, with decay and colour knobs plus normalise, gate and widen switches.",
+  "desc": "Plucked string synthesizer using a Karplus-Strong delay line, with decay and color knobs plus normalize, gate and widen switches.",
   "img": "art/plucked-after-100.png",
   "wiki": {
    "intro": "Plucked is an engine for FL Studio's Plucked. Each note excites a string modelled by a delay line, so it sounds like a plucked string. It plays imported projects and its presets.",
@@ -10568,7 +10568,7 @@
   "name": "VFX Color Mapper",
   "cat": "controller",
   "flp": "VFX Color Mapper",
-  "desc": "A Patcher note processor that sends each note to a voice output and changes its note colour, depending on the colour it arrives with.",
+  "desc": "A Patcher note processor that sends each note to a voice output and changes its note color, depending on the color it arrives with.",
   "img": "thumbs/gen-vfx-color-mapper-f5b3721a.png",
   "wiki": {
    "intro": "One of the VFX note processors from FL Studio's Patcher. It has no sound of its own. It reads the note colour of each incoming note, which is the same as its MIDI channel, and routes it. Use it in a Patcher between a source and instruments.",
