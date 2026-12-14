@@ -514,6 +514,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     PlaylistComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
     // FL's middle + right click tool menu (round 190mp, DE-62): the editor's main menu = its window's ▾ items
     pianoRoll.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::pianoRoll, m); return m; };
+    pianoRoll.runAppAction = [this] (const std::string& id) { return runAction (id); }; // (round 190yw, J-undo)
     playlist.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::playlist, m); return m; };
     pianoRoll.onNoteNamesChanged = [this] { saveUiSettings(); };
     pianoRoll.onOpenChannelInstrument = [this] (int channel) { rack.showEditor (channel); }; // (issue #481, round 190xm)

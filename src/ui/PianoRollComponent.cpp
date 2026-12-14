@@ -7995,6 +7995,21 @@ juce::PopupMenu PianoRollComponent::editMenu()
     const auto hasTime = timeFrom >= 0 && timeTo > timeFrom;
     const auto grid = gridTicks();
     juce::PopupMenu menu;
+    // round 190yw (J-undo): the app's Undo on top, so the Piano roll's own menu reaches it too. FL 2026's EE Edit menu
+    // (FLEngine DFM EEEditMenu: Cut, Copy, Paste, Duplicate, ...) has none; FL's Undo is the main Edit menu's
+    // (ShortcutsModule EditUndoAction "Undo" Ctrl+Z, EditUndoBackwardsAction "Undo backwards" Ctrl+Alt+Z): the same
+    // items and words here, Live's Undo / Redo in the Clip-launch and Simple layouts (as the main Edit menu)
+    if (runAppAction != nullptr)
+    {
+        const auto flStyle = layoutstyle::current() == layoutstyle::Style::pattern;
+        menu.addItem (tr ("Undo") + keyText ("edit.undo"), engine.canUndo() || (flStyle && engine.canRedo()), false,
+                      [this] { runAppAction ("edit.undo"); });
+        if (flStyle)
+            menu.addItem (tr ("Undo backwards") + keyText ("edit.undoBackwards"), engine.canUndo(), false, [this] { runAppAction ("edit.undoBackwards"); });
+        else
+            menu.addItem (tr ("Redo") + keyText ("edit.redo"), engine.canRedo(), false, [this] { runAppAction ("edit.redo"); });
+        menu.addSeparator();
+    }
     menu.addItem (theme::mnemonic (tr ("Cut"), 't') + keyText ("pianoRoll.cut"), ! selection.empty(), false, [this] { copySelection(); deleteSelection(); });
     menu.addItem (theme::mnemonic (tr ("Copy"), 'C') + keyText ("pianoRoll.copy"), [this] { copySelection(); });
     menu.addItem (tr ("Copy ghost notes"), ! visibleGhostNotes().empty(), false, [this] { copyGhostNotes(); }); // (LYNX, round 177d)
