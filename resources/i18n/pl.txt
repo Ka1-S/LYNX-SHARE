@@ -1920,6 +1920,7 @@ countries: pl
 "Name and location" = "Nazwa i lokalizacja"
 "Information" = "Informacje"
 "Templates are .lynx projects in this folder (File › Save as template... puts one there)" = "Szablony to projekty .lynx w tym folderze (Plik › Zapisz jako szablon... umieszcza je tam)"
+"Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)" = "Szablony to projekty .lynx, .flp i .als w tym folderze i jego podfolderach (Plik › Zapisz jako szablon... umieszcza je tam)"
 "Folder" = "Folder"
 "Save it there now" = "Zapisz tam od razu"
 "Off: the project opens unsaved and asks where to go when you first save" = "Wył.: projekt otwiera się niezapisany i przy pierwszym zapisie pyta o miejsce"

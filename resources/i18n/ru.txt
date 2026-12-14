@@ -1920,6 +1920,7 @@ countries: ru by kz
 "Name and location" = "Имя и расположение"
 "Information" = "Информация"
 "Templates are .lynx projects in this folder (File › Save as template... puts one there)" = "Шаблоны — это проекты .lynx в этой папке (Файл › Сохранить как шаблон... кладет их туда)"
+"Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)" = "Шаблоны — это проекты .lynx, .flp и .als в этой папке и её подпапках (Файл › Сохранить как шаблон... кладет их туда)"
 "Folder" = "Папка"
 "Save it there now" = "Сохранить сейчас"
 "Off: the project opens unsaved and asks where to go when you first save" = "Выкл.: проект открывается несохраненным и спрашивает место при первом сохранении"

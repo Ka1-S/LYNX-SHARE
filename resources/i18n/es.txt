@@ -1920,6 +1920,7 @@ countries: es mx ar co cl pe ve
 "Name and location" = "Nombre y ubicación"
 "Information" = "Información"
 "Templates are .lynx projects in this folder (File › Save as template... puts one there)" = "Las plantillas son proyectos .lynx de esta carpeta (Archivo › Guardar como plantilla... guarda una ahí)"
+"Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)" = "Las plantillas son los proyectos .lynx, .flp y .als de esta carpeta y sus subcarpetas (Archivo › Guardar como plantilla... guarda una ahí)"
 "Folder" = "Carpeta"
 "Save it there now" = "Guardarlo ahí ahora"
 "Off: the project opens unsaved and asks where to go when you first save" = "Desactivado: el proyecto se abre sin guardar y pregunta dónde guardarse la primera vez que guardes"

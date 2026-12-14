@@ -1922,6 +1922,7 @@ countries: br
 "Name and location" = "Nome e local"
 "Information" = "Informações"
 "Templates are .lynx projects in this folder (File › Save as template... puts one there)" = "Modelos são projetos .lynx nesta pasta (Arquivo › Salvar como modelo... coloca um aqui)"
+"Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)" = "Modelos são os projetos .lynx, .flp e .als desta pasta e das subpastas dela (Arquivo › Salvar como modelo... coloca um aqui)"
 "Folder" = "Pasta"
 "Save it there now" = "Salvar lá agora"
 "Off: the project opens unsaved and asks where to go when you first save" = "Desligado: o projeto abre sem salvar e pergunta o local no primeiro salvamento"

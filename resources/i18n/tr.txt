@@ -1920,6 +1920,7 @@ countries: tr
 "Name and location" = "Ad ve konum"
 "Information" = "Bilgi"
 "Templates are .lynx projects in this folder (File › Save as template... puts one there)" = "Şablonlar bu klasördeki .lynx projeleridir (Dosya › Şablon olarak kaydet... buraya ekler)"
+"Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)" = "Şablonlar bu klasördeki ve alt klasörlerindeki .lynx, .flp ve .als projeleridir (Dosya › Şablon olarak kaydet... buraya ekler)"
 "Folder" = "Klasör"
 "Save it there now" = "Şimdi oraya kaydet"
 "Off: the project opens unsaved and asks where to go when you first save" = "Kapalı: proje kaydedilmeden açılır ve ilk kaydettiğinizde nereye kaydedileceğini sorar"
