@@ -328,7 +328,7 @@ inline constexpr Item items[] = {
     // issue #503 (round 190yr): REAPER's "Visual spacer"; FL's track menu has none (on: nothing shows until a spacer is
     // inserted)
     { "playlist.trackSpacers", TR_NOOP ("Playlist"), TR_NOOP ("Visual spacers between Playlist tracks (LYNX)"),
-      TR_NOOP ("The Playlist track menu gets Visual spacer: Insert spacer above or below the selected tracks leaves an empty band there, to set groups of tracks apart (the drums from the vocals, a reference track at the top), as in REAPER. Remove spacers takes them away. The spacers are saved with the project; nothing that plays changes. Off: the menu goes and the tracks sit together, as in FL Studio; the spacers stay in the project."),
+      TR_NOOP ("The Playlist track menu gets Visual spacer: Insert spacer above or below the selected tracks leaves an empty band there, to set groups of tracks apart (the drums from the vocals, a reference track at the top), as in REAPER. Remove spacers takes them away. The spacers are saved with the project; nothing that plays changes. Off: the menu goes and the tracks sit together, as in FL Studio; the spacers stay in the project. Its only switch is here."),
       "ui-options.txt:trackSpacers" },
     { "playlist.pinnedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Pin tracks to the top of the Playlist (LYNX)"),
       TR_NOOP ("The Playlist track menu gets Pin to top: a pinned track stays in a band under the ruler while the other tracks scroll under it, as in REAPER (a pinned group header takes its group along). The pins are saved with the project. Off: the menu item goes and every track scrolls, as in FL Studio; the pins stay in the project. Its only switch is here."),

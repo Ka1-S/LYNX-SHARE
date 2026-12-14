@@ -415,7 +415,6 @@ public:
     int pinnedRowsForSnapshot() const noexcept { return pinnedRows; }
     int trackAtYForSnapshot (int y) const { return yToTrack (y); }
     int trackYForSnapshot (int track) const { return trackToY (track); }
-    juce::PopupMenu trackMenuForCheck (int track) { return buildFlTrackMenu (track); } // (round 190yr, #503)
     int tracksTopForSnapshot() const { return tracksTop(); }
     void scrollTracksForCheck (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); } // (round 190vm, #410)
     int dividerAtForCheck (juce::Point<int> p) const { return dividerAt (p); }  // (round 190vm, #428)

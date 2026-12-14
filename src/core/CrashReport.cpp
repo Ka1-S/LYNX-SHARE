@@ -762,9 +762,14 @@ bool endsWith (std::string_view text, std::string_view tail)
 std::string pluginNameOfPath (std::string_view path)
 {
     const auto lower = lowerAscii (path);
+    // the bundle is "<name>.vst3/": not the plugin folder "~/.vst3/" in front of it (issue #507's path)
     for (const std::string_view bundle : { ".vst3", ".clap", ".lv2", ".vst", ".component" })
-        if (const auto at = lower.find (std::string (bundle) + "/"); at != std::string::npos)
-            path = path.substr (0, at + bundle.size());
+        for (auto at = lower.find (std::string (bundle) + "/"); at != std::string::npos; at = lower.find (std::string (bundle) + "/", at + 1))
+            if (at > 0 && lower[at - 1] != '/' && lower[at - 1] != '\\')
+            {
+                path = path.substr (0, at + bundle.size());
+                break;
+            }
     const auto slash = path.find_last_of ("/\\");
     auto name = slash == std::string_view::npos ? path : path.substr (slash + 1);
     if (const auto dot = name.rfind ('.'); dot != std::string_view::npos && dot > 0)

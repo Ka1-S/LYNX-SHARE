@@ -12,7 +12,7 @@
 TEST (issues190yr_507_plugin_of_crash_frames)
 {
     using lynx::crashreport::pluginOfCrashFrames;
-    const std::string linux =
+    const std::string linuxCrash =
         "/tmp/.mount_LYNX-0GOKJaO/usr/bin/LYNX(+0x842199) [0x5679eba71199]\n"
         "/tmp/.mount_LYNX-0GOKJaO/usr/bin/LYNX(+0xe16f78) [0x5679ec045f78]\n"
         "/lib/x86_64-linux-gnu/libc.so.6(+0x42520) [0x7778a0642520]\n"
@@ -22,7 +22,7 @@ TEST (issues190yr_507_plugin_of_crash_frames)
         "/tmp/.mount_LYNX-0GOKJaO/usr/bin/LYNX(+0x25b45d2) [0x5679ed7e35d2]\n"
         "\n--- frames (module+offset)\nsignal 11 (segmentation fault)\n0: LYNX+0xe16f78\n1: libc.so.6+0x42520\n2: libc.so.6+0x1a1089\n"
         "3: DecentSampler.so+0x528dfe\n4: DecentSampler.so+0x54335e\n5: LYNX+0x25b45d2\n";
-    CHECK (pluginOfCrashFrames (linux) == "DecentSampler");
+    CHECK (pluginOfCrashFrames (linuxCrash) == "DecentSampler");
     // Windows: the VST3 binary is the module itself
     CHECK (pluginOfCrashFrames ("--- frames (module+offset)\nEXCEPTION_ACCESS_VIOLATION\n0: LYNX.exe+0x10\n1: ntdll.dll+0x20\n2: Vital.vst3+0x1234\n") == "Vital");
     CHECK (pluginOfCrashFrames ("--- frames\n0: LYNX+0x1\n1: Synth.clap+0x2\n") == "Synth");
