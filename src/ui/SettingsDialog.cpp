@@ -109,9 +109,20 @@ public:
             }
         };
         add (denominator);
+        // (the owner's decision on #504: BPM stays in quarter notes, as in FL Studio and Live; the beat the meter is felt in
+        // is said next to the list, e.g. 6/8 at 96 BPM: "dotted quarter = 64")
+        styleLabel (beatHint, {});
+        beatHint.setFont (theme::font (theme::type::small));
+        add (beatHint);
 
-        tempo.onValueChange = [this] { edit ([v = tempo.getValue()] (Song& s) { clipops::followTempo (s, v); }); };
-        beats.onValueChange = [this] { edit ([v = (int) beats.getValue()] (Song& s) { s.beatsPerBar = v; }); };
+        tempo.onValueChange = [this] {
+            edit ([v = tempo.getValue()] (Song& s) { clipops::followTempo (s, v); });
+            showBeatHint();
+        };
+        beats.onValueChange = [this] {
+            edit ([v = (int) beats.getValue()] (Song& s) { s.beatsPerBar = v; });
+            showBeatHint();
+        };
         swing.onValueChange = [this] { edit ([v = (float) (swing.getValue() / 100.0)] (Song& s) { s.swing = v; }); };
         pitch.onValueChange = [this] { edit ([v = (float) pitch.getValue()] (Song& s) { s.masterPitch = v; }); };
 
@@ -252,6 +263,7 @@ private:
             auto r = area.removeFromTop (28);
             denominatorLabel.setBounds (r.removeFromLeft (150));
             denominator.setBounds (r.removeFromLeft (120));
+            beatHint.setBounds (r.withTrimmedLeft (12));
             area.removeFromTop (8);
         }
         grooveTitle.setBounds (area.removeFromTop (28));
@@ -444,6 +456,27 @@ private:
     // beat (16 / denominator). Round 190fg: the song meter's own denominator (4 unless a scene, an .als, .flp or MIDI
     // file set another); the step grid stays sixteenths, so a beat of 6/8 is 2 steps
     int shownUnit = 4;
+    // Issue #504 (the owner's decision): in time-signature mode with a denominator other than 4, the note the meter is felt
+    // in and its tempo (BPM stays in quarter notes): /2 half note, /8 eighth note, /16 sixteenth note; 6/8, 9/8, 12/8 (and
+    // /16) are compound, felt in dotted quarters (dotted eighths)
+    void showBeatHint()
+    {
+        const auto unit = shownUnit;
+        const auto num = (int) beats.getValue();
+        const auto compound = (unit == 8 || unit == 16) && num > 3 && num % 3 == 0;
+        const auto shown = denominator.isVisible() && unit != 4 && unit > 0;
+        beatHint.setVisible (shown);
+        if (! shown)
+            return;
+        const auto quarters = compound ? 4.0 / unit * 3.0 : 4.0 / unit; // (the beat's length in quarter notes)
+        const auto rounded = std::round (tempo.getValue() / quarters * 100.0) / 100.0;
+        const auto name = compound ? (unit == 8 ? tr ("dotted quarter") : tr ("dotted eighth"))
+                          : unit == 2 ? tr ("half note") : unit == 8 ? tr ("eighth note") : tr ("sixteenth note");
+        beatHint.setText (tr ("BPM counts quarter notes, as in FL Studio: {0} = {1}",
+                              { name, juce::String (rounded, rounded == std::round (rounded) ? 0 : 2) }),
+                          juce::dontSendNotification);
+    }
+
     void showTimeMode (bool signature)
     {
         beatsLabel.setText (signature ? tr ("Numerator") : tr ("Beats per bar"), juce::dontSendNotification);
@@ -452,6 +485,7 @@ private:
         denominator.setVisible (signature);
         if (wasShown != signature)
             resized();
+        showBeatHint();
         stepsText.setText (signature ? tr ("Denominator: {0} (the Channel Rack's step grid is {1} steps per beat).", { juce::String (shownUnit), juce::String (juce::jmax (1, 16 / shownUnit)) })
                                      : tr ("Steps per beat: {0} (the Channel Rack's step grid).", { juce::String (stepsPerBeat) }),
                            juce::dontSendNotification);
@@ -469,7 +503,7 @@ private:
     SectionTitle timeTitle { tr ("Time settings") }, grooveTitle { tr ("Groove and tuning") }, gridTitle { tr ("Timebase") },
         playlistTitle { tr ("Playlist") };
     juce::Label tempoLabel, beatsLabel, swingLabel, pitchLabel, ppqText, stepsText, signatureText, panLawLabel, timeModeLabel;
-    juce::Label denominatorLabel; // issue #504 (round 190yr)
+    juce::Label denominatorLabel, beatHint; // issue #504 (round 190yr)
     juce::ComboBox denominator;
     juce::Slider tempo, beats, swing, pitch;
     juce::ToggleButton crossfades, crossfadesNew, linkTracks, linkTracksNew, truncated, fastDeclick;

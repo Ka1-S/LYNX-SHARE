@@ -271,6 +271,8 @@
             AudioEngine engine { false };
             auto song = Song::makeDefault();
             song.timeSignatureMode = true;
+            song.bpm = 96.0;
+            song.beatsPerBar = 6;
             engine.setSong (song);
             if (auto panel = makeSettingsPanel (engine, SettingsPage::project))
             {
@@ -286,6 +288,13 @@
                     box->setSelectedId (8, juce::sendNotificationSync);
                     settle (30);
                     check ("504 8 sets the song's beat unit", engine.getSong().beatUnit == 8, juce::String (engine.getSong().beatUnit));
+                    // the owner's decision: BPM stays in quarter notes; 6/8 at 96 BPM is felt as dotted quarter = 64
+                    const auto hints = findAll (*panel, [] (juce::Component& c) {
+                        auto* l = dynamic_cast<juce::Label*> (&c);
+                        return l != nullptr && l->isVisible() && l->getText().startsWith (tr ("BPM counts quarter notes, as in FL Studio: {0} = {1}").upToFirstOccurrenceOf (":", false, false));
+                    });
+                    const auto hint = hints.empty() ? juce::String() : dynamic_cast<juce::Label*> (hints.front())->getText();
+                    check ("504 6/8 at 96 BPM: the hint says dotted quarter = 64", hint.contains (tr ("dotted quarter")) && hint.endsWith ("= 64"), hint);
                     if (yrShots.isNotEmpty())
                         yrSnap (*panel, {}, "504-denominator");
                     box->setSelectedId (4, juce::sendNotificationSync);
