@@ -12360,12 +12360,36 @@ void MainComponent::showPluginsOff()
 
 void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins)
 {
+    // round 190zb_b (audit J-loading 968390): a .lynx open is traced like an FL import (core/LoadTrace.h): its phases
+    // (reading the file, the samples, each plugin, the rack) go to load.log in the settings folder. The open itself
+    // stays synchronous (round 190ys tuned it); only the bookkeeping is added.
+    struct Trace
+    {
+        bool own = ! loadtrace::active();
+        explicit Trace (const juce::File& f)
+        {
+            if (own)
+                loadtrace::begin (f.getFullPathName().toStdString());
+        }
+        ~Trace()
+        {
+            if (! own)
+                return;
+            loadtrace::end();
+            writeLoadLog();
+        }
+    } trace (file);
     juce::String error, savedBy;
     ProjectFile::WindowLayout layout; // round 190mr (DF-141)
-    auto song = ProjectFile::load (file, error, &savedBy, &layout);
+    std::optional<Song> song;
+    {
+        const loadtrace::Scope timing ("read_lynx");
+        song = ProjectFile::load (file, error, &savedBy, &layout);
+    }
 
     if (! song)
     {
+        loadtrace::add ("open_failed", 0.0);
         ui::showCouldNotOpen (file, error);
         return;
     }
@@ -12380,13 +12404,17 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     {
         // round 190ap: no hosted plugin is created and no slot is changed (no substitutes either): each keeps the
         // settings the file has, which is also what a save made now writes
+        const loadtrace::Scope timing ("open_without_plugins"); // (round 190zb_b)
         engine.setSongWithPluginsOff (std::move (*song));
     }
     else
     {
         // missing plugins get their LYNX substitute; substitutes whose original is installed now go back to it
-        engine.getPluginHost().applySubstitutes (*song);
-        engine.setSong (std::move (*song));
+        {
+            const loadtrace::Scope timing ("plugin_substitutes"); // (round 190zb_b)
+            engine.getPluginHost().applySubstitutes (*song);
+        }
+        engine.setSong (std::move (*song)); // (its samples, plugins and rack trace their own phases)
     }
     currentFile = file;
     // round 190xd: the temporary files interrupted saves of this project left beside it
