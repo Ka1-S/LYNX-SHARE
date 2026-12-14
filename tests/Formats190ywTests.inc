@@ -2,6 +2,9 @@
 // own effects: "events edited in piano roll don't port over"), the .als clip envelopes on device parameters, and the
 // MIDI / DAWproject leftovers of round 190yh.
 #include "core/FlpExport.h"
+#include "core/FlmExport.h"
+#include "core/FlmFormat.h"
+#include "core/FlmImport.h"
 #include "core/FlpImport.h"
 
 namespace formats190yw
@@ -271,4 +274,48 @@ TEST (formats190yw_als_rack_macro_automation_goes_back_on_the_macro)
         for (const auto& au : back->automations)
             lane = lane || (au.target.kind == lynx::AutomationTargetKind::effectParam && au.target.param == 2 && ! au.points.empty());
     CHECK (lane);
+}
+
+// audit G-flm f7b2b9 (Knock Me Out 41 → 32 tracks on the .flm round trip): an insert nothing plays into (an empty FLM
+// track as the .flm import makes it) goes out as an FLM audio track without clips, its effects kept; a rack's stage insert
+// ("(rack part N)", not routed to the Master) does not
+TEST (formats190yw_flm_export_keeps_empty_tracks)
+{
+    using namespace lynx;
+    auto song = Song::makeDefault();
+    while (song.mixer.size() < 6)
+        song.mixer.push_back ({});
+    for (auto& c : song.channels)
+        c.mixerTrack = 1;
+    song.mixer[3].name = "Audio 32";
+    song.mixer[3].effects.push_back (makeEffectSlot (EffectKind::delay));
+    song.mixer[4].name = "Effect 16";
+    song.mixer[5].name = "chords (rack part 1)";
+    song.mixer[5].toMaster = false;
+    song.mixer[5].effects.push_back (makeEffectSlot (EffectKind::delay));
+    const auto out = exportFlm (song, {});
+    CHECK (out.ok);
+    const auto p = flm::parse (out.bytes);
+    CHECK (p.has_value());
+    if (! p)
+        return;
+    std::set<std::string> names;
+    for (const auto& c : p->channels)
+        names.insert (c.name);
+    CHECK (names.count ("Audio 32") == 1 && names.count ("Effect 16") == 1 && names.count ("chords (rack part 1)") == 0);
+    for (const auto& l : out.lost)
+        CHECK (l.text.find ("nothing plays into") == std::string::npos || l.detail.find ("Audio 32") == std::string::npos);
+    // read again: the tracks come back as inserts of their own, "Audio 32" with its delay
+    const auto back = importFlm (out.bytes);
+    CHECK (back.has_value());
+    if (back)
+    {
+        bool audio = false, effect = false;
+        for (const auto& m : back->mixer)
+        {
+            audio = audio || (m.name == "Audio 32" && m.effects.size() == 1);
+            effect = effect || m.name == "Effect 16";
+        }
+        CHECK (audio && effect);
+    }
 }
