@@ -432,7 +432,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:sliceHoverLine" },
     // issue #490 (round 190xm): FL 2026's Alt+wheel zooms the track heights around the mouse; off by default
     { "playlist.zoomKeepsTrackTop", TR_NOOP ("Playlist"), TR_NOOP ("Vertical zoom keeps the hovered track's top in place (LYNX)"),
-      TR_NOOP ("Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centres on the mouse. Its only switch is here."),
+      TR_NOOP ("Alt+wheel over the Playlist changes the track heights while the top of the track under the mouse stays where it is, so that track grows downwards. Off, as in FL Studio: the zoom centers on the mouse. Its only switch is here."),
       "ui-options.txt:zoomKeepsTrackTop" },
     // issue #477 (round 190xm): FL's right click deletes in the Pattern layout; Live's and BandLab's opens the clip menu
     { "playlist.rightClickDeletes", TR_NOOP ("Playlist"), TR_NOOP ("Right-click deletes Playlist clips in every layout (FL)"),
