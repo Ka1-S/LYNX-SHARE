@@ -691,11 +691,11 @@ public:
         checkNow.onClick = [] { updater::checkNow(); };
         // round 190zb_b (audit I-updateCheck 5f5fb5): the update channel (ids: update::Channel + 1)
         styleLabel (channelLabel, tr ("Update channel"));
-        channelBox.addItem (tr ("Stable (final releases only)"), 1);
+        channelBox.addItem (tr ("Stable (final versions only)"), 1);
         channelBox.addItem (tr ("Beta (test versions too)"), 2);
         channelBox.setSelectedId (juce::jlimit (0, 1, options.updateChannel) + 1, juce::dontSendNotification);
         channelBox.onChange = [this] { change ([&] { options.updateChannel = channelBox.getSelectedId() - 1; }); };
-        channelBox.setTooltip (tr ("Stable offers only final releases. Beta also offers test versions, which come sooner and may have more bugs."));
+        channelBox.setTooltip (tr ("Stable offers only final versions. Beta also offers test versions, which come sooner and may have more bugs."));
         styleNote (updatesNote, tr ("At start-up LYNX SHARE asks GitHub for the newest version number (nothing about you is sent) and shows a bar "
                                     "when a new version is out. Help > Check for updates... asks at any time.")
                                     // round 190ns (issue #233)

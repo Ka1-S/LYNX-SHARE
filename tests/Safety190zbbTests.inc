@@ -71,3 +71,60 @@ TEST (update190zbb_stable_channel_never_offers_a_prerelease)
     CHECK (newestIndex (releasesOnChannel (today, Channel::stable), parseVersion ("0.1.32")) < 0);
     CHECK (newestIndex (releasesOnChannel (today, Channel::beta), parseVersion ("0.1.32")) == 0);
 }
+
+#include "core/SandboxOffer.h"
+
+TEST (sandbox190zbb_offer_after_a_crash_in_a_plugin)
+{
+    using namespace lynx::sandboxoffer;
+    // a crash inside a plugin's code, the crash-prone extra on (the default): it runs apart anyway, so only the one-time
+    // "every plugin" choice is offered
+    Facts f;
+    f.crashedPlugin = "Serum 2";
+    auto o = decide (f);
+    CHECK (o.plugin == "Serum 2");
+    CHECK (! o.offerPlugin && o.separateAnyway && o.offerEvery && o.any());
+    // the extra off: the plugin itself is offered too
+    f.crashProneOn = false;
+    o = decide (f);
+    CHECK (o.offerPlugin && ! o.separateAnyway && o.offerEvery);
+    // the "every plugin" offer is made once per profile
+    f.everyOfferMade = true;
+    o = decide (f);
+    CHECK (o.offerPlugin && ! o.offerEvery);
+    // on the user's list already: nothing about the plugin
+    f.alwaysSeparate = true;
+    o = decide (f);
+    CHECK (! o.offerPlugin && ! o.any());
+    // every plugin runs apart already: no offer at all
+    Facts all;
+    all.crashedPlugin = "Vital";
+    all.sandboxOn = true;
+    CHECK (! decide (all).any() && decide (all).plugin.empty());
+    // no plugin to blame: nothing
+    Facts none;
+    CHECK (! decide (none).any());
+    none.crashedPlugin = "?";
+    CHECK (! decide (none).any());
+}
+
+TEST (sandbox190zbb_editor_crash_keeps_its_offer_and_vst2_gets_a_line)
+{
+    using namespace lynx::sandboxoffer;
+    // an editor that was opening: offered as before (round 157a), the extra on or not; the editor wins over the module
+    Facts f;
+    f.editorPlugin = "Old Synth";
+    f.crashedPlugin = "OldSynth";
+    f.format = "VST";
+    const auto o = decide (f);
+    CHECK (o.plugin == "Old Synth");
+    CHECK (o.offerPlugin && o.offerEvery && o.vst2);
+    f.format = "VST3";
+    CHECK (! decide (f).vst2);
+    // the format from the session's plugin lines (name|vendor|format|version[|separate process])
+    const std::vector<std::string> lines { "Serum 2|Xfer Records|VST3|2.0.1", "old synth|Someone|VST|1.2|separate process" };
+    CHECK (formatOf (lines, "Old Synth") == "VST");
+    CHECK (formatOf (lines, "Serum 2") == "VST3");
+    CHECK (formatOf (lines, "Vital").empty());
+    CHECK (formatOf ({ "broken" }, "broken").empty());
+}
