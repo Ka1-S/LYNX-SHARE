@@ -1310,7 +1310,9 @@ void Engine::setParam (int index, float value) noexcept
 float Engine::param (int index) const noexcept { return d->value[index]; }
 void Engine::settle() noexcept { d->settle(); }
 void Engine::flush() noexcept { d->flush(); }
-void Engine::render (const float* in, float* out, int n, double tempo, double ppq, bool playing) noexcept
+// (round 190yu: kept out of line: inlined into both of the effect's calls since the warm-up, it no longer inlined its
+// per-sample core: +8 % instructions per sample in the LTO build, same output)
+[[gnu::noinline]] void Engine::render (const float* in, float* out, int n, double tempo, double ppq, bool playing) noexcept
 {
     CsrMode mode (0x8040u);
     const double step = playing ? tempo / 60.0 / (double) d->fsF : 0.0;
