@@ -700,6 +700,7 @@ if(LYNX_BUILD_APP)
         src/engine/RemoteProjectControl.cpp
         src/engine/RemoteProjectDocument.cpp
         src/ui/RemoteControlSettings.cpp
+        src/ui/MappingCurve.cpp
         src/engine/RemotePluginControl.cpp
         src/engine/RemoteInstrumentControl.cpp
         src/engine/RemotePatternControl.cpp
