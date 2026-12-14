@@ -365,20 +365,21 @@ Save as	zh-Hans	另存为
 Save as	zh-Hant	另存新檔
 Save as	id	Simpan sebagai
 Save as	nl	Opslaan als
-Mod amp	pt-BR	Qtd. mod.	knob caption of the reverb's 'Mod amount' parameter: modulation AMOUNT, never amplitude / amplifier
-Mod amp	es	Cant. mod
-Mod amp	fr	Qté mod.
-Mod amp	de	Mod-Stärke
-Mod amp	it	Q.tà mod
-Mod amp	ru	Глуб. мод.
-Mod amp	pl	Głęb. mod.
-Mod amp	tr	Mod miktarı
-Mod amp	ja	Mod量
-Mod amp	ko	Mod 양
-Mod amp	zh-Hans	调制量
-Mod amp	zh-Hant	調變量
-Mod amp	id	Jumlah mod
-Mod amp	nl	Mod-diepte
+Mod amt	pt-BR	Qtd. mod.	knob caption of the reverb's 'Mod amount' parameter: modulation AMOUNT, never amplitude / amplifier
+Mod amt	es	Cant. mod
+Mod amt	fr	Qté mod.
+Mod amt	de	Mod-Stärke
+Mod amt	it	Q.tà mod
+Mod amt	ru	Глуб. мод.
+Mod amt	pl	Głęb. mod.
+Mod amt	tr	Mod miktarı
+Mod amt	ja	Mod量
+Mod amt	ko	Mod 양
+Mod amt	zh-Hans	调制量
+Mod amt	zh-Hant	調變量
+Mod amt	id	Jumlah mod
+Mod amt	nl	Mod-diepte
+Mod amt	-	mod amt p	not this term: plugin parameter names (Mod Amt P1-1...) stay as the plugin names them
 Wet	pt-BR	wet | molhado	wet signal (effect mix); owner decision (190wt, 5cdc7bf776): wet / dry as Brazilian producers say them
 Wet	es	wet | procesada
 Wet	fr	wet
