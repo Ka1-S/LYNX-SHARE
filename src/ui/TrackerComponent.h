@@ -20,14 +20,18 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "core/TrackerGrid.h"
+#include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 
 namespace lynx
 {
 class AudioEngine;
 
-class TrackerComponent final : public juce::Component, private juce::ChangeListener, private juce::ScrollBar::Listener
+class TrackerComponent final : public juce::Component, public ui::ContextMenuTarget, private juce::ChangeListener, private juce::ScrollBar::Listener
 {
 public:
+    // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key: the cursor's track menu (its header's right-click menu)
+    // at that header; false with no track
+    bool openContextMenuFromKeyboard() override;
     // compact: the Simple dock's tab (no pattern box, no side panel)
     explicit TrackerComponent (AudioEngine& engine, bool compact = false);
     ~TrackerComponent() override;
@@ -117,6 +121,7 @@ private:
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void scrollBarMoved (juce::ScrollBar*, double) override;
+    void showTrackMenu (int track); // the header's menu: groups, a note column more (round 190yv: the keyboard's too)
     friend struct Impl;
 };
 

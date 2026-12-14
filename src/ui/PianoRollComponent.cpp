@@ -306,6 +306,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     previewNotes.setSender (sender);
     listenNotes.setSender (sender);
     setWantsKeyboardFocus (false);
+    ui::menukey::refuseSyntheticClick (*this); // round 190yv (a11yKeyboard 4d044a): a right-click erases notes here
     setMouseClickGrabsKeyboardFocus (false);
 
     for (auto* bar : std::initializer_list<juce::ScrollBar*> { &hBar, &vBar })
@@ -5246,7 +5247,27 @@ juce::PopupMenu PianoRollComponent::customisedMoreMenu()
 
 void PianoRollComponent::showMoreMenu()
 {
-    customisedMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
+    // (round 190yv, a11yKeyboard 4d044a: from the keyboard at the selection, menukey::place)
+    customisedMoreMenu().showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withTargetComponent (&moreButton)));
+}
+
+bool PianoRollComponent::openContextMenuFromKeyboard()
+{
+    // round 190yv (a11yKeyboard 4d044a): the More menu at the selected notes (their bounds in view), else the grid's middle
+    if (! isShowing())
+        return false;
+    const auto& notes = currentPattern (engine.getSong()).notes;
+    juce::Rectangle<float> area;
+    for (auto i : selection)
+        if (i >= 0 && i < (int) notes.size())
+            area = area.isEmpty() ? noteRect (notes[(std::size_t) i]) : area.getUnion (noteRect (notes[(std::size_t) i]));
+    const auto grid = gridArea();
+    auto at = area.toNearestInt().getIntersection (grid);
+    if (at.isEmpty())
+        at = grid.withSizeKeepingCentre (1, 1);
+    const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, at));
+    showMoreMenu();
+    return true;
 }
 
 juce::PopupMenu PianoRollComponent::moreMenu()

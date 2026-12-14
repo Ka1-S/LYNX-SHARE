@@ -2218,7 +2218,8 @@ void ChannelRackComponent::showAutomationMenu (int automation)
     menu.addItem (tr ("Delete automation (all of its clips)"), [this, automation] {
         engine.editSong ([automation] (Song& s) { s.removeAutomation (automation); });
     });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    // round 190yv (a11yKeyboard 4d044a): from the keyboard (Shift+F10 / Menu key) at the row, not the mouse
+    menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition()));
 }
 
 // The miniature of a channel's piano-roll notes across its step area (FL shows one once a channel has notes
@@ -4946,7 +4947,29 @@ void ChannelRackComponent::showChannelMenu (int channel)
 {
     auto menu = buildChannelMenu (channel);
     menuui::apply (menu, "Channel Rack channel"); // round 190tr (#300): the user's menu (Customize › Menus)
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    // round 190yv (a11yKeyboard 4d044a): from the keyboard (Shift+F10 / Menu key) at the channel button, not the mouse
+    menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition()));
+}
+
+bool ChannelRackComponent::openContextMenuFromKeyboard()
+{
+    // round 190yv (a11yKeyboard 4d044a): the selection's menu, as a right-click on its button opens it. A selected
+    // automation clip row alone (autoOnly) first, else the primary selected channel
+    const auto& song = engine.getSong();
+    if (autoOnly && ! autoSelected.empty() && autoSelected.front() < (int) song.automations.size())
+    {
+        const auto automation = autoSelected.front();
+        const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, automationRowBounds (automation).withX (stickyX + nameLeft()).withWidth (nameWidth)));
+        showAutomationMenu (automation);
+        return true;
+    }
+    const auto channel = engine.getSelectedChannel();
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return false;
+    const auto button = juce::Rectangle<int> (stickyX + nameLeft(), rowY (channel), nameWidth, rowHeight);
+    const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, button));
+    showChannelMenu (channel);
+    return true;
 }
 
 juce::String flEngineName (const natives::InstrumentEngine& e)

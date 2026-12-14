@@ -28,6 +28,7 @@
 #include "ui/FrameTicker.h"
 #include "ui/MotionOverlay.h"
 #include "ui/FlMods.h"
+#include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/NoteToolDialogs.h"
 #include "ui/ValueControl.h"
 #include "core/NoteEdit.h"
@@ -66,6 +67,7 @@ constexpr int compactChordBoxWidth = 46; // (the scale box too, round 190ri)
 class PianoRollComponent final : public juce::Component,
                                  public SharesTitleBar,
                                  public ui::HintSource,
+                                 public ui::ContextMenuTarget,
                                  public juce::FileDragAndDropTarget,
                                  public juce::DragAndDropTarget,
                                  private juce::ChangeListener,
@@ -75,6 +77,10 @@ class PianoRollComponent final : public juce::Component,
 public:
     explicit PianoRollComponent (AudioEngine& engine);
     ~PianoRollComponent() override;
+    // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key open the editor's menu (the "More" menu: its Note
+    // operations act on the selection) at the selected notes, else in the middle of the grid. FL's right-click erases
+    // notes, so no right-click is ever synthesised here (menukey::refuseSyntheticClick)
+    bool openContextMenuFromKeyboard() override;
 
     void paint (juce::Graphics& g) override;
     void paintOverChildren (juce::Graphics& g) override; // (round 190oq, issue #250: deleted notes fading)

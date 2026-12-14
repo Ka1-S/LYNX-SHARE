@@ -46,3 +46,13 @@ bool PlaylistComponent::optimizeArrangementWidth()
     showView (shown);
     return viewstack::same (shown, zoomedTo);
 }
+
+// Round 190yv (audit K-a11yKeyboard 4d044a; ui/MenuKey.h): Shift+F10 / the Menu key on the Playlist open the first selected
+// clip's menu at that clip (the same menu as a right-click on it); nothing selected: no menu (a synthetic right-click would
+// erase a clip, so the Playlist refuses those)
+bool PlaylistComponent::openContextMenuFromKeyboard()
+{
+    if (selection.empty())
+        return false;
+    return ! openClipMenuForDemo (selection.front()).isEmpty();
+}

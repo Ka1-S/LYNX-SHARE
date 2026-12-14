@@ -4687,7 +4687,15 @@ void MixerStrips::showMenu (int t)
 {
     auto menu = buildMenu (t);
     menuui::apply (menu, "Mixer insert"); // round 190tr (#300): the user's menu (Customize › Menus)
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition())); // (190yv: at the strip from the keys)
+}
+
+bool MixerStrips::openMenuForSelected()
+{
+    const auto t = getSelectedTrack();
+    const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, { stripX (t), 0, stripWidthOf (t), getHeight() }));
+    showMenu (t);
+    return true;
 }
 
 bool MixerStrips::runMenuItem (const juce::String& caption)

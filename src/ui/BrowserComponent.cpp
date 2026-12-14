@@ -3276,9 +3276,23 @@ private:
     {
         if (captured != nullptr)
             *captured = menu;
-        else
-            menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+        else // (round 190yv, a11yKeyboard 4d044a: from the keyboard at the row, menukey::place)
+            menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition()));
     }
+
+public:
+    // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key: the selected row's menu at the row (scrolled into view)
+    bool openMenuForSelected()
+    {
+        if (! juce::isPositiveAndBelow (selected, (int) rows.size()))
+            return false;
+        scrollToRow (selected);
+        const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, { 0, selected * rowHeight, juce::jmin (getWidth(), 240), rowHeight }));
+        showMenu (*rows[(std::size_t) selected]);
+        return true;
+    }
+
+private:
 
     void showMenu (Node& n)
     {
@@ -3492,7 +3506,7 @@ private:
             menu.addItem (tr ("Delete initial value"), [&engine, target = values[(std::size_t) item.index].target] {
                 engine.editSong ([target] (Song& s) { s.removeInitialValue (target); });
             });
-            menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+            menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition())); // (round 190yv)
             return;
         }
 
@@ -3567,7 +3581,7 @@ private:
 
         menu.addSeparator();
         expandItems();
-        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+        menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition())); // (round 190yv)
     }
 
     void addRows (Node& n)
@@ -6586,7 +6600,7 @@ void BrowserComponent::confirmDeleteFile (const juce::File& file)
 
 void BrowserComponent::showFileMenu (const juce::File& file)
 {
-    buildFileMenu (file).showMenuAsync (juce::PopupMenu::Options().withMousePosition()); // (round 190iz: built apart for --shots)
+    buildFileMenu (file).showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition())); // (round 190iz: built apart for --shots; 190yv: menukey::place)
 }
 
 juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
@@ -6731,12 +6745,21 @@ void BrowserComponent::showFolderMenu (const juce::File& folder, std::function<v
     browserMenu.addItem (tr ("Refresh"), [this] { rebuildRoots(); });
     browserMenu.addItem (tr ("Refresh search index"), [this] { refreshSearchIndex (false); });
     menu.addSubMenu (tr ("Browser"), browserMenu);
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition())); // (round 190yv)
 }
 
 BrowserComponent::FileTree& BrowserComponent::activeList() const
 {
     return resultsView->isVisible() ? *results : *tree;
+}
+
+bool BrowserComponent::openContextMenuFromKeyboard()
+{
+    // round 190yv (a11yKeyboard 4d044a): the shown list's (the tree's, or the search results') selected row
+    if (tree == nullptr || results == nullptr || resultsView == nullptr || ! isShowing())
+        return false;
+    auto& list = activeList();
+    return list.isShowing() && list.openMenuForSelected();
 }
 
 // --- search ------------------------------------------------------------------------------------------

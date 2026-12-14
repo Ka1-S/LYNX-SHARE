@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/CrossClipboard.h" // (round 190yv: the paste preview keeps an incoming payload)
+#include "ui/MenuKey.h" // (round 190yv, a11yKeyboard 4d044a)
 #include "ui/DragSongWatch.h"
 #include "ui/WheelScrollBar.h" // (issue #336)
 #include <array>
@@ -45,6 +46,7 @@
 
 namespace lynx
 {
+int clipGridWantedWidth (juce::Component& grid); // (ui/ClipGridComponent.h; round 190yv's "Both" split)
 struct SampleData; // (core/Instruments.h)
 namespace loopinfo
 {
@@ -91,10 +93,12 @@ class PlaylistComponent final : public juce::Component,
                                 public juce::FileDragAndDropTarget,
                                 public juce::DragAndDropTarget,
                                 public ui::HintSource,
+                                public ui::ContextMenuTarget, // (round 190yv, a11yKeyboard 4d044a: Shift+F10 / the Menu key)
                                 private juce::ChangeListener,
                                 private juce::ScrollBar::Listener
 {
 public:
+    bool openContextMenuFromKeyboard() override; // round 190yv (4d044a): the first selected clip's menu, at the clip
     // What the pencil paints (chosen in the Picker): the current pattern, an audio clip or an automation clip.
     struct Brush
     {
@@ -2178,7 +2182,14 @@ public:
                 clipGrid->setBounds (area.withTrimmedTop (top));
                 return;
             }
-            clipGrid->setBounds (area.removeFromLeft (juce::jmax (juce::jmin (420, area.getWidth()), area.getWidth() * 45 / 100)).withTrimmedTop (top));
+        {
+            // round 190yv (audit K-layoutClipLaunch 5701b1): "Both" gives the grid what shows its columns whole, as Live's
+            // Session does, from 45 % (at least 420 px) up to 70 % of the width (the Arrangement stays usable)
+            const auto w = area.getWidth();
+            const auto want = clipGridWantedWidth (*clipGrid);
+            clipGrid->setBounds (area.removeFromLeft (juce::jlimit (juce::jmin (420, w), juce::jmax (juce::jmin (420, w), w * 70 / 100), juce::jmax (w * 45 / 100, want)))
+                                     .withTrimmedTop (top));
+        }
             // a small window: the Playlist's room goes to its tracks; the toolbar's pattern box still picks a pattern
             const auto pickerFits = area.getWidth() >= PatternPicker::width + 480;
             picker.setVisible (pickerFits);

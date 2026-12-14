@@ -69,6 +69,8 @@ enum class Action : std::uint16_t
     // Live's "Change X" / its own Group Tracks, Ungroup Tracks, Split)
     lyricsEdit, lyricsPosition, notesEdit, chordPads, trackerView, trackerGroup, trackerUngroup,
     videoTrackAdd, videoTrackDelete, videoTrackEdit, videoClipAdd, videoClipEdit, videoClipSplit, videoClipDelete, videoSettings,
+    // round 190yv (C-controlMenu f0e1ec): a control's value menu › Reset / Return to Default, Paste value (ui/ValueControl.cpp)
+    valueReset, valuePaste,
     edit,  // anything else
     start, // the History's first row (FL: "Last reset")
     count
@@ -256,6 +258,11 @@ constexpr Names names (Action a) noexcept
         case Action::videoClipSplit: return { "split video clip", "Split", TR_NOOP ("Split video clip") };
         case Action::videoClipDelete: return { "delete video clip", "Delete Video Clip", TR_NOOP ("Delete video clip") };
         case Action::videoSettings: return { "video settings", "Change Video Settings", TR_NOOP ("Video settings") };
+        // round 190yv (C-controlMenu f0e1ec): a control's value menu (an edit its caller names keeps that name). FL names every
+        // control change "knob tweak" (as channelEdit; its menu's Reset and Paste value are such changes); Live's Return to
+        // Default and a paste change the parameter: its generic name
+        case Action::valueReset: return { "knob tweak", "Change Value", TR_NOOP ("Reset to default") }; // p |
+        case Action::valuePaste: return { "knob tweak", "Change Value", TR_NOOP ("Paste value") };      // p |
         case Action::start: return { "last reset", nullptr };                                     // c (A8 History) | (Live has no list)
     }
     return { "edit", "Change Value" };

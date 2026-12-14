@@ -1007,7 +1007,8 @@ private:
     // 190dx, core/OneClickRec.h): `into` = 3 (Edison) or 2 (Playlist), FL's modes
     void oneClickRecord (int into);
     void setControlHints(); // the hint bar text of every toolbar control (markup, see ui/HintBar.h)
-    juce::String keyMarkup (const char* actionId) const; // "[Ctrl][S]" for the action's first key ("" when unbound)
+    juce::String keyMarkup (const char* actionId) const;
+    juce::Component* menuKeyPanel(); // round 190yv (a11yKeyboard 4d044a): the focused panel's editor for Shift+F10 / the Menu key // "[Ctrl][S]" for the action's first key ("" when unbound)
 
     // tempo: a number dragged by its digits (whole BPM or decimals), with tap tempo in its menu
     class TempoDisplay final : public juce::Component,

@@ -1,4 +1,5 @@
 #include <cstring> // (round 190xw: alsSavedView)
+#include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/WindowHints.h"
 #include "ui/AutoLookEditor.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
@@ -3074,6 +3075,10 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
             case oskeysui::Route::normal: break;
         }
     }
+    // round 190yv (K-a11yKeyboard 4d044a): Shift+F10 / the Menu key open the focused object's context menu (a key the user
+    // bound himself stays his)
+    if (ui::isMenuKey (key) && ! keyMap.userBinds (chordFromKeyPress (key)) && ui::menukey::openForFocused (menuKeyPanel()))
+        return true;
     // issue #387 (round 190ur): Esc with the command palette up closes it, also when the main window has the keys (a click
     // took them from the palette's text box), before any other Esc
     if (key.isKeyCode (juce::KeyPress::escapeKey) && ! key.getModifiers().isAnyModifierKeyDown() && actionSearch != nullptr && actionSearch->isVisible())
@@ -4203,6 +4208,8 @@ bool MainComponent::runAction (const std::string& id)
 
 bool MainComponent::keyStateChanged (bool)
 {
+    if (ui::menukey::appsKeyWentDown()) // round 190yv (K-a11yKeyboard 4d044a): the Menu key comes only as a key state change (ui/MenuKey.h)
+        ui::menukey::openForFocused (menuKeyPanel());
     // JUCE has no per-key "keyReleased"; check which held keys were released (each held note remembers its
     // channel and key, so the selection changing meanwhile can't leave one sounding)
     std::vector<int> released;
@@ -15549,4 +15556,23 @@ void MainComponent::addRackSelectionItems190ta (juce::PopupMenu& menu, bool seco
             mixer.selectTracks (tracks, tracks.front());
     });
 }
+juce::Component* MainComponent::menuKeyPanel()
+{
+    // round 190yv (a11yKeyboard 4d044a): the focused panel's editor for Shift+F10 / the Menu key (the panels mostly leave
+    // the keyboard focus on the main window)
+    const auto panel = workspace.getFocused();
+    if (! workspace.isPanelVisible (panel))
+        return nullptr;
+    switch (panel)
+    {
+        case Panel::channelRack: return &rack;
+        case Panel::pianoRoll: return &pianoRoll;
+        case Panel::playlist: return &playlist;
+        case Panel::mixer: return &mixer;
+        case Panel::browser: return &browser;
+        default: break;
+    }
+    return nullptr;
+}
+
 } // namespace lynx

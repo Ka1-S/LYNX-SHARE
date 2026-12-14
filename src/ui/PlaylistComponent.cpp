@@ -1356,6 +1356,7 @@ juce::Rectangle<int> PlaylistComponent::rulerArea() const
 PlaylistComponent::PlaylistComponent (AudioEngine& e)
     : engine (e)
 {
+    ui::menukey::refuseSyntheticClick (*this); // round 190yv (a11yKeyboard 4d044a): a right-click erases clips
     // round 190jc (design190ia SG-18): the drop lane as a component the first-song tour can ring (transparent, no clicks)
     dropLaneProbe.setComponentID ("simple.dropLane");
     dropLaneProbe.setInterceptsMouseClicks (false, false);

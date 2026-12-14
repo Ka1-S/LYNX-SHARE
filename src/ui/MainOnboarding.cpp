@@ -11,6 +11,7 @@
 #include "core/DemoSongs.h"
 #include "core/FirstSongTour.h"
 #include "ui/AudioCheck.h"
+#include "ui/ClipGridComponent.h" // (round 190yv: clipGridFillHintEnabled)
 #include "ui/FirstSongTour.h"
 #include "ui/CouldNotOpen.h"
 #include "ui/I18n.h"
@@ -542,6 +543,8 @@ void MainComponent::updateEmptyHint()
         && ! onboarding::songModeEmptySignal (engine.getSong().mode == PlayMode::song, engine.getSong(), layoutStyle))
         closeTip();
     auto kind = EmptyHint::none;
+    // round 190yv (audit d7af48): the Session's "clips are in the Arrangement" card follows Settings' hint switch too
+    clipGridFillHintEnabled() = onboardingOn && ! onboard.hintsOff;
     if (onboardingOn)
     {
         auto simpleCard = false;

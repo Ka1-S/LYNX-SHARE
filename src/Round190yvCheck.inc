@@ -229,7 +229,9 @@
         {
             layoutstyle::setCurrent (layoutstyle::Style::clipLaunch);
             AudioEngine engine { false };
-            engine.setSong (Song::makeDefault());
+            auto empty = Song::makeDefault();
+            empty.playlist.clear();
+            engine.setSong (empty);
             auto main = std::make_unique<MainComponent> (engine, false);
             main->setSize (1600, 2400);
             main->setLayoutStyle (layoutstyle::Style::clipLaunch);
@@ -242,6 +244,35 @@
                 check ("83dd16 the empty area below the last track has the drop text", ! area.isEmpty() && area.getY() > playlist.trackYForSnapshot (0), area.toString());
             if (yvShots.isNotEmpty() && ! area.isEmpty())
                 yvSnap (playlist, area.withTrimmedTop (-80).getIntersection (playlist.getLocalBounds()), "83dd16-drop-text");
+            // d7af48: a song whose clips are only in the Arrangement gets the Session's first-step card
+            if (auto* grid = main->getClipGridForSnapshot())
+            {
+                const auto none = clipGridFillHintForCheck (*grid);
+                engine.editSong ([] (Song& s) {
+                    Clip c;
+                    c.kind = ClipKind::pattern;
+                    c.pattern = 0;
+                    c.track = 0;
+                    c.start = 0;
+                    c.length = s.barTicks();
+                    s.playlist.push_back (c);
+                });
+                settle (60);
+                refreshClipGrid (*grid);
+                const auto step = clipGridFillHintForCheck (*grid);
+                check ("d7af48 clips only in the Arrangement: the grid's card tells the first step", none.isEmpty() && step.isNotEmpty(), none + " -> " + step);
+                clipGridFillHintEnabled() = false;
+                refreshClipGrid (*grid);
+                check ("d7af48 hints off: no card", clipGridFillHintForCheck (*grid).isEmpty());
+                clipGridFillHintEnabled() = true;
+                if (yvShots.isNotEmpty())
+                {
+                    refreshClipGrid (*grid);
+                    yvSnap (*grid, {}, "d7af48-grid-card");
+                }
+            }
+            else
+                check ("d7af48 the Clip-launch grid", false);
             // 611380: Live's W, "Optimize Arrangement Width" (a toggle)
             check ("611380 W is Live's Optimize Arrangement Width in Clip-launch only",
                    livekeys::commandFor ({ 'W', keys::none }, layoutstyle::Style::clipLaunch) == livekeys::Command::optimizeWidth

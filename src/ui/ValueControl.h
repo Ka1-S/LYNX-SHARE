@@ -208,6 +208,17 @@ void drawFittingText (juce::Graphics& g, const juce::String& text, juce::Rectang
 // A fixed hint for a component (stored in its properties; wins over the tooltip).
 void setHint (juce::Component& c, const juce::String& text, bool hasMenu = false, bool automatable = false);
 
+// round 190yv (C-controlMenu f0e1ec): a hint-bar text for a menu item, as FL's hint bar describes the highlighted menu item.
+// The item carries it (a PopupMenu::CustomCallback that lets the item run as before); the menu look calls
+// menuItemHighlighted for the highlighted row it draws (ui/Theme.cpp), which posts the item's hint while that menu shows
+// (an item without one takes the hint away). Copies of the item (Customize › Menus, the Simple layout's short menu) keep it.
+void setMenuItemHint (juce::PopupMenu::Item& item, const juce::String& hint);
+juce::String menuItemHint (const juce::PopupMenu::Item& item); // "" when none
+void menuItemHighlighted (const juce::PopupMenu::Item& item);
+// menu.addItem (text, enabled, false, action) with a hint
+void addItemWithHint (juce::PopupMenu& menu, const juce::String& text, bool enabled, std::function<void()> action, const juce::String& hint);
+juce::String menuHintShownForCheck(); // the menu hint the bar is given now ("" none)
+
 // The hint for the component under the mouse (walks up to the parents).
 Hint hintFor (juce::Component* component, juce::Point<int> positionInComponent);
 
