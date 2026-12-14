@@ -1,9 +1,11 @@
 #include "engine/AudioEngine.h"
 #include "engine/SafeText.h"
+#include "core/SampleFiles.h" // (round 190yw: samplePlayKey)
 #include "core/SafeLimits.h"
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
+#include "engine/DeviceSetupSave.h" // issue #512 (round 190yw): the PipeWire buffer saved
 #include "engine/RawMidiInput.h" // issue #474 (round 190xm)
 #include <cstring> // (round 190nw: the module import's sample files)
 #include "core/AutomationModes.h" // round 190pa (P21)
@@ -628,7 +630,7 @@ struct AudioEngine::DeviceStateSaver final : public juce::ChangeListener
 // after every device change (issue #13). In order, so the newest setup is the one left on disk.
 void AudioEngine::saveAudioDeviceState()
 {
-    if (auto xml = deviceManager.createStateXml())
+    if (auto xml = deviceSetupToSave (deviceManager)) // (issue #512: with PipeWire's buffer, engine/DeviceSetupSave.h)
         fileJobs.post ([text = xml->toString(), file = audioDeviceFile()] { safewrite::replaceWithText (file, text); });
 }
 
@@ -6063,7 +6065,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                 || c.instrument == InstrumentKind::wavetraveller || c.instrument == InstrumentKind::fruityslicer
                 || c.instrument == InstrumentKind::slicex
                 || c.instrument == InstrumentKind::flkeys || c.instrument == InstrumentKind::directwave)
-                addPath (c.samplePath);
+                addPath (samplePlayKey (c.samplePath, c.mp3Gapless)); // (round 190yw: a gapless MP3 is decoded as it plays)
             for (const auto& z : c.zones)
                 addPath (z.path);
         }
@@ -6082,7 +6084,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                 const auto t = std::chrono::steady_clock::now();
                 auto sample = library.load (lynx::utf8text::toJuce (paths[i]));
                 loadtrace::add ("sample_decode", loadtrace::msSince (t));
-                const auto unreadable = sample == nullptr && platform::localFile (paths[i]).existsAsFile();
+                const auto unreadable = sample == nullptr && platform::localFile (std::string (samplePathOfKey (paths[i]))).existsAsFile(); // (round 190yw: the file of a gapless MP3's name)
                 {
                     const std::scoped_lock l (keep);
                     if (sample != nullptr)

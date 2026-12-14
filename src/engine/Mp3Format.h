@@ -6,12 +6,16 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include "core/Mp3Decoder.h"
+
 namespace lynx
 {
 class Mp3AudioFormat final : public juce::AudioFormat
 {
 public:
-    Mp3AudioFormat();
+    // `timing` (round 190yw): FL Studio's (what every sample loads with) or gapless (a channel's ChannelDef::mp3Gapless,
+    // core/SampleFiles.h samplePlayKey); a gapless reader's metadata has "Mp3Timing" = "gapless"
+    explicit Mp3AudioFormat (mp3::Timing timing = mp3::Timing::flStudio);
 
     static constexpr const char* formatName = "MP3 file (LYNX)";
 
@@ -27,6 +31,9 @@ public:
         return nullptr; // read-only (export encodes with core/Mp3Encoder)
     }
     using juce::AudioFormat::createWriterFor;
+
+private:
+    mp3::Timing timing;
 };
 
 // Registers LYNX's MP3 reader first, then JUCE's basic formats: on Windows/macOS JUCE also lists Windows Media /

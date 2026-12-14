@@ -234,6 +234,13 @@
         check ("import_old_tracks_unchanged", std::equal (before.channels.begin(), before.channels.end(), engine.getSong().channels.begin())
                                                   && std::equal (before.playlistTracks.begin(), before.playlistTracks.end(), engine.getSong().playlistTracks.begin()));
         report.add ("report: " + trackImportReport (result, "Other song.flp", {}).replaceCharacter ('\n', '|'));
+        {
+            // round 190yw (audit G-trackImport 2af2b7): the source's own import report follows the counts
+            FlpImportReport source;
+            source.partialEffects["Fruity Reeverb 2 (approximated)"] = 2;
+            const auto withSource = trackImportReport (result, "Other song.flp", {}, &source);
+            check ("report_source_import", withSource.contains ("Fruity Reeverb 2 (approximated) (2)") && trackImportReport (result, "Other song.flp", {}, nullptr).length() < withSource.length());
+        }
         pl.setViewForSnapshot (110.0, 0, 0);
         write (ui, "12-pattern-after-import");
         ui.selectTabForSnapshot (3);

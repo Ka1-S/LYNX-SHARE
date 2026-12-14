@@ -11,7 +11,7 @@ namespace
 class Mp3Reader final : public juce::AudioFormatReader
 {
 public:
-    explicit Mp3Reader (mp3::Decoded&& decoded)
+    Mp3Reader (mp3::Decoded&& decoded, mp3::Timing timing)
         : juce::AudioFormatReader (nullptr, Mp3AudioFormat::formatName),
           audio (std::move (decoded))
     {
@@ -26,6 +26,12 @@ public:
         metadataValues.set ("Mp3HeaderFrameSamples", juce::String (audio.info.headerFrameSamples));
         metadataValues.set ("Mp3EncoderDelay", juce::String (audio.info.encoderDelay));
         metadataValues.set ("Mp3EncoderPadding", juce::String (audio.info.encoderPadding));
+        if (timing == mp3::Timing::gapless) // (round 190yw: SampleLibrary keys its disk cache on it)
+        {
+            metadataValues.set ("Mp3Timing", "gapless");
+            metadataValues.set ("Mp3TrimmedStart", juce::String (audio.info.trimmedStart));
+            metadataValues.set ("Mp3TrimmedEnd", juce::String (audio.info.trimmedEnd));
+        }
     }
 
     bool readSamples (int* const* destChannels, int numDestChannels, int startOffsetInDestBuffer, juce::int64 startSampleInFile,
@@ -52,8 +58,9 @@ private:
 };
 } // namespace
 
-Mp3AudioFormat::Mp3AudioFormat()
-    : juce::AudioFormat (formatName, ".mp3 .mp2 .mpga")
+Mp3AudioFormat::Mp3AudioFormat (mp3::Timing t)
+    : juce::AudioFormat (formatName, ".mp3 .mp2 .mpga"),
+      timing (t)
 {
 }
 
@@ -86,9 +93,9 @@ juce::AudioFormatReader* Mp3AudioFormat::createReaderFor (juce::InputStream* sou
         source->setPosition (start);
         source->readIntoMemoryBlock (bytes);
         mp3::Decoded decoded;
-        if (! mp3::decode (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize(), decoded) || decoded.left.empty())
+        if (! mp3::decode (static_cast<const std::uint8_t*> (bytes.getData()), bytes.getSize(), decoded, timing) || decoded.left.empty())
             return fail();
-        return new Mp3Reader (std::move (decoded)); // the stream has been fully read: it can go
+        return new Mp3Reader (std::move (decoded), timing); // the stream has been fully read: it can go
     }
     catch (const std::bad_alloc&)
     {

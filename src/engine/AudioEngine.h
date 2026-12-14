@@ -889,6 +889,14 @@ public:
     // A MIDI mapping of a clip slot, a scene, a track's stop button, Stop all clips or a transport switch fired (its
     // press or release); the main window acts on it. Message thread (from applyControllers).
     std::function<void (const remotemap::Fire&)> onRemoteFire;
+    // Round 190yw (J-saveSafety:2153cf): FL's backup before a risky edit or a deletion (prefs::editBackup); the main
+    // window writes it. Message thread, called before the edit.
+    std::function<void (bool riskyEdit)> onBeforeRiskyEdit;
+    void backupBeforeEdit (bool riskyEdit) const
+    {
+        if (onBeforeRiskyEdit != nullptr)
+            onBeforeRiskyEdit (riskyEdit);
+    }
     // Round 190hp (slice B9): the Mapping Browser's "In every project (LYNX)" — a MIDI mapping moves from the project
     // (one undo step) into the settings, or back (core/RemoteMap.h). The app's engine saves the settings. False = nothing
     // moved. The global rows' Delete and Min / Max edit the settings (not undoable, as FL's global links).

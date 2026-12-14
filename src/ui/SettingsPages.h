@@ -62,6 +62,7 @@ struct GeneralOptions
     // redoes). On by default, as in FL 2026 (round 190mz, issue #214; core/UndoKeys.h)
     bool alternateUndo = true;
     int autosaveMinutes = prefs::defaultAutosaveMinutes; // 0 = never
+    bool autosaveBeforeRisky = false; // round 190yw: FL's "& before risky operations" levels (prefs::editBackup)
     int autosaveKeep = prefs::defaultAutosaveKeep;
     bool askUnusedRecordings = true; // offer to delete takes a project no longer uses when it closes
     // FL's "Ask for data folder ... when saving unsaved projects" (round 190ue, PR #373): the first save of a new project

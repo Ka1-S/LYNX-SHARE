@@ -153,6 +153,24 @@ std::string pathFileName (const std::string& path)
     return path.substr (start, end - start);
 }
 
+std::string missingNamesText (const std::vector<MissingFile>& files, const std::vector<MissingPlugin>& plugins)
+{
+    std::vector<std::string> names;
+    const auto add = [&names] (const std::string& name) {
+        if (! name.empty() && std::find (names.begin(), names.end(), name) == names.end())
+            names.push_back (name);
+    };
+    for (const auto& f : files)
+        if (f.found.empty())
+            add (pathFileName (f.path));
+    for (const auto& p : plugins)
+        add (p.name);
+    std::string text;
+    for (const auto& n : names)
+        text += n + "\n";
+    return text;
+}
+
 void addMissingFile (std::vector<MissingFile>& list, const std::string& path, const std::string& user)
 {
     if (path.empty())

@@ -22,6 +22,7 @@ struct Entry
 {
     int pid = 0;
     juce::String project;     // the project's name as the window shows it ("" = untitled)
+    juce::String file;        // round 190yw: the project file's full path ("" = never saved; older LYNX SHARE: none)
     juce::String inbox;       // where messages to this window go
     juce::String deviceType;  // the audio device it plays through ("" = none open)
     juce::String deviceName;
