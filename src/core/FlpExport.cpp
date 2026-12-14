@@ -323,6 +323,19 @@ std::int32_t rawValue (const AutomationTarget& t, float v, const Song* song = nu
         && t.index >= 0 && t.index < (int) song->mixer.size() && t.slot >= 0 && t.slot < (int) song->mixer[(std::size_t) t.index].effects.size()
         && song->mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].kind == EffectKind::grossBeat)
         return grossbeat::rawFromParam (t.param, t.param == grossbeat::scratchParam ? 1.0f - v : v);
+    // round 190yr (issue #510): a hosted plugin's parameter (FL's Fruity Wrapper) is the float bits of its 0…1 value in FL's
+    // files (FlpImport.cpp flHostedParamValue); 0…65536 read in FL as almost 0
+    if (song != nullptr && t.index >= 0
+        && ((t.kind == AutomationTargetKind::channelParam && t.param != channelPitchParam && t.index < (int) song->channels.size()
+             && song->channels[(std::size_t) t.index].plugin.foreign.format != ForeignPlugin::Format::none)
+            || (t.kind == AutomationTargetKind::effectParam && t.index < (int) song->mixer.size() && t.slot >= 0
+                && t.slot < (int) song->mixer[(std::size_t) t.index].effects.size()
+                && song->mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].kind == EffectKind::plugin)))
+    {
+        std::int32_t bits = 0;
+        std::memcpy (&bits, &v, sizeof bits);
+        return bits;
+    }
     switch (t.kind)
     {
         case AutomationTargetKind::channelVolume:

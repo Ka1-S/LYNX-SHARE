@@ -47,6 +47,7 @@
 #include "core/MarkerJump.h"  // round 190so (#312)
 #include "core/MixerRows.h"   // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
+#include "core/TrackSpacers.h" // round 190yr (#503)
 #include "core/ViewExtras.h"  // round 190so (#294, #305, #343)
 #include "core/SlotAltClick.h" // round 190sr (issue #320)
 #include "core/EditorGestures.h" // round 190sr (issue #273)
@@ -238,6 +239,8 @@ bool readUiOption (const juce::String& key, bool on)
     // round 190so (0.1.33 block A3, the Playlist view group)
     else if (key == "pinnedTracks")
         pinned::enabled = on;
+    else if (key == "trackSpacers") // issue #503 (round 190yr)
+        spacers::enabled = on;
     else if (key == "playlistMixerRows")
         mixerrows::shown = on;
     else if (key == "timeSelectionDrag") // issue #409 (round 190vm)
@@ -276,6 +279,8 @@ bool readUiOption (const juce::String& key, bool on)
         theme::colour::areas::tones = on;
     else if (key == "panelFade") // round 190yl (K-animation)
         ui::motion::panelFade() = on;
+    else if (key == "smoothView") // issue #501 (round 190yr)
+        ui::motion::smoothView() = on;
     else if (key == "fileMarkerHints") // round 190st (#316)
         filemarkers::hintsOn = on;
     else if (key == "stretchSpeeds") // round 190st (#314)
@@ -412,6 +417,7 @@ juce::String uiOptionsText()
            + "\nbrowserDoubleClickAdds=" + juce::String (browserclick::doubleClickAdds() ? 1 : 0) // (round 190se, issue #323)
            + "\nbrowserRecentDownloads=" + juce::String (recentdownloads::shown().load() ? 1 : 0) // (round 190vj)
            // (round 190so, 0.1.33 block A3)
+           + "\ntrackSpacers=" + juce::String (spacers::enabled ? 1 : 0) // (issue #503, round 190yr)
            + "\npinnedTracks=" + juce::String (pinned::enabled ? 1 : 0) + "\nplaylistMixerRows=" + juce::String (mixerrows::shown ? 1 : 0)
            + "\nroutingCables=" + juce::String (routecables::on ? 1 : 0) // (round 190sw, issue #292)
            + "\ntimeSelectionDrag=" + juce::String (ruler::timeSelectionDrag() ? 1 : 0) // (round 190vm, issue #409)
@@ -443,6 +449,7 @@ juce::String uiOptionsText()
            + "\nchannelVolumeCue=" + juce::String (clipcues::channelVolume ? 1 : 0) + "\ninsertSoloCue=" + juce::String (clipcues::insertSolo ? 1 : 0) // (#376, #377)
            + "\nareaTones=" + juce::String (theme::colour::areas::tones ? 1 : 0) // (#422)
            + "\npanelFade=" + juce::String (ui::motion::panelFade() ? 1 : 0) // (round 190yl)
+           + "\nsmoothView=" + juce::String (ui::motion::smoothView() ? 1 : 0) // (issue #501, round 190yr)
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
@@ -543,6 +550,8 @@ std::optional<bool> extraOn (std::string_view id)
     // round 190so (0.1.33 block A3)
     if (id == "playlist.pinnedTracks")
         return pinned::enabled;
+    if (id == "playlist.trackSpacers") // issue #503 (round 190yr)
+        return spacers::enabled;
     if (id == "playlist.mixerRows")
         return mixerrows::shown;
     if (id == "playlist.timeSelectionDrag") // round 190vm (issue #409)
@@ -593,6 +602,8 @@ std::optional<bool> extraOn (std::string_view id)
         return theme::colour::areas::tones;
     if (id == "appearance.panelFade") // round 190yl (K-animation)
         return ui::motion::panelFade();
+    if (id == "appearance.smoothView") // issue #501 (round 190yr)
+        return ui::motion::smoothView();
     if (id == "playlist.fileMarkerHints") // round 190st (#316)
         return filemarkers::hintsOn;
     if (id == "playlist.stretchSpeeds") // round 190st (#314)
@@ -735,6 +746,8 @@ bool setExtra (std::string_view id, bool on)
     }
     else if (id == "playlist.pinnedTracks") // round 190so (#293)
         pinned::enabled = on;
+    else if (id == "playlist.trackSpacers") // issue #503 (round 190yr)
+        spacers::enabled = on;
     else if (id == "playlist.mixerRows") // round 190so (#294, kainproctor)
     {
         mixerrows::shown = on;
@@ -789,6 +802,8 @@ bool setExtra (std::string_view id, bool on)
         clipcues::insertSolo = on;
     else if (id == "appearance.panelFade") // round 190yl (K-animation)
         ui::motion::panelFade() = on;
+    else if (id == "appearance.smoothView") // issue #501 (round 190yr)
+        ui::motion::smoothView() = on;
     else if (id == "appearance.areaTones") // issue #422 (round 190xm)
     {
         theme::colour::areas::tones = on;

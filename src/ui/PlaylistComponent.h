@@ -415,6 +415,7 @@ public:
     int pinnedRowsForSnapshot() const noexcept { return pinnedRows; }
     int trackAtYForSnapshot (int y) const { return yToTrack (y); }
     int trackYForSnapshot (int track) const { return trackToY (track); }
+    juce::PopupMenu trackMenuForCheck (int track) { return buildFlTrackMenu (track); } // (round 190yr, #503)
     int tracksTopForSnapshot() const { return tracksTop(); }
     void scrollTracksForCheck (int y) { scrollY = juce::jmax (0, y); updateScrollBars(); repaint(); } // (round 190vm, #410)
     int dividerAtForCheck (juce::Point<int> p) const { return dividerAt (p); }  // (round 190vm, #428)
@@ -843,6 +844,10 @@ private:
     juce::Rectangle<int> pinnedBandArea() const;
     void paintBody (juce::Graphics& g);
     void paintPinMarks (juce::Graphics& g);
+    void paintSpacers (juce::Graphics& g); // (issue #503)
+    bool spacersShown() const noexcept;    // (issue #503)
+    int spacerAfterRow (int r, int rows) const; // (issue #503)
+    bool layoutSpaced = false;                  // (issue #503: trackTops holds spacers)
     std::vector<juce::String> laneNames; // [track] the name a lane's header shows (its clips' automation)
     bool clipLanesShown() const noexcept;
     void updateProjection (int count);

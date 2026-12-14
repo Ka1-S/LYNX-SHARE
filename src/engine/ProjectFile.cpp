@@ -4072,6 +4072,15 @@ juce::String toJson (const Song& song, bool stampVersion)
         if (! pinnedTracks.isEmpty())
             root->setProperty ("playlistTracksPinned", pinnedTracks);
 
+        // visual spacers (issue #503, round 190yr; core/TrackSpacers.h): the tracks with a band under them; a project without
+        // any has no such property
+        juce::Array<juce::var> spacerTracks;
+        for (std::size_t i = 0; i < song.playlistTracks.size(); ++i)
+            if (song.playlistTracks[i].spacerBelow)
+                spacerTracks.add ((int) i);
+        if (! spacerTracks.isEmpty())
+            root->setProperty ("playlistTrackSpacers", spacerTracks);
+
         // track notes (round 190tj, issue #358; the Notes window): [[track, text]...]; a project without any has no such property
         juce::Array<juce::var> trackNotes;
         for (std::size_t i = 0; i < song.playlistTracks.size(); ++i)
@@ -5266,6 +5275,16 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 if (song.playlistTracks.size() <= index)
                     song.playlistTracks.resize (index + 1);
                 song.playlistTracks[index].pinned = true;
+            }
+
+    if (auto* spacerTracks = root["playlistTrackSpacers"].getArray()) // issue #503 (round 190yr)
+        for (const auto& t : *spacerTracks)
+            if ((int) t >= 0 && (int) t < 500)
+            {
+                const auto index = (std::size_t) (int) t;
+                if (song.playlistTracks.size() <= index)
+                    song.playlistTracks.resize (index + 1);
+                song.playlistTracks[index].spacerBelow = true;
             }
 
     if (auto* trackNotes = root["playlistTrackNotes"].getArray()) // round 190tj (issue #358): [[track, text]...]

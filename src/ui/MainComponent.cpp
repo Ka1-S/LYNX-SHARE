@@ -765,6 +765,20 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     swingSlider.textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; };
     swingSlider.valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("0123456789.").getDoubleValue() / 100.0; };
     swingSlider.onValueChange = [this] { engine.editSong ([v = (float) swingSlider.getValue()] (Song& s) { s.swing = v; }); };
+    // Issue #479 (round 190yr): FL's swing moves only the notes on the off-beat 1/16 steps, of channels whose Swing mix is
+    // above 0. When the knob is let go and none of the patterns has such a note, the hint bar says why nothing changed
+    swingSlider.onDragEnd = [this] {
+        if (const auto why = swingSilentReason (engine.getSong()); why.isNotEmpty())
+        {
+            ui::Notice n;
+            n.kind = ui::Notice::Kind::info;
+            n.id = "swing.silent";
+            n.text = tr ("Swing changes nothing in these patterns");
+            n.detail = why;
+            n.holdMs = 9000;
+            ui::notify (std::move (n));
+        }
+    };
     swingSlider.setTooltip (tr ("Swing of the Channel Rack (all channels)"));
     swingSlider.setMouseClickGrabsKeyboardFocus (false);
     swingSlider.setWantsKeyboardFocus (false);
@@ -10576,6 +10590,25 @@ void MainComponent::timerCallback()
         grabKeyboardFocus();
 }
 
+juce::String MainComponent::swingSilentReason (const Song& song)
+{
+    if (song.swing <= 0.0f)
+        return {};
+    auto best = SwingReach::noNotes;
+    for (int p = 0; p < (int) song.patterns.size() && best != SwingReach::moves; ++p)
+    {
+        const auto reach = swingReach (song, p);
+        const auto rank = [] (SwingReach r) { return r == SwingReach::moves ? 3 : r == SwingReach::swingMixZero ? 2 : r == SwingReach::noOffbeatSixteenths ? 1 : 0; };
+        if (rank (reach) > rank (best))
+            best = reach;
+    }
+    if (best == SwingReach::noOffbeatSixteenths)
+        return tr ("Swing moves only the notes on the off-beat 1/16 steps (steps 2, 4, 6...). These notes are all on eighths and beats.");
+    if (best == SwingReach::swingMixZero)
+        return tr ("The channels with notes on the off-beat 1/16 steps have Swing mix at 0 % (channel settings, Misc tab).");
+    return {};
+}
+
 bool MainComponent::shouldReclaimKeyboardFocus()
 {
     auto* peer = getPeer();
@@ -10659,13 +10692,25 @@ void MainComponent::confirmDiscard (std::function<void()> then)
                                  if (safe == nullptr)
                                      return;
                                  auto go = std::exchange (safe->afterDiscardQuestion, nullptr);
-                                 if (result == 1)
-                                     safe->save (false, [safe, go] { // (not after a cancelled "save as")
-                                         if (safe != nullptr)
-                                             safe->offerToDeleteUnusedRecordings (true, go);
+                                 // Issue #506 (round 190yr): the answer ran inside JUCE's modal callback, before the question's
+                                 // window was deleted, so File › Open's dialog (and Save as's) was launched while the question
+                                 // still was the active window: on Windows the system dialog then opened behind the main
+                                 // window and Discard seemed to only close the question. What follows the answer now runs
+                                 // once the question is gone and the main window is in front again.
+                                 if (result == 1 || result == 2)
+                                     juce::MessageManager::callAsync ([safe, go, result] {
+                                         if (safe == nullptr)
+                                             return;
+                                         if (auto* top = safe->getTopLevelComponent(); top != nullptr && top->isShowing())
+                                             top->toFront (true);
+                                         if (result == 1)
+                                             safe->save (false, [safe, go] { // (not after a cancelled "save as")
+                                                 if (safe != nullptr)
+                                                     safe->offerToDeleteUnusedRecordings (true, go);
+                                             });
+                                         else
+                                             safe->offerToDeleteUnusedRecordings (false, go);
                                      });
-                                 else if (result == 2)
-                                     safe->offerToDeleteUnusedRecordings (false, go);
                              }),
                              true);
 }

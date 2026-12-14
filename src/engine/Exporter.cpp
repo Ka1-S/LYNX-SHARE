@@ -677,6 +677,16 @@ bool ExportJob::writeChannelsFile (std::vector<std::vector<float>>& data, const 
         for (std::size_t i = 0; i < frames; ++i)
             peak = juce::jmax (peak, std::abs (d[i]));
     }
+    // issue #508 (round 190yr): the silence at the start, in front of every channel (exact zeros)
+    if (const auto lead = (std::size_t) leadFrames (options, options.sampleRate); lead > 0)
+    {
+        for (auto& d : data)
+        {
+            d.resize (frames);
+            d.insert (d.begin(), lead, 0.0f);
+        }
+        frames += lead;
+    }
 
     juce::TemporaryFile temp (output);
     std::unique_ptr<juce::AudioFormat> format;
@@ -874,6 +884,22 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     }
 
     stream.release(); // now owned by the writer
+    // issue #508 (round 190yr): the silence at the start, written before the render streams in (exact zeros, no dither)
+    if (const auto lead = leadFrames (options, options.sampleRate); lead > 0)
+    {
+        std::vector<float> zeros ((std::size_t) std::min<std::int64_t> (lead, 8192), 0.0f);
+        const float* both[] = { zeros.data(), zeros.data() };
+        for (std::int64_t done = 0; done < lead;)
+        {
+            const auto n = (int) std::min<std::int64_t> ((std::int64_t) zeros.size(), lead - done);
+            if (! sink.writer->writeFromFloatArrays (both, 2, n))
+            {
+                error = tr ("could not write {0}", { output.getFullPathName() });
+                return false;
+            }
+            done += n;
+        }
+    }
     render.output = sink.writer.get();
     render.capture = [this] (const float*, const float*, int n) { writtenFrames += n; };
     render.ditherBits = usesDither (options) ? bits : 0;
@@ -981,6 +1007,16 @@ bool ExportJob::writeBuffered (std::vector<float>& left, std::vector<float>& rig
         for (int i = 0; i < frames; ++i)
             peak = juce::jmax (peak, std::abs (l[i]), channels == 2 ? std::abs (r[i]) : 0.0f);
 
+        // issue #508 (round 190yr): the silence at the start goes in front of the dithered music (exact zeros)
+        if (const auto lead = (std::size_t) leadFrames (o, o.sampleRate); lead > 0)
+        {
+            std::vector<float> ll (lead, 0.0f), lr (lead, 0.0f);
+            ll.insert (ll.end(), l, l + frames);
+            lr.insert (lr.end(), r, r + frames);
+            if (! writeFile (o, file, ll.data(), lr.data(), (int) ll.size(), channels, error))
+                return false;
+            continue;
+        }
         if (! writeFile (o, file, l, r, frames, channels, error))
             return false;
     }

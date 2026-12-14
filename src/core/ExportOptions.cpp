@@ -272,6 +272,8 @@ Options clamped (Options o)
     if ((int) o.tail < 0 || (int) o.tail > 2) o.tail = d.tail;
     if (! (o.maxTailSeconds >= 0.0)) o.maxTailSeconds = d.maxTailSeconds;
     o.maxTailSeconds = std::min (o.maxTailSeconds, 60.0);
+    if (! (o.leadSeconds >= 0.0)) o.leadSeconds = d.leadSeconds; // (issue #508, round 190yr)
+    o.leadSeconds = std::min (o.leadSeconds, 60.0);
     if ((int) o.range < 0 || (int) o.range > 2) o.range = d.range;
     o.loops = std::clamp (o.loops, 1, 16);
     if ((int) o.stems < 0 || (int) o.stems > (int) Stems::channelsDry) o.stems = d.stems;
@@ -279,6 +281,11 @@ Options clamped (Options o)
     o.moreFormats &= allFormatsMask & ~(1u << (int) o.format);
     if (! (o.masterLufs >= -30.0 && o.masterLufs <= -5.0)) o.masterLufs = d.masterLufs;
     return o;
+}
+
+std::int64_t leadFrames (const Options& o, double sampleRate) noexcept
+{
+    return o.leadSeconds > 0.0 && sampleRate > 0.0 ? (std::int64_t) std::llround (std::min (o.leadSeconds, 60.0) * sampleRate) : 0;
 }
 
 double lengthInBars (double seconds, double bpm, Meter meter) noexcept
@@ -424,6 +431,7 @@ std::string toText (const Options& o)
       << "dither=" << (int) o.dither << "\n"
       << "tail=" << (int) o.tail << "\n"
       << "maxTail=" << o.maxTailSeconds << "\n"
+      << (o.leadSeconds > 0.0 ? "leadSilence=" + std::to_string (o.leadSeconds) + "\n" : std::string()) // (issue #508, round 190yr)
       << "range=" << (int) o.range << "\n"
       << "loops=" << o.loops << "\n"
       << "stems=" << (int) o.stems << "\n"
@@ -467,6 +475,7 @@ Options fromText (const std::string& text)
     o.dither = (DitherMode) toInt (kv, "dither", (int) d.dither);
     o.tail = (TailMode) toInt (kv, "tail", (int) d.tail);
     o.maxTailSeconds = toDouble (kv, "maxTail", d.maxTailSeconds);
+    o.leadSeconds = toDouble (kv, "leadSilence", d.leadSeconds); // (issue #508, round 190yr)
     o.range = (Range) toInt (kv, "range", (int) d.range);
     o.loops = toInt (kv, "loops", d.loops);
     o.stems = (Stems) toInt (kv, "stems", (int) d.stems);
@@ -1424,6 +1433,7 @@ WavExtras wavExtras (const Song& song, const Options& o, double sampleRate)
     std::int64_t musicTicks = 0, loopTicks = 0;
     const auto copy = makeRenderSong (song, o, 0, musicTicks, loopTicks);
     x.musicFrames = (std::int64_t) std::llround (copy.secondsForTicks (musicTicks) * sampleRate);
+    x.leadFrames = leadFrames (o, sampleRate); // (issue #508, round 190yr)
     x.loop = o.loopMarkers;
     x.acid = o.saveTempo;
     x.tempo = (float) song.bpm;
@@ -1438,7 +1448,7 @@ WavExtras wavExtras (const Song& song, const Options& o, double sampleRate)
         const auto startSeconds = song.secondsForTicks (start);
         for (const auto& m : song.markers())
             if (m.action == Marker::none && ! m.isSignature() && m.tick >= start && m.tick < end)
-                x.markers.push_back ({ (std::int64_t) std::llround ((song.secondsForTicks (m.tick) - startSeconds) * sampleRate), m.name });
+                x.markers.push_back ({ x.leadFrames + (std::int64_t) std::llround ((song.secondsForTicks (m.tick) - startSeconds) * sampleRate), m.name });
         std::stable_sort (x.markers.begin(), x.markers.end(), [] (const auto& a, const auto& b) { return a.frame < b.frame; });
     }
     return x;
@@ -1463,8 +1473,8 @@ std::vector<std::uint8_t> wavExtraChunks (const WavExtras& x, double sampleRate,
         put32 (b, 0);
         put32 (b, 0x20000);
         put32 (b, 0x400);
-        put32 (b, 0);
-        put32 (b, (std::uint32_t) std::max<std::int64_t> (0, x.musicFrames - 1));
+        put32 (b, (std::uint32_t) std::max<std::int64_t> (0, x.leadFrames)); // (issue #508: after the silence at the start)
+        put32 (b, (std::uint32_t) std::max<std::int64_t> (0, x.leadFrames + x.musicFrames - 1));
         put32 (b, 0);
         put32 (b, 0);
         chunk (out, "smpl", b);

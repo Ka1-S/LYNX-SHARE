@@ -1206,6 +1206,21 @@ public:
         // a state the engine cannot read gives no knobs: keep the plain page then
         if (layout != nullptr && ! wasp && std::none_of (knobs.begin(), knobs.end(), [this] (const auto& k) { return itemFor (k->getName()) != nullptr; }))
             layout = nullptr;
+        // Issue #511 (round 190yr): a knob that also drives an X / Y pad (Harmor's Mod X / Mod Y, Ogun's) moved the value
+        // but left the pad as it was drawn: the pad is repainted when the knob moves (a turn, typing, automation)
+        if (layout != nullptr)
+            for (const auto& item : layout->items)
+                if (item.type == plugui::Item::display && juce::String (item.display) == "xy")
+                    for (const auto* name : { item.param, item.param2 })
+                        if (auto* k = knobFor (name))
+                        {
+                            auto before = std::move (k->onValueChange);
+                            k->onValueChange = [this, before = std::move (before)] {
+                                if (before)
+                                    before();
+                                repaintXyPads();
+                            };
+                        }
         if (layout != nullptr)
         {
             accent = flKeys ? skin::colour::azure : boobass || transistorBass ? skin::colour::ember : harmor || sytrus ? skin::colour::violet
@@ -1600,6 +1615,16 @@ public:
                     if (const auto t = modring::taggedTarget (*k); t && *t == want)
                         return layoutRect (item).toNearestInt();
         return {};
+    }
+
+    // issue #511 (round 190yr): the X / Y pads of the page, with the ring that may reach past them
+    void repaintXyPads()
+    {
+        if (layout == nullptr)
+            return;
+        for (const auto& item : layout->items)
+            if (item.type == plugui::Item::display && juce::String (item.display) == "xy")
+                repaint (layoutRect (item).expanded (8.0f * layoutFactor()).getSmallestIntegerContainer());
     }
 
     juce::Rectangle<float> layoutRect (const plugui::LayoutItem& item) const

@@ -7,6 +7,7 @@
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
 #include "core/MixerRows.h"    // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
+#include "core/TrackSpacers.h" // round 190yr (#503)
 #include "core/SlotAltClick.h" // (issue #320, round 190sr)
 #include "core/TransientNav.h" // round 190on (P8)
 #include "core/TrackIconScale.h"
@@ -1880,11 +1881,17 @@ void PlaylistComponent::refreshTrackLayout()
     const auto count = numTracks();
     updateProjection (count); // round 190jq: the rows in drawn order (automation clips as lanes; else the tracks' order)
     trackTops.assign ((std::size_t) count + 1, 0);
+    const auto& song = engine.getSong();
+    const auto spaced = spacersShown() && spacers::any (song); // (issue #503: none = the loop as before)
+    layoutSpaced = spaced;
 
     for (int r = 0; r < count; ++r) // (indexed by drawn row)
     {
         const auto t = projection.trackAt (r);
-        trackTops[(std::size_t) r + 1] = trackTops[(std::size_t) r] + heightOf (t) + laneBlockHeight (t); // (+ its lanes: round 177b)
+        auto h = heightOf (t) + laneBlockHeight (t); // (+ its lanes: round 177b)
+        if (spaced && h > 0) // (issue #503: the band under it)
+            h += spacerAfterRow (r, count);
+        trackTops[(std::size_t) r + 1] = trackTops[(std::size_t) r] + h;
     }
     pinnedTotal = pinnedRows > 0 ? trackTops[(std::size_t) juce::jmin (pinnedRows, count)] : 0; // round 190so
     bandScroll = juce::jlimit (0, juce::jmax (0, pinnedTotal - pinnedBand()), bandScroll);
@@ -2443,7 +2450,7 @@ void PlaylistComponent::paint (juce::Graphics& g)
 {
     // round 190so (#293): with pinned tracks, the scrolled rows with the band left out, then the band, then its divider
     const auto tracks = numTracks();
-    if (trackTops.size() != (std::size_t) tracks + 1)
+    if (trackTops.size() != (std::size_t) tracks + 1 || layoutSpaced != (spacersShown() && spacers::any (engine.getSong()))) // (issue #503: the extra switched)
         refreshTrackLayout();
     // round 190sz (QUEUE item 57): the track count and the tracks' top read once for the whole paint (a playhead column of
     // Thief positioned 1,640 clips, each through the lanes' heights; 0.1.33 step 4's paint() added a scan of every clip)
@@ -3875,6 +3882,8 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             paintLaneHeaders (g, headers); // round 177b (nothing when lanes are off)
         }
     }
+
+    paintSpacers (g); // (issue #503: over the rows' lanes and the headers)
 
     // the Simple workflow's drop lane (round 184a): the first empty row invites files. Round 190jj (BandLab): while the
     // drag's ghost is on it, the lane is an empty track row (the ghost and its tag are drawn later)
@@ -12738,8 +12747,88 @@ juce::PopupMenu PlaylistComponent::buildFlTrackMenu (int track)
                 onCustomizeHeader();
         });
     }
+    // issue #503 (round 190yr, LYNX extra, REAPER's "Visual spacer"): an empty band above or below the selected tracks
+    if (spacersShown())
+    {
+        juce::PopupMenu spacing;
+        const auto edit = [this, tracks] (int how) {
+            engine.editSong ([tracks, how] (Song& s) {
+                if (how < 0)
+                    spacers::insertAbove (s, tracks);
+                else if (how > 0)
+                    spacers::insertBelow (s, tracks);
+                else
+                    spacers::removeAround (s, tracks);
+            });
+            refreshTrackLayout();
+            updateScrollBars();
+            repaint();
+        };
+        spacing.addItem (tr ("Insert spacer above"), tracks.front() > 0 && ! spacers::below (song, tracks.front() - 1), false, [edit] { edit (-1); });
+        spacing.addItem (tr ("Insert spacer below"), tracks.back() + 1 < count && ! spacers::below (song, tracks.back()), false, [edit] { edit (1); });
+        spacing.addSeparator();
+        spacing.addItem (tr ("Remove spacers"), spacers::anyAround (song, tracks), false, [edit] { edit (0); });
+        menu.addSeparator();
+        menu.addSubMenu (tr ("Visual spacer"), spacing);
+    }
     addNotesMenuItem (menu, itemnotes::Kind::track, track); // (round 190tj, issue #358)
     return menu;
+}
+
+// Issue #503 (round 190yr): the Pattern layout's Playlist only (the Simple and Clip-launch layouts line their rows up with
+// other views), and the extra on
+bool PlaylistComponent::spacersShown() const noexcept
+{
+    return spacers::enabled && ! simpleHeaders && ! liveStyle;
+}
+
+// the band under drawn row `r` of `rows`: a track's spacer goes under the last of its rows (its automation clips drawn as
+// lanes under it, round 190jq, stay with it), and none under the last row
+int PlaylistComponent::spacerAfterRow (int r, int rows) const
+{
+    const auto t = projection.trackAt (r);
+    const auto owner = projection.isChild (t) ? projection.ownerOf (t) : t;
+    auto k = r + 1;
+    for (; k < rows; ++k) // (its lanes under it; a folded lane has no height)
+    {
+        const auto next = projection.trackAt (k);
+        if (! projection.isChild (next) || projection.ownerOf (next) != owner)
+            break;
+        if (heightOf (next) + laneBlockHeight (next) > 0)
+            return 0;
+    }
+    return k >= rows ? 0 : spacers::gapAfter (engine.getSong(), owner);
+}
+
+// Issue #503: each spacer's band, over the headers and the grid, in the window's darkest tone with a line at each edge (as
+// REAPER draws the gap: the empty area's colour). Nothing is looked up while the project has none.
+void PlaylistComponent::paintSpacers (juce::Graphics& g)
+{
+    const auto& song = engine.getSong();
+    if (! spacersShown() || ! spacers::any (song))
+        return;
+    const auto rows = numTracks();
+    const auto top = laneTracksTop();
+    const auto right = getWidth() - scrollBarSize;
+    const juce::Graphics::ScopedSaveState state (g);
+    if (! g.reduceClipRegion (juce::Rectangle<int> (0, top, right, juce::jmax (0, getHeight() - top - bottomSectionsHeight()))))
+        return;
+    for (int r = 0; r + 1 < rows && r + 1 < (int) trackTops.size(); ++r)
+    {
+        const auto t = projection.trackAt (r);
+        const auto gap = spacerAfterRow (r, rows);
+        if (gap <= 0 || heightOf (t) + laneBlockHeight (t) <= 0)
+            continue;
+        const auto y = trackToY (t) + heightOf (t) + laneBlockHeight (t);
+        const juce::Rectangle<int> band (0, y, right, gap);
+        if (! g.clipRegionIntersects (band))
+            continue;
+        g.setColour (theme::colour::bg0);
+        g.fillRect (band);
+        g.setColour (theme::colour::border);
+        g.fillRect (band.withHeight (1));
+        g.fillRect (band.withTop (band.getBottom() - 1));
+    }
 }
 
 // Round 190op (P4): over the headers, a hidden track shown by "Show hidden tracks" is dimmed with a crossed eye, and a
@@ -18401,7 +18490,7 @@ void PlaylistComponent::glideBy (double ticks, double pixels, bool immediate)
     if (ticks != 0.0) // (a whole number of pixels from the start: the cached picture shifts, round 174e2)
         glideX.target = std::round (glideX.target * pixelsPerTick) / pixelsPerTick;
     glideY.target = juce::jlimit (0.0, juce::jmax (0.0, (double) tracksHeight() - grid.getHeight()), glideY.target + pixels);
-    if (immediate || ! ui::motion::enabled()) // (Settings › General › Animations off: the wheel jumps)
+    if (immediate || ! ui::motion::enabled() || ! ui::motion::smoothView()) // (Animations off, or #501's switch: the wheel jumps)
     {
         scrollTicks = glideX.target;
         scrollY = (int) std::round (glideY.target);
@@ -18648,7 +18737,7 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
        #else
         const auto glideDrawn = false;
        #endif
-        if (! wheel.isSmooth && ui::motion::enabled() && gesture::ZoomGlide::enabled() && glideDrawn)
+        if (! wheel.isSmooth && ui::motion::enabled() && ui::motion::smoothView() && gesture::ZoomGlide::enabled() && glideDrawn)
         {
             zoomGlide.aim (pixelsPerTick, gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), 4.0 / (4 * ppq), maxPixelsPerTick, anchorPixels);
             vblank.start();

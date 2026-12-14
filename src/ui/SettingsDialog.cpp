@@ -93,6 +93,22 @@ public:
             showTimeMode (timeMode.getSelectedId() == 2);
         };
         add (timeMode);
+        // Issue #504 (round 190yr): FL's Denominator combo in "Set as time signature" mode (TMIDIForm DenSelect, items 2 / 4 /
+        // 8 / 16; the steps per beat become 16 / denominator, REA_rodada168j E14c): the song meter's beatUnit (Meter, round
+        // 190fg: bars, the metronome and the plugins' play head follow it). Before, a read-only line
+        styleLabel (denominatorLabel, tr ("Denominator"));
+        add (denominatorLabel);
+        for (const auto d : { 2, 4, 8, 16 })
+            denominator.addItem (juce::String (d), d);
+        denominator.onChange = [this] {
+            if (const auto d = denominator.getSelectedId(); d > 0)
+            {
+                shownUnit = d;
+                edit ([d] (Song& s) { s.beatUnit = d; });
+                showTimeMode (timeMode.getSelectedId() == 2);
+            }
+        };
+        add (denominator);
 
         tempo.onValueChange = [this] { edit ([v = tempo.getValue()] (Song& s) { clipops::followTempo (s, v); }); };
         beats.onValueChange = [this] { edit ([v = (int) beats.getValue()] (Song& s) { s.beatsPerBar = v; }); };
@@ -231,6 +247,13 @@ private:
         }
         row (tempoLabel, tempo);
         row (beatsLabel, beats);
+        if (denominator.isVisible()) // (issue #504: time-signature mode)
+        {
+            auto r = area.removeFromTop (28);
+            denominatorLabel.setBounds (r.removeFromLeft (150));
+            denominator.setBounds (r.removeFromLeft (120));
+            area.removeFromTop (8);
+        }
         grooveTitle.setBounds (area.removeFromTop (28));
         area.removeFromTop (8);
         row (swingLabel, swing);
@@ -273,6 +296,7 @@ private:
         tempo.setValue (s.bpm, juce::dontSendNotification);
         beats.setValue (s.beatsPerBar, juce::dontSendNotification);
         shownUnit = meterUnit (s.beatUnit);
+        denominator.setSelectedId (juce::jlimit (2, 16, shownUnit), juce::dontSendNotification); // (FL's list starts at 2)
         swing.setValue (s.swing * 100.0, juce::dontSendNotification);
         pitch.setValue (s.masterPitch, juce::dontSendNotification);
         crossfades.setToggleState (s.autoCrossfades, juce::dontSendNotification);
@@ -423,6 +447,11 @@ private:
     void showTimeMode (bool signature)
     {
         beatsLabel.setText (signature ? tr ("Numerator") : tr ("Beats per bar"), juce::dontSendNotification);
+        const auto wasShown = denominator.isVisible();
+        denominatorLabel.setVisible (signature);
+        denominator.setVisible (signature);
+        if (wasShown != signature)
+            resized();
         stepsText.setText (signature ? tr ("Denominator: {0} (the Channel Rack's step grid is {1} steps per beat).", { juce::String (shownUnit), juce::String (juce::jmax (1, 16 / shownUnit)) })
                                      : tr ("Steps per beat: {0} (the Channel Rack's step grid).", { juce::String (stepsPerBeat) }),
                            juce::dontSendNotification);
@@ -440,6 +469,8 @@ private:
     SectionTitle timeTitle { tr ("Time settings") }, grooveTitle { tr ("Groove and tuning") }, gridTitle { tr ("Timebase") },
         playlistTitle { tr ("Playlist") };
     juce::Label tempoLabel, beatsLabel, swingLabel, pitchLabel, ppqText, stepsText, signatureText, panLawLabel, timeModeLabel;
+    juce::Label denominatorLabel; // issue #504 (round 190yr)
+    juce::ComboBox denominator;
     juce::Slider tempo, beats, swing, pitch;
     juce::ToggleButton crossfades, crossfadesNew, linkTracks, linkTracksNew, truncated, fastDeclick;
     juce::Label compFadeLabel;

@@ -741,6 +741,81 @@ EditorCrashStep parseEditorCrashStep (std::string_view step)
     return out;
 }
 
+namespace
+{
+std::string lowerAscii (std::string_view text)
+{
+    std::string out (text);
+    for (auto& c : out)
+        if (c >= 'A' && c <= 'Z')
+            c = (char) (c - 'A' + 'a');
+    return out;
+}
+
+bool endsWith (std::string_view text, std::string_view tail)
+{
+    return text.size() >= tail.size() && text.substr (text.size() - tail.size()) == tail;
+}
+
+// the bundle (or file) name without its extension: ".../DecentSampler.vst3/Contents/x86_64-linux/DecentSampler.so" and
+// "DecentSampler.vst3" give "DecentSampler"
+std::string pluginNameOfPath (std::string_view path)
+{
+    const auto lower = lowerAscii (path);
+    for (const std::string_view bundle : { ".vst3", ".clap", ".lv2", ".vst", ".component" })
+        if (const auto at = lower.find (std::string (bundle) + "/"); at != std::string::npos)
+            path = path.substr (0, at + bundle.size());
+    const auto slash = path.find_last_of ("/\\");
+    auto name = slash == std::string_view::npos ? path : path.substr (slash + 1);
+    if (const auto dot = name.rfind ('.'); dot != std::string_view::npos && dot > 0)
+        name = name.substr (0, dot);
+    return std::string (name);
+}
+} // namespace
+
+std::string pluginOfCrashFrames (std::string_view crashText, int maxFrames)
+{
+    const auto framesAt = crashText.find ("--- frames");
+    if (framesAt == std::string_view::npos)
+        return {};
+    const auto head = crashText.substr (0, framesAt); // (the backtrace with full paths, when there is one)
+    auto rest = crashText.substr (framesAt);
+    int looked = 0;
+    while (! rest.empty() && looked < maxFrames)
+    {
+        const auto end = rest.find ('\n');
+        auto line = rest.substr (0, end);
+        rest = end == std::string_view::npos ? std::string_view() : rest.substr (end + 1);
+        // "N: module+0xoffset"
+        const auto colon = line.find (": ");
+        if (colon == std::string_view::npos || colon == 0 || line[0] < '0' || line[0] > '9')
+            continue;
+        ++looked;
+        auto module = line.substr (colon + 2);
+        if (const auto plus = module.rfind ('+'); plus != std::string_view::npos)
+            module = module.substr (0, plus);
+        while (! module.empty() && (module.back() == ' ' || module.back() == '\r'))
+            module.remove_suffix (1);
+        if (module.empty())
+            continue;
+        const auto lower = lowerAscii (module);
+        if (endsWith (lower, ".vst3") || endsWith (lower, ".clap"))
+            return pluginNameOfPath (module);
+        // a full path to this module in the backtrace above, inside a plugin bundle or folder
+        for (std::size_t at = head.find (module); at != std::string_view::npos; at = head.find (module, at + 1))
+        {
+            const auto lineStart = head.rfind ('\n', at);
+            const auto path = lowerAscii (head.substr (lineStart == std::string_view::npos ? 0 : lineStart + 1,
+                                                       at + module.size() - (lineStart == std::string_view::npos ? 0 : lineStart + 1)));
+            for (const std::string_view marker : { ".vst3/", ".clap/", ".lv2/", ".vst/", "/vst/", "/vst2/", ".component/", "\\vstplugins\\", "\\vst2\\" })
+                if (path.find (marker) != std::string::npos)
+                    return pluginNameOfPath (head.substr (lineStart == std::string_view::npos ? 0 : lineStart + 1,
+                                                          at + module.size() - (lineStart == std::string_view::npos ? 0 : lineStart + 1)));
+        }
+    }
+    return {};
+}
+
 bool editorFaultCatchable (std::uint32_t code) noexcept
 {
     switch (code)

@@ -493,6 +493,9 @@ public:
         combo (tailLabel, tr ("Tail"), tailBox, { tr ("Cut remainder"), tr ("Leave remainder"), tr ("Wrap remainder") },
                tr ("Cut: stop exactly at the end (loops). Leave: let reverbs and releases ring out (songs). Wrap: mix the tail into the start (seamless loops)"));
         combo (tailLengthLabel, tr ("Longest tail"), tailLengthBox, { "3 s", "6 s", "12 s", "30 s" }, tr ("The tail stops earlier when the sound has faded out"));
+        // Issue #508 (round 190yr, LYNX's own; REAPER's negative render start): silence written before the music
+        combo (leadLabel, tr ("Silence at start"), leadBox, { tr ("None"), "0.5 s", "1 s", "2 s", "3 s", "5 s", "8 s" },
+               tr ("Digital silence before the music in every file, without moving the song in the Playlist"));
         combo (stemsLabel, tr ("Files"), stemsBox, { tr ("One file (the mix)"), tr ("One per mixer insert (stems)"), tr ("One per channel (stems)"), tr ("One per channel, instruments only (no sends or buses)") },
                tr ("Stems: a file for each mixer insert that gets sound, or for each channel that plays"));
         // round 190vt (QW-F10): FL 2026 26.1.6's two boxes in the Pattern layout (TRENDERFORM SplitMasterBox "Master",
@@ -906,7 +909,7 @@ public:
         auto left = area.removeFromLeft ((area.getWidth() - 24) / 2);
         area.removeFromLeft (24);
         auto right = area;
-        const int labelWidth = theme::labelColumnWidth ({ &rangeLabel, &loopsLabel, &tailLabel, &tailLengthLabel, &stemsLabel, &depthLabel,
+        const int labelWidth = theme::labelColumnWidth ({ &rangeLabel, &loopsLabel, &tailLabel, &tailLengthLabel, &leadLabel, &stemsLabel, &depthLabel,
                                                           &bitrateLabel, &compressionLabel, &rateLabel, &channelsLabel, &ditherLabel },
                                                         92, 150);
         constexpr int rowHeight = 26, gap = 7;
@@ -924,6 +927,7 @@ public:
         row (left, loopsLabel, loopsBox);
         row (left, tailLabel, tailBox);
         row (left, tailLengthLabel, tailLengthBox);
+        row (left, leadLabel, leadBox); // (issue #508)
         if (masterMode)
             row (left, masterLabel, masterBox);
         else
@@ -1311,6 +1315,13 @@ private:
             if (std::abs (tails[i] - options.maxTailSeconds) < std::abs (tails[tailIndex] - options.maxTailSeconds))
                 tailIndex = i;
         tailLengthBox.setSelectedItemIndex (tailIndex, n);
+        {
+            int leadIndex = 0; // (issue #508: the nearest choice)
+            for (int i = 0; i < (int) std::size (leadChoices); ++i)
+                if (std::abs (leadChoices[i] - options.leadSeconds) < std::abs (leadChoices[leadIndex] - options.leadSeconds))
+                    leadIndex = i;
+            leadBox.setSelectedItemIndex (leadIndex, n);
+        }
         stemsBox.setSelectedItemIndex ((int) options.stems, n);
         if (masterMode)
         {
@@ -1534,6 +1545,7 @@ private:
         options.tail = (TailMode) juce::jmax (0, tailBox.getSelectedItemIndex());
         const double tails[] = { 3.0, 6.0, 12.0, 30.0 };
         options.maxTailSeconds = tails[juce::jlimit (0, 3, tailLengthBox.getSelectedItemIndex())];
+        options.leadSeconds = leadChoices[juce::jlimit (0, (int) std::size (leadChoices) - 1, leadBox.getSelectedItemIndex())]; // (issue #508)
         options.stems = (Stems) juce::jmax (0, stemsBox.getSelectedItemIndex());
         options.stemsIncludeMaster = stemsMaster.getToggleState();
         options.stemsIncludeCurrent = stemsCurrent.isVisible() && stemsCurrent.getToggleState(); // (round 190vt)
@@ -1678,6 +1690,8 @@ private:
                     + tr ("Total time: {0}", { juce::String (formatDuration (seconds)) });
         if (options.tail == TailMode::leave)
             info << " " << tr ("(+ tail up to {0} s)", { juce::String ((int) options.maxTailSeconds) });
+        if (options.leadSeconds > 0.0) // (issue #508)
+            info << " " << tr ("(+ {0} s of silence at the start)", { juce::String (options.leadSeconds, options.leadSeconds < 1.0 ? 1 : 0) });
         if (options.format == Format::mp3 && mp3SampleRate (options.sampleRate) != options.sampleRate)
             info << "  ·  " << tr ("MP3 at {0} Hz", { juce::String ((int) mp3SampleRate (options.sampleRate)) });
         if (options.format == Format::aac && aacSampleRate (options.sampleRate) != options.sampleRate && aacSampleRate (options.sampleRate) > 0.0)
@@ -1946,6 +1960,9 @@ private:
     settingsui::SectionTitle whatTitle, formatTitle, optionsTitle;
     juce::Label rangeLabel, loopsLabel, tailLabel, tailLengthLabel, stemsLabel;
     juce::ComboBox rangeBox, loopsBox, tailBox, tailLengthBox, stemsBox;
+    juce::Label leadLabel;   // issue #508 (round 190yr): "Silence at start"
+    juce::ComboBox leadBox;
+    static constexpr double leadChoices[] = { 0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 8.0 };
     juce::ToggleButton stemsMaster;
     juce::ToggleButton stemsCurrent; // round 190vt (QW-F10): FL's "Current" box
     // round 190ap: "One file per marker section", the presets row and "Same as last time"
