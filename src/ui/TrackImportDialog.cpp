@@ -1,4 +1,6 @@
 #include "ui/TrackImportDialog.h"
+
+#include <algorithm>
 #include "engine/SafeText.h"
 
 #include "ui/DialogFrame.h"
@@ -247,7 +249,31 @@ void showTrackImportDialog (const juce::String& fileName, const Song& source, st
     keepAboveMainWindow (*window);
 }
 
-juce::String trackImportReport (const trackimport::Result& r, const juce::String& fileName, const juce::StringArray& missingPlugins)
+juce::StringArray importReportLines (const FlpImportReport& r)
+{
+    // (the open's report headings, MainComponent::showImportReport: the same translated lines)
+    juce::StringArray lines;
+    const auto section = [&lines] (const juce::String& heading, const std::map<std::string, int>& items) {
+        if (items.empty())
+            return;
+        std::vector<std::pair<int, std::string>> sorted;
+        for (const auto& [name, count] : items)
+            sorted.push_back ({ count, name });
+        std::sort (sorted.rbegin(), sorted.rend());
+        lines.add (heading);
+        for (const auto& [count, name] : sorted)
+            lines.add ("  " + lynx::utf8text::toJuce (name) + (count > 1 ? " (" + juce::String (count) + ")" : juce::String()));
+    };
+    section (tr ("Approximated by the built-in synth:"), r.approximated);
+    section (tr ("No equivalent (played with a synth preset):"), r.unsupported);
+    section (tr ("Not reproduced (left out or played differently):"), r.notReproduced);
+    section (tr ("Effects with no equivalent (left out):"), r.droppedEffects);
+    section (tr ("Effects kept but approximated or partly reproduced:"), r.partialEffects);
+    return lines;
+}
+
+juce::String trackImportReport (const trackimport::Result& r, const juce::String& fileName, const juce::StringArray& missingPlugins,
+                                const FlpImportReport* source)
 {
     juce::StringArray lines;
     lines.add (tr ("From {0}:", { fileName }));
@@ -258,6 +284,15 @@ juce::String trackImportReport (const trackimport::Result& r, const juce::String
         lines.add (juce::String::fromUTF8 ("\xe2\x80\xa2 ") + lynx::utf8text::toJuce (n));
     for (const auto& p : missingPlugins)
         lines.add (juce::String::fromUTF8 ("\xe2\x80\xa2 ") + tr ("Plugin not found here: {0}", { p }));
+    // (round 190yw, audit G-trackImport 2af2b7) what the other project's importer approximated or left out was not shown:
+    // its open's report (of the whole project: the importer does not keep which track each line came from)
+    if (source != nullptr)
+        if (const auto more = importReportLines (*source); ! more.isEmpty())
+        {
+            lines.add ({});
+            lines.add (tr ("Project import") + ":");
+            lines.addArray (more);
+        }
     return lines.joinIntoString ("\n");
 }
 } // namespace lynx

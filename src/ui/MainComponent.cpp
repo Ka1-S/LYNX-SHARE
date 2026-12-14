@@ -12895,7 +12895,7 @@ void MainComponent::importTracksFrom (const juce::File& picked)
         other->decoded.clear(); // (the rack has its samples now)
         safe->playlist.repaint();
         ui::postHint ({ tr ("Imported {0} track(s) from {1}", { juce::String ((int) result.tracks.size()), file.getFileName() }) }, 4000);
-        const auto report = trackImportReport (result, file.getFileName(), other->missingPlugins);
+        const auto report = trackImportReport (result, file.getFileName(), other->missingPlugins, &other->report); // (round 190yw)
         platform::testModeLog ("track import: " + report.replaceCharacter ('\n', '|'));
 
         // what the new channels and inserts lack on this computer: the Missing files window, for them only
@@ -12927,7 +12927,7 @@ void MainComponent::importTracksFrom (const juce::File& picked)
         }
         else if (! info.files.empty())
             platform::testModeLog ("track import: Missing files window for " + juce::String ((int) info.files.size()) + " sample(s)");
-        if (! result.notes.empty() || ! other->missingPlugins.isEmpty())
+        if (! result.notes.empty() || ! other->missingPlugins.isEmpty() || ! importReportLines (other->report).isEmpty())
         {
             if (platform::testMode())
                 return;

@@ -7862,6 +7862,148 @@ public:
             return;
         }
 
+        // --samplerimport <file> <out.json> [--instrument N] [--project out.lynx] (round 190yw, audit G-samplerFormats f241b7:
+        // the audit could neither dump nor render the DirectWave import): a .gig / .sf2 / .sf3 / .nki / .dwp / .dwb file read
+        // as DirectWave's "Open program" reads it (core/SamplerImport.h, instrument N of a file with several, 0 = the
+        // first). out.json: the format, names, counts, what was skipped and every zone (keys, velocities, root, tuning,
+        // gain, pan, loop, envelopes, filter, the sample's path or its embedded size). --project: a new project whose first
+        // channel is that DirectWave channel (render it with --export)
+        if (args.contains ("--samplerimport"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            const auto i = args.indexOf ("--samplerimport");
+            const juce::File input (args[i + 1].unquoted()), output (args[i + 2].unquoted());
+            const auto n = args.indexOf ("--instrument");
+            const auto instrument = n >= 0 && n + 1 < args.size() ? args[n + 1].getIntValue() : 0;
+            const auto path = input.getFullPathName().toStdString();
+            const auto access = lynx::samplerImportAccess (input);
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            lynx::msimport::Report report;
+            auto* root = new juce::DynamicObject();
+            juce::var json (root);
+            juce::Array<juce::var> names;
+            for (const auto& name : lynx::msimport::instrumentNames (path, access))
+                names.add (lynx::utf8text::toJuce (name));
+            root->setProperty ("instrumentNames", names);
+            juce::Array<juce::var> zones;
+            if (const auto program = lynx::msimport::readProgram (path, access, report, instrument))
+            {
+                root->setProperty ("program", lynx::utf8text::toJuce (program->name));
+                for (const auto& z : program->zones)
+                {
+                    auto* o = new juce::DynamicObject();
+                    o->setProperty ("name", lynx::utf8text::toJuce (z.name));
+                    o->setProperty ("path", lynx::utf8text::toJuce (z.path));
+                    o->setProperty ("embeddedBytes", (int) z.wav.size());
+                    for (const auto& [key, value] : std::initializer_list<std::pair<const char*, int>> {
+                             { "root", z.root }, { "lowKey", z.lowKey }, { "highKey", z.highKey }, { "lowVel", z.lowVel }, { "highVel", z.highVel },
+                             { "coarse", z.coarse }, { "fine", z.fine }, { "keyTrack", z.keyTrack }, { "loopMode", z.loopMode },
+                             { "exclusiveGroup", z.exclusiveGroup }, { "altGroup", z.altGroup }, { "filterType", z.filterType },
+                             { "trigger", z.trigger }, { "channels", z.channels }, { "bits", z.bits } })
+                        o->setProperty (key, value);
+                    for (const auto& [key, value] : std::initializer_list<std::pair<const char*, double>> {
+                             { "gainDb", z.gainDb }, { "pan", z.pan }, { "loopStart", (double) z.loopStart }, { "loopEnd", (double) z.loopEnd },
+                             { "offset", (double) z.offset }, { "attack", z.attack }, { "decay", z.decay }, { "sustain", z.sustain },
+                             { "release", z.release }, { "filterHz", z.filterHz }, { "filterRes", z.filterRes }, { "frames", (double) z.frames },
+                             { "rate", z.rate } })
+                        o->setProperty (key, value);
+                    zones.add (juce::var (o));
+                }
+            }
+            root->setProperty ("zones", zones);
+            // a .dwp / .dwb (no neutral program): the channel the import makes, which --project also needs
+            std::optional<lynx::ChannelDef> channel;
+            const auto p = args.indexOf ("--project");
+            if (zones.isEmpty() || p >= 0)
+            {
+                lynx::msimport::Report channelReport;
+                channel = lynx::msimport::importFile (path, access, channelReport, instrument);
+                if (zones.isEmpty())
+                    report = channelReport;
+            }
+            root->setProperty ("format", lynx::utf8text::toJuce (report.format));
+            root->setProperty ("name", lynx::utf8text::toJuce (report.name));
+            root->setProperty ("instruments", report.instruments);
+            root->setProperty ("instrument", report.instrument);
+            root->setProperty ("channelZones", report.zones);
+            root->setProperty ("missingSamples", report.missingSamples);
+            juce::Array<juce::var> skipped;
+            for (const auto& line : report.skipped)
+                skipped.add (lynx::utf8text::toJuce (line));
+            root->setProperty ("skipped", skipped);
+            root->setProperty ("error", lynx::utf8text::toJuce (report.error));
+            auto ok = report.error.empty() && (! zones.isEmpty() || channel.has_value());
+            if (p >= 0 && p + 1 < args.size())
+            {
+                juce::String error;
+                auto song = lynx::makeNewProject();
+                if (channel && ! song.channels.empty())
+                {
+                    const auto mixer = song.channels[0].mixerTrack;
+                    song.channels[0] = std::move (*channel);
+                    song.channels[0].mixerTrack = mixer;
+                }
+                ok = ok && channel.has_value() && lynx::ProjectFile::save (song, juce::File (args[p + 1].unquoted()), error);
+                root->setProperty ("project", ok ? juce::String ("written") : "ERROR " + error);
+            }
+            root->setProperty ("load_ms", juce::Time::getMillisecondCounterHiRes() - t0);
+            root->setProperty ("result", ok ? "OK" : "ERROR");
+            output.replaceWithText (juce::JSON::toString (json));
+            setApplicationReturnValue (ok ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+
+        // --importtracks <into.lynx | new> <other project> <out.lynx> [--tracks 1,3,...] (round 190yw, audit G-trackImport
+        // b43234: no headless route measured the track import): File › Import › Tracks from another project without the
+        // window, with inserts and automation, at the song start; the other project read as the window reads it
+        // (AudioEngine::readOtherProject), every Playlist track unless --tracks lists them (1 = the first). Writes the merged
+        // project (render it with --export) and <out.lynx>.txt: the counts, the import's notes, the other project's own
+        // import report, result=OK
+        if (args.contains ("--importtracks"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            const auto i = args.indexOf ("--importtracks");
+            const auto intoArg = args[i + 1].unquoted();
+            const juce::File other (args[i + 2].unquoted()), output (args[i + 3].unquoted());
+            juce::String report, error;
+            auto ok = false;
+            std::optional<lynx::Song> into;
+            if (intoArg == "new")
+                into = lynx::makeNewProject();
+            else
+                into = lynx::ProjectFile::load (juce::File (intoArg), error);
+            lynx::AudioEngine offline (false);
+            lynx::AudioEngine::OtherProject source;
+            if (into && offline.readOtherProject (other, source, error))
+            {
+                std::vector<int> tracks;
+                if (const auto t = args.indexOf ("--tracks"); t >= 0 && t + 1 < args.size())
+                {
+                    for (const auto& n : juce::StringArray::fromTokens (args[t + 1].unquoted(), ",", {}))
+                        if (n.trim().getIntValue() > 0)
+                            tracks.push_back (n.trim().getIntValue() - 1);
+                }
+                else
+                    for (int k = 0; k < (int) source.song.playlistTracks.size(); ++k)
+                        tracks.push_back (k);
+                const auto result = lynx::trackimport::importTracks (*into, source.song, tracks, {});
+                report << lynx::trackImportReport (result, other.getFileName(), source.missingPlugins, &source.report) << "\n";
+                ok = result.ok && lynx::ProjectFile::save (*into, output, error);
+                if (! result.ok && error.isEmpty())
+                    error = "nothing imported";
+            }
+            report << "result=" << (ok ? juce::String ("OK") : "ERROR " + error) << "\n";
+            juce::File (output.getFullPathName() + ".txt").replaceWithText (report);
+            setApplicationReturnValue (ok ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
+
         // --presetload <preset.adv|.adg> <out.txt> (round 190xe, G-presets gap 5): a Live device / rack preset loaded as the
         // Browser loads it (an effect, else an instrument; samples against the preset's own library and Live's), headless:
         // kind=effect|instrument|none, the device, the import report's lines, missing samples, load_ms, result=OK
