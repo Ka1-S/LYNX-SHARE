@@ -1136,7 +1136,10 @@ struct ChannelDef
     // held); an audio clip's sharp end (declick modes 0 / 1) holds its last frame through that fade (mode 1: its release),
     // a clip from its sample's first frame takes no start transient (modes 1 / 2), and a start offset half-way between
     // two frames plays from the even one (FL's renders, flpgen190yk clipend / clipstart / clipoffs).
-    int engineRev = 16;
+    // (17 is round 190yt's.) GMS 18 (round 190yu): the voices' random phases start where FL's /R render has them, four
+    // voice resets further on the LCG (FL's GMS renders: the first note of "Default" within -78 dB of FL; before: the
+    // phases of the constructor's and the rate set's resets only).
+    int engineRev = 18;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

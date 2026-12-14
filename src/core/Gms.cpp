@@ -1438,6 +1438,10 @@ public:
     std::vector<Voice> voices;
     std::vector<Fx> fx;
     bool fxOn = true;
+    // round 190yu (ChannelDef::engineRev 18 on): FL's /R render resets all voices four more times before the first note
+    // than the constructor and the rate set (fitted on FL's GMS renders: the first note of "Default" then equals FL's
+    // within -78 dB; the voice phases are the LCG's draws of those resets). 0 = as before (channels saved before).
+    int extraResets = 0, seededExtra = 0;
     bool lastActive = false;
     // Round 190yp (owner decision D3: an instrument idles once every voice and tail is silent, bit for bit). still: after
     // the last process() no voice is active, every effect but the output EQ returned without running (with no voice and
@@ -1458,13 +1462,7 @@ public:
     {
         fs = rate;
         voices.assign (voiceCount, Voice {});
-        rng.s = 0;
-        // the constructor and the sample-rate set each reset all 99 voices (16 × 93 draws each); a rate other than the
-        // constructor's 44 100 Hz causes one more reset (§1.7)
-        const int nres = fs == 44100.0 ? 2 : 3;
-        rng.skip ((std::uint64_t) (nres - 1) * voiceCount * 16 * 93);
-        for (auto& v : voices)
-            resetVoice (v);
+        seed();
         std::fill (std::begin (velTab), std::end (velTab), 0.0f);
         velsrc = 0.0f, counter = 1, lastNote = -1.0f;
         lfoPh[0] = lfoPh[1] = lfoInc[0] = lfoInc[1] = 0.0f;
@@ -1610,6 +1608,18 @@ public:
         for (auto& v : voices)
             if (v.note == note && v.active)
                 v.ampC = c, v.released = true, v.ampT = 0.0f;
+    }
+
+    void seed() noexcept
+    {
+        rng.s = 0;
+        // the constructor and the sample-rate set each reset all 99 voices (16 × 93 draws each); a rate other than the
+        // constructor's 44 100 Hz causes one more reset (§1.7); FL's render adds extraResets (round 190yu)
+        const int nres = (fs == 44100.0 ? 2 : 3) + extraResets;
+        rng.skip ((std::uint64_t) (nres - 1) * voiceCount * 16 * 93);
+        for (auto& v : voices)
+            resetVoice (v);
+        seededExtra = extraResets;
     }
 
     void resetVoice (Voice& v) noexcept // FUN_1800fe890
@@ -2301,6 +2311,7 @@ public:
         (void) cutoffTable(); // (built here, not by the first render on the audio thread: it allocates)
         rate = sr;
         knownRate.store (sr);
+        plugin.eng.extraResets = renderResets.load();
         plugin.init (sr, true);
         applySetup();
         lastTicks = -1.0;
@@ -2313,6 +2324,7 @@ public:
         delete retired.exchange (nullptr);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         tempo.store (bpm > 0.0 ? (float) bpm : 140.0f);
+        renderResets.store (channel.engineRev >= 18 ? 4 : 0); // round 190yu
         const auto variant = gmsIsFlm (channel);
         if (channel.pluginState == state && channel.samplePath == wavesDir && variant == flmVariant)
             return;
@@ -2540,6 +2552,12 @@ private:
     }
     void take() noexcept
     {
+        // round 190yu: the channel's revision arrived after prepare: seed again while no voice has sounded yet
+        if (const auto r = renderResets.load (std::memory_order_relaxed); r != plugin.eng.seededExtra && ! plugin.eng.anyActive())
+        {
+            plugin.eng.extraResets = r;
+            plugin.eng.seed();
+        }
         if (retired.load() != nullptr)
             return;
         if (auto* s = incoming.exchange (nullptr))
@@ -2554,6 +2572,7 @@ private:
     Setup* setup = nullptr;
     std::atomic<Setup*> incoming { nullptr }, retired { nullptr };
     std::atomic<float> pitchCents { 0.0f }, tempo { 140.0f };
+    std::atomic<int> renderResets { 0 }; // round 190yu: FL's render resets (ChannelDef::engineRev 18 on)
     LiveChannelPitch live; // (audio thread)
     std::vector<std::uint8_t> state;
     std::string wavesDir;
