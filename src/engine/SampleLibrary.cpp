@@ -47,7 +47,7 @@ namespace lynx
 // round 190yw: core/SampleFiles.h's gaplessMp3Suffix as a juce::String, made once (a name is checked without a std::string copy)
 static const juce::String& gaplessMp3SuffixJuce()
 {
-    static const juce::String suffix (gaplessMp3Suffix.data(), gaplessMp3Suffix.size());
+    static const juce::String suffix = juce::String::fromUTF8 (gaplessMp3Suffix.data(), (int) gaplessMp3Suffix.size());
     return suffix;
 }
 
