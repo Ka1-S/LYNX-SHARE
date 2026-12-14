@@ -58,6 +58,10 @@ public:
     // out. The rack asks it when Playlist mutes change while playing: a clip un-muted under the song position starts again
     // mid-way only where it does not sound. Instruments that never play clips answer true (nothing to start).
     virtual bool clipSounding (int /*key*/) const noexcept { return true; }
+    // Round 190yt (FL's Mono, channelpoly::Mode::voiceLife): 1 when a voice started by this key still sounds (held or in
+    // its release, not being stolen), 0 when none does (key −1: none), −1 when the instrument cannot tell (the channel's
+    // Mono then follows the held keys, as before revision 17)
+    virtual int keySounding (int /*key*/) const noexcept { return -1; }
     virtual void allNotesOff() noexcept = 0;
     // A cut group's "cut" (another note of the group starts): the sound stops; a Patcher's VFX nodes keep the notes
     // they hold, as FL's do (round 165d: FL's Arpeggiator script on a "cut itself" Patcher keeps arpeggiating a chord

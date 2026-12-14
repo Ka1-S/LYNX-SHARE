@@ -1020,7 +1020,7 @@ void scheduleClip (const Song& song, const Clip& clip, std::size_t clipIndex, do
             if (note.muted || start >= clip.offset + clip.length)
                 continue;
 
-            const auto timing = noteTiming (note, song.swing, channelOf (&song.channels.vec(), note.channel));
+            const auto timing = noteTiming (note, scheduledSwing (song.swing, song.swingEighths), channelOf (&song.channels.vec(), note.channel));
             auto grooveShift = (std::int64_t) 0;
             auto grooveVelocity = note.velocity;
             if (clipGroove != nullptr)

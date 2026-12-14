@@ -374,6 +374,7 @@ std::string sourceHash (const Song& song, bool insert, int index, int pattern, d
         mini.beatsPerBar = song.beatsPerBar;
         mini.beatUnit = song.beatUnit;
         mini.swing = song.swing;
+    mini.swingEighths = song.swingEighths; // (issue #479)
         mini.masterPitch = song.masterPitch;
         auto c = song.channels[(std::size_t) index];
         c.uid = 0;
@@ -609,6 +610,7 @@ std::string freezeSource (const Song& song, int channel, double sampleRate, int 
     mini.beatsPerBar = song.beatsPerBar;
     mini.beatUnit = song.beatUnit;
     mini.swing = song.swing;
+    mini.swingEighths = song.swingEighths; // (issue #479)
     mini.masterPitch = song.masterPitch;
     auto c = song.channels[(std::size_t) channel];
     c.uid = 0;

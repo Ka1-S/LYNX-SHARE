@@ -4587,6 +4587,7 @@ channelpoly::Mode RackRenderer::polyMode (const ChannelDef& c, const Instrument&
     m.echo = c.misc.echo.feedback > 0.0f;
     m.slides = instrument.followsSlides();
     m.glidesIn = instrument.followsChannelPorta();
+    m.voiceLife = c.engineRev >= 17; // (round 190yt: FL's Mono follows the voice, channelpoly::Mode::voiceLife)
     return m;
 }
 
@@ -4698,6 +4699,61 @@ void RackRenderer::stepPropSlide (Instrument& instrument, int channel, int step)
         p.count = 0;
 }
 
+// Round 190yt (190yp's owner decision D3): while the live engine sleeps stopped (sleepNow(): never while playing, an
+// export or a tool's render), one of LYNX's native instruments whose output has stayed below −120 dBFS for a second,
+// with no key held on its channel, sleeps until a note or the transport wakes it. Its tail (Morphine, Ogun, LYNX
+// Model, Sakura, Autogun…: decaying, never exact zero before the engine's own cut) is not heard: −120 dB is under any
+// output's noise. Hosted plugins, Patchers (they sleep by themselves) and the channels that make no sound are left out.
+bool RackRenderer::quietEligible (InstrumentKind kind) noexcept
+{
+    switch (kind)
+    {
+        case InstrumentKind::plugin:
+        case InstrumentKind::patcher:
+        case InstrumentKind::controller:
+        case InstrumentKind::midiOut:
+        case InstrumentKind::layer:
+        case InstrumentKind::dashboard:
+        case InstrumentKind::voltage:
+        case InstrumentKind::vfx:
+        case InstrumentKind::videoplayer:
+            return false;
+        default:
+            return true;
+    }
+}
+
+// (each channel's count belongs to the snapshot it was made in: a new one — an edit, a moved channel — counts again)
+bool RackRenderer::quietAsleep (const RackState& state, int channel, InstrumentKind kind) const noexcept
+{
+    const auto at = (std::size_t) channel;
+    return quietSleepOn() && sleepNow() && at < stoppedQuiet.size() && quietEligible (kind) && stoppedQuietSerial[at] == state.serial
+           && stoppedQuiet[at] >= (std::int64_t) sampleRate && (heldNotes[at][0] | heldNotes[at][1]) == 0;
+}
+
+void RackRenderer::countQuiet (const RackState& state, int channel, InstrumentKind kind, const float* l, const float* r, int n, bool keepAwake) noexcept
+{
+    const auto at = (std::size_t) channel;
+    if (at >= stoppedQuiet.size())
+        return;
+    auto& quiet = stoppedQuiet[at];
+    if (stoppedQuietSerial[at] != state.serial)
+    {
+        stoppedQuietSerial[at] = state.serial;
+        quiet = 0;
+    }
+    if (! sleepNow() || keepAwake || ! quietSleepOn() || ! quietEligible (kind) || (heldNotes[at][0] | heldNotes[at][1]) != 0)
+    {
+        quiet = 0;
+        return;
+    }
+    constexpr float floor = 1.0e-6f; // −120 dBFS
+    float peak = 0.0f;
+    for (int k = 0; k < n; ++k)
+        peak = std::max (peak, std::max (std::abs (l[k]), std::abs (r[k])));
+    quiet = peak < floor ? std::min<std::int64_t> (quiet + n, std::int64_t { 1 } << 40) : 0;
+}
+
 void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
 {
     if (foreignChannel (i)) // (render-ahead: the other renderer renders it; the boundary brings it here)
@@ -4793,7 +4849,7 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     // replays a skipped chunk's time at the next beginChunk)
     if (! hasDelay && ! hasArp
         && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); })
-        && instrument.idle())
+        && (instrument.idle() || quietAsleep (state, i, c.instrument)))
     {
         channelSilent[(std::size_t) i] = 1;
         releasingKeys[(std::size_t) i] = {}; // (round 190oa: no tail left)
@@ -4988,9 +5044,11 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
                 const auto noteCents = e.cents + c.misc.fineTune + instrument.wheelCents()
                                        + (c.misc.mainPitch && c.instrument != InstrumentKind::audioClip ? state.song.masterPitch : 0.0f);
                 // FL's channel Mono / Porta (round 168l): a Mono note over a held one moves the sounding voice instead
-                const auto mode = polyMode (c, instrument);
+                auto mode = polyMode (c, instrument);
                 const auto glideSamples = (float) (channelpoly::glideBeats (mode.portaBeats) * ppq / std::max (1.0e-9, chunkTps.get()));
                 auto& poly = polyLayers[(std::size_t) i];
+                if (mode.mono && mode.voiceLife)
+                    mode.alive = instrument.keySounding (poly.soundingKey (e.colour));
                 // (an echo delay's repeats are FL's generated voices: they don't enter the Mono list)
                 const auto on = e.echo ? channelpoly::On {} : poly.noteOn (mode, e.key, noteCents, e.porta, e.colour);
                 if (on.release >= 0)
@@ -5153,6 +5211,8 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
         instrument.cut();
         nonFiniteInstrumentBlocksCount.fetch_add (1, std::memory_order_relaxed);
     }
+
+    countQuiet (state, i, c.instrument, l, r, n, hasDelay || hasArp); // (round 190yt, 190yp's D3)
 
     // round 190oa (DF-29): released voices count until the channel's tail has died away (−100 dB); looked at only
     // while there are some
@@ -6459,8 +6519,10 @@ void RackRenderer::process (const RackState* state,
                 const auto cents = c.misc.fineTune + (c.misc.mainPitch ? state->song.masterPitch : 0.0f) + instrument.wheelCents()
                                    + (e.expression ? e.cents : 0.0f);
                 // FL's channel Mono / Porta (round 168l), as for the song's notes
-                const auto mode = polyMode (c, instrument);
+                auto mode = polyMode (c, instrument);
                 const auto glideSamples = (float) (channelpoly::glideBeats (mode.portaBeats) * ppq / std::max (1.0e-9, tps));
+                if (mode.mono && mode.voiceLife)
+                    mode.alive = instrument.keySounding (poly.soundingKey (e.colour));
                 const auto on = poly.noteOn (mode, e.key, cents, false, e.colour);
                 if (on.release >= 0)
                 {
@@ -7401,7 +7463,7 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
         const auto patternIndex = std::clamp (song.currentPattern, 0, (int) song.patterns.size() - 1);
         const auto& pattern = song.patterns[(std::size_t) patternIndex];
         schedulePatternLoop (pattern, pattern.effectiveLength (song.meter()), startTick, numSamples,
-                             ticksPerSample (bpm, sampleRate), events, song.swing, &song.channels.vec(), chaseNotes,
+                             ticksPerSample (bpm, sampleRate), events, scheduledSwing (song.swing, song.swingEighths), &song.channels.vec(), chaseNotes,
                              liveInput != nullptr ? liveInput->patternOrigin.load (std::memory_order_relaxed) : -1.0, song.chanceSeed, fill);
     }
 

@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <string_view>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -1576,6 +1578,22 @@ private:
     std::atomic<bool> stoppedSleep { false }; // round 190ts (setStoppedSleep)
     std::atomic<bool> renderModeSwitch { false }; // round 190wv (armRenderModeSwitch)
     bool sleepNow() const noexcept { return ! chunkPlaying && stoppedSleep.load (std::memory_order_relaxed); }
+    // round 190yt (190yp's D3): a native instrument quiet under −120 dB for a second, stopped, sleeps (renderChannel);
+    // the samples each channel has stayed that quiet while the stopped engine sleeps (0 otherwise). LYNX_QUIET_SLEEP=0
+    // switches it off (A/B).
+    std::array<std::int64_t, maxChannels> stoppedQuiet {};
+    std::array<std::uint64_t, maxChannels> stoppedQuietSerial {}; // (the RackState::serial each count was made in)
+    static bool quietEligible (InstrumentKind kind) noexcept;
+    static bool quietSleepOn() noexcept
+    {
+        static const bool on = [] {
+            const auto* v = std::getenv ("LYNX_QUIET_SLEEP");
+            return v == nullptr || std::string_view (v) != "0";
+        }();
+        return on;
+    }
+    bool quietAsleep (const RackState& state, int channel, InstrumentKind kind) const noexcept;
+    void countQuiet (const RackState& state, int channel, InstrumentKind kind, const float* l, const float* r, int n, bool keepAwake) noexcept;
     std::unique_ptr<UnitTimes> ownUnits = std::make_unique<UnitTimes>();
     std::unique_ptr<ProcessTimes> ownTimes = std::make_unique<ProcessTimes>();
     UnitTimes* units = ownUnits.get();

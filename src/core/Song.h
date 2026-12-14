@@ -444,6 +444,10 @@ struct WarpModeSettings
     // the clip's pitch shifted in real time), kept bit for bit for projects saved before then.
     static constexpr std::uint8_t warpLawClassic = 0, warpLawMeasured = 1;
     std::uint8_t warpLaw = warpLawMeasured;
+    // Round 190yt (LYNX's own, off by default: off renders as before): Complex / Complex Pro splice the material's
+    // percussive attacks back unstretched (Settings of the clip's warp mode, "Transients"; core/TimeStretch.cpp). Saved as
+    // the warpModes list's twelfth number, only when on.
+    bool complexTransients = false;
     bool operator== (const WarpModeSettings&) const = default;
 };
 
@@ -1136,7 +1140,10 @@ struct ChannelDef
     // held); an audio clip's sharp end (declick modes 0 / 1) holds its last frame through that fade (mode 1: its release),
     // a clip from its sample's first frame takes no start transient (modes 1 / 2), and a start offset half-way between
     // two frames plays from the even one (FL's renders, flpgen190yk clipend / clipstart / clipoffs).
-    int engineRev = 16;
+    // 17 (round 190yt, issue #502): an automation clip on the Misc tab's Levels adjustment Mod X / Mod Y offset moves the
+    // channel's Mod X / Y (before: the rack bound only the pan and volume offsets, so the clip did nothing), and the
+    // offsets add to the knobs' own automation and to an FL Sampler voice's filter, as FL's FUN_00fea140 adds them.
+    int engineRev = 17;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -2031,6 +2038,10 @@ constexpr int noteColourCount = 16;
 // Swing delay (FL's formula, docs/analise/REA_rodada3.md §3): only notes whose nearest step
 // is odd move, with triangular weight by distance to the grid; half a step at swing 1.
 std::int64_t swingDelay (std::int64_t start, float swing, float channelMix = 1.0f) noexcept;
+// Issue #479 (round 190yt): the swing value the scheduler takes for `song` (playedTiming / schedulePatternLoop's `swing`):
+// Song::swing, or with Song::swingEighths on 1 + Song::swing, which swingDelay reads as the same amount on eighths. A
+// project's swing is 0…1 (clamped when it is loaded or set), so a value above 1 never meant anything else.
+inline float scheduledSwing (float swing, bool eighths) noexcept { return eighths && swing > 0.0f ? 1.0f + std::min (swing, 1.0f) : swing; }
 
 // What an automation clip controls. Values always 0..1 (like the model's knobs).
 enum class AutomationTargetKind : std::uint8_t
@@ -3210,6 +3221,10 @@ struct Song
     std::int64_t barTicks() const noexcept { return meter().bar(); }   // a bar of the song's meter, in ticks
     std::int64_t beatTicks() const noexcept { return meter().beat(); } // one of its beats, in ticks
     float swing = 0.0f; // 0..1: delays off-beat sixteenth notes (like the swing of FL's Channel Rack)
+    // Issue #479 (round 190yt, a LYNX extra; FL has no such switch): the swing moves the off-beat eighths (the "and" of
+    // each beat) instead of the off-beat sixteenths, by FL's law on a grid of eighths (100 % = a dotted eighth + a
+    // sixteenth; about 67 % lands the "and" on the beat's triplet). Off by default; saved ("swingEighths") only when on.
+    bool swingEighths = false;
     // the seed of the notes' Chance and Velocity Range draws (round 187c, core/NoteChance.h); saved, "New chance seed"
     std::uint32_t chanceSeed = 0;
     std::vector<std::string> channelGroups; // the Channel Rack's filter groups (FL's "All" dropdown), by name

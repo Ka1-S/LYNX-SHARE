@@ -463,7 +463,7 @@ ChangeLabel describeChange (const Song& before, const Song& after)
 
     if (before.bpm != after.bpm)
         return label (TR_NOOP ("Tempo"), {}, Action::tempo);
-    if (before.swing != after.swing)
+    if (before.swing != after.swing || before.swingEighths != after.swingEighths) // (issue #479)
         return label (TR_NOOP ("Swing"), {}, Action::swing);
     if (before.beatsPerBar != after.beatsPerBar || before.beatUnit != after.beatUnit)
         return label (TR_NOOP ("Time signature"), {}, Action::timeSignature);

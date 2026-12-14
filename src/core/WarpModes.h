@@ -62,6 +62,7 @@ WarpModeSettings fromList (const List& m, std::size_t size)
                  : size >= 10 && at (9) >= 0.5 ? WarpModeSettings::beatsLawMeasured
                                                : WarpModeSettings::beatsLawClassic;
     w.warpLaw = size >= 11 && at (10) >= 0.5 ? WarpModeSettings::warpLawMeasured : WarpModeSettings::warpLawClassic;
+    w.complexTransients = size >= 12 && at (11) != 0.0; // (round 190yt; written only when on)
     return w;
 }
 
@@ -220,6 +221,14 @@ inline bool setProEnvelope (Song& song, int channel, double value)
     if (channel < 0 || channel >= (int) song.channels.size())
         return false;
     song.channels[(std::size_t) channel].sampler.warpModes.proEnvelope = (float) std::clamp (value, 8.0, 256.0);
+    return true;
+}
+// Complex / Complex Pro's Transients switch (round 190yt, WarpModeSettings::complexTransients)
+inline bool setComplexTransients (Song& song, int channel, bool on)
+{
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return false;
+    song.channels[(std::size_t) channel].sampler.warpModes.complexTransients = on;
     return true;
 }
 // Beats' law (round 190gx): Classic (before 190gx), Measured (Live 12.4's renders) or (round 190ik) PitchAware
