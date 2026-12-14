@@ -35,3 +35,34 @@ TEST (misc190yw_backup_before_an_edit_follows_fl_levels)
     CHECK (prefs::editBackup (1, true, false, true, false) == EditBackup::now);
     CHECK (prefs::editBackup (1, true, true, true, true) == EditBackup::postpone);
 }
+
+#include "core/Lv2Path.h"
+
+TEST (misc190yw_lv2_manifest_names_each_plugin_and_its_binary)
+{
+    using namespace lynx;
+    const std::string ttl = "@prefix lv2:  <http://lv2plug.in/ns/lv2core#> .\n"
+                            "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+                            "PREFIX ex: <http://example.org/plugins/>\n"
+                            "# a comment with <not an IRI> and \"quotes\"\n"
+                            "<http://example.org/amp>\n"
+                            "    a lv2:Plugin ;\n"
+                            "    lv2:binary <amp%20x.so> ;\n"
+                            "    rdfs:seeAlso <amp.ttl> .\n"
+                            "ex:synth a lv2:Plugin, lv2:InstrumentPlugin ; rdfs:label \"Synth; with. dots\"@en ; lv2:binary <synth.so> .\n"
+                            "<http://example.org/ui> a <http://lv2plug.in/ns/extensions/ui#X11UI> ; lv2:binary <ui.so> .\n"
+                            "ex:noBinary a lv2:Plugin ; lv2:port [ a lv2:InputPort ; lv2:index 0 ] .\n";
+    const auto plugins = lv2path::manifestPlugins (ttl);
+    CHECK (plugins.size() == 3);
+    if (plugins.size() == 3)
+    {
+        CHECK (plugins[0].uri == "http://example.org/amp");
+        CHECK (plugins[0].binary == "amp%20x.so");
+        CHECK (plugins[1].uri == "http://example.org/plugins/synth");
+        CHECK (plugins[1].binary == "synth.so");
+        CHECK (plugins[2].uri == "http://example.org/plugins/noBinary");
+        CHECK (plugins[2].binary.empty());
+    }
+    CHECK (lv2path::manifestPlugins ("").empty());
+    CHECK (lv2path::manifestPlugins ("<broken").empty());
+}
