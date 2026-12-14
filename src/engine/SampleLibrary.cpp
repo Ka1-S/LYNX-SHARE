@@ -44,6 +44,13 @@
 
 namespace lynx
 {
+// round 190yw: core/SampleFiles.h's gaplessMp3Suffix as a juce::String, made once (a name is checked without a std::string copy)
+static const juce::String& gaplessMp3SuffixJuce()
+{
+    static const juce::String suffix (gaplessMp3Suffix.data(), gaplessMp3Suffix.size());
+    return suffix;
+}
+
 namespace
 {
 // Decoded samples are shared by every SampleLibrary of the process (the export's engine finds what the open project
@@ -679,9 +686,9 @@ juce::File stretchCacheFile (const juce::String& path, double ratio, StretchMeth
                              const StretchOptions& options)
 {
     // (round 190yw: a gapless MP3's name, core/SampleFiles.h samplePlayKey: the file's, its stretch kept apart)
-    const auto keyText = path.toStdString();
-    const auto gapless = isGaplessMp3Key (keyText);
-    const auto source = platform::localFile (gapless ? lynx::utf8text::toJuce (std::string (samplePathOfKey (keyText))) : path);
+    // (no std::string of the path unless it carries the suffix: this runs for every stretched sample a view asks for)
+    const auto gapless = path.endsWith (gaplessMp3SuffixJuce());
+    const auto source = platform::localFile (gapless ? path.dropLastCharacters ((int) gaplessMp3SuffixJuce().length()) : path);
     if (! source.existsAsFile())
         return {};
     const auto key = source.getFullPathName() + (gapless ? "|gapless" : "") + "|" + juce::String (source.getSize()) + "|" + juce::String (source.getLastModificationTime().toMilliseconds())
@@ -1608,7 +1615,7 @@ void SampleLibrary::forgetShared (const juce::String& path)
     {
         const std::scoped_lock l (shared.lock);
         shared.entries.erase (path);
-        shared.entries.erase (path + lynx::utf8text::toJuce (std::string (gaplessMp3Suffix))); // (round 190yw: its gapless decode too)
+        shared.entries.erase (path + gaplessMp3SuffixJuce()); // (round 190yw: its gapless decode too)
     }
     const std::scoped_lock l (shared.stretchLock);
     for (auto it = shared.stretched.begin(); it != shared.stretched.end();)
@@ -1850,9 +1857,8 @@ SampleLibrary::MemoryUse SampleLibrary::memoryUse()
 std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key, bool mapped)
 {
     // round 190yw: a name from samplePlayKey ("<file>|mp3-gapless") is the file's gapless MP3 decode
-    const auto keyText = key.toStdString();
-    const auto gaplessMp3 = isGaplessMp3Key (keyText);
-    const auto path = gaplessMp3 ? lynx::utf8text::toJuce (std::string (samplePathOfKey (keyText))) : key;
+    const auto gaplessMp3 = key.endsWith (gaplessMp3SuffixJuce());
+    const auto path = gaplessMp3 ? key.dropLastCharacters ((int) gaplessMp3SuffixJuce().length()) : key;
     auto file = platform::localFile (path); // FL's Windows spelling on macOS/Linux (platform/Paths.h)
 
     if (! file.existsAsFile())

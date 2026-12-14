@@ -249,7 +249,9 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
     std::shared_ptr<const SampleData> sample;
     // round 190yw (G-audioDecode:6.0): the name the sample is loaded and cached by — the file, or its gapless MP3 decode
     // (ChannelDef::mp3Gapless, core/SampleFiles.h samplePlayKey); the file itself for every channel without the flag
-    const auto samplePath = samplePlayKey (channel.samplePath, channel.mp3Gapless);
+    // (no copy of the path for a channel without the flag: this runs for every sample channel the Channel rack draws)
+    std::string gaplessKey;
+    const std::string& samplePath = channel.mp3Gapless ? (gaplessKey = samplePlayKey (channel.samplePath, true)) : channel.samplePath;
 
     if ((kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip || kind == InstrumentKind::granulizer
          || kind == InstrumentKind::wavetraveller || kind == InstrumentKind::fruityslicer) && samples
