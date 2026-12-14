@@ -381,6 +381,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     {
         windows::Entry me;
         me.project = projectName;
+        me.file = currentFile != juce::File() ? currentFile.getFullPathName() : juce::String(); // (round 190yw)
         windows::start (me, [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& verb, int from, const juce::String& argument) {
             if (safe == nullptr)
                 return;
@@ -10470,7 +10471,10 @@ void MainComponent::updateTitle()
     jsfx::setProjectFolder (currentFile != juce::File() ? currentFile.getParentDirectory() : juce::File());
     // issue #232 stage 2 (round 190nz): what the other windows' Window menu and a pasted copy call this project
     windowclip::setProjectName (projectName);
-    windows::update ([this] (windows::Entry& e) { e.project = projectName; });
+    windows::update ([this] (windows::Entry& e) {
+        e.project = projectName;
+        e.file = currentFile != juce::File() ? currentFile.getFullPathName() : juce::String(); // (round 190yw, J-multiWindow)
+    });
     repaint (simpleNameArea); // (round 190oo, O-4: the Simple top bar's centred name)
     if (! engine.isModified()) // what is on disk now: the reference for "unused recordings" after a Discard
         savedSamples = safety::referencedSamples (engine.getSong());
@@ -11863,8 +11867,48 @@ void MainComponent::openFileRequest (const juce::File& file)
     });
 }
 
+int MainComponent::otherWindowWith (const juce::File& file)
+{
+    if (file == juce::File() || ! windows::started())
+        return 0;
+    for (const auto& e : windows::others())
+        if (e.file.isNotEmpty() && juce::File::isAbsolutePath (e.file) && juce::File (e.file) == file) // (juce::File: case as the system has it)
+            return e.pid;
+    return 0;
+}
+
 void MainComponent::openFile (const juce::File& file)
 {
+    // round 190yw (J-multiWindow, LYNX extra; FL Studio opens one project at a time): a project another LYNX SHARE window
+    // has open already: switch to that window, or open it here too (both then save to one file: saving asks first,
+    // writeProjectFile)
+    if (const auto confirmed = std::exchange (openElsewhereConfirmed, false); ! confirmed && file != currentFile)
+    {
+        if (const auto pid = otherWindowWith (file); pid != 0)
+        {
+            auto* w = new juce::AlertWindow (tr ("{0} is already open in another LYNX SHARE window", { file.getFileName() }),
+                                             tr ("Both windows would save to the same file, and the last save would replace the other's changes."),
+                                             juce::MessageBoxIconType::QuestionIcon);
+            w->addButton (tr ("Switch to that window"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+            w->addButton (tr ("Open here too"), 2);
+            w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), file, pid] (int r) {
+                                    if (r == 1)
+                                    {
+                                        windows::allowToFront (pid);
+                                        if (! windows::send (pid, "activate"))
+                                            ui::postHint ({ tr ("That window is no longer open") }, 3000);
+                                    }
+                                    else if (r == 2 && safe != nullptr)
+                                    {
+                                        safe->openElsewhereConfirmed = true;
+                                        safe->openFile (file);
+                                    }
+                                }),
+                                true);
+            return;
+        }
+    }
     // round 190np: the Next-3 items "Open one of your .flp projects / .als sets"
     onboardCtx.openedFlp = onboardCtx.openedFlp || file.hasFileExtension ("flp");
     onboardCtx.openedAls = onboardCtx.openedAls || file.hasFileExtension ("als");
@@ -13236,6 +13280,34 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
 
 void MainComponent::writeProjectFile (const juce::File& file, std::function<void()> afterSaved, bool collectSamples)
 {
+    // round 190yw (J-multiWindow, LYNX extra): another LYNX SHARE window has this file open too: the last save would win
+    // without a word. Asked once per file; "Switch to that window" saves nothing.
+    if (file != sharedSaveConfirmed)
+    {
+        if (const auto pid = otherWindowWith (file); pid != 0)
+        {
+            auto* w = new juce::AlertWindow (tr ("{0} is also open in another LYNX SHARE window", { file.getFileName() }),
+                                             tr ("Saving here replaces the file that window saves to, and its next save replaces yours."),
+                                             juce::MessageBoxIconType::WarningIcon);
+            w->addButton (tr ("Save anyway"), 1);
+            w->addButton (tr ("Switch to that window"), 2);
+            w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), file, afterSaved, collectSamples, pid] (int r) {
+                                    if (r == 1 && safe != nullptr)
+                                    {
+                                        safe->sharedSaveConfirmed = file;
+                                        safe->writeProjectFile (file, afterSaved, collectSamples);
+                                    }
+                                    else if (r == 2)
+                                    {
+                                        windows::allowToFront (pid);
+                                        windows::send (pid, "activate");
+                                    }
+                                }),
+                                true);
+            return;
+        }
+    }
     const uitrace::Scope trace ("save: message thread", false);
     engine.capturePluginStates(); // plugin state lives in the plugins; copy it before saving
     engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")
