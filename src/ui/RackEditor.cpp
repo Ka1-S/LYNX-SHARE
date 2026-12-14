@@ -3879,7 +3879,7 @@ void open (std::unique_ptr<RackView> view, const juce::String& title, const juce
     const auto w = std::max (420, view->preferredWidth (210));
     view->setSize (w, 232);
     auto* raw = view.get();
-    if (auto* window = openToolWindow (std::move (view), title, key))
+    if (auto* window = openToolWindow (std::move (view), title, key, false, ! racksDock()))
     {
         window->setResizable (true, false);
         juce::Component::SafePointer<juce::DocumentWindow> safe (window);
@@ -3892,7 +3892,7 @@ void open (std::unique_ptr<RackView> view, const juce::String& title, const juce
         // other editors do (round 190ev), instead of a window of its own above the main window. FL's "Detach all new
         // plugins", LYNX_DOCKED_PLUGINS=0 or a floating panel it was opened from keep it a floating window.
         if (racksDock())
-            dockOrKeepAbove (*window);
+            dockOrKeepAbove (*window, true);
     }
 }
 } // namespace

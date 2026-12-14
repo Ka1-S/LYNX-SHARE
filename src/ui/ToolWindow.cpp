@@ -109,7 +109,7 @@ juce::Component* focusOnOpenTarget (juce::Component& root)
     return nullptr;
 }
 
-juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, const juce::String& title, const juce::String& key, bool resizable)
+juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, const juce::String& title, const juce::String& key, bool resizable, bool show)
 {
     // (issue #179 audit: the old window goes away after this call, not during it. Its shortcut can arrive from inside the
     // old window itself (the Tempo tapper's key pressed in the Tempo tapper), and deleting it there freed the window
@@ -129,9 +129,13 @@ juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, 
     else
         window->centreWithSize (window->getWidth(), window->getHeight());
 
-    window->setVisible (true);
-    keepAboveMainWindow (*window);
-    window->toFront (true);
+    if (show) // false: the caller docks it with dockOrKeepAbove (window, true), which shows it once, in place)
+    {
+        window->setVisible (true);
+        keepAboveMainWindow (*window);
+        window->toFront (true);
+    }
+
     // issue #244: a window with a search box opens with the caret in it (the "Find an effect" and "Manage shortcuts"
     // windows did not: the content was added before the window showed, so its own focus request found it hidden)
     if (focusMarked (*window))

@@ -1734,8 +1734,7 @@ public:
         setResizable (true, false);
         setResizeLimits (720, 360, 4000, 2400);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
-        dockOrKeepAbove (*this);
+        dockOrKeepAbove (*this, true);
     }
     void closeButtonPressed() override;
 };

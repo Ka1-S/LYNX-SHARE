@@ -2794,6 +2794,7 @@ private:
 
 void open (AudioEngine& engine, Target target, const juce::String& title)
 {
+    const auto docks = juce::SystemStats::getEnvironmentVariable ("LYNX_RACKS_DOCK", "1") != "0";
     auto* window = openToolWindow (std::make_unique<PatcherEditor> (engine, target), title, target.key());
     if (window != nullptr)
     {
@@ -2801,8 +2802,8 @@ void open (AudioEngine& engine, Target target, const juce::String& title)
         window->setResizeLimits (480, 320, 2400, 1600);
         // round 190sy (Discord 10.net): FL's Patcher is a plugin; its window docks in the workspace as every plugin
         // window does (the racks too, RackEditor.cpp); LYNX_RACKS_DOCK=0 keeps the old floating window
-        if (juce::SystemStats::getEnvironmentVariable ("LYNX_RACKS_DOCK", "1") != "0")
-            dockOrKeepAbove (*window);
+        if (docks)
+            dockOrKeepAbove (*window, true);
     }
 }
 } // namespace

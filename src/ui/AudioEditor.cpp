@@ -6546,7 +6546,7 @@ AudioEditor* openWindow (AudioEngine& engine, Source source)
 {
     auto editor = std::make_unique<AudioEditor> (engine, source);
     auto* raw = editor.get();
-    if (auto* window = openToolWindow (std::move (editor), tr ("Audio editor"), windowKey (source)))
+    if (auto* window = openToolWindow (std::move (editor), tr ("Audio editor"), windowKey (source), false, source.kind != Source::Kind::slot))
     {
         window->setResizable (true, false);
         window->setResizeLimits (720, 380, 4000, 3000);
@@ -6554,7 +6554,7 @@ AudioEditor* openWindow (AudioEngine& engine, Source source)
         // 0.1.27 RC M2; the other LYNX editors since round 190ev), so a click on the Playlist or any panel brings that panel
         // in front of it. FL's "Detach all new plugins" or LYNX_DOCKED_PLUGINS=0 keep it a floating window.
         if (source.kind == Source::Kind::slot)
-            dockOrKeepAbove (*window);
+            dockOrKeepAbove (*window, true);
     }
     return raw;
 }

@@ -3368,8 +3368,7 @@ public:
         setResizable (true, false);
         setResizeLimits (600, 400, 4000, 2000); // (round 190kj: FL's Newtone window is 735 px wide)
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
-        dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+        dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
     }
 
     void closeButtonPressed() override;

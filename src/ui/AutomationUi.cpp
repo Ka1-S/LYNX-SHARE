@@ -1405,8 +1405,7 @@ public:
         setResizable (true, false);
         setResizeLimits (400, 200, 4000, 2000);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
-        dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+        dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
     }
 
     int getIndex() const { return static_cast<AutomationClipPage*> (getContentComponent())->getIndex(); }

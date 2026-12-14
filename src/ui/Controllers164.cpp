@@ -942,8 +942,7 @@ public:
         setContentOwned (content.release(), true);
         setResizable (true, false);
         centreWithSize (getWidth(), getHeight());
-        setVisible (true);
-        dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+        dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
     }
 
     void closeButtonPressed() override;

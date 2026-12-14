@@ -4255,8 +4255,7 @@ public:
         setConstrainer (aspect.get());
         setResizable (true, false);
         centreWithSize (w, h);
-        setVisible (true);
-        dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+        dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
         // round 126: fade / scale in — on the holder: the editor's own transform is the holder's scale (round 190bj)
         if (content != nullptr)
             if (auto* holder = getContentComponent())

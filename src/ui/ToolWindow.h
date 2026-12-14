@@ -11,7 +11,7 @@ namespace lynx
 // `key` identifies the window: opening another with the same key closes the previous one.
 // `resizable` (round 190nw, the Tracker): the window can be resized, down to a third of the content's size.
 juce::DocumentWindow* openToolWindow (std::unique_ptr<juce::Component> content, const juce::String& title, const juce::String& key = {},
-                                      bool resizable = false);
+                                      bool resizable = false, bool show = true);
 
 // Issue #244 (round 190oq): `c` (a search box) takes the keyboard focus when its tool window opens, so typing goes
 // straight into it. Marks the component; openToolWindow gives it the focus once the window shows (and once more right

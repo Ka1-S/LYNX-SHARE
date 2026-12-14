@@ -7913,9 +7913,9 @@ public:
             if (! modulation)
                 if (const auto& at = alignedChannelEditorPosition(); at.has_value())
                     setTopLeftPosition (*at); // "Align all channel editors" set every channel's place (round 169k)
-            setVisible (true);
+
             markLinkedWindow (*this, channel, -1); // FL's Auto select linked modules (round 187a)
-            docked = dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+            docked = dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
         }
         // Round 190in (design190ia FW-5, details190if R8): FL's title bar — ▸ menu at the left, "Name (target)" in two
         // tones, the preset ◀ name ▶ at the right. Only LYNX's own title bar (docked) can hold them; a system title bar
