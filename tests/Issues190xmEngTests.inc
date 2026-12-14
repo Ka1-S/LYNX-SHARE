@@ -361,14 +361,19 @@ TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
     stripSilence (split);
     const int block = 512, blocks = 480, splitAt = 60, undoAt = 240; // (~5.6 s; split at ~0.7 s, undo at ~2.8 s)
     const auto tps = ticksPerSample (original.bpm, 44100.0);
-    // the reference: a fresh build of the full song (the split keeps exactly what sounds: the tones)
-    std::vector<float> refL ((std::size_t) block * blocks), refR (refL.size());
+    // the references: fresh builds of the song as it is after each edit — the full song, and the split one (the split keeps
+    // what sounds, the tones; from engine revision 16 each piece's sharp end also holds its last frame under FL's 10 ms end
+    // fade, as FL ends a clip, round 190yk / 190yt)
+    std::vector<float> refL ((std::size_t) block * blocks), refR (refL.size()), splitL (refL.size()), splitR (refL.size());
+    for (const Song* song : std::array<const Song*, 2> { &original, &split })
     {
-        auto st = RackState::build (original, nullptr, 44100.0, stems.provide);
+        auto st = RackState::build (*song, nullptr, 44100.0, stems.provide);
         RackRenderer fresh;
         fresh.prepare (44100.0, 2048);
+        auto& outL = song == &original ? refL : splitL;
+        auto& outR = song == &original ? refR : splitR;
         for (int k = 0; k < blocks; ++k)
-            fresh.process (st.get(), true, k * block * tps, block, refL.data() + (std::size_t) k * block, refR.data() + (std::size_t) k * block);
+            fresh.process (st.get(), true, k * block * tps, block, outL.data() + (std::size_t) k * block, outR.data() + (std::size_t) k * block);
     }
     for (const auto follow : { false, true })
     for (const auto ahead : { false, true })
@@ -424,12 +429,16 @@ TEST (xm190eng_493_split_and_undo_while_playing_never_play_twice)
                 plain.process (current.get(), true, position, block, l.data(), r.data());
             outL.insert (outL.end(), l.begin(), l.end());
         }
-        // 0.1 s windows from 0.2 s after each edit: within 3 % of the fresh render
+        // 0.1 s windows from 0.2 s after each edit: within 3 % of the fresh render of the song as it is then
         int worse = 0;
         double worst = 1.0;
         for (std::size_t w = (std::size_t) (splitAt * block + 8820); w + 4410 <= outL.size(); w += 4410)
         {
-            const auto a = rms (outL, w, w + 4410), b = rms (refL, w, w + 4410);
+            const auto undone = (std::size_t) undoAt * block;
+            if (w < undone + 8820 && w + 4410 > undone) // (the undo and the 0.2 s after it)
+                continue;
+            const auto& ref = w < undone ? splitL : refL;
+            const auto a = rms (outL, w, w + 4410), b = rms (ref, w, w + 4410);
             if (b > 0.01 && (a > b * 1.03 || a < b * 0.97))
             {
                 if (std::getenv ("XM190ENG_VERBOSE") != nullptr)

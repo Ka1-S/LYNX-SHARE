@@ -3274,8 +3274,10 @@ public:
     bool clipSounding (int key) const noexcept override
     {
         // (issue #446, round 190wc: a stolen voice is fading out, as a muted clip's does)
+        // (round 190yt: so is a voice whose sharp end holds its last frame, engine revision 16 — the note-off of a clip
+        // muted while it plays ends it so, and an unmute must start the clip again, as before revision 16)
         for (const auto& v : voices)
-            if (v.active && v.key == key && ! v.stolen)
+            if (v.active && v.key == key && ! v.stolen && ! v.endHold)
                 return true;
         return false;
     }
