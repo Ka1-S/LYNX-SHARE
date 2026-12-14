@@ -1412,6 +1412,7 @@ public:
         if (def.instrument == InstrumentKind::braid) // round 190yz (A-Braid 99d88b): Meld's units ('20.48 kHz', 'On', 'Saw'), not the raw number
         {
             knob->textFromValueFunction = [index] (double v) { return lynx::utf8text::toJuce (braid::paramText (index, v)); };
+            knob->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16); // ('Basic Shapes', 'Attenuverter': 62 px)
             knob->updateText(); // (the text box was filled by setValue before the function existed)
         }
         knob->onValueChange = [this, index, s = knob.get()] {
