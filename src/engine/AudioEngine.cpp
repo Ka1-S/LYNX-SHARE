@@ -5,6 +5,7 @@
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
+#include "engine/DeviceSetupSave.h" // issue #512 (round 190yw): the PipeWire buffer saved
 #include "engine/RawMidiInput.h" // issue #474 (round 190xm)
 #include <cstring> // (round 190nw: the module import's sample files)
 #include "core/AutomationModes.h" // round 190pa (P21)
@@ -629,7 +630,7 @@ struct AudioEngine::DeviceStateSaver final : public juce::ChangeListener
 // after every device change (issue #13). In order, so the newest setup is the one left on disk.
 void AudioEngine::saveAudioDeviceState()
 {
-    if (auto xml = deviceManager.createStateXml())
+    if (auto xml = deviceSetupToSave (deviceManager)) // (issue #512: with PipeWire's buffer, engine/DeviceSetupSave.h)
         fileJobs.post ([text = xml->toString(), file = audioDeviceFile()] { safewrite::replaceWithText (file, text); });
 }
 
