@@ -288,7 +288,7 @@ TEST (formats190yw_flm_export_keeps_empty_tracks)
     for (auto& c : song.channels)
         c.mixerTrack = 1;
     song.mixer[3].name = "Audio 32";
-    song.mixer[3].effects.push_back (makeEffectSlot (EffectKind::delay));
+    song.mixer[3].effects.push_back (makeEffectSlot (EffectKind::pocketTapeDelay)); // (FL Studio Mobile's own Tape Delay)
     song.mixer[4].name = "Effect 16";
     song.mixer[5].name = "chords (rack part 1)";
     song.mixer[5].toMaster = false;
