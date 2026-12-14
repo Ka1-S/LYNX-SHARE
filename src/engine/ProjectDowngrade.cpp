@@ -2700,7 +2700,10 @@ void toRelease0133 (juce::var& root, Losses& lost)
     // differently): dropped without a line, the first range ("trackRange", 0.1.31 on) stays. (A 0.1.34 step, once there
     // is one, takes this line.)
     if (auto* o = objectOf (root))
+    {
         drop (*o, "moreRanges");
+        drop (*o, "playlistTrackSpacers"); // (issue #503, round 190yr: visual spacers, a view; also without a line)
+    }
     flattenEffects (root, { "diptych" },
                     TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
                     lost);

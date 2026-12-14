@@ -1879,7 +1879,7 @@ int moveDockedEditors (bool intoMainWindow)
     return moved;
 }
 
-bool dockOrKeepAbove (juce::DocumentWindow& window)
+bool dockOrKeepAbove (juce::DocumentWindow& window, bool showWhenDone)
 {
     if (nativechild::isAttached (window) || isEditorInMainWindow (window))
         return true;
@@ -1899,13 +1899,20 @@ bool dockOrKeepAbove (juce::DocumentWindow& window)
     if (area == nullptr || editorsDetached || fromFloating || ! nativechild::dockingEnabled() || ! area->isShowing() || ! (window.isOnDesktop() || madeOff))
     {
         toDesktop();
+        if (showWhenDone) // PR #509 (FKHR26): it was kept hidden until now; can't dock: shown as its own window, as before
+        {
+            window.setVisible (true);
+            keepAboveMainWindow (window);
+            window.toFront (true);
+            return false;
+        }
         keepAboveMainWindow (window);
         return false;
     }
 
     // where its code put it (centred, aligned, remembered) and the size of what it shows
-    const auto screen = window.getScreenBounds();
-    const auto visible = window.isVisible();
+    const auto screen = window.isOnDesktop() ? window.getScreenBounds() : window.getBounds();
+    const auto visible = window.isVisible() || showWhenDone;
 
     // off the desktop first, so no top-level window is made again on the way: LYNX's title bar (a child window has no
     // native one) with the close button alone (no minimise / maximise of the system's kind for a child window), and no

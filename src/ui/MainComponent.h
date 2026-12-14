@@ -460,6 +460,8 @@ public:
     void newProjectForCheck() { newProject (false); }
     juce::Button& openButtonForCheck() { return openButton; }
     juce::Component* discardQuestionForCheck() const { return discardQuestion.getComponent(); }
+    // issue #479 (round 190yr): why turning the Swing knob changes nothing in this song ("" when it does, or no notes)
+    static juce::String swingSilentReason (const Song& song);
     juce::Component& panelButtonForSnapshot (workspace::Panel p) { return panelButtons[(std::size_t) p]; }
     juce::Component& getRackViewportForSnapshot() { return rackViewport; }
     std::unique_ptr<juce::Component> makeQuickAddForSnapshot();

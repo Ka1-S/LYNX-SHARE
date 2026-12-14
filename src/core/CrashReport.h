@@ -124,6 +124,13 @@ struct EditorCrashStep
     std::string plugin, traceFile; // both empty when the step is another one
 };
 EditorCrashStep parseEditorCrashStep (std::string_view step); // with or without the "HH:MM:SS " time
+// Issue #507 (round 190yr): the plugin module that holds the top frames of a crash file, "" when none. The frames are
+// the "--- frames" part's "N: <module>+0x<offset>" lines (the faulting thread, from the crash handler outwards); LYNX's
+// own and the system's modules are passed over, and a module counts only when it is a plugin's: a .vst3 / .clap binary,
+// or one whose full path in the backtrace above lies inside a .vst3 / .clap / .lv2 bundle or a VST folder. The name
+// returned is the bundle's (or the file's) without its extension ("DecentSampler" for
+// ~/.vst3/DecentSampler.vst3/Contents/x86_64-linux/DecentSampler.so). Only the first `maxFrames` frames are looked at.
+std::string pluginOfCrashFrames (std::string_view crashText, int maxFrames = 10);
 // Whether a fault with this exception code (NTSTATUS) inside a plugin's editor window may be caught and the editor
 // closed (platform/CrashGuard.h dispatchGuarded): errors and C++ exceptions yes; debugger events, heap corruption,
 // stack overflow and fail-fast never (going on with a damaged heap or stack only moves the crash)

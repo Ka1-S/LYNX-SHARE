@@ -31,4 +31,14 @@ inline bool& panelFade()
     static bool on = true;
     return on;
 }
+
+// Issue #501 (round 190yr): Settings › LYNX extras › "The wheel's zoom and scroll glide into place" ("smoothView" in
+// ui-options.txt): the Playlist's and the Piano roll's wheel scroll and Ctrl+wheel zoom ease out over a few frames instead of
+// jumping, as FL Studio's animations do (on by default and in FL-exact). Off: they jump, whatever the Animations switch
+// says. The glides draw only while they move (vertical blanks stop when they land): nothing runs when the view is still
+inline bool& smoothView()
+{
+    static bool on = true;
+    return on;
+}
 } // namespace lynx::ui::motion

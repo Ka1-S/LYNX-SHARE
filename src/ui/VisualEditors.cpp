@@ -3194,10 +3194,10 @@ public:
         setResizable (true, false);
         setResizeLimits (kind == EffectKind::waveCandy ? 300 : 900, kind == EffectKind::waveCandy ? 260 : 620, 4000, 3000);
         centreWithSize (getWidth(), getHeight());
-        windowhints::show (*this); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
+        windowhints::prepare (*this); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         // (round 190jy: its GPU preview is a native OpenGL window of its own: never drawn by the main window)
         getProperties().set ("lynxKeepOwnWindow", true);
-        dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+        dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev); PR #509: shown once, docked or not
         if (target.track >= 0 && target.engine != nullptr)
             gone = std::make_unique<ui::SlotGoneWatcher> (*target.engine, target.track, target.slot, [this] { closeButtonPressed(); });
     }

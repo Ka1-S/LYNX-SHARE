@@ -2293,6 +2293,29 @@ std::int64_t swingDelay (std::int64_t start, float swing, float channelMix) noex
     return (std::int64_t) std::llround ((double) w * std::clamp (swing, 0.0f, 1.0f) * std::clamp (channelMix, 0.0f, 1.0f) * 0.5);
 }
 
+SwingReach swingReach (const Song& song, int pattern) noexcept
+{
+    if (pattern < 0 || pattern >= (int) song.patterns.size())
+        return SwingReach::noNotes;
+    constexpr std::int64_t s = ticksPerStep;
+    bool any = false, offbeat = false;
+    for (const auto& n : song.patterns[(std::size_t) pattern].notes)
+    {
+        if (n.muted)
+            continue;
+        any = true;
+        // (swingDelay's own test: the nearest step is odd and the note is not exactly between two steps)
+        const auto k = (n.start + s / 2) / s;
+        if (k % 2 == 0 || s - 2 * std::abs (n.start - k * s) <= 0)
+            continue;
+        offbeat = true;
+        const auto mix = n.channel >= 0 && n.channel < (int) song.channels.size() ? song.channels[(std::size_t) n.channel].swingMix : 1.0f;
+        if (mix > 0.0f)
+            return SwingReach::moves;
+    }
+    return ! any ? SwingReach::noNotes : offbeat ? SwingReach::swingMixZero : SwingReach::noOffbeatSixteenths;
+}
+
 bool PatcherDoc::operator== (const PatcherDoc& o) const
 {
     return nodes == o.nodes && wires == o.wires && published == o.published && inputX == o.inputX && inputY == o.inputY && outputX == o.outputX && outputY == o.outputY

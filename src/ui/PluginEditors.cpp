@@ -7519,9 +7519,9 @@ public:
             c->setMaximumSize (design.x * 3, design.y * 3 + 200);
         }
         centreWithSize (getWidth(), getHeight());
-        windowhints::show (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
+        windowhints::prepare (*this, windowplaces::slotKey (track, slot)); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
         markLinkedWindow (*this, -1, track); // FL's Auto select linked modules (round 187a)
-        dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+        dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
         skin::playOpenAnimation (*editor, editor->editorStyle()); // round 126: fade / scale in
     }
 
