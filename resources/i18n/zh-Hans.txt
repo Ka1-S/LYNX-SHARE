@@ -14727,3 +14727,4 @@ countries: cn sg
 "Swing on 8th notes (LYNX)" = "八分音符摇摆 (LYNX)"
 "The swing moves the off-beat eighths (the \"and\" of each beat) instead of the off-beat sixteenths. Off, as in FL Studio: only sixteenths swing." = "摇摆移动反拍的八分音符（每拍的“and”），而不是反拍的十六分音符。关闭：与 FL Studio 相同，只有十六分音符摇摆。"
 "Transients (LYNX): Complex and Complex Pro keep the drum hits sharp, putting each hit back unstretched. Off by default; the render takes about twice as long" = "瞬态 (LYNX)：Complex 和 Complex Pro 将每个鼓击以未拉伸的形式放回，保持鼓击清脆。默认关闭；渲染耗时约为两倍"
+"Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link：尚未找到其他 Link 应用。对方应用必须在同一网络中，防火墙也可能在阻止 Link（UDP 端口 20808）：请在专用网络上允许 LYNX SHARE。"

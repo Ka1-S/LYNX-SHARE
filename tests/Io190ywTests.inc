@@ -1,5 +1,6 @@
 // Round 190yw (0.1.35 audit: file types, groove formats, audio device open, Ableton Link hint): the pure parts.
 #include "core/DeviceGuardRules.h"
+#include "core/LinkSync.h"
 #include "platform/FileTypesTable.h"
 
 #include <set>
@@ -52,4 +53,26 @@ TEST (io190yw_device_guard_covers_every_type_but_the_self_bounded)
     CHECK (workerCom ("Windows Audio (Low Latency Mode)") == WorkerCom::multithreaded);
     CHECK (workerCom ("DirectSound") == WorkerCom::multithreaded);
     CHECK (workerCom ("ASIO") == WorkerCom::none && workerCom ("ALSA") == WorkerCom::none && workerCom ("Windows") == WorkerCom::none);
+}
+
+// F-abletonLink: Link on and nobody else seen: one hint after 20 s (the network, a firewall on UDP 20808); never when a
+// peer was there, never twice, again after Link was switched off and on.
+TEST (io190yw_link_alone_hint_once)
+{
+    using lynx::linksync::AloneWatch;
+    AloneWatch w;
+    CHECK (! w.update (false, 0, 0.0));
+    CHECK (! w.update (true, 0, 100.0));                         // switched on at 100 s
+    CHECK (! w.update (true, 0, 100.0 + AloneWatch::afterSeconds - 0.1));
+    CHECK (w.update (true, 0, 100.0 + AloneWatch::afterSeconds)); // 20 s alone: the hint
+    CHECK (! w.update (true, 0, 200.0));                         // once
+    CHECK (! w.update (false, 0, 201.0));                        // off ...
+    CHECK (! w.update (true, 0, 202.0));                         // ... and on: counts again
+    CHECK (w.update (true, 0, 222.0));
+
+    AloneWatch found;
+    CHECK (! found.update (true, 0, 0.0));
+    CHECK (! found.update (true, 1, 3.0));                       // a peer: Link works
+    CHECK (! found.update (true, 0, 60.0));                      // it left later: nothing to say
+    CHECK (! found.update (true, 0, 600.0));
 }
