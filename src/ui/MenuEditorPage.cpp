@@ -20,7 +20,7 @@ MenuEditorPage::MenuEditorPage (Host h) : host (std::move (h))
 {
     setWantsKeyboardFocus (true);
     menuLabel.setText (tr ("Menu"), juce::dontSendNotification);
-    colourLabel.setText (tr ("Colour"), juce::dontSendNotification);
+    colourLabel.setText (tr ("Color"), juce::dontSendNotification);
     for (auto* l : { &menuLabel, &colourLabel })
     {
         l->setFont (theme::font (theme::type::small, true));
@@ -74,7 +74,7 @@ MenuEditorPage::MenuEditorPage (Host h) : host (std::move (h))
     ui::setHint (downButton, tr ("Moves the item down in the menu (Alt+Down)"));
     ui::setHint (addSepButton, tr ("Adds a separator under the chosen item"));
     ui::setHint (removeSepButton, tr ("Removes a separator you added (the menu's own separators can be hidden)"));
-    ui::setHint (colourBox, tr ("The colour of the item's text in the menu"));
+    ui::setHint (colourBox, tr ("The color of the item's text in the menu"));
     ui::setHint (resetButton, tr ("This menu and its submenus as LYNX builds them"));
     ui::setHint (resetAllButton, tr ("Every menu as LYNX builds it"));
     for (auto* c : std::initializer_list<juce::Component*> { &upButton, &downButton, &addSepButton, &removeSepButton, &resetButton, &resetAllButton,

@@ -143,7 +143,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:simpleLoopDetect" },
     // round 190oo (design review 2, O-4 / CS-28): BandLab names the project above its transport
     { "simple.projectName", TR_NOOP ("Simple workflow"), TR_NOOP ("Project name at the top (BandLab)"),
-      TR_NOOP ("In the Simple layout the project's name shows centred at the top of the window, over the transport, as BandLab shows it. Also in the View menu of the Simple layout."),
+      TR_NOOP ("In the Simple layout the project's name shows centered at the top of the window, over the transport, as BandLab shows it. Also in the View menu of the Simple layout."),
       "ui-options.txt:simpleProjectName" },
     // round 190pm (research190oe P23): a tablet or a touch screen (FL Studio Mobile and BandLab by finger, interpreted)
     // round 190qu (Discord 11-24, sidthenugget): the drop strip is for an empty project; once there are tracks it goes
@@ -154,7 +154,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:simpleDropStrip" },
     // round 190wm (issue #467, audio2000): off = BandLab's pill with the chain preset's name (round 190ld DS-13)
     { "simple.fxCount", TR_NOOP ("Simple workflow"), TR_NOOP ("FX button shows the effect count, not the preset name"),
-      TR_NOOP ("In the Simple layout a track with an effects chain preset keeps the plain \"FX n\" button with its effect count, as the other tracks, so the volume line keeps its width. Off, as in BandLab: a coloured \"Fx <preset name>\" pill. Its only switch is here."),
+      TR_NOOP ("In the Simple layout a track with an effects chain preset keeps the plain \"FX n\" button with its effect count, as the other tracks, so the volume line keeps its width. Off, as in BandLab: a colored \"Fx <preset name>\" pill. Its only switch is here."),
       "ui-options.txt:simpleFxCount" },
     // round 190yl (audit C-simpleDock 18b4fd): off by default (an instrument track showed six tabs); add, never remove
     { "simple.trackerTab", TR_NOOP ("Simple workflow"), TR_NOOP ("Tracker tab in the track dock (LYNX)"),
@@ -275,7 +275,7 @@ inline constexpr Item items[] = {
     // round 190ro (EXTRAS-2.md D-2; FL 2026 checked live 11-26): round 190qe's zoom keys, which had no switch. FL zooms around
     // the pointer and a second Shift+5 changes nothing, so the LYNX behaviour is an extra, off in the Pattern layout
     { "editing.zoomKeysLynx", TR_NOOP ("Editing"), TR_NOOP ("Zoom keys: LYNX's anchor, and Shift+5 again goes back (LYNX)"),
-      TR_NOOP ("PgUp and PgDn zoom the Playlist and the Piano roll around the playhead while it plays on screen, else around the selected clips or notes, else around the view's centre, and the zoom-to-selection key (Shift+5) pressed again goes back to the view before. Off, as in FL Studio: the keys zoom around the mouse pointer (or keep the view's left edge when the pointer is elsewhere) and Shift+5 pressed again changes nothing. Always on in the Clip-launch and Simple layouts. Also in the Playlist ruler's right-click menu › Zoom."),
+      TR_NOOP ("PgUp and PgDn zoom the Playlist and the Piano roll around the playhead while it plays on screen, else around the selected clips or notes, else around the view's center, and the zoom-to-selection key (Shift+5) pressed again goes back to the view before. Off, as in FL Studio: the keys zoom around the mouse pointer (or keep the view's left edge when the pointer is elsewhere) and Shift+5 pressed again changes nothing. Always on in the Clip-launch and Simple layouts. Also in the Playlist ruler's right-click menu › Zoom."),
       "ui-options.txt:zoomKeysLynx" },
     // round 190qr (issue #274): FL draws the clip gain handle in the clip's middle, off screen when zoomed in on a long clip
     { "playlist.gainHandleFollowsView", TR_NOOP ("Playlist"), TR_NOOP ("The clip gain handle stays in view"),
@@ -304,7 +304,7 @@ inline constexpr Item items[] = {
     // rollup 0.1.32 step 3 (the owner's step-2 decisions): issue #238's theme option (round 190qj, kept in the theme) and
     // round 190qi's picker / Browser extras (LYNX-only lists; they had no switch), at their defaults: on
     { "theme.tracksFromAccent", TR_NOOP ("Appearance"), TR_NOOP ("Tracks take a muted shade of the accent color"),
-      TR_NOOP ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's grey. The Tracks dot overrides it. Also in Options › Theme."),
+      TR_NOOP ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's gray. The Tracks dot overrides it. Also in Options › Theme."),
       "theme.lynxtheme:tracksFromAccent" },
     { "plugins.recent", TR_NOOP ("Plugins"), TR_NOOP ("Recent plugins in the plugin lists"),
       TR_NOOP ("The last 8 plugins you picked, at the top of the Quick-add palette, the Plugin picker, the empty mixer slot's menu and the Channel rack's + menu. FL Studio has no Recent list. Its only switch is here."),
@@ -325,7 +325,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:browserDoubleClickAdds" },
     // round 190vj (0.1.34 block C, the owner's 12-02 decision on study 190uh, option A): on by default, it only lists files
     { "browser.recentDownloads", TR_NOOP ("Browser"), TR_NOOP ("Recent downloads in the Browser (LYNX)"),
-      TR_NOOP ("The Browser lists the audio files that arrive in your Downloads folder, newest first, each with an Analyse button (tempo, key, loudness, Use in project), and a notice offers to analyse a new one. LYNX watches the folder only once you open the entry, on the system's change notifications. Off: no entry and no notice. Its only switch is here."),
+      TR_NOOP ("The Browser lists the audio files that arrive in your Downloads folder, newest first, each with an Analyze button (tempo, key, loudness, Use in project), and a notice offers to analyze a new one. LYNX watches the folder only once you open the entry, on the system's change notifications. Off: no entry and no notice. Its only switch is here."),
       "ui-options.txt:browserRecentDownloads" },
     // round 190so (0.1.33 block A3, the Playlist view group; FL 2026 checked live 11-29, NOTES.md of the round)
     // #293: REAPER's "Pin tracks to top of arrange view"; FL's track menu has no pin (on: nothing shows until a track is pinned)

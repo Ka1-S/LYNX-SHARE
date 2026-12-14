@@ -710,7 +710,7 @@ public:
         clipsNoteColours.onClick = [this] { edit ([on = clipsNoteColours.getToggleState()] (themes::Spec& s) { s.clipsUseNoteColours = on; }); };
         // issue #238 (round 190qj, LYNX extra): tracks take a muted shade of the accent (off: FL's grey)
         tracksFromAccent.setButtonText (tr ("Tracks take a muted shade of the accent color (LYNX extra)"));
-        tracksFromAccent.setTooltip (tr ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's grey. The Tracks dot overrides it."));
+        tracksFromAccent.setTooltip (tr ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's gray. The Tracks dot overrides it."));
         tracksFromAccent.setComponentID ("theme.tracksFromAccent");
         tracksFromAccent.onClick = [this] { edit ([on = tracksFromAccent.getToggleState()] (themes::Spec& s) { s.tracksFromAccent = on; }); };
 
@@ -912,7 +912,7 @@ public:
             fitBox.setTooltip (tr ("How the image fills the workspace"));
             opacitySlider.setTooltip (tr ("How strongly the image shows (0 %: hidden)"));
             dimSlider.setTooltip (tr ("Darkens the image so the panels stay easy to read"));
-            menuStyleBox.setTooltip (tr ("The colors of every menu: LYNX's dark menus or FL Studio's classic light grey ones"));
+            menuStyleBox.setTooltip (tr ("The colors of every menu: LYNX's dark menus or FL Studio's classic light gray ones"));
             words (menuStyleBox, "menu light dark FL classic grey");
             words (gridSlider, "grid lines contrast piano roll playlist");
             soundButton.setTooltip (tr ("Choose an audio file of 30 seconds or less to play at start-up"));

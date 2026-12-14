@@ -340,7 +340,7 @@ public:
             b.onClick = std::move (click);
             addAndMakeVisible (b);
         };
-        button (openButton, tr ("Open file..."), tr ("Analyse another audio file"), "open", [this] { chooseFile(); });
+        button (openButton, tr ("Open file..."), tr ("Analyze another audio file"), "open", [this] { chooseFile(); });
         button (halfButton, juce::String::fromUTF8 ("\xc3\xb7" "2"), tr ("Half the tempo (the detector heard the double)"), "half", [this] { setBpm (sampleanalysis::halfTempo (bpm)); });
         button (doubleButton, juce::String::fromUTF8 ("\xc3\x97" "2"), tr ("Double the tempo (the detector heard the half)"), "double", [this] { setBpm (sampleanalysis::doubleTempo (bpm)); });
         button (useButton, tr ("Use in project"), tr ("Set the project's tempo and key to the sample's (the ticked ones; one undo step each)"), "useInProject", [this] { useInProject(); });
@@ -355,7 +355,7 @@ public:
             if (current.clip >= 0 && current.clip < (int) engine.getSong().playlist.size())
                 extractStemsFromClip (engine, current.clip, {});
         });
-        button (getButton, tr ("Get"), tr ("Download the link into Documents/LYNX/Downloaded and analyse it"), "get", [this] { fetch (linkBox.getText()); });
+        button (getButton, tr ("Get"), tr ("Download the link into Documents/LYNX/Downloaded and analyze it"), "get", [this] { fetch (linkBox.getText()); });
        #if LYNX_DOWNLOADER
         getButton.setTooltip (downloader::trd ("Download the link's audio into Documents/LYNX/Downloaded and analyse it (a page through the downloader)"));
        #endif
@@ -403,7 +403,7 @@ public:
         wave.peaks.clear();
         wave.excerptFrom = wave.excerptTo = 0.0;
         ++generation;
-        title.setText (current.file.getFileName().isNotEmpty() ? current.file.getFileName() : tr ("Analyse sample"), juce::dontSendNotification);
+        title.setText (current.file.getFileName().isNotEmpty() ? current.file.getFileName() : tr ("Analyze sample"), juce::dontSendNotification);
         sourceLine.setText (current.link.isNotEmpty() ? tr ("From: {0}", { current.link }) : juce::String(), juce::dontSendNotification);
         refresh();
         if (current.file.existsAsFile())
@@ -1082,7 +1082,7 @@ private:
 
     void chooseFile()
     {
-        chooser = ui::makeFileChooser (tr ("Analyse sample"), current.file.existsAsFile() ? current.file.getParentDirectory() : recentdownloads::osDownloadsFolder(),
+        chooser = ui::makeFileChooser (tr ("Analyze sample"), current.file.existsAsFile() ? current.file.getParentDirectory() : recentdownloads::osDownloadsFolder(),
                                        engine.getSampleLibrary().wildcard());
         ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                            [safe = juce::Component::SafePointer<Panel> (this)] (const juce::FileChooser& c) {
@@ -1204,7 +1204,7 @@ void open (AudioEngine& engine, Source source)
     }
     auto panel = std::make_unique<Panel> (engine, std::move (source));
     openPanel() = panel.get();
-    openToolWindow (std::move (panel), tr ("Analyse sample"), windowKey);
+    openToolWindow (std::move (panel), tr ("Analyze sample"), windowKey);
 }
 
 void openForLink (AudioEngine& engine, const juce::String& url)

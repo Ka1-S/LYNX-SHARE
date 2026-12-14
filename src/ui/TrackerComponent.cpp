@@ -1437,7 +1437,7 @@ struct TrackerComponent::Impl
             case Field::note: text << (cell.kind == Cell::Kind::off ? tr ("OFF ends the note above here") : tr ("the key; 1 = OFF (the note above ends here)")); break;
             case Field::ins: text << tr ("the rack channel of the note (a track group)"); break;
             case Field::vol: text << tr ("velocity 00 to 7F"); break;
-            case Field::pan: text << tr ("pan 00 left, 40 centre, 80 right"); break;
+            case Field::pan: text << tr ("pan 00 left, 40 center, 80 right"); break;
             case Field::dly: text << tr ("ticks into the row (exact)"); break;
             case Field::fxLetter:
             case Field::fxValue:

@@ -37435,11 +37435,11 @@ private:
             const auto menu = dock->presetMenuForSnapshot();
             juce::PopupMenu::MenuItemIterator it (menu);
             if (it.next())
-                first = it.getItem().subMenu != nullptr && it.getItem().text.contains (lynx::tr ("Favourites"));
+                first = it.getItem().subMenu != nullptr && it.getItem().text.contains (lynx::tr ("Favorites"));
             for (juce::PopupMenu::MenuItemIterator all (menu); all.next();)
-                toggle = toggle || all.getItem().text == lynx::tr ("Remove \"{0}\" from favourites", { "Canyon" });
+                toggle = toggle || all.getItem().text == lynx::tr ("Remove \"{0}\" from favorites", { "Canyon" });
             check ("the Preset menu starts with the favourites and offers to unstar the track's preset", first && toggle);
-            menuShot (menu, lynx::tr ("Preset"), juce::String::fromUTF8 ("\xe2\x98\x85 ") + lynx::tr ("Favourites"), "menu-preset-favourites");
+            menuShot (menu, lynx::tr ("Preset"), juce::String::fromUTF8 ("\xe2\x98\x85 ") + lynx::tr ("Favorites"), "menu-preset-favourites");
         }
         lynx::SimpleDock::setFavouritePreset ("Canyon", false);
         check ("unstarred", lynx::SimpleDock::favouritePresets() == juce::StringArray { "Clear Voice" });
@@ -44652,7 +44652,7 @@ private:
                 const lynx::ui::Hint hints[] = {
                     { lynx::tr ("Volume") + " - " + lynx::tr ("drag (Ctrl: fine), wheel, Alt+click resets"), "-3.2 dB", true, true },
                     { lynx::tr ("Piano Roll: [LMB] add a note, drag to move  [RMB] delete  [Ctrl][LMB] drag to select  [Ctrl][Wheel] zoom"), {}, false, false },
-                    { lynx::tr ("Global snap: the grid of the Piano Roll and Playlist (when they follow it) and the quantise of recorded notes  "
+                    { lynx::tr ("Global snap: the grid of the Piano Roll and Playlist (when they follow it) and the quantize of recorded notes  "
                                 "[LMB] choose  [Wheel] step  [RMB] length of new notes  [Backspace] snap on/off  [Alt] while dragging: no snap"), {}, false, true },
                 };
                 for (int i = 0; i < 3; ++i)

@@ -85,7 +85,7 @@ public:
         search.onTextChange = [this] { refilter(); };
         addAndMakeVisible (search);
 
-        const char* filterNames[] = { TR_NOOP ("All"), TR_NOOP ("Instruments"), TR_NOOP ("Effects"), TR_NOOP ("Favourites"), TR_NOOP ("Failed"),
+        const char* filterNames[] = { TR_NOOP ("All"), TR_NOOP ("Instruments"), TR_NOOP ("Effects"), TR_NOOP ("Favorites"), TR_NOOP ("Failed"),
                                       TR_NOOP ("Hidden") };
         for (int i = 0; i < filterCount; ++i)
         {
@@ -508,7 +508,7 @@ public:
         if (r == nullptr)
             return {};
         if (column == favouriteColumn)
-            return tr ("Favourite: listed first when adding a plugin");
+            return tr ("Favorite: listed first when adding a plugin");
         if (column == separateColumn)
             return allSeparate ? tr ("Every plugin runs in a separate process (Options > General settings).")
                                           : tr ("Always run this plugin in a separate process (click to switch).") + " " + PluginWindows::alwaysSeparateHint();
@@ -591,7 +591,7 @@ public:
         if (! r->id.empty())
         {
             // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
-            menu.addItem (tr ("Favourite"), true, r->favourite, [this, row] { toggleFavourite (row); });
+            menu.addItem (tr ("Favorite"), true, r->favourite, [this, row] { toggleFavourite (row); });
             // (issue #429, round 190vm: one name, the tick shows the state)
             menu.addItem (tr ("Hide from the plugin lists"), true, r->hidden, [this, row] { toggleHidden (row); });
         }
@@ -686,7 +686,7 @@ public:
         rescanAll.setEnabled (persistent && ! state.running);
         addFile.setEnabled (persistent && ! state.running);
         if (state.waitingForWindow) // round 190wx (C13): as in FL Studio, the scan waits for the user
-            scanStatus.setText (tr ("Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip.", { state.file }),
+            scanStatus.setText (tr ("Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip.", { state.file }),
                                 juce::dontSendNotification);
         else if (state.running)
             scanStatus.setText (tr ("Scanning: {0}", { state.file }), juce::dontSendNotification);

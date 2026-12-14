@@ -4360,7 +4360,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
         case Area::grid:
             if (! song.patterns.empty() && showsNotePreview (song.activePattern(), row, pianoRollView, rowUnit (row)))
                 h.text = name + " - " + (previewMuteButton && previewMuteBounds (row).contains (p) ? tr ("Mute / unmute the channel")
-                                                                                                     : tr ("Piano roll preview: [LMB] show / hide the Piano Roll  [RMB] open it centred on the notes clicked"));
+                                                                                                     : tr ("Piano roll preview: [LMB] show / hide the Piano Roll  [RMB] open it centered on the notes clicked"));
             else
                 h.text = name + " - " + (hoverStep >= rowPatternSteps (row) ? tr ("After the pattern's end: [LMB] adds a step and makes the pattern longer")
                                          : loopStepsOf (row) > 0 && hoverStep >= loopStepsOf (row)
@@ -4604,7 +4604,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     menu.addItem (theme::mnemonic (tr ("Load sample..."), 'L'), c.instrument != InstrumentKind::audioClip, false, [this, channel] { chooseSample (channel); });
     // round 190vj (LYNX's own, 0.1.34 block C): the channel's sample in the Analyse sample panel (tempo, key, Use in project)
     if (! c.samplePath.empty())
-        menu.addItem (tr ("Analyse sample..."), juce::File (lynx::utf8text::toJuce (c.samplePath)).existsAsFile(), false, [this, path = c.samplePath] {
+        menu.addItem (tr ("Analyze sample..."), juce::File (lynx::utf8text::toJuce (c.samplePath)).existsAsFile(), false, [this, path = c.samplePath] {
             analysesample::open (engine, { juce::File (lynx::utf8text::toJuce (path)), -1, {} });
         });
     {

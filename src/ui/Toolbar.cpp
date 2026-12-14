@@ -3816,7 +3816,7 @@ void QuantBox::mouseDown (const juce::MouseEvent& e)
 
 ui::Hint QuantBox::hintAt (juce::Point<int>)
 {
-    return { tr ("Launch quantisation: when a launched clip starts"), {}, false, true };
+    return { tr ("Launch quantization: when a launched clip starts"), {}, false, true };
 }
 
 void SaveStatus::set (toolbarlayout::SaveState newState, const juce::String& newText)

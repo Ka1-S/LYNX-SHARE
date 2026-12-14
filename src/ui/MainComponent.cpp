@@ -6892,7 +6892,7 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
             { "zoom2", TR_NOOP ("Zoom: four bars") }, { "zoom3", TR_NOOP ("Zoom: sixteen bars") },
             { "zoomAll", TR_NOOP ("Zoom to show everything") }, { "zoomSelection", TR_NOOP ("Zoom to the selection") },
             { "previousView", TR_NOOP ("Previous view") }, // round 190qe (D2-PL8)
-            { "centrePlayhead", TR_NOOP ("Centre the view on the playhead") }
+            { "centrePlayhead", TR_NOOP ("Center the view on the playhead") }
         };
         for (const auto& [id, text] : items)
             if (const auto* a = keys::findAction ((prefix + id).toStdString())) // the key map holds the id strings
@@ -9528,7 +9528,7 @@ juce::String MainComponent::idleHint() const
         return tr ("Please tweak the controls you want to link...");
 
     if (const auto scan = engine.getPluginHost().backgroundScan(); scan.waitingForWindow) // (round 190wx, C13)
-        return tr ("Plugin scan: {0} shows a window (a licence or first-run box) and waits for you. Answer it, or Skip in the Plugin manager.", { scan.file });
+        return tr ("Plugin scan: {0} shows a window (a license or first-run box) and waits for you. Answer it, or Skip in the Plugin manager.", { scan.file });
     if (const auto scan = engine.getPluginHost().backgroundScan(); scan.running)
         return tr ("Scanning for plugins in the background: {0}% {1}", { juce::String (juce::roundToInt (scan.progress * 100.0f)), scan.file });
 
@@ -9598,7 +9598,7 @@ void MainComponent::setControlHints()
                  true);
     ui::setHint (recordButton, with (tr ("Record: [LMB] arm, then play to record notes (and audio, when armed)  [RMB] what to record"), "transport.record"),
                  true);
-    ui::setHint (recordMenuButton, tr ("What to record: notes, input audio, count-in, overdub or replace, quantise  [LMB] menu"), true);
+    ui::setHint (recordMenuButton, tr ("What to record: notes, input audio, count-in, overdub or replace, quantize  [LMB] menu"), true);
     ui::setHint (patternModeButton, with (tr ("Pattern mode: plays the current pattern in a loop  [RMB] show the Channel Rack"), "transport.toggleMode"));
     ui::setHint (songModeButton, with (tr ("Song mode: plays the Playlist arrangement  [RMB] show the Playlist"), "transport.toggleMode"));
     ui::setHint (metronomeButton, with (tr ("Metronome: clicks on every beat while playing  [RMB] volume and options"), "transport.metronome"), true);
@@ -9619,7 +9619,7 @@ void MainComponent::setControlHints()
     ui::setHint (snapToggleButton, with (tr ("Snap (magnet): [LMB] turns the snap off and back on; lit while it snaps. "
                                              "The Playlist and Piano Roll snap boxes show the same magnet"),
                                          "playlist.snapToggle")); // (round 190ng, issue #219: the key from the key map)
-    ui::setHint (gridBox, tr ("Global snap: the grid of the Piano Roll and Playlist (when they follow it) and the quantise of recorded notes  "
+    ui::setHint (gridBox, tr ("Global snap: the grid of the Piano Roll and Playlist (when they follow it) and the quantize of recorded notes  "
                               "[LMB] choose  [Wheel] step  [RMB] length of new notes  [Backspace] snap on/off  [Alt] while dragging: no snap"),
                  true);
     ui::setHint (patternBox, tr ("Current pattern: what the Channel Rack and Piano Roll edit and Pattern mode plays  [LMB] choose  [Wheel] step  "
@@ -13949,7 +13949,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem (tr ("Plugin performance monitor..."), [this] { showPluginMonitor (engine); });
         menu.addItem (tr ("Modulators..."), [this] { openModulators (engine); }); // round 177b: LYNX's own (FL has none)
         // round 190vj (LYNX's own, 0.1.34 block C): tempo, key, Camelot, length and loudness of a file, and audio from a link
-        menu.addItem (tr ("Analyse sample...") + shortcutText ("tools.analyseSample"), [this] { openAnalyseSample ({}); });
+        menu.addItem (tr ("Analyze sample...") + shortcutText ("tools.analyseSample"), [this] { openAnalyseSample ({}); });
         menu.addItem (tr ("Get audio from a link..."), [this] { analysesample::openForLink (engine); });
         // FL's Clipboard and Score logger sections, in FL's place (round 181b)
         menu.addSectionHeader (tr ("Clipboard"));
@@ -14803,7 +14803,7 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeAboutWindow()
                  tr ("Logo by {0}.", { "w3teal" }) // the community member who made it
                      // round 190gl: Ableton Link's credit (GPL-2.0-or-later; THIRD_PARTY.md lists every component)
                      + "\n\n" + tr ("Ableton Link by Ableton AG (GPL 2.0 or later).")
-                     + "\n" + tr ("Every open-source component and its licence: THIRD_PARTY.md."),
+                     + "\n" + tr ("Every open-source component and its license: THIRD_PARTY.md."),
                  theme::font (theme::type::small), quiet);
             // round 190fq: one short line under the logo, and a button to the Support window (Help › Support LYNX SHARE...)
             add (support, tr ("LYNX SHARE is free and open source. Donations are optional and help it keep going."), theme::font (theme::type::body), quiet);

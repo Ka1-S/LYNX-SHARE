@@ -283,12 +283,12 @@ juce::String categoryHint (Category c)
     switch (c)
     {
         case Category::history: return tr ("Undo history of this project: [LMB] go back to that step");
-        case Category::patterns: return tr ("Patterns of this project, in their colours");
+        case Category::patterns: return tr ("Patterns of this project, in their colors");
         case Category::effects: return tr ("Effects in use, with the insert they sit on");
         case Category::generators: return tr ("Generators in use (the Channel Rack's channels), with the insert they play into");
         case Category::automation: return tr ("Automation clips of this project");
         case Category::initialized: return tr ("Initialized controls: to be reset when the song starts (a control's menu > Init song with this position)");
-        case Category::samples: return tr ("Audio files used by this project (samples, audio clips), in the colour of the channel that plays them");
+        case Category::samples: return tr ("Audio files used by this project (samples, audio clips), in the color of the channel that plays them");
     }
     return {};
 }
@@ -1473,7 +1473,7 @@ public:
         const auto& n = *rows[(std::size_t) row];
         if (n.kind != Kind::file || n.parent == nullptr || n.parent->kind != Kind::downloads)
             return {};
-        const auto w = juce::jmax (56, theme::font (theme::type::caption).getStringWidth (tr ("Analyse")) + 14);
+        const auto w = juce::jmax (56, theme::font (theme::type::caption).getStringWidth (tr ("Analyze")) + 14);
         const auto right = starBox (row).isEmpty() ? getWidth() - 4 : starBox (row).getX() - 4;
         return { right - w, row * rowHeight + 3, w, rowHeight - 6 };
     }
@@ -1998,7 +1998,7 @@ public:
                 g.fillRoundedRectangle (chip.toFloat(), 3.0f);
                 g.setColour (over ? onAccent : textPrimary);
                 g.setFont (theme::font (theme::type::caption));
-                g.drawText (tr ("Analyse"), chip, juce::Justification::centred);
+                g.drawText (tr ("Analyze"), chip, juce::Justification::centred);
                 text.setRight (chip.getX() - 4);
             }
 
@@ -2475,7 +2475,7 @@ public:
         h.hasMenu = true;
         if (analyseBox (row).contains (p)) // round 190vj
         {
-            h.text = tr ("Analyse: [LMB] its tempo, key and loudness, and use them in the project");
+            h.text = tr ("Analyze: [LMB] its tempo, key and loudness, and use them in the project");
             return h;
         }
         if (starBox (row).contains (p) && rowHeight != liveRowHeight) // round 190iz: FL's favourite star
@@ -4702,7 +4702,7 @@ void BrowserComponent::addCollectionItems (juce::PopupMenu& menu, const std::str
     if (liveItemMenus)
     {
         menu.addSeparator();
-        menu.addItem (tr ("Clear all colours") + "\t0", store.mask (item) != 0, false, [safe, item] {
+        menu.addItem (tr ("Clear all colors") + "\t0", store.mask (item) != 0, false, [safe, item] {
             if (safe == nullptr || ! collectionStore().clear (item))
                 return;
             saveCollections();
@@ -6641,7 +6641,7 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
         if (! file.hasFileExtension ("speech"))
             menu.addItem (tr ("Find similar samples"), [this, file] { findSimilar (file); });
         // round 190vj (LYNX's own): tempo, key, Camelot, length and loudness, and Use in project
-        menu.addItem (tr ("Analyse sample..."), onAnalyseSample != nullptr && file.existsAsFile(), false, [this, file] {
+        menu.addItem (tr ("Analyze sample..."), onAnalyseSample != nullptr && file.existsAsFile(), false, [this, file] {
             if (onAnalyseSample)
                 onAnalyseSample (file);
         });

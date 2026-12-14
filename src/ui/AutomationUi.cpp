@@ -2478,7 +2478,7 @@ private:
                 return;
             }
             case ModKind::macro: caption (tr ("Move or automate the Macro knob: every target follows it")); return;
-            case ModKind::keytrack: caption (tr ("The last note's key on {0} (C5 = centre)", { whereNotes() })); return;
+            case ModKind::keytrack: caption (tr ("The last note's key on {0} (C5 = center)", { whereNotes() })); return;
             case ModKind::velocity: caption (tr ("The last note's velocity on {0}", { whereNotes() })); return;
         }
         g.setColour (colour::accent);

@@ -13676,7 +13676,7 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
         zoom.addItem (tr ("Zoom to show everything") + zoomKey ("playlist.zoomAll"), [this] { runAction ("playlist.zoomAll"); });
         zoom.addItem (tr ("Zoom to the selection") + zoomKey ("playlist.zoomSelection"), [this] { runAction ("playlist.zoomSelection"); });
         zoom.addItem (tr ("Previous view"), viewStack.depth() > 0, false, [this] { runAction ("playlist.previousView"); }); // round 190qe
-        zoom.addItem (tr ("Centre the view on the playhead") + zoomKey ("playlist.centrePlayhead"), [this] { runAction ("playlist.centrePlayhead"); });
+        zoom.addItem (tr ("Center the view on the playhead") + zoomKey ("playlist.centrePlayhead"), [this] { runAction ("playlist.centrePlayhead"); });
         // issue #276 (round 190qr): the LYNX extra's switch
         zoom.addSeparator();
         zoom.addItem (tr ("Zoom around the song position") + " (LYNX)", true, zoomanchor::atSongPosition(),
@@ -14826,7 +14826,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
     // column is LYNX's own), with "Detect from the audio" in Loop key and a one-click fit to the project's tempo
     addKeyFollowItems (menu, index, targets);
     // round 190vj (0.1.34 block C): the Analyse sample panel on this clip (its Fit and Stems act on the clip)
-    menu.addItem (tr ("Analyse sample..."), sample != nullptr && juce::File (lynx::utf8text::toJuce (channel.samplePath)).existsAsFile(), false,
+    menu.addItem (tr ("Analyze sample..."), sample != nullptr && juce::File (lynx::utf8text::toJuce (channel.samplePath)).existsAsFile(), false,
                   [this, index, path = channel.samplePath] { analysesample::open (engine, { juce::File (lynx::utf8text::toJuce (path)), index, {} }); });
     if (sample != nullptr)
     {
@@ -17805,7 +17805,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
                                             : tr ("Linked track: [LMB] mute / unmute its mixer track  [Ctrl][LMB] or [RMB] solo the Playlist track"))
                     : h.solo   ? tr ("Track: [LMB] solo its mixer track")
                     : h.volume ? tr ("Track volume: [LMB] click or drag  [Shift] fine  [2xLMB] 0 dB")
-                    : h.pan    ? tr ("Track pan: [LMB] drag up / down  [Shift] fine  [2xLMB] centre")
+                    : h.pan    ? tr ("Track pan: [LMB] drag up / down  [Shift] fine  [2xLMB] center")
                                : tr ("Track effects: [LMB] open the effects of its mixer track");
         // issue #265 (round 190qj): a linked track whose clips also play through other inserts says so
         if (! simpleHeaders && (h.led || h.volume || h.pan))
@@ -17957,7 +17957,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         else if (h.target == gesture::Target::clipMenu)
             hint.text = song.playlist[(std::size_t) h.clip].kind == ClipKind::audio
                             ? tr ("Clip menu: [LMB] or [RMB] opens it (pitch, fit to tempo, reverse, chop, make unique...)")
-                            : tr ("Clip menu: [LMB] or [RMB] opens it (make unique, rename and colour, chop, select source...)");
+                            : tr ("Clip menu: [LMB] or [RMB] opens it (make unique, rename and color, chop, select source...)");
         else if (onHeader && ! m.ctrl)
             hint.text << "  " << tr ("The icon at the top left opens the clip menu (make unique, rename...)");
         else if (h.target == gesture::Target::item && ! m.ctrl && automationEditable (h.clip)

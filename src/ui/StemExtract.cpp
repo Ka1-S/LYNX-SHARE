@@ -922,7 +922,7 @@ void extractStemsFromClip (AudioEngine& engine, int clipIndex, std::function<voi
         const auto page = o.model == stemsplit::Model::sixStems ? modelPage6 : o.model == stemsplit::Model::fineTuned ? modelPageFine : modelPage;
         const auto text = tr ("Extracting stems needs the HT-Demucs model. It isn't part of LYNX SHARE: it is downloaded once ({0} MB) and kept in {1}.", { juce::String ((int) (missing / 1000000)), modelFolder().getFullPathName() })
                         + "\n\n" + tr ("Source: {0} (ONNX export of Demucs v4 by Meta AI Research)", { juce::String (page) })
-                        + "\n\n" + tr ("Licence: the Demucs code is MIT. The licence of the trained weights is not clear, as the authors say: the training data includes MUSDB18-HQ, parts of which were for research use only. Decide for yourself whether that fits your use, commercial use above all.");
+                        + "\n\n" + tr ("License: the Demucs code is MIT. The license of the trained weights is not clear, as the authors say: the training data includes MUSDB18-HQ, parts of which were for research use only. Decide for yourself whether that fits your use, commercial use above all.");
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, tr ("Extract stems from sample"), text, tr ("Download"), tr ("Cancel"), nullptr,
                                             juce::ModalCallbackFunction::create ([start, o] (int result) {
                                                 if (result != 0)

@@ -680,7 +680,7 @@ ui::Hint PatternBlocksView::hintAt (juce::Point<int> p)
     const auto& name = engine.getSong().patterns[(std::size_t) row].name;
     const auto label = name.empty() ? juce::String (row + 1) : lynx::utf8text::toJuce (name);
     if (p.x < playlist.headerWidth)
-        return { tr ("Pattern block row: click selects the pattern, double-click opens it, right-click renames and colours it"), label, false, true };
+        return { tr ("Pattern block row: click selects the pattern, double-click opens it, right-click renames and colors it"), label, false, true };
     const auto tool = playlist.currentTool();
     if (tool == EditTool::pencil)
         return { tr ("Pattern blocks: click places one block and drags it along its row, right-click erases"), label };

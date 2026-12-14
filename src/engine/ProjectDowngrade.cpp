@@ -826,7 +826,7 @@ void toRelease0128FromRollup030 (juce::var& root, Losses& lost)
                 if (auto* ao = objectOf (a))
                     colours = drop (*ao, "colour") || colours;
         if (colours)
-            lost.push_back ({ TR_NOOP ("Automation clip colours"), {}, false });
+            lost.push_back ({ TR_NOOP ("Automation clip colors"), {}, false });
         if (drop (o, "mixSnapshots"))
             lost.push_back ({ TR_NOOP ("Mix snapshots (the Mixer menu)"), {}, false });
     }
@@ -1356,7 +1356,7 @@ void toRelease0127 (juce::var& root, Losses& lost)
         if (drop (o, "beatsLaw190gx") && ! beats.isEmpty())
             lost.push_back ({ TR_NOOP ("Beats warping uses this release's older (Classic) law: {0}"), listOf (beats), true });
         if (drop (o, "sfModBase190he") && ! soundfonts.isEmpty())
-            lost.push_back ({ TR_NOOP ("Soundfont modulation knobs centre at this release's older value: {0}"), listOf (soundfonts), true });
+            lost.push_back ({ TR_NOOP ("Soundfont modulation knobs center at this release's older value: {0}"), listOf (soundfonts), true });
     }
 
     // clips: index 24 (a Playlist clip's groove, round 190fm) and 25 (its envelopes, round 190gi) are new
@@ -1809,7 +1809,7 @@ void toRelease0130 (juce::var& root, Losses& lost)
             lost.push_back ({ TR_NOOP ("{0} slide note(s) move only the pitch: the sounding notes keep their velocity, pan and Mod X / Y (FL's slide of the note properties)"),
                               juce::String (moving), true });
         if (chords > 0)
-            lost.push_back ({ TR_NOOP ("{0} slide note(s) over chords or notes of other colours take every held note to the slide note's key (FL moves only its colour's notes, all by one interval)"),
+            lost.push_back ({ TR_NOOP ("{0} slide note(s) over chords or notes of other colors take every held note to the slide note's key (FL moves only its color's notes, all by one interval)"),
                               juce::String (chords), true });
         // round 190pi: a Slide arpeggio's voice takes the first held note's velocity and expression; 0.1.30 the note it starts on
         int slideArps = 0;

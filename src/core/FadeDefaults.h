@@ -130,7 +130,7 @@ inline const char* splitCrossfadeName (SplitCrossfade s)
     {
         case SplitCrossfade::left: return TR_NOOP ("Crossfade left of the cut");
         case SplitCrossfade::right: return TR_NOOP ("Crossfade right of the cut");
-        case SplitCrossfade::centred: return TR_NOOP ("Crossfade centred on the cut");
+        case SplitCrossfade::centred: return TR_NOOP ("Crossfade centered on the cut");
         case SplitCrossfade::none: break;
     }
     return TR_NOOP ("No crossfade (FL)");

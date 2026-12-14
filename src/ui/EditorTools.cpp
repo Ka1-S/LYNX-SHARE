@@ -1143,7 +1143,7 @@ public:
         };
         repeat.slider.setTextBoxStyle (juce::Slider::TextBoxRight, true, 110, 20);
         // FL's Note properties also have the colour group (its "Color group / MIDI channel" button, 1..16; round 168g)
-        addRow (colour, TR_NOOP ("Colour group"), 1.0, (double) noteColourCount, "");
+        addRow (colour, TR_NOOP ("Color group"), 1.0, (double) noteColourCount, "");
         // Live 12's note Chance and Velocity Range (round 187c, LYNX additions)
         addRow (chance, TR_NOOP ("Chance"), 0.0, 100.0, "%");
         addRow (velocityRange, TR_NOOP ("Vel. range"), -100.0, 100.0, "%");

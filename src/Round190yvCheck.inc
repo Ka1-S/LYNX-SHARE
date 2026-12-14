@@ -95,6 +95,35 @@
             strips.resized();
             check ("503m the extra off: no band (the spacer stays in the project)", strips.spacerBandsForCheck() == 0 && engine.getSong().mixer[1].spacerAfter);
             spacers::mixer::enabled = true;
+
+            // ---- helpers' rows: Notes text menu (283d6c), Plugin monitor copy (d4d7bf), the menu keys (4d044a)
+            main->runActionForSnapshot ("view.notes");
+            settle (50);
+            if (auto* notes = main->getNotesPanel())
+            {
+                notes->typeForSnapshot ("abc");
+                const auto menu = notes->textMenuForSnapshot();
+                const auto* cut = findItem (menu, tr ("Cut"));
+                const auto* all = findItem (menu, tr ("Select all"));
+                check ("283d6c the Notes text menu: Cut off with no selection, Select all on, no JUCE 'Select All'",
+                       cut != nullptr && ! cut->isEnabled && all != nullptr && all->isEnabled && findItem (menu, "Select All") == nullptr);
+                main->runActionForSnapshot ("view.notes");
+                settle (30);
+            }
+            else
+                check ("283d6c the Notes window", false);
+            if (auto monitor = makePluginMonitorPanel (engine))
+            {
+                monitor->setSize (840, 380);
+                const auto text = pluginMonitorTextForCheck (*monitor);
+                check ("d4d7bf the Plugin monitor copies its table with the header line", text.startsWith ("Plugin\tWhere\tNow\tAverage\tPeak\tLongest\tSpikes"),
+                       text.upToFirstOccurrenceOf ("\n", false, false));
+            }
+            check ("4d044a Shift+F10 is the menu key, F10 and Ctrl+Shift+F10 are not",
+                   ui::isMenuKey (juce::KeyPress (juce::KeyPress::F10Key, juce::ModifierKeys::shiftModifier, 0))
+                       && ! ui::isMenuKey (juce::KeyPress (juce::KeyPress::F10Key))
+                       && ! ui::isMenuKey (juce::KeyPress (juce::KeyPress::F10Key, juce::ModifierKeys::shiftModifier | juce::ModifierKeys::ctrlModifier, 0)));
+            check ("4d044a the Playlist with no clip selected opens no menu from the keys", ! main->getPlaylistForSnapshot().openContextMenuFromKeyboard());
             main.reset();
             settle (30);
         }

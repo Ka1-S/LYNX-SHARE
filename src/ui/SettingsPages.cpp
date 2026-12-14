@@ -275,8 +275,8 @@ public:
         macMenuBox.setVisible (modmap::hostOs() == modmap::Os::mac);
 
         styleLabel (wavesLabel, tr ("Waveform colors")); // (round 190qw, 190qx §2.1: the box picks colours)
-        wavesBox.addItem (tr ("Clean (the clip colour)"), 1);
-        wavesBox.addItem (tr ("Spectral colours (warm = bass, cool = treble)"), 2);
+        wavesBox.addItem (tr ("Clean (the clip color)"), 1);
+        wavesBox.addItem (tr ("Spectral colors (warm = bass, cool = treble)"), 2);
         wavesBox.setSelectedId (options.waveSpectral ? 2 : 1, juce::dontSendNotification);
         wavesBox.onChange = [this] { change ([&] { options.waveSpectral = wavesBox.getSelectedId() == 2; }); };
         toggle (stereoWaves, tr ("Stereo (left and right channels apart)"), options.waveStereo, [this] (bool on) { options.waveStereo = on; });

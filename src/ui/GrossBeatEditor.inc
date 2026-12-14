@@ -1129,7 +1129,7 @@
         menu.addSubMenu (tr ("Factory slots"), gbFactorySlots());
         menu.addItem (tr ("Load LYNX SHARE's factory slots (keeps the selected slots)"), [this] { gbWriteState (gbWithFactory()); });
         // round 190jd: the playback locator in FL's colours (cream on the beat, fading to red) instead of LYNX's playhead
-        menu.addItem (tr ("Playback locator in FL's colours"), true, gblocator::flStyle(), [this] {
+        menu.addItem (tr ("Playback locator in FL's colors"), true, gblocator::flStyle(), [this] {
             gblocator::setFlStyle (! gblocator::flStyle()); // (kept in ui-options "grossBeatFlLocator")
             repaint();
         });

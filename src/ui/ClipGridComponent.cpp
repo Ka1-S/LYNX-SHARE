@@ -323,7 +323,7 @@ public:
         backToPlaylist.setTooltip (tr ("Tracks that launched a clip stay silent in the Playlist until this is pressed"));
         backToPlaylist.onClick = [this] { engine.launcherCommand ({ launcher::Command::Type::backToArrangement }); };
         addAndMakeVisible (globalQuant);
-        globalQuant.setTooltip (tr ("Launch quantisation: when a launched clip starts"));
+        globalQuant.setTooltip (tr ("Launch quantization: when a launched clip starts"));
         int id = 1;
         for (const auto& [q, name] : quantNames)
         {
@@ -1453,7 +1453,7 @@ public:
             if (x >= columnWidth - armWidth - 6 && ! mixer->armsShown())
                 hint.text = tr ("Arm Session Recording: [LMB] arms this track (the others disarm)  [Ctrl][LMB] keeps the others armed");
             else if (x < launchZone)
-                hint.text = tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantisation)");
+                hint.text = tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantization)");
             else
                 hint.text = tr ("Track status: the playing clip's loop count, position and length (a one-shot clip: the time left)");
             return hint;
@@ -1476,11 +1476,11 @@ public:
             const auto onButton = p.x - columnX (hit.track) < launchZone;
             if (clip == nullptr)
                 hint.text = engine.isGridTrackArmed (hit.track) ? tr ("Clip Record button: [LMB] records a new clip into this slot")
-                            : onButton ? tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantisation)")
+                            : onButton ? tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantization)")
                                        : tr ("Empty slot: drop a clip, a pattern or a sample here  [2xLMB] a new empty MIDI clip  [Alt][2xLMB] the current pattern  [RMB] slot menu");
             else
             {
-                hint.text = onButton ? tr ("Clip Launch button: [LMB] launches the clip (at the launch quantisation)  [Enter] launches the selected clip")
+                hint.text = onButton ? tr ("Clip Launch button: [LMB] launches the clip (at the launch quantization)  [Enter] launches the selected clip")
                                      : tr ("Clip: [LMB] selects it, drag moves it ([Ctrl] copies)  [2xLMB] opens it  [RMB] clip menu");
                 if (! onButton && sessionkeys::defaultKeyActs (sessionkeys::Command::gridDeactivateClip)) // (round 190im, R12)
                     hint.text << "  " << tr ("[0] deactivates / activates it");
@@ -3095,7 +3095,7 @@ public:
             quant.addItem ((q == LaunchQuant::global || q <= LaunchQuant::bar) ? tr (name) : juce::String (name), true, slot->quant == q, [this, track, scene, q = q] {
                 editSlot (track, scene, [q] (ClipGridSlot& s) { s.quant = q; });
             });
-        menu.addSubMenu (tr ("Launch quantisation"), quant);
+        menu.addSubMenu (tr ("Launch quantization"), quant);
         juce::PopupMenu modes;
         for (const auto& [m, name] : modeNames)
             modes.addItem (tr (name), true, slot->mode == m, [this, track, scene, m = m] { editSlot (track, scene, [m] (ClipGridSlot& s) { s.mode = m; }); });

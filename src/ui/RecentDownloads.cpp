@@ -194,7 +194,7 @@ void Service::handleAsyncUpdate()
     n.text = arrived.size() == 1 ? tr ("New audio in Downloads: {0}", { file.getFileName() })
                                  : tr ("{0} new audio files in Downloads, the newest: {1}", { juce::String ((int) arrived.size()), file.getFileName() });
     n.detail = tr ("Find its tempo and key, then use it in the project. Also in the Browser's Recent downloads.");
-    n.actionText = tr ("Analyse");
+    n.actionText = tr ("Analyze");
     n.action = [file] {
         if (onAnalyse)
             onAnalyse (file);

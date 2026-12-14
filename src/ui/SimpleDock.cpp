@@ -605,7 +605,7 @@ public:
             }
             if (starred.getNumItems() > 0)
             {
-                menu.addSubMenu (glyph ("\xe2\x98\x85 ") + tr ("Favourites"), starred, true, nullptr, favs.contains (utf8 (current)));
+                menu.addSubMenu (glyph ("\xe2\x98\x85 ") + tr ("Favorites"), starred, true, nullptr, favs.contains (utf8 (current)));
                 menu.addSeparator();
             }
         }
@@ -635,7 +635,7 @@ public:
         {
             const auto shown = utf8 (current);
             const bool starred = favs.contains (shown);
-            menu.addItem (starred ? tr ("Remove \"{0}\" from favourites", { shown }) : tr ("Add \"{0}\" to favourites", { shown }),
+            menu.addItem (starred ? tr ("Remove \"{0}\" from favorites", { shown }) : tr ("Add \"{0}\" to favorites", { shown }),
                           [shown, starred] { setFavouritePreset (shown, ! starred); });
         }
         if (! files.isEmpty()) // (to the system's bin: a preset removed by mistake can be taken back)
@@ -1920,17 +1920,17 @@ juce::String padColourName (int index)
 {
     switch (index)
     {
-        case 1: return trc ("@colour: Red");
-        case 2: return trc ("@colour: Orange");
-        case 3: return trc ("@colour: Yellow");
-        case 4: return trc ("@colour: Green");
-        case 5: return trc ("@colour: Teal");
-        case 6: return trc ("@colour: Blue");
-        case 7: return trc ("@colour: Violet");
-        case 8: return trc ("@colour: Pink");
+        case 1: return trc ("@color: Red");
+        case 2: return trc ("@color: Orange");
+        case 3: return trc ("@color: Yellow");
+        case 4: return trc ("@color: Green");
+        case 5: return trc ("@color: Teal");
+        case 6: return trc ("@color: Blue");
+        case 7: return trc ("@color: Violet");
+        case 8: return trc ("@color: Pink");
         default: break;
     }
-    return tr ("Track colour");
+    return tr ("Track color");
 }
 
 // the pad knobs' names
@@ -1971,7 +1971,7 @@ juce::String secondsText (float s) { return s < 1.0f ? juce::String (juce::round
 juce::String panText (float pan)
 {
     const auto p = juce::roundToInt (pan * 100.0f);
-    return p == 0 ? tr ("Centre") : p < 0 ? "L " + juce::String (-p) : "R " + juce::String (p);
+    return p == 0 ? tr ("Center") : p < 0 ? "L " + juce::String (-p) : "R " + juce::String (p);
 }
 juce::String pitchText (float semis)
 {
@@ -2771,7 +2771,7 @@ private:
         const auto now = c != nullptr ? c->simplePad.colour : 0;
         for (int i = 0; i <= simplepads::colourCount; ++i)
             colours.addItem (padColourName (i), true, now == i, [this, p, i] { edit ([i] (ChannelDef& ch) { ch.simplePad.colour = i; }, p); });
-        m.addSubMenu (tr ("Colour"), colours);
+        m.addSubMenu (tr ("Color"), colours);
         juce::PopupMenu copyTo;
         for (int k = 0; k < knobCount; ++k)
             copyTo.addItem (padKnobName (k), has, false, [this, p, k] {

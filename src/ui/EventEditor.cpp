@@ -106,7 +106,7 @@ public:
         }
         scaleLabel.setText (tr ("Scale"), juce::dontSendNotification);
         offsetLabel.setText (tr ("Offset"), juce::dontSendNotification);
-        randomLabel.setText (tr ("Randomise"), juce::dontSendNotification);
+        randomLabel.setText (tr ("Randomize"), juce::dontSendNotification);
         lfoLabel.setText ("LFO", juce::dontSendNotification);
 
         setupSlider (scaleSlider, 0.0, 2.0, 1.0, [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; });

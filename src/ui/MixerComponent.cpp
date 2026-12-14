@@ -7821,7 +7821,7 @@ juce::PopupMenu surroundBedMenu (AudioEngine& engine, int track, const std::vect
             if (const auto count = engine.setupSurroundBed (inserts, n); count > 0)
             {
                 ui::Hint h;
-                h.text = tr ("{0} inserts now play into the Master's channels 1 to {0} (named, coloured, in one VCA)", { juce::String (count) });
+                h.text = tr ("{0} inserts now play into the Master's channels 1 to {0} (named, colored, in one VCA)", { juce::String (count) });
                 ui::postNotice (h);
             }
         });
