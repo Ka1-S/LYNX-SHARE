@@ -2127,7 +2127,7 @@ void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, b
     g.setFont (font);
     const auto own = button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId);
     // disabled: the disabled text token (3.6:1, round 190je) for LYNX's own text colours, else the colour dimmed as before
-    const auto fg = button.isEnabled() ? own : (own == textPrimary || own == onAccent) ? textDisabled : own.withMultipliedAlpha (0.45f);
+    const auto fg = button.isEnabled() ? own : (own == textPrimary || own == onAccent) ? textDisabled : own.withMultipliedAlpha (colour::disabledAlpha);
     g.setColour (fg);
 
     auto area = button.getLocalBounds().reduced (juce::jmin (8, button.getWidth() / 6), 0);
@@ -2202,7 +2202,7 @@ void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& butto
                  button.isEnabled(), highlighted, down);
 
     const auto own = button.findColour (juce::ToggleButton::textColourId);
-    g.setColour (button.isEnabled() ? own : own == textPrimary ? textDisabled : own.withMultipliedAlpha (0.5f));
+    g.setColour (button.isEnabled() ? own : own == textPrimary ? textDisabled : own.withMultipliedAlpha (colour::disabledAlpha));
     g.setFont (uiFont (fontSize));
     const auto textArea = button.getLocalBounds().withTrimmedLeft (juce::roundToInt (tickSize) + 8).withTrimmedRight (2);
     g.drawFittedText (button.getButtonText(), textArea, juce::Justification::centredLeft, 2, 1.0f);
@@ -2229,7 +2229,7 @@ void LookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, 
 
     const auto arrowSize = juce::jmin (14.0f, (float) height * 0.6f);
     const auto arrowArea = juce::Rectangle<float> ((float) width - arrowSize - 7.0f, ((float) height - arrowSize) * 0.5f, arrowSize, arrowSize);
-    icons::draw (g, Icon::chevronDown, arrowArea, (hover ? textPrimary : textSecondary).withMultipliedAlpha (box.isEnabled() ? 1.0f : 0.4f));
+    icons::draw (g, Icon::chevronDown, arrowArea, (hover ? textPrimary : textSecondary).withMultipliedAlpha (box.isEnabled() ? 1.0f : colour::disabledAlpha));
 }
 
 juce::Font LookAndFeel::getComboBoxFont (juce::ComboBox& box)
@@ -2250,7 +2250,7 @@ void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
         label.getProperties().set (oneLineId, true);
     }
     const auto own = box.findColour (juce::ComboBox::textColourId);
-    label.setColour (juce::Label::textColourId, box.isEnabled() ? own : own == textPrimary ? textDisabled : own.withMultipliedAlpha (0.5f));
+    label.setColour (juce::Label::textColourId, box.isEnabled() ? own : own == textPrimary ? textDisabled : own.withMultipliedAlpha (colour::disabledAlpha));
 }
 
 juce::Component* LookAndFeel::getParentComponentForMenuOptions (const juce::PopupMenu::Options& options)

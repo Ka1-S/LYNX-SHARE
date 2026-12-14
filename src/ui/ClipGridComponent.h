@@ -24,6 +24,8 @@ enum class GridPick { select, openClip, openTrack };
 void setClipGridPickListener (juce::Component& grid, std::function<void (int track, int scene, GridPick pick)> listener);
 // Round 190bv: shows or hides the Groove Pool under the grid (ui/GroovePoolComponent.h).
 void setClipGridGroovePoolShown (juce::Component& grid, bool shown);
+// Round 190yl: Live's Ctrl+T / Ctrl+Shift+T (core/LiveKeys.h): an audio / MIDI track right of the selected one.
+void clipGridInsertTrack (juce::Component& grid, bool midi);
 // Round 190iv (design190ia CL-25): the footer row of buttons. Live's look (the Clip-launch control bar) hides it: Back to
 // Arrangement, Session Record and the launch quantisation are in the control bar, Stop All Clips in the Main column's
 // status cell, the Groove Pool and the mixer sections in the View and "⋯" menus. Shown again as an option.

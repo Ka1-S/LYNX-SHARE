@@ -4667,4 +4667,141 @@ ui::Hint PinnedBar::hintAt (juce::Point<int> p)
     const auto value = st.keys.isNotEmpty() ? (st.lit ? tr ("on") + "   " : juce::String()) + st.keys : (st.lit ? tr ("on") : juce::String());
     return { tr ("Pinned: {0}  [LMB] run  drag to move  [RMB] rename, unpin", { names[at] }), value, false, true };
 }
+
+// --- Live's Loop Start / Loop Length boxes (round 190yl, audit C-liveArrangement 2c7ece) ------------------------------------
+
+LoopField::LoopField (AudioEngine& e, Kind k) : engine (e), kind (k)
+{
+    setRepaintsOnMouseActivity (true);
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    setTitle (k == Kind::start ? tr ("Loop Start") : tr ("Loop Length"));
+    setComponentID (k == Kind::start ? "liveLoopStart" : "liveLoopLength");
+}
+
+juce::String LoopField::format (std::int64_t ticks, bool length, std::int64_t bar, std::int64_t beat)
+{
+    bar = std::max<std::int64_t> (1, bar);
+    beat = std::max<std::int64_t> (1, beat);
+    const auto sixteenth = std::max<std::int64_t> (1, ppq / 4);
+    ticks = std::max<std::int64_t> (0, ticks);
+    const auto bars = ticks / bar, inBar = ticks % bar;
+    const auto beats = inBar / beat, sixteenths = (inBar % beat) / sixteenth;
+    const auto base = length ? 0 : 1;
+    return juce::String (bars + base) + ". " + juce::String (beats + base) + ". " + juce::String (sixteenths + base);
+}
+
+std::optional<std::int64_t> LoopField::parse (const juce::String& text, bool length, std::int64_t bar, std::int64_t beat)
+{
+    auto parts = juce::StringArray::fromTokens (text.trim(), ".:, ", {});
+    parts.removeEmptyStrings();
+    if (parts.isEmpty() || parts.size() > 3)
+        return std::nullopt;
+    const auto base = length ? 0 : 1;
+    std::int64_t numbers[3] { base, base, base };
+    for (int i = 0; i < parts.size(); ++i)
+    {
+        if (! parts[i].containsOnly ("0123456789"))
+            return std::nullopt;
+        numbers[i] = parts[i].getLargeIntValue();
+        if (numbers[i] < base)
+            return std::nullopt;
+    }
+    const auto sixteenth = std::max<std::int64_t> (1, ppq / 4);
+    return (numbers[0] - base) * std::max<std::int64_t> (1, bar) + (numbers[1] - base) * std::max<std::int64_t> (1, beat)
+         + (numbers[2] - base) * sixteenth;
+}
+
+std::int64_t LoopField::value() const
+{
+    const auto& song = engine.getSong();
+    if (! song.hasLoop()) // (Live always has a loop brace: shown as bar 1, four bars, until it is set)
+        return kind == Kind::start ? 0 : 4 * song.barTicks();
+    return kind == Kind::start ? song.loopStart : song.loopEnd - song.loopStart;
+}
+
+void LoopField::set (std::int64_t ticks)
+{
+    const auto& song = engine.getSong();
+    const auto start = song.hasLoop() ? song.loopStart : 0, length = song.hasLoop() ? song.loopEnd - song.loopStart : 4 * song.barTicks();
+    const auto newStart = kind == Kind::start ? std::max<std::int64_t> (0, ticks) : start;
+    const auto newLength = kind == Kind::length ? std::max<std::int64_t> (ppq / 4, ticks) : length;
+    if (song.hasLoop() && newStart == song.loopStart && newStart + newLength == song.loopEnd)
+        return;
+    engine.editSong (undonames::Action::timeSelection, [newStart, newLength] (Song& s) {
+        s.loopStart = newStart;
+        s.loopEnd = newStart + newLength;
+    });
+    update();
+}
+
+juce::String LoopField::textForSnapshot() const
+{
+    const auto& song = engine.getSong();
+    return format (value(), kind == Kind::length, song.barTicks(), song.beatTicks());
+}
+
+void LoopField::update()
+{
+    if (const auto t = textForSnapshot(); t != shown)
+    {
+        shown = t;
+        repaint();
+    }
+}
+
+void LoopField::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds();
+    const auto text = textForSnapshot(); // (what update() compares; read here too so the first paint has it)
+    paintLiveBox (g, area, isMouseOver());
+    if (engine.getSong().hasLoop())
+        paintLiveText (g, text, area.withTrimmedRight (4), false, juce::Justification::centredRight);
+    else
+    {
+        g.setColour (live::text.withMultipliedAlpha (theme::colour::disabledAlpha));
+        g.setFont (theme::font (theme::type::caption));
+        g.drawFittedText (text, area.withTrimmedRight (4).reduced (3, 0), juce::Justification::centredRight, 1, 1.0f);
+    }
+}
+
+void LoopField::mouseDown (const juce::MouseEvent& e)
+{
+    // the part under the mouse: the text is right-aligned "B. b. s", so the right third is the sixteenths
+    const auto x = e.position.x / (float) juce::jmax (1, getWidth());
+    dragPart = x < 0.55f ? 0 : x < 0.78f ? 1 : 2;
+    dragFrom = value();
+}
+
+void LoopField::mouseDrag (const juce::MouseEvent& e)
+{
+    const auto& song = engine.getSong();
+    const std::int64_t step = dragPart == 0 ? song.barTicks() : dragPart == 1 ? song.beatTicks() : ppq / 4;
+    const auto steps = (std::int64_t) (-e.getDistanceFromDragStartY() / 6); // (one step every 6 px, up = more)
+    set (dragFrom + steps * step);
+}
+
+void LoopField::mouseDoubleClick (const juce::MouseEvent&) { typeIn(); }
+
+void LoopField::typeIn()
+{
+    const auto length = kind == Kind::length;
+    auto* w = new juce::AlertWindow (length ? tr ("Loop Length") : tr ("Loop Start"), tr ("Bars. beats. sixteenths"), juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("value", textForSnapshot().removeCharacters (" "));
+    w->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<LoopField> (this), w, length] (int r) {
+        if (r != 1 || safe == nullptr)
+            return;
+        const auto& song = safe->engine.getSong();
+        if (const auto t = parse (w->getTextEditorContents ("value"), length, song.barTicks(), song.beatTicks()))
+            safe->set (*t);
+    }), true);
+}
+
+ui::Hint LoopField::hintAt (juce::Point<int>)
+{
+    return { kind == Kind::start ? tr ("Loop Start: drag up or down on the bars, beats or sixteenths; double-click to type")
+                                 : tr ("Loop Length: drag up or down on the bars, beats or sixteenths; double-click to type"),
+             {}, false, false };
+}
 } // namespace lynx::toolbar

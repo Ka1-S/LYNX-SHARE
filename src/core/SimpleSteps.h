@@ -31,6 +31,8 @@ constexpr int keyedRows = 8;    // BandLab's kit rows with a typing key
 // The kit rows of Drums track `track`: song channel indices in channel order (row 0 = the first kit channel, drawn at
 // the bottom). Empty for a track that is not a Drums track.
 std::vector<int> kitRows (const Song& song, int track);
+// Round 190yl: `track` is a Simple Drums track (the steps page takes dropped samples as kit sounds then).
+bool isDrumsTrack (const Song& song, int track);
 
 // BandLab's typing key of row `row` (0 = the bottom row): A O F I E J K L; 0 above the eighth row.
 char rowKey (int row) noexcept;

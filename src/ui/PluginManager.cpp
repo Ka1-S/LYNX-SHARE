@@ -708,7 +708,9 @@ public:
 
 void showPluginManager (AudioEngine& engine, std::function<void()> onFolders)
 {
-    openToolWindow (std::make_unique<PluginManagerPanel> (engine, true, std::move (onFolders)), tr ("Plugin manager"), "plugin-manager");
+    // round 190yl (audit C-pluginManager 7eb558): resizable, no smaller than its top row of filters needs
+    if (auto* w = openToolWindow (std::make_unique<PluginManagerPanel> (engine, true, std::move (onFolders)), tr ("Plugin manager"), "plugin-manager", true))
+        w->setResizeLimits (820, 420, 8192, 8192);
 }
 
 std::unique_ptr<juce::Component> makePluginManagerPanel (AudioEngine& engine, bool persistent, std::function<void()> onFolders)

@@ -1,10 +1,12 @@
 #include "ui/ValueControl.h"
+#include "ui/HintBar.h" // (round 190yl: titleFromHint)
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
 
 #include <cmath>
 
 #include "core/KnobWheel.h" // (issue #302, round 190sr)
 #include "core/LayoutStyle.h" // (round 190td)
+#include "core/SessionKeys.h" // (round 190yl: Live's Ctrl+M / Ctrl+K captions)
 #include "core/ValueMath.h"
 #include "ui/AutomationUi.h"
 #include "ui/I18n.h"
@@ -525,9 +527,68 @@ void addValueItems (juce::PopupMenu& menu, juce::Component& target, AudioEngine*
     });
 }
 
+void addLiveValueItems (juce::PopupMenu& menu, juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current,
+                        std::function<void (double)> set)
+{
+    using sessionkeys::Command;
+    const auto automatable = engine != nullptr && spec.target.has_value();
+    menu.addItem (tr ("Show Automation"), automatable, false, [engine, t = spec.target] {
+        if (engine != nullptr && t)
+            createAutomationLane (*engine, *t);
+    });
+    menu.addItem (tr ("Show Automation In New Lane"), automatable, false, [engine, t = spec.target] {
+        if (engine != nullptr && t)
+            createAutomationLane (*engine, *t);
+    });
+    menu.addSeparator();
+    menu.addItem (tr ("Return to Default"), [spec, set] { set (spec.defaultValue); });
+    menu.addSeparator();
+    const auto mapItem = [&] (const char* text, Command key, bool keyMode) {
+        menu.addItem (tr (text) + sessionkeys::menuKey (key, layoutstyle::Style::clipLaunch), automatable && onValueMenuEditMap != nullptr, false,
+                      [keyMode, t = spec.target] {
+                          if (onValueMenuEditMap != nullptr && t)
+                              onValueMenuEditMap (keyMode, *t);
+                      });
+    };
+    mapItem (TR_NOOP ("Edit MIDI Map"), Command::midiMapMode, false);
+    mapItem (TR_NOOP ("Edit Key Map"), Command::keyMapMode, true);
+    menu.addSeparator();
+    menu.addItem (tr ("Copy Parameter Name"), spec.name.isNotEmpty(), false, [name = spec.name] { juce::SystemClipboard::copyTextToClipboard (name); });
+    // FL's menu (LYNX's links, events, initial value, Copy / Paste / Type in value, Set...) stays one step away
+    juce::PopupMenu more;
+    if (spec.name.isNotEmpty())
+        more.addSectionHeader (spec.name + ": " + spec.text (current));
+    addValueItems (more, target, engine, spec, current, std::move (set));
+    menu.addSeparator();
+    menu.addSubMenu (tr ("More (FL Studio's menu)"), more);
+}
+
 void showValueMenu (juce::Component& target, AudioEngine* engine, const ValueSpec& spec, double current, std::function<void (double)> set)
 {
     juce::PopupMenu menu;
+
+    if (layoutstyle::current() == layoutstyle::Style::clipLaunch) // round 190yl: Live's menu (capture 190yl L4)
+    {
+        addLiveValueItems (menu, target, engine, spec, current, std::move (set));
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withMousePosition());
+        return;
+    }
+    if (layoutstyle::current() == layoutstyle::Style::simple) // round 190yl (audit C-controlMenu 11055c): a beginner's two rows
+    {
+        juce::PopupMenu full;
+        if (spec.name.isNotEmpty())
+            full.addSectionHeader (spec.name + ": " + spec.text (current));
+        addValueItems (full, target, engine, spec, current, std::move (set));
+        if (spec.name.isNotEmpty())
+            menu.addSectionHeader (spec.name + ": " + spec.text (current));
+        for (juce::PopupMenu::MenuItemIterator it (full); it.next();)
+            if (const auto& item = it.getItem(); item.subMenu == nullptr && (item.text.startsWith (tr ("Reset ({0})", { spec.text (spec.defaultValue) })) || item.text == tr ("Type in value...")))
+                menu.addItem (juce::PopupMenu::Item (item));
+        menu.addSeparator();
+        menu.addSubMenu (tr ("More..."), full); // (the key "More" means "increase" in some tables)
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target).withMousePosition());
+        return;
+    }
 
     if (spec.name.isNotEmpty())
         menu.addSectionHeader (spec.name + ": " + spec.text (current));
@@ -744,6 +805,7 @@ void setHint (juce::Component& c, const juce::String& text, bool hasMenu, bool a
     c.getProperties().set (hintProperty, text);
     c.getProperties().set (hintMenuProperty, hasMenu);
     c.getProperties().set (hintAutoProperty, automatable);
+    titleFromHint (c, text); // (round 190yl, bf9ad7: a screen reader's name for an icon control)
 }
 
 Hint valueHint (const ValueSpec& spec, double value, const juce::String& gesture)

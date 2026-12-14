@@ -49,6 +49,13 @@ class ChannelRackComponent final : public juce::Component,
                                    private juce::Timer
 {
 public:
+    // round 190yl (C-channelRack b0de49): "\t" + the key map's key of an action id for a menu row (MainComponent sets it,
+    // as for the Piano roll and the Playlist); unset: the default key given
+    static inline std::function<juce::String (const std::string& id)> shortcutText;
+    static juce::String menuKey (const std::string& id, const char* defaultKey)
+    {
+        return shortcutText ? shortcutText (id) : juce::String ("\t") + defaultKey;
+    }
     // round 190qr (--selftest issues190qr, #279): the steps shown for the pattern and an off step's colour
     int numStepsForSnapshot() const { return numSteps(); }
     juce::Colour stepOffForSnapshot (int step) const { return stepOffAt (step); }

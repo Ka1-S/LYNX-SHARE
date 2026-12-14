@@ -413,7 +413,9 @@ private:
 
 void showPluginMonitor (AudioEngine& engine)
 {
-    openToolWindow (std::make_unique<PluginMonitorPanel> (engine, true), tr ("Plugin performance monitor"), "plugin-monitor");
+    // round 190yl (audit C-pluginMonitor d4d7bf): resizable, so a long table can be seen whole
+    if (auto* w = openToolWindow (std::make_unique<PluginMonitorPanel> (engine, true), tr ("Plugin performance monitor"), "plugin-monitor", true))
+        w->setResizeLimits (720, 300, 8192, 8192);
 }
 
 juce::String describeDropouts (AudioEngine& engine)
