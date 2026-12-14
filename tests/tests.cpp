@@ -18550,3 +18550,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190ytTests.inc" // round 190yt (0.1.35 engine part 8): #502 Mod X / Y offset automation (revision 17), #479 8th-note swing, stopped quiet instruments
 #include "Timing190ykTests.inc" // round 190yk (0.1.35 batch B15, engine timing): revision 16, the Sampler end reads and the clip end fade
 #include "Rest190yoTests.inc" // round 190yo (0.1.35 audit batch B14): FPC multi-drop, Drum Rack pad copy, chain paste, FLM MiniSynth OSC Mod, FLEX note
+#include "PocketUi190yzTests.inc" // round 190yz: the FL Studio Mobile module pages (captions translated, pages registered)
