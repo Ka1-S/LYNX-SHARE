@@ -1497,8 +1497,12 @@ struct EffectSlot
     // classic curve in float with LYNX's own log2 / exp2, …), and the FL-parity fixes of that round for FL imports
     // (Vintage Phaser's 44 samples of latency among them). 16 (round 190yk; 11…15 are left to the rounds that run beside
     // it): Vintage Phaser reports its up-sampler's 44 samples of latency, as FL does (the same fix as 190ym's 10, found
-    // apart; merge 190yt keeps the report from 10).
-    int engineRev = 16;
+    // apart; merge 190yt keeps the report from 10). 18 (round 190yu; 17 is round 190yt's): FL's render runs the plugin
+    // on silence before the song's first sample (1024…2304 samples, varying between FL runs; 1536 taken): Multiband
+    // Delay, Love Philter (then its play-start rate set-up), Vintage Chorus (then FL's flush, which keeps the smoothers),
+    // EQUO and Vocodex warm up that long on their first block; Vocodex renders without Draft in an export, as FL's "HQ"
+    // render does (before: 85 samples late against FL with Draft on).
+    int engineRev = 18;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

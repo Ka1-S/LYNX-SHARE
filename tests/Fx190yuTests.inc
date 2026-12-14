@@ -34,3 +34,31 @@ TEST (fx190yu_gms_seeds_its_voices_after_fls_render_resets_from_revision_18)
     CHECK (n18 != o16);
     CHECK (std::abs (noflnatives190rh::rms (n18) / noflnatives190rh::rms (o16) - 1.0) < 0.25); // (the phases move, not the level)
 }
+
+// Effect revision 18: FL's render runs Multiband Delay, Love Philter, Vintage Chorus and EQUO on silence before the
+// song's first sample (1536 samples taken; FL's runs vary 1024…2304), so their smoothers and clocks start where that
+// silence left them (the FL banks: Multiband Delay 6.92 -> 8.92, Love Philter 5.9 -> 8.1, Vintage Chorus 5.5 -> 7.4,
+// EQUO 8.33 -> 8.67, none worse). Below 18 the slots render as before.
+TEST (fx190yu_fl_effects_warm_up_on_fls_pre_roll_from_revision_18)
+{
+    using namespace lynx;
+    const auto in = ym190::drums (48000);
+    int moved = 0;
+    for (const auto kind : { EffectKind::multibandDelay, EffectKind::lovePhilter, EffectKind::vintageChorus, EffectKind::equo })
+    {
+        auto slot = makeEffectSlot (kind);
+        CHECK (slot.engineRev == 18);
+        slot.engineRev = 16;
+        const auto o16 = ym190::render (slot, in);
+        slot.engineRev = 17;
+        const auto o17 = ym190::render (slot, in);
+        slot.engineRev = 18;
+        const auto n18 = ym190::render (slot, in), n18b = ym190::render (slot, in);
+        CHECK (o16 == o17); // (before 18: as before)
+        CHECK (n18 == n18b);
+        CHECK (std::all_of (n18.begin(), n18.end(), [] (float x) { return std::isfinite (x); }));
+        if (n18 != o17)
+            ++moved;
+    }
+    std::printf ("  %d of 4 default slots start elsewhere at revision 18\n", moved);
+}
