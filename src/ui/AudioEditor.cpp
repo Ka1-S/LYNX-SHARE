@@ -435,7 +435,7 @@ public:
             { TR_NOOP ("Copy"), TR_NOOP ("Copy the selection (Ctrl+C)"), [this] { copySelection(); }, Icon::copy },
             { TR_NOOP ("Paste"), TR_NOOP ("Paste at the cursor, or over the selection (Ctrl+V)"), [this] { paste (false); }, Icon::paste },
             { TR_NOOP ("Delete"), TR_NOOP ("Delete the selection (Del)"), [this] { deleteSelection(); }, Icon::trash },
-            { TR_NOOP ("Trim"), TR_NOOP ("Keep only the selection"), [this] { trimSelection(); }, Icon::trim },
+            { TR_NOOP ("Trim"), TR_NOOP ("Keep only the selection (Ctrl+Del)"), [this] { trimSelection(); }, Icon::trim },
             { TR_NOOP ("Silence"), TR_NOOP ("Silence the selection (Clear)"), [this] { edit (tr ("Silence"), [] (ae::Document& d, ae::Range r) { clickFreeEditing() ? ae::clickfree::clearClickFree (d, r) : ae::clear (d, r); }, true); }, Icon::silence }, // (gaps190kf: click-free)
             { TR_NOOP ("Fade in"), TR_NOOP ("Fade in over the selection (curve: the arrow next to Fade out)"), [this] { fade (true); }, Icon::fadeIn },
             { TR_NOOP ("Fade out"), TR_NOOP ("Fade out over the selection"), [this] { fade (false); }, Icon::fadeOut },
@@ -2316,7 +2316,13 @@ public:
             showSampleProperties();
             return true;
         }
-        if (ctrl && (code == 'Z' || c == 'z'))
+        // round 190yq (ledger C-audioEditor f94f7e): Edison's keys for Trim (Ctrl+Del) and Insert silence (Ins), from
+        // Edison_x64.dll's form (WTrimMenu ShortCut 16430 = Ctrl+Del, WSilenceMenu ShortCut 45 = Ins)
+        if (ctrl && ! shift && code == juce::KeyPress::deleteKey)
+            trimSelection();
+        else if (! ctrl && ! shift && code == juce::KeyPress::insertKey)
+            showInsertSilence();
+        else if (ctrl && (code == 'Z' || c == 'z'))
             shift ? redo() : undo();
         else if (ctrl && (code == 'Y' || c == 'y'))
             redo();
@@ -6314,10 +6320,10 @@ juce::PopupMenu AudioEditor::editMenu (bool contextual)
     menu.addSeparator();
     menu.addItem (tr ("Delete") + "\tDel", sel, false, [this] { deleteSelection(); });
     menu.addItem (tr ("Clear (silence)"), sel, false, [this] { edit (tr ("Silence"), [] (ae::Document& d, ae::Range r) { clickFreeEditing() ? ae::clickfree::clearClickFree (d, r) : ae::clear (d, r); }, true); });
-    menu.addItem (tr ("Trim (keep the selection)"), sel, false, [this] { trimSelection(); });
+    menu.addItem (tr ("Trim (keep the selection)") + "\tCtrl+Del", sel, false, [this] { trimSelection(); }); // (round 190yq: Edison's key)
     // (right-click on the selection: issue #12)
     menu.addItem (tr ("Send the selection to a new Sampler channel"), sel, false, [this] { sendRangeToNewSampler (selection); });
-    menu.addItem (tr ("Insert silence..."), has, false, [this] { showInsertSilence(); });
+    menu.addItem (tr ("Insert silence...") + "\tIns", has, false, [this] { showInsertSilence(); }); // (round 190yq: Edison's key)
     menu.addItem (tr ("Delete the part after the loop"), has && doc.hasLoop(), false,
                   [this] { edit (tr ("Delete after loop"), [] (ae::Document& d, ae::Range) { ae::deleteAfterLoop (d); }); });
     if (! contextual) // (FL: the last item of Edison's Edit menu, round gaps190kf)

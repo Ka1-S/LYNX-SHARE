@@ -20103,7 +20103,8 @@ const std::vector<PatternPicker::Row>& PatternPicker::rows() const
 {
     const auto& song = engine.getSong();
     // round 190ne: built once per published song (and view, group state, clip look), not at every paint and mouse move
-    const auto key = view | (trackClipsOpen ? 4 : 0) | (flClipLook() ? 8 : 0);
+    // (round 190yq: + Show empty patterns and the current pattern, which a blank pattern needs to stay listed)
+    const auto key = view | (trackClipsOpen ? 4 : 0) | (flClipLook() ? 8 : 0) | (showEmptyPatterns ? 16 : 0) | ((song.currentPattern + 1) << 5);
     if (engine.getPublishCount() == rowCacheStamp && key == rowCacheKey)
         return rowCache;
     rowCacheStamp = engine.getPublishCount();
@@ -20119,6 +20120,8 @@ const std::vector<PatternPicker::Row>& PatternPicker::rows() const
         for (int i = 0; i < (int) song.patterns.size(); ++i)
             if (song.patterns[(std::size_t) i].trackClip)
                 ++trackClips;
+            else if (! showEmptyPatterns && blankPattern (song, i)) // (round 190yq: FL's Show empty patterns, off)
+                continue;
             else
                 list.push_back ({ ClipKind::pattern, i, lynx::utf8text::toJuce (song.patterns[(std::size_t) i].name),
                                   PlaylistComponent::patternColour (song, i) });
@@ -20471,6 +20474,17 @@ juce::PopupMenu PatternPicker::pickerMenu()
     };
 
     juce::PopupMenu menu, select, sort, sortMenu;
+    // round 190yq (ledger C-patterns 6d1565): FL's "Misc. options" section and its first item (FL 2026, capture 190yq g05)
+    menu.addSectionHeader (tr ("Misc. options"));
+    menu.addItem (tr ("Show empty patterns"), true, showEmptyPatterns, [safe] {
+        showEmptyPatterns = ! showEmptyPatterns;
+        if (safe != nullptr)
+        {
+            safe->repaint();
+            if (safe->onOptionsChanged)
+                safe->onOptionsChanged();
+        }
+    });
     menu.addSectionHeader (tr ("Tools")); // (FL: Playlist menu › Picker panel › Tools, checked in FL in round 177d)
     select.addItem (tr ("Patterns ({0})", { juce::String ((int) unused.size()) }), ! unused.empty(), false, [safe, unused] {
         if (safe == nullptr)

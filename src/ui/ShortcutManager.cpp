@@ -6,6 +6,7 @@
 #include "core/SearchQuery.h"
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
+#include "ui/RowHover.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 
@@ -209,6 +210,7 @@ public:
         list.setColour (juce::ListBox::outlineColourId, theme::colour::border);
         list.setOutlineThickness (1);
         addAndMakeVisible (list);
+        rowHover.attach (list); // (round 190yq, audit K-feedback 2456cc: the row under the mouse)
 
         actionTitle.setFont (theme::font (theme::type::title, true));
         actionTitle.setColour (juce::Label::textColourId, theme::colour::textPrimary);
@@ -439,6 +441,7 @@ private:
     void finishFilter (const keys::Action* previous)
     {
         const auto& all = keys::actions();
+        rowHover.reset(); // (the rows moved under the mouse)
         list.updateContent();
         list.deselectAllRows();
         if (previous != nullptr)
@@ -483,6 +486,8 @@ private:
         const auto& a = keys::actions()[(std::size_t) visible[(std::size_t) row]];
         if (selected)
             g.fillAll (theme::colour::accentMuted);
+        else if (row == rowHover.row()) // (round 190yq, 2456cc)
+            ui::RowHover::fill (g, { width, height });
         else if (row % 2 == 1)
             g.fillAll (theme::colour::bg1.withAlpha (0.5f));
 
@@ -705,6 +710,7 @@ private:
     juce::ToggleButton changedOnly;
     juce::Label count, actionTitle, actionWhere, message;
     juce::ListBox list;
+    ui::RowHover rowHover; // (round 190yq; after the list: it is detached first)
     juce::Rectangle<int> editorArea, chordsArea;
     KeyCatcher catcher;
     juce::TextButton addKey { tr ("Add shortcut") }, replaceKey { tr ("Change") }, clearKeys { tr ("Remove") }, resetOne { tr ("Reset to default") },

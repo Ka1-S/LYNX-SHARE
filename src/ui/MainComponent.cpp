@@ -1101,6 +1101,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             showPanel (Panel::channelRack);
     };
     picker.onPatternMenu = [this] { makePatternMenu (picker.pickedPatterns()).showMenuAsync (juce::PopupMenu::Options().withMousePosition()); };
+    picker.onOptionsChanged = [this] { saveUiSettings(); }; // (round 190yq: Show empty patterns)
     picker.onNewPattern = [this] { newPatternButton.onClick(); };
     playlist.onRenamePattern = [this] (int p) { showRenamePattern (p); };
     playlist.onGeneratorAdded = [this] (int channel, InstrumentKind kind) { rack.openGeneratorWindow (channel, kind); }; // round 190dx
@@ -4808,6 +4809,8 @@ void MainComponent::loadUiSettings()
         else if (workflowextras::readUiValue (key, line.fromFirstOccurrenceOf ("=", false, false).trim())) // round 190jq (#164)
         {
         }
+        else if (key == "pickerShowEmpty") // round 190yq (6d1565): Picker panel › Show empty patterns
+            PatternPicker::showEmptyPatterns = on;
         else if (key == "pickerPanel") // issue #175: FL's Playlist menu › Picker panel › Enable
         {
             pickerPanelOn = on;
@@ -5297,6 +5300,7 @@ void MainComponent::saveUiSettings()
                                       + "\ntrackInserts=" + juce::String (PlaylistComponent::showTrackInserts ? 1 : 0)
                                       + workflowextras::uiOptionsText() // round 190iu
                                       + "\npickerPanel=" + juce::String (pickerPanelOn ? 1 : 0)
+                                      + "\npickerShowEmpty=" + juce::String (PatternPicker::showEmptyPatterns ? 1 : 0) // (round 190yq)
                                       + "\ntrackerHex=" + juce::String (TrackerComponent::hex ? 1 : 0) // (round 190nw)
                                       + "\ntrackerOctave=" + juce::String (TrackerComponent::octave)
                                       + "\ntrackerStep=" + juce::String (TrackerComponent::editStep)

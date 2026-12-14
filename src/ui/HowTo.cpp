@@ -85,7 +85,8 @@ const Guide guides[windowCount] = {
     // round 190xj (K-docs): the two windows a beginner opens most that had no card
     { "channelSettings", TR_NOOP ("How to use Channel settings"), "pattern-tour",
       { TR_NOOP ("Click a channel's name in the Channel rack to open it. ON mutes the channel, PAN and VOL set its place in the mix."),
-        TR_NOOP ("TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the pitch wheel bends."),
+        // (round 190yq: RANGE is the PITCH knob's range, "Pitch knob range (semitones)" in its hint, not the wheel's)
+        TR_NOOP ("TRACK is the Mixer insert the channel plays through; PITCH tunes it and RANGE sets how far the PITCH knob reaches."),
         TR_NOOP ("The Sampler page holds the sample, its envelope and filter; Cut itself makes a new note cut the one before it."),
         TR_NOOP ("The wrench page (Miscellaneous functions) has polyphony, cut groups and the arpeggiator."),
         TR_NOOP ("The LYNX extras are grouped under their own heading, apart from FL's controls.") } },

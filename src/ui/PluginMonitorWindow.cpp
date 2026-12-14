@@ -5,6 +5,7 @@
 #include "core/RackRenderer.h"
 #include "engine/AudioEngine.h"
 #include "ui/I18n.h"
+#include "ui/RowHover.h"
 #include "ui/SettingsPages.h"
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
@@ -92,7 +93,9 @@ public:
             if (y > getHeight())
                 break;
             const auto& r = rows[(std::size_t) i];
-            if (i % 2 == 1)
+            if (i == rowHover.row()) // (round 190yq, audit K-feedback 2456cc: the row under the mouse, to read across it)
+                ui::RowHover::fill (g, { 0, y, getWidth(), rowHeight });
+            else if (i % 2 == 1)
             {
                 g.setColour (theme::colour::bg1);
                 g.fillRect (0, y, getWidth(), rowHeight);
@@ -156,8 +159,22 @@ public:
             }
     }
 
+    MonitorTable()
+    {
+        rowHover.attach (*this,
+                         [this] (juce::Point<int> p) {
+                             const auto i = p.y >= headerHeight ? (p.y - headerHeight) / rowHeight : -1;
+                             return juce::isPositiveAndBelow (i, (int) rows.size()) ? i : -1;
+                         },
+                         [this] (int i) {
+                             if (i >= 0)
+                                 repaint (0, headerHeight + i * rowHeight, getWidth(), rowHeight);
+                         });
+    }
+
     int idealHeight() const { return headerHeight + juce::jmax (1, (int) rows.size()) * rowHeight; }
     double bufferMs = 0.0; // the device's buffer (round 190of: Longest turns red from half of it)
+    ui::RowHover rowHover; // (round 190yq)
 
 private:
     static constexpr int columnCount = 7;

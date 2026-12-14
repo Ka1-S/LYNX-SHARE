@@ -1,0 +1,31 @@
+<p>音訊編輯器以波形或頻譜圖顯示一段音訊。它的功能參照 FL Studio 的 Edison。你選取一個部分、編輯它，再把結果送到<a href="/wiki/playlist/">播放清單</a>或取樣器通道。在你送出或儲存之前，編輯內容都留在編輯器中。</p>
+<h2 id="open-it">開啟方式</h2>
+<div class="tablewrap"><table><thead><tr><th>位置</th><th>開啟的內容</th></tr></thead><tbody><tr><td><code>檢視 › 音訊編輯器</code></td><td>所選取樣器通道的取樣；若未選取取樣通道，則為空的編輯器。它沒有預設按鍵；請在<a href="/wiki/shortcuts/">快速鍵</a>管理員中設定一個（<code>開啟音訊編輯器</code>）</td></tr><tr><td><code>編輯 › 音訊編輯器...</code></td><td>空的編輯器，可用來錄音或開啟檔案</td></tr><tr><td>通道機架，在取樣器通道名稱上按右鍵 › <code>在音訊編輯器中編輯取樣...</code></td><td>該通道的取樣</td></tr><tr><td>取樣器頁面，在波形上按右鍵 › <code>在音訊編輯器中編輯</code></td><td>該通道的取樣。請見<a href="/wiki/channel-settings/">通道設定</a></td></tr><tr><td>播放清單，音訊片段的選單 › <code>編輯取樣</code></td><td>該片段的取樣</td></tr><tr><td>瀏覽器，取樣的選單 › <code>在音訊編輯器中編輯...</code></td><td>該檔案</td></tr><tr><td>混音器，插入軌的選單 › <code>音訊編輯器（錄製此插入軌）...</code></td><td>設為錄製該插入軌的編輯器</td></tr><tr><td>錄音按鈕的選單 › <code>錄製到音訊編輯器...</code></td><td>空的編輯器</td></tr></tbody></table></div>
+<p>在片段啟動版面中，音訊片段的片段檢視裡的 <code>編輯</code> 按鈕會在編輯器視窗中開啟該取樣。</p>
+<h2 id="select">選取</h2>
+<ol><li>在波形上拖曳可選取一個部分。</li><li><code>Shift</code>+點擊會把選取範圍較近的邊緣移到點擊處。</li><li><code>Ctrl</code>+點擊會放置游標而不建立選取範圍。</li><li>按兩下會選取滑鼠所在的區域。若該處沒有區域，則選取周圍標記之間的一段，或全部。</li><li><code>Ctrl+A</code> 選取全部。<code>Esc</code> 移除選取範圍。</li></ol>
+<p>這些工具作用於選取範圍；沒有選取時則作用於整段音訊。<code>剪下</code>、<code>Delete</code>、<code>修剪</code> 和 <code>靜音化</code> 需要有選取範圍。</p>
+<p>滾輪以滑鼠為中心縮放，<code>Shift</code>+滾輪捲動。<code>檢視 › 滾輪捲動 (LYNX)</code> 會對調這兩者：滾輪捲動，<code>Ctrl</code>+滾輪縮放。</p>
+<h2 id="the-edit-menu">編輯選單</h2>
+<p>編輯器的選單按鈕有 <code>檔案</code>、<code>格式</code>、<code>編輯</code>、<code>選取</code>、<code>工具</code>、<code>區域</code>、<code>檢視</code>、<code>貼齊</code> 和 <code>錄製</code>。在波形上按右鍵可使用大部分的編輯項目。</p>
+<div class="tablewrap"><table><thead><tr><th>項目</th><th>功能</th></tr></thead><tbody><tr><td><code>剪下</code>、<code>複製</code></td><td>剪下或複製選取範圍</td></tr><tr><td><code>插入貼上</code></td><td>在游標處插入剪貼簿內容</td></tr><tr><td><code>取代貼上</code></td><td>用剪貼簿內容取代選取範圍</td></tr><tr><td><code>混合貼上</code></td><td>把剪貼簿內容混入音訊</td></tr><tr><td><code>拉伸貼上</code></td><td>讓剪貼簿內容符合選取範圍的長度</td></tr><tr><td><code>Delete</code></td><td>移除選取範圍</td></tr><tr><td><code>清除（靜音）</code></td><td>讓選取範圍變成靜音</td></tr><tr><td><code>修剪（保留選取範圍）</code></td><td>只保留選取範圍（<code>Ctrl+Del</code>，與 Edison 相同）</td></tr><tr><td><code>插入靜音...</code></td><td>在游標處加入靜音（<code>Ins</code>，與 Edison 相同）</td></tr><tr><td><code>無爆音 (平滑) 編輯</code></td><td>剪下、刪除、修剪、貼上和靜音時，邊緣不會產生爆音</td></tr></tbody></table></div>
+<p>選單中還有 <code>混合貼上（波封）</code>、<code>混合貼上（頻譜）...</code>、<code>取代貼上（鼓）</code>、<code>將所選內容傳送到新的取樣器通道</code> 和 <code>刪除循環之後的部分</code>。</p>
+<h2 id="tools-and-the-toolbar">工具與工具列</h2>
+<p><code>工具</code> 選單分為 <code>波封</code>、<code>增幅</code>、<code>波形</code>、<code>時間</code>、<code>聲道</code>、<code>合成</code>、<code>腳本</code>、<code>噪音門限</code>、<code>頻譜</code>、<code>區域</code> 和 <code>分析</code>。其中包括 <code>增幅...</code>、<code>正規化</code>、<code>淡入</code>、<code>淡出</code>、<code>淡化曲線</code>、<code>倒放</code>、<code>時間拉伸/變調...</code>、<code>重新取樣...</code>、<code>清理（降噪）...</code>、<code>等化...</code>、<code>卷積殘響...</code> 和 <code>轉換為 MIDI</code> 等。</p>
+<p>工具列有常用編輯的按鈕：<code>剪下</code>、<code>複製</code>、<code>貼上</code>、<code>Delete</code>、<code>修剪</code>、<code>靜音化</code>、<code>淡入</code>、<code>淡出</code>、淡化曲線、<code>正規化</code>、<code>增幅...</code>、<code>倒放</code>、<code>反轉</code>、<code>中心</code>、<code>拉伸...</code>、<code>重新取樣...</code>、<code>標記</code>、<code>區域</code> 和 <code>設定循環</code>。</p>
+<p>有設定的工具會開啟自己的視窗，其中有 <code>重設</code>、<code>預覽</code>、<code>接受</code> 和 <code>取消</code>。<code>接受</code> 會產生一個復原步驟。</p>
+<h2 id="undo">復原</h2>
+<p>編輯器有自己的復原清單，與專案的分開。<code>Ctrl+Z</code> 復原，<code>Ctrl+Y</code> 重做編輯器的步驟。<code>復原記錄</code> 按鈕會列出這些步驟。</p>
+<p>當你關閉含有尚未送出之編輯的編輯器時，它會先詢問：<code>傳送到通道</code>（或 <code>另存新檔...</code>）、<code>不儲存</code> 或 <code>取消</code>。</p>
+<h2 id="send-the-result">送出結果</h2>
+<p><code>傳送</code> 按鈕有：</p>
+<div class="tablewrap"><table><thead><tr><th>項目</th><th>功能</th></tr></thead><tbody><tr><td><code>作為音訊片段傳送到播放清單</code></td><td>把音訊放到播放清單</td></tr><tr><td><code>傳送到所選通道</code></td><td>把音訊交給所選的取樣器通道</td></tr><tr><td><code>傳送到新的取樣器通道</code></td><td>以該音訊建立新通道</td></tr><tr><td><code>將所選內容傳送到新的取樣器通道</code></td><td>同上，但只用選取範圍</td></tr><tr><td><code>Replace the sample of &quot;...&quot;</code></td><td>把音訊還給它原本所屬的通道</td></tr></tbody></table></div>
+<p><code>檔案 › 另存為WAV</code> 會把它儲存為 16 位元、24 位元或 32 位元浮點檔案。拖曳按鈕可把選取範圍（或整段音訊）拖到播放清單或通道機架。</p>
+<h2 id="drop-a-file">拖放檔案</h2>
+<p>從<a href="/wiki/browser/">瀏覽器</a>或你的系統把音訊檔案拖放到編輯器上。在你把它停在波形上時，波形會顯示外框並說明放開後會發生什麼事。</p>
+<ul><li>空的編輯器會開啟該檔案。</li><li>在已有音訊時，檔案會取代它。這是一個復原步驟，所以 <code>Ctrl+Z</code> 可以把舊的音訊找回來。</li><li>放開時按住 <code>Ctrl</code>，則改為在游標處插入該檔案。</li></ul>
+<h2 id="keys">按鍵</h2>
+<p>編輯器取得焦點時，這些按鍵有效。</p>
+<div class="tablewrap"><table><thead><tr><th>按鍵</th><th>功能</th></tr></thead><tbody><tr><td><code>Space</code></td><td>播放或停止</td></tr><tr><td><code>R</code></td><td>錄音</td></tr><tr><td><code>Del</code></td><td>刪除選取範圍</td></tr><tr><td><code>Ctrl+Del</code></td><td>修剪：只保留選取範圍</td></tr><tr><td><code>Ins</code></td><td>在游標處插入靜音</td></tr><tr><td><code>Ctrl+X</code> / <code>Ctrl+C</code> / <code>Ctrl+V</code></td><td>剪下、複製、貼上</td></tr><tr><td><code>Ctrl+Z</code> / <code>Ctrl+Y</code></td><td>復原、重做</td></tr><tr><td><code>Ctrl+S</code></td><td>另存為 WAV</td></tr><tr><td><code>Home</code> / <code>End</code></td><td>游標移到開頭或結尾</td></tr><tr><td><code>M</code></td><td>在游標處加入標記</td></tr><tr><td><code>L</code></td><td>循環播放</td></tr><tr><td><code>S</code></td><td>波形或頻譜圖</td></tr><tr><td><code>E</code></td><td>滑鼠編輯的對象：波形或波封</td></tr><tr><td><code>C</code></td><td>開啟或關閉無爆音編輯</td></tr><tr><td><code>F</code></td><td>縮小到完整顯示</td></tr><tr><td><code>+</code> / <code>-</code></td><td>放大或縮小</td></tr><tr><td><code>1</code> to <code>5</code></td><td>對齊模式</td></tr><tr><td><code>F2</code></td><td>取樣內容</td></tr></tbody></table></div>
+<h2 id="related">相關頁面</h2>
+<ul><li><a href="/wiki/recording/">錄音</a></li><li><a href="/wiki/channel-settings/">通道設定</a></li><li><a href="/wiki/playlist/">播放清單</a></li><li><a href="/wiki/undo-history/">復原記錄</a></li></ul>

@@ -161,6 +161,12 @@ std::vector<std::vector<int>> identicalPatterns (const Song& song);
 // Every clip of a duplicate plays the group's first pattern instead, and the duplicates are deleted. Returns how many
 // patterns were removed.
 int mergeIdenticalPatterns (Song& song);
+// Round 190yq (ledger C-patterns 6d1565): FL's Playlist menu › Picker panel › Show empty patterns (EEPatternsShowEmptyMenu,
+// off by default: no 'Checked' in FL's DFM, and FL 2026 starts with it off, capture 190yq g06-g12). With it off FL's
+// picker leaves out a pattern that holds nothing (no notes, events, automation steps or markers), still has its number
+// for a name and the automatic colour, and is not the current pattern: "Pattern 9" goes, a renamed empty "Zed" or the
+// named empty "BELL" stays, and the empty pattern being edited stays. true = such a pattern.
+bool blankPattern (const Song& song, int index);
 
 // --- step sequencer (docs/WORKFLOW_FL.md P2: fill, Euclidean fill, rotate, graph lanes) --------------
 

@@ -725,7 +725,7 @@ private:
 
     void addLfoKnob (const juce::String& name, const juce::String& shortName, double lo, double hi, double initial,
                      std::function<juce::String (double)> text, std::function<double (const AutomationLfo&)> get,
-                     std::function<void (AutomationLfo&, double)> set)
+                     std::function<void (AutomationLfo&, double)> set, const juce::String& lfoHelp = {})
     {
         ui::ValueSpec spec;
         spec.name = name;
@@ -738,6 +738,9 @@ private:
             &engine, spec, [this, get] { const auto* a = current(); return a != nullptr ? get (a->lfo) : 0.0; },
             [this, set] (double v) { editLfo ([&set, v] (AutomationLfo& l) { set (l, v); }); });
         knob->shortName = shortName;
+        // round 190yq (audit C-automation 911a61, UX-automation-C02): what each LFO knob does, in the hint bar
+        if (lfoHelp.isNotEmpty())
+            ui::setHint (*knob, lfoHelp, true); // (its name first: the title for screen readers stays "LFO speed"...)
         addChildComponent (*knob);
         lfoKnobs.push_back (knob.get());
         ownedKnobs.push_back (std::move (knob));
@@ -759,16 +762,18 @@ private:
                 return beats >= 1.0 ? tr ("{0} beats", { juce::String (beats, beats < 10.0 ? 2 : 1) })
                                     : "1/" + juce::String (1.0 / beats, 1) + " " + tr ("beat");
             },
-            [] (const AutomationLfo& l) { return (double) l.speed; }, [] (AutomationLfo& l, double v) { l.speed = (int) v; });
+            [] (const AutomationLfo& l) { return (double) l.speed; }, [] (AutomationLfo& l, double v) { l.speed = (int) v; },
+            tr ("LFO speed: how long one cycle of the waveform lasts, in beats of the song"));
         addLfoKnob (tr ("LFO tension"), tr ("TNS"), -128, 128, 0, plain, [] (const AutomationLfo& l) { return (double) l.tension; },
-                    [] (AutomationLfo& l, double v) { l.tension = (int) v; });
+                    [] (AutomationLfo& l, double v) { l.tension = (int) v; }, tr ("LFO tension: how curved the waveform's slopes are (0: straight)"));
         addLfoKnob (tr ("LFO skew"), tr ("SKEW"), -128, 128, 0, plain, [] (const AutomationLfo& l) { return (double) l.skew; },
-                    [] (AutomationLfo& l, double v) { l.skew = (int) v; });
+                    [] (AutomationLfo& l, double v) { l.skew = (int) v; }, tr ("LFO skew: moves the waveform's peak toward the start or the end of each cycle"));
         addLfoKnob (tr ("LFO pulse width"), tr ("PW"), -112, 112, 0, plain, [] (const AutomationLfo& l) { return (double) l.pulseWidth; },
-                    [] (AutomationLfo& l, double v) { l.pulseWidth = (int) v; });
+                    [] (AutomationLfo& l, double v) { l.pulseWidth = (int) v; }, tr ("LFO pulse width: how much of each cycle the waveform stays up"));
         // FL's AMNT: the LFO's level (the clip's PHASE stays a passthrough value: FL shows no control for it)
         addLfoKnob (tr ("LFO amount"), tr ("AMNT"), -128, 128, 64, plain, [] (const AutomationLfo& l) { return (double) l.level; },
-                    [] (AutomationLfo& l, double v) { l.level = (int) v; });
+                    [] (AutomationLfo& l, double v) { l.level = (int) v; },
+                    tr ("LFO amount: how far the LFO moves the value; below 0 the waveform is upside down"));
 
         mulButton.setButtonText (tr ("MUL"));
         mulButton.setTooltip (tr ("Multiply with envelope level (off: the LFO is added)"));
