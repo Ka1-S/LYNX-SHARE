@@ -19,7 +19,8 @@
 // exact zeros (an instrument can only sleep bit for bit where its output is +0.0f and its state no longer moves).
 //
 // usage: sleepcheck [--fl <FL Studio's Data folder>] [--settings N] [--only name[,name...]] [--rate R]
-//                   [--inst [--quiet S] [--presets N]]
+//                   [--inst [--quiet S] [--presets N]] [--long S]
+// --long S: effects run runEffectLong's script (S seconds of silence while playing) instead of the standard one.
 
 #include <algorithm>
 #include <cmath>
@@ -194,6 +195,81 @@ Out runEffect (const EffectSlot& slot, const EffectParams& p1, const EffectParam
         const double bpm = (t >= 2.6 && t < 6.5) ? 97.0 : 120.0;
         fx->setSongPosition (t * 120.0 / 60.0 * 960.0);
         fx->process (l.data(), r.data(), n, p, bpm);
+        o.l.insert (o.l.end(), l.begin(), l.begin() + n);
+        o.r.insert (o.r.end(), r.begin(), r.begin() + n);
+        o.sendL.insert (o.sendL.end(), sl.begin(), sl.begin() + n);
+        o.sendR.insert (o.sendR.end(), sr.begin(), sr.begin() + n);
+        pos += n;
+    }
+    o.skipped = fxsleep::skippedBlocks().load() - before;
+    return o;
+}
+
+// --long S (round 190yp): a script with a silence longer than an effect's own buffer (Gross Beat records three bars
+// at 10 BPM, 72 s), the transport following the tempo, a jump, a stop and a start, MIDI notes in the silence:
+//   0 - 1 s          the programme, P, 120 BPM (playing)
+//   1 - 1+S s        zeros, playing; at 1+S/2 settings P2 and 97 BPM; at 1+0.75 S a note on (key 62), at 1+0.8 S its off
+//   1+S - 2+S        the programme, P2
+//   2+S              the song position jumps 5 s back; the programme goes on to 2.5+S
+//   2.5+S - 5.5+S    zeros, playing; 120 BPM from 4+S
+//   5.5+S - 7.5+S    stopped (the position holds): zeros, the programme from 6.5+S to 7+S, zeros
+//   7.5+S - 10.5+S   playing again from 2 s in: zeros, then the programme from 9.5+S, P
+Out runEffectLong (const EffectSlot& slot, const EffectParams& p1, const EffectParams& p2, double rate, bool sleepOn, double S)
+{
+    fxsleep::setEnabled (sleepOn);
+    Out o;
+    auto fx = makeEffect (slot);
+    if (fx == nullptr)
+        return o;
+    fx->prepare (rate);
+    fx->reset();
+    fx->setPlaying (true);
+    static const int sizes[] = { 333, 512, 97, 256, 480, 128, 441, 64, 389 };
+    const auto at = [&] (double sec) { return (std::int64_t) (sec * rate); };
+    const auto total = at (10.5 + S);
+    const std::vector<double> marks { 1.0, 1.0 + S / 2, 1.0 + 0.75 * S, 1.0 + 0.8 * S, 1.0 + S, 2.0 + S, 2.5 + S, 4.0 + S,
+                                      5.5 + S, 6.5 + S, 7.0 + S, 7.5 + S, 9.5 + S };
+    std::vector<float> l (512), r (512), sl (512), sr (512);
+    fx->setSendOutput (sl.data(), sr.data());
+    const auto before = fxsleep::skippedBlocks().load();
+    std::int64_t pos = 0;
+    int k = 0;
+    double ticks = 0.0;
+    bool jumped = false, noteOn = false, noteOff = false, restarted = false;
+    while (pos < total)
+    {
+        auto n = sizes[k++ % (int) std::size (sizes)];
+        for (const double mark : marks)
+            if (const auto m = at (mark); pos < m && pos + n > m)
+                n = (int) (m - pos);
+        n = (int) std::min<std::int64_t> (n, total - pos);
+        const auto t = (double) pos / rate;
+        const bool stopped = t >= 5.5 + S && t < 7.5 + S;
+        if (t >= 2.0 + S && ! jumped)
+            ticks = std::max (0.0, ticks - 5.0 * 2.0 * 960.0), jumped = true;
+        if (t >= 7.5 + S && ! restarted)
+            ticks = 2.0 * 2.0 * 960.0, restarted = true;
+        if (t >= 1.0 + 0.75 * S && ! noteOn)
+            fx->midiNote (62, 100, 0), noteOn = true;
+        if (t >= 1.0 + 0.8 * S && ! noteOff)
+            fx->midiNote (62, 0, 0), noteOff = true;
+        const bool sound = t < 1.0 || (t >= 1.0 + S && t < 2.5 + S) || (t >= 6.5 + S && t < 7.0 + S) || t >= 9.5 + S;
+        if (sound)
+            programme (rate, t, l.data(), r.data(), n);
+        else
+        {
+            std::fill (l.begin(), l.begin() + n, 0.0f);
+            std::fill (r.begin(), r.begin() + n, 0.0f);
+        }
+        std::fill (sl.begin(), sl.end(), 0.0f);
+        std::fill (sr.begin(), sr.end(), 0.0f);
+        const auto& p = (t >= 1.0 + S / 2 && t < 9.5 + S) ? p2 : p1;
+        const double bpm = (t >= 1.0 + S / 2 && t < 4.0 + S) ? 97.0 : 120.0;
+        fx->setPlaying (! stopped);
+        fx->setSongPosition (ticks);
+        fx->process (l.data(), r.data(), n, p, bpm);
+        if (! stopped)
+            ticks += (double) n * bpm / 60.0 * 960.0 / rate;
         o.l.insert (o.l.end(), l.begin(), l.begin() + n);
         o.r.insert (o.r.end(), r.begin(), r.begin() + n);
         o.sendL.insert (o.sendL.end(), sl.begin(), sl.begin() + n);
@@ -398,6 +474,7 @@ int main (int argc, char** argv)
     std::set<std::string> only;
     bool instMode = false, typesMode = false;
     int quietSeconds = 12, presets = 0;
+    double longSilence = 0.0;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -410,6 +487,7 @@ int main (int argc, char** argv)
         else if (a == "--types") typesMode = true;
         else if (a == "--quiet") quietSeconds = std::max (1, std::atoi (next().c_str()));
         else if (a == "--presets") presets = std::max (0, std::atoi (next().c_str()));
+        else if (a == "--long") longSilence = std::max (0.0, std::atof (next().c_str()));
     }
     const auto fl = flAccess (flData);
     int same = 0, differ = 0;
@@ -515,8 +593,8 @@ int main (int argc, char** argv)
         {
             const auto p1 = s == 0 ? made->params : random (made->params);
             const auto p2 = random (made->params);
-            const auto off = runEffect (*made, p1, p2, rate, false);
-            const auto on = runEffect (*made, p1, p2, rate, true);
+            const auto off = longSilence > 0.0 ? runEffectLong (*made, p1, p2, rate, false, longSilence) : runEffect (*made, p1, p2, rate, false);
+            const auto on = longSilence > 0.0 ? runEffectLong (*made, p1, p2, rate, true, longSilence) : runEffect (*made, p1, p2, rate, true);
             const auto d = std::max ({ firstDiff (off.l, on.l), firstDiff (off.r, on.r), firstDiff (off.sendL, on.sendL), firstDiff (off.sendR, on.sendR) });
             const auto ok = d < 0;
             (ok ? same : differ) += 1;
