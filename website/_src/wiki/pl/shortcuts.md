@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![Okno Zarządzaj skrótami: przeszukiwalna lista akcji z klawiszami każdej z nich](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ LYNX SHARE zostawia klawisze macOS, GNOME i KDE Plasma systemowi. Gdy system zaj
 | `Ctrl+I` | Włącza lub wyłącza czekanie nagrywania na pierwszą nutę |
 | `Ctrl+B` | Włącza lub wyłącza łączenie nagranych nut |
 | `Ctrl+E` | Włącza lub wyłącza wprowadzanie krokowe |
+| `Numpad *` / `Numpad /` | Wprowadzanie krokowe: pomiń krok (pauza albo dłużej trzymana nuta) / cofnij o krok |
 | `Ctrl+H` | Zatrzymuje dźwięk (all notes off) |
 | `Ctrl+T` | Włącza lub wyłącza klawiaturę jako pianino |
 | `Alt+Numpad *` / `Alt+Numpad /` | Skok do następnego lub poprzedniego znacznika utworu |

@@ -1,5 +1,5 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona Ogólne okna Ustawienia, z kartami stron na górze](/assets/img/wiki/settings-general.webp)
@@ -72,7 +72,8 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Zastępuj brakujące pluginy odpowiednikami LYNX SHARE` | Domyślnie włączone. Gdy projekt używa pluginu innego producenta, który nie jest zainstalowany, wczytuje się zastępnik LYNX SHARE z pasującymi ustawieniami, jeśli taki ma. Projekt zachowuje oryginalny plugin i używa go ponownie, gdy zostanie zainstalowany |
 | `Ogranicz liczbę otwartych edytorów wtyczek` | Otwartych zostaje najwyżej 25 okien edytorów pluginów. Domyślnie włączone |
 | `Raporty o awariach` | Pytaj po awarii lub zawieszeniu (domyślnie), zawsze wysyłaj albo nigdy nie wysyłaj |
-| `Sprawdzaj aktualizacje automatycznie` | Sprawdzanie aktualizacji przy starcie, z `Sprawdź teraz` |
+| `Sprawdzaj aktualizacje automatycznie` | Sprawdzanie aktualizacji przy starcie, z `Sprawdź teraz`. Gdy ostatnie automatyczne sprawdzenie się nie powiodło, wiersz pod nim mówi, kiedy i dlaczego |
+| `Tryb offline (żadnego połączenia sieciowego)` | Bez sprawdzania aktualizacji, wysyłania raportów o awariach, pobierania modeli i sesji na żywo, od chwili włączenia i przy każdym starcie. Tytuł okna pokazuje `(offline)`, a linki internetowe są kopiowane zamiast otwierać przeglądarkę. `LYNX_OFFLINE=1` lub `--offline` włączają go na jedno uruchomienie |
 
 ## Motyw
 

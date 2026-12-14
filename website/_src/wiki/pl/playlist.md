@@ -1,5 +1,5 @@
 ---
-source: 27f9c5cb3c
+source: 76d8d7206a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Playlist z klipami na ścieżkach](/assets/img/playlist.webp)
@@ -52,6 +52,17 @@ Litery działają, gdy pianino z klawiatury komputera (`Ctrl+T`) jest wyłączon
 - `Shift+Left` i `Shift+Right` przesuwają zaznaczone klipy o jeden krok przyciągania, `Shift+Up` i `Shift+Down` o jedną ścieżkę. `Alt+Left` i `Alt+Right` przesuwają je o jeden piksel ekranu przy bieżącym zoomie, bez przyciągania. Gdy nie zaznaczono żadnego klipu, przesuwają się wszystkie klipy.
 - `Uczyń unikalnym jako sampel` w menu klipu audio daje klipowi nowy plik z tym, co klip grał, z jego wysokością, rozciągnięciem i odwróceniem już zapisanymi w audio.
 - Klip audio z markerami warp pokazuje je jako małe flagi na górnej krawędzi. Przeciągnij flagę w bok, żeby przesunąć marker.
+
+### Gdy Auto-warp wybierze złe tempo
+
+Auto-warp odczytuje tempo najpierw z nazwy pliku (`loop_140bpm.wav`), a w przeciwnym razie z dźwięku. Na podstawie samego dźwięku może trafić w tempo pokrewne zamiast właściwego: połowę lub dwukrotność (70 zamiast 140 BPM) albo dwie trzecie lub półtora raza (shuffle odczytany jako równy rytm). Klip gra wtedy dwa razy szybciej, dwa razy wolniej albo nie w rytm. Żeby to poprawić, otwórz klip w edytorze audio (`Edytuj sampel` w menu klipu), włącz `Znaczniki warp › Pokaż znaczniki warp` w jego menu i kliknij prawym przyciskiem pas warpu nad falą na pierwszej mocnej części taktu. Te same polecenia są w `Znaczniki warp`:
+
+- `Warp from here (start at … BPM)` warpuje od nowa, zaczynając od tempa projektu. Jeśli znasz prawdziwe tempo loopa, najpierw ustaw je jako tempo projektu.
+- `Warp … BPM from here` ustawia znaczniki równo w tempie projektu, bez analizy. Do loopa zagranego pod klik.
+- `Warp as …-bar loop` dopasowuje cały plik do tylu taktów. Do loopa, który ma dokładnie 1, 2, 4 lub 8 taktów.
+- `Ustaw 1.1.1 tutaj` przenosi początek taktu na znacznik, gdy tempo jest dobre, ale klip zaczyna się pół miary obok.
+
+`Usuń wszystkie znaczniki warp` i `Ctrl+Z` przywracają klip do poprzedniego stanu.
 
 ## Menu Edit i Select
 

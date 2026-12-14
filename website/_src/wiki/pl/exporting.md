@@ -1,5 +1,5 @@
 ---
-source: 1e00c06b75
+source: ab7feb140b
 ---
 ![Okno eksportu z wybranym WAV: zakres, ogon i pliki po lewej, format po prawej, opcje miksu poniżej](/assets/img/wiki/export.webp)
 
@@ -32,7 +32,7 @@ Przyciski wybierają format. M4A jest dostępny tylko tam, gdzie system ma enkod
 
 | Format | Opcje |
 |---|---|
-| WAV | `Głębia bitowa`: 16 bits, 24 bits albo 32 bits (float). `Dithering`: `Wył.`, `TPDF` lub `TPDF + noise shaping` |
+| WAV | `Głębia bitowa`: 16 bits, 24 bits albo 32 bits (float). `Dithering`: `Wył.`, `TPDF` lub `TPDF + kształtowanie szumu` |
 | MP3 | `Bitrate`, stały |
 | OGG | Bitrate |
 | FLAC | `Głębia bitowa`, `Kompresja` od `0 (najszybsza)` do `8 (najmniejszy plik)`, `Dithering`. Bezstratny na każdym poziomie |
@@ -54,6 +54,47 @@ Przyciski wybierają format. M4A jest dostępny tylko tam, gdzie system ma enkod
 | `Przytnij ciszę z kompensacji opóźnień` | Usuwa ciszę, którą kompensacja latencji pluginów dodaje na początku |
 | `Informacje o tempie`, `Znaczniki pętli`, `Znaczniki playlisty` | Tylko WAV: zapisują w pliku tempo, pętlę i znaczniki Playlisty |
 | `Pokaż plik(i) po zakończeniu` | Otwiera menedżer plików na wyniku |
+
+## Jakość eksportu: co może brzmieć inaczej niż odtwarzanie
+
+Eksport renderuje się szybciej niż w czasie rzeczywistym, a przy włączonym `HQ dla wszystkich pluginów` (domyślnie) niektóre wbudowane pluginy przechodzą w dokładniejszy tryb renderowania, tak jak w FL Studio. Plik może się wtedy trochę różnić od tego, co słyszałeś podczas odtwarzania. Zmieniają się te:
+
+| Plugin | W eksporcie |
+|---|---|
+| Sampler, klipy audio, Slicex | 32-punktowa interpolacja sinc zamiast ustawienia `Jakość resamplingu` (domyślnie 24 punkty) |
+| Sytrus (także wewnątrz Vocodex) | Oversampling renderowania z patcha i dokładniejsze tablice: większość patchy działa z 8-krotnym oversamplingiem |
+| 3x Osc | Render HQ FL Studio: oscylatory bez aliasingu renderują kilka kopii przesuniętych w fazie |
+| Fruity Granulizer | 32-punktowy sinc zamiast 24-punktowego |
+| Wave Traveller | Sinc o 256 odczepach zamiast 6-punktowej krzywej |
+| Ogun | Jakość 4, niezależnie od ustawienia patcha |
+| Love Philter | Dwukrotny oversampling, z drobniejszymi krokami |
+| Fast Dist, przester Fruit Kick, Fruity WaveShaper | Interpolowana krzywa shapera; przełącznik HQ w WaveShaper jest wymuszony |
+
+Przy wyłączonym `HQ dla wszystkich pluginów` eksport używa jakości odtwarzania dla wszystkich z nich, więc plik zgadza się z tym, co słyszałeś. Eksport w czasie rzeczywistym (przez sprzęt) zawsze gra w jakości odtwarzania.
+
+Niektóre rzeczy zmieniają się w każdym eksporcie, niezależnie od `HQ dla wszystkich pluginów`:
+
+- Sawer, SimSynth, Drumaxx i PoiZone renderują własnymi krokami FL Studio równymi jednemu tickowi PPQ projektu, tak jak render FL Studio. Podczas odtwarzania podążają za buforem audio.
+- LYNX SoundFont i dźwięk wideo czekają, aż ich pliki się wczytają, więc na początku nic nie zostaje pominięte.
+- Samplery, które zachowują wysokość przy rozciąganiu, dostają przesuwanie wysokości dla każdego głosu od razu, więc żadna nuta nie zaczyna się z opóźnieniem.
+
+## Dithering
+
+`Dithering` dodaje maleńki szum przed zaokrągleniem próbek do 16 lub 24 bitów. Zamienia błąd zaokrąglenia, który podążałby za muzyką i mógłby brzmieć jak chropowate brzęczenie na cichych wyciszeniach, w równy szum daleko pod muzyką.
+
+| Wybór | Co robi |
+|---|---|
+| `Wył.` | Próbki są tylko zaokrąglane. Wybierz, gdy plik trafia dalej do innego programu, który pracuje z większą głębią |
+| `TPDF` | Trójkątny szum ±1 kroku ostatniego bitu, standardowy dithering. Szum jest płaski w całym widmie |
+| `TPDF + kształtowanie szumu` | Ten sam szum, ale błąd zaokrąglenia przesunięty w stronę najwyższych częstotliwości, na które ucho jest najmniej wrażliwe. To ustawienie domyślne |
+
+Dithering dotyczy tylko 16- i 24-bitowych WAV, FLAC i AIFF. Pliki 32-bit float zachowują każdą wartość dokładnie, a kodery MP3, OGG i M4A zaokrąglają same. Szum ditheringu zawsze zaczyna się tak samo, więc dwa eksporty tego samego utworu są identyczne.
+
+## Jakość resamplingu
+
+Próbkę graną na innej wysokości albo z inną częstotliwością próbkowania niż własna trzeba odczytywać między zapisanymi wartościami. `Ustawienia › Audio › Jakość resamplingu` wybiera sposób, tak jak to ustawienie w FL Studio: `Liniowa 2-punktowa` i `Hermite 6-punktowa` są najtańsze, opcje `sinc` są czystsze, a im więcej punktów, tym mniej aliasingu na wysokich dźwiękach, ale tym większe obciążenie procesora. Domyślny 24-punktowy sinc to ten z FL Studio. Od 64 punktów obciążenie podczas odtwarzania mocno rośnie.
+
+To ustawienie dotyczy odtwarzania. Przy włączonym `HQ dla wszystkich pluginów` eksport używa 32-punktowego sinc, tak jak render FL Studio. Przy wyłączonym eksport używa tego ustawienia.
 
 ## Stemy i ścieżki
 
@@ -102,6 +143,8 @@ Gdy utwór ma sekcje na ścieżce sekcji, `Jeden plik na sekcję` tnie go na sek
 - Jeśli insert Master jest wyciszony, okno ostrzega, że plik będzie cichy.
 - `Zapisz też wideo z tym miksem` pojawia się tylko wtedy, gdy projekt ma ścieżkę wideo, i wymaga FFmpeg.
 - `Renderuj przez sprzęt w czasie rzeczywistym` pojawia się tylko wtedy, gdy projekt ma aktywny insert sprzętowy. Taki eksport trwa tyle, co utwór.
+- Przesterowania: pliki 16- i 24-bitowe oraz MP3, OGG i M4A obcinają każdą próbkę powyżej pełnej skali (0 dBFS) do pełnej skali, co może brzmieć ostro. WAV 32-bit float zachowuje przesterowania, więc można go później ściszyć bez szkody. Zobacz [Zapas głośności i przesterowania](/wiki/mixer/#headroom-and-overs).
+- Testy zerowe: dwa eksporty tego samego projektu są identyczne, próbka w próbkę. Fruity Reeverb 2 dodaje wewnątrz swojego zbiornika stałą 10⁻²⁰ (około −400 dB), żeby jego ogon nie spowalniał procesora (liczby zdenormalizowane), więc w cichym fragmencie test zerowy względem innego renderu może pokazać tak mały ślad. To dużo poniżej wszystkiego, co plik może zapisać.
 - Render do audio, czyli zgranie insertu do klipu audio, gra w tej wersji około 5 dB głośniej niż insert, który zastępuje.
 - Żeby przenieść projekt na inny komputer, `Plik › Zbierz wszystko i zapisz` kopiuje do folderu projektu sample i nagrania spoza niego (`Plik › Zawsze zbieraj i zapisuj` robi to przy każdym zapisie), a `Plik › Eksportuj › Spakowany pakiet loopów...` umieszcza projekt i wszystkie używane przez niego pliki w jednym `.zip`.
 
