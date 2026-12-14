@@ -12,6 +12,7 @@
 #include <array>
 #include <cfenv>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #ifdef LP_DEBUG
 #include <cstdio>
@@ -765,6 +766,21 @@ struct Engine::Impl
         if (S)
             s = *S;
         load();
+    }
+
+    // (round 190yy) after a copy from `from`: the active articulator list points into this engine's units, not from's
+    void rebase (const Impl& from) noexcept
+    {
+        for (auto& a : activeArts)
+            for (std::size_t k = 0; k < u.size(); ++k)
+            {
+                const auto at = (std::uintptr_t) a, first = (std::uintptr_t) from.u[k].art.data();
+                if (at >= first && at < first + sizeof (from.u[k].art))
+                {
+                    a = u[k].art.data() + (at - first) / sizeof (ArtRt);
+                    break;
+                }
+            }
     }
 
     // ---------------------------------------------------------------------------------------- setup
@@ -2000,6 +2016,18 @@ void Engine::render (const float* in, float* out, int n) noexcept
     if (n > 0)
         d->block (in, out, n);
 }
+void Engine::keepStart()
+{
+    start = std::make_unique<Impl> (*d);
+    start->rebase (*d);
+}
+void Engine::restart() noexcept
+{
+    if (start == nullptr)
+        return;
+    *d = *start; // (the vectors keep their storage: no allocation once they have run at this size)
+    d->rebase (*start);
+}
 
 // ----------------------------------------------------------------------------------------- slot parameters
 namespace
@@ -2083,7 +2111,7 @@ float valueFromRaw (int k, int raw) noexcept
 class PhilterEffect final : public Effect
 {
 public:
-    explicit PhilterEffect (const EffectSlot& slot) : state (parse (slot.state)), last (slot.params)
+    explicit PhilterEffect (const EffectSlot& slot) : state (parse (slot.state)), last (slot.params), loaded (slot.params)
     {
         if (! state)
             return;
@@ -2107,12 +2135,31 @@ public:
         engine->setRate (sampleRate);
         lastTicks = -1.0;
         playing = false;
+        engine->keepStart(); // (round 190yy: for transportReset)
+        preparedRender = render;
     }
 
     void reset() noexcept override
     {
         if (engine && playing)
             engine->setPlaying (false, 0.0);
+        playing = false;
+        lastTicks = -1.0;
+    }
+
+    // Round 190yy (d16fe6): FL's "Reset plugins on transport" (and Stop sound) gives the plugin as newly loaded — engine,
+    // controls, tempo and the render's silent run before the first sample — so playback from there is the export's
+    // samples (a playback runs the plugin while stopped and its smoothing, LFO / envelope clocks and follower moved). An
+    // export resets a plugin that has not run yet: nothing changes there
+    void transportReset() noexcept override
+    {
+        if (! engine)
+            return;
+        engine->restart();
+        render = preparedRender;
+        last = loaded;
+        lastBpm = -1.0;
+        primed = false;
         playing = false;
         lastTicks = -1.0;
     }
@@ -2202,11 +2249,11 @@ public:
 private:
     std::shared_ptr<const State> state;
     std::unique_ptr<Engine> engine;
-    EffectParams last {};
+    EffectParams last {}, loaded {}; // (loaded: the slot's controls at construction, round 190yy)
     std::vector<float> io;
     int sampleRate = 44100;
     static constexpr int warmUpSamples = 1536;
-    bool render = false, playing = false, primed = false;
+    bool render = false, playing = false, primed = false, preparedRender = false;
     int engineRev = 0;
     double songTicks = 0.0, lastTicks = -1.0, expected = 0.0, lastBpm = -1.0;
 };

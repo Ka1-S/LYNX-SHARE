@@ -263,6 +263,10 @@ Stereo playbackOf (const Song& song, double rate, int block, double seconds)
         return a;
     }
     live.setSong (song);
+    // round 190yy (d16fe6): LYNX_190UZ_RESETPLUGINS=1 plays with FL's "Reset plugins on transport" on (an A/B of what the
+    // effects carry from the stopped engine into playback)
+    if (juce::SystemStats::getEnvironmentVariable ("LYNX_190UZ_RESETPLUGINS", {}) == "1")
+        live.getTransport().resetPluginsOnTransport = true;
     const auto settle = [&live] (int ms) {
         const auto start = juce::Time::getMillisecondCounter();
         while (juce::Time::getMillisecondCounter() - start < (juce::uint32) ms)

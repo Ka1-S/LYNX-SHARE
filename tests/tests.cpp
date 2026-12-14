@@ -18552,3 +18552,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190ymTests.inc" // round 190ym (0.1.35 engine parity part 7, effects): Drum Buss ceiling, Waveshaper, Utility beyond 24 dB, effect revision 10
 #include "Timing190ykTests.inc" // round 190yk (0.1.35 batch B15, engine timing): revision 16, the Sampler end reads and the clip end fade
 #include "Fx190yuTests.inc" // round 190yu (0.1.35 effects parity part 2): GMS render resets (revision 18)
+#include "Perf190yyTests.inc" // round 190yy (0.1.35 performance part 3): transport reset = the export start, resampler seeds

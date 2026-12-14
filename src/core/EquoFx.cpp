@@ -861,6 +861,17 @@ public:
     }
 
     void reset() noexcept override { engine.reset(); }
+    // Round 190yy (d16fe6): FL's "Reset plugins on transport" (and Stop sound) gives the plugin as newly loaded: the motion
+    // smoother back at its construction states and the render's silent run before the first sample again, so playback
+    // from there is the export's samples (a playback runs EQUO while stopped, its smoother gliding). An export resets a
+    // plugin that has not run yet: nothing changes there
+    void transportReset() noexcept override
+    {
+        engine.reset();
+        engine.startFromConstruction();
+        primed = false;
+        wasPlaying = false;
+    }
     // Round 190ym (EffectSlot::engineRev 10): FL's Flush when playback starts (FL sends it to every plug-in as the transport
     // starts, an export included): filters cleared, the gains jump to their targets (Engine::flush). FL's /R renders of
     // the EQUO factory presets (audit035 bank) start at full level and null against LYNX at −82 dB after the first
