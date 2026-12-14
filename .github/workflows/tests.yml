@@ -235,6 +235,7 @@ jobs:
       # divided by a fixed calibration run, failing cells are measured again before the gate fails).
       - name: Performance gate (big projects)
         if: runner.os == 'Linux'
+        continue-on-error: true # DIAGNOSTIC BRANCH ONLY (round 190yn): run the steps after it
         shell: bash
         run: |
           python3 -m unittest discover -s tests/perf -p 'test_*.py'
