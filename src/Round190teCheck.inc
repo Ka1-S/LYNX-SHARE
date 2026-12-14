@@ -203,7 +203,8 @@
                 auto* peer = strips.getPeer() != nullptr ? strips.getPeer() : window.getPeer();
                 if (peer != nullptr && strips.isShowing())
                 {
-                    const auto at = peer->getComponent().getLocalPoint (&strips, strips.headerAreaForSnapshot (3).getCentre().toFloat());
+                    // (round 190yv: a peer takes its points unscaled: times the global scale, LYNX_UI_SCALE=200 in the WM leg without xsettingsd)
+                    const auto at = peer->getComponent().getLocalPoint (&strips, strips.headerAreaForSnapshot (3).getCentre().toFloat()) * peer->getComponent().getDesktopScaleFactor();
                     const auto now = juce::Time::currentTimeMillis();
                     peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, now);
                     peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, {}, 1.0f, 0.0f, now + 40);
@@ -327,7 +328,9 @@
             settle (400);
             auto* peer = window.getPeer();
             const auto handle = peer != nullptr ? (unsigned long) (juce::pointer_sized_uint) peer->getNativeHandle() : 0ul;
-            const auto physical = [] (juce::Point<int> g) { return juce::Desktop::getInstance().getDisplays().logicalToPhysical (g); };
+            // (round 190yv: a component's screen point times the global scale is the Displays' logical point: LYNX_UI_SCALE=200, the
+            // Linux WM leg without xsettingsd, ran these checks with a global scale of 2 and their pointer at half the place)
+            const auto physical = [] (juce::Point<int> g) { return juce::Desktop::getInstance().getDisplays().logicalToPhysical ((g.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt()); };
             // the XdndActionCopy atom (atoms are the server's: any connection gives the same number)
             unsigned long copyAtom = 0;
             if (auto* x11 = dlopen ("libX11.so.6", RTLD_NOW))

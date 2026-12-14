@@ -184,6 +184,9 @@ public:
     FillHint()
     {
         setInterceptsMouseClicks (true, true); // (a click on the card never reaches the slot under it)
+        // (the grid repaints its playhead column and launched slots many times a second; the card over them then costs
+        // one image copy instead of its text again: the paint gate's clip grid views, round 190yv)
+        setBufferedToImage (true);
         button.setWantsKeyboardFocus (false);   // (the grid keeps its keys)
         addChildComponent (button);
         button.onClick = [this] {
