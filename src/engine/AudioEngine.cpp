@@ -7855,7 +7855,13 @@ void AudioEngine::timerCallback()
     // A plugin whose latency changed (preset change, lookahead) requests a new PDC plan.
     const auto rateChanged = std::abs (transport.sampleRate.load() - lastPublishedShape.sampleRate) > 0.5;
     // (round 190of: compared in place; the list is made only when it changed)
-    if (! publishing && (rateChanged || lastPublishedShape.latenciesDiffer (lastPublishedShape.latencies))) // (not inside a publish: see publishSong)
+    // (round 190yt, 190yp's D6: the walk over every unit's latency was 6-8 % of a stopped project's idle instructions:
+    // stopped, it runs on every 6th tick (5 times a second); playing or recording, on every tick, as before — a stop to
+    // play transition is a playing tick, so a latency that moved while stopped is planned before the first block plays)
+    const auto latencyPoll = transport.playing.load (std::memory_order_relaxed) || isRecording() || ++latencyPollTicks >= 6;
+    if (latencyPoll)
+        latencyPollTicks = 0;
+    if (! publishing && (rateChanged || (latencyPoll && lastPublishedShape.latenciesDiffer (lastPublishedShape.latencies)))) // (not inside a publish: see publishSong)
     {
         const auto latencies = lastPublishedShape.currentLatencies();
         // the plugins made for the new rate start from what the running ones hold now (issue #134: they started from
@@ -8674,11 +8680,27 @@ void AudioEngine::markCreatedFrom (const juce::File& file)
 
 void AudioEngine::pumpGrossBeatPicks()
 {
-    std::vector<std::pair<AutomationTarget, float>> changes;
+    // round 190yt (190yp's D6): the Gross Beat slots of the published snapshot, listed once per snapshot (its serial);
+    // the timer then looks at those only instead of walking every insert's slots 30 times a second
     const auto& effects = lastPublishedShape.effects;
-    for (std::size_t t = 0; t < song.mixer.size() && t < effects.size(); ++t)
-        for (std::size_t s = 0; s < song.mixer[t].effects.size() && s < effects[t].size(); ++s)
+    if (grossBeatSlotsSerial != lastPublishedShape.serial || grossBeatSlotsMixer != song.mixer.size())
+    {
+        grossBeatSlotsSerial = lastPublishedShape.serial;
+        grossBeatSlotsMixer = song.mixer.size();
+        grossBeatSlots.clear();
+        for (std::size_t t = 0; t < song.mixer.size() && t < effects.size(); ++t)
+            for (std::size_t s = 0; s < song.mixer[t].effects.size() && s < effects[t].size(); ++s)
+                if (grossbeat::midiPicksOf (effects[t][s].get()) != nullptr)
+                    grossBeatSlots.push_back ({ (int) t, (int) s });
+    }
+    if (grossBeatSlots.empty())
+        return;
+    std::vector<std::pair<AutomationTarget, float>> changes;
+    for (const auto& [tt, ss] : grossBeatSlots)
         {
+            const auto t = (std::size_t) tt, s = (std::size_t) ss;
+            if (t >= song.mixer.size() || t >= effects.size() || s >= song.mixer[t].effects.size() || s >= effects[t].size())
+                continue;
             const auto& fx = song.mixer[t].effects[s];
             if (fx.kind != EffectKind::grossBeat)
                 continue;

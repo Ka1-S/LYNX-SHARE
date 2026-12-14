@@ -2093,6 +2093,7 @@ struct SamplerVoice
     int atkFrames = 0, atkK = 0, atkShape = 0;
     float atkCurve = 0.0f, atkX0L = 0.0f, atkX0R = 0.0f;
     bool clipEndHard = false; // the clip's end is a sharp cut (FL: Disabled, a manual side, a seamless join, a fade out)
+    bool endHoldNew = false; // that hold began since the voice last rendered (a joined start on that sample ends it)
     int age = 0;
     int key = 60;
     double noteSemitones = 0.0; // its note's pitch at the start (semitones from the sample's own; round 190pi: a chord slide)
@@ -2164,6 +2165,7 @@ struct SamplerVoice
     bool cutAtEnd = false;            // Fruity Slicer: no end fade, the voice ends with its slice
     bool endByDeclicker = false;      // that fade is the declicking mode's release (modes 1–5, round 167k)
     int offFade = -1;                 // ≥ 0: a looping voice fading out after its note-off (the same table)
+    bool endHold = false;             // an audio clip's sharp end (engine revision 16): the last frame held, fading by endFade
     float holdL = 0.0f, holdR = 0.0f; // the last frame read
 };
 
@@ -2299,6 +2301,7 @@ public:
         flVelocityLaw.store (s.flVelocityLaw);
         liveVelVol.store (s.liveVelVol);
         clipNoteLegacy.store (s.clipNoteLegacy);
+        endReads.store (channel.engineRev >= 16);
         declickMode.store (std::clamp (s.declickMode, 0, 5));
         // with "keep pitch" the sample arrives already stretched (RackState): play at normal speed; the keys then
         // transpose it through each voice's pitch shifter (round 162), so its length stays
@@ -2315,8 +2318,19 @@ public:
         porta.store (s.porta);
         portaBeats.store (std::max (0.0f, s.portaBeats));
         // (with the Misc tab's Levels adjustment Mod X / Mod Y offsets, round 190dz)
+        // Issue #502 (round 190yt, revision 17 on): the offsets also add to the knobs' own automation and to FL's voice
+        // (FL FUN_00fea140: Mod X / Y = (knob + offset) / 256 on sampler-type channels; LYNX's FL voice took the knob
+        // alone), and an automation clip moves them (setLevelModOffsets). The saved offsets stand until a clip says else.
+        const auto onKnobs = channel.engineRev >= 17;
+        modOffsetX.store (onKnobs ? channel.misc.levels.modX : 0.0f, std::memory_order_relaxed);
+        modOffsetY.store (onKnobs ? channel.misc.levels.modY : 0.0f, std::memory_order_relaxed);
+        modOffsetsOnKnobs.store (onKnobs, std::memory_order_relaxed);
         knob (samplerparam::cutoff, adjustedCutoff (s.cutoff, channel.misc.levels.modX));
         knob (samplerparam::resonance, adjustedResonance (s.resonance, channel.misc.levels.modY));
+        if (! automatedKnob[(std::size_t) samplerparam::cutoff].load (std::memory_order_relaxed))
+            cutoffBase.store (s.cutoff, std::memory_order_relaxed);
+        if (! automatedKnob[(std::size_t) samplerparam::resonance].load (std::memory_order_relaxed))
+            resonanceBase.store (s.resonance, std::memory_order_relaxed);
         filterType.store (std::clamp (s.filterType, 0, 3));
         outGain.store (samplerGain (s.gainDb));
         bpm.store (std::max (1.0, songBpm)); // before the mailbox: the synced LFO reads it when updating
@@ -2333,6 +2347,7 @@ public:
                 const auto ppq = std::clamp ((int) s.flChannel[88], 24, 3840);
                 m.flNative = true;
                 m.fl.build (snap.data(), ppq, std::max (1.0, songBpm));
+                m.knobModX = m.fl.modX, m.knobModY = m.fl.modY; // (issue #502: the knobs, before any offset)
                 m.ticksPerSecond = (double) ppq * std::max (1.0, songBpm) / 60.0;
             }
             else if (s.flVolumeEnvelope.size() == 18)
@@ -2453,7 +2468,10 @@ public:
             if (const auto cents = (double) pitch.load() * 100.0 + nextCents; cents != 0.0)
                 startFrame = first + std::max (0.0, startSeconds * sampleRate * flrs::speedFor ((float) cents, base));
         if (asClip) // FL starts an audio clip on a whole source frame (round 110 §1: ceil or round fit, floor is 1 late)
-            startFrame = std::round (startFrame);
+            // (engine revision 16, round 190yk: a tie goes to the even frame, as FL's Round — FL /R render flpgen190yk
+            // clipoffs: a 125 ms start at 44.1 kHz, frame 5512.5, plays from 5512; LYNX's std::round read 5513. Starts
+            // of 1, 3, 5, 7, 13, 241 ticks were already FL's)
+            startFrame = endReads.load (std::memory_order_relaxed) ? std::nearbyint (startFrame) : std::round (startFrame);
 
         if (startFrame >= last + 1.0)
             return;
@@ -2462,6 +2480,14 @@ public:
             for (auto& v : voices)
                 if (v.active)
                     startCut (v, true); // "cut itself": the previous note fades out quickly
+
+        // (revision 16, round 190yk) a start marked joined seamlessly (bit 10: the right piece of a cut) continues the
+        // clip whose end held its last frame on this very sample: that end is cut, as before revision 16, so the two
+        // pieces play as the uncut clip, as FL's render of its own Slice tool's cut does
+        if (asClip && (clipShape & 1024) != 0)
+            for (auto& v : voices)
+                if (v.active && v.endHold && v.endHoldNew)
+                    v.stolen = true, v.fade = 0.0f;
 
         SamplerVoice* target = nullptr;
 
@@ -3231,11 +3257,27 @@ public:
             }
     }
 
+    int keySounding (int key) const noexcept override
+    {
+        // held (not released), or released and playing on as FL's sampler voice without a volume envelope does (FL's
+        // mono-gap render: the taken-over voice is such a one). A voice in its envelope's release counts as ended: FL's
+        // law for taking one over is not measured, so a new voice starts there as before revision 17.
+        if (clipMode)
+            return -1;
+        const auto ringsOn = modulation.fl.recs[1].enabled == 0;
+        for (const auto& v : voices)
+            if (v.active && v.key == key && ! v.stolen
+                && (v.stage < 3 || (v.flVoice && ringsOn && ! v.flEnvelope && v.offFade < 0)))
+                return 1;
+        return 0;
+    }
     bool clipSounding (int key) const noexcept override
     {
         // (issue #446, round 190wc: a stolen voice is fading out, as a muted clip's does)
+        // (round 190yt: so is a voice whose sharp end holds its last frame, engine revision 16 — the note-off of a clip
+        // muted while it plays ends it so, and an unmute must start the clip again, as before revision 16)
         for (const auto& v : voices)
-            if (v.active && v.key == key && ! v.stolen)
+            if (v.active && v.key == key && ! v.stolen && ! v.endHold)
                 return true;
         return false;
     }
@@ -3270,7 +3312,23 @@ public:
                 for (auto& v : voices)
                     if (v.active && v.key == key && ! v.stolen)
                     {
-                        if (v.clipEndHard)
+                        if (v.clipEndHard && endReads.load (std::memory_order_relaxed) && declickMode.load (std::memory_order_relaxed) < 2)
+                        {
+                            // Engine revision 16 (round 190yk, E-fades 12a230): FL ends the clip's region as it ends a
+                            // sample: the last frame held, fading out with the 441-entry end table in declick mode 0 and
+                            // with mode 1's follower release in mode 1 (FL /R renders flpgen190yk fades / clipend: mode 0
+                            // within 2 LSB of hold x table); before, the voice went silent on the sample (a click of the
+                            // last value's size). (Modes 2-5 cut sharply only for a Disabled end or a fade out: as before.)
+                            if (! v.endHold)
+                            {
+                                v.endHold = v.endHoldNew = true;
+                                if (declickMode.load (std::memory_order_relaxed) == 0)
+                                    v.endFade = 0;
+                                else
+                                    startCut (v, false);
+                            }
+                        }
+                        else if (v.clipEndHard)
                         {
                             v.stolen = true;
                             v.fade = 0.0f;
@@ -3426,6 +3484,11 @@ public:
             return;
         static constexpr double attackMs[] = { 0.0, 4.0, 4.0, 20.0, 100.0, 200.0 };
         if (mode == 0)
+            return;
+        // Engine revision 16 (round 190yk, E-fades 12a230): a clip that starts on its sample's first frame takes no
+        // attack in modes 1 / 2 (FL /R render flpgen190yk clipstart: the same clip from frame 0 starts at full level, from
+        // 0.25 beat in with the 4 ms transient); modes 3-5 are not measured there and keep it
+        if (mode <= 2 && endReads.load (std::memory_order_relaxed) && v.position <= v.first)
             return;
         v.atkFrames = std::max (1, (int) std::nearbyint (attackMs[mode] * 0.001 * sampleRate));
         v.atkShape = mode <= 2 ? 2 : 3;
@@ -3589,6 +3652,7 @@ public:
         {
             if (! v.active || v.data == nullptr || v.flVoice)
                 continue;
+            v.endHoldNew = false; // (round 190yk: only a start on the hold's own sample ends it)
             auto& voiceShift = shifts[(std::size_t) (&v - voices.data())];
             if (voiceShift.on && voiceShift.reprime && (! voiceShift.primed || primeBudget > 0)) // (round 190ud: the channel's pitch moved)
                 restartShift (v, voiceShift);
@@ -3598,6 +3662,9 @@ public:
             const auto* l = v.data->leftData();
             const auto* r = v.data->rightData();
             const auto lastFrame = std::min ((double) (v.data->frames() - 1), v.last);
+            // a held clip end (revision 16, set only by a note-off between blocks) reads as past the end: one test per
+            // sample for both (round 190yk: three per sample cost perfbench "stream" +4 % instructions)
+            const auto endAt = v.endHold ? -1.0 : lastFrame;
             // the note's own Mod X / Y: its own filter, from the channel's moved by the note (issue #63)
             const auto ownFilter = v.noteCut != 0.0f || v.noteRes != 0.0f;
             const auto voiceFc = ownFilter ? notemod::cutoff (fc, v.noteCut) : fc;
@@ -3620,7 +3687,7 @@ public:
                     ++v.loops;
                 }
 
-                const auto pastEnd = (double) flrs::wholeFrames (v.position) > lastFrame || v.position < v.first;
+                const auto pastEnd = (double) flrs::wholeFrames (v.position) > endAt || v.position < v.first;
                 // FL holds an audio clip's last value as DC to the clip's end (its note-off): the clip does not end with
                 // the sample (FL renders, REA_rodada167l §1 / round 168j); other voices end with their region.
                 // Round qafix190kq (QA-6 of 0.1.30): a NOTE of an audio clip channel (a step, a Piano roll note; keys below
@@ -3664,10 +3731,21 @@ public:
                     }
                 }
 
-                float sl, sr;
+                float sl, sr, holdGain = 1.0f;
                 auto& ks = shifts[(std::size_t) (&v - voices.data())];
-                if (pastEnd) // (clips only, above)
+                if (pastEnd) [[unlikely]] // (clips only, above; or the clip's held sharp end, revision 16: endAt)
+                {
                     sl = v.holdL, sr = v.holdR;
+                    if (v.endHold && v.endFade >= 0) [[unlikely]] // FL's 10 ms end fade of the held frame (round 190yk; mode 1: its release)
+                    {
+                        if (v.endFade >= (int) flvp::endTable().size())
+                        {
+                            v.active = false;
+                            break;
+                        }
+                        holdGain = flvp::endTable()[(std::size_t) v.endFade++];
+                    }
+                }
                 else
                 {
                     if (ks.on)
@@ -3719,7 +3797,7 @@ public:
 
                 clipAttack (v, sl, sr);
                 cutFollow (v, sl, sr);
-                auto gain = v.velocity * v.fade * v.env * v.lfoGain * v.zoneGain;
+                auto gain = v.velocity * v.fade * v.env * v.lfoGain * v.zoneGain * holdGain;
 
                 if (v.flEnvelope)
                 {
@@ -3977,7 +4055,11 @@ public:
                         }
                         endGain = table[(std::size_t) v.endFade++];
                     }
-                    sl = v.holdL, sr = v.holdR;
+                    if (! v.endByDeclicker && ! v.reversed && v.position >= v.first && ! shifts[(std::size_t) (&v - voices.data())].on
+                        && endReads.load (std::memory_order_relaxed))
+                        readFrame (v, l, r, lastFrame, false, sl, sr, v.rate * v.pitchMul * bendMul);
+                    else
+                        sl = v.holdL, sr = v.holdR;
                 }
                 else
                 {
@@ -4067,7 +4149,9 @@ public:
     // FL's sampler read (REA_rodada69 §1): the kernel's taps around the read position, frames outside the region
     // repeating its first/last frame, taps past the loop end wrapping to the loop start (and, once the voice has
     // looped, taps before the loop start wrapping to its end), a reversed voice reading the region backwards
-    void readFrame (SamplerVoice& v, const float* l, const float* r, double lastFrame, bool looping, float& outL, float& outR, double speed) noexcept
+    // (always inlined: revision 16's fourth call, the end tail's read, tipped GCC's choices in render(); with the held
+    // end folded into pastEnd above, perfbench "stream" is +1.0 % instructions instead of +4.0 %, round 190yk)
+    [[gnu::always_inline]] inline void readFrame (SamplerVoice& v, const float* l, const float* r, double lastFrame, bool looping, float& outL, float& outR, double speed) noexcept
     {
         v.kernel.setSpeed (speed);
         const auto half = v.kernel.halfWidth;
@@ -4080,7 +4164,8 @@ public:
         // at the original rate on a whole frame FL copies the sample instead of interpolating
         if (speed == 1.0 && frac == 0.0)
         {
-            const auto q = v.reversed ? first + last - whole : whole;
+            const auto at = std::min (whole, last); // (past the end only from engine revision 16: the end fade reads on)
+            const auto q = v.reversed ? first + last - at : at;
             outL = l[q];
             outR = r[q];
             return;
@@ -4221,6 +4306,23 @@ private:
         }
     }
 
+    // Issue #502 (round 190yt): the Levels adjustment's Mod X / Y offsets on the knobs (revision 17 on; else 0 and off)
+    std::atomic<bool> modOffsetsOnKnobs { false };
+    std::atomic<float> modOffsetX { 0.0f }, modOffsetY { 0.0f };
+    std::atomic<float> cutoffBase { 20000.0f }, resonanceBase { 0.0f }; // the knobs without the offsets (song or clip)
+
+    // FL's voice: its Mod X / Y with the offsets, as addLevelOffsets adds them to the other FL engines' (audio thread)
+    void applyFlModOffsets() noexcept
+    {
+        if (! modulation.flNative || ! modOffsetsOnKnobs.load (std::memory_order_relaxed))
+            return;
+        const auto add = [] (std::int32_t knob, float offset) {
+            return offset == 0.0f ? knob : std::clamp (knob + (std::int32_t) std::lround (offset * 256.0f), 0, 256);
+        };
+        modulation.fl.modX = add (modulation.knobModX, modOffsetX.load (std::memory_order_relaxed));
+        modulation.fl.modY = add (modulation.knobModY, modOffsetY.load (std::memory_order_relaxed));
+    }
+
 public:
     // an automation clip on one of the Sampler's knobs (samplerparam, issue #12). Audio thread.
     void setParameter (int index, float value) noexcept override
@@ -4228,7 +4330,39 @@ public:
         if (index < 0 || index >= samplerparam::count)
             return;
         automatedKnob[(std::size_t) index].store (true, std::memory_order_relaxed);
-        storeKnob (index, samplerparam::toNatural (index, value));
+        const auto natural = samplerparam::toNatural (index, value);
+        if (modOffsetsOnKnobs.load (std::memory_order_relaxed) && (index == samplerparam::cutoff || index == samplerparam::resonance))
+        {
+            // (revision 17: FL's knob + offset; the clip moves the knob, the offset stays added)
+            if (index == samplerparam::cutoff)
+            {
+                cutoffBase.store (std::clamp (natural, 20.0f, 20000.0f), std::memory_order_relaxed);
+                storeKnob (index, adjustedCutoff (std::clamp (natural, 20.0f, 20000.0f), modOffsetX.load (std::memory_order_relaxed)));
+            }
+            else
+            {
+                resonanceBase.store (std::clamp (natural, 0.0f, 1.0f), std::memory_order_relaxed);
+                storeKnob (index, adjustedResonance (std::clamp (natural, 0.0f, 1.0f), modOffsetY.load (std::memory_order_relaxed)));
+            }
+            return;
+        }
+        storeKnob (index, natural);
+    }
+
+    // Issue #502 (round 190yt): a clip on the Levels adjustment's Mod X / Y offsets (revision 17 on). Audio thread.
+    void setLevelModOffsets (float x, float y) noexcept override
+    {
+        if (! modOffsetsOnKnobs.load (std::memory_order_relaxed) || ! std::isfinite (x) || ! std::isfinite (y))
+            return;
+        x = std::clamp (x, -1.0f, 1.0f);
+        y = std::clamp (y, -1.0f, 1.0f);
+        if (x == modOffsetX.load (std::memory_order_relaxed) && y == modOffsetY.load (std::memory_order_relaxed))
+            return;
+        modOffsetX.store (x, std::memory_order_relaxed);
+        modOffsetY.store (y, std::memory_order_relaxed);
+        storeKnob (samplerparam::cutoff, adjustedCutoff (cutoffBase.load (std::memory_order_relaxed), x));
+        storeKnob (samplerparam::resonance, adjustedResonance (resonanceBase.load (std::memory_order_relaxed), y));
+        applyFlModOffsets();
     }
 
 private:
@@ -4266,6 +4400,7 @@ private:
         double ticksPerSecond = 0; // FL steps it once per sequencer tick
         bool flNative = false;     // FL's whole sampler voice (SamplerSettings::flChannel)
         flvp::Settings fl {};
+        std::int32_t knobModX = 256, knobModY = 0; // (issue #502: fl's Mod X / Y knobs before the Levels offsets)
     };
     SettingsMailbox<Modulation> envelopeMailbox;
     Modulation modulation;
@@ -4277,6 +4412,7 @@ private:
         anyLfo = false;
         if (modulation.flNative)
             modulation.fl.setRate (sampleRate); // FLEngine FUN_006a0230: ratio 44100/fs, ramp limit ratio·0.001
+        applyFlModOffsets(); // (issue #502, revision 17 on)
 
         for (std::size_t e = 0; e < 2; ++e)
             modEnv[e] = ModCoefficients::make (modulation.envelopes[e], sampleRate);
@@ -4329,6 +4465,11 @@ private:
         return std::pow (1.0f - a + a * std::clamp (velocity, 0.0f, 1.0f), 1.27f);
     }
     std::atomic<bool> clipNoteLegacy { false }; // SamplerSettings::clipNoteLegacy (round 190lq)
+    // Round 190yk (ChannelDef::engineRev 16 on, E-resampling): past the sample's end the voice keeps reading — the
+    // interpolator's taps past the last frame are that frame, as before the end — while FL's end table fades it out,
+    // as FL's render does (before: the last frame read was held, so a transposed voice faded from where the kernel
+    // stood instead of settling on the sample's last value)
+    std::atomic<bool> endReads { false };
     std::atomic<int> declickMode { 0 };
 };
 } // namespace

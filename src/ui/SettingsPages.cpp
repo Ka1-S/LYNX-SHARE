@@ -1432,7 +1432,7 @@ private:
             resamplingBox.addItem (tr ("{0}-point sinc", { juce::String (flsettings::interpolationPoints (index)) }), index);
         }
         resamplingBox.setSelectedId (flsettings::clampInterpolation (o.interpolation.load()), juce::dontSendNotification);
-        styleNote (resamplingNote, tr ("64-point sinc and higher use much more CPU while playing. An export always uses 32-point sinc."));
+        styleNote (resamplingNote, tr ("64-point sinc and higher use much more CPU while playing. An export with 'HQ for all plugins' on uses 32-point sinc; without it, this setting."));
         resamplingNote.setVisible (o.interpolation.load() >= flsettings::interpolationHeavyFrom);
         resamplingBox.onChange = [this] {
             const auto index = flsettings::clampInterpolation (resamplingBox.getSelectedId());

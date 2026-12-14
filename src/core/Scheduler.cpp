@@ -824,6 +824,11 @@ NoteEvent audioClipNote (const Song& song, const Clip& clip, std::size_t clipInd
                              || (side == 0 && clipops::declickChoice (clip, side) == clipops::declickJoined);
             bits |= (std::uint16_t) ((off ? (side == 0 ? 32 : 64) : 0) | (clipops::manualFade (clip, side) ? (side == 0 ? 128 : 256) : 0));
         }
+        // (round 190yk: a START marked joined seamlessly also sets bit 10 — engine revision 16 holds a sharp end's last
+        // frame under FL's end fade, but not the left piece's that this start continues: FL's render of its own cut
+        // equals the uncut clip)
+        if (clipops::declickChoice (clip, 0) == clipops::declickJoined)
+            bits |= 1024;
         return bits;
     };
     e.fadeShape |= declickBits();
@@ -1015,7 +1020,7 @@ void scheduleClip (const Song& song, const Clip& clip, std::size_t clipIndex, do
             if (note.muted || start >= clip.offset + clip.length)
                 continue;
 
-            const auto timing = noteTiming (note, song.swing, channelOf (&song.channels.vec(), note.channel));
+            const auto timing = noteTiming (note, scheduledSwing (song.swing, song.swingEighths), channelOf (&song.channels.vec(), note.channel));
             auto grooveShift = (std::int64_t) 0;
             auto grooveVelocity = note.velocity;
             if (clipGroove != nullptr)

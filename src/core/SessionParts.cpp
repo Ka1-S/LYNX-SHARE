@@ -150,6 +150,7 @@ Song extract (const Song& song, std::uint32_t tag)
     part.beatsPerBar = song.beatsPerBar;
     part.beatUnit = song.beatUnit;
     part.swing = song.swing;
+    part.swingEighths = song.swingEighths; // (issue #479)
     part.masterPitch = song.masterPitch;
     part.projectId = song.projectId;
     part.nextUid = song.nextUid;

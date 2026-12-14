@@ -117,6 +117,7 @@ public:
             clean = true;
         quiet = 0;
         known = false;
+        skipped = 0;
     }
     // the effect's setSidechain / setSidechain2 (k 0 / 1): a side input it reads; sound there runs the block and ends the
     // clean state (null = none)
@@ -151,6 +152,15 @@ public:
     }
     // a parameter set outside process() (automation of a plugin-style parameter, a timed point): run the next block
     void wake() noexcept { quiet = 0; }
+    // Round 190yp: the samples skipped since the last call (the blocks this Guard slept through). An effect whose rest
+    // still moves with time alone (an LFO turning, a write index) replays exactly that much of it when it runs again, at
+    // the start of its next block that is not skipped; reset() forgets them (the state starts again).
+    std::int64_t takeSkipped() noexcept
+    {
+        const auto s = skipped;
+        skipped = 0;
+        return s;
+    }
     // the effect's own exact test, after a tail: its whole state is back where zeros leave it as it is (round 190yf)
     void rested() noexcept
     {
@@ -191,6 +201,7 @@ private:
         if (! inZero || quiet < hold || ! same (p, tempo))
             return false;
         pending = false; // skipped: nothing to count
+        skipped += n;
         skippedBlocks().fetch_add (1, std::memory_order_relaxed);
         return true;
     }
@@ -230,7 +241,7 @@ private:
     bool pending = false, silentIn = false, inZero = false;
 
     double holdSeconds;
-    std::int64_t hold = 48001, quiet = 0;
+    std::int64_t hold = 48001, quiet = 0, skipped = 0;
     bool clean = true, known = false, resetCleans = true;
     EffectParams params {};
     double bpm = 0.0;

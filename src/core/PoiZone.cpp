@@ -1,6 +1,7 @@
 #include "core/PoiZone.h"
 #include "core/HostSlide.h"
 #include "core/FlCalls.h"
+#include "core/FxSleep.h" // round 190yp: fxsleep::enabled()
 
 #include <algorithm>
 #include <array>
@@ -1873,6 +1874,16 @@ public:
             return false;
         return std::none_of (std::begin (slots), std::end (slots), [] (const Slot& s) { return s.on; });
     }
+    // round 190yp: idle() in two parts — no voice and no slot on (the scan of 1 024 voices and 128 slots, which only
+    // renders and notes change) and the rest
+    bool voicesIdle() const noexcept
+    {
+        return ! eng.anyActive() && std::none_of (std::begin (slots), std::end (slots), [] (const Slot& s) { return s.on; });
+    }
+    bool restIdle() const noexcept
+    {
+        return eng.arpStopped && ! ((eng.delay.on || eng.chorus.on) && fxQuiet < (long long) (eng.fs * 2.0) + chunkMax);
+    }
 
     // one Gen_Render of n samples; songBeats ≥ 0 while the transport plays (song position at the first sample)
     void render (float* outL, float* outR, int n, double songBeats) noexcept
@@ -1939,6 +1950,7 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        voicesKnown = -1; // (round 190yp)
         take();
         rate.store (sr);
         {
@@ -1989,6 +2001,7 @@ public:
     // automation of a parameter (round 168n): the clip's 0…1 over the parameter's range, as the editor's knob
     void setParameter (int index, float value) noexcept override
     {
+        voicesKnown = -1; // (round 190yp)
         take();
         if (const auto* p = findEngineParam (poizoneParams(), index); p != nullptr && std::isfinite (value) && plugin != nullptr)
             plugin->eng.setParam (index, p->raw (value));
@@ -1996,6 +2009,7 @@ public:
 
     void noteOn (int key, float velocity) noexcept override
     {
+        voicesKnown = -1; // (round 190yp)
         take();
         if (plugin == nullptr)
             return;
@@ -2013,6 +2027,7 @@ public:
 
     void noteOff (int key) noexcept override
     {
+        voicesKnown = -1; // (round 190yp)
         // (round 190ej: FL's PoiZone keeps one note per key: a later note of the key takes it over and only the end of
         // the note holding it ends it; the earlier note's end does nothing [EXEC: /R render, round 190ej])
         if (! owners.ends (key, endingNoteId()))
@@ -2027,13 +2042,14 @@ public:
     void setChannelPitchNow (float knob, float rest) noexcept override
     {
         live.set (knob, rest);
-        if (plugin != nullptr)
+        if (plugin != nullptr && ! (voicesKnown == 1 && fxsleep::enabled())) // (round 190yp: no slot on, nothing to move)
             plugin->followPitch (live.now());
     }
 
     bool followsChannelPorta() const noexcept override { return true; } // (round 168l: HostSlide::anchor)
     void slideTo (int key, float cents, float samples) noexcept override
     {
+        voicesKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
             plugin->slideTo (100.0 * (std::clamp (key, 0, 127) - 60) + (double) pitchCents.load() + (double) cents, samples);
@@ -2041,13 +2057,24 @@ public:
 
     void allNotesOff() noexcept override
     {
+        voicesKnown = -1; // (round 190yp)
         take();
         if (plugin != nullptr)
             for (int k = 0; k < 128; ++k)
                 plugin->noteOff (k);
     }
 
-    bool idle() const noexcept override { return plugin == nullptr || (plugin->idle() && calls.drained()); }
+    bool idle() const noexcept override
+    {
+        if (plugin == nullptr)
+            return true;
+        if (! fxsleep::enabled())
+            return plugin->idle() && calls.drained();
+        // round 190yp: the same answer, the voice / slot scan kept until a render, a note or a parameter can change it
+        if (voicesKnown < 0)
+            voicesKnown = plugin->voicesIdle() ? 1 : 0;
+        return voicesKnown != 0 && plugin->restIdle() && calls.drained();
+    }
 
     void setSongPosition (double ticks) noexcept override
     {
@@ -2059,6 +2086,7 @@ public:
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
+        voicesKnown = -1; // (round 190yp)
         take();
         if (plugin == nullptr)
             return;
@@ -2115,6 +2143,7 @@ private:
 
     void take() noexcept
     {
+        voicesKnown = -1; // (round 190yp)
         if (clearPlugin.exchange (false))
             delete retired.exchange (plugin.release());
         if (auto* p = incoming.exchange (nullptr))
@@ -2155,6 +2184,7 @@ private:
 
     std::unique_ptr<Plugin> plugin;
     LiveParamQueue liveParams;
+    mutable int voicesKnown = -1; // round 190yp: Plugin::voicesIdle() since the last render / note / parameter (−1: unknown)
     std::atomic<Plugin*> incoming { nullptr }, retired { nullptr };
     std::atomic<bool> clearPlugin { false };
     std::mutex buildMutex; // configure (UI thread) and prepare build plugins; the audio thread only takes them

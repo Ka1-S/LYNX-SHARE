@@ -1045,6 +1045,7 @@ struct Setup
     int ppq = 96;
     double tempo = 140.0;
     float beats = 0.0f;
+    std::int32_t knobModX = 256, knobModY = 0; // (issue #502: the snapshot's Mod X / Y before the Levels offsets)
 };
 
 // What FL hands the plugin as the sample's beat count (Dispatcher 0x13): the WAV's ACID beats, else the channel's
@@ -1095,6 +1096,7 @@ public:
         const auto tempo = bpm > 0.0 ? bpm : 140.0;
         const auto beats = hostBeats (channel, sample.get());
         const auto levelX = channel.misc.levels.modX, levelY = channel.misc.levels.modY; // (round 190rt, issue #311)
+        levelsLive.store (channel.engineRev >= 17, std::memory_order_relaxed); // (issue #502)
         if (channel.pluginState == state && ppq == lastPpq && tempo == lastTempo && beats == lastBeats && levelX == lastLevelX
             && levelY == lastLevelY)
             return;
@@ -1105,6 +1107,8 @@ public:
         auto s = std::make_unique<Setup>();
         s->P = p;
         std::memcpy (s->snap.data(), channel.pluginState.data() + 64, snapshotSize);
+        std::memcpy (&s->knobModX, s->snap.data() + 0x15c, 4);
+        std::memcpy (&s->knobModY, s->snap.data() + 0x160, 4);
         flvoice::addLevelOffsets (s->snap.data(), levelX, levelY);
         s->ppq = ppq, s->tempo = tempo, s->beats = beats;
         state = channel.pluginState, lastPpq = ppq, lastTempo = tempo, lastBeats = beats, lastLevelX = levelX, lastLevelY = levelY;
@@ -1207,6 +1211,14 @@ public:
 
     bool idle() const noexcept override { return engine.count == 0; }
     int voicesSounding() const noexcept override { return engine.count; } // (issue #496)
+    // round 190yt (channel Mono, revision 17): a voice of this key not yet released (a released one is not taken over)
+    int keySounding (int key) const noexcept override
+    {
+        for (int i = 0; i < engine.count; ++i)
+            if (const auto& v = engine.voices[(std::size_t) engine.order[(std::size_t) i]]; v.key == key && ! v.proc.released)
+                return 1;
+        return 0;
+    }
 
     // automation (round 168q): the clip's 0…1 over the knob's range; "Key to" too. The transients source and tempo
     // lock re-slice the sample: those follow the channel's state, not the clip.
@@ -1346,11 +1358,29 @@ private:
             engine.beats = current.beats;
             useSlices (current.P.sliceMode);
             std::memcpy (engine.snap.data(), current.snap.data(), snapshotSize);
+            levelOffsets.knobX = current.knobModX, levelOffsets.knobY = current.knobModY; // (issue #502)
+            levelOffsets.live = levelsLive.load (std::memory_order_relaxed);
+            levelOffsets.write (engine.snap.data(), engine.S.modX, engine.S.modY);
             engine.timing (current.ppq, current.tempo);
             engine.update();
             retired.store (s);
         }
     }
+
+public:
+    // Issue #502 (round 190yt, revision 17 on): a clip on the Levels adjustment's Mod X / Y offsets moves the channel
+    // filter's Mod X / Y (Settings::modX / modY, read by every filter step), as the saved offsets do at configure
+    void setLevelModOffsets (float x, float y) noexcept override
+    {
+        take();
+        levelOffsets.live = levelsLive.load (std::memory_order_relaxed);
+        if (levelOffsets.take (x, y))
+            levelOffsets.write (engine.snap.data(), engine.S.modX, engine.S.modY);
+    }
+
+private:
+    flvoice::LiveLevelOffsets levelOffsets; // (audio thread)
+    std::atomic<bool> levelsLive { false };
 
     static constexpr int blockSize = 512;
     static constexpr double ppq = (double) lynx::ppq; // LYNX's song ticks per beat (setSongPosition): 960

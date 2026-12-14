@@ -58,6 +58,10 @@ public:
     // out. The rack asks it when Playlist mutes change while playing: a clip un-muted under the song position starts again
     // mid-way only where it does not sound. Instruments that never play clips answer true (nothing to start).
     virtual bool clipSounding (int /*key*/) const noexcept { return true; }
+    // Round 190yt (FL's Mono, channelpoly::Mode::voiceLife): 1 when a voice started by this key still sounds (held or in
+    // its release, not being stolen), 0 when none does (key −1: none), −1 when the instrument cannot tell (the channel's
+    // Mono then follows the held keys, as before revision 17)
+    virtual int keySounding (int /*key*/) const noexcept { return -1; }
     virtual void allNotesOff() noexcept = 0;
     // A cut group's "cut" (another note of the group starts): the sound stops; a Patcher's VFX nodes keep the notes
     // they hold, as FL's do (round 165d: FL's Arpeggiator script on a "cut itself" Patcher keeps arpeggiating a chord
@@ -231,6 +235,12 @@ public:
     virtual void handOverClipKey (int /*fromKey*/, int /*toKey*/) noexcept {}
     // Round 190ts: as Effect::setStoppedSleep (a generator Patcher's graph may sleep; asleep, idle() says so)
     virtual void setStoppedSleep (bool /*on*/) noexcept {}
+    // Issue #502 (round 190yt, ChannelDef::engineRev 17 on): the Misc tab's Levels adjustment Mod X / Mod Y offsets as an
+    // automation clip has them in this block (−1…1, FL's −256…256 / 256). FL adds them to the channel's Mod X / Y knob in
+    // one place (FUN_00fea140: (knob + offset) / 256 on sampler-type channels), the same value the knob's own automation
+    // moves, so an engine takes them through its Mod X / Y knob path. Called every block while a clip drives either
+    // (only then); configure() keeps applying the saved offsets as before. Audio thread, no allocation.
+    virtual void setLevelModOffsets (float /*modX*/, float /*modY*/) noexcept {}
     // The notes it sent out in its renders since the last call (a hosted plugin's MIDI output, FL's wrapper "Output
     // port", round 149): fills `out` with up to `max` and returns how many.
     struct MidiOutNote

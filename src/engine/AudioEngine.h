@@ -2212,6 +2212,11 @@ private:
     void failRemoteHistory (bool uncertain);
     static juce::String remoteDeviceStateHashOf (const Song&);
     RackState lastPublishedShape; // channels + instruments of the last snapshot, to reuse voices
+    // round 190yt (D6): the snapshot's Gross Beat slots (pumpGrossBeatPicks), listed for this serial / mixer size
+    std::vector<std::pair<int, int>> grossBeatSlots;
+    std::uint64_t grossBeatSlotsSerial = ~std::uint64_t { 0 };
+    std::size_t grossBeatSlotsMixer = 0;
+    int latencyPollTicks = 0; // (round 190yt, D6: stopped, the latency walk runs every 6th tick)
     bool liveDevice = false; // (round 190qh) an engine made to play on an audio device (the app's); exports have none
     // Round 190un (issue #381, core/StretchDefer.h): the stretches of keep-pitch channels are rendered off the message
     // thread (a new tempo, other warp markers) while the channel's running instrument plays on; the engine's timer builds

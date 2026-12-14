@@ -120,6 +120,9 @@ public:
     void render (float* left, float* right, int n, float finalVol, float finalPan) noexcept;
 
     bool idle() const noexcept; // no voice, and the effects have been silent for 2 s
+    // round 190yp: while idle(), what render (n, …) does (only the running time advances), without buffers: the blocks
+    // the rack skipped, replayed before the next one
+    void advanceIdle (int n) noexcept;
     int activeVoices() const noexcept;
     // the patch follows the plugin's running time (GLOBAL LFOs, GLOBAL operator phase): render() must keep being
     // called while no voice sounds, as FL calls Gen_Render every block

@@ -2,9 +2,11 @@
 #include "core/Slayer.h"
 #include "core/Utf8Path.h"
 #include "core/HostSlide.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cfenv>
 #include <cmath>
 #include <cstdio>
@@ -315,6 +317,12 @@ struct Engine
     void resume() noexcept;
     void process (float* outL, float* outR, int n) noexcept;
     double tempo = 120.0;
+    // Round 190yp (sleep, bit for bit): whether the engine rests — every string cut, no envelope, event or strum left, an
+    // effect that does nothing while no string sounds — so that each further process() of silence writes exact zeros and
+    // only moves its counters; restFor (n, piece) moves them as the host's render of n samples (process() calls of at most
+    // `piece` samples) would have.
+    bool resting() const noexcept;
+    void restFor (int n, int piece) noexcept;
 
     // internals
     void reset() noexcept;
@@ -334,6 +342,7 @@ struct Engine
     int popHeld (int key) noexcept;
     void envelopes() noexcept;
     void strings (float* out, int n) noexcept;
+    void restHead() noexcept;
     void effects (float* l, float* r, int n) noexcept;
     void biquad (int type, float gain, float freq, float sr, float bw, int idx) noexcept;
     ld eqSection (float x, int idx) noexcept;
@@ -880,6 +889,115 @@ void Engine::process (float* outL, float* outR, int n) noexcept
     {
         outL[i] = F ((ld) bufL[(std::size_t) i] + (ld) outL[i]);
         outR[i] = F ((ld) bufR[(std::size_t) i] + (ld) outR[i]);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ rest (round 190yp)
+// The engine at rest: process() of silence would write exact +0 and change only counters. Why each condition:
+//  - no queued event (handled at a chunk boundary: it would start or change something) and no strum in progress
+//    (strumCount 0: the next strum note resets strumChunks, so its count no longer matters);
+//  - every string off: gate 0 (strings() would release it), envelope off (envelopes() would move it) and cut (its
+//    release timer past 0.2 s, or a strum delay that no envelope counts down, or the engine's own idle >= 4 path), so
+//    strings() writes nothing and leaves `active` 0;
+//  - with `active` 0 the amp, the EQ and the cabinet are skipped; the effect must then do nothing either: none (0), the
+//    pre-amp effects 2…8 and the leslie / tremolo after the amp (12, 13), which all skip while no string sounds. The
+//    others never rest: the phasers (1, 11) and the multitap (15) add the engine's 1e-18 guard to their input, so
+//    their output is never exactly zero; the chorus, flanger and dub delay (9, 10, 14) move their LFO / write index
+//    every sample (left running: their cost is the effect's own).
+bool Engine::resting() const noexcept
+{
+    if (qCount != 0 || strumCount != 0)
+        return false;
+    X87Mode fpu (true); // (process()'s mode: the same truncation in fistp, F and the comparisons)
+    const int fx = fistp ((ld) F ((ld) prm[20] * (ld) 15.989999771118164f));
+    if (! (fx == 0 || (fx >= 2 && fx <= 8) || fx == 12 || fx == 13))
+        return false;
+    for (const auto& s : str)
+        if (s.gate != 0.0f || s.envState != 0
+            || (idle < 4 && s.delay == 0 && (ld) rate * (ld) 0.20000000298023224f > (ld) s.releaseTimer))
+            return false;
+    return true;
+}
+
+// what strings() does to a resting engine before its strings (the same statements): done again in a later call, it
+// changes nothing (the mode and the flags are taken, no string is gated), so restFor does it once
+void Engine::restHead() noexcept
+{
+    active = 0;
+    M (0x85c) = bitsF (0x37be37c6);
+    M (0x858) = F ((ld) 1.0f / (ld) rate);
+    const int mode = ftol (F ((ld) P (24) * (ld) 5.989999771118164f));
+    if (lastMode != mode)
+    {
+        lastMode = mode;
+        for (auto& s : str)
+            releaseAny (ftol ((ld) s.note));
+        strumCount = 0;
+        heldKeys.fill (0);
+        heldCount = 0;
+    }
+    if (flags != prevFlags)
+    {
+        prevFlags = flags;
+        if (flags == 0)
+            for (auto& s : str)
+                if (s.held == 0)
+                    releaseAny (ftol ((ld) s.note));
+    }
+    for (int k = 0; k < 6; ++k)
+    {
+        auto& s = str[(std::size_t) k];
+        if (s.gate != 0.0f && ((ld) rate * (ld) 0.20000000298023224f <= (ld) s.releaseTimer || idle >= 4))
+        {
+            releaseAny (k);
+            if (flags != 0)
+                s.releaseTimer = 1.0e9f;
+        }
+    }
+    M (0x864) = 0.0f;
+}
+
+// process() of silence, piece by piece as the host's render() calls it, without the sound: the chunk counter, the
+// strings' and effects' counters (no event queued, every envelope off: resting())
+void Engine::restFor (int n, int piece) noexcept
+{
+    if (n <= 0)
+        return;
+    X87Mode fpu (true);
+    restHead();
+    // each strings() + effects() call (a segment of `len` samples): the strum chunk count, the strings' ages (while the
+    // engine's own idle count is under 4; then every string is skipped, cut), the feedback read index; effects(): the
+    // EQ coefficients are worked out again before any use, the silent block's sum is 0 (the idle count moves while a
+    // latch or the sustain is on), the effect and the amp do nothing while `active` is 0 (resting())
+    const auto segment = [this] (int len) noexcept {
+        ++strumChunks;
+        if (idle < 4)
+            for (auto& s : str)
+                ++s.age;
+        fbRead += len;
+        if (flags != 0)
+            ++idle;
+    };
+    for (int done = 0; done < n;)
+    {
+        const int m = std::min (n - done, piece);
+        int remaining = m;
+        while (remaining != 0)
+        {
+            const int k = fistp ((ld) chunkCounter);
+            if (k > remaining)
+            {
+                chunkCounter = F ((ld) chunkCounter - (ld) remaining);
+                segment (remaining);
+                break;
+            }
+            remaining -= k;
+            if (k != 0)
+                segment (k);
+            const ld chunk = (ld) rate * (ld) 0.004999999888241291f;
+            chunkCounter = F (((ld) chunkCounter - (ld) k) + chunk);
+        }
+        done += m;
     }
 }
 
@@ -2494,7 +2612,45 @@ public:
         if (engine == nullptr || index < 0 || index >= 29 || ! std::isfinite (value))
             return;
         const auto v = (int) std::nearbyint ((double) std::clamp (value, 0.0f, 1.0f) * (double) paramMax[index]);
+        if (openChunk > 0 && index < 28 && pendingCount < (int) pending.size())
+        {
+            // (round 190yp: a chunk was begun and not rendered yet: it either renders next — the value goes in first —
+            // or it was skipped asleep — the value goes in after its counters moved, at the next beginChunk; see idle())
+            pending[(std::size_t) pendingCount++] = { index, v };
+            return;
+        }
         send (index, v);
+    }
+
+    // Round 190yp (sleep, bit for bit; gated on fxsleep::enabled()): the rack skips render() while idle() is true and
+    // no note comes. True only when skipping is exact: no key held, no slide, no settings / pitch / engine change waiting,
+    // and the engine resting (Engine::resting(): every further render would write exact +0.0f and move only counters).
+    // A skipped chunk's counters are moved at the next beginChunk (Engine::restFor: the same pieces render() would have
+    // processed). Notes and the bend queue MIDI events, which a skipped chunk would not have seen (it rendered before
+    // them) and restFor never handles; a parameter (setParameter) that arrives while a chunk is begun but not rendered
+    // waits for that chunk (`pending`: applied before it renders, or after its counters if it was skipped) — so the
+    // latch (parameter 26, the engine's idle count) and the mode change land on the same process() call as when awake.
+    // Channel volume / pan are output gains only (0 · g = 0); tempo is read again by every process().
+    bool idle() const noexcept override
+    {
+        // (openChunk: asked between beginChunk and the chunk's render, as the rack asks; a host that skips render()
+        // without beginChunk — a Patcher's node — gets false, as before)
+        if (! fxsleep::enabled() || openChunk <= 0 || engine == nullptr || pendingCount != 0 || incoming.load() != nullptr || slide.moving()
+            || uiGeneration.load() != appliedGeneration)
+            return false;
+        if (soundingCount != 0)
+            return false;
+        if (bendFromCents (bendCents.load() + (int) std::lround (slide.cents)) != engine->sentBend)
+            return false;
+        return engine->resting();
+    }
+
+    const Engine* currentEngine() const noexcept { return engine.get(); } // (tests: slayer::stateDigest)
+
+    void beginChunk (int n) noexcept override
+    {
+        settle();
+        openChunk = fxsleep::enabled() && engine != nullptr && n > 0 ? n : 0;
     }
 
     void noteOn (int key, float velocity) noexcept override
@@ -2513,6 +2669,8 @@ public:
         nextCents = 0.0f;
         if (sounding[(std::size_t) k] >= 0)
             engine->midi (0x80, sounding[(std::size_t) k], soundingVel[(std::size_t) k]);
+        else
+            ++soundingCount;
         sounding[(std::size_t) k] = midiKey;
         soundingVel[(std::size_t) k] = v;
         engine->midi (0x90, midiKey, v);
@@ -2526,6 +2684,7 @@ public:
             return;
         engine->midi (0x80, sounding[(std::size_t) k], soundingVel[(std::size_t) k]);
         sounding[(std::size_t) k] = -1;
+        --soundingCount;
     }
 
     void allNotesOff() noexcept override
@@ -2536,7 +2695,9 @@ public:
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
+        openChunk = 0; // (round 190yp: the begun chunk renders: the values that waited go in first)
         take();
+        applyPending();
         if (engine == nullptr || n <= 0)
             return;
         engine->tempo = tempo.load();
@@ -2592,6 +2753,23 @@ public:
     }
 
 private:
+    // a chunk begun and not rendered was skipped (idle()): its counters move now, then the values that waited go in
+    void settle() noexcept
+    {
+        if (openChunk > 0 && engine != nullptr)
+            engine->restFor (openChunk, (int) scratchL.size());
+        openChunk = 0;
+        applyPending();
+    }
+
+    void applyPending() noexcept
+    {
+        if (engine != nullptr)
+            for (int k = 0; k < pendingCount; ++k)
+                send (pending[(std::size_t) k].first, pending[(std::size_t) k].second);
+        pendingCount = 0;
+    }
+
     // ProcessParam with the update flag: setParameter(i, v/max) for the 28 engine parameters, MIDI CC 1 for the 29th
     void send (int i, int v) noexcept
     {
@@ -2631,7 +2809,10 @@ private:
         {
             retired.store (engine.release());
             engine.reset (s);
+            openChunk = 0; // (round 190yp: the old engine's skipped chunk and waiting values went with it)
+            pendingCount = 0;
             sounding.fill (-1);
+            soundingCount = 0;
             uiApplied = engine->sentParams;
             appliedGeneration = uiGeneration.load();
         }
@@ -2656,8 +2837,12 @@ private:
     std::string dllPath;
     std::array<int, 128> sounding = [] { std::array<int, 128> a {}; a.fill (-1); return a; }();
     std::array<int, 128> soundingVel {};
+    int soundingCount = 0; // (round 190yp: the keys in `sounding`)
     float nextCents = 0.0f;
     std::array<float, 512> scratchL {}, scratchR {};
+    int openChunk = 0; // (round 190yp: the samples of the chunk begun and not rendered yet; see idle())
+    std::array<std::pair<int, int>, 64> pending {}; // (parameter values waiting for that chunk)
+    int pendingCount = 0;
 };
 } // namespace
 
@@ -2684,6 +2869,59 @@ std::unique_ptr<Instrument> makeSlayerInstrument() { return std::make_unique<Sla
 
 namespace slayer
 {
+std::uint64_t stateDigest (const Instrument& instrument)
+{
+    const auto* inst = dynamic_cast<const SlayerInstrument*> (&instrument);
+    const auto* e = inst != nullptr ? inst->currentEngine() : nullptr;
+    if (e == nullptr)
+        return 0;
+    std::uint64_t h = 1469598103934665603ull;
+    const auto add = [&h] (const void* p, std::size_t bytes) {
+        const auto* b = static_cast<const unsigned char*> (p);
+        std::size_t i = 0;
+        for (; i + 8 <= bytes; i += 8)
+        {
+            std::uint64_t w;
+            std::memcpy (&w, b + i, 8);
+            h = (h ^ w) * 1099511628211ull;
+        }
+        for (; i < bytes; ++i)
+            h = (h ^ b[i]) * 1099511628211ull;
+    };
+    const auto addV = [&add] (const std::vector<float>& v) { add (v.data(), v.size() * sizeof (float)); };
+    add (e->m.data(), sizeof (e->m));
+    add (e->prm.data(), sizeof (e->prm));
+    for (const auto v : { e->flags, e->prevFlags, e->idle, e->lastMode, e->cnt8c, e->cnt90, e->cnt94, e->ampIdx, e->fbWrite, e->fbRead, e->qHead,
+                          e->qTail, e->qCount, e->heldCount, e->sentBend, e->strumCount, e->strumChunks, e->glideTarget, (int) e->lastKey,
+                          (int) e->active, (int) e->pickActive, (int) e->randState })
+        add (&v, sizeof (v));
+    for (const auto v : { e->rate, e->rateRatio, e->tempoF, e->volume, e->expression, e->lfoE, e->envA, e->envB, e->envC, e->envD, e->tapA,
+                          e->tapB, e->tapC, e->tapD, e->chunkCounter, e->glidePos, e->glideStep })
+        add (&v, sizeof (v));
+    add (e->detuneTab.data(), sizeof (e->detuneTab));
+    add (e->heldKeys.data(), sizeof (e->heldKeys));
+    add (e->sentParams.data(), sizeof (e->sentParams));
+    add (e->cab.c.data(), sizeof (e->cab.c));
+    for (const auto* v : { &e->fbRing, &e->bufA, &e->bufB, &e->bufC, &e->bufD, &e->bufE })
+        addV (*v);
+    for (const auto& q : e->queue)
+        for (const auto v : { q.delta, q.kind, q.note, q.detune, q.cc, q.value, (int) std::bit_cast<std::int32_t> (q.fvalue) })
+            add (&v, sizeof (v));
+    for (const auto& s : e->str)
+    {
+        for (const auto v : { (int) s.pick, (int) s.detune, (int) s.held, (int) s.envState, s.idxA, s.idxC, s.age, s.delay })
+            add (&v, sizeof (v));
+        for (const auto v : { s.pickRate, s.pickGain, s.note, s.vel, s.velHeld, s.env, s.envPhase, s.envStart, s.gate, s.level, s.envCopy, s.lpA,
+                              s.slide, s.lpC, s.releaseTimer, s.pickPos, s.phase })
+            add (&v, sizeof (v));
+        add (s.hist.data(), sizeof (s.hist));
+        addV (s.ringA);
+        addV (s.ringB);
+        addV (s.ringC);
+    }
+    return h;
+}
+
 int midiVelocity (double initVol) noexcept { return velocityFromInitVol (initVol); }
 
 int pitchBend (int cents) noexcept { return bendFromCents (cents); }

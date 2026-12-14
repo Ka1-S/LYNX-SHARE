@@ -243,10 +243,24 @@ double correlation (const float* a, const float* b, long n)
 // block), with short crossfades placed where both signals correlate best.
 // `toOut`: where an input frame lands in the output (one ratio, or a warp map)
 void spliceAttacks (Planar& out, const Planar& in, const std::function<double (double)>& toOut, double sampleRate, double minRiseDb,
-                    double holdSeconds)
+                    double holdSeconds, bool percussiveOnly = false)
 {
     const auto mono = monoOf (in);
-    const auto attacks = stretchdetail::detectAttacks (mono.data(), (long) mono.size(), sampleRate, minRiseDb);
+    auto attacks = stretchdetail::detectAttacks (mono.data(), (long) mono.size(), sampleRate, minRiseDb);
+    if (percussiveOnly && ! attacks.empty())
+    {
+        // (round 190yt, Complex / Complex Pro's Transients switch, round 190yk's E-timeStretch 48f4fa: only hits are spliced
+        // back; a pitched onset — a voice, a chord — stays stretched: splicing doubled a voice's spectral deviation from
+        // Live's in round 175a. Pitched = the pitch track has a pitch 25 ms after the attack.)
+        const auto track = warpengine::pitchTrack (mono.data(), (long) mono.size(), sampleRate);
+        const auto after = (long) (sampleRate * 0.025);
+        std::erase_if (attacks, [&] (long a) {
+            if (track.hop <= 0)
+                return false;
+            const auto k = (std::size_t) ((a + after) / track.hop);
+            return k < track.semitones.size() && ! std::isnan (track.semitones[k]);
+        });
+    }
     if (attacks.empty())
         return;
 
@@ -1125,6 +1139,15 @@ Planar textureStretch (const Planar& in, long outFrames, double sampleRate, cons
     return out;
 }
 
+// Round 190yt (190yk's E-timeStretch 48f4fa, owner decision 3): Complex / Complex Pro's opt-in Transients switch
+// (WarpModeSettings::complexTransients) splices the percussive attacks back — 9 dB rises, 20 ms held, as measured on
+// Live's renders by round 190yk (smear vs Live 2.50 → 0.61 ms on drums; about twice the render's CPU)
+constexpr double transientsRiseDb = 9.0, transientsHoldSeconds = 0.020;
+bool complexTransients (StretchMethod method, const WarpModeSettings& modes) noexcept
+{
+    return method == StretchMethod::complex && modes.complexTransients;
+}
+
 // Live's Complex Pro with a transposition (round 190ik): the spectral stretch to the transposed length (along the warp map
 // scaled by it, when there is one), a band-limited resampling back to the clip's length (the transposition), and the
 // formant correction (Formants, Envelope)
@@ -1148,6 +1171,16 @@ Planar proStretch (const Planar& in, long outFrames, double sampleRate, double s
     Planar out;
     out.ch = warpengine::resampleTo (stretched.ch, outFrames);
     warpengine::keepFormants (out.ch, sampleRate, factor, std::clamp ((double) modes.proFormants, 0.0, 100.0) / 100.0, modes.proEnvelope);
+    if (modes.complexTransients && in.frames() >= 4)
+    {
+        // (round 190yt, the Transients switch: the source's hits, transposed — read `factor` times faster —, spliced back
+        // where the stretch puts them: Live's Complex Pro keeps a transposed drum's attack sharp, its formants moved)
+        Planar transposed;
+        transposed.ch = warpengine::resampleTo (in.ch, std::max (4L, (long) std::llround ((double) in.frames() / factor)));
+        const auto perSource = (double) outFrames / (double) in.frames();
+        const auto toOut = [map, factor, perSource] (double t) { return map != nullptr ? stretchMapOutput (*map, t * factor) : t * factor * perSource; };
+        spliceAttacks (out, transposed, toOut, sampleRate, transientsRiseDb, transientsHoldSeconds, true);
+    }
     return out;
 }
 } // namespace
@@ -1202,10 +1235,13 @@ std::shared_ptr<SampleData> timeStretch (const SampleData& in, double ratio, Str
     if (method == StretchMethod::beats)
         return sampleOf (beatsStretch (planar, outFrames, in.sampleRate, 0.0, linear, options.modes, options.sourceBeats, [r] (double y) { return y / r; }), in);
 
-    const auto preset = stretchdetail::presetFor (method, options.modes);
+    auto preset = stretchdetail::presetFor (method, options.modes);
+    const auto transients = complexTransients (method, options.modes);
+    if (transients)
+        preset.attackRiseDb = transientsRiseDb, preset.holdSeconds = transientsHoldSeconds;
     auto out = spectralStretch (planar, outFrames, in.sampleRate, preset.blockSeconds, preset.intervalSeconds);
     if (preset.attackRiseDb > 0.0)
-        spliceAttacks (out, planar, linear, in.sampleRate, preset.attackRiseDb, preset.holdSeconds);
+        spliceAttacks (out, planar, linear, in.sampleRate, preset.attackRiseDb, preset.holdSeconds, transients);
     return sampleOf (std::move (out), in);
 }
 
@@ -1369,10 +1405,13 @@ std::shared_ptr<SampleData> timeStretchMapped (const SampleData& in, const Stret
     if (semitones != 0.0) // (Complex Pro, round 190ik)
         return sampleOf (proStretch (planar, outFrames, in.sampleRate, semitones, options.modes, &map), in);
 
-    const auto preset = stretchdetail::presetFor (method, options.modes);
+    auto preset = stretchdetail::presetFor (method, options.modes);
+    const auto transients = complexTransients (method, options.modes);
+    if (transients)
+        preset.attackRiseDb = transientsRiseDb, preset.holdSeconds = transientsHoldSeconds;
     auto out = spectralStretchMapped (planar, map, in.sampleRate, preset.blockSeconds, preset.intervalSeconds);
     if (preset.attackRiseDb > 0.0)
-        spliceAttacks (out, planar, toOut, in.sampleRate, preset.attackRiseDb, preset.holdSeconds);
+        spliceAttacks (out, planar, toOut, in.sampleRate, preset.attackRiseDb, preset.holdSeconds, transients);
     return sampleOf (std::move (out), in);
 }
 StretchOptions stretchOptionsOf (const SamplerSettings& sampler)
@@ -1410,6 +1449,8 @@ std::string stretchOptionsKey (const StretchOptions& o, StretchMethod method)
         key += "|xg" + num (o.modes.textureGrain);
     else if (method == StretchMethod::complex && stretchBakesPitch (method, o.modes)) // (Complex Pro, round 190ik; its transposition is keyed by the caller)
         key += "|pro" + num (o.modes.proFormants) + "," + num (o.modes.proEnvelope);
+    if (method == StretchMethod::complex && o.modes.complexTransients) // (round 190yt)
+        key += "|tr";
     return key;
 }
 } // namespace lynx

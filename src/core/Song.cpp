@@ -2279,7 +2279,11 @@ std::int64_t swingDelay (std::int64_t start, float swing, float channelMix) noex
     if (swing <= 0.0f || channelMix <= 0.0f)
         return 0;
 
-    constexpr std::int64_t s = ticksPerStep;
+    // issue #479 (round 190yt): 1 + amount = the same law on a grid of eighths (scheduledSwing)
+    const auto eighths = swing > 1.0f;
+    if (eighths)
+        swing -= 1.0f;
+    const std::int64_t s = eighths ? 2 * ticksPerStep : ticksPerStep;
     const auto k = (start + s / 2) / s;
 
     if (k % 2 == 0)

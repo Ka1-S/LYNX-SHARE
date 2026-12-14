@@ -278,6 +278,9 @@ public:
     bool playing() const noexcept;
     // in place on the two channels; `ticks` = song position at the block start
     void process (float* left, float* right, int n, double ticks) noexcept;
+    // round 190yp: the same, with what the caller already knows of the input: 1 = +0 in every bit and fxsleep::enabled()
+    // (the engine then leaves out the work whose result it knows), 0 = not, -1 = not known (the engine looks itself)
+    void process (float* left, float* right, int n, double ticks, int inputZero) noexcept;
 
     // Round 190ih (FL manual, Gross Beat › Envelope Mapping Panel: "the Playback locator ... visible only when the host
     // is playing"; Time Slots and Volume Slots: "Green rectangle = Queued for playback. Green filled = Playing"): where

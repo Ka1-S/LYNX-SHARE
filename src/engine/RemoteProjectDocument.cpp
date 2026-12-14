@@ -70,6 +70,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         // formulas and targets, as remoteMappings)
         add (S::root, "playlistRowHeight linkTracksToMixer");
         add (S::root, "slideNoteProps"); // (issue #236, round 190od: slide notes move the note properties)
+        add (S::root, "swingEighths"); // (issue #479, round 190yt: the swing on eighths, a LYNX extra)
         // Round 190rj: fields of 0.1.30 / 0.1.31 that were never reviewed here. exportMarkers is in every new project
         // (round 190pr), so each of these made every edit of its object — the root: of the whole project — refused.
         // Plain musical / view data is editable; rows that hold effect chains or other objects pass through unchanged.
