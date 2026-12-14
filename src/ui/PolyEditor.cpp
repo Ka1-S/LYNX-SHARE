@@ -1736,8 +1736,8 @@ public:
         setResizable (true, false);
         setResizeLimits (720, 360, 4000, 2400);
         centreWithSize (getWidth(), getHeight());
-        windowhints::show (*this); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
-        dockOrKeepAbove (*this);
+        windowhints::prepare (*this); // (round 190xm, issue #487: on the desktop, placed and sized before it is shown)
+        dockOrKeepAbove (*this, true); // (PR #509: shown once, docked or not)
     }
     void closeButtonPressed() override;
 };

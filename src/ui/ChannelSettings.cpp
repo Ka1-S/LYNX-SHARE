@@ -8094,9 +8094,9 @@ public:
             juce::String placeKey;
             if (const auto& channels = engine.getSong().channels; ! modulation && channel >= 0 && channel < (int) channels.size())
                 placeKey = windowplaces::channelKey (channels[(std::size_t) channel].uid, channel);
-            windowhints::show (*this, placeKey);
+            windowhints::prepare (*this, placeKey); // (PR #509: shown once, by dockOrKeepAbove below, docked or not)
             markLinkedWindow (*this, channel, -1); // FL's Auto select linked modules (round 187a)
-            docked = dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+            docked = dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
         }
         // Round 190in (design190ia FW-5, details190if R8): FL's title bar — ▸ menu at the left, "Name (target)" in two
         // tones, the preset ◀ name ▶ at the right. Only LYNX's own title bar (docked) can hold them; a system title bar
