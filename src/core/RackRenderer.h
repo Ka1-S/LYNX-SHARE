@@ -833,6 +833,12 @@ public:
     // While the transport is stopped, the Patcher graphs of channels and inserts may put their silent built-in devices to
     // sleep and skip themselves once all sleep (patcher::Graph::setStoppedSleep). LYNX_STOPPED_SLEEP=0 switches it off.
     void setStoppedSleep (bool on) noexcept { stoppedSleep.store (on, std::memory_order_relaxed); }
+    // round 190yt (190yp's D3): whether channel `channel` sleeps as a stopped quiet instrument now (tests, nativebench)
+    bool channelQuietAsleep (const RackState& state, int channel) const noexcept
+    {
+        return channel >= 0 && (std::size_t) channel < state.song.channels.size()
+               && quietAsleep (state, channel, state.song.channels[(std::size_t) channel].instrument);
+    }
     // Round 190wv (W4 P14): built-ins settled to exact zeros sleep while playing too (runEffects, playSleepKind);
     // LYNX_PLAY_SLEEP=off turns it off. playSleepSkips: the slot-blocks skipped so (nativebench, perfbench)
     static bool playSleepEnabled() noexcept;

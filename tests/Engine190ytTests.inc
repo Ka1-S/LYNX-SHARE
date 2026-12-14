@@ -4,7 +4,7 @@
 namespace engine190yt
 {
 // issue311's one-channel song with an automation clip on the channel's Levels adjustment Mod X (or Mod Y) offset: the
-// clip goes from the saved offset (value 0.5 = offset 0) at the start down to −1 (value 0) by the second beat
+// clip holds the saved offset (value 0.5 = offset 0) for the first beat, then goes down to −1 (value 0) by the third
 inline lynx::Song withModClip (lynx::ChannelDef c, int rev, int param = lynx::leveladjust::modX, bool clip = true)
 {
     using namespace lynx;
@@ -22,14 +22,15 @@ inline lynx::Song withModClip (lynx::ChannelDef c, int rev, int param = lynx::le
         p.value = value;
         return p;
     };
-    a.points = { point (0, 0.5f), point (2 * (std::int64_t) ppq, 0.0f), point (8 * (std::int64_t) ppq, 0.0f) };
+    // (it holds the saved offset for the first beat; as long as the pattern's clip, so the song's length stays the same)
+    a.points = { point (0, 0.5f), point ((std::int64_t) ppq, 0.5f), point (2 * (std::int64_t) ppq, 0.0f), point (s.playlist[0].length, 0.0f) };
     s.automations.push_back (a);
     Clip k;
     k.kind = ClipKind::automation;
     k.automation = 0;
     k.track = 1;
     k.start = 0;
-    k.length = 8 * ppq;
+    k.length = s.playlist[0].length;
     s.playlist.push_back (k);
     return s;
 }
@@ -55,8 +56,8 @@ TEST (engine190yt_levels_mod_offsets_follow_their_automation)
                          moved, issue311::change (none, old));
             if (param == leveladjust::modX || c.instrument == InstrumentKind::sampler)
                 CHECK (moved > 0.01); // (the filter follows the clip)
-            // the first beat's start: the clip at the saved offset, the same samples
-            const auto head = (std::size_t) (0.05 * 44100.0);
+            // the first beat: the clip at the saved offset, the same samples
+            const auto head = (std::size_t) (0.45 * 44100.0);
             CHECK (std::equal (now.left.begin(), now.left.begin() + (std::ptrdiff_t) head, none.left.begin()));
         }
 
@@ -150,6 +151,7 @@ TEST (engine190yt_stopped_quiet_instruments_sleep)
     s.mode = PlayMode::pattern;
     const double rate = 44100.0;
     const int block = 256, playBlocks = (int) (0.5 * rate / block), stopBlocks = (int) (30.0 * rate / block);
+    double sleptAt = -1.0;
     auto run = [&] (bool sleep, std::vector<float>& out) {
         auto state = RackState::build (s, nullptr, rate);
         RackRenderer r;
@@ -165,6 +167,10 @@ TEST (engine190yt_stopped_quiet_instruments_sleep)
             if (playing)
                 tick += block * tps;
             out.insert (out.end(), l.begin(), l.end());
+            if (sleep && sleptAt < 0.0 && r.channelQuietAsleep (*state, 0))
+                sleptAt = (double) (b + 1) * block / rate;
+            if (! sleep)
+                CHECK (! r.channelQuietAsleep (*state, 0));
         }
     };
     std::vector<float> awake, asleep;
@@ -184,11 +190,11 @@ TEST (engine190yt_stopped_quiet_instruments_sleep)
             firstZero = k;
             break;
         }
-    std::printf ("  D3 %s stopped: the tail sleeps from %.2f s, worst difference %.3g (−120 dB = 1e-6)\n",
-                 kind == InstrumentKind::sakura ? "Sakura" : "Pocket SuperSaw", firstZero < asleep.size() ? (double) firstZero / rate : -1.0, worst);
+    std::printf ("  D3 %s stopped: asleep from %.2f s (play 0.5 s), output zero earlier than awake from %.2f s, worst difference %.3g (−120 dB = 1e-6)\n",
+                 kind == InstrumentKind::sakura ? "Sakura" : "Pocket SuperSaw", sleptAt, firstZero < asleep.size() ? (double) firstZero / rate : -1.0, worst);
     CHECK (worst < 1.0e-6);
     if (kind == InstrumentKind::pocketSuperSaw) // (its delay's 4 s hold: it sleeps by itself only after that)
-        CHECK (firstZero < asleep.size() && (double) firstZero / rate < 4.0);
+        CHECK (sleptAt > 0.0 && sleptAt < 4.5);
   }
 }
 
