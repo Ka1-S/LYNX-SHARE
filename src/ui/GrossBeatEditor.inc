@@ -1800,8 +1800,9 @@
                     g.fillRoundedRectangle (juce::Rectangle<float> (tw, 11.0f * s).withCentre (cell.getCentre()), 2.0f * s);
                 }
                 g.setColour (isSel ? colour::textPrimary : named ? colour::textPrimary.withAlpha (0.85f) : colour::textDisabled);
-                g.drawFittedText (named ? lynx::utf8text::toJuce (slot.name) : juce::String (i + 1), cell.reduced (3.0f * s, 0.0f).toNearestInt(),
-                                  juce::Justification::centred, 1, 1.0f);
+                // round 190yz (B-GrossBeat 3754e8): the font shrinks to 7 px before any "…" (FL's own bank has short names)
+                ui::drawFittingText (g, named ? lynx::utf8text::toJuce (slot.name) : juce::String (i + 1), cell.reduced (3.0f * s, 0.0f),
+                                     juce::Justification::centred, g.getCurrentFont(), juce::jmax (6.5f, 7.0f * s));
                 if (isSel || (gbLive.playing && i == gbLive.queued[(std::size_t) k])) // (FL: "rectangle = queued for playback")
                 {
                     g.setColour (colour);

@@ -632,7 +632,10 @@ Layout luxeVerb()
     tile (150, 309, "Envelope scale", TR_NOOP ("Scale"), 335, bipolar);
     tile (207, 309, "Envelope low cut", TR_NOOP ("Low cut"), 335);
     tile (264, 309, "Envelope offset", TR_NOOP ("Offset"), 335, bipolar);
-    v.push_back (stepper (20, 380, 32, 34, "Envelope sidechain", TR_NOOP ("Sidechain"), 0));
+    // round 190yz (B-LuxeVerb 58149e): the caption as a label wider than the box ("SIDECHA..." was cut to the box's 32 px)
+    v.push_back (label (4, 380, 68, 12, TR_NOOP ("Sidechain")));
+    v.push_back (stepper (20, 392, 32, 22, "Envelope sidechain", TR_NOOP ("Sidechain"), 0));
+    v.back().style |= noCaption;
     tile (93, 399, "Envelope attack", TR_NOOP ("Attack"), 425);
     tile (150, 399, "Envelope decay", TR_NOOP ("Decay"), 425);
     tile (207, 399, "Envelope smoothing", TR_NOOP ("Smooth"), 425);
@@ -2441,6 +2444,7 @@ Layout timeprismLayout()
     v.push_back (when (dial (222, 208, 30, "Fade out", TR_NOOP ("Fade out")), "Fade type", 0.5f, 1.0f));
     v.push_back (section (266, 8, 330, 284, TR_NOOP ("Delay")));
     v.push_back (toggle (278, 32, 70, 20, "Delay", TR_NOOP ("On")));
+    v.push_back (label (372, 32, 74, 20, TR_NOOP ("Mode"), alignLeft));
     v.push_back (menuOf (452, 32, 132, 20, "Time mode", TR_NOOP ("Mode"), TR_NOOP ("Time|Notes|16th|16th T|16th D")));
     v.push_back (when (dial (320, 100, 44, "Time", TR_NOOP ("Time"), big), "Time mode", 0.0f, 0.125f));
     v.push_back (when (stepped (dial (320, 100, 44, "Notes", TR_NOOP ("Time"), big), 22), "Time mode", 0.125f, 0.375f));
@@ -2453,10 +2457,12 @@ Layout timeprismLayout()
     v.push_back (dial (498, 210, 34, "Spray", TR_NOOP ("Spray")));
     v.push_back (dial (564, 210, 34, "Mask", TR_NOOP ("Mask"), bipolar));
     v.push_back (section (604, 8, 168, 284, TR_NOOP ("Output")));
-    v.push_back (menuOf (616, 32, 144, 20, "Resolution", TR_NOOP ("Resolution"), TR_NOOP ("Low|Mid|High|Ultra")));
-    v.push_back (tabs (616, 60, 144, 20, "Order", TR_NOOP ("Frz > Dly|Dly > Frz"), { 0.0f, 1.0f }));
-    v.push_back (dial (650, 130, 40, "Input", TR_NOOP ("Input")));
-    v.push_back (dial (726, 130, 40, "Dry/Wet", TR_NOOP ("Dry/Wet")));
+    v.push_back (label (616, 30, 144, 14, TR_NOOP ("Resolution"), alignLeft));
+    v.push_back (menuOf (616, 46, 144, 20, "Resolution", TR_NOOP ("Resolution"), TR_NOOP ("Low|Mid|High|Ultra")));
+    v.push_back (label (616, 74, 144, 14, TR_NOOP ("Order"), alignLeft));
+    v.push_back (tabs (616, 90, 144, 20, "Order", TR_NOOP ("Frz > Dly|Dly > Frz"), { 0.0f, 1.0f }));
+    v.push_back (dial (650, 160, 40, "Input", TR_NOOP ("Input")));
+    v.push_back (dial (726, 160, 40, "Dry/Wet", TR_NOOP ("Dry/Wet")));
     return l;
 }
 
