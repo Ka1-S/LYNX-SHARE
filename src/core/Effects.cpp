@@ -4622,6 +4622,8 @@ std::string formatEffectParam (EffectKind kind, int param, float v, double bpm, 
         std::snprintf (text, sizeof (text), "Q %.2f", logRange (v, 0.5f, 48.0f));
         return text;
     }
+    if (kind == EffectKind::flFrequencyShifter && param == 2) // round 190yz: the Frequency text follows Range and Type
+        return fsfl::paramText (param, v, context.data());
     if (kind == EffectKind::utility && param == 1 && context[(std::size_t) utilstage::liveBalance] >= 0.5f) // round 190yz: Live's balance
     {
         const auto pan = (int) std::lround ((std::clamp (v, 0.0f, 1.0f) * 2.0f - 1.0f) * 50.0f);

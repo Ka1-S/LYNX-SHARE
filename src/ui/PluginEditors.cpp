@@ -740,7 +740,7 @@ public:
             return spec;
         }
 
-        if (kind == EffectKind::utility && param > (int) info.params.size()) // round 190yz: Live Utility's controls (hidden)
+        if (kind == EffectKind::utility && param >= (int) info.params.size()) // round 190yz: Live Utility's controls (hidden)
             if (const auto* hidden = hiddenEffectParamName (kind, param))
             {
                 spec.name = trackName() + " - " + utf8 (info.name) + " - " + utf8 (hidden);

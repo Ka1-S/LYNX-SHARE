@@ -6,6 +6,7 @@
 
 #include "core/AlsDevices.h"
 #include "core/EchoSuite.h"
+#include "core/FruityBasicFx.h"
 
 namespace dspfix190yz
 {
@@ -199,4 +200,46 @@ TEST (dspfix190yz_pitch_shift_reported_delay_is_the_measured_one)
         CHECK (std::abs ((int) peak - 100 - fx->latencySamples()) <= 1);
         CHECK (fx->latencySamples() > 0);
     }
+}
+
+TEST (dspfix190yz_frequency_shifter_text_follows_its_range)
+{
+    using namespace lynx;
+    // FL's new instance: +200 Hz in the 200 Hz range (the evidence sub-round measured +200 Hz; the text read 20000.0 Hz)
+    auto slot = makeEffectSlot (EffectKind::flFrequencyShifter);
+    CHECK (formatEffectParam (EffectKind::flFrequencyShifter, 2, slot.params[2], 120.0, slot.params) == "200.0 Hz (200 Hz range)");
+    CHECK (formatEffectParam (EffectKind::flFrequencyShifter, 2, 0.5f, 120.0, slot.params) == "0.0 Hz (200 Hz range)");
+    slot.params[8] = 0.0f; // 20 kHz
+    CHECK (formatEffectParam (EffectKind::flFrequencyShifter, 2, 1.0f, 120.0, slot.params) == "20000.0 Hz (20 kHz range)");
+    CHECK (formatEffectParam (EffectKind::flFrequencyShifter, 2, 0.0f, 120.0, slot.params) == "-20000.0 Hz (20 kHz range)");
+}
+
+TEST (dspfix190yz_panomatic_lfo_starts_one_fl_call_on)
+{
+    using namespace lynx;
+    // revision 19: the LFO and its gain ramps start where FL's are after its mixer's first 512-frame call on silence,
+    // so each block plays what the block after it played before (FL's render test "Fruity PanOMatic.flp")
+    auto slot = makeEffectSlot (EffectKind::fruityPanOMatic);
+    flbasic::panOMaticToParams ({ 128, 256, 0, 1, 128, 50000 }, slot.params.data()); // (LFO on the pan, full amount, fast)
+    const auto render = [&] (int rev) {
+        auto s = slot;
+        s.engineRev = rev;
+        auto fx = makeEffect (s);
+        fx->prepare (44100.0);
+        std::vector<float> l (512 * 12, 0.5f), r (512 * 12, 0.5f);
+        for (std::size_t at = 0; at < l.size(); at += 512)
+            fx->process (l.data() + at, r.data() + at, 512, s.params, 120.0);
+        l.insert (l.end(), r.begin(), r.end());
+        return l;
+    };
+    const auto before = render (16), after = render (19);
+    const std::size_t half = 512 * 12;
+    bool shifted = true, moved = false;
+    for (std::size_t i = 0; i + 512 < half; ++i)
+    {
+        shifted = shifted && after[i] == before[i + 512] && after[half + i] == before[half + i + 512];
+        moved = moved || after[i] != before[i];
+    }
+    CHECK (shifted);
+    CHECK (moved);
 }

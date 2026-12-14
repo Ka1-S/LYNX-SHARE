@@ -525,7 +525,7 @@ void Engine::process (float& left, float& right, double tempo, double hostPos, d
 
 // --- effect ------------------------------------------------------------------------------------------------------------
 
-std::string paramText (int param, float v01)
+std::string paramText (int param, float v01, const float* context)
 {
     char b[48];
     const float v = std::clamp (v01, 0.0f, 1.0f);
@@ -535,9 +535,26 @@ std::string paramText (int param, float v01)
         case 1: return v < 1.0f / 3.0f ? "Frequency shifter HQ" : (v < 2.0f / 3.0f ? "Frequency shifter" : "Ring modulator");
         case 2:
         {
-            const float s = 2.0f * v - 1.0f;
-            const double hz = s == 0.0f ? 0.0 : (s < 0 ? -0.1 : 0.1) * std::pow (2.0, 17.60964 * std::fabs (s));
-            std::snprintf (b, sizeof b, "%.1f Hz (20 kHz range)", hz);
+            // round 190yz: the text follows the slot's Range and Type as Engine::process does (before: always the 20 kHz
+            // range's bipolar law, so FL's default read "20000.0 Hz" while it shifts by +200 Hz). Without the slot's
+            // other controls: the 20 kHz range's shifter, as before
+            const float range = context != nullptr ? std::clamp (context[8], 0.0f, 1.0f) : 0.0f;
+            const bool ring = context != nullptr && context[1] >= 0.6666f;
+            if (range >= 0.6666f) // Tempo: the shift's period in beats (Engine::process's tempo branch)
+            {
+                double d;
+                if (ring)
+                    d = std::pow (2.0, (double) ((1.0f - v) * 7.0f)) * 48.0;
+                else
+                    d = std::pow (2.0, (double) (7.0f - std::fabs (v - 0.5f) * 14.0f)) * (v >= 0.5f ? 48.0 : -48.0);
+                std::snprintf (b, sizeof b, "%+.3g beat (tempo range)", (double) (int) d / 192.0);
+                return b;
+            }
+            const bool small = range >= 0.3333f;
+            const double k = small ? 10.965784 : 17.60964;
+            const float s = ring ? v : 2.0f * v - 1.0f;
+            const double hz = s == 0.0f ? 0.0 : (s < 0 ? -0.1 : 0.1) * std::pow (2.0, k * std::fabs (s));
+            std::snprintf (b, sizeof b, small ? "%.1f Hz (200 Hz range)" : "%.1f Hz (20 kHz range)", hz);
             return b;
         }
         case 3: std::snprintf (b, sizeof b, "%.0f°", v * 90.0); return b;
