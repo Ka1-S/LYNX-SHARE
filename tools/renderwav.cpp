@@ -324,9 +324,18 @@ int main (int argc, char** argv)
     // LYNX_EFFECT_REV=n / LYNX_CHANNEL_REV=n: every insert slot / channel at most at that engine revision (round 190wp: which
     // revision-gated engine change moved a render, e.g. a gold song's hash)
     if (const char* e = std::getenv ("LYNX_EFFECT_REV"))
+    {
+        // (round 190yu: the slots inside a container too, e.g. an FL Studio Mobile Rack FX's modules)
+        const auto cap = [rev = std::atoi (e)] (auto& self, lynx::EffectSlot& fx) -> void {
+            fx.engineRev = std::min (fx.engineRev, rev);
+            for (auto& b : fx.branches)
+                for (auto& child : b.chain)
+                    self (self, child);
+        };
         for (auto& track : song.mixer)
             for (auto& fx : track.effects)
-                fx.engineRev = std::min (fx.engineRev, std::atoi (e));
+                cap (cap, fx);
+    }
     if (const char* e = std::getenv ("LYNX_CHANNEL_REV"))
         for (auto& c : song.channels)
             c.engineRev = std::min (c.engineRev, std::atoi (e));

@@ -1501,8 +1501,10 @@ struct EffectSlot
     // on silence before the song's first sample (1024…2304 samples, varying between FL runs; 1536 taken): Multiband
     // Delay, Love Philter (then its play-start rate set-up), Vintage Chorus (then FL's flush, which keeps the smoothers),
     // EQUO and Vocodex warm up that long on their first block; Vocodex renders without Draft in an export, as FL's "HQ"
-    // render does (before: 85 samples late against FL with Draft on). The round's other parity fixes under 18 say so at
-    // their code ("Round 190yu (EffectSlot::engineRev 18)").
+    // render does (before: 85 samples late against FL with Draft on). An imported FL Studio Mobile Rack FX runs 8 × 256
+    // samples of silence through its modules once (FL's start-up run), its Comb Filter starts on its pitch, its reverbs'
+    // modulation runs from the first call and its Gate reports FLM's 256 samples. The round's other parity fixes under
+    // 18 say so at their code ("Round 190yu (EffectSlot::engineRev 18)").
     int engineRev = 18;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin

@@ -62,3 +62,32 @@ TEST (fx190yu_fl_effects_warm_up_on_fls_pre_roll_from_revision_18)
     }
     std::printf ("  %d of 4 default slots start elsewhere at revision 18\n", moved);
 }
+
+// Effect revision 18, FL Studio Mobile's effects (pocket/NOTES.md): the Gate reports FLM's 256-sample ring as FL compensates
+// it (FL's render of the factory preset nulls 1 sample before LYNX's 255), and a new Comb Filter starts at rest on its pitch
+// (FL's renders: the glide has run through FL's start-up silence). Below 18: as before.
+TEST (fx190yu_pocket_gate_reports_256_and_the_comb_starts_on_its_pitch_from_revision_18)
+{
+    using namespace lynx;
+    auto gate = makeEffectSlot (EffectKind::pocketGate);
+    gate.engineRev = 17;
+    auto g17 = makeEffect (gate);
+    gate.engineRev = 18;
+    auto g18 = makeEffect (gate);
+    CHECK (g17 != nullptr && g18 != nullptr);
+    if (g17 && g18)
+    {
+        g17->prepare (44100.0), g18->prepare (44100.0);
+        CHECK (g18->latencySamples() == g17->latencySamples() + 1);
+    }
+    auto comb = makeEffectSlot (EffectKind::pocketComb);
+    const auto in = ym190::drums (24000);
+    comb.engineRev = 16;
+    const auto c16 = ym190::render (comb, in);
+    comb.engineRev = 17;
+    CHECK (ym190::render (comb, in) == c16);
+    comb.engineRev = 18;
+    const auto c18 = ym190::render (comb, in);
+    CHECK (std::all_of (c18.begin(), c18.end(), [] (float x) { return std::isfinite (x); }));
+    CHECK (c18 != c16);
+}

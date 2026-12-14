@@ -3194,13 +3194,22 @@ public:
             }
         for (auto& buffer : scratch)
             buffer.assign ((std::size_t) capacity, 0.0f);
+        flMobileRack = slot.flOrigin.plugin == "FL Studio Mobile Rack FX";
     }
+
+    // round 190yu (pocket/NOTES.md): FL's mixer runs a plug-in on silence for a few blocks before a render starts
+    // (1024…2304 samples, 190ym's D2), and inside "FL Studio Mobile Rack FX" the modules' LFOs, glides and delay lines run
+    // through it. FL's /R renders of the factory presets null against the Pocket engines after 2048 samples of silence
+    // (Wow & Flutter −85 dB in both FL runs, Flanger / Tremolo / Spreader likewise); an FL import of that plug-in
+    // (engine revision 18 on) runs the same silence through its chain once, after it is prepared, while stopped
+    void setEngineRev (int rev) noexcept override { preRoll = preRollDue = flMobileRack && rev >= 18; }
 
     void prepare (double sr) noexcept override
     {
         for (auto& b : branches)
             for (auto& c : b.chain)
                 c.effect->prepare (sr);
+        preRollDue = preRoll;
     }
 
     void reset() noexcept override
@@ -3212,6 +3221,7 @@ public:
 
     void setSongPosition (double ticks) noexcept override
     {
+        songTicks = ticks;
         for (auto& b : branches)
             for (auto& c : b.chain)
                 c.effect->setSongPosition (ticks);
@@ -3219,6 +3229,7 @@ public:
 
     void setPlaying (bool playing) noexcept override
     {
+        isPlaying = playing;
         for (auto& b : branches)
             for (auto& c : b.chain)
                 c.effect->setPlaying (playing);
@@ -3241,6 +3252,8 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams&, double bpm) noexcept override
     {
+        if (preRollDue)
+            runPreRoll (bpm);
         for (int done = 0; done < n; done += capacity)
             processPiece (l + done, r + done, std::min (capacity, n - done), bpm);
     }
@@ -3272,7 +3285,50 @@ private:
         float gain = 1.0f;
     };
 
-    void processPiece (float* l, float* r, int n, double bpm) noexcept
+    // (round 190yu) FL's start-up silence: 8 blocks of 256 samples, the transport stopped at the song position the
+    // first block is given, then that block's playing state again. FL's start-up run is its own timing (FL's renders
+    // of one project show 256…2304 samples between launches); per module LYNX takes what FL's renders of the factory
+    // presets show: 2048 (Wow & Flutter, Tremolo, Spreader, the Flanger's LFO), the last 256 only for Chorus and
+    // Autoduck and for the Flanger's tape (its LFO 2048: −81 dB; its tape too: −26 dB, an error dying over 8000 samples)
+    static int preRollBlocksSkipped (EffectKind kind) noexcept
+    {
+        return kind == EffectKind::pocketChorus || kind == EffectKind::pocketAutoduck ? 7 : 0;
+    }
+    static int preRollClearBlock (EffectKind kind) noexcept // (the Flanger's reset clears its tape, not its LFO)
+    {
+        return kind == EffectKind::pocketFlanger ? 7 : -1;
+    }
+    void runPreRoll (double bpm) noexcept
+    {
+        preRollDue = false;
+        constexpr int blocks = 8, block = 256;
+        const auto playing = isPlaying;
+        for (auto& b : branches)
+            for (auto& c : b.chain)
+                c.effect->setPlaying (false);
+        std::array<float, block> zl {}, zr {};
+        for (int k = 0; k < blocks; ++k)
+        {
+            for (auto& b : branches)
+                for (auto& c : b.chain)
+                {
+                    if (preRollClearBlock (c.slot.kind) == k)
+                        c.effect->reset();
+                    c.effect->setSongPosition (songTicks);
+                }
+            zl.fill (0.0f), zr.fill (0.0f);
+            processPiece (zl.data(), zr.data(), block, bpm, k);
+        }
+        for (auto& b : branches)
+            for (auto& c : b.chain)
+            {
+                c.effect->setSongPosition (songTicks);
+                c.effect->setPlaying (playing);
+            }
+    }
+
+    // preRollBlock >= 0: a block of the start-up silence (a child that sits it out passes it on)
+    void processPiece (float* l, float* r, int n, double bpm, int preRollBlock = -1) noexcept
     {
         auto* inL = scratch[0].data();
         auto* inR = scratch[1].data();
@@ -3305,6 +3361,8 @@ private:
             {
                 if (! c.slot.enabled || c.slot.mix <= 0.0f)
                     continue;
+                if (preRollBlock >= 0 && preRollBlock < preRollBlocksSkipped (c.slot.kind))
+                    continue;
                 const auto partial = c.slot.mix < 0.999f;
                 if (partial)
                 {
@@ -3333,6 +3391,8 @@ private:
     std::vector<Branch> branches;
     std::vector<EffectLink> links;
     std::array<std::vector<float>, 8> scratch;
+    bool flMobileRack = false, preRoll = false, preRollDue = false, isPlaying = false; // (round 190yu)
+    double songTicks = 0.0;
 };
 
 // Peak Controller (REA_rodada17 §5): audio passes straight through. Detector with instant attack (block peak)
