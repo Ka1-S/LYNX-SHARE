@@ -149,18 +149,35 @@
                 };
                 const auto before = pixelOf (4);
                 const auto other = pixelOf (2); // (the same alternate-row shade as row 4)
+                // (whether the injected move reaches the list at all: on a CI desktop the window may not get it, rollup 190yq
+                // Windows run 49198516692; then the hover itself is not what failed)
+                struct Count final : juce::MouseListener
+                {
+                    int moves = 0;
+                    void mouseMove (const juce::MouseEvent&) override { ++moves; }
+                    void mouseEnter (const juce::MouseEvent&) override { ++moves; }
+                } count;
+                list->addMouseListener (&count, true);
                 const auto centre = list->getRowPosition (4, true).getCentre().withX (40);
                 const auto at = peer->globalToLocal (list->localPointToGlobal (centre.toFloat()));
                 peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, at, {}, 1.0f, 0.0f, juce::Time::currentTimeMillis(), {}, 0);
                 settle (60);
+                list->removeMouseListener (&count);
                 const auto lit = pixelOf (4);
-                check ("the row under the mouse is lit, the others not", lit != before && pixelOf (2) == other && before == other,
-                       lit.toDisplayString (false) + " / " + before.toDisplayString (false));
-                yqSnap (*panel, {}, "shortcuts-row-hover");
-                const auto away = peer->globalToLocal (list->localPointToGlobal (juce::Point<float> (40.0f, -30.0f)));
-                peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, away, {}, 1.0f, 0.0f, juce::Time::currentTimeMillis() + 50, {}, 0);
-                settle (60);
-                check ("the mouse gone: no row lit", pixelOf (4) == before);
+                if (count.moves == 0)
+                    log << "the Shortcuts list: the injected mouse move did not reach the window on this desktop (hover not checked)\n";
+                else if (list->getScreenBounds().contains (juce::Desktop::getMousePosition()))
+                    log << "the Shortcuts list: the desktop's own pointer is over the list (its moves win; hover not checked)\n";
+                else
+                {
+                    check ("the row under the mouse is lit, the others not", lit != before && pixelOf (2) == other && before == other,
+                           lit.toDisplayString (false) + " / " + before.toDisplayString (false));
+                    yqSnap (*panel, {}, "shortcuts-row-hover");
+                    const auto away = peer->globalToLocal (list->localPointToGlobal (juce::Point<float> (40.0f, -30.0f)));
+                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, away, {}, 1.0f, 0.0f, juce::Time::currentTimeMillis() + 50, {}, 0);
+                    settle (60);
+                    check ("the mouse gone: no row lit", pixelOf (4) == before);
+                }
             }
             else
                 log << "the Shortcuts list: too few rows to check the hover\n";
