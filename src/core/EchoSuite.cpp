@@ -3848,13 +3848,19 @@ public:
         // round 190yz (EffectSlot::engineRev 19 on; fxaudit's click on Delay sync = 1/2, 1/1, 2/1, 9.7 … 13.2 dB): a tap's
         // glide moves at most 0.9 sample per sample, so its read head runs between 0.1x and 1.9x the line's speed, as
         // Echoform's (round 190xo); before, a 10 ms → 1 s jump swept the line backwards at ~10x in the first milliseconds
-        const auto bounded = engineRev >= 19;
         for (int c = 0; c < 2; ++c)
             for (int k = 0; k < nTaps; ++k)
                 if (! tapsLive || k >= liveTaps)
                     tapNow[(std::size_t) c][(std::size_t) k] = tap[(std::size_t) c][(std::size_t) k];
         tapsLive = true;
         liveTaps = nTaps;
+        // (the targets hold for the block and each step only shrinks the distance: a block whose first steps are all
+        // within the bound never reaches it, and runs the unbounded glide, the same numbers without the clamp)
+        auto bounded = false;
+        if (engineRev >= 19)
+            for (int c = 0; c < 2; ++c)
+                for (int k = 0; k < nTaps; ++k)
+                    bounded = bounded || std::abs ((tap[(std::size_t) c][(std::size_t) k] - tapNow[(std::size_t) c][(std::size_t) k]) * glideA) > 0.9;
         for (int i = 0; i < n; ++i)
         {
             for (int c = 0; c < 2; ++c)

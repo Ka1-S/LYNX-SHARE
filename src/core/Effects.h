@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -72,10 +73,12 @@ inline std::pair<double, double> liveBalanceGains (double balance) noexcept
 template <class Params>
 inline bool stageUsed (const Params& p) noexcept
 {
-    for (int i = phaseL; i <= lastParam; ++i)
-        if (p[(std::size_t) i] != 0.0f)
-            return true;
-    return false;
+    // (branch-free, three 64-bit words for the six floats 7 … 12: the Utility asks once per block, Patchers hold dozens
+    // of them; -0 counts as 0, as != 0.0f)
+    static_assert (lastParam - phaseL == 5);
+    std::uint64_t w[3];
+    std::memcpy (w, p.data() + phaseL, sizeof (w));
+    return ((w[0] | w[1] | w[2]) & 0x7fffffff7fffffffull) != 0;
 }
 } // namespace utilstage
 

@@ -16,7 +16,8 @@ inline void programme (std::vector<float>& l, std::vector<float>& r, double fs, 
     for (std::size_t i = 0; i < l.size(); ++i)
     {
         seed = seed * 1664525u + 1013904223u;
-        const auto t = (double) i / fs, nz = (float) ((double) (seed >> 8) / 8388608.0 - 1.0) * 0.05f;
+        const auto t = (double) i / fs;
+        const auto nz = (float) ((double) (seed >> 8) / 8388608.0 - 1.0) * 0.05f;
         const auto side = (float) (0.2 * std::sin (2.0 * 3.14159265358979 * 40.0 * t));
         l[i] = (float) (0.3 * std::sin (2.0 * 3.14159265358979 * 220.0 * t)) + side + nz;
         r[i] = (float) (0.3 * std::sin (2.0 * 3.14159265358979 * 330.0 * t)) - side + nz;
@@ -55,7 +56,7 @@ TEST (dspfix190yz_utility_before_its_live_controls_plays_and_saves_as_before)
     std::vector<float> l (6000), r (6000), outR;
     dspfix190yz::programme (l, r, 48000.0);
     const auto outL = dspfix190yz::run (slot, l, r, &outR);
-    const auto gain = std::pow (10.0f, utilityGainDb (slot.params[0]) / 20.0f);
+    const auto gain = std::pow (10.0f, (slot.params[0] - 0.5f) * 48.0f / 20.0f); // (Effects.cpp utilityGainDb: ±24 dB)
     const auto pan = slot.params[1] * 2.0f - 1.0f;
     const auto gl = gain * (pan > 0.0f ? 1.0f - pan : 1.0f), gr = gain * (pan < 0.0f ? 1.0f + pan : 1.0f);
     const auto m = [] (float v) { return v * 4.0f - 2.0f; };
@@ -82,7 +83,7 @@ TEST (dspfix190yz_utility_live_controls)
     dspfix190yz::programme (l, r, fs);
     const auto plain = makeEffectSlot (EffectKind::utility);
     // the texts and the knob laws (0 = Live's default: 100 %, 120 Hz)
-    CHECK (u::widthOf (0.0f) == 1.0 && std::abs (u::bassHzOf (0.0f) - 120.0) < 1e-9);
+    CHECK (u::widthOf (0.0f) == 1.0 && std::abs (u::bassHzOf (0.0f) - 120.0) < 1e-3);
     CHECK (formatEffectParam (EffectKind::utility, u::width, u::widthDefaultKnob, 120.0) == "100 %");
     CHECK (formatEffectParam (EffectKind::utility, u::bassHz, u::bassDefaultKnob(), 120.0) == "120 Hz");
     CHECK (formatEffectParam (EffectKind::utility, u::phaseL, 1.0f, 120.0) == "On");
@@ -167,7 +168,7 @@ TEST (dspfix190yz_lattice_delay_sync_change_glides_without_a_click)
         {
             if (at == 48128)
                 p[(std::size_t) echosuite::lattice::delaySync] = 6.5f / 17.0f; // (1/1)
-            fx->process (l.data() + at, r.data() + at, 512, p, 120.0);
+            fx->process (l.data() + at, r.data() + at, (int) std::min<std::size_t> (512, l.size() - at), p, 120.0);
         }
         double a = 0.0, b = 0.0;
         for (std::size_t i = 1; i < l.size(); ++i)

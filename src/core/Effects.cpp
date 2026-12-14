@@ -3489,7 +3489,7 @@ public:
             processStage (l, r, n, p);
             return;
         }
-        bassOn = false;
+        bassOn = false; // (the bass filter starts clear when the stage comes back)
         const auto gain = cachedGain;
         const auto pan = std::clamp (p[1] * 2.0f - 1.0f, -1.0f, 1.0f);
         const auto gl = gain * (pan > 0.0f ? 1.0f - pan : 1.0f); // balance: lowers the opposite side
@@ -3529,7 +3529,7 @@ public:
 private:
     // Round 190yz: the matrix, then Live's Phase L / R, Width (mid / side), Bass Mono (the side through a 24 dB / octave
     // Linkwitz-Riley high-pass: mono below the frequency, the mid untouched), the balance (LYNX's or Live's law), the gain
-    void processStage (float* l, float* r, int n, const EffectParams& p) noexcept
+    [[gnu::noinline]] void processStage (float* l, float* r, int n, const EffectParams& p) noexcept // (out of the plain path)
     {
         const auto gain = cachedGain;
         const auto pan = std::clamp (p[1] * 2.0f - 1.0f, -1.0f, 1.0f);
