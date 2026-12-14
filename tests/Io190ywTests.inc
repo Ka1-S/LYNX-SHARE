@@ -1,4 +1,5 @@
 // Round 190yw (0.1.35 audit: file types, groove formats, audio device open, Ableton Link hint): the pure parts.
+#include "core/DeviceGuardRules.h"
 #include "platform/FileTypesTable.h"
 
 #include <set>
@@ -29,4 +30,26 @@ TEST (io190yw_file_types_owner_and_alternate)
     for (const auto* ext : { "flp", "als", "flm", "dawproject", "mid", "midi" })
         CHECK (all.count (ext) == 1);
     CHECK (all.count ("zip") == 0); // (every zip on the machine would offer LYNX)
+}
+
+// F-deviceSetup: which device types open behind DeviceGuard's time limit, the limit itself, and the COM apartment the
+// worker joins on Windows. Regression: WASAPI (the field's "Windows Audio" hang reports) is covered now, not only ASIO.
+TEST (io190yw_device_guard_covers_every_type_but_the_self_bounded)
+{
+    using namespace lynx::deviceguard::rules;
+    for (const auto* type : { "ASIO", "Windows Audio", "Windows Audio (Exclusive Mode)", "Windows Audio (Low Latency Mode)",
+                              "DirectSound", "ALSA", "Hang test" })
+        CHECK (covers (type));
+    for (const auto* type : { "JACK", "PipeWire", "CoreAudio", "" })
+        CHECK (! covers (type));
+    // the time limit: LYNX_DEVICE_OPEN_TIMEOUT_MS, 10 s when unset or below 200 ms
+    CHECK (timeoutFrom (0) == 10000 && timeoutFrom (-5) == 10000 && timeoutFrom (199) == 10000);
+    CHECK (timeoutFrom (200) == 200 && timeoutFrom (30000) == 30000);
+    CHECK (defaultTimeoutMs == 10000);
+    // WASAPI and DirectSound make COM objects on the worker: the multithreaded apartment; ASIO initialises its own
+    CHECK (workerCom ("Windows Audio") == WorkerCom::multithreaded);
+    CHECK (workerCom ("Windows Audio (Exclusive Mode)") == WorkerCom::multithreaded);
+    CHECK (workerCom ("Windows Audio (Low Latency Mode)") == WorkerCom::multithreaded);
+    CHECK (workerCom ("DirectSound") == WorkerCom::multithreaded);
+    CHECK (workerCom ("ASIO") == WorkerCom::none && workerCom ("ALSA") == WorkerCom::none && workerCom ("Windows") == WorkerCom::none);
 }

@@ -53,7 +53,9 @@ SYS = re.compile(r"^(libc|libpthread|libstdc|libgcc|ntdll|KERNEL|kernelbase|win3
                  r"libX11|libxcb|libGL|libEGL|libnvidia|nvoglv|ld-linux|libm\.|libdl|d3d|dxgi|opengl32|amdxx|atio|ig\w+icd|"
                  r"libgallium|libvulkan|radeonsi|iris_dri|libdrm|libwayland|libgtk|libgdk|libfreetype|libharfbuzz|libfontconfig|"
                  r"libpipewire|libasound|libjack|libpulse|libdbus|libsystemd|libz\.|libcurl|libssl|libcrypto|HIServices|"
-                 r"SkyLight|libswiftCore|CoreGraphics|QuartzCore|Metal|AudioToolbox|CoreAudio)", re.I)
+                 r"SkyLight|libswiftCore|CoreGraphics|QuartzCore|Metal|AudioToolbox|CoreAudio|"
+                 # (round 190yw: Windows' own audio stack, in a hang inside a WASAPI / DirectSound open; not a plugin)
+                 r"AudioSes|MMDevAPI|dsound|wdmaud|ksuser|avrt|AUDIOKSE|ole32|rpcrt4|sechost)", re.I)
 # known signatures (signature substring, version prefix, item, note): classes fixed and documented in CHANGELOG
 KNOWN = [("LYNX+0x1c4c4a9", "0.1.33", "K-feedback", "0.1.33 X11 quick-tip bubble recursion (#401 #403 #408 #423), fixed in 0.1.34"),
          ("LYNX+0x1c4c4e6", "0.1.33", "K-feedback", "0.1.33 X11 quick-tip bubble recursion (#401 #403 #408 #423), fixed in 0.1.34")]
@@ -223,7 +225,13 @@ def from_steps(r):
         m = re.match(r"^(\d\d):(\d\d):(\d\d) ", x)
         secs.append(int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None)
     steps = [re.sub(r"^\d\d:\d\d:\d\d ", "", x) for x in raw]
-    cut = next((i for i, x in enumerate(steps) if x.startswith(("crashed:", "UI not responding"))), len(steps))
+    # round 190yw (ledger F-deviceSetup): a hang report carries the stack of ONE stall, named by its file; the trail is
+    # cut at that stall's line, not at the session's first one (a 2 s stall while the device opened at start-up made
+    # later, unrelated stalls count as "device open": 0.1.32 / 0.1.33 LYNX.exe+0x3a5662, +0x2262f98, +0x1734f9)
+    hang_file = ((r.get("hang") or {}).get("file") or "") if r.get("kind") != "crash" else ""
+    cut = next((i for i, x in enumerate(steps) if hang_file and x.startswith("UI not responding") and x.endswith(hang_file)), None)
+    if cut is None:
+        cut = next((i for i, x in enumerate(steps) if x.startswith(("crashed:", "UI not responding"))), len(steps))
     t_end = secs[cut] if cut < len(steps) else None
     steps = steps[:cut]
 
@@ -449,6 +457,32 @@ def selftest():
              "steps": ["10:00:00 opening project <file>.lynx", "10:09:00 crashed: backtrace"],
              "crash": {"text": "0: LYNX+0x123\n"}},
             {"id": "e", "kind": "crash", "test": True, "app": {"version": "0.1.34"}, "system": sysw},
+            # round 190yw: the three field hangs the audit had under "device open" (their own stall came later; the trail
+            # was cut at the first stall, during the open): regression cases, never F-deviceSetup by steps
+            {"id": "h1", "kind": "hang", "app": {"version": "0.1.32", "commit": "abc"}, "system": sysw,
+             "steps": ["01:58:13 opening the audio device Windows Audio: Speakers (High Definition Audio Device)",
+                       "01:58:14 UI not responding: stack in autosave\\hang 2026-12-02 01-58-14.txt", "01:58:14 audio device opened",
+                       "01:58:21 Playlist picture: 1003 x 704 px at 125 %", "01:59:34 UI not responding: stack in autosave\\hang 2026-12-02 01-59-34.txt"],
+             "hang": {"file": "hang 2026-12-02 01-59-34.txt",
+                      "text": "LYNX UI thread not responding for 2105 ms (sample 1)\n0: win32u.dll+0x2944  (NtUserGetWindowPlacement + 0x14)\n1: LYNX.exe+0x3a5662\n"}},
+            {"id": "h2", "kind": "hang", "app": {"version": "0.1.32", "commit": "abc"}, "system": sysw,
+             "steps": ["23:07:00 opening the audio device Windows Audio: Headphones (High Definition Audio Device)",
+                       "23:07:01 UI not responding: stack in autosave\\hang 2026-12-02 23-07-01.txt", "23:07:01 audio device opened",
+                       "23:07:10 UI responding again after 5 s", "23:07:12 UI not responding: stack in autosave\\hang 2026-12-02 23-07-12.txt"],
+             "hang": {"file": "hang 2026-12-02 23-07-12.txt",
+                      "text": "LYNX UI thread not responding for 3061 ms (sample 1)\n0: win32u.dll+0xae54  (NtUserPrintWindow + 0x14)\n1: LYNX.exe+0x2262f98\n"}},
+            {"id": "h3", "kind": "hang", "app": {"version": "0.1.33", "commit": "abc"}, "system": sysw,
+             "steps": ["11:09:45 opening the audio device Windows Audio: Speakers (Realtek High Definition Audio)",
+                       "11:09:47 UI not responding: stack in autosave\\hang 2026-12-05 11-09-47.txt", "11:09:48 audio device opened",
+                       "11:09:55 UI not responding: stack in autosave\\hang 2026-12-05 11-09-55.txt"],
+             "hang": {"file": "hang 2026-12-05 11-09-55.txt",
+                      "text": "LYNX UI thread not responding for 73974 ms (sample 1)\n0: win32u.dll+0x1104  (NtUserGetMessage + 0x14)\n1: USER32.dll+0x2212e  (GetMessageW + 0x2e)\n2: LYNX.exe+0x1734f9\n"}},
+            # ... and a stall that IS inside the open (its own line before "audio device opened") still is
+            {"id": "h4", "kind": "hang", "app": {"version": "0.1.33", "commit": "abc"}, "system": sysw,
+             "steps": ["11:09:45 opening the audio device Windows Audio: Speakers (Realtek High Definition Audio)",
+                       "11:09:47 UI not responding: stack in autosave\\hang 2026-12-05 11-09-47.txt", "11:09:58 audio device opened"],
+             "hang": {"file": "hang 2026-12-05 11-09-47.txt",
+                      "text": "LYNX UI thread not responding for 2000 ms (sample 1)\n0: AudioSes.dll+0x1234\n1: LYNX.exe+0x99\n"}},
         ]
         for r in reps:
             (rd / (r["id"] + ".json")).write_text(json.dumps(r))
@@ -461,11 +495,15 @@ def selftest():
         import io
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = main(["--reports", str(rd), "--root", str(root), "--out", str(out), "--card-lines", "--versions", "0.1.33", "0.1.34"])
+            rc = main(["--reports", str(rd), "--root", str(root), "--out", str(out), "--card-lines", "--versions", "0.1.32", "0.1.33", "0.1.34"])
         t.check(rc == 0, "runs")
         d = json.loads(out.read_text())
         by = {x["id"]: x for x in d["reports"]}
-        t.check(len(by) == 6, "test report skipped")
+        t.check(len(by) == 10, "test report skipped")
+        for hid in ("h1", "h2", "h3"):
+            t.check("F-deviceSetup" not in by[hid]["items"], f"{hid}: a later stall is not the device open ({by[hid]})")
+        t.check(by["h4"]["attributed_by"] == "steps" and {"F-deviceSetup", "F-wasapi"} <= set(by["h4"]["items"]),
+                f"a stall inside the open is ({by['h4']})")
         t.check(by["f"]["items"] == ["K-feedback"] and by["f"]["attributed_by"] == "known", "known 0.1.33 bubble class")
         t.check(by["g"]["attributed_by"] == "unattributed", "a step 9 min before the crash is not its cause")
         t.check(by["a"]["attributed_by"] == "module" and "H-vst3" in by["a"]["items"], f"third-party module → H-vst3 ({by['a']})")
