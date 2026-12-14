@@ -224,7 +224,8 @@ private:
     }
 
     // the windowed-sinc read (round 190yu): taps ip − 5 … ip + 6 around the position, a Kaiser window (beta 6) over a
-    // sinc cut at 0.95 × Nyquist, each phase normalised to unit DC gain; 512 phases, linear between neighbouring phases
+    // sinc cut at Nyquist (zeros on the other taps at a whole-sample delay: Amount 0 stays the input, bit for bit, as
+    // Live's Erosion), each phase normalised to unit DC gain; 512 phases, linear between neighbouring phases
     static constexpr int sincHalf = 6, sincTaps = 2 * sincHalf, sincPhases = 512;
     using SincTable = std::array<std::array<float, sincTaps>, sincPhases + 1>;
     static const SincTable& sincTable() noexcept
@@ -240,7 +241,7 @@ private:
                 }
                 return sum;
             };
-            constexpr double beta = 6.0, cut = 0.95, pi = 3.141592653589793;
+            constexpr double beta = 6.0, cut = 1.0, pi = 3.141592653589793;
             for (int ph = 0; ph <= sincPhases; ++ph)
             {
                 const auto f = (double) ph / sincPhases;
@@ -254,6 +255,11 @@ private:
                 }
                 for (int k = 0; k < sincTaps; ++k)
                     t[(std::size_t) ph][(std::size_t) k] = (float) (w[k] / sum);
+            }
+            for (int k = 0; k < sincTaps; ++k) // (whole-sample delays: exact unit taps, no rounding residue)
+            {
+                t[0][(std::size_t) k] = k == sincHalf - 1 ? 1.0f : 0.0f;
+                t[sincPhases][(std::size_t) k] = k == sincHalf ? 1.0f : 0.0f;
             }
             return t;
         }();
