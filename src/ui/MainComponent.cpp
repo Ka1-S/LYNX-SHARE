@@ -315,6 +315,17 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     keyMap.setFlFileKeys (layoutStyle == layoutstyle::Style::pattern); // round 190rs (D-4): the Pattern layout's FL Ctrl+N from the start
     if (ui::keytext::liveMap() == nullptr) // issue #393 (round 190uv): the texts naming an action's key read the main window's map
         ui::keytext::setKeyMap (&keyMap);   // (a check's second MainComponent leaves the app's own in place)
+    // round 190yw (J-templates:6.0:0b5853): a template that is an FL project or a Live set is imported as File › Open
+    // imports it (AudioEngine::readOtherProject: its plugins found or substituted, its samples found); the main window
+    // made last does it
+    setTemplateImporter ([safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::File& file, juce::String& error) -> std::optional<Song> {
+        if (safe == nullptr)
+            return std::nullopt;
+        AudioEngine::OtherProject other;
+        if (! safe->engine.readOtherProject (file, other, error))
+            return std::nullopt;
+        return std::move (other.song); // (its decoded samples go with `other`: the new song's rack decodes what it needs)
+    });
     // round 190rh: FL was found late (a slow drive) or a mounted drive brought it
     flStudioChanged = [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
@@ -13846,17 +13857,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // FL's File › New from template (REA_rodada186a): the templates, the user's after LYNX's own, then "Change default
         // template..." (FL's last item; it opens Settings › General where the default is chosen)
         juce::PopupMenu templates;
-        bool userSection = false;
-        for (const auto& choice : availableTemplates())
-        {
-            if (choice.isLynxDefault())
-                continue;
-            if (choice.kind == TemplateChoice::Kind::user && ! userSection)
-            {
-                templates.addSeparator();
-                userSection = true;
-            }
-            templates.addItem (templateChoiceName (choice), [this, choice] {
+        const auto addTemplate = [this] (juce::PopupMenu& to, const TemplateChoice& choice) {
+            to.addItem (templateChoiceName (choice), [this, choice] {
                 confirmDiscard ([this, choice] {
                     auto song = makeFromTemplate (choice);
                     if (! song)
@@ -13868,7 +13870,23 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                     startNewProject (std::move (*song), {});
                 });
             });
-        }
+        };
+        // round 190yw (J-templates): the user's templates as FL shows its own (each subfolder a submenu, then the
+        // folder's templates; .flp and .als ones too), then FL Studio's installed templates when FL is on this computer
+        const auto choices = availableTemplates (true);
+        for (const auto& choice : choices)
+            if (choice.kind == TemplateChoice::Kind::builtIn)
+                addTemplate (templates, choice);
+        const auto addKind = [&] (TemplateChoice::Kind kind) {
+            if (std::none_of (choices.begin(), choices.end(), [kind] (const TemplateChoice& c) { return c.kind == kind; }))
+                return;
+            templates.addSeparator();
+            if (kind == TemplateChoice::Kind::flStudio)
+                templates.addSectionHeader (tr ("FL Studio"));
+            addTemplateTree (templates, choices, kind, [&] (juce::PopupMenu& to, std::size_t index) { addTemplate (to, choices[index]); });
+        };
+        addKind (TemplateChoice::Kind::user);
+        addKind (TemplateChoice::Kind::flStudio);
         templates.addSeparator();
         templates.addItem (tr ("Change default template..."), [this] { openSettings (3); });
         menu.addSubMenu (tr ("New from template"), templates);

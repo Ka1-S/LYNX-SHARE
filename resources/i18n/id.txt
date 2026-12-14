@@ -1920,6 +1920,7 @@ countries: id
 "Name and location" = "Nama dan lokasi"
 "Information" = "Informasi"
 "Templates are .lynx projects in this folder (File › Save as template... puts one there)" = "Template adalah proyek .lynx di folder ini (File › Simpan sebagai template... menaruhnya di sana)"
+"Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)" = "Template adalah proyek .lynx, .flp, dan .als di folder ini dan subfoldernya (File › Simpan sebagai template... menaruhnya di sana)"
 "Folder" = "Folder"
 "Save it there now" = "Simpan di sana sekarang"
 "Off: the project opens unsaved and asks where to go when you first save" = "Nonaktif: proyek terbuka tanpa disimpan dan menanyakan lokasi saat pertama kali disimpan"

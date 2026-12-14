@@ -1920,6 +1920,7 @@ countries: kr
 "Name and location" = "이름 및 위치"
 "Information" = "정보"
 "Templates are .lynx projects in this folder (File › Save as template... puts one there)" = "템플릿은 이 폴더의 .lynx 프로젝트입니다(파일 › 템플릿으로 저장...으로 추가)"
+"Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)" = "템플릿은 이 폴더와 하위 폴더의 .lynx, .flp, .als 프로젝트입니다(파일 › 템플릿으로 저장...으로 추가)"
 "Folder" = "폴더"
 "Save it there now" = "지금 거기에 저장"
 "Off: the project opens unsaved and asks where to go when you first save" = "꺼짐: 프로젝트가 저장되지 않은 상태로 열리며, 처음 저장할 때 위치를 묻습니다"

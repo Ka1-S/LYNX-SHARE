@@ -342,12 +342,26 @@ public:
 
         // FL's Options › General › Miscellaneous › "Default template" (REA_rodada186a; issue #123)
         styleLabel (templateLabel, tr ("Default template"));
-        templateChoices = availableTemplates();
+        templateChoices = availableTemplates (true);
+        // round 190yw (J-templates): FL's combo shows "the same template menu as a popup" (REA_rodada186a): the user's
+        // templates in their folders' submenus, then FL Studio's installed templates when FL is on this computer
         for (int i = 0; i < (int) templateChoices.size(); ++i)
         {
-            if (i == 1 || (templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::user && templateChoices[(std::size_t) i - 1].kind != TemplateChoice::Kind::user))
+            if (i == 1)
                 templateBox.addSeparator();
-            templateBox.addItem (i == 0 ? tr ("Default (LYNX SHARE)") : templateChoiceName (templateChoices[(std::size_t) i]), i + 1);
+            if (templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::lynxDefault || templateChoices[(std::size_t) i].kind == TemplateChoice::Kind::builtIn)
+                templateBox.addItem (i == 0 ? tr ("Default (LYNX SHARE)") : templateChoiceName (templateChoices[(std::size_t) i]), i + 1);
+        }
+        for (const auto kind : { TemplateChoice::Kind::user, TemplateChoice::Kind::flStudio })
+        {
+            if (std::none_of (templateChoices.begin(), templateChoices.end(), [kind] (const TemplateChoice& c) { return c.kind == kind; }))
+                continue;
+            templateBox.addSeparator();
+            if (kind == TemplateChoice::Kind::flStudio)
+                templateBox.addSectionHeading (tr ("FL Studio"));
+            addTemplateTree (*templateBox.getRootMenu(), templateChoices, kind, [this] (juce::PopupMenu& to, std::size_t index) {
+                to.addItem ((int) index + 1, templateChoiceName (templateChoices[index]));
+            });
         }
         {
             const auto current = TemplateChoice::parse (options.defaultTemplate.toStdString());

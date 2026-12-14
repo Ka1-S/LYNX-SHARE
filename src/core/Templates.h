@@ -112,16 +112,24 @@ std::string templateDisplayName (const std::string& fileName);
 // LYNX opens at start-up and what File › New starts from, always as a new untitled project. Saved as one line of text:
 // "" = LYNX's default song, "builtin:<name>" = a built-in template (templateNames), "user:<file name>" = a .lynx file
 // in the user's templates folder. Anything unreadable reads as LYNX's default.
+// Round 190yw: "user:<relative path>" also names a template in a subfolder of the templates folder ('/' between the
+// folders: "Drums/Trap kit.lynx", "Minimal/Basic/Basic.flp"), and "fl:<relative path>" one of FL Studio's own templates
+// in its installation's Data/Templates folder (FL 2026 keeps them as Data/Templates/<Category>/<Template>/<Name>.flp).
+// A path never reaches the file system unless it stays under its folder (no "..", no absolute path, no '\' or ':').
+// The forms saved before (a file name only) read exactly as they did.
 struct TemplateChoice
 {
     enum class Kind
     {
         lynxDefault,
         builtIn,
-        user
+        user,
+        flStudio // (round 190yw) FL Studio's installed templates, read-only
     };
     Kind kind = Kind::lynxDefault;
-    std::string name; // the built-in template's name, or the user template's file name ("Vocal chain.lynx")
+    // the built-in template's name, or the user template's file name ("Vocal chain.lynx") or relative path
+    // ("Drums/Trap kit.lynx"), or the FL template's path relative to FL's Data/Templates ("Minimal/Basic/Basic.flp")
+    std::string name;
 
     std::string toText() const;
     static TemplateChoice parse (const std::string& text);
@@ -143,4 +151,49 @@ StartupProject parseStartupProject (const std::string& text) noexcept;
 
 // The index of a built-in template by its name (templateNames), or -1.
 int builtInTemplateIndex (const std::string& name);
+
+// --- Round 190yw: templates in folders, FL / Live template files, FL's .nfo (ledger J-templates) ---------------------
+// FL 2026 keeps its templates as Data/Templates/<Category>/<Template folder>/<Name>.flp with <Name>.nfo beside it, and
+// File › New from template shows the categories as submenus (Advanced, Minimal, Other, Performance, Power User,
+// Utility), then the templates of that level (Empty), then "Change default template..." (REA_rodada186a §1, fl-03c).
+
+// Whether a '/'-separated path relative to a templates folder stays under it: not empty, not absolute, no segment
+// empty, "." or "..", no '\', ':' or line break anywhere.
+bool isSafeTemplatePath (const std::string& relativePath);
+
+// Whether `relativePath` is a template file LYNX offers: a safe path (above) to a .lynx, .flp or .als file (any letter
+// case), at most 4 folders deep, no hidden segment (a '.' first), and not one of Live's own backups (a .als in a folder
+// named "Backup").
+bool isTemplateFile (const std::string& relativePath);
+
+// The name a template shows: its file name without the extension, or, for a file named like its folder (any letter
+// case: FL's "Utility/Launch loop starter/Launch Loop Starter.flp"), the folder's name.
+std::string templateItemName (const std::string& relativePath);
+
+// The .nfo FL keeps beside a template: "Minimal/Basic/Basic.flp" -> "Minimal/Basic/Basic.nfo".
+std::string templateNfoPath (const std::string& relativePath);
+
+// FL's template .nfo (FLEngine reads Title, Description and MenuIconIndex, REA_rodada186a; FL 2026's own files hold
+// "Description=...\r\nMenuIconIndex=-111"). Keys in any letter case, CRLF or LF, a UTF-8 or UTF-16LE byte order mark;
+// text that is not UTF-8 is read as Latin-1 (Windows' ANSI). Values are trimmed; LYNX shows no pictures, the icon index
+// is only kept.
+struct TemplateNfo
+{
+    std::string title, description;
+    int menuIconIndex = 0;
+};
+TemplateNfo parseTemplateNfo (const std::string& bytes);
+
+// The template menus' tree (FL's File › New from template): `paths` (relative, '/'-separated, in the order to show)
+// grouped by their folders. A folder that holds just one template, named like it (any letter case), is that template
+// itself (no submenu of one: "Minimal/Basic/Basic.flp" is the item "Basic" in "Minimal"). Folders keep the order of
+// their first template; paths that are not isTemplateFile are left out. The UI shows each level's folders (submenus)
+// first, then its templates, as FL does.
+struct TemplateTree
+{
+    std::string name;                   // the folder's name ("" for the templates folder itself)
+    std::vector<TemplateTree> folders;  // its subfolders holding templates
+    std::vector<std::size_t> templates; // indices into `paths`
+};
+TemplateTree templateTree (const std::vector<std::string>& paths);
 } // namespace lynx

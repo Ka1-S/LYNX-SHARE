@@ -1920,6 +1920,7 @@ countries: cn sg
 "Name and location" = "名称和位置"
 "Information" = "信息"
 "Templates are .lynx projects in this folder (File › Save as template... puts one there)" = "模板是此文件夹中的.lynx工程（“文件 › 另存为模板...”会放一个到这里）"
+"Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)" = "模板是此文件夹及其子文件夹中的.lynx、.flp和.als工程（“文件 › 另存为模板...”会放一个到这里）"
 "Folder" = "文件夹"
 "Save it there now" = "现在就保存到那里"
 "Off: the project opens unsaved and asks where to go when you first save" = "关：工程以未保存状态打开，首次保存时询问保存位置"

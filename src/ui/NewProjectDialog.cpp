@@ -5,6 +5,7 @@
 
 #include "core/Preferences.h"
 #include "core/Templates.h"
+#include "engine/AudioEngine.h" // round 190yw: flStudioAccess (FL's installed templates)
 #include "engine/ProjectFile.h"
 #include "ui/FileChoosers.h"
 #include "ui/I18n.h"
@@ -13,6 +14,8 @@
 #include "ui/ToolWindow.h"
 
 #include <algorithm>
+#include <functional>
+#include <map>
 
 namespace lynx
 {
@@ -61,11 +64,108 @@ void saveRemembered (const Remembered& r)
     safewrite::replaceWithText (newProjectSettingsFile(), text);
 }
 
+// --- Round 190yw: templates in folders, .flp / .als templates, FL Studio's installed ones -------------------------------
+TemplateImporter& templateImporter()
+{
+    static TemplateImporter importer;
+    return importer;
+}
+
+// The template files under `folder` ('/'-separated paths relative to it, core/Templates.h isTemplateFile), sorted as the
+// user's templates always were (by name, natural order; a template in a subfolder by its whole path).
+std::vector<std::string> templatePathsIn (const juce::File& folder)
+{
+    std::vector<std::string> paths;
+    if (folder == juce::File() || ! folder.isDirectory())
+        return paths;
+    std::function<void (const juce::File&, int)> collect = [&] (const juce::File& dir, int depth) {
+        for (const auto& f : dir.findChildFiles (juce::File::findFiles, false))
+        {
+            const auto path = f.getRelativePathFrom (folder).replaceCharacter ('\\', '/').toStdString();
+            if (isTemplateFile (path))
+                paths.push_back (path);
+        }
+        if (depth >= 4 || paths.size() >= 2000) // (FL's own go 2 deep; a templates folder chosen far too high stays quick)
+            return;
+        for (const auto& sub : dir.findChildFiles (juce::File::findDirectories, false))
+            if (! sub.getFileName().startsWithChar ('.') && ! sub.isSymbolicLink())
+                collect (sub, depth + 1);
+    };
+    collect (folder, 0);
+    std::sort (paths.begin(), paths.end(), [] (const std::string& a, const std::string& b) {
+        return lynx::utf8text::toJuce (a).compareNatural (lynx::utf8text::toJuce (b)) < 0;
+    });
+    return paths;
+}
+
+// FL's installed templates never change while LYNX runs: listed once (and their .nfo read once), again only when the
+// FL folder changes (Settings › Files › FL Studio folder)
+struct FlTemplates
+{
+    juce::File folder;
+    bool listed = false;
+    std::vector<std::string> paths;
+    std::map<std::string, TemplateNfo> nfo;
+};
+
+FlTemplates& flTemplates()
+{
+    static FlTemplates cache;
+    const auto folder = flStudioTemplatesFolder();
+    if (! cache.listed || cache.folder != folder)
+    {
+        cache = {};
+        cache.folder = folder;
+        cache.listed = true;
+        cache.paths = templatePathsIn (folder);
+    }
+    return cache;
+}
+
+TemplateNfo readTemplateNfo (const juce::File& nfoFile)
+{
+    juce::MemoryBlock data;
+    if (! nfoFile.existsAsFile() || nfoFile.getSize() > 64 * 1024 || ! nfoFile.loadFileAsData (data))
+        return {};
+    return parseTemplateNfo (std::string (static_cast<const char*> (data.getData()), data.getSize()));
+}
+
+juce::File fileUnder (const juce::File& folder, const std::string& relativePath)
+{
+    if (folder == juce::File() || ! isSafeTemplatePath (relativePath))
+        return {};
+    return folder.getChildFile (lynx::utf8text::toJuce (relativePath).replaceCharacter ('/', juce::File::getSeparatorChar()));
+}
+
+// A template file as a new song: a .lynx as saved, an .flp / .als (or another format File › Open reads) through its
+// import; FL's plugin levels and a new project clock either way. nullopt when it can't be read.
+std::optional<Song> songFromTemplateFile (const juce::File& file)
+{
+    juce::String error;
+    std::optional<Song> song;
+    if (file.hasFileExtension (juce::String (ProjectFile::extension).substring (1)))
+        song = ProjectFile::load (file, error); // (a user's template stays as saved)
+    else if (templateImporter())
+        song = templateImporter() (file, error);
+    if (! song)
+        return std::nullopt;
+    adoptFlPluginLevels (*song); // (round 190ad: FL's plugin levels, unless it holds plugins made under LYNX's)
+    clearProjectClock (song->info); // (issue #240: but the new project starts now, its working time at 0:00:00)
+    return song;
+}
+
 struct TemplateItem
 {
     juce::String name, description;
     int builtIn = -2; // -1 = LYNX's default song, 0.. = makeTemplate(index), -2 = a user file
     juce::File file;
+    // round 190yw: the file's path under its templates folder ('/'; a user's own file: its name, as before), whether it
+    // is one of FL Studio's installed templates, the folders it sits in ("Advanced › Electronic") and, for an .flp / .als,
+    // the song its import made (picking a row reads the template for its tempo; Create then uses the same song)
+    juce::String path;
+    bool fl = false;
+    juce::String category;
+    std::shared_ptr<const Song> imported;
 
     TemplateChoice choice() const
     {
@@ -73,10 +173,50 @@ struct TemplateItem
         if (builtIn >= 0)
             c = { TemplateChoice::Kind::builtIn, templateNames()[(std::size_t) builtIn] };
         else if (builtIn == -2) // (the --snapshot samples have no file: their name stands for it)
-            c = { TemplateChoice::Kind::user, file != juce::File() ? file.getFileName().toStdString() : (name + ProjectFile::extension).toStdString() };
+            c = { fl ? TemplateChoice::Kind::flStudio : TemplateChoice::Kind::user,
+                  path.isNotEmpty() ? path.toStdString() : file != juce::File() ? file.getFileName().toStdString() : (name + ProjectFile::extension).toStdString() };
         return c;
     }
 };
+
+// Round 190yw: the templates of one kind (the user's or FL's) as rows, in the order of the File menu's tree (each
+// folder's subfolders first, then its own templates); the rows of the templates folder itself are sorted by name, as
+// the user's templates always were. The .nfo's Description is the row's second line.
+void addTemplateRows (std::vector<TemplateItem>& items, const std::vector<TemplateChoice>& choices, TemplateChoice::Kind kind)
+{
+    std::vector<std::string> paths;
+    for (const auto& c : choices)
+        if (c.kind == kind)
+            paths.push_back (c.name);
+    const auto fl = kind == TemplateChoice::Kind::flStudio;
+    std::function<void (const TemplateTree&, const juce::String&, bool)> walk = [&] (const TemplateTree& node, const juce::String& category, bool top) {
+        for (const auto& folder : node.folders)
+        {
+            const auto name = lynx::utf8text::toJuce (folder.name);
+            walk (folder, category.isEmpty() ? name : category + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\xba ")) + name, false);
+        }
+        std::vector<TemplateItem> level;
+        for (const auto index : node.templates)
+        {
+            const TemplateChoice c { kind, paths[index] };
+            const auto nfo = templateNfoOf (c);
+            TemplateItem item;
+            item.name = templateChoiceName (c);
+            item.description = ! nfo.description.empty() ? lynx::utf8text::toJuce (nfo.description) : fl ? tr ("Template") : tr ("Your template");
+            item.builtIn = -2;
+            item.file = templateFileOf (c);
+            item.path = lynx::utf8text::toJuce (c.name);
+            item.fl = fl;
+            item.category = category;
+            level.push_back (std::move (item));
+        }
+        if (top && ! fl)
+            std::stable_sort (level.begin(), level.end(), [] (const TemplateItem& a, const TemplateItem& b) { return a.name.compareNatural (b.name) < 0; });
+        for (auto& item : level)
+            items.push_back (std::move (item));
+    };
+    walk (templateTree (paths), {}, true);
+}
 
 std::vector<TemplateItem> templateItems (bool sample)
 {
@@ -95,12 +235,10 @@ std::vector<TemplateItem> templateItems (bool sample)
         return items;
     }
 
-    for (const auto& f : userTemplatesFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + ProjectFile::extension))
-        items.push_back ({ lynx::utf8text::toJuce (templateDisplayName (f.getFileName().toStdString())), tr ("Your template"), -2, f });
-
-    std::stable_sort (items.begin() + 1 + (long) names.size(), items.end(), [] (const TemplateItem& a, const TemplateItem& b) {
-        return a.name.compareNatural (b.name) < 0;
-    });
+    // round 190yw: the user's templates in subfolders and the .flp / .als ones too, then FL Studio's installed templates
+    const auto choices = availableTemplates (true);
+    addTemplateRows (items, choices, TemplateChoice::Kind::user);
+    addTemplateRows (items, choices, TemplateChoice::Kind::flStudio);
     return items;
 }
 
@@ -155,13 +293,24 @@ public:
             nameWidth -= markWidth + 6;
             g.setFont (theme::font (theme::type::body, true));
         }
+        else if (item.category.isNotEmpty()) // round 190yw: the folders the template sits in (FL's categories), at the right
+        {
+            g.setFont (theme::font (theme::type::small));
+            const auto textWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), item.category)) + 2;
+            const auto categoryWidth = juce::jmin (textWidth, (width - 20) * 2 / 5);
+            g.setColour (theme::colour::textDisabled);
+            g.drawText (item.category, width - 8 - categoryWidth, 4, categoryWidth, 18, juce::Justification::centredRight, true);
+            nameWidth -= categoryWidth + 6;
+            g.setFont (theme::font (theme::type::body, true));
+        }
         g.setColour (theme::colour::textPrimary);
         g.drawText (item.name, 12, 4, nameWidth, 18, juce::Justification::centredLeft, true);
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::small));
         g.drawText (item.description, 12, 21, width - 20, 15, juce::Justification::centredLeft, true);
-        // the line between the built-in templates and the user's
-        if (row + 1 < (int) items.size() && item.builtIn != -2 && items[(std::size_t) row + 1].builtIn == -2)
+        // the line between the built-in templates and the user's (round 190yw: and between the user's and FL Studio's)
+        if (row + 1 < (int) items.size()
+            && ((item.builtIn != -2 && items[(std::size_t) row + 1].builtIn == -2) || (item.builtIn == -2 && item.fl != items[(std::size_t) row + 1].fl)))
         {
             g.setColour (theme::colour::borderStrong);
             g.fillRect (8, height - 1, width - 16, 1);
@@ -180,7 +329,8 @@ public:
     {
         if (row < 0 || row >= (int) items.size() || items[(std::size_t) row].description.isEmpty())
             return {};
-        return items[(std::size_t) row].description;
+        const auto& item = items[(std::size_t) row];
+        return item.category.isNotEmpty() ? item.category + "\n" + item.description : item.description; // (round 190yw)
     }
 
     void returnKeyPressed (int) override
@@ -229,7 +379,8 @@ public:
         templates.onMenu = [this] (int row) { templateMenu (row); };
         templates.onActivate = [this] { createProject(); };
         addAndMakeVisible (templates);
-        templatesFolder.setTooltip (tr ("Templates are .lynx projects in this folder (File › Save as template... puts one there)"));
+        // (round 190yw: .flp and .als files and subfolders too; FL Studio's installed templates follow the user's)
+        templatesFolder.setTooltip (tr ("Templates are the .lynx, .flp and .als projects in this folder and its subfolders (File › Save as template... puts one there)"));
         templatesFolder.onClick = [] {
             userTemplatesFolder().createDirectory();
             userTemplatesFolder().startAsProcess();
@@ -440,10 +591,21 @@ private:
         updatePath();
     }
 
-    Song makeSong (const TemplateItem& item) const
+    Song makeSong (TemplateItem& item) const
     {
         if (item.builtIn >= -1) // LYNX's own templates follow Options › Mixer (round 163); a user's template stays as saved
             return makeNewProject (item.builtIn);
+        // round 190yw (J-templates:6.0:0b5853): an FL project or a Live set as a template is imported as File › Open
+        // imports it, once: picking the row reads it for its tempo, Create uses the same song
+        if (! item.file.hasFileExtension (juce::String (ProjectFile::extension).substring (1)) && item.file.existsAsFile())
+        {
+            if (item.imported == nullptr)
+                if (auto song = songFromTemplateFile (item.file))
+                    item.imported = std::make_shared<const Song> (std::move (*song));
+            if (item.imported != nullptr)
+                return *item.imported;
+            return makeNewProject();
+        }
         juce::String error;
         if (auto song = ProjectFile::load (item.file, error))
         {
@@ -591,7 +753,69 @@ juce::File userTemplatesFolder()
 
 juce::File templateFileOf (const TemplateChoice& choice)
 {
-    return choice.kind == TemplateChoice::Kind::user ? userTemplatesFolder().getChildFile (lynx::utf8text::toJuce (choice.name)) : juce::File();
+    if (choice.kind == TemplateChoice::Kind::user && choice.name.find ('/') == std::string::npos)
+        return userTemplatesFolder().getChildFile (lynx::utf8text::toJuce (choice.name)); // (a file of the folder itself, as before)
+    if (choice.kind == TemplateChoice::Kind::user) // (round 190yw: in a subfolder)
+        return fileUnder (userTemplatesFolder(), choice.name);
+    if (choice.kind == TemplateChoice::Kind::flStudio) // (round 190yw: one of FL Studio's)
+        return fileUnder (flStudioTemplatesFolder(), choice.name);
+    return {};
+}
+
+juce::File flStudioTemplatesFolder()
+{
+    // (FL 2026: <install>/Data/Templates; FlPathRoots::data is %FLStudioData%, the installation's Data folder)
+    const auto data = lynx::utf8text::toJuce (flStudioAccess().roots.data);
+    if (data.isEmpty() || ! juce::File::isAbsolutePath (data))
+        return {};
+    const auto folder = juce::File (data).getChildFile ("Templates");
+    return folder.isDirectory() ? folder : juce::File();
+}
+
+void setTemplateImporter (TemplateImporter importer)
+{
+    templateImporter() = std::move (importer);
+}
+
+TemplateNfo templateNfoOf (const TemplateChoice& choice)
+{
+    if (choice.kind == TemplateChoice::Kind::flStudio)
+    {
+        auto& fl = flTemplates();
+        if (const auto known = fl.nfo.find (choice.name); known != fl.nfo.end())
+            return known->second;
+        const auto nfo = readTemplateNfo (fileUnder (fl.folder, templateNfoPath (choice.name)));
+        fl.nfo[choice.name] = nfo;
+        return nfo;
+    }
+    if (choice.kind == TemplateChoice::Kind::user)
+        return readTemplateNfo (fileUnder (userTemplatesFolder(), templateNfoPath (choice.name)));
+    return {};
+}
+
+void addTemplateTree (juce::PopupMenu& menu, const std::vector<TemplateChoice>& choices, TemplateChoice::Kind kind,
+                      const std::function<void (juce::PopupMenu&, std::size_t index)>& addItem)
+{
+    std::vector<std::string> paths;
+    std::vector<std::size_t> indexOf;
+    for (std::size_t i = 0; i < choices.size(); ++i)
+        if (choices[i].kind == kind)
+        {
+            paths.push_back (choices[i].name);
+            indexOf.push_back (i);
+        }
+    // FL's File › New from template (fl-03c): the categories as submenus first, then the templates of that level
+    std::function<void (juce::PopupMenu&, const TemplateTree&)> add = [&] (juce::PopupMenu& m, const TemplateTree& node) {
+        for (const auto& folder : node.folders)
+        {
+            juce::PopupMenu sub;
+            add (sub, folder);
+            m.addSubMenu (lynx::utf8text::toJuce (folder.name), sub);
+        }
+        for (const auto index : node.templates)
+            addItem (m, indexOf[index]);
+    };
+    add (menu, templateTree (paths));
 }
 
 bool newProjectDialogEnabled()
@@ -623,16 +847,18 @@ void setStartupProject (StartupProject choice)
     saveRemembered (r);
 }
 
-std::vector<TemplateChoice> availableTemplates()
+std::vector<TemplateChoice> availableTemplates (bool withFlStudio)
 {
     std::vector<TemplateChoice> out;
     out.push_back ({});
     for (const auto& name : templateNames())
         out.push_back ({ TemplateChoice::Kind::builtIn, name });
-    auto files = userTemplatesFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + ProjectFile::extension);
-    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
-    for (const auto& f : files)
-        out.push_back ({ TemplateChoice::Kind::user, f.getFileName().toStdString() });
+    // (round 190yw: the folder's .flp / .als files and its subfolders' templates too; its own .lynx files as before)
+    for (const auto& path : templatePathsIn (userTemplatesFolder()))
+        out.push_back ({ TemplateChoice::Kind::user, path });
+    if (withFlStudio) // (round 190yw: FL Studio's installed templates, after the user's)
+        for (const auto& path : flTemplates().paths)
+            out.push_back ({ TemplateChoice::Kind::flStudio, path });
     return out;
 }
 
@@ -641,7 +867,14 @@ juce::String templateChoiceName (const TemplateChoice& choice)
     switch (choice.kind)
     {
         case TemplateChoice::Kind::builtIn: return tr (lynx::utf8text::toJuce (choice.name));
-        case TemplateChoice::Kind::user: return lynx::utf8text::toJuce (templateDisplayName (choice.name));
+        case TemplateChoice::Kind::user:
+        case TemplateChoice::Kind::flStudio:
+        {
+            // (round 190yw: the .nfo's Title, FL's; else the file's name, or the folder's for a template in its own folder)
+            if (const auto nfo = templateNfoOf (choice); ! nfo.title.empty())
+                return lynx::utf8text::toJuce (nfo.title);
+            return lynx::utf8text::toJuce (choice.name.find ('/') == std::string::npos ? templateDisplayName (choice.name) : templateItemName (choice.name));
+        }
         case TemplateChoice::Kind::lynxDefault: break;
     }
     return tr ("Default");
@@ -656,18 +889,13 @@ std::optional<Song> makeFromTemplate (const TemplateChoice& choice)
                 return makeNewProject (i);
             return std::nullopt;
         case TemplateChoice::Kind::user:
+        case TemplateChoice::Kind::flStudio:
         {
-            const auto file = userTemplatesFolder().getChildFile (lynx::utf8text::toJuce (choice.name));
-            juce::String error;
-            if (! file.existsAsFile())
+            // (round 190yw: also in a subfolder, an .flp / .als imported as File › Open imports it, or one of FL's)
+            const auto file = templateFileOf (choice);
+            if (file == juce::File() || ! file.existsAsFile())
                 return std::nullopt;
-            if (auto song = ProjectFile::load (file, error)) // (a user's template stays as saved)
-            {
-                adoptFlPluginLevels (*song); // (round 190ad: FL's plugin levels, unless it holds plugins made under LYNX's)
-                clearProjectClock (song->info); // (issue #240: but the new project starts now, its working time at 0:00:00)
-                return song;
-            }
-            return std::nullopt;
+            return songFromTemplateFile (file);
         }
         case TemplateChoice::Kind::lynxDefault: break;
     }
