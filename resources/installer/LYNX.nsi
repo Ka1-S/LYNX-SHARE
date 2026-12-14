@@ -1,6 +1,7 @@
 ; LYNX SHARE per-user Windows installer (NSIS 3). Built by scripts/make-installer.sh; no admin rights needed.
-; Installs to %LOCALAPPDATA%\Programs\LYNX, adds Start-menu (and optional desktop) shortcuts, registers .lynx
-; projects and offers LYNX in Explorer's "Open with" for .flp without taking over FL Studio's default.
+; Installs to %LOCALAPPDATA%\Programs\LYNX, adds Start-menu (and optional desktop) shortcuts, registers .lynx / .lynxpack
+; and offers LYNX in Explorer's "Open with" for other programs' projects (.flp .flm .als .dawproject) and MIDI files
+; without taking over their default program. The types come from resources/file-types.tsv (FileTypes.nsh, round 190yw).
 ; The uninstaller removes only what this installer added (settings in %APPDATA%\LYNX stay).
 ;
 ; Defines passed by the script / release workflow: VERSION (e.g. 0.1.3), STAGE (folder with LYNX.exe, LICENSE,
@@ -17,8 +18,7 @@ ManifestDPIAware true
 !include "TextFunc.nsh"
 
 !define APP "LYNX SHARE" ; the product name shown (v0.1.20 rename); folders, keys and LYNX.exe keep "LYNX"
-!define PROGID "LYNX.Project"
-!define FLP_PROGID "LYNX.FLProject"
+!define FLP_PROGID "LYNX.FLProject" ; SecFlp's first type: an update keeps SecFlp off when this key is missing
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LYNX"
 
 Name "${APP} ${VERSION}"
@@ -62,10 +62,6 @@ LangString SecApp ${LANG_ENGLISH} "LYNX SHARE (required)"
 LangString SecApp ${LANG_PORTUGUESEBR} "LYNX SHARE (obrigatório)"
 LangString SecDesktop ${LANG_ENGLISH} "Desktop shortcut"
 LangString SecDesktop ${LANG_PORTUGUESEBR} "Atalho na área de trabalho"
-LangString SecFlp ${LANG_ENGLISH} "Offer LYNX SHARE in $\"Open with$\" for FL Studio projects (.flp)"
-LangString SecFlp ${LANG_PORTUGUESEBR} "Oferecer o LYNX SHARE em $\"Abrir com$\" para projetos do FL Studio (.flp)"
-LangString FlpType ${LANG_ENGLISH} "FL Studio project (LYNX SHARE)"
-LangString FlpType ${LANG_PORTUGUESEBR} "Projeto do FL Studio (LYNX SHARE)"
 LangString StillRunning ${LANG_ENGLISH} "LYNX SHARE is running. Close it and click Retry."
 LangString StillRunning ${LANG_PORTUGUESEBR} "O LYNX SHARE está aberto. Feche-o e clique em Repetir."
 
@@ -93,6 +89,7 @@ FunctionEnd
 !macroend
 
 !include "InstalledFiles.nsh" ; round 190nr: installed-files.txt, removing a newer version's leftovers
+!include "FileTypes.nsh" ; round 190yw: generated from resources/file-types.tsv (tools/make_file_types.py); SecFlp's text too
 
 Section "!$(SecApp)" SecMain
     SectionIn RO
@@ -121,16 +118,11 @@ Section "!$(SecApp)" SecMain
     Delete "$SMPROGRAMS\LYNX.lnk" ; the shortcut before the v0.1.20 rename
     CreateShortCut "$SMPROGRAMS\LYNX SHARE.lnk" "$INSTDIR\LYNX.exe" "" "$INSTDIR\LYNX.exe" 0
 
-    ; .lynx projects (LYNX itself keeps this up to date at every start, too)
-    WriteRegStr HKCU "Software\Classes\.lynx" "" "${PROGID}"
-    WriteRegStr HKCU "Software\Classes\.lynx" "Content Type" "application/x-lynx-project"
-    WriteRegStr HKCU "Software\Classes\${PROGID}" "" "LYNX SHARE Project"
-    WriteRegStr HKCU "Software\Classes\${PROGID}\DefaultIcon" "" '"$INSTDIR\LYNX.exe",-2'
-    WriteRegStr HKCU "Software\Classes\${PROGID}\shell\open\command" "" '"$INSTDIR\LYNX.exe" "%1"'
+    ; .lynx projects and .lynxpack packages (LYNX itself keeps this up to date at every start, too)
+    !insertmacro LynxRegisterOwnerTypes
     ; "Open with" list entry for the app
     WriteRegStr HKCU "Software\Classes\Applications\LYNX.exe" "FriendlyAppName" "LYNX SHARE"
     WriteRegStr HKCU "Software\Classes\Applications\LYNX.exe\shell\open\command" "" '"$INSTDIR\LYNX.exe" "%1"'
-    WriteRegStr HKCU "Software\Classes\Applications\LYNX.exe\SupportedTypes" ".lynx" ""
 
     WriteRegStr HKCU "Software\LYNX" "InstallDir" "$INSTDIR"
     WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "LYNX SHARE"
@@ -154,12 +146,8 @@ Section "$(SecDesktop)" SecDesktop
 SectionEnd
 
 Section "$(SecFlp)" SecFlp
-    ; adds LYNX to .flp's "Open with" list only: FL Studio stays the default program for .flp
-    WriteRegStr HKCU "Software\Classes\${FLP_PROGID}" "" "$(FlpType)"
-    WriteRegStr HKCU "Software\Classes\${FLP_PROGID}\DefaultIcon" "" '"$INSTDIR\LYNX.exe",0'
-    WriteRegStr HKCU "Software\Classes\${FLP_PROGID}\shell\open\command" "" '"$INSTDIR\LYNX.exe" "%1"'
-    WriteRegStr HKCU "Software\Classes\.flp\OpenWithProgids" "${FLP_PROGID}" ""
-    WriteRegStr HKCU "Software\Classes\Applications\LYNX.exe\SupportedTypes" ".flp" ""
+    ; adds LYNX to the "Open with" list of .flp, .als, .mid... only: their default program stays
+    !insertmacro LynxRegisterAlternateTypes
 SectionEnd
 
 Section "-notify"
@@ -204,15 +192,9 @@ Section "Uninstall"
     Delete "$SMPROGRAMS\LYNX SHARE.lnk"
     Delete "$DESKTOP\LYNX SHARE.lnk"
 
-    ; only our own keys and values; .lynx is removed only while it still points at LYNX
-    ReadRegStr $0 HKCU "Software\Classes\.lynx" ""
-    ${If} $0 == "${PROGID}"
-        DeleteRegKey HKCU "Software\Classes\.lynx"
-    ${EndIf}
-    DeleteRegKey HKCU "Software\Classes\${PROGID}"
-    DeleteRegKey HKCU "Software\Classes\${FLP_PROGID}"
-    DeleteRegValue HKCU "Software\Classes\.flp\OpenWithProgids" "${FLP_PROGID}"
-    ; (the .flp key itself is FL Studio's: left alone)
+    ; only our own keys and values; .lynx / .lynxpack are removed only while they still point at LYNX (the .flp, .als...
+    ; keys themselves are the other programs': left alone)
+    !insertmacro LynxUnregisterTypes
     DeleteRegKey HKCU "Software\Classes\Applications\LYNX.exe"
     DeleteRegKey HKCU "Software\LYNX"
     DeleteRegKey HKCU "${UNINST_KEY}"
