@@ -1317,7 +1317,8 @@ public: // (the class stays public from here, as before)
                         }
                         g.setColour (o == chosen ? colour::textPrimary : colour::textSecondary);
                         if (! drawWaveGlyph (g, cell.reduced (cell.getWidth() * 0.25f, cell.getHeight() * 0.28f), lynx::utf8text::toJuce (labels[(std::size_t) o])))
-                            g.drawFittedText (texts[(std::size_t) o], cell.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                            ui::drawFittingText (g, texts[(std::size_t) o], cell.reduced (2.0f, 0.0f), juce::Justification::centred, // round 190yz
+                                                 g.getCurrentFont(), juce::jmax (7.0f, 7.5f * s)); // (B-GrossBeat 3754e8: FL's rule, the font shrinks before any "…")
                     }
                     break;
                 }
@@ -6202,6 +6203,18 @@ private:
             case 7: return { pluginheader::ledHint(), {}, false, false };
             default: break;
         }
+        if (kind == EffectKind::hardcore) // round 190yz (B-Hardcore 40d519): an empty pedal box says how to fill it
+            if (const auto* fx = current())
+                for (int box = 0; box < 5; ++box)
+                {
+                    const auto x0 = 22.0f + 147.0f * (float) box; // (PluginLayoutFx.inc hardcoreLayout: the box's cell)
+                    LayoutItem cell;
+                    cell.x = x0, cell.y = 150.0f, cell.w = 130.0f, cell.h = 300.0f; // (the cell and the pedal menu under it)
+                    const auto pedal = plugui::paramIndex (kind, ("Box " + std::to_string (box + 1) + " pedal").c_str());
+                    if (pedal >= 0 && pedal < (int) fx->params.size() && fx->params[(std::size_t) pedal] < 0.5f / 11.0f
+                        && rectOf (cell).contains (p) && itemAt (p) < 0)
+                        return { tr ("Empty pedal slot: choose a pedal in the menu under it"), {}, false, false };
+                }
         const auto index = itemAt (p);
         if (index < 0)
             return {};

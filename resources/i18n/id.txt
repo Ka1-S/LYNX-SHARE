@@ -14805,3 +14805,7 @@ countries: id
 "Show empty patterns" = "Tampilkan pattern kosong"
 "Rescan all plugins, even if they were already scanned before" = "Pindai ulang semua plugin, meski sudah pernah dipindai sebelumnya"
 "Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?" = "Memindai ulang semua plugin bisa memakan waktu sangat lama. LYNX SHARE melupakan semua plugin yang ditemukan (dan yang gagal) lalu memeriksa semua folder plugin lagi; selama itu masih bisa dipakai. Yakin?"
+
+# --- round 190yz (B14 part 2)
+"Braid — LYNX's own synth with two engines (Live's Meld imports onto it)" = "Braid — synth milik LYNX dengan dua mesin (Meld dari Live diimpor ke sini)"
+"Empty pedal slot: choose a pedal in the menu under it" = "Slot pedal kosong: pilih pedal di menu di bawahnya"

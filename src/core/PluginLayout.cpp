@@ -553,6 +553,7 @@ Layout luxeVerb()
     auto& v = l.items;
     const auto tile = [&v] (float cx, float cy, const char* param, const char* caption, float captionY, std::uint32_t style = 0) {
         v.push_back (knob (cx, cy, 34, param, caption, captionY, style | valueAbove));
+        v.back().captionW = 56; // round 190yz (ledger B-LuxeVerb 58bd3b): whole captions as FL's ("BRIGHTNESS", "CHARACTER"; "BRIGHTN…" before)
     };
     const auto fader = [&v] (float cx, const char* param, const char* caption) {
         v.push_back (value (cx - 19, 46, 38, 13, param, 0));
@@ -581,7 +582,7 @@ Layout luxeVerb()
     v.push_back (toggle (407, 194, 44, 12, "High quality", TR_NOOP ("HQ")));
 
     v.push_back (section (462, 14, 238, 200, TR_NOOP ("Pitch")));
-    v.push_back (tabs (530, 16, 120, 14, "Pitch type", TR_NOOP ("Feedback|Feedforward")));
+    v.push_back (tabs (506, 16, 160, 14, "Pitch type", TR_NOOP ("Feedback|Feedforward"))); // (round 190yz: "FEEDFORW…" before)
     v.push_back (toggle (672, 16, 22, 12, "Feedback", nullptr));
     // feed-forward shifters
     {
@@ -613,6 +614,7 @@ Layout luxeVerb()
         v.push_back (fb (when (knob (665, 82, 34, "Feedback delay (sync)", TR_NOOP ("Delay"), 108, valueAbove), "Feedback delay sync", 0.5f, 1.0f)));
         v.push_back (fb (toggle (683, 102, 11, 11, "Feedback delay sync", "T", boxed)));
         v.push_back (fb (knob (665, 174, 34, "Feedback reverb mix", TR_NOOP ("Reverb mix"), 200, valueAbove)));
+        v.back().captionW = 60; // (round 190yz: "REVERB …" before)
     }
 
     v.push_back (section (706, 14, 234, 200, TR_NOOP ("Output")));
@@ -1386,7 +1388,9 @@ Layout flEmphasis()
     v.push_back (display (304, 4, 252, 92, "meter"));
     v.push_back (section (0, 100, 556, 50, nullptr, boxed));
     v.push_back (label (8, 102, 120, 14, TR_NOOP ("MODE"), alignLeft));
-    v.push_back (radio (8, 118, 220, 26, "Mode", TR_NOOP ("Versatile|Loud|Transient|Steady")));
+    // round 190yz (ledger B-Emphasis 71ec3b, FL 2026 capture plugrest2035_190yz/flshots/emph_D-w0.png): MODE and
+    // OVERSAMPLING are drop-down menus in FL ("VERSATILE >", "4X >"), not lists (the four / five stacked options overlapped)
+    v.push_back (menuOf (8, 120, 104, 20, "Mode", nullptr, TR_NOOP ("Versatile|Loud|Transient|Steady")));
     v.push_back (stepper (240, 116, 50, 30, "Envelope order", TR_NOOP ("ENVELOPE"), 4));
     v.push_back (stepper (304, 116, 50, 30, "Hardness", TR_NOOP ("HARDNESS"), 10));
     v.push_back (knob (400, 118, 22, "Linking", TR_NOOP ("LINKING"), 138, showValue));
@@ -1395,7 +1399,7 @@ Layout flEmphasis()
     v.push_back (radio (450, 118, 100, 26, "Channel mode", "L/R|M/S"));
     v.push_back (label (4, 154, 100, 16, "EMPHASIS", alignLeft));
     v.push_back (label (110, 154, 96, 14, TR_NOOP ("OVERSAMPLING"), alignLeft));
-    v.push_back (radio (206, 152, 200, 18, "Oversampling", TR_NOOP ("Off|2x|4x|8x|16x")));
+    v.push_back (menuOf (206, 152, 64, 18, "Oversampling", nullptr, TR_NOOP ("Off|2x|4x|8x|16x")));
     v.push_back (toggle (410, 152, 70, 18, "True peak", TR_NOOP ("TRUE PEAK")));
     v.push_back (toggle (484, 152, 72, 18, "Bypass", TR_NOOP ("BYPASS")));
     v.push_back (toggle (4, 174, 104, 18, "Level matching", TR_NOOP ("LEVEL MATCHING")));

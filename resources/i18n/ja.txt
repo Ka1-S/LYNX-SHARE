@@ -14802,3 +14802,7 @@ countries: jp
 "Show empty patterns" = "空のパターンを表示"
 "Rescan all plugins, even if they were already scanned before" = "すべてのプラグインを、以前スキャン済みでも再スキャン"
 "Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?" = "すべてのプラグインの再スキャンには非常に時間がかかることがあります。LYNX SHAREは見つけたプラグイン (失敗したものも) をすべて忘れ、すべてのプラグインフォルダーをもう一度調べます。その間も使用できます。よろしいですか?"
+
+# --- round 190yz (B14 part 2)
+"Braid — LYNX's own synth with two engines (Live's Meld imports onto it)" = "Braid — 2 つのエンジンを持つ LYNX 独自のシンセ（Live の Meld はこれに読み込まれます）"
+"Empty pedal slot: choose a pedal in the menu under it" = "空のペダルスロット：下のメニューでペダルを選んでください"

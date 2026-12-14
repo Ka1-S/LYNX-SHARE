@@ -14802,3 +14802,7 @@ countries: it ch sm
 "Show empty patterns" = "Mostra i pattern vuoti"
 "Rescan all plugins, even if they were already scanned before" = "Riscansiona tutti i plugin, anche se già scansionati prima"
 "Rescanning all plugins can take a very long time. LYNX SHARE forgets every plugin it found (and the ones that failed) and examines all plugin folders again; it stays usable meanwhile. Are you sure?" = "Riscansionare tutti i plugin può richiedere molto tempo. LYNX SHARE dimentica ogni plugin trovato (e quelli falliti) ed esamina di nuovo tutte le cartelle dei plugin; nel frattempo resta utilizzabile. Sei sicuro?"
+
+# --- round 190yz (B14 part 2)
+"Braid — LYNX's own synth with two engines (Live's Meld imports onto it)" = "Braid — il synth di LYNX con due motori (Meld di Live viene importato qui)"
+"Empty pedal slot: choose a pedal in the menu under it" = "Slot pedale vuoto: scegli un pedale nel menu sotto"
