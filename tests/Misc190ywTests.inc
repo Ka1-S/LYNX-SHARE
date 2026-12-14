@@ -66,3 +66,34 @@ TEST (misc190yw_lv2_manifest_names_each_plugin_and_its_binary)
     CHECK (lv2path::manifestPlugins ("").empty());
     CHECK (lv2path::manifestPlugins ("<broken").empty());
 }
+
+#include "core/InputExtras.h"
+#include "core/ExtrasDefaults.h"
+
+TEST (misc190yw_map_modes_and_typing_velocity_extras)
+{
+    using namespace lynx;
+    // the map modes: Clip-launch always, Pattern with the extra, Simple never
+    CHECK (inputextras::mapModesAllowed (true, false, false));
+    CHECK (! inputextras::mapModesAllowed (false, true, false));
+    CHECK (inputextras::mapModesAllowed (false, true, true));
+    CHECK (! inputextras::mapModesAllowed (false, false, true));
+    // Live's computer keyboard velocity: C / V step 20, kept in 1..127
+    CHECK (inputextras::velocityKeyStep ('C') == -1 && inputextras::velocityKeyStep ('V') == 1 && inputextras::velocityKeyStep ('X') == 0);
+    CHECK (inputextras::stepTypingVelocity (inputextras::defaultTypingVelocity, 1) == 120);
+    CHECK (inputextras::stepTypingVelocity (120, 1) == 127);
+    CHECK (inputextras::stepTypingVelocity (127, 1) == 127);
+    CHECK (inputextras::stepTypingVelocity (100, -1) == 80);
+    CHECK (inputextras::stepTypingVelocity (20, -1) == 1);
+    CHECK (inputextras::stepTypingVelocity (1, -1) == 1);
+    // both are LYNX extras, off by default and in FL-exact, as their variables start
+    CHECK (! extras::defaultOn ("midi.mapModesPattern") && ! extras::flExactOn ("midi.mapModesPattern") && ! inputextras::mapModesInPattern);
+    CHECK (! extras::defaultOn ("typing.velocityKeys") && ! extras::flExactOn ("typing.velocityKeys") && ! inputextras::velocityKeys);
+    bool mapListed = false, velocityListed = false;
+    for (const auto& item : extras::items)
+    {
+        mapListed = mapListed || (item.id == "midi.mapModesPattern" && extras::uiKeyOf (item) == "mapModesPattern");
+        velocityListed = velocityListed || (item.id == "typing.velocityKeys" && extras::uiKeyOf (item) == "typingVelocityKeys");
+    }
+    CHECK (mapListed && velocityListed);
+}

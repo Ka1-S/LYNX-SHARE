@@ -4,6 +4,7 @@
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 #include "core/WorkClock.h"
+#include "core/InputExtras.h" // round 190yw: map modes in the Pattern layout, typing keyboard velocity keys
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
 #include "core/Offline.h" // round 190xr: the "(offline)" title tag
 #include "ui/FlMods.h"
@@ -3086,6 +3087,21 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                 return true;
     }
 
+    // round 190yw (LYNX extra "typing.velocityKeys", audit F-typingKeyboard; Live's computer keyboard): with the typing
+    // keyboard on, plain C / V lower / raise the typed notes' velocity by 20 instead of playing their notes
+    if (typingPiano && inputextras::velocityKeys && chord.mods == 0)
+    {
+        auto upper = key.getKeyCode();
+        if (upper >= 'a' && upper <= 'z')
+            upper -= 'a' - 'A';
+        if (const auto step = inputextras::velocityKeyStep (upper); step != 0)
+        {
+            typingVelocity = inputextras::stepTypingVelocity (typingVelocity, step);
+            ui::postHint ({ tr ("Typing keyboard velocity: {0}", { juce::String (typingVelocity) }), {}, false, false }, 2000);
+            return true;
+        }
+    }
+
     // 1. the typing piano: the keys its layout takes (notes, FL's LOCK) win over the shortcuts; FL's FREE keys don't
     const auto typed = typingKey (key);
     if (typed.taken)
@@ -3122,7 +3138,7 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                 }
                 for (auto c : engine.getSelectedChannels())
                     for (auto note : notes) // (a chord layout's key plays several)
-                        heldKeys.press (c, note, 0.8f, code);
+                        heldKeys.press (c, note, inputextras::velocityKeys ? (float) typingVelocity / 127.0f : 0.8f, code); // (round 190yw)
             }
         }
         return true;
@@ -4118,7 +4134,8 @@ bool MainComponent::keyStateChanged (bool)
 // --- round 190ef: MIDI Map Mode / Key Map Mode (ui/MapMode.h, core/RemoteMap.h) ------------------------------------------
 void MainComponent::setMapMode (remotemap::Mode mode)
 {
-    if (layoutStyle != layoutstyle::Style::clipLaunch)
+    // (round 190yw, LYNX extra "midi.mapModesPattern": the Pattern layout too)
+    if (! inputextras::mapModesAllowed (layoutStyle == layoutstyle::Style::clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
         mode = remotemap::Mode::off;
     if (mode != remotemap::Mode::off && mapOverlay == nullptr)
     {
@@ -4140,9 +4157,13 @@ void MainComponent::setMapMode (remotemap::Mode mode)
         setClipGridMapStrip (*clipGridView, mode != remotemap::Mode::off);
     layoutMapMode();
     syncClipLaunchSwitches();
+    // (round 190yw: the Pattern layout keeps FL's Ctrl+M: there the Options menu ends it)
+    const auto viaMenu = layoutStyle != layoutstyle::Style::clipLaunch;
     if (mode != was)
-        ui::postHint ({ mode == remotemap::Mode::midi  ? oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: click an element, then move a control on your MIDI device (Ctrl+M ends it)"))
-                        : mode == remotemap::Mode::key ? tr ("Key Map Mode: click an element, then press a computer key (Ctrl+K ends it)")
+        ui::postHint ({ mode == remotemap::Mode::midi  ? (viaMenu ? tr ("MIDI Map Mode: click an element, then move a control on your MIDI device (Options › MIDI Map Mode ends it)")
+                                                                  : oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: click an element, then move a control on your MIDI device (Ctrl+M ends it)")))
+                        : mode == remotemap::Mode::key ? (viaMenu ? tr ("Key Map Mode: click an element, then press a computer key (Options › Key Map Mode ends it)")
+                                                                  : tr ("Key Map Mode: click an element, then press a computer key (Ctrl+K ends it)"))
                                                        : tr ("Map mode off: the mappings act"),
                         {}, false, false },
                       5000);
@@ -4167,13 +4188,19 @@ void MainComponent::layoutMapMode()
 
 bool MainComponent::mapKeyPressed (const juce::KeyPress& key)
 {
-    if (layoutStyle != layoutstyle::Style::clipLaunch)
+    const auto clipLaunch = layoutStyle == layoutstyle::Style::clipLaunch;
+    if (! inputextras::mapModesAllowed (clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
+    {
+        if (getMapMode() != remotemap::Mode::off) // (the extra was switched off while a map mode was on)
+            setMapMode (remotemap::Mode::off);
         return false;
+    }
     const auto mods = key.getModifiers();
     auto code = key.getKeyCode();
     if (code >= 'a' && code <= 'z')
         code -= 'a' - 'A';
-    const auto command = mods.isCommandDown() && ! mods.isAltDown() && ! mods.isShiftDown();
+    // (round 190yw: Ctrl+M / Ctrl+K switch the map modes in the Clip-launch layout only; FL's Ctrl+M is Import MIDI file)
+    const auto command = clipLaunch && mods.isCommandDown() && ! mods.isAltDown() && ! mods.isShiftDown();
     // (on a Mac ⌘M is macOS's Minimize: the key monitor takes it before it gets here, round 190uk)
     if (command && code == 'M' && sessionkeys::defaultKeyActs (sessionkeys::Command::midiMapMode))
     {
@@ -6188,7 +6215,9 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         mixer.repaint();
     mixer.getStripsForSnapshot().applyLoudness(); // (round 190y1: the Simple layout's loudness panel has its own switch)
     BrowserComponent::layoutStyleChanged(); // (round 190ke: "LYNX content" and its tags in the Simple layout)
-    if (! clipLaunch && getMapMode() != remotemap::Mode::off) // (round 190ef: the map modes belong to the Clip-launch layout)
+    // (round 190ef: the map modes belong to the Clip-launch layout; round 190yw: and to the Pattern layout with the extra)
+    if (getMapMode() != remotemap::Mode::off
+        && ! inputextras::mapModesAllowed (clipLaunch, style == Style::pattern, inputextras::mapModesInPattern))
         setMapMode (remotemap::Mode::off);
     browser.setLiveItemMenus (clipLaunch); // (round 190cy: Live's flat collection labels in the rows' menus)
     browser.setLiveLayout (clipLaunch);    // (round 190iz: Live's sidebar + list; the other layouts keep FL's tabs and tree)
@@ -14279,6 +14308,15 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // the Settings window's pages (Settings › General gathers the app options that were menu items here)
         menu.addItem (tr ("Audio settings..."), [this] { openSettings ((int) SettingsPage::audio); });
         menu.addItem (tr ("MIDI settings...") + shortcutText ("view.midiSettings"), [this] { openSettings ((int) SettingsPage::midi); });
+        // round 190yw (LYNX extra "midi.mapModesPattern", audit F-midiLearn): Live's map modes in the Pattern layout, here
+        // (their Ctrl+M / Ctrl+K are the Clip-launch layout's)
+        if (layoutStyle == layoutstyle::Style::pattern && inputextras::mapModesInPattern)
+        {
+            menu.addItem (tr ("MIDI Map Mode"), true, getMapMode() == remotemap::Mode::midi,
+                          [this] { setMapMode (getMapMode() == remotemap::Mode::midi ? remotemap::Mode::off : remotemap::Mode::midi); });
+            menu.addItem (tr ("Key Map Mode"), true, getMapMode() == remotemap::Mode::key,
+                          [this] { setMapMode (getMapMode() == remotemap::Mode::key ? remotemap::Mode::off : remotemap::Mode::key); });
+        }
         // round 190gl: Ableton Link (LYNX's own in FL's menu: FL has no Link), the switch and its settings page
         menu.addItem (tr ("Ableton Link"), true, engine.getLink().isEnabled(), [this] { engine.setLinkEnabled (! engine.getLink().isEnabled()); });
         menu.addItem (tr ("Ableton Link settings..."), [this] { openSettings ((int) SettingsPage::link); });

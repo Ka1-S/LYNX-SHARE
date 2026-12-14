@@ -552,6 +552,7 @@ private:
     // too takes the plain letter keys for the piano: P / E / R played notes and K (next channel) did nothing.
     bool typingPiano = true;
     int typingOctave = keys::typingpiano::defaultOctave, typingRoot = 0; // the button's right-click menu, as FL's
+    int typingVelocity = 100; // round 190yw (LYNX extra "typing.velocityKeys", core/InputExtras.h): C / V step it by 20
     int typingLayout = keys::typingpiano::pianoLayout();
     // the typing keyboard's notes launching performance clips (FL: they are MIDI channel 1, see keyPressed): its own
     // offsets and modifier keys (notes 120..127), and the keys held down with the notes they launched

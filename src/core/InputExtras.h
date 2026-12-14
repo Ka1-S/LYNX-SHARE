@@ -1,0 +1,38 @@
+#pragma once
+
+// Round 190yw (0.1.35 audit leftovers, B10): two LYNX extras from Ableton Live for the FL layouts, off by default
+// (Settings › LYNX extras; core/LynxExtras.h). No JUCE: tests/Misc190ywTests.inc.
+//
+//  - "midi.mapModesPattern" (audit F-midiLearn:6.0:814d4a): Live's MIDI Map Mode / Key Map Mode (round 190ef, ui/MapMode.h)
+//    in the Pattern layout too, switched from Options › MIDI Map Mode / Key Map Mode. Their keys stay the Clip-launch
+//    layout's: FL's Ctrl+M is File › Import › MIDI file (FLEngine EEImportMIDIMenu, ShortCut Ctrl+M) and keeps that
+//    meaning. Off by default: mapped computer keys then take plain keys from FL's shortcuts.
+//  - "typing.velocityKeys" (audit F-typingKeyboard:3.0:b5a415): Live's computer MIDI keyboard sets the velocity of the
+//    notes it plays with C (down) and V (up), in steps of 20 (Live's manual, "Computer MIDI Keyboard"). In FL's typing
+//    keyboard C and V are notes (E and F of the Z row, FL's default layout), so on, they step the velocity instead and
+//    those two notes are not typed: off by default in every layout (all of them use FL's typing layouts).
+
+namespace lynx::inputextras
+{
+inline bool mapModesInPattern = false; // ui-options.txt "mapModesPattern"
+inline bool velocityKeys = false;      // ui-options.txt "typingVelocityKeys"
+
+// Whether the map modes may be on in a layout: always in Clip-launch; in Pattern with the extra; never in Simple
+constexpr bool mapModesAllowed (bool clipLaunch, bool patternLayout, bool extraOn) noexcept
+{
+    return clipLaunch || (patternLayout && extraOn);
+}
+
+// Live's computer keyboard velocity: 100 at the start, C / V step 20 down / up, kept in 1..127
+constexpr int defaultTypingVelocity = 100;
+constexpr int stepTypingVelocity (int velocity, int direction) noexcept
+{
+    const auto next = velocity + (direction < 0 ? -20 : direction > 0 ? 20 : 0);
+    return next < 1 ? 1 : next > 127 ? 127 : next;
+}
+// The key's step: -1 for C, +1 for V, 0 for any other key (a letter's upper-case code)
+constexpr int velocityKeyStep (int upperKeyCode) noexcept
+{
+    return upperKeyCode == 'C' ? -1 : upperKeyCode == 'V' ? 1 : 0;
+}
+} // namespace lynx::inputextras
