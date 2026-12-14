@@ -14746,7 +14746,7 @@ countries: tw hk mo
 "MIDI Map Mode: click an element, then move a control on your MIDI device (Options › MIDI Map Mode ends it)" = "MIDI 映射模式：點擊一個元素，然後移動 MIDI 裝置上的控制項（選項 › MIDI 映射模式可結束）"
 "Key Map Mode: click an element, then press a computer key (Options › Key Map Mode ends it)" = "按鍵映射模式：點擊一個元素，然後按下電腦按鍵（選項 › 按鍵映射模式可結束）"
 "MIDI Map Mode and Key Map Mode in the Pattern layout (LYNX)" = "Pattern 版面中的 MIDI 映射模式和按鍵映射模式 (LYNX)"
-"Options › MIDI Map Mode and Key Map Mode map MIDI controls and computer keys to buttons and controls, as in the Clip-launch layout. Ctrl+M stays FL Studio's Import MIDI file there. Its only switch is here." = "選項 › MIDI 映射模式和按鍵映射模式可像 Clip-launch 版面一樣，將 MIDI 控制項和電腦按鍵映射到按鈕和控制項。在那裡 Ctrl+M 仍是 FL Studio 的「匯入 MIDI 檔案」。它唯一的開關在這裡。"
+"Options › MIDI Map Mode and Key Map Mode map MIDI controls and computer keys to buttons and controls, as in the Clip-launch layout. Its only switch is here." = "選項 › MIDI 映射模式和按鍵映射模式可像 Clip-launch 版面一樣，將 MIDI 控制項和電腦按鍵映射到按鈕和控制項。它唯一的開關在這裡。"
 "C and V set the typing keyboard's velocity (LYNX)" = "C 和 V 設定電腦鍵盤的力度 (LYNX)"
 "While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here." = "電腦鍵盤演奏音符時，C 將力度降低 20，V 提高 20，與 Ableton Live 的電腦鍵盤相同；這兩個鍵隨後不再演奏音符。它唯一的開關在這裡。"
 "Typing keyboard velocity: {0}" = "電腦鍵盤力度：{0}"

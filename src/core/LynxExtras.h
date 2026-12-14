@@ -514,7 +514,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:workTimeActive" },
     // round 190yw (audit F-midiLearn:6.0:814d4a, core/InputExtras.h): off by default (mapped keys take plain keys)
     { "midi.mapModesPattern", TR_NOOP ("Controllers"), TR_NOOP ("MIDI Map Mode and Key Map Mode in the Pattern layout (LYNX)"),
-      TR_NOOP ("Options › MIDI Map Mode and Key Map Mode map MIDI controls and computer keys to buttons and controls, as in the Clip-launch layout. Ctrl+M stays FL Studio's Import MIDI file there. Its only switch is here."),
+      TR_NOOP ("Options › MIDI Map Mode and Key Map Mode map MIDI controls and computer keys to buttons and controls, as in the Clip-launch layout. Its only switch is here."),
       "ui-options.txt:mapModesPattern" },
     // round 190yw (audit F-typingKeyboard:3.0:b5a415): off by default (C and V are notes of FL's typing keyboard)
     { "typing.velocityKeys", TR_NOOP ("Controllers"), TR_NOOP ("C and V set the typing keyboard's velocity (LYNX)"),
