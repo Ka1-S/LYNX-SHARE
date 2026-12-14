@@ -1,0 +1,30 @@
+# The file types LYNX SHARE registers with the operating system (round 190yw, ledger J-fileAssociation): ONE table for
+# every OS. tools/make_file_types.py writes from it: resources/linux/lynx-mime.xml, the MimeType line of
+# resources/linux/lynx.desktop, the <provides> of resources/linux/com.lynx_share.LYNX.appdata.xml,
+# resources/installer/FileTypes.nsh (NSIS), the file-type block of resources/msix/AppxManifest.xml.in,
+# cmake/LynxFileTypes.cmake (the macOS Info.plist's CFBundleDocumentTypes / UTExportedTypeDeclarations) and
+# src/platform/FileTypesTable.h (what LYNX.exe registers by itself at start). scripts/check-file-types.sh (CI) fails
+# when one of them drifts from this table, or when a type here is not in File > Open's chooser.
+#
+# Only types File > Open really opens. Not registered: .zip (every zip on the machine would offer LYNX), GarageBand
+# .band (a folder), BandLab .blx, tracker modules (.mod .xm .s3m .it), LMMS (.mmp .mmpz) and the older .dawproj
+# spelling: File > Open still opens them all.
+#
+# role      owner = LYNX's own type: LYNX becomes the default program (Windows .ext default, macOS LSHandlerRank Owner)
+#           alternate = another program's type: LYNX is only offered in "Open with" (Windows OpenWithProgids, macOS
+#           LSHandlerRank Alternate + role Viewer); FL Studio / Live / the MIDI player stay the default
+# icon      project = LYNX's project-file icon (LYNX.exe resource -2, Linux icon "lynx"); app = LYNX's app icon (only
+#           shown where LYNX is the chosen program)
+# declare   yes = LYNX's shared-mime-info XML declares this MIME type (its glob); no = the system already knows it
+# uti       macOS type identifier: exported by LYNX for owner types, a system one for alternates ("-" = match by extension)
+# progid    the Windows ProgID; owner types share LYNX.Project
+# Columns are separated by one TAB; no ";" anywhere (CMake lists, desktop-file lists).
+# extension	mime	role	icon	declare	uti	progid	description	description_pt-BR
+lynx	application/x-lynx-project	owner	project	yes	com.ka1-s.lynx.project	LYNX.Project	LYNX SHARE project	Projeto do LYNX SHARE
+lynxpack	application/x-lynx-package	owner	project	yes	com.ka1-s.lynx.package	LYNX.Project	LYNX SHARE package	Pacote do LYNX SHARE
+flp	application/x-flstudio-project	alternate	app	yes	-	LYNX.FLProject	FL Studio project	Projeto do FL Studio
+flm	application/x-flstudio-mobile-project	alternate	app	yes	-	LYNX.FLMProject	FL Studio Mobile project	Projeto do FL Studio Mobile
+als	application/x-ableton-live-set	alternate	app	yes	-	LYNX.AbletonSet	Ableton Live Set	Live Set do Ableton
+dawproject	application/x-dawproject	alternate	app	yes	-	LYNX.DawProject	DAWproject file	Arquivo DAWproject
+mid	audio/midi	alternate	app	no	public.midi-audio	LYNX.MidiFile	MIDI file	Arquivo MIDI
+midi	audio/midi	alternate	app	no	public.midi-audio	LYNX.MidiFile	MIDI file	Arquivo MIDI

@@ -10408,6 +10408,9 @@ void MainComponent::timerCallback()
         playStop();
     if (engine.getLink().takeRemoteStop() && (transport.playing.load() || engine.isLinkWaiting()))
         playStop();
+    // round 190yw (ledger F-abletonLink): Link on and no other Link app seen for 20 s: the network or a firewall (UDP 20808)
+    if (linkAlone.update (engine.getLink().isEnabled(), engine.getLink().peers(), juce::Time::getMillisecondCounterHiRes() / 1000.0))
+        ui::postNotice ({ tr ("Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks."), {} }, 12000);
 
     // (lit while the start waits for Link; FL shows its Pause glyph through the count-in too, live check 190iw Q7)
     const auto playing = transport.playing.load() || engine.isLinkWaiting() || (engine.isCountingIn() && layoutStyle == layoutstyle::Style::pattern);

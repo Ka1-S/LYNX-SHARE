@@ -1,4 +1,5 @@
 #include "platform/FileTypes.h"
+#include "platform/FileTypesTable.h"
 #include "engine/SafeWrite.h"
 #include "core/DesktopEntries.h"
 #include "platform/Package.h"
@@ -91,7 +92,7 @@ bool writeEntry (const juce::File& appImage)
     auto text = appDir().getChildFile (entryName).loadFileAsString();
     if (text.isEmpty())
         text = "[Desktop Entry]\nType=Application\nName=LYNX SHARE\nIcon=lynx\nTerminal=false\nCategories=AudioVideo;Audio;Midi;Music;Sequencer;\n"
-               "MimeType=application/x-lynx-project;\n";
+               "MimeType=" + juce::String (filetypes::desktopMimeTypes) + "\n"; // (round 190yw: resources/file-types.tsv)
     juce::StringArray lines;
     lines.addLines (text);
     lines.removeEmptyStrings();
@@ -189,21 +190,29 @@ void registerFileTypes()
     using juce::WindowsRegistry;
     const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
     const juce::String classes = "HKEY_CURRENT_USER\\Software\\Classes\\";
-    const juce::String progId = "LYNX.Project";
+    const juce::String progId (filetypes::ownerProgId);
     const auto command = "\"" + exe + "\" \"%1\"";
     const auto icon = "\"" + exe + "\",-2"; // resource id 2 in resources/LYNX.rc: the project-file icon
 
-    if (WindowsRegistry::getValue (classes + ".lynx\\") == progId && WindowsRegistry::getValue (classes + ".lynxpack\\") == progId
-        && WindowsRegistry::getValue (classes + progId + "\\shell\\open\\command\\") == command
-        && WindowsRegistry::getValue (classes + progId + "\\DefaultIcon\\") == icon)
+    // the owner types of resources/file-types.tsv (round 190yw): .lynx projects and .lynxpack packages (Online
+    // Sessions, round 168a: a project a friend sent, or a part sent back). Other programs' types (.flp, .als, .mid...)
+    // are only offered in "Open with", by the installer's choice: LYNX.exe never adds them by itself.
+    bool current = WindowsRegistry::getValue (classes + progId + "\\shell\\open\\command\\") == command
+                   && WindowsRegistry::getValue (classes + progId + "\\DefaultIcon\\") == icon;
+    for (const auto& type : filetypes::table)
+        if (type.owner)
+            current = current && WindowsRegistry::getValue (classes + "." + type.extension + "\\") == progId;
+    if (current)
         return;
 
-    WindowsRegistry::setValue (classes + ".lynx\\", progId);
-    WindowsRegistry::setValue (classes + ".lynx\\Content Type", juce::String ("application/x-lynx-project"));
-    // Online Sessions' packages (round 168a): a project a friend sent, or a part sent back
-    WindowsRegistry::setValue (classes + ".lynxpack\\", progId);
-    WindowsRegistry::setValue (classes + ".lynxpack\\Content Type", juce::String ("application/x-lynx-package"));
-    WindowsRegistry::setValue (classes + progId + "\\", juce::String ("LYNX SHARE Project"));
+    for (const auto& type : filetypes::table)
+    {
+        if (! type.owner)
+            continue;
+        WindowsRegistry::setValue (classes + "." + type.extension + "\\", progId);
+        WindowsRegistry::setValue (classes + "." + type.extension + "\\Content Type", juce::String (type.mime));
+    }
+    WindowsRegistry::setValue (classes + progId + "\\", juce::String (filetypes::ownerDescription));
     WindowsRegistry::setValue (classes + progId + "\\DefaultIcon\\", icon);
     WindowsRegistry::setValue (classes + progId + "\\shell\\open\\command\\", command);
     // Explorer caches icons per type: tell it the association changed

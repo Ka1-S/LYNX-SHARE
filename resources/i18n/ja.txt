@@ -14750,3 +14750,4 @@ countries: jp
 "C and V set the typing keyboard's velocity (LYNX)" = "C と V でタイピングキーボードのベロシティを設定 (LYNX)"
 "While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here." = "タイピングキーボードでノートを演奏中、Ableton Live のコンピューターキーボードと同様に C でベロシティを 20 ずつ下げ、V で上げます。この 2 つのキーはノートを演奏しなくなります。スイッチはここだけです。"
 "Typing keyboard velocity: {0}" = "タイピングキーボードのベロシティ: {0}"
+"Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link: 他の Link アプリがまだ見つかりません。相手のアプリは同じネットワーク上にある必要があり、ファイアウォールが Link（UDP ポート 20808）をブロックしている可能性があります: プライベート ネットワークで LYNX SHARE を許可してください。"

@@ -14750,3 +14750,4 @@ countries: tr
 "C and V set the typing keyboard's velocity (LYNX)" = "C ve V klavye piyanonun velocity değerini ayarlar (LYNX)"
 "While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here." = "Klavye piyano nota çalarken, Ableton Live'ın bilgisayar klavyesi gibi C velocity değerini 20'şer düşürür, V yükseltir; bu iki tuş artık nota çalmaz. Tek anahtarı buradadır."
 "Typing keyboard velocity: {0}" = "Klavye piyano velocity değeri: {0}"
+"Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link: henüz başka bir Link uygulaması bulunamadı. Diğer uygulama aynı ağda olmalı; bir güvenlik duvarı Link'i (UDP bağlantı noktası 20808) engelliyor olabilir: LYNX SHARE'e özel ağlarda izin verin."

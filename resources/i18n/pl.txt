@@ -14750,3 +14750,4 @@ countries: pl
 "C and V set the typing keyboard's velocity (LYNX)" = "C i V ustawiają velocity klawiatury jako pianina (LYNX)"
 "While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here." = "Gdy klawiatura gra nuty, C obniża, a V podnosi ich velocity o 20, jak klawiatura komputera w Ableton Live; te dwa klawisze nie grają wtedy nut. Jego jedyny przełącznik jest tutaj."
 "Typing keyboard velocity: {0}" = "Velocity klawiatury jako pianina: {0}"
+"Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link: nie znaleziono jeszcze innej aplikacji z Link. Druga aplikacja musi być w tej samej sieci, a zapora może blokować Link (port UDP 20808): zezwól LYNX SHARE w sieciach prywatnych."

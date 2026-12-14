@@ -10,7 +10,9 @@
 //    again" (allowAgain) asks for one more bounded attempt;
 //  - lastHung() names it, so the engine can open the default device instead and say which driver hung.
 // Applied to JUCE's ASIO type (Windows) and to the "Hang test" type (test mode with LYNX_TEST_DEVICE_HANG=1, every
-// platform: a device that never returns from open, for the checks).
+// platform: a device that never returns from open, for the checks). Round 190yw (ledger F-deviceSetup): to every type
+// the platform lists but JACK, PipeWire and CoreAudio (core/DeviceGuardRules.h covers says why): Windows Audio (WASAPI,
+// all three modes), DirectSound, ALSA. On Windows the worker joins the COM apartment the type needs (rules::workerCom).
 
 #include <memory>
 

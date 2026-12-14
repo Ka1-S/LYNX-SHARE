@@ -693,6 +693,7 @@ private:
     // Settings › Link › Show Link Toggle (round 190gl): shows / hides the toolbar's Link toggle (from then on by hand)
     void showLinkToggle (bool on);
     double shownLinkTempo = 0.0; // (round 190gl) the Link tempo the tempo display last drew
+    linksync::AloneWatch linkAlone; // (round 190yw) Link on, no other peer seen: the hint bar says where to look, once
     juce::PopupMenu makeToolbarMenu();
     void showToolbarMenu();
     void showCustomizeToolbar();

@@ -14751,3 +14751,4 @@ countries: cn sg
 "C and V set the typing keyboard's velocity (LYNX)" = "C 和 V 设置电脑键盘的力度 (LYNX)"
 "While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here." = "电脑键盘演奏音符时，C 将力度降低 20，V 升高 20，与 Ableton Live 的电脑键盘相同；这两个键随后不再演奏音符。它唯一的开关在这里。"
 "Typing keyboard velocity: {0}" = "电脑键盘力度：{0}"
+"Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks." = "Ableton Link：尚未找到其他 Link 应用。对方应用必须在同一网络中，防火墙也可能在阻止 Link（UDP 端口 20808）：请在专用网络上允许 LYNX SHARE。"
