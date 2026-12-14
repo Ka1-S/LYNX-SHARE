@@ -3591,6 +3591,7 @@ void MixerStrips::deleteTracks (std::vector<int> tracks)
         if (safe == nullptr)
             return;
         int deleted = 0;
+        safe->engine.backupBeforeEdit (false); // round 190yw: FL's backup first (FUN_012a5b60 -> FUN_011ff450)
         safe->engine.editSongStructural ([&tracks, linked, &deleted] (Song& s) { deleted = mixerops::deleteTracks (s, tracks, linked, MixerStrips::keepLostLinks); });
         // issue #221 (round 190ng): with only the used inserts shown, the blank insert that takes a deleted one's number
         // stays hidden (it looked as if Del did nothing) and the selection goes to a shown insert
@@ -3663,6 +3664,7 @@ void MixerStrips::trimUnusedTracks()
             if (safe == nullptr)
                 return;
             int removed = 0;
+            safe->engine.backupBeforeEdit (true); // round 190yw: FL's backup first (a risky edit, REA_rodada190jv step 6)
             safe->engine.editSongStructural ([&removed, mode] (Song& s) { removed = mixerops::trimUnusedTracks (s, mode); });
             safe->revealed.clear(); // (their numbers moved)
             // FL keeps the selected number, the last track when it is past the end now (FUN_0128fa20)
@@ -4870,7 +4872,10 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
                                             tr ("This will reset the selected mixer track(s) and remove all plugins."), tr ("OK"), tr ("Cancel"), nullptr,
                                             juce::ModalCallbackFunction::create ([this, targets] (int r) {
                                                 if (r == 1)
+                                                {
+                                                    engine.backupBeforeEdit (true); // round 190yw: FL's backup first (FUN_012a39c0, a risky edit)
                                                     engine.editSongStructural ([targets] (Song& s) { mixerops::resetToDefault (s, targets); });
+                                                }
                                             }));
     });
 

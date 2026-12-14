@@ -512,6 +512,14 @@ inline constexpr Item items[] = {
     { "files.workTimeActive", TR_NOOP ("Files"), TR_NOOP ("Working time counts only while you work (LYNX)"),
       TR_NOOP ("Project info's working time stops while LYNX is in the background and after 5 minutes without a click, a key or playback. Off, as in FL Studio: it counts all the time the project is open. Its only switch is here."),
       "ui-options.txt:workTimeActive" },
+    // round 190yw (audit F-midiLearn:6.0:814d4a, core/InputExtras.h): off by default (mapped keys take plain keys)
+    { "midi.mapModesPattern", TR_NOOP ("Controllers"), TR_NOOP ("MIDI Map Mode and Key Map Mode in the Pattern layout (LYNX)"),
+      TR_NOOP ("Options › MIDI Map Mode and Key Map Mode map MIDI controls and computer keys to buttons and controls, as in the Clip-launch layout. Ctrl+M stays FL Studio's Import MIDI file there. Its only switch is here."),
+      "ui-options.txt:mapModesPattern" },
+    // round 190yw (audit F-typingKeyboard:3.0:b5a415): off by default (C and V are notes of FL's typing keyboard)
+    { "typing.velocityKeys", TR_NOOP ("Controllers"), TR_NOOP ("C and V set the typing keyboard's velocity (LYNX)"),
+      TR_NOOP ("While the typing keyboard plays notes, C lowers and V raises their velocity in steps of 20, as Ableton Live's computer keyboard does; those two keys then play no note. Its only switch is here."),
+      "ui-options.txt:typingVelocityKeys" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

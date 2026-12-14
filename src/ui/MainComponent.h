@@ -133,6 +133,8 @@ public:
     // LYNX SHARE window (its own process, as a second start already is) with `file`, or with the start-up project when
     // `file` is empty. False when it could not be started.
     bool openInNewWindow (const juce::File& file);
+    // Round 190yw (J-multiWindow, LYNX extra): the process id of another LYNX SHARE window that has `file` open, 0 = none.
+    static int otherWindowWith (const juce::File& file);
 
     // For --snapshot mode: 0 = Channel Rack, 1 = Piano Roll (on the channel with the most notes), 2 = Playlist, 3 = Mixer,
     // each maximized on the workspace; showDesktopForSnapshot shows the default layout (with `extraPanels`, the
@@ -550,6 +552,7 @@ private:
     // too takes the plain letter keys for the piano: P / E / R played notes and K (next channel) did nothing.
     bool typingPiano = true;
     int typingOctave = keys::typingpiano::defaultOctave, typingRoot = 0; // the button's right-click menu, as FL's
+    int typingVelocity = 100; // round 190yw (LYNX extra "typing.velocityKeys", core/InputExtras.h): C / V step it by 20
     int typingLayout = keys::typingpiano::pianoLayout();
     // the typing keyboard's notes launching performance clips (FL: they are MIDI channel 1, see keyPressed): its own
     // offsets and modifier keys (notes 120..127), and the keys held down with the notes they launched
@@ -855,6 +858,12 @@ private:
     int autosaveTicks = 0;
     std::shared_ptr<std::atomic<bool>> autosaveRunning = std::make_shared<std::atomic<bool>> (false); // the backup file is being written
     int autosaveMinutes = 2, autosaveKeep = 10; // Settings › General › Backup
+    bool autosaveBeforeRisky = false; // round 190yw: FL's "& before risky operations" levels (prefs::editBackup)
+    // round 190yw (J-multiWindow): "Open here too" answered (the next openFile asks nothing), and the file another window
+    // also has that "Save anyway" was answered for (asked once per file)
+    bool openElsewhereConfirmed = false;
+    juce::File sharedSaveConfirmed;
+    void backupBeforeEdit (bool riskyEdit); // (round 190yw, AudioEngine::onBeforeRiskyEdit)
     juce::int64 lastBackupMs = 0;  // when the last timed backup was written, and for which project (Song::projectId)
     std::string lastBackupProject;
     juce::String simpleSaveStatus() const;

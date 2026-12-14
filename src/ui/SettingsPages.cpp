@@ -513,9 +513,22 @@ public:
                                  : minutes == 1 ? tr ("Every minute")
                                                 : tr ("Every {0} minutes", { juce::String (minutes) }),
                                  minutes + 1);
-        autosaveBox.setSelectedId (prefs::clampAutosaveMinutes (options.autosaveMinutes) + 1, juce::dontSendNotification);
+        // round 190yw (J-saveSafety:2153cf): FL's two "& before risky operations" levels (REA_rodada118 A1, FL's words):
+        // also a backup before loading or replacing a plugin, a new arrangement, resetting or trimming mixer tracks
+        autosaveBox.addSeparator();
+        autosaveBox.addItem (tr ("Every 5 minutes & before risky operations"), prefs::riskyAutosaveIdBase + 5);
+        autosaveBox.addItem (tr ("Every minute & before risky operations"), prefs::riskyAutosaveIdBase + 1);
+        {
+            const auto minutes = prefs::clampAutosaveMinutes (options.autosaveMinutes);
+            autosaveBox.setSelectedId (options.autosaveBeforeRisky && (minutes == 1 || minutes == 5) ? prefs::riskyAutosaveIdBase + minutes : minutes + 1,
+                                       juce::dontSendNotification);
+        }
         autosaveBox.onChange = [this] {
-            change ([&] { options.autosaveMinutes = autosaveBox.getSelectedId() - 1; });
+            change ([&] {
+                const auto id = autosaveBox.getSelectedId();
+                options.autosaveBeforeRisky = id > prefs::riskyAutosaveIdBase;
+                options.autosaveMinutes = options.autosaveBeforeRisky ? id - prefs::riskyAutosaveIdBase : id - 1;
+            });
             keepBox.setEnabled (options.autosaveMinutes > 0);
         };
 
