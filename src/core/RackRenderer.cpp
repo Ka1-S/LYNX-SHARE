@@ -1,5 +1,6 @@
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
+#include "core/SampleFiles.h" // (round 190yw: samplePlayKey)
 #include "core/ClipFollow.h"
 #include "core/ClipOps.h" // (round 190yj: seamlessContinuation)
 #include "core/FlCurve.h" // (round 190tk: flat automation segments)
@@ -246,17 +247,20 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
     const auto& samples = factories.samples;
     const auto kind = channel.instrument;
     std::shared_ptr<const SampleData> sample;
+    // round 190yw (G-audioDecode:6.0): the name the sample is loaded and cached by — the file, or its gapless MP3 decode
+    // (ChannelDef::mp3Gapless, core/SampleFiles.h samplePlayKey); the file itself for every channel without the flag
+    const auto samplePath = samplePlayKey (channel.samplePath, channel.mp3Gapless);
 
     if ((kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip || kind == InstrumentKind::granulizer
          || kind == InstrumentKind::wavetraveller || kind == InstrumentKind::fruityslicer) && samples
-        && ! channel.samplePath.empty())
-        sample = samples (channel.samplePath);
+        && ! samplePath.empty())
+        sample = samples (samplePath);
 
     // round 190lk (core/PolyEdit.h): an audio clip whose notes were edited in the polyphonic editor plays the edited
     // render of its sample (made once per edit state, cached; a channel without edits takes none of this)
     const auto polyKey = kind == InstrumentKind::audioClip && sample != nullptr ? polyedit::stateKey (channel.polyEdit) : std::string();
     if (! polyKey.empty())
-        sample = polyedit::renderedFor (channel.samplePath, sample, channel.polyEdit);
+        sample = polyedit::renderedFor (samplePath, sample, channel.polyEdit);
 
     // FL's Sampler › Precomputed effects (REA_rodada167h §2): the played region, processed once
     // Audio clips too (round 167k, FL render r167k/fl/clip/p_*: an audio clip channel's Normalize, Reverse polarity,
@@ -286,7 +290,7 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
             {
                 const auto ratio = target / ((double) span->frames() / span->sampleRate);
                 auto stretched = factories.stretchedSpans
-                                     ? factories.stretchedSpans (channel.samplePath, precompute::variantKey (spanSettings, clip) + polyKey, span, ratio,
+                                     ? factories.stretchedSpans (samplePath, precompute::variantKey (spanSettings, clip) + polyKey, span, ratio,
                                                                  channel.sampler.stretchMethod, channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler))
                                      : std::shared_ptr<const SampleData> (timeStretchSpan (*span, ratio, channel.sampler.stretchMethod,
                                                                                            channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)));
@@ -306,7 +310,7 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
             // file's stretch without the note edits: the span cache takes no warp map)
             if (! polyKey.empty() && channel.sampler.warp.empty() && factories.stretchedSpans)
             {
-                if (auto stretched = factories.stretchedSpans (channel.samplePath, polyKey, sample, ratio, channel.sampler.stretchMethod,
+                if (auto stretched = factories.stretchedSpans (samplePath, polyKey, sample, ratio, channel.sampler.stretchMethod,
                                                                channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)))
                 {
                     if (keep != nullptr)
@@ -314,7 +318,7 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
                     sample = std::move (stretched);
                 }
             }
-            else if (auto stretched = factories.stretchedSamples (channel.samplePath, ratio, channel.sampler.stretchMethod, channel.sampler.stretchPitch, map,
+            else if (auto stretched = factories.stretchedSamples (samplePath, ratio, channel.sampler.stretchMethod, channel.sampler.stretchPitch, map,
                                                          stretchOptionsOf (channel.sampler)))
             {
                 if (keep != nullptr)

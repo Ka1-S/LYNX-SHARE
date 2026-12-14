@@ -6745,6 +6745,14 @@ public:
             quit();
             return;
         }
+        // --presetload <preset file | folder> <report.txt> (round 190yw, audit G-presets:3.0): src/PresetLoad190yw.inc
+        if (args.contains ("--presetload"))
+        {
+            const auto i = args.indexOf ("--presetload");
+            setApplicationReturnValue (runPresetLoad190yw (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
         for (const auto* tool : { "--analyse", "--autowarp", "--chords", "--slices" })
             if (args.contains (tool))
             {
@@ -26288,6 +26296,7 @@ private:
 #include "TrackClipsShot190ne.inc" // round 190ne
 #include "TrackStatesShot190op.inc" // round 190op
 #include "AuditRoutes190wi.inc" // round 190wi: the audit 0.1.35 routes (--projectjson, --windowshots, --editorshots, smart tools)
+#include "PresetLoad190yw.inc" // round 190yw: --presetload (audit G-presets:3.0)
 #include "AutoModesShot190pa.inc" // round 190pa
 #include "Tracks190peShot.inc" // round 190pe
 #include "HeaderGearShot248.inc" // rollup 0.1.31 step 7 (PRs #248 / #256)
@@ -29305,6 +29314,10 @@ private:
                 {
                     options.format = lynx::exportopts::Format::mp3;
                     options.mp3Kbps = 320;
+                    // --mp3-vbr Q (round 190yw, G-audioExport:3.0): LAME's VBR at quality 0..9 instead of 320 kbps
+                    if (const auto args = juce::JUCEApplication::getCommandLineParameterArray(); args.contains ("--mp3-vbr"))
+                        if (const auto q = args[args.indexOf ("--mp3-vbr") + 1]; q.containsOnly ("0123456789") && q.isNotEmpty())
+                            options.mp3Vbr = juce::jlimit (0, 9, q.getIntValue());
                 }
                 else if (output.hasFileExtension ("aif;aiff")) // (as the .wav: 24 bits, no dither)
                 {
@@ -29318,6 +29331,9 @@ private:
                 }
                 lynx::ExportJob job (insert > 0 ? lynx::makeBounceSong (loader.getSong(), insert) : loader.getSong(), options, output);
                 job.setExtraData (true);
+                // round 190yw (G-audioExport:6.0): the WAV's LIST/INFO (Project info, "LYNX SHARE <version>") only with
+                // --wav-info, so --export's files (the gold gate's md5s) do not change with the version or the metadata
+                job.setWavInfo (juce::JUCEApplication::getCommandLineParameters().contains ("--wav-info"));
                 const auto prepared = juce::Time::getMillisecondCounterHiRes();
                 lynx::loadtrace::end();
                 int lastPercent = -1;

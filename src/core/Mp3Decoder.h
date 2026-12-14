@@ -53,6 +53,17 @@ enum class Timing
     gapless   // the original's length and start (LAME/Lavc header)
 };
 
+// Round 190yw (audit G-audioDecode:6.0 "MP3 plays 2257 samples (51 ms) late vs gapless decoders"): how many samples later
+// Timing::flStudio plays the file's first sound than Timing::gapless — the Xing/Info frame played as silence
+// (headerFrameSamples: 1152 for MPEG-1 Layer III, 576 for MPEG-2/2.5) plus the LAME/Lavc header's delay (encoderDelay:
+// LAME's own 576 + the decoder's 529). A LAME file at 44.1 kHz: 1152 + 576 + 529 = 2257 samples = 51.2 ms, the audit's
+// measured figure (tests/Mp3157Tests.inc checks the same law sample for sample: fl[lead + i] == gapless[i]). A file without
+// the header frame: 0 (both timings decode it the same).
+inline int gaplessLead (const Info& info) noexcept
+{
+    return info.headerFrameSamples + (info.lameHeader && info.encoderDelay > 0 ? info.encoderDelay : 0);
+}
+
 // Decodes a whole file held in memory. False when no audio frame was found.
 bool decode (const std::uint8_t* data, std::size_t size, Decoded& out, Timing timing = Timing::flStudio);
 
