@@ -14860,3 +14860,8 @@ countries: tw hk mo
 "Run {0} in a separate process from now on? If it crashes again, only the plugin stops and LYNX SHARE keeps running." = "今後在獨立的程序中執行 {0}？如果它再次當機，只會停止該外掛，LYNX SHARE 會繼續執行。"
 "Run every plugin in a separate process from now on? A crash then stops only the plugin; it uses more memory." = "今後每個外掛都在獨立的程序中執行？這樣當機只會停止該外掛；會佔用更多記憶體。"
 "Every plugin separately" = "每個外掛單獨執行"
+"Safe start: LYNX SHARE started without third-party plugins, the start-up project and the saved layout." = "安全啟動：LYNX SHARE 啟動時未載入第三方外掛、啟動專案和已儲存的版面配置。"
+"Restart normally" = "正常重新啟動"
+"LYNX SHARE closed unexpectedly last time, after it had started" = "上次 LYNX SHARE 在啟動後意外關閉"
+"If a plugin caused it, open {0} again without third-party plugins: they stay in the project, switched off with their settings." = "如果是外掛造成的，請不載入第三方外掛重新開啟 {0}：它們仍留在專案中，保持關閉並保留其設定。"
+"Start without plugins" = "不載入外掛啟動"

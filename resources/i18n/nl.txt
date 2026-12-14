@@ -14860,3 +14860,8 @@ countries: nl be
 "Run {0} in a separate process from now on? If it crashes again, only the plugin stops and LYNX SHARE keeps running." = "{0} voortaan in een apart proces uitvoeren? Als hij opnieuw crasht, stopt alleen de plug-in en blijft LYNX SHARE draaien."
 "Run every plugin in a separate process from now on? A crash then stops only the plugin; it uses more memory." = "Voortaan elke plug-in in een apart proces uitvoeren? Een crash stopt dan alleen de plug-in; het gebruikt meer geheugen."
 "Every plugin separately" = "Elke plug-in apart"
+"Safe start: LYNX SHARE started without third-party plugins, the start-up project and the saved layout." = "Veilige start: LYNX SHARE is gestart zonder plugins van derden, het startproject en de opgeslagen indeling."
+"Restart normally" = "Normaal herstarten"
+"LYNX SHARE closed unexpectedly last time, after it had started" = "LYNX SHARE is de vorige keer onverwacht gesloten, nadat het was gestart"
+"If a plugin caused it, open {0} again without third-party plugins: they stay in the project, switched off with their settings." = "Als een plug-in de oorzaak was, open {0} opnieuw zonder plugins van derden: ze blijven in het project, uitgeschakeld met hun instellingen."
+"Start without plugins" = "Starten zonder plugins"

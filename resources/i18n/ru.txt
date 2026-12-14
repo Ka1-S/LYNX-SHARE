@@ -14860,3 +14860,8 @@ countries: ru by kz
 "Run {0} in a separate process from now on? If it crashes again, only the plugin stops and LYNX SHARE keeps running." = "Отныне запускать {0} в отдельном процессе? При повторном сбое остановится только плагин, а LYNX SHARE продолжит работу."
 "Run every plugin in a separate process from now on? A crash then stops only the plugin; it uses more memory." = "Отныне запускать каждый плагин в отдельном процессе? Тогда сбой остановит только плагин; нужно больше памяти."
 "Every plugin separately" = "Каждый плагин отдельно"
+"Safe start: LYNX SHARE started without third-party plugins, the start-up project and the saved layout." = "Безопасный запуск: LYNX SHARE запущен без сторонних плагинов, стартового проекта и сохранённой раскладки."
+"Restart normally" = "Перезапустить в обычном режиме"
+"LYNX SHARE closed unexpectedly last time, after it had started" = "В прошлый раз LYNX SHARE неожиданно закрылся уже после запуска"
+"If a plugin caused it, open {0} again without third-party plugins: they stay in the project, switched off with their settings." = "Если причина в плагине, откройте {0} снова без сторонних плагинов: они останутся в проекте, выключенными, с их настройками."
+"Start without plugins" = "Запуск без плагинов"

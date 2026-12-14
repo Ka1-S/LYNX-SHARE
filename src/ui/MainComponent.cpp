@@ -386,6 +386,25 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     remoteControlBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     remoteControlBar.setJustificationType (juce::Justification::centredLeft);
     updateBar.onVisibilityChanged = [this] { resized(); };
+    // round 190zb_b (audit J-safeStart be1c9f): a safe start says so for the whole session (the main window only)
+    if (restoreUserSettings && startupguard::active())
+    {
+        safeStartBar = std::make_unique<SafeStartBar>();
+        safeStartBar->onRestart = [this] {
+            confirmDiscard ([] {
+                platform::testModeLog ("safe start: restart normally");
+                if (platform::testMode()) // (tests: no second program is started)
+                    return;
+                lynx::platform::relaunchApp(); // (the start after a safe one is a normal one)
+                juce::JUCEApplication::quit();
+            });
+        };
+        safeStartBar->onClose = [this] {
+            safeStartBar->setVisible (false);
+            resized();
+        };
+        addAndMakeVisible (*safeStartBar);
+    }
     // issue #232 stage 2 (round 190nz): the other LYNX SHARE windows (Window menu, the audio device only one may use)
     addChildComponent (windowAudioBar);
     windowAudio = std::make_unique<windowaudio::Link> (engine, windowAudioBar, [this] { resized(); }, [this] { engine.stop(); });
@@ -2598,6 +2617,8 @@ void MainComponent::layoutUnderToolbar()
     auto below = getLocalBounds().withTrimmedTop (toolbarHeight + tray);
     if (updateBar.isVisible())
         updateBar.setBounds (below.removeFromTop (updater::UpdateBar::height));
+    if (safeStartBar != nullptr && safeStartBar->isVisible()) // (round 190zb_b)
+        safeStartBar->setBounds (below.removeFromTop (SafeStartBar::height));
     if (remoteControlBar.isVisible())
         remoteControlBar.setBounds (below.removeFromTop (24));
     if (windowAudioBar.isVisible())
@@ -11683,7 +11704,11 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
     const auto folder = autosaveFolder();
     const auto name = safety::crashRecoveryCandidate (backupFiles (folder), sessionStart.toMilliseconds());
     if (name.empty())
+    {
+        offerPluginFreeStart(); // (round 190zb_b: no backup to offer without plugins; the project opened may have them)
         return; // nothing was saved in that session
+    }
+    startupguard::endedAfterStart() = false; // (round 190zb_b: the recovery box below offers its own plugin-free open)
     const auto backup = folder.getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension);
 
     // round 190rp (0.1.32 Q4, decision O-2 (a)): "Open backup without third-party plugins" is always offered, and is the
@@ -11719,6 +11744,34 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
                                 folder.startAsProcess();
                         }),
                         true);
+}
+
+void MainComponent::offerPluginFreeStart()
+{
+    if (! std::exchange (startupguard::endedAfterStart(), false)) // (once: the flag is used up)
+        return;
+    const auto file = currentFile;
+    if (startupguard::active() || engine.pluginsOff() || file == juce::File() || ! file.existsAsFile() || engine.isModified())
+        return;
+    if (engine.hostedPluginUses().empty())
+        return; // (no third-party plugin in it: nothing to leave out)
+    platform::testModeLog ("plugin-free start offered: " + file.getFileName());
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::info;
+    n.id = "pluginFreeStart";
+    n.text = tr ("LYNX SHARE closed unexpectedly last time, after it had started");
+    n.detail = tr ("If a plugin caused it, open {0} again without third-party plugins: they stay in the project, switched off with their settings.",
+                   { file.getFileName() });
+    n.actionText = tr ("Start without plugins");
+    n.action = [safe = juce::Component::SafePointer<MainComponent> (this), file] {
+        if (safe != nullptr)
+            safe->confirmDiscard ([safe, file] {
+                if (safe != nullptr && file.existsAsFile())
+                    safe->openLynxProject (file, true);
+            });
+    };
+    n.holdMs = 20000;
+    ui::notify (std::move (n));
 }
 
 juce::String MainComponent::recoveryBoxForTest (const juce::File& backup, juce::StringArray& buttons) const

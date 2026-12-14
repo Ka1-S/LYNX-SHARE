@@ -128,3 +128,19 @@ TEST (sandbox190zbb_editor_crash_keeps_its_offer_and_vst2_gets_a_line)
     CHECK (formatOf (lines, "Vital").empty());
     CHECK (formatOf ({ "broken" }, "broken").empty());
 }
+
+#include "core/StartupGuard.h"
+
+TEST (safestart190zbb_a_crash_after_the_start_finished_is_told_apart)
+{
+    using namespace lynx::startupguard;
+    const std::string header = "LYNX SHARE 0.1.35\nstartupSteps=1\n";
+    // finished its start, then crashed while the user worked: a normal start that offers a plugin-free open
+    CHECK (endedAfterStartFinished (header, { "window shown", std::string (finishedStep), "opening the editor of X" }));
+    CHECK (decide (false, header, { std::string (finishedStep) }) == Why::none);
+    // ended before its start finished: the safe start's case, not this one
+    CHECK (! endedAfterStartFinished (header, { "window shown" }));
+    // an older LYNX's session (no header line) cannot tell
+    CHECK (! endedAfterStartFinished ("LYNX SHARE 0.1.33\n", { std::string (finishedStep) }));
+    CHECK (! endedAfterStartFinished ("", {}));
+}

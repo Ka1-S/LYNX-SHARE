@@ -14861,3 +14861,8 @@ countries: cn sg
 "Run {0} in a separate process from now on? If it crashes again, only the plugin stops and LYNX SHARE keeps running." = "今后在单独的进程中运行 {0}？如果它再次崩溃，只会停止该插件，LYNX SHARE 会继续运行。"
 "Run every plugin in a separate process from now on? A crash then stops only the plugin; it uses more memory." = "今后每个插件都在单独的进程中运行？这样崩溃只会停止该插件；会占用更多内存。"
 "Every plugin separately" = "每个插件单独运行"
+"Safe start: LYNX SHARE started without third-party plugins, the start-up project and the saved layout." = "安全启动：LYNX SHARE 启动时未加载第三方插件、启动项目和已保存的布局。"
+"Restart normally" = "正常重新启动"
+"LYNX SHARE closed unexpectedly last time, after it had started" = "上次 LYNX SHARE 在启动后意外关闭"
+"If a plugin caused it, open {0} again without third-party plugins: they stay in the project, switched off with their settings." = "如果是插件导致的，请不加载第三方插件重新打开 {0}：它们仍留在项目中，保持关闭并保留其设置。"
+"Start without plugins" = "不加载插件启动"

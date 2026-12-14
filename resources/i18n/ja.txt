@@ -14860,3 +14860,8 @@ countries: jp
 "Run {0} in a separate process from now on? If it crashes again, only the plugin stops and LYNX SHARE keeps running." = "今後{0}を別プロセスで実行しますか？ 再びクラッシュしても停止するのはプラグインだけで、LYNX SHARE は動作し続けます。"
 "Run every plugin in a separate process from now on? A crash then stops only the plugin; it uses more memory." = "今後すべてのプラグインを別プロセスで実行しますか？ クラッシュしても停止するのはプラグインだけになります。メモリを多く使用します。"
 "Every plugin separately" = "すべてのプラグインを別に"
+"Safe start: LYNX SHARE started without third-party plugins, the start-up project and the saved layout." = "セーフスタート: LYNX SHARE はサードパーティ製プラグイン、起動時プロジェクト、保存済みレイアウトなしで起動しました。"
+"Restart normally" = "通常どおり再起動"
+"LYNX SHARE closed unexpectedly last time, after it had started" = "前回、LYNX SHARE は起動後に予期せず終了しました"
+"If a plugin caused it, open {0} again without third-party plugins: they stay in the project, switched off with their settings." = "プラグインが原因なら、{0} をサードパーティ製プラグインなしで開き直してください。プラグインは設定を保ったままオフでプロジェクトに残ります。"
+"Start without plugins" = "プラグインなしで開始"

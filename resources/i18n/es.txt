@@ -14860,3 +14860,8 @@ countries: es mx ar co cl pe ve
 "Run {0} in a separate process from now on? If it crashes again, only the plugin stops and LYNX SHARE keeps running." = "¿Ejecutar {0} en un proceso aparte a partir de ahora? Si vuelve a fallar, solo se detiene el plugin y LYNX SHARE sigue funcionando."
 "Run every plugin in a separate process from now on? A crash then stops only the plugin; it uses more memory." = "¿Ejecutar cada plugin en un proceso aparte a partir de ahora? Así un fallo detiene solo el plugin; usa más memoria."
 "Every plugin separately" = "Cada plugin aparte"
+"Safe start: LYNX SHARE started without third-party plugins, the start-up project and the saved layout." = "Inicio seguro: LYNX SHARE se inició sin plugins de terceros, sin el proyecto de inicio y sin el diseño guardado."
+"Restart normally" = "Reiniciar normalmente"
+"LYNX SHARE closed unexpectedly last time, after it had started" = "LYNX SHARE se cerró de forma inesperada la última vez, después de haberse iniciado"
+"If a plugin caused it, open {0} again without third-party plugins: they stay in the project, switched off with their settings." = "Si lo causó un plugin, vuelve a abrir {0} sin plugins de terceros: siguen en el proyecto, desactivados y con sus ajustes."
+"Start without plugins" = "Iniciar sin plugins"
