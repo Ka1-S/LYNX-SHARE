@@ -32,6 +32,12 @@
         };
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         const juce::ScopedValueSetter<bool> shown (ui::showingForShots(), true);
+#if ! (JUCE_LINUX || JUCE_WINDOWS)
+        // (integration 190yx: as Round190yqCheck.inc; juce::detail::dispatchNextMessageOnSystemQueue is not on macOS)
+        juce::ignoreUnused (check);
+        log << "the window part skipped on this platform (the check pumps the message queue)\n";
+        return result;
+#else
         const auto settle = [] (int ms) {
             const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
             while (juce::Time::getMillisecondCounter() < end)
@@ -306,4 +312,5 @@
                 check ("504 the Project page", false);
         }
         return result;
+#endif
     }
