@@ -17,16 +17,27 @@ struct LiveInput;
 struct HardwareOutput;
 
 // Round 190ys: does any of the first `count` parameters differ (`!=`, as std::array's operator!= and the loops it replaces
-// compare: a NaN differs from everything)? Without an early exit the compiler compares four or eight at a time: an
-// effect that checks its parameters at every block (and at every piece of a block split by a tempo automation) spent
-// ~800 instructions on 192 equal ones.
+// compare: a NaN differs from everything)? Sixteen at a time without an early exit inside (the compiler compares them
+// together), then a stop at the first group that differs: an effect that checks its parameters at every block (and at
+// every piece of a block split by a tempo automation) spent ~800 instructions on 192 equal ones one by one, and one
+// whose parameters move (automation) still stops in the first group.
 template <std::size_t N, std::size_t M>
 inline bool paramsDiffer (const std::array<float, N>& a, const std::array<float, M>& b, int count = (int) (N < M ? N : M)) noexcept
 {
-    int differ = 0;
-    for (int i = 0; i < count; ++i)
-        differ |= a[(std::size_t) i] != b[(std::size_t) i] ? 1 : 0;
-    return differ != 0;
+    constexpr int group = 16;
+    int i = 0;
+    for (; i + group <= count; i += group)
+    {
+        int differ = 0;
+        for (int j = 0; j < group; ++j)
+            differ |= a[(std::size_t) (i + j)] != b[(std::size_t) (i + j)] ? 1 : 0;
+        if (differ != 0)
+            return true;
+    }
+    for (; i < count; ++i)
+        if (a[(std::size_t) i] != b[(std::size_t) i])
+            return true;
+    return false;
 }
 
 // Parameter description for the UI (all values are 0..1 in the model).
