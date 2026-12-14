@@ -396,8 +396,6 @@ public:
     }
 
 private:
-    int engineRev = 0;
-
     void rebuild()
     {
         for (int i = 0; i < vintagePhaserParamCount; ++i)
