@@ -60,4 +60,17 @@ juce::String latencyTransportSelfTest (juce::String& log);
 // JSFX latency script and after each "latent:<plugin>" given (a third-party effect that adds latency), in LYNX's process
 // and in a process of its own, off and on. A given plugin that reports no position is listed, not failed.
 int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::String& reportPath);
+
+// LYNX --remoteparams <plugin> ... report.txt: plugin parameters through the public loopback listener (Remote Control),
+// one engine per plugin in LYNX's process and in a process of each plugin, each mode confirmed from the hosted instance
+// itself (a sandbox proxy's pid against LYNX's process), and every reply's code, message and parameter readback written
+// to the report. plugin.inspect lists the hosted device with its pluginId and each parameter's stable parameterId; a
+// plugin.parameters_set write naming expectedPluginId and a parameterId commits and reads back (index, parameterId,
+// applied value, display value); the same write again is a no-op, read back with the same value and project revision
+// (changed still counts the requested entries); a stale plugin identity, an unknown parameterId or a parameterId without
+// a plugin identity is refused without a mutation; the legacy index form still commits and answers with `changed`; and a
+// write whose response the client never read has committed once, so the same write sent again with its original guards is
+// refused as changed. Test plugins: tools/testplugin/lynx_test_param_vst3.cpp (VST3), lynx_test_ext.c (CLAP) and
+// lynx_test_vst2.c (VST2; Linux needs clang's -fdeclspec or -D'__declspec(x)=' because of its export declaration).
+int runRemotePluginParametersTest (const juce::StringArray& pluginPaths, const juce::String& reportPath);
 } // namespace lynx

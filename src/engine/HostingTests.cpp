@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <future>
 #include <map>
 #include <memory>
 #include <optional>
@@ -26,6 +27,9 @@
 #include "engine/ClapFormat.h"
 #include "engine/PluginHost.h"
 #include "engine/PluginSandbox.h"
+#include "engine/RemoteAuthentication.h"
+#include "engine/RemoteControl.h"
+#include "engine/RemoteFileSecurity.h"
 #include "platform/PowerThrottling.h"
 
 #include "platform/ThreadInstructions.h"
@@ -40,6 +44,12 @@
 #endif
 #if defined(__SSE__) || defined(_M_X64) || defined(__x86_64__)
  #include <xmmintrin.h>
+#endif
+
+// JUCE 8.0.4's Linux and Windows message loops define this helper but declare it only inside their own
+// juce_Messaging_linux / _windows.cpp; a translation unit of its own declares it, as src/Main.cpp does for the app.
+#if JUCE_LINUX || JUCE_WINDOWS
+namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); } // juce_Messaging_linux / _windows.cpp
 #endif
 
 // Round 190jg: see engine/HostingTests.h.
@@ -1971,6 +1981,432 @@ int runLatencyTransportTest (const juce::StringArray& pluginPaths, const juce::S
     setEnv ("LYNX_TEST_SYNTH_LOG", {});
     setEnv ("LYNX_TEST_VST2_TIMELOG", {});
     work.deleteRecursively();
+    report << (failures == 0 ? "result=OK" : "result=FAILED (" + juce::String (failures) + ")") << "\n";
+    juce::File (reportPath).replaceWithText (report);
+    return failures == 0 ? 0 : 1;
+}
+// ---------------------------------------------------------------------------------------------------------------------
+namespace
+{
+juce::var remoteObject (std::initializer_list<std::pair<const char*, juce::var>> fields)
+{
+    auto* result = new juce::DynamicObject();
+    for (const auto& [name, value] : fields)
+        result->setProperty (name, value);
+    return juce::var (result);
+}
+
+bool isInteger (const juce::var& value, juce::int64 expected)
+{
+    return (value.isInt() || value.isInt64()) && (juce::int64) value == expected;
+}
+
+bool sameValue (double a, double b) { return std::abs (a - b) <= 1.0e-4; }
+
+// A field of an object, or void when `value` is not an object (a failed or refused exchange): never a debug assertion
+juce::var member (const juce::var& value, const char* name)
+{
+    if (const auto* object = value.getDynamicObject())
+        return object->getProperty (name);
+    return {};
+}
+
+// A boolean field is true only when it is really set to true (never a conversion of a missing field)
+bool truthy (const juce::var& value) { return value.isBool() && (bool) value; }
+
+// The listener answers a request from the message thread (callAsync) while this test waits on that same thread for the
+// answer, so its messages are dispatched here, as the selftest's checks do (src/Batch334svCheck.inc).
+void pumpRemoteMessages()
+{
+   #if JUCE_LINUX || JUCE_WINDOWS
+    for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+   #endif
+}
+
+// One authenticated lynx-control/1 connection to the public loopback listener per request, as docs/REMOTE_CONTROL.md and
+// examples/remote_control.py make it: hello, the server's proof checked before the client's proof is sent, then one request.
+struct RemoteClient
+{
+    int port = 0;
+    std::string token;
+
+    static bool sendLine (juce::StreamingSocket& socket, const juce::var& value)
+    {
+        const auto line = juce::JSON::toString (value, true).toStdString() + "\n";
+        std::size_t sent = 0;
+        while (sent < line.size())
+        {
+            const auto count = socket.write (line.data() + sent, (int) (line.size() - sent));
+            if (count <= 0)
+                return false;
+            sent += (std::size_t) count;
+        }
+        return true;
+    }
+
+    static bool readLine (juce::StreamingSocket& socket, std::string& pending, juce::var& value, double timeoutMs)
+    {
+        const auto deadline = juce::Time::getMillisecondCounterHiRes() + timeoutMs;
+        while (juce::Time::getMillisecondCounterHiRes() < deadline)
+        {
+            if (const auto newline = pending.find ('\n'); newline != std::string::npos)
+            {
+                const auto line = pending.substr (0, newline);
+                pending.erase (0, newline + 1);
+                return juce::JSON::parse (juce::String::fromUTF8 (line.data(), (int) line.size()), value).wasOk();
+            }
+            const auto ready = socket.waitUntilReady (true, 50);
+            if (ready < 0)
+                return false;
+            if (ready == 0)
+                continue;
+            char chunk[4096];
+            const auto count = socket.read (chunk, (int) sizeof (chunk), false);
+            if (count <= 0)
+                return false;
+            pending.append (chunk, (std::size_t) count);
+        }
+        return false;
+    }
+
+    // `readResponse` false: the connection is closed once the request is sent, before its response arrives (a response
+    // lost on the client's side). A void result with `error` set when the exchange fails.
+    juce::var exchange (const juce::var& request, bool readResponse, juce::String& error) const
+    {
+        juce::StreamingSocket socket;
+        if (! socket.connect ("127.0.0.1", port, 2000))
+        {
+            error = "cannot connect to the listener";
+            return {};
+        }
+        std::string pending;
+        const auto clientNonce = remote_files::randomToken().substring (0, 32).toStdString();
+        juce::var challenge, ready, response;
+        if (! sendLine (socket, remoteObject ({ { "type", "hello" }, { "protocol", "lynx-control/1" },
+                                                { "nonce", juce::String (clientNonce) } }))
+            || ! readLine (socket, pending, challenge, 2000.0) || challenge["type"].toString() != "challenge")
+        {
+            error = "no challenge";
+            return {};
+        }
+        const auto serverNonce = challenge["nonce"].toString().toStdString();
+        if (challenge["proof"].toString().toStdString() != remote_auth::proof (token, "server", clientNonce, serverNonce))
+        {
+            error = "the server's proof is wrong";
+            return {};
+        }
+        const auto proof = remote_auth::proof (token, "client", clientNonce, serverNonce);
+        if (! sendLine (socket, remoteObject ({ { "type", "auth" }, { "proof", juce::String (proof) } }))
+            || ! readLine (socket, pending, ready, 2000.0) || ready["type"].toString() != "ready")
+        {
+            error = "authentication refused";
+            return {};
+        }
+        if (! sendLine (socket, request))
+        {
+            error = "the request was not sent";
+            return {};
+        }
+        if (! readResponse)
+        {
+            socket.close();
+            return {};
+        }
+        if (! readLine (socket, pending, response, 70000.0))
+        {
+            error = "no response";
+            return {};
+        }
+        return response;
+    }
+};
+
+// The exchange on a thread of its own while this (the message) thread dispatches the listener's work.
+juce::var remoteCall (const RemoteClient& client, const juce::var& request, bool readResponse, juce::String& error)
+{
+    auto pending = std::async (std::launch::async, [client, request, readResponse] {
+        juce::String failure;
+        auto response = client.exchange (request, readResponse, failure);
+        return std::make_pair (response, failure);
+    });
+    while (pending.wait_for (std::chrono::milliseconds (2)) != std::future_status::ready)
+        pumpRemoteMessages();
+    auto [response, failure] = pending.get();
+    error = failure;
+    return response;
+}
+
+Song remoteParameterSong (const juce::PluginDescription& type)
+{
+    Song s;
+    s.mixer = Song::defaultMixer (2);
+    if (type.isInstrument)
+    {
+        ChannelDef c;
+        c.name = type.name.toStdString();
+        c.instrument = InstrumentKind::plugin;
+        c.plugin = pluginSlot (type).plugin;
+        c.mixerTrack = 1;
+        s.channels.push_back (c);
+    }
+    else
+        s.mixer[0].effects.push_back (pluginSlot (type));
+    return s;
+}
+} // namespace
+
+int runRemotePluginParametersTest (const juce::StringArray& pluginPaths, const juce::String& reportPath)
+{
+    juce::String report;
+    auto failures = 0;
+    const auto check = [&] (bool ok, const juce::String& what) {
+        report << (ok ? "ok   " : "FAIL ") << what << "\n";
+        juce::File (reportPath).replaceWithText (report);
+        if (! ok)
+            ++failures;
+    };
+   #if JUCE_MAC
+    juce::ignoreUnused (pluginPaths);
+    check (false, "needs JUCE's Linux or Windows message loop to answer the listener while the test waits");
+   #else
+    check (! pluginPaths.isEmpty(), "a plugin is given");
+    // The listener's discovery record goes to a private folder of this test, never to the user's connection file
+    const auto discoveryBefore = juce::SystemStats::getEnvironmentVariable ("LYNX_CONTROL_DISCOVERY", {});
+    const auto controlFolder = juce::File (reportPath).getSiblingFile ("lynx-control-test-" + remote_files::randomToken());
+    const juce::ScopeGuard restore { [&] {
+        setEnv ("LYNX_CONTROL_DISCOVERY", discoveryBefore);
+        controlFolder.deleteRecursively();
+    } };
+    setEnv ("LYNX_CONTROL_DISCOVERY", controlFolder.getChildFile ("connection.json").getFullPathName());
+
+    for (const auto& path : pluginPaths)
+        for (const auto separate : { false, true })
+        {
+            const auto modeBefore = pluginSandboxMode();
+            setPluginSandboxMode (separate ? SandboxMode::perPlugin : SandboxMode::inProcess);
+            const juce::ScopeGuard modeBack { [modeBefore] { setPluginSandboxMode (modeBefore); } };
+            const juce::String tag = juce::File (path).getFileName() + (separate ? " (own process)" : " (in LYNX)");
+
+            AudioEngine engine (false);
+            const auto type = firstType (engine.getPluginHost(), path);
+            if (! type)
+            {
+                check (false, tag + ": the plugin is found");
+                continue;
+            }
+            const auto expectedPluginId = type->createIdentifierString();
+            engine.setSong (remoteParameterSong (*type));
+            // The configured mode must be the one the plugin really runs in: pid 0 is LYNX's process, else the child's
+            const auto hostedInstance = [&]() -> juce::AudioPluginInstance* {
+                if (type->isInstrument)
+                {
+                    if (auto* p = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (0).get()))
+                        return &p->getInstance();
+                }
+                else if (auto* p = dynamic_cast<PluginEffect*> (engine.getEffect (0, 0).get()))
+                    return &p->getInstance();
+                return nullptr;
+            };
+            const auto* hostedPlugin = hostedInstance();
+            const auto pluginPid = hostedPlugin != nullptr ? sandboxedPluginProcessId (*hostedPlugin) : 0;
+            check (hostedPlugin != nullptr && (separate ? pluginPid != 0 && isSandboxedPlugin (*hostedPlugin)
+                                                       : pluginPid == 0 && ! isSandboxedPlugin (*hostedPlugin)),
+                   tag + ": the plugin runs " + (separate ? "in a process of its own (pid " + juce::String (pluginPid) + ")"
+                                                          : juce::String ("inside LYNX's process")));
+            if (hostedPlugin == nullptr)
+                continue;
+            // (created after the engine, so it is destroyed before it)
+            const auto remote = RemoteControl::create (engine, true, [] { return juce::String ("Remote plugin parameters"); });
+            if (remote == nullptr || ! remote->active())
+            {
+                check (false, tag + ": the loopback listener starts");
+                continue;
+            }
+            juce::var record;
+            juce::JSON::parse (remote->discoveryFile().loadFileAsString(), record);
+            if (! record.isObject() || ! member (record, "port").isInt() || member (record, "token").toString().isEmpty())
+            {
+                check (false, tag + ": the listener writes its private discovery record");
+                continue;
+            }
+            const RemoteClient client { (int) member (record, "port"), member (record, "token").toString().toStdString() };
+
+            const auto call = [&] (const juce::var& args, bool readResponse = true, const juce::String& op = "plugin.parameters_set") {
+                juce::String error;
+                auto response = remoteCall (client, remoteObject ({ { "op", op }, { "args", args } }), readResponse, error);
+                if (error.isNotEmpty())
+                    report << "     (" << tag << ", " << op << ": no reply: " << error << ")\n";
+                else if (! response.isVoid() && ! truthy (member (response, "ok")))
+                    // (the listener's own code and message; a refusal's are expected and shown too, never the token)
+                    report << "     (" << tag << ", " << op << ": " << member (response, "code").toString() << ": "
+                           << member (response, "error").toString().substring (0, 512) << ")\n";
+                else if (! response.isVoid() && op == "plugin.parameters_set")
+                {
+                    const auto result = member (response, "result");
+                    juce::String values;
+                    if (const auto* parameters = member (result, "parameters").getArray())
+                        for (const auto& p : *parameters)
+                            values << " [index=" << member (p, "index").toString() << ", "
+                                   << member (p, "parameterId").toString() << ", value=" << member (p, "value").toString()
+                                   << ", display=" << member (p, "displayValue").toString() << "]";
+                    report << "     (" << tag << ", " << op << ": changed=" << member (result, "changed").toString()
+                           << ", committed=" << member (result, "committed").toString() << values << ")\n";
+                }
+                return response;
+            };
+
+            // What plugin.inspect says of the target's first parameter, with the guards the listener adds to a read
+            struct Seen
+            {
+                bool ok = false;
+                juce::var target, parameter;
+                juce::String projectId, epoch, parameterId, display;
+                juce::int64 revision = -1;
+                double value = -1.0;
+            };
+            const auto inspect = [&] (const juce::var& target) {
+                Seen seen;
+                const auto response = call (remoteObject ({ { "target", target }, { "limit", 1 } }), true, "plugin.inspect");
+                if (! truthy (member (response, "ok")))
+                    return seen;
+                const auto result = member (response, "result");
+                const auto parameters = member (result, "parameters");
+                if (! parameters.isArray() || parameters.size() < 1)
+                    return seen;
+                seen.ok = true;
+                seen.target = target;
+                seen.parameter = parameters[0];
+                seen.projectId = member (result, "projectId").toString();
+                seen.epoch = member (result, "controlEpoch").toString();
+                seen.revision = (juce::int64) member (result, "revision");
+                seen.parameterId = member (seen.parameter, "parameterId").toString();
+                seen.value = (double) member (seen.parameter, "value");
+                seen.display = member (seen.parameter, "displayValue").toString();
+                return seen;
+            };
+            const auto guarded = [] (const Seen& seen, juce::var args) {
+                auto* fields = args.getDynamicObject();
+                fields->setProperty ("expectedProjectId", seen.projectId);
+                fields->setProperty ("expectedEpoch", seen.epoch);
+                fields->setProperty ("expectedRevision", seen.revision);
+                return args;
+            };
+            // A write by parameterId; a void `pluginId` leaves expectedPluginId out
+            const auto byId = [&] (const Seen& seen, const juce::var& pluginId, const juce::String& parameterId, double value) {
+                auto args = remoteObject ({ { "target", seen.target },
+                    { "parameters", juce::var (juce::Array<juce::var> { remoteObject ({ { "parameterId", parameterId },
+                                                                                   { "value", value },
+                                                                                   { "expectedValue", seen.value } }) }) } });
+                if (! pluginId.isVoid())
+                    args.getDynamicObject()->setProperty ("expectedPluginId", pluginId);
+                return guarded (seen, args);
+            };
+            const auto readbackOf = [] (const juce::var& response) {
+                const auto parameters = member (member (response, "result"), "parameters");
+                return parameters.isArray() && parameters.size() == 1 ? parameters[0] : juce::var();
+            };
+            const auto readsBack = [] (const juce::var& readback, const Seen& start, double value, const Seen& after) {
+                return readback.isObject() && isInteger (member (readback, "index"), 0)
+                    && member (readback, "parameterId").toString() == start.parameterId
+                    && sameValue ((double) member (readback, "value"), value)
+                    && member (readback, "displayValue").isString()
+                    && member (readback, "displayValue").toString() == after.display;
+            };
+            // A refusal: not ok, no result and not uncertain (nothing may have committed)
+            const auto refused = [] (const juce::var& response) {
+                return response.isObject() && member (response, "ok").isBool() && ! truthy (member (response, "ok"))
+                    && ! response.hasProperty ("result") && ! truthy (member (response, "uncertain"));
+            };
+            const auto unchanged = [&] (const Seen& before, const juce::String& what) {
+                const auto after = inspect (before.target);
+                check (after.ok && after.revision == before.revision && sameValue (after.value, before.value) && after.display == before.display,
+                       tag + ": " + what + " leaves the parameter and the project revision as they were");
+            };
+
+            // 1. inspect: the device, its plugin identity, and its first parameter's stable id
+            juce::var device;
+            const auto listing = call (remoteObject ({}), true, "plugin.inspect");
+            if (const auto* devices = member (member (listing, "result"), "devices").getArray())
+                for (const auto& d : *devices)
+                    if (d["pluginId"].toString() == expectedPluginId)
+                        device = d;
+            check (device.isObject() && device["type"].toString() == "hosted" && (bool) device["available"],
+                   tag + ": plugin.inspect lists it as an available hosted device with pluginId " + expectedPluginId);
+            if (! device.isObject())
+                continue;
+            const auto start = inspect (device["target"]);
+            check (start.ok && start.projectId.isNotEmpty() && start.epoch.isNotEmpty() && start.revision >= 0,
+                   tag + ": plugin.inspect of its target carries the project, epoch and revision guards");
+            check (start.ok && isInteger (start.parameter["index"], 0) && start.parameterId.isNotEmpty() && ! (bool) start.parameter["readOnly"]
+                       && start.value >= 0.0 && start.value <= 1.0,
+                   tag + ": its first parameter has a parameterId and a writable normalised value");
+            // (the test plugins start at 0.5, so each write below is a change)
+            if (! start.ok || start.parameterId.isEmpty() || sameValue (start.value, 0.25) || sameValue (start.value, 0.625))
+            {
+                check (false, tag + ": the first parameter starts away from the requested 0.25 and 0.625 (" + juce::String (start.value) + ")");
+                continue;
+            }
+
+            // 2. a guarded write by parameterId naming the observed plugin, and its readback
+            const auto written = call (byId (start, expectedPluginId, start.parameterId, 0.25));
+            const auto afterWrite = inspect (start.target);
+            check (truthy (member (written, "ok")) && member (member (written, "result"), "committed").isBool()
+                       && truthy (member (member (written, "result"), "committed"))
+                       && isInteger (member (member (written, "result"), "changed"), 1),
+                   tag + ": a guarded write by parameterId commits one change");
+            check (afterWrite.ok && afterWrite.revision != start.revision && sameValue (afterWrite.value, 0.25),
+                   tag + ": plugin.inspect then shows the requested 0.25 at a new revision");
+            check (readsBack (readbackOf (written), start, 0.25, afterWrite),
+                   tag + ": the write's readback gives index 0, its parameterId, the applied 0.25 and the display value plugin.inspect shows");
+
+            // 3. the same write again: a no-op that still reads back
+            const auto again = call (byId (afterWrite, expectedPluginId, start.parameterId, 0.25));
+            const auto afterAgain = inspect (start.target);
+            check (truthy (member (again, "ok")) && isInteger (member (member (again, "result"), "changed"), 1)
+                       && member (member (again, "result"), "committed").isBool()
+                       && ! truthy (member (member (again, "result"), "committed")),
+                   tag + ": repeating the write is accepted as a no-op (changed counts the requested entry, committed false)");
+            check (afterAgain.ok && afterAgain.revision == afterWrite.revision && sameValue (afterAgain.value, 0.25),
+                   tag + ": the repeat leaves the project revision and the value as they were");
+            check (readsBack (readbackOf (again), start, 0.25, afterAgain),
+                   tag + ": the repeat's readback still gives the applied 0.25 and its display value");
+
+            // 4. refusals without a mutation: a stale plugin identity, an unknown parameterId, a parameterId without identity
+            const auto stale = call (byId (afterAgain, expectedPluginId + "-stale", start.parameterId, 0.625));
+            check (refused (stale) && member (stale, "code").toString() == "changed",
+                   tag + ": a write naming a stale plugin identity is refused as changed, not committed and not uncertain");
+            unchanged (afterAgain, "the stale identity's refusal");
+            const auto unknown = call (byId (afterAgain, expectedPluginId, "lynx-missing-parameter", 0.625));
+            check (refused (unknown) && member (unknown, "code").toString() == "invalid",
+                   tag + ": a write naming a parameterId the plugin does not have is refused as invalid");
+            unchanged (afterAgain, "the unknown parameterId's refusal");
+            const auto unguarded = call (byId (afterAgain, juce::var(), start.parameterId, 0.625));
+            check (refused (unguarded) && member (unguarded, "code").toString() == "invalid",
+                   tag + ": a write by parameterId without expectedPluginId is refused as invalid");
+            unchanged (afterAgain, "the refusal without a plugin identity");
+
+            // 5. the legacy form: by index, without a plugin identity, still answering with the changed count
+            const auto legacy = call (guarded (afterAgain, remoteObject ({ { "target", start.target },
+                { "parameters", juce::var (juce::Array<juce::var> { remoteObject ({ { "index", 0 }, { "value", 0.625 },
+                                                                               { "expectedValue", afterAgain.value } }) }) } })));
+            const auto afterLegacy = inspect (start.target);
+            check (truthy (member (legacy, "ok")) && isInteger (member (member (legacy, "result"), "changed"), 1),
+                   tag + ": a legacy write by index commits with changed 1");
+            check (afterLegacy.ok && afterLegacy.revision != afterAgain.revision && sameValue (afterLegacy.value, 0.625),
+                   tag + ": plugin.inspect then shows the legacy write's 0.625 at a new revision");
+
+            // 6. a response lost on the client's side: the write commits once; sent again with its guards, it is refused
+            const auto lostArgs = byId (afterLegacy, expectedPluginId, start.parameterId, 0.25);
+            call (lostArgs, false);
+            const auto afterLost = inspect (start.target); // (the listener answers one connection at a time, after the write)
+            check (afterLost.ok && afterLost.revision != afterLegacy.revision && sameValue (afterLost.value, 0.25),
+                   tag + ": a write whose response was never read has committed once (0.25 at a new revision)");
+            const auto replay = call (lostArgs);
+            check (refused (replay) && member (replay, "code").toString() == "changed",
+                   tag + ": the same write sent again with its original guards is refused as changed");
+            unchanged (afterLost, "the replay's refusal");
+        }
+   #endif
     report << (failures == 0 ? "result=OK" : "result=FAILED (" + juce::String (failures) + ")") << "\n";
     juce::File (reportPath).replaceWithText (report);
     return failures == 0 ? 0 : 1;

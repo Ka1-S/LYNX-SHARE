@@ -144,7 +144,7 @@ public:
         float v = 0.5f;
         int32 read = 0;
         if (stream != nullptr && stream->read (&v, 4, &read) == kResultOk && read == 4)
-            level = v;
+            level = controllerValue = v;
         return kResultOk;
     }
     tresult PLUGIN_API getState (IBStream* stream) override
