@@ -3287,6 +3287,12 @@ bool MainComponent::runLiveKey (livekeys::Command command)
                 return false;
             playlist.optimizeArrangementHeight();
             return true;
+        case C::optimizeWidth: // round 190yv (audit 611380): the whole song fills the Arrangement's width; again: back
+            if ((clipGridView != nullptr && shownGridView == PlaylistArea::GridView::grid) || ! workspace.isPanelVisible (Panel::playlist)
+                || workspace.getFocused() != Panel::playlist)
+                return false;
+            playlist.optimizeArrangementWidth();
+            return true;
         case C::duplicate: // (issue #412, round 190vm: Live's Ctrl+D, on the focused Playlist's selected clips only)
             if (workspace.getFocused() != Panel::playlist || ! workspace.isPanelVisible (Panel::playlist) || pianoRollKeysHere()
                 || playlist.clipSelectionForTests().empty())

@@ -124,6 +124,7 @@ void MainComponent::showWelcomeCard (bool firstRun)
             safe->saveOnboarding();
             if (firstRun && safe->persistent)
                 markSetupWizardDone();
+            setupWizardAfterWelcomeCard(); // round 190yv (K-onboarding ac1f8a): the card asked for the language and the layout
             safe->showSetupWizard(); // (its Updates section shows the card's choice; its Finish runs the first check)
         });
     };

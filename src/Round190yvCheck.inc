@@ -1,0 +1,263 @@
+    // Round 190yv (audit 0.1.35 batches B7 + B8 part 2; issues #503 / #501; 190yl's leftovers): the Mixer's visual spacers
+    // (the strip menu, the gap, saved only when set, gone in a 0.1.33 copy, one undo step, the extra's switch); the hover
+    // read-out's glide; the Light and High contrast themes' contrast; BooBass's parameter table; the Simple layout's paste
+    // preview (Enter drops where the ghost is, Esc cancels, the Pattern layout pastes at once); the Clip-launch
+    // Arrangement's "Drop Files and Devices Here". Included in the app class of Main.cpp; --round190yvtest <report> [<shot
+    // prefix>] and --selftest "round190yv". Opens no menu on screen and leaves no modal behind. Shots (with a prefix):
+    // <prefix>-<name>.png and @150.png.
+    juce::String yvShots;
+    void yvSnap (juce::Component& c, juce::Rectangle<int> area, const juce::String& name)
+    {
+        if (yvShots.isEmpty())
+            return;
+        for (const auto scale : { 1.0f, 1.5f })
+        {
+            const auto im = c.createComponentSnapshot (area.isEmpty() ? c.getLocalBounds() : area, true, scale);
+            const juce::File file (yvShots + "-" + name + (scale > 1.2f ? "@150.png" : ".png"));
+            file.deleteFile();
+            juce::PNGImageFormat png;
+            if (auto out = file.createOutputStream())
+                png.writeImageToStream (im, *out);
+        }
+    }
+
+    juce::String round190yvCheck (juce::String& log, const juce::String& shots = {})
+    {
+        using namespace lynx;
+        yvShots = shots;
+        juce::String result = "OK";
+        const auto check = [&] (const juce::String& what, bool ok, const juce::String& detail = {}) {
+            log << (ok ? "ok   " : "FAIL ") << what << (detail.isNotEmpty() ? " (" + detail + ")" : juce::String()) << "\n";
+            if (! ok && result == "OK")
+                result = "ERROR " + what;
+        };
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const juce::ScopedValueSetter<bool> shown (ui::showingForShots(), true);
+        const auto settle = [] (int ms) {
+            const auto end = juce::Time::getMillisecondCounter() + (juce::uint32) ms;
+            while (juce::Time::getMillisecondCounter() < end)
+            {
+               #if JUCE_LINUX || JUCE_WINDOWS // (juce::detail's pump is declared for these two only)
+                for (int i = 0; i < 256 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+               #endif
+                juce::Thread::sleep (2);
+            }
+        };
+        const auto findItem = [] (const juce::PopupMenu& menu, const juce::String& text) -> const juce::PopupMenu::Item* {
+            for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                if (it.getItem().text == text)
+                    return &it.getItem();
+            return nullptr;
+        };
+        const auto before = layoutstyle::current();
+
+        // ---- #503: visual spacers between Mixer strips (Pattern layout)
+        {
+            layoutstyle::setCurrent (layoutstyle::Style::pattern);
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            auto main = std::make_unique<MainComponent> (engine, false);
+            main->setSize (1600, 900);
+            auto& strips = main->getMixerForSnapshot().getStripsForSnapshot();
+            settle (50);
+            check ("503m a project without mixer spacers saves no spacer key", ! ProjectFile::toJson (engine.getSong(), false).contains ("spacerAfter"));
+            check ("503m no band without a spacer", strips.spacerBandsForCheck() == 0);
+            const auto menu = strips.buildMenu (1);
+            const auto* spacing = findItem (menu, tr ("Visual spacer"));
+            check ("503m the strip menu has Visual spacer", spacing != nullptr && spacing->subMenu != nullptr);
+            bool ran = false;
+            if (spacing != nullptr && spacing->subMenu != nullptr)
+                if (const auto* right = findItem (*spacing->subMenu, tr ("Insert spacer right")); right != nullptr && right->isEnabled && right->action)
+                    right->action(), ran = true;
+            settle (50);
+            strips.resized();
+            check ("503m Insert spacer right sets insert 1's spacer", ran && engine.getSong().mixer.size() > 1 && engine.getSong().mixer[1].spacerAfter);
+            check ("503m one band is laid out", strips.spacerBandsForCheck() == 1, juce::String (strips.spacerBandsForCheck()));
+            if (yvShots.isNotEmpty())
+            {
+                strips.repaint();
+                yvSnap (strips, strips.getLocalBounds().withWidth (juce::jmin (strips.getWidth(), 700)), "503-mixer-spacer");
+            }
+            const auto json = ProjectFile::toJson (engine.getSong(), false);
+            juce::String error;
+            const auto back = ProjectFile::fromJson (json, error);
+            check ("503m saved and read back", json.contains ("spacerAfter") && back.has_value() && back->mixer.size() > 1 && back->mixer[1].spacerAfter
+                                                   && ! back->mixer[2].spacerAfter, error);
+            const auto old = olderlynx::forRelease (engine.getSong(), "0.1.33");
+            check ("503m a 0.1.33 copy has no spacer key", old.ok && ! old.json.contains ("spacerAfter"), old.error);
+            engine.undo();
+            settle (50);
+            strips.resized();
+            check ("503m one undo step takes it away", ! engine.getSong().mixer[1].spacerAfter && strips.spacerBandsForCheck() == 0);
+            spacers::mixer::enabled = false;
+            engine.editSong ([] (Song& s) { s.mixer[1].spacerAfter = true; });
+            settle (50);
+            strips.resized();
+            check ("503m the extra off: no band (the spacer stays in the project)", strips.spacerBandsForCheck() == 0 && engine.getSong().mixer[1].spacerAfter);
+            spacers::mixer::enabled = true;
+            main.reset();
+            settle (30);
+        }
+
+        // ---- #501: the hover read-out glides to its new place and lands there
+        {
+            juce::Component host;
+            host.setSize (600, 300);
+            ui::hideValueTip();
+            ui::showHoverValueTip (host, { 100, 150, 40, 40 }, "0.0 dB");
+            ui::stepValueTipForCheck (200.0);
+            const auto first = ui::valueTipBoundsForCheck();
+            ui::showHoverValueTip (host, { 400, 150, 40, 40 }, "-3.0 dB");
+            const auto target = ui::valueTipBoundsForCheck();
+            for (int i = 0; i < 40; ++i)
+                ui::stepValueTipForCheck (16.0);
+            const auto landed = ui::valueTipBoundsForCheck();
+            check ("501 the read-out lands on the new control", ui::valueTipShown() && std::abs (landed.getCentreX() - (400 + 20)) <= 2,
+                   first.toString() + " -> " + target.toString() + " -> " + landed.toString());
+            ui::hideValueTip();
+        }
+
+        // ---- D1: the Light and High contrast themes read
+        {
+            const auto& presets = themes::builtInThemes();
+            const auto find = [&] (const char* name) -> const themes::Spec* {
+                for (const auto& t : presets)
+                    if (t.name == name)
+                        return &t;
+                return nullptr;
+            };
+            const auto* light = find ("Light");
+            const auto* high = find ("High contrast");
+            check ("D1 the built-in themes have Light and High contrast", light != nullptr && high != nullptr);
+            if (light != nullptr)
+            {
+                const auto p = themes::paletteFor (*light);
+                check ("D1 Light: text on the panels >= 4.5:1", themes::contrastRatio (p.textPrimary, p.bg3) >= 4.5, juce::String (themes::contrastRatio (p.textPrimary, p.bg3), 2));
+            }
+            if (high != nullptr)
+            {
+                const auto p = themes::paletteFor (*high);
+                check ("D1 High contrast: secondary text >= 7:1", themes::contrastRatio (p.textSecondary, p.bg3) >= 7.0, juce::String (themes::contrastRatio (p.textSecondary, p.bg3), 2));
+                check ("D1 High contrast: borders >= 3:1", themes::contrastRatio (p.border, p.bg2) >= 3.0, juce::String (themes::contrastRatio (p.border, p.bg2), 2));
+            }
+        }
+
+        // ---- 361b53: an FL Studio theme file (Key=Value, Windows COLORREF 0x00BBGGRR) as a LYNX theme; a sample written here
+        {
+            themes::Spec spec;
+            const std::string sample = "\xEF\xBB\xBFHue=0\r\nSaturation=0\r\nLightness=0\r\nHighlight=4494075\r\n"; // (0x4492FB -> #FB9244)
+            const auto ok = themes::parseFlTheme (sample, "Sample", spec);
+            check ("361b53 an .flstheme sample reads: Highlight is the accent", ok && spec.accent == 0xffFB9244u && spec.name == "Sample",
+                   juce::String::toHexString ((int) spec.accent));
+            themes::Spec none;
+            check ("361b53 a .lynxtheme's JSON is no FL theme", ! themes::parseFlTheme ("{ \"name\": \"x\" }", "x", none));
+        }
+
+        // ---- BooBass: its three knobs in the parameter tables (FL's parameter menu, automation)
+        {
+            const auto* table = modelparams::tableOf (InstrumentKind::boobass);
+            check ("boobass the parameter table has Bass, Mid and Treble", table != nullptr && table->params->size() == 3
+                                                                             && (*table->params)[0].name == "Bass" && (*table->params)[2].name == "Treble");
+            if (table != nullptr && ! table->params->empty())
+            {
+                ChannelDef channel;
+                channel.instrument = InstrumentKind::boobass;
+                const auto index = (*table->params)[1].index;
+                const auto initial = modelparams::rawValue (channel, index);
+                check ("boobass an unset knob reads its middle", initial.has_value() && std::abs (*initial - 32767.0f) < 1.0f);
+                check ("boobass a knob is written and read back", modelparams::setRawValue (channel, index, 1000.0f) && modelparams::rawValue (channel, index) == 1000.0f
+                                                                      && channel.modelParams.size() == 3);
+            }
+        }
+
+        // ---- B-Q2: the Simple layout's paste preview
+        {
+            layoutstyle::setCurrent (layoutstyle::Style::simple);
+            AudioEngine engine { false };
+            auto song = Song::makeDefault();
+            Clip clip;
+            clip.kind = ClipKind::pattern;
+            clip.pattern = 0;
+            clip.track = 0;
+            clip.start = 0;
+            clip.length = song.barTicks();
+            song.playlist = { clip };
+            engine.setSong (song);
+            auto main = std::make_unique<MainComponent> (engine, false);
+            main->setSize (1600, 900);
+            main->setLayoutStyle (layoutstyle::Style::simple);
+            settle (80);
+            auto& playlist = main->getPlaylistForSnapshot();
+            playlist.selectClipsForSnapshot ({ 0 });
+            playlist.runActionForCheck ("playlist.copy");
+            const auto count = engine.getSong().playlist.size();
+            playlist.runActionForCheck ("playlist.paste");
+            check ("bq2 Ctrl+V in Simple shows the ghost and pastes nothing yet", playlist.pastePreviewShownForCheck() && engine.getSong().playlist.size() == count);
+            const auto bar = engine.getSong().barTicks();
+            const auto x = (int) std::round (playlist.xOfTickForSnapshot ((double) (4 * bar)));
+            playlist.pastePreviewMoveForCheck ({ x + 2, playlist.trackYForSnapshot (0) + 10 });
+            if (yvShots.isNotEmpty())
+            {
+                playlist.repaint();
+                yvSnap (playlist, playlist.getLocalBounds().withHeight (juce::jmin (playlist.getHeight(), 360)), "bq2-paste-ghost");
+            }
+            const auto at = playlist.pastePreviewAtForCheck();
+            check ("bq2 the ghost follows the mouse on the grid", at > 0, juce::String (at));
+            playlist.pastePreviewKeyForCheck (juce::KeyPress (juce::KeyPress::returnKey));
+            settle (30);
+            const auto& after = engine.getSong().playlist;
+            check ("bq2 Enter drops the clips where the ghost is", ! playlist.pastePreviewShownForCheck() && after.size() == count + 1
+                                                                   && std::any_of (after.begin(), after.end(), [at] (const Clip& c) { return c.start == at; }));
+            playlist.runActionForCheck ("playlist.paste");
+            playlist.pastePreviewKeyForCheck (juce::KeyPress (juce::KeyPress::escapeKey));
+            check ("bq2 Esc cancels", ! playlist.pastePreviewShownForCheck() && engine.getSong().playlist.size() == count + 1);
+            pastepreview::enabled = false;
+            playlist.runActionForCheck ("playlist.paste");
+            check ("bq2 the extra off: Ctrl+V pastes at once", ! playlist.pastePreviewShownForCheck() && engine.getSong().playlist.size() == count + 2);
+            pastepreview::enabled = true;
+            main->setLayoutStyle (layoutstyle::Style::pattern);
+            settle (50);
+            const auto patternCount = engine.getSong().playlist.size();
+            main->getPlaylistForSnapshot().runActionForCheck ("playlist.paste");
+            check ("bq2 the Pattern layout keeps FL's paste at once", ! main->getPlaylistForSnapshot().pastePreviewShownForCheck()
+                                                                      && engine.getSong().playlist.size() == patternCount + 1);
+            main.reset();
+            settle (30);
+        }
+
+        // ---- 83dd16: the Clip-launch Arrangement names its empty area below the last track
+        {
+            layoutstyle::setCurrent (layoutstyle::Style::clipLaunch);
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            auto main = std::make_unique<MainComponent> (engine, false);
+            main->setSize (1600, 2400);
+            main->setLayoutStyle (layoutstyle::Style::clipLaunch);
+            settle (80);
+            auto& playlist = main->getPlaylistForSnapshot();
+            const auto area = playlist.liveDropTextAreaForCheck();
+            if (! theme::livelook::active())
+                log << "83dd16: Live's look is off here: the drop text is not checked\n";
+            else
+                check ("83dd16 the empty area below the last track has the drop text", ! area.isEmpty() && area.getY() > playlist.trackYForSnapshot (0), area.toString());
+            if (yvShots.isNotEmpty() && ! area.isEmpty())
+                yvSnap (playlist, area.withTrimmedTop (-80).getIntersection (playlist.getLocalBounds()), "83dd16-drop-text");
+            // 611380: Live's W, "Optimize Arrangement Width" (a toggle)
+            check ("611380 W is Live's Optimize Arrangement Width in Clip-launch only",
+                   livekeys::commandFor ({ 'W', keys::none }, layoutstyle::Style::clipLaunch) == livekeys::Command::optimizeWidth
+                       && livekeys::commandFor ({ 'W', keys::shift }, layoutstyle::Style::clipLaunch) == livekeys::Command::optimizeWidth
+                       && livekeys::commandFor ({ 'W', keys::none }, layoutstyle::Style::pattern) == livekeys::Command::none);
+            playlist.setScrollTickForSnapshot ((double) (64 * ppq)); // (a view that is not the whole song yet)
+            const auto zoomed = playlist.optimizeArrangementWidth();
+            const auto back = playlist.optimizeArrangementWidth();
+            check ("611380 W zooms, W again goes back", zoomed && ! back);
+            main->setLayoutStyle (layoutstyle::Style::pattern);
+            settle (30);
+            check ("83dd16 the Pattern layout has none", main->getPlaylistForSnapshot().liveDropTextAreaForCheck().isEmpty());
+            main.reset();
+            settle (30);
+        }
+
+        layoutstyle::setCurrent (before);
+        return result;
+    }

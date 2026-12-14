@@ -29,3 +29,20 @@ void PlaylistComponent::paintLiveDropText (juce::Graphics& g, juce::Rectangle<in
     g.setFont (theme::scaledFont (theme::type::small, false, 1.12f)); // (the Session's own drop text font)
     textcache::drawText (g, tr ("Drop Files and Devices Here"), area, juce::Justification::centred, true);
 }
+
+bool PlaylistComponent::optimizeArrangementWidth()
+{
+    settleViewGlide();
+    const auto before = currentView();
+    auto target = before;
+    const auto length = (double) engine.getSong().songLength();
+    if (length >= 1.0)
+    {
+        target.pixelsPerUnit = juce::jlimit (4.0 / (4 * ppq), maxPixelsPerTick, gridArea().getWidth() / length);
+        target.scroll = 0.0;
+    }
+    const auto zoomedTo = clampedView (target);
+    const auto shown = viewStack.toggle (before, zoomedTo);
+    showView (shown);
+    return viewstack::same (shown, zoomedTo);
+}

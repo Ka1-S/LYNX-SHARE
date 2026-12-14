@@ -19,6 +19,7 @@
 #include "ui/FinishDock.h"
 #include "ui/SimpleTuner.h"
 #include "ui/FirstSongTour.h"
+#include "ui/HintBar.h" // (round 190yv: postNotice)
 #include "ui/I18n.h"
 #include "ui/LoopStarterWindow.h"
 #include "ui/QuickPick.h"
@@ -1194,10 +1195,12 @@ bool SimpleWorkflow::add (simpletracks::Request request)
     auto trial = engine.getSong();
     if (const auto r = simpletracks::addTrack (trial, request); ! r.ok())
     {
-        const auto text = r.error == simpletracks::Error::mixerFull ? tr ("There are no available mixer tracks.")
-                        : r.error == simpletracks::Error::noFreeTrack ? tr ("No free Playlist track is left.")
-                                                                       : tr ("This sound can't be played as an instrument. Choose another sound.");
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New track"), text);
+        // round 190yv (audit C-simpleTimeline 6b0b29, UX-simpleTimeline-B05): the refusal in plain words with a next step, in
+        // the hint box instead of a modal warning in FL's terms (mixer tracks, Playlist tracks)
+        const auto text = r.error == simpletracks::Error::mixerFull || r.error == simpletracks::Error::noFreeTrack
+                              ? tr ("No room for another track: the song uses every track it can have. Delete a track you don't need, then add it again.")
+                              : tr ("This sound can't be played as an instrument. Choose another sound.");
+        ui::postNotice ({ text, {} }, 6000);
         return false;
     }
     simpletracks::Result r;

@@ -400,6 +400,10 @@ public:
     // of its own) gets the height that fills the view; pressed again while those heights are unchanged, the earlier heights
     // come back. The heights are the song's (saved, one undo step each). Returns true when it optimized, false when it restored.
     bool optimizeArrangementHeight();
+    // Round 190yv (audit 611380): Live's W, "Optimize Arrangement Width" — the song from its start to its end fills the view's
+    // width; pressed again while that view shows, the earlier view comes back (the view stack, as Shift+5). Returns true when
+    // it zoomed, false when it went back. PlaylistLiveDrop190yv.inc.
+    bool optimizeArrangementWidth();
     juce::PopupMenu audioClipMenuForSnapshot (int index) { return buildAudioClipMenu (index, 0); }
     void setScrollTickForSnapshot (double tick) { scrollTicks = tick; repaint(); }
     // round 190ig (--design190igshot): the vertical scroll in px, and one frame step (the playhead, FL's activity column)

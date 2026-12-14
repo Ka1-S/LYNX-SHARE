@@ -280,6 +280,17 @@ std::optional<themes::Spec> loadFile (const juce::File& file)
     return fromJson (file.loadFileAsString());
 }
 
+// round 190yv (K-theme:4.0:361b53): an FL Studio theme (.flstheme, core/ThemePalette.h parseFlTheme), named after its file
+std::optional<themes::Spec> loadFlTheme (const juce::File& file)
+{
+    if (! file.existsAsFile() || file.getSize() > 64 * 1024)
+        return std::nullopt;
+    themes::Spec spec;
+    if (! themes::parseFlTheme (file.loadFileAsString().toStdString(), file.getFileNameWithoutExtension().toStdString(), spec))
+        return std::nullopt;
+    return spec;
+}
+
 juce::File userThemesFolder()
 {
     return platform::settingsFile ("Themes");
@@ -756,7 +767,7 @@ public:
         resetButton.onClick = [this] { edit ([] (themes::Spec& s) { s = themes::Spec {}; }); };
         styleNote (presetNote, tr ("Themes change the accent color, the background and the workspace behind the panels. Your own presets are "
                                    "saved as .lynxtheme files and can be shared."));
-        importButton.setTooltip (tr ("Load a .lynxtheme file"));
+        importButton.setTooltip (tr ("Load a .lynxtheme file or an FL Studio theme (.flstheme)")); // round 190yv (361b53)
         exportButton.setTooltip (tr ("Save the current theme as a .lynxtheme file"));
         savePreset.setTooltip (tr ("Keep the current theme in the preset list"));
 
@@ -1290,18 +1301,21 @@ private:
 
     void importTheme()
     {
-        chooser = lynx::ui::makeFileChooser (tr ("Import theme"), userThemesFolder(), juce::String ("*") + fileExtension);
+        // round 190yv (K-theme 361b53): FL Studio's .flstheme files too (its Artwork/Themes presets, or one saved from FL)
+        chooser = lynx::ui::makeFileChooser (tr ("Import theme"), userThemesFolder(), juce::String ("*") + fileExtension + ";*.flstheme");
         juce::Component::SafePointer<ThemePage> safe (this);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& fc) {
             if (safe == nullptr || ! fc.getResult().existsAsFile())
                 return;
-            if (auto t = loadFile (fc.getResult()))
+            const auto fl = fc.getResult().hasFileExtension ("flstheme"); // round 190yv (361b53)
+            if (auto t = fl ? loadFlTheme (fc.getResult()) : loadFile (fc.getResult()))
             {
                 safe->edit ([&t] (themes::Spec& s) { s = *t; });
                 safe->select (safe->selected);
             }
             else
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Import theme"), tr ("This file is not a LYNX SHARE theme."));
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Import theme"),
+                                                        fl ? tr ("This file is not an FL Studio theme.") : tr ("This file is not a LYNX SHARE theme.")); // (round 190yv)
         });
     }
 

@@ -34,6 +34,8 @@
 #include "core/LynxExtras.h"
 #include "core/RenderAhead.h"
 #include "core/Onboarding.h"
+#include "ui/MainComponent.h" // round 190yv (647559): restartForSettings (confirmDiscard)
+#include "platform/Package.h"
 
 namespace lynx
 {
@@ -2599,5 +2601,21 @@ bool settingsShowPageForSnapshot (juce::Component& panel, SettingsPage page)
         return false;
     p->showPage (page);
     return p->currentPage() == page;
+}
+// round 190yv (C-settings 647559): the main window found among the desktop's windows (its content), its save question,
+// then the relaunch the language prompt uses (platform/Package.h: through the package in the Store build)
+void restartForSettings()
+{
+    auto& desktop = juce::Desktop::getInstance();
+    for (int i = 0; i < desktop.getNumComponents(); ++i)
+        if (auto* window = dynamic_cast<juce::ResizableWindow*> (desktop.getComponent (i)))
+            if (auto* main = dynamic_cast<MainComponent*> (window->getContentComponent()))
+            {
+                main->confirmDiscard ([] {
+                    lynx::platform::relaunchApp();
+                    juce::JUCEApplication::quit();
+                });
+                return;
+            }
 }
 } // namespace lynx

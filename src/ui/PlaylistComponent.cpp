@@ -13665,15 +13665,17 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
     menu.addItem (tr ("Automation lanes"), true, autolanes::shown(), [this] { runAction ("playlist.automationLanes"); }); // round 177b
     {
         juce::PopupMenu zoom;
-        zoom.addItem (tr ("Zoom in") + "\tPageUp", [this] { runAction ("playlist.zoomIn"); });
-        zoom.addItem (tr ("Zoom out") + "\tPageDown", [this] { runAction ("playlist.zoomOut"); });
-        zoom.addItem (tr ("Zoom: one bar") + "\tShift+1", [this] { runAction ("playlist.zoom1"); });
-        zoom.addItem (tr ("Zoom: four bars") + "\tShift+2", [this] { runAction ("playlist.zoom2"); });
-        zoom.addItem (tr ("Zoom: sixteen bars") + "\tShift+3", [this] { runAction ("playlist.zoom3"); });
-        zoom.addItem (tr ("Zoom to show everything") + "\tShift+4", [this] { runAction ("playlist.zoomAll"); });
-        zoom.addItem (tr ("Zoom to the selection") + "\tShift+5", [this] { runAction ("playlist.zoomSelection"); });
+        // (round 190yv, audit K-consistency ea7f32: the key captions from the key map, so a remap shows)
+        const auto zoomKey = [] (const char* id) { return shortcutText != nullptr ? shortcutText (id) : juce::String(); };
+        zoom.addItem (tr ("Zoom in") + zoomKey ("playlist.zoomIn"), [this] { runAction ("playlist.zoomIn"); });
+        zoom.addItem (tr ("Zoom out") + zoomKey ("playlist.zoomOut"), [this] { runAction ("playlist.zoomOut"); });
+        zoom.addItem (tr ("Zoom: one bar") + zoomKey ("playlist.zoom1"), [this] { runAction ("playlist.zoom1"); });
+        zoom.addItem (tr ("Zoom: four bars") + zoomKey ("playlist.zoom2"), [this] { runAction ("playlist.zoom2"); });
+        zoom.addItem (tr ("Zoom: sixteen bars") + zoomKey ("playlist.zoom3"), [this] { runAction ("playlist.zoom3"); });
+        zoom.addItem (tr ("Zoom to show everything") + zoomKey ("playlist.zoomAll"), [this] { runAction ("playlist.zoomAll"); });
+        zoom.addItem (tr ("Zoom to the selection") + zoomKey ("playlist.zoomSelection"), [this] { runAction ("playlist.zoomSelection"); });
         zoom.addItem (tr ("Previous view"), viewStack.depth() > 0, false, [this] { runAction ("playlist.previousView"); }); // round 190qe
-        zoom.addItem (tr ("Centre the view on the playhead") + "\tShift+0", [this] { runAction ("playlist.centrePlayhead"); });
+        zoom.addItem (tr ("Centre the view on the playhead") + zoomKey ("playlist.centrePlayhead"), [this] { runAction ("playlist.centrePlayhead"); });
         // issue #276 (round 190qr): the LYNX extra's switch
         zoom.addSeparator();
         zoom.addItem (tr ("Zoom around the song position") + " (LYNX)", true, zoomanchor::atSongPosition(),
@@ -17813,6 +17815,14 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
                     names.add (o == 0 ? tr ("Master") : juce::String (o));
                 hint.text += "  " + tr ("(some clips here play through other mixer tracks: {0}; M mutes this Playlist track too)", { names.joinIntoString (", ") });
             }
+        // round 190yv (audit C-simpleTimeline 6b0b29, UX-simpleTimeline-C02): the Simple layout says it in plain words, as
+        // BandLab does, without FL's mixer tracks or the [LMB] notation
+        if (simpleHeaders)
+            hint.text = h.led      ? tr ("Mute: click to mute or unmute this track")
+                        : h.solo   ? tr ("Solo: click to hear only this track")
+                        : h.volume ? tr ("Volume: drag to change it, hold Shift for fine steps, double-click for 0 dB")
+                        : h.pan    ? tr ("Pan: drag up or down, hold Shift for fine steps, double-click to center")
+                                   : tr ("Effects: click to open this track's effects");
         if (h.volume)
             hint.value = juce::String (juce::Decibels::gainToDecibels (m.volume / unityFader), 1) + " dB";
         else if (h.pan)

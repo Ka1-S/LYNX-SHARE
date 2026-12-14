@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib> // round 190yv (361b53): strtoll
 
 namespace lynx::themes
 {
@@ -556,5 +557,86 @@ std::uint32_t defaultTrackColour (const Spec& spec)
     if (spec.tracksFromAccent && (spec.accent | 0xff000000u) != defaultAccent)
         return mutedAccent (spec.accent);
     return flTrackGrey;
+}
+// --- round 190yv (K-theme:4.0:361b53): FL Studio's .flstheme files --------------------------------------------------------
+std::uint32_t flThemeColour (long long value)
+{
+    const auto u = (std::uint32_t) (value & 0xffffffffLL); // (COLORREF: red in the low byte)
+    return 0xff000000u | ((u & 0xffu) << 16) | (u & 0xff00u) | ((u >> 16) & 0xffu);
+}
+
+bool parseFlTheme (const std::string& textIn, const std::string& name, Spec& out)
+{
+    std::string text = textIn;
+    if (text.size() >= 3 && (unsigned char) text[0] == 0xef && (unsigned char) text[1] == 0xbb && (unsigned char) text[2] == 0xbf)
+        text.erase (0, 3);
+    std::vector<std::pair<std::string, long long>> values;
+    std::size_t at = 0;
+    while (at < text.size())
+    {
+        auto end = text.find ('\n', at);
+        if (end == std::string::npos)
+            end = text.size();
+        auto line = text.substr (at, end - at);
+        at = end + 1;
+        while (! line.empty() && std::isspace ((unsigned char) line.back()))
+            line.pop_back();
+        const auto eq = line.find ('=');
+        if (eq == std::string::npos || eq == 0)
+            continue;
+        const auto key = line.substr (0, eq);
+        const auto value = line.substr (eq + 1);
+        if (value.empty() || ! (std::isdigit ((unsigned char) value[0]) || value[0] == '-'))
+            continue; // (the backdrop's file names)
+        char* stop = nullptr;
+        const auto n = std::strtoll (value.c_str(), &stop, 10);
+        if (stop != nullptr && *stop == '\0')
+            values.emplace_back (key, n);
+    }
+    const auto get = [&values] (const char* key, long long& v) {
+        for (const auto& [k, n] : values)
+            if (k == key)
+            {
+                v = n;
+                return true;
+            }
+        return false;
+    };
+    // FL's theme keys: at least the Adjustments and the Highlight colour
+    long long hue = 0, saturation = 0, lightness = 0, contrast = 0, textAdjust = 0, highlight = 0;
+    if (! get ("Hue", hue) || ! get ("Saturation", saturation) || ! get ("Lightness", lightness) || ! get ("Highlight", highlight))
+        return false;
+    get ("Contrast", contrast);
+    get ("Text", textAdjust);
+
+    Spec spec;
+    spec.name = name.empty() ? std::string ("FL Studio theme") : name;
+    const auto unit = [] (long long v) { return (float) std::clamp ((double) v / 256.0, -1.0, 1.0); };
+    spec.hue = unit (hue) * 180.0f;
+    spec.saturation = unit (saturation);
+    spec.contrast = unit (contrast);
+    spec.text = unit (textAdjust);
+    // the background: LYNX's own tint at the brightness FL's Lightness gives its panels (-256 near black, 0 FL's mid
+    // grey, +256 near white; FL's dark presets sit at -150..-210, its light ones at +150)
+    {
+        auto x = toHsv (defaultBackground);
+        const auto l = (double) unit (lightness);
+        x.v = l < 0.0 ? 0.40 + 0.34 * l : 0.40 + 0.60 * l; // (Dark: #292A32, Light pear: ~#BFC0C2 after its Saturation)
+        spec.background = fromHsv (x, 0xff000000u);
+    }
+    spec.accent = flThemeColour (highlight);
+    const auto dot = [&] (const char* key, Dot d) {
+        if (long long v = 0; get (key, v))
+            spec.dots[(std::size_t) d] = flThemeColour (v);
+    };
+    dot ("Selected", Dot::selection);
+    dot ("Option", Dot::option);
+    dot ("Meter0", Dot::meters);
+    dot ("WaveClr0", Dot::waves);
+    dot ("TextColor", Dot::text);
+    if (long long v = 0; get ("OverrideClips", v))
+        spec.clipsUseNoteColours = v != 0;
+    out = spec;
+    return true;
 }
 } // namespace lynx::themes
