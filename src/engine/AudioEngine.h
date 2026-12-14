@@ -1132,6 +1132,11 @@ public:
     // undo step per press like editSong, but the playing snapshot takes the values at once without a rebuild (round
     // 171c); the full publish follows when the mouse is released. Anything else falls back to editSong.
     void editLevels (const std::function<void (Song&)>& edit, bool undoable = true);
+    // Owner 2026-12-05 (FL's Song mode, as heard there): a structural edit made while the transport plays updates the Song
+    // and the UI at once but not the audio snapshot; the snapshot goes out at the next bar (a short, musical wait), or at
+    // Start when it was still pending. `deferred` marks the edits that follow this rule (a clip drag, a sample drop).
+    void setAudioEditsDeferred (bool deferred);
+    void scheduleDeferredAudioPublish(); // (the next bar: FL's short wait after an edit)
     // the publish editLevels deferred, now (tests; the timer does it after a drag)
     void flushLevels();
     std::uint64_t getLevelEditCount() const noexcept { return levelEdits; }
@@ -2077,6 +2082,9 @@ private:
     SnapshotExchange<RackState> rackExchange;
     std::shared_ptr<LiveLevels> publishedLevels; // the last snapshot's live levels (editLevels writes them)
     bool levelsPending = false;                  // editLevels changed the Song since the last publish
+    bool audioEditsDeferred = false;             // the next edits are applied to the audio on Stop/Start (FL)
+    bool audioPublishPending = false;            // such an edit is waiting for the short apply delay
+    double audioPublishDueMs = 0.0;              // when it may go to the audio (after the mouse is up)
     juce::ChangeBroadcaster levelsChanged;
     std::uint64_t levelEdits = 0;                // (diagnostics / tests)
     std::uint64_t publishCount = 0;

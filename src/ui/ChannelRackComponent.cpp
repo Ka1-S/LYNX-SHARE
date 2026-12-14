@@ -5092,6 +5092,9 @@ bool ChannelRackComponent::pasteSystemFiles()
 
 void ChannelRackComponent::filesDropped (const juce::StringArray& files, int x, int y)
 {
+    // owner 2026-12-05 (FL Song mode): the new clip/sample shows at once, the audio takes it at the next bar
+    engine.setAudioEditsDeferred (true);
+    const juce::ScopeGuard deferredReset { [this] { engine.setAudioEditsDeferred (false); } };
     // round 190rw (Q1): several files dropped at once are one undo step, not one per file
     const AudioEngine::UndoGesture dropStarts (engine, AudioEngine::UndoGesture::begin);
     const struct DropEnds
@@ -5309,6 +5312,9 @@ bool ChannelRackComponent::isInterestedInDragSource (const SourceDetails& detail
 
 void ChannelRackComponent::itemDropped (const SourceDetails& details)
 {
+    // owner 2026-12-05 (FL Song mode): the new clip/sample shows at once, the audio takes it at the next bar
+    engine.setAudioEditsDeferred (true);
+    const juce::ScopeGuard deferredReset { [this] { engine.setAudioEditsDeferred (false); } };
     // a generator dragged from the Browser's Plugin database (round 162): below the channels a new channel with it, onto a
     // channel it replaces that channel's instrument (FL, audit round 165z-a: insert, notes and levels stay); window open
     if (BrowserComponent::isGeneratorDrag (details))
