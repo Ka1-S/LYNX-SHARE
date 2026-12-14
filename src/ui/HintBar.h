@@ -48,6 +48,10 @@ juce::String withMarkup (const juce::String& text);
 // among the icons; what the control does in detail stays in the hint bar. Only components given a name
 // with setQuickTip() show one (the toolbar and the panel title bars).
 void setQuickTip (juce::Component& c, const juce::String& name, const juce::String& shortcut = {});
+// Round 190yl (audit K-a11yScreenReader bf9ad7): a control a screen reader would name by its component ID (an icon
+// button, a custom-painted box) takes its translated title from its quick tip or hint: the first clause of `text`, plain.
+// A control with a title, a button with text, a label or a text box keeps its own name.
+void titleFromHint (juce::Component& c, const juce::String& text);
 juce::String quickTipOf (const juce::Component& c); // "name\tshortcut" ("" when none)
 
 // The bubble: its size for a tip, and its drawing (shared by the window and the UI snapshots).

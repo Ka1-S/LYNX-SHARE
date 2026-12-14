@@ -435,7 +435,7 @@ public:
             { TR_NOOP ("Copy"), TR_NOOP ("Copy the selection (Ctrl+C)"), [this] { copySelection(); }, Icon::copy },
             { TR_NOOP ("Paste"), TR_NOOP ("Paste at the cursor, or over the selection (Ctrl+V)"), [this] { paste (false); }, Icon::paste },
             { TR_NOOP ("Delete"), TR_NOOP ("Delete the selection (Del)"), [this] { deleteSelection(); }, Icon::trash },
-            { TR_NOOP ("Trim"), TR_NOOP ("Keep only the selection"), [this] { trimSelection(); }, Icon::trim },
+            { TR_NOOP ("Trim"), TR_NOOP ("Keep only the selection (Ctrl+Del)"), [this] { trimSelection(); }, Icon::trim },
             { TR_NOOP ("Silence"), TR_NOOP ("Silence the selection (Clear)"), [this] { edit (tr ("Silence"), [] (ae::Document& d, ae::Range r) { clickFreeEditing() ? ae::clickfree::clearClickFree (d, r) : ae::clear (d, r); }, true); }, Icon::silence }, // (gaps190kf: click-free)
             { TR_NOOP ("Fade in"), TR_NOOP ("Fade in over the selection (curve: the arrow next to Fade out)"), [this] { fade (true); }, Icon::fadeIn },
             { TR_NOOP ("Fade out"), TR_NOOP ("Fade out over the selection"), [this] { fade (false); }, Icon::fadeOut },
@@ -826,10 +826,13 @@ public:
     void setDocument (ae::Document d, const juce::String& label)
     {
         doc = std::move (d);
-        history.reset (doc, label.toStdString());
+        if (dropAsStep) // (a file dropped over audio: Undo gives the audio back)
+            history.commit (doc, tr ("Replace").toStdString());
+        else
+            history.reset (doc, label.toStdString());
         selection = {};
         cursor = 0;
-        modified = false;
+        modified = dropAsStep;
         documentChanged();
         zoomToFit();
         updateTitle();
@@ -2313,7 +2316,13 @@ public:
             showSampleProperties();
             return true;
         }
-        if (ctrl && (code == 'Z' || c == 'z'))
+        // round 190yq (ledger C-audioEditor f94f7e): Edison's keys for Trim (Ctrl+Del) and Insert silence (Ins), from
+        // Edison_x64.dll's form (WTrimMenu ShortCut 16430 = Ctrl+Del, WSilenceMenu ShortCut 45 = Ins)
+        if (ctrl && ! shift && code == juce::KeyPress::deleteKey)
+            trimSelection();
+        else if (! ctrl && ! shift && code == juce::KeyPress::insertKey)
+            showInsertSilence();
+        else if (ctrl && (code == 'Z' || c == 'z'))
             shift ? redo() : undo();
         else if (ctrl && (code == 'Y' || c == 'y'))
             redo();
@@ -2378,6 +2387,39 @@ public:
     bool isInterestedInFileDrag (const juce::StringArray& files) override
     {
         return files.size() == 1 && SampleLibrary::isSampleFile (juce::File (files[0]));
+    }
+
+    // round 190yl (C-audioEditor d26e02): the waveform is outlined while a file is held over it, saying what the drop does
+    void fileDragEnter (const juce::StringArray&, int, int) override { setDropHover (true); }
+    void fileDragExit (const juce::StringArray&) override { setDropHover (false); }
+    void itemDragEnter (const SourceDetails&) override { setDropHover (true); }
+    void itemDragExit (const SourceDetails&) override { setDropHover (false); }
+    void setDropHover (bool on)
+    {
+        if (dropHover != on)
+        {
+            dropHover = on;
+            repaint();
+        }
+    }
+    bool dropHover = false, dropAsStep = false;
+
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (! dropHover || waveArea.isEmpty())
+            return;
+        const auto area = waveArea.toFloat().reduced (1.5f);
+        g.setColour (theme::colour::accent.withAlpha (0.10f));
+        g.fillRect (area);
+        g.setColour (theme::colour::accent);
+        g.drawRect (area, 2.0f);
+        const auto text = doc.audio.empty() ? tr ("Drop to open") : tr ("Replace (Ctrl: insert at cursor)");
+        g.setFont (theme::font (13.0f, true));
+        const auto box = area.withSizeKeepingCentre (juce::jmin (area.getWidth() - 8.0f, 40.0f + (float) text.length() * 7.5f), 26.0f);
+        g.setColour (theme::colour::bg1.withAlpha (0.92f));
+        g.fillRoundedRectangle (box, 4.0f);
+        g.setColour (theme::colour::textPrimary);
+        g.drawText (text, box, juce::Justification::centred, true);
     }
 
     // a sample dragged from LYNX's Browser too (issue #12); not the editor's own Drag button
@@ -2447,6 +2489,7 @@ public:
 
     void itemDropped (const SourceDetails& details) override
     {
+        setDropHover (false);
         const auto file = BrowserComponent::draggedFile (details);
         if (file.existsAsFile())
             filesDropped ({ file.getFullPathName() }, 0, 0);
@@ -2456,6 +2499,7 @@ public:
     // cursor instead (LYNX's earlier behaviour)
     void filesDropped (const juce::StringArray& files, int, int) override
     {
+        setDropHover (false);
         if (files.isEmpty() || recState != RecState::idle)
             return;
         if (doc.audio.empty() || ! juce::ModifierKeys::getCurrentModifiersRealtime().isCommandDown())
@@ -2464,7 +2508,11 @@ public:
             const auto previous = source;
             if (! slotMode()) // (an Edison slot stays that slot: the file becomes its audio)
                 source = { Source::Kind::file, -1, files[0] };
-            if (! loadFile (juce::File (files[0])))
+            // round 190yl (C-audioEditor d26e02): over audio, the replace is one more undo step (it wiped the history)
+            dropAsStep = ! doc.audio.empty();
+            const auto loaded = loadFile (juce::File (files[0]));
+            dropAsStep = false;
+            if (! loaded)
                 source = previous;
             return;
         }
@@ -3457,6 +3505,7 @@ private:
             setStatus (tr ("Select a part first (drag over the waveform)"), false);
             return;
         }
+        const auto resume = resumePoint();
         stopPlayback();
         const auto frames = doc.audio.frames();
         const auto edited = ae::orAll (doc, selection);
@@ -3467,6 +3516,7 @@ private:
         if (! selection.empty())
             selection.end = juce::jmax (selection.start, selection.end + (doc.audio.frames() - frames));
         commit (label);
+        resumePlayback (resume);
     }
 
     void documentChanged()
@@ -3502,20 +3552,24 @@ private:
     {
         if (! history.canUndo() || recState != RecState::idle)
             return;
+        const auto resume = resumePoint();
         stopPlayback();
         doc = history.undo();
         modified = true;
         documentChanged();
+        resumePlayback (resume);
     }
 
     void redo()
     {
         if (! history.canRedo() || recState != RecState::idle)
             return;
+        const auto resume = resumePoint();
         stopPlayback();
         doc = history.redo();
         modified = true;
         documentChanged();
+        resumePlayback (resume);
     }
 
     void copySelection()
@@ -3565,6 +3619,7 @@ private:
         const auto& clip = clipboard();
         if (clip.empty() || recState != RecState::idle)
             return;
+        const auto resume = resumePoint();
         stopPlayback();
         const auto wasEmpty = doc.audio.empty();
         const auto at = selection.empty() ? cursor : selection.start;
@@ -3579,6 +3634,7 @@ private:
         commit (mix ? tr ("Paste mix") : tr ("Paste"));
         if (wasEmpty)
             zoomToFit();
+        resumePlayback (resume);
     }
 
     // FL's Paste mix (envelope): the first time it shows the mix envelope to shape (top = the clipboard, bottom = the
@@ -4385,6 +4441,28 @@ private:
             r = { cursor, doc.audio.frames() };
         if (r.length() < 2)
             r = { 0, doc.audio.frames() };
+        playRange (r);
+    }
+
+    // round 190yl (C-audioEditor 0d32c0): an edit, undo or redo no longer ends the preview: it goes on from the same
+    // place in the new audio (a loop from its start). -1 = it was not playing.
+    std::int64_t resumePoint() const noexcept { return playing && playFrom >= 0 && playhead >= 0 ? playhead : -1; }
+    void resumePlayback (std::int64_t at)
+    {
+        if (at < 0 || doc.audio.empty() || recState != RecState::idle || playing)
+            return;
+        if (loopPlay || ! selection.empty())
+        {
+            startPlayback(); // (the loop or the selection again, as the play button plays it)
+            return;
+        }
+        if (at >= doc.audio.frames() - 1)
+            return;
+        playRange ({ at, doc.audio.frames() });
+    }
+
+    void playRange (ae::Range r)
+    {
         if (ae::hasEnvelopes (doc))
         {
             // the envelopes are heard before they are mixed down (like Edison)
@@ -6242,10 +6320,10 @@ juce::PopupMenu AudioEditor::editMenu (bool contextual)
     menu.addSeparator();
     menu.addItem (tr ("Delete") + "\tDel", sel, false, [this] { deleteSelection(); });
     menu.addItem (tr ("Clear (silence)"), sel, false, [this] { edit (tr ("Silence"), [] (ae::Document& d, ae::Range r) { clickFreeEditing() ? ae::clickfree::clearClickFree (d, r) : ae::clear (d, r); }, true); });
-    menu.addItem (tr ("Trim (keep the selection)"), sel, false, [this] { trimSelection(); });
+    menu.addItem (tr ("Trim (keep the selection)") + "\tCtrl+Del", sel, false, [this] { trimSelection(); }); // (round 190yq: Edison's key)
     // (right-click on the selection: issue #12)
     menu.addItem (tr ("Send the selection to a new Sampler channel"), sel, false, [this] { sendRangeToNewSampler (selection); });
-    menu.addItem (tr ("Insert silence..."), has, false, [this] { showInsertSilence(); });
+    menu.addItem (tr ("Insert silence...") + "\tIns", has, false, [this] { showInsertSilence(); }); // (round 190yq: Edison's key)
     menu.addItem (tr ("Delete the part after the loop"), has && doc.hasLoop(), false,
                   [this] { edit (tr ("Delete after loop"), [] (ae::Document& d, ae::Range) { ae::deleteAfterLoop (d); }); });
     if (! contextual) // (FL: the last item of Edison's Edit menu, round gaps190kf)

@@ -6874,6 +6874,61 @@ public:
         }
         const auto kind = d->instrument;
         menu.addItem (tr ("Show the presets folder"), [kind] { genpresetui::reveal (genpresetui::folderFor (kind)); });
+        addSpareItems (menu);
+    }
+
+    // Round 190yq (ledger C-pluginWrapper b68312): FL's wrapper "Spare state" section [PluginMenu Sparestate1] for the
+    // built-in generators too (the hosted plugins have it since round 190df, the mixer slots too): Store keeps
+    // the generator's sound (genpresets::soundOf), Flip swaps it with the sound now playing, one undo step. Kept for the
+    // session per channel, as FL keeps it per plugin; the channel's name and own settings stay.
+    void addSpareItems (juce::PopupMenu& menu)
+    {
+        const auto* d = def();
+        if (d == nullptr)
+            return;
+        auto& kept = spareSounds();
+        const auto it = kept.find (channel);
+        const auto has = it != kept.end() && it->second.kind == d->instrument;
+        menu.addSectionHeader (tr ("Spare state"));
+        menu.addItem (tr ("Store in spare state"), [safe = juce::Component::SafePointer<ChannelPresetBar> (this)] {
+            if (safe != nullptr)
+                safe->storeSpare();
+        });
+        menu.addItem (tr ("Flip with spare state"), has, false, [safe = juce::Component::SafePointer<ChannelPresetBar> (this)] {
+            if (safe != nullptr)
+                safe->flipSpare();
+        });
+    }
+
+    void storeSpare()
+    {
+        if (const auto* now = def())
+            spareSounds()[channel] = { now->name, now->instrument, genpresets::soundOf (*now) };
+    }
+
+    void flipSpare()
+    {
+        const auto* now = def();
+        auto& all = spareSounds();
+        const auto at = all.find (channel);
+        if (now == nullptr || at == all.end() || at->second.kind != now->instrument)
+            return;
+        auto spare = at->second;
+        spare.name = now->name; // (the channel keeps its name)
+        const auto next = genpresets::withPreset (*now, spare);
+        if (! next)
+            return;
+        at->second = { now->name, now->instrument, genpresets::soundOf (*now) };
+        engine.editSong ([ch = channel, kind = now->instrument, c = *next] (Song& s) {
+            if (ch < (int) s.channels.size() && s.channels[(std::size_t) ch].instrument == kind)
+                s.channels[(std::size_t) ch] = c;
+        });
+    }
+
+    static std::map<int, genpresets::Preset>& spareSounds()
+    {
+        static std::map<int, genpresets::Preset> sounds; // (channel index -> the stored sound)
+        return sounds;
     }
 
     // "Save preset...": the name box, then the file; the box shows the new preset (the channel keeps its name)

@@ -1684,7 +1684,7 @@ void Workspace::applyLayout (bool fadePanels)
                 nativeShown[(std::size_t) i] = show && ! shown;
                 // (round 190ev, issue #152 "flickering windows": not on Windows, where a fade by the window's alpha
                 // flashed the panel at its start and its end; core/DockStack.h panelFades)
-                if (show != shown && dockstack::panelFades (fadePanels && ui::motion::enabled(), true, nativeAlphaFlashes) && isShowing())
+                if (show != shown && dockstack::panelFades (fadePanels && ui::motion::enabled() && ui::motion::panelFade(), true, nativeAlphaFlashes) && isShowing())
                     nativeFader->start (frame, show);
                 else if (show != shown)
                 {
@@ -1694,7 +1694,7 @@ void Workspace::applyLayout (bool fadePanels)
             }
             // a panel the user opens or closes fades in or out (Settings › General › Animations, round 179a), after
             // the stacking order below is set
-            else if (fadePanels && ui::motion::enabled() && isShowing() && frame.isVisible() != state.visible)
+            else if (fadePanels && ui::motion::enabled() && ui::motion::panelFade() && isShowing() && frame.isVisible() != state.visible)
                 fades.push_back ({ &frame, state.visible });
             else
             {

@@ -64,7 +64,7 @@ struct State
     std::vector<std::uint8_t> wav;                   // embedded RIFF/WAVE bytes
     std::array<std::vector<EnvPoint>, 5> envelopes;  // 4 time envelopes (pan?, volume, ?, ?) + the EQ curve
     std::array<std::uint8_t, 4> flags {};            // [3] = normalise
-    int option = 0;                                  // the int after the flags (version > 14), 0 in every known state
+    int option = 0;                                  // the int after the flags (version > 14): the reported latency in the impulse's samples (round 190ym; FL's "long compensated" EQ: 8192)
     std::array<int, 5> knobs { 0, 0, 0, 0, 1000 };   // page, predelay, blend, speed, EQ amount (raw)
     std::size_t flagsAt = 0, knobsAt = 0;            // byte offsets of the flags and the knobs in the parsed state (0 = absent)
     std::size_t eqAt = 0, eqEnd = 0;                 // byte range of the EQ curve's map in the parsed state
@@ -82,8 +82,8 @@ struct Audio
 std::optional<Audio> decodeAudio (const std::vector<std::uint8_t>& bytes);
 
 // The convolution kernel FL builds at the host rate `fs` (FUN_0087b750): stereo, starting at time 0 (the predelay
-// is part of it). nullopt = a feature that is not decoded (non-default first / third / fourth or a shaped volume
-// envelope).
+// is part of it). nullopt = a feature that is not decoded (a non-default first or third envelope, or a shaped fourth
+// one); the volume envelope is decoded flat or shaped (round 190ym).
 struct Kernel
 {
     std::vector<float> l, r;

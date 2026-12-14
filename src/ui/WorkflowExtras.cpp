@@ -6,6 +6,7 @@
 #include "core/WorkClock.h" // (issue #498)
 #include "core/ClipCues.h" // (issues #376, #377)
 #include "ui/Theme.h" // (issue #422)
+#include "ui/Motion.h" // (round 190yl: panelFade)
 #include "core/EscClose.h"
 #include "core/MarkerPlan.h" // round 190sv (#304)
 #include "core/RulerGestures.h" // round 190nq (#227)
@@ -220,6 +221,8 @@ bool readUiOption (const juce::String& key, bool on)
         simpletracks::dropStripAlways = on;
     else if (key == "crashProneSeparate") // round 190wx (C11): crash-prone plugins in a separate process
         setCrashProneSeparate (on);
+    else if (key == "simpleTrackerTab") // round 190yl (C-simpleDock 18b4fd)
+        simpletracks::trackerTab = on;
     else if (key == "pluginRecent") // round 190qi's lists (rollup 0.1.32 step 3: switches on the extras page)
         pluginpicks::recentShown() = on;
     else if (key == "pluginOneRow")
@@ -271,6 +274,8 @@ bool readUiOption (const juce::String& key, bool on)
         clipcues::insertSolo = on;
     else if (key == "areaTones") // issue #422 (round 190xm)
         theme::colour::areas::tones = on;
+    else if (key == "panelFade") // round 190yl (K-animation)
+        ui::motion::panelFade() = on;
     else if (key == "fileMarkerHints") // round 190st (#316)
         filemarkers::hintsOn = on;
     else if (key == "stretchSpeeds") // round 190st (#314)
@@ -399,6 +404,7 @@ juce::String uiOptionsText()
            + "\nexportNoDialog=" + juce::String (saveextras::exportNoDialog() ? 1 : 0) // (round 190qo, issue #215)
            + "\nsaveWindowAlways=" + juce::String (saveextras::saveWindowAlways() ? 1 : 0) // (round 190ue, PR #373)
            + "\nsimpleDropStrip=" + juce::String (simpletracks::dropStripAlways ? 1 : 0) // (round 190qu)
+           + "\nsimpleTrackerTab=" + juce::String (simpletracks::trackerTab ? 1 : 0) // (round 190yl)
            // (round 190qi's lists; rollup 0.1.32 step 3)
            + "\ncrashProneSeparate=" + juce::String (crashProneSeparate() ? 1 : 0) // (round 190wx)
            + "\npluginRecent=" + juce::String (pluginpicks::recentShown() ? 1 : 0) + "\npluginOneRow=" + juce::String (pluginpicks::oneRowPerPlugin() ? 1 : 0)
@@ -436,6 +442,7 @@ juce::String uiOptionsText()
            + "\nworkTimeActive=" + juce::String (workclock::activeOnly ? 1 : 0) // (issue #498, round 190xm)
            + "\nchannelVolumeCue=" + juce::String (clipcues::channelVolume ? 1 : 0) + "\ninsertSoloCue=" + juce::String (clipcues::insertSolo ? 1 : 0) // (#376, #377)
            + "\nareaTones=" + juce::String (theme::colour::areas::tones ? 1 : 0) // (#422)
+           + "\npanelFade=" + juce::String (ui::motion::panelFade() ? 1 : 0) // (round 190yl)
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
@@ -519,6 +526,8 @@ std::optional<bool> extraOn (std::string_view id)
         return simpletracks::dropStripAlways;
     if (id == "plugins.crashProneSeparate") // round 190wx (C11)
         return crashProneSeparate();
+    if (id == "simple.trackerTab") // round 190yl
+        return simpletracks::trackerTab;
     if (id == "plugins.recent") // round 190qi (rollup 0.1.32 step 3)
         return pluginpicks::recentShown();
     if (id == "plugins.oneRow")
@@ -582,6 +591,8 @@ std::optional<bool> extraOn (std::string_view id)
         return clipcues::insertSolo;
     if (id == "appearance.areaTones") // issue #422 (round 190xm)
         return theme::colour::areas::tones;
+    if (id == "appearance.panelFade") // round 190yl (K-animation)
+        return ui::motion::panelFade();
     if (id == "playlist.fileMarkerHints") // round 190st (#316)
         return filemarkers::hintsOn;
     if (id == "playlist.stretchSpeeds") // round 190st (#314)
@@ -705,6 +716,8 @@ bool setExtra (std::string_view id, bool on)
         simpletracks::dropStripAlways = on;
     else if (id == "plugins.crashProneSeparate") // round 190wx (C11)
         setCrashProneSeparate (on);
+    else if (id == "simple.trackerTab") // round 190yl (the dock lays its tabs out again when it next shows a track)
+        simpletracks::trackerTab = on;
     else if (id == "plugins.recent") // round 190qi's lists (rollup 0.1.32 step 3; the lists read them when they open)
         pluginpicks::recentShown() = on;
     else if (id == "plugins.oneRow")
@@ -774,6 +787,8 @@ bool setExtra (std::string_view id, bool on)
         clipcues::channelVolume = on;
     else if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)
         clipcues::insertSolo = on;
+    else if (id == "appearance.panelFade") // round 190yl (K-animation)
+        ui::motion::panelFade() = on;
     else if (id == "appearance.areaTones") // issue #422 (round 190xm)
     {
         theme::colour::areas::tones = on;

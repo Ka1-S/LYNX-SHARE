@@ -78,15 +78,17 @@ struct TemplateItem
     }
 };
 
+const char* const builtInDescriptions[] = { TR_NOOP ("Nothing in the patterns"), TR_NOOP ("A four-on-the-floor beat to start from"),
+                                            TR_NOOP ("140 BPM, fast hats and an 808 with glide"), TR_NOOP ("124 BPM house groove with bass") };
+const char* const defaultDescription = TR_NOOP ("Drums and a synth on the first inserts, a limiter on Master");
+
 std::vector<TemplateItem> templateItems (bool sample)
 {
     std::vector<TemplateItem> items;
-    items.push_back ({ tr ("Default"), tr ("Drums and a synth on the first inserts, a limiter on Master"), -1, {} });
+    items.push_back ({ tr ("Default"), tr (defaultDescription), -1, {} });
     const auto names = templateNames();
-    const char* const descriptions[] = { TR_NOOP ("Nothing in the patterns"), TR_NOOP ("A four-on-the-floor beat to start from"),
-                                         TR_NOOP ("140 BPM, fast hats and an 808 with glide"), TR_NOOP ("124 BPM house groove with bass") };
     for (int i = 0; i < (int) names.size(); ++i)
-        items.push_back ({ tr (lynx::utf8text::toJuce (names[(std::size_t) i])), i < 4 ? tr (descriptions[i]) : juce::String(), i, {} });
+        items.push_back ({ tr (lynx::utf8text::toJuce (names[(std::size_t) i])), i < 4 ? tr (builtInDescriptions[i]) : juce::String(), i, {} });
 
     if (sample)
     {
@@ -712,5 +714,18 @@ std::unique_ptr<juce::Component> makeNewProjectPanel()
 std::unique_ptr<juce::Component> makeNewProjectPanelAsShown()
 {
     return std::make_unique<NewProjectPanel> (NewProjectCallback {}, true); // (round 190qj: the remembered folder, FL's name)
+}
+juce::String templateChoiceDescription (const TemplateChoice& choice)
+{
+    if (choice.kind == TemplateChoice::Kind::lynxDefault)
+        return tr (defaultDescription);
+    if (choice.kind == TemplateChoice::Kind::builtIn)
+    {
+        const auto names = templateNames();
+        for (std::size_t i = 0; i < names.size() && i < std::size (builtInDescriptions); ++i)
+            if (names[i] == choice.name)
+                return tr (builtInDescriptions[i]);
+    }
+    return {};
 }
 } // namespace lynx

@@ -41,6 +41,9 @@ void setStartupProject (StartupProject choice);
 std::vector<TemplateChoice> availableTemplates();
 // The name shown for a choice (a built-in one translated, a user one without its extension).
 juce::String templateChoiceName (const TemplateChoice& choice);
+// Round 190yl (audit C-startPage 3f016d): the line under a template's name, as the New project window shows it (LYNX's
+// default and the built-in ones; "" for a user's file).
+juce::String templateChoiceDescription (const TemplateChoice& choice);
 // A new song from a template (LYNX's own follow Options › Mixer; a user's stays as saved); nullopt when a user
 // template's file is gone or unreadable.
 std::optional<Song> makeFromTemplate (const TemplateChoice& choice);

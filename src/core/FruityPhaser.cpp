@@ -248,13 +248,30 @@ class PhaserEffect final : public Effect
 {
 public:
     void prepare (double sampleRate) noexcept override { engine.setRate ((int) std::lround (sampleRate)); }
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        engine.reset();
+        primed = false;
+    }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
         const auto s = fromParams (params.data());
         for (int i = 0; i < phaserfx::params; ++i)
             if (s[(std::size_t) i] != engine.param (i))
                 engine.setParam (i, s[(std::size_t) i]);
+        // Round 190ym (EffectSlot::engineRev 10): FL's render flushes the plugin (LFO phase 0) and then runs one
+        // 256-sample pre-roll block of silence before the song's first sample, so the LFO starts 256 samples on
+        // (FL's render test nulls at the 16-bit floor with it; the all-passes stay at 0 on silence, only the phase moves)
+        if (! primed)
+        {
+            primed = true;
+            if (engineRev >= 10)
+            {
+                buf.fill (0.0f);
+                engine.render (buf.data(), buf.data(), preRoll);
+            }
+        }
         for (int o = 0; o < n; o += 512)
         {
             const int m = std::min (512, n - o);
@@ -273,8 +290,11 @@ public:
     }
 
 private:
+    static constexpr int preRoll = 256; // FL's render pre-roll after the flush (one block)
     Engine engine;
     std::array<float, 1024> buf {};
+    int engineRev = 0;
+    bool primed = false;
 };
 } // namespace
 
