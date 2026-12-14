@@ -6546,7 +6546,7 @@ void PianoRollComponent::glideBy (double ticks, double pixels, bool immediate)
     const auto grid = gridArea();
     glideX.target = juce::jlimit (0.0, juce::jmax (0.0, (double) viewLengthTicks() - grid.getWidth() / pixelsPerTick), glideX.target + ticks);
     glideY.target = juce::jlimit (0.0, juce::jmax (0.0, (double) rows.count * rowHeight - grid.getHeight()), glideY.target + pixels);
-    if (immediate || ! ui::motion::enabled()) // (Settings › General › Animations off: the wheel jumps)
+    if (immediate || ! ui::motion::enabled() || ! ui::motion::smoothView()) // (Animations off, or #501's switch: the wheel jumps)
     {
         scrollTicks = glideX.target;
         scrollY = (int) std::round (glideY.target);
@@ -6791,7 +6791,7 @@ void PianoRollComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::
         // song position", the playhead when it is in view)
         const auto anchorPixels = zoomanchor::anchorX (zoomanchor::atSongPosition() && playheadTick >= 0.0, (double) juce::jmax (0, e.x - keyboardWidth),
                                                        tickToX (playheadTick) - keyboardWidth, 0.0, (double) gridArea().getWidth());
-        if (! wheel.isSmooth && ui::motion::enabled() && gesture::ZoomGlide::enabled()) // round 190wv (W4 P1)
+        if (! wheel.isSmooth && ui::motion::enabled() && ui::motion::smoothView() && gesture::ZoomGlide::enabled()) // round 190wv (W4 P1); #501's switch
         {
             zoomGlide.aim (pixelsPerTick, gesture::wheelZoomFactor (wheel.deltaY, wheel.isSmooth), 2.0 / ticksPerStep, maxPixelsPerTick, anchorPixels);
             vblank.start();

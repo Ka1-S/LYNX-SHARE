@@ -446,6 +446,22 @@ std::optional<std::pair<int, int>> flRawRange (flp::ControlId id, const std::str
     return std::nullopt;
 }
 
+// Round 190yr (issue #510): FL keeps a hosted plugin's parameter (Fruity Wrapper: VST2 / VST3 / CLAP) in pattern events
+// (0xDF) and song-start values (0xD8) as the float bits of its 0…1 value [DATA: FL 2026.1.7 saves of Surge XT (VST3)
+// recorded in round 190mx, parameter 319 "A Filter 1 Cutoff": the last event, 0x3E967A34 = 0.29390109, is the saved
+// state's cutoff −21.792858 st on Surge's −60…70 (0.2939011); the song-start value 0x3EF81F82 = 63/130 = 3 st. Every
+// value of the user projects and demos read as a float in 0…1: e.g. Menagerie's wrapped VST2 slots 0x3F800000 = 1.0 and
+// 0x3D300000 = 11/256]. LYNX's own .flp export writes these values over 0…65536 (FlpExport rawValue): as floats they would
+// be denormals (bits 1…0x7FFFFF), which a 0…1 value of FL's never is, so those are read on that scale.
+float flHostedParamValue (std::int32_t raw) noexcept
+{
+    if (raw > 0 && raw < 0x00800000)
+        return std::clamp ((float) raw / 65536.0f, 0.0f, 1.0f);
+    float v = 0.0f;
+    std::memcpy (&v, &raw, sizeof v);
+    return std::isfinite (v) ? std::clamp (v, 0.0f, 1.0f) : 0.0f;
+}
+
 AutomationTarget automationTargetFor (flp::ControlId id, const std::map<int, int>& channelMap, int mixerTracks)
 {
     AutomationTarget t;
@@ -4119,6 +4135,24 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             {
                 note ("target not reproduced" + (plugin.empty() ? std::string() : " (" + plugin + ")"));
                 return {};
+            }
+            // Round 190yr (issue #510): a parameter of a plugin hosted in Fruity Wrapper (VST2 / VST3 / CLAP) holds the
+            // float bits of its 0…1 value, not an integer over a range (flHostedParamValue). Only where LYNX hosts that
+            // plugin: FL's own effects that old FL saved as VST2s become LYNX's built-in effects and keep their own path.
+            if (plugin == "Fruity Wrapper" && id.param() >= flp::ControlId::pluginParamBase)
+            {
+                const auto hosted =
+                    target.kind == AutomationTargetKind::channelParam
+                        ? target.param != channelPitchParam && target.index >= 0 && target.index < (int) song.channels.size()
+                              && song.channels[(std::size_t) target.index].plugin.foreign.format != ForeignPlugin::Format::none
+                        : target.kind == AutomationTargetKind::effectParam && target.index >= 0 && target.index < (int) song.mixer.size()
+                              && target.slot >= 0 && target.slot < (int) song.mixer[(std::size_t) target.index].effects.size()
+                              && song.mixer[(std::size_t) target.index].effects[(std::size_t) target.slot].kind == EffectKind::plugin;
+                if (hosted)
+                    return [valueMap] (std::int32_t raw) {
+                        const auto v = flHostedParamValue (raw);
+                        return valueMap ? std::clamp (valueMap (v), 0.0f, 1.0f) : v;
+                    };
             }
             auto range = flRawRange (id, plugin);
             // the PITCH knob (round 190py): FL's cents −4800 … 4800 (held within the channel's ±range when played)

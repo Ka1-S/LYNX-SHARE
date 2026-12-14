@@ -18,7 +18,7 @@ namespace lynx::ui
 // FL's in-place type-in (round 174d, FL 2026 on screen): a right click on a time opens a text box over the panel's
 // left edge, prefilled with the label's text (selected), and under it a hint row "✓ ✕ <caption>". Enter or ✓ accepts;
 // Esc, ✕ or a click elsewhere cancels.
-class InlineTypeIn final : public juce::Component, private juce::FocusChangeListener
+class InlineTypeIn final : public juce::Component, private juce::FocusChangeListener, private juce::Timer
 {
 public:
     InlineTypeIn (const juce::String& text, const juce::String& caption) : hint (caption)
@@ -37,8 +37,13 @@ public:
         addAndMakeVisible (editor);
         setMouseClickGrabsKeyboardFocus (false); // (a click on ✓ / ✕ must not take the focus from the box first)
         juce::Desktop::getInstance().addFocusChangeListener (this);
+        juce::Desktop::getInstance().addGlobalMouseListener (&outside);
     }
-    ~InlineTypeIn() override { juce::Desktop::getInstance().removeFocusChangeListener (this); }
+    ~InlineTypeIn() override
+    {
+        juce::Desktop::getInstance().removeGlobalMouseListener (&outside);
+        juce::Desktop::getInstance().removeFocusChangeListener (this);
+    }
 
     static constexpr int boxHeight = 28, hintHeight = 22;
 
@@ -49,6 +54,12 @@ public:
     {
         editor.grabKeyboardFocus();
         editor.selectAll();
+        // Issue #505 (round 190yr): on Linux the window a menu was picked in often gets the keyboard back only after the
+        // box opened (X11 confirms the focus later, and JUCE then hands it to the component that had it before the menu):
+        // the box saw that focus change as "a click elsewhere" and closed at once, so Transpose... showed nothing. Until
+        // its text box has held the focus once, the box takes it back (for at most a second) instead of closing.
+        opened = juce::Time::getMillisecondCounter();
+        startTimer (50);
     }
 
     void resized() override { editor.setBounds (0, 0, getWidth(), boxHeight); }
@@ -80,10 +91,56 @@ private:
     juce::Rectangle<int> tickArea() const { return { 4, boxHeight, 18, hintHeight }; }
     juce::Rectangle<int> crossArea() const { return { 22, boxHeight, 18, hintHeight }; }
 
+    bool settling() const noexcept { return ! hadFocus && juce::Time::getMillisecondCounter() - opened < settleMs; }
+
+    void timerCallback() override
+    {
+        if (done || ! isShowing())
+        {
+            stopTimer();
+            return;
+        }
+        if (editor.hasKeyboardFocus (false))
+            hadFocus = true;
+        if (hadFocus || ! settling())
+            stopTimer();
+        else
+            editor.grabKeyboardFocus(); // (the window got the focus back late: give it to the box)
+    }
+
     void globalFocusChanged (juce::Component* focused) override
     {
-        if (focused != &editor && focused != this)
-            finish (false);
+        if (focused == &editor || focused == this)
+        {
+            hadFocus = true;
+            return;
+        }
+        // (#505) nothing focused = the window itself lost the keyboard (another window, a closing menu): the box stays,
+        // and JUCE gives its text box the focus back when the window is active again
+        if (focused == nullptr || done)
+            return;
+        if (settling())
+        {
+            juce::Component::SafePointer<juce::TextEditor> safe (&editor);
+            juce::MessageManager::callAsync ([safe] {
+                if (safe != nullptr && safe->isShowing())
+                    safe->grabKeyboardFocus();
+            });
+            return;
+        }
+        finish (false);
+    }
+
+    // (#505) FL's "a click elsewhere cancels", also on the parts that take no keyboard focus (they left the box open)
+    void outsideMouseDown (const juce::MouseEvent& e)
+    {
+        if (done || ! isShowing() || e.eventComponent == nullptr)
+            return;
+        if (e.eventComponent == this || isParentOf (e.eventComponent))
+            return;
+        if (getScreenBounds().contains (e.getScreenPosition()))
+            return;
+        finish (false);
     }
 
     void finish (bool ok)
@@ -102,6 +159,15 @@ private:
     juce::TextEditor editor;
     juce::String hint;
     bool done = false;
+    bool hadFocus = false;              // (#505) its text box has held the keyboard focus once
+    juce::uint32 opened = 0;            // (#505) when start() ran
+    static constexpr juce::uint32 settleMs = 1000;
+    struct OutsideClicks final : juce::MouseListener
+    {
+        explicit OutsideClicks (InlineTypeIn& o) : owner (o) {}
+        void mouseDown (const juce::MouseEvent& e) override { owner.outsideMouseDown (e); }
+        InlineTypeIn& owner;
+    } outside { *this };
 };
 
 // Round 190ri (FL 2026 live, Patterns › Transpose...: FL's TNameEditForm "Semitones" at 39,190-241,241 with the mouse at

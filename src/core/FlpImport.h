@@ -156,6 +156,10 @@ std::vector<std::uint8_t> wrappedFruityState (const ForeignPlugin& plugin);
 // (Round 190rm: also the .flp export's, which wrote every plugin parameter's song-start value on 0..65536.)
 std::optional<std::pair<int, int>> flRawRange (flp::ControlId id, const std::string& plugin);
 
+// The 0…1 value of a hosted plugin's parameter (Fruity Wrapper) in a pattern event 0xDF / song-start value 0xD8: FL
+// writes the float's bits (round 190yr, issue #510); LYNX's older exports' 0…65536 integers are read on that scale.
+float flHostedParamValue (std::int32_t raw) noexcept;
+
 // Our target for an FL controlID (channel/mixer). `channelMap` = FL channel -> ours.
 AutomationTarget automationTargetFor (flp::ControlId id, const std::map<int, int>& channelMap, int mixerTracks);
 } // namespace lynx

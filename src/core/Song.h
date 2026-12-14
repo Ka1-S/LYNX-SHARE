@@ -2797,6 +2797,9 @@ struct PlaylistTrack
     // LYNX extra, round 190so (issue #293, REAPER's "Pin tracks to top of arrange view"; core/PinnedTracks.h): the row stays
     // in a band at the top of the Playlist while the other tracks scroll. View only; saved ("playlistTracksPinned").
     bool pinned = false;
+    // LYNX extra, issue #503 (round 190yr, REAPER's "Visual spacer"; core/TrackSpacers.h): an empty band under the row in the
+    // Pattern layout's Playlist. View only; saved ("playlistTrackSpacers").
+    bool spacerBelow = false;
     // LYNX extra, round 190pe (P20): the track's versions (TrackVersion); empty = none, the track as always. With some,
     // there are at least two and versions[activeVersion] holds only its name. They belong to the arrangement with index
     // `versionArrangement` (clips are per arrangement; the lanes and the mixer are shared). Saved ("playlistTrackVersions").
@@ -3725,5 +3728,12 @@ int applyBounce (Song& song, int track, const std::string& samplePath, std::int6
 // The first channel (rack order) with notes in pattern `pattern`, −1 if none: FL's "Select first channel with notes
 // when the pattern changes" (FLEngine FUN_00e67f20 over the channels' note counts, REA_rodada167j §5).
 int firstChannelWithNotes (const Song& song, int pattern) noexcept;
+
+// Issue #479 (round 190yr): what FL's swing can move in pattern `pattern`, for the hint the Swing knob gives. `moves`: a
+// note (not muted) starts near an odd 1/16 step (FL's off-beat sixteenths, the ones swingDelay moves) on a channel whose
+// Swing mix is above 0. Otherwise why nothing is heard: no notes, no note on an off-beat sixteenth (eighth notes and
+// beats only), or the channels with off-beat notes have Swing mix 0 %.
+enum class SwingReach { moves, noNotes, noOffbeatSixteenths, swingMixZero };
+SwingReach swingReach (const Song& song, int pattern) noexcept;
 
 } // namespace lynx

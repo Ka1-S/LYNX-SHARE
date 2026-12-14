@@ -63,6 +63,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
              "playlistTracksFolded loopOff tempoView");
         add (S::root, "playlistTracksHidden"); // (round 190op, P4: hidden Playlist tracks)
         add (S::root, "playlistTracksPinned"); // (round 190so, issue #293: pinned Playlist tracks)
+        add (S::root, "playlistTrackSpacers"); // (round 190yr, issue #503: visual spacers between Playlist tracks)
         add (S::root, "trackRange automationWriteMode"); // (round 190pa: P14 range on chosen tracks, P21 automation write mode)
         add (S::root, "moreRanges"); // (round 190y2, issue #426: the range set's other ranges)
         // rollup 0.1.28: the fields merged after round 190ha's base — 190gw's default row height, 190gz's link switch

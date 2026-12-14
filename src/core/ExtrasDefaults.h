@@ -129,12 +129,16 @@ inline constexpr std::string_view onSince0135[] = {
     // or over +24 dBFS for 0.3 s); a sane signal passes bit-exact. "FL-exact" turns it off
     "audio.outputGuard",
     "appearance.panelFade",      // round 190yl (K-animation): LYNX's docked-panel fade, listed so FL-exact turns it off
+    "playlist.trackSpacers",     // issue #503 (round 190yr): shows nothing until a spacer is inserted; FL-exact turns it off
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
-inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "general.startPage", "simple.loopDetect", "general.stretchedClipsLoop" };
+// issue #501 (round 190yr): appearance.smoothView, the wheel's glide every version had (FL's own too), now with a switch
+inline constexpr std::string_view onBefore0132[] = { "general.escCloses", "general.startPage", "simple.loopDetect", "general.stretchedClipsLoop",
+                                                     "appearance.smoothView" };
 // What FL Studio does: on for the two that are FL's own; every other extra off
-inline constexpr std::string_view onInFlExact[] = { "general.escCloses", "general.startPage" };
+inline constexpr std::string_view onInFlExact[] = { "general.escCloses", "general.startPage",
+                                                    "appearance.smoothView" }; // (issue #501: FL's Playlist and Piano roll glide too)
 
 // Round 190yl (audit K-lynxExtras d81b3a / 427811 / b44a9d): what the page says about the defaults. On by default and
 // acting on a key, a click, a drag or the wheel (their lines say so; most use one FL Studio leaves unused, Esc clearing the

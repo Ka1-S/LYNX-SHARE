@@ -843,6 +843,10 @@ private:
     juce::Rectangle<int> pinnedBandArea() const;
     void paintBody (juce::Graphics& g);
     void paintPinMarks (juce::Graphics& g);
+    void paintSpacers (juce::Graphics& g); // (issue #503)
+    bool spacersShown() const noexcept;    // (issue #503)
+    int spacerAfterRow (int r, int rows) const; // (issue #503)
+    bool layoutSpaced = false;                  // (issue #503: trackTops holds spacers)
     std::vector<juce::String> laneNames; // [track] the name a lane's header shows (its clips' automation)
     bool clipLanesShown() const noexcept;
     void updateProjection (int count);

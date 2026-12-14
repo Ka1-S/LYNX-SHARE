@@ -325,6 +325,11 @@ inline constexpr Item items[] = {
       "ui-options.txt:browserRecentDownloads" },
     // round 190so (0.1.33 block A3, the Playlist view group; FL 2026 checked live 11-29, NOTES.md of the round)
     // #293: REAPER's "Pin tracks to top of arrange view"; FL's track menu has no pin (on: nothing shows until a track is pinned)
+    // issue #503 (round 190yr): REAPER's "Visual spacer"; FL's track menu has none (on: nothing shows until a spacer is
+    // inserted)
+    { "playlist.trackSpacers", TR_NOOP ("Playlist"), TR_NOOP ("Visual spacers between Playlist tracks (LYNX)"),
+      TR_NOOP ("The Playlist track menu gets Visual spacer: Insert spacer above or below the selected tracks leaves an empty band there, to set groups of tracks apart (the drums from the vocals, a reference track at the top), as in REAPER. Remove spacers takes them away. The spacers are saved with the project; nothing that plays changes. Off: the menu goes and the tracks sit together, as in FL Studio; the spacers stay in the project. Its only switch is here."),
+      "ui-options.txt:trackSpacers" },
     { "playlist.pinnedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Pin tracks to the top of the Playlist (LYNX)"),
       TR_NOOP ("The Playlist track menu gets Pin to top: a pinned track stays in a band under the ruler while the other tracks scroll under it, as in REAPER (a pinned group header takes its group along). The pins are saved with the project. Off: the menu item goes and every track scrolls, as in FL Studio; the pins stay in the project. Its only switch is here."),
       "ui-options.txt:pinnedTracks" },
@@ -501,6 +506,10 @@ inline constexpr Item items[] = {
     { "plugins.crashProneSeparate", TR_NOOP ("Plugins"), TR_NOOP ("Crash-prone plugins run in a separate process (LYNX)"),
       TR_NOOP ("Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here."),
       "ui-options.txt:crashProneSeparate" },
+    // issue #501 (round 190yr, ui/Motion.h smoothView): visual only, on by default and in FL-exact (FL's animations glide too)
+    { "appearance.smoothView", TR_NOOP ("Appearance"), TR_NOOP ("The wheel's zoom and scroll glide into place"),
+      TR_NOOP ("In the Playlist and the Piano roll a notch of the wheel scrolls, and Ctrl+wheel zooms, with a short ease-out instead of a jump, so the eye keeps its place. The Playlist's zoom glides where its window is drawn with the GPU (elsewhere it jumps, to keep drawing light). Off: both jump at once. Also switched off, with every other interface animation, by Settings › General › Animations."),
+      "ui-options.txt:smoothView" },
     // round 190yl (K-animation 93d429, ui/Motion.h panelFade): visual only, on by default; FL shows a docked panel at once
     { "appearance.panelFade", TR_NOOP ("Appearance"), TR_NOOP ("Panels fade in and out (LYNX)"),
       TR_NOOP ("A docked panel (Channel rack, Mixer, Piano roll...) fades in or out in a tenth of a second when it opens or closes. FL Studio shows and hides it at once. Also switched off, with every other interface animation, by Settings › General › Animations."),
@@ -545,7 +554,8 @@ inline constexpr std::string_view visualIds[] = { "mixer.loudness",        "mixe
                                                   "playlist.chordLane",    "playlist.shadeFadedAudio", "pianoRoll.chordHighlight", "simple.projectName",
                                                   "controlBar.liveScale",  "general.hoverValues",    "pianoRoll.songBarsRuler", "mixer.peakValues",
                                                   "mixer.correlation",     "playlist.dimUnselectedTracks", "playlist.darkenMutedTracks", "toolbar.grouped",
-                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds", "appearance.areaTones" };
+                                                  "playlist.sliceHoverLine", "playlist.stretchSpeeds", "appearance.areaTones",
+                                                  "appearance.smoothView" };
 
 constexpr bool isVisual (std::string_view id) noexcept
 {

@@ -1206,6 +1206,21 @@ public:
         // a state the engine cannot read gives no knobs: keep the plain page then
         if (layout != nullptr && ! wasp && std::none_of (knobs.begin(), knobs.end(), [this] (const auto& k) { return itemFor (k->getName()) != nullptr; }))
             layout = nullptr;
+        // Issue #511 (round 190yr): a knob that also drives an X / Y pad (Harmor's Mod X / Mod Y, Ogun's) moved the value
+        // but left the pad as it was drawn: the pad is repainted when the knob moves (a turn, typing, automation)
+        if (layout != nullptr)
+            for (const auto& item : layout->items)
+                if (item.type == plugui::Item::display && juce::String (item.display) == "xy")
+                    for (const auto* name : { item.param, item.param2 })
+                        if (auto* k = knobFor (name))
+                        {
+                            auto before = std::move (k->onValueChange);
+                            k->onValueChange = [this, before = std::move (before)] {
+                                if (before)
+                                    before();
+                                repaintXyPads();
+                            };
+                        }
         if (layout != nullptr)
         {
             accent = flKeys ? skin::colour::azure : boobass || transistorBass ? skin::colour::ember : harmor || sytrus ? skin::colour::violet
@@ -1600,6 +1615,16 @@ public:
                     if (const auto t = modring::taggedTarget (*k); t && *t == want)
                         return layoutRect (item).toNearestInt();
         return {};
+    }
+
+    // issue #511 (round 190yr): the X / Y pads of the page, with the ring that may reach past them
+    void repaintXyPads()
+    {
+        if (layout == nullptr)
+            return;
+        for (const auto& item : layout->items)
+            if (item.type == plugui::Item::display && juce::String (item.display) == "xy")
+                repaint (layoutRect (item).expanded (8.0f * layoutFactor()).getSmallestIntegerContainer());
     }
 
     juce::Rectangle<float> layoutRect (const plugui::LayoutItem& item) const
@@ -8149,9 +8174,9 @@ public:
             juce::String placeKey;
             if (const auto& channels = engine.getSong().channels; ! modulation && channel >= 0 && channel < (int) channels.size())
                 placeKey = windowplaces::channelKey (channels[(std::size_t) channel].uid, channel);
-            windowhints::show (*this, placeKey);
+            windowhints::prepare (*this, placeKey); // (PR #509: shown once, by dockOrKeepAbove below, docked or not)
             markLinkedWindow (*this, channel, -1); // FL's Auto select linked modules (round 187a)
-            docked = dockOrKeepAbove (*this); // FL's docked plugin window (round 190ev)
+            docked = dockOrKeepAbove (*this, true); // FL's docked plugin window (round 190ev)
         }
         // Round 190in (design190ia FW-5, details190if R8): FL's title bar — ▸ menu at the left, "Name (target)" in two
         // tones, the preset ◀ name ▶ at the right. Only LYNX's own title bar (docked) can hold them; a system title bar

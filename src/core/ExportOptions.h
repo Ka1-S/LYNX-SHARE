@@ -95,6 +95,9 @@ struct Options
     DitherMode dither = DitherMode::shaped;
     TailMode tail = TailMode::leave;
     double maxTailSeconds = 12.0; // leave / wrap: the tail stops earlier when the sound ends
+    // Issue #508 (round 190yr, LYNX's own; REAPER's negative render start, FL has none): seconds of digital silence written
+    // before the music in every file (0 = none, FL's way). Saved ("leadSilence", only when set).
+    double leadSeconds = 0.0;
     Range range = Range::song;
     int loops = 1;                 // how many times the range plays (1..16)
     Stems stems = Stems::none;
@@ -222,6 +225,8 @@ std::vector<MidiExportLoss> midiExportLosses (const Song& song);
 std::string toText (const Options& o);
 Options fromText (const std::string& text);
 Options clamped (Options o);
+// Issue #508 (round 190yr): the frames of silence written before the music (Options::leadSeconds at this rate; 0 = none)
+std::int64_t leadFrames (const Options& o, double sampleRate) noexcept;
 
 // --- the song that is rendered ------------------------------------------------------------------------------------
 
@@ -407,6 +412,7 @@ struct WavExtras
 {
     bool loop = false;              // smpl: one loop over the music
     std::int64_t musicFrames = 0;   // the music's length (no tail): the loop is [0, musicFrames − 1]
+    std::int64_t leadFrames = 0;    // issue #508: the silence before the music (the loop and the markers start after it)
     bool acid = false;              // acid: tempo information
     float tempo = 120.0f;
     int numerator = 4, denominator = 4;
