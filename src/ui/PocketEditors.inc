@@ -361,13 +361,23 @@ protected:
     bool upperCaptions = false; // the reference's Trance Delay prints its captions in capitals
     bool fitCaptions = false;   // (round 190yz) captions and values shrink to their room (translations) instead of being cut
     // a line of text shrunk (down to 60 %) until it fits its room
+    static juce::StringArray& squeezedLabels()
+    {
+        static juce::StringArray list;
+        return list;
+    }
     static void fitLabel (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& t, float size, juce::Colour c,
                           juce::Justification j = juce::Justification::centred, bool bold = false)
     {
         auto f = theme::font (size * kScale, bold);
         const auto w = juce::GlyphArrangement::getStringWidth (f, t);
         if (w > r.getWidth() && w > 0.0f)
-            f = theme::font (size * kScale * juce::jmax (0.6f, r.getWidth() / w * 0.98f), bold);
+        {
+            const auto scale = r.getWidth() / w * 0.98f;
+            f = theme::font (size * kScale * juce::jmax (0.6f, scale), bold);
+            if (scale < 0.8f) // (selftest pocketui190yz lists them: a caption under 80 % wants a shorter word)
+                squeezedLabels().addIfNotAlreadyThere (t + (scale < 0.6f ? "\tCUT\t" : "\tsmall\t") + juce::String (scale, 2));
+        }
         g.setColour (c);
         g.setFont (f);
         g.drawText (t, r, j, false);

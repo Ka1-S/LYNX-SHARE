@@ -92,8 +92,17 @@
             }
             check (name + ": every tab paints", true, juce::String ((int) perPage.size()) + " tab(s)");
         }
+        {
+            int cut = 0;
+            for (const auto& line : ProEditorWindows::pocketSqueezedCaptions())
+                cut += line.contains ("\tCUT\t") ? 1 : 0;
+            check ("every caption fits its column at 60 % of its size or more", cut == 0, juce::String (cut) + " cut");
+        }
         if (shots.isNotEmpty()) // the texts the pages' painting cut (none expected), next to the shots
+        {
             juce::File (shots + "-textfit.txt").replaceWithText (textFitLog().joinIntoString ("\n") + "\n");
+            juce::File (shots + "-squeezed.txt").replaceWithText (ProEditorWindows::pocketSqueezedCaptions().joinIntoString ("\n") + "\n");
+        }
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         return result;
     }

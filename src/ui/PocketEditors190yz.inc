@@ -531,12 +531,12 @@ public:
         els.push_back (fring (5, 280.0f, 110.0f, 30.0f, TR_NOOP ("Post Gain"), 64.0f, 90.0f));
         els.push_back (fring (7, 390.0f, 110.0f, 30.0f, TR_NOOP ("Mix"), 64.0f, 90.0f));
         // EQ (11 … 16): Pre Filter, Post EQ
-        els.push_back (fring (9, 40.0f, 110.0f, 26.0f, TR_NOOP ("Low Cut"), 64.0f, 76.0f));
-        els.push_back (fring (8, 116.0f, 110.0f, 26.0f, TR_NOOP ("High Cut"), 64.0f, 76.0f));
-        els.push_back (fring (10, 208.0f, 110.0f, 26.0f, TR_NOOP ("Bass"), 64.0f, 76.0f));
-        els.push_back (fring (11, 284.0f, 110.0f, 26.0f, TR_NOOP ("Mid Freq"), 64.0f, 76.0f));
-        els.push_back (fring (12, 360.0f, 110.0f, 26.0f, TR_NOOP ("Mid Gain"), 64.0f, 76.0f));
-        els.push_back (fring (13, 436.0f, 110.0f, 26.0f, TR_NOOP ("Treble"), 64.0f, 76.0f));
+        els.push_back (fring (9, 40.0f, 110.0f, 27.0f, TR_NOOP ("Low Cut"), 64.0f, 76.0f));
+        els.push_back (fring (8, 116.0f, 110.0f, 27.0f, TR_NOOP ("High Cut"), 64.0f, 76.0f));
+        els.push_back (fring (10, 208.0f, 110.0f, 27.0f, TR_NOOP ("Bass"), 64.0f, 76.0f));
+        els.push_back (fring (11, 284.0f, 110.0f, 27.0f, TR_NOOP ("Mid Freq"), 64.0f, 76.0f));
+        els.push_back (fring (12, 360.0f, 110.0f, 27.0f, TR_NOOP ("Mid Gain"), 64.0f, 76.0f));
+        els.push_back (fring (13, 436.0f, 110.0f, 27.0f, TR_NOOP ("Treble"), 64.0f, 76.0f));
         // LFO (17 … 22)
         els.push_back (stepper (14, { 10.0f, 60.0f, 70.0f, 76.0f }, TR_NOOP ("LFO Shape"), lfoShapes));
         auto lfoSync = toggle (15, { 118.0f, 92.0f, 20.0f, 36.0f }, TR_NOOP ("LFO Sync"), 0, 64.0f);
@@ -618,6 +618,7 @@ private:
         g.strokePath (curve, juce::PathStrokeType (1.6f * kScale));
         const auto start = curve.getPointAlongPath (0.0f);
         g.fillEllipse (juce::Rectangle<float> (6.0f * kScale, 6.0f * kScale).withCentre (start));
+        g.fillEllipse (juce::Rectangle<float> (6.0f * kScale, 6.0f * kScale).withCentre ({ x, y })); // the X / Y handle
     }
     void padTo (const El& el, juce::Point<float> at) override
     {
@@ -911,15 +912,25 @@ private:
             for (const auto mid : { -60.0f, 60.0f, 180.0f })
             {
                 juce::Path w;
-                w.addPieSegment (juce::Rectangle<float> (2.0f * rr * 0.86f, 2.0f * rr * 0.86f).withCentre (c), juce::degreesToRadians (mid - 30.0f),
-                                 juce::degreesToRadians (mid + 30.0f), 0.62f);
+                w.addPieSegment (juce::Rectangle<float> (2.0f * rr * 0.86f, 2.0f * rr * 0.86f).withCentre (c), juce::degreesToRadians (mid - 36.0f),
+                                 juce::degreesToRadians (mid + 36.0f), 0.53f);
                 reel.addPath (w);
             }
             g.setColour (orange);
             g.fillPath (reel);
+            // the hub: a dark disc in an orange rim, with the three sprocket dots on the spokes
+            const auto hub = rr * 0.42f;
             g.setColour (cCard());
-            g.fillEllipse (juce::Rectangle<float> (2.0f * rr * 0.62f, 2.0f * rr * 0.62f).withCentre (c));
-            fitLabel (g, juce::Rectangle<float> (rr * 1.1f, rr * 0.5f).withCentre (c), text (p), 10.5f, orange);
+            g.fillEllipse (juce::Rectangle<float> (2.0f * hub, 2.0f * hub).withCentre (c));
+            g.setColour (orange);
+            g.drawEllipse (juce::Rectangle<float> (2.0f * hub, 2.0f * hub).withCentre (c), 1.6f * kScale);
+            for (const auto deg : { 0.0f, 120.0f, 240.0f })
+            {
+                const auto ang = juce::degreesToRadians (deg);
+                const auto dot = c + juce::Point<float> (std::sin (ang), -std::cos (ang)) * hub;
+                g.fillEllipse (juce::Rectangle<float> (5.0f * kScale, 5.0f * kScale).withCentre (dot));
+            }
+            fitLabel (g, juce::Rectangle<float> (hub * 1.7f, hub * 0.8f).withCentre (c), text (p), 10.5f, orange);
             fitLabel (g, px ({ (start ? 97.5f : 360.0f) - 50.0f, 138.0f, 100.0f, 14.0f }), tr (start ? TR_NOOP ("Start Time") : TR_NOOP ("Stop Time")), 10.0f,
                       orange);
         }
@@ -1115,6 +1126,13 @@ public:
     juce::String title() const override { return "Pocket Reverb 2"; }
 
 private:
+    // FLM's page prints MAIN's values without the space ("5.4kHz", "706Hz", "1.0s") and Size as a percent ("100%")
+    juce::String valueText (const El& e) const override
+    {
+        if (e.p == 2) return text (2) + "%";
+        if (e.p == 0 || e.p == 1 || e.p == 3 || e.p == 5) return text (e.p).removeCharacters (" ");
+        return PocketPagedPanel::valueText (e);
+    }
     void paintCard (juce::Graphics& g, const EffectSlot&) override { tabLine (g, 27.5f); }
 };
 
@@ -1153,7 +1171,11 @@ public:
                                                            { 7, TR_NOOP ("Low Cut") }, { 8, TR_NOOP ("High Cut") }, { 16, TR_NOOP ("Bass Mult") },
                                                            { 17, TR_NOOP ("Crossover") }, { 18, TR_NOOP ("Mod Rate") }, { 19, TR_NOOP ("Mod Depth") } };
             for (int k = 0; k < 10; ++k)
-                add (fslider (tuneList[k].first, 22.0f + 46.5f * (float) k, 32.0f, 122.0f, tuneList[k].second), 1);
+            {
+                auto sl = fslider (tuneList[k].first, 22.0f + 46.5f * (float) k, 32.0f, 122.0f, tuneList[k].second);
+                sl.capW = 46.0f; // (ten sliders: a caption keeps to its own column)
+                add (sl, 1);
+            }
             const std::pair<int, const char*> levels[] { { 9, TR_NOOP ("Input") }, { 10, TR_NOOP ("ER") }, { 11, TR_NOOP ("Dry") } };
             for (int k = 0; k < 3; ++k)
                 add (fslider (levels[k].first, 30.0f + 60.0f * (float) k, 32.0f, 122.0f, levels[k].second), 2);

@@ -27,6 +27,7 @@ juce::Image windowContentForSnapshot (AudioEngine& engine, int track, int slot, 
 bool pocketPageReport (juce::Component& editor, std::vector<int>& params, std::vector<int>& controlsPerPage);
 juce::String pocketShownText (juce::Component& editor, int param);
 void pocketShowPage (juce::Component& editor, int page);
+juce::StringArray pocketSqueezedCaptions(); // the page texts drawn under 80 % of their size ("text\tsmall|CUT\tscale")
 } // namespace ProEditorWindows
 
 // The editor alone (for --plugui); `demo` fills the displays with a synthetic signal.

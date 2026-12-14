@@ -4406,6 +4406,10 @@ void pocketShowPage (juce::Component& editor, int page)
 {
     if (auto* pocket = dynamic_cast<PocketPanel*> (&editor)) pocket->showPage (page);
 }
+juce::StringArray pocketSqueezedCaptions()
+{
+    return PocketPanel::squeezedLabels();
+}
 } // namespace ProEditorWindows
 
 std::unique_ptr<juce::Component> makeProEditor (AudioEngine& engine, int track, int slot, bool demo)
