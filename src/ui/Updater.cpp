@@ -5,8 +5,16 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
+#include <string>
+#include <utility>
 
+#include "core/FlatpakPlugins.h"
 #include "core/Offline.h"
+// the portal is the app's alone: platform/FlatpakPortal.cpp is not in the plugins' runtime (cmake/LynxPlugins.cmake)
+#if JUCE_LINUX && JUCE_STANDALONE_APPLICATION
+ #include "platform/FlatpakPortal.h"
+#endif
 #include "platform/Package.h"
 #include "platform/Paths.h"
 #include "ui/DialogFrame.h"
@@ -870,6 +878,179 @@ void readyAction()
     else
         restartInto (c.result);
 }
+
+// ================================================================================================================
+// the Flatpak: Flatpak updates LYNX SHARE (offered() is false there); the portal's update monitor
+// (platform/FlatpakPortal.h) tells the bar what Flatpak has, and only the bar's "Install update" asks it to install.
+// A silent monitor means "unknown", never "up to date".
+// ================================================================================================================
+struct FlatpakNotice
+{
+    enum class State
+    {
+        hidden,
+        available,  // Flatpak has a newer commit: "Install update"
+        installing, // after "Install update", until the result
+        installed,  // a newer commit is installed: restart when ready
+        nothingInstalled, // "Install update" ended with nothing to install and no newer commit known: claims no change
+        fallback    // the install failed or the portal went away during it: the software center or `flatpak update`
+    };
+    State state = State::hidden;
+    int percent = -1;                   // installing: the whole transaction's percent, -1 when unknown
+    std::string commit;                 // the commit the notice is about (with the state, what ✕ dismisses)
+    std::string running, local, remote; // the last commits the monitor reported
+    bool pending = false;               // "Install update" was pressed and its result has not come yet
+    bool stopped = false;               // after updater::shutdown(), no monitor starts again
+    std::set<std::pair<State, std::string>> dismissed; // ✕ for this session only: a later commit or state shows again
+   #if JUCE_LINUX && JUCE_STANDALONE_APPLICATION
+    std::unique_ptr<flatpak::UpdateMonitor> monitor; // one per process, whatever the number of windows
+   #endif
+
+    bool shown() const { return state != State::hidden && ! dismissed.contains ({ state, commit }); }
+};
+
+FlatpakNotice& flatpakNotice()
+{
+    static FlatpakNotice notice;
+    return notice;
+}
+
+#if JUCE_LINUX && JUCE_STANDALONE_APPLICATION
+// what the commits alone say: a newer one installed (restart) goes before a newer one to install; equal or unknown
+// commits say nothing
+void showCommits (FlatpakNotice& n)
+{
+    using State = FlatpakNotice::State;
+    if (! n.local.empty() && ! n.running.empty() && n.local != n.running)
+    {
+        n.state = State::installed;
+        n.commit = n.local;
+    }
+    else if (! n.remote.empty() && ! n.local.empty() && n.remote != n.local)
+    {
+        n.state = State::available;
+        n.commit = n.remote;
+    }
+    else
+    {
+        n.state = State::hidden;
+        n.commit.clear();
+    }
+}
+
+// the monitor's events, on the message thread; the bars already listen to the controller
+void onFlatpakEvent (const flatpak::UpdateMonitor::Event& e)
+{
+    using Kind = flatpak::UpdateMonitor::Event::Kind;
+    using State = FlatpakNotice::State;
+    auto& n = flatpakNotice();
+    // the results of an install only count after "Install update" (the portal sends them to no one else)
+    if (! n.pending && (e.kind == Kind::progress || e.kind == Kind::done || e.kind == Kind::empty || e.kind == Kind::failed))
+        return;
+    switch (e.kind)
+    {
+        case Kind::commits:
+            n.running = e.runningCommit;
+            n.local = e.localCommit;
+            n.remote = e.remoteCommit;
+            if (! n.pending) // (an install in flight shows its progress until its result)
+                showCommits (n);
+            break;
+        case Kind::progress:
+            n.state = State::installing;
+            n.percent = e.percent < 0 ? -1 : juce::jmin (e.percent, 100);
+            break;
+        case Kind::done:
+            n.pending = false;
+            n.local = e.localCommit.empty() ? n.remote : e.localCommit;
+            n.state = State::installed;
+            n.commit = n.local;
+            log ("flatpak: installed " + fromUtf8 (n.local));
+            break;
+        case Kind::empty:
+            n.pending = false;
+            if (! e.localCommit.empty())
+                n.local = e.localCommit;
+            // nothing was installed now; a restart is still due when an earlier install left a newer commit, otherwise
+            // the bar says only that nothing was installed (✕ dismisses it with the update that was asked for)
+            n.state = ! n.local.empty() && ! n.running.empty() && n.local != n.running ? State::installed : State::nothingInstalled;
+            n.commit = n.state == State::installed ? n.local : n.remote;
+            log ("flatpak: nothing to install");
+            break;
+        case Kind::failed:
+            n.pending = false;
+            n.state = State::fallback;
+            n.commit = n.remote;
+            log ("flatpak: the install failed");
+            break;
+        case Kind::unavailable:
+            if (n.pending)
+            {
+                // the result is unknown: never claim the update
+                n.pending = false;
+                n.state = State::fallback;
+                n.commit = n.remote;
+                log ("flatpak: the portal went away during the install");
+            }
+            else
+            {
+                // no portal (or it went away while idle): what it said before may be stale
+                n.state = State::hidden;
+                n.commit.clear();
+            }
+            break;
+    }
+    if (n.state != State::installing)
+        n.percent = -1;
+    controller().sendChangeMessage();
+}
+
+void startFlatpakMonitor()
+{
+    auto& n = flatpakNotice();
+    if (n.stopped || n.monitor != nullptr)
+        return;
+    n.monitor = std::make_unique<flatpak::UpdateMonitor> ([] (flatpak::UpdateMonitor::Event e) { onFlatpakEvent (e); });
+}
+
+// the portal's parent_window: "x11:<XID in hex>" of the window `c` is in (JUCE draws through X11 on Linux, XWayland
+// included), else "" (the portal's documented "no parent")
+std::string portalParentWindow (const juce::Component& c)
+{
+    if (auto* peer = c.getPeer(); peer != nullptr)
+        if (const auto handle = (juce::pointer_sized_uint) peer->getNativeHandle(); handle != 0)
+            return "x11:" + juce::String::toHexString ((juce::int64) handle).toStdString();
+    return {};
+}
+#endif
+
+// "Install update" in the bar `from` is in: once, and only from the "available" notice
+void installFlatpakUpdate (const juce::Component& from)
+{
+   #if JUCE_LINUX && JUCE_STANDALONE_APPLICATION
+    auto& n = flatpakNotice();
+    if (n.monitor == nullptr || n.pending || n.state != FlatpakNotice::State::available)
+        return;
+    n.pending = true;
+    n.state = FlatpakNotice::State::installing;
+    n.percent = -1;
+    log ("flatpak: installing " + fromUtf8 (n.commit));
+    controller().sendChangeMessage();
+    n.monitor->install (portalParentWindow (from));
+   #else
+    juce::ignoreUnused (from);
+   #endif
+}
+
+// (closing the monitor drops its queued events; an install in flight is cancelled by the portal)
+void stopFlatpakMonitor()
+{
+    auto& n = flatpakNotice();
+    n.stopped = true;
+   #if JUCE_LINUX && JUCE_STANDALONE_APPLICATION
+    n.monitor.reset();
+   #endif
+}
 } // namespace
 
 // ================================================================================================================
@@ -896,7 +1077,15 @@ update::Flavour flavour()
     return f;
 }
 
-bool offered() { return update::checksForUpdates (flavour()); }
+bool offered()
+{
+   #if JUCE_LINUX
+    // the Flatpak ships its own updates (`flatpak update`): nowhere in the app is a check, a rollback or an offer
+    if (flatpak::running())
+        return false;
+   #endif
+    return update::checksForUpdates (flavour());
+}
 
 bool automatic() { return loadSettings().automatic; }
 
@@ -916,6 +1105,18 @@ void startAutomaticCheck()
 {
     if (offline::enabled()) // no network at all, not even the quiet check
         return;
+   #if JUCE_LINUX
+    // in the Flatpak the notices come from Flatpak's own portal (offered() is false there, so nothing below runs): the
+    // monitor says nothing when there is nothing to say, and the Settings toggle does not decide it
+    if (flatpak::running())
+    {
+       #if JUCE_STANDALONE_APPLICATION
+        if (! platform::testMode()) // (LYNX_TEST_MODE: no bus, no monitor)
+            startFlatpakMonitor();
+       #endif
+        return;
+    }
+   #endif
     // round 190gh (B2), tests: LYNX_TEST_MODE + LYNX_UPDATE_URL + LYNX_UPDATE_GO_BACK=1 go back at start, without asking
     if (offered() && platform::testMode() && overrideUrl().isNotEmpty() && env ("LYNX_UPDATE_GO_BACK") == "1")
     {
@@ -1052,6 +1253,7 @@ void goBack()
 
 void shutdown()
 {
+    stopFlatpakMonitor(); // (the Flatpak portal's monitor closes here, before the bars and the controller go)
     if (auto& p = instancePtr(); p != nullptr)
     {
         p->stop();
@@ -1244,20 +1446,33 @@ UpdateBar::UpdateBar()
     cross.startNewSubPath (10, 0);
     cross.lineTo (0, 10);
     juce::DrawablePath normal, over;
+    // ✕: two strokes in the bar's text colours (normal and hover share them). JUCE's default FillType() is opaque
+    // black, which fills this open path as a dark blob; the Flatpak notice keeps the strokes only, while the native
+    // bar keeps the fill it has always drawn
+   #if JUCE_LINUX
+    const auto crossFill = flatpak::running() ? juce::FillType (juce::Colours::transparentBlack) : juce::FillType();
+   #else
+    const auto crossFill = juce::FillType();
+   #endif
     normal.setPath (cross);
     normal.setStrokeType (juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    normal.setFill (juce::FillType());
+    normal.setFill (crossFill);
     normal.setStrokeFill (theme::colour::textSecondary);
     over.setPath (cross);
     over.setStrokeType (juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    over.setFill (juce::FillType());
+    over.setFill (crossFill);
     over.setStrokeFill (theme::colour::textPrimary);
     closeButton.setImages (&normal, &over, &over);
     closeButton.setEdgeIndent (8);
     addAndMakeVisible (closeButton);
 
     notesButton.onClick = [] { showReleaseNotes(); };
-    updateButton.onClick = [] {
+    updateButton.onClick = [this] {
+        if (flatpakNotice().shown()) // "Install update": the portal installs it and LYNX SHARE keeps running
+        {
+            installFlatpakUpdate (*this);
+            return;
+        }
         auto& c = controller();
         if (c.phase == Phase::available || c.phase == Phase::failed)
             startUpdate();
@@ -1276,6 +1491,13 @@ UpdateBar::UpdateBar()
             askToDeleteOldCopy(); // (round 190sr)
     };
     closeButton.onClick = [] {
+        if (auto& n = flatpakNotice(); n.shown())
+        {
+            // Flatpak's notice: ✕ hides this state and commit for this session only (a later one shows again)
+            n.dismissed.insert ({ n.state, n.commit });
+            controller().sendChangeMessage();
+            return;
+        }
         auto& c = controller();
         if (c.phase == Phase::available) // ✕ = skip this version
         {
@@ -1311,6 +1533,7 @@ void UpdateBar::refresh()
     closeButton.setVisible (true);
     closeButton.setTooltip (tr ("Hide"));
     progress = -1.0f;
+    message.setTooltip ({}); // (the native bar has none)
     const bool installer = update::methodFor (flavour()) == update::Method::runInstaller;
     switch (c.phase)
     {
@@ -1373,6 +1596,43 @@ void UpdateBar::refresh()
             break;
         case Phase::idle:
         case Phase::checking: show = false; break;
+    }
+    // the Flatpak's own notice stands instead of the native one (in the Flatpak the native phases never run: no
+    // check, no download, nothing that restarts or quits LYNX SHARE; ✕ only hides, and only for this session)
+    if (const auto& f = flatpakNotice(); f.shown())
+    {
+        using State = FlatpakNotice::State;
+        notesButton.setVisible (false);
+        updateButton.setVisible (false);
+        otherButton.setVisible (false);
+        closeButton.setVisible (true);
+        show = true;
+        progress = -1.0f;
+        switch (f.state)
+        {
+            case State::available:
+                text = tr ("Flatpak has an update for LYNX SHARE.");
+                updateButton.setButtonText (tr ("Install update"));
+                updateButton.setVisible (true);
+                break;
+            case State::installing:
+                text = f.percent >= 0 ? tr ("Installing the update: {0}%. You can keep working.", { juce::String (f.percent) })
+                                      : tr ("Installing the update. You can keep working.");
+                progress = f.percent >= 0 ? (float) f.percent / 100.0f : -1.0f; // (unknown: no bar)
+                closeButton.setVisible (false); // (no Cancel, and no way to lose the notice mid-install)
+                break;
+            case State::installed:
+                text = tr ("The update is installed. Restart LYNX SHARE when you're ready.");
+                break;
+            case State::nothingInstalled:
+                text = tr ("No update was installed. If you updated LYNX SHARE separately, restart when you're ready.");
+                break;
+            case State::fallback:
+                text = tr ("Use your software center or run flatpak update com.lynx_share.LYNX.");
+                break;
+            case State::hidden: break;
+        }
+        message.setTooltip (text); // (the bar is narrow: the whole sentence stays readable)
     }
     message.setText (text, juce::dontSendNotification);
     resized();

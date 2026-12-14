@@ -25,7 +25,7 @@
 namespace lynx::updater
 {
 update::Flavour flavour();
-bool offered(); // this build looks for updates at all (false: the Store build) — the Settings toggle shows
+bool offered(); // this build handles its own updates (false when Flatpak or the Store manages them)
 
 bool automatic();
 void setAutomatic (bool on);
@@ -38,7 +38,8 @@ struct Host
 };
 void setHost (Host host);
 
-void startAutomaticCheck(); // start-up (normal UI runs only)
+void startAutomaticCheck(); // start-up (normal UI runs only); in the Flatpak, starts the portal's update monitor once
+                            // (never in --offline, LYNX_OFFLINE=1 or LYNX_TEST_MODE: no bus)
 void checkNow();            // Help › Check for updates...
 
 // Round 190gh (B2, complaint #2 "regressions after an update; users downgrade by hand"): going back to the version
@@ -52,7 +53,7 @@ juce::String previousVersion();
 // Asks first, then fetches the release list, downloads, checks and installs the older version. LYNX_UPDATE_URL /
 // LYNX_UPDATE_VERSION / LYNX_UPDATE_FLAVOUR apply as for an update (test fixtures).
 void goBack();
-void shutdown();            // stops a check or download in flight (app shutdown)
+void shutdown();            // stops a check or download in flight, closes the Flatpak portal's monitor (app shutdown)
 
 // After an update by the installer: the helper's result (a notice when it failed) and the temporary files go.
 void afterStart();
@@ -68,6 +69,9 @@ bool runApplyHelper (const juce::StringArray& args);
 juce::StringArray removeNewerLeftovers (const juce::File& folder, const juce::File& installingTxt);
 
 // The bar under the toolbar. Hidden while there is nothing to say; `onVisibilityChanged` lets the window lay out.
+// Inside the Flatpak it shows Flatpak's own notice instead (platform/FlatpakPortal.h): an update its portal reports,
+// "Install update" (the only thing that installs, and LYNX SHARE keeps running), its progress, the restart the user
+// makes when ready, or where to update by hand when the portal cannot; a portal that says nothing shows nothing.
 class UpdateBar final : public juce::Component,
                         private juce::ChangeListener
 {
