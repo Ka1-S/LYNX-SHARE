@@ -187,6 +187,7 @@ public:
         // (the grid repaints its playhead column and launched slots many times a second; the card over them then costs
         // one image copy instead of its text again: the paint gate's clip grid views, round 190yv)
         setBufferedToImage (true);
+        setOpaque (true); // (it fills its whole box: the grid under it is not painted there)
         button.setWantsKeyboardFocus (false);   // (the grid keeps its keys)
         addChildComponent (button);
         button.onClick = [this] {
@@ -372,25 +373,35 @@ public:
     {
         namespace c = theme::colour;
         const auto live = liveLook();
-        g.fillAll (live ? theme::livelook::separator : c::bg1);
         const auto* grid = gridOf();
         if (grid == nullptr)
+        {
+            g.fillAll (live ? theme::livelook::separator : c::bg1);
             return;
+        }
         const auto* state = engine.launcherState();
         const auto& song = engine.getSong();
         const auto cells = cellArea();
         const auto columns = columnCount();
         const auto scenes = rowCount();
+        // round 190yv (5701b1): Live's empty area right of the last track, from the top: #363636 over the header row too, with
+        // no separator down to the mixer (raw/v03.png x 389..1329, y 90..797), then the divider before the returns. The
+        // background is not painted under it first (the paint gate's clip grid frames)
+        const auto lastX = columnX (columns);
+        const auto rest = live && lastX < cells.getRight() ? juce::Rectangle<int> (lastX, 0, cells.getRight() - lastX, cells.getBottom() + statusHeight)
+                                                           : juce::Rectangle<int>();
+        {
+            juce::Graphics::ScopedSaveState save (g);
+            if (! rest.isEmpty())
+                g.excludeClipRegion (rest);
+            g.fillAll (live ? theme::livelook::separator : c::bg1);
+        }
         if (live)
         {
             // Live (round 190ig, CL-8/CL-9; live190cw session190bv-02a): right of the last track the Session is #363636,
             // the selected scene's row crossing it in #464646
-            const auto lastX = columnX (columns);
-            if (lastX < cells.getRight())
+            if (! rest.isEmpty())
             {
-                // round 190yv (5701b1): from the top: Live's empty area is #363636 over the header row too, with no
-                // separator down to the mixer (raw/v03.png x 389..1329, y 90..797), then the divider before the returns
-                const juce::Rectangle<int> rest (lastX, 0, cells.getRight() - lastX, cells.getBottom() + statusHeight);
                 g.setColour (theme::livelook::surface);
                 g.fillRect (rest);
                 if (selectedScene >= 0 && selectedScene < scenes)

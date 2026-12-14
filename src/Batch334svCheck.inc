@@ -334,7 +334,7 @@
             // (round 190yv: a component's screen point times the global scale is the Displays' logical point: LYNX_UI_SCALE=200, the
             // Linux WM leg without xsettingsd, ran these checks with a global scale of 2 and their pointer at half the place)
             const auto physical = [] (juce::Point<int> g) { return juce::Desktop::getInstance().getDisplays().logicalToPhysical ((g.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt()); };
-            const auto scale = peer != nullptr ? peer->getPlatformScaleFactor() : 1.0;
+            const auto scale = peer != nullptr ? peer->getPlatformScaleFactor() * (double) window.getDesktopScaleFactor() : 1.0; // (round 190yv: X pixels per point)
             const auto embedSize = host.embed.getLocalBounds();
             xdndtest::DropTarget plugin;
             const auto made = host.embed.isCreated()
