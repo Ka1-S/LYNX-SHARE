@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/CrossClipboard.h" // (round 190yv: the paste preview keeps an incoming payload)
 #include "ui/DragSongWatch.h"
 #include "ui/WheelScrollBar.h" // (issue #336)
 #include <array>
@@ -857,6 +858,10 @@ private:
     // the projection (cliplanes::laneClipLists), so a paint only walks the visible rows' lists.
     std::vector<std::vector<int>> laneClips;
     void paintLiveEnvelopeLanes (juce::Graphics& g, juce::Rectangle<int> grid);
+    void paintLiveDropText (juce::Graphics& g, juce::Rectangle<int> grid); // round 190yv (83dd16, PlaylistLiveDrop190yv.inc)
+public:
+    juce::Rectangle<int> liveDropTextAreaForCheck() const;
+private:
     // Round 190pb (rollup 0.1.31 step-5 paint regression: Patience's Clip-launch arrangement +72 % instructions a frame):
     // each envelope lane's drawing worked out once for the grid's whole width and kept while nothing it shows changes (the
     // song, the lane lists, the zoom, the scroll, the lane's place and height, the grid, the display scale): the line as
@@ -1222,6 +1227,25 @@ public:
 
 private:
     void pasteClips (std::int64_t at = -1);
+    // round 190yv (core/PastePreview.h, PlaylistPastePreview190yv.inc): the Simple layout's paste preview
+    bool startPastePreview();
+    void endPastePreview (bool drop);
+    bool pastePreviewMouseDown (const juce::MouseEvent& e);
+    void pastePreviewMouseMove (juce::Point<int> p, bool snapped);
+    bool pastePreviewKey (const juce::KeyPress& key);
+    void paintPastePreview (juce::Graphics& g);
+    juce::Rectangle<int> pastePreviewBounds() const;
+    const std::vector<Clip>& pastePreviewSource() const;
+    bool pastePreviewOn = false;
+    std::int64_t pasteFirst = 0, pasteAt = 0;
+    std::optional<crossclipboard::Payload> pasteIncoming;
+public:
+    bool pastePreviewShownForCheck() const noexcept { return pastePreviewOn; }
+    std::int64_t pastePreviewAtForCheck() const noexcept { return pasteAt; }
+    bool runActionForCheck (const std::string& id) { return runAction (id); }
+    void pastePreviewMoveForCheck (juce::Point<int> p) { pastePreviewMouseMove (p, true); }
+    bool pastePreviewKeyForCheck (const juce::KeyPress& key) { return pastePreviewKey (key); }
+private:
     void normalizeClips (const std::vector<int>& targets, bool asGroup = false);
     juce::Component::SafePointer<juce::Component> clipGainBox; // (round 190xm: the open Clip gain box, for the checks)
     juce::PopupMenu buildClipMenu (int index, int mouseX);

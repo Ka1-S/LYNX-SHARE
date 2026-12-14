@@ -55,6 +55,10 @@ public:
     void setEditForCheck (bool on);
     bool keyForCheck (const juce::KeyPress& key) { return keyPressed (key); }
     void setPlayRowForSnapshot (std::int64_t row);
+    // round 190yv (C-tracker 15fb3c): the row hover as a mouse at `slot` rows from the top of the view would set it (-1: none),
+    // and the song row it tints now (-1: none)
+    void setHoverForCheck (int slot);
+    std::int64_t hoveredRowForCheck() const;
     const tracker::Layout& layoutForCheck() const noexcept { return layout; }
     double paintBenchMs (int frames);
     double paintRowsBenchMs (int frames); // a playhead step: two rows

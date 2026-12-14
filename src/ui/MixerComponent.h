@@ -461,6 +461,14 @@ public:
     }
 private:
     std::vector<std::pair<int, MixerDock>> dockGaps, separatorLines;
+    // issue #503 (round 190yv, core/TrackSpacers.h): the visual spacers' bands (x before pinning, dock); empty while the
+    // project has none, the extra is off or the layout isn't the Pattern layout
+    std::vector<std::pair<int, MixerDock>> spacerBands;
+    bool layoutSpaced = false;
+    bool spacersShown() const noexcept;
+public:
+    int spacerBandsForCheck() const noexcept { return (int) spacerBands.size(); } // (round 190yv check)
+private:
     int blockStart[3] {}, blockEnd[3] {};                        // each dock block's layout span (0 width = empty)
     int contentWidth = 0;
     // FL keeps the left / right docks in view while the middle scrolls (round 149): the x shift of a dock block

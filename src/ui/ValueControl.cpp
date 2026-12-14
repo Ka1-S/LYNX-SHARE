@@ -10,6 +10,7 @@
 #include "core/ValueMath.h"
 #include "ui/AutomationUi.h"
 #include "ui/I18n.h"
+#include "ui/Motion.h" // (issue #501, round 190yv: the read-out's glide and fade)
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 #include "ui/WindowOwner.h"
@@ -634,7 +635,7 @@ public:
         setOpaque (false);
     }
 
-    void show (juce::Component& over, juce::Rectangle<int> control, const juce::String& newText, bool transient)
+    void show (juce::Component& over, juce::Rectangle<int> control, const juce::String& newText, bool transient, bool eased = false)
     {
         auto* top = over.getTopLevelComponent();
 
@@ -653,7 +654,35 @@ public:
         if (b.getY() < 2) // no room above: below the control
             b.setY (r.getBottom() + 3);
 
-        setBounds (b.constrainedWithin (top->getLocalBounds().reduced (2)));
+        // issue #501 (round 190yv, item 2): the hover read-out (`eased`; Settings › General › "Show a control's value next to the
+        // mouse"): with Settings › General › Animations on, a shown read-out glides to its new place
+        // (an exponential ease-out over ~0.1 s, driven by the display's vertical blank) instead of jumping with every pointer
+        // move, and a new one fades in over motion::fastMs. Animations off: it jumps and shows at once, as before. Nothing
+        // runs once it has landed.
+        const auto target = b.constrainedWithin (top->getLocalBounds().reduced (2));
+        const auto wasShown = isVisible() && getParentComponent() == top && owner != nullptr;
+        const auto motion = eased && ui::motion::enabled(); // (a drag's or a wheel step's read-out sits at its control: at once)
+        if (! motion || ! wasShown || target.getPosition() == getPosition())
+        {
+            setBounds (target);
+            gliding = false;
+        }
+        else
+        {
+            if (! gliding)
+                glidePos = getPosition().toFloat();
+            setSize (target.getWidth(), target.getHeight());
+            glideTo = target.getPosition().toFloat();
+            gliding = true;
+        }
+        fading = motion && ! wasShown;
+        setAlpha (fading ? 0.0f : 1.0f);
+        if ((gliding || fading) && vblank.isEmpty())
+        {
+            lastFrame = 0.0;
+            vblank = juce::VBlankAttachment (this, [this] (double seconds) { frame (seconds); });
+        }
+        lastFrameMs = juce::Time::getMillisecondCounterHiRes();
         toFront (false);
         setVisible (true);
         repaint();
@@ -674,8 +703,39 @@ public:
     {
         stopTimer();
         owner = nullptr;
+        gliding = fading = false;
+        vblank = juce::VBlankAttachment();
+        setAlpha (1.0f);
         setVisible (false);
     }
+
+    // issue #501 (round 190yv): one frame of the glide / fade; true while it still moves (checks step it with their own times)
+    bool frame (double seconds)
+    {
+        const auto dt = lastFrame > 0.0 ? juce::jlimit (0.001, 0.05, seconds - lastFrame) : 1.0 / 60.0;
+        lastFrame = seconds;
+        lastFrameMs = juce::Time::getMillisecondCounterHiRes();
+        if (gliding)
+        {
+            const auto k = (float) (1.0 - std::exp (-dt / glideTau));
+            glidePos += (glideTo - glidePos) * k;
+            if (glidePos.getDistanceFrom (glideTo) < 0.5f)
+            {
+                glidePos = glideTo;
+                gliding = false;
+            }
+            setTopLeftPosition (glidePos.roundToInt());
+        }
+        if (fading)
+        {
+            const auto a = juce::jmin (1.0f, getAlpha() + (float) (dt * 1000.0 / ui::motion::fastMs));
+            setAlpha (a);
+            fading = a < 1.0f;
+        }
+        return gliding || fading;
+    }
+    bool movingForCheck() const noexcept { return gliding || fading; }
+    juce::Point<int> glideTargetForCheck() const noexcept { return glideTo.roundToInt(); }
 
     // one pass of the watch (the timer's; tests call it); true when it hid the tip
     bool check()
@@ -717,7 +777,28 @@ public:
     }
 
 private:
-    void timerCallback() override { check(); }
+    void timerCallback() override
+    {
+        if (check())
+            return;
+        // (issue #501: the vertical blank is let go once the read-out landed; a window without vertical blanks lands it here)
+        if (! gliding && ! fading && ! vblank.isEmpty())
+            vblank = juce::VBlankAttachment();
+        else if ((gliding || fading) && juce::Time::getMillisecondCounterHiRes() - lastFrameMs > 120.0)
+        {
+            if (gliding)
+                setTopLeftPosition ((glidePos = glideTo).roundToInt());
+            setAlpha (1.0f);
+            gliding = fading = false;
+        }
+    }
+
+    // issue #501 (round 190yv): the glide (35 ms time constant: ~95 % of the way in 0.1 s) and the fade-in
+    static constexpr double glideTau = 0.035;
+    juce::VBlankAttachment vblank;
+    juce::Point<float> glidePos, glideTo;
+    bool gliding = false, fading = false;
+    double lastFrame = 0.0, lastFrameMs = 0.0;
 
     juce::String text;
     juce::Component::SafePointer<juce::Component> owner;
@@ -752,6 +833,11 @@ void showValueTip (juce::Component& over, juce::Rectangle<int> control, const ju
     valueTip().show (over, control, text, false);
 }
 
+void showHoverValueTip (juce::Component& over, juce::Rectangle<int> control, const juce::String& text)
+{
+    valueTip().show (over, control, text, false, true);
+}
+
 void flashValueTip (juce::Component& over, juce::Rectangle<int> control, const juce::String& text)
 {
     valueTip().show (over, control, text, true);
@@ -761,6 +847,23 @@ bool checkValueTipNow()
 {
     auto* holder = ValueTipHolder::instance();
     return holder != nullptr && holder->tip.check();
+}
+
+// issue #501 (round 190yv): the read-out's glide for checks: steps one frame `ms` after the last, true while it moves
+bool stepValueTipForCheck (double ms)
+{
+    auto* holder = ValueTipHolder::instance();
+    if (holder == nullptr)
+        return false;
+    static double t = 1000.0;
+    t += ms / 1000.0;
+    return holder->tip.movingForCheck() && holder->tip.frame (t);
+}
+
+juce::Rectangle<int> valueTipBoundsForCheck()
+{
+    auto* holder = ValueTipHolder::instance();
+    return holder != nullptr ? holder->tip.getBounds() : juce::Rectangle<int>();
 }
 
 bool valueTipShown()

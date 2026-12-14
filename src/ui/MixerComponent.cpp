@@ -32,6 +32,7 @@
 #include "ui/PaintAB.h"
 
 #include "core/Patcherize.h"
+#include "core/TrackSpacers.h" // round 190yv (issue #503: the Mixer's visual spacers)
 #include "core/Rack.h"
 #include "core/FlpImport.h"
 #include "engine/FlStudio.h"
@@ -518,6 +519,9 @@ void MixerStrips::layoutStrips()
         hidden[(std::size_t) c] = true;
     dockGaps.clear();
     separatorLines.clear();
+    spacerBands.clear(); // (issue #503, round 190yv)
+    const auto spaced = spacersShown() && spacers::mixer::any (song);
+    layoutSpaced = spaced;
     vcaXs.clear();
     loudnessX = hiddenX;
     phaseX = hiddenX; // (round 190y1)
@@ -587,6 +591,11 @@ void MixerStrips::layoutStrips()
                 bedChannels = surround::layoutOf (song.masterChannels);
                 x += bedWidthFor (bedChannels);
             }
+            if (spaced && track.spacerAfter) // issue #503 (round 190yv): the visual spacer's band right of the strip
+            {
+                spacerBands.push_back ({ x, dock });
+                x += spacers::mixer::gapWidth;
+            }
             any = true;
             first = false;
             afterMaster = t == 0;
@@ -610,6 +619,13 @@ void MixerStrips::layoutStrips()
         }
     }
     contentWidth = x + 8;
+}
+
+// Issue #503 (round 190yv): the Pattern layout's Mixer only (the Simple and Clip-launch layouts line strips up with their
+// tracks), and the extra on
+bool MixerStrips::spacersShown() const noexcept
+{
+    return spacers::mixer::enabled && layoutstyle::current() == layoutstyle::Style::pattern;
 }
 
 MixerDock MixerStrips::dockOf (int track) const noexcept
@@ -2198,6 +2214,14 @@ void MixerStrips::paint (juce::Graphics& g)
     // between them, so each strip's parts are drawn only where the frame's region (not its bounds) reaches them
     const auto needs = [&g] (juce::Rectangle<int> area) { return g.clipRegionIntersects (area.expanded (3)); };
     g.fillAll (colour::areas::mixer()); // (issue #422: the Mixer's deeper well; its lit top edge below)
+    if (layoutSpaced != (spacersShown() && spacers::mixer::any (song))) // (issue #503: the extra or the layout switched)
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MixerStrips> (this)] {
+            if (safe != nullptr)
+            {
+                safe->updateSize();
+                safe->repaint();
+            }
+        });
     if (colour::areas::tones && clip.getY() <= 0)
     {
         g.setColour (colour::areas::mixerEdge());
@@ -2220,6 +2244,18 @@ void MixerStrips::paint (juce::Graphics& g)
         for (auto [gx, d] : dockGaps)
             if (d == dock)
                 g.fillRect (gx + shift - 3, 0, 6, getHeight());
+        // issue #503 (round 190yv): each visual spacer, the Playlist's band turned upright (the darkest tone, a line at each
+        // edge), down to the routing lane (its wires run on under it)
+        for (auto [bx, d] : spacerBands)
+            if (d == dock)
+            {
+                const juce::Rectangle<int> band (bx + shift, 0, spacers::mixer::gapWidth, laneTop());
+                g.setColour (colour::bg0);
+                g.fillRect (band);
+                g.setColour (colour::border);
+                g.fillRect (band.withWidth (1));
+                g.fillRect (band.withLeft (band.getRight() - 1));
+            }
     };
 
     for (auto pass : { MixerDock::middle, MixerDock::left, MixerDock::right })
@@ -5084,7 +5120,8 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
         // LYNX's addition (round 177a): a group folds to its bus strip, or to a slim tab when it has no bus
         const auto canFold = mixerops::canFold (song, t);
         const auto folded = mixerops::isFolded (song, t);
-        menu.addItem (folded ? tr ("Unfold group") : tr ("Fold group"), canFold, false, [this, t] {
+        // (round 190yv, audit K-consistency 5c36e6: #429's one name + tick, not a reworded "Unfold group")
+        menu.addItem (tr ("Fold group"), canFold, folded, [this, t] {
             engine.editSong ([t] (Song& s) { mixerops::toggleFold (s, t); });
             updateSize();
         });
@@ -5096,6 +5133,29 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             engine.editSong ([] (Song& s) { mixerops::foldAll (s, false); });
             updateSize();
         });
+        // issue #503 (round 190yv, LYNX extra, REAPER's "Visual spacer"; the Playlist track menu's twin): an empty band left or
+        // right of the selected strips, a view only (FL's Separator above keeps the groups)
+        if (spacersShown())
+        {
+            juce::PopupMenu spacing;
+            const auto edit = [this, targets] (int how) {
+                engine.editSong (undonames::Action::insertEdit, [targets, how] (Song& s) {
+                    if (how < 0)
+                        spacers::mixer::insertLeft (s, targets);
+                    else if (how > 0)
+                        spacers::mixer::insertRight (s, targets);
+                    else
+                        spacers::mixer::removeAround (s, targets);
+                });
+                updateSize();
+                repaint();
+            };
+            spacing.addItem (tr ("Insert spacer left"), spacers::mixer::canInsertLeft (song, targets), false, [edit] { edit (-1); });
+            spacing.addItem (tr ("Insert spacer right"), spacers::mixer::canInsertRight (song, targets), false, [edit] { edit (1); });
+            spacing.addSeparator();
+            spacing.addItem (tr ("Remove spacers"), spacers::mixer::anyAround (song, targets), false, [edit] { edit (0); });
+            menu.addSubMenu (tr ("Visual spacer"), spacing);
+        }
 
         // LYNX's addition (round 177a): VCA faders, their strips left of the Master
         std::vector<int> members;

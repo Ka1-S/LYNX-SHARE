@@ -40,6 +40,8 @@ struct Palette
 constexpr double textContrastFloor = 4.5;
 constexpr double partContrastFloor = 3.0;
 constexpr double disabledContrastFloor = 3.0;
+// round 190yv: a background this dark (pure black, the "High contrast" preset) gets derivePalette's high-contrast lifts
+constexpr double highContrastLuminance = 0.002;
 // `colour` moved away from `background` (towards white on a dark one, black on a light one) just far enough to reach
 // `ratio`; unchanged when it already does.
 std::uint32_t withContrast (std::uint32_t colour, std::uint32_t background, double ratio);

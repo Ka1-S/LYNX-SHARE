@@ -165,9 +165,14 @@ void typeValue (juce::Component& target, const ValueSpec& spec, double current, 
 // `control` is the control's area in `over`'s coordinates; the tip sits above it.
 void showValueTip (juce::Component& over, juce::Rectangle<int> control, const juce::String& text);
 void flashValueTip (juce::Component& over, juce::Rectangle<int> control, const juce::String& text);
+// issue #501 (round 190yv): the hover read-out's showValueTip, which glides after the pointer and fades in (Animations on)
+void showHoverValueTip (juce::Component& over, juce::Rectangle<int> control, const juce::String& text);
 // (issue #299, round 190ri; tests) one pass of the tip's watch now — true when it hid the tip — and whether it shows
 bool checkValueTipNow();
 bool valueTipShown();
+// issue #501 (round 190yv): checks step the read-out's glide / fade by hand; its bounds now
+bool stepValueTipForCheck (double ms);
+juce::Rectangle<int> valueTipBoundsForCheck();
 void hideValueTip();
 
 // --- hints -----------------------------------------------------------------------------------------

@@ -77,6 +77,9 @@ public:
     juce::Rectangle<int> cardBoundsForSnapshot() const;    // where the ring is drawn now (window coordinates; empty: no target)
     juce::String targetIdForSnapshot() const;  // the component ID it rings
     void clickForSnapshot (const juce::String& button); // "next", "back", "do", "skip", "close", "save", "demo"
+    // round 190yv (C-toolsGuide 7e57eb): the card's keys (Enter = Next, Left = Back, Esc = Close) as the main window's key
+    // listener gets them while the card shows; true = the card took the key
+    bool keyForCheck (const juce::KeyPress& key);
 
     class Card;
     class Layer;
@@ -87,6 +90,7 @@ private:
     void hideCard();
     void update();             // the card's text and the ring's target
     bool cardShowing() const noexcept; // in its window (as a child component or a native child window, round 190fc)
+    bool keysWanted() const;   // round 190yv: the card's Enter / Left / Esc act now
     void save();
     void clicked (const juce::String& what);
 

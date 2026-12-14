@@ -513,6 +513,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     PianoRollComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
     PlaylistComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
     ChannelRackComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yl)
+    SimpleDock::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yv, aca108)
     // round 190yl (C-controlMenu 846138): Live's Edit MIDI Map / Edit Key Map in a control's menu (Clip-launch)
     ui::onValueMenuEditMap = [this] (bool keyMode, const AutomationTarget& target) {
         setMapMode (keyMode ? remotemap::Mode::key : remotemap::Mode::midi);
@@ -1665,6 +1666,7 @@ MainComponent::~MainComponent()
     PianoRollComponent::shortcutText = nullptr;
     PlaylistComponent::shortcutText = nullptr;
     ChannelRackComponent::shortcutText = nullptr;
+    SimpleDock::shortcutText = nullptr; // (round 190yv)
     ui::onValueMenuEditMap = nullptr;
     saveUiSettings();
     workspace.saveState (true);
@@ -9523,7 +9525,9 @@ juce::String MainComponent::idleHint() const
     const auto shortcuts = keyMarkup ("help.shortcuts"), play = keyMarkup ("transport.playStop");
     const auto first = keyMarkup ("panel.playlist"), last = keyMarkup ("panel.mixer");
     const auto windows = first.isNotEmpty() && last.isNotEmpty() ? first + "-" + last : first + last;
-    const auto simple = layoutStyle == layoutstyle::Style::simple;
+    // (round 190yv, audit K-consistency c9b8d2: the Clip-launch layout leaves FL's F5-F9 windows out too; Live moves between
+    // its views with Tab and Alt+0..7, not F-keys)
+    const auto simple = layoutStyle == layoutstyle::Style::simple || layoutStyle == layoutstyle::Style::clipLaunch;
     if (shortcuts == "[F1]" && play == "[Space]" && windows == "[F5]-[F9]" && ! simple)
         return tr ("Point at anything for help  [F1] shortcuts  [F5]-[F9] windows  [Space] play/stop");
     juce::String text = tr ("Point at anything for help");
@@ -13620,7 +13624,7 @@ void MainComponent::updateHoverValue (juce::Component* hovered, const ui::Hint& 
     hoverTipShown = true;
     hoverTipText = hint.value;
     hoverTipAt = at;
-    ui::showValueTip (*hovered, juce::Rectangle<int> (1, 18).withCentre (hovered->getLocalPoint (nullptr, at)), hint.value);
+    ui::showHoverValueTip (*hovered, juce::Rectangle<int> (1, 18).withCentre (hovered->getLocalPoint (nullptr, at)), hint.value); // (#501, round 190yv: it glides)
 }
 
 void MainComponent::refreshTweakReadout()

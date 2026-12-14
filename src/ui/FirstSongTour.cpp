@@ -178,7 +178,8 @@ private:
 
 // --- the step card ---------------------------------------------------------------------------------------------------------
 class FirstSongTour::Card final : public juce::Component,
-                                  private juce::Timer
+                                  private juce::Timer,
+                                  private juce::KeyListener
 {
 public:
     static constexpr int width = 380, height = 184;
@@ -237,6 +238,45 @@ public:
 
     void startFollowing() { startTimer (250); }
     void stopFollowing() { stopTimer(); }
+
+    // round 190yv (toolsGuide 7e57eb): the card's keys without its focus. It listens on the window it is shown in (the
+    // main window's content), whose listeners hear a key before the window's own keys (the key map) but after the focused
+    // part of the song, so a text field, the song's own keys and Space keep theirs. Plain keys only: Enter = the card's
+    // main button (Next; on the end card Save as a file...), Left = Back, Esc = Close. Only while the card shows.
+    void listenTo (juce::Component& window)
+    {
+        if (keysFrom.getComponent() == &window)
+            return;
+        stopListening();
+        keysFrom = &window;
+        window.addKeyListener (this);
+    }
+    void stopListening()
+    {
+        if (auto* w = keysFrom.getComponent())
+            w->removeKeyListener (this);
+        keysFrom = nullptr;
+    }
+    using juce::Component::keyPressed;
+    bool keyPressed (const juce::KeyPress& key, juce::Component*) override
+    {
+        if (key.getModifiers().isAnyModifierKeyDown())
+            return false;
+        juce::String name;
+        if (key.isKeyCode (juce::KeyPress::returnKey))
+            name = step >= tour::stepCount ? "save" : "next";
+        else if (key.isKeyCode (juce::KeyPress::leftKey))
+            name = "back";
+        else if (key.isKeyCode (juce::KeyPress::escapeKey))
+            name = "close";
+        if (name.isEmpty() || ! owner.keysWanted())
+            return false;
+        auto* b = button (name);
+        if (b == nullptr || ! b->isVisible() || ! b->isEnabled())
+            return false;
+        owner.clicked (name);
+        return true;
+    }
     std::function<void()> follow; // where the ring and the card go (the window's layout may change at any time)
 
     juce::TextButton* button (const juce::String& name)
@@ -334,6 +374,12 @@ private:
     int step = 0;
     bool stepDone = false;
     juce::TextButton close, skipButton, backButton, doButton, nextButton, saveButton, demoButton;
+    juce::Component::SafePointer<juce::Component> keysFrom; // (round 190yv: the window listened to)
+
+public:
+    ~Card() override { stopListening(); }
+    bool listeningForCheck() const noexcept { return keysFrom != nullptr; }
+    bool keyForCheck (const juce::KeyPress& key) { return keyPressed (key, keysFrom.getComponent()); }
 };
 
 // --- the Welcome screen ------------------------------------------------------------------------------------------------------
@@ -635,6 +681,7 @@ void FirstSongTour::showCard()
     card->toFront (false);
     nativechild::keepFloatersInFront();
     card->startFollowing();
+    card->listenTo (*window); // round 190yv (7e57eb): Enter / Left / Esc reach the card, the focus stays with the song
     update();
 }
 
@@ -652,6 +699,7 @@ void FirstSongTour::hideCard()
     if (card != nullptr)
     {
         card->stopFollowing();
+        card->stopListening(); // (round 190yv)
         if (auto* p = card->getParentComponent())
             p->removeChildComponent (card.get());
     }
@@ -812,6 +860,14 @@ void FirstSongTour::setPulseForSnapshot (float phase)
 {
     if (layer != nullptr)
         layer->setPhaseForSnapshot (phase);
+}
+
+// round 190yv (7e57eb): the card's keys act only while it is on screen, and leave Esc to a MIDI learn that waits for it
+bool FirstSongTour::keysWanted() const { return cardShowing() && ! engine.isLearningMidi(); }
+
+bool FirstSongTour::keyForCheck (const juce::KeyPress& key)
+{
+    return card != nullptr && card->listeningForCheck() && card->keyForCheck (key);
 }
 
 bool FirstSongTour::pulsingForCheck() const { return layer != nullptr && layer->pulsing(); }

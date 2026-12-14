@@ -1202,7 +1202,12 @@ private:
         {
             if (chosen < 0 && t.accent == spec.accent && t.background == spec.background && ! spec.hasAdjustments() && ! spec.hasDots())
                 chosen = (int) items.size();
-            items.push_back ({ lynx::utf8text::toJuce (t.name) + (items.empty() ? " " + tr ("(default)") : juce::String()), t, {}, {} });
+            // (round 190yv: the built-in names as "@theme preset: <name>" words: "Light" / "High contrast" are translated, LYNX,
+            // Ocean... have no entry and stay as they are)
+            static const char* const translatedNames[] = { TR_NOOP ("@theme preset: Light"), TR_NOOP ("@theme preset: High contrast") };
+            juce::ignoreUnused (translatedNames);
+            const auto shown = trc (("@theme preset: " + t.name).c_str());
+            items.push_back ({ shown + (items.empty() ? " " + tr ("(default)") : juce::String()), t, {}, {} });
         }
         auto files = userThemesFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + fileExtension);
         files.sort();

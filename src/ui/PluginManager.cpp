@@ -18,6 +18,7 @@
 #include "ui/PaintStamp.h"
 #include "ui/TextCache.h"
 #include "ui/ToolWindow.h"
+#include "ui/ValueControl.h"
 
 namespace lynx
 {
@@ -188,6 +189,21 @@ public:
         static const char* filterIds[] { "all", "instruments", "effects", "favourites", "failed", "hidden" };
         for (int i = 0; i < filterCount; ++i)
             filterButtons[(std::size_t) i].setComponentID (juce::String ("pluginManager.filter.") + filterIds[i]);
+
+        // round 190yv (pluginManager 7eb558): what each control does, in the hint bar (the table's cells keep their tooltips)
+        ui::setHint (search, tr ("Search the plugins by name, vendor, format or file."));
+        const char* filterHints[] = { TR_NOOP ("Show every plugin."), TR_NOOP ("Show only instruments."), TR_NOOP ("Show only effects."),
+                                      TR_NOOP ("Show only your favorite plugins."), TR_NOOP ("Show the plugins the scan couldn't load."),
+                                      TR_NOOP ("Show the plugins left out of the plugin lists.") };
+        for (int i = 0; i < filterCount; ++i)
+            ui::setHint (filterButtons[(std::size_t) i], tr (filterHints[i]));
+        ui::setHint (scanNew, tr ("Scan the plugin folders for plugins that are not listed yet."));
+        ui::setHint (rescanAll, tr ("Rescan all plugins, even if they were already scanned before"));
+        ui::setHint (stop, tr ("Stop the scan. The plugins found so far stay listed."));
+        ui::setHint (skip, tr ("Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later."));
+        ui::setHint (foldersButton, tr ("Choose the folders the scan looks in."));
+        ui::setHint (addFile, tr ("Add one plugin file to the list."));
+        ui::setHint (table, tr ("Plugin list: click the star to make a plugin a favorite. Right-click a plugin for more."), true);
 
         lastFinished = host.backgroundScan().finished;
         reload();

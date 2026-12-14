@@ -19,6 +19,7 @@
 #include "ui/FrameTicker.h"
 #include "ui/I18n.h"
 #include "ui/PaintAB.h"
+#include "ui/RowHover.h"
 #include "ui/ShortcutManager.h"
 #include "ui/TextCache.h"
 #include "ui/Theme.h"
@@ -351,7 +352,25 @@ struct TrackerComponent::Impl
         : owner (o), engine (e), frames (o, [this] (double) { return frameStep(); }, 60.0)
     {
         preview.setSender ([this] (int channel, int key, float velocity, bool on) { engine.sendLiveNote (channel, key, velocity, on); });
+        // round 190yv (tracker 15fb3c): the row under the mouse, as LYNX's other lists. Kept as a place on screen (rows
+        // from the top of the view), so a wheel or the playhead's follow scrolling under a still mouse tints the row now there
+        rowHover.attach (
+            owner,
+            [this] (juce::Point<int> p) {
+                const auto rows = rowsArea();
+                if (! rows.contains (p))
+                    return -1;
+                const auto slot = (p.y - rows.getY()) / std::max (1, rowHeight);
+                return owner.firstRow + slot < owner.layout.rows ? slot : -1;
+            },
+            [this] (int slot) {
+                if (slot >= 0)
+                    owner.repaint (rowRect (owner.firstRow + slot));
+            });
     }
+
+    ui::RowHover rowHover; // (round 190yv: see the constructor)
+    std::int64_t hoveredRow() const { return rowHover.row() >= 0 ? owner.firstRow + rowHover.row() : (std::int64_t) -1; }
 
     const Song& song() const { return engine.getSong(); }
 
@@ -912,6 +931,11 @@ struct TrackerComponent::Impl
         const auto& l = owner.layout;
         g.setColour (rowColour (r, plain));
         g.fillRect (rr);
+        if (! plain && r == hoveredRow()) // round 190yv (15fb3c): a light tint: bg3 is already the bar rows' colour here
+        {
+            g.setColour (colour::textPrimary.withAlpha (0.04f));
+            g.fillRect (rr);
+        }
         const auto playing = ! plain && r == owner.playRow;
         if (! plain && r == owner.cursor.row && ! playing)
         {
@@ -1720,7 +1744,8 @@ void TrackerComponent::paint (juce::Graphics& g)
         }
         const auto cached = i.useChunks && ui::paintCache() && wholePixels && lastRow > firstRow;
         // the rows painted straight over the chunks: the cursor's, the playhead's and the block's
-        const auto straight = [&] (std::int64_t r) { return r == playRow || r == cursor.row || (hasSel && r >= sel.row0 && r <= sel.row1); };
+        const auto hovered = i.hoveredRow(); // (round 190yv: the row under the mouse is painted straight too)
+        const auto straight = [&] (std::int64_t r) { return r == playRow || r == cursor.row || r == hovered || (hasSel && r >= sel.row0 && r <= sel.row1); };
         if (! cached)
         {
             // no cache: every row as before the cache (the backgrounds and numbers, the numbers' line, then the tracks)
@@ -2275,6 +2300,9 @@ void TrackerComponent::setCursorForCheck (const tracker::Cursor& c)
     impl->ensureVisible();
     repaint();
 }
+
+void TrackerComponent::setHoverForCheck (int slot) { impl->rowHover.setForCheck (slot); }
+std::int64_t TrackerComponent::hoveredRowForCheck() const { return impl->hoveredRow(); }
 
 void TrackerComponent::setSelectionForCheck (const tracker::Cursor& from, const tracker::Cursor& to)
 {

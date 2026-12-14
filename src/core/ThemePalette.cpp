@@ -122,6 +122,18 @@ Palette derivePalette (std::uint32_t accentIn, std::uint32_t backgroundIn)
     p.textSecondary = withContrast (p.textSecondary, p.bg3, textContrastFloor);
     p.textDisabled = withContrast (p.textDisabled, p.bg3, disabledContrastFloor);
     p.outline = withContrast (p.outline, p.bg4, partContrastFloor); // (controls also sit on bg4 toolbars)
+    // round 190yv (the "High contrast" preset, audit K-a11yVision 5217cf): a pure black background asks for the most
+    // contrast — the hairlines and outlines reach the parts' floor against every surface they divide (not only bg4), the
+    // secondary text WCAG AAA (7:1), the disabled text the text floor (4.5:1). Only lifts: every floor above still holds
+    if (relativeLuminance (background) < highContrastLuminance)
+    {
+        p.border = withContrast (p.border, p.bg2, partContrastFloor);
+        p.borderStrong = withContrast (p.borderStrong, p.bg3, partContrastFloor + 1.0);
+        p.outline = withContrast (p.outline, p.bg4, partContrastFloor + 1.0);
+        p.gridBar = withContrast (p.gridBar, p.rowWhite, partContrastFloor);
+        p.textSecondary = withContrast (p.textSecondary, p.bg3, 7.0);
+        p.textDisabled = withContrast (p.textDisabled, p.bg3, textContrastFloor);
+    }
     return p;
 }
 
@@ -471,6 +483,11 @@ const std::vector<Spec>& builtInThemes()
         return std::vector<Spec> {
             make ("LYNX", defaultAccent, defaultBackground), make ("Ocean", 0xff3d8bfd, 0xff12161d), make ("Emerald", 0xff2fbf71, 0xff131715),
             make ("Amber", 0xfff0a020, 0xff17150f),          make ("Violet", 0xff9d6bff, 0xff16141c), make ("Graphite", 0xffd5d8de, 0xff141414),
+            // round 190yv (owner decision D1 of 190yl, audit K-a11yVision 5217cf / 79c356, K-theme 81e3bb): a light preset (LYNX's
+            // red on a light grey: derivePalette's light branch, dark text) and a high-contrast one (pure black, a yellow accent
+            // so the accent no longer shares the record red, which stays red: owner decision C4). Names shown translated
+            // (ThemeSettings: the "@theme preset: " words)
+            make ("Light", defaultAccent, 0xffe8e8ec), make ("High contrast", 0xffffd60a, 0xff000000),
         };
     }();
     return all;

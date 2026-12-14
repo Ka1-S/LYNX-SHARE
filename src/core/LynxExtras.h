@@ -168,6 +168,10 @@ inline constexpr Item items[] = {
     { "simple.wheelByTrack", TR_NOOP ("Simple workflow"), TR_NOOP ("The mouse wheel scrolls one track at a time"),
       TR_NOOP ("In the Simple layout each notch of the mouse wheel scrolls the Playlist by exactly one track, whatever the tracks' heights, so a track's top always lines up with the top of the pane. Off: the wheel scrolls freely by a fixed distance. A trackpad always scrolls freely. Its only switch is here."),
       "ui-options.txt:simpleWheelByTrack" },
+    // round 190yv (190vp owner question B-Q2, FL Studio Mobile 5.0's paste preview; core/PastePreview.h)
+    { "simple.pastePreview", TR_NOOP ("Simple workflow"), TR_NOOP ("Paste shows where the clips land first"),
+      TR_NOOP ("In the Simple layout Ctrl+V first shows a ghost of the copied clips that follows the mouse along the timeline, as FL Studio Mobile does; a click drops them there, Enter drops them where the ghost is and Esc cancels. The clips keep their tracks. Off: Ctrl+V pastes at once at the playhead. The Pattern layout keeps FL Studio's paste. Its only switch is here."),
+      "ui-options.txt:pastePreview" },
     { "record.lastLoopPassPlays", TR_NOOP ("Recording"), TR_NOOP ("After loop recording, only the last pass plays"),
       TR_NOOP ("The earlier passes stay under it, muted, to pick from. Also in the recording options menu."),
       "ui-options.txt:recordLastPassPlays" },
@@ -330,6 +334,11 @@ inline constexpr Item items[] = {
     { "playlist.trackSpacers", TR_NOOP ("Playlist"), TR_NOOP ("Visual spacers between Playlist tracks (LYNX)"),
       TR_NOOP ("The Playlist track menu gets Visual spacer: Insert spacer above or below the selected tracks leaves an empty band there, to set groups of tracks apart (the drums from the vocals, a reference track at the top), as in REAPER. Remove spacers takes them away. The spacers are saved with the project; nothing that plays changes. Off: the menu goes and the tracks sit together, as in FL Studio; the spacers stay in the project. Its only switch is here."),
       "ui-options.txt:trackSpacers" },
+    // issue #503 for the Mixer (round 190yv): the same band between Mixer strips; FL's Mixer has its own Separator (a line
+    // that also sets groups apart), this one is a view only (on: nothing shows until a spacer is inserted)
+    { "mixer.trackSpacers", TR_NOOP ("Mixer"), TR_NOOP ("Visual spacers between Mixer strips (LYNX)"),
+      TR_NOOP ("The Mixer track menu gets Visual spacer: Insert spacer left or right of the selected strips leaves an empty band there, to set groups of strips apart, as in REAPER. Unlike FL Studio's Separator it does not make a group. Remove spacers takes them away. The spacers are saved with the project; nothing that plays changes. Off: the menu goes and the strips sit together, as in FL Studio; the spacers stay in the project. Its only switch is here."),
+      "ui-options.txt:mixerSpacers" },
     { "playlist.pinnedTracks", TR_NOOP ("Playlist"), TR_NOOP ("Pin tracks to the top of the Playlist (LYNX)"),
       TR_NOOP ("The Playlist track menu gets Pin to top: a pinned track stays in a band under the ruler while the other tracks scroll under it, as in REAPER (a pinned group header takes its group along). The pins are saved with the project. Off: the menu item goes and every track scrolls, as in FL Studio; the pins stay in the project. Its only switch is here."),
       "ui-options.txt:pinnedTracks" },

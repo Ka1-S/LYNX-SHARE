@@ -3,6 +3,7 @@
 #include <mutex>
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/ClipCues.h" // (issues #376, #377)
+#include "core/PastePreview.h" // round 190yv (B-Q2)
 #include "core/KeyRegions.h"     // round 190ti (Add key marker)
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
 #include "core/MixerRows.h"    // round 190so (#294, #295)
@@ -2999,7 +3000,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             smallClips.fill (g);
         }
         if (live)
+        {
             paintLiveEnvelopeLanes (g, grid); // round 190oo (CS-19; nothing without automation clip lanes)
+            paintLiveDropText (g, grid); // round 190yv (83dd16): Live's "Drop Files and Devices Here" below the last track
+        }
 
         // round 190jr: the Simple layout's region loop handles (BandLab's circular arrow at a region's top right)
         if (simpleHeaders)
@@ -4361,6 +4365,7 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
 {
     deleteFade.paint (g, gridArea()); // (issue #250: nothing while no clip is fading)
     paintDropGhost (g); // (round 190im: a drag's landing place)
+    paintPastePreview (g); // (round 190yv, B-Q2: the Simple layout's paste ghost)
     paintFolderDrop (g); // round 190jf (B17)
     if (headerGripLit || drag == Drag::headerWidth) // round 190jq (issue #164): the edge being dragged, in the accent
     {
@@ -7105,6 +7110,8 @@ ui::Hint PlaylistComponent::hoverForSnapshot()
 void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
 {
     if (touchInput.mouseDown (e)) // round 190pm (P23): a finger in Touch mode is held back until it means something
+        return;
+    if (pastePreviewMouseDown (e)) // round 190yv (B-Q2): the Simple layout's paste preview takes the press
         return;
     // round 190so (#295): a press on a wide header meter's value resets it (Alt: every one); the rest of the column and FL's
     // strip keep their gestures
@@ -16023,8 +16030,8 @@ bool PlaylistComponent::runAction (const std::string& id)
     if (is ("playlist.cut")) { copySelection(); deleteSelection(); return true; }
     if (is ("playlist.paste"))
     {
-        if (! pasteSystemFiles()) // issue #366 (round 190tp): files copied in the file manager after LYNX's own copy
-            pasteClips();
+        if (! pasteSystemFiles() && ! startPastePreview()) // issue #366 (round 190tp): files copied in the file manager after LYNX's
+            pasteClips(); // own copy; round 190yv (B-Q2): Simple shows where the clips land first
         return true;
     }
     // issue #365 (round 190tp, LYNX's own: FL 2026 has no key for it, only Shift+wheel and the menu's Move up / down)
@@ -17234,6 +17241,8 @@ bool PlaylistComponent::handleKey (const juce::KeyPress& key)
     const auto cmd = mods.isCommandDown();
     const auto code = key.getKeyCode();
     const auto letter = keys::letterOfKeyCode (code); // (0 for F-keys, numpad, arrows: issue #12)
+    if (pastePreviewKey (key)) // round 190yv (B-Q2): Enter / Esc end the Simple layout's paste preview
+        return true;
 
     // issue #339 (round 190st, LYNX extra): Escape while the Slice tool is held drops the cut; the release then does
     // nothing (FL 2026 cuts on release whatever is pressed: core/SliceExtras.h)
@@ -17334,6 +17343,7 @@ void PlaylistComponent::refreshToolKeys (const std::function<juce::String (const
 
 void PlaylistComponent::mouseMove (const juce::MouseEvent& e)
 {
+    pastePreviewMouseMove (e.getPosition(), ! e.mods.isAltDown()); // round 190yv (B-Q2): the paste ghost follows (Alt: off the grid)
     updateHover (e.getPosition(), e.mods);
     // round 190y0 (issue #426): a range's edge can be dragged (PlaylistRange190pa.inc; round 190y2: Shift / Alt too, any range of the set)
     if (! engine.getSong().trackRange.empty() && rangeEditsOn() && rangeLayout() != rangeedit::Layout::clipLaunch && ! flmods::ctrl (e.mods)
@@ -20851,6 +20861,8 @@ int PlaylistComponent::flHeaderWidthNow() noexcept
 
 #include "PlaylistPoints190lw.inc" // issue #207 (round 190lw)
 #include "PlaylistRange190pa.inc" // round 190pa (research190oe P14): ranges on chosen tracks
+#include "PlaylistPastePreview190yv.inc" // round 190yv (B-Q2): the Simple layout's paste preview
+#include "PlaylistLiveDrop190yv.inc" // round 190yv (83dd16): the Clip-launch Arrangement's drop area text
 #include "PlaylistStretch190st.inc" // round 190st (#314, #316, #291)
 
 } // namespace lynx

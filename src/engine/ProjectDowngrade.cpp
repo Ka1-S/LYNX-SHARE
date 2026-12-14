@@ -2704,6 +2704,10 @@ void toRelease0133 (juce::var& root, Losses& lost)
         drop (*o, "moreRanges");
         drop (*o, "playlistTrackSpacers"); // (issue #503, round 190yr: visual spacers, a view; also without a line)
     }
+    if (auto* mixer = arrayOf (root["mixer"])) // (issue #503, round 190yv: the Mixer's spacers, the same: a view, no line)
+        for (auto& m : *mixer)
+            if (auto* o = objectOf (m))
+                drop (*o, "spacerAfter");
     flattenEffects (root, { "diptych" },
                     TR_NOOP ("Diptych (the dimension chorus) is not in this release: it becomes a switched-off Utility in its slot, and its automation does nothing ({0})"),
                     lost);

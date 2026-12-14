@@ -1069,6 +1069,15 @@ public:
         {
             for (const auto& p : *modelTable->params)
                 addModelParam (def, p);
+            // round 190yv (190y9's follow-up): BooBass's Bass / Mid / Treble now come from its table (FL's parameter menu,
+            // automation shown on the knob); their text in percent of the 0…65535 travel, as FL's hint shows them
+            // ("Bass: 25%", 190y9 capture b4c)
+            if (boobass)
+                for (auto& k : knobs)
+                {
+                    k->textFromValueFunction = [] (double v) { return juce::String (juce::roundToInt (v / 65535.0 * 100.0)) + "%"; };
+                    k->updateText();
+                }
             // Toxic Biohazard without the user's DLL: the drawn wave (0) and the sine (1) only — the built-in waves
             // 2…32 are FL's files
             if (toxic && ! toxicDllUsable (def.samplePath) && dataSource != natives::DataSource::own && dataSource != natives::DataSource::ownForFl)
