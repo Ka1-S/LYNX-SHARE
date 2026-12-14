@@ -218,6 +218,26 @@ struct MidiExportLoss
 };
 std::vector<MidiExportLoss> midiExportLosses (const Song& song);
 
+// Round 190yw (audit G-midiExport f96c3d: "no CC / pitch-bend export of automation"): the controller events File › Export ›
+// MIDI file writes beside each channel's notes. Channel volume / pan as CC 7 / 10 on FL's MIDI import law turned round
+// (FL's import sets the channel's 0…12800 to CC × 100, REA_rodada167i §1.6, so CC = round (value × 128), at most 127): the
+// channel's own level at tick 0 when it is not FL's default (or when it is automated), then its automation clips (song
+// mode, sampled every 1/32 note, a change written when the CC value changes) and its pattern events. A channel's MIDI
+// controller parameters (core/MidiControls.h: CC n, the pitch bend of a MIDI channel) go out as that CC / pitch bend.
+// `midiChannel` 1…16, or 0 = the MIDI channels the channel's notes use (their colours). Keyed by LYNX channel; each list
+// sorted by tick. `patternIndex` < 0: what saveSong writes (the arrangement in song mode, else the current pattern).
+struct MidiControllerEvent
+{
+    std::int64_t tick = 0;
+    int cc = 0;          // 0…127, or −1 = pitch bend
+    int value = 0;       // 0…127 (pitch bend 0…16383)
+    int midiChannel = 0; // 1…16, 0 = the notes' channels
+    bool operator== (const MidiControllerEvent&) const = default;
+};
+std::map<int, std::vector<MidiControllerEvent>> midiExportControllers (const Song& song, int patternIndex = -1);
+// Whether the MIDI export writes automation of `t` (channel volume / pan, a channel's MIDI CC or pitch bend parameter).
+bool midiExportWrites (const AutomationTarget& t) noexcept;
+
 // Remembered between sessions as "key=value" lines; unknown or bad values fall back to the defaults (clamped).
 std::string toText (const Options& o);
 Options fromText (const std::string& text);

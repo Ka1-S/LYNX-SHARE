@@ -10,11 +10,14 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <set>
 #include <sstream>
+#include <tuple>
 
 #include "core/ChannelLoops.h" // round 190y9
+#include "core/MidiControls.h"
 #include "core/MixerOps.h"
 #include "core/Patcher.h"
 #include "core/Fpc.h"
@@ -406,6 +409,136 @@ std::vector<Note> midiExportNotes (const Song& original)
                     out.push_back (n);
 
     std::stable_sort (out.begin(), out.end(), [] (const Note& a, const Note& b) { return a.start < b.start; });
+    return out;
+}
+
+bool midiExportWrites (const AutomationTarget& t) noexcept
+{
+    return t.index >= 0
+           && (t.kind == AutomationTargetKind::channelVolume || t.kind == AutomationTargetKind::channelPan
+               || (t.kind == AutomationTargetKind::channelParam && (midictl::isCc (t.param) || midictl::isPitchBend (t.param))));
+}
+
+std::map<int, std::vector<MidiControllerEvent>> midiExportControllers (const Song& song, int patternIndex)
+{
+    std::map<int, std::vector<MidiControllerEvent>> out;
+    // the target's CC / pitch bend and its MIDI channel (0 = the notes' channels); false for targets not written
+    const auto controllerOf = [] (const AutomationTarget& t, int& cc, int& midiChannel) {
+        if (! midiExportWrites (t))
+            return false;
+        midiChannel = 0;
+        if (t.kind == AutomationTargetKind::channelVolume || t.kind == AutomationTargetKind::channelPan)
+            cc = t.kind == AutomationTargetKind::channelVolume ? 7 : 10;
+        else if (midictl::isCc (t.param))
+            cc = t.param - midictl::ccBase;
+        else
+        {
+            cc = -1;
+            midiChannel = t.param - midictl::pitchBendBase + 1;
+        }
+        return true;
+    };
+    const auto valueOf = [] (int cc, float v) {
+        v = std::clamp (v, 0.0f, 1.0f);
+        if (cc < 0)
+            return (int) std::lround (v * 16383.0f);
+        if (cc == 7 || cc == 10) // (FL's import law turned round: 0…12800 = CC × 100)
+            return std::clamp ((int) std::lround (v * 128.0f), 0, 127);
+        return (int) std::lround (v * 127.0f);
+    };
+    std::map<std::tuple<int, int, int>, int> last; // (channel, cc, MIDI channel) → the value written last
+    const auto add = [&] (int channel, int cc, int midiChannel, std::int64_t tick, float v) {
+        const auto value = valueOf (cc, v);
+        auto& at = last.try_emplace ({ channel, cc, midiChannel }, -1).first->second;
+        if (at == value)
+            return;
+        at = value;
+        out[channel].push_back ({ std::max<std::int64_t> (0, tick), cc, value, midiChannel });
+    };
+    // the channel's own volume / pan before anything moves them (FL's defaults are not written)
+    std::set<std::pair<int, int>> automated; // (channel, cc)
+    const auto noteAutomated = [&] (const AutomationTarget& t) {
+        int cc = 0, mc = 0;
+        if (controllerOf (t, cc, mc))
+            automated.insert ({ t.index, cc });
+    };
+    const auto arrangement = patternIndex < 0 && song.mode == PlayMode::song
+                             && std::any_of (song.playlist.begin(), song.playlist.end(), [] (const Clip& c) { return c.kind == ClipKind::pattern && ! c.muted; });
+    const auto pattern = patternIndex >= 0 ? patternIndex : song.currentPattern;
+    if (arrangement)
+    {
+        for (const auto& c : song.playlist)
+            if (c.kind == ClipKind::automation && ! c.muted && c.automation >= 0 && c.automation < (int) song.automations.size())
+                noteAutomated (song.automations[(std::size_t) c.automation].target);
+            else if (c.kind == ClipKind::pattern && ! c.muted && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
+                for (const auto& lane : song.patterns[(std::size_t) c.pattern].events)
+                    noteAutomated (lane.target);
+    }
+    else if (pattern >= 0 && pattern < (int) song.patterns.size())
+        for (const auto& lane : song.patterns[(std::size_t) pattern].events)
+            noteAutomated (lane.target);
+    const ChannelDef defaults;
+    for (int k = 0; k < (int) song.channels.size(); ++k)
+    {
+        const auto& ch = song.channels[(std::size_t) k];
+        if (std::abs (ch.volume - defaults.volume) > 1.0e-4f || automated.count ({ k, 7 }) != 0)
+            add (k, 7, 0, 0, ch.volume);
+        if (std::abs (ch.pan) > 1.0e-4f || automated.count ({ k, 10 }) != 0)
+            add (k, 10, 0, 0, (ch.pan + 1.0f) * 0.5f);
+    }
+    struct Timed
+    {
+        std::int64_t tick;
+        int channel, cc, midiChannel;
+        float value;
+    };
+    std::vector<Timed> timed;
+    const auto lanePart = [&] (const PatternEvents& lane, std::int64_t from, std::int64_t to, std::int64_t at) {
+        int cc = 0, mc = 0;
+        if (! controllerOf (lane.target, cc, mc) || lane.events.empty() || to <= from)
+            return;
+        timed.push_back ({ at, lane.target.index, cc, mc, lane.valueAt ((double) from) });
+        for (const auto& e : lane.events)
+            if (e.tick > from && e.tick < to)
+                timed.push_back ({ at + (e.tick - from), lane.target.index, cc, mc, e.value });
+    };
+    if (arrangement)
+    {
+        for (const auto& c : song.playlist)
+        {
+            if (c.muted || c.length <= 0)
+                continue;
+            if (c.kind == ClipKind::pattern && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
+                for (const auto& lane : song.patterns[(std::size_t) c.pattern].events)
+                    lanePart (lane, c.offset, c.offset + c.length, c.start);
+            if (c.kind != ClipKind::automation || c.automation < 0 || c.automation >= (int) song.automations.size())
+                continue;
+            const auto& a = song.automations[(std::size_t) c.automation];
+            int cc = 0, mc = 0;
+            if (! controllerOf (a.target, cc, mc))
+                continue;
+            // every 1/32 note and every point (a jump lands on its tick)
+            std::vector<std::int64_t> ticks;
+            for (auto t = c.start; t < c.end(); t += ppq / 8)
+                ticks.push_back (t);
+            for (const auto& p : a.points)
+                if (const auto t = c.start + p.tick - c.offset; t > c.start && t < c.end())
+                    ticks.push_back (t);
+            std::sort (ticks.begin(), ticks.end());
+            ticks.erase (std::unique (ticks.begin(), ticks.end()), ticks.end());
+            for (const auto t : ticks)
+                timed.push_back ({ t, a.target.index, cc, mc, a.playAt ((double) (t - c.start + c.offset), (double) t) });
+        }
+    }
+    else if (pattern >= 0 && pattern < (int) song.patterns.size())
+    {
+        const auto& p = song.patterns[(std::size_t) pattern];
+        for (const auto& lane : p.events)
+            lanePart (lane, 0, std::max<std::int64_t> (1, p.effectiveLength (song.meter())), 0);
+    }
+    std::stable_sort (timed.begin(), timed.end(), [] (const Timed& a, const Timed& b) { return a.tick < b.tick; });
+    for (const auto& e : timed)
+        add (e.channel, e.cc, e.midiChannel, e.tick, e.value);
     return out;
 }
 
@@ -1607,28 +1740,24 @@ std::vector<MidiExportLoss> midiExportLosses (const Song& song)
     std::vector<MidiExportLoss> out;
     const auto notes = midiExportNotes (song);
     int slides = 0, panned = 0, fine = 0;
-    std::set<int> channels;
     for (const auto& n : notes)
     {
         slides += n.slide ? 1 : 0;
         panned += std::abs (n.pan) > 1.0e-4f ? 1 : 0;
         fine += std::abs (n.finePitch) > 1.0e-3f ? 1 : 0;
-        channels.insert (n.channel);
     }
+    // (round 190yw: channel volume / pan and a channel's MIDI controller parameters go out as CCs / pitch bend,
+    // midiExportControllers; automation of anything else is still left out)
     int automation = 0;
     if (song.mode == PlayMode::song)
     {
         for (const auto& c : song.playlist)
-            automation += c.kind == ClipKind::automation && ! c.muted ? 1 : 0;
+            automation += c.kind == ClipKind::automation && ! c.muted
+                                  && ! (c.automation >= 0 && c.automation < (int) song.automations.size()
+                                        && midiExportWrites (song.automations[(std::size_t) c.automation].target))
+                              ? 1
+                              : 0;
     }
-    int levels = 0;
-    const ChannelDef defaults;
-    for (const auto k : channels)
-        if (k >= 0 && k < (int) song.channels.size())
-        {
-            const auto& c = song.channels[(std::size_t) k];
-            levels += std::abs (c.volume - defaults.volume) > 1.0e-4f || std::abs (c.pan) > 1.0e-4f ? 1 : 0;
-        }
     const auto add = [&out] (const char* text, int count) {
         if (count > 0)
             out.push_back ({ text, count });
@@ -1637,7 +1766,6 @@ std::vector<MidiExportLoss> midiExportLosses (const Song& song)
     add ("Note slides (written as plain notes: {0})", slides);
     add ("Per-note pan (not written: {0} notes)", panned);
     add ("Per-note fine pitch (not written: {0} notes)", fine);
-    add ("Channel volume and pan (not written: {0} channels)", levels);
     return out;
 }
 } // namespace lynx::exportopts
