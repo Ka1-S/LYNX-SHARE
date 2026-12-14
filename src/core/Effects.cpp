@@ -4947,6 +4947,11 @@ std::string formatEffectParam (EffectKind kind, int param, float v, double bpm)
                 case 26: std::snprintf (text, sizeof (text), "%.0f Hz", 50.0f + 600.0f * v); break;
                 case 27: case 28: std::snprintf (text, sizeof (text), "%.0f Hz", 195.0f * v * v * v + 5.0f); break;
                 case 34: std::snprintf (text, sizeof (text), "%+.1f dB", 30.0f * v - 15.0f); break;
+                // Round 190yu: FL's hint law (front end's value-text routine, Vintage Phaser_x64.dll 0x6eb7f0): Feedback and
+                // Tension read 99·v, the delay mix / feedback and the two depth controls 100·v, all with one decimal
+                // ("Feedback: 74.3%" at raw 4500 of 6000; halves round up as in FL, not to even as printf does).
+                case 2: case 9: std::snprintf (text, sizeof (text), "%.1f%%", std::floor (990.0 * v + 0.5) / 10.0); break;
+                case 14: case 18: case 31: case 32: std::snprintf (text, sizeof (text), "%.1f%%", std::floor (1000.0 * v + 0.5) / 10.0); break;
                 default: std::snprintf (text, sizeof (text), "%.0f%%", v * 100.0f); break;
             }
             return text;
