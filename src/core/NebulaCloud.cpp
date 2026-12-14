@@ -304,6 +304,30 @@ struct Network::Impl
         }
     }
 
+    // round 190yp: the run functions' sample loops on zeros in, from a state of zeros (Network::rest): the lines, the
+    // all-pass interpolators, the matrix all-passes, the cuts, the output offset and the last input stay zeros; the
+    // modulator and the glides move (advance, the lines' length glide), the write positions too
+    void rest (int n) noexcept
+    {
+        if (topology == Topology::none)
+            return;
+        const auto count = topology == Topology::fdn4 || topology == Topology::fdn4Filtered ? 4 : 16;
+        auto gliding = false;
+        for (int i = 0; i < count; ++i)
+            gliding = gliding || length[i] != target[i];
+        for (int k = 0; k < n; ++k)
+        {
+            double ms, mc;
+            advance (ms, mc);
+            if (gliding)
+                for (int i = 0; i < count; ++i)
+                    length[i] += std::clamp (target[i] - length[i], -step[i], step[i]);
+        }
+        pos = (pos + n) & mask;
+        if (topology == Topology::serialQuad || topology == Topology::serialStereo)
+            heldPos = (heldPos + n) & 63;
+    }
+
     void runFdn16 (const float* inL, const float* inR, float* outL, float* outR, int n) noexcept
     {
         static const float norm = (float) (1.0 / std::sqrt (8.0));
@@ -493,5 +517,19 @@ void Network::process (const float* inL, const float* inR, float* outL, float* o
             std::fill (outR, outR + n, 0.0f);
             break;
     }
+}
+void Network::rest (int n, const Controls& c) noexcept
+{
+    auto& m = *impl;
+    if (n <= 0 || m.memory.empty())
+        return;
+    const ScopedFlushDenormals flush; // (as process())
+    if (c.topology != m.topology)
+    {
+        m.clear();
+        m.place (c.topology);
+    }
+    m.aim (c);
+    m.rest (n);
 }
 } // namespace lynx::verbs::cloud

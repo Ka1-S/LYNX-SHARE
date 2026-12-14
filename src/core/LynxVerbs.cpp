@@ -10,6 +10,7 @@
 
 #include "core/Biquad.h"
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 #include "core/NebulaCloud.h"
 
 namespace lynx::verbs
@@ -56,6 +57,7 @@ constexpr double denseRatio[denseCount] = {
 
 constexpr int earlyTaps = 14;
 constexpr int buildTaps = 40;
+constexpr int maxChunk = 64; // round 190yu: law 1's input side runs ahead of the tank in chunks of at most this many samples
 constexpr int maxBandSections = 16;
 
 // a small deterministic generator for tap patterns (the same pattern on every machine)
@@ -99,6 +101,8 @@ struct Line
         buf[(std::size_t) pos] = x;
         pos = (pos + 1) & mask;
     }
+    // round 190yp (exact sleep): n writes of zeros into a line that holds only zeros — its position moves
+    void skip (int n) noexcept { pos = (pos + n) & mask; }
     // d ≥ 1: the sample written d writes ago
     float read (int d) const noexcept { return buf[(std::size_t) ((pos - d) & mask)]; }
     // fractional delay (≥ 2), 4-point Hermite
@@ -224,6 +228,17 @@ struct Shifter
             y += w * w * line.readFrac (2.0 + p * window);
         }
         return 0.5f * y;
+    }
+    // round 190yp (exact sleep): n samples of zeros into a shifter that holds only zeros — what process / process4 move
+    // (the write position and the heads' phase, the same operations per sample)
+    void rest (int n, double ratio) noexcept
+    {
+        line.skip (n);
+        for (int i = 0; i < n; ++i)
+        {
+            phase += (1.0 - ratio) / window;
+            phase -= std::floor (phase);
+        }
     }
 };
 
@@ -470,6 +485,9 @@ struct Engine::Impl
     double modDepth = 0, modInc[lineCount] {};
     double eModDepth = 0, eModInc = 0, eModPhase = 0; // round 170c: the early taps' modulation (samples, rad / sample)
     double feedbackGain = -1;
+    // round 190yp (exact sleep): law 1 has run since reset() — its tank takes a constant 1e-18 against denormals, so its
+    // state never comes to rest and its output is never exact zeros (only law 0 may sleep)
+    bool tinyHeard = false;
 
     // ---- law 1 (round 190bz) ----
     float shB0[loopShelves][lineCount] {}, shB1[loopShelves][lineCount] {}, shA1[loopShelves][lineCount] {}, shZ[loopShelves][lineCount] {};
@@ -611,6 +629,7 @@ struct Engine::Impl
         mmS = 0.0;
         mmInc = -1.0;
         renorm = 0;
+        tinyHeard = false;
         loopDesigned = toneDesigned = false;
         if (denseAlloc)
         {
@@ -974,9 +993,41 @@ struct Engine::Impl
         }
     }
 
+    // round 190yu (D4, CPU, exact): the tank's loop shelves on every line, four lines per vector operation where SSE2 (or
+    // NEON through sse2neon) is there — per line the same multiplies, add and subtract as the scalar loop, in its order:
+    // y = b0·x + z, z = b1·x − a1·y
+    template <int Lines>
+    static void loopShelvesOf (float* x, const float (&b0)[loopShelves][Lines], const float (&b1)[loopShelves][Lines],
+                               const float (&a1)[loopShelves][Lines], float (&z)[loopShelves][Lines]) noexcept
+    {
+       #if LYNX_BIQUAD_SSE2
+        static_assert (Lines % 4 == 0);
+        for (int h = 0; h < Lines; h += 4)
+        {
+            auto v = _mm_loadu_ps (x + h);
+            for (int k = 0; k < loopShelves; ++k)
+            {
+                const auto y = _mm_add_ps (_mm_mul_ps (_mm_loadu_ps (b0[k] + h), v), _mm_loadu_ps (z[k] + h));
+                _mm_storeu_ps (z[k] + h, _mm_sub_ps (_mm_mul_ps (_mm_loadu_ps (b1[k] + h), v), _mm_mul_ps (_mm_loadu_ps (a1[k] + h), y)));
+                v = y;
+            }
+            _mm_storeu_ps (x + h, v);
+        }
+       #else
+        for (int k = 0; k < loopShelves; ++k)
+            for (int i = 0; i < Lines; ++i)
+            {
+                const auto y = b0[k][i] * x[i] + z[k][i];
+                z[k][i] = b1[k][i] * x[i] - a1[k][i] * y;
+                x[i] = y;
+            }
+       #endif
+    }
+
     // (round 190wv: one copy per revision, so revision 6's loop is the one it was — no test per sample)
     void processLaw1 (float* L, float* R, int n, const Settings& s) noexcept
     {
+        tinyHeard = true; // (round 190yp)
         if (fastMod)
             processLaw1Of<true> (L, R, n, s);
         else
@@ -1099,16 +1150,37 @@ struct Engine::Impl
         constexpr float r2 = 0.70710678f; // (two inputs spread over four channels)
         constexpr float tiny = 1.0e-18f; // keeps the recirculating states out of the denormal range
 
-        for (int t = 0; t < n; ++t)
+        // round 190yu (D4, CPU, bit-exact): the input side — pre-delay, early taps, input all-passes and the build-up taps —
+        // never hears the tank, so each chunk of the block runs it first (pass 1: the recursive parts sample by sample, as
+        // before; pass 2: the build-up FIR tap by tap over the chunk, a contiguous loop the compiler vectorises), then the
+        // tank (pass 3). Every output sample still sums its taps in the same order from 0, with the same multiplies and adds,
+        // so the samples are the same bits. The chunk stays short enough that the chunk's own writes into the build line
+        // never reach a sample a tap of an earlier sample of the chunk still reads (the longest tap + the chunk ≤ the line).
+        int chunk = maxChunk;
+        if (build)
         {
+            int longestTap = 1;
+            for (int c = 0; c < 2; ++c)
+                for (int k = 0; k < buildTaps; ++k)
+                    longestTap = std::max (longestTap, bD[c][k]);
+            chunk = std::clamp (dif[0].mask + 1 - longestTap, 1, maxChunk);
+        }
+        float eB[2][maxChunk], pinB[2][maxChunk], vB[2][maxChunk];
+        float firB[2][4][maxChunk]; // (the build's sum per sample: in group 0 alone, or in the four split groups)
+
+        for (int t0 = 0; t0 < n; t0 += chunk)
+        {
+        const auto m = std::min (chunk, n - t0);
+        // pass 1
+        for (int j = 0; j < m; ++j)
+        {
+            const auto t = t0 + j;
             float x[2] = { L[t], R[t] };
-            float e[2], d[2], pin[2];
-            float dg[2][4] {};
             for (int c = 0; c < 2; ++c)
             {
                 pre[c].write (x[c]);
                 const auto p = pd == 0 ? x[c] : pre[c].read (pd);
-                pin[c] = p;
+                pinB[c][j] = p;
                 raw[c].write (p);
                 float er = 0.0f;
                 if ((early != 0.0f || send != 0.0f) && eModDepth > 0.0)
@@ -1125,8 +1197,8 @@ struct Engine::Impl
                         eLfo[3] = h * (1.0 - cs);
                     }
                     else
-                        for (int j = 0; j < 4; ++j)
-                            eLfo[j] = 0.5 * eModDepth * (1.0 + std::sin (eModPhase + 1.5707963267948966 * j + 0.9 * c));
+                        for (int q = 0; q < 4; ++q)
+                            eLfo[q] = 0.5 * eModDepth * (1.0 + std::sin (eModPhase + 1.5707963267948966 * q + 0.9 * c));
                     const auto longest = (double) (raw[c].mask - 3);
                     for (int k = 0; k < earlyTaps; ++k)
                         er += eW[c][k] * raw[c].readFrac (std::min (longest, (double) eD[c][k] + eLfo[k & 3]));
@@ -1137,37 +1209,64 @@ struct Engine::Impl
                 if (eApG != 0.0f)
                     for (auto& a : earlyAp[c])
                         er = a.process (er, eApG);
-                e[c] = er;
+                eB[c][j] = er;
                 auto v = p;
                 for (int k = 0; k < 4; ++k)
                     if (inG[k] != 0.0f)
                         v = inAp[c][k].process (v, inG[k]);
+                vB[c][j] = v;
+                if (build)
+                    dif[c].write (v);
+            }
+            eModPhase += eModInc;
+            if (eModPhase > 2.0 * pi)
+                eModPhase -= 2.0 * pi;
+            if (FastMod && eModDepth > 0.0)
+            {
+                const auto rc = eC * eRc - eS * eRs;
+                eS = eS * eRc + eC * eRs;
+                eC = rc;
+            }
+        }
+        // pass 2: the build-up taps (as the loops they replace: tap 0 reads the sample just written, i.e. 1 write ago)
+        if (build)
+            for (int c = 0; c < 2; ++c)
+            {
+                const auto& line = dif[c];
+                const auto size = line.mask + 1;
+                const auto groups = split ? 4 : 1;
+                for (int g = 0; g < groups; ++g)
+                    std::fill (firB[c][g], firB[c][g] + m, 0.0f);
+                // the chunk's first sample was written at this position (pass 1 wrote m samples)
+                const auto first = (line.pos - m) & line.mask;
+                for (int k = 0; k < buildTaps; ++k)
+                {
+                    const auto w = bW[c][k];
+                    auto* __restrict acc = firB[c][split ? (k & 3) : 0];
+                    const auto delay = bD[c][k] == 0 ? 1 : bD[c][k];
+                    // sample j of the chunk reads the line at first + j + 1 - delay: contiguous until the ring wraps
+                    const auto start = (first + 1 - delay) & line.mask;
+                    const auto run = std::min (m, size - start);
+                    const auto* __restrict src = line.buf.data() + start;
+                    for (int q = 0; q < run; ++q)
+                        acc[q] += w * src[q];
+                    const auto* __restrict wrapped = line.buf.data(); // (the rest from the ring's start)
+                    for (int q = run; q < m; ++q)
+                        acc[q] += w * wrapped[q - run];
+                }
+            }
+        // pass 3
+        for (int j = 0; j < m; ++j)
+        {
+            const auto t = t0 + j;
+            float e[2] = { eB[0][j], eB[1][j] }, d[2], pin[2] = { pinB[0][j], pinB[1][j] };
+            float dg[2][4] {};
+            for (int c = 0; c < 2; ++c)
+            {
+                auto v = vB[c][j];
                 if (build && split)
                 {
-                    // revision 1 (round 190it): four interleaved groups of the build-up taps, each spanning the whole
-                    // build, reach the four lines of the half through a 4-point Hadamard (below) instead of one FIR
-                    // into every line: one fixed random-sign FIR left its ripple (±3 … 4 dB, 50 … 200 Hz wide) on the
-                    // whole tail; four independent ones average it out (a steady sine meets the tail's mean gain)
-                    dif[c].write (v);
-                    // (round 190kg, perf: the four groups' sums in registers, each still added in the taps' order — the
-                    // indexed array went through memory at every tap)
-                    static_assert (buildTaps % 4 == 0);
-                    const auto tap = [&] (int k) noexcept { return bW[c][k] * (bD[c][k] == 0 ? v : dif[c].read (bD[c][k])); };
-                    float g4[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-                    {
-                        float g0 = 0.0f, g1 = 0.0f, g2 = 0.0f, g3 = 0.0f;
-                        for (int k = 0; k < buildTaps; k += 4)
-                        {
-                            g0 += tap (k);
-                            g1 += tap (k + 1);
-                            g2 += tap (k + 2);
-                            g3 += tap (k + 3);
-                        }
-                        g4[0] = g0;
-                        g4[1] = g1;
-                        g4[2] = g2;
-                        g4[3] = g3;
-                    }
+                    const float g4[4] = { firB[c][0][j], firB[c][1][j], firB[c][2][j], firB[c][3][j] };
                     // below ~600 Hz the groups go on as one sum (the build's low band as before: there the few modes
                     // of the tank, not the taps, set the tone, and music read them as before); above, apart
                     float low = 0.0f;
@@ -1180,13 +1279,7 @@ struct Engine::Impl
                     v = low;
                 }
                 else if (build)
-                {
-                    dif[c].write (v);
-                    float b = 0.0f;
-                    for (int k = 0; k < buildTaps; ++k)
-                        b += bW[c][k] * (bD[c][k] == 0 ? v : dif[c].read (bD[c][k]));
-                    v = b;
-                }
+                    v = firB[c][0][j];
                 d[c] = v;
             }
             // revision 1's build groups into the lines of each half: a 4-point Hadamard (signs per line as below), × the
@@ -1201,15 +1294,6 @@ struct Engine::Impl
                     splitIn[c][2] = splitShare * (q[0] + q[1] + (-q[2]) + (-q[3]));
                     splitIn[c][3] = splitShare * (q[0] + (-q[1]) + (-q[2]) + q[3]);
                 }
-            eModPhase += eModInc;
-            if (eModPhase > 2.0 * pi)
-                eModPhase -= 2.0 * pi;
-            if (FastMod && eModDepth > 0.0)
-            {
-                const auto rc = eC * eRc - eS * eRs;
-                eS = eS * eRc + eC * eRs;
-                eC = rc;
-            }
 
             // onset: three diffusion steps on four channels
             float on[2] = { 0.0f, 0.0f }, onOut[2] = { 0.0f, 0.0f };
@@ -1277,13 +1361,7 @@ struct Engine::Impl
                     lfoS[i] = lfoS[i] * lfoRc[i] + lfoC[i] * lfoRs[i];
                     lfoC[i] = c;
                 }
-                for (int k = 0; k < loopShelves; ++k)
-                    for (int j = 0; j < denseCount; ++j)
-                    {
-                        const auto v = dB0[k][j] * y[j] + dZ[k][j];
-                        dZ[k][j] = dB1[k][j] * y[j] - dA1[k][j] * v;
-                        y[j] = v;
-                    }
+                loopShelvesOf<denseCount> (y, dB0, dB1, dA1, dZ);
                 if (bwOn)
                     for (int j = 0; j < denseCount; ++j)
                         y[j] = dBw[j] = y[j] + bwA * (dBw[j] - y[j]);
@@ -1383,13 +1461,7 @@ struct Engine::Impl
                         y = loopAp[i].process (y, apG[i]);
                     sOut[i] = y;
                 }
-                for (int k = 0; k < loopShelves; ++k)
-                    for (int i = 0; i < lineCount; ++i)
-                    {
-                        const auto y = shB0[k][i] * sOut[i] + shZ[k][i];
-                        shZ[k][i] = shB1[k][i] * sOut[i] - shA1[k][i] * y;
-                        sOut[i] = y;
-                    }
+                loopShelvesOf<lineCount> (sOut, shB0, shB1, shA1, shZ);
                 if (bwOn)
                     for (int i = 0; i < lineCount; ++i)
                         sOut[i] = absorb[i].bw.lp (sOut[i]);
@@ -1504,6 +1576,7 @@ struct Engine::Impl
             L[t] = (mid + side) * gain;
             R[t] = (mid - side) * gain;
         }
+        } // (the chunks)
         if (toneOn)
             for (int k = 0; k < engineBands; ++k)
                 if (geqOn[k])
@@ -1540,6 +1613,72 @@ struct Engine::Impl
             shelfLow.processBlock (L, R, n);
         if (shelfHighOn)
             shelfHigh.processBlock (L, R, n);
+    }
+
+    // Round 190yp (exact sleep): n samples of exact zeros into a law-0 engine whose every line, all-pass, filter and
+    // shifter holds exact zeros (nothing heard since reset(), law 1 never run), with the settings of its last block
+    // (`last`, which every block's per-block values — modInc, inG, apG … — were set from: a sleeping effect's settings and
+    // tempo stay those of its last block). Zeros in leave those states as they
+    // are; what still moves is replayed here with process()'s own operations, sample by sample: the write positions of
+    // the lines process() writes, the early taps' and the lines' modulator phases, the lines' length glide (the fixed
+    // 0.25 samples per sample: a tempo-spread glide comes only with a tempo change, which wakes the effect) and the
+    // shimmer's pitch-shifter heads. Everything process() sets per block is worked out again from the settings.
+    void rest (int n) noexcept
+    {
+        const auto& s = last;
+        const auto gated = s.gateSec > 0.0, build = gated || s.buildSec > 0.0005;
+        for (int c = 0; c < 2; ++c)
+        {
+            pre[c].skip (n);
+            raw[c].skip (n);
+            if (eApG != 0.0f)
+                for (auto& a : earlyAp[c])
+                    a.line.skip (n);
+            for (int k = 0; k < 4; ++k)
+                if (inG[k] != 0.0f)
+                    inAp[c][k].line.skip (n);
+            if (build)
+                dif[c].skip (n);
+        }
+        for (int i = 0; i < lineCount; ++i)
+        {
+            lines[i].skip (n);
+            if (apG[i] != 0.0f)
+                loopAp[i].line.skip (n);
+        }
+        const auto shimmer = (float) (std::clamp (s.shiftFeedback, 0.0, 1.0) * std::clamp (s.shiftMix, 0.0, 1.0));
+        if (shimmer > 0.0f)
+        {
+            // (lines 0 / 4 shift by the first voice, lines 2 / 6 by the second one when there is one)
+            const auto ratio = std::pow (2.0, s.shiftSemis / 12.0), ratio2 = std::pow (2.0, s.shiftSemis2 / 12.0);
+            const auto voice2 = (float) std::clamp (s.shift2Mix, 0.0, 1.0);
+            shifters[0].rest (n, ratio);
+            shifters[2].rest (n, ratio);
+            shifters[1].rest (n, voice2 > 0.0f ? ratio2 : ratio);
+            shifters[3].rest (n, voice2 > 0.0f ? ratio2 : ratio);
+        }
+        double target[lineCount];
+        auto glide = false;
+        for (int i = 0; i < lineCount; ++i)
+        {
+            target[i] = targetLen (s, i);
+            glide = glide || curLen[i] != target[i];
+        }
+        for (int t = 0; t < n; ++t)
+        {
+            eModPhase += eModInc;
+            if (eModPhase > 2.0 * pi)
+                eModPhase -= 2.0 * pi;
+            for (int i = 0; i < lineCount; ++i)
+            {
+                lfo[i] += modInc[i];
+                if (lfo[i] > 2.0 * pi)
+                    lfo[i] -= 2.0 * pi;
+            }
+            if (glide)
+                for (int i = 0; i < lineCount; ++i)
+                    curLen[i] += std::clamp (target[i] - curLen[i], -0.25, 0.25);
+        }
     }
 
     void process (float* L, float* R, int n, const Settings& s) noexcept
@@ -1778,6 +1917,8 @@ void Engine::prepare (double sampleRate) { impl->prepare (sampleRate); }
 void Engine::reset() noexcept { impl->reset(); }
 void Engine::process (float* left, float* right, int n, const Settings& s) noexcept { impl->process (left, right, n, s); }
 void Engine::setFastMod (bool on) noexcept { impl->fastMod = on; }
+bool Engine::restExact() const noexcept { return ! impl->tinyHeard; }
+void Engine::rest (int n) noexcept { impl->rest (n); }
 
 // =================================================================================================================
 // front-ends
@@ -1958,17 +2099,60 @@ public:
     {
         rate = sampleRate;
         engine.prepare (sampleRate);
+        restGuard.prepare (sampleRate); // round 190yp
     }
     // round 190wv (W4 P4): from EffectSlot::engineRev 7 law 1's per-sample sines run as rotations (Engine::setFastMod)
     void setEngineRev (int rev) noexcept override { engine.setFastMod (rev >= 7); }
     void reset() noexcept override
+    {
+        clearVerb();
+        restGuard.reset(); // round 190yp
+        restBlind = false;
+    }
+
+    // Round 190yp (exact sleep, core/FxSleep.h): a reverb that has heard nothing since reset() and runs the classic engine
+    // (law 0) holds exact zeros in every line and filter; once its input and output have been zeros for the guard's hold
+    // with the same settings and tempo, a block of zeros is skipped and only what still moves with time is carried on
+    // (rest(): the engine's write positions, modulator phases and length glide, a front-end's own), with the operations
+    // process() runs, block by block — the next block that runs starts from the state it would have had. Law 1 never
+    // rests (Engine::restExact): from its first block the guard is no longer asked until reset().
+    void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
+    {
+        if (restBlind)
+        {
+            processAwake (left, right, n, p, bpm);
+            return;
+        }
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm);
+        if (restPass.skip())
+        {
+            rest (n, p, bpm);
+            return;
+        }
+        processAwake (left, right, n, p, bpm);
+        restBlind = ! engine.restExact();
+    }
+
+protected:
+    // the effect's reset() without the sleep guard's (a reset inside process(): the guard keeps what it heard)
+    void clearVerb() noexcept
     {
         engine.reset();
         fade = Fade::none;
         started = false;
     }
 
-    void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
+    // round 190yp: a skipped block of n samples (the settings and tempo of the last block that ran, input and output
+    // zeros): the engine's rest and the front-end's own
+    virtual void rest (int n, const EffectParams& p, double bpm) noexcept
+    {
+        engine.rest (n);
+        restStages (n, p, bpm);
+    }
+    // round 190yp: what a front-end's preStage / postStage move in n samples of zeros (from a state of zeros)
+    virtual void restStages (int, const EffectParams&, double) noexcept {}
+
+    void processAwake (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept
     {
         // round 173d: a new type / mode re-tunes the whole tank at once (line lengths, taps, band limits): the wet part
         // fades out on the old one, the new one starts and fades in (11 ms each way) instead of a click of 10…15 dB
@@ -1997,7 +2181,6 @@ public:
         last = p;
     }
 
-protected:
     // the setting that rebuilds the tank's structure (its type / mode), −1 = none
     virtual int structure (const EffectParams&) const noexcept { return -1; }
     virtual void configure (const EffectParams& p, double bpm, Settings& s, float& mix) const noexcept = 0;
@@ -2056,6 +2239,8 @@ protected:
     Engine engine;
     double rate = 48000.0;
     std::array<float, chunk> dl {}, dr {};
+    fxsleep::Guard restGuard; // round 190yp: core/FxSleep.h
+    bool restBlind = false;   // round 190yp: law 1 has run since reset() (or the guard was not asked): no sleep until reset()
 };
 
 // ---------------------------------------------------------------------------------------------- Epoch Verb
@@ -2757,6 +2942,23 @@ protected:
             const auto rtLive = atriumDecaySec (p[2]) / 0.94;
             s.gain *= std::pow (10.0, std::clamp (-12.4 + 12.6 * std::log10 (std::max (rtLive, 0.01)), -24.0, 3.0) / 20.0);
         }
+        // round 190yu (liveLaw 2, set by the Live Reverb translator from this round; a set saved with 1 keeps 1): Live's
+        // diffusion network [MEASURED 190cz z1 r00–r04 with taillab: Live's echo density reaches half its diffuse value
+        // after ~135 ms and 90 % after ~240 ms at every Decay (Atrium: 13 / 45 ms), C80 −4.7 dB at the default (Atrium
+        // −0.1), the side 2.3 dB under the mid (Atrium +0.5)]: no onset burst and no input all-passes (the field starts
+        // as the early taps, spread over 150 ms), the tank fed over 240 ms, a looser mixing in the tank, the side at
+        // 0.72 and +1.5 dB to keep the wet energy. Tail scores r00–r04 6.46 / 6.46 / 6.62 / 6.36 / 6.36 → 7.55 / 7.55 /
+        // 6.71 / 7.36 / 7.61 (density 2.9 → 6.6, stereo 6.4 → 9.4, early 7.3 → 8.2)
+        if (p[atrium::liveLaw] >= 1.5f && s.law == 1)
+        {
+            s.onsetLevel = 0.0;
+            s.inDiffusion = 0.0;
+            s.buildSec = 0.24;
+            s.earlySec = 0.15;
+            s.mixAngle = 0.6;
+            s.width *= 0.72;
+            s.gain *= std::pow (10.0, 1.5 / 20.0);
+        }
     }
 };
 
@@ -3034,18 +3236,64 @@ public:
     void reset() noexcept override
     {
         VerbEffect::reset();
+        clearNebula();
+    }
+
+    // round 190yp: asleep at rest, bit for bit (VerbEffect::process); a skipped block carries on the classic engine's rest
+    // or the cloud network's (cloud::Network::rest)
+    void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
+    {
+        if (restBlind)
+        {
+            processNebula (left, right, n, p, bpm);
+            return;
+        }
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm);
+        if (restPass.skip())
+        {
+            rest (n, p, bpm);
+            return;
+        }
+        processNebula (left, right, n, p, bpm);
+        restBlind = ! engine.restExact();
+    }
+
+protected:
+    void rest (int n, const EffectParams& p, double bpm) noexcept override
+    {
+        // (a sleeping Nebula runs one engine with no change under way; a block of zeros moves no member of its own:
+        // the same settings and tempo leave tempoGlide off, lastBpm and before as they are)
+        if (active == cloud::Topology::none)
+        {
+            VerbEffect::rest (n, p, bpm);
+            return;
+        }
+        for (int done = 0; done < n;) // (the cloud loop's pieces: the network sets its modulator up per piece)
+        {
+            const auto m = std::min (n - done, chunk);
+            network.rest (m, controls (p, bpm, active));
+            done += m;
+        }
+    }
+
+private:
+    void clearNebula() noexcept
+    {
         network.reset();
         change = Fade::none;
         placed = false;
     }
 
     // CLEAR (round 129): the panel's push button flips parameter 13; a flip empties the delay network at once
-    void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
+    void processNebula (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept
     {
         if (p[13] != lastClear)
         {
             if (lastClear >= 0.0f)
-                reset();
+            {
+                clearVerb(); // (reset() but the sleep guard's: round 190yp)
+                clearNebula();
+            }
             lastClear = p[13];
         }
         const auto want = p[nebulaLaw] >= 0.5f ? nebulaTopology (choice (p[12], nebula::modeCount)) : cloud::Topology::none;
@@ -3063,7 +3311,7 @@ public:
         }
         if (active == cloud::Topology::none && change == Fade::none)
         {
-            VerbEffect::process (left, right, n, p, bpm); // the classic engine, as before the round
+            processAwake (left, right, n, p, bpm); // the classic engine, as before the round
             before = p;
             return;
         }
@@ -3083,7 +3331,7 @@ public:
             std::copy (r, r + m, inR.begin());
             if (active == cloud::Topology::none)
             {
-                VerbEffect::process (l, r, m, q, bpm);
+                processAwake (l, r, m, q, bpm);
                 for (int i = 0; i < m; ++i)
                 {
                     l[i] -= dry * inL[(std::size_t) i];
@@ -3117,7 +3365,7 @@ public:
                     changeLeft = fadeLength;
                     active = want;
                     if (active == cloud::Topology::none)
-                        VerbEffect::reset();
+                        clearVerb(); // (VerbEffect::reset() but the sleep guard's: round 190yp)
                     else
                         network.reset();
                 }
@@ -3576,6 +3824,85 @@ protected:
         }
     }
 
+    // the echo mode's pitch shift (granular modes, or Detune on a plain one), low-pass and wow (round 190yp: one place for
+    // echoStage and its rest)
+    struct EchoVoice
+    {
+        double ratio = 1.0, ratio2 = 1.0;
+        bool shift = false, dual = false;
+        double cut = 18000.0, wowDepth = 0.0;
+    };
+    static EchoVoice echoVoice (const EffectParams& p) noexcept
+    {
+        const auto mode = choice (p[21], horizon::echoModeCount);
+        const auto granular = mode >= 4 && mode <= 10;
+        const auto detune = granular ? (-30.0 + 60.0 * p[8]) / 100.0 : 0.0; // semitones
+        EchoVoice v;
+        double& ratio = v.ratio;
+        double& ratio2 = v.ratio2;
+        bool& shift = v.shift;
+        bool& dual = v.dual;
+        double& cut = v.cut;
+        double& wowDepth = v.wowDepth;
+        switch (mode)
+        {
+            case 1: cut = 7000.0; wowDepth = 0.0015; break;               // tape
+            case 3: cut = 5000.0; break;                                   // analog
+            case 4: shift = true; ratio = std::pow (2.0, (detune + 0.12) / 12.0); ratio2 = std::pow (2.0, -(detune + 0.12) / 12.0); dual = true; break;
+            case 5: shift = true; ratio = -1.0; break;                     // reverse
+            case 6: shift = true; ratio = -2.0; break;
+            case 7: shift = true; ratio = -0.5; break;
+            case 8: shift = true; ratio = -2.0; ratio2 = -0.5; dual = true; break;
+            case 9: shift = true; ratio = 2.0; break;                      // sparkle: an octave up in the repeats
+            case 10: shift = true; ratio = std::pow (2.0, 0.15 / 12.0); ratio2 = std::pow (2.0, -0.15 / 12.0); dual = true; wowDepth = 0.003; break;
+            case 11: cut = 4000.0; break;                                  // lo-fi
+            default: break;
+        }
+        if (! shift && std::abs (detune) > 1e-3)
+        {
+            shift = true;
+            ratio = std::pow (2.0, detune / 12.0);
+        }
+        return v;
+    }
+
+    // round 190yp: what echoStage moves in n samples of zeros from a state of zeros (input, line, filters, coder and the
+    // shifters' lines hold zeros and stay so): the wow's phase, the line's and the shifters' positions, the shifters'
+    // heads, the lo-fi mode's hold counter — sample by sample, with echoStage's operations
+    void echoRest (int n, const EffectParams& p) noexcept
+    {
+        const auto mode = choice (p[21], horizon::echoModeCount);
+        const auto voice = echoVoice (p);
+        for (auto& e : echo)
+            e.skip (n);
+        if (voice.shift)
+            for (int c = 0; c < 2; ++c)
+            {
+                shifters[c].rest (n, voice.ratio); // (process and process4 move the same)
+                if (voice.dual)
+                    shifters[c + 2].rest (n, voice.ratio2);
+            }
+        const auto wowInc = 2.0 * pi * 0.7 / rate;
+        const auto hold = mode == 11 ? std::max (1.0, rate / 11025.0) : 1.0;
+        for (int i = 0; i < n; ++i)
+        {
+            wow += wowInc;
+            if (wow > 2.0 * pi)
+                wow -= 2.0 * pi;
+            if (mode == 11)
+                crushPhase += 1.0;
+            if (crushPhase >= hold)
+                crushPhase -= hold;
+        }
+    }
+
+    void restStages (int n, const EffectParams& p, double) noexcept override
+    {
+        compTick += (unsigned) n; // (preStage: the follower stays at 0, its gain at 1)
+        if (choice (p[10], 2) == 0 || ! ((float) p[9] <= 0.0f)) // (echoStage before the reverb, or after it while heard)
+            echoRest (n, p);
+    }
+
     // round 183b: the echo section as the reference's manual has it. Echo → Reverb: the echo's output (not the dry
     // input) is the reverb's input, and Level sets only how much of the echo is heard beside the reverb, so at Level 0
     // and Feedback 0 the echo is the reverb's pre-delay (Echo time, 30 ms by default; the reference's onset follows
@@ -3600,29 +3927,10 @@ protected:
        #endif
         const HorizonEcho voicing = rea ? horizonEcho[mode] : HorizonEcho {};
         const auto drive = granular ? 1.0 : std::pow (10.0, 24.0 * p[7] * voicing.driveMult / 20.0);
-        const auto detune = granular ? (-30.0 + 60.0 * p[8]) / 100.0 : 0.0; // semitones
-        double ratio = 1.0, ratio2 = 1.0;
-        bool shift = false, dual = false;
-        double cut = 18000.0, wowDepth = 0.0;
-        switch (mode)
-        {
-            case 1: cut = 7000.0; wowDepth = 0.0015; break;               // tape
-            case 3: cut = 5000.0; break;                                   // analog
-            case 4: shift = true; ratio = std::pow (2.0, (detune + 0.12) / 12.0); ratio2 = std::pow (2.0, -(detune + 0.12) / 12.0); dual = true; break;
-            case 5: shift = true; ratio = -1.0; break;                     // reverse
-            case 6: shift = true; ratio = -2.0; break;
-            case 7: shift = true; ratio = -0.5; break;
-            case 8: shift = true; ratio = -2.0; ratio2 = -0.5; dual = true; break;
-            case 9: shift = true; ratio = 2.0; break;                      // sparkle: an octave up in the repeats
-            case 10: shift = true; ratio = std::pow (2.0, 0.15 / 12.0); ratio2 = std::pow (2.0, -0.15 / 12.0); dual = true; wowDepth = 0.003; break;
-            case 11: cut = 4000.0; break;                                  // lo-fi
-            default: break;
-        }
-        if (! shift && std::abs (detune) > 1e-3)
-        {
-            shift = true;
-            ratio = std::pow (2.0, detune / 12.0);
-        }
+        const auto voice = echoVoice (p);
+        double ratio = voice.ratio, ratio2 = voice.ratio2;
+        bool shift = voice.shift, dual = voice.dual;
+        double cut = voice.cut, wowDepth = voice.wowDepth;
         if (voicing.cutHz > 0.0)
             cut = voicing.cutHz;
         tone[0].setLowpass (cut, rate);

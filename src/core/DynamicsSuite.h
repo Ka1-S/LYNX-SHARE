@@ -96,7 +96,14 @@ enum Param
     // round 190y3, hidden like fetLaw (saved while non-zero; 0 = off, every project before): Range at its top (60 dB)
     // means no limit (120 dB), as Live's Glue Compressor's "Range >= 50" (live-rows §8: Live reached 78.6 dB of
     // reduction where Crest stopped at 60). Set only by the Glue translator; below its top the Range knob limits as before
-    rangeOpen
+    rangeOpen,
+    // round 190yu, hidden like rangeOpen (saved while non-zero; 0 = off, every project before, FL imports and new
+    // instances): Live's Glue Compressor law. 1 = the input is clamped at ±20 (+26 dBFS) before the detector and the gain
+    // stage, as Live's Glue measured (190cz z3 pre40 / pre50 stairs: the output turns square from +26…+28 dBFS in, the
+    // same at every Range; z1 pre70: a square of ±0.03 at Range >= 60, ±0.11 at Range 40), and past 11.5 dB of reduction
+    // its deeper law (liveGlueBend* in DynamicsSuite.cpp); 0.5 = the clamp only (Live's Range 50 … 60). Set only by the
+    // Glue translator
+    liveGlue
 };
 // round 190y3: the reduction's limit (dB): Range, or 120 with rangeOpen on and Range at its top
 double rangeLimitDb (const EffectParams& p) noexcept;

@@ -1131,7 +1131,21 @@ struct ChannelDef
     // Sytrus 15 (round 190wp's 7, moved at rollup 190yj so channels saved at 7 … 14 keep their sound): FLAT on a Chocolate
     // filter whose cutoff moves rescales the filter as FL's DLL does (FL's Fargas, Lemuria…; before: FLAT was ignored while
     // the cutoff moved).
-    int engineRev = 15;
+    // Sampler / audio clip 16 (round 190yk, E-resampling): past the sample's end the voice keeps reading through FL's
+    // end fade, the taps past the last frame being that frame, as FL's render does (before: the last value read was
+    // held); an audio clip's sharp end (declick modes 0 / 1) holds its last frame through that fade (mode 1: its release),
+    // a clip from its sample's first frame takes no start transient (modes 1 / 2), and a start offset half-way between
+    // two frames plays from the even one (FL's renders, flpgen190yk clipend / clipstart / clipoffs).
+    // (17 is round 190yt's.) GMS 18 (round 190yu): the voices' random phases start where FL's /R render has them, four
+    // voice resets further on the LCG (FL's GMS renders: the first note of "Default" within -78 dB of FL; before: the
+    // phases of the constructor's and the rate set's resets only). Also 18 (round 190yu, DSP health): LYNX's Kick / Snare /
+    // Hat / Clap end a voice at the sample its level runs out and give each voice its own noise (the same samples at every
+    // host block size), their noise keeps its high-pass corner and level per Hz at any rate; LYNX Model's strike noise
+    // keeps its level per Hz at any rate; LYNX Drumpad tests a voice's end on a 512-sample grid counted from its hit
+    // (before: at each host block's end); Kepler / Kepler Exo carry the song position on through the pieces of a block
+    // and stop on test points of their own rendered time (before: the beat clock went back at every note and the stop
+    // fell at a host block's end).
+    int engineRev = 18;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1484,8 +1498,25 @@ struct EffectSlot
     // Echoform's delay-time glide is bounded, so a large jump of the time (1/4 -> 8/1) no longer runs the read
     // head backwards at ~128x through the line (a burst of noise); before: a plain 0.12 s one-pole glide. 9 (round 190xs):
     // Echoform's Hybrid engine (both laws) and Tape voicings glide a new time the same way, reading between samples while
-    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes).
-    int engineRev = 9;
+    // it moves; before, their reads jumped to the new whole-sample times (a step in the echoes). 10 (round 190ym, 190yf's
+    // owner decision D4 through the plugin quality gate): CPU rewrites whose output moves only at float precision (Ember's
+    // classic curve in float with LYNX's own log2 / exp2, …), and the FL-parity fixes of that round for FL imports
+    // (Vintage Phaser's 44 samples of latency among them). 16 (round 190yk; 11…15 are left to the rounds that run beside
+    // it): Vintage Phaser reports its up-sampler's 44 samples of latency, as FL does (the same fix as 190ym's 10, found
+    // apart; merge 190yt keeps the report from 10). 18 (round 190yu; 17 is round 190yt's): FL's render runs the plugin
+    // on silence before the song's first sample (1024…2304 samples, varying between FL runs; 1536 taken): Multiband
+    // Delay, Love Philter (then its play-start rate set-up), Vintage Chorus (then FL's flush, which keeps the smoothers),
+    // EQUO and Vocodex warm up that long on their first block; Vocodex renders without Draft in an export, as FL's "HQ"
+    // render does (before: 85 samples late against FL with Draft on). An imported FL Studio Mobile Rack FX runs 8 × 256
+    // samples of silence through its modules once (FL's start-up run), its Comb Filter starts on its pitch, its reverbs'
+    // modulation runs from the first call and its Gate reports FLM's 256 samples. The round's other parity fixes under
+    // 18 say so at their code ("Round 190yu (EffectSlot::engineRev 18)"). DSP health (also 18): Volume gate's steps
+    // switch at the same sample whatever the host's block size; Auto-pan's FL source runs on through a block when the
+    // host sends no song position; Distortion's tone filter keeps its response at every sample rate (a matched low pass
+    // in place of the cookbook's bilinear one); Glow Leveler's Opto classic voicing moves its idle response to the
+    // running rate (before: its 48 kHz coefficients at every rate); Corrode reads its moving delay through a windowed
+    // sinc (before: a four-point Lagrange read that lost up to 1.7 dB at 14.5 kHz at 44.1 kHz and 0.1 dB at 96 kHz).
+    int engineRev = 18;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

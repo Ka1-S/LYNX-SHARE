@@ -3929,6 +3929,7 @@ public:
         delete retired.exchange (nullptr);
         tempo.store (bpm > 0.0 ? (float) bpm : 140.0f);
         channelCents.store (channel.sampler.pitch * 100.0f);
+        runOn.store (channel.engineRev >= 18, std::memory_order_relaxed); // (round 190yu, see render)
         if (channel.pluginState == state && channel.samplePath == dll)
             return;
         // only panel values changed (a knob of the editor, round 168q): the playing engine takes them, notes go on
@@ -3984,6 +3985,7 @@ public:
         sentCents[(std::size_t) k] = -10000.0f;
         nextPan = 0.0f, nextCents = 0.0f;
         quiet = 0;
+        frozen = false, silentFrom = -1; // (round 190yu)
     }
 
     // FL's PITCH knob and main pitch move the sounding notes too (round 167a), at once
@@ -4033,7 +4035,12 @@ public:
     }
 
     // idle once every voice is silent and the chorus/filters had a quarter of a second to ring out
-    bool idle() const noexcept override { return synth == nullptr || quiet >= (int) (rate.load() * 0.25); }
+    bool idle() const noexcept override
+    {
+        if (frozen) // (round 190yu: revision 18, see render)
+            return true;
+        return synth == nullptr || quiet >= (int) (rate.load() * 0.25);
+    }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
@@ -4071,6 +4078,46 @@ public:
         }
         synth->setTempo ((double) tempo.load());
         synth->setTransport (playing, songBeats);
+        if (runOn.load (std::memory_order_relaxed))
+        {
+            // Round 190yu (ChannelDef::engineRev 18): the synth stops (its free-running oscillators and LFOs hold) once it
+            // has been silent for a quarter of a second, tested every 1/750 s of its own rendered time (the test points
+            // at the same times at every rate: sample ⌈k · rate / 750⌉), and starts again at the next note. Before, the
+            // quiet time was counted in host blocks and the rack stopped calling it at the first block end past the
+            // quarter second, so the phases the next notes start from (they are not reset at a note) depended on the
+            // host's block size (ESR −0.1 … −2.3 dB between blocks 32 / 128 and 512 after a pause).
+            const auto sr = rate.load();
+            const auto quietLimit = (long long) (sr * 0.25);
+            for (int done = 0; done < n && ! frozen;)
+            {
+                const auto m = (int) std::min<long long> ({ (long long) (n - done), std::max<long long> (1, nextTest - rendered), (long long) scratchL.size() });
+                std::fill (scratchL.begin(), scratchL.begin() + m, 0.0f);
+                std::fill (scratchR.begin(), scratchR.begin() + m, 0.0f);
+                synth->render (scratchL.data(), scratchR.data(), m);
+                for (int i = 0; i < m; ++i)
+                {
+                    left[done + i] += scratchL[(std::size_t) i];
+                    right[done + i] += scratchR[(std::size_t) i];
+                }
+                done += m;
+                rendered += m;
+                if (rendered >= nextTest)
+                {
+                    if (! synth->silent())
+                        silentFrom = -1;
+                    else if (silentFrom < 0)
+                        silentFrom = rendered;
+                    frozen = silentFrom >= 0 && rendered - silentFrom >= quietLimit;
+                    nextTest = (long long) std::ceil ((double) ++tests * sr / 750.0);
+                }
+            }
+            if (playing)
+                songBeats += (double) n * (double) tempo.load() / (60.0 * rate.load());
+            for (int k = 0; k < 128; ++k)
+                if (sounding[(std::size_t) k] && slides[(std::size_t) k].moving())
+                    slides[(std::size_t) k].advance ((float) n);
+            return;
+        }
         for (int done = 0; done < n;)
         {
             const auto m = std::min (n - done, (int) scratchL.size());
@@ -4110,6 +4157,7 @@ private:
             synth.reset (s);
             sounding.fill (false);
             quiet = 0;
+            frozen = false, silentFrom = -1, rendered = nextTest = tests = 0; // (round 190yu)
             sentVolume = sentMidiPan = -1000; // a new engine: the levels are sent again (snapped)
             liveParams.clear(); // (built from the newest state)
         }
@@ -4161,6 +4209,12 @@ private:
     std::shared_ptr<const Tables> tables;
     std::atomic<double> rate { 44100.0 };
     std::atomic<float> tempo { 140.0f }, channelCents { 0.0f };
+    // round 190yu (revision 18): the song position moves on by each piece (a rack chunk reaches the synth in pieces cut
+    // at its notes, and each piece set the synth's beat back to the chunk's start: synced LFOs / the arpeggiator ran over
+    // the same beats again at every note), and the synth stops on test points in its own rendered time (render)
+    std::atomic<bool> runOn { false };
+    long long rendered = 0, nextTest = 0, tests = 0, silentFrom = -1;
+    bool frozen = false;
     std::vector<std::uint8_t> state;
     std::string dll;
     double lastTicks = -1.0, songBeats = 0.0;

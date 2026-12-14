@@ -4,6 +4,7 @@
 #include "core/GmsMobile.h"
 #include "core/MidiControls.h" // round 190dw item 4
 #include "core/HostSlide.h"
+#include "core/FxSleep.h" // round 190yp (D3): the exact rest of a silent GMS
 
 #include <algorithm>
 #include <atomic>
@@ -51,6 +52,15 @@ int i32 (double x) noexcept
 float powf32 (float x, float y) noexcept { return (float) std::pow ((double) x, (double) y); }
 
 float clamp01 (float x) noexcept { return std::min (std::max (x, 0.0f), 1.0f); }
+
+// round 190yp: the same float, bit for bit
+bool sameBits (float a, float b) noexcept
+{
+    std::uint32_t x = 0, y = 0;
+    std::memcpy (&x, &a, 4);
+    std::memcpy (&y, &b, 4);
+    return x == y;
+}
 
 // FUN_1800ef900: 0 below −80 dB, else powf(10, x·0.05)
 float db2lin (float x) noexcept
@@ -944,6 +954,7 @@ struct Fx
     double phase = 0.0, inc = 0.0;
     float period = 0.0f, fade = 0.0f;
     int active = 0, tail = 0;
+    int ran = 1; // round 190yp: whether the effect itself (not the output EQ) ran in the last process() (1 until it did not)
     Biquad flt[8], hpf[8];
     float hold = 0, holdL = 0, holdR = 0;
     float apS[12] {}, apfbL = 0, apfbR = 0, xs = -1.0f;
@@ -1039,8 +1050,11 @@ struct Fx
     }
     bool running() const noexcept { return ! off || 0.0001f <= fade; }
 
-    void process (float* L, float* R, int n, float tempo) noexcept
+    // still (round 190yp): the engine knows the output EQ's state is zero and its input +0, so its sample loop would leave
+    // its state as it is and write +0: the loop is not run
+    void process (float* L, float* R, int n, float tempo, bool still = false) noexcept
     {
+        ran = 1;
         if (! (1.0f <= fs && 1.0f <= tempo))
             return;
         const auto per = (rate * 60.0f) / tempo;
@@ -1061,8 +1075,9 @@ struct Fx
             case 8: panner (L, R, n); break;
             default: break;
         }
+        ran = active;
         if (eqOn)
-            eq (L, R, n);
+            eq (L, R, n, still);
     }
     void dist (float* L, float* R, int n) noexcept
     {
@@ -1339,7 +1354,7 @@ struct Fx
             else
                 --tail;
     }
-    void eq (float* L, float* R, int n) noexcept
+    void eq (float* L, float* R, int n, bool still) noexcept
     {
         active = 1;
         for (int b = 0; b < 5; ++b)
@@ -1351,12 +1366,23 @@ struct Fx
                 eqL[b].design (g, fs);
                 eqR[b].design (g, fs);
             }
+            if (still)
+                continue;
             for (int i = 0; i < n; ++i)
             {
                 L[i] = eqL[b].tick (L[i]);
                 R[i] = eqR[b].tick (R[i]);
             }
         }
+    }
+    // round 190yp: every band's state zero (the EQ adds nothing to +0 then, and keeps its state)
+    bool eqZero() const noexcept
+    {
+        for (int b = 0; b < 5; ++b)
+            for (int k = 0; k < 4; ++k)
+                if (! (eqL[b].s[k] == 0.0f && eqR[b].s[k] == 0.0f))
+                    return false;
+        return true;
     }
     void setEq (const float* gains, bool on) noexcept
     {
@@ -1412,7 +1438,19 @@ public:
     std::vector<Voice> voices;
     std::vector<Fx> fx;
     bool fxOn = true;
+    // round 190yu (ChannelDef::engineRev 18 on): FL's /R render resets all voices four more times before the first note
+    // than the constructor and the rate set (fitted on FL's GMS renders: the first note of "Default" then equals FL's
+    // within -78 dB; the voice phases are the LCG's draws of those resets). 0 = as before (channels saved before).
+    int extraResets = 0, seededExtra = 0;
     bool lastActive = false;
+    // Round 190yp (owner decision D3: an instrument idles once every voice and tail is silent, bit for bit). still: after
+    // the last process() no voice is active, every effect but the output EQ returned without running (with no voice and
+    // no effect before it active it is held off, so it stays so), the EQ's state is zero and the output gain sat at its
+    // fixed point for volume / pan stillP0 / stillP1 (P[0] / P[1]). Another chunk then only adds +0 and leaves the
+    // state as it is, apart from what each chunk sets afresh (the control part of f5f00: tables, LFO rates, the effects'
+    // settings and their song-locked phases while the song plays). Only with fxsleep::enabled(); a note clears it.
+    bool still = false;
+    float stillP0 = 0.0f, stillP1 = 0.0f;
 
     // per-chunk state
     int dstE1 = 0, dstE2 = 0, dstL1 = 0, dstL2 = 0, shpL1 = 0, shpL2 = 0, U = 1, ftype = 0, kind = 0;
@@ -1424,13 +1462,7 @@ public:
     {
         fs = rate;
         voices.assign (voiceCount, Voice {});
-        rng.s = 0;
-        // the constructor and the sample-rate set each reset all 99 voices (16 × 93 draws each); a rate other than the
-        // constructor's 44 100 Hz causes one more reset (§1.7)
-        const int nres = fs == 44100.0 ? 2 : 3;
-        rng.skip ((std::uint64_t) (nres - 1) * voiceCount * 16 * 93);
-        for (auto& v : voices)
-            resetVoice (v);
+        seed();
         std::fill (std::begin (velTab), std::end (velTab), 0.0f);
         velsrc = 0.0f, counter = 1, lastNote = -1.0f;
         lfoPh[0] = lfoPh[1] = lfoInc[0] = lfoInc[1] = 0.0f;
@@ -1446,6 +1478,7 @@ public:
                 fx[(std::size_t) k].init (k, fs);
         }
         lastActive = false;
+        still = false;
     }
 
     float raw (int i) const noexcept { return i >= 0 && i < paramCount ? P[(std::size_t) i] : 0.0f; }
@@ -1480,6 +1513,7 @@ public:
 
     void noteOn (int note, int vel7) noexcept // FUN_1800ccd70 → FUN_1800f5250 / FUN_1800f53e0
     {
+        still = false;
         velTab[note] = (float) vel7 * 0.007874015718698502f;
         if (vel7 == 0)
         {
@@ -1576,6 +1610,18 @@ public:
                 v.ampC = c, v.released = true, v.ampT = 0.0f;
     }
 
+    void seed() noexcept
+    {
+        rng.s = 0;
+        // the constructor and the sample-rate set each reset all 99 voices (16 × 93 draws each); a rate other than the
+        // constructor's 44 100 Hz causes one more reset (§1.7); FL's render adds extraResets (round 190yu)
+        const int nres = (fs == 44100.0 ? 2 : 3) + extraResets;
+        rng.skip ((std::uint64_t) (nres - 1) * voiceCount * 16 * 93);
+        for (auto& v : voices)
+            resetVoice (v);
+        seededExtra = extraResets;
+    }
+
     void resetVoice (Voice& v) noexcept // FUN_1800fe890
     {
         v.active = false, v.released = false, v.note = -1;
@@ -1604,6 +1650,9 @@ public:
         std::fill (outL, outL + n, 0.0f);
         std::fill (outR, outR + n, 0.0f);
         const auto anyVoice = f5f00 (n, LR, ptab, outL, outR);
+        // round 190yp: the state is still (see `still`) and the volume / pan are the same: the EQ's and the output gain's
+        // sample loops would change nothing and write +0 (the buffers already hold it)
+        const auto calm = still && ! anyVoice && fxsleep::enabled() && sameBits (raw (0), stillP0) && sameBits (raw (1), stillP1);
         auto active = anyVoice;
         if (fxOn)
         {
@@ -1612,7 +1661,7 @@ public:
             {
                 if (! act)
                     f.off = true;
-                f.process (outL, outR, n, tempo);
+                f.process (outL, outR, n, tempo, calm);
                 act = act || f.active != 0;
             }
             active = act || active;
@@ -1624,8 +1673,10 @@ public:
         auto Rt = clamp01 (pan) * vol;
         Lt = std::max (Lt, 9.999999747378752e-05f);
         Rt = std::max (Rt, 9.999999747378752e-05f);
+        auto steady = false; // (round 190yp: the gain stayed at its fixed point through this chunk)
         if (active)
         {
+            const auto m0l = mgL, m0r = mgR;
             auto cl = mgL;
             if (! (cl >= 0.0f))
                 mgL = Lt, cl = Lt;
@@ -1637,18 +1688,34 @@ public:
             if (! (cr >= 9.999999747378752e-05f))
                 mgR = 0.0f;
             auto gl = mgL, gr = mgR;
-            const auto c = 0.009999999776482582f;
-            for (int i = 0; i < n; ++i)
+            const auto kept = sameBits (mgL, m0l) && sameBits (mgR, m0r);
+            if (calm && kept)
+                steady = true; // (a fixed point: each step leaves the gain as it is; the samples are +0 and stay so)
+            else
             {
-                gl = (Lt - gl) * c + gl;
-                gr = (Rt - gr) * c + gr;
-                outL[i] = gl * outL[i];
-                outR[i] = gr * outR[i];
+                const auto c = 0.009999999776482582f;
+                for (int i = 0; i < n; ++i)
+                {
+                    gl = (Lt - gl) * c + gl;
+                    gr = (Rt - gr) * c + gr;
+                    outL[i] = gl * outL[i];
+                    outR[i] = gr * outR[i];
+                }
+                // unchanged over the chunk: no step changed it (each step moves the gain toward Lt / Rt, never past)
+                steady = kept && sameBits (gl, mgL) && sameBits (gr, mgR);
+                mgL = gl, mgR = gr;
             }
-            mgL = gl, mgR = gr;
         }
         else
             mgL = Lt, mgR = Rt;
+        if (fxsleep::enabled())
+        {
+            still = steady && ! anyVoice && fxOn && std::none_of (fx.begin(), fx.end(), [] (const Fx& f) { return f.ran != 0; })
+                    && fx[9].eqZero() && ! anyActive();
+            stillP0 = raw (0), stillP1 = raw (1);
+        }
+        else
+            still = false;
     }
 
     void pushFx() noexcept // effect-slot parameters (FUN_1800f5f00)
@@ -2085,12 +2152,14 @@ public:
     float LR[128][2] {};
     float ptab[128] {};
     float chunkL[maxChunk] {}, chunkR[maxChunk] {};
+    bool heldAny = true; // round 190yp: a key may be on (set by a note, worked out at the end of each render)
 
     void init (double fs, bool withFx)
     {
         eng.init (fs, withFx);
         for (auto& h : held)
             h = Held {};
+        heldAny = true;
     }
 
     void noteOn (int key, double initVol, double fvol, double fpan, double pitchCents) noexcept
@@ -2099,6 +2168,7 @@ public:
         if (held[key].on)
             eng.noteOff (key);
         held[key] = { true, fvol, fpan, pitchCents, true, HostSlide {} };
+        heldAny = true;
         eng.noteOn (key, velFromInitVol (initVol));
     }
     void noteOff (int key) noexcept
@@ -2152,6 +2222,16 @@ public:
         return std::none_of (std::begin (held), std::end (held), [] (const Held& h) { return h.on; });
     }
 
+    // Round 190yp (D3): a render now, with the transport stopped, would only add +0 and leave the state as it is (the
+    // engine is still, no key is on, the output EQ stays on so the output gain keeps running at its fixed point, the same
+    // volume / pan): skipping it is exact. While the song plays a render also sets the song-locked LFO / effect phases,
+    // so it is not skipped then (it is cheap: Engine::process runs calm).
+    bool resting() const noexcept
+    {
+        return eng.still && ! heldAny && eng.fxOn && eng.raw (206) != 0.0f && sameBits (eng.raw (0), eng.stillP0)
+               && sameBits (eng.raw (1), eng.stillP1);
+    }
+
     // one Gen_Render of n samples; songBeats ≥ 0 while the transport plays (song position at the first sample)
     void render (float* outL, float* outR, int n, double songBeats) noexcept
     {
@@ -2180,6 +2260,8 @@ public:
             if (held[key].on && eng.velTab[key] == 0.0f
                 && std::none_of (eng.voices.begin(), eng.voices.end(), [key] (const Voice& v) { return v.active && v.note == key; }))
                 held[key].on = false;
+        if (heldAny) // (round 190yp)
+            heldAny = std::any_of (std::begin (held), std::end (held), [] (const Held& h) { return h.on; });
     }
 };
 
@@ -2224,10 +2306,12 @@ public:
 
     void prepare (double sr) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         (void) cutoffTable(); // (built here, not by the first render on the audio thread: it allocates)
         rate = sr;
         knownRate.store (sr);
+        plugin.eng.extraResets = renderResets.load();
         plugin.init (sr, true);
         applySetup();
         lastTicks = -1.0;
@@ -2240,6 +2324,7 @@ public:
         delete retired.exchange (nullptr);
         pitchCents.store (channel.sampler.pitch * 100.0f);
         tempo.store (bpm > 0.0 ? (float) bpm : 140.0f);
+        renderResets.store (channel.engineRev >= 18 ? 4 : 0); // round 190yu
         const auto variant = gmsIsFlm (channel);
         if (channel.pluginState == state && channel.samplePath == wavesDir && variant == flmVariant)
             return;
@@ -2306,6 +2391,8 @@ public:
         live.set (knob, rest);
         if (setup->mobile != nullptr) // (FLM's module takes the channel's pitch at each render, the notes their own offset)
             return;
+        if (! plugin.heldAny && fxsleep::enabled()) // (round 190yp: no key on, nothing to move)
+            return;
         for (auto& h : plugin.held)
             if (h.on)
                 h.slide.follow (live.now());
@@ -2322,6 +2409,7 @@ public:
 
     void noteOn (int key, float velocity) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         const auto vel = std::clamp ((double) velocity, 0.0, 1.0);
         if (auto* m = setup->mobile.get())
@@ -2354,6 +2442,7 @@ public:
 
     void noteOff (int key) noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         take();
         if (auto* m = setup->mobile.get())
         {
@@ -2370,6 +2459,7 @@ public:
 
     void allNotesOff() noexcept override
     {
+        idleKnown = -1; // (round 190yp)
         if (auto* m = setup->mobile.get())
         {
             m->allNotesOff();
@@ -2380,7 +2470,22 @@ public:
                 plugin.noteOff (k);
     }
 
-    bool idle() const noexcept override { return setup->mobile != nullptr ? setup->mobile->idle() : plugin.idle(); }
+    // Round 190yp (D3): with the sleep on, also idle when a render now would change nothing and add +0 (Plugin::resting,
+    // transport stopped, no new setup waiting) — only asked by the rack, which calls beginChunk first (a Patcher's
+    // node keeps the old test); the old test's answer is kept until a render or a note can change it
+    bool idle() const noexcept override
+    {
+        if (setup->mobile != nullptr)
+            return setup->mobile->idle();
+        if (! fxsleep::enabled())
+            return plugin.idle();
+        if (armed && ! playing && incoming.load (std::memory_order_relaxed) == nullptr && plugin.resting())
+            return true;
+        if (idleKnown < 0)
+            idleKnown = plugin.idle() ? 1 : 0;
+        return idleKnown != 0;
+    }
+    void beginChunk (int) noexcept override { armed = true; }
 
     void setSongPosition (double ticks) noexcept override
     {
@@ -2392,6 +2497,7 @@ public:
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
+        armed = false, idleKnown = -1; // (round 190yp)
         take();
         plugin.eng.tempo = tempo.load();
         const auto vol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
@@ -2446,6 +2552,12 @@ private:
     }
     void take() noexcept
     {
+        // round 190yu: the channel's revision arrived after prepare: seed again while no voice has sounded yet
+        if (const auto r = renderResets.load (std::memory_order_relaxed); r != plugin.eng.seededExtra && ! plugin.eng.anyActive())
+        {
+            plugin.eng.extraResets = r;
+            plugin.eng.seed();
+        }
         if (retired.load() != nullptr)
             return;
         if (auto* s = incoming.exchange (nullptr))
@@ -2460,6 +2572,7 @@ private:
     Setup* setup = nullptr;
     std::atomic<Setup*> incoming { nullptr }, retired { nullptr };
     std::atomic<float> pitchCents { 0.0f }, tempo { 140.0f };
+    std::atomic<int> renderResets { 0 }; // round 190yu: FL's render resets (ChannelDef::engineRev 18 on)
     LiveChannelPitch live; // (audio thread)
     std::vector<std::uint8_t> state;
     std::string wavesDir;
@@ -2467,6 +2580,8 @@ private:
     std::atomic<double> knownRate { 44100.0 }; // (the rate of the last prepare, for configure's thread)
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0, lastTicks = -1.0, songBeats = 0.0;
     bool playing = false;
+    bool armed = false;         // round 190yp: beginChunk came, no render since (the rack asks idle() now)
+    mutable int idleKnown = -1; // round 190yp: Plugin::idle()'s answer since the last render / note (−1: not known)
     float notePan[128] {};
     float nextPan = 0.0f, nextCents = 0.0f;
 };

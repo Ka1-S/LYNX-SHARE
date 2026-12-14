@@ -468,6 +468,7 @@ bool drumBussToEngine (const Element& device, Translated& out)
     p[an::output] = an::outputValue (outDb);
     p[an::dryWet] = unit (manual (device, "DryWet", 1.0));
     p[an::revision] = 1.0f; // round 190y3: Medium's type EQ before the curve, as Live (live-rows §4)
+    p[an::liveCeilingOn] = 1.0f; // round 190ym: Live's 0 dBFS output ceiling (190ei e1: no Drum Buss render peaks over 1.0)
 
     out.links.push_back ({ "DriveAmount", an::drive, [] (double v) { return unit (v); } });
     out.links.push_back ({ "DriveType", an::driveType, [] (double v) { return an::typeValue ((an::Type) std::clamp ((int) std::lround (v), 0, 2)); } });

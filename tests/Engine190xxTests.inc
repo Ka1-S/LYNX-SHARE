@@ -261,7 +261,8 @@ TEST (engine190xx_atrium_live_wet_level)
         CHECK (t.has_value());
         if (! t)
             continue;
-        CHECK (t->slot.params[(std::size_t) verbs::atrium::liveLaw] == 1.0f);
+        // (round 190yu: new translations get 2 = this trim plus Live's diffusion build and side; the trim is checked on 1)
+        CHECK (t->slot.params[(std::size_t) verbs::atrium::liveLaw] == 2.0f);
         const auto energy = [] (const EffectSlot& slot) {
             auto fx = makeEffect (slot);
             fx->prepare (48000.0);
@@ -274,9 +275,10 @@ TEST (engine190xx_atrium_live_wet_level)
                 e += (double) x * x;
             return e;
         };
-        auto off = t->slot;
+        auto off = t->slot, law1 = t->slot;
         off.params[(std::size_t) verbs::atrium::liveLaw] = 0.0f;
-        const auto db = 10.0 * std::log10 (energy (t->slot) / energy (off));
+        law1.params[(std::size_t) verbs::atrium::liveLaw] = 1.0f;
+        const auto db = 10.0 * std::log10 (energy (law1) / energy (off));
         const auto want = -12.4 + 12.6 * std::log10 (decayMs / 1000.0);
         std::printf ("  Reverb decay %.1f s: Atrium's Live wet level %.2f dB (law %.2f)\n", decayMs / 1000.0, db, want);
         CHECK (std::abs (db - want) < 0.3);
@@ -288,4 +290,43 @@ TEST (engine190xx_simpler_velocity_amount_is_translated)
 {
     using namespace lynx;
     CHECK (SamplerSettings {}.liveVelVol < 0.0f); // (a sampler of any other origin: LYNX's linear velocity, as before)
+}
+
+// Round 190yu: Atrium's liveLaw 2 (Live's slow diffusion build, C80 and narrower side, on top of law 1's wet trim). The
+// wet energy stays within 1.5 dB of law 1 (the +1.5 dB make-up against the narrower side and the later tank), and the
+// echo density builds later: the share of the response's energy in its first 50 ms is lower than law 1's
+TEST (engine190yu_atrium_live_law_2_builds_later)
+{
+    using namespace lynx;
+    lynx::xml::Document doc;
+    doc.parse ("<Reverb>" + als190bq::par ("PreDelay", 2.5) + als190bq::par ("DecayTime", 2500.0) + als190bq::par ("MixDirect", 1.0) + "</Reverb>");
+    const auto t = alsdev::effectFromLiveDevice (doc.root());
+    CHECK (t.has_value());
+    if (! t)
+        return;
+    const auto response = [] (const EffectSlot& slot, double& early, double& total) {
+        auto fx = makeEffect (slot);
+        fx->prepare (48000.0);
+        std::vector<float> l (48000 * 3), r (48000 * 3);
+        l[100] = r[100] = 0.5f;
+        for (std::size_t at = 0; at < l.size(); at += 480)
+            fx->process (l.data() + at, r.data() + at, 480, slot.params, 120.0);
+        early = total = 0.0;
+        for (std::size_t n = 0; n < l.size(); ++n)
+        {
+            const auto e = (double) l[n] * l[n] + (double) r[n] * r[n];
+            total += e;
+            if (n < 100 + 2400)
+                early += e;
+        }
+    };
+    auto law1 = t->slot;
+    law1.params[(std::size_t) verbs::atrium::liveLaw] = 1.0f;
+    double e2 = 0.0, t2 = 0.0, e1 = 0.0, t1 = 0.0;
+    response (t->slot, e2, t2);
+    response (law1, e1, t1);
+    const auto db = 10.0 * std::log10 (t2 / t1);
+    std::printf ("  Atrium liveLaw 2 vs 1: energy %+.2f dB, first 50 ms share %.3f vs %.3f\n", db, e2 / t2, e1 / t1);
+    CHECK (std::abs (db) < 1.5);
+    CHECK (e2 / t2 < e1 / t1);
 }

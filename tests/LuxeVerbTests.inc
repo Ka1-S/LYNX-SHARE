@@ -31,6 +31,7 @@ TEST (luxeverb_engine)
         if (! slot || slot->kind != lynx::EffectKind::luxeVerb)
             return;
         auto fx = lynx::makeEffect (*slot);
+        fx->setEngineRev (9); // the DLL's goldens start without FL's host pre-roll (round 190ym: revision 10 adds it)
         fx->prepare (44100.0);
         fx->reset();
         std::vector<float> l (inL), r (inR);

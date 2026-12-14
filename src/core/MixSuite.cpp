@@ -1781,6 +1781,7 @@ public:
     }
 
     float controlOutput (int k) const noexcept override { return meters.read (k); }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; } // (round 190yu)
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
@@ -1802,6 +1803,7 @@ public:
             c.memory = on (p[optoMemory]);
             c.scWeighting = on (p[scWeighting]) ? 1 : 0;
             c.cellLaw = on (p[cellLaw]) ? 1 : 0; // round 190lf (hidden)
+            c.rateIdle = engineRev >= 18; // round 190yu: the idle response at the running rate (VoiceMatch.h)
             const auto mx = std::clamp (p[mix], 0.0f, 1.0f);
             const int hz = analogHz (p[analog]);
             const auto trimGain = (float) dbToGain (trimDb (p[trim]));
@@ -1935,6 +1937,7 @@ private:
     double autoGr = 0, autoCoef = 0;
     float lastL = 0, lastR = 0;
     Meters meters;
+    int engineRev = 0;
 };
 } // namespace
 } // namespace glow
@@ -3360,6 +3363,11 @@ float liveCurveShape (int k, float x) noexcept
             return std::copysign ((3.0f - u * u) / 3.0f, x);
         }
         case 4: return std::clamp (x, -1.0f, 1.0f);                                   // Digital Clip
+        // round 190ym: Waveshaper with the device's default Ws values (Drive 1, Lin 0.5, Curve 0.05, Damp / Depth /
+        // Period 0) [FITTED on live190cz sat-curves.csv x70 / x71, one law for both drives (u = the driven input):
+        // rms error 0.00065, max 0.0028; the curve's DC is removed after it, as Live's (the fitted offsets are the
+        // sine's mean of the even term to 1e-3)]
+        case 5: return 0.49312f * x + 0.99895f * std::sin (0.314f * x * x);
         default: return x;
     }
 }
@@ -4715,6 +4723,7 @@ private:
         c.outputDb = emberclassic::outputDb (p[classicOutput]);
         c.measuredPunish = on (p[classicLaw]);
         c.hotCoupling = on (p[classicHot]);
+        c.fastCurve = engineRev >= 10; // round 190ym (190yf's D4)
         if (! classicOn || ! (c == classicSet))
         {
             if (! classicOn)
