@@ -56,12 +56,7 @@ TEST (views190zc_mixer_stereo_is_an_automation_target)
     CHECK (s.setTargetValue (sep, 0.25f) && std::abs (s.mixer[2].stereo + 0.5f) < 1e-6f);
     CHECK (! s.setTargetValue ({ AutomationTargetKind::mixerStereo, 99, 0, 0 }, 0.5f));
 
-    // the project keeps the clip's target by name, read back the same
-    const auto song = views190zc::withStereoClip (1.0f);
-    juce::String error;
-    const auto back = ProjectFile::fromJson (ProjectFile::toJsonExact (song), error);
-    CHECK (back.has_value() && ! back->automations.empty() && back->automations[0].target == AutomationTarget { AutomationTargetKind::mixerStereo, 1, 0, 0 });
-    CHECK (ProjectFile::toJsonExact (song).contains ("\"mixerStereo\""));
+    // (the project keeps the clip's target by name: lynx_crossclipboard_tests mixerStereo190zc, which has ProjectFile)
 
     // played: a clip at +100 % (mono) folds the tone's two sides into one; at the knob's own value (0.5 = normal) nothing
     // changes, bit for bit

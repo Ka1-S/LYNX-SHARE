@@ -414,6 +414,29 @@ void projectViews190zc()
     folder.deleteRecursively();
 }
 
+// Round 190zc (audit C-automation a324c5): a clip on a mixer track's stereo separation keeps its target through a .lynx
+// save and reopen, written by name ("mixerStereo")
+void mixerStereo190zc()
+{
+    auto song = source();
+    while (song.mixer.size() < 2)
+        song.mixer.emplace_back();
+    Automation a;
+    a.name = "Separation";
+    a.target = { AutomationTargetKind::mixerStereo, 1, 0, 0 };
+    AutomationPoint p;
+    p.tick = 0;
+    p.value = 1.0f;
+    a.points = { p };
+    song.automations.push_back (a);
+    const auto json = ProjectFile::toJson (song);
+    EXPECT (json.contains ("\"mixerStereo\""));
+    juce::String error;
+    const auto back = ProjectFile::fromJson (json, error);
+    EXPECT (back.has_value() && ! back->automations.empty()
+            && back->automations.back().target == AutomationTarget { AutomationTargetKind::mixerStereo, 1, 0, 0 });
+}
+
 int main()
 {
     sideFolder().deleteRecursively();
@@ -424,6 +447,7 @@ int main()
     notOurs();
     trialMark190qt();
     projectViews190zc();
+    mixerStereo190zc();
     sideFolder().deleteRecursively();
     std::printf ("cross-window clipboard tests: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
