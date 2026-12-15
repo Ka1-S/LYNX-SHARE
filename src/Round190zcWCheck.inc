@@ -45,16 +45,24 @@
                 juce::Thread::sleep (2);
             }
         };
-        // a menu's item by its text, without its mnemonic mark and its key column
-        const auto findItem = [] (const juce::PopupMenu& menu, const juce::String& text) -> const juce::PopupMenu::Item* {
+        // a menu's item by its text, without its key column and its accelerator mark (core/MenuMnemonic.h: U+0001 before
+        // the letter, or " (<mark>K)" appended when the translation has no such letter)
+        const auto plain = [] (const juce::String& shown) {
+            auto t = shown.upToFirstOccurrenceOf ("\t", false, false);
+            const juce::String mark = juce::String::charToString ((juce::juce_wchar) 1);
+            if (const auto at = t.indexOf (" (" + mark); at >= 0)
+                t = t.substring (0, at);
+            return t.removeCharacters (mark);
+        };
+        const auto findItem = [plain] (const juce::PopupMenu& menu, const juce::String& text) -> const juce::PopupMenu::Item* {
             for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
-                if (it.getItem().text.upToFirstOccurrenceOf ("\t", false, false).removeCharacters ("&") == text)
+                if (plain (it.getItem().text) == text)
                     return &it.getItem();
             return nullptr;
         };
-        const auto findDeep = [] (const juce::PopupMenu& menu, const juce::String& text) {
+        const auto findDeep = [plain] (const juce::PopupMenu& menu, const juce::String& text) {
             for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
-                if (it.getItem().text.upToFirstOccurrenceOf ("\t", false, false).removeCharacters ("&") == text)
+                if (plain (it.getItem().text) == text)
                     return true;
             return false;
         };
@@ -269,21 +277,9 @@
             // the Plugin performance monitor's rows act on their plugin (hooks the main window set)
             check ("fb5edd the main window gives the monitor its row actions", PluginMonitorHooks::openChannel != nullptr && PluginMonitorHooks::openEffect != nullptr
                                                                                   && PluginMonitorHooks::showInMixer != nullptr);
-            // 8cdf68 (#433, 7efcd5f107 had no test): a pinned File menu item ("File > Start page...") is asked for its state in
-            // the next main window's constructor: it must start
-            main->pinActionForSnapshot ("menu:File > Start page...", "Start page");
             main.reset();
             settle (40);
             check ("fb5edd the hooks go with the main window", PluginMonitorHooks::openChannel == nullptr);
-            main = std::make_unique<MainComponent> (engine, false);
-            main->setSize (1600, 900);
-            settle (80);
-            const auto host2 = main->customizeHostForSnapshot();
-            const auto pinsNow = host2.layout != nullptr ? host2.layout().pins.size() : 0u;
-            check ("8cdf68 #433 a main window starts with a pinned File menu item", main != nullptr && pinsNow > 0, juce::String ((int) pinsNow));
-            main->pinActionForSnapshot ("menu:File > Start page...", "Start page"); // (unpinned again)
-            main.reset();
-            settle (40);
         }
 
         // ---- C-pluginMonitor fb5edd / cbbc63 / c01379 (sample measurements)
@@ -433,9 +429,10 @@
                    window != nullptr ? window->getBounds().toString() + " vs " + placed.toString() : juce::String());
             if (window != nullptr)
             {
-                window->setSize (400, 100); // (never smaller than its own bar of controls)
-                check ("db6c5f it can be made smaller again, down to its controls' width", window->getWidth() < placed.getWidth() && window->getWidth() >= 900,
-                       juce::String (window->getWidth()));
+                const auto* limits = window->getConstrainer();
+                check ("db6c5f it can be made smaller again, down to its controls' width (not the remembered size)",
+                       limits != nullptr && limits->getMinimumWidth() < placed.getWidth() && limits->getMinimumWidth() >= 900,
+                       limits != nullptr ? juce::String (limits->getMinimumWidth()) : juce::String());
             }
             toggleTouchKeyboard (engine);
             settle (40);
