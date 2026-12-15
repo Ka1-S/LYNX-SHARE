@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <atomic>
 #include <cctype>
 #include <cmath>
@@ -897,6 +898,20 @@ std::size_t exoWrapperSize (const std::vector<std::uint8_t>& s)
         && u32 (s, 16 + 12) == 9 && std::memcmp (s.data() + 32, "Kepler-2", 9) == 0)
         return 16;
     return 0;
+}
+
+// Round 190zf (ChannelDef::engineRev >= 20): a Kepler Exo ("Kepler-2") state that does not store Saturation HQ (0x98:
+// every factory preset stores 151 values, 0…0x96) plays in FL with the plain Padé saturation, not the engine's default
+// HQ mode — FL's renders of the factory bank null only so (the presets with a saturation amount: Enchantron 5 -> 10,
+// ItaloPulser 6 -> 9 over the warm-up alone; 190zf banks/NOTES.md). The engine's own loader and defaults reset leave HQ
+// on (its default 0.5, REA_rodada167d §1, §5.1), so FL's wrapper turns it off; where exactly is not located. A state
+// that stores 0x98 keeps it.
+void saturationHqOffWhenNotStored (Patch& p) noexcept
+{
+    if (! p.exo || std::any_of (p.order.begin(), p.order.end(), [] (const auto& e) { return e.first == 0x98; }))
+        return;
+    p.P[0x98] = 0.0f;
+    p.order.emplace_back (0x98, 0.0f);
 }
 
 Patch parseState (const std::vector<std::uint8_t>& s)
@@ -3930,18 +3945,26 @@ public:
         tempo.store (bpm > 0.0 ? (float) bpm : 140.0f);
         channelCents.store (channel.sampler.pitch * 100.0f);
         runOn.store (channel.engineRev >= 18, std::memory_order_relaxed); // (round 190yu, see render)
-        if (channel.pluginState == state && channel.samplePath == dll)
+        const bool warm = channel.engineRev >= 20; // (round 190zf, see build)
+        tailsOn.store (warm, std::memory_order_relaxed); // (round 190zf, see render)
+        if (channel.pluginState == state && channel.samplePath == dll && warm == warmUp.load (std::memory_order_relaxed))
             return;
         // only panel values changed (a knob of the editor, round 168q): the playing engine takes them, notes go on
-        if (channel.samplePath == dll && synth != nullptr && liveChange (state, channel.pluginState))
+        if (channel.samplePath == dll && synth != nullptr && warm == warmUp.load (std::memory_order_relaxed)
+            && liveChange (state, channel.pluginState))
         {
             state = channel.pluginState;
             patch = parseState (state); // (a later rebuild at another rate starts from the new values)
+            if (warm)
+                saturationHqOffWhenNotStored (patch);
             return;
         }
         state = channel.pluginState;
         dll = channel.samplePath;
+        warmUp.store (warm, std::memory_order_relaxed);
         patch = parseState (state);
+        if (warm)
+            saturationHqOffWhenNotStored (patch);
         tables = loadTables (dll);
         if (tables == nullptr && ! dll.empty())
             tables = ownTables (patch.exo);
@@ -4047,10 +4070,24 @@ public:
         take();
         if (synth == nullptr || n <= 0)
             return;
-        const auto vol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
-        auto pan = vol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0 : 0.0;
-        if (std::fabs (pan) < 1e-9)
-            pan = 0.0;
+        // the channel volume and pan as FL sends them (§3 of REA_rodada165g-flbeta165k): MIDI volume = raw volume
+        // (0…12800)·128/12800 truncated, at most 127; MIDI pan = (raw pan − 6400)/100 truncated. LYNX's gains are
+        // channelGain(volume) = (11^v − 1)/10 on its cos/sin pan law, so v comes back as log(10·g + 1)/log 11. (Round
+        // 190zf: worked out again only when the gains change — the same values, without an arctangent and two logarithms
+        // in every block.)
+        if (std::bit_cast<std::uint32_t> (gl) != lastGl || std::bit_cast<std::uint32_t> (gr) != lastGr)
+        {
+            lastGl = std::bit_cast<std::uint32_t> (gl), lastGr = std::bit_cast<std::uint32_t> (gr);
+            const auto vol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
+            auto pan = vol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0 : 0.0;
+            if (std::fabs (pan) < 1e-9)
+                pan = 0.0;
+            gainPan = pan;
+            const auto v = vol > 0.0 ? std::log (10.0 * vol + 1.0) / std::log (11.0) : 0.0;
+            gainMidiVolume = (int) std::min<long long> (127, std::max<long long> (0, std::llround (v * 12800.0) / 100));
+            gainMidiPan = (int) std::clamp<long long> (std::llround (pan * 6400.0) / 100, -64, 64);
+        }
+        const auto pan = gainPan;
         // per-note Final levels, sent when they change (the wrapper compares them once per block)
         for (int k = 0; k < 128; ++k)
             if (sounding[(std::size_t) k])
@@ -4063,13 +4100,8 @@ public:
                 if (c != sentCents[(std::size_t) k])
                     synth->setPitchExpression (k, sentCents[(std::size_t) k] = c);
             }
-        // the channel volume and pan as FL sends them (§3 of REA_rodada165g-flbeta165k): MIDI volume = raw volume
-        // (0…12800)·128/12800 truncated, at most 127; MIDI pan = (raw pan − 6400)/100 truncated. LYNX's gains are
-        // channelGain(volume) = (11^v − 1)/10 on its cos/sin pan law, so v comes back as log(10·g + 1)/log 11.
         {
-            const auto v = vol > 0.0 ? std::log (10.0 * vol + 1.0) / std::log (11.0) : 0.0;
-            const auto midiVolume = (int) std::min<long long> (127, std::max<long long> (0, std::llround (v * 12800.0) / 100));
-            const auto midiPan = (int) std::clamp<long long> (std::llround (pan * 6400.0) / 100, -64, 64);
+            const auto midiVolume = gainMidiVolume, midiPan = gainMidiPan;
             if (midiVolume != sentVolume || midiPan != sentMidiPan)
             {
                 synth->setMidiLevels ((float) midiVolume * 0.007874015718698502f, (float) midiPan * 0.0078125f + 0.5f, sentVolume < 0);
@@ -4103,7 +4135,12 @@ public:
                 rendered += m;
                 if (rendered >= nextTest)
                 {
-                    if (! synth->silent())
+                    // round 190zf (revision 20): the output must be quiet too (below −140 dB at the test point), not only
+                    // the voices — Kepler Exo's delay and reverb ring on after the last voice (FL's renders keep their
+                    // tails: Afteraction and Pseudo Supersaw were cut to silence 0.25 s after the voices ended)
+                    if (! synth->silent()
+                        || (tailsOn.load (std::memory_order_relaxed)
+                            && (std::fabs (scratchL[(std::size_t) (m - 1)]) >= 1.0e-7f || std::fabs (scratchR[(std::size_t) (m - 1)]) >= 1.0e-7f)))
                         silentFrom = -1;
                     else if (silentFrom < 0)
                         silentFrom = rendered;
@@ -4144,6 +4181,24 @@ private:
             return nullptr;
         auto s = std::make_unique<Synth>();
         s->init (patch, tables, rate.load());
+        if (warmUp.load (std::memory_order_relaxed))
+        {
+            // Round 190zf (ChannelDef::engineRev >= 20): FL's export runs the generator on silence for a moment before
+            // the song starts (1536 samples in most FL renders; 1024 … 2048 seen, in steps of 256; as for the effects of
+            // round 190yu). Kepler's eight voices run all the time (oscillators, LFOs, noise and the free-running sub phases are not
+            // reset at a note), so the phases the first notes meet depend on that run: with it, FL's renders of the
+            // factory banks null at −70 dB where FL ran 1536 samples (Kepler Default, Wobblywind, J60, Exo Default,
+            // Unsettling 1 score 10; 190zf banks/NOTES.md). Built here (not on the audio thread).
+            s->setTempo ((double) tempo.load());
+            std::array<float, 512> l {}, r {};
+            for (int left = flWarmUpSamples; left > 0; left -= (int) l.size())
+            {
+                const auto m = std::min (left, (int) l.size());
+                std::fill (l.begin(), l.begin() + m, 0.0f);
+                std::fill (r.begin(), r.begin() + m, 0.0f);
+                s->render (l.data(), r.data(), m);
+            }
+        }
         return s;
     }
 
@@ -4213,6 +4268,14 @@ private:
     // at its notes, and each piece set the synth's beat back to the chunk's start: synced LFOs / the arpeggiator ran over
     // the same beats again at every note), and the synth stops on test points in its own rendered time (render)
     std::atomic<bool> runOn { false };
+    // round 190zf (revision 20): a new engine first runs FL's warm-up on silence (build)
+    std::atomic<bool> warmUp { false };
+    std::atomic<bool> tailsOn { false }; // round 190zf (revision 20): the synth stops only once its output is quiet too (render)
+    static constexpr int flWarmUpSamples = 1536;
+    // the last gains render had and what they gave (round 190zf: worked out once per change)
+    std::uint32_t lastGl = 0xffffffffu, lastGr = 0xffffffffu;
+    double gainPan = 0.0;
+    int gainMidiVolume = 0, gainMidiPan = 0;
     long long rendered = 0, nextTest = 0, tests = 0, silentFrom = -1;
     bool frozen = false;
     std::vector<std::uint8_t> state;
