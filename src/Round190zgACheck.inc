@@ -281,10 +281,31 @@
                 if (w == 1280)
                     zgaSnap (ui, ui.getToolbarBoundsForSnapshot(), "toolbar-1280");
             }
-            log << "toolbar overflow " << detail << "\n";
-            // (helper E's arithmetic is the English menu bar's; a longer menu bar in other languages may fold more)
-            if (i18n::current() == "en")
-                check ("122545 the window buttons stay on the bar at 1280 and 1366 px", kept, detail);
+            log << "toolbar overflow " << detail << (kept ? "(window buttons kept)" : "(window buttons folded)") << "\n";
+            // the contract, whatever the menu bar's width (language, earlier self-tests' text settings): just before the
+            // window buttons fold, the time display is already narrower than its full width
+            const auto windowsShown = [&ui] {
+                for (auto i : ui.getToolbarOverflowForSnapshot())
+                    if (toolbarlayout::groupOf (i) == toolbarlayout::Group::windows)
+                        return false;
+                return true;
+            };
+            ui.setSize (1920, 800);
+            ui.resized();
+            const auto fullTime = ui.getTimeDisplayForSnapshot().getWidth();
+            int narrowest = -1, timeThere = -1;
+            for (int w = 1500; w >= 1000; w -= 2)
+            {
+                ui.setSize (w, 800);
+                ui.resized();
+                if (! windowsShown())
+                    break;
+                narrowest = w;
+                timeThere = ui.getTimeDisplayForSnapshot().getWidth();
+            }
+            log << "toolbar: window buttons down to " << narrowest << " px, time display " << timeThere << " of " << fullTime << " px there\n";
+            check ("122545 the time display shrinks before the window buttons fold", narrowest > 0 && timeThere > 0 && timeThere < fullTime,
+                   juce::String (narrowest) + " px: " + juce::String (timeThere) + "/" + juce::String (fullTime));
         }
 
         // 379581: the Start page lists FL's task starters after "New project..." and before the templates
