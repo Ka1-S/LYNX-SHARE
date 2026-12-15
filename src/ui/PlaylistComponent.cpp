@@ -11181,7 +11181,7 @@ juce::String PlaylistComponent::routeHintFor (const Song& song, int track)
 
 bool PlaylistComponent::linkedHeaders() const
 {
-    return ! simpleHeaders && engine.getSong().linkTracksToMixer;
+    return ! simpleHeaders && ! liveArrangeLook() && engine.getSong().linkTracksToMixer; // (round 190zg-A, 7baa59: Live's headers in Live's look)
 }
 
 void PlaylistComponent::updateHeaderWidth()

@@ -4873,7 +4873,7 @@ void MainComponent::loadUiSettings()
         else if (key == "pickerPanel") // issue #175: FL's Playlist menu › Picker panel › Enable
         {
             pickerPanelOn = on;
-            playlistArea.setPickerHidden (layoutStyle == layoutstyle::Style::simple || ! pickerPanelOn);
+            playlistArea.setPickerHidden (pickerHiddenIn (layoutStyle));
         }
         else if (key == "alternateUndo") // (rounds 167k-190b; round 190mz: an old 0 was the old default)
             undoSetting.legacyKey (on);
@@ -6395,7 +6395,7 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         playlist.setSimpleAutomation (false); // (round 190jr: the Simple automation view belongs to the Simple layout)
     playlist.setLiveStyle (style == Style::clipLaunch);
     titlePlaylistPanel(); // (round 190xw)
-    playlistArea.setPickerHidden (style == Style::simple || ! pickerPanelOn);
+    playlistArea.setPickerHidden (pickerHiddenIn (style));
     if (style == Style::simple && simpleWorkflow != nullptr)
         simpleWorkflow->entered(); // (after the grid's title accessory is gone: the Add track button takes its place)
 
@@ -6431,12 +6431,20 @@ void MainComponent::hidePanelForTrackOnly()
     refreshPanelButtons();
 }
 
+// Round 190zg-A (audit K-consistency c9b8d2 / C-liveArrangement 7baa59): FL's Picker panel (patterns and clips) stays out of
+// the Simple layout and of Live's look in the Clip-launch layout (Live's Arrangement has no picker: its Browser holds the
+// sounds and the clips; capture uxcons2035_190yv raw/v04.png); the Pattern layout keeps FL's option
+bool MainComponent::pickerHiddenIn (layoutstyle::Style style) const
+{
+    return style == layoutstyle::Style::simple || (style == layoutstyle::Style::clipLaunch && theme::livelook::active()) || ! pickerPanelOn;
+}
+
 void MainComponent::setPickerPanelOn (bool on)
 {
     // FL's Playlist menu › Picker panel › Enable (issue #175): the Playlist without its Picker column; clicked clips are
     // still what the Pencil and the Brush paint (core/PaintTemplate.h). The Simple workflow never shows it.
     pickerPanelOn = on;
-    playlistArea.setPickerHidden (layoutStyle == layoutstyle::Style::simple || ! pickerPanelOn);
+    playlistArea.setPickerHidden (pickerHiddenIn (layoutStyle));
     saveUiSettings();
 }
 

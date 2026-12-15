@@ -149,6 +149,7 @@ public:
     void startNewProjectForSnapshot (Song song) { startNewProject (std::move (song), {}); } // (round 190oj: File › New's path)
     void runStartTask (int task); // round 190zg-A (C-startPage 379581): FL's task starters, 0..3 (MainOnboarding.cpp)
     void chooseSongToRemix();     // (its Remix a song: Browse...)
+    bool pickerHiddenIn (layoutstyle::Style style) const; // round 190zg-A (c9b8d2): FL's Picker panel only in the Pattern layout
     // The Clip-launch workflow's layout (round 181a): the clip grid beside the Playlist, or flipped. Nothing exists until
     // it is first turned on. Moves panels only; the project does not change, except that it gets an (empty) grid.
     void setClipLaunchWorkflow (bool on, bool swapLayout = true) { setLayoutStyle (on ? layoutstyle::Style::clipLaunch : layoutstyle::Style::pattern, swapLayout); }

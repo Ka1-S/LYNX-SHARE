@@ -66,7 +66,7 @@
             juce::StringArray names;
             for (const auto& t : s.playlistTracks)
                 names.add (lynx::utf8text::toJuce (t.name));
-            log << "new set tracks: " << names.joinIntoString (" | ") << "\n";
+            log << "new set tracks: " << names.joinIntoString (" | ") << " (" << (int) s.playlistTracks.size() << " in the song)\n";
             // 572c2e / 3124e0: Live's new set, the same tracks in the grid and the Arrangement
             int typed = 0;
             for (const auto& t : s.playlistTracks)
@@ -83,15 +83,17 @@
             check ("83dd16 a MIDI track's header meters its mixer track", m0 > 0, juce::String (m0));
             check ("83dd16 an audio track's header meters its mixer track", m2 > 0 && m2 != m0, juce::String (m2));
             // a 5th track (a clip below the set) adds its row
+            const auto tracksBefore = offline.getSong().playlistTracks.size();
             offline.editSong ([] (Song& song) {
-                if (song.playlistTracks.size() > 6)
-                    song.playlistTracks[6].name = "Mine";
+                if (song.playlistTracks.size() < 7)
+                    song.playlistTracks.resize (7);
+                song.playlistTracks[6].name = "Mine";
             });
             pump();
             check ("572c2e a named track further down is shown with the rows above it", pl.numTracksForSnapshot() == 7, juce::String (pl.numTracksForSnapshot()));
-            offline.editSong ([] (Song& song) {
-                if (song.playlistTracks.size() > 6)
-                    song.playlistTracks[6].name.clear();
+            offline.editSong ([tracksBefore] (Song& song) {
+                song.playlistTracks[6].name.clear();
+                song.playlistTracks.resize (tracksBefore);
             });
             pump();
             ui.setClipGridView (PlaylistArea::GridView::grid);
