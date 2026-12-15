@@ -22,3 +22,5 @@ C12	src/ui/Controllers164\.cpp$	FL's controller plugin faces
 C13	src/ui/(?!AudioEditor|EditorTools|EventEditor|MenuEditorPage|RackEditor)\w*Editors?\w*\.(cpp|inc|h)$	plugin faces (FL has no text size setting)
 C13	src/ui/Plugin(Art|Skin|Styles)\w*\.(cpp|inc|h)$	plugin face art
 C13	src/ui/Splash\.cpp$	the splash wordmark (art, fixed card)
+C12	src/ui/VisualGl\.cpp$	the GL render thread draws its error overlay: theme fonts (the message thread's typeface cache) are not used there
+C13	src/ui/VisualGl\.cpp$	the GL render thread draws its error overlay: theme fonts (the message thread's typeface cache) are not used there
