@@ -59,9 +59,9 @@ bool runFormats190zbcShot (const juce::String& outDir)
         }
         const auto lines = lynx::audioEditorMenuForSnapshot (*editor);
         dir.getChildFile ("edison-menu.txt").replaceWithText (lines.joinIntoString ("\n") + "\n");
-        const auto has = [&lines] (const char* text) {
+        const auto has = [&lines] (const char* text) { // (the menu in the language of the run: --lang)
             for (const auto& l : lines)
-                if (l.contains (text))
+                if (l.contains (tr (text)))
                     return true;
             return false;
         };
