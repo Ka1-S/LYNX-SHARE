@@ -318,6 +318,8 @@ int main (int argc, char** argv)
         else
             files.push_back (a);
     }
+    if (const char* rv = std::getenv ("LYNX_EFFECT_REV_SET")) // (round 190zj: an A/B of one effect's revisions on the same build)
+        slot.engineRev = std::atoi (rv);
     const auto& info = effectInfo (kind);
     if (list)
     {
