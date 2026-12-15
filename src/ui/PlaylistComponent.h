@@ -869,6 +869,8 @@ private:
     void paintLiveDropText (juce::Graphics& g, juce::Rectangle<int> grid); // round 190yv (83dd16, PlaylistLiveDrop190yv.inc)
 public:
     juce::Rectangle<int> liveDropTextAreaForCheck() const;
+    int liveTrackRows() const; // round 190zg-A (572c2e): rows of a typed set in Live's look (-1: FL's rule; PlaylistLiveRows190zg.inc)
+    int meteredInsertForCheck (int track) const { return meteredInsertOf (track); } // round 190zg-A (83dd16)
 private:
     // Round 190pb (rollup 0.1.31 step-5 paint regression: Patience's Clip-launch arrangement +72 % instructions a frame):
     // each envelope lane's drawing worked out once for the grid's whole width and kept while nothing it shows changes (the

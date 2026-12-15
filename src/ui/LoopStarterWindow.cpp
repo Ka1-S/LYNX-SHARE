@@ -502,9 +502,11 @@ private:
 };
 } // namespace
 
-void open (AudioEngine& engine)
+void open (AudioEngine& engine, bool startLoop)
 {
     auto panel = std::make_unique<LoopStarterPanel> (engine);
+    if (startLoop) // round 190zg-A: FL's Welcome "Launch Loop Starter" starts a new loop at once (capture 190zg raw/fl02)
+        panel->newLoop();
     panel->setSize (520, panel->idealHeight());
     openToolWindow (std::move (panel), tr ("Loop Starter"), "loop-starter");
 }

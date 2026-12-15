@@ -2210,6 +2210,9 @@ public:
     }
     void normalizeForCheck() { normalizePad(); }
     juce::PopupMenu kitMenuForSnapshot() { return kitMenu(); }
+    int starterKitCountForCheck() const { return (int) starterKits().size(); }
+    juce::String firstStarterKitForCheck() const { const auto k = starterKits(); return k.empty() ? juce::String() : utf8 (k.front().first); }
+    int fillStarterKitForCheck (const juce::String& id) { return fillFromStarterKit (id.toStdString()); }
     juce::PopupMenu padMenuForSnapshot (int pad) { return padMenu (pad); }
 
     void paint (juce::Graphics& g) override
@@ -2788,6 +2791,16 @@ private:
     juce::PopupMenu kitMenu()
     {
         juce::PopupMenu m;
+        // round 190zg-A (C-simpleSampler 9b5d05, owner decision 4 = A): BandLab's Sampler Kits list opens on its
+        // curated kits [bandlab190p shots/22-sampler-kits.png]. LYNX ships no samples: its starter kits are Loop
+        // Starter's genre kits made of FL Studio's installed packs, shown only when FL Studio is installed
+        if (const auto kits = starterKits(); ! kits.empty())
+        {
+            m.addSectionHeader (tr ("Starter kits (FL Studio's packs)"));
+            for (const auto& [id, label] : kits)
+                m.addItem (label, track >= 0, false, [this, id = id] { fillFromStarterKit (id); });
+            m.addSeparator();
+        }
         m.addItem (tr ("Save the pads as a kit..."), track >= 0, false, [this] { askKitName(); });
         juce::PopupMenu mine, rename, remove;
         const auto files = kitFolder().findChildFiles (juce::File::findFiles, false, "*.lynxkit");
@@ -2963,6 +2976,70 @@ public:
         });
         update();
         return true;
+    }
+
+    // round 190zg-A (9b5d05): the starter kits (genre id, label): Loop Starter's genres while FL Studio's packs are
+    // installed (its library is empty without them: no kit is offered then)
+    static std::vector<std::pair<std::string, juce::String>> starterKits()
+    {
+        std::vector<std::pair<std::string, juce::String>> out;
+        const auto& sources = loopstarterui::sources();
+        if (sources.config == nullptr || sources.library == nullptr || sources.library->empty())
+            return out;
+        for (const auto* g : sources.config->listed())
+            out.emplace_back (g->id, utf8 (g->label));
+        return out;
+    }
+    // A starter kit on the pads, one undo step: the genre's Loop Starter kit (a fixed seed: the same sounds each time),
+    // then more sounds of its categories and the common drum ones until the 16 pads are full. Returns the pads filled.
+    int fillFromStarterKit (const std::string& genreId)
+    {
+        const auto& sources = loopstarterui::sources();
+        if (track < 0 || sources.library == nullptr || sources.library->empty())
+            return 0;
+        std::vector<std::string> paths;
+        const auto take = [&paths] (const std::string& path) {
+            if (! path.empty() && (int) paths.size() < simplepads::padCount && std::find (paths.begin(), paths.end(), path) == paths.end())
+                paths.push_back (path);
+        };
+        for (const auto& c : loopstarter::kitChannels (loopstarter::generate (sources, genreId, 190)))
+            take (c.samplePath);
+        std::vector<std::string> categories;
+        if (const auto* g = sources.config != nullptr ? sources.config->find (genreId) : nullptr)
+            for (const auto& [c, w] : g->kit)
+                categories.push_back (c);
+        for (const char* c : { "kick", "snare", "clap", "closed hat", "open hat", "percussion", "shaker", "rim", "tom", "ride", "crash" })
+            if (std::find (categories.begin(), categories.end(), c) == categories.end())
+                categories.push_back (c);
+        loopstarter::FlRand rng (190);
+        for (int pass = 0; pass < 4 && (int) paths.size() < simplepads::padCount; ++pass)
+            for (const auto& c : categories)
+                if ((int) paths.size() < simplepads::padCount)
+                    take (loopstarter::pickSample (*sources.library, c, rng, paths));
+        struct Loaded
+        {
+            std::string path, name;
+            std::int64_t frames;
+            double seconds;
+        };
+        std::vector<Loaded> loaded;
+        for (const auto& path : paths)
+            if (const auto data = engine.getSampleLibrary().load (utf8 (path)); data != nullptr && data->frames() > 0)
+                loaded.push_back ({ path, juce::File (utf8 (path)).getFileNameWithoutExtension().toStdString(), (std::int64_t) data->frames(),
+                                    data->sampleRate > 0.0 ? (double) data->frames() / data->sampleRate : 0.0 });
+        if (loaded.empty())
+            return 0;
+        const auto t = track;
+        engine.editSong ([t, loaded] (Song& s) {
+            for (int p = 0; p < simplepads::padCount; ++p)
+                simplepads::clearPad (s, t, p);
+            for (int p = 0; p < (int) loaded.size(); ++p)
+                simplepads::loadSample (s, t, p, loaded[(std::size_t) p].path, loaded[(std::size_t) p].name, loaded[(std::size_t) p].frames,
+                                        loaded[(std::size_t) p].seconds);
+        });
+        select (0);
+        update();
+        return (int) loaded.size();
     }
 
     // the first 16 sounds of a folder (by name), pad by pad
@@ -3520,6 +3597,9 @@ void SimpleDock::padsDragForCheck (int from, int to, bool copy) { padsPage->drag
 void SimpleDock::padsUpdateForCheck() { padsPage->update(); }
 juce::PopupMenu SimpleDock::padMenuForSnapshot (int pad) { return padsPage->padMenuForSnapshot (pad); }
 juce::PopupMenu SimpleDock::kitMenuForSnapshot() { return padsPage->kitMenuForSnapshot(); }
+int SimpleDock::starterKitCountForCheck() const { return padsPage->starterKitCountForCheck(); }
+juce::String SimpleDock::firstStarterKitForCheck() const { return padsPage->firstStarterKitForCheck(); }
+int SimpleDock::fillStarterKitForCheck (const juce::String& id) { return padsPage->fillStarterKitForCheck (id); }
 bool SimpleDock::saveKitForCheck (const juce::String& name) { return padsPage->saveKit (name); }
 bool SimpleDock::openKitForCheck (const juce::File& file) { return padsPage->openKit (file); }
 bool SimpleDock::renameKitForCheck (const juce::File& file, const juce::String& name) { return PadsPage::renameKit (file, name); }
@@ -3892,6 +3972,12 @@ void SimpleDock::StripButton::paintButton (juce::Graphics& g, bool over, bool do
     const auto f = font (ui::simplelook::largeControls() ? type::title : type::body, on || lone);
     const auto text = getButtonText();
     const auto iconSize = (float) ui::simplelook::px (14, 18), gap = 6.0f;
+    if (iconOnly) // round 190zg-A (d811da): the icon alone, centred (the tab's name is its tooltip)
+    {
+        const auto ink = on ? colour::onAccent : over ? colour::textPrimary : colour::textSecondary;
+        ui::simplelook::drawGlyph (g, (ui::simplelook::Glyph) glyph, r.withSizeKeepingCentre (iconSize, iconSize), ink, 1.4f);
+        return;
+    }
     const auto textWidth = juce::GlyphArrangement::getStringWidth (f, text);
     // (round 190wt: 2 px of slack: the label's box rounded to whole pixels was a fraction narrower than the text, so a
     // label that fits was cut, "Edit..." for "Editor", audit W3 UX-simpleDock-C01)
@@ -3942,13 +4028,50 @@ void SimpleDock::resized()
     // wide as its icon and label (bold, as when it is on) need, at least the design's width
     const auto tabFont = theme::font (ui::simplelook::largeControls() ? theme::type::title : theme::type::body, true);
     const auto iconRoom = (float) ui::simplelook::px (14, 18) + 6.0f + 24.0f;
+    // round 190zg-A (audit K-scaling d811da, the Simple dock tabs' fixed width): on a narrow dock the tabs reflow instead
+    // of running under the right-hand text and buttons: first they drop the design's minimum (each as wide as its icon and
+    // label), then they start further left (never over the close button and the track's icon), and last they keep only
+    // their icons (the name stays the tooltip and the accessible title)
+    std::vector<int> need, wanted;
+    for (auto* b : shown)
+    {
+        need.push_back ((int) std::ceil (iconRoom + juce::GlyphArrangement::getStringWidth (tabFont, b->getButtonText())));
+        wanted.push_back (juce::jmax (tabWidth, need.back()));
+    }
+    const auto sum = [] (const std::vector<int>& v) { int n = 0; for (auto w : v) n += w; return n; };
+    const auto rightLimit = (followButton.isVisible() ? followButton.getX() : strip.getRight()) - 16;
+    auto left = tabs.getX();
+    auto iconsOnly = false;
+    if (left + sum (wanted) > rightLimit && shown.size() > 1)
+    {
+        wanted = need;
+        const auto earliest = hideButton.getRight() + 10 + ui::simplelook::px (16, 20) + 70; // (the close X, the track's icon, a short name)
+        if (left + sum (wanted) > rightLimit)
+            left = juce::jmax (earliest, rightLimit - sum (wanted));
+        if (left + sum (wanted) > rightLimit)
+        {
+            iconsOnly = true;
+            const auto icon = ui::simplelook::px (14, 18) + 24;
+            std::fill (wanted.begin(), wanted.end(), icon);
+            left = juce::jmax (earliest, juce::jmin (tabs.getX(), rightLimit - sum (wanted)));
+        }
+    }
+    tabs.setLeft (left);
     for (std::size_t i = 0; i < shown.size(); ++i)
     {
         shown[i]->setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0) | (i + 1 < shown.size() ? juce::Button::ConnectedOnRight : 0));
-        static_cast<StripButton*> (shown[i])->lone = shown.size() == 1; // (round 190jc: an audio track's only tab is a title)
-        const auto wanted = juce::jmax (tabWidth, (int) std::ceil (iconRoom + juce::GlyphArrangement::getStringWidth (tabFont, shown[i]->getButtonText())));
-        shown[i]->setBounds (tabs.getX(), tabs.getY(), wanted, tabs.getHeight());
-        tabs.setLeft (tabs.getX() + wanted);
+        auto* tab = static_cast<StripButton*> (shown[i]);
+        tab->lone = shown.size() == 1; // (round 190jc: an audio track's only tab is a title)
+        if (tab->iconOnly != iconsOnly)
+        {
+            if (iconsOnly)
+                tab->wideTip = tab->getTooltip();
+            tab->iconOnly = iconsOnly;
+            tab->setTooltip (iconsOnly ? tab->getButtonText() + (tab->wideTip.isNotEmpty() ? ": " + tab->wideTip : juce::String()) : tab->wideTip);
+            tab->repaint();
+        }
+        shown[i]->setBounds (tabs.getX(), tabs.getY(), wanted[i], tabs.getHeight());
+        tabs.setLeft (tabs.getX() + wanted[i]);
     }
     const auto body = getLocalBounds().withTrimmedTop (stripHeight());
     effectsPage->setBounds (body);
@@ -3960,6 +4083,23 @@ void SimpleDock::resized()
     controlsPage->setBounds (body);
     if (keyboardPage != nullptr)
         keyboardPage->setBounds (body);
+}
+
+bool SimpleDock::tabsFitForCheck (bool& iconsOnly) const
+{
+    iconsOnly = false;
+    const auto rightLimit = (followButton.isVisible() ? followButton.getX() : getWidth()) - 10;
+    int x = hideButton.getRight();
+    for (const auto* b : { &instrumentButton, &keyboardButton, &editorButton, &trackerButton, &padsButton, &stepsButton, &controlsButton, &effectsButton })
+    {
+        if (! b->isVisible() || b->getWidth() <= 0)
+            continue;
+        if (b->getX() < x || b->getRight() > rightLimit)
+            return false;
+        x = b->getRight();
+        iconsOnly = iconsOnly || static_cast<const StripButton*> (b)->iconOnly;
+    }
+    return true;
 }
 
 void SimpleDock::mouseMove (const juce::MouseEvent& e)

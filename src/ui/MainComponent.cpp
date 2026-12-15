@@ -2201,6 +2201,17 @@ void MainComponent::resized()
             // as FL 2026 does), down to 88 px; only then does a panel go
             if (const auto short_ = usedNow() + menuMin - layoutRoom; short_ > 0 && visible[(std::size_t) Group::output])
                 widths[(std::size_t) Group::output] -= juce::jlimit (0, juce::jmax (0, widths[(std::size_t) Group::output] - 88), short_);
+            // round 190zg-A (K-scaling 122545, owner decision 6 = A; helper E of 190yv): FL's compact displays before a panel
+            // folds: the time display and the tempo give up to 16 px (their digits shrink to fit, Toolbar.cpp), so at 1280 px
+            // the window buttons stay; never in place of a real fold
+            if (const auto short_ = usedNow() + menuMin - layoutRoom; short_ > 0 && short_ <= 16 && visible[(std::size_t) Group::transport])
+            {
+                const auto fromTime = juce::jlimit (0, juce::jmax (0, timeWidth - 86), short_);
+                const auto fromTempo = juce::jlimit (0, juce::jmax (0, tempoWidth - 72), short_ - fromTime);
+                timeWidth -= fromTime;
+                tempoWidth -= fromTempo;
+                widths[(std::size_t) Group::transport] -= fromTime + fromTempo;
+            }
             toolbarlayout::dropUntilFits (visible, widths, gap, layoutRoom, menuMin, compactRecord);
         }
         if (visible[(std::size_t) Group::transport] && usedNow() + menuMin > layoutRoom)

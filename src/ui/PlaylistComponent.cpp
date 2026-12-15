@@ -2229,6 +2229,8 @@ int PlaylistComponent::numTracks() const
 {
     if (paintNumTracks >= 0) // (round 190sz: inside paint())
         return paintNumTracks;
+    if (const auto live = liveTrackRows(); live > 0) // round 190zg-A (572c2e): Live's look shows the set's own tracks
+        return live;
     int highest = 0;
 
     for (const auto& c : engine.getSong().playlist)
@@ -19283,7 +19285,7 @@ int PlaylistComponent::meteredInsertOf (int track) const
     trackmodes::HeaderOptions o;
     o.audioControls = showAudioTrackControls;
     o.audioLevels = showAudioTrackLevels;
-    o.instrumentLevels = showInstrumentTrackLevels;
+    o.instrumentLevels = showInstrumentTrackLevels || (showAudioTrackLevels && liveHeaders()); // round 190zg-A (83dd16): Live meters every track
     if (noteedit::isFoldedAway (engine.getSong(), track))
         return -1;
     return trackmodes::meteredInsert (engine.getSong(), track, o);
@@ -20874,6 +20876,7 @@ int PlaylistComponent::flHeaderWidthNow() noexcept
 #include "PlaylistRange190pa.inc" // round 190pa (research190oe P14): ranges on chosen tracks
 #include "PlaylistPastePreview190yv.inc" // round 190yv (B-Q2): the Simple layout's paste preview
 #include "PlaylistLiveDrop190yv.inc" // round 190yv (83dd16): the Clip-launch Arrangement's drop area text
+#include "PlaylistLiveRows190zg.inc" // round 190zg-A (572c2e): the Clip-launch Arrangement shows the set's own tracks
 #include "PlaylistStretch190st.inc" // round 190st (#314, #316, #291)
 
 } // namespace lynx

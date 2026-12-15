@@ -135,7 +135,7 @@ public:
         if (host.saveOrder)
             host.saveOrder (host.templateOrder);
         templateList.updateContent();
-        templateList.selectRow (juce::jlimit (0, n - 1, to) + 1);
+        templateList.selectRow (juce::jlimit (0, n - 1, to) + firstTemplateRow());
         templateList.repaint();
     }
     void resetOrder()
@@ -149,7 +149,7 @@ public:
     }
     void showTemplateMenu (int row)
     {
-        const auto at = row - 1, n = (int) order.size();
+        const auto at = row - firstTemplateRow(), n = (int) order.size();
         if (at < 0 || at >= n)
             return;
         juce::PopupMenu menu;
@@ -165,16 +165,19 @@ public:
     {
         const auto local = templateList.getLocalPoint (this, inCard);
         auto row = templateList.getRowContainingPosition (local.x, local.y);
+        const auto first = firstTemplateRow(), last = first + juce::jmax (0, (int) order.size() - 1);
         if (row < 0)
-            row = local.y < 0 ? 1 : (int) order.size();
-        return juce::jlimit (1, juce::jmax (1, (int) order.size()), row);
+            row = local.y < 0 ? first : last;
+        return juce::jlimit (first, last, row);
     }
     static int draggedRow (const SourceDetails& d)
     {
         const auto text = d.description.toString();
         return text.startsWith ("lynx.startpage.template:") ? text.fromFirstOccurrenceOf (":", false, false).getIntValue() : -1;
     }
-    bool isInterestedInDragSource (const SourceDetails& d) override { return draggedRow (d) >= 1; }
+    bool isInterestedInDragSource (const SourceDetails& d) override { return draggedRow (d) >= firstTemplateRow(); }
+    // round 190zg-A: rows of the left list: 0 "New project...", then the task starters, then the templates
+    int firstTemplateRow() const noexcept { return 1 + (int) host.tasks.size(); }
     void itemDragMove (const SourceDetails& d) override
     {
         dragFrom = draggedRow (d);
@@ -190,13 +193,38 @@ public:
     {
         const auto from = draggedRow (d), to = templateRowAt (d.localPosition);
         dragFrom = dragTo = -1;
-        moveTemplate (from - 1, to - 1);
+        moveTemplate (from - firstTemplateRow(), to - firstTemplateRow());
     }
     juce::StringArray templateRows() const
     {
         juce::StringArray out;
         for (std::size_t i = 0; i < order.size(); ++i)
             out.add (host.templates[(std::size_t) order[i]]);
+        return out;
+    }
+    // a click on a row of "Start a new project"
+    void runRow (int row)
+    {
+        const auto first = firstTemplateRow();
+        if (row == 0)
+        {
+            if (host.newProject)
+                host.newProject();
+        }
+        else if (row >= 1 && row < first)
+        {
+            if (const auto& run = host.tasks[(std::size_t) row - 1].run)
+                run();
+        }
+        else if (row >= first && row - first < (int) host.templates.size() && host.newFromTemplate)
+            host.newFromTemplate (entryAt (row - first));
+    }
+    juce::StringArray startRows() const
+    {
+        juce::StringArray out { tr ("New project...") };
+        for (const auto& t : host.tasks)
+            out.add (t.name);
+        out.addArray (templateRows());
         return out;
     }
     std::vector<int> order;     // the templates as shown: indices into host.templates
@@ -397,7 +425,7 @@ private:
     struct TemplateModel final : public juce::ListBoxModel
     {
         Card* card = nullptr;
-        int getNumRows() override { return 1 + (int) card->host.templates.size(); }
+        int getNumRows() override { return card->firstTemplateRow() + (int) card->host.templates.size(); }
         void paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected) override
         {
             auto area = juce::Rectangle<int> (0, 0, width, height).reduced (0, 3);
@@ -407,11 +435,13 @@ private:
             if (row < 0 || row >= getNumRows())
                 return;
             const auto& details = card->host.templateDetails;
-            const auto entry = row == 0 ? -1 : card->entryAt (row - 1); // (issue #418: the user's order)
-            const auto name = row == 0 ? tr ("New project...") : card->host.templates[(std::size_t) entry];
-            const auto detail = row == 0 ? tr ("Choose a template, the tempo and where to save")
+            const auto first = card->firstTemplateRow();
+            const auto task = row >= 1 && row < first ? &card->host.tasks[(std::size_t) row - 1] : nullptr; // (round 190zg-A)
+            const auto entry = row < first ? -1 : card->entryAt (row - first); // (issue #418: the user's order)
+            const auto name = row == 0 ? tr ("New project...") : task != nullptr ? task->name : card->host.templates[(std::size_t) entry];
+            const auto detail = row == 0 ? tr ("Choose a template, the tempo and where to save") : task != nullptr ? task->detail
                                          : (entry < (int) details.size() ? details[(std::size_t) entry] : juce::String());
-            if (row > 0 && card->dragTo == row && card->dragFrom != row) // (issue #418: where a dragged row goes)
+            if (row >= first && card->dragTo == row && card->dragFrom != row) // (issue #418: where a dragged row goes)
             {
                 g.setColour (theme::colour::accent);
                 g.fillRect (0, card->dragFrom < row ? height - 2 : 0, width, 2);
@@ -430,23 +460,18 @@ private:
                 card->showTemplateMenu (row);
                 return;
             }
-            if (row == 0)
-            {
-                if (card->host.newProject)
-                    card->host.newProject();
-            }
-            else if (row >= 1 && row - 1 < (int) card->host.templates.size() && card->host.newFromTemplate)
-                card->host.newFromTemplate (card->entryAt (row - 1));
+            card->runRow (row);
         }
         // issue #418 (round 190vm): a template row's menu, and a drag that moves it (the list's own drag, a row's image)
         void backgroundClicked (const juce::MouseEvent&) override {}
         juce::var getDragSourceDescription (const juce::SparseSet<int>& rows) override
         {
-            return rows.size() == 1 && rows[0] >= 1 ? juce::var ("lynx.startpage.template:" + juce::String (rows[0])) : juce::var();
+            return rows.size() == 1 && rows[0] >= card->firstTemplateRow() ? juce::var ("lynx.startpage.template:" + juce::String (rows[0])) : juce::var();
         }
         juce::String getTooltipForRow (int row) override
         {
-            return row >= 1 && row < getNumRows() ? tr ("Start a new project from this template (drag it or right-click it to change the order)") : juce::String();
+            return row >= card->firstTemplateRow() && row < getNumRows() ? tr ("Start a new project from this template (drag it or right-click it to change the order)")
+                                                                          : juce::String();
         }
     };
 
@@ -600,6 +625,18 @@ juce::StringArray templateRowsForSnapshot (juce::Component& c)
 {
     auto* card = cardOf (c);
     return card != nullptr ? card->templateRows() : juce::StringArray();
+}
+
+juce::StringArray startRowsForSnapshot (juce::Component& c)
+{
+    auto* card = cardOf (c);
+    return card != nullptr ? card->startRows() : juce::StringArray();
+}
+
+void clickStartRowForSnapshot (juce::Component& c, int row)
+{
+    if (auto* card = cardOf (c))
+        card->runRow (row);
 }
 
 void moveTemplateForSnapshot (juce::Component& c, int from, int to)
