@@ -85,7 +85,11 @@
         {
             layoutstyle::setCurrent (layoutstyle::Style::clipLaunch);
             AudioEngine engine { false };
-            engine.setSong (Song::makeDefault());
+            auto startSong = Song::makeDefault();
+            while (startSong.playlistTracks.size() < 4) // (a default song may list no tracks yet: four, the last with no mixer track)
+                startSong.playlistTracks.emplace_back();
+            startSong.playlistTracks.back().mode = PlaylistTrackMode::unassigned;
+            engine.setSong (startSong);
             auto main = std::make_unique<MainComponent> (engine, false);
             main->setSize (1600, 900);
             main->setLayoutStyle (layoutstyle::Style::clipLaunch);

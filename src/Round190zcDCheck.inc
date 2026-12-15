@@ -96,7 +96,8 @@
             // belong to the Pattern and Snap rows next to them)
             {
                 juce::StringArray noRow, wrongGlyph, matched;
-                const juce::StringArray elsewhere { tr ("New pattern"), tr ("Pattern options"), tr ("Snap on / off"), tr ("New project") };
+                // (round 190zc lead: Pattern mode is the other half of the tb.mode row, whose target is the Song mode button)
+                const juce::StringArray elsewhere { tr ("New pattern"), tr ("Pattern options"), tr ("Snap on / off"), tr ("New project"), tr ("Pattern mode") };
                 for (auto* child : ui.getChildren())
                 {
                     auto* button = dynamic_cast<IconButton*> (child);
