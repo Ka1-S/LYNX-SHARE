@@ -28,7 +28,7 @@ bool among (const std::string& ext, std::initializer_list<const char*> list)
 // (".speech": FL's speech presets, spoken into a sample by core/Speech.h; round 168b)
 bool isAudioExt (const std::string& ext) { return isSampleExtension (ext); } // (core/SampleFiles.h: the one list; round 190vh, #375 m4a / aac)
 // (and other samplers' instruments, opened as DirectWave channels: core/SamplerImport.h, round 190ii)
-bool isFontExt (const std::string& ext) { return among (ext, { "sf2", "sf3", "dwp", "dwb", "gig", "nki" }); }
+bool isFontExt (const std::string& ext) { return among (ext, { "sf2", "sf3", "dwp", "dwb", "gig", "nki", "dspreset", "exs" }); } // (round 190zb_c: + Decent Sampler, EXS24)
 bool isPresetExt (const std::string& ext) { return among (ext, { "fst" }); }
 bool isProjectExt (const std::string& ext) { return among (ext, { "lynx", "flp", "mid", "midi" }); }
 } // namespace
@@ -86,7 +86,7 @@ const std::vector<TypeGroup>& typeGroups()
         { "MIDI", { "mid", "midi" } },
         { "Projects", { "lynx", "flp" } },
         { "Presets", { "fst" } },
-        { "SoundFonts and instruments", { "sf2", "sf3", "dwp", "dwb", "gig", "nki" } },
+        { "SoundFonts and instruments", { "sf2", "sf3", "dwp", "dwb", "gig", "nki", "dspreset", "exs" } },
     };
     return groups;
 }

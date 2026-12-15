@@ -42,6 +42,11 @@ bool protectedContainer (const std::uint8_t* data, std::size_t size);
 
 std::optional<Program> readInstrument (const std::string& path, const Access& access, Report& report);
 
+// A zone's sample named `stored` (absolute from the author's machine, or relative) for an instrument at
+// `instrumentFile`: the path, its tail below the instrument's folder, the file name next to it, then below its folder and
+// the folder above (round 190zb_c: shared with core/SamplerFormats.h). "" = not found.
+std::string findSample (const std::string& stored, const std::string& instrumentFile, const Access& access);
+
 // ---- exposed for the tests
 // FastLZ (levels 1 and 2) decoded; nullopt when the stream is not valid or would exceed `maxSize`
 std::optional<std::vector<std::uint8_t>> fastlzDecode (const std::uint8_t* data, std::size_t size, std::size_t maxSize);
