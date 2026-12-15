@@ -265,15 +265,19 @@ jobs:
       # each exported with an empty render cache and its WAV's hash compared with tests/gold/baseline-ci-ubuntu.txt (this
       # runner's GCC build; the local release gate keeps its own baseline with FL's demos and render tests). A CHANGED
       # render fails: an intended sound change updates its line in the same commit (scripts/gold-gate.sh ... --update).
+      # Integration 190zi (190ze's CI list): a CHANGED render no longer skips the steps after it (two windows, LV2 scan, fuzz
+      # smoke, the plugin hosting steps): the step continues on error and "Gold renders result" at the job's end fails it.
       - name: Gold renders (no FL data)
+        id: gold
         if: runner.os == 'Linux'
+        continue-on-error: true
         shell: bash
         run: |
           scripts/gold-gate.sh build/LYNX_artefacts/Release/LYNX "$PWD/gold" --list tests/gold/ci-list.tsv \
             --baseline tests/gold/baseline-ci-ubuntu.txt
 
       - name: Upload the gold renders that changed
-        if: failure() && runner.os == 'Linux'
+        if: always() && runner.os == 'Linux' && steps.gold.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: gold-mismatch
@@ -468,3 +472,12 @@ jobs:
             grep -q '^result=OK' "$report" || status=1
           done
           exit $status
+
+      # (the gold step above continues on error so that every later step runs; its failure fails the job here)
+      - name: Gold renders result
+        if: always() && runner.os == 'Linux' && steps.gold.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "Gold renders (no FL data) failed: a render changed (see its log and the gold-mismatch artifact)"
+          grep -E 'CHANGED|FAILED|GOLD DONE' gold/gold.txt 2> /dev/null || true
+          exit 1
