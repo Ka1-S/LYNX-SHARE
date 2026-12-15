@@ -169,3 +169,40 @@ TEST (formats190zb_package_lists_fl_installed_engine_data)
         CHECK (! z.getEntry (i)->filename.containsIgnoreCase ("Synth Waves"));
     zip.deleteFile();
 }
+
+TEST (formats190zb_flp_export_writes_controller_links)
+{
+    // G-flpExport 1624f3: Future House's sidechain (an Envelope Controller channel linked to 5 targets) went out as 5
+    // "a live controller link" drops; LYNX's .flp export now writes them as FL's controller links, which import again
+    using namespace lynx;
+    if (realFlpDir.empty())
+        return;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator (realFlpDir))
+    {
+        if (entry.path().filename().string() != "Asher Postman - Future House.flp")
+            continue;
+        FlpImportOptions options;
+        options.fileExists = [] (const std::string&) { return true; };
+        const auto song = importFlp (flp::parseProject (formats190zb::readFile (entry.path())), options);
+        int live = 0;
+        for (const auto& a : song.automations)
+            live += a.isLive() ? 1 : 0;
+        CHECK (live == 5);
+        flpexport::Options eo;
+        flpexport::Report er;
+        const auto out = flp::parseProject (flpexport::exportFlp (song, eo, er));
+        CHECK (out.controllerLinks.size() == 5);
+        for (const auto& d : er.dropped)
+            CHECK (d.find ("a live controller link") == std::string::npos);
+        const auto back = importFlp (out, options);
+        int again = 0;
+        for (const auto& a : back.automations)
+            if (a.isLive())
+            {
+                ++again;
+                CHECK (a.source.channel >= 0 && back.channels[(std::size_t) a.source.channel].instrument == InstrumentKind::controller);
+            }
+        CHECK (again == 5);
+        return;
+    }
+}

@@ -1003,6 +1003,7 @@ struct Converter
     // the FL slot (0..9) of each exported effect: (track, LYNX slot) → FL slot
     std::map<std::pair<int, int>, int> slotMap;
     std::map<std::pair<int, int>, std::string> slotPlugin; // → FL plugin name ("Fruity Wrapper" for hosted plugins)
+    int controllerLinksWritten = 0; // (round 190zb: live controller links written as FL's controller links)
     // round 190ot: slots written as FL's own plugin from LYNX's parameters (a Master look, the Simple layout's Duck):
     // their side input index is set by fixSideInputs as an imported state's is
     std::set<std::pair<int, int>> ownState;
@@ -1867,7 +1868,32 @@ struct Converter
             const auto& src = song.automations[(std::size_t) a];
             if (src.isLive())
             {
-                report.dropped.push_back ("Automation '" + src.name + "': a live controller link");
+                // Round 190zb (audit G-flpExport 1624f3: Future House's 5 sidechain links were the clips left out): the
+                // import's reverse (FlpImport, project.controllerLinks) for the sources FL numbers as LYNX does: an
+                // Envelope Controller channel's output k, a Peak / Formula / X-Y(-Z) Controller slot's output k (FL's
+                // parameter k of the source plugin). A Control Surface / Dashboard (its own output order) stays out.
+                std::optional<flp::ControlId> source;
+                if (src.source.channel >= 0 && src.source.channel < (int) song.channels.size() && src.source.channel < (int) out.channels.size()
+                    && song.channels[(std::size_t) src.source.channel].instrument == InstrumentKind::controller
+                    && out.channels[(std::size_t) src.source.channel].pluginName == "Fruity Envelope Controller")
+                    source = flp::ControlId { ((std::uint32_t) src.source.channel << 16)
+                                              | (std::uint32_t) (flp::ControlId::pluginParamBase + src.source.output) };
+                else if (src.source.channel < 0 && src.source.track >= 0)
+                    if (const auto slot = slotMap.find ({ src.source.track, src.source.slot }); slot != slotMap.end())
+                    {
+                        const auto& plugin = slotPlugin.at ({ src.source.track, src.source.slot });
+                        if (plugin == "Fruity Peak Controller" || plugin == "Fruity Formula Controller" || plugin == "Fruity X-Y Controller"
+                            || plugin == "Fruity X-Y-Z Controller")
+                            source = flp::ControlId { mixerId (src.source.track, slot->second, flp::ControlId::pluginParamBase + src.source.output) };
+                    }
+                const auto target = source ? controlFor (src.target) : std::nullopt;
+                if (! source || ! target || src.source.output < 0)
+                {
+                    report.dropped.push_back ("Automation '" + src.name + "': a live controller link");
+                    continue;
+                }
+                out.controllerLinks.push_back ({ *source, *target });
+                ++controllerLinksWritten;
                 continue;
             }
             std::function<float (float)> map;
@@ -1988,6 +2014,8 @@ struct Converter
         }
         if (! automationChannel.empty())
             report.exact.push_back (std::to_string (automationChannel.size()) + " automation clips (points, curves, links)");
+        if (controllerLinksWritten > 0) // (round 190zb)
+            report.exact.push_back (std::to_string (controllerLinksWritten) + " controller links (Envelope / Peak / Formula / X-Y Controller)");
         for (const auto& v : song.initialValues)
         {
             std::function<float (float)> map;
