@@ -593,7 +593,7 @@ private:
     {
         return juce::jmax (least, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::small), text) + 4);
     }
-    juce::Rectangle<int> snapArea() const { return { getWidth() - 92, bottomArea().getY() + 4, 84, 19 }; }
+    juce::Rectangle<int> snapArea() const { return { getWidth() - 98, bottomArea().getY() + 4, 90, 19 }; }
     juce::Rectangle<int> nudgeSwitchArea() const
     {
         return { snapArea().getX() - captionWidth (tr ("Snap"), 38) - 12 - 64, bottomArea().getY() + 5, 64, 17 };
