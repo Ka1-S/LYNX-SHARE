@@ -21,7 +21,7 @@ No. LYNX SHARE is an independent program. Its default layout works the way FL St
 
 ## Does it open Ableton Live sets?
 
-Yes, sets saved by Live 11 and 12 (`.als`): tracks, clips, mixer settings, automation and VST2 or VST3 plugins. Racks and Drum Racks come in with their chains and macros, many of Live's own effects and instruments (EQ Eight, Compressor, Reverb, Auto Filter, Simpler, Drift and more) become LYNX SHARE's own, and the others are dropped and listed in the import report. See [Coming from Ableton Live](/wiki/coming-from-ableton/).
+Yes, sets saved by Live 11 and 12 (`.als`): tracks, clips, mixer settings, automation and VST2 or VST3 plugins. Racks and Drum Racks come in with their chains and macros, many of Live's own effects and instruments (EQ Eight, Compressor, Reverb, Auto Filter, Simpler, Drift and more) become LYNX SHARE's own, and the others are dropped and listed in the import report. Live's groove files (`.agr`) open in the Groove Pool. See [Coming from Ableton Live](/wiki/coming-from-ableton/).
 
 ## Does it open FL Studio Mobile projects?
 

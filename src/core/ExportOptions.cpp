@@ -10,11 +10,14 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <set>
 #include <sstream>
+#include <tuple>
 
 #include "core/ChannelLoops.h" // round 190y9
+#include "core/MidiControls.h"
 #include "core/MixerOps.h"
 #include "core/Patcher.h"
 #include "core/Fpc.h"
@@ -48,8 +51,17 @@ const std::vector<int>& aacBitrates()
 
 const std::vector<double>& sampleRates()
 {
-    static const std::vector<double> list { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 };
+    // round 190yw (audit G-audioExport:3.0): 22.05 / 32 / 176.4 kHz added in order (the window lists them; settings saved
+    // with the old five keep their rate)
+    static const std::vector<double> list { 22050.0, 32000.0, 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 };
     return list;
+}
+
+int mp3VbrKbps (int q) noexcept
+{
+    // LAME 3.100's -V table (its usage text / hydrogenaudio's "LAME settings": the average bitrate of typical music)
+    static constexpr int table[10] { 245, 225, 190, 175, 165, 130, 115, 100, 85, 65 };
+    return q >= 0 && q <= 9 ? table[q] : 0;
 }
 
 const char* extension (Format format)
@@ -265,6 +277,7 @@ Options clamped (Options o)
     if (o.aiffBits != 16 && o.aiffBits != 24) o.aiffBits = d.aiffBits;
     o.flacLevel = std::clamp (o.flacLevel, 0, 8);
     o.mp3Kbps = nearest (mp3Bitrates(), o.mp3Kbps);
+    if (o.mp3Vbr < -1 || o.mp3Vbr > 9) o.mp3Vbr = d.mp3Vbr; // (round 190yw)
     o.oggKbps = nearest (oggBitrates(), o.oggKbps);
     o.aacKbps = nearest (aacBitrates(), o.aacKbps);
     o.sampleRate = nearest (sampleRates(), o.sampleRate);
@@ -305,7 +318,7 @@ std::int64_t estimatedBytes (const Options& o, double seconds) noexcept
         {
             case Format::wav: total += (std::int64_t) (seconds * o.sampleRate * channels * (o.wavBits / 8.0)) + 44; break;
             case Format::flac: total += (std::int64_t) (seconds * o.sampleRate * channels * (o.flacBits / 8.0) * 0.6); break; // ~60 % of PCM
-            case Format::mp3: total += (std::int64_t) (seconds * o.mp3Kbps * 1000.0 / 8.0); break;
+            case Format::mp3: total += (std::int64_t) (seconds * (o.mp3Vbr >= 0 ? mp3VbrKbps (o.mp3Vbr) : o.mp3Kbps) * 1000.0 / 8.0); break; // (VBR: round 190yw)
             case Format::ogg: total += (std::int64_t) (seconds * o.oggKbps * 1000.0 / 8.0); break;
             case Format::aiff: total += (std::int64_t) (seconds * o.sampleRate * channels * (o.aiffBits / 8.0)) + 54; break; // FORM + COMM + SSND headers
             case Format::aac: total += (std::int64_t) (seconds * o.aacKbps * 1000.0 / 8.0); break;
@@ -416,6 +429,136 @@ std::vector<Note> midiExportNotes (const Song& original)
     return out;
 }
 
+bool midiExportWrites (const AutomationTarget& t) noexcept
+{
+    return t.index >= 0
+           && (t.kind == AutomationTargetKind::channelVolume || t.kind == AutomationTargetKind::channelPan
+               || (t.kind == AutomationTargetKind::channelParam && (midictl::isCc (t.param) || midictl::isPitchBend (t.param))));
+}
+
+std::map<int, std::vector<MidiControllerEvent>> midiExportControllers (const Song& song, int patternIndex)
+{
+    std::map<int, std::vector<MidiControllerEvent>> out;
+    // the target's CC / pitch bend and its MIDI channel (0 = the notes' channels); false for targets not written
+    const auto controllerOf = [] (const AutomationTarget& t, int& cc, int& midiChannel) {
+        if (! midiExportWrites (t))
+            return false;
+        midiChannel = 0;
+        if (t.kind == AutomationTargetKind::channelVolume || t.kind == AutomationTargetKind::channelPan)
+            cc = t.kind == AutomationTargetKind::channelVolume ? 7 : 10;
+        else if (midictl::isCc (t.param))
+            cc = t.param - midictl::ccBase;
+        else
+        {
+            cc = -1;
+            midiChannel = t.param - midictl::pitchBendBase + 1;
+        }
+        return true;
+    };
+    const auto valueOf = [] (int cc, float v) {
+        v = std::clamp (v, 0.0f, 1.0f);
+        if (cc < 0)
+            return (int) std::lround (v * 16383.0f);
+        if (cc == 7 || cc == 10) // (FL's import law turned round: 0…12800 = CC × 100)
+            return std::clamp ((int) std::lround (v * 128.0f), 0, 127);
+        return (int) std::lround (v * 127.0f);
+    };
+    std::map<std::tuple<int, int, int>, int> last; // (channel, cc, MIDI channel) → the value written last
+    const auto add = [&] (int channel, int cc, int midiChannel, std::int64_t tick, float v) {
+        const auto value = valueOf (cc, v);
+        auto& at = last.try_emplace ({ channel, cc, midiChannel }, -1).first->second;
+        if (at == value)
+            return;
+        at = value;
+        out[channel].push_back ({ std::max<std::int64_t> (0, tick), cc, value, midiChannel });
+    };
+    // the channel's own volume / pan before anything moves them (FL's defaults are not written)
+    std::set<std::pair<int, int>> automated; // (channel, cc)
+    const auto noteAutomated = [&] (const AutomationTarget& t) {
+        int cc = 0, mc = 0;
+        if (controllerOf (t, cc, mc))
+            automated.insert ({ t.index, cc });
+    };
+    const auto arrangement = patternIndex < 0 && song.mode == PlayMode::song
+                             && std::any_of (song.playlist.begin(), song.playlist.end(), [] (const Clip& c) { return c.kind == ClipKind::pattern && ! c.muted; });
+    const auto pattern = patternIndex >= 0 ? patternIndex : song.currentPattern;
+    if (arrangement)
+    {
+        for (const auto& c : song.playlist)
+            if (c.kind == ClipKind::automation && ! c.muted && c.automation >= 0 && c.automation < (int) song.automations.size())
+                noteAutomated (song.automations[(std::size_t) c.automation].target);
+            else if (c.kind == ClipKind::pattern && ! c.muted && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
+                for (const auto& lane : song.patterns[(std::size_t) c.pattern].events)
+                    noteAutomated (lane.target);
+    }
+    else if (pattern >= 0 && pattern < (int) song.patterns.size())
+        for (const auto& lane : song.patterns[(std::size_t) pattern].events)
+            noteAutomated (lane.target);
+    const ChannelDef defaults;
+    for (int k = 0; k < (int) song.channels.size(); ++k)
+    {
+        const auto& ch = song.channels[(std::size_t) k];
+        if (std::abs (ch.volume - defaults.volume) > 1.0e-4f || automated.count ({ k, 7 }) != 0)
+            add (k, 7, 0, 0, ch.volume);
+        if (std::abs (ch.pan) > 1.0e-4f || automated.count ({ k, 10 }) != 0)
+            add (k, 10, 0, 0, (ch.pan + 1.0f) * 0.5f);
+    }
+    struct Timed
+    {
+        std::int64_t tick;
+        int channel, cc, midiChannel;
+        float value;
+    };
+    std::vector<Timed> timed;
+    const auto lanePart = [&] (const PatternEvents& lane, std::int64_t from, std::int64_t to, std::int64_t at) {
+        int cc = 0, mc = 0;
+        if (! controllerOf (lane.target, cc, mc) || lane.events.empty() || to <= from)
+            return;
+        timed.push_back ({ at, lane.target.index, cc, mc, lane.valueAt ((double) from) });
+        for (const auto& e : lane.events)
+            if (e.tick > from && e.tick < to)
+                timed.push_back ({ at + (e.tick - from), lane.target.index, cc, mc, e.value });
+    };
+    if (arrangement)
+    {
+        for (const auto& c : song.playlist)
+        {
+            if (c.muted || c.length <= 0)
+                continue;
+            if (c.kind == ClipKind::pattern && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
+                for (const auto& lane : song.patterns[(std::size_t) c.pattern].events)
+                    lanePart (lane, c.offset, c.offset + c.length, c.start);
+            if (c.kind != ClipKind::automation || c.automation < 0 || c.automation >= (int) song.automations.size())
+                continue;
+            const auto& a = song.automations[(std::size_t) c.automation];
+            int cc = 0, mc = 0;
+            if (! controllerOf (a.target, cc, mc))
+                continue;
+            // every 1/32 note and every point (a jump lands on its tick)
+            std::vector<std::int64_t> ticks;
+            for (auto t = c.start; t < c.end(); t += ppq / 8)
+                ticks.push_back (t);
+            for (const auto& p : a.points)
+                if (const auto t = c.start + p.tick - c.offset; t > c.start && t < c.end())
+                    ticks.push_back (t);
+            std::sort (ticks.begin(), ticks.end());
+            ticks.erase (std::unique (ticks.begin(), ticks.end()), ticks.end());
+            for (const auto t : ticks)
+                timed.push_back ({ t, a.target.index, cc, mc, a.playAt ((double) (t - c.start + c.offset), (double) t) });
+        }
+    }
+    else if (pattern >= 0 && pattern < (int) song.patterns.size())
+    {
+        const auto& p = song.patterns[(std::size_t) pattern];
+        for (const auto& lane : p.events)
+            lanePart (lane, 0, std::max<std::int64_t> (1, p.effectiveLength (song.meter())), 0);
+    }
+    std::stable_sort (timed.begin(), timed.end(), [] (const Timed& a, const Timed& b) { return a.tick < b.tick; });
+    for (const auto& e : timed)
+        add (e.channel, e.cc, e.midiChannel, e.tick, e.value);
+    return out;
+}
+
 std::string toText (const Options& o)
 {
     std::ostringstream s;
@@ -423,7 +566,10 @@ std::string toText (const Options& o)
       << "wavBits=" << o.wavBits << "\n"
       << "flacBits=" << o.flacBits << "\n"
       << "flacLevel=" << o.flacLevel << "\n"
-      << "mp3Kbps=" << o.mp3Kbps << "\n"
+      << "mp3Kbps=" << o.mp3Kbps << "\n";
+    if (o.mp3Vbr >= 0) // (round 190yw: only when VBR is on, so constant-bitrate settings write what they wrote before)
+        s << "mp3Vbr=" << o.mp3Vbr << "\n";
+    s
       << "oggKbps=" << o.oggKbps << "\n"
       << "aiffBits=" << o.aiffBits << "\n"
       << "aacKbps=" << o.aacKbps << "\n"
@@ -468,6 +614,7 @@ Options fromText (const std::string& text)
     o.flacBits = toInt (kv, "flacBits", d.flacBits);
     o.flacLevel = toInt (kv, "flacLevel", d.flacLevel);
     o.mp3Kbps = toInt (kv, "mp3Kbps", d.mp3Kbps);
+    o.mp3Vbr = toInt (kv, "mp3Vbr", d.mp3Vbr); // (round 190yw; absent = constant bitrate, as before)
     o.oggKbps = toInt (kv, "oggKbps", d.oggKbps);
     o.aiffBits = toInt (kv, "aiffBits", d.aiffBits);
     o.aacKbps = toInt (kv, "aacKbps", d.aacKbps);
@@ -1451,7 +1598,39 @@ WavExtras wavExtras (const Song& song, const Options& o, double sampleRate)
                 x.markers.push_back ({ x.leadFrames + (std::int64_t) std::llround ((song.secondsForTicks (m.tick) - startSeconds) * sampleRate), m.name });
         std::stable_sort (x.markers.begin(), x.markers.end(), [] (const auto& a, const auto& b) { return a.frame < b.frame; });
     }
+    // round 190yw (G-audioExport:6.0): the Project info for the LIST/INFO chunk (ISFT: set by the export, which knows the
+    // program's version)
+    x.info.title = song.info.title;
+    x.info.artist = song.info.author;
+    x.info.comment = song.info.comments;
     return x;
+}
+
+std::vector<std::uint8_t> wavInfoChunk (const WavExtras::Info& info)
+{
+    std::vector<std::uint8_t> out;
+    if (! info.any())
+        return out;
+    // LIST "INFO" then one sub-chunk per text: id, size (the text's bytes and its ending 0), the text, a pad byte when the
+    // size is odd (RIFF's rule; Microsoft's RIFF spec "INFO list chunk", as ffmpeg / sox / Audacity write it)
+    std::vector<std::uint8_t> list;
+    putTag (list, "INFO");
+    const auto text = [&list] (const char* id, const std::string& value) {
+        std::vector<std::uint8_t> b;
+        for (const auto c : value)
+            if (c != '\0')
+                b.push_back ((std::uint8_t) c);
+        if (b.empty())
+            return;
+        b.push_back (0);
+        chunk (list, id, b);
+    };
+    text ("INAM", info.title);
+    text ("IART", info.artist);
+    text ("ICMT", info.comment);
+    text ("ISFT", info.software);
+    chunk (out, "LIST", list);
+    return out;
 }
 
 std::vector<std::uint8_t> wavExtraChunks (const WavExtras& x, double sampleRate, std::int64_t dataFrames)
@@ -1539,6 +1718,11 @@ std::vector<std::uint8_t> wavExtraChunks (const WavExtras& x, double sampleRate,
             chunk (out, "tlst", tlst);
         }
     }
+    if (x.info.any()) // (round 190yw: LYNX's LIST/INFO after FL's chunks)
+    {
+        const auto info = wavInfoChunk (x.info);
+        out.insert (out.end(), info.begin(), info.end());
+    }
     return out;
 }
 
@@ -1603,7 +1787,7 @@ std::int64_t wavDataFrames (const std::string& path)
 
 bool appendWavExtras (const std::string& path, const WavExtras& x, double sampleRate)
 {
-    if (! x.loop && ! x.acid && x.markers.empty())
+    if (! x.loop && ! x.acid && x.markers.empty() && ! x.info.any())
         return true;
     const auto frames = wavDataFrames (path);
     if (frames < 0)
@@ -1617,28 +1801,24 @@ std::vector<MidiExportLoss> midiExportLosses (const Song& song)
     std::vector<MidiExportLoss> out;
     const auto notes = midiExportNotes (song);
     int slides = 0, panned = 0, fine = 0;
-    std::set<int> channels;
     for (const auto& n : notes)
     {
         slides += n.slide ? 1 : 0;
         panned += std::abs (n.pan) > 1.0e-4f ? 1 : 0;
         fine += std::abs (n.finePitch) > 1.0e-3f ? 1 : 0;
-        channels.insert (n.channel);
     }
+    // (round 190yw: channel volume / pan and a channel's MIDI controller parameters go out as CCs / pitch bend,
+    // midiExportControllers; automation of anything else is still left out)
     int automation = 0;
     if (song.mode == PlayMode::song)
     {
         for (const auto& c : song.playlist)
-            automation += c.kind == ClipKind::automation && ! c.muted ? 1 : 0;
+            automation += c.kind == ClipKind::automation && ! c.muted
+                                  && ! (c.automation >= 0 && c.automation < (int) song.automations.size()
+                                        && midiExportWrites (song.automations[(std::size_t) c.automation].target))
+                              ? 1
+                              : 0;
     }
-    int levels = 0;
-    const ChannelDef defaults;
-    for (const auto k : channels)
-        if (k >= 0 && k < (int) song.channels.size())
-        {
-            const auto& c = song.channels[(std::size_t) k];
-            levels += std::abs (c.volume - defaults.volume) > 1.0e-4f || std::abs (c.pan) > 1.0e-4f ? 1 : 0;
-        }
     const auto add = [&out] (const char* text, int count) {
         if (count > 0)
             out.push_back ({ text, count });
@@ -1647,7 +1827,6 @@ std::vector<MidiExportLoss> midiExportLosses (const Song& song)
     add ("Note slides (written as plain notes: {0})", slides);
     add ("Per-note pan (not written: {0} notes)", panned);
     add ("Per-note fine pitch (not written: {0} notes)", fine);
-    add ("Channel volume and pan (not written: {0} channels)", levels);
     return out;
 }
 } // namespace lynx::exportopts

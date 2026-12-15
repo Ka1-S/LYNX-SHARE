@@ -20,6 +20,8 @@ class SampleLibrary
 public:
     SampleLibrary();
 
+    // `path`: the file, or (round 190yw) a name from core/SampleFiles.h samplePlayKey — the file + "|mp3-gapless", its
+    // gapless decode, cached apart from the file's own
     std::shared_ptr<const SampleData> load (const juce::String& path);
     // Round 190xe (Live's Sample Reference.als: 2,677 short samples, 2.9 GB decoded): the sample from the memory-mapped disk
     // cache whatever its length (as samples above streamAboveSeconds always are), so a project with thousands of short
@@ -117,7 +119,8 @@ public:
     static juce::int64 framesFileCanHold (const juce::File& file, const juce::AudioFormatReader& reader);
 
 private:
-    std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file);
+    // `gaplessMp3` (round 190yw): an MP3 file is decoded with mp3::Timing::gapless (a name from samplePlayKey)
+    std::unique_ptr<juce::AudioFormatReader> createReader (const juce::File& file, bool gaplessMp3 = false);
     std::shared_ptr<const SampleData> loadStreamed (const juce::File& file, juce::AudioFormatReader& reader);
     std::shared_ptr<const SampleData> decode (const juce::String& path, bool mapped = false);
     std::shared_ptr<const SampleData> loadVia (const juce::String& path, bool mapped);

@@ -2,6 +2,7 @@
 #include "ui/Notices.h" // round 190qx
 
 #include "engine/AudioEngine.h"
+#include "engine/DeviceSetupSave.h" // issue #512 (round 190yw)
 #include "engine/PluginHost.h"
 #include "platform/Paths.h"
 #include "ui/HintBar.h"
@@ -112,7 +113,7 @@ void Link::changeListenerCallback (juce::ChangeBroadcaster*)
     // the window that plays: what it plays through is what it wants from now on (a device chosen in Settings › Audio);
     // one that no longer saves by itself (it once let the device go or waited for it) still keeps it for the next start
     if (holderPid == 0 && ! gave && asked == 0 && ! openDevice (engine.getDeviceManager()).empty())
-        if (auto state = engine.getDeviceManager().createStateXml())
+        if (auto state = deviceSetupToSave (engine.getDeviceManager()))
         {
             if (savingOff)
                 engine.restoreAudioDeviceState (state.get());
@@ -229,7 +230,7 @@ void Link::release (int to)
 {
     if (stopPlaying != nullptr)
         stopPlaying();
-    if (auto state = engine.getDeviceManager().createStateXml())
+    if (auto state = deviceSetupToSave (engine.getDeviceManager()))
         wanted = std::move (state); // (what it plays through now: what it opens again when it plays)
     keepSavedSetup();
     engine.getDeviceManager().closeAudioDevice();
@@ -259,7 +260,7 @@ void Link::reopen()
         devices.restartLastAudioDevice();
     }
     else if (savingOff)
-        if (auto state = devices.createStateXml())
+        if (auto state = deviceSetupToSave (devices))
             engine.restoreAudioDeviceState (state.get());
     publish();
     evaluate();

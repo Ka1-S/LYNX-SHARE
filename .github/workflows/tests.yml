@@ -26,6 +26,9 @@ jobs:
       # round 190xq: a .cpp in CMakeLists.txt but not in scripts/build-windows-zig.sh fails the Windows link (3 times in 0.1.35)
       - name: CMake sources are in the Windows build
         run: python3 scripts/check-zig-sources.py
+      # round 190yw: Windows, macOS and Linux register the same file types (resources/file-types.tsv)
+      - name: File types match on every OS
+        run: bash scripts/check-file-types.sh
       - run: /usr/bin/python3 -m unittest discover -s server/tests -p 'test_*.py' -v
       - run: /usr/bin/python3 -m unittest discover -s tools/physmod -p 'test_*.py' -v
       # round 190wx (W6-I-2): text from outside (relays, files, plugins) reaches JUCE through lynx::utf8text::toJuce, never

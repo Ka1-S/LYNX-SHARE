@@ -1246,6 +1246,11 @@ struct ChannelDef
     // every project saved before). Its steps are notes at k · stepTicks and its loop point counts its own steps. Saved as
     // the channel's "stepTicks" when not 0.
     int stepTicks = 0;
+    // Round 190yw (audit G-audioDecode:6.0; a LYNX extra): an MP3 sample of this channel plays gapless — the encoder's
+    // delay and the Xing/Info frame left out (core/SampleFiles.h samplePlayKey, core/Mp3Decoder.h Timing::gapless), 2257
+    // samples (51 ms) earlier at 44.1 kHz than FL Studio plays it for a LAME file. Off = FL's timing: every FL import and
+    // every project saved before. Saved as the channel's "mp3Gapless" when on.
+    bool mp3Gapless = false;
     InstanceTag instance; // runtime identity of the channel (never saved)
 
     bool hasKeyRegion() const noexcept { return keyLow > 0 || keyHigh < 127; }

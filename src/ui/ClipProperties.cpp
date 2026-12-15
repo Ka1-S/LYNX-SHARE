@@ -477,6 +477,7 @@ public:
                 engine.editSong ([row] (Song& s) { s.selectArrangement (row); }, false);
         });
         button (addButton, tr ("A new empty arrangement"), [this] {
+            engine.backupBeforeEdit (true); // round 190yw: FL's backup first (a risky edit)
             engine.editSong ([] (Song& s) { s.addArrangement ("Arrangement " + std::to_string (s.arrangements.size() + 1)); });
             list.selectRow (engine.getSong().currentArrangement);
         });
@@ -491,7 +492,10 @@ public:
         button (removeButton, {}, [this] {
             const auto row = list.getSelectedRow();
             if (row >= 0 && engine.getSong().arrangements.size() > 1)
+            {
+                engine.backupBeforeEdit (false); // round 190yw: FL's backup first (a deletion)
                 engine.editSong ([row] (Song& s) { s.removeArrangement (row); });
+            }
         });
         button (upButton, tr ("Move up"), [this] { moveBy (-1); });
         button (downButton, tr ("Move down"), [this] { moveBy (1); });

@@ -74,8 +74,11 @@
     {
         juce::String error, json;
         lynx::AudioEngine loader (false);
+        // round 190yw (audit G-audioDecode:3.0 "--analyse refuses files over 30 s"): a file longer than
+        // SampleLibrary::streamAboveSeconds comes back memory-mapped from the disk cache with `left` empty; the tools read
+        // it through frames() / leftData() / rightData() as the Analyse sample panel does (ui/AnalyseSample.cpp)
         const auto sample = loader.getSampleLibrary().load (input.getFullPathName());
-        if (sample == nullptr || sample->left.empty())
+        if (sample == nullptr || sample->frames() == 0)
             error = "can't read " + input.getFullPathName();
         else if (tool == "analyse")
         {
@@ -88,7 +91,8 @@
                  << ",\"lufs\":" << num190wi (r.loudness.integratedLufs) << ",\"lra\":" << num190wi (r.loudness.rangeLu)
                  << ",\"true_peak_db\":" << num190wi (r.loudness.truePeakDb) << ",\"peak_db\":" << num190wi (r.loudness.samplePeakDb)
                  << ",\"length_s\":" << num190wi (r.seconds) << ",\"rate\":" << num190wi (r.sampleRate, 0) << ",\"excerpt\":" << (r.excerpt ? "true" : "false")
-                 << ",\"excerpt_start\":" << num190wi (r.excerptStart) << ",\"excerpt_seconds\":" << num190wi (r.excerptSeconds) << "}";
+                 << ",\"excerpt_start\":" << num190wi (r.excerptStart) << ",\"excerpt_seconds\":" << num190wi (r.excerptSeconds)
+                 << ",\"streamed\":" << (sample->isMapped() ? "true" : "false") << "}"; // (round 190yw: read from the disk cache)
         }
         else if (tool == "autowarp")
         {
@@ -117,8 +121,8 @@
         }
         else if (tool == "slices")
         {
-            const auto starts = lynx::flslice::autoSlice (sample->left.data(), sample->right.empty() ? nullptr : sample->right.data(),
-                                                         (std::int64_t) sample->left.size(), sample->sampleRate);
+            const auto starts = lynx::flslice::autoSlice (sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr,
+                                                         (std::int64_t) sample->frames(), sample->sampleRate); // (round 190yw: mapped too)
             juce::StringArray onsets;
             for (const auto s : starts)
                 onsets.add (num190wi ((double) s / sample->sampleRate, 5));

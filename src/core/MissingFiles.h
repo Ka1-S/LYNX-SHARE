@@ -55,6 +55,12 @@ const T* listRowEntry (const std::vector<T>& list, int row) noexcept
     return row >= 0 && (std::size_t) row < list.size() ? &list[(std::size_t) row] : nullptr;
 }
 
+// Round 190yw (J-missingFiles, FL 2025's "Copy sample and plugin names"): the text the Missing files window's Copy names
+// button puts on the clipboard: the file name of every sample still missing (not found here; skipped ones too), then
+// every missing plugin's name, one per line ("\n" after each), each name once. FL 2026's MissingPluginsForm has a Copy
+// item (CopyMenu › CopyMenuItem, CopyMenuItemClick: the clicked message-grid cell's text); the whole list in one go here.
+std::string missingNamesText (const std::vector<MissingFile>& files, const std::vector<MissingPlugin>& plugins);
+
 // Adds `user` to the entry for `path` (one entry per path, case-insensitive on the separators and letters).
 void addMissingFile (std::vector<MissingFile>& list, const std::string& path, const std::string& user);
 

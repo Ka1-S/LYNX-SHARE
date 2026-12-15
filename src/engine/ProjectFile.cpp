@@ -2213,6 +2213,8 @@ juce::var channelToVar (const ChannelDef& c)
         o->setProperty ("followChords", (int) c.followChords);
     if (c.stepTicks != 0) // round 190y6 (issue #451): the row's own step length in the Channel rack (absent = FL's 1/16)
         o->setProperty ("stepTicks", c.stepTicks);
+    if (c.mp3Gapless) // round 190yw: the channel's MP3 sample plays gapless (absent = FL's timing, as every project before)
+        o->setProperty ("mp3Gapless", true);
         if (c.flWrapperFlags >= 0)
             o->setProperty ("flWrapperFlags", c.flWrapperFlags);
         if (c.smartDisable) // (round 190ok: FL's generator smart disable; absent = off, as every project before it)
@@ -2573,6 +2575,7 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
     // round 190y6 (issue #451): the row's step length; a value LYNX cannot use reads as FL's step
     if (const auto ticks = (int) c.getProperty ("stepTicks", 0); ticks >= rowgrid::minTicks && ticks <= rowgrid::maxTicks && ticks != ticksPerStep)
         def.stepTicks = ticks;
+    def.mp3Gapless = (bool) c.getProperty ("mp3Gapless", false); // (round 190yw)
     if (c.hasProperty ("flOrigin"))
         def.flOrigin = flOriginFromVar (c["flOrigin"]);
     if (c.hasProperty ("liveOrigin"))

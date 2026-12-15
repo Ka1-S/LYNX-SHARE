@@ -2804,6 +2804,7 @@ void ChannelRackComponent::deleteSelected()
     for (auto r : rows)
         closeEditor (r);
 
+    engine.backupBeforeEdit (false); // round 190yw: FL's backup first (a deletion: FUN_01004a60 -> FUN_011ff450 (2))
     engine.editSong ([rows] (Song& s) { removeChannels (s, rows); });
     openEditorRow = -1;
     const auto row = juce::jlimit (0, juce::jmax (0, (int) engine.getSong().channels.size() - 1), rows.front());

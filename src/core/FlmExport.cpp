@@ -764,6 +764,7 @@ FlmExportResult exportFlm (const Song& song, const FlmExportOptions& options)
         int instrument = -1;         // note channel: the LYNX channel (a Layer: its children are the rack's instruments)
         std::vector<int> children;
         int audioTrack = -1;         // audio channel: the Playlist track
+        bool emptyTrack = false;     // (round 190yw) an insert nothing plays into: an audio track without clips
         bool bus = false;
         int busInsert = 0;
     };
@@ -871,6 +872,25 @@ FlmExportResult exportFlm (const Song& song, const FlmExportOptions& options)
             outs.push_back (std::move (o));
             busOutOfInsert[t] = (int) outs.size() - 1;
         }
+    }
+
+    // round 190yw (audit G-flm f7b2b9: Knock Me Out went 41 → 32 tracks on the round trip): an insert nothing plays into
+    // and that receives nothing — an empty FLM track as the .flm import makes it (an Audio track without clips, an Effect
+    // track nothing sends to), or an empty insert of LYNX's — goes out as an FLM audio track without clips, its level,
+    // pan and effects kept, so each source track stays a track. The inserts the .flm import adds for a rack's stages
+    // ("<name> (rack part N)", routed into the next part, not to the Master) are not tracks of their own.
+    for (int t = 1; t < inserts; ++t)
+    {
+        const auto& m = song.mixer[(std::size_t) t];
+        const auto rackPart = ! m.toMaster && m.name.find (" (rack part ") != std::string::npos;
+        const auto empty = m.effects.empty() && m.name.empty();
+        if (users[(std::size_t) t] != 0 || receives[(std::size_t) t] || busOutOfInsert.count (t) != 0 || rackPart || empty)
+            continue;
+        Out o;
+        o.emptyTrack = true;
+        o.insert = t;
+        outs.push_back (std::move (o));
+        ++users[(std::size_t) t];
     }
 
     // ids: the master 0, then the others in order
@@ -1006,10 +1026,12 @@ FlmExportResult exportFlm (const Song& song, const FlmExportOptions& options)
             lane.name = ch.name;
             ch.lanes.push_back (lane);
         }
-        else if (o.audioTrack >= 0)
+        else if (o.audioTrack >= 0 || o.emptyTrack)
         {
-            const auto& tr = o.audioTrack < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) o.audioTrack] : PlaylistTrack {};
+            const auto& tr = o.audioTrack >= 0 && o.audioTrack < (int) song.playlistTracks.size() ? song.playlistTracks[(std::size_t) o.audioTrack] : PlaylistTrack {};
             ch.name = ! tr.name.empty() ? tr.name : "Audio " + std::to_string (ch.channelId);
+            if (o.emptyTrack && ! song.mixer[(std::size_t) o.insert].name.empty()) // (round 190yw: the insert's name)
+                ch.name = song.mixer[(std::size_t) o.insert].name;
             ch.typeName = "Audio " + std::to_string (ch.channelId);
             if (colour == 0)
                 colour = tr.colour;

@@ -1629,9 +1629,11 @@ void PlaylistComponent::arrangementChosen()
     switch (id)
     {
         case newArrangement:
+            engine.backupBeforeEdit (true); // round 190yw: FL's backup first (a risky edit, FUN_011ff450 (1))
             engine.editSong ([] (Song& s) { s.addArrangement ("Arrangement " + std::to_string (s.arrangements.size() + 1)); });
             break;
         case cloneArrangement:
+            engine.backupBeforeEdit (true); // (FL's clone runs the same code as its add)
             engine.editSong ([] (Song& s) {
                 s.addArrangement (s.arrangements[(std::size_t) s.currentArrangement].name + " (copy)", true);
             });
@@ -1643,6 +1645,7 @@ void PlaylistComponent::arrangementChosen()
             showArrangements (engine);
             break;
         case removeArrangementAction:
+            engine.backupBeforeEdit (false); // round 190yw: FL's backup first (a deletion, FUN_011ff450 (2))
             engine.editSong ([] (Song& s) { s.removeArrangement (s.currentArrangement); });
             break;
         default:

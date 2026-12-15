@@ -595,11 +595,15 @@ public:
         juce::StringArray mp3Items, oggItems, aacItems;
         for (auto k : mp3Bitrates())
             mp3Items.add (juce::String (k) + " kbps");
+        // round 190yw (G-audioExport:3.0): LAME's variable bitrate after the constant ones, quality 0 (best) .. 9 (smallest)
+        for (int q = 0; q <= 9; ++q)
+            mp3Items.add (tr ("VBR (quality {0})", { juce::String (q) }));
         for (auto k : oggBitrates())
             oggItems.add (juce::String (k) + " kbps");
         for (auto k : aacBitrates())
             aacItems.add (juce::String (k) + " kbps");
-        combo (bitrateLabel, tr ("Bitrate"), mp3Box, mp3Items, tr ("Constant bitrate (higher: better sound, bigger file)"));
+        combo (bitrateLabel, tr ("Bitrate"), mp3Box, mp3Items, tr ("Constant bitrate (higher: better sound, bigger file)") + "\n"
+                                                                + tr ("VBR: variable bitrate, quality 0 (best, bigger file) to 9 (smallest)"));
         addAndMakeVisible (oggBox);
         oggBox.addItemList (oggItems, 1);
         oggBox.onChange = [this] { readControls(); };
@@ -1362,7 +1366,7 @@ private:
                                        : options.format == Format::aiff ? (options.aiffBits == 16 ? 0 : 1)
                                                                         : (options.wavBits == 16 ? 0 : options.wavBits == 24 ? 1 : 2),
                                        n);
-        mp3Box.setSelectedItemIndex (indexOf (mp3Bitrates(), options.mp3Kbps), n);
+        mp3Box.setSelectedItemIndex (options.mp3Vbr >= 0 ? (int) mp3Bitrates().size() + options.mp3Vbr : indexOf (mp3Bitrates(), options.mp3Kbps), n); // (VBR: round 190yw)
         oggBox.setSelectedItemIndex (indexOf (oggBitrates(), options.oggKbps), n);
         aacBox.setSelectedItemIndex (indexOf (aacBitrates(), options.aacKbps), n);
         flacLevelBox.setSelectedItemIndex (options.flacLevel, n);
@@ -1430,7 +1434,7 @@ private:
             case Format::wav: c.bitDepth = std::to_string (options.wavBits) + "bit"; break;
             case Format::flac: c.bitDepth = std::to_string (options.flacBits) + "bit"; break;
             case Format::aiff: c.bitDepth = std::to_string (options.aiffBits) + "bit"; break;
-            case Format::mp3: c.bitDepth = std::to_string (options.mp3Kbps) + "kbps"; break;
+            case Format::mp3: c.bitDepth = options.mp3Vbr >= 0 ? "V" + std::to_string (options.mp3Vbr) : std::to_string (options.mp3Kbps) + "kbps"; break; // (round 190yw: VBR "V2")
             case Format::ogg: c.bitDepth = std::to_string (options.oggKbps) + "kbps"; break;
             case Format::aac: c.bitDepth = std::to_string (options.aacKbps) + "kbps"; break;
             default: break;
@@ -1586,7 +1590,13 @@ private:
             else if (options.format == Format::wav)
                 options.wavBits = depth == 0 ? 16 : depth == 1 ? 24 : 32;
         }
-        options.mp3Kbps = mp3Bitrates()[(std::size_t) juce::jlimit (0, (int) mp3Bitrates().size() - 1, mp3Box.getSelectedItemIndex())];
+        {
+            // round 190yw: the items after the constant bitrates are VBR quality 0..9 (the constant bitrate stays as it was)
+            const auto item = mp3Box.getSelectedItemIndex(), cbrCount = (int) mp3Bitrates().size();
+            options.mp3Vbr = item >= cbrCount ? juce::jlimit (0, 9, item - cbrCount) : -1;
+            if (item < cbrCount)
+                options.mp3Kbps = mp3Bitrates()[(std::size_t) juce::jlimit (0, cbrCount - 1, item)];
+        }
         options.oggKbps = oggBitrates()[(std::size_t) juce::jlimit (0, (int) oggBitrates().size() - 1, oggBox.getSelectedItemIndex())];
         options.aacKbps = aacBitrates()[(std::size_t) juce::jlimit (0, (int) aacBitrates().size() - 1, aacBox.getSelectedItemIndex())];
         options.flacLevel = juce::jlimit (0, 8, flacLevelBox.getSelectedItemIndex());

@@ -45,6 +45,8 @@ A project opened from another program's format is an import. `File › Save` the
 | `.ncw` | As a sample or an audio clip | No | Kontakt's compressed samples |
 | `.fst` | From the Browser | No | Preset of an FL Studio native plugin. Only for the plugins LYNX SHARE has an engine for |
 | `.fsc` | Piano roll and Event editor | Piano roll and Event editor | FL Studio score and automation file |
+| `.agr` | The Groove Pool's `Import a groove file...` | No | Ableton Live groove file: the template's note timings and accents, Base, Quantize, Timing, Random and Velocity. A Live set's own Groove Pool comes in with the `.als` |
+| `.scr` | Listed under `Layout` in the typing keyboard's menu, from FL Studio's `Typing to piano` folder and LYNX SHARE's own | No | FL Studio typing-keyboard layout. Partial: the keys' notes and locked keys are read |
 | `.lynxpreset`, `.fxp`, `.fxb`, `.vstpreset` | `Load preset file...` in a hosted plugin's preset menu | `Save preset...` and `Export preset file...` | Third-party plugin presets. `.fxp` and `.fxb` are for VST2 plugins and `.vstpreset` for VST3 plugins, and only while the plugin runs inside LYNX SHARE |
 | Video file | `File › Import › Video file...` puts a video on the Playlist | `Also write a video with this mix` in the export window | Import uses the system decoders on Windows and macOS, and needs FFmpeg on Linux. Export needs FFmpeg |
 

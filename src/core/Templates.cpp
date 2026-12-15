@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <system_error>
 
@@ -248,6 +250,7 @@ std::string TemplateChoice::toText() const
     {
         case Kind::builtIn: return "builtin:" + name;
         case Kind::user: return "user:" + name;
+        case Kind::flStudio: return "fl:" + name; // (round 190yw)
         case Kind::lynxDefault: break;
     }
     return {};
@@ -262,6 +265,13 @@ TemplateChoice TemplateChoice::parse (const std::string& text)
         TemplateChoice c;
         c.kind = kind;
         c.name = text.substr (p.size());
+        // round 190yw: a template in a subfolder ('/' between the folders), only as a path that stays under its folder
+        if (c.name.find ('/') != std::string::npos)
+        {
+            if (! isSafeTemplatePath (c.name))
+                return std::nullopt;
+            return c;
+        }
         // (a file name only: a path or a line break in the settings file never reaches the file system)
         if (c.name.find_first_of ("/\\\r\n") != std::string::npos || c.name == "." || c.name == "..")
             return std::nullopt;
@@ -270,6 +280,8 @@ TemplateChoice TemplateChoice::parse (const std::string& text)
     if (auto c = take ("builtin:", Kind::builtIn); c && builtInTemplateIndex (c->name) >= 0)
         return *c;
     if (auto c = take ("user:", Kind::user))
+        return *c;
+    if (auto c = take ("fl:", Kind::flStudio)) // (round 190yw: FL Studio's installed templates)
         return *c;
     return {};
 }
@@ -313,6 +325,246 @@ std::string templateDisplayName (const std::string& fileName)
     if (dot != std::string::npos && dot > 0)
         name.erase (dot);
     return name;
+}
+
+// --- Round 190yw: templates in folders, FL / Live template files, FL's .nfo ---------------------------------------------
+namespace
+{
+std::vector<std::string> templatePathParts (const std::string& path)
+{
+    std::vector<std::string> parts;
+    std::size_t start = 0;
+    for (;;)
+    {
+        const auto slash = path.find ('/', start);
+        parts.push_back (path.substr (start, slash == std::string::npos ? std::string::npos : slash - start));
+        if (slash == std::string::npos)
+            return parts;
+        start = slash + 1;
+    }
+}
+
+std::string lowerAscii (std::string text)
+{
+    for (auto& c : text)
+        c = (char) std::tolower ((unsigned char) c);
+    return text;
+}
+
+// a file name without its extension (".hidden" stays as it is, as templateDisplayName does)
+std::string templateStem (const std::string& fileName)
+{
+    const auto dot = fileName.find_last_of ('.');
+    return dot == std::string::npos || dot == 0 ? fileName : fileName.substr (0, dot);
+}
+
+void appendUtf8 (std::string& out, std::uint32_t cp)
+{
+    if (cp < 0x80)
+        out += (char) cp;
+    else if (cp < 0x800)
+    {
+        out += (char) (0xC0 | (cp >> 6));
+        out += (char) (0x80 | (cp & 0x3F));
+    }
+    else if (cp < 0x10000)
+    {
+        out += (char) (0xE0 | (cp >> 12));
+        out += (char) (0x80 | ((cp >> 6) & 0x3F));
+        out += (char) (0x80 | (cp & 0x3F));
+    }
+    else
+    {
+        out += (char) (0xF0 | (cp >> 18));
+        out += (char) (0x80 | ((cp >> 12) & 0x3F));
+        out += (char) (0x80 | ((cp >> 6) & 0x3F));
+        out += (char) (0x80 | (cp & 0x3F));
+    }
+}
+
+bool isUtf8 (const std::string& text)
+{
+    for (std::size_t i = 0; i < text.size();)
+    {
+        const auto c = (unsigned char) text[i];
+        const int more = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+        if (more < 0 || i + (std::size_t) more >= text.size() + (more == 0 ? 1 : 0))
+            return false;
+        for (int k = 1; k <= more; ++k)
+            if (((unsigned char) text[i + (std::size_t) k] & 0xC0) != 0x80)
+                return false;
+        i += (std::size_t) more + 1;
+    }
+    return true;
+}
+
+std::string trimmedText (const std::string& text)
+{
+    const auto first = text.find_first_not_of (" \t\r\n");
+    if (first == std::string::npos)
+        return {};
+    const auto last = text.find_last_not_of (" \t\r\n");
+    return text.substr (first, last - first + 1);
+}
+} // namespace
+
+bool isSafeTemplatePath (const std::string& relativePath)
+{
+    if (relativePath.empty() || relativePath.front() == '/' || relativePath.find_first_of (std::string ("\\:\r\n\0", 5)) != std::string::npos)
+        return false;
+    for (const auto& part : templatePathParts (relativePath))
+        if (part.empty() || part == "." || part == "..")
+            return false;
+    return true;
+}
+
+bool isTemplateFile (const std::string& relativePath)
+{
+    if (! isSafeTemplatePath (relativePath))
+        return false;
+    const auto parts = templatePathParts (relativePath);
+    if (parts.size() > 5) // (at most 4 folders deep: FL's own go 2 deep, "Advanced/Electronic/Trap.flp")
+        return false;
+    for (const auto& part : parts)
+        if (part.front() == '.')
+            return false;
+    const auto& file = parts.back();
+    const auto dot = file.find_last_of ('.');
+    if (dot == std::string::npos)
+        return false;
+    const auto extension = lowerAscii (file.substr (dot));
+    if (extension != ".lynx" && extension != ".flp" && extension != ".als") // (".lynx" = ProjectFile::extension)
+        return false;
+    // (Live keeps the older versions of a set in "Backup/<name> [date].als" beside it: not templates)
+    return ! (extension == ".als" && parts.size() >= 2 && lowerAscii (parts[parts.size() - 2]) == "backup");
+}
+
+std::string templateItemName (const std::string& relativePath)
+{
+    const auto parts = templatePathParts (relativePath);
+    const auto stem = templateStem (parts.back());
+    if (parts.size() >= 2 && lowerAscii (stem) == lowerAscii (parts[parts.size() - 2]))
+        return parts[parts.size() - 2]; // (FL's "Launch loop starter/Launch Loop Starter.flp": the folder names it)
+    return stem;
+}
+
+std::string templateNfoPath (const std::string& relativePath)
+{
+    const auto slash = relativePath.find_last_of ('/');
+    const auto fileStart = slash == std::string::npos ? 0 : slash + 1;
+    const auto dot = relativePath.find_last_of ('.');
+    if (dot == std::string::npos || dot <= fileStart)
+        return relativePath + ".nfo";
+    return relativePath.substr (0, dot) + ".nfo";
+}
+
+TemplateNfo parseTemplateNfo (const std::string& bytes)
+{
+    std::string text;
+    const auto byte = [&bytes] (std::size_t i) { return (std::uint32_t) (unsigned char) bytes[i]; };
+    if (bytes.size() >= 2 && byte (0) == 0xFF && byte (1) == 0xFE) // UTF-16LE (Windows' "Unicode" text)
+    {
+        for (std::size_t i = 2; i + 1 < bytes.size(); i += 2)
+        {
+            auto cp = byte (i) | (byte (i + 1) << 8);
+            if (cp >= 0xD800 && cp < 0xDC00 && i + 3 < bytes.size())
+            {
+                const auto low = byte (i + 2) | (byte (i + 3) << 8);
+                if (low >= 0xDC00 && low < 0xE000)
+                {
+                    cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                    i += 2;
+                }
+            }
+            if (cp >= 0xD800 && cp < 0xE000)
+                cp = 0xFFFD;
+            appendUtf8 (text, cp);
+        }
+    }
+    else
+    {
+        text = bytes.size() >= 3 && byte (0) == 0xEF && byte (1) == 0xBB && byte (2) == 0xBF ? bytes.substr (3) : bytes;
+        if (! isUtf8 (text)) // (FL writes ANSI: read as Latin-1)
+        {
+            std::string utf8;
+            for (const auto c : text)
+                appendUtf8 (utf8, (unsigned char) c);
+            text = std::move (utf8);
+        }
+    }
+
+    TemplateNfo nfo;
+    std::size_t start = 0;
+    while (start <= text.size())
+    {
+        auto end = text.find ('\n', start);
+        if (end == std::string::npos)
+            end = text.size();
+        const auto line = text.substr (start, end - start);
+        start = end + 1;
+        const auto equals = line.find ('=');
+        if (equals == std::string::npos)
+            continue;
+        const auto key = lowerAscii (trimmedText (line.substr (0, equals)));
+        const auto value = trimmedText (line.substr (equals + 1));
+        if (key == "title")
+            nfo.title = value;
+        else if (key == "description")
+            nfo.description = value;
+        else if (key == "menuiconindex")
+        {
+            try
+            {
+                nfo.menuIconIndex = std::stoi (value);
+            }
+            catch (...)
+            {
+            }
+        }
+    }
+    return nfo;
+}
+
+TemplateTree templateTree (const std::vector<std::string>& paths)
+{
+    // how many templates each folder holds itself (a folder with one, named like it, is that template: FL's layout)
+    std::map<std::string, int> perFolder;
+    const auto folderOf = [] (const std::string& path) {
+        const auto slash = path.find_last_of ('/');
+        return slash == std::string::npos ? std::string() : path.substr (0, slash);
+    };
+    for (const auto& path : paths)
+        if (isTemplateFile (path))
+            ++perFolder[folderOf (path)];
+
+    TemplateTree root;
+    for (std::size_t i = 0; i < paths.size(); ++i)
+    {
+        const auto& path = paths[i];
+        if (! isTemplateFile (path))
+            continue;
+        auto folders = templatePathParts (path);
+        const auto file = folders.back();
+        folders.pop_back();
+        if (! folders.empty() && perFolder[folderOf (path)] == 1 && lowerAscii (templateStem (file)) == lowerAscii (folders.back()))
+            folders.pop_back();
+        auto* node = &root;
+        for (const auto& folder : folders)
+        {
+            const auto it = std::find_if (node->folders.begin(), node->folders.end(), [&folder] (const TemplateTree& t) { return t.name == folder; });
+            if (it != node->folders.end())
+                node = &*it;
+            else
+            {
+                TemplateTree sub;
+                sub.name = folder;
+                node->folders.push_back (std::move (sub));
+                node = &node->folders.back();
+            }
+        }
+        node->templates.push_back (i);
+    }
+    return root;
 }
 
 std::string NewProjectDefaults::toText() const
