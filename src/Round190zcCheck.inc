@@ -89,6 +89,12 @@
             while (startSong.playlistTracks.size() < 4) // (a default song may list no tracks yet: four, the last with no mixer track)
                 startSong.playlistTracks.emplace_back();
             startSong.playlistTracks.back().mode = PlaylistTrackMode::unassigned;
+            Clip patternClip; // (a pattern clip on track 1, for the Clip page's shot)
+            patternClip.kind = ClipKind::pattern;
+            patternClip.pattern = 0;
+            patternClip.track = 0;
+            patternClip.length = 4 * 4 * lynx::ppq;
+            startSong.playlist.push_back (patternClip);
             engine.setSong (startSong);
             auto main = std::make_unique<MainComponent> (engine, false);
             main->setSize (1600, 900);
@@ -107,7 +113,9 @@
                 detail->restoreChainScrollState (juce::var (c));
                 settle (30);
                 check ("clip_page_restored", detail->chainScrollState()["page"].toString() == "clip");
-                zcSnap (*detail, {}, "detail-clip-page"); // (C-detailView eb7033: the scale root box and the scale name)
+                detail->showArrangementClip (0); // (C-detailView eb7033: the Clip page's scale root box and scale name)
+                settle (60);
+                zcSnap (*detail, {}, "detail-clip-page");
                 detail->restoreChainScrollState (juce::var ("nonsense")); // (no object: nothing changes)
                 check ("page_kept_on_bad_state", detail->chainScrollState()["page"].toString() == "clip");
             }
