@@ -15138,3 +15138,9 @@ countries: br
 "Variation Select" = "Selecionar variação"
 "Latest Variation Launch" = "Disparar última variação"
 "Latest" = "Última"
+
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "Tela de alta resolução: o tamanho da interface em {0} % pode ficar mais legível"
+"A small screen: Interface size {0} % shows more" = "Tela pequena: o tamanho da interface em {0} % mostra mais"
+"Change it any time in Settings › General › Interface size." = "Mude quando quiser em Configurações › Geral › Tamanho da interface."
+"Use {0} %" = "Usar {0} %"

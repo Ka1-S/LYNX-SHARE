@@ -14968,3 +14968,9 @@ countries: ru by kz
 "Variation Select" = "Выбор вариации"
 "Latest Variation Launch" = "Запуск последней вариации"
 "Latest" = "Посл."
+
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "Экран высокого разрешения: размер интерфейса {0} % может читаться лучше"
+"A small screen: Interface size {0} % shows more" = "Маленький экран: при размере интерфейса {0} % видно больше"
+"Change it any time in Settings › General › Interface size." = "Можно изменить в любой момент: Настройки › Общие › Размер интерфейса."
+"Use {0} %" = "Использовать {0} %"

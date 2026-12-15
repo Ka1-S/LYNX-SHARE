@@ -14968,3 +14968,9 @@ countries: nl be
 "Variation Select" = "Variatie kiezen"
 "Latest Variation Launch" = "Laatste variatie starten"
 "Latest" = "Laatste"
+
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "Scherm met hoge resolutie: interfacegrootte {0} % leest mogelijk beter"
+"A small screen: Interface size {0} % shows more" = "Klein scherm: interfacegrootte {0} % toont meer"
+"Change it any time in Settings › General › Interface size." = "Altijd te wijzigen in Instellingen › Algemeen › Interfacegrootte."
+"Use {0} %" = "{0} % gebruiken"

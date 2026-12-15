@@ -14971,3 +14971,9 @@ countries: id
 "Variation Select" = "Pilih variasi"
 "Latest Variation Launch" = "Luncurkan variasi terakhir"
 "Latest" = "Akhir"
+
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "Layar resolusi tinggi: ukuran antarmuka {0} % mungkin lebih mudah dibaca"
+"A small screen: Interface size {0} % shows more" = "Layar kecil: ukuran antarmuka {0} % menampilkan lebih banyak"
+"Change it any time in Settings › General › Interface size." = "Ubah kapan saja di Pengaturan › Umum › Ukuran antarmuka."
+"Use {0} %" = "Pakai {0} %"

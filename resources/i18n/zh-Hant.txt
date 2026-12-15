@@ -14968,3 +14968,9 @@ countries: tw hk mo
 "Variation Select" = "選擇變化"
 "Latest Variation Launch" = "啟動最近的變化"
 "Latest" = "最新"
+
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "高解析度螢幕：介面大小 {0} % 可能更易閱讀"
+"A small screen: Interface size {0} % shows more" = "小螢幕：介面大小 {0} % 可顯示更多內容"
+"Change it any time in Settings › General › Interface size." = "可隨時在 設定 › 一般 › 介面大小 中變更。"
+"Use {0} %" = "使用 {0} %"
