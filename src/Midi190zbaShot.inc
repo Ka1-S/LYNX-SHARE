@@ -102,7 +102,9 @@
                 for (const char* key : { "Note on velocity mapping", "Edit mapping curve", "Back to the straight line", "Subdivisions (LYNX)",
                                          "Accents (LYNX)", "First beat (FL Studio)", "Beats only", "Eighths", "Triplets", "Sixteenths",
                                          "Controller kind (LYNX)", "Step edit: step {0}", "Step edit: the step follows the snap" })
-                    if (tr (key) == juce::String (key))
+                    // (French writes "Subdivisions" and "Accents" as English does: the same words are its translation)
+                    if (tr (key) == juce::String (key)
+                        && ! (lang == "fr" && (juce::String (key) == "Subdivisions (LYNX)" || juce::String (key) == "Accents (LYNX)")))
                         untranslated.add (lang + ": " + key);
             }
             i18n::apply (before);
