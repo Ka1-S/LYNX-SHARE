@@ -13752,6 +13752,7 @@ TEST (toxic_engine)
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::toxic;
     c.pluginState = blob;
+    c.engineRev = 19; // (round 190zf: from 20 the rate is set once more after the state, as FL does; the reference does not)
     auto inst = lynx::makeInstrument (lynx::InstrumentKind::toxic);
     inst->configure (c, 140.0);
     inst->prepare (44100.0);
@@ -18557,6 +18558,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Audio190ywTests.inc" // round 190yw (0.1.35 B11, sub-round b): export rates / MP3 VBR, WAV LIST/INFO, gapless MP3
 #include "Misc190ywTests.inc" // round 190yw (sub-round c): Missing files names, FL backup levels, ...
 #include "Formats190zbTests.inc" // round 190zb: issue #510 for FL's generators (measured raw ranges, GMS parameter numbers)
+#include "Sytrus190zfTests.inc" // round 190zf: Sytrus parameters by FL's numbers (song-start values into the state, live operator volumes / filter values)
 #include "Midi190zbaTests.inc" // round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
 #include "Safety190zbbTests.inc" // round 190zb_b: crash offers, update channel, load log, settings transfer, safe start, cache
 #include "Formats190zbcTests.inc" // round 190zb (sub-round c): Edison undo modes, fast scan, export options, sampler / groove readers, missing-file candidates
@@ -18568,3 +18570,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190yrTests.inc" // round 190yr (0.1.35 GitHub issues #479 #501 #503-#508 #510 #511): crash attribution, swing reach, export lead-in, spacers, smooth zoom
 #include "Issues190yrFlpTests.inc" // round 190yr (#502 #510): .flp pattern events / song-start values on hosted plugins, Mod X / Y offsets
 #include "Fx190yuTests.inc" // round 190yu (0.1.35 effects parity part 2): GMS render resets (revision 18)
+#include "Banks190zfTests.inc" // round 190zf (sub-round banks): FL generator bank gaps, revision 20 (Toxic TBio sources / rate after state, Kepler / Exo / Transistor Bass warm-up, Exo tails and saturation HQ)
+#include "Health190zfTests.inc" // round 190zf (health2): LYNX Synth 4-point band-limiting, Hush 48 kHz grid filters (revision 20)
+#include "Fxinst190zfTests.inc" // round 190zf (sub-round fxinst): GMS / DrumSynth Live FL calls, Distructor default chorus, Drumpad first-hit noise and velocity (revision 20)

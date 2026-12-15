@@ -49,7 +49,7 @@ TEST (fx190yu_fl_effects_warm_up_on_fls_pre_roll_from_revision_18)
     for (const auto kind : { EffectKind::multibandDelay, EffectKind::lovePhilter, EffectKind::vintageChorus, EffectKind::equo })
     {
         auto slot = makeEffectSlot (kind);
-        CHECK (slot.engineRev == 18);
+        CHECK (slot.engineRev >= 18); // (round 190zf: 20)
         slot.engineRev = 16;
         const auto o16 = ym190::render (slot, in);
         slot.engineRev = 17;

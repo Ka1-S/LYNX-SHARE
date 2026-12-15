@@ -1157,7 +1157,12 @@ struct ChannelDef
     // translates back (core/FlGeneratorRanges.h). Before, an imported clip kept FL's number and moved another float
     // (FL's filter cutoff, 32, moved the first LFO's shape), and the export wrote LYNX's numbers as FL's. Nothing else
     // plays differently.
-    int engineRev = 19;
+    // 20 (round 190zf; Sytrus is round 190zb's decision D1): Sytrus plays FL's automation of its operators' volumes and its
+    // filters' cutoff / resonance / low, band and high gains (FL's ProcessParam numbers, FL's measured raw ranges) on the
+    // sounding voices, as FL's renders do (before: those clips and pattern events reached no control; LYNX's own test
+    // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
+    // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
+    int engineRev = 20;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1533,7 +1538,11 @@ struct EffectSlot
     // in place of the cookbook's bilinear one); Glow Leveler's Opto classic voicing moves its idle response to the
     // running rate (before: its 48 kHz coefficients at every rate); Corrode reads its moving delay through a windowed
     // sinc (before: a four-point Lagrange read that lost up to 1.7 dB at 14.5 kHz at 44.1 kHz and 0.1 dB at 96 kHz).
-    int engineRev = 18;
+    // 20 (round 190zf; 19 is round 190yz's: Lattice Mod's bounded tap glide, PanOMatic's LFO start): Vocodex's internal
+    // carrier starts its keys 16 samples into the synth's running time, as FL's renders have it (Helium, Old_school:
+    // the operators that follow the running time were 16 samples late); the round's other effect parity fixes under 20
+    // say so at their code ("Round 190zf (EffectSlot::engineRev 20)").
+    int engineRev = 20;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
