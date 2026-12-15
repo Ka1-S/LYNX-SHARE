@@ -15292,7 +15292,7 @@ countries: br
 "slide" = "deslizar"
 "swap" = "trocar"
 "Chord nudge" = "Mover acorde"
-"step" = "step"
+"step" = "passo"
 "One note preview" = "Pré-ouvir com uma nota"
 "[LMB] select, drag to move, drag an edge to resize  [Ctrl] more  [RMB] chord options  [Alt][RMB] preview  [Double-click] alternatives" = "[LMB] selecionar, arrastar = mover, borda = duração  [Ctrl] mais  [RMB] opções  [Alt][RMB] pré-ouvir  [Clique duplo] alternativas"
 "Beats at {0} BPM" = "Batidas a {0} BPM"

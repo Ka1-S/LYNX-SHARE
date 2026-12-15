@@ -15122,7 +15122,7 @@ countries: tr
 "slide" = "kaydır"
 "swap" = "değiştir"
 "Chord nudge" = "Akor itme"
-"step" = "step"
+"step" = "adım"
 "One note preview" = "Tek nota önizleme"
 "[LMB] select, drag to move, drag an edge to resize  [Ctrl] more  [RMB] chord options  [Alt][RMB] preview  [Double-click] alternatives" = "[LMB] seç, sürükle = taşı, kenar = uzunluk  [Ctrl] ekle  [RMB] akor seçenekleri  [Alt][RMB] önizle  [Çift tık] alternatifler"
 "Beats at {0} BPM" = "{0} BPM'de vuruşlar"
