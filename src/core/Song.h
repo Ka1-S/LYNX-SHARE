@@ -1162,7 +1162,11 @@ struct ChannelDef
     // sounding voices, as FL's renders do (before: those clips and pattern events reached no control; LYNX's own test
     // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
     // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
-    int engineRev = 20;
+    // 21 (round 190zj fit; this default set in a commit of its own, droppable when the dspq sub-round's bump lands):
+    // Helix plays the laws fitted on Live Wavetable's W1 renders (wt::Engine::setLiveFit: Classic PW width, the fitted
+    // "Shapes" / "White Noise" tables, Mono glide only legato, LFO Shaping and Rate rows, Parallel / Split levels, the
+    // sub's pulse, the Clean filter's resonance curve); below 21 it renders as before, bit for bit.
+    int engineRev = 21;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
