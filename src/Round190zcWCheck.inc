@@ -415,7 +415,12 @@
             juce::Rectangle<int> placed;
             if (window != nullptr)
             {
-                window->setBounds (window->getX() + 37, 120, window->getWidth() + 60, window->getHeight() + 20);
+                // (round 190zc lead: inside the screen's work area, so a small screen, such as the Windows CI runner's, does not
+                // move it back on screen when it reopens)
+                const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (window->getBounds());
+                const auto area = display != nullptr ? display->userArea : juce::Rectangle<int> (0, 0, 1920, 1080);
+                const auto w = juce::jmin (window->getWidth() + 60, area.getWidth() - 80);
+                window->setBounds (area.getX() + 37, area.getY() + 120, w, window->getHeight() + 20);
                 placed = window->getBounds();
                 if (auto* content = window->getContentComponent())
                     zcwSnap (*content, {}, "touch-keyboard");
