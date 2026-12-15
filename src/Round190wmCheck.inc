@@ -292,6 +292,19 @@
                 const auto [box, value] = channelTrackBoxForCheck (*strip);
                 check ("190zg: routed to the Master, the TRACK box shows FL's \"---\"", box == "---", box);
                 check ("190zg: its hint names the Master", value.contains (tr ("Master")), value);
+                // round 190zg (sub-round b's K-a11yScreenReader d5a8e4, the channel window's knobs): each header knob is a
+                // slider for a screen reader, with its name and its value
+                int sliders = 0;
+                juce::String firstTitle;
+                for (auto* child : strip->getChildren())
+                    if (auto* h = child->getAccessibilityHandler(); h != nullptr && h->getRole() == juce::AccessibilityRole::slider && h->getValueInterface() != nullptr)
+                    {
+                        if (firstTitle.isEmpty())
+                            firstTitle = h->getTitle();
+                        ++sliders;
+                    }
+                check ("190zg: the header's knobs read as sliders with a name (PAN VOL PITCH RANGE TRACK)", sliders >= 5 && firstTitle.isNotEmpty(),
+                       juce::String (sliders) + " " + firstTitle);
             }
         }
 

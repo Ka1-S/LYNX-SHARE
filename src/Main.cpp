@@ -3405,6 +3405,10 @@ public:
             const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
             const auto result = round190zgbCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190zgb=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190zgctest"))
         {
             // LYNX --round190zgctest report.txt [shot prefix] (round 190zg-c, 0.1.35 UX part 3, the look: icon reference,
@@ -15758,7 +15762,8 @@ private:
                << "round190yq=" << round190yqResult << (round190yqResult == "OK" ? juce::String() : " | " + round190yqLog.replace ("\n", "; ")) << "\n"
                << "round190yr=" << round190yrResult << (round190yrResult == "OK" ? juce::String() : " | " + round190yrLog.replace ("\n", "; ")) << "\n"
                << "round190yv=" << round190yvResult << (round190yvResult == "OK" ? juce::String() : " | " + round190yvLog.replace ("\n", "; ")) << "\n"
-               << "round190zgb=" << round190zgbResult << (round190zgbResult == "OK" ? juce::String() : " | " + round190zgbLog.replace ("\n", "; ")) << "\n" && round190zgcResult == "OK"
+               << "round190zgb=" << round190zgbResult << (round190zgbResult == "OK" ? juce::String() : " | " + round190zgbLog.replace ("\n", "; ")) << "\n"
+               << "round190zgc=" << round190zgcResult << (round190zgcResult == "OK" ? juce::String() : " | " + round190zgcLog.replace ("\n", "; ")) << "\n"
                << "round190yi=" << round190yiResult << (round190yiResult == "OK" ? juce::String() : " | " + round190yiLog.replace ("\n", "; ")) << "\n"
                << "round190yl=" << round190ylResult << (round190ylResult == "OK" ? juce::String() : " | " + round190ylLog.replace ("\n", "; ")) << "\n"
                << "round190tv=" << round190tvResult << (round190tvResult == "OK" ? juce::String() : " | " + round190tvLog.replace ("\n", "; ")) << "\n"

@@ -1,5 +1,6 @@
 #include <optional>
 #include "engine/SafeText.h"
+#include "ui/AccessibilityLynx.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
@@ -5714,6 +5715,18 @@ public:
 
     // two-line captions need the taller knob rows of their page (round 190oo WG-31); a compact knob row is shorter
     bool twoLineRoom() const noexcept { return twoLineCaption && (compactLook || getHeight() >= 70); }
+
+    // round 190zg (sub-round b's K-a11yScreenReader d5a8e4 hook): a screen reader reads the channel window's knobs as
+    // sliders: the name the hint shows, the value as the hint shows it, the range; set as a drag does, the menu opens
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::slider;
+        s.title = [this] { return specOf().name; };
+        s.value = a11y::Value::of (specOf(), getter, [this] (double v) { setter (v); repaint(); });
+        s.showMenu = [this] { ui::showValueMenu (*this, &engine, specOf(), getter(), setter); };
+        return std::make_unique<a11y::Handler> (*this, s);
+    }
 
     // round 190zg: `base`, or a smaller size of it (in quarter px, down to `floorPx`) that fits `text` into `room` px on
     // one line: the last step before a "…"
