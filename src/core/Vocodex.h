@@ -128,6 +128,11 @@ public:
     // nothing taken) when the layouts differ.
     bool takeOver (const Engine& old) noexcept;
     void process (const float* own, const float* mod, const float* car, float* out, int n) noexcept;
+    // Round 190zk (sleep in silence): whether process() of n silent frames now passes the own input through its closed
+    // tail bypass (every signal state frozen), its counter far from wrapping; idle (n) then makes exactly the changes
+    // those calls would (the bypass counter, the snap), whatever the calls' block sizes
+    bool idleSafe (int n) const noexcept;
+    void idle (int n) noexcept;
     // Round 190pt: FL's band set-up again for new controls (`state` differs from the prepared one in `params` only), as
     // FL's ProcessParam runs it for every control but a few [DECOMP Vocodex_x64.dll FUN_00853e80 → FUN_00851dd0]: every
     // signal state starts cleared, so take the running one over (takeOver) right after. Allocates nothing unless a hold

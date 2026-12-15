@@ -545,6 +545,18 @@ struct Engine::Impl
         }
     }
 
+    // round 190zk: what render moves with time alone when its input is zeros and the line holds +0: each voice's
+    // `phase += rate` per frame (n steps of a wrapping 32-bit sum are n · rate at once) and the write position
+    void rest (int n) noexcept
+    {
+        if (n <= 0)
+            return;
+        n = std::min (n, maxBlock);
+        for (int vi = 0; vi < count; ++vi)
+            v[(std::size_t) vi].phase += v[(std::size_t) vi].rate * (std::uint32_t) n;
+        w = (w + n) % cap;
+    }
+
     void render (const float* in, float* out, int n) noexcept
     {
         if (n <= 0)
@@ -664,6 +676,7 @@ void Engine::flush() noexcept
 }
 int Engine::param (int index) const noexcept { return d->p[(std::size_t) index]; }
 void Engine::render (const float* in, float* out, int n) noexcept { d->render (in, out, n); }
+void Engine::rest (int n) noexcept { d->rest (n); }
 
 std::optional<State> parse (const std::vector<std::uint8_t>& state)
 {
@@ -726,11 +739,27 @@ public:
     {
         engine.prepare ((int) std::lround (sampleRate));
         fresh = true;
+        restGuard.prepare (sampleRate); // round 190zk
     }
     // LYNX's reset (transport jumps) = FL's flush: gains at their targets, delay line cleared, LFOs restarted
-    void reset() noexcept override { fresh = true; }
+    void reset() noexcept override
+    {
+        fresh = true;
+        restGuard.reset(); // round 190zk (the flush runs in the next block, which the guard never skips)
+    }
+    // Round 190zk (exact sleep, core/FxSleep.h): with zeros in, the delay line holds +0 and every voice reads +0 (s0 +
+    // (+0 − +0) · fr is +0), so the voice sum and the output are the same whatever the LFOs read; the dry and wet gain
+    // ramps reach their targets within the guard's hold (at most 2 / maxStep frames) and then stand. A skipped block
+    // carries on only the voices' LFO phases and the write position (Engine::rest, per engine call as below).
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0);
+        if (restPass.skip())
+        {
+            for (int o = 0; o < n; o += engineBlock)
+                engine.rest (std::min (engineBlock, n - o));
+            return;
+        }
         // parameter changes go through FL's ProcessParam in control order (unchanged controls would not change the
         // engine); a fresh or reset effect then starts from FL's flushed state rather than ramping in from silence
         const auto s = fromParams (params.data());
@@ -763,6 +792,7 @@ private:
     Engine engine;
     std::array<float, 2 * engineBlock> buf {};
     bool fresh = true;
+    fxsleep::Guard restGuard; // round 190zk
 };
 } // namespace
 
@@ -942,6 +972,14 @@ struct Engine::Impl
             out[2 * k + 1] = (fbr * wet + ir * dry) + cross * fbl;
         }
     }
+    // round 190zk: render's per-frame `pl += rate`, `pr += rate` and `w = (w + 1) & mask`, n times (wrapping unsigned
+    // sums: at once)
+    void rest (int n) noexcept
+    {
+        pl += (std::uint32_t) rate * (std::uint32_t) n;
+        pr += (std::uint32_t) rate * (std::uint32_t) n;
+        w = (w + (std::uint32_t) n) & mask;
+    }
 };
 
 Engine::Engine() : d (std::make_unique<Impl>())
@@ -975,6 +1013,7 @@ void Engine::enable() noexcept
 }
 int Engine::param (int index) const noexcept { return d->raw[(std::size_t) index]; }
 void Engine::render (const float* in, float* out, int n) noexcept { d->render (in, out, n); }
+void Engine::rest (int n) noexcept { d->rest (n); }
 
 std::optional<State> parse (const std::vector<std::uint8_t>& state)
 {
@@ -1026,11 +1065,30 @@ namespace
 class FlangerEffect final : public Effect
 {
 public:
-    void prepare (double sampleRate) noexcept override { engine.prepare ((int) std::lround (sampleRate)); }
+    void prepare (double sampleRate) noexcept override
+    {
+        engine.prepare ((int) std::lround (sampleRate));
+        restGuard.prepare (sampleRate); // round 190zk
+    }
     // LYNX's reset = FL's "enabled" notification: delay lines cleared, LFO restarted
-    void reset() noexcept override { engine.enable(); }
+    void reset() noexcept override
+    {
+        engine.enable();
+        restGuard.reset(); // round 190zk
+    }
+    // Round 190zk (exact sleep, core/FxSleep.h): with zeros in, both delay lines and the damped feedback hold +0 (a
+    // write is +0 + fb · +0, a read +0 + (+0 − +0) · frac, the damping +0 + damp · ±0 with damp >= 0, the output sums
+    // end in + il · dry = +0), whatever the LFO reads: nothing glides, so a skipped block only carries on the LFO
+    // phases and the write index (Engine::rest, per 512-frame render call as below). reset() clears all of it.
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0);
+        if (restPass.skip())
+        {
+            for (int o = 0; o < n; o += 512)
+                engine.rest (std::min (512, n - o));
+            return;
+        }
         const auto s = fromParams (params.data());
         for (int i = 0; i < flangerfx::params; ++i)
             if (s[(std::size_t) i] != engine.param (i))
@@ -1055,6 +1113,7 @@ public:
 private:
     Engine engine;
     std::array<float, 1024> buf {};
+    fxsleep::Guard restGuard; // round 190zk
 };
 } // namespace
 
