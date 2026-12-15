@@ -2117,9 +2117,17 @@ int LookAndFeel::getSliderPopupPlacement (juce::Slider& slider)
     return juce::LookAndFeel_V4::getSliderPopupPlacement (slider);
 }
 
-juce::Font LookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
+juce::Font LookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonHeight)
 {
-    return uiFont (juce::jmin ((float) type::body, (float) buttonHeight * 0.6f));
+    const auto font = uiFont (juce::jmin ((float) type::body, (float) buttonHeight * 0.6f));
+    // round 190zg: "lynxFitFloor" (px): FL's fixed boxes with a translated caption (DirectWave's PARENT / BROWSE / PREVIEW)
+    // take a smaller size of the font; the room is drawButtonText's
+    static const juce::Identifier floorId ("lynxFitFloor");
+    const auto* floorValue = button.getProperties().getVarPointer (floorId);
+    if (floorValue == nullptr)
+        return font;
+    return fitToWidth (font, button.getButtonText(), (float) button.getLocalBounds().reduced (juce::jmin (8, button.getWidth() / 6), 0).getWidth(),
+                       (float) *floorValue);
 }
 
 void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool)
@@ -2204,10 +2212,15 @@ void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& butto
 
     const auto own = button.findColour (juce::ToggleButton::textColourId);
     g.setColour (button.isEnabled() ? own : own == textPrimary ? textDisabled : own.withMultipliedAlpha (colour::disabledAlpha));
-    g.setFont (uiFont (fontSize));
     const auto textArea = button.getLocalBounds().withTrimmedLeft (juce::roundToInt (tickSize) + 8).withTrimmedRight (2);
+    // round 190zg: "lynxFitFloor" (px): a translated one-word text takes a smaller size before a "…" (ru Polyphony "Моно")
+    static const juce::Identifier floorId ("lynxFitFloor");
+    const auto* floorValue = button.getProperties().getVarPointer (floorId);
+    const auto font = floorValue != nullptr ? fitToWidth (uiFont (fontSize), button.getButtonText(), (float) textArea.getWidth(), (float) *floorValue)
+                                            : uiFont (fontSize);
+    g.setFont (font);
     g.drawFittedText (button.getButtonText(), textArea, juce::Justification::centredLeft, 2, 1.0f);
-    tooltipIfCut (button, button, uiFont (fontSize), button.getButtonText(), textArea, 2);
+    tooltipIfCut (button, button, font, button.getButtonText(), textArea, 2);
 }
 
 // --- combo boxes and menus -------------------------------------------------------------------------
@@ -2258,6 +2271,10 @@ void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
     else
         label.setBounds (2, 1, box.getWidth() - arrowSize - 12, box.getHeight() - 2);
     label.setFont (getComboBoxFont (box));
+    // round 190zg: FL's own boxes keep a translated item whole with a smaller size of the font (down to 70 %, 7 px) before
+    // a "…" (de "Nur Ausklang (kein Überlappen)", id "Otomatis (sustain)"); see getLabelFont
+    if ((bool) box.getProperties().getWithDefault ("lynxFlCombo", false))
+        label.getProperties().set ("lynxFitFloor", juce::jmax (7.0f, label.getFont().getHeight() * 0.7f));
     // round 190oo (PAT-18): a box that asks for it keeps its font size and ends a long text in "..." (one line)
     static const juce::Identifier ellipsisId ("lynxComboEllipsis"), oneLineId ("lynxOneLine");
     if ((bool) box.getProperties().getWithDefault (ellipsisId, false))
@@ -2931,6 +2948,31 @@ void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int heigh
         outlineRounded (g, r, radius::sm, editor.findColour (juce::TextEditor::focusedOutlineColourId));
     else if (! editor.findColour (juce::TextEditor::outlineColourId).isTransparent())
         outlineRounded (g, r, radius::sm, editor.findColour (juce::TextEditor::outlineColourId));
+}
+
+juce::Font fitToWidth (const juce::Font& base, const juce::String& text, float room, float floorPx)
+{
+    if (text.isEmpty() || base.getHeight() <= floorPx)
+        return base;
+    const auto width = juce::GlyphArrangement::getStringWidth (base, text);
+    if (width <= room || width <= 0.0f)
+        return base;
+    // (the widths scale with the size, nearly: a quarter px less until it fits; the floor stops it, then the text ends in
+    // "…" as before)
+    auto wanted = juce::jmax (floorPx, std::floor (base.getHeight() * room / width * 4.0f) / 4.0f);
+    for (int i = 0; i < 8 && wanted > floorPx && juce::GlyphArrangement::getStringWidth (base.withHeight (wanted), text) > room; ++i)
+        wanted = juce::jmax (floorPx, wanted - 0.25f);
+    return wanted < base.getHeight() ? base.withHeight (wanted) : base;
+}
+
+juce::Font LookAndFeel::getLabelFont (juce::Label& label)
+{
+    static const juce::Identifier floorId ("lynxFitFloor");
+    const auto* floorValue = label.getProperties().getVarPointer (floorId);
+    if (floorValue == nullptr)
+        return label.getFont();
+    return fitToWidth (label.getFont(), label.getText(), (float) getLabelBorderSize (label).subtractedFrom (label.getLocalBounds()).getWidth(),
+                       (float) *floorValue);
 }
 
 void LookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)

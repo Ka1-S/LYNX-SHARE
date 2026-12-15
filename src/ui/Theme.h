@@ -319,6 +319,10 @@ void saveBoldText (int setting);
 // The cache empties when the interface font changes (clearFontCache) and with the image caches (ui/ImageCaches.h).
 // LYNX_PAINT_CACHE=0 (diagnostics) makes a new font on every call, as before.
 juce::Font font (float size, bool bold = false);
+// Round 190zg: `base`, or a smaller size of it (quarter px steps, down to `floorPx`) that fits `text` into `room` px on one
+// line: the last step before a "…" for widgets that opt in with the "lynxFitFloor" property (px; labels, text buttons,
+// toggle buttons). Never narrower glyphs (issue #379).
+juce::Font fitToWidth (const juce::Font& base, const juce::String& text, float room, float floorPx);
 // font (size, bold).withHorizontalScale (horizontalScale) from the same cache (round 190vf: the clip grid's and the session
 // mixer's Live text, 1.12 wide, made a new JUCE font object per call: a heap block each, and JUCE's glyph cache and LYNX's
 // text cache then compared the whole font options, as the objects differed). The same font, so the same pixels.
@@ -748,6 +752,9 @@ public:
     void fillTextEditorBackground (juce::Graphics&, int width, int height, juce::TextEditor&) override;
     void drawTextEditorOutline (juce::Graphics&, int width, int height, juce::TextEditor&) override;
     void drawLabel (juce::Graphics&, juce::Label&) override;
+    // round 190zg: a label with the property "lynxFitFloor" (px) takes a smaller size of its font, down to that floor,
+    // when its text is longer than its one line (translated captions of the channel window; never narrower glyphs)
+    juce::Font getLabelFont (juce::Label&) override;
 
     // tooltips, alerts, windows
     juce::Rectangle<int> getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) override;

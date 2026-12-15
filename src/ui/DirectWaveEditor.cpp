@@ -991,6 +991,10 @@ private:
         });
         browsePreview.setClickingTogglesState (false);
         browsePreview.setToggleState (previewOn, juce::dontSendNotification);
+        // round 190zg: FL's fixed boxes keep a translated caption whole with a smaller size, down to 7 px (Theme's
+        // getTextButtonFont; de "VORHÖREN", ru "ПРОСЛУШКА")
+        for (auto* b : { &browseParent, &browseFolder, &browsePreview })
+            b->getProperties().set ("lynxFitFloor", 7.0f);
         browsePath.setFont (theme::font (theme::type::caption));
         browsePath.setColour (juce::Label::backgroundColourId, theme::colour::bg0);
         browsePath.setColour (juce::Label::textColourId, theme::colour::textSecondary);
@@ -1496,6 +1500,10 @@ private:
         const juce::File lib (lynx::utf8text::toJuce (resolveFlPath ("%FLStudioFactoryData%", flStudioAccess().roots)));
         if (juce::File::isAbsolutePath (lib.getFullPathName()) && lib.isDirectory() && (f == lib || f.isAChildOf (lib)))
             return "[lib]" + (f == lib ? juce::String() : juce::File::getSeparatorString() + f.getRelativePathFrom (lib));
+        // a folder of the user's own: from "~" (the home folder's path ran out of the box, and differed per computer)
+        const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+        if (home.isDirectory() && (f == home || f.isAChildOf (home)))
+            return "~" + (f == home ? juce::String() : juce::File::getSeparatorString() + f.getRelativePathFrom (home));
         return f.getFullPathName();
     }
 

@@ -46867,8 +46867,10 @@ private:
             {
                 const auto tick = juce::jmin (16.0f, (float) c.getHeight() - 4.0f);
                 text = toggle->getButtonText();
-                const juce::Font font (lynx::theme::font (juce::jmin ((float) lynx::theme::type::body, (float) c.getHeight() * 0.75f)));
                 const auto area = c.getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 8).withTrimmedRight (2);
+                const juce::Font base (lynx::theme::font (juce::jmin ((float) lynx::theme::type::body, (float) c.getHeight() * 0.75f)));
+                // (round 190zg: Theme's drawToggleButton fits an opted-in text, "lynxFitFloor")
+                const auto font = fitProps.contains ("lynxFitFloor") ? lynx::theme::fitToWidth (base, text, (float) area.getWidth(), (float) fitProps["lynxFitFloor"]) : base;
                 cut = textIsCut (font, text, area, 2);
                 usedFont = font, available = area.getWidth();
             }

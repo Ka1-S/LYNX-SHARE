@@ -161,6 +161,7 @@ public:
             auto& row = rows[(std::size_t) e];
             row.title.setText (titles[e], juce::dontSendNotification);
             row.title.setFont (theme::font (theme::type::small));
+            row.title.getProperties().set ("lynxFitFloor", 8.0f); // (round 190zg: fr "LFO de volume", de "Lautstärke-LFO" whole)
             addAndMakeVisible (row.title);
             knob (row.amount, e == 0 ? -10.0 : -48.0, e == 0 ? 10.0 : 48.0, 0.01, e == 0 ? " oct" : " st");
             row.amount.setDoubleClickReturnValue (true, 0.0);
@@ -277,6 +278,7 @@ public:
             auto& row = rows[(std::size_t) i];
             row.title.setText (titles[i], juce::dontSendNotification);
             row.title.setFont (theme::font (theme::type::small));
+            row.title.getProperties().set ("lynxFitFloor", 8.0f); // (round 190zg: fr "LFO de volume", de "Lautstärke-LFO" whole)
             addAndMakeVisible (row.title);
             knob (row.amount, -amountRange[i], amountRange[i], 0.01, amountSuffix[i]);
             row.amount.setDoubleClickReturnValue (true, 0.0);
@@ -3927,6 +3929,9 @@ public:
         auto place = [this, captionFont] (juce::Slider& k, juce::Label& label, int x, int y, int labelX, int labelW, int size = 34) {
             k.setBounds (R (x, y, size, size));
             label.setFont (captionFont);
+            // round 190zg: a translated caption longer than its place takes a smaller size (down to 7 px) before a "…"
+            // (ru "СМЕЩЕНИЕ НАЧАЛА", fr "FONDU ENCHAÎNÉ"; Theme's getLabelFont), English draws as before
+            label.getProperties().set ("lynxFitFloor", 7.0f);
             label.setBounds (R (labelX, y + size - 1, labelW, 13));
         };
 
@@ -3954,6 +3959,7 @@ public:
         loadRegionsBox.setBounds (R (140, 75, 128, 21));
         loadMarkersBox.setBounds (R (140, 96, 128, 21));
         declickLabel.setFont (theme::font (textFont));
+        declickLabel.getProperties().set ("lynxFitFloor", juce::jmax (7.0f, textFont * 0.75f)); // (round 190zg: ru, after its 40 units)
         {
             // round 190oo (WG-13): ru "Режим устранения щелчков" was squeezed into 100 units; the caption takes what its
             // translation adds (up to 40 units, the list keeps 112 for "Transient (generic)"), English stays as it was
@@ -3977,6 +3983,7 @@ public:
         place (mulKnob, mulLabel, 333, 33, 327, 44, 32);
         place (stretch, stretchLabel, 373, 33, 367, 44, 32);
         modeLabel.setFont (theme::font (textFont, true));
+        modeLabel.getProperties().set ("lynxFitFloor", juce::jmax (7.0f, textFont * 0.7f)); // (round 190zg: de / it / nl "Modus", ru "Режим")
         modeLabel.setBounds (R (410, 31, 40, 23));
         stretchMethod.setBounds (R (450, 31, 96, 23));
 
@@ -5631,8 +5638,11 @@ public:
         }
         // (FL's RANGE caption is the dim one of the strip)
         g.setColour (hot ? colour::textPrimary : joinLeft ? colour::textDisabled : colour::textSecondary);
-        g.setFont (font (type::caption, true));
-        g.drawFittedText (caps (label), caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        // round 190zg: a translated caption longer than its column takes a smaller size, down to 7 px (de "TONHÖHE",
+        // ru "ДИАПАЗОН", pl "PANORAMA" were "TON…", "ДИАП…", "PAN…"); English draws as before
+        const auto text = caps (label);
+        g.setFont (fittedFont (font (type::caption, true), text, (float) caption.toNearestInt().getWidth()));
+        g.drawFittedText (text, caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     void paint (juce::Graphics& g) override
@@ -5692,6 +5702,19 @@ public:
     // two-line captions need the taller knob rows of their page (round 190oo WG-31); a compact knob row is shorter
     bool twoLineRoom() const noexcept { return twoLineCaption && (compactLook || getHeight() >= 70); }
 
+    // round 190zg: `base`, or a smaller size of it (in quarter px, down to `floorPx`) that fits `text` into `room` px on
+    // one line: the last step before a "…"
+    static juce::Font fittedFont (const juce::Font& base, const juce::String& text, float room, float floorPx = 7.0f)
+    {
+        const auto width = textcache::stringWidth (base, text);
+        if (width <= room || width <= 0.0f || base.getHeight() <= floorPx)
+            return base;
+        auto h = juce::jmax (floorPx, std::floor (base.getHeight() * room / width * 4.0f) / 4.0f);
+        for (int i = 0; i < 8 && h > floorPx && textcache::stringWidth (base.withHeight (h), text) > room; ++i)
+            h = juce::jmax (floorPx, h - 0.25f);
+        return base.withHeight (h);
+    }
+
     bool captionNeedsTwoLines (float width) const
     {
         const auto text = theme::caps (label);
@@ -5707,9 +5730,21 @@ public:
         const auto fit = textfit::captionFit (textcache::stringWidth (normal, text), (float) box.getWidth(), text.containsChar (' '),
                                               twoLineRoom());
         const auto smallFace = theme::font (9.0f, compactLook);
-        g.setFont (fit == textfit::CaptionFit::normal ? normal : smallFace);
         // every one-line caption shares one centre line, whatever its face
         const bool wraps = fit == textfit::CaptionFit::twoLines &&  textcache::stringWidth (smallFace, text) > (float) box.getWidth();
+        // round 190zg: longer than the 9 px face's line (one line: the text; two lines: its longest word), a smaller size
+        // still, down to 7 px, before a "…" (de "WIEDERHOLEN", ru "ПОДСТРОЙКА", it "RIPETIZIONI" were cut)
+        auto longest = text;
+        if (wraps)
+        {
+            longest = {};
+            for (const auto& word : juce::StringArray::fromTokens (text, " ", {}))
+                if (textcache::stringWidth (smallFace, word) > textcache::stringWidth (smallFace, longest))
+                    longest = word;
+        }
+        const auto face = fit == textfit::CaptionFit::normal ? normal : smallFace;
+        const auto fitted = fit == textfit::CaptionFit::normal ? normal : fittedFont (smallFace, longest, (float) box.getWidth());
+        g.setFont (fitted.getHeight() < face.getHeight() ? fitted : face);
         const auto drawBox = compactLook && ! wraps ? box.withHeight (juce::jmin (box.getHeight(), 13)) : box;
         g.drawFittedText (text, drawBox, compactLook && wraps ? juce::Justification::centredTop : juce::Justification::centred,
                         wraps ? 2 : 1, 1.0f);
@@ -6479,6 +6514,10 @@ public:
                 porta.setBounds (toggles.removeFromLeft (juce::jmin (toggles.getWidth() / 2 + 6, toggleW (porta))));
                 toggles.removeFromLeft (4);
                 mono.setBounds (toggles);
+                // round 190zg: where Tracking leaves no more room (ru "Портаменто" / "Моно"), the texts take a smaller size
+                // (Theme's drawToggleButton, down to 9 px) before a "…"
+                for (auto* b : { &porta, &mono })
+                    b->getProperties().set ("lynxFitFloor", 9.0f);
             }
             top.removeFromLeft (panelGap);
             {
@@ -7130,8 +7169,10 @@ public:
         }
         g.drawEllipse (led.reduced (0.5f), 1.0f);
         g.setColour (over || down ? colour::textPrimary : colour::textSecondary);
-        g.setFont (font (type::caption, true));
-        g.drawFittedText (caps (getButtonText()), juce::Rectangle<int> (0, (int) FrameKnob::headerCaptionTop, getWidth(), 10), juce::Justification::centred, 1, 1.0f);
+        // (round 190zg: pt-BR "LIGADO" takes a smaller size rather than "LIGA…": FrameKnob::fittedFont)
+        const auto text = caps (getButtonText());
+        g.setFont (FrameKnob::fittedFont (font (type::caption, true), text, (float) getWidth()));
+        g.drawFittedText (text, juce::Rectangle<int> (0, (int) FrameKnob::headerCaptionTop, getWidth(), 10), juce::Justification::centred, 1, 1.0f);
     }
 };
 
