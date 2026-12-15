@@ -3630,8 +3630,12 @@ private:
 class Utility final : public Effect
 {
 public:
-    void prepare (double) noexcept override {}
-    void reset() noexcept override {}
+    void prepare (double sr) noexcept override
+    {
+        sampleRate = sr > 0.0 ? sr : 44100.0;
+        reset();
+    }
+    void reset() noexcept override { bassOn = false; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
     {
@@ -3642,6 +3646,12 @@ public:
             // round 190ym: + the hidden gain beyond ±24 dB that only the Live Utility translator sets (utilityWideDb)
             cachedGain = p[0] <= 0.0f ? 0.0f : std::pow (10.0f, (utilityGainDb (p[0]) + utilityWideDb (p[6])) / 20.0f); // at the bottom = mute
         }
+        if (utilstage::stageUsed (p)) // round 190yz: Live Utility's controls (Effects.h, namespace utilstage)
+        {
+            processStage (l, r, n, p);
+            return;
+        }
+        bassOn = false; // (the bass filter starts clear when the stage comes back)
         const auto gain = cachedGain;
         const auto pan = std::clamp (p[1] * 2.0f - 1.0f, -1.0f, 1.0f);
         const auto gl = gain * (pan > 0.0f ? 1.0f - pan : 1.0f); // balance: lowers the opposite side
@@ -3679,7 +3689,78 @@ public:
     int tailSamples() const noexcept override { return 0; } // (round 190gp: no memory)
 
 private:
+    // Round 190yz: the matrix, then Live's Phase L / R, Width (mid / side), Bass Mono (the side through a 24 dB / octave
+    // Linkwitz-Riley high-pass: mono below the frequency, the mid untouched), the balance (LYNX's or Live's law), the gain
+    [[gnu::noinline]] void processStage (float* l, float* r, int n, const EffectParams& p) noexcept // (out of the plain path)
+    {
+        const auto gain = cachedGain;
+        const auto pan = std::clamp (p[1] * 2.0f - 1.0f, -1.0f, 1.0f);
+        float bl = pan > 0.0f ? 1.0f - pan : 1.0f, br = pan < 0.0f ? 1.0f + pan : 1.0f;
+        if (p[(std::size_t) utilstage::liveBalance] >= 0.5f)
+        {
+            const auto [a, b] = utilstage::liveBalanceGains ((double) pan);
+            bl = (float) a, br = (float) b;
+        }
+        const auto gl = gain * bl, gr = gain * br;
+        const auto ll = utilityMatrix (p[2]), rl = utilityMatrix (p[3]), lr = utilityMatrix (p[4]), rr = utilityMatrix (p[5]);
+        const auto sl = p[(std::size_t) utilstage::phaseL] >= 0.5f ? -1.0f : 1.0f, sr = p[(std::size_t) utilstage::phaseR] >= 0.5f ? -1.0f : 1.0f;
+        const auto w = (float) utilstage::widthOf (p[(std::size_t) utilstage::width]);
+        const bool bass = p[(std::size_t) utilstage::bassMono] >= 0.5f;
+        if (bass)
+        {
+            const auto hz = utilstage::bassHzOf (p[(std::size_t) utilstage::bassHz]);
+            if (! bassOn || hz != bassHz)
+                designBass (hz, ! bassOn);
+            bassOn = true;
+        }
+        else
+            bassOn = false;
+        for (int i = 0; i < n; ++i)
+        {
+            const auto a = l[i], b = r[i];
+            const auto x = (ll * a + rl * b) * sl, y = (lr * a + rr * b) * sr;
+            const auto m = 0.5f * (x + y);
+            auto s = 0.5f * (x - y) * w;
+            if (bass)
+                s = hp[1].run (hp[0].run (s));
+            l[i] = (m + s) * gl;
+            r[i] = (m - s) * gr;
+        }
+    }
+    // two second-order Butterworth high-passes (Q 1/√2, the RBJ cookbook's), one after the other: Linkwitz-Riley 24 dB
+    struct Section
+    {
+        float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f, z1 = 0.0f, z2 = 0.0f;
+        float run (float x) noexcept
+        {
+            const auto y = b0 * x + z1;
+            z1 = b1 * x - a1 * y + z2;
+            z2 = b2 * x - a2 * y;
+            return y;
+        }
+    };
+    void designBass (double hz, bool clear) noexcept
+    {
+        bassHz = hz;
+        const auto w0 = 2.0 * 3.14159265358979323846 * std::clamp (hz, 10.0, 0.45 * sampleRate) / sampleRate;
+        const auto c = std::cos (w0), alpha = std::sin (w0) / (2.0 * 0.7071067811865476);
+        const auto a0 = 1.0 + alpha;
+        for (auto& h : hp)
+        {
+            h.b0 = (float) ((1.0 + c) * 0.5 / a0);
+            h.b1 = (float) (-(1.0 + c) / a0);
+            h.b2 = h.b0;
+            h.a1 = (float) (-2.0 * c / a0);
+            h.a2 = (float) ((1.0 - alpha) / a0);
+            if (clear)
+                h.z1 = h.z2 = 0.0f;
+        }
+    }
+
     float lastGainParam = -1.0f, lastWideParam = -1.0f, cachedGain = 1.0f;
+    double sampleRate = 44100.0, bassHz = -1.0; // (round 190yz)
+    bool bassOn = false;
+    std::array<Section, 2> hp {};
 };
 } // namespace
 
@@ -4703,6 +4784,17 @@ std::string formatEffectParam (EffectKind kind, int param, float v, double bpm, 
         std::snprintf (text, sizeof (text), "Q %.2f", logRange (v, 0.5f, 48.0f));
         return text;
     }
+    if (kind == EffectKind::flFrequencyShifter && param == 2) // round 190yz: the Frequency text follows Range and Type
+        return fsfl::paramText (param, v, context.data());
+    if (kind == EffectKind::utility && param == 1 && context[(std::size_t) utilstage::liveBalance] >= 0.5f) // round 190yz: Live's balance
+    {
+        const auto pan = (int) std::lround ((std::clamp (v, 0.0f, 1.0f) * 2.0f - 1.0f) * 50.0f);
+        if (pan == 0)
+            return "C";
+        char text[16];
+        std::snprintf (text, sizeof (text), "%d%s", std::abs (pan), pan < 0 ? "L" : "R");
+        return text;
+    }
     if (kind == EffectKind::pocketCompressor && param == 4) // round 189h: FLM's Level reads 20 dB less with Auto gain on
         return pocket::compressorLevelText (v, context[6] >= 0.5f);
     if (kind == EffectKind::ridgeStrip && param == mixsuite::ridge::driveAmount) // round tp172c6: the model's own dial
@@ -4923,6 +5015,12 @@ std::string formatEffectParam (EffectKind kind, int param, float v, double bpm)
                     return "center";
                 std::snprintf (text, sizeof (text), "%.0f%% %s", std::abs (pan) * 100.0f, pan < 0.0f ? "L" : "R");
             }
+            else if (param == utilstage::width) // round 190yz: Live Utility's controls (v: the knob's 0 … 1)
+                std::snprintf (text, sizeof (text), "%.0f %%", utilstage::widthOfKnob (v) * 100.0);
+            else if (param == utilstage::bassHz)
+                std::snprintf (text, sizeof (text), "%.0f Hz", utilstage::bassHzOfKnob (v));
+            else if (param >= utilstage::phaseL && param <= utilstage::liveBalance)
+                return v >= 0.5f ? "On" : "Off";
             else
                 std::snprintf (text, sizeof (text), "%.2f", utilityMatrix (v));
             return text;
@@ -5534,6 +5632,13 @@ struct HiddenParam
 };
 const HiddenParam kHiddenWithControl[] {
     { EffectKind::ridgeStrip, (int) mixsuite::ridge::h32, "32C voicing" }, // round 190le
+    // round 190yz: Live Utility's controls on LYNX's Utility (Effects.h, namespace utilstage)
+    { EffectKind::utility, utilstage::phaseL, "Phase L" },
+    { EffectKind::utility, utilstage::phaseR, "Phase R" },
+    { EffectKind::utility, utilstage::bassMono, "Bass Mono" },
+    { EffectKind::utility, utilstage::liveBalance, "Live balance" },
+    { EffectKind::utility, utilstage::width, "Width" },
+    { EffectKind::utility, utilstage::bassHz, "Bass Mono freq" },
 };
 } // namespace
 

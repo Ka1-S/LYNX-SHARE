@@ -561,11 +561,12 @@ Layout vocodexLayout()
     v.push_back (label (246, 97, 34, 12, TR_NOOP ("From")));
     v.push_back (label (246, 111, 34, 12, TR_NOOP ("To")));
     v.push_back (toggle (428, 8, 56, 13, p ("Draft"), TR_NOOP ("Draft")));
-    v.push_back (toggle (486, 8, 72, 13, p ("Threaded"), TR_NOOP ("Threaded")));
+    v.push_back (toggle (486, 8, 104, 13, p ("Threaded"), TR_NOOP ("Threaded"))); // (190yz: 104 wide, the ru / de words whole)
     v.push_back (label (400, 60, 186, 50, "Vocodex", dim));
 
     v.push_back (section (5, 147, 588, 135, nullptr, boxed));
     v.push_back (knob (47, 180, 36, p ("Hold"), TR_NOOP ("Hold"), 208));
+    v.back().captionW = 60; // round 190yz: the caption whole in ru / de
     v.push_back (knob (104, 180, 36, p ("Attack"), TR_NOOP ("Att"), 208));
     v.push_back (knob (159, 180, 36, p ("Release"), TR_NOOP ("Rel"), 208));
     v.push_back (toggle (196, 172, 70, 13, p ("Min times"), TR_NOOP ("Min times")));
@@ -580,6 +581,7 @@ Layout vocodexLayout()
     v.push_back (knob (435, 178, 28, p ("Mod band width"), nullptr, 0, noCaption));
     v.push_back (label (410, 201, 50, 12, TR_NOOP ("Mod width")));
     v.push_back (knob (500, 178, 36, p ("Mod pitch"), TR_NOOP ("Mod pitch"), 207, bipolar));
+    v.back().captionW = 56; // round 190yz (ledger B-Vocodex 3c7256): the caption at the others' size ("MOD PITCH" was shrunk into the knob's width)
     v.push_back (knob (560, 178, 36, p ("Unison"), TR_NOOP ("Unison"), 207, 0, 4));
     v.push_back (knob (379, 236, 22, p ("Flatness"), nullptr, 0, noCaption));
     v.push_back (label (354, 250, 50, 12, TR_NOOP ("Flatness")));

@@ -1528,7 +1528,12 @@ struct EffectSlot
     // in place of the cookbook's bilinear one); Glow Leveler's Opto classic voicing moves its idle response to the
     // running rate (before: its 48 kHz coefficients at every rate); Corrode reads its moving delay through a windowed
     // sinc (before: a four-point Lagrange read that lost up to 1.7 dB at 14.5 kHz at 44.1 kHz and 0.1 dB at 96 kHz).
-    int engineRev = 18;
+    // 19 (round 190yz; 17 and 18 are left to the rounds beside it): Lattice Mod's taps glide to a new delay time at most
+    // 0.9 sample per sample, as Echoform's 8 (fxaudit's click when Delay sync
+    // changes; before: the read heads swept the line at up to ~10x its speed). Fruity PanOMatic's LFO and gain ramps
+    // start one 512-frame FL call on (FL's mixer runs that call on silence before the song: its render test "Fruity
+    // PanOMatic.flp" had LYNX's gain curve 512 samples late).
+    int engineRev = 19;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
@@ -1681,6 +1686,14 @@ struct RackDoc
     bool selectorFiltersCtrl = false;
     std::vector<RackVariation> variations;
     int selectedVariation = -1;
+    // round 190yz: the variation saved or recalled last (Live's "Latest Variation Launch" relaunches it); the session's
+    // own, not saved and not compared (−1 none)
+    struct SessionIndex
+    {
+        int value = -1;
+        bool operator== (const SessionIndex&) const noexcept { return true; }
+    };
+    SessionIndex latestVariation;
     // LYNX's own (decision D6, off by default): a Morph knob between variations A and B, and a glide on launch
     bool morphOn = false;
     int morphA = -1, morphB = -1;
@@ -2721,8 +2734,19 @@ enum class RemoteAction : std::uint8_t
     // marks them in the Control Bar; DOC Live 12 manual 30.2 "Switches and buttons — Among them [...] the Control Bar's
     // tap tempo, metronome and transport controls"; STR live-exe-strings-u16.txt 2180-2186, 5273: "Arrangement Overdub",
     // "Arrangement Loop switch", "Punch-in switch", "Punch-out switch"]. Appended: saved projects keep their numbers.
-    overdub, loopSwitch, punchIn, punchOut
+    overdub, loopSwitch, punchIn, punchOut,
+    // round 190yz (ledger A-InstrumentRack:6.0:e1d1f5, B-LiveAudioEffectRack:3.0:42455c): Live 12's mappable rack variation
+    // commands [SHOT rest035_190yo/raw/l15z.png: Map Mode's strip under the variations' "New" — ▶, ↓, ↑, the value box,
+    // "Last"; raw/hall.png: their info texts "Variation Launch" (the selected variation), "Variation Down" / "Variation Up"
+    // (move the highlighted selection), "Variation Select" (an endless encoder scrolls through them), "Latest Variation
+    // Launch" (the last saved or recalled one)] and "New". The rack is RemoteMapping::target: the automation target of its
+    // published parameters (channelParam: a channel's rack, effectParam: a mixer slot's; param 0). Appended.
+    rackVariationLaunch, rackVariationUp, rackVariationDown, rackVariationSelect, rackVariationLatest, rackVariationNew
 };
+constexpr bool isRackCommand (RemoteAction a) noexcept
+{
+    return a >= RemoteAction::rackVariationLaunch && a <= RemoteAction::rackVariationNew;
+}
 // A mapping of a computer key (Key Map Mode), or of a MIDI controller / key to something other than a parameter (MIDI
 // Map Mode; a parameter's MIDI mapping is a MidiLink, FL's storage). Saved with the project (the reference saves key
 // and MIDI mappings with the set).
@@ -2735,7 +2759,7 @@ struct RemoteMapping
     int port = -1;    // MIDI: the input device's port number (-1 = none), as MidiLink::port
     int key = 0;      // computer key: its upper-case character or JUCE key code, no modifiers
     RemoteAction action = RemoteAction::parameter;
-    AutomationTarget target; // parameter
+    AutomationTarget target; // parameter; a rack command: the rack (isRackCommand)
     int track = -1, scene = -1; // clipSlot: both; trackStop: track; sceneLaunch: scene
     float min = 0.0f, max = 1.0f; // parameter: the range (a key toggles between them)
     bool operator== (const RemoteMapping&) const = default;
@@ -3322,7 +3346,7 @@ struct Song
         for (auto& l : midiLinks)
             fn (l.target);
         for (auto& m : remoteMappings) // round 190ef
-            if (m.action == RemoteAction::parameter)
+            if (m.action == RemoteAction::parameter || isRackCommand (m.action)) // (round 190yz: a rack command's rack)
                 fn (m.target);
         for (auto& v : initialValues)
             fn (v.target);

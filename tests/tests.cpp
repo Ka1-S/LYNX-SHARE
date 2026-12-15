@@ -12371,10 +12371,14 @@ TEST (fruity_panomatic_balance_blood_overdrive)
 
     // the mixer effects from the FL import: controls as parameters; host blocks of any size
     auto viaImport = [&] (const char* plugin, const std::vector<std::uint8_t>& st, lynx::EffectKind kind, std::initializer_list<Gold> gold) {
-        const auto slot = lynx::effectFromFl (plugin, st, 120.0);
+        auto slot = lynx::effectFromFl (plugin, st, 120.0);
         CHECK (slot && slot->kind == kind);
         if (! slot)
             return;
+        // (round 190yz: the DLL goldens start the engine as the harness did, one frame and a flush; from revision 19 a
+        // PanOMatic slot also runs FL's mixer call on silence first: Dspfix190yzTests.inc)
+        if (kind == lynx::EffectKind::fruityPanOMatic)
+            slot->engineRev = 18;
         auto fx = lynx::makeEffect (*slot);
         fx->prepare (44100.0);
         std::vector<float> l (inL), r (inR);
@@ -18000,6 +18004,8 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Helix190mlTests.inc" // round 190ml
 #include "Helix190mtTests.inc" // round 190mt
 #include "Helix190ocTests.inc" // round 190oc: Helix round 4 (grain / spectral unison, reverse grains)
+#include "Helix190yzTests.inc" // round 190yz: helixfuzz findings (backwards grains on a shorter sample, a NaN sample rate, the take hand-over)
+#include "Dspfix190yzTests.inc" // round 190yz: Lattice Mod's bounded tap glide, Utility's Live controls, Pitch shift's reported delay
 #include "AlsDevices190fmTests.inc"
 #include "Als190xeTests.inc" // round 190xe: envelopes as Live plays them, lot 7 guitar devices (after the Als / AlsDevices helpers)
 #include "Formats190xpTests.inc" // round 190xp: LV2_PATH, AIFF / FLAC / RF64 markers, the WAV marker round trip
@@ -18565,3 +18571,5 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190yrFlpTests.inc" // round 190yr (#502 #510): .flp pattern events / song-start values on hosted plugins, Mod X / Y offsets
 #include "Fx190yuTests.inc" // round 190yu (0.1.35 effects parity part 2): GMS render resets (revision 18)
 #include "Perf190yyTests.inc" // round 190yy (0.1.35 performance part 3): transport reset = the export start, resampler seeds
+#include "PocketUi190yzTests.inc" // round 190yz: the FL Studio Mobile module pages (captions translated, pages registered)
+#include "RackCmd190yzTests.inc" // round 190yz rackcmd (0.1.35 B14 part 2): rack variation commands (MIDI / Key Map Mode), chain / pad extract to a new track

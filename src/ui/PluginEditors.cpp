@@ -529,7 +529,15 @@ public:
         const auto* fx = current();
         if (isStateParam (param))
             return fx != nullptr ? plugui::stateValue01 (kind, param, fx->state) : 0.0f;
+        if (fx != nullptr && kind == EffectKind::utility && (param == utilstage::width || param == utilstage::bassHz)) // round 190yz
+            return utilstage::knobOf (fx->params[(std::size_t) param], utilityDefault (param));
         return fx != nullptr && param >= 0 && param < maxEffectParams ? fx->params[(std::size_t) param] : 0.0f;
+    }
+
+    // round 190yz: the knob position of Live Utility's controls at their defaults (100 %, 120 Hz; off)
+    static float utilityDefault (int param)
+    {
+        return param == utilstage::width ? utilstage::widthDefaultKnob : param == utilstage::bassHz ? utilstage::bassDefaultKnob() : 0.0f;
     }
 
     // round 190kl (issue #197): the Peak Controller's LYNX extra LFO shape shown on FL's Shape menu (0 = FL's shape)
@@ -588,6 +596,11 @@ public:
         }
         if (usesBar())
             bar.willEdit();
+        if (kind == EffectKind::utility && (param == utilstage::width || param == utilstage::bassHz)) // round 190yz: 1 + the knob
+        {
+            editSlot ([param, v = utilstage::storedOf (value)] (EffectSlot& target) { target.params[(std::size_t) param] = v; });
+            return;
+        }
         editSlot ([param, v = juce::jlimit (0.0f, 1.0f, value)] (EffectSlot& target) { target.params[(std::size_t) param] = v; });
         // round tp172d: "Advanced" (the Voicing off) swaps this Classic panel for Ember's multiband page
         if (kind == EffectKind::ember && param == (int) mixsuite::ember::voicing && value < 0.5f && track >= 0 && node.locate == nullptr)
@@ -727,6 +740,18 @@ public:
             return spec;
         }
 
+        if (kind == EffectKind::utility && param >= (int) info.params.size()) // round 190yz: Live Utility's controls (hidden)
+            if (const auto* hidden = hiddenEffectParamName (kind, param))
+            {
+                spec.name = trackName() + " - " + utf8 (info.name) + " - " + utf8 (hidden);
+                spec.defaultValue = utilityDefault (param);
+                spec.pixelsForRange = 180.0;
+                if (param < utilstage::width)
+                    spec.interval = 1.0;
+                spec.toText = [this, param] (double v) { return valueText (param, (float) v); };
+                spec.fromText = ui::inverseOf (spec.toText, 0.0, 1.0);
+                return spec;
+            }
         if (param < 0 || param >= (int) info.params.size())
             return spec;
 
@@ -1317,7 +1342,8 @@ public: // (the class stays public from here, as before)
                         }
                         g.setColour (o == chosen ? colour::textPrimary : colour::textSecondary);
                         if (! drawWaveGlyph (g, cell.reduced (cell.getWidth() * 0.25f, cell.getHeight() * 0.28f), lynx::utf8text::toJuce (labels[(std::size_t) o])))
-                            g.drawFittedText (texts[(std::size_t) o], cell.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                            ui::drawFittingText (g, texts[(std::size_t) o], cell.reduced (2.0f, 0.0f), juce::Justification::centred, // round 190yz
+                                                 g.getCurrentFont(), juce::jmax (7.0f, 7.5f * s)); // (B-GrossBeat 3754e8: FL's rule, the font shrinks before any "…")
                     }
                     break;
                 }
@@ -3725,7 +3751,7 @@ public: // (the class stays public from here, as before)
             g.setFont (font (juce::jmax (8.0f, 9.5f * s), true));
             g.setColour (colour::textSecondary);
             g.drawText (caps (tr ("Mode")) + " " + juce::String (m.name) + "   " + juce::String (m.rateHz, 2) + " Hz   "
-                            + juce::String (m.baseMs - d::offsetMs (m) - 0.5 * m.sweepMs, 2) + juce::String::fromUTF8 (" \xe2\x80\xa6 ")
+                            + juce::String (m.baseMs - d::offsetMs (m) - 0.5 * m.sweepMs, 2) + juce::String::fromUTF8 (" \xe2\x80\x93 ") // round 190yz: a range dash (the "…" read as cut text)
                             + juce::String (m.baseMs + d::offsetMs (m) + 0.5 * m.sweepMs, 2) + " ms",
                         area.withHeight (13.0f * s), juce::Justification::topLeft, false);
             g.setColour (lineColour[0]);
@@ -6202,6 +6228,18 @@ private:
             case 7: return { pluginheader::ledHint(), {}, false, false };
             default: break;
         }
+        if (kind == EffectKind::hardcore) // round 190yz (B-Hardcore 40d519): an empty pedal box says how to fill it
+            if (const auto* fx = current())
+                for (int box = 0; box < 5; ++box)
+                {
+                    const auto x0 = 22.0f + 147.0f * (float) box; // (PluginLayoutFx.inc hardcoreLayout: the box's cell)
+                    LayoutItem cell;
+                    cell.x = x0, cell.y = 150.0f, cell.w = 130.0f, cell.h = 300.0f; // (the cell and the pedal menu under it)
+                    const auto pedal = plugui::paramIndex (kind, ("Box " + std::to_string (box + 1) + " pedal").c_str());
+                    if (pedal >= 0 && pedal < (int) fx->params.size() && fx->params[(std::size_t) pedal] < 0.5f / 11.0f
+                        && rectOf (cell).contains (p) && itemAt (p) < 0)
+                        return { tr ("Empty pedal slot: choose a pedal in the menu under it"), {}, false, false };
+                }
         const auto index = itemAt (p);
         if (index < 0)
             return {};

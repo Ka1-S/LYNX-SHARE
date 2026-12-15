@@ -16,7 +16,72 @@ public:
     {
     }
 
+    // round 190yz (selftest, ProEditorWindows::pocketPage*): the parameters the page's elements hold over all its tabs
+    // and states (plus those an editor draws itself), the controls laid out on each tab, the text shown for a parameter
+    std::vector<int> heldParams()
+    {
+        const auto extra = extraParams();
+        std::set<int> held (extra.begin(), extra.end());
+        const auto was = page;
+        for (int pg = 0; pg < pageCount(); ++pg)
+        {
+            page = pg;
+            pageChanged();
+            for (const auto& e : els)
+            {
+                if (e.p >= 0 && e.p != kPage) held.insert (e.p);
+                if (e.py >= 0) held.insert (e.py);
+            }
+        }
+        page = was;
+        pageChanged();
+        return { held.begin(), held.end() };
+    }
+    std::vector<int> controlsPerPage()
+    {
+        std::vector<int> n;
+        const auto was = page;
+        for (int pg = 0; pg < pageCount(); ++pg)
+        {
+            page = pg;
+            pageChanged();
+            tick();
+            n.push_back ((int) controls().size());
+        }
+        page = was;
+        pageChanged();
+        return n;
+    }
+    int pageCount() const
+    {
+        for (const auto& e : els)
+            if (e.p == kPage) return (int) steps (e);
+        return 1;
+    }
+    void showPage (int pg)
+    {
+        page = juce::jlimit (0, pageCount() - 1, pg);
+        pageChanged();
+        tick();
+        repaint();
+    }
+    juce::String shownText (int p)
+    {
+        tick();
+        for (int pass = 0; pass < 2; ++pass)
+            for (const auto& e : els)
+                if (e.p == p && (pass == 1 || e.visible))
+                {
+                    if (e.t == T::list || e.t == T::tabs)
+                        return tr (juce::StringArray::fromTokens (e.options, "|", "")[shownOption (e)]);
+                    if (e.t == T::stepper || e.t == T::ring || e.t == T::toggle) return tr (valueText (e));
+                    return valueText (e);
+                }
+        return {};
+    }
+
 protected:
+    virtual std::vector<int> extraParams() const { return {}; } // parameters an editor draws on its own (Tape Stop's reels)
     static constexpr float kCardW = 482.0f, kPad = 10.0f, kScale = 1.4f;
     static constexpr int idParam = 100, idOption = 1000, idPad = 2000;
     static juce::Colour cBack() { return juce::Colour (0xff21272b); }
@@ -27,7 +92,8 @@ protected:
     static juce::Colour cText() { return juce::Colour (0xffc7ceda); }
     static juce::Colour cDeep() { return juce::Colour (0xff13191d); }
 
-    enum class T { ring, slider, list, tabs, pad, stepper };
+    // (round 190yz: toggle, hslider and text, the FLM modules' switches, horizontal sliders and lone captions)
+    enum class T { ring, slider, list, tabs, pad, stepper, toggle, hslider, text };
     static constexpr int kPage = 1000; // an El's p: the editor's page (tabs), not a parameter
     int page = 0;
     virtual void pageChanged() {}
@@ -43,6 +109,13 @@ protected:
         bool valueBelow = false;       // sliders: the value printed under the slider
         int py = -1;                   // pad: the Y axis parameter
         bool visible = true;
+        // round 190yz (the later FLM modules' look): `full` rings are a whole thin circle, 0 at the bottom and turning
+        // clockwise once, the dot cutting the ring; `grow` slider handles grow with the value; `capY` puts the caption at
+        // that height (reference units) over the control's centre, `capW` wide; `look` picks a toggle's form (0 upright
+        // with the caption over it and its state under it, 1 upright with the caption on its right, 2 lying)
+        bool full = false, grow = false;
+        float rad = 0.0f, capY = -1.0f, capW = 0.0f, size = 0.0f;
+        int look = 0;
     };
     std::vector<El> els;
     static El ring (int p, juce::Rectangle<float> r, const char* caption)
@@ -64,6 +137,32 @@ protected:
     static El pad (int px, int py, juce::Rectangle<float> r)
     {
         El e; e.t = T::pad; e.p = px; e.py = py; e.r = r; return e;
+    }
+    // round 190yz: a full ring of radius `rad` around (cx, cy), its caption centred at capY
+    static El fring (int p, float cx, float cy, float rad, const char* caption, float capY, float capW = 0.0f)
+    {
+        El e; e.t = T::ring; e.p = p; e.full = true; e.rad = rad; e.caption = caption; e.capY = capY; e.capW = capW;
+        e.r = { cx - rad - 5.0f, cy - rad - 5.0f, 2.0f * rad + 10.0f, 2.0f * rad + 10.0f };
+        return e;
+    }
+    // a slim slider at x = cx from y0 (its caption) to y1 (its value), the handle growing with the value
+    static El fslider (int p, float cx, float y0, float y1, const char* caption, bool bipolar = false)
+    {
+        El e = slider (p, { cx - 21.0f, y0, 42.0f, y1 - y0 }, caption, bipolar, true);
+        e.grow = true;
+        return e;
+    }
+    static El toggle (int p, juce::Rectangle<float> pill, const char* caption, int look, float capY = -1.0f)
+    {
+        El e; e.t = T::toggle; e.p = p; e.r = pill; e.caption = caption; e.look = look; e.capY = capY; return e;
+    }
+    static El hslider (int p, juce::Rectangle<float> lane, const char* caption, float capY)
+    {
+        El e; e.t = T::hslider; e.p = p; e.r = lane; e.caption = caption; e.capY = capY; e.bipolar = true; return e;
+    }
+    static El textEl (juce::Rectangle<float> r, const char* caption, float size = 9.0f)
+    {
+        El e; e.t = T::text; e.r = r; e.caption = caption; e.size = size; return e;
     }
 
     // reference units -> editor pixels
@@ -128,6 +227,10 @@ protected:
                 for (int k = 0; k < n; ++k)
                     out.push_back (custom (optionRect (e, k), idOption + i * 16 + k, -1, hintFor (e.p)));
             }
+            else if (e.t == T::toggle)
+                out.push_back (custom (px (e.look == 1 ? e.r.withWidth (e.r.getWidth() + 76.0f) : e.r), idParam + i, -1, hintFor (e.p)));
+            else if (e.t == T::hslider)
+                out.push_back (custom (px (e.r.expanded (4.0f, 9.0f)), idParam + i, -1, hintFor (e.p)));
             else
                 out.push_back (custom (px (e.r), (e.t == T::pad ? idPad : idParam) + i, -1, hintFor (e.p)));
         }
@@ -185,8 +288,24 @@ protected:
             set ({ { el.p, (float) specFor (el.p).defaultValue } });
             return;
         }
+        if (el.t == T::toggle) // (round 190yz) a click flips the switch
+        {
+            set ({ { el.p, toggleOn (el) ? 0.0f : 1.0f } });
+            return;
+        }
         dragEl = i;
+        if (el.t == T::hslider)
+        {
+            hsliderTo (el, e.position.x);
+            return;
+        }
         valueDrag.begin (e, v (el.p));
+    }
+    virtual bool toggleOn (const El& e) const { return v (e.p) >= 0.5f; }
+    void hsliderTo (const El& el, float x)
+    {
+        const auto r = px (el.r);
+        set ({ { el.p, juce::jlimit (0.0f, 1.0f, (x - r.getX()) / r.getWidth()) } });
     }
     void customDrag (const Ctl& c, const juce::MouseEvent& e) override
     {
@@ -198,7 +317,10 @@ protected:
             return;
         }
         const auto spec = specFor (el.p);
-        set ({ { el.p, (float) valueDrag.update (e, spec) } });
+        if (el.t == T::hslider)
+            hsliderTo (el, e.position.x);
+        else
+            set ({ { el.p, (float) valueDrag.update (e, spec) } });
         ui::showValueTip (*this, c.r.toNearestInt(), spec.text (v (el.p)));
     }
     virtual void padTo (const El& el, juce::Point<float> at)
@@ -218,7 +340,7 @@ protected:
         Ctl c;
         if (! controlAt (e.position, c) || c.id < idParam || c.id >= idOption) return false;
         const auto& el = els[(std::size_t) (c.id >= idPad ? c.id - idPad : c.id - idParam)];
-        if (el.t == T::pad) return false;
+        if (el.t == T::pad || el.t == T::toggle) return false;
         const auto spec = specFor (el.p);
         if (const auto x = ui::wheelValue (v (el.p), e, wheel, spec))
         {
@@ -237,6 +359,37 @@ protected:
         g.drawText (t, r, j, false);
     }
     bool upperCaptions = false; // the reference's Trance Delay prints its captions in capitals
+    bool fitCaptions = false;   // (round 190yz) captions and values shrink to their room (translations) instead of being cut
+    // a line of text shrunk (down to 60 %) until it fits its room
+public:
+    static juce::StringArray& squeezedLabels()
+    {
+        static juce::StringArray list;
+        return list;
+    }
+
+protected:
+    static void fitLabel (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& t, float size, juce::Colour c,
+                          juce::Justification j = juce::Justification::centred, bool bold = false)
+    {
+        auto f = theme::font (size * kScale, bold);
+        const auto w = juce::GlyphArrangement::getStringWidth (f, t);
+        if (w > r.getWidth() && w > 0.0f)
+        {
+            const auto scale = r.getWidth() / w * 0.98f;
+            f = theme::font (size * kScale * juce::jmax (0.6f, scale), bold);
+            if (scale < 0.8f) // (selftest pocketui190yz lists them: a caption under 80 % wants a shorter word)
+                squeezedLabels().addIfNotAlreadyThere (t + (scale < 0.6f ? "\tCUT\t" : "\tsmall\t") + juce::String (scale, 2));
+        }
+        g.setColour (c);
+        g.setFont (f);
+        g.drawText (t, r, j, false);
+    }
+    juce::Rectangle<float> captionRect (const El& e, juce::Rectangle<float> r) const
+    {
+        const auto w = (e.capW > 0.0f ? e.capW : e.r.getWidth() + 30.0f) * kScale;
+        return juce::Rectangle<float> (w, 14.0f * kScale).withCentre ({ r.getCentreX(), headerH + (e.capY + kPad) * kScale });
+    }
     juce::String caption (const El& e) const { return upperCaptions ? tr (e.caption).toUpperCase() : tr (e.caption); }
     // a value's text as the reference prints it (the parameter's own text; subclasses may shorten it)
     virtual juce::String valueText (const El& e) const { return text (e.p); }
@@ -267,6 +420,7 @@ protected:
         {
             case T::ring:
             {
+                if (e.full) { paintFullRing (g, e, r, orange, active); break; }
                 const auto capH = e.caption != nullptr ? 14.0f * kScale : 0.0f;
                 if (e.caption != nullptr) label (g, r.withHeight (capH), caption (e), 9.5f, orange);
                 const auto area = r.withTrimmedTop (capH);
@@ -295,15 +449,20 @@ protected:
             {
                 const auto capH = e.caption != nullptr ? 14.0f * kScale : 0.0f;
                 const auto valH = e.valueBelow ? 14.0f * kScale : 0.0f;
-                if (e.caption != nullptr) label (g, r.withHeight (capH), caption (e), 9.5f, orange);
+                if (e.caption != nullptr)
+                {
+                    if (fitCaptions) fitLabel (g, r.withHeight (capH).expanded (6.0f * kScale, 0.0f), caption (e), 9.0f, orange);
+                    else label (g, r.withHeight (capH), caption (e), 9.5f, orange);
+                }
                 const auto track = r.withTrimmedTop (capH + 6.0f * kScale).withTrimmedBottom (valH + 4.0f * kScale);
-                const auto w = 5.0f * kScale, hr = 7.0f * kScale;
-                const auto lane = juce::Rectangle<float> (w, track.getHeight() - 2.0f * hr).withCentre (track.getCentre());
+                const auto w = 5.0f * kScale, laneHr = 7.0f * kScale;
+                const auto hr = e.grow ? (6.0f + 4.0f * juce::jlimit (0.0f, 1.0f, v (e.p))) * kScale : laneHr;
+                const auto lane = juce::Rectangle<float> (w, track.getHeight() - 2.0f * laneHr).withCentre (track.getCentre());
                 g.setColour (cTrack());
-                g.fillRoundedRectangle (lane.expanded (0.0f, hr * 0.5f), w * 0.5f);
+                g.fillRoundedRectangle (lane.expanded (0.0f, laneHr * 0.5f), w * 0.5f);
                 const auto x = juce::jlimit (0.0f, 1.0f, v (e.p));
                 const auto y = lane.getBottom() - lane.getHeight() * x;
-                const auto from = e.bipolar ? lane.getCentreY() : lane.getBottom() + hr * 0.5f;
+                const auto from = e.bipolar ? lane.getCentreY() : lane.getBottom() + laneHr * 0.5f;
                 g.setColour (orange);
                 g.fillRoundedRectangle (lane.withY (juce::jmin (y, from)).withHeight (std::abs (from - y)), w * 0.5f);
                 g.setColour (cCard().darker (0.35f));
@@ -315,7 +474,11 @@ protected:
                     g.setColour (juce::Colours::white.withAlpha (0.35f));
                     g.drawEllipse (juce::Rectangle<float> (2.0f * hr + 5.0f, 2.0f * hr + 5.0f).withCentre ({ lane.getCentreX(), y }), 1.2f);
                 }
-                if (e.valueBelow) label (g, r.withTrimmedTop (r.getHeight() - valH), valueText (e), 9.0f, orange);
+                if (e.valueBelow)
+                {
+                    if (fitCaptions) fitLabel (g, r.withTrimmedTop (r.getHeight() - valH).expanded (6.0f * kScale, 0.0f), valueText (e), 9.0f, orange);
+                    else label (g, r.withTrimmedTop (r.getHeight() - valH), valueText (e), 9.0f, orange);
+                }
                 break;
             }
             case T::list: case T::tabs:
@@ -326,12 +489,24 @@ protected:
                 for (int k = 0; k < n; ++k)
                 {
                     const auto cell = optionRect (e, k);
-                    label (g, cell, k < opts.size() ? tr (opts[k]) : juce::String(), 11.0f, k == sel ? cText() : orange, juce::Justification::centred, k == sel);
+                    if (fitCaptions)
+                        fitLabel (g, cell.reduced (2.0f * kScale, 0.0f), k < opts.size() ? tr (opts[k]) : juce::String(), 11.0f, k == sel ? cText() : orange,
+                                  juce::Justification::centred, k == sel);
+                    else
+                        label (g, cell, k < opts.size() ? tr (opts[k]) : juce::String(), 11.0f, k == sel ? cText() : orange, juce::Justification::centred, k == sel);
                 }
                 g.setColour (cText());
                 const auto cell = optionRect (e, sel);
                 if (e.t == T::tabs)
                     g.fillRect (juce::Rectangle<float> (cell.getWidth() * 0.82f, 2.5f * kScale).withCentre ({ cell.getCentreX(), cell.getBottom() - 1.5f * kScale }));
+                else if (e.capW != 0.0f) // (round 190yz) the selection bar on its own dark lane at r.x + capW (left when < 0)
+                {
+                    const auto x = (e.r.getX() + e.capW + kPad) * kScale;
+                    g.setColour (cTrack().darker (0.2f));
+                    g.fillRect (juce::Rectangle<float> (3.5f * kScale, r.getHeight()).withCentre ({ x, r.getCentreY() }));
+                    g.setColour (cText());
+                    g.fillRect (juce::Rectangle<float> (3.5f * kScale, cell.getHeight() * 0.65f).withCentre ({ x, cell.getCentreY() }));
+                }
                 else
                     g.fillRect (juce::Rectangle<float> (2.5f * kScale, cell.getHeight() * 0.8f).withCentre ({ r.getRight() + 3.0f * kScale, cell.getCentreY() }));
                 break;
@@ -339,8 +514,11 @@ protected:
             case T::pad: paintPad (g, e, r, on); break;
             case T::stepper:
             {
-                // the caption, an up chevron, the value, a down chevron (the reference's LFO Rate / Shape)
-                const auto rowH = r.getHeight() / 4.0f;
+                // the caption, an up chevron, the value, a down chevron (the reference's LFO Rate / Shape); without a
+                // caption (round 190yz: Autoduck's shape, Spacer's lists) the three rows share the height
+                const auto rows = e.caption != nullptr ? 4.0f : 3.0f;
+                const auto rowH = r.getHeight() / rows;
+                const auto top = r.withTrimmedTop (r.getHeight() - 3.0f * rowH);
                 if (e.caption != nullptr) label (g, r.withHeight (rowH), caption (e), 9.0f, orange);
                 const auto chevron = [&] (juce::Rectangle<float> c, bool up)
                 {
@@ -353,11 +531,99 @@ protected:
                     g.setColour (orange);
                     g.strokePath (p, juce::PathStrokeType (2.2f * kScale, juce::PathStrokeType::mitered, juce::PathStrokeType::square));
                 };
-                chevron (r.withTrimmedTop (rowH).withHeight (rowH), true);
-                label (g, r.withTrimmedTop (2.0f * rowH).withHeight (rowH), tr (text (e.p)), 11.0f, orange);
-                chevron (r.withTrimmedTop (3.0f * rowH), false);
+                chevron (top.withHeight (rowH), true);
+                if (fitCaptions)
+                    fitLabel (g, top.withTrimmedTop (rowH).withHeight (rowH).expanded (8.0f * kScale, 0.0f), tr (valueText (e)), 11.0f, orange);
+                else
+                    label (g, top.withTrimmedTop (rowH).withHeight (rowH), tr (valueText (e)), 11.0f, orange);
+                chevron (top.withTrimmedTop (2.0f * rowH), false);
                 break;
             }
+            case T::toggle: paintToggle (g, e, r, orange); break;
+            case T::hslider: paintHSlider (g, e, r, orange, active); break;
+            case T::text: fitLabel (g, r, caption (e), e.size, orange); break;
+        }
+    }
+    // round 190yz: the later modules' ring: one thin circle, the value's dot on it (0 at the bottom, once round
+    // clockwise) in a gap of the card's colour, the value inside, the caption over it
+    void paintFullRing (juce::Graphics& g, const El& e, juce::Rectangle<float> r, juce::Colour orange, bool active)
+    {
+        const auto c = r.getCentre();
+        const auto rad = e.rad * kScale;
+        const auto small = e.rad < 18.0f;
+        if (e.caption != nullptr && e.capY >= 0.0f) fitLabel (g, captionRect (e, r), caption (e), 9.0f, orange);
+        g.setColour (orange);
+        g.drawEllipse (juce::Rectangle<float> (2.0f * rad, 2.0f * rad).withCentre (c), (small ? 2.6f : 3.4f) * kScale);
+        const auto a = juce::MathConstants<float>::pi * (1.0f + 2.0f * juce::jlimit (0.0f, 1.0f, v (e.p)));
+        const auto dot = c + juce::Point<float> (std::sin (a), -std::cos (a)) * rad;
+        const auto d = (small ? 7.0f : 10.0f) * kScale;
+        g.setColour (cCard());
+        g.fillEllipse (juce::Rectangle<float> (d + 4.0f * kScale, d + 4.0f * kScale).withCentre (dot));
+        g.setColour (orange);
+        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (dot));
+        if (active)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.35f));
+            g.drawEllipse (juce::Rectangle<float> (d + 5.0f, d + 5.0f).withCentre (dot), 1.2f);
+        }
+        const auto size = small ? 8.0f : juce::jlimit (9.0f, 11.5f, e.rad * 0.44f);
+        fitLabel (g, juce::Rectangle<float> (rad * 1.75f, rad).withCentre (c), tr (valueText (e)), size, orange);
+    }
+    // a switch: a dark rounded pill, its dot orange at the top (or right) when on, grey at the bottom (or left) when off
+    void paintToggle (juce::Graphics& g, const El& e, juce::Rectangle<float> r, juce::Colour orange)
+    {
+        const auto on = toggleOn (e);
+        if (e.look == 3) // a round button (Comb Filter's Snap, Spreader's Mono): filled light when on, a light ring when off
+        {
+            const auto c = r.reduced (1.0f * kScale);
+            g.setColour (cText());
+            if (on) g.fillEllipse (c);
+            else g.drawEllipse (c.reduced (1.0f * kScale), 2.0f * kScale);
+            fitLabel (g, c.reduced (5.0f * kScale, 0.0f), caption (e), on ? 8.5f : 10.5f, on ? cCard() : cText());
+            return;
+        }
+        const auto lying = e.look == 2;
+        g.setColour (cTrack().darker (0.15f));
+        g.fillRoundedRectangle (r, juce::jmin (r.getWidth(), r.getHeight()) * 0.5f);
+        const auto d = juce::jmin (r.getWidth(), r.getHeight()) * 0.5f;
+        const auto inset = juce::jmin (r.getWidth(), r.getHeight()) * 0.5f;
+        const auto at = lying ? juce::Point<float> (on ? r.getRight() - inset : r.getX() + inset, r.getCentreY())
+                              : juce::Point<float> (r.getCentreX(), on ? r.getY() + inset : r.getBottom() - inset);
+        g.setColour (on ? orange : cLine().brighter (0.25f));
+        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (at));
+        if (e.caption != nullptr)
+        {
+            if (e.look == 1)
+                fitLabel (g, juce::Rectangle<float> (r.getRight() + 9.0f * kScale, r.getY(), 74.0f * kScale, r.getHeight()), caption (e), 11.0f,
+                          orange, juce::Justification::centredLeft);
+            else if (e.capY >= 0.0f)
+                fitLabel (g, captionRect (e, r), caption (e), 9.0f, orange);
+        }
+        if (e.look == 0 && e.valueBelow) // the state under the switch (at e.size, reference units, when given)
+            fitLabel (g, juce::Rectangle<float> (r.getWidth() + 30.0f * kScale, 14.0f * kScale)
+                             .withCentre ({ r.getCentreX(), e.size > 0.0f ? headerH + (e.size + kPad) * kScale : r.getBottom() + 11.0f * kScale }),
+                      tr (valueText (e)), 9.0f, orange);
+    }
+    // a lying slider (Autoduck's Shift): a dark lane, the fill from its centre, the handle
+    void paintHSlider (juce::Graphics& g, const El& e, juce::Rectangle<float> r, juce::Colour orange, bool active)
+    {
+        if (e.caption != nullptr && e.capY >= 0.0f) fitLabel (g, captionRect (e, r), caption (e), 9.0f, orange);
+        const auto lane = r.withSizeKeepingCentre (r.getWidth(), 5.0f * kScale);
+        g.setColour (cTrack());
+        g.fillRoundedRectangle (lane, 2.5f * kScale);
+        const auto x = lane.getX() + lane.getWidth() * juce::jlimit (0.0f, 1.0f, v (e.p));
+        const auto from = e.bipolar ? lane.getCentreX() : lane.getX();
+        g.setColour (orange);
+        g.fillRoundedRectangle (lane.withX (juce::jmin (x, from)).withWidth (std::abs (x - from)), 2.5f * kScale);
+        const auto hr = 7.0f * kScale;
+        g.setColour (cCard().darker (0.35f));
+        g.fillEllipse (juce::Rectangle<float> (2.0f * hr + 4.0f * kScale, 2.0f * hr + 4.0f * kScale).withCentre ({ x, lane.getCentreY() }));
+        g.setColour (orange);
+        g.fillEllipse (juce::Rectangle<float> (2.0f * hr, 2.0f * hr).withCentre ({ x, lane.getCentreY() }));
+        if (active)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.35f));
+            g.drawEllipse (juce::Rectangle<float> (2.0f * hr + 5.0f, 2.0f * hr + 5.0f).withCentre ({ x, lane.getCentreY() }), 1.2f);
         }
     }
     virtual void paintPad (juce::Graphics& g, const El& e, juce::Rectangle<float> r, bool on)

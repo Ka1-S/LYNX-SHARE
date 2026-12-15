@@ -393,7 +393,7 @@ Layout lynxChorus()
 Layout lynxUtility()
 {
     Layout l;
-    l.width = 420;
+    l.width = 584; // (round 190yz: 420 + Live Utility's INPUT column)
     l.height = 200;
     auto& v = l.items;
     v.push_back (section (8, 8, 132, 184, TR_NOOP ("LEVEL")));
@@ -405,6 +405,18 @@ Layout lynxUtility()
     v.push_back (knob (372, 64, 32, "R -> L", "R > L", 94, bipolar | showValue));
     v.push_back (knob (306, 144, 32, "L -> R", "L > R", 174, bipolar | showValue));
     v.push_back (knob (372, 144, 32, "R -> R", "R > R", 174, bipolar | showValue));
+    // round 190yz (rows B-Utility / B-LiveUtility): Live Utility's Input column (live190cw capture als190bq-06: Ø L / Ø R,
+    // Width, Bass Mono and its frequency) in LYNX's style, and Live's balance law for the Balance knob; hidden parameters
+    // 7 … 12 (Effects.h, namespace utilstage), after the matrix
+    v.push_back (section (416, 8, 160, 184, TR_NOOP ("INPUT")));
+    v.push_back (toggle (424, 30, 70, 18, "Phase L", TR_NOOP ("Phase L")));
+    v.push_back (toggle (498, 30, 70, 18, "Phase R", TR_NOOP ("Phase R")));
+    // (captions and values 72 px wide, centred at 456 / 536 so they stay inside INPUT; the knobs keep their size: design168r)
+    const auto wide = [] (LayoutItem i) { i.captionW = 72.0f; return i; };
+    v.push_back (wide (knob (439, 82, 34, "Width", TR_NOOP ("Width"), 114, showValue)));
+    v.push_back (wide (knob (519, 82, 34, "Bass Mono freq", TR_NOOP ("Bass freq"), 114, showValue)));
+    v.push_back (toggle (424, 136, 144, 18, "Bass Mono", TR_NOOP ("Bass Mono"))); // (Live's name)
+    v.push_back (toggle (424, 164, 144, 18, "Live balance", TR_NOOP ("Live balance")));
     return l;
 }
 

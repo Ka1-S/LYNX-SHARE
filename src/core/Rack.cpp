@@ -1475,6 +1475,7 @@ int storeVariation (PatcherDoc& doc)
     capture (*r, v);
     r->variations.push_back (std::move (v));
     r->selectedVariation = (int) r->variations.size() - 1;
+    r->latestVariation.value = r->selectedVariation; // (round 190yz: saved last)
     return r->selectedVariation;
 }
 
@@ -1485,6 +1486,7 @@ bool overwriteVariation (PatcherDoc& doc, int index)
         return false;
     capture (*r, r->variations[(std::size_t) index]);
     r->selectedVariation = index;
+    r->latestVariation.value = index; // (round 190yz: saved last)
     compile (doc); // (a morph between it changes)
     return true;
 }
@@ -1502,6 +1504,7 @@ bool launchVariation (PatcherDoc& doc, int index)
             r = rackOf (doc);
         }
     r->selectedVariation = index;
+    r->latestVariation.value = index; // (round 190yz: recalled last)
     return true;
 }
 
@@ -1521,7 +1524,7 @@ int duplicateVariation (PatcherDoc& doc, int index)
         return -1;
     auto copy = r->variations[(std::size_t) index];
     r->variations.insert (r->variations.begin() + index + 1, std::move (copy));
-    for (auto* k : { &r->morphA, &r->morphB })
+    for (auto* k : { &r->morphA, &r->morphB, &r->latestVariation.value })
         if (*k > index)
             ++*k;
     r->selectedVariation = index + 1;
@@ -1534,7 +1537,7 @@ bool deleteVariation (PatcherDoc& doc, int index)
     if (r == nullptr || index < 0 || index >= (int) r->variations.size())
         return false;
     r->variations.erase (r->variations.begin() + index);
-    for (auto* k : { &r->morphA, &r->morphB, &r->selectedVariation })
+    for (auto* k : { &r->morphA, &r->morphB, &r->selectedVariation, &r->latestVariation.value })
         *k = *k == index ? -1 : (*k > index ? *k - 1 : *k);
     compile (doc);
     return true;
@@ -1575,6 +1578,160 @@ void setMorph (PatcherDoc& doc, float amount)
             setMacro (doc, m, values[(std::size_t) m]);
             r = rackOf (doc);
         }
+}
+
+// --- round 190yz: the mappable variation commands --------------------------------------------------------------------
+
+int variationAtValue (int value, int count) noexcept
+{
+    if (count <= 0)
+        return -1;
+    return std::clamp (std::clamp (value, 0, 127) * count / 128, 0, count - 1);
+}
+
+int variationCommand (PatcherDoc& doc, VariationCommand command, int value)
+{
+    auto* r = rackOf (doc);
+    if (r == nullptr)
+        return -1;
+    const auto count = (int) r->variations.size();
+    const auto has = [count] (int v) { return v >= 0 && v < count; };
+    switch (command)
+    {
+        case VariationCommand::store: storeVariation (doc); return -1;
+        case VariationCommand::launch: return has (r->selectedVariation) ? r->selectedVariation : -1;
+        case VariationCommand::latest:
+            return has (r->latestVariation.value) ? r->latestVariation.value : has (r->selectedVariation) ? r->selectedVariation : -1;
+        case VariationCommand::up:
+        case VariationCommand::down:
+            if (count > 0)
+            {
+                const auto down = command == VariationCommand::down;
+                r->selectedVariation = ! has (r->selectedVariation) ? (down ? 0 : count - 1)
+                                                                    : std::clamp (r->selectedVariation + (down ? 1 : -1), 0, count - 1);
+            }
+            return -1;
+        case VariationCommand::select:
+            if (count > 0 && value >= 0)
+                r->selectedVariation = variationAtValue (value, count);
+            return -1;
+    }
+    return -1;
+}
+
+std::optional<VariationCommand> variationCommandOf (RemoteAction action) noexcept
+{
+    switch (action)
+    {
+        case RemoteAction::rackVariationLaunch: return VariationCommand::launch;
+        case RemoteAction::rackVariationUp: return VariationCommand::up;
+        case RemoteAction::rackVariationDown: return VariationCommand::down;
+        case RemoteAction::rackVariationSelect: return VariationCommand::select;
+        case RemoteAction::rackVariationLatest: return VariationCommand::latest;
+        case RemoteAction::rackVariationNew: return VariationCommand::store;
+        default: return std::nullopt;
+    }
+}
+
+const PatcherDoc* rackAt (const Song& song, const AutomationTarget& t) noexcept
+{
+    if (t.kind == AutomationTargetKind::channelParam)
+    {
+        if (t.index < 0 || t.index >= (int) song.channels.size())
+            return nullptr;
+        const auto& c = song.channels[(std::size_t) t.index];
+        return isRack (c) ? &c.patcher : nullptr;
+    }
+    if (t.kind == AutomationTargetKind::effectParam)
+    {
+        if (t.index < 0 || t.index >= (int) song.mixer.size() || t.slot < 0 || t.slot >= (int) song.mixer[(std::size_t) t.index].effects.size())
+            return nullptr;
+        const auto& fx = song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot];
+        return isRack (fx) ? &fx.patcher : nullptr;
+    }
+    return nullptr;
+}
+
+PatcherDoc* rackAt (Song& song, const AutomationTarget& t)
+{
+    // (the song's own access, not the const one: a copy-on-write list is copied before it is written, round 190sz)
+    if (rackAt (static_cast<const Song&> (song), t) == nullptr)
+        return nullptr;
+    return t.kind == AutomationTargetKind::channelParam ? &song.channels[(std::size_t) t.index].patcher
+                                                        : &song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].patcher;
+}
+
+// --- round 190yz: extract a chain / a pad -------------------------------------------------------------------------------
+
+namespace
+{
+// A new rack like `src` (its kind, a Drum Rack's views) with no chain yet
+PatcherDoc emptyRackLike (const RackDoc& src)
+{
+    auto doc = src.drum ? makeDrumRack() : makeRack (src.kind);
+    if (! src.drum)
+        while (! rackOf (doc)->chains.empty())
+            removeChain (doc, 0);
+    return doc;
+}
+} // namespace
+
+std::string extractName (const PatcherDoc& from, int chain)
+{
+    const auto* r = rackOf (from);
+    if (r == nullptr || chain < 0 || chain >= (int) r->chains.size())
+        return {};
+    const auto& name = r->chains[(std::size_t) chain].name;
+    return name.empty() ? "Chain " + std::to_string (chain + 1) : name;
+}
+
+std::optional<PatcherDoc> extractChain (const PatcherDoc& from, int chain)
+{
+    const auto* src = rackOf (from);
+    if (src == nullptr || chain < 0 || chain >= (int) src->chains.size())
+        return std::nullopt;
+    auto doc = emptyRackLike (*src);
+    if (pasteChain (from, chain, doc) < 0)
+        return std::nullopt;
+    auto* r = rackOf (doc);
+    r->name = extractName (from, chain);
+    r->selectedChain = 0;
+    r->showChains = ! src->drum && src->showChains;
+    compile (doc);
+    return doc;
+}
+
+std::optional<PatcherDoc> extractPad (const PatcherDoc& from, int key)
+{
+    const auto* src = rackOf (from);
+    if (src == nullptr || ! src->drum || padChain (*src, key) < 0)
+        return std::nullopt;
+    auto doc = emptyRackLike (*src);
+    for (int c = 0; c < (int) src->chains.size(); ++c)
+        if (src->chains[(std::size_t) c].receive == key && pasteChain (from, c, doc) < 0)
+            return std::nullopt;
+    auto* r = rackOf (doc);
+    r->name = padName (*src, key);
+    r->selectedChain = 0;
+    r->padScroll = src->padScroll; // (the pad shows where it was)
+    compile (doc);
+    return doc;
+}
+
+ChannelDef extractedChannel (PatcherDoc rack, const std::string& name)
+{
+    ChannelDef c;
+    c.name = name;
+    c.instrument = InstrumentKind::patcher;
+    c.patcher = std::move (rack);
+    return c;
+}
+
+EffectSlot extractedSlot (PatcherDoc rack)
+{
+    auto slot = makeEffectSlot (EffectKind::patcher);
+    slot.patcher = std::move (rack);
+    return slot;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

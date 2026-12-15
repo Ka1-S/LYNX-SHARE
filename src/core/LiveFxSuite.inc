@@ -250,6 +250,14 @@ std::string timeprismParamText (int param, float v)
             return m[t::stepOf (v, 5)];
         }
         case t::sixteenths: return fmt ("%.0f", (double) (1 + t::stepOf (v, 16)));
+        case t::divisions:
+        case t::intervalBeats:
+        {
+            // round 190yz: Live's beat menu names (divisionBeats' order, 1/64 ... 8 Bars); was a plain percentage
+            static const char* const d[22] { "1/64", "1/48", "1/32", "1/24", "1/16", "1/12", "1/8", "1/6", "3/16", "1/4", "5/16",
+                                             "1/3", "3/8", "1/2", "3/4", "1 Bar", "1.5 Bars", "2 Bars", "3 Bars", "4 Bars", "6 Bars", "8 Bars" };
+            return d[t::stepOf (v, 22)];
+        }
         case t::tilt: return fmt ("%+.2f", t::tiltOf (v));
         case t::spray: return fmt ("%.0f ms", t::sprayOf (v) * 1000.0);
         case t::mask: return fmt ("%+.0f%%", t::maskOf (v) * 100.0);

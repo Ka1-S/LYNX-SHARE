@@ -553,6 +553,7 @@ Layout luxeVerb()
     auto& v = l.items;
     const auto tile = [&v] (float cx, float cy, const char* param, const char* caption, float captionY, std::uint32_t style = 0) {
         v.push_back (knob (cx, cy, 34, param, caption, captionY, style | valueAbove));
+        v.back().captionW = 56; // round 190yz (ledger B-LuxeVerb 58bd3b): whole captions as FL's ("BRIGHTNESS", "CHARACTER"; "BRIGHTN…" before)
     };
     const auto fader = [&v] (float cx, const char* param, const char* caption) {
         v.push_back (value (cx - 19, 46, 38, 13, param, 0));
@@ -581,7 +582,7 @@ Layout luxeVerb()
     v.push_back (toggle (407, 194, 44, 12, "High quality", TR_NOOP ("HQ")));
 
     v.push_back (section (462, 14, 238, 200, TR_NOOP ("Pitch")));
-    v.push_back (tabs (530, 16, 120, 14, "Pitch type", TR_NOOP ("Feedback|Feedforward")));
+    v.push_back (tabs (506, 16, 160, 14, "Pitch type", TR_NOOP ("Feedback|Feedforward"))); // (round 190yz: "FEEDFORW…" before)
     v.push_back (toggle (672, 16, 22, 12, "Feedback", nullptr));
     // feed-forward shifters
     {
@@ -613,6 +614,7 @@ Layout luxeVerb()
         v.push_back (fb (when (knob (665, 82, 34, "Feedback delay (sync)", TR_NOOP ("Delay"), 108, valueAbove), "Feedback delay sync", 0.5f, 1.0f)));
         v.push_back (fb (toggle (683, 102, 11, 11, "Feedback delay sync", "T", boxed)));
         v.push_back (fb (knob (665, 174, 34, "Feedback reverb mix", TR_NOOP ("Reverb mix"), 200, valueAbove)));
+        v.back().captionW = 60; // (round 190yz: "REVERB …" before)
     }
 
     v.push_back (section (706, 14, 234, 200, TR_NOOP ("Output")));
@@ -630,7 +632,10 @@ Layout luxeVerb()
     tile (150, 309, "Envelope scale", TR_NOOP ("Scale"), 335, bipolar);
     tile (207, 309, "Envelope low cut", TR_NOOP ("Low cut"), 335);
     tile (264, 309, "Envelope offset", TR_NOOP ("Offset"), 335, bipolar);
-    v.push_back (stepper (20, 380, 32, 34, "Envelope sidechain", TR_NOOP ("Sidechain"), 0));
+    // round 190yz (B-LuxeVerb 58149e): the caption as a label wider than the box ("SIDECHA..." was cut to the box's 32 px)
+    v.push_back (label (4, 380, 68, 12, TR_NOOP ("Sidechain")));
+    v.push_back (stepper (20, 392, 32, 22, "Envelope sidechain", TR_NOOP ("Sidechain"), 0));
+    v.back().style |= noCaption;
     tile (93, 399, "Envelope attack", TR_NOOP ("Attack"), 425);
     tile (150, 399, "Envelope decay", TR_NOOP ("Decay"), 425);
     tile (207, 399, "Envelope smoothing", TR_NOOP ("Smooth"), 425);
@@ -1386,7 +1391,9 @@ Layout flEmphasis()
     v.push_back (display (304, 4, 252, 92, "meter"));
     v.push_back (section (0, 100, 556, 50, nullptr, boxed));
     v.push_back (label (8, 102, 120, 14, TR_NOOP ("MODE"), alignLeft));
-    v.push_back (radio (8, 118, 220, 26, "Mode", TR_NOOP ("Versatile|Loud|Transient|Steady")));
+    // round 190yz (ledger B-Emphasis 71ec3b, FL 2026 capture plugrest2035_190yz/flshots/emph_D-w0.png): MODE and
+    // OVERSAMPLING are drop-down menus in FL ("VERSATILE >", "4X >"), not lists (the four / five stacked options overlapped)
+    v.push_back (menuOf (8, 120, 104, 20, "Mode", nullptr, TR_NOOP ("Versatile|Loud|Transient|Steady")));
     v.push_back (stepper (240, 116, 50, 30, "Envelope order", TR_NOOP ("ENVELOPE"), 4));
     v.push_back (stepper (304, 116, 50, 30, "Hardness", TR_NOOP ("HARDNESS"), 10));
     v.push_back (knob (400, 118, 22, "Linking", TR_NOOP ("LINKING"), 138, showValue));
@@ -1395,7 +1402,7 @@ Layout flEmphasis()
     v.push_back (radio (450, 118, 100, 26, "Channel mode", "L/R|M/S"));
     v.push_back (label (4, 154, 100, 16, "EMPHASIS", alignLeft));
     v.push_back (label (110, 154, 96, 14, TR_NOOP ("OVERSAMPLING"), alignLeft));
-    v.push_back (radio (206, 152, 200, 18, "Oversampling", TR_NOOP ("Off|2x|4x|8x|16x")));
+    v.push_back (menuOf (206, 152, 64, 18, "Oversampling", nullptr, TR_NOOP ("Off|2x|4x|8x|16x")));
     v.push_back (toggle (410, 152, 70, 18, "True peak", TR_NOOP ("TRUE PEAK")));
     v.push_back (toggle (484, 152, 72, 18, "Bypass", TR_NOOP ("BYPASS")));
     v.push_back (toggle (4, 174, 104, 18, "Level matching", TR_NOOP ("LEVEL MATCHING")));
@@ -2406,6 +2413,56 @@ Layout surroundPannerLayout()
     v.push_back (section (270, 182, 192, 80, TR_NOOP ("Level")));
     v.push_back (dial (318, 226, 36, "LFE", TR_NOOP ("LFE")));
     v.push_back (dial (414, 226, 36, "Level", TR_NOOP ("Level"), bipolar));
+    return l;
+}
+
+// round 190yz (ledger B-Timeprism bfc905): Timeprism, LYNX's spectral delay / freezer (Live's Spectral Time imports onto
+// it). The reference's grouping left to right [Live 12 Spectral Time panel, /mnt/e/lynx-work/meld190ko/raw/dv-st.png]:
+// FREEZER (Manual / Retrigger, Onsets / Sync, X-Fade, Sensitivity or the sync interval, the fades, the big Freeze key) |
+// DELAY (Time / Notes / 16ths by the Mode menu, Feedback, Shift; Stereo, Mix; Tilt, Spray, Mask) | OUTPUT (Resolution,
+// the processing order, Input, Dry/Wet). The reference's sonogram is not drawn (LYNX has no spectral read-out yet)
+LayoutItem stepped (LayoutItem i, int steps); // (below)
+
+Layout timeprismLayout()
+{
+    Layout l;
+    l.width = 780;
+    l.height = 300;
+    auto& v = l.items;
+    v.push_back (section (8, 8, 250, 284, TR_NOOP ("Freezer")));
+    v.push_back (toggle (20, 32, 108, 20, "Freezer", TR_NOOP ("On")));
+    v.push_back (tabs (20, 60, 108, 20, "Freeze mode", TR_NOOP ("Manual|Retrigger"), { 0.0f, 1.0f }));
+    v.push_back (tabs (20, 86, 108, 20, "Retrigger", TR_NOOP ("Onsets|Sync"), { 0.0f, 1.0f }));
+    v.push_back (dial (74, 146, 40, "X-fade", TR_NOOP ("X-Fade")));
+    v.push_back (toggle (20, 236, 108, 44, "Freeze", TR_NOOP ("Freeze")));
+    v.push_back (when (dial (194, 60, 40, "Sensitivity", TR_NOOP ("Sensitivity")), "Retrigger", 0.0f, 0.5f));
+    v.push_back (when (toggle (146, 32, 100, 20, "Sync units", TR_NOOP ("Beats")), "Retrigger", 0.5f, 1.0f));
+    v.push_back (when (when (dial (194, 84, 40, "Interval", TR_NOOP ("Interval")), "Retrigger", 0.5f, 1.0f), "Sync units", 0.0f, 0.5f));
+    v.push_back (when (when (stepped (dial (194, 84, 40, "Interval beats", TR_NOOP ("Interval")), 22), "Retrigger", 0.5f, 1.0f), "Sync units", 0.5f, 1.0f));
+    v.push_back (tabs (140, 150, 108, 20, "Fade type", TR_NOOP ("Crossfade|Envelope"), { 0.0f, 1.0f }));
+    v.push_back (when (dial (166, 208, 30, "Fade in", TR_NOOP ("Fade in")), "Fade type", 0.5f, 1.0f));
+    v.push_back (when (dial (222, 208, 30, "Fade out", TR_NOOP ("Fade out")), "Fade type", 0.5f, 1.0f));
+    v.push_back (section (266, 8, 330, 284, TR_NOOP ("Delay")));
+    v.push_back (toggle (278, 32, 70, 20, "Delay", TR_NOOP ("On")));
+    v.push_back (label (372, 32, 74, 20, TR_NOOP ("Mode"), alignLeft));
+    v.push_back (menuOf (452, 32, 132, 20, "Time mode", TR_NOOP ("Mode"), TR_NOOP ("Time|Notes|16th|16th T|16th D")));
+    v.push_back (when (dial (320, 100, 44, "Time", TR_NOOP ("Time"), big), "Time mode", 0.0f, 0.125f));
+    v.push_back (when (stepped (dial (320, 100, 44, "Notes", TR_NOOP ("Time"), big), 22), "Time mode", 0.125f, 0.375f));
+    v.push_back (when (stepped (dial (320, 100, 44, "16ths", TR_NOOP ("Time"), big), 16), "Time mode", 0.375f, 1.0f));
+    v.push_back (dial (431, 100, 44, "Feedback", TR_NOOP ("Feedback")));
+    v.push_back (dial (542, 100, 44, "Shift", TR_NOOP ("Shift"), bipolar));
+    v.push_back (dial (300, 210, 34, "Stereo", TR_NOOP ("Stereo")));
+    v.push_back (dial (366, 210, 34, "Delay mix", TR_NOOP ("Mix")));
+    v.push_back (dial (432, 210, 34, "Tilt", TR_NOOP ("Tilt"), bipolar));
+    v.push_back (dial (498, 210, 34, "Spray", TR_NOOP ("Spray")));
+    v.push_back (dial (564, 210, 34, "Mask", TR_NOOP ("Mask"), bipolar));
+    v.push_back (section (604, 8, 168, 284, TR_NOOP ("Output")));
+    v.push_back (label (616, 30, 144, 14, TR_NOOP ("Resolution"), alignLeft));
+    v.push_back (menuOf (616, 46, 144, 20, "Resolution", TR_NOOP ("Resolution"), TR_NOOP ("Low|Mid|High|Ultra")));
+    v.push_back (label (616, 74, 144, 14, TR_NOOP ("Order"), alignLeft));
+    v.push_back (tabs (616, 90, 144, 20, "Order", TR_NOOP ("Frz > Dly|Dly > Frz"), { 0.0f, 1.0f }));
+    v.push_back (dial (650, 160, 40, "Input", TR_NOOP ("Input")));
+    v.push_back (dial (726, 160, 40, "Dry/Wet", TR_NOOP ("Dry/Wet")));
     return l;
 }
 
@@ -4141,7 +4198,9 @@ const std::vector<EffectKind>& ownLayoutKinds()
                                                  EffectKind::eq, EffectKind::delay, EffectKind::reverb, EffectKind::limiter, EffectKind::filter,
                                                  EffectKind::distortion, EffectKind::chorus, EffectKind::utility, EffectKind::lofi,
                                                  EffectKind::crossover, EffectKind::pitchShift, EffectKind::freqShift, EffectKind::rhythmGain,
-                                                 EffectKind::volumeGate };
+                                                 EffectKind::volumeGate,
+                                                 // round 190yz
+                                                 EffectKind::timeprism };
     return kinds;
 }
 
@@ -4221,6 +4280,7 @@ const Layout& layoutFor (EffectKind kind)
         case EffectKind::strikeShaper: l = strikeLayout(); break;
         case EffectKind::anvilBus: l = anvilLayout(); break;
         case EffectKind::diptych: l = diptychLayout(); break; // round 190vk
+        case EffectKind::timeprism: l = timeprismLayout(); break; // round 190yz
         case EffectKind::surroundPanner: l = surroundPannerLayout(); break; // round 190ya
         case EffectKind::epochVerb: l = captionsAbove (epochVerbLayout()); break;
         case EffectKind::atrium: l = captionsAbove (atriumLayout()); break;

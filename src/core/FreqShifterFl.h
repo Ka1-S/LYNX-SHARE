@@ -43,7 +43,7 @@ struct State
 // FL's state (0xD5): i32 version (≤ 4) + 10 × i32 controls + i32 flags + i32 side-chain track
 std::optional<State> parse (const std::vector<std::uint8_t>& state);
 void toParams (const State& s, float* params) noexcept;
-std::string paramText (int param, float v01);
+std::string paramText (int param, float v01, const float* context = nullptr); // context: the slot's parameters (Range, Type)
 std::unique_ptr<Effect> make();
 
 // The library's float tanh (feedback path), bit-exact with the engine's
