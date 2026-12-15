@@ -22,8 +22,8 @@ Um canal com plugin hospedado abre a janela do próprio plugin. Para esse canal,
 | `LIG.` | Liga ou desliga o canal (mute) |
 | `PAN` | O pan do canal |
 | `VOL` | O volume do canal |
-| `AFINAÇÃO` | Afina o canal dentro da faixa definida por RANGE. O valor aparece em cents |
-| `FAIXA` | Quantos semitons o knob PITCH alcança para cada lado, de 0 a 48. O padrão é 2 |
+| `PITCH` | Afina o canal dentro da faixa definida por RANGE. O valor aparece em cents |
+| `EXTENSÃO` | Quantos semitons o knob PITCH alcança para cada lado, de 0 a 48. O padrão é 2 |
 | `TRACK` | O insert do Mixer por onde o canal toca. Arraste ou use a roda para escolher outro. Clique duas vezes para mostrar esse insert no [Mixer](/wiki/mixer/). O menu do botão direito tem `Atribuir a uma faixa livre do mixer` |
 
 Clique com o botão direito em um knob para abrir o menu de valor. PAN, VOL e PITCH podem ser automatizados. Segure o mouse sobre uma aba para ver o nome dela.
@@ -34,7 +34,7 @@ Quando a janela está acoplada à janela principal, a barra de título tem mais 
 
 | Parte | O que faz |
 |---|---|
-| ▸ (`Menu do plugin`) | O menu do canal: `Piano roll`, `Substituir`, `Excluir...`, os presets, `Renomear, cor e ícone...`, `Mudar cor...`, `Cor aleatória`, `Escala` e `Destacada`. Os itens que a janela não pode executar ficam acinzentados. A coluna `Canal` tem `Salvar estado do canal como...`, `Procurar estados de canal` e `Rotear para faixa de mixer livre` (`Ctrl+L`) |
+| ▸ (`Menu do plugin`) | O menu do canal: `Piano Roll`, `Substituir`, `Excluir...`, os presets, `Renomear, cor e ícone...`, `Mudar cor...`, `Cor aleatória`, `Escala` e `Destacada`. Os itens que a janela não pode executar ficam acinzentados. A coluna `Canal` tem `Salvar estado do canal como...`, `Procurar estados de canal` e `Rotear para uma faixa do Mixer livre` (`Ctrl+L`) |
 | Engrenagem (`Mostrar / ocultar o cabeçalho`) | Oculta ou mostra a faixa de cabeçalho. A janela de cada canal guarda a escolha |
 | `-` (`Recolher à barra de título`) | Reduz a janela à barra de título. Clique de novo para ver a janela inteira. Na próxima vez, a janela abre do mesmo jeito |
 | Nome do preset e setas | Mostrados nos instrumentos com presets. Clique no nome para ver a lista, ou avance com as setas |
@@ -60,7 +60,7 @@ A janela do Sampler mantém um único tamanho em todas as abas. As outras janela
 
 | Parte | O que faz |
 |---|---|
-| Linha `Arquivo` | O botão Load (`Carregar arquivo de sample... / Histórico de samples`), `Localizar o sample no navegador` e `Remover o sample` |
+| Linha `Arquivo` | O botão Load (`Carregar arquivo de sample... / Histórico de samples`), `Localizar o sample no Browser` e `Remover o sample` |
 | `Conteúdo` | As opções de carregamento do FL, mantidas para projetos do FL, e o `Modo de declick` |
 | `Reprodução` | `Deslocamento do início`, o `Início` e o `End` do loop, `Usar pontos de loop` e `Loop pingue-pongue` |
 | `Esticamento de tempo` | `Pitch`, `Mult`, `Tempo` e a caixa `Modo`. Veja [Modos de esticamento e warp](/wiki/stretch-and-warp-modes/) |

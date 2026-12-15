@@ -5,7 +5,7 @@ source: b13b4e7231
 
 ![Sections 버튼과 첫 번째 섹션](/assets/img/learn/song-sections-1.webp)
 
-1. 간단한 레이아웃에서 제목 표시줄의 `섹션`를 클릭합니다. 곡의 시작 부분을 덮는 첫 섹션이 나타납니다.
+1. 심플 레이아웃에서 제목 표시줄의 `섹션`를 클릭합니다. 곡의 시작 부분을 덮는 첫 섹션이 나타납니다.
 2. Sections 레인 왼쪽의 `+`를 클릭하면 마지막 섹션 뒤에 8마디짜리 다음 섹션이 추가됩니다.
 3. 섹션에는 GarageBand의 이름이 순서대로 붙습니다: Intro, Verse, Chorus... 이름을 바꾸려면 더블 클릭합니다.
 
@@ -26,4 +26,4 @@ source: b13b4e7231
 
 패턴 레이아웃에서 Sections 레인은 LYNX 추가 기능입니다. `옵션 › LYNX 추가 기능...`에서 켜세요.
 
-[간단한 레이아웃](/wiki/simple-layout/)도 참고하세요.
+[심플 레이아웃](/wiki/simple-layout/)도 참고하세요.

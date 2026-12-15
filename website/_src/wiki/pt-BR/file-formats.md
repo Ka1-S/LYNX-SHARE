@@ -1,5 +1,5 @@
 ---
-source: cac8c5d026
+source: 16fe8a573b
 ---
 O LYNX SHARE salva projetos como arquivos `.lynx`. Ele também abre projetos de outros programas, carrega os arquivos de áudio comuns e exporta áudio, MIDI e projetos para outros programas. A tabela lista todos os formatos da 0.1.33 alpha.
 
@@ -35,6 +35,7 @@ Um projeto aberto a partir do formato de outro programa é uma importação. `Ar
 | `.aif`, `.aiff` | Como sample ou clipe de áudio | `Arquivo › Exportar › Arquivo AIFF...`, 16 bits ou 24 bits | |
 | `.m4a`, `.aac` | Como sample ou clipe de áudio | `Arquivo › Exportar › Arquivo M4A...` (`.m4a`) | AAC (e Apple Lossless em `.m4a`). Aberto com o decodificador do sistema no Windows e no macOS; no Linux com o ffmpeg, se estiver instalado (senão o LYNX SHARE explica como instalar). Listado no Browser como os outros samples. Exportação: AAC com o codificador do sistema no Windows e no macOS; não disponível no Linux |
 | `.wv` | Como sample | Não | Samples WavPack, como vêm nos pacotes do FL Studio |
+| `.opus`, `.webm`, `.weba`, `.mka` | Como sample ou clipe de áudio | Não | Opus (Ogg Opus, também dentro de `.ogg`) e áudio WebM / Matroska com Opus ou Vorbis, lidos pelo próprio LYNX SHARE em todos os sistemas (sem ffmpeg). Um `.webm` ou `.mkv` com uma faixa de vídeo abre como vídeo |
 | `.sf2`, `.sf3` | Tocado pelo LYNX Soundfont. Um preset também abre como programa do DirectWave: `Abrir no DirectWave` ou `Enviar para o DirectWave selecionado` no Browser, ou `Abrir programa / banco...` do DirectWave | Não | SoundFonts. Como programa do DirectWave, as zonas, os loops, a afinação, o envelope de volume, o filtro, o envelope de modulação e o vibrato vão para os controles do DirectWave |
 | `.dwp`, `.dwb` | Clique duplo no Browser, soltar no Channel Rack ou `Abrir programa / banco...` do DirectWave | Salvar programa e banco do DirectWave | Programas e bancos do DirectWave. Os samples são procurados onde o DirectWave os procura |
 | `.gig` | Como canal do DirectWave | Não | Instrumentos do GigaStudio: camadas de velocity, round robin, samples de release-trigger, keyswitches, loops, afinação, envelope de amplitude e samples comprimidos. Filtros, LFOs e crossfades são listados no relatório de importação |
@@ -51,8 +52,8 @@ Um projeto aberto a partir do formato de outro programa é uma importação. `Ar
 |---|---|
 | Opção `Arquivos` da janela de exportação | Stems: um arquivo por insert do mixer, por canal, ou por canal só com instrumentos |
 | `Saídas de hardware, um canal cada (LYNX)` na caixa `Canais` da janela de exportação | Um arquivo com um canal para cada saída do dispositivo de áudio, conforme as caixas de saída do Mixer enviam os inserts para lá (beds 5.1 ou 7.1, stems para um rig ao vivo). WAV ou AIFF; FLAC até 8 canais |
-| `Arquivo › Exportar › Todas as trilhas da Playlist` | Um arquivo por faixa da Playlist |
-| `Arquivo › Exportar › Todos os grupos de trilhas da Playlist` | Um arquivo por grupo de faixas |
+| `Arquivo › Exportar › Todas as faixas da Playlist` | Um arquivo por faixa da Playlist |
+| `Arquivo › Exportar › Todos os grupos de faixas da Playlist` | Um arquivo por grupo de faixas |
 | `Arquivo › Exportar › Masterizar...` | Renderiza o projeto e masteriza até um alvo de loudness, no seu computador |
 | `Arquivo › Exportar › Para outros apps...` | Uma pasta com stems, arquivos MIDI, um set do Ableton Live, um projeto do FL Studio, a mixagem final e um README, zipada se você quiser |
 | `Arquivo › Exportar › Ossos do projeto...` | Grava presets e pontuações de canais e efeitos em uma pasta |
@@ -76,7 +77,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 
 - Arquivos de áudio com mais de 30 segundos são lidos em streaming de um cache em disco.
 - Um `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` ou `.mmp` / `.mmpz` nunca é gravado quando você salva. Os comandos de exportação gravam arquivos novos.
-- Os arquivos `.wv` são só de leitura.
+- Os arquivos `.wv`, `.opus`, `.webm`, `.weba` e `.mka` são só de leitura.
 - Um `.zip` é extraído primeiro para uma pasta, e depois o projeto que está dentro é aberto.
 - Os arquivos `.bwproject` do próprio Bitwig Studio não abrem. Exporte um DAWproject do Bitwig e abra esse, e volte com `Arquivo › Exportar › DAWproject (.dawproject)...`.
 

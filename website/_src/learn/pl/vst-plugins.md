@@ -20,7 +20,7 @@ source: b68bb56d15
 ![Okno pluginu na ścieżce Mixera](/assets/img/learn/vst-plugins-3.webp)
 
 1. W Mixerze zaznacz ścieżkę i kliknij pusty slot.
-2. Wybierz `Plugin (VST/VST3/CLAP)`, potem `Więcej wtyczek...`, znajdź plugin po nazwie i kliknij `Dodaj`.
+2. Wybierz `Plugin (VST/VST3/CLAP)`, potem `Więcej pluginów...`, znajdź plugin po nazwie i kliknij `Dodaj`.
 3. Plugin otworzy się we własnym oknie. Naciśnij Odtwórz, żeby go usłyszeć.
 
 Zobacz też [Pluginy](/wiki/plugins/).

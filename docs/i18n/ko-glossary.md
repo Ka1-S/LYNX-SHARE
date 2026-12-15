@@ -46,6 +46,10 @@ the pt-BR table was only used as a hint for meaning.
 Plugin, engine and product names (Sytrus, Harmor, Fruity …, 3x Osc, LYNX Tune, Facet EQ, VFX, FL Studio,
 VST/VST3/CLAP, ASIO, WASAPI, ALSA, JACK, LYNX), file extensions, units (Hz, kHz, dB, ms, %, BPM, st, ct), note
 names (C4, F#), MIDI terms (MIDI, CC, NRPN, MPE), LFO, EQ, LED, Q, preset/algorithm names in "|" lists.
+The full list of entries that stay in English on purpose (with categories) is
+[english-kept/ko.txt](english-kept/ko.txt): Pocket effect and FL / Live plugin names, Live's own Clip-launch labels
+(Groove Pool, Auto Select, Main Out / Cue Out…), mode / room / voicing lists, crossfader curve names and parameter
+names that the plugin itself shows in English (Mod Amt P1-1, Fl1 Cutoff…).
 
 ## Terms
 
@@ -195,3 +199,14 @@ names (C4, F#), MIDI terms (MIDI, CC, NRPN, MPE), LFO, EQ, LED, Q, preset/algori
 | smart disable | 스마트 비활성화 | |
 | Patcher, Surface, Map | Patcher, Surface, Map | LYNX/FL plugin component names, kept |
 | SoundFont | SoundFont | |
+| Mixer (window, also in prose) | 믹서 | never Latin "Mixer"; Mixer menu = 믹서 메뉴 |
+| Pattern / Clip-launch / Simple layout | 패턴 레이아웃 / 클립 실행 레이아웃 / 심플 레이아웃 | the layout names; "Simple workflow" = 심플 레이아웃 |
+| Pattern / Song (switch) | 패턴 / 송 | Pattern Blocks = 패턴 블록 |
+| arrangement | 어레인지먼트 | not 편곡 |
+| mixer track | 믹서 트랙 | not 믹서 인서트 (insert = 인서트) |
+| release (envelope) | 릴리스 | not 릴리즈 |
+| dry (sound) | 드라이 / 드라이 사운드 | not 원음 |
+| low-pass / high-pass / band-pass | 로우패스 / 하이패스 / 밴드패스 | no space |
+| On / Off (state) | 켜짐 / 꺼짐 | short button captions ON / OFF = 켬 / 끔 |
+| major / minor / augmented / diminished | 메이저 / 마이너 / 어그먼트 / 디미니시 | |
+| note values | 4분음표, 8분음표, 16분음표, 32분음표 | "1/4 Note" too |

@@ -23,7 +23,7 @@ MTC, şarkının zamanını çeyrek kareler olarak gönderir; konum sıçradığ
 
 `Ofset (ms)` sync'i -1000 ile 1000 ms arasında kaydırır. Pozitif bir değer onu daha geç, negatif bir değer daha erken gönderir. Cihaz geride kaldığında kullanın. Her çıkışın kendi offset'i vardır.
 
-`All notes off gönder`, LYNX SHARE başladığında ve bir export'tan sonra aygıta all-notes-off mesajı gönderir. `Aktarımda eklentileri sıfırla` açıkken yeni bir yere atladığınızda, hiçbir nota takılı kalmasın diye her MIDI kanalında da all notes off gönderir (CC 123).
+`All notes off gönder`, LYNX SHARE başladığında ve bir export'tan sonra aygıta all-notes-off mesajı gönderir. `Aktarımda plugin'leri sıfırla` açıkken yeni bir yere atladığınızda, hiçbir nota takılı kalmasın diye her MIDI kanalında da all notes off gönderir (CC 123).
 
 ## Takipçi olmak: harici clock
 

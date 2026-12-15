@@ -60,7 +60,7 @@ Sampler'ın penceresi tüm sekmelerinde tek bir boyutu korur. Diğer pencereler,
 
 | Öğe | Ne yapar |
 |---|---|
-| `Dosya` satırı | Yükle düğmesi (`Sample dosyası yükle... / Sample geçmişi`), `Sample'ı tarayıcıda bul` ve `Sample'ı kaldır` |
+| `Dosya` satırı | Yükle düğmesi (`Sample dosyası yükle... / Sample geçmişi`), `Sample'ı Browser'da bul` ve `Sample'ı kaldır` |
 | `İçerik` | FL projeleri için korunan FL'nin yükleme seçenekleri ve `Tık giderme modu` |
 | `Çalma` | `Başlangıç kayması`, döngü `Başlangıç` ve `End`, `Döngü noktalarını kullan` ve `Pinpon döngü` |
 | `Zaman esnetme` | `Pitch`, `Çarp`, `Zaman` ve `Mod` kutusu. Bkz. [Stretch and warp modes](/wiki/stretch-and-warp-modes/) |
@@ -85,7 +85,7 @@ Ses klibi kanalında `Çalma` grubu ve LYNX extras yoktur, çünkü bir Playlist
 | `Takip` | `Ses` veya `Ton`, sonra `Pan`, `Mod X`, `Mod Y` ve `Orta`: notanın velocity'sinin veya tuşunun bunları nasıl oynattığı |
 | `Grup` | `Kesme grubu`, `Kesen` ve `Kendini kes`. Bu kanalın bir notası, grubuyla kesilen kanalları durdurur. `Kendini kes`, Sample sayfasındaki `Kendini kes` ile aynı anahtardır |
 | `Arpeggiator` | Yön (`Kapalı`, `Up`, `Down`, `Yukarı ve aşağı`, `Rastgele`, `Yukarı ve aşağı (yapışkan)`), adım süresi, akor, `Slide` ve `Aralık`, `Gate` ile `Tekrar` düğmeleri |
-| `Echo delay / fat mode` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Zaman`, `Ekolar`, `Ping pong` ve `Fat mode` |
+| `Echo delay / fat modu` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Zaman`, `Ekolar`, `Ping pong` ve `Fat modu` |
 | `Kök nota` | `Sıfırla` (C5'e), `Ana pitch'i etkinleştir`, `Tona ekle`, `İnce akort` ve kök notayı seçmek için bir klavye |
 
 ## İlgili sayfalar

@@ -25,7 +25,7 @@ Untuk satu output, setiap channel punya menu kecil:
 
 `Kembali ke Master saja` menghapus output tambahan. Di Master, `Kembali ke output bawaan` kembali ke pasangan pertama, dan `(tidak ada)` mematikan output Master sendiri. Pilihan yang tidak dimiliki perangkat ditampilkan sebagai `(hilang)`. Catatan di bawah daftar mengingatkanmu kalau perangkatmu hanya punya 2 output.
 
-Pakai ini untuk mix headphone, monitor controller, dan rig live. `File › Ekspor` juga bisa menulis semuanya ke satu file: di jendela ekspor atur `Channel` ke `Output perangkat keras, satu kanal masing-masing (LYNX)`.
+Pakai ini untuk mix headphone, monitor controller, dan rig live. `File › Ekspor` juga bisa menulis semuanya ke satu file: di jendela ekspor atur `Channel` ke `Output perangkat keras, satu channel masing-masing (LYNX)`.
 
 ## Menjalankan track lewat gear outboard
 

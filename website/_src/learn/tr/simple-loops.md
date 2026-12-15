@@ -5,7 +5,7 @@ source: 8a272ad5ef
 
 ![Döngüler kitaplığı](/assets/img/learn/simple-loops-1.webp)
 
-1. Basit yerleşimde `Döngüler` düğmesine tıklayın. Kitaplık, LYNX'in kendi seslerini ve beat'lerini ve klasörlerinizdeki ses döngülerini (Müzik, İndirilenler ve eklediğiniz klasörler) listeler.
+1. Basit yerleşimde `Loop'lar` düğmesine tıklayın. Kitaplık, LYNX'in kendi seslerini ve beat'lerini ve klasörlerinizdeki ses döngülerini (Müzik, İndirilenler ve eklediğiniz klasörler) listeler.
 2. Arama kutusuna yazın ya da bir enstrüman, bir tür veya bir tanım seçin.
 
 ## Dinleyin ve ekleyin

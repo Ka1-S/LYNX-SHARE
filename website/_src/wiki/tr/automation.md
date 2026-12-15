@@ -45,12 +45,12 @@ Düzenleyicinin üstündeki `LFO` kutusunu işaretleyin. Artık bir dalga biçim
 
 | Ayar | Ne yapar |
 |---|---|
-| `SPD` | Bir döngünün uzunluğu, vuruş cinsinden |
+| `HIZ` | Bir döngünün uzunluğu, vuruş cinsinden |
 | `TNS` | Dalganın gerilimi |
-| `SKEW` | Dalganın eğikliği |
+| `EĞİKLİK` | Dalganın eğikliği |
 | `PW` | Darbe genişliği |
 | `AMNT` | LFO'nun değeri ne kadar oynattığı |
-| `MUL` | Açıkken: LFO, envelope seviyesiyle çarpılır. Kapalıyken: eklenir |
+| `ÇARP` | Açıkken: LFO, envelope seviyesiyle çarpılır. Kapalıyken: eklenir |
 
 ## Pattern içindeki olaylar
 
@@ -60,7 +60,7 @@ Olaylar bir pattern'e aittir ve o pattern nerede çalarsa orada çalar. Bir kont
 
 - `Çiz` sürüklerken değer koyar, sağ tuşla sürüklemek siler. `Çizgi` düz bir rampa çizer. `Seç`, alttaki araçlar için bir zaman aralığı işaretler.
 - `Snap` 1/2 step'ten 1 ölçüye kadar gider.
-- `Gam`, `Ofset` ve `Rastgele`, seçimdeki ya da tüm pattern'deki olayları değiştirir.
+- `Gam`, `Ofset` ve `Rastgele yap`, seçimdeki ya da tüm pattern'deki olayları değiştirir.
 - `LFO`, 1 vuruştan 4 ölçüye kadar bir sinüs, üçgen veya kare dalga yazar.
 - `Temizle` olayları kaldırır.
 - `Otomasyona...` olayları bir otomasyon klibine çevirir ve pattern'den kaldırır.

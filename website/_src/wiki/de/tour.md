@@ -48,7 +48,7 @@ Eine Gruppe namens `Multilink zu Controllern` gibt es auch, sie ist standardmä�
 
 ## Die Hinweisleiste
 
-In Ruhe steht in der Hinweisleiste `Point at anything for help`, dazu `F1` für die Tastenkürzel-Übersicht, `F5` bis `F9` für die Fenster und `Space` für Wiedergabe und Stopp. Über einem Bedienelement nennt sie dessen Namen und listet auf, was Ziehen, `Ctrl`, `Alt` und Rechtsklick dort bewirken. Lange Aufgaben wie die Plugin-Suche im Hintergrund melden darin ihren Fortschritt.
+In Ruhe steht in der Hinweisleiste `Zeige auf etwas für Hilfe`, dazu `F1` für die Tastenkürzel-Übersicht, `F5` bis `F9` für die Fenster und `Space` für Wiedergabe und Stopp. Über einem Bedienelement nennt sie dessen Namen und listet auf, was Ziehen, `Ctrl`, `Alt` und Rechtsklick dort bewirken. Lange Aufgaben wie die Plugin-Suche im Hintergrund melden darin ihren Fortschritt.
 
 ## Die fünf Fenster
 

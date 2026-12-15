@@ -147,9 +147,9 @@ Un plugin que falló o dejó de responder en su propio proceso queda silenciado.
 
 Un efecto se sustituye por un efecto de LYNX SHARE con la misma función, y sus ajustes se conservan en el proyecto. `Ayuda › Archivos que faltan...` lista lo que falta. Consulta [Instrumentos y efectos integrados](/wiki/built-in/).
 
-### El vídeo no funciona en Linux
+### El video no funciona en Linux
 
-Las pistas de vídeo y `Export with video` necesitan FFmpeg. LYNX SHARE indica cómo instalarlo.
+Las pistas de video y `Export with video` necesitan FFmpeg. LYNX SHARE indica cómo instalarlo.
 
 ## Informes de fallos
 

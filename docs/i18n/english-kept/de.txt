@@ -1,0 +1,226 @@
+# Entries of resources/i18n/de.txt that stay in English on purpose (round 190zc-T).
+# One key per line, escaped as in the table (no quotes). Checked by an.py eng: every multi-word entry equal to
+# English is either translated or listed here.
+
+# Parameter names the plugin shows in English
+Amp Env Att
+Amp Env Dec
+Amp Env Rel
+Amp Env Sus
+Chorus Send
+Decimator Mix
+Decimator Stp
+Delay Send
+Dry Amount
+Fl1 Cutoff
+Fl1 Resonance
+Fl1 Shape
+Fl2 Cutoff
+Fl2 Resonance
+Fl2 Shape
+Layer - Pan
+Mod Amt P1-1
+Mod Amt P1-2
+Mod Amt P1-3
+Mod Amt P1-4
+Mod Amt P2-1
+Mod Amt P2-2
+Mod Amt P2-3
+Mod Amt P2-4
+Mod Amt P3-1
+Mod Amt P3-2
+Mod Amt P3-3
+Mod Amt P3-4
+Mod Amt P4-1
+Mod Amt P4-2
+Mod Amt P4-3
+Mod Amt P4-4
+Phaser Freq
+Phaser Mix
+Reducer Bits
+Reducer Mix
+Reverb Send
+Ring Mode Mix
+Ring Mode Rate
+Ts. Grain
+Ts. Smooth
+Ts. Time
+
+# Plugin, device, product and protocol names
+Ableton Link
+Envelope Controller
+FL Studio
+Flex-Tune
+Formula Controller
+Frequency Shifter
+Fret Channel
+Fruity Slicer
+Hardware Insert
+JACK / PipeWire
+Kiln Channel
+Launchpad XY - X
+Launchpad XY - Y
+Loop Starter
+LYNX Dance
+LYNX|RComp
+Peak Controller
+Pocket Autoduck
+Pocket Chorus
+Pocket Comb Filter
+Pocket Compressor
+Pocket Distortion
+Pocket EQ
+Pocket Filter
+Pocket Flanger
+Pocket Gate
+Pocket Graphic EQ
+Pocket Leveller
+Pocket Limiter
+Pocket Limiter Classic
+Pocket Multiband Compressor
+Pocket MultiFX
+Pocket Phaser
+Pocket Reverb
+Pocket Reverb 2
+Pocket Reverb Classic
+Pocket Spacer
+Pocket Spreader
+Pocket Stereoizer
+Pocket SuperSaw
+Pocket Tape Delay
+Pocket Tape Stop
+Pocket Trance Delay
+Pocket Tremolo
+Pocket Waveshaper
+Pocket Wow & Flutter
+Shell Channel
+Timecode CD
+Voice Shift
+
+# Preset, mode, model and list names; producer jargon used as is
+Ambient / Chill
+Auto Select
+Automation Arm
+Band 1|Band 2|Band 3|Band 4
+Band 1|Band 2|Band 3|Band 4|Band 5|Band 6
+Bipolar|Unipolar
+Bright valve
+Build-up
+Chime combo
+Clean|FET
+Clean|Tape|Digital|Analog|Detune|Reverse|Reverse Up|Reverse Down|Reverse Up/Down|Sparkle|Swarm|Lo-fi
+Complex Pro
+Concert Hall|Plate|Room|Chamber|Random Space|Chorus Space|Ambience|Bright Hall|Nave|Grit Hall|Grit Plate|Smooth Plate|Smooth Room|Smooth Space|Gated|Drift Chamber|Drift Hall|Drift Space|Cathedral|Grand Hall|Vintage Chamber|Vintage Hall
+Conga / Bongo
+Constant Power
+Country / Folk
+Cracked valve
+Crunchy (linear)
+Cue Out
+DAWproject (.dawproject)...
+Delay|Vol|Pan
+Digital|Analog
+Drum & Bass
+Dry/Wet
+Edge amp
+Electro|Opto
+EQ post
+EQ>Dyn|Dyn>EQ
+Exp|Lin
+Fade-in
+Fast Cut
+Feedback|Feedforward
+Formant ±12 st
+Funk / Disco
+Glass valve
+Hi-Hat
+Hush|Vocal
+Iron heavy
+Iron light
+Iron medium
+Large Room|Medium Room|Bright Room|Large Chamber|Dark Room|Dark Chamber|Dark Space|Deep Space|Mirror Space|Vast Space|Distant Space|Dense Room
+Light reel
+Limit|Comp
+Look-ahead
+Main Out
+Make-up
+Measured plate
+MIDI Out
+Mid|Side
+Mixdown (WAV)
+Mod|Taps|Diff|EQ|Drive|Warp
+Mono|Stereo
+Normal|Freeze|Sustain
+One-Shot
+Open reel
+Peak + LFO
+Peak: {0} dBFS
+Peak|RMS
+Ping-Pong
+Plugin (VST/VST3/CLAP)
+Poly|Mono
+Post|Pre
+Pre + Post
+Pre|Post
+Pull-down
+Punch-In
+Punch-Out
+Ratchets (LYNX)
+Re-Enable Automation
+Re-Pitch
+Ripple|Swell|Fold|Drift|Abyss|Vortex|Glint|Pulse|Expanse|Haze|Veil|Mist|Monolith|Eternity|Tide|Shoal|Spark|Plateau|Dusk|Mirage|Cluster|Beacon
+Rock / Blues
+Room|Chamber|Plate|Hall|Cathedral|Space|Freeze|Gated
+Round valve
+Scream stack
+Silver|Pewter|Nickel|Bronze|Bismuth|Tin|Zinc|Platinum|Tungsten|Iron|Gold|Lead
+Slow Cut
+Slow Fade
+Solo amp
+Stack crunch
+Stereo|Mono
+Thick reel
+Tutorials (lynx-share.com/learn)...
+Velvet amp
+Vol|Pan|Send
+Warp: Beats
+Worn reel
+
+# Units, formats, timecode and technical labels
+20 kHz|200 Hz|Tempo
+Band {0} - {1}Hz  {2}%
+Bank MSB / LSB
+Canvas (GPU)
+Clock {0} PPQ
+Feedback (GPU)
+Handles: {0} (GDI) / {1} (USER)
+Hz|Beat
+Lookahead 2 ms
+MTC 24 fps
+MTC 25 fps
+MTC 29.97 fps (drop)
+MTC 29.97 fps (non-drop)
+MTC 30 fps (drop)
+MTC 30 fps (non-drop)
+Samplerate (Hz)
+Tempo (BPM)
+Tempo + 1 BPM
+Tempo - 1 BPM
+Terrain 3D (GPU)
+Threshold (dB)
+
+# Window and panel names (FL / Live / BandLab names the glossary keeps)
+Channel Rack
+Channel Rack (F6)
+Drum Machine
+Groove Pool
+Max for Live
+Mission Control
+Panels: Playlist, Channel Rack, Piano Roll, Mixer, Browser
+Pattern / Song
+Piano Roll
+Playlist, Channel Rack, Piano Roll, Mixer
+Plug-Ins
+Song (Playlist)
+User Library
+{0} Playlist   {1} Channel Rack   {2} Piano Roll   {3} Mixer   {4} Browser

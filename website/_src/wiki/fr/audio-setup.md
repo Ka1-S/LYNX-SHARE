@@ -1,5 +1,5 @@
 ---
-source: 9385f9d67f
+source: 2ade46d778
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page Audio de la fenêtre Réglages, sans périphérique de sortie choisi pour l'instant](/assets/img/wiki/settings-audio.webp)
@@ -114,8 +114,20 @@ Si LYNX SHARE se termine pendant l'ouverture d'un périphérique, par exemple pa
 - Avec `Windows Audio (partagé)`, le plus petit tampon est le pas de mixage du système. La note sous la liste `Pilote` donne la valeur pour votre périphérique. Pour une latence plus basse, utilisez le mode exclusif ou un pilote ASIO.
 - Avec PipeWire, le tampon va de 32 à 2048 échantillons et la fréquence d'échantillonnage de 44,1 à 192 kHz. Si PipeWire garde sa propre fréquence, il rééchantillonne le flux de LYNX SHARE.
 - Avec PipeWire, quand un périphérique nommé est débranché, LYNX SHARE revient sur `System default` et garde la taille du tampon.
-- `État` montre aussi la charge CPU audio et compte les coupures (underruns du tampon).
+- Si PipeWire ouvre le périphérique mais ne demande jamais d'audio à LYNX SHARE, un message le signale au bout d'une seconde et demie. Cela arrive quand aucun gestionnaire de session (WirePlumber) ne tourne pour connecter les flux. Démarrez-le, par exemple avec `systemctl --user start wireplumber`, ou choisissez ALSA.
+- `État` montre aussi la charge CPU audio et compte les coupures (underruns du tampon). Avec une entrée ouverte, il montre la latence d'entrée et l'aller-retour : la valeur mesurée quand `Mesurer l'aller-retour` a un résultat pour cette configuration, sinon les chiffres du pilote.
 - Vous pouvez lister les pilotes et les périphériques sans ouvrir la fenêtre. Voyez `--devices` dans [Ligne de commande](/wiki/command-line/).
+
+## Si vous venez de FL Studio : ses options de tampon
+
+Les réglages audio de FL Studio ont quatre options de tampon. LYNX SHARE n'en a aucune, pour ces raisons :
+
+| FL Studio | Dans LYNX SHARE |
+|---|---|
+| `Mix in buffer switch` (ASIO) | Toujours actif : LYNX SHARE mixe à l'intérieur du changement de tampon du pilote |
+| `Triple buffer` (ASIO) | Utilisez `Rendu anticipé (moins de CPU avec de petits tampons)` (actif par défaut) ou un tampon plus grand. Les deux évitent les clics près du maximum de CPU |
+| `Use hardware buffer` (Primary Sound Driver) | Windows ne mixe plus DirectSound dans le matériel depuis Vista |
+| `Use 32-bit buffer` (Primary Sound Driver) | `Windows Audio` et ASIO tournent déjà en 32 bits flottants. `DirectSound (ancien)` reste en 16 bits |
 
 ## Voir aussi
 

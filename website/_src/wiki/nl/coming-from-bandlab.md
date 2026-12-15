@@ -30,7 +30,7 @@ Kies de **Eenvoudige lay-out**. Het is één venster met je tracks op een tijdli
 | In die apps | In de Eenvoudige lay-out van LYNX SHARE |
 |---|---|
 | De trackweergave of Mix Editor | De tijdlijn: één track per stem of instrument |
-| Een track toevoegen | `+ Spoor toevoegen`: `Stem / audio`, `Instrument`, `Drums`, `Sampler`, `Gitaar / bas`, `Importeren`, `Loops` |
+| Een track toevoegen | `+ Track toevoegen`: `Stem / audio`, `Instrument`, `Drums`, `Sampler`, `Gitaar / bas`, `Importeren`, `Loops` |
 | Een drummachine of stapsequencer | Het tabblad `Drumcomputer` van een Drums-track: een stappenraster, patterns A tot H, lengte en swing |
 | Drumpads | De 16 pads van een Sampler-track, gespeeld met de computertoetsen |
 | Een loopbibliotheek | `Loops`: sleep een loop naar de tijdlijn. Hij volgt het tempo en de toonsoort van het project |
@@ -50,7 +50,7 @@ Kies de **Eenvoudige lay-out**. Het is één venster met je tracks op een tijdli
 - **FL Studio Mobile** (`.flm`): `Bestand › Openen...` opent het. De import is gedeeltelijk: tempo, tracks, patterns, audioclips, drumkits, de DW Sampler, de Slicer, MiniSynth, Transistor Bass, 3x Osc, GMSynth, SuperSaw en de effecten van FLM komen mee. Andere FLM-instrumenten spelen de ingebouwde synth van LYNX SHARE. `Bestand › Een kopie opslaan als FL Studio Mobile-project (.flm)...` schrijft een kopie terug voor FL Studio Mobile.
 - **GarageBand** (`.band`, van GarageBand 10 of GarageBand voor iOS): `Bestand › Openen...` opent het als tracks van de Eenvoudige lay-out, met hun regio's, tempo, toonsoort en mix. Instrumenttracks spelen de ingebouwde synth en drums van LYNX SHARE, omdat GarageBand hun geluiden niet opslaat in een vorm die andere programma's kunnen lezen.
 - **BandLab** (`.blx`, een project gedownload door Cakewalk of Sonar): `Bestand › Openen...` opent het als tracks van de Eenvoudige lay-out, met regio's, tempo, toonsoort, de mix, volume- en panautomatisering en de gewone effecten. De instrumentgeluiden en andere effecten van BandLab staan in het importrapport.
-- **Stems uit elke app**: exporteer de tracks als audio- of MIDI-bestanden, zet ze in één map, klik op `+ Spoor toevoegen` en daarna op `Map...` naast `Importeren`. Elk bestand wordt een track die aan het begin start.
+- **Stems uit elke app**: exporteer de tracks als audio- of MIDI-bestanden, zet ze in één map, klik op `+ Track toevoegen` en daarna op `Map...` naast `Importeren`. Elk bestand wordt een track die aan het begin start.
 
 `Help › Laatste projectimportrapport` toont wat is benaderd of weggelaten. Zie [Bestandsformaten](/wiki/file-formats/).
 

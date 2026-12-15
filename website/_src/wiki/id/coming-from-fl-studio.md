@@ -76,7 +76,7 @@ Di Linux, LYNX SHARE mencari FL Studio Windows di bawah Wine. Di macOS, app bund
 ## Ekspor kembali ke .flp
 
 1. Pilih `File › Ekspor › Proyek FL Studio...`.
-2. Pilih `Proyek FL Studio (.flp)` atau `Paket loop zip (.zip, dengan semua sampel)`.
+2. Pilih `Proyek FL Studio (.flp)` atau `Paket loop zip (.zip, dengan semua sample)`.
 3. Pilih apa yang terjadi pada hal-hal yang tidak dimiliki FL Studio: render ke audio (suaranya sama), atau pakai plugin FL terdekat (tetap bisa diedit, suaranya bisa berbeda, dan instrumen yang hanya ada di LYNX dilewati).
 
 File itu adalah proyek FL Studio 2026. Sampler, clip audio, generator dan efek bawaan FL, plugin pihak ketiga (di dalam Fruity Wrapper), pattern, Playlist, Mixer, dan otomasi ikut terbawa beserta pengaturannya. Sebuah laporan mencantumkan apa yang terbawa persis, dan apa yang di-render, diganti, atau dilewati.

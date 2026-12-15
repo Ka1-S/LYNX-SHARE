@@ -59,7 +59,7 @@ Una ranura contiene un clip de patrón o un clip de audio.
 
 Las acciones siguientes se ejecutan tras un número de compases o de pasadas del clip. Las acciones son `Sin acción`, `Detener`, `Reproducir de nuevo`, `Anterior`, `Siguiente`, `Primero`, `Último`, `Cualquiera` y `Otros`. Un interruptor activa o desactiva las acciones siguientes en toda la cuadrícula.
 
-Selecciona varios clips y elige `Crear cadena de acciones siguientes` en su menú (`Ctrl+Shift+Enter`), como en Live: cada clip suena una vez y pasa al siguiente, y el último salta de nuevo al primero. El audio soltado en la cuadrícula o en la Playlist del diseño de lanzamiento de clips se ajusta al tempo del proyecto (`El audio soltado en el diseño Clip-launch sigue el tempo` en los extras de LYNX).
+Selecciona varios clips y elige `Crear cadena de acciones siguientes` en su menú (`Ctrl+Shift+Enter`), como en Live: cada clip suena una vez y pasa al siguiente, y el último salta de nuevo al primero. El audio soltado en la cuadrícula o en la Playlist del diseño de lanzamiento de clips se ajusta al tempo del proyecto (`El audio soltado en el diseño de lanzamiento de clips sigue el tempo` en los extras de LYNX).
 
 ## Qué se importa de un .als
 

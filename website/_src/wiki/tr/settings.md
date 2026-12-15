@@ -1,5 +1,5 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Settings penceresinin General sayfası, üstte sayfa sekmeleri](/assets/img/wiki/settings-general.webp)
@@ -61,7 +61,7 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 | `GPU ile çiz (Direct2D)` | Grafik sürücüsü çöküyorsa ya da ekran titriyorsa kapatın |
 | Startup | Açılış ekranı, açılış sesi ve her açılışta arka planda yeni plugin aramak |
 | Editing | Klavyeden piyano, kanal editörlerini açık tutmak, arama süresini hatırlamak, esnetilmiş pattern kliplerini döngüye almak |
-| `Tüm yeni eklentileri ayır` | Açık: eklediğiniz bir plugin'in penceresi panellerin üstünde ayrı açılır. Kapalı (varsayılan): ana pencerede yerleşik açılır |
+| `Tüm yeni plugin'leri ayır` | Açık: eklediğiniz bir plugin'in penceresi panellerin üstünde ayrı açılır. Kapalı (varsayılan): ana pencerede yerleşik açılır |
 | `Piano roll'da monofonik boyama` | Açık: Paint aracı her yeni notanın altındaki notaların yerini alır, Shift ise üzerlerine boyar. Kapalı: tersi |
 | `Bağlı modülleri otomatik seç` | Bir plugin penceresine odaklanmak onun mixer track'ini seçer. Varsayılan olarak açık |
 | `Yazma klavyesi önceliğini varsayılan olarak kapat` | Bundan sonra eklediğiniz plugin'ler için. Varsayılan olarak kapalı |
@@ -70,9 +70,10 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 | Backup | Yedek kopyanın ne sıklıkla kaydedildiği, proje başına kaç tanesinin tutulduğu ve `Yedek klasörünü aç`. `Yeni bir proje kaydedilirken ad ve konum sor (FL'nin Farklı kaydet penceresi)`, `Bunu bir daha gösterme` sonrasında Save as penceresini yeniden açar |
 | `Plugin'leri ayrı süreçte çalıştır` | Çöken bir plugin LYNX SHARE'i de çökertmez. Varsayılan olarak kapalı |
 | `Eksik plugin'lerin yerine LYNX SHARE karşılıklarını kullan` | Varsayılan olarak açık. Bir proje kurulu olmayan bir üçüncü taraf plugin'i kullandığında, LYNX SHARE'in karşılığı varsa eşleşen ayarlarla yüklenir. Proje özgün plugin'i korur ve kurulduğunda yeniden kullanır |
-| `Açık eklenti düzenleyicisi sayısını sınırla` | En fazla 25 plugin editör penceresi açık kalır. Varsayılan olarak açık |
+| `Açık plugin düzenleyicisi sayısını sınırla` | En fazla 25 plugin editör penceresi açık kalır. Varsayılan olarak açık |
 | `Çökme raporları` | Bir çökme veya donmadan sonra sor (varsayılan), her zaman gönder ya da hiç gönderme |
-| `Güncellemeleri otomatik denetle` | Açılışta güncelleme denetimi, `Şimdi denetle` ile birlikte |
+| `Güncellemeleri otomatik denetle` | Açılışta güncelleme denetimi, `Şimdi denetle` ile birlikte. Son otomatik denetim başarısız olduysa, altındaki bir satır ne zaman ve neden olduğunu söyler |
+| `Çevrimdışı mod (hiçbir ağ bağlantısı yok)` | Açtığınız andan itibaren ve her açılışta güncelleme denetimi, çökme raporu yüklemesi, model indirmesi veya canlı oturum yoktur. Pencere başlığında `(çevrimdışı)` yazar ve web bağlantıları tarayıcınızı açmak yerine kopyalanır. `LYNX_OFFLINE=1` veya `--offline` onu bir çalıştırma için açar |
 
 ## Theme
 
@@ -104,15 +105,15 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 | `Master'ın yanında ses yüksekliği ölçer (LYNX)` | Master'ın kısa vadeli ve entegre loudness'ı (LUFS) ve true peak'i, bir Reset düğmesiyle |
 | `Yalnızca kullanılan insert'leri göster` | Hiçbir şeyin kullanmadığı Mixer insert'lerini gizler |
 | `Silinen insert'lere giden bağlantıları gri olarak koru (LYNX)` | Bir insert'i silmek ona giden bağlantıları korur, böylece yeniden bağlanabilirler |
-| `Mikser grupları Playlist'i izler (LYNX)` | Mixer'ın grupları Playlist'in track gruplarını yansıtır |
+| `Mixer grupları Playlist'i izler (LYNX)` | Mixer'ın grupları Playlist'in track gruplarını yansıtır |
 | `Otomasyon şeritleri` | Otomasyon bir Playlist track'inin altında şeritlerde durabilir |
 | `Cetvel: şarkı ölçüleri (LYNX)` | Piano roll'un cetveli, pattern'in şarkıda çaldığı yerin ölçü numaralarını gösterir |
 | `Bir kontrolün üzerine gelince değerini farenin yanında göster (LYNX)` | Değer yalnızca ipucu çubuğunda değil, imlecin yanında da görünür |
 | `Döngü kaydından sonra yalnızca son geçiş çalar` | Önceki geçişler altında, sessize alınmış olarak kalır |
 | `W, seçili cihazın penceresini gösterir veya gizler` | Device view için bir tuş |
-| `Bir cihazı seçmek, Mikser'de insertini seçer` | Mixer, Device view'da seçilen aygıtı izler |
+| `Bir cihazı seçmek, Mixer'da insertini seçer` | Mixer, Device view'da seçilen aygıtı izler |
 | `Oyun kumandası kullan` | MIDI sayfasındakiyle aynı anahtar |
-| `Parça başlığını sürüklemek parçayı taşır (LYNX)` | Açık. Bir Playlist track başlığında düz bir sürükleme track'i taşır. Kapalıyken bunu FL Studio'daki gibi yalnızca `Alt`+sürükleme yapar |
+| `İz başlığını sürüklemek izi taşır (LYNX)` | Açık. Bir Playlist track başlığında düz bir sürükleme track'i taşır. Kapalıyken bunu FL Studio'daki gibi yalnızca `Alt`+sürükleme yapar |
 | `Ctrl+V pastes files copied in the file manager (LYNX)` | Açık. Dosya yöneticinizde kopyalanan ses veya MIDI dosyaları, bir bırakmanın yerleştireceği gibi yapıştırılır: Playlist'e, Channel rack'e veya Browser'a |
 | `Bir efekt yuvasını kopyalamak için başka bir inserte sürükle (LYNX)` | Açık. Efekt panelinden bir şeridin üzerine sürüklenen yuva adı, efekti ayarlarıyla birlikte kopyalar |
 | `Farklı kaydet ve Yeni proje klasörüne kaydet, Farklı kaydet penceresini kullanır (LYNX)` | Kapalı. Kaydedilmiş bir projenin Save as işlemi dosya penceresi yerine Save as penceresini kullanır |
@@ -145,13 +146,13 @@ Ayarlar penceresinin sekiz sayfası vardır: Audio, MIDI, General, Theme, Files,
 
 ## Customize
 
-`Özelleştir` penceresi bir Ayarlar sayfası değildir. Araç çubuğuna sağ tıklayıp `Araç çubuğunu özelleştir...` seçeneğini ya da bir Playlist track başlığına sağ tıklayıp `Parça başlığı öğeleri...` seçeneğini seçin.
+`Özelleştir` penceresi bir Ayarlar sayfası değildir. Araç çubuğuna sağ tıklayıp `Araç çubuğunu özelleştir...` seçeneğini ya da bir Playlist track başlığına sağ tıklayıp `İz başlığı öğeleri...` seçeneğini seçin.
 
 | Sekme | Ne yapar |
 |---|---|
 | `Araç çubuğu` | Hangi araç çubuğu panellerinin gösterileceği, sıraları ve genişlikleri, ve kendi araç çubuğu presetleriniz |
 | `Sabitlenen eylemler` | Komut paletinden araç çubuğuna sabitlediğiniz komutlar |
-| `Parça başlığı` | Bağlı Playlist track başlıklarının gösterdiği kontroller ve ses seviyesinin fader mı knob mu olacağı |
+| `İz başlığı` | Bağlı Playlist track başlıklarının gösterdiği kontroller ve ses seviyesinin fader mı knob mu olacağı |
 | `Menüler` | Bir ana menü veya sağ tık menüsü seçin, ardından öğelerini gizleyin, taşıyın veya renklendirin ve ayırıcılar ekleyin. `Bu menüyü sıfırla` ve `Tüm menüleri sıfırla` geri döndürür. Gizlenen bir öğe komut paletinden ve kısayolundan çalışmaya devam eder |
 
 ## Info

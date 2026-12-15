@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Il Mixer](/assets/img/mixer.webp)
@@ -113,6 +113,10 @@ Gli effetti con un ingresso laterale, come un compressore, hanno un selettore `S
 ## Gruppi e fader VCA
 
 I gruppi del Mixer si richiudono con il loro chevron (o `Alt`+clic per tutti i gruppi). Un fader VCA muove il livello degli insert che ne fanno parte, mentre questi mantengono i propri fader. Creane uno dal menu dell'insert: sotto Group, scegli `VCA › Nuovo VCA dai selezionati`.
+
+## Headroom e sforamenti
+
+Il Mixer calcola in virgola mobile a 32 bit, quindi una traccia o il Master possono superare 0 dB e tornare giù in seguito senza danni. Il tetto è all'uscita: la scheda audio e le esportazioni WAV, FLAC, AIFF a 16 o 24 bit, MP3, OGG e M4A tagliano ogni campione oltre il fondo scala esattamente al fondo scala. LYNX SHARE non ha un soft clipper nascosto sul Master, quindi gli sforamenti che arrivano all'uscita suonano aspri, e il misuratore del Master diventa rosso quando succedono. Un WAV a 32 bit float conserva gli sforamenti. Per restare puliti, lascia qualche dB di headroom sul Master: abbassa i fader delle tracce o chiudi la catena del Master con un limiter.
 
 ## Registrazione
 

@@ -60,7 +60,7 @@ Events horen bij een pattern en spelen overal waar dat pattern speelt. Klik met 
 
 - `Tekenen` zet waarden terwijl je sleept, en met rechts slepen wis je. `Lijn` tekent een rechte helling. `Selecteren` markeert een tijdbereik voor de gereedschappen onderaan.
 - `Snap` loopt van een halve step tot 1 maat.
-- `Toonladder`, `Offset` en `Willekeurig maken` veranderen de events van de selectie, of van het hele pattern.
+- `Toonladder`, `Offset` en `Willekeurig` veranderen de events van de selectie, of van het hele pattern.
 - `LFO` schrijft een sinus, driehoek of blok over 1 tel tot 4 maten.
 - `Wissen` verwijdert de events.
 - `Naar automatisering...` zet de events om in een Automation clip en haalt ze uit het pattern.

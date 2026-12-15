@@ -46,7 +46,7 @@ De menuknop van de editor heeft `Bestand`, `Formaat`, `Bewerken`, `Selecteren`, 
 | `Wissen (stilte)` | Maakt de selectie stil |
 | `Trimmen (selectie behouden)` | Houdt alleen de selectie (`Ctrl+Del`, zoals in Edison) |
 | `Stilte invoegen...` | Voegt stilte toe bij de cursor (`Ins`, zoals in Edison) |
-| `Klikvrij (vloeiend) bewerken` | Knipt, verwijdert, trimt, plakt en dempt zonder klikken aan de randen |
+| `Klikvrij (vloeiend) bewerken` | Knipt, verwijdert, trimt, plakt en maakt stil zonder klikken aan de randen |
 
 Het menu heeft ook `Plakken mixen (envelope)`, `Plakken mixen (spectraal)...`, `Plakken en vervangen (drum)`, `Selectie naar een nieuw Sampler-kanaal sturen` en `Het deel na de loop verwijderen`.
 

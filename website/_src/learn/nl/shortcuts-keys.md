@@ -17,7 +17,7 @@ source: 3d0aa83022
 
 ## Het typtoetsenbord
 
-![De Pianorol speelt de noten van het typtoetsenbord](/assets/img/learn/shortcuts-keys-3.webp)
+![De Piano Roll speelt de noten van het typtoetsenbord](/assets/img/learn/shortcuts-keys-3.webp)
 
 1. `Ctrl+T` zet het typtoetsenbord aan of uit (`Opties › Typtoetsenbord als piano`).
 2. De lettertoetsen spelen het geselecteerde instrument: Z tot M is een octaaf, Q tot I het volgende.

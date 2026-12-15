@@ -26,7 +26,7 @@ Para tocar notas con un dedo, consulta el teclado táctil en [Controladores MIDI
 
 ## Mando de juego
 
-Un mando de juego controla el transporte y se puede vincular a cualquier control. Funciona en Windows con mandos de tipo Xbox. En otros sistemas, los ajustes dicen `Los mandos de juego aún no son compatibles con este sistema.`
+Un mando de juego controla el transporte y se puede vincular a cualquier control. Funciona en Windows con mandos de tipo Xbox. En otros sistemas, los ajustes dicen `Game controllers are not supported on this system yet.`
 
 1. Conecta el mando.
 2. Abre `Opciones › Configuración MIDI...` (`F10`) y marca `Usar un mando de juego`.

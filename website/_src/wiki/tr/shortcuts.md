@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![Kısayolları yönet penceresi: her eylemin tuşlarıyla aranabilir bir liste](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ LYNX SHARE, macOS, GNOME ve KDE Plasma'nın tuşlarını sisteme bırakır. Sist
 | `Ctrl+I` | Kaydın ilk notayı beklemesini açar veya kapatır |
 | `Ctrl+B` | Kaydedilen notaları harmanlamayı açar veya kapatır |
 | `Ctrl+E` | Adım adım girişi açar veya kapatır |
+| `Numpad *` / `Numpad /` | Adım adım giriş: bir adım atla (bir es veya daha uzun basılı bir nota) / bir adım geri git |
 | `Ctrl+H` | Sesi durdurur (all notes off) |
 | `Ctrl+T` | Klavyeden piyanoyu açar veya kapatır |
 | `Alt+Numpad *` / `Alt+Numpad /` | Sonraki veya önceki song işaretçisine atlar |

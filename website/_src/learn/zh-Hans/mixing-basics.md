@@ -1,12 +1,12 @@
 ---
-source: 75df0b4d2b
+source: b00f9c203e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-## 混音台
+## 混音器
 
-![每条音轨一个通道条的混音台](/assets/img/learn/mixing-basics-1.webp)
+![每条音轨一个通道条的混音器](/assets/img/learn/mixing-basics-1.webp)
 
-1. 按 `F9` 打开混音台。每条音轨都有一个通道条：名称、声像、推子、静音、独奏和电平表。
+1. 按 `F9` 打开混音器。每条音轨都有一个通道条：名称、声像、推子、静音、独奏和电平表。
 2. 左边的主控通道条就是你听到的声音，也是导出时写出的内容。
 
 ## 电平和声像
@@ -28,4 +28,10 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 2. `S` 会独奏音轨：只听到它。再点一次，就能听到全部。
 3. 留意主控电平表：让最响的峰值不要进入红色区域。
 
-另见[混音台](/wiki/mixer/)。
+## 余量
+
+1. 在 LYNX SHARE 内部，轨道或主控可以超过 0 dB 而不受损：混音的计算空间远大于文件所能容纳的范围。
+2. 离开 LYNX SHARE 的声音有上限。声卡以及 16 位或 24 位、MP3、OGG 和 M4A 导出会把超过满刻度的每个采样削到满刻度。主控上没有软削波器，所以响亮的过载听起来很刺耳。32 位浮点 WAV 会保留它们。
+3. 留出几 dB 的余量：把推子拉低，而不是推高主控，或者在主控的最后放一个限制器。
+
+另见[混音器](/wiki/mixer/)。

@@ -251,7 +251,7 @@
 "Çıkış seviyesi, mono ya da poly modu, legato, ses sayısı (2 ila 12) ve üst üste konmuş ses sayısı."
 ],
 [
-"Modulation matrix",
+"Modülasyon matrisi",
 "Kaynaklar: her motorun zarfları ve LFO'ları, velocity, tuş, pitch bend, basınç, mod wheel, rastgele ve MPE nota perdesi, slide ve basınç. Hedefler: her iki motorun düğmeleri."
 ]
 ],
@@ -538,7 +538,7 @@
 "Rate, şekil, miktar ve hedefi olan, tempoya senkron bir LFO."
 ],
 [
-"Choir",
+"Koro",
 "Voice başına dörde kadar detune edilmiş kopya; scale, detune ve stereo yayılım ile."
 ],
 [
@@ -1025,7 +1025,7 @@
 "Transpoze, ince ayar ve pitch bend aralığı."
 ],
 [
-"Kayma",
+"Glide",
 "Notalar arasında glide."
 ],
 [
@@ -1379,7 +1379,7 @@
 "Coarse (transpoze) ve Fine ayar."
 ],
 [
-"Kayma",
+"Glide",
 "Rate veya Time modu, Always veya Held tuş modu ve glide Time."
 ],
 [
@@ -3195,11 +3195,11 @@
 "Envelope follower'ın attack ve release'i. USE1 onu plugin girişi yerine birim 1'in çıkışını izletir."
 ],
 [
-"CENTER",
+"ORTA",
 "Çıkıştaki DC offset'i kaldırır."
 ],
 [
-"AŞIRI ÖRNEKLEME",
+"OVERSAMPLING",
 "Motorun oversampling derecesi. Render sırasında iki katına çıkar."
 ]
 ],
@@ -3763,7 +3763,7 @@
 "Dither kelime uzunluğu veya kapalı."
 ],
 [
-"Noise shaping",
+"Gürültü şekillendirme",
 "Dither'a uygulanan şekillendirme."
 ],
 [
@@ -3955,7 +3955,7 @@
 "Kapalı, 2x, 4x, 8x veya 16x."
 ],
 [
-"True peak",
+"Gerçek tepe",
 "Son limiter, sample değerleri yerine 4 kat oversample edilmiş sinyalde tepeleri algılar."
 ],
 [
@@ -4558,7 +4558,7 @@
 "Gain'in düşürülmeye başladığı seviye, -24 ile 0 dB."
 ],
 [
-"Bırakma süresi",
+"Release süresi",
 "Gain'in toparlanması için gereken süre, 0 ile 100% olarak gösterilir. 0%'de yaklaşık 200 ms'den 100%'de 1 saniyeye kadar gider."
 ],
 [
@@ -6129,7 +6129,7 @@
 "Delay süresi; Tempo sync açıkken şarkı temposunu izler."
 ],
 [
-"Tempo sync",
+"Tempo senkronu",
 "Delay süresini tempoya kilitler."
 ],
 [
@@ -8507,7 +8507,7 @@
 "Düzenlenecek ses dosyasını seçer."
 ],
 [
-"Analiz et",
+"Analyse",
 "Notaları yeniden bulur ve nota düzenlemelerini atar."
 ],
 [
@@ -8622,11 +8622,11 @@
 "intro": "Pitch shift, bir mixer insert'i için LYNX SHARE'in kendi basit pitch shifter'ıdır. Sinyali yarım ton ve cent olarak transpoze eder ve sonucu orijinalle karıştırır. FL Studio Pitch Shifter içeren bir .flp projesini açabilecek tam bir motor yoksa, ayarları bu efekte dönüştürülür.",
 "controls": [
 [
-"Yarım ses",
+"Yarım ton",
 "Kaba transpoze."
 ],
 [
-"Sent",
+"Cent",
 "İnce transpoze."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Çıkış seviyesi, dB olarak gösterilir."
 ],
 [
-"Meters",
+"Göstergeler",
 "Sol ve sağ kanalların seviyesini gösterir."
 ]
 ],
@@ -9417,7 +9417,7 @@
 "intro": "FL Studio'nun Patcher'ından VFX nota işlemcilerinden biri. Kendi sesi yoktur. Gelen her notanın nota rengini, yani MIDI kanalını okur ve yönlendirir. Bir Patcher'da bir kaynakla enstrümanlar arasında kullanın.",
 "controls": [
 [
-"Nota rengi",
+"Note colour",
 "16 gelen nota rengi, her biri bir satır."
 ],
 [
@@ -9425,7 +9425,7 @@
 "O renkteki notaların çıktığı çıkış."
 ],
 [
-"Renk",
+"Colour",
 "Notaların taşıdığı nota rengi."
 ]
 ],
@@ -9889,7 +9889,7 @@
 "Dansçının altındaki ayna görüntüsünün opaklığı."
 ],
 [
-"Kıyafet rengi...",
+"Outfit colour...",
 "LYNX SHARE dansçısının kıyafet rengi."
 ],
 [
@@ -10113,7 +10113,7 @@
 "Vectorscope. İzin uzunluğu ve noktaların boyutu."
 ],
 [
-"Renk",
+"Colour",
 "İzin tonu. Tüm modlar."
 ]
 ],

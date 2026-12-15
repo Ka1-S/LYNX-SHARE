@@ -10,7 +10,7 @@ De Pattern-lay-out, de standaard, werkt zoals FL Studio: het Channel Rack, patte
 ## Clips lanceren in het raster
 
 1. Kies `Beeld › Lay-outstijl › Clipstart-lay-out`. Het clipraster verschijnt naast de Playlist.
-2. Klik met rechts op een leeg slot, kies `Patroon hier plaatsen` en kies een pattern. Dubbelklikken op een leeg slot zet het huidige pattern erin.
+2. Klik met rechts op een leeg slot, kies `Pattern hier plaatsen` en kies een pattern. Dubbelklikken op een leeg slot zet het huidige pattern erin.
 3. Klik op de driehoek links van de clip om hem te lanceren. Staat het transport stil, dan start het.
 4. Klik op de driehoek van een scène, in de kolom `Scènes`, om elke clip in die rij te lanceren.
 5. Klik op `Alle clips stoppen` om ze te stoppen.
@@ -23,7 +23,7 @@ De Pattern-lay-out, de standaard, werkt zoals FL Studio: het Channel Rack, patte
 - De eerste keer is het Channel Rack verborgen. `F6` of de knop in de werkbalk toont het.
 - De automatiseringsbanen van de Playlist worden ingeschakeld.
 - De vensterindeling wordt per stijl bewaard, dus elke stijl komt terug zoals je hem achterliet.
-- Onder het raster toont of verbergt de knop `Mixer` de Sessiemixer, zoals in Ableton Live: `In/Uit` (`Audio van`, `Monitor`, `Audio naar`), `Sends`, `Spoorvertraging`, en het volume van elke track met zijn activator, solo, arm-knop en meter, plus de strip `Hoofd`.
+- Onder het raster toont of verbergt de knop `Mixer` de Sessiemixer, zoals in Ableton Live: `In/Uit` (`Audio van`, `Monitor`, `Audio naar`), `Sends`, `Trackvertraging`, en het volume van elke track met zijn activator, solo, arm-knop en meter, plus de strip `Hoofd`.
 - `Grooves`, onder het raster, toont de Groove Pool. `Groove op noten toepassen` schrijft een groove in de noten van een MIDI-clip.
 - De knoppen `MIDI` en `Toonsoort` starten MIDI Map Mode en Key Map Mode. Zie [MIDI-controllers](/wiki/midi-controllers/).
 
@@ -43,11 +43,11 @@ Klik met rechts op een clip voor zijn instellingen.
 | `Vervolgactieketen maken` | Met meerdere clips geselecteerd: elke clip speelt één keer en gaat door naar de volgende, en de laatste springt terug naar de eerste, zoals in Ableton Live |
 | `Delete` | Maakt het slot leeg |
 
-Klik met rechts op een leeg slot voor `Stopknop (een scène stopt dit spoor hier)`. Klikken op het vierkantje links van een leeg slot stopt die track. Klik met rechts op een scène voor `Scène invoegen`, `Scène eronder toevoegen`, `Scène verwijderen`, `Scène hernoemen...` en het tempo van de scène.
+Klik met rechts op een leeg slot voor `Stopknop (een scène stopt deze track hier)`. Klikken op het vierkantje links van een leeg slot stopt die track. Klik met rechts op een scène voor `Scène invoegen`, `Scène eronder toevoegen`, `Scène verwijderen`, `Scène hernoemen...` en het tempo van de scène.
 
 Clips kunnen via hun menu worden geknipt, gekopieerd, geplakt en gedupliceerd (`Ctrl+D`), en tussen slots en van of naar de Playlist worden gesleept. Een pattern of een sample die uit de Browser wordt gesleept, of audiobestanden die van buiten worden neergezet, vullen het slot waarop ze landen, en neergezette audio wordt gewarpt naar het tempo van het project. Het menu van een scene heeft ook `Dupliceren` en `Scène vastleggen en invoegen`, dat de clips die nu spelen in een nieuwe scene zet. `Beeld › Tempo en maatsoort van scènes` toont voor elke scene een tempo en maatsoort.
 
-Het slotmenu heeft ook twee opties voor het hele raster: `Sporen teruggeven aan de Playlist wanneer het transport stopt` en `Vervolgacties in het hele raster`.
+Het slotmenu heeft ook twee opties voor het hele raster: `Tracks teruggeven aan de Playlist wanneer het transport stopt` en `Vervolgacties in het hele raster`.
 
 | Opdracht | Toets | Wat het doet |
 |---|---|---|
@@ -64,9 +64,9 @@ Als je een Live-set opent, komen de Session-clips en scènes ervan met hun lance
 
 ## De Simple-lay-out
 
-`Beeld › Lay-outstijl › Eenvoudige lay-out` is één venster met de tracks en de tijdlijn, in de stijl van BandLab en FL Studio Mobile, en past goed bij een eerste song. `Beeld › Spoordock` toont onder de tijdlijn een dock voor de geselecteerde track, met de tabs `Effecten`, `Instrument`, `Klavier` en `Editor`. In deze lay-out heeft het menu `Help` de items `Tour van het eerste nummer` en `Welkomstscherm...`, dat een eerste song in zeven stappen, een demosong of een leeg project aanbiedt. Zie [Simple-lay-out](/wiki/simple-layout/).
+`Beeld › Lay-outstijl › Eenvoudige lay-out` is één venster met de tracks en de tijdlijn, in de stijl van BandLab en FL Studio Mobile, en past goed bij een eerste song. `Beeld › Trackdock` toont onder de tijdlijn een dock voor de geselecteerde track, met de tabs `Effecten`, `Instrument`, `Klavier` en `Editor`. In deze lay-out heeft het menu `Help` de items `Tour van het eerste nummer` en `Welkomstscherm...`, dat een eerste song in zeven stappen, een demosong of een leeg project aanbiedt. Zie [Simple-lay-out](/wiki/simple-layout/).
 
-`Songtekst`, `Notities` en `Referentie-afstemming...` in het menu `Beeld`, en `Heldere stem` in het menu van een Mixer-insert, zijn er in elke lay-out. In de Simple-lay-out zit `Heldere stem` ook in het menu van een track.
+`Songtekst`, `Noten` en `Referentie-afstemming...` in het menu `Beeld`, en `Heldere stem` in het menu van een Mixer-insert, zijn er in elke lay-out. In de Simple-lay-out zit `Heldere stem` ook in het menu van een track.
 
 ## Terugschakelen
 
@@ -74,7 +74,7 @@ Kies `Beeld › Lay-outstijl › Pattern-lay-out (standaard)`. De vensterindelin
 
 ## Goed om te weten
 
-- Een track die een clip lanceerde blijft in de Playlist stil tot je op `Terug naar Playlist` drukt. De optie `Sporen teruggeven aan de Playlist wanneer het transport stopt` doet dat bij elke stop voor je.
+- Een track die een clip lanceerde blijft in de Playlist stil tot je op `Terug naar Playlist` drukt. De optie `Tracks teruggeven aan de Playlist wanneer het transport stopt` doet dat bij elke stop voor je.
 - De nieuwe toetsen van het raster (`B`, `Q`, `Ctrl+M`, `Ctrl+K` en andere) werken zo alleen in de Clipstart-lay-out. In de Pattern-lay-out behouden ze de betekenis van FL Studio.
 - Een scene in 6/8 speelt een maat van drie tellen, omdat de maatsoort kwartnoten telt.
 - Vervolgacties bestaan voor clips, niet voor scènes.

@@ -34,7 +34,7 @@ Use isso para mixagens de fones, controladores de monitor e rigs ao vivo. `Arqui
 | Controle | O que faz |
 |---|---|
 | `Enviar`, `Return` | Nível de ida e nível de volta, 24 dB para cada lado |
-| `Seco/molhado` | Com o valor padrão, `Seco/molhado` envia só o retorno. Diminua para misturar o original |
+| `Dry/wet` | Com o valor padrão, `Dry/wet` envia só o retorno. Diminua para misturar o original |
 | `Inverter` | Inverte a fase do retorno |
 | `Saída`, `Output mono` | A saída do dispositivo em que o seu equipamento está ligado, como par ou mono |
 | `Entrada`, `Input stereo` | A entrada do dispositivo por onde o retorno volta, como par ou um canal |

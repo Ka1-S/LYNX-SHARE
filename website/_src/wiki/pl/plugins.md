@@ -53,7 +53,7 @@ Skanowane są foldery standardowe oraz te, które dodasz:
 
 Edytor pluginu otwiera się w głównym oknie, tak jak inne panele. `Odłączony` w menu okna pluginu daje temu pluginowi własne okno, a `Zawsze na wierzchu` w tym samym menu trzyma odłączone okno nad innymi oknami LYNX SHARE.
 
-`Odłączaj wszystkie nowe wtyczki` w `Opcje › Ustawienia ogólne...` otwiera każdy dodany plugin jako odłączony. `Narzędzia › Przełącz wszystkie edytory pluginów na` ustawia `Zadokowany` lub `Odłączony` dla wszystkich pluginów projektu.
+`Odłączaj wszystkie nowe pluginy` w `Opcje › Ustawienia ogólne...` otwiera każdy dodany plugin jako odłączony. `Narzędzia › Przełącz wszystkie edytory pluginów na` ustawia `Zadokowany` lub `Odłączony` dla wszystkich pluginów projektu.
 
 ## Uruchamianie pluginów w osobnym procesie
 

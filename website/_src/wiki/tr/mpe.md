@@ -31,7 +31,7 @@ Sampler ve LYNX SHARE'in dahili synth'i fine pitch, `Mod X` ve `Mod Y` değerler
 
 Kaydedilen notalar, nota başına bu üçünün her birinden tek bir değer tutar. [Piano Roll](/wiki/piano-roll/)'da normal notalar olarak görünürler ve şerit kutusu onları düzenler.
 
-Clip-launch düzeninin klip görünümünde `MPE` sekmesi her notanın eğrilerini gösterir. Nota başına ifadeli Live set'leri eğrileriyle açılır. Sekmede `Şeridi göster:` menüsünden seçilen `Slide`, `Basınç`, `Velocity` ve `Bırakma velocity` şeritleri vardır. Bir şeritte nokta eklemek için çizgiye tıklayın, bir noktayı taşımak için sürükleyin ve silmek için çift tıklayın. `B` Draw Mode'dur: eğriyi çizmek için sürükleyin. Eğriler pitch bend, slide ve basıncı kapsar.
+Clip-launch düzeninin klip görünümünde `MPE` sekmesi her notanın eğrilerini gösterir. Nota başına ifadeli Live set'leri eğrileriyle açılır. Sekmede `Şeridi göster:` menüsünden seçilen `Slide`, `Basınç`, `Velocity` ve `Release velocity` şeritleri vardır. Bir şeritte nokta eklemek için çizgiye tıklayın, bir noktayı taşımak için sürükleyin ve silmek için çift tıklayın. `B` Draw Mode'dur: eğriyi çizmek için sürükleyin. Eğriler pitch bend, slide ve basıncı kapsar.
 
 ## Sınırlar
 

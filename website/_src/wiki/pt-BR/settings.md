@@ -1,5 +1,5 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página General da janela Configurações, com as abas de página ao longo do topo](/assets/img/wiki/settings-general.webp)
@@ -72,7 +72,8 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 | `Substituir plugins ausentes por equivalentes do LYNX SHARE` | Ligado por padrão. Quando um projeto usa um plugin de terceiros que não está instalado, o substituto do LYNX SHARE carrega com configurações equivalentes, se houver um. O projeto mantém o plugin original e volta a usá-lo quando ele for instalado |
 | `Limitar o número de editores de plugin abertos` | No máximo 25 janelas de editor de plugin ficam abertas. Ligado por padrão |
 | `Relatórios de falha` | Perguntar depois de uma falha ou travamento (padrão), sempre enviar ou nunca enviar |
-| `Procurar atualizações automaticamente` | A busca de atualizações na inicialização, com `Procurar agora` |
+| `Procurar atualizações automaticamente` | A busca de atualizações na inicialização, com `Procurar agora`. Quando a última busca automática falhou, uma linha embaixo dela diz quando e por quê |
+| `Modo offline (nenhuma conexão de rede)` | Nenhuma busca de atualizações, envio de relatório de falha, download de modelo ou sessão ao vivo, a partir do momento em que você liga e a cada início. O título da janela diz `(offline)`, e os links da web são copiados em vez de abrir o navegador. `LYNX_OFFLINE=1` ou `--offline` ligam o modo por uma execução |
 
 ## Tema
 
@@ -145,13 +146,13 @@ A janela Configurações tem oito páginas: Audio, MIDI, General, Theme, Files, 
 
 ## Personalizar
 
-A janela `Personalizar` não é uma página das Configurações. Clique com o botão direito na barra de ferramentas e escolha `Personalizar barra de ferramentas...`, ou clique com o botão direito no cabeçalho de uma faixa da Playlist e escolha `Elementos do cabeçalho da trilha...`.
+A janela `Personalizar` não é uma página das Configurações. Clique com o botão direito na barra de ferramentas e escolha `Personalizar barra de ferramentas...`, ou clique com o botão direito no cabeçalho de uma faixa da Playlist e escolha `Elementos do cabeçalho da faixa...`.
 
 | Aba | O que faz |
 |---|---|
 | `Barra de ferramentas` | Quais painéis da barra de ferramentas aparecem, a ordem e a largura deles, e os seus próprios presets de barra |
 | `Ações fixadas` | Os comandos que você fixou na barra de ferramentas a partir da paleta de comandos |
-| `Cabeçalho da trilha` | Os controles que os cabeçalhos vinculados das faixas da Playlist mostram, e o volume como fader ou como knob |
+| `Cabeçalho da faixa` | Os controles que os cabeçalhos vinculados das faixas da Playlist mostram, e o volume como fader ou como knob |
 | `Menus` | Escolha um menu principal ou um menu de clique direito, depois oculte, mova ou colora os itens dele e acrescente separadores. `Restaurar este menu` e `Restaurar todos os menus` voltam atrás. Um item oculto continua funcionando pela paleta de comandos e pelo atalho dele |
 
 ## Info

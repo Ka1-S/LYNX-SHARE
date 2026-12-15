@@ -23,8 +23,8 @@ Un canale con un plugin ospitato apre invece la finestra del plugin. Per un cana
 | `PAN` | Il panning del canale |
 | `VOL` | Il volume del canale |
 | `PITCH` | Intona il canale entro l'intervallo impostato da RANGE. Il valore è mostrato in cent |
-| `RANGE` | Di quanti semitoni la manopola PITCH arriva in ciascuna direzione, da 0 a 48. Il valore predefinito è 2 |
-| `TRACK` | L'insert del Mixer attraverso cui suona il canale. Trascinalo o usa la rotella per sceglierne un altro. Un doppio clic mostra quell'insert nel [Mixer](/wiki/mixer/). Il suo menu del tasto destro ha `Assegna a una traccia mixer libera` |
+| `ESTENSIONE` | Di quanti semitoni la manopola PITCH arriva in ciascuna direzione, da 0 a 48. Il valore predefinito è 2 |
+| `TRACK` | L'insert del Mixer attraverso cui suona il canale. Trascinalo o usa la rotella per sceglierne un altro. Un doppio clic mostra quell'insert nel [Mixer](/wiki/mixer/). Il suo menu del tasto destro ha `Assegna a una traccia del Mixer libera` |
 
 Fai clic con il tasto destro su una manopola per il menu del suo valore. PAN, VOL e PITCH possono essere automatizzati. Tieni il mouse su una scheda per vederne il nome.
 
@@ -34,7 +34,7 @@ Quando la finestra è agganciata alla finestra principale, la sua barra del tito
 
 | Parte | Cosa fa |
 |---|---|
-| ▸ (`Menu del plugin`) | Il menu del canale: `Piano roll`, `Sostituisci`, `Elimina...`, i preset, `Rinomina, colore e icona...`, `Cambia colore...`, `Colore casuale`, `Scala` e `Separato`. Le voci che la finestra non può eseguire sono in grigio. La sua colonna `Canale` ha `Salva lo stato del canale come...`, `Sfoglia gli stati del canale` e `Instrada a una traccia mixer libera` (`Ctrl+L`) |
+| ▸ (`Menu del plugin`) | Il menu del canale: `Piano Roll`, `Sostituisci`, `Elimina...`, i preset, `Rinomina, colore e icona...`, `Cambia colore...`, `Colore casuale`, `Scala` e `Separato`. Le voci che la finestra non può eseguire sono in grigio. La sua colonna `Canale` ha `Salva lo stato del canale come...`, `Sfoglia gli stati del canale` e `Instrada a una traccia del Mixer libera` (`Ctrl+L`) |
 | Ingranaggio (`Mostra / nascondi l'intestazione`) | Nasconde o mostra la barra d'intestazione. La finestra di ogni canale ricorda la scelta |
 | `-` (`Riduci alla barra del titolo`) | Riduce la finestra alla sua barra del titolo. Fai di nuovo clic per la finestra intera. La volta successiva la finestra si apre allo stesso modo |
 | Nome del preset e frecce | Mostrati per gli strumenti con preset. Fai clic sul nome per l'elenco, oppure scorri con le frecce |

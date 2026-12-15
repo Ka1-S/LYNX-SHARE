@@ -19,7 +19,7 @@ Miernik na suwaku pokazuje, jak głośny jest dźwięk w jednej chwili. Aby ocen
 
 ## Mierz Master
 
-1. Otwórz `Opcje › Mixer` i włącz `Miernik głośności obok Mastera (LYNX)`. Jest też w menu Mixera.
+1. Otwórz `Opcje › Mikser` i włącz `Miernik głośności obok Mastera (LYNX)`. Jest też w menu Mixera.
 2. Odtwórz cały utwór, z Masterem poza czerwonym polem.
 3. Odczytaj `S`, `I` i `TP` w panelu obok kanału Master. `S` to głośność krótkoterminowa, `I` głośność zintegrowana od ostatniego resetu, a `TP` true peak. Kliknij `Resetuj`, żeby zacząć od nowa.
 

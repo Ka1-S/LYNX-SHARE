@@ -20,6 +20,6 @@ source: 5ed70c7dab
 ![画在乐器音轨上的片段](/assets/img/learn/track-only-3.webp)
 
 1. 在音轨上点击来画一个片段：它会演奏该音轨的乐器。双击片段可以写入音符。
-2. `F6` 仍会打开 Channel rack，里面是同样的乐器，每个都通过所在音轨的混音台音轨发声。
+2. `F6` 仍会打开 Channel rack，里面是同样的乐器，每个都通过所在音轨的混音器音轨发声。
 
 另见[播放列表](/wiki/playlist/)和[三种布局](/wiki/layouts/)。

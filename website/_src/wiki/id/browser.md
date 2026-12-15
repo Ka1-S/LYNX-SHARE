@@ -1,9 +1,9 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![Browser di sisi kiri dengan tiga tab, kotak pencarian, pohon folder, dan strip pratinjau](/assets/img/wiki/browser-tree.webp)
 
-Browser menampilkan folder sample kamu, isi proyek saat ini, dan plugin yang dikenal LYNX SHARE. Tekan `Alt+F8` untuk menampilkan atau menyembunyikannya. `F8` saja membuka pemilih plugin, tampilan layar penuh terpisah berisi semua instrumen dan efek.
+Browser menampilkan folder sample Anda, isi proyek saat ini, dan plugin yang dikenal LYNX SHARE. Tekan `Alt+F8` untuk menampilkan atau menyembunyikannya. `F8` saja membuka pemilih plugin, tampilan layar penuh terpisah berisi semua instrumen dan efek.
 
 ## Memuat sample ke proyek
 
@@ -19,14 +19,14 @@ Browser menampilkan folder sample kamu, isi proyek saat ini, dan plugin yang dik
 |---|---|
 | SEMUA | Proyek saat ini, Database plugin, dan semua folder sample |
 | PROYEK | Hanya yang dipakai proyek saat ini: pattern, efek, generator, otomasi, file audio |
-| BERBINTANG | File dan folder yang kamu beri bintang (klik kanan, lalu `Berbintang`) |
+| BERBINTANG | File dan folder yang Anda beri bintang (klik kanan, lalu `Berbintang`) |
 
 ## Menelusuri dan mempratinjau
 
 - Klik folder untuk membuka atau menutupnya. Klik kanan untuk membuka menu (ciutkan semua, tampilkan di pengelola file).
-- Klik file audio untuk mendengarnya. Strip pratinjau di bawah daftar menampilkan bentuk gelombangnya. Klik strip itu untuk mendengar file sekali lagi, atau seret dari strip itu seolah-olah kamu menyeret filenya.
+- Klik file audio untuk mendengarnya. Strip pratinjau di bawah daftar menampilkan bentuk gelombangnya. Klik strip itu untuk mendengar file sekali lagi, atau seret dari strip itu seolah-olah Anda menyeret filenya.
 - Panel di atas strip pratinjau menampilkan tanggal, ukuran, dan lokasi file yang dipilih.
-- Setiap file audio yang bisa dimuat LYNX SHARE tercantum: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A, dan AAC. Filter `Audio` dan menu Jenis file memakai daftar yang sama.
+- Setiap file audio yang bisa dimuat LYNX SHARE tercantum: WAV, AIFF, FLAC, OGG, Opus, audio WebM / Matroska, MP3, WavPack, M4A, dan AAC. Filter `Audio` dan menu Jenis file memakai daftar yang sama.
 
 ## Memakai sample
 
@@ -39,9 +39,9 @@ Browser menampilkan folder sample kamu, isi proyek saat ini, dan plugin yang dik
 | `Enter` | Memuat file ke channel yang dipilih |
 | `Shift+Up` / `Shift+Down` | Pindah ke file sebelumnya atau berikutnya dan memuatnya ke channel yang dipilih |
 
-Yang terakhir memungkinkan kamu mendengarkan berbagai sample langsung di tempat selagi pattern diputar.
+Yang terakhir memungkinkan Anda mendengarkan berbagai sample langsung di tempat selagi pattern diputar.
 
-Menu klik kanan sebuah sample juga punya `Kirim ke Playlist sebagai clip audio`, `Buka di channel Sampler baru`, `Buka di channel Fruity Granulizer baru`, `Buka di channel Fruity Slicer baru`, `Buka di channel Slicex baru`, dan `Analisis sample...` (di bawah).
+Menu klik kanan sebuah sample juga memiliki `Kirim ke Playlist sebagai clip audio`, `Buka di channel Sampler baru`, `Buka di channel Fruity Granulizer baru`, `Buka di channel Fruity Slicer baru`, `Buka di channel Slicex baru`, dan `Analyse sample...` (di bawah).
 
 ## Jenis file lain
 
@@ -58,14 +58,14 @@ Entri Database plugin mencantumkan instrumen dan efek bawaan LYNX SHARE serta pl
 
 - Klik dua kali sebuah instrumen untuk menambahkannya sebagai channel baru, atau seret ke Channel Rack.
 - Klik dua kali sebuah efek untuk menambahkannya ke insert [Mixer](/wiki/mixer/) yang dipilih, atau seret ke sebuah insert atau slot efek.
-- Klik kanan sebuah plugin dan pilih `Ganti nama...` untuk mengganti namanya. Secara bawaan ini tidak punya tombol: `F2` adalah tombol FL Studio untuk hasil pencarian sebelumnya.
+- Klik kanan sebuah plugin dan pilih `Ganti nama...` untuk mengganti namanya. Secara bawaan ini tidak memiliki tombol: `F2` adalah tombol FL Studio untuk hasil pencarian sebelumnya.
 - Klik kanan sebuah plugin dan pilih `Pindahkan ke folder` untuk menyortir plugin ke dalam folder. Menu slot Mixer dan menu tambah Channel Rack lalu mencantumkan setiap folder teratas.
 
 ## Menganalisis sample
 
 ![Panel Analisis sampel: tempo, kunci nada, panjang dalam bar, dan kenyaringan sebuah loop, dengan tombol untuk memakainya di proyek](/assets/img/wiki/analyse-sample.webp)
 
-`Alat › Analisis sample...` membuka panel yang membaca sebuah file audio dan memberi tahu cara memakainya di proyek. Panel ini juga terbuka dari menu klik kanan sebuah sample di Browser, menu clip audio di Playlist, menu channel di Channel Rack, dan tombol `Analisis` pada unduhan terbaru. Jatuhkan file atau tautan ke panel, atau klik `Buka file...`.
+`Alat › Analyse sample...` membuka panel yang membaca sebuah file audio dan memberi tahu cara memakainya di proyek. Panel ini juga terbuka dari menu klik kanan sebuah sample di Browser, menu clip audio di Playlist, menu channel di Channel Rack, dan tombol `Analisis` pada unduhan terbaru. Jatuhkan file atau tautan ke panel, atau klik `Buka file...`.
 
 | Baris | Yang ditampilkan |
 |---|---|
@@ -84,7 +84,7 @@ Analisis berjalan di latar belakang dan diingat untuk setiap file, jadi membukan
 
 Entri `Unduhan terbaru`, setelah Database plugin, mencantumkan file audio yang masuk ke folder Unduhan dalam 30 hari terakhir, yang terbaru lebih dulu, serta file yang disimpan oleh `Ambil audio dari tautan...`. Unduhan yang belum selesai tidak ditampilkan. Arahkan ke sebuah file dan klik `Analisis` untuk membukanya di panel analisis.
 
-Folder itu baru dipantau setelah kamu membuka entri ini untuk pertama kali, dengan notifikasi perubahan dari sistem. Saat file audio baru masuk, sebuah pemberitahuan menawarkan untuk menganalisisnya. Klik kanan entri ini untuk `Buka folder Unduhan`, `Buka folder Downloaded LYNX`, `Ambil audio dari tautan...`, dan `Hide Recent downloads (Settings › LYNX extras)`. Sakelarnya adalah `Unduhan terbaru di Browser (LYNX)` di Ekstra LYNX, menyala secara bawaan.
+Folder itu baru dipantau setelah Anda membuka entri ini untuk pertama kali, dengan notifikasi perubahan dari sistem. Saat file audio baru masuk, sebuah pemberitahuan menawarkan untuk menganalisisnya. Klik kanan entri ini untuk `Buka folder Unduhan`, `Buka folder Downloaded LYNX`, `Ambil audio dari tautan...`, dan `Hide Recent downloads (Settings › LYNX extras)`. Sakelarnya adalah `Unduhan terbaru di Browser (LYNX)` di Ekstra LYNX, menyala secara bawaan.
 
 ## Mengambil audio dari tautan
 
@@ -94,7 +94,7 @@ Folder itu baru dipantau setelah kamu membuka entri ini untuk pertama kali, deng
 - Yang lain ditolak: unduh dengan browser-mu, lalu LYNX SHARE mencantumkannya di Unduhan terbaru.
 - File yang ternyata bukan audio dihapus. Tidak ada yang diambil dalam mode offline, dan tidak ada yang ditimpa.
 
-Ambil dan pakai hanya audio yang kamu punya haknya: kamu bertanggung jawab atasnya dan atas kepatuhan pada ketentuan situs.
+Ambil dan pakai hanya audio yang Anda memiliki haknya: Anda bertanggung jawab atasnya dan atas kepatuhan pada ketentuan situs.
 
 ## Tab PROYEK
 
@@ -114,7 +114,7 @@ hat*.wav
 
 Folder diindeks di latar belakang. `Segarkan indeks pencarian` di menu Browser membangun ulang indeks.
 
-## Folder milikmu sendiri
+## Folder milik Anda sendiri
 
 Pakai `Tambah folder` di daftar folder Browser untuk menambahkan folder berisi sample, proyek, atau SoundFont. Folder pencarian ada di `Opsi › Pengaturan file (folder pencarian)`.
 

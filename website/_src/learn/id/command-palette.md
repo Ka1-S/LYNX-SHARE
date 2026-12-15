@@ -21,6 +21,6 @@ source: 22aa96a12a
 ## Biarkan plugin beristirahat
 
 - `Alat › Alihkan smart disable untuk semua plugin` membuat setiap plugin berhenti sejenak selama menerima keheningan dan tidak mengeluarkan suara, seperti Smart disable di FL Studio.
-- Di tata letak peluncuran klip, klik kanan judul sebuah track dan pilih `Nonaktifkan trek` untuk membongkar device-nya sampai dibutuhkan lagi.
+- Di tata letak peluncuran klip, klik kanan judul sebuah track dan pilih `Nonaktifkan track` untuk membongkar device-nya sampai dibutuhkan lagi.
 
 Lihat juga [Pintasan keyboard](/wiki/shortcuts/).

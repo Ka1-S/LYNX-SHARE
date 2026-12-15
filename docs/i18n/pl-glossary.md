@@ -35,9 +35,10 @@ the pt-BR table was only used as a hint for meaning.
 
 ## Stays in English (unchanged)
 
-Channel Rack, Piano Roll, Playlist, Mixer, Browser (LYNX/FL proper names; Polish FL users use them in
+Channel Rack, Piano Roll, Playlist, Browser (LYNX/FL proper names; Polish FL users use them in
 English; inflection avoided where possible: "w Playliście" is acceptable, "w oknie Playlist" preferred in
-formal sentences). Plugin, engine and product names (Sytrus, Harmor, Fruity …, LYNX Tune, Facet EQ, VFX,
+formal sentences). The Mixer is the exception since round 190zc: **Mikser** (Miksera, w Mikserze, Mikserem),
+because most of the table already said "ścieżka miksera", "insert miksera". Plugin, engine and product names (Sytrus, Harmor, Fruity …, LYNX Tune, Facet EQ, VFX,
 FL Studio, VST/VST3/CLAP, ASIO, WASAPI, ALSA, JACK), file extensions, units (Hz, kHz, dB, ms, %, BPM, st, ct),
 note names (C4, F#), MIDI terms (MIDI, CC, NRPN, MPE), Master, and the producer jargon marked below.
 
@@ -48,9 +49,9 @@ note names (C4, F#), MIDI terms (MIDI, CC, NRPN, MPE), Master, and the producer 
 | Channel Rack | Channel Rack | proper name |
 | Piano Roll | Piano Roll | proper name |
 | Playlist | Playlist | proper name (fem. "playlista" when inflected) |
-| Mixer | Mixer | proper name |
+| Mixer | Mikser | window name, inflected (Miksera, w Mikserze); generic "mixer" = mikser |
 | Browser | Browser | proper name |
-| pattern | pattern | pl. patterny, gen. patternu (FL jargon) |
+| pattern | pattern | pl. patterny, gen. patternu (FL jargon); a generic rhythm / tap / arpeggio pattern = wzór |
 | Pattern mode / Song mode | tryb Pattern / tryb Song | buttons "Pattern" / "Song" stay |
 | song | utwór | "Song" kept only as the mode button |
 | clip | klip | audio clip = klip audio, automation clip = klip automatyki |
@@ -70,18 +71,18 @@ note names (C4, F#), MIDI terms (MIDI, CC, NRPN, MPE), Master, and the producer 
 | octave | oktawa | |
 | semitone | półton | |
 | velocity | velocity | standard jargon |
-| release velocity | release velocity | |
+| release velocity | velocity puszczenia | key release = puszczenie; envelope release stays Release ("Czas release") |
 | pan / panning | panorama | knob label "Pan" may stay |
 | volume | głośność | |
 | gain | gain / wzmocnienie | knob label "Gain" |
 | mute | wycisz (cmd) / wyciszenie | |
 | solo | solo | |
-| insert | insert | |
+| insert | insert | never "wstawka" |
 | send | send | |
 | slot | slot | |
 | preset | preset | pl. presety |
 | sample | sample | pl. sample, gen. sampla |
-| plugin | plugin | pl. pluginy |
+| plugin | plugin | pl. pluginy; never "wtyczka" |
 | effect | efekt | |
 | instrument | instrument | |
 | synth | syntezator / synth | "Synth" as channel type label |

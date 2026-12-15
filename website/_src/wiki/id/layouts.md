@@ -3,17 +3,17 @@ source: 686cbe39d7
 ---
 ![Alur kerja peluncuran klip: kisi clip dan scene di kiri, Picker dan Playlist di kanan](/assets/img/cliplaunch.webp)
 
-`Tampilan › Gaya tata letak` punya tiga entri: `Alur kerja pattern (bawaan)`, `Alur kerja peluncuran klip`, dan `Alur kerja sederhana`. Pilihan yang sama ada di `Opsi › Pengaturan umum`, di bawah Workflow. Pilihan itu tersimpan saat kamu menutup program. Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang dan memilih tata letak yang cocok.
+`Tampilan › Gaya tata letak` punya tiga entri: `Alur kerja pattern (bawaan)`, `Alur kerja peluncuran clip`, dan `Alur kerja sederhana`. Pilihan yang sama ada di `Opsi › Pengaturan umum`, di bawah Workflow. Pilihan itu tersimpan saat kamu menutup program. Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang dan memilih tata letak yang cocok.
 
 Alur kerja Pattern, yang menjadi bawaan, bekerja seperti FL Studio: Channel Rack, pattern, Piano Roll, Playlist, dan Mixer. Alur kerja peluncuran klip, bergaya Ableton Live, menambahkan kisi clip dengan scene di samping Playlist, mixer Session, serta tampilan clip dan perangkat; pattern dan Channel Rack tetap tersedia. Alur kerja sederhana memadukan gaya satu jendela BandLab yang mudah dengan cara kerja FL Studio Mobile: track dan timeline, loop, pad, dan perekaman cepat. Beralih hanya memindahkan jendela: proyeknya tetap sama.
 
 ## Meluncurkan clip di kisi
 
-1. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran klip`. Kisi clip muncul di samping Playlist.
+1. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran clip`. Kisi clip muncul di samping Playlist.
 2. Klik kanan slot kosong, pilih `Taruh pattern di sini`, lalu pilih sebuah pattern. Klik dua kali slot kosong menaruh pattern saat ini di sana.
 3. Klik segitiga di kiri clip untuk meluncurkannya. Kalau transport berhenti, transport dimulai.
 4. Klik segitiga sebuah scene, di kolom `Scene`, untuk meluncurkan setiap clip di baris itu.
-5. Klik `Hentikan semua klip` untuk menghentikan semuanya.
+5. Klik `Hentikan semua clip` untuk menghentikan semuanya.
 6. Klik `Kembali ke Playlist` supaya track memutar clip Playlist-nya lagi.
 
 ## Yang berubah di layar
@@ -23,7 +23,7 @@ Alur kerja Pattern, yang menjadi bawaan, bekerja seperti FL Studio: Channel Rack
 - Pada pertama kali, Channel Rack disembunyikan. `F6` atau tombolnya di toolbar menampilkannya.
 - Jalur otomasi Playlist dinyalakan.
 - Tata letak jendela disimpan per gaya, jadi setiap gaya kembali seperti yang kamu tinggalkan.
-- Di bawah grid, tombol `Mixer` menampilkan atau menyembunyikan mixer Session, seperti di Ableton Live: `Masuk/Keluar` (`Audio dari`, `Monitor`, `Audio ke`), `Send`, `Tunda trek`, dan volume tiap track beserta activator, solo, tombol arm, dan meter-nya, ditambah strip `Utama`.
+- Di bawah grid, tombol `Mixer` menampilkan atau menyembunyikan mixer Session, seperti di Ableton Live: `Masuk/Keluar` (`Audio dari`, `Monitor`, `Audio ke`), `Send`, `Tunda track`, dan volume tiap track beserta activator, solo, tombol arm, dan meter-nya, ditambah strip `Utama`.
 - `Groove`, di bawah grid, menampilkan Groove Pool. `Terapkan groove ke not` menulis groove ke dalam not clip MIDI.
 - Tombol `MIDI` dan `Kunci nada` memulai MIDI Map Mode dan Key Map Mode. Lihat [Kontroler MIDI](/wiki/midi-controllers/).
 
@@ -43,11 +43,11 @@ Klik kanan sebuah clip untuk melihat pengaturannya.
 | `Buat rantai aksi lanjutan` | Dengan beberapa clip terpilih: setiap clip diputar sekali lalu lanjut ke berikutnya, dan yang terakhir melompat kembali ke yang pertama, seperti di Ableton Live |
 | `Delete` | Mengosongkan slot |
 
-Klik kanan slot kosong untuk `Tombol berhenti (adegan menghentikan trek ini di sini)`. Mengklik kotak di kiri slot kosong menghentikan track itu. Klik kanan sebuah scene untuk `Sisipkan adegan`, `Tambah adegan di bawah`, `Hapus adegan`, `Ganti nama adegan...`, dan tempo scene.
+Klik kanan slot kosong untuk `Tombol berhenti (adegan menghentikan track ini di sini)`. Mengklik kotak di kiri slot kosong menghentikan track itu. Klik kanan sebuah scene untuk `Sisipkan adegan`, `Tambah adegan di bawah`, `Hapus adegan`, `Ganti nama adegan...`, dan tempo scene.
 
 Clip bisa dipotong, disalin, ditempel, dan diduplikasi (`Ctrl+D`) dari menunya, dan diseret antar slot serta ke atau dari Playlist. Pattern atau sample yang diseret dari Browser, atau file audio yang dijatuhkan dari luar, mengisi slot tempat mereka mendarat, dan audio yang dijatuhkan diwarp ke tempo proyek. Menu sebuah scene juga punya `Duplikat` dan `Tangkap dan sisipkan adegan`, yang menaruh clip yang sedang diputar ke scene baru. `Tampilan › Tempo dan birama adegan` menampilkan tempo dan birama untuk tiap scene.
 
-Menu slot juga punya dua opsi untuk seluruh kisi: `Kembalikan trek ke Playlist saat transport berhenti` dan `Aksi lanjutan di seluruh kisi`.
+Menu slot juga punya dua opsi untuk seluruh kisi: `Kembalikan track ke Playlist saat transport berhenti` dan `Aksi lanjutan di seluruh kisi`.
 
 | Perintah | Tombol | Fungsinya |
 |---|---|---|
@@ -60,11 +60,11 @@ Menu slot juga punya dua opsi untuk seluruh kisi: `Kembalikan trek ke Playlist s
 
 ## Set Ableton Live
 
-Saat kamu membuka set Live, clip Session dan scene-nya masuk ke kisi clip, beserta pengaturan peluncurannya. `File › Ekspor › Set Ableton Live (.als)` menulis kisi itu kembali sebagai clip Session. `Opsi › Pengaturan umum` punya `Klip sesi dari set Live`, tempat `Playlist, setelah aransemen` menaruhnya di Playlist sebagai gantinya.
+Saat kamu membuka set Live, clip Session dan scene-nya masuk ke kisi clip, beserta pengaturan peluncurannya. `File › Ekspor › Set Ableton Live (.als)` menulis kisi itu kembali sebagai clip Session. `Opsi › Pengaturan umum` punya `Clip sesi dari set Live`, tempat `Playlist, setelah aransemen` menaruhnya di Playlist sebagai gantinya.
 
 ## Alur kerja Simple
 
-`Tampilan › Gaya tata letak › Alur kerja sederhana` adalah satu jendela dengan track dan timeline, bergaya BandLab dan FL Studio Mobile, dan cocok untuk lagu pertama. `Tampilan › Dok trek` menampilkan dock di bawah timeline untuk track terpilih, dengan tab `Efek`, `Instrumen`, `Keyboard`, dan `Editor`. Dalam alur kerja ini, menu `Bantuan` punya `Tur lagu pertama` dan `Layar selamat datang...`, yang menawarkan lagu pertama tujuh langkah, lagu demo, atau proyek kosong. Lihat [Layout Simple](/wiki/simple-layout/).
+`Tampilan › Gaya tata letak › Alur kerja sederhana` adalah satu jendela dengan track dan timeline, bergaya BandLab dan FL Studio Mobile, dan cocok untuk lagu pertama. `Tampilan › Dok track` menampilkan dock di bawah timeline untuk track terpilih, dengan tab `Efek`, `Instrumen`, `Keyboard`, dan `Editor`. Dalam alur kerja ini, menu `Bantuan` punya `Tur lagu pertama` dan `Layar selamat datang...`, yang menawarkan lagu pertama tujuh langkah, lagu demo, atau proyek kosong. Lihat [Layout Simple](/wiki/simple-layout/).
 
 `Lirik`, `Not` dan `Pencocokan referensi...` di menu `Tampilan`, serta `Suara bersih` di menu insert Mixer, tersedia di setiap layout. Dalam alur kerja Simple, `Suara bersih` juga ada di menu track.
 
@@ -74,7 +74,7 @@ Pilih `Tampilan › Gaya tata letak › Alur kerja pattern (bawaan)`. Tata letak
 
 ## Baik diketahui
 
-- Track yang meluncurkan clip tetap senyap di Playlist sampai kamu menekan `Kembali ke Playlist`. Opsi `Kembalikan trek ke Playlist saat transport berhenti` melakukannya untukmu di setiap penghentian.
+- Track yang meluncurkan clip tetap senyap di Playlist sampai kamu menekan `Kembali ke Playlist`. Opsi `Kembalikan track ke Playlist saat transport berhenti` melakukannya untukmu di setiap penghentian.
 - Tombol baru pada grid (`B`, `Q`, `Ctrl+M`, `Ctrl+K`, dan lainnya) bekerja seperti ini hanya dalam alur kerja Clip-launch. Dalam alur kerja Pattern, tombol-tombol itu tetap berarti seperti di FL Studio.
 - Scene dalam 6/8 memutar satu bar berisi tiga beat, karena meter menghitung not seperempat.
 - Follow action ada untuk clip, bukan untuk scene.

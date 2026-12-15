@@ -5,7 +5,7 @@ source: 7f57110df8
 
 ![Il Channel Rack: una riga per suono, un quadratino per step](/assets/img/learn/pattern-tour-1.webp)
 
-1. Nella scheda di benvenuto, clicca `FL Studio`, oppure scegli `Vista › Stile del layout › Flusso a pattern (predefinito)`. Il Channel Rack (`F6`) mostra i canali di partenza: Kick, Clap, Hat, Snare e Synth.
+1. Nella scheda di benvenuto, clicca `FL Studio`, oppure scegli `Vista › Stile del layout › Layout Pattern (predefinito)`. Il Channel Rack (`F6`) mostra i canali di partenza: Kick, Clap, Hat, Snare e Synth.
 2. Ogni riga è un suono e ogni quadratino è uno step (una sedicesima). Clicca un quadratino per aggiungere un colpo, cliccalo di nuovo per toglierlo.
 3. Una cassa sugli step 1, 5, 9 e 13, un clap sul 5 e sul 13 e gli hi-hat nel mezzo formano un beat di base.
 4. Premi Play (o la barra spaziatrice). In modalità Pattern il pattern va in loop.

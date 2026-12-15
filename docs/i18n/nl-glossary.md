@@ -47,16 +47,16 @@ ALSA, JACK), file extensions, units (Hz, kHz, dB, ms, %, BPM, st, ct), note name
 | English | Nederlands | note |
 |---|---|---|
 | Channel Rack | Channel Rack | proper name, "de" |
-| Piano Roll | Piano Roll | proper name, "de" |
+| Piano Roll | Piano Roll | proper name, "de"; never "pianorol" (also in compounds: "Piano Roll-liniaal") |
 | Playlist | Playlist | proper name, "de" |
 | Mixer | Mixer | proper name, "de"; generic "mixer" lower case in sentences |
 | Browser | Browser | proper name, "de" |
-| pattern | pattern | het pattern, pl. patterns |
+| pattern | pattern | het pattern, pl. patterns; patternclip, patternloop. "patroon" only for a rhythm/tap pattern inside a plugin (delay taps, arpeggiator, step pattern of an LFO) |
 | Pattern mode / Song mode | Pattern-modus / Song-modus | buttons "Pattern" / "Song" unchanged |
 | song | song | |
 | clip | clip | de clip; audioclip, patternclip, automation clip |
 | automation | automatisering | "automation clip" kept English; "Automation" tab label → Automatisering |
-| track (Playlist / mixer) | track | de track, pl. tracks; mixertrack |
+| track (Playlist / mixer) | track | de track (deze, elke, nieuwe track), pl. tracks; mixertrack, audiotrack, videotrack, trackeffecten. Never "spoor" (round 190zc-T); "spoor/sporen" only for visual trails (Zoom trails, trail length). Chord lane = akkoordbaan |
 | channel | kanaal | pl. kanalen |
 | arrangement | arrangement | |
 | bar | maat | pl. maten |
@@ -68,7 +68,7 @@ ALSA, JACK), file extensions, units (Hz, kHz, dB, ms, %, BPM, st, ct), note name
 | release velocity | release-velocity | |
 | pan | pan | "panning" in sentences |
 | volume | volume | |
-| mute / unmute | mute / unmute | verb: "muten", "unmuten" |
+| mute / unmute | mute / unmute | verb: "muten", "unmuten"; "mute" (hij mute), participle "gemute", noun "de mute" (pl. mutes), muteknop, mutestatus. Never "dempen" for mute (round 190zc-T); "dempen/demping" stays for damping and for an OS or hardware mute ("niet gedempt") |
 | solo | solo | verb: "solo zetten" |
 | insert (mixer) | insert | |
 | send | send | "sturen naar" as a verb |

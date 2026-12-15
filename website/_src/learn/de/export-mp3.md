@@ -1,5 +1,5 @@
 ---
-source: 8ce9b49e0a
+source: 6a0f41e2c1
 ---
 ## Das Exportfenster öffnen
 
@@ -23,5 +23,10 @@ source: 8ce9b49e0a
 
 1. Klicke auf `Exportieren...` und wähle, wo gespeichert wird. LYNX rendert schneller als in Echtzeit.
 2. Wenn es fertig ist, zeigt die Hinweiszeile, wo die Datei liegt.
+
+## Klingt die Datei wie die Wiedergabe?
+
+1. Mit eingeschaltetem `HQ für alle Plugins` (Standard) rendern der Sampler und einige eingebaute Plugins wie Sytrus, 3x Osc und Ogun feiner als beim Abspielen. Die Datei kann sich etwas von dem unterscheiden, was du gehört hast. Nimm den Haken heraus, um genau in der Wiedergabequalität zu exportieren.
+2. Die Liste der Plugins, die sich ändern, steht unter [Exportieren](/wiki/exporting/#export-quality-what-can-sound-different-from-playback).
 
 Siehe auch [Exportieren](/wiki/exporting/).

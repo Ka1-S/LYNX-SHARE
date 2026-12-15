@@ -5,7 +5,7 @@
 <h2 id="what-the-channel-sends">通道會送出什麼</h2>
 <p>視窗中有 8 頁共 72 個控制項，每頁 9 個旋鈕。</p>
 <div class="tablewrap"><table><thead><tr><th>項目</th><th>作用</th></tr></thead><tbody><tr><td>音符</td><td>音符開啟與音符關閉。<code>將音符顏色對應到 MIDI 通道</code> 會把每個音符送到與其顏色對應的通道</td></tr><tr><td>音色與 <code>Bank MSB / LSB</code></td><td>音色切換（Program Change），可先選擇音色庫</td></tr><tr><td>控制項</td><td>每個旋鈕可送出控制器（CC）、RPN、NRPN、通道觸後或音符。在旋鈕上按右鍵並選擇 <code>設定...</code>，即可設定它的 <code>類型</code>、<code>控制器</code>、<code>範圍</code> 和 <code>通道覆寫</code></td></tr><tr><td><code>傳送聲像、音量和音高</code></td><td>通道本身的聲像、音量和音高會以 CC 10、CC 7 和彎音輪送出</td></tr><tr><td><code>重設</code></td><td>送出所有控制器關閉（CC 121）以及其餘的重設訊息</td></tr><tr><td><code>立即傳送所有控制項數值</code></td><td>位在 <code>選項</code> 選單。重新送出每個作用中控制項的數值</td></tr></tbody></table></div>
-<p>旋鈕和其他旋鈕一樣，會隨自動化片段和樣式事件而移動。<code>預設集</code> 會以 FL Studio 的 <code>.fst</code> 預設載入與儲存一組控制項。你自己的預設在 <code>我的預設</code> 底下。</p>
+<p>旋鈕和其他旋鈕一樣，會隨自動化片段和樣式事件而移動。<code>預設集</code> 會以 FL Studio 的 <code>.fst</code> 預設載入與儲存一組控制項。你自己的預設在 <code>我的預設集</code> 底下。</p>
 <h2 id="timing">時間對齊</h2>
 <p>LYNX SHARE 會算出你聽到每個音符的時間：區塊的起點，加上緩衝區，加上音訊裝置的輸出延遲，再加上它前面外掛的延遲。它會在那一刻送出訊息。如果你的合成器的聲音也經由音訊裝置播放，兩者會保持一致。</p>
 <p>停止播放時仍按住的音符會被結束，所以不會有音符卡住。</p>

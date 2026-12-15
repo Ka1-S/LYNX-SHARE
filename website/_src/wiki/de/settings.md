@@ -1,5 +1,5 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Seite Allgemein des Einstellungsfensters, mit den Seitenreitern oben](/assets/img/wiki/settings-general.webp)
@@ -72,7 +72,8 @@ Das Einstellungsfenster hat acht Seiten: Audio, MIDI, Allgemein, Theme, Dateien,
 | `Fehlende Plugins durch LYNX-SHARE-Entsprechungen ersetzen` | Standardmäßig an. Nutzt ein Projekt ein Fremd-Plugin, das nicht installiert ist, lädt der Ersatz von LYNX SHARE mit passenden Einstellungen, wo es einen gibt. Das Projekt behält das Original-Plugin und nutzt es wieder, sobald es installiert ist |
 | `Anzahl offener Plugin-Editoren begrenzen` | Höchstens 25 Plugin-Editor-Fenster bleiben offen. Standardmäßig an |
 | `Absturzberichte` | Nach einem Absturz oder Hänger fragen (Standard), immer senden oder nie senden |
-| `Automatisch nach Updates suchen` | Die Update-Prüfung beim Start, mit `Jetzt suchen` |
+| `Automatisch nach Updates suchen` | Die Update-Prüfung beim Start, mit `Jetzt suchen`. Ist die letzte automatische Prüfung fehlgeschlagen, sagt eine Zeile darunter, wann und warum |
+| `Offline-Modus (keinerlei Netzwerkverbindung)` | Keine Update-Prüfung, kein Hochladen von Absturzberichten, kein Modell-Download und keine Live-Session, ab dem Moment des Einschaltens und bei jedem Start. Der Fenstertitel zeigt `(offline)`, und Weblinks werden kopiert, statt den Browser zu öffnen. `LYNX_OFFLINE=1` oder `--offline` schalten es für einen Lauf ein |
 
 ## Theme
 

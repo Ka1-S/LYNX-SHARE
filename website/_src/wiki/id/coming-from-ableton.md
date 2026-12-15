@@ -10,7 +10,7 @@ Halaman ini juga untuk pengguna Bitwig Studio: grid clip bekerja dengan cara yan
 
 ## Langkah pertamamu
 
-1. **Pilih layout.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Ableton Live atau Bitwig`: Clip-launch layout terbuka. Nanti, `Tampilan › Gaya tata letak › Alur kerja peluncuran klip` beralih ke sana kapan saja.
+1. **Pilih layout.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Ableton Live atau Bitwig`: Clip-launch layout terbuka. Nanti, `Tampilan › Gaya tata letak › Alur kerja peluncuran clip` beralih ke sana kapan saja.
 2. **Isi sebuah slot.** Seret sample atau pattern dari Browser ke sebuah slot, atau klik kanan slot kosong dan pilih `Taruh pattern di sini`.
 3. **Luncurkan.** Klik segitiga di kiri sebuah clip, atau segitiga sebuah scene di kolom `Scene` untuk meluncurkan seluruh barisnya. Atau buka salah satu set `.als`-mu (di bawah).
 
@@ -24,7 +24,7 @@ Yang berbeda dari Live:
 ## Membuka set Live
 
 1. Pilih `File › Buka...` (`Ctrl+O`) dan pilih file `.als`. Set yang disimpan Live 11 dan Live 12 bisa dibaca.
-2. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran klip` untuk bekerja dengan grid clip, tempat clip Session dan scene dari set itu ditaruh.
+2. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran clip` untuk bekerja dengan grid clip, tempat clip Session dan scene dari set itu ditaruh.
 3. Pakai sakelar `Grid / Both / Song` di bilah judul Playlist untuk menampilkan grid, Playlist, atau keduanya.
 4. Pilih `File › Simpan`. Program menanyakan tempat menulis file `.lynx`. File `.als` tidak diubah.
 
@@ -65,7 +65,7 @@ Pilih beberapa clip dan pilih `Buat rantai aksi lanjutan` di menunya (`Ctrl+Shif
 
 - Track MIDI, audio, grup, dan return, tempo, birama, locator, loop, pengaturan mixer (volume, pan, mute, solo, send) beserta otomasinya.
 - Plugin VST2 dan VST3 beserta state-nya, jika plugin yang sama terinstal. Lihat [Plugin pihak ketiga](/wiki/plugins/).
-- Clip Session dan scene, ke dalam grid clip, beserta launch mode, quantization, legato, loop, follow action, dan tombol stop-nya. Untuk menaruhnya di Playlist saja, satu bagian per scene, ubah `Klip sesi dari set Live` di `Opsi › Pengaturan umum...`.
+- Clip Session dan scene, ke dalam grid clip, beserta launch mode, quantization, legato, loop, follow action, dan tombol stop-nya. Untuk menaruhnya di Playlist saja, satu bagian per scene, ubah `Clip sesi dari set Live` di `Opsi › Pengaturan umum...`.
 - Envelope clip MIDI (otomasi clip milik Live), sebagai jalur event dari pattern clip itu. Envelope device yang tidak dikonversi dicantumkan di laporan.
 - Not di luar batas clip. Clip yang diputar sekali menyimpannya, sehingga not itu kembali saat kamu memindahkan batasnya dan saat set diekspor lagi.
 - Warp marker.

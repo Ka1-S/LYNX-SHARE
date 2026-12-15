@@ -45,12 +45,12 @@ Centang `LFO` di bagian atas editor. Sebuah bentuk gelombang kini membentuk nila
 
 | Pengaturan | Fungsinya |
 |---|---|
-| `SPD` | Panjang satu siklus, dalam beat |
+| `KCP` | Panjang satu siklus, dalam beat |
 | `TNS` | Tegangan gelombang |
 | `SKEW` | Skew gelombang |
 | `PW` | Pulse width |
 | `AMNT` | Seberapa jauh LFO menggerakkan nilai |
-| `MUL` | Aktif: LFO dikalikan dengan level envelope. Mati: LFO ditambahkan |
+| `KALI` | Aktif: LFO dikalikan dengan level envelope. Mati: LFO ditambahkan |
 
 ## Event di dalam pattern
 
@@ -80,11 +80,11 @@ Nyalakan perekaman dengan `Otomasi` dicentang di filter rekaman, tekan play, lal
 
 ## Jalur otomasi
 
-Jalur mati secara bawaan. Aktifkan `Jalur otomasi` di menu Playlist. Setiap header track lalu punya tombol yang menambah jalur di bawah track, dan menu kontrol mendapat `Otomasikan di jalur`. Di dalam jalur, klik untuk menambah titik atau seret untuk memindahkannya, klik kanan untuk menghapus titik, dan `Alt`+seret untuk melengkungkan garis. Menu jalur punya `Ke klip otomasi`.
+Jalur mati secara bawaan. Aktifkan `Jalur otomasi` di menu Playlist. Setiap header track lalu punya tombol yang menambah jalur di bawah track, dan menu kontrol mendapat `Otomasikan di jalur`. Di dalam jalur, klik untuk menambah titik atau seret untuk memindahkannya, klik kanan untuk menghapus titik, dan `Alt`+seret untuk melengkungkan garis. Menu jalur punya `Ke clip otomasi`.
 
 ## Baik diketahui
 
-- Clip baru dimulai di seleksi waktu kalau ada, kalau tidak di playhead dalam mode Song. Matikan `Buat klip otomasi di posisi pemutaran` di `Opsi › Pengaturan umum...` untuk mulai dari awal lagu.
+- Clip baru dimulai di seleksi waktu kalau ada, kalau tidak di playhead dalam mode Song. Matikan `Buat clip otomasi di posisi pemutaran` di `Opsi › Pengaturan umum...` untuk mulai dari awal lagu.
 - Beberapa clip pada satu kontrol masing-masing diputar di tempatnya sendiri. Sebelum clip pertamanya, kontrol mempertahankan nilainya sendiri.
 - Di awal sebuah clip, kontrol mencapai nilai baru dalam sekitar 8 ms. FL Studio meluncur ke sana, jadi proyek hasil impor bisa sedikit berbeda di titik-titik itu.
 - Di tempat clip pada kontrol yang sama bertumpuk, clip yang dipilih LYNX SHARE bisa berbeda dari yang dipilih FL Studio.

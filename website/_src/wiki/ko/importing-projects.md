@@ -20,8 +20,8 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 | `.als` (Live 11, 12) | MIDI, 오디오, 그룹, 리턴 트랙, 템포, 박자, 로케이터, 루프, 볼륨, 팬, 뮤트, 솔로, 센드와 그 오토메이션, 세션 클립과 장면, 워프 마커, 랙과 Drum Rack, Live 자체 디바이스 중 많은 수(EQ Eight, Compressor, Glue Compressor, Reverb, Hybrid Reverb, Delay, Grain Delay, Auto Filter, Saturator, Roar, Utility, Simpler, Drift, Operator, Wavetable 등)를 LYNX SHARE 자체의 것으로 | LYNX SHARE에 대응하는 것이 없는 Live 디바이스(Amp, Cabinet, Beat Repeat, Vocoder 등)는 빠지고 목록으로 보여 줍니다 |
 | `.flm` (FL Studio Mobile) | 템포, 박자, 채널마다 믹서 인서트 하나, 레인마다 플레이리스트 트랙 하나, 패턴, 오프셋과 피치가 있는 오디오 클립, 드럼 키트, DW Sampler와 `.dwp` 프로그램, Slicer, MiniSynth, Transistor Bass, 3x Osc, GMSynth, SuperSaw, 이펙트, 오토메이션, 코드 세트 | 다른 FLM 제너레이터는 내장 신스로 재생됩니다 |
 | `.dawproject` (Bitwig Studio, Studio One, Cubase 등) | 트랙, 폴더, 클립, 노트, 워프 마커가 있는 오디오, 오토메이션, 템포, 마커, 센드가 있는 믹서, 클립 그리드로 들어가는 장면, 상태가 담긴 VST3, VST2, CLAP 플러그인. 이 형식의 EQ, 컴프레서, 게이트, 리미터는 LYNX SHARE 자체의 것이 됩니다 | 노트 이펙트, 노트별 표현, 다른 앱 자체의 디바이스는 가져오기 보고서에 나열됩니다 |
-| `.band` (GarageBand 10, GarageBand for iOS) | 트랙, MIDI와 오디오 리전, 템포, 박자, 키, 마커가 되는 섹션, 레벨, 팬, 뮤트를 Simple 레이아웃 트랙으로. GarageBand for iOS에서 만든 Sampler 악기 | 악기 트랙은 내장 신스와 드럼으로 재생됩니다. Drummer 리전, 테이크 폴더, 템포 변경은 목록으로 보여 줍니다. GarageBand 11 및 이전 버전의 프로젝트는 읽을 수 없습니다 |
-| `.blx` (BandLab) | 트랙, 루프가 있는 MIDI와 오디오 리전, 템포, 박자, 키, 볼륨, 팬, 뮤트, 볼륨과 팬 오토메이션, 흔한 이펙트를 Simple 레이아웃 트랙으로 | 악기 트랙은 내장 신스와 드럼으로 재생됩니다. 다른 이펙트와 Mastering 프리셋은 빠지고 목록으로 보여 줍니다. 직접 만든 테스트 프로젝트로만 시험했습니다 |
+| `.band` (GarageBand 10, GarageBand for iOS) | 트랙, MIDI와 오디오 리전, 템포, 박자, 키, 마커가 되는 섹션, 레벨, 팬, 뮤트를 심플 레이아웃 트랙으로. GarageBand for iOS에서 만든 Sampler 악기 | 악기 트랙은 내장 신스와 드럼으로 재생됩니다. Drummer 리전, 테이크 폴더, 템포 변경은 목록으로 보여 줍니다. GarageBand 11 및 이전 버전의 프로젝트는 읽을 수 없습니다 |
+| `.blx` (BandLab) | 트랙, 루프가 있는 MIDI와 오디오 리전, 템포, 박자, 키, 볼륨, 팬, 뮤트, 볼륨과 팬 오토메이션, 흔한 이펙트를 심플 레이아웃 트랙으로 | 악기 트랙은 내장 신스와 드럼으로 재생됩니다. 다른 이펙트와 Mastering 프리셋은 빠지고 목록으로 보여 줍니다. 직접 만든 테스트 프로젝트로만 시험했습니다 |
 | `.mid` | 노트, 박자, 모든 템포 변경 | MIDI 파일에는 사운드가 없습니다. 채널에는 LYNX SHARE 신스 또는 MIDI Out 채널이 지정됩니다 |
 | `.mmp`, `.mmpz` (LMMS 1.2와 1.3) | Song Editor 트랙과 패턴, Beat/Bassline 에디터의 패턴, 샘플 트랙, 볼륨, 팬, 피치, 믹서 레벨, 템포의 오토메이션, 센드가 있는 FX 믹서, TripleOscillator는 3x Osc, AudioFileProcessor는 Sampler, Kicker는 LYNX Kick, Sf2 Player는 LYNX Soundfont, VeSTige는 VST 플러그인으로 | 다른 악기는 빈 Sampler 채널이 됩니다. LADSPA 이펙트, 대부분의 LMMS 이펙트, DrumSynth 샘플, 컨트롤러, 노트 피치 벤드는 가져오기 보고서에 나열됩니다 |
 | `.mod`, `.xm`, `.s3m`, `.it` (트래커 모듈) | 샘플이 있는 Sampler 채널로 된 악기, 패턴, 플레이리스트로 된 오더 리스트, 스피드와 템포, 노트 볼륨, 팬, 딜레이, 컷. 볼륨과 팬 변화는 채널의 이벤트(MOD와 XM)로, 슬라이드, 비브라토, 아르페지오, 피치 엔벨로프는 노트의 피치 곡선으로 | 다른 이펙트와 악기 엔벨로프는 가져오기 보고서에 개수로 나옵니다. `보기 › 트래커`로 노트를 트래커 방식으로 편집합니다 |
@@ -146,7 +146,7 @@ LYNX SHARE는 서드파티 플러그인을 식별자로 먼저 찾고, 다음에
 ## 알아 두면 좋은 점
 
 - `도움말 › 누락된 파일...` 메뉴를 선택하면 나중에 그 창을 다시 열 수 있습니다. `도움말 › 마지막 프로젝트 가져오기 보고서` 메뉴는 근사되었거나 제외되었거나 설치되지 않은 항목을 나열합니다.
-- Live 세트의 세션 클립은 Clip-launch 레이아웃의 클립 그리드로 들어갑니다. `옵션 › 일반 설정...`의 `Live 세트의 세션 클립`를 바꾸면 플레이리스트에 배치됩니다.
+- Live 세트의 세션 클립은 클립 실행 레이아웃의 클립 그리드로 들어갑니다. `옵션 › 일반 설정...`의 `Live 세트의 세션 클립`를 바꾸면 플레이리스트에 배치됩니다.
 
 ## 관련 문서
 

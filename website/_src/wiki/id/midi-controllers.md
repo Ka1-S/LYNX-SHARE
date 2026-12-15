@@ -25,7 +25,7 @@ LYNX SHARE menerima not dan gerakan kontroler dari perangkat input MIDI mana pun
 | `Channel mode performance` | Not pada channel MIDI ini meluncurkan clip Playlist selama mode Performance aktif |
 | `Lompatan marker song` | Not pada channel MIDI ini memindahkan lagu ke sebuah marker, bukan dimainkan |
 | `Jenis kontroler` | `Deteksi otomatis`, `Pengontrol generik` atau sebuah profil kontroler |
-| `Pedal kaki mengatur akhir nada` | Menyala secara bawaan. Pedal sustain (CC 64) atau pedal sostenuto (CC 66) menahan not. Jika dimatikan, pedal diteruskan ke plugin sebagai kontroler |
+| `Pedal kaki mengatur akhir not` | Menyala secara bawaan. Pedal sustain (CC 64) atau pedal sostenuto (CC 66) menahan not. Jika dimatikan, pedal diteruskan ke plugin sebagai kontroler |
 
 ## Menautkan knob ke sebuah kontrol
 
@@ -91,7 +91,7 @@ Profil bawaan ditulis dari dokumentasi masing-masing pembuat. Profil-profil itu 
 MPE masih di tahap pertama. Kontroler MPE memainkan tiap not dengan pitch bend, timbre (CC 74), dan tekanannya sendiri.
 
 1. Di halaman MIDI, buka kotak perangkat yang berbunyi `Channel MIDI mana pun` dan pilih `Pengontrol MPE`.
-2. Di kotak yang muncul di sampingnya, pilih channel anggota, dari `Kanal 2` sampai `Channels 2-16`.
+2. Di kotak yang muncul di sampingnya, pilih channel anggota, dari `Channel 2` sampai `Channels 2-16`.
 3. Mainkan. Untuk merekam, lihat [Merekam](/wiki/recording/).
 
 - Not yang direkam menyimpan satu nilai dari masing-masing: bend-nya sebagai fine pitch, timbre-nya sebagai Mod X, dan tekanan terkuatnya sebagai Mod Y. Bukan berupa kurva.
@@ -104,7 +104,7 @@ MPE masih di tahap pertama. Kontroler MPE memainkan tiap not dengan pitch bend, 
 Dalam [Clip-launch layout](/wiki/layouts/), clip, scene, dan tombol bisa dipetakan seperti di Ableton Live. Tombol `MIDI` dan `Kunci nada` di samping sakelar `Keduanya`, `Grid`, `Song` menyalakan mode ini, begitu juga `Ctrl+M` dan `Ctrl+K`.
 
 1. Tekan `Ctrl+M` untuk MIDI Map Mode, atau `Ctrl+K` untuk Key Map Mode. Setiap elemen yang bisa dipetakan diberi warna, biru untuk MIDI dan oranye untuk tuts.
-2. Klik sebuah elemen: slot clip, scene, tombol stop sebuah track, `Hentikan semua klip`, play, stop, record, `Rekaman Sesi`, metronom, atau knob di mixer Session atau Device View.
+2. Klik sebuah elemen: slot clip, scene, tombol stop sebuah track, `Hentikan semua clip`, play, stop, record, `Rekaman Sesi`, metronom, atau knob di mixer Session atau Device View.
 3. Gerakkan kontrol atau tekan tuts di perangkat MIDI-mu, atau tekan tombol komputer di Key Map Mode. Elemen menampilkan penetapannya, misalnya `1/19` (channel dan kontroler).
 4. Pemetaan dicantumkan sebagai ganti Browser: Channel, Note/Control atau Key, Path, Name, Min, dan Max. Seret Min atau Max, atau klik ganda untuk mengetik nilai. Klik kanan sebuah baris untuk `Balik rentang` dan `Delete`.
 5. Tekan tombol yang sama lagi untuk mengakhiri mode.

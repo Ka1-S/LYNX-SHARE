@@ -1,5 +1,5 @@
 ---
-source: ceb759800e
+source: 8bdc0bcf95
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Okno Nagrywanie pyta, co nagrywać: audio, nuty i automatykę, wszystko albo audio do edytora audio](/assets/img/wiki/record-dialog.webp)
@@ -52,7 +52,7 @@ Zaznacz `Nie pytaj więcej`, żeby zachować wybór. Potem kliknij przycisk nagr
 | `Nagrywaj` | Skąd pobierane jest ujęcie: `Tylko wejście zewnętrzne`, `Wejście zewnętrzne i miksera`, `Po efektach`, `Po EQ`, `Po poziomie i panoramie` lub `Po ścieżce` |
 | `Nagraj też suche wejście jako drugi take (LYNX)` | Zachowuje nieprzetworzone wejście obok przetworzonego ujęcia |
 | `Odsłuch wejścia zewnętrznego` | `Wył.`, `Gdy uzbrojony`, `Auto (gdy uzbrojony, nie podczas odtwarzania)` albo `Wł.` |
-| `Ochrona nagrywania (nie można uzbroić)` | Chroni insert przed przypadkowym uzbrojeniem |
+| `Record safe (can't be armed)` | Chroni insert przed przypadkowym uzbrojeniem |
 
 ## Nagrywanie nut
 
@@ -60,7 +60,7 @@ Nuty pochodzą z klawiatury MIDI, klawiatury komputera (`Ctrl+T`) lub klawiatury
 
 - `Łącz nagrane nuty` (`Ctrl+B`) rozstrzyga między nakładaniem a zastępowaniem. Włączone: nowe nuty dołączają do nut patternu. Wyłączone: stare nuty nagrywanego kanału są czyszczone.
 - `Kwantyzuj nagrane nuty do globalnego przyciągania` jest w opcjach nagrywania.
-- `Wprowadzanie krokowe` (`Ctrl+E`) działa przy zatrzymaniu: każda zagrana nuta trafia do patternu o jeden krok przyciągania dalej. Zobacz [Wprowadzanie krokowe](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Wprowadzanie krokowe` (`Ctrl+E`) działa przy zatrzymaniu: każda zagrana nuta trafia do patternu o jeden krok przyciągania dalej. Jak w FL Studio, `Numpad *` pomija krok (pauza), a `Numpad /` cofa o jeden. Przytrzymaj nutę i naciskaj `Numpad *`, żeby za każdym razem wydłużyć ją o krok. Pedał sustain też pomija krok. Zobacz [Wprowadzanie krokowe](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
 - `Przechwyć MIDI` (`Ctrl+Shift+Alt+R`) wstawia do patternu nuty, które właśnie zagrałeś, choć nagrywanie było wyłączone. Zobacz [Przechwyć to, co właśnie zagrałeś](#capture-what-you-just-played).
 - Pedał sustain (CC 64) i pedał sostenuto (CC 66) przytrzymują grane nuty, a nagrana nuta trwa do chwili, gdy pedał się podnosi. Kanał Layer przekazuje pedał swoim kanałom. Gdy `Pedał steruje wyłączaniem nut` w `Opcje › Ustawienia MIDI...` jest wyłączone, pedał trafia do pluginów jako kontroler.
 - W trybie Song nuty nagrane do klipu patternu dłuższego niż jego pattern zostają tam, gdzie je zagrałeś, a pattern rośnie. Ujęcie nie jest zawijane na pierwsze takty patternu. Przy włączonym `Rozciągnięte klipy patternów zapętlają swój pattern (LYNX)` do pętli trafiają tylko nuty zagrane w taktach, które już miały nuty.
@@ -100,7 +100,7 @@ W [układzie Clip-launch](/wiki/layouts/) ujęcia mogą trafiać do siatki klip�
 
 Przy włączonym `Nagrywanie w pętli` nagrywanie zapętla się nad regionem pętli w trybie Song albo nad patternem w trybie Pattern. Przy wyłączonym nagrywanie biegnie prosto dalej.
 
-Każde przejście nagrywania audio w pętli ląduje na następnej wolnej ścieżce Playlisty, a ścieżki tworzą grupę. `Łącz nagrane nuty` rozstrzyga, co gra po zatrzymaniu: wyłączone wycisza każde przejście, włączone gra wszystkie. Kliknij ścieżkę grupy prawym przyciskiem i wybierz `Utwórz comp z tych ujęć`, żeby złożyć jedno ujęcie z przejść. `Po nagrywaniu w pętli gra tylko ostatnie przejście` w opcjach nagrywania wraca do jednej ścieżki.
+Każde przejście nagrywania audio w pętli ląduje na następnej wolnej ścieżce Playlisty, a ścieżki tworzą grupę. Decydują o tym dwa przełączniki w menu `Nagrywanie na dysk` Miksera, oba domyślnie włączone jak w FL Studio: `Grupuj nagrania z pętli` dodaje kolejne przejścia do grupy pierwszego przejścia, a `Automatycznie nazywaj ścieżki playlisty` nadaje im nazwę i kolor ścieżki pierwszego przejścia. Działają, gdy włączone jest `Automatycznie twórz klip audio`. `Łącz nagrane nuty` rozstrzyga, co gra po zatrzymaniu: wyłączone wycisza każde przejście, włączone gra wszystkie. Kliknij ścieżkę grupy prawym przyciskiem i wybierz `Utwórz comp z tych ujęć`, żeby złożyć jedno ujęcie z przejść. `Po nagrywaniu w pętli gra tylko ostatnie przejście` w opcjach nagrywania wraca do jednej ścieżki.
 
 ## Metronom i odliczanie
 

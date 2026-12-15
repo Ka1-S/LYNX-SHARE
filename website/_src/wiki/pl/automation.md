@@ -19,7 +19,7 @@ Są trzy inne sposoby poruszania elementem sterującym. Zdarzenia to wartości z
 Inne sposoby na ten sam klip:
 
 - `Dodaj › Automatyka ostatnio zmienionego parametru` tworzy klip dla elementu, którym ruszałeś ostatnio.
-- Wskaźnik ostatnio zmienianego elementu oraz `Narzędzia › Ostatnio zmieniany` otwierają to samo menu co prawy klik na elemencie.
+- Wskaźnik ostatnio zmienianego elementu oraz `Narzędzia › Ostatnio zmieniony` otwierają to samo menu co prawy klik na elemencie.
 - Dla pluginu zewnętrznego otwórz menu kanału w Channel Racku albo menu slotu efektu w Mixerze i użyj `Automatyzuj parametr pluginu`. Obok jest `Automatyzuj kontroler MIDI (CC, aftertouch, pitch bend)`.
 
 Żeby znów otworzyć edytor, kliknij klip dwukrotnie albo kliknij go prawym przyciskiem i wybierz `Edytuj punkty...`. To samo robi `Edytuj klip automatyki...` w menu samego elementu.

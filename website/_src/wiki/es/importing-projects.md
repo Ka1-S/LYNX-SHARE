@@ -140,7 +140,7 @@ Para recuperar el plugin real, instálalo, elige `Opciones › Buscar plugins` y
 
 1. Elige el proyecto. Una ventana lista sus pistas de la Playlist y lo que contiene cada una.
 2. Marca las pistas que quieres.
-3. Elige si vienen también `Con inserts del mezclador y efectos` y `Con automatización`, y `Colocarlas en` el inicio de la canción o el inicio de la selección de tiempo.
+3. Elige si vienen también `Con inserts del Mixer y efectos` y `Con automatización`, y `Colocarlas en` el inicio de la canción o el inicio de la selección de tiempo.
 4. Haz clic para importar. Las pistas, canales, patrones e inserts nuevos llegan como un solo paso, así que un solo deshacer los quita todos.
 
 ## Conviene saber

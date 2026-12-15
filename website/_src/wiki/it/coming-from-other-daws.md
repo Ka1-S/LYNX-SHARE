@@ -5,7 +5,7 @@ LYNX SHARE ha tre layout. Se vieni da Logic, Cubase, REAPER, Pro Tools o Studio 
 
 ## I tuoi primi passi
 
-1. **Scegli il layout.** La prima volta che LYNX SHARE si avvia, una scheda di benvenuto chiede da dove vieni. Clicca `Logic, Cubase, REAPER, Pro Tools o Studio One`: il layout semplice si apre sulla scheda Nuova traccia, e il Mixer compare con la tua prima traccia. Più tardi, `Vista › Stile del layout › Flusso semplice` passa ad esso in qualsiasi momento, e `F9` apre il Mixer.
+1. **Scegli il layout.** La prima volta che LYNX SHARE si avvia, una scheda di benvenuto chiede da dove vieni. Clicca `Logic, Cubase, REAPER, Pro Tools o Studio One`: il layout semplice si apre sulla scheda Nuova traccia, e il Mixer compare con la tua prima traccia. Più tardi, `Vista › Stile del layout › Layout Simple` passa ad esso in qualsiasi momento, e `F9` apre il Mixer.
 2. **Aggiungi una traccia.** `+ Aggiungi traccia` offre `Voce / audio`, `Strumento`, `Batteria`, `Sampler`, `Chitarra / basso`, `Importa` e `Loop`. Suona una traccia di strumento con i tasti del computer, la tastiera su schermo o una tastiera MIDI.
 3. **Registra.** Scegli il tuo dispositivo audio in `Opzioni › Impostazioni audio...`, poi vedi [Registra la tua voce](/learn/record-voice/).
 

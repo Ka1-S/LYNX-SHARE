@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Der Mixer](/assets/img/mixer.webp)
@@ -24,7 +24,7 @@ Ziehe im Channel Rack das Routing-Feld des Kanals (oder nutze das Mausrad darauf
 
 Hat der Mixer den Fokus, schickt `Ctrl+L` (`Ausgewählte Kanäle auf diese Spur routen`) die gewählten Kanäle auf das gewählte Insert, und `Ctrl+Shift+L` (`Ausgewählte Kanäle ab dieser Spur routen`) schickt sie auf aufeinanderfolgende Inserts ab diesem.
 
-Um Playlist-Spuren mit Inserts zu paaren, verknüpft `Playlist-Spuren mit Mixer-Spuren verknüpfen` im Playlist-Menü Spur 1 mit Insert 1, Spur 2 mit Insert 2 und so weiter, für das aktuelle Projekt. Zeigst du auf den Kopf einer Playlist-Spur, siehst du, wo ihre Clips zu hören sind (`Routing-Hinweise (LYNX)` unter Settings › LYNX extras).
+Um Playlist-Spuren mit Inserts zu paaren, verknüpft `Playlist-Spuren mit Mixer-Inserts verknüpfen` im Playlist-Menü Spur 1 mit Insert 1, Spur 2 mit Insert 2 und so weiter, für das aktuelle Projekt. Zeigst du auf den Kopf einer Playlist-Spur, siehst du, wo ihre Clips zu hören sind (`Routing-Hinweise (LYNX)` unter Settings › LYNX extras).
 
 ## Inserts auswählen und verschieben
 
@@ -114,6 +114,10 @@ Effekte mit Side-Eingang, etwa ein Kompressor, haben eine Auswahl `Sidechain von
 
 Mixer-Gruppen klappst du mit ihrem Pfeil ein (oder mit `Alt`+Klick alle Gruppen). Ein VCA-Fader bewegt den Pegel seiner Mitglieds-Inserts, die ihre eigenen Fader behalten. Lege einen im Insert-Menü an: Wähle unter Gruppe `VCA › Neuer VCA aus Auswahl`.
 
+## Headroom und Übersteuerungen
+
+Der Mixer rechnet mit 32-Bit-Gleitkomma, daher kann eine Spur oder der Master über 0 dB gehen und später ohne Schaden wieder herunterkommen. Die Obergrenze liegt am Ausgang: Die Soundkarte sowie 16-Bit- oder 24-Bit-WAV-, FLAC-, AIFF-, MP3-, OGG- und M4A-Exporte schneiden jedes Sample über Vollaussteuerung auf genau Vollaussteuerung ab. LYNX SHARE hat keinen versteckten Soft-Clipper auf dem Master, daher klingen Übersteuerungen, die den Ausgang erreichen, hart, und die Master-Anzeige wird rot, wenn sie auftreten. Ein 32-Bit-Float-WAV behält die Übersteuerungen. Um sauber zu bleiben, lass auf dem Master ein paar dB Headroom: Zieh die Spur-Fader herunter oder beende die Kette des Masters mit einem Limiter.
+
 ## Aufnahme
 
 Jedes Insert hat einen Button zum Scharfschalten der Aufnahme: den Punkt in der Symbolreihe unter seinem Streifen und den Button neben dem Eingangsfeld des Effektbereichs. Ist ein Insert scharf, nehmen Rec und Wiedergabe seinen Audioeingang in einen Playlist-Clip auf. Ein scharfes Insert ohne Eingang nimmt das Audio auf, das in es geleitet wird, an der Stelle, die im Menü des Eingangsfelds gewählt ist (standardmäßig `Nach dem EQ`), sodass du ein Insert bouncen kannst, während du zuhörst. `Shift+R` schaltet das gewählte Insert scharf und startet die Aufnahme in einem Schritt. Siehe [Aufnahme](/wiki/recording/).
@@ -145,7 +149,7 @@ Wählst du für ein Insert einen externen Eingang, das auch anderes Audio aufnim
 - `Ctrl+L` macht im Channel Rack und im Mixer Unterschiedliches. Im Rack wählt es freie Inserts. Im Mixer nutzt es das gewählte Insert.
 - Die Routing-Schalter erscheinen auf den anderen Streifen, nicht auf dem gewählten.
 - Das Limit sind 500 Inserts pro Projekt und bis zu 25 Effekt-Slots pro Insert (bei FL Studio sind es standardmäßig 10). `.flp`- und `.flm`-Dateien enthalten FLs 10 Slots, ein `.flp`-Export führt Effekte jenseits von Slot 10 daher als verworfen auf.
-- `Anzahl der Effekt-Slots neuer Mixer-Spuren` unter `Optionen › Allgemeine Einstellungen` legt fest, mit wie vielen Slots (1 bis 25, Standard 10) die Inserts beginnen, die du hinzufügst.
+- `Anzahl der Effekt-Slots neuer Mixer-Inserts` unter `Optionen › Allgemeine Einstellungen` legt fest, mit wie vielen Slots (1 bis 25, Standard 10) die Inserts beginnen, die du hinzufügst.
 - Die Aufnahme von Edison wird als WAV-Datei im Ordner des Projekts gespeichert, nicht in der Projektdatei.
 - Der Session-Mixer unter dem Clip-Raster gehört nur zum Clip-Launch-Layout. Er zeigt dieselben Inserts wie dieser Mixer. Siehe [Layouts](/wiki/layouts/).
 

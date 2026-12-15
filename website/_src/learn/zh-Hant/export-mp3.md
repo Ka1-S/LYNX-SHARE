@@ -1,5 +1,5 @@
 ---
-source: 8ce9b49e0a
+source: 6a0f41e2c1
 ---
 ## 開啟匯出視窗
 
@@ -23,5 +23,10 @@ source: 8ce9b49e0a
 
 1. 點擊 `匯出...` 並選擇儲存位置。LYNX 的渲染速度比即時更快。
 2. 完成後，提示列會顯示檔案的位置。
+
+## 檔案聽起來會和播放時一樣嗎？
+
+1. 開啟 `所有外掛使用HQ`（預設）時，取樣器和部分內建外掛（例如 Sytrus、3x Osc 和 Ogun）會以比播放時更精細的品質算繪。檔案可能與你聽到的略有不同。取消勾選它，就能以播放品質原樣匯出。
+2. 會改變的外掛清單請參閱[匯出](/wiki/exporting/#export-quality-what-can-sound-different-from-playback)。
 
 另見[匯出](/wiki/exporting/)。

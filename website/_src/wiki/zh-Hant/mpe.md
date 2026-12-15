@@ -2,13 +2,13 @@
 source: 47827f9132
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-MPE（MIDI Polyphonic Expression，MIDI 複音表情）讓每個音符都有自己的彎音、滑動和壓力，就像 Seaboard、Linnstrument 或 Push 3 的演奏方式。這是 LYNX SHARE 新增的功能：FL Studio 沒有 MPE 開關。LYNX SHARE 把 MPE 對應到鋼琴捲簾原本就有的音符屬性上。
+MPE（MIDI Polyphonic Expression，MIDI 複音表情）讓每個音符都有自己的彎音、滑動和壓力，就像 Seaboard、Linnstrument 或 Push 3 的演奏方式。這是 LYNX SHARE 新增的功能：FL Studio 沒有 MPE 開關。LYNX SHARE 把 MPE 對應到鋼琴捲軸原本就有的音符屬性上。
 
 ## 每個手勢會變成什麼
 
 | 在控制器上 | MIDI 訊息 | 音符的屬性 | 在哪裡看到 |
 |---|---|---|---|
-| 手指橫向滑動或彎動琴鍵 | 音符自己通道上的彎音 | `微調音高`，單位為音分 | 鋼琴捲簾的通道方塊：`微調音高` |
+| 手指橫向滑動或彎動琴鍵 | 音符自己通道上的彎音 | `微調音高`，單位為音分 | 鋼琴捲軸的通道方塊：`微調音高` |
 | 手指上下滑動（滑音、音色） | CC 74 | `Mod X` | 通道方塊：`Mod X` |
 | 按下後再用力按 | 通道壓力 | `Mod Y` | 通道方塊：`Mod Y` |
 
@@ -29,7 +29,7 @@ Sampler 和 LYNX SHARE 內建的合成器會跟隨微調音高、`Mod X` 和 `Mo
 
 ## 錄製與編輯
 
-錄下的音符，每個音符的這三項各保留一個值。它們在[鋼琴捲簾](/wiki/piano-roll/)中顯示為一般音符，並可用通道方塊編輯。
+錄下的音符，每個音符的這三項各保留一個值。它們在[鋼琴捲軸](/wiki/piano-roll/)中顯示為一般音符，並可用通道方塊編輯。
 
 在片段啟動版面的片段檢視中，`MPE` 分頁會顯示每個音符的曲線。帶有逐音符表情的 Live 套裝會連同它們的曲線一起開啟。這個分頁有 `滑音`、`壓力`、`力度` 和 `釋放力度` 的通道，可從 `顯示通道:` 選單選擇。在通道中，點擊線條可新增一個點，拖曳點可移動它，按兩下可刪除它。`B` 是繪製模式：拖曳即可畫出曲線。曲線涵蓋彎音、滑音和壓力。
 
@@ -42,5 +42,5 @@ Sampler 和 LYNX SHARE 內建的合成器會跟隨微調音高、`Mod X` 和 `Mo
 ## 相關頁面
 
 - [MIDI 控制器](/wiki/midi-controllers/)
-- [鋼琴捲簾](/wiki/piano-roll/)
+- [鋼琴捲軸](/wiki/piano-roll/)
 - [版面](/wiki/layouts/)

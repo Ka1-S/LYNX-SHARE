@@ -1,5 +1,5 @@
 ---
-source: 27f9c5cb3c
+source: 76d8d7206a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A Playlist com clipes nas faixas](/assets/img/playlist.webp)
@@ -53,6 +53,17 @@ As letras funcionam enquanto o piano do teclado de digitação (`Ctrl+T`) está 
 - `Tornar único como amostra` no menu de um clipe de áudio dá ao clipe um arquivo novo com o que ele tocava, com o pitch, o stretch e o reverso já gravados no áudio.
 - Um clipe de áudio com warp markers os mostra como pequenas bandeiras na borda de cima. Arraste uma bandeira para o lado para mover o marcador.
 
+### Quando o Auto-warp erra o tempo
+
+O Auto-warp lê o tempo primeiro do nome do arquivo (`loop_140bpm.wav`), senão do áudio. Só pelo áudio ele pode cair num tempo aparentado em vez do certo: metade ou o dobro (70 em vez de 140 BPM), ou dois terços ou três meios (um shuffle lido como reto). O clipe então toca duas vezes mais rápido, na metade da velocidade ou fora do tempo. Para corrigir, abra o clipe no editor de áudio (`Editar sample` no menu do clipe), ligue `Marcadores de warp › Mostrar marcadores de warp` no menu dele e clique com o botão direito na faixa de warp acima da onda, no primeiro tempo forte. Os mesmos comandos estão em `Marcadores de warp`:
+
+- `Warp from here (start at … BPM)` faz o warp de novo, partindo do tempo do projeto. Ajuste antes o tempo do projeto ao tempo real do loop quando você o souber.
+- `Warp … BPM from here` põe os marcadores direto no tempo do projeto, sem análise. Use para um loop tocado com metrônomo.
+- `Warp as …-bar loop` encaixa o arquivo inteiro nesse número de compassos. Use para um loop que tem exatamente 1, 2, 4 ou 8 compassos.
+- `Definir 1.1.1 aqui` move o início do compasso para o marcador quando o tempo está certo mas o clipe começa meio tempo fora.
+
+`Remover todos os marcadores de warp` e `Ctrl+Z` devolvem o clipe a como ele estava.
+
 ## Menus Edit e Select
 
 O menu da Playlist tem um submenu `Editar` e um `Selecionar`. `Editar` guarda os comandos de clipe: recortar, copiar e colar, `Deslocar para a esquerda`, `Deslocar para a direita`, `Deslocar para cima`, `Deslocar para baixo`, `Tornar único`, `Tornar único como amostra`, `Inserir espaço`, `Excluir espaço`, os comandos de mesclagem e as opções de fade. `Selecionar` tem `Selecionar pela fonte selecionada` (`Shift+C`), `Inverter seleção` (`Shift+I`), `Desmarcar` (`Ctrl+D`), os clipes mudos e os sobrepostos, e `Laço mágico`. Com `Laço mágico` ligado, mova o mouse em volta dos clipes, num laço, sem apertar botão, para selecioná-los.
@@ -63,11 +74,11 @@ No cabeçalho de uma faixa, o clique seleciona, `Ctrl`+clique adiciona ou remove
 
 Um arraste simples no cabeçalho de uma faixa move a faixa para cima ou para baixo, com o grupo dela; arrastada para a direita ou para a esquerda, ela entra em um grupo ou sai dele. É `Arrastar o cabeçalho de uma faixa move a faixa (LYNX)` em Settings › LYNX extras, ligado por padrão. O FL Studio não faz nada com esse arraste, e com o extra desligado só `Alt`+arrastar move uma faixa. `Alt+Up` e `Alt+Down` movem as faixas selecionadas.
 
-Com `Vincular faixas da Playlist às trilhas do mixer` ligado, o mudo de uma faixa e o interruptor da faixa do mixer dela andam juntos: silenciar um silencia o outro, então os dois sempre mostram o mesmo estado.
+Com `Vincular faixas da Playlist às faixas do mixer` ligado, o mudo de uma faixa e o interruptor da faixa do mixer dela andam juntos: silenciar um silencia o outro, então os dois sempre mostram o mesmo estado.
 
-`Exibir` no menu da Playlist escolhe o que os cabeçalhos das faixas mostram: `Mostrar controles nas trilhas de áudio`, `Mostrar níveis nas trilhas de áudio` e `Mostrar níveis nas trilhas de instrumento`.
+`Exibir` no menu da Playlist escolhe o que os cabeçalhos das faixas mostram: `Mostrar controles nas faixas de áudio`, `Mostrar níveis nas faixas de áudio` e `Mostrar níveis nas faixas de instrumento`.
 
-`Modo da trilha` no menu da faixa faz de uma faixa `Não atribuída`, uma `Trilha de áudio` ou uma `Trilha de instrumento`, como no FL Studio. `Trilha de áudio` lista `Nova(s) trilha(s) do mixer` primeiro e depois cada insert do mixer por número e nome. A escolha vale para todas as faixas selecionadas. `Trilha de instrumento` tem `Usar canal existente`, `Mais plugins...` e a lista de instrumentos do Channel Rack.
+`Modo da faixa` no menu da faixa faz de uma faixa `Não atribuída`, uma `Faixa de áudio` ou uma `Faixa de instrumento`, como no FL Studio. `Faixa de áudio` lista `Nova(s) faixa(s) do mixer` primeiro e depois cada insert do mixer por número e nome. A escolha vale para todas as faixas selecionadas. `Faixa de instrumento` tem `Usar canal existente`, `Mais plugins...` e a lista de instrumentos do Channel Rack.
 
 O `+` no canto superior esquerdo dos cabeçalhos de faixa abre as mesmas opções para uma faixa nova: `Adicionar faixa de áudio`, `Mais plugins...` e os instrumentos. Um clique com o botão direito em `+` adiciona uma faixa de áudio na hora.
 

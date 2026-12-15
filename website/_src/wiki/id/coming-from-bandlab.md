@@ -30,8 +30,8 @@ Pilih **tata letak sederhana**. Isinya satu jendela dengan track-mu di linimasa,
 | Di aplikasi-aplikasi itu | Di tata letak sederhana LYNX SHARE |
 |---|---|
 | Tampilan track atau Mix Editor | Linimasa: satu track per suara atau instrumen |
-| Menambah track | `+ Tambah trek`: `Vokal / audio`, `Instrumen`, `Drum`, `Sampler`, `Gitar / bass`, `Impor`, `Loop` |
-| Drum machine atau step sequencer | Tab `Drum Machine` di track Drums: kisi step, pattern A sampai H, panjang, dan swing |
+| Menambah track | `+ Tambah track`: `Vokal / audio`, `Instrumen`, `Drum`, `Sampler`, `Gitar / bass`, `Impor`, `Loop` |
+| Drum machine atau step sequencer | Tab `Mesin drum` di track Drums: kisi step, pattern A sampai H, panjang, dan swing |
 | Pad drum | 16 pad track Sampler, dimainkan dengan tombol komputer |
 | Pustaka loop | `Loop`: seret loop ke linimasa. Loop mengikuti tempo dan kunci nada proyek |
 | Piano roll | Tab `Editor` di dock, atau `Buka di Piano Roll` untuk semua alat |
@@ -50,7 +50,7 @@ Pilih **tata letak sederhana**. Isinya satu jendela dengan track-mu di linimasa,
 - **FL Studio Mobile** (`.flm`): `File › Buka...` membukanya. Impornya sebagian: tempo, track, pattern, clip audio, drum kit, DW Sampler, Slicer, MiniSynth, Transistor Bass, 3x Osc, GMSynth, SuperSaw, dan efek FLM ikut masuk. Instrumen FLM lainnya dimainkan oleh synth bawaan LYNX SHARE. `File › Simpan salinan sebagai proyek FL Studio Mobile (.flm)...` menulis salinan kembali untuk FL Studio Mobile.
 - **GarageBand** (`.band`, dari GarageBand 10 atau GarageBand untuk iOS): `File › Buka...` membukanya sebagai track tata letak sederhana dengan region, tempo, kunci nada, dan mix-nya. Track instrumen dimainkan oleh synth dan drum bawaan LYNX SHARE, karena GarageBand tidak menyimpan suaranya dalam bentuk yang bisa dibaca program lain.
 - **BandLab** (`.blx`, proyek yang diunduh oleh Cakewalk atau Sonar): `File › Buka...` membukanya sebagai track tata letak sederhana dengan region, tempo, kunci nada, mix, otomasi volume dan pan, serta efek yang umum. Suara instrumen BandLab dan efek lainnya tercantum di laporan impor.
-- **Stem dari aplikasi apa pun**: ekspor track sebagai file audio atau MIDI, taruh di satu folder, lalu klik `+ Tambah trek`, dan `Folder...` di samping `Impor`. Setiap file menjadi track yang dimulai dari awal.
+- **Stem dari aplikasi apa pun**: ekspor track sebagai file audio atau MIDI, taruh di satu folder, lalu klik `+ Tambah track`, dan `Folder...` di samping `Impor`. Setiap file menjadi track yang dimulai dari awal.
 
 `Bantuan › Laporan impor proyek terakhir` mencantumkan apa yang diperkirakan atau dilewati. Lihat [Format file](/wiki/file-formats/).
 

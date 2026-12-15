@@ -1,30 +1,30 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![Jendela Kelola pintasan: daftar aksi yang bisa dicari beserta tombol masing-masing](/assets/img/wiki/shortcuts.webp)
 
-Ini adalah tombol bawaan di 0.1.33 alpha. `Bantuan › Pintasan` (`F1`) menampilkan daftar pintasan di dalam aplikasi. `Opsi › Kelola pintasan...` membuka editor pada gambar, tempat kamu mengubahnya.
+Ini adalah tombol bawaan di 0.1.33 alpha. `Bantuan › Pintasan` (`F1`) menampilkan daftar pintasan di dalam aplikasi. `Opsi › Kelola pintasan...` membuka editor pada gambar, tempat Anda mengubahnya.
 
-> Di macOS aplikasi menampilkan tombol dengan nama Mac: Ctrl ditampilkan sebagai ⌘ dan Alt sebagai ⌥, baik di menu, petunjuk, tooltip, maupun kotak pencarian. Teks yang menyebut sebuah pintasan menampilkan tombol yang kamu atur sendiri.
+> Di macOS aplikasi menampilkan tombol dengan nama Mac: Ctrl ditampilkan sebagai ⌘ dan Alt sebagai ⌥, baik di menu, petunjuk, tooltip, maupun kotak pencarian. Teks yang menyebut sebuah pintasan menampilkan tombol yang Anda atur sendiri.
 
 ## Mengubah pintasan
 
 1. Pilih `Opsi › Kelola pintasan...`.
-2. Ketik aksi atau tombol, misalnya `Ctrl+L`, di kotak pencarian. Daftar di sebelahnya membatasi pencarian ke satu tempat, dan `Hanya yang diubah` menampilkan yang sudah kamu ubah.
+2. Ketik aksi atau tombol, misalnya `Ctrl+L`, di kotak pencarian. Daftar di sebelahnya membatasi pencarian ke satu tempat, dan `Hanya yang diubah` menampilkan yang sudah Anda ubah.
 3. Klik aksinya.
 4. Klik `Ubah` untuk mengganti tombolnya, atau `Tambah pintasan` untuk memberinya yang kedua, lalu tekan tombol barunya. `Esc` membatalkan.
-5. Jika tombol itu sudah dipakai di tempat yang sama, sebuah pesan menyebutkan aksi lainnya dan memungkinkan kamu memindahkannya.
+5. Jika tombol itu sudah dipakai di tempat yang sama, sebuah pesan menyebutkan aksi lainnya dan memungkinkan Anda memindahkannya.
 
-`Hapus` menghapus tombol sebuah aksi. `Reset ke bawaan` memulihkan satu aksi dan `Reset semua...` memulihkan semuanya. Perubahanmu disimpan di `keys.json` di folder pengaturan (`%APPDATA%\LYNX` di Windows, `~/Library/Application Support/LYNX` di macOS, `~/.config/LYNX` di Linux). `Buka keys.json` membuka file itu.
+`Hapus` menghapus tombol sebuah aksi. `Reset ke bawaan` memulihkan satu aksi dan `Reset semua...` memulihkan semuanya. Perubahan Anda disimpan di `keys.json` di folder pengaturan (`%APPDATA%\LYNX` di Windows, `~/Library/Application Support/LYNX` di macOS, `~/.config/LYNX` di Linux). `Buka keys.json` membuka file itu.
 
-## Tombol yang dipegang sistemmu
+## Tombol yang dipegang sistem Anda
 
-LYNX SHARE menyerahkan tombol macOS, GNOME, dan KDE Plasma kepada sistem. Jika sistem memakai salah satu tombol FL Studio, aksinya mendapat tombol lain, yaitu tombol FL Studio for Mac jika ia punya sendiri. Windows mempertahankan setiap tombol FL Studio. Tombol yang kamu atur sendiri tetap milikmu, dan `Kelola pintasan` memperingatkan sebelum kamu memberi sebuah aksi tombol yang dipegang sistem.
+LYNX SHARE menyerahkan tombol macOS, GNOME, dan KDE Plasma kepada sistem. Jika sistem memakai salah satu tombol FL Studio, aksinya mendapat tombol lain, yaitu tombol FL Studio for Mac jika ia memiliki sendiri. Windows mempertahankan setiap tombol FL Studio. Tombol yang Anda atur sendiri tetap milik Anda, dan `Kelola pintasan` memperingatkan sebelum Anda memberi sebuah aksi tombol yang dipegang sistem.
 
 | Sistem | Yang berubah |
 |---|---|
-| macOS | Kuantisasi cepat `⌥⌘Q` (Piano roll dan Playlist), Hentikan suara `⇧⌘H`, Putar atau jeda `⇧⌘Space`, Riwayat urungkan `⌥⇧⌘H`, Ekspor › Master `⌥⇧⌘M`. Metronom dan Impor MIDI di Piano roll tidak punya tombol. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space`, dan `⌃⌘F` melakukan apa yang dilakukan macOS |
-| GNOME | Browser `Shift+Alt+F8`, Keyboard sentuh `Shift+Alt+F7`. Tangkap MIDI tidak punya tombol |
+| macOS | Kuantisasi cepat `⌥⌘Q` (Piano roll dan Playlist), Hentikan suara `⇧⌘H`, Putar atau jeda `⇧⌘Space`, Riwayat urungkan `⌥⇧⌘H`, Ekspor › Master `⌥⇧⌘M`. Metronom dan Impor MIDI di Piano roll tidak memiliki tombol. `⌘Q`, `⌘H`, `⌘M`, `⌘W`, `⌘Space`, dan `⌃⌘F` melakukan apa yang dilakukan macOS |
+| GNOME | Browser `Shift+Alt+F8`, Keyboard sentuh `Shift+Alt+F7`. Tangkap MIDI tidak memiliki tombol |
 | KDE Plasma | `Ctrl+Shift+F4` (pattern kosong berikutnya, tanpa memberi nama), `Ctrl+Shift+F12` (menutup semua jendela kecuali yang sedang fokus), dan `Ctrl+Shift+Alt+L` (tampilan detail) menggantikan `Ctrl+F4`, `Ctrl+F12`, dan `Ctrl+Alt+L` |
 
 ## Transport dan rekaman
@@ -42,6 +42,7 @@ LYNX SHARE menyerahkan tombol macOS, GNOME, dan KDE Plasma kepada sistem. Jika s
 | `Ctrl+I` | Rekaman menunggu not pertama, aktif atau mati |
 | `Ctrl+B` | Blend not yang direkam aktif atau mati |
 | `Ctrl+E` | Input per langkah aktif atau mati |
+| `Numpad *` / `Numpad /` | Input per langkah: lompati satu step (jeda, atau not yang ditahan lebih lama) / mundur satu step |
 | `Ctrl+H` | Hentikan suara (matikan semua not) |
 | `Ctrl+T` | Keyboard ketik menjadi piano, aktif atau mati |
 | `Alt+Numpad *` / `Alt+Numpad /` | Lompat ke marker song berikutnya atau sebelumnya |
@@ -141,7 +142,7 @@ Tombol-tombol ini hanya berfungsi di alur kerja Peluncuran klip.
 | `P` `B` `N` `D` `T` `C` `E` `Z` `Y` | Pensil, Kuas, Kuas drum, Penghapus, Mute, Pisau, Laso, Zoom, Dengarkan |
 | `S` | Not slide aktif atau mati (untuk not baru) |
 | `G` / `K` | Channel sebelumnya, berikutnya |
-| `H` / `J` | Channel sebelumnya, berikutnya yang punya not |
+| `H` / `J` | Channel sebelumnya, berikutnya yang memiliki not |
 | `Ctrl+A` | Pilih semua |
 | `Ctrl+D` atau `Esc` | Batalkan pilihan |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Salin, potong, tempel |
@@ -281,7 +282,7 @@ Setiap tombol membuka dialog satu alat not di Piano Roll.
 
 - Selagi piano keyboard ketik aktif, tombolnya memainkan not dan sebagian besar pintasan satu huruf dijeda (`L` tetap bekerja). Matikan dengan `Ctrl+T`.
 - Sebuah pintasan bekerja di mana saja atau di satu jendela. Pintasan milik sebuah jendela menang atas tombol yang sama yang berlaku di mana saja, selagi jendela itu fokus.
-- Beberapa aksi tidak punya tombol default, misalnya Palet tambah cepat. Beri tombol di editor.
+- Beberapa aksi tidak memiliki tombol default, misalnya Palet tambah cepat. Beri tombol di editor.
 - Di Playlist, tombol yang memindahkan clip memindahkan semua clip jika tidak ada yang dipilih. Langkah halus `Alt+Left` dan `Alt+Right` adalah satu piksel pada zoom saat ini.
 - Pintasan LYNX SHARE juga berfungsi saat jendela plugin sedang fokus, misalnya `Space`. Huruf dan angka biasa lebih dulu masuk ke plugin, dan `Esc` menutup jendelanya.
 

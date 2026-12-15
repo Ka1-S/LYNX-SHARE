@@ -45,12 +45,12 @@ Marque `LFO` no alto do editor. Agora uma forma de onda molda o valor do clipe, 
 
 | Opção | O que faz |
 |---|---|
-| `SPD` | A duração de um ciclo, em tempos |
-| `TNS` | Tensão da onda |
-| `SKEW` | Inclinação da onda |
+| `VELOC.` | A duração de um ciclo, em tempos |
+| `TENS.` | Tensão da onda |
+| `DESVIO` | Inclinação da onda |
 | `LP` | Largura de pulso |
 | `AMNT` | Quanto o LFO move o valor |
-| `MUL` | Ligado: o LFO é multiplicado pelo nível do envelope. Desligado: é somado |
+| `MULT` | Ligado: o LFO é multiplicado pelo nível do envelope. Desligado: é somado |
 
 ## Eventos em um pattern
 

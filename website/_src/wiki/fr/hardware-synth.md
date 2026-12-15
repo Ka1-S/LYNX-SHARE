@@ -22,7 +22,7 @@ La fenêtre montre 72 commandes sur 8 pages, 9 potards par page.
 |---|---|
 | Notes | Note on et note off. `Associer la couleur de la note au canal MIDI` envoie chaque note sur le canal de sa couleur |
 | Patch et `Bank MSB / LSB` | Program change, avec un bank select facultatif d'abord |
-| Commandes | Chaque potard envoie un contrôleur (CC), un RPN, un NRPN, un aftertouch de canal ou une note. Faites un clic droit sur un potard et choisissez `Configurer...` pour régler son `Type`, son `Contrôleur`, son `Étendue` et son `Canal forcé` |
+| Commandes | Chaque potard envoie un contrôleur (CC), un RPN, un NRPN, un aftertouch de canal ou une note. Faites un clic droit sur un potard et choisissez `Configurer...` pour régler son `Type`, son `Contrôleur`, son `Plage` et son `Canal forcé` |
 | `Envoyer pan, volume et hauteur` | Le pan, le volume et la hauteur propres au canal sortent en CC 10, CC 7 et pitch bend |
 | `Réinitialiser` | Envoie all controllers off (CC 121) et le reste de la réinitialisation |
 | `Envoyer toutes les valeurs des contrôles maintenant` | Dans le menu `Options`. Renvoie la valeur de chaque commande active |

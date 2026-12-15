@@ -42,6 +42,11 @@ VST/VST3/CLAP, ASIO, WASAPI, ALSA, JACK, LYNX), file extensions, units (Hz, kHz,
 names (C4, F#), MIDI terms (MIDI, CC, NRPN, MPE), LFO, EQ, LED, Q, preset/algorithm names in "|" lists
 (Concert Hall, Plate…, amp/tape model names such as Glass valve, Stack 68). The "Pattern" / "Song" transport
 labels are translated as パターン / ソング.
+The full list of entries that stay in English on purpose (with categories) is
+[english-kept/ja.txt](english-kept/ja.txt): Pocket effect and FL / Live plugin names, Live's own Clip-launch labels
+(Groove Pool, Auto Select, Main Out / Cue Out…), mode / room / voicing lists, crossfader curve names and parameter
+names that the plugin itself shows in English (Mod Amt P1-1, Fl1 Cutoff…). Short knob captions of LYNX's plugin
+panels are translated (Smp rate = サンプルレート, Bass xover = 低域クロス, Up thres = アップ閾値).
 
 ## Terms
 
@@ -186,3 +191,11 @@ labels are translated as パターン / ソング.
 | Mod X / Mod Y | Mod X / Mod Y | kept |
 | SoundFont | SoundFont | kept |
 | CPU | CPU | |
+| Mixer (window, also in prose) | ミキサー | never Latin "Mixer"; Mixer menu = ミキサーメニュー |
+| Browser (window) | ブラウザー | with the long-vowel mark; Loop Browser = ループブラウザー |
+| Pattern layout / Clip-launch layout | パターンレイアウト / クリップ起動レイアウト | |
+| Pattern / Song (switch) | パターン / ソング | Pattern Blocks = パターンブロック |
+| quantize | クオンタイズ | not クォンタイズ |
+| delay (a time, verb "delays") | 遅延 / 遅延させる | the delay EFFECT = ディレイ |
+| dry (sound) | ドライ / ドライ音 | not 原音 |
+| note values | 4分音符, 8分音符, 16分音符, 32分音符 | "1/4 Note" too |

@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![Het venster Sneltoetsen beheren: een doorzoekbare lijst van acties met de toetsen van elke actie](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ LYNX SHARE laat de toetsen van macOS, GNOME en KDE Plasma aan het systeem. Waar 
 | `Ctrl+I` | Opname wacht op de eerste noot, aan of uit |
 | `Ctrl+B` | Opgenomen noten mengen aan of uit |
 | `Ctrl+E` | Stapinvoer aan of uit |
+| `Numpad *` / `Numpad /` | Stapinvoer: een stap overslaan (een rust of een langer vastgehouden noot) / een stap terug |
 | `Ctrl+H` | Geluid stoppen (alle noten uit) |
 | `Ctrl+T` | Typtoetsenbord als piano aan of uit |
 | `Alt+Numpad *` / `Alt+Numpad /` | Naar de volgende of vorige songmarker springen |
@@ -129,7 +130,7 @@ Deze toetsen werken alleen in de Clipstart-lay-out.
 | `Alt+C` | De geselecteerde kanalen klonen |
 | `Alt+Del` | De geselecteerde kanalen verwijderen |
 | `Alt+G` | De geselecteerde kanalen groeperen |
-| `Ctrl+L` | Naar vrij mixerspoor leiden (de geselecteerde kanalen krijgen vrije Mixer-inserts) |
+| `Ctrl+L` | Naar vrije mixertrack leiden (de geselecteerde kanalen krijgen vrije Mixer-inserts) |
 | `Ctrl+K` | Step-grafiekbanen aan of uit |
 | `1` tot `0` | Kanaal 1 tot 10 muten of unmuten |
 | `Ctrl+1` tot `Ctrl+0` | Kanaal 1 tot 10 solo zetten |

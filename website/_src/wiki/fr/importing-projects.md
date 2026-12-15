@@ -140,7 +140,7 @@ Pour récupérer le vrai plugin, installez-le, choisissez `Options › Recherche
 
 1. Choisissez le projet. Une fenêtre liste ses pistes de Playlist et ce que contient chacune.
 2. Cochez les pistes voulues.
-3. Choisissez si `Avec les inserts de la console et les effets` et `Avec l'automation` viennent aussi, et `Les placer au` le début du morceau ou le début de la sélection de temps.
+3. Choisissez si `Avec les inserts du Mixer et les effets` et `Avec l'automation` viennent aussi, et `Les placer au` le début du morceau ou le début de la sélection de temps.
 4. Cliquez pour importer. Les nouvelles pistes, canaux, patterns et inserts arrivent en une seule étape, donc un seul annuler les retire tous.
 
 ## À savoir

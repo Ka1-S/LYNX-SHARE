@@ -26,7 +26,7 @@ inline constexpr Table downloaderTables[] = {
     { "de", dl_de, 3331, 11068 },
     { "es", dl_es, 3178, 10999 },
     { "fr", dl_fr, 3272, 11463 },
-    { "id", dl_id, 3043, 10344 },
+    { "id", dl_id, 3044, 10362 },
     { "it", dl_it, 3120, 10790 },
     { "ja", dl_ja, 3626, 12969 },
     { "ko", dl_ko, 3461, 11534 },

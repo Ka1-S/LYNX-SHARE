@@ -251,7 +251,7 @@
 "Ausgangspegel, Mono- oder Poly-Modus, Legato, die Stimmenzahl (2 bis 12) und die Zahl der gestapelten Stimmen."
 ],
 [
-"Modulation matrix",
+"Modulationsmatrix",
 "Quellen: die Hüllkurven und LFOs jeder Engine, Velocity, Taste, Pitch Bend, Druck, Modulationsrad, Zufall sowie MPE-Notentonhöhe, -Slide und -Druck. Ziele: die Regler beider Engines."
 ]
 ],
@@ -538,7 +538,7 @@
 "Ein tempo-synchroner LFO mit Rate, Form, Betrag und Ziel."
 ],
 [
-"Choir",
+"Chor",
 "Bis zu vier verstimmte Kopien pro Stimme, mit Skalierung, Detune und Stereobreite."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Attack und Release des Hüllkurvenfolgers. USE1 lässt ihn dem Ausgang von Einheit 1 statt dem Plugin-Eingang folgen."
 ],
 [
-"CENTER",
+"MITTE",
 "Entfernt den DC-Offset vom Ausgang."
 ],
 [
@@ -7098,7 +7098,7 @@
 "Release des Lautstärkefolgers."
 ],
 [
-"TNS",
+"SPN",
 "Tension der Lautstärkekurve."
 ],
 [
@@ -8485,7 +8485,7 @@
 "Öffnet den Längen-Dialog."
 ],
 [
-"An Playlist senden",
+"An die Playlist senden",
 "Sendet das Ergebnis als Audioclip an die Playlist."
 ],
 [
@@ -8507,7 +8507,7 @@
 "Wählt die Audiodatei zum Bearbeiten."
 ],
 [
-"Analysieren",
+"Analyse",
 "Findet die Noten neu und verwirft die Noten-Bearbeitungen."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Ausgangspegel, in dB angezeigt."
 ],
 [
-"Meters",
+"Pegelanzeigen",
 "Zeigen den Pegel des linken und des rechten Kanals."
 ]
 ],
@@ -9417,7 +9417,7 @@
 "intro": "Einer der VFX-Notenprozessoren aus dem Patcher von FL Studio. Er hat keinen eigenen Klang. Er liest die Notenfarbe jeder eingehenden Note, die ihrem MIDI-Kanal entspricht, und leitet sie weiter. Nutze ihn in einem Patcher zwischen einer Quelle und Instrumenten.",
 "controls": [
 [
-"Notenfarbe",
+"Note colour",
 "Die 16 eingehenden Notenfarben, eine Zeile je Farbe."
 ],
 [
@@ -9425,7 +9425,7 @@
 "Der Ausgang, auf dem die Noten dieser Farbe austreten."
 ],
 [
-"Färbung",
+"Colour",
 "Die Notenfarbe, mit der die Noten austreten."
 ]
 ],
@@ -9889,7 +9889,7 @@
 "Deckkraft des Spiegelbilds unter dem Tänzer."
 ],
 [
-"Outfit-Farbe...",
+"Outfit colour...",
 "Farbe des Outfits des Tänzers von LYNX SHARE."
 ],
 [
@@ -10113,7 +10113,7 @@
 "Vektorskop. Länge der Spur und Größe der Punkte."
 ],
 [
-"Färbung",
+"Colour",
 "Farbton der Kurve. Alle Modi."
 ]
 ],

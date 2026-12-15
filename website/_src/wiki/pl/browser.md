@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![Browser po lewej stronie z trzema kartami, polem wyszukiwania, drzewem folderów i paskiem odsłuchu](/assets/img/wiki/browser-tree.webp)
 
@@ -26,7 +26,7 @@ Browser pokazuje Twoje foldery z samplami, zawartość bieżącego projektu i pl
 - Kliknij folder, aby go otworzyć lub zamknąć. Prawy klik otwiera menu (zwiń wszystko, pokaż w menedżerze plików).
 - Kliknij plik audio, aby go posłuchać. Pasek odsłuchu pod listą pokazuje jego przebieg. Kliknij pasek, aby usłyszeć plik jeszcze raz, albo przeciągnij z niego tak, jakby to był sam plik.
 - Panel nad paskiem odsłuchu pokazuje datę, rozmiar i ścieżkę zaznaczonego pliku.
-- Lista zawiera każdy plik audio, który LYNX SHARE potrafi wczytać: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A i AAC. Filtr `Audio` i menu Typy plików używają tej samej listy.
+- Lista zawiera każdy plik audio, który LYNX SHARE potrafi wczytać: WAV, AIFF, FLAC, OGG, Opus, audio WebM / Matroska, MP3, WavPack, M4A i AAC. Filtr `Audio` i menu Typy plików używają tej samej listy.
 
 ## Użycie sampla
 
@@ -41,7 +41,7 @@ Browser pokazuje Twoje foldery z samplami, zawartość bieżącego projektu i pl
 
 Ostatni skrót pozwala przesłuchiwać różne sample na miejscu, gdy pattern gra.
 
-Menu prawego przycisku sampla ma też `Wyślij do Playlisty jako klip audio`, `Otwórz w nowym kanale Samplera`, `Otwórz w nowym kanale Fruity Granulizer`, `Otwórz w nowym kanale Fruity Slicer`, `Otwórz w nowym kanale Slicex` i `Analizuj sampel...` (niżej).
+Menu prawego przycisku sampla ma też `Wyślij do Playlisty jako klip audio`, `Otwórz w nowym kanale Samplera`, `Otwórz w nowym kanale Fruity Granulizer`, `Otwórz w nowym kanale Fruity Slicer`, `Otwórz w nowym kanale Slicex` i `Analyse sample...` (niżej).
 
 ## Inne typy plików
 
@@ -65,7 +65,7 @@ Pozycja Baza pluginów zawiera wbudowane instrumenty i efekty LYNX SHARE oraz za
 
 ![Panel Analizuj sampel: tempo, tonacja, długość w taktach i głośność pętli, z przyciskami do użycia ich w projekcie](/assets/img/wiki/analyse-sample.webp)
 
-`Narzędzia › Analizuj sampel...` otwiera panel, który czyta plik audio i podpowiada, jak użyć go w projekcie. Otwiera się też z menu prawego przycisku sampla w Browserze, z menu klipu audio na Playliście, z menu kanału w Channel Racku i przyciskiem `Analizuj` przy ostatnio pobranym pliku. Przeciągnij na panel plik lub link albo kliknij `Otwórz plik...`.
+`Narzędzia › Analyse sample...` otwiera panel, który czyta plik audio i podpowiada, jak użyć go w projekcie. Otwiera się też z menu prawego przycisku sampla w Browserze, z menu klipu audio na Playliście, z menu kanału w Channel Racku i przyciskiem `Analizuj` przy ostatnio pobranym pliku. Przeciągnij na panel plik lub link albo kliknij `Otwórz plik...`.
 
 | Wiersz | Co pokazuje |
 |---|---|

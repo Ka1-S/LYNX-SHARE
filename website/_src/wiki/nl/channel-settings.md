@@ -34,7 +34,7 @@ Als het venster in het hoofdvenster is gedockt, heeft de titelbalk meer knoppen:
 
 | Onderdeel | Wat het doet |
 |---|---|
-| ▸ (`Pluginmenu`) | Het menu van het kanaal: `Pianorol`, `Vervangen`, `Verwijderen...`, de presets, `Naam, kleur en pictogram...`, `Kleur wijzigen...`, `Willekeurige kleur`, `Schaling` en `Losgemaakt`. Items die het venster niet kan uitvoeren zijn grijs. De kolom `Kanaal` heeft `Kanaalstatus opslaan als...`, `Kanaalstatussen bladeren` en `Naar vrij mixerspoor leiden` (`Ctrl+L`) |
+| ▸ (`Pluginmenu`) | Het menu van het kanaal: `Piano Roll`, `Vervangen`, `Verwijderen...`, de presets, `Naam, kleur en pictogram...`, `Kleur wijzigen...`, `Willekeurige kleur`, `Schaling` en `Losgemaakt`. Items die het venster niet kan uitvoeren zijn grijs. De kolom `Kanaal` heeft `Kanaalstatus opslaan als...`, `Kanaalstatussen bladeren` en `Naar vrije mixertrack leiden` (`Ctrl+L`) |
 | Tandwiel (`Koptekst tonen / verbergen`) | Verbergt of toont de kopstrook. Het venster van elk kanaal onthoudt de keuze |
 | `-` (`Inklappen tot titelbalk`) | Verkleint het venster tot de titelbalk. Klik er nogmaals op voor het hele venster. Het venster opent de volgende keer op dezelfde manier |
 | Presetnaam en pijlen | Getoond bij instrumenten met presets. Klik op de naam voor de lijst, of stap met de pijlen |
@@ -63,7 +63,7 @@ Het venster van de Sampler behoudt op al zijn tabs dezelfde grootte. Andere vens
 | Rij `Bestand` | De knop Load (`Samplebestand laden... / Samplegeschiedenis`), `Sample in de browser lokaliseren` en `Sample verwijderen` |
 | `Inhoud` | De laadopties van FL, bewaard voor FL-projecten, en de `Declick-modus` |
 | `Afspelen` | `Startverschuiving`, de loop `Begin` en `End`, `Looppunten gebruiken` en `Pingpong-loop` |
-| `Time-stretching` | `Pitch`, `Mult`, `Tijd` en het vak `Modus`. Zie [Stretch- en warpmodi](/wiki/stretch-and-warp-modes/) |
+| `Time-stretching` | `Pitch`, `Mul`, `Tijd` en het vak `Modus`. Zie [Stretch- en warpmodi](/wiki/stretch-and-warp-modes/) |
 | `Vooraf berekende effecten` | `DC-offset verwijderen`, `Normaliseren`, `Reverse`, `Polariteit omkeren`, `Stereo-overgang`, `Stereo omwisselen` en de knoppen `Smp-start`, `Lengte`, `In`, `Out`, `Crossfade` en `Trimmen` |
 | Golfvorm | Klik erop om de sample te beluisteren. Het wiel zoomt. Sleep de startmarkering en de looplijnen. Klik met rechts voor het menu, met `Herladen`, `Opslaan als...`, `Bestand lokaliseren` en `Bewerken in de audio-editor` |
 
@@ -86,7 +86,7 @@ Het kanaal van een audioclip heeft geen groep `Afspelen` en geen LYNX-extra's, o
 | `Groep` | `Cut-groep`, `Afgekapt door` en `Kapt zichzelf af`. Een noot van dit kanaal stopt de kanalen die door zijn groep worden afgekapt. `Kapt zichzelf af` is dezelfde schakelaar als `Kapt zichzelf af` op de pagina Sample |
 | `Arpeggiator` | De richting (`Uit`, `Up`, `Down`, `Omhoog en omlaag`, `Willekeurig`, `Omhoog en omlaag (sticky)`), de steptijd, het akkoord, `Slide` en de knoppen `Bereik`, `Gate` en `Herhalen` |
 | `Echo-delay / fat-modus` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Tijd`, `Echo's`, `Ping-pong` en `Fat-modus` |
-| `Grondtoon` | `Reset` (naar C5), `Hoofdpitch inschakelen`, `Toevoegen aan toets`, `Fijnstemmen` en een toetsenbord om de grondnoot te kiezen |
+| `Grondtoon` | `Reset` (naar C5), `Hoofdpitch inschakelen`, `Toevoegen aan toets`, `Fijnstemming` en een toetsenbord om de grondnoot te kiezen |
 
 ## Zie ook
 
