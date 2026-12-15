@@ -41,3 +41,8 @@ extra	try_lynx_its_cool.lynx
 extra	patience.als
 extra	myst-2020.als
 extra	jammur-test-set.als
+# FL Mobile songs through the import (audit L-goldRenders 29b134, round 190zb; FL Mobile's demo songs, files outside the
+# repository given in GOLD_EXTRA; `LYNX --export` opens .flm since 190yh, so no release renders them: baseline = the
+# 0.1.35 head, rendered twice the same)
+extra	Nucleon - Tokyo.flm
+extra	Goldhands - Elisa (Featuring Tevlo).flm

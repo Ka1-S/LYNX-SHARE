@@ -23,6 +23,22 @@ namespace
 {
 juce::String u8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
+// Round 190zb_c (J-missingFiles c28dbc): a candidate's size and date from the disk; its content hash only when the lost
+// file's is known (rankCandidates asks), read up to 512 MB
+FileFacts readFacts (const std::string& path, bool wantHash)
+{
+    FileFacts f;
+    const juce::File file (u8 (path));
+    if (! file.existsAsFile())
+        return f;
+    f.size = file.getSize();
+    f.modified = file.getLastModificationTime().toMilliseconds();
+    if (wantHash && f.size >= 0 && f.size <= ((juce::int64) 512 << 20))
+        if (juce::MemoryBlock data; file.loadFileAsData (data))
+            f.hash = contentHash (data.getData(), data.getSize());
+    return f;
+}
+
 // "Used by" names come from core/MissingFiles in English ("Audio clip: Hook", "Insert 3: effect", "Master: effect")
 juce::String userName (const std::string& user)
 {
@@ -437,6 +453,8 @@ private:
             {
                 dot = theme::colour::ledOn;
                 detail = juce::String::fromUTF8 ("\xe2\x86\x92 ") + u8 (m.found);
+                if (m.candidates.size() > 1) // (round 190zb_c: the other copies found, on the row's right-click menu)
+                    detail = tr ("{0} copies found (right-click to choose):", { juce::String ((int) m.candidates.size()) }) + " " + detail;
                 detailColour = theme::colour::ledOn.withAlpha (0.85f);
             }
             else
@@ -483,6 +501,56 @@ private:
     }
 
     void selectedRowsChanged (int) override { refresh(); }
+
+    // Round 190zb_c (J-missingFiles c28dbc): right-click on a sample row lists the copies found with its name, best
+    // match first (core/MissingFiles.h rankCandidates), each with its size and date; one picked is used for the row
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu() || page != Page::samples || listRowEntry (info.files, row) == nullptr)
+            return;
+        const auto& m = info.files[(std::size_t) row];
+        if (m.candidates.empty())
+            return;
+        juce::PopupMenu menu;
+        menu.addSectionHeader (tr ("Copies found, best match first"));
+        for (std::size_t i = 0; i < m.candidates.size(); ++i)
+        {
+            const auto& path = m.candidates[i];
+            const auto facts = readFacts (path, false);
+            const auto when = facts.modified >= 0 ? juce::Time (facts.modified).formatted ("%Y-%m-%d %H:%M") : juce::String();
+            const auto size = facts.size >= 0 ? juce::File::descriptionOfSizeInBytes (facts.size) : juce::String();
+            menu.addItem (u8 (path) + "   (" + size + (when.isNotEmpty() ? ", " + when : juce::String()) + ")", true, m.found == path,
+                          [this, row, path] { pickCandidate (row, path); });
+        }
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&list).withMousePosition());
+    }
+
+    void pickCandidate (int row, const std::string& path)
+    {
+        if (listRowEntry (info.files, row) == nullptr)
+            return;
+        auto& m = info.files[(std::size_t) row];
+        m.found = path;
+        m.skipped = false;
+        if ((std::size_t) row < placedBySearch.size())
+            placedBySearch[(std::size_t) row] = false; // (a running search no longer moves the user's choice)
+        refresh();
+    }
+
+public:
+    // (shots, round 190zb_c) the candidates of row `row` as the search would have found them
+    void setCandidatesForSnapshot (int row, std::vector<std::string> copies)
+    {
+        if (listRowEntry (info.files, row) == nullptr)
+            return;
+        auto& m = info.files[(std::size_t) row];
+        m.candidates = rankCandidates (m, copies);
+        if (! m.candidates.empty())
+            m.found = m.candidates.front();
+        refresh();
+    }
+
+private:
 
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override
     {
@@ -543,6 +611,8 @@ private:
         for (const auto& entry : juce::RangedDirectoryIterator (file.getParentDirectory(), false, "*", juce::File::findFiles))
             siblings.push_back (entry.getFile().getFullPathName().toStdString());
         const auto more = relocateByName (info.files, siblings);
+        candidates.insert (candidates.end(), siblings.begin(), siblings.end()); // (round 190zb_c: their candidate lists)
+        collectCandidates (info.files, candidates, readFacts);
         remember (file.getParentDirectory());
         refresh();
         if (more > 0)
@@ -603,6 +673,13 @@ private:
             return false;
         candidates.insert (candidates.end(), fresh.begin(), fresh.end());
         relocateFromSearch (info.files, placedBySearch, candidates);
+        // round 190zb_c (J-missingFiles c28dbc): every copy found, ranked (the content facts decide first when the lost
+        // file's are known; otherwise the same first choice as relocateFromSearch); a file the search places takes the
+        // best one
+        collectCandidates (info.files, candidates, readFacts);
+        for (std::size_t i = 0; i < info.files.size() && i < placedBySearch.size(); ++i)
+            if (placedBySearch[i] && ! info.files[i].candidates.empty())
+                info.files[i].found = info.files[i].candidates.front();
         return true;
     }
 
@@ -772,6 +849,14 @@ std::unique_ptr<juce::Component> makeMissingFilesPanelSearching (MissingFilesInf
     auto panel = std::make_unique<MissingFilesPanel> (std::move (info), false);
     panel->showPageForSnapshot (0, -1);
     panel->startSearchForSnapshot (folders);
+    return panel;
+}
+
+std::unique_ptr<juce::Component> makeMissingFilesPanelForCandidatesShot (MissingFilesInfo info, int row, std::vector<std::string> copies)
+{
+    auto panel = std::make_unique<MissingFilesPanel> (std::move (info), false);
+    panel->setCandidatesForSnapshot (row, std::move (copies));
+    panel->showPageForSnapshot (0, row);
     return panel;
 }
 

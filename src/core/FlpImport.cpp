@@ -39,6 +39,7 @@
 #include "core/DrumSynthLive.h"
 #include "core/KeyRegions.h"
 #include "core/Gms.h"
+#include "core/FlGeneratorRanges.h"
 #include "core/Harmless.h"
 #include "core/Morphine.h"
 #include "core/BassDrum.h"
@@ -92,6 +93,7 @@
 #include <cstring>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <set>
 #include <ctime>
@@ -511,6 +513,17 @@ std::optional<std::pair<int, int>> flRawRange (flp::ControlId id, const std::str
         static constexpr int low[3] { 0, -128, -24 }, high[3] { 160, 128, 24 };
         return k <= 2 ? std::pair { low[k], high[k] } : std::pair { 0, 512 };
     }
+    // Round 190zb (issue #510, the generators): Ogun's 0…48 are LYNX's Ogun table's own numbers and raw ranges (the DLL's
+    // GetName / ProcessParam [EXEC, core/FlGeneratorRanges.h]: the same names in the same order, and the same ranges but
+    // "Delay feedback mode", 0…2 in FL, which LYNX's table keeps as 0…3: its raw integer is the same either way); FL's
+    // 49… (the articulators) are other controls in LYNX's numbering. Then the measured ranges of Sytrus' other parameters,
+    // MiniSynth, Toxic Biohazard, GMS and DirectWave.
+    if (id.isChannel() && plugin == "Ogun" && k >= 0 && k <= 48)
+        if (const auto* e = findEngineParam (ogunEngineParams(), k); e != nullptr && e->high > e->low)
+            return std::pair { (int) std::lround (e->low), (int) std::lround (e->high) };
+    if (id.isChannel())
+        if (const auto measured = flgen::rawRange (plugin, k))
+            return measured;
     return std::nullopt;
 }
 
@@ -4047,6 +4060,21 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 target.param = id.param() == 2 ? 110 : 111;
             }
 
+        // Round 190zb (issue #510): a desktop GMS names its parameters by its own state floats P[i] (core/ModelParamsSynths.cpp),
+        // not by FL's ProcessParam numbers: FL's k becomes LYNX's i (core/FlGeneratorRanges.h, the DLL's state scan); one
+        // LYNX has no such control for is not reproduced (before, FL's k was kept and moved P[k], e.g. FL's filter cutoff 32
+        // moved the first LFO's shape). ChannelDef::engineRev 19 tells the .flp export to translate back.
+        if (target.kind == AutomationTargetKind::channelParam && target.param != channelPitchParam && target.param >= 0
+            && target.param < 0x1000 && target.index >= 0 && target.index < (int) song.channels.size()
+            && song.channels[(std::size_t) target.index].instrument == InstrumentKind::gms)
+        {
+            const auto i = flgen::gmsFromFl (target.param);
+            if (i >= 0)
+                target.param = i;
+            else
+                target.kind = AutomationTargetKind::none;
+        }
+
         // FL Soundfont Player → LYNX Soundfont: FL's P index and scale → LYNX's parameter (REA_rodada158 §1)
         if (target.kind == AutomationTargetKind::channelParam && target.param != channelPitchParam && target.index >= 0
             && target.index < (int) song.channels.size() && song.channels[(std::size_t) target.index].instrument == InstrumentKind::soundfont)
@@ -4285,6 +4313,11 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         // 0xD8: values FL resets when the song starts — the targets' own values before any pattern event
         for (const auto& c : project.initControls)
         {
+            // Round 190zb (issue #510): a generator's MIDI controller parameter (FL's 4096 + CC, 4224 the channel pressure)
+            // with the value 2^31 - 1 is FL's "no value" (Secret Agent's FLEX and DirectWave: the only such entries in the
+            // demos, both 0x7FFFFFFF); nothing to set and nothing lost
+            if (c.id.isChannel() && c.id.param() >= flp::ControlId::pluginParamBase + 0x1000 && c.value == std::numeric_limits<std::int32_t>::max())
+                continue;
             AutomationTarget target;
             if (const auto convert = convertor (c.id, target))
             {

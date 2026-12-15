@@ -45,6 +45,7 @@
 #include "ui/FrameTicker.h"
 #include "ui/Motion.h"
 #include "ui/Toolbar.h"
+#include "ui/SafeStartBar.h" // round 190zb_b
 #include "ui/Updater.h"
 #include "ui/WindowAudio.h" // issue #232 stage 2 (round 190nz)
 #include "ui/ValueControl.h"
@@ -560,6 +561,7 @@ private:
     bool typingPianoClipLaunch = false, typingPianoElsewhere = true; // round 190yl: the typing keyboard per layout (Live: off)
     int announcedTransport = -1; // round 190yl (a11y): the transport state last announced (0 stopped, 1 playing, 2 recording)
     int typingVelocity = 100; // round 190yw (LYNX extra "typing.velocityKeys", core/InputExtras.h): C / V step it by 20
+    bool captureDot = false; // (round 190zb sub-round a: the Capture MIDI dot on Record)
     int typingLayout = keys::typingpiano::pianoLayout();
     // the typing keyboard's notes launching performance clips (FL: they are MIDI channel 1, see keyPressed): its own
     // offsets and modifier keys (notes 120..127), and the keys held down with the notes they launched
@@ -851,6 +853,9 @@ private:
     bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)
     void startSession();                              // crash detection: a marker that a clean exit removes
     void checkPreviousSession (juce::Time sessionStart);
+    // round 190zb_b (audit J-safeStart 3d44a7): the last session crashed after its start finished and left no newer
+    // backup: once, a notice offers to open the project again without third-party plugins
+    void offerPluginFreeStart();
 public:
     // round 190rp (0.1.32 Q4, decision O-2): the plugin whose window was open when the last session ended (Main.cpp's
     // uncleanCause), set before the recovery box shows: the box then names it and opens the backup without third-party
@@ -1513,6 +1518,8 @@ private:
     StartupStep stepBrowser { "  window: browser" };
     Workspace workspace; // after the panels' contents: it is destroyed first
     updater::UpdateBar updateBar; // "LYNX SHARE x.y.z is available" under the toolbar (round 166b)
+    // round 190zb_b (audit J-safeStart be1c9f): "Safe start: ..." with Restart normally, for the whole safe session
+    std::unique_ptr<SafeStartBar> safeStartBar;
     juce::Label remoteControlBar;
     // issue #232 stage 2 (round 190nz): "<device> plays in another LYNX SHARE window" under the toolbar, with "Make this
     // window the one that plays" (ui/WindowAudio.h); the Window menu while other LYNX SHARE windows are open
@@ -1562,6 +1569,7 @@ private:
     bool maybeShowWindowTip (onboarding::Tip tip, juce::Component* window);
     juce::Component* guideAnchor (howto::Window w);
     void showWhatsNewNotice();
+    void showChangedDefaultsNotice(); // round 190zb_b (audit J-profile 244538)
     void windowTipTick();
     bool windowTipsPending() const noexcept;
     int windowTipTicks = 0;

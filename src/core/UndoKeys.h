@@ -44,6 +44,14 @@ constexpr Step backwardsKey (bool alternateMode, bool canUndo, bool canRedo) noe
 // FL 2026's default for "Alternate undo mode" (round 190mz): on, in every layout
 inline constexpr bool alternateModeDefault = true;
 
+// The setting as it is now, for windows that do not reach MainComponent (the audio editor's Ctrl+Z / Ctrl+Alt+Z,
+// round 190zb_c). MainComponent writes it whenever it reads or changes its alternateUndo.
+inline bool& sessionAlternateMode() noexcept
+{
+    static bool on = alternateModeDefault;
+    return on;
+}
+
 // The saved setting (ui-options.txt). "alternateUndoMode" is round 190mz's key and wins wherever it is in the file.
 // Before it, every version wrote "alternateUndo" with the old default (off) whether or not anyone had touched the
 // switch, so an old 0 means "never chosen" and gives the new default; an old 1 was a choice and stays.

@@ -170,6 +170,8 @@ jobs:
             $env:LYNX_PROFILE_DIR = "$PWD\profiles\$name"
             New-Item -ItemType Directory -Force $env:LYNX_PROFILE_DIR | Out-Null
             # round 190ww: + notes, programs, programs_race, buses, sandbox, isolation (engine/HostingTests.cpp); <out>.progress = the case running
+            # round 190zb (audit H-pluginState 111fd6): LYNX's own test effect saves a 12 MB state and checks every byte on load
+            if ($p -match 'LYNX Test Ext') { $env:LYNX_TEST_EXT_STATE_BYTES = '12000000' } else { Remove-Item Env:LYNX_TEST_EXT_STATE_BYTES -ErrorAction SilentlyContinue }
             $exes = @('LYNX.exe')
             if ($p -match 'Synth1like') { $exes += 'LYNX-noheva.exe' }   # issue #450 A/B: the same plugin without high-entropy ASLR
             foreach ($exe in $exes) {

@@ -372,6 +372,7 @@ add_library(lynx_core STATIC
     src/core/GigFile.cpp
     src/core/Ncw.cpp
     src/core/KontaktFile.cpp
+    src/core/SamplerFormats.cpp
     src/core/SoundFontProgram.cpp
     src/core/WavPack.cpp)
 target_include_directories(lynx_core PUBLIC src third_party/sse2neon)
@@ -700,6 +701,7 @@ if(LYNX_BUILD_APP)
         src/engine/RemoteProjectControl.cpp
         src/engine/RemoteProjectDocument.cpp
         src/ui/RemoteControlSettings.cpp
+        src/ui/MappingCurve.cpp
         src/engine/RemotePluginControl.cpp
         src/engine/RemoteInstrumentControl.cpp
         src/engine/RemotePatternControl.cpp

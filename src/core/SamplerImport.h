@@ -12,6 +12,7 @@
 //         out as WAV files
 //   .nki  Kontakt instruments that are not encrypted (core/KontaktFile.h): their zone list
 //   .sf2 / .sf3  SoundFont presets (core/SoundFontProgram.h, round 190sx), on request (opensAsProgram)
+//   .dspreset / .exs  Decent Sampler presets and Logic's EXS24 instruments (core/SamplerFormats.h, round 190zb_c)
 // Pure C++ (no JUCE): files come and go through the callbacks of `Access`.
 
 #include <cstdint>

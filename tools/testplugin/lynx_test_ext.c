@@ -18,6 +18,9 @@
  * Round 190te (issue #356): the song position the transport says in its first 64 playing process calls ("S <beats> <playing>",
  * beats = quarter notes; "S none <playing>" without a position), and LYNX_TEST_EXT_LATENCY=<n> reports n samples of
  * latency (its output is a constant, so nothing to delay): LYNX --latency356test.
+ * Round 190zb (audit H-pluginState 111fd6): LYNX_TEST_EXT_STATE_BYTES=<n> makes its saved state n bytes longer (a known
+ * byte pattern after the 12 bytes), and loading checks every byte ("state bytes=<n> ok=<0|1>"): a large state through
+ * the host (LYNX --hostlifecycle "LYNX Test Ext.clap" <out.json> --cases state,reload).
  */
 #include <clap/clap.h>
 #include <stdatomic.h>
@@ -173,6 +176,15 @@ static void params_flush (const clap_plugin_t* p, const clap_input_events_t* in,
 static const clap_plugin_params_t params = { params_count, params_info, params_value, params_to_text, params_from_text, params_flush };
 
 /* state + state-context */
+/* (round 190zb) the extra bytes of LYNX_TEST_EXT_STATE_BYTES: byte i = (i * 31 + 7) & 255, written and read in blocks
+   (a CLAP stream may move fewer bytes than asked) */
+static uint64_t extra_state_bytes (void)
+{
+    const char* text = getenv ("LYNX_TEST_EXT_STATE_BYTES");
+    const long long n = text != NULL ? atoll (text) : 0;
+    return n > 0 && n <= (1LL << 30) ? (uint64_t) n : 0;
+}
+static unsigned char extra_byte (uint64_t i) { return (unsigned char) ((i * 31u + 7u) & 255u); }
 static bool write_state (Ext* e, const clap_ostream_t* s, uint32_t context)
 {
     unsigned char data[12];
@@ -181,7 +193,23 @@ static bool write_state (Ext* e, const clap_ostream_t* s, uint32_t context)
     data[3] = (unsigned char) context;
     memcpy (data + 4, &level, 4);
     memcpy (data + 8, &width, 4);
-    return s->write (s, data, sizeof (data)) == (int64_t) sizeof (data);
+    if (s->write (s, data, sizeof (data)) != (int64_t) sizeof (data)) return false;
+    const uint64_t extra = extra_state_bytes();
+    unsigned char block[65536];
+    for (uint64_t done = 0; done < extra;)
+    {
+        const uint64_t want = extra - done < sizeof (block) ? extra - done : sizeof (block);
+        for (uint64_t k = 0; k < want; ++k) block[k] = extra_byte (done + k);
+        uint64_t put = 0;
+        while (put < want)
+        {
+            const int64_t w = s->write (s, block + put, want - put);
+            if (w <= 0) return false;
+            put += (uint64_t) w;
+        }
+        done += want;
+    }
+    return true;
 }
 static bool read_state (Ext* e, const clap_istream_t* s, uint32_t* context)
 {
@@ -193,7 +221,23 @@ static bool read_state (Ext* e, const clap_istream_t* s, uint32_t* context)
     e->level = level;
     e->width = width;
     *context = data[3];
-    return true;
+    const uint64_t extra = extra_state_bytes();
+    if (extra == 0) return true;
+    unsigned char block[65536];
+    uint64_t got = 0;
+    bool same = true;
+    for (;;)
+    {
+        const int64_t r = s->read (s, block, sizeof (block));
+        if (r <= 0) break;
+        for (int64_t k = 0; k < r; ++k)
+            same = same && got + (uint64_t) k < extra && block[k] == extra_byte (got + (uint64_t) k);
+        got += (uint64_t) r;
+    }
+    char line[64];
+    snprintf (line, sizeof (line), "state bytes=%llu ok=%d\n", (unsigned long long) got, same && got == extra ? 1 : 0);
+    say (line);
+    return same && got == extra;
 }
 static bool state_save (const clap_plugin_t* p, const clap_ostream_t* s) { say ("save context=0\n"); return write_state (self_of (p), s, 0); }
 static bool state_load (const clap_plugin_t* p, const clap_istream_t* s)

@@ -1152,7 +1152,12 @@ struct ChannelDef
     // (before: at each host block's end); Kepler / Kepler Exo carry the song position on through the pieces of a block
     // and stop on test points of their own rendered time (before: the beat clock went back at every note and the stop
     // fell at a host block's end).
-    int engineRev = 18;
+    // GMS 19 (round 190zb, issue #510; 18 is taken by rounds 190yu / 190yy): the channel's automation names LYNX's own GMS
+    // parameters (its state floats P[i]), which the .flp import translates FL's ProcessParam numbers to and the .flp export
+    // translates back (core/FlGeneratorRanges.h). Before, an imported clip kept FL's number and moved another float
+    // (FL's filter cutoff, 32, moved the first LFO's shape), and the export wrote LYNX's numbers as FL's. Nothing else
+    // plays differently.
+    int engineRev = 19;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -2681,6 +2686,9 @@ struct MidiLink
     // The reference DAW's mapping range (round 190ef, core/RemoteMap.h; Live's Mapping Browser "Min" / "Max"): the
     // controller's travel covers min..max of the control (0..1 positions); min above max inverts the mapping.
     float min = 0.0f, max = 1.0f;
+    // Round 190zb (LYNX extra, core/MidiLearnDetect.h): what the controller sends: 0 a position (FL's only kind for a plain
+    // MIDI controller), 1 a 14-bit pair (CC n + CC n + 32), 2...4 an endless encoder's steps (midilearn::Encoding)
+    int encoding = 0;
 
     MidiLink() = default;
     MidiLink (int controller, int midiChannel, AutomationTarget control) : cc (controller), channel (midiChannel), target (control) {}
@@ -2688,7 +2696,7 @@ struct MidiLink
     // Has the link anything a plain learned link lacks?
     bool hasSettings() const noexcept
     {
-        return port >= 0 || ! formula.empty() || smooth || smoothing != 469 || omni || mode != 0 || min != 0.0f || max != 1.0f;
+        return port >= 0 || ! formula.empty() || smooth || smoothing != 469 || omni || mode != 0 || min != 0.0f || max != 1.0f || encoding != 0;
     }
     bool operator== (const MidiLink&) const = default;
 };

@@ -57,6 +57,9 @@ bool channelRackOpened();
 bool trackOnlySwitchedOn();
 // View › Layout style: the mode's switch under the three layouts (enabled in the Pattern layout).
 void addLayoutItems (juce::PopupMenu& menu, bool patternLayout);
+// Round 190zb (F-metronome, LYNX extra "metronome.accents"): the metronome menu's Subdivisions and Accents items (nothing
+// while the extra is off: FL's menu).
+void addMetronomeExtraItems (juce::PopupMenu& menu, int beatsPerBar, std::function<void()> saved);
 
 // --- #191.1 temporary tools -----------------------------------------------------------------------------------------------
 // The main window's: a tool key ran a tool action. `keyCode` is the key being handled (0: not from a key, e.g. a menu);
