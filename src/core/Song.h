@@ -1959,6 +1959,10 @@ struct MixerTrack
     CrossfadeAssign crossfade = CrossfadeAssign::none;
     // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the insert's notes in the Notes window. Saved ("notes").
     std::string notes;
+    // Round 190zk (audit M-pdcReplan 31f7b4, issue #427): the insert's runtime identity (never saved, not compared), as a
+    // channel's or a slot's: a rebuild after inserts were put in, removed or moved finds each insert's running delay
+    // compensation and the renderer's state of it by this tag, not by its number
+    InstanceTag instance;
     bool operator== (const MixerTrack&) const = default; // (Online Sessions P2: entity comparison, round 169b)
 };
 

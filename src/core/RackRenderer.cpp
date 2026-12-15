@@ -1378,6 +1378,27 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         }
     }
 
+    // round 190zk (audit M-pdcReplan 31f7b4, issue #427): which previous insert each insert is (its runtime tag), and which
+    // previous slot each slot is (as made above): buildPdc and the renderer keep an insert's lines and state by these
+    {
+        const auto trackOrigin = matchByInstance (song.mixer.vec(), previous != nullptr ? &previous->song.mixer.vec() : nullptr,
+                                                  previous != nullptr ? previous->song.mixer.size() : 0);
+        state->trackFrom.assign (trackOrigin.begin(), trackOrigin.end());
+        state->slotFrom.assign (song.mixer.size(), {});
+        for (std::size_t t = 0; t < song.mixer.size() && t < slotOrigin.size(); ++t)
+            for (const auto& [pt, pi] : slotOrigin[t])
+                state->slotFrom[t].emplace_back ((int) pt, (int) pi);
+        if (previous != nullptr)
+        {
+            state->tracksMoved = previous->song.mixer.size() != trackOrigin.size();
+            for (std::size_t t = 0; t < trackOrigin.size(); ++t)
+                state->tracksMoved = state->tracksMoved || trackOrigin[t] != (long) t;
+            for (std::size_t t = 0; t < state->slotFrom.size(); ++t)
+                for (std::size_t i = 0; i < state->slotFrom[t].size(); ++i)
+                    state->tracksMoved = state->tracksMoved || state->slotFrom[t][i] != std::pair { (int) t, (int) i };
+        }
+    }
+
     // Issue #109: a hosted plugin's side input is on only while its slot has a sidechain source (the same test as
     // setSidechain below); a running plugin keeps its instance and state
     for (std::size_t t = 0; t < state->effects.size() && t < song.mixer.size(); ++t)
@@ -1900,21 +1921,35 @@ void RackState::buildPdc (const RackState* previous)
         return std::make_shared<DelayLine> (length, before != nullptr ? *old : nullptr, before != nullptr ? before->length() : 0, fade);
     };
     // (round 190qh) the edges of the snapshot before are the same edges here: the same channel, the same insert with the
-    // same routes (an insert deleted or moved gives other edges at these indices)
+    // same routes. Round 190zk (audit M-pdcReplan 31f7b4, issue #427): found by identity (channelFrom, trackFrom), not by
+    // number: a channel or an insert put in, removed or moved before them leaves every other unit's lines as they are (by
+    // number, every later unit's line was made anew, from silence, or another unit's line of the same length was taken)
     const auto* was = previous != nullptr ? &previous->song : nullptr;
+    auto trackWas = [&] (int t) -> int {
+        return was != nullptr && t >= 0 && (std::size_t) t < trackFrom.size() ? trackFrom[(std::size_t) t] : -1;
+    };
+    auto channelWas = [&] (std::size_t c) -> int {
+        return was != nullptr && c < channelFrom.size() && channelFrom[c] >= 0 && (std::size_t) channelFrom[c] < was->channels.size()
+                   ? channelFrom[c]
+                   : -1;
+    };
+    // (an insert number as the snapshot before had it: an insert's own number there; a number outside the mixer as it is)
+    auto numberWas = [&] (int t) -> int { return t >= 0 && (std::size_t) t < trackFrom.size() ? trackFrom[(std::size_t) t] : t; };
     auto sameChannel = [&] (std::size_t c) {
-        return was != nullptr && was->channels.size() == song.channels.size() && c < song.channels.size()
-               && was->channels[c].uid == song.channels[c].uid && was->channels[c].mixerTrack == song.channels[c].mixerTrack;
+        const auto p = channelWas (c);
+        return p >= 0 && c < song.channels.size() && was->channels[(std::size_t) p].uid == song.channels[c].uid
+               && was->channels[(std::size_t) p].mixerTrack == numberWas (song.channels[c].mixerTrack);
     };
     auto sameTrack = [&] (std::size_t t) {
-        if (was == nullptr || was->mixer.size() != song.mixer.size() || t >= song.mixer.size())
+        const auto p = trackWas ((int) t);
+        if (p < 0 || (std::size_t) p >= was->mixer.size() || t >= song.mixer.size())
             return false;
-        const auto& a = was->mixer[t];
+        const auto& a = was->mixer[(std::size_t) p];
         const auto& b = song.mixer[t];
         if (a.name != b.name || a.toMaster != b.toMaster || a.sends.size() != b.sends.size())
             return false;
         for (std::size_t i = 0; i < a.sends.size(); ++i)
-            if (a.sends[i].target != b.sends[i].target)
+            if (a.sends[i].target != numberWas (b.sends[i].target))
                 return false;
         return true;
     };
@@ -1929,7 +1964,8 @@ void RackState::buildPdc (const RackState* previous)
         for (const auto& slot : track.effects)
             if (slot.goal != 0)
                 goals::defaultAmount (slot.goal);
-        const auto* before = previous != nullptr && t < previous->chainBlends.size() ? previous->chainBlends[t].get() : nullptr;
+        const auto pt = trackWas ((int) t); // (round 190zk: the insert it was)
+        const auto* before = pt >= 0 && (std::size_t) pt < previous->chainBlends.size() ? previous->chainBlends[(std::size_t) pt].get() : nullptr;
         // (a first build — an export, a render, a test — starts at its Blend; a live one from where the audio was: no
         // stage before = 100 %)
         const auto lastWet = before != nullptr ? before->lastWet.load (std::memory_order_relaxed)
@@ -1941,9 +1977,9 @@ void RackState::buildPdc (const RackState* previous)
         for (std::size_t s = 0; s < track.effects.size() && s < slotLatency[t].size(); ++s)
             if (song.slotActive (track, track.effects[s]) && track.effects[s].mix > 0.0f)
                 latency += std::max (0, slotLatency[t][s]);
-        if (previous != nullptr && t < previous->chainBlends.size() && previous->chainBlends[t] != nullptr && previous->chainBlends[t]->latency == latency)
+        if (before != nullptr && before->latency == latency)
         {
-            chainBlends[t] = previous->chainBlends[t];
+            chainBlends[t] = previous->chainBlends[(std::size_t) pt];
             continue;
         }
         auto stage = std::make_shared<ChainBlendStage>();
@@ -1959,7 +1995,10 @@ void RackState::buildPdc (const RackState* previous)
 
     for (std::size_t c = 0; c < pdc.channelDelay.size(); ++c)
         channelDelays[c] = line (pdc.channelDelay[c],
-                                 previous != nullptr && c < previous->channelDelays.size() ? &previous->channelDelays[c] : nullptr, sameChannel (c));
+                                 channelWas (c) >= 0 && (std::size_t) channelWas (c) < previous->channelDelays.size()
+                                     ? &previous->channelDelays[(std::size_t) channelWas (c)]
+                                     : nullptr,
+                                 sameChannel (c));
 
     sendDelays.resize (pdc.sendDelay.size());
 
@@ -1970,12 +2009,13 @@ void RackState::buildPdc (const RackState* previous)
         for (std::size_t k = 0; k < pdc.sendDelay[t].size(); ++k)
         {
             const std::shared_ptr<DelayLine>* old = nullptr;
+            const auto pt = trackWas ((int) t); // (round 190zk: the insert it was)
 
-            if (previous != nullptr && t < previous->sendDelays.size() && k < previous->sendDelays[t].size())
-                old = &previous->sendDelays[t][k];
+            if (pt >= 0 && (std::size_t) pt < previous->sendDelays.size() && k < previous->sendDelays[(std::size_t) pt].size())
+                old = &previous->sendDelays[(std::size_t) pt][k];
 
             sendDelays[t][k] = line (pdc.sendDelay[t][k], old,
-                                     old != nullptr && sameTrack (t) && previous->sendDelays[t].size() == pdc.sendDelay[t].size());
+                                     old != nullptr && sameTrack (t) && previous->sendDelays[(std::size_t) pt].size() == pdc.sendDelay[t].size());
         }
     }
 
@@ -1991,10 +2031,13 @@ void RackState::buildPdc (const RackState* previous)
                 if (length <= 0)
                     continue;
                 const RackState::SideLine* old = nullptr;
-                if (previous != nullptr && t < previous->sideLines.size() && s < previous->sideLines[t].size())
-                    old = previous->sideLines[t][s][k].get();
+                // (round 190zk: the slot it was, by identity)
+                const auto from = previous != nullptr && t < slotFrom.size() && s < slotFrom[t].size() ? slotFrom[t][s] : std::pair { -1, -1 };
+                const auto pt = (std::size_t) from.first, ps = (std::size_t) from.second;
+                if (from.first >= 0 && from.second >= 0 && pt < previous->sideLines.size() && ps < previous->sideLines[pt].size())
+                    old = previous->sideLines[pt][ps][k].get();
                 if (old != nullptr && old->delay != nullptr && old->delay->length() == length)
-                    sideLines[t][s][k] = previous->sideLines[t][s][k];
+                    sideLines[t][s][k] = previous->sideLines[pt][ps][k];
                 else
                 {
                     auto line = std::make_shared<SideLine>();
@@ -2033,7 +2076,7 @@ void RackState::buildPdc (const RackState* previous)
         const std::shared_ptr<DelayLine>* old = nullptr;
         if (previous != nullptr)
             for (const auto& r : previous->hwRoutes)
-                if (r.track == (int) t && ! r.cue) // (round 190qh: not the same track's Cue route, whose line is its own)
+                if (r.track == trackWas ((int) t) && r.track >= 0 && ! r.cue) // (round 190qh: not the same track's Cue route, whose line is its own; round 190zk: the insert it was)
                     old = &r.delay;
         hwRoutes.push_back ({ (int) t, track.outputChannel, track.outputMode, line (length, old, sameTrack (t)) });
     }
@@ -2050,7 +2093,7 @@ void RackState::buildPdc (const RackState* previous)
             const std::shared_ptr<DelayLine>* old = nullptr;
             if (previous != nullptr)
                 for (const auto& r : previous->hwRoutes)
-                    if (r.track == (int) t && r.cue)
+                    if (r.track == trackWas ((int) t) && r.track >= 0 && r.cue) // (round 190zk: the insert it was)
                         old = &r.delay;
             hwRoutes.push_back ({ (int) t, cue.out, cue.outMode, line (length, old, sameTrack (t)), true });
         }
@@ -3417,6 +3460,16 @@ void RackRenderer::prepare (double sr, int maxBlockSize)
     slotFades.assign ((std::size_t) maxMixerTracks * maxEffectSlots, {}); // (round 190qh)
     switchFade = switchFadeSamples (sr);
     trackEqs.assign ((std::size_t) maxMixerTracks, {});
+    { // (round 190zk: moveTracks' copies)
+        auto scratch = std::make_unique<TrackMoveScratch>();
+        scratch->eqs.resize (trackEqs.size());
+        scratch->smart.resize (smartDisable.size());
+        scratch->fades.resize (slotFades.size());
+        scratch->glide.resize (goalGlideAmount.size());
+        scratch->glideEffect.resize (goalGlideEffect.size());
+        scratch->lowLatency.resize (lowLatencySkipped.size());
+        moveScratch = std::move (scratch);
+    }
     tapBuffers.assign ((std::size_t) RackState::maxSendTaps * 2 * chunkCapacity, 0.0f);
     sampleRate = sr;
     blockCapacity = std::max (64, maxBlockSize);
@@ -6308,6 +6361,9 @@ void RackRenderer::process (const RackState* state,
             if (auto* block = propsOf ((std::size_t) ch))
                 block->slide.count = 0;
     }
+    // round 190zk (audit M-pdcReplan 31f7b4, issue #427): inserts or slots put in, removed or moved: their state goes with them
+    if (state != lastState && lastState != nullptr && state->builtFrom == lastSerial && state->tracksMoved)
+        moveTracks (*state);
     // issue #493 (round 190xm, core/ClipFollow.h): the Playlist's audio clips were cut, trimmed, deleted or moved in the
     // list: the voices of this renderer's channels take their clips' keys now (a gone clip's voice ends here)
     if (state != lastState && lastState != nullptr && state->clipStep != nullptr && clipfollow::enabled().load (std::memory_order_relaxed))
@@ -10020,6 +10076,57 @@ void RackRenderer::adoptUnits (const RackRenderer& from, const char* channels, c
                     lowLatencySkipped[key] = from.lowLatencySkipped[key];
             }
         }
+}
+
+void RackRenderer::moveTracks (const RackState& state) noexcept
+{
+    auto* m = moveScratch.get();
+    if (m == nullptr || m->eqs.size() != trackEqs.size() || m->smart.size() != smartDisable.size() || m->fades.size() != slotFades.size()
+        || m->glide.size() != goalGlideAmount.size() || m->glideEffect.size() != goalGlideEffect.size() || m->lowLatency.size() != lowLatencySkipped.size())
+        return;
+    m->trackGain = lastTrackGain;
+    m->tapGain = lastTapGain;
+    m->meterGain = lastMeterGain;
+    m->preGain = lastPreGain;
+    std::copy (trackEqs.begin(), trackEqs.end(), m->eqs.begin());
+    std::copy (smartDisable.begin(), smartDisable.end(), m->smart.begin());
+    std::copy (slotFades.begin(), slotFades.end(), m->fades.begin());
+    std::copy (goalGlideAmount.begin(), goalGlideAmount.end(), m->glide.begin());
+    std::copy (goalGlideEffect.begin(), goalGlideEffect.end(), m->glideEffect.begin());
+    std::copy (lowLatencySkipped.begin(), lowLatencySkipped.end(), m->lowLatency.begin());
+    // (a new insert or slot starts as prepare() leaves one)
+    const MixerMatrix none { std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f, 0.0f };
+    const auto nan = std::numeric_limits<float>::quiet_NaN();
+    for (std::size_t t = 0; t < (std::size_t) maxMixerTracks; ++t)
+    {
+        const auto from = t < state.trackFrom.size() ? state.trackFrom[t] : -1;
+        const auto was = from >= 0 && from < maxMixerTracks ? (std::size_t) from : std::numeric_limits<std::size_t>::max();
+        const auto kept = was < (std::size_t) maxMixerTracks;
+        lastTrackGain[t] = kept ? m->trackGain[was] : none;
+        lastTapGain[t] = kept ? m->tapGain[was] : none;
+        lastMeterGain[t] = kept ? m->meterGain[was] : none;
+        lastPreGain[t] = kept ? m->preGain[was] : nan;
+        if (t < trackEqs.size())
+            trackEqs[t] = kept && was < m->eqs.size() ? m->eqs[was] : TrackEqState {};
+        for (std::size_t s = 0; s < (std::size_t) maxEffectSlots; ++s)
+        {
+            const auto key = t * (std::size_t) maxEffectSlots + s;
+            const auto slot = t < state.slotFrom.size() && s < state.slotFrom[t].size() ? state.slotFrom[t][s] : std::pair { -1, -1 };
+            const auto old = slot.first >= 0 && slot.first < maxMixerTracks && slot.second >= 0 && slot.second < maxEffectSlots
+                                 ? (std::size_t) slot.first * (std::size_t) maxEffectSlots + (std::size_t) slot.second
+                                 : std::numeric_limits<std::size_t>::max();
+            if (key < smartDisable.size())
+                smartDisable[key] = old < m->smart.size() ? m->smart[old] : SmartDisableState {};
+            if (key < slotFades.size())
+                slotFades[key] = old < m->fades.size() ? m->fades[old] : SlotFade {};
+            if (key < goalGlideAmount.size())
+                goalGlideAmount[key] = old < m->glide.size() ? m->glide[old] : nan;
+            if (key < goalGlideEffect.size())
+                goalGlideEffect[key] = old < m->glideEffect.size() ? m->glideEffect[old] : nullptr;
+            if (key < lowLatencySkipped.size())
+                lowLatencySkipped[key] = old < m->lowLatency.size() ? m->lowLatency[old] : (char) 0;
+        }
+    }
 }
 
 void RackRenderer::silenceChannels (const RackState& state, const char* channels) noexcept
