@@ -14971,3 +14971,9 @@ countries: es mx ar co cl pe ve
 # round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
 "Quick link the queued controls (LYNX)" = "Vínculo rápido de los controles en cola (LYNX)"
 "Quick global link the queued controls (LYNX)" = "Vínculo global rápido de los controles en cola (LYNX)"
+
+# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
+"@channel header: Pan" = "Pan"
+"@arpeggiator knob: Repeat" = "Repetir"
+"@cut group knob: Cut group" = "Grupo de corte"
+"@time stretching: Mode" = "Modo"

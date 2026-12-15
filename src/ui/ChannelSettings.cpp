@@ -3632,7 +3632,7 @@ public:
         // issue #32 #7: "Fit to tempo" sets exact lengths (16.45 beats for a loop with a tail, 128 for 32 bars)
         stretch.setSkewFactorFromMidPoint (16.0);
         stretch.addMouseListener (&stretchMenu, false);
-        modeLabel.setText (tr ("Mode"), juce::dontSendNotification);
+        modeLabel.setText (trc ("@time stretching: Mode"), juce::dontSendNotification); // (round 190zg: it "Modo")
         addAndMakeVisible (modeLabel);
         for (int i = 0; i < samplerpage::modeItemCount; ++i)
         {
@@ -6111,7 +6111,7 @@ public:
                             set (s.channels[(std::size_t) ch], v);
                     });
                 },
-                tr (caption));
+                caption[0] == '@' ? trc (caption) : tr (caption)); // (round 190zg: a short form of its own, "@context: text")
             addAndMakeVisible (*k);
             knobs.push_back (std::move (k));
             return knobs.back().get();
@@ -6374,7 +6374,7 @@ public:
                                                      juce::jmax (99, current() != nullptr ? current()->cutGroup : 0), 0,
                                                      [this] (int g) { return juce::String (cutGroupText (g, channel)); }); },
                     [] (const ChannelDef& d) { return (double) d.cutGroup; }, [] (ChannelDef& d, double v) { d.cutGroup = juce::jmax (0, juce::roundToInt (v)); },
-                    TR_NOOP ("Cut group"));
+                    TR_NOOP ("@cut group knob: Cut group")); // (round 190zg: fr "Gr. coupure")
         cutBy = knob ([this, name] { return countSpec (name() + " - " + tr ("By: this channel is cut by the channels of this group"),
                                                        juce::jmax (99, current() != nullptr ? current()->cutBy : 0), 0,
                                                        [this] (int g) { return juce::String (cutGroupText (g, channel)); }); },
@@ -6411,7 +6411,7 @@ public:
         arpRepeat = knob ([name] { return countSpec (name() + " - " + tr ("Arpeggiator repeat: times the arpeggio plays in an octave before the next one (0: the chord at once)"), 16, 1,
                                                      [] (int i) { return i == 0 ? tr ("Chord") : juce::String (i); }); },
                           [] (const ChannelDef& d) { return (double) d.arp.octaveRepeat; },
-                          [] (ChannelDef& d, double v) { d.arp.octaveRepeat = juce::jlimit (0, 16, juce::roundToInt (v)); }, TR_NOOP ("Repeat"));
+                          [] (ChannelDef& d, double v) { d.arp.octaveRepeat = juce::jlimit (0, 16, juce::roundToInt (v)); }, TR_NOOP ("@arpeggiator knob: Repeat")); // (round 190zg: de "Wdh.", fr "Répét.")
 
         for (auto* b : { &porta, &mono })
             addAndMakeVisible (b);
@@ -7208,7 +7208,7 @@ public:
                             set (s, ch, v);
                     });
                 },
-                tr (caption));
+                caption[0] == '@' ? trc (caption) : tr (caption)); // (round 190zg: a short form of its own, "@context: text")
             addAndMakeVisible (*k);
             header.push_back (std::move (k));
         };
@@ -7218,7 +7218,7 @@ public:
                         return s;
                     },
                     [] (const ChannelDef& d) { return (double) d.pan; }, [] (Song& s, int ch, double v) { s.channels[(std::size_t) ch].pan = (float) v; },
-                    TR_NOOP ("Pan"));
+                    TR_NOOP ("@channel header: Pan")); // (round 190zg: pl "PANORAMA" was cut in FL's column at 7 px)
         headerKnob ([this, name] {
                         auto s = ui::percentSpec (name() + " - " + tr ("Volume"), 0.78);
                         s.target = AutomationTarget { AutomationTargetKind::channelVolume, channel };

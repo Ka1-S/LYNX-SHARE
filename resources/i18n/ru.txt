@@ -14971,3 +14971,9 @@ countries: ru by kz
 # round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
 "Quick link the queued controls (LYNX)" = "Быстрая привязка ожидающих регуляторов (LYNX)"
 "Quick global link the queued controls (LYNX)" = "Быстрая глобальная привязка ожидающих регуляторов (LYNX)"
+
+# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
+"@channel header: Pan" = "Пан."
+"@arpeggiator knob: Repeat" = "Повтор"
+"@cut group knob: Cut group" = "Группа обрезки"
+"@time stretching: Mode" = "Режим"
