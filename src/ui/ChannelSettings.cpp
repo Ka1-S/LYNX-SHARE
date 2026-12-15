@@ -3926,7 +3926,9 @@ public:
         groups.clear();
         const auto captionFont = theme::font (juce::jlimit (8.0f, 13.0f, scaled (8.6f)), true);
         const auto textFont = juce::jlimit (9.0f, 17.0f, scaled (12.0f));
-        auto place = [this, captionFont] (juce::Slider& k, juce::Label& label, int x, int y, int labelX, int labelW, int size = 34) {
+        std::vector<juce::Label*> captions; // (round 190zg: their fit rooms, below)
+        auto place = [this, captionFont, &captions] (juce::Slider& k, juce::Label& label, int x, int y, int labelX, int labelW, int size = 34) {
+            captions.push_back (&label);
             k.setBounds (R (x, y, size, size));
             label.setFont (captionFont);
             // round 190zg: a translated caption longer than its place takes a smaller size (down to 7 px) before a "…"
@@ -3971,7 +3973,8 @@ public:
         if (! clipChannel)
             groups.push_back ({ R (7, 168, 268, 79), tr ("Playback"), 0 });
         place (startOffsetKnob, startOffsetLabel, 26, 194, 9, 68);
-        place (loopStartKnob, loopStartLabel, 90, 194, 86, 40);
+        // (round 190zg: START's caption ends before the loop glyph at 121, centred under its knob as FL's: ru "НАЧАЛО" ran into it)
+        place (loopStartKnob, loopStartLabel, 90, 194, 92, 29);
         place (loopEndKnob, loopEndLabel, 128, 194, 130, 30);
         loopGlyph = clipChannel ? juce::Rectangle<int>() : R (121, 227, 10, 10);
         useLoops.setBounds (R (170, 191, 122, 21));
@@ -4034,6 +4037,16 @@ public:
             cut.setBounds (R (432, 446, 110, 21));
             porta.setBounds (R (432, 468, 110, 21));
             modulationButton.setBounds (R (18, 488, 260, 22));
+        }
+        // round 190zg: centred captions of one row keep 4 px between them: each takes a smaller size (lynxFitFloor) once it
+        // is wider than the distance to its nearest shown neighbour's centre less 4 px (ru "НАЧАЛО СМП" ran into "ДЛИНА")
+        for (auto* a : captions)
+        {
+            auto room = (float) a->getWidth();
+            for (auto* b : captions)
+                if (b != a && b->isVisible() && b->getY() == a->getY())
+                    room = juce::jmin (room, std::abs ((float) (b->getBounds().getCentreX() - a->getBounds().getCentreX())) - 4.0f);
+            a->getProperties().set ("lynxFitRoom", room);
         }
         for (auto* b : { &keepOnDisk, &resampleBox, &loadRegionsBox, &loadMarkersBox, &useLoops, &pingPong, &removeDc, &normalize, &reverse,
                          &polarity, &fadeStereo, &swapStereo, &clip, &cut, &porta })
@@ -5641,7 +5654,7 @@ public:
         // round 190zg: a translated caption longer than its column takes a smaller size, down to 7 px (de "TONHÖHE",
         // ru "ДИАПАЗОН", pl "PANORAMA" were "TON…", "ДИАП…", "PAN…"); English draws as before
         const auto text = caps (label);
-        g.setFont (fittedFont (font (type::caption, true), text, (float) caption.toNearestInt().getWidth()));
+        g.setFont (fittedFont (font (type::caption, true), text, (float) caption.toNearestInt().getWidth() - 4.0f)); // (2 px a side: >= 4 px between)
         g.drawFittedText (text, caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 

@@ -2274,7 +2274,10 @@ void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
     // round 190zg: FL's own boxes keep a translated item whole with a smaller size of the font (down to 70 %, 7 px) before
     // a "…" (de "Nur Ausklang (kein Überlappen)", id "Otomatis (sustain)"); see getLabelFont
     if ((bool) box.getProperties().getWithDefault ("lynxFlCombo", false))
+    {
         label.getProperties().set ("lynxFitFloor", juce::jmax (7.0f, label.getFont().getHeight() * 0.7f));
+        label.getProperties().set ("lynxOneLine", true); // (a smaller size on one line, never two tiny lines)
+    }
     // round 190oo (PAT-18): a box that asks for it keeps its font size and ends a long text in "..." (one line)
     static const juce::Identifier ellipsisId ("lynxComboEllipsis"), oneLineId ("lynxOneLine");
     if ((bool) box.getProperties().getWithDefault (ellipsisId, false))
@@ -2971,8 +2974,11 @@ juce::Font LookAndFeel::getLabelFont (juce::Label& label)
     const auto* floorValue = label.getProperties().getVarPointer (floorId);
     if (floorValue == nullptr)
         return label.getFont();
-    return fitToWidth (label.getFont(), label.getText(), (float) getLabelBorderSize (label).subtractedFrom (label.getLocalBounds()).getWidth(),
-                       (float) *floorValue);
+    // ("lynxFitRoom", px: a narrower room than the label's, where centred captions share a row: 4 px between them)
+    auto room = (float) getLabelBorderSize (label).subtractedFrom (label.getLocalBounds()).getWidth();
+    if (const auto* own = label.getProperties().getVarPointer ("lynxFitRoom"))
+        room = juce::jmin (room, (float) *own);
+    return fitToWidth (label.getFont(), label.getText(), room, (float) *floorValue);
 }
 
 void LookAndFeel::drawLabel (juce::Graphics& g, juce::Label& label)
