@@ -86,11 +86,13 @@
             const auto old = olderlynx::forRelease (engine.getSong(), "0.1.33");
             check ("503m a 0.1.33 copy has no spacer key", old.ok && ! old.json.contains ("spacerAfter"), old.error);
             engine.undo();
+            engine.dispatchPendingMessages(); // (the strips lay out from the engine's change message: settle pumps none on macOS)
             settle (50);
             strips.resized();
             check ("503m one undo step takes it away", ! engine.getSong().mixer[1].spacerAfter && strips.spacerBandsForCheck() == 0);
             spacers::mixer::enabled = false;
             engine.editSong ([] (Song& s) { s.mixer[1].spacerAfter = true; });
+            engine.dispatchPendingMessages();
             settle (50);
             strips.resized();
             check ("503m the extra off: no band (the spacer stays in the project)", strips.spacerBandsForCheck() == 0 && engine.getSong().mixer[1].spacerAfter);
