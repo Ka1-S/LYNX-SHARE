@@ -2537,9 +2537,14 @@ public:
         return text.isEmpty() ? juce::String() : " (" + text + ")";
     }
     // A menu item's key column: the action's first key as the platform writes it ("" when it has none)
+    // (round 190zg integration: Edison's menus write Delete / Insert as FL does, "Del" / "Ins": Edison_x64.dll WTrimMenu
+    // "Ctrl+Del", WSilenceMenu "Ins"; round 190yq's check; other keys as the platform writes them)
     static juce::String keyColumn (const char* actionId)
     {
-        const auto text = ui::keytext::action (actionId);
+        auto parts = juce::StringArray::fromTokens (ui::keytext::action (actionId), "+", {});
+        for (auto& part : parts)
+            part = part == "Delete" ? juce::String ("Del") : part == "Insert" ? juce::String ("Ins") : part;
+        const auto text = parts.joinIntoString ("+");
         return text.isEmpty() ? juce::String() : "\t" + text;
     }
 
