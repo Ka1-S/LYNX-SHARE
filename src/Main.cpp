@@ -3376,6 +3376,10 @@ public:
             const auto shots = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
             const auto result = round190zcCheck (log, shots);
             juce::File (args[i + 1].unquoted()).replaceWithText (log + "round190zc=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190zcWtest"))
         {
             // LYNX --round190zcWtest report.txt [shot prefix] (round 190zc-W, 0.1.35 B13 tool windows: the event editor's Edit
