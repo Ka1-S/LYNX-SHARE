@@ -66,7 +66,7 @@ TEST (formats190zj_live_utility_bass_mono_on_the_stage)
         return;
     const auto& p = t->slot.params;
     CHECK (p[(std::size_t) u::bassMono] == 1.0f && std::abs (u::bassHzOf (p[(std::size_t) u::bassHz]) - 200.0) < 0.01
-           && p[(std::size_t) u::width] == 0.0f && p[(std::size_t) u::phaseL] == 0.0f && std::abs (als190bq::utilCoef (p[2]) + 1.0f) < 1e-6);
+           && p[(std::size_t) u::width] == u::storedOf (0.25f) && p[(std::size_t) u::phaseL] == 0.0f && std::abs (als190bq::utilCoef (p[2]) + 1.0f) < 1e-6);
     // a side tone at 40 Hz goes (mono below 200 Hz), one at 2 kHz stays (without the phase switch, which would make the
     // side tone a mid one)
     const auto plain = alsdev::effectFromLiveDevice (als190bq::parse (doc, formats190zj::utility (1.0, 0.0, true, 200.0)));
@@ -108,4 +108,36 @@ TEST (formats190zj_live_utility_that_fits_imports_as_before)
     const auto t = alsdev::effectFromLiveDevice (als190bq::parse (doc, formats190zj::utility (1.5, 0.3, false, 120.0)));
     CHECK (t && ! utilstage::stageUsed (t->slot.params) && std::abs (t->slot.params[1] - 0.5f) < 1e-6);
     CHECK (t && als190cf::linkOf (*t, "Balance") == nullptr && als190cf::linkOf (*t, "StereoWidth") == nullptr);
+}
+
+TEST (formats190zj_live_utility_stage_edits_go_back_into_live_s_device)
+{
+    using namespace lynx;
+    namespace u = utilstage;
+    // Bass Mono at 200 Hz, width 100 %: imported onto the stage; edited in LYNX to 200 % and 300 Hz, the .als export writes
+    // Live's Width and Bass Mono frequency back into the device it came from (190xe's liveOrigin, through the links)
+    const auto song = als190xe::load (als190xe::deviceSet (formats190zj::utility (1.0, 0.0, true, 200.0), ""));
+    CHECK (song.has_value());
+    if (! song)
+        return;
+    int insert = -1;
+    for (std::size_t m = 0; m < song->mixer.size(); ++m)
+        for (const auto& fx : song->mixer[m].effects)
+            if (fx.kind == EffectKind::utility && ! fx.liveOrigin.empty())
+                insert = (int) m;
+    CHECK (insert > 0);
+    if (insert <= 0)
+        return;
+    auto edited = *song;
+    auto& slot = edited.mixer[(std::size_t) insert].effects.front();
+    CHECK (slot.params[(std::size_t) u::width] == u::storedOf (0.25f) && slot.params[(std::size_t) u::bassMono] == 1.0f);
+    slot.params[(std::size_t) u::width] = u::storedOf (0.5f);
+    slot.params[(std::size_t) u::bassHz] = u::storedOf (u::bassKnobOfHz (300.0));
+    const auto out = exportAls (edited);
+    double width = 0.0, hz = 0.0, bass = 0.0;
+    CHECK (als190xe::exportedDevice (out.xml, "StereoGain", "StereoWidth", width) && std::abs (width - 2.0) < 1e-3);
+    CHECK (als190xe::exportedDevice (out.xml, "StereoGain", "BassMonoFrequency", hz) && std::abs (hz - 300.0) < 0.5);
+    CHECK (als190xe::exportedDevice (out.xml, "StereoGain", "BassMono", bass));
+    CHECK (std::none_of (out.notes.begin(), out.notes.end(), [] (const std::string& n) { return n.find ("no counterpart") != std::string::npos; }));
+    std::printf ("  Utility stage edits exported: Width %.4f, Bass Mono %.2f Hz\n", width, hz);
 }

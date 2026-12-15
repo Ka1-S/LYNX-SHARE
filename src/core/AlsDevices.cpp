@@ -498,7 +498,7 @@ bool utilityToUtility (const Element& device, EffectSlot& slot, Notes& notes, bo
         if (stageWidth)
             front.width = 1.0;
         m = utilityMatrix (front); // (fits: at most |0.5| + |0.5| per coefficient)
-        if (stageWidth && std::abs (u.width - 1.0) > 1.0e-9)
+        if (stageWidth) // (also at 100 %: the stage's width is then a control of its own, linked to Live's Width)
             p[(std::size_t) utilstage::width] = utilstage::storedOf ((float) (std::clamp (u.width, 0.0, 4.0) / 4.0));
         p[1] = unit ((u.balance + 1.0) * 0.5);
         p[(std::size_t) utilstage::liveBalance] = 1.0f;
