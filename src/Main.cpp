@@ -9280,11 +9280,20 @@ private:
             report << name << "=" << (passed ? "ok" : "FAILED") << "\n";
             ok = ok && passed;
         };
+        // round 190zi: the bundles name a binary that loads, as a real plugin's does (since 190yw a bundle whose binary does
+        // not load is listed as failed, so the missing "<name>.so" took every plugin off the list): the C library LYNX
+        // already has loaded, by its own path (dlopen of it only counts a reference)
+        const auto binary = [] (const juce::String& plugin) -> juce::String {
+            Dl_info info {};
+            if (dladdr ((void*) &dlopen, &info) != 0 && info.dli_fname != nullptr && juce::File::isAbsolutePath (info.dli_fname))
+                return juce::URL (juce::File (info.dli_fname)).toString (false);
+            return plugin + ".so";
+        };
         const auto install = [&] (const juce::String& name) {
             const auto bundle = folder.getChildFile (name + ".lv2");
             bundle.createDirectory();
             bundle.getChildFile ("manifest.ttl").replaceWithText ("@prefix lv2: <http://lv2plug.in/ns/lv2core#> .\n@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
-                                                                  "<urn:lynx-test:" + name + "> a lv2:Plugin ; lv2:binary <" + name + ".so> ; rdfs:seeAlso <plugin.ttl> .\n");
+                                                                  "<urn:lynx-test:" + name + "> a lv2:Plugin ; lv2:binary <" + binary (name) + "> ; rdfs:seeAlso <plugin.ttl> .\n");
             bundle.getChildFile ("plugin.ttl").replaceWithText ("@prefix doap: <http://usefulinc.com/ns/doap#> .\n<urn:lynx-test:" + name + "> doap:name \"" + name + "\" .\n");
         };
         auto date = juce::Time::getCurrentTime();
