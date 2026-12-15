@@ -165,6 +165,9 @@ public:
     void process (float* left, float* right, int n, const Settings& s) noexcept;
     // round 190wv (W4 P4, EffectSlot::engineRev 7): law 1's per-sample sines as rotations; false = std::sin as before
     void setFastMod (bool on) noexcept;
+    // Round 190zk (EffectSlot::engineRev 22): false = law 1's tank without its constant 1e-18 offset (a silent tank then
+    // holds exact zeros and may sleep); true (the default) = the offset, as before
+    void setTiny (bool on) noexcept;
     // Round 190yp (exact sleep, core/FxSleep.h): false once law 1 has run since reset() (its tank takes a constant 1e-18
     // against denormals: it never rests and its output is never exact zeros)
     bool restExact() const noexcept;
