@@ -134,6 +134,8 @@ public:
     static inline std::function<juce::String (const std::string& id)> shortcutText;
     // The Piano roll's main menu (its window's ▾ items), for FL's middle + right click tool menu (round 190mp, DE-62).
     std::function<juce::PopupMenu()> mainMenu;
+    // Runs one of the main window's key map actions (round 190yw, J-undo: Edit › Undo / Undo backwards / Redo here).
+    std::function<bool (const std::string& id)> runAppAction;
 
     // Note tool dialogs on the selection (or all of the channel's notes).
     void openNoteTool (NoteTool tool);

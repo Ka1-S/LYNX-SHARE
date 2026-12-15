@@ -57,6 +57,12 @@
   <provides>
     <binary>LYNX</binary>
     <mediatype>application/x-lynx-project</mediatype>
+    <mediatype>application/x-lynx-package</mediatype>
+    <mediatype>application/x-flstudio-project</mediatype>
+    <mediatype>application/x-flstudio-mobile-project</mediatype>
+    <mediatype>application/x-ableton-live-set</mediatype>
+    <mediatype>application/x-dawproject</mediatype>
+    <mediatype>audio/midi</mediatype>
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>

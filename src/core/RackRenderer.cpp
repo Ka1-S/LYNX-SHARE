@@ -1,5 +1,6 @@
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
+#include "core/SampleFiles.h" // (round 190yw: samplePlayKey)
 #include "core/ClipFollow.h"
 #include "core/ClipOps.h" // (round 190yj: seamlessContinuation)
 #include "core/FlCurve.h" // (round 190tk: flat automation segments)
@@ -246,17 +247,22 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
     const auto& samples = factories.samples;
     const auto kind = channel.instrument;
     std::shared_ptr<const SampleData> sample;
+    // round 190yw (G-audioDecode:6.0): the name the sample is loaded and cached by — the file, or its gapless MP3 decode
+    // (ChannelDef::mp3Gapless, core/SampleFiles.h samplePlayKey); the file itself for every channel without the flag
+    // (no copy of the path for a channel without the flag: this runs for every sample channel the Channel rack draws)
+    std::string gaplessKey;
+    const std::string& samplePath = channel.mp3Gapless ? (gaplessKey = samplePlayKey (channel.samplePath, true)) : channel.samplePath;
 
     if ((kind == InstrumentKind::sampler || kind == InstrumentKind::audioClip || kind == InstrumentKind::granulizer
          || kind == InstrumentKind::wavetraveller || kind == InstrumentKind::fruityslicer) && samples
-        && ! channel.samplePath.empty())
-        sample = samples (channel.samplePath);
+        && ! samplePath.empty())
+        sample = samples (samplePath);
 
     // round 190lk (core/PolyEdit.h): an audio clip whose notes were edited in the polyphonic editor plays the edited
     // render of its sample (made once per edit state, cached; a channel without edits takes none of this)
     const auto polyKey = kind == InstrumentKind::audioClip && sample != nullptr ? polyedit::stateKey (channel.polyEdit) : std::string();
     if (! polyKey.empty())
-        sample = polyedit::renderedFor (channel.samplePath, sample, channel.polyEdit);
+        sample = polyedit::renderedFor (samplePath, sample, channel.polyEdit);
 
     // FL's Sampler › Precomputed effects (REA_rodada167h §2): the played region, processed once
     // Audio clips too (round 167k, FL render r167k/fl/clip/p_*: an audio clip channel's Normalize, Reverse polarity,
@@ -286,7 +292,7 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
             {
                 const auto ratio = target / ((double) span->frames() / span->sampleRate);
                 auto stretched = factories.stretchedSpans
-                                     ? factories.stretchedSpans (channel.samplePath, precompute::variantKey (spanSettings, clip) + polyKey, span, ratio,
+                                     ? factories.stretchedSpans (samplePath, precompute::variantKey (spanSettings, clip) + polyKey, span, ratio,
                                                                  channel.sampler.stretchMethod, channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler))
                                      : std::shared_ptr<const SampleData> (timeStretchSpan (*span, ratio, channel.sampler.stretchMethod,
                                                                                            channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)));
@@ -306,7 +312,7 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
             // file's stretch without the note edits: the span cache takes no warp map)
             if (! polyKey.empty() && channel.sampler.warp.empty() && factories.stretchedSpans)
             {
-                if (auto stretched = factories.stretchedSpans (channel.samplePath, polyKey, sample, ratio, channel.sampler.stretchMethod,
+                if (auto stretched = factories.stretchedSpans (samplePath, polyKey, sample, ratio, channel.sampler.stretchMethod,
                                                                channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)))
                 {
                     if (keep != nullptr)
@@ -314,7 +320,7 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
                     sample = std::move (stretched);
                 }
             }
-            else if (auto stretched = factories.stretchedSamples (channel.samplePath, ratio, channel.sampler.stretchMethod, channel.sampler.stretchPitch, map,
+            else if (auto stretched = factories.stretchedSamples (samplePath, ratio, channel.sampler.stretchMethod, channel.sampler.stretchPitch, map,
                                                          stretchOptionsOf (channel.sampler)))
             {
                 if (keep != nullptr)
@@ -5629,6 +5635,15 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
     auto* l = rawTrackBuffer (track, 0);
     auto* r = rawTrackBuffer (track, 1);
     int audible = -1; // -1 = not measured yet; an effect's output is the next one's input
+    // round 190za (perf): -2 = an effect ran and its output, still in l / r, is measured when something asks (the next
+    // slot's smart disable, play sleep's zeros, a waiting slot's silence count): with every slot awake and playing, nothing
+    // does, and the scan after every effect of every block was ~0.3 % of the automation perfbench. Nothing writes l / r
+    // between an effect and those questions, so each answer is the one the scan right after the effect gave.
+    const auto measured = [&] {
+        if (audible == -2)
+            audible = anyAbove (l, r, n, silenceLevel) ? 1 : 0;
+        return audible;
+    };
     const auto chunkSleeps = stoppedSleep.load (std::memory_order_relaxed) && ! chunkPlaying; // (round 190ts: stopped, the live engine)
     // round 190bu: the chain's Blend (nullptr at 100 %): the insert's input is kept before the first slot
     static_assert (chunkCapacity <= RackState::ChainBlendStage::capacity);
@@ -5818,7 +5833,9 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             }
             const auto hold = sleepOn ? (int) (sampleRate * 4.0) : smartHold;
 
-            if (audible < 0)
+            if (audible == -2)
+                measured();
+            else if (audible < 0)
                 audible = ! trackZeros (track) && anyAbove (l, r, n, silenceLevel) ? 1 : 0;
 
             // round 190gp: a built-in whose declared tail is shorter than the hold is taken out once it has settled
@@ -6052,15 +6069,16 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                 times->effectMeters[key * ProcessTimes::meterOutputs + (std::size_t) o].store (fx->controlOutput (o), std::memory_order_relaxed);
 
         // the effect changed the signal: measure again (it is the next slot's input)
-        audible = anyAbove (l, r, n, silenceLevel) ? 1 : 0;
+        audible = -2; // (round 190za: measured when asked, above)
         if (playSleepOn) // (round 190wv: zeros in and out count towards play sleep; any other bit starts again)
         {
             auto& sd = smartDisable[key];
-            sd.zeroSamples = zeroIn && audible == 0 && allBitsZero (l, r, n) ? sd.zeroSamples + n : 0;
+            sd.zeroSamples = zeroIn && measured() == 0 && allBitsZero (l, r, n) ? sd.zeroSamples + n : 0;
         }
 
-        if (audible == 1 && key < smartDisable.size())
-            smartDisable[key].silentSamples = 0; // tail (reverb, delay): keep processing
+        // tail (reverb, delay): keep processing (round 190za: a count already at 0 stays so without the scan)
+        if (key < smartDisable.size() && smartDisable[key].silentSamples != 0 && measured() == 1)
+            smartDisable[key].silentSamples = 0;
     }
 
     // round 190bu: the chain's Blend: the kept input, as late as the chain, mixed with the chain's output

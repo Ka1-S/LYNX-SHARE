@@ -10,4 +10,4 @@ Icon=lynx
 Terminal=false
 Categories=AudioVideo;Audio;Midi;Music;Sequencer;
 Keywords=DAW;music;audio;MIDI;sequencer;FL Studio;flp;
-MimeType=application/x-lynx-project;
+MimeType=application/x-lynx-project;application/x-lynx-package;application/x-flstudio-project;application/x-flstudio-mobile-project;application/x-ableton-live-set;application/x-dawproject;audio/midi;

@@ -1491,6 +1491,34 @@ struct Converter
     }
 
     // ---- automation targets ----
+    // FL's raw integer for value v of target t (control id `id`, FL value map `map`). (Round 190rm) a plugin parameter's
+    // value is the plugin's own integer (the import's flRawRange), not 0..65536: Thief's Fruity Balance volume went back as
+    // 52429 instead of 256 (205 times the level: FL rendered the exported song as full-scale noise / DC from its first
+    // sample). Round 190yw (issue #510): the pattern events (0xDF) take the same law as the song-start values (0xD8).
+    std::int32_t pluginRawValue (const AutomationTarget& t, flp::ControlId id, const std::function<float (float)>& map, float v) const
+    {
+        auto raw = rawValue (t, map ? map (v) : v, &song);
+        if ((t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::channelParam)
+            && id.param() >= flp::ControlId::pluginParamBase)
+        {
+            std::string plugin;
+            if (t.kind == AutomationTargetKind::effectParam)
+            {
+                if (const auto it = slotPlugin.find ({ t.index, t.slot }); it != slotPlugin.end())
+                    plugin = it->second;
+            }
+            else if (t.index >= 0 && t.index < (int) out.channels.size())
+                plugin = out.channels[(std::size_t) t.index].pluginName;
+            const auto grossBeat = plugin == "Gross Beat"; // (its own raw law, in rawValue)
+            if (const auto range = flRawRange (id, plugin); range && ! grossBeat && range->second > range->first)
+            {
+                const auto fl = std::clamp ((double) (map ? map (v) : v), 0.0, 1.0);
+                raw = (std::int32_t) std::lround ((double) range->first + fl * (double) (range->second - range->first));
+            }
+        }
+        return raw;
+    }
+
     std::optional<flp::ControlId> controlFor (const AutomationTarget& t, std::function<float (float)>* valueMap = nullptr) const
     {
         flp::ControlId id;
@@ -1806,8 +1834,9 @@ struct Converter
                         report.dropped.push_back ("Pattern '" + src.name + "': an event lane (its target has no FL equivalent)");
                     continue;
                 }
+                // (round 190yw, issue #510) a plugin parameter's events on the plugin's own integer, as its song-start value
                 for (const auto& e : lane.events)
-                    p.controlEvents.push_back ({ ticks (e.tick), *id, rawValue (lane.target, map ? map (e.value) : e.value, &song) });
+                    p.controlEvents.push_back ({ ticks (e.tick), *id, pluginRawValue (lane.target, *id, map, e.value) });
             }
             out.patterns.push_back (std::move (p));
         }
@@ -1979,29 +2008,7 @@ struct Converter
             std::function<float (float)> map;
             if (const auto id = controlFor (v.target, &map))
             {
-                auto raw = rawValue (v.target, v.value, &song);
-                // (round 190rm) a plugin parameter's song-start value is the plugin's own integer (the import's
-                // flRawRange), not 0..65536: Thief's Fruity Balance volume went back as 52429 instead of 256 (205 times
-                // the level: FL rendered the exported song as full-scale noise / DC from its first sample)
-                if ((v.target.kind == AutomationTargetKind::effectParam || v.target.kind == AutomationTargetKind::channelParam)
-                    && id->param() >= flp::ControlId::pluginParamBase)
-                {
-                    std::string plugin;
-                    if (v.target.kind == AutomationTargetKind::effectParam)
-                    {
-                        if (const auto it = slotPlugin.find ({ v.target.index, v.target.slot }); it != slotPlugin.end())
-                            plugin = it->second;
-                    }
-                    else if (v.target.index >= 0 && v.target.index < (int) out.channels.size())
-                        plugin = out.channels[(std::size_t) v.target.index].pluginName;
-                    const auto grossBeat = plugin == "Gross Beat"; // (its own raw law, in rawValue)
-                    if (const auto range = flRawRange (*id, plugin); range && ! grossBeat && range->second > range->first)
-                    {
-                        const auto fl = std::clamp ((double) (map ? map (v.value) : v.value), 0.0, 1.0);
-                        raw = (std::int32_t) std::lround ((double) range->first + fl * (double) (range->second - range->first));
-                    }
-                }
-                out.initControls.push_back ({ 0, *id, raw });
+                out.initControls.push_back ({ 0, *id, pluginRawValue (v.target, *id, map, v.value) });
             }
         }
         if (! song.midiLinks.empty())

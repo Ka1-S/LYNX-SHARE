@@ -88,6 +88,10 @@ struct Options
     int flacBits = 24;         // 16 or 24
     int flacLevel = 5;         // compression 0 (fastest) .. 8 (smallest)
     int mp3Kbps = 320;         // constant bitrate
+    // Round 190yw (audit G-audioExport:3.0 "no MP3 VBR"): −1 = constant bitrate (mp3Kbps, as before); 0..9 = LAME's
+    // variable bitrate (lame_set_VBR vbr_default) at that quality (0 best / biggest, 9 smallest; LAME's -V0..-V9). Saved
+    // ("mp3Vbr") only when it is on, so settings saved before read and write the same.
+    int mp3Vbr = -1;
     int oggKbps = 256;         // nominal bitrate
     int aiffBits = 24;         // 16 or 24 (integer; JUCE's AIFF writer has no float)
     int aacKbps = 192;         // M4A (AAC-LC): 96, 128, 160 or 192 (what Windows' AAC encoder takes)
@@ -156,7 +160,11 @@ struct Options
 const std::vector<int>& mp3Bitrates();  // kbps
 const std::vector<int>& oggBitrates();  // kbps (JUCE's Vorbis encoder's settings)
 const std::vector<int>& aacBitrates();  // kbps (Media Foundation's AAC encoder: 96, 128, 160, 192)
+// Round 190yw (G-audioExport:3.0): 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000 Hz (22.05 / 32 / 176.4 added)
 const std::vector<double>& sampleRates();
+// Round 190yw: the average bitrate (kbps) LAME's VBR quality `q` (0..9) gives a typical mix (LAME's own -V table:
+// 245, 225, 190, 175, 165, 130, 115, 100, 85, 65) — the window's size estimate; −1 / out of range: 0
+int mp3VbrKbps (int q) noexcept;
 
 // ".wav", ".mp3", ".ogg", ".flac", ".aif", ".m4a"
 const char* extension (Format format);
@@ -220,6 +228,26 @@ struct MidiExportLoss
     int count = 0;
 };
 std::vector<MidiExportLoss> midiExportLosses (const Song& song);
+
+// Round 190yw (audit G-midiExport f96c3d: "no CC / pitch-bend export of automation"): the controller events File › Export ›
+// MIDI file writes beside each channel's notes. Channel volume / pan as CC 7 / 10 on FL's MIDI import law turned round
+// (FL's import sets the channel's 0…12800 to CC × 100, REA_rodada167i §1.6, so CC = round (value × 128), at most 127): the
+// channel's own level at tick 0 when it is not FL's default (or when it is automated), then its automation clips (song
+// mode, sampled every 1/32 note, a change written when the CC value changes) and its pattern events. A channel's MIDI
+// controller parameters (core/MidiControls.h: CC n, the pitch bend of a MIDI channel) go out as that CC / pitch bend.
+// `midiChannel` 1…16, or 0 = the MIDI channels the channel's notes use (their colours). Keyed by LYNX channel; each list
+// sorted by tick. `patternIndex` < 0: what saveSong writes (the arrangement in song mode, else the current pattern).
+struct MidiControllerEvent
+{
+    std::int64_t tick = 0;
+    int cc = 0;          // 0…127, or −1 = pitch bend
+    int value = 0;       // 0…127 (pitch bend 0…16383)
+    int midiChannel = 0; // 1…16, 0 = the notes' channels
+    bool operator== (const MidiControllerEvent&) const = default;
+};
+std::map<int, std::vector<MidiControllerEvent>> midiExportControllers (const Song& song, int patternIndex = -1);
+// Whether the MIDI export writes automation of `t` (channel volume / pan, a channel's MIDI CC or pitch bend parameter).
+bool midiExportWrites (const AutomationTarget& t) noexcept;
 
 // Remembered between sessions as "key=value" lines; unknown or bad values fall back to the defaults (clamped).
 std::string toText (const Options& o);
@@ -422,13 +450,24 @@ struct WavExtras
         std::string name;           // empty: FL's "Marker <index>"
     };
     std::vector<Cue> markers;       // cue + LIST adtl labl + tlst
+    // Round 190yw (audit G-audioExport:6.0 "no WAV metadata", owner option a): a RIFF LIST/INFO chunk with the song's
+    // Project info — INAM title, IART artist, ICMT comments, ISFT the program ("LYNX SHARE <version>"), each UTF-8, ending
+    // in a 0 and padded to an even size. Written only when title, artist or comment is set (ISFT alone never), so a song
+    // without them exports the same bytes as before. LYNX's own; FL writes no INFO chunk.
+    struct Info
+    {
+        std::string title, artist, comment, software;
+        bool any() const noexcept { return ! title.empty() || ! artist.empty() || ! comment.empty(); }
+    };
+    Info info;
 };
 
 // What `o` asks for, for the export of `song` (the range the export plays: the selection's markers move to its start)
 // at `sampleRate`. Plain Playlist markers only (the actions and the time signatures are not cue points).
 WavExtras wavExtras (const Song& song, const Options& o, double sampleRate);
 
-// The chunks FL writes after "data", in its order: smpl, acid, cue , LIST adtl (labl), tlst. Empty when nothing is on.
+// The chunks FL writes after "data", in its order: smpl, acid, cue , LIST adtl (labl), tlst, then (round 190yw) LYNX's
+// LIST INFO when `x.info` has a title, artist or comment. Empty when nothing is on.
 // `dataFrames` = the frames in the file (the acid's beat count). Byte layout from FL 2026's renders (§3).
 std::vector<std::uint8_t> wavExtraChunks (const WavExtras& x, double sampleRate, std::int64_t dataFrames);
 
@@ -439,4 +478,6 @@ bool appendWavChunks (const std::string& path, const std::vector<std::uint8_t>& 
 std::int64_t wavDataFrames (const std::string& path);
 // What the export does after writing a WAV file: the chunks of `x` appended (nothing to do = true).
 bool appendWavExtras (const std::string& path, const WavExtras& x, double sampleRate);
+// Round 190yw: the LIST/INFO chunk of `info` (header included), empty when it has no title, artist or comment.
+std::vector<std::uint8_t> wavInfoChunk (const WavExtras::Info& info);
 } // namespace lynx::exportopts

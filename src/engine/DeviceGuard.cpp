@@ -2,6 +2,7 @@
 
 #include "engine/DeviceGuard.h"
 
+#include "core/DeviceGuardRules.h"
 #include "platform/Paths.h"
 
 #include <atomic>
@@ -11,6 +12,7 @@
 
 #if JUCE_WINDOWS
  #include <windows.h>
+ #include <objbase.h>
 #endif
 #if JUCE_LINUX || JUCE_BSD
  #include <pthread.h>
@@ -45,11 +47,20 @@ void markHung (const juce::String& type, const juce::String& device)
 }
 
 // a call of the driver on a worker, waited for up to the time limit; false when it did not come back (the worker then
-// keeps going on its own, with everything it uses held by `state`)
+// keeps going on its own, with everything it uses held by `state`). `typeName`: the device type, for the COM apartment the
+// worker joins first on Windows (round 190yw, core/DeviceGuardRules.h workerCom).
 template <typename State>
-bool runBounded (std::shared_ptr<State> state, std::function<void (State&)> work)
+bool runBounded (std::shared_ptr<State> state, const juce::String& typeName, std::function<void (State&)> work)
 {
-    std::thread ([state, work] {
+    const auto com = rules::workerCom (typeName.toStdString());
+    std::thread ([state, work, com] {
+       #if JUCE_WINDOWS
+        // (never left again: what the worker made stays in the apartment, which lives as long as the process)
+        if (com == rules::WorkerCom::multithreaded)
+            CoInitializeEx (nullptr, COINIT_MULTITHREADED);
+       #else
+        juce::ignoreUnused (com);
+       #endif
         work (*state);
         state->done.signal();
     }).detach();
@@ -89,7 +100,7 @@ public:
         };
         auto state = std::make_shared<State>();
         state->device = inner;
-        if (runBounded<State> (state, [ins, outs, rate, size] (State& s) { s.result = s.device->open (ins, outs, rate, size); }))
+        if (runBounded<State> (state, getTypeName(), [ins, outs, rate, size] (State& s) { s.result = s.device->open (ins, outs, rate, size); }))
             return error = state->result;
         // the driver did not answer: the worker keeps the device; nothing here touches it again
         abandoned = true;
@@ -186,7 +197,7 @@ public:
         state->type = type.get();
         state->out = outputName;
         state->in = inputName;
-        if (! runBounded<State> (state, [] (State& s) { s.device.reset (s.type->createDevice (s.out, s.in)); }))
+        if (! runBounded<State> (state, getTypeName(), [] (State& s) { s.device.reset (s.type->createDevice (s.out, s.in)); }))
         {
             abandoned->store (true);
             markHung (getTypeName(), name);
@@ -416,8 +427,7 @@ int timeoutMs()
 {
     if (const auto c = checkTimeout.load(); c > 0)
         return c;
-    const auto v = juce::SystemStats::getEnvironmentVariable ("LYNX_DEVICE_OPEN_TIMEOUT_MS", {}).getIntValue();
-    return v >= 200 ? v : 10000;
+    return rules::timeoutFrom (juce::SystemStats::getEnvironmentVariable ("LYNX_DEVICE_OPEN_TIMEOUT_MS", {}).getIntValue());
 }
 
 void markHungForPrewarm (const juce::String& typeName, const juce::String& deviceName)

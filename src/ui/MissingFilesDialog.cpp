@@ -186,6 +186,10 @@ public:
         closeButton.onClick = [this] { close(); };
         addAndMakeVisible (applyButton);
         addAndMakeVisible (closeButton);
+        // round 190yw (J-missingFiles, FL 2025: "Copy sample and plugin names"): the missing names on the clipboard
+        copyButton.setTooltip (tr ("Copy the names of the missing samples and plugins to the clipboard, one per line"));
+        copyButton.onClick = [this] { copyNames(); };
+        addAndMakeVisible (copyButton);
 
         if (persistent)
             folders = loadSearchFolders();
@@ -274,6 +278,9 @@ public:
             applyButton.setBounds (f.removeFromRight (150));
             f.removeFromRight (8);
             closeButton.setBounds (f.removeFromRight (150));
+            f.removeFromRight (8);
+            copyButton.setBounds (f.removeFromRight (120)); // (round 190yw)
+            f.removeFromRight (8);
             rememberToggle.setBounds (f.removeFromLeft (280));
         }
         area.reduce (16, 12);
@@ -303,6 +310,14 @@ public:
     }
 
 private:
+    void copyNames() // (round 190yw, J-missingFiles)
+    {
+        const auto text = missingNamesText (info.files, info.plugins);
+        juce::SystemClipboard::copyTextToClipboard (u8 (text));
+        const auto lines = (int) std::count (text.begin(), text.end(), '\n');
+        status.setText (tr ("Names copied: {0}", { juce::String (lines) }), juce::dontSendNotification);
+    }
+
     int stillMissing() const
     {
         return (int) std::count_if (info.files.begin(), info.files.end(), [] (const MissingFile& m) { return m.found.empty() && ! m.skipped; });
@@ -669,6 +684,7 @@ private:
         stopButton { tr ("Stop") };
     juce::ToggleButton rememberToggle;
     juce::TextButton applyButton, closeButton;
+    juce::TextButton copyButton { tr ("Copy names") }; // (round 190yw)
 };
 
 // closes like the panel's buttons and reports when it goes away

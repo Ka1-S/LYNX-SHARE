@@ -42,7 +42,7 @@ TEST (formatsci190yh_midi_export_lists_what_it_leaves_out)
     CHECK (count ("Note slides") == 1);
     CHECK (count ("Per-note pan") == 1);
     CHECK (count ("Per-note fine pitch") == 1);
-    CHECK (count ("Channel volume and pan") == 1);
+    CHECK (count ("Channel volume and pan") == -1); // (round 190yw: written as CC 7 / 10, midiExportControllers)
     CHECK (count ("Automation clips") == -1); // (pattern mode: the Playlist does not play)
     for (const auto& l : losses)
         CHECK (l.text.find ("{0}") != std::string::npos);

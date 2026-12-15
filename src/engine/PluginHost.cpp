@@ -2792,16 +2792,11 @@ bool childShowsWindow (const juce::File& result, bool bringToFront)
 
 // child side (round 190wx, C14): the plugin's module could not be loaded at all (a missing runtime DLL, the wrong
 // architecture, a damaged file): the system's reason, or empty when it loads (then it simply holds no plugin)
-juce::String moduleLoadError (const juce::String& formatName, const juce::String& path)
+// Why the system's loader refuses `binary` (its own words), "" when it loads. (round 190yw: shared by the VST3 / VST2 /
+// CLAP check below and the LV2 bundles' binaries)
+juce::String libraryLoadError (const juce::File& binary)
 {
-    if (! juce::File::isAbsolutePath (path) || ! (formatName == "VST3" || formatName == "VST" || formatName == "CLAP"))
-        return {};
-    juce::File binary (path);
    #if JUCE_WINDOWS
-    if (binary.isDirectory())
-        binary = binary.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile (binary.getFileName());
-    if (! binary.existsAsFile())
-        return {};
     const auto module = LoadLibraryExW (binary.getFullPathName().toWideCharPointer(), nullptr, 0);
     if (module != nullptr)
     {
@@ -2816,11 +2811,7 @@ juce::String moduleLoadError (const juce::String& formatName, const juce::String
     if (text != nullptr)
         LocalFree (text);
     return (why.isEmpty() ? juce::String ("the module did not load") : why) + " (error " + juce::String ((int) code) + ")";
-   #elif JUCE_LINUX || JUCE_BSD
-    if (binary.isDirectory()) // bundle: Contents/x86_64-linux/<name>.so
-        binary = binary.getChildFile ("Contents").getChildFile ("x86_64-linux").getChildFile (binary.getFileNameWithoutExtension() + ".so");
-    if (! binary.existsAsFile())
-        return {};
+   #else
     if (auto* module = dlopen (binary.getFullPathName().toRawUTF8(), RTLD_LAZY | RTLD_LOCAL))
     {
         dlclose (module);
@@ -2828,10 +2819,69 @@ juce::String moduleLoadError (const juce::String& formatName, const juce::String
     }
     const auto* why = dlerror();
     return why != nullptr ? lynx::utf8text::toJuce (why) : juce::String ("the module did not load");
+   #endif
+}
+
+juce::String moduleLoadError (const juce::String& formatName, const juce::String& path)
+{
+    if (! juce::File::isAbsolutePath (path) || ! (formatName == "VST3" || formatName == "VST" || formatName == "CLAP"))
+        return {};
+    juce::File binary (path);
+   #if JUCE_WINDOWS
+    if (binary.isDirectory())
+        binary = binary.getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile (binary.getFileName());
+    if (! binary.existsAsFile())
+        return {};
+    return libraryLoadError (binary);
+   #elif JUCE_LINUX || JUCE_BSD
+    if (binary.isDirectory()) // bundle: Contents/x86_64-linux/<name>.so
+        binary = binary.getChildFile ("Contents").getChildFile ("x86_64-linux").getChildFile (binary.getFileNameWithoutExtension() + ".so");
+    if (! binary.existsAsFile())
+        return {};
+    return libraryLoadError (binary);
    #else
     juce::ignoreUnused (binary);
     return {};
    #endif
+}
+
+// Round 190yw (audit H-lv2:2.0:75d363): the LV2 bundles of `folders` whose binary does not load (a missing library:
+// the plugin was listed from its data files, then failed to load every time). One line per bundle in the batch child's
+// answer: "<bundle folder>\t<why>\t<plugin URI> <plugin URI>...". The scan lists those plugins as failed instead.
+juce::File lv2FailedFile (const juce::File& result) { return result.withFileExtension ("lv2failed"); }
+
+juce::StringArray lv2BinaryFailures (const juce::FileSearchPath& folders)
+{
+    juce::StringArray lines;
+    std::map<juce::String, juce::String> tried; // binary -> why ("" = loads)
+    for (int i = 0; i < folders.getNumPaths(); ++i)
+        for (const auto& bundle : folders[i].findChildFiles (juce::File::findDirectories, false, "*.lv2"))
+        {
+            const auto manifest = bundle.getChildFile ("manifest.ttl");
+            if (! manifest.existsAsFile())
+                continue;
+            juce::String why;
+            juce::StringArray uris;
+            for (const auto& p : lv2path::manifestPlugins (manifest.loadFileAsString().toStdString()))
+            {
+                if (p.binary.empty())
+                    continue;
+                auto ref = lynx::utf8text::toJuce (p.binary);
+                const auto binary = ref.startsWithIgnoreCase ("file://") ? juce::URL (ref).getLocalFile()
+                                                                        : bundle.getChildFile (juce::URL::removeEscapeChars (ref));
+                auto& loadError = tried[binary.getFullPathName()];
+                if (loadError.isEmpty())
+                    loadError = binary.existsAsFile() ? libraryLoadError (binary) : "the file " + binary.getFileName() + " is missing";
+                if (loadError.isNotEmpty())
+                {
+                    why = loadError;
+                    uris.add (lynx::utf8text::toJuce (p.uri));
+                }
+            }
+            if (! uris.isEmpty())
+                lines.add (bundle.getFullPathName() + "\t" + why.replaceCharacters ("\t\r\n", "   ") + "\t" + uris.joinIntoString (" "));
+        }
+    return lines;
 }
 
 // why a plugin file was not described (%APPDATA%\LYNX\scan-failures.log), so a "missing" plugin can be explained
@@ -2865,6 +2915,7 @@ bool PluginHost::scanOne (juce::AudioPluginFormat& format, const juce::String& f
         activityFile (result).deleteFile();
         pidFile (result).deleteFile();
         loadErrorFile (result).deleteFile();
+        lv2FailedFile (result).deleteFile(); // (round 190yw)
     };
     juce::String reason; // (round 190wx, C14: the Plugin manager's "Failed to load" rows say why)
     if (ok)
@@ -2957,6 +3008,34 @@ bool PluginHost::scanOne (juce::AudioPluginFormat& format, const juce::String& f
             rememberScanReason (file, "its module did not load: " + loadError);
             cleanUp();
             return false;
+        }
+        // round 190yw (H-lv2:2.0:75d363): the LV2 bundles whose binary did not load: failed rows with the loader's reason
+        // (as a VST3 / CLAP module that did not load, above); a bundle that loads again loses its old row
+        if (file.startsWith (lv2BatchPrefix))
+        {
+            juce::StringArray failedBundles;
+            juce::StringArray lines;
+            lines.addLines (lv2FailedFile (result).loadFileAsString());
+            for (const auto& line : lines)
+            {
+                const auto bundle = line.upToFirstOccurrenceOf ("\t", false, false);
+                const auto why = line.fromFirstOccurrenceOf ("\t", false, false).upToFirstOccurrenceOf ("\t", false, false);
+                if (! juce::File::isAbsolutePath (bundle))
+                    continue;
+                failedBundles.add (bundle);
+                logScanFailure (bundle, "LV2 binary did not load: " + why, juce::Time::getMillisecondCounter() - started);
+                known.addToBlacklist (bundle);
+                rememberScanReason (bundle, "its module did not load: " + why);
+            }
+            const juce::FileSearchPath batchFolders (file.fromFirstOccurrenceOf (lv2BatchPrefix, false, false));
+            const auto blacklisted = known.getBlacklistedFiles(); // (a copy: entries go while it is walked)
+            for (const auto& b : blacklisted)
+                if (b.endsWithIgnoreCase (".lv2") && juce::File::isAbsolutePath (b) && ! failedBundles.contains (b)
+                    && batchFolders.isFileInPath (juce::File (b), false))
+                {
+                    known.removeFromBlacklist (b);
+                    rememberScanReason (b, {});
+                }
         }
         if (xml->getNumChildElements() == 0 && added == 0)
             rememberEmptyScan (file); // nothing in it: not described again on every open until it changes
@@ -3456,6 +3535,16 @@ int PluginHost::scanOneFile (const juce::String& formatName, const juce::String&
                 }
             auto ids = format->searchPathsForPlugins (juce::FileSearchPath (file.fromFirstOccurrenceOf (lv2BatchPrefix, false, false)), true, false);
             ids.removeDuplicates (false); // newer JUCE lists a bundle once per plugin, and describes all of them each time
+            // round 190yw (H-lv2:2.0:75d363): a bundle whose binary does not load is told to the parent (failed rows with
+            // the loader's reason), its plugins left out of the list
+            if (const auto failures = lv2BinaryFailures (juce::FileSearchPath (file.fromFirstOccurrenceOf (lv2BatchPrefix, false, false)));
+                ! failures.isEmpty())
+            {
+                safewrite::replaceWithText (lv2FailedFile (output), failures.joinIntoString ("\n") + "\n");
+                for (const auto& line : failures)
+                    for (const auto& uri : juce::StringArray::fromTokens (line.fromLastOccurrenceOf ("\t", false, false), " ", {}))
+                        ids.removeString (uri);
+            }
             safewrite::replaceWithText (classCountFile (output), juce::String (ids.size())); // (a large collection gets the time it needs)
             for (const auto& id : ids)
                 format->findAllTypesForFile (found, id);

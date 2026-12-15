@@ -57,6 +57,24 @@ inline bool backupMayRun (bool recording, bool playing, double msSinceMidi, bool
         return true;
     return ! waitForQuiet || (! playing && msSinceMidi >= backupQuietMs);
 }
+// Round 190yw (J-saveSafety:2153cf): FL's backup before an edit (FLEngine FUN_011ff450 (reason), REA_rodada118 A1 + this
+// round's call-site scan of the FL 2026 build: 22 calls). Nothing while the autosave is "Never"; a risky edit (reason 1:
+// loading / replacing a plugin, a new arrangement, resetting or trimming mixer tracks, 15 sites) only at FL's "& before
+// risky operations" levels ("Frequently (every 5 minutes & before risky operations)", "Very frequently (every minute &
+// before risky operations)"); a deletion (reason 2: a channel, an instrument track, an arrangement) at every level. Below
+// the risky levels a busy transport postpones it until the next quiet moment (FL's pending flag); LYNX never writes one
+// in the middle of a recording (the timed backup's rule).
+enum class EditBackup { none, now, postpone };
+constexpr EditBackup editBackup (int autosaveMinutes, bool beforeRiskyLevel, bool riskyEdit, bool busy, bool recording) noexcept
+{
+    if (autosaveMinutes <= 0 || (riskyEdit && ! beforeRiskyLevel))
+        return EditBackup::none;
+    return recording || (busy && ! beforeRiskyLevel) ? EditBackup::postpone : EditBackup::now;
+}
+// FL's two "& before risky operations" levels in the "Save a backup copy" box: every 5 minutes, every minute (their ids
+// are this + the minutes; the plain intervals use minutes + 1)
+constexpr int riskyAutosaveIdBase = 1000;
+
 // A MIDI message that means someone is playing: channel messages only. Clock, active sensing and the rest of the
 // system messages (0xF0 and up) run by themselves whenever a device is plugged in.
 constexpr bool midiMeansPlaying (unsigned char status) noexcept { return status >= 0x80 && status < 0xF0; }

@@ -372,6 +372,10 @@ compensation.
   instruments (`.sfz`) are listed too and play on a LYNX Soundfont channel.
 - **Presets:** FL Studio native plugin presets (`.fst`), and third-party plugin presets (`.fxp`, `.fxb` for VST2,
   `.vstpreset` for VST3, `.lynxpreset`) with *Load preset file...* and *Save preset...* in a hosted plugin's preset menu.
+- **Grooves and key layouts:** Ableton Live groove files (`.agr`) with the Groove Pool's *Import a groove file...*: the
+  template's note timings and accents, Base, Quantize, Timing, Random and Velocity (a set's own Groove Pool comes in with
+  the `.als`). FL Studio's typing-keyboard layouts (`.scr`, FL's *Typing to piano* folder or LYNX SHARE's own) are
+  listed under *Layout* in the typing keyboard's menu; partial: their notes and locked keys are read.
 - **Export audio:** WAV (16/24/32-bit float), MP3, FLAC, OGG, AIFF (16/24-bit) and M4A (AAC, with the system's encoder
   on Windows and macOS): the song, one pattern, one file per marker or section, or stems (all mixer stems from one
   render), or one multichannel file with a channel per audio device output (the export window's *Channels* box:

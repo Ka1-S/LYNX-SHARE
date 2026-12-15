@@ -44,6 +44,13 @@
 
 namespace lynx
 {
+// round 190yw: core/SampleFiles.h's gaplessMp3Suffix as a juce::String, made once (a name is checked without a std::string copy)
+static const juce::String& gaplessMp3SuffixJuce()
+{
+    static const juce::String suffix = juce::String::fromUTF8 (gaplessMp3Suffix.data(), (int) gaplessMp3Suffix.size());
+    return suffix;
+}
+
 namespace
 {
 // Decoded samples are shared by every SampleLibrary of the process (the export's engine finds what the open project
@@ -497,7 +504,7 @@ juce::int64 SampleLibrary::framesFileCanHold (const juce::File& file, const juce
     return std::min<juce::int64> (bound, (juce::int64) saferead::maxStreamFrames);
 }
 
-std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce::File& file)
+std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce::File& file, bool gaplessMp3)
 {
     // a video file: its sound track, decoded by the system into a cached WAV (round als190ka, issue #193); a WebM /
     // Matroska file with only Opus or Vorbis audio in it is read by LYNX itself (round 190xc)
@@ -535,6 +542,16 @@ std::unique_ptr<juce::AudioFormatReader> SampleLibrary::createReader (const juce
         }
     };
     return guarded ([&]() -> std::unique_ptr<juce::AudioFormatReader> {
+
+    // round 190yw (G-audioDecode:6.0): a channel's gapless MP3 — LYNX's MP3 reader with the gapless timing (another
+    // file named .mp3 that it does not take goes on as any file)
+    if (gaplessMp3)
+    {
+        Mp3AudioFormat gapless (mp3::Timing::gapless);
+        if (auto stream = file.createInputStream())
+            if (auto reader = std::unique_ptr<juce::AudioFormatReader> (gapless.createReaderFor (stream.release(), true)))
+                return reader;
+    }
 
     // round 190ud (issue #375): M4A / AAC. macOS: JUCE's CoreAudioFormat reads them (by extension); elsewhere the app's
     // decoder writes a cached WAV. Never tried by content: no other reader here reads MPEG-4, and an ADTS stream could
@@ -668,10 +685,13 @@ juce::String stretchMapKey (const StretchMap& map)
 juce::File stretchCacheFile (const juce::String& path, double ratio, StretchMethod method, double semitones, const StretchMap& map,
                              const StretchOptions& options)
 {
-    const auto source = platform::localFile (path);
+    // (round 190yw: a gapless MP3's name, core/SampleFiles.h samplePlayKey: the file's, its stretch kept apart)
+    // (no std::string of the path unless it carries the suffix: this runs for every stretched sample a view asks for)
+    const auto gapless = path.endsWith (gaplessMp3SuffixJuce());
+    const auto source = platform::localFile (gapless ? path.dropLastCharacters ((int) gaplessMp3SuffixJuce().length()) : path);
     if (! source.existsAsFile())
         return {};
-    const auto key = source.getFullPathName() + "|" + juce::String (source.getSize()) + "|" + juce::String (source.getLastModificationTime().toMilliseconds())
+    const auto key = source.getFullPathName() + (gapless ? "|gapless" : "") + "|" + juce::String (source.getSize()) + "|" + juce::String (source.getLastModificationTime().toMilliseconds())
                    + "|" + juce::String (ratio, 10) + "|" + juce::String ((int) method) + "|" + juce::String::toHexString ((juce::int64) stretchFingerprint (method))
                    + (semitones != 0.0 ? "|st" + juce::String (semitones, 6) : juce::String()) + stretchMapKey (map)
                    + juce::String (stretchOptionsKey (options, method)) + proFingerprintKey (method, options);
@@ -1350,7 +1370,9 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
     const auto key = juce::String::toHexString ((file.getFullPathName() + "|" + juce::String (file.getSize()) + "|"
                                                  + juce::String (file.getLastModificationTime().toMilliseconds())
                                                  // the decoder too: a file read by another one is decoded again
-                                                 + (reader.getFormatName() == Mp3AudioFormat::formatName ? juce::String ("|") + mp3::decoderId : juce::String()))
+                                                 + (reader.getFormatName() == Mp3AudioFormat::formatName ? juce::String ("|") + mp3::decoderId : juce::String())
+                                                 // round 190yw: the gapless decode of an MP3 is another file than FL's timing
+                                                 + (reader.metadataValues["Mp3Timing"] == "gapless" ? juce::String ("|gapless") : juce::String()))
                                                     .hashCode64());
     auto leftFile = cacheFolder().getChildFile (key + ".L.pcm");
     auto rightFile = cacheFolder().getChildFile (key + ".R.pcm");
@@ -1593,6 +1615,7 @@ void SampleLibrary::forgetShared (const juce::String& path)
     {
         const std::scoped_lock l (shared.lock);
         shared.entries.erase (path);
+        shared.entries.erase (path + gaplessMp3SuffixJuce()); // (round 190yw: its gapless decode too)
     }
     const std::scoped_lock l (shared.stretchLock);
     for (auto it = shared.stretched.begin(); it != shared.stretched.end();)
@@ -1831,8 +1854,11 @@ SampleLibrary::MemoryUse SampleLibrary::memoryUse()
     return use;
 }
 
-std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& path, bool mapped)
+std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key, bool mapped)
 {
+    // round 190yw: a name from samplePlayKey ("<file>|mp3-gapless") is the file's gapless MP3 decode
+    const auto gaplessMp3 = key.endsWith (gaplessMp3SuffixJuce());
+    const auto path = gaplessMp3 ? key.dropLastCharacters ((int) gaplessMp3SuffixJuce().length()) : key;
     auto file = platform::localFile (path); // FL's Windows spelling on macOS/Linux (platform/Paths.h)
 
     if (! file.existsAsFile())
@@ -1866,7 +1892,7 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& pat
         return data;
     }
 
-    auto reader = createReader (file);
+    auto reader = createReader (file, gaplessMp3);
 
     if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0)
         return nullptr;

@@ -441,6 +441,9 @@ struct Exporter
     int sceneCount = 1; // the set's scenes: the clip grid's rows (round 181c), else one
     std::set<int> audioLaneRows; // (round 190xe) Playlist rows written as take lanes of their track
     std::map<std::pair<int, int>, int> liveDeviceAt; // (round 190xe) (insert, slot) → its written-back device's place on the track
+    // (round 190yw, audit G-alsExport b27041) (insert, slot) → the place on the track of a LYNX rack written as Live's rack:
+    // its macros (the slot's parameters 0…15, 0..1 = Live's 0…127, as the import reads them) keep their envelopes
+    std::map<std::pair<int, int>, int> rackDeviceAt;
     std::vector<int> exportReturns; // round 190kc: the inserts written as return tracks, in order
 
     void note (const std::string& what)
@@ -1234,6 +1237,8 @@ struct Exporter
                 {
                     if (! fx.title.empty()) // (round 190vt)
                         d.value ("UserName", fx.title);
+                    if (const auto* devices = track.at ("DeviceChain/DeviceChain/Devices")) // (round 190yw)
+                        rackDeviceAt[{ insert, (int) slotIndex }] = (int) devices->kids.size();
                     addDevice (track, std::move (d));
                     continue;
                 }
@@ -1987,6 +1992,16 @@ struct Exporter
                         }
                 }
             }
+            // round 190yw (audit G-alsExport b27041): a macro of a LYNX rack on the track's own insert that goes back as
+            // Live's rack (rackDevice): the macro's clip envelope (Patience's Session clips move 228 macros), 0..1 → 0…127
+            if (pointee.empty() && track.ownsInsert && t.index == track.insert && t.kind == AutomationTargetKind::effectParam
+                && t.param >= 0 && t.param < rackMacroCount && t.index >= 0 && t.index < (int) song.mixer.size() && t.slot >= 0
+                && t.slot < (int) song.mixer[(std::size_t) t.index].effects.size()
+                && rack::isRack (song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot]))
+            {
+                pointee = devicePlaceholder + std::to_string (t.index) + ":" + std::to_string (t.slot) + ":MacroControls." + std::to_string (t.param);
+                map = [] (float v) { return std::clamp ((double) v, 0.0, 1.0) * 127.0; };
+            }
             if (pointee.empty())
             {
                 note ("Pattern events on a device or another track's control are not written into Live's Session clips: " + p.name);
@@ -2101,10 +2116,18 @@ struct Exporter
                 {
                     int insert = -1, slot = -1, used = 0;
                     if (std::sscanf (v.c_str() + std::strlen (devicePlaceholder), "%d:%d:%n", &insert, &slot, &used) == 2 && used > 0)
-                        if (const auto d = liveDeviceAt.find ({ insert, slot }); d != liveDeviceAt.end() && d->second < (int) devices->kids.size())
-                            if (const auto* at = devices->kids[(std::size_t) d->second].at (
+                    {
+                        // (round 190yw: a rack's macro, MacroControls.<k>, on the rack written back by rackDevice)
+                        int place = -1;
+                        if (const auto d = liveDeviceAt.find ({ insert, slot }); d != liveDeviceAt.end())
+                            place = d->second;
+                        else if (const auto r = rackDeviceAt.find ({ insert, slot }); r != rackDeviceAt.end())
+                            place = r->second;
+                        if (place >= 0 && place < (int) devices->kids.size())
+                            if (const auto* at = devices->kids[(std::size_t) place].at (
                                     v.substr (std::strlen (devicePlaceholder) + (std::size_t) used) + "/AutomationTarget"))
                                 n.set ("Value", at->get ("Id"));
+                    }
                 }
             }
             for (auto& k : n.kids)
@@ -2895,6 +2918,20 @@ struct Exporter
                 // round 190xe: a parameter of an effect written back as its Live device (EffectSlot::liveOrigin): the
                 // device's own parameter, LYNX's values mapped back through the translator's law
                 case AutomationTargetKind::effectParam:
+                    // round 190yw (audit G-alsExport b27041): a macro of a LYNX rack written back as Live's rack: the
+                    // macro's own envelope (0..1 → 0…127, the import's law turned round)
+                    if (const auto at = rackDeviceAt.find ({ a.target.index, a.target.slot });
+                        at != rackDeviceAt.end() && a.target.param >= 0 && a.target.param < rackMacroCount)
+                    {
+                        if (auto* o = ownerOf (a.target.index))
+                            if (auto* devices = o->at ("DeviceChain/DeviceChain/Devices"); devices != nullptr && at->second < (int) devices->kids.size())
+                                if ((direct = devices->kids[(std::size_t) at->second].at ("MacroControls." + std::to_string (a.target.param) + "/AutomationTarget")) != nullptr)
+                                {
+                                    owner = o;
+                                    map = [] (float v) { return std::clamp ((double) v, 0.0, 1.0) * 127.0; };
+                                }
+                        break;
+                    }
                     if (const auto at = liveDeviceAt.find ({ a.target.index, a.target.slot }); at != liveDeviceAt.end())
                         if (auto* o = ownerOf (a.target.index))
                             if (auto* devices = o->at ("DeviceChain/DeviceChain/Devices"); devices != nullptr && at->second < (int) devices->kids.size())
