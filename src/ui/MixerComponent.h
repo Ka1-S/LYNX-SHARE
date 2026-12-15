@@ -834,6 +834,9 @@ public:
 private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
+    // round 190zk (E-smartDisable a24bfd, LYNX extra "mixer.sleepingSlots"): bit i = the shown insert's slot i sleeps now
+    std::uint32_t sleepingSlots() const;
+    std::uint32_t asleepShown = 0;
     void showTip (int param, int slot, bool transient);
     // the input row above the slots (inserts only): arm switch, input source box with its level
     juce::Rectangle<int> armBounds() const;

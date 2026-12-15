@@ -5891,6 +5891,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             else if (const auto tail = effects[i]->tailSamples(); tail >= 0 && sd.zeroSamples >= std::max (tail, 1024))
             {
                 playSleepSkips.fetch_add (1, std::memory_order_relaxed);
+                markSlept (key); // (round 190zk)
                 continue; // (its output: the zeros it has as input)
             }
         }
@@ -5927,6 +5928,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             {
                 if (plan.liveMeters)
                     clearMeters();
+                markSlept (key); // (round 190zk)
                 continue;
             }
             else
@@ -6291,6 +6293,7 @@ void RackRenderer::process (const RackState* state,
     const ScopedFlushDenormals noDenormals;
     const ScopedHostTimeline timelineScope (ownTimeline); // (round 190gq: a renderer ahead of the song has its own play head)
     const UnitTimer timer (countsAudio && profiling.load (std::memory_order_relaxed), units->processNs);
+    times->processCalls.store (++processCount, std::memory_order_relaxed); // (round 190zk: the slots' sleep marks)
     if (countsAudio && profiling.load (std::memory_order_relaxed))
         units->processedSamples.fetch_add ((std::uint64_t) std::max (0, numSamples), std::memory_order_relaxed);
     std::memset (left, 0, sizeof (float) * (std::size_t) numSamples);

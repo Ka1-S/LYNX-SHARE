@@ -72,6 +72,7 @@
 #include "core/RackGroup.h" // round 190ut (issue #390)
 #include "core/RackOps.h"   // round 190vq (issue #407: patternclone::keepNames)
 #include "core/OutputGuard.h" // round 190wm (issue #468)
+#include "core/MixerOps.h" // round 190zk: showSleepingSlots (LYNX extra "mixer.sleepingSlots")
 #include "core/Pdc.h" // round 190zk: automatedSlotFade (LYNX extra "mixer.automatedSlotFade")
 #include "core/TrackHeaderLayout.h" // round 190wm (issue #476: trackheader::ioOneClick)
 #include "core/PlaylistMouseExtras.h" // round 190xm (#477, #489, #490)
@@ -342,6 +343,8 @@ bool readUiOption (const juce::String& key, bool on)
         outputguard::enabled().store (on);
     else if (key == "automatedSlotFade") // round 190zk (190zh decision 1, LYNX extra, on)
         automatedSlotFade().store (on);
+    else if (key == "sleepingSlots") // round 190zk (E-smartDisable a24bfd, LYNX extra, on)
+        mixerops::showSleepingSlots().store (on);
     else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
         gesture::selectToolResizes() = on;
     else if (key == "pinnedActions") // round 190ss (#352)
@@ -477,6 +480,7 @@ juce::String uiOptionsText()
            + "\nuniqueClonesChannels=" + juce::String (patternclone::uniqueClonesChannels() ? 1 : 0) + "\nioOneClick=" + juce::String (trackheader::ioOneClick() ? 1 : 0)
            + "\nsimpleFxCount=" + juce::String (simpletracks::fxShowsCount ? 1 : 0) + "\noutputGuard=" + juce::String (outputguard::enabled().load() ? 1 : 0)
            + "\nautomatedSlotFade=" + juce::String (automatedSlotFade().load() ? 1 : 0) // (round 190zk)
+           + "\nsleepingSlots=" + juce::String (mixerops::showSleepingSlots().load() ? 1 : 0) // (round 190zk)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
@@ -757,6 +761,8 @@ std::optional<bool> extraOn (std::string_view id)
         return outputguard::enabled().load();
     if (id == "mixer.automatedSlotFade") // round 190zk (190zh decision 1)
         return automatedSlotFade().load();
+    if (id == "mixer.sleepingSlots") // round 190zk (E-smartDisable a24bfd)
+        return mixerops::showSleepingSlots().load();
     if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         return gesture::selectToolResizes();
     if (id == "markers.commands") // round 190sv (issue #304)
@@ -987,6 +993,8 @@ bool setExtra (std::string_view id, bool on)
         outputguard::enabled().store (on);
     else if (id == "mixer.automatedSlotFade") // round 190zk (190zh decision 1)
         automatedSlotFade().store (on);
+    else if (id == "mixer.sleepingSlots") // round 190zk (E-smartDisable a24bfd)
+        mixerops::showSleepingSlots().store (on);
     else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         gesture::selectToolResizes() = on;
     else if (id == "markers.commands" || id == "markers.range") // round 190sv (issue #304)

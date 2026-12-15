@@ -516,6 +516,10 @@ inline constexpr Item items[] = {
     { "mixer.automatedSlotFade", TR_NOOP ("Mixer"), TR_NOOP ("Effect slots switched by automation fade (LYNX)"),
       TR_NOOP ("On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here."),
       "ui-options.txt:automatedSlotFade" },
+    // round 190zk (audit E-smartDisable a24bfd, core/MixerOps.h showSleepingSlots): visual only, on by default
+    { "mixer.sleepingSlots", TR_NOOP ("Mixer"), TR_NOOP ("Sleeping effect slots show a dim LED (LYNX)"),
+      TR_NOOP ("On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here."),
+      "ui-options.txt:sleepingSlots" },
     // round 190wx (0.1.35 robustness, C11): on by default; hosting only, no gesture, file or sound change
     { "plugins.crashProneSeparate", TR_NOOP ("Plugins"), TR_NOOP ("Crash-prone plugins run in a separate process (LYNX)"),
       TR_NOOP ("Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here."),

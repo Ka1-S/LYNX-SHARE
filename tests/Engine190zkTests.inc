@@ -277,3 +277,31 @@ TEST (engine190zk_pdc_kept_when_units_move)
     CHECK (b < 1.0e-6);
     CHECK (c < 1.0e-6);
 }
+
+// Round 190zk (audit E-smartDisable a24bfd): a slot smart disable leaves out is marked asleep for the Mixer's LED; sound
+// wakes it, and the mark goes
+TEST (engine190zk_sleeping_slot_mark)
+{
+    using namespace lynx;
+    auto s = engine190zh::base (true); // (a driven Distortion on insert 1, smart disable on: the default)
+    CHECK (s.mixer[1].effects[0].smartDisable);
+    auto state = RackState::build (s, nullptr, issue311::rate, [] (const std::string&) { return issue311::tone(); });
+    RackRenderer r;
+    r.prepare (issue311::rate, 256);
+    std::vector<float> l (256), rr (256);
+    const auto key = (std::size_t) 1 * maxEffectSlots + 0;
+    // playing the notes: awake
+    const auto tps = ticksPerSample (s.bpm, issue311::rate);
+    for (int b = 0; b < 40; ++b)
+        r.process (state.get(), true, (double) b * 256 * tps, 256, l.data(), rr.data());
+    CHECK (! r.processTimes().slotAsleep (key));
+    // stopped, silent for 3 s (past the 1-s hold): asleep
+    for (int b = 0; b < (int) (3.0 * issue311::rate / 256); ++b)
+        r.process (state.get(), false, 0.0, 256, l.data(), rr.data());
+    CHECK (r.processTimes().slotAsleep (key));
+    CHECK (! r.processTimes().slotAsleep (key + 1)); // (no slot there)
+    // playing again from the start (sound at once): awake within the marks' margin
+    for (int b = 0; b < 12; ++b)
+        r.process (state.get(), true, (double) b * 256 * tps, 256, l.data(), rr.data());
+    CHECK (! r.processTimes().slotAsleep (key));
+}

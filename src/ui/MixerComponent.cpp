@@ -6942,6 +6942,15 @@ void EffectsPanel::timerCallback()
     if (changed && isShowing())
         repaint (inputBoxBounds());
 
+    // round 190zk (E-smartDisable a24bfd, LYNX extra "mixer.sleepingSlots"): the sleeping slots' LEDs dim
+    if (const auto asleep = sleepingSlots(); asleep != asleepShown)
+    {
+        asleepShown = asleep;
+        if (isShowing())
+            for (int row = firstRow(), end = juce::jmin (rowCount(), firstRow() + flEffectSlots); row < end; ++row)
+                repaint (ledBounds (row).expanded (3));
+    }
+
     // another effect selected (its controls need another height): fold / unfold the EQ, scroll (round 164)
     if (const auto* s = slots(); s != nullptr && isShowing())
     {
@@ -6953,6 +6962,21 @@ void EffectsPanel::timerCallback()
             refit();
         }
     }
+}
+
+std::uint32_t EffectsPanel::sleepingSlots() const
+{
+    const auto* times = mixerops::showSleepingSlots().load (std::memory_order_relaxed) && track >= 0 && track < maxMixerTracks
+                            ? engine.getProcessTimes()
+                            : nullptr;
+    const auto* s = slots();
+    if (times == nullptr || s == nullptr)
+        return 0;
+    std::uint32_t mask = 0;
+    for (int i = 0; i < (int) s->size() && i < maxEffectSlots && i < 32; ++i)
+        if (times->slotAsleep ((std::size_t) track * maxEffectSlots + (std::size_t) i))
+            mask |= 1u << i;
+    return mask;
 }
 
 void EffectsPanel::setTrack (int t)
@@ -8332,7 +8356,9 @@ void EffectsPanel::paint (juce::Graphics& g)
             }
             else
             {
-                g.setColour (muteLed (! slot.enabled));
+                // (round 190zk: a sleeping slot's LED dims, LYNX extra "mixer.sleepingSlots")
+                const auto asleep = slot.enabled && i < 32 && (asleepShown & (1u << i)) != 0;
+                g.setColour (asleep ? muteLed (false).withMultipliedAlpha (0.4f) : muteLed (! slot.enabled));
                 if (slot.lockState) // round 190ld: FL's slot LED "the same as for the Mixer Track mute LEDs": Shift+click locks
                     paintLockedLed (g, ledArea.expanded (2.0f));
                 else
@@ -9308,6 +9334,13 @@ ui::Hint EffectsPanel::hintAt (juce::Point<int> p)
                 const auto ms = 1000.0 * engine.lowLatencyBypassedLatency (track, effectIn (i)) / juce::jmax (1.0, engine.getTransport().sampleRate.load());
                 h.text = tr ("Bypassed by \"Low latency while recording\": this effect adds {0} ms of latency and an armed or monitored insert plays through it. It comes back when that insert is disarmed",
                              { juce::String (ms, ms < 10.0 ? 1 : 0) });
+                h.hasMenu = true;
+                return h;
+            }
+            // round 190zk (E-smartDisable a24bfd): a sleeping slot says why its LED is dim
+            if (used && effectIn (i) < 32 && (asleepShown & (1u << effectIn (i))) != 0 && ledBounds (i).contains (p))
+            {
+                h.text = tr ("Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)");
                 h.hasMenu = true;
                 return h;
             }

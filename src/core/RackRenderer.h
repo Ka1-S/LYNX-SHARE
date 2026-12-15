@@ -673,6 +673,16 @@ struct ProcessTimes
     // Round 190ts: the editors open on a slot (a built-in's: its live displays, LFO positions, meters) count themselves
     // here; while one is, the slot (or the Patcher holding the edited node) never sleeps while stopped.
     std::array<std::atomic<std::uint16_t>, (std::size_t) maxMixerTracks * maxEffectSlots> editorsOpen {};
+    // Round 190zk (audit E-smartDisable a24bfd): the renderer's process() calls, counted, and per slot the count of the
+    // last call that left the slot out (smart disable, sleep while stopped, play sleep; 0 = never): the Mixer's Effects
+    // panel dims a sleeping slot's LED (LYNX extra "mixer.sleepingSlots"). Asleep = left out in one of the last few calls.
+    std::atomic<std::uint32_t> processCalls { 0 };
+    std::array<std::atomic<std::uint32_t>, (std::size_t) maxMixerTracks * maxEffectSlots> slotSleptAt {};
+    bool slotAsleep (std::size_t key) const noexcept
+    {
+        const auto at = key < slotSleptAt.size() ? slotSleptAt[key].load (std::memory_order_relaxed) : 0u;
+        return at != 0 && at + 8u >= processCalls.load (std::memory_order_relaxed);
+    }
     std::array<std::atomic<float>, (std::size_t) maxMixerTracks * maxEffectSlots * 2> slotLevels {};
     // round 190lr (DL-87, Live's stereo meter after each device): the same peaks per side, [key * 2 + side], input and output
     std::array<std::atomic<float>, (std::size_t) maxMixerTracks * maxEffectSlots * 2> slotInputSides {}, slotOutputSides {};
@@ -1664,6 +1674,11 @@ private:
         int hold = 0;
     };
     std::vector<SlotFade> slotFades; // [track * maxEffectSlots + slot]
+    std::uint32_t processCount = 0; // (round 190zk: ProcessTimes::processCalls)
+    void markSlept (std::size_t key) noexcept // (round 190zk: ProcessTimes::slotSleptAt)
+    {
+        times->slotSleptAt[std::min (key, times->slotSleptAt.size() - 1)].store (processCount, std::memory_order_relaxed);
+    }
     int switchFade = 141;
 
     struct TrackEqState

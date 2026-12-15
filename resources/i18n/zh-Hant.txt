@@ -15108,3 +15108,6 @@ countries: tw hk mo
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "由自動化切換的效果槽淡入淡出 (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "預設開啟：當自動化片段開啟或關閉混音器中的效果槽時，效果槽會像它自己的開關一樣在約 3 毫秒內交叉淡化，切換時不會產生喀噠聲。關閉時，與 FL Studio 相同：效果槽立即開啟或關閉。此開關只在這裡。"
+"Sleeping effect slots show a dim LED (LYNX)" = "休眠的效果槽顯示暗淡的指示燈 (LYNX)"
+"On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "預設開啟：在混音器的效果槽中，輸入靜音期間被智慧停用排除的效果，其指示燈會變暗，提示中會說明原因；聲音一回來就會重新亮起。FL Studio 不顯示任何內容。此開關只在這裡。"
+"Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "休眠：輸入已靜音一段時間，因此在聲音回來之前此效果被排除（智慧停用）"

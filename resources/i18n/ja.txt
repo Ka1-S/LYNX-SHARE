@@ -15108,3 +15108,6 @@ countries: jp
 # round 190zk
 "Effect slots switched by automation fade (LYNX)" = "オートメーションで切り替わるエフェクトスロットをフェード (LYNX)"
 "On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "既定でオン：オートメーションクリップがミキサーのエフェクトスロットをオン／オフすると、スロット自体のスイッチと同じく約 3 ms でクロスフェードするので、切り替えでクリックノイズが出ません。オフ（FL Studio と同じ）：スロットは即座にオン／オフします。切り替えはここだけです。"
+"Sleeping effect slots show a dim LED (LYNX)" = "スリープ中のエフェクトスロットは LED が暗くなる (LYNX)"
+"On by default: in the Mixer's effect slots, the LED of an effect that Smart disable has left out while its input is silent turns dim, and its hint says so; it lights up again as soon as sound comes back. FL Studio shows nothing. Its only switch is here." = "既定でオン：ミキサーのエフェクトスロットで、入力が無音の間スマート無効化によって外されているエフェクトの LED が暗くなり、ヒントでその理由を示します。音が戻るとすぐに再び点灯します。FL Studio では何も表示されません。切り替えはここだけです。"
+"Asleep: its input has been silent for a while, so this effect is left out until sound comes back (Smart disable)" = "スリープ中：しばらく入力が無音のため、音が戻るまでこのエフェクトは外されています（スマート無効化）"

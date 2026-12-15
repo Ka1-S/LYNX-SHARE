@@ -4,6 +4,7 @@
 // sidechain gestures, linking channels, effect slot reordering). Pure functions over the Song model:
 // no JUCE, unit-tested in tests/WorkflowP2Tests.inc.
 
+#include <atomic>
 #include <functional>
 #include <set>
 #include <string>
@@ -13,6 +14,15 @@
 
 namespace lynx::mixerops
 {
+// Round 190zk (audit E-smartDisable a24bfd; LYNX extra "mixer.sleepingSlots", on by default, visual only): the Effects
+// panel dims the LED of a slot the renderer leaves out while it sleeps (smart disable, sleep while stopped, play sleep:
+// ProcessTimes::slotAsleep) and its hint says why. FL Studio shows nothing.
+inline std::atomic<bool>& showSleepingSlots() noexcept
+{
+    static std::atomic<bool> on { true };
+    return on;
+}
+
 // Every reference to an insert in `song` (channels, Playlist tracks, sends, side-chains, slot sends, automation, links,
 // mix snapshots) through `map` (old insert -> new number; -1 = gone: sends removed, channels to the Master, automation
 // without a target). The mixer itself is not reordered (round 190pe, core/TrackImport.h).
