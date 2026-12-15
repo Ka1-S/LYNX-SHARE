@@ -283,6 +283,7 @@ Delay	-	delay-line	not this term
 Delay	-	delay compensated	not this term
 Delay	-	delays the notes	not this term
 Delay	-	delay playback	not this term
+Delay	-	encoder's delay	not this term (an MP3 encoder's start padding: latency, not the delay effect)
 Delay	pt-BR	delay | atraso	the delay EFFECT (and a delay time); not latency
 Delay	es	delay | retardo
 Delay	fr	delay | délai | retard

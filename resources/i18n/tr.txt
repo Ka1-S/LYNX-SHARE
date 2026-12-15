@@ -14886,7 +14886,7 @@ countries: tr
 "Links this control to a computer key" = "Bu kontrolü bir bilgisayar tuşuna bağlar"
 "Copies the control's name to the clipboard" = "Kontrolün adını panoya kopyalar"
 "Copy names" = "Adları kopyala"
-"Copy the names of the missing samples and plugins to the clipboard, one per line" = "Eksik sample ve eklenti adlarını panoya, satır başına bir tane olacak şekilde kopyala"
+"Copy the names of the missing samples and plugins to the clipboard, one per line" = "Eksik sample ve plugin adlarını panoya, satır başına bir tane olacak şekilde kopyala"
 "Names copied: {0}" = "Adlar kopyalandı: {0}"
 "Every 5 minutes & before risky operations" = "Her 5 dakikada ve riskli işlemlerden önce"
 "Every minute & before risky operations" = "Her dakika ve riskli işlemlerden önce"
