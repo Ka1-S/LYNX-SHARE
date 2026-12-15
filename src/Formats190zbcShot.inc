@@ -14,7 +14,7 @@
 //   missingfiles-candidates.png        the Missing files window: a row with three copies found, best match first
 // No FL window is copied: each mirrors the FL form named above (DFM dumps in edscr167/dfmall) in LYNX's own look.
 
-static bool runFormats190zbcShot (const juce::String& outDir)
+bool runFormats190zbcShot (const juce::String& outDir)
 {
     using namespace lynx;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
