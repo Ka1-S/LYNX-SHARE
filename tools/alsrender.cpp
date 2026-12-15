@@ -78,6 +78,15 @@ int main (int argc, char** argv)
     }
     for (const auto& n : report.unsupported)
         std::printf ("unsupported: %s (%d)\n", n.first.c_str(), n.second);
+    // (round 190zj) LYNX_ENGINE_REV=n: every channel's engine revision (ChannelDef::engineRev) set to n after the import (a
+    // quality gate renders one set at two revisions with one build: before / after a revision's laws)
+    if (const auto* rev = std::getenv ("LYNX_ENGINE_REV"))
+    {
+        const auto n = std::atoi (rev);
+        for (auto& ch : song->channels)
+            ch.engineRev = n;
+        std::printf ("engineRev: %d\n", n);
+    }
     constexpr int rate = 48000;
     const int block = std::getenv ("LYNX_BLOCK") ? std::max (16, std::atoi (std::getenv ("LYNX_BLOCK"))) : 256;
     const auto total = (std::size_t) (seconds * rate);
