@@ -252,8 +252,10 @@ public:
         }
         detector.reset();
         glide = { 0.0f, 0.0f };
+        glideSet = false;
         snapNote = -1;
     }
+    void setEngineRev (int rev) noexcept override { settledStart = rev >= 18; }
     void setHeldNotes (const NoteMask* channels, int count) noexcept override
     {
         held = channels;
@@ -295,6 +297,28 @@ public:
             target = combNoteHz (lowestKey);
         }
         const auto scale = std::ldexp (1.0f, octaves);
+        if (settledStart && ! glideSet && mode != 2) // (Detect Pitch: no pitch until its first block)
+        {
+            // round 190yu (pocket/NOTES.md): FL's renders start with the comb at rest on its pitch, as if the glide had
+            // run from 0 Hz long before (FL runs the rack before a render starts): where the float glide stops, just
+            // under the pitch when Smoothing is high (FL with Smoothing 1: −83 dB to this, −27 dB to the exact pitch).
+            // Before revision 18 a new module glided up from 0 Hz in the song (and the tape's speed after it)
+            const auto f = std::clamp (mode != 0 ? target * scale : target, 1.0f, 20000.0f);
+            const float goal[2] = { f * (1.0f - asymmetry), f * (1.0f + asymmetry) };
+            for (std::size_t ch = 0; ch < 2; ++ch)
+            {
+                auto g = 0.0f;
+                for (int k = 0; k < 4000000; ++k) // (monotonic: c ≤ 0.2; ~77 000 steps at Smoothing 1)
+                {
+                    const auto next = g - (g - goal[ch]) * c;
+                    if (next == g)
+                        break;
+                    g = next;
+                }
+                glide[ch] = g;
+            }
+            glideSet = true;
+        }
         for (int i = 0; i < n; ++i)
         {
             const auto inL = left[i], inR = right != nullptr ? right[i] : left[i];
@@ -320,6 +344,7 @@ private:
     double fs = 44100.0;
     std::array<tape::Tape, 2> tapes;
     std::array<float, 2> glide { 0.0f, 0.0f };
+    bool settledStart = false, glideSet = false; // (round 190yu: engine revision 18)
     CombDetector detector;
     const NoteMask* held = nullptr;
     int heldCount = 0, lowestKey = 48, snapNote = -1;

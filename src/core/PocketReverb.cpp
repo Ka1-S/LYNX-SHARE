@@ -425,13 +425,16 @@ private:
 
 // FLM's module gate (the wrapper every module runs through): a module that has had no input and a quiet output
 // (≤ 1e-5) for half a second stops and is reset; it starts again with the next input. Freshly reset, it waits for input.
+// A new module runs from its first call (`running`, engine revision 18 on, round 190yu): FL's renders of Reeverb 2 null
+// (−79 dB) only when its modulation has turned through FL's start-up silence (2048 / 1536 samples in FL's two runs);
+// before revision 18 a new module waited for input as a reset one does
 class Gate
 {
 public:
-    void prepare (double fs) noexcept
+    void prepare (double fs, bool running = false) noexcept
     {
         limit = (unsigned) (0.5 * fs);
-        count = limit + 1;
+        count = running ? 0 : limit + 1;
         stopped = false;
     }
     void reset() noexcept { count = limit + 1, stopped = false; }
@@ -488,11 +491,12 @@ public:
         restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         plate.prepare (fs);
-        gate.prepare (fs);
+        gate.prepare (fs, newRuns);
         for (auto* b : { &a, &b2, &c, &d, &monoR })
             b->assign ((std::size_t) chunk, 0.0f);
         resetModule();
     }
+    void setEngineRev (int rev) noexcept override { newRuns = rev >= 18; } // (round 190yu: see Gate)
     void reset() noexcept override
     {
         restGuard.reset(); // round 190yf
@@ -551,6 +555,7 @@ protected:
 
     Plate plate;
     Gate gate;
+    bool newRuns = false; // (round 190yu)
     int count;
     double fs = 44100.0;
     std::array<float, 24> last {};

@@ -323,13 +323,46 @@ int main (int argc, char** argv)
 
     // LYNX_EFFECT_REV=n / LYNX_CHANNEL_REV=n: every insert slot / channel at most at that engine revision (round 190wp: which
     // revision-gated engine change moved a render, e.g. a gold song's hash)
-    if (const char* e = std::getenv ("LYNX_EFFECT_REV"))
+    if (std::getenv ("LYNX_EFFECT_REV") != nullptr || std::getenv ("LYNX_CHANNEL_REV") != nullptr)
+    {
+        // (round 190yu: the slots inside a container too, e.g. an FL Studio Mobile Rack FX's modules, and a Patcher's
+        // nodes: its effects, their split-band heads and its generators, in mixer slots and in Patcher channels)
+        const int fxCap = std::getenv ("LYNX_EFFECT_REV") != nullptr ? std::atoi (std::getenv ("LYNX_EFFECT_REV")) : 1 << 30;
+        const int chCap = std::getenv ("LYNX_CHANNEL_REV") != nullptr ? std::atoi (std::getenv ("LYNX_CHANNEL_REV")) : 1 << 30;
+        struct Cap
+        {
+            int fx, ch;
+            void patch (lynx::PatcherDoc& doc) const
+            {
+                for (auto& node : doc.nodes)
+                {
+                    slot (node.effect);
+                    channel (node.channel);
+                    for (auto& b : node.busHeads)
+                        if (b.head.has_value())
+                            slot (*b.head);
+                }
+            }
+            void slot (lynx::EffectSlot& s) const
+            {
+                s.engineRev = std::min (s.engineRev, fx);
+                for (auto& b : s.branches)
+                    for (auto& child : b.chain)
+                        slot (child);
+                patch (s.patcher);
+            }
+            void channel (lynx::ChannelDef& c) const
+            {
+                c.engineRev = std::min (c.engineRev, ch);
+                patch (c.patcher);
+            }
+        } const cap { fxCap, chCap };
         for (auto& track : song.mixer)
             for (auto& fx : track.effects)
-                fx.engineRev = std::min (fx.engineRev, std::atoi (e));
-    if (const char* e = std::getenv ("LYNX_CHANNEL_REV"))
+                cap.slot (fx);
         for (auto& c : song.channels)
-            c.engineRev = std::min (c.engineRev, std::atoi (e));
+            cap.channel (c);
+    }
 
     // LYNX_SUBSTITUTES=1: third-party effects become their LYNX substitutes, as in the app when none is installed
     // (otherwise they stay unresolved, i.e. silent pass-through); LYNX_DISABLE="t.k t.k": those insert slots off

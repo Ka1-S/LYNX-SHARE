@@ -655,7 +655,7 @@ TEST (als190bq_reverb_becomes_atrium)
     // the high shelf (gain 0.7 = 3.1 dB per pass) as Atrium's High mult at this decay (190cz): 1 / (1 + 0.08 · 3.098 · 4)
     CHECK (std::abs ((0.1 + 0.9 * p[11]) - 1.0 / (1.0 + 0.08 * 3.0980392 * 4.0)) < 1e-4 && std::abs ((100.0 + 14900.0 * p[12]) - 4500.0) < 0.5);
     // (round 190xx: Atrium's Live law trims the wet level with Decay; no longer listed)
-    CHECK (! als190bq::hasNote (t->notes.approximated, "wet level") && p[(std::size_t) verbs::atrium::liveLaw] == 1.0f);
+    CHECK (! als190bq::hasNote (t->notes.approximated, "wet level") && p[(std::size_t) verbs::atrium::liveLaw] == 2.0f); // (round 190yu: 2, the later build)
     CHECK (p[16] == 0.0f && std::abs (p[18] - 0.5f) < 1e-6);                   // spin off; density 0.48 of 0.96
     CHECK (als190bq::hasNote (t->notes.dropped, "Freeze") && als190bq::hasNote (t->notes.dropped, "Stereo 120") && ! als190bq::hasNote (t->notes.dropped, "Shape"));
     doc.parse ("<Reverb>" + par ("PreDelay", 2.5) + par ("DecayTime", 60000.0) + par ("RoomSize", 500.0) + flag ("BandHighOn", false) + flag ("BandLowOn", false) + "</Reverb>");

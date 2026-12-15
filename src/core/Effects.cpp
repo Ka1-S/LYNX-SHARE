@@ -1646,6 +1646,32 @@ private:
 
 // ---------------------------------------------------------------------------
 
+// Round 190yu (EffectSlot::engineRev 18): a second-order low pass whose magnitude follows the analog prototype
+// 1 / (1 + s/(Q w) + (s/w)^2) at any sample rate, after M. Vicanek's "Matched Second Order Digital Filters" (2016): the
+// poles by the impulse-invariant map, the zeros chosen so the magnitude matches the prototype's at DC, at Nyquist and at
+// the cutoff (at a quarter of the rate when the cutoff is above it, so a cutoff near Nyquist does not overshoot). The
+// cookbook's bilinear form squeezes the response towards Nyquist, so the same tone setting sounded darker at 44.1 kHz
+// than at 96 kHz (Distortion's default 7.6 kHz tone: −17.8 / −16.4 / −12.4 dB at 14.5 kHz at 44.1 / 48 / 96 kHz, the
+// analog −11.5); this one stays within 0.5 dB of itself across the rates below 15 kHz.
+static void matchedLowPass (Biquad& f, double sr, double hz, double q) noexcept
+{
+    constexpr double pi = 3.141592653589793;
+    hz = std::clamp (hz, 1.0, 0.49 * sr);
+    const auto w0 = 2.0 * pi * hz / sr, z = 0.5 / q;
+    const auto e = std::exp (-z * w0);
+    const auto a1 = -2.0 * e * (z <= 1.0 ? std::cos (std::sqrt (1.0 - z * z) * w0) : std::cosh (std::sqrt (z * z - 1.0) * w0));
+    const auto a2 = e * e;
+    const auto A0 = (1.0 + a1 + a2) * (1.0 + a1 + a2), A1 = (1.0 - a1 + a2) * (1.0 - a1 + a2), A2 = -4.0 * a2;
+    const auto analog2 = [hz, q] (double f) { const auto x = f / hz; return 1.0 / ((1.0 - x * x) * (1.0 - x * x) + x * x / (q * q)); };
+    const auto fm = std::min (hz, 0.25 * sr), sm = std::sin (pi * fm / sr);
+    const auto p1 = sm * sm, p0 = 1.0 - p1, p2 = 4.0 * p0 * p1;
+    const auto B0 = A0, B1 = A1 * analog2 (0.5 * sr);
+    const auto B2 = ((A0 * p0 + A1 * p1 + A2 * p2) * analog2 (fm) - B0 * p0 - B1 * p1) / p2;
+    const auto W = 0.5 * (std::sqrt (B0) + std::sqrt (B1));
+    const auto b0 = 0.5 * (W + std::sqrt (std::max (W * W + B2, 0.0)));
+    f.set (b0, 0.5 * (std::sqrt (B0) - std::sqrt (B1)), -B2 / (4.0 * b0), 1.0, a1, a2);
+}
+
 class Distortion final : public Effect
 {
     fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
@@ -1673,7 +1699,10 @@ public:
         if (params[1] != lastTone)
         {
             lastTone = params[1];
-            tone.filter (sampleRate, 0, distortionToneHz (params[1]), 0.707);
+            if (engineRev >= 18) // round 190yu: the same tone at every sample rate (matchedLowPass)
+                matchedLowPass (tone, sampleRate, distortionToneHz (params[1]), 0.707);
+            else
+                tone.filter (sampleRate, 0, distortionToneHz (params[1]), 0.707);
             tail = tailOf (tailOf (tone)); // (round 190gp: the shaper has no memory; the tone filter rings out)
         }
 
@@ -1693,12 +1722,19 @@ public:
     }
 
     int tailSamples() const noexcept override { return tail; }
+    void setEngineRev (int rev) noexcept override
+    {
+        if (rev != engineRev)
+            lastTone = -1.0f; // (the tone filter is designed again by the revision's law)
+        engineRev = rev;
+    }
 
 private:
     double sampleRate = 44100.0;
     Biquad tone;
     float lastTone = -1.0f;
     int tail = -1;
+    int engineRev = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -2016,9 +2052,17 @@ public:
     void prepare (double sr) noexcept override { sampleRate = sr; }
     void reset() noexcept override { gain = 1.0f; }
     void setSongPosition (double ticks) noexcept override { tick = ticks; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
+        // Round 190yu (EffectSlot::engineRev 18): a step boundary that the position reaches exactly (at 120 bpm and 48 kHz
+        // every 6000 samples) was decided by the last bits of the position, which a host block starting elsewhere sums
+        // differently (the song position the host sends, or this effect's own per-block tick, against the per-sample
+        // sum): the step moved by one sample with the host's block size (ESR −67 dB between blocks 32 / 100 and 512).
+        // From 18 a position within a millionth of a step of the boundary counts as past it, so every block size
+        // switches at the same sample. A slot of an earlier revision keeps the old comparison.
+        const auto edge = engineRev >= 18 ? 1.0e-6 : 0.0;
         const auto mix = std::clamp (p[gate::mixParam], 0.0f, 1.0f);
         const auto up = (float) (1.0 - std::exp (-1.0 / (std::max (0.05, gate::attackMs (p[gate::attackParam])) * 0.001 * sampleRate)));
         const auto down = (float) (1.0 - std::exp (-1.0 / (std::max (0.05, gate::releaseMs (p[gate::releaseParam])) * 0.001 * sampleRate)));
@@ -2026,9 +2070,13 @@ public:
         const auto bar = 4.0 * ppq;
         auto position = std::fmod (std::max (0.0, tick), bar);
 
+        static_assert ((gate::steps & (gate::steps - 1)) == 0, "the revision-18 step wraps with a mask");
+        const auto stepsPerTick = (double) gate::steps / bar;
         for (int i = 0; i < n; ++i)
         {
-            const auto step = std::clamp ((int) (position / bar * gate::steps), 0, gate::steps - 1);
+            // (from 18: just short of the bar's end is the next bar's first step, hence the wrap)
+            const auto step = edge > 0.0 ? (int) (position * stepsPerTick + edge) & (gate::steps - 1)
+                                         : std::clamp ((int) (position / bar * gate::steps), 0, gate::steps - 1);
             const auto target = 1.0f - mix + mix * std::clamp (p[(std::size_t) step], 0.0f, 1.0f);
             gain += (target - gain) * (target > gain ? up : down);
             l[i] *= gain;
@@ -2043,6 +2091,7 @@ public:
 private:
     double sampleRate = 44100.0, tick = 0.0;
     float gain = 1.0f;
+    int engineRev = 0;
 };
 
 // Real-time pitch shift: two read heads on a delay line whose delay varies as a sawtooth
@@ -2585,6 +2634,7 @@ public:
     void prepare (double sr) noexcept override { sampleRate = sr; rhythm.prepare (sr); dcA = (float) std::exp (-2.0 * 3.14159265358979323846 * 8.0 / sr); }
     void reset() noexcept override { rhythm.reset(); lfo = 0.0; smooth = 0.0; dcX[0] = dcX[1] = dcY[0] = dcY[1] = 0.0f; }
     void setSongPosition (double ticks) noexcept override { beats = ticks / 960.0; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
@@ -2650,6 +2700,12 @@ public:
         const auto depth = 2.0 * p[1] - 1.0, fixed = 2.0 * p[3] - 1.0;
         const auto step = std::max (bpm, 1.0) / 60.0 / sampleRate / period;
         auto phase = 0.75 + p[2] + beats / period;
+        // Round 190yu (EffectSlot::engineRev 18): the FL source's wave follows the song position the host sends before
+        // each block; a host that sends none (an offline render of the slot alone, fxrender) restarted the wave at every
+        // block (ESR −33 dB between block sizes). From 18 the position also moves on by the block's length here, so such
+        // a host hears the wave run on; the mixer sends the position before every block, so a song plays as before.
+        if (engineRev >= 18)
+            beats += (double) n * std::max (bpm, 1.0) / 60.0 / sampleRate;
         {
             const auto f = phase + step * n - std::floor (phase + step * n);
             current = (float) ((f < 0.5 ? 1.0 - 4.0 * f : -3.0 + 4.0 * f) + 1.0) * 0.5f; // wave in 0..1
@@ -2798,6 +2854,7 @@ private:
     std::atomic<float> position { 0.5f }, peakIn { 0.0f }, peakOut { 0.0f };
     rhythmpan::Engine rhythm; // round 136
     rhythmpan::Settings rhythmSet;
+    int engineRev = 0;
 };
 
 // Vocoder = FL's Fruity Vocoder, exact engine (core/FruityVocoder.h, REA_rodada70; laws first read in REA_rodada20
@@ -3239,13 +3296,22 @@ public:
             }
         for (auto& buffer : scratch)
             buffer.assign ((std::size_t) capacity, 0.0f);
+        flMobileRack = slot.flOrigin.plugin == "FL Studio Mobile Rack FX";
     }
+
+    // round 190yu (pocket/NOTES.md): FL's mixer runs a plug-in on silence for a few blocks before a render starts
+    // (1024…2304 samples, 190ym's D2), and inside "FL Studio Mobile Rack FX" the modules' LFOs, glides and delay lines run
+    // through it. FL's /R renders of the factory presets null against the Pocket engines after 2048 samples of silence
+    // (Wow & Flutter −85 dB in both FL runs, Flanger / Tremolo / Spreader likewise); an FL import of that plug-in
+    // (engine revision 18 on) runs the same silence through its chain once, after it is prepared, while stopped
+    void setEngineRev (int rev) noexcept override { preRoll = preRollDue = flMobileRack && rev >= 18; }
 
     void prepare (double sr) noexcept override
     {
         for (auto& b : branches)
             for (auto& c : b.chain)
                 c.effect->prepare (sr);
+        preRollDue = preRoll;
     }
 
     void reset() noexcept override
@@ -3257,6 +3323,7 @@ public:
 
     void setSongPosition (double ticks) noexcept override
     {
+        songTicks = ticks;
         for (auto& b : branches)
             for (auto& c : b.chain)
                 c.effect->setSongPosition (ticks);
@@ -3264,6 +3331,7 @@ public:
 
     void setPlaying (bool playing) noexcept override
     {
+        isPlaying = playing;
         for (auto& b : branches)
             for (auto& c : b.chain)
                 c.effect->setPlaying (playing);
@@ -3286,6 +3354,8 @@ public:
 
     void process (float* l, float* r, int n, const EffectParams&, double bpm) noexcept override
     {
+        if (preRollDue)
+            runPreRoll (bpm);
         for (int done = 0; done < n; done += capacity)
             processPiece (l + done, r + done, std::min (capacity, n - done), bpm);
     }
@@ -3317,7 +3387,50 @@ private:
         float gain = 1.0f;
     };
 
-    void processPiece (float* l, float* r, int n, double bpm) noexcept
+    // (round 190yu) FL's start-up silence: 8 blocks of 256 samples, the transport stopped at the song position the
+    // first block is given, then that block's playing state again. FL's start-up run is its own timing (FL's renders
+    // of one project show 256…2304 samples between launches); per module LYNX takes what FL's renders of the factory
+    // presets show: 2048 (Wow & Flutter, Tremolo, Spreader, the Flanger's LFO), the last 256 only for Chorus and
+    // Autoduck and for the Flanger's tape (its LFO 2048: −81 dB; its tape too: −26 dB, an error dying over 8000 samples)
+    static int preRollBlocksSkipped (EffectKind kind) noexcept
+    {
+        return kind == EffectKind::pocketChorus || kind == EffectKind::pocketAutoduck ? 7 : 0;
+    }
+    static int preRollClearBlock (EffectKind kind) noexcept // (the Flanger's reset clears its tape, not its LFO)
+    {
+        return kind == EffectKind::pocketFlanger ? 7 : -1;
+    }
+    void runPreRoll (double bpm) noexcept
+    {
+        preRollDue = false;
+        constexpr int blocks = 8, block = 256;
+        const auto playing = isPlaying;
+        for (auto& b : branches)
+            for (auto& c : b.chain)
+                c.effect->setPlaying (false);
+        std::array<float, block> zl {}, zr {};
+        for (int k = 0; k < blocks; ++k)
+        {
+            for (auto& b : branches)
+                for (auto& c : b.chain)
+                {
+                    if (preRollClearBlock (c.slot.kind) == k)
+                        c.effect->reset();
+                    c.effect->setSongPosition (songTicks);
+                }
+            zl.fill (0.0f), zr.fill (0.0f);
+            processPiece (zl.data(), zr.data(), block, bpm, k);
+        }
+        for (auto& b : branches)
+            for (auto& c : b.chain)
+            {
+                c.effect->setSongPosition (songTicks);
+                c.effect->setPlaying (playing);
+            }
+    }
+
+    // preRollBlock >= 0: a block of the start-up silence (a child that sits it out passes it on)
+    void processPiece (float* l, float* r, int n, double bpm, int preRollBlock = -1) noexcept
     {
         auto* inL = scratch[0].data();
         auto* inR = scratch[1].data();
@@ -3350,6 +3463,8 @@ private:
             {
                 if (! c.slot.enabled || c.slot.mix <= 0.0f)
                     continue;
+                if (preRollBlock >= 0 && preRollBlock < preRollBlocksSkipped (c.slot.kind))
+                    continue;
                 const auto partial = c.slot.mix < 0.999f;
                 if (partial)
                 {
@@ -3378,6 +3493,8 @@ private:
     std::vector<Branch> branches;
     std::vector<EffectLink> links;
     std::array<std::vector<float>, 8> scratch;
+    bool flMobileRack = false, preRoll = false, preRollDue = false, isPlaying = false; // (round 190yu)
+    double songTicks = 0.0;
 };
 
 // Peak Controller (REA_rodada17 §5): audio passes straight through. Detector with instant attack (block peak)
@@ -4943,6 +5060,11 @@ std::string formatEffectParam (EffectKind kind, int param, float v, double bpm)
                 case 26: std::snprintf (text, sizeof (text), "%.0f Hz", 50.0f + 600.0f * v); break;
                 case 27: case 28: std::snprintf (text, sizeof (text), "%.0f Hz", 195.0f * v * v * v + 5.0f); break;
                 case 34: std::snprintf (text, sizeof (text), "%+.1f dB", 30.0f * v - 15.0f); break;
+                // Round 190yu: FL's hint law (front end's value-text routine, Vintage Phaser_x64.dll 0x6eb7f0): Feedback and
+                // Tension read 99·v, the delay mix / feedback and the two depth controls 100·v, all with one decimal
+                // ("Feedback: 74.3%" at raw 4500 of 6000; halves round up as in FL, not to even as printf does).
+                case 2: case 9: std::snprintf (text, sizeof (text), "%.1f%%", std::floor (990.0 * v + 0.5) / 10.0); break;
+                case 14: case 18: case 31: case 32: std::snprintf (text, sizeof (text), "%.1f%%", std::floor (1000.0 * v + 0.5) / 10.0); break;
                 default: std::snprintf (text, sizeof (text), "%.0f%%", v * 100.0f); break;
             }
             return text;

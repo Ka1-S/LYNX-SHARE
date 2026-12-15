@@ -34,6 +34,7 @@ TEST (engine190y3_glue_range_open_past_60_db)
     CHECK (c::rangeLimitDb (lower) == 30.0);
     auto closed = glue->slot.params;
     closed[(std::size_t) c::rangeOpen] = 0.0f; // every project before: 60 dB
+    closed[(std::size_t) c::liveGlue] = 0.0f;  // (round 190yu: and no input clamp)
     CHECK (c::rangeLimitDb (closed) == 60.0);
     // a 1 kHz sine at +60 dBFS (96 dB over the threshold): about 87 dB of reduction open, 60 closed
     const auto grOf = [&glue] (const EffectParams& params) {
@@ -169,4 +170,46 @@ TEST (engine190y3_simsynth_fl_load_draws_from_revision_12)
     const auto r2 = at (2), r11 = at (11), r12 = at (12);
     CHECK (! r11.empty() && r2 == r11);
     CHECK (r12.size() == r11.size() && r12 != r11);
+}
+
+// Round 190yu: Live's Glue clamps its input at ±20 (+26 dBFS) and reduces deeper past 11.5 dB (Crest's hidden liveGlue,
+// set by the Glue translator: 1, or 0.5 = the clamp only at Range 50 … 60). A 1 kHz sine at +40 dBFS comes out as a
+// square (third harmonic about 9.5 dB under the fundamental, as Live's 190cz z3 d404), and without liveGlue as a sine
+TEST (engine190yu_glue_input_clamp_and_deeper_law)
+{
+    using namespace lynx;
+    using als190cf::par;
+    namespace c = dyn::crest;
+    const auto glue = [] (double range) {
+        return als190cf::translate ("<GlueCompressor>" + par ("Threshold", -40.0) + par ("Range", range) + par ("Makeup", 0.0) + par ("Attack", 0) +
+                                    par ("Ratio", 2) + par ("Release", 0) + par ("DryWet", 1.0) + "</GlueCompressor>");
+    };
+    const auto g70 = glue (70.0), g50 = glue (50.0), g40 = glue (40.0);
+    CHECK (g70 && g50 && g40);
+    if (! g70 || ! g50 || ! g40)
+        return;
+    CHECK (g70->slot.params[(std::size_t) c::liveGlue] == 1.0f && g50->slot.params[(std::size_t) c::liveGlue] == 0.5f
+           && g40->slot.params[(std::size_t) c::liveGlue] == 1.0f);
+    const auto h3 = [] (const EffectSlot& slot) { // the third harmonic against the fundamental (dB), last 0.5 s
+        auto fx = makeEffect (slot);
+        fx->prepare (48000.0);
+        std::vector<float> l (48000), r (48000);
+        for (int n = 0; n < 48000; ++n)
+            l[(std::size_t) n] = r[(std::size_t) n] = (float) (100.0 * std::sin (2.0 * 3.14159265358979323846 * 1000.0 * n / 48000.0));
+        for (int at = 0; at < 48000; at += 480)
+            fx->process (l.data() + at, r.data() + at, 480, slot.params, 120.0);
+        double re1 = 0.0, im1 = 0.0, re3 = 0.0, im3 = 0.0;
+        for (int n = 24000; n < 48000; ++n)
+        {
+            const auto w = 2.0 * 3.14159265358979323846 * 1000.0 * n / 48000.0;
+            re1 += l[(std::size_t) n] * std::cos (w), im1 += l[(std::size_t) n] * std::sin (w);
+            re3 += l[(std::size_t) n] * std::cos (3.0 * w), im3 += l[(std::size_t) n] * std::sin (3.0 * w);
+        }
+        return 10.0 * std::log10 ((re3 * re3 + im3 * im3 + 1e-30) / (re1 * re1 + im1 * im1 + 1e-30));
+    };
+    auto off = g70->slot;
+    off.params[(std::size_t) c::liveGlue] = 0.0f;
+    const auto on = h3 (g70->slot), plain = h3 (off);
+    std::printf ("  Glue at +40 dBFS: H3 %.1f dB with liveGlue, %.1f dB without\n", on, plain);
+    CHECK (on > -11.0 && on < -8.0 && plain < -40.0);
 }

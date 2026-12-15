@@ -238,6 +238,10 @@ struct Settings
     // the release, a high-frequency band that is reduced less, its own peak reduction / Hi Freq / gain laws). Uses
     // gain, peakReduction, hiFreq, limit, autoMakeup / makeupRef; the other switches above are ignored
     int cellLaw = 0;
+    // round 190yu (Glow Leveler from EffectSlot::engineRev 18): the idle response, measured at 48 kHz, is moved to the
+    // running rate through its bilinear analog prototype (as its comment always said); off = its 48 kHz coefficients at
+    // every rate (the 4 Hz high pass an octave higher at 96 kHz: −1.2 dB at 20 Hz), as before
+    bool rateIdle = false;
 };
 double autoMakeupDb (double peakReduction) noexcept; // round 152: AUTO MAKEUP's gain (dB) at a peak reduction dial
 double gainForMakeupDb (double db) noexcept;          // round 165x: the gain dial giving makeupDb (inverse)
@@ -266,6 +270,9 @@ private:
     double cellHiFreq = -1.0, cellRate = 0.0;
     double ccf = 0.0, ccs = 0.0, cc3 = 0.0, cexp = 0.0, cenv = 0.0, cyp[2] {}, chx[2] {}, chy[2] {};
     float last = 0.0f;
+    // round 190yu: the idle response at the running rate (Settings::rateIdle)
+    const double* idleFor (const Settings& s, bool numerator) noexcept;
+    double idleMB[4] {}, idleMA[4] {}, idleRate = 0.0;
 };
 } // namespace opto
 

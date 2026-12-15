@@ -149,6 +149,8 @@ public:
     void setTable (const Table* table) noexcept;
     void note (int key, float velocity, float cents = 0.0f) noexcept; // velocity 0 = note off
     void setPitchOffset (float semitones) noexcept; // the channel's pitch and the wheel
+    // round 190yu (ChannelDef::engineRev 18): the strike noise keeps its level per Hz at any rate (off: as before)
+    void setRateNoise (bool on) noexcept;
     void allNotesOff() noexcept;
     void reset() noexcept;
     void render (float* left, float* right, int n) noexcept; // adds n samples

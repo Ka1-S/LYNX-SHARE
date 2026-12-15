@@ -147,6 +147,8 @@ public:
     float param (int index) const noexcept;
     // the state a long-running instance reaches: smoothed values at their targets, delay lines and filters cleared
     void settle() noexcept;
+    // FL's flush: delay lines, filters and the gate cleared; the smoothed mix, gain and delay times keep their values
+    void flush() noexcept;
     // ppq: song position in beats (negative = stopped), used only with LFO sync
     void render (const float* in, float* out, int n, double tempo = 120.0, double ppq = -1.0, bool playing = false) noexcept;
 

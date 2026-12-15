@@ -2118,6 +2118,7 @@ public:
     }
 
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
@@ -2141,6 +2142,26 @@ public:
         {
             lastBpm = bpm;
             engine->setTempo (bpm);
+        }
+        // Round 190yu (EffectSlot::engineRev 18): FL's render runs the plugin on silence before the song's first sample
+        // (1024...1792 samples, varying between FL runs; 1536 the most common) and then flushes it at play start: the
+        // flush runs the plugin's rate set-up again (filter and oversampler states, ramps and gains back to their start,
+        // articulators re-synced) while the control smoothing, the LFO / envelope clocks and the follower keep what the
+        // silence moved. With FL's run length all 10 factory presets of the bank null at -63...-88 dB
+        if (! primed)
+        {
+            primed = true;
+            if (engineRev >= 18)
+            {
+                if ((int) io.size() < 2 * 512)
+                    io.resize (2 * 512);
+                for (int done = 0; done < warmUpSamples; done += 512)
+                {
+                    std::fill (io.begin(), io.begin() + 2 * 512, 0.0f);
+                    engine->render (io.data(), io.data(), std::min (512, warmUpSamples - done));
+                }
+                engine->setRate (sampleRate);
+            }
         }
         // LYNX's transport: a moving song position is FL's "playing"; a position that does not follow the previous
         // block is a jump (FL re-syncs the envelopes and LFOs to the song position)
@@ -2184,7 +2205,9 @@ private:
     EffectParams last {};
     std::vector<float> io;
     int sampleRate = 44100;
-    bool render = false, playing = false;
+    static constexpr int warmUpSamples = 1536;
+    bool render = false, playing = false, primed = false;
+    int engineRev = 0;
     double songTicks = 0.0, lastTicks = -1.0, expected = 0.0, lastBpm = -1.0;
 };
 

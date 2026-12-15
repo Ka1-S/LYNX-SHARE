@@ -26,6 +26,8 @@
 #include <cmath>
 #include <cstdint>
 
+#include "core/Simd.h" // (the sinc read, round 190yu)
+
 namespace lynx::corrode
 {
 enum Param { amount, frequency, width, noise, stereo, count };
@@ -97,6 +99,17 @@ public:
         reset();
     }
     int latency() const noexcept { return base; }
+    // Round 190yu (EffectSlot::engineRev 18): the delay line is read through a 12-tap windowed sinc (sincTable) in place
+    // of the 4-point Lagrange curve. The Lagrange read lost highs by the sample rate (−1.7 dB at 14.5 kHz at 44.1 kHz,
+    // −1.3 at 48, −0.1 at 96, and an amplitude ripple with the fractional delay), so the same setting sounded duller and
+    // grittier at 44.1 kHz than at 96 kHz (steady 14.5 kHz tone through the default: total level −1.67 / −1.26 / −0.10 dB);
+    // the sinc read is flat to −0.04 dB up to 0.33 × the rate. A slot of an earlier revision keeps the Lagrange read.
+    void setRevision (int rev) noexcept
+    {
+        sincRead = rev >= 18;
+        if (sincRead)
+            sinc = &sincTable(); // (built here, off the audio thread)
+    }
     void reset() noexcept
     {
         for (auto& line : lines)
@@ -125,7 +138,7 @@ public:
         const auto c = std::cos (1.5707963267948966 * st), s = std::sqrt (std::max (0.0, 1.0 - c * c));
         const auto rightPhase = 3.141592653589793 * st;
         const auto dphi = 6.283185307179586 * hz / rate;
-        const auto limit = (double) base - 2.0;
+        const auto limit = (double) base - (sincRead ? (double) sincHalf + 1.0 : 2.0); // (the read's newest tap stays written)
         if (smoothed < 0.0)
             smoothed = amt;
         const auto glide = 1.0 - std::exp (-1.0 / (0.005 * rate)); // (Amount moves within ~5 ms)
@@ -147,7 +160,7 @@ public:
                 auto& line = lines[(std::size_t) ch];
                 line[(std::size_t) write] = io[ch][i];
                 const auto delay = (double) base + std::clamp (dev[ch], -limit, limit);
-                io[ch][i] = read (line, delay);
+                io[ch][i] = sincRead ? readSinc (line, delay) : read (line, delay);
             }
             write = (write + 1) & mask;
         }
@@ -210,8 +223,84 @@ private:
         return (float) (c0 * xm1 + c1 * x0 + c2 * x1 + c3 * x2);
     }
 
+    // the windowed-sinc read (round 190yu): taps ip − 5 … ip + 6 around the position, a Kaiser window (beta 6) over a
+    // sinc cut at Nyquist (zeros on the other taps at a whole-sample delay: Amount 0 stays the input, bit for bit, as
+    // Live's Erosion), each phase normalised to unit DC gain; 512 phases, linear between neighbouring phases
+    static constexpr int sincHalf = 6, sincTaps = 2 * sincHalf, sincPhases = 512;
+    using SincTable = std::array<std::array<float, sincTaps>, sincPhases + 1>;
+    static const SincTable& sincTable() noexcept
+    {
+        static const SincTable table = [] {
+            SincTable t {};
+            const auto i0 = [] (double x) { // modified Bessel function of the first kind, order 0 (power series)
+                double sum = 1.0, term = 1.0;
+                for (int k = 1; k < 40; ++k)
+                {
+                    term *= (x / (2.0 * k)) * (x / (2.0 * k));
+                    sum += term;
+                }
+                return sum;
+            };
+            constexpr double beta = 6.0, cut = 1.0, pi = 3.141592653589793;
+            for (int ph = 0; ph <= sincPhases; ++ph)
+            {
+                const auto f = (double) ph / sincPhases;
+                double w[sincTaps], sum = 0.0;
+                for (int k = 0; k < sincTaps; ++k)
+                {
+                    const auto x = (double) (k - (sincHalf - 1)) - f, u = x / (double) sincHalf;
+                    const auto sn = std::abs (x) < 1.0e-12 ? 1.0 : std::sin (pi * cut * x) / (pi * cut * x);
+                    w[k] = sn * i0 (beta * std::sqrt (std::max (0.0, 1.0 - u * u))) / i0 (beta);
+                    sum += w[k];
+                }
+                for (int k = 0; k < sincTaps; ++k)
+                    t[(std::size_t) ph][(std::size_t) k] = (float) (w[k] / sum);
+            }
+            for (int k = 0; k < sincTaps; ++k) // (whole-sample delays: exact unit taps, no rounding residue)
+            {
+                t[0][(std::size_t) k] = k == sincHalf - 1 ? 1.0f : 0.0f;
+                t[sincPhases][(std::size_t) k] = k == sincHalf ? 1.0f : 0.0f;
+            }
+            return t;
+        }();
+        return table;
+    }
+    float readSinc (const std::array<float, size>& line, double delay) const noexcept
+    {
+        const auto pos = (double) write - delay;
+        const auto ip = (int) std::floor (pos);
+        const auto at = (pos - (double) ip) * sincPhases;
+        const auto ph = std::min ((int) at, sincPhases - 1);
+        const auto mu = (float) (at - (double) ph);
+        const float* a = (*sinc)[(std::size_t) ph].data();
+        const float* b = (*sinc)[(std::size_t) ph + 1].data();
+        const auto start = (ip - (sincHalf - 1)) & mask;
+        const float* x = line.data() + start; // (the usual case: the taps lie in one piece of the ring)
+        float wrapped[sincTaps];
+        if (start + sincTaps > size)
+        {
+            for (int k = 0; k < sincTaps; ++k)
+                wrapped[k] = line[(std::size_t) ((start + k) & mask)];
+            x = wrapped;
+        }
+        // four lanes: tap k into lane k mod 4, then (lane 0 + lane 1) + (lane 2 + lane 3)
+        const auto m = _mm_set1_ps (mu);
+        auto acc = _mm_setzero_ps();
+        for (int k = 0; k < sincTaps; k += 4)
+        {
+            const auto wa = _mm_loadu_ps (a + k);
+            const auto w = _mm_add_ps (wa, _mm_mul_ps (m, _mm_sub_ps (_mm_loadu_ps (b + k), wa)));
+            acc = _mm_add_ps (acc, _mm_mul_ps (w, _mm_loadu_ps (x + k)));
+        }
+        alignas (16) float lane[4];
+        _mm_store_ps (lane, acc);
+        return (lane[0] + lane[1]) + (lane[2] + lane[3]);
+    }
+
     double rate = 48000.0;
     int base = 48;
+    bool sincRead = false;
+    const SincTable* sinc = nullptr;
     std::array<std::array<float, size>, 2> lines {};
     int write = 0;
     double phase = 0.0;

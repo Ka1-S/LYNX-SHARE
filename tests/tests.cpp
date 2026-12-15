@@ -8290,6 +8290,7 @@ TEST (vocodex_vocodes_side_inputs)
     VocodexSpec spec;
     lynx::EffectSlot slot = lynx::makeEffectSlot (lynx::EffectKind::vocodex);
     slot.state = spec.bytes();
+    slot.engineRev = 17; // (the plugin as created; revision 18 warms the gains up through FL's pre-roll, round 190yu)
     auto fx = lynx::makeEffect (slot);
     fx->prepare (48000.0);
     CHECK (fx->latencySamples() == 0);
@@ -11570,7 +11571,9 @@ TEST (love_philter_engine)
         CHECK (slot.has_value() && slot->kind == lynx::EffectKind::lovePhilter);
         if (! slot || slot->kind != lynx::EffectKind::lovePhilter)
             return;
-        auto fx = lynx::makeEffect (*slot);
+        auto dllSlot = *slot;
+        dllSlot.engineRev = 17; // (the DLL goldens have no FL pre-roll: revision 18's warm-up is FL's render, round 190yu)
+        auto fx = lynx::makeEffect (dllSlot);
         fx->prepare (44100.0);
         std::vector<float> l (inL), r (inR);
         for (int s = 0; s < N; s += 512)
@@ -12127,7 +12130,9 @@ TEST (multiband_delay_exact)
         CHECK (slot && slot->kind == lynx::EffectKind::multibandDelay && slot->state == st);
         if (! slot)
             return;
-        auto fx = lynx::makeEffect (*slot);
+        auto dllSlot = *slot;
+        dllSlot.engineRev = 17; // (the DLL goldens have no FL pre-roll: revision 18's warm-up is FL's render, round 190yu)
+        auto fx = lynx::makeEffect (dllSlot);
         fx->prepare (44100.0);
         std::vector<float> l (inL), r (inR);
         for (int i = 0, k = 0; i < 8192; ++k)
@@ -13658,6 +13663,7 @@ TEST (gms_engine)
     lynx::ChannelDef c;
     c.instrument = lynx::InstrumentKind::gms;
     c.pluginState = blob;
+    c.engineRev = 17; // (renderReference is the plugin as created: revision 18 adds FL's render resets, round 190yu)
     auto inst = lynx::makeInstrument (lynx::InstrumentKind::gms);
     inst->configure (c, 140.0);
     inst->prepare (44100.0);
@@ -18552,3 +18558,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Rest190yoTests.inc" // round 190yo (0.1.35 audit batch B14): FPC multi-drop, Drum Rack pad copy, chain paste, FLM MiniSynth OSC Mod, FLEX note
 #include "Issues190yrTests.inc" // round 190yr (0.1.35 GitHub issues #479 #501 #503-#508 #510 #511): crash attribution, swing reach, export lead-in, spacers, smooth zoom
 #include "Issues190yrFlpTests.inc" // round 190yr (#502 #510): .flp pattern events / song-start values on hosted plugins, Mod X / Y offsets
+#include "Fx190yuTests.inc" // round 190yu (0.1.35 effects parity part 2): GMS render resets (revision 18)

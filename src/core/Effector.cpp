@@ -276,6 +276,8 @@ public:
         echoFilter[0] = echoFilter[1] = 0.0;
         hold[0] = hold[1] = 0.0f;
         holdCount = 0;
+        holdPhase = 0.0f;
+        unitLevel = 0.0f;
         phaserState = {};
         phaserFeedback[0] = phaserFeedback[1] = 0.0;
         phaserSweep = -1.0;
@@ -294,7 +296,13 @@ public:
         wetSmooth = -1.0f;
         rev.reset();
         khs.reset();
+        warmPending = true; // round 190yu: the next block starts with FL's silent pre-roll (rev 18)
     }
+
+    // Round 190yu (EffectSlot::engineRev 18): FL's mixer runs a fresh Effector on silence before a render starts, so its
+    // glides (the Flanger's tape speed) have reached the knobs' values and the Lo-fi hold counter has moved on by the
+    // first sample. FL's /R renders of the render test and of 18 settings (fxfl/NOTES.md) null with that pre-roll.
+    void setEngineRev (int engineRevision) noexcept override { warmUp = engineRevision >= 18; }
 
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / ppq; }
     // round 190nh: a Kilohearts law's latency (the Comb Filter's 7 samples), fixed when the slot is created
@@ -315,6 +323,27 @@ public:
             return;
         }
 
+        if (warmPending)
+        {
+            warmPending = false;
+            if (warmUp)
+                for (int done = 0; done < preRoll; done += preRollBlock)
+                {
+                    warmL.fill (0.0f), warmR.fill (0.0f);
+                    run (warmL.data(), warmR.data(), preRollBlock, p, bpm);
+                }
+        }
+        run (l, r, n, p, bpm);
+    }
+
+private:
+    static constexpr int preRollBlock = 256;
+    static constexpr int preRoll = 512; // FL's pre-roll for Effector (measured: Flanger and Lo-fi null only at 512)
+    bool warmUp = false, warmPending = true;
+    std::array<float, preRollBlock> warmL {}, warmR {};
+
+    void run (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept
+    {
         const auto kind = typeOf (p[type]);
         const auto x = clamp01 (p[paramX]), y = clamp01 (p[paramY]);
         const auto wet = clamp01 (p[wetMix]);
@@ -335,6 +364,9 @@ public:
             default: lfo = phase < 0.5 ? 1.0f : -1.0f; break;
         }
         const auto mx = clamp01 (x + lfo * modAmount (p[modX])), my = clamp01 (y + lfo * modAmount (p[modY]));
+        // rev 18: FL's Flanger and Phaser read the LFO every sample (REA_rodada27 §2.0), the other units once a block
+        sampleLfo = { phase, 1.0 / (periodSeconds * fs), std::clamp ((int) (2.0f * p[modShape] + 0.5f), 0, 2), modAmount (p[modX]),
+                      modAmount (p[modY]) };
 
         if (inGain != 1.0f)
             for (int i = 0; i < n; ++i)
@@ -347,8 +379,8 @@ public:
         {
             case 0: distort (l, r, n, x, y, wet); break;
             case 1: lofi (l, r, n, mx, my, wet); break;
-            case 2: flanger (l, r, n, x, lfo * modAmount (p[modX]), my, wet); break;
-            case 3: phaser (l, r, n, x, lfo * modAmount (p[modX]), my, wet); break;
+            case 2: flanger (l, r, n, x, lfo * modAmount (p[modX]), my, y, wet); break;
+            case 3: phaser (l, r, n, x, lfo * modAmount (p[modX]), my, y, wet); break;
             case 4: filter (l, r, n, mx, my, wet); break;
             case 5: echo (l, r, n, x, y, wet, periodSeconds); break;
             case 6: reverbUnit (l, r, n, mx, my, wet, bpm); break;
@@ -367,8 +399,27 @@ public:
             }
     }
 
-private:
     static constexpr double ppq = 960.0;
+
+    // Round 190yu: the per-sample LFO of the Flanger and the Phaser (rev 18): sine and square read the phase before it
+    // moves, the saw after it (REA_rodada27 §2.0)
+    struct SampleLfo
+    {
+        double phase = 0.0, inc = 0.0;
+        int shape = 0;
+        float amountX = 0.0f, amountY = 0.0f;
+        float next() noexcept
+        {
+            const auto before = phase;
+            phase += inc;
+            phase -= std::floor (phase);
+            if (shape == 0)
+                return (float) std::sin (2.0 * pi * before);
+            if (shape == 1)
+                return (float) (1.0 - 2.0 * phase);
+            return before <= 0.5 ? 1.0f : -1.0f;
+        }
+    } sampleLfo;
 
     float nextWet (float target) noexcept
     {
@@ -398,6 +449,28 @@ private:
     // 1 Lo-fi: holds 128X³ + 1 samples; 65536/(2048Y² + 1) levels
     void lofi (float* l, float* r, int n, float x, float y, float wet) noexcept
     {
+        if (warmUp)
+        {
+            // Round 190yu (rev 18), FL's unit: the hold length 128X³ + 1 is fractional and counted down in a float
+            // (resample when it is ≤ 0, then add the length), and the quantiser truncates towards zero on a grid of
+            // (2048Y² + 1)/65536 (half the old step).
+            const auto holdLength = x * x * (x * 128.0f) + 1.0f; // FL's operation order (float)
+            const auto levels = 65536.0f / (2048.0f * y * y + 1.0f), grid = 1.0f / levels;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto w = nextWet (wet);
+                if (! (holdPhase > 0.0f))
+                {
+                    holdPhase += holdLength;
+                    hold[0] = (float) (int) (levels * l[i]) * grid;
+                    hold[1] = (float) (int) (levels * r[i]) * grid;
+                }
+                holdPhase -= 1.0f;
+                l[i] = (1.0f - w) * l[i] + w * hold[0];
+                r[i] = (1.0f - w) * r[i] + w * hold[1];
+            }
+            return;
+        }
         const auto holdSamples = (int) (128.0f * x * x * x) + 1;
         const auto step = (float) (2.0 * (2048.0 * y * y + 1.0) / 65536.0);
         for (int i = 0; i < n; ++i)
@@ -428,17 +501,29 @@ private:
     // 2 Flanger (REA_rodada27 §2.2): a "tape" delay of D = 2 + d·(L − 2) samples, L = ⌊0.005·fs⌋, d = X² + LFO·ModX;
     // the tape speed 1/D glides with 0.005 per sample (capped at 0.9); the line is written with −x + fb·r
     // (fb = −0.96·Y') and read one unit behind; output x + w·r
-    void flanger (float* l, float* r, int n, float x, float lfoX, float y, float wet) noexcept
+    void flanger (float* l, float* r, int n, float x, float lfoX, float y, float rawY, float wet) noexcept
     {
         const auto length = std::floor (fs * 0.005);
         auto speed = [length] (double d) { return 1.0 / ((d * (1.0 - 2.0 / length) + 2.0 / length) * length); };
-        const auto target = speed (std::clamp ((double) x * x + lfoX, 0.0, 1.0));
+        auto target = speed (std::clamp ((double) x * x + lfoX, 0.0, 1.0));
         if (tapeRate < 0.0)
-            tapeRate = speed (0.5); // the unit starts at d = 0.5
-        const auto feedback = -0.96 * y;
+            tapeRate = warmUp ? target : speed (0.5); // the unit starts at d = 0.5 (rev 18: at the knobs' delay, as FL's renders do)
+        auto feedback = -0.96 * y;
+        const bool lfoEverySample = warmUp && (sampleLfo.amountX != 0.0f || sampleLfo.amountY != 0.0f);
         for (int i = 0; i < n; ++i)
         {
+            if (lfoEverySample) // FL: d = clamp(X² + l·ModX), fb = −0.96·clamp(Y + l·ModY), every sample
+            {
+                const auto lv = sampleLfo.next();
+                const auto d = std::clamp ((double) (x * x) + (double) (lv * sampleLfo.amountX), 0.0, 1.0);
+                target = speed (d);
+                feedback = -0.96 * std::clamp ((double) rawY + (double) (lv * sampleLfo.amountY), 0.0, 1.0);
+            }
             const auto w = nextWet (wet);
+            // rev 18: FL fades a new unit's input to the tape in (level += 0.01·(1 − level) per sample, from 0)
+            if (warmUp)
+                unitLevel += 0.01f * (1.0f - unitLevel);
+            const auto in = warmUp ? unitLevel : 1.0f;
             // read at position − 1, between the first written point at or after it and the one before
             // (positions only grow, so the read index only moves forward)
             const auto q = tapePosition - 1.0;
@@ -454,7 +539,7 @@ private:
                 auto& s = ch == 0 ? l[i] : r[i];
                 const auto& values = tapeValue[(std::size_t) ch];
                 const auto delayed = values[previous] + (values[tapeRead] - values[previous]) * f;
-                tapeValue[(std::size_t) ch][slot] = feedback * delayed - s;
+                tapeValue[(std::size_t) ch][slot] = feedback * delayed - s * in;
                 s = (float) (s + w * delayed);
             }
             tapeTime[slot] = tapePosition;
@@ -465,15 +550,23 @@ private:
 
     // 3 Phaser: 6 first-order all-passes per channel with feedback 0.98·(0.6Y')^(1/3); dry + w·wet
     // (REA_rodada27 §2.3: g = S·(1 + 0.5X')·19 950/fs + 50/fs, S following max(X'², 10⁻⁵) at 0.001 per sample)
-    void phaser (float* l, float* r, int n, float x, float lfoX, float y, float wet) noexcept
+    void phaser (float* l, float* r, int n, float x, float lfoX, float y, float rawY, float wet) noexcept
     {
-        const auto xm = std::clamp ((double) x + lfoX, 0.0, 1.0); // X' = X + LFO·ModX
-        const auto target = std::max (xm * xm, 1e-5);
+        auto xm = std::clamp ((double) x + lfoX, 0.0, 1.0); // X' = X + LFO·ModX
+        // rev 18 (REA_rodada27 §2.3): the sweep S follows the knob's X², the LFO only enters through (1 + 0.5X')
+        const auto target = std::max (warmUp ? (double) x * x : xm * xm, 1e-5);
         if (phaserSweep < 0.0)
             phaserSweep = target;
-        const auto feedback = 0.98 * std::cbrt (0.6 * y);
+        auto feedback = 0.98 * std::cbrt (0.6 * y);
+        const bool lfoEverySample = warmUp && (sampleLfo.amountX != 0.0f || sampleLfo.amountY != 0.0f);
         for (int i = 0; i < n; ++i)
         {
+            if (lfoEverySample) // FL: X' and Y' every sample
+            {
+                const auto lv = sampleLfo.next();
+                xm = std::clamp ((double) x + (double) (lv * sampleLfo.amountX), 0.0, 1.0);
+                feedback = 0.98 * std::cbrt (0.6 * std::clamp ((double) rawY + (double) (lv * sampleLfo.amountY), 0.0, 1.0));
+            }
             const auto g = std::clamp (phaserSweep * (1.0 + 0.5 * xm) * (20000.0 - 50.0) / fs + 50.0 / fs, 0.001, 0.499);
             phaserSweep += 0.001 * (target - phaserSweep);
             const auto a = (1.0 - g) / (1.0 + g);
@@ -741,6 +834,7 @@ private:
     double lp[2] {}, echoFilter[2] {};
     float hold[2] {};
     int holdCount = 0;
+    float holdPhase = 0.0f, unitLevel = 0.0f;
     std::array<std::array<double, 6>, 2> phaserState {};
     double phaserFeedback[2] {}, phaserSweep = -1.0;
     std::array<std::array<std::array<double, 8>, 4>, 2> filterLow {}; // Filter, low-pass: 4 sections × 8 poles
