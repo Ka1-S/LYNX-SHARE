@@ -1,5 +1,5 @@
 ---
-source: 6b8eb94a84
+source: 1dc3679d2c
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![A página MIDI das configurações: dispositivos de entrada, dispositivos de saída com sincronização mestre e sincronização externa](/assets/img/wiki/settings-midi.webp)
@@ -30,7 +30,7 @@ O LYNX SHARE recebe notas e movimentos de controlador de qualquer dispositivo de
 ## Vincular um knob a um controle
 
 1. Clique com o botão direito no knob ou fader no LYNX SHARE.
-2. Escolha `Vincular ao controlador MIDI (mova um knob no controlador)`.
+2. Escolha `Vínculo rápido: mova um knob no controlador (LYNX)`.
 3. Mova o knob ou fader no seu hardware. O vínculo está feito.
 
 O vínculo é salvo com o projeto. Para removê-lo, clique de novo com o botão direito no controle e escolha `Desvincular controlador`. O item do menu mostra o número do CC em uso.
@@ -39,7 +39,7 @@ O vínculo é salvo com o projeto. Para removê-lo, clique de novo com o botão 
 |---|---|---|
 | `Vincular a controlador...` | nenhuma | Abre a janela `Configurações de controle remoto` do controle, onde você vê e define o vínculo dele à mão (abaixo) |
 | `Substituir vínculo global...` | nenhuma | Cria um vínculo que vale em todos os projetos. Fica guardado nas configurações, não no projeto |
-| `Sobrepor vínculo global... (para todos os projetos: mova um knob do controlador)` | nenhuma | Cria um vínculo global em um passo: mova em seguida o controle de hardware. O item sem os parênteses abre a janela `Configurações de vínculo global` |
+| `Vínculo global rápido, para todos os projetos: mova um knob no controlador (LYNX)` | nenhuma | Cria um vínculo global em um passo: mova em seguida o controle de hardware. `Substituir vínculo global...` abre a janela `Configurações de vínculo global` em vez disso |
 | `Remover vínculo global` | nenhuma | Remove-o de novo |
 | `Multilink para controladores` | `Ctrl+J` | Enquanto estiver ligado, os controles que você mover são vinculados, em ordem, aos controles de hardware que você mover em seguida. Fica no menu `Opções` |
 | `Captura (modo takeover)` | nenhuma | Na página MIDI. Um controlador só move um parâmetro depois de alcançar o valor atual dele, então nada dá saltos |
@@ -50,7 +50,7 @@ Os parâmetros de um plugin de terceiros são acessados por `Automatizar parâme
 
 ## Remote control settings
 
-`Vincular a controlador...` abre esta janela, como no FL Studio. `Configurações de vínculo global` (de `Substituir vínculo global...`) tem os mesmos campos, menos a lista de vínculos, `Omni`, o controlador interno e `Remover conflitos`. Um clique duplo em um vínculo na lista da página MIDI também a abre.
+`Vincular a controlador...` abre esta janela, como no FL Studio. `Configurações de vínculo global` (de `Substituir vínculo global...`) tem os mesmos campos, menos a lista de vínculos, `Omni`, o controlador interno e `Remover conflitos`. Um clique duplo em um vínculo na lista da página MIDI também a abre. Apesar do nome, que vem do FL Studio, esta janela não tem relação com a seção `Controle remoto` de `Opções › Configurações gerais...`: aquela liga a [API remota](/wiki/remote-api/).
 
 | Opção | O que faz |
 |---|---|

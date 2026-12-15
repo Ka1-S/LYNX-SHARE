@@ -34,7 +34,7 @@ Wähle das **Einfache Layout**. Es ist ein Fenster mit deinen Spuren auf einer Z
 | Eine Drum Machine oder ein Step-Sequencer | Der Tab `Drum Machine` einer Drums-Spur: ein Step-Raster, Patterns A bis H, Länge und Swing |
 | Drum-Pads | Die 16 Pads einer Sampler-Spur, gespielt mit den Computertasten |
 | Eine Loop-Bibliothek | `Loops`: Ziehe einen Loop auf die Zeitleiste. Er folgt Tempo und Tonart des Projekts |
-| Piano Roll | Der Tab `Editor` im Dock, oder `Im Piano Roll öffnen` für jedes Werkzeug |
+| Piano Roll | Der Tab `Editor` im Dock, oder `In der Piano Roll öffnen` für jedes Werkzeug |
 | Bildschirmtastatur und Akkorde | Der Tab `Tastatur` im Dock: Klavier, `Skalentasten` oder das `Akkord-Pad` |
 | Spureffekte und Presets | Der Tab `Effekte` im Dock: Effekte mit einem Regler, fertige Ketten unter `Preset` und `Mischen` |
 | Tonhöhenkorrektur für Gesang | LYNX Tune, ein Tonhöhenkorrektor mit Tonart und Skala (`+` im Dock, dann `Weitere Effekte...`) |

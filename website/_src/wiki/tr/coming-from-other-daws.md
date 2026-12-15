@@ -6,7 +6,7 @@ LYNX SHARE'in üç yerleşimi vardır. Logic, Cubase, REAPER, Pro Tools veya Stu
 ## İlk adımlarınız
 
 1. **Yerleşimi seçin.** LYNX SHARE ilk açıldığında bir karşılama kartı nereden geldiğinizi sorar. `Logic, Cubase, REAPER, Pro Tools veya Studio One` düğmesine tıklayın: Basit yerleşim New track kartıyla açılır ve Mixer ilk izinizle birlikte gelir. Daha sonra `Görünüm › Yerleşim stili › Basit iş akışı` istediğiniz zaman ona geçirir ve `F9` Mixer'ı açar.
-2. **Bir iz ekleyin.** `+ Parça ekle` şunları sunar: `Ses / audio`, `Enstrüman`, `Davullar`, `Sampler`, `Gitar / bas`, `İçe aktar` ve `Döngüler`. Bir enstrüman izini bilgisayar tuşlarıyla, ekran klavyesiyle veya bir MIDI klavyeyle çalın.
+2. **Bir iz ekleyin.** `+ İz ekle` şunları sunar: `Ses / audio`, `Enstrüman`, `Davullar`, `Sampler`, `Gitar / bas`, `İçe aktar` ve `Loop'lar`. Bir enstrüman izini bilgisayar tuşlarıyla, ekran klavyesiyle veya bir MIDI klavyeyle çalın.
 3. **Kaydedin.** `Seçenekler › Ses ayarları...` içinden ses aygıtınızı seçin, sonra bkz. [Sesinizi kaydedin](/learn/record-voice/).
 
 ## Nelerin aynı olduğu
@@ -43,7 +43,7 @@ LYNX SHARE'in üç yerleşimi vardır. Logic, Cubase, REAPER, Pro Tools veya Stu
 ## Projeleri taşıma
 
 - **Cubase, Studio One ve Bitwig**: orada bir DAWproject dosyası (`.dawproject`) kaydedin ve `Dosya › Aç...` ile açın. İzler, klasörler, klipler, notalar, warp işaretleriyle ses, otomasyon, tempo, işaretler, send'leri olan mixer ve durumlarıyla VST3, VST2 ve CLAP plugin'ler gelir. `Dosya › Dışa aktar › DAWproject (.dawproject)...` ters yönde çalışır.
-- **Logic, REAPER ve Pro Tools**: her izi şarkının başından itibaren ses veya MIDI dosyası olarak tek bir klasöre dışa aktarın. LYNX SHARE'de `+ Parça ekle` düğmesine, sonra `İçe aktar` yanındaki `Klasör...` düğmesine tıklayın: her dosya, başlangıçtan başlayan bir iz olur.
+- **Logic, REAPER ve Pro Tools**: her izi şarkının başından itibaren ses veya MIDI dosyası olarak tek bir klasöre dışa aktarın. LYNX SHARE'de `+ İz ekle` düğmesine, sonra `İçe aktar` yanındaki `Klasör...` düğmesine tıklayın: her dosya, başlangıçtan başlayan bir iz olur.
 - **Geri çıkarmak**: dışa aktarma penceresi her mixer insert'i veya kanal için bir dosya yazar, `Dosya › Dışa aktar › MIDI dosyası...` ise notaları yazar.
 
 Bkz. [Dosya biçimleri](/wiki/file-formats/) ve [Dışa aktarma](/wiki/exporting/).

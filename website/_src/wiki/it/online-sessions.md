@@ -1,5 +1,5 @@
 ---
-source: 7c87f88c07
+source: 7a067620a3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Ci sono due modi per lavorare a un progetto con altre persone, e tutti e due sono sotto `File › Sessione online`. Un pacchetto è un file che invii a un amico, il quale ti rimanda una parte. Non richiede rete, account né server. Una sessione live collega tutti via internet attraverso il relay di LYNX SHARE, e ogni modifica arriva a tutti. In un progetto possono partecipare fino a 4 persone, te compreso.
@@ -70,6 +70,8 @@ Il menu `File › Sessione online` ha questi comandi mentre una sessione è in c
 | `Chiudi sessione live` | Per l'host. Tutti escono e il codice smette di funzionare |
 | `Lascia sessione live` | Per un ospite. La tua parte del progetto resta con te |
 
+La chat conserva gli ultimi 300 messaggi. Chi entra tardi, o torna dopo una connessione caduta, li riceve dall'host. La chat non viene salvata con il progetto: quando la sessione finisce sparisce, quindi copia prima quello che vuoi tenere.
+
 In `Persone e permessi...`, ogni persona ha uno di quattro ruoli: `I propri canali, pattern, insert e righe`, `Le proprie parti + tempo e impostazioni del progetto`, `Tutto` o `Solo ascolto (nessuna modifica)`. Disattivare un permesso non elimina mai nulla. La quinta scelta, `Rimuovi dalla sessione`, toglie la persona dalla sessione. Per impostazione predefinita la sessione riceve allora un nuovo codice d'invito per chi si unisce da quel momento, e chi è ancora dentro continua; `Mantieni lo stesso codice` mantiene il vecchio.
 
 ### Limiti della chat
@@ -102,7 +104,7 @@ Un ospite fa così:
 
 1. Apri il menu dei plugin di uno dei tuoi canali o slot degli effetti. I plugin condivisi vengono per primi, sotto `Sul computer di <host>`.
 2. Scegline uno. La sua finestra elenca i parametri del plugin come slider, con `Cerca parametri`.
-3. Aggiungi note e muovi gli slider. La finestra mostra `Updating...` mentre il computer dell'host esegue il render, poi `Aggiornato`.
+3. Aggiungi note e muovi gli slider. La finestra mostra `Aggiornamento...` mentre il computer dell'host esegue il render, poi `Aggiornato`.
 
 - Il plugin resta sul computer dell'host e gira con la licenza dell'host. LYNX SHARE non invia mai il plugin, i suoi file, i suoi preset né la sua licenza.
 - L'ospite sente un render che segue le note e i valori dopo un attimo. Non viene suonato dal vivo, e l'ospite non ha la finestra propria del plugin.
@@ -116,7 +118,7 @@ Costi e limiti:
 - I movimenti degli slider di un ospite vengono raccolti e scritti alcune volte al secondo, non a ogni movimento del mouse. L'host accetta al massimo 40 cambi di parametro al secondo da ciascun ospite, con una breve raffica fino a 120. Oltre questo, i cambi vengono rifiutati finché la quota non si riempie di nuovo, quindi uno sweep molto veloce può arrivare a scatti.
 - L'host può condividere al massimo 32 plugin alla volta. Un plugin elenca al massimo 1024 parametri.
 - All'host viaggiano solo note, automazione e valori dei parametri da 0 a 1. Lo stato salvato del plugin, i preset e i file no.
-- L'ospite sente un render, quindi una modifica si sente dopo un attimo. L'editor mostra `Suonato da <host>`, e la sua riga di stato mostra `Updating...` mentre l'host esegue il render.
+- L'ospite sente un render, quindi una modifica si sente dopo un attimo. L'editor mostra `Suonato da <host>`, e la sua riga di stato mostra `Aggiornamento...` mentre l'host esegue il render.
 
 ## Cosa passa in rete
 
@@ -135,6 +137,7 @@ Una sessione live si collega solo finché ne fai parte. Tutto passa dal relay `r
 - La versione per Linux può ospitare una sessione live dalla 0.1.26.
 - In una sessione live, annulla e ripeti ripristinano solo le tue modifiche.
 - Chiunque abbia il codice di invito può chiedere di partecipare, ma solo dopo che l'host lo ha fatto entrare.
+- In modalità offline (`Opzioni › Impostazioni generali...`, `Modalità offline`) LYNX SHARE non si connette, quindi non puoi avviare una sessione live né parteciparvi. Inviare un progetto come pacchetto funziona ancora.
 
 ## Correlati
 

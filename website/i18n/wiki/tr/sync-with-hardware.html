@@ -5,7 +5,7 @@
 <p>MTC, şarkının zamanını çeyrek kareler olarak gönderir; konum sıçradığında ayrıca tam bir kare gönderir. Teyp tarzı kaydediciler ve video yazılımıyla kullanın. Bir tempoya göre çalışan her şey için <code>MIDI clock</code> kullanın.</p>
 <ol><li>Play'e basın. Diğer aygıt LYNX SHARE ile birlikte başlar.</li></ol>
 <p><code>Ofset (ms)</code> sync'i -1000 ile 1000 ms arasında kaydırır. Pozitif bir değer onu daha geç, negatif bir değer daha erken gönderir. Cihaz geride kaldığında kullanın. Her çıkışın kendi offset'i vardır.</p>
-<p><code>All notes off gönder</code>, LYNX SHARE başladığında ve bir export'tan sonra aygıta all-notes-off mesajı gönderir. <code>Aktarımda eklentileri sıfırla</code> açıkken yeni bir yere atladığınızda, hiçbir nota takılı kalmasın diye her MIDI kanalında da all notes off gönderir (CC 123).</p>
+<p><code>All notes off gönder</code>, LYNX SHARE başladığında ve bir export'tan sonra aygıta all-notes-off mesajı gönderir. <code>Aktarımda plugin'leri sıfırla</code> açıkken yeni bir yere atladığınızda, hiçbir nota takılı kalmasın diye her MIDI kanalında da all notes off gönderir (CC 123).</p>
 <h2 id="be-the-follower-external-clock">Takipçi olmak: harici clock</h2>
 <p><code>Harici senkron</code> altında, <code>Harici clock senkronu</code> içinde bir giriş seçin. Giriş sizin için <code>Giriş aygıtları</code> altında açılır.</p>
 <p>LYNX SHARE bundan sonra clock'un tempo, Start, Continue, Stop ve Song Position Pointer bilgilerini izler. Her küçük zamanlama dalgalanmasında sıçramasın diye tempoyu birkaç vuruş üzerinden ortalar ve 0,1 BPM altındaki değişiklikleri yok sayar. Vuruştan uzaklaşırsa küçük bir hız değişikliğiyle geri çeker. Büyük bir boşluk onu doğru yere atlatır.</p>

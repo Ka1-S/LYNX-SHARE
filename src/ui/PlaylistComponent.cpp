@@ -6025,6 +6025,7 @@ float PlaylistComponent::simpleAutoCurrent (const AutomationTarget& target) cons
     {
         case AutomationTargetKind::mixerVolume: return m.volume;
         case AutomationTargetKind::mixerPan: return juce::jlimit (0.0f, 1.0f, (m.pan + 1.0f) * 0.5f);
+        case AutomationTargetKind::mixerStereo: return juce::jlimit (0.0f, 1.0f, (m.stereo + 1.0f) * 0.5f); // (round 190zc)
         case AutomationTargetKind::effectParam:
             if (target.slot >= 0 && target.slot < (int) m.effects.size() && target.param >= 0 && target.param < maxEffectParams)
                 return m.effects[(std::size_t) target.slot].params[(std::size_t) target.param];

@@ -1,5 +1,5 @@
 ---
-source: ceb759800e
+source: 8bdc0bcf95
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Das Aufnahmefenster fragt, was aufgenommen werden soll: Audio, Noten und Automation, alles, oder Audio in den Audio-Editor](/assets/img/wiki/record-dialog.webp)
@@ -52,7 +52,7 @@ Hake `Nicht mehr fragen` an, um deine Wahl zu behalten. Danach klickst du mit re
 | `Aufnahme` | Wo der Take abgegriffen wird: `Nur externer Eingang`, `Externer und Mixer-Eingang`, `Nach den Effekten`, `Nach dem EQ`, `Nach Pegel und Panorama` oder `Nach der Spur` |
 | `Zusätzlich den trockenen Eingang als zweiten Take aufnehmen (LYNX)` | Behält den unbearbeiteten Eingang neben einem bearbeiteten Take |
 | `Externen Eingang abhören` | `Aus`, `Wenn aufnahmebereit`, `Auto (wenn aufnahmebereit, nicht während der Wiedergabe)` oder `An` |
-| `Aufnahmeschutz (nicht aufnahmebereit)` | Schützt das Insert davor, versehentlich scharfgeschaltet zu werden |
+| `Record safe (can't be armed)` | Schützt das Insert davor, versehentlich scharfgeschaltet zu werden |
 
 ## Noten aufnehmen
 
@@ -60,7 +60,7 @@ Noten kommen von einem MIDI-Keyboard, der Computertastatur (`Ctrl+T`) oder der T
 
 - `Aufgenommene Noten mischen` (`Ctrl+B`) entscheidet zwischen Overdub und Ersetzen. An: Neue Noten kommen zu den Noten des Patterns dazu. Aus: Die alten Noten eines aufgenommenen Kanals werden gelöscht.
 - `Aufgenommene Noten am globalen Raster quantisieren` steht in den Aufnahmeoptionen.
-- `Schritteingabe` (`Ctrl+E`) funktioniert im Stillstand: Jede Note, die du spielst, geht einen Raster-Schritt nach dem anderen ins Pattern. Siehe [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Schritteingabe` (`Ctrl+E`) funktioniert im Stillstand: Jede Note, die du spielst, geht einen Raster-Schritt nach dem anderen ins Pattern. Wie in FL Studio überspringt `Numpad *` einen Schritt (eine Pause) und `Numpad /` geht einen zurück. Halte eine Note und drücke `Numpad *`, um sie jedes Mal einen Schritt länger zu machen. Auch das Sustain-Pedal überspringt einen Schritt. Siehe [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
 - `MIDI erfassen` (`Ctrl+Shift+Alt+R`) legt die Noten, die du gerade gespielt hast, ins Pattern, auch wenn die Aufnahme aus war. Siehe [Das gerade Gespielte einfangen](#capture-what-you-just-played).
 - Das Sustain-Pedal (CC 64) und das Sostenuto-Pedal (CC 66) halten die Noten, die du spielst, und eine aufgenommene Note dauert, bis das Pedal losgelassen wird. Ein Layer-Kanal gibt das Pedal an seine Kanäle weiter. Ist `Fußpedal steuert Note-Off` unter `Optionen › MIDI-Einstellungen...` aus, geht das Pedal stattdessen als Controller an die Plugins.
 - Im Song-Modus bleiben Noten, die in einen Pattern-Clip aufgenommen werden, der länger ist als sein Pattern, dort, wo du sie gespielt hast, und das Pattern wächst. Der Take wird nicht über die ersten Takte des Patterns zurückgefaltet. Ist `Gedehnte Pattern-Clips wiederholen ihr Pattern (LYNX)` an, gehen nur Noten in den Loop, die über Takten gespielt wurden, die schon Noten hatten.
@@ -100,7 +100,7 @@ Im [Clip-Start-Arbeitsablauf](/wiki/layouts/) können Takes wie in Ableton Live 
 
 Bei eingeschaltetem `Loop-Aufnahme` läuft die Aufnahme im Song-Modus über die Loop-Region im Loop, im Pattern-Modus über das Pattern. Ist es aus, läuft die Aufnahme einfach weiter.
 
-Jeder Durchgang einer Audio-Loop-Aufnahme landet auf der nächsten freien Playlist-Spur, und die Spuren bilden eine Gruppe. `Aufgenommene Noten mischen` entscheidet, was nach dem Stopp spielt: aus schaltet jeden Durchgang stumm, an spielt alle. Klicke mit rechts auf eine Spur der Gruppe und wähle `Comp aus diesen Takes erstellen`, um aus den Durchgängen einen Take zu bauen. `Nach der Loop-Aufnahme nur den letzten Durchgang abspielen` in den Aufnahmeoptionen geht zurück auf eine einzelne Spur.
+Jeder Durchgang einer Audio-Loop-Aufnahme landet auf der nächsten freien Playlist-Spur, und die Spuren bilden eine Gruppe. Das entscheiden zwei Schalter im Menü `Aufnahme auf Festplatte` des Mixers, beide standardmäßig an wie in FL Studio: `Loop-Aufnahmen gruppieren` legt die späteren Durchgänge in die Gruppe des ersten, und `Playlist-Spuren automatisch benennen` gibt ihnen den Spurnamen und die Farbe des ersten Durchgangs. Sie gelten, solange `Audio-Clip automatisch erstellen` an ist. `Aufgenommene Noten mischen` entscheidet, was nach dem Stopp spielt: aus schaltet jeden Durchgang stumm, an spielt alle. Klicke mit rechts auf eine Spur der Gruppe und wähle `Comp aus diesen Takes erstellen`, um aus den Durchgängen einen Take zu bauen. `Nach der Loop-Aufnahme nur den letzten Durchgang abspielen` in den Aufnahmeoptionen geht zurück auf eine einzelne Spur.
 
 ## Klick und Einzähler
 
@@ -157,7 +157,7 @@ Jedes Mixer-Insert hat eine Monitor-Einstellung. Klicke mit rechts auf das Einga
 | `Auto (wenn aufnahmebereit, nicht während der Wiedergabe)` | wenn das Insert scharf ist und du aufnimmst oder gestoppt hast, aber nicht, während der Song ohne Aufnahme läuft |
 | `An` | immer |
 
-Der Befehl `Eingangsmonitoring ein/aus (gewählte Mixerspur)` schaltet das gewählte Insert zwischen `An` und seinem früheren Modus um. Er hat standardmäßig keine Taste; weise eine in den [Tastenkürzel](/wiki/shortcuts/) zu oder starte ihn über die Befehlspalette. Ein Hinweis nennt dir den neuen Modus. Projekte, die gespeichert wurden, bevor `Wenn aufnahmebereit` der Standard wurde, behalten ihre `Auto`-Einstellung.
+Der Befehl `Eingangsmonitoring ein/aus (gewähltes Mixer-Insert)` schaltet das gewählte Insert zwischen `An` und seinem früheren Modus um. Er hat standardmäßig keine Taste; weise eine in den [Tastenkürzel](/wiki/shortcuts/) zu oder starte ihn über die Befehlspalette. Ein Hinweis nennt dir den neuen Modus. Projekte, die gespeichert wurden, bevor `Wenn aufnahmebereit` der Standard wurde, behalten ihre `Auto`-Einstellung.
 
 Hat der Master einen Eingang und ein Insert mit denselben Kanälen ebenfalls, würdest du den Eingang doppelt hören. LYNX SHARE warnt dich, wenn du das einrichtest.
 

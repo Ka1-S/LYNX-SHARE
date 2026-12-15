@@ -289,7 +289,14 @@ public:
             const auto r = juce::Rectangle<int> (width - 8 - markWidth, 5, markWidth, 15);
             g.setColour (theme::colour::accent.withAlpha (0.22f));
             g.fillRoundedRectangle (r.toFloat(), 3.0f);
-            g.setColour (juce::Colour (0xffff8a8c)); // (round 190oo WG-10: the accent's light ink, 6.96:1 on the tint; the accent was 3.1:1)
+            // (round 190oo WG-10: the accent's light ink on the tint; the accent itself was 3.1:1. Round 190zc-W, C-newProject 3a31d1
+            // / #454: from the theme's accent and text, not a fixed pink: the accent moved towards the text colour until it reads
+            // 4.5:1 on the tint, so every theme and accent gets its own)
+            const auto tint = theme::colour::bg1.overlaidWith (theme::colour::accent.withAlpha (0.22f));
+            auto ink = theme::colour::accent;
+            for (auto t = 0.3f; t <= 1.0f && theme::contrast (ink, tint) < 4.5f; t += 0.1f)
+                ink = theme::colour::accent.interpolatedWith (theme::colour::textPrimary, t);
+            g.setColour (ink);
             g.drawText (mark, r, juce::Justification::centred, false);
             nameWidth -= markWidth + 6;
             g.setFont (theme::font (theme::type::body, true));
@@ -920,7 +927,9 @@ bool saveUserTemplate (const Song& song, const juce::String& name, juce::String&
     const auto folder = userTemplatesFolder();
     if (! folder.createDirectory())
     {
-        error = tr ("could not create {0}", { folder.getFullPathName() });
+        // (round 190zc-W, C-newProject 038e7a: the cause's place and the next step)
+        error = tr ("The templates folder {0} could not be made. Check that its parent folder exists and is not read-only, then save the template again.",
+                    { folder.getFullPathName() });
         return false;
     }
     auto copy = song;

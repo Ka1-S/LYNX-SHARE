@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![El editor de Automatización con una curva que sube a lo largo de seis compases](/assets/img/wiki/automation.webp)
 
@@ -19,7 +19,7 @@ Hay otras tres formas de mover un control. Los eventos son valores guardados den
 Otras formas de obtener el mismo clip:
 
 - `Añadir › Automatización del último parámetro modificado` crea un clip para el último control que moviste.
-- El indicador del último modificado y `Herram. › Último modificado` abren el mismo menú que un clic derecho en el control.
+- El indicador del último modificado y `Herram. › Último ajustado` abren el mismo menú que un clic derecho en el control.
 - Para un plugin de terceros, abre el menú del canal en el Channel Rack o el menú de la ranura del efecto en el Mixer y usa `Automatizar parámetro del plugin`. `Automatizar controlador MIDI (CC, aftertouch, pitch bend)` está a su lado.
 
 Para volver a abrir el editor, haz doble clic en el clip, o clic derecho y elige `Editar puntos...`. `Editar clip de automatización...` en el menú del propio control hace lo mismo.
@@ -45,12 +45,12 @@ Marca `LFO` en la parte superior del editor. Ahora una forma de onda da forma al
 
 | Ajuste | Qué hace |
 |---|---|
-| `SPD` | La duración de un ciclo, en tiempos |
+| `VEL` | La duración de un ciclo, en tiempos |
 | `TNS` | Tensión de la onda |
-| `SKEW` | Asimetría de la onda |
+| `SESGO` | Asimetría de la onda |
 | `PW` | Ancho de pulso |
 | `AMNT` | Cuánto mueve el LFO el valor |
-| `MUL` | Activado: el LFO se multiplica por el nivel de la envolvente. Desactivado: se suma |
+| `MULT` | Activado: el LFO se multiplica por el nivel de la envolvente. Desactivado: se suma |
 
 ## Eventos en un patrón
 
@@ -74,7 +74,7 @@ Activa la grabación con `Automatización` marcado en el filtro de grabación, p
 
 ## Vínculos y moduladores
 
-- `Vincular a un controlador MIDI (mueve un control del controlador)` se explica en [Controladores MIDI](/wiki/midi-controllers/).
+- `Vincular a controlador...` y `Vínculo rápido: mueve un control del controlador (LYNX)` se explican en [Controladores MIDI](/wiki/midi-controllers/).
 - `Vincular a controlador interno` deja que una Envolvente, una Fórmula o un Peak Controller del proyecto maneje el control. Añade uno de ellos primero.
 - `Modular con` conecta un modulador que mueve el control alrededor de su propio valor: un LFO, un seguidor de envolvente, una envolvente ADSR, pasos, una fuente aleatoria, una macro, keytrack o velocity. Funciona con los mandos de LYNX SHARE y con los parámetros de plugins de terceros. También puedes arrastrar un modulador sobre un mando, y un anillo en el mando muestra el movimiento. `Herram. › Moduladores...` los lista.
 

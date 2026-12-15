@@ -1915,6 +1915,8 @@ public:
     }
     void setDeviceDropTrack (int t)
     {
+        if (mixer != nullptr)
+            mixer->setDropTrack (t); // (round 190zc: its strip lights too, bb677d)
         if (t != deviceDropTrack)
         {
             deviceDropTrack = t;

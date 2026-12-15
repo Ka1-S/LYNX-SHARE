@@ -27,7 +27,7 @@ Pencere, 8 sayfada 72 kontrol gösterir, sayfa başına 9 knob.
 | `Sıfırla` | All controllers off (CC 121) ve reset'in geri kalanını gönderir |
 | `Tüm kontrol değerlerini şimdi gönder` | `Seçenekler` menüsünde. Her etkin kontrolün değerini yeniden gönderir |
 
-Knob'lar, diğer her knob gibi otomasyon klipleri ve pattern olaylarıyla hareket eder. `Preset'ler`, bir kontrol setini FL Studio `.fst` preset'i olarak yükler ve kaydeder. Kendi preset'leriniz `Ön ayarlarım` altındadır.
+Knob'lar, diğer her knob gibi otomasyon klipleri ve pattern olaylarıyla hareket eder. `Preset'ler`, bir kontrol setini FL Studio `.fst` preset'i olarak yükler ve kaydeder. Kendi preset'leriniz `Preset'lerim` altındadır.
 
 ## Zamanlama
 

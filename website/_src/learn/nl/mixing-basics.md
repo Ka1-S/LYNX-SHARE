@@ -1,5 +1,5 @@
 ---
-source: 75df0b4d2b
+source: b00f9c203e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## De Mixer
@@ -24,8 +24,14 @@ Dit is de panwet `Cirkelvormig` van FL Studio. Projecten kunnen in plaats daarva
 
 ![Solo op één track](/assets/img/learn/mixing-basics-3.webp)
 
-1. De groene schakelaar dempt een track; klik er nog eens op om hem terug te halen.
+1. De groene schakelaar mute een track; klik er nog eens op om hem te unmuten.
 2. `S` zet de track op solo: je hoort alleen die. Klik er nog eens op om alles te horen.
 3. Let op de Master-meter: houd de luidste pieken uit het rood.
+
+## Headroom
+
+1. Binnen LYNX SHARE kan een track of de Master zonder schade boven 0 dB komen: de mix wordt berekend met veel meer ruimte dan een bestand heeft.
+2. Wat LYNX SHARE verlaat, heeft een plafond. De geluidskaart en 16-bit- of 24-bit-, MP3-, OGG- en M4A-exports knippen elke sample boven volle schaal af op volle schaal. Er zit geen soft clipper op de Master, dus luide overs klinken hard. Een 32-bit float WAV houdt ze.
+3. Laat een paar dB headroom: zet liever de faders lager dan de Master hoger, of zet een limiter aan het eind van de Master.
 
 Zie ook [Mixer](/wiki/mixer/).

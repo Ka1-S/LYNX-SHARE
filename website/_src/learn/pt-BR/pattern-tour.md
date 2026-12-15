@@ -32,7 +32,7 @@ source: 7f57110df8
 
 1. Aperte `F9` para abrir o Mixer.
 2. Cada canal toca na faixa do Mixer (insert) cujo número está na caixa de rota dele: a caixinha entre os knobs e o nome do canal no Channel Rack (os canais iniciais usam de 1 a 5). Arraste a caixa ou gire a roda do mouse sobre ela para mudá-la, dê dois cliques para ver essa faixa do Mixer e aperte `Ctrl+L` para dar faixas livres do Mixer aos canais selecionados.
-3. As faixas da Playlist só guardam clipes, então a faixa 1 da Playlist não é a faixa 1 do Mixer: um clipe toca pelas faixas do Mixer dos seus canais, onde quer que esteja. Aponte para o cabeçalho de uma faixa da Playlist para ler onde os clipes dela são ouvidos; `Vincular faixas da Playlist às trilhas do mixer` no menu da Playlist pareia as duas, a faixa 1 com a faixa 1 do Mixer e assim por diante. Mais em [Roteie trilhas no Mixer](/learn/mixer-routing/).
+3. As faixas da Playlist só guardam clipes, então a faixa 1 da Playlist não é a faixa 1 do Mixer: um clipe toca pelas faixas do Mixer dos seus canais, onde quer que esteja. Aponte para o cabeçalho de uma faixa da Playlist para ler onde os clipes dela são ouvidos; `Vincular faixas da Playlist às faixas do mixer` no menu da Playlist pareia as duas, a faixa 1 com a faixa 1 do Mixer e assim por diante. Mais em [Roteie trilhas no Mixer](/learn/mixer-routing/).
 4. Arraste um fader para ajustar o nível de uma faixa do Mixer e adicione efeitos nos slots dela. A faixa Master, à esquerda, é o que você ouve e o que exporta.
 
 ## Bom saber

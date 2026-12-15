@@ -1,5 +1,5 @@
 ---
-source: 75df0b4d2b
+source: b00f9c203e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Mixer
@@ -27,5 +27,11 @@ To prawo panoramy `Kołowe` z FL Studio. Projekty mogą zamiast tego używać pr
 1. Zielony przełącznik wycisza ścieżkę; kliknij go jeszcze raz, żeby ją przywrócić.
 2. `S` włącza solo ścieżki: słyszysz tylko ją. Kliknij jeszcze raz, żeby słyszeć wszystko.
 3. Pilnuj wskaźnika Master: trzymaj najgłośniejsze szczyty poza czerwonym polem.
+
+## Zapas głośności (headroom)
+
+1. Wewnątrz LYNX SHARE ścieżka lub Master może przekroczyć 0 dB bez szkody: miks jest liczony z dużo większym zapasem, niż ma plik.
+2. To, co wychodzi z LYNX SHARE, ma sufit. Karta dźwiękowa oraz eksport do 16 lub 24 bitów, MP3, OGG i M4A obcinają każdą próbkę powyżej pełnej skali do pełnej skali. Na Masterze nie ma miękkiego clippera, więc głośne przesterowania brzmią ostro. WAV 32-bit float je zachowuje.
+3. Zostaw kilka dB zapasu: ściągaj suwaki w dół zamiast podbijać Master albo wstaw limiter na koniec Mastera.
 
 Zobacz też [Mixer](/wiki/mixer/).

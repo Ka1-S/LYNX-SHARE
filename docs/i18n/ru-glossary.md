@@ -33,8 +33,12 @@ the pt-BR table was only used as a hint for meaning.
 
 ## Stays in English (unchanged)
 
-Channel Rack, Piano Roll, Playlist, Mixer, Browser (LYNX/FL proper names; Russian FL users say them in
-English or as "плейлист/микшер/пианоролл" in speech, but the UI keeps the English names, as pt-BR does).
+Channel Rack, Piano Roll, Playlist, Browser (LYNX/FL proper names; Russian FL users say them in
+English or as "плейлист/пианоролл" in speech, but the UI keeps the English names, as pt-BR does).
+The Mixer is the exception since round 190zc: **Микшер** (inflected: Микшера, в Микшере, Микшером), because
+most of the table already said "канал микшера", "инсерт микшера" and Russian prose needs the cases.
+The layouts keep their English names: **раскладка Pattern**, **раскладка Clip-launch**, **раскладка Simple**
+("Workflow"/"Layout" = Раскладка; never "макет", "режим работы" or "работа с паттернами").
 Plugin, engine and product names (Sytrus, Harmor, Fruity …, LYNX Tune, Facet EQ, VFX, FL Studio,
 VST/VST3/CLAP, ASIO, WASAPI, ALSA, JACK), file extensions, units, note names (C4, F#), MIDI terms (MIDI,
 CC, NRPN, MPE).
@@ -66,8 +70,8 @@ singular ("1 такт", "Найден 1 новый плагин").
 | Channel Rack | Channel Rack | proper name, masc. |
 | Piano Roll | Piano Roll | proper name, masc. |
 | Playlist | Playlist | proper name, masc. |
-| Mixer | Mixer | proper name, masc. (generic "mixer" in prose = микшер) |
-| Browser | Browser | proper name, masc. |
+| Mixer | Микшер | window name, masc., inflected (Микшера, в Микшере); generic "mixer" in prose = микшер |
+| Browser | Browser | proper name, masc.; "Sample browser" = Browser сэмплов; a web browser = браузер |
 | pattern | паттерн | pl. паттерны |
 | Pattern mode / Song mode | режим паттерна / режим песни | transport buttons Паттерн / Песня |
 | song | песня | |
@@ -84,7 +88,7 @@ singular ("1 такт", "Найден 1 новый плагин").
 | step | шаг | step sequencer = степ-секвенсор |
 | note | нота | |
 | velocity | velocity | kept as the FL/DAW term (Russian FL users say "велосити"); "how hard" in prose = сила нажатия |
-| release velocity | release velocity | |
+| release velocity | velocity отпускания | key release = отпускание |
 | pan | панорама | label "Pan" = Пан. |
 | volume | громкость | label "Vol" = Громк. |
 | level | уровень | |
@@ -97,7 +101,7 @@ singular ("1 такт", "Найден 1 новый плагин").
 | instrument | инструмент | |
 | synth | синт / синтезатор | |
 | automation | автоматизация | |
-| quantize | квантовать / квантизация | |
+| quantize | квантизация | menu commands use the noun ("Quantize starts" = Квантизация начал); verb in prose: квантизировать |
 | snap | привязка | "snap to grid" = привязка к сетке; toolbar caption "SNAP" = СЕТКА |
 | grid | сетка | |
 | loop | луп / цикл | sample loop = луп; "in a loop" = по кругу; loop playback = зацикливание |
@@ -125,7 +129,7 @@ singular ("1 такт", "Найден 1 новый плагин").
 | compressor / limiter / gate / expander | компрессор / лимитер / гейт / экспандер | |
 | sidechain | сайдчейн | |
 | reverb | реверб | |
-| delay / echo | дилей / эхо | |
+| delay / echo | дилей / эхо | the delay EFFECT = дилей ("Stereo delay" plugin, "Delay Send" = Посыл на дилей); a delay time / delay line / a shift in time = задержка ("Delay time" = Время задержки) |
 | feedback | обратная связь (feedback) | label = Feedback |
 | distortion | дисторшн / искажение | |
 | saturation | сатурация | |

@@ -209,3 +209,10 @@ terms (MIDI, CC, NRPN, MPE), and the producer jargon marked below.
 | reverb/delay/chorus algorithm and preset names in "\|" lists | unchanged | e.g. "Concert Hall\|Plate\|Room...", tape-echo names, metal plate names; functional modes are translated |
 | wrapper / bridge (plugin) | wrapper / bridge | "Make bridged" = Exécuter en bridge |
 | hint "drag" in tooltips | glisser | imperatives use "glissez", "cliquez" |
+| Mixer (every use: window, session mixer, its tracks and inserts) | Mixer / piste du Mixer / insert du Mixer / Mixer de session | never "mixeur", "table de mixage" or "console" for LYNX's Mixer (round 190zc); "console" stays for console-emulation plugins |
+| delay (the effect, also in effect lists and plugin descriptions) | delay | "délai" only for a time (LFO delay, latency, deadline, delay lines) |
+| Sample browser (FL's second Browser) / Loop Browser | Browser de samples / Browser de boucles | "navigateur" only for the web browser and the system's file browser |
+| pattern (FL pattern, also FL Mobile patterns A–H, pattern loops) | pattern | "motif" only for rhythm patterns that are not FL patterns (delay taps, arpeggiator) |
+| preset | preset | not "préréglage" |
+| Follow Action (Live) | Action de suivi | |
+| English left on purpose | — | [english-kept/fr.txt](english-kept/fr.txt) lists the entries that stay in English (names, plugin parameters, units) |

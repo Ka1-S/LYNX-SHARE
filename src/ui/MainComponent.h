@@ -222,7 +222,7 @@ public:
     void showLyrics (bool floating);
     void hideLyrics();
     bool isLyricsShowing() const;
-    void showReferenceMatch();
+    void showReferenceMatch (const juce::File& reference = {}); // (round 190zc-W: `reference` measured at once)
     LyricsPanel* getLyricsPanelForSnapshot(); // (docked, made if needed)
     void commitSongNotes(); // what is being typed in the Lyrics / Notes panels reaches the project now (before a save)
     // round 190tj (issue #358, LYNX's own; REAPER SWS's Notes): the Notes window — project, track, insert, marker and clip
@@ -512,6 +512,8 @@ public:
     void closeActionSearchForSnapshot() { actionSearch = nullptr; } // (the box goes at once, not on the next message)
 private:
     std::unique_ptr<ActionSearchOverlay> actionSearch;
+    juce::String lastPaletteQuery; // round 190zc-W (C-palette acc5ed): the query the palette had when it closed
+    bool previewInTimeChosen = false; // round 190zc-W (a8a9ad): ui-options.txt has the Browser's "Preview in time"
     int scansSeen = 0; // background plugin scans already announced in the hint bar
     int pluginCrashesSeen = 0; // hosted plugins that crashed (engine/PluginHost.h) and were already announced
     int editorCrashesSeen = 0; // faults in plugin editor windows (ui/PluginWindow.h, issue #32) already announced
@@ -1535,6 +1537,11 @@ private:
     juce::File saveWindowFolderForCheck; // round 190ue: the Save as window's Location for a new project in a check
     juce::String saveDialogTitleForCheck; // round 190sq: the last save dialog's title
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
+    // round 190zc (C-playlist ebbd49, C-detailView e8f28f; decision D1 a): the project file the views on screen belong to,
+    // and its views kept per user (ui/ProjectViewState.h, project-views.json), never in the project file
+    juce::File viewProjectFile;
+    void rememberProjectView();
+    void restoreProjectView (const juce::File& project);
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx
     juce::String importedFileName; // round 190xw: that file's name ("Ookay - Thief.flp"), for the Simple save status
     juce::String projectName; // suggested name for export (also from an imported .flp)

@@ -1,5 +1,5 @@
 ---
-source: cac8c5d026
+source: 16fe8a573b
 ---
 LYNX SHARE projeleri `.lynx` dosyası olarak kaydeder. Ayrıca başka programların projelerini açar, yaygın ses dosyalarını yükler ve ses, MIDI ve diğer programlar için projeleri dışa aktarır. Tablo, 0.1.33 alpha sürümünün bütün formatlarını listeler.
 
@@ -35,6 +35,7 @@ Başka bir programın formatından açılan proje bir içe aktarmadır. `Dosya �
 | `.aif`, `.aiff` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › AIFF dosyası...`, 16 bit veya 24 bit | |
 | `.m4a`, `.aac` | Sample veya ses klibi olarak | `Dosya › Dışa aktar › M4A dosyası...` (`.m4a`) | AAC (ve `.m4a` içinde Apple Lossless). Windows ve macOS'ta sistemin kod çözücüsüyle açılır; Linux'ta ffmpeg kuruluysa onunla (değilse LYNX SHARE nasıl kurulacağını söyler). Browser'da diğer sample'lar gibi listelenir. Dışa aktarma: Windows ve macOS'ta sistemin kodlayıcısıyla AAC; Linux'ta sunulmaz |
 | `.wv` | Sample olarak | Hayır | FL Studio'nun paketlerinde gelen WavPack sample'ları |
+| `.opus`, `.webm`, `.weba`, `.mka` | Sample veya ses klibi olarak | Hayır | Opus (Ogg Opus, `.ogg` içinde de) ve Opus veya Vorbis içeren WebM / Matroska ses; LYNX SHARE bunları her sistemde kendisi okur (ffmpeg gerekmez). Video izi olan bir `.webm` veya `.mkv` bunun yerine video olarak açılır |
 | `.sf2`, `.sf3` | LYNX Soundfont ile çalınır. Bir preset DirectWave programı olarak da açılır: Browser'daki `DirectWave'de aç` veya `Seçili DirectWave'e gönder` ya da DirectWave'in `Program / bank aç...` komutu | Hayır | SoundFont'lar. DirectWave programı olarak bölgeler, loop'lar, akort, ses seviyesi zarfı, filtre, modülasyon zarfı ve vibrato DirectWave'in kontrollerine aktarılır |
 | `.dwp`, `.dwb` | Browser'da çift tıklama, Channel Rack'e bırakma veya DirectWave'in `Program / bank aç...` komutu | DirectWave'in program ve banka kaydı | DirectWave programları ve bankaları. Sample'lar DirectWave'in aradığı yerlerde aranır |
 | `.gig` | Bir DirectWave kanalı olarak | Hayır | GigaStudio enstrümanları: velocity katmanları, round robin, release-trigger sample'ları, keyswitch'ler, loop'lar, akort, amp zarfı ve sıkıştırılmış sample'lar. Filtreler, LFO'lar ve crossfade'ler içe aktarma raporunda listelenir |
@@ -76,7 +77,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 
 - 30 saniyeden uzun ses dosyaları bir disk önbelleğinden akıtılır.
 - Kaydettiğinizde bir `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` veya `.mmp` / `.mmpz` asla yazılmaz. Dışa aktarma komutları yeni dosyalar yazar.
-- `.wv` dosyaları yalnızca okunur.
+- `.wv`, `.opus`, `.webm`, `.weba` ve `.mka` dosyaları yalnızca okunur.
 - Bir `.zip` önce bir klasöre çıkarılır, sonra içindeki proje açılır.
 - Bitwig Studio'nun kendi `.bwproject` dosyaları açılmaz. Bitwig'den bir DAWproject dışa aktarıp onu açın; geri dönmek için `Dosya › Dışa aktar › DAWproject (.dawproject)...` kullanın.
 

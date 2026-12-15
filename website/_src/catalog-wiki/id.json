@@ -251,7 +251,7 @@
 "Level output, mode mono atau poly, legato, jumlah voice (2 sampai 12), dan jumlah voice bertumpuk."
 ],
 [
-"Modulation matrix",
+"Matriks modulasi",
 "Sumber: envelope dan LFO tiap mesin, velocity, tuts, pitch bend, pressure, mod wheel, random, serta pitch, slide, dan pressure not MPE. Target: kenop kedua mesin."
 ]
 ],
@@ -538,7 +538,7 @@
 "Satu LFO yang disinkronkan ke tempo dengan rate, bentuk, jumlah, dan tujuan."
 ],
 [
-"Choir",
+"Paduan suara",
 "Hingga empat salinan ter-detune per voice, dengan skala, detune, dan sebaran stereo."
 ],
 [
@@ -866,7 +866,7 @@
 "Rate dengan Sync, Delay, mode pemicu Auto atau Man, dan sakelar Phase dengan fader-nya. LFO 2 menambahkan bentuk: Tri, Ramp up, Ramp dn, Sine, S&H, atau Rnd glide."
 ],
 [
-"Voice",
+"Suara",
 "Tombol LFO trig, portamento Exp atau Lin dengan knob Glide, dan sakelar Mono, Legato, Retrig, dan Release."
 ],
 [
@@ -1383,7 +1383,7 @@
 "Mode Rate atau Time, mode tuts Always atau Held, dan Time glide."
 ],
 [
-"Voice",
+"Suara",
 "Poly atau Mono, octaver Off atau On, dan Free atau Sync untuk retrigger unison."
 ],
 [
@@ -2015,7 +2015,7 @@
 "Pengaturan layer terpilih, dengan rentang aktifnya: velocity yang memainkannya."
 ],
 [
-"Muat sampel",
+"Muat sample",
 "Memuat sample ke layer terpilih."
 ],
 [
@@ -2261,7 +2261,7 @@
 "Kirim ke Playlist sebagai clip audio, ke channel terpilih, atau ke channel Sampler baru."
 ],
 [
-"Nada pemicu",
+"Not pemicu",
 "Di menu sebuah region: not yang ditautkan ke region. Regions › Assign trigger notes to all... dan Assign all untuk mengaturnya di setiap region."
 ]
 ],
@@ -3195,7 +3195,7 @@
 "Attack dan release envelope follower. USE1 membuatnya mengikuti output unit 1, bukan input plugin."
 ],
 [
-"CENTER",
+"TENGAH",
 "Menghapus offset DC dari output."
 ],
 [
@@ -3763,7 +3763,7 @@
 "Panjang kata dither, atau mati."
 ],
 [
-"Noise shaping",
+"Pembentukan noise",
 "Pembentukan yang diterapkan pada dither."
 ],
 [
@@ -4804,7 +4804,7 @@
 "Open, Tutup, Range, Hold, Attack, dan Release, dengan meter di sebelahnya."
 ],
 [
-"Transient shaper",
+"Pembentuk transien",
 "Gain, Speed, dan Jumlah, dengan tombol Inversi dan Dengarkan."
 ],
 [
@@ -5795,11 +5795,11 @@
 "intro": "Reeverb adalah reverb sederhana untuk insert mixer, memakai engine Fruity Reeverb pertama FL Studio. Ia membuka pengaturan plugin itu saat proyek .flp diimpor. Setiap kontrol adalah knob dengan pembacaan di sebelahnya.",
 "controls": [
 [
-"Lowcut",
+"Low cut",
 "Low cut pada reverb."
 ],
 [
-"Highcut",
+"High cut",
 "High cut pada reverb."
 ],
 [
@@ -8465,7 +8465,7 @@
 "intro": "Newtime mengedit timing sebuah sample dengan menggeser warp marker. Di LYNX SHARE, audio insert diteruskan tanpa berubah, seperti plugin FL Studio. Dalam mode slave, ia memutar sample yang sudah di-warp dari awal song.",
 "controls": [
 [
-"Muat sampel",
+"Muat sample",
 "Memilih file audio yang akan diedit: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A, atau AAC."
 ],
 [
@@ -8499,11 +8499,11 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone menganalisis sample menjadi not-not dan memungkinkan kamu mengedit pitch, formant, volume, dan timing tiap not. Seperti di FL Studio, ia meneruskan audio langsung tanpa berubah. Dalam mode slave, ia memutar sample yang diedit dari awal song.",
 "controls": [
 [
-"Muat sampel",
+"Muat sample",
 "Memilih file audio yang akan diedit."
 ],
 [
@@ -8622,7 +8622,7 @@
 "intro": "Pitch shift adalah pitch shifter sederhana milik LYNX SHARE sendiri untuk insert mixer. Ia mentranspos sinyal dalam semiton dan sen lalu mencampur hasilnya dengan yang asli. Saat proyek .flp dengan Pitch Shifter FL Studio tidak punya engine persis untuk membukanya, pengaturannya dikonversi ke efek ini.",
 "controls": [
 [
-"Semiton",
+"Semitone",
 "Transposisi kasar."
 ],
 [
@@ -8816,7 +8816,7 @@
 "Level, mute, dan solo tiap band yang dikirim ke insert-nya, dan pemilih Out."
 ],
 [
-"Linear phase",
+"Fase linear",
 "Mode FFT, yang menambah latensi yang dikompensasi."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Level output, ditampilkan dalam dB."
 ],
 [
-"Meters",
+"Meter",
 "Menampilkan level channel kiri dan kanan."
 ]
 ],
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Salah satu prosesor not VFX dari Patcher FL Studio. Ia tidak punya suara sendiri. Ia membaca warna not dari tiap not yang masuk, yang sama dengan channel MIDI-nya, dan merutekannya. Pakai di Patcher di antara sumber dan instrumen.",
 "controls": [
 [
@@ -9421,7 +9421,7 @@
 "Enam belas warna not yang masuk, satu baris masing-masing."
 ],
 [
-"Output voice",
+"Output suara",
 "Output tempat not berwarna itu keluar."
 ],
 [
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance adalah penari milik LYNX SHARE sendiri dalam peran plugin FL dengan nama yang sama; editornya berjudul LYNX Dance. Ia tidak mengeluarkan suara; not pada channel memilih gerakannya. Kamu bisa menyeret penari untuk menempatkannya dan klik kanan untuk melihat gerakannya. Ia juga bisa menampilkan sprite sheet yang dibuat untuk Fruity Dance sebagai pengganti penari milik LYNX SHARE.",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy adalah tampilan yang kamu taruh di slot insert untuk memantau sinyal. Ia tidak mengubah suara. Yang baru dimulai dalam mode spektrum, dan Wave Candy dari proyek FL Studio yang diimpor terbuka dalam mode tampilan yang ditunjukkan state tersimpannya. Knob di bawah tampilan berubah sesuai mode.",
 "controls": [
 [
@@ -10443,7 +10443,7 @@
 "Pan, volume, dan pitch channel keluar sebagai CC 10, CC 7, dan pitch bend."
 ],
 [
-"Petakan warna not ke kanal MIDI",
+"Petakan warna not ke channel MIDI",
 "Setiap not keluar pada channel MIDI sesuai warnanya."
 ],
 [

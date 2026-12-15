@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![O Mixer](/assets/img/mixer.webp)
@@ -24,7 +24,7 @@ No Channel Rack, arraste a caixa de rota do canal (ou use a roda sobre ela) para
 
 Com o foco no Mixer, `Ctrl+L` (`Rotear canais selecionados para esta faixa`) envia os canais selecionados para o insert selecionado, e `Ctrl+Shift+L` (`Rotear canais selecionados a partir desta faixa`) os envia para inserts consecutivos a partir dele.
 
-Para parear faixas da Playlist com inserts, `Vincular faixas da Playlist às trilhas do mixer` no menu da Playlist liga a faixa 1 ao insert 1, a faixa 2 ao insert 2 e assim por diante, no projeto atual. Apontar para o cabeçalho de uma faixa da Playlist diz onde os clipes dela são ouvidos (`Dicas de roteamento (LYNX)` em Settings › LYNX extras).
+Para parear faixas da Playlist com inserts, `Vincular faixas da Playlist às faixas do mixer` no menu da Playlist liga a faixa 1 ao insert 1, a faixa 2 ao insert 2 e assim por diante, no projeto atual. Apontar para o cabeçalho de uma faixa da Playlist diz onde os clipes dela são ouvidos (`Dicas de roteamento (LYNX)` em Settings › LYNX extras).
 
 ## Selecionar e mover inserts
 
@@ -106,13 +106,17 @@ Selecione o insert que você quer rotear. Cada uma das outras faixas passa a ter
 - `Ctrl`+clique roteia só para aquele insert.
 - `Shift`+clique cria um envio de sidechain. `Ctrl+Shift`+clique cria um só de sidechain.
 - O clique com o botão direito abre as mesmas escolhas como menu.
-- Para um envio pré-fader, clique com o botão direito na chave de rota ou no knob de nível do envio e marque `Envio pré-fader (o fader desta trilha não o altera)`. O envio fica então marcado como `PRE`.
+- Para um envio pré-fader, clique com o botão direito na chave de rota ou no knob de nível do envio e marque `Envio pré-fader (o fader desta faixa não o altera)`. O envio fica então marcado como `PRÉ`.
 
 Efeitos com entrada lateral, como um compressor, têm um seletor `Sidechain de` que lista os inserts a escutar. Escolher um cria a rota para você.
 
 ## Grupos e faders VCA
 
 Os grupos do Mixer se recolhem com o chevron (ou `Alt`+clique para todos os grupos). Um fader VCA move o nível dos inserts membros enquanto eles mantêm os próprios faders. Crie um pelo menu do insert: em Group, escolha `VCA › Novo VCA dos selecionados`.
+
+## Headroom e excessos
+
+O Mixer calcula em ponto flutuante de 32 bits, então uma faixa ou o Master pode passar de 0 dB e voltar depois sem estrago. O teto fica na saída: a placa de som e as exportações WAV, FLAC, AIFF de 16 ou 24 bits, MP3, OGG e M4A cortam toda amostra acima do fundo de escala exatamente no fundo de escala. O LYNX SHARE não tem soft clipper escondido no Master, então os excessos que chegam à saída soam ásperos, e o medidor do Master fica vermelho quando eles acontecem. Um WAV de 32 bits float mantém os excessos. Para ficar limpo, deixe alguns dB de headroom no Master: abaixe os faders das faixas ou termine a cadeia do Master com um limiter.
 
 ## Gravação
 
@@ -145,7 +149,7 @@ Quando você escolhe uma entrada externa para um insert que também grava outro 
 - `Ctrl+L` faz coisas diferentes no Channel Rack e no Mixer. No rack, ele escolhe inserts livres. No Mixer, usa o insert selecionado.
 - Os interruptores de rota aparecem nas outras faixas, não na selecionada.
 - O limite é de 500 inserts por projeto e até 25 slots de efeito por insert (no FL Studio o padrão é 10). Arquivos `.flp` e `.flm` trazem os 10 slots do FL; uma exportação `.flp` lista os efeitos depois do slot 10 como descartados.
-- `Número de slots de efeito nas novas trilhas do mixer`, em `Opções › Configurações gerais`, define com quantos slots (de 1 a 25, padrão 10) começam os inserts que você adiciona.
+- `Número de slots de efeito nas novas faixas do mixer`, em `Opções › Configurações gerais`, define com quantos slots (de 1 a 25, padrão 10) começam os inserts que você adiciona.
 - A gravação do Edison é guardada como arquivo WAV na pasta do projeto, não dentro do arquivo do projeto.
 - O mixer Session sob a grade de clipes pertence só ao layout Clip-launch. Ele mostra os mesmos inserts deste Mixer. Veja [Layouts](/wiki/layouts/).
 

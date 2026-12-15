@@ -2,7 +2,7 @@
 source: dea6d01e6d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`Vista › Stile del layout › Flusso semplice` mostra una sola finestra con le tracce e la timeline. Unisce lo stile accessibile a finestra unica di BandLab al modo di lavorare di FL Studio Mobile (tracce, loop, pad e registrazione rapida), ed è adatto a un primo brano. I progetti di FL Studio Mobile (`.flm`) si aprono qui, come negli altri layout. Al primo avvio, la scheda di benvenuto lo apre quando dici di venire da BandLab, FL Studio Mobile, GarageBand o un'altra DAW a timeline, o di essere nuovo nel fare musica.
+`Vista › Stile del layout › Layout Simple` mostra una sola finestra con le tracce e la timeline. Unisce lo stile accessibile a finestra unica di BandLab al modo di lavorare di FL Studio Mobile (tracce, loop, pad e registrazione rapida), ed è adatto a un primo brano. I progetti di FL Studio Mobile (`.flm`) si aprono qui, come negli altri layout. Al primo avvio, la scheda di benvenuto lo apre quando dici di venire da BandLab, FL Studio Mobile, GarageBand o un'altra DAW a timeline, o di essere nuovo nel fare musica.
 
 ## Cosa contiene
 

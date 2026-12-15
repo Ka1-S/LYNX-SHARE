@@ -683,7 +683,7 @@ const char* MidiToolsPanel::toolName (int t) noexcept
         case recombine:  return TR_NOOP ("Recombine");
         case span:       return TR_NOOP ("Span");
         case strum:      return TR_NOOP ("Strum");
-        case timeWarp:   return TR_NOOP ("Time Warp");
+        case timeWarp:   return "Time Warp"; // shown through trc ("@Live MIDI tool: Time Warp") (round 190zc)
         case velocityShaper: return TR_NOOP ("Velocity Shaper");
         default:         return "";
     }
@@ -1421,7 +1421,7 @@ void MidiToolsPanel::fillChooser()
     else
     {
         for (int i = 0; i < toolCount; ++i)
-            chooser.addItem (tr (toolName (i)), i + 1);
+            chooser.addItem (i == timeWarp ? trc ("@Live MIDI tool: Time Warp") : tr (toolName (i)), i + 1); // (round 190zc: the key names the tool for translators)
         chooser.setSelectedId (tool + 1, juce::dontSendNotification);
         chooser.setTooltip (tr ("MIDI Tools: changes the selected notes, or every note when none is selected"));
     }

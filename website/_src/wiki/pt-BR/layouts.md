@@ -10,7 +10,7 @@ O layout Pattern, o que abre de início, funciona como o FL Studio: o Channel Ra
 ## Disparar clipes na grade
 
 1. Escolha `Exibir › Estilo de layout › Layout de lançamento de clipes`. A grade de clipes aparece ao lado da Playlist.
-2. Clique com o botão direito em um slot vazio, escolha `Colocar um padrão aqui` e selecione um pattern. Dar um clique duplo em um slot vazio coloca ali o pattern atual.
+2. Clique com o botão direito em um slot vazio, escolha `Colocar um pattern aqui` e selecione um pattern. Dar um clique duplo em um slot vazio coloca ali o pattern atual.
 3. Clique no triângulo à esquerda do clipe para disparar. Se o transporte estiver parado, ele começa.
 4. Clique no triângulo de uma cena, na coluna `Cenas`, para disparar todos os clipes daquela linha.
 5. Clique em `Parar todos os clipes` para pará-los.
@@ -66,7 +66,7 @@ Quando você abre um set do Live, os clipes e cenas de Session dele vão para a 
 
 `Exibir › Estilo de layout › Layout Simple` é uma janela só com as faixas e a linha do tempo, no estilo do BandLab e do FL Studio Mobile, e serve bem para uma primeira música. `Exibir › Painel da faixa` mostra um painel sob a linha do tempo para a faixa selecionada, com as abas `Efeitos`, `Instrumento`, `Teclado` e `Editor`. Neste layout, o menu `Ajuda` tem `Tour da primeira música` e `Tela de boas-vindas...`, que oferece uma primeira música em sete passos, uma música de demonstração ou um projeto vazio. Veja [Layout simples](/wiki/simple-layout/).
 
-`Letra`, `Anotações` e `Igualar à referência...` no menu `Exibir`, e `Voz limpa` no menu de um insert do Mixer, existem em todos os layouts. No layout Simple, `Voz limpa` também está no menu de uma faixa.
+`Letra`, `Notas` e `Igualar à referência...` no menu `Exibir`, e `Voz limpa` no menu de um insert do Mixer, existem em todos os layouts. No layout Simple, `Voz limpa` também está no menu de uma faixa.
 
 ## Voltar
 

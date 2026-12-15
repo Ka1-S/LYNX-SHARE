@@ -98,6 +98,7 @@ std::pair<juce::String, juce::String> describe (AudioEngine& engine, const remot
             {
                 case AutomationTargetKind::mixerVolume: return { mixerPath, tr ("Track Volume") };
                 case AutomationTargetKind::mixerPan: return { mixerPath, tr ("Track Panning") };
+                case AutomationTargetKind::mixerStereo: return { mixerPath, tr ("Stereo separation") }; // (round 190zc)
                 case AutomationTargetKind::mixerSend: return { mixerPath, name.isNotEmpty() && owner.contains (juce::String::fromUTF8 ("\xe2\x86\x92"))
                                                                              ? tr ("Send to {0}", { owner.fromFirstOccurrenceOf (juce::String::fromUTF8 (" \xe2\x86\x92 "), false, false) })
                                                                              : name };

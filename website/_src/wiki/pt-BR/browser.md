@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![O Browser à esquerda, com as três abas, a caixa de busca, a árvore de pastas e a faixa de pré-escuta](/assets/img/wiki/browser-tree.webp)
 
@@ -19,14 +19,14 @@ O Browser lista suas pastas de samples, o conteúdo do projeto atual e os plugin
 |---|---|
 | ALL | O projeto atual, o Banco de plugins e todas as pastas de samples |
 | PROJECT | Só o que o projeto atual usa: patterns, efeitos, geradores, automação, arquivos de áudio |
-| STARRED | Os arquivos e pastas que você marcou com estrela (clique com o botão direito e escolha `Favorito`) |
+| STARRED | Os arquivos e pastas que você marcou com estrela (clique com o botão direito e escolha `Favoritos`) |
 
 ## Navegar e pré-ouvir
 
 - Clique em uma pasta para abri-la ou fechá-la. Clique com o botão direito para ver um menu (recolher tudo, mostrar no gerenciador de arquivos).
 - Clique em um arquivo de áudio para ouvi-lo. A faixa de pré-escuta abaixo da lista mostra a forma de onda. Clique na faixa para ouvir o arquivo de novo, ou arraste a partir dela como se fosse o próprio arquivo.
 - O painel acima da faixa de pré-escuta mostra a data, o tamanho e o caminho do arquivo selecionado.
-- Todo arquivo de áudio que o LYNX SHARE consegue carregar é listado: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A e AAC. O filtro `Áudio` e o menu Tipos de arquivo usam a mesma lista.
+- Todo arquivo de áudio que o LYNX SHARE consegue carregar é listado: WAV, AIFF, FLAC, OGG, Opus, áudio WebM / Matroska, MP3, WavPack, M4A e AAC. O filtro `Áudio` e o menu Tipos de arquivo usam a mesma lista.
 
 ## Usar um sample
 
@@ -41,7 +41,7 @@ O Browser lista suas pastas de samples, o conteúdo do projeto atual e os plugin
 
 O último atalho permite testar samples diferentes no próprio lugar enquanto o pattern toca.
 
-O menu do botão direito de um sample também tem `Enviar para a Playlist como clipe de áudio`, `Abrir num novo canal Sampler`, `Abrir num novo canal Fruity Granulizer`, `Abrir num novo canal Fruity Slicer`, `Abrir num novo canal Slicex` e `Analisar sample...` (abaixo).
+O menu do botão direito de um sample também tem `Enviar para a Playlist como clipe de áudio`, `Abrir num novo canal Sampler`, `Abrir num novo canal Fruity Granulizer`, `Abrir num novo canal Fruity Slicer`, `Abrir num novo canal Slicex` e `Analyse sample...` (abaixo).
 
 ## Outros tipos de arquivo
 
@@ -64,7 +64,7 @@ A entrada Banco de plugins lista os instrumentos e efeitos embutidos do LYNX SHA
 
 ![O painel Analisar sample: andamento, tom, duração em compassos e loudness de um loop, com botões para usá-los no projeto](/assets/img/wiki/analyse-sample.webp)
 
-`Ferramentas › Analisar sample...` abre um painel que lê um arquivo de áudio e diz como usá-lo no projeto. Ele também abre pelo menu do botão direito de um sample no Browser, pelo menu de um clipe de áudio na Playlist, pelo menu de um canal do Channel Rack e pelo botão `Analisar` de um download recente. Solte um arquivo ou um link no painel, ou clique em `Abrir arquivo...`.
+`Ferramentas › Analyse sample...` abre um painel que lê um arquivo de áudio e diz como usá-lo no projeto. Ele também abre pelo menu do botão direito de um sample no Browser, pelo menu de um clipe de áudio na Playlist, pelo menu de um canal do Channel Rack e pelo botão `Analisar` de um download recente. Solte um arquivo ou um link no painel, ou clique em `Abrir arquivo...`.
 
 | Linha | O que mostra |
 |---|---|

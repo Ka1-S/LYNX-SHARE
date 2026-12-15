@@ -23,7 +23,7 @@ Da esquerda para a direita, com o layout padrão:
 |---|---|
 | Menu e barra de dicas | Os menus `Arquivo`, `Editar`, `Adicionar`, `Patterns`, `Exibir`, `Opções`, `Ferramentas` e `Ajuda`, com a barra de dicas embaixo deles. Sempre primeiro |
 | Transporte | Os botões de modo `Pattern` e `Song`, Tocar, Parar e Gravar, o tempo em BPM e a posição como compasso, tempo e step |
-| Volume e pitch master | O knob de volume `MASTER` e o knob `AFINAÇÃO`, em cents |
+| Volume e pitch master | O knob de volume `MASTER` e o knob `PITCH`, em cents |
 | Opções de gravação | Metrônomo, contagem, gravação em loop, edição por steps e as outras chaves de gravação |
 | Snap e pattern | A grade principal (`Linha (segue o zoom)` por padrão), o pattern atual, um botão de novo pattern e o menu de patterns |
 | Atalhos das janelas | Um botão por janela, e o seletor de plugins |
@@ -48,7 +48,7 @@ Existe também um grupo chamado `Multilink para controladores`, oculto por padr�
 
 ## A barra de dicas
 
-Em repouso, a barra de dicas mostra `Point at anything for help`, com `F1` para a folha de atalhos, `F5` a `F9` para as janelas e `Space` para tocar e parar. Sobre um controle, ela nomeia o controle e lista o que arrastar, `Ctrl`, `Alt` e o clique com o botão direito fazem ali. Tarefas longas, como o exame de plugins em segundo plano, informam o progresso nela.
+Em repouso, a barra de dicas mostra `Aponte para qualquer coisa para ver ajuda`, com `F1` para a folha de atalhos, `F5` a `F9` para as janelas e `Space` para tocar e parar. Sobre um controle, ela nomeia o controle e lista o que arrastar, `Ctrl`, `Alt` e o clique com o botão direito fazem ali. Tarefas longas, como o exame de plugins em segundo plano, informam o progresso nela.
 
 ## As cinco janelas
 

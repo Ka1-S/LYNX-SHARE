@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![L'éditeur d'automation avec une courbe qui monte sur six mesures](/assets/img/wiki/automation.webp)
 
@@ -45,12 +45,12 @@ Cochez `LFO` en haut de l'éditeur. Une forme d'onde façonne alors la valeur du
 
 | Réglage | Ce qu'il fait |
 |---|---|
-| `SPD` | La durée d'un cycle, en temps |
+| `VIT.` | La durée d'un cycle, en temps |
 | `TNS` | Tension de l'onde |
-| `SKEW` | Asymétrie de l'onde |
+| `BIAIS` | Asymétrie de l'onde |
 | `PW` | Largeur d'impulsion |
 | `AMNT` | De combien le LFO déplace la valeur |
-| `MUL` | Actif : le LFO est multiplié par le niveau de l'enveloppe. Désactivé : il est ajouté |
+| `MULT` | Actif : le LFO est multiplié par le niveau de l'enveloppe. Désactivé : il est ajouté |
 
 ## Événements dans un pattern
 
@@ -60,7 +60,7 @@ Les événements appartiennent à un pattern et sont joués partout où ce patte
 
 - `Dessiner` fixe des valeurs pendant que vous glissez, et un glisser avec le clic droit efface. `Ligne` trace une rampe droite. `Sélectionner` marque une plage de temps pour les outils du bas.
 - `Magnétisme` va de 1/2 step à 1 mesure.
-- `Gamme`, `Décalage` et `Rendre aléatoire` modifient les événements de la sélection, ou de tout le pattern.
+- `Gamme`, `Décalage` et `Aléatoire` modifient les événements de la sélection, ou de tout le pattern.
 - `LFO` écrit un sinus, un triangle ou un carré de 1 temps à 4 mesures.
 - `Effacer` supprime les événements.
 - `Vers une automation...` transforme les événements en clip d'automation et les retire du pattern.
@@ -74,7 +74,7 @@ Activez l'enregistrement avec `Automation` coché dans le filtre d'enregistremen
 
 ## Liens et modulateurs
 
-- `Lier à un contrôleur MIDI (bougez un bouton du contrôleur)` est traité dans [Contrôleurs MIDI](/wiki/midi-controllers/).
+- `Lier à un contrôleur...` et `Lien rapide : bougez un bouton du contrôleur (LYNX)` sont traités dans [Contrôleurs MIDI](/wiki/midi-controllers/).
 - `Lier à un contrôleur interne` laisse un Envelope, Formula ou Peak Controller du projet piloter la commande. Ajoutez-en un d'abord.
 - `Moduler avec` attache un modulateur qui fait osciller la commande autour de sa propre valeur : un LFO, un suiveur d'enveloppe, une enveloppe ADSR, des pas, une source aléatoire, une macro, le keytrack ou la vélocité. Il fonctionne sur les boutons de LYNX SHARE et sur les paramètres des plugins tiers. Vous pouvez aussi glisser un modulateur sur un bouton, et un anneau sur le bouton montre le mouvement. `Outils › Modulateurs...` les liste.
 

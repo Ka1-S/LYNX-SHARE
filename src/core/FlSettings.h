@@ -19,6 +19,8 @@
 //   General › Adv.   readSampleTempo         "Read sample tempo information"
 //   General › Undo   historyNewestFirst      "Show recent changes at the top"
 //                    undoKnobTweaks          "Undo knob tweaks" (round 190mv; AudioEngine::controlTweakedForUndo)
+//   Event editor     eventRelocate           main menu "Relocate events" (round 190zc-W; FL's default: checked)
+//                    eventAutoSmooth         main menu "Auto smoothing" (round 190zc-W; FL's default: unchecked)
 //
 // Header-only, no JUCE.
 
@@ -82,6 +84,7 @@ struct Options
     std::atomic<int> projectSizeWarnMb { projectSizeDefault };
     std::atomic<bool> clickHold { false }, bothButtonsSteps { false };
     std::atomic<bool> projectWindowLayout { true };
+    std::atomic<bool> eventRelocate { true }, eventAutoSmooth { false }; // round 190zc-W (FLEngine: EERelocateMenu Checked)
 };
 
 inline Options& options() noexcept
@@ -110,6 +113,8 @@ inline void reset() noexcept
     o.projectSizeWarnMb = projectSizeDefault;
     o.clickHold = o.bothButtonsSteps = false;
     o.projectWindowLayout = true;
+    o.eventRelocate = true;
+    o.eventAutoSmooth = false;
 }
 
 // --- ui-options.txt ---------------------------------------------------------------------------------------------
@@ -154,6 +159,8 @@ inline bool parse (std::string_view key, std::string_view value) noexcept
     if (key == "flClickHold") return flag (o.clickHold, false);
     if (key == "flBothButtonsSteps") return flag (o.bothButtonsSteps, false);
     if (key == "projectWindowLayout") return flag (o.projectWindowLayout, true);
+    if (key == "flEventRelocate") return flag (o.eventRelocate, true);
+    if (key == "flEventAutoSmooth") return flag (o.eventAutoSmooth, false);
     if (key == "flProjectSizeWarnMb")
     {
         auto n = 0;
@@ -190,7 +197,9 @@ inline std::string serialise()
            + "\nflProjectSizeWarnMb=" + std::to_string (o.projectSizeWarnMb.load())
            + flag ("flClickHold", o.clickHold.load())
            + flag ("flBothButtonsSteps", o.bothButtonsSteps.load())
-           + flag ("projectWindowLayout", o.projectWindowLayout.load());
+           + flag ("projectWindowLayout", o.projectWindowLayout.load())
+           + flag ("flEventRelocate", o.eventRelocate.load())
+           + flag ("flEventAutoSmooth", o.eventAutoSmooth.load());
 }
 
 // --- Audio › Output › "Auto close" --------------------------------------------------------------------------------

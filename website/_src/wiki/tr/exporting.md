@@ -1,5 +1,5 @@
 ---
-source: 1e00c06b75
+source: ab7feb140b
 ---
 ![WAV seçili dışa aktarma penceresi: solda aralık, kuyruk ve dosyalar, sağda format, altta miks seçenekleri](/assets/img/wiki/export.webp)
 
@@ -32,7 +32,7 @@ Düğmeler formatı seçer. M4A yalnızca sistemde bir AAC kodlayıcı olduğund
 
 | Format | Seçenekler |
 |---|---|
-| WAV | `Bit derinliği`: 16 bit, 24 bit veya 32 bit (float). `Dither`: `Kapalı`, `TPDF` ya da `TPDF + noise shaping` |
+| WAV | `Bit derinliği`: 16 bit, 24 bit veya 32 bit (float). `Dither`: `Kapalı`, `TPDF` ya da `TPDF + gürültü şekillendirme` |
 | MP3 | `Bit hızı`, sabit |
 | OGG | Bit hızı |
 | FLAC | `Bit derinliği`, `0 (en hızlı)` ile `8 (en küçük)` arasında `Sıkıştırma`, `Dither`. Her düzeyde kayıpsız |
@@ -52,8 +52,49 @@ Düğmeler formatı seçer. M4A yalnızca sistemde bir AAC kodlayıcı olduğund
 | `Plugin ısınması` | Üçüncü taraf plugin'ler, dışa aktarma başlamadan önce kısa bir sessizliği işler |
 | `Maks. polifoniyi kapat` | Kanalların ses sayısı sınırını kaldırır, böylece hiçbir nota kesilmez |
 | `Gecikme telafisinin sessizliğini kırp` | Plugin gecikme telafisinin başa eklediği sessizliği kaldırır |
-| `Tempo bilgisi`, `Döngü işaretleri`, `Çalma listesi işaretleri` | Yalnızca WAV: tempoyu, döngüyü ve Playlist işaretçilerini dosyada saklar |
+| `Tempo bilgisi`, `Döngü işaretleri`, `Playlist işaretçileri` | Yalnızca WAV: tempoyu, döngüyü ve Playlist işaretçilerini dosyada saklar |
 | `Bitince dosya(lar)ı göster` | Sonuçta dosya yöneticisini açar |
+
+## Dışa aktarma kalitesi: çalmadan farklı duyulabilecekler
+
+Bir dışa aktarma gerçek zamandan hızlı render alır ve `Tüm plugin'ler için HQ` açıkken (varsayılan) bazı yerleşik plugin'ler, FL Studio'da olduğu gibi daha ince bir render moduna geçer. Bu durumda dosya, çalarken duyduğunuzdan biraz farklı olabilir. Değişenler şunlardır:
+
+| Plugin | Dışa aktarmada |
+|---|---|
+| Sampler, ses klipleri, Slicex | `Yeniden örnekleme kalitesi` ayarı (varsayılan olarak 24 noktalı) yerine 32 noktalı sinc interpolasyonu |
+| Sytrus (Vocodex'in içinde de) | Patch'in render oversampling'i ve daha ince tablolar: çoğu patch 8 kat oversampling ile çalışır |
+| 3x Osc | FL Studio'nun HQ render'ı: anti-aliasing'li osilatörler faz kaydırılmış birkaç kopya render eder |
+| Fruity Granulizer | 24 noktalı yerine 32 noktalı sinc |
+| Wave Traveller | 6 noktalı bir eğri yerine 256 tap'li bir sinc |
+| Ogun | Patch ne olursa olsun kalite 4 |
+| Love Philter | Daha ince adımlarla iki kat oversampling |
+| Fast Dist, Fruit Kick'in distorsiyonu, Fruity WaveShaper | İnterpolasyonlu shaper eğrisi; WaveShaper'ın HQ anahtarı zorla açılır |
+
+`Tüm plugin'ler için HQ` kapalıyken dışa aktarma bunların hepsinde çalma kalitesini kullanır; böylece dosya duyduğunuzla aynı olur. Gerçek zamanlı bir dışa aktarma (donanım üzerinden) her zaman çalma kalitesinde çalar.
+
+Bazı şeyler, `Tüm plugin'ler için HQ` ne derse desin her dışa aktarmada değişir:
+
+- Sawer, SimSynth, Drumaxx ve PoiZone, FL Studio'nun render'ının yaptığı gibi projenin PPQ'sunun bir tick'lik kendi adımlarıyla render alır. Çalarken ses arabelleğini izlerler.
+- LYNX SoundFont ve videonun sesi, dosyalarının yüklenmesinin bitmesini bekler; böylece başta hiçbir şey eksik kalmaz.
+- Esnetilirken pitch'ini koruyan sampler'lar tüm sesler için aynı anda bir pitch shifter alır; böylece hiçbir nota geç başlamaz.
+
+## Dither
+
+`Dither`, sample'lar 16 veya 24 bite yuvarlanmadan önce çok küçük bir gürültü ekler. Müziği izleyecek ve sessiz fade'lerde cızırtılı bir vızıltı gibi duyulabilecek yuvarlama hatasını, müziğin çok altında sabit bir hışırtıya dönüştürür.
+
+| Seçenek | Ne yapar |
+|---|---|
+| `Kapalı` | Sample'lar yalnızca yuvarlanır. Dosya daha yüksek bir derinlikte çalışan başka bir programa gidecekse bunu seçin |
+| `TPDF` | Son bitin ±1 adımlık üçgen gürültüsü, standart dither. Hışırtı tüm spektrumda düzdür |
+| `TPDF + gürültü şekillendirme` | Aynı gürültü, yuvarlama hatası kulağın en az duyarlı olduğu en yüksek frekanslara itilerek. Varsayılan budur |
+
+Dither yalnızca 16 ve 24 bit WAV, FLAC ve AIFF için geçerlidir. 32 bit float dosyalar her değeri tam olarak korur, MP3, OGG ve M4A kodlayıcıları ise kendi yuvarlamalarını yapar. Dither gürültüsü her zaman aynı şekilde başlar; bu yüzden aynı şarkının iki dışa aktarması birebir aynıdır.
+
+## Yeniden örnekleme kalitesi
+
+Başka bir pitch'te veya kendi örnekleme hızından farklı bir hızda çalınan bir sample, saklanan değerlerinin arasından okunmalıdır. `Ayarlar › Ses › Yeniden örnekleme kalitesi` bunun nasıl yapılacağını FL Studio'nun ayarı gibi seçer: `2 noktalı doğrusal` ve `6 noktalı Hermite` en ucuz olanlardır, `sinc` seçenekleri daha temizdir; nokta sayısı arttıkça yüksek pitch'lerde aliasing azalır ama CPU artar. Varsayılan olan 24 noktalı sinc, FL Studio'nunkidir. 64 noktadan itibaren çalarken CPU maliyeti çok artar.
+
+Ayar çalma içindir. `Tüm plugin'ler için HQ` açıkken bir dışa aktarma, FL Studio'nun render'ının yaptığı gibi 32 noktalı sinc kullanır. Kapalıyken dışa aktarma ayarı kullanır.
 
 ## Stem'ler ve izler
 
@@ -87,7 +128,7 @@ Stem'lerin yanında miksi de almak için `Tam mix de` kutusunu işaretleyin. Alt
 
 ## FL Studio'ya, Ableton Live'a ve DAWproject'e dışa aktarmak
 
-`.flp` bir FL Studio 2026 projesidir. Sampler'lar, ses klipleri, FL Studio'nun kendi jeneratörleri ve efektleri, üçüncü taraf plugin'ler, pattern'ler, Playlist, Mixer ve otomasyon ayarlarıyla birlikte geçer. FL Studio'da karşılığı olmayan şeyler için `Sese render et (aynı ses)` ile `En yakın FL eklentisini kullan (düzenlenebilir kalır, farklı duyulabilir)` arasında seçim yaparsınız. İkinci seçenekte yalnızca LYNX'e özgü enstrümanlar dışarıda kalır. Şarkı konumunu izleyen modülatörler otomasyon klipleri olur: senkronlu bir LFO FL Studio'nun klip LFO'su olur; adımlar, rastgele kaynaklar ve makrolar noktalara dönüşür. Takipçiler, zarflar, keytrack ve velocity dışarıda bırakılır. Bir rapor, nelerin render edildiğini, değiştirildiğini ya da dışarıda bırakıldığını listeler. Ayrıntılar [FL Studio'dan geliyorsanız](/wiki/coming-from-fl-studio/) sayfasında.
+`.flp` bir FL Studio 2026 projesidir. Sampler'lar, ses klipleri, FL Studio'nun kendi jeneratörleri ve efektleri, üçüncü taraf plugin'ler, pattern'ler, Playlist, Mixer ve otomasyon ayarlarıyla birlikte geçer. FL Studio'da karşılığı olmayan şeyler için `Sese render et (aynı ses)` ile `En yakın FL plugin'ini kullan (düzenlenebilir kalır, farklı duyulabilir)` arasında seçim yaparsınız. İkinci seçenekte yalnızca LYNX'e özgü enstrümanlar dışarıda kalır. Şarkı konumunu izleyen modülatörler otomasyon klipleri olur: senkronlu bir LFO FL Studio'nun klip LFO'su olur; adımlar, rastgele kaynaklar ve makrolar noktalara dönüşür. Takipçiler, zarflar, keytrack ve velocity dışarıda bırakılır. Bir rapor, nelerin render edildiğini, değiştirildiğini ya da dışarıda bırakıldığını listeler. Ayrıntılar [FL Studio'dan geliyorsanız](/wiki/coming-from-fl-studio/) sayfasında.
 
 `.als`, her kanal için bir MIDI izi, ses izleri, gruplar, return'ler, send'ler, rack'ler ve Drum Rack'ler, durumlarıyla VST2 ve VST3 plugin'leri, işaretçiler ile ses, pan ve tempo otomasyonunu içerir. LYNX SHARE'in kendi enstrümanları ve efektleri dönüştürülmez, ama izleri ve notaları korunur. İstisna Helix'tir: Live'ın Wavetable'ı olur. Efekt parametrelerinin otomasyonu ve insert'ten insert'e yönlendirmeler atılır. Ayrıntılar [Ableton Live'dan geliyorsanız](/wiki/coming-from-ableton/) sayfasında.
 
@@ -102,6 +143,8 @@ Stem'lerin yanında miksi de almak için `Tam mix de` kutusunu işaretleyin. Alt
 - Master insert'i sessizse pencere, dosyanın sessiz olacağı konusunda uyarır.
 - `Bu miksle bir video da yaz` yalnızca projede bir video izi varsa görünür ve FFmpeg gerektirir.
 - `Donanım üzerinden gerçek zamanlı render al` yalnızca projede etkin bir donanım insert'i varsa görünür. Bu dışa aktarma şarkı kadar sürer.
+- Taşmalar: 16 bit ve 24 bit dosyalar ile MP3, OGG ve M4A, tam ölçeğin (0 dBFS) üzerindeki her sample'ı tam ölçeğe keser; bu sert duyulabilir. 32 bit float WAV taşmaları korur, böylece sonradan zarar görmeden kısılabilir. [Headroom ve taşmalar](/wiki/mixer/#headroom-and-overs) bölümüne bakın.
+- Null testleri: aynı projenin iki dışa aktarması sample sample birebir aynıdır. Fruity Reeverb 2, kuyruğunun CPU'yu yavaşlatmasını önlemek için (denormal sayılar) tankının içine 10⁻²⁰ (yaklaşık −400 dB) bir sabit ekler; bu yüzden sessiz bir bölümde başka bir render'a karşı yapılan null testi o kadar küçük bir kalıntı gösterebilir. Bu, bir dosyanın tutabileceği her şeyin çok altındadır.
 - Bir insert'in ses klibine bounce edildiği Render to audio, bu sürümde yerine geçtiği insert'ten yaklaşık 5 dB daha yüksek çalar.
 - Bir projeyi başka bir bilgisayara taşımak için `Dosya › Hepsini topla ve kaydet`, proje klasörünün dışındaki örnekleri ve kayıtları klasöre kopyalar (`Dosya › Her zaman topla ve kaydet` bunu her kayıtta yapar); `Dosya › Dışa aktar › Sıkıştırılmış loop paketi...` ise projeyi ve kullandığı her dosyayı tek bir `.zip` dosyasına koyar.
 

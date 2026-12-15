@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Das Clip-Start-Layout: ein Clip-Raster mit Szenen neben der Playlist](/assets/img/cliplaunch.webp)
@@ -116,13 +116,19 @@ Wenn du ein `.als`-Set öffnest, wird jedes Live-Device in dieser Tabelle nachge
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (angenähert) |
+| Cabinet | Facet EQ (angenähert) |
+| Pedal, Dynamic Tube | Ember Saturator (angenähert) |
 | Drum Buss | Anvil Bus |
 | Roar | Ein Audio Effect Rack aus Ember Saturator oder Lo-fi, Filter, Facet EQ, Crest Compressor und Utility |
-| Auto Filter | Filter, mit einem Peak Controller für seinen LFO oder Envelope Follower |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan, wenn es als Panner genutzt wird |
+| Auto Filter, Auto Filter Legacy | Filter, mit einem Peak Controller für seinen LFO oder Envelope Follower |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (angenähert) |
+| Auto Pan Legacy | Auto-pan, wenn es als Panner genutzt wird |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger oder Orbit (Doubler), je nach Modus |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Wenn du ein `.als`-Set öffnest, wird jedes Live-Device in dieser Tabelle nachge
 | MIDI Effect Rack | Seine Devices wie auf der Spur, oder in die Noten geschrieben |
 | VST-, VST3- und AU-Plugins | Dasselbe Plugin, mit seinem gespeicherten Zustand |
 
-Für diese Live-Devices gibt es noch keine Entsprechung. Sie entfallen, und der Importbericht listet sie auf: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, die älteren Phaser, Flanger und Frequency Shifter, die MIDI-Effekte Scale und Random sowie Max-for-Live-Devices. Ein Instrument, das entfällt, hinterlässt auf seiner Spur den eingebauten Synth, sodass die Noten trotzdem spielen.
+Für diese Live-Devices gibt es noch keine Entsprechung. Sie entfallen, und der Importbericht listet sie auf: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Vocoder, Auto Shift, Shifter, Resonators, Redux Legacy, Filter Delay, Tuner, External Audio Effect, die älteren Phaser, Flanger und Frequency Shifter, die MIDI-Effekte Scale, Random und CC Control sowie Max-for-Live-Devices. Ein Instrument, das entfällt, hinterlässt auf seiner Spur den eingebauten Synth, sodass die Noten trotzdem spielen.
 
 ## Gut zu wissen
 
-- Viele der eigenen Devices von Live kommen als die von LYNX SHARE herein, mit ihren Einstellungen und ihrer Automation: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable und Meld. Die übrigen entfallen und stehen im Importbericht.
+- Viele der eigenen Devices von Live kommen als die von LYNX SHARE herein, mit ihren Einstellungen und ihrer Automation: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable und Meld sowie, angenähert, Amp, Cabinet, Pedal, Dynamic Tube, Auto Pan-Tremolo und Phaser-Flanger. Die übrigen entfallen und stehen im Importbericht.
 - Instrument- und Audio-Effect-Racks kommen mit ihren Ketten, Zonen und Makros, und ein Drum Rack wird zum Drum Rack von LYNX SHARE. Der Arpeggiator von Live wird zum Arpeggiator des Kanals. Pitch, Velocity, Chord, Note Length und MIDI-Effect-Racks werden in die Noten geschrieben.
 - Der Importbericht listet auf, was ausgelassen wurde.
 - In der Device-Ansicht zeigt ein Rack die Devices seiner Ketten direkt an, und der Macro-Map-Modus (die `Map`-Buttons des Racks) gibt einen Device-Parameter an ein Makro, wie in Live.

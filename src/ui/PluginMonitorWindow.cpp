@@ -56,6 +56,8 @@ public:
     perfmon::SortBy sort = perfmon::SortBy::current;
     std::function<void()> onSort;
     std::function<juce::String (const perfmon::Source&)> describe;
+    AudioEngine* engine = nullptr; // (round 190zc-W: a row's Bypass)
+    juce::String emptyText;         // round 190zc-W (C-pluginMonitor cbbc63): why the table is empty
     static constexpr int headerHeight = 24, rowHeight = 22;
 
     void paint (juce::Graphics& g) override
@@ -83,7 +85,8 @@ public:
         {
             g.setColour (theme::colour::textDisabled);
             g.setFont (theme::font (theme::type::body));
-            g.drawText (tr ("Nothing to show"), getLocalBounds().withTrimmedTop (headerHeight), juce::Justification::centred);
+            g.drawFittedText (emptyText.isNotEmpty() ? emptyText : tr ("Nothing to show"), getLocalBounds().withTrimmedTop (headerHeight).reduced (16, 8),
+                              juce::Justification::centred, 3);
             return;
         }
 
@@ -164,6 +167,63 @@ public:
             showMenu();
     }
 
+    // round 190zc-W (C-pluginMonitor fb5edd, UX-pluginMonitor-D02): a double-click opens the row's plugin, as its menu's Open
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        if (e.y >= headerHeight && selectedRow() >= 0)
+            runRowCommand (selectedRow(), 0);
+    }
+
+    // the row's commands: 0 Open, 1 Bypass (an effect slot), 2 Show in the Mixer. False: nothing to do for that row.
+    bool runRowCommand (int row, int command)
+    {
+        if (! juce::isPositiveAndBelow (row, (int) rows.size()))
+            return false;
+        const auto src = rows[(std::size_t) row].source;
+        const auto effect = src.track >= 0 && src.slot >= 0;
+        if (command == 0)
+        {
+            if (effect && PluginMonitorHooks::openEffect)
+                PluginMonitorHooks::openEffect (src.track, src.slot);
+            else if (src.channel >= 0 && PluginMonitorHooks::openChannel)
+                PluginMonitorHooks::openChannel (src.channel);
+            else
+                return false;
+            return true;
+        }
+        if (command == 1)
+        {
+            if (! effect || engine == nullptr)
+                return false;
+            engine->editSong ([t = src.track, slot = src.slot] (Song& s) {
+                if (juce::isPositiveAndBelow (t, (int) s.mixer.size()) && juce::isPositiveAndBelow (slot, (int) s.mixer[(std::size_t) t].effects.size()))
+                    s.mixer[(std::size_t) t].effects[(std::size_t) slot].enabled = ! s.mixer[(std::size_t) t].effects[(std::size_t) slot].enabled;
+            });
+            return true;
+        }
+        if (command == 2 && PluginMonitorHooks::showInMixer)
+        {
+            auto track = src.track;
+            if (! effect && engine != nullptr && juce::isPositiveAndBelow (src.channel, (int) engine->getSong().channels.size()))
+                track = engine->getSong().channels[(std::size_t) src.channel].mixerTrack;
+            if (track < 0)
+                return false;
+            PluginMonitorHooks::showInMixer (track);
+            return true;
+        }
+        return false;
+    }
+    bool slotBypassed (int row) const
+    {
+        if (engine == nullptr || ! juce::isPositiveAndBelow (row, (int) rows.size()))
+            return false;
+        const auto& src = rows[(std::size_t) row].source;
+        const auto& song = engine->getSong();
+        return juce::isPositiveAndBelow (src.track, (int) song.mixer.size()) && juce::isPositiveAndBelow (src.slot, (int) song.mixer[(std::size_t) src.track].effects.size())
+               && ! song.mixer[(std::size_t) src.track].effects[(std::size_t) src.slot].enabled;
+    }
+
+
     bool keyPressed (const juce::KeyPress& k) override
     {
         if (k == juce::KeyPress ('c', juce::ModifierKeys::commandModifier, 0))
@@ -199,6 +259,25 @@ public:
             if (safe != nullptr && juce::isPositiveAndBelow (row, (int) safe->rows.size()))
                 juce::SystemClipboard::copyTextToClipboard (safe->rowLine (safe->rows[(std::size_t) row]));
         });
+        // round 190zc-W (C-pluginMonitor fb5edd): the slow plugin found, act on it here (FL's monitor names it only)
+        if (row >= 0)
+        {
+            const auto& src = rows[(std::size_t) row].source;
+            const auto effect = src.track >= 0 && src.slot >= 0;
+            menu.addSeparator();
+            menu.addItem (tr ("Open"), [safe = juce::Component::SafePointer<MonitorTable> (this), row] {
+                if (safe != nullptr)
+                    safe->runRowCommand (row, 0);
+            });
+            menu.addItem (tr ("Bypass"), effect, slotBypassed (row), [safe = juce::Component::SafePointer<MonitorTable> (this), row] {
+                if (safe != nullptr)
+                    safe->runRowCommand (row, 1);
+            });
+            menu.addItem (tr ("Show in Mixer"), PluginMonitorHooks::showInMixer != nullptr, false, [safe = juce::Component::SafePointer<MonitorTable> (this), row] {
+                if (safe != nullptr)
+                    safe->runRowCommand (row, 2);
+            });
+        }
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
     }
 
@@ -350,6 +429,7 @@ public:
         addChildComponent (dropoutLine);
 
         table.describe = [this] (const perfmon::Source& s) { return describe (s); };
+        table.engine = &engine;
         table.onSort = [this] { refreshRows(); };
         viewport.setViewedComponent (&table, false);
         focusOnOpen (table); // round 190yv (d4d7bf): the window opens with the keys on the table (Up / Down, Ctrl+C)
@@ -426,6 +506,13 @@ public:
     void paint (juce::Graphics& g) override { g.fillAll (theme::colour::bg2); }
 
     MonitorTable& tableForCheck() noexcept { return table; } // (round 190yv: checks)
+    juce::String emptyForCheck (const juce::String& text, bool only) // (round 190zc-W: checks; empty = the table has rows)
+    {
+        find.setText (text, false);
+        pluginsOnly.setToggleState (only, juce::dontSendNotification);
+        refreshRows();
+        return table.rows.empty() ? table.emptyText : juce::String();
+    }
 
     void resized() override
     {
@@ -521,6 +608,14 @@ private:
         if (pluginsOnly.getToggleState())
             rows.erase (std::remove_if (rows.begin(), rows.end(), [] (const perfmon::Row& r) { return ! r.source.plugin; }), rows.end());
         table.rows = std::move (rows);
+        // round 190zc-W (C-pluginMonitor cbbc63): an empty table says which case it is and what to do
+        if (table.rows.empty())
+        {
+            const auto anything = ! monitor.rows ({}, table.sort).empty();
+            table.emptyText = ! anything ? tr ("No instruments or effects to measure yet: add a channel or an effect, then play the song.")
+                              : find.getText().isNotEmpty() ? tr ("Nothing matches \"{0}\". Clear Find to see every plugin.", { find.getText() })
+                                                            : tr ("No third-party plugins in this project. Switch off Plugins only to see LYNX SHARE's own.");
+        }
         total.setText (tr ("Whole rack: {0} (peak {1})", { percent (monitor.rackCurrent()), percent (monitor.rackPeak()) }), juce::dontSendNotification);
         resized();
         table.repaint();
@@ -554,6 +649,18 @@ juce::String pluginMonitorTextForCheck (juce::Component& panel)
 {
     auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
     return p != nullptr ? p->tableForCheck().tableText() : juce::String();
+}
+
+juce::String pluginMonitorEmptyTextForCheck (juce::Component& panel, const juce::String& find, bool pluginsOnly)
+{
+    auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
+    return p != nullptr ? p->emptyForCheck (find, pluginsOnly) : juce::String ("no panel");
+}
+
+bool pluginMonitorRowCommandForCheck (juce::Component& panel, int row, int command)
+{
+    auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
+    return p != nullptr && p->tableForCheck().runRowCommand (row, command);
 }
 
 int pluginMonitorKeyForCheck (juce::Component& panel, const juce::KeyPress& key)

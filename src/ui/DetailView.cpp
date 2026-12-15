@@ -2,6 +2,7 @@
 #include "engine/SafeText.h"
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "ui/HowTo.h" // round 190qx
+#include "ui/WindowClipboard.h" // round 190zc (the Device View copy between windows)
 #include "ui/ShotShowing.h"
 #include "ui/DetailView.h"
 #include "core/StandIns.h"
@@ -218,6 +219,10 @@ class DetailView::DeviceChain final : public juce::Component,
                                       private juce::ScrollBar::Listener
 {
 public:
+    // round 190zc (C-detailView e8f28f): the chain's sideways scroll, kept per user and project (ui/ProjectViewState.h)
+    int scrollForViewState() const noexcept { return scroll; }
+    void setScrollForViewState (int s) { setScroll (s); }
+
     DeviceChain (AudioEngine& e, Hooks& h) : engine (e), hooks (h), slotActions (e)
     {
         setWantsKeyboardFocus (true);
@@ -232,7 +237,7 @@ public:
             // Effects] (before: after it)
             menu.addItem (tr ("Cut") + "\tCtrl+X", [this, slot] { copyDevice (slot, true); });
             menu.addItem (tr ("Copy") + "\tCtrl+C", [this, slot] { copyDevice (slot, false); });
-            menu.addItem (tr ("Paste") + "\tCtrl+V", deviceClipboard().has_value() && effectCount() < maxEffectSlots, false, [this, slot] { pasteDevice (slot); });
+            menu.addItem (tr ("Paste") + "\tCtrl+V", canPasteDevice() && effectCount() < maxEffectSlots, false, [this, slot] { pasteDevice (slot); });
             menu.addItem (tr ("Duplicate") + "\tCtrl+D", effectCount() < maxEffectSlots, false, [this, slot] { duplicateDevice (slot, -1); });
             // round 190vt (QW-L1): Live's Rename (Ctrl+R) [shot livebrowser190ce live-d04-title-menu.png: after Cut / Copy]: the
             // device's name typed in its title bar, kept as the slot's own name (EffectSlot::title, Live's UserName in .als)
@@ -391,7 +396,7 @@ public:
             case EditCommand::cut:
             case EditCommand::copy:
             case EditCommand::remove: return effect;
-            case EditCommand::paste: return insert >= 0 && deviceClipboard().has_value() && effectCount() < maxEffectSlots;
+            case EditCommand::paste: return insert >= 0 && canPasteDevice() && effectCount() < maxEffectSlots;
             case EditCommand::duplicate: return effect && effectCount() < maxEffectSlots;
         }
         return false;
@@ -739,7 +744,7 @@ public:
             return true;
         }
         if (key.getModifiers().isCommandDown() && ! key.getModifiers().isAltDown() && ! key.getModifiers().isShiftDown()
-            && juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode()) == 'V' && insert >= 0 && deviceClipboard().has_value())
+            && juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode()) == 'V' && insert >= 0 && canPasteDevice())
         {
             pasteDevice (effectCount()); // (nothing selected, or the instrument: at the end of the chain)
             return true;
@@ -1438,6 +1443,7 @@ private:
         presetBar = std::make_unique<pluginheader::PresetBar> (engine, insert, slot);
         presetBar->savePreset (*this);
     }
+    static bool canPasteDevice() { return deviceClipboard().has_value() || windowclip::hasIncoming (crossclipboard::Kind::devices); }
     static std::optional<EffectSlot>& deviceClipboard()
     {
         static std::optional<EffectSlot> clip; // (one for every Device View of the session)
@@ -1450,6 +1456,13 @@ private:
         if (fx == nullptr)
             return;
         deviceClipboard() = *fx;
+        // round 190zc (C-detailView e8f28f): the copy also goes to the system clipboard as LYNX's text, so a Device View in
+        // another LYNX SHARE window (or after a restart) pastes it, as the Mixer's track states and the notes do (issue #232)
+        crossclipboard::Payload copy;
+        copy.kind = crossclipboard::Kind::devices;
+        copy.devices.push_back (*fx);
+        copy.flTrialSaved = engine.getSong().flTrialSaved;
+        windowclip::publish (std::move (copy));
         if (cut)
         {
             slotActions.deleteSlot (slot);
@@ -1458,6 +1471,10 @@ private:
     }
     void pasteDevice (int position)
     {
+        // (round 190zc: a newer copy from another LYNX SHARE window wins over this window's own)
+        auto incoming = windowclip::incoming (crossclipboard::Kind::devices);
+        if (incoming && ! incoming->devices.empty())
+            deviceClipboard() = incoming->devices.front();
         if (! deviceClipboard().has_value() || insert < 0)
             return;
         if (effectCount() >= maxEffectSlots)
@@ -1466,7 +1483,13 @@ private:
             return;
         }
         int added = -1;
-        engine.editSong ([t = insert, position, &added, fx = *deviceClipboard()] (Song& song) mutable { added = detailchain::pasteEffect (song, t, std::move (fx), position); });
+        engine.editSong ([t = insert, position, &added, fx = *deviceClipboard(), trial = incoming && incoming->flTrialSaved] (Song& song) mutable {
+            if (trial) // (round 190qt: content from an FL trial save keeps the mark, never the reverse)
+                song.flTrialSaved = true;
+            added = detailchain::pasteEffect (song, t, std::move (fx), position);
+        });
+        if (incoming && added >= 0)
+            ui::postHint ({ windowclip::pastedFrom (*incoming) }, 2500);
         if (added >= 0)
         {
             selectedTag = tagOf (added);
@@ -2940,7 +2963,10 @@ public:
             auto row = take (c2, 20);
             scaleMode.setBounds (row.removeFromLeft (22));
             row.removeFromLeft (3);
-            const auto w = (row.getWidth() - 4) * 2 / 5;
+            // round 190zc (C-detailView eb7033): the root box as wide as "A#" and its arrow, the rest for the scale's name
+            // ("Major (Ionia..." was cut at 100 % while the root box kept two fifths for one or two letters)
+            const auto rootWants = (int) std::ceil (juce::GlyphArrangement::getStringWidth (getLookAndFeel().getComboBoxFont (scaleRoot), "A#")) + 30;
+            const auto w = juce::jmin ((row.getWidth() - 4) * 2 / 5, rootWants);
             scaleRoot.setBounds (row.removeFromLeft (w));
             row.removeFromLeft (4);
             scaleName.setBounds (row);
@@ -4314,6 +4340,35 @@ void DetailView::setPage (Page page)
 }
 
 void DetailView::togglePage() { setPage (devicesPage ? Page::clip : Page::devices); }
+
+juce::var DetailView::chainScrollState() const
+{
+    // round 190zc (C-detailView e8f28f): the page (Clip / Device) and the Device View's scroll of a project, kept per user
+    // (MainComponent::rememberProjectView; ui-options keeps the page for new projects, as before)
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("page", devicesPage ? "devices" : "clip");
+    o->setProperty ("chainScroll", chain != nullptr ? chain->scrollForViewState() : 0);
+    return juce::var (o);
+}
+
+void DetailView::restoreChainScrollState (const juce::var& state)
+{
+    if (state.getDynamicObject() == nullptr)
+        return;
+    if (const auto page = state["page"].toString(); page == "devices" || page == "clip")
+        if ((page == "devices") != devicesPage)
+        {
+            devicesPage = page == "devices";
+            showPage();
+            if (hooks.layoutChanged != nullptr)
+                hooks.layoutChanged();
+        }
+    // the chain lays its cards out for the opened song first; the scroll is set after that
+    juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<DetailView> (this), s = (int) state["chainScroll"]] {
+        if (safe != nullptr && safe->chain != nullptr)
+            safe->chain->setScrollForViewState (s);
+    });
+}
 
 void DetailView::editorTakenBack() { clipPage->editorTakenBack(); }
 void DetailView::releaseEditor() { clipPage->release(); }

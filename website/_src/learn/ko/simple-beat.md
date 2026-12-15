@@ -1,18 +1,18 @@
 ---
 source: 9f3db1c1e6
 ---
-## 간단한 레이아웃 고르기
+## 심플 레이아웃 고르기
 
 ![환영 카드가 어디서 넘어오는지 묻습니다](/assets/img/learn/simple-beat-1.webp)
 
 1. LYNX SHARE를 시작합니다. 처음에는 환영 카드가 어디서 넘어오는지 묻습니다.
-2. `BandLab, FL Studio Mobile 또는 GarageBand`를 클릭합니다. 창이 간단한 레이아웃으로 바뀌고, 드럼 트랙에 스타터 비트가 놓입니다.
+2. `BandLab, FL Studio Mobile 또는 GarageBand`를 클릭합니다. 창이 심플 레이아웃으로 바뀌고, 드럼 트랙에 스타터 비트가 놓입니다.
 
-환영 카드 없이는 `보기 › 레이아웃 스타일 › 간단한 레이아웃`를 선택하고 `+ 트랙 추가`, `드럼`를 차례로 클릭한 다음 스타터 비트 중 하나를 고르세요. 같은 메뉴에서 언제든 레이아웃을 바꿀 수 있고, 프로젝트는 그대로 유지됩니다.
+환영 카드 없이는 `보기 › 레이아웃 스타일 › 심플 레이아웃`를 선택하고 `+ 트랙 추가`, `드럼`를 차례로 클릭한 다음 스타터 비트 중 하나를 고르세요. 같은 메뉴에서 언제든 레이아웃을 바꿀 수 있고, 프로젝트는 그대로 유지됩니다.
 
 ## 비트 재생하기
 
-![드럼 트랙에 스타터 비트가 있는 간단한 레이아웃](/assets/img/learn/simple-beat-2.webp)
+![드럼 트랙에 스타터 비트가 있는 심플 레이아웃](/assets/img/learn/simple-beat-2.webp)
 
 1. 툴바의 재생 버튼이나 스페이스바를 누릅니다.
 2. 다시 누르면 멈춥니다.
@@ -44,4 +44,4 @@ source: 9f3db1c1e6
 - 보이스 트랙에 [목소리를 녹음](/learn/record-voice/)해 보세요.
 - `완료`는 곡을 WAV나 MP3로 저장합니다.
 
-[간단한 레이아웃](/wiki/simple-layout/)과 [BandLab, FL Studio Mobile, GarageBand에서 넘어오기](/wiki/coming-from-bandlab/)도 참고하세요.
+[심플 레이아웃](/wiki/simple-layout/)과 [BandLab, FL Studio Mobile, GarageBand에서 넘어오기](/wiki/coming-from-bandlab/)도 참고하세요.

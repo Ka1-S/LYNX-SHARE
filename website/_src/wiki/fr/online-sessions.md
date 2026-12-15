@@ -1,5 +1,5 @@
 ---
-source: 7c87f88c07
+source: 7a067620a3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Il y a deux façons de travailler à plusieurs sur un projet, et les deux sont sous `Fichier › Session en ligne`. Un paquet est un fichier que vous envoyez à un ami, qui vous renvoie une partie. Il ne demande ni réseau, ni compte, ni serveur. Une session en direct relie tout le monde par internet via le relais LYNX SHARE, et chaque modification parvient à tous. Jusqu'à 4 personnes participent à un projet, vous compris.
@@ -70,6 +70,8 @@ Le menu `Fichier › Session en ligne` contient ces commandes tant qu'une sessio
 | `Mettre fin à la session en direct` | Pour l'hôte. Tout le monde part, et le code cesse de fonctionner |
 | `Quitter la session en direct` | Pour un invité. Votre partie du projet reste chez vous |
 
+Le chat garde les 300 derniers messages. Une personne qui arrive en retard, ou qui revient après une coupure de connexion, les reçoit de l'hôte. Le chat n'est pas enregistré avec le projet : il disparaît à la fin de la session, copiez donc avant ce que vous voulez garder.
+
 Dans `Personnes et autorisations...`, chaque personne reçoit l'un de quatre rôles : `Ses propres canaux, patterns, inserts et lignes`, `Ses propres parties + tempo et réglages du projet`, `Tout` ou `Écoute seule (aucune modification)`. Retirer une autorisation ne supprime jamais rien. Le cinquième choix, `Retirer de la session`, sort la personne de la session. Par défaut, la session reçoit alors un nouveau code d'invitation pour les nouvelles arrivées, et ceux qui y sont encore continuent ; `Garder le même code` garde l'ancien.
 
 ### Limites du chat
@@ -102,7 +104,7 @@ Un invité fait ceci :
 
 1. Ouvrez le menu de plugins d'un de vos canaux ou emplacements d'effet. Les plugins partagés viennent en premier, sous `Sur l'ordinateur de <host>`.
 2. Choisissez-en un. Sa fenêtre liste les paramètres du plugin sous forme de curseurs, avec `Rechercher des paramètres`.
-3. Ajoutez des notes et bougez les curseurs. La fenêtre affiche `Updating...` pendant que l'ordinateur de l'hôte fait le rendu, puis `À jour`.
+3. Ajoutez des notes et bougez les curseurs. La fenêtre affiche `Mise à jour...` pendant que l'ordinateur de l'hôte fait le rendu, puis `À jour`.
 
 - Le plugin reste sur l'ordinateur de l'hôte et tourne sous la licence de l'hôte. LYNX SHARE n'envoie jamais le plugin, ses fichiers, ses presets ni sa licence.
 - L'invité entend un rendu qui suit les notes et les valeurs après un court instant. Ce n'est pas joué en direct, et l'invité n'a pas la fenêtre propre du plugin.
@@ -116,7 +118,7 @@ Coût et limites :
 - Les mouvements de curseurs d'un invité sont regroupés et envoyés quelques fois par seconde, pas à chaque mouvement de souris. L'hôte accepte au plus 40 changements de paramètres par seconde de chaque invité, avec une courte rafale allant jusqu'à 120. Au-delà, les changements sont refusés jusqu'à ce que la réserve se reconstitue, donc un balayage très rapide peut arriver par paliers.
 - L'hôte peut partager au plus 32 plugins à la fois. Un plugin liste au plus 1024 paramètres.
 - Seuls les notes, l'automation et les valeurs de paramètres de 0 à 1 voyagent vers l'hôte. L'état enregistré du plugin, ses presets et ses fichiers, non.
-- L'invité entend un rendu, donc un changement s'entend après un court instant. L'éditeur affiche `Joué par <host>`, et sa ligne d'état affiche `Updating...` pendant que l'hôte fait le rendu.
+- L'invité entend un rendu, donc un changement s'entend après un court instant. L'éditeur affiche `Joué par <host>`, et sa ligne d'état affiche `Mise à jour...` pendant que l'hôte fait le rendu.
 
 ## Ce qui passe par le réseau
 
@@ -135,6 +137,7 @@ Une session en direct ne se connecte que pendant que vous y êtes. Tout passe pa
 - La version Linux peut héberger une session en direct depuis la 0.1.26.
 - Dans une session en direct, annuler et rétablir ne ramènent que vos propres modifications.
 - Toute personne qui a le code d'invitation peut demander à rejoindre, mais seulement après que l'hôte l'a fait entrer.
+- En mode hors ligne (`Options › Réglages généraux...`, `Mode hors ligne`), LYNX SHARE ne se connecte pas : vous ne pouvez ni lancer ni rejoindre une session live. Envoyer un projet sous forme de paquet fonctionne toujours.
 
 ## Voir aussi
 

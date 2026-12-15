@@ -12,7 +12,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ![Voice / audio가 맨 위에 있는 New track 선택기](/assets/img/learn/record-voice-1.webp)
 
-1. 간단한 레이아웃에서 `+ 트랙 추가`을 클릭합니다.
+1. 심플 레이아웃에서 `+ 트랙 추가`을 클릭합니다.
 2. `보컬 / 오디오`를 클릭합니다. 다른 트랙 아래에 보이스 트랙이 나타나며, 오디오 장치의 첫 번째 입력으로 녹음하도록 준비됩니다.
 3. 타임라인 아래 도크에 트랙이 표시되고, 오른쪽에 `입력 레벨` 미터가 있습니다. 한 음을 불러 미터가 움직이는지 보세요.
 
@@ -47,4 +47,4 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 - 트랙 메뉴의 `클린 보이스`는 배경 소음을 줄여 줍니다.
 - 패턴 레이아웃이나 클립 실행 레이아웃에서는 믹서 트랙의 입력 상자에서 입력을 고르고 그 트랙을 녹음 대기 상태로 만들거나, `도구 › 원클릭 오디오 녹음 › 오디오 클립으로 플레이리스트에` 메뉴를 쓰세요. [녹음](/wiki/recording/)을 참고하세요.
 
-[녹음](/wiki/recording/)과 [간단한 레이아웃](/wiki/simple-layout/)도 참고하세요.
+[녹음](/wiki/recording/)과 [심플 레이아웃](/wiki/simple-layout/)도 참고하세요.

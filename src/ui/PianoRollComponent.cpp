@@ -1262,9 +1262,13 @@ void PianoRollComponent::resized()
         // (Live: the lane chooser sits in the footer, at its left; rollup 0.1.31 step 5: with stacked lanes offered, round
         // 190on's "+" stays beside it there, at the footer's size)
         const auto footerSide = 15;
-        laneBox.setBounds (4, y - 1, keyboardWidth - 8 - (offered ? footerSide + 2 : 0), 15);
+        // (round 190zc, C-detailView eb7033: "Ve..." at 100 % in the Clip View: the chooser takes what its shown choice
+        // needs, and Randomize moves right when it does)
+        const auto least = keyboardWidth - 8 - (offered ? footerSide + 2 : 0);
+        laneBox.setBounds (4, y - 1, least, 15);
+        laneBox.setBounds (4, y - 1, grid::comboWidthFor (laneBox, least, least + 90), 15);
         addLaneButton.setBounds (laneBox.getRight() + 2, y - 1, footerSide, footerSide);
-        liveRandomize.setBounds (keyboardWidth + 22, y, 60, 13);
+        liveRandomize.setBounds (juce::jmax (keyboardWidth + 22, (offered ? addLaneButton.getRight() : laneBox.getRight()) + 8), y, 60, 13);
         liveRandomAmount->setBounds (liveRandomize.getRight() + 6, y, 38, 13);
         liveRandomize.setVisible (true);
         liveRandomAmount->setVisible (true);

@@ -74,6 +74,8 @@ std::vector<Action> makeActions()
         { "view.sampleBrowser", TR_NOOP ("Sample browser (separate window)"), Context::global, {} },
         // round 190tj (issue #358, LYNX's own; FL has no Notes window, so no key by default)
         { "view.notes", TR_NOOP ("Show or hide the Notes window (project, track, insert, marker and clip notes)"), Context::global, {} },
+        // round 190zc-W (C-lyrics 6c6cf2): the Lyrics panel too, for a key of the user's (none by default; FL has none)
+        { "view.lyrics", TR_NOOP ("Show or hide the Lyrics panel (the song's words, beside the Playlist)"), Context::global, {} },
         // round 177d (an FL wishlist item): solo the selected channel from any window, no key by default (bind one in
         // the shortcut editor); again = every channel plays (FL's channel solo)
         { "channel.soloSelected", TR_NOOP ("Solo the selected channel (from any window)"), Context::global, {} },

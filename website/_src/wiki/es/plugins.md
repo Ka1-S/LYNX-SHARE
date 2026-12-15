@@ -1,5 +1,5 @@
 ---
-source: efb5c87576
+source: 5a97182144
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La parte inferior del Gestor de plugins, con su nota de que cada archivo de plugin se examina en un proceso aparte](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Un plugin que falla dentro de LYNX SHARE se desactiva, y su mensaje también ofr
 
 ## Plugins de 32 bits (solo Windows)
 
-En Windows, los plugins VST2 y VST3 de 32 bits se ejecutan a través de un puente (`LYNX-bridge32.exe`). El puente no añade latencia. Un plugin que falla en él se detiene por sí solo mientras LYNX SHARE sigue reproduciendo. El editor de un plugin con puente se abre en su propia ventana y no se puede acoplar ni fijar. Cuando hay instaladas una versión de 32 bits y otra de 64 bits de un plugin, `Tamaño en bits` en `Configuración del wrapper` de la ventana del plugin elige cuál se carga.
+En Windows, los plugins VST2 y VST3 de 32 bits se ejecutan a través de un puente (`LYNX-bridge32.exe`). El puente no añade latencia. Su coste por bloque es pequeño: en un PC de prueba, unos 0,02 a 0,03 ms más por bloque de 256 muestras que en el propio proceso de LYNX SHARE, lo mismo que un plugin de 64 bits en un proceso separado. Un plugin que falla en él se detiene por sí solo mientras LYNX SHARE sigue reproduciendo. El editor de un plugin con puente se abre en su propia ventana y no se puede acoplar ni fijar. Cuando hay instaladas una versión de 32 bits y otra de 64 bits de un plugin, `Tamaño en bits` en `Configuración del wrapper` de la ventana del plugin elige cuál se carga.
 
 ## Monitor de rendimiento de plugins
 

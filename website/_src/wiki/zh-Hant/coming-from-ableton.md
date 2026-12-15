@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![片段啟動版面：播放清單旁邊有帶場景的片段格線](/assets/img/cliplaunch.webp)
@@ -11,7 +11,7 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 ## 你的第一步
 
 1. **選擇版面。** 第一次啟動 LYNX SHARE 時，歡迎卡片會問你從哪裡轉過來。點擊 `Ableton Live 或 Bitwig`：片段啟動版面會開啟。之後，`檢視 › 版面樣式 › 片段啟動工作流程` 可隨時切換到它。
-2. **填一個槽位。** 把一個取樣或樣式從瀏覽器拖到槽位裡，或在空槽上按右鍵並選擇 `在此放置模式`。
+2. **填一個槽位。** 把一個取樣或樣式從瀏覽器拖到槽位裡，或在空槽上按右鍵並選擇 `在此放置樣式`。
 3. **啟動。** 點擊片段左側的三角形，或點擊 `場景` 欄中某個場景的三角形來啟動整列。也可以開啟你的某個 `.als` 套裝（見下方）。
 
 與 Live 的不同之處：
@@ -28,7 +28,7 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 3. 用播放清單標題列中的 `Grid / Both / Song` 切換，可顯示格線、播放清單或兩者。
 4. 選擇 `檔案 › 儲存`。它會詢問要把 `.lynx` 檔案寫到哪裡。`.als` 不會被更動。
 
-`檢視 › 版面樣式 › 模式工作流程（預設）` 可以切回去。`選項 › 一般設定...` 中也有同樣的選項。兩種版面下都能使用樣式和通道機架。
+`檢視 › 版面樣式 › 樣式工作流程（預設）` 可以切回去。`選項 › 一般設定...` 中也有同樣的選項。兩種版面下都能使用樣式和通道機架。
 
 ## 對應關係
 
@@ -59,14 +59,14 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 
 跟隨動作會在片段播放若干小節或若干遍之後執行。動作有 `無動作`、`停止`、`再次播放`、`上一個`、`下一個`、`第一個`、`最後`、`任意` 和 `其他`。有一個開關可為整個格線開啟或關閉跟隨動作。
 
-與 Live 一樣，選取多個片段，在它們的選單中選擇 `建立跟隨動作鏈`（`Ctrl+Shift+Enter`）：每個片段播放一遍後接著播放下一個，最後一個跳回第一個。拖入片段啟動版面的格線或播放清單的音訊會被彎曲到專案的速度（LYNX extras 中的 `在 Clip-launch 版面中拖入的音訊跟隨速度`）。
+與 Live 一樣，選取多個片段，在它們的選單中選擇 `建立跟隨動作鏈`（`Ctrl+Shift+Enter`）：每個片段播放一遍後接著播放下一個，最後一個跳回第一個。拖入片段啟動版面的格線或播放清單的音訊會被彎曲到專案的速度（LYNX extras 中的 `在 片段啟動版面中拖入的音訊跟隨速度`）。
 
 ## 從 .als 匯入的內容
 
 - MIDI、音訊、群組和回傳軌道，速度、拍號、定位點、循環、混音設定（音量、聲像、靜音、獨奏、傳送）及其自動化。
 - VST2 和 VST3 外掛及其狀態，前提是裝有同一個外掛。請參閱[第三方外掛](/wiki/plugins/)。
 - Session 片段和場景，會匯入片段格線，連同其啟動模式、量化、連奏、循環、跟隨動作和停止按鈕。若想改放到播放清單上，每個場景一個區段，請修改 `選項 › 一般設定...` 中的 `Live 專案的工作階段片段`。
-- MIDI 片段包絡（Live 的片段自動化），作為該片段樣式的事件通道。未轉換的裝置的包絡會列在報告中。
+- MIDI 片段波封（Live 的片段自動化），作為該片段樣式的事件通道。未轉換的裝置的波封會列在報告中。
 - 片段邊界之外的音符。只播放一次的片段會保留它們，所以移動片段邊界時，以及再次匯出該套裝時，它們都會回來。
 - 彎曲標記。
 
@@ -84,7 +84,7 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 | 群組、回傳和傳送 | 插入軌到插入軌的路由 |
 | VST2 和 VST3 外掛及其狀態 | |
 | 標記，以及音量、聲像和速度的自動化 | |
-| 軌道音量、聲像和傳送的 MIDI 片段包絡 | |
+| 軌道音量、聲像和傳送的 MIDI 片段波封 | |
 | 以 Session 片段和場景呈現的片段格線，以及機架和 Drum Rack | |
 
 匯出之後的報告會列出被省略的內容。
@@ -95,7 +95,7 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 
 | Live 裝置 | 在 LYNX SHARE 中變成 |
 |---|---|
-| Simpler、Sampler | 一個 Sampler 通道，連同它的區域、包絡、濾波器和循環 |
+| Simpler、Sampler | 一個 Sampler 通道，連同它的區域、波封、濾波器和循環 |
 | Drum Rack、Instrument Rack、Audio Effect Rack | Drum Rack、Instrument Rack 和 Audio Effect Rack，連同鏈和巨集 |
 | Operator | Tetra |
 | Wavetable | Helix |
@@ -116,13 +116,19 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (近似) |
+| Cabinet | Facet EQ (近似) |
+| Pedal, Dynamic Tube | Ember Saturator (近似) |
 | Drum Buss | Anvil Bus |
 | Roar | 由 Ember Saturator 或 Lo-fi、Filter、Facet EQ、Crest Compressor 和 Utility 組成的 Audio Effect Rack |
-| Auto Filter | Filter，其 LFO 或包絡跟隨器用 Peak Controller |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan（當它作為聲像器使用時） |
+| Auto Filter, Auto Filter Legacy | Filter，其 LFO 或波封跟隨器用 Peak Controller |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (近似) |
+| Auto Pan Legacy | Auto-pan（當它作為聲像器使用時） |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger 或 Orbit (Doubler), 取決於模式 |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 | MIDI Effect Rack | 其裝置照原樣放在軌道上，或寫入音符中 |
 | VST、VST3 和 AU 外掛 | 同一個外掛，連同它儲存的狀態 |
 
-下列 Live 裝置目前沒有對應的項目。它們會被捨棄，並列在匯入報告中：Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Pedal、Amp、Cabinet、Dynamic Tube、Vocoder、Auto Shift、Filter Delay、Phaser-Flanger、Tuner、Spectrum、External Audio Effect、舊版的 Phaser、Flanger 和 Frequency Shifter、Scale 和 Random MIDI 效果器，以及 Max for Live 裝置。被捨棄的樂器會讓它的軌道留下內建的 Synth，所以音符仍然會發聲。
+下列 Live 裝置目前沒有對應的項目。它們會被捨棄，並列在匯入報告中：Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Vocoder、Auto Shift、Shifter、Resonators、Redux Legacy、Filter Delay、Tuner、External Audio Effect、舊版的 Phaser、Flanger 和 Frequency Shifter、Scale、Random 和 CC Control MIDI 效果器，以及 Max for Live 裝置。被捨棄的樂器會讓它的軌道留下內建的 Synth，所以音符仍然會發聲。
 
 ## 須知
 
-- Live 自己的許多裝置會變成 LYNX SHARE 自己的，並保留其設定和自動化：EQ Eight、EQ Three、Channel EQ、Compressor、Glue Compressor、Multiband Dynamics、Limiter、Gate、Utility、Reverb、Hybrid Reverb、Delay、Echo、Grain Delay、Auto Filter、Saturator、Overdrive、Roar、Erosion、Vinyl Distortion、Corpus、Chorus-Ensemble、Redux、Auto Pan、Drum Buss、Spectral Time、Spectral Resonator、Looper、Simpler、Sampler、Drift、Operator、Wavetable 和 Meld。其他的會被捨棄並列在匯入報告中。
+- Live 自己的許多裝置會變成 LYNX SHARE 自己的，並保留其設定和自動化：EQ Eight、EQ Three、Channel EQ、Compressor、Glue Compressor、Multiband Dynamics、Limiter、Gate、Utility、Reverb、Hybrid Reverb、Delay、Echo、Grain Delay、Auto Filter、Saturator、Overdrive、Roar、Erosion、Vinyl Distortion、Corpus、Chorus-Ensemble、Redux、Auto Pan、Drum Buss、Spectral Time、Spectral Resonator、Looper、Simpler、Sampler、Drift、Operator、Wavetable 和 Meld，以及近似轉換的 Amp、Cabinet、Pedal、Dynamic Tube、Auto Pan-Tremolo 和 Phaser-Flanger。其他的會被捨棄並列在匯入報告中。
 - 樂器機架和音訊效果器機架會連同其鏈、區域和巨集一起匯入，Drum Rack 會變成 LYNX SHARE 的 Drum Rack。Live 的 Arpeggiator 會變成通道的琶音器。Pitch、Velocity、Chord、Note Length 和 MIDI Effect Rack 會寫入音符。
 - 匯入報告會列出被省略的內容。
 - 在 Device View 中，機架會內嵌顯示其鏈中的裝置，Macro Map 模式（機架的 `映射` 按鈕）會把裝置參數交給巨集，與 Live 一樣。

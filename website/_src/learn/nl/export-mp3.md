@@ -1,5 +1,5 @@
 ---
-source: 8ce9b49e0a
+source: 6a0f41e2c1
 ---
 ## Het exportvenster openen
 
@@ -23,5 +23,10 @@ source: 8ce9b49e0a
 
 1. Klik op `Exporteren...` en kies waar je opslaat. LYNX rendert sneller dan realtime.
 2. Als het klaar is, toont de hintbalk waar het bestand staat.
+
+## Klinkt het bestand als het afspelen?
+
+1. Met `HQ voor alle plugins` aan (standaard) renderen de sampler en een paar ingebouwde plugins zoals Sytrus, 3x Osc en Ogun fijner dan tijdens het afspelen. Het bestand kan dan iets anders klinken dan wat je hoorde. Zet het vinkje uit om precies in de afspeelkwaliteit te exporteren.
+2. De lijst met plugins die veranderen staat in [Exporteren](/wiki/exporting/#export-quality-what-can-sound-different-from-playback).
 
 Zie ook [Exporteren](/wiki/exporting/).

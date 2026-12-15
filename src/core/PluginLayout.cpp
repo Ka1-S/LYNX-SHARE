@@ -576,7 +576,7 @@ Layout luxeVerb()
     v.push_back (when (knob (244, 174, 34, "Pre-delay", TR_NOOP ("P. delay"), 200, valueAbove), "Pre-delay sync", 0.0f, 0.5f));
     v.push_back (when (knob (244, 174, 34, "Pre-delay (sync)", TR_NOOP ("P. delay"), 200, valueAbove), "Pre-delay sync", 0.5f, 1.0f));
     v.push_back (toggle (262, 194, 11, 11, "Pre-delay sync", "T", boxed));
-    tile (303, 174, "Mod amount", TR_NOOP ("Mod amp"), 200);
+    tile (303, 174, "Mod amount", TR_NOOP ("Mod amt"), 200);
     tile (363, 174, "Mod frequency", TR_NOOP ("Mod freq"), 200);
     v.push_back (radio (397, 130, 56, 54, "Freeze mode", TR_NOOP ("Normal|Freeze|Sustain")));
     v.push_back (toggle (407, 194, 44, 12, "High quality", TR_NOOP ("HQ")));

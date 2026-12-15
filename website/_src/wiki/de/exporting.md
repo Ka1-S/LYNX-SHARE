@@ -1,5 +1,5 @@
 ---
-source: 1e00c06b75
+source: ab7feb140b
 ---
 ![Das Export-Fenster mit gewähltem WAV: Bereich, Ausklang und Dateien links, Format rechts, Mix-Optionen darunter](/assets/img/wiki/export.webp)
 
@@ -55,6 +55,47 @@ Die Buttons wählen das Format. M4A wird nur angeboten, wo das System einen AAC-
 | `Tempoinformation`, `Loop-Marker`, `Playlist-Marker` | Nur WAV: speichern das Tempo, den Loop und die Marker der Playlist in der Datei |
 | `Datei(en) nach Abschluss anzeigen` | Öffnet den Dateimanager beim Ergebnis |
 
+## Exportqualität: was anders klingen kann als die Wiedergabe
+
+Ein Export rendert schneller als in Echtzeit, und mit eingeschaltetem `HQ für alle Plugins` (Standard) wechseln einige eingebaute Plugins in einen feineren Render-Modus, wie in FL Studio. Die Datei kann sich dann etwas von dem unterscheiden, was du beim Abspielen gehört hast. Diese ändern sich:
+
+| Plugin | Im Export |
+|---|---|
+| Sampler, Audioclips, Slicex | 32-Punkt-Sinc-Interpolation statt der Einstellung `Resampling-Qualität` (standardmäßig 24 Punkte) |
+| Sytrus (auch in Vocodex) | Das Render-Oversampling des Patches und feinere Tabellen: Die meisten Patches laufen 8-fach überabgetastet |
+| 3x Osc | Der HQ-Render von FL Studio: Anti-Aliasing-Oszillatoren rendern mehrere phasenversetzte Kopien |
+| Fruity Granulizer | 32-Punkt-Sinc statt 24 Punkte |
+| Wave Traveller | Ein Sinc mit 256 Taps statt einer 6-Punkt-Kurve |
+| Ogun | Qualität 4, egal worauf der Patch steht |
+| Love Philter | Zweifach überabgetastet, mit feineren Schritten |
+| Fast Dist, die Verzerrung von Fruit Kick, Fruity WaveShaper | Die interpolierende Shaper-Kurve; der HQ-Schalter von WaveShaper wird eingeschaltet |
+
+Mit ausgeschaltetem `HQ für alle Plugins` nutzt der Export bei all diesen die Wiedergabequalität, sodass die Datei dem Gehörten entspricht. Ein Echtzeit-Export (über Hardware) spielt immer in Wiedergabequalität.
+
+Manches ändert sich bei jedem Export, egal was `HQ für alle Plugins` sagt:
+
+- Sawer, SimSynth, Drumaxx und PoiZone rendern in den eigenen Schritten von FL Studio, je ein Tick der PPQ des Projekts, wie der Render von FL Studio. Beim Spielen folgen sie dem Audiopuffer.
+- LYNX SoundFont und der Ton des Videos warten, bis ihre Dateien fertig geladen sind, damit am Anfang nichts fehlt.
+- Sampler, die beim Dehnen ihre Tonhöhe halten, bekommen für alle Stimmen gleichzeitig einen Pitch-Shifter, damit keine Note zu spät beginnt.
+
+## Dither
+
+`Dither` fügt ein winziges Rauschen hinzu, bevor die Samples auf 16 oder 24 Bit gerundet werden. Es verwandelt den Rundungsfehler, der der Musik folgen und bei leisen Ausblendungen wie ein kratziges Brummen klingen kann, in ein gleichmäßiges Rauschen weit unter der Musik.
+
+| Wahl | Was sie tut |
+|---|---|
+| `Aus` | Die Samples werden nur gerundet. Wähle das, wenn die Datei in ein anderes Programm geht, das mit höherer Bittiefe arbeitet |
+| `TPDF` | Dreieckförmiges Rauschen von ±1 Schritt des letzten Bits, das Standard-Dither. Das Rauschen ist über das ganze Spektrum flach |
+| `TPDF + Noise-Shaping` | Dasselbe Rauschen, wobei der Rundungsfehler zu den höchsten Frequenzen verschoben wird, wo das Ohr am wenigsten empfindlich ist. Das ist der Standard |
+
+Dither gilt nur für 16- und 24-Bit-WAV, -FLAC und -AIFF. 32-Bit-Float-Dateien behalten jeden Wert exakt, und die Encoder von MP3, OGG und M4A runden selbst. Das Dither-Rauschen beginnt immer gleich, daher sind zwei Exporte desselben Songs identisch.
+
+## Resampling-Qualität
+
+Ein Sample, das auf einer anderen Tonhöhe oder mit einer anderen Samplerate als seiner eigenen gespielt wird, muss zwischen seinen gespeicherten Werten gelesen werden. `Einstellungen › Audio › Resampling-Qualität` legt fest, wie, so wie die Einstellung von FL Studio: `2-Punkt linear` und `6-Punkt Hermite` sind am günstigsten, die `sinc`-Optionen sind sauberer, und je mehr Punkte, desto weniger Aliasing bei hohen Tonhöhen, aber desto mehr CPU. Der Standard, 24-Punkt-Sinc, ist der von FL Studio. Ab 64 Punkten wachsen die CPU-Kosten beim Abspielen stark.
+
+Die Einstellung gilt für die Wiedergabe. Mit eingeschaltetem `HQ für alle Plugins` nutzt ein Export 32-Punkt-Sinc, wie der Render von FL Studio. Ist es aus, nutzt der Export die Einstellung.
+
 ## Stems und Spuren
 
 ![Das Export-Fenster auf FLAC, mit einer Datei pro Mixer-Insert, insgesamt neun Dateien](/assets/img/wiki/export-flac-stems.webp)
@@ -102,6 +143,8 @@ Die `.dawproject` enthält Spuren, Ordner, Clips, Noten, Audio mit seinen Warp-M
 - Ist das Master-Insert stummgeschaltet, warnt das Fenster, dass die Datei stumm sein wird.
 - `Auch ein Video mit diesem Mix schreiben` erscheint nur, wenn das Projekt eine Videospur hat, und braucht FFmpeg.
 - `In Echtzeit über die Hardware rendern` erscheint nur, wenn das Projekt ein aktives Hardware-Insert hat. Dieser Export dauert so lang wie der Song.
+- Übersteuerungen: 16-Bit- und 24-Bit-Dateien sowie MP3, OGG und M4A schneiden jedes Sample über Vollaussteuerung (0 dBFS) auf Vollaussteuerung ab, was hart klingen kann. Ein 32-Bit-Float-WAV behält die Übersteuerungen, sodass es später ohne Schaden leiser gemacht werden kann. Siehe [Headroom und Übersteuerungen](/wiki/mixer/#headroom-and-overs).
+- Nulltests: Zwei Exporte desselben Projekts sind Sample für Sample identisch. Fruity Reeverb 2 addiert in seinem Tank eine Konstante von 10⁻²⁰ (etwa −400 dB), damit sein Ausklang die CPU nicht bremst (denormale Zahlen); in einem stillen Teil kann ein Nulltest gegen einen anderen Render daher einen so kleinen Rest zeigen. Er liegt weit unter allem, was eine Datei speichern kann.
 - Beim Rendern in Audio, wenn ein Insert in einen Audioclip gebounct wird, spielt dieser in dieser Version etwa 5 dB lauter als das Insert, das er ersetzt.
 - Um ein Projekt auf einen anderen Computer zu bringen, kopiert `Datei › Alles sammeln und speichern` die Samples und Aufnahmen von außerhalb des Projektordners hinein (`Datei › Immer sammeln und speichern` macht das bei jedem Speichern), und `Datei › Exportieren › Gezipptes Loop-Paket...` packt das Projekt und jede Datei, die es benutzt, in eine einzige `.zip`.
 

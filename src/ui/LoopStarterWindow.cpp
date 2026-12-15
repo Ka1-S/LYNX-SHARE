@@ -205,11 +205,11 @@ void setLocked (AudioEngine& engine, int channel, bool locked)
         engine.editSong ([channel, locked] (Song& s) { s.channels[(std::size_t) channel].loopStarterLocked = locked; });
 }
 
-void addChannelMenu (juce::PopupMenu& menu, AudioEngine& engine, int channel)
+namespace
+{
+juce::PopupMenu channelDiceMenu (AudioEngine& engine, int channel)
 {
     const auto& song = engine.getSong();
-    if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].loopStarterPattern < 0)
-        return;
     const auto& c = song.channels[(std::size_t) channel];
     juce::PopupMenu sub;
     // FL's channel dice menu (FLEngine 0x01034d90): -Sound, Replace sample, Generate steps, Locked, -One-shot category
@@ -220,7 +220,16 @@ void addChannelMenu (juce::PopupMenu& menu, AudioEngine& engine, int channel)
     sub.addSectionHeader (tr ("One-shot category"));
     for (const auto& cat : categoriesFor (genreOf (song, channel)))
         sub.addItem (categoryLabel (cat), true, cat == c.loopStarterCategory, [&engine, channel, cat] { setCategory (engine, channel, cat); });
-    menu.addSubMenu (tr ("Loop Starter"), sub);
+    return sub;
+}
+} // namespace
+
+void addChannelMenu (juce::PopupMenu& menu, AudioEngine& engine, int channel)
+{
+    const auto& song = engine.getSong();
+    if (channel < 0 || channel >= (int) song.channels.size() || song.channels[(std::size_t) channel].loopStarterPattern < 0)
+        return;
+    menu.addSubMenu (tr ("Loop Starter"), channelDiceMenu (engine, channel));
 }
 
 namespace
@@ -320,6 +329,7 @@ public:
             row->category.setBounds (line.removeFromLeft (130).reduced (0, 1));
             line.removeFromLeft (6);
             row->dice.setBounds (line.removeFromLeft (28));
+            row->menuArrow.setBounds (line.removeFromLeft (16));
             line.removeFromLeft (4);
             row->steps.setBounds (line.removeFromLeft (64));
             line.removeFromLeft (6);
@@ -336,6 +346,9 @@ private:
         juce::Label name;
         juce::ComboBox category;
         IconButton dice { "lsRowDice", Icon::dice };
+        // FL 2025 change log (flchg-0150, round 190zc-W): "a popup menu arrow button next to Loop Starter dice buttons", the
+        // channel's dice menu (FLEngine 0x01034d90: Sound, Replace sample, Generate steps, Locked, One-shot category)
+        IconButton menuArrow { "lsRowMenu", Icon::chevronDown };
         juce::TextButton steps;
         juce::ToggleButton locked;
         std::vector<std::string> categories;
@@ -375,6 +388,9 @@ private:
             return;
         // FL's "change Loop Starter genre": the loop is rolled again in the new genre (samples of the unlocked
         // channels, steps of all) and the tempo picked in its range
+        // FL 2025 change log (flchg-0366, round 190zc-W): "Stop playback when the Loop Starter genre is changed"
+        if (engine.getTransport().playing.load())
+            engine.stop();
         const auto genre = selectedGenre();
         const auto* g = data().config.find (genre);
         const auto bpm = g != nullptr ? loopstarter::pickTempo (*g, rng()) : engine.getSong().bpm;
@@ -396,9 +412,11 @@ private:
         const auto at = engine.getTransport().positionTicks.load();
         int track = -1;
         engine.editSong ([&] (Song& s) { track = loopstarter::sendToPlaylist (s, p, at); });
+        // (FL's title and sentence; round 190zc-W, UX-loopBrowser-D02: the next step under it)
         if (track < 0)
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Failed to insert track"),
-                                                    tr ("There aren't enough empty playlist tracks available."));
+                                                    tr ("There aren't enough empty playlist tracks available.") + "\n"
+                                                        + tr ("Move the playhead to an empty part of the Playlist (or clear a track there), then send again."));
         refresh();
     }
 
@@ -434,7 +452,7 @@ private:
         stepsButton.setEnabled (p >= 0);
         sendButton.setEnabled (p >= 0);
         info.setText (p >= 0 ? lynx::utf8text::toJuce (s.patterns[(std::size_t) p].name) + "  ·  " + juce::String (juce::roundToInt (s.bpm)) + " BPM"
-                             : tr ("The current pattern is not a Loop Starter pattern."),
+                             : tr ("The current pattern is not a Loop Starter pattern: click New loop, or pick a \"Loop Starter #\" pattern."),
                       juce::dontSendNotification);
 
         rows.clear();
@@ -464,6 +482,12 @@ private:
             ui::setHint (row->category, tr ("One-shot category: the kind of drum this channel plays"));
             row->dice.onClick = [this, ch] { replaceSamples (engine, { ch }); };
             ui::setHint (row->dice, tr ("Replace sample: the channel's sample with a similar other sample"));
+            row->menuArrow.onClick = [this, raw] {
+                if (raw->channel >= 0 && raw->channel < (int) engine.getSong().channels.size()
+                    && engine.getSong().channels[(std::size_t) raw->channel].loopStarterPattern >= 0)
+                    channelDiceMenu (engine, raw->channel).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&raw->menuArrow));
+            };
+            ui::setHint (row->menuArrow, tr ("Loop Starter menu of this channel: sound, steps, lock and one-shot category"));
             row->steps.setButtonText (tr ("Steps"));
             row->steps.onClick = [this, ch] { generateSteps (engine, { ch }); };
             ui::setHint (row->steps, tr ("Generate steps: new steps for this channel"));
@@ -471,7 +495,7 @@ private:
             row->locked.setToggleState (c.loopStarterLocked, juce::dontSendNotification);
             row->locked.onClick = [this, raw] { setLocked (engine, raw->channel, raw->locked.getToggleState()); };
             ui::setHint (row->locked, tr ("Locked: don't replace the channel's sample when all samples are replaced"));
-            for (auto* comp : std::initializer_list<juce::Component*> { &row->name, &row->category, &row->dice, &row->steps, &row->locked })
+            for (auto* comp : std::initializer_list<juce::Component*> { &row->name, &row->category, &row->dice, &row->menuArrow, &row->steps, &row->locked })
             {
                 comp->setWantsKeyboardFocus (false);
                 addAndMakeVisible (comp);

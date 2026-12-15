@@ -8,7 +8,7 @@ source: 9f3db1c1e6
 1. LYNX SHARE'i başlatın. İlk açılışta bir karşılama kartı nereden geldiğinizi sorar.
 2. `BandLab, FL Studio Mobile veya GarageBand` düğmesine tıklayın. Pencere Basit yerleşime geçer ve bir Drums izine bir başlangıç beat'i yerleştirilir.
 
-Kart olmadan `Görünüm › Yerleşim stili › Basit iş akışı` yolunu seçin, `+ Parça ekle` düğmesine, sonra `Davullar` düğmesine tıklayın ve başlangıç beat'lerinden birini seçin. Aynı menü yerleşimleri istediğiniz zaman değiştirir. Proje olduğu gibi kalır.
+Kart olmadan `Görünüm › Yerleşim stili › Basit iş akışı` yolunu seçin, `+ İz ekle` düğmesine, sonra `Davullar` düğmesine tıklayın ve başlangıç beat'lerinden birini seçin. Aynı menü yerleşimleri istediğiniz zaman değiştirir. Proje olduğu gibi kalır.
 
 ## Beat'i çalın
 

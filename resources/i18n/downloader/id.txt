@@ -6,10 +6,10 @@ countries: id
 # After editing, run: python3 tools/make_i18n.py
 
 "The file is larger than expected." = "Berkas lebih besar dari yang diharapkan."
-"The downloader has no release file for this computer." = "Pengunduh tidak punya berkas rilis untuk komputer ini."
+"The downloader has no release file for this computer." = "Pengunduh tidak memiliki berkas rilis untuk komputer ini."
 "GitHub's answer about the downloader's release could not be read." = "Jawaban GitHub tentang rilis pengunduh tidak dapat dibaca."
-"The downloader's release has no file for this computer ({0})." = "Rilis pengunduh tidak punya berkas untuk komputer ini ({0})."
-"The downloader's release has no checksums (SHA2-256SUMS), so nothing was installed." = "Rilis pengunduh tidak punya checksum (SHA2-256SUMS), jadi tidak ada yang terpasang."
+"The downloader's release has no file for this computer ({0})." = "Rilis pengunduh tidak memiliki berkas untuk komputer ini ({0})."
+"The downloader's release has no checksums (SHA2-256SUMS), so nothing was installed." = "Rilis pengunduh tidak memiliki checksum (SHA2-256SUMS), jadi tidak ada yang terpasang."
 "The downloader's checksums don't list {0}, so nothing was installed." = "Checksum pengunduh tidak mencantumkan {0}, jadi tidak ada yang terpasang."
 "The downloaded file does not match the release's SHA-256 checksum, so it was deleted and nothing was installed." = "Berkas yang diunduh tidak cocok dengan checksum SHA-256 rilis, jadi dihapus dan tidak ada yang terpasang."
 "Install the downloader" = "Pasang pengunduh"
@@ -62,10 +62,10 @@ countries: id
 "Downloading with the downloader... {0} MB" = "Mengunduh dengan pengunduh... {0} MB"
 
 # round 190xc: the JavaScript runtime (Deno) some sites need
-"The JavaScript runtime has no release file for this computer." = "Runtime JavaScript tidak punya berkas rilis untuk komputer ini."
+"The JavaScript runtime has no release file for this computer." = "Runtime JavaScript tidak memiliki berkas rilis untuk komputer ini."
 "GitHub's answer about the JavaScript runtime's release could not be read." = "Jawaban GitHub tentang rilis runtime JavaScript tidak dapat dibaca."
-"The JavaScript runtime's release has no file for this computer ({0})." = "Rilis runtime JavaScript tidak punya berkas untuk komputer ini ({0})."
-"The JavaScript runtime's release has no checksum for {0}, so nothing was installed." = "Rilis runtime JavaScript tidak punya checksum untuk {0}, jadi tidak ada yang dipasang."
+"The JavaScript runtime's release has no file for this computer ({0})." = "Rilis runtime JavaScript tidak memiliki berkas untuk komputer ini ({0})."
+"The JavaScript runtime's release has no checksum for {0}, so nothing was installed." = "Rilis runtime JavaScript tidak memiliki checksum untuk {0}, jadi tidak ada yang dipasang."
 "The JavaScript runtime's release lists two different checksums for {0}, so nothing was installed." = "Rilis runtime JavaScript mencantumkan dua checksum berbeda untuk {0}, jadi tidak ada yang dipasang."
 "The JavaScript runtime's release file does not hold {0}." = "Berkas rilis runtime JavaScript tidak berisi {0}."
 "Install the JavaScript runtime" = "Pasang runtime JavaScript"

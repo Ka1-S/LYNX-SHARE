@@ -1,5 +1,5 @@
 ---
-source: 7c87f88c07
+source: 7a067620a3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Es gibt zwei Wege, mit anderen an einem Projekt zu arbeiten, und beide stehen unter `Datei › Online-Session`. Ein Paket ist eine Datei, die du an einen Freund schickst, der einen Part zurückschickt. Es braucht kein Netzwerk, kein Konto und keinen Server. Eine Live-Session verbindet alle über das Internet mit dem LYNX-SHARE-Relay, und jede Änderung erreicht alle. Bis zu 4 Personen arbeiten an einem Projekt, du eingeschlossen.
@@ -70,6 +70,8 @@ Das Menü `Datei › Online-Session` hat diese Befehle, solange eine Session lä
 | `Live-Session beenden` | Für den Host. Alle verlassen die Session, und der Code funktioniert nicht mehr |
 | `Live-Session verlassen` | Für einen Gast. Dein Part des Projekts bleibt bei dir |
 
+Der Chat behält die letzten 300 Nachrichten. Wer spät beitritt oder nach einem Verbindungsabbruch zurückkommt, bekommt sie vom Host. Der Chat wird nicht mit dem Projekt gespeichert: Wenn die Session endet, ist er weg, also kopiere vorher, was du behalten willst.
+
 Unter `Personen und Rechte...` bekommt jede Person eine von vier Rollen: `Die eigenen Kanäle, Patterns, Inserts und Zeilen`, `Die eigenen Parts + Tempo und Projekteinstellungen`, `Alles` oder `Nur zuhören (keine Änderungen)`. Eine Berechtigung auszuschalten löscht nie etwas. Die fünfte Wahl, `Aus der Session entfernen`, nimmt die Person aus der Session. Standardmäßig bekommt die Session dann einen neuen Einladungscode für neue Beitritte, und wer noch drin ist, macht weiter; `Denselben Code behalten` behält den alten.
 
 ### Grenzen des Chats
@@ -96,13 +98,13 @@ In einer Live-Session kann der Host die Gäste Plugins nutzen lassen, die nur de
 Der Host geht so vor:
 
 1. Wähle `Datei › Online-Session › Plugins mit Gästen teilen...`.
-2. Hake die Plugins an, die geteilt werden sollen. `In deinen Plugins suchen` schränkt die Liste ein. Nichts wird geteilt, solange du es nicht anhakst.
+2. Hake die Plugins an, die geteilt werden sollen. `In Ihren Plugins suchen` schränkt die Liste ein. Nichts wird geteilt, solange du es nicht anhakst.
 
 Ein Gast geht so vor:
 
 1. Öffne das Plugin-Menü eines deiner Channels oder Effekt-Slots. Die geteilten Plugins stehen zuerst, unter `Auf dem Computer von <host>`.
 2. Wähle eines. Sein Fenster listet die Parameter des Plugins als Slider auf, mit `Parameter suchen`.
-3. Füge Noten hinzu und bewege die Slider. Das Fenster zeigt `Updating...`, während der Rechner des Hosts rendert, danach `Aktuell`.
+3. Füge Noten hinzu und bewege die Slider. Das Fenster zeigt `Aktualisieren...`, während der Rechner des Hosts rendert, danach `Aktuell`.
 
 - Das Plugin bleibt auf dem Rechner des Hosts und läuft unter der Lizenz des Hosts. LYNX SHARE sendet nie das Plugin, seine Dateien, seine Presets oder seine Lizenz.
 - Der Gast hört ein Render, das den Noten und Werten nach einem Moment folgt. Es wird nicht live gespielt, und der Gast bekommt nicht das eigene Fenster des Plugins.
@@ -116,7 +118,7 @@ Kosten und Grenzen:
 - Die Slider-Bewegungen eines Gasts werden gesammelt und einige Male pro Sekunde geschrieben, nicht bei jeder Mausbewegung. Der Host nimmt von jedem Gast höchstens 40 Parameteränderungen pro Sekunde an, mit einem kurzen Schub von bis zu 120. Darüber hinaus werden Änderungen abgelehnt, bis sich das Kontingent wieder füllt, ein sehr schneller Sweep kann also in Stufen ankommen.
 - Der Host kann höchstens 32 Plugins gleichzeitig teilen. Ein Plugin listet höchstens 1024 Parameter auf.
 - Nur Noten, Automation und Parameterwerte von 0 bis 1 gehen zum Host. Der eigene gespeicherte Zustand eines Plugins, Presets und Dateien nicht.
-- Der Gast hört ein Render, eine Änderung ist also nach einem Moment zu hören. Der Editor zeigt `Gespielt von <host>`, und seine Statuszeile zeigt `Updating...`, während der Host rendert.
+- Der Gast hört ein Render, eine Änderung ist also nach einem Moment zu hören. Der Editor zeigt `Gespielt von <host>`, und seine Statuszeile zeigt `Aktualisieren...`, während der Host rendert.
 
 ## Was über das Netzwerk geht
 
@@ -135,6 +137,7 @@ Eine Live-Session verbindet sich nur, solange du in einer bist. Alles läuft üb
 - Die Linux-Version kann seit 0.1.26 eine Live-Session hosten.
 - In einer Live-Session holen Rückgängig und Wiederholen nur deine eigenen Änderungen zurück.
 - Jeder mit dem Einladungscode kann um Beitritt bitten, aber erst nachdem der Host ihn hereingelassen hat.
+- Im Offline-Modus (`Optionen › Allgemeine Einstellungen...`, `Offline-Modus`) verbindet sich LYNX SHARE nicht, daher kannst du keine Live-Session starten oder ihr beitreten. Ein Projekt als Paket zu senden funktioniert weiterhin.
 
 ## Siehe auch
 

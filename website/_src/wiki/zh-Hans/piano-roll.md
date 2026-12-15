@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![钢琴卷帘](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 | LFO | `Alt+O` | 把 LFO 形状写入音符电平。右键单击 `周期` 滑块可得到从 1 步到 512 步的列表 |
 
 ![钢琴卷帘的 Chopper：切分样式、Time mul 以及它为新音符设置的参数](/assets/img/wiki/chopper.webp)
+
+## 和弦
+
+- **和弦印章。** 工具栏上的 `和弦印章` 框用于选择和弦。之后铅笔每点一次，都会在点击的琴键上写入整个和弦。Piano roll 菜单中的 `和弦印章：所点琴键为最高音` 会改为向下构建和弦。`Shift+N` 回到单音。
+- **和弦助手（LYNX）。** 选中一个和弦，在 Piano roll 的菜单中选择 `工具 › 和弦助手...`。窗口会显示这个和弦暗示的调、相关的调以及它们借出的和弦，按从常见到少见排列。指向一个和弦可以听到这个进行，点击它则把它加到所选内容之后。
+- **和弦轨道（LYNX）。** 播放列表 `视图` 菜单中的 `Chord lane (LYNX)` 会在轨道上方显示歌曲的和弦。双击该轨道可以添加和弦，右键单击则有 `从音符检测和弦` 和 `从所选音频片段检测和弦`。音频片段的菜单中也有 `检测和弦到和弦轨`。
 
 ## MIDI 工具和脚本
 

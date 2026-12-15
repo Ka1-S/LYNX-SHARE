@@ -1,5 +1,5 @@
 ---
-source: 1e00c06b75
+source: ab7feb140b
 ---
 ![La ventana de exportación con WAV seleccionado: rango, cola y archivos a la izquierda, formato a la derecha, opciones de mezcla debajo](/assets/img/wiki/export.webp)
 
@@ -55,13 +55,54 @@ Los botones eligen el formato. M4A solo se ofrece donde el sistema tiene un codi
 | `Información de tempo`, `Marcadores de bucle`, `Marcadores de la playlist` | Solo WAV: guardan en el archivo el tempo, el bucle y los marcadores de la Playlist |
 | `Mostrar archivo(s) al terminar` | Abre el gestor de archivos en el resultado |
 
+## Calidad de exportación: qué puede sonar distinto de la reproducción
+
+Una exportación renderiza más rápido que en tiempo real y, con `HQ para todos los plugins` activado (por defecto), algunos plugins integrados pasan a un modo de render más fino, como hacen en FL Studio. El archivo puede entonces diferir un poco de lo que oíste al reproducir. Estos son los que cambian:
+
+| Plugin | En la exportación |
+|---|---|
+| Sampler, clips de audio, Slicex | Interpolación sinc de 32 puntos en lugar del ajuste `Calidad de remuestreo` (24 puntos por defecto) |
+| Sytrus (también dentro de Vocodex) | El sobremuestreo de render del patch y tablas más finas: la mayoría de los patches van sobremuestreados 8 veces |
+| 3x Osc | El render HQ de FL Studio: los osciladores antialias renderizan varias copias desfasadas |
+| Fruity Granulizer | Sinc de 32 puntos en lugar de 24 |
+| Wave Traveller | Un sinc de 256 taps en lugar de una curva de 6 puntos |
+| Ogun | Calidad 4, sea cual sea la del patch |
+| Love Philter | Sobremuestreo doble, con pasos más finos |
+| Fast Dist, la distorsión de Fruit Kick, Fruity WaveShaper | La curva de modelado interpolada; el interruptor HQ de WaveShaper se fuerza a activado |
+
+Con `HQ para todos los plugins` desactivado, la exportación usa la calidad de reproducción de todos ellos, así que el archivo coincide con lo que oíste. Una exportación en tiempo real (a través del hardware) siempre suena con la calidad de reproducción.
+
+Algunas cosas cambian en toda exportación, diga lo que diga `HQ para todos los plugins`:
+
+- Sawer, SimSynth, Drumaxx y PoiZone renderizan en los pasos propios de FL Studio, de un tick del PPQ del proyecto, como hace el render de FL Studio. Al reproducir, siguen el búfer de audio.
+- LYNX SoundFont y el audio del video esperan a que sus archivos terminen de cargarse, para que no falte nada al principio.
+- Los samplers que conservan el tono al estirarse reciben un pitch shifter para todas las voces a la vez, para que ninguna nota empiece tarde.
+
+## Dither
+
+`Dither` añade un ruido mínimo antes de redondear las muestras a 16 o 24 bits. Convierte el error de redondeo, que seguiría a la música y puede sonar como un zumbido granuloso en los fundidos suaves, en un siseo constante muy por debajo de la música.
+
+| Opción | Qué hace |
+|---|---|
+| `Desact.` | Las muestras solo se redondean. Elígelo cuando el archivo pasa a otro programa que trabaja con más profundidad |
+| `TPDF` | Ruido triangular de ±1 paso del último bit, el dither estándar. El siseo es plano en todo el espectro |
+| `TPDF + noise shaping` | El mismo ruido, con el error de redondeo empujado hacia las frecuencias más altas, donde el oído es menos sensible. Es el valor por defecto |
+
+El dither solo se aplica a WAV, FLAC y AIFF de 16 y 24 bits. Los archivos de 32 bits en coma flotante conservan cada valor exacto, y los codificadores MP3, OGG y M4A hacen su propio redondeo. El ruido del dither siempre empieza igual, así que dos exportaciones de la misma canción son idénticas.
+
+## Calidad de remuestreo
+
+Un sample reproducido a otro tono, o a una frecuencia de muestreo distinta de la suya, tiene que leerse entre sus valores guardados. `Configuración › Audio › Calidad de remuestreo` elige cómo, como el ajuste de FL Studio: `Lineal de 2 puntos` y `Hermite de 6 puntos` son los más baratos, las opciones `sinc` son más limpias y, cuantos más puntos, menos aliasing en tonos agudos pero más CPU. El valor por defecto, sinc de 24 puntos, es el de FL Studio. A partir de 64 puntos el coste de CPU crece mucho al reproducir.
+
+El ajuste es para la reproducción. Con `HQ para todos los plugins` activado, una exportación usa sinc de 32 puntos, como el render de FL Studio. Desactivado, la exportación usa el ajuste.
+
 ## Stems y pistas
 
 ![La ventana de exportación en FLAC con un archivo por insert del mixer, nueve archivos en total](/assets/img/wiki/export-flac-stems.webp)
 
 `Archivos` tiene tres modos de stems:
 
-- `Uno por insert (stems)`: un archivo por cada insert que recibe sonido.
+- `Uno por insert del Mixer (stems)`: un archivo por cada insert que recibe sonido.
 - `Uno por canal (stems)`: un archivo por cada canal que suena.
 - `Uno por canal, solo instrumentos (sin envíos ni buses)`.
 
@@ -100,8 +141,10 @@ El `.dawproject` contiene pistas, carpetas, clips, notas, audio con sus marcador
 - `Dither` aparece atenuado en MP3, OGG, M4A y WAV de 32 bits, y las opciones de tempo y marcadores aparecen atenuadas en todos los formatos salvo WAV.
 - Con `Selección de la Playlist` y sin selección en la Playlist, se renderiza toda la canción. La ventana te avisa.
 - Si el insert Master está silenciado, la ventana avisa de que el archivo quedará en silencio.
-- `Escribir también un vídeo con esta mezcla` aparece solo cuando el proyecto tiene una pista de vídeo, y necesita FFmpeg.
+- `Escribir también un video con esta mezcla` aparece solo cuando el proyecto tiene una pista de video, y necesita FFmpeg.
 - `Renderizar a través del hardware en tiempo real` aparece solo cuando el proyecto tiene un insert de hardware activo. Esa exportación dura tanto como la canción.
+- Excesos: los archivos de 16 y 24 bits y MP3, OGG y M4A recortan a escala completa cualquier muestra por encima de ella (0 dBFS), lo que puede sonar áspero. Un WAV de 32 bits en coma flotante conserva los excesos, así que se puede bajar después sin daño. Mira [Margen y excesos](/wiki/mixer/#headroom-and-overs).
+- Pruebas de nulo: dos exportaciones del mismo proyecto son idénticas, muestra a muestra. Fruity Reeverb 2 añade una constante de 10⁻²⁰ (unos −400 dB) dentro de su tanque para que su cola no ralentice la CPU (números desnormalizados), así que en una parte en silencio un nulo contra otro render puede mostrar un residuo así de pequeño. Está muy por debajo de lo que un archivo puede guardar.
 - El render a audio, donde un insert se convierte en un clip de audio, suena unos 5 dB más fuerte que el insert que reemplaza en esta versión.
 - Para llevar un proyecto a otro ordenador, `Archivo › Reunir todo y guardar` copia a la carpeta del proyecto los samples y grabaciones que están fuera de ella (`Archivo › Reunir y guardar siempre` lo hace en cada guardado), y `Archivo › Exportar › Paquete de loops comprimido...` pone el proyecto y todos los archivos que usa en un solo `.zip`.
 

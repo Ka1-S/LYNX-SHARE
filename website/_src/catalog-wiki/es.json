@@ -251,7 +251,7 @@
 "Nivel de salida, modo mono o poli, legato, el número de voces (de 2 a 12) y el número de voces apiladas."
 ],
 [
-"Modulation matrix",
+"Matriz de modulación",
 "Fuentes: las envolventes y los LFO de cada motor, velocity, tecla, pitch bend, presión, rueda de modulación, aleatorio y la afinación, el deslizamiento y la presión de nota MPE. Destinos: las perillas de ambos motores."
 ]
 ],
@@ -538,7 +538,7 @@
 "Un LFO sincronizado al tempo con velocidad, forma, cantidad y destino."
 ],
 [
-"Choir",
+"Coro",
 "Hasta cuatro copias desafinadas por voz, con escala, desafinación y apertura estéreo."
 ],
 [
@@ -3079,7 +3079,7 @@
 "Énfasis alrededor del corte."
 ],
 [
-"Pasa bajos",
+"Paso bajo",
 "Nivel de la salida de paso bajo."
 ],
 [
@@ -3087,7 +3087,7 @@
 "Nivel de la salida de paso de banda. Desactivado por defecto."
 ],
 [
-"Pasa altos",
+"Paso alto",
 "Nivel de la salida de paso alto."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Ataque y liberación del seguidor de envolvente. USE1 hace que siga la salida de la unidad 1 en lugar de la entrada del plugin."
 ],
 [
-"CENTER",
+"CENTRO",
 "Elimina el desfase de DC de la salida."
 ],
 [
@@ -4804,7 +4804,7 @@
 "Open, Cerrar, Rango, Retención, Ataque y Liberación, con un medidor al lado."
 ],
 [
-"Transient shaper",
+"Modelador de transitorios",
 "Ganancia, Velocidad y Cantidad, con los botones Invertir y Escuchar."
 ],
 [
@@ -7148,11 +7148,11 @@
 "Número de líneas de retardo."
 ],
 [
-"Pasa altos",
+"Paso alto",
 "Filtro de paso alto."
 ],
 [
-"Pasa bajos",
+"Paso bajo",
 "Filtro de paso bajo."
 ],
 [
@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analiza un sample y lo convierte en notas, y te deja editar el tono, los formantes, el volumen y el timing de cada una. Como en FL Studio, deja pasar sin cambios el audio en vivo. En modo esclavo reproduce el sample editado desde el inicio de la canción.",
 "controls": [
 [
@@ -8841,7 +8841,7 @@
 "Ganancia de más o menos 24 dB."
 ],
 [
-"Pasa altos",
+"Paso alto",
 "Desactivado, o de 20 a 300 Hz."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Nivel de salida, mostrado en dB."
 ],
 [
-"Meters",
+"Medidores",
 "Muestran el nivel de los canales izquierdo y derecho."
 ]
 ],
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Uno de los procesadores de notas VFX del Patcher de FL Studio. No tiene sonido propio. Lee el color de nota de cada nota entrante, que es el mismo que su canal MIDI, y la enruta. Úsalo en un Patcher entre una fuente y los instrumentos.",
 "controls": [
 [
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance es el bailarín propio de LYNX SHARE, en el papel del plugin de FL del mismo nombre; su editor se titula LYNX Dance. No produce sonido; las notas del canal eligen el movimiento. Puedes arrastrar al bailarín para colocarlo y hacer clic derecho sobre él para ver sus movimientos. También puede mostrar una hoja de sprites hecha para Fruity Dance en lugar del bailarín de LYNX SHARE.",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy es una pantalla que pones en un slot de insert para ver la señal. No cambia el sonido. Uno nuevo empieza en modo espectro, y un Wave Candy de un proyecto importado de FL Studio se abre en el modo de pantalla que indica su estado guardado. Los knobs bajo la pantalla cambian según el modo.",
 "controls": [
 [

@@ -19,7 +19,7 @@ source: d1745d3bfa
 ![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
 
 1. 選擇 `檢視 › 版面樣式`。
-2. 選 `模式工作流程（預設）`、`片段啟動工作流程` 或 `簡易工作流程`。
+2. 選 `樣式工作流程（預設）`、`片段啟動工作流程` 或 `簡易工作流程`。
 3. 視窗變了，專案沒變。起始節拍現在是 Channel rack 中的一個樣式，也是播放清單中的一個片段。
 
 ![同一首歌在模式版面中](/assets/img/learn/switch-layouts-3.webp)

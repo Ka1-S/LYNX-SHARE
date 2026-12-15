@@ -1,5 +1,5 @@
 ---
-source: 1e00c06b75
+source: ab7feb140b
 ---
 ![Het exportvenster met WAV gekozen: bereik, staart en bestanden links, formaat rechts, mixopties eronder](/assets/img/wiki/export.webp)
 
@@ -55,6 +55,47 @@ De knoppen kiezen het formaat. M4A is er alleen als het systeem een AAC-encoder 
 | `Tempo-informatie`, `Loopmarkeringen`, `Playlistmarkeringen` | Alleen WAV: slaan het tempo, de loop en de markers van de Playlist op in het bestand |
 | `Bestand(en) tonen na voltooiing` | Opent de bestandsbeheerder op het resultaat |
 
+## Exportkwaliteit: wat anders kan klinken dan het afspelen
+
+Een export rendert sneller dan realtime, en met `HQ voor alle plugins` aan (standaard) schakelen een paar ingebouwde plugins naar een fijnere rendermodus, zoals in FL Studio. Het bestand kan dan iets anders klinken dan wat je tijdens het afspelen hoorde. Deze veranderen:
+
+| Plugin | In de export |
+|---|---|
+| Sampler, audioclips, Slicex | 32-punts sinc-interpolatie in plaats van de instelling `Resamplingkwaliteit` (standaard 24 punten) |
+| Sytrus (ook in Vocodex) | De render-oversampling van de patch en fijnere tabellen: de meeste patches draaien 8x overgesampled |
+| 3x Osc | De HQ-render van FL Studio: anti-aliasing-oscillatoren renderen meerdere in fase verschoven kopieën |
+| Fruity Granulizer | 32-punts sinc in plaats van 24 punten |
+| Wave Traveller | Een sinc met 256 taps in plaats van een 6-puntscurve |
+| Ogun | Kwaliteit 4, wat de patch ook zegt |
+| Love Philter | Twee keer overgesampled, met fijnere stappen |
+| Fast Dist, de distortion van Fruit Kick, Fruity WaveShaper | De interpolerende shapercurve; de HQ-schakelaar van WaveShaper gaat aan |
+
+Met `HQ voor alle plugins` uit gebruikt de export bij al deze plugins de afspeelkwaliteit, zodat het bestand overeenkomt met wat je hoorde. Een realtime-export (via de hardware) speelt altijd in afspeelkwaliteit.
+
+Sommige dingen veranderen bij elke export, wat `HQ voor alle plugins` ook zegt:
+
+- Sawer, SimSynth, Drumaxx en PoiZone renderen in de eigen stappen van FL Studio, elk één tick van de PPQ van het project, zoals de render van FL Studio. Tijdens het spelen volgen ze de audiobuffer.
+- LYNX Soundfont en het geluid van de video wachten tot hun bestanden helemaal geladen zijn, zodat er aan het begin niets ontbreekt.
+- Samplers die bij het rekken hun toonhoogte houden, krijgen voor alle stemmen tegelijk een pitchshifter, zodat geen noot te laat begint.
+
+## Dither
+
+`Dither` voegt een heel kleine ruis toe voordat de samples worden afgerond op 16 of 24 bit. Het verandert de afrondingsfout, die de muziek kan volgen en bij zachte fades als een krassend gezoem kan klinken, in een gelijkmatige ruis ver onder de muziek.
+
+| Keuze | Wat het doet |
+|---|---|
+| `Uit` | De samples worden alleen afgerond. Kies dit als het bestand naar een ander programma gaat dat met een hogere bitdiepte werkt |
+| `TPDF` | Driehoekige ruis van ±1 stap van de laatste bit, de standaard-dither. De ruis is vlak over het hele spectrum |
+| `TPDF + noise shaping` | Dezelfde ruis, waarbij de afrondingsfout naar de hoogste frequenties wordt geschoven, waar het oor het minst gevoelig is. Dit is de standaard |
+
+Dither geldt alleen voor 16- en 24-bit WAV, FLAC en AIFF. 32-bit float-bestanden houden elke waarde exact, en de encoders van MP3, OGG en M4A ronden zelf af. De dither-ruis begint altijd hetzelfde, dus twee exports van hetzelfde nummer zijn identiek.
+
+## Resamplingkwaliteit
+
+Een sample dat op een andere toonhoogte of met een andere samplefrequentie dan zijn eigen speelt, moet tussen zijn opgeslagen waarden worden gelezen. `Instellingen › Audio › Resamplingkwaliteit` bepaalt hoe, net als de instelling van FL Studio: `2-punts lineair` en `6-punts Hermite` zijn het lichtst, de `sinc`-opties zijn schoner, en hoe meer punten, hoe minder aliasing bij hoge toonhoogtes maar hoe meer CPU. De standaard, 24-punts sinc, is die van FL Studio. Vanaf 64 punten stijgen de CPU-kosten tijdens het afspelen sterk.
+
+De instelling geldt voor het afspelen. Met `HQ voor alle plugins` aan gebruikt een export 32-punts sinc, zoals de render van FL Studio. Staat het uit, dan gebruikt de export de instelling.
+
 ## Stems en tracks
 
 ![Het exportvenster ingesteld op FLAC met één bestand per mixer-insert, in totaal negen bestanden](/assets/img/wiki/export-flac-stems.webp)
@@ -102,6 +143,8 @@ De `.dawproject` bevat tracks, mappen, clips, noten, audio met zijn warpmarkers,
 - Als de Master-insert gemute is, waarschuwt het venster dat het bestand stil zal zijn.
 - `Ook een video met deze mix schrijven` verschijnt alleen als het project een videotrack heeft, en het heeft FFmpeg nodig.
 - `Realtime via de hardware renderen` verschijnt alleen als het project een actieve hardware-insert heeft. Die export duurt zo lang als het nummer.
+- Overs: 16-bit- en 24-bit-bestanden en MP3, OGG en M4A knippen elke sample boven volle schaal (0 dBFS) af op volle schaal, wat hard kan klinken. Een 32-bit float WAV houdt de overs, zodat je hem later zonder schade zachter kunt maken. Zie [Headroom en overs](/wiki/mixer/#headroom-and-overs).
+- Nultests: twee exports van hetzelfde project zijn sample voor sample identiek. Fruity Reeverb 2 telt in zijn tank een constante van 10⁻²⁰ (ongeveer −400 dB) op, zodat zijn uitsterven de CPU niet afremt (denormale getallen); in een stil deel kan een nultest tegen een andere render daarom zo'n klein restje tonen. Het ligt ver onder alles wat een bestand kan opslaan.
 - Renderen naar audio, waarbij een insert naar een audioclip wordt gebounced, klinkt in deze versie ongeveer 5 dB luider dan de insert die het vervangt.
 - Om een project naar een andere computer te verhuizen, kopieert `Bestand › Alles verzamelen en opslaan` de samples en opnames van buiten de projectmap erin (`Bestand › Altijd verzamelen en opslaan` doet dat bij elke keer opslaan), en zet `Bestand › Exporteren › Gezipt looppakket...` het project en elk bestand dat het gebruikt in één `.zip`.
 

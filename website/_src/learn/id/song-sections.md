@@ -21,8 +21,8 @@ source: b13b4e7231
 
 ![Menu sebuah bagian](/assets/img/learn/song-sections-3.webp)
 
-- Klik kanan sebuah bagian untuk `Ganti nama...`, `Duplikat`, `Ulangi bagian ini`, `Pilih klipnya`, dan perintah hapus.
-- Klik kanan jalurnya untuk `Tambah bagian di akhir`, `Bagian dari penanda`, dan `Buat adegan dari bagian` (untuk tata letak peluncuran klip).
+- Klik kanan sebuah bagian untuk `Ganti nama...`, `Duplikat`, `Ulangi bagian ini`, `Pilih clip-nya`, dan perintah hapus.
+- Klik kanan jalurnya untuk `Tambah bagian di akhir`, `Bagian dari marker`, dan `Buat adegan dari bagian` (untuk tata letak peluncuran klip).
 
 Di tata letak Pattern, jalur Sections adalah tambahan LYNX: aktifkan di `Opsi › Ekstra LYNX...`.
 

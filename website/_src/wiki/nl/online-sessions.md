@@ -1,5 +1,5 @@
 ---
-source: 7c87f88c07
+source: 7a067620a3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Er zijn twee manieren om met anderen aan een project te werken, en beide staan onder `Bestand › Online sessie`. Een pakket is een bestand dat je naar een vriend stuurt, die een deel terugstuurt. Het heeft geen netwerk, account of server nodig. Een livesessie verbindt iedereen via internet door het LYNX SHARE-relay, en elke wijziging bereikt iedereen. Aan één project doen maximaal 4 mensen mee, jou meegerekend.
@@ -70,6 +70,8 @@ Het menu `Bestand › Online sessie` heeft deze opdrachten zolang een sessie loo
 | `Livesessie beëindigen` | Voor de host. Iedereen vertrekt en de code werkt niet meer |
 | `Livesessie verlaten` | Voor een gast. Jouw deel van het project blijft bij jou |
 
+De chat bewaart de laatste 300 berichten. Wie laat deelneemt of na een verbroken verbinding terugkomt, krijgt ze van de host. De chat wordt niet met het project opgeslagen: als de sessie eindigt is hij weg, dus kopieer eerst wat je wilt bewaren.
+
 In `Mensen en rechten...` krijgt elke persoon een van vier rollen: `De eigen kanalen, patterns, inserts en rijen`, `De eigen delen + tempo en projectinstellingen`, `Alles` of `Alleen luisteren (geen bewerkingen)`. Een toestemming uitzetten verwijdert nooit iets. De vijfde keuze, `Uit de sessie verwijderen`, haalt de persoon uit de sessie. Standaard krijgt de sessie dan een nieuwe uitnodigingscode voor nieuwe deelnemers, en wie nog in de sessie zit gaat door. `Dezelfde code houden` houdt de oude code.
 
 ### Limieten van de chat
@@ -102,7 +104,7 @@ Een gast doet dit:
 
 1. Open het pluginmenu van een van je kanalen of effectslots. De gedeelde plugins staan bovenaan, onder `Op de computer van <host>`.
 2. Kies er een. In zijn venster staan de parameters van de plugin als schuifregelaars, met `Parameters zoeken`.
-3. Voeg noten toe en beweeg de schuifregelaars. Het venster toont `Updating...` terwijl de computer van de host rendert, daarna `Bijgewerkt`.
+3. Voeg noten toe en beweeg de schuifregelaars. Het venster toont `Bijwerken...` terwijl de computer van de host rendert, daarna `Bijgewerkt`.
 
 - De plugin blijft op de computer van de host en draait onder de licentie van de host. LYNX SHARE stuurt de plugin, zijn bestanden, zijn presets of zijn licentie nooit door.
 - De gast hoort een render die na een moment de noten en waarden volgt. Het wordt niet live afgespeeld en de gast krijgt het eigen venster van de plugin niet.
@@ -116,7 +118,7 @@ Kosten en limieten:
 - De schuifbewegingen van een gast worden verzameld en een paar keer per seconde weggeschreven, niet bij elke muisbeweging. De host accepteert van elke gast maximaal 40 parameterwijzigingen per seconde, met een korte uitbarsting van maximaal 120. Daarboven worden wijzigingen geweigerd totdat de ruimte weer is aangevuld, dus een heel snelle sweep kan in stappen aankomen.
 - De host kan maximaal 32 plugins tegelijk delen. Een plugin toont maximaal 1024 parameters.
 - Alleen noten, automatisering en parameterwaarden van 0 tot 1 gaan naar de host. De eigen opgeslagen status, presets en bestanden van een plugin niet.
-- De gast hoort een render, dus een wijziging is pas na een moment te horen. De editor toont `Gespeeld door <host>`, en de statusregel toont `Updating...` terwijl de host rendert.
+- De gast hoort een render, dus een wijziging is pas na een moment te horen. De editor toont `Gespeeld door <host>`, en de statusregel toont `Bijwerken...` terwijl de host rendert.
 
 ## Wat er over het netwerk gaat
 
@@ -135,6 +137,7 @@ Een livesessie maakt alleen verbinding zolang je in een sessie zit. Alles gaat v
 - De Linux-versie kan sinds 0.1.26 een livesessie hosten.
 - In een livesessie brengen ongedaan maken en opnieuw alleen je eigen bewerkingen terug.
 - Iedereen met de uitnodigingscode kan vragen om deel te nemen, maar pas nadat de host hem binnenlaat.
+- In de offlinemodus (`Opties › Algemene instellingen...`, `Offlinemodus`) maakt LYNX SHARE geen verbinding, dus kun je geen livesessie starten of eraan deelnemen. Een project als pakket sturen werkt nog wel.
 
 ## Gerelateerd
 

@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Piano roll](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ Piano roll'un `Araçlar` menüsü FL Studio'nun nota araçlarını diyalog olara
 | LFO | `Alt+O` | Bir nota seviyesine LFO şekli yazar. Bir `Periyot` kaydırıcısına sağ tıklayınca 1 step'ten 512 step'e kadar bir liste çıkar |
 
 ![Piano roll'un Chopper'ı: bir kesme deseni, Time mul ve yeni notalara verdiği seviyeler](/assets/img/wiki/chopper.webp)
+
+## Akorlar
+
+- **Akor damgası.** Araç çubuğundaki `Akor damgası` kutusu bir akor seçer. Kalemle her tıklama o zaman tüm akoru tıklanan tuşa yazar. Piano roll menüsündeki `Akor damgası: tıklanan tuş en üst notadır` akoru aşağı doğru kurar. `Shift+N` tek notalara döner.
+- **Akor yardımcısı (LYNX).** Bir akor seçin ve Piano roll menüsünde `Araçlar › Akor yardımcısı...` seçeneğini seçin. Pencere akorun işaret ettiği tonu, ilgili tonları ve onların ödünç verdiği akorları, yaygından nadire doğru gösterir. Geçişi duymak için bir akorun üzerine gelin, seçimin ardına eklemek için ona tıklayın.
+- **Akor şeridi (LYNX).** Playlist'in `Görünüm` menüsündeki `Chord lane (LYNX)` şarkının akorlarını izlerin üstünde gösterir. Akor eklemek için şeride çift tıklayın ya da `Notalardan akorları algıla` ve `Seçili ses klibinden akorları algıla` için sağ tıklayın. Bir ses klibinin menüsünde de `Akorları akor şeridine algıla` vardır.
 
 ## MIDI araçları ve script'ler
 

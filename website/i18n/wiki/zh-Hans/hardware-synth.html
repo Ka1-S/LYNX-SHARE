@@ -10,7 +10,7 @@
 <p>LYNX SHARE 会计算你本该在何时听到每个音符：块的开始，加上缓冲区，加上音频设备的输出延迟，再加上它前面插件的延迟。它在那一刻发送消息。如果你的合成器的声音同时也经由音频设备播放，两者会保持一致。</p>
 <p>停止播放时仍被按住的音符会被结束，所以不会有音符悬挂。</p>
 <h2 id="what-does-not-work-yet">目前还不行的地方</h2>
-<ul><li>SysEx 消息不会发送到硬件端口。</li><li>在 Linux 上，消息发出时可能会晚几毫秒。设置了实时优先级后会更可靠，见<a href="/wiki/audio-setup/">音频设置</a>。</li><li>目前没有这样一种组合乐器：既向合成器发送 MIDI，又带延迟补偿地把它的音频接回来。请把合成器的音频接到一个输入上，并在混音台插入轨上使用它，或者使用<a href="/wiki/hardware-outputs/">硬件插入</a>。</li><li>这条路径是在没有真实端口的情况下，用一个替身测试的。如果它在你的设备上失败了，请报告。</li></ul>
+<ul><li>SysEx 消息不会发送到硬件端口。</li><li>在 Linux 上，消息发出时可能会晚几毫秒。设置了实时优先级后会更可靠，见<a href="/wiki/audio-setup/">音频设置</a>。</li><li>目前没有这样一种组合乐器：既向合成器发送 MIDI，又带延迟补偿地把它的音频接回来。请把合成器的音频接到一个输入上，并在混音器插入轨上使用它，或者使用<a href="/wiki/hardware-outputs/">硬件插入</a>。</li><li>这条路径是在没有真实端口的情况下，用一个替身测试的。如果它在你的设备上失败了，请报告。</li></ul>
 <p>如果还要同步合成器的时钟，请看<a href="/wiki/sync-with-hardware/">与硬件同步</a>。</p>
 <h2 id="related">相关页面</h2>
 <ul><li><a href="/wiki/sync-with-hardware/">与硬件同步</a></li><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/channel-rack/">通道机架</a></li><li><a href="/wiki/hardware-outputs/">发送到外部硬件</a></li></ul>

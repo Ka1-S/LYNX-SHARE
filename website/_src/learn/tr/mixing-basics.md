@@ -1,5 +1,5 @@
 ---
-source: 75df0b4d2b
+source: b00f9c203e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Mixer
@@ -27,5 +27,11 @@ Bu, FL Studio'nun `Dairesel` pan yasasıdır. Projeler bunun yerine, yüksek tar
 1. Yeşil anahtar bir track'i susturur; geri getirmek için tekrar tıklayın.
 2. `S` track'i solo yapar: yalnızca onu duyarsınız. Her şeyi duymak için tekrar tıklayın.
 3. Master ölçerini izleyin: en yüksek peak'leri kırmızıdan uzak tutun.
+
+## Headroom
+
+1. LYNX SHARE'in içinde bir iz veya Master 0 dB'nin üzerine zarar görmeden çıkabilir: miks, bir dosyanın sahip olduğundan çok daha geniş bir payla hesaplanır.
+2. LYNX SHARE'den çıkan sesin bir tavanı vardır. Ses kartı ile 16 bit veya 24 bit, MP3, OGG ve M4A dışa aktarmaları tam ölçeğin üzerindeki her sample'ı tam ölçeğe keser. Master'da soft clipper yoktur, bu yüzden yüksek taşmalar sert duyulur. 32 bit float WAV onları korur.
+3. Birkaç dB headroom bırakın: Master'ı zorlamak yerine fader'ları indirin ya da Master'ın sonuna bir limiter koyun.
 
 Ayrıca bkz. [Mixer](/wiki/mixer/).

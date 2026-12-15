@@ -363,7 +363,13 @@ public:
         nothingLine.setBounds (r.reduced (8, 12));
     }
 
-    void grabField() { field.grabKeyboardFocus(); }
+    void grabField (bool selectAll = false)
+    {
+        field.grabKeyboardFocus();
+        if (selectAll) // (round 190zc-W, C-palette acc5ed: the last query comes back selected, so typing replaces it)
+            field.selectAll();
+    }
+    juce::String text() const { return field.getText(); }
 
     // issue #387 (round 190ur): a click on the box's own area (its edge, the gaps between its parts) gives the keys back to
     // its text box: typing goes on, Esc closes
@@ -420,7 +426,10 @@ private:
             g.fillAll (theme::colour::accentMuted);
         else if (row == hoverRow) // (round 190yl, aa4de1)
             g.fillAll (theme::colour::bg3);
-        const auto keysWidth = juce::jmin (160, width / 5), whereWidth = juce::jmin (200, width / 4);
+        // round 190zc-W (C-palette 4ec475, UX-palette-D02): an action that works everywhere shows no place (it was
+        // "Everywhere" on almost every row); its name takes that room
+        const auto tag = e.kind == actionsearch::Kind::action && e.where == whereName (keys::Context::global).toStdString() ? juce::String() : kindTag (e);
+        const auto keysWidth = juce::jmin (160, width / 5), whereWidth = tag.isEmpty() ? 0 : juce::jmin (200, width / 4);
         auto text = lynx::utf8text::toJuce (e.text);
         g.setFont (theme::font (theme::type::body));
         g.setColour (e.enabled ? theme::colour::textPrimary : theme::colour::textDisabled);
@@ -443,7 +452,7 @@ private:
             g.drawText (text, 10, 0, textWidth, height, juce::Justification::centredLeft, true);
         g.setFont (theme::font (theme::type::small));
         g.setColour (theme::colour::textSecondary);
-        g.drawText (kindTag (e), width - keysWidth - whereWidth - 8, 0, whereWidth, height, juce::Justification::centredLeft, true);
+        g.drawText (tag, width - keysWidth - whereWidth - 8, 0, whereWidth, height, juce::Justification::centredLeft, true);
         g.setColour (e.keys.empty() ? theme::colour::textDisabled : theme::colour::textPrimary);
         g.drawText (e.keys.empty() ? juce::String::fromUTF8 ("\xe2\x80\x94") : lynx::utf8text::toJuce (e.keys), width - keysWidth, 0, keysWidth - 8, height,
                     juce::Justification::centredRight, true);
@@ -480,6 +489,10 @@ public:
                 if (owner.onChangeShortcut)
                     owner.onChangeShortcut (id);
             });
+        // round 190zc-W (C-palette 08f02a): the action's name and its keys, to paste into a note or a message
+        menu.addItem (tr ("Copy name and keys"), [text = lynx::utf8text::toJuce (e.text), keys = lynx::utf8text::toJuce (e.keys)] {
+            juce::SystemClipboard::copyTextToClipboard (keys.isEmpty() ? text : text + " (" + keys.trim() + ")");
+        });
         if (auto& hook = ActionSearchOverlay::rowMenuHook(); hook != nullptr)
             hook (menu, e);
         return menu;
@@ -583,7 +596,7 @@ ActionSearchOverlay::ActionSearchOverlay (std::vector<PaletteItem> items)
     addAndMakeVisible (*panel);
     juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<ActionSearchOverlay> (this)] {
         if (safe != nullptr && safe->isShowing())
-            safe->panel->grabField();
+            safe->panel->grabField (true);
     });
 }
 
@@ -615,6 +628,7 @@ void ActionSearchOverlay::parentHierarchyChanged()
 }
 
 void ActionSearchOverlay::setQuery (const juce::String& text) { panel->setText (text); }
+juce::String ActionSearchOverlay::query() const { return panel->text(); }
 int ActionSearchOverlay::matchCount() const { return panel->count(); }
 int ActionSearchOverlay::itemCount() const { return (int) panel->items.size(); }
 juce::String ActionSearchOverlay::footerForCheck() const { return panel->note.plainText(); }

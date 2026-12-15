@@ -14,11 +14,11 @@ source: 0b48ca5d30
 1. 选择低音音轨并打开它的效果器标签页。
 2. 点击 `闪避于` 并选择鼓。低音现在会随着节拍起伏；Duck 卡片上的旋钮决定压得多深。
 
-## 混音台侧链（模式布局）
+## 混音器侧链（模式布局）
 
-![混音台中的 Sidechain to this track](/assets/img/learn/sidechain-3.webp)
+![混音器中的 Sidechain to this track](/assets/img/learn/sidechain-3.webp)
 
-1. 在混音台中选择鼓音轨，右键点击和弦音轨下方的箭头：`侧链到此轨道`。
+1. 在混音器中选择鼓音轨，右键点击和弦音轨下方的箭头：`侧链到此轨道`。
 2. 给和弦音轨添加一个压缩器：它会监听鼓，每次鼓点都把和弦压下去。
 
-另见[混音台](/wiki/mixer/)。
+另见[混音器](/wiki/mixer/)。

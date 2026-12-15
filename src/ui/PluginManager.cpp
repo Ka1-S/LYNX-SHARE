@@ -614,13 +614,14 @@ public:
         table.repaintRow (row);
     }
 
-    void showRowMenu (int row)
+public:
+    juce::PopupMenu rowMenu (int row) // (round 190zc-W: built apart from its showing, for the checks)
     {
+        juce::PopupMenu menu;
         const auto* r = rowAt (row);
         if (r == nullptr)
-            return;
+            return menu;
         const auto file = u8 (r->file);
-        juce::PopupMenu menu;
         if (! r->id.empty())
         {
             // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
@@ -648,7 +649,16 @@ public:
         menu.addItem (tr ("Show in folder"), juce::File::isAbsolutePath (file) && juce::File (file).exists(), false,
                       [file] { juce::File (file).revealToUser(); });
         menu.addItem (tr ("Copy path"), [file] { juce::SystemClipboard::copyTextToClipboard (file); });
-        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+        return menu;
+    }
+    int rowCountForCheck() const { return (int) visible.size(); }
+    bool rowFailedForCheck (int row) const { const auto* r = rowAt (row); return r != nullptr && r->status == prefs::PluginStatus::failed; }
+
+private:
+    void showRowMenu (int row)
+    {
+        if (rowAt (row) != nullptr)
+            rowMenu (row).showMenuAsync (juce::PopupMenu::Options().withMousePosition());
     }
 
     void startScan (bool all)
@@ -741,6 +751,13 @@ public:
                                 juce::dontSendNotification);
         else if (state.running)
             scanStatus.setText (tr ("Scanning: {0}", { state.file }), juce::dontSendNotification);
+        // round 190zc-W (C-pluginManager 959a8b, UX-pluginManager-D03): a selected plugin with a problem: its next step in the
+        // status line (it was in a tooltip only; "File not found" had none in sight)
+        else if (const auto* r = rowAt (table.getSelectedRow()); r != nullptr && r->status == prefs::PluginStatus::failed)
+            scanStatus.setText (tr ("{0} failed to load: right-click it > Try again, or rescan all.", { u8 (r->name) }), juce::dontSendNotification);
+        else if (r != nullptr && r->status == prefs::PluginStatus::missingFile)
+            scanStatus.setText (tr ("{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row.", { u8 (r->name) }),
+                                juce::dontSendNotification);
         else if (state.finished > 0)
             scanStatus.setText (state.found == 1 ? tr ("Last scan: 1 new plugin.") : tr ("Last scan: {0} new plugins.", { juce::String (state.found) }),
                                 juce::dontSendNotification);
@@ -748,6 +765,8 @@ public:
             scanStatus.setText (tr ("Each plugin file is examined in a separate process: one that crashes is marked as failed and skipped later; rescan it to try again."),
                                 juce::dontSendNotification);
     }
+
+    void selectedRowsChanged (int) override { updateScan(); } // (round 190zc-W, 959a8b)
 
     void timerCallback() override
     {
@@ -805,6 +824,17 @@ void showPluginManager (AudioEngine& engine, std::function<void()> onFolders)
 std::unique_ptr<juce::Component> makePluginManagerPanel (AudioEngine& engine, bool persistent, std::function<void()> onFolders)
 {
     return std::make_unique<PluginManagerPanel> (engine, persistent, std::move (onFolders));
+}
+
+juce::PopupMenu pluginManagerRowMenuForCheck (juce::Component& panel, bool failedRow)
+{
+    auto* p = dynamic_cast<PluginManagerPanel*> (&panel);
+    if (p == nullptr)
+        return {};
+    for (int row = 0; row < p->rowCountForCheck(); ++row)
+        if (p->rowFailedForCheck (row) == failedRow)
+            return p->rowMenu (row);
+    return {};
 }
 
 std::unique_ptr<juce::Component> makePluginManagerPanelForShot (AudioEngine& engine, const juce::String& waitingFor, const juce::String& failedReason)

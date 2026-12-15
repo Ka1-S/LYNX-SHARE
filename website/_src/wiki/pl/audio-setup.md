@@ -1,5 +1,5 @@
 ---
-source: 9385f9d67f
+source: 2ade46d778
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona Audio w oknie Ustawienia, z jeszcze niewybranym urządzeniem wyjściowym](/assets/img/wiki/settings-audio.webp)
@@ -52,7 +52,7 @@ W Linuksie przy pierwszym uruchomieniu otwiera się pierwszy z PipeWire, JACK i 
 | `Precyzyjna korekta (próbki)` | Przesuwa każde nowe ujęcie. Wartość dodatnia oznacza wcześniej na Playliście |
 | `Ścieżka metronomu` | Ścieżka Mixera, przez którą gra metronom. `---` to Master. Klik nigdy nie trafia do eksportu |
 | `Odtwarzaj obcięte nuty przy transporcie` | Odtwarza nuty, które przecinają pozycję startu |
-| `Resetuj wtyczki przy transporcie` | Czyści ogony efektów, gdy odtwarzanie rusza albo skacze |
+| `Resetuj pluginy przy transporcie` | Czyści ogony efektów, gdy odtwarzanie rusza albo skacze |
 
 ## Render ahead
 
@@ -114,8 +114,20 @@ Jeśli LYNX SHARE zakończy działanie podczas otwierania urządzenia, na przyk�
 - Przy `Windows Audio (współdzielony)` najmniejszy bufor to systemowy odstęp miksowania. Notatka pod polem `Sterownik` podaje wartość dla twojego urządzenia. Dla niższej latencji użyj trybu wyłącznego albo sterownika ASIO.
 - Z PipeWire bufor sięga od 32 do 2048 próbek, a częstotliwość próbkowania od 44,1 do 192 kHz. Jeśli PipeWire zachowa własną częstotliwość, przesampluje strumień LYNX SHARE.
 - Z PipeWire, gdy nazwane urządzenie zostanie odłączone, LYNX SHARE wraca do `System default` i zachowuje rozmiar bufora.
-- `Stan` pokazuje też obciążenie procesora przez audio i liczy zerwania dźwięku (niedobory bufora).
+- Jeśli PipeWire otwiera urządzenie, ale nigdy nie prosi LYNX SHARE o dźwięk, po półtorej sekundy pojawia się komunikat. Dzieje się tak, gdy nie działa menedżer sesji (WirePlumber), który łączy strumienie. Uruchom go, na przykład poleceniem `systemctl --user start wireplumber`, albo wybierz ALSA.
+- `Stan` pokazuje też obciążenie procesora przez audio i liczy zerwania dźwięku (niedobory bufora). Gdy wejście jest otwarte, pokazuje latencję wejścia i pełną pętlę (round trip): zmierzoną, jeśli `Zmierz opóźnienie w obie strony` ma wynik dla tej konfiguracji, a w przeciwnym razie wartości sterownika.
 - Sterowniki i urządzenia możesz wylistować bez otwierania okna. Zobacz `--devices` w [Wierszu poleceń](/wiki/command-line/).
+
+## Jeśli przychodzisz z FL Studio: jego opcje bufora
+
+Ustawienia audio FL Studio mają cztery przełączniki bufora. LYNX SHARE nie ma żadnego z nich, z tych powodów:
+
+| FL Studio | W LYNX SHARE |
+|---|---|
+| `Mix in buffer switch` (ASIO) | Zawsze włączone: LYNX SHARE miksuje wewnątrz przełączenia bufora sterownika |
+| `Triple buffer` (ASIO) | Użyj `Renderuj z wyprzedzeniem (mniej CPU przy małych buforach)` (domyślnie włączone) albo większego bufora. Oba sposoby zapobiegają trzaskom przy prawie pełnym obciążeniu procesora |
+| `Use hardware buffer` (Primary Sound Driver) | Windows nie miksuje DirectSound sprzętowo od czasów Visty |
+| `Use 32-bit buffer` (Primary Sound Driver) | `Windows Audio` i ASIO już działają w 32-bit float. `DirectSound (przestarzały)` zostaje 16-bitowy |
 
 ## Powiązane
 

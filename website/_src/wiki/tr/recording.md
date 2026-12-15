@@ -1,5 +1,5 @@
 ---
-source: ceb759800e
+source: 8bdc0bcf95
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Kayıt penceresi ne kaydedileceğini soruyor: ses, notalar ve otomasyon, her şey ya da ses editörüne ses](/assets/img/wiki/record-dialog.webp)
@@ -29,7 +29,7 @@ Bir insert için girişten fazlasını kaydeden bir giriş seçtiğinizde (ona g
 | Komut | Ne yapar |
 |---|---|
 | `Edison ses düzenleyici/kaydediciye` | Edison'ı insert'e koyar, çalma başlayınca kaydedecek şekilde ayarlar ve çalmayı başlatır. Bkz. [Mixer](/wiki/mixer/) |
-| `Ses klibi olarak çalma listesine` | Song moduna geçer, insert'i arm eder, girişi yoksa sorar ve kaydı ile çalmayı başlatır. Zaten arm edilmiş insert'ler olduğu gibi kaydeder |
+| `Ses klibi olarak Playlist'e` | Song moduna geçer, insert'i arm eder, girişi yoksa sorar ve kaydı ile çalmayı başlatır. Zaten arm edilmiş insert'ler olduğu gibi kaydeder |
 
 ## Kayıt penceresinin sunduğu seçenekler
 
@@ -49,10 +49,10 @@ Seçiminizi saklamak için `Bir daha sorma` kutusunu işaretleyin. Bundan sonra 
 | Ayar | Ne yapar |
 |---|---|
 | `Ses giriş kaynağı` | Bu insert'in çaldığı ve kaydettiği aygıt girişi ya da `(yok)` |
-| `Kayıt` | Kaydın nereden alındığı: `Yalnızca harici giriş`, `Harici ve mikser girişi`, `Efektlerden sonra`, `EQ'dan sonra`, `Seviye ve pan'dan sonra` veya `Kanaldan sonra` |
+| `Kayıt` | Kaydın nereden alındığı: `Yalnızca harici giriş`, `Harici ve mixer girişi`, `Efektlerden sonra`, `EQ'dan sonra`, `Seviye ve pan'dan sonra` veya `Kanaldan sonra` |
 | `Kuru girişi de ikinci kayıt olarak al (LYNX)` | İşlenmemiş girişi, işlenmiş bir kaydın yanında saklar |
 | `Harici girişi dinle` | `Kapalı`, `Kayda hazırken`, `Otomatik (kayda hazırken, çalma sırasında değil)` veya `Açık` |
-| `Kayıt koruması (hazırlanamaz)` | Insert'i yanlışlıkla kayda hazırlanmaktan korur |
+| `Record safe (can't be armed)` | Insert'i yanlışlıkla kayda hazırlanmaktan korur |
 
 ## Nota kaydetmek
 
@@ -60,7 +60,7 @@ Notalar bir MIDI klavyeden, bilgisayar klavyesinden (`Ctrl+T`) ya da dokunmatik 
 
 - `Kaydedilen notaları harmanla` (`Ctrl+B`) overdub ile değiştirme arasında karar verir. Açıkken yeni notalar pattern'in notalarına katılır. Kapalıyken kaydedilen bir kanalın eski notaları temizlenir.
 - `Kaydedilen notaları genel snap'e kuantize et` kayıt seçeneklerindedir.
-- `Adım adım giriş` (`Ctrl+E`) durmuşken çalışır: çaldığınız her nota snap adımı kadar arayla, birbiri ardına pattern'e girer. Bkz. [Adım adım giriş](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Adım adım giriş` (`Ctrl+E`) durmuşken çalışır: çaldığınız her nota snap adımı kadar arayla, birbiri ardına pattern'e girer. FL Studio'da olduğu gibi `Numpad *` bir adım atlar (bir es) ve `Numpad /` bir adım geri gider. Bir notayı basılı tutup `Numpad *` tuşuna her bastığınızda nota bir adım uzar. Sustain pedalı da bir adım atlar. Bkz. [Adım adım giriş](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
 - `MIDI yakala` (`Ctrl+Shift+Alt+R`), kayıt kapalı olsa bile az önce çaldığınız notaları pattern'e koyar. Bkz. [Az önce çaldığınızı yakalayın](#capture-what-you-just-played).
 - Sustain pedalı (CC 64) ve sostenuto pedalı (CC 66) çaldığınız notaları tutar ve kaydedilen nota pedal kalkana kadar sürer. Bir Layer kanalı pedalı kanallarına iletir. `Seçenekler › MIDI ayarları...` içinde `Ayak pedalı nota bırakmayı yönetir` kapalıyken pedal bunun yerine plugin'lere bir kontrolcü olarak gider.
 - Song modunda, pattern'inden uzun bir pattern klibine kaydedilen notalar çaldığınız yerde kalır ve pattern büyür. Kayıt, pattern'in ilk ölçülerinin üzerine geri katlanmaz. `Uzatılmış pattern klipleri pattern'lerini döngüye alır (LYNX)` açıkken yalnızca zaten nota olan ölçülerin üzerinde çalınan notalar döngüye girer.
@@ -100,7 +100,7 @@ Seçenekler `Seçenekler › Kayıt` içinde ve kayıt düğmesinin sağ tık me
 
 `Döngülü kayıt` açıkken kayıt, Song modunda döngü bölgesinde, Pattern modunda pattern üzerinde döner. Kapalıyken kayıt düz devam eder.
 
-Bir ses döngüsü kaydının her geçişi sıradaki boş Playlist izine düşer ve izler bir grup oluşturur. Durdurduktan sonra neyin çalacağına `Kaydedilen notaları harmanla` karar verir: kapalıysa her geçiş susturulur, açıksa hepsi çalar. Geçişlerden tek bir kayıt oluşturmak için grubun bir izine sağ tıklayın ve `Bu kayıtlardan comp oluştur` seçin. Kayıt seçeneklerindeki `Döngü kaydından sonra yalnızca son geçiş çalar` tek bir ize geri döner.
+Bir ses döngüsü kaydının her geçişi sıradaki boş Playlist izine düşer ve izler bir grup oluşturur. Buna Mixer'ın `Diske kayıt` menüsündeki iki anahtar karar verir; ikisi de FL Studio'daki gibi varsayılan olarak açıktır: `Döngü kaydı çekimlerini grupla` sonraki geçişleri ilk geçişin grubuna koyar, `Playlist izlerini otomatik adlandır` onlara ilk geçişin iz adını ve rengini verir. `Ses klibini otomatik oluştur` açıkken geçerlidirler. Durdurduktan sonra neyin çalacağına `Kaydedilen notaları harmanla` karar verir: kapalıysa her geçiş susturulur, açıksa hepsi çalar. Geçişlerden tek bir kayıt oluşturmak için grubun bir izine sağ tıklayın ve `Bu kayıtlardan comp oluştur` seçin. Kayıt seçeneklerindeki `Döngü kaydından sonra yalnızca son geçiş çalar` tek bir ize geri döner.
 
 ## Metronom ve geri sayım
 
@@ -157,7 +157,7 @@ Her mixer insert'inin bir izleme ayarı vardır. [Mixer](/wiki/mixer/)'da insert
 | `Otomatik (kayda hazırken, çalma sırasında değil)` | insert kayda hazırken ve kayıt yapıyor ya da durmuşken, ama şarkı kayıtsız çalarken değil |
 | `Açık` | her zaman |
 
-`Giriş izleme açık/kapalı (seçili mikser kanalı)` komutu seçili insert'i `Açık` ile önceki modu arasında değiştirir. Varsayılan bir tuşu yoktur; [Kısayollar](/wiki/shortcuts/) içinde bir tane atayın ya da komut paletinden çalıştırın. Bir ipucu yeni modu söyler. `Kayda hazırken` varsayılan olmadan önce kaydedilen projeler `Otomatik` ayarını korur.
+`Giriş izleme açık/kapalı (seçili mixer kanalı)` komutu seçili insert'i `Açık` ile önceki modu arasında değiştirir. Varsayılan bir tuşu yoktur; [Kısayollar](/wiki/shortcuts/) içinde bir tane atayın ya da komut paletinden çalıştırın. Bir ipucu yeni modu söyler. `Kayda hazırken` varsayılan olmadan önce kaydedilen projeler `Otomatik` ayarını korur.
 
 Master'ın bir girişi varsa ve aynı kanallara sahip bir insert'in de varsa girişi iki kez duyarsınız. LYNX SHARE bunu kurduğunuzda sizi uyarır.
 

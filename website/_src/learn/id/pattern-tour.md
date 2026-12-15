@@ -32,7 +32,7 @@ source: 7f57110df8
 
 1. Tekan `F9` untuk Mixer.
 2. Setiap channel diputar ke track Mixer (insert) yang nomornya ada di kotak rutenya: kotak kecil di antara kenop dan nama channel di Channel rack (channel awal memakai 1 sampai 5). Seret kotak itu atau putar roda mouse di atasnya untuk mengubahnya, klik dua kali untuk melihat track Mixer itu, dan tekan `Ctrl+L` untuk memberi channel terpilih track Mixer yang kosong.
-3. Track Playlist hanya berisi klip, jadi track Playlist 1 bukan track Mixer 1: sebuah klip diputar lewat track Mixer dari channel-nya di mana pun letaknya. Tunjuk judul track Playlist untuk membaca di mana klipnya terdengar; `Tautkan trek Playlist ke trek mixer` di menu Playlist memasangkannya, track 1 dengan track Mixer 1, dan seterusnya. Selengkapnya di [Rutekan track di Mixer](/learn/mixer-routing/).
+3. Track Playlist hanya berisi klip, jadi track Playlist 1 bukan track Mixer 1: sebuah klip diputar lewat track Mixer dari channel-nya di mana pun letaknya. Tunjuk judul track Playlist untuk membaca di mana klipnya terdengar; `Tautkan track Playlist ke track mixer` di menu Playlist memasangkannya, track 1 dengan track Mixer 1, dan seterusnya. Selengkapnya di [Rutekan track di Mixer](/learn/mixer-routing/).
 4. Seret fader untuk mengatur level sebuah track Mixer, dan tambahkan efek di slot-nya. Track Master di sebelah kiri adalah yang kamu dengar dan yang kamu ekspor.
 
 ## Perlu diketahui

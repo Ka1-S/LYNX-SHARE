@@ -1546,6 +1546,7 @@ juce::String describeAutomationTarget (AudioEngine& engine, const AutomationTarg
                                                        : tr ("Modulation Y offset"));
         case AutomationTargetKind::mixerVolume: return trackName + " - " + tr ("Volume");
         case AutomationTargetKind::mixerPan: return trackName + " - " + tr ("Pan");
+        case AutomationTargetKind::mixerStereo: return trackName + " - " + tr ("Stereo separation"); // (round 190zc)
 
         case AutomationTargetKind::channelParam:
             if (t.param == channelPitchParam) // (round 190py: the channel's PITCH knob, FL's channel parameter 4)
@@ -1914,6 +1915,7 @@ AutomationTarget hostFor (const AutomationTarget& t)
         case AutomationTargetKind::channelAdjust: return { AutomationTargetKind::channelVolume, t.index, 0, 0 };
         case AutomationTargetKind::mixerVolume:
         case AutomationTargetKind::mixerPan:
+        case AutomationTargetKind::mixerStereo: // (round 190zc)
         case AutomationTargetKind::effectParam:
         case AutomationTargetKind::effectMix:
         case AutomationTargetKind::mixerSend: return { AutomationTargetKind::mixerVolume, t.index, 0, 0 };
@@ -2915,17 +2917,19 @@ void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const Automa
     }
     if (headers)
         menu.addSectionHeader (tr ("Remote control"));
-    menu.addItem (tr ("Link to MIDI controller (move a knob on the controller)"), [&engine, target] {
+    // FL's Remote control section, FL's order and captions (DFM Param_LinkMenu "&Link to controller...", Param_GenLinkMenu
+    // "&Override global link..."; round 190zc, K-lang-en 0b300c, owner decision 7 of 190yl / 190yv, option A): the Remote
+    // control settings window (round 190bt), where the link is seen and edited (port, channel, controller, formula,
+    // smoothing); then a global link, for every project, kept in the settings (form "Global link settings")
+    menu.addItem (tr ("Link to controller..."), [&engine, target] { openRemoteControlSettings (engine, { target }, false); });
+    menu.addItem (tr ("Override global link..."), [&engine, target] { openRemoteControlSettings (engine, { target }, true); });
+    // LYNX's one-step learn pair, after FL's items and named apart from them (they were near-twins of FL's two captions)
+    menu.addItem (tr ("Quick link: move a knob on the controller (LYNX)"), [&engine, target] {
         engine.learnMidiController (target);
     });
-    // FL's "Link to controller..." (round 190bt): the Remote control settings window, where the link is seen and
-    // edited (port, channel, controller, formula, smoothing); the item above stays the one-step way
-    menu.addItem (tr ("Link to controller..."), [&engine, target] { openRemoteControlSettings (engine, { target }, false); });
-    // FL's "Override global link..." (form "Global link settings"): a link for every project, kept in the settings
-    menu.addItem (tr ("Override global link... (for all projects: move a knob on the controller)"), [&engine, target] {
+    menu.addItem (tr ("Quick global link, for all projects: move a knob on the controller (LYNX)"), [&engine, target] {
         engine.learnGlobalLink (target);
     });
-    menu.addItem (tr ("Override global link..."), [&engine, target] { openRemoteControlSettings (engine, { target }, true); });
 
     if (target.kind != AutomationTargetKind::tempo)
         addControllerLinkItems (menu, engine, target);

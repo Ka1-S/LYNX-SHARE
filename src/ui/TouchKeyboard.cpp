@@ -1173,13 +1173,23 @@ void toggleTouchKeyboard (AudioEngine& engine)
     }
     // (round 190xw, C-touchKeyboard "fixed 900x240": resizable, wider / taller keys, never narrower than its bar of
     // controls; FL's Touch controller is a window of its own too, raw/f28)
-    if (auto* window = openToolWindow (std::make_unique<TouchKeyboardPanel> (engine, true), tr ("Touch keyboard"), "touch-keyboard", true))
-        if (window->setResizeLimits (window->getWidth(), window->getHeight(), 8192, 8192); auto* main = juce::TopLevelWindow::getTopLevelWindow (0))
-        {
-            // along the bottom of the main window, where an on-screen keyboard is expected
-            const auto area = main->getScreenBounds();
-            window->setTopLeftPosition (area.getCentreX() - window->getWidth() / 2, area.getBottom() - window->getHeight() - 40);
-        }
+    // round 190zc-W (C-touchKeyboard db6c5f): the place and size it was closed at come back (openToolWindow); only its first
+    // opening goes to the bottom of the main window, and the smallest size is the panel's own (a remembered bigger size
+    // did set the limit, so it could not be made smaller again)
+    const auto firstTime = rememberedToolWindowPlace ("touch-keyboard").isEmpty();
+    auto* window = openToolWindow (std::make_unique<TouchKeyboardPanel> (engine, true), tr ("Touch keyboard"), "touch-keyboard", true);
+    if (window == nullptr)
+        return;
+    const auto* content = window->getContentComponent();
+    const auto frameW = window->getWidth() - (content != nullptr ? content->getWidth() : 900);
+    const auto frameH = window->getHeight() - (content != nullptr ? content->getHeight() : 240);
+    window->setResizeLimits (frameW + 900, frameH + 240, 8192, 8192);
+    if (auto* main = juce::TopLevelWindow::getTopLevelWindow (0); firstTime && main != nullptr)
+    {
+        // along the bottom of the main window, where an on-screen keyboard is expected
+        const auto area = main->getScreenBounds();
+        window->setTopLeftPosition (area.getCentreX() - window->getWidth() / 2, area.getBottom() - window->getHeight() - 40);
+    }
 }
 
 std::unique_ptr<juce::Component> makeTouchKeyboardPanel (AudioEngine& engine)

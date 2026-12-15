@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![피아노 롤](/assets/img/pianoroll.webp)
@@ -110,6 +110,12 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ![피아노 롤의 Chopper: 자르기 패턴, Time mul, 새 노트에 설정하는 레벨](/assets/img/wiki/chopper.webp)
 
+## 코드
+
+- **코드 스탬프.** 도구 모음의 `코드 스탬프` 상자에서 코드를 고릅니다. 그러면 연필로 클릭할 때마다 클릭한 건반에 코드 전체가 쓰입니다. Piano roll 메뉴의 `코드 스탬프: 클릭한 키가 맨 위 노트`는 코드를 아래로 쌓습니다. `Shift+N`은 단음으로 돌아갑니다.
+- **코드 도우미 (LYNX).** 코드를 선택하고 Piano roll 메뉴에서 `도구 › 코드 도우미...`를 고르세요. 창에는 코드가 가리키는 키, 관련 키, 그 키들이 빌려주는 코드가 흔한 것부터 드문 것 순으로 나옵니다. 코드를 가리키면 진행이 들리고, 클릭하면 선택 뒤에 추가됩니다.
+- **코드 레인 (LYNX).** 플레이리스트 `보기` 메뉴의 `Chord lane (LYNX)`는 곡의 코드를 트랙 위에 보여 줍니다. 레인을 더블 클릭하면 코드를 추가하고, 우클릭하면 `노트에서 코드 감지`와 `선택한 오디오 클립에서 코드 감지`이 있습니다. 오디오 클립 메뉴에도 `코드 레인으로 코드 감지`이 있습니다.
+
 ## MIDI 도구와 스크립트
 
 피아노 롤 메뉴의 `도구 › MIDI 도구...`는 Arpeggiate, Chop, Connect, Ornament, Quantize, Recombine, Span, Strum, Time Warp, Velocity Shaper가 있는 패널을 엽니다.
@@ -128,7 +134,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 | 트랜스포즈 | `Shift+Up` / `Shift+Down` | 선택한 노트를 반음 옮깁니다 |
 | 옥타브 트랜스포즈 | `Ctrl+Up` / `Ctrl+Down` | 선택한 노트를 한 옥타브 옮깁니다 |
 | 넛지 | `Shift+Left` / `Shift+Right` | 선택한 노트를 그리드 한 칸 옮깁니다 |
-| 스크롤 | `Up` / `Down` / `Left` / `Right` | 보기를 스크롤합니다. LYNX 추가 기능 `Shift 없이 화살표 키로 선택 이동 (LYNX)`가 켜져 있을 때와 Clip-launch 레이아웃, Simple 레이아웃에서는 선택한 노트를 옮깁니다 |
+| 스크롤 | `Up` / `Down` / `Left` / `Right` | 보기를 스크롤합니다. LYNX 추가 기능 `Shift 없이 화살표 키로 선택 이동 (LYNX)`가 켜져 있을 때와 클립 실행 레이아웃, 심플 레이아웃에서는 선택한 노트를 옮깁니다 |
 | 빠른 퀀타이즈 | `Ctrl+Q`(macOS에서는 `⌥⌘Q`) | 시작 위치와 길이를 퀀타이즈합니다 |
 | 시작 위치 퀀타이즈 | `Shift+Q` | 시작 위치만 퀀타이즈합니다 |
 | 자르기 | `Ctrl+U` | 노트를 그리드에 맞춰 자릅니다 |

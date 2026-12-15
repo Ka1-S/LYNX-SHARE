@@ -31,7 +31,7 @@ LYNX SHARE takes notes and controller moves from any MIDI input device. The devi
 ## Link a knob to a control
 
 1. Right-click the knob or fader in LYNX SHARE.
-2. Choose `Link to MIDI controller (move a knob on the controller)`.
+2. Choose `Quick link: move a knob on the controller (LYNX)`.
 3. Move the knob or fader on your hardware. The link is made.
 
 The link is saved with the project. To remove it, right-click the control again and choose `Unlink controller`. The menu item shows the CC number in use.
@@ -40,7 +40,7 @@ The link is saved with the project. To remove it, right-click the control again 
 |---|---|---|
 | `Link to controller...` | none | Opens the `Remote control settings` window for the control, where you see and set its link by hand (below) |
 | `Override global link...` | none | Makes a link that works in every project. It is kept in the settings, not in the project |
-| `Override global link... (for all projects: move a knob on the controller)` | none | Makes a global link in one step: move the hardware control next. The item without the brackets opens the `Global link settings` window instead |
+| `Quick global link, for all projects: move a knob on the controller (LYNX)` | none | Makes a global link in one step: move the hardware control next. `Override global link...` opens the `Global link settings` window instead |
 | `Remove global link` | none | Removes it again |
 | `Multilink to controllers` | `Ctrl+J` | While it is on, the controls you move are linked, in order, to the hardware controls you move next. It is in the `Options` menu |
 | `Pickup (takeover mode)` | none | On the MIDI page. A controller moves a parameter only after reaching its current value, so nothing jumps |
@@ -51,7 +51,7 @@ A third-party plugin's parameters are reached through `Automate plugin parameter
 
 ## Remote control settings
 
-`Link to controller...` opens this window, as in FL Studio. `Global link settings` (from `Override global link...`) has the same fields except the link list, `Omni`, the internal controller and `Remove conflicts`. A double-click on a link in the MIDI page's list opens it too.
+`Link to controller...` opens this window, as in FL Studio. `Global link settings` (from `Override global link...`) has the same fields except the link list, `Omni`, the internal controller and `Remove conflicts`. A double-click on a link in the MIDI page's list opens it too. Despite its name, which comes from FL Studio, this window has nothing to do with the `Remote control` section of `Options › General settings...`: that one turns on the [Remote API](/wiki/remote-api/).
 
 | Setting | What it does |
 |---|---|

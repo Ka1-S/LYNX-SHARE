@@ -52,7 +52,7 @@ Le menu propose aussi `Coller en mixant (enveloppe)`, `Coller en mixant (spectra
 
 ## Outils et barre d'outils
 
-Le menu `Outils` est regroupé en `Enveloppe`, `Amplitude`, `Forme d'onde`, `Temps`, `Canaux`, `Synthèse`, `Scripts`, `Noise gate`, `Spectral`, `Régions` et `Analyse`. Il contient entre autres `Amplitude...`, `Normaliser`, `Fondu entrant`, `Fondu sortant`, `Courbe du fondu`, `Inverser`, `Time stretch / pitch shift...`, `Rééchantillonner...`, `Nettoyer (débruitage)...`, `Égaliser...`, `Réverbération à convolution...` et `Convertir en MIDI`.
+Le menu `Outils` est regroupé en `Enveloppe`, `Amplitude`, `Forme d'onde`, `Temps`, `Canaux`, `Synthèse`, `Scripts`, `Noise gate`, `Spectral`, `Régions` et `Analyse`. Il contient entre autres `Amplitude...`, `Normaliser`, `Fondu entrant`, `Fondu sortant`, `Courbe du fondu`, `Inverser`, `Étirement / changement de hauteur...`, `Rééchantillonner...`, `Nettoyer (débruitage)...`, `Égaliser...`, `Réverbération à convolution...` et `Convertir en MIDI`.
 
 La barre d'outils a des boutons pour les modifications courantes : `Couper`, `Copier`, `Coller`, `Delete`, `Rogner`, `Silence`, `Fondu entrant`, `Fondu sortant`, la courbe de fondu, `Normaliser`, `Amplitude...`, `Inverser`, `Inverser`, `Centre`, `Étirer...`, `Rééchantillonner...`, `Marqueur`, `Région` et `Définir la boucle`.
 

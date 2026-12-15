@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Clip-launch düzeni: Playlist'in yanında sahneli bir klip gridi](/assets/img/cliplaunch.webp)
@@ -116,13 +116,19 @@ Bir `.als` set'i açtığınızda her Live cihazı bu tabloda aranır. Tablonun 
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (yaklaşık) |
+| Cabinet | Facet EQ (yaklaşık) |
+| Pedal, Dynamic Tube | Ember Saturator (yaklaşık) |
 | Drum Buss | Anvil Bus |
 | Roar | Ember Saturator veya Lo-fi, Filter, Facet EQ, Crest Compressor ve Utility'den kurulmuş bir Audio Effect Rack |
-| Auto Filter | Filter; LFO'su veya envelope follower'ı için bir Peak Controller ile |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Panlayıcı olarak kullanıldığında Auto-pan |
+| Auto Filter, Auto Filter Legacy | Filter; LFO'su veya envelope follower'ı için bir Peak Controller ile |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (yaklaşık) |
+| Auto Pan Legacy | Panlayıcı olarak kullanıldığında Auto-pan |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger veya Orbit (Doubler), moduna göre |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Bir `.als` set'i açtığınızda her Live cihazı bu tabloda aranır. Tablonun 
 | MIDI Effect Rack | Cihazları izdeki gibi ya da notalara yazılmış olarak |
 | VST, VST3 ve AU plugin'leri | Aynı plugin, kayıtlı durumuyla |
 
-Bu Live cihazlarının henüz karşılığı yok. Atılırlar ve içe aktarma raporu onları listeler: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, eski Phaser, Flanger ve Frequency Shifter, Scale ve Random MIDI efektleri ile Max for Live cihazları. Atılan bir enstrüman, izini dahili Synth ile bırakır; böylece notalar yine çalar.
+Bu Live cihazlarının henüz karşılığı yok. Atılırlar ve içe aktarma raporu onları listeler: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Vocoder, Auto Shift, Shifter, Resonators, Redux Legacy, Filter Delay, Tuner, External Audio Effect, eski Phaser, Flanger ve Frequency Shifter, Scale, Random ve CC Control MIDI efektleri ile Max for Live cihazları. Atılan bir enstrüman, izini dahili Synth ile bırakır; böylece notalar yine çalar.
 
 ## Bilmekte fayda var
 
-- Live'ın kendi cihazlarının çoğu LYNX SHARE'in kendi cihazları olarak ayarları ve otomasyonlarıyla gelir: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable ve Meld. Diğerleri atılır ve içe aktarma raporunda listelenir.
+- Live'ın kendi cihazlarının çoğu LYNX SHARE'in kendi cihazları olarak ayarları ve otomasyonlarıyla gelir: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable ve Meld; yaklaşık olarak da Amp, Cabinet, Pedal, Dynamic Tube, Auto Pan-Tremolo ve Phaser-Flanger. Diğerleri atılır ve içe aktarma raporunda listelenir.
 - Instrument ve Audio Effect Rack'leri zincirleri, bölgeleri ve makrolarıyla gelir ve bir Drum Rack, LYNX SHARE'in Drum Rack'i olur. Live'ın Arpeggiator'ı kanalın arpejiatörü olur. Pitch, Velocity, Chord, Note Length ve MIDI Effect Rack'ler notalara yazılır.
 - İçe aktarma raporu dışarıda bırakılanları listeler.
 - Device View'da bir rack, zincirlerinin cihazlarını satır içinde gösterir; Macro Map modu (rack'in `Map` düğmeleri) Live'daki gibi bir cihaz parametresini bir makroya verir.

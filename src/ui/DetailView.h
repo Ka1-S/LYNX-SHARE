@@ -92,6 +92,10 @@ public:
     void setPage (Page page);
     Page getPage() const noexcept { return devicesPage ? Page::devices : Page::clip; }
     void togglePage(); // Shift+Tab
+    // round 190zc (C-detailView e8f28f): the page and the Device View's scroll a project reopens with (per user, never the
+    // project file: decision D1 a)
+    juce::var chainScrollState() const;
+    void restoreChainScrollState (const juce::var& state);
     // The owner took a docked editor back (its panel was shown): the Clip page offers to dock it again.
     void editorTakenBack();
     // The Clip page lets go of a docked editor (Pattern workflow chosen, the window closing).

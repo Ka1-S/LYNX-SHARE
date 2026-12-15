@@ -39,7 +39,7 @@ Haz clic derecho en un clip para ver sus ajustes.
 | `Modo de lanzamiento` | `Disparo`, `Gate`, `Alternar` o `Repetir` |
 | `Legato (mantener la posición)` | El clip toma la posición de reproducción del clip que sonaba antes en esa pista |
 | `Bucle` | Activado: el clip se repite. Desactivado: suena una vez y luego la pista se detiene |
-| `Acción siguiente` | Qué ocurre tras el clip: dos acciones con una probabilidad cada una, y el tiempo tras el cual actúan |
+| `Acción de seguimiento` | Qué ocurre tras el clip: dos acciones con una probabilidad cada una, y el tiempo tras el cual actúan |
 | `Crear cadena de acciones siguientes` | Con varios clips seleccionados: cada uno suena una vez y pasa al siguiente, y el último salta de nuevo al primero, como en Ableton Live |
 | `Delete` | Vacía la ranura |
 

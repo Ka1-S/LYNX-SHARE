@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![단축키 관리 창: 검색할 수 있는 동작 목록과 각 동작의 키](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ LYNX SHARE는 macOS, GNOME, KDE Plasma의 키를 시스템에 맡깁니다. 시�
 | `Ctrl+I` | 첫 노트까지 녹음 대기 켜기/끄기 |
 | `Ctrl+B` | 녹음한 노트 블렌드 켜기/끄기 |
 | `Ctrl+E` | 스텝 입력 켜기/끄기 |
+| `Numpad *` / `Numpad /` | 스텝 입력: 한 스텝 건너뛰기(쉼표, 또는 누른 노트를 길게) / 한 스텝 뒤로 |
 | `Ctrl+H` | 소리 정지(모든 노트 끄기) |
 | `Ctrl+T` | 타이핑 키보드 피아노 켜기/끄기 |
 | `Alt+Numpad *` / `Alt+Numpad /` | 다음 또는 이전 송 마커로 이동합니다 |
@@ -52,7 +53,7 @@ LYNX SHARE는 macOS, GNOME, KDE Plasma의 키를 시스템에 맡깁니다. 시�
 
 | 키 | 동작 |
 |---|---|
-| `Ctrl+N` | 패턴 레이아웃에서는 새 버전 저장(FL Studio와 같음), 클립 실행 레이아웃과 간단한 레이아웃에서는 새 프로젝트 |
+| `Ctrl+N` | 패턴 레이아웃에서는 새 버전 저장(FL Studio와 같음), 클립 실행 레이아웃과 심플 레이아웃에서는 새 프로젝트 |
 | `Ctrl+O` | 프로젝트 열기 |
 | `Ctrl+S` | 저장 |
 | `Ctrl+Shift+S` | 다른 이름으로 저장 |
@@ -150,7 +151,7 @@ LYNX SHARE는 macOS, GNOME, KDE Plasma의 키를 시스템에 맡깁니다. 시�
 | `Shift+Up` / `Shift+Down` | 선택 영역을 반음 이동 |
 | `Ctrl+Up` / `Ctrl+Down` | 선택 영역을 한 옥타브 이동 |
 | `Shift+Left` / `Shift+Right` | 선택 영역을 그리드 한 칸 이동 |
-| `Up` / `Down` / `Left` / `Right` | 보기를 스크롤. LYNX 추가 기능 `Shift 없이 화살표 키로 선택 이동 (LYNX)` 항목이 켜져 있을 때와 클립 실행 레이아웃, 간단한 레이아웃에서는 선택 영역을 이동 |
+| `Up` / `Down` / `Left` / `Right` | 보기를 스크롤. LYNX 추가 기능 `Shift 없이 화살표 키로 선택 이동 (LYNX)` 항목이 켜져 있을 때와 클립 실행 레이아웃, 심플 레이아웃에서는 선택 영역을 이동 |
 | `Ctrl+Shift+Left` / `Ctrl+Shift+Right` | 마디 안에서 노트 회전 |
 | `Backspace` | 스냅 끄기 또는 켜기 |
 | `Ctrl+Q` | 빠른 퀀타이즈(시작과 길이). macOS에서는 `⌥⌘Q` |

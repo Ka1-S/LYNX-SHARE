@@ -1,5 +1,5 @@
 ---
-source: 6b8eb94a84
+source: 1dc3679d2c
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La pagina MIDI delle impostazioni: dispositivi di ingresso, dispositivi di uscita con sincronia master e sincronia esterna](/assets/img/wiki/settings-midi.webp)
@@ -30,7 +30,7 @@ LYNX SHARE riceve note e movimenti dei controller da qualsiasi dispositivo di in
 ## Collegare una manopola a un controllo
 
 1. Clicca con il tasto destro sulla manopola o sul fader in LYNX SHARE.
-2. Scegli `Collega a un controller MIDI (muovi una manopola sul controller)`.
+2. Scegli `Collegamento rapido: muovi una manopola sul controller (LYNX)`.
 3. Muovi la manopola o il fader sul tuo hardware. Il collegamento è fatto.
 
 Il collegamento viene salvato con il progetto. Per rimuoverlo, clicca di nuovo con il tasto destro sul controllo e scegli `Scollega controller`. La voce di menu mostra il numero CC in uso.
@@ -39,7 +39,7 @@ Il collegamento viene salvato con il progetto. Per rimuoverlo, clicca di nuovo c
 |---|---|---|
 | `Collega a controller...` | nessuno | Apre la finestra `Impostazioni di controllo remoto` per il controllo, dove vedi e imposti a mano il suo collegamento (sotto) |
 | `Sostituisci collegamento globale...` | nessuno | Crea un collegamento che vale in ogni progetto. Viene mantenuto nelle impostazioni, non nel progetto |
-| `Sostituisci collegamento globale... (per tutti i progetti: muovi una manopola sul controller)` | nessuno | Crea un collegamento globale in un solo passo: muovi subito dopo il controllo hardware. La voce senza le parentesi apre invece la finestra `Impostazioni del collegamento globale` |
+| `Collegamento globale rapido, per tutti i progetti: muovi una manopola sul controller (LYNX)` | nessuno | Crea un collegamento globale in un solo passo: muovi subito dopo il controllo hardware. `Sostituisci collegamento globale...` apre invece la finestra `Impostazioni del collegamento globale` |
 | `Rimuovi collegamento globale` | nessuno | Lo rimuove di nuovo |
 | `Multilink ai controller` | `Ctrl+J` | Finché è attivo, i controlli che muovi vengono collegati, in ordine, ai controlli hardware che muovi subito dopo. Si trova nel menu `Opzioni` |
 | `Pickup (modalità takeover)` | nessuno | Nella pagina MIDI. Un controller muove un parametro solo dopo aver raggiunto il suo valore attuale, così niente salta |
@@ -50,7 +50,7 @@ I parametri di un plugin di terze parti si raggiungono con `Automatizza parametr
 
 ## Remote control settings
 
-`Collega a controller...` apre questa finestra, come in FL Studio. `Impostazioni del collegamento globale` (da `Sostituisci collegamento globale...`) ha gli stessi campi tranne l'elenco dei collegamenti, `Omni`, il controller interno e `Rimuovi conflitti`. Anche un doppio clic su un collegamento nell'elenco della pagina MIDI la apre.
+`Collega a controller...` apre questa finestra, come in FL Studio. `Impostazioni del collegamento globale` (da `Sostituisci collegamento globale...`) ha gli stessi campi tranne l'elenco dei collegamenti, `Omni`, il controller interno e `Rimuovi conflitti`. Anche un doppio clic su un collegamento nell'elenco della pagina MIDI la apre. Nonostante il nome, che viene da FL Studio, questa finestra non ha nulla a che fare con la sezione `Controllo remoto` di `Opzioni › Impostazioni generali...`: quella attiva l'[API remota](/wiki/remote-api/).
 
 | Impostazione | Cosa fa |
 |---|---|

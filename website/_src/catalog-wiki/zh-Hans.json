@@ -251,7 +251,7 @@
 "输出电平、单音或复音模式、连奏、声部数（2 到 12）和叠加声部的数量。"
 ],
 [
-"Modulation matrix",
+"调制矩阵",
 "音源：每个引擎的包络和 LFO、力度、琴键、弯音、压力、调制轮、随机，以及 MPE 的音符音高、滑动和压力。目标：两个引擎的旋钮。"
 ]
 ],
@@ -538,7 +538,7 @@
 "一个与速度同步的 LFO，带速率、波形、量和目标。"
 ],
 [
-"Choir",
+"合唱",
 "每个声部最多四个失谐的副本，带缩放、失谐和立体声展宽。"
 ],
 [
@@ -842,7 +842,7 @@
 "1>2 和 2>1 设定每个振荡器被调制的程度，各带一种形状：Sine、Tri、Pulse、Saw、Noise 或另一个振荡器。"
 ],
 [
-"混音台",
+"混音器",
 "DCO1、DCO2 和 Noise 的电平，以及 AM 量。"
 ],
 [
@@ -2090,7 +2090,7 @@
 ],
 [
 "主输出",
-"音色的 Vol 和 Pan，以及 Send to 和 Lvl，把音色发送到某个混音台插入轨编号。"
+"音色的 Vol 和 Pan，以及 Send to 和 Lvl，把音色发送到某个混音器插入轨编号。"
 ],
 [
 "已选",
@@ -2218,7 +2218,7 @@
 },
 "fx-edison": {
 "source": "d470ae5709",
-"intro": "Edison 是放在混音台插槽中的音频编辑器。它把插槽的输入原样传出，在 Record 开启时录制该输入，并把自己的回放加到输出中。一条轨道上可以有多个 Edison 插槽。可从插槽的插件列表添加，也可使用混音台轨道菜单：Open audio editor (Ctrl+E) 会把它放进第一个空插槽，Open audio editor and record (Shift+E) 还会为它设好录制准备，Record mode 为 On play，5 min，Append 关闭，Slave 开启。它的窗口就是 LYNX SHARE 音频编辑器，并加入了插槽的录制控件。关闭窗口后录制仍会继续。.flp 工程中的 Edison 插槽会作为 Edison 打开，并带有其设置和音频。",
+"intro": "Edison 是放在混音器插槽中的音频编辑器。它把插槽的输入原样传出，在 Record 开启时录制该输入，并把自己的回放加到输出中。一条轨道上可以有多个 Edison 插槽。可从插槽的插件列表添加，也可使用混音器轨道菜单：Open audio editor (Ctrl+E) 会把它放进第一个空插槽，Open audio editor and record (Shift+E) 还会为它设好录制准备，Record mode 为 On play，5 min，Append 关闭，Slave 开启。它的窗口就是 LYNX SHARE 音频编辑器，并加入了插槽的录制控件。关闭窗口后录制仍会继续。.flp 工程中的 Edison 插槽会作为 Edison 打开，并带有其设置和音频。",
 "controls": [
 [
 "录制",
@@ -2325,7 +2325,7 @@
 },
 "fx-fruity-scratcher": {
 "source": "61a9509605",
-"intro": "Fruity Scratcher 是作用于一个采样的唱盘，加在混音台插入轨槽中的信号上。采样是唱盘转一圈的内容，并循环播放。Hold 关闭时由电机转动唱盘，Hold 开启时唱盘跟随波形位置，这样你就可以拖动它来搓碟。",
+"intro": "Fruity Scratcher 是作用于一个采样的唱盘，加在混音器插入轨槽中的信号上。采样是唱盘转一圈的内容，并循环播放。Hold 关闭时由电机转动唱盘，Hold 开启时唱盘跟随波形位置，这样你就可以拖动它来搓碟。",
 "controls": [
 [
 "波形位置",
@@ -2513,7 +2513,7 @@
 ],
 [
 "发送到",
-"同时把效果输入发送到一个混音台插入轨，以便用你自己的混响或合唱。"
+"同时把效果输入发送到一个混音器插入轨，以便用你自己的混响或合唱。"
 ],
 [
 "重采样",
@@ -2746,7 +2746,7 @@
 },
 "fx-aether": {
 "source": "f5bf981f3e",
-"intro": "Aether 是用于插入混音台的空气感效果器。它把宽广的高搁架和谐波激励器结合在一起，通常用来提亮人声、混音或整个总线。编辑器围绕两个大旋钮和一个输出峰值表构建。",
+"intro": "Aether 是用于插入混音器的空气感效果器。它把宽广的高搁架和谐波激励器结合在一起，通常用来提亮人声、混音或整个总线。编辑器围绕两个大旋钮和一个输出峰值表构建。",
 "controls": [
 [
 "中频空气感",
@@ -2987,7 +2987,7 @@
 },
 "fx-fruity-7-band-eq": {
 "source": "6451cf7310",
-"intro": "图示风格的均衡器，有七个推子，中心频率固定。把它加到混音台的插入轨上，做大范围的音色塑形。它会打开导入的 FL Studio 工程中对应效果器的设置。",
+"intro": "图示风格的均衡器，有七个推子，中心频率固定。把它加到混音器的插入轨上，做大范围的音色塑形。它会打开导入的 FL Studio 工程中对应效果器的设置。",
 "controls": [
 [
 "63 Hz",
@@ -3025,7 +3025,7 @@
 },
 "fx-fruity-bass-boost": {
 "source": "c3cbacf6ed",
-"intro": "单一用途的低音增强器，用于混音台插入轨。在干声上叠加一个带共振的二极低通，这样不用完整的均衡器也能让低频更重。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
+"intro": "单一用途的低音增强器，用于混音器插入轨。在干声上叠加一个带共振的二极低通，这样不用完整的均衡器也能让低频更重。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
 "controls": [
 [
 "频率",
@@ -3047,7 +3047,7 @@
 },
 "fx-fruity-center": {
 "source": "9f2b0f036b",
-"intro": "用于混音台插入轨的小工具。它运行一个去除直流的高通滤波器，把波形重新居中到零点。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
+"intro": "用于混音器插入轨的小工具。它运行一个去除直流的高通滤波器，把波形重新居中到零点。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
 "controls": [
 [
 "状态",
@@ -3068,7 +3068,7 @@
 },
 "fx-fruity-filter": {
 "source": "625c301d65",
-"intro": "Fruity Filter 是用于混音台插入轨插槽的状态变量滤波器。你不用选择某一种滤波器类型，而是设定低通、带通和高通输出的电平，它们会混合在一起。适合扫频和简单的音色塑形。",
+"intro": "Fruity Filter 是用于混音器插入轨插槽的状态变量滤波器。你不用选择某一种滤波器类型，而是设定低通、带通和高通输出的电平，它们会混合在一起。适合扫频和简单的音色塑形。",
 "controls": [
 [
 "截止",
@@ -3106,7 +3106,7 @@
 },
 "fx-fruity-free-filter": {
 "source": "6273cca445",
-"intro": "Fruity Free Filter 是用于混音台插入轨插槽的单频段滤波器。你选择类型、设定频率，再按类型需要调整 Q 和增益。它既可以当简单的滤波器，也可以当单个均衡频段。",
+"intro": "Fruity Free Filter 是用于混音器插入轨插槽的单频段滤波器。你选择类型、设定频率，再按类型需要调整 Q 和增益。它既可以当简单的滤波器，也可以当单个均衡频段。",
 "controls": [
 [
 "类型",
@@ -3195,7 +3195,7 @@
 "包络跟随器的起音和释音。USE1 让它跟随单元 1 的输出，而不是插件输入。"
 ],
 [
-"CENTER",
+"中心",
 "去除输出的直流偏移。"
 ],
 [
@@ -3336,7 +3336,7 @@
 },
 "fx-parametric-eq": {
 "source": "55d0821e06",
-"intro": "用于混音台插入轨的七频段参量均衡器。你在响应图上用拖动手柄来塑形，右侧的推子和旋钮显示相同的数值。它会从 FL Studio 工程中载入 Fruity Parametric EQ 2 和 Fruity Parametric EQ 的设置，包括各频段的带宽。",
+"intro": "用于混音器插入轨的七频段参量均衡器。你在响应图上用拖动手柄来塑形，右侧的推子和旋钮显示相同的数值。它会从 FL Studio 工程中载入 Fruity Parametric EQ 2 和 Fruity Parametric EQ 的设置，包括各频段的带宽。",
 "controls": [
 [
 "Handle drag",
@@ -3374,7 +3374,7 @@
 },
 "fx-pocket-comb-filter": {
 "source": "1845ad22a7",
-"intro": "Pocket Comb Filter 给干信号加上带反馈的短延时，使声音在调谐的音高上持续共鸣。音高可以手动设置，可以跟随通道机架上按住的最低音，也可以跟随从输入中检测到的音高。FL Studio Mobile 工程 (.flm) 的 Comb Filter 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Comb Filter 给干信号加上带反馈的短延时，使声音在调谐的音高上持续共鸣。音高可以手动设置，可以跟随通道机架上按住的最低音，也可以跟随从输入中检测到的音高。FL Studio Mobile 工程 (.flm) 的 Comb Filter 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "模式",
@@ -3430,7 +3430,7 @@
 },
 "fx-pocket-eq": {
 "source": "3ee10840e7",
-"intro": "Pocket EQ 有四个频段。每个频段是低搁架、峰值或高搁架，有各自的增益、频率和带宽，并且可以同时作用于两侧、只作用于一侧，或让两侧朝相反方向作用。FL Studio Mobile 工程 (.flm) 的 Equalizer 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket EQ 有四个频段。每个频段是低搁架、峰值或高搁架，有各自的增益、频率和带宽，并且可以同时作用于两侧、只作用于一侧，或让两侧朝相反方向作用。FL Studio Mobile 工程 (.flm) 的 Equalizer 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "Gain 1 to Gain 4",
@@ -3461,7 +3461,7 @@
 },
 "fx-pocket-filter": {
 "source": "9f7f27becb",
-"intro": "Pocket Filter 是由一对、两对或四对相同的滤波级组成的共振滤波器。FL Studio Mobile 工程 (.flm) 的 Filter 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Filter 是由一对、两对或四对相同的滤波级组成的共振滤波器。FL Studio Mobile 工程 (.flm) 的 Filter 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "频率",
@@ -3488,7 +3488,7 @@
 },
 "fx-pocket-graphic-eq": {
 "source": "3fcecfce15",
-"intro": "Pocket Graphic EQ 有八个固定频段，每段宽一个八度：80 Hz 的低搁架，160 Hz、375 Hz、750 Hz、1.5 kHz、3 kHz 和 6 kHz 的峰值，以及 12 kHz 的高搁架。FL Studio Mobile 工程 (.flm) 的 Graphic EQ 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Graphic EQ 有八个固定频段，每段宽一个八度：80 Hz 的低搁架，160 Hz、375 Hz、750 Hz、1.5 kHz、3 kHz 和 6 kHz 的峰值，以及 12 kHz 的高搁架。FL Studio Mobile 工程 (.flm) 的 Graphic EQ 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "80 Hz",
@@ -3511,7 +3511,7 @@
 },
 "fx-ridge-strip": {
 "source": "4b27e2d1f5",
-"intro": "Ridge Strip 是 LYNX SHARE 原生的通道条，用于混音台插入轨。它把滤波器、均衡器和动态处理合在一个窗口里，中间有曲线和增益表。",
+"intro": "Ridge Strip 是 LYNX SHARE 原生的通道条，用于混音器插入轨。它把滤波器、均衡器和动态处理合在一个窗口里，中间有曲线和增益表。",
 "controls": [
 [
 "High-pass and Low-pass",
@@ -4024,7 +4024,7 @@
 },
 "fx-fruity-compressor": {
 "source": "c2f7fde26f",
-"intro": "用于混音台插入轨的简明压缩器。它压低高于阈值的信号电平，并可跟随侧链。它会打开导入的 FL Studio 工程中对应效果器的设置。",
+"intro": "用于混音器插入轨的简明压缩器。它压低高于阈值的信号电平，并可跟随侧链。它会打开导入的 FL Studio 工程中对应效果器的设置。",
 "controls": [
 [
 "阈值",
@@ -4052,7 +4052,7 @@
 ]
 ],
 "tips": [
-"在混音台中右键点击压缩器插槽，可选择侧链来源。"
+"在混音器中右键点击压缩器插槽，可选择侧链来源。"
 ]
 },
 "fx-fruity-limiter": {
@@ -4297,7 +4297,7 @@
 },
 "fx-limiter": {
 "source": "7773575a93",
-"intro": "一个小型限制器，放在混音台插入轨上，通常位于链的最后，防止信号超过设定的上限。它有三个控件和一个曲线显示。导入的 FL Studio 工程中的 Fruity Limiter 设置可以载入其中。",
+"intro": "一个小型限制器，放在混音器插入轨上，通常位于链的最后，防止信号超过设定的上限。它有三个控件和一个曲线显示。导入的 FL Studio 工程中的 Fruity Limiter 设置可以载入其中。",
 "controls": [
 [
 "增益",
@@ -4323,7 +4323,7 @@
 },
 "fx-maximus": {
 "source": "248c352562",
-"intro": "Maximus 把信号分成低、中、高三个频段，每个频段用自己的动态处理，外加一个主级。它用在混音台链的末端。文档用剑号标记它，意思是它会读取你自己 FL Studio 安装中的数据，而一些导入的状态，比如线性相位分频和主级 Mid 模式，只能近似实现。",
+"intro": "Maximus 把信号分成低、中、高三个频段，每个频段用自己的动态处理，外加一个主级。它用在混音器链的末端。文档用剑号标记它，意思是它会读取你自己 FL Studio 安装中的数据，而一些导入的状态，比如线性相位分频和主级 Mid 模式，只能近似实现。",
 "controls": [
 [
 "Band tabs",
@@ -4373,7 +4373,7 @@
 },
 "fx-pocket-autoduck": {
 "source": "e6fc9bff7d",
-"intro": "Pocket Autoduck 在每一拍压低电平，再让它回升，产生类似对底鼓做侧链压缩的抽吸声。它跟随歌曲的节拍，而不是音频输入。FL Studio Mobile 工程 (.flm) 的 Autoduck 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Autoduck 在每一拍压低电平，再让它回升，产生类似对底鼓做侧链压缩的抽吸声。它跟随歌曲的节拍，而不是音频输入。FL Studio Mobile 工程 (.flm) 的 Autoduck 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "闪避",
@@ -4411,7 +4411,7 @@
 },
 "fx-pocket-compressor": {
 "source": "a158158420",
-"intro": "Pocket Compressor 压低轨道中响亮部分的电平。带保持的峰值检测器读取两个声道中较响的一个，并对两个声道施加同一个增益。FL Studio Mobile 工程 (.flm) 的 Compressor 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Compressor 压低轨道中响亮部分的电平。带保持的峰值检测器读取两个声道中较响的一个，并对两个声道施加同一个增益。FL Studio Mobile 工程 (.flm) 的 Compressor 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "Thresh",
@@ -4457,7 +4457,7 @@
 },
 "fx-pocket-gate": {
 "source": "18a775e56a",
-"intro": "Pocket Gate 在信号低于阈值时压低信号。可用来切掉音符之间的噪声，或让鼓更紧凑。控件分在两个页面上，LEVEL 和 ENVELOPE。FL Studio Mobile 工程 (.flm) 的 Gate 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Gate 在信号低于阈值时压低信号。可用来切掉音符之间的噪声，或让鼓更紧凑。控件分在两个页面上，LEVEL 和 ENVELOPE。FL Studio Mobile 工程 (.flm) 的 Gate 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "LEVEL / ENVELOPE",
@@ -4499,7 +4499,7 @@
 },
 "fx-pocket-leveller": {
 "source": "827df6c977",
-"intro": "Pocket Leveller 设置轨道的电平以及左右平衡。它是一个微调工具，不做压缩。FL Studio Mobile 工程 (.flm) 的 Leveller 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Leveller 设置轨道的电平以及左右平衡。它是一个微调工具，不做压缩。FL Studio Mobile 工程 (.flm) 的 Leveller 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "增益",
@@ -4521,7 +4521,7 @@
 },
 "fx-pocket-limiter": {
 "source": "4419acdf41",
-"intro": "Pocket Limiter 是一个带 2 ms 前瞻的峰值限制器。用 In Gain 推高电平，它会把峰值保持在阈值。FL Studio Mobile 工程 (.flm) 的 Limiter 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Limiter 是一个带 2 ms 前瞻的峰值限制器。用 In Gain 推高电平，它会把峰值保持在阈值。FL Studio Mobile 工程 (.flm) 的 Limiter 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "输入增益",
@@ -4551,7 +4551,7 @@
 },
 "fx-pocket-limiter-classic": {
 "source": "d5838309b0",
-"intro": "Pocket Limiter Classic 是一个简单的峰值限制器。当较响的一侧超过阈值时，增益立即下降，然后沿着平滑的曲线恢复。FL Studio Mobile 工程 (.flm) 的 Limiter (legacy) 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Limiter Classic 是一个简单的峰值限制器。当较响的一侧超过阈值时，增益立即下降，然后沿着平滑的曲线恢复。FL Studio Mobile 工程 (.flm) 的 Limiter (legacy) 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "阈值",
@@ -4573,7 +4573,7 @@
 },
 "fx-pocket-multiband-compressor": {
 "source": "bb45f9448b",
-"intro": "Pocket Multiband Compressor 用两个 24 dB 分频点把声音分成低、中、高三段，并分别压缩每一段。它的压缩比作用于信号的振幅，而不是分贝，所以在相同数值下比普通压缩器更温和。FL Studio Mobile 工程 (.flm) 的 Multiband Compressor 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。它的编辑器是一页普通的旋钮，每个频段（Low、Mid、High）一行名称。",
+"intro": "Pocket Multiband Compressor 用两个 24 dB 分频点把声音分成低、中、高三段，并分别压缩每一段。它的压缩比作用于信号的振幅，而不是分贝，所以在相同数值下比普通压缩器更温和。FL Studio Mobile 工程 (.flm) 的 Multiband Compressor 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。它的编辑器是一页普通的旋钮，每个频段（Low、Mid、High）一行名称。",
 "controls": [
 [
 "主增益",
@@ -4640,7 +4640,7 @@
 },
 "fx-prism-multiband": {
 "source": "f559a7fa07",
-"intro": "Prism Multiband 是 LYNX SHARE 原生的混音台插入轨效果器。它把信号分成四个频段，并对每个频段做压缩或扩展。没有改变增益的频段不会动信号，所以效果器在静止时是透明的。",
+"intro": "Prism Multiband 是 LYNX SHARE 原生的混音器插入轨效果器。它把信号分成四个频段，并对每个频段做压缩或扩展。没有改变增益的频段不会动信号，所以效果器在静止时是透明的。",
 "controls": [
 [
 "Band handles",
@@ -4690,7 +4690,7 @@
 },
 "fx-quell-denoiser": {
 "source": "1b2cc8c181",
-"intro": "Quell Denoiser 是 LYNX SHARE 原生的混音台插入轨效果器。它用一个 Amount 控件降低稳定的宽带噪声，比如嘶声。内部把信号分成六个相位一致的频段，每个频段带一个软拐点的向下扩展器。",
+"intro": "Quell Denoiser 是 LYNX SHARE 原生的混音器插入轨效果器。它用一个 Amount 控件降低稳定的宽带噪声，比如嘶声。内部把信号分成六个相位一致的频段，每个频段带一个软拐点的向下扩展器。",
 "controls": [
 [
 "量",
@@ -4724,7 +4724,7 @@
 },
 "fx-sentry-gate": {
 "source": "0384d6aa45",
-"intro": "Sentry Gate 是 LYNX SHARE 原生的噪声门和扩展器，用于混音台插入轨。它会切掉阈值以下的信号，根据压缩比和范围，从轻微的扩展到完全的噪声门都可以。显示区在实时电平上画出传输曲线。",
+"intro": "Sentry Gate 是 LYNX SHARE 原生的噪声门和扩展器，用于混音器插入轨。它会切掉阈值以下的信号，根据压缩比和范围，从轻微的扩展到完全的噪声门都可以。显示区在实时电平上画出传输曲线。",
 "controls": [
 [
 "风格",
@@ -4797,7 +4797,7 @@
 },
 "fx-shell-channel": {
 "source": "b8ee460fa4",
-"intro": "Shell Channel 是 LYNX SHARE 自带的鼓通道条，用于混音台插入轨。五个部分各有一个电源开关，拖动底部的箭头可以设置处理顺序。它报告的延迟为 4.1 ms。",
+"intro": "Shell Channel 是 LYNX SHARE 自带的鼓通道条，用于混音器插入轨。五个部分各有一个电源开关，拖动底部的箭头可以设置处理顺序。它报告的延迟为 4.1 ms。",
 "controls": [
 [
 "门限",
@@ -4993,7 +4993,7 @@
 },
 "fx-volume-gate": {
 "source": "c8bec0705e",
-"intro": "Volume gate 是用于混音台插入轨插槽的效果器。它按你画出的 32 步样式开关音量。通常用于在铺底音色、和弦和整个混音上做切碎、结巴或 trance gate 风格的节奏。",
+"intro": "Volume gate 是用于混音器插入轨插槽的效果器。它按你画出的 32 步样式开关音量。通常用于在铺底音色、和弦和整个混音上做切碎、结巴或 trance gate 风格的节奏。",
 "controls": [
 [
 "步",
@@ -5489,7 +5489,7 @@
 },
 "fx-nebula": {
 "source": "338ff67e03",
-"intro": "Nebula 用延时网络构建大型回声和混响空间。你用模式控件从 22 种网络形状中选一种，再设定延时时间、反馈和密度。把它加到混音台插入轨，或加到发送上做氛围效果。",
+"intro": "Nebula 用延时网络构建大型回声和混响空间。你用模式控件从 22 种网络形状中选一种，再设定延时时间、反馈和密度。把它加到混音器插入轨，或加到发送上做氛围效果。",
 "controls": [
 [
 "混合",
@@ -5547,7 +5547,7 @@
 },
 "fx-pocket-reverb": {
 "source": "6722c47417",
-"intro": "Pocket Reverb 是 FL Studio Mobile 当前的混响模块，运行在 FL Studio Mobile 自己的板式混响上。它使用旧模块的控件，板的早期反射和尾音保持固定电平，并自行与干信号混合。FL Studio Mobile 工程 (.flm) 的 Reverb 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。它的编辑器是一页普通的旋钮。",
+"intro": "Pocket Reverb 是 FL Studio Mobile 当前的混响模块，运行在 FL Studio Mobile 自己的板式混响上。它使用旧模块的控件，板的早期反射和尾音保持固定电平，并自行与干信号混合。FL Studio Mobile 工程 (.flm) 的 Reverb 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。它的编辑器是一页普通的旋钮。",
 "controls": [
 [
 "衰减",
@@ -5618,7 +5618,7 @@
 },
 "fx-pocket-reverb-2": {
 "source": "dcde5cb65f",
-"intro": "Pocket Reverb 2 以满电平运行 FL Studio Mobile 的板式混响，并自行混合干信号、早期反射和尾音，然后设置立体声分离度并为混响做声像。FL Studio Mobile 工程 (.flm) 的 Reverb 2 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。它的编辑器是一页普通的旋钮。",
+"intro": "Pocket Reverb 2 以满电平运行 FL Studio Mobile 的板式混响，并自行混合干信号、早期反射和尾音，然后设置立体声分离度并为混响做声像。FL Studio Mobile 工程 (.flm) 的 Reverb 2 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。它的编辑器是一页普通的旋钮。",
 "controls": [
 [
 "高切",
@@ -5701,7 +5701,7 @@
 },
 "fx-pocket-reverb-classic": {
 "source": "5bf9dfb5b3",
-"intro": "Pocket Reverb Classic 是 FL Studio Mobile 较旧的混响模块，运行在 FL Studio Mobile 自己的板式混响上，其网络接近 Fruity Reeverb 2，但并不相同。原始信号始终以满电平通过，混响叠加在它之上。FL Studio Mobile 工程 (.flm) 的 Reverb（旧版）模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。它的编辑器是一页普通的旋钮。",
+"intro": "Pocket Reverb Classic 是 FL Studio Mobile 较旧的混响模块，运行在 FL Studio Mobile 自己的板式混响上，其网络接近 Fruity Reeverb 2，但并不相同。原始信号始终以满电平通过，混响叠加在它之上。FL Studio Mobile 工程 (.flm) 的 Reverb（旧版）模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。它的编辑器是一页普通的旋钮。",
 "controls": [
 [
 "衰减",
@@ -5792,7 +5792,7 @@
 },
 "fx-reeverb": {
 "source": "039fc2e292",
-"intro": "Reeverb 是用于混音台插入轨的简单混响，使用 FL Studio 第一代 Fruity Reeverb 的引擎。导入 .flp 工程时，它会打开该插件的设置。每个控件都是旋钮，旁边有读数。",
+"intro": "Reeverb 是用于混音器插入轨的简单混响，使用 FL Studio 第一代 Fruity Reeverb 的引擎。导入 .flp 工程时，它会打开该插件的设置。每个控件都是旋钮，旁边有读数。",
 "controls": [
 [
 "低切",
@@ -5841,7 +5841,7 @@
 },
 "fx-reeverb-2": {
 "source": "293d779932",
-"intro": "Reeverb 2 是用于混音台插入轨的算法混响，涵盖从小房间到大厅的各种空间。它运行 FL Studio 的引擎，导入 .flp 工程时会打开 Fruity Reeverb 2 的设置。左侧的动画框显示房间。",
+"intro": "Reeverb 2 是用于混音器插入轨的算法混响，涵盖从小房间到大厅的各种空间。它运行 FL Studio 的引擎，导入 .flp 工程时会打开 Fruity Reeverb 2 的设置。左侧的动画框显示房间。",
 "controls": [
 [
 "L.cut and H.cut",
@@ -5894,7 +5894,7 @@
 },
 "fx-reverb": {
 "source": "2596a2f0ca",
-"intro": "Reverb 是 LYNX SHARE 自带的混响，每条混音台插入轨上都可使用。顶部的显示区画出衰减曲线并显示衰减时间。控件分为 Space、Tone 和 Mix 三组。",
+"intro": "Reverb 是 LYNX SHARE 自带的混响，每条混音器插入轨上都可使用。顶部的显示区画出衰减曲线并显示衰减时间。控件分为 Space、Tone 和 Mix 三组。",
 "controls": [
 [
 "预延时",
@@ -5992,7 +5992,7 @@
 "把延时时间吸附到素数个采样。"
 ],
 [
-"点击速度",
+"敲击速度",
 "点按该键设定左回声时间。读数显示速度。"
 ],
 [
@@ -6048,7 +6048,7 @@
 },
 "fx-fruity-delay": {
 "source": "5617ab3894",
-"intro": "用于混音台插入轨的基础延时。延时线以十六分音符设定，反馈回路中带一个低通。干信号始终以单位增益通过。它会打开导入的 FL Studio 工程中对应效果器的设置。",
+"intro": "用于混音器插入轨的基础延时。延时线以十六分音符设定，反馈回路中带一个低通。干信号始终以单位增益通过。它会打开导入的 FL Studio 工程中对应效果器的设置。",
 "controls": [
 [
 "输入",
@@ -6081,7 +6081,7 @@
 },
 "fx-fruity-delay-2": {
 "source": "b3b53371d5",
-"intro": "用于混音台插入轨的紧凑型立体声延时。反馈部分提供 normal、inverted 和 ping-pong 模式。它会打开导入的 FL Studio 工程中对应效果器的设置。",
+"intro": "用于混音器插入轨的紧凑型立体声延时。反馈部分提供 normal、inverted 和 ping-pong 模式。它会打开导入的 FL Studio 工程中对应效果器的设置。",
 "controls": [
 [
 "输入声像",
@@ -6122,7 +6122,7 @@
 },
 "fx-fruity-delay-3": {
 "source": "74482b1b01",
-"intro": "功能完整的混音台插入轨延时，包含延时时间、模型、反馈、调制、扩散和反馈失真几个部分。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
+"intro": "功能完整的混音器插入轨延时，包含延时时间、模型、反馈、调制、扩散和反馈失真几个部分。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
 "controls": [
 [
 "时间",
@@ -6365,7 +6365,7 @@
 },
 "fx-pocket-tape-delay": {
 "source": "6bcded6837",
-"intro": "Pocket Tape Delay 为每一侧模拟一个磁带环路。磁带速度会渐变到新的延时时间，所以在 Time 移动时回声会变调。FL Studio Mobile 工程 (.flm) 的 Tape Delay 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Tape Delay 为每一侧模拟一个磁带环路。磁带速度会渐变到新的延时时间，所以在 Time 移动时回声会变调。FL Studio Mobile 工程 (.flm) 的 Tape Delay 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "时间",
@@ -6391,7 +6391,7 @@
 },
 "fx-pocket-tape-stop": {
 "source": "68a5a737c8",
-"intro": "Pocket Tape Stop 一直在录制它的输入。关闭 Play 会以逐渐下降的速度回放录音直到停止，再次开启 Play 则加速，并在最后 0.1 s 内淡回实时输入。自动化 Play 即可在歌曲中安排停止的位置。FL Studio Mobile 工程 (.flm) 的 Tape Stop 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。它的编辑器是一页普通的旋钮。",
+"intro": "Pocket Tape Stop 一直在录制它的输入。关闭 Play 会以逐渐下降的速度回放录音直到停止，再次开启 Play 则加速，并在最后 0.1 s 内淡回实时输入。自动化 Play 即可在歌曲中安排停止的位置。FL Studio Mobile 工程 (.flm) 的 Tape Stop 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。它的编辑器是一页普通的旋钮。",
 "controls": [
 [
 "停止时间",
@@ -6430,7 +6430,7 @@
 },
 "fx-pocket-trance-delay": {
 "source": "390a4b427a",
-"intro": "Pocket Trance Delay 是与歌曲速度锁定的延时。回声加到干信号上，干信号始终保持满电平。FL Studio Mobile 工程 (.flm) 的 Trance Delay 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Trance Delay 是与歌曲速度锁定的延时。回声加到干信号上，干信号始终保持满电平。FL Studio Mobile 工程 (.flm) 的 Trance Delay 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "1/4, 3/8, 1/2, 3/4, 1/1",
@@ -6464,7 +6464,7 @@
 },
 "fx-spiral-echo": {
 "source": "10033a87c7",
-"intro": "Spiral Echo 是 LYNX SHARE 原生的混音台插入轨延时。每次重复的频率都比上一次多移一点，使回声上升或下降，而不是简单地重复。在立体声中，右侧听到的每次重复带有相反的移位。",
+"intro": "Spiral Echo 是 LYNX SHARE 原生的混音器插入轨延时。每次重复的频率都比上一次多移一点，使回声上升或下降，而不是简单地重复。在立体声中，右侧听到的每次重复带有相反的移位。",
 "controls": [
 [
 "混合",
@@ -6811,7 +6811,7 @@
 },
 "fx-fruity-chorus": {
 "source": "1a56007e13",
-"intro": "用于混音台插入轨的调制延时合唱。三个 LFO 移动延时时间，使声音变厚，并在立体声中变宽。它会打开导入的 FL Studio 工程中对应效果器的设置。",
+"intro": "用于混音器插入轨的调制延时合唱。三个 LFO 移动延时时间，使声音变厚，并在立体声中变宽。它会打开导入的 FL Studio 工程中对应效果器的设置。",
 "controls": [
 [
 "延时",
@@ -6868,7 +6868,7 @@
 },
 "fx-fruity-flanger": {
 "source": "e214a3367d",
-"intro": "Fruity Flanger 是用于混音台插入轨插槽的延时线镶边。一个短延时由 LFO 扫动并与干信号混合，带反馈，得到经典的喷气声。可用于吉他、合成器、鼓或整个混音。",
+"intro": "Fruity Flanger 是用于混音器插入轨插槽的延时线镶边。一个短延时由 LFO 扫动并与干信号混合，带反馈，得到经典的喷气声。可用于吉他、合成器、鼓或整个混音。",
 "controls": [
 [
 "延时",
@@ -7075,7 +7075,7 @@
 },
 "fx-gross-beat": {
 "source": "57cb494f5e",
-"intro": "Gross Beat 是混音台效果器，重新安排传入音频的时间和音量。你触发各个槽位，让信号卡顿、倒放、像磁带一样停下，或加门，通常用在鼓总线或整个混音上。它由保存在 FL Studio 工程中的状态构建，这些状态保留在工程里。",
+"intro": "Gross Beat 是混音器效果器，重新安排传入音频的时间和音量。你触发各个槽位，让信号卡顿、倒放、像磁带一样停下，或加门，通常用在鼓总线或整个混音上。它由保存在 FL Studio 工程中的状态构建，这些状态保留在工程里。",
 "controls": [
 [
 "时间",
@@ -7117,7 +7117,7 @@
 },
 "fx-hyper-chorus": {
 "source": "3565e9817d",
-"intro": "Hyper Chorus 是混音台效果器，用许多带调制的延时声部使声音变厚、变宽。可加在 Pad、合成器和人声上。它会读取 FL Studio 同名插件保存的控件。",
+"intro": "Hyper Chorus 是混音器效果器，用许多带调制的延时声部使声音变厚、变宽。可加在 Pad、合成器和人声上。它会读取 FL Studio 同名插件保存的控件。",
 "controls": [
 [
 "延时",
@@ -7171,7 +7171,7 @@
 },
 "fx-orbit": {
 "source": "e0ee24a093",
-"intro": "Orbit 在一个效果器里涵盖镶边、合唱和加倍，用于混音台插入轨。你用模式选择特性，例如不断上升的理发店旋柱镶边，再用五个旋钮塑形。模式控件下方的提示行描述当前的模式。",
+"intro": "Orbit 在一个效果器里涵盖镶边、合唱和加倍，用于混音器插入轨。你用模式选择特性，例如不断上升的理发店旋柱镶边，再用五个旋钮塑形。模式控件下方的提示行描述当前的模式。",
 "controls": [
 [
 "混合",
@@ -7209,7 +7209,7 @@
 },
 "fx-pocket-chorus": {
 "source": "ab0abf77a0",
-"intro": "Pocket Chorus 在干声上加入两个经过调制的信号副本，使音色更宽更厚。副本取自左右声道之和，延时最多 10 ms。FL Studio Mobile 工程 (.flm) 的 Chorus 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Chorus 在干声上加入两个经过调制的信号副本，使音色更宽更厚。副本取自左右声道之和，延时最多 10 ms。FL Studio Mobile 工程 (.flm) 的 Chorus 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "速率",
@@ -7235,7 +7235,7 @@
 },
 "fx-pocket-flanger": {
 "source": "e810108b49",
-"intro": "Pocket Flanger 在干信号上加入一个很短的、由 LFO 扫动的延时。这个延时是磁带式的环路，其速度会渐变滑动，让扫动更平滑。FL Studio Mobile 工程 (.flm) 的 Flanger 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Flanger 在干信号上加入一个很短的、由 LFO 扫动的延时。这个延时是磁带式的环路，其速度会渐变滑动，让扫动更平滑。FL Studio Mobile 工程 (.flm) 的 Flanger 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "LFO 速率",
@@ -7290,7 +7290,7 @@
 },
 "fx-pocket-multifx": {
 "source": "c0cd29ed70",
-"intro": "Pocket MultiFX 运行八种效果之一，并把它的两个主要设置放在一个 X/Y 面板上。与歌曲位置锁定的 LFO 可以移动 X 设置。适合现场扫动和自动化。FL Studio Mobile 工程 (.flm) 的 MultiFX 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket MultiFX 运行八种效果之一，并把它的两个主要设置放在一个 X/Y 面板上。与歌曲位置锁定的 LFO 可以移动 X 设置。适合现场扫动和自动化。FL Studio Mobile 工程 (.flm) 的 MultiFX 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "Delay, Reverb, LP Filter, HP Filter, Flanger, Phaser, Panner, Vox",
@@ -7321,7 +7321,7 @@
 },
 "fx-pocket-phaser": {
 "source": "08e5a425cb",
-"intro": "Pocket Phaser 让声音通过六个由 LFO 扫动的一阶全通级，并把结果叠加到干信号上。FL Studio Mobile 工程 (.flm) 的 Phaser 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Phaser 让声音通过六个由 LFO 扫动的一阶全通级，并把结果叠加到干信号上。FL Studio Mobile 工程 (.flm) 的 Phaser 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "LFO 速率",
@@ -7367,7 +7367,7 @@
 },
 "fx-pocket-tremolo": {
 "source": "9bc38f0475",
-"intro": "Pocket Tremolo 用 LFO 让声音的电平在最小增益和最大增益之间移动。左右之间的相位偏移会把它变成自动声像。FL Studio Mobile 工程 (.flm) 的 Tremolo 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Tremolo 用 LFO 让声音的电平在最小增益和最大增益之间移动。左右之间的相位偏移会把它变成自动声像。FL Studio Mobile 工程 (.flm) 的 Tremolo 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "速率",
@@ -7421,7 +7421,7 @@
 },
 "fx-pocket-wow-flutter": {
 "source": "69299f0824",
-"intro": "Pocket Wow & Flutter 让声音通过一个延时，其长度由两个正弦 LFO 移动，从而像不稳的磁带一样弯曲音高。输出是完全湿的，没有混合控制。FL Studio Mobile 工程 (.flm) 的 Wow & Flutter 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Wow & Flutter 让声音通过一个延时，其长度由两个正弦 LFO 移动，从而像不稳的磁带一样弯曲音高。输出是完全湿的，没有混合控制。FL Studio Mobile 工程 (.flm) 的 Wow & Flutter 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "Wow 速率",
@@ -7850,7 +7850,7 @@
 },
 "fx-fruity-blood-overdrive": {
 "source": "36594a3713",
-"intro": "用于混音台插入轨的过载效果器。信号先经过前置频段滤波器，由前置放大驱动，再由后置滤波器和增益塑形。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
+"intro": "用于混音器插入轨的过载效果器。信号先经过前置频段滤波器，由前置放大驱动，再由后置滤波器和增益塑形。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
 "controls": [
 [
 "前置频段",
@@ -7883,7 +7883,7 @@
 },
 "fx-fruity-fast-dist": {
 "source": "84a0b840cd",
-"intro": "简单的混音台插入轨失真。信号被提升，在阈值处削波，再与干声混合。图中显示传输曲线。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
+"intro": "简单的混音器插入轨失真。信号被提升，在阈值处削波，再与干声混合。图中显示传输曲线。它会从导入的 FL Studio 工程中打开对应效果器的设置。",
 "controls": [
 [
 "前置",
@@ -7912,7 +7912,7 @@
 },
 "fx-fruity-soft-clipper": {
 "source": "94658cfbb9",
-"intro": "Fruity Soft Clipper 是混音台效果器，信号超过阈值后会被柔和地弯折，而不是被平直切掉。把它加在插入轨上，可以磨圆峰值或增加轻微失真。编辑器显示传输曲线以及输入和输出电平表。",
+"intro": "Fruity Soft Clipper 是混音器效果器，信号超过阈值后会被柔和地弯折，而不是被平直切掉。把它加在插入轨上，可以磨圆峰值或增加轻微失真。编辑器显示传输曲线以及输入和输出电平表。",
 "controls": [
 [
 "Thres",
@@ -8081,7 +8081,7 @@
 },
 "fx-lo-fi": {
 "source": "2efcc6703a",
-"intro": "一款可用于任意混音台插入轨的比特破碎器。它降低信号的采样率和位深，并把结果与原信号混合。传递显示会展示这种降低对信号的影响。",
+"intro": "一款可用于任意混音器插入轨的比特破碎器。它降低信号的采样率和位深，并把结果与原信号混合。传递显示会展示这种降低对信号的影响。",
 "controls": [
 [
 "速率",
@@ -8171,7 +8171,7 @@
 },
 "fx-pocket-distortion": {
 "source": "d41cff05f7",
-"intro": "Pocket Distortion 用四种曲线之一塑造信号，然后保持采样以产生压碎的声音，并缩放输出。可用来给鼓、贝斯和合成器增加颗粒感。FL Studio Mobile 工程 (.flm) 的 Distortion 模块就是用它作为引擎加载的，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Distortion 用四种曲线之一塑造信号，然后保持采样以产生压碎的声音，并缩放输出。可用来给鼓、贝斯和合成器增加颗粒感。FL Studio Mobile 工程 (.flm) 的 Distortion 模块就是用它作为引擎加载的，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "Hard / Tube / Soft / Clip",
@@ -8205,7 +8205,7 @@
 },
 "fx-pocket-waveshaper": {
 "source": "bd9e6bccf5",
-"intro": "Pocket Waveshaper 让声音通过七种曲线之一来使其失真。曲线之前有两个滤波器，之后有一个三段音色部分，LFO 可以移动两个形状控件。FL Studio Mobile 工程 (.flm) 的 Waveshaper 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Waveshaper 让声音通过七种曲线之一来使其失真。曲线之前有两个滤波器，之后有一个三段音色部分，LFO 可以移动两个形状控件。FL Studio Mobile 工程 (.flm) 的 Waveshaper 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "形状",
@@ -8408,7 +8408,7 @@
 },
 "fx-lynx-tune": {
 "source": "428780a75c",
-"intro": "LYNX Tune 在你演奏时修正人声或单音乐器的音高，可用于任意混音台插入轨。它是 LYNX SHARE 自己的设计，并非导入其他插件。它使用 YIN 音高检测和 TD-PSOLA 移调。",
+"intro": "LYNX Tune 在你演奏时修正人声或单音乐器的音高，可用于任意混音器插入轨。它是 LYNX SHARE 自己的设计，并非导入其他插件。它使用 YIN 音高检测和 TD-PSOLA 移调。",
 "controls": [
 [
 "输入类型",
@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone 把采样分析成音符，让你对每个音符编辑音高、共振峰、音量和时间。和在 FL Studio 里一样，它让实时音频原样通过。在从属模式下，它从歌曲开头播放编辑后的采样。",
 "controls": [
 [
@@ -8619,7 +8619,7 @@
 },
 "fx-pitch-shift": {
 "source": "65cfab46ac",
-"intro": "Pitch shift 是 LYNX SHARE 自己的简单移调器，用于混音台插入轨。它按半音和音分移调信号，并把结果与原信号混合。当带有 FL Studio Pitch Shifter 的 .flp 工程没有对应的精确引擎可打开时，其设置会转换为这个效果器。",
+"intro": "Pitch shift 是 LYNX SHARE 自己的简单移调器，用于混音器插入轨。它按半音和音分移调信号，并把结果与原信号混合。当带有 FL Studio Pitch Shifter 的 .flp 工程没有对应的精确引擎可打开时，其设置会转换为这个效果器。",
 "controls": [
 [
 "半音",
@@ -8644,7 +8644,7 @@
 },
 "fx-pitch-shifter": {
 "source": "5403c138f7",
-"intro": "Pitch Shifter 是用于混音台插入轨的效果器，能分别移动音高和共振峰，还可以给移调后的信号加延时。它基于 FL Studio 的 Pitch Shifter 引擎构建，导入 .flp 工程时会打开其设置。左侧的 Voice 和 Music 标签页选择素材的种类。",
+"intro": "Pitch Shifter 是用于混音器插入轨的效果器，能分别移动音高和共振峰，还可以给移调后的信号加延时。它基于 FL Studio 的 Pitch Shifter 引擎构建，导入 .flp 工程时会打开其设置。左侧的 Voice 和 Music 标签页选择素材的种类。",
 "controls": [
 [
 "音高",
@@ -8688,7 +8688,7 @@
 ]
 ],
 "tips": [
-"在测试过的状态下，这些引擎与 FL 逐位一致，并且会上报延迟，混音台可据此补偿。",
+"在测试过的状态下，这些引擎与 FL 逐位一致，并且会上报延迟，混音器可据此补偿。",
 "FL 的颗粒引擎让所有实例共用一个随机序列。LYNX 给每个实例各自的随机序列。"
 ]
 },
@@ -8883,7 +8883,7 @@
 },
 "fx-fruity-balance": {
 "source": "328d28b3d5",
-"intro": "最简单的混音台工具。它把立体声平衡移向左声道或右声道，并设置输出音量。它会从导入的 FL Studio 工程中读取对应效果器的设置。",
+"intro": "最简单的混音器工具。它把立体声平衡移向左声道或右声道，并设置输出音量。它会从导入的 FL Studio 工程中读取对应效果器的设置。",
 "controls": [
 [
 "平衡",
@@ -8894,7 +8894,7 @@
 "输出电平，以 dB 显示。"
 ],
 [
-"Meters",
+"电平表",
 "显示左右声道的电平。"
 ]
 ],
@@ -8904,7 +8904,7 @@
 },
 "fx-fruity-panomatic": {
 "source": "33515fc6ee",
-"intro": "Fruity PanOMatic 在混音台插入轨插槽上设置声像和音量，并加入一个可以移动其中之一的 LFO。可用于自动声像或颤音，也可以只当作简单的声像和电平控制。",
+"intro": "Fruity PanOMatic 在混音器插入轨插槽上设置声像和音量，并加入一个可以移动其中之一的 LFO。可用于自动声像或颤音，也可以只当作简单的声像和电平控制。",
 "controls": [
 [
 "声像",
@@ -8937,10 +8937,10 @@
 },
 "fx-pocket-spacer": {
 "source": "0bad263ab8",
-"intro": "Pocket Spacer 用短延时、极性反转和宽度控制，在立体声场中移动声音。可用来偏移一侧、收窄或拓宽轨道，或者分别处理中信号和侧信号。FL Studio Mobile 工程 (.flm) 的 Spacer 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Spacer 用短延时、极性反转和宽度控制，在立体声场中移动声音。可用来偏移一侧、收窄或拓宽轨道，或者分别处理中信号和侧信号。FL Studio Mobile 工程 (.flm) 的 Spacer 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
-"左右延迟",
+"左右延时",
 "把一侧延时最多 300 ms，遵循三次方律。偏中心右侧延时左声道，偏中心左侧延时右声道。在中心显示 off。"
 ],
 [
@@ -8956,7 +8956,7 @@
 "反转声道的极性：none、left、right 或 both。"
 ],
 [
-"中侧延迟",
+"中侧延时",
 "把中/侧一对中的一个信号延时最多 100 ms，遵循五次方律，所以靠近中心的范围非常精细（微秒级）。偏中心右侧延时中信号，偏中心左侧延时侧信号。"
 ],
 [
@@ -8975,7 +8975,7 @@
 },
 "fx-pocket-spreader": {
 "source": "c1689cdba4",
-"intro": "Pocket Spreader 通过延时侧信号并加回去来拓宽立体声像，并让低于 Low bypass 频率的部分不参与拓宽。它运行的是与 Spreader 相同的引擎，只是套用了 FL Studio Mobile 的控件范围。FL Studio Mobile 工程 (.flm) 的 Spreader 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Spreader 通过延时侧信号并加回去来拓宽立体声像，并让低于 Low bypass 频率的部分不参与拓宽。它运行的是与 Spreader 相同的引擎，只是套用了 FL Studio Mobile 的控件范围。FL Studio Mobile 工程 (.flm) 的 Spreader 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "宽度",
@@ -9001,7 +9001,7 @@
 },
 "fx-pocket-stereoizer": {
 "source": "6f5c30ec3c",
-"intro": "Pocket Stereoizer 先对单声道和信号做延时和滤波，再把结果加到左声道并从右声道减去，从而拓宽声音。用在单声道或较窄的音源上。FL Studio Mobile 工程 (.flm) 的 Stereoizer 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音台插槽。",
+"intro": "Pocket Stereoizer 先对单声道和信号做延时和滤波，再把结果加到左声道并从右声道减去，从而拓宽声音。用在单声道或较窄的音源上。FL Studio Mobile 工程 (.flm) 的 Stereoizer 模块就是用它作为引擎加载的，每个数值都原样复制，它也可以添加到任何混音器插槽。",
 "controls": [
 [
 "强度",
@@ -9016,7 +9016,7 @@
 "作用于延时信号的单极点滤波器。显示 -100 % 到 +100 %。中心以下是低通，中心以上是高通。"
 ],
 [
-"左右延迟",
+"左右延时",
 "把一侧延时最多 25 ms，遵循三次方律。显示 -100 % 到 +100 %。偏中心左侧延时左声道，偏中心右侧延时右声道。"
 ],
 [
@@ -9059,7 +9059,7 @@
 },
 "fx-stereo-enhancer": {
 "source": "adf6843d4b",
-"intro": "Stereo Enhancer 改变它所在轨道的立体声像。把它加到混音台插入轨上，可以加宽 Pad，或把混音稍微移位。文档把它列为可从 FL Studio 工程导入的精确引擎。",
+"intro": "Stereo Enhancer 改变它所在轨道的立体声像。把它加到混音器插入轨上，可以加宽 Pad，或把混音稍微移位。文档把它列为可从 FL Studio 工程导入的精确引擎。",
 "controls": [
 [
 "声像",
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "来自 FL Studio Patcher 的 VFX 音符处理器之一。它自己不发声。它读取每个传入音符的音符颜色（与其 MIDI 通道相同）并对其进行路由。在 Patcher 里把它放在音源和乐器之间使用。",
 "controls": [
 [
@@ -9425,7 +9425,7 @@
 "该颜色的音符所走的输出。"
 ],
 [
-"染色",
+"颜色",
 "音符离开时所带的音符颜色。"
 ]
 ],
@@ -9700,7 +9700,7 @@
 },
 "gen-voltage-controller": {
 "source": "d1a7c06b99",
-"intro": "把通道的音符作为控制电压发送给模块合成器的工具。它需要直流耦合的音频接口。每个输出有自己的来源、偏移和刻度。第一对之外的输出可以馈入混音台插入轨。",
+"intro": "把通道的音符作为控制电压发送给模块合成器的工具。它需要直流耦合的音频接口。每个输出有自己的来源、偏移和刻度。第一对之外的输出可以馈入混音器插入轨。",
 "controls": [
 [
 "开",
@@ -9736,7 +9736,7 @@
 ],
 [
 "Insert",
-"一对输出所加入的混音台插入轨。"
+"一对输出所加入的混音器插入轨。"
 ]
 ],
 "tips": [
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance 是 LYNX SHARE 自己的舞者，扮演同名 FL 插件的角色；它的编辑器标题是 LYNX Dance。它不发声；通道的音符选择舞步。你可以拖动舞者来放置它，也可以右键单击它选择舞步。它还可以显示为 Fruity Dance 制作的精灵图，代替 LYNX SHARE 的舞者。",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy 是一个显示器，放在插入轨插槽上观察信号。它不改变声音。新建的从频谱模式开始，来自导入 FL Studio 工程的 Wave Candy 则按其保存的状态打开对应的显示模式。显示区下方的旋钮随模式而变。",
 "controls": [
 [
@@ -10113,7 +10113,7 @@
 "矢量示波器。拖尾的长度和点的大小。"
 ],
 [
-"染色",
+"颜色",
 "轨迹的色相。所有模式。"
 ]
 ],
@@ -10123,7 +10123,7 @@
 },
 "fx-audio-effect-rack": {
 "source": "adc619108a",
-"intro": "Audio Effect Rack 是基于 Patcher 机架模式的混音台插槽效果器。每条链得到相同的输入，各条链的输出相加，链之间带有延迟补偿。可从混音台插槽的插件选择器中以 Audio Effect Rack 添加，也可以把现有的插槽编成一个机架。Ableton Live 套装 (.als) 中的 Audio Effect Rack 会作为机架打开，导出 Live 套装时机架也会写回去。",
+"intro": "Audio Effect Rack 是基于 Patcher 机架模式的混音器插槽效果器。每条链得到相同的输入，各条链的输出相加，链之间带有延迟补偿。可从混音器插槽的插件选择器中以 Audio Effect Rack 添加，也可以把现有的插槽编成一个机架。Ableton Live 套装 (.als) 中的 Audio Effect Rack 会作为机架打开，导出 Live 套装时机架也会写回去。",
 "controls": [
 [
 "Chain list",
@@ -10163,11 +10163,11 @@
 ],
 [
 "组合到音频效果机架",
-"在混音台插槽菜单中：把该效果器移入一个只有一条链的新机架。Group all into Audio Effect Rack 会移动整条插槽链。声音保持不变，被移动参数的自动化会驱动机架的宏。"
+"在混音器插槽菜单中：把该效果器移入一个只有一条链的新机架。Group all into Audio Effect Rack 会移动整条插槽链。声音保持不变，被移动参数的自动化会驱动机架的宏。"
 ],
 [
 "取消编组",
-"在只有一条链的机架的混音台插槽菜单中：把它的设备放回插槽。"
+"在只有一条链的机架的混音器插槽菜单中：把它的设备放回插槽。"
 ]
 ],
 "tips": [
@@ -10179,7 +10179,7 @@
 },
 "fx-fruity-send": {
 "source": "96c8f760a7",
-"intro": "Fruity Send 是效果器插槽插件，把信号在链中所处位置的信号发送到另一个混音台插入轨。当你需要从链的中间发送时使用它，例如在某个效果器之后、下一个效果器之前。导入 FL Studio 工程时会读取它。",
+"intro": "Fruity Send 是效果器插槽插件，把信号在链中所处位置的信号发送到另一个混音器插入轨。当你需要从链的中间发送时使用它，例如在某个效果器之后、下一个效果器之前。导入 FL Studio 工程时会读取它。",
 "controls": [
 [
 "干",
@@ -10187,7 +10187,7 @@
 ],
 [
 "发送到",
-"接收所发送信号的混音台插入轨。"
+"接收所发送信号的混音器插入轨。"
 ],
 [
 "声像",
@@ -10470,7 +10470,7 @@
 },
 "fx-patcher": {
 "source": "de9ff415a5",
-"intro": "Patcher 让你在单个混音台插槽内，用线缆连接效果器、乐器以及 VST3 或 CLAP 插件。图里有一个输入节点和一个输出节点。带有 Patcher 的 FL Studio 工程会以同样的图打开。",
+"intro": "Patcher 让你在单个混音器插槽内，用线缆连接效果器、乐器以及 VST3 或 CLAP 插件。图里有一个输入节点和一个输出节点。带有 Patcher 的 FL Studio 工程会以同样的图打开。",
 "controls": [
 [
 "映射",
@@ -10504,7 +10504,7 @@
 },
 "gen-patcher": {
 "source": "de3b085619",
-"intro": "Patcher 是一个节点图。把乐器、效果器以及 VST3 或 CLAP 插件作为节点添加进去，再用音频、音符和控制线缆把它们连起来。线缆带有延迟补偿。它也可以作为混音台插槽使用，FL Studio 工程中的 Patcher 会以同样的图打开。",
+"intro": "Patcher 是一个节点图。把乐器、效果器以及 VST3 或 CLAP 插件作为节点添加进去，再用音频、音符和控制线缆把它们连起来。线缆带有延迟补偿。它也可以作为混音器插槽使用，FL Studio 工程中的 Patcher 会以同样的图打开。",
 "controls": [
 [
 "打开插件选择器...",
@@ -10549,7 +10549,7 @@
 ],
 "tips": [
 "右键点击节点、针脚或线缆，即可得到这些菜单。",
-"额外的音频输出可以送往其他混音台插入轨。"
+"额外的音频输出可以送往其他混音器插入轨。"
 ]
 }
 }

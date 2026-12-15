@@ -101,7 +101,7 @@
 "Ord, Dep, Spd, Del, Spr, Crs et Mix."
 ],
 [
-"Délai",
+"Delay",
 "Interrupteur On, Mode, Tempo, Fb, Time, Ofs et Vol."
 ],
 [
@@ -251,7 +251,7 @@
 "Niveau de sortie, mode mono ou poly, legato, nombre de voix (2 à 12) et nombre de voix empilées."
 ],
 [
-"Modulation matrix",
+"Matrice de modulation",
 "Sources : les enveloppes et LFO de chaque moteur, vélocité, touche, pitch bend, pression, molette de modulation, aléatoire, et hauteur, slide et pression de note MPE. Cibles : les boutons des deux moteurs."
 ]
 ],
@@ -538,7 +538,7 @@
 "Un LFO synchronisé au tempo avec vitesse, forme, intensité et destination."
 ],
 [
-"Choir",
+"Chœur",
 "Jusqu'à quatre copies désaccordées par voix, avec échelle, désaccord et étalement stéréo."
 ],
 [
@@ -992,7 +992,7 @@
 "Interrupteur On, Overdrive et Decimator."
 ],
 [
-"Délai",
+"Delay",
 "Interrupteur On, Time, Feedback, Filter et Mix."
 ],
 [
@@ -1057,7 +1057,7 @@
 "Interrupteur On, Depth, Rate et Mix."
 ],
 [
-"Délai",
+"Delay",
 "Interrupteur On, Time, Stereo, Fdbk (réinjection), Mod depth et Mix."
 ],
 [
@@ -1120,7 +1120,7 @@
 "Ord (ordre), Dep (profondeur), Spd (vitesse), Del (délai), Spr (spread), Crs (cross) et Mix."
 ],
 [
-"Délai",
+"Delay",
 "Interrupteur On, Mode (mode de réinjection), Tempo (synchro sur le tempo), Fb (réinjection), Time, Ofs (décalage stéréo) et Vol."
 ],
 [
@@ -1279,7 +1279,7 @@
 "Seize boutons de step, avec Smooth, Mix et Speed."
 ],
 [
-"Délai",
+"Delay",
 "Interrupteur On, Time L, Time R, Feedback, Mod, Low cut, High cut et Wet."
 ],
 [
@@ -1349,7 +1349,7 @@
 "Une enveloppe (A, D, S, R) et une vitesse de LFO, plus huit slots. Chaque slot a une source (Envelope, LFO, Mod wheel, Pitch wheel, Aftertouch, Velocity, Key ou Release), un bouton d'intensité avec un interrupteur négatif, et une cible comme Level, Pan, Pitch, les coupures des filtres ou le decay et le damp de la corde."
 ],
 [
-"Délai",
+"Delay",
 "Interrupteur On, Time, Sync (Off ou 1/32 à 2 mesures), Feedback, Speed, Depth, Blur et Wet."
 ],
 [
@@ -1752,7 +1752,7 @@
 "Interrupteur, HP, Drive, Tone et Volume."
 ],
 [
-"Délai",
+"Delay",
 "Interrupteur, Amount, Time, R tap (tap droit), Fdbk, Tone, Stereo et un bouton Sync pour la synchro sur le tempo."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Attack et release du suiveur d'enveloppe. USE1 lui fait suivre la sortie de l'unité 1 au lieu de l'entrée du plugin."
 ],
 [
-"CENTER",
+"CENTRE",
 "Supprime le décalage DC de la sortie."
 ],
 [
@@ -3869,7 +3869,7 @@
 "Douceur de la transition au seuil."
 ],
 [
-"Étendue",
+"Plage",
 "Limite la variation de gain autorisée."
 ],
 [
@@ -4246,7 +4246,7 @@
 "Niveau au-dessus duquel la réduction commence."
 ],
 [
-"Étendue",
+"Plage",
 "Réduction maximale, jusqu'à 24 dB."
 ],
 [
@@ -4739,7 +4739,7 @@
 "De 1:1 à 100:1, de l'expandeur au gate."
 ],
 [
-"Étendue",
+"Plage",
 "Réduction maximale du signal, de 0 à 100 dB."
 ],
 [
@@ -4804,7 +4804,7 @@
 "Open, Close, Range, Hold, Attack et Release, avec un vumètre à côté."
 ],
 [
-"Transient shaper",
+"Modeleur de transitoires",
 "Gain, Speed et Amount, avec les boutons Invert et Listen."
 ],
 [
@@ -5251,7 +5251,7 @@
 "Séparation stéréo du signal convolué."
 ],
 [
-"Délai",
+"Delay",
 "Predelay avant la réponse impulsionnelle."
 ],
 [
@@ -5355,7 +5355,7 @@
 "Largeur stéréo."
 ],
 [
-"Délai",
+"Delay",
 "Temps d'écho en ms, ou valeur de note quand il est synchronisé."
 ],
 [
@@ -5500,7 +5500,7 @@
 "Largeur stéréo."
 ],
 [
-"Délai",
+"Delay",
 "Temps de délai, de 0 à 2000 ms en mode libre."
 ],
 [
@@ -5661,7 +5661,7 @@
 "Activé, la réverbération reçoit la différence entre la gauche et la droite au lieu de leur somme, donc seule la partie stéréo du son est réverbérée."
 ],
 [
-"Délai",
+"Delay",
 "Temps avant le début de la réverbération, de 0 à 1000 ms."
 ],
 [
@@ -5852,7 +5852,7 @@
 "Choisit mid ou side comme entrée de la réverb."
 ],
 [
-"Délai",
+"Delay",
 "Pré-delay."
 ],
 [
@@ -6256,7 +6256,7 @@
 "Largeur stéréo."
 ],
 [
-"Délai",
+"Delay",
 "Durée du délai en ms."
 ],
 [
@@ -6471,7 +6471,7 @@
 "Équilibre entre dry et wet."
 ],
 [
-"Délai",
+"Delay",
 "Durée du délai, de 0,01 ms à 1000 ms."
 ],
 [
@@ -6552,7 +6552,7 @@
 "Niveau du son qui entre dans l'effet."
 ],
 [
-"Délai",
+"Delay",
 "Interrupteur du delay spectral."
 ],
 [
@@ -6814,7 +6814,7 @@
 "intro": "Un chorus à délai modulé pour les inserts du Mixer. Trois LFO font bouger le temps de délai, ce qui épaissit le son et l'élargit en stéréo. Il reprend les réglages de l'effet équivalent d'un projet FL Studio importé.",
 "controls": [
 [
-"Délai",
+"Delay",
 "Temps de délai de base."
 ],
 [
@@ -6871,7 +6871,7 @@
 "intro": "Fruity Flanger est un flanger à ligne de délai pour les slots d'insert du Mixer. Un délai court est balayé par un LFO et mélangé au signal dry, avec de la réinjection pour le classique son de jet. Servez-vous-en sur des guitares, des synthés, des batteries ou des mixages entiers.",
 "controls": [
 [
-"Délai",
+"Delay",
 "Temps de délai de base de la ligne."
 ],
 [
@@ -7036,7 +7036,7 @@
 "Coupe-bas dans le chemin de réinjection, 80 Hz ou 20 Hz."
 ],
 [
-"Délai",
+"Delay",
 "Durée du délai d'une voix."
 ],
 [
@@ -7120,7 +7120,7 @@
 "intro": "Hyper Chorus est un effet de Mixer qui épaissit et élargit un son avec de nombreuses voix de délai modulées. Ajoutez-le aux pads, aux synthés et aux voix. Il lit les commandes enregistrées du plugin de FL Studio du même nom.",
 "controls": [
 [
-"Délai",
+"Delay",
 "Délai de base des voix."
 ],
 [
@@ -7258,7 +7258,7 @@
 "Amplitude du balayage du delay par le LFO autour de son centre, de 0 à 100 %."
 ],
 [
-"Délai",
+"Delay",
 "Delay central, de 0 à 2,5 ms sur une loi quadratique."
 ],
 [
@@ -8345,7 +8345,7 @@
 "Intensité du décalage."
 ],
 [
-"Étendue",
+"Plage",
 "20 kHz, 200 Hz ou Tempo."
 ],
 [
@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analyse un sample en notes et vous laisse éditer la hauteur, les formants, le volume et le timing de chacune. Comme dans FL Studio, il laisse passer l'audio en direct sans le changer. En mode slave, il joue le sample édité depuis le début du morceau.",
 "controls": [
 [
@@ -8585,7 +8585,7 @@
 "Fréquence de référence du la sur laquelle les notes sont mesurées, ajustable d'au plus un demi-ton dans chaque sens."
 ],
 [
-"Étendue",
+"Plage",
 "Note la plus grave que le détecteur recherche : 220, 170, 110, 80, 55 ou 25 Hz."
 ],
 [
@@ -8663,7 +8663,7 @@
 "Trois sélecteurs (Relative, Fast, Left sur l'image) pour la manière dont la hauteur est mesurée."
 ],
 [
-"Délai",
+"Delay",
 "Temps de délai de la section de délai."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Niveau de sortie, affiché en dB."
 ],
 [
-"Meters",
+"Indicateurs",
 "Montrent le niveau des canaux gauche et droit."
 ]
 ],
@@ -9111,7 +9111,7 @@
 "Part de l'entrée gauche envoyée à la sortie droite."
 ],
 [
-"Délai",
+"Delay",
 "Retarde un canal jusqu'à 500 ms : le canal droit quand on tourne à droite, le canal gauche quand on tourne à gauche."
 ],
 [
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "L'un des processeurs de notes VFX du Patcher de FL Studio. Il n'a pas de son propre. Il lit la couleur de note de chaque note entrante, qui est la même que son canal MIDI, et la route. Utilisez-le dans un Patcher entre une source et des instruments.",
 "controls": [
 [
@@ -9707,7 +9707,7 @@
 "Envoie les tensions. Off, c'est le silence, ce qui est le réglage par défaut d'une nouvelle instance."
 ],
 [
-"Étendue",
+"Plage",
 "Plage de tension de l'interface : plus ou moins 10 V, plus ou moins 5 V ou 0 à 10 V."
 ],
 [
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance est le danseur propre à LYNX SHARE, dans le rôle du plugin FL du même nom ; son éditeur s'intitule LYNX Dance. Il ne produit aucun son ; ce sont les notes du canal qui choisissent le mouvement. Vous pouvez faire glisser le danseur pour le placer et faire un clic droit dessus pour voir ses mouvements. Il peut aussi afficher une planche de sprites faite pour Fruity Dance à la place du danseur de LYNX SHARE.",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy est un afficheur que vous placez sur un slot d'insert pour observer le signal. Il ne change pas le son. Un nouveau démarre en mode spectre, et un Wave Candy issu d'un projet FL Studio importé s'ouvre dans le mode d'affichage que montre son état enregistré. Les potentiomètres sous l'affichage changent selon le mode.",
 "controls": [
 [
@@ -10081,7 +10081,7 @@
 "Spectre et spectrogramme. Vitesse à laquelle le spectre retombe ou le spectrogramme défile."
 ],
 [
-"Étendue",
+"Plage",
 "Spectre et spectrogramme. Plage de niveaux affichée, de 30 dB à 120 dB."
 ],
 [

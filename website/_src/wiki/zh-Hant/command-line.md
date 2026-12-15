@@ -34,9 +34,9 @@ LYNX.exe --no-plugins project.lynx
 | `--safe-mode` | 以安全模式啟動：空白專案、沒有起始頁面、沒有已儲存的視窗位置或面板配置，也不掃描外掛。見[疑難排解](/wiki/troubleshooting/) |
 | `--export <project> <out>` | 算繪整首歌，包含尾音，與匯出視窗相同。`<out>` 的副檔名決定格式：`.wav`（24 位元）、`.flac`、`.ogg`、`.mp3`（320 kbps）、`.aif` / `.aiff`（24 位元）或 `.m4a`（192 kbps，Linux 上不可用） |
 | `--export ... --pattern` | 只算繪目前樣式 |
-| `--export ... --insert N` | 只算繪混音插入軌 N 的輸出 |
+| `--export ... --insert N` | 只算繪混音器插入軌 N 的輸出 |
 | `--export ... --rate N` | 以另一個取樣率算繪，單位為 Hz |
-| `--stems <project> <base.wav>` | 為每個有通道的混音插入軌寫出一個 WAV：`base - 1.wav`、`base - 2.wav`，依此類推 |
+| `--stems <project> <base.wav>` | 為每個有通道的混音器插入軌寫出一個 WAV：`base - 1.wav`、`base - 2.wav`，依此類推 |
 | `--export-flp <project> <out.flp>` | 寫出 FL Studio 專案。若為 `out.zip`，則寫出壓縮的循環素材包 |
 | `--export-flp ... --substitute` | 把僅限 LYNX 的外掛換成最接近的 FL 外掛，而不是把它們算繪成音訊 |
 | `--export-flm <project> <out.flm>` | 寫出 FL Studio Mobile 專案，並把取樣複製到旁邊的 `<name> Samples` 資料夾 |

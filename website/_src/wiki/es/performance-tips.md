@@ -41,7 +41,7 @@ En `Opciones › Configuración de audio...`, un `Tamaño del búfer` mayor da m
 
 `Renderizar por adelantado (menos CPU con búferes pequeños)` está en la sección `CPU` de `Opciones › Configuración de audio...`. Viene activado por defecto. Las pistas que nadie toca en directo se renderizan un poco por adelantado en otro hilo, así que un proyecto pesado aguanta un buffer pequeño. Las entradas, los canales que tocas y todo lo que alimentan siguen en tiempo real. Una edición en una de las otras pistas puede oírse hasta unos 25 ms tarde. Si eso te molesta, desactívalo.
 
-`Procesamiento multihilo de generadores` y `Procesamiento multihilo del mezclador` están en la misma sección. Pueden mejorar el rendimiento de la CPU en un ordenador con varios núcleos.
+`Procesamiento multihilo de generadores` y `Procesamiento multihilo del Mixer` están en la misma sección. Pueden mejorar el rendimiento de la CPU en un ordenador con varios núcleos.
 
 ## ¿Qué diferencia hay?
 

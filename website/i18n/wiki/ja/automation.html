@@ -11,7 +11,7 @@
 <h2 id="lfo-mode">LFOモード</h2>
 <figure><a class="shot" href="/assets/img/wiki/automation-lfo.webp"><img src="/assets/img/wiki/automation-lfo.webp" srcset="/assets/img/wiki/automation-lfo.webp 1x, /assets/img/wiki/automation-lfo@2x.webp 2x" alt="三角波と SPD、TNS、SKEW、PW、AMNT のノブを表示した、LFOモードのオートメーションエディター" loading="lazy" width="760" height="346"></a></figure>
 <p>エディター上部の <code>LFO</code> にチェックを入れます。すると波形がクリップの値を形づくり、描いたポイントは値そのものではなくLFOの振幅を決めます。</p>
-<div class="tablewrap"><table><thead><tr><th>設定</th><th>働き</th></tr></thead><tbody><tr><td><code>SPD</code></td><td>1周期の長さ (拍単位)</td></tr><tr><td><code>TNS</code></td><td>波のテンション</td></tr><tr><td><code>SKEW</code></td><td>波の歪み</td></tr><tr><td><code>PW</code></td><td>パルス幅</td></tr><tr><td><code>AMNT</code></td><td>LFOが値を動かす幅</td></tr><tr><td><code>MUL</code></td><td>オン: LFOにエンベロープのレベルを掛けます。オフ: 加算します</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>設定</th><th>働き</th></tr></thead><tbody><tr><td><code>SPD</code></td><td>1周期の長さ (拍単位)</td></tr><tr><td><code>TNS</code></td><td>波のテンション</td></tr><tr><td><code>スキュー</code></td><td>波の歪み</td></tr><tr><td><code>PW</code></td><td>パルス幅</td></tr><tr><td><code>AMNT</code></td><td>LFOが値を動かす幅</td></tr><tr><td><code>倍率</code></td><td>オン: LFOにエンベロープのレベルを掛けます。オフ: 加算します</td></tr></tbody></table></div>
 <h2 id="events-in-a-pattern">パターン内のイベント</h2>
 <figure><a class="shot" href="/assets/img/wiki/eventeditor.webp"><img src="/assets/img/wiki/eventeditor.webp" srcset="/assets/img/wiki/eventeditor.webp 1x, /assets/img/wiki/eventeditor@2x.webp 2x" alt="ボリュームのイベントをバーで描いたイベントエディター" loading="lazy" width="980" height="400"></a></figure>
 <p>イベントはパターンに属し、そのパターンが再生される場所ならどこでも再生されます。コントロールを右クリックして <code>パターン内のイベントを編集</code> を選ぶと、そのコントロールのイベントエディターが開きます。</p>
@@ -20,7 +20,7 @@
 <h2 id="recording-your-moves">動きを録音する</h2>
 <p>録音フィルターで <code>オートメーション</code> にチェックを入れて録音をオンにし、再生を押してコントロールを動かします。ソングモードでは、動きがオートメーションクリップになります。パターンモードでは、現在のパターンのイベントになります。<a href="/wiki/recording/">録音</a>をご覧ください。</p>
 <h2 id="links-and-modulators">リンクとモジュレーター</h2>
-<ul><li><code>MIDIコントローラーにリンク (コントローラーのノブを動かす)</code> については、<a href="/wiki/midi-controllers/">MIDIコントローラー</a>で説明しています。</li><li><code>内部コントローラーにリンク</code> を使うと、プロジェクト内のエンベロープ、Formula、Peak Controllerでコントロールを動かせます。先にそのいずれかを追加しておきます。</li><li><code>モジュレート元</code> は、コントロールを元の値のまわりで動かすモジュレーターを取り付けます。LFO、エンベロープフォロワー、ADSRエンベロープ、ステップ、ランダムソース、マクロ、キートラック、ベロシティから選べます。LYNX SHAREのノブでも、サードパーティのプラグインのパラメーターでも使えます。モジュレーターをノブにドラッグして取り付けることもでき、ノブのリングが動きを示します。<code>ツール › モジュレーター...</code> で一覧を見られます。</li></ul>
+<ul><li><code>コントローラーにリンク...</code> と <code>クイックリンク: コントローラーのノブを動かす (LYNX)</code> については、<a href="/wiki/midi-controllers/">MIDIコントローラー</a>で説明しています。</li><li><code>内部コントローラーにリンク</code> を使うと、プロジェクト内のエンベロープ、Formula、Peak Controllerでコントロールを動かせます。先にそのいずれかを追加しておきます。</li><li><code>モジュレート元</code> は、コントロールを元の値のまわりで動かすモジュレーターを取り付けます。LFO、エンベロープフォロワー、ADSRエンベロープ、ステップ、ランダムソース、マクロ、キートラック、ベロシティから選べます。LYNX SHAREのノブでも、サードパーティのプラグインのパラメーターでも使えます。モジュレーターをノブにドラッグして取り付けることもでき、ノブのリングが動きを示します。<code>ツール › モジュレーター...</code> で一覧を見られます。</li></ul>
 <h2 id="automation-lanes">オートメーションレーン</h2>
 <p>レーンは既定ではオフです。プレイリストのメニューで <code>オートメーションレーン</code> をオンにします。すると各トラックヘッダーに、トラックの下にレーンを追加するボタンが現れ、コントロールのメニューに <code>レーンでオートメーション</code> が加わります。レーンでは、クリックまたはドラッグでポイントを追加し、右クリックで削除し、<code>Alt</code> + ドラッグで線を曲げます。レーンのメニューには <code>オートメーションクリップに変換</code> があります。</p>
 <h2 id="good-to-know">知っておくと便利なこと</h2>

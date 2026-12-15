@@ -1,5 +1,5 @@
 ---
-source: 6070bc03b3
+source: 548099bc59
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Bir sample'ı pitch'ini değiştirmeden başka bir tempoda çalmak için LYNX SHARE onu esnetir (time-stretch). Bunu yapmanın birkaç yolu vardır ve her biri farklı bir sese uyar. Sonuç arka planda render edilir ve önbellekte tutulur; bu yüzden bir değişiklikten sonraki ilk çalma biraz zaman alabilir.
@@ -35,6 +35,14 @@ Clip-launch düzeninde `Warp` düğmesi tempoyu izlemeyi açar veya kapatır. Ka
 - İki katı hıza çıkarılmış bir davul loop'u için `Davullar / transient'ler` veya `Vuruş`, `Genel`'dan daha iyi dayanır.
 - `Re-Pitch`'in kendi transpoze özelliği yoktur, çünkü pitch'i hızını izler.
 - `Doku` ve `Complex Pro`, eski ve yeni davranış için bir `Classic` ve bir `Ölçülmüş` ayarına sahiptir. 0.1.30'dan önce kaydedilmiş bir proje `Classic`'i korur. Yeni işler `Ölçülmüş` kullanır.
+
+## Tempo yarım ya da iki kat okunduğunda
+
+Bir tempo algılayıcı bir loop'u gerçek hızının yarısında ya da iki katında duyabilir: 140 BPM'lik bir beat 70 BPM, 85 BPM'lik bir groove 170 BPM olarak okunur. Klip o zaman projeyi yanlış hızda izler ve vuruşları ızgaranın her iki çizgisinden birine ya da aralarına düşer.
+
+- `Sample'ı analiz et` (`Araçlar › Sample'ı analiz et...`) içinde temponun yanındaki `÷2` ve `×2`, okunan değeri kullanmadan önce yarıya indirir ya da ikiye katlar.
+- `Tempoyu algıla`, sample'ın büyük olasılıkla bulunduğu tempo aralığını sorar. Gerçek tempoyu içeren aralığı seçin ya da tempoyu yazın.
+- `Otomatik warp` önce dosya adında yazan bir tempoyu alır, örneğin `loop 140 bpm`. Yoksa, bir dakikaya kadar olan bir loop 1, 2, 4, 8 ya da daha çok vuruş olarak okunur; proje temposuna en yakın olan sayı seçilir. Bu yüzden çalıştırmadan önce proje temposunu loop'unkine yakın ayarlayın ya da tempoyu dosya adına yazın. İşaretler hâlâ her iki vuruştan birine düşüyorsa `Ctrl+Z` ile geri alın, tempoyu düzeltin ve yeniden çalıştırın.
 
 ## FL Studio modları ve projeler
 

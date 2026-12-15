@@ -52,7 +52,7 @@ O menu também tem `Colar mixando (envelope)`, `Colar mixando (espectral)...`, `
 
 ## Ferramentas e barra de ferramentas
 
-O menu `Ferramentas` é agrupado em `Envelope`, `Amplitude`, `Forma de onda`, `Tempo`, `Canais`, `Síntese`, `Scripts`, `Gate de ruído`, `Espectral`, `Regiões` e `Análise`. Ele tem, entre outras, `Amplitude...`, `Normalizar`, `Fade in`, `Fade out`, `Curva do fade`, `Reverso`, `Esticar no tempo / mudar o tom...`, `Reamostrar...`, `Limpar (remover ruído)...`, `Equalizar...`, `Reverb por convolução...` e `Converter para MIDI`.
+O menu `Ferramentas` é agrupado em `Envelope`, `Amp`, `Forma de onda`, `Tempo`, `Canais`, `Síntese`, `Scripts`, `Gate de ruído`, `Espectral`, `Regiões` e `Análise`. Ele tem, entre outras, `Amplitude...`, `Normalizar`, `Fade in`, `Fade out`, `Curva do fade`, `Reverso`, `Esticar no tempo / mudar o tom...`, `Reamostrar...`, `Limpar (remover ruído)...`, `Equalizar...`, `Reverb por convolução...` e `Converter para MIDI`.
 
 A barra de ferramentas tem botões para as edições comuns: `Recortar`, `Copiar`, `Colar`, `Delete`, `Aparar`, `Silêncio`, `Fade in`, `Fade out`, a curva de fade, `Normalizar`, `Amplitude...`, `Reverso`, `Inverter`, `Centro`, `Esticar...`, `Reamostrar...`, `Marcador`, `Região` e `Definir loop`.
 

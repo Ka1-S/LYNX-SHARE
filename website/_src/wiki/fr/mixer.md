@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Le Mixer](/assets/img/mixer.webp)
@@ -24,7 +24,7 @@ Dans le Channel Rack, faites glisser la case de routage du canal (ou utilisez la
 
 Quand le Mixer a le focus, `Ctrl+L` (`Router les canaux sélectionnés vers cette piste`) envoie les canaux sélectionnés vers l'insert sélectionné, et `Ctrl+Shift+L` (`Router les canaux sélectionnés à partir de cette piste`) les envoie vers des inserts consécutifs à partir de celui-ci.
 
-Pour associer les pistes de la Playlist aux inserts, `Lier les pistes de la Playlist aux pistes de mixage` dans le menu de la Playlist lie la piste 1 à l'insert 1, la piste 2 à l'insert 2 et ainsi de suite, pour le projet actuel. Pointer l'en-tête d'une piste de la Playlist indique où ses clips sont entendus (`Indications de routage (LYNX)` dans Settings › LYNX extras).
+Pour associer les pistes de la Playlist aux inserts, `Lier les pistes de la Playlist aux pistes du Mixer` dans le menu de la Playlist lie la piste 1 à l'insert 1, la piste 2 à l'insert 2 et ainsi de suite, pour le projet actuel. Pointer l'en-tête d'une piste de la Playlist indique où ses clips sont entendus (`Indications de routage (LYNX)` dans Settings › LYNX extras).
 
 ## Sélectionner et déplacer des inserts
 
@@ -106,13 +106,17 @@ Sélectionnez l'insert que vous voulez router. Chaque autre bande a alors un int
 - `Ctrl`+clic route vers cet insert uniquement.
 - `Shift`+clic crée un envoi sidechain. `Ctrl+Shift`+clic le crée en sidechain seul.
 - Le clic droit ouvre les mêmes choix sous forme de menu.
-- Pour un send pré-fader, faites un clic droit sur l'interrupteur de routage ou sur le potard de niveau du send et cochez `Send pré-fader (le fader de cette piste ne le modifie pas)`. Le send est alors marqué `PRE`.
+- Pour un send pré-fader, faites un clic droit sur l'interrupteur de routage ou sur le potard de niveau du send et cochez `Send pré-fader (le fader de cette piste ne le modifie pas)`. Le send est alors marqué `PRÉ`.
 
 Les effets avec une entrée latérale, comme un compresseur, ont un sélecteur `Sidechain depuis` qui liste les inserts à écouter. En choisir un crée le routage pour vous.
 
 ## Groupes et faders VCA
 
 Les groupes du Mixer se replient avec leur chevron (ou `Alt`+clic pour tous les groupes). Un fader VCA déplace le niveau de ses inserts membres, qui gardent leurs propres faders. Créez-en un depuis le menu de l'insert : sous Groupe, choisissez `VCA › Nouveau VCA avec la sélection`.
+
+## Marge et dépassements
+
+Le Mixer calcule en virgule flottante 32 bits, donc une piste ou le Master peut dépasser 0 dB puis redescendre plus tard sans dommage. Le plafond est à la sortie : la carte son et les exports WAV, FLAC, AIFF, MP3, OGG et M4A 16 ou 24 bits ramènent exactement à la pleine échelle chaque échantillon qui la dépasse. LYNX SHARE n'a pas de soft clipper caché sur le Master, donc les dépassements qui atteignent la sortie sonnent durs, et le vumètre du Master passe au rouge quand ils se produisent. Un WAV 32 bits flottant garde les dépassements. Pour rester propre, gardez quelques dB de marge sur le Master : baissez les faders des pistes, ou terminez la chaîne du Master par un limiteur.
 
 ## Enregistrement
 
@@ -145,7 +149,7 @@ Quand vous choisissez une entrée externe pour un insert qui enregistre aussi d'
 - `Ctrl+L` ne fait pas la même chose dans le Channel Rack et dans le Mixer. Dans le Channel Rack, il choisit des inserts libres. Dans le Mixer, il utilise l'insert sélectionné.
 - Les interrupteurs de routage apparaissent sur les autres bandes, pas sur celle qui est sélectionnée.
 - La limite est de 500 inserts par projet et jusqu'à 25 emplacements d'effets par insert (10 par défaut dans FL Studio). Les fichiers `.flp` et `.flm` gardent les 10 emplacements de FL ; un export `.flp` liste les effets au-delà du 10e comme abandonnés.
-- `Nombre de slots d'effet des nouvelles pistes du mixeur`, dans `Options › Réglages généraux`, fixe le nombre d'emplacements (de 1 à 25, 10 par défaut) des inserts que vous ajoutez.
+- `Nombre de slots d'effet des nouvelles pistes du Mixer`, dans `Options › Réglages généraux`, fixe le nombre d'emplacements (de 1 à 25, 10 par défaut) des inserts que vous ajoutez.
 - L'enregistrement d'Edison est conservé sous forme de fichier WAV dans le dossier du projet, et non dans le fichier du projet.
 - Le Session mixer sous la grille de clips n'appartient qu'à la disposition Clip-launch. Il affiche les mêmes inserts que ce Mixer. Voir [Dispositions](/wiki/layouts/).
 

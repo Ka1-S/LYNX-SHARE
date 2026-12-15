@@ -2357,6 +2357,7 @@ void RackState::buildAutomationTables()
     channelModAuto.assign (song.channels.size(), { -1, -1 });
     mixerVolumeAuto.assign (song.mixer.size(), -1);
     mixerPanAuto.assign (song.mixer.size(), -1);
+    mixerStereoAuto.assign (song.mixer.size(), -1); // (round 190zc)
     vcaLevelAuto.assign (song.vcas.size(), -1);
     effectParamAuto.assign (song.mixer.size(), {});
     effectMixAuto.assign (song.mixer.size(), {});
@@ -2399,6 +2400,7 @@ void RackState::buildAutomationTables()
                 break;
             case AutomationTargetKind::mixerVolume: if (trackOk) mixerVolumeAuto[(std::size_t) t.index] = a; else used = false; break;
             case AutomationTargetKind::mixerPan: if (trackOk) mixerPanAuto[(std::size_t) t.index] = a; else used = false; break;
+            case AutomationTargetKind::mixerStereo: if (trackOk) mixerStereoAuto[(std::size_t) t.index] = a; else used = false; break; // (round 190zc)
 
             case AutomationTargetKind::channelParam:
                 // round 190py: FL's PITCH knob of any channel (the rack hands it to the instrument as its channel pitch)
@@ -2719,6 +2721,7 @@ void RackState::buildAutomationTables()
                            : -1;
             case AutomationTargetKind::mixerVolume: return trackOk ? mixerVolumeAuto[(std::size_t) t.index] : -1;
             case AutomationTargetKind::mixerPan: return trackOk ? mixerPanAuto[(std::size_t) t.index] : -1;
+            case AutomationTargetKind::mixerStereo: return trackOk ? mixerStereoAuto[(std::size_t) t.index] : -1; // (round 190zc)
             case AutomationTargetKind::effectParam:
                 return trackOk && t.slot >= 0 && t.slot < (int) effectParamAuto[(std::size_t) t.index].size() && t.param >= 0 && t.param < maxEffectParams
                            ? effectParamAuto[(std::size_t) t.index][(std::size_t) t.slot][(std::size_t) t.param]
@@ -7914,7 +7917,12 @@ void RackRenderer::chunkMaster (const RackState& state, int numSamples, float* l
         const auto knob = liveLevel (state, &LiveLevels::mixerPan, 0, master.pan);
         const auto volume = state.hasAutomation ? automatedLevel (state, state.mixerVolumeAuto[0], fader, 0) : fader;
         const auto pan = state.hasAutomation ? automatedLevel (state, state.mixerPanAuto[0], (knob + 1.0f) * 0.5f, 0) * 2.0f - 1.0f : knob;
-        const auto level = mixerMatrix (master, volume, pan, song.panTriangular, liveLevel (state, &LiveLevels::mixerStereo, 0, master.stereo));
+        const auto separation = liveLevel (state, &LiveLevels::mixerStereo, 0, master.stereo);
+        // round 190zc (a324c5): the separation's automation (FL 0x1FC2); unbound, the knob's value as it was, bit for bit
+        const auto stereo = state.hasAutomation && ! state.mixerStereoAuto.empty() && state.mixerStereoAuto[0] >= 0
+                                ? automatedLevel (state, state.mixerStereoAuto[0], (separation + 1.0f) * 0.5f, 0) * 2.0f - 1.0f
+                                : separation;
+        const auto level = mixerMatrix (master, volume, pan, song.panTriangular, stereo);
         target = master.muted ? MixerMatrix { 0.0f, 0.0f, 0.0f, 0.0f } : level;
         if (state.masterChannels > 2)
             bedGain = master.muted ? 0.0f : mixerMatrix (master, volume, 0.0f, song.panTriangular, 0.0f).ll;
@@ -8690,7 +8698,8 @@ bool RackRenderer::buildLivePlan (const RackState& state) noexcept
         const auto at = (std::size_t) t;
         const auto node = trackTask (t);
         auto ok = (at >= state.mixerVolumeAuto.size() || readOk (node, state.mixerVolumeAuto[at]))
-                  && (at >= state.mixerPanAuto.size() || readOk (node, state.mixerPanAuto[at]));
+                  && (at >= state.mixerPanAuto.size() || readOk (node, state.mixerPanAuto[at]))
+                  && (at >= state.mixerStereoAuto.size() || readOk (node, state.mixerStereoAuto[at])); // (round 190zc)
         if (at < state.effectParamAuto.size())
             for (const auto& slot : state.effectParamAuto[at])
                 for (const auto a : slot)
@@ -9429,7 +9438,11 @@ void RackRenderer::processTrack (const RackState& state, int t, int n, MeterBank
         const auto knob = liveLevel (state, &LiveLevels::mixerPan, t, track.pan);
         const auto volume = state.hasAutomation ? automatedLevel (state, state.mixerVolumeAuto[(std::size_t) t], fader, t) : fader;
         const auto pan = state.hasAutomation ? automatedLevel (state, state.mixerPanAuto[(std::size_t) t], (knob + 1.0f) * 0.5f, t) * 2.0f - 1.0f : knob;
-        level = mixerMatrix (track, volume, pan, state.song.panTriangular, liveLevel (state, &LiveLevels::mixerStereo, t, track.stereo));
+        const auto separation = liveLevel (state, &LiveLevels::mixerStereo, t, track.stereo);
+        const auto stereo = state.hasAutomation && (std::size_t) t < state.mixerStereoAuto.size() && state.mixerStereoAuto[(std::size_t) t] >= 0 // (round 190zc)
+                                ? automatedLevel (state, state.mixerStereoAuto[(std::size_t) t], (separation + 1.0f) * 0.5f, t) * 2.0f - 1.0f
+                                : separation;
+        level = mixerMatrix (track, volume, pan, state.song.panTriangular, stereo);
         if ((std::size_t) t < state.vcaChains.size() && ! state.vcaChains[(std::size_t) t].empty()) // VCA faders (round 177a)
         {
             auto g = 1.0f;

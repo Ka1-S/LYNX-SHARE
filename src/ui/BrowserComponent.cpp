@@ -2532,6 +2532,7 @@ public:
                 return h;
             case Kind::downloads: // round 190vj
                 h.text = tr ("Recent downloads: audio files that arrived in your Downloads folder (and from Get from a link), newest first") + "  "
+                         + (n.expanded && n.children.empty() ? tr ("(none yet: download a sample or loop, or use Get from a link)") + "  " : juce::String())
                          + (n.expanded ? tr ("[LMB] close") : tr ("[LMB] open")) + "  " + tr ("[RMB] menu");
                 h.value = n.detail;
                 return h;
@@ -2781,7 +2782,8 @@ private:
                 c->parent = &n;
                 n.children.push_back (std::move (c));
             }
-            n.detail = juce::String ((int) n.children.size());
+            // round 190zc-W (C-recentDownloads 783df1, UX-recentDownloads-D01): an empty node says what fills it
+            n.detail = n.children.empty() ? tr ("empty: audio files you download show up here") : juce::String ((int) n.children.size());
             return;
         }
 

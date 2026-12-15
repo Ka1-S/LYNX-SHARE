@@ -24,7 +24,7 @@ source: dd7b0185df
 
 - `Los clips de patrón estirados repiten su patrón (LYNX)` vuelve a tocar el patrón donde FL Studio queda en silencio después de él.
 - `Los loops soltados toman el tempo y la tonalidad hallados en su audio`, en el diseño Simple, cambia cómo suena un loop soltado.
-- `Los archivos MIDI soltados en la Playlist se convierten en clips de pattern` añade un patrón a la canción cuando sueltas un archivo (FL Studio rechaza el archivo).
+- `Los archivos MIDI soltados en la Playlist se convierten en clips de patrón` añade un patrón a la canción cuando sueltas un archivo (FL Studio rechaza el archivo).
 - `Una fila por plugin instalado en varios formatos` elige el formato en el que se carga un plugin nuevo, y el proyecto guarda ese formato.
 
 ## Uno más que cambia el sonido

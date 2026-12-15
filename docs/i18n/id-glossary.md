@@ -8,7 +8,7 @@ is very popular in Indonesia and its community talks about pattern, sample, plug
 ## Register and style
 
 - **Form of address: "Anda"** (capitalised), the convention of Windows, Android, Google and Adobe in
-  Indonesian. Avoid direct address where possible: commands use the imperative/base verb ("Simpan proyek",
+  Indonesian. Never "kamu" / "-mu" or colloquial "punya" (use "memiliki"); round 190zc replaced 216 such lines. Avoid direct address where possible: commands use the imperative/base verb ("Simpan proyek",
   "Ganti nama channel"), descriptions use a neutral sentence ("Memutar pattern saat ini dalam loop").
 - **Capitalisation:** Indonesian sentence case — only the first word and proper names are capitalised, never
   English Title Case. ALL-CAPS knob labels (FREQ, GAIN) stay in caps.
@@ -58,13 +58,15 @@ High cut, Band-pass, Notch), drum names (Kick, Snare, Hat, Clap).
 | Master | Master | |
 | slot | slot | |
 | preset | preset | |
-| sample | sample | |
+| sample | sample | never "sampel"; also channel (never "kanal"), clip (never "klip"), track (never "trek"), velocity (never "velositas") |
 | sampler / synth | sampler / synth | |
 | plugin | plugin | |
 | effect | efek | |
 | instrument | instrumen | |
 | controller (MIDI) | kontroler | "kontroler MIDI" |
-| note (music) | not | |
+| note (music) | not | not "nada" (nada = pitch/tone in "tangga nada", "kunci nada", "nada dasar") |
+| voice (synth, chorus) | suara | "{0} voices" = "{0} suara"; BandLab's "Voice" track type and plugin names (Voice Shift) stay |
+| articulator | artikulator | |
 | ghost notes | ghost note | |
 | chord | chord | |
 | scale | tangga nada | |

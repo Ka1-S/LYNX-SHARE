@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![La finestra Gestisci scorciatoie: un elenco di azioni con ricerca e i tasti di ciascuna](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ LYNX SHARE lascia al sistema i tasti di macOS, GNOME e KDE Plasma. Dove il siste
 | `Ctrl+I` | La registrazione aspetta la prima nota, attivo o disattivo |
 | `Ctrl+B` | Unisci note registrate attivo o disattivo |
 | `Ctrl+E` | Inserimento a passi attivo o disattivo |
+| `Numpad *` / `Numpad /` | Inserimento a passi: salta un passo (una pausa, o una nota tenuta più lunga) / torna indietro di un passo |
 | `Ctrl+H` | Ferma il suono (all notes off) |
 | `Ctrl+T` | Tastiera del PC come pianoforte attiva o disattiva |
 | `Alt+Numpad *` / `Alt+Numpad /` | Salta al marker del brano successivo o precedente |

@@ -1,5 +1,5 @@
 ---
-source: 1e00c06b75
+source: ab7feb140b
 ---
 ![La finestra di esportazione con WAV selezionato: intervallo, coda e file a sinistra, formato a destra, opzioni del mix sotto](/assets/img/wiki/export.webp)
 
@@ -52,8 +52,49 @@ I pulsanti scelgono il formato. M4A viene offerto solo dove il sistema ha un enc
 | `Riscaldamento dei plugin` | I plugin di terze parti elaborano un attimo di silenzio prima che l'esportazione inizi |
 | `Disattiva la polifonia massima` | Toglie il limite di voci dei canali, così nessuna nota viene tagliata |
 | `Rifila il silenzio della compensazione del ritardo` | Rimuove il silenzio che la compensazione della latenza dei plugin aggiunge all'inizio |
-| `Informazioni di tempo`, `Marcatori di loop`, `Marcatori della playlist` | Solo WAV: salvano nel file il tempo, il loop e i marker della Playlist |
+| `Informazioni di tempo`, `Marker di loop`, `Marker della playlist` | Solo WAV: salvano nel file il tempo, il loop e i marker della Playlist |
 | `Mostra i file al termine` | Apre il file manager sul risultato |
+
+## Qualità dell'esportazione: cosa può suonare diverso dalla riproduzione
+
+Un'esportazione renderizza più veloce del tempo reale e, con `HQ per tutti i plugin` attivo (l'impostazione predefinita), alcuni plugin integrati passano a una modalità di rendering più fine, come fanno in FL Studio. Il file può quindi differire un po' da quello che hai sentito in riproduzione. Questi sono quelli che cambiano:
+
+| Plugin | Nell'esportazione |
+|---|---|
+| Sampler, clip audio, Slicex | Interpolazione sinc a 32 punti invece dell'impostazione `Qualità di ricampionamento` (24 punti di default) |
+| Sytrus (anche dentro Vocodex) | Il sovracampionamento di rendering della patch e tabelle più fini: la maggior parte delle patch gira sovracampionata 8 volte |
+| 3x Osc | Il rendering HQ di FL Studio: gli oscillatori anti-aliasing renderizzano diverse copie sfasate |
+| Fruity Granulizer | Sinc a 32 punti invece che a 24 |
+| Wave Traveller | Un sinc a 256 tap invece di una curva a 6 punti |
+| Ogun | Qualità 4, qualunque sia quella della patch |
+| Love Philter | Sovracampionato due volte, con passi più fini |
+| Fast Dist, la distorsione di Fruit Kick, Fruity WaveShaper | La curva dello shaper con interpolazione; l'interruttore HQ di WaveShaper viene forzato su attivo |
+
+Con `HQ per tutti i plugin` disattivato, l'esportazione usa la qualità di riproduzione di tutti questi, quindi il file corrisponde a ciò che hai sentito. Un'esportazione in tempo reale (attraverso l'hardware) suona sempre con la qualità della riproduzione.
+
+Alcune cose cambiano in ogni esportazione, qualunque cosa dica `HQ per tutti i plugin`:
+
+- Sawer, SimSynth, Drumaxx e PoiZone renderizzano a passi propri di FL Studio, di un tick del PPQ del progetto, come fa il rendering di FL Studio. Mentre suoni, seguono il buffer audio.
+- LYNX SoundFont e l'audio del video aspettano che i loro file finiscano di caricarsi, così all'inizio non manca nulla.
+- I sampler che mantengono l'intonazione quando vengono allungati ricevono un pitch shifter per tutte le voci insieme, così nessuna nota parte in ritardo.
+
+## Dither
+
+`Dither` aggiunge un rumore minimo prima che i campioni vengano arrotondati a 16 o 24 bit. Trasforma l'errore di arrotondamento, che seguirebbe la musica e nelle dissolvenze piano può suonare come un ronzio granuloso, in un fruscio costante molto al di sotto della musica.
+
+| Scelta | Cosa fa |
+|---|---|
+| `Off` | I campioni vengono solo arrotondati. Sceglila quando il file passa a un altro programma che lavora a una profondità maggiore |
+| `TPDF` | Rumore triangolare di ±1 passo dell'ultimo bit, il dither standard. Il fruscio è piatto su tutto lo spettro |
+| `TPDF + noise shaping` | Lo stesso rumore, con l'errore di arrotondamento spinto verso le frequenze più alte, dove l'orecchio è meno sensibile. È l'impostazione predefinita |
+
+Il dither si applica solo a WAV, FLAC e AIFF a 16 e 24 bit. I file a 32 bit float conservano ogni valore esattamente, e gli encoder MP3, OGG e M4A fanno il proprio arrotondamento. Il rumore del dither parte sempre allo stesso modo, quindi due esportazioni dello stesso brano sono identiche.
+
+## Qualità del ricampionamento
+
+Un sample suonato a un'altra intonazione, o a una frequenza di campionamento diversa dalla sua, va letto tra i valori memorizzati. `Impostazioni › Audio › Qualità di ricampionamento` sceglie come, come fa l'impostazione di FL Studio: `Lineare a 2 punti` e `Hermite a 6 punti` sono le più leggere, le scelte `sinc` sono più pulite, e più punti significano meno aliasing alle intonazioni alte ma più CPU. Il valore predefinito, sinc a 24 punti, è quello di FL Studio. Da 64 punti in su il costo di CPU cresce molto in riproduzione.
+
+L'impostazione vale per la riproduzione. Con `HQ per tutti i plugin` attivo, un'esportazione usa sinc a 32 punti, come fa il rendering di FL Studio. Con l'opzione disattivata, l'esportazione usa l'impostazione.
 
 ## Stem e tracce
 
@@ -102,6 +143,8 @@ Il `.dawproject` contiene tracce, cartelle, clip, note, audio con i suoi marker 
 - Se l'insert Master è in mute, la finestra avvisa che il file sarà silenzioso.
 - `Scrivi anche un video con questo mix` compare solo quando il progetto ha una traccia video, e richiede FFmpeg.
 - `Renderizza attraverso l'hardware in tempo reale` compare solo quando il progetto ha un insert hardware attivo. Quell'esportazione dura quanto il brano.
+- Sforamenti: i file a 16 e 24 bit e MP3, OGG e M4A tagliano al fondo scala (0 dBFS) ogni campione che lo supera, e può suonare aspro. Un WAV a 32 bit float conserva gli sforamenti, così si può abbassare in seguito senza danni. Vedi [Headroom e sforamenti](/wiki/mixer/#headroom-and-overs).
+- Test di nullità: due esportazioni dello stesso progetto sono identiche, campione per campione. Fruity Reeverb 2 aggiunge una costante di 10⁻²⁰ (circa −400 dB) dentro la sua vasca perché la coda non rallenti la CPU (numeri denormali), quindi in una parte silenziosa un test di nullità contro un altro rendering può mostrare un residuo così piccolo. È molto al di sotto di qualsiasi cosa un file possa contenere.
 - Render to audio, dove un insert viene bounciato in una clip audio, in questa versione suona circa 5 dB più forte dell'insert che sostituisce.
 - Per spostare un progetto su un altro computer, `File › Raccogli tutto e salva` copia nella cartella del progetto i sample e le registrazioni che stanno fuori (`File › Raccogli e salva sempre` lo fa a ogni salvataggio), e `File › Esporta › Pacchetto di loop zippato...` mette il progetto e tutti i file che usa in un unico `.zip`.
 

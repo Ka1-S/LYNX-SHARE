@@ -1,5 +1,5 @@
 ---
-source: 7c87f88c07
+source: 7a067620a3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Z innymi osobami można pracować nad projektem na dwa sposoby, oba w `Plik › Sesja online`. Paczka to plik, który wysyłasz znajomemu, a on odsyła partię z powrotem. Nie potrzebuje sieci, konta ani serwera. Sesja na żywo łączy wszystkich przez internet przez przekaźnik LYNX SHARE, a każda zmiana trafia do wszystkich. W jednym projekcie bierze udział do 4 osób, razem z tobą.
@@ -70,6 +70,8 @@ Menu `Plik › Sesja online` ma te polecenia, gdy sesja trwa:
 | `Zakończ sesję na żywo` | Dla gospodarza. Wszyscy wychodzą, a kod przestaje działać |
 | `Opuść sesję na żywo` | Dla gościa. Twoja partia projektu zostaje u ciebie |
 
+Czat przechowuje ostatnie 300 wiadomości. Ktoś, kto dołączy później albo wróci po zerwanym połączeniu, dostaje je od gospodarza. Czat nie jest zapisywany z projektem: gdy sesja się kończy, znika, więc skopiuj wcześniej to, co chcesz zachować.
+
 W `Osoby i uprawnienia...` każda osoba dostaje jedną z czterech ról: `Własne kanały, patterny, inserty i wiersze`, `Własne partie + tempo i ustawienia projektu`, `Wszystko` albo `Tylko słuchanie (bez edycji)`. Wyłączenie uprawnienia nigdy niczego nie usuwa. Piąty wybór, `Usuń z sesji`, usuwa osobę z sesji. Domyślnie sesja dostaje wtedy nowy kod zaproszenia dla nowych dołączających, a osoby, które w niej zostały, grają dalej; `Zachowaj ten sam kod` zachowuje stary kod.
 
 ### Limity czatu
@@ -102,7 +104,7 @@ Gość robi to tak:
 
 1. Otwórz menu pluginów jednego ze swoich kanałów lub slotów efektów. Udostępnione pluginy są na początku, pod `Na komputerze użytkownika: <host>`.
 2. Wybierz jeden. Jego okno wylicza parametry pluginu jako suwaki, z `Szukaj parametrów`.
-3. Dodawaj nuty i poruszaj suwakami. Okno pokazuje `Updating...`, gdy komputer gospodarza renderuje, a potem `Aktualne`.
+3. Dodawaj nuty i poruszaj suwakami. Okno pokazuje `Aktualizowanie...`, gdy komputer gospodarza renderuje, a potem `Aktualne`.
 
 - Plugin zostaje na komputerze gospodarza i działa na licencji gospodarza. LYNX SHARE nigdy nie wysyła pluginu, jego plików, presetów ani licencji.
 - Gość słyszy render, który po chwili podąża za nutami i wartościami. Nie jest odtwarzany na żywo, a gość nie dostaje własnego okna pluginu.
@@ -116,7 +118,7 @@ Koszt i limity:
 - Ruchy suwaków gościa są zbierane i zapisywane kilka razy na sekundę, a nie przy każdym ruchu myszy. Gospodarz przyjmuje od każdego gościa najwyżej 40 zmian parametrów na sekundę, z krótkim wybuchem do 120. Powyżej tego zmiany są odrzucane, dopóki limit się nie odnowi, więc bardzo szybkie przeciągnięcie może dotrzeć krokami.
 - Gospodarz może udostępnić najwyżej 32 pluginy naraz. Plugin wymienia najwyżej 1024 parametry.
 - Do gospodarza trafiają tylko nuty, automatyka i wartości parametrów od 0 do 1. Własny zapisany stan pluginu, presety i pliki nie.
-- Gość słyszy render, więc zmianę słychać po chwili. Edytor pokazuje `Gra: <host>`, a jego wiersz stanu pokazuje `Updating...`, gdy gospodarz renderuje.
+- Gość słyszy render, więc zmianę słychać po chwili. Edytor pokazuje `Gra: <host>`, a jego wiersz stanu pokazuje `Aktualizowanie...`, gdy gospodarz renderuje.
 
 ## Co idzie przez sieć
 
@@ -135,6 +137,7 @@ Sesja na żywo łączy się tylko wtedy, gdy w niej jesteś. Wszystko idzie prze
 - Wersja na Linuksa może prowadzić sesję na żywo od 0.1.26.
 - W sesji na żywo cofanie i ponawianie przywracają tylko twoje własne zmiany.
 - Każdy, kto ma kod zaproszenia, może poprosić o dołączenie, ale dopiero gdy gospodarz go wpuści.
+- W trybie offline (`Opcje › Ustawienia ogólne...`, `Tryb offline`) LYNX SHARE się nie łączy, więc nie możesz rozpocząć sesji na żywo ani do niej dołączyć. Wysyłanie projektu jako paczki nadal działa.
 
 ## Powiązane
 

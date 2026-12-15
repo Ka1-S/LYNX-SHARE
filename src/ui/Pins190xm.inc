@@ -43,6 +43,8 @@ int MainComponent::keyActionOn (const std::string& id) const
         return helpWindow != nullptr ? 1 : 0;
     if (id == "view.notes")
         return isNotesShowing() ? 1 : 0;
+    if (id == "view.lyrics") // (round 190zc-W)
+        return isLyricsShowing() ? 1 : 0;
     return -1;
 }
 

@@ -20,7 +20,7 @@ source: b68bb56d15
 ![Bir Mixer kanalındaki plugin penceresi](/assets/img/learn/vst-plugins-3.webp)
 
 1. Mixer'de bir iz seçip boş bir yuvaya tıklayın.
-2. `Plugin (VST/VST3/CLAP)` seçeneğini, sonra `Daha fazla eklenti...` seçeneğini seçin, plugin'i adıyla bulun ve `Ekle` düğmesine tıklayın.
+2. `Plugin (VST/VST3/CLAP)` seçeneğini, sonra `Daha fazla plugin...` seçeneğini seçin, plugin'i adıyla bulun ve `Ekle` düğmesine tıklayın.
 3. Plugin kendi penceresinde açılır. Duymak için Çal'a basın.
 
 Ayrıca bkz. [Plugin'ler](/wiki/plugins/).

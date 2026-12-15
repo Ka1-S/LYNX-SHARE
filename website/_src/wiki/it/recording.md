@@ -1,5 +1,5 @@
 ---
-source: ceb759800e
+source: 8bdc0bcf95
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La finestra Registrazione chiede cosa registrare: audio, note e automazione, tutto, oppure audio nell'editor audio](/assets/img/wiki/record-dialog.webp)
@@ -50,9 +50,9 @@ Spunta `Non chiedere più` per mantenere la scelta. Dopo, clic destro sul pulsan
 |---|---|
 | `Sorgente dell'ingresso audio` | L'ingresso del dispositivo che questo insert suona e registra, oppure `(nessuno)` |
 | `Registra` | Dove viene prelevata la take: `Solo ingresso esterno`, `Ingresso esterno e del mixer`, `Dopo gli effetti`, `Dopo l'EQ`, `Dopo livello e panning` o `Dopo la traccia` |
-| `Registra anche l'ingresso secco come seconda take (LYNX)` | Conserva l'ingresso non elaborato accanto a una take elaborata |
+| `Registra anche l'ingresso dry come seconda take (LYNX)` | Conserva l'ingresso non elaborato accanto a una take elaborata |
 | `Monitora l'ingresso esterno` | `Off`, `Quando armato`, `Auto (quando armato, non durante la riproduzione)` o `On` |
-| `Protezione registrazione (non può essere armato)` | Protegge l'insert dall'essere armato per sbaglio |
+| `Record safe (can't be armed)` | Protegge l'insert dall'essere armato per sbaglio |
 
 ## Registrare le note
 
@@ -60,7 +60,7 @@ Le note arrivano da una tastiera MIDI, dalla tastiera del PC (`Ctrl+T`) o dalla 
 
 - `Unisci note registrate` (`Ctrl+B`) decide tra overdub e sostituzione. Attivo, le nuove note si uniscono a quelle del pattern. Disattivo, le vecchie note di un canale registrato vengono cancellate.
 - `Quantizza le note registrate sullo snap globale` è nelle opzioni di registrazione.
-- `Inserimento a passi` (`Ctrl+E`) funziona da fermo: ogni nota che suoni entra nel pattern un passo di snap dopo l'altro. Vedi [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Inserimento a passi` (`Ctrl+E`) funziona da fermo: ogni nota che suoni entra nel pattern un passo di snap dopo l'altro. Come in FL Studio, `Numpad *` salta un passo (una pausa) e `Numpad /` torna indietro di uno. Tieni premuta una nota e premi `Numpad *` per allungarla di un passo ogni volta. Anche il pedale del sustain salta un passo. Vedi [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
 - `Cattura MIDI` (`Ctrl+Shift+Alt+R`) mette nel pattern le note che hai appena suonato, anche se la registrazione era disattivata. Vedi [Catturare ciò che hai appena suonato](#capture-what-you-just-played).
 - Il pedale di sustain (CC 64) e il pedale di sostenuto (CC 66) trattengono le note che suoni, e una nota registrata dura finché il pedale non si alza. Un canale Layer passa il pedale ai suoi canali. Con `Il pedale controlla il rilascio delle note` disattivato in `Opzioni › Impostazioni MIDI...`, il pedale arriva invece ai plugin come controller.
 - In modalità Song, le note registrate in una clip di pattern più lunga del suo pattern restano dove le hai suonate, e il pattern si allunga. La take non viene ripiegata sulle prime battute del pattern. Con `Le clip di pattern allungate ripetono il loro pattern (LYNX)` attivo, nel loop entrano solo le note suonate sulle battute che avevano già note.
@@ -100,7 +100,7 @@ Nel [Clip-launch layout](/wiki/layouts/), le take possono andare nella griglia d
 
 Con `Registrazione in loop` attivo, la registrazione fa il loop sulla regione del loop in modalità Song, o sul pattern in modalità Pattern. Con l'opzione disattivata, la registrazione prosegue dritta.
 
-Ogni passaggio di una registrazione audio in loop finisce sulla successiva traccia libera della Playlist, e le tracce formano un gruppo. `Unisci note registrate` decide cosa suona dopo che ti fermi: disattivo mette in mute ogni passaggio, attivo li suona tutti. Clic destro su una traccia del gruppo e scegli `Crea un comp da queste take` per costruire una sola take dai passaggi. `Dopo la registrazione in loop, suona solo l'ultimo passaggio` nelle opzioni di registrazione torna a una traccia sola.
+Ogni passaggio di una registrazione audio in loop finisce sulla successiva traccia libera della Playlist, e le tracce formano un gruppo. Lo decidono due interruttori nel menu `Registrazione su disco` del Mixer, entrambi attivi di default come in FL Studio: `Raggruppa le take registrate in loop` mette i passaggi successivi nel gruppo del primo, e `Nomina automaticamente le tracce della playlist` dà loro il nome e il colore della traccia del primo passaggio. Valgono mentre `Crea automaticamente la clip audio` è attivo. `Unisci note registrate` decide cosa suona dopo che ti fermi: disattivo mette in mute ogni passaggio, attivo li suona tutti. Clic destro su una traccia del gruppo e scegli `Crea un comp da queste take` per costruire una sola take dai passaggi. `Dopo la registrazione in loop, suona solo l'ultimo passaggio` nelle opzioni di registrazione torna a una traccia sola.
 
 ## Click e conteggio
 

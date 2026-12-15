@@ -60,7 +60,7 @@ La fenêtre du Sampler garde une seule taille pour tous ses onglets. Les autres 
 
 | Élément | Fonction |
 |---|---|
-| Ligne `Fichier` | Le bouton Load (`Charger un fichier sample... / Historique des samples`), `Localiser le sample dans le navigateur` et `Retirer le sample` |
+| Ligne `Fichier` | Le bouton Load (`Charger un fichier sample... / Historique des samples`), `Localiser le sample dans le Browser` et `Retirer le sample` |
 | `Contenu` | Les options de chargement de FL, conservées pour les projets FL, et le `Mode de déclic` |
 | `Lecture` | `Décalage de départ`, le `Début` et le `End` de la boucle, `Utiliser les points de boucle` et `Boucle ping-pong` |
 | `Étirement temporel` | `Hauteur`, `Mult`, `Temps` et la liste `Mode`. Voir [Modes d'étirement et de warp](/wiki/stretch-and-warp-modes/) |
@@ -84,7 +84,7 @@ Le canal d'un clip audio n'a ni groupe `Lecture` ni extras LYNX, car un clip de 
 | `Temps` | `Gate` (les notes longues sont coupées à cette durée), `Shift` (retarde les notes, jusqu'à un step), `Swing` et `Porta complet` |
 | `Suivi` | `Vol` ou `Tonalité`, puis `Pan`, `Mod X`, `Mod Y` et `Médiums` : comment la vélocité ou la touche de la note agit sur ces réglages |
 | `Groupe` | `Groupe de coupure`, `Coupé par` et `Auto-coupure`. Une note de ce canal arrête les canaux coupés par son groupe. `Auto-coupure` est le même commutateur que `Se coupe lui-même` de la page Sample |
-| `Arpégiateur` | La direction (`Désactivé`, `Up`, `Down`, `Montant et descendant`, `Aléatoire`, `Montant et descendant (collant)`), la durée du step, l'accord, `Slide`, et les boutons `Étendue`, `Gate` et `Répétitions` |
+| `Arpégiateur` | La direction (`Désactivé`, `Up`, `Down`, `Montant et descendant`, `Aléatoire`, `Montant et descendant (collant)`), la durée du step, l'accord, `Slide`, et les boutons `Plage`, `Gate` et `Répétitions` |
 | `Écho delay / mode fat` | `Réinj.`, `Pan`, `Mod X`, `Mod Y`, `Hauteur`, `Temps`, `Échos`, `Ping-pong` et `Mode fat` |
 | `Fondamentale` | `Réinitialiser` (sur C5), `Activer la hauteur générale`, `Ajouter à la tonalité`, `Accord fin` et un clavier pour choisir la note fondamentale |
 

@@ -20,4 +20,6 @@ void showPluginPicker (AudioEngine& engine, bool instruments, std::function<void
                        std::function<void (ChannelDef)> onBuiltIn = nullptr);
 // --pickertime (issue #209): the time each plugin list takes to open (first / second), report lines "name=ms"
 juce::String pluginPickerTimings (AudioEngine& engine);
+// Round 190zc-W (C-pluginPicker 899b2a), checks: the empty list's text after `query` was typed (empty: the list has rows)
+juce::String pluginPickerEmptyTextForCheck (AudioEngine& engine, bool instruments, const juce::String& query);
 } // namespace lynx

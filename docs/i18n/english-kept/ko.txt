@@ -1,0 +1,165 @@
+# Entries of resources/i18n/ko.txt that stay in English on purpose (round 190zc-T).
+# One key per line, escaped as in the table, without quotes. Every multi-word entry equal to English is either here or a bug.
+
+# Product, plugin, device and protocol names (LYNX Pocket effects, FL / Live / third-party plugins, OS features)
+Bluetooth MIDI
+JACK / PipeWire
+Flex-Tune
+Formula Controller
+Peak Controller
+Envelope Controller
+MIDI Out
+LYNX|RComp
+Keyboard Controller
+LYNX Dance
+Timecode CD
+Loop Starter
+Frequency Shifter
+Kiln Channel
+Fret Channel
+Shell Channel
+Pocket Distortion
+Pocket Limiter Classic
+Pocket Limiter
+Pocket Leveller
+Pocket Gate
+Pocket Trance Delay
+Pocket Tape Delay
+Pocket MultiFX
+Pocket Autoduck
+Pocket Chorus
+Pocket Spacer
+Pocket Stereoizer
+Pocket Wow & Flutter
+Pocket Phaser
+Pocket Flanger
+Pocket Tremolo
+Pocket Waveshaper
+Pocket Compressor
+Pocket Spreader
+Pocket SuperSaw
+Pocket Comb Filter
+Pocket Multiband Compressor
+Pocket Tape Stop
+Launchpad XY - X
+Launchpad XY - Y
+Pocket EQ
+Pocket Graphic EQ
+Pocket Filter
+Pocket Reverb Classic
+Pocket Reverb 2
+Pocket Reverb
+Ableton Link
+Complex Pro
+Max for Live
+DAWproject (.dawproject)...
+FL Studio
+Mission Control
+Fruity Slicer
+
+# Ableton Live window, control and mode names (the Clip-launch layout shows Live's own words)
+Groove Pool
+Re-Pitch
+Auto Select
+Cue Out
+Main Out
+Automation Arm
+Re-Enable Automation
+
+# Mode, algorithm, preset, room, amp-model and voicing names of LYNX plugins (names, not functions)
+EQ>Dyn|Dyn>EQ
+Concert Hall|Plate|Room|Chamber|Random Space|Chorus Space|Ambience|Bright Hall|Nave|Grit Hall|Grit Plate|Smooth Plate|Smooth Room|Smooth Space|Gated|Drift Chamber|Drift Hall|Drift Space|Cathedral|Grand Hall|Vintage Chamber|Vintage Hall
+Large Room|Medium Room|Bright Room|Large Chamber|Dark Room|Dark Chamber|Dark Space|Deep Space|Mirror Space|Vast Space|Distant Space|Dense Room
+Silver|Pewter|Nickel|Bronze|Bismuth|Tin|Zinc|Platinum|Tungsten|Iron|Gold|Lead
+Ripple|Swell|Fold|Drift|Abyss|Vortex|Glint|Pulse|Expanse|Haze|Veil|Mist|Monolith|Eternity|Tide|Shoal|Spark|Plateau|Dusk|Mirage|Cluster|Beacon
+Clean|Tape|Digital|Analog|Detune|Reverse|Reverse Up|Reverse Down|Reverse Up/Down|Sparkle|Swarm|Lo-fi
+Room|Chamber|Plate|Hall|Cathedral|Space|Freeze|Gated
+Rise|Rise / fall|Through-zero +|Through-zero −|Tri chorus|Octo chorus|Doubler|Drift rise|Drift rise / fall|Ensemble|Symphonic
+Tape|Lo-Fi|Hi-Fi tape|Bucket brigade|Analog|Digital|Clean|Phaser|Shifter|Pitch|Reverse|Detune
+12 dB/oct|24 dB/oct|48 dB/oct
+Vari-mu
+2-tap chorus|4-tap ensemble|6-tap chorus|6-tap random|Dual ensemble|8-tap|16-tap phase|16-tap|32-tap
+Glass valve
+Bright valve
+Round valve
+Cracked valve
+Light reel
+Open reel
+Thick reel
+Worn reel
+Stack crunch
+Chime combo
+Velvet amp
+Edge amp
+Solo amp
+Scream stack
+Iron light
+Iron medium
+Iron heavy
+12 dB/oct|24 dB/oct
+
+# Crossfader curve names (FL / DVS names)
+Constant Power
+Slow Fade
+Slow Cut
+Fast Cut
+
+# Parameter names that the plugin itself shows in English (automation / modulation targets)
+AM osc 3
+Mod Val 1
+Mod Val 2
+Mod Val 3
+Mod Val 4
+Fl1 Cutoff
+Fl1 Resonance
+Fl1 Shape
+Fl2 Cutoff
+Fl2 Resonance
+Fl2 Shape
+Amp Env Att
+Amp Env Dec
+Amp Env Sus
+Amp Env Rel
+Ring Mode Rate
+Ring Mode Mix
+Decimator Stp
+Decimator Mix
+Reducer Bits
+Reducer Mix
+Phaser Freq
+Phaser Mix
+Ts. Time
+Ts. Grain
+Ts. Smooth
+Mod Amt P1-1
+Mod Amt P1-2
+Mod Amt P1-3
+Mod Amt P1-4
+Mod Amt P2-1
+Mod Amt P2-2
+Mod Amt P2-3
+Mod Amt P2-4
+Mod Amt P3-1
+Mod Amt P3-2
+Mod Amt P3-3
+Mod Amt P3-4
+Mod Amt P4-1
+Mod Amt P4-2
+Mod Amt P4-3
+Mod Amt P4-4
+FM <- Osc
+AM <- Osc
+RM <- Osc
+Osc 3 Pitch
+Osc 3 Pos
+Osc 3 FX 1
+Osc 3 FX 2
+Osc 3 Pan
+Osc 3 Gain
+Osc 3 Warp 2
+Multiband Depth
+
+# Units, formats and protocol values
+MTC 24 fps
+MTC 25 fps
+Bank MSB / LSB

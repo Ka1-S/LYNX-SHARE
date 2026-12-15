@@ -109,6 +109,27 @@ void playExportDoneSoundLater()
         });
 }
 
+namespace exportstatus
+{
+juce::String clock (double seconds)
+{
+    const auto s = juce::jmax (0, (int) std::lround (seconds));
+    return juce::String (s / 60) + ":" + juce::String (s % 60).paddedLeft ('0', 2);
+}
+
+// "Song position 0:42 of 3:20, about 1:05 left" (no estimate in the first second or before 2 % is done)
+juce::String text (double progress, double songSeconds, double elapsed)
+{
+    progress = juce::jlimit (0.0, 1.0, progress);
+    if (songSeconds <= 0.0)
+        return {};
+    const auto where = tr ("Song position {0} of {1}", { clock (progress * songSeconds), clock (songSeconds) });
+    if (progress < 0.02 || elapsed < 1.0)
+        return where;
+    return where + ", " + tr ("about {0} left", { clock (elapsed * (1.0 - progress) / progress) });
+}
+} // namespace exportstatus
+
 class ExportThread final : public juce::ThreadWithProgressWindow
 {
 public:
@@ -124,8 +145,17 @@ public:
 
     void run() override
     {
-        ok = job->run ([this] (double p) {
+        // round 190zc (C-exportDialog a849c6, FL's render window shows where the song is): the position in the song, its
+        // length and an estimate of the time left under the bar, four times a second
+        const auto started = juce::Time::getMillisecondCounterHiRes();
+        auto shown = 0.0;
+        ok = job->run ([this, started, &shown] (double p) {
             setProgress (p);
+            if (const auto now = juce::Time::getMillisecondCounterHiRes(); now - shown >= 250.0)
+            {
+                shown = now;
+                setStatusMessage (exportstatus::text (p, job->getMusicSeconds(), (now - started) / 1000.0));
+            }
             return ! threadShouldExit();
         }, error);
     }

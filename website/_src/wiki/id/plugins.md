@@ -1,5 +1,5 @@
 ---
-source: efb5c87576
+source: 5a97182144
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Bagian bawah Plugin manager, dengan catatan bahwa setiap file plugin diperiksa di proses terpisah](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Plugin yang crash di dalam LYNX SHARE dimatikan, dan pesannya juga menawarkan `M
 
 ## Plugin 32-bit (khusus Windows)
 
-Di Windows, plugin VST2 dan VST3 32-bit berjalan lewat bridge (`LYNX-bridge32.exe`). Bridge tidak menambah latensi. Plugin yang crash di dalamnya berhenti sendiri sementara LYNX SHARE tetap memutar. Editor plugin yang dibridge terbuka di jendelanya sendiri dan tidak bisa ditempelkan atau dipin. Jika build 32-bit dan 64-bit dari sebuah plugin sama-sama terinstal, `Ukuran bit` di `Pengaturan wrapper` jendela plugin memilih mana yang dimuat.
+Di Windows, plugin VST2 dan VST3 32-bit berjalan lewat bridge (`LYNX-bridge32.exe`). Bridge tidak menambah latensi. Biaya per bloknya kecil: di PC uji, sekitar 0,02 sampai 0,03 ms lebih banyak per blok 256 sampel dibanding di proses LYNX SHARE sendiri, sama seperti plugin 64-bit di proses terpisah. Plugin yang crash di dalamnya berhenti sendiri sementara LYNX SHARE tetap memutar. Editor plugin yang dibridge terbuka di jendelanya sendiri dan tidak bisa ditempelkan atau dipin. Jika build 32-bit dan 64-bit dari sebuah plugin sama-sama terinstal, `Ukuran bit` di `Pengaturan wrapper` jendela plugin memilih mana yang dimuat.
 
 ## Plugin performance monitor
 

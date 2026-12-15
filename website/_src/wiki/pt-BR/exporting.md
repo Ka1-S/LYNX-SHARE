@@ -1,5 +1,5 @@
 ---
-source: 1e00c06b75
+source: ab7feb140b
 ---
 ![A janela de exportação com WAV selecionado: intervalo, cauda e arquivos à esquerda, formato à direita, opções de mixagem embaixo](/assets/img/wiki/export.webp)
 
@@ -55,6 +55,47 @@ Os botões escolhem o formato. O M4A só aparece onde o sistema tem um codificad
 | `Informação de tempo`, `Marcadores de loop`, `Marcadores da playlist` | Só WAV: guardam no arquivo o tempo, o loop e os marcadores da Playlist |
 | `Mostrar o(s) arquivo(s) ao terminar` | Abre o gerenciador de arquivos no resultado |
 
+## Qualidade da exportação: o que pode soar diferente da reprodução
+
+Uma exportação renderiza mais rápido que o tempo real e, com `HQ para todos os plugins` ligado (o padrão), alguns plugins nativos passam a um modo de renderização mais fino, como fazem no FL Studio. O arquivo pode então diferir um pouco do que você ouviu tocando. Estes são os que mudam:
+
+| Plugin | Na exportação |
+|---|---|
+| Sampler, clipes de áudio, Slicex | Interpolação sinc de 32 pontos em vez da opção `Qualidade de reamostragem` (24 pontos por padrão) |
+| Sytrus (também dentro do Vocodex) | A sobreamostragem de renderização do patch e tabelas mais finas: a maioria dos patches roda com 8 vezes de sobreamostragem |
+| 3x Osc | A renderização HQ do FL Studio: os osciladores sem aliasing renderizam várias cópias com fases deslocadas |
+| Fruity Granulizer | Sinc de 32 pontos em vez de 24 pontos |
+| Wave Traveller | Um sinc de 256 taps em vez de uma curva de 6 pontos |
+| Ogun | Qualidade 4, seja qual for a do patch |
+| Love Philter | Duas vezes sobreamostrado, com passos mais finos |
+| Fast Dist, a distorção do Fruit Kick, Fruity WaveShaper | A curva do shaper com interpolação; a chave HQ do WaveShaper é forçada a ligar |
+
+Com `HQ para todos os plugins` desligado, a exportação usa a qualidade de reprodução de todos eles, então o arquivo bate com o que você ouviu. Uma exportação em tempo real (pelo hardware) sempre toca com a qualidade da reprodução.
+
+Algumas coisas mudam em toda exportação, diga o `HQ para todos os plugins` o que disser:
+
+- Sawer, SimSynth, Drumaxx e PoiZone renderizam nos passos do próprio FL Studio, de um tick do PPQ do projeto, como faz a renderização do FL Studio. Enquanto você toca, eles seguem o buffer de áudio.
+- O LYNX SoundFont e o áudio do vídeo esperam os seus arquivos terminarem de carregar, então nada fica de fora no início.
+- Samplers que mantêm o pitch ao serem esticados recebem um pitch shifter para todas as vozes de uma vez, então nenhuma nota começa atrasada.
+
+## Dither
+
+O `Dither` acrescenta um ruído minúsculo antes de as amostras serem arredondadas para 16 ou 24 bits. Ele transforma o erro de arredondamento, que seguiria a música e pode soar como um zumbido áspero em fades baixos, num chiado constante bem abaixo da música.
+
+| Escolha | O que faz |
+|---|---|
+| `Desligado` | As amostras são só arredondadas. Escolha quando o arquivo vai para outro programa que trabalha com mais bits |
+| `TPDF` | Ruído triangular de ±1 passo do último bit, o dither padrão. O chiado é plano em todo o espectro |
+| `TPDF + noise shaping` | O mesmo ruído, com o erro de arredondamento empurrado para as frequências mais altas, onde o ouvido é menos sensível. É o padrão |
+
+O dither só se aplica a WAV, FLAC e AIFF de 16 e 24 bits. Arquivos de 32 bits float guardam cada valor exatamente, e os codificadores de MP3, OGG e M4A fazem o próprio arredondamento. O ruído do dither sempre começa do mesmo jeito, então duas exportações da mesma música são idênticas.
+
+## Qualidade de reamostragem
+
+Um sample tocado em outro pitch, ou numa taxa de amostragem diferente da sua, precisa ser lido entre os valores guardados. `Configurações › Áudio › Qualidade de reamostragem` escolhe como, como faz a opção do FL Studio: `Linear de 2 pontos` e `Hermite de 6 pontos` são as mais leves, as opções `sinc` são mais limpas, e quanto mais pontos, menos aliasing em pitches altos, mas mais CPU. O padrão, sinc de 24 pontos, é o do FL Studio. De 64 pontos para cima, o custo de CPU cresce muito durante a reprodução.
+
+A opção vale para a reprodução. Com `HQ para todos os plugins` ligado, uma exportação usa sinc de 32 pontos, como faz a renderização do FL Studio. Com ele desligado, a exportação usa a opção.
+
 ## Stems e faixas
 
 ![A janela de exportação em FLAC com um arquivo por insert do mixer, nove arquivos no total](/assets/img/wiki/export-flac-stems.webp)
@@ -69,7 +110,7 @@ Marque `Também a mixagem completa` para ter a mixagem ao lado dos stems. A linh
 
 Quando a música tem seções na faixa Sections, `Um arquivo por seção` a corta nas seções e dá a cada arquivo o nome da sua seção. Com stems, cada seção recebe o seu próprio conjunto.
 
-`Arquivo › Exportar › Todas as trilhas da Playlist` e `Todos os grupos de trilhas da Playlist` gravam um arquivo por faixa da Playlist ou por grupo. No menu do Mixer, `Gravação em disco › Renderizar as faixas armadas em arquivo(s) WAV...` (`Alt+R`) abre a janela de exportação só para os inserts armados.
+`Arquivo › Exportar › Todas as faixas da Playlist` e `Todos os grupos de faixas da Playlist` gravam um arquivo por faixa da Playlist ou por grupo. No menu do Mixer, `Gravação em disco › Renderizar as faixas armadas em arquivo(s) WAV...` (`Alt+R`) abre a janela de exportação só para os inserts armados.
 
 ## Outras entradas do menu Exportar
 
@@ -102,6 +143,8 @@ O `.dawproject` contém faixas, pastas, clipes, notas, áudio com seus marcadore
 - Se o insert Master estiver mudo, a janela avisa que o arquivo ficará silencioso.
 - `Gravar também um vídeo com esta mixagem` só aparece quando o projeto tem uma faixa de vídeo, e precisa do FFmpeg.
 - `Renderizar pelo hardware em tempo real` só aparece quando o projeto tem um insert de hardware ativo. Essa exportação leva o tempo da música.
+- Excessos: arquivos de 16 e 24 bits e MP3, OGG e M4A cortam no fundo de escala (0 dBFS) qualquer amostra acima dele, o que pode soar áspero. Um WAV de 32 bits float mantém os excessos, então dá para abaixá-lo depois sem estrago. Veja [Headroom e excessos](/wiki/mixer/#headroom-and-overs).
+- Testes de nulidade: duas exportações do mesmo projeto são idênticas, amostra por amostra. O Fruity Reeverb 2 soma uma constante de 10⁻²⁰ (cerca de −400 dB) dentro do seu tanque para que a cauda não deixe a CPU lenta (números denormais), então, num trecho silencioso, um teste de nulidade contra outra renderização pode mostrar um resíduo desse tamanho. Ele fica muito abaixo de tudo o que um arquivo consegue guardar.
 - A renderização em áudio, em que um insert é convertido em clipe de áudio, toca cerca de 5 dB mais alto que o insert que ele substitui nesta versão.
 - Para levar um projeto para outro computador, `Arquivo › Reunir tudo e salvar` copia para a pasta do projeto os samples e gravações que estão fora dela (`Arquivo › Sempre reunir e salvar` faz isso a cada salvamento), e `Arquivo › Exportar › Pacote de loops zipado...` põe o projeto e todos os arquivos que ele usa num único `.zip`.
 

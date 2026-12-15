@@ -187,4 +187,163 @@ std::vector<AutomationPoint> toAutomationPoints (const PatternEvents& lane, floa
             out.push_back (pts[k]);
     return out;
 }
+// --- round 190zc-W (C-eventEditor 2a7f23): FL's event editor Edit menu, Relocate events, Auto smoothing -------------------
+
+std::vector<PatternEvent> copyRange (const PatternEvents& lane, std::int64_t from, std::int64_t to)
+{
+    std::vector<PatternEvent> out;
+    for (const auto& e : lane.events)
+        if (e.tick >= from && e.tick < to)
+            out.push_back ({ e.tick - from, e.value });
+    return out;
+}
+
+void insertSpace (PatternEvents& lane, std::int64_t at, std::int64_t length)
+{
+    if (length <= 0)
+        return;
+    for (auto& e : lane.events)
+        if (e.tick >= at)
+            e.tick += length;
+}
+
+void deleteSpace (PatternEvents& lane, std::int64_t from, std::int64_t to)
+{
+    if (to <= from)
+        return;
+    erase (lane, from, to);
+    for (auto& e : lane.events)
+        if (e.tick >= to)
+            e.tick -= to - from;
+}
+
+void remove (PatternEvents& lane, std::int64_t from, std::int64_t to, bool relocate)
+{
+    if (relocate)
+        deleteSpace (lane, from, to);
+    else
+        erase (lane, from, to);
+}
+
+void paste (PatternEvents& lane, std::int64_t at, std::int64_t span, const std::vector<PatternEvent>& clip, bool relocate)
+{
+    if (clip.empty())
+        return;
+    at = std::max<std::int64_t> (0, at);
+    std::int64_t clipLength = 1;
+    for (const auto& e : clip)
+        clipLength = std::max (clipLength, e.tick + 1);
+    span = span > 0 ? span : clipLength;
+    // (FL: the room made is the selection's, the events written stop at its end)
+    if (relocate)
+        insertSpace (lane, at, span);
+    const auto end = at + std::min (span, clipLength);
+    erase (lane, at, end);
+    for (const auto& e : clip)
+        if (at + e.tick < end)
+            setEvent (lane, at + e.tick, e.value);
+}
+
+namespace
+{
+// FL's curve: control points P[0..m+1] of a uniform cubic B-spline that passes through the m data points (rows 1/6 4/6 1/6,
+// the end rows and three coincident points as identity rows, solved as FL does by elimination); the two outer points
+// mirror the ends so the curve starts and stops on them (LYNX's choice for the ends)
+struct SplinePoint { double x = 0.0, y = 0.0; };
+std::vector<SplinePoint> interpolatingControls (const std::vector<SplinePoint>& d)
+{
+    const auto m = d.size();
+    std::vector<double> a (m, 0.0), b (m, 1.0), c (m, 0.0);
+    for (std::size_t i = 1; i + 1 < m; ++i)
+        a[i] = 1.0 / 6.0, b[i] = 4.0 / 6.0, c[i] = 1.0 / 6.0;
+    for (std::size_t i = 2; i + 2 < m; ++i)
+    {
+        const auto still = [&] (std::size_t p, std::size_t q) { return std::abs (d[q].x - d[p].x) < 1.0e-5 && std::abs (d[q].y - d[p].y) < 1.0e-5; };
+        if (still (i - 1, i) && still (i, i + 1))
+            for (auto k = i - 1; k <= i + 1; ++k)
+                a[k] = 0.0, b[k] = 1.0, c[k] = 0.0;
+    }
+    // (tridiagonal elimination)
+    std::vector<SplinePoint> r (d);
+    for (std::size_t i = 1; i < m; ++i)
+    {
+        const auto f = a[i] / b[i - 1];
+        b[i] -= f * c[i - 1];
+        r[i].x -= f * r[i - 1].x;
+        r[i].y -= f * r[i - 1].y;
+    }
+    std::vector<SplinePoint> p (m + 2);
+    p[m] = { r[m - 1].x / b[m - 1], r[m - 1].y / b[m - 1] };
+    for (std::size_t i = m - 1; i-- > 0;)
+        p[i + 1] = { (r[i].x - c[i] * p[i + 2].x) / b[i], (r[i].y - c[i] * p[i + 2].y) / b[i] };
+    p[0] = { 2.0 * p[1].x - p[2].x, 2.0 * p[1].y - p[2].y };
+    p[m + 1] = { 2.0 * p[m].x - p[m - 1].x, 2.0 * p[m].y - p[m - 1].y };
+    return p;
+}
+
+SplinePoint splineAt (const std::vector<SplinePoint>& p, double t)
+{
+    const auto m = (double) (p.size() - 2);
+    const auto s = (m - 1.0) * t + 1.0;
+    SplinePoint out;
+    for (auto i = std::max (0, (int) std::floor (s - 2.0)); i <= std::min ((int) p.size() - 1, (int) std::floor (s) + 2); ++i)
+    {
+        const auto u = std::abs ((double) i - s);
+        if (u >= 2.0)
+            continue;
+        const auto w = u < 1.0 ? 2.0 / 3.0 - u * u + 0.5 * u * u * u : (2.0 - u) * (2.0 - u) * (2.0 - u) / 6.0;
+        out.x += p[(std::size_t) i].x * w;
+        out.y += p[(std::size_t) i].y * w;
+    }
+    return out;
+}
+
+void smoothChunk (PatternEvents& lane, const std::vector<SplinePoint>& d, std::int64_t step)
+{
+    const auto first = (std::int64_t) std::llround (d.front().x), last = (std::int64_t) std::llround (d.back().x);
+    const auto controls = interpolatingControls (d);
+    const auto n = std::max<std::int64_t> (1, (last - first) / step / 2); // (FL: half the span's steps)
+    std::vector<SplinePoint> samples;
+    samples.push_back ({ (double) first, d.front().y });
+    for (std::int64_t k = 1; k <= n; ++k)
+    {
+        auto q = splineAt (controls, (double) k / (double) n);
+        q.x = std::min ((double) last, std::max (q.x, samples.back().x));
+        q.y = std::clamp (q.y, 0.0, 1.0);
+        samples.push_back (q);
+    }
+    samples.back() = { (double) last, d.back().y };
+    erase (lane, first, last + 1);
+    std::size_t seg = 0;
+    for (auto tick = first; tick <= last; tick += step)
+    {
+        while (seg + 2 < samples.size() && samples[seg + 1].x < (double) tick)
+            ++seg;
+        const auto& a = samples[seg];
+        const auto& b = samples[std::min (seg + 1, samples.size() - 1)];
+        const auto span = b.x - a.x;
+        const auto f = span > 1.0e-9 ? std::clamp (((double) tick - a.x) / span, 0.0, 1.0) : 1.0;
+        setEvent (lane, tick, (float) (a.y + (b.y - a.y) * f));
+    }
+    setEvent (lane, last, (float) d.back().y); // (the last drawn point stays, also off the step grid)
+}
+} // namespace
+
+void autoSmooth (PatternEvents& lane, std::int64_t from, std::int64_t to, std::int64_t step)
+{
+    step = std::max<std::int64_t> (1, step);
+    std::vector<SplinePoint> points;
+    for (const auto& e : lane.events)
+        if (e.tick >= from && e.tick < to)
+            points.push_back ({ (double) e.tick, (double) e.value });
+    // (FL smooths 100 points at a time, each run starting on the last point of the one before)
+    for (std::size_t begin = 0; begin + 2 < points.size();)
+    {
+        const auto end = std::min (points.size(), begin + 100);
+        smoothChunk (lane, std::vector<SplinePoint> (points.begin() + (std::ptrdiff_t) begin, points.begin() + (std::ptrdiff_t) end), step);
+        if (end == points.size())
+            break;
+        begin = end - 1;
+    }
+}
 } // namespace lynx::eventedit

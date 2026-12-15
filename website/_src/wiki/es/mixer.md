@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![El Mixer](/assets/img/mixer.webp)
@@ -24,7 +24,7 @@ En el Channel Rack, arrastra la caja de ruta del canal (o usa la rueda sobre ell
 
 Con el foco en el Mixer, `Ctrl+L` (`Enrutar los canales seleccionados a esta pista`) envía los canales seleccionados al insert seleccionado, y `Ctrl+Shift+L` (`Enrutar los canales seleccionados a partir de esta pista`) los envía a inserts consecutivos a partir de él.
 
-Para emparejar las pistas de la Playlist con inserts, `Vincular pistas de la Playlist a pistas del mezclador` en el menú de la Playlist vincula la pista 1 al insert 1, la pista 2 al insert 2 y así sucesivamente, en el proyecto actual. Al señalar la cabecera de una pista de la Playlist se indica dónde se oyen sus clips (`Indicaciones de enrutamiento (LYNX)` en Settings › LYNX extras).
+Para emparejar las pistas de la Playlist con inserts, `Vincular pistas de la Playlist a pistas del Mixer` en el menú de la Playlist vincula la pista 1 al insert 1, la pista 2 al insert 2 y así sucesivamente, en el proyecto actual. Al señalar la cabecera de una pista de la Playlist se indica dónde se oyen sus clips (`Indicaciones de enrutamiento (LYNX)` en Settings › LYNX extras).
 
 ## Seleccionar y mover inserts
 
@@ -114,6 +114,10 @@ Los efectos con entrada lateral, como un compresor, tienen un selector `Sidechai
 
 Los grupos del mixer se pliegan con su chevron (o `Alt`+clic para todos los grupos). Un fader VCA mueve el nivel de sus inserts miembros mientras estos conservan sus propios faders. Créalo desde el menú del insert: en Grupo, elige `VCA › Nuevo VCA con los seleccionados`.
 
+## Margen y excesos
+
+El Mixer calcula en coma flotante de 32 bits, así que una pista o el Master pueden pasar de 0 dB y volver a bajar después sin daño. El techo está a la salida: la tarjeta de sonido y las exportaciones WAV, FLAC, AIFF, MP3, OGG y M4A de 16 o 24 bits recortan exactamente a escala completa cada muestra que la supere. LYNX SHARE no tiene ningún soft clipper oculto en el Master, así que los excesos que llegan a la salida suenan ásperos, y el medidor del Master se pone en rojo cuando ocurren. Un WAV de 32 bits en coma flotante conserva los excesos. Para que suene limpio, deja unos dB de margen en el Master: baja los faders de las pistas o termina la cadena del Master con un limitador.
+
 ## Grabación
 
 Cada insert tiene un botón de armado de grabación: el punto de la fila de iconos bajo su franja, y el botón junto a la caja de entrada del panel de efectos. Con un insert armado, Rec y Play graban su entrada de audio en un clip de la Playlist. Un insert armado sin entrada graba el audio enviado a él, en la posición elegida en el menú de la caja de entrada (`Post EQ` por defecto), así que puedes hacer bounce de un insert mientras lo escuchas. `Shift+R` arma el insert seleccionado y empieza a grabar en un solo paso. Consulta [Grabación](/wiki/recording/).
@@ -145,7 +149,7 @@ Cuando eliges una entrada externa para un insert que también graba otro audio, 
 - `Ctrl+L` hace cosas distintas en el Channel Rack y en el Mixer. En el rack elige inserts libres. En el Mixer usa el insert seleccionado.
 - Los interruptores de ruta aparecen en las demás franjas, no en la seleccionada.
 - El límite es de 500 inserts por proyecto y hasta 25 ranuras de efecto por insert (en FL Studio son 10 por defecto). Los archivos `.flp` y `.flm` llevan las 10 ranuras de FL; una exportación `.flp` lista los efectos pasada la ranura 10 como descartados.
-- `Número de ranuras de efecto en las pistas nuevas del mezclador`, en `Opciones › Configuración general`, fija con cuántas ranuras (de 1 a 25, 10 por defecto) empiezan los inserts que añades.
+- `Número de ranuras de efecto en las pistas nuevas del Mixer`, en `Opciones › Configuración general`, fija con cuántas ranuras (de 1 a 25, 10 por defecto) empiezan los inserts que añades.
 - La grabación de Edison se guarda como archivo WAV en la carpeta del proyecto, no dentro del archivo del proyecto.
 - El mixer de Session bajo la cuadrícula de clips pertenece solo al diseño Clip-launch. Muestra los mismos inserts que este Mixer. Consulta [Diseños](/wiki/layouts/).
 

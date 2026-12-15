@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Il Clip-launch layout: una griglia di clip con le scene accanto alla Playlist](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Questa pagina è anche per chi usa Bitwig Studio: la griglia di clip funziona al
 
 ## I tuoi primi passi
 
-1. **Scegli il layout.** La prima volta che LYNX SHARE si avvia, una scheda di benvenuto chiede da dove vieni. Clicca `Ableton Live o Bitwig`: si apre il Clip-launch layout. Più tardi, `Vista › Stile del layout › Flusso a lancio di clip` passa ad esso in qualsiasi momento.
+1. **Scegli il layout.** La prima volta che LYNX SHARE si avvia, una scheda di benvenuto chiede da dove vieni. Clicca `Ableton Live o Bitwig`: si apre il Clip-launch layout. Più tardi, `Vista › Stile del layout › Layout Clip-launch` passa ad esso in qualsiasi momento.
 2. **Riempi uno slot.** Trascina un sample o un pattern dal Browser in uno slot, oppure clicca con il tasto destro su uno slot vuoto e scegli `Metti un pattern qui`.
 3. **Lancia.** Clicca il triangolo a sinistra di una clip, oppure il triangolo di una scena nella colonna `Scene` per lanciare l'intera riga. Oppure apri uno dei tuoi set `.als` (sotto).
 
@@ -24,11 +24,11 @@ Cosa cambia rispetto a Live:
 ## Aprire un set di Live
 
 1. Scegli `File › Apri...` (`Ctrl+O`) e seleziona il file `.als`. Vengono letti i set salvati da Live 11 e Live 12.
-2. Scegli `Vista › Stile del layout › Flusso a lancio di clip` per lavorare con la griglia di clip, dove vanno le clip Session e le scene del set.
+2. Scegli `Vista › Stile del layout › Layout Clip-launch` per lavorare con la griglia di clip, dove vanno le clip Session e le scene del set.
 3. Usa l'interruttore `Grid / Both / Song` nella barra del titolo della Playlist per mostrare la griglia, la Playlist o entrambe.
 4. Scegli `File › Salva`. Ti chiede dove scrivere un file `.lynx`. Il file `.als` non viene modificato.
 
-`Vista › Stile del layout › Flusso a pattern (predefinito)` torna indietro. La stessa scelta è in `Opzioni › Impostazioni generali...`. I pattern e il Channel Rack restano disponibili in entrambi i layout.
+`Vista › Stile del layout › Layout Pattern (predefinito)` torna indietro. La stessa scelta è in `Opzioni › Impostazioni generali...`. I pattern e il Channel Rack restano disponibili in entrambi i layout.
 
 ## Cosa corrisponde a cosa
 
@@ -116,13 +116,19 @@ Quando apri un set `.als`, ogni dispositivo di Live viene cercato in questa tabe
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (approssimato) |
+| Cabinet | Facet EQ (approssimato) |
+| Pedal, Dynamic Tube | Ember Saturator (approssimato) |
 | Drum Buss | Anvil Bus |
 | Roar | Un Audio Effect Rack costruito con Ember Saturator o Lo-fi, Filter, Facet EQ, Crest Compressor e Utility |
-| Auto Filter | Filter, con un Peak Controller per il suo LFO o envelope follower |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan, quando è usato come panner |
+| Auto Filter, Auto Filter Legacy | Filter, con un Peak Controller per il suo LFO o envelope follower |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (approssimato) |
+| Auto Pan Legacy | Auto-pan, quando è usato come panner |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger o Orbit (Doubler), secondo la modalità |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Quando apri un set `.als`, ogni dispositivo di Live viene cercato in questa tabe
 | MIDI Effect Rack | I suoi dispositivi come sulla traccia, oppure scritti nelle note |
 | Plugin VST, VST3 e AU | Lo stesso plugin, con il suo stato salvato |
 
-Questi dispositivi di Live non hanno ancora un equivalente. Vengono scartati e il report di importazione li elenca: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, i vecchi Phaser, Flanger e Frequency Shifter, gli effetti MIDI Scale e Random, e i dispositivi Max for Live. Uno strumento scartato lascia la sua traccia con il Synth integrato, così le note suonano comunque.
+Questi dispositivi di Live non hanno ancora un equivalente. Vengono scartati e il report di importazione li elenca: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Vocoder, Auto Shift, Shifter, Resonators, Redux Legacy, Filter Delay, Tuner, External Audio Effect, i vecchi Phaser, Flanger e Frequency Shifter, gli effetti MIDI Scale, Random e CC Control, e i dispositivi Max for Live. Uno strumento scartato lascia la sua traccia con il Synth integrato, così le note suonano comunque.
 
 ## Da sapere
 
-- Molti dispositivi propri di Live arrivano come quelli di LYNX SHARE, con le loro impostazioni e la loro automazione: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable e Meld. Gli altri vengono scartati ed elencati nel report di importazione.
+- Molti dispositivi propri di Live arrivano come quelli di LYNX SHARE, con le loro impostazioni e la loro automazione: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable e Meld, e, in modo approssimato, Amp, Cabinet, Pedal, Dynamic Tube, Auto Pan-Tremolo e Phaser-Flanger. Gli altri vengono scartati ed elencati nel report di importazione.
 - I Rack di strumenti e di effetti audio arrivano con le loro catene, zone e macro, e un Drum Rack diventa il Drum Rack di LYNX SHARE. L'Arpeggiator di Live diventa l'arpeggiatore del canale. Pitch, Velocity, Chord, Note Length e i MIDI Effect Rack vengono scritti nelle note.
 - Il report di importazione elenca ciò che è stato lasciato fuori.
 - Nella Device View un rack mostra in linea i dispositivi delle sue catene, e la modalità Macro Map (i pulsanti `Map` del rack) assegna a una macro un parametro di un dispositivo, come in Live.

@@ -479,6 +479,33 @@ public:
     juce::Rectangle<float> gainHandleForSnapshot (int clip) const { return gainHandle (clip); }
     int markerTagYForSnapshot() const noexcept { return rulerTop + timelineHeight - 6; }
     void restoreViewForSnapshot (const ViewForSnapshot& v) { pixelsPerTick = v.pixelsPerTick; scrollTicks = v.scrollTicks; scrollY = v.scrollY; updateScrollBars(); repaint(); }
+    // Round 190zc (C-playlist ebbd49, owner decision D1 a): the view a project reopens with, kept per user and per project
+    // (ui/ProjectViewState.h), never in the .lynx: the time zoom and scroll, the track scroll and the vertical zoom.
+    juce::var viewState() const
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("pixelsPerTick", pixelsPerTick);
+        o->setProperty ("scrollTicks", scrollTicks);
+        o->setProperty ("scrollY", scrollY);
+        o->setProperty ("trackZoom", trackZoom);
+        return juce::var (o);
+    }
+    // false (nothing changed): no saved view, or one that makes no sense (the open's own FL zoom stays then)
+    bool restoreViewState (const juce::var& v)
+    {
+        const auto ppt = (double) v["pixelsPerTick"], ticks = (double) v["scrollTicks"], zoom = (double) v["trackZoom"];
+        if (v.getDynamicObject() == nullptr || ! std::isfinite (ppt) || ! std::isfinite (ticks) || ! std::isfinite (zoom) || ppt <= 0.0 || zoom <= 0.0)
+            return false;
+        fitSongPending = false; // (the saved view wins over the fit an open waits to make)
+        pixelsPerTick = juce::jlimit (4.0 / (4 * ppq), maxPixelsPerTick, ppt);
+        scrollTicks = juce::jmax (0.0, ticks);
+        trackZoom = juce::jlimit (0.5, maxTrackZoom(), zoom);
+        scrollY = juce::jmax (0, (int) v["scrollY"]);
+        refreshTrackLayout();
+        updateScrollBars(); // (clamps the scroll to the song as it is now)
+        repaint();
+        return true;
+    }
     void frameStepForSnapshot() { liveFrame (juce::Time::getMillisecondCounterHiRes()); }
     // round 190ef (--drawshot190ef): where a lane's curve is drawn, and the x of a tick
     juce::Rectangle<float> laneBodyForSnapshot (int track, int lane) const { return laneBody (track, lane); }

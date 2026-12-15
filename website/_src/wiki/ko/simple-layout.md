@@ -2,7 +2,7 @@
 source: dea6d01e6d
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
-`보기 › 레이아웃 스타일 › 간단한 레이아웃`은 트랙과 타임라인이 있는 창 하나를 보여 줍니다. BandLab의 쉬운 단일 창 스타일과 FL Studio Mobile의 작업 방식(트랙, 루프, 패드, 빠른 녹음)을 섞었으며, 첫 곡에 잘 맞습니다. 다른 레이아웃과 마찬가지로 FL Studio Mobile 프로젝트(`.flm`)도 이 레이아웃에서 열립니다. 처음 시작할 때 BandLab, FL Studio Mobile, GarageBand 또는 다른 타임라인 DAW에서 왔거나 음악 만들기가 처음이라고 답하면 환영 카드가 이 레이아웃을 엽니다.
+`보기 › 레이아웃 스타일 › 심플 레이아웃`은 트랙과 타임라인이 있는 창 하나를 보여 줍니다. BandLab의 쉬운 단일 창 스타일과 FL Studio Mobile의 작업 방식(트랙, 루프, 패드, 빠른 녹음)을 섞었으며, 첫 곡에 잘 맞습니다. 다른 레이아웃과 마찬가지로 FL Studio Mobile 프로젝트(`.flm`)도 이 레이아웃에서 열립니다. 처음 시작할 때 BandLab, FL Studio Mobile, GarageBand 또는 다른 타임라인 DAW에서 왔거나 음악 만들기가 처음이라고 답하면 환영 카드가 이 레이아웃을 엽니다.
 
 ## 구성
 

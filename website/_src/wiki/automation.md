@@ -76,7 +76,7 @@ Turn on recording with `Automation` ticked in the recording filter, press play a
 
 ## Links and modulators
 
-- `Link to MIDI controller (move a knob on the controller)` is covered in [MIDI controllers](/wiki/midi-controllers/).
+- `Link to controller...` and `Quick link: move a knob on the controller (LYNX)` are covered in [MIDI controllers](/wiki/midi-controllers/).
 - `Link to internal controller` lets an Envelope, Formula or Peak Controller in the project drive the control. Add one of them first.
 - `Modulate with` attaches a modulator that moves the control around its own value: an LFO, an envelope follower, an ADSR envelope, steps, a random source, a macro, keytrack or velocity. It works on LYNX SHARE's knobs and on third-party plugins' parameters. You can also drag a modulator onto a knob, and a ring on the knob shows the movement. `Tools › Modulators...` lists them.
 

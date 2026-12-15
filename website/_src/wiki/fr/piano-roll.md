@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Le Piano Roll](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ Le menu `Outils` du Piano Roll ouvre les outils de notes de FL Studio sous forme
 | LFO | `Alt+O` | Écrit une forme de LFO dans un niveau de note. Faites un clic droit sur un curseur `Période` pour une liste de 1 pas à 512 pas |
 
 ![Le Chopper du Piano Roll : un motif de découpe, Time mul et les niveaux qu'il donne aux nouvelles notes](/assets/img/wiki/chopper.webp)
+
+## Accords
+
+- **Tampon d'accord.** La case `Tampon d'accord` de la barre d'outils choisit un accord. Chaque clic du Crayon écrit alors tout l'accord sur la touche cliquée. `Tampon d'accord : la touche cliquée est la note la plus haute`, dans le menu du Piano roll, le construit vers le bas. `Shift+N` revient aux notes seules.
+- **Assistant d'accords (LYNX).** Sélectionnez un accord et choisissez `Outils › Assistant d'accords...` dans le menu du Piano roll. La fenêtre montre la tonalité que l'accord suggère, les tonalités voisines et les accords qu'elles prêtent, du plus courant au plus rare. Pointez un accord pour entendre l'enchaînement, et cliquez dessus pour l'ajouter après la sélection.
+- **Piste d'accords (LYNX).** `Chord lane (LYNX)` dans le menu `Vue` de la Playlist affiche les accords du morceau au-dessus des pistes. Double-cliquez sur la piste pour ajouter un accord, ou faites un clic droit pour `Détecter les accords à partir des notes` et `Détecter les accords du clip audio sélectionné`. Le menu d'un clip audio a aussi `Détecter les accords vers la piste d'accords`.
 
 ## Outils MIDI et scripts
 

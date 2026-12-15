@@ -380,14 +380,18 @@ private:
             path = lynx::utf8text::toJuce (vt.clips[(std::size_t) show->clip].path);
             path = platform::localFile (path).getFullPathName();
         }
-        if (path != shownPath)
+        media::Probe probed;
+        // (round 190zc-W, 4a5a54: the probe runs on a thread; this timer asks again until it is there)
+        if (path != shownPath && (path.isEmpty() || media::probeCached (path, probed)))
         {
             shownPath = path;
-            info = path.isNotEmpty() ? media::probe (path).info : video::Info {};
+            info = path.isNotEmpty() ? probed.info : video::Info {};
             decoder.setSource (info.hasVideo ? path : juce::String(), info);
             sizeDecoder();
             frames = -1;
         }
+        else if (path != shownPath)
+            media::probeInBackground (path, {});
         const auto name = title + (show ? juce::String (" - ") + juce::File (path).getFileName() : juce::String());
         if (name != getName())
             setName (name);
@@ -437,7 +441,56 @@ private:
 };
 
 const juce::StringArray videoExtensions { "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "mxf", "mpg", "mpeg", "m2v", "ts", "m2ts", "mts", "3gp", "flv", "dv", "ogv" };
+
+// round 190zc-W (C-videoTracks 763da0, UX-videoTracks-D03): without ffmpeg the box names it as the cause and offers
+// "Locate ffmpeg..." (as the Video player does); `again` runs once a program was chosen. With ffmpeg: OK only.
+std::function<int()> ffmpegBoxAnswerForCheck; // (checks: set = no box is shown; nullptr = ask)
+juce::String lastFfmpegBoxForCheck;
+void problemBox (const juce::String& title, const juce::String& message, std::function<void()> again)
+{
+    lastFfmpegBoxForCheck = (findFfmpeg().existsAsFile() ? "" : "[Locate ffmpeg] ") + message;
+    if (findFfmpeg().existsAsFile())
+    {
+        if (ffmpegBoxAnswerForCheck == nullptr)
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, title, message);
+        return;
+    }
+    auto done = [again] (int answer) {
+        if (answer != 1)
+            return;
+        static std::shared_ptr<juce::FileChooser> chooser;
+        chooser = lynx::ui::makeFileChooser (tr ("Locate ffmpeg"), juce::File(),
+#if JUCE_WINDOWS
+                                             "ffmpeg.exe");
+#else
+                                             "*");
+#endif
+        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [again] (const juce::FileChooser& fc) {
+            if (! fc.getResult().existsAsFile())
+                return;
+            setFfmpegLocation (fc.getResult());
+            media::clearCaches();
+            if (again)
+                again();
+        });
+    };
+    if (ffmpegBoxAnswerForCheck != nullptr) // (the check: no box, no file chooser)
+        return;
+    juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                      .withIconType (juce::MessageBoxIconType::WarningIcon)
+                                      .withTitle (title)
+                                      .withMessage (message)
+                                      .withButton (tr ("Locate ffmpeg..."))
+                                      .withButton (tr ("OK")),
+                                  done);
+}
 } // namespace
+
+juce::String videoProblemBoxForCheck (std::function<int()> answer)
+{
+    ffmpegBoxAnswerForCheck = std::move (answer);
+    return std::exchange (lastFfmpegBoxForCheck, juce::String());
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 namespace videotracks
@@ -553,8 +606,9 @@ bool importVideo (AudioEngine& engine, const juce::File& file, double songSecond
     const auto pr = media::probe (file.getFullPathName());
     if (! pr.info.hasVideo)
     {
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Import video file"),
-                                                file.getFileName() + "\n\n" + media::cannotReadMessage (file.getFullPathName()));
+        // (round 190zc-W, 763da0: with "Locate ffmpeg..." when ffmpeg is what is missing; the import runs again after it)
+        problemBox (tr ("Import video file"), file.getFileName() + "\n\n" + media::cannotReadMessage (file.getFullPathName()),
+                    [&engine, file, songSeconds, track] { importVideo (engine, file, songSeconds, track); });
         return false;
     }
     const auto path = file.getFullPathName().toStdString();
@@ -1268,8 +1322,12 @@ void VideoLanesView::extractAudio (int track, int clipIndex)
                 return;
             if (! ok)
             {
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Extract the sound to an audio clip"),
-                                                        name + "\n\n" + tr ("This video has no sound that can be read."));
+                // (round 190zc-W, 763da0: without ffmpeg the cause is ffmpeg, not the video: it said "no sound")
+                problemBox (tr ("Extract the sound to an audio clip"),
+                            name + "\n\n"
+                                + (findFfmpeg().existsAsFile() ? tr ("This video has no sound that can be read.")
+                                                               : tr ("Extracting the sound needs ffmpeg.") + "\n" + media::ffmpegInstallHelp()),
+                            {});
                 return;
             }
             auto& eng = self->engine;
@@ -1349,7 +1407,8 @@ juce::String runFfmpeg (const juce::StringArray& args, int& exitCode)
     if (! p.start (args, juce::ChildProcess::wantStdErr | juce::ChildProcess::wantStdOut))
     {
         exitCode = -1;
-        return "ffmpeg did not start";
+        // (round 190zc-W, 763da0: translated, with the next step)
+        return tr ("ffmpeg did not start. Check that it is installed, or choose Locate ffmpeg... in the Video player again.");
     }
     // (read as it runs: a full pipe would stall ffmpeg)
     juce::MemoryOutputStream log;

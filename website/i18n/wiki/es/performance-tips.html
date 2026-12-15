@@ -13,7 +13,7 @@
 <p>En <code>Opciones › Configuración de audio...</code>, un <code>Tamaño del búfer</code> mayor da más margen a la CPU y menos crujidos, y uno menor responde más rápido cuando tocas un teclado. Súbelo mientras mezclas y bájalo mientras grabas. Consulta <a href="/wiki/audio-setup/">Configuración de audio</a>.</p>
 <h2 id="5-render-ahead">5. Render ahead</h2>
 <p><code>Renderizar por adelantado (menos CPU con búferes pequeños)</code> está en la sección <code>CPU</code> de <code>Opciones › Configuración de audio...</code>. Viene activado por defecto. Las pistas que nadie toca en directo se renderizan un poco por adelantado en otro hilo, así que un proyecto pesado aguanta un buffer pequeño. Las entradas, los canales que tocas y todo lo que alimentan siguen en tiempo real. Una edición en una de las otras pistas puede oírse hasta unos 25 ms tarde. Si eso te molesta, desactívalo.</p>
-<p><code>Procesamiento multihilo de generadores</code> y <code>Procesamiento multihilo del mezclador</code> están en la misma sección. Pueden mejorar el rendimiento de la CPU en un ordenador con varios núcleos.</p>
+<p><code>Procesamiento multihilo de generadores</code> y <code>Procesamiento multihilo del Mixer</code> están en la misma sección. Pueden mejorar el rendimiento de la CPU en un ordenador con varios núcleos.</p>
 <h2 id="how-big-is-the-difference">¿Qué diferencia hay?</h2>
 <p>En el ordenador del autor, los proyectos de demostración de FL Studio, Thief y Exoplanet, suenan con LYNX SHARE usando cerca de 0,4 veces la CPU que usan en FL Studio. Un set de Live con reverbs pesadas suena usando cerca de 0,6 veces su CPU en Live. Son mediciones de un solo ordenador, no una promesa, y tus plugins deciden el resto.</p>
 <h2 id="related">Relacionado</h2>
