@@ -746,6 +746,14 @@ public:
             engine.prepare (rate);
             engine.set (panOMaticFromParams (params.data()));
             engine.prime();
+            if (engineRev >= 19)
+            {
+                // round 190yz (EffectSlot::engineRev 19): FL's mixer has run the plug-in for one 512-frame call on
+                // silence when the song starts: the LFO (and the gain ramps after it) begin one call further on. FL's
+                // render test "Fruity PanOMatic.flp": LYNX's left / right gain curve was FL's 512 samples late
+                float zl[engineBlock] {}, zr[engineBlock] {};
+                engine.process (zl, zr, engineBlock);
+            }
             ready = true;
         }
         else
@@ -758,9 +766,12 @@ public:
         }
     }
 
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
+
 private:
     PanOMaticEngine engine;
     int rate = 44100;
+    int engineRev = 0;
     bool ready = false;
 };
 

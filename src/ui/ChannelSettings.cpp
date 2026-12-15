@@ -107,6 +107,7 @@
 #include "ui/LynxModelEditor.h"
 #include "ui/HelixEditor.h"
 #include "ui/BraidMatrix.h"
+#include "core/Braid.h"
 #include "ui/FruitySlicerEditor.h"
 #include "ui/FlVoicePanel.h"
 #include "core/FruitySlicer.h"
@@ -584,6 +585,7 @@ public:
         slayer = def.instrument == InstrumentKind::slayer;
         fruityDance = def.instrument == InstrumentKind::fruitydance;
         pocketSuperSaw = def.instrument == InstrumentKind::pocketSuperSaw; // round 190by
+        braid = def.instrument == InstrumentKind::braid; // round 190yz (A-Braid 99d88b): its own header line and Meld's value text
         lynxDrum = lynxdrums::isDrum (def.instrument); // round 190sy: LYNX's Kick, Snare, Clap and Hat
         // round 168q: the engines that run FL's own files say so when this computer lacks them
         engineFilesMissing = false;
@@ -1431,6 +1433,12 @@ public:
         knob->setDoubleClickReturnValue (false, 0.0);
         knob->setName (lynx::utf8text::toJuce (p.name));
         const auto index = p.index;
+        if (def.instrument == InstrumentKind::braid) // round 190yz (A-Braid 99d88b): Meld's units ('20.48 kHz', 'On', 'Saw'), not the raw number
+        {
+            knob->textFromValueFunction = [index] (double v) { return lynx::utf8text::toJuce (braid::paramText (index, v)); };
+            knob->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16); // ('Basic Shapes', 'Attenuverter': 62 px)
+            knob->updateText(); // (the text box was filled by setValue before the function existed)
+        }
         knob->onValueChange = [this, index, s = knob.get()] {
             ref.edit (engine, [index, v = (float) s->getValue()] (ChannelDef& c) {
                 modelparams::setRawValue (c, index, v);
@@ -2509,6 +2517,7 @@ public:
                : slayer ? tr ("FL Slayer — FL's engine with its effects, amp and cabinet (picks read from your FL installation; new settings restart the voices)")
                : sytrus ? tr ("Sytrus — FL's engine, main settings (operators, filters and effects keep the saved patch)")
                : pocketSuperSaw ? tr ("Pocket SuperSaw — LYNX's engine for FL Studio Mobile's SuperSaw")
+               : braid ? tr ("Braid — LYNX's own synth with two engines (Live's Meld imports onto it)")
                : lynxDrum ? tr ("{0} — LYNX's drum synth (new settings apply to the sounding hit too)", { tr (lynxdrums::drumName (instrumentKind)) })
                : fruityDance ? tr ("Fruity Dance — a visual plugin: it makes no sound, the channel keeps its settings")
                : boobass ? tr ("BooBass — FL's engine, its sound read from your FL installation (knobs: 3-band EQ)")
@@ -3202,7 +3211,7 @@ private:
     std::unique_ptr<skin::ArtLayer> artLayer;      // the art's moving part (petals, a glowing trefoil...)
     bool sakura = true, boobass = false, drumsynth = false, harmless = false, harmor = false, gms = false, morphine = false, ogun = false, autogun = false, transistorBass = false, transistorBassMobile = false, miniSynth = false, dx10 = false, kepler = false, keplerExo = false, poizone = false,
          fruitkick = false, bassdrum = false, toxic = false, threeOsc = false, simSynth = false, wasp = false, plucked = false, beepMap = false,
-         sawer = false, flKeys = false, granulizer = false, drumaxx = false, slayer = false, fruityDance = false, pocketSuperSaw = false, lynxDrum = false, sytrus = false, wavesFound = false,
+         sawer = false, flKeys = false, granulizer = false, drumaxx = false, slayer = false, fruityDance = false, pocketSuperSaw = false, braid = false, lynxDrum = false, sytrus = false, wavesFound = false,
          engineFilesMissing = false;
     natives::DataSource dataSource = natives::DataSource::notNeeded;
     int editorKey = 60;

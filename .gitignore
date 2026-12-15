@@ -6,6 +6,7 @@ out/
 build-local/
 build-win/
 build-asan/
+build-helixfuzz*/
 build-linux/
 build-mac/
 dist/

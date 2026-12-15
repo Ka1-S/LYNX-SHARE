@@ -2419,9 +2419,12 @@ struct Engine::Impl
             (void) read, (void) scale, (void) rl, (void) rr;
             for (int i = 0; i < n; ++i)
             {
-                if (pos >= end)
+                // (round 190yz, helixfuzz: a read position that is not a number - a sample whose rate was not one, see
+                // decodeUserData - ends the read as one past the end does; before, (int) NaN indexed the sample far
+                // outside it. Every finite position takes the same branch as before.)
+                if (! (pos < end))
                 {
-                    if (loop && end - start > 4.0)
+                    if (loop && end - start > 4.0 && std::isfinite (pos))
                         pos = start + std::fmod (pos - start, end - start);
                     else
                     {
@@ -2596,7 +2599,8 @@ struct Engine::Impl
             return;
         const auto frames = g.level > 0 ? levels->levels[(std::size_t) (g.level - 1)].frames : sample->frames();
         const auto len = g.inc / (double) g.wInc; // (the level's samples the grain covers)
-        g.pos = std::clamp (g.pos + len, 1.0, (double) (frames - 4));
+        g.pos = std::clamp (g.pos + len, 1.0, std::max (1.0, (double) (frames - 4))); // (190yz: a level shorter than 5 samples: no
+                                                                                      // clamp with its bounds swapped, UB)
         g.inc = -g.inc;
     }
 #if defined(__GNUC__) || defined(__clang__)
@@ -2645,6 +2649,13 @@ struct Engine::Impl
                 frames = lev.frames;
             }
             const auto end = (double) (frames - 3);
+            // round 190yz (helixfuzz: a heap read past the sample in grainStep): a grain keeps its read position in the
+            // sample (or level) it started in; when the sample is replaced by a shorter one while it plays, a backwards
+            // grain read from there down, outside the new sample. A grain whose position is not inside the buffer it reads
+            // now ends here (a grain of the same sample never is: a forwards one ends at `end`, a backwards one starts at
+            // most at frames − 4), so every grain that played before plays as before.
+            if (! (g.pos >= 0.0 && g.pos < end))
+                alive = false;
             // (the grain's values in locals: the output's stores cannot change them)
             auto pos = g.pos, inc = g.inc;
             auto wp = g.w;
@@ -4420,11 +4431,13 @@ public:
                     next.sample = std::make_shared<wt::SampleBuffer> (std::move (d.sample));
                 if (! d.spectral.empty() && next.sample != nullptr) // (190mt: the partials kept with the data)
                     next.spectral = std::make_shared<wt::SpectralData> (std::move (d.spectral));
+                writing.fetch_add (1); // (round 190yz: the pointers below change as one, see take)
                 for (int k = 0; k < wt::oscCount; ++k)
                     userPtr[(std::size_t) k].store (next.tables[(std::size_t) k].get());
                 samplePtr.store (next.sample.get());
                 levelsPtr.store (nullptr);
                 spectralPtr.store (next.spectral.get());
+                writing.fetch_add (1);
                 held.tag = version.load() + 1;
                 retired.push_back (std::move (held));
                 held = std::move (next);
@@ -4445,13 +4458,17 @@ public:
                                                || on (wt::ext3::grainOn)))
                 {
                     held.levels = wt::sampleLevels (*held.sample);
+                    writing.fetch_add (1);
                     levelsPtr.store (held.levels.get());
+                    writing.fetch_add (1);
                     changed = true;
                 }
                 if (held.spectral == nullptr && on (wt::ext3::specOn))
                 {
                     held.spectral = std::make_shared<wt::SpectralData> (wt::analyseSpectrum (*held.sample));
+                    writing.fetch_add (1);
                     spectralPtr.store (held.spectral.get());
+                    writing.fetch_add (1);
                     changed = true;
                 }
             }
@@ -4570,13 +4587,29 @@ private:
         const auto v = version.load();
         if (v == taken.load (std::memory_order_relaxed))
             return;
+        // round 190yz (helixfuzz, Helix's field crashes): configure() stores the sample, its levels and its partials one
+        // after the other; a take() between those stores handed the engine a new sample with the old sample's levels (a
+        // read of the levels at the new sample's positions, past their end). The pointers are taken only as one set: while
+        // configure() is between its stores (odd count) or has stored again meanwhile, the engine keeps what it plays and
+        // takes the new version at the next call (the old ones stay alive: their tag is above `taken`).
+        const auto w0 = writing.load();
+        if ((w0 & 1u) != 0u)
+            return;
+        std::array<const wt::Table*, wt::oscCount> tables {};
+        for (int k = 0; k < wt::oscCount; ++k)
+            tables[(std::size_t) k] = userPtr[(std::size_t) k].load();
+        const auto* smp = samplePtr.load();
+        const auto* lev = levelsPtr.load();
+        const auto* spec = spectralPtr.load();
+        if (writing.load() != w0)
+            return;
         for (int i = 0; i < wt::stateSize; ++i)
             state[(std::size_t) i] = values[(std::size_t) i].load (std::memory_order_relaxed);
         for (int k = 0; k < wt::oscCount; ++k)
-            engine.setUserTable (k, userPtr[(std::size_t) k].load());
-        engine.setSample (samplePtr.load());
-        engine.setSampleLevels (levelsPtr.load());
-        engine.setSpectral (spectralPtr.load());
+            engine.setUserTable (k, tables[(std::size_t) k]);
+        engine.setSample (smp);
+        engine.setSampleLevels (lev);
+        engine.setSpectral (spec);
         engine.setValues (state.data());
         taken.store (v);
     }
@@ -4597,6 +4630,7 @@ private:
     std::atomic<const wt::SampleBuffer*> samplePtr { nullptr };
     std::atomic<const wt::SampleLevels*> levelsPtr { nullptr };
     std::atomic<const wt::SpectralData*> spectralPtr { nullptr };
+    std::atomic<std::uint32_t> writing { 0 }; // (190yz: odd while configure() stores the pointers above)
 
     static constexpr int chunk = 512;
     wt::Engine engine;

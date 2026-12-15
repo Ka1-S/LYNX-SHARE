@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "core/Effects.h"
+#include "core/Rack.h"
 #include "engine/AudioEngine.h"
 #include "ui/AutomationUi.h"
 #include "ui/I18n.h"
@@ -24,6 +25,29 @@ juce::String trackName (const Song& song, int track)
     if (track >= 0 && track < (int) song.playlistTracks.size() && ! song.playlistTracks[(std::size_t) track].name.empty())
         return utf8 (song.playlistTracks[(std::size_t) track].name);
     return tr ("Track {0}", { juce::String (track + 1) });
+}
+
+// round 190yz: "<channel>" or "<insert> | <rack>" for a rack command's rack
+juce::String rackPath (const Song& song, const AutomationTarget& t)
+{
+    const auto* doc = rack::rackAt (song, t);
+    const auto* r = doc != nullptr ? rack::rackOf (*doc) : nullptr;
+    const auto rackName = r == nullptr ? juce::String()
+                          : ! r->name.empty() ? utf8 (r->name)
+                          : r->drum ? tr ("Drum Rack")
+                          : r->kind == RackDoc::Kind::instrument ? tr ("Instrument Rack")
+                          : r->kind == RackDoc::Kind::midiEffect ? tr ("MIDI Effect Rack") : tr ("Audio Effect Rack");
+    if (t.kind == AutomationTargetKind::channelParam && t.index >= 0 && t.index < (int) song.channels.size())
+    {
+        const auto channel = utf8 (song.channels[(std::size_t) t.index].name);
+        return channel.isNotEmpty() ? channel : rackName;
+    }
+    if (t.kind == AutomationTargetKind::effectParam && t.index >= 0 && t.index < (int) song.mixer.size())
+    {
+        const auto insert = utf8 (song.mixer[(std::size_t) t.index].name);
+        return (insert.isNotEmpty() ? insert : tr ("Insert {0}", { juce::String (t.index) })) + " | " + rackName;
+    }
+    return rackName;
 }
 
 // a target as one var (the component property)
@@ -123,6 +147,13 @@ std::pair<juce::String, juce::String> describe (AudioEngine& engine, const remot
         case RemoteAction::launchSelectedScene: return { tr ("Main"), tr ("Scene Launch") };
         case RemoteAction::cancelLaunch: return { tr ("Main"), tr ("Cancel Scene Launch") };
         case RemoteAction::launchSelectedClip: return { trackName (song, t.track), tr ("Track Launch") };
+        // round 190yz: a rack's variation commands, by Live 12's names (raw/hall.png); the path is the rack's owner
+        case RemoteAction::rackVariationLaunch: return { rackPath (song, t.param), tr ("Variation Launch") };
+        case RemoteAction::rackVariationUp: return { rackPath (song, t.param), tr ("Variation Up") };
+        case RemoteAction::rackVariationDown: return { rackPath (song, t.param), tr ("Variation Down") };
+        case RemoteAction::rackVariationSelect: return { rackPath (song, t.param), tr ("Variation Select") };
+        case RemoteAction::rackVariationLatest: return { rackPath (song, t.param), tr ("Latest Variation Launch") };
+        case RemoteAction::rackVariationNew: return { rackPath (song, t.param), tr ("New") };
     }
     return {};
 }

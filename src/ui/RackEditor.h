@@ -10,7 +10,9 @@
 #include <memory>
 #include <optional>
 
+#include "core/Rack.h"
 #include "engine/AudioEngine.h"
+#include "ui/MapMode.h"
 #include "ui/ValueControl.h"
 
 namespace lynx
@@ -37,6 +39,12 @@ void saveLivePreset (AudioEngine& engine, RackLocator locate, const juce::String
 std::optional<ChannelDef> instrumentFromLivePreset (const juce::File& file, juce::String& error);
 // A Live device / rack preset file (.adv / .adg)
 bool isLivePreset (const juce::File& file);
+// Round 190yz (ledger A-InstrumentRack:6.0:e1d1f5): a mapped variation command fired (core/RemoteMap.h, the main window's
+// fireRemote) on the rack at `rack` (a channel's / mixer slot's rack target): Up / Down / Select move the highlight (no
+// undo step, as a click on a row), New stores one, Launch / Latest launch one — at once, or with the rack's LYNX glide
+// (decision D6), stepped on the message thread as the rack's own view does. `value`: Select's controller value. Message
+// thread; the song changes through AudioEngine::editSong only (nothing on the audio thread).
+void runVariationCommand (AudioEngine& engine, const AutomationTarget& rack, rack::VariationCommand command, int value);
 } // namespace RackWindows
 
 namespace rackcards
@@ -53,6 +61,7 @@ class RackView final : public juce::Component,
                        public juce::FileDragAndDropTarget,
                        public juce::DragAndDropTarget,
                        public ui::HintSource,
+                       public mapmode::SpotSource,
                        private juce::Timer
 {
 public:
@@ -132,6 +141,19 @@ public:
     void clickForSnapshot (juce::Point<int> at); // a left click there
     juce::Rectangle<int> autoSelectButtonForSnapshot() const;
     juce::PopupMenu ioMenuForSnapshot (int chain, int column);
+
+    // Round 190yz: MIDI / Key Map Mode (the Clip-launch layout's map modes) — Live 12's variation strip under "New" (▶,
+    // ↓, ↑, the Select value box, Last) and "New" are mappable elements of a channel's / mixer slot's rack
+    void mapSpots (std::vector<mapmode::Spot>& out) override;
+    // (tests and shots) the variations' right-click menu (-1: the list's background), the strip shown as in a map mode,
+    // a MIDI learn begun for a command (as its menu item does outside the map modes) and whether one waits
+    juce::PopupMenu variationMenuForCheck (int variation);
+    void setMapStripForSnapshot (bool shown);
+    void learnVariationCommandForCheck (RemoteAction command);
+    bool isLearningForCheck() const;
+    // (tests and shots) the drag a chain row / a pad starts when it leaves the rack (Live's extract): what it carries,
+    // as the drop gets it (the new channel / mixer slot); false when there is nothing to carry
+    bool extractForCheck (int chain, int padKey, std::optional<ChannelDef>& channel, std::optional<EffectSlot>& slot);
 
 private:
     struct Impl;

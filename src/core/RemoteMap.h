@@ -41,6 +41,12 @@ struct Target
     static Target trackStop (int track) { return { RemoteAction::trackStop, {}, track, -1 }; }
     static Target of (RemoteAction a) { return { a, {}, -1, -1 }; }
     static Target selectedClip (int track) { return { RemoteAction::launchSelectedClip, {}, track, -1 }; } // (round 190kc)
+    // round 190yz: a rack's variation command (isRackCommand); `rack`: its published parameters' target (param 0)
+    static Target rackCommand (RemoteAction a, AutomationTarget rack)
+    {
+        rack.param = 0;
+        return { a, rack, -1, -1 };
+    }
 };
 bool valid (const Target& t) noexcept;
 Target targetOf (const RemoteMapping& m);
@@ -125,6 +131,9 @@ struct Fire
     Target target;
     Edge edge = Edge::none;
     float min = 0.0f, max = 1.0f;
+    // round 190yz: the controller's value (0..127; −1 a key) — "Variation Select" follows every move of its controller
+    // (Edge::none between the presses), the others act on a press
+    int value = -1;
 };
 std::vector<Fire> midiFires (const Song& song, int channel, int number, int value, int previous, int port);
 // The mappings of a computer key (every kind of target; parameters toggle on a press).
