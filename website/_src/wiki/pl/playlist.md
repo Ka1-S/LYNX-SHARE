@@ -1,5 +1,5 @@
 ---
-source: 27f9c5cb3c
+source: 76d8d7206a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Playlist z klipami na ścieżkach](/assets/img/playlist.webp)
@@ -53,6 +53,17 @@ Litery działają, gdy pianino z klawiatury komputera (`Ctrl+T`) jest wyłączon
 - `Uczyń unikalnym jako sampel` w menu klipu audio daje klipowi nowy plik z tym, co klip grał, z jego wysokością, rozciągnięciem i odwróceniem już zapisanymi w audio.
 - Klip audio z markerami warp pokazuje je jako małe flagi na górnej krawędzi. Przeciągnij flagę w bok, żeby przesunąć marker.
 
+### Gdy Auto-warp wybierze złe tempo
+
+Auto-warp odczytuje tempo najpierw z nazwy pliku (`loop_140bpm.wav`), a w przeciwnym razie z dźwięku. Na podstawie samego dźwięku może trafić w tempo pokrewne zamiast właściwego: połowę lub dwukrotność (70 zamiast 140 BPM) albo dwie trzecie lub półtora raza (shuffle odczytany jako równy rytm). Klip gra wtedy dwa razy szybciej, dwa razy wolniej albo nie w rytm. Żeby to poprawić, otwórz klip w edytorze audio (`Edytuj sampel` w menu klipu), włącz `Znaczniki warp › Pokaż znaczniki warp` w jego menu i kliknij prawym przyciskiem pas warpu nad falą na pierwszej mocnej części taktu. Te same polecenia są w `Znaczniki warp`:
+
+- `Warp from here (start at … BPM)` warpuje od nowa, zaczynając od tempa projektu. Jeśli znasz prawdziwe tempo loopa, najpierw ustaw je jako tempo projektu.
+- `Warp … BPM from here` ustawia znaczniki równo w tempie projektu, bez analizy. Do loopa zagranego pod klik.
+- `Warp as …-bar loop` dopasowuje cały plik do tylu taktów. Do loopa, który ma dokładnie 1, 2, 4 lub 8 taktów.
+- `Ustaw 1.1.1 tutaj` przenosi początek taktu na znacznik, gdy tempo jest dobre, ale klip zaczyna się pół miary obok.
+
+`Usuń wszystkie znaczniki warp` i `Ctrl+Z` przywracają klip do poprzedniego stanu.
+
 ## Menu Edit i Select
 
 Menu Playlisty ma podmenu `Edycja` i `Zaznacz`. `Edycja` zawiera polecenia klipów: wytnij, kopiuj i wklej, `Przesuń w lewo`, `Przesuń w prawo`, `Przesuń w górę`, `Przesuń w dół`, `Uczyń unikalnym`, `Uczyń unikalnym jako sampel`, `Wstaw odstęp`, `Usuń odstęp`, polecenia scalania i opcje fade. `Zaznacz` ma `Zaznacz według wybranego źródła` (`Shift+C`), `Odwróć zaznaczenie` (`Shift+I`), `Odznacz` (`Ctrl+D`), klipy wyciszone i nakładające się oraz `Magiczne lasso`. Przy włączonym `Magiczne lasso` poruszaj myszą w pętli wokół klipów, bez wciskania przycisku, żeby je zaznaczyć.
@@ -67,9 +78,9 @@ Przy włączonym `Połącz ścieżki Playlisty ze ścieżkami miksera` wyciszeni
 
 `Widok` w menu Playlisty wybiera, co pokazują nagłówki ścieżek: `Pokazuj kontrolki na ścieżkach audio`, `Pokazuj poziomy na ścieżkach audio` i `Pokazuj poziomy na ścieżkach instrumentów`.
 
-`Tryb ścieżki` w menu ścieżki ustawia ścieżkę jako `Nieprzypisana`, `Ścieżka audio` lub `Ścieżka instrumentu`, jak w FL Studio. `Ścieżka audio` wymienia najpierw `Nowe ścieżki miksera`, a potem każdy insert miksera według numeru i nazwy. Wybór dotyczy wszystkich zaznaczonych ścieżek. `Ścieżka instrumentu` ma `Użyj istniejącego kanału`, `Więcej wtyczek...` i listę instrumentów z Channel Racka.
+`Tryb ścieżki` w menu ścieżki ustawia ścieżkę jako `Nieprzypisana`, `Ścieżka audio` lub `Ścieżka instrumentu`, jak w FL Studio. `Ścieżka audio` wymienia najpierw `Nowe ścieżki miksera`, a potem każdy insert miksera według numeru i nazwy. Wybór dotyczy wszystkich zaznaczonych ścieżek. `Ścieżka instrumentu` ma `Użyj istniejącego kanału`, `Więcej pluginów...` i listę instrumentów z Channel Racka.
 
-Znak `+` w lewym górnym rogu nagłówków ścieżek otwiera te same wybory dla nowej ścieżki: `Dodaj ścieżkę audio`, `Więcej wtyczek...` i instrumenty. Kliknięcie `+` prawym przyciskiem od razu dodaje ścieżkę audio.
+Znak `+` w lewym górnym rogu nagłówków ścieżek otwiera te same wybory dla nowej ścieżki: `Dodaj ścieżkę audio`, `Więcej pluginów...` i instrumenty. Kliknięcie `+` prawym przyciskiem od razu dodaje ścieżkę audio.
 
 ## Bloki patternów
 

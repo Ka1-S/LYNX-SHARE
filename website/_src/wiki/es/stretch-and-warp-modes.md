@@ -1,5 +1,5 @@
 ---
-source: 6070bc03b3
+source: 548099bc59
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Para reproducir un sample a otro tempo sin cambiar su tono, LYNX SHARE lo estira. Hay varias formas de hacerlo y cada una va bien con un sonido distinto. El resultado se renderiza en segundo plano y se guarda en una caché, así que la primera reproducción tras un cambio puede necesitar un momento.
@@ -35,6 +35,14 @@ En el diseño de lanzamiento de clips, el botón `Warp` activa o desactiva el se
 - Para un loop de batería acelerado al doble de velocidad, `Batería / transitorios` o `Tiempos` aguantan mejor que `General`.
 - `Re-Pitch` no tiene transposición propia, porque su tono sigue a su velocidad.
 - `Textura` y `Complex Pro` tienen un ajuste `Clásico` y uno `Medido` para el comportamiento antiguo y el nuevo. Un proyecto guardado antes de la 0.1.30 conserva `Clásico`. El trabajo nuevo usa `Medido`.
+
+## Cuando el tempo sale a la mitad o al doble
+
+Un detector de tempo puede oír un loop a la mitad o al doble de su velocidad real: un beat de 140 BPM leído como 70 BPM, o un groove de 85 BPM leído como 170 BPM. El clip sigue entonces al proyecto a una velocidad equivocada, y sus golpes caen en una de cada dos líneas de la cuadrícula o entre ellas.
+
+- En `Analizar sample` (`Herram. › Analizar sample...`), `÷2` y `×2` junto al tempo dividen o duplican la lectura antes de usarla.
+- `Detectar tempo` pregunta el rango de tempo en el que es más probable que esté el sample. Elige el rango que contiene el tempo real, o escribe el tempo.
+- `Auto-warp` toma primero un tempo escrito en el nombre del archivo, como `loop 140 bpm`. Sin él, un loop de hasta un minuto se lee como 1, 2, 4, 8 o más tiempos, la cuenta que más se acerca al tempo del proyecto. Así que pon el tempo del proyecto cerca del del loop, o escribe el tempo en el nombre del archivo, antes de ejecutarlo. Si los marcadores siguen cayendo en uno de cada dos tiempos, deshaz con `Ctrl+Z`, corrige el tempo y vuelve a ejecutarlo.
 
 ## Modos de FL Studio y proyectos
 

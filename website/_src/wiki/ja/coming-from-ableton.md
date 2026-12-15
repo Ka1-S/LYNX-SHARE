@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![クリップ起動レイアウト: プレイリストの横にシーン付きのクリップグリッドがある](/assets/img/cliplaunch.webp)
@@ -59,7 +59,7 @@ Liveとの違い:
 
 フォローアクションは、クリップの一定の小節数または周回数のあとに実行されます。アクションは `アクションなし`、`停止`、`再度再生`、`前`、`次へ`、`最初`、`最後`、`任意`、`その他` です。スイッチ1つで、グリッド全体のフォローアクションをオンまたはオフにできます。
 
-Liveと同じく、複数のクリップを選択してそのメニューで `フォローアクションチェーンを作成` (`Ctrl+Shift+Enter`) を選ぶと、各クリップが1回再生されて次のクリップへ進み、最後のクリップは最初に戻ります。クリップ起動レイアウトのグリッドやプレイリストにドロップしたオーディオは、プロジェクトのテンポにワープされます (LYNX extrasの `Clip-launch レイアウトでドロップしたオーディオがテンポに追従`)。
+Liveと同じく、複数のクリップを選択してそのメニューで `フォローアクションチェーンを作成` (`Ctrl+Shift+Enter`) を選ぶと、各クリップが1回再生されて次のクリップへ進み、最後のクリップは最初に戻ります。クリップ起動レイアウトのグリッドやプレイリストにドロップしたオーディオは、プロジェクトのテンポにワープされます (LYNX extrasの `クリップ起動レイアウトでドロップしたオーディオがテンポに追従`)。
 
 ## .alsから読み込まれるもの
 
@@ -116,13 +116,19 @@ Liveと同じく、複数のクリップを選択してそのメニューで `�
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (近似) |
+| Cabinet | Facet EQ (近似) |
+| Pedal, Dynamic Tube | Ember Saturator (近似) |
 | Drum Buss | Anvil Bus |
 | Roar | Ember SaturatorまたはLo-fi、Filter、Facet EQ、Crest Compressor、Utilityで組んだAudio Effect Rack |
-| Auto Filter | Filter。LFOまたはエンベロープフォロワー用にPeak Controllerが付く |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan (パンナーとして使われている場合) |
+| Auto Filter, Auto Filter Legacy | Filter。LFOまたはエンベロープフォロワー用にPeak Controllerが付く |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (近似) |
+| Auto Pan Legacy | Auto-pan (パンナーとして使われている場合) |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger または Orbit (Doubler), モードに応じて |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Liveと同じく、複数のクリップを選択してそのメニューで `�
 | MIDI Effect Rack | トラック上のデバイスとして、またはノートに書き込まれる |
 | VST、VST3、AUプラグイン | 同じプラグイン。保存された状態も引き継がれる |
 
-次のLiveのデバイスには、まだ対応するものがありません。これらは外され、インポートレポートに一覧で載ります。Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Pedal、Amp、Cabinet、Dynamic Tube、Vocoder、Auto Shift、Filter Delay、Phaser-Flanger、Tuner、Spectrum、External Audio Effect、旧式のPhaser、Flanger、Frequency Shifter、ScaleとRandomのMIDIエフェクト、Max for Liveデバイスです。外されたインストゥルメントのトラックには内蔵のSynthが残るので、ノートは引き続き鳴ります。
+次のLiveのデバイスには、まだ対応するものがありません。これらは外され、インポートレポートに一覧で載ります。Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Vocoder、Auto Shift、Shifter、Resonators、Redux Legacy、Filter Delay、Tuner、External Audio Effect、旧式のPhaser、Flanger、Frequency Shifter、Scale、Random、CC ControlのMIDIエフェクト、Max for Liveデバイスです。外されたインストゥルメントのトラックには内蔵のSynthが残るので、ノートは引き続き鳴ります。
 
 ## 知っておくと便利なこと
 
-- Live標準のデバイスの多くは、設定とオートメーションごと、LYNX SHARE独自のものとして読み込まれます: EQ Eight、EQ Three、Channel EQ、Compressor、Glue Compressor、Multiband Dynamics、Limiter、Gate、Utility、Reverb、Hybrid Reverb、Delay、Echo、Grain Delay、Auto Filter、Saturator、Overdrive、Roar、Erosion、Vinyl Distortion、Corpus、Chorus-Ensemble、Redux、Auto Pan、Drum Buss、Spectral Time、Spectral Resonator、Looper、Simpler、Sampler、Drift、Operator、Wavetable、Meld。ほかは外され、インポートレポートに一覧で出ます。
+- Live標準のデバイスの多くは、設定とオートメーションごと、LYNX SHARE独自のものとして読み込まれます: EQ Eight、EQ Three、Channel EQ、Compressor、Glue Compressor、Multiband Dynamics、Limiter、Gate、Utility、Reverb、Hybrid Reverb、Delay、Echo、Grain Delay、Auto Filter、Saturator、Overdrive、Roar、Erosion、Vinyl Distortion、Corpus、Chorus-Ensemble、Redux、Auto Pan、Drum Buss、Spectral Time、Spectral Resonator、Looper、Simpler、Sampler、Drift、Operator、Wavetable、Meld、そして近似として Amp、Cabinet、Pedal、Dynamic Tube、Auto Pan-Tremolo、Phaser-Flanger。ほかは外され、インポートレポートに一覧で出ます。
 - Instrument RackとAudio Effect Rackは、チェーン、ゾーン、マクロごと読み込まれ、Drum RackはLYNX SHAREのDrum Rackになります。LiveのArpeggiatorは、チャンネルのアルペジエーターになります。Pitch、Velocity、Chord、Note Length、MIDI Effect Rackは、ノートに書き込まれます。
 - 省かれたものは、インポートレポートに一覧で載ります。
 - デバイスビューでは、ラックがチェーンのデバイスをインラインで表示し、マクロマップモード (ラックの `マップ` ボタン) でデバイスのパラメーターをマクロに割り当てられます。Liveと同じです。

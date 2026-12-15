@@ -708,7 +708,8 @@
                     offline.dispatchPendingMessages();
                     auto menu = dock->stepsRowMenuForCheck (0);
                     shootMenu ("simple-drum-row-menu", menu);
-                    check ("S2 the row menu: Rotate left, Rotate right", rows (menu).joinIntoString ("|") == tr ("Rotate left") + "|" + tr ("Rotate right"));
+                    // (round 190yv added the fills and Clear row below a separator: audit C-simpleDrumMachine 23729a)
+                    check ("S2 the row menu: Rotate left, Rotate right", rows (menu).joinIntoString ("|") == tr ("Rotate left") + "|" + tr ("Rotate right") + "|-|" + tr ("Fill each 2 steps") + "|" + tr ("Fill each 4 steps") + "|" + tr ("Clear row"));
                     run (menu, tr ("Rotate right"));
                     const auto& p = offline.getSong().patterns[(std::size_t) pattern];
                     check ("S2 Rotate right: steps 1, 5 and the last move to 2, 6 and 1", p.hasStep (row, 1) && p.hasStep (row, 5) && p.hasStep (row, 0)

@@ -32,7 +32,7 @@ source: 7f57110df8
 
 1. Mixer için `F9` tuşuna basın.
 2. Her kanal, numarası rota kutusunda yazan Mixer izine (insert) çalar: Channel Rack'te knob'lar ile kanalın adı arasındaki küçük kutu (başlangıç kanalları 1'den 5'e kadarını kullanır). Değiştirmek için kutuyu sürükleyin ya da üzerinde fare tekerleğini çevirin, o Mixer izini görmek için çift tıklayın ve seçili kanallara boş Mixer izleri vermek için `Ctrl+L` tuşlarına basın.
-3. Playlist izleri yalnızca klip tutar, bu yüzden Playlist izi 1, Mixer izi 1 değildir: bir klip nerede durursa dursun kanallarının Mixer izleri üzerinden çalar. Kliplerinin nerede duyulduğunu okumak için bir Playlist izinin başlığının üzerine gelin; Playlist menüsündeki `Playlist parçalarını mikser kanallarına bağla` onları eşleştirir, iz 1'i Mixer izi 1 ile ve böyle devam eder. Daha fazlası: [Mixer'de izleri yönlendirin](/learn/mixer-routing/).
+3. Playlist izleri yalnızca klip tutar, bu yüzden Playlist izi 1, Mixer izi 1 değildir: bir klip nerede durursa dursun kanallarının Mixer izleri üzerinden çalar. Kliplerinin nerede duyulduğunu okumak için bir Playlist izinin başlığının üzerine gelin; Playlist menüsündeki `Playlist izlerini mixer kanallarına bağla` onları eşleştirir, iz 1'i Mixer izi 1 ile ve böyle devam eder. Daha fazlası: [Mixer'de izleri yönlendirin](/learn/mixer-routing/).
 4. Bir Mixer izinin seviyesini ayarlamak için fader'ı sürükleyin, efektleri slot'larına ekleyin. Soldaki Master izi, duyduğunuz ve dışa aktardığınız şeydir.
 
 ## Bilmekte fayda var

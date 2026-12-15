@@ -52,7 +52,7 @@ Menu ma też `Wklej z miksowaniem (obwiednia)`, `Wklej z miksowaniem (widmowo)..
 
 ## Narzędzia i pasek narzędzi
 
-Menu `Narzędzia` jest podzielone na `Obwiednia`, `Amp`, `Przebieg`, `Czas`, `Kanały`, `Synteza`, `Skrypty`, `Bramkowanie szumu`, `Widmowe`, `Regiony` i `Analiza`. Zawiera między innymi `Amp...`, `Normalizuj`, `Fade in`, `Fade out`, `Krzywa fade'u`, `Odwróć`, `Time stretch / pitch shift...`, `Resampling...`, `Oczyszczanie (odszumianie)...`, `Korektor...`, `Pogłos splotowy...` i `Konwertuj na MIDI`.
+Menu `Narzędzia` jest podzielone na `Obwiednia`, `Amp`, `Przebieg`, `Czas`, `Kanały`, `Synteza`, `Skrypty`, `Bramkowanie szumu`, `Widmowe`, `Regiony` i `Analiza`. Zawiera między innymi `Amp...`, `Normalizuj`, `Fade in`, `Fade out`, `Krzywa fade'u`, `Odwróć`, `Rozciąganie czasu / zmiana wysokości...`, `Resampling...`, `Oczyszczanie (odszumianie)...`, `Korektor...`, `Pogłos splotowy...` i `Konwertuj na MIDI`.
 
 Pasek narzędzi ma przyciski popularnych edycji: `Wytnij`, `Kopiuj`, `Wklej`, `Delete`, `Przytnij`, `Cisza`, `Fade in`, `Fade out`, krzywa fade, `Normalizuj`, `Amp...`, `Odwróć`, `Inwersja`, `Środek`, `Stretch...`, `Resampling...`, `Znacznik`, `Region` i `Ustaw pętlę`.
 

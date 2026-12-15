@@ -1,5 +1,5 @@
 ---
-source: 27f9c5cb3c
+source: 76d8d7206a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La Playlist con clips en pistas](/assets/img/playlist.webp)
@@ -53,6 +53,17 @@ Las letras funcionan mientras el piano del teclado de escritura (`Ctrl+T`) está
 - `Hacer único como muestra` en el menú de un clip de audio da al clip un archivo nuevo con lo que sonaba, con su tono, estiramiento e inversión ya aplicados al audio.
 - Un clip de audio con marcadores de warp los muestra como pequeñas banderas en su borde superior. Arrastra una bandera hacia un lado para mover el marcador.
 
+### Cuando Auto-warp elige el tempo equivocado
+
+Auto-warp lee el tempo primero del nombre del archivo (`loop_140bpm.wav`) y, si no, del audio. Solo con el audio puede dar con un tempo relacionado en lugar del correcto: la mitad o el doble (70 en lugar de 140 BPM), o dos tercios o tres medios (un shuffle leído como recto). El clip suena entonces el doble de rápido, la mitad de rápido o descompasado. Para arreglarlo, abre el clip en el editor de audio (`Editar muestra` en el menú del clip), activa `Marcadores de warp › Mostrar marcadores de warp` en su menú y haz clic derecho en el carril de warp sobre la onda, en el primer tiempo fuerte. Los mismos comandos están en `Marcadores de warp`:
+
+- `Warp from here (start at … BPM)` vuelve a hacer el warp empezando por el tempo del proyecto. Pon antes el tempo del proyecto en el tempo real del loop cuando lo sepas.
+- `Warp … BPM from here` coloca los marcadores directamente al tempo del proyecto, sin análisis. Úsalo para un loop tocado con clic.
+- `Warp as …-bar loop` ajusta todo el archivo a ese número de compases. Úsalo para un loop que dura exactamente 1, 2, 4 u 8 compases.
+- `Fijar 1.1.1 aquí` mueve el inicio del compás al marcador cuando el tempo es correcto pero el clip empieza medio tiempo desplazado.
+
+`Quitar todos los marcadores de warp` y `Ctrl+Z` devuelven el clip a como estaba.
+
 ## Menús Edit y Select
 
 El menú de la Playlist tiene un submenú `Editar` y uno `Seleccionar`. `Editar` contiene los comandos de clips: cortar, copiar y pegar, `Desplazar a la izquierda`, `Desplazar a la derecha`, `Desplazar arriba`, `Desplazar abajo`, `Hacer único`, `Hacer único como muestra`, `Insertar espacio`, `Eliminar espacio`, los comandos de unión y las opciones de fundido. `Seleccionar` tiene `Seleccionar por la fuente seleccionada` (`Shift+C`), `Invertir selección` (`Shift+I`), `Deseleccionar` (`Ctrl+D`), los clips silenciados y los que se solapan, y `Lazo mágico`. Con `Lazo mágico` activado, mueve el ratón en un bucle alrededor de los clips, sin pulsar ningún botón, para seleccionarlos.
@@ -63,11 +74,11 @@ En la cabecera de una pista, el clic selecciona, `Ctrl`+clic añade o quita, `Sh
 
 Un arrastre simple en la cabecera de una pista mueve la pista hacia arriba o abajo, con su grupo; arrastrada a la derecha o a la izquierda, entra en un grupo o sale de él. Es `Arrastrar la cabecera de una pista mueve la pista (LYNX)` en Settings › LYNX extras, activado por defecto. FL Studio no hace nada con ese arrastre, y con el extra desactivado solo `Alt`+arrastrar mueve una pista. `Alt+Up` y `Alt+Down` mueven las pistas seleccionadas.
 
-Con `Vincular pistas de la Playlist a pistas del mezclador` activado, el silencio de una pista y el interruptor de su pista del mixer van juntos: silenciar uno silencia el otro, así que ambos muestran siempre el mismo estado.
+Con `Vincular pistas de la Playlist a pistas del Mixer` activado, el silencio de una pista y el interruptor de su pista del mixer van juntos: silenciar uno silencia el otro, así que ambos muestran siempre el mismo estado.
 
 `Ver` en el menú de la Playlist elige qué muestran los encabezados de pista: `Mostrar controles en las pistas de audio`, `Mostrar niveles en las pistas de audio` y `Mostrar niveles en las pistas de instrumento`.
 
-`Modo de pista` en el menú de la pista convierte una pista en `Sin asignar`, `Pista de audio` o `Pista de instrumento`, como en FL Studio. `Pista de audio` lista primero `Nueva(s) pista(s) del mezclador` y luego cada insert del mixer por número y nombre. La elección se aplica a todas las pistas seleccionadas. `Pista de instrumento` tiene `Usar un canal existente`, `Más plugins...` y la lista de instrumentos del Channel rack.
+`Modo de pista` en el menú de la pista convierte una pista en `Sin asignar`, `Pista de audio` o `Pista de instrumento`, como en FL Studio. `Pista de audio` lista primero `Nueva(s) pista(s) del Mixer` y luego cada insert del mixer por número y nombre. La elección se aplica a todas las pistas seleccionadas. `Pista de instrumento` tiene `Usar un canal existente`, `Más plugins...` y la lista de instrumentos del Channel rack.
 
 El `+` de arriba a la izquierda de las cabeceras de pista abre las mismas opciones para una pista nueva: `Añadir pista de audio`, `Más plugins...` y los instrumentos. Un clic derecho en `+` añade de inmediato una pista de audio.
 
@@ -140,7 +151,7 @@ El cuadro de arreglo de la barra de herramientas cambia entre arreglos. Un proye
 - Con varios clips de automatización superpuestos en un mismo control, la elección de cuál suena puede diferir de la de FL Studio (notas de la versión 0.1.25).
 - Como en FL Studio, un patrón suena desde un solo clip a la vez. Cuando empieza un clip posterior del mismo patrón, en cualquier pista, el clip anterior deja de iniciar notas desde ahí. Los clips de patrones distintos suenan juntos. Esto vale en proyectos nuevos y en proyectos de FL Studio. Un proyecto .lynx guardado antes de la 0.1.27 sigue tocando cada clip completo.
 - Un tempo movido por un controlador MIDI vinculado no cambia el tamaño de los clips de audio.
-- En Linux, el vídeo necesita FFmpeg.
+- En Linux, el video necesita FFmpeg.
 
 ## Relacionado
 

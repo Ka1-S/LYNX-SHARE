@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -83,6 +84,14 @@ std::shared_ptr<const video::AudioTrack> decodeTrackWithFfmpeg (const juce::File
 
 std::mutex probeLock;
 std::map<juce::String, Probe> probes;
+std::map<juce::String, Probe> backgroundProbes; // (round 190zc-W: every background result, kept until clearCaches)
+std::set<juce::String> probing;
+
+juce::ThreadPool& probePool()
+{
+    static juce::ThreadPool pool (1);
+    return pool;
+}
 
 std::shared_ptr<const video::AudioTrack> decodeTrack (const juce::File& file)
 {
@@ -145,11 +154,47 @@ Probe probe (const juce::String& path)
     return p;
 }
 
+bool probeCached (const juce::String& path, Probe& out)
+{
+    std::lock_guard<std::mutex> lock (probeLock);
+    if (const auto it = probes.find (path); it != probes.end())
+    {
+        out = it->second;
+        return true;
+    }
+    if (const auto it = backgroundProbes.find (path); it != backgroundProbes.end())
+    {
+        out = it->second;
+        return true;
+    }
+    return false;
+}
+
+void probeInBackground (const juce::String& path, std::function<void()> ready)
+{
+    {
+        std::lock_guard<std::mutex> lock (probeLock);
+        if (! probing.insert (path).second)
+            return; // (already on its way: the first caller's `ready` runs)
+    }
+    probePool().addJob ([path, ready = std::move (ready)] {
+        const auto p = probe (path);
+        {
+            std::lock_guard<std::mutex> lock (probeLock);
+            backgroundProbes[path] = p;
+            probing.erase (path);
+        }
+        if (ready)
+            juce::MessageManager::callAsync (ready);
+    });
+}
+
 void clearCaches()
 {
     {
         std::lock_guard<std::mutex> lock (probeLock);
         probes.clear();
+        backgroundProbes.clear();
     }
     std::lock_guard<std::mutex> lock (trackLock);
     tracks.clear();

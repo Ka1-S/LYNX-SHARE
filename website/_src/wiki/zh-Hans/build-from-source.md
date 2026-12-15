@@ -87,7 +87,7 @@ LYNX.exe --selftest report.txt
 | `src/core/` | 模型、音序器、乐器、效果器和 `.flp` 导入。纯 C++，不依赖 JUCE 即可测试 |
 | `src/flp/` | `.flp` 格式的读取器 |
 | `src/engine/` | 音频引擎：设备、图、采样、插件、工程文件 |
-| `src/ui/` | 界面：通道机架、钢琴卷帘、播放列表、混音台、各个窗口 |
+| `src/ui/` | 界面：通道机架、钢琴卷帘、播放列表、混音器、各个窗口 |
 | `third_party/` | CLAP 和 WavPack 解码器 |
 | `tests/` | 核心测试 |
 | `tools/` | `flpdump`、`renderwav`、`comparewav`、`make_logo` |

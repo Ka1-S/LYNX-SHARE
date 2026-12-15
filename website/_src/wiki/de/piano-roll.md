@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Das Piano Roll](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ Das Menü `Tools` des Piano Roll öffnet die Notenwerkzeuge von FL Studio als Di
 | LFO | `Alt+O` | Schreibt eine LFO-Form in einen Notenwert. Klicke mit rechts auf einen `Periode`-Slider für eine Liste von 1 Step bis 512 Steps |
 
 ![Der Chopper des Piano Roll: ein Chop-Muster, Time mul und die Werte, die er den neuen Noten gibt](/assets/img/wiki/chopper.webp)
+
+## Akkorde
+
+- **Akkordstempel.** Das Feld `Akkord-Stempel` in der Werkzeugleiste wählt einen Akkord. Jeder Klick mit dem Stift schreibt dann den ganzen Akkord auf die angeklickte Taste. `Akkordstempel: Die angeklickte Taste ist die oberste Note` im Menü der Piano Roll baut ihn stattdessen nach unten. `Shift+N` schaltet zurück auf einzelne Noten.
+- **Akkordhelfer (LYNX).** Wähle einen Akkord aus und dann `Tools › Akkordhelfer...` im Menü der Piano Roll. Das Fenster zeigt die Tonart, die der Akkord nahelegt, die verwandten Tonarten und die Akkorde, die sie ausleihen, von üblich bis ungewöhnlich. Zeige auf einen Akkord, um den Wechsel zu hören, und klicke ihn an, um ihn hinter der Auswahl einzufügen.
+- **Akkordspur (LYNX).** `Chord lane (LYNX)` im Menü `Ansicht` der Playlist zeigt die Akkorde des Songs über den Spuren. Doppelklicke auf die Spur, um einen Akkord hinzuzufügen, oder klicke mit rechts für `Akkorde aus den Noten erkennen` und `Akkorde aus dem ausgewählten Audioclip erkennen`. Auch das Menü eines Audio-Clips hat `Akkorde in die Akkordspur erkennen`.
 
 ## MIDI-Tools und Skripte
 

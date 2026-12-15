@@ -5,7 +5,7 @@ source: 1374827d79
 
 ![Tata letak peluncuran klip: kisi klip dan arrangement berdampingan](/assets/img/learn/clip-launch-tour-1.webp)
 
-1. Di kartu sambutan, klik `Ableton Live atau Bitwig`, atau pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran klip`.
+1. Di kartu sambutan, klik `Ableton Live atau Bitwig`, atau pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran clip`.
 2. Track Playlist menjadi kolom kisi klip; setiap baris adalah satu scene. Arrangement ada di sebelah kanan.
 3. Di sini kita membuka salah satu lagu demo LYNX (`File › Baru dari template`, atau halaman awal). Arrangement-nya punya tiga bagian: Intro, Verse, dan Hook.
 

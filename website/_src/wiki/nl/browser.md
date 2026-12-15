@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![De Browser links met zijn drie tabs, het zoekvak, de mappenboom en de voorbeluisterstrook](/assets/img/wiki/browser-tree.webp)
 
@@ -26,7 +26,7 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 - Klik op een map om hem te openen of te sluiten. Rechtsklik erop voor een menu (alles inklappen, tonen in de bestandsbeheerder).
 - Klik op een audiobestand om het te horen. De voorbeluisterstrook onder de lijst toont de golfvorm. Klik op de strook om het bestand opnieuw te horen, of sleep vanaf de strook alsof het het bestand zelf is.
 - Het paneel boven de voorbeluisterstrook toont datum, grootte en pad van het geselecteerde bestand.
-- Elk audiobestand dat LYNX SHARE kan laden staat in de lijst: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A en AAC. Het filter `Audio` en het menu Bestandstypen gebruiken dezelfde lijst.
+- Elk audiobestand dat LYNX SHARE kan laden staat in de lijst: WAV, AIFF, FLAC, OGG, Opus, WebM- / Matroska-audio, MP3, WavPack, M4A en AAC. Het filter `Audio` en het menu Bestandstypen gebruiken dezelfde lijst.
 
 ## Een sample gebruiken
 
@@ -41,7 +41,7 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 
 Met de laatste kun je verschillende samples ter plekke beluisteren terwijl het pattern speelt.
 
-Het rechtsklikmenu van een sample heeft ook `Naar de Playlist sturen als audioclip`, `Openen in een nieuw Sampler-kanaal`, `Openen in een nieuw Fruity Granulizer-kanaal`, `Openen in een nieuw Fruity Slicer-kanaal`, `Openen in een nieuw Slicex-kanaal` en `Sample analyseren...` (hieronder).
+Het rechtsklikmenu van een sample heeft ook `Naar de Playlist sturen als audioclip`, `Openen in een nieuw Sampler-kanaal`, `Openen in een nieuw Fruity Granulizer-kanaal`, `Openen in een nieuw Fruity Slicer-kanaal`, `Openen in een nieuw Slicex-kanaal` en `Analyse sample...` (hieronder).
 
 ## Andere bestandstypen
 
@@ -65,7 +65,7 @@ Het onderdeel Plugindatabase toont de ingebouwde instrumenten en effecten van LY
 
 ![Het paneel Sample analyseren: tempo, toonsoort, lengte in maten en luidheid van een loop, met knoppen om ze in het project te gebruiken](/assets/img/wiki/analyse-sample.webp)
 
-`Extra › Sample analyseren...` opent een paneel dat een audiobestand leest en je vertelt hoe je het in het project kunt gebruiken. Het opent ook via het rechtsklikmenu van een sample in de Browser, het menu van een audioclip in de Playlist, het menu van een kanaal in het Channel Rack en de knop `Analyseren` van een recente download. Sleep een bestand of een link op het paneel, of klik op `Bestand openen...`.
+`Extra › Analyse sample...` opent een paneel dat een audiobestand leest en je vertelt hoe je het in het project kunt gebruiken. Het opent ook via het rechtsklikmenu van een sample in de Browser, het menu van een audioclip in de Playlist, het menu van een kanaal in het Channel Rack en de knop `Analyseren` van een recente download. Sleep een bestand of een link op het paneel, of klik op `Bestand openen...`.
 
 | Rij | Wat het toont |
 |---|---|

@@ -8,7 +8,7 @@ In de Pattern-lay-out is een Playlist-track geen Mixer-track: Playlist-track 1 i
 - Playlist-tracks bevatten alleen clips. Een clip speelt via de Mixer-tracks van zijn kanalen, waar hij ook staat.
 - Elk kanaal van het Channel Rack speelt naar de Mixer-track waarvan het nummer in zijn routevak staat, tussen de knoppen en zijn naam. Sleep het vak om het te wijzigen; `Ctrl+L` geeft de geselecteerde kanalen vrije Mixer-tracks.
 - Drie plekken vertellen waar een geluid heen gaat: het routevak in het Channel Rack, de hint als je naar de kop van een Playlist-track wijst, en de hint van een Mixer-track, die de kanalen opsomt die erin spelen.
-- Wil je ze in paren? `Playlist-sporen koppelen aan mixersporen` in het Playlist-menu koppelt track 1 aan Mixer-track 1, track 2 aan Mixer-track 2 enzovoort, voor het huidige project.
+- Wil je ze in paren? `Playlist-tracks koppelen aan mixertracks` in het Playlist-menu koppelt track 1 aan Mixer-track 1, track 2 aan Mixer-track 2 enzovoort, voor het huidige project.
 
 ## Een track selecteren
 

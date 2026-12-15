@@ -1,4 +1,6 @@
 #include "core/ModifierMap.h"
+#include "core/SafeLimits.h" // (round 190zc-W: saferead::isDamaged)
+#include "core/FlSettings.h" // (round 190zc-W: Relocate events / Auto smoothing)
 #include "engine/SafeText.h"
 #include "ui/FlMods.h"
 #include "core/EditorGestures.h" // (issue #290, round 190sv: gesture::pinchZoomFactor)
@@ -27,6 +29,9 @@
 #include "core/EditorFeel.h" // round 190qe (R1)
 #include "core/LayoutStyle.h"
 #include "ui/I18n.h"
+#include "ui/KeyText.h" // (round 190yv, C-eventEditor 20675c)
+#include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
+#include "ui/ShortcutManager.h" // (round 190yv: chordFromKeyPress)
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 
@@ -37,6 +42,25 @@ namespace
 bool sameTarget (const AutomationTarget& a, const AutomationTarget& b) noexcept
 {
     return a == b;
+}
+
+// Round 190zc-W (C-eventEditor 2a7f23): the Edit menu's clipboard (events, ticks from the copied range's start), shared by
+// every Event editor window as FL's is
+std::vector<PatternEvent>& eventClipboard()
+{
+    static std::vector<PatternEvent> clip;
+    return clip;
+}
+
+// Round 190zc-W (C-eventEditor cf5a99, UX-eventEditor-D03): a MIDI file the editor could not import: the file, the cause in
+// the user's language and what to do, in one box titled with the command (was "MIDI" and the parser's English text)
+juce::String midiProblem (const juce::String& name, const juce::String& cause)
+{
+    const auto why = cause.contains ("not a valid MIDI file") ? tr ("it is not a standard MIDI file")
+                     : cause.contains ("has no notes")        ? tr ("it holds no notes or controllers")
+                     : saferead::isDamaged (cause.toStdString()) ? tr ("the file is damaged")
+                                                                 : cause;
+    return tr ("{0} could not be imported: {1}.", { name, why }) + "\n" + tr ("Choose another .mid file, or export the MIDI again from the program that made it.");
 }
 
 bool bipolarTarget (const AutomationTarget& t) noexcept
@@ -103,7 +127,7 @@ public:
         }
         scaleLabel.setText (tr ("Scale"), juce::dontSendNotification);
         offsetLabel.setText (tr ("Offset"), juce::dontSendNotification);
-        randomLabel.setText (tr ("Randomise"), juce::dontSendNotification);
+        randomLabel.setText (tr ("Randomize"), juce::dontSendNotification);
         lfoLabel.setText ("LFO", juce::dontSendNotification);
 
         setupSlider (scaleSlider, 0.0, 2.0, 1.0, [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; });
@@ -156,6 +180,12 @@ public:
         fileButton.setTooltip (tr ("Open or save the events of this control as a .fsc file"));
         fileButton.onClick = [this] { showFileMenu(); };
         addAndMakeVisible (fileButton);
+        // round 190zc-W (C-eventEditor 2a7f23): FL's Edit menu (Cut / Copy / Paste / Delete, Select all, Insert / Delete space)
+        // and FL's two switches Relocate events and Auto smoothing (REA_rodada190zcW.md)
+        editButton.setButtonText (tr ("Edit"));
+        editButton.setTooltip (tr ("Cut, copy, paste or delete events; Relocate events and Auto smoothing"));
+        editButton.onClick = [this] { showEditMenu(); };
+        addAndMakeVisible (editButton);
 
         valueBar.addListener (this);
         addChildComponent (valueBar);
@@ -163,6 +193,7 @@ public:
         setSize (980, 400);
         targetChanged();
         setWantsKeyboardFocus (true);
+        ui::menukey::refuseSyntheticClick (*this); // round 190yv (a11yKeyboard 4d044a): a right-click draws / erases events here
         gpuPlayhead.onHidden = [this] { repaint(); }; // (round 190ip: the overlay hid itself: the line is painted again)
         startTimerHz (30);
     }
@@ -325,8 +356,9 @@ public:
         const auto clearWidth = theme::buttonWidth (clearButton, 70, 120);
         const auto toAutoWidth = theme::buttonWidth (toAutoButton, 120, 180); // (round 165l)
         const auto fileWidth = theme::buttonWidth (fileButton, 60, 110);      // (issue #86)
+        const auto editWidth = theme::buttonWidth (editButton, 60, 110);      // (round 190zc-W)
         const auto gridWidth = theme::labelColumnWidth ({ &gridLabel }, 40, 110);
-        const auto fixedTop = 240 + 12 + modeWidth[0] + modeWidth[1] + modeWidth[2] + 12 + gridWidth + 110 + clearWidth + 4 + toAutoWidth + 4 + fileWidth;
+        const auto fixedTop = 240 + 12 + modeWidth[0] + modeWidth[1] + modeWidth[2] + 12 + gridWidth + 110 + clearWidth + 4 + toAutoWidth + 4 + fileWidth + 4 + editWidth;
         auto titleWidth = juce::jlimit (120, 230, top.getWidth() - fixedTop), boxWidth = 240;
         // a title longer than its room ("Événements - Pattern 1") takes up to 80 px from the target box
         const auto titleNeeds = juce::jmin (230, theme::labelColumnWidth ({ &title }, 0, 400));
@@ -339,7 +371,7 @@ public:
         // the target box gives way down to 150 px; below that the toolbar wraps, so nothing becomes unreachable (issue #86)
         boxWidth = juce::jmax (150, boxWidth - juce::jmax (0, titleWidth + boxWidth + fixedTop - 240 - top.getWidth()));
         const auto modesWidth = modeWidth[0] + modeWidth[1] + modeWidth[2];
-        const auto rightWidth = fileWidth + 4 + toAutoWidth + 4 + clearWidth;
+        const auto rightWidth = fileWidth + 4 + editWidth + 4 + toAutoWidth + 4 + clearWidth;
         const auto roomFor = [&r, &top] (int width) {
             if (width > top.getWidth())
                 top = r.removeFromTop (30);
@@ -359,6 +391,8 @@ public:
         clearButton.setBounds (top.removeFromRight (clearWidth).reduced (0, 2));
         top.removeFromRight (4);
         toAutoButton.setBounds (top.removeFromRight (toAutoWidth).reduced (0, 2));
+        top.removeFromRight (4);
+        editButton.setBounds (top.removeFromRight (editWidth).reduced (0, 2)); // (File | Edit, FL's order)
         top.removeFromRight (4);
         fileButton.setBounds (top.removeFromRight (fileWidth).reduced (0, 2));
 
@@ -431,6 +465,7 @@ public:
         }
 
         lastDraw = std::make_pair (tick, yToValue (e.y));
+        drawnFrom = drawnTo = e.mods.isRightButtonDown() ? -1 : tick; // (an erasing stroke is not smoothed)
         drawCells (tick, yToValue (e.y), tick, yToValue (e.y), e.mods.isRightButtonDown());
     }
 
@@ -467,6 +502,8 @@ public:
         {
             drawCells (lastDraw->first, lastDraw->second, tick, yToValue (e.y), e.mods.isRightButtonDown());
             lastDraw = std::make_pair (tick, yToValue (e.y));
+            if (drawnFrom >= 0)
+                drawnFrom = juce::jmin (drawnFrom, tick), drawnTo = juce::jmax (drawnTo, tick);
         }
     }
 
@@ -501,6 +538,14 @@ public:
             });
         }
 
+        // round 190zc-W (C-eventEditor 2a7f23): FL's "Auto smoothing": on the release the drawn events become a smooth curve
+        // through them (the same undo step as the stroke)
+        if (lastDraw && drawnFrom >= 0 && drawnTo > drawnFrom && flsettings::options().eventAutoSmooth.load())
+        {
+            const auto from = drawnFrom, to = drawnTo + gridTicks(), step = gridTicks();
+            previewGesture ([&] (PatternEvents& lane) { eventedit::autoSmooth (lane, from, to, step); });
+        }
+        drawnFrom = drawnTo = -1;
         lastDraw.reset();
         commitGesture();
     }
@@ -543,20 +588,30 @@ public:
 
     bool keyPressed (const juce::KeyPress& key) override
     {
+        // round 190zc-W (C-eventEditor 2a7f23): FL's Edit menu keys (the Piano roll's key-map actions, as the menu shows them)
+        if (target.kind != AutomationTargetKind::none)
+        {
+            if (isActionKey (key, "pianoRoll.insertSpace")) return editCommand (EditCommand::insertSpace), true;
+            if (isActionKey (key, "pianoRoll.deleteSpace")) return editCommand (EditCommand::deleteSpace), true;
+            if (isActionKey (key, "pianoRoll.cut")) return editCommand (EditCommand::cut), true;
+            if (isActionKey (key, "pianoRoll.copy")) return editCommand (EditCommand::copy), true;
+            if (isActionKey (key, "pianoRoll.paste")) return editCommand (EditCommand::paste), true;
+        }
         if (key == juce::KeyPress::deleteKey || key == juce::KeyPress::backspaceKey)
         {
-            edit ([] (PatternEvents& lane, std::int64_t from, std::int64_t to) { eventedit::erase (lane, from, to); });
+            editCommand (EditCommand::remove); // (Relocate events on: the later events close the gap, as in FL)
             return true;
         }
 
-        if (target.kind != AutomationTargetKind::none && key == juce::KeyPress ('m', juce::ModifierKeys::commandModifier, 0))
+        // round 190yv (C-eventEditor 20675c): the Piano roll's key-map actions (File › Import MIDI file / Paste from MIDI
+        // clipboard), so a remapped key works here as the File menu shows it
+        if (target.kind != AutomationTargetKind::none && isActionKey (key, "pianoRoll.importMidi"))
         {
             chooseMidi();
             return true;
         }
 
-        if (target.kind != AutomationTargetKind::none && midiclipboard::hasMidi()
-            && key == juce::KeyPress ('v', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0))
+        if (target.kind != AutomationTargetKind::none && midiclipboard::hasMidi() && isActionKey (key, "pianoRoll.pasteMidiClipboard"))
         {
             pasteMidi();
             return true;
@@ -575,6 +630,24 @@ public:
 
 private:
     static constexpr int rulerHeight = 18;
+
+    // round 190yv (C-eventEditor 20675c): an action's key for a menu row ("\tCtrl+M"; "" when it has none here) and whether
+    // `key` is one of its keys (none when the platform keeps it, as the menu shows)
+    static juce::String keyColumn (const char* actionId)
+    {
+        const auto text = ui::keytext::action (actionId);
+        return text.isEmpty() ? juce::String() : "\t" + text;
+    }
+    static bool isActionKey (const juce::KeyPress& key, const char* actionId)
+    {
+        if (ui::keytext::action (actionId).isEmpty())
+            return false;
+        const auto chord = chordFromKeyPress (key);
+        for (const auto& c : ui::keytext::map().chordsFor (actionId))
+            if (c == chord)
+                return true;
+        return false;
+    }
 
     // --- model access ---------------------------------------------------------------------------
 
@@ -784,10 +857,121 @@ private:
         commitGesture();
     }
 
+public:
+    // --- round 190zc-W (C-eventEditor 2a7f23): FL's Edit menu ------------------------------------------------------------
+    // FL's event editor (manual "Event Editor", FLEngine EERelocateMenu / EESnapModeMenu): Cut needs a selection, Copy too,
+    // Paste goes to the selection's start (the pattern's start without one), Delete without a selection deletes all the
+    // events, Insert / Delete space work on the selection. "Relocate events" (on by default) makes Paste insert and Cut /
+    // Delete close the gap; "Auto smoothing" (off by default) smooths a drawn stroke on the release. Both are kept per user
+    // (ui-options.txt), as FL keeps them.
+    enum class EditCommand { cut, copy, paste, remove, selectAll, insertSpace, deleteSpace };
+
+    bool hasSelection() const noexcept { return selectionEnd > selectionStart && selectionStart >= 0; }
+
+    bool canRun (EditCommand c) const
+    {
+        if (target.kind == AutomationTargetKind::none)
+            return c == EditCommand::selectAll;
+        switch (c)
+        {
+            case EditCommand::cut:
+            case EditCommand::copy:
+            case EditCommand::insertSpace:
+            case EditCommand::deleteSpace: return hasSelection();
+            case EditCommand::paste: return ! eventClipboard().empty();
+            case EditCommand::remove:
+            case EditCommand::selectAll: return true;
+        }
+        return false;
+    }
+
+    void editCommand (EditCommand c)
+    {
+        if (! canRun (c))
+            return;
+        const auto relocate = flsettings::options().eventRelocate.load();
+        const auto from = hasSelection() ? selectionStart : 0;
+        const auto to = hasSelection() ? selectionEnd : juce::jmax (patternLength(), lastEventTick() + 1);
+        const auto lane = [this] (std::function<void (PatternEvents&)> fn) {
+            beginGesture();
+            previewGesture (fn);
+            commitGesture();
+        };
+        switch (c)
+        {
+            case EditCommand::copy:
+            case EditCommand::cut:
+                if (const auto* l = eventedit::findLane (currentPattern(), target))
+                    eventClipboard() = eventedit::copyRange (*l, from, to);
+                else
+                    eventClipboard().clear();
+                if (c == EditCommand::cut)
+                    lane ([&] (PatternEvents& l) { eventedit::remove (l, from, to, relocate); });
+                break;
+            case EditCommand::paste:
+            {
+                const auto clip = eventClipboard();
+                lane ([&] (PatternEvents& l) { eventedit::paste (l, from, hasSelection() ? to - from : 0, clip, relocate); });
+                break;
+            }
+            case EditCommand::remove: lane ([&] (PatternEvents& l) { eventedit::remove (l, from, to, relocate && hasSelection()); }); break;
+            case EditCommand::insertSpace: lane ([&] (PatternEvents& l) { eventedit::insertSpace (l, from, to - from); }); break;
+            case EditCommand::deleteSpace: lane ([&] (PatternEvents& l) { eventedit::deleteSpace (l, from, to); }); break;
+            case EditCommand::selectAll:
+                selectionStart = 0;
+                selectionEnd = patternLength();
+                break;
+        }
+        repaint();
+    }
+
+    juce::PopupMenu buildEditMenu()
+    {
+        juce::PopupMenu menu;
+        const auto item = [this, &menu] (const char* text, char mnemonic, const char* action, EditCommand c) {
+            menu.addItem (theme::mnemonic (tr (text), mnemonic) + (action != nullptr ? keyColumn (action) : juce::String()), canRun (c), false,
+                          [safe = juce::Component::SafePointer<EventEditor> (this), c] { if (safe != nullptr) safe->editCommand (c); });
+        };
+        item (TR_NOOP ("Cut"), 't', "pianoRoll.cut", EditCommand::cut);
+        item (TR_NOOP ("Copy"), 'C', "pianoRoll.copy", EditCommand::copy);
+        item (TR_NOOP ("Paste"), 'P', "pianoRoll.paste", EditCommand::paste);
+        menu.addItem (theme::mnemonic (tr ("Delete"), 'D') + "\t" + ui::keytext::chordText ("Del"), canRun (EditCommand::remove), false,
+                      [safe = juce::Component::SafePointer<EventEditor> (this)] { if (safe != nullptr) safe->editCommand (EditCommand::remove); });
+        menu.addSeparator();
+        item (TR_NOOP ("Select all"), 'S', "pianoRoll.selectAll", EditCommand::selectAll);
+        menu.addSeparator();
+        item (TR_NOOP ("Insert space"), 'I', "pianoRoll.insertSpace", EditCommand::insertSpace);
+        item (TR_NOOP ("Delete space"), 'e', "pianoRoll.deleteSpace", EditCommand::deleteSpace);
+        menu.addSeparator();
+        // (FL lists these two at the end of the event editor's main menu, after Target control)
+        auto& o = flsettings::options();
+        menu.addItem (tr ("Relocate events"), true, o.eventRelocate.load(), [] {
+            flsettings::options().eventRelocate = ! flsettings::options().eventRelocate.load();
+            if (EventEditorHooks::onOptionsChanged) EventEditorHooks::onOptionsChanged();
+        });
+        menu.addItem (tr ("Auto smoothing"), true, o.eventAutoSmooth.load(), [] {
+            flsettings::options().eventAutoSmooth = ! flsettings::options().eventAutoSmooth.load();
+            if (EventEditorHooks::onOptionsChanged) EventEditorHooks::onOptionsChanged();
+        });
+        return menu;
+    }
+
+    void showEditMenu() { buildEditMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&editButton)); }
+
+    // (the check: select ticks, and read the shown lane)
+    void selectForCheck (std::int64_t from, std::int64_t to) { selectionStart = from, selectionEnd = to; }
+    std::vector<PatternEvent> laneForCheck() const
+    {
+        const auto* l = eventedit::findLane (currentPattern(), target);
+        return l != nullptr ? l->events : std::vector<PatternEvent> {};
+    }
+
+private:
     // FL's event editor Open automation / Save automation as (REA_rodada178a §4): the shown target's events as an event score
     // (.fsc, values normalised to 0..1); opening one replaces the shown target's events, whatever target it was saved
     // from (FL's scores are target-agnostic: a Tempo curve can go onto a volume).
-    void showFileMenu()
+public:
+    juce::PopupMenu buildFileMenu()
     {
         const auto* lane = eventedit::findLane (currentPattern(), target);
         const auto hasEvents = lane != nullptr && ! lane->events.empty();
@@ -798,16 +982,20 @@ private:
                       [] { EventEditorHooks::onBrowseAutomations(); });
         menu.addItem (theme::mnemonic (tr ("Save automation as..."), 'S'), hasEvents, false, [this] { saveScore(); });
         menu.addSeparator();
-        // (no key on a Mac: ⌘M is macOS's Minimize there, round 190uk)
-        menu.addItem (theme::mnemonic (tr ("Import MIDI file..."), 'I') + (modmap::hostOs() == modmap::Os::mac ? "" : "\tCtrl+M"), canEdit, false,
+        // round 190yv (C-eventEditor 20675c): the keys from the key map, as the Piano roll's File menu shows them (none on a
+        // Mac for ⌘M, macOS's Minimize: keytext::action leaves out a key the platform keeps, round 190uk)
+        menu.addItem (theme::mnemonic (tr ("Import MIDI file..."), 'I') + keyColumn ("pianoRoll.importMidi"), canEdit, false,
                       [this] { chooseMidi(); });
-        menu.addItem (theme::mnemonic (tr ("Paste from MIDI clipboard..."), 'P') + "\tShift+Ctrl+V", canEdit && midiclipboard::hasMidi(), false,
+        menu.addItem (theme::mnemonic (tr ("Paste from MIDI clipboard..."), 'P') + keyColumn ("pianoRoll.pasteMidiClipboard"), canEdit && midiclipboard::hasMidi(), false,
                       [this] { pasteMidi(); });
         menu.addSeparator();
         // FL's item writes the same .fsc as Save automation as here: same dialog, byte-identical file (REA_rodada178a §11)
         menu.addItem (theme::mnemonic (tr ("Export as score sheet..."), 'E'), hasEvents, false, [this] { saveScore(); });
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fileButton));
+        return menu;
     }
+
+private:
+    void showFileMenu() { buildFileMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fileButton)); }
 
     void openScore()
     {
@@ -829,7 +1017,7 @@ private:
             if (const auto midi = MidiFileIo::parseFile (file, error))
                 importMidi (*midi, file.getFileName());
             else
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", error);
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Open automation"), midiProblem (file.getFileName(), error));
             return true;
         }
         if (target.kind == AutomationTargetKind::none || ! file.loadFileAsData (data))
@@ -838,7 +1026,7 @@ private:
         if (! events)
         {
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Open automation"),
-                                                    tr ("This file is not an event score."));
+                                                    tr ("This file is not an event score.") + "\n" + tr ("Open a .fsc file saved with Save automation as, or a .mid file."));
             return false;
         }
         beginGesture();
@@ -861,7 +1049,8 @@ private:
                                      if (const auto midi = MidiFileIo::parseFile (fc.getResult(), error))
                                          safe->importMidi (*midi, fc.getResult().getFileName());
                                      else
-                                         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", error);
+                                         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Import MIDI file"),
+                                                                                 midiProblem (fc.getResult().getFileName(), error));
                                  });
     }
 
@@ -874,7 +1063,8 @@ private:
         if (const auto midi = MidiFileIo::parseBytes (smf->getData(), smf->getSize(), error))
             importMidi (*midi, tr ("MIDI from clipboard"));
         else
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "MIDI", tr ("Could not read the MIDI data in the clipboard. Copy the notes again, then paste."));
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Paste from MIDI clipboard"),
+                                                    tr ("Could not read the MIDI data in the clipboard. Copy the notes again, then paste."));
     }
 
     // FL replaces the shown lane with the chosen controller, value / 127 (REA_rodada178a §11), and adds the time signature to the
@@ -921,9 +1111,13 @@ private:
                                      const auto* l = eventedit::findLane (safe->currentPattern(), safe->target);
                                      const auto bytes = prtools::writeEventScore (l != nullptr ? l->events : std::vector<PatternEvent> {},
                                                                                   safe->target.kind == AutomationTargetKind::tempo ? 5u : 0u);
-                                     if (l == nullptr || l->events.empty() || ! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
+                                     // (round 190zc-W, UX-eventEditor-D03: one cause per message, each with its next step)
+                                     if (l == nullptr || l->events.empty())
                                          juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Save automation as"),
-                                                                                 tr ("There are no events to save, or the file could not be written."));
+                                                                                 tr ("There are no events to save: draw some first."));
+                                     else if (! safewrite::replaceWithData (file, bytes.data(), bytes.size()))
+                                         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Save automation as"),
+                                                                                 tr ("The file could not be written. Check that the folder exists and is not read-only, then try again."));
                                  });
     }
 
@@ -1142,8 +1336,9 @@ private:
 
     juce::Label title, gridLabel, scaleLabel, offsetLabel, randomLabel, lfoLabel;
     juce::ComboBox targetBox, gridBox, shapeBox, periodBox;
-    juce::TextButton drawButton, lineButton, selectButton, randomButton, lfoButton, clearButton, toAutoButton, fileButton;
+    juce::TextButton drawButton, lineButton, selectButton, randomButton, lfoButton, clearButton, toAutoButton, fileButton, editButton;
     std::unique_ptr<juce::FileChooser> chooser;
+    std::int64_t drawnFrom = -1, drawnTo = -1; // (round 190zc-W: the ticks a draw stroke touched, for Auto smoothing)
     juce::Slider scaleSlider, offsetSlider, amountSlider;
 
     juce::Rectangle<int> canvas;
@@ -1230,6 +1425,7 @@ void openConvertToAutomationPanel (int events, double initialPercent, std::funct
 namespace EventEditorHooks
 {
 std::function<void()> onBrowseAutomations;
+std::function<void()> onOptionsChanged; // (round 190zc-W)
 }
 
 void openEventEditor (AudioEngine& engine, const AutomationTarget& target)
@@ -1244,5 +1440,41 @@ void openEventEditor (AudioEngine& engine, const AutomationTarget& target)
 std::unique_ptr<juce::Component> makeEventEditor (AudioEngine& engine, const AutomationTarget& target)
 {
     return std::make_unique<EventEditor> (engine, target);
+}
+
+juce::PopupMenu eventEditorFileMenuForCheck (juce::Component& editor)
+{
+    auto* e = dynamic_cast<EventEditor*> (&editor);
+    return e != nullptr ? e->buildFileMenu() : juce::PopupMenu {};
+}
+
+juce::PopupMenu eventEditorEditMenuForCheck (juce::Component& editor)
+{
+    auto* e = dynamic_cast<EventEditor*> (&editor);
+    return e != nullptr ? e->buildEditMenu() : juce::PopupMenu();
+}
+
+bool eventEditorCommandForCheck (juce::Component& editor, int command)
+{
+    auto* e = dynamic_cast<EventEditor*> (&editor);
+    if (e == nullptr || command < 0 || command > (int) EventEditor::EditCommand::deleteSpace)
+        return false;
+    const auto c = (EventEditor::EditCommand) command;
+    if (! e->canRun (c))
+        return false;
+    e->editCommand (c);
+    return true;
+}
+
+void eventEditorSelectForCheck (juce::Component& editor, std::int64_t from, std::int64_t to)
+{
+    if (auto* e = dynamic_cast<EventEditor*> (&editor))
+        e->selectForCheck (from, to);
+}
+
+std::vector<PatternEvent> eventEditorLaneForCheck (juce::Component& editor)
+{
+    auto* e = dynamic_cast<EventEditor*> (&editor);
+    return e != nullptr ? e->laneForCheck() : std::vector<PatternEvent> {};
 }
 } // namespace lynx

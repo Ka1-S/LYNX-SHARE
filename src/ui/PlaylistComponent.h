@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/CrossClipboard.h" // (round 190yv: the paste preview keeps an incoming payload)
+#include "ui/MenuKey.h" // (round 190yv, a11yKeyboard 4d044a)
 #include "ui/DragSongWatch.h"
 #include "ui/WheelScrollBar.h" // (issue #336)
 #include <array>
@@ -44,6 +46,7 @@
 
 namespace lynx
 {
+int clipGridWantedWidth (juce::Component& grid); // (ui/ClipGridComponent.h; round 190yv's "Both" split)
 struct SampleData; // (core/Instruments.h)
 namespace loopinfo
 {
@@ -90,10 +93,12 @@ class PlaylistComponent final : public juce::Component,
                                 public juce::FileDragAndDropTarget,
                                 public juce::DragAndDropTarget,
                                 public ui::HintSource,
+                                public ui::ContextMenuTarget, // (round 190yv, a11yKeyboard 4d044a: Shift+F10 / the Menu key)
                                 private juce::ChangeListener,
                                 private juce::ScrollBar::Listener
 {
 public:
+    bool openContextMenuFromKeyboard() override; // round 190yv (4d044a): the first selected clip's menu, at the clip
     // What the pencil paints (chosen in the Picker): the current pattern, an audio clip or an automation clip.
     struct Brush
     {
@@ -399,6 +404,10 @@ public:
     // of its own) gets the height that fills the view; pressed again while those heights are unchanged, the earlier heights
     // come back. The heights are the song's (saved, one undo step each). Returns true when it optimized, false when it restored.
     bool optimizeArrangementHeight();
+    // Round 190yv (audit 611380): Live's W, "Optimize Arrangement Width" — the song from its start to its end fills the view's
+    // width; pressed again while that view shows, the earlier view comes back (the view stack, as Shift+5). Returns true when
+    // it zoomed, false when it went back. PlaylistLiveDrop190yv.inc.
+    bool optimizeArrangementWidth();
     juce::PopupMenu audioClipMenuForSnapshot (int index) { return buildAudioClipMenu (index, 0); }
     void setScrollTickForSnapshot (double tick) { scrollTicks = tick; repaint(); }
     // round 190ig (--design190igshot): the vertical scroll in px, and one frame step (the playhead, FL's activity column)
@@ -470,6 +479,33 @@ public:
     juce::Rectangle<float> gainHandleForSnapshot (int clip) const { return gainHandle (clip); }
     int markerTagYForSnapshot() const noexcept { return rulerTop + timelineHeight - 6; }
     void restoreViewForSnapshot (const ViewForSnapshot& v) { pixelsPerTick = v.pixelsPerTick; scrollTicks = v.scrollTicks; scrollY = v.scrollY; updateScrollBars(); repaint(); }
+    // Round 190zc (C-playlist ebbd49, owner decision D1 a): the view a project reopens with, kept per user and per project
+    // (ui/ProjectViewState.h), never in the .lynx: the time zoom and scroll, the track scroll and the vertical zoom.
+    juce::var viewState() const
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("pixelsPerTick", pixelsPerTick);
+        o->setProperty ("scrollTicks", scrollTicks);
+        o->setProperty ("scrollY", scrollY);
+        o->setProperty ("trackZoom", trackZoom);
+        return juce::var (o);
+    }
+    // false (nothing changed): no saved view, or one that makes no sense (the open's own FL zoom stays then)
+    bool restoreViewState (const juce::var& v)
+    {
+        const auto ppt = (double) v["pixelsPerTick"], ticks = (double) v["scrollTicks"], zoom = (double) v["trackZoom"];
+        if (v.getDynamicObject() == nullptr || ! std::isfinite (ppt) || ! std::isfinite (ticks) || ! std::isfinite (zoom) || ppt <= 0.0 || zoom <= 0.0)
+            return false;
+        fitSongPending = false; // (the saved view wins over the fit an open waits to make)
+        pixelsPerTick = juce::jlimit (4.0 / (4 * ppq), maxPixelsPerTick, ppt);
+        scrollTicks = juce::jmax (0.0, ticks);
+        trackZoom = juce::jlimit (0.5, maxTrackZoom(), zoom);
+        scrollY = juce::jmax (0, (int) v["scrollY"]);
+        refreshTrackLayout();
+        updateScrollBars(); // (clamps the scroll to the song as it is now)
+        repaint();
+        return true;
+    }
     void frameStepForSnapshot() { liveFrame (juce::Time::getMillisecondCounterHiRes()); }
     // round 190ef (--drawshot190ef): where a lane's curve is drawn, and the x of a tick
     juce::Rectangle<float> laneBodyForSnapshot (int track, int lane) const { return laneBody (track, lane); }
@@ -857,6 +893,10 @@ private:
     // the projection (cliplanes::laneClipLists), so a paint only walks the visible rows' lists.
     std::vector<std::vector<int>> laneClips;
     void paintLiveEnvelopeLanes (juce::Graphics& g, juce::Rectangle<int> grid);
+    void paintLiveDropText (juce::Graphics& g, juce::Rectangle<int> grid); // round 190yv (83dd16, PlaylistLiveDrop190yv.inc)
+public:
+    juce::Rectangle<int> liveDropTextAreaForCheck() const;
+private:
     // Round 190pb (rollup 0.1.31 step-5 paint regression: Patience's Clip-launch arrangement +72 % instructions a frame):
     // each envelope lane's drawing worked out once for the grid's whole width and kept while nothing it shows changes (the
     // song, the lane lists, the zoom, the scroll, the lane's place and height, the grid, the display scale): the line as
@@ -1222,6 +1262,25 @@ public:
 
 private:
     void pasteClips (std::int64_t at = -1);
+    // round 190yv (core/PastePreview.h, PlaylistPastePreview190yv.inc): the Simple layout's paste preview
+    bool startPastePreview();
+    void endPastePreview (bool drop);
+    bool pastePreviewMouseDown (const juce::MouseEvent& e);
+    void pastePreviewMouseMove (juce::Point<int> p, bool snapped);
+    bool pastePreviewKey (const juce::KeyPress& key);
+    void paintPastePreview (juce::Graphics& g);
+    juce::Rectangle<int> pastePreviewBounds() const;
+    const std::vector<Clip>& pastePreviewSource() const;
+    bool pastePreviewOn = false;
+    std::int64_t pasteFirst = 0, pasteAt = 0;
+    std::optional<crossclipboard::Payload> pasteIncoming;
+public:
+    bool pastePreviewShownForCheck() const noexcept { return pastePreviewOn; }
+    std::int64_t pastePreviewAtForCheck() const noexcept { return pasteAt; }
+    bool runActionForCheck (const std::string& id) { return runAction (id); }
+    void pastePreviewMoveForCheck (juce::Point<int> p) { pastePreviewMouseMove (p, true); }
+    bool pastePreviewKeyForCheck (const juce::KeyPress& key) { return pastePreviewKey (key); }
+private:
     void normalizeClips (const std::vector<int>& targets, bool asGroup = false);
     juce::Component::SafePointer<juce::Component> clipGainBox; // (round 190xm: the open Clip gain box, for the checks)
     juce::PopupMenu buildClipMenu (int index, int mouseX);
@@ -2150,7 +2209,14 @@ public:
                 clipGrid->setBounds (area.withTrimmedTop (top));
                 return;
             }
-            clipGrid->setBounds (area.removeFromLeft (juce::jmax (juce::jmin (420, area.getWidth()), area.getWidth() * 45 / 100)).withTrimmedTop (top));
+        {
+            // round 190yv (audit K-layoutClipLaunch 5701b1): "Both" gives the grid what shows its columns whole, as Live's
+            // Session does, from 45 % (at least 420 px) up to 70 % of the width (the Arrangement stays usable)
+            const auto w = area.getWidth();
+            const auto want = clipGridWantedWidth (*clipGrid);
+            clipGrid->setBounds (area.removeFromLeft (juce::jlimit (juce::jmin (420, w), juce::jmax (juce::jmin (420, w), w * 70 / 100), juce::jmax (w * 45 / 100, want)))
+                                     .withTrimmedTop (top));
+        }
             // a small window: the Playlist's room goes to its tracks; the toolbar's pattern box still picks a pattern
             const auto pickerFits = area.getWidth() >= PatternPicker::width + 480;
             picker.setVisible (pickerFits);

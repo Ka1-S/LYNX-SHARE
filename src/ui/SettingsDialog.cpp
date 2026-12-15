@@ -34,6 +34,8 @@
 #include "core/LynxExtras.h"
 #include "core/RenderAhead.h"
 #include "core/Onboarding.h"
+#include "ui/MainComponent.h" // round 190yv (647559): restartForSettings (confirmDiscard)
+#include "platform/Package.h"
 
 namespace lynx
 {
@@ -206,7 +208,7 @@ public:
         add (panLawLabel);
         panLaw.addItem (tr ("Circular"), 1);
         panLaw.addItem (tr ("Triangular"), 2);
-        panLaw.setTooltip (tr ("Circular: centre at 0 dB, +3 dB on the side panned to. Triangular: the louder side keeps its level. Mixer inserts and Sampler channels."));
+        panLaw.setTooltip (tr ("Circular: center at 0 dB, +3 dB on the side panned to. Triangular: the louder side keeps its level. Mixer inserts and Sampler channels."));
         panLaw.onChange = [this] { edit ([on = panLaw.getSelectedId() == 2] (Song& s) { s.panTriangular = on; }); };
         add (panLaw);
 
@@ -834,6 +836,17 @@ private:
     }
 
     void selectedRowsChanged (int) override { refresh(); }
+    // round 190zc (C-settings fa0196): a folder's right-click menu copies its path or shows it in the file manager
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu() || ! juce::isPositiveAndBelow (row, folders.size()))
+            return;
+        juce::PopupMenu menu;
+        const auto path = folders[row];
+        menu.addItem (tr ("Copy path"), [path] { juce::SystemClipboard::copyTextToClipboard (path); });
+        menu.addItem (tr ("Show in the file manager"), juce::File (path).isDirectory(), false, [path] { juce::File (path).revealToUser(); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    }
 
     void refresh()
     {
@@ -2229,6 +2242,12 @@ public:
         resetBar.setBounds (bottom.removeFromRight (resetWidth).withTrimmedRight (10));
     }
 
+    ~SettingsPanel() override
+    {
+        if (hooks.pageLeft) // (round 190zc, fa0196)
+            hooks.pageLeft ((int) currentPage());
+    }
+
     SettingsPage currentPage() const
     {
         const auto i = tabs.getCurrentTabIndex();
@@ -2361,7 +2380,18 @@ void indexOpenSettings (SettingsPanel& panel); // (round 190qx, below)
 void showSettings (AudioEngine& engine, SettingsPage page, SettingsHooks hooks)
 {
     // one Settings window: opening it again shows the asked page
-    openToolWindow (std::make_unique<SettingsPanel> (engine, page, true, std::move (hooks)), tr ("Settings"), "settings");
+    // round 190zc (C-settings e4170f): the window can be made wider and taller than its default size (never smaller), so a
+    // long translation or a large text size gets room; it reopens at the size it was left (round 190wt's places)
+    auto panel = std::make_unique<SettingsPanel> (engine, page, true, std::move (hooks));
+    const auto least = panel->getBounds();
+    if (auto* window = openToolWindow (std::move (panel), tr ("Settings"), "settings", true))
+    {
+        const auto border = window->getContentComponentBorder();
+        auto minW = least.getWidth() + border.getLeftAndRight(), minH = least.getHeight() + border.getTopAndBottom();
+        if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (window->getBounds()))
+            minW = juce::jmin (minW, display->userArea.getWidth()), minH = juce::jmin (minH, display->userArea.getHeight());
+        window->setResizeLimits (minW, minH, 8192, 8192);
+    }
     // round 190qx: the palette's Settings options, read from this window once per version and language (laid out first)
     juce::MessageManager::callAsync ([] {
         if (auto* panel = openSettingsPanel())
@@ -2396,6 +2426,7 @@ SettingsFindState settingsFindForSnapshot (juce::Component& panel, const juce::S
 
 std::unique_ptr<juce::Component> makeSettingsPanel (AudioEngine& engine, SettingsPage page, bool persistent, SettingsHooks hooks)
 {
+    hooks.pageLeft = nullptr; // (round 190zc: shots and checks leave no page behind)
     return std::make_unique<SettingsPanel> (engine, page, persistent, std::move (hooks));
 }
 
@@ -2536,7 +2567,9 @@ const std::vector<SettingsOption>& settingsOptions (AudioEngine& engine, const S
     const auto started = juce::Time::getMillisecondCounterHiRes();
     if (! loadIndex())
     {
-        SettingsPanel panel (engine, SettingsPage::general, true, hooks);
+        auto offscreen = hooks;
+        offscreen.pageLeft = nullptr; // (round 190zc: not a page the user left)
+        SettingsPanel panel (engine, SettingsPage::general, true, std::move (offscreen));
         panel.setSize (720, 660);
         indexSettingsPanel (panel);
         saveIndex();
@@ -2611,5 +2644,21 @@ bool settingsShowPageForSnapshot (juce::Component& panel, SettingsPage page)
         return false;
     p->showPage (page);
     return p->currentPage() == page;
+}
+// round 190yv (C-settings 647559): the main window found among the desktop's windows (its content), its save question,
+// then the relaunch the language prompt uses (platform/Package.h: through the package in the Store build)
+void restartForSettings()
+{
+    auto& desktop = juce::Desktop::getInstance();
+    for (int i = 0; i < desktop.getNumComponents(); ++i)
+        if (auto* window = dynamic_cast<juce::ResizableWindow*> (desktop.getComponent (i)))
+            if (auto* main = dynamic_cast<MainComponent*> (window->getContentComponent()))
+            {
+                main->confirmDiscard ([] {
+                    lynx::platform::relaunchApp();
+                    juce::JUCEApplication::quit();
+                });
+                return;
+            }
 }
 } // namespace lynx

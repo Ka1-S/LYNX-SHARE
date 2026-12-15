@@ -1,5 +1,5 @@
 ---
-source: 6b8eb94a84
+source: 1dc3679d2c
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De MIDI-pagina van de instellingen: ingangsapparaten, uitgangsapparaten met master sync, en externe sync](/assets/img/wiki/settings-midi.webp)
@@ -30,7 +30,7 @@ LYNX SHARE neemt noten en controllerbewegingen aan van elk MIDI-ingangsapparaat.
 ## Een knop aan een regelaar koppelen
 
 1. Klik met rechts op de knop of fader in LYNX SHARE.
-2. Kies `Koppelen aan MIDI-controller (beweeg een knop op de controller)`.
+2. Kies `Snelkoppeling: beweeg een knop op de controller (LYNX)`.
 3. Beweeg de knop of fader op je hardware. De koppeling is gemaakt.
 
 De koppeling wordt met het project opgeslagen. Om haar te verwijderen klik je opnieuw met rechts op de regelaar en kies je `Controller ontkoppelen`. Het menu-item toont het CC-nummer dat in gebruik is.
@@ -39,7 +39,7 @@ De koppeling wordt met het project opgeslagen. Om haar te verwijderen klik je op
 |---|---|---|
 | `Koppelen aan controller...` | geen | Opent het venster `Instellingen voor afstandsbediening` voor de regelaar, waar je de koppeling ervan met de hand ziet en instelt (hieronder) |
 | `Globale koppeling overschrijven...` | geen | Maakt een koppeling die in elk project werkt. Ze wordt in de instellingen bewaard, niet in het project |
-| `Globale koppeling overschrijven... (voor alle projecten: beweeg een knop op de controller)` | geen | Maakt in één stap een globale koppeling: beweeg daarna de hardwareregelaar. Het item zonder de haakjes opent in plaats daarvan het venster `Instellingen voor globale koppeling` |
+| `Globale snelkoppeling, voor alle projecten: beweeg een knop op de controller (LYNX)` | geen | Maakt in één stap een globale koppeling: beweeg daarna de hardwareregelaar. `Globale koppeling overschrijven...` opent in plaats daarvan het venster `Instellingen voor globale koppeling` |
 | `Globale koppeling verwijderen` | geen | Verwijdert haar weer |
 | `Multilink naar controllers` | `Ctrl+J` | Zolang dit aan staat, worden de regelaars die je beweegt in volgorde gekoppeld aan de hardwareregelaars die je daarna beweegt. Het staat in het menu `Opties` |
 | `Pickup (takeover-modus)` | geen | Op de MIDI-pagina. Een controller beweegt een parameter pas nadat hij de huidige waarde heeft bereikt, zodat niets springt |
@@ -50,7 +50,7 @@ De parameters van een plugin van derden bereik je via `Pluginparameter automatis
 
 ## Remote control settings
 
-`Koppelen aan controller...` opent dit venster, zoals in FL Studio. `Instellingen voor globale koppeling` (uit `Globale koppeling overschrijven...`) heeft dezelfde velden behalve de koppelingenlijst, `Omni`, de interne controller en `Conflicten verwijderen`. Een dubbelklik op een koppeling in de lijst van de MIDI-pagina opent het ook.
+`Koppelen aan controller...` opent dit venster, zoals in FL Studio. `Instellingen voor globale koppeling` (uit `Globale koppeling overschrijven...`) heeft dezelfde velden behalve de koppelingenlijst, `Omni`, de interne controller en `Conflicten verwijderen`. Een dubbelklik op een koppeling in de lijst van de MIDI-pagina opent het ook. Ondanks de naam, die uit FL Studio komt, heeft dit venster niets te maken met het onderdeel `Afstandsbediening` in `Opties › Algemene instellingen...`: dat zet de [Remote API](/wiki/remote-api/) aan.
 
 | Instelling | Wat het doet |
 |---|---|

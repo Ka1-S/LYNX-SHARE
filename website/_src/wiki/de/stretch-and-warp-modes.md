@@ -1,5 +1,5 @@
 ---
-source: 6070bc03b3
+source: 548099bc59
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Um ein Sample in einem anderen Tempo abzuspielen, ohne seine Tonhöhe zu ändern, dehnt LYNX SHARE es. Dafür gibt es mehrere Verfahren, und jedes passt zu einem anderen Klang. Das Ergebnis wird im Hintergrund berechnet und in einem Cache gehalten, deshalb kann das erste Abspielen nach einer Änderung einen Moment dauern.
@@ -35,6 +35,14 @@ Im Clip-Launch-Layout schaltet der Button `Warp` das Folgen des Tempos ein oder 
 - Bei einem Drum-Loop, der auf doppeltes Tempo beschleunigt wird, hält `Drums / Transienten` oder `Schläge` besser durch als `Allgemein`.
 - `Re-Pitch` hat keine eigene Transposition, weil seine Tonhöhe seinem Tempo folgt.
 - `Textur` und `Complex Pro` haben eine Einstellung `Klassisch` und eine `Gemessen` für älteres und neueres Verhalten. Ein vor 0.1.30 gespeichertes Projekt behält `Klassisch`. Neue Arbeit nutzt `Gemessen`.
+
+## Wenn das Tempo halb oder doppelt erkannt wird
+
+Eine Tempoerkennung kann einen Loop mit der halben oder doppelten echten Geschwindigkeit hören: einen Beat mit 140 BPM als 70 BPM, oder einen Groove mit 85 BPM als 170 BPM. Der Clip folgt dem Projekt dann im falschen Tempo, und seine Schläge landen auf jeder zweiten Rasterlinie oder dazwischen.
+
+- In `Sample analysieren` (`Tools › Sample analysieren...`) halbieren oder verdoppeln `÷2` und `×2` neben dem Tempo den Wert, bevor du ihn verwendest.
+- `Tempo erkennen` fragt nach dem Tempobereich, in dem das Sample am wahrscheinlichsten liegt. Wähle den Bereich mit dem echten Tempo, oder tippe das Tempo ein.
+- `Auto-Warp` nimmt zuerst ein Tempo aus dem Dateinamen, etwa `loop 140 bpm`. Ohne eines wird ein Loop bis zu einer Minute als 1, 2, 4, 8 oder mehr Schläge gelesen, die Anzahl, die dem Projekttempo am nächsten kommt. Stelle also das Projekttempo nahe an das des Loops, oder schreibe das Tempo in den Dateinamen, bevor du es startest. Landen die Marker immer noch auf jedem zweiten Schlag, mache es mit `Ctrl+Z` rückgängig, korrigiere das Tempo und starte es erneut.
 
 ## Modi von FL Studio und Projekte
 

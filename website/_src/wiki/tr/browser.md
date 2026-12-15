@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![Solda üç sekmesi, arama kutusu, klasör ağacı ve önizleme şeridiyle Browser](/assets/img/wiki/browser-tree.webp)
 
@@ -26,7 +26,7 @@ Browser; sample klasörlerinizi, geçerli projenin içeriğini ve LYNX SHARE'in 
 - Bir klasörü açmak veya kapatmak için üzerine tıklayın. Menü için sağ tıklayın (tümünü daralt, dosya yöneticisinde göster).
 - Dinlemek için bir ses dosyasına tıklayın. Listenin altındaki önizleme şeridi dosyanın dalga formunu gösterir. Dosyayı yeniden dinlemek için şeride tıklayın ya da dosyaymış gibi şeritten sürükleyin.
 - Önizleme şeridinin üstündeki panel, seçili dosyanın tarihini, boyutunu ve yolunu gösterir.
-- LYNX SHARE'in yükleyebildiği her ses dosyası listelenir: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A ve AAC. `Ses` filtresi ve Dosya türleri menüsü aynı listeyi kullanır.
+- LYNX SHARE'in yükleyebildiği her ses dosyası listelenir: WAV, AIFF, FLAC, OGG, Opus, WebM / Matroska ses, MP3, WavPack, M4A ve AAC. `Ses` filtresi ve Dosya türleri menüsü aynı listeyi kullanır.
 
 ## Sample kullanma
 
@@ -41,7 +41,7 @@ Browser; sample klasörlerinizi, geçerli projenin içeriğini ve LYNX SHARE'in 
 
 Sonuncusu, pattern çalarken farklı sample'ları yerinde denemenizi sağlar.
 
-Bir sample'ın sağ tık menüsünde ayrıca `Playlist'e ses klibi olarak gönder`, `Yeni Sampler kanalında aç`, `Yeni Fruity Granulizer kanalında aç`, `Yeni Fruity Slicer kanalında aç`, `Yeni Slicex kanalında aç` ve `Sample'ı analiz et...` (aşağıda) bulunur.
+Bir sample'ın sağ tık menüsünde ayrıca `Playlist'e ses klibi olarak gönder`, `Yeni Sampler kanalında aç`, `Yeni Fruity Granulizer kanalında aç`, `Yeni Fruity Slicer kanalında aç`, `Yeni Slicex kanalında aç` ve `Analyse sample...` (aşağıda) bulunur.
 
 ## Diğer dosya türleri
 
@@ -65,7 +65,7 @@ Plugin veritabanı girdisi, LYNX SHARE'in dahili enstrümanlarını ve efektleri
 
 ![Sample analizi paneli: bir loop'un temposu, tonu, ölçü cinsinden uzunluğu ve ses yüksekliği, bunları projede kullanma düğmeleriyle](/assets/img/wiki/analyse-sample.webp)
 
-`Araçlar › Sample'ı analiz et...` bir ses dosyasını okuyan ve projede nasıl kullanacağınızı söyleyen bir panel açar. Panel ayrıca Browser'daki bir sample'ın sağ tık menüsünden, Playlist'teki bir ses klibinin menüsünden, bir Channel rack kanalının menüsünden ve son indirilen bir dosyanın `Analiz et` düğmesinden açılır. Panele bir dosya veya bağlantı bırakın ya da `Dosya aç...` düğmesine tıklayın.
+`Araçlar › Analyse sample...` bir ses dosyasını okuyan ve projede nasıl kullanacağınızı söyleyen bir panel açar. Panel ayrıca Browser'daki bir sample'ın sağ tık menüsünden, Playlist'teki bir ses klibinin menüsünden, bir Channel rack kanalının menüsünden ve son indirilen bir dosyanın `Analiz et` düğmesinden açılır. Panele bir dosya veya bağlantı bırakın ya da `Dosya aç...` düğmesine tıklayın.
 
 | Satır | Ne gösterir |
 |---|---|

@@ -114,7 +114,8 @@ inline constexpr std::string_view onSince0134[] = {
 inline constexpr std::string_view onSince0135Hosting[] = { "plugins.crashProneSeparate" };
 // Round 190y1 (pro audit C34, the owner's decision): the Master's loudness panel in the Simple layout (visual only; Simple is
 // not FL, and the Pattern layout's own switch stays off)
-inline constexpr std::string_view onSince0135Simple[] = { "mixer.loudnessSimple" };
+inline constexpr std::string_view onSince0135Simple[] = { "mixer.loudnessSimple",
+                                                          "simple.pastePreview" }; // (round 190yv, owner decision B-Q2: Simple only)
 // On by default since 0.1.35 (round 190xm): visual only, drawn only in the case they name (a channel at -inf dB, a solo the
 // Playlist doesn't show), the areas' tones; and the Simple layout's wheel scrolls a track a notch (issues #488 / #489; no
 // FL gesture: the Pattern layout keeps FL's wheel)
@@ -130,6 +131,7 @@ inline constexpr std::string_view onSince0135[] = {
     "audio.outputGuard",
     "appearance.panelFade",      // round 190yl (K-animation): LYNX's docked-panel fade, listed so FL-exact turns it off
     "playlist.trackSpacers",     // issue #503 (round 190yr): shows nothing until a spacer is inserted; FL-exact turns it off
+    "mixer.trackSpacers",        // issue #503 (round 190yv): the Mixer's, the same
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
@@ -147,6 +149,7 @@ inline constexpr std::string_view gestureOn[] = {
     "general.emptyDoubleClick", "toolbar.keyboardMiddleClick", "toolbar.pinnedActions", "playlist.sliceEscape",
     "general.escClearsSelection", "playlist.dragMovesTracks", "editing.pasteOsFiles", "mixer.slotDragCopy",
     "rack.shiftDragSelection", "simple.wheelByTrack", "playlist.midiDrop", "browser.tabCompletes",
+    "simple.pastePreview", // (round 190yv: Ctrl+V in the Simple layout)
 };
 // On by default and changing the sound or its timing (the page's intro names each one, from this list)
 inline constexpr std::string_view soundOn[] = {

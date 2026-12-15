@@ -48,7 +48,7 @@ Il existe aussi un groupe nommé `Multilien vers les contrôleurs`, masqué par 
 
 ## La barre d'aide
 
-Au repos, la barre d'aide affiche `Point at anything for help`, avec `F1` pour la fiche des raccourcis, `F5` à `F9` pour les fenêtres et `Space` pour lecture et arrêt. Au-dessus d'un contrôle, elle le nomme et liste ce que font le glissé, `Ctrl`, `Alt` et le clic droit à cet endroit. Les longues tâches comme l'analyse des plugins en arrière-plan y indiquent leur progression.
+Au repos, la barre d'aide affiche `Pointez n'importe quoi pour l'aide`, avec `F1` pour la fiche des raccourcis, `F5` à `F9` pour les fenêtres et `Space` pour lecture et arrêt. Au-dessus d'un contrôle, elle le nomme et liste ce que font le glissé, `Ctrl`, `Alt` et le clic droit à cet endroit. Les longues tâches comme l'analyse des plugins en arrière-plan y indiquent leur progression.
 
 ## Les cinq fenêtres
 

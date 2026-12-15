@@ -8,7 +8,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ## 把插入轨送到一个输出
 
-1. 打开[混音台](/wiki/mixer/)，选择一个插入轨。
+1. 打开[混音器](/wiki/mixer/)，选择一个插入轨。
 2. 在效果器面板中，点击底部的输出框。它的菜单标题为 `音频输出目标`。
 3. 打开 `发送到硬件输出（可选）`。在主控上它叫 `硬件输出`。
 4. 选择一个 `立体声对`，或在 `单声道（一个输出）` 下选择单个输出。
@@ -56,6 +56,6 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ## 相关
 
-- [混音台](/wiki/mixer/)
+- [混音器](/wiki/mixer/)
 - [音频设置](/wiki/audio-setup/)
 - [录音](/wiki/recording/)

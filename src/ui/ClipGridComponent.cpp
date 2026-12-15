@@ -6,6 +6,7 @@
 #include "ui/PaintAB.h"
 #include "ui/PlaylistComponent.h"
 #include "core/SectionOps.h" // round 190ol (P1: scenes from sections)
+#include "core/Onboarding.h" // round 190yv (d7af48: the empty grid's fill card reads the same empty states)
 #include "ui/PluginOffTag.h"
 #include "core/CrossPaste.h"   // issue #232 stage 2 (round 190nz)
 #include "ui/WindowClipboard.h"
@@ -75,6 +76,10 @@ struct LookMetric
 const LookMetric headerHeight { 26, 19 }, rowHeight { 24, 18 }, columnWidth { 104, 76 }, launchZone { 20, 17 };
 // the scene column: Live's 84 px cells after a 2 px separator (round 190ia CL-14b, live-session.png x 1540..1625)
 int sceneBaseWidthNow() noexcept { return liveLook() ? 86 : 128; }
+// round 190yv (5701b1): Live puts a 3 px #242424 divider between the tracks and the first return track (columns have 2 px):
+// design190ia live-session.png x 1387..1389 after a cut column, raw/v03.png x 1330..1332 after the empty area,
+// als035_190xe live-rt-patience-session.png x 1330..1332 after the cut "Rainstorm"; header, slots and mixer alike
+constexpr int liveReturnsDivider = 3;
 constexpr int minColumns = 8, minRows = 8;
 // round 190bv: the row under the slots with each track's stop and arm buttons
 const LookMetric statusHeight { 22, 19 };
@@ -163,6 +168,107 @@ std::uint64_t copiedSlotStamp = 0;
 // (round 190lx, DL-29: a rectangle of slots copied or cut; the Playlist's clipboard gets its first clip)
 std::optional<session::SlotBlock> copiedBlock;
 
+// Round 190yv (d7af48): a song whose clips are all in the Arrangement (an .flp opened in the Clip-launch layout) shows an
+// empty grid. This card over the slots says how to fill it, with the existing commands as its button: Create scenes from
+// sections (core/SectionOps.h; the grid menu's item), or with only markers the Sections lane's Sections from markers and
+// then Create scenes from sections in one step (the Sections lane is off in Clip-launch). Without sections or markers it
+// explains the first step in words. Gone as soon as a slot holds a clip. LYNX's own help: Live
+// has no such card (its sets never come from FL), so it takes the grid's look and no new design of its own.
+bool fillHintOn = true;
+class FillHint final : public juce::Component
+{
+public:
+    enum class Step { none, scenesFromSections, scenesFromMarkers, byHand };
+    std::function<void (Step)> onRun;
+
+    FillHint()
+    {
+        setInterceptsMouseClicks (true, true); // (a click on the card never reaches the slot under it)
+        // (the grid repaints its playhead column and launched slots many times a second; the card over them then costs
+        // one image copy instead of its text again: the paint gate's clip grid views, round 190yv)
+        setBufferedToImage (true);
+        setOpaque (true); // (it fills its whole box: the grid under it is not painted there)
+        button.setWantsKeyboardFocus (false);   // (the grid keeps its keys)
+        addChildComponent (button);
+        button.onClick = [this] {
+            if (onRun != nullptr)
+                onRun (step);
+        };
+    }
+    Step getStep() const noexcept { return step; }
+    void setStep (Step s)
+    {
+        if (s == step)
+            return;
+        step = s;
+        button.setButtonText (s == Step::scenesFromSections ? tr ("Create scenes from sections") : s == Step::scenesFromMarkers ? tr ("Create scenes from markers") : juce::String());
+        button.setVisible (s == Step::scenesFromSections || s == Step::scenesFromMarkers);
+        setTitle (title());
+        setDescription (text());
+        resized();
+        repaint();
+    }
+    // the card's height at this width (the text wraps)
+    int heightFor (int width) const
+    {
+        const auto inner = (float) juce::jmax (40, width - 2 * pad);
+        auto h = pad + (int) std::ceil (layoutOf (title(), titleFont(), inner).getHeight()) + 6 + (int) std::ceil (layoutOf (text(), textFont(), inner).getHeight()) + pad;
+        if (button.isVisible())
+            h += 10 + buttonHeight;
+        return h;
+    }
+    void paint (juce::Graphics& g) override
+    {
+        namespace c = theme::colour;
+        namespace lv = theme::livelook;
+        const auto live = liveLook();
+        const auto box = getLocalBounds();
+        g.setColour (live ? lv::raised : c::bg3);
+        g.fillRect (box);
+        g.setColour (live ? lv::separator : c::border);
+        g.drawRect (box, 1);
+        const auto inner = box.reduced (pad);
+        const auto head = layoutOf (title(), titleFont(), (float) inner.getWidth(), live ? lv::text.brighter (0.4f) : c::textPrimary);
+        head.draw (g, inner.toFloat().withHeight (head.getHeight()));
+        const auto body = layoutOf (text(), textFont(), (float) inner.getWidth(), live ? lv::text : c::textSecondary);
+        body.draw (g, inner.toFloat().withTrimmedTop (head.getHeight() + 6.0f).withHeight (body.getHeight()));
+    }
+    void resized() override
+    {
+        const auto w = juce::jmin (getWidth() - 2 * pad, juce::jmax (160, button.getBestWidthForHeight (buttonHeight) + 24));
+        button.setBounds ((getWidth() - w) / 2, getHeight() - pad - buttonHeight, w, buttonHeight);
+    }
+
+private:
+    static constexpr int pad = 14, buttonHeight = 26;
+    Step step = Step::none;
+    juce::TextButton button;
+    static juce::Font titleFont() { return theme::font (theme::type::body, true); }
+    static juce::Font textFont() { return theme::font (theme::type::small); }
+    juce::String title() const { return tr ("This song's clips are in the Arrangement"); }
+    juce::String text() const
+    {
+        switch (step)
+        {
+            case Step::scenesFromSections: return tr ("Make one scene per section, with each track's clip from that section in its slot.");
+            case Step::scenesFromMarkers: return tr ("Make one scene per marker, with each track's clip from there in its slot.");
+            case Step::byHand: return tr ("Drag clips from the Arrangement into the slots, or add markers on its ruler to make scenes from them.");
+            case Step::none: break;
+        }
+        return {};
+    }
+    static juce::TextLayout layoutOf (const juce::String& s, const juce::Font& f, float width, juce::Colour colour = juce::Colours::white)
+    {
+        juce::AttributedString a;
+        a.append (s, f, colour);
+        a.setJustification (juce::Justification::centredTop);
+        a.setWordWrap (juce::AttributedString::byWord);
+        juce::TextLayout layout;
+        layout.createLayout (a, juce::jmax (1.0f, width));
+        return layout;
+    }
+};
+
 class ClipGridComponent final : public juce::Component,
                                 public ui::HintSource,
                                 public mapmode::SpotSource,
@@ -190,6 +296,8 @@ public:
             addAndMakeVisible (*b);
             b->setConnectedEdges (0);
         }
+        addChildComponent (fillHint); // round 190yv (d7af48)
+        fillHint.onRun = [this] (FillHint::Step step) { runFillHint (step); };
         addAndMakeVisible (sessionRecord);
         sessionRecord.setTitle (tr ("Session Record"));
         sessionRecord.setTooltip (tr ("Session Record: armed tracks record into the selected scene; while their clips play, notes are added to them (overdub)"));
@@ -219,7 +327,7 @@ public:
         backToPlaylist.setTooltip (tr ("Tracks that launched a clip stay silent in the Playlist until this is pressed"));
         backToPlaylist.onClick = [this] { engine.launcherCommand ({ launcher::Command::Type::backToArrangement }); };
         addAndMakeVisible (globalQuant);
-        globalQuant.setTooltip (tr ("Launch quantisation: when a launched clip starts"));
+        globalQuant.setTooltip (tr ("Launch quantization: when a launched clip starts"));
         int id = 1;
         for (const auto& [q, name] : quantNames)
         {
@@ -258,29 +366,42 @@ public:
         mixer->setBounds (0, cells.getBottom() + statusHeight + mapStripNow(), getWidth(), mixerHeight());
         clampScroll();
         syncControls();
+        syncFillHint (true); // round 190yv (d7af48)
     }
 
     void paint (juce::Graphics& g) override
     {
         namespace c = theme::colour;
         const auto live = liveLook();
-        g.fillAll (live ? theme::livelook::separator : c::bg1);
         const auto* grid = gridOf();
         if (grid == nullptr)
+        {
+            g.fillAll (live ? theme::livelook::separator : c::bg1);
             return;
+        }
         const auto* state = engine.launcherState();
         const auto& song = engine.getSong();
         const auto cells = cellArea();
         const auto columns = columnCount();
         const auto scenes = rowCount();
+        // round 190yv (5701b1): Live's empty area right of the last track, from the top: #363636 over the header row too, with
+        // no separator down to the mixer (raw/v03.png x 389..1329, y 90..797), then the divider before the returns. The
+        // background is not painted under it first (the paint gate's clip grid frames)
+        const auto lastX = columnX (columns);
+        const auto rest = live && lastX < cells.getRight() ? juce::Rectangle<int> (lastX, 0, cells.getRight() - lastX, cells.getBottom() + statusHeight)
+                                                           : juce::Rectangle<int>();
+        {
+            juce::Graphics::ScopedSaveState save (g);
+            if (! rest.isEmpty())
+                g.excludeClipRegion (rest);
+            g.fillAll (live ? theme::livelook::separator : c::bg1);
+        }
         if (live)
         {
             // Live (round 190ig, CL-8/CL-9; live190cw session190bv-02a): right of the last track the Session is #363636,
             // the selected scene's row crossing it in #464646
-            const auto lastX = columnX (columns);
-            if (lastX < cells.getRight())
+            if (! rest.isEmpty())
             {
-                const juce::Rectangle<int> rest (lastX, headerHeight, cells.getRight() - lastX, cells.getHeight() + statusHeight);
                 g.setColour (theme::livelook::surface);
                 g.fillRect (rest);
                 if (selectedScene >= 0 && selectedScene < scenes)
@@ -337,7 +458,9 @@ public:
             }
             // Round 190wt (audit W3, C-clipGrid C01): a column cut by the fixed Returns / Main no longer runs into them: a
             // short shade and a dark line mark the cut edge (the scroll bar reaches the rest)
-            for (int t = firstColumn(); t < columns && columnX (t) < cells.getRight(); t = nextShown (t))
+            // round 190yv (5701b1): Live's look draws no shade: its cut column ends at the divider before the returns
+            // (live-rt-patience-session.png, "Rainstorm"), or at the Main column's separator
+            for (int t = firstColumn(); ! live && t < columns && columnX (t) < cells.getRight(); t = nextShown (t))
                 if (columnX (t) + (int) columnWidth > cells.getRight() + 1)
                 {
                     const auto edge = (float) cells.getRight();
@@ -390,7 +513,14 @@ public:
         }
         paintMapStrip (g); // (round 190kc)
         g.setColour (live ? theme::livelook::separator : c::border); // (the status row's top edge, across the tracks and the scene column)
-        g.fillRect (0, cells.getBottom(), getWidth(), 1);
+        if (const auto emptyFrom = columnX (columns); live && emptyFrom < cells.getRight())
+        {
+            // round 190yv (5701b1): not across Live's empty area right of the last track (raw/v03.png: flat #363636)
+            g.fillRect (0, cells.getBottom(), juce::jmax (0, emptyFrom), 1);
+            g.fillRect (cells.getRight(), cells.getBottom(), getWidth() - cells.getRight(), 1);
+        }
+        else
+            g.fillRect (0, cells.getBottom(), getWidth(), 1);
         // a clip or a file dragged over a slot: where it would land
         if (dropTrack >= 0 && dropScene >= 0)
         {
@@ -1337,7 +1467,7 @@ public:
             if (x >= columnWidth - armWidth - 6 && ! mixer->armsShown())
                 hint.text = tr ("Arm Session Recording: [LMB] arms this track (the others disarm)  [Ctrl][LMB] keeps the others armed");
             else if (x < launchZone)
-                hint.text = tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantisation)");
+                hint.text = tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantization)");
             else
                 hint.text = tr ("Track status: the playing clip's loop count, position and length (a one-shot clip: the time left)");
             return hint;
@@ -1360,11 +1490,11 @@ public:
             const auto onButton = p.x - columnX (hit.track) < launchZone;
             if (clip == nullptr)
                 hint.text = engine.isGridTrackArmed (hit.track) ? tr ("Clip Record button: [LMB] records a new clip into this slot")
-                            : onButton ? tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantisation)")
+                            : onButton ? tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantization)")
                                        : tr ("Empty slot: drop a clip, a pattern or a sample here  [2xLMB] a new empty MIDI clip  [Alt][2xLMB] the current pattern  [RMB] slot menu");
             else
             {
-                hint.text = onButton ? tr ("Clip Launch button: [LMB] launches the clip (at the launch quantisation)  [Enter] launches the selected clip")
+                hint.text = onButton ? tr ("Clip Launch button: [LMB] launches the clip (at the launch quantization)  [Enter] launches the selected clip")
                                      : tr ("Clip: [LMB] selects it, drag moves it ([Ctrl] copies)  [2xLMB] opens it  [RMB] clip menu");
                 if (! onButton && sessionkeys::defaultKeyActs (sessionkeys::Command::gridDeactivateClip)) // (round 190im, R12)
                     hint.text << "  " << tr ("[0] deactivates / activates it");
@@ -1430,6 +1560,54 @@ private:
     juce::TextButton stopAll, backToPlaylist, grooves, mixerButton;
     juce::ScrollBar hScroll { false }, vScroll { true }; // round 190wt
     bool scrollBarsUpdating = false;
+    // round 190yv (d7af48): the card over an empty grid of a song whose clips are in the Arrangement
+    FillHint fillHint;
+    std::uint64_t fillHintStamp = ~std::uint64_t (0);
+public:
+    void syncFillHint (bool force = false)
+    {
+        const auto stamp = engine.getSongStamp();
+        if (! force && stamp == fillHintStamp)
+            return;
+        fillHintStamp = stamp;
+        const auto& song = engine.getSong();
+        auto step = FillHint::Step::none;
+        if (fillHintOn && ! onboarding::gridHasClip (song) && ! onboarding::playlistEmpty (song))
+            step = ! song.sections().empty() ? FillHint::Step::scenesFromSections
+                 : std::any_of (song.markers().begin(), song.markers().end(), [] (const Marker& m) { return sections::isPlainMarker (m); })
+                     ? FillHint::Step::scenesFromMarkers
+                     : FillHint::Step::byHand;
+        fillHint.setStep (step);
+        placeFillHint();
+    }
+    // centred over the slots; hidden when the slots are too small for it
+    void placeFillHint()
+    {
+        const auto cells = cellArea();
+        const auto w = juce::jmin (420, cells.getWidth() - 24);
+        const auto h = w > 0 ? fillHint.heightFor (w) : 0;
+        const auto fits = fillHint.getStep() != FillHint::Step::none && w >= 240 && cells.getHeight() >= h + 16;
+        if (fits)
+            fillHint.setBounds (juce::Rectangle<int> (w, h).withCentre (cells.getCentre()));
+        fillHint.setVisible (fits);
+    }
+    void runFillHint (FillHint::Step step)
+    {
+        if (step == FillHint::Step::scenesFromSections)
+            engine.editSong ([] (Song& s) { sections::createScenes (s); }); // (the grid menu's Create scenes from sections)
+        else if (step == FillHint::Step::scenesFromMarkers)
+            engine.editSong ([] (Song& s) { // (the Sections lane's Sections from markers, then Create scenes from sections: one undo step)
+                if (sections::fromMarkers (s) > 0)
+                    sections::createScenes (s);
+            });
+        clampScroll();
+        syncFillHint (true);
+        repaint();
+    }
+    FillHint& fillHintForCheck() noexcept { return fillHint; }
+    // round 190yv (5701b1): the width that shows every track column, the returns and the Main column (the Both split's hook)
+    int wantedWidth() const { return shownColumns() * (int) columnWidth + returnsWidthNow() + sceneWidthNow(); }
+private:
     std::unique_ptr<SessionMixerComponent> mixer;
     RingButton sessionRecord;
     juce::ComboBox globalQuant;
@@ -1666,7 +1844,9 @@ public:
     // Round 190kc: Live's return tracks as columns between the tracks and the Main column (no slots; their strips are in
     // the Session mixer under them), as View › Mixer Controls › Return Tracks shows them
     int returnColumnsNow() const { return SessionMixerComponent::returnColumnsFor (engine.getSong()); }
-    int returnsWidthNow() const { return returnColumnsNow() * columnWidth; }
+    // round 190yv (5701b1): Live's divider left of the returns (Live's look, while returns show; the grid's own background)
+    int returnsDividerNow() const { return liveLook() && returnColumnsNow() > 0 ? liveReturnsDivider : 0; }
+    int returnsWidthNow() const { return returnColumnsNow() * columnWidth + returnsDividerNow(); }
     int sceneX() const { return cellArea().getRight() + returnsWidthNow(); }
     juce::Rectangle<int> cellArea() const
     {
@@ -1681,7 +1861,8 @@ public:
     void syncMixer()
     {
         if (mixer != nullptr)
-            mixer->setColumns (shownColumns(), columnWidth, scrollX, cellArea().getRight(), sceneWidthNow(), returnColumnsNow(), columnMap().columnTracks);
+            mixer->setColumns (shownColumns(), columnWidth, scrollX, cellArea().getRight(), sceneWidthNow(), returnColumnsNow(), columnMap().columnTracks,
+                               returnsDividerNow()); // round 190yv (5701b1): the mixer's returns after the same divider
     }
     int poolHeight() const
     {
@@ -1734,6 +1915,8 @@ public:
     }
     void setDeviceDropTrack (int t)
     {
+        if (mixer != nullptr)
+            mixer->setDropTrack (t); // (round 190zc: its strip lights too, bb677d)
         if (t != deviceDropTrack)
         {
             deviceDropTrack = t;
@@ -2194,7 +2377,8 @@ public:
         namespace lv = theme::livelook;
         for (int k = 0; k < count && k < (int) returns.size(); ++k)
         {
-            const juce::Rectangle<int> column (cells.getRight() + k * columnWidth, 0, columnWidth, cells.getBottom() + statusHeight);
+            // round 190yv (5701b1): right of Live's divider (its pixels stay the background's #242424)
+            const juce::Rectangle<int> column (cells.getRight() + returnsDividerNow() + k * columnWidth, 0, columnWidth, cells.getBottom() + statusHeight);
             if (ui::paintCache() && ! g.clipRegionIntersects (column))
                 continue;
             const auto& m = song.mixer[(std::size_t) returns[(std::size_t) k]];
@@ -2927,7 +3111,7 @@ public:
             quant.addItem ((q == LaunchQuant::global || q <= LaunchQuant::bar) ? tr (name) : juce::String (name), true, slot->quant == q, [this, track, scene, q = q] {
                 editSlot (track, scene, [q] (ClipGridSlot& s) { s.quant = q; });
             });
-        menu.addSubMenu (tr ("Launch quantisation"), quant);
+        menu.addSubMenu (tr ("Launch quantization"), quant);
         juce::PopupMenu modes;
         for (const auto& [m, name] : modeNames)
             modes.addItem (tr (name), true, slot->mode == m, [this, track, scene, m = m] { editSlot (track, scene, [m] (ClipGridSlot& s) { s.mode = m; }); });
@@ -4064,6 +4248,7 @@ private:
     void timerCallback()
     {
         syncControls();
+        syncFillHint(); // round 190yv (d7af48: only when the song changed)
         syncMixer();
         if (mixer != nullptr)
         {
@@ -4663,6 +4848,47 @@ bool& clipGridSceneTempoShown()
 bool& clipGridSelectNextOnLaunch() { return selectNextOnLaunch; }
 bool& clipGridSelectOnLaunch() { return selectOnLaunch; } // round 190ta
 bool& clipGridRecordOnSceneLaunch() { return recordOnSceneLaunch; }
+
+// round 190yv (d7af48): the empty grid's fill card (on by default; the hook for Settings' empty-state hints)
+bool& clipGridFillHintEnabled() { return fillHintOn; }
+
+juce::String clipGridFillHintForCheck (juce::Component& grid)
+{
+    auto* g = dynamic_cast<ClipGridComponent*> (&grid);
+    if (g == nullptr)
+        return {};
+    g->syncFillHint (true);
+    const auto& hint = g->fillHintForCheck();
+    if (! hint.isVisible())
+        return {};
+    switch (hint.getStep())
+    {
+        case FillHint::Step::scenesFromSections: return "scenesFromSections";
+        case FillHint::Step::scenesFromMarkers: return "scenesFromMarkers";
+        case FillHint::Step::byHand: return "byHand";
+        case FillHint::Step::none: break;
+    }
+    return {};
+}
+
+bool runClipGridFillHintForCheck (juce::Component& grid)
+{
+    auto* g = dynamic_cast<ClipGridComponent*> (&grid);
+    if (g == nullptr || ! g->fillHintForCheck().isVisible())
+        return false;
+    const auto step = g->fillHintForCheck().getStep();
+    if (step != FillHint::Step::scenesFromSections && step != FillHint::Step::scenesFromMarkers)
+        return false;
+    g->runFillHint (step);
+    return true;
+}
+
+// round 190yv (5701b1): the width that shows every column, the returns and the Main column (0: not the grid)
+int clipGridWantedWidth (juce::Component& grid)
+{
+    auto* g = dynamic_cast<ClipGridComponent*> (&grid);
+    return g != nullptr ? g->wantedWidth() : 0;
+}
 
 void refreshClipGrid (juce::Component& grid)
 {

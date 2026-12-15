@@ -60,7 +60,7 @@ Om een geluid toe te voegen dat er niet is, klik je op het vak `+ kanaal toevoeg
 | Playlist | `F5` | Toont of verbergt de Playlist |
 | Pattern- of Song-modus | `L` | Wisselt wat `Space` afspeelt |
 | Mixer | `F9` | Toont of verbergt de Mixer |
-| Naar vrij mixerspoor leiden | `Ctrl+L` | Geeft de geselecteerde kanalen hun eigen Mixer-inserts |
+| Naar vrije mixertrack leiden | `Ctrl+L` | Geeft de geselecteerde kanalen hun eigen Mixer-inserts |
 | Opslaan | `Ctrl+S` | Slaat het project op als `.lynx` |
 | Exporteren | `Ctrl+R` | Opent het exportvenster met het laatst gebruikte formaat |
 

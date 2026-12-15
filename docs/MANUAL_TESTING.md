@@ -41,6 +41,16 @@ What the automated tests don't cover: hearing the sound on a real audio device a
   in one process" (round 190jg): fewer child processes; a crash mutes every plugin of that process (the notice names
   them) and Reload brings them all back. Measure with `LYNX --sandboxbench <plugin> report.txt` and
   `LYNX --sandboxgrouptest <plugin> report.txt --crash "LYNX Test Crash.clap"`.
+- Known issue (audit 0.1.35, rows H-pluginState a4993d / H-vst3 c10a70): in the hosting matrix of 2026-12-08, Valhalla
+  SpaceModulator VST3 came back from its saved state 1.4 dB different (and 2 bytes shorter) on the first pass only; the rerun
+  was identical. Still open: is it the plugin's free-running modulation phase or a state-order race in LYNX? To tell, run
+  its state case 10 times on Windows, one output folder per run (the tool skips a plugin it already has a row for):
+  `scripts/audit/audit-hosting.py run --app <LYNX.exe> --windows --list valhalla.txt --out <dir>/run<N> --cases load,state`
+  with `valhalla.txt` naming `C:\Program Files\Common Files\VST3\ValhallaSpaceModulator.vst3`, under the GUI lock
+  (lynxgui-launch.ps1). Ten identical states and outputs: close it as the plugin's randomness; any difference: a LYNX bug.
+- The 32-bit bridge (`LYNX-bridge32.exe`) costs about 0.023 to 0.034 ms per 256-sample block more than the same plugin in
+  LYNX's process, the same as a 64-bit plugin in a separate process, and adds no latency (`LYNX --bridge32test`, round
+  176a, 2 runs on the test PC). Re-measure after bridge changes.
 
 ## 5. Audio
 - *Audio…*: "Windows Audio", "Windows Audio (Exclusive Mode)" and "Low Latency Mode" are listed; check latency

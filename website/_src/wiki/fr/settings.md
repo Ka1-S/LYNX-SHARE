@@ -1,5 +1,5 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page Général de la fenêtre Réglages, avec les onglets de page en haut](/assets/img/wiki/settings-general.webp)
@@ -72,7 +72,8 @@ La fenêtre Réglages a huit pages : Audio, MIDI, Général, Thème, Fichiers, E
 | `Remplacer les plugins manquants par des équivalents LYNX SHARE` | Actif par défaut. Quand un projet utilise un plugin tiers qui n'est pas installé, le remplaçant de LYNX SHARE se charge avec des réglages équivalents quand il en existe un. Le projet garde le plugin d'origine et le réutilise dès qu'il est installé |
 | `Limiter le nombre d'éditeurs de plugins ouverts` | 25 fenêtres d'éditeur de plugin au plus restent ouvertes. Actif par défaut |
 | `Rapports de plantage` | Demander après un plantage ou un blocage (par défaut), toujours envoyer ou ne jamais envoyer |
-| `Rechercher automatiquement les mises à jour` | La recherche de mises à jour au démarrage, avec `Rechercher maintenant` |
+| `Rechercher automatiquement les mises à jour` | La recherche de mises à jour au démarrage, avec `Rechercher maintenant`. Quand la dernière recherche automatique a échoué, une ligne en dessous indique quand et pourquoi |
+| `Mode hors ligne (aucune connexion réseau)` | Pas de recherche de mises à jour, d'envoi de rapports de plantage, de téléchargement de modèles ni de session live, dès que vous l'activez et à chaque démarrage. Le titre de la fenêtre indique `(hors ligne)`, et les liens web sont copiés au lieu d'ouvrir votre navigateur. `LYNX_OFFLINE=1` ou `--offline` l'activent pour un seul lancement |
 
 ## Thème
 

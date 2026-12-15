@@ -28,7 +28,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ## 須知
 
-- 沒有任何東西被拿走：通道機架、鋼琴捲簾、播放清單和混音器都只要點一下就能開啟。
+- 沒有任何東西被拿走：通道機架、鋼琴捲軸、播放清單和混音器都只要點一下就能開啟。
 - 同一個選單隨時可以切換回 Pattern 版面。
 
 另外兩種見[版面](/wiki/layouts/)。

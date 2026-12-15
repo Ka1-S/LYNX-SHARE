@@ -1,5 +1,5 @@
 ---
-source: 9385f9d67f
+source: 2ade46d778
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman Audio di jendela Settings, belum ada perangkat output yang dipilih](/assets/img/wiki/settings-audio.webp)
@@ -16,7 +16,7 @@ Halaman Audio di jendela Settings menentukan ke mana suara keluar dan dari mana 
 
 ## Driver
 
-Kotak `Driver` mencantumkan jenis driver di sistemmu.
+Kotak `Driver` mencantumkan jenis driver di sistem Anda.
 
 | Sistem | Driver | Fungsinya |
 |---|---|---|
@@ -31,9 +31,9 @@ Kotak `Driver` mencantumkan jenis driver di sistemmu.
 | Linux | JACK / PipeWire | Untuk server JACK yang sedang berjalan, atau PipeWire dengan `pipewire-jack` |
 | Linux | ALSA | Berbicara langsung dengan kartu suara. `default` atau `pipewire` berbagi perangkat, sedangkan perangkat `hw:` mengambil kartunya untuk LYNX SHARE sendiri |
 
-Di Linux, saat pertama kali dijalankan, LYNX SHARE membuka yang pertama dari PipeWire, JACK dan ALSA yang punya perangkat. Pilihan yang tersimpan dipertahankan.
+Di Linux, saat pertama kali dijalankan, LYNX SHARE membuka yang pertama dari PipeWire, JACK dan ALSA yang memiliki perangkat. Pilihan yang tersimpan dipertahankan.
 
-`JACK / PipeWire` memerlukan server JACK yang sedang berjalan (jackd atau jackdbus), atau PipeWire dengan `pipewire-jack`. Pilih `ALSA` dan perangkat `hw:` untuk latensi terendah langsung ke kartu suara. Panduan Linux, [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md), punya rinciannya: penyiapan prioritas real-time, catatan Flatpak (tidak ada klien JACK mandiri) dan bagaimana LYNX SHARE tampil di alat PipeWire.
+`JACK / PipeWire` memerlukan server JACK yang sedang berjalan (jackd atau jackdbus), atau PipeWire dengan `pipewire-jack`. Pilih `ALSA` dan perangkat `hw:` untuk latensi terendah langsung ke kartu suara. Panduan Linux, [docs/LINUX.md](https://github.com/Ka1-S/LYNX-SHARE/blob/main/docs/LINUX.md), memiliki rinciannya: penyiapan prioritas real-time, catatan Flatpak (tidak ada klien JACK mandiri) dan bagaimana LYNX SHARE tampil di alat PipeWire.
 
 ## Pengaturan di halaman ini
 
@@ -43,14 +43,14 @@ Di Linux, saat pertama kali dijalankan, LYNX SHARE membuka yang pertama dari Pip
 | `Perangkat output` | Tempat Master diputar |
 | `Perangkat input` | Sumber untuk rekaman audio dan untuk input insert Mixer. Bawaannya `(tidak ada)` |
 | `Sample rate` | Rate yang ditawarkan perangkat |
-| `Ukuran buffer` | Ukuran yang ditawarkan perangkat, masing-masing dengan latensinya dalam milidetik. Buffer kecil merespons lebih cepat saat kamu bermain. Buffer besar memberi CPU lebih banyak ruang, dengan lebih sedikit bunyi klik |
+| `Ukuran buffer` | Ukuran yang ditawarkan perangkat, masing-masing dengan latensinya dalam milidetik. Buffer kecil merespons lebih cepat saat Anda bermain. Buffer besar memberi CPU lebih banyak ruang, dengan lebih sedikit bunyi klik |
 | `Pengaturan driver...` | Membuka jendela milik driver itu sendiri (driver ASIO) |
 | `Putar suara uji` | Memutar suara uji lewat perangkat output |
 | `Rekam audio input` | Merekam dua channel input pertama ke insert baru kalau tidak ada insert yang disiagakan |
 | `Format file` | Rekaman berupa WAV 24-bit atau WAV 32-bit float, dengan sample rate perangkat |
-| `Ukur round trip` | Memutar 8 klik dari `Output ping` ke `Input ping` lewat kabel atau loopback, lalu mengukur jedanya supaya take jatuh di tempat kamu memainkannya |
+| `Ukur round trip` | Memutar 8 klik dari `Output ping` ke `Input ping` lewat kabel atau loopback, lalu mengukur jedanya supaya take jatuh di tempat Anda memainkannya |
 | `Penyesuaian halus (sample)` | Menggeser setiap take baru. Nilai positif berarti lebih awal di Playlist |
-| `Trek metronom` | Track Mixer tempat metronom diputar. `---` berarti Master. Klik tidak pernah ikut dalam ekspor |
+| `Track metronom` | Track Mixer tempat metronom diputar. `---` berarti Master. Klik tidak pernah ikut dalam ekspor |
 | `Putar not terpotong saat transport` | Memainkan not yang melewati posisi awal |
 | `Reset plugin saat transport` | Menghapus ekor efek saat pemutaran dimulai atau melompat |
 
@@ -62,18 +62,18 @@ Buffer kecil bagus untuk bermain, tetapi memberi komputer waktu yang sangat sedi
 
 Saat menyala, bagian proyek yang tidak dimainkan langsung oleh siapa pun dirender sedikit lebih awal, di thread lain, dan ditaruh dalam antrean tunggu. Audio callback, kode yang dipanggil perangkat suara, lalu hanya perlu memainkan bagian live dan mencampur apa yang sudah siap. Suaranya sama persis bit demi bit seperti tanpa fitur ini. Yang berubah hanya kapan pekerjaannya dilakukan.
 
-Beberapa hal selalu tetap real-time, jadi kamu mendengarnya seketika:
+Beberapa hal selalu tetap real-time, jadi Anda mendengarnya seketika:
 
 - insert dengan input audio, output hardware atau insert hardware, dan insert yang sedang merekam
-- channel yang sedang kamu mainkan: channel terpilih, not dari keyboard MIDI, apa pun yang baru kamu mainkan
+- channel yang sedang Anda mainkan: channel terpilih, not dari keyboard MIDI, apa pun yang baru Anda mainkan
 - Master dan semua yang diberi makan oleh bagian live, seperti send
 - metronom dan jendela plugin yang menampilkan meter live
 
-Untuk sisanya, perubahan yang dibuat saat memutar terdengar sedikit terlambat: gerakan knob, gerakan fader, not yang kamu edit di pattern, atau jendela milik plugin itu sendiri. Paling lama sekitar 25 ms. Selama kamu terus memutar knob, jedanya menyusut menjadi sekitar satu buffer, dan kembali membesar seperempat detik setelah kamu berhenti.
+Untuk sisanya, perubahan yang dibuat saat memutar terdengar sedikit terlambat: gerakan knob, gerakan fader, not yang Anda edit di pattern, atau jendela milik plugin itu sendiri. Paling lama sekitar 25 ms. Selama Anda terus memutar knob, jedanya menyusut menjadi sekitar satu buffer, dan kembali membesar seperempat detik setelah Anda berhenti.
 
 Berhenti atau melompat-lompat di dalam lagu membuang apa yang sudah dirender lebih awal. Ekspor offline tidak pernah memakai render ahead.
 
-Matikan jika kamu butuh suatu edit terdengar pada saat yang sama di buffer besar, atau jika ingin menguji sesuatu terhadap jalur real-time biasa. Kalau proyekmu sudah berjalan baik pada ukuran buffermu, kamu tidak akan melihat perbedaan.
+Matikan jika Anda butuh suatu edit terdengar pada saat yang sama di buffer besar, atau jika ingin menguji sesuatu terhadap jalur real-time biasa. Kalau proyek Anda sudah berjalan baik pada ukuran buffer Anda, Anda tidak akan melihat perbedaan.
 
 Belum ada tanda di layar yang menunjukkan kapan render ahead bekerja.
 
@@ -82,21 +82,21 @@ Belum ada tanda di layar yang menunjukkan kapan render ahead bekerja.
 - Lihat `Status` dulu. Kalau tidak ada perangkat yang terbuka, pilih perangkat output.
 - Coba driver lain. Di Windows, `Windows Audio (bersama)` membuat program lain tetap bersuara, dan `DirectSound (lama)` ada untuk saat yang lain gagal.
 - Periksa fader Master di [Mixer](/wiki/mixer/) dan knob `MASTER` di toolbar.
-- Dalam mode Pattern hanya pattern saat ini yang diputar. Kalau kosong, kamu tidak mendengar apa-apa. Tekan `L` untuk mode Song.
+- Dalam mode Pattern hanya pattern saat ini yang diputar. Kalau kosong, Anda tidak mendengar apa-apa. Tekan `L` untuk mode Song.
 - Di Linux, kalau suara putus-putus, `Status` menunjukkan apakah thread audio mendapat prioritas real-time. Solusinya ada di [Pemecahan masalah](/wiki/troubleshooting/).
 
 ## Kalau perangkat audio berhenti
 
-Audio interface bisa menghilang di tengah sesi: kabel USB tercabut, driver restart, atau sistem melepas perangkatnya. LYNX SHARE memantau hal ini dan tidak membiarkanmu menebak-nebak.
+Audio interface bisa menghilang di tengah sesi: kabel USB tercabut, driver restart, atau sistem melepas perangkatnya. LYNX SHARE memantau hal ini dan tidak membiarkan Anda menebak-nebak.
 
 Yang terjadi:
 
 1. LYNX SHARE menampilkan pemberitahuan, `The audio device {name} stopped`, dengan nama perangkatnya.
-2. Kalau kamu sedang merekam, perekaman berhenti dan take-nya disimpan. Pemberitahuan menyebutkannya: `Recording stopped and the take is kept.` Apa yang sempat masuk ke file sebelum perangkat hilang ada di dalam take.
-3. Sementara itu sistem mungkin beralih ke output bawaannya. LYNX SHARE tidak menganggap itu pilihanmu.
+2. Kalau Anda sedang merekam, perekaman berhenti dan take-nya disimpan. Pemberitahuan menyebutkannya: `Recording stopped and the take is kept.` Apa yang sempat masuk ke file sebelum perangkat hilang ada di dalam take.
+3. Sementara itu sistem mungkin beralih ke output bawaannya. LYNX SHARE tidak menganggap itu pilihan Anda.
 4. Saat perangkat tercantum lagi, LYNX SHARE membukanya kembali dengan driver, sample rate, dan ukuran buffer yang tadi dipakai. Ia mencoba sekitar tiap 2 detik dan menyerah setelah sekitar 20 detik. Pemberitahuan kedua berbunyi `{name} is back: LYNX SHARE uses it again`.
 
-Kalau kamu memilih perangkat lain sendiri di `Opsi › Pengaturan audio...` saat yang pertama hilang, pilihan itu tetap. LYNX SHARE tidak beralih kembali dengan sendirinya.
+Kalau Anda memilih perangkat lain sendiri di `Opsi › Pengaturan audio...` saat yang pertama hilang, pilihan itu tetap. LYNX SHARE tidak beralih kembali dengan sendirinya.
 
 Kalau tidak terbuka kembali dengan sendirinya:
 
@@ -104,18 +104,30 @@ Kalau tidak terbuka kembali dengan sendirinya:
 - Coba kabelnya dan port USB lain, lalu `Segarkan daftar perangkat` di halaman MIDI untuk perangkat MIDI.
 - Dengan driver yang perlu di-restart (misalnya setelah update), pilih perangkat itu lagi setelah me-restart driver atau komputernya.
 
-Perangkat MIDI mengikuti gagasan yang sama. Keyboard yang kamu colok belakangan muncul di daftar `Perangkat input` tanpa restart.
+Perangkat MIDI mengikuti gagasan yang sama. Keyboard yang Anda colok belakangan muncul di daftar `Perangkat input` tanpa restart.
 
-Kalau LYNX SHARE berakhir saat sedang membuka perangkat, misalnya karena driver hang, saat dijalankan berikutnya hal itu dicatat setelah pesan tentang akhir yang tak terduga: `It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.` Pilih perangkat itu lagi di `Opsi › Pengaturan audio...` kalau driver-nya sudah berfungsi. [Pemecahan masalah](/wiki/troubleshooting/) punya lebih banyak.
+Kalau LYNX SHARE berakhir saat sedang membuka perangkat, misalnya karena driver hang, saat dijalankan berikutnya hal itu dicatat setelah pesan tentang akhir yang tak terduga: `It stopped while the audio device {name} was opening, so LYNX SHARE started with the default device this time.` Pilih perangkat itu lagi di `Opsi › Pengaturan audio...` kalau driver-nya sudah berfungsi. [Pemecahan masalah](/wiki/troubleshooting/) memiliki lebih banyak.
 
 ## Baik diketahui
 
 - ASIO hanya ada di Windows.
-- Dengan `Windows Audio (bersama)`, buffer terkecil adalah langkah pencampuran sistem. Catatan di bawah kotak `Driver` menyebut angkanya untuk perangkatmu. Untuk latensi lebih rendah, pakai mode eksklusif atau driver ASIO.
+- Dengan `Windows Audio (bersama)`, buffer terkecil adalah langkah pencampuran sistem. Catatan di bawah kotak `Driver` menyebut angkanya untuk perangkat Anda. Untuk latensi lebih rendah, pakai mode eksklusif atau driver ASIO.
 - Dengan PipeWire, buffer berkisar dari 32 sampai 2048 sample dan sample rate dari 44,1 sampai 192 kHz. Kalau PipeWire mempertahankan rate-nya sendiri, ia me-resample stream LYNX SHARE.
 - Dengan PipeWire, saat perangkat bernama dicabut, LYNX SHARE kembali ke `System default` dan mempertahankan ukuran buffer.
-- `Status` juga menampilkan beban CPU audio dan menghitung dropout (buffer underrun).
-- Kamu bisa menampilkan daftar driver dan perangkat tanpa membuka jendelanya. Lihat `--devices` di [Command line](/wiki/command-line/).
+- Jika PipeWire membuka perangkat tetapi tidak pernah meminta audio dari LYNX SHARE, sebuah pesan memberitahukannya setelah satu setengah detik. Ini terjadi saat tidak ada session manager (WirePlumber) yang berjalan untuk menghubungkan stream. Jalankan, misalnya dengan `systemctl --user start wireplumber`, atau pilih ALSA.
+- `Status` juga menampilkan beban CPU audio dan menghitung dropout (buffer underrun). Dengan input terbuka, ia menampilkan latensi input dan round trip: hasil ukur jika `Ukur round trip` sudah memiliki hasil untuk pengaturan ini, jika tidak angka dari driver.
+- Anda bisa menampilkan daftar driver dan perangkat tanpa membuka jendelanya. Lihat `--devices` di [Command line](/wiki/command-line/).
+
+## Dari FL Studio: opsi buffer-nya
+
+Pengaturan audio FL Studio memiliki empat sakelar buffer. LYNX SHARE tidak memiliki satu pun, dengan alasan berikut:
+
+| FL Studio | Di LYNX SHARE |
+|---|---|
+| `Mix in buffer switch` (ASIO) | Selalu aktif: LYNX SHARE melakukan mix di dalam buffer switch driver |
+| `Triple buffer` (ASIO) | Gunakan `Render lebih dulu (CPU lebih ringan pada buffer kecil)` (aktif secara bawaan) atau buffer yang lebih besar. Keduanya mencegah klik saat CPU hampir penuh |
+| `Use hardware buffer` (Primary Sound Driver) | Windows tidak lagi melakukan mix DirectSound di hardware sejak Vista |
+| `Use 32-bit buffer` (Primary Sound Driver) | `Windows Audio` dan ASIO sudah berjalan dalam 32-bit float. `DirectSound (lama)` tetap 16-bit |
 
 ## Terkait
 

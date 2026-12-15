@@ -19,6 +19,7 @@
 #include "ui/FinishDock.h"
 #include "ui/SimpleTuner.h"
 #include "ui/FirstSongTour.h"
+#include "ui/HintBar.h" // (round 190yv: postNotice)
 #include "ui/I18n.h"
 #include "ui/LoopStarterWindow.h"
 #include "ui/QuickPick.h"
@@ -341,9 +342,10 @@ public:
             if (owner.host.showLoops)
                 owner.host.showLoops();
         };
-        guitar.rightReserve = 168;
         guitarButton.setButtonText (tr ("Guitar"));
         bassButton.setButtonText (trc ("@instrument: Bass"));
+        // (#513, round 190yv: room for both buttons at their text width and the gap between them)
+        guitar.rightReserve = juce::jmax (168, 16 + 2 * (juce::jmax (Tile::reserveFor (guitarButton), Tile::reserveFor (bassButton)) - 16) + buttonGap);
         for (auto* b : { &guitarButton, &bassButton })
         {
             // (round 190jc, SG-14: a secondary choice, not the accent: the chosen one lifted in bg6)
@@ -432,7 +434,7 @@ public:
             const auto both = juce::jmin (340 + 8 + 170, row.getWidth());
             row = row.withSizeKeepingCentre (both, 28);
             tourButton.setBounds (row.removeFromRight (both * 170 / 518));
-            row.removeFromRight (8);
+            row.removeFromRight (buttonGap);
             startFrom.setBounds (row);
         }
         c.removeFromBottom (8);
@@ -457,7 +459,9 @@ public:
         pair (import, loops);
         importFolder.setBounds (import.getLocalBounds().removeFromRight (import.rightReserve).reduced (8, 0).withSizeKeepingCentre (import.rightReserve - 16, 28));
         auto sw = guitar.getLocalBounds().removeFromRight (guitar.rightReserve).reduced (8, 0).withSizeKeepingCentre (guitar.rightReserve - 16, 28);
-        guitarButton.setBounds (sw.removeFromLeft (sw.getWidth() / 2));
+        // (#513, round 190yv: the Guitar | Bass pair keeps the gap of the chooser's other button rows; they touched)
+        guitarButton.setBounds (sw.removeFromLeft ((sw.getWidth() - buttonGap) / 2));
+        sw.removeFromLeft (buttonGap);
         bassButton.setBounds (sw);
 
         // the starter-beat page: the tempo switch, then the starters in three columns (a click adds one)
@@ -524,6 +528,7 @@ private:
     SimpleWorkflow& owner;
     juce::Label title, footer, starterTitle;
     juce::TextButton close, back, guitarButton, bassButton, moreInstruments, samplerKeys, importFolder, startFrom, tourButton;
+    static constexpr int buttonGap = 8; // (between the buttons of a row: Start from | tour, Guitar | Bass)
     juce::ToggleButton useTempo;
     Tile voice, instrument, drums, sampler, guitar, import, loops;
     // A starter beat (round 190jc, SG-15, BandLab's Beat Starters): the genre on the first line, its tempo on the second,
@@ -792,7 +797,7 @@ juce::Component* SimpleWorkflow::startFromForSnapshot()
 void SimpleWorkflow::showFinish()
 {
     if (finishDock == nullptr)
-        finishDock = std::make_unique<FinishDock> (engine, [this] { hideFinish(); }, FinishDock::Saving { host.exportAudio, host.exportOtherApps, host.showReferenceMatch, host.exportQuick });
+        finishDock = std::make_unique<FinishDock> (engine, [this] { hideFinish(); }, FinishDock::Saving { host.exportAudio, host.exportOtherApps, host.showReferenceMatch, host.exportQuick, host.showMaster, host.showReferenceMatchWith });
     static_cast<FinishDock&> (*finishDock).refresh();
     if (host.setSideDock)
         host.setSideDock (finishDock.get(), FinishDock::width);
@@ -1194,10 +1199,12 @@ bool SimpleWorkflow::add (simpletracks::Request request)
     auto trial = engine.getSong();
     if (const auto r = simpletracks::addTrack (trial, request); ! r.ok())
     {
-        const auto text = r.error == simpletracks::Error::mixerFull ? tr ("There are no available mixer tracks.")
-                        : r.error == simpletracks::Error::noFreeTrack ? tr ("No free Playlist track is left.")
-                                                                       : tr ("This sound can't be played as an instrument. Choose another sound.");
-        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("New track"), text);
+        // round 190yv (audit C-simpleTimeline 6b0b29, UX-simpleTimeline-B05): the refusal in plain words with a next step, in
+        // the hint box instead of a modal warning in FL's terms (mixer tracks, Playlist tracks)
+        const auto text = r.error == simpletracks::Error::mixerFull || r.error == simpletracks::Error::noFreeTrack
+                              ? tr ("No room for another track: the song uses every track it can have. Delete a track you don't need, then add it again.")
+                              : tr ("This sound can't be played as an instrument. Choose another sound.");
+        ui::postNotice ({ text, {} }, 6000);
         return false;
     }
     simpletracks::Result r;

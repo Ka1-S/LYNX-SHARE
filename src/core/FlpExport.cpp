@@ -347,6 +347,7 @@ std::int32_t rawValue (const AutomationTarget& t, float v, const Song* song = nu
         case AutomationTargetKind::mixerVolume:
         case AutomationTargetKind::mixerSend: return iround (v * 16000.0);
         case AutomationTargetKind::mixerPan: return iround ((v * 2.0 - 1.0) * 6400.0);
+        case AutomationTargetKind::mixerStereo: return iround ((v * 2.0 - 1.0) * 64.0); // (round 190zc)
         case AutomationTargetKind::effectMix: return iround (v * 12800.0);
         case AutomationTargetKind::tempo: return iround (10000.0 + 512000.0 * v); // BPM × 1000 (issue #86, REA_rodada178a §2)
         default: return iround (v * 65536.0);
@@ -1555,6 +1556,9 @@ struct Converter
                 return id;
             case AutomationTargetKind::mixerPan:
                 id.raw = mixerId (t.index, 0, flp::ControlId::mixerPan);
+                return id;
+            case AutomationTargetKind::mixerStereo: // (round 190zc)
+                id.raw = mixerId (t.index, 0, flp::ControlId::mixerStereo);
                 return id;
             case AutomationTargetKind::mixerSend:
                 id.raw = mixerId (t.index, 0, flp::ControlId::mixerSendBase + t.slot);

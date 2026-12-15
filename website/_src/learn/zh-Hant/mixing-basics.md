@@ -1,5 +1,5 @@
 ---
-source: 75df0b4d2b
+source: b00f9c203e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## 混音器
@@ -27,5 +27,11 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 1. 綠色開關會讓音軌靜音；再點一次就恢復。
 2. `S` 會獨奏音軌：只聽到它。再點一次，就能聽到全部。
 3. 留意主控電平表：讓最響的峰值不要進入紅色區域。
+
+## 餘裕空間
+
+1. 在 LYNX SHARE 內部，軌道或主控可以超過 0 dB 而不受損：混音的運算空間遠大於檔案所能容納的範圍。
+2. 離開 LYNX SHARE 的聲音有上限。音效卡以及 16 位元或 24 位元、MP3、OGG 和 M4A 匯出，會把超過滿刻度的每個取樣削到滿刻度。主控上沒有軟削波器，所以響亮的過載聽起來很刺耳。32 位元浮點 WAV 會保留它們。
+3. 留出幾 dB 的餘裕：把推桿拉低，而不是推高主控，或在主控的最後放一個限制器。
 
 另見[混音器](/wiki/mixer/)。

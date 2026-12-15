@@ -1885,6 +1885,10 @@ struct MixerTrack
     // LYNX's folded mixer group (round 177a, an addition to FL's groups): set on a group's first strip, the group is shown
     // folded — only its bus strip when the group is a summing group, else a slim tab (mixerops::foldView). View only.
     bool folded = false;
+    // Issue #503 (round 190yv, core/TrackSpacers.h; REAPER's "Visual spacer", the Playlist's spacers' twin): an empty band
+    // right of this strip in the Pattern layout's Mixer, to set groups of strips apart. View only, no group meaning (FL's
+    // own Separator above keeps that); saved ("spacerAfter") only when on.
+    bool spacerAfter = false;
     // FL's "Layout › Dock to" (.flp insert flags bits 6-7 = dock 0 left / 1 middle / 2 right): the strip is shown in the
     // left block, the middle or the right block of the mixer
     MixerDock dock = MixerDock::middle;
@@ -2084,7 +2088,10 @@ enum class AutomationTargetKind : std::uint8_t
     // Live's crossfader (round 190kc, the Main track's CrossFade): 0..1 = left..right (Song::crossfader -1..1)
     crossfader,
     // index = modulator (Song::modulators): a Macro modulator's knob (round 190ox; LYNX's own). 0..1 = its value
-    modulatorMacro
+    modulatorMacro,
+    // index = mixer track: its stereo separation knob (round 190zc, audit C-automation a324c5; FL's 0x1FC2, ±64):
+    // 0..1 = MixerTrack::stereo −1..1. New in 0.1.35: no older project holds it, so nothing they play changes
+    mixerStereo
 };
 
 namespace leveladjust

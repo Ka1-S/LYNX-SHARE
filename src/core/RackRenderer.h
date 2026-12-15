@@ -183,6 +183,7 @@ struct RackState
     // keep that). The instrument takes them every block through Instrument::setLevelModOffsets.
     std::vector<std::array<int, 2>> channelModAuto;
     std::vector<int> mixerVolumeAuto, mixerPanAuto;
+    std::vector<int> mixerStereoAuto; // round 190zc (a324c5): the stereo separation knob (FL 0x1FC2)
     std::vector<std::vector<std::array<int, maxEffectParams>>> effectParamAuto; // [track][slot][param] (built-in)
     std::vector<std::vector<int>> effectMixAuto;                                 // [track][slot]: dry/wet
     struct RouteAuto

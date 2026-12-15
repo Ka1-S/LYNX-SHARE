@@ -24,7 +24,7 @@ Ein Kanal mit gehostetem Plugin öffnet stattdessen das eigene Fenster des Plugi
 | `VOL` | Die Lautstärke des Kanals |
 | `PITCH` | Stimmt den Kanal innerhalb des Bereichs, den RANGE festlegt. Der Wert wird in Cent angezeigt |
 | `RANGE` | Wie viele Halbtöne der PITCH-Regler in jede Richtung reicht, 0 bis 48. Standard ist 2 |
-| `TRACK` | Das Mixer-Insert, über das der Kanal spielt. Ziehe daran oder nutze das Mausrad, um ein anderes zu wählen. Doppelklick zeigt dieses Insert im [Mixer](/wiki/mixer/). Sein Rechtsklick-Menü hat `Freien Mixer-Track zuweisen` |
+| `TRACK` | Das Mixer-Insert, über das der Kanal spielt. Ziehe daran oder nutze das Mausrad, um ein anderes zu wählen. Doppelklick zeigt dieses Insert im [Mixer](/wiki/mixer/). Sein Rechtsklick-Menü hat `Freiem Mixer-Insert zuweisen` |
 
 Klicke mit rechts auf einen Regler für sein Wertemenü. PAN, VOL und PITCH lassen sich automatisieren. Halte die Maus über einen Tab, um seinen Namen zu sehen.
 
@@ -34,7 +34,7 @@ Ist das Fenster im Hauptfenster angedockt, hat seine Titelleiste weitere Buttons
 
 | Element | Was es tut |
 |---|---|
-| ▸ (`Plugin-Menü`) | Das Menü des Kanals: `Piano Roll`, `Ersetzen`, `Löschen...`, die Presets, `Umbenennen, Farbe und Symbol...`, `Farbe ändern...`, `Zufällige Farbe`, `Skalierung` und `Abgelöst`. Was das Fenster nicht kann, ist ausgegraut. Seine Spalte `Kanal` hat `Kanalzustand speichern unter...`, `Kanalzustände durchsuchen` und `Zu freier Mixerspur leiten` (`Ctrl+L`) |
+| ▸ (`Plugin-Menü`) | Das Menü des Kanals: `Piano Roll`, `Ersetzen`, `Löschen...`, die Presets, `Umbenennen, Farbe und Symbol...`, `Farbe ändern...`, `Zufällige Farbe`, `Skalierung` und `Abgelöst`. Was das Fenster nicht kann, ist ausgegraut. Seine Spalte `Kanal` hat `Kanalzustand speichern unter...`, `Kanalzustände durchsuchen` und `Zu freiem Mixer-Insert leiten` (`Ctrl+L`) |
 | Zahnrad (`Kopfzeile ein-/ausblenden`) | Blendet die Kopfleiste aus oder ein. Das Fenster jedes Kanals merkt sich die Wahl |
 | `-` (`Auf Titelleiste reduzieren`) | Verkleinert das Fenster auf seine Titelleiste. Ein weiterer Klick zeigt wieder das ganze Fenster. Beim nächsten Mal öffnet sich das Fenster genauso |
 | Presetname und Pfeile | Werden bei Instrumenten mit Presets gezeigt. Klicke auf den Namen für die Liste oder schalte mit den Pfeilen weiter |
@@ -63,7 +63,7 @@ Das Fenster des Samplers behält auf allen Tabs dieselbe Größe. Andere Fenster
 | Zeile `Datei` | Der Load-Button (`Sample-Datei laden... / Sample-Verlauf`), `Sample im Browser finden` und `Sample entfernen` |
 | `Inhalt` | Die Ladeoptionen von FL, für FL-Projekte beibehalten, und der `Declick-Modus` |
 | `Wiedergabe` | `Startversatz`, der Loop-`Start` und -`End`, `Loop-Punkte verwenden` und `Ping-Pong-Loop` |
-| `Time-Stretching` | `Tonhöhe`, `Mult`, `Zeit` und das Feld `Modus`. Siehe [Stretch- und Warp-Modi](/wiki/stretch-and-warp-modes/) |
+| `Time-Stretching` | `Tonhöhe`, `Mul`, `Zeit` und das Feld `Modus`. Siehe [Stretch- und Warp-Modi](/wiki/stretch-and-warp-modes/) |
 | `Vorberechnete Effekte` | `DC-Offset entfernen`, `Normalisieren`, `Rückwärts`, `Polarität umkehren`, `Stereo-Überblendung`, `Stereo tauschen` und die Regler `Smp-Start`, `Länge`, `In`, `Out`, `Crossfade` und `Zuschneiden` |
 | Wellenform | Klicke darauf, um das Sample anzuhören. Das Mausrad zoomt. Ziehe den Startmarker und die Loop-Linien. Das Rechtsklick-Menü hat `Neu laden`, `Speichern unter...`, `Datei finden` und `Im Audio-Editor bearbeiten` |
 

@@ -8,7 +8,7 @@
 <p><code>编辑</code> 菜单会显示每一项将作用的步骤名称，例如 <code>Undo Add notes: Pattern 1</code>。每次撤销或重做之后，提示栏会显示这一步的名称和级别，例如 <code>Level 2/3</code>。</p>
 <p>FL Studio 的另一种撤销模式也在：在 <code>选项 › 常规设置...</code> 中关闭 <code>备用撤销模式</code>。这时 <code>Ctrl+Z</code> 撤销最后一步，再按一次则重做这一步，所以它在最近的两个状态之间切换。<code>Ctrl+Alt+Z</code> (<code>向后撤销</code>) 继续往回走，<code>Ctrl+Y</code> 或 <code>Ctrl+Shift+Z</code> 仍然重做。</p>
 <h2 id="what-is-a-step-and-what-is-not">什么算一步，什么不算</h2>
-<ul><li>对工程的编辑都是步骤：音符、样式、片段、通道、混音台电平和路由、效果器、自动化、速度、静音。</li><li>一次录制是一步。在<a href="/wiki/online-sessions/">在线会话</a>中合并一部分，以及 <code>用这些录音合成</code>，也都是一步。</li><li>不改变工程的操作不算步骤：缩放、滚动、移动窗口，以及程序自己的设置。</li><li>保存和导出不会被撤销。它们写出的文件会保留。</li><li>LYNX SHARE 自己的插件窗口有单独的撤销和重做，用于该插件的更改，位于 A 和 B 设置旁边。</li></ul>
+<ul><li>对工程的编辑都是步骤：音符、样式、片段、通道、混音器电平和路由、效果器、自动化、速度、静音。</li><li>一次录制是一步。在<a href="/wiki/online-sessions/">在线会话</a>中合并一部分，以及 <code>用这些录音合成</code>，也都是一步。</li><li>不改变工程的操作不算步骤：缩放、滚动、移动窗口，以及程序自己的设置。</li><li>保存和导出不会被撤销。它们写出的文件会保留。</li><li>LYNX SHARE 自己的插件窗口有单独的撤销和重做，用于该插件的更改，位于 A 和 B 设置旁边。</li></ul>
 <h2 id="settings">设置</h2>
 <p>两项都在 <code>选项 › 常规设置...</code> 中。</p>
 <div class="tablewrap"><table><thead><tr><th>设置</th><th>作用</th></tr></thead><tbody><tr><td><code>最大撤销次数</code></td><td>保留多少步：25、50、100、200、500 或 1000。默认值为 100</td></tr><tr><td><code>备用撤销模式</code></td><td>默认打开：<code>Ctrl+Z</code> 沿历史记录往回走。关闭：<code>Ctrl+Z</code> 在撤销和重做最后一步之间切换</td></tr></tbody></table></div>

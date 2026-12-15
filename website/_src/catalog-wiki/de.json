@@ -251,7 +251,7 @@
 "Ausgangspegel, Mono- oder Poly-Modus, Legato, die Stimmenzahl (2 bis 12) und die Zahl der gestapelten Stimmen."
 ],
 [
-"Modulation matrix",
+"Modulationsmatrix",
 "Quellen: die Hüllkurven und LFOs jeder Engine, Velocity, Taste, Pitch Bend, Druck, Modulationsrad, Zufall sowie MPE-Notentonhöhe, -Slide und -Druck. Ziele: die Regler beider Engines."
 ]
 ],
@@ -538,7 +538,7 @@
 "Ein tempo-synchroner LFO mit Rate, Form, Betrag und Ziel."
 ],
 [
-"Choir",
+"Chor",
 "Bis zu vier verstimmte Kopien pro Stimme, mit Skalierung, Detune und Stereobreite."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Attack und Release des Hüllkurvenfolgers. USE1 lässt ihn dem Ausgang von Einheit 1 statt dem Plugin-Eingang folgen."
 ],
 [
-"CENTER",
+"MITTE",
 "Entfernt den DC-Offset vom Ausgang."
 ],
 [
@@ -7098,7 +7098,7 @@
 "Release des Lautstärkefolgers."
 ],
 [
-"TNS",
+"SPN",
 "Tension der Lautstärkekurve."
 ],
 [
@@ -8485,7 +8485,7 @@
 "Öffnet den Längen-Dialog."
 ],
 [
-"An Playlist senden",
+"An die Playlist senden",
 "Sendet das Ergebnis als Audioclip an die Playlist."
 ],
 [
@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analysiert ein Sample in Noten und lässt dich Tonhöhe, Formanten, Lautstärke und Timing jeder Note bearbeiten. Wie in FL Studio lässt es Live-Audio unverändert durch. Im Slave-Modus spielt es das bearbeitete Sample ab dem Song-Anfang.",
 "controls": [
 [
@@ -8894,7 +8894,7 @@
 "Ausgangspegel, in dB angezeigt."
 ],
 [
-"Meters",
+"Pegelanzeigen",
 "Zeigen den Pegel des linken und des rechten Kanals."
 ]
 ],
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Einer der VFX-Notenprozessoren aus dem Patcher von FL Studio. Er hat keinen eigenen Klang. Er liest die Notenfarbe jeder eingehenden Note, die ihrem MIDI-Kanal entspricht, und leitet sie weiter. Nutze ihn in einem Patcher zwischen einer Quelle und Instrumenten.",
 "controls": [
 [
@@ -9425,7 +9425,7 @@
 "Der Ausgang, auf dem die Noten dieser Farbe austreten."
 ],
 [
-"Färbung",
+"Farbe",
 "Die Notenfarbe, mit der die Noten austreten."
 ]
 ],
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance ist der eigene Tänzer von LYNX SHARE in der Rolle des gleichnamigen FL-Plugins; sein Editor heißt LYNX Dance. Er macht keinen Ton; die Noten des Kanals wählen die Bewegung. Du kannst den Tänzer ziehen, um ihn zu platzieren, und mit Rechtsklick seine Bewegungen aufrufen. Er kann statt des Tänzers von LYNX SHARE auch ein Sprite-Sheet zeigen, das für Fruity Dance gemacht wurde.",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy ist eine Anzeige, die du auf einen Insert-Slot legst, um das Signal zu beobachten. Sie verändert den Klang nicht. Eine neue startet im Spektrum-Modus, und ein Wave Candy aus einem importierten FL-Studio-Projekt öffnet sich im Anzeigemodus, den sein gespeicherter Zustand zeigt. Die Regler unter dem Display ändern sich mit dem Modus.",
 "controls": [
 [
@@ -10113,7 +10113,7 @@
 "Vektorskop. Länge der Spur und Größe der Punkte."
 ],
 [
-"Färbung",
+"Farbe",
 "Farbton der Kurve. Alle Modi."
 ]
 ],

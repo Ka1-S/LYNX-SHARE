@@ -739,6 +739,9 @@ public:
         std::function<void()> openPalette;                    // Pinned actions › Add...
         std::function<void (int)> renamePin;                  // asks the pin's name
         std::function<juce::String (const std::string&)> pinKeys; // a pin's shortcut, by its id (round 190xm, #425; may be empty)
+        // round 190zc-W (C-customize e8394c): where a pin's action is, in the user's language ("File > Export",
+        // "Piano Roll"); empty: the action isn't there now (its menu item, LYNX extra or setting is off)
+        std::function<juce::String (const std::string&)> pinPlace;
         std::function<void()> headerChanged;                  // trackheader::current() changed (the Playlist, the settings)
         std::function<bool (const char*)> extraOn;            // the LYNX extras the pages switch (their own settings)
         std::function<void (const char*, bool)> setExtra;
@@ -755,6 +758,10 @@ public:
     int hoverRowForCheck() const noexcept { return hoverRow; } // (round 190xt: checks / shots)
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override; // (issue #460: the pins' list)
+    // round 190zc-W (C-customize 37bc6f, UX-customize-D03): a panel's row is dragged up or down (Move up / Move down stay)
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    bool dragRowForCheck (int fromRow, int toRow); // (checks: the drag as rows; true when the order changed)
     bool keyPressed (const juce::KeyPress& key) override;
     void select (toolbarlayout::Group g);
     void showTab (int tab);
@@ -781,12 +788,16 @@ private:
     juce::Rectangle<int> pinListArea() const;
     juce::String pinKeysOf (const std::string& id); // (round 190xm, #425: Host::pinKeys, kept per pin)
     std::vector<std::pair<std::string, juce::String>> pinKeyCache;
+    std::vector<std::pair<std::string, juce::String>> pinPlaceCache; // (round 190zc-W)
+    juce::String pinPlaceOf (const std::string& id);
     juce::Rectangle<int> pageArea() const;
     static constexpr int rowHeight = 24;
     Host host;
     toolbarlayout::Layout layout;
     toolbarlayout::Group selected = toolbarlayout::Group::transport;
     int hoverRow = -1; // (round 190xt: the list row under the mouse, -1 none)
+    bool dragMoved = false; // (round 190zc-W: a row was dragged; the layout is sent once, on mouse up)
+    void dragTo (int row);
     int tab = 0, selectedPin = 0;
     std::array<juce::TextButton, tabCount> tabButtons;
     // Toolbar

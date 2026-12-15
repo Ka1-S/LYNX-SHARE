@@ -34,7 +34,7 @@ Cuando la ventana está acoplada en la ventana principal, su barra de título ti
 
 | Parte | Qué hace |
 |---|---|
-| ▸ (`Menú del plugin`) | El menú del canal: `Piano roll`, `Reemplazar`, `Eliminar...`, los presets, `Renombrar, color e icono...`, `Cambiar color...`, `Color aleatorio`, `Escalado` y `Separado`. Los elementos que la ventana no puede hacer aparecen atenuados. Su columna `Canal` tiene `Guardar estado del canal como...`, `Explorar estados de canal` y `Enrutar a pista de Mixer libre` (`Ctrl+L`) |
+| ▸ (`Menú del plugin`) | El menú del canal: `Piano roll`, `Reemplazar`, `Eliminar...`, los presets, `Renombrar, color e icono...`, `Cambiar color...`, `Color aleatorio`, `Escalado` y `Separado`. Los elementos que la ventana no puede hacer aparecen atenuados. Su columna `Canal` tiene `Guardar estado del canal como...`, `Explorar estados de canal` y `Enrutar a una pista del Mixer libre` (`Ctrl+L`) |
 | Engranaje (`Mostrar / ocultar el encabezado`) | Oculta o muestra la franja de cabecera. La ventana de cada canal recuerda la elección |
 | `-` (`Contraer a la barra de título`) | Reduce la ventana a su barra de título. Haz clic de nuevo para ver la ventana entera. La ventana se abrirá así la próxima vez |
 | Nombre del preset y flechas | Se muestran en los instrumentos con presets. Haz clic en el nombre para ver la lista, o avanza con las flechas |
@@ -60,7 +60,7 @@ La ventana del Sampler mantiene un solo tamaño en todas sus pestañas. Las dem�
 
 | Parte | Qué hace |
 |---|---|
-| Fila `Archivo` | El botón Load (`Cargar archivo de sample... / Historial de samples`), `Localizar el sample en el navegador` y `Quitar el sample` |
+| Fila `Archivo` | El botón Load (`Cargar archivo de sample... / Historial de samples`), `Localizar el sample en el Browser` y `Quitar el sample` |
 | `Contenido` | Las opciones de carga de FL, conservadas para los proyectos de FL, y el `Modo de desclic` |
 | `Reproducción` | `Desplazamiento de inicio`, el `Inicio` y el `End` del bucle, `Usar puntos de bucle` y `Bucle ping-pong` |
 | `Estiramiento de tiempo` | `Tono`, `Mult`, `Tiempo` y la caja `Modo`. Ver [Modos de estiramiento y warp](/wiki/stretch-and-warp-modes/) |
@@ -71,7 +71,7 @@ Soltar un sample del [Browser](/wiki/browser/) sobre la forma de onda reemplaza 
 
 ### Extras de LYNX
 
-Bajo la forma de onda, el grupo `Extras de LYNX` contiene los controles del Sampler para los que la página de FL Studio no tiene sitio: `Ganancia`, `Ataque`, `Decaimiento`, `Sostenido`, `Liberación`, `Corte`, `Resonancia`, el tipo de filtro (`Pasa bajos`, `Pasa banda`, `Pasa altos`, `Notch`), `Cortarse a sí mismo` (una nota nueva corta la anterior, bueno para hi-hats y 808), `Porta` y `Modulación (envolventes y LFO)...`.
+Bajo la forma de onda, el grupo `Extras de LYNX` contiene los controles del Sampler para los que la página de FL Studio no tiene sitio: `Ganancia`, `Ataque`, `Decaimiento`, `Sostenido`, `Liberación`, `Corte`, `Resonancia`, el tipo de filtro (`Paso bajo`, `Pasa banda`, `Paso alto`, `Notch`), `Cortarse a sí mismo` (una nota nueva corta la anterior, bueno para hi-hats y 808), `Porta` y `Modulación (envolventes y LFO)...`.
 
 El canal de un clip de audio no tiene el grupo `Reproducción` ni los extras de LYNX, porque un clip de la Playlist reproduce su sample entero.
 

@@ -1,5 +1,5 @@
 ---
-source: 9385f9d67f
+source: 2ade46d778
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De pagina Audio van het venster Instellingen, nog zonder gekozen uitvoerapparaat](/assets/img/wiki/settings-audio.webp)
@@ -50,7 +50,7 @@ Op Linux opent de eerste start de eerste van PipeWire, JACK en ALSA die apparate
 | `Bestandsformaat` | Opnames zijn WAV 24-bit of WAV 32-bit float, met de samplefrequentie van het apparaat |
 | `De round trip meten` | Speelt 8 klikken van de `Ping-uitgang` naar de `Ping-ingang` via een kabel of loopback en meet de vertraging, zodat takes landen waar je ze speelde |
 | `Fijnafstelling (samples)` | Verschuift elke nieuwe take. Positief is eerder op de Playlist |
-| `Metronoomspoor` | De Mixer-track waarlangs de metronoom speelt. `---` is de Master. De klik zit nooit in een export |
+| `Metronoomtrack` | De Mixer-track waarlangs de metronoom speelt. `---` is de Master. De klik zit nooit in een export |
 | `Afgekapte noten spelen bij transport` | Speelt noten af die de startpositie kruisen |
 | `Plug-ins resetten bij transport` | Wist de staarten van de effecten als het afspelen begint of springt |
 
@@ -114,8 +114,20 @@ Als LYNX SHARE eindigt terwijl het een apparaat opent, bijvoorbeeld doordat de d
 - Met `Windows Audio (gedeeld)` is de kleinste buffer de mengstap van het systeem. De opmerking onder het vak `Driver` geeft het getal voor jouw apparaat. Gebruik voor lagere latentie de exclusieve modus of een ASIO-driver.
 - Met PipeWire loopt de buffer van 32 tot 2048 samples en de samplefrequentie van 44,1 tot 192 kHz. Houdt PipeWire zijn eigen frequentie aan, dan resamplet het de stream van LYNX SHARE.
 - Met PipeWire valt LYNX SHARE terug op `System default` als een genoemd apparaat wordt losgekoppeld, en blijft de buffergrootte behouden.
-- `Status` toont ook de audio-CPU-belasting en telt dropouts (buffer underruns).
+- Als PipeWire het apparaat opent maar LYNX SHARE nooit om audio vraagt, meldt een bericht dat na anderhalve seconde. Dat gebeurt als er geen sessiebeheerder (WirePlumber) draait om de streams te verbinden. Start hem, bijvoorbeeld met `systemctl --user start wireplumber`, of kies ALSA.
+- `Status` toont ook de audio-CPU-belasting en telt dropouts (buffer underruns). Is er een ingang open, dan toont het de ingangslatentie en de totale latentie (round trip): de gemeten waarde als `De round trip meten` voor deze opstelling een resultaat heeft, anders de cijfers van de driver.
 - Je kunt de drivers en apparaten tonen zonder het venster te openen. Zie `--devices` in [Opdrachtregel](/wiki/command-line/).
+
+## Vanuit FL Studio: zijn bufferopties
+
+De audio-instellingen van FL Studio hebben vier bufferschakelaars. LYNX SHARE heeft er geen van, om deze redenen:
+
+| FL Studio | In LYNX SHARE |
+|---|---|
+| `Mix in buffer switch` (ASIO) | Altijd aan: LYNX SHARE mixt in de buffer switch van de driver |
+| `Triple buffer` (ASIO) | Gebruik `Vooruit renderen (minder CPU bij kleine buffers)` (standaard aan) of een grotere buffer. Beide houden klikken weg bij bijna volle CPU-belasting |
+| `Use hardware buffer` (Primary Sound Driver) | Windows mixt DirectSound sinds Vista niet meer in hardware |
+| `Use 32-bit buffer` (Primary Sound Driver) | `Windows Audio` en ASIO draaien al in 32-bit float. `DirectSound (verouderd)` blijft op 16 bit |
 
 ## Gerelateerd
 

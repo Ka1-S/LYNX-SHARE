@@ -1,5 +1,5 @@
 ---
-source: 7c87f88c07
+source: 7a067620a3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Bir projede başkalarıyla çalışmanın iki yolu vardır ve ikisi de `Dosya › Çevrimiçi oturum` altındadır. Paket, bir arkadaşınıza gönderdiğiniz ve onun bir partiyi geri gönderdiği dosyadır. Ağ, hesap ya da sunucu gerektirmez. Canlı oturum ise herkesi internet üzerinden LYNX SHARE relay'i aracılığıyla bağlar ve her değişiklik herkese ulaşır. Bir projede siz dahil en fazla 4 kişi yer alır.
@@ -70,6 +70,8 @@ Oturum sürerken `Dosya › Çevrimiçi oturum` menüsünde şu komutlar bulunur
 | `Canlı oturumu sonlandır` | Ev sahibi için. Herkes ayrılır ve kod geçersiz olur |
 | `Canlı oturumdan ayrıl` | Bir misafir için. Projedeki partiniz sizde kalır |
 
+Sohbet son 300 mesajı tutar. Geç katılan veya bağlantısı koptuktan sonra geri gelen biri bunları ev sahibinden alır. Sohbet projeyle birlikte kaydedilmez: oturum bittiğinde kaybolur, bu yüzden saklamak istediklerinizi ondan önce kopyalayın.
+
 `Kişiler ve izinler...` içinde her kişiye dört rolden biri verilir: `Kendi kanalları, pattern'leri, insert'leri ve satırları`, `Kendi partileri + tempo ve proje ayarları`, `Her şey` veya `Yalnızca dinleme (düzenleme yok)`. Bir izni kapatmak hiçbir şeyi silmez. Beşinci seçenek olan `Oturumdan çıkar`, kişiyi oturumdan çıkarır. Varsayılan olarak oturum, yeni katılımlar için yeni bir davet kodu alır ve oturumda kalanlar devam eder; `Aynı kodu koru` eski kodu korur.
 
 ### Sohbet sınırları
@@ -102,7 +104,7 @@ Misafir şunu yapar:
 
 1. Kanallarınızdan birinin veya efekt yuvalarınızdan birinin plugin menüsünü açın. Paylaşılan plugin'ler `<host> kişisinin bilgisayarında` altında en başta gelir.
 2. Birini seçin. Penceresi plugin'in parametrelerini kaydırıcılar olarak listeler; `Parametrelerde ara` ile arama yapabilirsiniz.
-3. Nota ekleyin ve kaydırıcıları oynatın. Ev sahibinin bilgisayarı render alırken pencerede `Updating...`, sonra `Güncel` yazar.
+3. Nota ekleyin ve kaydırıcıları oynatın. Ev sahibinin bilgisayarı render alırken pencerede `Güncelleniyor...`, sonra `Güncel` yazar.
 
 - Plugin ev sahibinin bilgisayarında kalır ve ev sahibinin lisansı altında çalışır. LYNX SHARE plugin'i, dosyalarını, preset'lerini veya lisansını asla göndermez.
 - Misafir, kısa bir gecikmeyle notaları ve değerleri izleyen bir render duyar. Canlı çalınmaz ve misafir plugin'in kendi penceresini almaz.
@@ -116,7 +118,7 @@ Maliyet ve sınırlar:
 - Bir misafirin kaydırıcı hareketleri toplanır ve her fare hareketinde değil, saniyede birkaç kez yazılır. Ev sahibi her misafirden saniyede en fazla 40 parametre değişikliği kabul eder; 120'ye kadar kısa bir ani yığılmaya izin verilir. Bunun ötesinde, hak yeniden dolana kadar değişiklikler reddedilir; bu yüzden çok hızlı bir tarama adım adım ulaşabilir.
 - Ev sahibi aynı anda en fazla 32 plugin paylaşabilir. Bir plugin en fazla 1024 parametre listeler.
 - Ev sahibine yalnızca notalar, otomasyon ve 0 ile 1 arasındaki parametre değerleri gider. Bir plugin'in kendi kayıtlı durumu, preset'leri ve dosyaları gitmez.
-- Misafir bir render duyar, bu yüzden bir değişiklik kısa bir süre sonra duyulur. Editör `Çalan: <host>` yazar ve durum satırı ev sahibi render alırken `Updating...` gösterir.
+- Misafir bir render duyar, bu yüzden bir değişiklik kısa bir süre sonra duyulur. Editör `Çalan: <host>` yazar ve durum satırı ev sahibi render alırken `Güncelleniyor...` gösterir.
 
 ## Ağ üzerinden neler geçer
 
@@ -135,6 +137,7 @@ Canlı oturum yalnızca içindeyken bağlanır. Her şey `relay.lynx-share.com` 
 - Linux sürümü 0.1.26'dan beri canlı oturum açabilir.
 - Canlı oturumda geri al ve yinele yalnızca kendi düzenlemelerinizi geri getirir.
 - Davet koduna sahip herkes katılmak için istekte bulunabilir, ama yalnızca ev sahibi içeri aldıktan sonra katılır.
+- Çevrimdışı modda (`Seçenekler › Genel ayarlar...`, `Çevrimdışı mod`) LYNX SHARE bağlanmaz; bu yüzden canlı oturum başlatamaz veya bir oturuma katılamazsınız. Bir projeyi paket olarak göndermek yine çalışır.
 
 ## İlgili sayfalar
 

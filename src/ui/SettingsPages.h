@@ -115,6 +115,8 @@ struct SettingsHooks
     std::function<bool()> tipsShown;
     std::function<void (bool)> showTips;
     std::function<void()> offlineChanged; // round 190xr: Settings › General › Offline mode switched (the title says it)
+    // round 190zc (C-settings fa0196): the page the window showed when it closed (Ctrl+, opens it again, kept across starts)
+    std::function<void (int)> pageLeft;
 };
 
 // Settings pages (Settings window, ui/SettingsDialog.cpp)

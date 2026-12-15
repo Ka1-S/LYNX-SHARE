@@ -1,5 +1,5 @@
 ---
-source: 8ce9b49e0a
+source: 6a0f41e2c1
 ---
 ## 打开导出窗口
 
@@ -23,5 +23,10 @@ source: 8ce9b49e0a
 
 1. 点击 `导出...` 并选择保存位置。LYNX 的渲染速度比实时更快。
 2. 完成后，提示栏会显示文件的位置。
+
+## 文件听起来会和播放时一样吗？
+
+1. 开启 `所有插件使用HQ`（默认）时，采样器和部分内置插件（如 Sytrus、3x Osc 和 Ogun）会以比播放时更精细的质量渲染。文件可能与你听到的略有不同。取消勾选它即可按播放质量原样导出。
+2. 会发生变化的插件列表见[导出](/wiki/exporting/#export-quality-what-can-sound-different-from-playback)。
 
 另见[导出](/wiki/exporting/)。

@@ -555,10 +555,22 @@ private:
         settings = video::readOrDefault (d->pluginState);
         const auto file = resolveVideo (settings.path);
         const auto path = file.getFullPathName();
+        media::Probe probed;
+        if (path != loadedPath && path.isNotEmpty() && ! media::probeCached (path, probed))
+        {
+            // round 190zc-W (C-videoTracks 4a5a54): a project open no longer waits for ffmpeg here: the probe runs on a
+            // thread, then this reload runs again
+            media::probeInBackground (path, [self = juce::Component::SafePointer<juce::Component> (this)] {
+                if (auto* me = dynamic_cast<VideoPlayerEditor*> (self.getComponent()))
+                    me->reload();
+            });
+            refreshControls();
+            return;
+        }
         if (path != loadedPath)
         {
             loadedPath = path;
-            info = path.isNotEmpty() ? probe (path).info : video::Info {};
+            info = path.isNotEmpty() ? probed.info : video::Info {};
             decoder.setSource (info.hasVideo ? path : juce::String(), info);
             if (window == nullptr)
                 sizeDecoder (surface.getLocalBounds());

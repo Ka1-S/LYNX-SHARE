@@ -1,5 +1,5 @@
 ---
-source: 9385f9d67f
+source: 2ade46d778
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Ayarlar penceresinin Audio sayfası, henüz bir çıkış aygıtı seçilmemiş](/assets/img/wiki/settings-audio.webp)
@@ -52,7 +52,7 @@ Linux'ta ilk açılışta PipeWire, JACK ve ALSA arasından aygıtı olan ilki a
 | `İnce ayar (sample)` | Her yeni kaydı kaydırır. Pozitif değer Playlist'te daha erken demektir |
 | `Metronom kanalı` | Metronomun çaldığı Mixer izi. `---` Master'dır. Tık sesi export'a asla girmez |
 | `Aktarımda kesilmiş notaları çal` | Başlangıç konumunu aşan notaları çalar |
-| `Aktarımda eklentileri sıfırla` | Çalma başlarken veya atlarken efektlerin kuyruklarını temizler |
+| `Aktarımda plugin'leri sıfırla` | Çalma başlarken veya atlarken efektlerin kuyruklarını temizler |
 
 ## Render ahead
 
@@ -114,8 +114,20 @@ LYNX SHARE bir aygıtı açarken sona ererse, örneğin sürücü takılırsa, s
 - `Windows Audio (paylaşımlı)` ile en küçük arabellek, sistemin miks adımıdır. `Sürücü` kutusunun altındaki not, aygıtınız için değeri verir. Daha düşük gecikme için özel modu veya bir ASIO sürücüsü kullanın.
 - PipeWire'da arabellek 32 ile 2048 sample, örnekleme hızı 44,1 ile 192 kHz arasındadır. PipeWire kendi hızını korursa LYNX SHARE'in akışını yeniden örnekler.
 - PipeWire'da adı verilmiş bir aygıtın fişi çekilirse LYNX SHARE `System default` seçeneğine döner ve arabellek boyutunu korur.
-- `Durum` ayrıca ses CPU yükünü gösterir ve kopmaları (arabellek boşalmalarını) sayar.
+- PipeWire aygıtı açar ama LYNX SHARE'den hiç ses istemezse, bir buçuk saniye sonra bir mesaj bunu söyler. Bu, akışları bağlayacak bir oturum yöneticisi (WirePlumber) çalışmadığında olur. Onu başlatın, örneğin `systemctl --user start wireplumber` ile, ya da ALSA'yı seçin.
+- `Durum` ayrıca ses CPU yükünü gösterir ve kopmaları (arabellek boşalmalarını) sayar. Açık bir girişle giriş gecikmesini ve gidiş-dönüşü gösterir: bu kurulum için `Gidiş-dönüşü ölç` bir sonuç verdiyse ölçülen değeri, yoksa sürücünün değerlerini.
 - Sürücüleri ve aygıtları pencereyi açmadan listeleyebilirsiniz. [Komut satırı](/wiki/command-line/) sayfasındaki `--devices` bölümüne bakın.
+
+## FL Studio'dan gelenler için: arabellek seçenekleri
+
+FL Studio'nun ses ayarlarında dört arabellek anahtarı vardır. LYNX SHARE'de bunların hiçbiri yoktur, nedenleri şunlardır:
+
+| FL Studio | LYNX SHARE'de |
+|---|---|
+| `Mix in buffer switch` (ASIO) | Her zaman açık: LYNX SHARE sürücünün arabellek geçişi içinde miksler |
+| `Triple buffer` (ASIO) | `Önceden işle (küçük arabelleklerde daha az CPU)` (varsayılan olarak açık) veya daha büyük bir arabellek kullanın. İkisi de tam CPU'ya yakınken tıklamaları uzak tutar |
+| `Use hardware buffer` (Primary Sound Driver) | Windows, Vista'dan beri DirectSound'u donanımda mikslemiyor |
+| `Use 32-bit buffer` (Primary Sound Driver) | `Windows Audio` ve ASIO zaten 32 bit float ile çalışır. `DirectSound (eski)` 16 bit kalır |
 
 ## İlgili sayfalar
 

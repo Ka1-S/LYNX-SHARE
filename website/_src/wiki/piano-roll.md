@@ -111,6 +111,12 @@ The `Tools` menu of the Piano roll opens FL Studio's note tools as dialogs. They
 
 ![The Chopper of the Piano roll: a chop pattern, Time mul and the levels it sets on the new notes](/assets/img/wiki/chopper.webp)
 
+## Chords
+
+- **Chord stamp.** The `Chord stamp` box in the toolbar picks a chord. Each click of the Pencil then writes the whole chord on the clicked key. `Chord stamp: the clicked key is the top note`, in the Piano roll's menu, builds it downwards instead. `Shift+N` goes back to single notes.
+- **Chord helper (LYNX).** Select a chord and choose `Tools › Chord helper...` in the Piano roll's menu. The window shows the key the chord implies, the related keys and the chords they lend, from common to uncommon. Point at a chord to hear the move, and click it to add it after the selection.
+- **Chord lane (LYNX).** `Chord lane (LYNX)` in the Playlist's `View` menu shows the song's chords above the tracks. Double-click the lane to add a chord, or right-click it for `Detect chords from the notes` and `Detect chords from the selected audio clip`. An audio clip's own menu has `Detect chords to the Chord lane` too.
+
 ## MIDI tools and scripts
 
 `Tools › MIDI Tools...` in the Piano roll's menu opens a panel with Arpeggiate, Chop, Connect, Ornament, Quantize, Recombine, Span, Strum, Time Warp and Velocity Shaper.

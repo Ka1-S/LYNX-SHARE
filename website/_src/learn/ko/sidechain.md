@@ -7,7 +7,7 @@ source: 0b48ca5d30
 
 1. 사이드체인 더킹은 다른 트랙이 칠 때마다 이 트랙의 소리를 살짝 낮춥니다. 킥이 칠 때 베이스를 낮추면 둘 다 잘 들립니다.
 
-## Duck under (간단한 레이아웃)
+## Duck under (심플 레이아웃)
 
 ![Duck under, Drums](/assets/img/learn/sidechain-2.webp)
 

@@ -8,7 +8,7 @@ namespace lynx::crossclipboard
 {
 namespace
 {
-constexpr const char* names[] = { "notes", "clips", "steps", "channels", "mixerTracks", "points" };
+constexpr const char* names[] = { "notes", "clips", "steps", "channels", "mixerTracks", "points", "devices" };
 
 // notes and steps travel in a Song of their own (the project's note format, MPE curves and all): one channel, one
 // pattern per slot
@@ -123,6 +123,17 @@ juce::String toJson (const Payload& payload)
             root->setProperty ("span", (juce::int64) payload.points.span);
             break;
         }
+        case Kind::devices: // (round 190zc)
+        {
+            juce::Array<juce::var> devices;
+            for (const auto& d : payload.devices)
+            {
+                const auto bytes = ProjectFile::effectStateBytes (d);
+                devices.add (lynx::safejson::parse (juce::String::fromUTF8 ((const char*) bytes.data(), (int) bytes.size())));
+            }
+            root->setProperty ("devices", devices);
+            break;
+        }
     }
     return juce::JSON::toString (juce::var (root.release()), true);
 }
@@ -209,6 +220,21 @@ std::optional<Payload> fromJson (const juce::String& json)
                     out.points.points.push_back (point);
                 }
             out.points.span = juce::jmax<juce::int64> (0, (juce::int64) root.getProperty ("span", 0));
+            break;
+        }
+        case Kind::devices: // (round 190zc)
+        {
+            const auto* devices = root["devices"].getArray();
+            if (devices == nullptr)
+                return std::nullopt;
+            for (const auto& d : *devices)
+            {
+                const auto text = juce::JSON::toString (d, true).toStdString();
+                if (auto fx = ProjectFile::effectFromStateBytes (std::vector<std::uint8_t> (text.begin(), text.end())))
+                    out.devices.push_back (std::move (*fx));
+            }
+            if (out.devices.empty())
+                return std::nullopt;
             break;
         }
     }

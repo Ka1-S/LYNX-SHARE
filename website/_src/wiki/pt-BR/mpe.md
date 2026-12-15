@@ -31,7 +31,7 @@ O Sampler e o sintetizador integrado do LYNX SHARE seguem fine pitch, `Mod X` e 
 
 As notas gravadas guardam um valor de cada um dos três por nota. Elas aparecem como notas normais no [Piano Roll](/wiki/piano-roll/), e a caixa de lane as edita.
 
-Na visão de clipe do layout de lançamento de clipes, a aba `MPE` mostra as curvas de cada nota. Sets do Live com expressão por nota abrem com as curvas. A aba tem lanes para `Slide`, `Pressão`, `Velocity` e `Release velocity`, escolhidas no menu `Mostrar faixa:`. Em uma lane, clique na linha para adicionar um ponto, arraste um ponto para movê-lo e dê um clique duplo nele para apagá-lo. `B` é o Draw Mode: arraste para desenhar a curva. As curvas cobrem pitch bend, slide e pressão.
+Na visão de clipe do layout de lançamento de clipes, a aba `MPE` mostra as curvas de cada nota. Sets do Live com expressão por nota abrem com as curvas. A aba tem lanes para `Slide`, `Pressão`, `Velocity` e `Velocity de soltura`, escolhidas no menu `Mostrar faixa:`. Em uma lane, clique na linha para adicionar um ponto, arraste um ponto para movê-lo e dê um clique duplo nele para apagá-lo. `B` é o Draw Mode: arraste para desenhar a curva. As curvas cobrem pitch bend, slide e pressão.
 
 ## Limites
 

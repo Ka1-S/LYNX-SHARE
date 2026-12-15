@@ -33,4 +33,5 @@ LYNX_MODEL_PARAMS (kick, kickModelTable)                       // round 190sy (c
 LYNX_MODEL_PARAMS (snare, snareModelTable)                     // round 190sy
 LYNX_MODEL_PARAMS (clap, clapModelTable)                       // round 190sy
 LYNX_MODEL_PARAMS (hat, hatModelTable)                         // round 190sy
+LYNX_MODEL_PARAMS (boobass, booBassModelTable)                 // round 190yv (core/ModelParams.cpp: its 3 knobs)
 LYNX_MODEL_PARAMS (slicex, slicexModelTable)                   // round 190ti (core/SlicexInstrument.h: the masters)

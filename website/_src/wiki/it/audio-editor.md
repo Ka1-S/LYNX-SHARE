@@ -52,7 +52,7 @@ Il menu ha anche `Incolla mix (inviluppo)`, `Incolla mix (spettrale)...`, `Incol
 
 ## Strumenti e barra degli strumenti
 
-Il menu `Strumenti` è raggruppato in `Inviluppo`, `Ampiezza`, `Forma d'onda`, `Tempo`, `Canali`, `Sintesi`, `Script`, `Noise gate`, `Spettrale`, `Regioni` e `Analisi`. Contiene, tra gli altri, `Ampiezza...`, `Normalizza`, `Fade in`, `Fade out`, `Curva del fade`, `Reverse`, `Time stretch / pitch shift...`, `Ricampiona...`, `Pulisci (denoise)...`, `Equalizza...`, `Riverbero a convoluzione...` e `Converti in MIDI`.
+Il menu `Strumenti` è raggruppato in `Inviluppo`, `Amp`, `Forma d'onda`, `Tempo`, `Canali`, `Sintesi`, `Script`, `Noise gate`, `Spettrale`, `Regioni` e `Analisi`. Contiene, tra gli altri, `Ampiezza...`, `Normalizza`, `Fade in`, `Fade out`, `Curva del fade`, `Reverse`, `Time stretch / pitch shift...`, `Ricampiona...`, `Pulisci (denoise)...`, `Equalizza...`, `Riverbero a convoluzione...` e `Converti in MIDI`.
 
 La barra degli strumenti ha pulsanti per le modifiche più comuni: `Taglia`, `Copia`, `Incolla`, `Delete`, `Rifila`, `Silenzio`, `Fade in`, `Fade out`, la curva di fade, `Normalizza`, `Ampiezza...`, `Reverse`, `Inverti`, `Centro`, `Stretch...`, `Ricampiona...`, `Marker`, `Regione` e `Imposta loop`.
 

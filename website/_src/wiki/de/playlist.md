@@ -1,5 +1,5 @@
 ---
-source: 27f9c5cb3c
+source: 76d8d7206a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Die Playlist mit Clips auf Spuren](/assets/img/playlist.webp)
@@ -53,6 +53,17 @@ Die Buchstaben funktionieren, solange das Tastaturklavier der Schreibtastatur (`
 - `Als Sample eindeutig machen` im Menü eines Audioclips gibt dem Clip eine neue Datei mit dem, was er gespielt hat, wobei Tonhöhe, Stretch und Reverse schon im Audio stecken.
 - Ein Audioclip mit Warp-Markern zeigt sie als kleine Fähnchen an seiner Oberkante. Ziehe ein Fähnchen zur Seite, um den Marker zu verschieben.
 
+### Wenn Auto-warp das falsche Tempo wählt
+
+Auto-warp liest das Tempo zuerst aus dem Dateinamen (`loop_140bpm.wav`), sonst aus dem Audio. Allein aus dem Audio kann es auf einem verwandten Tempo statt dem richtigen landen: halb oder doppelt (70 statt 140 BPM) oder zwei Drittel oder drei Halbe (ein Shuffle, als gerade gelesen). Der Clip spielt dann doppelt so schnell, halb so schnell oder aus dem Takt. Zur Korrektur öffne den Clip im Audio-Editor (`Sample bearbeiten` im Menü des Clips), schalte in seinem Menü `Warp-Marker › Warp-Marker anzeigen` ein und klicke mit rechts in die Warp-Spur über der Wellenform auf dem ersten Downbeat. Dieselben Befehle stehen unter `Warp-Marker`:
+
+- `Warp from here (start at … BPM)` warpt neu, ausgehend vom Tempo des Projekts. Stell das Projekttempo vorher auf das echte Tempo des Loops, wenn du es kennst.
+- `Warp … BPM from here` setzt die Marker gerade im Tempo des Projekts, ohne Analyse. Nutze es für einen Loop, der zu einem Klick gespielt wurde.
+- `Warp as …-bar loop` passt die ganze Datei an so viele Takte an. Nutze es für einen Loop, der genau 1, 2, 4 oder 8 Takte lang ist.
+- `Hier 1.1.1 setzen` verschiebt den Taktanfang zum Marker, wenn das Tempo stimmt, der Clip aber einen halben Schlag versetzt beginnt.
+
+`Alle Warp-Marker entfernen` und `Ctrl+Z` bringen den Clip in seinen vorherigen Zustand zurück.
+
 ## Die Menüs Edit und Select
 
 Das Menü der Playlist hat ein Untermenü `Bearbeiten` und eines `Auswählen`. `Bearbeiten` enthält die Clip-Befehle: Ausschneiden, Kopieren und Einfügen, `Nach links verschieben`, `Nach rechts verschieben`, `Nach oben verschieben`, `Nach unten verschieben`, `Eigenständig machen`, `Als Sample eindeutig machen`, `Leerraum einfügen`, `Leerraum löschen`, die Befehle zum Zusammenführen und die Fade-Optionen. `Auswählen` hat `Nach ausgewählter Quelle auswählen` (`Shift+C`), `Auswahl umkehren` (`Shift+I`), `Auswahl aufheben` (`Ctrl+D`), die stummen und die überlappenden Clips sowie `Magisches Lasso`. Ist `Magisches Lasso` an, bewege die Maus ohne gedrückte Taste in einer Schleife um Clips, um sie zu wählen.
@@ -63,11 +74,11 @@ Im Kopf einer Spur wählt ein Klick aus, `Ctrl`+Klick fügt hinzu oder entfernt,
 
 Einfaches Ziehen am Kopf einer Spur verschiebt die Spur samt ihrer Gruppe nach oben oder unten; nach rechts oder links gezogen kommt sie in eine Gruppe oder aus ihr heraus. Das ist `Spurkopf ziehen verschiebt die Spur (LYNX)` unter Settings › LYNX extras, standardmäßig an. FL Studio tut bei diesem Ziehen nichts, und mit ausgeschaltetem Extra verschiebt nur `Alt`+Ziehen eine Spur. `Alt+Up` und `Alt+Down` verschieben die gewählten Spuren.
 
-Ist `Playlist-Spuren mit Mixer-Spuren verknüpfen` an, gehen die Stummschaltung einer Spur und der Schalter ihrer Mixer-Spur zusammen: Wird einer stummgeschaltet, wird es auch der andere, sodass beide immer denselben Zustand zeigen.
+Ist `Playlist-Spuren mit Mixer-Inserts verknüpfen` an, gehen die Stummschaltung einer Spur und der Schalter ihrer Mixer-Spur zusammen: Wird einer stummgeschaltet, wird es auch der andere, sodass beide immer denselben Zustand zeigen.
 
 `Ansicht` im Menü der Playlist wählt, was die Spurköpfe zeigen: `Bedienelemente auf Audiospuren anzeigen`, `Pegel auf Audiospuren anzeigen` und `Pegel auf Instrumentenspuren anzeigen`.
 
-`Spurmodus` im Spurmenü macht eine Spur zu `Nicht zugewiesen`, einer `Audiospur` oder einer `Instrumentenspur`, wie in FL Studio. `Audiospur` listet zuerst `Neue Mixerspur(en)` auf und dann jedes Mixer-Insert mit Nummer und Name. Die Wahl gilt für alle gewählten Spuren. `Instrumentenspur` hat `Vorhandenen Kanal verwenden`, `Weitere Plugins...` und die Instrumentenliste des Channel Racks.
+`Spurmodus` im Spurmenü macht eine Spur zu `Nicht zugewiesen`, einer `Audiospur` oder einer `Instrumentenspur`, wie in FL Studio. `Audiospur` listet zuerst `Neue Mixer-Inserts` auf und dann jedes Mixer-Insert mit Nummer und Name. Die Wahl gilt für alle gewählten Spuren. `Instrumentenspur` hat `Vorhandenen Kanal verwenden`, `Weitere Plugins...` und die Instrumentenliste des Channel Racks.
 
 Das `+` oben links in den Spurköpfen öffnet dieselben Optionen für eine neue Spur: `Audiospur hinzufügen`, `Weitere Plugins...` und die Instrumente. Ein Rechtsklick auf `+` fügt sofort eine Audiospur hinzu.
 

@@ -316,6 +316,7 @@ bool RenderAhead::computePartition (const RackState& state, const Block& block, 
                 return 0;
             case AutomationTargetKind::mixerVolume:
             case AutomationTargetKind::mixerPan:
+            case AutomationTargetKind::mixerStereo: // (round 190zc)
             case AutomationTargetKind::effectParam:
             case AutomationTargetKind::effectMix:
                 if (okTrack (t.index))

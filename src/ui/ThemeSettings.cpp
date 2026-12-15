@@ -280,6 +280,17 @@ std::optional<themes::Spec> loadFile (const juce::File& file)
     return fromJson (file.loadFileAsString());
 }
 
+// round 190yv (K-theme:4.0:361b53): an FL Studio theme (.flstheme, core/ThemePalette.h parseFlTheme), named after its file
+std::optional<themes::Spec> loadFlTheme (const juce::File& file)
+{
+    if (! file.existsAsFile() || file.getSize() > 64 * 1024)
+        return std::nullopt;
+    themes::Spec spec;
+    if (! themes::parseFlTheme (file.loadFileAsString().toStdString(), file.getFileNameWithoutExtension().toStdString(), spec))
+        return std::nullopt;
+    return spec;
+}
+
 juce::File userThemesFolder()
 {
     return platform::settingsFile ("Themes");
@@ -699,7 +710,7 @@ public:
         clipsNoteColours.onClick = [this] { edit ([on = clipsNoteColours.getToggleState()] (themes::Spec& s) { s.clipsUseNoteColours = on; }); };
         // issue #238 (round 190qj, LYNX extra): tracks take a muted shade of the accent (off: FL's grey)
         tracksFromAccent.setButtonText (tr ("Tracks take a muted shade of the accent color (LYNX extra)"));
-        tracksFromAccent.setTooltip (tr ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's grey. The Tracks dot overrides it."));
+        tracksFromAccent.setTooltip (tr ("Tracks, mixer tracks and channels without a color of their own take a muted shade of the accent. Off, or with LYNX's own red accent: FL's gray. The Tracks dot overrides it."));
         tracksFromAccent.setComponentID ("theme.tracksFromAccent");
         tracksFromAccent.onClick = [this] { edit ([on = tracksFromAccent.getToggleState()] (themes::Spec& s) { s.tracksFromAccent = on; }); };
 
@@ -756,7 +767,7 @@ public:
         resetButton.onClick = [this] { edit ([] (themes::Spec& s) { s = themes::Spec {}; }); };
         styleNote (presetNote, tr ("Themes change the accent color, the background and the workspace behind the panels. Your own presets are "
                                    "saved as .lynxtheme files and can be shared."));
-        importButton.setTooltip (tr ("Load a .lynxtheme file"));
+        importButton.setTooltip (tr ("Load a .lynxtheme file or an FL Studio theme (.flstheme)")); // round 190yv (361b53)
         exportButton.setTooltip (tr ("Save the current theme as a .lynxtheme file"));
         savePreset.setTooltip (tr ("Keep the current theme in the preset list"));
 
@@ -901,7 +912,7 @@ public:
             fitBox.setTooltip (tr ("How the image fills the workspace"));
             opacitySlider.setTooltip (tr ("How strongly the image shows (0 %: hidden)"));
             dimSlider.setTooltip (tr ("Darkens the image so the panels stay easy to read"));
-            menuStyleBox.setTooltip (tr ("The colors of every menu: LYNX's dark menus or FL Studio's classic light grey ones"));
+            menuStyleBox.setTooltip (tr ("The colors of every menu: LYNX's dark menus or FL Studio's classic light gray ones"));
             words (menuStyleBox, "menu light dark FL classic grey");
             words (gridSlider, "grid lines contrast piano roll playlist");
             soundButton.setTooltip (tr ("Choose an audio file of 30 seconds or less to play at start-up"));
@@ -1202,7 +1213,12 @@ private:
         {
             if (chosen < 0 && t.accent == spec.accent && t.background == spec.background && ! spec.hasAdjustments() && ! spec.hasDots())
                 chosen = (int) items.size();
-            items.push_back ({ lynx::utf8text::toJuce (t.name) + (items.empty() ? " " + tr ("(default)") : juce::String()), t, {}, {} });
+            // (round 190yv: the built-in names as "@theme preset: <name>" words: "Light" / "High contrast" are translated, LYNX,
+            // Ocean... have no entry and stay as they are)
+            static const char* const translatedNames[] = { TR_NOOP ("@theme preset: Light"), TR_NOOP ("@theme preset: High contrast") };
+            juce::ignoreUnused (translatedNames);
+            const auto shown = trc (("@theme preset: " + t.name).c_str());
+            items.push_back ({ shown + (items.empty() ? " " + tr ("(default)") : juce::String()), t, {}, {} });
         }
         auto files = userThemesFolder().findChildFiles (juce::File::findFiles, false, juce::String ("*") + fileExtension);
         files.sort();
@@ -1285,18 +1301,21 @@ private:
 
     void importTheme()
     {
-        chooser = lynx::ui::makeFileChooser (tr ("Import theme"), userThemesFolder(), juce::String ("*") + fileExtension);
+        // round 190yv (K-theme 361b53): FL Studio's .flstheme files too (its Artwork/Themes presets, or one saved from FL)
+        chooser = lynx::ui::makeFileChooser (tr ("Import theme"), userThemesFolder(), juce::String ("*") + fileExtension + ";*.flstheme");
         juce::Component::SafePointer<ThemePage> safe (this);
         lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& fc) {
             if (safe == nullptr || ! fc.getResult().existsAsFile())
                 return;
-            if (auto t = loadFile (fc.getResult()))
+            const auto fl = fc.getResult().hasFileExtension ("flstheme"); // round 190yv (361b53)
+            if (auto t = fl ? loadFlTheme (fc.getResult()) : loadFile (fc.getResult()))
             {
                 safe->edit ([&t] (themes::Spec& s) { s = *t; });
                 safe->select (safe->selected);
             }
             else
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Import theme"), tr ("This file is not a LYNX SHARE theme."));
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Import theme"),
+                                                        fl ? tr ("This file is not an FL Studio theme.") : tr ("This file is not a LYNX SHARE theme.")); // (round 190yv)
         });
     }
 

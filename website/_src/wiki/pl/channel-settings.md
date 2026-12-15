@@ -60,7 +60,7 @@ Okno Samplera zachowuje jeden rozmiar na wszystkich kartach. Inne okna przyjmuj�
 
 | Element | Co robi |
 |---|---|
-| Wiersz `Plik` | Przycisk wczytywania (`Wczytaj plik sample... / Historia sampli`), `Zlokalizuj sample w przeglądarce` i `Usuń sample` |
+| Wiersz `Plik` | Przycisk wczytywania (`Wczytaj plik sample... / Historia sampli`), `Zlokalizuj sample w Browserze` i `Usuń sample` |
 | `Zawartość` | Opcje wczytywania z FL, zachowane dla projektów FL, oraz `Tryb usuwania trzasków` |
 | `Odtwarzanie` | `Przesunięcie początku`, `Początek` i `End` pętli, `Użyj punktów pętli` i `Pętla ping-pong` |
 | `Rozciąganie czasu` | `Pitch`, `Mnoż`, `Czas` i pole `Tryb`. Zobacz [Tryby rozciągania i warpu](/wiki/stretch-and-warp-modes/) |
@@ -86,7 +86,7 @@ Kanał klipu audio nie ma grupy `Odtwarzanie` ani dodatków LYNX, bo klip Playli
 | `Grupa` | `Grupa cięcia`, `Ucinany przez` i `Ucina sam siebie`. Nuta tego kanału zatrzymuje kanały ucinane przez jego grupę. `Ucina sam siebie` to ten sam przełącznik co `Ucina sam siebie` na stronie Sample |
 | `Arpeggiator` | Kierunek (`Wył.`, `Up`, `Down`, `W górę i w dół`, `Losowo`, `W górę i w dół (sticky)`), czas kroku, akord, `Slide` oraz gałki `Zakres`, `Gate` i `Powtórz` |
 | `Echo delay / tryb fat` | `Feed`, `Panorama`, `Mod X`, `Mod Y`, `Pitch`, `Czas`, `Echa`, `Ping pong` i `Tryb fat` |
-| `Pryma` | `Resetuj` (do C5), `Włącz główny pitch`, `Dodaj do tonacji`, `Dostrój` i klawiatura do wyboru pryma |
+| `Pryma` | `Resetuj` (do C5), `Włącz główny pitch`, `Dodaj do tonacji`, `Dostrojenie` i klawiatura do wyboru pryma |
 
 ## Powiązane
 

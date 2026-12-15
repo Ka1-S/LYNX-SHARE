@@ -30,6 +30,35 @@ juce::String modeName (itemnotes::Kind k)
 }
 } // namespace
 
+void NotesTextEditor::addPopupMenuItems (juce::PopupMenu& menu, const juce::MouseEvent* e)
+{
+    // round 190yv (notes 283d6c): JUCE's performPopupMenuAction runs these ids (Delete = remove the selection, no clipboard)
+    namespace ids = juce::StandardApplicationCommandIDs;
+    const auto writable = ! isReadOnly();
+    const auto selected = ! getHighlightedRegion().isEmpty();
+    // (whether the text's undo has a step: JUCE keeps its undo private, its own menu says it)
+    bool canUndo = false, canRedo = false;
+    {
+        juce::PopupMenu own;
+        juce::TextEditor::addPopupMenuItems (own, e);
+        for (juce::PopupMenu::MenuItemIterator it (own); it.next();)
+        {
+            const auto& item = it.getItem();
+            canUndo = canUndo || (item.itemID == ids::undo && item.isEnabled);
+            canRedo = canRedo || (item.itemID == ids::redo && item.isEnabled);
+        }
+    }
+    menu.addItem (ids::undo, tr ("Undo"), canUndo);
+    menu.addItem (ids::redo, tr ("Redo"), canRedo);
+    menu.addSeparator();
+    menu.addItem (ids::cut, tr ("Cut"), writable && selected);
+    menu.addItem (ids::copy, tr ("Copy"), selected);
+    menu.addItem (ids::paste, tr ("Paste"), writable && juce::SystemClipboard::getTextFromClipboard().isNotEmpty());
+    menu.addItem (ids::del, tr ("Delete"), writable && selected);
+    menu.addSeparator();
+    menu.addItem (ids::selectAll, tr ("Select all"), ! isEmpty());
+}
+
 NotesPanel::NotesPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::move (h))
 {
     setTitle (trc ("@notes window: Notes"));

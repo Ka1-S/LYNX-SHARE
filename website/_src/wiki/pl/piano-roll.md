@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Piano Roll](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ Menu `Narzędzia` w Piano Rollu otwiera narzędzia nut z FL Studio jako okna dia
 | LFO | `Alt+O` | Zapisuje kształt LFO w poziomie nuty. Kliknij suwak `Okres` prawym przyciskiem, aby zobaczyć listę od 1 kroku do 512 kroków |
 
 ![Chopper w Piano Rollu: wzór cięcia, Time mul i poziomy, które nadaje nowym nutom](/assets/img/wiki/chopper.webp)
+
+## Akordy
+
+- **Stempel akordów.** Pole `Stempel akordu` na pasku narzędzi wybiera akord. Każde kliknięcie Ołówkiem wpisuje wtedy cały akord na klikniętym klawiszu. `Stempel akordu: kliknięty klawisz to najwyższa nuta` w menu Piano roll buduje go w dół. `Shift+N` wraca do pojedynczych nut.
+- **Pomocnik akordów (LYNX).** Zaznacz akord i wybierz `Narzędzia › Pomocnik akordów...` w menu Piano roll. Okno pokazuje tonację, którą sugeruje akord, tonacje pokrewne i akordy, które pożyczają, od częstych do rzadkich. Wskaż akord, aby usłyszeć przejście, i kliknij go, aby dodać go za zaznaczeniem.
+- **Ścieżka akordów (LYNX).** `Chord lane (LYNX)` w menu `Widok` Playlisty pokazuje akordy utworu nad ścieżkami. Kliknij dwukrotnie ścieżkę, aby dodać akord, albo prawym przyciskiem, aby wybrać `Wykryj akordy z nut` i `Wykryj akordy z zaznaczonego klipu audio`. Menu klipu audio też ma `Wykryj akordy do ścieżki akordów`.
 
 ## Narzędzia MIDI i skrypty
 

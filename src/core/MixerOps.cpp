@@ -227,7 +227,8 @@ void forEachSlot (EffectSlot& slot, Fn& fn)
 bool isTrackTarget (AutomationTargetKind k) noexcept
 {
     return k == AutomationTargetKind::mixerVolume || k == AutomationTargetKind::mixerPan || k == AutomationTargetKind::effectParam
-           || k == AutomationTargetKind::effectMix || k == AutomationTargetKind::mixerSend;
+           || k == AutomationTargetKind::effectMix || k == AutomationTargetKind::mixerSend
+           || k == AutomationTargetKind::mixerStereo; // (round 190zc)
 }
 
 // A "send to insert" parameter stored as insert / (maxMixerTracks - 1) (Fruity Send's "Send to", the Transporter's

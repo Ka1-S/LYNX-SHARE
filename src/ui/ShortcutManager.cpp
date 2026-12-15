@@ -5,6 +5,7 @@
 
 #include "core/SearchQuery.h"
 #include "engine/PluginHost.h"
+#include "ui/FileChoosers.h" // (round 190zc-W: Export... / Import...)
 #include "ui/I18n.h"
 #include "ui/RowHover.h"
 #include "ui/Theme.h"
@@ -187,7 +188,9 @@ public:
         focusOnOpen (search); // (issue #244: typing goes straight into the search)
         addAndMakeVisible (search);
 
-        where.addItem (tr ("All places"), 1);
+        // round 190zc-W (C-shortcuts 0dcb4c, UX-shortcuts-D02): "All places" read like the rows' "Everywhere" (the global
+        // actions, the next item); the no-filter item now says what it shows
+        where.addItem (tr ("All actions"), 1);
         for (int c = 0; c <= (int) keys::Context::browser; ++c)
             where.addItem (contextName ((keys::Context) c), c + 2);
         where.setSelectedId (1, juce::dontSendNotification);
@@ -235,6 +238,14 @@ public:
             if (persistent)
                 keyMapFile().startAsProcess();
         };
+        // round 190zc-W (C-shortcuts 256138): a key map to another computer and back (the keys.json overrides, as Open keys.json
+        // shows them)
+        exportKeys.setTooltip (tr ("Save your shortcuts to a file, to use them on another computer"));
+        exportKeys.onClick = [this] { chooseExport(); };
+        importKeys.setTooltip (tr ("Load shortcuts saved with Export... (they replace the current ones)"));
+        importKeys.onClick = [this] { chooseImport(); };
+        addAndMakeVisible (exportKeys);
+        addAndMakeVisible (importKeys);
         assign.onClick = [this] { assignPending (true); };
         cancel.onClick = [this] { stopCatching(); };
         for (auto* b : { &addKey, &replaceKey, &clearKeys, &resetOne, &resetAll, &openFile, &assign, &cancel })
@@ -318,6 +329,10 @@ public:
         resetAll.setBounds (titleRow.removeFromRight (110));
         titleRow.removeFromRight (8);
         openFile.setBounds (titleRow.removeFromRight (120));
+        titleRow.removeFromRight (8);
+        exportKeys.setBounds (titleRow.removeFromRight (juce::jmax (80, theme::buttonWidth (exportKeys, 80, 130))));
+        titleRow.removeFromRight (4);
+        importKeys.setBounds (titleRow.removeFromRight (juce::jmax (80, theme::buttonWidth (importKeys, 80, 130))));
         actionTitle.setBounds (titleRow);
         actionWhere.setBounds (e.removeFromTop (whereRow));
         e.removeFromTop (gap);
@@ -529,6 +544,68 @@ private:
 
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { startCatching (true); }
 
+    // round 190yv (shortcuts bb44c0): a right-click on a row opens its menu; every item is one of the editor's buttons
+    // (Change / Add shortcut, Reset to default, Remove) or the finder (#298) run with the row's keys
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            showRowMenu (row);
+    }
+
+public:
+    // (`atMouse` false: under the row, for checks)
+    void showRowMenu (int row, bool atMouse = true)
+    {
+        if (! juce::isPositiveAndBelow (row, (int) visible.size()))
+            return;
+        if (list.getSelectedRow() != row)
+            list.selectRow (row);
+        const auto* a = selectedAction();
+        if (a == nullptr)
+            return;
+        const auto id = std::string (a->id);
+        const auto chords = map.chordsFor (id);
+        juce::PopupMenu menu;
+        menu.addItem (tr ("Change shortcut..."), [this, has = ! chords.empty()] { startCatching (has); });
+        menu.addItem (tr ("Reset to default"), ! map.isDefault (id), false, [this, id] { setChords (map.defaultsFor (id)); });
+        menu.addItem (tr ("Remove shortcut"), ! chords.empty(), false, [this] { setChords ({}); });
+        menu.addSeparator();
+        if (chords.size() > 1) // (one item per key: the finder takes one combination)
+        {
+            juce::PopupMenu each;
+            for (const auto& c : chords)
+                each.addItem (chordText (c), [this, c] { found (c); });
+            menu.addSubMenu (tr ("Find conflicts"), each);
+        }
+        else
+        {
+            menu.addItem (tr ("Find conflicts"), ! chords.empty(), false, [this, c = chords.empty() ? keys::Chord() : chords.front()] {
+                if (c.isValid())
+                    found (c);
+            });
+        }
+        menu.addItem (tr ("Copy"), [text = rowTextForCopy (*a)] { juce::SystemClipboard::copyTextToClipboard (text); });
+        auto options = juce::PopupMenu::Options().withTargetComponent (list.getComponentForRowNumber (row));
+        menu.showMenuAsync (atMouse ? options.withMousePosition() : options);
+    }
+    // the row as text: "Action<TAB>Keys" (several keys joined by ", ")
+    juce::String rowTextForCopy (const keys::Action& a) const
+    {
+        juce::StringArray keysText;
+        for (const auto& c : map.chordsFor (a.id))
+            keysText.add (chordText (c));
+        return tr (a.description) + "\t" + keysText.joinIntoString (", ");
+    }
+    // (round 190yv: checks) the Copy text of `id`'s row
+    juce::String copyTextForCheck (const std::string& id)
+    {
+        if (const auto* a = keys::findAction (id))
+            return rowTextForCopy (*a);
+        return {};
+    }
+
+private:
+
     const keys::Action* selectedAction() const
     {
         const auto row = list.getSelectedRow();
@@ -688,6 +765,60 @@ private:
                                             }));
     }
 
+public:
+    // round 190zc-W (C-shortcuts 256138): Export... writes the changed shortcuts (keys.json's form); Import... resets to the
+    // defaults and reads a file of that form. The result as a message (empty = done): the file names the cause and the next step.
+    juce::String exportTo (const juce::File& file)
+    {
+        if (! safewrite::replaceWithText (file, juce::String (map.overridesJson())))
+            return tr ("{0} could not be written. Check that the folder exists and is not read-only, or choose another place.", { file.getFileName() });
+        return {};
+    }
+    juce::String importFrom (const juce::File& file)
+    {
+        const auto text = file.loadFileAsString();
+        keys::KeyMap probe;
+        std::vector<std::string> errors;
+        if (text.isEmpty() || ! probe.loadJson (text.toStdString(), &errors))
+            return tr ("{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts.", { file.getFileName() });
+        map.resetToDefaults();
+        map.loadJson (text.toStdString());
+        save();
+        refilter();
+        updateEditor();
+        if (! errors.empty())
+            return tr ("Shortcuts imported; {0} lines were skipped (unknown actions or keys from another LYNX version).", { juce::String ((int) errors.size()) });
+        return {};
+    }
+
+private:
+    void chooseExport()
+    {
+        chooser = lynx::ui::makeFileChooser (tr ("Export shortcuts"),
+                                             juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("LYNX shortcuts.json"), "*.json");
+        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [safe = juce::Component::SafePointer<ShortcutPanel> (this)] (const juce::FileChooser& fc) {
+                                  auto file = fc.getResult();
+                                  if (safe == nullptr || file == juce::File())
+                                      return;
+                                  if (! file.hasFileExtension ("json"))
+                                      file = file.withFileExtension (".json");
+                                  if (const auto problem = safe->exportTo (file); problem.isNotEmpty())
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export shortcuts"), problem);
+                              });
+    }
+    void chooseImport()
+    {
+        chooser = lynx::ui::makeFileChooser (tr ("Import shortcuts"), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.json");
+        lynx::ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safe = juce::Component::SafePointer<ShortcutPanel> (this)] (const juce::FileChooser& fc) {
+                                  if (safe == nullptr || ! fc.getResult().existsAsFile())
+                                      return;
+                                  if (const auto problem = safe->importFrom (fc.getResult()); problem.isNotEmpty())
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Import shortcuts"), problem);
+                              });
+    }
+
     void save()
     {
         if (! persistent)
@@ -715,7 +846,8 @@ private:
     KeyCatcher catcher;
     juce::TextButton addKey { tr ("Add shortcut") }, replaceKey { tr ("Change") }, clearKeys { tr ("Remove") }, resetOne { tr ("Reset to default") },
         resetAll { tr ("Reset all...") }, openFile { tr ("Open keys.json") }, assign { tr ("Assign anyway") }, cancel { tr ("Cancel") },
-        findKeys { tr ("Find by keys") };
+        findKeys { tr ("Find by keys") }, exportKeys { tr ("Export...") }, importKeys { tr ("Import...") };
+    std::unique_ptr<juce::FileChooser> chooser; // (round 190zc-W)
     KeyCatcher finder; // (#298)
 };
 } // namespace
@@ -734,6 +866,18 @@ void showShortcutManager (std::function<void()> onChanged, bool flFileKeys, cons
         });
 }
 
+juce::String shortcutExportForCheck (juce::Component& panel, const juce::File& file)
+{
+    auto* p = dynamic_cast<ShortcutPanel*> (&panel);
+    return p != nullptr ? p->exportTo (file) : juce::String ("no panel");
+}
+
+juce::String shortcutImportForCheck (juce::Component& panel, const juce::File& file)
+{
+    auto* p = dynamic_cast<ShortcutPanel*> (&panel);
+    return p != nullptr ? p->importFrom (file) : juce::String ("no panel");
+}
+
 std::unique_ptr<juce::Component> makeShortcutManagerPanel (bool persistent, std::function<void()> onChanged)
 {
     return std::make_unique<ShortcutPanel> (persistent, std::move (onChanged));
@@ -747,6 +891,12 @@ juce::String changeShortcutForCheck (juce::Component& panel, const std::string& 
     if (press.isValid()) // (no key: left waiting, for the pictures)
         p->caughtForCheck (press);
     return p->messageForCheck();
+}
+
+juce::String shortcutRowCopyTextForCheck (juce::Component& panel, const std::string& id)
+{
+    auto* p = dynamic_cast<ShortcutPanel*> (&panel);
+    return p != nullptr ? p->copyTextForCheck (id) : juce::String();
 }
 
 juce::StringArray findShortcutForCheck (juce::Component& panel, keys::Chord chord, juce::String* countText)

@@ -18,13 +18,13 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 |---|---|---|
 | `.flp`（FL Studio） | 通道、取樣、樣式、滑音和 porta 音符、所有編排、標記、拍號變化、自動化、控制器連結、含路由的混音器、側鏈、軌道 EQ 和原生效果器 | FLEX 包是加密的，不會被開啟。FLEX 通道會得到依預設集名稱選出的合成器音色 |
 | `.als`（Live 11 和 12） | MIDI、音訊、群組和回傳軌道，速度、拍號、定位點、循環，音量、聲像、靜音、獨奏和傳送及其自動化，Session 片段和場景，變速標記，機架和鼓機架，以及 Live 自己的許多裝置（EQ Eight、Compressor、Glue Compressor、Reverb、Hybrid Reverb、Delay、Grain Delay、Auto Filter、Saturator、Roar、Utility、Simpler、Drift、Operator、Wavetable 等），會變成 LYNX SHARE 自己的 | Live 中沒有 LYNX SHARE 對應項目的裝置（Amp、Cabinet、Beat Repeat、Vocoder 等）會被捨棄並列出 |
-| `.flm`（FL Studio Mobile） | 速度、拍號、每個通道一個混音插入軌、每條 lane 一條播放清單軌道、樣式、帶偏移和音高的音訊片段、鼓組、DW Sampler 取樣和 `.dwp` 程式、Slicer、MiniSynth、Transistor Bass、3x Osc、GMSynth 和 SuperSaw、效果器、自動化和和弦組 | 其他 FLM 產生器會用內建合成器播放 |
+| `.flm`（FL Studio Mobile） | 速度、拍號、每個通道一個混音器插入軌、每條 lane 一條播放清單軌道、樣式、帶偏移和音高的音訊片段、鼓組、DW Sampler 取樣和 `.dwp` 程式、Slicer、MiniSynth、Transistor Bass、3x Osc、GMSynth 和 SuperSaw、效果器、自動化和和弦組 | 其他 FLM 產生器會用內建合成器播放 |
 | `.dawproject`（Bitwig Studio、Studio One、Cubase 等程式） | 軌道、資料夾、片段、音符、帶變速標記的音訊、自動化、速度、標記、帶傳送的混音器、放進片段格線的場景，以及帶狀態的 VST3、VST2 和 CLAP 外掛。該格式的 EQ、壓縮器、閘門和限制器會變成 LYNX SHARE 自己的 | 音符效果器、逐音符表情和其他程式自己的裝置會列在匯入報告中 |
 | `.band`（GarageBand 10、GarageBand for iOS） | 軌道、MIDI 和音訊區域、速度、拍號、調性、作為標記的段落、電平、聲像和靜音，作為簡易版面的音軌。GarageBand for iOS 中製作的 Sampler 樂器 | 樂器音軌用內建合成器和鼓來播放。Drummer 區域、take 資料夾和速度變化會被列出。GarageBand 11 及更早版本的專案無法讀取 |
 | `.blx`（BandLab） | 軌道、帶循環的 MIDI 和音訊區域、速度、拍號、調性、音量、聲像和靜音、音量和聲像自動化以及常用效果器，作為簡易版面的音軌 | 樂器音軌用內建合成器和鼓來播放。其他效果器和 Mastering 預設集會被略過並列出。只在自製的測試專案上測試過 |
 | `.mid` | 音符、拍號和每一次速度變化 | MIDI 檔案不含聲音：通道會得到 LYNX SHARE 合成器或 MIDI Out 通道 |
 | `.mmp`, `.mmpz`（LMMS 1.2 和 1.3） | Song Editor 的軌道和樣式、作為樣式的 Beat/Bassline 編輯器、取樣音軌、音量、聲像、音高、混音器電平和速度的自動化、帶傳送的 FX 混音器；TripleOscillator 用 3x Osc，AudioFileProcessor 用 Sampler，Kicker 用 LYNX Kick，Sf2 Player 用 LYNX Soundfont，VeSTige 作為 VST 外掛 | 其他樂器會變成空的 Sampler 通道；LADSPA 效果器、大多數 LMMS 效果器、DrumSynth 取樣、控制器和音符的彎音會列在匯入報告中 |
-| `.mod`、`.xm`、`.s3m`、`.it`（tracker 模組） | 樂器變成帶取樣的 Sampler 通道、樣式、作為播放清單的順序清單、速度和節拍速度、音符音量、聲像、延遲和切斷；音量和聲像變化作為通道的事件（MOD 和 XM），滑音、顫音、琶音和音高包絡作為音符的音高曲線 | 其他效果和樂器包絡會計入匯入報告。`檢視 › 追蹤器` 以 tracker 的方式編輯音符 |
+| `.mod`、`.xm`、`.s3m`、`.it`（tracker 模組） | 樂器變成帶取樣的 Sampler 通道、樣式、作為播放清單的順序清單、速度和節拍速度、音符音量、聲像、延遲和切斷；音量和聲像變化作為通道的事件（MOD 和 XM），滑音、顫音、琶音和音高波封作為音符的音高曲線 | 其他效果和樂器波封會計入匯入報告。`檢視 › 追蹤器` 以 tracker 的方式編輯音符 |
 | `.zip` | FL Studio 的壓縮循環包，或連同取樣匯出的專案：解壓縮到它自己的資料夾，然後開啟其中的專案及其取樣 | |
 
 `.flp` 或 `.dawproject` 中的第三方 VST2、VST3 和 CLAP 外掛，以及 `.als` 中的 VST2 和 VST3 外掛，只要你的電腦裡裝有同一個外掛，就會連同儲存的狀態一起載入。
@@ -129,7 +129,7 @@ LYNX SHARE 會先依識別碼、再依檔案、最後依名稱來尋找每個第
 | `通道類型` | `LYNX SHARE合成器` 或 `MIDI Out` |
 | `開始新專案` | 開始一個空白專案。關閉時：加入到已開啟的專案 |
 | `每個軌道建立一個通道` | 關閉時：每個 MIDI 通道建立一個通道 |
-| `為新通道設定混音軌道` | 把新通道路由到連續的混音插入軌 |
+| `為新通道設定混音器軌道` | 把新通道路由到連續的混音器插入軌 |
 | `匯入拍號` | 檔案的拍號會成為專案的拍號 |
 
 在[鋼琴捲軸](/wiki/piano-roll/)中按 `Ctrl+M`，可把 MIDI 檔案匯入目前的通道。
@@ -140,7 +140,7 @@ LYNX SHARE 會先依識別碼、再依檔案、最後依名稱來尋找每個第
 
 1. 選擇專案。一個視窗會列出它的播放清單軌道以及每條軌道裡有什麼。
 2. 勾選你想要的軌道。
-3. 選擇是否帶上 `包含混音器插槽和效果` 和 `包含自動化`，以及 `放置於` 歌曲開頭還是時間選取範圍的開頭。
+3. 選擇是否帶上 `包含混音器插入軌和效果` 和 `包含自動化`，以及 `放置於` 歌曲開頭還是時間選取範圍的開頭。
 4. 按一下匯入。新的軌道、通道、樣式和插入軌作為一個步驟加入，所以一次復原就能全部撤回。
 
 ## 須知

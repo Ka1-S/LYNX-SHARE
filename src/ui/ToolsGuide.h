@@ -76,6 +76,9 @@ public:
     void clickForCheck (const juce::String& button);             // "gotIt", "guide", "next", "back", "skip", "start", "noThanks"
     void setQueryForCheck (const juce::String& query, int group); // in the open window
     int listedForCheck() const;                                  // rows the open window lists
+    juce::StringArray rowMenuForCheck (int row) const;           // round 190yv (cc2a29): a listed row's right-click menu items
+    juce::StringArray detailsForCheck() const;                   // round 190zc-D (9df309): the detail pane's what / when / where
+    bool chipEnabledForCheck (int group) const;                  // round 190zc-D (f8d158): a group chip can be clicked (-1 = All)
     void settleForCheck();                                       // runs a pending Show me retry now
 
     class Window;

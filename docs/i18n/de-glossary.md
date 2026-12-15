@@ -10,6 +10,9 @@ the pt-BR table was only used as a hint for meaning.
   strings are commands or descriptions, so they are written impersonally: commands use the infinitive
   ("Projekt speichern", "Kanal umbenennen"), descriptions use the third person ("Spielt das aktuelle
   Pattern in einer Schleife"). "Sie" appears only where a sentence really talks to the user.
+  Never "du"/"dein"/du-imperatives in the app table (round 190zc-T converted ~440 lines): "Klicken Sie ..." or
+  impersonal ("Zum Einladen: Datei › Projekt senden...", "War der Ton zu hören?", "Warten..."). The wiki and
+  learn pages keep their existing "du" tutorial style for now (owner decision pending).
 - **Concise labels.** Buttons, menu entries and column headers stay short; prefer the shorter of two
   natural options ("Löschen" not "Entfernen und löschen"), hyphenated compounds for English terms
   ("Pattern-Modus", "Mixer-Insert", "Plugin-Fenster"), no extra explanations.

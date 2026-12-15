@@ -27,6 +27,7 @@
 
 #include <functional>
 #include <memory>
+#include <string> // (round 190yv: shortcutText)
 #include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -213,6 +214,24 @@ public:
     void stepsVelocityToolForSnapshot (bool on);
     // a typing key while the Drum Machine tab shows: the row's channel (lit), −1 when the key plays no row
     int stepsChannelForKey (int keyCode);
+    // round 190yv (audit C-simpleDrumMachine 23729a / 029115 / b3735c, C-simpleSampler 34d1f8; tests): a pattern letter's
+    // menu, a key to the step grid / the pads (true: used), the grid's cursor (row, step; -1, -1 hidden), the pads' focus
+    // ring (-1 hidden), the kit picker (its name, its ‹ ›, how many kits, its list)
+    juce::PopupMenu stepsLetterMenuForCheck (int letter);
+    bool stepsKeyForCheck (const juce::KeyPress& key);
+    juce::Point<int> stepsCursorForCheck() const;
+    juce::String stepsKitNameForCheck() const;
+    void stepsKitForCheck (int delta);
+    int stepsKitCountForCheck() const;
+    juce::PopupMenu stepsKitMenuForCheck();
+    bool padsKeyForCheck (const juce::KeyPress& key);
+    int padsRingForCheck() const;
+
+    // Round 190yv (audit C-simpleDock aca108): "\t" + the key map's key of an action id, for a dock menu row or a tooltip,
+    // as ChannelRackComponent::shortcutText (MainComponent may set it; unset: the live key map, ui/KeyText.h); "" when
+    // the action has no key
+    static inline std::function<juce::String (const std::string& id)> shortcutText;
+    static juce::String menuKey (const std::string& id);
 
     // round 190ke (tests, --simplegb190keshot): the Controls tab's knobs
     bool hasControlsTabForCheck() const noexcept { return controlsTab; }

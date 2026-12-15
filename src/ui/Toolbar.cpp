@@ -2595,11 +2595,21 @@ juce::String CustomizePanel::pinKeysOf (const std::string& id)
     return pinKeyCache.back().second;
 }
 
+juce::String CustomizePanel::pinPlaceOf (const std::string& id)
+{
+    for (const auto& [pin, place] : pinPlaceCache)
+        if (pin == id)
+            return place;
+    pinPlaceCache.push_back ({ id, host.pinPlace != nullptr ? host.pinPlace (id) : juce::String() });
+    return pinPlaceCache.back().second;
+}
+
 void CustomizePanel::refresh()
 {
     if (host.layout)
         layout = host.layout();
     pinKeyCache.clear(); // (round 190xm: the shortcuts may have changed too)
+    pinPlaceCache.clear();
     rebuild();
 }
 
@@ -2961,14 +2971,23 @@ void CustomizePanel::paint (juce::Graphics& g)
                 g.setColour (juce::Colour (pin.colour));
                 g.fillRoundedRectangle (row.reduced (3, 5).withWidth (4).toFloat(), 1.5f);
             }
-            g.setColour (colour::textPrimary);
+            // round 190zc-W (C-customize e8394c, UX-customize-D02): the right column says where the action is in the user's
+            // language (it showed the internal id, "menu:File > Export > ..." or "pattern.next"), and a pin whose action
+            // isn't there now is greyed with that reason, as its chip is
+            const auto place = host.pinPlace != nullptr ? pinPlaceOf (pin.id) : juce::String();
+            const auto dead = host.pinPlace != nullptr && place.isEmpty();
+            g.setColour (dead ? colour::textDisabled : colour::textPrimary);
             g.drawText (lynx::utf8text::toJuce (pin.name), row.reduced (10, 0).withTrimmedRight (row.getWidth() / 2),
                         juce::Justification::centredLeft, true);
-            g.setColour (colour::textSecondary);
+            g.setColour (dead ? colour::warning : colour::textSecondary);
             g.setFont (font (type::small));
-            auto id = lynx::utf8text::toJuce (pin.id);
-            if (id.startsWith ("menu:"))
-                id = id.substring (5);
+            auto id = dead ? tr ("not available now") : place;
+            if (host.pinPlace == nullptr)
+            {
+                id = lynx::utf8text::toJuce (pin.id);
+                if (id.startsWith ("menu:"))
+                    id = id.substring (5);
+            }
             if (layout.pinPageCount() > 1)
                 id = tr ("Page {0}", { juce::String (juce::jlimit (0, layout.pinPageCount() - 1, pin.page) + 1) }) + " · " + id;
             auto idArea = row.reduced (10, 0).withTrimmedLeft (row.getWidth() / 2);
@@ -3039,6 +3058,48 @@ void CustomizePanel::mouseDown (const juce::MouseEvent& e)
         if (juce::isPositiveAndBelow (row, (int) layout.pins.size()))
             selectPin (row);
     }
+}
+
+void CustomizePanel::dragTo (int row)
+{
+    const auto at = layout.indexOf (selected);
+    row = juce::jlimit (0, juce::jmax (0, (int) layout.entries.size() - 1), row);
+    if (at < 0 || row == at || ! layout.move (selected, row - at))
+        return;
+    dragMoved = true;
+    rebuild();
+    select (selected);
+}
+
+void CustomizePanel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (tab != 0 || e.mouseWasClicked())
+        return;
+    auto list = listArea();
+    list.removeFromTop (rowHeight);
+    if (! list.withTrimmedTop (-rowHeight * 2).withTrimmedBottom (-rowHeight * 2).contains (e.getMouseDownPosition()))
+        return;
+    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    dragTo ((e.y - list.getY()) / rowHeight);
+}
+
+void CustomizePanel::mouseUp (const juce::MouseEvent&)
+{
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+    if (std::exchange (dragMoved, false))
+        changed();
+}
+
+bool CustomizePanel::dragRowForCheck (int fromRow, int toRow)
+{
+    if (! juce::isPositiveAndBelow (fromRow, (int) layout.entries.size()))
+        return false;
+    select (layout.entries[(std::size_t) fromRow].group);
+    dragTo (toRow);
+    const auto moved = std::exchange (dragMoved, false);
+    if (moved)
+        changed();
+    return moved;
 }
 
 void CustomizePanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
@@ -3826,7 +3887,7 @@ void QuantBox::mouseDown (const juce::MouseEvent& e)
 
 ui::Hint QuantBox::hintAt (juce::Point<int>)
 {
-    return { tr ("Launch quantisation: when a launched clip starts"), {}, false, true };
+    return { tr ("Launch quantization: when a launched clip starts"), {}, false, true };
 }
 
 void SaveStatus::set (toolbarlayout::SaveState newState, const juce::String& newText)

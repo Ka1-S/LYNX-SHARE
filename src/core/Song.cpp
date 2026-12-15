@@ -1465,6 +1465,7 @@ float Song::targetValue (const AutomationTarget& t) const noexcept
         }
         case AutomationTargetKind::mixerVolume: return validTrack ? mixer[(std::size_t) t.index].volume : -1.0f;
         case AutomationTargetKind::mixerPan: return validTrack ? (mixer[(std::size_t) t.index].pan + 1.0f) * 0.5f : -1.0f;
+        case AutomationTargetKind::mixerStereo: return validTrack ? std::clamp ((mixer[(std::size_t) t.index].stereo + 1.0f) * 0.5f, 0.0f, 1.0f) : -1.0f; // (round 190zc)
         case AutomationTargetKind::effectParam:
             if (validTrack && t.slot >= 0 && t.slot < (int) mixer[(std::size_t) t.index].effects.size()
                 && mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].kind != EffectKind::plugin && t.param >= 0
@@ -1567,6 +1568,7 @@ bool Song::setTargetValue (const AutomationTarget& t, float v) noexcept
         }
         case AutomationTargetKind::mixerVolume: if (! validTrack) return false; mixer[(std::size_t) t.index].volume = v; return true;
         case AutomationTargetKind::mixerPan: if (! validTrack) return false; mixer[(std::size_t) t.index].pan = v * 2.0f - 1.0f; return true;
+        case AutomationTargetKind::mixerStereo: if (! validTrack) return false; mixer[(std::size_t) t.index].stereo = v * 2.0f - 1.0f; return true; // (round 190zc)
         case AutomationTargetKind::tempo: bpm = tempoFromValue (v); return true;
         case AutomationTargetKind::crossfader: crossfader = v * 2.0f - 1.0f; return true; // (round 190kc)
         case AutomationTargetKind::modulatorMacro: // (round 190ox)

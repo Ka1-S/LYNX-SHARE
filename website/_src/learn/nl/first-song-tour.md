@@ -13,9 +13,9 @@ source: 20141e69c9
 
 ![Stap 2: de toonsoort van de song](/assets/img/learn/first-song-tour-2.webp)
 
-1. **Een beat**: `+ Spoor toevoegen`, dan Drums, dan een startbeat. Druk op de spatiebalk om hem te horen.
+1. **Een beat**: `+ Track toevoegen`, dan Drums, dan een startbeat. Druk op de spatiebalk om hem te horen.
 2. **De toonsoort**: klik op `Toonsoort` in de werkbalk en kies er een. Akkoorden en loops volgen hem.
-3. **Een instrument**: `+ Spoor toevoegen`, dan Instrument: keys of een bas die je meteen kunt spelen.
+3. **Een instrument**: `+ Track toevoegen`, dan Instrument: keys of een bas die je meteen kunt spelen.
 
 ## Akkoorden, loop, effect, afronden
 

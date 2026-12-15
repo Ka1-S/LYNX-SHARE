@@ -44,7 +44,7 @@ Untuk menambah suara yang belum ada, klik kotak `+ tambah channel` di bawah bari
 
 ![Jendela ekspor: rentang dan tail di kiri, format, bit depth, dan sample rate di kanan, opsi mix di bawah](/assets/img/wiki/export.webp)
 
-1. Tekan `Ctrl+S` dan simpan proyek lebih dulu. Penyimpanan pertama proyek baru membuka jendela Save as, seperti di FL Studio: nama, lokasi, `Buat folder proyek baru`, dan `Salin sampel yang dipakai ke folder proyek`. `Lewati` membuka dialog file sebagai gantinya.
+1. Tekan `Ctrl+S` dan simpan proyek lebih dulu. Penyimpanan pertama proyek baru membuka jendela Save as, seperti di FL Studio: nama, lokasi, `Buat folder proyek baru`, dan `Salin sample yang dipakai ke folder proyek`. `Lewati` membuka dialog file sebagai gantinya.
 2. Pilih `File › Ekspor › File Wave...`. Untuk format lain, menu yang sama punya `File MP3...`, `File OGG...`, dan `File FLAC...`.
 3. Atur `Rentang` ke `Song (Playlist)`. Pilihan lainnya adalah `Pattern saat ini` dan `Pilihan Playlist`.
 4. Biarkan opsi lainnya apa adanya.

@@ -1,5 +1,5 @@
 ---
-source: 8ce9b49e0a
+source: 6a0f41e2c1
 ---
 ## Dışa aktarma penceresini açın
 
@@ -23,5 +23,10 @@ source: 8ce9b49e0a
 
 1. `Dışa aktar...` düğmesine tıklayıp nereye kaydedeceğinizi seçin. LYNX gerçek zamandan hızlı işler.
 2. Bittiğinde ipucu çubuğu dosyanın nerede olduğunu gösterir.
+
+## Dosya, çalarken duyduğunuz gibi mi olacak?
+
+1. `Tüm plugin'ler için HQ` açıkken (varsayılan), Sampler ve Sytrus, 3x Osc ve Ogun gibi bazı yerleşik plugin'ler çalarken olduğundan daha ince bir kalitede render alır. Dosya duyduğunuzdan biraz farklı olabilir. Tam olarak çalma kalitesinde dışa aktarmak için işaretini kaldırın.
+2. Değişen plugin'lerin listesi [Dışa aktarma](/wiki/exporting/#export-quality-what-can-sound-different-from-playback) sayfasındadır.
 
 Ayrıca bkz. [Dışa aktarma](/wiki/exporting/).

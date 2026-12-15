@@ -32,7 +32,7 @@ source: 7f57110df8
 
 1. Druk op `F9` voor de Mixer.
 2. Elk kanaal speelt naar de Mixer-track (insert) waarvan het nummer in zijn routevak staat: het kleine vak tussen de knoppen en de naam van het kanaal in het Channel Rack (de startkanalen gebruiken 1 tot 5). Sleep het vak of draai het muiswiel erboven om het te wijzigen, dubbelklik erop om die Mixer-track te zien en druk op `Ctrl+L` om de geselecteerde kanalen vrije Mixer-tracks te geven.
-3. Playlist-tracks bevatten alleen clips, dus Playlist-track 1 is niet Mixer-track 1: een clip speelt via de Mixer-tracks van zijn kanalen, waar hij ook staat. Wijs naar de kop van een Playlist-track om te lezen waar de clips te horen zijn; `Playlist-sporen koppelen aan mixersporen` in het Playlist-menu maakt er paren van, track 1 met Mixer-track 1 enzovoort. Meer in [Tracks routeren in de Mixer](/learn/mixer-routing/).
+3. Playlist-tracks bevatten alleen clips, dus Playlist-track 1 is niet Mixer-track 1: een clip speelt via de Mixer-tracks van zijn kanalen, waar hij ook staat. Wijs naar de kop van een Playlist-track om te lezen waar de clips te horen zijn; `Playlist-tracks koppelen aan mixertracks` in het Playlist-menu maakt er paren van, track 1 met Mixer-track 1 enzovoort. Meer in [Tracks routeren in de Mixer](/learn/mixer-routing/).
 4. Sleep een fader om het niveau van een Mixer-track in te stellen en voeg effecten toe in de slots. De Master-track links is wat je hoort en exporteert.
 
 ## Goed om te weten

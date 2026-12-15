@@ -10,7 +10,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 | 歌曲 | 风格 | 展示的内容 |
 |---|---|---|
-| `Night Drive`（即 `LYNX 演示歌曲`） | 电子，124 BPM | 完整的编曲：鼓通道（Kick、Clap、Hat、Snare）、一个 Reese Bass、一个 Pad、一个 Pluck 和一个 Supersaw 主音，分别位于不同的混音台插入轨上，带有效果器和 Master 外观 |
+| `Night Drive`（即 `LYNX 演示歌曲`） | 电子，124 BPM | 完整的编曲：鼓通道（Kick、Clap、Hat、Snare）、一个 Reese Bass、一个 Pad、一个 Pluck 和一个 Supersaw 主音，分别位于不同的混音器插入轨上，带有效果器和 Master 外观 |
 | `Late Bus` | 嘻哈，C 小调，90 BPM，16 小节 | 来自 Loop Starter 的 boom-bap 律动、一个次低音贝斯、柔和 pad 上的七和弦，以及从第 9 小节进入的钟声旋律线。标记：`Intro`、`Verse`、`Hook` |
 | `Sunrise` | 流行，G 大调，112 BPM，16 小节 | 四四拍底鼓律动、八分音符贝斯、Supersaw 上的宽广和弦，以及从第 9 小节开始的拨弦旋律。标记：`Intro`、`Verse`、`合唱` |
 

@@ -48,7 +48,7 @@ Soldan sağa, varsayılan düzende:
 
 ## İpucu çubuğu
 
-Boştayken ipucu çubuğu `Point at anything for help` yazar; yanında kısayol listesi için `F1`, pencereler için `F5` ile `F9` ve çal/durdur için `Space` görünür. Bir kontrolün üzerindeyken kontrolün adını verir ve orada sürüklemenin, `Ctrl`, `Alt` ve sağ tıkın ne yaptığını listeler. Arka planda plugin taraması gibi uzun işler ilerlemesini onda bildirir.
+Boştayken ipucu çubuğu `Yardım için herhangi bir şeyin üzerine gelin` yazar; yanında kısayol listesi için `F1`, pencereler için `F5` ile `F9` ve çal/durdur için `Space` görünür. Bir kontrolün üzerindeyken kontrolün adını verir ve orada sürüklemenin, `Ctrl`, `Alt` ve sağ tıkın ne yaptığını listeler. Arka planda plugin taraması gibi uzun işler ilerlemesini onda bildirir.
 
 ## Beş pencere
 

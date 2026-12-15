@@ -142,7 +142,7 @@ public:
         status.setColour (juce::Label::textColourId, theme::colour::textSecondary);
 
         load.setButtonText (tr ("Load sample..."));
-        analyse.setButtonText (tr ("Analyse"));
+        analyse.setButtonText (tr ("Analyze"));
         cutMode.setButtonText (tr ("Cut"));
         cutMode.setClickingTogglesState (true);
         cutMode.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent);
@@ -2476,7 +2476,7 @@ private:
         m.addItem (tr ("Quantize time") + (modmap::hostOs() == modmap::Os::mac ? "\tCtrl+Alt+Q" : "\tCtrl+Q"), sample != nullptr, false, [this] { quantize(); });
         // round 190kx (LYNX extra; off = FL's analysis): notes a fraction of a semitone apart, or a new attack on one
         // pitch, become notes of their own (as Melodyne's Melodic detection), and the sample is analysed again
-        m.addItem (tr ("Separate close notes (analyse again)"), sample != nullptr && ! warpMode(), fineAnalysis, [this] {
+        m.addItem (tr ("Separate close notes (analyze again)"), sample != nullptr && ! warpMode(), fineAnalysis, [this] {
             fineAnalysis = ! fineAnalysis;
             reanalyse();
         });

@@ -12,7 +12,7 @@ Audio editor menampilkan satu potongan audio sebagai waveform atau spektrogram. 
 | `Edit › Editor audio...` | Editor kosong, untuk merekam atau membuka file |
 | Channel rack, klik kanan nama channel Sampler › `Edit sample di editor audio...` | Sample channel itu |
 | Halaman Sampler, klik kanan waveform › `Edit di editor audio` | Sample channel itu. Lihat [Channel settings](/wiki/channel-settings/) |
-| Playlist, menu sebuah audio clip › `Edit sampel` | Sample clip itu |
+| Playlist, menu sebuah audio clip › `Edit sample` | Sample clip itu |
 | Browser, menu sebuah sample › `Edit di editor audio...` | File itu |
 | Mixer, menu sebuah insert › `Editor audio (rekam insert ini)...` | Editor yang siap merekam insert itu |
 | Menu tombol rekam › `Rekam ke editor audio...` | Editor kosong |

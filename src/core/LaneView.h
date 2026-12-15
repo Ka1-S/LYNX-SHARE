@@ -44,6 +44,7 @@ inline int ownerTrack (const Song& song, const AutomationTarget& target)
             break;
         case AutomationTargetKind::mixerVolume:
         case AutomationTargetKind::mixerPan:
+        case AutomationTargetKind::mixerStereo: // (round 190zc)
         case AutomationTargetKind::effectParam:
         case AutomationTargetKind::effectMix:
         case AutomationTargetKind::mixerSend:

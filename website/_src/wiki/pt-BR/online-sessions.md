@@ -1,5 +1,5 @@
 ---
-source: 7c87f88c07
+source: 7a067620a3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Há duas formas de trabalhar em um projeto com outras pessoas, e as duas estão em `Arquivo › Sessão online`. Um pacote é um arquivo que você manda a um amigo, que devolve uma parte. Não precisa de rede, conta nem servidor. Uma sessão ao vivo conecta todo mundo pela internet por meio do relay do LYNX SHARE, e cada alteração chega a todos. Até 4 pessoas participam de um projeto, você incluído.
@@ -70,6 +70,8 @@ O menu `Arquivo › Sessão online` tem estes comandos enquanto uma sessão est�
 | `Encerrar sessão ao vivo` | Para o host. Todos saem e o código deixa de funcionar |
 | `Sair da sessão ao vivo` | Para um convidado. Sua parte do projeto fica com você |
 
+O chat guarda as últimas 300 mensagens. Quem entra tarde, ou volta depois de cair a conexão, as recebe do host. O chat não é salvo com o projeto: quando a sessão termina ele some, então copie o que quiser guardar antes disso.
+
 Em `Pessoas e permissões...`, cada pessoa recebe um de quatro papéis: `Os próprios canais, patterns, inserts e linhas`, `As próprias partes + tempo e configurações do projeto`, `Tudo` ou `Só ouvir (sem edições)`. Desligar uma permissão nunca apaga nada. A quinta escolha, `Remover da sessão`, tira a pessoa da sessão. Por padrão, a sessão então ganha um novo código de convite para novas entradas, e quem continua nela segue em frente; `Manter o mesmo código` mantém o código antigo.
 
 ### Limites do chat
@@ -102,7 +104,7 @@ Um convidado faz assim:
 
 1. Abra o menu de plugins de um dos seus canais ou slots de efeito. Os plugins compartilhados vêm primeiro, em `No computador de <host>`.
 2. Escolha um. A janela dele lista os parâmetros do plugin como sliders, com `Buscar parâmetros`.
-3. Adicione notas e mova os sliders. A janela mostra `Updating...` enquanto o computador do host renderiza, e depois `Atualizado`.
+3. Adicione notas e mova os sliders. A janela mostra `Atualizando...` enquanto o computador do host renderiza, e depois `Atualizado`.
 
 - O plugin fica no computador do host e roda com a licença do host. O LYNX SHARE nunca envia o plugin, seus arquivos, seus presets nem sua licença.
 - O convidado ouve um render que acompanha as notas e os valores depois de um instante. Não é tocado ao vivo, e o convidado não recebe a janela do próprio plugin.
@@ -116,7 +118,7 @@ Custo e limites:
 - Os movimentos de slider de um convidado são reunidos e gravados algumas vezes por segundo, não a cada movimento do mouse. O host aceita no máximo 40 mudanças de parâmetro por segundo de cada convidado, com uma rajada curta de até 120. Acima disso, as mudanças são recusadas até a cota se refazer, então uma varredura muito rápida pode chegar em degraus.
 - O host pode compartilhar no máximo 32 plugins ao mesmo tempo. Um plugin lista no máximo 1024 parâmetros.
 - Só notas, automação e valores de parâmetro de 0 a 1 viajam até o host. O estado salvo do próprio plugin, presets e arquivos não.
-- O convidado ouve um render, então uma mudança é ouvida depois de um instante. O editor mostra `Tocado por <host>`, e a linha de status dele mostra `Updating...` enquanto o host renderiza.
+- O convidado ouve um render, então uma mudança é ouvida depois de um instante. O editor mostra `Tocado por <host>`, e a linha de status dele mostra `Atualizando...` enquanto o host renderiza.
 
 ## O que passa pela rede
 
@@ -135,6 +137,7 @@ Uma sessão ao vivo só se conecta enquanto você está em uma. Tudo passa pelo 
 - A versão para Linux pode hospedar uma sessão ao vivo desde a 0.1.26.
 - Em uma sessão ao vivo, desfazer e refazer trazem de volta só as suas próprias edições.
 - Qualquer pessoa com o código de convite pode pedir para entrar, mas só depois que o host a deixa entrar.
+- No modo offline (`Opções › Configurações gerais...`, `Modo offline`) o LYNX SHARE não se conecta, então você não consegue iniciar uma sessão ao vivo nem entrar em uma. Enviar um projeto como pacote continua funcionando.
 
 ## Veja também
 

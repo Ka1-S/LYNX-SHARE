@@ -89,6 +89,12 @@ public:
         countLabel.setFont (theme::font (theme::type::small));
         countLabel.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addAndMakeVisible (countLabel);
+        // round 190zc-W (C-pluginPicker 899b2a, C03): an empty list says why and what to do ("0 of N" said neither)
+        emptyLine.setFont (theme::font (theme::type::body));
+        emptyLine.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+        emptyLine.setJustificationType (juce::Justification::centredTop);
+        emptyLine.setInterceptsMouseClicks (false, false);
+        addChildComponent (emptyLine);
 
         // round 190pl: by component ID for --demo (docs/DEMO_MODE.md); the list's rows are cells (column = the row shown,
         // "name": by the plugin's name)
@@ -231,6 +237,7 @@ public:
         groups.setBounds (area.removeFromLeft (190));
         area.removeFromLeft (8);
         list.setBounds (area);
+        emptyLine.setBounds (area.reduced (16, 40));
     }
 
     void parentHierarchyChanged() override
@@ -461,7 +468,7 @@ private:
             switch (r.kind)
             {
                 case Group::Kind::all: name = tr ("All"); break;
-                case Group::Kind::favourites: name = star + " " + tr ("Favourites"); break;
+                case Group::Kind::favourites: name = star + " " + tr ("Favorites"); break;
                 case Group::Kind::recent: name = tr ("Recent"); break;
                 case Group::Kind::category: name = tr (juce::String (r.value)); break;
                 case Group::Kind::vendor: name = lynx::utf8text::toJuce (r.value); break;
@@ -554,7 +561,24 @@ private:
                                         : tr ("{0} of {1} effects", { juce::String ((int) shown.size()), juce::String (total) }),
                             juce::dontSendNotification);
         addButton.setEnabled (! shown.empty());
+        emptyLine.setText (! shown.empty() ? juce::String()
+                           : total == 0 ? (instruments ? tr ("No instruments found yet. Click Scan for new plugins, or add plugin folders in Manage plugins...")
+                                                       : tr ("No effects found yet. Click Scan for new plugins, or add plugin folders in Manage plugins..."))
+                           : search.getText().isNotEmpty() ? tr ("Nothing matches \"{0}\". Check the spelling, or clear the search to see every plugin.", { search.getText() })
+                                                          : tr ("Nothing in this group. Pick All on the left, or star a plugin to make it a favorite."),
+                           juce::dontSendNotification);
+        emptyLine.setVisible (shown.empty());
     }
+
+public:
+    juce::String emptyTextForCheck (const juce::String& query)
+    {
+        search.setText (query, false);
+        refresh();
+        return emptyLine.isVisible() ? emptyLine.getText() : juce::String();
+    }
+
+private:
 
     bool isFavourite (const std::string& id) const { return engine.getPluginHost().favourites().count (id) > 0; }
     // round 190qi: a row is a favourite when any of its builds is (a VST2 starred before 0.1.32 keeps its star)
@@ -660,7 +684,7 @@ private:
             menu.addSeparator();
         }
         // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
-        menu.addItem (tr ("Favourite"), true, isFavouriteEntry (index), [safe, row] {
+        menu.addItem (tr ("Favorite"), true, isFavouriteEntry (index), [safe, row] {
             if (safe != nullptr)
                 safe->toggleFavourite (row);
         });
@@ -751,9 +775,16 @@ private:
     GroupList groups;
     PluginList list;
     juce::TextButton manageButton { tr ("Manage plugins...") }, scanButton { tr ("Scan for new plugins") }, addButton { tr ("Add") };
-    juce::Label countLabel;
+    juce::Label countLabel, emptyLine;
 };
 } // namespace
+
+juce::String pluginPickerEmptyTextForCheck (AudioEngine& engine, bool instruments, const juce::String& query)
+{
+    PluginPicker picker (engine, instruments, [] (PluginRef) {}, nullptr);
+    picker.setSize (720, 480);
+    return picker.emptyTextForCheck (query);
+}
 
 juce::String pluginPickerTimings (AudioEngine& engine)
 {

@@ -13,6 +13,7 @@
 #include "core/TrackStates.h"
 #include "engine/AudioEngine.h"
 #include "ui/ClipGridComponent.h"
+#include "ui/HintBar.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 #include "ui/LiveLook.h"
@@ -317,11 +318,13 @@ int SessionMixerComponent::returnColumnsFor (const Song& song)
     return (int) sessionmixer::returnsOf (song).size();
 }
 
-void SessionMixerComponent::setColumns (int count, int width, int scrollX, int tracks, int main, int returns, const std::vector<int>& trackOfColumn)
+void SessionMixerComponent::setColumns (int count, int width, int scrollX, int tracks, int main, int returns, const std::vector<int>& trackOfColumn,
+                                        int divider)
 {
     if (count == columns && width == columnWidth && scrollX == scroll && tracks == tracksWidth && main == mainWidth && returns == returnColumns
-        && trackOfColumn == columnTracks)
+        && trackOfColumn == columnTracks && divider == returnsDivider)
         return;
+    returnsDivider = divider; // round 190yv (5701b1)
     if (count != columns || returns != returnColumns || trackOfColumn != columnTracks)
         cacheStamp = ~std::uint64_t (0);
     columnTracks = trackOfColumn;
@@ -413,9 +416,9 @@ int SessionMixerComponent::insertFor (int column) const
 
 int SessionMixerComponent::stripX (int column) const noexcept
 {
-    if (column >= returnBase) // round 190kc: the return strips right of the tracks
-        return tracksWidth + (column - returnBase) * columnWidth;
-    return column == mainColumn ? tracksWidth + returnColumns * columnWidth : column * columnWidth - scroll;
+    if (column >= returnBase) // round 190kc: the return strips right of the tracks (round 190yv: after Live's divider)
+        return tracksWidth + returnsDivider + (column - returnBase) * columnWidth;
+    return column == mainColumn ? tracksWidth + returnsDivider + returnColumns * columnWidth : column * columnWidth - scroll;
 }
 
 namespace
@@ -787,9 +790,11 @@ juce::Rectangle<int> SessionMixerComponent::livePartBounds (int column, Part par
 SessionMixerComponent::Hit SessionMixerComponent::hitAt (juce::Point<int> p) const
 {
     // (round 190kc: the return strips between the tracks and the Main strip)
-    const auto returnsRight = tracksWidth + returnColumns * columnWidth;
+    // (round 190yv, 5701b1: Live's divider between the tracks and the returns takes no click)
+    const auto returnsLeft = tracksWidth + returnsDivider, returnsRight = returnsLeft + returnColumns * columnWidth;
     const auto column = p.x >= returnsRight ? (p.x < returnsRight + mainWidth ? mainColumn : -1)
-                      : p.x >= tracksWidth  ? returnColumn ((p.x - tracksWidth) / std::max (1, columnWidth))
+                      : p.x >= returnsLeft  ? returnColumn ((p.x - returnsLeft) / std::max (1, columnWidth))
+                      : p.x >= tracksWidth  ? -1
                                             : (p.x + scroll) / std::max (1, columnWidth);
     if (column != mainColumn && ! isReturn (column) && (column < 0 || column >= columns))
         return {};
@@ -1028,6 +1033,35 @@ bool SessionMixerComponent::stripInClip (const juce::Graphics& g, int column) co
     return g.clipRegionIntersects (juce::Rectangle<int> (stripX (column), 0, stripWidth (column), getHeight()).expanded (16, 0));
 }
 
+void SessionMixerComponent::setDropTrack (int track)
+{
+    if (track == dropTrack)
+        return;
+    for (const auto t : { dropTrack, track })
+        if (const auto column = columnOf (t); t >= 0 && column >= 0 && column < columns)
+            repaint (stripX (column), 0, columnWidth, getHeight());
+    dropTrack = track;
+}
+
+void SessionMixerComponent::paintOverChildren (juce::Graphics& g)
+{
+    if (pressed.part != Part::none) // (round 190zc, 8461b7: a held button sinks: darker, as a pressed key)
+        if (const auto box = partBounds (pressed.column, pressed.part, pressed.row); ! box.isEmpty())
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.28f));
+            g.fillRect (box);
+        }
+    if (dropTrack < 0)
+        return;
+    const auto column = columnOf (dropTrack);
+    if (column < 0 || column >= columns)
+        return;
+    juce::Graphics::ScopedSaveState save (g);
+    g.reduceClipRegion (0, 0, tracksWidth, getHeight());
+    g.setColour (c::accent);
+    g.drawRect (juce::Rectangle<int> (stripX (column), 0, columnWidth, getHeight()).reduced (1), 2);
+}
+
 void SessionMixerComponent::paint (juce::Graphics& g)
 {
     if (liveLook())
@@ -1037,6 +1071,13 @@ void SessionMixerComponent::paint (juce::Graphics& g)
         cueChannels = engine.outputChannelCount(); // (round 190nc: the device's outputs, once per paint)
         if (sections.total() == 0)
             return;
+        // round 190yv (5701b1): Live's empty area right of the last track goes on under the slots, flat #363636 down to
+        // the mixer's bottom (raw/v03.png x 389..1329, y 497..797), then the divider before the returns
+        if (const auto emptyFrom = std::max (0, stripX (columns)); emptyFrom < tracksWidth)
+        {
+            g.setColour (lv::surface);
+            g.fillRect (emptyFrom, 0, tracksWidth - emptyFrom, getHeight());
+        }
         auto* parent = getParentComponent();
         const auto selected = parent != nullptr ? clipGridSelection (*parent).first : -1;
         paintGroup = parent != nullptr ? clipGridSelectedTracks (*parent) : std::vector<int> {}; // (round 190lr, DL-109)
@@ -1695,16 +1736,37 @@ void SessionMixerComponent::setMeterForSnapshot (int insert, float left, float r
 
 // --- mouse ------------------------------------------------------------------------------------------------------------
 
+bool SessionMixerComponent::isButtonPart (Part part) noexcept
+{
+    switch (part)
+    {
+        case Part::monIn: case Part::monAuto: case Part::monOff: case Part::activator: case Part::solo: case Part::arm:
+        case Part::post: case Part::xfadeA: case Part::xfadeB: case Part::soloCue:
+            return true; // (the I/O choosers open a menu at once: the menu is their pressed state)
+        default:
+            return false;
+    }
+}
+
 void SessionMixerComponent::mouseDown (const juce::MouseEvent& e)
 {
     const auto hit = hitAt (e.getPosition());
     dragging = {};
+    if (isButtonPart (hit.part) && ! e.mods.isPopupMenu()) // (round 190zc, 8461b7: drawn pressed until mouseUp)
+    {
+        pressed = hit;
+        repaint (partBounds (hit.column, hit.part, hit.row).expanded (1));
+    }
     if (hit.part == Part::none)
     {
         // round 190ye (ledger C-sessionMixer bb677d): a click on an empty track's "No mixer track" gives it one (FL's Track
         // mode › Audio track: a mixer track nothing uses, named after the track), so the strip is no dead end
         if (emptyStrip (hit.column) && e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu())
             engine.editSong ([track = trackOf (hit.column)] (Song& s) { trackmodes::makeAudioTrack (s, track); });
+        // round 190zc (bb677d): a right-click gives the strip a menu, the Playlist's own Track mode › Audio track list
+        // (FL's "New mixer track(s)", then every insert as "N. name", one linked to another track greyed)
+        else if (emptyStrip (hit.column) && e.mods.isPopupMenu())
+            emptyStripMenu (trackOf (hit.column)).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
         return;
     }
     const auto& song = engine.getSong();
@@ -1866,6 +1928,11 @@ void SessionMixerComponent::mouseDrag (const juce::MouseEvent& e)
 
 void SessionMixerComponent::mouseUp (const juce::MouseEvent&)
 {
+    if (pressed.part != Part::none)
+    {
+        repaint (partBounds (pressed.column, pressed.part, pressed.row).expanded (1));
+        pressed = {};
+    }
     if (dragging.part != Part::none)
     {
         drag.end();
@@ -1933,6 +2000,29 @@ void SessionMixerComponent::mouseExit (const juce::MouseEvent&)
 
 juce::String SessionMixerComponent::getTooltip() { return tipFor (hover); }
 
+juce::PopupMenu SessionMixerComponent::emptyStripMenu (int track)
+{
+    juce::PopupMenu menu;
+    const auto& song = engine.getSong();
+    if (track < 0 || track >= (int) song.playlistTracks.size())
+        return menu;
+    const auto assign = [this, track] (int mixer) {
+        int linked = 0;
+        engine.editSong ([track, mixer, &linked] (Song& s) { linked = trackmodes::assignAudioTracks (s, { track }, mixer); });
+        if (linked == 0 && mixer == trackmodes::newMixerTrack)
+            ui::postNotice ({ tr ("There are no available mixer tracks."), {} }, 4000); // (no modal: the strip stays as it was)
+        repaint();
+    };
+    const auto items = trackmodes::audioTrackMenu (song, track);
+    menu.addSectionHeader (tr ("Audio track"));
+    menu.addItem (tr ("New mixer track(s)"), items.canAddMixerTrack, false, [assign] { assign (trackmodes::newMixerTrack); });
+    menu.addSeparator();
+    for (const auto& item : items.inserts)
+        menu.addItem (juce::String (item.mixer) + ". " + (item.name.empty() ? tr ("Insert {0}", { juce::String (item.mixer) }) : lynx::utf8text::toJuce (item.name)),
+                      item.enabled, item.ticked, [assign, m = item.mixer] { assign (m); });
+    return menu;
+}
+
 bool SessionMixerComponent::emptyStrip (int column) const
 {
     if (column < 0 || column == mainColumn || isReturn (column) || column >= columns)
@@ -1947,7 +2037,7 @@ bool SessionMixerComponent::emptyStrip (int column) const
 juce::String SessionMixerComponent::tipFor (const Hit& hit) const
 {
     if (hit.part == Part::none && emptyStrip (hit.column)) // (round 190ye)
-        return tr ("No mixer track: click to give this track one (Track mode > Audio track)");
+        return tr ("No mixer track: click to give this track a new one, right-click to pick a mixer track");
     switch (hit.part)
     {
         case Part::inType: return tr ("Audio From: the track's audio input (an insert takes one device input)");

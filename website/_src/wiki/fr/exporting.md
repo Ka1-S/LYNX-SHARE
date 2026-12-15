@@ -1,5 +1,5 @@
 ---
-source: 1e00c06b75
+source: ab7feb140b
 ---
 ![La fenêtre d'export avec WAV sélectionné : étendue, queue et fichiers à gauche, format à droite, options de mixage en dessous](/assets/img/wiki/export.webp)
 
@@ -8,7 +8,7 @@ Tout ce qui sort de LYNX SHARE passe par `Fichier › Exporter`. Les formats aud
 ## Exporter le morceau en WAV
 
 1. Choisissez `Fichier › Exporter › Fichier Wave...`.
-2. Laissez `Étendue` sur `Morceau (Playlist)` et `Fichiers` sur `Un fichier (le mixage)`.
+2. Laissez `Plage` sur `Morceau (Playlist)` et `Fichiers` sur `Un fichier (le mixage)`.
 3. Choisissez une `Résolution` : 16 bits, 24 bits ou 32 bits (flottant).
 4. Réglez `Queue` sur `Laisser le reste` pour que les réverbs et les release s'éteignent après la dernière mesure.
 5. Cliquez sur `Exporter...`, choisissez un nom et un dossier, puis attendez le rendu.
@@ -20,7 +20,7 @@ Tout ce qui sort de LYNX SHARE passe par `Fichier › Exporter`. Les formats aud
 
 | Réglage | Ce qu'il fait |
 |---|---|
-| `Étendue` | `Morceau (Playlist)`, `Pattern actuel` ou `Sélection de la Playlist` |
+| `Plage` | `Morceau (Playlist)`, `Pattern actuel` ou `Sélection de la Playlist` |
 | `Lecture` | Combien de fois l'étendue est jouée dans le fichier, de `Une fois` à 16 fois |
 | `Queue` | `Couper le reste` s'arrête exactement à la fin. `Laisser le reste` laisse le son s'éteindre. `Replier le reste` mixe la queue au début, pour les boucles |
 | `Queue maximale` | 3, 6, 12 ou 30 secondes. La queue s'arrête plus tôt quand le son s'est éteint |
@@ -55,13 +55,54 @@ Les boutons choisissent le format. Le M4A n'est proposé que là où le système
 | `Informations de tempo`, `Marqueurs de boucle`, `Marqueurs de la playlist` | WAV uniquement : stockent dans le fichier le tempo, la boucle et les marqueurs de la Playlist |
 | `Afficher le(s) fichier(s) à la fin` | Ouvre le gestionnaire de fichiers sur le résultat |
 
+## Qualité d'export : ce qui peut sonner autrement qu'en lecture
+
+Un export fait son rendu plus vite que le temps réel et, avec `HQ pour tous les plugins` activé (par défaut), certains plugins intégrés passent à un mode de rendu plus fin, comme dans FL Studio. Le fichier peut alors différer un peu de ce que vous avez entendu en lecture. Voici ceux qui changent :
+
+| Plugin | Dans l'export |
+|---|---|
+| Sampler, clips audio, Slicex | Interpolation sinc sur 32 points au lieu du réglage `Qualité de rééchantillonnage` (24 points par défaut) |
+| Sytrus (aussi dans Vocodex) | Le suréchantillonnage de rendu du patch et des tables plus fines : la plupart des patchs tournent suréchantillonnés 8 fois |
+| 3x Osc | Le rendu HQ de FL Studio : les oscillateurs anti-repliement rendent plusieurs copies décalées en phase |
+| Fruity Granulizer | Sinc sur 32 points au lieu de 24 |
+| Wave Traveller | Un sinc à 256 coefficients au lieu d'une courbe à 6 points |
+| Ogun | Qualité 4, quel que soit le réglage du patch |
+| Love Philter | Suréchantillonné deux fois, avec des pas plus fins |
+| Fast Dist, la distorsion de Fruit Kick, Fruity WaveShaper | La courbe de mise en forme interpolée ; l'option HQ de WaveShaper est forcée |
+
+Avec `HQ pour tous les plugins` désactivé, l'export utilise la qualité de lecture de tous ces plugins, donc le fichier correspond à ce que vous avez entendu. Un export en temps réel (via le matériel) joue toujours avec la qualité de lecture.
+
+Certaines choses changent dans chaque export, quel que soit `HQ pour tous les plugins` :
+
+- Sawer, SimSynth, Drumaxx et PoiZone font leur rendu par pas propres à FL Studio, d'un tick du PPQ du projet, comme le rendu de FL Studio. En lecture, ils suivent le tampon audio.
+- LYNX SoundFont et l'audio de la vidéo attendent que leurs fichiers aient fini de charger, pour que rien ne manque au début.
+- Les samplers qui gardent leur hauteur quand ils sont étirés reçoivent un pitch shifter pour toutes les voix à la fois, pour qu'aucune note ne démarre en retard.
+
+## Dither
+
+`Dither` ajoute un bruit minime avant que les échantillons soient arrondis à 16 ou 24 bits. Il transforme l'erreur d'arrondi, qui suivrait la musique et peut sonner comme un grésillement granuleux sur les fondus doux, en un souffle constant bien en dessous de la musique.
+
+| Choix | Effet |
+|---|---|
+| `Désactivé` | Les échantillons sont seulement arrondis. Choisissez-le quand le fichier passe ensuite dans un autre programme qui travaille avec une résolution plus élevée |
+| `TPDF` | Un bruit triangulaire de ±1 pas du dernier bit, le dither standard. Le souffle est plat sur tout le spectre |
+| `TPDF + noise shaping` | Le même bruit, avec l'erreur d'arrondi repoussée vers les fréquences les plus hautes, où l'oreille est la moins sensible. C'est le choix par défaut |
+
+Le dither ne s'applique qu'aux WAV, FLAC et AIFF 16 et 24 bits. Les fichiers 32 bits flottants gardent chaque valeur exacte, et les encodeurs MP3, OGG et M4A font leur propre arrondi. Le bruit du dither démarre toujours de la même façon, donc deux exports du même morceau sont identiques.
+
+## Qualité du rééchantillonnage
+
+Un sample joué à une autre hauteur, ou à une fréquence d'échantillonnage différente de la sienne, doit être lu entre ses valeurs stockées. `Réglages › Audio › Qualité de rééchantillonnage` choisit comment, comme le réglage de FL Studio : `Linéaire 2 points` et `Hermite 6 points` sont les moins coûteux, les choix `sinc` sont plus propres et, plus il y a de points, moins il y a de repliement dans les aigus mais plus le CPU travaille. Le choix par défaut, sinc sur 24 points, est celui de FL Studio. À partir de 64 points, le coût CPU augmente beaucoup en lecture.
+
+Le réglage concerne la lecture. Avec `HQ pour tous les plugins` activé, un export utilise un sinc sur 32 points, comme le rendu de FL Studio. Désactivé, l'export utilise le réglage.
+
 ## Stems et pistes
 
 ![La fenêtre d'export réglée sur FLAC avec un fichier par insert du Mixer, neuf fichiers au total](/assets/img/wiki/export-flac-stems.webp)
 
 `Fichiers` a trois modes de stems :
 
-- `Un par insert (stems)` : un fichier pour chaque insert qui reçoit du son.
+- `Un par insert du Mixer (stems)` : un fichier pour chaque insert qui reçoit du son.
 - `Un par canal (stems)` : un fichier pour chaque canal qui joue.
 - `Un par canal, instruments seuls (sans envois ni bus)`.
 
@@ -102,6 +143,8 @@ Le `.dawproject` contient les pistes, les dossiers, les clips, les notes, l'audi
 - Si l'insert Master est muet, la fenêtre prévient que le fichier sera silencieux.
 - `Écrire aussi une vidéo avec ce mixage` n'apparaît que si le projet a une piste vidéo, et il faut FFmpeg.
 - `Rendre via le matériel en temps réel` n'apparaît que si le projet a un insert matériel actif. Cet export dure aussi longtemps que le morceau.
+- Dépassements : les fichiers 16 et 24 bits et les MP3, OGG et M4A ramènent à la pleine échelle (0 dBFS) tout échantillon qui la dépasse, ce qui peut sonner dur. Un WAV 32 bits flottant garde les dépassements, on peut donc le baisser plus tard sans dommage. Voir [Marge et dépassements](/wiki/mixer/#headroom-and-overs).
+- Tests de nullité : deux exports du même projet sont identiques, échantillon par échantillon. Fruity Reeverb 2 ajoute une constante de 10⁻²⁰ (environ −400 dB) dans son réservoir pour que sa queue ne ralentisse pas le CPU (nombres dénormalisés), donc dans une partie silencieuse un test de nullité contre un autre rendu peut montrer un résidu aussi faible. C'est bien en dessous de ce qu'un fichier peut contenir.
 - Render to audio, qui convertit un insert en clip audio, joue environ 5 dB plus fort que l'insert qu'il remplace dans cette version.
 - Pour déplacer un projet sur un autre ordinateur, `Fichier › Tout rassembler et enregistrer` copie dans le dossier du projet les samples et les enregistrements qui sont en dehors (`Fichier › Toujours rassembler et enregistrer` le fait à chaque enregistrement), et `Fichier › Exporter › Paquet de loops zippé...` met le projet et chaque fichier qu'il utilise dans un seul `.zip`.
 

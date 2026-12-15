@@ -93,6 +93,16 @@ void selectClipGridSlotForSnapshot (juce::Component& grid, int track, int scene)
 std::pair<juce::String, juce::String> clipGridHintForSnapshot (juce::Component& grid, juce::Point<int> p);
 bool clipGridKeyForSnapshot (juce::Component& grid, const juce::KeyPress& key);
 void refreshClipGrid (juce::Component& grid);
+// Round 190yv (d7af48): a song with clips only in the Arrangement (an .flp opened in Clip-launch) gets a card over the
+// empty grid: Create scenes from sections, Create scenes from markers (sections from the markers, then their scenes), or
+// how to start by hand. The switch (on by default; refreshClipGrid after a change), the card's step as the self-tests read
+// it ("": hidden, "scenesFromSections", "scenesFromMarkers", "byHand"), and its button pressed (false: no button).
+bool& clipGridFillHintEnabled();
+juce::String clipGridFillHintForCheck (juce::Component& grid);
+bool runClipGridFillHintForCheck (juce::Component& grid);
+// Round 190yv (5701b1): the width that shows every track column, the returns and the Main column (the "Both" split can
+// give the grid this much, as Live's Session shows its tracks whole)
+int clipGridWantedWidth (juce::Component& grid);
 // Round qafix190kq (QA-2): the Playlist track of each grid column, left to right (take lanes have none); --gridshot
 // lists them.
 std::vector<int> clipGridColumnTracks (juce::Component& grid);

@@ -140,6 +140,7 @@ toolsguide::Guide& MainComponent::getToolsGuide()
                 r.what = tr (c->what).toStdString();
                 r.whatEnglish = c->what;
                 r.category = tr (categoryName (c->category)).toStdString();
+                r.categoryId = c->category;
             }
             else
             {

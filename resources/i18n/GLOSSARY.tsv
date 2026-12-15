@@ -51,13 +51,13 @@ Mixer	es	Mixer
 Mixer	fr	Mixer
 Mixer	de	Mixer
 Mixer	it	Mixer
-Mixer	ru	Mixer | микшер	proper name; generic 'mixer' in prose = микшер (doc)
-Mixer	pl	Mixer | mikser	proper name; ścieżka miksera (doc)
+Mixer	ru	Микшер | микшер	window name in Russian since round 190zc (the table's majority; inflected Микшера, в Микшере); generic 'mixer' = микшер
+Mixer	pl	Mikser | mikser	window name in Polish since round 190zc (the table's majority; Miksera, w Mikserze, Mikserem); generic 'mixer' = mikser
 Mixer	tr	Mixer
 Mixer	ja	ミキサー
 Mixer	ko	믹서
-Mixer	zh-Hans	混音器 | 混音插入轨 | 混音轨道	FL Studio's Chinese term (Image-Line manual); one name: not 混音台 / 调音台 (调音台 = an analog console)
-Mixer	zh-Hant	混音器 | 混音插入軌 | 混音軌道
+Mixer	zh-Hans	混音器	FL Studio's Chinese term (Image-Line manual); one name: not 混音台 / 调音台 (调音台 = an analog console); mixer insert = 混音器插入轨, mixer track = 混音器轨道 (0.1.35)
+Mixer	zh-Hant	混音器	one name (FL Studio's Chinese term); mixer insert = 混音器插入軌, mixer track = 混音器軌道; console = 調音台 (0.1.35)
 Mixer	id	Mixer
 Mixer	nl	Mixer
 Browser	-	web browser	not this term
@@ -95,7 +95,7 @@ Pattern	es	patrón
 Pattern	fr	pattern
 Pattern	de	Pattern
 Pattern	it	pattern
-Pattern	ru	паттерн
+Pattern	ru	паттерн | Pattern	Pattern = the layout's English name (раскладка Pattern) and FL's Pattern Block
 Pattern	pl	pattern
 Pattern	tr	pattern
 Pattern	ja	パターン
@@ -151,7 +151,7 @@ Quantize	es	cuantizar | cuantización
 Quantize	fr	quantifier | quantification
 Quantize	de	Quantisieren | Quantisierung
 Quantize	it	quantizza | quantizzazione
-Quantize	ru	квантизация | квантизировать | квантовать
+Quantize	ru	квантизация | квантизировать | квантовать	menu commands use the noun (round 190zc)
 Quantize	pl	kwantyzuj | kwantyzacja
 Quantize	tr	kuantize
 Quantize	ja	クオンタイズ
@@ -202,6 +202,7 @@ Sidechain	zh-Hans	侧链
 Sidechain	zh-Hant	側鏈
 Sidechain	id	sidechain
 Sidechain	nl	sidechain
+Metronome	-	!metronome	not this term: a marker command name
 Metronome	pt-BR	metrônomo
 Metronome	es	metrónomo
 Metronome	fr	métronome
@@ -234,14 +235,14 @@ Mixer track	pt-BR	faixa do Mixer | insert	a Mixer insert track (FL: 'mixer track
 Mixer track	es	pista del Mixer
 Mixer track	fr	piste du Mixer
 Mixer track	de	Mixer-Insert | Insert	doc: Mixer-Insert, not Spur (the Playlist track)
-Mixer track	it	traccia del Mixer
+Mixer track	it	traccia del Mixer | insert	a Mixer insert track (FL: mixer track); insert where FL says insert
 Mixer track	ru	канал микшера
-Mixer track	pl	ścieżka miksera | ścieżka
+Mixer track	pl	ścieżka miksera | ścieżka | insert	doc: track (Mixer insert) = ścieżka miksera / insert
 Mixer track	tr	mixer kanalı
 Mixer track	ja	ミキサートラック
 Mixer track	ko	믹서 트랙
-Mixer track	zh-Hans	混音器轨道 | 混音轨道
-Mixer track	zh-Hant	混音軌道 | 混音器軌道
+Mixer track	zh-Hans	混音器轨道
+Mixer track	zh-Hant	混音器軌道
 Mixer track	id	track mixer
 Mixer track	nl	mixertrack
 Playlist track	pt-BR	faixa	a track of the Playlist
@@ -283,13 +284,21 @@ Delay	-	delay-line	not this term
 Delay	-	delay compensated	not this term
 Delay	-	delays the notes	not this term
 Delay	-	delay playback	not this term
+Delay	-	delays the	verb: to delay (not the effect)
+Delay	-	delays a	verb: to delay (not the effect)
+Delay	-	delay a plugin	verb: to delay (not the effect)
+Delay	-	and delay notes	verb: to delay (not the effect)
+Delay	-	pocket trance delay	not this term: a plugin name (ja/ko round 190zc-T)
+Delay	-	pocket tape delay	not this term: a plugin name
+Delay	-	h-delay	not this term: Waves H-Delay, a plugin name
+Delay	-	dual delay	not this term: Kilohearts Dual Delay, a plugin name
 Delay	pt-BR	delay | atraso	the delay EFFECT (and a delay time); not latency
 Delay	es	delay | retardo
 Delay	fr	delay | délai | retard
 Delay	de	Delay | Verzögerung
 Delay	it	delay | ritardo
-Delay	ru	дилей | дилея | дилеем | дилею | задержка	doc: дилей (effect); the table uses задержка for delay times and most effect names (majority) - native review
-Delay	pl	delay | opóźnienie
+Delay	ru	дилей | дилея | дилеем | дилею | задержка	дилей = the delay EFFECT; задержка = a delay time / delay line / time shift (doc)
+Delay	pl	delay | opóźnienie | opóźni	the effect = delay; a delay time / to delay = opóźnienie / opóźnia
 Delay	tr	delay | gecikme
 Delay	ja	ディレイ | 遅延
 Delay	ko	딜레이 | 지연
@@ -312,13 +321,16 @@ Release	-	release to 	not this term
 Release	-	to release	not this term
 Release	-	release after	not this term
 Release	-	/release/	not this term
+Release	-	key release	releasing a key, not the envelope stage
+Release	-	release the keys	releasing a key, not the envelope stage
+Release	-	release you pick	a software version
 Release	pt-BR	release | soltura	envelope release (not a software release)
 Release	es	liberación | release
 Release	fr	release | relâchement
 Release	de	Release
 Release	it	release | rilascio
-Release	ru	релиз | release
-Release	pl	release
+Release	ru	релиз | release | отпускани	envelope release = релиз; release velocity / key release = отпускание
+Release	pl	release | puszczeni	envelope release = release (jargon: Czas release); release velocity / key release = puszczenie (velocity puszczenia)
 Release	tr	release
 Release	ja	リリース
 Release	ko	릴리스
@@ -365,20 +377,21 @@ Save as	zh-Hans	另存为
 Save as	zh-Hant	另存新檔
 Save as	id	Simpan sebagai
 Save as	nl	Opslaan als
-Mod amp	pt-BR	Qtd. mod.	knob caption of the reverb's 'Mod amount' parameter: modulation AMOUNT, never amplitude / amplifier
-Mod amp	es	Cant. mod
-Mod amp	fr	Qté mod.
-Mod amp	de	Mod-Stärke
-Mod amp	it	Q.tà mod
-Mod amp	ru	Глуб. мод.
-Mod amp	pl	Głęb. mod.
-Mod amp	tr	Mod miktarı
-Mod amp	ja	Mod量
-Mod amp	ko	Mod 양
-Mod amp	zh-Hans	调制量
-Mod amp	zh-Hant	調變量
-Mod amp	id	Jumlah mod
-Mod amp	nl	Mod-diepte
+Mod amt	pt-BR	Qtd. mod.	knob caption of the reverb's 'Mod amount' parameter: modulation AMOUNT, never amplitude / amplifier
+Mod amt	es	Cant. mod
+Mod amt	fr	Qté mod.
+Mod amt	de	Mod-Stärke
+Mod amt	it	Q.tà mod
+Mod amt	ru	Глуб. мод.
+Mod amt	pl	Głęb. mod.
+Mod amt	tr	Mod miktarı
+Mod amt	ja	Mod量
+Mod amt	ko	Mod 양
+Mod amt	zh-Hans	调制量
+Mod amt	zh-Hant	調變量
+Mod amt	id	Jumlah mod
+Mod amt	nl	Mod-diepte
+Mod amt	-	mod amt p	not this term: plugin parameter names (Mod Amt P1-1...) stay as the plugin names them
 Wet	pt-BR	wet | molhado	wet signal (effect mix); owner decision (190wt, 5cdc7bf776): wet / dry as Brazilian producers say them
 Wet	es	wet | procesada
 Wet	fr	wet
@@ -399,11 +412,11 @@ Dry	fr	dry | sec | sèche
 Dry	de	Dry | trockenes
 Dry	it	dry
 Dry	ru	dry | сухой | сухого | сухим | сухая | сухие | сухих
-Dry	pl	dry | czysty
+Dry	pl	dry | czysty | such	dry signal in prose: suchy / czysty (doc)
 Dry	tr	dry | kuru
 Dry	ja	ドライ
 Dry	ko	드라이
 Dry	zh-Hans	干
 Dry	zh-Hant	乾
 Dry	id	dry | kering
-Dry	nl	dry | droog
+Dry	nl	dry | droog | droge	round 190zc-T: Dutch adjective "droge" (het droge signaal) is the inflected form of droog

@@ -22,7 +22,7 @@ source: b13b4e7231
 ![Il menu di una sezione](/assets/img/learn/song-sections-3.webp)
 
 - Clicca con il tasto destro su una sezione per `Rinomina...`, `Duplica`, `Ripeti in loop questa sezione`, `Seleziona le sue clip` e i comandi di eliminazione.
-- Clicca con il tasto destro sulla corsia per `Aggiungi una sezione alla fine`, `Sezioni dai marcatori` e `Crea scene dalle sezioni` (per il layout Clip-launch).
+- Clicca con il tasto destro sulla corsia per `Aggiungi una sezione alla fine`, `Sezioni dai marker` e `Crea scene dalle sezioni` (per il layout Clip-launch).
 
 Nel layout Pattern la corsia Sections è un extra di LYNX: attivala in `Opzioni › Extra di LYNX...`.
 

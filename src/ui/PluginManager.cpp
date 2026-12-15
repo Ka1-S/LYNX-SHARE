@@ -18,6 +18,7 @@
 #include "ui/PaintStamp.h"
 #include "ui/TextCache.h"
 #include "ui/ToolWindow.h"
+#include "ui/ValueControl.h"
 
 namespace lynx
 {
@@ -84,7 +85,7 @@ public:
         search.onTextChange = [this] { refilter(); };
         addAndMakeVisible (search);
 
-        const char* filterNames[] = { TR_NOOP ("All"), TR_NOOP ("Instruments"), TR_NOOP ("Effects"), TR_NOOP ("Favourites"), TR_NOOP ("Failed"),
+        const char* filterNames[] = { TR_NOOP ("All"), TR_NOOP ("Instruments"), TR_NOOP ("Effects"), TR_NOOP ("Favorites"), TR_NOOP ("Failed"),
                                       TR_NOOP ("Hidden") };
         for (int i = 0; i < filterCount; ++i)
         {
@@ -188,6 +189,21 @@ public:
         static const char* filterIds[] { "all", "instruments", "effects", "favourites", "failed", "hidden" };
         for (int i = 0; i < filterCount; ++i)
             filterButtons[(std::size_t) i].setComponentID (juce::String ("pluginManager.filter.") + filterIds[i]);
+
+        // round 190yv (pluginManager 7eb558): what each control does, in the hint bar (the table's cells keep their tooltips)
+        ui::setHint (search, tr ("Search the plugins by name, vendor, format or file."));
+        const char* filterHints[] = { TR_NOOP ("Show every plugin."), TR_NOOP ("Show only instruments."), TR_NOOP ("Show only effects."),
+                                      TR_NOOP ("Show only your favorite plugins."), TR_NOOP ("Show the plugins the scan couldn't load."),
+                                      TR_NOOP ("Show the plugins left out of the plugin lists.") };
+        for (int i = 0; i < filterCount; ++i)
+            ui::setHint (filterButtons[(std::size_t) i], tr (filterHints[i]));
+        ui::setHint (scanNew, tr ("Scan the plugin folders for plugins that are not listed yet."));
+        ui::setHint (rescanAll, tr ("Rescan all plugins, even if they were already scanned before"));
+        ui::setHint (stop, tr ("Stop the scan. The plugins found so far stay listed."));
+        ui::setHint (skip, tr ("Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later."));
+        ui::setHint (foldersButton, tr ("Choose the folders the scan looks in."));
+        ui::setHint (addFile, tr ("Add one plugin file to the list."));
+        ui::setHint (table, tr ("Plugin list: click the star to make a plugin a favorite. Right-click a plugin for more."), true);
 
         lastFinished = host.backgroundScan().finished;
         reload();
@@ -492,7 +508,7 @@ public:
         if (r == nullptr)
             return {};
         if (column == favouriteColumn)
-            return tr ("Favourite: listed first when adding a plugin");
+            return tr ("Favorite: listed first when adding a plugin");
         if (column == separateColumn)
             return allSeparate ? tr ("Every plugin runs in a separate process (Options > General settings).")
                                           : tr ("Always run this plugin in a separate process (click to switch).") + " " + PluginWindows::alwaysSeparateHint();
@@ -565,17 +581,18 @@ public:
         table.repaintRow (row);
     }
 
-    void showRowMenu (int row)
+public:
+    juce::PopupMenu rowMenu (int row) // (round 190zc-W: built apart from its showing, for the checks)
     {
+        juce::PopupMenu menu;
         const auto* r = rowAt (row);
         if (r == nullptr)
-            return;
+            return menu;
         const auto file = u8 (r->file);
-        juce::PopupMenu menu;
         if (! r->id.empty())
         {
             // (issue #429, round 190wm: one name, the tick shows the state; audit 190wd C5)
-            menu.addItem (tr ("Favourite"), true, r->favourite, [this, row] { toggleFavourite (row); });
+            menu.addItem (tr ("Favorite"), true, r->favourite, [this, row] { toggleFavourite (row); });
             // (issue #429, round 190vm: one name, the tick shows the state)
             menu.addItem (tr ("Hide from the plugin lists"), true, r->hidden, [this, row] { toggleHidden (row); });
         }
@@ -594,7 +611,16 @@ public:
         menu.addItem (tr ("Show in folder"), juce::File::isAbsolutePath (file) && juce::File (file).exists(), false,
                       [file] { juce::File (file).revealToUser(); });
         menu.addItem (tr ("Copy path"), [file] { juce::SystemClipboard::copyTextToClipboard (file); });
-        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+        return menu;
+    }
+    int rowCountForCheck() const { return (int) visible.size(); }
+    bool rowFailedForCheck (int row) const { const auto* r = rowAt (row); return r != nullptr && r->status == prefs::PluginStatus::failed; }
+
+private:
+    void showRowMenu (int row)
+    {
+        if (rowAt (row) != nullptr)
+            rowMenu (row).showMenuAsync (juce::PopupMenu::Options().withMousePosition());
     }
 
     void startScan (bool all)
@@ -670,10 +696,17 @@ public:
         rescanAll.setEnabled (persistent && ! state.running);
         addFile.setEnabled (persistent && ! state.running);
         if (state.waitingForWindow) // round 190wx (C13): as in FL Studio, the scan waits for the user
-            scanStatus.setText (tr ("Waiting for {0}: it shows a window (a licence or first-run box). Answer it, or Skip.", { state.file }),
+            scanStatus.setText (tr ("Waiting for {0}: it shows a window (a license or first-run box). Answer it, or Skip.", { state.file }),
                                 juce::dontSendNotification);
         else if (state.running)
             scanStatus.setText (tr ("Scanning: {0}", { state.file }), juce::dontSendNotification);
+        // round 190zc-W (C-pluginManager 959a8b, UX-pluginManager-D03): a selected plugin with a problem: its next step in the
+        // status line (it was in a tooltip only; "File not found" had none in sight)
+        else if (const auto* r = rowAt (table.getSelectedRow()); r != nullptr && r->status == prefs::PluginStatus::failed)
+            scanStatus.setText (tr ("{0} failed to load: right-click it > Try again, or rescan all.", { u8 (r->name) }), juce::dontSendNotification);
+        else if (r != nullptr && r->status == prefs::PluginStatus::missingFile)
+            scanStatus.setText (tr ("{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row.", { u8 (r->name) }),
+                                juce::dontSendNotification);
         else if (state.finished > 0)
             scanStatus.setText (state.found == 1 ? tr ("Last scan: 1 new plugin.") : tr ("Last scan: {0} new plugins.", { juce::String (state.found) }),
                                 juce::dontSendNotification);
@@ -681,6 +714,8 @@ public:
             scanStatus.setText (tr ("Each plugin file is examined in a separate process: one that crashes is marked as failed and skipped later; rescan it to try again."),
                                 juce::dontSendNotification);
     }
+
+    void selectedRowsChanged (int) override { updateScan(); } // (round 190zc-W, 959a8b)
 
     void timerCallback() override
     {
@@ -727,6 +762,17 @@ void showPluginManager (AudioEngine& engine, std::function<void()> onFolders)
 std::unique_ptr<juce::Component> makePluginManagerPanel (AudioEngine& engine, bool persistent, std::function<void()> onFolders)
 {
     return std::make_unique<PluginManagerPanel> (engine, persistent, std::move (onFolders));
+}
+
+juce::PopupMenu pluginManagerRowMenuForCheck (juce::Component& panel, bool failedRow)
+{
+    auto* p = dynamic_cast<PluginManagerPanel*> (&panel);
+    if (p == nullptr)
+        return {};
+    for (int row = 0; row < p->rowCountForCheck(); ++row)
+        if (p->rowFailedForCheck (row) == failedRow)
+            return p->rowMenu (row);
+    return {};
 }
 
 std::unique_ptr<juce::Component> makePluginManagerPanelForShot (AudioEngine& engine, const juce::String& waitingFor, const juce::String& failedReason)

@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![Das Fenster Tastenkürzel verwalten: eine durchsuchbare Liste von Aktionen mit ihren Tasten](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ LYNX SHARE überlässt die Tasten von macOS, GNOME und KDE Plasma dem System. Wo
 | `Ctrl+I` | Aufnahme wartet auf die erste Note, ein oder aus |
 | `Ctrl+B` | Aufgenommene Noten überblenden, ein oder aus |
 | `Ctrl+E` | Schritteingabe ein oder aus |
+| `Numpad *` / `Numpad /` | Schritteingabe: einen Schritt überspringen (eine Pause oder eine länger gehaltene Note) / einen Schritt zurück |
 | `Ctrl+H` | Ton stoppen (All Notes Off) |
 | `Ctrl+T` | Schreibtastatur als Klavier ein oder aus |
 | `Alt+Numpad *` / `Alt+Numpad /` | Zum nächsten oder vorherigen Song-Marker springen |

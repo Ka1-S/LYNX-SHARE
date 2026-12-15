@@ -1,5 +1,5 @@
 ---
-source: 20ac6b578e
+source: 06619d7a27
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dois extras do LYNX SHARE tornam o app jogável sem mouse e teclado. Os dois vêm desligados até você ligá-los, e podem ser ignorados sem custo algum.
@@ -26,7 +26,7 @@ Para tocar notas com o dedo, veja o teclado de toque em [Controladores MIDI](/wi
 
 ## Controle de videogame
 
-Um controle de videogame comanda o transporte e pode ser vinculado a qualquer controle. Funciona no Windows com controles estilo Xbox. Em outros sistemas, as configurações dizem `Controles de videogame ainda não são compatíveis com este sistema.`
+Um controle de videogame comanda o transporte e pode ser vinculado a qualquer controle. Funciona no Windows com controles estilo Xbox. Em outros sistemas, marcar a opção mostra `Controles de videogame ainda não são compatíveis com este sistema. Use um controlador MIDI em vez disso.`
 
 1. Ligue o controle.
 2. Abra `Opções › Configurações de MIDI...` (`F10`) e marque `Usar um controle de videogame`.
@@ -53,7 +53,7 @@ Um controle de videogame comanda o transporte e pode ser vinculado a qualquer co
 
 Todo botão e analógico também envia um controlador MIDI no canal 16. Os botões enviam 127 quando apertados e 0 quando soltos. Os analógicos e gatilhos enviam de 0 a 127, com os analógicos centrados em 64.
 
-1. Clique com o botão direito em um knob e escolha `Vincular ao controlador MIDI (mova um knob no controlador)`.
+1. Clique com o botão direito em um knob e escolha `Vínculo rápido: mova um knob no controlador (LYNX)`.
 2. Mova o analógico ou aperte o botão no controle.
 
 O vínculo funciona como qualquer outro [vínculo de controlador MIDI](/wiki/midi-controllers/). Os controladores usados são 102 a 115 para os 14 botões, 20 e 21 para os gatilhos e 116 a 119 para os eixos dos analógicos.

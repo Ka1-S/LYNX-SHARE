@@ -251,7 +251,7 @@
 "Poziom wyjściowy, tryb mono lub poly, legato, liczba głosów (od 2 do 12) i liczba ułożonych głosów."
 ],
 [
-"Modulation matrix",
+"Macierz modulacji",
 "Źródła: obwiednie i LFO każdego silnika, welocity, klawisz, pitch bend, nacisk, kółko modulacji, losowość oraz wysokość, slide i nacisk nuty MPE. Cele: pokrętła obu silników."
 ]
 ],
@@ -538,7 +538,7 @@
 "Jedno LFO zsynchronizowane z tempem, z rate, kształtem, ilością i celem."
 ],
 [
-"Choir",
+"Chór",
 "Do czterech rozstrojonych kopii na głos, ze skalą, detune i rozrzutem stereo."
 ],
 [
@@ -842,7 +842,7 @@
 "1>2 i 2>1 ustawiają, jak mocno każdy oscylator jest modulowany, każdy z kształtem: Sine, Tri, Pulse, Saw, Noise lub drugi oscylator."
 ],
 [
-"Mixer",
+"Mikser",
 "Poziomy DCO1, DCO2 i Noise oraz ilość AM."
 ],
 [
@@ -3195,11 +3195,11 @@
 "Attack i release obserwatora obwiedni. USE1 sprawia, że podąża za wyjściem jednostki 1 zamiast za wejściem pluginu."
 ],
 [
-"CENTER",
+"ŚRODEK",
 "Usuwa offset DC z wyjścia."
 ],
 [
-"NADPRÓBKOWANIE",
+"OVERSAMPLING",
 "Rząd oversamplingu silnika. Podczas renderowania jest podwajany."
 ]
 ],
@@ -3763,7 +3763,7 @@
 "Długość słowa dithera albo wyłączony."
 ],
 [
-"Noise shaping",
+"Kształtowanie szumu",
 "Kształtowanie stosowane do dithera."
 ],
 [
@@ -4558,7 +4558,7 @@
 "Poziom, powyżej którego wzmocnienie jest zmniejszane, od -24 do 0 dB."
 ],
 [
-"Czas zwolnienia",
+"Czas release",
 "Jak długo wzmocnienie wraca, pokazane od 0 do 100%. Trwa od około 200 ms przy 0% do 1 sekundy przy 100%."
 ],
 [
@@ -7615,7 +7615,7 @@
 "Ilość szumu hiss."
 ],
 [
-"Noise gate",
+"Bramka szumów",
 "Ilość noise gate."
 ],
 [
@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analizuje sampel na nuty i pozwala edytować dla każdej z nich wysokość, formanty, głośność i timing. Tak jak w FL Studio przepuszcza audio na żywo bez zmian. W trybie slave odtwarza edytowany sampel od początku utworu.",
 "controls": [
 [
@@ -8577,7 +8577,7 @@
 "Jak szybko wysokość przesuwa się do nuty docelowej. Maksymalnie w górę korekta jest natychmiastowa."
 ],
 [
-"Dostrój",
+"Dostrojenie",
 "Przesunięcie wysokości wyjścia, od -1 do +1 półtonu."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Poziom wyjściowy, pokazany w dB."
 ],
 [
-"Meters",
+"Mierniki",
 "Pokazują poziom lewego i prawego kanału."
 ]
 ],
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Jeden z procesorów nut VFX z Patchera FL Studio. Nie ma własnego dźwięku. Czyta kolor nuty każdej przychodzącej nuty, który jest tym samym co jej kanał MIDI, i ją kieruje. Używaj go w Patcherze między źródłem a instrumentami.",
 "controls": [
 [
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance to własny tancerz LYNX SHARE w roli pluginu FL o tej samej nazwie; jego edytor nazywa się LYNX Dance. Nie wydaje dźwięku; nuty kanału wybierają ruch. Możesz przeciągnąć tancerza, by go ustawić, i kliknąć go prawym przyciskiem, by zobaczyć jego ruchy. Może też pokazać arkusz sprite'ów przygotowany dla Fruity Dance zamiast tancerza LYNX SHARE.",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy to wyświetlacz, który stawiasz na slocie insertu, by obserwować sygnał. Nie zmienia dźwięku. Nowy startuje w trybie spektrum, a Wave Candy z zaimportowanego projektu FL Studio otwiera się w trybie wyświetlania, który pokazuje jego zapisany stan. Pokrętła pod wyświetlaczem zmieniają się z trybem.",
 "controls": [
 [

@@ -370,7 +370,7 @@ private:
     {
         ui::Hint h;
         if (plot().contains (p))
-            h.text = tr ("Grey: the input after the gain; blue: the output; red from the top: the gain reduction. Wheel: gain");
+            h.text = tr ("Gray: the input after the gain; blue: the output; red from the top: the gain reduction. Wheel: gain");
         return h;
     }
 

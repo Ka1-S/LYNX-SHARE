@@ -23,7 +23,8 @@ namespace lynx::crossclipboard
 // channels    Channel Rack › Copy channels: the channels, their instruments, plugin states and samples (paths)
 // mixerTracks Mixer track menu › File › Copy mixer track state: effects with their states, level, pan, EQ, name, colour
 // points      selected automation points (Playlist)
-enum class Kind { notes, clips, steps, channels, mixerTracks, points };
+// devices     Device View cards (Ctrl+C / Cut), with their plugin states (round 190zc, C-detailView e8f28f)
+enum class Kind { notes, clips, steps, channels, mixerTracks, points, devices };
 const char* kindName (Kind kind) noexcept;
 std::optional<Kind> kindFromName (const juce::String& name) noexcept;
 
@@ -42,6 +43,7 @@ struct Payload
     ChannelStepsClipboard steps;         // steps
     std::vector<MixerTrack> mixerTracks; // mixerTracks (states, ProjectFile::mixerTrackStateToJson)
     autopoints::Clipboard points;        // points
+    std::vector<EffectSlot> devices;     // devices (ProjectFile::effectStateBytes, as the effect presets)
 };
 
 constexpr int formatVersion = 1;

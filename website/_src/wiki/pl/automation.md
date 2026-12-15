@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![Edytor automatyzacji z krzywą rosnącą przez sześć taktów](/assets/img/wiki/automation.webp)
 
@@ -19,7 +19,7 @@ Są trzy inne sposoby poruszania elementem sterującym. Zdarzenia to wartości z
 Inne sposoby na ten sam klip:
 
 - `Dodaj › Automatyka ostatnio zmienionego parametru` tworzy klip dla elementu, którym ruszałeś ostatnio.
-- Wskaźnik ostatnio zmienianego elementu oraz `Narzędzia › Ostatnio zmieniany` otwierają to samo menu co prawy klik na elemencie.
+- Wskaźnik ostatnio zmienianego elementu oraz `Narzędzia › Ostatnio zmieniony` otwierają to samo menu co prawy klik na elemencie.
 - Dla pluginu zewnętrznego otwórz menu kanału w Channel Racku albo menu slotu efektu w Mixerze i użyj `Automatyzuj parametr pluginu`. Obok jest `Automatyzuj kontroler MIDI (CC, aftertouch, pitch bend)`.
 
 Żeby znów otworzyć edytor, kliknij klip dwukrotnie albo kliknij go prawym przyciskiem i wybierz `Edytuj punkty...`. To samo robi `Edytuj klip automatyki...` w menu samego elementu.
@@ -74,7 +74,7 @@ Włącz nagrywanie z zaznaczonym `Automatyka` w filtrze nagrywania, naciśnij od
 
 ## Powiązania i modulatory
 
-- `Powiąż z kontrolerem MIDI (porusz gałką na kontrolerze)` opisujemy w [Kontrolerach MIDI](/wiki/midi-controllers/).
+- `Powiąż z kontrolerem...` i `Szybkie powiązanie: porusz gałką na kontrolerze (LYNX)` opisujemy w [Kontrolerach MIDI](/wiki/midi-controllers/).
 - `Powiąż z kontrolerem wewnętrznym` pozwala, żeby elementem sterowała Obwiednia, Formula albo Peak Controller z projektu. Najpierw dodaj jeden z nich.
 - `Moduluj przez` podpina modulator, który porusza elementem sterującym wokół jego własnej wartości: LFO, follower obwiedni, obwiednię ADSR, kroki, losowe źródło, makro, keytrack lub velocity. Działa na gałkach LYNX SHARE i na parametrach pluginów zewnętrznych. Modulator można też przeciągnąć na gałkę, a pierścień na gałce pokazuje ruch. `Narzędzia › Modulatory...` wylicza je.
 

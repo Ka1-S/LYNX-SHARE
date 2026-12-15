@@ -781,7 +781,7 @@ private:
                         describe = [where] { return where + "\n" + tr ("Copy the reference audio first (Ctrl+C in any audio editor), then open Match spectrum."); };
                 }
                 else
-                    describe = [where] { return where + "\n" + tr ("Draw the gain over frequency (centre line = unchanged). Right-click adds a point, right-click or Alt+click on a point deletes it, the hollow handles bend."); };
+                    describe = [where] { return where + "\n" + tr ("Draw the gain over frequency (center line = unchanged). Right-click adds a point, right-click or Alt+click on a point deletes it, the hollow handles bend."); };
                 makeProcess = [=, this, &c] {
                     ae::EqSettings s;
                     s.gain = *phasesShown ? *other : c.envelope;

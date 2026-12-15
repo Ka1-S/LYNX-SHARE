@@ -1,5 +1,5 @@
 ---
-source: cac8c5d026
+source: 16fe8a573b
 ---
 LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專案、載入常見的音訊檔案，並匯出音訊、MIDI 和給其他程式使用的專案。下表列出 0.1.33 alpha 的所有格式。
 
@@ -28,16 +28,17 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 | `.mmp`, `.mmpz` | `檔案 › 開啟...`、拖放到視窗上，或在瀏覽器中雙擊 | 否 | LMMS 1.2 和 1.3 專案：帶樣式的 Song Editor 軌道、作為樣式的 Beat/Bassline (Pattern) 編輯器、取樣音軌、音量、聲像、音高、混音器電平和速度的自動化，以及帶傳送的 FX 混音器。TripleOscillator 用 3x Osc 播放，AudioFileProcessor 用 Sampler，Kicker 用 LYNX Kick，Sf2 Player 用 LYNX Soundfont。部分匯入：其他樂器會變成空的 Sampler 通道，LADSPA 效果器、大多數 LMMS 效果器、DrumSynth 取樣和控制器會列在匯入報告中 |
 | `.mid`、`.midi` | `檔案 › 開啟...` 會建立新專案。`檔案 › 匯入 › MIDI檔案...` 和鋼琴捲軸則匯入到目前的專案 | `檔案 › 匯出 › MIDI檔案...`（`Ctrl+Shift+M`） | |
 | `.mod`, `.xm`, `.s3m`, `.it` | `檔案 › 開啟...` | 否 | Tracker 模組（ProTracker、FastTracker 2、Scream Tracker 3、Impulse Tracker）。樂器會變成帶有取樣的取樣器通道，樂曲會連同速度變化變成模式片段，`檢視 › 追蹤器`可以編輯音符。部分支援：滑音、顫音和琶音等效果、封套以及正在發聲的音符上的音量變化會列在匯入報告中 |
-| `.wav` | 作為取樣或音訊片段。它的提示點和區域會以旗標顯示在片段上，片段選單中的 `將檔案標記複製到 Playlist` 會把它們變成歌曲標記 | `檔案 › 匯出 › Wave檔案...`，16 位元、24 位元或 32 位元浮點數 | 可選的抖動、速度資訊、循環標記和播放清單標記 |
+| `.wav` | 作為取樣或音訊片段。它的提示點和區域會以旗標顯示在片段上，片段選單中的 `將檔案標記複製到播放清單` 會把它們變成歌曲標記 | `檔案 › 匯出 › Wave檔案...`，16 位元、24 位元或 32 位元浮點數 | 可選的抖動、速度資訊、循環標記和播放清單標記 |
 | `.mp3` | 作為取樣或音訊片段 | `檔案 › 匯出 › MP3檔案...` | 固定位元率 |
 | `.ogg` | 作為取樣或音訊片段 | `檔案 › 匯出 › OGG檔案...` | |
 | `.flac` | 作為取樣或音訊片段 | `檔案 › 匯出 › FLAC檔案...`，壓縮 0 到 8 | 每個等級都是無損 |
 | `.aif`、`.aiff` | 作為取樣或音訊片段 | `檔案 › 匯出 › AIFF檔案...`，16 位元或 24 位元 | |
 | `.m4a`, `.aac` | 作為取樣或音訊片段 | `檔案 › 匯出 › M4A檔案...` (`.m4a`) | AAC（以及 `.m4a` 中的 Apple Lossless）。在 Windows 和 macOS 上用系統的解碼器開啟；在 Linux 上，如已安裝 ffmpeg 則用 ffmpeg 開啟（否則 LYNX SHARE 會說明如何安裝）。瀏覽器會像其他取樣一樣列出它們。匯出：在 Windows 和 macOS 上使用系統的編碼器產生 AAC；Linux 上不提供 |
 | `.wv` | 作為取樣 | 否 | WavPack 取樣，與 FL Studio 的套件中附帶的相同 |
-| `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。預設集也能作為 DirectWave 程式開啟：瀏覽器中的 `在 DirectWave 中開啟` 或 `傳送到所選 DirectWave`，或 DirectWave 的 `開啟程式 / 音色庫...` | 否 | SoundFont。作為 DirectWave 程式時，區域、循環、調音、音量包絡、濾波器、調變包絡和顫音會對應到 DirectWave 的控制項上 |
+| `.opus`、`.webm`、`.weba`、`.mka` | 作為取樣或音訊片段 | 否 | Opus（Ogg Opus，也可在 `.ogg` 中）以及帶 Opus 或 Vorbis 的 WebM / Matroska 音訊，由 LYNX SHARE 自己在所有系統上讀取（不需要 ffmpeg）。帶影片軌的 `.webm` 或 `.mkv` 會作為影片開啟 |
+| `.sf2`、`.sf3` | 由 LYNX Soundfont 播放。預設集也能作為 DirectWave 程式開啟：瀏覽器中的 `在 DirectWave 中開啟` 或 `傳送到所選 DirectWave`，或 DirectWave 的 `開啟程式 / 音色庫...` | 否 | SoundFont。作為 DirectWave 程式時，區域、循環、調音、音量波封、濾波器、調變波封和顫音會對應到 DirectWave 的控制項上 |
 | `.dwp`、`.dwb` | 在瀏覽器中按兩下、拖放到通道機架，或使用 DirectWave 的 `開啟程式 / 音色庫...` | DirectWave 的程式和音色庫儲存 | DirectWave 程式和音色庫。取樣會在 DirectWave 尋找它們的位置尋找 |
-| `.gig` | 作為 DirectWave 通道 | 否 | GigaStudio 樂器：力度層、輪流取樣、釋放觸發取樣、鍵位切換、循環、調音、放大包絡和壓縮取樣。濾波器、LFO 和交叉淡化會列在匯入報告中 |
+| `.gig` | 作為 DirectWave 通道 | 否 | GigaStudio 樂器：力度層、輪流取樣、釋放觸發取樣、鍵位切換、循環、調音、放大波封和壓縮取樣。濾波器、LFO 和交叉淡化會列在匯入報告中 |
 | `.nki` | 作為 DirectWave 通道，或使用 DirectWave 的 `開啟程式 / 音色庫...` | 否 | 未受保護的 Kontakt 樂器（Kontakt 1 至 8）：區域、循環、調音、輪流取樣、釋放觸發群組和鍵位切換群組。帶指令碼的樂器會帶入其取樣和對應。受保護的音色庫會被拒絕，永遠不會被解密：這類音色庫請把 Kontakt 作為外掛載入 |
 | `.ncw` | 作為取樣或音訊片段 | 否 | Kontakt 的壓縮取樣 |
 | `.fst` | 從瀏覽器開啟 | 否 | FL Studio 原生外掛的預設集。僅限 LYNX SHARE 有對應引擎的外掛 |
@@ -49,10 +50,10 @@ LYNX SHARE 將專案儲存為 `.lynx` 檔案。它也能開啟其他程式的專
 
 | 指令 | 作用 |
 |---|---|
-| 匯出視窗的 `檔案` 選項 | 分軌：每個混音插入軌、每個通道，或僅樂器的每個通道各一個檔案 |
+| 匯出視窗的 `檔案` 選項 | 分軌：每個混音器插入軌、每個通道，或僅樂器的每個通道各一個檔案 |
 | 匯出視窗 `聲道` 方框中的 `硬體輸出，每個一個聲道 (LYNX)` | 一個檔案，音訊裝置的每個輸出各佔一個聲道，各插入軌依混音器輸出方框的設定送到對應的輸出（5.1 或 7.1 聲床、現場演出用的分軌）。WAV 或 AIFF；FLAC 最多 8 個聲道 |
-| `檔案 › 匯出 › 所有 Playlist 軌道` | 每條播放清單軌道一個檔案 |
-| `檔案 › 匯出 › 所有 Playlist 軌道群組` | 每個軌道群組一個檔案 |
+| `檔案 › 匯出 › 所有播放清單軌道` | 每條播放清單軌道一個檔案 |
+| `檔案 › 匯出 › 所有播放清單軌道群組` | 每個軌道群組一個檔案 |
 | `檔案 › 匯出 › 母帶處理...` | 算繪專案並在你的電腦上母帶處理到響度目標 |
 | `檔案 › 匯出 › 用於其他應用程式...` | 一個資料夾，內含分軌、MIDI 檔案、Ableton Live 套裝、FL Studio 專案、完整混音和 README，可依需要壓縮成 zip |
 | `檔案 › 匯出 › 專案骨架...` | 把通道與效果器預設集及樂譜寫到資料夾 |
@@ -76,7 +77,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 
 - 長度超過 30 秒的音訊檔案會從磁碟快取串流播放。
 - 儲存時絕不會寫入 `.flp`、`.als`、`.flm`、`.dawproject`、`.band`、`.blx` 或 `.mmp` / `.mmpz`。要用匯出指令來寫入新檔案。
-- `.wv` 檔案是唯讀的。
+- `.wv`、`.opus`、`.webm`、`.weba` 和 `.mka` 檔案是唯讀的。
 - `.zip` 會先解壓縮到資料夾，再開啟裡面的專案。
 - Bitwig Studio 自己的 `.bwproject` 檔案無法開啟。請從 Bitwig 匯出 DAWproject 再開啟它，要回到 Bitwig 則用 `檔案 › 匯出 › DAWproject (.dawproject)...`。
 

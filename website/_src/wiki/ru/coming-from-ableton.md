@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Раскладка Clip-launch: сетка клипов со сценами рядом с Playlist](/assets/img/cliplaunch.webp)
@@ -10,13 +10,13 @@ LYNX SHARE стартует в раскладке Pattern: Channel rack, пат�
 
 ## Ваши первые шаги
 
-1. **Выберите раскладку.** При первом запуске LYNX SHARE карточка приветствия спрашивает, откуда вы пришли. Нажмите `Ableton Live или Bitwig`: откроется раскладка Clip-launch. Позже `Вид › Стиль раскладки › Работа с запуском клипов` в любой момент переключает на неё.
+1. **Выберите раскладку.** При первом запуске LYNX SHARE карточка приветствия спрашивает, откуда вы пришли. Нажмите `Ableton Live или Bitwig`: откроется раскладка Clip-launch. Позже `Вид › Стиль раскладки › Раскладка Clip-launch` в любой момент переключает на неё.
 2. **Заполните слот.** Перетащите сэмпл или паттерн из Browser в слот или щёлкните правой кнопкой по пустому слоту и выберите `Поместить сюда паттерн`.
 3. **Запустите.** Нажмите на треугольник слева от клипа или на треугольник сцены в столбце `Сцены`, чтобы запустить всю строку. Или откройте один из своих сетов `.als` (ниже).
 
 Что отличается от Live:
 
-- Playlist — это аранжировка, а её дорожки — столбцы сетки. Дорожка, запустившая клип, остаётся в сетке, пока вы не нажмёте `Вернуться к плейлисту`.
+- Playlist — это аранжировка, а её дорожки — столбцы сетки. Дорожка, запустившая клип, остаётся в сетке, пока вы не нажмёте `Вернуться к Playlist`.
 - Вне сетки клавиши как в FL Studio. `Ctrl+Z` отменяет один шаг, а повторное нажатие возвращает его.
 - Преобразуются только некоторые собственные устройства Live (см. «Что стоит знать»). Сторонние плагины приходят с их состоянием.
 - В том же проекте работает раскладка Pattern, подход FL Studio с Channel rack и паттернами.
@@ -24,11 +24,11 @@ LYNX SHARE стартует в раскладке Pattern: Channel rack, пат�
 ## Открытие сета Live
 
 1. Выберите `Файл › Открыть...` (`Ctrl+O`) и укажите файл `.als`. Читаются сеты, сохранённые в Live 11 и Live 12.
-2. Выберите `Вид › Стиль раскладки › Работа с запуском клипов`, чтобы работать с сеткой клипов: в неё попадают клипы Session и сцены сета.
+2. Выберите `Вид › Стиль раскладки › Раскладка Clip-launch`, чтобы работать с сеткой клипов: в неё попадают клипы Session и сцены сета.
 3. Переключателем `Grid / Both / Song` в заголовке Playlist выберите, что показывать: сетку, Playlist или то и другое.
 4. Выберите `Файл › Сохранить`. Программа спросит, куда записать файл `.lynx`. Файл `.als` не меняется.
 
-`Вид › Стиль раскладки › Работа с паттернами (по умолчанию)` возвращает прежний режим. Тот же выбор есть в `Опции › Общие настройки...`. Паттерны и Channel rack остаются доступными в обеих раскладках.
+`Вид › Стиль раскладки › Раскладка Pattern (по умолчанию)` возвращает прежний режим. Тот же выбор есть в `Опции › Общие настройки...`. Паттерны и Channel rack остаются доступными в обеих раскладках.
 
 ## Что чему соответствует
 
@@ -42,7 +42,7 @@ LYNX SHARE стартует в раскладке Pattern: Channel rack, пат�
 | Режимы запуска | `Триггер`, `Гейт`, `Переключение` и `Повтор` |
 | Follow actions | Действие A и действие B с вероятностью для каждого |
 | Кнопки остановки клипов | В пустом слоте может быть кнопка остановки |
-| Back to Arrangement | `Вернуться к плейлисту` |
+| Back to Arrangement | `Вернуться к Playlist` |
 | Режимы варпа | `Доли`, `Тона`, `Текстура`, `Re-Pitch`, `Комплексный` и `Complex Pro` в окне клипа раскладки Clip-launch; см. [Режимы растяжения и варпа](/wiki/stretch-and-warp-modes/) |
 | Simpler, Sampler и Drum Rack | Сэмплеры LYNX SHARE |
 | Сет `.als` | Файл проекта `.lynx` |
@@ -55,7 +55,7 @@ LYNX SHARE стартует в раскладке Pattern: Channel rack, пат�
 - Запуск ждёт следующего шага квантования запуска.
 - `Легато` начинает новый клип с позиции, до которой дошёл заменяемый клип. `Цикл` задаётся для каждого клипа отдельно.
 - Сцены можно вставлять, удалять и переименовывать.
-- Дорожка, запустившая клип, остаётся беззвучной в Playlist, пока вы не нажмёте `Вернуться к плейлисту`. Есть опция, возвращающая дорожки, когда транспорт останавливается.
+- Дорожка, запустившая клип, остаётся беззвучной в Playlist, пока вы не нажмёте `Вернуться к Playlist`. Есть опция, возвращающая дорожки, когда транспорт останавливается.
 
 Follow actions выполняются после заданного числа тактов или проходов клипа. Доступны действия `Нет действия`, `Стоп`, `Сыграть снова`, `Предыдущий`, `Далее`, `Первый`, `Последний`, `Любой` и `Другое`. Один переключатель включает или выключает follow actions для всей сетки.
 
@@ -116,13 +116,19 @@ Follow actions выполняются после заданного числа �
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (приближённо) |
+| Cabinet | Facet EQ (приближённо) |
+| Pedal, Dynamic Tube | Ember Saturator (приближённо) |
 | Drum Buss | Anvil Bus |
 | Roar | Audio Effect Rack из Ember Saturator или Lo-fi, Filter, Facet EQ, Crest Compressor и Utility |
-| Auto Filter | Filter с Peak Controller для его LFO или следящего за огибающей |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan, когда он используется как панорамер |
+| Auto Filter, Auto Filter Legacy | Filter с Peak Controller для его LFO или следящего за огибающей |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (приближённо) |
+| Auto Pan Legacy | Auto-pan, когда он используется как панорамер |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger или Orbit (Doubler), в зависимости от режима |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Follow actions выполняются после заданного числа �
 | MIDI Effect Rack | Его устройства как на дорожке или запись в ноты |
 | Плагины VST, VST3 и AU | Тот же плагин с сохранённым состоянием |
 
-Для этих устройств Live соответствия пока нет. Они отбрасываются, и отчёт об импорте их перечисляет: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, старые Phaser, Flanger и Frequency Shifter, MIDI-эффекты Scale и Random, а также устройства Max for Live. Отброшенный инструмент оставляет на своей дорожке встроенный Synth, так что ноты продолжают играть.
+Для этих устройств Live соответствия пока нет. Они отбрасываются, и отчёт об импорте их перечисляет: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Vocoder, Auto Shift, Shifter, Resonators, Redux Legacy, Filter Delay, Tuner, External Audio Effect, старые Phaser, Flanger и Frequency Shifter, MIDI-эффекты Scale, Random и CC Control, а также устройства Max for Live. Отброшенный инструмент оставляет на своей дорожке встроенный Synth, так что ноты продолжают играть.
 
 ## Что стоит знать
 
-- Многие собственные устройства Live приходят как собственные устройства LYNX SHARE, со своими настройками и автоматизацией: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable и Meld. Остальные отбрасываются и перечисляются в отчёте об импорте.
+- Многие собственные устройства Live приходят как собственные устройства LYNX SHARE, со своими настройками и автоматизацией: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable и Meld, а также, приближённо, Amp, Cabinet, Pedal, Dynamic Tube, Auto Pan-Tremolo и Phaser-Flanger. Остальные отбрасываются и перечисляются в отчёте об импорте.
 - Рэки инструментов и аудиоэффектов приходят со своими цепочками, зонами и макросами, а Drum Rack становится Drum Rack LYNX SHARE. Arpeggiator из Live становится арпеджиатором канала. Pitch, Velocity, Chord, Note Length и рэки MIDI-эффектов записываются в ноты.
 - Отчёт об импорте перечисляет, что было пропущено.
 - В Device View рэк показывает устройства своих цепочек прямо в строке, а режим Macro Map (кнопки `Map` рэка) отдаёт параметр устройства макросу, как в Live.

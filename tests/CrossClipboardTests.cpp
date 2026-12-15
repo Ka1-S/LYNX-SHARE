@@ -4,6 +4,7 @@
 #include "engine/ProjectFile.h"
 #include "core/CrossPaste.h"
 #include "core/Groove.h"
+#include "ui/ProjectViewState.h" // round 190zc (juce_core only)
 #include <cstdio>
 #include <stdexcept>
 
@@ -288,6 +289,23 @@ void stepsMixerAndPoints()
         EXPECT (tracks[0].sends.empty());
     }
 
+    // round 190zc (C-detailView e8f28f): Device View cards travel with their kind and parameters
+    auto dv = payload (crossclipboard::Kind::devices);
+    EffectSlot card;
+    card.kind = EffectKind::limiter;
+    card.params = { 0.5f, 0.25f, 0.75f };
+    dv.devices = { card };
+    const auto devices = roundTrip (dv).devices;
+    EXPECT (devices.size() == 1u);
+    if (! devices.empty())
+    {
+        EXPECT (devices[0].kind == EffectKind::limiter && devices[0].params.size() >= 3u);
+        if (devices[0].params.size() >= 3u)
+            EXPECT (std::abs (devices[0].params[1] - 0.25f) < 1.0e-4f && std::abs (devices[0].params[2] - 0.75f) < 1.0e-4f);
+    }
+    EXPECT (crossclipboard::kindFromName ("devices") == crossclipboard::Kind::devices);
+    EXPECT (! crossclipboard::fromJson ("{\"lynxClipboard\":1,\"kind\":\"devices\",\"devices\":[]}").has_value());
+
     auto pts = payload (crossclipboard::Kind::points);
     pts.points.points = { { 0, 0.25f, 0.5f, 2 }, { 96, 1.0f, -0.3f, 0 } };
     pts.points.span = 96;
@@ -359,6 +377,66 @@ void trialMark190qt()
 }
 } // namespace
 
+// Round 190zc (C-playlist ebbd49, C-detailView e8f28f; decision D1 a): the per-user store of project views (the Playlist's
+// zoom / scroll, the Device View's page / scroll), never in the .lynx; read back exactly, newest first, 64 kept.
+void projectViews190zc()
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("lynx-views190zc-" + juce::String (juce::Time::currentTimeMillis()));
+    const auto file = folder.getChildFile ("project-views.json");
+    projectviews::load (file); // (no file yet: empty)
+    EXPECT (projectviews::store().projects.isEmpty());
+    const juce::File a ("/songs/a.lynx"), b ("/songs/b.lynx");
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("pixelsPerTick", 0.125);
+    o->setProperty ("scrollY", 240);
+    projectviews::set (a, "playlist.0", juce::var (o));
+    projectviews::set (b, "deviceScroll", 7);
+    EXPECT (projectviews::store().dirty);
+    projectviews::save();
+    EXPECT (! projectviews::store().dirty && file.existsAsFile());
+    projectviews::load (file); // read back
+    EXPECT (projectviews::store().projects.size() == 2);
+    EXPECT ((int) projectviews::get (b, "deviceScroll") == 7);
+    EXPECT (std::abs ((double) projectviews::get (a, "playlist.0")["pixelsPerTick"] - 0.125) < 1.0e-9);
+    EXPECT ((int) projectviews::get (a, "playlist.0")["scrollY"] == 240);
+    EXPECT (projectviews::get (a, "playlist.2").isVoid() && projectviews::get (juce::File ("/songs/c.lynx"), "playlist.0").isVoid());
+    EXPECT (projectviews::get (juce::File(), "playlist.0").isVoid());
+    projectviews::set (b, "deviceScroll", 7); // the same value again: nothing to write
+    EXPECT (! projectviews::store().dirty);
+    for (int i = 0; i < projectviews::maxProjects + 3; ++i) // past maxProjects the oldest falls off
+        projectviews::set (juce::File ("/songs/n" + juce::String (i) + ".lynx"), "deviceScroll", i);
+    EXPECT (projectviews::store().projects.size() == projectviews::maxProjects);
+    EXPECT (projectviews::get (a, "playlist.0").isVoid() && projectviews::get (b, "deviceScroll").isVoid());
+    EXPECT ((int) projectviews::get (juce::File ("/songs/n" + juce::String (projectviews::maxProjects + 2) + ".lynx"), "deviceScroll") == projectviews::maxProjects + 2);
+    file.replaceWithText ("{ not json"); // a damaged file reads as empty
+    projectviews::load (file);
+    EXPECT (projectviews::store().projects.isEmpty());
+    folder.deleteRecursively();
+}
+
+// Round 190zc (audit C-automation a324c5): a clip on a mixer track's stereo separation keeps its target through a .lynx
+// save and reopen, written by name ("mixerStereo")
+void mixerStereo190zc()
+{
+    auto song = source();
+    while (song.mixer.size() < 2)
+        song.mixer.emplace_back();
+    Automation a;
+    a.name = "Separation";
+    a.target = { AutomationTargetKind::mixerStereo, 1, 0, 0 };
+    AutomationPoint p;
+    p.tick = 0;
+    p.value = 1.0f;
+    a.points = { p };
+    song.automations.push_back (a);
+    const auto json = ProjectFile::toJson (song);
+    EXPECT (json.contains ("\"mixerStereo\""));
+    juce::String error;
+    const auto back = ProjectFile::fromJson (json, error);
+    const AutomationTarget want { AutomationTargetKind::mixerStereo, 1, 0, 0 };
+    EXPECT (back.has_value() && ! back->automations.empty() && back->automations.back().target == want);
+}
+
 int main()
 {
     sideFolder().deleteRecursively();
@@ -368,6 +446,8 @@ int main()
     stepsMixerAndPoints();
     notOurs();
     trialMark190qt();
+    projectViews190zc();
+    mixerStereo190zc();
     sideFolder().deleteRecursively();
     std::printf ("cross-window clipboard tests: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

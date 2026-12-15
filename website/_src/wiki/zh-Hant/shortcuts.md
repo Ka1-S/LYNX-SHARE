@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![「管理快速鍵」視窗：可搜尋的動作清單，以及每個動作的按鍵](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ LYNX SHARE 把 macOS、GNOME 和 KDE Plasma 的按鍵留給系統。當系統佔
 | `Ctrl+I` | 開啟或關閉錄製等待第一個音符 |
 | `Ctrl+B` | 開啟或關閉混合錄製的音符 |
 | `Ctrl+E` | 開啟或關閉步進輸入 |
+| `Numpad *` / `Numpad /` | 步進輸入：跳過一步（休止，或讓按住的音符更長）/ 後退一步 |
 | `Ctrl+H` | 停止聲音（所有音符關閉） |
 | `Ctrl+T` | 開啟或關閉電腦鍵盤當鋼琴 |
 | `Alt+Numpad *` / `Alt+Numpad /` | 跳到下一個或上一個歌曲標記 |
@@ -129,7 +130,7 @@ LYNX SHARE 把 macOS、GNOME 和 KDE Plasma 的按鍵留給系統。當系統佔
 | `Alt+C` | 再製所選通道 |
 | `Alt+Del` | 刪除所選通道 |
 | `Alt+G` | 將所選通道編組 |
-| `Ctrl+L` | 路由到空閒混音軌道（所選通道取得空閒的混音插入軌） |
+| `Ctrl+L` | 路由到空閒混音器軌道（所選通道取得空閒的混音器插入軌） |
 | `Ctrl+K` | 開啟或關閉步的圖形欄 |
 | `1` 到 `0` | 將通道 1 到 10 靜音或取消靜音 |
 | `Ctrl+1` 到 `Ctrl+0` | 獨奏通道 1 到 10 |

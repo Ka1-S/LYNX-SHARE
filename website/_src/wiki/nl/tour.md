@@ -48,7 +48,7 @@ Er bestaat ook een groep met de naam `Multilink naar controllers`, die standaard
 
 ## De hintbalk
 
-In rust staat in de hintbalk `Point at anything for help`, met `F1` voor het sneltoetsenoverzicht, `F5` tot `F9` voor de vensters en `Space` voor afspelen en stoppen. Boven een regelaar noemt hij de regelaar en toont wat slepen, `Ctrl`, `Alt` en rechtsklikken daar doen. Lange taken zoals de pluginscan op de achtergrond melden hun voortgang erin.
+In rust staat in de hintbalk `Wijs iets aan voor hulp`, met `F1` voor het sneltoetsenoverzicht, `F5` tot `F9` voor de vensters en `Space` voor afspelen en stoppen. Boven een regelaar noemt hij de regelaar en toont wat slepen, `Ctrl`, `Alt` en rechtsklikken daar doen. Lange taken zoals de pluginscan op de achtergrond melden hun voortgang erin.
 
 ## De vijf vensters
 

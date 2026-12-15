@@ -5,7 +5,7 @@
 <ol><li>按 <code>F6</code> 顯示通道機架。</li><li>點擊最後一列下方的 <code>+ 新增通道</code> 方框，選擇一個樂器。選單按類別分組。</li><li>按 <code>F9</code> 顯示混音器，選取該通道所輸出的插入軌。</li><li>點擊效果器面板中的空插槽，選擇一個效果器。它的視窗會開啟。</li><li>點擊插槽的名稱，可再次隱藏或顯示該視窗。</li></ol>
 <h2 id="the-plugin-picker">外掛選擇器</h2>
 <p>按 <code>F8</code> 開啟外掛選擇器。它會佔滿螢幕，以各自編輯器的圖片顯示每個產生器和效果器，類別則是底部的分頁。</p>
-<div class="tablewrap"><table><thead><tr><th>指令</th><th>按鍵</th><th>作用</th></tr></thead><tbody><tr><td>搜尋</td><td>直接輸入</td><td>把不符合的外掛調暗</td></tr><tr><td>逐一切換外掛</td><td><code>Up</code> / <code>Down</code></td><td>移動高亮</td></tr><tr><td>新增</td><td><code>Enter</code>、按兩下或按右鍵</td><td>產生器會成為新通道。效果器會放入所選的混音插入軌</td></tr><tr><td>拖曳圖片</td><td></td><td>拖到通道機架可新增通道，拖到某個通道上可取代其樂器，也可拖到混音插入軌或插槽</td></tr><tr><td>關閉</td><td><code>Esc</code> 或 <code>F8</code></td><td>關閉選擇器，不新增任何東西</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>指令</th><th>按鍵</th><th>作用</th></tr></thead><tbody><tr><td>搜尋</td><td>直接輸入</td><td>把不符合的外掛調暗</td></tr><tr><td>逐一切換外掛</td><td><code>Up</code> / <code>Down</code></td><td>移動高亮</td></tr><tr><td>新增</td><td><code>Enter</code>、按兩下或按右鍵</td><td>產生器會成為新通道。效果器會放入所選的混音器插入軌</td></tr><tr><td>拖曳圖片</td><td></td><td>拖到通道機架可新增通道，拖到某個通道上可取代其樂器，也可拖到混音器插入軌或插槽</td></tr><tr><td>關閉</td><td><code>Esc</code> 或 <code>F8</code></td><td>關閉選擇器，不新增任何東西</td></tr></tbody></table></div>
 <p>LYNX SHARE 自家外掛的圖片由 LYNX SHARE 在背景繪製。第三方外掛在編輯器開啟過一次之前，只會顯示一個寫有廠商名稱的素色方塊。</p>
 <p><code>編輯 › 快速新增面板...</code> 會改開一個純文字清單：樂器在左，效果器在右，輸入時即時篩選。<code>Tab</code> 切換清單，<code>Enter</code> 新增反白的項目。<a href="/wiki/browser/">瀏覽器</a>的外掛資料庫（<code>Shift+F8</code>）則以樹狀結構列出同樣的外掛。</p>
 <figure><a class="shot" href="/assets/img/wiki/browser-plugins.webp"><img src="/assets/img/wiki/browser-plugins.webp" srcset="/assets/img/wiki/browser-plugins.webp 1x, /assets/img/wiki/browser-plugins@2x.webp 2x" alt="瀏覽器的外掛資料庫，FL engines 資料夾已展開" loading="lazy" width="1600" height="900"></a></figure>
@@ -15,7 +15,7 @@
 <p>預設集名稱，以及 A 和 B 兩組設定，都會隨專案一起儲存。</p>
 <h2 id="what-opens-fl-s-settings-means">「開啟 FL 的設定」是什麼意思</h2>
 <p>FL Studio 的原生外掛從不會被載入。LYNX SHARE 為每一個都準備了自己的引擎，由這個引擎讀取 FL 外掛儲存的設定。這適用於兩個地方：</p>
-<ul><li><code>.flp</code> 專案。每個 FL 產生器和效果器都會以 LYNX SHARE 引擎和儲存的設定開啟，控制項仍可編輯、可自動化。</li><li><code>.fst</code> 預設集。在瀏覽器中對合成器預設集按兩下可新增通道，也可以把效果器預設集拖到混音插入軌上。對已有效果器的插槽按右鍵，可看到 <code>FL預設集</code>，列出在你的 FL Studio 安裝中找到的預設集。</li></ul>
+<ul><li><code>.flp</code> 專案。每個 FL 產生器和效果器都會以 LYNX SHARE 引擎和儲存的設定開啟，控制項仍可編輯、可自動化。</li><li><code>.fst</code> 預設集。在瀏覽器中對合成器預設集按兩下可新增通道，也可以把效果器預設集拖到混音器插入軌上。對已有效果器的插槽按右鍵，可看到 <code>FL預設集</code>，列出在你的 FL Studio 安裝中找到的預設集。</li></ul>
 <p>每個引擎與原版的接近程度都會逐一標明，從 Exact 到 Placeholder。各等級的說明見<a href="/wiki/coming-from-fl-studio/">從 FL Studio 轉換</a>。</p>
 <h2 id="engines-that-need-your-fl-studio-installation">需要你的 FL Studio 安裝的引擎</h2>
 <p>LYNX SHARE 不含任何 Image-Line 的程式碼、音訊或波形資料。有些引擎需要原版外掛所附的波形、取樣、脈衝響應或波表，它們在執行時從你自己的 FL Studio 安裝中讀取。沒有 FL Studio 時，它們會播放 LYNX SHARE 自己的資料集，因此能在任何電腦上執行，但聽起來與原版並不完全相同。這時 FL Keys 播放它自己的「Rhodes」、「Grand Piano」和「Roto Organ」；它的「mda Piano」需要 FL Studio。</p>

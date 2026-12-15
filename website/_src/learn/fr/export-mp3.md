@@ -1,5 +1,5 @@
 ---
-source: 8ce9b49e0a
+source: 6a0f41e2c1
 ---
 ## Ouvrez la fenêtre d'export
 
@@ -23,5 +23,10 @@ source: 8ce9b49e0a
 
 1. Cliquez sur `Exporter...` et choisissez où enregistrer. LYNX fait le rendu plus vite que le temps réel.
 2. Quand c'est fini, la barre d'aide indique où se trouve le fichier.
+
+## Le fichier sonnera-t-il comme la lecture ?
+
+1. Avec `HQ pour tous les plugins` activé (par défaut), le Sampler et certains plugins intégrés, comme Sytrus, 3x Osc et Ogun, font leur rendu avec une qualité plus fine qu'en lecture. Le fichier peut différer un peu de ce que vous avez entendu. Décochez l'option pour exporter exactement avec la qualité de lecture.
+2. La liste des plugins qui changent se trouve dans [Exporter](/wiki/exporting/#export-quality-what-can-sound-different-from-playback).
 
 Voir aussi [Exporter](/wiki/exporting/).

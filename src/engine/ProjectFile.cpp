@@ -1506,6 +1506,7 @@ const char* targetKindName (AutomationTargetKind k)
         case AutomationTargetKind::channelAdjust: return "channelAdjust";
         case AutomationTargetKind::crossfader: return "crossfader";
         case AutomationTargetKind::modulatorMacro: return "modulatorMacro"; // (round 190ox)
+        case AutomationTargetKind::mixerStereo: return "mixerStereo";       // (round 190zc)
         case AutomationTargetKind::none: break;
     }
     return "none";
@@ -1517,7 +1518,7 @@ AutomationTargetKind targetKindFromName (const juce::String& name)
                     AutomationTargetKind::mixerVolume, AutomationTargetKind::mixerPan, AutomationTargetKind::effectParam,
                     AutomationTargetKind::tempo, AutomationTargetKind::effectMix, AutomationTargetKind::mixerSend,
                     AutomationTargetKind::vcaLevel, AutomationTargetKind::channelAdjust, AutomationTargetKind::crossfader,
-                    AutomationTargetKind::modulatorMacro })
+                    AutomationTargetKind::modulatorMacro, AutomationTargetKind::mixerStereo })
         if (name == targetKindName (k))
             return k;
 
@@ -2903,6 +2904,8 @@ juce::var mixerTrackToVar (const MixerTrack& t)
         o->setProperty ("separator", true);
     if (t.folded)
         o->setProperty ("folded", true);
+    if (t.spacerAfter) // issue #503 (round 190yv): a visual spacer right of the strip, written only when there is one
+        o->setProperty ("spacerAfter", true);
     if (t.deactivated) // round 190op (P4)
         o->setProperty ("deactivated", true);
     if (! t.effectsOn) // round 190to (item 96): FL's per-insert effects switch, written only when off
@@ -3041,6 +3044,7 @@ MixerTrack mixerTrackFromVar (const juce::var& t)
     track.threaded = (bool) t.getProperty ("threaded", true);
     track.separator = (bool) t.getProperty ("separator", false);
     track.folded = (bool) t.getProperty ("folded", false);
+    track.spacerAfter = (bool) t.getProperty ("spacerAfter", false); // issue #503 (round 190yv)
     track.deactivated = (bool) t.getProperty ("deactivated", false); // round 190op (P4)
     track.effectsOn = (bool) t.getProperty ("effectsOn", true);       // round 190to (item 96)
     track.dock = t["dock"].toString() == "left" ? MixerDock::left : t["dock"].toString() == "right" ? MixerDock::right : MixerDock::middle;

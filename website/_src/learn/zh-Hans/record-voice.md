@@ -45,6 +45,6 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 - 没有声音进来？检查 `选项 › 音频设置...` 中的输入设备。人声音轨从设备的第一个输入录音。
 - 效果器上方的 `预设` 会载入一条为人声准备的现成效果链。
 - 音轨菜单中的 `清晰人声` 可以降低背景噪音。
-- 在 Pattern 或 Clip-launch 布局中，在混音台音轨的输入框中选择输入并让这条音轨待录，或者使用 `工具 › 一键音频录制 › 作为音频片段到播放列表`。参见[录音](/wiki/recording/)。
+- 在 Pattern 或 Clip-launch 布局中，在混音器音轨的输入框中选择输入并让这条音轨待录，或者使用 `工具 › 一键音频录制 › 作为音频片段到播放列表`。参见[录音](/wiki/recording/)。
 
 另见[录音](/wiki/recording/)和[简易布局](/wiki/simple-layout/)。

@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De Mixer](/assets/img/mixer.webp)
@@ -24,7 +24,7 @@ Sleep in het Channel Rack het routevak van het kanaal (of gebruik er het wiel op
 
 Met de focus op de Mixer stuurt `Ctrl+L` (`Geselecteerde kanalen naar deze track routeren`) de geselecteerde kanalen naar de geselecteerde insert, en `Ctrl+Shift+L` (`Geselecteerde kanalen routeren vanaf deze track`) stuurt ze naar opeenvolgende inserts vanaf die insert.
 
-Om Playlist-tracks aan inserts te koppelen, koppelt `Playlist-sporen koppelen aan mixersporen` in het Playlist-menu track 1 aan insert 1, track 2 aan insert 2 enzovoort, voor het huidige project. Wijs je naar de kop van een Playlist-track, dan zie je waar de clips te horen zijn (`Routinghints (LYNX)` in Settings › LYNX extras).
+Om Playlist-tracks aan inserts te koppelen, koppelt `Playlist-tracks koppelen aan mixertracks` in het Playlist-menu track 1 aan insert 1, track 2 aan insert 2 enzovoort, voor het huidige project. Wijs je naar de kop van een Playlist-track, dan zie je waar de clips te horen zijn (`Routinghints (LYNX)` in Settings › LYNX extras).
 
 ## Inserts selecteren en verplaatsen
 
@@ -65,7 +65,7 @@ Zie [Mixen voor beginners](/learn/mixing-basics/) voor een inleiding in pan.
 
 Klik op het mutelampje om een insert te muten. Klik met rechts of `Ctrl`+klik erop voor solo. `S` zet de geselecteerde inserts solo, en `Alt+S` zet ze solo samen met de inserts die ze voeden.
 
-Een gemute insert houdt zijn meter in beweging. In nieuwe projecten en in geïmporteerde FL Studio-projecten blijft hij ook zijn effecten draaien, en alleen zijn uitgang naar de Master en zijn sends worden afgesneden. Om te voorkomen dat een gemute insert nog rekent, zet je `Gedempte inserts verwerken niets (LYNX, bespaart CPU; dit project)` aan in het onderdeel `Mixer` van het insertmenu of in `Opties › Mixer`. Zijn meter stopt dan en zijn effecten beginnen schoon als je de mute opheft.
+Een gemute insert houdt zijn meter in beweging. In nieuwe projecten en in geïmporteerde FL Studio-projecten blijft hij ook zijn effecten draaien, en alleen zijn uitgang naar de Master en zijn sends worden afgesneden. Om te voorkomen dat een gemute insert nog rekent, zet je `Gemute inserts verwerken niets (LYNX, bespaart CPU; dit project)` aan in het onderdeel `Mixer` van het insertmenu of in `Opties › Mixer`. Zijn meter stopt dan en zijn effecten beginnen schoon als je de mute opheft.
 
 ## Effecten
 
@@ -106,13 +106,17 @@ Selecteer de insert die je wilt routeren. Elke andere strip heeft dan een routes
 - `Ctrl`+klik routeert alleen naar die insert.
 - `Shift`+klik maakt een sidechain-send. `Ctrl+Shift`+klik maakt hem alleen sidechain.
 - Rechtsklikken opent dezelfde keuzes als menu.
-- Voor een pre-fader send klik je met rechts op de routeschakelaar of de levelknop van de send en vink je `Pre-fader-send (de fader van dit spoor verandert hem niet)` aan. De send is dan gemarkeerd met `PRE`.
+- Voor een pre-fader send klik je met rechts op de routeschakelaar of de levelknop van de send en vink je `Pre-fader-send (de fader van deze track verandert hem niet)` aan. De send is dan gemarkeerd met `PRE`.
 
 Effecten met een zij-ingang, zoals een compressor, hebben een kiezer `Sidechain van` die de inserts toont waarnaar geluisterd kan worden. Een keuze maakt de route voor je aan.
 
 ## Groepen en VCA-faders
 
 Mixergroepen vouw je in met hun pijltje (of `Alt`+klik voor alle groepen). Een VCA-fader verandert het niveau van de lidinserts terwijl ze hun eigen faders houden. Maak er een aan via het insertmenu: kies onder Group `VCA › Nieuwe VCA van selectie`.
+
+## Headroom en overs
+
+De Mixer rekent in 32-bit floating point, dus een track of de Master kan boven 0 dB komen en later zonder schade weer zakken. Het plafond zit bij de uitgang: de geluidskaart en 16-bit- of 24-bit-WAV-, FLAC-, AIFF-, MP3-, OGG- en M4A-exports knippen elke sample boven volle schaal af op precies volle schaal. LYNX SHARE heeft geen verborgen soft clipper op de Master, dus overs die de uitgang bereiken klinken hard, en de Master-meter wordt rood als ze optreden. Een 32-bit float WAV houdt de overs. Laat voor een schoon resultaat een paar dB headroom op de Master: zet de faders van de tracks lager of sluit de keten van de Master af met een limiter.
 
 ## Opnemen
 

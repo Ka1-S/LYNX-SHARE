@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Mixer](/assets/img/mixer.webp)
@@ -36,7 +36,7 @@ Przy aktywnym Mixerze `Ctrl+L` (`Kieruj zaznaczone kanały do tej ścieżki`) ki
 
 Przesuwanie, wstawianie i usuwanie insertów zachowuje sendy, sidechainy i automatykę przy ich insertach.
 
-Sekcja `Mixer` w menu insertu i `Opcje › Mixer` mają jeszcze dwa polecenia. `Ułóż inserty jak w Playliście` przenosi inserty powiązane ze ścieżkami Playlisty na początek, w kolejności Playlisty. Gdy włączone jest `Zachowaj połączenia z usuniętymi insertami, wyszarzone (LYNX)`, wysyłki, które szły do usuniętego insertu, zostają wyszarzone, więc możesz je połączyć ponownie.
+Sekcja `Mikser` w menu insertu i `Opcje › Mikser` mają jeszcze dwa polecenia. `Ułóż inserty jak w Playliście` przenosi inserty powiązane ze ścieżkami Playlisty na początek, w kolejności Playlisty. Gdy włączone jest `Zachowaj połączenia z usuniętymi insertami, wyszarzone (LYNX)`, wysyłki, które szły do usuniętego insertu, zostają wyszarzone, więc możesz je połączyć ponownie.
 
 ## Prawo panoramy
 
@@ -65,7 +65,7 @@ Zobacz [Podstawy miksowania](/learn/mixing-basics/), jeśli chcesz zacząć od p
 
 Kliknij kontrolkę wyciszenia, żeby wyciszyć insert. Kliknij ją prawym przyciskiem albo z `Ctrl`, żeby włączyć solo. `S` włącza solo na zaznaczonych insertach, a `Alt+S` włącza je razem z insertami, które je zasilają.
 
-Wyciszony insert nadal porusza miernikiem. W nowych projektach i w zaimportowanych projektach FL Studio nadal też uruchamia swoje efekty, a odcięte jest tylko jego wyjście do Mastera i jego wysyłki. Aby wyciszony insert przestał przetwarzać dźwięk, włącz `Wyciszone inserty nie przetwarzają (LYNX, oszczędza CPU; ten projekt)` w sekcji `Mixer` menu insertu lub w `Opcje › Mixer`. Jego miernik się wtedy zatrzymuje, a efekty startują od zera po wyłączeniu wyciszenia.
+Wyciszony insert nadal porusza miernikiem. W nowych projektach i w zaimportowanych projektach FL Studio nadal też uruchamia swoje efekty, a odcięte jest tylko jego wyjście do Mastera i jego wysyłki. Aby wyciszony insert przestał przetwarzać dźwięk, włącz `Wyciszone inserty nie przetwarzają (LYNX, oszczędza CPU; ten projekt)` w sekcji `Mikser` menu insertu lub w `Opcje › Mikser`. Jego miernik się wtedy zatrzymuje, a efekty startują od zera po wyłączeniu wyciszenia.
 
 ## Efekty
 
@@ -114,11 +114,15 @@ Efekty z wejściem bocznym, jak kompresor, mają wybór `Sidechain z`, który wy
 
 Grupy Mixera zwija się strzałką (albo `Alt`+klik dla wszystkich grup). Suwak VCA porusza poziomem swoich insertów, które zachowują własne suwaki. Utwórz go z menu insertu: w sekcji Grupa wybierz `VCA › Nowy VCA z zaznaczonych`.
 
+## Zapas głośności i przesterowania
+
+Mikser liczy w 32-bitowej liczbie zmiennoprzecinkowej, więc ścieżka lub Master może przekroczyć 0 dB i później zejść niżej bez szkody. Sufit jest na wyjściu: karta dźwiękowa oraz eksport do 16- lub 24-bitowych WAV, FLAC, AIFF, MP3, OGG i M4A obcinają każdą próbkę powyżej pełnej skali dokładnie do pełnej skali. LYNX SHARE nie ma ukrytego miękkiego clippera na Masterze, więc przesterowania, które dotrą do wyjścia, brzmią ostro, a miernik Mastera wtedy czerwienieje. WAV 32-bit float zachowuje przesterowania. Żeby brzmieć czysto, zostaw kilka dB zapasu na Masterze: ściągnij suwaki ścieżek w dół albo zakończ łańcuch Mastera limiterem.
+
 ## Nagrywanie
 
 Każdy insert ma przycisk uzbrojenia nagrywania: kropkę w rzędzie ikon pod jego paskiem oraz przycisk obok pola wejścia w panelu efektów. Gdy insert jest uzbrojony, Nagrywaj i Odtwórz nagrywają jego wejście audio do klipu Playlisty. Uzbrojony insert bez wejścia nagrywa audio kierowane do niego, w punkcie wybranym w menu pola wejścia (domyślnie `Po EQ`), więc możesz zgrać insert, słuchając go. `Shift+R` uzbraja zaznaczony insert i od razu zaczyna nagrywanie. Zobacz [Nagrywanie](/wiki/recording/).
 
-Gdy wybierzesz wejście zewnętrzne dla insertu, który nagrywa też inne audio, LYNX SHARE pyta, czy przełączyć go na `Tylko wejście zewnętrzne`, aby nagranie zawierało samo wejście. `Mixer › Nagrywanie na dysk › Wyrównuj nagrania do opóźnienia audio` w menu insertu jest domyślnie włączone. Po wyłączeniu nagrane ujęcia są umieszczane bez żadnej kompensacji opóźnienia.
+Gdy wybierzesz wejście zewnętrzne dla insertu, który nagrywa też inne audio, LYNX SHARE pyta, czy przełączyć go na `Tylko wejście zewnętrzne`, aby nagranie zawierało samo wejście. `Mikser › Nagrywanie na dysk › Wyrównuj nagrania do opóźnienia audio` w menu insertu jest domyślnie włączone. Po wyłączeniu nagrane ujęcia są umieszczane bez żadnej kompensacji opóźnienia.
 
 ## Klawisze
 
@@ -139,7 +143,7 @@ Gdy wybierzesz wejście zewnętrzne dla insertu, który nagrywa też inne audio,
 
 ## Warto wiedzieć
 
-- `Miernik głośności obok Mastera (LYNX)` w `Opcje › Mixer` pokazuje głośność krótkoterminową i zintegrowaną (LUFS) oraz true peak wyjścia Mastera, z przyciskiem `Resetuj`.
+- `Miernik głośności obok Mastera (LYNX)` w `Opcje › Mikser` pokazuje głośność krótkoterminową i zintegrowaną (LUFS) oraz true peak wyjścia Mastera, z przyciskiem `Resetuj`.
 - `Kompensuj też automatykę suwaka i routingu (LYNX)` w sekcji `Kompensacja opóźnień pluginów` w menu insertu jest włączone w nowych projektach. To ustawienie całego projektu. Przy pluginach dodających opóźnienie odtwarza automatykę suwaków, panoramy, wysyłek i suwaków VCA tak późno jak audio, na które działa. FL Studio opóźnia tylko automatykę pokręteł pluginów, więc tam ten sam projekt brzmi trochę inaczej. Projekty z FL Studio i starsze projekty mają je wyłączone, a `Jak w FL` go nie zmienia.
 - Plugin instrumentu z kilkoma wyjściami może grać każde wyjście na własnym insercie. Zobacz [Pluginy zewnętrzne](/wiki/plugins/).
 - `Ctrl+L` robi co innego w Channel Racku i w Mixerze. W racku wybiera wolne inserty. W Mixerze używa zaznaczonego insertu.

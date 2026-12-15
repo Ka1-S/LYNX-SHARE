@@ -10,7 +10,7 @@ source: d1745d3bfa
    - `BandLab、FL Studio Mobile 或 GarageBand`：简易布局，一个窗口里有音轨、循环素材和快速录音。
    - `FL Studio`：模式布局，包含 Channel rack、Piano roll、播放列表和混音器。
    - `Ableton Live 或 Bitwig`：片段启动布局，有片段和场景组成的网格。
-   - `Logic、Cubase、REAPER、Pro Tools 或 Studio One`：简易布局，混音台随手可用，每种乐器一条音轨排在时间线上。
+   - `Logic、Cubase、REAPER、Pro Tools 或 Studio One`：简易布局，混音器随手可用，每种乐器一条音轨排在时间线上。
    - `我刚开始做音乐`：简易布局和一段简短的首支歌曲导览。
 3. 点击其中一个。这里我们选 BandLab：简易布局打开，鼓音轨上放着一段起始节拍。
 
@@ -19,7 +19,7 @@ source: d1745d3bfa
 ![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
 
 1. 选择 `视图 › 布局样式`。
-2. 选 `模式工作流程（默认）`、`片段启动工作流程` 或 `简易工作流程`。
+2. 选 `样式工作流程（默认）`、`片段启动工作流程` 或 `简易工作流程`。
 3. 窗口变了，工程没变。起始节拍现在是 Channel rack 中的一个样式，也是播放列表中的一个片段。
 
 ![同一首歌在模式布局中](/assets/img/learn/switch-layouts-3.webp)

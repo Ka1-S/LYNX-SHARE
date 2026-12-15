@@ -1038,7 +1038,7 @@ public:
             const auto on = enabled.getToggleState();
             edit ([this, on] (ControllerArticulator& a) { (shownPart == 1 ? a.lfoOn : a.envOn) = on; });
         };
-        bipolar.setButtonText (tr ("Bipolar (centred on base)"));
+        bipolar.setButtonText (tr ("Bipolar (centered on base)"));
         bipolar.onClick = [this] {
             const auto on = bipolar.getToggleState();
             edit ([on] (ControllerArticulator& a) { a.bipolar = on; }); // (empty maps stay neutral in either mode)

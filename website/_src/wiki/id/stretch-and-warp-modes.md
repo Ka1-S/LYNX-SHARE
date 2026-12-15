@@ -1,5 +1,5 @@
 ---
-source: 6070bc03b3
+source: 548099bc59
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Untuk memutar sample pada tempo lain tanpa mengubah nadanya, LYNX SHARE meregangkannya (time-stretch). Ada beberapa cara untuk itu dan masing-masing cocok untuk jenis suara yang berbeda. Hasilnya dirender di latar belakang dan disimpan di cache, jadi pemutaran pertama setelah ada perubahan bisa butuh sesaat.
@@ -10,7 +10,7 @@ Untuk memutar sample pada tempo lain tanpa mengubah nadanya, LYNX SHARE meregang
 |---|---|
 | Jendela Channel settings, bagian `Time stretching`, kotak `Mode` | `Resample`, `Umum`, `Drum / transien`, `Vokal / mono`, `Beat`, `Nada`, `Tekstur`, `Kompleks` |
 | Clip view sebuah audio clip di [layout Clip-launch](/wiki/layouts/), kotak mode warp | `Beat`, `Nada`, `Tekstur`, `Re-Pitch`, `Kompleks`, `Complex Pro`, lalu di bawah garis pemisah `Umum`, `Drum / transien`, `Vokal / mono` |
-| `Alat › Makro › Ubah semua saluran klip audio ke` dan `Ubah saluran klip audio terpilih ke` | `Resample`, `Umum`, `Drum / transien`, `Vokal / mono`, `Beat`, `Nada`, `Tekstur`, `Kompleks` untuk semua audio clip atau untuk yang dipilih |
+| `Alat › Makro › Ubah semua saluran clip audio ke` dan `Ubah saluran clip audio terpilih ke` | `Resample`, `Umum`, `Drum / transien`, `Vokal / mono`, `Beat`, `Nada`, `Tekstur`, `Kompleks` untuk semua audio clip atau untuk yang dipilih |
 
 Di layout Clip-launch, tombol `Warp` menyalakan atau mematikan pengikutan tempo. Saat mati, sample diputar pada kecepatannya sendiri. Perubahan mode di sana hanya memengaruhi clip itu: jika clip lain memutar audio yang sama, clip itu mendapat salinannya sendiri.
 
@@ -35,6 +35,14 @@ Di layout Clip-launch, tombol `Warp` menyalakan atau mematikan pengikutan tempo.
 - Untuk loop drum yang dipercepat sampai dua kali lipat, `Drum / transien` atau `Beat` lebih tahan daripada `Umum`.
 - `Re-Pitch` tidak punya transposisi sendiri, karena nadanya mengikuti kecepatannya.
 - `Tekstur` dan `Complex Pro` punya pengaturan `Classic` dan `Terukur` untuk perilaku lama dan baru. Proyek yang disimpan sebelum 0.1.30 tetap memakai `Classic`. Pekerjaan baru memakai `Terukur`.
+
+## Saat tempo terbaca setengah atau dua kali lipat
+
+Detektor tempo bisa mendengar sebuah loop pada setengah atau dua kali kecepatan aslinya: beat 140 BPM terbaca 70 BPM, atau groove 85 BPM terbaca 170 BPM. Klip lalu mengikuti proyek pada kecepatan yang salah, dan ketukannya jatuh di setiap garis grid kedua atau di antara garis.
+
+- Di `Analisis sample` (`Alat › Analisis sample...`), `÷2` dan `×2` di samping tempo membagi dua atau menggandakan bacaan sebelum Anda memakainya.
+- `Deteksi tempo` menanyakan rentang tempo yang paling mungkin untuk sample itu. Pilih rentang yang memuat tempo aslinya, atau ketik tempo.
+- `Auto-warp` lebih dulu memakai tempo yang tertulis di nama file, misalnya `loop 140 bpm`. Tanpa itu, loop sampai satu menit dibaca sebagai 1, 2, 4, 8 ketukan atau lebih, jumlah yang paling dekat dengan tempo proyek. Jadi atur tempo proyek dekat dengan tempo loop, atau tulis tempo di nama file, sebelum menjalankannya. Jika penanda masih jatuh di setiap ketukan kedua, batalkan dengan `Ctrl+Z`, perbaiki tempo, lalu jalankan lagi.
 
 ## Mode FL Studio dan proyek
 

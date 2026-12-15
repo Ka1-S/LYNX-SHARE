@@ -1,5 +1,5 @@
 ---
-source: 45d25cc16d
+source: a2c56e07c9
 ---
 ![La fenêtre Gérer les raccourcis : une liste d'actions avec recherche et les touches de chacune](/assets/img/wiki/shortcuts.webp)
 
@@ -42,6 +42,7 @@ LYNX SHARE laisse au système les touches de macOS, GNOME et KDE Plasma. Là où
 | `Ctrl+I` | Active ou désactive l'attente de la première note pour l'enregistrement |
 | `Ctrl+B` | Active ou désactive le mélange des notes enregistrées |
 | `Ctrl+E` | Active ou désactive l'édition step |
+| `Numpad *` / `Numpad /` | Édition step : sauter un pas (un silence, ou une note tenue plus longue) / revenir d'un pas |
 | `Ctrl+H` | Coupe le son (all notes off) |
 | `Ctrl+T` | Active ou désactive le clavier de saisie en piano |
 | `Alt+Numpad *` / `Alt+Numpad /` | Saute au marqueur de morceau suivant ou précédent |

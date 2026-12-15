@@ -233,7 +233,7 @@ public:
 
         g.setColour (theme::colour::textSecondary);
         g.setFont (theme::font (theme::type::small));
-        g.drawText (tr ("Every button and stick can also be linked to a knob: right-click it > Link to MIDI controller, then move the stick."),
+        g.drawText (tr ("Every button and stick can also be linked to a knob: right-click it > Quick link, then move the stick."),
                     getLocalBounds().removeFromBottom (40).reduced (20, 0), juce::Justification::centredLeft, true);
     }
 };
