@@ -866,6 +866,19 @@ namespace juce
 extern int lynxD2DPresents; // (cmake/LynxPatchJuce.cmake, round 190gv: every Direct2D window present)
 }
 #endif
+// Round 190za: --paintbench's frame and the end of each of its measures as two out-of-line functions with fixed names, so
+// that scripts/paint-callgrind.sh can switch collection on for the frames alone (--toggle-collect=lynx_paintbench_frame) and
+// dump after each measure (--dump-after=lynx_paintbench_measured) on any build. Before, it toggled on the measure lambda,
+// which an LTO build (the release's) inlines: the tool collected nothing there. noinline + used keep both in every build;
+// a call each per frame / per measure, no work of their own.
+extern "C" __attribute__ ((noinline, used)) void lynx_paintbench_frame (juce::Component& ui, juce::Graphics& g)
+{
+    ui.paintEntireComponent (g, true);
+}
+extern "C" __attribute__ ((noinline, used)) void lynx_paintbench_measured (int kind)
+{
+    asm volatile ("" : : "r"(kind) : "memory"); // (kept as a call: the dump point after a measure's frames)
+}
 // round 190jy: --uiperf's presents per second (190kb's cycles line reads it too)
 static int uiPerfPresents()
 {
@@ -35108,7 +35121,10 @@ private:
                     juce::Graphics g (image);
                     if (mode == 2)
                         g.reduceClipRegion (column);
-                    ui.paintEntireComponent (g, true);
+                    if (f >= 0) // (round 190za: the measured frames through the out-of-line marker paint-callgrind.sh collects in)
+                        lynx_paintbench_frame (ui, g);
+                    else
+                        ui.paintEntireComponent (g, true);
                 }
                 if (const auto i1 = instructions.now(); f >= 0 && i0 >= 0 && i1 >= i0)
                     instr.push_back (i1 - i0);
@@ -35130,6 +35146,7 @@ private:
                     }
                 }
             }
+            lynx_paintbench_measured (mode); // (round 190za: paint-callgrind.sh's dump point, one dump per measure)
             std::sort (ms.begin(), ms.end());
             std::sort (wall.begin(), wall.end());
             text << name << (mode == 0 ? ", whole frame" : mode == 1 ? ", cached frame" : ", playhead column") << ": median "
