@@ -283,6 +283,16 @@
             }
             else
                 check ("#466: the channel strip was made", false);
+            // round 190zg: routed to the Master the box shows FL's "---" (FL 2026: "808 Kick (Master)", box "---"; LYNX
+            // showed "M..."), its hint still names the Master
+            engine.editSongStructural ([] (Song& s) { s.channels.back().mixerTrack = 0; });
+            if (auto strip = makeChannelHeaderControls (engine, (int) engine.getSong().channels.size() - 1))
+            {
+                strip->setSize (channelHeaderControlsWidth(), 64);
+                const auto [box, value] = channelTrackBoxForCheck (*strip);
+                check ("190zg: routed to the Master, the TRACK box shows FL's \"---\"", box == "---", box);
+                check ("190zg: its hint names the Master", value.contains (tr ("Master")), value);
+            }
         }
 
         // ===== #471: Tab / arrows move a focus ring over the dialog's buttons, Enter / Space press it ===================

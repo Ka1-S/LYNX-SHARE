@@ -14969,3 +14969,6 @@ countries: cn sg
 "Variation Select" = "选择变化"
 "Latest Variation Launch" = "启动最近的变化"
 "Latest" = "最新"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "快速关联排队中的控件（LYNX）"
+"Quick global link the queued controls (LYNX)" = "快速全局关联排队中的控件（LYNX）"

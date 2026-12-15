@@ -14971,3 +14971,6 @@ countries: id
 "Variation Select" = "Pilih variasi"
 "Latest Variation Launch" = "Luncurkan variasi terakhir"
 "Latest" = "Akhir"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "Tautan cepat untuk kontrol dalam antrean (LYNX)"
+"Quick global link the queued controls (LYNX)" = "Tautan global cepat untuk kontrol dalam antrean (LYNX)"

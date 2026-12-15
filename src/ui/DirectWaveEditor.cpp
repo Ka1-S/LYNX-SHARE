@@ -1142,9 +1142,11 @@ private:
         const int ox = 741, oy = 62;
         browsePath.setBounds (fl (ox + 5, oy + 5, 232, 17));
         browseHome.setBounds (fl (ox + 4, oy + 27, 24, 18));
-        browseParent.setBounds (fl (ox + 30, oy + 27, 44, 18));
-        browseFolder.setBounds (fl (ox + 77, oy + 27, 48, 18));
-        browseRefresh.setBounds (fl (ox + 127, oy + 27, 24, 18));
+        // (round 190zg: PARENT / BROWSE 2-3 units wider than FL's, its font is narrower than LYNX's; the gap before
+        // PREVIEW takes it)
+        browseParent.setBounds (fl (ox + 30, oy + 27, 47, 18));
+        browseFolder.setBounds (fl (ox + 80, oy + 27, 50, 18));
+        browseRefresh.setBounds (fl (ox + 132, oy + 27, 24, 18));
         browsePreview.setBounds (fl (ox + 185, oy + 27, 52, 18));
         files.setBounds (fl (ox + 5, oy + 51, 232, 474));
         browseInfo.setBounds (fl (ox + 5, oy + 532, 232, 22));
@@ -1487,6 +1489,16 @@ private:
     }
 
     // ============================================================================================ files
+    // FL's path box names the factory library "[lib]" (FL 2026 capture plugrest2035_190yz/flshots/dwave_D-w0.png:
+    // "[lib]" over its "Data" folder); round 190zg: the full path ran out of the box ("/mnt/c/Program Files/Image-Line/...")
+    juce::String shownPath (const juce::File& f) const
+    {
+        const juce::File lib (lynx::utf8text::toJuce (resolveFlPath ("%FLStudioFactoryData%", flStudioAccess().roots)));
+        if (juce::File::isAbsolutePath (lib.getFullPathName()) && lib.isDirectory() && (f == lib || f.isAChildOf (lib)))
+            return "[lib]" + (f == lib ? juce::String() : juce::File::getSeparatorString() + f.getRelativePathFrom (lib));
+        return f.getFullPathName();
+    }
+
     juce::File homeFolder() const
     {
         const auto& roots = flStudioAccess().roots;
@@ -2046,7 +2058,7 @@ private:
         if (! f.isDirectory())
             return;
         folder = f;
-        browsePath.setText (folder.getFullPathName(), juce::dontSendNotification);
+        browsePath.setText (shownPath (folder), juce::dontSendNotification);
         files.entries.clear();
         for (const auto& c : folder.findChildFiles (juce::File::findDirectories, false))
             files.entries.push_back (c);

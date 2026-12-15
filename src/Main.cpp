@@ -6703,6 +6703,7 @@ public:
         if (args.contains ("--headergearshot248"))
         {
             setApplicationReturnValue (runHeaderGearShot (args[args.indexOf ("--headergearshot248") + 1].unquoted()) ? 0 : 1);
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
             quit();
             return;
         }
@@ -25562,12 +25563,12 @@ private:
             bool lineBefore = false, prevLine = false;
             for (juce::PopupMenu::MenuItemIterator it (on); it.next();)
             {
-                if (it.getItem().text == lynx::tr ("Link to controller"))
+                if (it.getItem().text == lynx::tr ("Quick link the queued controls (LYNX)"))
                     lineBefore = prevLine;
                 prevLine = it.getItem().isSeparator;
                 last = it.getItem().text;
             }
-            check ("ml_lynx_items_after_fl", lineBefore && last == lynx::tr ("Override global links"), last);
+            check ("ml_lynx_items_after_fl", lineBefore && last == lynx::tr ("Quick global link the queued controls (LYNX)"), last);
             saveMenus (juce::StringArray { "Multilink on (2 queued)", "Multilink off" }, std::vector<juce::PopupMenu> { on, off },
                        prefix + "-multilink-menu.png");
         }
@@ -27556,7 +27557,7 @@ private:
                 if (columnBreak && rightCaption.isEmpty() && it.getItem().isSectionHeader)
                     rightCaption = it.getItem().text;
                 columnBreak = columnBreak || it.getItem().shouldBreakAfter;
-                lynxLines = lynxLines || it.getItem().text == lynx::tr ("Link to controller");
+                lynxLines = lynxLines || it.getItem().text == lynx::tr ("Quick link the queued controls (LYNX)");
             }
             check ("ml_off_left_column_named", first.getItem().isSectionHeader && caption == lynx::describeAutomationTarget (engine, { AutomationTargetKind::channelPan, 0 }), caption);
             check ("ml_off_two_columns", columnBreak && rightCaption == lynx::tr ("Last 2 tweaked parameters"), rightCaption);
@@ -46839,7 +46840,22 @@ private:
             bool cut = false;
             std::optional<juce::Font> usedFont;
             int available = 0;
-            if (auto* label = dynamic_cast<juce::Label*> (&c); label != nullptr && ! label->isBeingEdited())
+            // round 190zg: a widget that paints its own text says so: "lynxTextFitFont" (its font height, px) and
+            // "lynxTextFitVertical" (drawn turned a quarter, along its height: FPC's tabs); "lynxTextFitArea" trims its
+            // width by that many px (an LED drawn beside the text). Theme's toggle / button sizes no longer guess for it.
+            const auto& fitProps = c.getProperties();
+            if (auto* own = dynamic_cast<juce::Button*> (&c); own != nullptr && fitProps.contains ("lynxTextFitFont"))
+            {
+                text = own->getButtonText();
+                const juce::Font font (lynx::theme::font ((float) fitProps["lynxTextFitFont"], (bool) fitProps.getWithDefault ("lynxTextFitBold", false)));
+                auto area = c.getLocalBounds();
+                if ((bool) fitProps.getWithDefault ("lynxTextFitVertical", false))
+                    area = juce::Rectangle<int> (area.getHeight(), area.getWidth());
+                area = area.withTrimmedLeft ((int) fitProps.getWithDefault ("lynxTextFitArea", 0));
+                cut = textIsCut (font, text, area, 1);
+                usedFont = font, available = area.getWidth();
+            }
+            else if (auto* label = dynamic_cast<juce::Label*> (&c); label != nullptr && ! label->isBeingEdited())
             {
                 const auto font = label->getLookAndFeel().getLabelFont (*label);
                 const auto area = label->getBorderSize().subtractedFrom (label->getLocalBounds());

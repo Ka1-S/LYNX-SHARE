@@ -79,6 +79,27 @@
                 panel->setTopLeftPosition (0, 0);
                 look (frame, "channel-settings");
             }
+            // round 190zg (to-do: "the Sampler window counts"): the docked window FL opens, routed to the Master, on its
+            // three tabs: its title bar (the gear, the name), the header's TRACK box and the Misc tab were not measured
+            offline.editSong ([] (Song& s) {
+                s.channels[0].mixerTrack = 0;
+                s.channels[0].name = "Sampler";
+            }, false);
+            offline.dispatchPendingMessages();
+            if (auto window = makeChannelWindowForShot (offline, 0, 0))
+            {
+                look (*window, "sampler-window");
+                showChannelWindowTab (*window, 1);
+                look (*window, "sampler-window-envelope");
+                showChannelWindowTab (*window, -1);
+                look (*window, "sampler-window-misc");
+                // (row 8ba1db, audit UX-channelSettings-C02: made smaller, the page shrank label by label) the window made
+                // as small as the audit's 520 px: one factor for the whole page, as FL scales its windows
+                showChannelWindowTab (*window, 0);
+                window->setSize (520, juce::roundToInt ((double) window->getHeight() * 520.0 / juce::jmax (1, window->getWidth())));
+                offline.dispatchPendingMessages();
+                look (*window, "sampler-window-small");
+            }
             // the Export window with its presets row (round 190wt: "Renam...", "Disk space: 477.1 ...")
             if (auto panel = makeExportPanelWithAdditions (offline))
             {
@@ -115,6 +136,33 @@
                 look (frame, id);
             }
             closeAllToolWindows();
+        }
+        // round 190zg (to-do: "the plugin editors count"): every editor --editorshots makes, as on a computer without FL
+        // Studio (CI's runner: the same editors and texts on every machine; FL's own folders show nowhere)
+        {
+            const auto setEnv = [] (const char* name, const juce::String& value) {
+               #if JUCE_WINDOWS
+                _putenv_s (name, value.toRawUTF8());
+               #else
+                if (value.isEmpty())
+                    unsetenv (name);
+                else
+                    setenv (name, value.toRawUTF8(), 1);
+               #endif
+            };
+            const auto noFl = juce::SystemStats::getEnvironmentVariable ("LYNX_NO_FL", {});
+            setEnv ("LYNX_NO_FL", "1");
+            refreshFlStudioAccess();
+            auto slug = [] (juce::String n) { return n.toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789 -").trim().replaceCharacter (' ', '-'); };
+            forEachEditor190zg ([] (const juce::String&) { return true; },
+                                [&] (juce::Component& c, const juce::String& kind, const juce::String& name, const juce::String&) {
+                                    if (c.getWidth() > 0 && c.getHeight() > 0)
+                                        shotsFolder != juce::File() ? saveSnapshot (c, shotsFolder.getChildFile (lang + "-" + kind + "-" + slug (name) + ".png").getFullPathName())
+                                                                    : checkTextFit (c, kind + "-" + slug (name));
+                                },
+                                [] (const juce::String&, const juce::String&, const juce::String&) {});
+            setEnv ("LYNX_NO_FL", noFl);
+            refreshFlStudioAccess();
         }
         auto lines = textFitLog();
         textFitLog().clear();

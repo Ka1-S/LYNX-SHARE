@@ -14968,3 +14968,6 @@ countries: ru by kz
 "Variation Select" = "Выбор вариации"
 "Latest Variation Launch" = "Запуск последней вариации"
 "Latest" = "Посл."
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "Быстрая привязка ожидающих регуляторов (LYNX)"
+"Quick global link the queued controls (LYNX)" = "Быстрая глобальная привязка ожидающих регуляторов (LYNX)"

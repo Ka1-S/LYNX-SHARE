@@ -11,6 +11,7 @@
             lines.add ((pass ? "ok " : "FAIL ") + name);
             ok = ok && pass;
         };
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel); // (round 190zg: LYNX's title bar, as the app draws it)
         AudioEngine engine (false);
         windowplaces::fromVar ({});
         const auto write = [&] (juce::Component& c, const juce::String& name) {

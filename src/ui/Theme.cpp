@@ -2228,9 +2228,21 @@ void LookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, 
     else if (own == bg4 || rim == borderStrong) // (Settings' boxes asked for borderStrong, 1.4:1: the 3:1 outline)
         outlineRounded (g, bounds.expanded (0.5f), radius::md, look.edge); // (expanded: the helper insets half a pixel, crisp)
 
+    const auto arrowColour = (hover ? textPrimary : textSecondary).withMultipliedAlpha (box.isEnabled() ? 1.0f : colour::disabledAlpha);
+    // round 190zg: FL's own boxes (the channel window's) end in a small "▸" 7 px from the edge, the text takes the rest
+    if ((bool) box.getProperties().getWithDefault ("lynxFlCombo", false))
+    {
+        const auto th = juce::jlimit (5.0f, 11.0f, (float) height * 0.3f), tw = th * 0.55f;
+        const auto x = (float) width - 7.0f - tw, y = ((float) height - th) * 0.5f;
+        juce::Path arrow;
+        arrow.addTriangle (x, y, x + tw, y + th * 0.5f, x, y + th);
+        g.setColour (arrowColour);
+        g.fillPath (arrow);
+        return;
+    }
     const auto arrowSize = juce::jmin (14.0f, (float) height * 0.6f);
     const auto arrowArea = juce::Rectangle<float> ((float) width - arrowSize - 7.0f, ((float) height - arrowSize) * 0.5f, arrowSize, arrowSize);
-    icons::draw (g, Icon::chevronDown, arrowArea, (hover ? textPrimary : textSecondary).withMultipliedAlpha (box.isEnabled() ? 1.0f : colour::disabledAlpha));
+    icons::draw (g, Icon::chevronDown, arrowArea, arrowColour);
 }
 
 juce::Font LookAndFeel::getComboBoxFont (juce::ComboBox& box)
@@ -2241,7 +2253,10 @@ juce::Font LookAndFeel::getComboBoxFont (juce::ComboBox& box)
 void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
     const auto arrowSize = juce::jmin (14, juce::roundToInt ((float) box.getHeight() * 0.6f));
-    label.setBounds (2, 1, box.getWidth() - arrowSize - 12, box.getHeight() - 2);
+    if ((bool) box.getProperties().getWithDefault ("lynxFlCombo", false)) // (FL's "▸": see drawComboBox)
+        label.setBounds (2, 1, box.getWidth() - 2 - (7 + juce::roundToInt (juce::jlimit (5.0f, 11.0f, (float) box.getHeight() * 0.3f) * 0.55f) + 3), box.getHeight() - 2);
+    else
+        label.setBounds (2, 1, box.getWidth() - arrowSize - 12, box.getHeight() - 2);
     label.setFont (getComboBoxFont (box));
     // round 190oo (PAT-18): a box that asks for it keeps its font size and ends a long text in "..." (one line)
     static const juce::Identifier ellipsisId ("lynxComboEllipsis"), oneLineId ("lynxOneLine");

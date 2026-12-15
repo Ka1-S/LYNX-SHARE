@@ -3606,6 +3606,7 @@ public:
                             + tr ("How fast a cut note fades out: 10 ms (out only, transient no bleeding), 20 ms (transient, generic), 100 ms (smooth), 200 ms (crossfade)"));
         declick.onChange = [this] { apply (&declick); };
         addAndMakeVisible (declick);
+        declick.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
 
         // ---- Playback (form LoopPanel) ----
         knob (startOffsetKnob, startOffsetLabel, TR_NOOP ("Start offset"), TR_NOOP ("Sample start offset"), 0.0, 1.0, 1.0 / 16384.0, 0.0);
@@ -3642,6 +3643,7 @@ public:
                                   + tr ("How the stretch keeping pitch is computed: General for full mixes and chords, Drums for loops and percussive sounds (attacks kept sharp), Vocal for a single voice or instrument"));
         stretchMethod.onChange = [this] { apply (&stretchMethod); };
         addAndMakeVisible (stretchMethod);
+        stretchMethod.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
 
         // ---- Precomputed effects (form FXPanel) ----
         toggle (removeDc, TR_NOOP ("Remove DC offset"), TR_NOOP ("Center vertically"));
@@ -3754,6 +3756,7 @@ public:
         filterType.addItemList ({ tr ("Low-pass"), tr ("Band-pass"), tr ("High-pass"), tr ("Notch") }, 1);
         filterType.onChange = [this] { apply (&filterType); };
         addAndMakeVisible (filterType);
+        filterType.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         toggle (cut, TR_NOOP ("Cut itself"), nullptr);
         cut.setTooltip (tr ("A new note cuts the previous one (good for hi-hats and 808s)"));
         porta.setButtonText (tr ("Porta")); // (round 190xt, audit UX-channelSettings-B04: translated as the third one)
@@ -3898,9 +3901,19 @@ public:
             g.setColour (theme::colour::textPrimary);
             g.drawText (caption, juce::Rectangle<float> (x0 + scaled (6.0f), r.getY(), w, h), juce::Justification::centredLeft, false);
         }
-        // FL 2026's loop glyph between the loop START and END captions
+        // FL 2026's loop glyph between the loop START and END captions: a small ring with a tick above and below it
+        // (round 190zg, FL capture ref/fl-loopglyph-x8.png; LYNX's Icon::loop read as "( )" there)
         if (! loopGlyph.isEmpty())
-            icons::draw (g, Icon::loop, loopGlyph.toFloat(), theme::colour::textSecondary);
+        {
+            const auto box = loopGlyph.toFloat();
+            const auto c = box.getCentre();
+            const auto r = box.getWidth() * 0.3f, stroke = juce::jmax (1.0f, box.getWidth() * 0.1f);
+            g.setColour (theme::colour::textSecondary);
+            g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, stroke);
+            const auto tick = box.getWidth() * 0.18f;
+            g.fillRect (juce::Rectangle<float> (c.x - stroke * 0.5f, c.y - r - tick, stroke, tick + stroke));
+            g.fillRect (juce::Rectangle<float> (c.x - stroke * 0.5f, c.y + r - stroke, stroke, tick + stroke));
+        }
     }
 
     void resized() override
@@ -6320,6 +6333,7 @@ public:
         for (auto* b : { &fullPorta, &pingPong, &fatMode, &mainPitch, &arpSlide })
             addAndMakeVisible (b);
         addAndMakeVisible (arpChord);
+        arpChord.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         // Group
         cut = knob ([this, name] { return countSpec (name() + " - " + tr ("Cut: notes of this channel stop the channels cut by this group"), 
                                                      juce::jmax (99, current() != nullptr ? current()->cutGroup : 0), 0,
@@ -6368,7 +6382,9 @@ public:
             addAndMakeVisible (b);
         addAndMakeVisible (cutSelf);
         addAndMakeVisible (arpDirection);
+        arpDirection.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         addAndMakeVisible (arpTime);
+        arpTime.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         refresh();
         engine.addChangeListener (this);
         setSize (preferredWidth, preferredHeight);
@@ -6439,19 +6455,29 @@ public:
         constexpr int gap = 12, panelGap = 6;
         const int row1H = knobH + 54, row2H = 128;
 
+        // round 190zg: a toggle's width from its text (the tick box, its gap, the text: Theme's drawToggleButton), so
+        // Polyphony's Porta and Mono both show whole (Mono was "M..."), as FL's do
+        const auto bodyFont = theme::font (theme::type::body);
+        auto toggleW = [&bodyFont] (const juce::ToggleButton& b) {
+            return 16 + 8 + 2 + juce::GlyphArrangement::getStringWidthInt (bodyFont, b.getButtonText()) + 2;
+        };
         // ---- row 1: Levels adjustment | Polyphony | Time | Tracking ----
         {
             auto top = area.removeFromTop (row1H);
+            // Polyphony takes what its toggles need from Tracking, which keeps room for its four knobs
+            const int trackingRoom = top.getWidth() - (4 * 45 + 12) - 130 - (3 * 45 + 12) - 3 * panelGap;
+            const int polyW = juce::jlimit (130, 130 + juce::jmax (0, trackingRoom - (4 * 45 + 12)), 12 + toggleW (porta) + 4 + toggleW (mono));
             {
                 auto levels = section (top.removeFromLeft (4 * 45 + 12), tr ("Levels adjustment"));
                 row (levels, { pan, volume, modX, modY });
             }
             top.removeFromLeft (panelGap);
             {
-                auto poly = section (top.removeFromLeft (130), tr ("Polyphony"));
+                auto poly = section (top.removeFromLeft (polyW), tr ("Polyphony"));
                 row (poly, { maxPoly, slide });
                 auto toggles = poly.removeFromTop (22);
-                porta.setBounds (toggles.removeFromLeft (64));
+                porta.setBounds (toggles.removeFromLeft (juce::jmin (toggles.getWidth() / 2 + 6, toggleW (porta))));
+                toggles.removeFromLeft (4);
                 mono.setBounds (toggles);
             }
             top.removeFromLeft (panelGap);
@@ -6476,6 +6502,17 @@ public:
         // ---- row 2: Group | Arpeggiator | Echo delay / fat mode ----
         {
             auto mid = area.removeFromTop (row2H);
+            // round 190zg: the Arpeggiator's boxes column is as wide as its longest item ("Auto (sustain)" was cut), up to
+            // what Echo can give while its seven knobs keep 42 px each
+            int boxesW = 112;
+            {
+                int longest = 0;
+                for (auto* box : { &arpDirection, &arpTime, &arpChord })
+                    for (int i = 0; i < box->getNumItems(); ++i)
+                        longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidthInt (bodyFont, box->getItemText (i)));
+                const int echoSpare = juce::jmax (0, mid.getWidth() - 100 - 256 - 2 * panelGap - 12 - 7 * 42);
+                boxesW = juce::jlimit (112, 112 + echoSpare, longest + 2 + 7 + 6 + 3 + 6); // (text, FL's "▸" and its gaps)
+            }
             {
                 auto group = section (mid.removeFromLeft (100), tr ("Group"));
                 row (group, { cut, cutBy });
@@ -6484,8 +6521,8 @@ public:
             }
             mid.removeFromLeft (panelGap);
             {
-                auto arp = section (mid.removeFromLeft (256), tr ("Arpeggiator"));
-                auto boxes = arp.removeFromLeft (112);
+                auto arp = section (mid.removeFromLeft (256 + boxesW - 112), tr ("Arpeggiator"));
+                auto boxes = arp.removeFromLeft (boxesW);
                 arpDirection.setBounds (boxes.removeFromTop (22));
                 boxes.removeFromTop (4);
                 arpTime.setBounds (boxes.removeFromTop (22));
@@ -7197,9 +7234,11 @@ public:
             track.digitBox = true;
             // issue #466 (round 190wm): the box shows the number only, as FL's TRACK box (round 190rs G-04 meant the
             // insert's name for the hint bar, where it stays)
-            track.boxText = [this] (double v) {
+            // round 190zg: routed to the Master, FL's box shows "---" (FL 2026 capture: "808 Kick (Master)"); the hint
+            // bar and the title still name the Master
+            track.boxText = [] (double v) {
                 const auto t = juce::roundToInt (v);
-                return t == 0 ? tr ("Master") : juce::String (t);
+                return t == 0 ? juce::String ("---") : juce::String (t);
             };
             track.doubleClicked = [this] {
                 if (channel < (int) engine.getSong().channels.size() && openMixerInsertHandler())

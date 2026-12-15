@@ -14968,3 +14968,6 @@ countries: kr
 "Variation Select" = "변형 선택"
 "Latest Variation Launch" = "최근 변형 실행"
 "Latest" = "최근"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "대기 중인 컨트롤 빠른 연결 (LYNX)"
+"Quick global link the queued controls (LYNX)" = "대기 중인 컨트롤 빠른 전역 연결 (LYNX)"

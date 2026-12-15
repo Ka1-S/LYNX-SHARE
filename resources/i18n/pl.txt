@@ -14968,3 +14968,6 @@ countries: pl
 "Variation Select" = "Wybór wariacji"
 "Latest Variation Launch" = "Uruchom ostatnią wariację"
 "Latest" = "Ost."
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "Szybkie powiązanie oczekujących regulatorów (LYNX)"
+"Quick global link the queued controls (LYNX)" = "Szybkie powiązanie globalne oczekujących regulatorów (LYNX)"
