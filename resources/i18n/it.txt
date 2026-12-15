@@ -15128,7 +15128,7 @@ countries: it ch sm
 "slide" = "scorri"
 "swap" = "scambia"
 "Chord nudge" = "Sposta accordo"
-"step" = "step"
+"step" = "passo"
 "One note preview" = "Anteprima a una nota"
 "[LMB] select, drag to move, drag an edge to resize  [Ctrl] more  [RMB] chord options  [Alt][RMB] preview  [Double-click] alternatives" = "[LMB] scegli, trascina = sposta, bordo = durata  [Ctrl] altri  [RMB] opzioni  [Alt][RMB] anteprima  [Doppio clic] alternative"
 "Beats at {0} BPM" = "Battiti a {0} BPM"

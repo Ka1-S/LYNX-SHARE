@@ -512,3 +512,42 @@ TEST (tools190zkc_chord_advanced_knobs)
             CHECK (b.chord.intervals.size() == 3u);
     }
 }
+
+TEST (tools190zkc_fruity_slicer_2_in_an_flp)
+{
+    using namespace lynx;
+    // an .flp channel holding Fruity Slicer 2 (FL's plugin name and its state): the import plays it on LYNX's Fruity
+    // Slicer and the report lists it as approximated (before round 190zk-C: a silent stand-in)
+    Song song = Song::makeDefault();
+    ChannelDef slicer;
+    slicer.name = "Break";
+    slicer.instrument = InstrumentKind::fruityslicer;
+    slicer.samplePath = "C:\\loops\\break.wav";
+    slicer.pluginState = fslicer::write (fslicer::fresh ("C:\\loops\\break.wav", 44100));
+    song.channels.push_back (slicer);
+    const auto index = song.channels.size() - 1;
+    flpexport::Options options;
+    flpexport::Report exportReport;
+    auto project = flp::parseProject (flpexport::exportFlp (song, options, exportReport));
+    CHECK (index < project.channels.size());
+    if (index >= project.channels.size())
+        return;
+    auto odd = tools190zkc::slicer2State ("C:\\loops\\break.wav", 60, { { { -1, 0, 1000 } }, { { -1, 1000, 2000 } } });
+    project.channels[index].pluginName = "Fruity Slicer 2";
+    project.channels[index].pluginState = odd;
+    FlpImportOptions importOptions;
+    importOptions.fileExists = [] (const std::string&) { return true; };
+    FlpImportReport report;
+    importOptions.report = &report;
+    const auto back = importFlp (project, importOptions);
+    CHECK (index < back.channels.size() && back.channels[index].instrument == InstrumentKind::fruityslicer);
+    if (index < back.channels.size())
+    {
+        const auto st = fslicer::parse (back.channels[index].pluginState);
+        CHECK (st && st->slices.size() == 2u && st->slices[1].position == 1000 && st->slices[1].key == 61);
+    }
+    bool listed = false;
+    for (const auto& [what, n] : report.approximated)
+        listed = listed || what.find ("Fruity Slicer 2") != std::string::npos;
+    CHECK (listed);
+}

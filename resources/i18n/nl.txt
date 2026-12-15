@@ -15115,7 +15115,7 @@ countries: nl be
 # round 190zk-C (smart tools: slice preview, key alternatives, chord tool play / drag)
 "Click a slice to hear it" = "Klik op een slice om hem te horen"
 "Higher: more slices (softer hits too)" = "Hoger: meer slices (ook zachte slagen)"
-"{0} slices" = "{0} slices"
+"{0} slices" = "{0} plakken"
 "relative" = "parallel"
 "fifth up" = "kwint hoger"
 "fifth down" = "kwint lager"
@@ -15128,7 +15128,7 @@ countries: nl be
 "slide" = "schuif"
 "swap" = "wissel"
 "Chord nudge" = "Akkoordduw"
-"step" = "step"
+"step" = "stap"
 "One note preview" = "Eén-noot-voorbeluistering"
 "[LMB] select, drag to move, drag an edge to resize  [Ctrl] more  [RMB] chord options  [Alt][RMB] preview  [Double-click] alternatives" = "[LMB] kiezen, slepen = verplaatsen, rand = lengte  [Ctrl] meer  [RMB] opties  [Alt][RMB] voorbeluisteren  [Dubbelklik] alternatieven"
 "Beats at {0} BPM" = "Tellen bij {0} BPM"
