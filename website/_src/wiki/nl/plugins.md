@@ -39,7 +39,7 @@ JSFX-scripts, het effect- en instrumentformaat van REAPER, draaien op elk systee
 | `Nieuwe plugins zoeken` | Scant naar bestanden die nog niet in de lijst staan |
 | `Herscannen...` | Vergeet de mislukte bestanden en onderzoekt elk bestand opnieuw |
 | `Pluginmappen...` | Bewerkt de mappen die worden gescand |
-| `Bestand toevoegen...` | Voegt één pluginbestand toe |
+| `Pluginbestand toevoegen...` | Voegt één pluginbestand toe |
 
 Elk pluginbestand wordt in een apart proces onderzocht. Een bestand dat crasht of 30 seconden vastloopt, wordt als mislukt gemarkeerd en later overgeslagen. Op Windows staan de mislukte bestanden met de reden in `%APPDATA%\LYNX\scan-failures.log`.
 

@@ -14,7 +14,7 @@ source: dc767b240d
 
 1. Elke noot is een blob op een eigen rij, akkoorden gestapeld, boven een klavier.
 2. Sleep een noot omhoog of omlaag om de toonhoogte in halve tonen te veranderen (houd `Alt` ingedrukt voor cents), of naar links en rechts om hem in de tijd te verschuiven.
-3. Met Shift+klik voeg je noten toe aan de selectie. De `Niveau`-schuif stelt hun niveau in, `Del` dempt ze en `R` zet ze terug.
+3. Met Shift+klik voeg je noten toe aan de selectie. De `Niveau`-schuif stelt hun niveau in, `Del` mute ze en `R` zet ze terug.
 4. Bewerkte noten worden oranje, met hun oude plek als omtrek.
 
 ## Luisteren

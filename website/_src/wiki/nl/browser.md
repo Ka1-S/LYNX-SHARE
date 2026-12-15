@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![De Browser links met zijn drie tabs, het zoekvak, de mappenboom en de voorbeluisterstrook](/assets/img/wiki/browser-tree.webp)
 
@@ -26,7 +26,7 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 - Klik op een map om hem te openen of te sluiten. Rechtsklik erop voor een menu (alles inklappen, tonen in de bestandsbeheerder).
 - Klik op een audiobestand om het te horen. De voorbeluisterstrook onder de lijst toont de golfvorm. Klik op de strook om het bestand opnieuw te horen, of sleep vanaf de strook alsof het het bestand zelf is.
 - Het paneel boven de voorbeluisterstrook toont datum, grootte en pad van het geselecteerde bestand.
-- Elk audiobestand dat LYNX SHARE kan laden staat in de lijst: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A en AAC. Het filter `Audio` en het menu Bestandstypen gebruiken dezelfde lijst.
+- Elk audiobestand dat LYNX SHARE kan laden staat in de lijst: WAV, AIFF, FLAC, OGG, Opus, WebM- / Matroska-audio, MP3, WavPack, M4A en AAC. Het filter `Audio` en het menu Bestandstypen gebruiken dezelfde lijst.
 
 ## Een sample gebruiken
 

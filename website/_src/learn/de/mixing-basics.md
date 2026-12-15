@@ -1,5 +1,5 @@
 ---
-source: 75df0b4d2b
+source: b00f9c203e
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ## Der Mixer
@@ -27,5 +27,11 @@ Das ist das `Kreisförmig`-Panning-Gesetz von FL Studio. Projekte können stattd
 1. Der grüne Schalter schaltet eine Spur stumm; klicke noch einmal, um sie zurückzuholen.
 2. `S` schaltet die Spur solo: Du hörst nur sie. Klicke noch einmal, um wieder alles zu hören.
 3. Behalte die Pegelanzeige des Masters im Blick: Halte die lautesten Spitzen aus dem roten Bereich.
+
+## Headroom
+
+1. Innerhalb von LYNX SHARE kann eine Spur oder der Master ohne Schaden über 0 dB gehen: Der Mix wird mit weit mehr Spielraum berechnet, als eine Datei hat.
+2. Was LYNX SHARE verlässt, hat eine Obergrenze. Die Soundkarte sowie 16-Bit- oder 24-Bit-, MP3-, OGG- und M4A-Exporte schneiden jedes Sample über Vollaussteuerung auf Vollaussteuerung ab. Auf dem Master gibt es keinen Soft-Clipper, daher klingen laute Übersteuerungen hart. Ein 32-Bit-Float-WAV behält sie.
+3. Lass ein paar dB Headroom: Zieh lieber die Fader herunter, als den Master hochzudrehen, oder setze einen Limiter ans Ende des Masters.
 
 Siehe auch [Mixer](/wiki/mixer/).

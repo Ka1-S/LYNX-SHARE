@@ -11,7 +11,7 @@ Deze pagina is ook voor Bitwig Studio-gebruikers: het clipraster werkt op dezelf
 ## Je eerste stappen
 
 1. **Kies de lay-out.** De eerste keer dat LYNX SHARE start, vraagt een welkomstkaart waar je van komt. Klik op `Ableton Live of Bitwig`: de Clipstart-lay-out opent. Later schakel je op elk moment over met `Beeld › Lay-outstijl › Clipstart-lay-out`.
-2. **Vul een slot.** Sleep een sample of een pattern uit de Browser naar een slot, of klik met rechts op een leeg slot en kies `Patroon hier plaatsen`.
+2. **Vul een slot.** Sleep een sample of een pattern uit de Browser naar een slot, of klik met rechts op een leeg slot en kies `Pattern hier plaatsen`.
 3. **Start.** Klik op de driehoek links van een clip, of op de driehoek van een scene in de kolom `Scènes` om de hele rij te starten. Of open een van je `.als`-sets (hieronder).
 
 Wat anders is dan in Live:

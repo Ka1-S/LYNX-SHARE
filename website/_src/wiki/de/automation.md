@@ -19,7 +19,7 @@ Es gibt drei weitere Wege, einen Regler zu bewegen. Events sind Werte, die in ei
 Weitere Wege zum selben Clip:
 
 - `Hinzufügen › Automation für zuletzt geänderten Parameter` erzeugt einen Clip für den Regler, den du zuletzt bewegt hast.
-- Die Anzeige des zuletzt bewegten Reglers und `Tools › Zuletzt geändert` öffnen dasselbe Menü wie ein Rechtsklick auf den Regler.
+- Die Anzeige des zuletzt bewegten Reglers und `Tools › Zuletzt bewegt` öffnen dasselbe Menü wie ein Rechtsklick auf den Regler.
 - Bei einem Plugin von Drittanbietern öffnest du das Menü des Kanals im Channel Rack oder das Menü des Effekt-Slots im Mixer und nimmst `Plugin-Parameter automatisieren`. `MIDI-Controller automatisieren (CC, Aftertouch, Pitchbend)` steht gleich daneben.
 
 Um den Editor erneut zu öffnen, doppelklicke den Clip oder klicke mit rechts darauf und wähle `Punkte bearbeiten...`. `Automationsclip bearbeiten...` im eigenen Menü des Reglers macht dasselbe.
@@ -45,8 +45,8 @@ Hake oben im Editor `LFO` an. Jetzt formt eine Wellenform den Wert des Clips, un
 
 | Einstellung | Was sie tut |
 |---|---|
-| `SPD` | Die Länge eines Zyklus in Schlägen |
-| `TNS` | Spannung der Welle |
+| `RATE` | Die Länge eines Zyklus in Schlägen |
+| `SPN` | Spannung der Welle |
 | `SKEW` | Schiefe der Welle |
 | `PW` | Pulsbreite |
 | `AMNT` | Wie weit der LFO den Wert bewegt |

@@ -1,5 +1,5 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De pagina General van het venster Settings, met de paginatabs bovenaan](/assets/img/wiki/settings-general.webp)
@@ -62,7 +62,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | Opstarten | Splashscreen, opstartgeluid, en bij elke start op de achtergrond zoeken naar nieuwe plugins |
 | Bewerken | Typtoetsenbord als piano, kanaaleditors open houden, de seektijd onthouden, uitgerekte patternclips loopen |
 | `Alle nieuwe plug-ins losmaken` | Aan: het venster van een plugin die je toevoegt opent losgemaakt, bovenop de panelen. Uit (standaard): het opent vastgemaakt in het hoofdvenster |
-| `Monofoon schilderen in de pianorol` | Aan: het Paint-gereedschap vervangt de noten onder elke nieuwe noot, en Shift tekent erboven. Uit: andersom |
+| `Monofoon schilderen in de Piano Roll` | Aan: het Paint-gereedschap vervangt de noten onder elke nieuwe noot, en Shift tekent erboven. Uit: andersom |
 | `Gekoppelde modules automatisch selecteren` | Een pluginvenster focussen selecteert zijn mixertrack. Standaard aan |
 | `Voorrang van het typtoetsenbord standaard uitschakelen` | Voor plugins die je vanaf dat moment toevoegt. Standaard uit |
 | `Maximaal aantal ongedaan-maakstappen` | 25 tot 1000 |
@@ -72,7 +72,8 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `Ontbrekende plugins vervangen door LYNX-SHARE-equivalenten` | Standaard aan. Als een project een plugin van derden gebruikt die niet is geïnstalleerd, laadt de vervanger van LYNX SHARE met overeenkomstige instellingen waar hij die heeft. Het project behoudt de originele plugin en gebruikt hem weer zodra hij is geïnstalleerd |
 | `Aantal open plug-in-editors beperken` | Maximaal 25 pluginvensters blijven open. Standaard aan |
 | `Crashrapporten` | Vragen na een crash of freeze (standaard), altijd versturen of nooit versturen |
-| `Automatisch controleren op updates` | De updatecontrole bij het opstarten, met `Nu controleren` |
+| `Automatisch controleren op updates` | De updatecontrole bij het opstarten, met `Nu controleren`. Is de laatste automatische controle mislukt, dan zegt een regel eronder wanneer en waarom |
+| `Offlinemodus (helemaal geen netwerkverbinding)` | Geen updatecontrole, geen upload van crashrapporten, geen modeldownload en geen livesessie, vanaf het moment dat je het aanzet en bij elke start. De venstertitel toont `(offline)`, en weblinks worden gekopieerd in plaats van de browser te openen. `LYNX_OFFLINE=1` of `--offline` zet het voor één keer aan |
 
 ## Thema
 
@@ -117,7 +118,7 @@ Het venster Instellingen heeft acht pagina's: Audio, MIDI, Algemeen, Thema, Best
 | `Een effectslot naar een andere insert slepen om het te kopiëren (LYNX)` | Aan. De naam van een slot, uit het effectenpaneel naar een strip gesleept, kopieert het effect met zijn instellingen |
 | `Opslaan als en Opslaan in nieuwe projectmap gebruiken het Opslaan als-venster (LYNX)` | Uit. Opslaan als van een al opgeslagen project gebruikt het venster Save as in plaats van het bestandsvenster |
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Aan. Met meerdere kanalen geselecteerd in het Channel Rack beweegt de knop op elk van hen |
-| `Knoppen en dempschakelaars van een geselecteerd kanaal veranderen alle geselecteerde kanalen (LYNX)` | Uit. Hetzelfde zonder `Shift`, ook voor een reset en de muteschakelaar, zoals in de mixer van Ableton Live |
+| `Knoppen en muteschakelaars van een geselecteerd kanaal veranderen alle geselecteerde kanalen (LYNX)` | Uit. Hetzelfde zonder `Shift`, ook voor een reset en de muteschakelaar, zoals in de mixer van Ableton Live |
 | `Recente downloads in de Browser (LYNX)` | Aan. De Browser toont de audiobestanden die in je map Downloads aankomen, elk met een knop `Analyseren`, en een melding biedt aan een nieuw bestand te analyseren. Zie [Browser](/wiki/browser/#recent-downloads) |
 | `Audio die in de Clip-launch-indeling wordt gesleept volgt het tempo` | Aan. Audio die in de Clip-launch-lay-out wordt neergezet, wordt gewarpt naar het tempo van het project (Auto-warp), in dezelfde stap voor ongedaan maken als het neerzetten |
 | `Audio die op de Playlist wordt gesleept volgt het tempo (Pattern-indeling, LYNX)` | Uit. Hetzelfde in de Pattern-lay-out, waar FL Studio een neergezette clip laat zoals hij is |

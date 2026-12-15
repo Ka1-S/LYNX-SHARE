@@ -45,7 +45,7 @@ Klicke mit rechts auf einen Clip für seine Einstellungen.
 
 Klicke mit rechts auf einen leeren Slot für `Stopp-Taste (eine Szene stoppt diese Spur hier)`. Ein Klick auf das Quadrat links von einem leeren Slot hält diese Spur an. Klicke mit rechts auf eine Szene für `Szene einfügen`, `Szene darunter hinzufügen`, `Szene löschen`, `Szene umbenennen...` und das Tempo der Szene.
 
-Clips lassen sich über ihr Menü ausschneiden, kopieren, einfügen und duplizieren (`Ctrl+D`) und zwischen Slots sowie zur oder von der Playlist ziehen. Ein Pattern oder ein Sample, das du aus dem Browser ziehst, oder Audiodateien, die du von außen ablegst, füllen den Slot, auf dem sie landen, und abgelegtes Audio wird auf das Projekttempo gewarpt. Das Menü einer Szene hat außerdem `Duplizieren` und `Szene aufnehmen und einfügen`, das die gerade spielenden Clips in eine neue Szene legt. `Ansicht › Tempo und Taktart der Szenen` zeigt für jede Szene ein Tempo und eine Taktart.
+Clips lassen sich über ihr Menü ausschneiden, kopieren, einfügen und duplizieren (`Ctrl+D`) und zwischen Slots sowie zur oder von der Playlist ziehen. Ein Pattern oder ein Sample, das du aus dem Browser ziehst, oder Audiodateien, die du von außen ablegst, füllen den Slot, auf dem sie landen, und abgelegtes Audio wird auf das Projekttempo gewarpt. Das Menü einer Szene hat außerdem `Duplizieren` und `Szene erfassen und einfügen`, das die gerade spielenden Clips in eine neue Szene legt. `Ansicht › Tempo und Taktart der Szenen` zeigt für jede Szene ein Tempo und eine Taktart.
 
 Das Slot-Menü hat außerdem zwei Optionen für das ganze Raster: `Spuren beim Stoppen des Transports an die Playlist zurückgeben` und `Folgeaktionen im gesamten Raster`.
 

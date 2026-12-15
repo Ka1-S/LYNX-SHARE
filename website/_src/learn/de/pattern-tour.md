@@ -32,7 +32,7 @@ source: 7f57110df8
 
 1. Drücke `F9` für den Mixer.
 2. Jeder Kanal spielt auf die Mixer-Spur (Insert), deren Nummer in seinem Routing-Feld steht: das kleine Feld zwischen den Reglern und dem Namen des Kanals im Channel Rack (die Starter-Kanäle nutzen 1 bis 5). Ziehe am Feld oder dreh das Mausrad darüber, um sie zu ändern, doppelklicke darauf, um diese Mixer-Spur zu sehen, und drücke `Ctrl+L`, um den gewählten Kanälen freie Mixer-Spuren zu geben.
-3. Playlist-Spuren enthalten nur Clips, deshalb ist Playlist-Spur 1 nicht Mixer-Spur 1: Ein Clip spielt über die Mixer-Spuren seiner Kanäle, egal wo er liegt. Zeige auf den Kopf einer Playlist-Spur, um zu lesen, wo ihre Clips zu hören sind; `Playlist-Spuren mit Mixer-Spuren verknüpfen` im Playlist-Menü bildet Paare, Spur 1 mit Mixer-Spur 1 und so weiter. Mehr unter [Spuren im Mixer routen](/learn/mixer-routing/).
+3. Playlist-Spuren enthalten nur Clips, deshalb ist Playlist-Spur 1 nicht Mixer-Spur 1: Ein Clip spielt über die Mixer-Spuren seiner Kanäle, egal wo er liegt. Zeige auf den Kopf einer Playlist-Spur, um zu lesen, wo ihre Clips zu hören sind; `Playlist-Spuren mit Mixer-Inserts verknüpfen` im Playlist-Menü bildet Paare, Spur 1 mit Mixer-Spur 1 und so weiter. Mehr unter [Spuren im Mixer routen](/learn/mixer-routing/).
 4. Ziehe an einem Fader, um den Pegel einer Mixer-Spur einzustellen, und füge Effekte in ihre Slots ein. Die Master-Spur links ist das, was du hörst und exportierst.
 
 ## Gut zu wissen

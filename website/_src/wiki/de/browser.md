@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![Der Browser links mit seinen drei Reitern, dem Suchfeld, dem Ordnerbaum und der Vorschauleiste](/assets/img/wiki/browser-tree.webp)
 
@@ -26,7 +26,7 @@ Der Browser listet deine Sample-Ordner, den Inhalt des aktuellen Projekts und di
 - Klicke auf einen Ordner, um ihn zu öffnen oder zu schließen. Mit Rechtsklick öffnest du ein Menü (alle zuklappen, im Dateimanager anzeigen).
 - Klicke auf eine Audiodatei, um sie anzuhören. Die Vorschauleiste unter der Liste zeigt ihre Wellenform. Klicke auf die Leiste, um die Datei noch einmal zu hören, oder ziehe von ihr, als wäre sie die Datei selbst.
 - Das Feld über der Vorschauleiste zeigt Datum, Größe und Pfad der gewählten Datei.
-- Jede Audiodatei, die LYNX SHARE laden kann, wird aufgelistet: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A und AAC. Der Filter `Audio` und das Menü Dateitypen nutzen dieselbe Liste.
+- Jede Audiodatei, die LYNX SHARE laden kann, wird aufgelistet: WAV, AIFF, FLAC, OGG, Opus, WebM- / Matroska-Audio, MP3, WavPack, M4A und AAC. Der Filter `Audio` und das Menü Dateitypen nutzen dieselbe Liste.
 
 ## Ein Sample verwenden
 
@@ -76,7 +76,7 @@ Der Eintrag Plugin-Datenbank listet die eingebauten Instrumente und Effekte von 
 
 - `Im Projekt verwenden` setzt Tempo und Tonart des Projekts auf die des Samples (die angehakten; je ein Rückgängig-Schritt).
 - `An das Projekttempo anpassen` warpt den Clip auf das Projekttempo, bei eigener Tonhöhe (Auto-warp). Eine Datei kommt zuerst in die Playlist.
-- Ziehe die Wellenform in die Playlist oder das Channel Rack, oder nutze `An Playlist senden`, `Im Audio-Editor bearbeiten...`, `Notizen...` (In MIDI umwandeln) und, für einen Playlist-Clip, `Stems...`.
+- Ziehe die Wellenform in die Playlist oder das Channel Rack, oder nutze `An die Playlist senden`, `Im Audio-Editor bearbeiten...`, `Notizen...` (In MIDI umwandeln) und, für einen Playlist-Clip, `Stems...`.
 
 Die Analyse läuft im Hintergrund und wird für jede Datei gespeichert, sodass beim erneuten Öffnen die Werte sofort erscheinen.
 

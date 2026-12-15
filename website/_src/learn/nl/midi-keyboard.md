@@ -11,17 +11,17 @@ source: 9c0b19dee4
 
 ## Een instrument spelen
 
-![Noten die in de Pianorol zijn gespeeld](/assets/img/learn/midi-keyboard-2.webp)
+![Noten die in de Piano Roll zijn gespeeld](/assets/img/learn/midi-keyboard-2.webp)
 
 1. Selecteer een instrument in het Channel Rack (selecteer in de Eenvoudige of de Clipstart-lay-out een track) en speel: je hoort het meteen.
 2. Je hebt geen driver of installatie nodig: class-compliant keyboards werken gewoon.
 
 ## Noten opnemen
 
-![De opgenomen noten in de Pianorol](/assets/img/learn/midi-keyboard-3.webp)
+![De opgenomen noten in de Piano Roll](/assets/img/learn/midi-keyboard-3.webp)
 
 1. Druk op Opnemen, kies `Noten en automatisering`, druk dan op Afspelen en speel je partij.
-2. Stop: de noten staan in de Pianorol, klaar om te bewerken en te quantizen.
+2. Stop: de noten staan in de Piano Roll, klaar om te bewerken en te quantizen.
 
 ## Goed om te weten
 

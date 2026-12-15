@@ -1,5 +1,5 @@
 ---
-source: ceb759800e
+source: 8bdc0bcf95
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Het venster Opname vraagt wat er opgenomen moet worden: audio, noten en automatisering, alles, of audio in de audio-editor](/assets/img/wiki/record-dialog.webp)
@@ -60,10 +60,10 @@ Noten komen van een MIDI-keyboard, het typetoetsenbord (`Ctrl+T`) of het aanraak
 
 - `Opgenomen noten mengen` (`Ctrl+B`) kiest tussen overdub en vervangen. Aan: nieuwe noten voegen zich bij de noten van het pattern. Uit: de oude noten van een opgenomen kanaal worden gewist.
 - `Opgenomen noten kwantiseren op de globale snap` staat in de opname-opties.
-- `Stapinvoer` (`Ctrl+E`) werkt als het transport stilstaat: elke noot die je speelt gaat een snapstap na de andere in het pattern. Zie [Stapinvoer](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Stapinvoer` (`Ctrl+E`) werkt als het transport stilstaat: elke noot die je speelt gaat een snapstap na de andere in het pattern. Net als in FL Studio slaat `Numpad *` een stap over (een rust) en gaat `Numpad /` er een terug. Houd een noot vast en druk op `Numpad *` om hem elke keer een stap langer te maken. Ook het sustainpedaal slaat een stap over. Zie [Stapinvoer](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
 - `MIDI vastleggen` (`Ctrl+Shift+Alt+R`) zet de noten die je net speelde in het pattern, ook al stond opnemen uit. Zie [Vang op wat je net speelde](#capture-what-you-just-played).
 - Het sustainpedaal (CC 64) en het sostenutopedaal (CC 66) houden de noten vast die je speelt, en een opgenomen noot duurt tot het pedaal omhoogkomt. Een Layer-kanaal geeft het pedaal door aan zijn kanalen. Met `Voetpedaal bepaalt het einde van noten` uit in `Opties › MIDI-instellingen...` gaat het pedaal als controller naar de plugins.
-- In Song-modus blijven noten die je opneemt in een patternclip die langer is dan zijn pattern staan waar je ze speelde, en het pattern groeit mee. De take wordt niet teruggevouwen over de eerste maten van het pattern. Met `Uitgerekte patroonclips herhalen hun patroon (LYNX)` aan komen alleen noten die je speelt over maten waar al noten stonden in de loop.
+- In Song-modus blijven noten die je opneemt in een patternclip die langer is dan zijn pattern staan waar je ze speelde, en het pattern groeit mee. De take wordt niet teruggevouwen over de eerste maten van het pattern. Met `Uitgerekte patternclips herhalen hun pattern (LYNX)` aan komen alleen noten die je speelt over maten waar al noten stonden in de loop.
 
 Regelaars die je tijdens het opnemen beweegt, worden in Song-modus als automation clips geschreven en in Pattern-modus als pattern-events. Zie [Automation](/wiki/automation/).
 
@@ -100,7 +100,7 @@ In de [Clipstart-lay-out](/wiki/layouts/) kunnen takes in het clipraster in plaa
 
 Met `Loop-opname` aan loopt de opname over de loopregio in Song-modus, of over het pattern in Pattern-modus. Met uit loopt de opname gewoon door.
 
-Elke doorgang van een audioloopopname komt op de volgende vrije Playlist-track, en de tracks vormen een groep. `Opgenomen noten mengen` bepaalt wat er speelt nadat je stopt: uit mute elke doorgang, aan speelt ze allemaal. Klik met rechts op een track van de groep en kies `Comp maken van deze takes` om uit de doorgangen één take te bouwen. `Na loopopname speelt alleen de laatste doorgang` in de opname-opties gaat terug naar één track.
+Elke doorgang van een audioloopopname komt op de volgende vrije Playlist-track, en de tracks vormen een groep. Twee schakelaars in het menu `Opnemen naar schijf` van de Mixer bepalen dat, allebei standaard aan zoals in FL Studio: `Loop-opnames groeperen` zet de latere doorgangen in de groep van de eerste, en `Playlisttracks automatisch benoemen` geeft ze de tracknaam en kleur van de eerste doorgang. Ze gelden zolang `Automatisch audioclip maken` aan staat. `Opgenomen noten mengen` bepaalt wat er speelt nadat je stopt: uit mute elke doorgang, aan speelt ze allemaal. Klik met rechts op een track van de groep en kies `Comp maken van deze takes` om uit de doorgangen één take te bouwen. `Na loopopname speelt alleen de laatste doorgang` in de opname-opties gaat terug naar één track.
 
 ## Klik en aftellen
 
@@ -110,7 +110,7 @@ De metronoomknop in de werkbalk (of `Ctrl+M`) klikt op elke tel terwijl het numm
 
 Klik met rechts op de knop om het geluid te kiezen: `Hi-hat`, `Tik`, `Piep`, `Cowbell` of `Puls`. Als FL Studio is geïnstalleerd, worden de eigen klik-samples ervan gebruikt; anders speelt LYNX SHARE geluiden met dezelfde lengte en hetzelfde niveau. Het volume is `Opties › Metronoomvolume`. De klik is nooit deel van een export of een bounce.
 
-Om de klik alleen naar een koptelefoon of via een andere insert te sturen, open je `Opties › Audio-instellingen...` en stel je `Metronoomspoor` in bij het Mixer-gedeelte in. `---` is de Master.
+Om de klik alleen naar een koptelefoon of via een andere insert te sturen, open je `Opties › Audio-instellingen...` en stel je `Metronoomtrack` in bij het Mixer-gedeelte in. `---` is de Master.
 
 In de Clipstart-lay-out heeft hetzelfde menu ook `Alleen tijdens opnemen inschakelen`.
 

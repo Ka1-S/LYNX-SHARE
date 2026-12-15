@@ -2241,7 +2241,7 @@
 "Slave playback to host: terwijl de song speelt, speelt de audio op de tijd van de song. Toets H. Het Record-menu heeft ook Ignore own selection."
 ],
 [
-"Ingang dempen",
+"Ingang muten",
 "De ingang van het slot wordt niet doorgegeven, alleen de weergave van Edison. Toets I."
 ],
 [
@@ -8577,7 +8577,7 @@
 "Hoe snel de toonhoogte naar de doelnoot gaat. Helemaal omhoog is de correctie direct."
 ],
 [
-"Fijnstemmen",
+"Fijnstemming",
 "Offset van de uitgangstoonhoogte, van -1 tot +1 halve toon."
 ],
 [

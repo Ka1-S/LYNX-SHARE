@@ -1,5 +1,5 @@
 ---
-source: 27f9c5cb3c
+source: 76d8d7206a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De Playlist met clips op tracks](/assets/img/playlist.webp)
@@ -53,6 +53,17 @@ De letters werken zolang de pianofunctie van het typetoetsenbord (`Ctrl+T`) uit 
 - `Uniek maken als sample` in het menu van een audioclip geeft de clip een nieuw bestand met wat hij speelde, met pitch, stretch en reverse al in de audio verwerkt.
 - Een audioclip met warpmarkers toont die als kleine vlaggetjes op zijn bovenrand. Sleep een vlaggetje zijwaarts om de marker te verplaatsen.
 
+### Als Auto-warp het verkeerde tempo kiest
+
+Auto-warp leest het tempo eerst uit de bestandsnaam (`loop_140bpm.wav`), anders uit de audio. Alleen uit de audio kan het op een verwant tempo uitkomen in plaats van het juiste: half of dubbel (70 in plaats van 140 BPM), of twee derde of drie halve (een shuffle die als recht wordt gelezen). De clip speelt dan twee keer zo snel, half zo snel of uit de maat. Om dat te herstellen open je de clip in de audio-editor (`Sample bewerken` in het menu van de clip), zet je in zijn menu `Warp-markeringen › Warp-markeringen tonen` aan en klik je met rechts in de warpbaan boven de golfvorm op de eerste downbeat. Dezelfde opdrachten staan onder `Warp-markeringen`:
+
+- `Warpen vanaf hier (start op … BPM)` warpt opnieuw, uitgaande van het tempo van het project. Zet het projecttempo eerst op het echte tempo van de loop als je dat weet.
+- `… BPM warpen vanaf hier` zet de markers recht in het tempo van het project, zonder analyse. Gebruik het voor een loop die op een klik is gespeeld.
+- `Warpen als loop van … maten` past het hele bestand op zoveel maten. Gebruik het voor een loop die precies 1, 2, 4 of 8 maten lang is.
+- `Hier 1.1.1 instellen` verschuift het begin van de maat naar de marker, als het tempo klopt maar de clip een halve tel verschoven begint.
+
+`Alle warp-markeringen verwijderen` en `Ctrl+Z` brengen de clip terug naar hoe hij was.
+
 ## De menu's Edit en Select
 
 Het menu van de Playlist heeft een submenu `Bewerken` en een submenu `Selecteren`. `Bewerken` bevat de clipcommando's: knippen, kopiëren en plakken, `Naar links schuiven`, `Naar rechts schuiven`, `Omhoog schuiven`, `Omlaag schuiven`, `Uniek maken`, `Uniek maken als sample`, `Ruimte invoegen`, `Ruimte verwijderen`, de samenvoegcommando's en de fade-opties. `Selecteren` heeft `Selecteren op geselecteerde bron` (`Shift+C`), `Selectie omkeren` (`Shift+I`), `Deselecteren` (`Ctrl+D`), de gemute en de overlappende clips, en `Magische lasso`. Met `Magische lasso` aan beweeg je de muis in een lus om clips heen, zonder een knop in te drukken, om ze te selecteren.
@@ -63,13 +74,13 @@ In de kop van een track selecteert klikken, voegt `Ctrl`+klikken toe of haalt we
 
 Gewoon slepen aan de kop van een track verplaatst de track omhoog of omlaag, samen met zijn groep; naar rechts of links gesleept gaat hij een groep in of uit. Dit is `Een trackkop slepen verplaatst de track (LYNX)` in Settings › LYNX extras, standaard aan. FL Studio doet niets bij dat slepen, en met de extra uit verplaatst alleen `Alt`+slepen een track. `Alt+Up` en `Alt+Down` verplaatsen de geselecteerde tracks.
 
-Met `Playlist-sporen koppelen aan mixersporen` aan gaan de mute van een track en de schakelaar van zijn mixertrack samen: de ene muten mute ook de andere, zodat beide altijd dezelfde toestand tonen.
+Met `Playlist-tracks koppelen aan mixertracks` aan gaan de mute van een track en de schakelaar van zijn mixertrack samen: de ene muten mute ook de andere, zodat beide altijd dezelfde toestand tonen.
 
 `Beeld` in het menu van de Playlist kiest wat de trackkoppen tonen: `Bediening op audiotracks tonen`, `Niveaus op audiotracks tonen` en `Niveaus op instrumenttracks tonen`.
 
 `Trackmodus` in het trackmenu maakt van een track een `Niet toegewezen`, een `Audiotrack` of een `Instrumenttrack`, zoals in FL Studio. `Audiotrack` toont eerst `Nieuwe mixertrack(s)` en daarna elke mixerinsert op nummer en naam. De keuze geldt voor alle geselecteerde tracks. `Instrumenttrack` heeft `Bestaand kanaal gebruiken`, `Meer plug-ins...` en de lijst instrumenten van het Channel rack.
 
-De `+` linksboven in de trackkoppen opent dezelfde keuzes voor een nieuwe track: `Audiospoor toevoegen`, `Meer plug-ins...` en de instrumenten. Een rechtsklik op `+` voegt meteen een audiotrack toe.
+De `+` linksboven in de trackkoppen opent dezelfde keuzes voor een nieuwe track: `Audiotrack toevoegen`, `Meer plug-ins...` en de instrumenten. Een rechtsklik op `+` voegt meteen een audiotrack toe.
 
 ## Patternblokken
 
