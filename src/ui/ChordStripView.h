@@ -18,6 +18,7 @@
 #include <set>
 
 #include "core/ChordStrip.h"
+#include "core/NoteEdit.h"
 #include "engine/AudioEngine.h"
 #include "ui/I18n.h"
 #include "ui/Icons.h"
@@ -37,12 +38,20 @@ struct ChordToolState
     bool autoLearnNext = false;           // FL's "Auto learn next chord" (off): the selection moves on after a learn
     bool analyzeAvailable = false;        // FL shows Analyze only when the Piano roll had notes as the tool opened
     int octave = 4;
-    bool smooth = true;
+    bool smooth = false;                  // LYNX's Smooth voicing (round 190zk-C: off = FL's render law)
     float adventure = 0.3f;
     std::uint32_t seed = 1;
     std::optional<chordstrip::Block> clipboard;
     std::set<int> snapBlocks;             // chord menu › Snap existing notes
     std::vector<Note> opening;            // the notes the tool found (from the progression's start)
+    // round 190zk-C (REA chordtool2-spec §4-5, FL shot f27)
+    chordstrip::Nudge nudge = chordstrip::Nudge::slide; // FL's "Chord nudge": slide
+    int snap = 5;                         // FL's Snap list (none, 1/2 step, step, 1/3 beat, 1/2 beat, beat): beat, as FL opens
+    bool oneNotePreview = false;          // FL's "One note preview": keys from C5 play the chords
+    bool solo = false;                    // FL's Solo box: the target channel soloed while it is ticked
+    chordstrip::Advanced advanced;        // FL's Advanced tab, as far as LYNX's generator goes
+    std::vector<chordstrip::Strip> history; // the tool's own undo / redo ("Previous / Next progression")
+    int historyAt = -1;
 };
 
 class ChordStripView final : public juce::Component, public juce::TooltipClient, private juce::Timer
@@ -53,7 +62,86 @@ public:
         setWantsKeyboardFocus (true);
     }
 
-    ~ChordStripView() override { releasePreview(); }
+    ~ChordStripView() override
+    {
+        releasePreview();
+        releaseOneNote();
+        if (state.solo) // (the Solo box is the tool's: closing the tool un-solos the channel)
+            setSolo (false);
+    }
+
+    // --- round 190zk-C: the strip's own undo (FL's Undo / Redo buttons: "Previous / Next progression") ---------------
+    // Keeps the strip as it is now as the newest step (nothing when it did not change); the dialog calls it after its
+    // own changes (Generate, a preset, Count), the strip after each edit. At most 100 steps.
+    void remember()
+    {
+        auto& h = state.history;
+        if (state.historyAt >= 0 && state.historyAt < (int) h.size() && h[(std::size_t) state.historyAt] == state.strip)
+            return;
+        h.erase (h.begin() + (std::ptrdiff_t) (state.historyAt + 1), h.end());
+        h.push_back (state.strip);
+        if (h.size() > 100)
+            h.erase (h.begin());
+        state.historyAt = (int) h.size() - 1;
+        repaint();
+    }
+    bool canUndo() const noexcept { return state.historyAt > 0; }
+    bool canRedo() const noexcept { return state.historyAt + 1 < (int) state.history.size(); }
+    bool undo (bool forward = false)
+    {
+        if (forward ? ! canRedo() : ! canUndo())
+            return false;
+        state.historyAt += forward ? 1 : -1;
+        state.strip = state.history[(std::size_t) state.historyAt];
+        state.selected.clear();
+        hideAlternatives();
+        if (onUndo)
+            onUndo();
+        repaint();
+        return true;
+    }
+    std::function<void()> onUndo; // the strip went back (or forward) a step: the dialog writes the notes again
+
+    // FL's Play ("Preview progression"): the progression in time at the song's tempo; again: stop
+    void playProgression()
+    {
+        if (playing)
+        {
+            releasePreview();
+            return;
+        }
+        previewFrom (0, true);
+    }
+    bool isPlayingProgression() const noexcept { return playing; }
+
+    // FL's Solo ("Solo current channel")
+    void setSolo (bool on)
+    {
+        if (on == state.solo)
+            return;
+        state.solo = on;
+        const auto ch = channel;
+        engine.editSong ([ch] (Song& s) {
+            if (ch >= 0 && ch < (int) s.channels.size())
+                noteedit::soloChannel (s, ch);
+        });
+        repaint();
+    }
+
+    // FL's One note preview: while on, a key from C5 (MIDI 60) up plays block (key − 60) while it is held
+    void setOneNotePreview (bool on)
+    {
+        state.oneNotePreview = on;
+        if (! on)
+            releaseOneNote();
+        updateTimer();
+    }
+    // (tests) the block the held keys preview now, −1 = none
+    int oneNoteBlockForTests (const std::vector<int>& held)
+    {
+        oneNoteFollow (held);
+        return oneNoteBlock;
+    }
 
     std::function<void()> onChanged;       // a block or the key changed: the dialog writes the notes again
     std::function<void()> onGenerate;      // the Generate button (the dialog runs the chosen mode)
@@ -106,6 +194,23 @@ public:
         const auto top = topBar();
         theme::fillRoundRect (g, top.toFloat().reduced (0.0f, 2.0f), theme::radius::md, bg3);
         icons::draw (g, Icon::wrench, spannerArea().toFloat().reduced (4.0f), hovered == Part::spanner ? textPrimary : textSecondary);
+        {
+            // (round 190zk-C) FL's Play button and Solo box, top left
+            const auto p = playArea().toFloat();
+            theme::fillRoundRect (g, p, theme::radius::sm, hovered == Part::play ? bg6 : bg5);
+            icons::draw (g, playing ? Icon::stop : Icon::play, p.withSizeKeepingCentre (16.0f, 16.0f), playing ? accent : textPrimary);
+            const auto box = soloArea().toFloat();
+            const auto dot = box.withWidth (box.getHeight()).reduced (3.0f);
+            g.setColour (bg0);
+            g.fillEllipse (dot);
+            g.setColour (state.solo ? accent : textDisabled);
+            g.drawEllipse (dot, 1.2f);
+            if (state.solo)
+                g.fillEllipse (dot.reduced (3.5f));
+            g.setColour (hovered == Part::solo ? textPrimary : textSecondary);
+            g.setFont (theme::font (theme::type::small));
+            g.drawText (tr ("Solo"), box.withTrimmedLeft (box.getHeight() + 2.0f).toNearestInt(), juce::Justification::centredLeft, false);
+        }
         {
             const auto b = generateArea().toFloat();
             theme::fillRoundRect (g, b, theme::radius::md, hovered == Part::generate ? accentHover : accent);
@@ -167,22 +272,33 @@ public:
         for (std::size_t i = 0; i < state.strip.blocks.size(); ++i)
             paintBlock (g, (int) i, low, high);
 
-        // --- bottom bar: Names abs / rel
+        // --- bottom bar (FL): undo, redo | Names abs / rel, Chord nudge slide / swap, Snap
         {
-            const auto b = bottomArea();
+            icons::draw (g, Icon::undo, undoArea().toFloat().reduced (2.0f), canUndo() ? (hovered == Part::undo ? textPrimary : textSecondary) : textDisabled);
+            icons::draw (g, Icon::redo, redoArea().toFloat().reduced (2.0f), canRedo() ? (hovered == Part::redo ? textPrimary : textSecondary) : textDisabled);
+            const auto toggle = [&] (juce::Rectangle<int> sw, bool right, const juce::String& left, const juce::String& rightText, const juce::String& caption, int captionWidth) {
+                g.setColour (textSecondary);
+                g.setFont (theme::font (theme::type::small));
+                g.drawText (caption, sw.withX (sw.getX() - captionWidth - 6).withWidth (captionWidth), juce::Justification::centredRight, false);
+                theme::fillRoundRect (g, sw.toFloat(), sw.getHeight() * 0.5f, bg4);
+                const auto knob = right ? sw.toFloat().removeFromRight ((float) sw.getHeight()) : sw.toFloat().removeFromLeft ((float) sw.getHeight());
+                g.setColour (textSecondary);
+                g.fillEllipse (knob.reduced (3.0f));
+                g.setColour (textPrimary);
+                g.setFont (theme::font (theme::type::caption));
+                g.drawText (right ? rightText : left, right ? sw.withTrimmedRight (sw.getHeight()) : sw.withTrimmedLeft (sw.getHeight()), juce::Justification::centred, false);
+            };
+            toggle (namesSwitchArea(), state.relativeNames, "abs", "rel", tr ("Names"), captionWidth (tr ("Names"), 54));
+            toggle (nudgeSwitchArea(), state.nudge == chordstrip::Nudge::swap, tr ("slide"), tr ("swap"), tr ("Chord nudge"), captionWidth (tr ("Chord nudge"), 92));
+            const auto sn = snapArea();
             g.setColour (textSecondary);
             g.setFont (theme::font (theme::type::small));
-            const auto sw = namesSwitchArea();
-            g.drawText (tr ("Names"), sw.withX (sw.getX() - 60).withWidth (54), juce::Justification::centredRight, false);
-            theme::fillRoundRect (g, sw.toFloat(), sw.getHeight() * 0.5f, bg4);
-            const auto knob = state.relativeNames ? sw.toFloat().removeFromRight ((float) sw.getHeight()) : sw.toFloat().removeFromLeft ((float) sw.getHeight());
-            g.setColour (textSecondary);
-            g.fillEllipse (knob.reduced (3.0f));
+            const auto snapCaption = captionWidth (tr ("Snap"), 38);
+            g.drawText (tr ("Snap"), sn.withX (sn.getX() - snapCaption - 6).withWidth (snapCaption), juce::Justification::centredRight, false);
+            theme::fillRoundRect (g, sn.toFloat(), theme::radius::sm, hovered == Part::snap ? bg5 : bg4);
             g.setColour (textPrimary);
-            g.setFont (theme::font (theme::type::caption));
-            g.drawText (state.relativeNames ? "rel" : "abs", state.relativeNames ? sw.withTrimmedRight (sw.getHeight()) : sw.withTrimmedLeft (sw.getHeight()),
-                        juce::Justification::centred, false);
-            juce::ignoreUnused (b);
+            g.drawText (snapName (state.snap), sn.withTrimmedLeft (6).withTrimmedRight (14), juce::Justification::centredLeft, false);
+            icons::draw (g, Icon::chevronDown, sn.toFloat().removeFromRight (14.0f).reduced (2.0f, 4.0f), textSecondary);
         }
 
         // --- the alternatives (FL's AltChordsPanel)
@@ -190,7 +306,12 @@ public:
             paintAlternatives (g);
     }
 
-    void mouseMove (const juce::MouseEvent& e) override { setHover (e.getPosition()); }
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setHover (e.getPosition());
+        const auto i = blockAt (e.getPosition());
+        setMouseCursor (i >= 0 && edgeAt (blockArea (i), e.getPosition()) != 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    }
     void mouseExit (const juce::MouseEvent&) override { setHover ({ -1, -1 }); }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -228,6 +349,22 @@ public:
             return;
         }
 
+        // (round 190zk-C) Play, Solo, undo / redo, Chord nudge, Snap
+        if (! right && playArea().contains (pos)) { playProgression(); repaint(); return; }
+        if (! right && soloArea().contains (pos)) { setSolo (! state.solo); return; }
+        if (! right && undoArea().contains (pos)) { undo(); return; }
+        if (! right && redoArea().contains (pos)) { undo (true); return; }
+        if (! right && nudgeSwitchArea().expanded (2).contains (pos))
+        {
+            state.nudge = state.nudge == chordstrip::Nudge::slide ? chordstrip::Nudge::swap : chordstrip::Nudge::slide;
+            repaint();
+            return;
+        }
+        if (! right && snapArea().contains (pos))
+        {
+            snapMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (snapArea())));
+            return;
+        }
         if (! right && spannerArea().contains (pos))
         {
             optionsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (spannerArea())));
@@ -313,8 +450,55 @@ public:
                 state.selected.insert (i);
         }
         else
+        {
             state.selected = { i };
+            // (round 190zk-C) FL's chord drag: the body moves the block (Chord nudge: slide / swap), an edge resizes it
+            dragBlock = i;
+            dragEdge = edgeAt (r, pos);
+            dragOrigin = state.strip;
+            dragFrom = pos.x;
+            dragTotal = state.strip.length();
+            dragMoved = false;
+        }
         repaint();
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (dragBlock < 0 || dragBlock >= (int) dragOrigin.blocks.size())
+            return;
+        const auto dx = e.getPosition().x - dragFrom;
+        if (! dragMoved && std::abs (dx) < 3)
+            return;
+        dragMoved = true;
+        const auto perPixel = (double) std::max<std::int64_t> (1, dragTotal) / (double) std::max (1, getWidth() - 4);
+        const auto step = chordstrip::snapTicks (state.snap);
+        const auto snapTo = [step] (double t) { return (std::int64_t) std::llround (t / (double) step) * step; };
+        state.strip = dragOrigin;
+        if (dragEdge == 0)
+        {
+            const auto to = snapTo ((double) dragOrigin.startOf ((std::size_t) dragBlock) + dx * perPixel);
+            const auto now = chordstrip::moveBlock (state.strip, dragBlock, to, state.nudge);
+            state.selected = { now };
+        }
+        else
+        {
+            const auto edge = dragEdge > 0 ? dragOrigin.endOf ((std::size_t) dragBlock) : dragOrigin.startOf ((std::size_t) dragBlock);
+            chordstrip::resizeBlock (state.strip, dragBlock, snapTo ((double) edge + dx * perPixel), dragEdge > 0, step);
+        }
+        repaint();
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        const auto moved = dragMoved && ! (state.strip == dragOrigin);
+        dragBlock = -1;
+        dragMoved = false;
+        dragTotal = 0;
+        if (moved)
+            edited();
+        else
+            repaint();
     }
 
     void mouseDoubleClick (const juce::MouseEvent& e) override
@@ -338,9 +522,9 @@ public:
         auto& b = state.strip.blocks[(std::size_t) i];
         const auto step = w.deltaY > 0 ? 1 : -1;
         if (e.mods.isShiftDown())
-            b.inversion += step;
+            chordstrip::invert (state.strip, b, state.octave, step > 0);
         else if (e.mods.isAltDown())
-            b.transpose += step;
+            chordstrip::transpose (state.strip, b, step);
         else
             return;
         edited();
@@ -359,7 +543,7 @@ public:
         if (cmd && key.getKeyCode() == 'G') { if (onGenerate) onGenerate(); return true; }
         if (cmd && key.getKeyCode() == 'C' && ! state.selected.empty()) { state.clipboard = state.strip.blocks[(std::size_t) *state.selected.begin()]; return true; }
         if (cmd && key.getKeyCode() == 'V' && state.clipboard && ! state.selected.empty()) { pasteInto (*state.selected.begin()); return true; }
-        if (key == juce::KeyPress::spaceKey) { previewFrom (0); return true; }
+        if (key == juce::KeyPress::spaceKey) { playProgression(); repaint(); return true; } // (round 190zk-C: as Play)
         if (key == juce::KeyPress::escapeKey && altBlock >= 0) { hideAlternatives(); return true; }
         return false;
     }
@@ -377,7 +561,13 @@ public:
                 return hoveredIndex == 0 ? tr ("Generate mode") : hoveredIndex == 1 ? tr ("Generate mode: Start over")
                                                                                     : tr ("Generate mode: Analyze the notes found in the Piano roll");
             case Part::tab: return tr ("Right-click: the key and scale");
-            case Part::block: return tr ("[LMB] select  [Ctrl] more  [RMB] chord options  [Alt][RMB] preview  [Double-click] alternatives");
+            case Part::play: return tr ("Preview progression");
+            case Part::solo: return tr ("Solo current channel");
+            case Part::undo: return tr ("Undo");
+            case Part::redo: return tr ("Redo");
+            case Part::nudge: return tr ("Toggle between sliding and swapping chords when moving them");
+            case Part::snap: return tr ("Set a snap resolution for chord movements");
+            case Part::block: return tr ("[LMB] select, drag to move, drag an edge to resize  [Ctrl] more  [RMB] chord options  [Alt][RMB] preview  [Double-click] alternatives");
             case Part::none:
             case Part::alt: break;
         }
@@ -385,7 +575,7 @@ public:
     }
 
 private:
-    enum class Part { none, spanner, generate, mode, tab, block, alt };
+    enum class Part { none, spanner, generate, mode, tab, block, alt, play, solo, undo, redo, nudge, snap };
 
     // --- geometry ----------------------------------------------------------------------------------
     juce::Rectangle<int> topBar() const { return getLocalBounds().removeFromTop (topBarHeight); }
@@ -397,19 +587,38 @@ private:
     juce::Rectangle<int> tabTextArea() const { return tabArea().withWidth (220); }
     juce::Rectangle<int> blocksArea() const { return { 0, topBarHeight + rulerHeight + tabHeight, getWidth(), blocksHeight }; }
     juce::Rectangle<int> bottomArea() const { return { 0, blocksArea().getBottom(), getWidth(), bottomHeight }; }
-    juce::Rectangle<int> namesSwitchArea() const { return { getWidth() - 62, bottomArea().getY() + 5, 52, 17 }; }
+    // (round 190zk-C) FL's bottom bar: undo, redo on the left; Names, Chord nudge, Snap on the right
+    // (the captions take the width their translation needs)
+    static int captionWidth (const juce::String& text, int least)
+    {
+        return juce::jmax (least, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::small), text) + 4);
+    }
+    juce::Rectangle<int> snapArea() const { return { getWidth() - 92, bottomArea().getY() + 4, 84, 19 }; }
+    juce::Rectangle<int> nudgeSwitchArea() const
+    {
+        return { snapArea().getX() - captionWidth (tr ("Snap"), 38) - 12 - 64, bottomArea().getY() + 5, 64, 17 };
+    }
+    juce::Rectangle<int> namesSwitchArea() const
+    {
+        return { nudgeSwitchArea().getX() - captionWidth (tr ("Chord nudge"), 92) - 14 - 52, bottomArea().getY() + 5, 52, 17 };
+    }
+    juce::Rectangle<int> undoArea() const { return { 8, bottomArea().getY() + 4, 20, 19 }; }
+    juce::Rectangle<int> redoArea() const { return { 32, bottomArea().getY() + 4, 20, 19 }; }
+    // FL's top-left Play button and Solo box
+    juce::Rectangle<int> playArea() const { return { 8, 5, 40, 24 }; }
+    juce::Rectangle<int> soloArea() const { return { 54, 7, 64, 20 }; }
 
     std::int64_t barTicks() const { return std::max<std::int64_t> (1, engine.getSong().meter().bar()); }
     int tickToX (double t) const
     {
-        const auto total = (double) std::max<std::int64_t> (1, state.strip.length());
+        const auto total = (double) std::max<std::int64_t> (1, dragTotal > 0 ? dragTotal : state.strip.length()); // (the scale holds while dragging)
         return juce::roundToInt (2.0 + t / total * (getWidth() - 4)); // FL's Zoom: every chord across the viewer
     }
     juce::Rectangle<int> blockArea (int i) const
     {
         const auto a = blocksArea();
         const auto x0 = tickToX ((double) state.strip.startOf ((std::size_t) i));
-        const auto x1 = tickToX ((double) state.strip.startOf ((std::size_t) i + 1));
+        const auto x1 = tickToX ((double) state.strip.endOf ((std::size_t) i));
         return { x0 + 1, a.getY() + 1, juce::jmax (8, x1 - x0 - 1), a.getHeight() - 2 };
     }
     static juce::Rectangle<int> lockArea (juce::Rectangle<int> r) { return { r.getX() + 4, r.getY() + 4, 14, 14 }; }
@@ -431,9 +640,9 @@ private:
         int low = 128, high = -1;
         for (const auto& b : state.strip.blocks)
         {
-            for (auto k : chordstrip::mainKeys (b, state.octave))
+            for (auto k : chordstrip::renderMain (state.strip, b, state.octave))
                 low = juce::jmin (low, k), high = juce::jmax (high, k);
-            const auto bk = chordstrip::bassKey (b, state.octave);
+            const auto bk = chordstrip::renderBass (state.strip, b, state.octave);
             low = juce::jmin (low, bk), high = juce::jmax (high, bk);
         }
         if (high < low)
@@ -445,7 +654,19 @@ private:
     {
         auto part = Part::none;
         int index = -1;
-        if (spannerArea().contains (p))
+        if (playArea().contains (p))
+            part = Part::play;
+        else if (soloArea().contains (p))
+            part = Part::solo;
+        else if (undoArea().contains (p))
+            part = Part::undo;
+        else if (redoArea().contains (p))
+            part = Part::redo;
+        else if (nudgeSwitchArea().expanded (2).contains (p))
+            part = Part::nudge;
+        else if (snapArea().contains (p))
+            part = Part::snap;
+        else if (spannerArea().contains (p))
             part = Part::spanner;
         else if (generateArea().contains (p))
             part = Part::generate;
@@ -481,7 +702,8 @@ private:
         // inversion "⇕ n" (top right)
         {
             const auto n = (int) juce::jmax<std::size_t> (1, b.chord.intervals.size());
-            const auto inv = ((b.inversion % n) + n) % n;
+            const auto shown = chordstrip::shownInversion (state.strip, b, state.octave); // (round 190zk-C: FL reads it from the notes)
+            const auto inv = state.strip.lynxSmooth ? ((shown % n) + n) % n : shown;
             const auto a = inversionArea (r).toFloat();
             juce::Path arrows;
             const auto cx = a.getX() + 6.0f, cy = a.getCentreY();
@@ -500,7 +722,7 @@ private:
         };
         const auto lineColour = theme::noteColour (0.78f);
         if (b.main)
-            for (auto k : chordstrip::mainKeys (b, state.octave))
+            for (auto k : chordstrip::renderMain (state.strip, b, state.octave))
             {
                 g.setColour (lineColour);
                 g.fillRect (lines.getX(), juce::jlimit (lines.getY(), lines.getBottom() - 2.0f, keyY (k) - 1.0f), lines.getWidth(), 2.0f);
@@ -508,7 +730,7 @@ private:
         if (b.bass && (bassOn == nullptr || bassOn()))
         {
             g.setColour (lineColour.withMultipliedAlpha (0.85f));
-            g.fillRect (lines.getX(), juce::jlimit (lines.getY(), lines.getBottom() - 2.0f, keyY (chordstrip::bassKey (b, state.octave)) - 1.0f), lines.getWidth(), 2.0f);
+            g.fillRect (lines.getX(), juce::jlimit (lines.getY(), lines.getBottom() - 2.0f, keyY (chordstrip::renderBass (state.strip, b, state.octave)) - 1.0f), lines.getWidth(), 2.0f);
         }
 
         // the name in its label
@@ -623,6 +845,33 @@ private:
         repaint();
         if (onChanged)
             onChanged();
+        remember(); // (round 190zk-C: the strip's own undo)
+    }
+
+    // (round 190zk-C) an edge of a block under the mouse: −1 its start, 1 its end, 0 none (5 px, not on its buttons)
+    int edgeAt (juce::Rectangle<int> r, juce::Point<int> p) const
+    {
+        if (! r.contains (p) || lockArea (r).contains (p) || regenArea (r).contains (p) || bassArea (r).contains (p) || inversionArea (r).contains (p))
+            return 0;
+        if (p.x >= r.getRight() - 5)
+            return 1;
+        if (p.x <= r.getX() + 4)
+            return -1;
+        return 0;
+    }
+
+    static juce::String snapName (int index)
+    {
+        static const char* names[] = { TR_NOOP ("none"), TR_NOOP ("1/2 step"), TR_NOOP ("step"), TR_NOOP ("1/3 beat"), TR_NOOP ("1/2 beat"), TR_NOOP ("beat") };
+        return tr (names[juce::jlimit (0, 5, index)]);
+    }
+
+    juce::PopupMenu snapMenu()
+    {
+        juce::PopupMenu m;
+        for (int k = 0; k <= 5; ++k)
+            m.addItem (snapName (k), true, state.snap == k, [this, k] { state.snap = k; repaint(); });
+        return m;
     }
 
     chordstrip::GenerateOptions genOptions() const
@@ -633,6 +882,7 @@ private:
         o.seed = state.seed;
         o.octave = state.octave;
         o.smoothVoicing = state.smooth;
+        o.advanced = state.advanced;
         return o;
     }
 
@@ -642,7 +892,7 @@ private:
         auto& b = state.strip.blocks[(std::size_t) i];
         // (FL's single-chord regenerate: never the same chord again, the notes found as a guide unless Replace all)
         auto c = chordstrip::regenerateChord (state.strip, (std::size_t) i, state.adventure, state.seed, false, true,
-                                              state.nonChord != chordstrip::NonChord::replaceAll ? &state.opening : nullptr);
+                                              state.nonChord != chordstrip::NonChord::replaceAll ? &state.opening : nullptr, state.advanced);
         if (b.fixedBass >= 0)
             c.bass = -1;
         b.chord = c;
@@ -839,17 +1089,17 @@ private:
         m.addSectionHeader (tr ("Change notes"));
         {
             juce::PopupMenu invert;
-            invert.addItem (tr ("Up"), each ([] (chordstrip::Block& x) { x.inversion++; }));
-            invert.addItem (tr ("Down"), each ([] (chordstrip::Block& x) { x.inversion--; }));
+            invert.addItem (tr ("Up"), each ([this] (chordstrip::Block& x) { chordstrip::invert (state.strip, x, state.octave, true); }));
+            invert.addItem (tr ("Down"), each ([this] (chordstrip::Block& x) { chordstrip::invert (state.strip, x, state.octave, false); }));
             m.addSubMenu (tr ("Invert"), invert);
         }
         {
             juce::PopupMenu t;
-            t.addItem (tr ("One semitone up"), each ([] (chordstrip::Block& x) { x.transpose += 1; }));
-            t.addItem (tr ("One semitone down"), each ([] (chordstrip::Block& x) { x.transpose -= 1; }));
-            t.addItem (tr ("One octave up"), each ([] (chordstrip::Block& x) { x.transpose += 12; }));
-            t.addItem (tr ("One octave down"), each ([] (chordstrip::Block& x) { x.transpose -= 12; }));
-            t.addItem (tr ("Bass: one octave up"), each ([] (chordstrip::Block& x) { x.bassTranspose += 1; }));
+            t.addItem (tr ("One semitone up"), each ([this] (chordstrip::Block& x) { chordstrip::transpose (state.strip, x, 1); }));
+            t.addItem (tr ("One semitone down"), each ([this] (chordstrip::Block& x) { chordstrip::transpose (state.strip, x, -1); }));
+            t.addItem (tr ("One octave up"), each ([this] (chordstrip::Block& x) { chordstrip::transpose (state.strip, x, 12); }));
+            t.addItem (tr ("One octave down"), each ([this] (chordstrip::Block& x) { chordstrip::transpose (state.strip, x, -12); }));
+            t.addItem (tr ("Bass: one octave up"), each ([] (chordstrip::Block& x) { x.bassTranspose = std::min (1, x.bassTranspose + 1); }));
             t.addItem (tr ("Bass: one octave down"), each ([] (chordstrip::Block& x) { x.bassTranspose -= 1; }));
             m.addSubMenu (tr ("Transpose"), t);
         }
@@ -964,17 +1214,17 @@ private:
         m.addSectionHeader (tr ("Change notes"));
         {
             juce::PopupMenu invert;
-            invert.addItem (tr ("Up"), [this, i] { state.strip.blocks[(std::size_t) i].inversion++; edited(); });
-            invert.addItem (tr ("Down"), [this, i] { state.strip.blocks[(std::size_t) i].inversion--; edited(); });
+            invert.addItem (tr ("Up"), [this, i] { chordstrip::invert (state.strip, state.strip.blocks[(std::size_t) i], state.octave, true); edited(); });
+            invert.addItem (tr ("Down"), [this, i] { chordstrip::invert (state.strip, state.strip.blocks[(std::size_t) i], state.octave, false); edited(); });
             m.addSubMenu (tr ("Invert"), invert);
         }
         {
             juce::PopupMenu t;
-            t.addItem (tr ("One semitone up"), [this, i] { state.strip.blocks[(std::size_t) i].transpose += 1; edited(); });
-            t.addItem (tr ("One semitone down"), [this, i] { state.strip.blocks[(std::size_t) i].transpose -= 1; edited(); });
-            t.addItem (tr ("One octave up"), [this, i] { state.strip.blocks[(std::size_t) i].transpose += 12; edited(); });
-            t.addItem (tr ("One octave down"), [this, i] { state.strip.blocks[(std::size_t) i].transpose -= 12; edited(); });
-            t.addItem (tr ("Bass: one octave up"), [this, i] { state.strip.blocks[(std::size_t) i].bassTranspose += 1; edited(); });
+            t.addItem (tr ("One semitone up"), [this, i] { chordstrip::transpose (state.strip, state.strip.blocks[(std::size_t) i], 1); edited(); });
+            t.addItem (tr ("One semitone down"), [this, i] { chordstrip::transpose (state.strip, state.strip.blocks[(std::size_t) i], -1); edited(); });
+            t.addItem (tr ("One octave up"), [this, i] { chordstrip::transpose (state.strip, state.strip.blocks[(std::size_t) i], 12); edited(); });
+            t.addItem (tr ("One octave down"), [this, i] { chordstrip::transpose (state.strip, state.strip.blocks[(std::size_t) i], -12); edited(); });
+            t.addItem (tr ("Bass: one octave up"), [this, i] { auto& x = state.strip.blocks[(std::size_t) i]; x.bassTranspose = std::min (1, x.bassTranspose + 1); edited(); });
             t.addItem (tr ("Bass: one octave down"), [this, i] { state.strip.blocks[(std::size_t) i].bassTranspose -= 1; edited(); });
             m.addSubMenu (tr ("Transpose"), t);
         }
@@ -1071,39 +1321,68 @@ public:
     std::function<void (int)> onSnapExisting;  // Snap existing notes for one block
 
     // --- preview -------------------------------------------------------------------------------------
-    void preview (std::vector<chordstrip::Block> blocks)
+    // `inTime` (round 190zk-C, FL's Play): each chord sounds for its own length at the song's tempo; otherwise each for
+    // about 0.6 s (the chord menu's Preview / Preview from this chord, Space)
+    void preview (std::vector<chordstrip::Block> blocks, bool inTime = false)
     {
         releasePreview();
         previewQueue = std::move (blocks);
+        playInTime = inTime;
+        playing = inTime && ! previewQueue.empty();
         playNextPreview();
     }
-    void previewFrom (int i)
+    void previewFrom (int i, bool inTime = false)
     {
         std::vector<chordstrip::Block> list (state.strip.blocks.begin() + juce::jlimit (0, (int) state.strip.blocks.size(), i), state.strip.blocks.end());
-        preview (std::move (list));
+        preview (std::move (list), inTime);
     }
 
 private:
+    // the timer ticks (30 per second) a block sounds for when the progression plays in time (its gap first)
+    int ticksFor (std::int64_t ticks) const
+    {
+        const auto bpm = juce::jmax (10.0, engine.getSong().bpm);
+        return juce::jmax (1, juce::roundToInt ((double) ticks / (double) ppq * 60.0 / bpm * 30.0));
+    }
+
+    void keysOn (const chordstrip::Block& b, std::vector<int>& into)
+    {
+        auto keys = b.main ? chordstrip::renderMain (state.strip, b, state.octave) : std::vector<int> {};
+        if (b.bass && (bassOn == nullptr || bassOn()))
+            keys.insert (keys.begin(), chordstrip::renderBass (state.strip, b, state.octave));
+        for (auto k : keys)
+            if (k >= 0 && k <= 127)
+            {
+                engine.sendLiveNote (channel, k, 0.78f, true);
+                into.push_back (k);
+            }
+    }
+
     void playNextPreview()
     {
         releasePreview (false);
         if (previewQueue.empty())
         {
+            if (playing)
+            {
+                playing = false;
+                repaint();
+            }
             updateTimer();
             return;
         }
         const auto b = previewQueue.front();
+        if (playInTime && b.gap > 0 && ! gapDone) // (a gap before the chord: silence first)
+        {
+            gapDone = true;
+            previewTicksLeft = ticksFor (b.gap);
+            updateTimer();
+            return;
+        }
+        gapDone = false;
         previewQueue.erase (previewQueue.begin());
-        auto keys = b.main ? chordstrip::mainKeys (b, state.octave) : std::vector<int> {};
-        if (b.bass && (bassOn == nullptr || bassOn()))
-            keys.insert (keys.begin(), chordstrip::bassKey (b, state.octave));
-        for (auto k : keys)
-            if (k >= 0 && k <= 127)
-            {
-                engine.sendLiveNote (channel, k, 0.78f, true);
-                sounding.push_back (k);
-            }
-        previewTicksLeft = 18; // (about 0.6 s at 30 Hz per chord)
+        keysOn (b, sounding);
+        previewTicksLeft = playInTime ? ticksFor (b.length) : 18; // (about 0.6 s at 30 Hz per chord)
         updateTimer();
     }
 
@@ -1113,12 +1392,45 @@ private:
             engine.sendLiveNote (channel, k, 0.0f, false);
         sounding.clear();
         if (clearQueue)
+        {
             previewQueue.clear();
+            gapDone = false;
+            if (playing)
+            {
+                playing = false;
+                repaint();
+            }
+        }
+    }
+
+    // One note preview: the block of the lowest held key from C5, sounding while it is held
+    void oneNoteFollow (const std::vector<int>& held)
+    {
+        int want = -1;
+        for (auto k : held)
+            if (k >= 60 && k - 60 < (int) state.strip.blocks.size())
+            {
+                want = k - 60;
+                break;
+            }
+        if (want == oneNoteBlock)
+            return;
+        releaseOneNote();
+        oneNoteBlock = want;
+        if (want >= 0)
+            keysOn (state.strip.blocks[(std::size_t) want], oneNoteSounding);
+    }
+    void releaseOneNote()
+    {
+        for (auto k : oneNoteSounding)
+            engine.sendLiveNote (channel, k, 0.0f, false);
+        oneNoteSounding.clear();
+        oneNoteBlock = -1;
     }
 
     void updateTimer()
     {
-        const auto need = state.learning || ! sounding.empty() || ! previewQueue.empty();
+        const auto need = state.learning || state.oneNotePreview || ! sounding.empty() || ! previewQueue.empty() || previewTicksLeft > 0;
         if (need && ! isTimerRunning())
             startTimerHz (30);
         else if (! need && isTimerRunning())
@@ -1135,7 +1447,7 @@ public:
         const auto target = *state.selected.begin();
         if (target < 0 || target >= (int) state.strip.blocks.size())
             return false;
-        const auto learned = chordstrip::learnBlock (state.strip.blocks[(std::size_t) target], keys, state.octave);
+        const auto learned = chordstrip::learnBlock (state.strip, state.strip.blocks[(std::size_t) target], keys, state.octave);
         if (! learned)
             return false;
         state.strip.blocks[(std::size_t) target] = *learned;
@@ -1148,10 +1460,19 @@ public:
 private:
     void timerCallback() override
     {
-        if (! sounding.empty() || ! previewQueue.empty())
+        if (! sounding.empty() || ! previewQueue.empty() || previewTicksLeft > 0)
             if (--previewTicksLeft <= 0)
+            {
+                previewTicksLeft = 0;
                 playNextPreview();
+            }
 
+        if (state.oneNotePreview) // (round 190zk-C)
+        {
+            auto held = engine.heldInputKeys();
+            std::sort (held.begin(), held.end());
+            oneNoteFollow (held);
+        }
         if (state.learning)
         {
             const auto held = engine.heldInputKeys();
@@ -1183,5 +1504,13 @@ private:
     int previewTicksLeft = 0;
     std::vector<int> learnPeak;
     bool learnHeld = false;
+    // round 190zk-C
+    bool playing = false, playInTime = false, gapDone = false;
+    int oneNoteBlock = -1;
+    std::vector<int> oneNoteSounding;
+    int dragBlock = -1, dragEdge = 0, dragFrom = 0;
+    bool dragMoved = false;
+    std::int64_t dragTotal = 0;
+    chordstrip::Strip dragOrigin;
 };
 } // namespace lynx

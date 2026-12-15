@@ -120,6 +120,7 @@ inline constexpr std::string_view onSince0135Simple[] = { "mixer.loudnessSimple"
 // Playlist doesn't show), the areas' tones; and the Simple layout's wheel scrolls a track a notch (issues #488 / #489; no
 // FL gesture: the Pattern layout keeps FL's wheel)
 inline constexpr std::string_view onSince0135[] = {
+    "playlist.tempoBeatPreview", // round 190zk-C: visual only, a picture in the Tempo detection dialog
     "playlist.channelVolumeCue", // issue #376
     "playlist.insertSoloCue",    // issue #377
     "appearance.areaTones",      // issue #422: the areas' own tones (Theme.h colour::areas)
