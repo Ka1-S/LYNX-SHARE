@@ -433,8 +433,8 @@ void mixerStereo190zc()
     EXPECT (json.contains ("\"mixerStereo\""));
     juce::String error;
     const auto back = ProjectFile::fromJson (json, error);
-    EXPECT (back.has_value() && ! back->automations.empty()
-            && back->automations.back().target == AutomationTarget { AutomationTargetKind::mixerStereo, 1, 0, 0 });
+    const AutomationTarget want { AutomationTargetKind::mixerStereo, 1, 0, 0 };
+    EXPECT (back.has_value() && ! back->automations.empty() && back->automations.back().target == want);
 }
 
 int main()
