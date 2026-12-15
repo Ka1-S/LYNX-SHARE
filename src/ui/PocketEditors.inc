@@ -361,11 +361,14 @@ protected:
     bool upperCaptions = false; // the reference's Trance Delay prints its captions in capitals
     bool fitCaptions = false;   // (round 190yz) captions and values shrink to their room (translations) instead of being cut
     // a line of text shrunk (down to 60 %) until it fits its room
+public:
     static juce::StringArray& squeezedLabels()
     {
         static juce::StringArray list;
         return list;
     }
+
+protected:
     static void fitLabel (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& t, float size, juce::Colour c,
                           juce::Justification j = juce::Justification::centred, bool bold = false)
     {
