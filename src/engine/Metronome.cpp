@@ -123,7 +123,8 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
     // let the next beat crossing trigger. Without a shift (or when it stays in the same beat) the first click is immediate.
     const auto startBeat = metronome::beatAt (startTick, signatures.data(), songMode ? signatureCount : 0, base);
     const auto firstBeat = metronome::beatAt (startTick - offsetTicks, signatures.data(), songMode ? signatureCount : 0, base);
-    const auto skipFirst = ! counting && offsetTicks > 0.0 && firstBeat.start != startBeat.start;
+    // (round 190zd: a count-in too: its first sample would otherwise click the bar before the count-in, then its downbeat)
+    const auto skipFirst = offsetTicks > 0.0 && firstBeat.start != startBeat.start;
     const auto level = controls::metronomeGain (transport.metronomeVolume.load (std::memory_order_relaxed));
     auto any = false;
 
@@ -135,7 +136,7 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
         {
             lastBeat = beat.start;
             hasLastBeat = true;
-            if (counting || ! skipFirst)
+            if (! skipFirst)
                 voice.trigger (&sound (transport.metronomeSound.load (std::memory_order_relaxed)), beat.downbeat);
         }
         else if (beat.start != lastBeat)
