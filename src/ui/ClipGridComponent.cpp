@@ -147,6 +147,23 @@ const std::pair<FollowKind, const char*> followNames[] = {
 juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 
 // The Session Record button (round 190bv): a ring on a square button, red while slots record or overdub.
+// Round 190zg-A (audit C-clipGrid b98e4f): Live's Group Track slots. A track that heads a group (the tracks under it
+// are folded into it: FL's "Group with above track", LYNX's nested folders, an .als GroupTrack) has, in each scene,
+// the tracks of its group that hold a clip there; empty when it heads no group or none of them has one.
+std::vector<int> groupSlotMembersOf (const Song& song, const ClipGrid& grid, int t, int row)
+{
+    std::vector<int> out;
+    const auto n = (int) song.playlistTracks.size();
+    if (t < 0 || t + 1 >= n)
+        return out;
+    const auto depth = [&song] (int k) { const auto& tr = song.playlistTracks[(std::size_t) k]; return tr.grouped ? 1 + juce::jmax (0, tr.nest) : 0; };
+    const auto own = depth (t);
+    for (int m = t + 1; m < n && depth (m) > own; ++m)
+        if (! song.playlistTracks[(std::size_t) m].takeLane && launcher::clipAt (grid, m, row) != nullptr)
+            out.push_back (m);
+    return out;
+}
+
 class RingButton final : public juce::Button
 {
 public:
@@ -828,6 +845,13 @@ public:
             // plays on and this slot records from there (round 190cy, as Live 12.4.16)
             else if (engine.isGridTrackArmed (hit.track))
                 engine.recordSlot (hit.track, hit.scene);
+            else if (const auto members = groupSlotMembers (engine.getSong(), *grid, hit.track, hit.scene); ! members.empty())
+            {
+                // round 190zg-A (b98e4f): a Group Track's slot launches its tracks' clips of that scene (Live's manual:
+                // "launching a Group Track's clip slot launches all the clips in that row of the group")
+                for (const auto m : members)
+                    engine.launcherCommand ({ launcher::Command::Type::launch, m, hit.scene });
+            }
             else
                 engine.launcherCommand ({ launcher::Command::Type::stopTrack, hit.track }); // an empty slot's stop button
         }
@@ -2425,6 +2449,8 @@ public:
     // Live's pulse of a waiting launch or stop (CL-11, CL-12), in a colour
     static juce::Colour livePulsed (juce::Colour c) { return theme::liveShade (c, livePulse()); }
 
+    static std::vector<int> groupSlotMembers (const Song& song, const ClipGrid& grid, int t, int row) { return groupSlotMembersOf (song, grid, t, row); }
+
     void paintSlotLive (juce::Graphics& g, const Song& song, const ClipGrid& grid, const launcher::Runtime* state, int t, int row, juce::Rectangle<int> r) const
     {
         namespace c = theme::colour;
@@ -2444,6 +2470,26 @@ public:
         const auto hoveredButton = hovering (HoverButton::slot, t, row); // (round 190lr, DL-20: the glyph grows by 2 px)
         const auto triangle = hoveredButton ? liveTriangle (cell).expanded (1.0f) : liveTriangle (cell);
 
+        if (clip == nullptr && ! recording && ! engine.isGridTrackArmed (t))
+            if (const auto members = groupSlotMembers (song, grid, t, row); ! members.empty())
+            {
+                // round 190zg-A (audit C-clipGrid b98e4f; Live 12 capture 190zg raw/lv08-groupslots-x4.png): a Group Track's slot
+                // whose tracks hold clips in this scene: slate #637E86, Live's dark play triangle, and a strip of diagonal
+                // stripes in the first member's clip colour at its right
+                g.setColour (selected ? selection : juce::Colour (0xff637e86));
+                g.fillRect (cell);
+                g.setColour (juce::Colour (0xff1e1e1e));
+                g.fillPath ([&] { juce::Path p; const auto tri = triangle; p.addTriangle (tri.getX(), tri.getY(), tri.getX(), tri.getBottom(), tri.getRight(), tri.getCentreY()); return p; }());
+                const auto* first = launcher::clipAt (grid, members.front(), row);
+                const auto stripe = first != nullptr ? liveClipFill (song, grid, *first, members.front()) : lv::text;
+                const auto strip = cell.withLeft (cell.getRight() - 11).reduced (0, 3);
+                const juce::Graphics::ScopedSaveState keep (g);
+                g.reduceClipRegion (strip);
+                g.setColour (stripe);
+                for (int k = -strip.getHeight(); k < strip.getWidth(); k += 5)
+                    g.drawLine ((float) (strip.getX() + k), (float) strip.getBottom(), (float) (strip.getX() + k + strip.getHeight()), (float) strip.getY(), 2.0f);
+                return;
+            }
         if (clip == nullptr && ! recording)
         {
             // an empty slot: #363636, #464646 in the selected track's column and the selected scene's row (CL-8), the
@@ -4985,4 +5031,9 @@ bool playlistClipDrag (const juce::var& description, int& index)
     index = text.fromFirstOccurrenceOf ("|", false, false).getIntValue();
     return index >= 0;
 }
+std::vector<int> clipGridGroupSlotMembers (const Song& song, int track, int scene)
+{
+    return song.clipGrid.has_value() ? groupSlotMembersOf (song, *song.clipGrid, track, scene) : std::vector<int>();
+}
+
 } // namespace lynx

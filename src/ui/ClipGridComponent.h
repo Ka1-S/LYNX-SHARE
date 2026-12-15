@@ -127,4 +127,6 @@ juce::String playlistClipDragDescription (int index, std::uint64_t uid = 0);
 bool playlistClipDrag (const juce::var& description, int& index);
 // Round 190rw (Q1): the Playlist clip at the description's index is still the one dragged (by uid; true without one)
 bool playlistClipDragHolds (const Song& song, const juce::var& description);
+// Round 190zg-A (b98e4f): the tracks a Group Track's slot (`track`, `scene`) launches: its group's tracks with a clip there
+std::vector<int> clipGridGroupSlotMembers (const Song& song, int track, int scene);
 } // namespace lynx

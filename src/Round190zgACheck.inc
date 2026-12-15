@@ -211,6 +211,24 @@
             }
         }
 
+        // b98e4f: Live's Group Track slots: a group's header slot holds its tracks' clips of that scene
+        {
+            Song song = makeNewProject();
+            song.playlistTracks.resize (5);
+            song.playlistTracks[0].name = "1 Group";
+            song.playlistTracks[1].grouped = song.playlistTracks[2].grouped = true;
+            Clip clip;
+            clip.kind = ClipKind::pattern;
+            clip.pattern = 0;
+            clip.length = song.barTicks();
+            launcher::setClip (song, 1, 0, clip);
+            launcher::setClip (song, 3, 1, clip);
+            const auto row0 = clipGridGroupSlotMembers (song, 0, 0), row1 = clipGridGroupSlotMembers (song, 0, 1);
+            check ("b98e4f a Group Track's slot holds its tracks' clips of the scene", row0 == std::vector<int> { 1 } && row1.empty(),
+                   juce::String ((int) row0.size()) + "/" + juce::String ((int) row1.size()));
+            check ("b98e4f a track outside a group has no group slot", clipGridGroupSlotMembers (song, 3, 1).empty() && clipGridGroupSlotMembers (song, 1, 0).empty());
+        }
+
         // 122545: at 1280 px (FL's layout, English) the window buttons stay on the bar: the time and tempo displays shrink first
         {
             AudioEngine offline (false);
