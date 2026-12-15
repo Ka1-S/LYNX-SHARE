@@ -48,6 +48,7 @@
 #include "core/MixerRows.h"   // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
 #include "core/TrackSpacers.h" // round 190yr (#503)
+#include "core/PastePreview.h" // round 190yv (B-Q2)
 #include "core/ViewExtras.h"  // round 190so (#294, #305, #343)
 #include "core/SlotAltClick.h" // round 190sr (issue #320)
 #include "core/EditorGestures.h" // round 190sr (issue #273)
@@ -241,6 +242,8 @@ bool readUiOption (const juce::String& key, bool on)
         pinned::enabled = on;
     else if (key == "trackSpacers") // issue #503 (round 190yr)
         spacers::enabled = on;
+    else if (key == "mixerSpacers") // issue #503 (round 190yv: the Mixer's)
+        spacers::mixer::enabled = on;
     else if (key == "playlistMixerRows")
         mixerrows::shown = on;
     else if (key == "timeSelectionDrag") // issue #409 (round 190vm)
@@ -337,6 +340,8 @@ bool readUiOption (const juce::String& key, bool on)
         markers::rangeMarkersOn() = on;
     else if (key == "simpleWheelByTrack") // round 190xm (#488, #489)
         plmouse::simpleWheelByTrack = on;
+    else if (key == "pastePreview") // round 190yv (B-Q2)
+        pastepreview::enabled = on;
     else if (key == "zoomKeepsTrackTop") // round 190xm (#490)
         plmouse::zoomKeepsTrackTop = on;
     else if (key == "rightClickDeletesClips") // round 190xm (#477)
@@ -418,6 +423,7 @@ juce::String uiOptionsText()
            + "\nbrowserRecentDownloads=" + juce::String (recentdownloads::shown().load() ? 1 : 0) // (round 190vj)
            // (round 190so, 0.1.33 block A3)
            + "\ntrackSpacers=" + juce::String (spacers::enabled ? 1 : 0) // (issue #503, round 190yr)
+           + "\nmixerSpacers=" + juce::String (spacers::mixer::enabled ? 1 : 0) // (issue #503, round 190yv)
            + "\npinnedTracks=" + juce::String (pinned::enabled ? 1 : 0) + "\nplaylistMixerRows=" + juce::String (mixerrows::shown ? 1 : 0)
            + "\nroutingCables=" + juce::String (routecables::on ? 1 : 0) // (round 190sw, issue #292)
            + "\ntimeSelectionDrag=" + juce::String (ruler::timeSelectionDrag() ? 1 : 0) // (round 190vm, issue #409)
@@ -460,6 +466,7 @@ juce::String uiOptionsText()
            + "\ncommandMarkers=" + juce::String (markers::commandMarkersOn() ? 1 : 0) // (round 190sv, issue #304)
            + "\nrangeMarkers=" + juce::String (markers::rangeMarkersOn() ? 1 : 0)
            // (round 190xm: #488 / #489, #490, #477)
+           + "\npastePreview=" + juce::String (pastepreview::enabled ? 1 : 0) // (round 190yv, B-Q2)
            + "\nsimpleWheelByTrack=" + juce::String (plmouse::simpleWheelByTrack ? 1 : 0) + "\nzoomKeepsTrackTop=" + juce::String (plmouse::zoomKeepsTrackTop ? 1 : 0)
            + "\nrightClickDeletesClips=" + juce::String (plmouse::rightClickDeletesEverywhere ? 1 : 0)
            + "\nshortToolSets=" + juce::String (layoutstyle::shortToolSets ? 1 : 0); // (round 190xw, B8)
@@ -552,6 +559,8 @@ std::optional<bool> extraOn (std::string_view id)
         return pinned::enabled;
     if (id == "playlist.trackSpacers") // issue #503 (round 190yr)
         return spacers::enabled;
+    if (id == "mixer.trackSpacers") // issue #503 (round 190yv)
+        return spacers::mixer::enabled;
     if (id == "playlist.mixerRows")
         return mixerrows::shown;
     if (id == "playlist.timeSelectionDrag") // round 190vm (issue #409)
@@ -582,6 +591,8 @@ std::optional<bool> extraOn (std::string_view id)
         return emptyworkspace::doubleClick;
     if (id == "simple.wheelByTrack") // round 190xm (#488, #489)
         return plmouse::simpleWheelByTrack;
+    if (id == "simple.pastePreview") // round 190yv (B-Q2)
+        return pastepreview::enabled;
     if (id == "playlist.zoomKeepsTrackTop") // round 190xm (#490)
         return plmouse::zoomKeepsTrackTop;
     if (id == "playlist.rightClickDeletes") // round 190xm (#477)
@@ -748,6 +759,8 @@ bool setExtra (std::string_view id, bool on)
         pinned::enabled = on;
     else if (id == "playlist.trackSpacers") // issue #503 (round 190yr)
         spacers::enabled = on;
+    else if (id == "mixer.trackSpacers") // issue #503 (round 190yv)
+        spacers::mixer::enabled = on;
     else if (id == "playlist.mixerRows") // round 190so (#294, kainproctor)
     {
         mixerrows::shown = on;
@@ -784,6 +797,8 @@ bool setExtra (std::string_view id, bool on)
         emptyworkspace::doubleClick = on;
     else if (id == "simple.wheelByTrack") // round 190xm (#488, #489)
         plmouse::simpleWheelByTrack = on;
+    else if (id == "simple.pastePreview") // round 190yv (B-Q2)
+        pastepreview::enabled = on;
     else if (id == "playlist.zoomKeepsTrackTop") // round 190xm (#490)
         plmouse::zoomKeepsTrackTop = on;
     else if (id == "playlist.rightClickDeletes") // round 190xm (#477)

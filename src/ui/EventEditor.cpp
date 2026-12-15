@@ -27,6 +27,9 @@
 #include "core/EditorFeel.h" // round 190qe (R1)
 #include "core/LayoutStyle.h"
 #include "ui/I18n.h"
+#include "ui/KeyText.h" // (round 190yv, C-eventEditor 20675c)
+#include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
+#include "ui/ShortcutManager.h" // (round 190yv: chordFromKeyPress)
 #include "ui/Theme.h"
 #include "ui/ToolWindow.h"
 
@@ -103,7 +106,7 @@ public:
         }
         scaleLabel.setText (tr ("Scale"), juce::dontSendNotification);
         offsetLabel.setText (tr ("Offset"), juce::dontSendNotification);
-        randomLabel.setText (tr ("Randomise"), juce::dontSendNotification);
+        randomLabel.setText (tr ("Randomize"), juce::dontSendNotification);
         lfoLabel.setText ("LFO", juce::dontSendNotification);
 
         setupSlider (scaleSlider, 0.0, 2.0, 1.0, [] (double v) { return juce::String (juce::roundToInt (v * 100.0)) + "%"; });
@@ -163,6 +166,7 @@ public:
         setSize (980, 400);
         targetChanged();
         setWantsKeyboardFocus (true);
+        ui::menukey::refuseSyntheticClick (*this); // round 190yv (a11yKeyboard 4d044a): a right-click draws / erases events here
         gpuPlayhead.onHidden = [this] { repaint(); }; // (round 190ip: the overlay hid itself: the line is painted again)
         startTimerHz (30);
     }
@@ -549,14 +553,15 @@ public:
             return true;
         }
 
-        if (target.kind != AutomationTargetKind::none && key == juce::KeyPress ('m', juce::ModifierKeys::commandModifier, 0))
+        // round 190yv (C-eventEditor 20675c): the Piano roll's key-map actions (File › Import MIDI file / Paste from MIDI
+        // clipboard), so a remapped key works here as the File menu shows it
+        if (target.kind != AutomationTargetKind::none && isActionKey (key, "pianoRoll.importMidi"))
         {
             chooseMidi();
             return true;
         }
 
-        if (target.kind != AutomationTargetKind::none && midiclipboard::hasMidi()
-            && key == juce::KeyPress ('v', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0))
+        if (target.kind != AutomationTargetKind::none && midiclipboard::hasMidi() && isActionKey (key, "pianoRoll.pasteMidiClipboard"))
         {
             pasteMidi();
             return true;
@@ -575,6 +580,24 @@ public:
 
 private:
     static constexpr int rulerHeight = 18;
+
+    // round 190yv (C-eventEditor 20675c): an action's key for a menu row ("\tCtrl+M"; "" when it has none here) and whether
+    // `key` is one of its keys (none when the platform keeps it, as the menu shows)
+    static juce::String keyColumn (const char* actionId)
+    {
+        const auto text = ui::keytext::action (actionId);
+        return text.isEmpty() ? juce::String() : "\t" + text;
+    }
+    static bool isActionKey (const juce::KeyPress& key, const char* actionId)
+    {
+        if (ui::keytext::action (actionId).isEmpty())
+            return false;
+        const auto chord = chordFromKeyPress (key);
+        for (const auto& c : ui::keytext::map().chordsFor (actionId))
+            if (c == chord)
+                return true;
+        return false;
+    }
 
     // --- model access ---------------------------------------------------------------------------
 
@@ -798,10 +821,11 @@ private:
                       [] { EventEditorHooks::onBrowseAutomations(); });
         menu.addItem (theme::mnemonic (tr ("Save automation as..."), 'S'), hasEvents, false, [this] { saveScore(); });
         menu.addSeparator();
-        // (no key on a Mac: ⌘M is macOS's Minimize there, round 190uk)
-        menu.addItem (theme::mnemonic (tr ("Import MIDI file..."), 'I') + (modmap::hostOs() == modmap::Os::mac ? "" : "\tCtrl+M"), canEdit, false,
+        // round 190yv (C-eventEditor 20675c): the keys from the key map, as the Piano roll's File menu shows them (none on a
+        // Mac for ⌘M, macOS's Minimize: keytext::action leaves out a key the platform keeps, round 190uk)
+        menu.addItem (theme::mnemonic (tr ("Import MIDI file..."), 'I') + keyColumn ("pianoRoll.importMidi"), canEdit, false,
                       [this] { chooseMidi(); });
-        menu.addItem (theme::mnemonic (tr ("Paste from MIDI clipboard..."), 'P') + "\tShift+Ctrl+V", canEdit && midiclipboard::hasMidi(), false,
+        menu.addItem (theme::mnemonic (tr ("Paste from MIDI clipboard..."), 'P') + keyColumn ("pianoRoll.pasteMidiClipboard"), canEdit && midiclipboard::hasMidi(), false,
                       [this] { pasteMidi(); });
         menu.addSeparator();
         // FL's item writes the same .fsc as Save automation as here: same dialog, byte-identical file (REA_rodada178a §11)

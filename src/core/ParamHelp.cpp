@@ -137,7 +137,7 @@ const std::map<std::string, const char*>& shared()
         { "sc listen", TR_NOOP ("Plays the side-chain signal (after its filters) so you hear what triggers the effect") },
         { "stereo link", TR_NOOP ("How much both sides share one detector: 100 % = the image stays put") },
         { "expand", TR_NOOP ("Expands instead of compressing: quiet parts get quieter") },
-        { "character", TR_NOOP ("Adds the colour of analog circuits") },
+        { "character", TR_NOOP ("Adds the color of analog circuits") },
         { "solo", TR_NOOP ("Plays only this band") },
         { "on", TR_NOOP ("Switches this band on or off") },
         { "bypass", TR_NOOP ("Bypasses this band; its settings are kept") },
@@ -148,7 +148,7 @@ const std::map<std::string, const char*>& shared()
         { "crossover slope", TR_NOOP ("Steepness of the band splits") },
         { "bands", TR_NOOP ("How many frequency bands are processed separately") },
         // EQ
-        { "freq", TR_NOOP ("Centre or corner frequency of the band") },
+        { "freq", TR_NOOP ("Center or corner frequency of the band") },
         { "q", TR_NOOP ("Bandwidth: high values affect a narrow range") },
         { "shape", TR_NOOP ("Filter shape of the band (bell, shelf, cut, notch...)") },
         { "placement", TR_NOOP ("Where the band works: both sides, left, right, mid or side") },
@@ -159,7 +159,7 @@ const std::map<std::string, const char*>& shared()
         { "mid", TR_NOOP ("Boost or cut of the band's mids after the saturation") },
         { "treble", TR_NOOP ("Boost or cut of the band's highs after the saturation") },
         { "presence", TR_NOOP ("Boost or cut of the band's presence range after the saturation") },
-        { "fb freq", TR_NOOP ("Centre of the feedback band") },
+        { "fb freq", TR_NOOP ("Center of the feedback band") },
         { "dynamics", TR_NOOP ("Compresses (left) or expands (right) the band after the drive") },
     };
     return help;
@@ -350,7 +350,7 @@ const std::map<std::pair<K, std::string>, const char*>& own()
         { { K::kilnChannel, "input" }, TR_NOOP ("Level into the console model: more input drives it harder") },
         { { K::kilnChannel, "output" }, TR_NOOP ("Level after the console model") },
         { { K::kilnChannel, "console" }, TR_NOOP ("The console model: two British E and G channels, an American A, a British N, the Y and a tube desk") },
-        { { K::kilnChannel, "drive" }, TR_NOOP ("How hard the console's circuits are pushed: more drive, more colour and harmonics") },
+        { { K::kilnChannel, "drive" }, TR_NOOP ("How hard the console's circuits are pushed: more drive, more color and harmonics") },
         { { K::kilnChannel, "noise reduction" }, TR_NOOP ("On: the console's hiss is left out. Off: its measured noise floor is added") },
         { { K::kilnChannel, "group" }, TR_NOOP ("The group this channel belongs to: Group bypass on any member bypasses the whole group") },
         { { K::kilnChannel, "group bypass" }, TR_NOOP ("Bypasses the console on every channel of the group") },
@@ -437,7 +437,7 @@ const std::map<std::pair<K, std::string>, const char*>& own()
         { { K::strikeShaper, "detect high-pass" }, TR_NOOP ("Keeps low notes out of the detector (a kick on a drum bus)") },
         // Corrode (round 190kk)
         { { K::corrode, "amount" }, TR_NOOP ("How far the tiny delay swings: more grit, buzz and blur on high notes") },
-        { { K::corrode, "frequency" }, TR_NOOP ("The rate of the sine, or the centre of the noise band, that moves the delay") },
+        { { K::corrode, "frequency" }, TR_NOOP ("The rate of the sine, or the center of the noise band, that moves the delay") },
         { { K::corrode, "width" }, TR_NOOP ("How wide the noise band is, in octaves: wider is rougher") },
         { { K::corrode, "noise" }, TR_NOOP ("Blend from a pure sine (metallic sidebands) to noise (hiss and grit)") },
         { { K::corrode, "stereo" }, TR_NOOP ("Moves the right channel's modulation away from the left's for a wider image") },
@@ -454,7 +454,7 @@ const std::map<std::pair<K, std::string>, const char*>& own()
         { { K::platter, "drive" }, TR_NOOP ("The overall amount of distortion: at 0 nothing is added") },
         { { K::platter, "tracing" }, TR_NOOP ("The stylus' tracing distortion: a rectified copy of a band, opposite on the two channels") },
         { { K::platter, "pinch" }, TR_NOOP ("The pinch effect: a second band's distortion, the same on both channels") },
-        { { K::platter, "hard" }, TR_NOOP ("Soft: a gentle, constant colour; Hard: grit that grows with the level") },
+        { { K::platter, "hard" }, TR_NOOP ("Soft: a gentle, constant color; Hard: grit that grows with the level") },
         { { K::platter, "crackle volume" }, TR_NOOP ("Level of the surface crackle") },
         { { K::platter, "crackle density" }, TR_NOOP ("How many crackles per second") },
         // Timeprism (round 190ko)
@@ -477,7 +477,7 @@ const std::map<std::pair<K, std::string>, const char*>& own()
         // Diptych (round 190vk, issue #398)
         { { K::diptych, "mode" }, TR_NOOP ("Each button sweeps the two delay lines deeper; the combinations (1+4, 2+4, 3+4) go deeper still and faster") },
         { { K::diptych, "input" }, TR_NOOP ("Drives the delay lines from clean to dirty; the output is turned down by the same amount, so the level stays put") },
-        { { K::diptych, "mix" }, TR_NOOP ("Left: dry only; centre: dry and effect both at full level; right: effect only") },
+        { { K::diptych, "mix" }, TR_NOOP ("Left: dry only; center: dry and effect both at full level; right: effect only") },
         { { K::diptych, "cross-mix" }, TR_NOOP ("How much of the other line, upside down, each side gets; turned fully up, the mono sum is exactly the dry sound") },
         { { K::diptych, "noise" }, TR_NOOP ("The hiss of the delay lines; the compander lowers it with the signal") },
         { { K::diptych, "input mode" }, TR_NOOP ("Mono: both lines and both sides take the sum of the input's channels") },
@@ -516,8 +516,8 @@ const std::map<std::pair<K, std::string>, const char*>& own()
         { { K::crestCompressor, "voicing" }, TR_NOOP ("Three more compressor characters, used instead of the style: smooth, opto-electronic or mastering") }, // round tp172b2
         { { K::crestCompressor, "ratio" }, TR_NOOP ("How strongly the level above the threshold is reduced") },
         { { K::crestCompressor, "max lookahead" }, TR_NOOP ("Allows the longest lookahead (more latency)") },
-        { { K::crestCompressor, "character pre" }, TR_NOOP ("The analog colour goes before the compression") },
-        { { K::crestCompressor, "drive" }, TR_NOOP ("Amount of the analog colour") },
+        { { K::crestCompressor, "character pre" }, TR_NOOP ("The analog color goes before the compression") },
+        { { K::crestCompressor, "drive" }, TR_NOOP ("Amount of the analog color") },
         { { K::crestCompressor, "sc level" }, TR_NOOP ("Level of the side-chain signal into the detector") },
         { { K::crestCompressor, "slope" }, TR_NOOP ("Steepness of the side-chain filter") },
         { { K::crestCompressor, "auto threshold" }, TR_NOOP ("The threshold follows the input level") },
@@ -777,7 +777,7 @@ Summary fromName (K kind, const std::string& name)
         else if (contains (name, "british g")) s.text = TR_NOOP ("the later British desk: cleaner, a little brighter");
         else if (contains (name, "american a")) s.text = TR_NOOP ("the American desk: thick lows, a warm push");
         else if (contains (name, "british n")) s.text = TR_NOOP ("the British boutique desk: silky top, rich harmonics");
-        else if (contains (name, "y")) s.text = TR_NOOP ("a modern desk with heavy colour and noise");
+        else if (contains (name, "y")) s.text = TR_NOOP ("a modern desk with heavy color and noise");
         else if (contains (name, "tube")) s.text = TR_NOOP ("a tube desk: round, dark, the most noise");
         return s;
     }

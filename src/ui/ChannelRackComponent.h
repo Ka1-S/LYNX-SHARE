@@ -18,6 +18,7 @@
 #include "ui/TimerWhileShowing.h"
 #include "ui/DragSongWatch.h"
 #include "ui/FrameTicker.h"
+#include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/ValueControl.h"
 #include "ui/WrapperMenu.h"
 
@@ -45,10 +46,14 @@ class ChannelRackComponent final : public juce::Component,
                                    public juce::FileDragAndDropTarget,
                                    public juce::DragAndDropTarget,
                                    public ui::HintSource,
+                                   public ui::ContextMenuTarget,
                                    private juce::ChangeListener,
                                    private juce::Timer
 {
 public:
+    // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key: the selected channel's menu at its channel button (a
+    // selected automation clip row's menu at its row); false when nothing is selected
+    bool openContextMenuFromKeyboard() override;
     // round 190yl (C-channelRack b0de49): "\t" + the key map's key of an action id for a menu row (MainComponent sets it,
     // as for the Piano roll and the Playlist); unset: the default key given
     static inline std::function<juce::String (const std::string& id)> shortcutText;

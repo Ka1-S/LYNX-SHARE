@@ -76,6 +76,7 @@ public:
     void clickForCheck (const juce::String& button);             // "gotIt", "guide", "next", "back", "skip", "start", "noThanks"
     void setQueryForCheck (const juce::String& query, int group); // in the open window
     int listedForCheck() const;                                  // rows the open window lists
+    juce::StringArray rowMenuForCheck (int row) const;           // round 190yv (cc2a29): a listed row's right-click menu items
     void settleForCheck();                                       // runs a pending Show me retry now
 
     class Window;

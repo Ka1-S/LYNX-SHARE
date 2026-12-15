@@ -317,11 +317,13 @@ int SessionMixerComponent::returnColumnsFor (const Song& song)
     return (int) sessionmixer::returnsOf (song).size();
 }
 
-void SessionMixerComponent::setColumns (int count, int width, int scrollX, int tracks, int main, int returns, const std::vector<int>& trackOfColumn)
+void SessionMixerComponent::setColumns (int count, int width, int scrollX, int tracks, int main, int returns, const std::vector<int>& trackOfColumn,
+                                        int divider)
 {
     if (count == columns && width == columnWidth && scrollX == scroll && tracks == tracksWidth && main == mainWidth && returns == returnColumns
-        && trackOfColumn == columnTracks)
+        && trackOfColumn == columnTracks && divider == returnsDivider)
         return;
+    returnsDivider = divider; // round 190yv (5701b1)
     if (count != columns || returns != returnColumns || trackOfColumn != columnTracks)
         cacheStamp = ~std::uint64_t (0);
     columnTracks = trackOfColumn;
@@ -413,9 +415,9 @@ int SessionMixerComponent::insertFor (int column) const
 
 int SessionMixerComponent::stripX (int column) const noexcept
 {
-    if (column >= returnBase) // round 190kc: the return strips right of the tracks
-        return tracksWidth + (column - returnBase) * columnWidth;
-    return column == mainColumn ? tracksWidth + returnColumns * columnWidth : column * columnWidth - scroll;
+    if (column >= returnBase) // round 190kc: the return strips right of the tracks (round 190yv: after Live's divider)
+        return tracksWidth + returnsDivider + (column - returnBase) * columnWidth;
+    return column == mainColumn ? tracksWidth + returnsDivider + returnColumns * columnWidth : column * columnWidth - scroll;
 }
 
 namespace
@@ -787,9 +789,11 @@ juce::Rectangle<int> SessionMixerComponent::livePartBounds (int column, Part par
 SessionMixerComponent::Hit SessionMixerComponent::hitAt (juce::Point<int> p) const
 {
     // (round 190kc: the return strips between the tracks and the Main strip)
-    const auto returnsRight = tracksWidth + returnColumns * columnWidth;
+    // (round 190yv, 5701b1: Live's divider between the tracks and the returns takes no click)
+    const auto returnsLeft = tracksWidth + returnsDivider, returnsRight = returnsLeft + returnColumns * columnWidth;
     const auto column = p.x >= returnsRight ? (p.x < returnsRight + mainWidth ? mainColumn : -1)
-                      : p.x >= tracksWidth  ? returnColumn ((p.x - tracksWidth) / std::max (1, columnWidth))
+                      : p.x >= returnsLeft  ? returnColumn ((p.x - returnsLeft) / std::max (1, columnWidth))
+                      : p.x >= tracksWidth  ? -1
                                             : (p.x + scroll) / std::max (1, columnWidth);
     if (column != mainColumn && ! isReturn (column) && (column < 0 || column >= columns))
         return {};
@@ -1037,6 +1041,13 @@ void SessionMixerComponent::paint (juce::Graphics& g)
         cueChannels = engine.outputChannelCount(); // (round 190nc: the device's outputs, once per paint)
         if (sections.total() == 0)
             return;
+        // round 190yv (5701b1): Live's empty area right of the last track goes on under the slots, flat #363636 down to
+        // the mixer's bottom (raw/v03.png x 389..1329, y 497..797), then the divider before the returns
+        if (const auto emptyFrom = std::max (0, stripX (columns)); emptyFrom < tracksWidth)
+        {
+            g.setColour (lv::surface);
+            g.fillRect (emptyFrom, 0, tracksWidth - emptyFrom, getHeight());
+        }
         auto* parent = getParentComponent();
         const auto selected = parent != nullptr ? clipGridSelection (*parent).first : -1;
         paintGroup = parent != nullptr ? clipGridSelectedTracks (*parent) : std::vector<int> {}; // (round 190lr, DL-109)

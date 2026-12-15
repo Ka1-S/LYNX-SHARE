@@ -2493,7 +2493,7 @@ public:
 
         // round 190s (GAPMAP-0126 D15, D6, D4): the clip's colour / activator square, the notes' pitch range (drag it
         // to transpose) and Add interval with its size
-        chip.setTooltip (tr ("The clip's colour. Click: deactivate or activate the clip. Right-click: change its colour"));
+        chip.setTooltip (tr ("The clip's color. Click: deactivate or activate the clip. Right-click: change its color"));
         chip.onToggle = [this] { editClip ([] (Clip& c, ClipGridSlot&) { c.muted = ! c.muted; }); };
         chip.onColourMenu = [this] {
             const auto* c = clip();
@@ -2572,7 +2572,7 @@ public:
                                                                  { &endLabel, TR_NOOP ("End") }, { &lengthLabel, TR_NOOP ("Length") },
                                                                  { &positionLabel, TR_NOOP ("Position") }, { &grooveLabel, TR_NOOP ("Groove") },
                                                                  { &signatureLabel, TR_NOOP ("Signature") }, { &modeLabel, TR_NOOP ("Launch mode") },
-                                                                 { &quantLabel, TR_NOOP ("Launch quantisation") }, { &scaleLabel, TR_NOOP ("Scale") } };
+                                                                 { &quantLabel, TR_NOOP ("Launch quantization") }, { &scaleLabel, TR_NOOP ("Scale") } };
         for (const auto& [l, text] : labels)
         {
             l->setText (tr (text), juce::dontSendNotification);

@@ -362,7 +362,7 @@
                 {
                     const auto y = y0 + (y1 - y0) * i / steps;
                     const auto g = playlist.localPointToGlobal (juce::Point<int> (x, y));
-                    const auto p = juce::Desktop::getInstance().getDisplays().logicalToPhysical (g);
+                    const auto p = juce::Desktop::getInstance().getDisplays().logicalToPhysical ((g.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt()); // (round 190yv: under a global scale too)
                     path.push_back ({ p.x, p.y, i == steps / 2 ? 300 : i == steps ? 600 : 12 });
                 }
                 std::atomic<int> stepsDone { 0 };
@@ -423,7 +423,7 @@
                 for (int i = 0; i <= 12; ++i)
                 {
                     const auto g = playlist.localPointToGlobal (juce::Point<int> (x, y0 + (playlist.trackRowForSnapshot (5).getCentreY() - y0) * i / 12));
-                    const auto p = juce::Desktop::getInstance().getDisplays().logicalToPhysical (g);
+                    const auto p = juce::Desktop::getInstance().getDisplays().logicalToPhysical ((g.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt()); // (round 190yv: under a global scale too)
                     path.push_back ({ p.x, p.y, 12 });
                 }
                 std::atomic<bool> done { false };
@@ -494,7 +494,7 @@
                 for (int i = 0; i <= steps; ++i)
                 {
                     const auto g = rack.localPointToGlobal (juce::Point<int> (10, rowY (0) + (rowY (4) - rowY (0)) * i / steps));
-                    const auto p = juce::Desktop::getInstance().getDisplays().logicalToPhysical (g);
+                    const auto p = juce::Desktop::getInstance().getDisplays().logicalToPhysical ((g.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt()); // (round 190yv: under a global scale too)
                     path.push_back ({ p.x, p.y, i == steps ? 600 : 12 });
                 }
                 std::atomic<int> stepsDone { 0 };

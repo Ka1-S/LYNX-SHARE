@@ -224,14 +224,14 @@ std::vector<Action> makeActions()
         // round 190vg (LYNX's own): the Tools guide, every window, tool, instrument and effect with Show me; no key of its own
         { "help.toolsGuide", TR_NOOP ("Tools guide: every window, tool, instrument and effect, with Show me"), Context::global, {} },
         // round 190vj (LYNX's own): Tools › Analyse sample... (tempo, key, Camelot, length, loudness; Use in project); no key
-        { "tools.analyseSample", TR_NOOP ("Analyse sample: the tempo, key and loudness of an audio file, and use them in the project"), Context::global, {} },
+        { "tools.analyseSample", TR_NOOP ("Analyze sample: the tempo, key and loudness of an audio file, and use them in the project"), Context::global, {} },
         // round 190wr (audit W2 X5: the audio clip menu's smart tools were found only there): the same on the selected
         // audio clip, for the command palette and the Tools guide; no keys of their own
         { "tools.extractStems", TR_NOOP ("Extract stems from the selected audio clip: drums, bass, instruments and vocals on new tracks"), Context::global, {} },
         { "tools.convertToMidi", TR_NOOP ("Convert the selected audio clip to MIDI notes"), Context::global, {} },
         { "tools.sliceToMidiTrack", TR_NOOP ("Slice the selected audio clip to a new MIDI track"), Context::global, {} },
         { "tools.detectTempo", TR_NOOP ("Detect the tempo of the selected audio clip"), Context::global, {} },
-        { "tools.detectKey", TR_NOOP ("Detect the key of the selected audio clip (Analyse sample)"), Context::global, {} },
+        { "tools.detectKey", TR_NOOP ("Detect the key of the selected audio clip (Analyze sample)"), Context::global, {} },
         { "tools.detectChords", TR_NOOP ("Detect the chords of the selected audio clip to the Chord lane"), Context::global, {} },
         { "tools.autoWarp", TR_NOOP ("Auto-warp the selected audio clip to the project's tempo"), Context::global, {} },
         // round 190on (research190oe P2, owner decision O-2): the command palette — the same box with the menus, the LYNX
@@ -294,7 +294,7 @@ std::vector<Action> makeActions()
         { "pianoRoll.arpeggiate", TR_NOOP ("Arpeggiate..."), Context::pianoRoll, { chord ('A', alt) } },
         { "pianoRoll.strum", TR_NOOP ("Strum..."), Context::pianoRoll, { chord ('S', alt) } },
         { "pianoRoll.flip", TR_NOOP ("Flip..."), Context::pianoRoll, { chord ('Y', alt) } },
-        { "pianoRoll.randomise", TR_NOOP ("Randomise..."), Context::pianoRoll, { chord ('R', alt) } },
+        { "pianoRoll.randomise", TR_NOOP ("Randomize..."), Context::pianoRoll, { chord ('R', alt) } },
         { "pianoRoll.scaleLevels", TR_NOOP ("Scale levels..."), Context::pianoRoll, { chord ('X', alt) } },
         { "pianoRoll.limit", TR_NOOP ("Limit to a range..."), Context::pianoRoll, { chord ('K', alt) } },
         // the other tools with FL's keys (REA round 143: the piano roll Tools menu)
@@ -319,8 +319,8 @@ std::vector<Action> makeActions()
         // FL's "Run last script again" (Piano roll scripts, round 190as)
         { "pianoRoll.runLastScript", TR_NOOP ("Run last script again"), Context::pianoRoll, { chord ('Y', ctrl | alt) } },
         // note colours and the Select menu (REA round 153: FL's keys from its piano roll manual)
-        { "pianoRoll.colourSelected", TR_NOOP ("Colour the selected notes with the note colour"), Context::pianoRoll, { chord ('C', alt) } },
-        { "pianoRoll.selectByColour", TR_NOOP ("Select the notes of the same colour"), Context::pianoRoll, { chord ('C', shift) } },
+        { "pianoRoll.colourSelected", TR_NOOP ("Color the selected notes with the note color"), Context::pianoRoll, { chord ('C', alt) } },
+        { "pianoRoll.selectByColour", TR_NOOP ("Select the notes of the same color"), Context::pianoRoll, { chord ('C', shift) } },
         { "pianoRoll.invertSelection", TR_NOOP ("Invert the note selection"), Context::pianoRoll, { chord ('I', shift) } },
         // round 190ta (the 0.1.33 REA gap-hunt): FL's editor-wide EESelAroundSelAction / EESelPrevAction / EESelNextAction
         // (ShortCut 0x400D Ctrl+Enter, 0x4025 Ctrl+Left, 0x4027 Ctrl+Right; the Piano roll's Select menu, pianoroll-0227..0229),
@@ -339,7 +339,7 @@ std::vector<Action> makeActions()
         { "pianoRoll.zoomSelection", TR_NOOP ("Zoom to the selection"), Context::pianoRoll, { chord ('5', shift) }, true },
         { "pianoRoll.previousView", TR_NOOP ("Previous view (before the zoom to the selection)"), Context::pianoRoll, {} }, // round 190qe
         { "pianoRoll.restoreSelection", TR_NOOP ("Restore selection"), Context::pianoRoll, {} },
-        { "pianoRoll.centrePlayhead", TR_NOOP ("Centre the view on the playhead"), Context::pianoRoll, { chord ('0', shift) }, true },
+        { "pianoRoll.centrePlayhead", TR_NOOP ("Center the view on the playhead"), Context::pianoRoll, { chord ('0', shift) }, true },
         // quick quantize (round 162, issue #9): FL's Ctrl+Q / Shift+Q, plus a 50% one to give a key of your own
         { "pianoRoll.quickQuantize", TR_NOOP ("Quick quantize (starts and lengths)"), Context::pianoRoll, { chord ('Q', ctrl) } },
         { "pianoRoll.quantizeStarts", TR_NOOP ("Quantize starts"), Context::pianoRoll, { chord ('Q', shift) }, true },
@@ -445,7 +445,7 @@ std::vector<Action> makeActions()
         // again already goes back from a zoom to the selection
         { "playlist.previousView", TR_NOOP ("Previous view (before the zoom to the selection)"), Context::playlist, {} },
         { "playlist.restoreSelection", TR_NOOP ("Restore selection"), Context::playlist, {} },
-        { "playlist.centrePlayhead", TR_NOOP ("Centre the view on the playhead"), Context::playlist, { chord ('0', shift) }, true },
+        { "playlist.centrePlayhead", TR_NOOP ("Center the view on the playhead"), Context::playlist, { chord ('0', shift) }, true },
         { "playlist.rippleDelete", TR_NOOP ("Delete the selected clips and close the gaps"), Context::playlist, { chord (del, shift) } },
         { "playlist.ripple", TR_NOOP ("Ripple editing on/off"), Context::playlist, { chord ('S', shift) } },
         // FL's Playlist › Edit › "Automatic crossfades (current project)" (round 166e)

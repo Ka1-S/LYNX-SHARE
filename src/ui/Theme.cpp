@@ -1,3 +1,4 @@
+#include "ui/ValueControl.h" // (round 190yv: menuItemHighlighted)
 #include "core/SampleFiles.h"
 #include "engine/SafeText.h"
 #include "ui/Theme.h"
@@ -2482,6 +2483,8 @@ void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::R
     // painted: only the rows on screen are)
     const auto from = fontPreviewFrom (options);
     const juce::ScopedValueSetter<juce::String> family (previewFamily, from > 0 && item.itemID >= from && ! item.isSeparator ? item.text : juce::String());
+    if (isHighlighted)
+        lynx::ui::menuItemHighlighted (item); // round 190yv (C-controlMenu f0e1ec): the item's hint-bar text while it is highlighted
     LookAndFeel_V4::drawPopupMenuItemWithOptions (g, area, isHighlighted, item, options);
 }
 

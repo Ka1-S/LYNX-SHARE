@@ -32,6 +32,7 @@
 #include "platform/Paths.h"
 #include "ui/FileChoosers.h"
 #include "ui/BrowserComponent.h"
+#include "ui/LoopStarterWindow.h" // round 190yv (b3735c: the Drum Machine's kits are Loop Starter's genre kits)
 #include "ui/I18n.h"
 #include "ui/ValueControl.h" // (issue #457: wheelTurnsKnobs)
 #include "ui/MixerComponent.h"
@@ -604,7 +605,7 @@ public:
             }
             if (starred.getNumItems() > 0)
             {
-                menu.addSubMenu (glyph ("\xe2\x98\x85 ") + tr ("Favourites"), starred, true, nullptr, favs.contains (utf8 (current)));
+                menu.addSubMenu (glyph ("\xe2\x98\x85 ") + tr ("Favorites"), starred, true, nullptr, favs.contains (utf8 (current)));
                 menu.addSeparator();
             }
         }
@@ -634,7 +635,7 @@ public:
         {
             const auto shown = utf8 (current);
             const bool starred = favs.contains (shown);
-            menu.addItem (starred ? tr ("Remove \"{0}\" from favourites", { shown }) : tr ("Add \"{0}\" to favourites", { shown }),
+            menu.addItem (starred ? tr ("Remove \"{0}\" from favorites", { shown }) : tr ("Add \"{0}\" to favorites", { shown }),
                           [shown, starred] { setFavouritePreset (shown, ! starred); });
         }
         if (! files.isEmpty()) // (to the system's bin: a preset removed by mistake can be taken back)
@@ -1919,17 +1920,17 @@ juce::String padColourName (int index)
 {
     switch (index)
     {
-        case 1: return trc ("@colour: Red");
-        case 2: return trc ("@colour: Orange");
-        case 3: return trc ("@colour: Yellow");
-        case 4: return trc ("@colour: Green");
-        case 5: return trc ("@colour: Teal");
-        case 6: return trc ("@colour: Blue");
-        case 7: return trc ("@colour: Violet");
-        case 8: return trc ("@colour: Pink");
+        case 1: return trc ("@color: Red");
+        case 2: return trc ("@color: Orange");
+        case 3: return trc ("@color: Yellow");
+        case 4: return trc ("@color: Green");
+        case 5: return trc ("@color: Teal");
+        case 6: return trc ("@color: Blue");
+        case 7: return trc ("@color: Violet");
+        case 8: return trc ("@color: Pink");
         default: break;
     }
-    return tr ("Track colour");
+    return tr ("Track color");
 }
 
 // the pad knobs' names
@@ -1970,7 +1971,7 @@ juce::String secondsText (float s) { return s < 1.0f ? juce::String (juce::round
 juce::String panText (float pan)
 {
     const auto p = juce::roundToInt (pan * 100.0f);
-    return p == 0 ? tr ("Centre") : p < 0 ? "L " + juce::String (-p) : "R " + juce::String (p);
+    return p == 0 ? tr ("Center") : p < 0 ? "L " + juce::String (-p) : "R " + juce::String (p);
 }
 juce::String pitchText (float semis)
 {
@@ -2058,7 +2059,79 @@ public:
         knobs[3].setTooltip (tr ("In semitones; Shift + drag for cents"));
         for (auto* c : std::initializer_list<juce::Component*> { &load, &browse, &kit, &reverse, &normalize, &group })
             addAndMakeVisible (c);
-        setWantsKeyboardFocus (false);
+        // round 190yv (34d1f8): a click on the pads gives them the keys (arrows move a focus ring, Space / Enter play the
+        // pad with it); until an arrow is pressed Space still plays the song, as on the dock's knobs (round 190fc)
+        setWantsKeyboardFocus (true);
+        getProperties().set ("lynxClickKeepsKeys", true);
+    }
+
+    // round 190yv (b3735c): the Drum Machine's kit picker lists the user's kits too
+    static juce::File kitsFolder() { return kitFolder(); }
+
+    // Round 190yv (audit C-simpleSampler 34d1f8): the pads' keys while the page has the keyboard. The arrows show the focus
+    // ring (first on the selected pad) and move it over the 4 x 4 grid (Up = the row above, as the keys' shape; it stops at
+    // the edges); Space or Enter plays the pad with the ring as a click does — it is selected and sounds while the key is
+    // held (a Gate pad stops when the key is let go); Esc hides the ring. Without the ring every key goes on to the main
+    // window (Space plays the song, V B N M... play the pads).
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key.getModifiers().isAnyModifierKeyDown())
+            return false;
+        const auto code = key.getKeyCode();
+        const auto rowDelta = code == juce::KeyPress::upKey ? 1 : code == juce::KeyPress::downKey ? -1 : 0;
+        const auto columnDelta = code == juce::KeyPress::rightKey ? 1 : code == juce::KeyPress::leftKey ? -1 : 0;
+        if (rowDelta != 0 || columnDelta != 0)
+        {
+            const auto before = ringPad;
+            if (ringPad < 0)
+                ringPad = selected;
+            else
+                ringPad = juce::jlimit (0, 3, ringPad / 4 + rowDelta) * 4 + juce::jlimit (0, 3, ringPad % 4 + columnDelta);
+            repaintRing (before);
+            repaintRing (ringPad);
+            return true;
+        }
+        if (ringPad < 0)
+            return false;
+        if (code == juce::KeyPress::spaceKey || code == juce::KeyPress::returnKey)
+        {
+            if (keyHeldChannel < 0) // (the key's repeats play nothing more)
+            {
+                select (ringPad);
+                lightPad (ringPad);
+                if (const auto ch = channelIndex (ringPad); ch >= 0 && hasSound (ringPad))
+                {
+                    engine.sendLiveNote (ch, simplepads::padKey, 0.8f, true, true);
+                    keyHeldChannel = ch;
+                    keyHeldCode = code;
+                }
+            }
+            return true;
+        }
+        if (code == juce::KeyPress::escapeKey)
+        {
+            hideRing();
+            return true;
+        }
+        return false;
+    }
+    bool keyStateChanged (bool isKeyDown) override
+    {
+        if (! isKeyDown && keyHeldChannel >= 0 && ! juce::KeyPress::isKeyCurrentlyDown (keyHeldCode))
+            releaseKeyNote();
+        return false; // (the main window watches its own held keys too)
+    }
+    void focusLost (FocusChangeType) override
+    {
+        releaseKeyNote();
+        hideRing();
+    }
+    int ringPadForCheck() const noexcept { return ringPad; } // (round 190yv, tests: -1 = no ring)
+    bool keyForCheck (const juce::KeyPress& key)
+    {
+        const auto used = keyPressed (key);
+        releaseKeyNote(); // (no key-up in a check)
+        return used;
     }
 
     std::function<void()> onBrowse;
@@ -2191,6 +2264,11 @@ public:
                 g.setColour (colour::accent);
                 g.drawRoundedRectangle (r.reduced (1.0f), radius::md, 2.0f);
             }
+            if (p == ringPad && hasKeyboardFocus (false)) // round 190yv (34d1f8): the keyboard's focus ring (ui/DialogFrame.h keyring)
+            {
+                g.setColour (colour::accentHover);
+                g.drawRoundedRectangle (r.expanded (2.0f), radius::md + 2.0f, 2.0f);
+            }
             if (p == selected && recording) // round 190mr (DS-36, capture 190mr C1): the pad being recorded is red with a dot
             {
                 fillRoundRect (g, r.reduced (2.0f), radius::md, colour::accent.withAlpha (0.55f));
@@ -2284,6 +2362,7 @@ public:
     {
         dragFrom = -1;
         regionDrag = 0;
+        hideRing(); // round 190yv (34d1f8): the mouse took over; an arrow brings the ring back (on the selected pad)
         if (const auto p = padAt (e.getPosition()); p >= 0)
         {
             if (e.mods.isPopupMenu())
@@ -2507,6 +2586,27 @@ private:
             repaint (padBounds (p).expanded (2));
     }
     int hoverPad = -1;
+    // round 190yv (34d1f8): the pad with the keyboard's focus ring (-1: none shown) and the note its Space / Enter holds
+    int ringPad = -1, keyHeldChannel = -1, keyHeldCode = 0;
+    void repaintRing (int p)
+    {
+        if (p >= 0 && p < simplepads::padCount)
+            repaint (padBounds (p).expanded (4));
+    }
+    void hideRing()
+    {
+        if (ringPad < 0)
+            return;
+        const auto was = ringPad;
+        ringPad = -1;
+        repaintRing (was);
+    }
+    void releaseKeyNote()
+    {
+        if (keyHeldChannel >= 0)
+            engine.sendLiveNote (keyHeldChannel, simplepads::padKey, 0.0f, false, true);
+        keyHeldChannel = -1;
+    }
 
     std::int64_t framesOf (const ChannelDef& c)
     {
@@ -2671,7 +2771,7 @@ private:
         const auto now = c != nullptr ? c->simplePad.colour : 0;
         for (int i = 0; i <= simplepads::colourCount; ++i)
             colours.addItem (padColourName (i), true, now == i, [this, p, i] { edit ([i] (ChannelDef& ch) { ch.simplePad.colour = i; }, p); });
-        m.addSubMenu (tr ("Colour"), colours);
+        m.addSubMenu (tr ("Color"), colours);
         juce::PopupMenu copyTo;
         for (int k = 0; k < knobCount; ++k)
             copyTo.addItem (padKnobName (k), has, false, [this, p, k] {
@@ -3288,6 +3388,10 @@ void SimpleDock::refresh()
             playTabs = trackKind == simpletracks::Kind::instrument || trackKind == simpletracks::Kind::sampler;
         }
     }
+    // round 190yv (C-simpleDock aca108): the hide button names the dock's own key (view.detailToggle: Ctrl+Alt+L shows and
+    // hides the dock in the Simple layout, MainComponent::runDetailAction), from the live key map
+    const auto hideKey = menuKey ("view.detailToggle").trim();
+    hideButton.setTooltip (hideKey.isEmpty() ? tr ("Hide the track dock") : tr ("Hide the track dock") + " (" + hideKey + ")");
     instrumentButton.setVisible (instrumentTab);
     keyboardButton.setVisible (playTabs);
     editorButton.setVisible (playTabs);
@@ -3542,6 +3646,30 @@ int SimpleDock::stepsChannelForKey (int keyCode)
     if (channel >= 0)
         stepsPage->lightRow (simplesteps::rowForKey (keyCode));
     return channel;
+}
+
+// round 190yv (23729a / 029115 / b3735c / 34d1f8): the checks' way to the new parts of the Drum Machine and the pads
+juce::PopupMenu SimpleDock::stepsLetterMenuForCheck (int letter) { return stepsPage != nullptr ? stepsPage->letterMenuForCheck (letter) : juce::PopupMenu(); }
+bool SimpleDock::stepsKeyForCheck (const juce::KeyPress& key) { return stepsPage != nullptr && stepsPage->keyForCheck (key); }
+juce::Point<int> SimpleDock::stepsCursorForCheck() const { return stepsPage != nullptr ? stepsPage->cursorForCheck() : juce::Point<int> (-1, -1); }
+juce::String SimpleDock::stepsKitNameForCheck() const { return stepsPage != nullptr ? stepsPage->kitNameForCheck() : juce::String(); }
+void SimpleDock::stepsKitForCheck (int delta)
+{
+    if (stepsPage != nullptr)
+        stepsPage->stepKitForCheck (delta);
+}
+int SimpleDock::stepsKitCountForCheck() const { return stepsPage != nullptr ? stepsPage->kitCountForCheck() : 0; }
+juce::PopupMenu SimpleDock::stepsKitMenuForCheck() { return stepsPage != nullptr ? stepsPage->kitMenuForCheck() : juce::PopupMenu(); }
+bool SimpleDock::padsKeyForCheck (const juce::KeyPress& key) { return padsPage != nullptr && padsPage->keyForCheck (key); }
+int SimpleDock::padsRingForCheck() const { return padsPage != nullptr ? padsPage->ringPadForCheck() : -1; }
+
+// round 190yv (C-simpleDock aca108): a key-map caption for a dock menu row or tooltip
+juce::String SimpleDock::menuKey (const std::string& id)
+{
+    if (shortcutText)
+        return shortcutText (id);
+    const auto key = ui::keytext::action (id.c_str());
+    return key.isEmpty() ? juce::String() : "\t" + key;
 }
 
 void SimpleDock::lightPad (int pad)

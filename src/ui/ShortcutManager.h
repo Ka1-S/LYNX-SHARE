@@ -26,6 +26,8 @@ juce::StringArray findShortcutForCheck (juce::Component& panel, keys::Chord chor
 // Issue #351 (round 190sr), checks: the panel opened by the palette's "Change shortcut..." for `id`, then `press`: the message
 // line (a clash says so; "not catching" when it did not wait for keys)
 juce::String changeShortcutForCheck (juce::Component& panel, const std::string& id, keys::Chord press);
+// round 190yv (shortcuts bb44c0), checks: the row menu's Copy text for `id` ("Action<TAB>Keys", keys joined by ", ")
+juce::String shortcutRowCopyTextForCheck (juce::Component& panel, const std::string& id);
 
 // The key map file (%APPDATA%\LYNX\keys.json).
 juce::File keyMapFile();

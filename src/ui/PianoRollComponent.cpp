@@ -306,6 +306,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     previewNotes.setSender (sender);
     listenNotes.setSender (sender);
     setWantsKeyboardFocus (false);
+    ui::menukey::refuseSyntheticClick (*this); // round 190yv (a11yKeyboard 4d044a): a right-click erases notes here
     setMouseClickGrabsKeyboardFocus (false);
 
     for (auto* bar : std::initializer_list<juce::ScrollBar*> { &hBar, &vBar })
@@ -507,10 +508,10 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     chordBox.iconLit = [this] { return chordBox.getSelectedId() > 1; };
     scaleBox.iconLit = [this] { return scaleIndex() > 0; };
 
-    colourButton.setTooltip (trKeys ("Note colour: new notes get this colour. Click: choose it, colour the selection ({0}), "
-                                     "select by colour ({1})",
+    colourButton.setTooltip (trKeys ("Note color: new notes get this color. Click: choose it, color the selection ({0}), "
+                                     "select by color ({1})",
                                      { ui::keytext::action ("pianoRoll.colourSelected"), ui::keytext::action ("pianoRoll.selectByColour") }));
-    ui::setQuickTip (colourButton, tr ("Note colour"));
+    ui::setQuickTip (colourButton, tr ("Note color"));
     colourButton.setWantsKeyboardFocus (false);
     colourButton.setMouseClickGrabsKeyboardFocus (false);
     colourButton.onClick = [this] { showColourMenu(); };
@@ -5246,7 +5247,27 @@ juce::PopupMenu PianoRollComponent::customisedMoreMenu()
 
 void PianoRollComponent::showMoreMenu()
 {
-    customisedMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
+    // (round 190yv, a11yKeyboard 4d044a: from the keyboard at the selection, menukey::place)
+    customisedMoreMenu().showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withTargetComponent (&moreButton)));
+}
+
+bool PianoRollComponent::openContextMenuFromKeyboard()
+{
+    // round 190yv (a11yKeyboard 4d044a): the More menu at the selected notes (their bounds in view), else the grid's middle
+    if (! isShowing())
+        return false;
+    const auto& notes = currentPattern (engine.getSong()).notes;
+    juce::Rectangle<float> area;
+    for (auto i : selection)
+        if (i >= 0 && i < (int) notes.size())
+            area = area.isEmpty() ? noteRect (notes[(std::size_t) i]) : area.getUnion (noteRect (notes[(std::size_t) i]));
+    const auto grid = gridArea();
+    auto at = area.toNearestInt().getIntersection (grid);
+    if (at.isEmpty())
+        at = grid.withSizeKeepingCentre (1, 1);
+    const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, at));
+    showMoreMenu();
+    return true;
 }
 
 juce::PopupMenu PianoRollComponent::moreMenu()
@@ -5265,9 +5286,9 @@ juce::PopupMenu PianoRollComponent::moreMenu()
     menu.addItem (tr ("Make legato") + "\tCtrl+L", [this] { runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
     menu.addItem (tr ("Shrink to grid") + keyText ("pianoRoll.shrinkToGrid"), [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { noteedit::shrinkToGrid (p, t, grid); return t; }); });
     menu.addItem (tr ("Discard lengths") + keyText ("pianoRoll.discardLengths"), [this] { discardLengths(); }); // (FL's, round 190tc)
-    menu.addItem (tr ("Quantise starts") + keyText ("pianoRoll.quantizeStarts"), [this] { quantizeOperation (0); });
-    menu.addItem (tr ("Quantise starts 50% (halfway to the grid)") + keyText ("pianoRoll.quantizeHalf"), [this] { quantizeOperation (2); });
-    menu.addItem (tr ("Quantise starts and lengths") + keyText ("pianoRoll.quickQuantize"), [this] { quantizeOperation (1); });
+    menu.addItem (tr ("Quantize starts") + keyText ("pianoRoll.quantizeStarts"), [this] { quantizeOperation (0); });
+    menu.addItem (tr ("Quantize starts 50% (halfway to the grid)") + keyText ("pianoRoll.quantizeHalf"), [this] { quantizeOperation (2); });
+    menu.addItem (tr ("Quantize starts and lengths") + keyText ("pianoRoll.quickQuantize"), [this] { quantizeOperation (1); });
     menu.addItem (tr ("Rotate left within the bar") + "\tCtrl+Shift+Left", [this, grid, bar] { runNamedOperation (undonames::Action::noteRotate, [grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, -1); return t; }); });
     menu.addItem (tr ("Rotate right within the bar") + "\tCtrl+Shift+Right", [this, grid, bar] { runNamedOperation (undonames::Action::noteRotate, [grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, 1); return t; }); });
     menu.addSeparator();
@@ -5283,7 +5304,7 @@ juce::PopupMenu PianoRollComponent::moreMenu()
         zoom.addItem (tr ("Zoom to show everything") + keyText ("pianoRoll.zoomAll"), [this] { runAction ("pianoRoll.zoomAll"); });
         zoom.addItem (tr ("Zoom to the selection") + keyText ("pianoRoll.zoomSelection"), [this] { runAction ("pianoRoll.zoomSelection"); });
         zoom.addItem (tr ("Previous view"), viewStack.depth() > 0, false, [this] { runAction ("pianoRoll.previousView"); }); // round 190qe
-        zoom.addItem (tr ("Centre the view on the playhead") + keyText ("pianoRoll.centrePlayhead"), [this] { runAction ("pianoRoll.centrePlayhead"); });
+        zoom.addItem (tr ("Center the view on the playhead") + keyText ("pianoRoll.centrePlayhead"), [this] { runAction ("pianoRoll.centrePlayhead"); });
         zoom.addSeparator();
         zoom.addItem (tr ("Taller keys") + "\tCtrl+Alt+Wheel", [this] { rowHeight = juce::jmin (gesture::maxKeyHeight, rowHeight + 2); updateScrollBars(); repaint(); });
         zoom.addItem (tr ("Shorter keys"), [this] { rowHeight = juce::jmax (gesture::minKeyHeight, rowHeight - 2); updateScrollBars(); repaint(); });
@@ -5934,24 +5955,24 @@ void PianoRollComponent::selectByColour (int colour)
 void PianoRollComponent::showColourMenu()
 {
     juce::PopupMenu menu;
-    menu.addSectionHeader (tr ("Colour for new notes"));
+    menu.addSectionHeader (tr ("Color for new notes"));
     for (int c = 0; c < noteColourCount; ++c)
-        menu.addColouredItem (c + 1, tr ("Colour {0}", { juce::String (c + 1) }), theme::noteGroupColour (c, 0.9f), true, c == noteColour);
+        menu.addColouredItem (c + 1, tr ("Color {0}", { juce::String (c + 1) }), theme::noteGroupColour (c, 0.9f), true, c == noteColour);
     menu.addSeparator();
-    menu.addItem (1000, tr ("Colour the selected notes with it") + keyText ("pianoRoll.colourSelected"), ! selection.empty());
+    menu.addItem (1000, tr ("Color the selected notes with it") + keyText ("pianoRoll.colourSelected"), ! selection.empty());
     {
         juce::PopupMenu colourAs;
         for (int c = 0; c < noteColourCount; ++c)
-            colourAs.addColouredItem (2001 + c, tr ("Colour {0}", { juce::String (c + 1) }), theme::noteGroupColour (c, 0.9f), true, false);
-        menu.addSubMenu (tr ("Colour the selected notes"), colourAs, ! selection.empty());
+            colourAs.addColouredItem (2001 + c, tr ("Color {0}", { juce::String (c + 1) }), theme::noteGroupColour (c, 0.9f), true, false);
+        menu.addSubMenu (tr ("Color the selected notes"), colourAs, ! selection.empty());
     }
     {
         juce::PopupMenu select;
         const auto& pattern = currentPattern (engine.getSong());
         for (int c = 0; c < noteColourCount; ++c)
-            select.addColouredItem (3001 + c, tr ("Colour {0}", { juce::String (c + 1) }), theme::noteGroupColour (c, 0.9f),
+            select.addColouredItem (3001 + c, tr ("Color {0}", { juce::String (c + 1) }), theme::noteGroupColour (c, 0.9f),
                                     ! notetools::selectByColour (pattern, channelNotes(), c).empty(), false);
-        menu.addSubMenu (tr ("Select by colour") + keyText ("pianoRoll.selectByColour"), select);
+        menu.addSubMenu (tr ("Select by color") + keyText ("pianoRoll.selectByColour"), select);
     }
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&colourButton), [safe = juce::Component::SafePointer (this)] (int id) {
         if (safe == nullptr || id <= 0)
@@ -6004,7 +6025,7 @@ juce::PopupMenu PianoRollComponent::selectMenu()
     menu.addItem (theme::mnemonic (tr ("Muted notes"), 'm'), [choose] { choose ([] (const Pattern& p, const std::vector<int>& t) { return notetools::selectMuted (p, t); }); });
     menu.addItem (tr ("Overlapping notes"), [choose] { choose ([] (const Pattern& p, const std::vector<int>& t) { return notetools::selectOverlapping (p, t); }); });
     menu.addItem (tr ("Stacked notes (hidden duplicates)"), [choose] { choose ([] (const Pattern& p, const std::vector<int>& t) { return notetools::selectStacked (p, t); }); });
-    menu.addItem (theme::mnemonic (tr ("Same colour as the selection"), 'c') + keyText ("pianoRoll.selectByColour"), [this] { runAction ("pianoRoll.selectByColour"); });
+    menu.addItem (theme::mnemonic (tr ("Same color as the selection"), 'c') + keyText ("pianoRoll.selectByColour"), [this] { runAction ("pianoRoll.selectByColour"); });
     menu.addSeparator();
     menu.addItem (tr ("Group the selected notes") + keyText ("pianoRoll.groupNotes"), selection.size() > 1, false, [this] { runAction ("pianoRoll.groupNotes"); });
     menu.addItem (tr ("Ungroup the selected notes") + keyText ("pianoRoll.ungroupNotes"), ! selection.empty(), false, [this] { runAction ("pianoRoll.ungroupNotes"); });

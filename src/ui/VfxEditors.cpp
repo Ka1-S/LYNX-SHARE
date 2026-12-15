@@ -420,12 +420,12 @@ public:
             for (int k = 0; k < 16; ++k)
             {
                 port.addItem (tr ("Voice {0}", { juce::String (k + 1) }), k + 1);
-                colour.addItem (tr ("Colour {0}", { juce::String (k + 1) }), k + 1);
+                colour.addItem (tr ("Color {0}", { juce::String (k + 1) }), k + 1);
             }
             port.onChange = [this, c] { change ([c, v = ports[(std::size_t) c].getSelectedId() - 1] (vfx::ColorMapperSettings& s) { s.port[(std::size_t) c] = std::max (0, v); }); };
             colour.onChange = [this, c] { change ([c, v = colours[(std::size_t) c].getSelectedId() - 1] (vfx::ColorMapperSettings& s) { s.colour[(std::size_t) c] = std::max (0, v); }); };
-            ui::setHint (port, tr ("The voice output the notes of colour {0} go to", { juce::String (c + 1) }));
-            ui::setHint (colour, tr ("The colour the notes of colour {0} leave with", { juce::String (c + 1) }));
+            ui::setHint (port, tr ("The voice output the notes of color {0} go to", { juce::String (c + 1) }));
+            ui::setHint (colour, tr ("The color the notes of color {0} leave with", { juce::String (c + 1) }));
             addAndMakeVisible (port);
             addAndMakeVisible (colour);
         }
@@ -468,9 +468,9 @@ public:
         for (const auto x : { area.getX(), area.getX() + half + 10 })
         {
             const auto w = half - 10 - 70;
-            g.drawText (theme::caps (tr ("Note colour")), x, area.getY(), 70, 18, juce::Justification::centredLeft);
+            g.drawText (theme::caps (tr ("Note color")), x, area.getY(), 70, 18, juce::Justification::centredLeft);
             g.drawText (theme::caps (tr ("Voice output")), x + 70, area.getY(), (w - 8) / 2, 18, juce::Justification::centredLeft);
-            g.drawText (theme::caps (tr ("Colour")), x + 70 + (w - 8) / 2 + 8, area.getY(), (w - 8) / 2, 18, juce::Justification::centredLeft);
+            g.drawText (theme::caps (tr ("Color")), x + 70 + (w - 8) / 2 + 8, area.getY(), (w - 8) / 2, 18, juce::Justification::centredLeft);
         }
         area.removeFromTop (24);
         for (int c = 0; c < 16; ++c)
@@ -1303,9 +1303,9 @@ public:
             addAndMakeVisible (b);
         }
         for (int c = 0; c < 16; ++c)
-            colour.addItem (tr ("Colour {0}", { juce::String (c + 1) }), c + 1);
+            colour.addItem (tr ("Color {0}", { juce::String (c + 1) }), c + 1);
         colour.onChange = [this] { changeArticulator ([c = colour.getSelectedId() - 1] (E::Articulator& a) { a.colour = std::max (0, c); }); };
-        ui::setHint (colour, tr ("The note colour this articulator works on (the MIDI channel)"));
+        ui::setHint (colour, tr ("The note color this articulator works on (the MIDI channel)"));
         addAndMakeVisible (colour);
         enable.setButtonText (tr ("Enable"));
         enable.onClick = [this] { change ([on = enable.getToggleState()] (E& st) { st.enabled = on; }); };
@@ -2998,7 +2998,7 @@ juce::String description (vfx::Kind kind)
     switch (kind)
     {
         case vfx::Kind::keyMapper: return tr ("Maps each played note to other notes: transpose, scales, chords");
-        case vfx::Kind::colorMapper: return tr ("Sends each note colour to its own voice output");
+        case vfx::Kind::colorMapper: return tr ("Sends each note color to its own voice output");
         case vfx::Kind::envelope: return tr ("Envelopes and LFOs on the notes' velocity, pitch, pan and Mod X / Y");
         case vfx::Kind::keyboardSplitter: return tr ("Splits the keyboard and the velocity into zones, one output each");
         case vfx::Kind::levelScaler: return tr ("Reshapes the notes' velocity, release, fine pitch, pan and Mod X / Y");

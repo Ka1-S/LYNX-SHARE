@@ -270,6 +270,13 @@
                 panel->setTopLeftPosition (0, 0);
                 shoot (frame, id);
             }
+            // round 190yv (audit C-tracker 15fb3c): the Tracker tool window too (its row hover, its text fit)
+            if (auto tracker = lynx::makeTracker (offline))
+            {
+                tracker->setSize (900, 560);
+                offline.dispatchPendingMessages();
+                shoot (*tracker, "tracker");
+            }
             lynx::closeAllToolWindows();
         }
         outdir.getChildFile ("index.tsv").replaceWithText (index.joinIntoString ("\n") + "\n");

@@ -24,6 +24,15 @@ namespace lynx
 {
 class AudioEngine;
 
+// round 190yv (notes 283d6c): the text's right-click menu in LYNX's words and order: Undo / Redo (the text's own undo while
+// typing), Cut / Copy / Paste / Delete, Select all; each item enabled only when it would do something. JUCE's own items
+// and actions underneath (its menu had "Select All" and every item enabled).
+class NotesTextEditor final : public juce::TextEditor
+{
+public:
+    void addPopupMenuItems (juce::PopupMenu& menu, const juce::MouseEvent* e) override;
+};
+
 class NotesPanel final : public juce::Component,
                          private juce::Timer
 {
@@ -73,6 +82,12 @@ public:
         textEdited();
     }
     juce::PopupMenu modeMenuForSnapshot() { return *modeBox.getRootMenu(); }
+    juce::PopupMenu textMenuForSnapshot() // (round 190yv: the text's right-click menu as it would open now)
+    {
+        juce::PopupMenu m;
+        editor.addPopupMenuItems (m, nullptr);
+        return m;
+    }
     bool followingForSnapshot() const { return isTimerRunning(); } // (the 5 Hz check runs only while shown)
 
     void paint (juce::Graphics& g) override;
@@ -93,7 +108,7 @@ private:
     juce::Label title, targetLabel, footer;
     juce::TextButton closeButton, floatButton;
     juce::ComboBox modeBox;
-    juce::TextEditor editor;
+    NotesTextEditor editor; // (round 190yv: its own right-click menu)
     std::unique_ptr<ui::TimerWhileShowing> whileShowing;
 
     itemnotes::Kind mode = itemnotes::Kind::track;

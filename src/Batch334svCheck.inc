@@ -204,7 +204,8 @@
                 log << "info 290 this X server has no XInput 2.4 gestures (before X.Org 21.1, or no libXi 1.8): pinches can't come; checked through the hook\n";
             auto* peer = window.getPeer();
             const auto handle = peer != nullptr ? (unsigned long) (juce::pointer_sized_uint) peer->getNativeHandle() : 0ul;
-            const auto scale = peer != nullptr ? peer->getPlatformScaleFactor() : 1.0;
+            // (round 190yv: the window's pixels per point: the platform's scale and LYNX_UI_SCALE's global one)
+            const auto scale = peer != nullptr ? peer->getPlatformScaleFactor() * (double) window.getDesktopScaleFactor() : 1.0;
             if (opcode >= 0) // the X server holds the window's selection: XI_GesturePinchBegin / Update / End (27-29)
             {
                 struct Mask { int deviceid; int mask_len; unsigned char* mask; };
@@ -330,8 +331,10 @@
                 settle (20);
             auto* peer = window.getPeer();
             const auto handle = peer != nullptr ? (unsigned long) (juce::pointer_sized_uint) peer->getNativeHandle() : 0ul;
-            const auto physical = [] (juce::Point<int> g) { return juce::Desktop::getInstance().getDisplays().logicalToPhysical (g); };
-            const auto scale = peer != nullptr ? peer->getPlatformScaleFactor() : 1.0;
+            // (round 190yv: a component's screen point times the global scale is the Displays' logical point: LYNX_UI_SCALE=200, the
+            // Linux WM leg without xsettingsd, ran these checks with a global scale of 2 and their pointer at half the place)
+            const auto physical = [] (juce::Point<int> g) { return juce::Desktop::getInstance().getDisplays().logicalToPhysical ((g.toFloat() * juce::Desktop::getInstance().getGlobalScaleFactor()).roundToInt()); };
+            const auto scale = peer != nullptr ? peer->getPlatformScaleFactor() * (double) window.getDesktopScaleFactor() : 1.0; // (round 190yv: X pixels per point)
             const auto embedSize = host.embed.getLocalBounds();
             xdndtest::DropTarget plugin;
             const auto made = host.embed.isCreated()

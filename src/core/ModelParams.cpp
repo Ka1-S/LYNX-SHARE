@@ -82,6 +82,45 @@ bool setPoizoneValue (ChannelDef& c, const EngineParam& p, float raw)
 
 Table poizoneModelTable() { return { &poizoneParams(), &poizoneValue, &setPoizoneValue }; }
 
+namespace
+{
+// BooBass (round 190yv): the three knobs in modelParams (PhysicalModels.cpp's BooBass reads them the same way)
+constexpr float booBassKnobDefault = 32767.0f;
+const std::vector<EngineParam>& booBassParams()
+{
+    static const std::vector<EngineParam> params = [] {
+        std::vector<EngineParam> v;
+        for (const auto& [index, name] : { std::pair<int, const char*> { 0, "Bass" }, { 1, "Mid" }, { 2, "Treble" } })
+        {
+            EngineParam p;
+            p.index = index;
+            p.name = name;
+            p.low = 0.0f;
+            p.high = 65535.0f;
+            p.stepped = true;
+            v.push_back (p);
+        }
+        return v;
+    }();
+    return params;
+}
+std::optional<float> booBassValue (const ChannelDef& c, const EngineParam& p)
+{
+    return p.index < (int) c.modelParams.size() ? c.modelParams[(std::size_t) p.index] : booBassKnobDefault;
+}
+bool setBooBassValue (ChannelDef& c, const EngineParam& p, float raw)
+{
+    if (p.index < 0 || p.index >= 3)
+        return false;
+    if (c.modelParams.size() < 3)
+        c.modelParams.resize (3, booBassKnobDefault);
+    c.modelParams[(std::size_t) p.index] = raw;
+    return true;
+}
+} // namespace
+
+Table booBassModelTable() { return { &booBassParams(), &booBassValue, &setBooBassValue }; }
+
 const Table* tableOf (InstrumentKind kind)
 {
     const auto& all = tables();

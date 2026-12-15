@@ -3,6 +3,7 @@
 #include <mutex>
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "core/ClipCues.h" // (issues #376, #377)
+#include "core/PastePreview.h" // round 190yv (B-Q2)
 #include "core/KeyRegions.h"     // round 190ti (Add key marker)
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
 #include "core/MixerRows.h"    // round 190so (#294, #295)
@@ -1422,6 +1423,7 @@ juce::Rectangle<int> PlaylistComponent::rulerArea() const
 PlaylistComponent::PlaylistComponent (AudioEngine& e)
     : engine (e)
 {
+    ui::menukey::refuseSyntheticClick (*this); // round 190yv (a11yKeyboard 4d044a): a right-click erases clips
     // round 190jc (design190ia SG-18): the drop lane as a component the first-song tour can ring (transparent, no clicks)
     dropLaneProbe.setComponentID ("simple.dropLane");
     dropLaneProbe.setInterceptsMouseClicks (false, false);
@@ -3073,7 +3075,10 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             smallClips.fill (g);
         }
         if (live)
+        {
             paintLiveEnvelopeLanes (g, grid); // round 190oo (CS-19; nothing without automation clip lanes)
+            paintLiveDropText (g, grid); // round 190yv (83dd16): Live's "Drop Files and Devices Here" below the last track
+        }
 
         // round 190jr: the Simple layout's region loop handles (BandLab's circular arrow at a region's top right)
         if (simpleHeaders)
@@ -4443,6 +4448,7 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
 {
     deleteFade.paint (g, gridArea()); // (issue #250: nothing while no clip is fading)
     paintDropGhost (g); // (round 190im: a drag's landing place)
+    paintPastePreview (g); // (round 190yv, B-Q2: the Simple layout's paste ghost)
     paintFolderDrop (g); // round 190jf (B17)
     if (headerGripLit || drag == Drag::headerWidth) // round 190jq (issue #164): the edge being dragged, in the accent
     {
@@ -7187,6 +7193,8 @@ ui::Hint PlaylistComponent::hoverForSnapshot()
 void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
 {
     if (touchInput.mouseDown (e)) // round 190pm (P23): a finger in Touch mode is held back until it means something
+        return;
+    if (pastePreviewMouseDown (e)) // round 190yv (B-Q2): the Simple layout's paste preview takes the press
         return;
     // round 190so (#295): a press on a wide header meter's value resets it (Alt: every one); the rest of the column and FL's
     // strip keep their gestures
@@ -13740,15 +13748,17 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
     menu.addItem (tr ("Automation lanes"), true, autolanes::shown(), [this] { runAction ("playlist.automationLanes"); }); // round 177b
     {
         juce::PopupMenu zoom;
-        zoom.addItem (tr ("Zoom in") + "\tPageUp", [this] { runAction ("playlist.zoomIn"); });
-        zoom.addItem (tr ("Zoom out") + "\tPageDown", [this] { runAction ("playlist.zoomOut"); });
-        zoom.addItem (tr ("Zoom: one bar") + "\tShift+1", [this] { runAction ("playlist.zoom1"); });
-        zoom.addItem (tr ("Zoom: four bars") + "\tShift+2", [this] { runAction ("playlist.zoom2"); });
-        zoom.addItem (tr ("Zoom: sixteen bars") + "\tShift+3", [this] { runAction ("playlist.zoom3"); });
-        zoom.addItem (tr ("Zoom to show everything") + "\tShift+4", [this] { runAction ("playlist.zoomAll"); });
-        zoom.addItem (tr ("Zoom to the selection") + "\tShift+5", [this] { runAction ("playlist.zoomSelection"); });
+        // (round 190yv, audit K-consistency ea7f32: the key captions from the key map, so a remap shows)
+        const auto zoomKey = [] (const char* id) { return shortcutText != nullptr ? shortcutText (id) : juce::String(); };
+        zoom.addItem (tr ("Zoom in") + zoomKey ("playlist.zoomIn"), [this] { runAction ("playlist.zoomIn"); });
+        zoom.addItem (tr ("Zoom out") + zoomKey ("playlist.zoomOut"), [this] { runAction ("playlist.zoomOut"); });
+        zoom.addItem (tr ("Zoom: one bar") + zoomKey ("playlist.zoom1"), [this] { runAction ("playlist.zoom1"); });
+        zoom.addItem (tr ("Zoom: four bars") + zoomKey ("playlist.zoom2"), [this] { runAction ("playlist.zoom2"); });
+        zoom.addItem (tr ("Zoom: sixteen bars") + zoomKey ("playlist.zoom3"), [this] { runAction ("playlist.zoom3"); });
+        zoom.addItem (tr ("Zoom to show everything") + zoomKey ("playlist.zoomAll"), [this] { runAction ("playlist.zoomAll"); });
+        zoom.addItem (tr ("Zoom to the selection") + zoomKey ("playlist.zoomSelection"), [this] { runAction ("playlist.zoomSelection"); });
         zoom.addItem (tr ("Previous view"), viewStack.depth() > 0, false, [this] { runAction ("playlist.previousView"); }); // round 190qe
-        zoom.addItem (tr ("Centre the view on the playhead") + "\tShift+0", [this] { runAction ("playlist.centrePlayhead"); });
+        zoom.addItem (tr ("Center the view on the playhead") + zoomKey ("playlist.centrePlayhead"), [this] { runAction ("playlist.centrePlayhead"); });
         // issue #276 (round 190qr): the LYNX extra's switch
         zoom.addSeparator();
         zoom.addItem (tr ("Zoom around the song position") + " (LYNX)", true, zoomanchor::atSongPosition(),
@@ -14898,7 +14908,7 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
     // column is LYNX's own), with "Detect from the audio" in Loop key and a one-click fit to the project's tempo
     addKeyFollowItems (menu, index, targets);
     // round 190vj (0.1.34 block C): the Analyse sample panel on this clip (its Fit and Stems act on the clip)
-    menu.addItem (tr ("Analyse sample..."), sample != nullptr && juce::File (lynx::utf8text::toJuce (channel.samplePath)).existsAsFile(), false,
+    menu.addItem (tr ("Analyze sample..."), sample != nullptr && juce::File (lynx::utf8text::toJuce (channel.samplePath)).existsAsFile(), false,
                   [this, index, path = channel.samplePath] { analysesample::open (engine, { juce::File (lynx::utf8text::toJuce (path)), index, {} }); });
     if (sample != nullptr)
     {
@@ -16105,8 +16115,8 @@ bool PlaylistComponent::runAction (const std::string& id)
     if (is ("playlist.cut")) { copySelection(); deleteSelection(); return true; }
     if (is ("playlist.paste"))
     {
-        if (! pasteSystemFiles()) // issue #366 (round 190tp): files copied in the file manager after LYNX's own copy
-            pasteClips();
+        if (! pasteSystemFiles() && ! startPastePreview()) // issue #366 (round 190tp): files copied in the file manager after LYNX's
+            pasteClips(); // own copy; round 190yv (B-Q2): Simple shows where the clips land first
         return true;
     }
     // issue #365 (round 190tp, LYNX's own: FL 2026 has no key for it, only Shift+wheel and the menu's Move up / down)
@@ -17316,6 +17326,8 @@ bool PlaylistComponent::handleKey (const juce::KeyPress& key)
     const auto cmd = mods.isCommandDown();
     const auto code = key.getKeyCode();
     const auto letter = keys::letterOfKeyCode (code); // (0 for F-keys, numpad, arrows: issue #12)
+    if (pastePreviewKey (key)) // round 190yv (B-Q2): Enter / Esc end the Simple layout's paste preview
+        return true;
 
     // issue #339 (round 190st, LYNX extra): Escape while the Slice tool is held drops the cut; the release then does
     // nothing (FL 2026 cuts on release whatever is pressed: core/SliceExtras.h)
@@ -17416,6 +17428,7 @@ void PlaylistComponent::refreshToolKeys (const std::function<juce::String (const
 
 void PlaylistComponent::mouseMove (const juce::MouseEvent& e)
 {
+    pastePreviewMouseMove (e.getPosition(), ! e.mods.isAltDown()); // round 190yv (B-Q2): the paste ghost follows (Alt: off the grid)
     updateHover (e.getPosition(), e.mods);
     // round 190y0 (issue #426): a range's edge can be dragged (PlaylistRange190pa.inc; round 190y2: Shift / Alt too, any range of the set)
     if (! engine.getSong().trackRange.empty() && rangeEditsOn() && rangeLayout() != rangeedit::Layout::clipLaunch && ! flmods::ctrl (e.mods)
@@ -17874,7 +17887,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
                                             : tr ("Linked track: [LMB] mute / unmute its mixer track  [Ctrl][LMB] or [RMB] solo the Playlist track"))
                     : h.solo   ? tr ("Track: [LMB] solo its mixer track")
                     : h.volume ? tr ("Track volume: [LMB] click or drag  [Shift] fine  [2xLMB] 0 dB")
-                    : h.pan    ? tr ("Track pan: [LMB] drag up / down  [Shift] fine  [2xLMB] centre")
+                    : h.pan    ? tr ("Track pan: [LMB] drag up / down  [Shift] fine  [2xLMB] center")
                                : tr ("Track effects: [LMB] open the effects of its mixer track");
         // issue #265 (round 190qj): a linked track whose clips also play through other inserts says so
         if (! simpleHeaders && (h.led || h.volume || h.pan))
@@ -17885,6 +17898,14 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
                     names.add (o == 0 ? tr ("Master") : juce::String (o));
                 hint.text += "  " + tr ("(some clips here play through other mixer tracks: {0}; M mutes this Playlist track too)", { names.joinIntoString (", ") });
             }
+        // round 190yv (audit C-simpleTimeline 6b0b29, UX-simpleTimeline-C02): the Simple layout says it in plain words, as
+        // BandLab does, without FL's mixer tracks or the [LMB] notation
+        if (simpleHeaders)
+            hint.text = h.led      ? tr ("Mute: click to mute or unmute this track")
+                        : h.solo   ? tr ("Solo: click to hear only this track")
+                        : h.volume ? tr ("Volume: drag to change it, hold Shift for fine steps, double-click for 0 dB")
+                        : h.pan    ? tr ("Pan: drag up or down, hold Shift for fine steps, double-click to center")
+                                   : tr ("Effects: click to open this track's effects");
         if (h.volume)
             hint.value = juce::String (juce::Decibels::gainToDecibels (m.volume / unityFader), 1) + " dB";
         else if (h.pan)
@@ -18018,7 +18039,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
         else if (h.target == gesture::Target::clipMenu)
             hint.text = song.playlist[(std::size_t) h.clip].kind == ClipKind::audio
                             ? tr ("Clip menu: [LMB] or [RMB] opens it (pitch, fit to tempo, reverse, chop, make unique...)")
-                            : tr ("Clip menu: [LMB] or [RMB] opens it (make unique, rename and colour, chop, select source...)");
+                            : tr ("Clip menu: [LMB] or [RMB] opens it (make unique, rename and color, chop, select source...)");
         else if (onHeader && ! m.ctrl)
             hint.text << "  " << tr ("The icon at the top left opens the clip menu (make unique, rename...)");
         else if (h.target == gesture::Target::item && ! m.ctrl && automationEditable (h.clip)
@@ -20937,6 +20958,8 @@ int PlaylistComponent::flHeaderWidthNow() noexcept
 
 #include "PlaylistPoints190lw.inc" // issue #207 (round 190lw)
 #include "PlaylistRange190pa.inc" // round 190pa (research190oe P14): ranges on chosen tracks
+#include "PlaylistPastePreview190yv.inc" // round 190yv (B-Q2): the Simple layout's paste preview
+#include "PlaylistLiveDrop190yv.inc" // round 190yv (83dd16): the Clip-launch Arrangement's drop area text
 #include "PlaylistStretch190st.inc" // round 190st (#314, #316, #291)
 
 } // namespace lynx

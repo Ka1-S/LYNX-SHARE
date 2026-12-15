@@ -673,6 +673,53 @@ public:
 
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { showSelected(); }
     void returnKeyPressed (int) override { showSelected(); }
+
+    // round 190yv (toolsGuide cc2a29): a right-click on a row selects it and offers the bar's own actions: Show me, How to
+    // use... (a window's card) and the wiki page (only rows that have one)
+    void listBoxItemClicked (int index, const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            showRowMenu (index, true);
+    }
+
+    void showRowMenu (int index, bool atMouse)
+    {
+        if (! juce::isPositiveAndBelow (index, (int) shown.size()))
+            return;
+        if (list.getSelectedRow() != index)
+            list.selectRow (index);
+        const auto& row = rows[(std::size_t) shown[(std::size_t) index]];
+        juce::PopupMenu menu;
+        juce::Component::SafePointer<Window> safe (this);
+        menu.addItem (tr ("Show me"), [safe] {
+            if (safe != nullptr)
+                safe->showSelected();
+        });
+        if (row.howto >= 0 && owner.host.howto)
+            menu.addItem (tr ("How to use..."), [safe, howto = row.howto] {
+                if (safe != nullptr && safe->owner.host.howto)
+                    safe->owner.host.howto (howto);
+            });
+        if (! row.wiki.empty())
+            menu.addItem (tr ("Open the wiki page"), [link = str (row.wiki)] { lynx::openWebLink (link); });
+        auto options = juce::PopupMenu::Options().withTargetComponent (list.getComponentForRowNumber (index));
+        menu.showMenuAsync (atMouse ? options.withMousePosition() : options);
+    }
+    // (round 190yv: checks) the menu's items for a row, as showRowMenu builds them
+    juce::StringArray rowMenuForCheck (int index) const
+    {
+        juce::StringArray items;
+        if (! juce::isPositiveAndBelow (index, (int) shown.size()))
+            return items;
+        const auto& row = rows[(std::size_t) shown[(std::size_t) index]];
+        items.add (tr ("Show me"));
+        if (row.howto >= 0 && owner.host.howto)
+            items.add (tr ("How to use..."));
+        if (! row.wiki.empty())
+            items.add (tr ("Open the wiki page"));
+        return items;
+    }
+
     void selectedRowsChanged (int) override { updateButtons(); }
 
     juce::String getTooltipForRow (int index) override
@@ -1152,6 +1199,13 @@ int Guide::listedForCheck() const
     if (auto* w = dynamic_cast<Window*> (windowContentPtr.getComponent()))
         return w->listed();
     return -1;
+}
+
+juce::StringArray Guide::rowMenuForCheck (int row) const
+{
+    if (auto* w = dynamic_cast<Window*> (windowContentPtr.getComponent()))
+        return w->rowMenuForCheck (row);
+    return {};
 }
 
 juce::Component* Guide::coachTargetForCheck() const { return coachShowing() ? target.getComponent() : nullptr; }

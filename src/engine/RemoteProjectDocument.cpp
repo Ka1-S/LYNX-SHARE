@@ -160,6 +160,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
              "compensateMaster icon output outputMode eq eqBypassed sends lostSends preSends chainBlend chainPreset slotRows "
              "liveReturn returnPre returnSendsOn crossfade smartControls"); // (smartControls: 190ke, rollup step 6)
         add (S::mixer, "deactivated"); // (round 190op, P4)
+        add (S::mixer, "spacerAfter"); // (round 190yv, issue #503: a visual spacer right of a Mixer strip)
         add (S::mixer, "effectsOn"); // (round 190to: FL's per-insert effects switch)
         add (S::mixer, "effects", S::effect, true);
         add (S::mixer, "standIns", S::standIn, true);
