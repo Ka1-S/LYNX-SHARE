@@ -14,6 +14,7 @@ public:
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
     void render (float*, float*, int, float, float) noexcept override {} // Gen_Render writes nothing
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return true; }
 };
 } // namespace

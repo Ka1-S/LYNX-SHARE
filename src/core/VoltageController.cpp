@@ -241,6 +241,7 @@ public:
         if (index >= 0 && index < paramCount && std::isfinite (value))
             overrides[(std::size_t) index].store (std::clamp (value, 0.0f, 1.0f), std::memory_order_relaxed);
     }
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
     bool idle() const noexcept override { return ! settings.enabled; }
 

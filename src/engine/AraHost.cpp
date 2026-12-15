@@ -483,6 +483,7 @@ public:
     void noteOn (int, float) noexcept override {}   // (the clips' notes: the plugin plays its regions by itself)
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // Rendered while the song plays, or while its editor is open (it previews the notes clicked there); otherwise idle: a
     // stopped song with ARA channels costs no plugin calls (round 190kx: +3.4 % of a core with Melodyne before)
     bool idle() const noexcept override

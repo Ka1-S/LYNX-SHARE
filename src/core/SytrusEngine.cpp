@@ -6013,6 +6013,7 @@ public:
         }
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // idle once no voice sounds and the effect tails have been silent for 2 s — unless the patch follows the plugin's
     // running time (GLOBAL LFO / operator phase), which advances with every block in FL
     bool idle() const noexcept override

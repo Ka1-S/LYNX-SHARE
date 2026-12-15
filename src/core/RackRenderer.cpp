@@ -131,6 +131,7 @@ public:
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
     void render (float*, float*, int, float, float) noexcept override {}
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
 };
 
 // FL Keys: the data FL builds from a wavetable's files, shared by every channel that plays the same wavetable
@@ -4800,16 +4801,26 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     auto* l = channelBuffer (i, 0);
     auto* r = channelBuffer (i, 1);
 
-    if ((std::size_t) i < state.instruments.size() && state.instruments[(std::size_t) i] != nullptr)
+    auto& instrument = *state.instruments[(std::size_t) i];
+    // the transport calls the engine reads (round 190zj, 190zf's D7 b: Instrument::transportCalls; the others are skipped)
+    if (const auto use = instrument.transportCalls(); use != Instrument::transportNone)
     {
         // (round 190hq: while the tempo can move, the tempo this chunk plays at; tempo-synced Resample samples follow it)
-        state.instruments[(std::size_t) i]->setSongTempo (state.tempoMap || tempoOverride > 0.0 || playSpeed != 1.0 ? bpm : 0.0);
+        const auto songTempo = state.tempoMap || tempoOverride > 0.0 || playSpeed != 1.0 ? bpm : 0.0;
         // (round 190y8: an imported .flp's PPQ, else FL's default 96)
-        state.instruments[(std::size_t) i]->setSongPlaying (chunkPlaying, state.song.flAutomationPpq > 0 ? state.song.flAutomationPpq : 96);
-        state.instruments[(std::size_t) i]->setSongPosition (chunkTick);
+        const auto songPpq = state.song.flAutomationPpq > 0 ? state.song.flAutomationPpq : 96;
+        if ((use & Instrument::transportAsOne) != 0)
+            instrument.setTransport (songTempo, chunkPlaying, songPpq, chunkTick);
+        else
+        {
+            if ((use & Instrument::transportTempo) != 0)
+                instrument.setSongTempo (songTempo);
+            if ((use & Instrument::transportPlaying) != 0)
+                instrument.setSongPlaying (chunkPlaying, songPpq);
+            if ((use & Instrument::transportPosition) != 0)
+                instrument.setSongPosition (chunkTick);
+        }
     }
-
-    auto& instrument = *state.instruments[(std::size_t) i];
     instrument.beginChunk (n); // (extra outputs: a generator Patcher's, REA_rodada141)
     instrument.setChannelLevels (pan, volume); // (FPC's pads pan around the channel's pan, round 190q)
     // audio clip envelopes (round 190gi): this snapshot's table, every block while the song has one (and once more when it

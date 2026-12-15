@@ -2480,6 +2480,21 @@ public:
                 plugin.noteOff (k);
     }
 
+    // (round 190zj: reads all three transport calls: one call for them — FL's calls take the three in their order, one load
+    // of the pointer for them, then setSongPosition's own part below)
+    std::uint8_t transportNeeds() const noexcept override { return transportAll | transportAsOne; }
+    void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept override
+    {
+        if (auto* c = calls.load (std::memory_order_acquire))
+        {
+            c->setSongTempo (bpm);
+            c->setSongPlaying (songPlays, ppqOfSong);
+            c->setSongPosition (ticks);
+        }
+        playing = lastTicks >= 0.0 && ticks != lastTicks; // (as setSongPosition)
+        lastTicks = ticks;
+        songBeats = ticks / (double) ppq;
+    }
     // Round 190yp (D3): with the sleep on, also idle when a render now would change nothing and add +0 (Plugin::resting,
     // transport stopped, no new setup waiting) — only asked by the rack, which calls beginChunk first (a Patcher's
     // node keeps the old test); the old test's answer is kept until a render or a note can change it

@@ -304,6 +304,7 @@ public:
         for (auto& v : voices)
             v = Voice {};
     }
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override
     {
         return std::none_of (voices.begin(), voices.end(), [] (const Voice& v) { return v.active; });

@@ -211,6 +211,38 @@ public:
     // The tempo (BPM) of the block about to render while the tempo can move (tempo automation, tempo markers; round
     // 190hq), 0 when it is the project's own. Audio thread, before setSongPosition.
     virtual void setSongTempo (double /*bpm*/) noexcept {}
+    // Round 190zj (round 190zf's owner decision D7 b): which of the three transport calls above the engine reads. The rack
+    // makes only those, every block (core/RackRenderer.cpp renderChannel; a Patcher's graph for its nodes), so an engine
+    // that ignores the transport pays nothing for it, stopped or playing; one that reads all three can take them as one
+    // call (transportAsOne: setTransport, same order and values). Each engine answers transportNeeds() with the calls its
+    // own overrides read (default: all three one by one, as before); the answer is asked once, at the first block, and
+    // kept (transportCalls()), so skipping the others changes nothing the engine does (tests/Transport190zjTests.inc
+    // checks every instrument kind against its overrides).
+    enum TransportCalls : std::uint8_t
+    {
+        transportNone = 0,
+        transportTempo = 1,    // setSongTempo
+        transportPlaying = 2,  // setSongPlaying
+        transportPosition = 4, // setSongPosition
+        transportAll = 7,
+        transportAsOne = 8     // with transportAll: one setTransport call in place of the three
+    };
+    virtual std::uint8_t transportNeeds() const noexcept { return transportAll; }
+    // transportNeeds() as first asked (audio thread; one relaxed byte load per block after the first)
+    std::uint8_t transportCalls() noexcept
+    {
+        auto use = transportUse.load (std::memory_order_relaxed);
+        if (use == 0xff)
+            transportUse.store (use = transportNeeds(), std::memory_order_relaxed);
+        return use;
+    }
+    // the three calls in one (transportAsOne): setSongTempo (bpm), setSongPlaying (playing, ppq), setSongPosition (ticks)
+    virtual void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept
+    {
+        setSongTempo (bpm);
+        setSongPlaying (songPlays, ppqOfSong);
+        setSongPosition (ticks);
+    }
     // Issue #187 (round 190ik): the block's tempo over the song's own (tempo automation, pattern Tempo events, a dragged
     // tempo) and whether the tempo can move while the song plays. A warped sample (stretched to its beats at the song's
     // tempo) follows it: its voices read it that much faster or slower, keeping their pitch through their shifters when
@@ -343,6 +375,7 @@ protected:
 
 private:
     float wheel = 0.0f; // (pitchBend's default)
+    std::atomic<std::uint8_t> transportUse { 0xff }; // (round 190zj: transportNeeds() once asked; 0xff: not yet)
     std::uint32_t onNoteId = 0, offNoteId = 0;
 };
 

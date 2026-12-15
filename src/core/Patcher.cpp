@@ -894,7 +894,7 @@ void Graph::setSongPosition (double position) noexcept
     {
         if (n->effect != nullptr)
             n->effect->setSongPosition (position);
-        if (n->instrument != nullptr)
+        if (n->instrument != nullptr && (n->instrument->transportCalls() & Instrument::transportPosition) != 0) // (round 190zj)
             n->instrument->setSongPosition (position);
         for (auto& h : n->heads)
             if (h.effect != nullptr)
@@ -907,14 +907,14 @@ void Graph::setSongPosition (double position) noexcept
 void Graph::setSongPlaying (bool on, int ppqOfSong) noexcept
 {
     for (auto& n : nodes)
-        if (n->instrument != nullptr && n->channel.engineRev >= 14)
+        if (n->instrument != nullptr && n->channel.engineRev >= 14 && (n->instrument->transportCalls() & Instrument::transportPlaying) != 0)
             n->instrument->setSongPlaying (on, ppqOfSong);
 }
 
 void Graph::setSongTempo (double bpm) noexcept
 {
     for (auto& n : nodes)
-        if (n->instrument != nullptr && n->channel.engineRev >= 14)
+        if (n->instrument != nullptr && n->channel.engineRev >= 14 && (n->instrument->transportCalls() & Instrument::transportTempo) != 0)
             n->instrument->setSongTempo (bpm);
 }
 
@@ -2015,6 +2015,14 @@ public:
     void setNextNoteModulation (float modX, float modY) noexcept override { graph.setNextNoteModulation (modX, modY); }
     void setNextNoteRelease (float velocity) noexcept override { graph.setNextNoteRelease (velocity); }
     void setNextNoteColour (int colour) noexcept override { graph.setNextNoteColour (colour); }
+    // (round 190zj: reads all three transport calls; one call for them, the three below in their order, inline in this final class)
+    std::uint8_t transportNeeds() const noexcept override { return transportAll | transportAsOne; }
+    void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept override
+    {
+        setSongTempo (bpm);
+        setSongPlaying (songPlays, ppqOfSong);
+        setSongPosition (ticks);
+    }
     void setSongPosition (double ticks) noexcept override { graph.setSongPosition (ticks); }
     // (round 190yg: a native generator node renders FL's calls while the song plays, as on a channel of its own)
     void setSongPlaying (bool playing, int ppqOfSong) noexcept override { graph.setSongPlaying (playing, ppqOfSong); }

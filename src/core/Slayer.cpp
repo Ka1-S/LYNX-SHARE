@@ -2622,6 +2622,7 @@ public:
         send (index, v);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // Round 190yp (sleep, bit for bit; gated on fxsleep::enabled()): the rack skips render() while idle() is true and
     // no note comes. True only when skipping is exact: no key held, no slide, no settings / pitch / engine change waiting,
     // and the engine resting (Engine::resting(): every further render would write exact +0.0f and move only counters).

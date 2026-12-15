@@ -984,6 +984,7 @@ public:
                     plugin->noteOff (k);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // round 190yp: with the sleep on, the plugin's answer is kept until a render, a note, a parameter or a new engine can
     // change it (its scan of the voices and keys cost a few instructions per sample on an idle channel)
     bool idle() const noexcept override

@@ -1034,6 +1034,7 @@ public:
             v.active = false;
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // idle once no voice sounds and the effects' tails have been silent for 3 s (delay lines are up to 2 s)
     bool idle() const noexcept override
     {
@@ -1603,6 +1604,7 @@ public:
 
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override { sounding = false; }
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return ! sounding; }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
@@ -2172,6 +2174,7 @@ public:
     }
 
     void allNotesOff() noexcept override { active = false; }
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return ! active; }
 
     // issue #271: a slide note's velocity moves the voice's Final.Vol (one voice: BooBass is monophonic)

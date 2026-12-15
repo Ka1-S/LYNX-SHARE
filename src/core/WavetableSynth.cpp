@@ -4544,6 +4544,7 @@ public:
     }
     void allNotesOff() noexcept override { engine.allNotesOff(); }
     void panic() noexcept override { engine.reset(); }
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     bool idle() const noexcept override { return engine.idle(); }
 
     void setSongPosition (double ticks) noexcept override

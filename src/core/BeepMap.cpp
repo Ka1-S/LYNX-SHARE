@@ -720,6 +720,7 @@ public:
         }
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     bool idle() const noexcept override { return engine->count == 0; }
     int voicesSounding() const noexcept override { return engine->count; } // (issue #496)
     // round 190yt (channel Mono, revision 17): a voice of this key not yet released (a released one is not taken over)
