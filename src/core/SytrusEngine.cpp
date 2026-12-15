@@ -7,6 +7,7 @@
 // (rne), int() is truncation.
 
 #include "core/SytrusEngine.h"
+#include "core/FlGeneratorRanges.h"
 #include "core/HostSlide.h"
 #include "core/FxSleep.h" // round 190yp (D3): the rack skips an idle Sytrus, its running time replayed
 
@@ -3422,6 +3423,23 @@ struct Engine::Impl
         const auto k = ovSlot (i);
         return k >= 0 && ov[k] != INT_MIN ? ov[k] : P->S.mget (i);
     }
+    // round 190zf (ChannelDef::engineRev 20, Engine::setFlParam): FL's live values of the operators' volumes (unit p[1]) and
+    // the filters' cutoff / resonance / low / band / high (p[2…6]); INT_MIN = the patch's own
+    int opVolOv[6] { INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN };
+    int volTurn = 0; // operators whose new volume the held voices turn to at the next render (bit u)
+    int fltOv[3][7] { { INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN },
+                      { INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN },
+                      { INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN } };
+    void applyFilterValue (int k, int c) noexcept
+    {
+        auto& D = fdef[(std::size_t) k];
+        D.p[c] = fltOv[k][c] != INT_MIN ? fltOv[k][c] : P->S.units[(std::size_t) (6 + k)].p[c];
+        if (c >= 4 && c <= 6)
+        {
+            auto& g = c == 4 ? D.gL : c == 5 ? D.gB : D.gH;
+            g = (double) F (FiltDef::g11 ((double) F (D.p[c] * 0.0078125)));
+        }
+    }
     std::shared_ptr<const Patch> keep;
     const Patch* P = nullptr;
     double fs = 44100.0;
@@ -3501,6 +3519,9 @@ struct Engine::Impl
         {
             fdef[(std::size_t) k].build (S.units[(std::size_t) (6 + k)], fsv);
             fdef[(std::size_t) k].flatRamp = flatRamp;
+            for (int c = 2; c <= 6; ++c) // (round 190zf: FL's live values outlive a rebuild)
+                if (fltOv[k][c] != INT_MIN)
+                    applyFilterValue (k, c);
         }
         computeTimes();
         for (int i = 0; i < kNumArts; ++i)
@@ -4036,7 +4057,7 @@ struct Engine::Impl
         {
             auto& o = v.ops[(std::size_t) k];
             const auto& U = S.units[(std::size_t) k];
-            o.vol = (float) U.p[1] * F (1.0 / 256);
+            o.vol = (float) (opVolOv[k] != INT_MIN ? opVolOv[k] : U.p[1]) * F (1.0 / 256); // (round 190zf: FL's live value)
             o.prange = F ((double) (U.p[2] * 2) * kLn2_1200);
             const auto noiseV = opInt (U, 8);
             const auto* fl = U.op.data() + 0x820;
@@ -4147,6 +4168,33 @@ struct Engine::Impl
     }
 
     // ---------------------------------------------------------------- per tick (Voice._tick)
+    // round 190zf (ChannelDef::engineRev 20): an operator volume from FL's lane: the started voices still held turn towards
+    // it at once, at their ramp's slope (FL's renders: the slew starts at the event's sample; a voice released at the
+    // same sample and a voice not started yet take it at their next control tick, as before)
+    void turnVolumes() noexcept
+    {
+        const auto turn = [this] (Voice& v) {
+            if (v.tcnt < 0 || v.state >= 5)
+                return;
+            for (int u = 0; u < 6; ++u)
+                if ((volTurn >> u) & 1)
+                {
+                    auto& o = v.ops[(std::size_t) u];
+                    auto vt = o.art[1] * o.vol;
+                    if (std::abs (vt) < kTiny)
+                        vt = 0.0f;
+                    o.volInc = rampInc (v, vt, o.curVol, v.tick);
+                }
+        };
+        for (auto* v : act)
+        {
+            turn (*v);
+            for (int s = 0; s < v->nslaves; ++s)
+                turn (*v->slaves[s]);
+        }
+        volTurn = 0;
+    }
+
     float rampInc (const Voice& v, float tgt, float cur, int n) const noexcept
     {
         auto d = tgt - cur;
@@ -5318,6 +5366,187 @@ bool setSetting (std::vector<std::uint8_t>& state, int setting, int value)
     return true;
 }
 
+// ------------------------------------------------------------------------------------------------------------------
+// FL's own parameter numbers (round 190zf, issue #510's song-start values): FL's Sytrus parameter k (its ProcessParam
+// number, 0…596) is an int of the state. [EXEC] round 190zb's state scan (FL 2026's Sytrus_x64.dll through hm.exe:
+// ProcessParam at both ends of each parameter, then SaveRestoreState; /mnt/e/lynx-work/formats3035_190zb/rea/hm/gen,
+// sytrus-scan.json), read here against this file's own state walk: the main page 0…19 and the effects 547…555 are main
+// ints; operator i's 51 parameters (20 + 51·i …) are its unit ints p[0…2] (starting phase, volume, pitch envelope / LFO
+// amount) and then 8 ints of each of its 6 articulators (the 4 envelope knobs, then LFO speed / tension / skew / pulse
+// width); filter j (326, 400, 474) has p[0…9] (filter 3: p[0…8]) and 8 articulators the same way; the three delays
+// 556…570 are 5 ints of each delay record (feedback level, time, stereo offset, volume, feedback mode); the effects'
+// panning / volume articulators 571…586; the EQ 587…595 (levels, then frequencies, then widths of bands 1…3); 596 is the
+// PORTA flag. FL's 597…599 read back nothing. The offsets move with the preset's info text, so they come from a walk of
+// the state, never from fixed numbers. FL's ProcessParam also refreshes float copies the plugin keeps beside some ints
+// (a filter's cutoff as 0…1, the cutoff articulator's depths); LYNX's engine derives those from the ints, so only the
+// ints are written.
+namespace
+{
+struct FlField
+{
+    enum Kind { none, mainInt, unitP, artKnob, artLfo, delay, eq, porta } kind = none;
+    int a = 0, b = 0, c = 0; // main index | unit, (art), index | delay, index | band, index
+};
+
+FlField flField (int k) noexcept
+{
+    static constexpr int mainPage[20] { 0, 1, 2, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 190, 191 };
+    const auto art = [] (int unit, int r) {
+        const auto j = r % 8;
+        return FlField { j < 4 ? FlField::artKnob : FlField::artLfo, unit, r / 8, j % 4 };
+    };
+    if (k < 0)
+        return {};
+    if (k <= 19)
+        return { FlField::mainInt, mainPage[k] };
+    if (k <= 325)
+    {
+        const auto u = (k - 20) / 51, r = (k - 20) % 51;
+        return r < 3 ? FlField { FlField::unitP, u, 0, r } : art (u, r - 3);
+    }
+    if (k <= 546)
+    {
+        const auto u = k < 400 ? 6 : k < 474 ? 7 : 8;
+        const auto r = k - (u == 6 ? 326 : u == 7 ? 400 : 474), np = u < 8 ? 10 : 9;
+        return r < np ? FlField { FlField::unitP, u, 0, r } : art (u, r - np);
+    }
+    if (k <= 555)
+        return { FlField::mainInt, 180 + k - 547 };
+    if (k <= 570)
+        return { FlField::delay, (k - 556) / 5, (k - 556) % 5 };
+    if (k <= 586)
+        return art (9, k - 571);
+    if (k <= 595)
+        return { FlField::eq, (k - 587) % 3, (k - 587) / 3 };
+    if (k == 596)
+        return { FlField::porta };
+    return {};
+}
+
+// the byte offset of FL parameter k's int in a state body of today's layout (version 17 on), or −1
+long flParamOffset (const std::vector<std::uint8_t>& body, int version, int k)
+{
+    const auto f = flField (k);
+    if (f.kind == FlField::none)
+        return -1;
+    if (f.kind == FlField::mainInt)
+        return 4L * f.a;
+    const long b4f7 = 962 + 4 + 3;
+    if (f.kind == FlField::porta)
+        return b4f7 + 1;
+    Reader r { body.data(), body.size() };
+    r.i = (std::size_t) b4f7 + (std::size_t) (1 + (version > 14 ? 4 : 0) + (version > 17 ? 3 : 0) + (version > 18 ? 1 : 0));
+    const auto delays = (long) r.i;
+    if (f.kind == FlField::delay)
+        return delays + 23L * f.a + 4L * f.b;
+    r.i += 3 * 23 + 0x25 + (version > 10 ? 1 : 0) + 4;
+    if (f.kind == FlField::eq)
+        return (long) r.i + 16L * f.a + 4L * f.b;
+    r.i += 3 * 16;
+    if (version < 0x17)
+        r.i += (std::size_t) std::max (0, r.i32());
+    else
+    {
+        std::size_t nn = r.u8();
+        if (nn == 255)
+            nn = (std::size_t) std::max (0, r.i32());
+        r.i += 2 * nn;
+    }
+    for (int u = 0; u < 10 && r.ok; ++u)
+    {
+        if (f.kind == FlField::unitP && f.a == u)
+            return (long) r.i + 4L * f.c;
+        r.i += 40;
+        if (u < 6)
+            r.i += 0x828;
+        else if (u < 9)
+        {
+            r.i += 0x30;
+            EnvRaw e;
+            if (! readEnv (r, e))
+                return -1;
+            r.i += 1;
+        }
+        for (int a = 0; a < kArts[u]; ++a)
+        {
+            if (f.a == u && f.b == a && (f.kind == FlField::artKnob || f.kind == FlField::artLfo))
+            {
+                // v, flags, the two depth floats, the envelope, then the 4 knobs; the LFO, then its 4 ints
+                r.i += 16;
+                EnvRaw e;
+                if (! readEnv (r, e))
+                    return -1;
+                if (f.kind == FlField::artKnob)
+                    return (long) r.i + 4L * f.c;
+                r.i += 16;
+                if (! readEnv (r, e))
+                    return -1;
+                return (long) r.i + 4L * f.c;
+            }
+            ArtRaw skip;
+            if (! readArt (r, skip))
+                return -1;
+        }
+    }
+    return -1;
+}
+} // namespace
+
+std::optional<int> flParamValue (const std::vector<std::uint8_t>& state, int k)
+{
+    StateRaw S;
+    if (! parseState (state, S))
+        return std::nullopt;
+    const auto body = S.fileVersion < 0x11 ? std::optional<std::vector<std::uint8_t>>() : inflateZlib (state.data() + 4, state.size() - 4);
+    std::vector<std::uint8_t> current;
+    if (! body)
+    {
+        const auto today = writeState (S);
+        const auto b = inflateZlib (today.data() + 4, today.size() - 4);
+        if (! b)
+            return std::nullopt;
+        current = *b;
+    }
+    const auto& data = body ? *body : current;
+    const auto version = body ? S.fileVersion : 0x19;
+    const auto at = flParamOffset (data, version, k);
+    if (at < 0 || (std::size_t) at + (k == 596 ? 1 : 4) > data.size())
+        return std::nullopt;
+    if (k == 596)
+        return data[(std::size_t) at] != 0 ? 1 : 0;
+    std::int32_t v = 0;
+    std::memcpy (&v, data.data() + at, 4);
+    return (int) v;
+}
+
+bool setFlParam (std::vector<std::uint8_t>& state, int k, int value)
+{
+    if (flField (k).kind == FlField::none)
+        return false;
+    if (auto current = upgradeState (state)) // (an edited old state is stored in today's layout, as setSetting)
+        state = std::move (*current);
+    StateRaw S;
+    if (! parseState (state, S))
+        return false;
+    auto body = inflateZlib (state.data() + 4, state.size() - 4);
+    if (! body)
+        return false;
+    const auto at = flParamOffset (*body, S.fileVersion, k);
+    if (at < 0 || (std::size_t) at + (k == 596 ? 1 : 4) > body->size())
+        return false;
+    if (k == 596)
+        (*body)[(std::size_t) at] = (std::uint8_t) (value != 0 ? 1 : 0);
+    else
+    {
+        const std::int32_t x = value;
+        std::memcpy (body->data() + at, &x, 4);
+    }
+    const auto z = zlibStored (*body);
+    state.resize (4); // the version word stays
+    state.insert (state.end(), z.begin(), z.end());
+    return true;
+}
+
 Engine::Engine() : impl (std::make_unique<Impl>()) {}
 Engine::~Engine() = default;
 
@@ -5438,6 +5667,40 @@ void Engine::setMainValue (int mainIndex, int value) noexcept
     }
 }
 
+// FL's live values of Sytrus' other parameters (round 190zf, ChannelDef::engineRev 20; isLiveFlParam): FL hands a pattern
+// event / clip value to the plugin's ProcessParam and the sounding voices follow it [EXEC: FL 2026 renders of FL's Sytrus
+// render test with pattern events on operator 1's volume and on filter 1's cutoff (round 190zf, syt/flp): the level of a
+// held note moves at the event, by v / 256 in amplitude for the volume]. An operator's volume reaches the voices' volume
+// target (the per-tick ramp of the operator's level takes it); a filter's cutoff / resonance / gains reach the filter
+// unit at its next segment. The next notes start from it.
+void Engine::setFlParam (int k, int value) noexcept
+{
+    if (impl->P == nullptr || ! isLiveFlParam (k))
+        return;
+    if (k >= 20 && k <= 325) // an operator's volume (p[1])
+    {
+        const auto u = (k - 20) / 51;
+        if (impl->opVolOv[u] == value)
+            return;
+        impl->opVolOv[u] = value;
+        const auto vol = (float) value * F (1.0 / 256);
+        for (auto* v : impl->act)
+        {
+            v->ops[(std::size_t) u].vol = vol;
+            for (int s = 0; s < v->nslaves; ++s)
+                v->slaves[s]->ops[(std::size_t) u].vol = vol;
+        }
+        impl->volTurn |= 1 << u;
+        return;
+    }
+    const auto f = k < 400 ? 0 : k < 474 ? 1 : 2;
+    const auto c = k - (f == 0 ? 326 : f == 1 ? 400 : 474);
+    if (impl->fltOv[f][c] == value)
+        return;
+    impl->fltOv[f][c] = value;
+    impl->applyFilterValue (f, c);
+}
+
 void Engine::followPitch (float now) noexcept
 {
     for (auto* v : impl->act)
@@ -5467,6 +5730,8 @@ void Engine::render (float* left, float* right, int n, float finalVol, float fin
 {
     if (impl->P == nullptr)
         return;
+    if (impl->volTurn != 0)
+        impl->turnVolumes();
     while (n > 0)
     {
         const auto hb = std::min (n, impl->maxBlock);
@@ -5659,6 +5924,26 @@ public:
     {
         if (! std::isfinite (value))
             return;
+        // round 190zf (ChannelDef::engineRev 20): the operators' volumes and the filters' cutoff / resonance / gains from
+        // FL's numbers too, on FL's measured raw ranges (core/FlGeneratorRanges.h, as the import scales them)
+        if (engineRev.load() >= 20 && sytrus::isLiveFlParam (index))
+        {
+            const auto range = flgen::rawRange ("Sytrus", index);
+            if (! range)
+                return;
+            const auto v = (double) std::clamp (value, 0.0f, 1.0f);
+            const auto raw = range->first + (int) std::lround (v * (double) (range->second - range->first));
+            for (auto& l : liveFl)
+                if (l.first == index || l.first == INT_MIN)
+                {
+                    l = { index, raw };
+                    break;
+                }
+            take();
+            if (engine != nullptr)
+                engine->setFlParam (index, raw);
+            return;
+        }
         const auto slot = ! sytrus::automatable (index) ? -1 : index <= 2 ? index : index - 15;
         if (slot < 0)
             return;
@@ -5782,6 +6067,9 @@ private:
             for (int k = 0; k < 5; ++k) // (automated values outlive a rebuilt engine)
                 if (automated[(std::size_t) k] != INT_MIN)
                     engine->setMainValue (mainIndex[k], automated[(std::size_t) k]);
+            for (const auto& l : liveFl) // (round 190zf: FL's live values of the other parameters too)
+                if (l.first != INT_MIN)
+                    engine->setFlParam (l.first, l.second);
         }
     }
 
@@ -5810,6 +6098,13 @@ private:
     int armedN = 0;
     long long slideLeft = 0;
     std::array<int, 5> automated { INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN }; // (round 190pi, audio thread)
+    // round 190zf: FL's live values of the other parameters (FL's k, raw value), audio thread: 6 operator volumes + 3 × 5
+    // filter values at most
+    std::array<std::pair<int, int>, 21> liveFl = [] {
+        std::array<std::pair<int, int>, 21> a {};
+        a.fill ({ INT_MIN, 0 });
+        return a;
+    }();
 };
 } // namespace
 
