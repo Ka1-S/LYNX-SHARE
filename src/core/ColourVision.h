@@ -21,19 +21,7 @@
 
 namespace lynx::themes
 {
-// The state colours ui/Theme.h does not derive from the palette (fixed meanings: record stays red, owner decision C4).
-// ui/Theme.h initialises its tokens from these, so the checks below read what the app draws.
-namespace fixed
-{
-inline constexpr std::uint32_t ledOn = 0xff3ddc84;      // an active / unmuted LED
-inline constexpr std::uint32_t record = 0xffff3b3f;     // armed, recording
-inline constexpr std::uint32_t meterLow = 0xff3ddc84;   // the meter's safe zone
-inline constexpr std::uint32_t meterMid = 0xfff5c542;   // the meter's hot zone
-inline constexpr std::uint32_t meterClip = 0xffff3b3f;  // clipping
-inline constexpr std::uint32_t automation = 0xff4cc9c0; // automation curves and clips
-inline constexpr std::uint32_t info = 0xff6ea8fe;       // secondary values (pan, links)
-inline constexpr std::uint32_t warning = 0xfff5b942;    // markers, missing items
-} // namespace fixed
+// (the fixed state colours, themes::fixed, are in core/ThemePalette.h)
 
 enum class Vision : int { normal = 0, protan, deutan, tritan };
 inline constexpr std::array<Vision, 4> visions { Vision::normal, Vision::protan, Vision::deutan, Vision::tritan };

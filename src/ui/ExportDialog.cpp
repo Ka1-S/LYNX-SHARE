@@ -672,6 +672,7 @@ public:
                                  "Off: the export uses the playback quality, so it sounds exactly like what you heard"));
 
         infoLabel.setFont (theme::font (theme::type::small));
+        infoLabel.setComponentID ("export.summary"); // (round 190zg-c: checks find it)
         infoLabel.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addAndMakeVisible (infoLabel);
         warningLabel.setFont (theme::font (theme::type::small));
@@ -871,7 +872,7 @@ public:
         exportButton.setBounds (buttons.removeFromRight (128));
         // (round 190wt, audit W3 C-exportDialog C04: the summary on a line of its own, the whole width: "Disk space: 477.1 ..."
         // was cut beside the buttons; the warning keeps the buttons' row)
-        infoLabel.setBounds (area.removeFromBottom (infoRowHeight));
+        infoLabel.setBounds (area.removeFromBottom (infoHeight()));
         warningLabel.setBounds (buttons);
         area.removeFromBottom (8);
 
@@ -1097,7 +1098,31 @@ private:
     static constexpr int presetRowHeight = 26 + 14;
     static constexpr int namingHeight = 6 + 26 + 2 + 18 + 4; // (round 190ng: the file name row)
     static constexpr int infoRowHeight = 18; // (round 190wt: the summary's own line)
-    int wantedHeight() { return 12 + (additions ? presetRowHeight : 0) + columnsHeight() + 6 + (naming ? namingHeight : 0) + mixHeight() + 8 + infoRowHeight + 32 + 12; }
+    // Round 190zg-c (audit K-scaling d811da): the summary reflows: a text longer than the dialog's width (a translation,
+    // a larger Text size, the real-time and sections parts) takes a second or third line, and the dialog grows by it,
+    // instead of being cut at the fixed 620 px
+    int infoLines = 1;
+    int infoHeight() const { return infoRowHeight + (infoLines - 1) * juce::roundToInt (std::ceil (infoLabel.getFont().getHeight())); }
+    void reflowInfo()
+    {
+        const auto width = (float) ((getWidth() > 0 ? getWidth() : 620) - 32 - 2 * infoLabel.getBorderSize().getLeftAndRight());
+        juce::GlyphArrangement glyphs;
+        glyphs.addJustifiedText (infoLabel.getFont(), infoLabel.getText(), 0.0f, 0.0f, juce::jmax (100.0f, width), juce::Justification::left);
+        auto lines = 1;
+        for (int i = 1; i < glyphs.getNumGlyphs(); ++i)
+            if (glyphs.getGlyph (i).getBaselineY() > glyphs.getGlyph (i - 1).getBaselineY() + 0.5f)
+                ++lines;
+        lines = juce::jlimit (1, 3, lines);
+        // one line stays centred in its row as before; more read from the top
+        infoLabel.setJustificationType (lines > 1 ? juce::Justification::topLeft : juce::Justification::centredLeft);
+        if (lines == infoLines)
+            return;
+        infoLines = lines;
+        if (getHeight() > 0)
+            setSize (getWidth(), wantedHeight());
+    }
+    int infoLinesForChecks() const noexcept { return infoLines; }
+    int wantedHeight() { return 12 + (additions ? presetRowHeight : 0) + columnsHeight() + 6 + (naming ? namingHeight : 0) + mixHeight() + 8 + infoHeight() + 32 + 12; }
 
     // ---- round 190ap: presets and "same as last time" ------------------------------------------------------------
     void fillPresets (const juce::String& select)
@@ -1730,6 +1755,7 @@ private:
         if (realtime)
             info << "  ·  " << tr ("{0} Hz (device)", { juce::String ((int) shown.sampleRate) });
         infoLabel.setText (info, juce::dontSendNotification);
+        reflowInfo(); // (round 190zg-c)
 
         juce::String warning;
         if (! song.mixer.empty() && song.mixer[0].muted)

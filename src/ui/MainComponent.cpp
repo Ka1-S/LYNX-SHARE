@@ -1342,6 +1342,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     setToolbarLayout (toolbarLayout, false); // icon sizes and row height (loaded with the UI options)
     if (persistent && toolbarLayout.uiScale != 100)
         juce::Desktop::getInstance().setGlobalScaleFactor ((float) toolbarLayout.uiScale / 100.0f);
+    if (persistent) // (round 190zg-c: the Interface size hint, once, after the window is up)
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this)] { if (safe != nullptr) safe->offerInterfaceSize(); });
 
     addChildComponent (chordNearHint);
     chordPanel.onMenu = [this] { showChordPanelMenu(); };
@@ -15599,3 +15601,5 @@ juce::Component* MainComponent::menuKeyPanel()
 }
 
 } // namespace lynx
+
+#include "ui/ScaleHint190zg.inc" // round 190zg-c: the one-time Interface size hint

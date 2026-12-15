@@ -56,15 +56,15 @@ inline juce::Colour onAccent { 0xffffffff };     // text/icons drawn on the acce
 inline juce::Colour selection { 0xffe5383b }; // = accent: selected notes/clips outline
 inline juce::Colour selectionFill { 0x2ee5383b };               // selection rectangles
 inline juce::Colour playhead { 0xffe5383b }; // = accent
-inline juce::Colour record { 0xffff3b3f };
-inline juce::Colour automation { 0xff4cc9c0 };                   // automation curves and clips
-inline juce::Colour info { 0xff6ea8fe };                         // secondary values (pan, links)
-inline juce::Colour ledOn { 0xff3ddc84 };                        // "active/unmuted" LEDs
+inline juce::Colour record { themes::fixed::record };
+inline juce::Colour automation { themes::fixed::automation };                   // automation curves and clips
+inline juce::Colour info { themes::fixed::info };                         // secondary values (pan, links)
+inline juce::Colour ledOn { themes::fixed::ledOn };                        // "active/unmuted" LEDs
 inline juce::Colour ledOff { 0xff3a3e47 };
-inline juce::Colour warning { 0xfff5b942 };                      // markers, missing items
-inline juce::Colour meterLow { 0xff3ddc84 };
-inline juce::Colour meterMid { 0xfff5c542 };
-inline juce::Colour meterClip { 0xffff3b3f };
+inline juce::Colour warning { themes::fixed::warning };                      // markers, missing items
+inline juce::Colour meterLow { themes::fixed::meterLow };
+inline juce::Colour meterMid { themes::fixed::meterMid };
+inline juce::Colour meterClip { themes::fixed::meterClip };
 // Round 190qh (D2-MX7, Options › Theme › "Own meter thresholds", a LYNX extra): where the track meters turn yellow and red
 // (dBFS). Off = each meter keeps its own (the Mixer's FL gradient: green to -18, yellow at -6, red from 0).
 inline bool meterZonesOwn = false;

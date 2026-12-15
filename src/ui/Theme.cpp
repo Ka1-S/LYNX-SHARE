@@ -43,6 +43,8 @@ namespace juce { extern unsigned long lynxX11WindowBackground; } // (JUCE fix 58
 #include "core/Song.h"
 #include "core/MiddleEllipsis.h"
 #include "core/TextSize.h"
+#include "ui/Notices.h"
+#include "ui/OpenLink.h"
 #include "core/UiFontChoice.h"
 #include "platform/Paths.h"
 #include "ui/CondensedFontData.h"
@@ -3024,6 +3026,9 @@ juce::AlertWindow* LookAndFeel::createAlertWindow (const juce::String& title, co
             alert->addButton (button3, 0, juce::KeyPress (juce::KeyPress::escapeKey));
         }
     }
+    // round 190zg-c (audit K-errors 992535): an error box that a wiki page explains gets a Help link to it
+    if (const auto page = lynx::ui::helpPageForBox (title); page.isNotEmpty())
+        alert->addHelpLink (lynx::tr ("Help"), lynx::tr ("Open the wiki page"), [page] { lynx::openWebLink (lynx::ui::wikiUrl (page)); });
     return alert;
 }
 
