@@ -79,7 +79,10 @@ python3 tools/i18n_tool.py terms --selftest
 An entry counts for a term when its English text contains the term (whole words, plural "s", case ignored); it is
 consistent when its translation contains the preferred term or a variant (word stems in inflected languages).
 "English left" counts multi-word entries whose translation is still the English text (names, units and acronyms
-excluded). CI (`.github/workflows/tests.yml`, job *Translations*) runs `lint all` and `terms`: a language may not get
+excluded). Some of them stay in English on purpose: plugin, preset, room, amp-model and mode-list names, FL / Live /
+BandLab names the language's glossary keeps, parameter names a plugin itself shows in English. Each language lists those
+in `docs/i18n/english-kept/<id>.txt` (one key per line, as written in the table, grouped under `#` comments; round
+190zc); an entry left in English that is not in that list is a string still to translate. CI (`.github/workflows/tests.yml`, job *Translations*) runs `lint all` and `terms`: a language may not get
 worse than the committed `terms-baseline.tsv`, so new strings must use the glossary terms; the existing backlog does
 not block. When you improve a language, run `--update-baseline` and commit the lower numbers.
 
