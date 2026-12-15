@@ -4863,8 +4863,8 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
     const auto automationsBefore = song.automations.size(); // (round 190od: FL's "clips use note colors")
     const auto mp3Before = gaplessmp3::snapshot (song); // (round 190zb_c: empty unless the LYNX extra is on)
     edit (song);
-    gaplessmp3::follow (song, mp3Before); // MP3 samples added by this edit play gapless (the LYNX extra; core/GaplessMp3.h)
     song.keepOnePattern(); // (round 190ea: what follows, and every listener, may read the current pattern)
+    gaplessmp3::follow (song, mp3Before); // MP3 samples added by this edit play gapless (the LYNX extra; core/GaplessMp3.h)
     newclipcolours::colourNew (song, channelsBefore, automationsBefore); // FL's theme option: new clips take note colours
     mixerops::keepCurrentLast (song); // (round 190mv: FL's Current track stays the last mixer track)
     // round 190ne (core/TrackClips.h): a track clip goes with its last clip, in this undo step (ordinary patterns stay, as

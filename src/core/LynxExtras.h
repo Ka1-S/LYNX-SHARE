@@ -543,7 +543,7 @@ inline constexpr Item items[] = {
       "ui-options.txt:pianoRollUndoItems" },
     // round 190zb (audit F-captureMidi:4.0:75b034, core/CaptureCue.h): on by default (a dot only, no gesture)
     { "record.captureReady", TR_NOOP ("Recording"), TR_NOOP ("Dot on Record when Capture MIDI has notes (LYNX)"),
-      TR_NOOP ("A small dot on the Record button shows that notes were played without recording since the last Capture MIDI (Ctrl+Shift+Alt+R), as Ableton Live lights its Capture button. FL Studio has no such dot: switch this off for FL's look. Its only switch is here."),
+      TR_NOOP ("A small dot on the Record button shows that notes were played without recording since the last Capture MIDI, as Ableton Live lights its Capture button. FL Studio has no such dot: switch this off for FL's look. Its only switch is here."),
       "ui-options.txt:captureReadyCue" },
     // round 190zb (audit F-stepEdit:1.0:b1136e, core/StepEdit.h): off by default (Number pad 1-9 select patterns in FL)
     { "stepEdit.lengthKeys", TR_NOOP ("Recording"), TR_NOOP ("Number pad keys set the step edit length (LYNX)"),

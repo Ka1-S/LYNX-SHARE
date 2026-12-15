@@ -61,7 +61,7 @@ inline int exportTo (const juce::File& folder, const juce::File& zip, juce::Stri
                                 juce::Time::getCurrentTime().toISO8601 (true).toStdString(), files.size());
     const auto manifestFile = juce::File::createTempFile (".txt");
     manifestFile.replaceWithText (juce::String::fromUTF8 (text.data(), (int) text.size()));
-    builder.addFile (manifestFile, 9, juce::String (manifestName.data(), manifestName.size()));
+    builder.addFile (manifestFile, 9, juce::String::fromUTF8 (manifestName.data(), (int) manifestName.size()));
     const auto temp = zip.getSiblingFile (zip.getFileName() + ".part");
     bool ok = false;
     {
@@ -84,7 +84,7 @@ inline int exportTo (const juce::File& folder, const juce::File& zip, juce::Stri
 inline int countImportable (const juce::File& zipFile, juce::String& version, juce::String& error)
 {
     juce::ZipFile zip (zipFile);
-    const auto manifestIndex = zip.getIndexOfFileName (juce::String (manifestName.data(), manifestName.size()), true);
+    const auto manifestIndex = zip.getIndexOfFileName (juce::String::fromUTF8 (manifestName.data(), (int) manifestName.size()), true);
     std::string fromVersion;
     if (manifestIndex < 0)
     {
@@ -114,7 +114,7 @@ inline int stageImport (const juce::File& zipFile, const juce::File& folder, std
     juce::String version;
     if (countImportable (zipFile, version, error) < 0)
         return 0;
-    const auto staging = folder.getChildFile (juce::String (pendingFolder.data(), pendingFolder.size()));
+    const auto staging = folder.getChildFile (juce::String::fromUTF8 (pendingFolder.data(), (int) pendingFolder.size()));
     if (staging.isDirectory())
         staging.deleteRecursively();
     if (! staging.createDirectory())
@@ -148,7 +148,7 @@ inline int stageImport (const juce::File& zipFile, const juce::File& folder, std
     note.processStart = processStart;
     note.from = zipFile.getFileName().toStdString();
     const auto noteText = formatPending (note);
-    if (staged == 0 || ! staging.getChildFile (juce::String (pendingNote.data(), pendingNote.size())).replaceWithText (juce::String::fromUTF8 (noteText.data(), (int) noteText.size())))
+    if (staged == 0 || ! staging.getChildFile (juce::String::fromUTF8 (pendingNote.data(), (int) pendingNote.size())).replaceWithText (juce::String::fromUTF8 (noteText.data(), (int) noteText.size())))
     {
         staging.deleteRecursively();
         error = tr ("{0} holds no settings LYNX SHARE can use", { zipFile.getFileName() });
@@ -162,8 +162,8 @@ inline int stageImport (const juce::File& zipFile, const juce::File& folder, std
 // import <when>". Returns the number of files applied (0: nothing staged, or not yet).
 inline int applyPending (const juce::File& folder, const std::function<bool (std::uint32_t, std::uint64_t)>& running, const juce::String& when)
 {
-    const auto staging = folder.getChildFile (juce::String (pendingFolder.data(), pendingFolder.size()));
-    const auto noteFile = staging.getChildFile (juce::String (pendingNote.data(), pendingNote.size()));
+    const auto staging = folder.getChildFile (juce::String::fromUTF8 (pendingFolder.data(), (int) pendingFolder.size()));
+    const auto noteFile = staging.getChildFile (juce::String::fromUTF8 (pendingNote.data(), (int) pendingNote.size()));
     if (! noteFile.existsAsFile())
         return 0;
     const auto note = parsePending (noteFile.loadFileAsString().toStdString());
@@ -193,7 +193,7 @@ inline int applyPending (const juce::File& folder, const std::function<bool (std
     staging.deleteRecursively();
     const auto done = "from=" + note.from + "\nbefore=" + (before.isDirectory() ? before.getFileName().toStdString() : std::string()) + "\nfiles="
                       + std::to_string (applied) + "\n";
-    safewrite::replaceWithText (folder.getChildFile (juce::String (doneNote.data(), doneNote.size())), juce::String::fromUTF8 (done.data(), (int) done.size()));
+    safewrite::replaceWithText (folder.getChildFile (juce::String::fromUTF8 (doneNote.data(), (int) doneNote.size())), juce::String::fromUTF8 (done.data(), (int) done.size()));
     return applied;
 }
 

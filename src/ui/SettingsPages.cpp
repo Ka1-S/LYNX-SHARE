@@ -1246,7 +1246,7 @@ private:
         {
             const auto name = cacheview::nameOf (k);
             const auto size = cacheview::sizeText (sizes.of (k));
-            parts.add (tr (juce::String (name.data(), name.size())) + ": " + juce::String (size.data(), (int) size.size()));
+            parts.add (tr (juce::String::fromUTF8 (name.data(), (int) name.size())) + ": " + juce::String::fromUTF8 (size.data(), (int) size.size()));
         }
         styleNote (cacheSizes, parts.joinIntoString (" · ") + "\n"
                                    + tr ("Clear deletes copies LYNX SHARE makes again when needed. Video sound tracks and ADR takes stay: projects play them."));
@@ -1302,7 +1302,7 @@ private:
                         const auto sizes = cacheview::measure();
                         juce::MessageManager::callAsync ([safe, freed, sizes] {
                             const auto text = cacheview::sizeText (freed);
-                            ui::postHint ({ tr ("Cache cleared: {0} freed", { juce::String (text.data(), (int) text.size()) }), {}, false, false }, 6000);
+                            ui::postHint ({ tr ("Cache cleared: {0} freed", { juce::String::fromUTF8 (text.data(), (int) text.size()) }), {}, false, false }, 6000);
                             if (safe == nullptr)
                                 return;
                             safe->cacheBusy = false;

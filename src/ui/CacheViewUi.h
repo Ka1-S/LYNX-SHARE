@@ -22,7 +22,7 @@ inline juce::File folderFor (Kind k)
     if (k == Kind::sampleCopies)
         return SampleLibrary::cacheFolder();
     const auto name = folderOf (k);
-    return platform::cacheFolder (juce::String (name.data(), name.size()));
+    return platform::cacheFolder (juce::String::fromUTF8 (name.data(), (int) name.size()));
 }
 
 struct Sizes
@@ -83,7 +83,7 @@ inline std::int64_t clear()
 // The budget: read at start (budgetFile in `settingsFolder`), changed by the view (written only when it changes)
 inline void loadBudget (const juce::File& settingsFolder)
 {
-    const auto file = settingsFolder.getChildFile (juce::String (budgetFile.data(), budgetFile.size()));
+    const auto file = settingsFolder.getChildFile (juce::String::fromUTF8 (budgetFile.data(), (int) budgetFile.size()));
     budgetGb() = file.existsAsFile() ? parseBudgetGb (file.loadFileAsString().toStdString()) : defaultBudgetGb;
 }
 
@@ -93,7 +93,7 @@ inline void setBudget (const juce::File& settingsFolder, int gb)
     if (budgetGb().load() == gb)
         return;
     budgetGb() = gb;
-    safewrite::replaceWithText (settingsFolder.getChildFile (juce::String (budgetFile.data(), budgetFile.size())), juce::String (gb) + "\n");
+    safewrite::replaceWithText (settingsFolder.getChildFile (juce::String::fromUTF8 (budgetFile.data(), (int) budgetFile.size())), juce::String (gb) + "\n");
     // (the copies are pruned to it once a session, in the background, as before: from the next start on; Clear empties now)
 }
 } // namespace lynx::cacheview
