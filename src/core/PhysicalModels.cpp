@@ -1511,6 +1511,7 @@ public:
             p[i] = std::isfinite (channel.modelParams[i]) ? channel.modelParams[i] : 0.0f;
         mailbox.write (p);
         pitchCents.store (channel.sampler.pitch * 100.0f);
+        endGrid.store (channel.engineRev >= 18, std::memory_order_relaxed); // (round 190yu, see render)
     }
 
     // automation (round 168p): the clip's 0…1 over the knob's range, taken at the next hit (as the page's knobs)
@@ -1562,6 +1563,7 @@ public:
         t = 0.0;
         sounding = true;
         silentFor = 0;
+        sinceHit = 0;
     }
 
     void noteOff (int) noexcept override {}
@@ -1587,6 +1589,28 @@ public:
             slide.advanceFirst ((float) n); // (round 190jv: moved before it renders; FL's steps, core/HostSlide.h)
         if (const auto shift = noteCents + slide.cents; shift != 0.0f) // FL's Final.Pitch: 2^(clamp(T, ±12)/12)
             rate *= std::exp2 (std::clamp ((double) shift / 100.0, -12.0, 12.0) / 12.0);
+        if (endGrid.load (std::memory_order_relaxed))
+        {
+            // Round 190yu (ChannelDef::engineRev 18): the end test runs every 512 samples counted from the hit, not at the
+            // end of each host block. When the voice stops, its loops, noise and resampler hold their state into the next
+            // hit, so a test on the host's block grid made the next hit start from a state that depended on the block
+            // size (ESR −46 dB between blocks 32 and 512); on a grid of the voice's own samples every block size gives
+            // the same samples
+            for (int done = 0; done < n;)
+            {
+                const auto m = std::min (n - done, endEvery - (int) (sinceHit % endEvery));
+                renderResampled (source, rate, hostRate, position, left + done, right + done, m, gl * 0.70710678f, gr * 0.70710678f,
+                                 previous, current);
+                done += m;
+                sinceHit += m;
+                if (sinceHit % endEvery == 0 && gain < 1e-5 && std::abs (current[0]) < 1e-6f)
+                {
+                    sounding = false;
+                    break;
+                }
+            }
+            return;
+        }
         renderResampled (source, rate, hostRate, position, left, right, n, gl * 0.70710678f, gr * 0.70710678f, previous, current);
         // the voice ends when the hold gain has decayed and the bank is quiet
         if (gain < 1e-5 && std::abs (current[0]) < 1e-6f)
@@ -1786,6 +1810,9 @@ private:
     double hostRate = 48000.0, position = 1.0;
     std::array<float, 2> previous {}, current {};
     int silentFor = 0;
+    std::atomic<bool> endGrid { false }; // round 190yu: the end test on the voice's own 512-sample grid (revision 18)
+    static constexpr int endEvery = 512;
+    long long sinceHit = 0;
 };
 
 // ---------------------------------------------------------------------------

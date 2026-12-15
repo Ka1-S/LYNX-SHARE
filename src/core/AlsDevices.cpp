@@ -357,6 +357,11 @@ bool glueToCrest (const Element& device, EffectSlot& slot, Notes& notes, SideInp
     // round 190y3 (live-rows §8): Range >= 50 (Crest's Range at its top) has no limit, as in Live (78.6 dB of reduction
     // measured on 190cz z3 where Crest stopped at 60); on for every Glue, so an automated Range crossing 50 opens too
     p[rangeOpen] = 1.0f;
+    // round 190yu: Live's own clamp of the Glue's input at ±20 (+26 dBFS) and its deeper reduction past 11.5 dB (Crest's
+    // hidden liveGlue: 1). Range 50 … 60 keeps the clamp only (0.5): there Live's reduction stays 0.7 … 1.4 dB under Range
+    // >= 60's at 54 … 78 dB (190cz z3 d400 / d500), about what the deeper law adds
+    const auto liveRange = manual (device, "Range", 70.0);
+    p[liveGlue] = liveRange >= 50.0 && liveRange < 60.0 ? 0.5f : 1.0f;
     p[knee] = linValue (glue.kneeDb, 0.0, 72.0);
     p[output] = linValue (manual (device, "Makeup", 0.0), -36.0, 36.0); // [DATA: 0 … 20 dB]
     p[autoGain] = 0.0f;
@@ -599,7 +604,8 @@ bool reverbToAtrium (const Element& device, EffectSlot& slot, Notes& notes)
         notes.approximated.push_back ("high filter as a low pass (Atrium damps with a decay multiplier)");
     // [MEASURED 190cz r00–r03: Live's tail energy grows with Decay, −16.7 / −11.5 / −8.3 dB at 1 / 2.5 / 5 s (fully
     // wet); Atrium's stays at −3.7 dB] → round 190xx: Atrium's Live law (hidden liveLaw) trims the wet level with Decay
-    p[(std::size_t) verbs::atrium::liveLaw] = 1.0f;
+    // round 190yu: 2 = also Live's slow diffusion build, its C80 and its narrower side (LynxVerbs.cpp, AtriumFx)
+    p[(std::size_t) verbs::atrium::liveLaw] = 2.0f;
     return true;
 }
 

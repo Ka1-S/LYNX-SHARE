@@ -56,10 +56,15 @@ public:
     void jump (double songBeats) noexcept; // song position changed while playing
     void setParam (int k, int raw) noexcept; // FL parameter k (0…358), raw value
     void render (const float* in, float* out, int n) noexcept; // interleaved stereo; in may equal out
+    // Round 190yy (d16fe6): keepStart() remembers the engine as it is now (call it off the audio thread, after the set-up);
+    // restart() puts every runtime state back there without allocating (FL's "Reset plugins on transport": the plugin as
+    // newly loaded, so a playback after it is the export's samples). Without keepStart() restart() does nothing.
+    void keepStart();
+    void restart() noexcept;
 
 private:
     struct Impl;
-    std::unique_ptr<Impl> d;
+    std::unique_ptr<Impl> d, start;
 };
 
 // ---- The editable state (round 173d3: FL's unit page and articulator editor) --------------------------------------

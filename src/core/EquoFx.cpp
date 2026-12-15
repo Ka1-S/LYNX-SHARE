@@ -861,12 +861,27 @@ public:
     }
 
     void reset() noexcept override { engine.reset(); }
+    // Round 190yy (d16fe6): FL's "Reset plugins on transport" (and Stop sound) gives the plugin as newly loaded: the motion
+    // smoother back at its construction states and the render's silent run before the first sample again, so playback
+    // from there is the export's samples (a playback runs EQUO while stopped, its smoother gliding). An export resets a
+    // plugin that has not run yet: nothing changes there
+    void transportReset() noexcept override
+    {
+        engine.reset();
+        engine.startFromConstruction();
+        primed = false;
+        wasPlaying = false;
+    }
     // Round 190ym (EffectSlot::engineRev 10): FL's Flush when playback starts (FL sends it to every plug-in as the transport
     // starts, an export included): filters cleared, the gains jump to their targets (Engine::flush). FL's /R renders of
     // the EQUO factory presets (audit035 bank) start at full level and null against LYNX at −82 dB after the first
     // ~1000 samples, where LYNX's gains ramped up from 0 (FL / LYNX 222× at sample 0). Older slots keep the ramp.
     void setPlaying (bool on) noexcept override { playing = on; }
-    void setEngineRev (int rev) noexcept override { flushOnPlay = rev >= 10; }
+    void setEngineRev (int rev) noexcept override
+    {
+        flushOnPlay = rev >= 10;
+        preRoll = rev >= 18;
+    }
 
     // the editor drew in the band table: the running engine glides to the new values
     bool acceptState (const std::vector<std::uint8_t>& bytes) noexcept override
@@ -905,7 +920,23 @@ public:
         if (bpm > 0)
             engine.setSamplesPerTick (rate * 60.0 / (bpm * 96.0)); // FL's default 96 ticks per beat (not confirmed)
         if (flushOnPlay && playing && ! wasPlaying)
+        {
             engine.flush(); // round 190ym
+            // Round 190yu (EffectSlot::engineRev 18): after that flush FL's render runs the plug-in on silence before the
+            // song's first sample (1024...2304 samples, varying between FL runs; 1536 here), its motion smoother ticking
+            // through it, so the band values glide on from where that silence left them (Vowels, Stereo separation,
+            // Vocals enhancer, Random bank: ESR -17...-28 -> -35...-46 dB; the rest of the gap follows FL's run length)
+            if (preRoll && ! primed)
+            {
+                primed = true;
+                for (int done = 0; done < warmUpSamples; done += 512)
+                {
+                    zeros.fill (0.0f);
+                    zeros2.fill (0.0f);
+                    engine.process (zeros.data(), zeros2.data(), std::min (512, warmUpSamples - done), nullptr, nullptr);
+                }
+            }
+        }
         wasPlaying = playing;
         engine.process (left, right, n, sendLeft, sendRight);
     }
@@ -918,6 +949,9 @@ private:
     StateHandoff<State> incoming;
     bool valid = false, haveParams = false;
     bool playing = false, wasPlaying = false, flushOnPlay = false; // (round 190ym)
+    static constexpr int warmUpSamples = 1536;
+    bool preRoll = false, primed = false; // (round 190yu)
+    std::array<float, 512> zeros {}, zeros2 {};
     double rate = 44100.0;
     float *sendLeft = nullptr, *sendRight = nullptr;
     EffectParams lastParams {};

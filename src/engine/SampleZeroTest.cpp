@@ -399,8 +399,10 @@ juce::String AudioEngine::sampleZeroSelfTest (const std::function<void (const ju
         // known, by design (reported, not failed; BUGS.md of round 190rp): Pocket Spreader reports its longest delay as
         // FL does (FL's render leads by it too: its dry path is not delayed, so the start of a burst is trimmed off);
         // Pitch Shifter's two crossfaded taps sit at different delays and it reports their mean; Emphasis reports FL's
-        // engine figure (2592 at 48 kHz) and its output peaks 8 samples later
-        const auto known = c.name.startsWith ("Pocket Spreader") || c.name.startsWith ("Pitch Shifter") || c.name.startsWith ("Emphasis (");
+        // engine figure (2592 at 48 kHz) and its output peaks 8 samples later; Pocket Gate (effect revision 18, round
+        // 190yu) reports FLM's 256-sample ring while it plays 255 late, as FL does (FL's render of the preset is 1 early)
+        const auto known = c.name.startsWith ("Pocket Spreader") || c.name.startsWith ("Pitch Shifter") || c.name.startsWith ("Emphasis (")
+                           || c.name.startsWith ("Pocket Gate");
         auto& sink = known ? knownIssues : allProblems;
         if (exportMatch < 0.5f || playMatch < 0.5f)
             unmeasured.add (c.name);

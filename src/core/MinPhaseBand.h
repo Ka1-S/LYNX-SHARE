@@ -112,7 +112,17 @@ inline void sixParams (double gDb, double r, int n, double& e, double& k6, doubl
 // moves its gain (narrow / deep cuts most: 1.7 dB at the edges of a 24 dB/oct band 300 – 900 Hz at −30 dB): the
 // band becomes the linear shape 1 + (G − 1)·A at ω_l / k, ω_h · k. k and G from the measured table (trilinear in
 // slope, gain dB and log r; beyond r = 80 the change fades out by r = 320 [model]; mixed slopes use their mean [model])
-inline void narrowAdjust (double& wl, double& wh, int ml, int mh, double& g) noexcept
+// round 190yu (D4, CPU, exact): the part of narrowAdjust that depends on the crossovers only (Prism designs again at
+// every gain step with the same Ω_l / Ω_h: its logarithms were worked out each time); the same doubles from the same
+// operations, kept per (Ω_l, Ω_h)
+struct NarrowRatioCache
+{
+    double wl = std::numeric_limits<double>::quiet_NaN(), wh = std::numeric_limits<double>::quiet_NaN();
+    double lr = 0.0, rt = 0.0, fade = 0.0;
+    int ri = 0;
+};
+
+inline void narrowAdjust (double& wl, double& wh, int ml, int mh, double& g, NarrowRatioCache* cache = nullptr) noexcept
 {
     using namespace detail;
     if (wl <= 0.0 || wh <= 0.0 || ml < 2 || mh < 2 || g <= 0.0)
@@ -126,12 +136,25 @@ inline void narrowAdjust (double& wl, double& wh, int ml, int mh, double& g) noe
     while (gi < narrowGains - 2 && gd > narrowGainAxis[gi + 1])
         ++gi;
     const auto gt = (gd - narrowGainAxis[gi]) / (narrowGainAxis[gi + 1] - narrowGainAxis[gi]);
-    const auto lr = std::log (std::max (wh / wl, narrowRatioAxis[0]));
+    double lr, rt, fade;
     int ri = 0;
-    while (ri < narrowRatios - 2 && lr > std::log (narrowRatioAxis[ri + 1]))
-        ++ri;
-    const auto rt = std::min (1.0, (lr - std::log (narrowRatioAxis[ri])) / (std::log (narrowRatioAxis[ri + 1]) - std::log (narrowRatioAxis[ri])));
-    const auto fade = 1.0 - std::clamp ((lr - std::log (narrowRatioAxis[narrowRatios - 1])) / std::log (4.0), 0.0, 1.0);
+    if (cache != nullptr && cache->wl == wl && cache->wh == wh)
+    {
+        lr = cache->lr;
+        ri = cache->ri;
+        rt = cache->rt;
+        fade = cache->fade;
+    }
+    else
+    {
+        lr = std::log (std::max (wh / wl, narrowRatioAxis[0]));
+        while (ri < narrowRatios - 2 && lr > std::log (narrowRatioAxis[ri + 1]))
+            ++ri;
+        rt = std::min (1.0, (lr - std::log (narrowRatioAxis[ri])) / (std::log (narrowRatioAxis[ri + 1]) - std::log (narrowRatioAxis[ri])));
+        fade = 1.0 - std::clamp ((lr - std::log (narrowRatioAxis[narrowRatios - 1])) / std::log (4.0), 0.0, 1.0);
+        if (cache != nullptr)
+            *cache = { wl, wh, lr, rt, fade, ri };
+    }
     const auto look = [&] (const float (&t)[narrowSlopes][narrowGains][narrowRatios]) noexcept {
         double v = 0.0;
         for (int a = 0; a < 2; ++a)
@@ -300,9 +323,21 @@ public:
         }
         std::array<std::complex<double>, 8> zeros {}, poles {};
         int nz = 0, np = 0;
+        // round 190yu (D4, CPU, exact): std::polar (r, θ) is (r · cos θ, r · sin θ); the angles here repeat at every gain
+        // step, so their cosines and sines (the same calls on the same θ) are kept and only the products are made again
         const auto butterworth = [&] (double radius, std::array<std::complex<double>, 8>& out, int& k0, int order) {
+            auto& trig = butterTrig[(std::size_t) order];
+            if (! butterHave[(std::size_t) order])
+            {
+                for (int k = 0; k < order; ++k)
+                {
+                    const auto theta = pi * (2.0 * k + order + 1.0) / (2.0 * order);
+                    trig[(std::size_t) k] = { std::cos (theta), std::sin (theta) };
+                }
+                butterHave[(std::size_t) order] = true;
+            }
             for (int k = 0; k < order; ++k)
-                out[(std::size_t) k0++] = std::polar (radius, pi * (2.0 * k + order + 1.0) / (2.0 * order));
+                out[(std::size_t) k0++] = { radius * trig[(std::size_t) k][0], radius * trig[(std::size_t) k][1] };
         };
         // round 190px (perf 7): the poles, and so their sections, depend on the crossovers and their orders only, not on
         // g: Prism's dynamic bands design again at every gain step, so they are worked out once per (wl, wh, nl, nh) and
@@ -329,14 +364,28 @@ public:
             const auto sq = std::sqrt (std::complex<double> (b.real() * b.real() - 4.0 * rho, 0.0));
             const auto q = -0.5 * (b + sq); // b > 0, so b + √D never cancels
             const std::complex<double> t[2] { q / rho, 1.0 / q };
-            for (const auto& tr : t)
+            for (int ti = 0; ti < 2; ++ti)
             {
+                const auto& tr = t[ti];
                 // s^{2n} = (−1)^n · t · Ω_l^{2n}: 2n solutions on a circle, the left-half-plane ones kept
                 const auto radius = wl * std::pow (std::abs (tr), 0.5 / n);
                 const auto phase = std::arg (tr) + (n % 2 != 0 ? pi : 0.0);
+                // (round 190yu: a real t, the usual case, gives the same phase at every gain step: its angles' cosines and
+                //  sines are kept per root, as above)
+                auto& trig = zeroTrig[(std::size_t) ti];
+                if (! (zeroPhase[(std::size_t) ti] == phase && zeroOrder[(std::size_t) ti] == n))
+                {
+                    for (int k = 0; k < 2 * n && k < 8; ++k)
+                    {
+                        const auto theta = (phase + 2.0 * pi * k) / (2.0 * n);
+                        trig[(std::size_t) k] = { std::cos (theta), std::sin (theta) };
+                    }
+                    zeroPhase[(std::size_t) ti] = phase;
+                    zeroOrder[(std::size_t) ti] = n;
+                }
                 for (int k = 0; k < 2 * n && nz < 8; ++k)
                 {
-                    const auto s = std::polar (radius, (phase + 2.0 * pi * k) / (2.0 * n));
+                    const std::complex<double> s { radius * trig[(std::size_t) k][0], radius * trig[(std::size_t) k][1] };
                     if (s.real() < 0.0)
                         zeros[(std::size_t) nz++] = s;
                 }
@@ -384,7 +433,7 @@ public:
         if (! lowSix && ! highSix)
         {
             if (narrow152) // round 152: the measured narrow-band law
-                narrowAdjust (wl, wh, ml, mh, g);
+                narrowAdjust (wl, wh, ml, mh, g, &narrowCache);
             design (wl, wh, std::max (1, ml / 2), std::max (1, mh / 2), g);
             return;
         }
@@ -579,5 +628,13 @@ private:
     std::array<int, 2> poleOrders { 0, 0 };
     std::array<Analog, 4> keptDen {};
     int keptSections = 0;
+    // round 190yu: the kept cosines / sines of the Butterworth angles per order and of the middle band's zero angles per
+    // root (with the phase and order they were made for), and narrowAdjust's crossover part
+    std::array<std::array<std::array<double, 2>, 8>, 9> butterTrig {};
+    std::array<bool, 9> butterHave {};
+    std::array<std::array<std::array<double, 2>, 8>, 2> zeroTrig {};
+    std::array<double, 2> zeroPhase { std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN() };
+    std::array<int, 2> zeroOrder { 0, 0 };
+    NarrowRatioCache narrowCache;
 };
 } // namespace lynx::minphase

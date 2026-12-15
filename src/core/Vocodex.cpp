@@ -2742,11 +2742,11 @@ public:
         delete retired.exchange (nullptr);
         rate = sr;
         if (runsEngine())
-            cur->engine.prepare (cur->st, sr, chunk, cur->st.draft());
+            cur->engine.prepare (cur->st, sr, chunk, draftOf (cur->st));
         if (runsEngine() && live) // (round 190pt: the engine a control change is set up in)
         {
             cur->spare = std::make_unique<Engine>();
-            cur->spare->prepare (cur->st, sr, chunk, cur->st.draft());
+            cur->spare->prepare (cur->st, sr, chunk, draftOf (cur->st));
         }
         if (carrier != nullptr)
             carrier->prepare (sr);
@@ -2755,6 +2755,35 @@ public:
         for (auto& e : sgEffects)
             e->prepare (sr);
     }
+
+    // Round 190yu (EffectSlot::engineRev 18): FL's render runs the plug-in on silence before the song's first sample
+    // (1024...2304 samples; 1536 here), so the band ramps and the Soundgoodizer stage start from where that silence left
+    // them (Default and the own-input presets: head ESR -30 -> -88 dB). The internal carrier synth does not move through
+    // it (FL's renders match only with the carrier starting at the song's first sample): it gets silence here
+    void warmUp (double bpm) noexcept
+    {
+        if (! runsEngine())
+            return;
+        std::fill (zeros.begin(), zeros.end(), 0.0f);
+        for (int done = 0; done < warmUpSamples; done += chunk)
+        {
+            const int len = std::min (chunk, warmUpSamples - done);
+            cur->engine.process (zeros.data(), zeros.data(), zeros.data(), outBuf.data(), len);
+            float* L = modBuf.data();
+            float* R = modBuf.data() + chunk;
+            std::fill (L, L + 2 * chunk, 0.0f);
+            sgEngine.process (L, R, len);
+            for (std::size_t i = 0; i < sgEffects.size(); ++i)
+                sgEffects[i]->process (L, R, len, sgSlots[i].params, bpm);
+        }
+    }
+
+    // Round 190yu (EffectSlot::engineRev 18): FL renders with its "HQ" process mode, in which Vocodex runs without Draft
+    // (no octave levels, no 16-frame re-blocking) whatever the state's Draft button says; live playback follows the
+    // button. Every factory preset with Draft on was 85 samples late and decorrelated above ~400 Hz against FL's /R
+    // renders; rendered without Draft, Default nulls at -88.9 dB
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
+    bool draftOf (const State& s) const noexcept { return s.draft() && ! (engineRev >= 18 && offlineRendering()); }
 
     void reset() noexcept override
     {
@@ -2827,6 +2856,12 @@ public:
         const State* state = &cur->st;
         if (auto* s = dynamic_cast<SytrusCarrier*> (carrier.get()))
             s->setTempo (bpm);
+        if (! primed)
+        {
+            primed = true;
+            if (engineRev >= 18)
+                warmUp (bpm);
+        }
 
         for (int done = 0; done < n; done += chunk)
         {
@@ -2912,11 +2947,11 @@ public:
                 return false;
             auto next = std::make_unique<Running>();
             next->st = *s;
-            next->engine.prepare (next->st, rate, chunk, next->st.draft());
+            next->engine.prepare (next->st, rate, chunk, draftOf (next->st));
             if (live)
             {
                 next->spare = std::make_unique<Engine>();
-                next->spare->prepare (next->st, rate, chunk, next->st.draft());
+                next->spare->prepare (next->st, rate, chunk, draftOf (next->st));
             }
             pending.store (next.release(), std::memory_order_release);
             accepted = *s;
@@ -2951,6 +2986,9 @@ private:
     std::unique_ptr<Carrier> carrier;
     std::shared_ptr<const hlfx::MaximusPreset> sgPreset;
     hlfx::MaximusProcessor sgEngine;
+    static constexpr int warmUpSamples = 1536;
+    int engineRev = 0; // (round 190yu: Draft off in exports and the start-up warm-up from 18)
+    bool primed = false;
     std::vector<EffectSlot> sgSlots;
     std::vector<std::unique_ptr<Effect>> sgEffects;
     std::vector<float> ownBuf, modBuf, carBuf, outBuf, zeros;

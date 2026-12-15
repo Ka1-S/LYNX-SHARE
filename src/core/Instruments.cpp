@@ -162,6 +162,7 @@ struct DrumVoice
     int age = 0;            // samples since the hit
     float panL = 1.0f, panR = 1.0f; // the note's own pan (issue #63)
     double pitchRatio = 1.0;        // the note's fine pitch
+    Noise noise;                    // round 190yu (ChannelDef::engineRev 18): the voice's own noise (snare / hat / clap)
 };
 
 void voicePan (float pan, float& left, float& right) noexcept;
@@ -200,6 +201,7 @@ public:
         }
         if (changed)
             version.fetch_add (1);
+        sampleExact.store (channel.engineRev >= 18, std::memory_order_relaxed); // (round 190yu, see render)
     }
 
     // automation and links (AutomationTargetKind::channelParam with the parameter's index), 0…1 over its range
@@ -231,6 +233,11 @@ public:
         }
 
         *target = {};
+        if (sampleExact.load (std::memory_order_relaxed)) // round 190yu: the voice's noise starts from a draw of the instrument's generator at the hit
+        {
+            noiseGen.next();
+            target->noise.state = noiseGen.state | 1u;
+        }
         target->active = true;
         target->level = 1.0f;
         target->velocity = velocity;
@@ -258,20 +265,53 @@ public:
             v.active = false;
     }
 
+    // Round 190yu (ChannelDef::engineRev 18): a voice ends at the sample its level falls below 0.0005 (before: at the
+    // end of the host's block, so it sounded on for up to a block and the next hit's noise started further along the
+    // shared generator), and each voice draws its noise from its own generator (before: the voices took turns on the
+    // instrument's one, a block each, so overlapping hits shared the noise by block). Every host block size then gives
+    // the same samples (Kick ESR −72.6 dB, Snare / Hat / Clap +2 … +3 dB between blocks 32 and 512 before).
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
         take();
+        exactVoices = sampleExact.load (std::memory_order_relaxed);
+        // Round 190yu (revision 18): the noise's high pass keeps its corner in Hz (the Tone coefficient is the one at
+        // 44.1 kHz: a^(44100 / rate)) and the white noise keeps its level per Hz (× √(rate / 44100)); before, both were
+        // per sample, so at 96 kHz the corner sat an octave higher and the noise 3.4 dB lower in every band
+        if (! exactVoices)
+            hpCoef = settings.highPass, noiseGain = 1.0f;
+        else if (hpFrom != settings.highPass || hpRate != sampleRate)
+        {
+            hpFrom = settings.highPass, hpRate = sampleRate;
+            hpCoef = (float) std::pow ((double) settings.highPass, 44100.0 / sampleRate);
+            noiseGain = (float) std::sqrt (sampleRate / 44100.0);
+        }
         const auto level = settings.level;
         for (auto& v : voices)
         {
             if (! v.active)
                 continue;
 
-            for (int i = 0; i < n; ++i)
+            // round 190yy: the loop is built per drum and revision (the same samples; no switch or revision test per sample)
+            switch (kind)
             {
-                const auto s = nextSample (v) * v.velocity * level; // (Level 100 % = × 1: exact)
-                left[i] += s * gl * v.panL;
-                right[i] += s * gr * v.panR;
+                case InstrumentKind::kick: exactVoices ? voiceLoop<InstrumentKind::kick, true> (v, left, right, n, gl, gr, level)
+                                                       : voiceLoop<InstrumentKind::kick, false> (v, left, right, n, gl, gr, level); break;
+                case InstrumentKind::snare: exactVoices ? voiceLoop<InstrumentKind::snare, true> (v, left, right, n, gl, gr, level)
+                                                        : voiceLoop<InstrumentKind::snare, false> (v, left, right, n, gl, gr, level); break;
+                case InstrumentKind::hat: exactVoices ? voiceLoop<InstrumentKind::hat, true> (v, left, right, n, gl, gr, level)
+                                                      : voiceLoop<InstrumentKind::hat, false> (v, left, right, n, gl, gr, level); break;
+                case InstrumentKind::clap: exactVoices ? voiceLoop<InstrumentKind::clap, true> (v, left, right, n, gl, gr, level)
+                                                       : voiceLoop<InstrumentKind::clap, false> (v, left, right, n, gl, gr, level); break;
+                default:
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const auto s = nextSample (v) * v.velocity * level; // (Level 100 % = × 1: exact)
+                        left[i] += s * gl * v.panL;
+                        right[i] += s * gr * v.panR;
+                        if (exactVoices && v.level < 0.0005f)
+                            break;
+                    }
+                    break;
             }
 
             if (v.level < 0.0005f)
@@ -289,6 +329,74 @@ public:
     }
 
 private:
+    // one voice over a block (round 190yy): nextSample's arithmetic for drum K at revision 18 or later (Exact) or before,
+    // on copies of the voice and of the settings it reads (the output's float stores cannot alias them, so they stay in
+    // registers), written back after the block
+    template <InstrumentKind K, bool Exact>
+    void voiceLoop (DrumVoice& voice, float* left, float* right, int n, float gl, float gr, float level) noexcept
+    {
+        DrumVoice v = voice;
+        auto gen = noiseGen;
+        const auto minHz = settings.minHz;
+        const auto sweep = sweepHz;
+        const auto rate = sampleRate;
+        const auto tau = twoPi;
+        const auto body = settings.body;
+        const auto snap = settings.snap;
+        const auto spread = settings.spreadMs;
+        const auto burstEnd = burstMs;
+        const auto down = decay;
+        const auto pitchDown = pitchDecay;
+        const auto hp = hpCoef;
+        const auto gain = noiseGain;
+        const auto highPassOf = [hp] (DrumVoice& d, float x) noexcept { // (highPass)
+            const auto y = hp * (d.filterState + x - d.lastNoise);
+            d.lastNoise = x;
+            d.filterState = y;
+            return y;
+        };
+        const auto source = [&] () noexcept { return Exact ? gain * v.noise.next() : gen.next(); };
+        for (int i = 0; i < n; ++i)
+        {
+            float out;
+            if constexpr (K == InstrumentKind::kick)
+            {
+                const auto hz = (minHz + sweep * v.pitchEnv) * v.pitchRatio;
+                v.phase += tau * hz / rate;
+                out = (float) std::sin (v.phase) * v.level;
+            }
+            else if constexpr (K == InstrumentKind::snare)
+            {
+                const auto hz = (minHz + sweep * v.pitchEnv) * v.pitchRatio;
+                v.phase += tau * hz / rate;
+                const auto tone = (float) std::sin (v.phase) * (float) v.pitchEnv;
+                const auto noise = highPassOf (v, source());
+                out = (body * tone + snap * noise) * v.level;
+            }
+            else if constexpr (K == InstrumentKind::hat)
+                out = 0.8f * highPassOf (v, source()) * v.level;
+            else
+            {
+                const auto ms = v.age * 1000.0 / rate;
+                const auto burst = ms < burstEnd ? (float) std::exp (-std::fmod (ms, spread) / 2.0) : 1.0f;
+                const auto hpOut = highPassOf (v, source()); // (bandPass)
+                const auto band = 0.5f * (hpOut + v.lastHighPass);
+                v.lastHighPass = hpOut;
+                out = 0.8f * band * v.level * burst;
+            }
+            v.level *= down;
+            v.pitchEnv *= pitchDown;
+            ++v.age;
+            const auto s = out * v.velocity * level;
+            left[i] += s * gl * v.panL;
+            right[i] += s * gr * v.panR;
+            if (Exact && v.level < 0.0005f)
+                break;
+        }
+        voice = v;
+        noiseGen = gen;
+    }
+
     float nextSample (DrumVoice& v) noexcept
     {
         float out = 0.0f;
@@ -308,13 +416,13 @@ private:
                 const auto hz = (settings.minHz + sweepHz * v.pitchEnv) * v.pitchRatio; // (240 → 180 Hz)
                 v.phase += twoPi * hz / sampleRate;
                 const auto tone = (float) std::sin (v.phase) * (float) v.pitchEnv;
-                const auto noise = highPass (v, noiseGen.next());
+                const auto noise = highPass (v, exactVoices ? noiseGain * v.noise.next() : noiseGen.next());
                 out = (settings.body * tone + settings.snap * noise) * v.level; // (Body 50 %, Snap 70 %)
                 break;
             }
 
             case InstrumentKind::hat:
-                out = 0.8f * highPass (v, noiseGen.next()) * v.level;
+                out = 0.8f * highPass (v, exactVoices ? noiseGain * v.noise.next() : noiseGen.next()) * v.level;
                 break;
 
             case InstrumentKind::clap:
@@ -322,7 +430,7 @@ private:
                 // A few short snaps (Snaps, Spread ms apart; 3 × 10 ms) followed by a tail: mimics several hands.
                 const auto ms = v.age * 1000.0 / sampleRate;
                 const auto burst = ms < burstMs ? (float) std::exp (-std::fmod (ms, settings.spreadMs) / 2.0) : 1.0f;
-                out = 0.8f * bandPass (v, noiseGen.next()) * v.level * burst;
+                out = 0.8f * bandPass (v, exactVoices ? noiseGain * v.noise.next() : noiseGen.next()) * v.level * burst;
                 break;
             }
 
@@ -392,7 +500,7 @@ private:
     // Simple 1st-order high-pass (difference), good enough for cymbal noise (Tone: the coefficient, 0.85 by default).
     float highPass (DrumVoice& v, float x) const noexcept
     {
-        const auto y = settings.highPass * (v.filterState + x - v.lastNoise);
+        const auto y = hpCoef * (v.filterState + x - v.lastNoise); // (settings.highPass before revision 18)
         v.lastNoise = x;
         v.filterState = y;
         return y;
@@ -434,6 +542,10 @@ private:
     std::array<DrumVoice, 4> voices {};
     Noise noiseGen;
     float nextPan = 0.0f, nextCents = 0.0f;
+    std::atomic<bool> sampleExact { false }; // round 190yu: the channel's revision is 18 or later (configure)
+    bool exactVoices = false;                // (the audio thread's copy, taken at each render)
+    float hpCoef = 0.85f, noiseGain = 1.0f, hpFrom = -1.0f; // (round 190yu: the noise's high pass and level at the rate)
+    double hpRate = 0.0;
 };
 
 // Per-voice pan gains (constant power, 1 at center).
@@ -4057,7 +4169,7 @@ public:
                     }
                     if (! v.endByDeclicker && ! v.reversed && v.position >= v.first && ! shifts[(std::size_t) (&v - voices.data())].on
                         && endReads.load (std::memory_order_relaxed))
-                        readFrame (v, l, r, lastFrame, false, sl, sr, v.rate * v.pitchMul * bendMul);
+                        readFrame<true> (v, l, r, lastFrame, false, sl, sr, v.rate * v.pitchMul * bendMul);
                     else
                         sl = v.holdL, sr = v.holdR;
                 }
@@ -4151,6 +4263,9 @@ public:
     // looped, taps before the loop start wrapping to its end), a reversed voice reading the region backwards
     // (always inlined: revision 16's fourth call, the end tail's read, tipped GCC's choices in render(); with the held
     // end folded into pastEnd above, perfbench "stream" is +1.0 % instructions instead of +4.0 %, round 190yk)
+    // (round 190yy: Tail = the end tail's read, the only call whose position may pass the last frame; the others test
+    // that before they read, so their copy needs no clamp: perfbench "stream" -0.8 % instructions, the same samples)
+    template <bool Tail = false>
     [[gnu::always_inline]] inline void readFrame (SamplerVoice& v, const float* l, const float* r, double lastFrame, bool looping, float& outL, float& outR, double speed) noexcept
     {
         v.kernel.setSpeed (speed);
@@ -4164,7 +4279,7 @@ public:
         // at the original rate on a whole frame FL copies the sample instead of interpolating
         if (speed == 1.0 && frac == 0.0)
         {
-            const auto at = std::min (whole, last); // (past the end only from engine revision 16: the end fade reads on)
+            const auto at = Tail ? std::min (whole, last) : whole; // (past the end only from engine revision 16: the end fade reads on)
             const auto q = v.reversed ? first + last - at : at;
             outL = l[q];
             outR = r[q];

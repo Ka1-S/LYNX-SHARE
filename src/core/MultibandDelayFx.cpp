@@ -1083,6 +1083,7 @@ public:
     }
 
     void reset() noexcept override { engine.suspend(); }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
     // the editor changed band cells or the selected bank: the running engine takes the new cell values
     bool acceptState (const std::vector<std::uint8_t>& bytes) noexcept override
@@ -1114,6 +1115,24 @@ public:
                     engine.setParameter (384 + g, engineValue (state, 384 + g));
                 }
         }
+        // Round 190yu (EffectSlot::engineRev 18): FL's render runs the mixer on silence before the song's first sample
+        // (3 blocks of 512 here: all 12 factory presets of the bank null at -61...-84 dB with 1536; FL's runs that
+        // differ used 1792 / 2048). The delay times, the band gains, the mix and the high pass glide from their start
+        // values through it (their smoothing is not reset by FL's flush), so the song starts with them that far on
+        if (! primed)
+        {
+            primed = true;
+            if (engineRev >= 18)
+            {
+                float zl[512], zr[512];
+                for (int done = 0; done < warmUpSamples; done += 512)
+                {
+                    std::fill (std::begin (zl), std::end (zl), 0.0f);
+                    std::fill (std::begin (zr), std::end (zr), 0.0f);
+                    engine.process (zl, zr, std::min (512, warmUpSamples - done));
+                }
+            }
+        }
         engine.process (left, right, n);
     }
 
@@ -1122,7 +1141,9 @@ public:
 private:
     State state, next;
     StateHandoff<State> incoming;
-    bool haveParams = false;
+    static constexpr int warmUpSamples = 1536;
+    bool haveParams = false, primed = false;
+    int engineRev = 0;
     EffectParams lastParams {};
     Engine engine;
 };

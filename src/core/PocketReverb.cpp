@@ -425,13 +425,16 @@ private:
 
 // FLM's module gate (the wrapper every module runs through): a module that has had no input and a quiet output
 // (≤ 1e-5) for half a second stops and is reset; it starts again with the next input. Freshly reset, it waits for input.
+// A new module runs from its first call (`running`, engine revision 18 on, round 190yu): FL's renders of Reeverb 2 null
+// (−79 dB) only when its modulation has turned through FL's start-up silence (2048 / 1536 samples in FL's two runs);
+// before revision 18 a new module waited for input as a reset one does
 class Gate
 {
 public:
-    void prepare (double fs) noexcept
+    void prepare (double fs, bool running = false) noexcept
     {
         limit = (unsigned) (0.5 * fs);
-        count = limit + 1;
+        count = running ? 0 : limit + 1;
         stopped = false;
     }
     void reset() noexcept { count = limit + 1, stopped = false; }
@@ -463,6 +466,8 @@ public:
                 return;
             }
     }
+    // stopped and waiting for input: a block of zeros renders nothing and changes nothing (round 190yy)
+    bool waiting() const noexcept { return count > limit && ! stopped; }
     bool takeStop() noexcept
     {
         const auto s = stopped;
@@ -488,11 +493,12 @@ public:
         restGuard.prepare (sampleRate); // round 190yf
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         plate.prepare (fs);
-        gate.prepare (fs);
+        gate.prepare (fs, newRuns);
         for (auto* b : { &a, &b2, &c, &d, &monoR })
             b->assign ((std::size_t) chunk, 0.0f);
         resetModule();
     }
+    void setEngineRev (int rev) noexcept override { newRuns = rev >= 18; } // (round 190yu: see Gate)
     void reset() noexcept override
     {
         restGuard.reset(); // round 190yf
@@ -507,6 +513,7 @@ public:
         if (restPass.skip())
             return;
         ScopedFlushDenormals ftz;
+        bool rendered = false;
         for (int at = 0; at < n; at += chunk)
         {
             const int m = std::min (chunk, n - at);
@@ -527,8 +534,16 @@ public:
             {
                 render (l, r, m);
                 gate.heard (l, r, m);
+                rendered = true;
             }
         }
+        // round 190yy: a block the module did not render (no input: the buffer passed as it came) that leaves its gate
+        // waiting for input: a block of zeros with these settings (applied above) and this tempo renders nothing and
+        // changes nothing, so the rest guard may skip the next one at once. (Since revision 18 a new module runs its first
+        // half second; the guard's own one-second hold of exact zeros started only after that, so it slept half a second
+        // later than a revision-17 module.)
+        if (! rendered && gate.waiting())
+            restGuard.restingNow (p, bpm);
     }
 
 protected:
@@ -551,6 +566,7 @@ protected:
 
     Plate plate;
     Gate gate;
+    bool newRuns = false; // (round 190yu)
     int count;
     double fs = 44100.0;
     std::array<float, 24> last {};

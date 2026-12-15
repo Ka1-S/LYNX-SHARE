@@ -88,6 +88,22 @@ fi
 cleanup () { [ -n "$XPID" ] && kill "$XPID" 2> /dev/null; [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$OUT/summary.md" ] && cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"; return 0; }
 trap cleanup EXIT
 
+# (round 190yy, 190ys' decision 2) every binary is measured from the same page-cache state: its pages are written back and
+# dropped once before the first run (posix_fadvise DONTNEED; no root needed), and the first app command (perfgen) reads
+# back what an open touches. A just-written binary (CI builds, then measures) still had all its pages cached, and its
+# open working set read ~8 MB higher than the same file's after a cold start (more of the code mapped per fault)
+evict () { [ -n "${1:-}" ] && [ -f "$1" ] && python3 - "$1" <<'PY' || true
+import os, sys
+fd = os.open(sys.argv[1], os.O_RDONLY)
+try:
+    os.fsync(fd)
+    os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+finally:
+    os.close(fd)
+PY
+}
+evict "$PERFBENCH"; [ -n "$LYNX_APP" ] && evict "$LYNX_APP"; [ -n "${BASE_PERFBENCH:-}" ] && evict "$BASE_PERFBENCH"
+
 { echo "$(uname -sm), $(grep -m1 'model name' /proc/cpuinfo 2> /dev/null | cut -d: -f2 | sed 's/^ //'), $(nproc) threads, $(git rev-parse --short HEAD 2> /dev/null)"; } > "$OUT/machine.txt"
 
 calibrate () { quiet; "${PIN[@]}" "$PERFBENCH" calibrate > "$OUT/calib-$1.txt" 2>&1; } # (gated as the cells: the times are divided by it)

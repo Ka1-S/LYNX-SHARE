@@ -57,6 +57,7 @@ constexpr double denseRatio[denseCount] = {
 
 constexpr int earlyTaps = 14;
 constexpr int buildTaps = 40;
+constexpr int maxChunk = 64; // round 190yu: law 1's input side runs ahead of the tank in chunks of at most this many samples
 constexpr int maxBandSections = 16;
 
 // a small deterministic generator for tap patterns (the same pattern on every machine)
@@ -992,6 +993,37 @@ struct Engine::Impl
         }
     }
 
+    // round 190yu (D4, CPU, exact): the tank's loop shelves on every line, four lines per vector operation where SSE2 (or
+    // NEON through sse2neon) is there — per line the same multiplies, add and subtract as the scalar loop, in its order:
+    // y = b0·x + z, z = b1·x − a1·y
+    template <int Lines>
+    static void loopShelvesOf (float* x, const float (&b0)[loopShelves][Lines], const float (&b1)[loopShelves][Lines],
+                               const float (&a1)[loopShelves][Lines], float (&z)[loopShelves][Lines]) noexcept
+    {
+       #if LYNX_BIQUAD_SSE2
+        static_assert (Lines % 4 == 0);
+        for (int h = 0; h < Lines; h += 4)
+        {
+            auto v = _mm_loadu_ps (x + h);
+            for (int k = 0; k < loopShelves; ++k)
+            {
+                const auto y = _mm_add_ps (_mm_mul_ps (_mm_loadu_ps (b0[k] + h), v), _mm_loadu_ps (z[k] + h));
+                _mm_storeu_ps (z[k] + h, _mm_sub_ps (_mm_mul_ps (_mm_loadu_ps (b1[k] + h), v), _mm_mul_ps (_mm_loadu_ps (a1[k] + h), y)));
+                v = y;
+            }
+            _mm_storeu_ps (x + h, v);
+        }
+       #else
+        for (int k = 0; k < loopShelves; ++k)
+            for (int i = 0; i < Lines; ++i)
+            {
+                const auto y = b0[k][i] * x[i] + z[k][i];
+                z[k][i] = b1[k][i] * x[i] - a1[k][i] * y;
+                x[i] = y;
+            }
+       #endif
+    }
+
     // (round 190wv: one copy per revision, so revision 6's loop is the one it was — no test per sample)
     void processLaw1 (float* L, float* R, int n, const Settings& s) noexcept
     {
@@ -1118,16 +1150,37 @@ struct Engine::Impl
         constexpr float r2 = 0.70710678f; // (two inputs spread over four channels)
         constexpr float tiny = 1.0e-18f; // keeps the recirculating states out of the denormal range
 
-        for (int t = 0; t < n; ++t)
+        // round 190yu (D4, CPU, bit-exact): the input side — pre-delay, early taps, input all-passes and the build-up taps —
+        // never hears the tank, so each chunk of the block runs it first (pass 1: the recursive parts sample by sample, as
+        // before; pass 2: the build-up FIR tap by tap over the chunk, a contiguous loop the compiler vectorises), then the
+        // tank (pass 3). Every output sample still sums its taps in the same order from 0, with the same multiplies and adds,
+        // so the samples are the same bits. The chunk stays short enough that the chunk's own writes into the build line
+        // never reach a sample a tap of an earlier sample of the chunk still reads (the longest tap + the chunk ≤ the line).
+        int chunk = maxChunk;
+        if (build)
         {
+            int longestTap = 1;
+            for (int c = 0; c < 2; ++c)
+                for (int k = 0; k < buildTaps; ++k)
+                    longestTap = std::max (longestTap, bD[c][k]);
+            chunk = std::clamp (dif[0].mask + 1 - longestTap, 1, maxChunk);
+        }
+        float eB[2][maxChunk], pinB[2][maxChunk], vB[2][maxChunk];
+        float firB[2][4][maxChunk]; // (the build's sum per sample: in group 0 alone, or in the four split groups)
+
+        for (int t0 = 0; t0 < n; t0 += chunk)
+        {
+        const auto m = std::min (chunk, n - t0);
+        // pass 1
+        for (int j = 0; j < m; ++j)
+        {
+            const auto t = t0 + j;
             float x[2] = { L[t], R[t] };
-            float e[2], d[2], pin[2];
-            float dg[2][4] {};
             for (int c = 0; c < 2; ++c)
             {
                 pre[c].write (x[c]);
                 const auto p = pd == 0 ? x[c] : pre[c].read (pd);
-                pin[c] = p;
+                pinB[c][j] = p;
                 raw[c].write (p);
                 float er = 0.0f;
                 if ((early != 0.0f || send != 0.0f) && eModDepth > 0.0)
@@ -1144,8 +1197,8 @@ struct Engine::Impl
                         eLfo[3] = h * (1.0 - cs);
                     }
                     else
-                        for (int j = 0; j < 4; ++j)
-                            eLfo[j] = 0.5 * eModDepth * (1.0 + std::sin (eModPhase + 1.5707963267948966 * j + 0.9 * c));
+                        for (int q = 0; q < 4; ++q)
+                            eLfo[q] = 0.5 * eModDepth * (1.0 + std::sin (eModPhase + 1.5707963267948966 * q + 0.9 * c));
                     const auto longest = (double) (raw[c].mask - 3);
                     for (int k = 0; k < earlyTaps; ++k)
                         er += eW[c][k] * raw[c].readFrac (std::min (longest, (double) eD[c][k] + eLfo[k & 3]));
@@ -1156,37 +1209,64 @@ struct Engine::Impl
                 if (eApG != 0.0f)
                     for (auto& a : earlyAp[c])
                         er = a.process (er, eApG);
-                e[c] = er;
+                eB[c][j] = er;
                 auto v = p;
                 for (int k = 0; k < 4; ++k)
                     if (inG[k] != 0.0f)
                         v = inAp[c][k].process (v, inG[k]);
+                vB[c][j] = v;
+                if (build)
+                    dif[c].write (v);
+            }
+            eModPhase += eModInc;
+            if (eModPhase > 2.0 * pi)
+                eModPhase -= 2.0 * pi;
+            if (FastMod && eModDepth > 0.0)
+            {
+                const auto rc = eC * eRc - eS * eRs;
+                eS = eS * eRc + eC * eRs;
+                eC = rc;
+            }
+        }
+        // pass 2: the build-up taps (as the loops they replace: tap 0 reads the sample just written, i.e. 1 write ago)
+        if (build)
+            for (int c = 0; c < 2; ++c)
+            {
+                const auto& line = dif[c];
+                const auto size = line.mask + 1;
+                const auto groups = split ? 4 : 1;
+                for (int g = 0; g < groups; ++g)
+                    std::fill (firB[c][g], firB[c][g] + m, 0.0f);
+                // the chunk's first sample was written at this position (pass 1 wrote m samples)
+                const auto first = (line.pos - m) & line.mask;
+                for (int k = 0; k < buildTaps; ++k)
+                {
+                    const auto w = bW[c][k];
+                    auto* __restrict acc = firB[c][split ? (k & 3) : 0];
+                    const auto delay = bD[c][k] == 0 ? 1 : bD[c][k];
+                    // sample j of the chunk reads the line at first + j + 1 - delay: contiguous until the ring wraps
+                    const auto start = (first + 1 - delay) & line.mask;
+                    const auto run = std::min (m, size - start);
+                    const auto* __restrict src = line.buf.data() + start;
+                    for (int q = 0; q < run; ++q)
+                        acc[q] += w * src[q];
+                    const auto* __restrict wrapped = line.buf.data(); // (the rest from the ring's start)
+                    for (int q = run; q < m; ++q)
+                        acc[q] += w * wrapped[q - run];
+                }
+            }
+        // pass 3
+        for (int j = 0; j < m; ++j)
+        {
+            const auto t = t0 + j;
+            float e[2] = { eB[0][j], eB[1][j] }, d[2], pin[2] = { pinB[0][j], pinB[1][j] };
+            float dg[2][4] {};
+            for (int c = 0; c < 2; ++c)
+            {
+                auto v = vB[c][j];
                 if (build && split)
                 {
-                    // revision 1 (round 190it): four interleaved groups of the build-up taps, each spanning the whole
-                    // build, reach the four lines of the half through a 4-point Hadamard (below) instead of one FIR
-                    // into every line: one fixed random-sign FIR left its ripple (±3 … 4 dB, 50 … 200 Hz wide) on the
-                    // whole tail; four independent ones average it out (a steady sine meets the tail's mean gain)
-                    dif[c].write (v);
-                    // (round 190kg, perf: the four groups' sums in registers, each still added in the taps' order — the
-                    // indexed array went through memory at every tap)
-                    static_assert (buildTaps % 4 == 0);
-                    const auto tap = [&] (int k) noexcept { return bW[c][k] * (bD[c][k] == 0 ? v : dif[c].read (bD[c][k])); };
-                    float g4[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-                    {
-                        float g0 = 0.0f, g1 = 0.0f, g2 = 0.0f, g3 = 0.0f;
-                        for (int k = 0; k < buildTaps; k += 4)
-                        {
-                            g0 += tap (k);
-                            g1 += tap (k + 1);
-                            g2 += tap (k + 2);
-                            g3 += tap (k + 3);
-                        }
-                        g4[0] = g0;
-                        g4[1] = g1;
-                        g4[2] = g2;
-                        g4[3] = g3;
-                    }
+                    const float g4[4] = { firB[c][0][j], firB[c][1][j], firB[c][2][j], firB[c][3][j] };
                     // below ~600 Hz the groups go on as one sum (the build's low band as before: there the few modes
                     // of the tank, not the taps, set the tone, and music read them as before); above, apart
                     float low = 0.0f;
@@ -1199,13 +1279,7 @@ struct Engine::Impl
                     v = low;
                 }
                 else if (build)
-                {
-                    dif[c].write (v);
-                    float b = 0.0f;
-                    for (int k = 0; k < buildTaps; ++k)
-                        b += bW[c][k] * (bD[c][k] == 0 ? v : dif[c].read (bD[c][k]));
-                    v = b;
-                }
+                    v = firB[c][0][j];
                 d[c] = v;
             }
             // revision 1's build groups into the lines of each half: a 4-point Hadamard (signs per line as below), × the
@@ -1220,15 +1294,6 @@ struct Engine::Impl
                     splitIn[c][2] = splitShare * (q[0] + q[1] + (-q[2]) + (-q[3]));
                     splitIn[c][3] = splitShare * (q[0] + (-q[1]) + (-q[2]) + q[3]);
                 }
-            eModPhase += eModInc;
-            if (eModPhase > 2.0 * pi)
-                eModPhase -= 2.0 * pi;
-            if (FastMod && eModDepth > 0.0)
-            {
-                const auto rc = eC * eRc - eS * eRs;
-                eS = eS * eRc + eC * eRs;
-                eC = rc;
-            }
 
             // onset: three diffusion steps on four channels
             float on[2] = { 0.0f, 0.0f }, onOut[2] = { 0.0f, 0.0f };
@@ -1296,13 +1361,7 @@ struct Engine::Impl
                     lfoS[i] = lfoS[i] * lfoRc[i] + lfoC[i] * lfoRs[i];
                     lfoC[i] = c;
                 }
-                for (int k = 0; k < loopShelves; ++k)
-                    for (int j = 0; j < denseCount; ++j)
-                    {
-                        const auto v = dB0[k][j] * y[j] + dZ[k][j];
-                        dZ[k][j] = dB1[k][j] * y[j] - dA1[k][j] * v;
-                        y[j] = v;
-                    }
+                loopShelvesOf<denseCount> (y, dB0, dB1, dA1, dZ);
                 if (bwOn)
                     for (int j = 0; j < denseCount; ++j)
                         y[j] = dBw[j] = y[j] + bwA * (dBw[j] - y[j]);
@@ -1402,13 +1461,7 @@ struct Engine::Impl
                         y = loopAp[i].process (y, apG[i]);
                     sOut[i] = y;
                 }
-                for (int k = 0; k < loopShelves; ++k)
-                    for (int i = 0; i < lineCount; ++i)
-                    {
-                        const auto y = shB0[k][i] * sOut[i] + shZ[k][i];
-                        shZ[k][i] = shB1[k][i] * sOut[i] - shA1[k][i] * y;
-                        sOut[i] = y;
-                    }
+                loopShelvesOf<lineCount> (sOut, shB0, shB1, shA1, shZ);
                 if (bwOn)
                     for (int i = 0; i < lineCount; ++i)
                         sOut[i] = absorb[i].bw.lp (sOut[i]);
@@ -1523,6 +1576,7 @@ struct Engine::Impl
             L[t] = (mid + side) * gain;
             R[t] = (mid - side) * gain;
         }
+        } // (the chunks)
         if (toneOn)
             for (int k = 0; k < engineBands; ++k)
                 if (geqOn[k])
@@ -2887,6 +2941,23 @@ protected:
         {
             const auto rtLive = atriumDecaySec (p[2]) / 0.94;
             s.gain *= std::pow (10.0, std::clamp (-12.4 + 12.6 * std::log10 (std::max (rtLive, 0.01)), -24.0, 3.0) / 20.0);
+        }
+        // round 190yu (liveLaw 2, set by the Live Reverb translator from this round; a set saved with 1 keeps 1): Live's
+        // diffusion network [MEASURED 190cz z1 r00–r04 with taillab: Live's echo density reaches half its diffuse value
+        // after ~135 ms and 90 % after ~240 ms at every Decay (Atrium: 13 / 45 ms), C80 −4.7 dB at the default (Atrium
+        // −0.1), the side 2.3 dB under the mid (Atrium +0.5)]: no onset burst and no input all-passes (the field starts
+        // as the early taps, spread over 150 ms), the tank fed over 240 ms, a looser mixing in the tank, the side at
+        // 0.72 and +1.5 dB to keep the wet energy. Tail scores r00–r04 6.46 / 6.46 / 6.62 / 6.36 / 6.36 → 7.55 / 7.55 /
+        // 6.71 / 7.36 / 7.61 (density 2.9 → 6.6, stereo 6.4 → 9.4, early 7.3 → 8.2)
+        if (p[atrium::liveLaw] >= 1.5f && s.law == 1)
+        {
+            s.onsetLevel = 0.0;
+            s.inDiffusion = 0.0;
+            s.buildSec = 0.24;
+            s.earlySec = 0.15;
+            s.mixAngle = 0.6;
+            s.width *= 0.72;
+            s.gain *= std::pow (10.0, 1.5 / 20.0);
         }
     }
 };
