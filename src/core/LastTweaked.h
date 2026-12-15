@@ -47,6 +47,9 @@ inline std::string valueText (const Song& song, const AutomationTarget& t, float
             std::snprintf (text, sizeof (text), "%c%d", v < 0.5f ? 'L' : 'R', percent);
             break;
         }
+        case AutomationTargetKind::mixerStereo: // (round 190zc: −100 % widest … +100 % mono)
+            std::snprintf (text, sizeof (text), "%+d%%", (int) std::lround ((v * 2.0f - 1.0f) * 100.0f));
+            break;
         case AutomationTargetKind::tempo: std::snprintf (text, sizeof (text), "%.2f BPM", tempoFromValue (v)); break;
         case AutomationTargetKind::crossfader: std::snprintf (text, sizeof (text), "%.2f", (double) (v * 2.0f - 1.0f)); break; // (round 190kc)
         case AutomationTargetKind::channelAdjust: // Levels adjustment (round 190dz): the pan as FL writes it, the rest in %

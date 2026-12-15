@@ -151,7 +151,8 @@ void soloChannelRaw (Song& s, int channel, bool keepLevels = false)
 // what drives an insert's fader, pan or sends (they apply live; a track freeze renders the insert without them)
 bool drivesInsertMix (const AutomationTarget& t, int track)
 {
-    return (t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan || t.kind == AutomationTargetKind::mixerSend)
+    return (t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan || t.kind == AutomationTargetKind::mixerSend
+            || t.kind == AutomationTargetKind::mixerStereo) // (round 190zc: the separation is applied with the pan, live)
            && t.index == track;
 }
 
@@ -424,7 +425,7 @@ Song insertTimelineRender (const Song& song, int track)
     t.outputChannel = outputDefault;
     for (auto& a : s.automations)
         if ((a.target.kind == AutomationTargetKind::mixerVolume || a.target.kind == AutomationTargetKind::mixerPan
-             || a.target.kind == AutomationTargetKind::mixerSend)
+             || a.target.kind == AutomationTargetKind::mixerSend || a.target.kind == AutomationTargetKind::mixerStereo)
             && a.target.index == track)
             takeTargetAway (a);
     return s;

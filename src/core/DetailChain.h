@@ -39,6 +39,7 @@ inline bool holds (const Chain& c, const AutomationTarget& t)
             return t.index >= 0 && (c.channel == t.index || has (c.channels, t.index));
         case AutomationTargetKind::mixerVolume:
         case AutomationTargetKind::mixerPan:
+        case AutomationTargetKind::mixerStereo: // (round 190zc)
         case AutomationTargetKind::effectParam:
         case AutomationTargetKind::effectMix:
         case AutomationTargetKind::mixerSend:

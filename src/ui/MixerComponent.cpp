@@ -3242,7 +3242,7 @@ void MixerStrips::mouseDown (const juce::MouseEvent& e)
     {
         if (flmods::popup (e.mods))
         {
-            ui::showValueMenu (*this, part == Part::stereo ? nullptr : &engine, specFor (part, t), valueOf (part, t),
+            ui::showValueMenu (*this, &engine, specFor (part, t), valueOf (part, t),
                                [this, part, t] (double v) { setValue (part, t, v); });
             return;
         }
@@ -3503,7 +3503,12 @@ ui::ValueSpec MixerStrips::specFor (Part part, int t) const
     }
 
     if (part == Part::stereo)
-        return stereoSpec (name + " - " + tr ("Stereo separation"));
+    {
+        // round 190zc (C-automation a324c5): automatable, as FL's knob (FL 0x1FC2); its menu has the automation items
+        auto spec = stereoSpec (name + " - " + tr ("Stereo separation"));
+        spec.target = AutomationTarget { AutomationTargetKind::mixerStereo, t };
+        return spec;
+    }
 
     if (part == Part::send)
     {

@@ -2431,7 +2431,7 @@ public:
 
         styleLabel (typeLabel, tr ("Controller type"));
         typeLabel.setJustificationType (juce::Justification::topLeft);
-        styleLabel (typeValue, tr ("Generic controller: link a knob or fader with a control's right-click menu > Link to MIDI controller."), false);
+        styleLabel (typeValue, tr ("Generic controller: link a knob or fader with a control's right-click menu > Quick link (LYNX)."), false);
         typeValue.setMinimumHorizontalScale (1.0f);
         typeValue.setJustificationType (juce::Justification::topLeft);
         styleToggle (pickup, tr ("Pickup (takeover mode)"));

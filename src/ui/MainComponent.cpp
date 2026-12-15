@@ -78,6 +78,7 @@
 #include "ui/WindowFrames.h" // (round 190wd)
 #include "core/LoadTrace.h"
 #include "ui/MainComponent.h"
+#include "ui/ProjectViewState.h" // (round 190zc)
 #include "ui/AraMenu.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "core/MarkerJump.h" // round 190so (#312)
@@ -840,7 +841,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         switch (t.kind)
         {
             case AutomationTargetKind::mixerVolume: case AutomationTargetKind::mixerPan: case AutomationTargetKind::effectParam:
-            case AutomationTargetKind::effectMix: case AutomationTargetKind::mixerSend:
+            case AutomationTargetKind::effectMix: case AutomationTargetKind::mixerSend: case AutomationTargetKind::mixerStereo:
                 if (t.index >= 0 && t.index < (int) song.mixer.size())
                 {
                     showPanel (Panel::mixer);
@@ -1600,6 +1601,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    if (persistent) // (round 190zc: the open project keeps its view for the next start)
+    {
+        rememberProjectView();
+        projectviews::save();
+    }
    #if LYNX_DOWNLOADER
     downloader::stopAutomaticUpdate(); // round 190xa (its thread reads this window's engine)
    #endif
@@ -3084,7 +3090,7 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
     // took them from the palette's text box), before any other Esc
     if (key.isKeyCode (juce::KeyPress::escapeKey) && ! key.getModifiers().isAnyModifierKeyDown() && actionSearch != nullptr && actionSearch->isVisible())
         return actionSearch->keyPressed (key);
-    // round 190rx: Esc ends "Link to MIDI controller (move a knob...)" when no controller moved (with none connected it
+    // round 190rx: Esc ends "Quick link: move a knob..." (before 0.1.35 "Link to MIDI controller") when no controller moved (with none connected it
     // waited for ever, the hint bar held on its message); first, so no other Esc (focus give-back, close the panel)
     // takes it
     if (key.isKeyCode (juce::KeyPress::escapeKey) && ! key.getModifiers().isAnyModifierKeyDown() && engine.isLearningMidi())
@@ -4735,6 +4741,8 @@ void MainComponent::loadUiSettings()
 
         if (key == "trackerHex") // (round 190nw)
             TrackerComponent::hex = on;
+        else if (key == "settingsPage") // (round 190zc, fa0196: Ctrl+, opens the page Settings was left on)
+            lastSettingsPage = juce::jlimit (0, (int) SettingsPage::downloader, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "trackerOctave")
             TrackerComponent::octave = juce::jlimit (TrackerComponent::minOctave, TrackerComponent::maxOctave, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "trackerStep")
@@ -5332,6 +5340,7 @@ void MainComponent::saveUiSettings()
                                       + "\npickerPanel=" + juce::String (pickerPanelOn ? 1 : 0)
                                       + "\npickerShowEmpty=" + juce::String (PatternPicker::showEmptyPatterns ? 1 : 0) // (round 190yq)
                                       + "\ntrackerHex=" + juce::String (TrackerComponent::hex ? 1 : 0) // (round 190nw)
+                                      + "\nsettingsPage=" + juce::String (lastSettingsPage) // (round 190zc, fa0196)
                                       + "\ntrackerOctave=" + juce::String (TrackerComponent::octave)
                                       + "\ntrackerStep=" + juce::String (TrackerComponent::editStep)
                                       + "\ntrackerFollow=" + juce::String (TrackerComponent::follow ? 1 : 0)
@@ -7693,6 +7702,33 @@ ProjectFile::WindowLayout MainComponent::currentWindowLayout() const
     }
     // (round 190oa: the windows' places; round 190xw: the Clip-launch view, once one was picked or read)
     return { (int) layoutStyle, workspace.getLayoutText(), windowplaces::toVar(), projectGridView };
+}
+
+void MainComponent::rememberProjectView()
+{
+    // the file the project is saved as now (after Save as, the new one), else the one it was opened from (an import)
+    const auto file = currentFile != juce::File() ? currentFile : viewProjectFile;
+    if (! persistent || file == juce::File())
+        return;
+    if (! projectviews::store().loaded)
+        projectviews::load (PluginHost::settingsFolder().getChildFile ("project-views.json"));
+    projectviews::set (file, "playlist." + juce::String ((int) layoutStyle), playlist.viewState());
+    if (detailView != nullptr)
+        projectviews::set (file, "deviceScroll", detailView->chainScrollState());
+    projectviews::save(); // (only when a view changed)
+}
+
+void MainComponent::restoreProjectView (const juce::File& project)
+{
+    viewProjectFile = project;
+    if (! persistent)
+        return;
+    if (! projectviews::store().loaded)
+        projectviews::load (PluginHost::settingsFolder().getChildFile ("project-views.json"));
+    if (playlist.restoreViewState (projectviews::get (project, "playlist." + juce::String ((int) layoutStyle))))
+        platform::testModeLog ("project view restored: " + project.getFileName());
+    if (detailView != nullptr)
+        detailView->restoreChainScrollState (projectviews::get (project, "deviceScroll"));
 }
 
 void MainComponent::applyProjectWindowLayout (const ProjectFile::WindowLayout& layout)
@@ -10693,6 +10729,7 @@ std::unique_ptr<juce::AlertWindow> MainComponent::makeConfirmDiscardWindow()
 
 void MainComponent::confirmDiscard (std::function<void()> then)
 {
+    rememberProjectView(); // (round 190zc: before a new project, an open or a quit replaces the view)
     finishPendingSave(); // (round 190sp: a quit or another project waits for the file being written; a failed write asks)
     // Issue #408 (round 190vl, yannikthegenius: a crash after the toolbar's Open project asked to save): the question is
     // asynchronous, and its answer (and the save, and the recordings question after it) ran on a raw `this`, as did most
@@ -11084,9 +11121,11 @@ void MainComponent::openProjectAsCopy (const juce::File& file, const juce::Strin
     engine.getPluginHost().applySubstitutes (*song);
     engine.stop();
     engine.rewind();
+    rememberProjectView(); // (round 190zc)
     engine.setSong (std::move (*song));
     currentFile = juce::File();
     importedFlpFile = juce::File();
+    viewProjectFile = juce::File(); // (round 190zc: a copy has no view of its own)
     projectName = name;
     importedSuffix = {};
     importedFileName = {};
@@ -11813,6 +11852,7 @@ void MainComponent::startNewProject (Song song, const juce::File& file)
     gridViewNewSong = true; // (round 190y0: so it shows Session, as Live's new set)
     projectGridViewChanged();
     currentFile = juce::File();
+    viewProjectFile = juce::File(); // (round 190zc)
     projectName = {};
     importedSuffix = {};
     importedFileName = {};
@@ -12041,6 +12081,7 @@ void MainComponent::openFileRequest (const juce::File& file)
 
 void MainComponent::openFile (const juce::File& file)
 {
+    rememberProjectView(); // (round 190zc: the project going away keeps its view for the next open)
     // round 190np: the Next-3 items "Open one of your .flp projects / .als sets"
     onboardCtx.openedFlp = onboardCtx.openedFlp || file.hasFileExtension ("flp");
     onboardCtx.openedAls = onboardCtx.openedAls || file.hasFileExtension ("als");
@@ -12177,6 +12218,7 @@ void MainComponent::flpImported (const juce::File& file)
                                                                          : tr ("(imported from FL Studio)"));
         updateTitle();
         playlist.showSongAfterOpen();
+        restoreProjectView (file); // round 190zc (C-playlist ebbd49): an imported .flp / .als reopens in the view it was left in
 
         showMissingFiles (true);
         // FL opens Project info when the project's "Show on opening" box is on (event 0x0A, REA round 167g)
@@ -12309,6 +12351,7 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     updateTitle();
     playlist.showSongAfterOpen();
     applyProjectWindowLayout (layout); // round 190mr (DF-141)
+    restoreProjectView (file); // round 190zc (C-playlist ebbd49): the view it was left in, kept per user
 
     // pain point 37 (round 177d): a project from a newer LYNX SHARE opens, but saving it here would drop what that
     // version added, so say so once (FL warns about a project from a more recent version too)
@@ -12395,6 +12438,10 @@ SettingsHooks MainComponent::settingsHooks()
 {
     const juce::Component::SafePointer<MainComponent> safe (this);
     SettingsHooks hooks;
+    hooks.pageLeft = [safe] (int page) { // round 190zc (C-settings fa0196): Ctrl+, opens Settings where it was left
+        if (safe != nullptr)
+            safe->lastSettingsPage = page;
+    };
     hooks.browserFoldersChanged = [safe] {
         if (safe != nullptr)
             safe->browser.reloadUserFolders();

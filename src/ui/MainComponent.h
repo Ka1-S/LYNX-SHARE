@@ -1518,6 +1518,11 @@ private:
     juce::File saveWindowFolderForCheck; // round 190ue: the Save as window's Location for a new project in a check
     juce::String saveDialogTitleForCheck; // round 190sq: the last save dialog's title
     juce::File importedFlpFile; // the .flp the current project was imported from (until another project is opened)
+    // round 190zc (C-playlist ebbd49, C-detailView e8f28f; decision D1 a): the project file the views on screen belong to,
+    // and its views kept per user (ui/ProjectViewState.h, project-views.json), never in the project file
+    juce::File viewProjectFile;
+    void rememberProjectView();
+    void restoreProjectView (const juce::File& project);
     juce::String importedSuffix; // " (imported from FL Studio)" in the title until saved as .lynx
     juce::String importedFileName; // round 190xw: that file's name ("Ookay - Thief.flp"), for the Simple save status
     juce::String projectName; // suggested name for export (also from an imported .flp)

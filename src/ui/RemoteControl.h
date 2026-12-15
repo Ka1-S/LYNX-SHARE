@@ -4,7 +4,7 @@
 // TMIDIInputForm_Generic), round 190bt (docs/analise/REA_rodada190bt.md): a control's link to a MIDI controller seen
 // and edited: port, channel and controller number with Auto detect, Omni, the internal controller, the mapping
 // formula with FL's presets and its curve, smoothing, Remove conflicts, Reset / Skip / Accept. One-step learning
-// (the control menu's "Link to MIDI controller") stays the quick way; this is the detailed one.
+// (the control menu's "Quick link" (LYNX)) stays the quick way; this is the detailed one.
 
 #include "core/FlControlMenus.h"
 #include "engine/AudioEngine.h"

@@ -233,7 +233,7 @@ countries:
 "A few things to get started. Everything here can be changed later (Options > Setup wizard)." = "A few things to get started. Everything here can be changed later (Options › Setup wizard)."
 "Scanned for {0} plugins (Options > Scan for plugins)." = "Scanned for {0} plugins (Options › Scan for plugins)."
 "The scan couldn't load this file (it crashed, hung or isn't a plugin). Right-click > Try again." = "The scan couldn't load this file (it crashed, hung or isn't a plugin). Right-click › Try again."
-"Generic controller: link a knob or fader with a control's right-click menu > Link to MIDI controller." = "Generic controller: link a knob or fader with a control's right-click menu › Link to MIDI controller."
+"Generic controller: link a knob or fader with a control's right-click menu > Quick link (LYNX)." = "Generic controller: link a knob or fader with a control's right-click menu › Quick link (LYNX)."
 "No audio device is open. Choose one in Settings > Audio." = "No audio device is open. Choose one in Settings › Audio."
 "No audio input device was found. Connect a microphone or an audio interface, then choose it as the input device in Settings > Audio." = "No audio input device was found. Connect a microphone or an audio interface, then choose it as the input device in Settings › Audio."
 "No audio input is open, so nothing can be recorded. Choose an input device in Settings > Audio." = "No audio input is open, so nothing can be recorded. Choose an input device in Settings › Audio."
@@ -264,7 +264,7 @@ countries:
 "For a big project, File > Online session > Send project... sends everything in one package." = "For a big project, File › Online session › Send project... sends everything in one package."
 "Any control: right-click it > Automate in lane" = "Any control: right-click it › Automate in lane"
 "No target yet: right-click any LYNX knob > Modulate > {0}" = "No target yet: right-click any LYNX knob › Modulate > {0}"
-"Every button and stick can also be linked to a knob: right-click it > Link to MIDI controller, then move the stick." = "Every button and stick can also be linked to a knob: right-click it › Link to MIDI controller, then move the stick."
+"Every button and stick can also be linked to a knob: right-click it > Quick link, then move the stick." = "Every button and stick can also be linked to a knob: right-click it › Quick link, then move the stick."
 "Collection: the items you put in it (right-click an item > Collections, or the keys 1-7 on a selected row)" = "Collection: the items you put in it (right-click an item › Collections, or the keys 1-7 on a selected row)"
 "No noise threshold yet: select a part with only the background noise, then Tools > Acquire noise threshold" = "No noise threshold yet: select a part with only the background noise, then Tools › Acquire noise threshold"
 "Every plugin runs in a separate process (Options > General settings)." = "Every plugin runs in a separate process (Options › General settings)."
@@ -284,3 +284,5 @@ countries:
 "Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel Rack" = "Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  drag to the Channel rack"
 // issue #462 (round 190wm): the About text is the repository's description; "workflow" names the layouts in English
 "LYNX SHARE: a lightweight open-source DAW in C++20/JUCE with the FL Studio workflow: Channel rack, Piano roll, Playlist, Mixer and .flp import." = "LYNX SHARE: a lightweight open-source DAW in C++20/JUCE with FL Studio's way of working: Channel rack, Piano roll, Playlist, Mixer and .flp import."
+// round 190zc (C-settings abdf26): the Setup wizard's device selector (JUCE's) names the driver as Settings › Audio does
+"Audio device type:" = "Driver:"

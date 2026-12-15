@@ -13,6 +13,7 @@
 #include "core/TrackStates.h"
 #include "engine/AudioEngine.h"
 #include "ui/ClipGridComponent.h"
+#include "ui/HintBar.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 #include "ui/LiveLook.h"
@@ -1032,6 +1033,35 @@ bool SessionMixerComponent::stripInClip (const juce::Graphics& g, int column) co
     return g.clipRegionIntersects (juce::Rectangle<int> (stripX (column), 0, stripWidth (column), getHeight()).expanded (16, 0));
 }
 
+void SessionMixerComponent::setDropTrack (int track)
+{
+    if (track == dropTrack)
+        return;
+    for (const auto t : { dropTrack, track })
+        if (const auto column = columnOf (t); t >= 0 && column >= 0 && column < columns)
+            repaint (stripX (column), 0, columnWidth, getHeight());
+    dropTrack = track;
+}
+
+void SessionMixerComponent::paintOverChildren (juce::Graphics& g)
+{
+    if (pressed.part != Part::none) // (round 190zc, 8461b7: a held button sinks: darker, as a pressed key)
+        if (const auto box = partBounds (pressed.column, pressed.part, pressed.row); ! box.isEmpty())
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.28f));
+            g.fillRect (box);
+        }
+    if (dropTrack < 0)
+        return;
+    const auto column = columnOf (dropTrack);
+    if (column < 0 || column >= columns)
+        return;
+    juce::Graphics::ScopedSaveState save (g);
+    g.reduceClipRegion (0, 0, tracksWidth, getHeight());
+    g.setColour (c::accent);
+    g.drawRect (juce::Rectangle<int> (stripX (column), 0, columnWidth, getHeight()).reduced (1), 2);
+}
+
 void SessionMixerComponent::paint (juce::Graphics& g)
 {
     if (liveLook())
@@ -1706,16 +1736,37 @@ void SessionMixerComponent::setMeterForSnapshot (int insert, float left, float r
 
 // --- mouse ------------------------------------------------------------------------------------------------------------
 
+bool SessionMixerComponent::isButtonPart (Part part) noexcept
+{
+    switch (part)
+    {
+        case Part::monIn: case Part::monAuto: case Part::monOff: case Part::activator: case Part::solo: case Part::arm:
+        case Part::post: case Part::xfadeA: case Part::xfadeB: case Part::soloCue:
+            return true; // (the I/O choosers open a menu at once: the menu is their pressed state)
+        default:
+            return false;
+    }
+}
+
 void SessionMixerComponent::mouseDown (const juce::MouseEvent& e)
 {
     const auto hit = hitAt (e.getPosition());
     dragging = {};
+    if (isButtonPart (hit.part) && ! e.mods.isPopupMenu()) // (round 190zc, 8461b7: drawn pressed until mouseUp)
+    {
+        pressed = hit;
+        repaint (partBounds (hit.column, hit.part, hit.row).expanded (1));
+    }
     if (hit.part == Part::none)
     {
         // round 190ye (ledger C-sessionMixer bb677d): a click on an empty track's "No mixer track" gives it one (FL's Track
         // mode › Audio track: a mixer track nothing uses, named after the track), so the strip is no dead end
         if (emptyStrip (hit.column) && e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu())
             engine.editSong ([track = trackOf (hit.column)] (Song& s) { trackmodes::makeAudioTrack (s, track); });
+        // round 190zc (bb677d): a right-click gives the strip a menu, the Playlist's own Track mode › Audio track list
+        // (FL's "New mixer track(s)", then every insert as "N. name", one linked to another track greyed)
+        else if (emptyStrip (hit.column) && e.mods.isPopupMenu())
+            emptyStripMenu (trackOf (hit.column)).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
         return;
     }
     const auto& song = engine.getSong();
@@ -1877,6 +1928,11 @@ void SessionMixerComponent::mouseDrag (const juce::MouseEvent& e)
 
 void SessionMixerComponent::mouseUp (const juce::MouseEvent&)
 {
+    if (pressed.part != Part::none)
+    {
+        repaint (partBounds (pressed.column, pressed.part, pressed.row).expanded (1));
+        pressed = {};
+    }
     if (dragging.part != Part::none)
     {
         drag.end();
@@ -1944,6 +2000,29 @@ void SessionMixerComponent::mouseExit (const juce::MouseEvent&)
 
 juce::String SessionMixerComponent::getTooltip() { return tipFor (hover); }
 
+juce::PopupMenu SessionMixerComponent::emptyStripMenu (int track)
+{
+    juce::PopupMenu menu;
+    const auto& song = engine.getSong();
+    if (track < 0 || track >= (int) song.playlistTracks.size())
+        return menu;
+    const auto assign = [this, track] (int mixer) {
+        int linked = 0;
+        engine.editSong ([track, mixer, &linked] (Song& s) { linked = trackmodes::assignAudioTracks (s, { track }, mixer); });
+        if (linked == 0 && mixer == trackmodes::newMixerTrack)
+            ui::postNotice ({ tr ("There are no available mixer tracks."), {} }, 4000); // (no modal: the strip stays as it was)
+        repaint();
+    };
+    const auto items = trackmodes::audioTrackMenu (song, track);
+    menu.addSectionHeader (tr ("Audio track"));
+    menu.addItem (tr ("New mixer track(s)"), items.canAddMixerTrack, false, [assign] { assign (trackmodes::newMixerTrack); });
+    menu.addSeparator();
+    for (const auto& item : items.inserts)
+        menu.addItem (juce::String (item.mixer) + ". " + (item.name.empty() ? tr ("Insert {0}", { juce::String (item.mixer) }) : lynx::utf8text::toJuce (item.name)),
+                      item.enabled, item.ticked, [assign, m = item.mixer] { assign (m); });
+    return menu;
+}
+
 bool SessionMixerComponent::emptyStrip (int column) const
 {
     if (column < 0 || column == mainColumn || isReturn (column) || column >= columns)
@@ -1958,7 +2037,7 @@ bool SessionMixerComponent::emptyStrip (int column) const
 juce::String SessionMixerComponent::tipFor (const Hit& hit) const
 {
     if (hit.part == Part::none && emptyStrip (hit.column)) // (round 190ye)
-        return tr ("No mixer track: click to give this track one (Track mode > Audio track)");
+        return tr ("No mixer track: click to give this track a new one, right-click to pick a mixer track");
     switch (hit.part)
     {
         case Part::inType: return tr ("Audio From: the track's audio input (an insert takes one device input)");
