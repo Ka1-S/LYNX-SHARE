@@ -15100,3 +15100,17 @@ countries: jp
 "Refresh plugin list (fast scan)" = "プラグイン一覧を更新 (高速スキャン)"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "ラックのバリエーションコマンドのキー / MIDI 割り当て {0} 件は含まれません"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Utility の Live コントロール（位相L / R、幅、モノラル低域、Live バランス）はこのリリースにはありません。Utility はマトリクスとバランスのみで再生します: {0}"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "ウェット音量"
+"Filter cut" = "フィルターカット"
+"Warp point" = "ワープポイント"
+"Gate threshold" = "ゲートしきい値"
+"Noise BP" = "ノイズBP"
+"Rate crush" = "レートクラッシュ"
+"Bit crush" = "ビットクラッシュ"
+"Stereo sep in" = "ステレオ分離 入"
+"Stereo sep out" = "ステレオ分離 出"
+"Low bass" = "ローベース"
+"Upper mid" = "アッパーミッド"
+"@band ruler: Low mid" = "ローミッド"

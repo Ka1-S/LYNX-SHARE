@@ -15103,3 +15103,17 @@ countries: id
 "Refresh plugin list (fast scan)" = "Segarkan daftar plugin (pemindaian cepat)"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} pemetaan tombol / MIDI untuk perintah variasi rack tidak disertakan"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Kontrol Live milik Utility (Fase L / R, Lebar, Bass mono, balance Live) tidak ada di rilis ini: Utility hanya memakai matriks dan balance-nya: {0}"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "Volume wet"
+"Filter cut" = "Potong filter"
+"Warp point" = "Titik warp"
+"Gate threshold" = "Ambang gate"
+"Noise BP" = "BP derau"
+"Rate crush" = "Crush rate"
+"Bit crush" = "Crush bit"
+"Stereo sep in" = "Pisah stereo masuk"
+"Stereo sep out" = "Pisah stereo keluar"
+"Low bass" = "Bass rendah"
+"Upper mid" = "Mid atas"
+"@band ruler: Low mid" = "Mid rendah"

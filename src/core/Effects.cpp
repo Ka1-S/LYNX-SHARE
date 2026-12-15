@@ -5632,6 +5632,11 @@ struct HiddenParam
 };
 const HiddenParam kHiddenWithControl[] {
     { EffectKind::ridgeStrip, (int) mixsuite::ridge::h32, "32C voicing" }, // round 190le
+    // round 190zj: Prism Multiband's Live EQ Three face (DynamicsSuite.h, dyn::prism::eqThreeFace)
+    { EffectKind::prismMultiband, dyn::prism::eqThreeFace, "EQ Three face" },
+    { EffectKind::prismMultiband, dyn::prism::eqThreeKill0, "Low kill" },
+    { EffectKind::prismMultiband, dyn::prism::eqThreeKill0 + 1, "Mid kill" },
+    { EffectKind::prismMultiband, dyn::prism::eqThreeKill0 + 2, "High kill" },
     // round 190yz: Live Utility's controls on LYNX's Utility (Effects.h, namespace utilstage)
     { EffectKind::utility, utilstage::phaseL, "Phase L" },
     { EffectKind::utility, utilstage::phaseR, "Phase R" },

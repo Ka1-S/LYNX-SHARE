@@ -141,3 +141,35 @@ TEST (formats190zj_live_utility_stage_edits_go_back_into_live_s_device)
     CHECK (std::none_of (out.notes.begin(), out.notes.end(), [] (const std::string& n) { return n.find ("no counterpart") != std::string::npos; }));
     std::printf ("  Utility stage edits exported: Width %.4f, Bass Mono %.2f Hz\n", width, hz);
 }
+
+// Round 190zj (owner decision R2 a, sub-round fxui's face): an .als EQ Three lands on Prism Multiband with its Live EQ Three
+// face on and Live's band switches as the face's kill keys (a band off, or at Live's floor, = killed); the sound as before
+TEST (formats190zj_live_eq_three_opens_on_its_face_with_the_kills)
+{
+    using namespace lynx;
+    namespace pr = dyn::prism;
+    const auto all = als190ed::translate (als190ed::eqThree (0.501187, 1.412538, 1.0, true, true, true));
+    const auto killed = als190ed::translate (als190ed::eqThree (1.0, 1.0, 0.000316227757, false, true, true));
+    CHECK (all.has_value() && killed.has_value());
+    if (! all || ! killed)
+        return;
+    const auto at = [] (const alsdev::Translated& t, int k) { return t.slot.params[(std::size_t) k]; };
+    CHECK (at (*all, pr::eqThreeFace) == 1.0f && at (*all, pr::eqThreeKill0) == 0.0f && at (*all, pr::eqThreeKill0 + 1) == 0.0f
+           && at (*all, pr::eqThreeKill0 + 2) == 0.0f);
+    // Low off, High at Live's floor: L and H killed, M sounds; the solos (what plays) as before the face
+    CHECK (at (*killed, pr::eqThreeFace) == 1.0f && at (*killed, pr::eqThreeKill0) == 1.0f && at (*killed, pr::eqThreeKill0 + 1) == 0.0f
+           && at (*killed, pr::eqThreeKill0 + 2) == 1.0f);
+    CHECK (at (*killed, pr::param (1, pr::fSolo)) == 1.0f && at (*killed, pr::param (0, pr::fSolo)) == 0.0f);
+    // through a whole .als import: the mixer slot keeps the face and the kills
+    const auto song = als190xe::load (als190xe::deviceSet (als190ed::eqThree (1.0, 1.0, 1.0, true, false, true), ""));
+    CHECK (song.has_value());
+    if (! song)
+        return;
+    const EffectSlot* prism = nullptr;
+    for (const auto& m : song->mixer)
+        for (const auto& fx : m.effects)
+            if (fx.kind == EffectKind::prismMultiband)
+                prism = &fx;
+    CHECK (prism != nullptr && prism->params[(std::size_t) pr::eqThreeFace] == 1.0f && prism->params[(std::size_t) (pr::eqThreeKill0 + 1)] == 1.0f
+           && prism->params[(std::size_t) pr::eqThreeKill0] == 0.0f);
+}

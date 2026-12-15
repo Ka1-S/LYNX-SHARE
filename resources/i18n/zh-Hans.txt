@@ -15101,3 +15101,17 @@ countries: cn sg
 "Refresh plugin list (fast scan)" = "刷新插件列表（快速扫描）"
 "{0} key / MIDI mapping(s) of rack variation commands are left out" = "机架变化命令的 {0} 个按键 / MIDI 映射不会保留"
 "Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "此版本没有 Utility 的 Live 控件（相位L / R、宽度、单声道低频、Live 声像平衡）：Utility 只使用其矩阵和平衡：{0}"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "湿声音量"
+"Filter cut" = "滤波截止"
+"Warp point" = "扭曲点"
+"Gate threshold" = "门限阈值"
+"Noise BP" = "噪声带通"
+"Rate crush" = "采样率压碎"
+"Bit crush" = "位深压碎"
+"Stereo sep in" = "立体声分离 入"
+"Stereo sep out" = "立体声分离 出"
+"Low bass" = "超低音"
+"Upper mid" = "中高"
+"@band ruler: Low mid" = "中低"

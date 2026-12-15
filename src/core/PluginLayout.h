@@ -136,6 +136,8 @@ const Layout* transistorBassFlmLayout();
 
 // Soundgoodizer slots (EffectKind::maximus with the Soundgoodizer build): its own page, edited in the slot's state.
 const Layout& soundgoodizerLayout();
+// Round 190zj: Live's EQ Three face of a Prism Multiband slot imported from an .als EQ Three (dyn::prism::eqThreeFace)
+const Layout& eqThreeLayout();
 
 // Parameter index of `name`: first the effect's own parameters (effectInfo (kind)), then, for kinds with controls in
 // the slot's state (core/StateParams.h: Maximus, Fruity Delay Bank, Multiband Delay, EQUO, Fruity Convolver), those

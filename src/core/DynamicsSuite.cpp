@@ -3413,6 +3413,28 @@ int crossoverSlopeDbOct (const EffectParams& p, int k) noexcept
     const auto s = own[pick (p[(std::size_t) (xoverSlope0 + std::clamp (k, 0, bands - 2))], 4)];
     return s > 0 ? s : slopeDbOct (p[Global::slope]);
 }
+std::vector<std::pair<int, float>> eqThreeEdit (const EffectParams& p, int param, float value)
+{
+    std::vector<std::pair<int, float>> out { { param, value } };
+    if (param >= eqThreeKill0 && param < eqThreeKill0 + 3)
+    {
+        std::array<bool, 3> on {};
+        for (int b = 0; b < 3; ++b)
+            on[(std::size_t) b] = (eqThreeKill0 + b == param ? value : p[(std::size_t) (eqThreeKill0 + b)]) < 0.5f;
+        const auto alive = (int) std::count (on.begin(), on.end(), true);
+        for (int b = 0; b < 3; ++b)
+            out.push_back ({ prism::param (b, fSolo), alive < 3 && on[(std::size_t) b] ? 1.0f : 0.0f });
+        if (alive == 0)
+            out.push_back ({ output, 0.0f }); // (no setting of Prism is silent: its lowest output, as the translator)
+        else if (p[(std::size_t) output] <= 0.0f)
+            out.push_back ({ output, 0.5f }); // (back from all killed: 0 dB)
+    }
+    else if (param == slope)
+        for (int k = 0; k < 2; ++k)
+            out.push_back ({ xoverSlope0 + k, crossoverSlopeValue (value > 0.75f ? 48 : 24) });
+    return out;
+}
+
 float crossoverSlopeValue (int dbOct) noexcept { return dbOct <= 0 ? 0.0f : (dbOct <= 12 ? 1.0f / 3.0f : (dbOct <= 24 ? 2.0f / 3.0f : 1.0f)); }
 float scFilterValue (double hz) noexcept { return (float) std::clamp (std::log (std::max (hz, 1.0) / 30.0) / std::log (1000.0), 0.0, 1.0); }
 int oversamplingOf (float v) noexcept { return 1 << pick (v, 3); }
