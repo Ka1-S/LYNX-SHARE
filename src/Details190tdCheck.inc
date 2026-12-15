@@ -285,7 +285,7 @@
             {
                 auto t = juce::Time::currentTimeMillis();
                 const auto send = [&] (juce::Point<int> p, juce::ModifierKeys mods) {
-                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (grid->localPointToGlobal (p.toFloat())), mods,
+                    peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->globalToLocal (grid->localPointToGlobal (p.toFloat()) * grid->getDesktopScaleFactor()) /* (round 190yv: unscaled screen points) */, mods,
                                             juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation, t += 16, {}, 0);
                 };
                 const auto held = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier);

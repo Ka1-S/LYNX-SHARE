@@ -2319,7 +2319,7 @@ public:
         allFrames.setButtonText (tr ("All frames"));
         allFrames.setTooltip (tr ("A harmonic set on one frame is set on every frame"));
         addAndMakeVisible (allFrames);
-        normalise.setButtonText (tr ("Normalise"));
+        normalise.setButtonText (tr ("Normalize"));
         normalise.setToggleState (true, juce::dontSendNotification);
         phaseAlign.setButtonText (tr ("Phase-align"));
         phaseAlign.setToggleState (true, juce::dontSendNotification);

@@ -2218,7 +2218,8 @@ void ChannelRackComponent::showAutomationMenu (int automation)
     menu.addItem (tr ("Delete automation (all of its clips)"), [this, automation] {
         engine.editSong ([automation] (Song& s) { s.removeAutomation (automation); });
     });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    // round 190yv (a11yKeyboard 4d044a): from the keyboard (Shift+F10 / Menu key) at the row, not the mouse
+    menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition()));
 }
 
 // The miniature of a channel's piano-roll notes across its step area (FL shows one once a channel has notes
@@ -4359,7 +4360,7 @@ ui::Hint ChannelRackComponent::hintAt (juce::Point<int> p)
         case Area::grid:
             if (! song.patterns.empty() && showsNotePreview (song.activePattern(), row, pianoRollView, rowUnit (row)))
                 h.text = name + " - " + (previewMuteButton && previewMuteBounds (row).contains (p) ? tr ("Mute / unmute the channel")
-                                                                                                     : tr ("Piano roll preview: [LMB] show / hide the Piano Roll  [RMB] open it centred on the notes clicked"));
+                                                                                                     : tr ("Piano roll preview: [LMB] show / hide the Piano Roll  [RMB] open it centered on the notes clicked"));
             else
                 h.text = name + " - " + (hoverStep >= rowPatternSteps (row) ? tr ("After the pattern's end: [LMB] adds a step and makes the pattern longer")
                                          : loopStepsOf (row) > 0 && hoverStep >= loopStepsOf (row)
@@ -4603,7 +4604,7 @@ juce::PopupMenu ChannelRackComponent::buildChannelMenu (int channel)
     menu.addItem (theme::mnemonic (tr ("Load sample..."), 'L'), c.instrument != InstrumentKind::audioClip, false, [this, channel] { chooseSample (channel); });
     // round 190vj (LYNX's own, 0.1.34 block C): the channel's sample in the Analyse sample panel (tempo, key, Use in project)
     if (! c.samplePath.empty())
-        menu.addItem (tr ("Analyse sample..."), juce::File (lynx::utf8text::toJuce (c.samplePath)).existsAsFile(), false, [this, path = c.samplePath] {
+        menu.addItem (tr ("Analyze sample..."), juce::File (lynx::utf8text::toJuce (c.samplePath)).existsAsFile(), false, [this, path = c.samplePath] {
             analysesample::open (engine, { juce::File (lynx::utf8text::toJuce (path)), -1, {} });
         });
     {
@@ -4946,7 +4947,29 @@ void ChannelRackComponent::showChannelMenu (int channel)
 {
     auto menu = buildChannelMenu (channel);
     menuui::apply (menu, "Channel Rack channel"); // round 190tr (#300): the user's menu (Customize › Menus)
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+    // round 190yv (a11yKeyboard 4d044a): from the keyboard (Shift+F10 / Menu key) at the channel button, not the mouse
+    menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition()));
+}
+
+bool ChannelRackComponent::openContextMenuFromKeyboard()
+{
+    // round 190yv (a11yKeyboard 4d044a): the selection's menu, as a right-click on its button opens it. A selected
+    // automation clip row alone (autoOnly) first, else the primary selected channel
+    const auto& song = engine.getSong();
+    if (autoOnly && ! autoSelected.empty() && autoSelected.front() < (int) song.automations.size())
+    {
+        const auto automation = autoSelected.front();
+        const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, automationRowBounds (automation).withX (stickyX + nameLeft()).withWidth (nameWidth)));
+        showAutomationMenu (automation);
+        return true;
+    }
+    const auto channel = engine.getSelectedChannel();
+    if (channel < 0 || channel >= (int) song.channels.size())
+        return false;
+    const auto button = juce::Rectangle<int> (stickyX + nameLeft(), rowY (channel), nameWidth, rowHeight);
+    const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, button));
+    showChannelMenu (channel);
+    return true;
 }
 
 juce::String flEngineName (const natives::InstrumentEngine& e)

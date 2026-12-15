@@ -46,8 +46,7 @@ const Allowed allowed[] = {
     { "Range on one automation lane: Delete, Ctrl+X / C / V, Ctrl+B duplicates; right-click for more; Esc clears it", false },
     { "Range on {0} track(s): Delete, Ctrl+X / C / V, Ctrl+B duplicates, Ctrl+E splits; right-click for more; Esc clears it", false },
     { "Edit (Ctrl+E here): the typing keys write notes at the cursor; off, they only play", false }, // tracker
-    { "Keys: Z-M / Q-P notes (the typing keyboard), 1 OFF, 0-9 A-F values, Del clear, Insert / Backspace rows, Tab next track, Ctrl+Up/Down transpose, Space play", false },
-    { "Add a note column (Alt+Right)", false },
+    { "Keys: Z-M / Q-P notes (the typing keyboard), 1 OFF, 0-9 A-F values, Del clear, Insert / Backspace rows, Tab next track, Ctrl+Up/Down transpose, {0} play", false }, // (round 190yv: the play key from the key map)
     { "Apply (Ctrl+Enter)", false }, // video effect editors
     // the Clip-launch layout's own fixed keys (core/SessionKeys.h; MIDI Map Mode's has none on a Mac: oskeysui::withoutMacMidiMapKey)
     { "MIDI Map Mode: click an element, then move a control on your MIDI device (Ctrl+M ends it)", false },

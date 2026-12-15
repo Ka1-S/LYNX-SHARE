@@ -36,8 +36,9 @@ public:
     // wide to the right of them.
     // Round qafix190kq (QA-2): `tracks` = the Playlist track of each column (the grid skips take lanes); empty: column c
     // is track c.
+    // Round 190yv (5701b1): `returnsDivider` px (Live's 3 px #242424 divider) between the tracks and the first return strip.
     void setColumns (int count, int columnWidth, int scrollX, int tracksWidth, int mainWidth, int returns = 0,
-                     const std::vector<int>& tracks = {});
+                     const std::vector<int>& tracks = {}, int returnsDivider = 0);
     // Round 190kc: the return strips the grid shows for this song (Live's View › Mixer Controls › Return Tracks).
     static int returnColumnsFor (const Song& song);
     // the grid column code of return strip k (Hit::column, partBounds)
@@ -147,6 +148,7 @@ private:
     AudioEngine& engine;
     int columns = 0, columnWidth = 104, scroll = 0, tracksWidth = 0, mainWidth = 128;
     int returnColumns = 0;                            // round 190kc: return strips shown
+    int returnsDivider = 0;                           // round 190yv (5701b1): px between the tracks and the returns
     std::vector<int> columnTracks;                    // round qafix190kq: each column's Playlist track (empty: the same)
     mutable std::vector<int> returnInserts;           // round 190kc: the returns' inserts (refreshCache)
     sessionmixer::Sections sections;

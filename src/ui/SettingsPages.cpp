@@ -11,6 +11,7 @@
 #include "ui/NumBox.h"
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/SettingsPages.h"
+#include "ui/SettingsDialog.h" // round 190yv (647559): restartForSettings
 #include "ui/LabelFont.h"
 #include "core/TextSize.h"
 #include "ui/RemoteControlSettings.h"
@@ -274,8 +275,8 @@ public:
         macMenuBox.setVisible (modmap::hostOs() == modmap::Os::mac);
 
         styleLabel (wavesLabel, tr ("Waveform colors")); // (round 190qw, 190qx §2.1: the box picks colours)
-        wavesBox.addItem (tr ("Clean (the clip colour)"), 1);
-        wavesBox.addItem (tr ("Spectral colours (warm = bass, cool = treble)"), 2);
+        wavesBox.addItem (tr ("Clean (the clip color)"), 1);
+        wavesBox.addItem (tr ("Spectral colors (warm = bass, cool = treble)"), 2);
         wavesBox.setSelectedId (options.waveSpectral ? 2 : 1, juce::dontSendNotification);
         wavesBox.onChange = [this] { change ([&] { options.waveSpectral = wavesBox.getSelectedId() == 2; }); };
         toggle (stereoWaves, tr ("Stereo (left and right channels apart)"), options.waveStereo, [this] (bool on) { options.waveStereo = on; });
@@ -830,6 +831,13 @@ private:
         }
         fontPreview.setBounds (r.indented (22).translated (0, -3));
         fontNote.setBounds (r.indentedNote (fontNote, 16).translated (0, -5));
+        if (restartNow.isVisible()) // round 190yv (647559): [Restart now] [Later] under the note
+        {
+            auto row = r.indented (24).translated (0, -4);
+            restartNow.setBounds (row.removeFromLeft (theme::buttonWidth (restartNow, 100, Rows::h (220))));
+            row.removeFromLeft (6);
+            restartLater.setBounds (row.removeFromLeft (theme::buttonWidth (restartLater, 70, Rows::h (160))));
+        }
         {
             // the size, then Bold text on the same row (round 190jp)
             auto row = r.row (textSizeLabel, 0);
@@ -1006,6 +1014,49 @@ private:
         fn();
         if (hooks.setGeneral)
             hooks.setGeneral (options);
+        updateRestartOffer(); // round 190yv (C-settings 647559 / K-typography b93316): the text rows' restart offer
+    }
+
+    // Round 190yv (C-settings:4.0:647559, K-typography:3.0:b93316): the interface font, Text size, Bold text and the
+    // condensed labels are read when each Label, layout and cached font is made, so they still need a restart (a live
+    // switch would leave every Label made before it in the old size). The note under the font row now offers the restart
+    // in place, as soon as a value differs from the one in use: [Restart now] (the save question first, as the language's
+    // prompt) and [Later] (the offer goes until the next change). Not modal; not in --snapshot (no window behind the page).
+    static const juce::String& uiFontAtStart()
+    {
+        static const juce::String font = theme::savedUiFont(); // (read when the page is first made, before any change)
+        return font;
+    }
+
+public:
+    // round 190yv (647559): whether the text settings chosen differ from the ones in use, and whether the offer shows
+    bool textRestartPending() const
+    {
+        return textsize::clamp (options.textSize) != theme::textSize() || juce::jlimit (0, 2, options.boldText) != theme::boldText()
+               || options.condensedLabels != theme::condensedLabels() || options.uiFont != uiFontAtStart();
+    }
+    bool restartOfferShown() const { return restartNow.isVisible(); }
+    juce::Button& restartNowButton() noexcept { return restartNow; }
+    juce::Button& restartLaterButton() noexcept { return restartLater; }
+
+private:
+    void updateRestartOffer()
+    {
+        const auto pending = hooks.setGeneral != nullptr && textRestartPending();
+        if (! pending)
+            restartDismissed = false;
+        const auto show = pending && ! restartDismissed;
+        const auto text = pending ? tr ("The new text settings apply after a restart.")
+                                  : tr ("A new interface font, text size or bold text is applied when LYNX SHARE restarts.");
+        const auto textChanged = text != fontNote.getText();
+        fontNote.setText (text, juce::dontSendNotification);
+        fontNote.setColour (juce::Label::textColourId, pending ? theme::colour::textPrimary
+                                                               : theme::colour::textDisabled.interpolatedWith (theme::colour::textSecondary, 0.5f));
+        if (show == restartNow.isVisible() && ! textChanged)
+            return;
+        restartNow.setVisible (show);
+        restartLater.setVisible (show);
+        resized(); // (the note's height may change with its text)
     }
 
     // Round 190jp (Discord, 0.1.29: "switching Layout style doesn't work"): the page kept the layout style it was opened
@@ -1036,6 +1087,26 @@ private:
                                         "a step larger, as FL Studio draws them (Open Sans Condensed). Applied when LYNX SHARE restarts."));
         styleLabel (fontLabel, tr ("Interface font"));
         styleNote (fontNote, tr ("A new interface font, text size or bold text is applied when LYNX SHARE restarts."));
+        // round 190yv (647559): the restart offer under the note (hidden until a text setting differs from the one in use)
+        uiFontAtStart();
+        for (auto* b : { &restartNow, &restartLater })
+        {
+            b->setColour (juce::TextButton::buttonColourId, theme::colour::bg3);
+            page().addChildComponent (*b);
+        }
+        restartNow.setColour (juce::TextButton::buttonColourId, theme::colour::accent);
+        restartNow.setColour (juce::TextButton::textColourOffId, theme::colour::onAccent);
+        restartNow.setComponentID ("settings.textRestart");
+        restartLater.setComponentID ("settings.textRestart.later");
+        restartNow.setTooltip (tr ("Asks to save the project, then starts LYNX SHARE again with the new text settings"));
+        restartNow.onClick = [] { restartForSettings(); };
+        restartLater.onClick = [this] {
+            restartDismissed = true;
+            restartNow.setVisible (false);
+            restartLater.setVisible (false);
+            resized();
+        };
+        updateRestartOffer(); // (reopened after a change in this run: the offer is back)
         // issue #189: the text roles' size next to the font (core/TextSize.h), applied at the next start as the font is
         styleLabel (textSizeLabel, tr ("Text size"));
         for (const auto percent : textsize::choices)
@@ -1127,6 +1198,8 @@ private:
     juce::ComboBox templateBox, startupProjectBox, newTrackSlotsBox;
     std::vector<TemplateChoice> templateChoices; // templateBox's item id - 1
     juce::TextButton fontReset { tr ("Reset to default") };
+    juce::TextButton restartNow { tr ("Restart now") }, restartLater { tr ("Later") }; // round 190yv (647559)
+    bool restartDismissed = false;
     juce::StringArray fontNames;
     juce::ToggleButton remoteControl;
     juce::Label remoteStatus;

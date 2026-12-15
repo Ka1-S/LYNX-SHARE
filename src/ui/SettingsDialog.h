@@ -25,6 +25,9 @@ void showSettings (AudioEngine& engine, SettingsPage page, SettingsHooks hooks =
 int shownSettingsPage();
 bool switchSettingsPage (SettingsPage page);
 void closeSettings();
+// Round 190yv (C-settings 647559): Settings › General's "Restart now" for the text settings: the main window's save
+// question, then LYNX SHARE starts again (as the language prompt's Restart now). Nothing happens without a main window.
+void restartForSettings();
 
 // The content, for --snapshot mode (`persistent` false: sample folders and devices, nothing saved).
 std::unique_ptr<juce::Component> makeSettingsPanel (AudioEngine& engine, SettingsPage page, bool persistent = false, SettingsHooks hooks = {});

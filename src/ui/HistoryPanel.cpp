@@ -3,6 +3,7 @@
 #include "core/FlSettings.h"
 #include "ui/I18n.h"
 #include "ui/Theme.h"
+#include "ui/ToolWindow.h"
 #include "ui/UndoNameText.h"
 
 namespace lynx
@@ -27,6 +28,7 @@ public:
         list.setModel (this);
         list.setRowHeight (24);
         list.setWantsKeyboardFocus (true);
+        focusOnOpen (list); // round 190yv (history 414616): the window opens with the keys on the list (Up / Down / Enter)
         list.addMouseListener (this, true); // (round 190wt: the hover row)
         list.setColour (juce::ListBox::backgroundColourId, theme::colour::bg1);
         list.setOutlineThickness (0);
@@ -94,6 +96,10 @@ private:
         if (note.getText() != noteBefore && getWidth() > 0)
             resized(); // (round 190wt: one line or two)
         list.updateContent();
+        // round 190yv (history 414616): the keyboard's row starts at the current step, so Up / Down move from there (with
+        // nothing selected the first Up / Down jumped to the oldest step)
+        if (juce::isPositiveAndBelow (rowOf (position), labels.size()))
+            list.selectRow (rowOf (position), true);
         list.scrollToEnsureRowIsOnscreen (rowOf (position));
         list.repaint();
     }
@@ -138,8 +144,12 @@ private:
             g.setColour (theme::colour::bg3);
             g.fillRect (0, 0, width, height);
         }
-        if (selected && ! current) // (the keyboard's row: Up / Down move it, Enter goes there)
+        if (selected && ! current) // (the keyboard's row: Up / Down move it, Enter goes there; on the current step it starts)
         {
+            // round 190yv (history 414616): the hover's fill under the outline too, so the keyboard's row reads as clearly
+            // as the mouse's
+            g.setColour (theme::colour::bg3);
+            g.fillRect (0, 0, width, height);
             g.setColour (theme::colour::accent.withAlpha (0.8f));
             g.drawRect (0, 0, width, height, 1);
         }

@@ -20,14 +20,18 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "core/TrackerGrid.h"
+#include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 
 namespace lynx
 {
 class AudioEngine;
 
-class TrackerComponent final : public juce::Component, private juce::ChangeListener, private juce::ScrollBar::Listener
+class TrackerComponent final : public juce::Component, public ui::ContextMenuTarget, private juce::ChangeListener, private juce::ScrollBar::Listener
 {
 public:
+    // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key: the cursor's track menu (its header's right-click menu)
+    // at that header; false with no track
+    bool openContextMenuFromKeyboard() override;
     // compact: the Simple dock's tab (no pattern box, no side panel)
     explicit TrackerComponent (AudioEngine& engine, bool compact = false);
     ~TrackerComponent() override;
@@ -55,6 +59,10 @@ public:
     void setEditForCheck (bool on);
     bool keyForCheck (const juce::KeyPress& key) { return keyPressed (key); }
     void setPlayRowForSnapshot (std::int64_t row);
+    // round 190yv (C-tracker 15fb3c): the row hover as a mouse at `slot` rows from the top of the view would set it (-1: none),
+    // and the song row it tints now (-1: none)
+    void setHoverForCheck (int slot);
+    std::int64_t hoveredRowForCheck() const;
     const tracker::Layout& layoutForCheck() const noexcept { return layout; }
     double paintBenchMs (int frames);
     double paintRowsBenchMs (int frames); // a playhead step: two rows
@@ -113,6 +121,7 @@ private:
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void scrollBarMoved (juce::ScrollBar*, double) override;
+    void showTrackMenu (int track); // the header's menu: groups, a note column more (round 190yv: the keyboard's too)
     friend struct Impl;
 };
 

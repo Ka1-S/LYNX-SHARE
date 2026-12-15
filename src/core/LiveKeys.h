@@ -42,6 +42,8 @@ enum class Command
     none, toggleView, metronome, arrangementRecord, sessionRecord, backToArrangement, computerKeyboard, browser, follow, consolidate,
     continuePlay, // round 190ld (DL-66): Live's Shift+Space "Continue Play" from where the song stopped
     optimizeHeight, // round 190vt (QW-L2): Live's H "Optimize Arrangement Height" (a toggle; the typing keyboard keeps H when on)
+    optimizeWidth,  // round 190yv (audit 611380; capture 190yv V2, the Arrangement's "H W" buttons): Live's W, "Optimize
+                    // Arrangement Width" (a toggle; the typing keyboard keeps W, Shift+W still acts)
     duplicate,    // round 190vm (issue #412): Ctrl+D duplicates the Playlist's selected clips
     // round 190yl: Live's focus keys and its Create menu's track keys
     focusControlBar, focusSession, focusArrangement, focusClipView, focusDeviceView, focusBrowser, focusGroovePool, focusHelp,
@@ -63,6 +65,7 @@ constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexc
             if (key == f10) return Command::backToArrangement;
             if (key == 'M') return Command::computerKeyboard;
             if (key == 'H') return Command::optimizeHeight;
+            if (key == 'W') return Command::optimizeWidth; // (round 190yv)
             return Command::none;
         case ctrl | shift:
             if (key == f9) return Command::sessionRecord;
@@ -77,6 +80,7 @@ constexpr Command commandFor (keys::Chord chord, layoutstyle::Style style) noexc
             if (key == 'O') return Command::metronome;
             if (key == 'M') return Command::computerKeyboard;
             if (key == 'H') return Command::optimizeHeight;
+            if (key == 'W') return Command::optimizeWidth; // (round 190yv)
             return Command::none;
         case ctrl:
             if (key == 'T') return Command::insertAudioTrack; // (round 190yl)
@@ -117,6 +121,7 @@ constexpr const char* menuKey (Command c, layoutstyle::Style style) noexcept
         case Command::consolidate: return "\tCtrl+J";
         case Command::continuePlay: return "\tShift+Space";
         case Command::optimizeHeight: return "\tH";
+        case Command::optimizeWidth: return "\tW"; // (round 190yv)
         case Command::duplicate: return "\tCtrl+D";
         case Command::focusControlBar: return "\tAlt+0";
         case Command::focusSession: return "\tAlt+1";

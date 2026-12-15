@@ -14,6 +14,7 @@
 #include "core/MeterBallistics.h"
 #include "core/MixerLayout.h"
 #include "ui/DemoMode.h"
+#include "ui/MenuKey.h" // (round 190yv, a11yKeyboard 4d044a)
 #include "core/MixerOps.h"
 #include "core/StripInserts.h"
 #include "engine/AudioEngine.h"
@@ -461,6 +462,14 @@ public:
     }
 private:
     std::vector<std::pair<int, MixerDock>> dockGaps, separatorLines;
+    // issue #503 (round 190yv, core/TrackSpacers.h): the visual spacers' bands (x before pinning, dock); empty while the
+    // project has none, the extra is off or the layout isn't the Pattern layout
+    std::vector<std::pair<int, MixerDock>> spacerBands;
+    bool layoutSpaced = false;
+    bool spacersShown() const noexcept;
+public:
+    int spacerBandsForCheck() const noexcept { return (int) spacerBands.size(); } // (round 190yv check)
+private:
     int blockStart[3] {}, blockEnd[3] {};                        // each dock block's layout span (0 width = empty)
     int contentWidth = 0;
     // FL keeps the left / right docks in view while the middle scrolls (round 149): the x shift of a dock block
@@ -656,6 +665,9 @@ private:
     std::vector<std::pair<int, float>> groupStart; // (track, value) of the selection when a group drag starts
     float groupGrab = 0.0f;
     void showMenu (int track);
+public:
+    bool openMenuForSelected(); // round 190yv (a11yKeyboard 4d044a): the selected track's menu at its strip (Shift+F10 / Menu key)
+private:
     void askInsertCount(); // the "+" menu's "Increase number of tracks to..." (round 190fl)
     // the track menu's "Insert multiple..." (before track `at`) / the "+" menu's "Add multiple..." (`adding`: at the end);
     // FL 2026's boxes, defaults and range rules (round 190gw)
@@ -1024,10 +1036,12 @@ private:
     MixerLayoutBox& layout;
 };
 
-class MixerComponent final : public juce::Component
+class MixerComponent final : public juce::Component,
+                             public ui::ContextMenuTarget // (round 190yv, a11yKeyboard 4d044a)
 {
 public:
     explicit MixerComponent (AudioEngine& engine);
+    bool openContextMenuFromKeyboard() override { return strips.openMenuForSelected(); } // round 190yv (4d044a)
     void resized() override;
 
     // Selects the first track that has effects (used by --snapshot mode).

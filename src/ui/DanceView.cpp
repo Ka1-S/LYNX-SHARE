@@ -1079,10 +1079,10 @@ public:
             s->setSliderStyle (juce::Slider::LinearHorizontal);
             s->setTextBoxStyle (juce::Slider::TextBoxRight, false, 60, 20);
         }
-        colour.setButtonText (tr ("Outfit colour..."));
+        colour.setButtonText (tr ("Outfit color..."));
         colour.onClick = [this] {
             const auto before = settings.colour;
-            ui::showColourPickerPopup (colour.getScreenBounds(), tr ("Outfit colour"), juce::Colour (settings.colour),
+            ui::showColourPickerPopup (colour.getScreenBounds(), tr ("Outfit color"), juce::Colour (settings.colour),
                                        [this] (juce::Colour c) { settings.colour = c.getARGB() | 0xff000000u; repaint(); },
                                        [this] (juce::Colour c) { change ([c] (dance::Settings& s) { s.colour = c.getARGB() | 0xff000000u; }); },
                                        [this, before] { settings.colour = before; repaint(); });

@@ -159,12 +159,12 @@ private:
     static juce::String what()
     {
         return tr ("Guests can put the plugins you tick on their own channels and inserts. The plugin stays on this computer and runs "
-                   "under your licence: guests send notes and knob values, and hear the result as audio for this song. LYNX SHARE never "
-                   "sends the plugin, its files, its presets or its licence.");
+                   "under your license: guests send notes and knob values, and hear the result as audio for this song. LYNX SHARE never "
+                   "sends the plugin, its files, its presets or its license.");
     }
     static juce::String licence()
     {
-        return tr ("Some plugin licences don't allow other people to operate the plugin, even remotely. Check the licence of each plugin "
+        return tr ("Some plugin licenses don't allow other people to operate the plugin, even remotely. Check the license of each plugin "
                    "before you share it: you are responsible for how your plugins are used.");
     }
     static juce::String when() { return tr ("Nothing is shared until you tick it, and sharing stops when the session ends."); }
@@ -469,7 +469,7 @@ private:
     {
         return tr ("You hear a render made on {0}'s computer: it follows your notes and these values after a moment, it is not played live.", { model.hostName })
                + " "
-               + tr ("These sounds come from {0}'s plugin under {0}'s licence. Use them for this song; don't redistribute the audio as samples.", { model.hostName });
+               + tr ("These sounds come from {0}'s plugin under {0}'s license. Use them for this song; don't redistribute the audio as samples.", { model.hostName });
     }
     int footHeight() const { return 1 + space::md + wrappedHeight (footText(), getWidth() - 2 * space::lg, type::small); }
 

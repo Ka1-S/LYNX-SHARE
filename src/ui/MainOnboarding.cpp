@@ -11,6 +11,7 @@
 #include "core/DemoSongs.h"
 #include "core/FirstSongTour.h"
 #include "ui/AudioCheck.h"
+#include "ui/ClipGridComponent.h" // (round 190yv: clipGridFillHintEnabled)
 #include "ui/FirstSongTour.h"
 #include "ui/CouldNotOpen.h"
 #include "ui/I18n.h"
@@ -124,6 +125,7 @@ void MainComponent::showWelcomeCard (bool firstRun)
             safe->saveOnboarding();
             if (firstRun && safe->persistent)
                 markSetupWizardDone();
+            setupWizardAfterWelcomeCard(); // round 190yv (K-onboarding ac1f8a): the card asked for the language and the layout
             safe->showSetupWizard(); // (its Updates section shows the card's choice; its Finish runs the first check)
         });
     };
@@ -541,6 +543,8 @@ void MainComponent::updateEmptyHint()
         && ! onboarding::songModeEmptySignal (engine.getSong().mode == PlayMode::song, engine.getSong(), layoutStyle))
         closeTip();
     auto kind = EmptyHint::none;
+    // round 190yv (audit d7af48): the Session's "clips are in the Arrangement" card follows Settings' hint switch too
+    clipGridFillHintEnabled() = onboardingOn && ! onboard.hintsOff;
     if (onboardingOn)
     {
         auto simpleCard = false;

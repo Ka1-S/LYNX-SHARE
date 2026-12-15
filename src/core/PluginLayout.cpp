@@ -1803,8 +1803,8 @@ Layout vintagePhaser()
     adv (3, "Depth scale", TR_NOOP ("Depth scale"));
     adv (4, "Pull-down", TR_NOOP ("Pull-down"));
     adv (5, "Drive", TR_NOOP ("Drive"), bipolar);
-    adv (6, "Colour gain", TR_NOOP ("Colour gain"));
-    adv (7, "Colour freq.", TR_NOOP ("Colour freq."));
+    adv (6, "Colour gain", TR_NOOP ("Color gain"));
+    adv (7, "Colour freq.", TR_NOOP ("Color freq."));
     adv (8, "Input HP", TR_NOOP ("Input HP"));
     adv (9, "Fdbk HP", TR_NOOP ("Feedback HP"));
     v.push_back (onPage (toggle (230, 140, 110, 14, "Engine V2", TR_NOOP ("Engine V2")), 1));

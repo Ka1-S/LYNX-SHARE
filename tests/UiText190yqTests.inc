@@ -82,7 +82,7 @@ TEST (uitext190yq_custom_lists_use_the_row_hover_helper)
     CHECK (fs::is_directory (src));
     if (! fs::is_directory (src))
         return;
-    for (const char* file : { "ui/ShortcutManager.cpp", "ui/ToolsGuide.cpp", "ui/PluginManager.cpp", "ui/PluginMonitorWindow.cpp" })
+    for (const char* file : { "ui/ShortcutManager.cpp", "ui/ToolsGuide.cpp", "ui/PluginManager.cpp", "ui/PluginMonitorWindow.cpp", "ui/TrackerComponent.cpp" /* round 190yv */ })
     {
         std::ifstream in (src / file);
         const std::string text ((std::istreambuf_iterator<char> (in)), std::istreambuf_iterator<char>());

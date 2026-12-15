@@ -283,12 +283,12 @@ juce::String categoryHint (Category c)
     switch (c)
     {
         case Category::history: return tr ("Undo history of this project: [LMB] go back to that step");
-        case Category::patterns: return tr ("Patterns of this project, in their colours");
+        case Category::patterns: return tr ("Patterns of this project, in their colors");
         case Category::effects: return tr ("Effects in use, with the insert they sit on");
         case Category::generators: return tr ("Generators in use (the Channel Rack's channels), with the insert they play into");
         case Category::automation: return tr ("Automation clips of this project");
         case Category::initialized: return tr ("Initialized controls: to be reset when the song starts (a control's menu > Init song with this position)");
-        case Category::samples: return tr ("Audio files used by this project (samples, audio clips), in the colour of the channel that plays them");
+        case Category::samples: return tr ("Audio files used by this project (samples, audio clips), in the color of the channel that plays them");
     }
     return {};
 }
@@ -1473,7 +1473,7 @@ public:
         const auto& n = *rows[(std::size_t) row];
         if (n.kind != Kind::file || n.parent == nullptr || n.parent->kind != Kind::downloads)
             return {};
-        const auto w = juce::jmax (56, theme::font (theme::type::caption).getStringWidth (tr ("Analyse")) + 14);
+        const auto w = juce::jmax (56, theme::font (theme::type::caption).getStringWidth (tr ("Analyze")) + 14);
         const auto right = starBox (row).isEmpty() ? getWidth() - 4 : starBox (row).getX() - 4;
         return { right - w, row * rowHeight + 3, w, rowHeight - 6 };
     }
@@ -1998,7 +1998,7 @@ public:
                 g.fillRoundedRectangle (chip.toFloat(), 3.0f);
                 g.setColour (over ? onAccent : textPrimary);
                 g.setFont (theme::font (theme::type::caption));
-                g.drawText (tr ("Analyse"), chip, juce::Justification::centred);
+                g.drawText (tr ("Analyze"), chip, juce::Justification::centred);
                 text.setRight (chip.getX() - 4);
             }
 
@@ -2475,7 +2475,7 @@ public:
         h.hasMenu = true;
         if (analyseBox (row).contains (p)) // round 190vj
         {
-            h.text = tr ("Analyse: [LMB] its tempo, key and loudness, and use them in the project");
+            h.text = tr ("Analyze: [LMB] its tempo, key and loudness, and use them in the project");
             return h;
         }
         if (starBox (row).contains (p) && rowHeight != liveRowHeight) // round 190iz: FL's favourite star
@@ -3276,9 +3276,23 @@ private:
     {
         if (captured != nullptr)
             *captured = menu;
-        else
-            menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+        else // (round 190yv, a11yKeyboard 4d044a: from the keyboard at the row, menukey::place)
+            menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition()));
     }
+
+public:
+    // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key: the selected row's menu at the row (scrolled into view)
+    bool openMenuForSelected()
+    {
+        if (! juce::isPositiveAndBelow (selected, (int) rows.size()))
+            return false;
+        scrollToRow (selected);
+        const ui::menukey::ScopedAnchor anchor (ui::menukey::anchorFor (*this, { 0, selected * rowHeight, juce::jmin (getWidth(), 240), rowHeight }));
+        showMenu (*rows[(std::size_t) selected]);
+        return true;
+    }
+
+private:
 
     void showMenu (Node& n)
     {
@@ -3492,7 +3506,7 @@ private:
             menu.addItem (tr ("Delete initial value"), [&engine, target = values[(std::size_t) item.index].target] {
                 engine.editSong ([target] (Song& s) { s.removeInitialValue (target); });
             });
-            menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+            menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition())); // (round 190yv)
             return;
         }
 
@@ -3567,7 +3581,7 @@ private:
 
         menu.addSeparator();
         expandItems();
-        menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+        menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition())); // (round 190yv)
     }
 
     void addRows (Node& n)
@@ -4688,7 +4702,7 @@ void BrowserComponent::addCollectionItems (juce::PopupMenu& menu, const std::str
     if (liveItemMenus)
     {
         menu.addSeparator();
-        menu.addItem (tr ("Clear all colours") + "\t0", store.mask (item) != 0, false, [safe, item] {
+        menu.addItem (tr ("Clear all colors") + "\t0", store.mask (item) != 0, false, [safe, item] {
             if (safe == nullptr || ! collectionStore().clear (item))
                 return;
             saveCollections();
@@ -6586,7 +6600,7 @@ void BrowserComponent::confirmDeleteFile (const juce::File& file)
 
 void BrowserComponent::showFileMenu (const juce::File& file)
 {
-    buildFileMenu (file).showMenuAsync (juce::PopupMenu::Options().withMousePosition()); // (round 190iz: built apart for --shots)
+    buildFileMenu (file).showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition())); // (round 190iz: built apart for --shots; 190yv: menukey::place)
 }
 
 juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
@@ -6627,7 +6641,7 @@ juce::PopupMenu BrowserComponent::buildFileMenu (const juce::File& file)
         if (! file.hasFileExtension ("speech"))
             menu.addItem (tr ("Find similar samples"), [this, file] { findSimilar (file); });
         // round 190vj (LYNX's own): tempo, key, Camelot, length and loudness, and Use in project
-        menu.addItem (tr ("Analyse sample..."), onAnalyseSample != nullptr && file.existsAsFile(), false, [this, file] {
+        menu.addItem (tr ("Analyze sample..."), onAnalyseSample != nullptr && file.existsAsFile(), false, [this, file] {
             if (onAnalyseSample)
                 onAnalyseSample (file);
         });
@@ -6731,12 +6745,21 @@ void BrowserComponent::showFolderMenu (const juce::File& folder, std::function<v
     browserMenu.addItem (tr ("Refresh"), [this] { rebuildRoots(); });
     browserMenu.addItem (tr ("Refresh search index"), [this] { refreshSearchIndex (false); });
     menu.addSubMenu (tr ("Browser"), browserMenu);
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    menu.showMenuAsync (ui::menukey::place (juce::PopupMenu::Options().withMousePosition())); // (round 190yv)
 }
 
 BrowserComponent::FileTree& BrowserComponent::activeList() const
 {
     return resultsView->isVisible() ? *results : *tree;
+}
+
+bool BrowserComponent::openContextMenuFromKeyboard()
+{
+    // round 190yv (a11yKeyboard 4d044a): the shown list's (the tree's, or the search results') selected row
+    if (tree == nullptr || results == nullptr || resultsView == nullptr || ! isShowing())
+        return false;
+    auto& list = activeList();
+    return list.isShowing() && list.openMenuForSelected();
 }
 
 // --- search ------------------------------------------------------------------------------------------

@@ -12,7 +12,7 @@
 // takes. A RowHover watches one component (and its children, so a ListBox's row components count) and asks the list
 // which row sits under the mouse; the list's paint asks `row()` and draws `fill` under that row's text.
 //
-// Lists that use it: Manage shortcuts, the Tools guide, the Plugin manager and the Plugin performance monitor (plus
+// Lists that use it: Manage shortcuts, the Tools guide, the Plugin manager, the Plugin performance monitor and the Tracker (plus
 // History / the palette, which have their own copy from before). tests/UiText190yqTests.inc keeps the list honest.
 namespace lynx::ui
 {

@@ -1005,7 +1005,7 @@ juce::String consentText (bool found, const juce::String& foundPath)
     auto text = found ? trd ("LYNX SHARE found the downloader on this computer: {0}", { foundPath })
                       : trd ("To get the audio of this link, LYNX SHARE needs the downloader.");
     text << "\n\n"
-         << trd ("The downloader is yt-dlp: free, open-source software by a third party (licence: Unlicense). It downloads from many sites. It is not part of LYNX SHARE.");
+         << trd ("The downloader is yt-dlp: free, open-source software by a third party (license: Unlicense). It downloads from many sites. It is not part of LYNX SHARE.");
     if (! found)
         text << "\n\n"
              << trd ("Install gets it from its official GitHub release, checks it against the release's SHA-256 sums, keeps it in LYNX's tools folder and keeps it up to date.");
@@ -1028,7 +1028,7 @@ std::unique_ptr<juce::AlertWindow> makeJsConsentWindow()
 {
     auto text = trd ("This site needs a JavaScript runtime for the downloader.");
     text << "\n\n"
-         << trd ("The JavaScript runtime is Deno: free, open-source software by a third party (licence: MIT). The downloader runs the site's scripts with it. It is not part of LYNX SHARE.")
+         << trd ("The JavaScript runtime is Deno: free, open-source software by a third party (license: MIT). The downloader runs the site's scripts with it. It is not part of LYNX SHARE.")
          << "\n\n"
          << trd ("Install gets it from its official GitHub release, checks its SHA-256 checksum, keeps it in LYNX's tools folder and keeps it up to date.");
     auto w = std::make_unique<juce::AlertWindow> (trd ("Install a JavaScript runtime?"), text, juce::MessageBoxIconType::QuestionIcon);
@@ -1384,7 +1384,7 @@ public:
     {
         setComponentID ("settings.downloader");
         add (title);
-        settingsui::styleNote (intro, trd ("The downloader gets the audio of a page link for Get from a link (Tools › Analyse sample). It is yt-dlp: free, open-source software by a third party (licence: Unlicense), not part of LYNX SHARE.")
+        settingsui::styleNote (intro, trd ("The downloader gets the audio of a page link for Get from a link (Tools › Analyze sample). It is yt-dlp: free, open-source software by a third party (license: Unlicense), not part of LYNX SHARE.")
                                           + " " + trd ("You are responsible for respecting each site's terms and the copyright of what you download."));
         add (intro);
         for (auto* l : { &statusCaption, &pathCaption, &updatesCaption })
@@ -1441,7 +1441,7 @@ public:
         // round 190xc: the JavaScript runtime the downloader needs for some sites (Deno)
         add (jsTitle);
         jsTitle.setComponentID ("downloader.jsTitle");
-        settingsui::styleNote (jsIntro, trd ("Some sites need a JavaScript runtime for the downloader. It is Deno: free, open-source software by a third party (licence: MIT), not part of LYNX SHARE. LYNX offers it when a site needs it."));
+        settingsui::styleNote (jsIntro, trd ("Some sites need a JavaScript runtime for the downloader. It is Deno: free, open-source software by a third party (license: MIT), not part of LYNX SHARE. LYNX offers it when a site needs it."));
         add (jsIntro);
         for (auto* l : { &jsStatusCaption, &jsPathCaption })
             add (settingsui::styleLabel (*l, {}, false));

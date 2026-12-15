@@ -41,4 +41,7 @@ bool setValue01 (ChannelDef& channel, int index, float value);
 // Tables of the engines whose parameters are floats P[i] at an offset of their saved state
 Table toxicModelTable();
 Table poizoneModelTable();
+// BooBass's Bass / Mid / Treble (round 190yv, 190y9's follow-up): ChannelDef::modelParams[0..2], raw 0…65535 (32767 when
+// unset, the engine's default), FL's parameters 0 / 1 / 2 (REA_rodada29 §4.5): its knobs get FL's parameter menu
+Table booBassModelTable();
 } // namespace lynx::modelparams

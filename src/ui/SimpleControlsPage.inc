@@ -422,7 +422,7 @@ private:
             if (c.target.kind == AutomationTargetKind::mixerPan)
             {
                 const auto p = juce::roundToInt ((v - 0.5f) * 200.0f);
-                return p == 0 ? tr ("Centre") : juce::String (std::abs (p)) + (p < 0 ? " L" : " R");
+                return p == 0 ? tr ("Center") : juce::String (std::abs (p)) + (p < 0 ? " L" : " R");
             }
             if (c.target.kind == AutomationTargetKind::effectParam && owner.insert > 0 && owner.insert < (int) song.mixer.size()
                 && c.target.slot >= 0 && c.target.slot < (int) song.mixer[(std::size_t) owner.insert].effects.size())
