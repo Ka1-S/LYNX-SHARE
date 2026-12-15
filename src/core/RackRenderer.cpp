@@ -4892,7 +4892,7 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     // replays a skipped chunk's time at the next beginChunk)
     if (! hasDelay && ! hasArp
         && std::none_of (events.begin(), events.end(), [&] (const NoteEvent& e) { return e.channel == i || routed (e.channel); })
-        && (instrument.idle() || quietAsleep (state, i, c.instrument)))
+        && (instrument.idle() || (sleepNow() && quietAsleep (state, i, c.instrument)))) // (190zh: playing, no call)
     {
         channelSilent[(std::size_t) i] = 1;
         releasingKeys[(std::size_t) i] = {}; // (round 190oa: no tail left)
@@ -5255,7 +5255,13 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
         nonFiniteInstrumentBlocksCount.fetch_add (1, std::memory_order_relaxed);
     }
 
-    countQuiet (state, i, c.instrument, l, r, n, hasDelay || hasArp); // (round 190yt, 190yp's D3)
+    if (sleepNow()) [[unlikely]]
+        countQuiet (state, i, c.instrument, l, r, n, hasDelay || hasArp); // (round 190yt, 190yp's D3)
+    else if ((std::size_t) i < stoppedQuiet.size()) // (round 190zh: countQuiet's answer while playing, without the call)
+    {
+        stoppedQuietSerial[(std::size_t) i] = state.serial;
+        stoppedQuiet[(std::size_t) i] = 0;
+    }
 
     // round 190oa (DF-29): released voices count until the channel's tail has died away (−100 dB); looked at only
     // while there are some
@@ -5497,6 +5503,9 @@ RackState::SlotPlan RackState::planSlot (const RackState& state, int track, std:
         p.firstAutomated = 0;
         while (p.firstAutomated < p.used && autos[(std::size_t) p.firstAutomated] < 0)
             ++p.firstAutomated;
+        p.endAutomated = p.used;
+        while (p.endAutomated > p.firstAutomated && autos[(std::size_t) p.endAutomated - 1] < 0)
+            --p.endAutomated;
     }
     // round 190wv (W4 P14): may sleep while playing (RackRenderer::runEffects): a built-in that may sleep stopped, with a
     // declared tail and no side input, of a kind whose settled state is all zeros (playSleepKind: checked bit for bit by
@@ -5716,6 +5725,8 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         const auto wet = state.hasAutomation && plan.hasMixAuto ? std::clamp (automated (plan.mixAuto, plan.mix), 0.0f, 1.0f) : plan.mix;
 
         auto clearMeters = [this, track, i] {
+            if (const auto due = (std::size_t) track * maxEffectSlots + i; due < meterDue.size())
+                meterDue[due] = 0; // (round 190zh: the zeros are the block's last word for this slot)
             const auto at = ((std::size_t) track * maxEffectSlots + i) * ProcessTimes::meterOutputs;
             if (at + ProcessTimes::meterOutputs <= times->effectMeters.size())
                 for (int o = 0; o < ProcessTimes::meterOutputs; ++o)
@@ -5970,7 +5981,8 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             if (firstAutomated < used)
             {
                 automatedParams = slot.params;
-                for (std::size_t p = firstAutomated; p < used; ++p)
+                // (round 190zh: up to the last automated one, from the plan; the parameters after it keep their values)
+                for (std::size_t p = firstAutomated, end = std::min (used, (std::size_t) plan.endAutomated); p < end; ++p)
                     if (autos[p] >= 0)
                         automatedParams[p] = compensatedAutomation (state, autos[p], track, (int) i, automated (autos[p], automatedParams[p]));
             }
@@ -6064,9 +6076,19 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         }
 
         // live meters for the editor (the mixing suite's gain reduction, LYNX Tune's pitch, Facet EQ's dynamic gains)
+        // round 190zh (perf item 4): inside process() they are published once, when the block ends (publishEffectMeters):
+        // what a reader sees after a block is the same, without 14 calls per slot for every piece of it
         if (plan.liveMeters && key < (std::size_t) maxMixerTracks * maxEffectSlots)
-            for (int o = 0; o < ProcessTimes::meterOutputs; ++o)
-                times->effectMeters[key * ProcessTimes::meterOutputs + (std::size_t) o].store (fx->controlOutput (o), std::memory_order_relaxed);
+        {
+            if (deferMeters)
+            {
+                meterDue[key] = 1;
+                trackMeterDue[(std::size_t) track] = 1;
+            }
+            else
+                for (int o = 0; o < ProcessTimes::meterOutputs; ++o)
+                    times->effectMeters[key * ProcessTimes::meterOutputs + (std::size_t) o].store (fx->controlOutput (o), std::memory_order_relaxed);
+        }
 
         // the effect changed the signal: measure again (it is the next slot's input)
         audible = -2; // (round 190za: measured when asked, above)
@@ -6807,12 +6829,15 @@ void RackRenderer::process (const RackState* state,
             pieceStart = pos + n; // (the next piece starts at the event, as in an export)
     }
     };
+    deferMeters = true; // (round 190zh: the effects' live meters once, at the block's end)
     if (batched)
         processBatched (*state, playing, numSamples, left, right, meters);
     else if (tempoSegs > 1) [[unlikely]] // (one stretch: the block's own tempo and start, the loop as it was)
         pieceLoop.template operator()<true>();
     else
         pieceLoop.template operator()<false>();
+    deferMeters = false;
+    publishEffectMeters (*state);
     if (playing && tps > 0.0)
     {
         gridSample += numSamples;
@@ -6993,6 +7018,31 @@ void RackRenderer::hardwareMidiAfterChunk (const RackState& state, int n) noexce
             --j;
         }
         hwMidi[(std::size_t) j] = m;
+    }
+}
+
+// Round 190zh (perf item 4): the live meters of the slots that ran in this block (runEffects marked them, meterDue), as
+// each effect's controlOutput() stands after its last piece — what runEffects stored after every piece before, the last
+// store winning. A slot skipped after it ran has cleared its meters and its mark (clearMeters).
+void RackRenderer::publishEffectMeters (const RackState& state) noexcept
+{
+    const auto tracks = std::min (state.effects.size(), trackMeterDue.size());
+    for (std::size_t t = 0; t < tracks; ++t)
+    {
+        if (trackMeterDue[t] == 0)
+            continue;
+        trackMeterDue[t] = 0;
+        const auto& effects = state.effects[t];
+        for (std::size_t i = 0; i < effects.size() && i < (std::size_t) maxEffectSlots; ++i)
+        {
+            const auto key = t * maxEffectSlots + i;
+            if (meterDue[key] == 0)
+                continue;
+            meterDue[key] = 0;
+            if (const auto* fx = effects[i].get())
+                for (int o = 0; o < ProcessTimes::meterOutputs; ++o)
+                    times->effectMeters[key * ProcessTimes::meterOutputs + (std::size_t) o].store (fx->controlOutput (o), std::memory_order_relaxed);
+        }
     }
 }
 

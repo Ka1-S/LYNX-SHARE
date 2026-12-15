@@ -18569,3 +18569,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Fx190yuTests.inc" // round 190yu (0.1.35 effects parity part 2): GMS render resets (revision 18)
 #include "Perf190yyTests.inc" // round 190yy (0.1.35 performance part 3): transport reset = the export start, resampler seeds
 #include "EventEdit190zcWTests.inc" // round 190zc-W (0.1.35 B13 tool windows): FL's event editor Edit menu, Relocate events, Auto smoothing
+#include "PerfAuto190zhTests.inc" // round 190zh (0.1.35 item 4): effect live meters once per block
