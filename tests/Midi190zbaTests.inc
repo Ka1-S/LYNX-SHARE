@@ -118,10 +118,12 @@ TEST (midi190zba_prefs_keep_the_new_settings_only_when_set)
     p.velocityMap = { { 0.0f, 0.0f, 0.0f }, { 0.5f, 0.8f, 0.3f }, { 1.0f, 1.0f, -0.25f } };
     GlobalLink g;
     g.cc = 7;
+    g.kind = 1; // (a target kind the reader keeps: kind 0 = none is dropped on load)
     g.encoding = 1;
     p.globalLinks.push_back (g);
     GlobalLink h;
     h.cc = 9;
+    h.kind = 1;
     p.globalLinks.push_back (h);
     const auto back = MidiPrefs::fromText (p.toText());
     CHECK (back.valueScaling && back.learnDetect);

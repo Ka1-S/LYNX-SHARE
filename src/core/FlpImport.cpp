@@ -93,6 +93,7 @@
 #include <cstring>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <set>
 #include <ctime>
@@ -4312,6 +4313,11 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         // 0xD8: values FL resets when the song starts — the targets' own values before any pattern event
         for (const auto& c : project.initControls)
         {
+            // Round 190zb (issue #510): a generator's MIDI controller parameter (FL's 4096 + CC, 4224 the channel pressure)
+            // with the value 2^31 - 1 is FL's "no value" (Secret Agent's FLEX and DirectWave: the only such entries in the
+            // demos, both 0x7FFFFFFF); nothing to set and nothing lost
+            if (c.id.isChannel() && c.id.param() >= flp::ControlId::pluginParamBase + 0x1000 && c.value == std::numeric_limits<std::int32_t>::max())
+                continue;
             AutomationTarget target;
             if (const auto convert = convertor (c.id, target))
             {
