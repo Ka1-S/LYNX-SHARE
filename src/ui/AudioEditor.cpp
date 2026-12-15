@@ -5077,6 +5077,21 @@ private:
     // FL Edison's Edit › Undo mix (spectral) (0x87d0a0 -> 0x875300): the picked state's part under the selection (the
     // whole audio without one) mixed in per frequency with Edison's EQ tool (TMEEQToolForm): source = the state,
     // target = the audio now. LYNX opens its Paste mix (spectral) window with the state as the source.
+public:
+    // (shots, round 190zb_c) `edits` Reverse edits, then the Undo mix (spectral) panel on history state `index` (the
+    // panel the menu item opens, without its window); nullptr when there is no such state
+    std::unique_ptr<juce::Component> undoMixSpectralPanelForSnapshot (int edits, int index)
+    {
+        for (int i = 0; i < edits; ++i)
+            reverseAllForCheck();
+        if (doc.audio.empty() || index < 0 || index >= history.size())
+            return nullptr;
+        undoMixSource = ae::copy (history.state (index).audio, ae::clamp (doc, ae::orAll (doc, selection)));
+        return undoMixSource.empty() ? nullptr : audiotools::makeToolPanel (*this, audiotools::Tool::undoMixSpectral);
+    }
+
+private:
+
     void undoMixSpectral (int index)
     {
         if (doc.audio.empty() || recState != RecState::idle || index < 0 || index >= history.size())
@@ -7153,6 +7168,12 @@ juce::String audioEditorHoverHintForSnapshot (juce::Component& component, float 
         return {};
     const auto h = editor->waveHintForSnapshot (fx, fy);
     return h.text + (h.value.isNotEmpty() ? "  " + h.value : juce::String());
+}
+
+std::unique_ptr<juce::Component> audioEditorUndoMixSpectralForSnapshot (juce::Component& component, int edits, int index)
+{
+    auto* editor = dynamic_cast<AudioEditor*> (&component);
+    return editor != nullptr ? editor->undoMixSpectralPanelForSnapshot (edits, index) : nullptr;
 }
 
 juce::PopupMenu audioEditorMainMenuForSnapshot (juce::Component& component)
