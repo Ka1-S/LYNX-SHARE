@@ -115,7 +115,7 @@
                     changed.add (juce::String (kind) + " " + juce::String (index) + " geometry");
                 }
                #if JUCE_LINUX
-                if (p16 != r->px16 || p24 != r->px24)
+                if ((juce::String (r->px16) != "-" && p16 != r->px16) || (juce::String (r->px24) != "-" && p24 != r->px24))
                 {
                     ++pixelsDiffer;
                     changed.add (juce::String (kind) + " " + juce::String (index) + " pixels");
@@ -134,7 +134,10 @@
             {
                 const auto icon = (trackicons::Icon) i;
                 const auto drawAt = [icon] (juce::Graphics& g, juce::Rectangle<float> r) { ui::drawTrackIcon (g, icon, r, juce::Colours::white); };
-                compare ("track", i, "-", hex (zgcPixelHash (16, drawAt)), hex (zgcPixelHash (24, drawAt)));
+                // the number icons draw their digit in the Interface font (Settings, the language's font): no pixel
+                // reference for them, the rest of the sheet is paths only
+                const auto digit = icon >= trackicons::Icon::number1 && icon <= trackicons::Icon::number9;
+                compare ("track", i, "-", digit ? juce::String ("-") : hex (zgcPixelHash (16, drawAt)), digit ? juce::String ("-") : hex (zgcPixelHash (24, drawAt)));
             }
             if (const auto path = juce::SystemStats::getEnvironmentVariable ("LYNX_ICON_HASHES_OUT", {}); path.isNotEmpty())
             {
@@ -214,6 +217,9 @@
 
         // ---- #237 / f7931f: the Theme page's chosen preset frame and chosen dot ring are drawn whole
         {
+            // (the default look, whatever an earlier check applied: the LYNX preset is then the first, chosen one)
+            const auto lookBefore = themeui::current();
+            themeui::apply (themes::builtInThemes().front(), false);
             auto page = themeui::makeThemePage();
             page->setSize (720, 900);
             std::function<juce::Component* (juce::Component&, const juce::String&)> find = [&find] (juce::Component& c, const juce::String& id) -> juce::Component* {
@@ -253,6 +259,8 @@
             }
             else
                 check ("#237: the Theme page has its Selection dot", false);
+            page.reset();
+            themeui::apply (lookBefore, false);
         }
 
         // ---- K-errors 992535: Help links
