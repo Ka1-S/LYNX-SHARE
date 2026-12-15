@@ -39,6 +39,8 @@
         const auto rackSong = [] {
             auto song = Song::makeDefault();
             song.channels.resize (1);
+            for (auto& p : song.patterns) // (the default song's demo notes play channels that are gone now)
+                p.notes.clear();
             auto& ch = song.channels[0];
             ch.name = "Keys";
             ch.instrument = InstrumentKind::patcher;
@@ -155,6 +157,13 @@
             check ("New: a fourth variation", rack::rackOf (offline.getSong().channels[0].patcher)->variations.size() == 4);
         }
 
+        // where two project texts first differ ("" when equal)
+        const auto firstDiff = [] (const juce::String& a, const juce::String& b) {
+            int i = 0;
+            while (i < a.length() && i < b.length() && a[i] == b[i])
+                ++i;
+            return a == b ? juce::String() : a.substring (std::max (0, i - 80), i + 80) + " <> " + b.substring (std::max (0, i - 80), i + 80);
+        };
         // ---- the .lynx: unchanged without rack mappings; rack commands keep their rack through a save and a load
         {
             using namespace remotemap;
@@ -163,7 +172,8 @@
             const auto plainText = ProjectFile::toJson (plain, false);
             juce::String error;
             const auto plainBack = ProjectFile::fromJson (plainText, error);
-            check ("a project without rack mappings reads back and writes the same text", plainBack.has_value() && ProjectFile::toJson (*plainBack, false) == plainText);
+            check ("a project without rack mappings reads back and writes the same text", plainBack.has_value() && ProjectFile::toJson (*plainBack, false) == plainText,
+                   plainBack.has_value() ? firstDiff (plainText, ProjectFile::toJson (*plainBack, false)) : error);
             check ("... with no rack field written", ! plainText.contains ("latestVariation") && plainBack->remoteMappings.size() == 1
                                                          && plainBack->remoteMappings[0].target.kind == AutomationTargetKind::none);
             auto launched = plain;
@@ -189,7 +199,8 @@
             check ("seven rack command mappings made", all && song.remoteMappings.size() == 7);
             const auto text = ProjectFile::toJson (song, false);
             const auto back = ProjectFile::fromJson (text, error);
-            check ("... read back equal and written the same", back.has_value() && back->remoteMappings == song.remoteMappings && ProjectFile::toJson (*back, false) == text);
+            check ("... read back equal and written the same", back.has_value() && back->remoteMappings == song.remoteMappings && ProjectFile::toJson (*back, false) == text,
+                   back.has_value() ? firstDiff (text, ProjectFile::toJson (*back, false)) : error);
             check ("... the slot rack's key and the channel rack's port kept", back.has_value() && back->remoteMappings.size() == 7 && back->remoteMappings[6].target == slotRack
                                                                                    && back->remoteMappings[6].key == 'N' && back->remoteMappings[1].action == RemoteAction::rackVariationUp
                                                                                    && back->remoteMappings[1].port == 2);
