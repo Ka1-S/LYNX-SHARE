@@ -248,6 +248,10 @@ struct ControlId
     static constexpr int pluginParamBase = 0x8000;
     static constexpr std::uint32_t mainVolume = 0x40000000; // the toolbar's main volume, 0…16000 (12800 = 0 dB; round 190oa)
     static constexpr std::uint32_t tempo = 0x40000005; // tempo automation: 0..1 = 60..180 BPM (checked against the demos)
+    // round 190zh (FLEngine 0x1046a70's global cases): the main swing (0…128) and the master pitch (−1200…1200 cents)
+    static constexpr std::uint32_t mainSwing = 0x40000001;
+    static constexpr std::uint32_t mainPitch = 0x40000002;
+    static constexpr int mixerSlotOn = 0x1F00; // an effect slot's on / off switch (0 / 1)
 
     bool isTempo() const noexcept { return raw == tempo; }
 };

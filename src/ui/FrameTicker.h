@@ -89,6 +89,27 @@ public:
         return hz;
     }
 
+    // Round 190zh (audit M-idle 8f60a4, a LYNX extra; FL keeps its rate): Settings › General › "Slower animation while
+    // LYNX SHARE is in the background" (on by default). While another application's window has the focus (Windows,
+    // macOS: juce::Process::isForegroundProcess; a plugin window of LYNX's own process keeps LYNX in front) every ticker
+    // runs at most at backgroundHz, evenly paced like the Animation rate's 30 Hz. Linux: off (focus under X without a
+    // window manager is not reliable). Message thread.
+    static bool& backgroundCap()
+    {
+        static bool on = true;
+        return on;
+    }
+    static constexpr double backgroundHz = 30.0;
+    // whether the cap holds now (asked once per vertical blank; the answer is kept for that frame's tickers)
+    static bool inBackground()
+    {
+       #if JUCE_WINDOWS || JUCE_MAC
+        return backgroundCap() && ! juce::Process::isForegroundProcess();
+       #else
+        return false;
+       #endif
+    }
+
     // LYNX_FRAME_HZ: a fixed rate instead of the display's (0: the display's)
     static int fixedHz()
     {
@@ -146,7 +167,9 @@ private:
         // (never below the Animation rate's own divisor: a readout frame is always one the capped tickers run on)
         const auto refresh = 1000.0 / periodMs;
         const auto own = readoutCapHz() > 0.0 ? framepace::evenDivisor (refresh, readoutCapHz()) : 1;
-        const auto user = rateLimit() != 0 ? framepace::evenDivisor (refresh, rateLimit() < 0 ? framepace::balancedCap : (double) rateLimit()) : 1;
+        auto user = rateLimit() != 0 ? framepace::evenDivisor (refresh, rateLimit() < 0 ? framepace::balancedCap : (double) rateLimit()) : 1;
+        if (backgroundNow()) // (round 190zh: the background cap's frames, as the tickers run them)
+            user = std::max (user, framepace::evenDivisor (refresh, backgroundHz));
         return user * ((own + user - 1) / user); // (a multiple of the Animation rate's divisor)
     }
     static constexpr int quietFramesToDetach = 40; // (~0.3 s at 144 Hz)
@@ -216,7 +239,10 @@ private:
         {
             // Settings › General › Animation rate (round 190ip): every n-th frame, evenly (core/FramePacing.h), the same
             // frames for every ticker; a ticker's own lower cap (maxHz) still holds
-            const auto n = rateLimit() != 0 ? framepace::evenDivisor (1000.0 / period, rateLimit() < 0 ? framepace::balancedCap : (double) rateLimit()) : 1;
+            auto n = rateLimit() != 0 ? framepace::evenDivisor (1000.0 / period, rateLimit() < 0 ? framepace::balancedCap : (double) rateLimit()) : 1;
+            // in the background (round 190zh): at most 30 Hz, on the same evenly paced frames as the Animation rate's 30 Hz
+            if (backgroundFrame (frameMs))
+                n = std::max (n, framepace::evenDivisor (1000.0 / period, backgroundHz));
             // (2 % slack: the toolbar's own 72 Hz cap on a 144 Hz display is the same rate as Balanced, and must run on the
             // same frames, not on the other half: round 190ip measured 141 updates a second for that, 72 with it)
             if (n > 1 && maxHz >= 0.98 * 1000.0 / period / n)
@@ -244,6 +270,23 @@ private:
             quiet = 0;
         else
             ++quiet; // (detached by the timer: not from inside the attachment's own callback)
+    }
+
+    // whether this vertical blank is a background one (asked once per frame for every ticker: the same answer for all)
+    static bool backgroundFrame (double frameMs)
+    {
+        static double askedAt = -1.0;
+        if (frameMs != askedAt)
+        {
+            askedAt = frameMs;
+            backgroundNow() = inBackground();
+        }
+        return backgroundNow();
+    }
+    static bool& backgroundNow() noexcept
+    {
+        static bool b = false; // (message thread)
+        return b;
     }
 
     // One pacer per cap, shared by the tickers with that cap (they run on the same frames). Message thread.

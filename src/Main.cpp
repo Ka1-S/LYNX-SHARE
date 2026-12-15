@@ -29499,6 +29499,37 @@ private:
                     options.format = lynx::exportopts::Format::aac;
                     options.aacKbps = 192;
                 }
+                // --bits 16|24|32 and --dither none|tpdf|shaped (round 190zh, audit E-dither d8a0f6): the word length and dither
+                // of a WAV / FLAC / AIFF, as the Export window sets them, so a gate can check the binary's own dither (before,
+                // this route wrote 24-bit integers only). Without them: as before
+                if (const auto args = juce::JUCEApplication::getCommandLineParameterArray(); args.contains ("--bits") || args.contains ("--dither"))
+                {
+                    if (args.contains ("--bits"))
+                        if (const auto bits = args[args.indexOf ("--bits") + 1].getIntValue(); bits == 16 || bits == 24 || bits == 32)
+                        {
+                            options.wavBits = bits;
+                            if (bits != 32)
+                                options.flacBits = options.aiffBits = bits;
+                        }
+                    if (args.contains ("--dither"))
+                    {
+                        const auto mode = args[args.indexOf ("--dither") + 1];
+                        options.dither = mode == "none" ? lynx::exportopts::DitherMode::none
+                                         : mode == "tpdf" ? lynx::exportopts::DitherMode::tpdf
+                                                          : lynx::exportopts::DitherMode::shaped;
+                    }
+                    report << "bits=" << (output.hasFileExtension ("flac") ? options.flacBits : output.hasFileExtension ("aif;aiff") ? options.aiffBits : options.wavBits)
+                           << " dither=" << (lynx::exportopts::usesDither (options) ? (int) options.dither : 0) << "\n";
+                }
+                // --master <LUFS> (round 190zh, audit M-smartToolsSpeed d63da1): File › Export › Master... (core/Mastering.h)
+                // on this export, so its time can be measured against the same export without it
+                if (const auto args = juce::JUCEApplication::getCommandLineParameterArray(); args.contains ("--master"))
+                {
+                    options.master = true;
+                    if (const auto lufs = args[args.indexOf ("--master") + 1].getDoubleValue(); lufs < -3.0 && lufs > -40.0)
+                        options.masterLufs = lufs;
+                    report << "master_lufs=" << options.masterLufs << "\n";
+                }
                 lynx::ExportJob job (insert > 0 ? lynx::makeBounceSong (loader.getSong(), insert) : loader.getSong(), options, output);
                 job.setExtraData (true);
                 const auto prepared = juce::Time::getMillisecondCounterHiRes();

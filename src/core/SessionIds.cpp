@@ -178,7 +178,9 @@ bool targetsChannel (const AutomationTarget& t) noexcept
 bool targetsInsert (const AutomationTarget& t) noexcept
 {
     return t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan || t.kind == AutomationTargetKind::effectParam
-           || t.kind == AutomationTargetKind::effectMix || t.kind == AutomationTargetKind::mixerSend;
+           || t.kind == AutomationTargetKind::effectMix || t.kind == AutomationTargetKind::mixerSend
+           || t.kind == AutomationTargetKind::mixerStereo || t.kind == AutomationTargetKind::effectEnabled // (round 190zh)
+           || t.kind == AutomationTargetKind::mixerEq;
 }
 
 void forEachChannelRef (Song& song, const IndexFn& fn)

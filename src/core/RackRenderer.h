@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -186,6 +187,11 @@ struct RackState
     std::vector<int> mixerStereoAuto; // round 190zc (a324c5): the stereo separation knob (FL 0x1FC2)
     std::vector<std::vector<std::array<int, maxEffectParams>>> effectParamAuto; // [track][slot][param] (built-in)
     std::vector<std::vector<int>> effectMixAuto;                                 // [track][slot]: dry/wet
+    // round 190zh (a324c5): FL's slot switch (0x1F00) and track EQ (0x1FD0…) targets. An insert's EQ entries are -1
+    // unless a clip drives one of them (mixerEqBound: any of its nine), so an unbound insert renders as before
+    std::vector<std::vector<int>> effectEnabledAuto;                             // [track][slot]: on / off
+    std::vector<std::array<int, fltarget::eqParams>> mixerEqAuto;                // [track][fltarget::eqParam]
+    std::vector<char> mixerEqBound;
     struct RouteAuto
     {
         int from = 0, to = 0, slot = -1;
@@ -244,6 +250,8 @@ struct RackState
     bool launchers = false;
     int tempoAutomation = -1; // tempo automation, if any
     int crossfaderAutomation = -1; // round 190kc: Live's crossfader automation, if any
+    int masterPitchAutomation = -1; // round 190zh: the master pitch's (FL 0x40000002), if any
+    int swingAutomation = -1;       // round 190zh: the main swing's (FL 0x40000001), if any (the scheduler reads it, ScheduleIndex)
     bool tempoMap = false;    // the tempo moves while playing (tempo automation or pattern Tempo events, core/TempoMap.h)
     // round 190wv: the playlist indices of the clips tempoAt reads (tempomap::tempoClips), for the tick-by-tick tempo of
     // Song::tempoRev 1 (RackRenderer::planTempoSegments) and (round 190xz) each block's tempo; empty without a tempo map
@@ -542,6 +550,10 @@ struct RackState
         bool playSleep = false;     // round 190wv (W4 P14): it may sleep while playing once settled to exact zeros (playSleepKind)
         bool idleBlocks = false;    // round 190yd: Newtone / Newtime, which say when a block of theirs adds nothing (Effect::idleBlock)
         int mixAuto = -1;
+        // round 190zh: the slot's on / off clip (effectEnabledAuto, -1 = none); with one, `active` is worked out each block
+        // from the clip's value and `activeIfOn` (the insert's effects switch and the substitute bypass)
+        int enabledAuto = -1;
+        bool activeIfOn = false;
         float mix = 1.0f;
         int used = 0;               // the parameters its kind has (and the slot holds)
         int firstAutomated = 0;     // its first automated parameter (used = none)
@@ -1280,6 +1292,15 @@ private:
     PieceValue<double> compensateTick { -1.0 };          // the song position of this block's automation (song mode), −1 = none
     PieceValue<double> compensateTicksPerSample { 0.0 }; // > 0: compensation on in this block
     float automated (int automation, float base) const noexcept;
+    // Round 190zh (a324c5): the master pitch now, in cents: its clip's value by FL's law (FL 0x40000002, fltarget), else
+    // Song::masterPitch as it is (before the clip's first point, or no clip)
+    float masterPitchNow (const RackState& state) const noexcept
+    {
+        if (state.masterPitchAutomation < 0 || ! state.hasAutomation)
+            return state.song.masterPitch;
+        const auto v = automated (state.masterPitchAutomation, std::numeric_limits<float>::quiet_NaN());
+        return std::isnan (v) ? state.song.masterPitch : fltarget::masterPitchCents (v);
+    }
     float channelKnobCents (const RackState& state, int channel) const noexcept;
     float* trackBuffer (int track, int channel) noexcept;
     // Round 190gp (lazy-zero track buffers): an insert's buffer nobody has written in this chunk holds zeros without
@@ -1635,6 +1656,7 @@ private:
         TrackEq settings;
         std::array<Biquad, 3> bands;
         bool running = false;
+        TrackEq clipped; // round 190zh: this block's settings when clips drive the EQ (trackEqNow)
     };
     std::vector<TrackEqState> trackEqs; // built-in EQ of each track
     PieceValue<double> chunkTick { 0.0 };   // start of the block (for the global LFOs)
@@ -1643,7 +1665,9 @@ private:
     PieceValue<bool> latencyTransport { false };
     PieceValue<bool> pdcBypassNow { false }; // the "When recording or not playing" tracks skip their PDC delays this chunk
     bool pdcBypassBefore = false;       // ... and did in the previous chunk (back to compensated: their lines are emptied)
-    void applyTrackEq (const MixerTrack& track, int t, bool bypassed, float* l, float* r, int n) noexcept;
+    void applyTrackEq (const RackState& state, const MixerTrack& track, int t, bool bypassed, float* l, float* r, int n) noexcept;
+    const TrackEq& trackEqNow (const RackState& state, const MixerTrack& track, int t) noexcept; // (round 190zh; t < trackEqs.size())
+    static bool trackEqMayRun (const RackState& state, const MixerTrack& track, int t) noexcept;
     static constexpr float silenceLevel = 1.5849e-5f;  // -96 dBFS
     int blockCapacity = 0;
 };

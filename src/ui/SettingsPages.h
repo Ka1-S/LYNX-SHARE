@@ -85,6 +85,7 @@ struct GeneralOptions
     int animationRate = 0;         // round 174e2: playhead / meters / scopes at the display's refresh (0), or at most 60 / 30 Hz; -1 Balanced (190ip)
     // round 190jy (queue item 44; Windows): docked LYNX editors drawn by the main window (ui/WindowOwner.h), off by default
     bool editorsInMainWindow = false;
+    bool backgroundAnimationCap = true; // round 190zh (M-idle 8f60a4): at most 30 Hz while another app has the focus (ui/FrameTicker.h)
     bool gpuRendering = true;      // Windows: Direct2D (JUCE 8's default) or GDI for every LYNX window (round 157a)
     int pluginStyle = -1;          // −1 automatic (each plugin its own style), else a skin::Style forced everywhere   // plugin editors without glows, blooms or the open animation (ui/PluginSkin.h)
 

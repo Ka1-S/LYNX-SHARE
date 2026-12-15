@@ -855,11 +855,13 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         {
             case AutomationTargetKind::mixerVolume: case AutomationTargetKind::mixerPan: case AutomationTargetKind::effectParam:
             case AutomationTargetKind::effectMix: case AutomationTargetKind::mixerSend: case AutomationTargetKind::mixerStereo:
+            case AutomationTargetKind::effectEnabled: case AutomationTargetKind::mixerEq: // (round 190zh)
                 if (t.index >= 0 && t.index < (int) song.mixer.size())
                 {
                     showPanel (Panel::mixer);
                     mixer.selectTrack (t.index);
-                    if (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix)
+                    if (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
+                        || t.kind == AutomationTargetKind::effectEnabled)
                         mixer.selectSlot (t.slot);
                 }
                 break;
@@ -4909,6 +4911,8 @@ void MainComponent::loadUiSettings()
             const auto hz = line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue();
             ui::FrameTicker::rateLimit() = hz == 30 || hz == 60 || hz == -1 ? hz : 0;
         }
+        else if (key == "backgroundAnimationCap") // round 190zh (ui/FrameTicker.h; on unless saved off)
+            ui::FrameTicker::backgroundCap() = on;
         else if (key == "uiAnimations") // round 179a (ui/Motion.h)
             ui::motion::enabled() = on;
         else if (key == "artMotion")
@@ -5402,6 +5406,7 @@ void MainComponent::saveUiSettings()
                                       + "\nrackCompletePreview=" + juce::String (ChannelRackComponent::completePreview.load() ? 1 : 0)
                                       + "\nreducedEffects=" + juce::String (skin::reducedEffects() ? 1 : 0)
                                       + "\nanimationRate=" + juce::String (ui::FrameTicker::rateLimit())
+                                      + "\nbackgroundAnimationCap=" + juce::String (ui::FrameTicker::backgroundCap() ? 1 : 0)
                                       + "\nuiAnimations=" + juce::String (ui::motion::enabled() ? 1 : 0)
                                       + "\nartMotion=" + juce::String (skin::artMotion() ? 1 : 0)
                                       + "\npluginStyle=" + juce::String (skin::forcedStyle() < 0 ? "Automatic" : skin::styleName ((skin::Style) skin::forcedStyle()))
@@ -12533,6 +12538,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.rackStepsChannelColour = ChannelRackComponent::stepsChannelColour.load();
         o.reducedEffects = skin::reducedEffects();
         o.animationRate = ui::FrameTicker::rateLimit();
+        o.backgroundAnimationCap = ui::FrameTicker::backgroundCap();
         o.artMotion = skin::artMotion();
         o.uiAnimations = ui::motion::enabled();
         o.gpuRendering = gpuRenderingEnabled();
@@ -12596,6 +12602,7 @@ SettingsHooks MainComponent::settingsHooks()
         }
         theme::menus::setCompact (o.compactMenus);
         ui::FrameTicker::rateLimit() = o.animationRate; // (the tickers read it every frame)
+        ui::FrameTicker::backgroundCap() = o.backgroundAnimationCap;
         ui::motion::enabled() = o.uiAnimations;
         if (o.reducedEffects != skin::reducedEffects() || o.pluginStyle != skin::forcedStyle() || o.artMotion != skin::artMotion())
         {

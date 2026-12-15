@@ -18556,6 +18556,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190ymTests.inc" // round 190ym (0.1.35 engine parity part 7, effects): Drum Buss ceiling, Waveshaper, Utility beyond 24 dB, effect revision 10
 #include "Engine190ytTests.inc" // round 190yt (0.1.35 engine part 8): #502 Mod X / Y offset automation (revision 17), #479 8th-note swing, stopped quiet instruments
 #include "Views190zcTests.inc" // round 190zc (audit B13): the mixer separation knob as an automation target (FL 0x1FC2)
+#include "Engine190zhTests.inc" // round 190zh (0.1.35 B15 engine + B1 perf + a324c5): FL's slot switch, track EQ, master pitch and main swing as automation targets
 #include "Timing190ykTests.inc" // round 190yk (0.1.35 batch B15, engine timing): revision 16, the Sampler end reads and the clip end fade
 #include "Rest190yoTests.inc" // round 190yo (0.1.35 audit batch B14): FPC multi-drop, Drum Rack pad copy, chain paste, FLM MiniSynth OSC Mod, FLEX note
 #include "Issues190yrTests.inc" // round 190yr (0.1.35 GitHub issues #479 #501 #503-#508 #510 #511): crash attribution, swing reach, export lead-in, spacers, smooth zoom
