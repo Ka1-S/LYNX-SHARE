@@ -69,6 +69,7 @@ private:
     std::array<std::atomic<float>, tapSize> l {}, r {};
     std::array<std::atomic<float>, shownParams> params {};
     std::atomic<std::uint64_t> count { 0 };
+    std::uint64_t zeroRun = tapSize; // (audio thread, round 190zk: +0.0f frames written in a row; the ring starts as zeros)
 };
 
 // The effect of a Wave Candy or Visualizer slot: passes the audio unchanged and feeds its Tap (and, during a video
