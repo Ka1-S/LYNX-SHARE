@@ -14915,7 +14915,7 @@ countries: pl
 "and {0} more" = "i {0} więcej"
 "Show in Settings" = "Pokaż w Ustawieniach"
 "Cache" = "Pamięć podręczna"
-"Clear cache..." = "Wyczyść pamięć podręczną..."
+"Clear cache..." = "Wyczyść cache..."
 "Clear cache" = "Wyczyść pamięć podręczną"
 "Video sound tracks folder" = "Folder dźwięku z wideo"
 "Sample copies" = "Kopie sampli"

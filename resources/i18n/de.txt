@@ -14917,7 +14917,7 @@ countries: de at ch li lu
 "Cache" = "Cache"
 "Clear cache..." = "Cache leeren..."
 "Clear cache" = "Cache leeren"
-"Video sound tracks folder" = "Ordner der Video-Tonspuren"
+"Video sound tracks folder" = "Video-Tonspur-Ordner"
 "Sample copies" = "Sample-Kopien"
 "Plugin pictures" = "Plugin-Bilder"
 "Decoded audio" = "Dekodiertes Audio"

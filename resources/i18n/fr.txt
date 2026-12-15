@@ -14917,7 +14917,7 @@ countries: fr be ch ca lu
 "Cache" = "Cache"
 "Clear cache..." = "Vider le cache..."
 "Clear cache" = "Vider le cache"
-"Video sound tracks folder" = "Dossier des pistes son des vidéos"
+"Video sound tracks folder" = "Dossier du son des vidéos"
 "Sample copies" = "Copies de samples"
 "Plugin pictures" = "Images des plugins"
 "Decoded audio" = "Audio décodé"
