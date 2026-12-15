@@ -32,6 +32,9 @@ jobs:
       # the length-less juce::String::fromUTF8 (a heap overflow on broken UTF-8) or juce::String (X.c_str())
       - name: Outside UTF-8 lint
         run: /usr/bin/python3 tools/safe_fromutf8.py --check
+      # Round 190za: no new String / Path / Font / text layout / container built in the paint functions every frame runs
+      - name: Paint allocation lint
+        run: /usr/bin/python3 tools/paint_alloc_lint.py
 
   # Round 190wt: the translation tables (placeholders, escapes, % signs, missing keys) and the terminology gate:
   # a language may not get worse than resources/i18n/terms-baseline.tsv (glossary terms, entries left in English).
