@@ -15021,3 +15021,11 @@ countries: ru by kz
 "A small screen: Interface size {0} % shows more" = "Маленький экран: при размере интерфейса {0} % видно больше"
 "Change it any time in Settings › General › Interface size." = "Можно изменить в любой момент: Настройки › Общие › Размер интерфейса."
 "Use {0} %" = "Использовать {0} %"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "Быстрая привязка ожидающих регуляторов (LYNX)"
+"Quick global link the queued controls (LYNX)" = "Быстрая глобальная привязка ожидающих регуляторов (LYNX)"
+# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
+"@channel header: Pan" = "Пан."
+"@arpeggiator knob: Repeat" = "Повтор"
+"@cut group knob: Cut group" = "Группа обрезки"
+"@time stretching: Mode" = "Режим"

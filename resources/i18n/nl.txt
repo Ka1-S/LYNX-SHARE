@@ -10511,7 +10511,7 @@ countries: nl be
 "BROWSE" = "BLADEREN"
 "Browse for folder" = "Naar map bladeren"
 "Reread structure" = "Structuur opnieuw inlezen"
-"PREVIEW" = "VOORBELUISTEREN"
+"PREVIEW" = "LUISTEREN"
 "Browser preview" = "Browservoorbeeld"
 "Current browser path" = "Huidig browserpad"
 "Double click a sample to add it as a zone; right click for Add / Replace sample(s)" = "Dubbelklik op een sample om hem als zone toe te voegen; klik met rechts voor Sample(s) toevoegen / vervangen"
@@ -15021,3 +15021,11 @@ countries: nl be
 "A small screen: Interface size {0} % shows more" = "Klein scherm: interfacegrootte {0} % toont meer"
 "Change it any time in Settings › General › Interface size." = "Altijd te wijzigen in Instellingen › Algemeen › Interfacegrootte."
 "Use {0} %" = "{0} % gebruiken"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "Snelkoppeling voor de wachtende knoppen (LYNX)"
+"Quick global link the queued controls (LYNX)" = "Globale snelkoppeling voor de wachtende knoppen (LYNX)"
+# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
+"@channel header: Pan" = "Pan"
+"@arpeggiator knob: Repeat" = "Herhalen"
+"@cut group knob: Cut group" = "Cut-groep"
+"@time stretching: Mode" = "Modus"

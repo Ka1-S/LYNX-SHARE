@@ -15021,3 +15021,11 @@ countries: tw hk mo
 "A small screen: Interface size {0} % shows more" = "小螢幕：介面大小 {0} % 可顯示更多內容"
 "Change it any time in Settings › General › Interface size." = "可隨時在 設定 › 一般 › 介面大小 中變更。"
 "Use {0} %" = "使用 {0} %"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "快速關聯排隊中的控制項（LYNX）"
+"Quick global link the queued controls (LYNX)" = "快速全域關聯排隊中的控制項（LYNX）"
+# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
+"@channel header: Pan" = "聲像"
+"@arpeggiator knob: Repeat" = "重複"
+"@cut group knob: Cut group" = "切斷群組"
+"@time stretching: Mode" = "模式"

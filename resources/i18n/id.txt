@@ -15024,3 +15024,11 @@ countries: id
 "A small screen: Interface size {0} % shows more" = "Layar kecil: ukuran antarmuka {0} % menampilkan lebih banyak"
 "Change it any time in Settings › General › Interface size." = "Ubah kapan saja di Pengaturan › Umum › Ukuran antarmuka."
 "Use {0} %" = "Pakai {0} %"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "Tautan cepat untuk kontrol dalam antrean (LYNX)"
+"Quick global link the queued controls (LYNX)" = "Tautan global cepat untuk kontrol dalam antrean (LYNX)"
+# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
+"@channel header: Pan" = "Pan"
+"@arpeggiator knob: Repeat" = "Ulang"
+"@cut group knob: Cut group" = "Grup cut"
+"@time stretching: Mode" = "Mode"

@@ -148,6 +148,14 @@ class Led final : public juce::ToggleButton
 public:
     bool ledRight = false;
 
+    // (round 190zg) the text-fit check measures what paintButton draws: the caption font beside the LED
+    void resized() override
+    {
+        const auto d = std::min ((float) getHeight() - 2.0f, 11.0f * scale);
+        getProperties().set ("lynxTextFitFont", (double) theme::type::caption);
+        getProperties().set ("lynxTextFitArea", juce::roundToInt (d + 2.0f + 3.0f));
+    }
+
     void paintButton (juce::Graphics& g, bool over, bool) override
     {
         auto r = getLocalBounds().toFloat();
@@ -167,7 +175,9 @@ public:
         if (text.isNotEmpty())
         {
             g.setColour (isEnabled() ? theme::colour::textPrimary : theme::colour::textDisabled);
-            ui::drawFittingText (g, text, r.reduced (3.0f, 0.0f), ledRight ? juce::Justification::centredRight : juce::Justification::centredLeft,
+            // (round 190zg: 1 px on the LED's side, the LED has its own 2 px gap; "TEMPO" was squeezed by 2 px)
+            const auto textArea = ledRight ? r.withTrimmedLeft (2.0f).withTrimmedRight (1.0f) : r.withTrimmedLeft (1.0f).withTrimmedRight (2.0f);
+            ui::drawFittingText (g, text, textArea, ledRight ? juce::Justification::centredRight : juce::Justification::centredLeft,
                                  juce::Font (theme::font (theme::type::caption)));
         }
     }

@@ -15021,3 +15021,11 @@ countries: pl
 "A small screen: Interface size {0} % shows more" = "Mały ekran: rozmiar interfejsu {0} % pokazuje więcej"
 "Change it any time in Settings › General › Interface size." = "Zmienisz to w każdej chwili w Ustawienia › Ogólne › Rozmiar interfejsu."
 "Use {0} %" = "Użyj {0} %"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "Szybkie powiązanie oczekujących regulatorów (LYNX)"
+"Quick global link the queued controls (LYNX)" = "Szybkie powiązanie globalne oczekujących regulatorów (LYNX)"
+# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
+"@channel header: Pan" = "Pan"
+"@arpeggiator knob: Repeat" = "Powtórz"
+"@cut group knob: Cut group" = "Grupa cięcia"
+"@time stretching: Mode" = "Tryb"

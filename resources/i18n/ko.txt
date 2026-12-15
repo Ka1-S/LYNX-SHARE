@@ -15021,3 +15021,11 @@ countries: kr
 "A small screen: Interface size {0} % shows more" = "작은 화면: 인터페이스 크기 {0} %로 더 많이 보입니다"
 "Change it any time in Settings › General › Interface size." = "설정 › 일반 › 인터페이스 크기에서 언제든지 바꿀 수 있습니다."
 "Use {0} %" = "{0} % 사용"
+# round 190zg (row b7ea35): multilink menu, LYNX one-step items named apart from FL's
+"Quick link the queued controls (LYNX)" = "대기 중인 컨트롤 빠른 연결 (LYNX)"
+"Quick global link the queued controls (LYNX)" = "대기 중인 컨트롤 빠른 전역 연결 (LYNX)"
+# round 190zg: short forms where a channel window caption was cut at its 7 px floor (context keys)
+"@channel header: Pan" = "팬"
+"@arpeggiator knob: Repeat" = "반복"
+"@cut group knob: Cut group" = "컷 그룹"
+"@time stretching: Mode" = "모드"
