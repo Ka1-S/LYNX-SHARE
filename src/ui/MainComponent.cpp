@@ -5112,7 +5112,7 @@ void MainComponent::loadUiSettings()
         else if (key == "renderAhead") // (round 190gq: Options › Audio settings › "Render ahead", on by default)
             renderAheadOption().store (line.fromFirstOccurrenceOf ("=", false, false).trim() != "0");
         else if (key == "metronomeTrack")
-            engine.getTransport().metronomeTrack.store (juce::jlimit (0, maxMixerTracks - 1, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue()));
+            engine.setMetronomeTrack (juce::jlimit (0, maxMixerTracks - 1, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue()));
         else if (key == "playTruncatedOnTransport")
             engine.getTransport().playTruncatedOnTransport.store (on);
         else if (key == "resetPluginsOnTransport")
@@ -10208,6 +10208,26 @@ void MainComponent::workClockTick()
 
 void MainComponent::timerCallback()
 {
+    {
+        // The metronome hint shows its own and the project's PDC, in the hint bar; the text is rebuilt only when they change.
+        const auto& plan = engine.getPdcPlan();
+        const auto setting = engine.getTransport().metronomeTrack.load (std::memory_order_relaxed);
+        const auto target = setting > 0 && setting < (int) plan.outLat.size() ? setting : 0; // (as the rack targets it)
+        const auto click = target < (int) plan.outLat.size() ? plan.outLat[(std::size_t) target] : 0;
+        const auto total = engine.getLatencySamples();
+        if (click != metronomeHintClick || total != metronomeHintProject)
+        {
+            metronomeHintClick = click;
+            metronomeHintProject = total;
+            const auto rate = engine.getTransport().sampleRate.load (std::memory_order_relaxed);
+            const auto ms = [rate] (int samples) { return rate > 0.0 ? 1000.0 * (double) samples / rate : 0.0; };
+            const auto base = tr ("Metronome: clicks on every beat while playing  [RMB] volume and options");
+            const auto key = keyMarkup ("transport.metronome");
+            auto hint = key.isEmpty() ? base : base + "  " + key;
+            hint += "  " + tr ("Metronome") + ": " + juce::String (ms (click), 1) + " ms  PDC: " + juce::String (ms (total), 1) + " ms";
+            ui::setHint (metronomeButton, hint, true);
+        }
+    }
     const auto remoteHistoryError = engine.getRemoteHistoryError();
     const auto showRemote = (remoteui::enabled() || remoteui::active() || remoteHistoryError.isNotEmpty()) && ! demo::active(); // (round 190np: --demo hides it)
     if (next3Card != nullptr && ++onboardingTicks % 15 == 0) // (round 190np: what the Next-3 items read from the view)

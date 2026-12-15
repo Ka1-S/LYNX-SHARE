@@ -6924,6 +6924,15 @@ void AudioEngine::publishSong()
     lastPublishedShape.lowLatencySlots = state->lowLatencySlots; // (currentLatencies() reads them)
     lastPublishedShape.lowLatencySaved = state->lowLatencySaved;
     lastPublishedShape.pdc = state->pdc;
+    {
+        const auto setting = transport.metronomeTrack.load (std::memory_order_relaxed);
+        const auto target = setting > 0 && setting < (int) state->pdc.inAlign.size() ? setting : 0; // (an absent insert plays on Master)
+        const auto offset = target < (int) state->pdc.inAlign.size() ? state->pdc.inAlign[(std::size_t) target] : 0;
+        transport.metronomeOffsetSamples.store (offset, std::memory_order_relaxed);
+        transport.metronomeOffsetBypassWhenRecording.store (
+            target >= 0 && target < (int) state->bypassWhenIdle.size() && state->bypassWhenIdle[(std::size_t) target] != 0,
+            std::memory_order_relaxed);
+    }
     lastPublishedShape.channelDelays = state->channelDelays;
     lastPublishedShape.sendDelays = state->sendDelays;
     lastPublishedShape.sideLines = state->sideLines; // (round 190hq: the side inputs' lines carry over as the sends' do)
@@ -6951,6 +6960,19 @@ void AudioEngine::publishSong()
     mark ("prefetch updated");
 
     sendChangeMessage();
+}
+
+void AudioEngine::setMetronomeTrack (int track) noexcept
+{
+    const auto& plan = lastPublishedShape.pdc;
+    const auto setting = juce::jlimit (0, maxMixerTracks - 1, track);
+    transport.metronomeTrack.store (setting, std::memory_order_relaxed);
+    const auto target = setting > 0 && setting < (int) plan.inAlign.size() ? setting : 0; // (an absent insert plays on Master)
+    const auto offset = target < (int) plan.inAlign.size() ? plan.inAlign[(std::size_t) target] : 0;
+    transport.metronomeOffsetSamples.store (offset, std::memory_order_relaxed);
+    transport.metronomeOffsetBypassWhenRecording.store (
+        target < (int) lastPublishedShape.bypassWhenIdle.size() && lastPublishedShape.bypassWhenIdle[(std::size_t) target] != 0,
+        std::memory_order_relaxed);
 }
 
 std::vector<MidiLink> AudioEngine::getGlobalLinks() const

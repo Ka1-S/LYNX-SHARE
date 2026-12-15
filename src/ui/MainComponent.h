@@ -1535,6 +1535,7 @@ private:
     onboarding::TipGate tipGate;
     bool onboardingOn = false; // the real window (or a shot that asked for it)
     int onboardingTicks = 0;
+    int metronomeHintClick = -1, metronomeHintProject = -1; // (the hint is rebuilt only when these change)
     bool mixerAfterFirstTrack = false; // the timeline group's Mixer: shown with the first track
     bool welcomeUpdates = true; // the welcome card's "Check for updates automatically" as last answered (issue #233)
     std::unique_ptr<onboardui::Next3Card> next3Card;
