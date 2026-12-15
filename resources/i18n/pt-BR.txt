@@ -14983,3 +14983,4 @@ countries: br
 "Variation Down" = "Variação abaixo"
 "Variation Select" = "Selecionar variação"
 "Latest Variation Launch" = "Disparar última variação"
+"Latest" = "Última"

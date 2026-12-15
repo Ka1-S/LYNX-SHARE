@@ -14813,3 +14813,4 @@ countries: it ch sm
 "Variation Down" = "Variazione giù"
 "Variation Select" = "Seleziona variazione"
 "Latest Variation Launch" = "Avvia ultima variazione"
+"Latest" = "Ultima"

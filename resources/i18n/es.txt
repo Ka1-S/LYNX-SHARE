@@ -14813,3 +14813,4 @@ countries: es mx ar co cl pe ve
 "Variation Down" = "Variación abajo"
 "Variation Select" = "Seleccionar variación"
 "Latest Variation Launch" = "Lanzar última variación"
+"Latest" = "Últ."

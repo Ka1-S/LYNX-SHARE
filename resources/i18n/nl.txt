@@ -14813,3 +14813,4 @@ countries: nl be
 "Variation Down" = "Variatie omlaag"
 "Variation Select" = "Variatie kiezen"
 "Latest Variation Launch" = "Laatste variatie starten"
+"Latest" = "Laatste"

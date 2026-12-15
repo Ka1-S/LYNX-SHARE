@@ -14813,3 +14813,4 @@ countries: tw hk mo
 "Variation Down" = "下一個變化"
 "Variation Select" = "選擇變化"
 "Latest Variation Launch" = "啟動最近的變化"
+"Latest" = "最新"

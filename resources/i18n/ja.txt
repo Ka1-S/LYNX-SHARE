@@ -14813,3 +14813,4 @@ countries: jp
 "Variation Down" = "バリエーション下へ"
 "Variation Select" = "バリエーションを選択"
 "Latest Variation Launch" = "最新のバリエーションを起動"
+"Latest" = "最新"

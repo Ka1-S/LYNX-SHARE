@@ -14813,3 +14813,4 @@ countries: fr be ch ca lu
 "Variation Down" = "Variation suivante"
 "Variation Select" = "Choisir la variation"
 "Latest Variation Launch" = "Lancer la dernière variation"
+"Latest" = "Dern."

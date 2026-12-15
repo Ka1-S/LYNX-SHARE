@@ -14813,3 +14813,4 @@ countries: ru by kz
 "Variation Down" = "Вариация вниз"
 "Variation Select" = "Выбор вариации"
 "Latest Variation Launch" = "Запуск последней вариации"
+"Latest" = "Посл."

@@ -893,11 +893,12 @@ struct RackView::Impl
     bool mapStrip() const { return commandable() && (stripForSnapshot || engine.getMapMode() != remotemap::Mode::off); }
     int variationTop() const { return 28 + (mapStrip() ? stripHeight : 0); }
     juce::Rectangle<int> newButton() const { return { variations.getX() + 40, variations.getY() + 5, variations.getWidth() - 80, 18 }; }
-    // the strip's cells, Live's order: 0 launch ▶, 1 down ↓, 2 up ↑, 3 the Select value, 4 "Last"
+    // the strip's cells, Live's order: 0 launch ▶, 1 down ↓, 2 up ↑, 3 the Select value, 4 "Latest" (the rest of the row: its
+    // translations are short words; the value cell is as wide as "127")
     juce::Rectangle<int> stripCell (int k) const
     {
         auto row = juce::Rectangle<int> (variations.getX() + 6, variations.getY() + 27, variations.getWidth() - 12, 18);
-        constexpr int widths[] { 20, 20, 20, 34 };
+        constexpr int widths[] { 20, 20, 20, 26 };
         for (int i = 0; i < k && i < 4; ++i)
             row.removeFromLeft (widths[i] + 3);
         return k < 4 ? row.withWidth (widths[k]) : row;
@@ -959,7 +960,7 @@ struct RackView::Impl
                 g.drawFittedText (r.selectedVariation >= 0 ? juce::String (r.selectedVariation + 1) : juce::String ("-"), cell.toNearestInt(),
                                   juce::Justification::centred, 1, 1.0f);
             else
-                g.drawFittedText (tr ("Last"), cell.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 1.0f);
+                g.drawFittedText (tr ("Latest"), cell.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.85f);
         }
     }
     // a command's MIDI learn outside the map modes (the Pattern / Simple layouts): the next controller moved or key

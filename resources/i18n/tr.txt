@@ -14813,3 +14813,4 @@ countries: tr
 "Variation Down" = "Varyasyon aşağı"
 "Variation Select" = "Varyasyon seç"
 "Latest Variation Launch" = "Son varyasyonu başlat"
+"Latest" = "Son"

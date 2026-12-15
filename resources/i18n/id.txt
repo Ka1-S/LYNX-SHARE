@@ -14816,3 +14816,4 @@ countries: id
 "Variation Down" = "Variasi turun"
 "Variation Select" = "Pilih variasi"
 "Latest Variation Launch" = "Luncurkan variasi terakhir"
+"Latest" = "Akhir"

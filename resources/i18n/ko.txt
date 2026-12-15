@@ -14813,3 +14813,4 @@ countries: kr
 "Variation Down" = "변형 아래로"
 "Variation Select" = "변형 선택"
 "Latest Variation Launch" = "최근 변형 실행"
+"Latest" = "최근"

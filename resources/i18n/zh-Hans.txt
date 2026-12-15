@@ -14814,3 +14814,4 @@ countries: cn sg
 "Variation Down" = "下一个变化"
 "Variation Select" = "选择变化"
 "Latest Variation Launch" = "启动最近的变化"
+"Latest" = "最新"

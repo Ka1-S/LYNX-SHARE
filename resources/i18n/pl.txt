@@ -14813,3 +14813,4 @@ countries: pl
 "Variation Down" = "Wariacja w dół"
 "Variation Select" = "Wybór wariacji"
 "Latest Variation Launch" = "Uruchom ostatnią wariację"
+"Latest" = "Ost."
