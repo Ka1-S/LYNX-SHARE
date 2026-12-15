@@ -398,6 +398,9 @@ public:
     // Round 190vt (QW-F2, FL's Patterns › Select in playlist): every clip of these patterns becomes the selection (none: nothing
     // selected). Returns how many.
     int selectPatternClips (const std::vector<int>& patterns);
+    // round 190zg (FL's channel menu from the Playlist picker, "Select in playlist"): the audio clips of `channel` selected;
+    // `zoom` (Shift held): zoomed on too. Returns how many clips.
+    int selectChannelClips (int channel, bool zoom);
     // Round 190vt (QW-F7): the regions of audio clip `index`'s file, as Select region lists them (ticks of the played part)
     std::vector<flclipmenu::ClipWindow> regionWindowsOf (int index) const;
     // Round 190vt (QW-L2): Live's H, "Optimize Arrangement Height" — every track in use (up to the last with a clip or a header

@@ -10661,6 +10661,20 @@ int PlaylistComponent::selectPatternClips (const std::vector<int>& patterns)
     return (int) found.size();
 }
 
+int PlaylistComponent::selectChannelClips (int channel, bool zoom)
+{
+    std::vector<int> found;
+    const auto& song = engine.getSong();
+    for (int i = 0; i < (int) song.playlist.size(); ++i)
+        if (const auto& c = song.playlist[(std::size_t) i]; c.kind == ClipKind::audio && c.channel == channel)
+            found.push_back (i);
+    setSelection (found);
+    if (zoom && ! found.empty())
+        runAction ("playlist.zoomSelection");
+    repaint();
+    return (int) found.size();
+}
+
 void PlaylistComponent::selectBySelectedSource()
 {
     const auto found = clipops::clipsOfSource (engine.getSong(), makeBrushClip (0, 0));
@@ -20600,6 +20614,9 @@ void PatternPicker::mouseDown (const juce::MouseEvent& e)
         workflowextras::showPickerItemMenu (engine, row.kind, row.index, [safe = juce::Component::SafePointer<PatternPicker> (this)] {
             if (safe != nullptr)
                 safe->repaint();
+        }, [safe = juce::Component::SafePointer<PlaylistComponent> (&playlist)] (int channel, bool zoom) {
+            if (safe != nullptr)
+                safe->selectChannelClips (channel, zoom);
         });
 
     repaint();

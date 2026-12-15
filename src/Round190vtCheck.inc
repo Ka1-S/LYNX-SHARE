@@ -132,6 +132,37 @@
                            && zoomHint->text.startsWith (tr ("Zoom level")),
                        juce::String (both) + " picked, " + juce::String ((int) mainUi.getPlaylistForSnapshot().getSelectedClips().size())
                            + " selected, hint: " + (zoomHint.has_value() ? zoomHint->text : juce::String ("none"))); // (round 190wt: why, when it fails)
+                // round 190zg (ledger rack-0004, FL's channel menu from the Playlist picker): an audio clip's channel has
+                // "Select in playlist" too: its clips selected (Shift: zoomed on)
+                {
+                    offline.editSongStructural ([bar = offline.getSong().barTicks()] (Song& s) {
+                        ChannelDef audio;
+                        audio.name = "Take 190zg";
+                        audio.instrument = InstrumentKind::audioClip;
+                        s.channels.push_back (audio);
+                        for (int k = 0; k < 2; ++k)
+                        {
+                            Clip c;
+                            c.kind = ClipKind::audio;
+                            c.channel = (int) s.channels.size() - 1;
+                            c.track = 5;
+                            c.start = (std::int64_t) (2 + k * 2) * bar;
+                            c.length = bar;
+                            s.playlist.push_back (c);
+                        }
+                    });
+                    const auto audioChannel = (int) offline.getSong().channels.size() - 1;
+                    const auto picked = mainUi.getPlaylistForSnapshot().selectChannelClips (audioChannel, false);
+                    check ("190zg rack-0004: Select in playlist for an audio clip's channel selects its 2 clips",
+                           picked == 2 && mainUi.getPlaylistForSnapshot().getSelectedClips().size() == 2u, juce::String (picked));
+                    offline.editSongStructural ([audioChannel] (Song& s) {
+                        s.playlist.erase (std::remove_if (s.playlist.begin(), s.playlist.end(),
+                                                          [audioChannel] (const Clip& c) { return c.kind == ClipKind::audio && c.channel == audioChannel; }),
+                                          s.playlist.end());
+                        s.channels.pop_back();
+                    });
+                    mainUi.getPlaylistForSnapshot().selectPatternClips ({}); // (none: the selection cleared)
+                }
                 mainUi.getWorkspaceForSnapshot().hide (workspace::Panel::browser);
                 mainUi.runActionForSnapshot ("pattern.openInBrowser");
                 settle (30);
