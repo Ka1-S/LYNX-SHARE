@@ -9322,7 +9322,7 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
             g.fillRect (box);
         }
         const auto number = std::abs (rounded - std::round (rounded)) < 0.005 ? juce::String ((int) std::round (rounded)) : juce::String (rounded, 2);
-        const juce::Font big (font (15.0f, true)), unit (font (type::small));
+        const juce::Font big (font (theme::px (15.0f), true)), unit (font (type::small));
         const auto w1 = textcache::stringWidth (big, number), w2 = textcache::stringWidth (unit, "bpm");
         auto x = (float) box.getCentreX() - (w1 + 4.0f + w2) / 2.0f;
         const auto baseline = (float) box.getCentreY() + 5.0f;

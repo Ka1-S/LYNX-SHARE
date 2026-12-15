@@ -18560,3 +18560,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190yrFlpTests.inc" // round 190yr (#502 #510): .flp pattern events / song-start values on hosted plugins, Mod X / Y offsets
 #include "PocketUi190yzTests.inc" // round 190yz: the FL Studio Mobile module pages (captions translated, pages registered)
 #include "RackCmd190yzTests.inc" // round 190yz rackcmd (0.1.35 B14 part 2): rack variation commands (MIDI / Key Map Mode), chain / pad extract to a new track
+#include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests

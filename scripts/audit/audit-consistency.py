@@ -207,13 +207,17 @@ def measure(src: dict, exceptions: list | None = None) -> list[dict]:
                 fmts["- Ctrl+X"] += 1
     add("C7", "tooltip key formats in use", len(fmts), 1, Counter(), ", ".join(f"{k} {v}" for k, v in fmts.items()))
 
-    anim = re.compile(r"ComponentAnimator|fadeOutComponent|fadeInComponent|animateComponent|\bblink\w*|\bfade(?:In|Out|Alpha|Ms|Start)\w*")
+    # (round 190zg-c: interface motion only. An audio fade's fields (a clip's fadeIn / fadeOut, Settings' fade length) are
+    # sound, and a blink (record, MIDI activity, a launch waiting) is a live status indicator, which keeps its rate as FL's
+    # and Live's do (ui/Motion.h): neither is motion that Settings › Animations turns off)
+    anim = re.compile(r"ComponentAnimator|fadeOutComponent|fadeInComponent|animateComponent|(?<![.\w])fade(?:Alpha|Ms|Start)\w*|\bsetAlpha\s*\(\s*(?:fade|alpha|t|u|f)\b")
     timer = re.compile(r"startTimer(?:Hz)?\s*\(|VBlankAttachment|getMillisecondCounter")
     per = Counter()
     for f, text in src.items():
         if not re.match(r"src/(ui/|Main\.cpp)", f):
             continue
-        if anim.search(text) and timer.search(text) and "motion::enabled" not in text and "Animations" not in text:
+        text = strip_comments(text)
+        if anim.search(text) and timer.search(text) and "motion::enabled" not in text and "Animations" not in text and "splashStill" not in text:
             per[f] = len(anim.findall(text))
     add("C8", "files animating without reading Settings › Animations", len(per), 0, per)
 
@@ -232,11 +236,12 @@ def measure(src: dict, exceptions: list | None = None) -> list[dict]:
     add("C10", "distinct accent alphas (literals outside theme::alpha)", len(allv), 4, per,
         (f"scale {len(scale)} steps; " if scale else "") + ", ".join(allv))
 
-    n, per = count_re(src, r"(?:theme::font|FontOptions|juce::Font|setFont|\bfont)\s*\(\s*[0-9]+(?:\.[0-9]+)?f?\s*[,)]",
+    # (round 190zg-c: code only; exceptions = plugin faces, which FL draws at its GUI scaling only: FL has no text size)
+    n, per = count_re(except_for("C12", ui_code), r"(?:theme::font|FontOptions|juce::Font|setFont|\bfont)\s*\(\s*[0-9]+(?:\.[0-9]+)?f?\s*[,)]",
                       skip=r"ui/Theme\.(cpp|h)$")
     add("C12", "font-size literals bypassing Text size", n, 0, per)
 
-    n, per = count_re(src, r"juce::FontOptions\s*[({]", skip=r"ui/Theme\.(cpp|h)$|ui/LynxLookAndFeel")
+    n, per = count_re(except_for("C13", ui_code), r"juce::FontOptions\s*[({]", skip=r"ui/Theme\.(cpp|h)$|ui/LynxLookAndFeel")
     add("C13", "fonts made directly (juce::FontOptions)", n, 0, per)
 
     uk = r"\b(?:[Cc]olou?r(?=s?\b)|[Qq]uantis\w*|[Nn]ormalis\w*|[Rr]andomis\w*|[Oo]ptimis\w*|[Cc]entre\w*|[Ff]avourit\w*|[Bb]ehaviour\w*)"

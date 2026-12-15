@@ -574,7 +574,7 @@ private:
         using namespace theme;
         // FL: a magnifier at the top centre; the typed text beside it in the highlight colour
         const auto area = searchBounds();
-        const auto f = juce::Font (font (34.0f));
+        const auto f = juce::Font (font (theme::px (34.0f)));
         const auto textWidth = searchText.isEmpty() ? 0 : juce::jmin (area.getWidth() - 40, juce::GlyphArrangement::getStringWidthInt (f, searchText) + 4);
         const auto x = area.getCentreX() - (textWidth + 30) / 2;
         const auto glass = juce::Rectangle<float> ((float) x, (float) area.getCentreY() - 12.0f, 24.0f, 24.0f);
@@ -817,9 +817,9 @@ private:
     juce::Rectangle<int> tabRect (int i) const
     {
         const auto cy = pickerview::tabCentreY (stripReach, getHeight(), 32);
-        const auto allW = juce::GlyphArrangement::getStringWidthInt (juce::Font (theme::font (26.0f)), tabLabel (0)) + 8;
-        const auto pw = juce::GlyphArrangement::getStringWidthInt (juce::Font (theme::font (19.0f)), tabLabel (1)) + 8;
-        const auto cw = juce::GlyphArrangement::getStringWidthInt (juce::Font (theme::font (19.0f)), tabLabel (2)) + 8;
+        const auto allW = juce::GlyphArrangement::getStringWidthInt (juce::Font (theme::font (theme::px (26.0f))), tabLabel (0)) + 8;
+        const auto pw = juce::GlyphArrangement::getStringWidthInt (juce::Font (theme::font (theme::px (19.0f))), tabLabel (1)) + 8;
+        const auto cw = juce::GlyphArrangement::getStringWidthInt (juce::Font (theme::font (theme::px (19.0f))), tabLabel (2)) + 8;
         // (FL on 1920 px: "All" centred at 852, Patterns at 941, Channels at 1049 — the three as one group)
         const auto total = allW + 30 + pw + 30 + cw;
         auto x = getWidth() / 2 - total / 2;
@@ -946,7 +946,7 @@ private:
         }
         if (fade < 1.0f)
         {
-            fade = (float) juce::jlimit (0.0, 1.0, (juce::Time::getMillisecondCounterHiRes() - openedAt) / 140.0);
+            fade = (float) juce::jlimit (0.0, 1.0, (juce::Time::getMillisecondCounterHiRes() - openedAt) / (double) ui::motion::fastMs); // (round 190zg-c: the motion token, as the Plugin picker; was 140)
             if (backdrop.isValid())
                 repaint();
             else

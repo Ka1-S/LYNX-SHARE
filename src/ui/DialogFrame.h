@@ -178,7 +178,7 @@ inline void paintSentence (juce::Graphics& g, juce::Rectangle<int> area, const j
         g.setColour (tint.withAlpha (0.16f));
         g.fillEllipse (box);
         g.setColour (tint);
-        g.setFont (theme::font (18.0f, true));
+        g.setFont (theme::font (theme::px (18.0f), true));
         g.drawText (icon == juce::MessageBoxIconType::QuestionIcon ? "?" : icon == juce::MessageBoxIconType::InfoIcon ? "i" : "!", box,
                     juce::Justification::centred);
         // a one-line sentence sits on the sign's middle

@@ -313,7 +313,7 @@ public:
 
         lineEditor.setMultiLine (true, true);
         lineEditor.setReturnKeyStartsNewLine (true);
-        lineEditor.setFont (juce::FontOptions (18.0f));
+        lineEditor.setFont (theme::font (theme::px (18.0f)));
         lineEditor.setTextToShowWhenEmpty (tr ("The line (what the character says)"), colour::textDisabled);
         lineEditor.onFocusLost = [this] { editCue ([t = lineEditor.getText().toStdString()] (AdrCue& c) { c.line = t; }); };
         addAndMakeVisible (lineEditor);

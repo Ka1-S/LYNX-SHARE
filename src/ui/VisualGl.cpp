@@ -842,7 +842,7 @@ void GlSceneView::renderOpenGL()
             g.setColour (juce::Colours::black.withAlpha (0.6f));
             g.fillRoundedRectangle (box, 6.0f);
             g.setColour (juce::Colours::white);
-            g.setFont (juce::FontOptions (15.0f));
+            g.setFont (theme::font (theme::px (15.0f)));
             g.drawText (text, box, juce::Justification::centred);
         }
     }

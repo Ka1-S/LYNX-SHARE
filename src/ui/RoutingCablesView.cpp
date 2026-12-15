@@ -146,7 +146,7 @@ RoutingCablesView::Layout RoutingCablesView::layout() const
         {
             // an insert with no row in view: a numbered tag at the foot of the tracks, stacked upwards
             const auto label = c.insert == 0 ? juce::String ("M") : juce::String (c.insert);
-            const auto w = juce::jmax (tagHeight, juce::GlyphArrangement::getStringWidth (theme::font (10.0f, true), label) + 8.0f);
+            const auto w = juce::jmax (tagHeight, juce::GlyphArrangement::getStringWidth (theme::font (theme::px (10.0f), true), label) + 8.0f);
             const auto box = juce::Rectangle<float> ((float) getWidth() - 3.0f - w, tagBottom - tagHeight, w, tagHeight);
             tagBottom -= tagHeight + 3.0f;
             tags.emplace_back (c.insert, (int) l.sockets.size());
@@ -264,7 +264,7 @@ void RoutingCablesView::paint (juce::Graphics& g)
             g.setColour (colour::borderStrong);
             g.drawRoundedRectangle (s.tagBounds.reduced (0.5f), tagHeight * 0.5f, 1.0f);
             g.setColour (colour::textPrimary);
-            g.setFont (theme::font (10.0f, true));
+            g.setFont (theme::font (theme::px (10.0f), true));
             g.drawText (s.insert == 0 ? juce::String ("M") : juce::String (s.insert), s.tagBounds, juce::Justification::centred, false);
         }
 

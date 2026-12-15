@@ -1804,6 +1804,8 @@ void setTextSize (int percent)
 
 int textSize() { return textSizeInUse; }
 
+float px (float size) noexcept { return textSizeInUse == textsize::standard ? size : textsize::scaledLiteral (size, textSizeInUse); }
+
 int savedTextSize() { return textsize::parse (textSizeFile().loadFileAsString().toStdString()); }
 
 void saveTextSize (int percent)

@@ -103,7 +103,7 @@ public:
         g.setColour ((on ? theme::colour::accent.brighter (0.3f) : theme::colour::textSecondary).withAlpha (over ? 1.0f : 0.8f));
         g.drawEllipse (led, 1.0f);
         g.setColour (over ? theme::colour::textPrimary : theme::colour::textSecondary);
-        g.setFont (theme::font (10.0f, true));
+        g.setFont (theme::font (theme::px (10.0f), true));
         g.drawText (getButtonText(), getLocalBounds().withTrimmedLeft (13), juce::Justification::centredLeft);
     }
 };

@@ -343,6 +343,9 @@ void saveBoldText (int setting);
 // The cache empties when the interface font changes (clearFontCache) and with the image caches (ui/ImageCaches.h).
 // LYNX_PAINT_CACHE=0 (diagnostics) makes a new font on every call, as before.
 juce::Font font (float size, bool bold = false);
+// Round 190zg-c: a size written as a number (theme::font (theme::px (9.0f))) at Settings › General › Text size
+// (textsize::scaledLiteral: as the nearest role, fixed-box sizes stop at 125 %); the number itself at 100 %.
+float px (float size) noexcept;
 // font (size, bold).withHorizontalScale (horizontalScale) from the same cache (round 190vf: the clip grid's and the session
 // mixer's Live text, 1.12 wide, made a new JUCE font object per call: a heap block each, and JUCE's glyph cache and LYNX's
 // text cache then compared the whole font options, as the objects differed). The same font, so the same pixels.
