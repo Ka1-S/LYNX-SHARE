@@ -194,6 +194,12 @@ public:
     int latency() const noexcept;
     // The library's reset: clears the delays and the halfband filters (not the envelopes)
     void reset();
+    // Round 190zk (H1): the effect's sleep in silence (core/FxSleep.h): for an engine that has heard nothing but exact
+    // zeros since it was made, after a hold of zeros in and out with the same parameters. Advances what moves with
+    // time alone by n samples of zeros (the delays' write positions and length glides, the true-peak interpolator's
+    // position, the fade counter) exactly as process() would; false (nothing changed: run process()) while a glide the
+    // test can see has not stopped or a deferred change is pending. EmphasisEngine.cpp says why the rest stays put.
+    bool rest (int n) noexcept;
 
     // latency() of an engine prepared at sampleRate and then sent engine values ep[0…27] in the front end's order
     // (0…9, 11, 12, 10, 26, 27, 25); no allocation
