@@ -5,6 +5,7 @@
 #include "core/FlGeneratorRanges.h"
 #include "core/FlpExport.h"
 #include "core/FlpImport.h"
+#include "engine/ProjectPackage.h"
 
 namespace formats190zb
 {
@@ -143,4 +144,28 @@ TEST (formats190zb_flp_demo_generator_events_reach_the_channels)
         CHECK (after == before); // (the same raw integers: FL's range, 512 steps of 1)
     }
     std::printf ("  %d FL projects imported, %d generator lanes without a scale, Bass Antics %s\n", songs, kept, sawBassAntics ? "checked" : "not found");
+}
+
+TEST (formats190zb_package_lists_fl_installed_engine_data)
+{
+    // G-packages: a GMS reading FL's Synth Waves is named in the pack result (never packed); a Sampler is not
+    using namespace lynx;
+    auto song = Song::makeDefault();
+    ChannelDef gms;
+    gms.name = "Pad";
+    gms.instrument = InstrumentKind::gms;
+    gms.samplePath = "C:\\Program Files\\Image-Line\\FL Studio 2026\\Plugins\\Fruity\\Generators\\GMS\\Synth Waves";
+    song.channels.push_back (gms);
+    const auto lines = ProjectPackage::flDataUsed (song);
+    CHECK (lines.size() == 1);
+    CHECK (lines[0].startsWith ("Pad: ") && lines[0].endsWith ("Synth Waves"));
+    const auto zip = juce::File::createTempFile (".zip");
+    ProjectPackage::Result result;
+    juce::String error;
+    CHECK (ProjectPackage::exportZip (song, "pack", zip, result, error));
+    CHECK (result.flData == lines);
+    juce::ZipFile z (zip);
+    for (int i = 0; i < z.getNumEntries(); ++i)
+        CHECK (! z.getEntry (i)->filename.containsIgnoreCase ("Synth Waves"));
+    zip.deleteFile();
 }
