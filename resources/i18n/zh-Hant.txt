@@ -14881,3 +14881,11 @@ countries: tw hk mo
 "input phase" = "輸入相位"
 "output phase" = "輸出相位"
 "Stereo Spread" = "立體聲擴散"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "啟動變化"
+"Variation Up" = "上一個變化"
+"Variation Down" = "下一個變化"
+"Variation Select" = "選擇變化"
+"Latest Variation Launch" = "啟動最近的變化"
+"Latest" = "最新"

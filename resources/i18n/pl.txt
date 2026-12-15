@@ -14881,3 +14881,11 @@ countries: pl
 "input phase" = "faza wejścia"
 "output phase" = "faza wyjścia"
 "Stereo Spread" = "Rozrzut stereo"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "Uruchom wariację"
+"Variation Up" = "Wariacja w górę"
+"Variation Down" = "Wariacja w dół"
+"Variation Select" = "Wybór wariacji"
+"Latest Variation Launch" = "Uruchom ostatnią wariację"
+"Latest" = "Ost."

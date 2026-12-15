@@ -14881,3 +14881,11 @@ countries: tr
 "input phase" = "giriş fazı"
 "output phase" = "çıkış fazı"
 "Stereo Spread" = "Stereo Yayılım"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "Varyasyonu başlat"
+"Variation Up" = "Varyasyon yukarı"
+"Variation Down" = "Varyasyon aşağı"
+"Variation Select" = "Varyasyon seç"
+"Latest Variation Launch" = "Son varyasyonu başlat"
+"Latest" = "Son"

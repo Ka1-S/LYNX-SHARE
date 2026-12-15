@@ -14881,3 +14881,11 @@ countries: ru by kz
 "input phase" = "фаза входа"
 "output phase" = "фаза выхода"
 "Stereo Spread" = "Стереоразброс"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "Запуск вариации"
+"Variation Up" = "Вариация вверх"
+"Variation Down" = "Вариация вниз"
+"Variation Select" = "Выбор вариации"
+"Latest Variation Launch" = "Запуск последней вариации"
+"Latest" = "Посл."

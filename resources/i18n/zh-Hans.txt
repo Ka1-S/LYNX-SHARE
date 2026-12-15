@@ -14882,3 +14882,11 @@ countries: cn sg
 "input phase" = "输入相位"
 "output phase" = "输出相位"
 "Stereo Spread" = "立体声扩散"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "启动变化"
+"Variation Up" = "上一个变化"
+"Variation Down" = "下一个变化"
+"Variation Select" = "选择变化"
+"Latest Variation Launch" = "启动最近的变化"
+"Latest" = "最新"

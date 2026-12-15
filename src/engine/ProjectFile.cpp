@@ -3769,7 +3769,7 @@ juce::String toJson (const Song& song, bool stampVersion)
                     o->setProperty ("port", m.port);
             }
             o->setProperty ("action", (int) m.action);
-            if (m.action == RemoteAction::parameter)
+            if (m.action == RemoteAction::parameter || isRackCommand (m.action)) // (round 190yz: a rack command's rack)
                 o->setProperty ("target", juce::Array<juce::var> { targetKindName (m.target.kind), m.target.index, m.target.slot, m.target.param });
             if (m.track >= 0)
                 o->setProperty ("track", m.track);
@@ -4859,7 +4859,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 continue;
             RemoteMapping m;
             const auto action = (int) o.getProperty ("action", -1);
-            if (action < 0 || action > (int) RemoteAction::punchOut) // (round 190kc: + the crossfader and relative strip; gap190og: + overdub, loop, punch)
+            if (action < 0 || action > (int) RemoteAction::rackVariationNew) // (round 190kc: + the crossfader and relative strip; gap190og: + overdub, loop, punch; 190yz: + the rack variation commands)
                 continue; // (an action a newer version added)
             m.action = (RemoteAction) action;
             if (o.hasProperty ("key"))
@@ -4882,7 +4882,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
             m.min = juce::jlimit (0.0f, 1.0f, (float) (double) o.getProperty ("min", 0.0));
             m.max = juce::jlimit (0.0f, 1.0f, (float) (double) o.getProperty ("max", 1.0));
             if ((m.source == RemoteMapping::Source::key && m.key == 0)
-                || (m.action == RemoteAction::parameter && m.target.kind == AutomationTargetKind::none))
+                || ((m.action == RemoteAction::parameter || isRackCommand (m.action)) && m.target.kind == AutomationTargetKind::none))
                 continue;
             song.remoteMappings.push_back (m);
         }

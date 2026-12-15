@@ -14884,3 +14884,11 @@ countries: id
 "input phase" = "fase masuk"
 "output phase" = "fase keluar"
 "Stereo Spread" = "Sebaran Stereo"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "Luncurkan variasi"
+"Variation Up" = "Variasi naik"
+"Variation Down" = "Variasi turun"
+"Variation Select" = "Pilih variasi"
+"Latest Variation Launch" = "Luncurkan variasi terakhir"
+"Latest" = "Akhir"

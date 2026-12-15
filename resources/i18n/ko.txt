@@ -14881,3 +14881,11 @@ countries: kr
 "input phase" = "입력 위상"
 "output phase" = "출력 위상"
 "Stereo Spread" = "스테레오 확산"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "변형 실행"
+"Variation Up" = "변형 위로"
+"Variation Down" = "변형 아래로"
+"Variation Select" = "변형 선택"
+"Latest Variation Launch" = "최근 변형 실행"
+"Latest" = "최근"

@@ -14881,3 +14881,11 @@ countries: jp
 "input phase" = "入力位相"
 "output phase" = "出力位相"
 "Stereo Spread" = "ステレオスプレッド"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "バリエーションを起動"
+"Variation Up" = "バリエーション上へ"
+"Variation Down" = "バリエーション下へ"
+"Variation Select" = "バリエーションを選択"
+"Latest Variation Launch" = "最新のバリエーションを起動"
+"Latest" = "最新"

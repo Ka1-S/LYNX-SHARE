@@ -14881,3 +14881,11 @@ countries: nl be
 "input phase" = "ingangsfase"
 "output phase" = "uitgangsfase"
 "Stereo Spread" = "Stereospreiding"
+
+# --- round 190yz rackcmd (rack variation commands)
+"Variation Launch" = "Variatie starten"
+"Variation Up" = "Variatie omhoog"
+"Variation Down" = "Variatie omlaag"
+"Variation Select" = "Variatie kiezen"
+"Latest Variation Launch" = "Laatste variatie starten"
+"Latest" = "Laatste"
