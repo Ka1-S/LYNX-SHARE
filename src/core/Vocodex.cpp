@@ -2613,12 +2613,25 @@ namespace
 class SytrusCarrier final : public Carrier
 {
 public:
-    SytrusCarrier (std::shared_ptr<const sytrus::Patch> p, std::vector<int> keys) : patch (std::move (p)), notes (std::move (keys)) {}
+    SytrusCarrier (std::shared_ptr<const sytrus::Patch> p, std::vector<int> keys, int lead = 0)
+        : patch (std::move (p)), notes (std::move (keys)), leadIn (std::clamp (lead, 0, block))
+    {
+    }
 
     void prepare (double sampleRate) override
     {
         engine.prepare (sampleRate, offlineRendering(), block);
         engine.setPatch (patch);
+        // Round 190zf (EffectSlot::engineRev 20): in FL's renders the synth's running time is 16 samples on when the keys
+        // start (sharp: 15 or 17 is -12 dB). Only the operators that follow the running time move (tones Saw, Robot saw:
+        // Helium -33.9 -> -80.5 dB, Old_school -33.3 -> -48.7 dB whole / -83.7 dB steady; best shift before: 16 samples);
+        // tones without them (PWM, Power: Chord, Droplets) play as before
+        if (leadIn > 0)
+        {
+            left.assign ((std::size_t) block, 0.0f);
+            right.assign ((std::size_t) block, 0.0f);
+            engine.render (left.data(), right.data(), leadIn, 0.5f, 0.0f);
+        }
         std::int64_t id = 0;
         for (const auto key : notes)
         {
@@ -2649,11 +2662,13 @@ public:
     }
 
     void setTempo (double bpm) noexcept { engine.setTempo (bpm); }
+    void setLeadIn (int samples) noexcept { leadIn = std::clamp (samples, 0, block); } // (before prepare)
 
 private:
     static constexpr int block = 512;
     std::shared_ptr<const sytrus::Patch> patch;
     std::vector<int> notes;
+    int leadIn = 0;
     sytrus::Engine engine;
     std::vector<float> left, right;
 };
@@ -2677,12 +2692,17 @@ std::unique_ptr<Carrier> makeInternalCarrier (const State&)
 
 std::unique_ptr<Carrier> makeInternalCarrier (const State& state, const std::vector<std::uint8_t>& sytrusState)
 {
+    return makeInternalCarrier (state, sytrusState, 0);
+}
+
+std::unique_ptr<Carrier> makeInternalCarrier (const State& state, const std::vector<std::uint8_t>& sytrusState, int leadIn)
+{
     if (sytrusState.empty() || state.notes.empty())
         return nullptr;
     auto patch = sytrus::parsePatch (sytrusState);
     if (patch == nullptr)
         return nullptr;
-    return std::make_unique<SytrusCarrier> (std::move (patch), state.notes);
+    return std::make_unique<SytrusCarrier> (std::move (patch), state.notes, leadIn);
 }
 
 // --- the effect --------------------------------------------------------------------------------------------------------
@@ -2748,6 +2768,8 @@ public:
             cur->spare = std::make_unique<Engine>();
             cur->spare->prepare (cur->st, sr, chunk, draftOf (cur->st));
         }
+        if (auto* s = dynamic_cast<SytrusCarrier*> (carrier.get()); s != nullptr && engineRev >= 20)
+            s->setLeadIn (16); // (round 190zf: the keys start 16 samples into the synth's running time, as in FL's renders)
         if (carrier != nullptr)
             carrier->prepare (sr);
         if (sgPreset != nullptr)

@@ -160,6 +160,8 @@ public:
 // modulator).
 std::unique_ptr<Carrier> makeInternalCarrier (const State& state);
 std::unique_ptr<Carrier> makeInternalCarrier (const State& state, const std::vector<std::uint8_t>& sytrusState);
+// round 190zf (EffectSlot::engineRev 20): the synth's running time `leadIn` samples on when the keys start (FL's: 16)
+std::unique_ptr<Carrier> makeInternalCarrier (const State& state, const std::vector<std::uint8_t>& sytrusState, int leadIn);
 
 // Data files of the user's FL installation that Vocodex loads at run time, appended by LYNX after FL's state in
 // EffectSlot::state (our own trailer: records, then their byte count and the tag "LXVXDATA")
