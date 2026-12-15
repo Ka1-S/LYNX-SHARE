@@ -30,6 +30,9 @@
 #include "core/SongBytes.h" // round 190rn (src/Perf190rnCheck.inc)
 #include "core/SectionOps.h"    // round 190ol (P1: the Sections lane)
 #include "core/SignatureEdit.h" // round 190ol (P6)
+#include "ui/SettingsTransferUi.h" // round 190zb_b (audit J-profile fc6946)
+#include "core/ChangedDefaults.h" // round 190zb_b (its shot route)
+#include "ui/SafeStartBar.h" // round 190zb_b (its shot route)
 #include "ui/ImageCaches.h" // round 190wv
 #include "ui/SectionsLane190ol.h" // round 190ol (P1: the shot route drives the lane)
 #include "ui/ChordLane190pf.h"  // round 190pf (P13: the shot route drives the lane)
@@ -1302,6 +1305,13 @@ public:
             lynx::themeui::apply (soft, false);
         }
 
+        // round 190zb_b (audit J-profile fc6946): a settings file imported in Settings › General › Backup is applied here,
+        // before anything reads the settings, once the LYNX SHARE that imported it has quit (ui/SettingsTransferUi.h)
+        if (const auto applied = lynx::settingstransfer::applyPending (lynx::PluginHost::settingsFolder(),
+                                                                       [] (std::uint32_t pid, std::uint64_t start) { return lynx::crashguard::processRunning (pid, start); },
+                                                                       juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S"));
+            applied > 0)
+            juce::Logger::writeToLog ("settings import applied: " + juce::String (applied) + " files");
         // round 190np: whether this profile already had LYNX's UI settings before this start (an upgrade keeps what it had:
         // no welcome card), and --demo (ui/DemoMode.h: the tutorial-video pipeline's automation mode)
         lynx::onboardui::profileExistedAtStart() = lynx::PluginHost::settingsFolder().getChildFile ("ui-options.txt").existsAsFile();
@@ -6578,6 +6588,15 @@ public:
             return;
         }
 
+        // --safety190zbbshot <prefix> (round 190zb_b, 0.1.35 audit: crash offer, update channel, settings transfer, safe start,
+        // changed defaults, cache view): src/Safety190zbbShot.inc
+        if (args.contains ("--safety190zbbshot"))
+        {
+            setApplicationReturnValue (runSafety190zbbShot (args[args.indexOf ("--safety190zbbshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+
         // --round190ylshot <prefix> (round 190yl, audit B7 / B8): src/Round190ylShot.inc
         if (args.contains ("--round190ylshot"))
         {
@@ -8527,6 +8546,9 @@ public:
             safeStartWhy = lynx::startupguard::Why::none;
         }
         lynx::startupguard::active() = safeStartWhy != lynx::startupguard::Why::none;
+        // round 190zb_b (audit J-safeStart 3d44a7): it crashed after its start finished: this start offers once to open
+        // the project again without third-party plugins (MainComponent::offerPluginFreeStart)
+        lynx::startupguard::endedAfterStart() = ! lynx::startupguard::active() && lynx::startupguard::endedAfterStartFinished (uncleanSessionText.toStdString(), steps);
         if (! lynx::startupguard::active())
             return;
         if (safeStartWhy == lynx::startupguard::Why::unfinishedSafe)
@@ -8836,7 +8858,6 @@ public:
         const auto cause = uncleanCause();
         // round 157a: a plugin's editor was opening — it crashed (often in the graphics driver, inside the plugin's own
         // OpenGL window): offer to keep that plugin in its own process, where a crash takes only the plugin down
-        juce::String separatePlugin;
         if (cause.editorPlugin.isNotEmpty()) // round 190wx (C11): a crash-prone plugin from now on (the LYNX extra)
             lynx::rememberPluginCrash (cause.editorPlugin);
         // Issue #507 (round 190yr): the crash happened inside a plugin's own code (its module holds the crash's top
@@ -8852,10 +8873,15 @@ public:
                                         { cause.crashedPlugin })
                             : lynx::tr ("The crash was inside the plugin {0}.", { cause.crashedPlugin }));
         }
-        if (cause.editorPlugin.isNotEmpty() && ! lynx::pluginSandboxEnabled() && ! lynx::pluginAlwaysSeparate (cause.editorPlugin))
-            separatePlugin = cause.editorPlugin;
+        // round 190zb_b (audit H-sandbox fbd1aa, H-vst3 bd1ba2, H-vst2 750417): the plugin in a separate process, and once
+        // per profile every plugin (core/SandboxOffer.h); a VST2 gets a line of its own
+        const auto session = lynx::crashreporter::parseSession (uncleanSessionText);
+        const auto offer = lynx::crashreporter::separateOfferAfterCrash (session, cause.editorPlugin, cause.crashedPlugin);
+        if (const auto note = lynx::crashreporter::separateOfferNote (offer); note.isNotEmpty())
+            message << "\n\n" << note;
+        const bool editorOffered = cause.editorPlugin.isNotEmpty() && offer.offerPlugin;
         // LYNX's own drawing crashed in the graphics driver (Direct2D / Direct3D): draw with the CPU from now on
-        else if (cause.gpuDriver && lynx::gpuRenderingEnabled())
+        if (! editorOffered && cause.gpuDriver && lynx::gpuRenderingEnabled())
         {
             lynx::setGpuRenderingEnabled (false);
             message << "\n\n"
@@ -8883,18 +8909,16 @@ public:
             }
         }
 
-        const auto session = lynx::crashreporter::parseSession (uncleanSessionText);
         auto* devices = engine != nullptr ? &engine->getDeviceManager() : nullptr;
         const auto action = lynx::crashreport::actionFor (lynx::crashreporter::consent());
         lynx::crashreporter::retryPending();
+        if (editorOffered)
+            message << "\n\n"
+                    << lynx::tr ("It happened while the window of {0} was opening{1}.",
+                                 { offer.plugin, cause.gpuDriver ? lynx::tr (" (in the graphics driver, {0})", { cause.driverModule }) : juce::String() });
         if (action == lynx::crashreport::Action::askUser)
         {
-            if (separatePlugin.isNotEmpty())
-                message << "\n\n"
-                        << lynx::tr ("It happened while the window of {0} was opening{1}.",
-                                     { separatePlugin, cause.gpuDriver ? lynx::tr (" (in the graphics driver, {0})", { cause.driverModule }) : juce::String() });
-            lynx::crashreporter::showStartupDialog (session, message, separatePlugin, [separatePlugin] { lynx::setPluginAlwaysSeparate (separatePlugin, true); },
-                                                    devices);
+            lynx::crashreporter::showStartupDialog (session, message, offer, devices);
             return;
         }
         if (action == lynx::crashreport::Action::sendSilently)
@@ -8903,20 +8927,9 @@ public:
             lynx::crashreporter::send (lynx::crashreporter::buildJson (input, false), lynx::utf8text::toJuce (input.id));
             message << "\n\n" << lynx::tr ("A crash report is being sent to help fix it (Options > General settings > Crash reports).");
         }
-        if (separatePlugin.isNotEmpty())
+        if (offer.any())
         {
-            juce::AlertWindow::showOkCancelBox (
-                juce::MessageBoxIconType::WarningIcon, lynx::tr ("LYNX SHARE closed unexpectedly"),
-                message + "\n\n"
-                    + lynx::tr ("It happened while the window of {0} was opening{1}. Run {0} in a separate process from now on? If it "
-                                "crashes again, only the plugin stops and LYNX SHARE keeps running (Plugin wrapper menu: \"Always run in a "
-                                "separate process\").",
-                                { separatePlugin, cause.gpuDriver ? lynx::tr (" (in the graphics driver, {0})", { cause.driverModule }) : juce::String() }),
-                lynx::tr ("Run separately"), lynx::tr ("No"), nullptr,
-                juce::ModalCallbackFunction::create ([separatePlugin] (int result) {
-                    if (result != 0)
-                        lynx::setPluginAlwaysSeparate (separatePlugin, true);
-                }));
+            lynx::crashreporter::showSeparateOfferBox (message, offer);
             return;
         }
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, lynx::tr ("LYNX SHARE closed unexpectedly"), message);
@@ -26674,6 +26687,7 @@ private:
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
 #include "Round190ylShot.inc" // round 190yl: its shots
+#include "Safety190zbbShot.inc" // round 190zb_b: crash offer, update channel, settings transfer, safe start, notices, cache
 #include "Round190vuCheck.inc" // round 190vu: issue #433, the safe start after a start that did not finish; start-up project fallbacks
 #include "Stab190xdCheck.inc" // round 190xd: the 0.1.35 stability batch 8 (audit W6 gaps §0c)
 #include "Round190ugCheck.inc" // round 190ug: the 0.1.34 Ableton Live study (.als clip envelopes, Create Follow Action Chain)

@@ -69,6 +69,20 @@ inline bool endedBeforeStartFinished (std::string_view text, const std::vector<s
     return true;
 }
 
+// Round 190zb_b (audit J-safeStart 3d44a7): the newest unclean session DID finish its start (it crashed or froze while
+// the user worked): the next start is a normal one, and offers once to open its project again without third-party
+// plugins (MainComponent::offerPluginFreeStart). False for an older LYNX's session (no header line).
+inline bool endedAfterStartFinished (std::string_view text, const std::vector<std::string>& steps)
+{
+    // (with no steps, endedBeforeStartFinished says whether the session notes its start at all: the header line)
+    if (text.empty() || ! endedBeforeStartFinished (text, {}))
+        return false; // (no header line: an older LYNX's session)
+    for (const auto& step : steps)
+        if (step == finishedStep)
+            return true;
+    return false;
+}
+
 // Whether this start is a safe start, and why. `askedOnCommandLine`: --safe-mode; `uncleanSessionText` / `uncleanSteps`:
 // the newest session that ended without closing ("" / {} when none).
 inline Why decide (bool askedOnCommandLine, std::string_view uncleanSessionText, const std::vector<std::string>& uncleanSteps)
@@ -103,6 +117,14 @@ inline const char* startModeName (Why why) noexcept
 // This run is a safe start (set once, before the engine and the window are made; read by the PluginHost, the main
 // component and the start-up steps)
 inline bool& active() noexcept
+{
+    static bool on = false;
+    return on;
+}
+
+// Round 190zb_b: the newest unclean session finished its start (endedAfterStartFinished), set once by the start-up
+// (Main.cpp) when this start is not a safe start; MainComponent::offerPluginFreeStart uses it up
+inline bool& endedAfterStart() noexcept
 {
     static bool on = false;
     return on;
