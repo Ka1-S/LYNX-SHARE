@@ -1,5 +1,5 @@
 ---
-source: efb5c87576
+source: 5a97182144
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Dolna część Menedżera pluginów z uwagą, że każdy plik pluginu jest badany w osobnym procesie](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Plugin, który się wywali wewnątrz LYNX SHARE, zostaje wyłączony, a jego kom
 
 ## Pluginy 32-bitowe (tylko Windows)
 
-W Windows 32-bitowe pluginy VST2 i VST3 działają przez most (`LYNX-bridge32.exe`). Most nie dodaje latencji. Plugin, który się w nim wywali, zatrzymuje się sam, a LYNX SHARE gra dalej. Edytor pluginu przez most otwiera się w osobnym oknie i nie można go zadokować ani przypiąć. Gdy zainstalowane są i 32-bitowa, i 64-bitowa wersja pluginu, `Rozmiar bitowy` w `Ustawienia wrappera` w oknie pluginu wybiera, która się wczyta.
+W Windows 32-bitowe pluginy VST2 i VST3 działają przez most (`LYNX-bridge32.exe`). Most nie dodaje latencji. Koszt na blok jest niewielki: na testowym PC około 0,02–0,03 ms więcej na blok 256 próbek niż we własnym procesie LYNX SHARE, tyle samo co 64-bitowy plugin w osobnym procesie. Plugin, który się w nim wywali, zatrzymuje się sam, a LYNX SHARE gra dalej. Edytor pluginu przez most otwiera się w osobnym oknie i nie można go zadokować ani przypiąć. Gdy zainstalowane są i 32-bitowa, i 64-bitowa wersja pluginu, `Rozmiar bitowy` w `Ustawienia wrappera` w oknie pluginu wybiera, która się wczyta.
 
 ## Monitor wydajności pluginów
 

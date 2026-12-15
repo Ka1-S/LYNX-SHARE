@@ -1,5 +1,5 @@
 ---
-source: 6b8eb94a84
+source: 1dc3679d2c
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Ayarların MIDI sayfası: giriş aygıtları, master sync'li çıkış aygıtları ve harici sync](/assets/img/wiki/settings-midi.webp)
@@ -30,7 +30,7 @@ LYNX SHARE, notaları ve kontrolcü hareketlerini herhangi bir MIDI giriş aygı
 ## Bir knob'u bir kontrole bağlamak
 
 1. LYNX SHARE'de knob'a veya fader'a sağ tıklayın.
-2. `MIDI kontrolcüye bağla (kontrolcüde bir knob oynatın)` seçeneğini seçin.
+2. `Hızlı bağlantı: kontrolcüde bir knob oynatın (LYNX)` seçeneğini seçin.
 3. Donanımınızdaki knob'u veya fader'ı oynatın. Bağlantı kurulur.
 
 Bağlantı projeyle birlikte kaydedilir. Kaldırmak için kontrole yeniden sağ tıklayın ve `Kontrolcü bağlantısını kaldır` seçin. Menü öğesi kullanılan CC numarasını gösterir.
@@ -39,7 +39,7 @@ Bağlantı projeyle birlikte kaydedilir. Kaldırmak için kontrole yeniden sağ 
 |---|---|---|
 | `Kontrolcüye bağla...` | yok | Kontrol için `Uzaktan kontrol ayarları` penceresini açar; bağlantısını orada elle görür ve ayarlarsınız (aşağıda) |
 | `Genel bağlantıyı geçersiz kıl...` | yok | Her projede çalışan bir bağlantı kurar. Projede değil, ayarlarda saklanır |
-| `Genel bağlantıyı geçersiz kıl... (tüm projeler için: kontrolcüde bir knob oynatın)` | yok | Tek adımda genel bir bağlantı yapar: ardından donanım kontrolünü oynatın. Parantezsiz öğe bunun yerine `Genel bağlantı ayarları` penceresini açar |
+| `Hızlı genel bağlantı, tüm projeler için: kontrolcüde bir knob oynatın (LYNX)` | yok | Tek adımda genel bir bağlantı yapar: ardından donanım kontrolünü oynatın. `Genel bağlantıyı geçersiz kıl...` bunun yerine `Genel bağlantı ayarları` penceresini açar |
 | `Genel bağlantıyı kaldır` | yok | Onu yeniden kaldırır |
 | `Denetleyicilere çoklu bağlantı` | `Ctrl+J` | Açıkken, oynattığınız kontroller sırayla, sonra oynatacağınız donanım kontrolleriyle bağlanır. `Seçenekler` menüsündedir |
 | `Pickup (devralma modu)` | yok | MIDI sayfasında. Kontrolcü, bir parametreyi ancak şu anki değerine ulaştıktan sonra oynatır; böylece hiçbir şey sıçramaz |
@@ -50,7 +50,7 @@ MIDI sayfası bağlantıları `Bağlantılar (proje > genel)` altında listeler.
 
 ## Uzaktan kontrol ayarları
 
-`Kontrolcüye bağla...` FL Studio'daki gibi bu pencereyi açar. `Genel bağlantı ayarları` (`Genel bağlantıyı geçersiz kıl...` ile açılır) bağlantı listesi, `Omni`, dahili kontrolcü ve `Çakışmaları kaldır` dışında aynı alanlara sahiptir. MIDI sayfasındaki listede bir bağlantıya çift tıklamak da onu açar.
+`Kontrolcüye bağla...` FL Studio'daki gibi bu pencereyi açar. `Genel bağlantı ayarları` (`Genel bağlantıyı geçersiz kıl...` ile açılır) bağlantı listesi, `Omni`, dahili kontrolcü ve `Çakışmaları kaldır` dışında aynı alanlara sahiptir. MIDI sayfasındaki listede bir bağlantıya çift tıklamak da onu açar. Adı FL Studio'dan gelse de bu pencerenin `Seçenekler › Genel ayarlar...` içindeki `Uzaktan kontrol` bölümüyle ilgisi yoktur: o bölüm [Remote API](/wiki/remote-api/) özelliğini açar.
 
 | Ayar | Ne yapar |
 |---|---|

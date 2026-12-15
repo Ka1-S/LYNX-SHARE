@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analizuje sampel na nuty i pozwala edytować dla każdej z nich wysokość, formanty, głośność i timing. Tak jak w FL Studio przepuszcza audio na żywo bez zmian. W trybie slave odtwarza edytowany sampel od początku utworu.",
 "controls": [
 [
@@ -8507,7 +8507,7 @@
 "Wybiera plik audio do edycji."
 ],
 [
-"Analyse",
+"Analizuj",
 "Znajduje nuty ponownie i odrzuca edycje nut."
 ],
 [
@@ -9413,11 +9413,11 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Jeden z procesorów nut VFX z Patchera FL Studio. Nie ma własnego dźwięku. Czyta kolor nuty każdej przychodzącej nuty, który jest tym samym co jej kanał MIDI, i ją kieruje. Używaj go w Patcherze między źródłem a instrumentami.",
 "controls": [
 [
-"Note colour",
+"Kolor nut",
 "16 przychodzących kolorów nut, po jednym wierszu."
 ],
 [
@@ -9425,7 +9425,7 @@
 "Wyjście, którym opuszczają nuty tego koloru."
 ],
 [
-"Colour",
+"Kolor",
 "Kolor nuty, z którym nuty wychodzą."
 ]
 ],
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance to własny tancerz LYNX SHARE w roli pluginu FL o tej samej nazwie; jego edytor nazywa się LYNX Dance. Nie wydaje dźwięku; nuty kanału wybierają ruch. Możesz przeciągnąć tancerza, by go ustawić, i kliknąć go prawym przyciskiem, by zobaczyć jego ruchy. Może też pokazać arkusz sprite'ów przygotowany dla Fruity Dance zamiast tancerza LYNX SHARE.",
 "controls": [
 [
@@ -9889,7 +9889,7 @@
 "Przezroczystość lustrzanego odbicia pod tancerzem."
 ],
 [
-"Outfit colour...",
+"Kolor stroju...",
 "Kolor stroju tancerza LYNX SHARE."
 ],
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy to wyświetlacz, który stawiasz na slocie insertu, by obserwować sygnał. Nie zmienia dźwięku. Nowy startuje w trybie spektrum, a Wave Candy z zaimportowanego projektu FL Studio otwiera się w trybie wyświetlania, który pokazuje jego zapisany stan. Pokrętła pod wyświetlaczem zmieniają się z trybem.",
 "controls": [
 [
@@ -10113,7 +10113,7 @@
 "Wektoroskop. Długość śladu i rozmiar kropek."
 ],
 [
-"Colour",
+"Kolor",
 "Odcień przebiegu. Wszystkie tryby."
 ]
 ],

@@ -1,5 +1,5 @@
 ---
-source: 6b8eb94a84
+source: 1dc3679d2c
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La page MIDI des réglages : périphériques d'entrée, périphériques de sortie avec synchro maître, et synchro externe](/assets/img/wiki/settings-midi.webp)
@@ -30,7 +30,7 @@ LYNX SHARE reçoit les notes et les mouvements de contrôleurs de n'importe quel
 ## Lier un bouton à une commande
 
 1. Faites un clic droit sur le bouton ou le fader dans LYNX SHARE.
-2. Choisissez `Lier à un contrôleur MIDI (bougez un bouton du contrôleur)`.
+2. Choisissez `Lien rapide : bougez un bouton du contrôleur (LYNX)`.
 3. Bougez le bouton ou le fader de votre matériel. Le lien est créé.
 
 Le lien est enregistré avec le projet. Pour le retirer, faites de nouveau un clic droit sur la commande et choisissez `Délier le contrôleur`. L'entrée de menu affiche le numéro de CC utilisé.
@@ -39,7 +39,7 @@ Le lien est enregistré avec le projet. Pour le retirer, faites de nouveau un cl
 |---|---|---|
 | `Lier à un contrôleur...` | aucune | Ouvre la fenêtre `Réglages de la télécommande` pour le contrôle, où vous voyez et réglez sa liaison à la main (ci-dessous) |
 | `Remplacer le lien global...` | aucune | Crée un lien valable dans tous les projets. Il est conservé dans les réglages, pas dans le projet |
-| `Remplacer le lien global... (pour tous les projets : bougez un bouton du contrôleur)` | aucune | Crée une liaison globale en une étape : bougez ensuite le contrôle matériel. L'élément sans les parenthèses ouvre à la place la fenêtre `Réglages du lien global` |
+| `Lien global rapide, pour tous les projets : bougez un bouton du contrôleur (LYNX)` | aucune | Crée une liaison globale en une étape : bougez ensuite le contrôle matériel. `Remplacer le lien global...` ouvre à la place la fenêtre `Réglages du lien global` |
 | `Retirer le lien global` | aucune | Le retire |
 | `Multilien vers les contrôleurs` | `Ctrl+J` | Tant qu'il est actif, les commandes que vous bougez sont liées, dans l'ordre, aux commandes du matériel que vous bougez ensuite. Il se trouve dans le menu `Options` |
 | `Reprise (mode takeover)` | aucune | Sur la page MIDI. Un contrôleur ne déplace un paramètre qu'après avoir atteint sa valeur actuelle, de sorte que rien ne saute |
@@ -50,7 +50,7 @@ Les paramètres d'un plugin tiers sont accessibles par `Automatiser un paramètr
 
 ## Remote control settings
 
-`Lier à un contrôleur...` ouvre cette fenêtre, comme dans FL Studio. `Réglages du lien global` (depuis `Remplacer le lien global...`) a les mêmes champs sauf la liste des liaisons, `Omni`, le contrôleur interne et `Supprimer les conflits`. Un double-clic sur une liaison dans la liste de la page MIDI l'ouvre aussi.
+`Lier à un contrôleur...` ouvre cette fenêtre, comme dans FL Studio. `Réglages du lien global` (depuis `Remplacer le lien global...`) a les mêmes champs sauf la liste des liaisons, `Omni`, le contrôleur interne et `Supprimer les conflits`. Un double-clic sur une liaison dans la liste de la page MIDI l'ouvre aussi. Malgré son nom, qui vient de FL Studio, cette fenêtre n'a rien à voir avec la section `Contrôle à distance` de `Options › Réglages généraux...` : celle-ci active l'[API distante](/wiki/remote-api/).
 
 | Réglage | Ce qu'il fait |
 |---|---|

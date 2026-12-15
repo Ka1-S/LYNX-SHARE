@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analizza un sample in note e ti permette di modificare per ciascuna intonazione, formanti, volume e timing. Come in FL Studio, lascia passare invariato l'audio dal vivo. In modalità slave riproduce il sample modificato dall'inizio del brano.",
 "controls": [
 [
@@ -8507,7 +8507,7 @@
 "Sceglie il file audio da modificare."
 ],
 [
-"Analyse",
+"Analizza",
 "Trova di nuovo le note e scarta le modifiche alle note."
 ],
 [
@@ -9413,11 +9413,11 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Uno dei processori di note VFX del Patcher di FL Studio. Non ha un suono proprio. Legge il colore di ogni nota in arrivo, che coincide con il suo canale MIDI, e la instrada. Usalo in un Patcher tra una sorgente e degli strumenti.",
 "controls": [
 [
-"Note colour",
+"Colore nota",
 "I 16 colori di nota in arrivo, una riga ciascuno."
 ],
 [
@@ -9425,7 +9425,7 @@
 "L'uscita da cui partono le note di quel colore."
 ],
 [
-"Colour",
+"Colore",
 "Il colore di nota con cui le note escono."
 ]
 ],
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance è il ballerino proprio di LYNX SHARE nel ruolo del plugin FL omonimo; il suo editor si intitola LYNX Dance. Non produce suono; sono le note del canale a scegliere la mossa. Puoi trascinare il ballerino per posizionarlo e fare clic destro su di esso per le sue mosse. Può anche mostrare uno sprite sheet fatto per Fruity Dance al posto del ballerino di LYNX SHARE.",
 "controls": [
 [
@@ -9889,7 +9889,7 @@
 "Opacità dell'immagine speculare sotto il ballerino."
 ],
 [
-"Outfit colour...",
+"Colore del vestito...",
 "Colore del vestito del ballerino di LYNX SHARE."
 ],
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy è un display che metti su uno slot di un insert per osservare il segnale. Non cambia il suono. Uno nuovo parte in modalità spettro, e un Wave Candy da un progetto FL Studio importato si apre nella modalità di visualizzazione mostrata dal suo stato salvato. Le manopole sotto il display cambiano con la modalità.",
 "controls": [
 [
@@ -10113,7 +10113,7 @@
 "Vectorscope. Lunghezza della scia e dimensione dei punti."
 ],
 [
-"Colour",
+"Colore",
 "Tonalità della traccia. Tutte le modalità."
 ]
 ],

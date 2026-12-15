@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analyse un sample en notes et vous laisse éditer la hauteur, les formants, le volume et le timing de chacune. Comme dans FL Studio, il laisse passer l'audio en direct sans le changer. En mode slave, il joue le sample édité depuis le début du morceau.",
 "controls": [
 [
@@ -8507,7 +8507,7 @@
 "Choisit le fichier audio à éditer."
 ],
 [
-"Analyse",
+"Analyser",
 "Retrouve les notes et abandonne les modifications de notes."
 ],
 [
@@ -9413,11 +9413,11 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "L'un des processeurs de notes VFX du Patcher de FL Studio. Il n'a pas de son propre. Il lit la couleur de note de chaque note entrante, qui est la même que son canal MIDI, et la route. Utilisez-le dans un Patcher entre une source et des instruments.",
 "controls": [
 [
-"Note colour",
+"Couleur de note",
 "Les 16 couleurs de note entrantes, une ligne chacune."
 ],
 [
@@ -9425,7 +9425,7 @@
 "La sortie par laquelle partent les notes de cette couleur."
 ],
 [
-"Colour",
+"Couleur",
 "La couleur de note avec laquelle les notes repartent."
 ]
 ],
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance est le danseur propre à LYNX SHARE, dans le rôle du plugin FL du même nom ; son éditeur s'intitule LYNX Dance. Il ne produit aucun son ; ce sont les notes du canal qui choisissent le mouvement. Vous pouvez faire glisser le danseur pour le placer et faire un clic droit dessus pour voir ses mouvements. Il peut aussi afficher une planche de sprites faite pour Fruity Dance à la place du danseur de LYNX SHARE.",
 "controls": [
 [
@@ -9889,7 +9889,7 @@
 "Opacité de l'image en miroir sous le danseur."
 ],
 [
-"Outfit colour...",
+"Couleur de la tenue...",
 "Couleur de la tenue du danseur de LYNX SHARE."
 ],
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy est un afficheur que vous placez sur un slot d'insert pour observer le signal. Il ne change pas le son. Un nouveau démarre en mode spectre, et un Wave Candy issu d'un projet FL Studio importé s'ouvre dans le mode d'affichage que montre son état enregistré. Les potentiomètres sous l'affichage changent selon le mode.",
 "controls": [
 [
@@ -10113,7 +10113,7 @@
 "Vectorscope. Longueur de la traînée et taille des points."
 ],
 [
-"Colour",
+"Couleur",
 "Teinte de la trace. Tous les modes."
 ]
 ],

@@ -1,5 +1,5 @@
 ---
-source: 20ac6b578e
+source: 06619d7a27
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Zwei Extras von LYNX SHARE machen die App ohne Maus und Tastatur spielbar. Beide sind aus, bis du sie einschaltest, und beide kannst du ohne Nachteil ignorieren.
@@ -26,7 +26,7 @@ Zum Spielen von Noten mit dem Finger siehe die Touch-Klaviatur unter [MIDI-Contr
 
 ## Gamecontroller
 
-Ein Gamecontroller steuert den Transport und lässt sich mit jedem Bedienelement verknüpfen. Er funktioniert unter Windows mit Controllern im Xbox-Stil. Auf anderen Systemen sagen die Einstellungen `Game controllers are not supported on this system yet.`
+Ein Gamecontroller steuert den Transport und lässt sich mit jedem Bedienelement verknüpfen. Er funktioniert unter Windows mit Controllern im Xbox-Stil. Auf anderen Systemen erscheint beim Ankreuzen `Gamecontroller werden auf diesem System noch nicht unterstützt. Stattdessen einen MIDI-Controller verwenden.`
 
 1. Schließe den Controller an.
 2. Öffne `Optionen › MIDI-Einstellungen...` (`F10`) und hake `Gamecontroller verwenden` an.
@@ -53,7 +53,7 @@ Ein Gamecontroller steuert den Transport und lässt sich mit jedem Bedienelement
 
 Jeder Button und jeder Stick sendet außerdem einen MIDI-Controller auf Kanal 16. Buttons senden 127 beim Drücken und 0 beim Loslassen. Die Sticks und Trigger senden 0 bis 127, wobei die Sticks in der Mitte bei 64 stehen.
 
-1. Klicke mit rechts auf einen Regler und wähle `Mit MIDI-Controller verknüpfen (einen Regler am Controller bewegen)`.
+1. Klicke mit rechts auf einen Regler und wähle `Schnellverknüpfung: einen Regler am Controller bewegen (LYNX)`.
 2. Bewege den Stick oder drücke den Button am Controller.
 
 Die Verknüpfung funktioniert wie jede andere [MIDI-Controller-Verknüpfung](/wiki/midi-controllers/). Die verwendeten Controller sind 102 bis 115 für die 14 Buttons, 20 und 21 für die Trigger und 116 bis 119 für die Stick-Achsen.

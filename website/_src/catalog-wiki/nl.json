@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analyseert een sample tot noten en laat je per noot toonhoogte, formanten, volume en timing bewerken. Net als in FL Studio laat hij live audio ongewijzigd door. In slave-modus speelt hij de bewerkte sample af vanaf het begin van de song.",
 "controls": [
 [
@@ -8507,7 +8507,7 @@
 "Kiest het audiobestand dat je bewerkt."
 ],
 [
-"Analyse",
+"Analyseren",
 "Vindt de noten opnieuw en gooit de nootbewerkingen weg."
 ],
 [
@@ -9413,11 +9413,11 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Een van de VFX-notenprocessors uit de Patcher van FL Studio. Hij heeft geen eigen geluid. Hij leest de notenkleur van elke binnenkomende noot, die gelijk is aan zijn MIDI-kanaal, en routeert die. Gebruik hem in een Patcher tussen een bron en instrumenten.",
 "controls": [
 [
-"Note colour",
+"Nootkleur",
 "De 16 binnenkomende notenkleuren, één rij per kleur."
 ],
 [
@@ -9425,7 +9425,7 @@
 "De uitgang waarop de noten van die kleur vertrekken."
 ],
 [
-"Colour",
+"Kleur",
 "De notenkleur waarmee de noten vertrekken."
 ]
 ],
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance is de eigen danser van LYNX SHARE in de rol van de FL-plugin met dezelfde naam; zijn editor heet LYNX Dance. Hij maakt geen geluid; de noten van het kanaal kiezen de move. Je kunt de danser slepen om hem te plaatsen en er met rechts op klikken voor zijn moves. Hij kan ook een spritesheet tonen die voor Fruity Dance is gemaakt, in plaats van de danser van LYNX SHARE.",
 "controls": [
 [
@@ -9889,7 +9889,7 @@
 "Doorzichtigheid van het spiegelbeeld onder de danser."
 ],
 [
-"Outfit colour...",
+"Kleur van de outfit...",
 "Kleur van de outfit van de danser van LYNX SHARE."
 ],
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy is een display dat je op een insertslot zet om het signaal te bekijken. Het verandert het geluid niet. Een nieuwe begint in spectrummodus, en een Wave Candy uit een geïmporteerd FL Studio-project opent in de weergavemodus die zijn opgeslagen status toont. De knoppen onder het display veranderen met de modus.",
 "controls": [
 [
@@ -10113,7 +10113,7 @@
 "Vectorscope. Lengte van het spoor en grootte van de stippen."
 ],
 [
-"Colour",
+"Kleur",
 "Tint van het spoor. Alle modi."
 ]
 ],

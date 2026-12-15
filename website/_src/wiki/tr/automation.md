@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![Altı ölçü boyunca yükselen bir eğriyle Otomasyon düzenleyici](/assets/img/wiki/automation.webp)
 
@@ -74,7 +74,7 @@ Kayıt filtresinde `Otomasyon` işaretliyken kaydı açın, çalmaya basın ve k
 
 ## Bağlantılar ve modülatörler
 
-- `MIDI kontrolcüye bağla (kontrolcüde bir knob oynatın)` [MIDI kontrolcüleri](/wiki/midi-controllers/) sayfasında anlatılır.
+- `Kontrolcüye bağla...` ve `Hızlı bağlantı: kontrolcüde bir knob oynatın (LYNX)` [MIDI kontrolcüleri](/wiki/midi-controllers/) sayfasında anlatılır.
 - `Dahili kontrolcüye bağla`, projedeki bir Envelope, Formula ya da Peak Controller'ın kontrolü sürmesini sağlar. Önce bunlardan birini ekleyin.
 - `Şununla modüle et`, kontrolü kendi değerinin çevresinde hareket ettiren bir modülatör bağlar: bir LFO, zarf takipçisi, ADSR zarfı, adımlar, rastgele bir kaynak, bir makro, keytrack veya velocity. LYNX SHARE'in knob'larında ve üçüncü taraf plugin'lerin parametrelerinde çalışır. Bir modülatörü knob'un üzerine sürükleyebilirsiniz de; knob üzerindeki bir halka hareketi gösterir. `Araçlar › Modülatörler...` bunları listeler.
 

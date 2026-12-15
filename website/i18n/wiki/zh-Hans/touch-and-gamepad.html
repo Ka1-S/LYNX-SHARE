@@ -6,13 +6,13 @@
 <p>在<a href="/wiki/simple-layout/">简易布局</a>中，触摸模式还会让控件变成适合手指的大小（与 <code>视图</code> 菜单中的 <code>大号控件（触控尺寸）</code> 相同）。两指滚动和捏合只在简易布局中有效。在其他布局中，你可以使用轻点、拖动和长按。</p>
 <p>要用手指弹奏音符，请看<a href="/wiki/midi-controllers/">MIDI 控制器</a>中的触摸键盘。</p>
 <h2 id="game-controller">游戏手柄</h2>
-<p>游戏手柄可以控制走带，并且可以关联到任何控件。它在 Windows 上适用于 Xbox 风格的手柄。在其他系统上，设置里会显示 <code>Game controllers are not supported on this system yet.</code>。</p>
+<p>游戏手柄可以控制走带，并且可以关联到任何控件。它在 Windows 上适用于 Xbox 风格的手柄。在其他系统上，勾选后会显示 <code>此系统暂不支持游戏手柄。请改用 MIDI 控制器。</code>。</p>
 <ol><li>插入手柄。</li><li>打开 <code>选项 › MIDI设置...</code>（<code>F10</code>），勾选 <code>使用游戏手柄</code>。</li><li>LYNX SHARE 会显示 <code>游戏手柄已连接</code>。拔出时会显示 <code>游戏手柄已断开</code>。</li></ol>
 <h3 id="the-default-map">默认映射</h3>
 <div class="tablewrap"><table><thead><tr><th>控件</th><th>作用</th></tr></thead><tbody><tr><td><code>A</code></td><td>播放 / 停止</td></tr><tr><td><code>B</code></td><td>录制</td></tr><tr><td><code>X</code></td><td>撤销</td></tr><tr><td><code>Y</code></td><td>节拍器</td></tr><tr><td>方向键上 / 下</td><td>上一条轨道 / 下一条轨道</td></tr><tr><td>方向键左 / 右</td><td>后退一小节 / 前进一小节</td></tr><tr><td><code>LB</code> / <code>RB</code></td><td>上一个样式 / 下一个样式</td></tr><tr><td><code>起点</code></td><td>导出窗口</td></tr><tr><td><code>返回</code>（按住）</td><td>显示整个映射的图片</td></tr><tr><td><code>LT</code> / <code>RT</code></td><td>按住时，所选轨道的音量降低 / 升高，完全按下时每秒 12 dB</td></tr><tr><td>左摇杆，向左和向右</td><td>所选轨道的声像</td></tr><tr><td>右摇杆</td><td>空闲：可以把它关联到任何旋钮</td></tr></tbody></table></div>
 <h3 id="link-a-button-or-stick-to-a-control">把按钮或摇杆关联到某个控件</h3>
 <p>每个按钮和摇杆还会在通道 16 上发送一个 MIDI 控制器。按钮按下时发送 127，松开时发送 0。摇杆和扳机发送 0 到 127，摇杆居中时为 64。</p>
-<ol><li>右键单击一个旋钮，选择 <code>关联到MIDI控制器（转动控制器上的旋钮）</code>。</li><li>在手柄上移动摇杆或按下按钮。</li></ol>
+<ol><li>右键单击一个旋钮，选择 <code>快速关联：转动控制器上的旋钮（LYNX）</code>。</li><li>在手柄上移动摇杆或按下按钮。</li></ol>
 <p>这个关联与任何其他 <a href="/wiki/midi-controllers/">MIDI 控制器关联</a>一样工作。所用的控制器编号是：14 个按钮用 102 到 115，扳机用 20 和 21，摇杆轴用 116 到 119。</p>
 <h2 id="related">相关页面</h2>
 <ul><li><a href="/wiki/simple-layout/">简易布局</a></li><li><a href="/wiki/midi-controllers/">MIDI 控制器</a></li><li><a href="/wiki/settings/">设置</a></li></ul>

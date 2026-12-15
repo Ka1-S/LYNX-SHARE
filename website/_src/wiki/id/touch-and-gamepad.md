@@ -1,5 +1,5 @@
 ---
-source: 20ac6b578e
+source: 06619d7a27
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dua fitur tambahan LYNX SHARE membuat aplikasi bisa dimainkan tanpa mouse dan keyboard. Keduanya mati sampai kamu menyalakannya, dan keduanya boleh diabaikan tanpa biaya apa pun.
@@ -26,7 +26,7 @@ Untuk memainkan not dengan jari, lihat keyboard sentuh di [Kontroler MIDI](/wiki
 
 ## Game controller
 
-Game controller menjalankan transport dan bisa ditautkan ke kontrol apa pun. Ia berfungsi di Windows dengan kontroler bergaya Xbox. Di sistem lain, pengaturan menampilkan `Game controllers are not supported on this system yet.`
+Game controller menjalankan transport dan bisa ditautkan ke kontrol apa pun. Ia berfungsi di Windows dengan kontroler bergaya Xbox. Di sistem lain, mencentangnya menampilkan `Pengontrol game belum didukung di sistem ini. Gunakan kontroler MIDI saja.`
 
 1. Colokkan kontrolernya.
 2. Buka `Opsi › Pengaturan MIDI...` (`F10`) dan centang `Gunakan pengontrol game`.
@@ -53,7 +53,7 @@ Game controller menjalankan transport dan bisa ditautkan ke kontrol apa pun. Ia 
 
 Setiap tombol dan stik juga mengirim controller MIDI pada channel 16. Tombol mengirim 127 saat ditekan dan 0 saat dilepas. Stik dan trigger mengirim 0 sampai 127, dengan stik berpusat di 64.
 
-1. Klik kanan sebuah knob dan pilih `Tautkan ke kontroler MIDI (gerakkan knob pada kontroler)`.
+1. Klik kanan sebuah knob dan pilih `Tautan cepat: gerakkan knob pada kontroler (LYNX)`.
 2. Gerakkan stik atau tekan tombol di kontroler.
 
 Tautannya bekerja seperti [tautan kontroler MIDI](/wiki/midi-controllers/) lainnya. Controller yang dipakai adalah 102 sampai 115 untuk 14 tombol, 20 dan 21 untuk trigger, dan 116 sampai 119 untuk sumbu stik.

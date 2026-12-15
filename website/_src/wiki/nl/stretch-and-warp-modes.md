@@ -1,5 +1,5 @@
 ---
-source: 6070bc03b3
+source: 548099bc59
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Om een sample op een ander tempo af te spelen zonder de toonhoogte te veranderen, rekt LYNX SHARE het uit. Daarvoor zijn er meerdere manieren, en elke past bij een ander geluid. Het resultaat wordt op de achtergrond gerenderd en in een cache bewaard, dus het eerste afspelen na een wijziging kan even duren.
@@ -35,6 +35,14 @@ In de Clip-launch-lay-out zet de knop `Warp` het volgen van het tempo aan of uit
 - Voor een drumloop die tot twee keer de snelheid is versneld, houden `Drums / transiënten` of `Tellen` zich beter staande dan `Algemeen`.
 - `Re-Pitch` heeft geen eigen transpositie, omdat de toonhoogte de snelheid volgt.
 - `Textuur` en `Complex Pro` hebben een instelling `Classic` en een `Gemeten` voor ouder en nieuwer gedrag. Een project dat vóór 0.1.30 is opgeslagen, houdt `Classic`. Nieuw werk gebruikt `Gemeten`.
+
+## Als het tempo half of dubbel wordt gelezen
+
+Een tempodetector kan een loop op de helft of het dubbele van de echte snelheid horen: een beat van 140 BPM gelezen als 70 BPM, of een groove van 85 BPM gelezen als 170 BPM. De clip volgt het project dan op de verkeerde snelheid, en de tellen vallen op elke tweede rasterlijn of ertussen.
+
+- In `Sample analyseren` (`Extra › Sample analyseren...`) halveren of verdubbelen `÷2` en `×2` naast het tempo de waarde voordat je die gebruikt.
+- `Tempo detecteren` vraagt in welk tempobereik de sample waarschijnlijk zit. Kies het bereik met het echte tempo, of typ het tempo in.
+- `Auto-warp` neemt eerst een tempo uit de bestandsnaam, zoals `loop 140 bpm`. Zonder dat wordt een loop tot een minuut gelezen als 1, 2, 4, 8 of meer tellen, het aantal dat het dichtst bij het projecttempo komt. Zet dus het projecttempo dicht bij dat van de loop, of zet het tempo in de bestandsnaam, voordat je het uitvoert. Vallen de markers nog op elke tweede tel, maak het dan ongedaan met `Ctrl+Z`, verbeter het tempo en voer het opnieuw uit.
 
 ## FL Studio-modi en projecten
 

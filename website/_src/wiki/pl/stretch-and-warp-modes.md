@@ -1,5 +1,5 @@
 ---
-source: 6070bc03b3
+source: 548099bc59
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Aby odtworzyć sample w innym tempie bez zmiany wysokości dźwięku, LYNX SHARE go rozciąga. Jest kilka sposobów i każdy pasuje do innego dźwięku. Wynik jest renderowany w tle i trzymany w cache, więc pierwsze odtworzenie po zmianie może potrzebować chwili.
@@ -35,6 +35,14 @@ W układzie Clip-launch przycisk `Warp` włącza lub wyłącza podążanie za te
 - Dla pętli perkusyjnej przyspieszonej do dwukrotnej prędkości `Perkusja / transjenty` lub `Miary` sprawdza się lepiej niż `Ogólne`.
 - `Re-Pitch` nie ma własnej transpozycji, bo jego wysokość podąża za prędkością.
 - `Tekstura` i `Complex Pro` mają ustawienia `Classic` i `Zmierzony` dla starszego i nowszego zachowania. Projekt zapisany przed 0.1.30 zachowuje `Classic`. Nowa praca używa `Zmierzony`.
+
+## Gdy tempo wychodzi o połowę mniejsze lub dwa razy większe
+
+Detektor tempa może usłyszeć pętlę w połowie lub w dwukrotności jej prawdziwej prędkości: beat 140 BPM odczytany jako 70 BPM albo groove 85 BPM odczytany jako 170 BPM. Klip podąża wtedy za projektem w złym tempie, a jego uderzenia trafiają w co drugą linię siatki albo między linie.
+
+- W `Analizuj sampel` (`Narzędzia › Analizuj sampel...`) przyciski `÷2` i `×2` obok tempa dzielą lub podwajają odczyt, zanim go użyjesz.
+- `Wykryj tempo` pyta o zakres tempa, w którym sample najpewniej jest. Wybierz zakres z prawdziwym tempem albo wpisz tempo.
+- `Auto-warp` najpierw bierze tempo zapisane w nazwie pliku, np. `loop 140 bpm`. Bez niego pętla do minuty jest czytana jako 1, 2, 4, 8 lub więcej uderzeń — liczba najbliższa tempu projektu. Ustaw więc tempo projektu blisko tempa pętli albo wpisz tempo w nazwę pliku, zanim go uruchomisz. Jeśli znaczniki nadal trafiają w co drugie uderzenie, cofnij `Ctrl+Z`, popraw tempo i uruchom ponownie.
 
 ## Tryby FL Studio i projekty
 

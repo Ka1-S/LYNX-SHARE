@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![片段启动布局：播放列表旁边是带有场景的片段网格](/assets/img/cliplaunch.webp)
@@ -116,13 +116,19 @@ LYNX SHARE 默认以模式工作流程启动：通道机架、样式和播放列
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (近似) |
+| Cabinet | Facet EQ (近似) |
+| Pedal, Dynamic Tube | Ember Saturator (近似) |
 | Drum Buss | Anvil Bus |
 | Roar | 由 Ember Saturator 或 Lo-fi、Filter、Facet EQ、Crest Compressor 和 Utility 构成的 Audio Effect Rack |
-| Auto Filter | Filter，其 LFO 或包络跟随器用 Peak Controller |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan（用作声像器时） |
+| Auto Filter, Auto Filter Legacy | Filter，其 LFO 或包络跟随器用 Peak Controller |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (近似) |
+| Auto Pan Legacy | Auto-pan（用作声像器时） |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger 或 Orbit (Doubler), 取决于模式 |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ LYNX SHARE 默认以模式工作流程启动：通道机架、样式和播放列
 | MIDI Effect Rack | 按轨道上的原样保留其设备，或写入音符中 |
 | VST、VST3 和 AU 插件 | 同一个插件，带着它保存的状态 |
 
-下列 Live 设备目前没有对应项。它们会被丢弃，导入报告会列出它们：Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Pedal、Amp、Cabinet、Dynamic Tube、Vocoder、Auto Shift、Filter Delay、Phaser-Flanger、Tuner、Spectrum、External Audio Effect、旧版的 Phaser、Flanger 和 Frequency Shifter，Scale 和 Random MIDI 效果器，以及 Max for Live 设备。被丢弃的乐器会让它的轨道留下内置 Synth，所以音符仍然能播放。
+下列 Live 设备目前没有对应项。它们会被丢弃，导入报告会列出它们：Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Vocoder、Auto Shift、Shifter、Resonators、Redux Legacy、Filter Delay、Tuner、External Audio Effect、旧版的 Phaser、Flanger 和 Frequency Shifter，Scale、Random 和 CC Control MIDI 效果器，以及 Max for Live 设备。被丢弃的乐器会让它的轨道留下内置 Synth，所以音符仍然能播放。
 
 ## 须知
 
-- Live 自己的许多设备会作为 LYNX SHARE 自己的设备导入，连同设置和自动化：EQ Eight、EQ Three、Channel EQ、Compressor、Glue Compressor、Multiband Dynamics、Limiter、Gate、Utility、Reverb、Hybrid Reverb、Delay、Echo、Grain Delay、Auto Filter、Saturator、Overdrive、Roar、Erosion、Vinyl Distortion、Corpus、Chorus-Ensemble、Redux、Auto Pan、Drum Buss、Spectral Time、Spectral Resonator、Looper、Simpler、Sampler、Drift、Operator、Wavetable 和 Meld。其余的会被丢弃并列在导入报告中。
+- Live 自己的许多设备会作为 LYNX SHARE 自己的设备导入，连同设置和自动化：EQ Eight、EQ Three、Channel EQ、Compressor、Glue Compressor、Multiband Dynamics、Limiter、Gate、Utility、Reverb、Hybrid Reverb、Delay、Echo、Grain Delay、Auto Filter、Saturator、Overdrive、Roar、Erosion、Vinyl Distortion、Corpus、Chorus-Ensemble、Redux、Auto Pan、Drum Buss、Spectral Time、Spectral Resonator、Looper、Simpler、Sampler、Drift、Operator、Wavetable 和 Meld，以及近似转换的 Amp、Cabinet、Pedal、Dynamic Tube、Auto Pan-Tremolo 和 Phaser-Flanger。其余的会被丢弃并列在导入报告中。
 - Instrument Rack 和 Audio Effect Rack 会连同链、区域和宏一起导入，Drum Rack 会变成 LYNX SHARE 的 Drum Rack。Live 的 Arpeggiator 会变成通道的琶音器。Pitch、Velocity、Chord、Note Length 和 MIDI Effect Rack 会写入音符。
 - 导入报告会列出被略去的内容。
 - 在设备视图中，机架会内联显示其链中的设备，宏映射模式（机架的 `映射` 按钮）会把设备参数交给宏，与 Live 一样。

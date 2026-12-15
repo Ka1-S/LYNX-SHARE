@@ -169,6 +169,8 @@
 "wk.sync-with-hardware.s": "Davul makinelerini ve diğer yazılımları LYNX SHARE'in transport'uyla MIDI clock veya MIDI Time Code üzerinden sürün ya da dışarıdan gelen bir MIDI clock'u izleyin.",
 "wk.remote-api.t": "Remote API",
 "wk.remote-api.s": "Aynı bilgisayardaki bir betiğin ya da başka bir programın açık projeyi okumasına ve düzenlemesine izin verin.",
+"wk.notes-lyrics-video.t": "Notlar, şarkı sözleri ve video",
+"wk.notes-lyrics-video.s": "Proje, iz, insert, işaretçi ya da klip için notlar; şarkı sözü paneli; ve üzerinde çalışmak için Playlist'te bir video.",
 "wkg.work": "Çalışma alanı",
 "wk.built-in.t": "Dahili enstrümanlar ve efektler",
 "wk.built-in.s": "LYNX SHARE'in kendi enstrümanları ve efektleri, nasıl eklenecekleri, preset'ler ve yedekler.",

@@ -169,6 +169,8 @@
 "wk.sync-with-hardware.s": "Steruj automatami perkusyjnymi i innym oprogramowaniem z transportu LYNX SHARE przez MIDI clock lub MIDI Time Code albo podążaj za zewnętrznym zegarem MIDI.",
 "wk.remote-api.t": "Remote API",
 "wk.remote-api.s": "Pozwól skryptowi lub innemu programowi na tym samym komputerze odczytywać i edytować otwarty projekt.",
+"wk.notes-lyrics-video.t": "Notatki, tekst i wideo",
+"wk.notes-lyrics-video.s": "Notatki do projektu, ścieżki, insertu, znacznika lub klipu; panel tekstu piosenki; i wideo na Playliście, do którego pracujesz.",
 "wkg.work": "Przestrzeń robocza",
 "wk.built-in.t": "Wbudowane instrumenty i efekty",
 "wk.built-in.s": "Własne instrumenty i efekty LYNX SHARE, jak je dodawać, presety i zaślepki.",

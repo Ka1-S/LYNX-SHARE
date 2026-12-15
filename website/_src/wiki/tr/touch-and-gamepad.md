@@ -1,5 +1,5 @@
 ---
-source: 20ac6b578e
+source: 06619d7a27
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 İki LYNX SHARE ekstrası uygulamayı fare ve klavye olmadan çalınabilir kılar. İkisi de siz açana kadar kapalıdır ve ikisi de hiçbir bedeli olmadan yok sayılabilir.
@@ -26,7 +26,7 @@ Parmakla nota çalmak için [MIDI kontrolcüleri](/wiki/midi-controllers/) sayfa
 
 ## Oyun kumandası
 
-Bir oyun kumandası transport'u çalar ve her kontrole bağlanabilir. Windows'ta Xbox tarzı kumandalarla çalışır. Diğer sistemlerde ayarlar `Game controllers are not supported on this system yet.` der.
+Bir oyun kumandası transport'u çalar ve her kontrole bağlanabilir. Windows'ta Xbox tarzı kumandalarla çalışır. Diğer sistemlerde işaretlediğinizde `Oyun kumandaları bu sistemde henüz desteklenmiyor. Bunun yerine bir MIDI denetleyici kullanın.` görünür.
 
 1. Kumandayı takın.
 2. `Seçenekler › MIDI ayarları...` (`F10`) seçeneğini açın ve `Oyun kumandası kullan` kutusunu işaretleyin.
@@ -53,7 +53,7 @@ Bir oyun kumandası transport'u çalar ve her kontrole bağlanabilir. Windows'ta
 
 Her düğme ve stick ayrıca 16. kanalda bir MIDI controller gönderir. Düğmeler basılınca 127, bırakılınca 0 gönderir. Stick'ler ve tetikler 0 ile 127 arası gönderir, stick'lerin merkezi 64'tür.
 
-1. Bir knob'a sağ tıklayın ve `MIDI kontrolcüye bağla (kontrolcüde bir knob oynatın)` seçin.
+1. Bir knob'a sağ tıklayın ve `Hızlı bağlantı: kontrolcüde bir knob oynatın (LYNX)` seçin.
 2. Kumandada stick'i hareket ettirin veya düğmeye basın.
 
 Bağlantı, diğer her [MIDI controller bağlantısı](/wiki/midi-controllers/) gibi çalışır. Kullanılan controller'lar 14 düğme için 102 ile 115, tetikler için 20 ve 21, stick eksenleri için 116 ile 119'dur.

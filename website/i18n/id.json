@@ -169,6 +169,8 @@
 "wk.sync-with-hardware.s": "Gerakkan drum machine dan software lain dari transport LYNX SHARE dengan MIDI clock atau MIDI Time Code, atau ikuti MIDI clock dari luar.",
 "wk.remote-api.t": "Remote API",
 "wk.remote-api.s": "Biarkan skrip atau program lain di komputer yang sama membaca dan mengedit proyek yang terbuka.",
+"wk.notes-lyrics-video.t": "Catatan, lirik, dan video",
+"wk.notes-lyrics-video.s": "Catatan untuk proyek, track, insert, penanda atau klip; panel lirik; dan video di Playlist untuk mengiringi kerja Anda.",
 "wkg.work": "Ruang kerja",
 "wk.built-in.t": "Instrumen dan efek bawaan",
 "wk.built-in.s": "Instrumen dan efek milik LYNX SHARE sendiri, cara menambahkannya, preset, dan pengganti.",

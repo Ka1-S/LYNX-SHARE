@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De Piano Roll](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ Het menu `Extra` van de Piano Roll opent de notentools van FL Studio als dialoge
 | LFO | `Alt+O` | Schrijft een LFO-vorm in een nootniveau. Klik met rechts op een schuifregelaar `Periode` voor een lijst van 1 step tot 512 steps |
 
 ![De Chopper van de Piano Roll: een hakpatroon, Time mul en de waarden die hij de nieuwe noten geeft](/assets/img/wiki/chopper.webp)
+
+## Akkoorden
+
+- **Akkoordstempel.** Het vak `Akkoordstempel` in de werkbalk kiest een akkoord. Elke klik met het Potlood schrijft dan het hele akkoord op de aangeklikte toets. `Akkoordstempel: de aangeklikte toets is de bovenste noot`, in het menu van de Piano roll, bouwt het naar beneden. `Shift+N` gaat terug naar losse noten.
+- **Akkoordhulp (LYNX).** Selecteer een akkoord en kies `Extra › Akkoordhulp...` in het menu van de Piano roll. Het venster toont de toonsoort die het akkoord aangeeft, de verwante toonsoorten en de akkoorden die ze lenen, van gewoon tot ongewoon. Wijs een akkoord aan om de overgang te horen, en klik erop om het na de selectie toe te voegen.
+- **Akkoordbaan (LYNX).** `Chord lane (LYNX)` in het menu `Beeld` van de Playlist toont de akkoorden van het nummer boven de tracks. Dubbelklik op de baan om een akkoord toe te voegen, of klik met rechts voor `Akkoorden uit de noten herkennen` en `Akkoorden uit de geselecteerde audioclip herkennen`. Het menu van een audioclip heeft ook `Akkoorden herkennen naar de akkoordbaan`.
 
 ## MIDI-tools en scripts
 

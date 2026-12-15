@@ -169,6 +169,8 @@
 "wk.sync-with-hardware.s": "用 MIDI 時脈或 MIDI 時間碼，讓鼓機和其他軟體跟著 LYNX SHARE 的走帶運作，或跟隨外部的 MIDI 時脈。",
 "wk.remote-api.t": "遠端 API",
 "wk.remote-api.s": "讓同一台電腦上的腳本或其他程式讀取並編輯開啟中的專案。",
+"wk.notes-lyrics-video.t": "筆記、歌詞和影片",
+"wk.notes-lyrics-video.s": "專案、軌道、插入、標記或片段的筆記；歌詞面板；以及播放清單上用來配合工作的影片。",
 "wkg.work": "工作區",
 "wk.built-in.t": "內建樂器與效果器",
 "wk.built-in.s": "LYNX SHARE 自己的樂器與效果器、如何加入、預設集和替代品。",

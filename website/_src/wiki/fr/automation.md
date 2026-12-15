@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![L'éditeur d'automation avec une courbe qui monte sur six mesures](/assets/img/wiki/automation.webp)
 
@@ -74,7 +74,7 @@ Activez l'enregistrement avec `Automation` coché dans le filtre d'enregistremen
 
 ## Liens et modulateurs
 
-- `Lier à un contrôleur MIDI (bougez un bouton du contrôleur)` est traité dans [Contrôleurs MIDI](/wiki/midi-controllers/).
+- `Lier à un contrôleur...` et `Lien rapide : bougez un bouton du contrôleur (LYNX)` sont traités dans [Contrôleurs MIDI](/wiki/midi-controllers/).
 - `Lier à un contrôleur interne` laisse un Envelope, Formula ou Peak Controller du projet piloter la commande. Ajoutez-en un d'abord.
 - `Moduler avec` attache un modulateur qui fait osciller la commande autour de sa propre valeur : un LFO, un suiveur d'enveloppe, une enveloppe ADSR, des pas, une source aléatoire, une macro, le keytrack ou la vélocité. Il fonctionne sur les boutons de LYNX SHARE et sur les paramètres des plugins tiers. Vous pouvez aussi glisser un modulateur sur un bouton, et un anneau sur le bouton montre le mouvement. `Outils › Modulateurs...` les liste.
 

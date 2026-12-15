@@ -169,6 +169,8 @@
 "wk.sync-with-hardware.s": "Drive drum machines and other software from LYNX SHARE's transport with MIDI clock or MIDI Time Code, or follow an outside MIDI clock.",
 "wk.remote-api.t": "Remote API",
 "wk.remote-api.s": "Let a script or another program on the same computer read and edit the open project.",
+"wk.notes-lyrics-video.t": "Notes, lyrics and video",
+"wk.notes-lyrics-video.s": "Notes for the project, a track, an insert, a marker or a clip; the Lyrics panel; and a video on the Playlist to work to.",
 "wkg.work": "The workspace",
 "wk.built-in.t": "Built-in instruments and effects",
 "wk.built-in.s": "LYNX SHARE's own instruments and effects, how to add them, presets and stand-ins.",

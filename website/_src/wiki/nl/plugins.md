@@ -1,5 +1,5 @@
 ---
-source: efb5c87576
+source: 5a97182144
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Het onderste deel van het Pluginbeheer, met de opmerking dat elk pluginbestand in een apart proces wordt onderzocht](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Een plugin die binnen LYNX SHARE crasht, wordt uitgeschakeld, en ook in zijn mel
 
 ## 32-bit plugins (alleen Windows)
 
-Op Windows draaien 32-bit VST2- en VST3-plugins via een brug (`LYNX-bridge32.exe`). De brug voegt geen latency toe. Een plugin die daarin crasht, stopt op zichzelf terwijl LYNX SHARE blijft afspelen. De editor van een plugin in de brug opent in een eigen venster en kan niet worden vastgemaakt of vastgezet. Als zowel een 32-bit- als een 64-bit-build van een plugin is geïnstalleerd, kiest `Bitgrootte` in `Wrapper-instellingen` van het pluginvenster welke wordt geladen.
+Op Windows draaien 32-bit VST2- en VST3-plugins via een brug (`LYNX-bridge32.exe`). De brug voegt geen latency toe. De kosten per blok zijn klein: op een test-pc ongeveer 0,02 tot 0,03 ms meer per blok van 256 samples dan in het eigen proces van LYNX SHARE, evenveel als een 64-bit plugin in een apart proces. Een plugin die daarin crasht, stopt op zichzelf terwijl LYNX SHARE blijft afspelen. De editor van een plugin in de brug opent in een eigen venster en kan niet worden vastgemaakt of vastgezet. Als zowel een 32-bit- als een 64-bit-build van een plugin is geïnstalleerd, kiest `Bitgrootte` in `Wrapper-instellingen` van het pluginvenster welke wordt geladen.
 
 ## Prestatiemonitor voor plugins
 

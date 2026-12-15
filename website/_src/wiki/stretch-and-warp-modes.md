@@ -37,6 +37,14 @@ In the Clip-launch layout the `Warp` button turns the tempo following on or off.
 - `Re-Pitch` has no transposition of its own, because its pitch follows its speed.
 - `Texture` and `Complex Pro` have a `Classic` and a `Measured` setting for older and newer behaviour. A project saved before 0.1.30 keeps `Classic`. New work uses `Measured`.
 
+## When the tempo is half or double
+
+A tempo detector can hear a loop at half or double its real speed: a 140 BPM beat read as 70 BPM, or an 85 BPM groove read as 170 BPM. The clip then follows the project at the wrong speed, and its beats land on every other grid line or between them.
+
+- In `Analyze sample` (`Tools › Analyze sample...`), `÷2` and `×2` next to the tempo halve or double the reading before you use it.
+- `Detect tempo` asks for the tempo range the sample is most likely to be in. Pick the range that holds the real tempo, or type the tempo in.
+- `Auto-warp` first takes a tempo written in the file name, such as `loop 140 bpm`. Without one, a loop up to a minute long is read as 1, 2, 4, 8 or more beats, the count that comes nearest the project's tempo. So set the project's tempo close to the loop's, or put the tempo in the file name, before you run it. If the markers still fall on every other beat, undo with `Ctrl+Z`, fix the tempo and run it again.
+
 ## FL Studio modes and projects
 
 FL Studio lists more stretch modes than LYNX SHARE does. In a project from FL Studio, an audio clip keeps its mode name and goes back to the `.flp` unchanged, but it plays with the closest of LYNX SHARE's modes: the general ones as `General`, the drum or transient ones as `Drums / transients`, the mono or speech ones as `Vocal / mono`. The slice modes play like `Drums / transients`. The sound will not be identical to FL Studio's own, because the engine is different.

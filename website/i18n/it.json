@@ -169,6 +169,8 @@
 "wk.sync-with-hardware.s": "Pilota drum machine e altri software dal trasporto di LYNX SHARE con MIDI clock o MIDI Time Code, oppure segui un MIDI clock esterno.",
 "wk.remote-api.t": "API remota",
 "wk.remote-api.s": "Lascia che uno script o un altro programma sullo stesso computer legga e modifichi il progetto aperto.",
+"wk.notes-lyrics-video.t": "Note, testi e video",
+"wk.notes-lyrics-video.s": "Note per il progetto, una traccia, un insert, un marcatore o una clip; il pannello dei testi; e un video nella Playlist su cui lavorare.",
 "wkg.work": "L'area di lavoro",
 "wk.built-in.t": "Strumenti ed effetti integrati",
 "wk.built-in.s": "Gli strumenti e gli effetti di LYNX SHARE, come aggiungerli, i preset e i sostituti.",

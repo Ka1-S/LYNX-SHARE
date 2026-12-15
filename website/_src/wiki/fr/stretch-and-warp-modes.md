@@ -1,5 +1,5 @@
 ---
-source: 6070bc03b3
+source: 548099bc59
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Pour jouer un sample à un autre tempo sans changer sa hauteur, LYNX SHARE l'étire. Il y a plusieurs façons de le faire et chacune convient à un son différent. Le résultat est calculé en arrière-plan et gardé dans un cache, si bien que la première lecture après un changement peut demander un instant.
@@ -35,6 +35,14 @@ Dans la disposition Clip-launch, le bouton `Warp` active ou désactive le suivi 
 - Pour une boucle de batterie accélérée au double de la vitesse, `Batterie / transitoires` ou `Temps` tient mieux que `Général`.
 - `Re-Pitch` n'a pas de transposition à lui, car sa hauteur suit sa vitesse.
 - `Texture` et `Complex Pro` ont un réglage `Classique` et un réglage `Mesuré` pour l'ancien et le nouveau comportement. Un projet enregistré avant la 0.1.30 garde `Classique`. Le nouveau travail utilise `Mesuré`.
+
+## Quand le tempo est divisé ou doublé
+
+Un détecteur de tempo peut entendre une boucle à la moitié ou au double de sa vitesse réelle : un beat à 140 BPM lu comme 70 BPM, ou un groove à 85 BPM lu comme 170 BPM. Le clip suit alors le projet à la mauvaise vitesse, et ses temps tombent une ligne de grille sur deux ou entre elles.
+
+- Dans `Analyser le sample` (`Outils › Analyser le sample...`), `÷2` et `×2` à côté du tempo divisent ou doublent la lecture avant que vous l'utilisiez.
+- `Détecter le tempo` demande la plage de tempo où le sample a le plus de chances de se trouver. Choisissez la plage qui contient le vrai tempo, ou tapez le tempo.
+- `Auto-warp` prend d'abord un tempo écrit dans le nom du fichier, comme `loop 140 bpm`. Sans lui, une boucle d'une minute au plus est lue comme 1, 2, 4, 8 temps ou plus, le nombre qui s'approche le plus du tempo du projet. Réglez donc le tempo du projet près de celui de la boucle, ou mettez le tempo dans le nom du fichier, avant de le lancer. Si les marqueurs tombent encore un temps sur deux, annulez avec `Ctrl+Z`, corrigez le tempo et relancez-le.
 
 ## Modes FL Studio et projets
 

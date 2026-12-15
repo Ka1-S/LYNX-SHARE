@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![Editor otomasi dengan kurva yang naik selama enam bar](/assets/img/wiki/automation.webp)
 
@@ -74,7 +74,7 @@ Nyalakan perekaman dengan `Otomasi` dicentang di filter rekaman, tekan play, lal
 
 ## Tautan dan modulator
 
-- `Tautkan ke kontroler MIDI (gerakkan knob pada kontroler)` dibahas di [Controller MIDI](/wiki/midi-controllers/).
+- `Tautkan ke kontroler...` dan `Tautan cepat: gerakkan knob pada kontroler (LYNX)` dibahas di [Controller MIDI](/wiki/midi-controllers/).
 - `Tautkan ke kontroler internal` membuat Envelope, Formula, atau Peak Controller di proyek menggerakkan kontrol itu. Tambahkan salah satunya lebih dulu.
 - `Modulasikan dengan` memasang modulator yang menggerakkan kontrol di sekitar nilainya sendiri: LFO, envelope follower, envelope ADSR, step, sumber acak, makro, keytrack, atau velocity. Ini bekerja pada knob LYNX SHARE dan pada parameter plugin pihak ketiga. Kamu juga bisa menyeret modulator ke sebuah knob, dan cincin pada knob menunjukkan gerakannya. `Alat › Modulator...` mencantumkannya.
 

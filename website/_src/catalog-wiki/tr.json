@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone bir sample'ı notalara ayrıştırır ve her biri için perdeyi, formantları, volume'u ve zamanlamayı düzenlemenizi sağlar. FL Studio'daki gibi canlı sesi değiştirmeden geçirir. Slave modunda düzenlenmiş sample'ı şarkının başından çalar.",
 "controls": [
 [
@@ -8507,7 +8507,7 @@
 "Düzenlenecek ses dosyasını seçer."
 ],
 [
-"Analyse",
+"Analiz et",
 "Notaları yeniden bulur ve nota düzenlemelerini atar."
 ],
 [
@@ -9413,11 +9413,11 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "FL Studio'nun Patcher'ından VFX nota işlemcilerinden biri. Kendi sesi yoktur. Gelen her notanın nota rengini, yani MIDI kanalını okur ve yönlendirir. Bir Patcher'da bir kaynakla enstrümanlar arasında kullanın.",
 "controls": [
 [
-"Note colour",
+"Nota rengi",
 "16 gelen nota rengi, her biri bir satır."
 ],
 [
@@ -9425,7 +9425,7 @@
 "O renkteki notaların çıktığı çıkış."
 ],
 [
-"Colour",
+"Renk",
 "Notaların taşıdığı nota rengi."
 ]
 ],
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance, aynı adlı FL plugin'inin yerine geçen LYNX SHARE'in kendi dansçısıdır; editörünün başlığı LYNX Dance'tir. Ses çıkarmaz; kanalın notaları hareketi seçer. Dansçıyı yerleştirmek için sürükleyebilir, hareketleri için sağ tıklayabilirsiniz. LYNX SHARE'in dansçısı yerine Fruity Dance için yapılmış bir sprite sheet de gösterebilir.",
 "controls": [
 [
@@ -9889,7 +9889,7 @@
 "Dansçının altındaki ayna görüntüsünün opaklığı."
 ],
 [
-"Outfit colour...",
+"Kıyafet rengi...",
 "LYNX SHARE dansçısının kıyafet rengi."
 ],
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy, sinyali izlemek için bir insert yuvasına koyduğunuz bir ekrandır. Sesi değiştirmez. Yeni bir tane spektrum modunda başlar; içe aktarılan bir FL Studio projesindeki Wave Candy ise kayıtlı durumunun gösterdiği ekran modunda açılır. Ekranın altındaki düğmeler moda göre değişir.",
 "controls": [
 [
@@ -10113,7 +10113,7 @@
 "Vectorscope. İzin uzunluğu ve noktaların boyutu."
 ],
 [
-"Colour",
+"Renk",
 "İzin tonu. Tüm modlar."
 ]
 ],

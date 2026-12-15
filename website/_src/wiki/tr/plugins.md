@@ -1,5 +1,5 @@
 ---
-source: efb5c87576
+source: 5a97182144
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Plugin yöneticisinin alt kısmı; her plugin dosyasının ayrı bir süreçte incelendiğini belirten notla](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ LYNX SHARE içinde çöken bir plugin kapatılır ve iletisi de `Yeniden yükle`
 
 ## 32 bit plugin'ler (yalnızca Windows)
 
-Windows'ta 32 bit VST2 ve VST3 plugin'leri bir köprü (`LYNX-bridge32.exe`) üzerinden çalışır. Köprü gecikme eklemez. İçinde çöken plugin kendi kendine durur, LYNX SHARE çalmaya devam eder. Köprülenmiş bir plugin'in editörü kendi penceresinde açılır; yerleştirilemez ve üste sabitlenemez. Bir plugin'in hem 32 bit hem 64 bit derlemesi kuruluysa plugin penceresinin `Bit boyutu` bölümündeki `Wrapper ayarları` hangisinin yükleneceğini seçer.
+Windows'ta 32 bit VST2 ve VST3 plugin'leri bir köprü (`LYNX-bridge32.exe`) üzerinden çalışır. Köprü gecikme eklemez. Blok başına maliyeti küçüktür: bir test PC'sinde, 256 örneklik blok başına LYNX SHARE'in kendi işlemine göre yaklaşık 0,02-0,03 ms fazla; ayrı bir işlemde çalışan 64 bit bir plugin ile aynı. İçinde çöken plugin kendi kendine durur, LYNX SHARE çalmaya devam eder. Köprülenmiş bir plugin'in editörü kendi penceresinde açılır; yerleştirilemez ve üste sabitlenemez. Bir plugin'in hem 32 bit hem 64 bit derlemesi kuruluysa plugin penceresinin `Bit boyutu` bölümündeki `Wrapper ayarları` hangisinin yükleneceğini seçer.
 
 ## Plugin performans monitörü
 

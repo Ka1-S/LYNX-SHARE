@@ -82,6 +82,9 @@ struct Item
     const char* target; // what Show me rings
     unsigned layouts;
     int howto = -1;     // ui/HowTo.h howto::Window for "How to use..." (-1 = none)
+    // round 190zc-D (audit B-Live*): more words the search finds the row by, English and never shown (the names of
+    // Live's devices on the "Live devices" row, so that "Shifter" or "Auto Filter Legacy" finds what becomes of them)
+    const char* keywords = "";
 };
 
 // howto::Window values (ui/HowTo.h; kept as ints so this file needs no JUCE)
@@ -123,7 +126,7 @@ inline const std::vector<Item>& items()
         { "win.analyseSample", G::windows, TR_NOOP ("Analyze sample"),
           TR_NOOP ("Finds a sample's tempo (with half and double), key with its Camelot code, length in bars and loudness, and gets audio from a link."),
           TR_NOOP ("To use a downloaded beat or loop: set the project's tempo and key from it, fit it to the project, drag it to the Playlist."),
-          "tools.analyseSample", "action:tools.analyseSample", "window:analyseSample", every },
+          "tools.analyseSample", "action:tools.analyseSample", "window:analyseSample", every, -1, "half tempo, double tempo, wrong tempo, half time, double time" },
         { "win.pluginPicker", G::windows, TR_NOOP ("Plugin picker"), TR_NOOP ("Every instrument and effect you can add, sorted by category."),
           TR_NOOP ("To see what you can add and pick one."), "panel.quickAdd", "", "tip:Plugin picker|panel:toolbarOverflow", pattern },
         { "win.settings", G::windows, TR_NOOP ("Settings"), TR_NOOP ("Audio and MIDI devices, plugin folders, the look, the language and the LYNX extras."),
@@ -303,6 +306,21 @@ inline const std::vector<Item>& items()
           "tip:Master pitch|panel:toolbarOverflow", pattern },
         { "tb.swing", G::toolbar, TR_NOOP ("Swing"), TR_NOOP ("Delays every second step to give the beat a shuffle; a channel's Swing mix sets how much it follows."), "",
           "", "", "tip:Swing|panel:toolbarOverflow", pattern },
+        // round 190zc-D (audit C-toolbar e041f5: "a row for every toolbar button"): the toolbar controls that still had none
+        { "tb.open", G::toolbar, TR_NOOP ("Open project"), TR_NOOP ("Opens a project: LYNX's own, or one from FL Studio, Live, BandLab and more."), "",
+          "file.open", "", "tip:Open project|panel:toolbarOverflow", pattern },
+        { "tb.redo", G::toolbar, TR_NOOP ("Redo"), TR_NOOP ("Brings back the change Undo took back."), "", "edit.redo", "", "tip:Redo|panel:toolbarOverflow",
+          pattern },
+        { "tb.recordOptions", G::toolbar, TR_NOOP ("Recording options"),
+          TR_NOOP ("What Record records (audio, notes, automation, launched clips) and how recording starts and stops."),
+          TR_NOOP ("Before you record, to record only notes or only audio."), "", "", "tip:Recording options|panel:toolbarOverflow", pattern },
+        { "tb.songTime", G::toolbar, TR_NOOP ("Song time"), TR_NOOP ("Where the playhead is: in bars and steps, in minutes and seconds, or as SMPTE time code."),
+          TR_NOOP ("Click it for the next format; right-click for the frame rate."), "", "", "tip:Song time|panel:toolbarOverflow", pattern },
+        { "tb.songPosition", G::toolbar, TR_NOOP ("Song position"), TR_NOOP ("A bar across the whole song or pattern: click or drag it to move the playhead."), "",
+          "", "", "tip:Song position|panel:toolbarOverflow", pattern },
+        { "tb.detectedChord", G::toolbar, TR_NOOP ("Detected chord"),
+          TR_NOOP ("Names the chord you play on a MIDI or typing keyboard, or the notes selected in the Piano roll."),
+          TR_NOOP ("To find the name of a chord you found by ear."), "", "", "tip:Detected chord|panel:toolbarOverflow", pattern },
         // ---- round 190wr (audit W2 X5): the smart audio tools, found before only in the audio clip menu
         { "tool.extractStems", G::editing, TR_NOOP ("Extract stems"),
           TR_NOOP ("Splits an audio clip into drums, bass, instruments and vocals (or 6 stems), each on a new track under it."),
@@ -311,14 +329,17 @@ inline const std::vector<Item>& items()
         { "tool.convertToMidi", G::editing, TR_NOOP ("Convert to MIDI"),
           TR_NOOP ("Turns an audio clip's melody, chords or drums into notes on a new pattern."),
           TR_NOOP ("To get the notes of a recording or a loop: right-click an audio clip, Convert to MIDI."), "tools.convertToMidi", "panel:playlist",
-          "panel:playlist", pattern | clipLaunch, howtowin::playlist },
+          "panel:playlist", pattern | clipLaunch, howtowin::playlist,
+          "audio to MIDI, transcribe, melody to notes, drums to notes" },
         { "tool.sliceToMidiTrack", G::editing, TR_NOOP ("Slice to New MIDI Track"),
           TR_NOOP ("Cuts an audio clip at its transients, beats or bars into a drum rack with a pad per slice, and a pattern that plays them back."),
           TR_NOOP ("To replay or rearrange a beat or a loop: right-click an audio clip."), "tools.sliceToMidiTrack", "panel:playlist", "panel:playlist", pattern | clipLaunch,
           howtowin::playlist },
         { "tool.detectTempo", G::editing, TR_NOOP ("Detect tempo"), TR_NOOP ("Finds the tempo of an audio clip and fits the clip to it."),
           TR_NOOP ("When a loop doesn't play in time with the project: right-click an audio clip, Detect tempo."), "tools.detectTempo", "panel:playlist",
-          "panel:playlist", pattern | clipLaunch, howtowin::playlist },
+          "panel:playlist", pattern | clipLaunch, howtowin::playlist,
+          // round 190zc-D (audit D-warp 76d548): search words for a tempo read at half or double
+          "half tempo, double tempo, wrong tempo, half time, double time" },
         { "tool.detectKey", G::editing, TR_NOOP ("Detect key"), TR_NOOP ("Finds the key of an audio clip or file, with its Camelot code (Analyze sample)."),
           TR_NOOP ("Before you add chords or a melody to a sample."), "tools.detectKey", "panel:playlist", "panel:playlist", pattern | clipLaunch, howtowin::playlist },
         { "tool.detectChords", G::editing, TR_NOOP ("Detect chords"), TR_NOOP ("Writes the chords of an audio clip to the Chord lane over the song."),
@@ -326,17 +347,36 @@ inline const std::vector<Item>& items()
           howtowin::playlist },
         { "tool.autoWarp", G::editing, TR_NOOP ("Auto-warp"), TR_NOOP ("Places warp markers on an audio clip's beats so that it follows the project's tempo."),
           TR_NOOP ("When a recording or a loop drifts from the grid: right-click an audio clip, Stretch markers, Auto-warp."), "tools.autoWarp", "panel:playlist",
-          "panel:playlist", pattern | clipLaunch, howtowin::playlist },
+          "panel:playlist", pattern | clipLaunch, howtowin::playlist,
+          // round 190zc-D (audit D-warp 76d548): search words for a tempo read at half or double
+          "half tempo, double tempo, wrong tempo, half time, double time" },
         { "tool.slicers", G::editing, TR_NOOP ("Slicers"),
           TR_NOOP ("Cut a sample at its transients so that each slice plays from its own key: Slicex, Fruity Slicer and the Audio editor's auto-slicing."),
           TR_NOOP ("To chop a loop into hits you can play and rearrange."), "", "panel:channelRack", "panel:channelRack", pattern, howtowin::channelRack },
+        // round 190zc-D (audit D-chordTools 30a3a9): the chord tools besides Detect chords
+        { "tool.chordStamp", G::editing, TR_NOOP ("Chord stamp"),
+          TR_NOOP ("Each click in the Piano roll writes a whole chord of the chosen kind, the clicked note as its root."),
+          TR_NOOP ("To sketch chords fast. Shift+N goes back to single notes."), "", "panel:pianoRoll", "in:pianoRoll/tip:Chord stamp|panel:pianoRoll", pattern,
+          howtowin::pianoRoll },
+        { "tool.chordHelper", G::editing, TR_NOOP ("Chord helper"),
+          TR_NOOP ("Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords."),
+          TR_NOOP ("When you know a chord and look for the next one."), "pianoRoll.chordHelper", "action:pianoRoll.chordHelper", "window:chordHelper", pattern },
+        { "tool.chordLane", G::editing, TR_NOOP ("Chord lane"),
+          TR_NOOP ("A lane over the Playlist with the song's chords: double-click to add one, or let Detect chords fill it from audio or notes."),
+          TR_NOOP ("To see the song's chords while you write or play along."), "", "panel:playlist", "panel:playlist",
+          pattern | clipLaunch },
         // ---- help and search
         { "help.palette", G::help, TR_NOOP ("Command palette"),
           TR_NOOP ("Type a few letters to find and run any command, menu item, setting or LYNX extra."),
           TR_NOOP ("When you know what you want but not where it is."), "view.commandPalette", "action:view.commandPalette", "id:palette", every },
         { "help.liveDevices", G::help, TR_NOOP ("Live devices in an opened set"),
           TR_NOOP ("Opening a Live set (.als) turns each Live device into LYNX's own, such as EQ Eight into Facet EQ and Operator into Tetra; the import report lists the rest."),
-          TR_NOOP ("When an opened set sounds different from Live: check the report."), "", "", "panel:browser", every },
+          TR_NOOP ("When an opened set sounds different from Live: check the report."), "", "", "panel:browser", every, -1,
+          "Ableton Simpler Sampler Operator Wavetable Meld Drift EQ Eight EQ Three Channel EQ Utility Delay Echo Grain Delay Reverb Hybrid Reverb "
+          "Compressor Glue Compressor Multiband Dynamics Limiter Gate Saturator Overdrive Drum Buss Roar Auto Filter Auto Filter Legacy Chorus "
+          "Chorus-Ensemble Chorus Legacy Auto Pan Auto Pan Legacy Auto Pan-Tremolo Redux Redux Legacy Erosion Erosion Legacy Vinyl Distortion Corpus "
+          "Spectral Time Spectral Resonator Looper Amp Cabinet Pedal Dynamic Tube Spectrum Phaser-Flanger Arpeggiator Shifter Resonators CC Control "
+          "Drum Rack Instrument Rack Audio Effect Rack MIDI Effect Rack" },
         { "help.knobs", G::help, TR_NOOP ("Knobs and value boxes"),
           TR_NOOP ("Drag a knob to change it, double-click to reset it, and right-click for Copy, Paste and Type in."),
           TR_NOOP ("When you want an exact value or the same setting on another knob."), "", "", "tip:Master volume|panel:toolbarOverflow|id:toolbar.tempo", every },
@@ -464,11 +504,59 @@ struct Row
     std::string what, whatEnglish;     // what it is
     std::string when;                  // when to use it ("" = none)
     std::string category;              // instruments and effects: their category, shown as a tag
+    std::string categoryId;            // (round 190zc-D) its catalogue id ("synth", "eq"...; "" = none)
     std::string keys;                  // the key map's keys, as shown
     std::string action, open, target;  // as Item
     int howto = -1;
     std::string wiki;                  // a built-in plugin's wiki page ("" = none)
+    // round 190zc-D (audit C-toolsGuide e03a99, K-icons 987a9c): where to find it, shown under the list for the selected
+    // row (the instruments and effects: pluginWhere); search-only words (Item::keywords); the row's glyph, a ui/Icons.h
+    // lynx::Icon value set by ui/ToolsGuide.cpp (0 = none)
+    std::string where;
+    std::string keywords;
+    int glyph = 0;
 };
+
+// Round 190zc-D (audit C-toolsGuide e03a99, UX-toolsGuide-D01): the "when" line of a built-in instrument or effect, by its
+// catalogue category (core/ToolsGuideCatalog.h ids; "" = the kind's own line), and the "where" line for the layout
+inline const char* pluginWhen (const std::string& category, bool generator) noexcept
+{
+    struct Line
+    {
+        const char* id;
+        const char* text;
+    };
+    static constexpr Line lines[] {
+        { "synth", TR_NOOP ("Use it for leads, basses, pads and keys.") },
+        { "drums", TR_NOOP ("Use it for beats: kicks, snares, hats and percussion.") },
+        { "sampler", TR_NOOP ("Use it to play your own samples across the keys or on pads.") },
+        { "eq", TR_NOOP ("Use it to shape the tone: cut the mud, add air or sweep a filter.") },
+        { "dynamics", TR_NOOP ("Use it to control the level: even it out, add punch or stop the peaks.") },
+        { "reverb", TR_NOOP ("Use it to put a sound in a room, a hall or a space of its own.") },
+        { "delay", TR_NOOP ("Use it for echoes that repeat in time with the song.") },
+        { "modulation", TR_NOOP ("Use it for movement and width: chorus, flanger, phaser or tremolo.") },
+        { "distortion", TR_NOOP ("Use it for warmth, grit and crunch.") },
+        { "pitch", TR_NOOP ("Use it to tune, shift, double or reshape a voice or an instrument.") },
+        { "stereo", TR_NOOP ("Use it for width, panning, gain and other small jobs on a track.") },
+        { "controller", TR_NOOP ("Use it to move other knobs by itself: LFOs, envelopes and followers.") },
+        { "visual", TR_NOOP ("Use it to see the sound: levels, spectrum, loudness and more.") },
+        { "routing", TR_NOOP ("Use it to split, send or combine sounds.") },
+    };
+    for (const auto& l : lines)
+        if (category == l.id)
+            return l.text;
+    return generator ? TR_NOOP ("Use it to play the notes of a pattern or a clip.") : TR_NOOP ("Use it on a mixer track to change its sound.");
+}
+
+inline const char* pluginWhere (bool generator, layoutstyle::Style s) noexcept
+{
+    if (s == layoutstyle::Style::simple)
+        return generator ? TR_NOOP ("Where: Add track.") : TR_NOOP ("Where: the track dock's effects.");
+    if (! generator)
+        return TR_NOOP ("Where: an effect slot of a Mixer track.");
+    return s == layoutstyle::Style::clipLaunch ? TR_NOOP ("Where: the Plugin picker, or the Browser: drag it onto a track.")
+                                               : TR_NOOP ("Where: the Plugin picker, or + add channel under the Channel rack.");
+}
 
 // The rows that match `query` in `group` (-1 = all groups), in list order for an empty query, else best first
 // (the command palette's matcher: accents and case folded, the UI language and English, initials, loose letters).
@@ -486,7 +574,7 @@ inline std::vector<int> filter (const std::vector<Row>& rows, const std::string&
         e.id = r.id;
         e.text = r.name;
         e.english = r.english;
-        e.where = r.what + " | " + r.whatEnglish + " | " + r.category + " | " + r.when;
+        e.where = r.what + " | " + r.whatEnglish + " | " + r.category + " | " + r.when + (r.keywords.empty() ? std::string() : " | " + r.keywords);
         e.keys = r.keys;
         entries.push_back (std::move (e));
         index.push_back (i);

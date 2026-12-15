@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analysiert ein Sample in Noten und lässt dich Tonhöhe, Formanten, Lautstärke und Timing jeder Note bearbeiten. Wie in FL Studio lässt es Live-Audio unverändert durch. Im Slave-Modus spielt es das bearbeitete Sample ab dem Song-Anfang.",
 "controls": [
 [
@@ -8507,7 +8507,7 @@
 "Wählt die Audiodatei zum Bearbeiten."
 ],
 [
-"Analyse",
+"Analysieren",
 "Findet die Noten neu und verwirft die Noten-Bearbeitungen."
 ],
 [
@@ -9413,11 +9413,11 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Einer der VFX-Notenprozessoren aus dem Patcher von FL Studio. Er hat keinen eigenen Klang. Er liest die Notenfarbe jeder eingehenden Note, die ihrem MIDI-Kanal entspricht, und leitet sie weiter. Nutze ihn in einem Patcher zwischen einer Quelle und Instrumenten.",
 "controls": [
 [
-"Note colour",
+"Notenfarbe",
 "Die 16 eingehenden Notenfarben, eine Zeile je Farbe."
 ],
 [
@@ -9425,7 +9425,7 @@
 "Der Ausgang, auf dem die Noten dieser Farbe austreten."
 ],
 [
-"Colour",
+"Farbe",
 "Die Notenfarbe, mit der die Noten austreten."
 ]
 ],
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance ist der eigene Tänzer von LYNX SHARE in der Rolle des gleichnamigen FL-Plugins; sein Editor heißt LYNX Dance. Er macht keinen Ton; die Noten des Kanals wählen die Bewegung. Du kannst den Tänzer ziehen, um ihn zu platzieren, und mit Rechtsklick seine Bewegungen aufrufen. Er kann statt des Tänzers von LYNX SHARE auch ein Sprite-Sheet zeigen, das für Fruity Dance gemacht wurde.",
 "controls": [
 [
@@ -9889,7 +9889,7 @@
 "Deckkraft des Spiegelbilds unter dem Tänzer."
 ],
 [
-"Outfit colour...",
+"Outfit-Farbe...",
 "Farbe des Outfits des Tänzers von LYNX SHARE."
 ],
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy ist eine Anzeige, die du auf einen Insert-Slot legst, um das Signal zu beobachten. Sie verändert den Klang nicht. Eine neue startet im Spektrum-Modus, und ein Wave Candy aus einem importierten FL-Studio-Projekt öffnet sich im Anzeigemodus, den sein gespeicherter Zustand zeigt. Die Regler unter dem Display ändern sich mit dem Modus.",
 "controls": [
 [
@@ -10113,7 +10113,7 @@
 "Vektorskop. Länge der Spur und Größe der Punkte."
 ],
 [
-"Colour",
+"Farbe",
 "Farbton der Kurve. Alle Modi."
 ]
 ],

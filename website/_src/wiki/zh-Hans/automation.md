@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![自动化编辑器，曲线在六个小节内上升](/assets/img/wiki/automation.webp)
 
@@ -74,7 +74,7 @@ source: 47cb8b30d1
 
 ## 关联和调制器
 
-- `关联到MIDI控制器（转动控制器上的旋钮）` 在 [MIDI 控制器](/wiki/midi-controllers/)中介绍。
+- `关联到控制器...` 和 `快速关联：转动控制器上的旋钮（LYNX）` 在 [MIDI 控制器](/wiki/midi-controllers/)中介绍。
 - `关联到内部控制器` 让工程中的 Envelope、Formula 或 Peak Controller 驱动该控件。请先添加其中一个。
 - `调制来源` 附加一个调制器，让控件围绕它自己的数值移动：LFO、包络跟随器、ADSR 包络、步进、随机源、宏、按键跟踪或力度。它对 LYNX SHARE 的旋钮和第三方插件的参数都有效。你也可以把调制器拖到旋钮上，旋钮上的圆环会显示它的移动。`工具 › 调制器...` 会列出它们。
 

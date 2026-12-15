@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![片段啟動版面：播放清單旁邊有帶場景的片段格線](/assets/img/cliplaunch.webp)
@@ -116,13 +116,19 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (近似) |
+| Cabinet | Facet EQ (近似) |
+| Pedal, Dynamic Tube | Ember Saturator (近似) |
 | Drum Buss | Anvil Bus |
 | Roar | 由 Ember Saturator 或 Lo-fi、Filter、Facet EQ、Crest Compressor 和 Utility 組成的 Audio Effect Rack |
-| Auto Filter | Filter，其 LFO 或波封跟隨器用 Peak Controller |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan（當它作為聲像器使用時） |
+| Auto Filter, Auto Filter Legacy | Filter，其 LFO 或波封跟隨器用 Peak Controller |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (近似) |
+| Auto Pan Legacy | Auto-pan（當它作為聲像器使用時） |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger 或 Orbit (Doubler), 取決於模式 |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ LYNX SHARE 預設以 Pattern 版面啟動：通道機架、樣式和播放清單
 | MIDI Effect Rack | 其裝置照原樣放在軌道上，或寫入音符中 |
 | VST、VST3 和 AU 外掛 | 同一個外掛，連同它儲存的狀態 |
 
-下列 Live 裝置目前沒有對應的項目。它們會被捨棄，並列在匯入報告中：Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Pedal、Amp、Cabinet、Dynamic Tube、Vocoder、Auto Shift、Filter Delay、Phaser-Flanger、Tuner、Spectrum、External Audio Effect、舊版的 Phaser、Flanger 和 Frequency Shifter、Scale 和 Random MIDI 效果器，以及 Max for Live 裝置。被捨棄的樂器會讓它的軌道留下內建的 Synth，所以音符仍然會發聲。
+下列 Live 裝置目前沒有對應的項目。它們會被捨棄，並列在匯入報告中：Analog、Electric、Tension、Collision、Impulse、Drum Sampler、External Instrument、Beat Repeat、Vocoder、Auto Shift、Shifter、Resonators、Redux Legacy、Filter Delay、Tuner、External Audio Effect、舊版的 Phaser、Flanger 和 Frequency Shifter、Scale、Random 和 CC Control MIDI 效果器，以及 Max for Live 裝置。被捨棄的樂器會讓它的軌道留下內建的 Synth，所以音符仍然會發聲。
 
 ## 須知
 
-- Live 自己的許多裝置會變成 LYNX SHARE 自己的，並保留其設定和自動化：EQ Eight、EQ Three、Channel EQ、Compressor、Glue Compressor、Multiband Dynamics、Limiter、Gate、Utility、Reverb、Hybrid Reverb、Delay、Echo、Grain Delay、Auto Filter、Saturator、Overdrive、Roar、Erosion、Vinyl Distortion、Corpus、Chorus-Ensemble、Redux、Auto Pan、Drum Buss、Spectral Time、Spectral Resonator、Looper、Simpler、Sampler、Drift、Operator、Wavetable 和 Meld。其他的會被捨棄並列在匯入報告中。
+- Live 自己的許多裝置會變成 LYNX SHARE 自己的，並保留其設定和自動化：EQ Eight、EQ Three、Channel EQ、Compressor、Glue Compressor、Multiband Dynamics、Limiter、Gate、Utility、Reverb、Hybrid Reverb、Delay、Echo、Grain Delay、Auto Filter、Saturator、Overdrive、Roar、Erosion、Vinyl Distortion、Corpus、Chorus-Ensemble、Redux、Auto Pan、Drum Buss、Spectral Time、Spectral Resonator、Looper、Simpler、Sampler、Drift、Operator、Wavetable 和 Meld，以及近似轉換的 Amp、Cabinet、Pedal、Dynamic Tube、Auto Pan-Tremolo 和 Phaser-Flanger。其他的會被捨棄並列在匯入報告中。
 - 樂器機架和音訊效果器機架會連同其鏈、區域和巨集一起匯入，Drum Rack 會變成 LYNX SHARE 的 Drum Rack。Live 的 Arpeggiator 會變成通道的琶音器。Pitch、Velocity、Chord、Note Length 和 MIDI Effect Rack 會寫入音符。
 - 匯入報告會列出被省略的內容。
 - 在 Device View 中，機架會內嵌顯示其鏈中的裝置，Macro Map 模式（機架的 `映射` 按鈕）會把裝置參數交給巨集，與 Live 一樣。
