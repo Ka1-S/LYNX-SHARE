@@ -622,6 +622,7 @@ bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress
     render.tailSeconds = tailSecondsFor (options);
     render.trimPdc = options.trimPdc;
     render.hqAllPlugins = options.hqAllPlugins;
+    render.interpolation = options.resampling; // (round 190zb_c: FL's Quality › Resampling)
     render.pluginWarmUp = options.pluginWarmUp;
     render.exactSamples = exactFrames;
     render.keepOvers = true;
@@ -781,6 +782,7 @@ bool ExportJob::runMasterChannels (const std::function<bool (double)>& progress,
     render.tailSeconds = tailSecondsFor (options);
     render.trimPdc = options.trimPdc;
     render.hqAllPlugins = options.hqAllPlugins;
+    render.interpolation = options.resampling; // (round 190zb_c: FL's Quality › Resampling)
     render.pluginWarmUp = options.pluginWarmUp;
     render.exactSamples = exactFrames;
     render.keepOvers = true;
@@ -832,6 +834,7 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     render.tailSeconds = tailSecondsFor (options);
     render.trimPdc = options.trimPdc; // the latency as reported after the plugins' warm-up
     render.hqAllPlugins = options.hqAllPlugins;
+    render.interpolation = options.resampling; // (round 190zb_c: FL's Quality › Resampling)
     render.pluginWarmUp = options.pluginWarmUp;
     render.exactSamples = exactFrames; // (round 190gh: every stem as long as the mix)
     writtenFrames = 0;
@@ -1454,6 +1457,7 @@ bool StemPass::run (const std::function<bool (double)>& progress, juce::String& 
     render.tailSeconds = tailSecondsFor (options);
     render.trimPdc = options.trimPdc;
     render.hqAllPlugins = options.hqAllPlugins;
+    render.interpolation = options.resampling; // (round 190zb_c: FL's Quality › Resampling)
     render.pluginWarmUp = options.pluginWarmUp;
     render.shared = &shared;
     const auto rendered = engine.renderOffline (render);

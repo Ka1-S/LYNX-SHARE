@@ -541,6 +541,10 @@ inline constexpr Item items[] = {
     { "pianoRoll.undoItems", TR_NOOP ("Piano Roll"), TR_NOOP ("Undo in the Piano roll's Edit menu (LYNX)"),
       TR_NOOP ("The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here."),
       "ui-options.txt:pianoRollUndoItems" },
+    // round 190zb_c (audit G-audioDecode:6.0:bc876b, core/GaplessMp3.h): off by default (it changes an MP3's timing vs FL)
+    { "files.mp3Gapless", TR_NOOP ("Files"), TR_NOOP ("Gapless MP3 (trim encoder delay)"),
+      TR_NOOP ("MP3 samples added from now on play without the encoder's delay and the silent header frame, as most players and Ableton Live play them: about 51 ms earlier than in FL Studio, which keeps that delay. Projects already made keep their timing. Its only switch is here."),
+      "ui-options.txt:mp3GaplessNew" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 // FL Studio's sampler interpolation (REA_rodada69 §1): the read-position interpolators FL's native sampler channels and
 // audio clips use (and that FPC, Fruity Slicer and Slicex carry in their own copies): 2-point linear, 6-point
 // fifth-order polynomial ("6-point Hermite") and windowed sinc with 16…512 points. Quality = FL's interpolation index
@@ -15,6 +17,13 @@ namespace lynx::flrs
 {
 constexpr int liveQuality = 4;   // FL's playback default (24-point sinc)
 constexpr int renderQuality = 5; // FL's render dialog default (32-point sinc)
+// Round 190zb_c (G-audioExport e3c13c): the quality of the render running now: the export window's "Resampling" (FL's
+// QualityInterpolationCombo), set by AudioEngine::renderOffline; renderQuality when nothing changed it
+inline std::atomic<int>& renderQualityNow() noexcept
+{
+    static std::atomic<int> quality { renderQuality };
+    return quality;
+}
 
 // half-width of the kernel for an interpolation index (1 = linear, 3 = Hermite, ≥ 8 = sinc with 2·N points)
 int halfWidthFor (int quality) noexcept;

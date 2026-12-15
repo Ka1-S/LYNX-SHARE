@@ -2238,7 +2238,7 @@ public:
     {
         sampleRate = sr;
         preparedOffline = offlineRendering();
-        quality = preparedOffline ? flrs::renderQuality : flsettings::options().interpolation.load (std::memory_order_relaxed);
+        quality = preparedOffline ? flrs::renderQualityNow().load (std::memory_order_relaxed) : flsettings::options().interpolation.load (std::memory_order_relaxed);
         fadeStep = (float) (1.0 / (0.003 * sr)); // 3 ms
         updateModulation();
         allNotesOff();
@@ -2579,7 +2579,7 @@ public:
         // (an instrument prepared for an export keeps the export's quality, as before)
         if (! preparedOffline)
             quality = flsettings::options().interpolation.load (std::memory_order_relaxed);
-        target->kernel.setQuality (offlineRendering() ? flrs::renderQuality : quality);
+        target->kernel.setQuality (offlineRendering() ? flrs::renderQualityNow().load (std::memory_order_relaxed) : quality);
 
         // portamento (channel porta, inverted by the note): starts from the previous note's pitch
         // (FL's glide: porta ticks + 1 ticks at 96 PPQ, none under 1 tick; round 168l, core/ChannelPoly.h)

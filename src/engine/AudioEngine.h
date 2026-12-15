@@ -1354,6 +1354,8 @@ public:
         bool ditherShaping = true;
         // FL's "HQ for all plugins": render qualities and HQ switches on (off: the playback quality)
         bool hqAllPlugins = true;
+        // round 190zb_c: FL's Quality › Resampling, the sampler channels' interpolation (core/FlResampler.h index 1..9)
+        int interpolation = 5;
         // receives every rendered block after the PDC trim (left, right, frames), like `output` does
         std::function<void (const float*, const float*, int)> capture;
         // trim the delay compensation's latency as the plugins report it after the warm-up (adds to trimSamples)
