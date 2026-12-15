@@ -17,6 +17,10 @@
 //                                                  (the device callback's path: AudioEngine::injectMidiInput) while it
 //                                                  records in real time at 64 / 256 / 1024 samples: note time error vs
 //                                                  the render clock, velocity, note-off pairing
+//   ... --midiintiming out.json --port NAME        (round 190zm) the same through a real MIDI port pair (loopMIDI): sent on
+//                                                  the output NAME, received from the input NAME (JUCE's MidiInput, its
+//                                                  time stamps) into the engine's MIDI device callback; plus the port's own
+//                                                  latency / jitter per message and a CC 1 ramp (values, order, timing)
 //   LYNX --metrotiming out.json                    metronome clicks vs the beat grid and count-in lengths (live engine)
 //   LYNX --linkprobe out.tsv [seconds] [tempoAt]   LYNX's Link (engine/AbletonLink, as the engine drives it: beginBlock per
 //                                                  simulated 64-frame callback at 48 kHz, real time) against a peer in
@@ -930,13 +934,43 @@ struct Sent
     bool on = true;
 };
 
-juce::var runMidiCase (int block, bool compensate, int notes, int bpm)
+// round 190zm: a real port's input, logged (arrival time, JUCE's stamp, bytes) and passed on to the engine's MIDI device
+// callback (AudioEngine::handleIncomingMidiMessage, the path AudioDeviceManager's MIDI callbacks take)
+struct PortTap final : juce::MidiInputCallback
+{
+    struct Got
+    {
+        double arrivalMs = 0.0, stampMs = 0.0;
+        std::uint8_t b[3] {};
+    };
+    AudioEngine* target = nullptr;
+    std::vector<Got> got = std::vector<Got> (8192);
+    std::atomic<int> count { 0 };
+    void handleIncomingMidiMessage (juce::MidiInput* source, const juce::MidiMessage& m) override
+    {
+        const auto now = juce::Time::getMillisecondCounterHiRes();
+        if (const auto i = count.load (std::memory_order_relaxed); i < (int) got.size() && m.getRawDataSize() <= 3)
+        {
+            auto& g = got[(std::size_t) i];
+            g.arrivalMs = now;
+            g.stampMs = m.getTimeStamp() * 1000.0;
+            std::memcpy (g.b, m.getRawData(), (std::size_t) m.getRawDataSize());
+            count.store (i + 1, std::memory_order_release);
+        }
+        if (target != nullptr)
+            target->midiFromDevice (source, m);
+    }
+};
+
+juce::var runMidiCase (int block, bool compensate, int notes, int bpm, const juce::String& port = {})
 {
     auto r = obj();
     put (r, "block", block);
     put (r, "rate", 48000);
     put (r, "bpm", bpm);
     put (r, "compensate_output", compensate);
+    if (port.isNotEmpty())
+        put (r, "port", port);
     cfg.rate = 48000.0;
     cfg.block = block;
     cfg.inputs = 0;
@@ -1001,6 +1035,32 @@ juce::var runMidiCase (int block, bool compensate, int notes, int bpm)
         }
         std::stable_sort (plan.begin(), plan.end(), [] (const Sent& a, const Sent& b) { return a.ms < b.ms; });
     }
+    // round 190zm: a real port pair (loopMIDI): out -> the port -> in -> the engine
+    std::unique_ptr<juce::MidiOutput> portOut;
+    std::unique_ptr<juce::MidiInput> portIn;
+    PortTap tap;
+    tap.target = &e;
+    if (port.isNotEmpty())
+    {
+        for (const auto& d : juce::MidiOutput::getAvailableDevices())
+            if (d.name == port && portOut == nullptr)
+                portOut = juce::MidiOutput::openDevice (d.identifier);
+        for (const auto& d : juce::MidiInput::getAvailableDevices())
+            if (d.name == port && portIn == nullptr)
+                portIn = juce::MidiInput::openDevice (d.identifier, &tap);
+        if (portOut == nullptr || portIn == nullptr)
+        {
+            put (r, "error", "MIDI port not found: " + port + (portOut == nullptr ? " (output)" : " (input)"));
+            e.stop();
+            e.setRecording (false);
+            e.closeStandInDevice();
+            return r;
+        }
+        portIn->start();
+    }
+    // the CC 1 ramp after the notes (port runs only): 0..127..0, one value every 4 ms
+    std::vector<double> ccSentMs;
+    std::vector<int> ccSentValue;
     std::vector<Sent> sent (plan.size());
     std::atomic<bool> done { false };
     std::thread sender ([&] {
@@ -1011,9 +1071,26 @@ juce::var runMidiCase (int block, bool compensate, int notes, int bpm)
             const auto now = juce::Time::getMillisecondCounterHiRes();
             auto m = plan[i].on ? juce::MidiMessage::noteOn (1, plan[i].key, (juce::uint8) plan[i].velocity) : juce::MidiMessage::noteOff (1, plan[i].key);
             m.setTimeStamp (now * 0.001); // (as JUCE's MIDI inputs stamp: getMillisecondCounterHiRes / 1000)
-            e.injectMidiInput (m);
+            if (portOut != nullptr)
+                portOut->sendMessageNow (m);
+            else
+                e.injectMidiInput (m);
             sent[i] = plan[i];
             sent[i].ms = now;
+        }
+        if (portOut != nullptr)
+        {
+            const auto rampStart = Clock::now() + std::chrono::milliseconds (100);
+            for (int k = 0; k < 255; ++k)
+            {
+                std::this_thread::sleep_until (rampStart + std::chrono::duration_cast<Clock::duration> (std::chrono::duration<double, std::milli> (4.0 * k)));
+                const auto value = k <= 127 ? k : 254 - k;
+                const auto now = juce::Time::getMillisecondCounterHiRes();
+                portOut->sendMessageNow (juce::MidiMessage::controllerEvent (1, 1, value));
+                ccSentMs.push_back (now);
+                ccSentValue.push_back (value);
+            }
+            juce::Thread::sleep (200);
         }
         done = true;
     });
@@ -1026,6 +1103,57 @@ juce::var runMidiCase (int block, bool compensate, int notes, int bpm)
     pump (e, 30);
     e.setRecording (false);
     pump (e, 10);
+    if (portIn != nullptr)
+    {
+        portIn->stop();
+        // the port alone: every message in order (sent i-th = received i-th), latency send -> arrival and send -> stamp
+        const auto got = tap.count.load (std::memory_order_acquire);
+        std::vector<double> noteArrive, noteStamp, ccArrive, ccStamp;
+        int noteGot = 0, ccGot = 0, ccValueErrors = 0, orderErrors = 0;
+        std::size_t ni = 0, ci = 0;
+        for (int k = 0; k < got; ++k)
+        {
+            const auto& g = tap.got[(std::size_t) k];
+            const auto status = g.b[0] & 0xf0;
+            if (status == 0x90 || status == 0x80)
+            {
+                if (ni < sent.size())
+                {
+                    const auto& x = sent[ni++];
+                    const auto wantStatus = x.on ? 0x90 : 0x80;
+                    if (status != wantStatus || g.b[1] != (std::uint8_t) x.key)
+                        ++orderErrors;
+                    noteArrive.push_back (g.arrivalMs - x.ms);
+                    noteStamp.push_back (g.stampMs - x.ms);
+                }
+                ++noteGot;
+            }
+            else if (status == 0xb0 && g.b[1] == 1)
+            {
+                if (ci < ccSentMs.size())
+                {
+                    ccValueErrors += g.b[2] != (std::uint8_t) ccSentValue[ci] ? 1 : 0;
+                    ccArrive.push_back (g.arrivalMs - ccSentMs[ci]);
+                    ccStamp.push_back (g.stampMs - ccSentMs[ci]);
+                    ++ci;
+                }
+                ++ccGot;
+            }
+        }
+        auto p = obj();
+        put (p, "messages_received", got);
+        put (p, "note_messages_sent", (int) sent.size());
+        put (p, "note_messages_received", noteGot);
+        put (p, "note_order_errors", orderErrors);
+        put (p, "note_send_to_arrival_ms", stats (noteArrive));
+        put (p, "note_send_to_stamp_ms", stats (noteStamp));
+        put (p, "cc1_sent", (int) ccSentMs.size());
+        put (p, "cc1_received", ccGot);
+        put (p, "cc1_value_errors", ccValueErrors);
+        put (p, "cc1_send_to_arrival_ms", stats (ccArrive));
+        put (p, "cc1_send_to_stamp_ms", stats (ccStamp));
+        put (r, "port_measure", p);
+    }
     put (r, "late_device_blocks", shared.lateBlocks.load());
     e.closeStandInDevice();
     // the truth: the render clock. Frame f is "now" at t0 + f / rate (the device's steady pace); its song tick comes
@@ -1126,7 +1254,7 @@ juce::var runMidiCase (int block, bool compensate, int notes, int bpm)
     return r;
 }
 
-int runMidiInTiming (const juce::File& out, int notes)
+int runMidiInTiming (const juce::File& out, int notes, const juce::String& port = {})
 {
     auto root = obj();
     put (root, "tool", "LYNX --midiintiming (src/engine/AuditW6F.cpp, round 190wy)");
@@ -1135,11 +1263,13 @@ int runMidiInTiming (const juce::File& out, int notes)
                          "plays; recorded note start vs the render clock (device frame at the stamp, mapped to ticks by the block log; "
                          "with output compensation on, one output buffer earlier = what was heard)");
     put (root, "date", juce::Time::getCurrentTime().toISO8601 (true));
+    if (port.isNotEmpty())
+        put (root, "port", port + " (round 190zm: sent on this MIDI output, received on the MIDI input of the same name)");
     juce::Array<juce::var> results;
     for (int block : { 64, 256, 1024 })
         for (bool comp : { false, true })
         {
-            auto r = runMidiCase (block, comp, notes, 120);
+            auto r = runMidiCase (block, comp, notes, 120, port);
             results.add (r);
             std::printf ("midi block %d comp %d: on p99 %.3f ms median %.3f matched %d/%d\n", block, comp ? 1 : 0,
                          (double) r.getProperty ("note_on_error_ms", {}).getProperty ("abs_p99", -1.0),
@@ -1149,7 +1279,7 @@ int runMidiInTiming (const juce::File& out, int notes)
             writeJson (out, root);
         }
     // tick resolution check: the same at 240 bpm (one tick = 0.26 ms) for the 64 buffer
-    auto r = runMidiCase (64, false, notes, 240);
+    auto r = runMidiCase (64, false, notes, 240, port);
     results.add (r);
     put (root, "cases", results);
     writeJson (out, root);
@@ -1430,7 +1560,7 @@ int runF (const juce::StringArray& args)
         return runRecRecover (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()));
     }
     if (args.contains ("--midiintiming"))
-        return runMidiInTiming (juce::File (argAfter (args, "--midiintiming")), argAfter (args, "--notes", "150").getIntValue());
+        return runMidiInTiming (juce::File (argAfter (args, "--midiintiming")), argAfter (args, "--notes", "150").getIntValue(), argAfter (args, "--port"));
     if (args.contains ("--linkprobe"))
     {
         const auto i = args.indexOf ("--linkprobe");

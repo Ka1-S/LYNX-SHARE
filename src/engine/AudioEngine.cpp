@@ -2638,7 +2638,7 @@ takes::Latency AudioEngine::currentLatency() const
     return l;
 }
 
-juce::String AudioEngine::startLatencyPing()
+juce::String AudioEngine::startLatencyPing (float clickLevel)
 {
     auto* device = deviceManager.getCurrentAudioDevice();
     if (device == nullptr)
@@ -2668,7 +2668,7 @@ juce::String AudioEngine::startLatencyPing()
     pingInput = slotOf (device->getActiveInputChannels(), in);
     pingOutputs = { slotOf (device->getActiveOutputChannels(), out), slotOf (device->getActiveOutputChannels(), out + 1) };
     const auto rate = device->getCurrentSampleRate() > 0.0 ? device->getCurrentSampleRate() : 48000.0;
-    ping.start (8, juce::jmax (4096, (int) (rate / 4.0)), 0.5f);
+    ping.start (8, juce::jmax (4096, (int) (rate / 4.0)), clickLevel);
     return {};
 }
 
