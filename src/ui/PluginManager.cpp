@@ -47,6 +47,7 @@ juce::String statusText (prefs::PluginStatus s)
     {
         case prefs::PluginStatus::failed: return tr ("Failed to load");
         case prefs::PluginStatus::missingFile: return tr ("File not found");
+        case prefs::PluginStatus::notVerified: return tr ("Not verified"); // (round 190zb_c: found by a fast scan)
         case prefs::PluginStatus::ok: break;
     }
     return trc ("@plugin status: OK");
@@ -169,6 +170,15 @@ public:
         for (auto* b : { &scanNew, &rescanAll, &stop, &foldersButton, &addFile })
             addAndMakeVisible (b);
         addChildComponent (skip);
+        verifyBox.setToggleState (! persistent || host.verifyPlugins(), juce::dontSendNotification);
+        verifyBox.setTooltip (tr ("Retrieve more information from each plugin. This can take a long time!") + "\n"
+                              + tr ("Off: a fast scan lists the new plugin files without loading them (VST3 plugins that carry their own description become usable at once)."));
+        verifyBox.onClick = [this] {
+            if (persistent)
+                host.setVerifyPlugins (verifyBox.getToggleState());
+        };
+        verifyBox.setComponentID ("pluginManager.verify");
+        addAndMakeVisible (verifyBox);
         skip.setTooltip (tr ("Stop waiting for this plugin's window. It is listed as failed: right-click > Try again to answer its window later."));
         scanNew.setColour (juce::TextButton::buttonColourId, theme::colour::accent);
         scanNew.setColour (juce::TextButton::textColourOffId, theme::colour::onAccent);
@@ -246,6 +256,8 @@ public:
         foldersButton.setBounds (bottom.removeFromRight (140));
         bottom.removeFromRight (16);
         scanNew.setBounds (bottom.removeFromLeft (170));
+        bottom.removeFromLeft (8);
+        verifyBox.setBounds (bottom.removeFromLeft (juce::jlimit (110, 190, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::body), verifyBox.getButtonText()) + 40)));
         bottom.removeFromLeft (8);
         rescanAll.setBounds (bottom.removeFromLeft (120));
         bottom.removeFromLeft (8);
@@ -325,8 +337,23 @@ private:
             r.status = prefs::PluginStatus::failed;
             rows.push_back (r);
         }
+        // round 190zb_c (H-scan ac4ab4): the files a fast scan found and no scan has examined yet
+        for (const auto& f : host.unverifiedFiles())
+            rows.push_back (unverifiedRow (f));
         refilter();
     }
+
+public:
+    static prefs::PluginRow unverifiedRow (const juce::String& f)
+    {
+        prefs::PluginRow r;
+        r.name = juce::File::createFileWithoutCheckingPath (f).getFileNameWithoutExtension().toStdString();
+        r.format = scanpolicy::formatOfFile (f.toStdString());
+        r.file = f.toStdString();
+        r.status = prefs::PluginStatus::notVerified;
+        return r;
+    }
+private:
 
     void refilter()
     {
@@ -347,7 +374,8 @@ private:
 
         int instruments = 0, effects = 0, failed = 0;
         for (const auto& r : rows)
-            (r.status != prefs::PluginStatus::ok ? failed : r.instrument ? instruments : effects)++;
+            if (r.status != prefs::PluginStatus::notVerified) // (round 190zb_c: not counted until examined)
+                (r.status != prefs::PluginStatus::ok ? failed : r.instrument ? instruments : effects)++;
         count.setText (tr ("{0} instruments, {1} effects, {2} with problems", { juce::String (instruments), juce::String (effects), juce::String (failed) }),
                        juce::dontSendNotification);
     }
@@ -408,7 +436,7 @@ private:
             case nameColumn: text (u8 (r->name), ok && ! r->hidden ? theme::colour::textPrimary : theme::colour::textSecondary); break;
             case vendorColumn: text (u8 (r->vendor), theme::colour::textSecondary); break;
             case typeColumn:
-                text (r->status == prefs::PluginStatus::failed ? juce::String ("-") : r->instrument ? tr ("Instrument") : tr ("Effect"),
+                text (r->status == prefs::PluginStatus::failed || r->status == prefs::PluginStatus::notVerified ? juce::String ("-") : r->instrument ? tr ("Instrument") : tr ("Effect"),
                       theme::colour::textSecondary);
                 break;
             case formatColumn: text (u8 (r->format), theme::colour::textSecondary); break;
@@ -435,7 +463,10 @@ private:
             }
             case statusColumn:
             {
-                const auto colour = ok ? theme::colour::ledOn : r->status == prefs::PluginStatus::failed ? theme::colour::accent : theme::colour::warning;
+                const auto colour = ok                                               ? theme::colour::ledOn
+                                    : r->status == prefs::PluginStatus::failed      ? theme::colour::accent
+                                    : r->status == prefs::PluginStatus::notVerified ? theme::colour::textDisabled
+                                                                                    : theme::colour::warning;
                 g.setColour (colour);
                 g.fillEllipse (8.0f, height * 0.5f - 3.5f, 7.0f, 7.0f);
                 g.setColour (ok ? theme::colour::textSecondary : colour);
@@ -524,6 +555,8 @@ public:
         // round 190yi (notes B33, 190wt error-text item 10): the missing file's cell says what to do next too
         if (column == statusColumn && r->status == prefs::PluginStatus::missingFile)
             return tr ("This file is no longer there (moved, renamed or uninstalled). Find new plugins finds it in its new place; right-click > Remove from the list drops this row.");
+        if (column == statusColumn && r->status == prefs::PluginStatus::notVerified)
+            return tr ("Found by a fast scan: not examined yet, so it is not in the plugin lists. Find new plugins with Verify plugins on, or right-click > Verify (scan this file now).");
         return u8 (r->file);
     }
 
@@ -596,6 +629,11 @@ public:
             // (issue #429, round 190vm: one name, the tick shows the state)
             menu.addItem (tr ("Hide from the plugin lists"), true, r->hidden, [this, row] { toggleHidden (row); });
         }
+        if (r->status == prefs::PluginStatus::notVerified) // (round 190zb_c)
+            menu.addItem (tr ("Verify (scan this file now)"), persistent && ! host.backgroundScan().running, false, [this, file] {
+                host.startBackgroundScanOfFiles (juce::StringArray { file });
+                updateScan();
+            });
         if (r->status == prefs::PluginStatus::failed)
             menu.addItem (tr ("Try again (scan this file now)"), persistent && ! host.backgroundScan().running, false, [this, file] {
                 host.forgetFile (file);
@@ -629,7 +667,13 @@ private:
             return;
         if (all)
             host.forgetAll();
-        host.startBackgroundScan();
+        // round 190zb_c (H-scan ac4ab4): FL's "Verify plugins" off = its fast scan (Find new plugins only; Rescan all
+        // always examines every file)
+        fastRunning = ! all && ! verifyBox.getToggleState();
+        if (fastRunning)
+            host.startBackgroundFastScan();
+        else
+            host.startBackgroundScan();
         reload();
         updateScan();
     }
@@ -674,6 +718,12 @@ private:
 
 public:
     juce::String shotWaitingFor, shotReason; // (round 190wx: --round190wxshot)
+    void addRowForShot (prefs::PluginRow r)
+    {
+        rows.push_back (std::move (r));
+        refilter();
+    }
+    void setVerifyForShot (bool on) { verifyBox.setToggleState (on, juce::dontSendNotification); }
 
     void updateScan()
     {
@@ -693,6 +743,7 @@ public:
         stop.setEnabled (state.running);
         skip.setVisible (state.waitingForWindow);
         scanNew.setEnabled (persistent && ! state.running);
+        verifyBox.setEnabled (! state.running);
         rescanAll.setEnabled (persistent && ! state.running);
         addFile.setEnabled (persistent && ! state.running);
         if (state.waitingForWindow) // round 190wx (C13): as in FL Studio, the scan waits for the user
@@ -725,6 +776,14 @@ public:
         {
             lastFinished = state.finished;
             reload();
+            if (fastRunning) // FL's box when its fast scan ends ("Fast scan completed|...", FLEngine 0xd93a14)
+            {
+                fastRunning = false;
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Fast scan completed"),
+                                                        tr ("The plugins found in the plugin folders have been added to the list. Plugins have not been verified as "
+                                                            "working: the ones marked Not verified are examined by Find new plugins with Verify plugins on."),
+                                                        {}, this);
+            }
         }
         else if (state.running && ++ticks % 8 == 0)
             reload(); // show what was found so far
@@ -738,6 +797,7 @@ public:
     std::vector<int> visible;
     prefs::PluginFilter filter = prefs::PluginFilter::all;
     int lastFinished = 0, ticks = 0;
+    bool fastRunning = false; // (round 190zb_c)
     double progressValue = 0.0;
 
     juce::TextEditor search;
@@ -748,6 +808,8 @@ public:
     juce::ProgressBar progress { progressValue };
     juce::TextButton scanNew { tr ("Find new plugins") }, rescanAll { tr ("Rescan all...") }, stop { tr ("Stop") }, skip { tr ("Skip") },
         foldersButton { tr ("Plugin folders...") }, addFile { tr ("Add plugin file...") };
+    // round 190zb_c (H-scan ac4ab4): FL Plugin Manager's chkVerifyPlugins, beside its "Find installed plugins" button
+    juce::ToggleButton verifyBox { tr ("Verify plugins") };
     std::unique_ptr<juce::FileChooser> chooser;
 };
 } // namespace
@@ -756,7 +818,7 @@ void showPluginManager (AudioEngine& engine, std::function<void()> onFolders)
 {
     // round 190yl (audit C-pluginManager 7eb558): resizable, no smaller than its top row of filters needs
     if (auto* w = openToolWindow (std::make_unique<PluginManagerPanel> (engine, true, std::move (onFolders)), tr ("Plugin manager"), "plugin-manager", true))
-        w->setResizeLimits (820, 420, 8192, 8192);
+        w->setResizeLimits (960, 420, 8192, 8192); // (round 190zb_c: 960 with the Verify plugins box in the bottom row)
 }
 
 std::unique_ptr<juce::Component> makePluginManagerPanel (AudioEngine& engine, bool persistent, std::function<void()> onFolders)
@@ -781,6 +843,16 @@ std::unique_ptr<juce::Component> makePluginManagerPanelForShot (AudioEngine& eng
     panel->shotWaitingFor = waitingFor;
     panel->shotReason = failedReason;
     panel->updateScan();
+    panel->resized();
+    return panel;
+}
+
+// round 190zb_c: the panel with one "Not verified" row and Verify plugins off (--formats190zbcshot)
+std::unique_ptr<juce::Component> makePluginManagerPanelForFastScanShot (AudioEngine& engine)
+{
+    auto panel = std::make_unique<PluginManagerPanel> (engine, false, std::function<void()> {});
+    panel->addRowForShot (PluginManagerPanel::unverifiedRow ("C:\\Program Files\\Steinberg\\VstPlugins\\OldSynth.dll"));
+    panel->setVerifyForShot (false);
     panel->resized();
     return panel;
 }

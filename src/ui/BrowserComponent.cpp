@@ -1,6 +1,7 @@
 #include "ui/TiltViewport.h"
 #include "engine/SafeText.h"
 #include "engine/SafeWrite.h"
+#include "ui/GroovePoolComponent.h" // round 190zb_c: .agr files
 #include "ui/TypeAhead.h"
 #include "ui/DemoMode.h" // round 190pl
 #include "ui/PluginPresetMenu.h"
@@ -125,7 +126,7 @@ bool isAudio (const juce::File& f)
 
 bool isListed (const juce::File& f)
 {
-    return SampleLibrary::isSampleFile (f) || f.hasFileExtension ("mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;mod;xm;s3m;it;mmp;mmpz"); // (audio: core/SampleFiles.h, round 190vh)
+    return SampleLibrary::isSampleFile (f) || f.hasFileExtension ("mid;midi;lynx;flp;als;flm;fst;sf2;sf3;sfz;dwp;dwb;gig;nki;dspreset;exs;agr;mod;xm;s3m;it;mmp;mmpz"); // (round 190zb_c: + .dspreset, .exs, .agr; audio: core/SampleFiles.h, round 190vh)
 }
 
 constexpr int maxResults = 500;
@@ -199,7 +200,7 @@ Icon iconFor (const juce::File& f, bool folder)
         return Icon::pianoRoll;
     if (f.hasFileExtension ("lynx;flp;als;flm;mmp;mmpz")) // (round 190tx: LMMS projects)
         return Icon::project;
-    if (f.hasFileExtension ("fst;sf2;sf3;sfz;lynxpreset;fxp;fxb;vstpreset;adv;adg;dwp;dwb;gig;nki")) // (round 190hr: Live device / rack presets; round 190ii: sampler instruments; 190sx: Kontakt)
+    if (f.hasFileExtension ("fst;sf2;sf3;sfz;lynxpreset;fxp;fxb;vstpreset;adv;adg;dwp;dwb;gig;nki;dspreset;exs")) // (round 190hr: Live device / rack presets; round 190ii: sampler instruments; 190sx: Kontakt)
         return Icon::preset;
     return Icon::file;
 }
@@ -236,9 +237,11 @@ juce::String rowHint (const juce::File& f, bool folder, bool expanded)
         return tr ("SFZ instrument: [LMB] preview  [2xLMB] new LYNX Soundfont channel (or into the selected one)  drag to the Channel Rack");
     if (f.hasFileExtension ("sf2;sf3;sfz"))
         return tr ("SoundFont: [LMB] preview its first preset  [2xLMB] new LYNX Soundfont channel (or into the selected one)  drag to the Channel Rack");
+    if (f.hasFileExtension ("agr")) // (round 190zb_c, G-grooveFiles)
+        return tr ("Groove file: [2xLMB] add it to the Groove Pool  drag onto the Groove Pool");
     if (isSamplerInstrumentFile (f))
-        return tr ("Sampler instrument (DirectWave, GigaStudio, Kontakt): [2xLMB] new DirectWave channel  [Enter] into the selected DirectWave channel  "
-                   "drag to the Channel Rack");
+        return tr ("Sampler instrument (DirectWave, GigaStudio, Kontakt, Decent Sampler, EXS24): [2xLMB] new DirectWave channel  [Enter] into the selected "
+                   "DirectWave channel  drag to the Channel Rack"); // (round 190zb_c: + .dspreset, .exs)
     return {};
 }
 
@@ -7794,6 +7797,11 @@ void BrowserComponent::openFile (const juce::File& file)
     if (isSamplerInstrumentFile (file))
     {
         openSamplerInstrumentFile (engine, file); // (round 190ii, issue #149: a new DirectWave channel)
+        return;
+    }
+    if (file.hasFileExtension ("agr")) // round 190zb_c (G-grooveFiles): a groove file into the project's Groove Pool
+    {
+        importGrooveFile (engine, file);
         return;
     }
     if (isAudio (file) && file.hasFileExtension ("speech"))

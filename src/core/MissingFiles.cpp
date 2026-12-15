@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <set>
 #include <type_traits>
 
@@ -244,6 +245,91 @@ int relocateByName (std::vector<MissingFile>& missing, const std::vector<std::st
         found += best > 0 ? 1 : 0;
     }
     return found;
+}
+
+std::vector<std::string> rankCandidates (const MissingFile& missing, const std::vector<std::string>& found, const FactsReader& facts,
+                                         std::size_t limit)
+{
+    struct Ranked
+    {
+        const std::string* path;
+        bool disagrees;
+        int agrees, score;
+        std::size_t order;
+    };
+    const auto& e = missing.expected;
+    const bool anyKnown = e.size >= 0 || e.modified >= 0 || ! e.hash.empty();
+    std::vector<Ranked> ranked;
+    std::set<std::string> seen;
+    for (std::size_t i = 0; i < found.size(); ++i)
+    {
+        const auto score = relocationScore (missing.path, found[i]);
+        if (score <= 0 || ! seen.insert (pathKey (found[i])).second)
+            continue;
+        Ranked r { &found[i], false, 0, score, i };
+        if (anyKnown && facts)
+        {
+            const auto f = facts (found[i], ! e.hash.empty());
+            if (! e.hash.empty() && ! f.hash.empty())
+            {
+                if (f.hash == e.hash) r.agrees += 4;
+                else r.disagrees = true;
+            }
+            if (e.size >= 0 && f.size >= 0)
+            {
+                if (f.size == e.size) r.agrees += 2;
+                else r.disagrees = true;
+            }
+            if (e.modified >= 0 && f.modified >= 0 && f.modified == e.modified)
+                r.agrees += 1;
+        }
+        ranked.push_back (r);
+    }
+    std::stable_sort (ranked.begin(), ranked.end(), [] (const Ranked& a, const Ranked& b) {
+        if (a.disagrees != b.disagrees) return ! a.disagrees;
+        if (a.agrees != b.agrees) return a.agrees > b.agrees;
+        if (a.score != b.score) return a.score > b.score;
+        return a.order < b.order;
+    });
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < ranked.size() && (limit == 0 || i < limit); ++i)
+        out.push_back (*ranked[i].path);
+    return out;
+}
+
+int collectCandidates (std::vector<MissingFile>& missing, const std::vector<std::string>& found, const FactsReader& facts, bool place)
+{
+    std::map<std::string, std::vector<std::string>> byName; // (only the files with a missing file's name are ranked)
+    for (const auto& c : found)
+        byName[pathKey (pathFileName (c))].push_back (c);
+    int with = 0;
+    for (auto& m : missing)
+    {
+        if (m.skipped)
+            continue;
+        const auto it = byName.find (pathKey (pathFileName (m.path)));
+        const auto previousBest = m.candidates.empty() ? std::string() : m.candidates.front();
+        m.candidates = it == byName.end() ? std::vector<std::string>() : rankCandidates (m, it->second, facts);
+        if (m.candidates.empty())
+            continue;
+        ++with;
+        if (place && (m.found.empty() || pathKey (m.found) == pathKey (previousBest)))
+            m.found = m.candidates.front();
+    }
+    return with;
+}
+
+std::string contentHash (const void* data, std::size_t size)
+{
+    std::uint64_t h = 14695981039346656037ull;
+    const auto* p = static_cast<const unsigned char*> (data);
+    for (std::size_t i = 0; i < size; ++i)
+        h = (h ^ p[i]) * 1099511628211ull;
+    static const char* digits = "0123456789abcdef";
+    std::string out (16, '0');
+    for (int i = 15; i >= 0; --i, h >>= 4)
+        out[(std::size_t) i] = digits[h & 15];
+    return out;
 }
 
 std::vector<std::string> searchFolderForMissing (const std::vector<MissingFile>& missing, const std::string& folder,

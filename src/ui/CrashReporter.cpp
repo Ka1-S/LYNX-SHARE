@@ -9,6 +9,7 @@
 #include <mutex>
 #include <optional>
 
+#include "core/SandboxOffer.h"
 #include "platform/CrashGuard.h"
 #include "platform/Paths.h"
 #include "engine/PluginHost.h"
@@ -734,6 +735,8 @@ public:
         }
         if (separatePlugin.isNotEmpty())
             separate.setBounds (r.removeFromTop (24));
+        if (everyShown) // (round 190zb_b)
+            every.setBounds (r.removeFromTop (24));
         fileNames.setBounds (r.removeFromTop (24));
         if (! manual)
             always.setBounds (r.removeFromTop (24));
@@ -766,6 +769,33 @@ public:
             g.setColour (theme::colour::accent);
             g.fillRect (updateStrip.withWidth (3).reduced (0, 3));
         }
+    }
+
+    // round 190zb_b: the one-time "every plugin in a separate process" choice (not ticked)
+    void offerEvery (std::function<void()> apply)
+    {
+        onEvery = std::move (apply);
+        everyShown = onEvery != nullptr;
+        every.setButtonText (tr ("Run every plugin in a separate process from now on (safest; uses more memory)"));
+        every.setToggleState (false, juce::dontSendNotification);
+        every.setColour (juce::ToggleButton::textColourId, theme::colour::textPrimary);
+        every.setColour (juce::ToggleButton::tickColourId, theme::colour::accent);
+        addChildComponent (every);
+        every.setVisible (everyShown);
+        if (getWidth() > 0)
+            resizeToFit();
+        resized();
+    }
+
+    // round 190zb_b (tests, shots): "plugin", "every", "plugin+every" or ""
+    juce::String separateChoicesForTest() const
+    {
+        juce::StringArray out;
+        if (separatePlugin.isNotEmpty())
+            out.add ("plugin");
+        if (everyShown)
+            out.add ("every");
+        return out.joinIntoString ("+");
     }
 
     // round 190xd (tests): what the update strip says now ("" when it is hidden)
@@ -812,7 +842,7 @@ private:
 
     void resizeToFit()
     {
-        const int rows = (manual ? 20 + 90 + 6 + 20 + 26 + 8 + 24 : 0) + (separatePlugin.isNotEmpty() ? 24 : 0) + 24 + (manual ? 0 : 24);
+        const int rows = (manual ? 20 + 90 + 6 + 20 + 26 + 8 + 24 : 0) + (separatePlugin.isNotEmpty() ? 24 : 0) + (everyShown ? 24 : 0) + 24 + (manual ? 0 : 24);
         const int height = ui::dialog::titleRowHeight + 1 + 16 + messageHeight() + 8 + (offerShown ? updateStripHeight + 8 : 0) + rows + 10 + 30 + 8 + 26
                            + (previewShown ? 10 + 320 : 0) + 16;
         setSize (getWidth(), height);
@@ -870,6 +900,9 @@ private:
         if (separatePlugin.isNotEmpty() && separate.getToggleState() && onSeparate)
             onSeparate();
         separatePlugin.clear();
+        if (everyShown && every.getToggleState() && onEvery) // (round 190zb_b)
+            onEvery();
+        onEvery = nullptr;
     }
 
     void finish (bool sendIt)
@@ -900,9 +933,9 @@ private:
 
     Session session;
     juce::String separatePlugin;
-    std::function<void()> onSeparate;
+    std::function<void()> onSeparate, onEvery;
     juce::AudioDeviceManager* devices;
-    bool manual, previewShown = false, offerShown = false;
+    bool manual, previewShown = false, offerShown = false, everyShown = false;
     juce::Rectangle<int> updateStrip;
     juce::Label updateText;
     juce::TextButton updateNow;
@@ -910,7 +943,7 @@ private:
     juce::String json;
     juce::Label titleLabel, message, descriptionLabel, emailLabel;
     juce::TextEditor description, email, preview;
-    juce::ToggleButton separate, fileNames, always, attach;
+    juce::ToggleButton separate, every, fileNames, always, attach;
     juce::TextButton sendButton, showButton, cancelButton, githubButton, folderButton;
 };
 
@@ -932,6 +965,120 @@ void showStartupDialog (const Session& session, const juce::String& notice, cons
                         juce::AudioDeviceManager* devices)
 {
     launch (std::make_unique<ReportPanel> (session, notice, separatePlugin, std::move (onSeparate), devices, false), tr ("LYNX SHARE closed unexpectedly"));
+}
+
+// ================================================================================================================
+// round 190zb_b: the separate-process offer after a crash in a plugin
+// ================================================================================================================
+namespace
+{
+juce::File offerMadeFile() { return PluginHost::settingsFolder().getChildFile (sandboxoffer::offerMadeFile); }
+} // namespace
+
+SeparateOffer separateOfferAfterCrash (const Session& session, const juce::String& editorPlugin, const juce::String& crashedPlugin)
+{
+    sandboxoffer::Facts facts;
+    facts.editorPlugin = utf8 (editorPlugin.trim());
+    facts.crashedPlugin = utf8 (crashedPlugin.trim());
+    const auto name = editorPlugin.trim().isNotEmpty() ? editorPlugin.trim() : crashedPlugin.trim();
+    std::vector<std::string> lines;
+    for (const auto& line : session.plugins)
+        lines.push_back (utf8 (line));
+    facts.format = sandboxoffer::formatOf (lines, utf8 (name));
+    facts.sandboxOn = pluginSandboxEnabled();
+    facts.crashProneOn = crashProneSeparate();
+    facts.alwaysSeparate = pluginAlwaysSeparate (name);
+    facts.everyOfferMade = offerMadeFile().exists();
+    const auto decided = sandboxoffer::decide (facts);
+    SeparateOffer offer;
+    offer.plugin = fromUtf8 (decided.plugin);
+    offer.offerPlugin = decided.offerPlugin;
+    offer.offerEvery = decided.offerEvery;
+    offer.vst2 = decided.vst2;
+    offer.separateAnyway = decided.separateAnyway;
+    if (offer.offerEvery) // (once per profile: made now, whatever the answer)
+        safewrite::replaceWithText (offerMadeFile(), "offered " + juce::Time::getCurrentTime().toISO8601 (true) + " after a crash in " + offer.plugin + "\n");
+    return offer;
+}
+
+juce::String separateOfferNote (const SeparateOffer& offer)
+{
+    if (! offer.vst2 || offer.plugin.isEmpty())
+        return {};
+    return tr ("{0} is a VST2 plugin: the format has no safe way for a plugin to fail, so it may crash again. In a separate process "
+               "only the plugin stops.",
+               { offer.plugin });
+}
+
+void applySeparateOffer (const SeparateOffer& offer, bool plugin, bool every)
+{
+    if (plugin && offer.offerPlugin && offer.plugin.isNotEmpty())
+        setPluginAlwaysSeparate (offer.plugin, true);
+    if (every && offer.offerEvery && ! pluginSandboxEnabled())
+        setPluginSandboxMode (SandboxMode::perPluginType);
+}
+
+void showStartupDialog (const Session& session, const juce::String& notice, const SeparateOffer& offer, juce::AudioDeviceManager* devices)
+{
+    auto panel = std::make_unique<ReportPanel> (session, notice, offer.offerPlugin ? offer.plugin : juce::String(),
+                                                [offer] { applySeparateOffer (offer, true, false); }, devices, false);
+    if (offer.offerEvery)
+        panel->offerEvery ([offer] { applySeparateOffer (offer, false, true); });
+    launch (std::move (panel), tr ("LYNX SHARE closed unexpectedly"));
+}
+
+void showSeparateOfferBox (const juce::String& notice, const SeparateOffer& offer)
+{
+    auto options = juce::MessageBoxOptions()
+                       .withIconType (juce::MessageBoxIconType::WarningIcon)
+                       .withTitle (tr ("LYNX SHARE closed unexpectedly"))
+                       .withMessage (notice + "\n\n"
+                                     + (offer.offerPlugin ? tr ("Run {0} in a separate process from now on? If it crashes again, only the plugin "
+                                                                "stops and LYNX SHARE keeps running.",
+                                                                { offer.plugin })
+                                                          : tr ("Run every plugin in a separate process from now on? A crash then stops only "
+                                                                "the plugin; it uses more memory.")));
+    // (JUCE: the first button is 1, the last one 0)
+    if (offer.offerPlugin)
+        options = options.withButton (tr ("Run separately"));
+    if (offer.offerEvery)
+        options = options.withButton (tr ("Every plugin separately"));
+    options = options.withButton (tr ("No"));
+    juce::AlertWindow::showAsync (options, [offer] (int result) {
+        if (result == 0)
+            return;
+        const bool plugin = offer.offerPlugin && result == 1;
+        const bool every = offer.offerEvery && result == (offer.offerPlugin ? 2 : 1);
+        applySeparateOffer (offer, plugin, every);
+    });
+}
+
+juce::String separateChoicesOf (juce::Component& dialog)
+{
+    if (auto* panel = dynamic_cast<ReportPanel*> (&dialog))
+        return panel->separateChoicesForTest();
+    for (auto* child : dialog.getChildren())
+        if (auto text = separateChoicesOf (*child); text.isNotEmpty())
+            return text;
+    return {};
+}
+
+std::unique_ptr<juce::Component> makeSeparateOfferDialogForSnapshot()
+{
+    Session s;
+    s.version = JUCE_APPLICATION_VERSION_STRING;
+    s.steps = { "00:05:37 loaded plugin Example", "00:08:00 crashed: backtrace in autosave\\crash example.txt" };
+    s.plugins = { "Example|Example Audio|VST|1.0" };
+    SeparateOffer offer;
+    offer.plugin = "Example";
+    offer.offerPlugin = offer.offerEvery = offer.vst2 = true;
+    auto notice = tr ("The last session ended without closing normally. Last step: {0}. Backup copies of your project are in "
+                      "LYNX SHARE's autosave folder; details in crash-history.log.",
+                      { "loaded plugin Example" })
+                  + "\n\n" + tr ("The crash was inside the plugin {0}.", { offer.plugin }) + " " + separateOfferNote (offer);
+    auto panel = std::make_unique<ReportPanel> (s, notice, offer.plugin, nullptr, nullptr, false, updater::CrashOffer {});
+    panel->offerEvery ([] {});
+    return panel;
 }
 
 void showManualReport (juce::AudioDeviceManager* devices)

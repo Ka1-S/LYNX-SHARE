@@ -34,6 +34,7 @@ TEST (export_options_text_round_trip_and_clamping)
 
     CHECK (std::string (extension (Format::mp3)) == ".mp3" && std::string (extension (Format::flac)) == ".flac");
     Options w;
+    w.dither = DitherMode::shaped; // (round 190zb_c: off by default now, as FL)
     w.wavBits = 16;
     CHECK (usesDither (w) && fileBits (w) == 16);
     w.wavBits = 32;

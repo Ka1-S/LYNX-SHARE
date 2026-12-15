@@ -81,6 +81,14 @@ juce::File downloadsFolder()
 
 juce::File settingsPath() { return platform::settingsFile ("updates.txt"); }
 juce::File cachePath() { return platform::settingsFile ("update-cache.json"); }
+#ifndef LYNX_RELEASE_STAGE // (CMakeLists.txt and scripts/build-windows-zig.sh define it: "beta" since 0.1.34)
+ #define LYNX_RELEASE_STAGE ""
+#endif
+// round 190zb_b: the release list of the channel in force (the update check and the crash dialog's offer)
+std::vector<update::Release> onOwnChannel (std::vector<update::Release> releases, const update::Settings& settings)
+{
+    return update::releasesOnChannel (std::move (releases), update::effectiveChannel (settings, LYNX_RELEASE_STAGE));
+}
 
 update::Settings loadSettings() { return update::parseSettings (utf8 (settingsPath().loadFileAsString())); }
 void saveSettings (const update::Settings& s) { safewrite::replaceWithText (settingsPath(), fromUtf8 (update::formatSettings (s))); }
@@ -457,6 +465,7 @@ void check (bool manual)
             saveSettings (settings);
         }
         const auto running = runningVersion();
+        releases = onOwnChannel (std::move (releases), settings); // (round 190zb_b: Stable never offers a pre-release)
         const auto best = update::newestIndex (releases, running);
         update::Release found;
         if (best >= 0)
@@ -1188,6 +1197,18 @@ bool automatic() { return loadSettings().automatic; }
 
 juce::String skippedVersion() { return fromUtf8 (loadSettings().skipped); }
 
+update::Channel channel() { return update::effectiveChannel (loadSettings(), LYNX_RELEASE_STAGE); }
+
+void setChannel (update::Channel chosen)
+{
+    const auto before = loadSettings();
+    const auto after = update::withChannel (before, chosen, LYNX_RELEASE_STAGE);
+    if (after.channel == before.channel)
+        return;
+    saveSettings (after);
+    log (juce::String ("update channel: ") + update::channelId (chosen));
+}
+
 void setSkippedVersionForChecks (const juce::String& version)
 {
     auto s = loadSettings();
@@ -1203,7 +1224,7 @@ CrashOffer offerForCrash (const juce::String& crashText)
     CrashOffer offer;
     if (! offered())
         return offer;
-    const auto list = update::parseReleases (utf8 (cachePath().loadFileAsString()));
+    const auto list = onOwnChannel (update::parseReleases (utf8 (cachePath().loadFileAsString())), loadSettings());
     bool named = false;
     const auto best = update::releaseForCrash (list, runningVersion(), utf8 (crashText), named);
     if (best < 0)
@@ -1224,7 +1245,7 @@ void updateAfterCrash()
         readyAction();
         return;
     }
-    const auto list = update::parseReleases (utf8 (cachePath().loadFileAsString()));
+    const auto list = onOwnChannel (update::parseReleases (utf8 (cachePath().loadFileAsString())), loadSettings());
     bool named = false;
     const auto best = update::releaseForCrash (list, runningVersion(), {}, named);
     if (best < 0)

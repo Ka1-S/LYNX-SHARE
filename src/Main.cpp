@@ -30,6 +30,9 @@
 #include "core/SongBytes.h" // round 190rn (src/Perf190rnCheck.inc)
 #include "core/SectionOps.h"    // round 190ol (P1: the Sections lane)
 #include "core/SignatureEdit.h" // round 190ol (P6)
+#include "ui/SettingsTransferUi.h" // round 190zb_b (audit J-profile fc6946)
+#include "core/ChangedDefaults.h" // round 190zb_b (its shot route)
+#include "ui/SafeStartBar.h" // round 190zb_b (its shot route)
 #include "ui/ImageCaches.h" // round 190wv
 #include "ui/SectionsLane190ol.h" // round 190ol (P1: the shot route drives the lane)
 #include "ui/ChordLane190pf.h"  // round 190pf (P13: the shot route drives the lane)
@@ -547,6 +550,8 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/TypeAhead.h" // (round 190us)
 #include "core/WheelZones.h"
 #include "ui/WorkflowExtras.h"
+#include "ui/MappingCurve.h" // (round 190zb sub-round a)
+#include "core/MetronomeVoice.h" // (round 190zb sub-round a)
 #include "core/LatencyTransport.h" // (round 190te, issue #356)
 #include "core/Links.h"
 #include "core/SliceExtras.h" // round 190st (#339, #340: src/AudioEdit190stShot.inc)
@@ -1316,6 +1321,13 @@ public:
             lynx::themeui::apply (soft, false);
         }
 
+        // round 190zb_b (audit J-profile fc6946): a settings file imported in Settings › General › Backup is applied here,
+        // before anything reads the settings, once the LYNX SHARE that imported it has quit (ui/SettingsTransferUi.h)
+        if (const auto applied = lynx::settingstransfer::applyPending (lynx::PluginHost::settingsFolder(),
+                                                                       [] (std::uint32_t pid, std::uint64_t start) { return lynx::crashguard::processRunning (pid, start); },
+                                                                       juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S"));
+            applied > 0)
+            juce::Logger::writeToLog ("settings import applied: " + juce::String (applied) + " files");
         // round 190np: whether this profile already had LYNX's UI settings before this start (an upgrade keeps what it had:
         // no welcome card), and --demo (ui/DemoMode.h: the tutorial-video pipeline's automation mode)
         lynx::onboardui::profileExistedAtStart() = lynx::PluginHost::settingsFolder().getChildFile ("ui-options.txt").existsAsFile();
@@ -6646,6 +6658,15 @@ public:
             return;
         }
 
+        // --safety190zbbshot <prefix> (round 190zb_b, 0.1.35 audit: crash offer, update channel, settings transfer, safe start,
+        // changed defaults, cache view): src/Safety190zbbShot.inc
+        if (args.contains ("--safety190zbbshot"))
+        {
+            setApplicationReturnValue (runSafety190zbbShot (args[args.indexOf ("--safety190zbbshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+
         // --round190ylshot <prefix> (round 190yl, audit B7 / B8): src/Round190ylShot.inc
         if (args.contains ("--round190ylshot"))
         {
@@ -6670,6 +6691,20 @@ public:
         if (args.contains ("--custom190ssshot"))
         {
             setApplicationReturnValue (runCustom190ssShot (args[args.indexOf ("--custom190ssshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        // --formats190zbcshot <outdir> (round 190zb_c): src/Formats190zbcShot.inc
+        if (args.contains ("--formats190zbcshot"))
+        {
+            setApplicationReturnValue (runFormats190zbcShot (args[args.indexOf ("--formats190zbcshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        // --midi190zbashot <prefix> (round 190zb sub-round a: Mapping window, metronome extras menu): src/Midi190zbaShot.inc
+        if (args.contains ("--midi190zbashot"))
+        {
+            setApplicationReturnValue (runMidi190zbaShot (args[args.indexOf ("--midi190zbashot") + 1].unquoted()) ? 0 : 1);
             quit();
             return;
         }
@@ -8588,6 +8623,9 @@ public:
             safeStartWhy = lynx::startupguard::Why::none;
         }
         lynx::startupguard::active() = safeStartWhy != lynx::startupguard::Why::none;
+        // round 190zb_b (audit J-safeStart 3d44a7): it crashed after its start finished: this start offers once to open
+        // the project again without third-party plugins (MainComponent::offerPluginFreeStart)
+        lynx::startupguard::endedAfterStart() = ! lynx::startupguard::active() && lynx::startupguard::endedAfterStartFinished (uncleanSessionText.toStdString(), steps);
         if (! lynx::startupguard::active())
             return;
         if (safeStartWhy == lynx::startupguard::Why::unfinishedSafe)
@@ -8897,7 +8935,6 @@ public:
         const auto cause = uncleanCause();
         // round 157a: a plugin's editor was opening — it crashed (often in the graphics driver, inside the plugin's own
         // OpenGL window): offer to keep that plugin in its own process, where a crash takes only the plugin down
-        juce::String separatePlugin;
         if (cause.editorPlugin.isNotEmpty()) // round 190wx (C11): a crash-prone plugin from now on (the LYNX extra)
             lynx::rememberPluginCrash (cause.editorPlugin);
         // Issue #507 (round 190yr): the crash happened inside a plugin's own code (its module holds the crash's top
@@ -8913,10 +8950,15 @@ public:
                                         { cause.crashedPlugin })
                             : lynx::tr ("The crash was inside the plugin {0}.", { cause.crashedPlugin }));
         }
-        if (cause.editorPlugin.isNotEmpty() && ! lynx::pluginSandboxEnabled() && ! lynx::pluginAlwaysSeparate (cause.editorPlugin))
-            separatePlugin = cause.editorPlugin;
+        // round 190zb_b (audit H-sandbox fbd1aa, H-vst3 bd1ba2, H-vst2 750417): the plugin in a separate process, and once
+        // per profile every plugin (core/SandboxOffer.h); a VST2 gets a line of its own
+        const auto session = lynx::crashreporter::parseSession (uncleanSessionText);
+        const auto offer = lynx::crashreporter::separateOfferAfterCrash (session, cause.editorPlugin, cause.crashedPlugin);
+        if (const auto note = lynx::crashreporter::separateOfferNote (offer); note.isNotEmpty())
+            message << "\n\n" << note;
+        const bool editorOffered = cause.editorPlugin.isNotEmpty() && offer.offerPlugin;
         // LYNX's own drawing crashed in the graphics driver (Direct2D / Direct3D): draw with the CPU from now on
-        else if (cause.gpuDriver && lynx::gpuRenderingEnabled())
+        if (! editorOffered && cause.gpuDriver && lynx::gpuRenderingEnabled())
         {
             lynx::setGpuRenderingEnabled (false);
             message << "\n\n"
@@ -8944,18 +8986,16 @@ public:
             }
         }
 
-        const auto session = lynx::crashreporter::parseSession (uncleanSessionText);
         auto* devices = engine != nullptr ? &engine->getDeviceManager() : nullptr;
         const auto action = lynx::crashreport::actionFor (lynx::crashreporter::consent());
         lynx::crashreporter::retryPending();
+        if (editorOffered)
+            message << "\n\n"
+                    << lynx::tr ("It happened while the window of {0} was opening{1}.",
+                                 { offer.plugin, cause.gpuDriver ? lynx::tr (" (in the graphics driver, {0})", { cause.driverModule }) : juce::String() });
         if (action == lynx::crashreport::Action::askUser)
         {
-            if (separatePlugin.isNotEmpty())
-                message << "\n\n"
-                        << lynx::tr ("It happened while the window of {0} was opening{1}.",
-                                     { separatePlugin, cause.gpuDriver ? lynx::tr (" (in the graphics driver, {0})", { cause.driverModule }) : juce::String() });
-            lynx::crashreporter::showStartupDialog (session, message, separatePlugin, [separatePlugin] { lynx::setPluginAlwaysSeparate (separatePlugin, true); },
-                                                    devices);
+            lynx::crashreporter::showStartupDialog (session, message, offer, devices);
             return;
         }
         if (action == lynx::crashreport::Action::sendSilently)
@@ -8964,20 +9004,9 @@ public:
             lynx::crashreporter::send (lynx::crashreporter::buildJson (input, false), lynx::utf8text::toJuce (input.id));
             message << "\n\n" << lynx::tr ("A crash report is being sent to help fix it (Options > General settings > Crash reports).");
         }
-        if (separatePlugin.isNotEmpty())
+        if (offer.any())
         {
-            juce::AlertWindow::showOkCancelBox (
-                juce::MessageBoxIconType::WarningIcon, lynx::tr ("LYNX SHARE closed unexpectedly"),
-                message + "\n\n"
-                    + lynx::tr ("It happened while the window of {0} was opening{1}. Run {0} in a separate process from now on? If it "
-                                "crashes again, only the plugin stops and LYNX SHARE keeps running (Plugin wrapper menu: \"Always run in a "
-                                "separate process\").",
-                                { separatePlugin, cause.gpuDriver ? lynx::tr (" (in the graphics driver, {0})", { cause.driverModule }) : juce::String() }),
-                lynx::tr ("Run separately"), lynx::tr ("No"), nullptr,
-                juce::ModalCallbackFunction::create ([separatePlugin] (int result) {
-                    if (result != 0)
-                        lynx::setPluginAlwaysSeparate (separatePlugin, true);
-                }));
+            lynx::crashreporter::showSeparateOfferBox (message, offer);
             return;
         }
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, lynx::tr ("LYNX SHARE closed unexpectedly"), message);
@@ -9560,6 +9589,9 @@ private:
         // by hand, the Customize dialog, the linked headers' elements, the keyboard button's middle click
         juce::String custom190ssResult;
         runCustom190ssShot ({}, &custom190ssResult);
+        // round 190zb (sub-round a, src/Midi190zbaShot.inc, no pictures): the Mapping window's curve, the metronome extras
+        juce::String midi190zbaResult;
+        runMidi190zbaShot ({}, &midi190zbaResult);
         // round 190qx (src/Optionsux190qx.inc): the extras page by area, the Settings options for the palette, tooltips,
         // Reset this page, the window tips, the How-to guides, the notices
         const auto optionsux190qxResult = runOptionsux190qxSelftest (offline);
@@ -13612,8 +13644,8 @@ private:
             const auto rels = lynx::olderlynx::releases();
             if (oscParam < 0)
                 rollup032Result = "ERROR set-up: no 3x Osc FL target";
-            else if (song.channels[(std::size_t) first].engineRev != 18 || song.channels[(std::size_t) fontChannel].engineRev != 18) // (round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
-                rollup032Result = "ERROR set-up: a new channel is not at revision 18";
+            else if (song.channels[(std::size_t) first].engineRev != 20 || song.channels[(std::size_t) fontChannel].engineRev != 20) // (round 190zf: 20, Sytrus' operator volume / filter lanes and the round's instrument fixes; round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
+                rollup032Result = "ERROR set-up: a new channel is not at revision 20";
             else if (rels.size() != 6 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.28" || rels[5] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first)
                 rollup032Result = "ERROR the release list: " + rels.joinIntoString (" ");
             for (const auto* release : { "0.1.31", "0.1.30", "0.1.28" })
@@ -15721,7 +15753,7 @@ private:
                         && sidechainResult == "OK" && lanesResult == "OK" && arrange190cgResult == "OK" && livescr190drResult == "OK" && livewf190efResult == "OK" && livewf190emResult == "OK" && trackclips190neResult == "OK" && tracker190nwResult == "OK" && tracker190obResult == "OK" && rackauto190ooResult == "OK" && tracker190omResult == "OK" && rackauto190owResult == "OK" && versionsResult == "OK" && pluginsOffResult == "OK" && missingFilesResult == "OK"
                         && midigen190fmResult == "OK" && clipenv190giResult == "OK" && beatslaw190gxResult == "OK" && warplaw190ikResult == "OK" && editorScale190heResult == "OK" && sfModBase190heResult == "OK" && trackauto190gzResult == "OK" && community190hqResult == "OK" && rollup030Result == "OK" && rollup031Result == "OK" && rollup031s2Result == "OK"
                         && keys190nuResult == "OK" && rollup031s3Result == "OK"
-                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK" && bugs190wpResult == "OK" && round190wrResult == "OK" && round190wsResult == "OK" && round190wtResult == "OK" && round190xaResult == "OK" && round190xcResult == "OK" && stab190xdResult == "OK" && als190xeResult == "OK" && formats190xpResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190y9Result == "OK" && round190yaResult == "OK" && braid190xsResult == "OK" && round190xmResult == "OK" && round190xtResult == "OK" && round190xwResult == "OK" && round190y0Result == "OK" && round190y2Result == "OK" && round190y6Result == "OK" && round190yeResult == "OK" && round190yiResult == "OK" && formatsci190yhResult == "OK" && round190ylResult == "OK" && round190yoResult == "OK" && round190yqResult == "OK" && round190yrResult == "OK" && round190yvResult == "OK" && round190zcDResult == "OK" && round190zcWResult == "OK" && issue512Result == "OK"
+                        && helix4khs190ocResult == "OK" && rollup031s4Result == "OK" && sections190olResult == "OK" && rollup031s5Result == "OK" && simpleDuck190otResult == "OK" && tracks190peResult == "OK" && issue258Result == "OK" && issues190qrResult == "OK" && backlog190rcResult == "OK" && community190riResult == "OK" && flParity190tcResult == "OK" && q1a190rwResult == "OK" && iox190rmResult == "OK" && issues190rtResult == "OK" && perf190rnResult == "OK" && perf190sbResult == "OK" && cachecheck190tgResult == "OK" && undo190spResult == "OK" && menuwindows190skResult == "OK" && issues330skResult == "OK" && audioedit190stResult == "OK" && drumsynth190syResult == "OK" && smallbugs190srResult == "OK" && quickwins190srResult == "OK" && batch292_190swResult == "OK" && round190teResult == "OK" && round190tsResult == "OK" && round190tyResult == "OK" && round190ucResult == "OK" && round190ufResult == "OK" && round190ulResult == "OK" && round190uoResult == "OK" && round190uyResult == "OK" && round190vzResult == "OK" && round190uzResult == "OK" && round190upResult == "OK" && round190uqResult == "OK" && round190usResult == "OK" && round190veResult == "OK" && round190utResult == "OK" && round190uvResult == "OK" && round190urResult == "OK" && yannik190sqResult == "OK" && rea190taResult == "OK" && round190tiResult == "OK" && round190tnResult == "OK" && round190trResult == "OK" && round190tpResult == "OK" && round190tkResult == "OK" && round190tmResult == "OK" && round190toResult == "OK" && round190ubResult == "OK" && round190uaResult == "OK" && round190ukResult == "OK" && round190udResult == "OK" && round190unResult == "OK" && round190ueResult == "OK" && round190tvResult == "OK" && round190txResult == "OK" && batch334svResult == "OK" && details190tdResult == "OK" && qa190rbResult == "OK" && bugs190rvResult == "OK" && q6190saResult == "OK" && issue325Result == "OK" && keysheet190sjResult == "OK" && details190tbResult == "OK" && notes190tjResult == "OK" && children190thResult == "OK" && stab190rpResult == "OK" && repeats190pmResult == "OK" && mixerqol190qhResult == "OK" && autolive190qpResult == "OK" && issue282Result == "OK" && feel190qeResult == "OK" && toolbar190qgResult == "OK" && extras190qkResult == "OK" && extras190roResult == "OK" && playlistview190soResult == "OK" && custom190ssResult == "OK" && discord190quResult == "OK" && trialmark190qtResult == "OK" && optionsux190qxResult == "OK" && chordlane190pfResult == "OK" && nofl190rhResult == "OK" && downgrade0132Result == "OK" && autolinks190ovResult == "OK" && round190ugResult == "OK" && round190vdResult == "OK" && round190vgResult == "OK" && round190vhResult == "OK" && round190viResult == "OK" && round190vjResult == "OK" && round190vkResult == "OK" && round190voResult == "OK" && round190vlResult == "OK" && round190vqResult == "OK" && round190vtResult == "OK" && round190vmResult == "OK" && round190vuResult == "OK" && round190vyResult == "OK" && round190wcResult == "OK" && round190wmResult == "OK" && perf190wvResult == "OK" && bugs190wpResult == "OK" && round190wrResult == "OK" && round190wsResult == "OK" && round190wtResult == "OK" && round190xaResult == "OK" && round190xcResult == "OK" && stab190xdResult == "OK" && als190xeResult == "OK" && formats190xpResult == "OK" && round190wxResult == "OK" && round190xrResult == "OK" && round190xvResult == "OK" && round190xyResult == "OK" && round190y1Result == "OK" && round190y9Result == "OK" && round190yaResult == "OK" && braid190xsResult == "OK" && round190xmResult == "OK" && round190xtResult == "OK" && round190xwResult == "OK" && round190y0Result == "OK" && round190y2Result == "OK" && round190y6Result == "OK" && round190yeResult == "OK" && round190yiResult == "OK" && formatsci190yhResult == "OK" && round190ylResult == "OK" && round190yoResult == "OK" && round190yqResult == "OK" && round190yrResult == "OK" && round190yvResult == "OK" && round190zcDResult == "OK" && round190zcWResult == "OK" && issue512Result == "OK" && midi190zbaResult == "OK"
                         && trackstates190opResult == "OK" && rollup031s6Result == "OK" // (round 190op's item, reported but not counted in its branch: rollup 0.1.31 step 6)
                         && rollup031s7Result == "OK" && rollup031s8Result == "OK" && rollup032Result == "OK" && headerGearResult == "OK" && perTab259Result == "OK" && slots260Result == "OK" && hotfixPlacesResult == "OK" && startPageScrollResult.startsWith ("OK") // (round 190qf: slots260) (rollup 0.1.31 step 7, round 190pw; and the three rounds' items its branches reported but did not count:)
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
@@ -15968,6 +16000,7 @@ private:
                << "extras190ro=" << extras190roResult << "\n"
                << "playlistview190so=" << playlistview190soResult << "\n"
                << "custom190ss=" << custom190ssResult << "\n"
+               << "midi190zba=" << midi190zbaResult << "\n"
                << "discord190qu=" << discord190quResult << "\n"
                << "nofl190rh=" << nofl190rhResult << " | " << nofl190rhLog.replace ("\n", "; ") << "\n"
                << "downgrade0132_190tf=" << downgrade0132Result << (downgrade0132Result == "OK" ? juce::String() : " | " + downgrade0132Log.replace ("\n", "; ")) << "\n"
@@ -26664,6 +26697,8 @@ private:
 #include "Extras190roShot.inc" // round 190ro (LYNX extras review 2)
 #include "PlaylistView190soShot.inc" // round 190so (0.1.33 block A3, the Playlist view group)
 #include "Custom190ssShot.inc" // round 190ss (0.1.33 block C, the customisation group)
+#include "Midi190zbaShot.inc" // round 190zb (sub-round a): Mapping window, metronome extras menu
+#include "Formats190zbcShot.inc" // round 190zb_c: Edison undo menu, fast scan, export Resampling, groove pool, missing-file copies
 #include "Q5fix190rsShot.inc" // round 190rs (0.1.32 stage Q5 fixes)
 #include "Optionsux190qx.inc" // round 190qx (the owner's "make the options easy")
 #include "SettingsShots190qx.inc" // round 190qx (Settings pages before / after)
@@ -26753,6 +26788,7 @@ private:
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
 #include "Round190ylShot.inc" // round 190yl: its shots
+#include "Safety190zbbShot.inc" // round 190zb_b: crash offer, update channel, settings transfer, safe start, notices, cache
 #include "Round190vuCheck.inc" // round 190vu: issue #433, the safe start after a start that did not finish; start-up project fallbacks
 #include "Stab190xdCheck.inc" // round 190xd: the 0.1.35 stability batch 8 (audit W6 gaps §0c)
 #include "Round190ugCheck.inc" // round 190ug: the 0.1.34 Ableton Live study (.als clip envelopes, Create Follow Action Chain)

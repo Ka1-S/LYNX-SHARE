@@ -1,8 +1,12 @@
 #include "core/Groove.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <map>
 #include <utility>
 
 #include "core/ClipLauncher.h"
@@ -506,9 +510,367 @@ const std::vector<BankEntry>& factoryBank()
     return bank;
 }
 
+// --- round 190zb_c (G-grooveFiles 4e16ba): the binary groove file ---------------------------------------------------
+// Older Live grooves are not XML but a serialised object graph (studied on groove files of the owner's install, read
+// as data only; nothing of them ships). The file describes itself, so it is read by its own description:
+//   "AB 1E 56 78", 5 header bytes, the root class (a tag), int32 class count, the classes:
+//     tag = u8 0, u8 flags, u8 length, the ASCII name
+//     class = tag, int32 field count (-1: a list or slot of tagged objects, -3: an array of one class), the fields:
+//     field = uint32 length + UTF-16LE name, u8 kind (0x10 bool u8, 0x11 int32, 0x12 float, 0x14 string = uint32
+//             length + UTF-16LE, 0x17 double, 0x18 int64, 0x31 uint32 length + bytes; 0x00: an object of the class whose
+//             tag follows)
+//   then the root object: its fields in order (objects inline); a list / slot: int32 (its id space), then per item a
+//   tag, an int32 id and the item's fields, closed by an empty tag (3 zero bytes); an array: int32 count, the element
+//   class's tag, the elements' fields.
+// It is turned into the XML the newer files hold (an element per object, a primitive field as an attribute: <Name
+// Value="..."/>, <MidiNoteEvent Time=".." Velocity=".." IsEnabled="true"/>), which fromGrooveElement reads.
+namespace
+{
+constexpr std::uint8_t binaryAgrMagic[4] = { 0xAB, 0x1E, 0x56, 0x78 };
+
+class BinaryAgr
+{
+public:
+    BinaryAgr (const std::uint8_t* data, std::size_t size) : d (data), n (size) {}
+
+    bool toXml (std::string& xml, std::string& why)
+    {
+        std::string root;
+        if (n < 9 + 3 || std::memcmp (d, binaryAgrMagic, 4) != 0)
+            return fail (why, "not a binary groove file");
+        pos = 9;
+        if (! tag (root) || root.empty())
+            return fail (why, "damaged header");
+        std::int32_t count = 0;
+        if (! i32 (count) || count <= 0 || count > 4096)
+            return fail (why, "damaged class list");
+        for (std::int32_t c = 0; c < count; ++c)
+            if (! readClass())
+                return fail (why, "damaged class list");
+        std::string body;
+        if (! object (root, elementName (root), {}, body) && (body.empty() || written > maxXml))
+            return fail (why, "damaged groove data");
+        xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Ableton>" + body + "</Ableton>\n";
+        return true;
+    }
+
+private:
+    struct Field
+    {
+        std::string name, type; // type: the class of a kind-0 field
+        std::uint8_t kind = 0;
+    };
+    struct Class
+    {
+        std::int32_t count = 0;
+        std::vector<Field> fields;
+    };
+    const std::uint8_t* d;
+    std::size_t n, pos = 0, nodes = 0, written = 0;
+    int depth = 0;
+    std::map<std::string, Class> classes;
+    static constexpr std::size_t maxNodes = 400000, maxXml = 64u << 20;
+
+    static bool fail (std::string& why, const char* text)
+    {
+        why = text;
+        return false;
+    }
+    bool has (std::size_t k) const noexcept { return pos <= n && k <= n - pos; }
+    bool u8 (std::uint8_t& v)
+    {
+        if (! has (1)) return false;
+        v = d[pos++];
+        return true;
+    }
+    bool u32 (std::uint32_t& v)
+    {
+        if (! has (4)) return false;
+        v = (std::uint32_t) d[pos] | (std::uint32_t) d[pos + 1] << 8 | (std::uint32_t) d[pos + 2] << 16 | (std::uint32_t) d[pos + 3] << 24;
+        pos += 4;
+        return true;
+    }
+    bool i32 (std::int32_t& v)
+    {
+        std::uint32_t u = 0;
+        if (! u32 (u)) return false;
+        v = (std::int32_t) u;
+        return true;
+    }
+    bool tag (std::string& name)
+    {
+        if (! has (3)) return false;
+        const auto length = (std::size_t) d[pos + 2];
+        pos += 3;
+        if (! has (length)) return false;
+        name.assign ((const char*) d + pos, length);
+        pos += length;
+        for (const auto c : name)
+            if ((unsigned char) c < 0x20 || (unsigned char) c > 0x7E) // ("Slot<Compound>": element names are made safe)
+                return false;
+        return true;
+    }
+    bool utf16 (std::uint32_t units, std::string& out)
+    {
+        if (units > (1u << 20) || ! has ((std::size_t) units * 2)) return false;
+        out.clear();
+        for (std::uint32_t i = 0; i < units; ++i)
+        {
+            std::uint32_t c = (std::uint32_t) d[pos] | (std::uint32_t) d[pos + 1] << 8;
+            pos += 2;
+            if (c >= 0xD800 && c < 0xDC00 && i + 1 < units)
+            {
+                const std::uint32_t low = (std::uint32_t) d[pos] | (std::uint32_t) d[pos + 1] << 8;
+                if (low >= 0xDC00 && low < 0xE000)
+                {
+                    c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
+                    pos += 2;
+                    ++i;
+                }
+            }
+            if (c >= 0xD800 && c < 0xE000) c = 0xFFFD;
+            if (c < 0x80) out += (char) c;
+            else if (c < 0x800) { out += (char) (0xC0 | c >> 6); out += (char) (0x80 | (c & 0x3F)); }
+            else if (c < 0x10000) { out += (char) (0xE0 | c >> 12); out += (char) (0x80 | (c >> 6 & 0x3F)); out += (char) (0x80 | (c & 0x3F)); }
+            else { out += (char) (0xF0 | c >> 18); out += (char) (0x80 | (c >> 12 & 0x3F)); out += (char) (0x80 | (c >> 6 & 0x3F)); out += (char) (0x80 | (c & 0x3F)); }
+        }
+        return true;
+    }
+    // a class name as an XML element name ("Slot<Compound>" → "Slot_Compound_")
+    static std::string elementName (std::string name)
+    {
+        for (auto& c : name)
+            if (! std::isalnum ((unsigned char) c) && c != '_' && c != '-' && c != '.')
+                c = '_';
+        if (name.empty() || std::isdigit ((unsigned char) name[0]) || name[0] == '-' || name[0] == '.')
+            name.insert (name.begin(), '_');
+        return name;
+    }
+
+    bool readClass()
+    {
+        std::string name;
+        Class c;
+        if (! tag (name) || name.empty() || ! i32 (c.count) || c.count < -3 || c.count > 4096)
+            return false;
+        for (std::int32_t f = 0; f < c.count; ++f)
+        {
+            Field field;
+            std::uint32_t length = 0;
+            if (! u32 (length) || length == 0 || length > 256 || ! utf16 (length, field.name) || ! u8 (field.kind))
+                return false;
+            for (const auto ch : field.name)
+                if (! std::isalnum ((unsigned char) ch) && ch != '_')
+                    return false;
+            // (kind 0 is also the first byte of the class tag that follows: u8 0, u8 flags, u8 length, the name)
+            if (field.kind == 0 && (! (--pos, tag (field.type)) || field.type.empty()))
+                return false;
+            c.fields.push_back (std::move (field));
+        }
+        classes[name] = std::move (c);
+        return true;
+    }
+    bool primitive (std::uint8_t kind, std::string& text)
+    {
+        char buf[40];
+        switch (kind)
+        {
+            case 0x10: { std::uint8_t v = 0; if (! u8 (v)) return false; text = v != 0 ? "true" : "false"; return true; }
+            case 0x11: { std::int32_t v = 0; if (! i32 (v)) return false; text = std::to_string (v); return true; }
+            case 0x12:
+            {
+                std::uint32_t u = 0;
+                if (! u32 (u)) return false;
+                float v;
+                std::memcpy (&v, &u, 4);
+                std::snprintf (buf, sizeof (buf), "%.9g", std::isfinite (v) ? (double) v : 0.0);
+                text = buf;
+                return true;
+            }
+            case 0x17:
+            {
+                if (! has (8)) return false;
+                std::uint64_t u = 0;
+                for (int i = 7; i >= 0; --i)
+                    u = u << 8 | d[pos + (std::size_t) i];
+                pos += 8;
+                double v;
+                std::memcpy (&v, &u, 8);
+                std::snprintf (buf, sizeof (buf), "%.17g", std::isfinite (v) ? v : 0.0);
+                text = buf;
+                return true;
+            }
+            case 0x14:
+            {
+                std::uint32_t units = 0;
+                std::string s;
+                if (! u32 (units) || ! utf16 (units, s)) return false;
+                text = xml::escape (s);
+                return true;
+            }
+            case 0x18: // int64 (a file size)
+            {
+                if (! has (8)) return false;
+                std::uint64_t u = 0;
+                for (int i = 7; i >= 0; --i)
+                    u = u << 8 | d[pos + (std::size_t) i];
+                pos += 8;
+                text = std::to_string ((long long) u);
+                return true;
+            }
+            case 0x31: // binary data (an alias of the file it was made from): skipped
+            {
+                std::uint32_t bytes = 0;
+                if (! u32 (bytes) || ! has (bytes)) return false;
+                pos += bytes;
+                text.clear();
+                return true;
+            }
+            default: return false; // (a kind whose size is unknown: the rest cannot be read)
+        }
+    }
+    // One object of class `cls` as the element `element` (with `extra` attributes), appended to `out`
+    bool object (const std::string& cls, const std::string& element, const std::string& extra, std::string& out)
+    {
+        const auto it = classes.find (cls);
+        if (it == classes.end() || ++nodes > maxNodes || depth > 48 || written > maxXml)
+            return false;
+        const auto& c = it->second;
+        ++depth;
+        std::string attrs = extra, kids;
+        bool ok = true;
+        if (c.count >= 0)
+        {
+            for (const auto& f : c.fields)
+            {
+                if (f.kind == 0)
+                    ok = object (f.type, f.name, {}, kids);
+                else
+                {
+                    std::string text;
+                    ok = primitive (f.kind, text);
+                    attrs += " " + f.name + "=\"" + text + "\"";
+                }
+                if (! ok)
+                    break;
+            }
+        }
+        else if (c.count == -1) // a list / slot of tagged objects, closed by an empty tag
+        {
+            std::int32_t ids = 0;
+            ok = i32 (ids);
+            for (int items = 0; ok; ++items)
+            {
+                std::string itemClass;
+                std::int32_t id = 0;
+                if (! tag (itemClass))
+                    ok = false;
+                else if (itemClass.empty())
+                    break;
+                else if (items > 100000 || ! i32 (id))
+                    ok = false;
+                else
+                {
+                    const auto ic = classes.find (itemClass);
+                    ok = ic != classes.end() && ic->second.count >= 0
+                         && object (itemClass, elementName (itemClass), " Id=\"" + std::to_string (id) + "\"", kids);
+                }
+            }
+        }
+        else if (c.count == -3) // an array: count, the element class, the elements
+        {
+            std::int32_t count = 0;
+            std::string itemClass;
+            ok = i32 (count) && count >= 0 && count <= 1000000;
+            if (ok && count > 0)
+            {
+                ok = tag (itemClass) && classes.count (itemClass) > 0 && classes[itemClass].count >= 0;
+                for (std::int32_t i = 0; ok && i < count; ++i)
+                    ok = object (itemClass, elementName (itemClass), {}, kids);
+            }
+        }
+        else
+            ok = false;
+        --depth;
+        // (also what was read of an object that could not be read to its end: the groove's fields come before the
+        // file's own source information, which is all that may be left out)
+        const auto before = out.size();
+        out += "<" + element + attrs + (kids.empty() ? "/>" : ">" + kids + "</" + element + ">");
+        written += out.size() - before;
+        return ok && written <= maxXml;
+    }
+};
+
+std::string number (double v)
+{
+    char buf[40];
+    std::snprintf (buf, sizeof (buf), "%.10g", std::isfinite (v) ? v : 0.0);
+    return buf;
+}
+} // namespace
+
+bool isBinaryAgr (const std::uint8_t* data, std::size_t size) noexcept
+{
+    return data != nullptr && size >= 4 && std::memcmp (data, binaryAgrMagic, 4) == 0;
+}
+
+bool binaryAgrToXml (const std::uint8_t* data, std::size_t size, std::string& xmlText, std::string* error)
+{
+    std::string why;
+    BinaryAgr reader (data, size);
+    if (reader.toXml (xmlText, why))
+        return true;
+    if (error != nullptr)
+        *error = why;
+    return false;
+}
+
+// Round 190zb_c (G-grooveFiles 28cea1): a groove as the XML groove file Live 11 and later write, with what a groove
+// needs (the template clip looping over its length, one note per point, the Base and the four amounts); every other
+// clip setting is left to the reader's defaults.
+std::string toAgrText (const Groove& g)
+{
+    const auto beats = (double) std::max<std::int64_t> (1, g.length) / (double) ppq;
+    const auto name = xml::escape (g.name);
+    std::string s = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Ableton MajorVersion=\"5\" MinorVersion=\"11.0_432\" Creator=\"LYNX SHARE\">\n"
+                    "\t<Groove>\n\t\t<Name Value=\"" + name + "\" />\n\t\t<Clip>\n\t\t\t<Value>\n\t\t\t\t<MidiClip Id=\"0\" Time=\"0\">\n";
+    const auto l = number (beats);
+    s += "\t\t\t\t\t<CurrentStart Value=\"0\" />\n\t\t\t\t\t<CurrentEnd Value=\"" + l + "\" />\n\t\t\t\t\t<Loop>\n\t\t\t\t\t\t<LoopStart Value=\"0\" />\n"
+         "\t\t\t\t\t\t<LoopEnd Value=\"" + l + "\" />\n\t\t\t\t\t\t<StartRelative Value=\"0\" />\n\t\t\t\t\t\t<LoopOn Value=\"true\" />\n"
+         "\t\t\t\t\t\t<OutMarker Value=\"" + l + "\" />\n\t\t\t\t\t\t<HiddenLoopStart Value=\"0\" />\n\t\t\t\t\t\t<HiddenLoopEnd Value=\"" + l + "\" />\n"
+         "\t\t\t\t\t</Loop>\n\t\t\t\t\t<Name Value=\"" + name + "\" />\n\t\t\t\t\t<Annotation Value=\"\" />\n"
+         "\t\t\t\t\t<TimeSignature>\n\t\t\t\t\t\t<TimeSignatures>\n\t\t\t\t\t\t\t<RemoteableTimeSignature Id=\"0\">\n"
+         "\t\t\t\t\t\t\t\t<Numerator Value=\"4\" />\n\t\t\t\t\t\t\t\t<Denominator Value=\"4\" />\n\t\t\t\t\t\t\t\t<Time Value=\"0\" />\n"
+         "\t\t\t\t\t\t\t</RemoteableTimeSignature>\n\t\t\t\t\t\t</TimeSignatures>\n\t\t\t\t\t</TimeSignature>\n"
+         "\t\t\t\t\t<Notes>\n\t\t\t\t\t\t<KeyTracks>\n\t\t\t\t\t\t\t<KeyTrack Id=\"0\">\n\t\t\t\t\t\t\t\t<Notes>\n";
+    int noteId = 0;
+    for (const auto& p : g.points)
+        s += "\t\t\t\t\t\t\t\t\t<MidiNoteEvent Time=\"" + number ((double) p.tick / (double) ppq) + "\" Duration=\"0.0625\" Velocity=\""
+             + number (std::round (std::clamp ((double) p.velocity, 0.0, 1.0) * 127.0 * 1000.0) / 1000.0)
+             + "\" VelocityDeviation=\"0\" OffVelocity=\"64\" Probability=\"1\" IsEnabled=\"true\" NoteId=\"" + std::to_string (++noteId) + "\" />\n";
+    s += "\t\t\t\t\t\t\t\t</Notes>\n\t\t\t\t\t\t\t\t<MidiKey Value=\"36\" />\n\t\t\t\t\t\t\t</KeyTrack>\n\t\t\t\t\t\t</KeyTracks>\n"
+         "\t\t\t\t\t\t<NoteIdGenerator>\n\t\t\t\t\t\t\t<NextId Value=\"" + std::to_string (noteId + 1) + "\" />\n\t\t\t\t\t\t</NoteIdGenerator>\n"
+         "\t\t\t\t\t</Notes>\n\t\t\t\t</MidiClip>\n\t\t\t</Value>\n\t\t</Clip>\n";
+    s += "\t\t<Grid Value=\"" + std::to_string ((int) g.base) + "\" />\n"
+         "\t\t<QuantizationAmount Value=\"" + number (std::round (g.quantize * 1000.0) / 10.0) + "\" />\n"
+         "\t\t<TimingAmount Value=\"" + number (std::round (g.timing * 1000.0) / 10.0) + "\" />\n"
+         "\t\t<RandomAmount Value=\"" + number (std::round (g.random * 1000.0) / 10.0) + "\" />\n"
+         "\t\t<VelocityAmount Value=\"" + number (std::round (g.velocity * 1000.0) / 10.0) + "\" />\n"
+         "\t\t<Annotation Value=\"\" />\n\t\t<Selection Value=\"false\" />\n\t\t<SourceContext />\n\t</Groove>\n</Ableton>\n";
+    return s;
+}
+
 // --- a groove file of the user's -------------------------------------------------------------------------------------
 bool parseAgr (std::string text, Groove& out, std::string* error)
 {
+    // round 190zb_c: the binary form, as its XML first
+    if (isBinaryAgr ((const std::uint8_t*) text.data(), text.size()))
+    {
+        std::string converted;
+        if (! binaryAgrToXml ((const std::uint8_t*) text.data(), text.size(), converted, error))
+            return false;
+        text = std::move (converted);
+    }
     xml::Document doc;
     std::string parseError;
     if (! doc.parse (std::move (text), &parseError))

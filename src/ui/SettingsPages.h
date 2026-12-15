@@ -79,6 +79,7 @@ struct GeneralOptions
     int crashReports = 0;          // crashreport::Consent: 0 ask, 1 always send, 2 never (round 159)
     bool sessionCounter = false;   // round 190xv: the opt-in anonymous session counter (ui/SessionCounter.h), off by default
     bool checkUpdates = true;      // "Check for updates automatically" (ui/Updater.h, round 166b)
+    int updateChannel = 1;         // round 190zb_b: update::Channel, 0 Stable, 1 Beta (the channel in force; saved only when changed)
     bool remoteControl = false;   // opt-in local control API
     bool reducedEffects = false;
     bool uiAnimations = true;      // round 179a: panel fades, hover fades, wheel glide (ui/Motion.h)

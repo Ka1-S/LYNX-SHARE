@@ -64,11 +64,36 @@ void watchAudioDevice (juce::AudioDeviceManager& devices);
 // (`onSeparate` applies it).
 void showStartupDialog (const Session& session, const juce::String& notice, const juce::String& separatePlugin,
                         std::function<void()> onSeparate, juce::AudioDeviceManager* devices);
+// Round 190zb_b (audit H-sandbox fbd1aa, H-vst3 bd1ba2, H-vst2 750417; core/SandboxOffer.h): after a crash pinned on a
+// plugin, the dialog offers to run that plugin in a separate process and, once per profile, every plugin.
+struct SeparateOffer
+{
+    juce::String plugin;
+    bool offerPlugin = false, offerEvery = false, vst2 = false, separateAnyway = false;
+    bool any() const noexcept { return offerPlugin || offerEvery; } // (round 190zb: Main.cpp's box without the report question)
+};
+// What to offer for the newest unclean session (`editorPlugin` / `crashedPlugin`: what Main's uncleanCause found). When
+// the result offers "every plugin", the offer counts as made (sandbox-offer.txt) and is not made again.
+SeparateOffer separateOfferAfterCrash (const Session& session, const juce::String& editorPlugin, const juce::String& crashedPlugin);
+// The VST2 line of the notice ("" when the plugin is no VST2)
+juce::String separateOfferNote (const SeparateOffer& offer);
+// Applies the user's answer: the plugin on the "always separate" list, every plugin in a process of its own
+// (Settings › General › Plugin processes: "One process per plugin (all its instances)")
+void applySeparateOffer (const SeparateOffer& offer, bool plugin, bool every);
+// The start-up dialog with the offer (the plugin's choice ticked, "every plugin" not)
+void showStartupDialog (const Session& session, const juce::String& notice, const SeparateOffer& offer, juce::AudioDeviceManager* devices);
+// Without the report question (Crash reports: always send / never): a box with the notice and the offer's buttons
+void showSeparateOfferBox (const juce::String& notice, const SeparateOffer& offer);
+// (tests, shots: the separate-process choices a dialog shows, "plugin", "every" or "plugin+every"; "" none)
+juce::String separateChoicesOf (juce::Component& dialog);
+
 // Help › Report a problem…
 void showManualReport (juce::AudioDeviceManager* devices);
 // For --snapshot: the two dialogs' contents. `updateOffer` (round 190xd, the start-up dialog only): 0 as the cached
 // release list says, 1 "LYNX SHARE 0.1.35 is available", 2 "Fixed in LYNX SHARE 0.1.35"
 std::unique_ptr<juce::Component> makeDialogForSnapshot (bool manual, int updateOffer = 0);
+// Round 190zb_b (shots): the start-up dialog after a crash inside a VST2 plugin, with the one-time "every plugin" choice
+std::unique_ptr<juce::Component> makeSeparateOfferDialogForSnapshot();
 // (tests: the update line of a crash dialog's content, "" when none shows)
 juce::String updateOfferTextOf (juce::Component& dialog);
 } // namespace lynx::crashreporter

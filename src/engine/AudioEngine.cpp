@@ -1,7 +1,11 @@
 #include "engine/AudioEngine.h"
+#include "core/VelocityMap.h" // round 190zb
+#include "core/CaptureCue.h" // round 190zb
 #include "engine/SafeText.h"
 #include "core/SampleFiles.h" // (round 190yw: samplePlayKey)
 #include "core/SafeLimits.h"
+#include "core/GaplessMp3.h" // round 190zb_c: the gapless MP3 extra (editSong)
+#include "core/FlResampler.h" // round 190zb_c: the export's Resampling (renderQualityNow)
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
@@ -1076,6 +1080,7 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     // "HQ for all plugins" (REA round 134): engines with FL render-quality settings use them (Sytrus) and HQ switches
     // are forced on; without it the export keeps the playback quality
     setOfflineRendering (options.hqAllPlugins);
+    flrs::renderQualityNow().store (juce::jlimit (1, 9, options.interpolation), std::memory_order_relaxed); // (round 190zb_c)
     setRenderInProgress (true); // (whatever the quality: LYNX Soundfont waits for a font that is still loading, issue #138)
     setHqForAllPlugins (options.hqAllPlugins);
     setPluginsRenderMode (true); // and hosted plugins are told an export is running (FL: "notify about rendering mode")
@@ -2067,6 +2072,8 @@ void AudioEngine::logPlayedNote (int channel, int key, float velocity, bool on, 
         scoreLog.noteOn (ms, channel, key, velocity, tick, recorded);
     else
         scoreLog.noteOff (ms, channel, key);
+    if (on && ! recorded) // (round 190zb: Capture MIDI's dot)
+        lastUncapturedMs.store (ms, std::memory_order_relaxed);
     if (stepEditOn.load (std::memory_order_relaxed) && stepEditQueue.size() < 512)
         stepEditQueue.push_back ({ channel, key, velocity, on });
 }
@@ -2316,6 +2323,11 @@ CaptureResult AudioEngine::captureMidi()
     if (result.newestMs > lastCaptureMs)
         lastCaptureMs = result.newestMs;
     return result;
+}
+
+bool AudioEngine::captureReady() const
+{
+    return capturecue::ready (lastUncapturedMs.load (std::memory_order_relaxed), lastCaptureMs, juce::Time::getMillisecondCounterHiRes());
 }
 
 CaptureResult AudioEngine::captureMidiToSlot (int track, int scene, int& placed, bool& into)
@@ -3393,6 +3405,7 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
     // MIDI thread: queues and atomics only (and a short copy of the device settings)
     prefs::MidiInputPrefs device;
     auto velocityCurve = prefs::VelocityCurve::linear;
+    auto mappedVelocity = -1.0f; // (round 190zb: the note on velocity mapping's output, -1 = none)
     auto locked = -1; // a channel that "receives notes from" this device (FL's channel lock)
     auto jumpChannel = 0;
     std::uint8_t inputSource = 0; // round 190jl: NoteEvent::source (0 = unknown)
@@ -3401,6 +3414,8 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
         const auto& name = deviceName;
         device = midiPrefsShared.input (name);
         velocityCurve = midiPrefsShared.velocity;
+        if (velocityTableOn && m.isNoteOn()) // round 190zb: FL's note on velocity mapping curve, before everything else
+            mappedVelocity = velocityTable[(std::size_t) juce::jlimit (0, 127, (int) m.getVelocity())];
         const auto midiChannel = m.getChannel();
         for (const auto& l : noteLocks)
             if (l.device == name && (l.midiChannel == 0 || l.midiChannel == midiChannel))
@@ -3728,7 +3743,8 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
             push (targets[i], false, 0.0f);
         if (! on && pedalHold.noteOff (targets[i].channel, targets[i].key))
             continue;
-        push (targets[i], on, on ? prefs::mapPluginVelocity (m.getFloatVelocity(), ownVelocity[i] & 0xff, ownVelocity[i] >> 8, velocityCurve) : 0.0f);
+        push (targets[i], on, on ? prefs::mapPluginVelocity (mappedVelocity >= 0.0f ? mappedVelocity : m.getFloatVelocity(), ownVelocity[i] & 0xff,
+                                                             ownVelocity[i] >> 8, velocityCurve) : 0.0f);
     }
 }
 
@@ -3903,8 +3919,12 @@ void AudioEngine::setMidiPrefs (const prefs::MidiPrefs& p, bool save)
 {
     midiPrefs = p;
     {
+        const auto curve = velmap::fromPrefs (p.velocityMap); // (round 190zb: FL's note on velocity mapping)
+        const auto table = velmap::table (curve);
         const juce::SpinLock::ScopedLockType lock (midiPrefsLock);
         midiPrefsShared = p;
+        velocityTable = table;
+        velocityTableOn = ! velmap::isStraight (curve);
     }
     publishRenderAheadTargets(); // (round 190gq: a MIDI input's own target channel is played live)
     performanceMidiChannel.store (p.performanceChannel);
@@ -4841,8 +4861,10 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
     const auto channelsBefore = song.channels.size(); // (round 190iu: Track-only mode, core/TrackOnly.h)
     const auto looksBefore = autolook::names (song); // (issue #239: the user's colour / icon rules; nothing when off)
     const auto automationsBefore = song.automations.size(); // (round 190od: FL's "clips use note colors")
+    const auto mp3Before = gaplessmp3::snapshot (song); // (round 190zb_c: empty unless the LYNX extra is on)
     edit (song);
     song.keepOnePattern(); // (round 190ea: what follows, and every listener, may read the current pattern)
+    gaplessmp3::follow (song, mp3Before); // MP3 samples added by this edit play gapless (the LYNX extra; core/GaplessMp3.h)
     newclipcolours::colourNew (song, channelsBefore, automationsBefore); // FL's theme option: new clips take note colours
     mixerops::keepCurrentLast (song); // (round 190mv: FL's Current track stays the last mixer track)
     // round 190ne (core/TrackClips.h): a track clip goes with its last clip, in this undo step (ordinary patterns stay, as
@@ -6968,6 +6990,7 @@ std::vector<MidiLink> AudioEngine::getGlobalLinks() const
         link.mode = l.mode;
         link.min = l.min;
         link.max = l.max;
+        link.encoding = l.encoding; // (round 190zb)
         out.push_back (std::move (link));
     }
     return out;
@@ -7026,6 +7049,7 @@ void AudioEngine::setGlobalLink (const AutomationTarget& target, const std::opti
         g.mode = link->mode;
         g.min = link->min;
         g.max = link->max;
+        g.encoding = link->encoding; // (round 190zb)
         p.globalLinks.push_back (std::move (g));
     }
     setMidiPrefs (p, saveGlobalLinks);
@@ -7069,6 +7093,55 @@ void AudioEngine::injectControllerForTest (int cc, int channel, int value, int p
 {
     controllerQueue.push ({ cc, channel, value, port });
     applyControllers();
+}
+
+// Round 190zb (LYNX extra "midi.learnDetect", core/MidiLearnDetect.h): after MIDI learn links a controller, its next
+// messages for a while say whether it is a 14-bit pair or an endless encoder; the link's coding follows what they show.
+void AudioEngine::watchLearnedController (const AutomationTarget& target, bool global, int port, int channel, int cc, int value)
+{
+    learnWatch.reset();
+    if (! midiPrefs.learnDetect || isNoteLink (cc) || cc < 0 || cc > 127)
+        return;
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    learnWatch = LearnWatch { target, global, port, channel, cc, now + midilearn::detectWindowMs, midilearn::Detector (cc) };
+    learnWatch->detector.feed (cc, value, now);
+}
+
+void AudioEngine::applyLearnWatch()
+{
+    if (! learnWatch)
+        return;
+    const auto found = (int) learnWatch->detector.result();
+    const auto& w = *learnWatch;
+    const auto same = [&w] (int cc, int channel, int port) { return cc == w.cc && channel == w.channel && port == w.port; };
+    if (w.global)
+    {
+        for (const auto& g : midiPrefs.globalLinks)
+            if (g.kind == (int) w.target.kind && g.index == w.target.index && g.slot == w.target.slot && g.param == w.target.param
+                && same (g.cc, g.channel, g.port) && g.encoding != found && found != 0)
+            {
+                auto p = midiPrefs;
+                for (auto& o : p.globalLinks)
+                    if (o == g)
+                        o.encoding = found;
+                setMidiPrefs (p, saveGlobalLinks);
+                break;
+            }
+    }
+    else
+        for (const auto& l : song.midiLinks)
+            if (l.target == w.target && same (l.cc, l.channel, l.port) && l.encoding != found && found != 0)
+            {
+                editSong ([w, found] (Song& s) {
+                    for (auto& o : s.midiLinks)
+                        if (o.target == w.target && o.cc == w.cc && o.channel == w.channel && o.port == w.port)
+                            o.encoding = found;
+                }, false);
+                sendChangeMessage();
+                break;
+            }
+    if (juce::Time::getMillisecondCounterHiRes() > w.untilMs || learnWatch->detector.result() == midilearn::Encoding::fourteenBit)
+        learnWatch.reset();
 }
 
 // The smoothing filters of the links being moved (FL's per-link "Smoothing"): each one walks towards the position its
@@ -7568,6 +7641,9 @@ void AudioEngine::applyControllers()
         }
         if (e.seenOnly)
             continue;
+        // round 190zb (LYNX extra "midi.learnDetect"): the controller MIDI learn just linked tells what it sends
+        if (learnWatch && e.port == learnWatch->port && e.channel == learnWatch->channel && ! isNoteLink (e.cc))
+            learnWatch->detector.feed (e.cc, e.value, juce::Time::getMillisecondCounterHiRes());
         if (isNoteLink (e.cc)) // (MIDI learn and Multilink take controllers, as before)
         {
             last[{ e.cc, e.channel, e.port }] = events.size();
@@ -7586,6 +7662,7 @@ void AudioEngine::applyControllers()
                                                  }),
                                  p.globalLinks.end());
             p.globalLinks.push_back (g);
+            watchLearnedController (learning, true, e.port, e.channel, e.cc, e.value);
             learning = {};
             learningGlobal = false;
             setMidiPrefs (p, saveGlobalLinks);
@@ -7633,6 +7710,7 @@ void AudioEngine::applyControllers()
                 made.port = e.port;
                 s.midiLinks.push_back (std::move (made));
             });
+            watchLearnedController (learning, false, e.port, e.channel, e.cc, e.value);
             learning = {};
         }
 
@@ -7640,6 +7718,7 @@ void AudioEngine::applyControllers()
         events.push_back (e);
     }
 
+    applyLearnWatch(); // (round 190zb)
     const auto links = linksWithGlobal (song.midiLinks, getGlobalLinks());
     // round 190hp: the Map Mode's mappings kept for every project that act here (the project's own win)
     const auto globalMappings = midiPrefs.globalMappings.empty() ? std::vector<RemoteMapping> {} : remotemap::activeGlobalMappings (song, midiPrefs);
@@ -7647,7 +7726,11 @@ void AudioEngine::applyControllers()
         std::uint64_t bits[2] {}, notes[2] {};
         for (const auto& link : links)
             if (link.cc >= 0 && link.cc < 128)
+            {
                 bits[link.cc >> 6] |= std::uint64_t { 1 } << (link.cc & 63);
+                if (link.cc < 32 && midilearn::encodingFrom (link.encoding) == midilearn::Encoding::fourteenBit) // (round 190zb: its fine part)
+                    bits[(link.cc + 32) >> 6] |= std::uint64_t { 1 } << ((link.cc + 32) & 63);
+            }
             else if (isNoteLink (link.cc))
                 notes[(link.cc - linkNoteBase) >> 6] |= std::uint64_t { 1 } << ((link.cc - linkNoteBase) & 63);
         remotemap::usedNumbers (song, bits, notes); // (round 190ef: the MIDI mappings of slots, scenes, transport)
@@ -7690,15 +7773,30 @@ void AudioEngine::applyControllers()
         const auto lastOfKey = last[{ ev.cc, ev.channel, ev.port }] == i;
         for (const auto& link : links)
         {
+            // round 190zb (LYNX extra): a 14-bit link takes its controller (the coarse part) and the one 32 higher (the fine part)
+            const auto encoding = midilearn::encodingFrom (link.encoding);
+            const auto fourteen = encoding == midilearn::Encoding::fourteenBit && link.cc >= 0 && link.cc < 32;
+            const auto finePart = fourteen && ev.cc == link.cc + 32;
             // (round 190bt: a link follows the devices with exactly its port number, as FL's controller id does)
-            if (link.cc != ev.cc || ! (link.channel < 0 || link.channel == ev.channel) || link.port != ev.port)
+            if ((link.cc != ev.cc && ! finePart) || ! (link.channel < 0 || link.channel == ev.channel) || link.port != ev.port)
                 continue;
             // round 190ld (FL's Sync indicator): a project link (the list's first part) or a global one took it
             if (&link - links.data() < (std::ptrdiff_t) song.midiLinks.size())
                 ++midiProjectLinked;
             else
                 ++midiGlobalLinked;
-            const auto absolute = linkformula::linkModeIsAbsolute (link.mode);
+            const auto relative = midilearn::isRelative (encoding) && ! isNoteLink (link.cc); // (round 190zb: an endless encoder's steps)
+            const auto absolute = linkformula::linkModeIsAbsolute (link.mode) && ! relative;
+            auto input = (float) ev.value / 127.0f;
+            if (fourteen)
+            {
+                auto& parts = fourteenBitParts[{ ev.port, ev.channel, link.cc }];
+                if (finePart)
+                    parts.second = ev.value;
+                else
+                    parts = { ev.value, 0 }; // (a new coarse part: its fine part follows)
+                input = midilearn::fourteenBitValue (parts.first, parts.second);
+            }
             if (absolute && ! lastOfKey)
                 continue; // (a controller's earlier values this frame: only the last one moves the control)
             static const linkformula::Formula oneToOne;
@@ -7725,18 +7823,26 @@ void AudioEngine::applyControllers()
                 else if (const auto now = currentTargetValue (t); now >= 0.0f)
                     current = now;
             }
-            const auto mapped = linkformula::linkModeValue (link.mode, *formula, (float) ev.value / 127.0f, current);
+            const auto mapped = relative ? std::optional<float> (midilearn::applyRelative (encoding, ev.value, current, link.min, link.max))
+                                         : linkformula::linkModeValue (link.mode, *formula, input, current);
             if (! mapped)
                 continue; // (a release in Latch / Inc / Stay)
             // round 190ef: the mapping's Min / Max (the reference's range; 0 / 1 keeps the position as it was)
-            const auto v = absolute ? remotemap::applyRange (*mapped, link.min, link.max) : *mapped;
+            auto v = absolute ? remotemap::applyRange (*mapped, link.min, link.max) : *mapped;
             // takeover: only parameters the song holds (a plugin's own parameters have no value to compare here), and
             // only for links that follow the controller's position
             const auto songHeld = t.kind != AutomationTargetKind::channelParam && t.kind != AutomationTargetKind::effectParam;
             if (midiPrefs.pickup && songHeld && absolute)
             {
-                auto& state = pickups[{ ev.cc, ev.channel, (int) t.kind, t.index, t.slot, t.param }];
-                if (! prefs::pickupUpdate (state, song.targetValue (t), v))
+                auto& state = pickups[{ link.cc, ev.channel, (int) t.kind, t.index, t.slot, t.param }];
+                if (midiPrefs.valueScaling) // round 190zb (LYNX extra): Live's Value Scaling takeover
+                {
+                    const auto scaled = prefs::valueScalingUpdate (state, song.targetValue (t), v);
+                    if (! scaled)
+                        continue;
+                    v = *scaled;
+                }
+                else if (! prefs::pickupUpdate (state, song.targetValue (t), v))
                     continue;
             }
             moved[id] = v;

@@ -6,6 +6,7 @@
 #include "engine/ProjectPackage.h"
 
 #include "core/MissingFiles.h"
+#include "core/NativeEngines.h"
 #include "core/ProjectSafety.h"
 #include "engine/ProjectFile.h"
 
@@ -22,9 +23,18 @@ juce::File fileFor (const std::string& path)
 }
 } // namespace
 
+juce::StringArray flDataUsed (const Song& song)
+{
+    juce::StringArray lines;
+    for (const auto& line : natives::flDataUsed (song))
+        lines.add (str (line));
+    return lines;
+}
+
 bool exportZip (const Song& song, const juce::String& projectName, const juce::File& zip, Result& result, juce::String& error)
 {
     result = {};
+    result.flData = flDataUsed (song);
     // FL's zipped loop package (round 190oq, REA FUN_011dc560): the project and its files side by side, flat, by name
     // (FL warns when two have one name and may lose one; LYNX gives the second a unique name instead)
     const auto plan = safety::packagePlan (song, "");
@@ -66,6 +76,7 @@ bool collectSamples (const Song& song, const juce::File& folder, std::map<std::s
                      juce::String& error)
 {
     result = {};
+    result.flData = flDataUsed (song);
     relink.clear();
     if (! folder.createDirectory())
     {
@@ -106,6 +117,7 @@ bool copyDataFiles (const Song& song, const juce::File& folder, Result& result, 
     // FL's Export › Project data files (round 190oq, REA FUN_011ec0f0): every file the project uses copied flat into one
     // folder (unique names, nothing overwritten); the project keeps its own paths and no project file is written
     result = {};
+    result.flData = flDataUsed (song);
     if (! folder.createDirectory())
     {
         error = "could not create " + folder.getFullPathName();
@@ -138,6 +150,7 @@ bool collectIntoProject (const Song& song, const juce::File& projectFolder, std:
     // Live's File › Collect All and Save (round 190oq, issue #251): the files outside the project's folder are copied into
     // <project>/Samples/Imported and the project uses the copies; files already inside the folder stay where they are
     result = {};
+    result.flData = flDataUsed (song);
     relink.clear();
     const auto target = projectFolder.getChildFile ("Samples").getChildFile ("Imported");
     for (const auto& original : safety::referencedSamples (song))

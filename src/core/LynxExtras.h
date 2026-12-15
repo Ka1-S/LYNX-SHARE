@@ -550,6 +550,30 @@ inline constexpr Item items[] = {
     { "pianoRoll.undoItems", TR_NOOP ("Piano Roll"), TR_NOOP ("Undo in the Piano roll's Edit menu (LYNX)"),
       TR_NOOP ("The Piano roll's Edit menu starts with the main Edit menu's Undo and Undo backwards (Undo and Redo in the Clip-launch and Simple layouts). FL Studio has them only in its main Edit menu: switch this off for FL's Piano roll menu. Its only switch is here."),
       "ui-options.txt:pianoRollUndoItems" },
+    // round 190zb (audit F-captureMidi:4.0:75b034, core/CaptureCue.h): on by default (a dot only, no gesture)
+    { "record.captureReady", TR_NOOP ("Recording"), TR_NOOP ("Dot on Record when Capture MIDI has notes (LYNX)"),
+      TR_NOOP ("A small dot on the Record button shows that notes were played without recording since the last Capture MIDI, as Ableton Live lights its Capture button. FL Studio has no such dot: switch this off for FL's look. Its only switch is here."),
+      "ui-options.txt:captureReadyCue" },
+    // round 190zb (audit F-stepEdit:1.0:b1136e, core/StepEdit.h): off by default (Number pad 1-9 select patterns in FL)
+    { "stepEdit.lengthKeys", TR_NOOP ("Recording"), TR_NOOP ("Number pad keys set the step edit length (LYNX)"),
+      TR_NOOP ("While Step edit is on and the transport is stopped, Number pad 1 to 7 set the step to a whole, half, quarter, 8th, 16th, 32nd or 64th note, and Number pad 0 gives the toolbar snap back, as Logic's step input. Off, as in FL Studio: the step is the snap and those keys select patterns. Its only switch is here."),
+      "ui-options.txt:stepEditLengthKeys" },
+    // round 190zb (audit F-metronome:3.0:795ee0, core/MetronomeVoice.h clickAt): off by default (changes what is heard)
+    { "metronome.accents", TR_NOOP ("Transport"), TR_NOOP ("Metronome accents and subdivisions (LYNX)"),
+      TR_NOOP ("The metronome button's right-click menu gets Subdivisions (eighths, triplets, sixteenths between the beats, at half level) and Accents (any beats of the bar play the accented click). Off, as in FL Studio: only the bar's first beat is accented. Its only switch is here."),
+      "ui-options.txt:metronomeExtras" },
+    // round 190zb (audit F-midiLearn:3.0:7fed7d, core/MidiLearnDetect.h): off by default (FL has neither; Live's takeover
+    // and the 14-bit / endless detection change what a linked controller does)
+    { "midi.valueScaling", TR_NOOP ("Controllers"), TR_NOOP ("Pickup scales the value instead of waiting (LYNX)"),
+      TR_NOOP ("With Pickup (takeover mode) on, a knob that is out of step moves the parameter in the same direction, scaled so both reach the end together, as Ableton Live's Value Scaling. Off, as in FL Studio: the knob does nothing until it reaches the parameter's value. Its only switch is here."),
+      "midi-settings.txt:valueScaling" },
+    { "midi.learnDetect", TR_NOOP ("Controllers"), TR_NOOP ("MIDI learn detects 14-bit and endless controllers (LYNX)"),
+      TR_NOOP ("For two seconds after a link is learned, LYNX watches the controller: a 14-bit pair (CC 0-31 with the CC 32 higher) moves the control in 16384 steps, and an endless encoder moves it up and down in steps instead of jumping. Settings › MIDI › Links shows and changes the kind with a right-click. Its only switch is here."),
+      "midi-settings.txt:learnDetect" },
+    // round 190zb_c (audit G-audioDecode:6.0:bc876b, core/GaplessMp3.h): off by default (it changes an MP3's timing vs FL)
+    { "files.mp3Gapless", TR_NOOP ("Files"), TR_NOOP ("Gapless MP3 (trim encoder delay)"),
+      TR_NOOP ("MP3 samples added from now on play without the encoder's delay and the silent header frame, as most players and Ableton Live play them: about 51 ms earlier than in FL Studio, which keeps that delay. Projects already made keep their timing. Its only switch is here."),
+      "ui-options.txt:mp3GaplessNew" },
     { "midi.gamepad", TR_NOOP ("Controllers"), TR_NOOP ("Use a game controller"),
       TR_NOOP ("A game controller plays the transport and can be linked to any control like a MIDI controller. Also on the MIDI page."),
       "midi-settings.txt:gamepad" },

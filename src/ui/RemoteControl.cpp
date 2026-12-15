@@ -625,6 +625,16 @@ private:
     MidiLink current() const
     {
         MidiLink l;
+        // round 190zb: what this window does not show stays as the link had it (the Mapping Browser's Min / Max; the
+        // 14-bit / endless coding while the controller is the same one)
+        if (entry >= 0 && entry < (int) entries.size())
+        {
+            const auto& before = entries[(std::size_t) entry];
+            l.min = before.min;
+            l.max = before.max;
+            if (before.cc == cc && before.channel == channel - 1 && before.port == port)
+                l.encoding = before.encoding;
+        }
         l.target = target();
         l.port = port;
         l.channel = channel - 1;

@@ -1152,7 +1152,17 @@ struct ChannelDef
     // (before: at each host block's end); Kepler / Kepler Exo carry the song position on through the pieces of a block
     // and stop on test points of their own rendered time (before: the beat clock went back at every note and the stop
     // fell at a host block's end).
-    int engineRev = 18;
+    // GMS 19 (round 190zb, issue #510; 18 is taken by rounds 190yu / 190yy): the channel's automation names LYNX's own GMS
+    // parameters (its state floats P[i]), which the .flp import translates FL's ProcessParam numbers to and the .flp export
+    // translates back (core/FlGeneratorRanges.h). Before, an imported clip kept FL's number and moved another float
+    // (FL's filter cutoff, 32, moved the first LFO's shape), and the export wrote LYNX's numbers as FL's. Nothing else
+    // plays differently.
+    // 20 (round 190zf; Sytrus is round 190zb's decision D1): Sytrus plays FL's automation of its operators' volumes and its
+    // filters' cutoff / resonance / low, band and high gains (FL's ProcessParam numbers, FL's measured raw ranges) on the
+    // sounding voices, as FL's renders do (before: those clips and pattern events reached no control; LYNX's own test
+    // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
+    // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
+    int engineRev = 20;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1528,7 +1538,11 @@ struct EffectSlot
     // in place of the cookbook's bilinear one); Glow Leveler's Opto classic voicing moves its idle response to the
     // running rate (before: its 48 kHz coefficients at every rate); Corrode reads its moving delay through a windowed
     // sinc (before: a four-point Lagrange read that lost up to 1.7 dB at 14.5 kHz at 44.1 kHz and 0.1 dB at 96 kHz).
-    int engineRev = 18;
+    // 20 (round 190zf; 19 is round 190yz's: Lattice Mod's bounded tap glide, PanOMatic's LFO start): Vocodex's internal
+    // carrier starts its keys 16 samples into the synth's running time, as FL's renders have it (Helium, Old_school:
+    // the operators that follow the running time were 16 samples late); the round's other effect parity fixes under 20
+    // say so at their code ("Round 190zf (EffectSlot::engineRev 20)").
+    int engineRev = 20;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
@@ -2729,6 +2743,9 @@ struct MidiLink
     // The reference DAW's mapping range (round 190ef, core/RemoteMap.h; Live's Mapping Browser "Min" / "Max"): the
     // controller's travel covers min..max of the control (0..1 positions); min above max inverts the mapping.
     float min = 0.0f, max = 1.0f;
+    // Round 190zb (LYNX extra, core/MidiLearnDetect.h): what the controller sends: 0 a position (FL's only kind for a plain
+    // MIDI controller), 1 a 14-bit pair (CC n + CC n + 32), 2...4 an endless encoder's steps (midilearn::Encoding)
+    int encoding = 0;
 
     MidiLink() = default;
     MidiLink (int controller, int midiChannel, AutomationTarget control) : cc (controller), channel (midiChannel), target (control) {}
@@ -2736,7 +2753,7 @@ struct MidiLink
     // Has the link anything a plain learned link lacks?
     bool hasSettings() const noexcept
     {
-        return port >= 0 || ! formula.empty() || smooth || smoothing != 469 || omni || mode != 0 || min != 0.0f || max != 1.0f;
+        return port >= 0 || ! formula.empty() || smooth || smoothing != 469 || omni || mode != 0 || min != 0.0f || max != 1.0f || encoding != 0;
     }
     bool operator== (const MidiLink&) const = default;
 };

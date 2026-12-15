@@ -4,6 +4,7 @@
 #include "engine/SampleLibrary.h"
 #include "core/FlSettings.h"
 #include "core/CacheBudget.h"
+#include "core/CacheView.h" // round 190zb_b: the budget of the sample copies (Settings › General › Cache)
 #include "core/CacheCheck.h"
 #include "platform/Paths.h"
 
@@ -608,7 +609,8 @@ constexpr auto stretchHeader = (int) cachecheck::str::headerBytes;
 // channel is stored, both read it (Thief: the stretched copies of its four long stems, 67 MB of the 229 MB locked in
 // RAM). An older LYNX refuses the file (channels other than 1 / 2) and stretches again.
 constexpr std::int32_t stretchStereoSame = cachecheck::str::stereoSame;
-constexpr juce::int64 stretchCacheLimit = 1024LL * 1024 * 1024; // pruned (oldest first) to 3/4 of it when exceeded
+// the stretched copies' limit: a third of Settings › General › Cache's budget (1 GB at its default; round 190zb_b), pruned
+// (oldest first) to 3/4 of it when exceeded: cacheview::stretchLimitBytes()
 
 std::uint64_t fnv (const void* data, std::size_t bytes, std::uint64_t h = 1469598103934665603ULL) noexcept
 {
@@ -965,7 +967,7 @@ void pruneStretchCache()
     std::vector<cachebudget::Entry> entries;
     for (const auto& f : files)
         entries.push_back ({ f.getSize(), f.getLastModificationTime().toMilliseconds() });
-    for (const auto i : cachebudget::toPrune (entries, stretchCacheLimit))
+    for (const auto i : cachebudget::toPrune (entries, cacheview::stretchLimitBytes())) // (round 190zb_b: Settings › General › Cache)
         files[(int) i].deleteFile();
 }
 
@@ -1338,7 +1340,7 @@ static thread_local bool mappedLoad = false;
 // made on). Like the stretched copies: past the limit the least recently used go (oldest first) down to 3/4 of it, once
 // per session in the background. A copy mapped right now is not lost: Windows refuses to delete it, and elsewhere the
 // mapping keeps the data until it is unmapped. A copy found again is marked as used (its date), so it goes last.
-constexpr juce::int64 pcmCacheLimit = 2048LL * 1024 * 1024;
+// (the decoded copies' limit: two thirds of the budget, 2 GB at its default: cacheview::pcmLimitBytes(), round 190zb_b)
 
 void markUsed (const juce::File& file)
 {
@@ -1350,7 +1352,7 @@ void markUsed (const juce::File& file)
 void prunePcmCacheLater()
 {
     static std::once_flag once;
-    std::call_once (once, [] { cacheWriter().addJob ([] { SampleLibrary::prunePcmCache (pcmCacheLimit); }); });
+    std::call_once (once, [] { cacheWriter().addJob ([] { SampleLibrary::prunePcmCache (cacheview::pcmLimitBytes()); }); }); // (round 190zb_b)
 }
 
 // Reads one sample per page so the OS brings the range in from disk now (off the audio thread).

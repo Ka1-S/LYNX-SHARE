@@ -30,6 +30,12 @@ bool offered(); // this build handles its own updates (false when Flatpak or the
 
 bool automatic();
 void setAutomatic (bool on);
+// Round 190zb_b (audit I-updateCheck 5f5fb5): the update channel, Settings › General › Updates. Stable offers only
+// releases GitHub does not mark as pre-releases; Beta offers every release (what LYNX SHARE did before). Never chosen:
+// the build's own (a build with a release stage, "-beta", follows Beta; a final release follows Stable). Saved in
+// updates.txt only when the user changes it.
+update::Channel channel();
+void setChannel (update::Channel chosen);
 juce::String skippedVersion(); // the version the bar's "Skip this version" skipped ("" none); for crash reports
 void setSkippedVersionForChecks (const juce::String& version); // (round 190xd's check puts the user's value back)
 

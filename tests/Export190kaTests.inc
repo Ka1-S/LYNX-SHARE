@@ -46,6 +46,7 @@ TEST (export190ka_formats_names_extensions_and_order)
     // bits and dither: AIFF is integer 16 / 24 (dithered as WAV / FLAC), M4A encodes 16-bit with no dither
     Options a;
     a.format = Format::aiff;
+    a.dither = DitherMode::shaped; // (round 190zb_c: Off by default, as FL)
     a.aiffBits = 16;
     CHECK (fileBits (a) == 16 && usesDither (a));
     a.aiffBits = 24;

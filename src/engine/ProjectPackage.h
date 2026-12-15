@@ -18,7 +18,15 @@ struct Result
 {
     int files = 0;            // samples written into the package / folder
     juce::StringArray missing; // samples the project references that are not on this PC (left out)
+    // Round 190zb (G-packages): the channels whose engine plays data of this computer's FL Studio installation (GMS'
+    // Synth Waves, MiniSynth's oscdata.dat, BooBass' engine DLL...): "<channel>: <path under FL's folder>". Never packed
+    // (they are FL Studio's files, installed with it); the other computer needs FL Studio, or plays LYNX's own set where
+    // there is one.
+    juce::StringArray flData;
 };
+
+// Round 190zb: Result::flData for `song` (also used by the dialogs that do not pack)
+juce::StringArray flDataUsed (const Song& song);
 
 // Writes `zip` (replaced only once complete) with "<projectName>.lynx" and its samples beside it, flat (FL's zipped loop
 // package; round 190oq: was a "samples/" folder — opening either kind works, the paths are relative to the project).

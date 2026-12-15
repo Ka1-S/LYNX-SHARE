@@ -1519,8 +1519,8 @@ private:
 
     // what "Open program / bank..." takes: FL's DirectWave opens .dwp, .dwb, .sf2, .sfz, .gig and .nki (its loader
     // DirectWave_x64.dll 0x18001e960, REA_rodada190sx.md §1); LYNX adds .sf3
-    static constexpr const char* programPatterns = "*.dwp;*.dwb;*.sfz;*.sf2;*.sf3;*.gig;*.nki";
-    static bool isProgramFile (const juce::File& f) { return f.hasFileExtension ("dwp;dwb;sfz;sf2;sf3;gig;nki"); }
+    static constexpr const char* programPatterns = "*.dwp;*.dwb;*.sfz;*.sf2;*.sf3;*.gig;*.nki;*.dspreset;*.exs"; // (round 190zb_c: + Decent Sampler, EXS24)
+    static bool isProgramFile (const juce::File& f) { return f.hasFileExtension ("dwp;dwb;sfz;sf2;sf3;gig;nki;dspreset;exs"); }
 
     // Open program / bank...: a .dwp into the shown program, a .dwb as the whole bank, an .sfz as a program (LYNX's
     // mapping); a SoundFont preset, a .gig instrument or an unprotected .nki into the shown program (round 190sx,
@@ -1530,7 +1530,7 @@ private:
     {
         if (file.hasFileExtension ("sfz"))
             return openSfz (file);
-        if (file.hasFileExtension ("sf2;sf3;gig;nki"))
+        if (file.hasFileExtension ("sf2;sf3;gig;nki;dspreset;exs"))
             return openInstrument (file);
         juce::MemoryBlock data;
         if (! file.loadFileAsData (data))
@@ -2053,7 +2053,7 @@ private:
         std::sort (files.entries.begin(), files.entries.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
         std::vector<juce::File> list;
         for (const auto& c : folder.findChildFiles (juce::File::findFiles, false))
-            if (c.hasFileExtension (lynx::sampleFileExtensionList().c_str()) || c.hasFileExtension ("dwp;dwb;sfz;sf2;sf3;gig;nki"))
+            if (c.hasFileExtension (lynx::sampleFileExtensionList().c_str()) || c.hasFileExtension ("dwp;dwb;sfz;sf2;sf3;gig;nki;dspreset;exs"))
                 list.push_back (c);
         std::sort (list.begin(), list.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
         files.entries.insert (files.entries.end(), list.begin(), list.end());
