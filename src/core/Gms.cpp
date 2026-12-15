@@ -5,6 +5,7 @@
 #include "core/MidiControls.h" // round 190dw item 4
 #include "core/HostSlide.h"
 #include "core/FxSleep.h" // round 190yp (D3): the exact rest of a silent GMS
+#include "core/FlCalls.h"
 
 #include <algorithm>
 #include <atomic>
@@ -633,7 +634,9 @@ struct EqBand
     float c[5] {}, s[4] {};
 
     void clear() noexcept { s[0] = s[1] = s[2] = s[3] = 0.0f; }
-    void design (float gainDb, float fs) noexcept
+    // (round 190zf: the inlining choices of 0.1.34 pinned - EqBand::design and Engine::renderVoice out of line,
+    // Reverb::process inline - so a change elsewhere in this file does not move GCC's budget and the hot loops' code)
+    [[gnu::noinline]] void design (float gainDb, float fs) noexcept
     {
         static constexpr float freq[5] = { 80.0f, 220.0f, 1200.0f, 6000.0f, 12000.0f };
         static constexpr float bwt[5] = { 1.0f, 2.5f, 2.799999952316284f, 2.5f, 2.0f };
@@ -857,7 +860,8 @@ struct Reverb
     }
     static int wrap (int i, int n) noexcept { return i >= n ? i - n : i; }
     // FUN_180103f30: adds the result into outL/outR
-    void process (const float* inL, const float* inR, float* outL, float* outR, int n) noexcept
+    [[gnu::always_inline]] inline void process (const float* inL, const float* inR, float* outL, float* outR,
+                                                int n) noexcept
     {
         if (dirty)
             recalc();
@@ -1945,7 +1949,7 @@ public:
         return rendered;
     }
 
-    void renderVoice (Voice& v, int n, bool inv2, float gc, float c01) noexcept
+    [[gnu::noinline]] void renderVoice (Voice& v, int n, bool inv2, float gc, float c01) noexcept
     {
         auto e1 = v.e1, e1t = v.e1t, e1c = v.e1c, e2 = v.e2, e2t = v.e2t, e2c = v.e2c;
         auto ea = v.eAmp, eat = v.ampT, eac = v.ampC;
@@ -2325,6 +2329,12 @@ public:
         pitchCents.store (channel.sampler.pitch * 100.0f);
         tempo.store (bpm > 0.0 ? (float) bpm : 140.0f);
         renderResets.store (channel.engineRev >= 18 ? 4 : 0); // round 190yu
+        if (channel.engineRev >= 20 && callsOwned == nullptr) // round 190zf: FL's calls of one PPQ tick while the song plays
+        {
+            callsOwned.reset (new FlCalls); // (made once, here, not on the audio thread; older revisions never make it)
+            calls.store (callsOwned.get(), std::memory_order_release);
+        }
+        flCalls.store (channel.engineRev >= 20, std::memory_order_release);
         const auto variant = gmsIsFlm (channel);
         if (channel.pluginState == state && channel.samplePath == wavesDir && variant == flmVariant)
             return;
@@ -2477,6 +2487,8 @@ public:
     {
         if (setup->mobile != nullptr)
             return setup->mobile->idle();
+        if (const auto* c = calls.load (std::memory_order_acquire); c != nullptr && ! c->drained()) // (round 190zf)
+            return false;
         if (! fxsleep::enabled())
             return plugin.idle();
         if (armed && ! playing && incoming.load (std::memory_order_relaxed) == nullptr && plugin.resting())
@@ -2489,6 +2501,8 @@ public:
 
     void setSongPosition (double ticks) noexcept override
     {
+        if (auto* c = calls.load (std::memory_order_acquire)) // (round 190zf)
+            c->setSongPosition (ticks);
         // the transport plays when the position moves between blocks
         playing = lastTicks >= 0.0 && ticks != lastTicks;
         lastTicks = ticks;
@@ -2496,6 +2510,31 @@ public:
     }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
+    {
+        if (flCalls.load (std::memory_order_acquire)) // (round 190zf: revision 20, out of line; see renderBody)
+            return renderFl (left, right, n, gl, gr);
+        renderBody<false> (left, right, n, gl, gr);
+    }
+
+    void setSongPlaying (bool on, int ppqOfSong) noexcept override
+    {
+        if (auto* c = calls.load (std::memory_order_acquire))
+            c->setSongPlaying (on, ppqOfSong);
+    }
+    void setSongTempo (double bpm) noexcept override
+    {
+        if (auto* c = calls.load (std::memory_order_acquire))
+            c->setSongTempo (bpm);
+    }
+
+private:
+    [[gnu::noinline]] void renderFl (float* left, float* right, int n, float gl, float gr) noexcept
+    {
+        renderBody<true> (left, right, n, gl, gr);
+    }
+
+    template <bool fl>
+    [[gnu::always_inline]] inline void renderBody (float* left, float* right, int n, float gl, float gr) noexcept
     {
         armed = false, idleKnown = -1; // (round 190yp)
         take();
@@ -2517,10 +2556,25 @@ public:
         }
         if (n <= 0)
             return;
+        // round 190zf (ChannelDef::engineRev 20, fxinst/NOTES.md): FL's calls of one tick of the project's PPQ while the
+        // song plays (core/FlCalls.h). Each call is one Gen_Render: GMS's voices draw the shared LCG voice by voice per
+        // call and its end test (the voice reset that draws the next phases) runs at the call's start, so the phases a
+        // voice gets when it is used again follow FL's calls (FL's "Default": +1.7 -> -77.8 dB, the 16-bit floor)
+        if constexpr (fl)
+        {
+            auto& c = *calls.load (std::memory_order_acquire); // (set before flCalls)
+            if (c.playing())
+            {
+                c.render (left, right, n, rate, tempo.load(),
+                          [this] (float* l, float* r, int len, double beats) { plugin.render (l, r, len, beats); });
+                return;
+            }
+            const auto rest = c.stopped (left, right, n); // (the rest of a call when the song has just stopped)
+            left += rest, right += rest, n -= rest;
+        }
         plugin.render (left, right, n, playing ? songBeats : -1.0);
     }
 
-private:
     // FL Studio Mobile's module: its output through the channel's volume and pan (a linear balance, centre 1 / 1)
     void renderMobile (gmsmobile::Player& m, float* left, float* right, int n, float vol, float pan) noexcept
     {
@@ -2584,6 +2638,10 @@ private:
     mutable int idleKnown = -1; // round 190yp: Plugin::idle()'s answer since the last render / note (−1: not known)
     float notePan[128] {};
     float nextPan = 0.0f, nextCents = 0.0f;
+    // round 190zf: FL's calls (ChannelDef::engineRev 20 on); the clock is made by configure at revision 20 only
+    std::atomic<bool> flCalls { false };
+    std::unique_ptr<FlCalls> callsOwned;
+    std::atomic<FlCalls*> calls { nullptr };
 };
 } // namespace
 
