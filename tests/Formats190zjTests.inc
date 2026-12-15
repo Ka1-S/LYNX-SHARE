@@ -1,0 +1,111 @@
+// Round 190zj (190yz's follow-up for the formats): Live's Utility Bass Mono, and a width / balance its matrix cannot hold,
+// import onto LYNX Utility's Live controls (Effects.h utilstage: the stage after the matrix) exactly, with Width, Balance and
+// Bass Mono linked (automation, macros, the export's write-back); alsdev::liveUtilityOf reads the stage back. Every other
+// Utility imports as before (AlsDevices190bqTests). Uses als190bq:: (AlsDevices190bqTests.inc) and als190cf::linkOf.
+
+namespace formats190zj
+{
+inline std::string utility (double width, double balance, bool bass, double bassHz, bool phaseL = false, int mode = 1)
+{
+    using als190bq::flag;
+    using als190bq::par;
+    return "<StereoGain Id=\"4\"><On><Manual Value=\"true\" /></On>" + flag ("PhaseInvertL", phaseL) + flag ("PhaseInvertR", false) + par ("ChannelMode", mode) +
+           par ("StereoWidth", width) + par ("MidSideBalance", 1.0) + als190bq::v ("MidSideBalanceOn", "false") + flag ("Mono", false) + flag ("BassMono", bass) +
+           par ("BassMonoFrequency", bassHz) + par ("Balance", balance) + par ("Gain", 1.0) + par ("LegacyGain", 0.0) + flag ("Mute", false) +
+           flag ("DcFilter", false) + als190bq::v ("LegacyMode", "false") + "</StereoGain>";
+}
+} // namespace formats190zj
+
+TEST (formats190zj_live_utility_width_and_balance_beyond_the_matrix_on_the_stage)
+{
+    using namespace lynx;
+    namespace u = utilstage;
+    xml::Document doc;
+    // 400 % with a balance: the matrix would need 2.5 (before: approximated); now the stage's width and Live's balance law
+    const auto t = alsdev::effectFromLiveDevice (als190bq::parse (doc, formats190zj::utility (4.0, -0.5, false, 120.0)));
+    CHECK (t && t->notes.approximated.empty() && t->notes.dropped.empty());
+    if (! t)
+        return;
+    const auto& p = t->slot.params;
+    CHECK (u::stageUsed (p) && p[(std::size_t) u::width] == u::storedOf (1.0f) && p[(std::size_t) u::liveBalance] == 1.0f
+           && p[(std::size_t) u::bassMono] == 0.0f && std::abs (p[1] - 0.25f) < 1e-6);
+    // the slot does what Live's device does: M + 4·S / M − 4·S, then the balance gains
+    const auto [gl, gr] = alsdev::utilityBalanceGains (-0.5);
+    float l[5] { 1.0f, 0.0f, 0.5f, -0.25f, 0.1f }, r[5] { 0.0f, 1.0f, -0.3f, 0.75f, 0.1f };
+    const float inL[5] { 1.0f, 0.0f, 0.5f, -0.25f, 0.1f }, inR[5] { 0.0f, 1.0f, -0.3f, 0.75f, 0.1f };
+    auto fx = makeEffect (t->slot);
+    fx->prepare (48000.0);
+    fx->process (l, r, 5, t->slot.params, 120.0);
+    double worst = 0.0;
+    for (int i = 0; i < 5; ++i)
+    {
+        const auto m = 0.5 * (inL[i] + inR[i]), s = 0.5 * (inL[i] - inR[i]);
+        worst = std::max ({ worst, std::abs ((double) l[i] - (m + 4.0 * s) * gl), std::abs ((double) r[i] - (m - 4.0 * s) * gr) });
+    }
+    std::printf ("  Live Utility 400 %% / balance -0.5 through the stage: worst %.2e\n", worst);
+    CHECK (worst < 1e-5);
+    // linked controls and the read-back for the export
+    const auto* width = als190cf::linkOf (*t, "StereoWidth");
+    const auto* balance = als190cf::linkOf (*t, "Balance");
+    CHECK (width != nullptr && balance != nullptr && als190cf::linkOf (*t, "BassMonoFrequency") != nullptr);
+    CHECK (width != nullptr && width->param == u::width && width->value (2.0) == u::storedOf (0.5f));
+    CHECK (balance != nullptr && balance->param == 1 && std::abs (balance->value (0.5) - 0.75f) < 1e-6);
+    const auto back = alsdev::liveUtilityOf (t->slot);
+    CHECK (back && std::abs (back->width - 4.0) < 1e-6 && std::abs (back->balance + 0.5) < 1e-6 && ! back->bassMono && back->channelMode == 1);
+}
+
+TEST (formats190zj_live_utility_bass_mono_on_the_stage)
+{
+    using namespace lynx;
+    namespace u = utilstage;
+    xml::Document doc;
+    // Bass Mono at 200 Hz with Phase L (before: Bass Mono dropped): the phase in the matrix (Live's order), Bass Mono on the stage
+    const auto t = alsdev::effectFromLiveDevice (als190bq::parse (doc, formats190zj::utility (1.0, 0.0, true, 200.0, true)));
+    CHECK (t && t->notes.approximated.empty() && t->notes.dropped.empty());
+    if (! t)
+        return;
+    const auto& p = t->slot.params;
+    CHECK (p[(std::size_t) u::bassMono] == 1.0f && std::abs (u::bassHzOf (p[(std::size_t) u::bassHz]) - 200.0) < 0.01
+           && p[(std::size_t) u::width] == 0.0f && p[(std::size_t) u::phaseL] == 0.0f && std::abs (als190bq::utilCoef (p[2]) + 1.0f) < 1e-6);
+    // a side tone at 40 Hz goes (mono below 200 Hz), one at 2 kHz stays (without the phase switch, which would make the
+    // side tone a mid one)
+    const auto plain = alsdev::effectFromLiveDevice (als190bq::parse (doc, formats190zj::utility (1.0, 0.0, true, 200.0)));
+    CHECK (plain && plain->slot.params[(std::size_t) u::bassMono] == 1.0f);
+    const double fs = 48000.0;
+    for (const double hz : { 40.0, 2000.0 })
+    {
+        if (! plain)
+            break;
+        std::vector<float> l (24000), r (24000);
+        for (std::size_t i = 0; i < l.size(); ++i)
+        {
+            const auto s = (float) (0.25 * std::sin (2.0 * 3.14159265358979 * hz * (double) i / fs));
+            l[i] = s, r[i] = -s;
+        }
+        auto fx = makeEffect (plain->slot);
+        fx->prepare (fs);
+        for (std::size_t at = 0; at < l.size(); at += 512)
+            fx->process (l.data() + at, r.data() + at, 512, plain->slot.params, 120.0);
+        double side = 0.0;
+        for (std::size_t i = 12000; i < l.size(); ++i)
+            side = std::max (side, (double) std::abs (0.5f * (l[i] - r[i])));
+        std::printf ("  Bass Mono 200 Hz: a %.0f Hz side tone of 0.25 -> %.4f\n", hz, side);
+        CHECK (hz < 100.0 ? side < 0.02 : side > 0.24);
+    }
+    const auto back = alsdev::liveUtilityOf (t->slot);
+    CHECK (back && back->bassMono && std::abs (back->bassHz - 200.0) < 0.01 && back->phaseL && ! back->phaseR && std::abs (back->balance) < 1e-6);
+    // the stage's own phase switch (after the matrix) has no exact Live form: not read back
+    auto slot = t->slot;
+    slot.params[(std::size_t) u::phaseR] = 1.0f;
+    CHECK (! alsdev::liveUtilityOf (slot).has_value());
+}
+
+TEST (formats190zj_live_utility_that_fits_imports_as_before)
+{
+    using namespace lynx;
+    xml::Document doc;
+    // 150 % with a balance fits the matrix: no stage, the balance in the matrix, LYNX's own centred (as before)
+    const auto t = alsdev::effectFromLiveDevice (als190bq::parse (doc, formats190zj::utility (1.5, 0.3, false, 120.0)));
+    CHECK (t && ! utilstage::stageUsed (t->slot.params) && std::abs (t->slot.params[1] - 0.5f) < 1e-6);
+    CHECK (t && als190cf::linkOf (*t, "Balance") == nullptr && als190cf::linkOf (*t, "StereoWidth") == nullptr);
+}

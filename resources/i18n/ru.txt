@@ -15098,3 +15098,5 @@ countries: ru by kz
 "{0} copies found (right-click to choose):" = "Найдено копий: {0} (щёлкните правой кнопкой, чтобы выбрать):"
 "Copies found, best match first" = "Найденные копии, лучшая первой"
 "Refresh plugin list (fast scan)" = "Обновить список плагинов (быстрое сканирование)"
+"{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} назначение(я) клавиш / MIDI для команд вариаций рэка не сохраняются"
+"Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Регуляторов Live в Utility (Фаза L / R, Ширина, Моно-бас, баланс Live) нет в этой версии: Utility применяет только свою матрицу и баланс: {0}"

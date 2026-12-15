@@ -15098,3 +15098,5 @@ countries: tr
 "{0} copies found (right-click to choose):" = "{0} kopya bulundu (seçmek için sağ tıklayın):"
 "Copies found, best match first" = "Bulunan kopyalar, en iyisi önce"
 "Refresh plugin list (fast scan)" = "Plugin listesini yenile (hızlı tarama)"
+"{0} key / MIDI mapping(s) of rack variation commands are left out" = "Rack varyasyon komutları için {0} tuş / MIDI eşlemesi dışarıda kalır"
+"Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Utility'nin Live kontrolleri (Faz L / R, Genişlik, Mono bas, Live dengesi) bu sürümde yok: Utility yalnızca matrisini ve dengesini uygular: {0}"

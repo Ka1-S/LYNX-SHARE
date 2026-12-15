@@ -15098,3 +15098,5 @@ countries: kr
 "{0} copies found (right-click to choose):" = "사본 {0}개 찾음 (오른쪽 클릭으로 선택):"
 "Copies found, best match first" = "찾은 사본 (가장 잘 맞는 것부터)"
 "Refresh plugin list (fast scan)" = "플러그인 목록 새로 고침 (빠른 스캔)"
+"{0} key / MIDI mapping(s) of rack variation commands are left out" = "랙 변형 명령의 키 / MIDI 매핑 {0}개가 빠집니다"
+"Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Utility의 Live 컨트롤(위상 L / R, 폭, 모노 저역, Live 밸런스)은 이 릴리스에 없습니다. Utility는 매트릭스와 밸런스만 적용합니다: {0}"

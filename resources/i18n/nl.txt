@@ -15098,3 +15098,5 @@ countries: nl be
 "{0} copies found (right-click to choose):" = "{0} kopieën gevonden (rechtsklik om te kiezen):"
 "Copies found, best match first" = "Gevonden kopieën, beste eerst"
 "Refresh plugin list (fast scan)" = "Pluginlijst vernieuwen (snelle scan)"
+"{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} toets- / MIDI-toewijzing(en) van rackvariatie-opdrachten vervallen"
+"Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "De Live-regelaars van Utility (Fase L / R, Breedte, Mono-bas, Live-balans) bestaan niet in deze versie: Utility speelt alleen zijn matrix en balans: {0}"

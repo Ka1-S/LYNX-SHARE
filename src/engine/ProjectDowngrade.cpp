@@ -2694,8 +2694,56 @@ void newtoneLayout6 (juce::var& root, Losses& lost)
         lost.push_back ({ TR_NOOP ("Newtone's \"Keep the timbre on pitch edits\" is left out (the edited notes sound a little darker): {0}"), listOf (timbre), true });
 }
 
+// Round 190zj (190yz's rackcmd follow-up): Live's rack variation commands mapped to keys or MIDI (RemoteAction
+// rackVariationLaunch … rackVariationNew, 0.1.35, the rack in "target"). 0.1.34 and older skip an action they do not know
+// when they read the project, so the mappings go here with one line instead of vanishing silently; the racks and their
+// variations stay. (A 0.1.34 step, once there is one, takes this.)
+void rackCommandMappings (juce::var& root, Losses& lost)
+{
+    auto* o = objectOf (root);
+    auto* mappings = arrayOf (root["remoteMappings"]);
+    if (o == nullptr || mappings == nullptr)
+        return;
+    int commands = 0;
+    for (int i = mappings->size(); --i >= 0;)
+        if (const auto action = (int) (*mappings)[i].getProperty ("action", -1);
+            action >= (int) RemoteAction::rackVariationLaunch && action <= (int) RemoteAction::rackVariationNew)
+        {
+            mappings->remove (i);
+            ++commands;
+        }
+    if (mappings->isEmpty())
+        drop (*o, "remoteMappings");
+    if (commands > 0)
+        lost.push_back ({ TR_NOOP ("{0} key / MIDI mapping(s) of rack variation commands are left out"),
+                          juce::String (commands), false });
+}
+
+// Round 190zj (190yz's Utility follow-up): LYNX Utility's Live controls (Phase L / R, Bass Mono + frequency, Live
+// balance, Width: hidden parameters 7 … 12, 0.1.35; an .als import puts Bass Mono and wide widths there). 0.1.34 and older
+// run the Utility's matrix and LYNX's balance only: [7 …] are cut, so the copy opened again in a newer LYNX plays what the
+// older release plays, with one line for the slots that used them.
+void utilityLiveControls (juce::var& root, Losses& lost)
+{
+    juce::StringArray used;
+    forEachEffect (root, [&] (juce::DynamicObject& e, const juce::String& where) {
+        auto* params = arrayOf (e.getProperty ("params"));
+        if (params == nullptr || e.getProperty ("kind").toString() != "utility" || params->size() <= 7)
+            return;
+        for (int i = 7; i < params->size(); ++i)
+            if ((double) (*params)[i] != 0.0)
+                addOnce (used, where);
+        params->removeRange (7, params->size() - 7);
+    });
+    if (! used.isEmpty())
+        lost.push_back ({ TR_NOOP ("Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}"),
+                          listOf (used), true });
+}
+
 void toRelease0133 (juce::var& root, Losses& lost)
 {
+    rackCommandMappings (root, lost); // (round 190zj)
+    utilityLiveControls (root, lost); // (round 190zj)
     // round 190y2 (issue #426): the Playlist's other ranges ("moreRanges", 0.1.35; a selection, nothing plays
     // differently): dropped without a line, the first range ("trackRange", 0.1.31 on) stays. (A 0.1.34 step, once there
     // is one, takes this line.)

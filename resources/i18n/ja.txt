@@ -15098,3 +15098,5 @@ countries: jp
 "{0} copies found (right-click to choose):" = "{0} 件のコピーが見つかりました (右クリックで選択):"
 "Copies found, best match first" = "見つかったコピー (最適なものが先頭)"
 "Refresh plugin list (fast scan)" = "プラグイン一覧を更新 (高速スキャン)"
+"{0} key / MIDI mapping(s) of rack variation commands are left out" = "ラックのバリエーションコマンドのキー / MIDI 割り当て {0} 件は含まれません"
+"Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Utility の Live コントロール（位相L / R、幅、モノラル低域、Live バランス）はこのリリースにはありません。Utility はマトリクスとバランスのみで再生します: {0}"

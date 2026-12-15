@@ -15098,3 +15098,5 @@ countries: fr be ch ca lu
 "{0} copies found (right-click to choose):" = "{0} copies trouvées (clic droit pour choisir) :"
 "Copies found, best match first" = "Copies trouvées, la meilleure d'abord"
 "Refresh plugin list (fast scan)" = "Actualiser la liste des plugins (scan rapide)"
+"{0} key / MIDI mapping(s) of rack variation commands are left out" = "{0} affectation(s) clavier / MIDI de commandes de variation du rack sont omises"
+"Utility's Live controls (Phase L / R, Width, Bass Mono, Live's balance) are not in this release: the Utility plays its matrix and balance only: {0}" = "Les commandes Live d'Utility (Phase G / D, Largeur, Graves mono, balance Live) n'existent pas dans cette version : Utility n'applique que sa matrice et sa balance : {0}"
