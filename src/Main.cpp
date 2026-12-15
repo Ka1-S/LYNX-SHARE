@@ -3056,6 +3056,20 @@ public:
             wentOn = true; }))
                 return;
         }
+        if (args.contains ("--metronomepdc190zd"))
+        {
+            if (! startupBlock ([&] (bool& wentOn) {
+            // LYNX --metronomepdc190zd report.txt (round 190zd, PR #448 review): the click with a PDC shift, unit and offline
+            juce::String log;
+            const auto i = args.indexOf ("--metronomepdc190zd");
+            const auto failures = prtest190zdMetronome (log);
+            juce::File (args[i + 1].unquoted()).replaceWithText (log + "metronomepdc190zd=" + (failures == 0 ? juce::String ("OK") : "FAIL " + juce::String (failures)) + "\n");
+            setApplicationReturnValue (failures == 0 ? 0 : 1);
+            quit();
+            return;
+            wentOn = true; }))
+                return;
+        }
         if (args.contains ("--clicktiming190xd"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -26492,6 +26506,7 @@ private:
 #include "Round190ylShot.inc" // round 190yl: its shots
 #include "Round190vuCheck.inc" // round 190vu: issue #433, the safe start after a start that did not finish; start-up project fallbacks
 #include "Stab190xdCheck.inc" // round 190xd: the 0.1.35 stability batch 8 (audit W6 gaps §0c)
+#include "Prtest190zdMetronome.inc" // round 190zd: PR #448 review, the click with a PDC shift (test only)
 #include "Round190ugCheck.inc" // round 190ug: the 0.1.34 Ableton Live study (.als clip envelopes, Create Follow Action Chain)
 #include "Round190uaCheck.inc" // round 190ua: issue #370, an effect dragged from a mixer slot onto another insert is copied
 #include "Round190ukCheck.inc" // round 190uk: issue #378, the keys each system keeps reach it
