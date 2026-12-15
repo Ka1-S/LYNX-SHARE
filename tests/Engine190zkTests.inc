@@ -110,3 +110,54 @@ TEST (engine190zk_automated_slot_switch_fades_or_steps)
         CHECK (again.left == on.left && again.right == on.right);
     }
 }
+
+// Round 190zk (audit E-dither e6798c): the export dither keeps digital silence at zero (auto-blank), in one call or cut
+// into blocks, and dithers the music as before
+TEST (engine190zk_dither_auto_blank)
+{
+    const auto make = [] {
+        std::vector<float> v (6000, 0.0f);
+        for (int i = 0; i < 1000; ++i)
+            v[(std::size_t) i] = 0.25f * (float) std::sin ((double) i * 0.05); // (sin 0 = 0: a lone zero inside sound)
+        for (int i = 4000; i < 6000; ++i)
+            v[(std::size_t) i] = 0.25f * (float) std::sin ((double) i * 0.07);
+        return v;
+    };
+    for (const auto block : { 6000, 512, 7 })
+        for (const auto shaping : { true, false })
+        {
+            lynx::Dither d (16, shaping);
+            auto v = make();
+            for (int done = 0; done < 6000; done += block)
+                d.process (v.data() + done, std::min (block, 6000 - done), 0);
+            const auto bias = d.writerBias();
+            // the silence 1000..3999: at most its first blankAfter − 1 samples dithered, the rest exact (the writer's zero)
+            int blank = 0;
+            for (int i = 1000; i < 4000; ++i)
+                blank += v[(std::size_t) i] == bias ? 1 : 0;
+            CHECK (blank >= 3000 - (lynx::Dither::blankAfter - 1));
+            for (int i = 1000 + lynx::Dither::blankAfter; i < 4000; ++i)
+                CHECK (v[(std::size_t) i] == bias);
+            // the music: dithered (on the grid, never left at the plain value), the lone zero at 0 too
+            int moved = 0;
+            for (int i = 4000; i < 6000; ++i)
+            {
+                const auto steps = (v[(std::size_t) i] - bias) * 32768.0f;
+                CHECK (std::abs (steps - std::round (steps)) < 1e-3f);
+                moved += std::abs ((double) v[(std::size_t) i] - bias - 0.25 * std::sin ((double) i * 0.07)) > 1.0e-6 ? 1 : 0;
+            }
+            CHECK (moved > 1900);
+        }
+    // a silent run shorter than blankAfter is dithered as before
+    {
+        lynx::Dither a (16), b (16);
+        std::vector<float> x (200), y (200);
+        for (std::size_t i = 0; i < x.size(); ++i)
+            x[i] = y[i] = (i >= 50 && i < 50 + lynx::Dither::blankAfter - 1) ? 0.0f : 0.1f;
+        a.process (x.data(), 200, 0);
+        int dithered = 0;
+        for (int i = 50; i < 50 + lynx::Dither::blankAfter - 1; ++i)
+            dithered += x[(std::size_t) i] != a.writerBias() ? 1 : 0;
+        CHECK (dithered > 0);
+    }
+}
