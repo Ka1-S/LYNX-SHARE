@@ -172,6 +172,19 @@ public:
         }
     }
 
+    // Round 190yy: the effect's own proof that its whole state is, right now, a fixed point of zeros under these settings
+    // and tempo (a block of zeros in changes nothing and writes zeros: e.g. a gated module that has stopped and renders
+    // nothing). The next block of zeros with the same settings and tempo is skipped at once, without the hold.
+    void restingNow (const EffectParams& p, double tempo) noexcept
+    {
+        clean = true;
+        known = true;
+        params = p;
+        bpm = tempo;
+        quiet = hold;
+        pending = false; // (this block's own count would only lower it again)
+    }
+
     // one process() call (through Pass): whether this block may be skipped. Out of line past the first test, so an effect
     // that has heard sound pays one load and one branch, and its own loop keeps its registers.
     bool begin (float* l, float* r, int n, const EffectParams& p, double tempo) noexcept

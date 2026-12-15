@@ -291,12 +291,26 @@ public:
             if (! v.active)
                 continue;
 
-            for (int i = 0; i < n; ++i)
+            // round 190yy: the loop is built per drum and revision (the same samples; no switch or revision test per sample)
+            switch (kind)
             {
-                const auto s = nextSample (v) * v.velocity * level; // (Level 100 % = × 1: exact)
-                left[i] += s * gl * v.panL;
-                right[i] += s * gr * v.panR;
-                if (exactVoices && v.level < 0.0005f)
+                case InstrumentKind::kick: exactVoices ? voiceLoop<InstrumentKind::kick, true> (v, left, right, n, gl, gr, level)
+                                                       : voiceLoop<InstrumentKind::kick, false> (v, left, right, n, gl, gr, level); break;
+                case InstrumentKind::snare: exactVoices ? voiceLoop<InstrumentKind::snare, true> (v, left, right, n, gl, gr, level)
+                                                        : voiceLoop<InstrumentKind::snare, false> (v, left, right, n, gl, gr, level); break;
+                case InstrumentKind::hat: exactVoices ? voiceLoop<InstrumentKind::hat, true> (v, left, right, n, gl, gr, level)
+                                                      : voiceLoop<InstrumentKind::hat, false> (v, left, right, n, gl, gr, level); break;
+                case InstrumentKind::clap: exactVoices ? voiceLoop<InstrumentKind::clap, true> (v, left, right, n, gl, gr, level)
+                                                       : voiceLoop<InstrumentKind::clap, false> (v, left, right, n, gl, gr, level); break;
+                default:
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const auto s = nextSample (v) * v.velocity * level; // (Level 100 % = × 1: exact)
+                        left[i] += s * gl * v.panL;
+                        right[i] += s * gr * v.panR;
+                        if (exactVoices && v.level < 0.0005f)
+                            break;
+                    }
                     break;
             }
 
@@ -315,6 +329,74 @@ public:
     }
 
 private:
+    // one voice over a block (round 190yy): nextSample's arithmetic for drum K at revision 18 or later (Exact) or before,
+    // on copies of the voice and of the settings it reads (the output's float stores cannot alias them, so they stay in
+    // registers), written back after the block
+    template <InstrumentKind K, bool Exact>
+    void voiceLoop (DrumVoice& voice, float* left, float* right, int n, float gl, float gr, float level) noexcept
+    {
+        DrumVoice v = voice;
+        auto gen = noiseGen;
+        const auto minHz = settings.minHz;
+        const auto sweep = sweepHz;
+        const auto rate = sampleRate;
+        const auto tau = twoPi;
+        const auto body = settings.body;
+        const auto snap = settings.snap;
+        const auto spread = settings.spreadMs;
+        const auto burstEnd = burstMs;
+        const auto down = decay;
+        const auto pitchDown = pitchDecay;
+        const auto hp = hpCoef;
+        const auto gain = noiseGain;
+        const auto highPassOf = [hp] (DrumVoice& d, float x) noexcept { // (highPass)
+            const auto y = hp * (d.filterState + x - d.lastNoise);
+            d.lastNoise = x;
+            d.filterState = y;
+            return y;
+        };
+        const auto source = [&] () noexcept { return Exact ? gain * v.noise.next() : gen.next(); };
+        for (int i = 0; i < n; ++i)
+        {
+            float out;
+            if constexpr (K == InstrumentKind::kick)
+            {
+                const auto hz = (minHz + sweep * v.pitchEnv) * v.pitchRatio;
+                v.phase += tau * hz / rate;
+                out = (float) std::sin (v.phase) * v.level;
+            }
+            else if constexpr (K == InstrumentKind::snare)
+            {
+                const auto hz = (minHz + sweep * v.pitchEnv) * v.pitchRatio;
+                v.phase += tau * hz / rate;
+                const auto tone = (float) std::sin (v.phase) * (float) v.pitchEnv;
+                const auto noise = highPassOf (v, source());
+                out = (body * tone + snap * noise) * v.level;
+            }
+            else if constexpr (K == InstrumentKind::hat)
+                out = 0.8f * highPassOf (v, source()) * v.level;
+            else
+            {
+                const auto ms = v.age * 1000.0 / rate;
+                const auto burst = ms < burstEnd ? (float) std::exp (-std::fmod (ms, spread) / 2.0) : 1.0f;
+                const auto hpOut = highPassOf (v, source()); // (bandPass)
+                const auto band = 0.5f * (hpOut + v.lastHighPass);
+                v.lastHighPass = hpOut;
+                out = 0.8f * band * v.level * burst;
+            }
+            v.level *= down;
+            v.pitchEnv *= pitchDown;
+            ++v.age;
+            const auto s = out * v.velocity * level;
+            left[i] += s * gl * v.panL;
+            right[i] += s * gr * v.panR;
+            if (Exact && v.level < 0.0005f)
+                break;
+        }
+        voice = v;
+        noiseGen = gen;
+    }
+
     float nextSample (DrumVoice& v) noexcept
     {
         float out = 0.0f;

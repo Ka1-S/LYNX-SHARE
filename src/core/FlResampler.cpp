@@ -161,11 +161,27 @@ void sincSeeds (const Kernel& k, double a0, double a1, double a2, double a3, flo
 #if LYNX_FLRS_SSE
     if (! plain && inRange (a0) && inRange (a1) && inRange (a2) && inRange (a3))
     {
-        alignas (16) double sines[4];
-        _mm_store_pd (sines, polySine2 (_mm_setr_pd (a0, a1)));
-        _mm_store_pd (sines + 2, polySine2 (_mm_setr_pd (a2, a3)));
-        if (seedsFrom (k, sines[0], sines[1], sines[2], sines[3], seed, true))
+        // (round 190yy) the seeds and their guard in SSE2's double lanes, pairs (step, cutoff) — the x87 seeds' guard took
+        // half of sincSeeds. The double recurrence is up to ~3e-15 off the extended one, which with the polynomial's 3e-15
+        // stays far inside the guard's 1e-14: a seed that passes rounds to the library's float either way (the same
+        // proof as before, tests/Dsp190kzTests.inc checks the seeds against the library path bit for bit)
+        const __m128d a = polySine2 (_mm_setr_pd (a0, a2)), b = polySine2 (_mm_setr_pd (a1, a3));
+        const __m128d c2 = _mm_setr_pd (k.twoCosStep, k.twoCosCutoff);
+        const __m128d t = _mm_sub_pd (_mm_mul_pd (a, c2), b);
+        const __m128d u = _mm_sub_pd (_mm_mul_pd (t, c2), a);
+        const __m128d margin = _mm_set1_pd (1.0e-14);
+        const auto floats = [] (__m128d lo, __m128d hi) { return _mm_movelh_ps (_mm_cvtpd_ps (lo), _mm_cvtpd_ps (hi)); };
+        const __m128 ut = floats (u, t), ba = floats (b, a); // u.s, u.c, t.s, t.c / b.s, b.c, a.s, a.c
+        const __m128 sureUt = _mm_cmpeq_ps (floats (_mm_sub_pd (u, margin), _mm_sub_pd (t, margin)), floats (_mm_add_pd (u, margin), _mm_add_pd (t, margin)));
+        const __m128 sureBa = _mm_cmpeq_ps (floats (_mm_sub_pd (b, margin), _mm_sub_pd (a, margin)), floats (_mm_add_pd (b, margin), _mm_add_pd (a, margin)));
+        if (_mm_movemask_ps (_mm_and_ps (sureUt, sureBa)) == 15)
+        {
+            // seed order 0…7: u.c, b.c, u.s, b.s, t.c, a.c, t.s, a.s (lanes swapped in pairs, then interleaved)
+            const __m128 x = _mm_shuffle_ps (ut, ut, _MM_SHUFFLE (2, 3, 0, 1)), y = _mm_shuffle_ps (ba, ba, _MM_SHUFFLE (2, 3, 0, 1));
+            _mm_storeu_ps (seed, _mm_unpacklo_ps (x, y));
+            _mm_storeu_ps (seed + 4, _mm_unpackhi_ps (x, y));
             return;
+        }
     }
 #else
     if (! plain && inRange (a0) && inRange (a1) && inRange (a2) && inRange (a3)
@@ -202,6 +218,7 @@ void sinc (const Kernel& k, const float* tl, const float* tr, double fracIn, flo
     const int centre = n - 1; // tap index of frame i
 
 #if LYNX_FLRS_SSE
+    const auto pair = [] (const float* p) { return _mm_castsi128_ps (_mm_loadl_epi64 (reinterpret_cast<const __m128i*> (p))); }; // (two floats, unaligned)
     __m128 den = _mm_loadu_ps (denominators), next = _mm_loadu_ps (seed), cur = _mm_loadu_ps (seed + 4);
     const __m128 twoCos = _mm_setr_ps (cw, cw, cn, cn);
     const __m128 c0 = _mm_setr_ps (0.36f, 0.36f, 0.0f, 0.0f), c2 = _mm_setr_ps (0.64f, 0.64f, 1.0f, 1.0f);
@@ -224,7 +241,11 @@ void sinc (const Kernel& k, const float* tl, const float* tr, double fracIn, flo
         r = _mm_movehl_ps (r, r);
         v = _mm_mul_ps (v, win);
         v = _mm_shuffle_ps (v, v, 0x50);
-        acc = _mm_add_ps (acc, _mm_mul_ps (v, _mm_setr_ps (tl[fwd], tr[fwd], tl[back + 1], tr[back + 1])));
+        // (round 190yy) the four taps of each half as two pairs per side: frames fwd, fwd + 1 and back, back + 1 of the left
+        // and right lines, interleaved, then picked: the same values as four single loads each, in fewer instructions
+        const __m128 ahead = _mm_unpacklo_ps (pair (tl + fwd), pair (tr + fwd));   // L[fwd], R[fwd], L[fwd + 1], R[fwd + 1]
+        const __m128 behind = _mm_unpacklo_ps (pair (tl + back), pair (tr + back)); // L[back], R[back], L[back + 1], R[back + 1]
+        acc = _mm_add_ps (acc, _mm_mul_ps (v, _mm_shuffle_ps (ahead, behind, _MM_SHUFFLE (3, 2, 1, 0))));
 
         hi = _mm_movehl_ps (hi, cur);
         v = cur;
@@ -233,7 +254,7 @@ void sinc (const Kernel& k, const float* tl, const float* tr, double fracIn, flo
         next = _mm_sub_ps (_mm_mul_ps (next, twoCos), v);
         v = _mm_mul_ps (_mm_mul_ps (v, r), win);
         v = _mm_shuffle_ps (v, v, 0x50);
-        acc = _mm_add_ps (acc, _mm_mul_ps (v, _mm_setr_ps (tl[fwd + 1], tr[fwd + 1], tl[back], tr[back])));
+        acc = _mm_add_ps (acc, _mm_mul_ps (v, _mm_shuffle_ps (ahead, behind, _MM_SHUFFLE (1, 0, 3, 2))));
     }
     const __m128 sum = _mm_mul_ps (_mm_add_ps (_mm_movehl_ps (acc, acc), acc), _mm_set1_ps (0.5f));
     float o[4];

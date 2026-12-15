@@ -664,6 +664,64 @@ void paintClipOutline (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour
     }
 }
 
+
+// Issue #501 (round 190yy): a zoom gesture's frame on a CPU-drawn picture. The lanes of `from` (a software image) scaled
+// sideways into `to` by column (x' = a·x + b; every row the same column map, nearest column), the rest copied from `rest`.
+// It stands in for the bilinear transformed image fill (~16 ms a frame on Linux's software renderer for a full-HD
+// Playlist, which kept the wheel's zoom glide to GPU-drawn windows) only while a zoom gesture runs: the lanes are painted
+// exactly once it settles. `covered` is the part of `to` the scaled lanes fill (physical pixels). False: not a picture
+// this can scale in memory (the caller then draws it with JUCE).
+bool zoomLanesByColumn (const juce::Image& rest, const juce::Image& from, juce::Image& to, juce::Rectangle<int> covered, double a, double b)
+{
+    const auto software = juce::SoftwareImageType().getTypeID();
+    const auto usable = [&] (const juce::Image& i) {
+        return i.isValid() && i.getBounds() == to.getBounds() && i.getFormat() == to.getFormat()
+               && i.getPixelData()->createType()->getTypeID() == software && i.getPixelData() != to.getPixelData();
+    };
+    if (! to.isValid() || to.getPixelData()->createType()->getTypeID() != software || ! usable (rest) || ! usable (from) || a <= 0.0)
+        return false;
+    const juce::Image::BitmapData keep (rest, juce::Image::BitmapData::readOnly);
+    const juce::Image::BitmapData src (from, juce::Image::BitmapData::readOnly);
+    juce::Image::BitmapData dst (to, juce::Image::BitmapData::writeOnly);
+    const auto stride = src.pixelStride;
+    if (stride != dst.pixelStride || stride != keep.pixelStride || (stride != 3 && stride != 4))
+        return false;
+    const auto w = to.getWidth(), h = to.getHeight();
+    covered = covered.getIntersection (to.getBounds());
+    const auto x0 = covered.getX(), x1 = covered.getRight();
+    thread_local std::vector<int> columns;
+    columns.resize ((std::size_t) juce::jmax (0, x1 - x0));
+    for (int x = x0; x < x1; ++x) // (the source column whose centre lands nearest this column's centre)
+        columns[(std::size_t) (x - x0)] = juce::jlimit (0, w - 1, (int) std::floor (((double) x + 0.5 - b) / a));
+    const auto rowBytes = (std::size_t) w * (std::size_t) stride;
+    for (int y = 0; y < h; ++y)
+    {
+        const auto* in = src.getLinePointer (y);
+        const auto* same = keep.getLinePointer (y);
+        auto* out = dst.getLinePointer (y);
+        if (covered.isEmpty() || y < covered.getY() || y >= covered.getBottom())
+        {
+            std::memcpy (out, same, rowBytes);
+            continue;
+        }
+        std::memcpy (out, same, (std::size_t) x0 * (std::size_t) stride);
+        std::memcpy (out + (std::size_t) x1 * (std::size_t) stride, same + (std::size_t) x1 * (std::size_t) stride, (std::size_t) (w - x1) * (std::size_t) stride);
+        auto* o = out + (std::size_t) x0 * (std::size_t) stride;
+        if (stride == 4)
+            for (const auto c : columns)
+            {
+                std::memcpy (o, in + (std::size_t) c * 4u, 4);
+                o += 4;
+            }
+        else
+            for (const auto c : columns)
+            {
+                std::memcpy (o, in + (std::size_t) c * 3u, 3);
+                o += 3;
+            }
+    }
+    return true;
+}
 } // namespace
 
 #include "SectionsLane190ol.inc" // round 190ol (research190oe P1): the Sections lane
@@ -846,9 +904,13 @@ public:
                 }
             }
             auto& target = moving ? spare : image;
+            // issue #501 (round 190yy): a zoom step of a picture in memory is scaled by column (exact once it settles)
+            const auto byColumn = moving && shift.area.isEmpty() && zoom.on && cpuZoomFrames()
+                                  && zoomLanesByColumn (image, fromBase ? zoomBase : image, target, (zoom.covered.toFloat() * scale).getSmallestIntegerContainer(),
+                                                        zoom.a, zoom.b * scale);
             const ui::ScopedNoImageReadback noReadback (target); // (the picture is normally only drawn to the window)
             juce::Graphics imageGraphics (target);
-            if (moving)
+            if (moving && ! byColumn)
             {
                 // the whole picture, then the moving area over it, shifted or scaled: plain rectangular clips (the
                 // picture with a hole cut out is a clip region the GPU renderer masks with a layer; round 174f)
@@ -939,6 +1001,11 @@ public:
         return bytes (image) + bytes (spare);
     }
     bool hasScaledLanes() const { return lanesScaled; }
+    static bool cpuZoomFrames() noexcept // (issue #501, round 190yy; LYNX_ZOOM_COLUMNS=0: JUCE's bilinear fill, A/B)
+    {
+        static const bool on = [] { const auto* v = std::getenv ("LYNX_ZOOM_COLUMNS"); return v == nullptr || v[0] != '0'; }();
+        return on;
+    }
 
 private:
     // (each step resamples the last: after 2 (a stretch of at most 1.44x from the last exact picture, at Ctrl+wheel's
@@ -18787,6 +18854,10 @@ void PlaylistComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::M
         // drew 41 of 0.9 ms)
        #if JUCE_WINDOWS
         const auto glideDrawn = ! ui::windowDrawnByCpu (*this);
+       #elif JUCE_LINUX
+        // issue #501 (round 190yy): Linux's picture is a software image, whose glide frames now scale the lanes by column
+        // in memory (zoomLanesByColumn) instead of through the bilinear fill
+        const auto glideDrawn = PlayheadCache::cpuZoomFrames();
        #else
         const auto glideDrawn = false;
        #endif

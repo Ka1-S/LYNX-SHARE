@@ -466,6 +466,8 @@ public:
                 return;
             }
     }
+    // stopped and waiting for input: a block of zeros renders nothing and changes nothing (round 190yy)
+    bool waiting() const noexcept { return count > limit && ! stopped; }
     bool takeStop() noexcept
     {
         const auto s = stopped;
@@ -511,6 +513,7 @@ public:
         if (restPass.skip())
             return;
         ScopedFlushDenormals ftz;
+        bool rendered = false;
         for (int at = 0; at < n; at += chunk)
         {
             const int m = std::min (chunk, n - at);
@@ -531,8 +534,16 @@ public:
             {
                 render (l, r, m);
                 gate.heard (l, r, m);
+                rendered = true;
             }
         }
+        // round 190yy: a block the module did not render (no input: the buffer passed as it came) that leaves its gate
+        // waiting for input: a block of zeros with these settings (applied above) and this tempo renders nothing and
+        // changes nothing, so the rest guard may skip the next one at once. (Since revision 18 a new module runs its first
+        // half second; the guard's own one-second hold of exact zeros started only after that, so it slept half a second
+        // later than a revision-17 module.)
+        if (! rendered && gate.waiting())
+            restGuard.restingNow (p, bpm);
     }
 
 protected:

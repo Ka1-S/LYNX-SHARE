@@ -48,6 +48,20 @@ project_file () {
 }
 for b in "$BEFORE" "$AFTER"; do [ -x "$b" ] || { echo "paint-gate: not an executable: $b" >&2; exit 2; }; done
 for p in $PROJECTS; do [ -f "$(project_file "$p")" ] || { echo "paint-gate: project $p not found: $(project_file "$p")" >&2; exit 2; }; done
+# (round 190yy, 190ys' decision 2) both builds start from the same page-cache state: their pages are written back and dropped
+# before the first run (a just-written binary had every page cached and opened ~8 MB higher than the same file after a
+# cold start). The summary lists the open working set of each side (lowest of its runs), with that in mind
+for b in "$BEFORE" "$AFTER"; do
+  python3 - "$b" <<'PY' || echo "paint-gate: could not drop $b from the page cache" >&2
+import os, sys
+fd = os.open(sys.argv[1], os.O_RDONLY)
+try:
+    os.fsync(fd)
+    os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+finally:
+    os.close(fd)
+PY
+done
 for run in $(seq 1 "$RUNS"); do
   for p in $PROJECTS; do
     sides="before after"; [ $((run % 2)) = 0 ] && sides="after before"
@@ -67,6 +81,15 @@ done
 python3 - "$OUT" "$GATE" "$PIXELS" <<'EOF'
 import glob, os, re, sys
 out, gate, pixels = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+def rss(side):   # (round 190yy) the open working set, MB, lowest of the side's runs per project: information, not gated
+    out_ = {}
+    for f in glob.glob(os.path.join(out, f"paint-{side}-*.txt")):
+        project = re.sub(r"^paint-" + side + r"-(.*)-\d+\.txt$", r"\1", os.path.basename(f))
+        for line in open(f, encoding="utf-8", errors="replace"):
+            m = re.match(r"open: .* working set ([0-9.]+) MB", line)
+            if m:
+                out_[project] = min(out_.get(project, 1e9), float(m.group(1)))
+    return out_
 def load(side):
     cells, means, hashes = {}, {}, {}
     for f in glob.glob(os.path.join(out, f"paint-{side}-*.txt")):
@@ -104,6 +127,10 @@ for k in sorted(bh):
     same = bh[k] == ah.get(k)
     lines.append(f"pixels {k[0]} / {k[1]}: {'same' if same else 'CHANGED ' + ','.join(sorted(bh[k])) + ' -> ' + ','.join(sorted(ah.get(k, {'missing'})))}")
     if not same and pixels != "any": failed.append(f"pixels {' / '.join(k)}")
+rb, ra = rss("before"), rss("after")
+for k in sorted(rb):
+    if k in ra:
+        lines.append(f"open working set {k}: {rb[k]:.1f} -> {ra[k]:.1f} MB ({ra[k] - rb[k]:+.1f}; both binaries dropped from the page cache first)")
 lines.append(f"worst {worst:+.2f}% (gate +{gate:g} %); {'PASS' if not failed else 'FAIL: ' + '; '.join(failed)}")
 open(os.path.join(out, "summary-paint.md"), "w").write("\n".join(lines) + "\n")
 print("\n".join(lines))
