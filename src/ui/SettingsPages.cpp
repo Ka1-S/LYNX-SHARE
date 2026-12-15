@@ -15,6 +15,11 @@
 #include "core/TextSize.h"
 #include "ui/RemoteControlSettings.h"
 #include "platform/Paths.h"
+#include "platform/CrashGuard.h" // (round 190zb_b: the import names this process)
+#include "ui/Notices.h"
+#include "ui/SettingsTransferUi.h" // round 190zb_b (audit J-profile fc6946)
+#include "ui/CacheViewUi.h" // round 190zb_b (audit J-cleanup 140259 / c4daa9)
+#include "ui/HintBar.h"
 #include "platform/FileTypes.h"
 #include "platform/Package.h"
 
@@ -191,7 +196,7 @@ public:
                                                                  &pluginsTitle, &languageLabel, &languageBox, &languageNote, &scaleLabel, &scaleBox, &menuLabel, &menuBox, &macMenuLabel, &macMenuBox,
                                                                  &wavesLabel, &wavesBox, &stereoWaves, &noteNamesLabel, &noteNamesBox, &blackNotesLabel, &blackNotesBox, &everyKeyNames, &rackColumn, &rackStepColour, &pluginStyleLabel, &pluginStyleBox, &artMotion, &reducedEffects, &uiAnimations, &animationLabel, &animationBox, &animationNote, &gpuRendering, &editorsInMain, &templateLabel, &templateBox, &templateNote, &startupProjectLabel, &startupProjectBox, &newTrackSlotsLabel, &newTrackSlotsBox, &splash, &startupSound, &scanAtStart, &supportNoteBox, &openInRunning, &menuEntry,
                                                                  &typingPiano, &keepEditors, &rememberSeek, &clipsLoop, &autoClipsAtPlayback, &firstChannel, &monoPaint, &altMeterScale, &autoSelectLinked, &noTypingPriority, &hoverValues, &escCloses, &editInLabel, &editInBox, &knobWheelLabel, &knobWheelBox, &undoLabel,
-                                                                 &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &detachNew,
+                                                                 &undoBox, &alternateUndo, &hintsTitle, &manageMessages, &messagesNote, &autosaveLabel, &autosaveBox, &keepLabel, &keepBox, &openBackups, &backupQuiet, &longestWaitLabel, &longestWaitBox, &unusedTakes, &saveWindow, &exportSettings, &importSettings, &settingsTransferNote, &cacheTitle, &cacheSizes, &cacheBudgetLabel, &cacheBudgetBox, &clearCache, &videoSoundFolder, &detachNew,
                                                                  &sandboxLabel, &sandboxBox, &sandboxNote, &substitutes, &substitutesNote, &sampleAccurate, &limitEditors, &managePlugins, &manageShortcuts, &shortcutsNote, &shortcutSetLabel, &shortcutSetBox,
                                                                  &reportsTitle, &crashLabel, &crashBox, &crashNote, &sessionCounter, &sessionCounterNote, &updatesTitle, &checkUpdates, &checkNow, &updatesNote, &channelLabel, &channelBox,
                                                                  &previousLabel, &goBack, &lastCheckNote, &offlineTitle, &offlineMode, &offlineNote, &autoNameChannels, &restoreAfterSolo, &readSampleTempo, &historyNewestFirst, &projectLayout, &historyOnUndo, &undoKnobTweaks, &dataSizeLabel, &dataSizeBox, &clickHold, &bothButtons })
@@ -543,6 +548,28 @@ public:
             autosaveFolder().startAsProcess();
         };
 
+        // round 190zb_b (audit J-profile fc6946): the settings to another computer (ui/SettingsTransferUi.h)
+        exportSettings.onClick = [] {
+            settingstransfer::chooseExport (PluginHost::settingsFolder(), [] (int files, const juce::File& zip, const juce::String& error) {
+                if (files <= 0)
+                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export settings"), error);
+                else
+                    ui::savedFile (tr ("Exported {0} settings files", { juce::String (files) }), zip);
+            });
+        };
+        importSettings.onClick = [] {
+            settingstransfer::chooseImport (PluginHost::settingsFolder(), crashguard::processId(), crashguard::processStartTime(), [] {
+                if (auto* app = juce::JUCEApplicationBase::getInstance())
+                    app->systemRequestedQuit(); // (through the save question)
+            });
+        };
+        styleNote (settingsTransferNote, tr ("One file with your settings, presets, themes and layouts, for another computer. Not in it: caches, "
+                                             "crash reports, the plugin list (the other computer scans its own) and the audio device."));
+        exportSettings.setTooltip (settingsTransferNote.getText());
+        importSettings.setTooltip (tr ("Reads such a file; its settings are used from the next start, and the ones they replace are kept."));
+
+        setupCacheRow(); // round 190zb_b (audit J-cleanup 140259 / c4daa9)
+
         toggle (backupQuiet, tr ("Wait with backups while the song plays or a MIDI keyboard is being played"), options.backupWaitsForQuiet,
                 [this] (bool on) {
                     options.backupWaitsForQuiet = on;
@@ -812,6 +839,8 @@ public:
             keepBox.setTooltip (tr ("How many backup copies each project keeps; the oldest goes when a new one is written"));
             openBackups.setTooltip (tr ("Opens the folder that holds the backup copies"));
             words (openBackups, "autosave folder backups recover");
+            words (exportSettings, "export import settings backup move new computer migrate transfer profile");
+            words (importSettings, "export import settings backup move new computer migrate transfer profile");
             backupQuiet.setTooltip (tr ("A backup waits while the song plays or you play a MIDI keyboard, up to the longest wait below"));
             longestWaitBox.setTooltip (tr ("A backup that is waiting is written anyway after this long"));
             unusedTakes.setTooltip (tr ("When a project closes, its recorded takes that no clip uses are listed, with an offer to delete them"));
@@ -837,7 +866,7 @@ public:
             words (remoteControl, "API automation script local control");
         }
 
-        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &shortcutSetBox, &channelBox })
+        for (auto* b : { &templateBox, &startupProjectBox, &newTrackSlotsBox, &longestWaitBox, &languageBox, &fontBox, &textSizeBox, &scaleBox, &menuBox, &macMenuBox, &wavesBox, &noteNamesBox, &blackNotesBox, &pluginStyleBox, &animationBox, &editInBox, &knobWheelBox, &undoBox, &longestWaitBox, &autosaveBox, &keepBox, &crashBox, &sandboxBox, &dataSizeBox, &shortcutSetBox, &channelBox, &cacheBudgetBox })
             styleCombo (*b);
         juce::ignoreUnused (engine, persistent);
     }
@@ -942,6 +971,24 @@ private:
         longestWaitBox.setBounds (r.row (longestWaitLabel, 120));
         unusedTakes.setBounds (r.full (24));
         saveWindow.setBounds (r.full (24));
+        {
+            auto row = r.full (24); // (round 190zb_b)
+            exportSettings.setBounds (row.removeFromLeft (juce::jmin (row.getWidth() / 2 - 4, 190)));
+            row.removeFromLeft (8);
+            importSettings.setBounds (row.removeFromLeft (juce::jmin (row.getWidth(), 190)));
+            settingsTransferNote.setBounds (r.note (settingsTransferNote, 32));
+        }
+
+        r.section (cacheTitle); // (round 190zb_b)
+        cacheSizes.setBounds (r.note (cacheSizes, 32, 0));
+        {
+            auto row = r.row (cacheBudgetLabel, 0);
+            cacheBudgetBox.setBounds (row.removeFromLeft (juce::jmin (row.getWidth() / 3, 110)));
+            row.removeFromLeft (8);
+            clearCache.setBounds (row.removeFromLeft (juce::jmin (row.getWidth() / 2 - 4, 150)));
+            row.removeFromLeft (8);
+            videoSoundFolder.setBounds (row.removeFromLeft (juce::jmin (row.getWidth(), 200)));
+        }
 
         r.section (pluginsTitle);
         sandboxBox.setBounds (r.row (sandboxLabel, 300));
@@ -1182,7 +1229,98 @@ private:
     juce::ToggleButton saveWindow; // round 190ue (PR #373)
     juce::TextButton openBackups { tr ("Open backup folder") }, managePlugins { tr ("Plugin manager...") }, manageShortcuts { tr ("Manage shortcuts...") },
         checkNow { tr ("Check now") }, manageMessages { tr ("Manage messages") }, goBack;
-    juce::Label messagesNote;
+    juce::TextButton exportSettings { tr ("Export settings...") }, importSettings { tr ("Import settings...") }; // round 190zb_b
+    juce::Label messagesNote, settingsTransferNote;
+    // round 190zb_b (audit J-cleanup 140259 / c4daa9): Cache, its sizes, budget and Clear (ui/CacheViewUi.h)
+    SectionTitle cacheTitle { tr ("Cache") };
+    juce::Label cacheSizes, cacheBudgetLabel;
+    juce::ComboBox cacheBudgetBox;
+    juce::TextButton clearCache { tr ("Clear cache...") }, videoSoundFolder { tr ("Video sound tracks folder") };
+    bool cacheBusy = false;
+
+    void showCacheSizes (const cacheview::Sizes& sizes)
+    {
+        juce::StringArray parts;
+        for (const auto k : cacheview::kinds)
+        {
+            const auto name = cacheview::nameOf (k);
+            const auto size = cacheview::sizeText (sizes.of (k));
+            parts.add (tr (juce::String (name.data(), name.size())) + ": " + juce::String (size.data(), (int) size.size()));
+        }
+        styleNote (cacheSizes, parts.joinIntoString (" · ") + "\n"
+                                   + tr ("Clear deletes copies LYNX SHARE makes again when needed. Video sound tracks and ADR takes stay: projects play them."));
+        resized();
+    }
+
+    void measureCacheSizes()
+    {
+        if (! persistent) // (--snapshot, tests: fixed numbers, no disk walk)
+        {
+            cacheview::Sizes sizes;
+            sizes.bytes = { 1288490188, 41943040, 3145728, 0, 125829120, 0 };
+            showCacheSizes (sizes);
+            return;
+        }
+        styleNote (cacheSizes, tr ("Measuring..."));
+        juce::Thread::launch ([safe = juce::Component::SafePointer<GeneralPage> (this)] {
+            const auto sizes = cacheview::measure();
+            juce::MessageManager::callAsync ([safe, sizes] {
+                if (safe != nullptr)
+                    safe->showCacheSizes (sizes);
+            });
+        });
+    }
+
+    void setupCacheRow()
+    {
+        styleLabel (cacheBudgetLabel, tr ("Sample copies at most"));
+        for (const auto gb : cacheview::budgetChoicesGb)
+            cacheBudgetBox.addItem (juce::String (gb) + " GB", gb);
+        cacheBudgetBox.setSelectedId (cacheview::budgetGb().load(), juce::dontSendNotification);
+        cacheBudgetBox.onChange = [this] {
+            if (persistent)
+                cacheview::setBudget (PluginHost::settingsFolder(), cacheBudgetBox.getSelectedId());
+        };
+        cacheBudgetBox.setTooltip (tr ("The decoded and stretched copies of samples; past this size the oldest go at the next start"));
+        clearCache.setTooltip (tr ("Deletes the copies LYNX SHARE makes again when needed (sample copies, waveforms, plugin pictures, decoded audio)"));
+        clearCache.onClick = [this] {
+            if (cacheBusy || ! persistent)
+                return;
+            juce::AlertWindow::showOkCancelBox (
+                juce::MessageBoxIconType::QuestionIcon, tr ("Clear cache"),
+                tr ("Delete the copies LYNX SHARE makes again when needed? Projects may open a little slower the next time. Video sound "
+                    "tracks and ADR takes stay."),
+                tr ("Clear"), tr ("Cancel"), nullptr,
+                juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<GeneralPage> (this)] (int result) {
+                    if (result == 0 || safe == nullptr)
+                        return;
+                    safe->cacheBusy = true;
+                    safe->clearCache.setEnabled (false);
+                    juce::Thread::launch ([safe] {
+                        const auto freed = cacheview::clear();
+                        const auto sizes = cacheview::measure();
+                        juce::MessageManager::callAsync ([safe, freed, sizes] {
+                            const auto text = cacheview::sizeText (freed);
+                            ui::postHint ({ tr ("Cache cleared: {0} freed", { juce::String (text.data(), (int) text.size()) }), {}, false, false }, 6000);
+                            if (safe == nullptr)
+                                return;
+                            safe->cacheBusy = false;
+                            safe->clearCache.setEnabled (true);
+                            safe->showCacheSizes (sizes);
+                        });
+                    });
+                }));
+        };
+        videoSoundFolder.setTooltip (tr ("The sound extracted from videos: projects play these files, so Clear keeps them"));
+        videoSoundFolder.onClick = [] {
+            const auto folder = cacheview::folderFor (cacheview::Kind::videoSound);
+            folder.createDirectory();
+            folder.startAsProcess();
+        };
+        for (auto* c : std::initializer_list<juce::Component*> { &clearCache, &cacheBudgetBox }) // (the Settings search)
+            c->getProperties().set ("lynxSearchText", "cache clear disk space temporary files waveform budget size");
+        measureCacheSizes();
+    }
 };
 
 // ================================================================================================================

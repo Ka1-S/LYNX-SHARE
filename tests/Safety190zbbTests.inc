@@ -144,3 +144,127 @@ TEST (safestart190zbb_a_crash_after_the_start_finished_is_told_apart)
     CHECK (! endedAfterStartFinished ("LYNX SHARE 0.1.33\n", { std::string (finishedStep) }));
     CHECK (! endedAfterStartFinished ("", {}));
 }
+
+#include "core/SettingsTransfer.h"
+
+TEST (settings190zbb_export_takes_settings_not_caches_or_secrets)
+{
+    using namespace lynx::settingstransfer;
+    for (const auto* yes : { "ui-options.txt", "keys.json", "language.txt", "midi-settings.txt", "plugin-favourites.txt", "sandbox.txt", "theme.txt",
+                             "export-presets.txt", "drum-default-pad.lynx", "crash-reports.txt" })
+        CHECK (exportable (yes, false));
+    for (const auto* no : { "plugins.xml", "audio-device.xml", "update-cache.json", "updates.txt", "plugin-bits.txt", "browser-index.txt", "load.log",
+                            "crash-history.log", "scan-misses.txt", "session-running-12.txt", "recentes.txt", "remote-control.txt", "api-token.txt",
+                            "LICENSE.txt", "my-password.json", ".hidden.txt", "settings-import-done.txt", "lynx-settings.txt", "browser-similar.idx" })
+        CHECK (! exportable (no, false));
+    for (const auto* yes : { "Presets", "Themes", "Controllers", "layouts", "Windows" })
+        CHECK (exportable (yes, true));
+    for (const auto* no : { "autosave", "sessions", "crash-reports", "models", "tools", "control", "Plugins", "settings-import-pending",
+                            "Settings before the clean start 2026-12-01 10-00" })
+        CHECK (! exportable (no, true));
+}
+
+TEST (settings190zbb_import_never_leaves_the_settings_folder)
+{
+    using namespace lynx::settingstransfer;
+    CHECK (importablePath ("ui-options.txt"));
+    CHECK (importablePath ("Presets/Fruity Reeverb/Hall.fst"));
+    CHECK (importablePath ("Themes\\Dark\\theme.txt"));
+    CHECK (! importablePath ("../ui-options.txt"));
+    CHECK (! importablePath ("Presets/../../evil.txt"));
+    CHECK (! importablePath ("/etc/passwd"));
+    CHECK (! importablePath ("C:/Windows/evil.txt"));
+    CHECK (! importablePath ("\\\\server\\share\\x.txt"));
+    CHECK (! importablePath ("Presets//x.txt"));
+    CHECK (! importablePath ("plugins.xml"));
+    CHECK (! importablePath ("control/connection.json"));
+    CHECK (! importablePath ("autosave/recovered.lynx"));
+    CHECK (! importablePath (""));
+}
+
+TEST (settings190zbb_manifest_and_pending_note_round_trip)
+{
+    using namespace lynx::settingstransfer;
+    std::string version;
+    const auto m = manifest ("0.1.35", "Windows 11", "2026-12-14T10:00:00", 42);
+    CHECK (isManifest (m, &version) && version == "0.1.35");
+    CHECK (isManifest ("LYNX SHARE settings\r\nversion=0.1.36\r\n", &version) && version == "0.1.36");
+    CHECK (! isManifest ("PK\x03\x04 something else"));
+    Pending p;
+    p.pid = 4242;
+    p.processStart = 133456789012345678ull;
+    p.from = "LYNX SHARE settings 2026-12-14.zip";
+    const auto back = parsePending (formatPending (p));
+    CHECK (back.pid == p.pid && back.processStart == p.processStart && back.from == p.from);
+    CHECK (parsePending ("pid=abc\n").pid == 0);
+    CHECK (beforeImportFolder ("2026-12-14 10-30") == "Settings before the import 2026-12-14 10-30");
+}
+
+#include "core/ChangedDefaults.h"
+
+TEST (defaults190zbb_changed_defaults_once_per_version)
+{
+    using namespace lynx::extras;
+    const std::set<std::string> none;
+    // from 0.1.33 to 0.1.35: what turned on in 0.1.34 and 0.1.35, not 0.1.33's own
+    const auto fromOld = changedDefaults ("0.1.33", "0.1.35", none);
+    const auto has = [] (const std::vector<std::string_view>& v, std::string_view id) { return std::find (v.begin(), v.end(), id) != v.end(); };
+    CHECK (has (fromOld, "audio.autoWarpDropClipLaunch")); // 0.1.34
+    CHECK (has (fromOld, "plugins.crashProneSeparate"));   // 0.1.35
+    CHECK (has (fromOld, "mixer.loudnessSimple"));         // 0.1.35
+    CHECK (! has (fromOld, "playlist.pinnedTracks"));      // 0.1.33: the user had it already
+    // the same version again: nothing (once per version)
+    CHECK (changedDefaults ("0.1.35", "0.1.35", none).empty());
+    // a stage suffix makes no difference
+    CHECK (changedDefaults ("0.1.35-beta", "0.1.35", none).empty());
+    // an extra the user set keeps the user's choice: not listed
+    std::set<std::string> set { "plugins.crashProneSeparate" };
+    CHECK (! has (changedDefaults ("0.1.34", "0.1.35", set), "plugins.crashProneSeparate"));
+    // a profile from before defaults-seen.txt: only the running version's own list
+    const auto unknown = changedDefaults ("", "0.1.35", none);
+    CHECK (has (unknown, "audio.outputGuard") && ! has (unknown, "audio.autoWarpDropClipLaunch"));
+    // every id listed is a known extra, on by default
+    for (const auto& release : defaultsReleases())
+        for (const auto id : release.ids)
+            CHECK (defaultOn (id) && titleOf (id) != id);
+    CHECK (parseSeen ("0.1.35\r\n") == "0.1.35");
+    CHECK (parseSeen ("garbage").empty());
+}
+
+#include "core/CacheView.h"
+
+TEST (cache190zbb_clear_never_takes_what_a_project_plays)
+{
+    using namespace lynx::cacheview;
+    CHECK (! clearable (Kind::videoSound));
+    CHECK (! clearable (Kind::adrTakes));
+    CHECK (clearable (Kind::sampleCopies) && clearable (Kind::waveforms) && clearable (Kind::pluginPictures) && clearable (Kind::decodedAudio));
+    CHECK (! clearableFile (Kind::videoSound, "clip (audio) 1a2b3c4d.wav"));
+    CHECK (clearableFile (Kind::sampleCopies, "0123abcd.L.pcm"));
+    CHECK (clearableFile (Kind::sampleCopies, "0123abcd.str"));
+    CHECK (! clearableFile (Kind::sampleCopies, "0123abcd.str.77.tmp")); // (a write in progress)
+    CHECK (! clearableFile (Kind::sampleCopies, "0123abcd.R.same"));
+    CHECK (folderOf (Kind::videoSound) == "video-audio");
+    CHECK (folderOf (Kind::sampleCopies).empty());
+}
+
+TEST (cache190zbb_budget_keeps_todays_limits_by_default)
+{
+    using namespace lynx::cacheview;
+    CHECK (parseBudgetGb ("") == defaultBudgetGb);
+    CHECK (parseBudgetGb ("junk") == defaultBudgetGb);
+    CHECK (parseBudgetGb ("10\n") == 10);
+    CHECK (parseBudgetGb ("7") == 5);   // (down to a choice)
+    CHECK (parseBudgetGb ("0") == defaultBudgetGb);
+    CHECK (clampBudgetGb (999) == 50);
+    const auto before = budgetGb().load();
+    budgetGb() = defaultBudgetGb;
+    // the default = the two limits LYNX SHARE had: 2 GB decoded + 1 GB stretched
+    CHECK (pcmLimitBytes() == 2048LL * 1024 * 1024);
+    CHECK (stretchLimitBytes() == 1024LL * 1024 * 1024);
+    budgetGb() = before;
+    CHECK (sizeText (0) == "0 MB");
+    CHECK (sizeText (1288490188) == "1.2 GB");
+    CHECK (sizeText (41943040) == "40 MB");
+    CHECK (sizeText (3000) == "3 KB");
+}

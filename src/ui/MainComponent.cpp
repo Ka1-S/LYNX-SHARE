@@ -6,6 +6,9 @@
 #include "core/WorkClock.h"
 #include "core/InputExtras.h" // round 190yw: map modes in the Pattern layout, typing keyboard velocity keys
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
+#include "core/SettingsTransfer.h" // round 190zb_b
+#include "core/ChangedDefaults.h" // round 190zb_b
+#include "ui/CacheViewUi.h" // round 190zb_b
 #include "core/Offline.h" // round 190xr: the "(offline)" title tag
 #include "ui/FlMods.h"
 #include <thread> // (round 190wv: prefetchTypingLayouts)
@@ -386,6 +389,35 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     remoteControlBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     remoteControlBar.setJustificationType (juce::Justification::centredLeft);
     updateBar.onVisibilityChanged = [this] { resized(); };
+    // round 190zb_b (audit J-cleanup 140259): the sample copies' size budget (Settings › General › Cache), before the
+    // first copy is pruned
+    if (restoreUserSettings)
+        cacheview::loadBudget (PluginHost::settingsFolder());
+    // round 190zb_b (audit J-profile fc6946): this start applied an imported settings file (Main.cpp): said once
+    if (restoreUserSettings)
+        if (const auto done = PluginHost::settingsFolder().getChildFile (juce::String (settingstransfer::doneNote.data(), settingstransfer::doneNote.size()));
+            done.existsAsFile())
+        {
+            const auto lines = juce::StringArray::fromLines (done.loadFileAsString());
+            done.deleteFile();
+            const auto value = [&lines] (const char* key) {
+                for (const auto& l : lines)
+                    if (l.startsWith (juce::String (key) + "="))
+                        return l.fromFirstOccurrenceOf ("=", false, false).trim();
+                return juce::String();
+            };
+            platform::testModeLog ("settings imported: " + value ("files") + " files from " + value ("from"));
+            juce::MessageManager::callAsync ([from = value ("from"), before = value ("before")] {
+                ui::Notice n;
+                n.kind = ui::Notice::Kind::done;
+                n.id = "settingsImported";
+                n.text = tr ("Settings imported from {0}", { from });
+                if (before.isNotEmpty())
+                    n.detail = tr ("The settings they replaced are in the folder {0} in the settings folder.", { before });
+                n.holdMs = 12000;
+                ui::notify (std::move (n));
+            });
+        }
     // round 190zb_b (audit J-safeStart be1c9f): a safe start says so for the whole session (the main window only)
     if (restoreUserSettings && startupguard::active())
     {
@@ -519,6 +551,12 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         juce::Timer::callAfterDelay (5000, [safe = juce::Component::SafePointer<MainComponent> (this)] {
             if (safe != nullptr)
                 safe->showWhatsNewNotice();
+        });
+        // round 190zb_b (audit J-profile 244538): once per version, the LYNX extras whose default turned on since the
+        // version this profile ran before (and the user never set)
+        juce::Timer::callAfterDelay (9000, [safe = juce::Component::SafePointer<MainComponent> (this)] {
+            if (safe != nullptr)
+                safe->showChangedDefaultsNotice();
         });
         if (std::exchange (showExtendedHintAfterLoad, false)) // round 190mr (DF-49)
             showExtendedHint (true);
@@ -12515,6 +12553,44 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
         else if (engine.getSong().info.showOnOpen)
             openSettings (1);
     }
+}
+
+// round 190zb_b (audit J-profile 244538, core/ChangedDefaults.h): a default that changed is said once, not only in the notes
+void MainComponent::showChangedDefaultsNotice()
+{
+    const auto file = PluginHost::settingsFolder().getChildFile (juce::String (extras::seenFile.data(), extras::seenFile.size()));
+    const auto previous = extras::parseSeen (file.loadFileAsString().toStdString());
+    const std::string running (JUCE_APPLICATION_VERSION_STRING);
+    if (previous == running)
+        return;
+    safewrite::replaceWithText (file, juce::String (JUCE_APPLICATION_VERSION_STRING) + "\n");
+    if (demo::active() || ! onboardui::profileExistedAtStart()) // (a new profile: every default is new to it)
+        return;
+    const auto ids = extras::changedDefaults (previous, running, extras::userSet());
+    if (ids.empty())
+        return;
+    juce::StringArray names, idList;
+    for (const auto id : ids)
+    {
+        idList.add (lynx::utf8text::toJuce (std::string (id)));
+        if (names.size() < 4)
+            names.add (tr (lynx::utf8text::toJuce (std::string (extras::titleOf (id)))));
+    }
+    platform::testModeLog ("changed defaults notice: " + idList.joinIntoString (","));
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::info;
+    n.id = "changedDefaults";
+    n.text = ids.size() == 1 ? tr ("A LYNX extra is on by default now: {0}", { names[0] })
+                             : tr ("{0} LYNX extras are on by default now", { juce::String ((int) ids.size()) });
+    if (ids.size() > 1)
+        n.detail = names.joinIntoString ("; ") + (ids.size() > (std::size_t) names.size() ? "; " + tr ("and {0} more", { juce::String ((int) ids.size() - names.size()) }) : juce::String());
+    n.actionText = tr ("Show in Settings");
+    n.action = [safe = juce::Component::SafePointer<MainComponent> (this)] {
+        if (safe != nullptr)
+            safe->openSettings ((int) SettingsPage::extras);
+    };
+    n.holdMs = 15000;
+    ui::notify (std::move (n));
 }
 
 // round 190qx: what's new for finding your way, once per version, as a notice (and in the hint bar)
