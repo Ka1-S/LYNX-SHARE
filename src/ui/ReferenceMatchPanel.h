@@ -37,6 +37,8 @@ public:
     ~ReferenceMatchPanel() override;
 
     void refresh(); // the song changed: the buttons follow what the Master holds
+    // round 190zc-W (C-finishDock f58db3): `file` becomes the reference and is measured (the Finish dock's drop)
+    void useReference (const juce::File& file);
 
     // The measuring a Match needs, also for tests of the whole route: the song rendered offline (with the match slots
     // off, or on for `withMatch`) and measured. Any thread but the audio thread; invalid when the render failed.

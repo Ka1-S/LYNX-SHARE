@@ -51,6 +51,12 @@ struct Probe
     juce::String backend; // the decoder that reads it: nativeBackendName(), "ffmpeg", or empty (none)
 };
 Probe probe (const juce::String& path); // cached per path
+// Round 190zc-W (C-videoTracks 4a5a54, UX-videoTracks-D01): the probe off the message thread. probe() may wait up to 2 s
+// for ffmpeg; the windows that open with a project (the video track window, the Video player) ask probeCached first and,
+// when it has nothing, probeInBackground, which probes on a thread of its own and then calls `ready` on the message
+// thread (once per path until clearCaches; probeCached then has its result, also one that probe() would not keep).
+bool probeCached (const juce::String& path, Probe& out);
+void probeInBackground (const juce::String& path, std::function<void()> ready);
 // Forgets the probes and decoded sound tracks (after locating ffmpeg)
 void clearCaches();
 // Whether any decoder can be used at all on this machine (the system's, or ffmpeg)

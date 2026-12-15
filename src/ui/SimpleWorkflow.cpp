@@ -797,7 +797,7 @@ juce::Component* SimpleWorkflow::startFromForSnapshot()
 void SimpleWorkflow::showFinish()
 {
     if (finishDock == nullptr)
-        finishDock = std::make_unique<FinishDock> (engine, [this] { hideFinish(); }, FinishDock::Saving { host.exportAudio, host.exportOtherApps, host.showReferenceMatch, host.exportQuick });
+        finishDock = std::make_unique<FinishDock> (engine, [this] { hideFinish(); }, FinishDock::Saving { host.exportAudio, host.exportOtherApps, host.showReferenceMatch, host.exportQuick, host.showMaster, host.showReferenceMatchWith });
     static_cast<FinishDock&> (*finishDock).refresh();
     if (host.setSideDock)
         host.setSideDock (finishDock.get(), FinishDock::width);

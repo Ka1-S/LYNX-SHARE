@@ -20,11 +20,21 @@ namespace EventEditorHooks
 {
 // File › Browse automations: opens the Browser at the automation scores (set by the main window)
 extern std::function<void()> onBrowseAutomations;
+// Round 190zc-W: the Edit menu's Relocate events / Auto smoothing changed (the main window saves ui-options.txt)
+extern std::function<void()> onOptionsChanged;
 }
 
 // FL's events-to-automation tool ("Convert to automation"), also opened by the Playlist's lossy automation merge:
 // `pointsFor` says how many points a sensitivity gives (0..1), `onAccept` runs on Accept; Cancel does nothing.
 void openConvertToAutomationPanel (int events, double initialPercent, std::function<int (float)> pointsFor, std::function<void (float)> onAccept);
+
+// Round 190zc-W (the check): the Edit menu of an editor made by makeEventEditor, running one of its items by index
+// (0 Cut, 1 Copy, 2 Paste, 3 Delete, 4 Select all, 5 Insert space, 6 Delete space), its selection and its lane.
+juce::PopupMenu eventEditorFileMenuForCheck (juce::Component& editor); // (round 190zc-W: its File menu)
+juce::PopupMenu eventEditorEditMenuForCheck (juce::Component& editor);
+bool eventEditorCommandForCheck (juce::Component& editor, int command);
+void eventEditorSelectForCheck (juce::Component& editor, std::int64_t from, std::int64_t to);
+std::vector<PatternEvent> eventEditorLaneForCheck (juce::Component& editor);
 
 // Just the editor (for --snapshot mode).
 std::unique_ptr<juce::Component> makeEventEditor (AudioEngine& engine, const AutomationTarget& target);

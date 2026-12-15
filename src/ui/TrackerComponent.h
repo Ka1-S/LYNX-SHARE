@@ -57,6 +57,7 @@ public:
     tracker::Cursor cursorForCheck() const noexcept { return cursor; }
     void setSelectionForCheck (const tracker::Cursor& from, const tracker::Cursor& to);
     void setEditForCheck (bool on);
+    juce::String hintForCheck() const; // round 190zc-W (C-tracker 5611d9): the hint bar's first line
     bool keyForCheck (const juce::KeyPress& key) { return keyPressed (key); }
     void setPlayRowForSnapshot (std::int64_t row);
     // round 190yv (C-tracker 15fb3c): the row hover as a mouse at `slot` rows from the top of the view would set it (-1: none),

@@ -541,6 +541,19 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         browser.showScores();
     };
 
+    EventEditorHooks::onOptionsChanged = [this] { saveUiSettings(); };
+    // round 190zc-W (C-pluginMonitor fb5edd): the monitor's rows open, bypass and show their plugin
+    PluginMonitorHooks::openChannel = [this] (int channel) { rack.toggleEditor (channel, true); };
+    PluginMonitorHooks::openEffect = [this] (int track, int slot) {
+        workspace.show (Panel::mixer);
+        mixer.openSlotEditor (track, slot);
+        refreshPanelButtons();
+    };
+    PluginMonitorHooks::showInMixer = [this] (int track) {
+        workspace.show (Panel::mixer);
+        mixer.selectTrack (track);
+        refreshPanelButtons();
+    }; // (round 190zc-W: Relocate events / Auto smoothing)
     EventEditorHooks::onBrowseAutomations = [this] { // (the Event editor's File › Browse automations: FL's Scores\\Automation)
         showPanel (Panel::browser);
         browser.showScores ("Automation");
@@ -1600,6 +1613,10 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    EventEditorHooks::onOptionsChanged = nullptr;
+    PluginMonitorHooks::openChannel = nullptr;
+    PluginMonitorHooks::openEffect = nullptr;
+    PluginMonitorHooks::showInMixer = nullptr; // (round 190zc-W: the hook saves this window's settings)
    #if LYNX_DOWNLOADER
     downloader::stopAutomaticUpdate(); // round 190xa (its thread reads this window's engine)
    #endif
@@ -2961,6 +2978,19 @@ toolbar::CustomizePanel::Host MainComponent::customizeHost()
         return safe != nullptr ? lynx::utf8text::toJuce (safe->resolvePaletteEntry (id).entry.keys).upToFirstOccurrenceOf ("   ", false, false).trim()
                                : juce::String();
     };
+    host.pinPlace = [safe] (const std::string& id) { // (round 190zc-W, C-customize e8394c)
+        if (safe == nullptr)
+            return juce::String();
+        const auto item = safe->resolvePaletteEntry (id);
+        if (item.run == nullptr)
+            return juce::String();
+        auto place = lynx::utf8text::toJuce (item.entry.where);
+        if (item.entry.kind == actionsearch::Kind::extra)
+            return tr ("LYNX extras") + (place.isNotEmpty() ? " > " + place : juce::String());
+        if (place.isEmpty())
+            return item.entry.kind == actionsearch::Kind::setting ? tr ("Settings") : tr ("Everywhere");
+        return place;
+    };
     host.renamePin = [safe] (int i) {
         if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->toolbarLayout.pins.size()))
             return;
@@ -3647,11 +3677,15 @@ void MainComponent::showActionSearch (bool pinPick)
                 };
     actionSearch = std::make_unique<ActionSearchOverlay> (std::move (items));
     actionSearch->setComponentID ("palette"); // (round 190pg: --demo)
+    if (! pinPick && lastPaletteQuery.isNotEmpty()) // round 190zc-W (C-palette acc5ed): the last query, selected
+        actionSearch->setQuery (lastPaletteQuery);
     lastPaletteOpenMs = juce::Time::getMillisecondCounterHiRes() - started;
-    actionSearch->onClose = [safe = juce::Component::SafePointer<MainComponent> (this)] {
-        juce::MessageManager::callAsync ([safe] {
+    actionSearch->onClose = [safe = juce::Component::SafePointer<MainComponent> (this), pinPick] {
+        juce::MessageManager::callAsync ([safe, pinPick] {
             if (safe != nullptr && safe->actionSearch != nullptr)
             {
+                if (! pinPick)
+                    safe->lastPaletteQuery = safe->actionSearch->query();
                 safe->actionSearch = nullptr;
                 safe->grabKeyboardFocus();
             }
@@ -3989,6 +4023,7 @@ bool MainComponent::runAction (const std::string& id)
     else if (is ("view.tempoTapper")) openTempoTapper (engine);
     else if (is ("view.sampleBrowser")) toggleSampleBrowser();
     else if (is ("view.notes")) toggleNotes(); // (round 190tj, issue #358)
+    else if (is ("view.lyrics")) toggleLyrics(); // (round 190zc-W, C-lyrics 6c6cf2)
     else if (is ("view.pluginDatabase"))
     {
         showPanel (Panel::browser);
@@ -5137,7 +5172,10 @@ void MainComponent::loadUiSettings()
         else if (key == "previewVolume")
             engine.setPreviewVolume (line.fromFirstOccurrenceOf ("=", false, false).trim().getDoubleValue());
         else if (key == "previewInTime") // the Browser's "Preview in time" (round 190aq)
+        {
             engine.setPreviewInTime (on);
+            previewInTimeChosen = true;
+        }
         else if (key == "browserAutoPreview") // the Browser's "Preview files when they are selected" (round 190ce)
             BrowserComponent::autoPreview = on;
         else if (key == "browserAutoHide") // the Browser's "Auto-hide" (round 190mv, DF-107)
@@ -6147,6 +6185,12 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         host.setAutomation = [this] (bool on) { playlist.setSimpleAutomation (on); }; // round 190jr
         host.openProject = [this] (const juce::File& file) { openFileRequest (file); };
         host.showReferenceMatch = [this] { showReferenceMatch(); };
+        host.showReferenceMatchWith = [this] (const juce::File& f) { showReferenceMatch (f); };
+        host.showMaster = [this] { // (round 190zc-W, C-finishDock 719bda: "no room for the look" shows where to make room)
+            workspace.show (Panel::mixer);
+            mixer.selectTrack (0);
+            refreshPanelButtons();
+        };
         host.startFrom = [this] (Song song) {
             auto shared = std::make_shared<Song> (std::move (song));
             confirmDiscard ([this, shared] { startNewProject (std::move (*shared), {}); });
@@ -6313,6 +6357,10 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     if (style != from && (style == Style::pattern || from == Style::pattern))
         menuItemsChanged(); // (round 190xw: the bar shows PATTERNS in the Pattern layout only)
     ui::touchmode::simpleLayout() = style == Style::simple; // (round 190pm, P23: two-finger gestures, knob pop-ups)
+    // round 190zc-W (C-loopBrowser a8a9ad, UX-loopBrowser-D01): in the Simple layout loops are auditioned at the song's tempo
+    // (BandLab, GarageBand) until the user sets "Preview in time" either way; the other layouts keep FL's default (off)
+    if (style == Style::simple && ! previewInTimeChosen)
+        engine.setPreviewInTime (true);
     if (style == Style::simple && from != Style::simple && ui::touchmode::touchScreenPoints() > 0) // (a touch screen: suggest Touch mode)
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this)] {
             if (safe != nullptr)
@@ -7470,11 +7518,13 @@ void MainComponent::hideLoopsDock()
         playlistArea.setSideDock (nullptr, 0);
 }
 
-void MainComponent::showReferenceMatch()
+void MainComponent::showReferenceMatch (const juce::File& reference)
 {
     if (auto* open = findToolWindow ("referenceMatch"))
     {
         open->toFront (true);
+        if (auto* panel = dynamic_cast<ReferenceMatchPanel*> (open->getContentComponent()); panel != nullptr && reference.existsAsFile())
+            panel->useReference (reference);
         return;
     }
     ReferenceMatchPanel::Hooks hooks;
@@ -7485,6 +7535,8 @@ void MainComponent::showReferenceMatch()
     };
     auto panel = std::make_unique<ReferenceMatchPanel> (engine, std::move (hooks));
     referenceMatchPanel = panel.get();
+    if (reference.existsAsFile())
+        panel->useReference (reference);
     openToolWindow (std::move (panel), tr ("Reference match"), "referenceMatch");
 }
 
@@ -10226,7 +10278,9 @@ void MainComponent::workClockTick()
 void MainComponent::timerCallback()
 {
     const auto remoteHistoryError = engine.getRemoteHistoryError();
-    const auto showRemote = (remoteui::enabled() || remoteui::active() || remoteHistoryError.isNotEmpty()) && ! demo::active(); // (round 190np: --demo hides it)
+    // (round 190np: --demo hid it. Round 190zc-W, C-demoMode 68a7c1 / UX-demoMode-D01: never hidden: the remote API can
+    // save files (file.save), so the strip says it is on in a demo too; the demo videos stopped on 12-02)
+    const auto showRemote = remoteui::enabled() || remoteui::active() || remoteHistoryError.isNotEmpty();
     if (next3Card != nullptr && ++onboardingTicks % 15 == 0) // (round 190np: what the Next-3 items read from the view)
         onboardingTick();
     if (onboardingOn && ++windowTipTicks % 15 == 0 && (tipInsideAnchor || windowTipsPending())) // (round 190qx: the window tips)
@@ -14334,7 +14388,7 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         rare.addItem (tr ("Sample browser (separate window)") + shortcutText ("view.sampleBrowser"), true, findToolWindow ("sampleBrowser") != nullptr,
                       [this] { toggleSampleBrowser(); });
         // round 190ch (LYNX's own): the project's lyrics / notes beside the Playlist, and matching a reference track
-        menu.addItem (tr ("Lyrics"), true, isLyricsShowing(), [this] { toggleLyrics(); });
+        menu.addItem (tr ("Lyrics") + shortcutText ("view.lyrics"), true, isLyricsShowing(), [this] { toggleLyrics(); });
         // round 190tj (issue #358, LYNX's own; REAPER SWS's Notes): project, track, insert, marker and clip notes
         menu.addItem (trc ("@notes window: Notes") + shortcutText ("view.notes"), true, isNotesShowing(), [this] { toggleNotes(); });
         rare.addItem (tr ("Reference match..."), [this] { showReferenceMatch(); });

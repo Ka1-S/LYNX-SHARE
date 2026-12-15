@@ -33,6 +33,22 @@ void scale (PatternEvents& lane, std::int64_t from, std::int64_t to, float facto
 void randomize (PatternEvents& lane, std::int64_t from, std::int64_t to, float amount, std::uint32_t seed);
 // Writes FL's piano roll LFO (prtools::lfoCurve) over [from, to), one event per `step`.
 void applyLfo (PatternEvents& lane, std::int64_t from, std::int64_t to, const prtools::LfoOptions& options, std::int64_t step);
+// Round 190zc-W (C-eventEditor 2a7f23, REA in docs/analise/REA_rodada190zcW.md): FL's event editor Edit menu and its two
+// switches. `copyRange`: the events in [from, to), their ticks from `from`. `insertSpace`: every event at or after `at`
+// moves `length` later. `deleteSpace`: the events in [from, to) go and the later ones move back to close the gap.
+// `paste`: `clip` (ticks from 0) at `at` over `span` ticks (the selection, or the clip's own length); with FL's "Relocate
+// events" on, the events from `at` on move `span` later first (an insert), off it overwrites the span. `cut` / `remove`
+// with Relocate on close the gap (deleteSpace), off they leave it (erase).
+std::vector<PatternEvent> copyRange (const PatternEvents& lane, std::int64_t from, std::int64_t to);
+void insertSpace (PatternEvents& lane, std::int64_t at, std::int64_t length);
+void deleteSpace (PatternEvents& lane, std::int64_t from, std::int64_t to);
+void paste (PatternEvents& lane, std::int64_t at, std::int64_t span, const std::vector<PatternEvent>& clip, bool relocate);
+void remove (PatternEvents& lane, std::int64_t from, std::int64_t to, bool relocate);
+// FL's "Auto smoothing" (event editor main menu, "Draw smooth event curves"): on the mouse's release the drawn events in
+// [from, to) are replaced by an interpolating uniform cubic B-spline through them (end points kept, repeated points as
+// corners), sampled at half the span's step count and joined by straight lines, one event per `step`.
+void autoSmooth (PatternEvents& lane, std::int64_t from, std::int64_t to, std::int64_t step);
+
 // FL's "Convert to automation" (event editor, round 165l): the lane's events as automation points (ticks from the
 // pattern start), holding each value until the next one (an event's step) and dropping the points a straight line
 // explains. sensitivity 0.4..1 like FL's form: 1 keeps every change, lower values simplify more.

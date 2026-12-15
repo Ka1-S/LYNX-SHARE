@@ -1423,9 +1423,17 @@ struct TrackerComponent::Impl
     juce::String hintText() const
     {
         const auto& l = owner.layout;
-        const auto& c = owner.cursor;
         if (l.tracks.empty())
             return tr ("No notes in this pattern yet: select a channel in the Channel rack, turn Edit on and type notes");
+        if (editOn) // (round 190zc-W, 5611d9: the mode in words first)
+            return tr ("Edit on: typing writes into the pattern") + " · " + positionText();
+        return positionText();
+    }
+
+    juce::String positionText() const
+    {
+        const auto& l = owner.layout;
+        const auto& c = owner.cursor;
         const auto beat = c.row / std::max (1, l.rowsPerBeat), bar = c.row / std::max (1, l.rowsPerBar);
         auto text = tr ("Row {0} · bar {1} beat {2} · {3}", { numberText ((int) c.row, 2, hex), juce::String (bar + 1),
                                                                  juce::String (beat % std::max (1, l.rowsPerBar / std::max (1, l.rowsPerBeat)) + 1),
@@ -1943,6 +1951,13 @@ void TrackerComponent::paint (juce::Graphics& g)
             textcache::drawText (pg, legend, hint, juce::Justification::centredLeft, true);
         });
     }
+    // round 190zc-W (C-tracker 5611d9, UX-tracker-D03): Edit on shows on the grid itself (an accent frame), not only on
+    // the red button and the cursor's outline: typing writes into the pattern
+    if (i.editOn)
+    {
+        g.setColour (colour::accent);
+        g.drawRect (grid, 2);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------------------- keys
@@ -2338,6 +2353,7 @@ void TrackerComponent::setCursorForCheck (const tracker::Cursor& c)
 }
 
 void TrackerComponent::setHoverForCheck (int slot) { impl->rowHover.setForCheck (slot); }
+juce::String TrackerComponent::hintForCheck() const { return impl->hintText(); }
 std::int64_t TrackerComponent::hoveredRowForCheck() const { return impl->hoveredRow(); }
 
 void TrackerComponent::setSelectionForCheck (const tracker::Cursor& from, const tracker::Cursor& to)
