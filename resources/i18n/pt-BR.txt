@@ -4597,7 +4597,7 @@ countries: br
 "Ignore sample links" = "Ignorar links de samples"
 "Crunchy (linear)" = "Crocante (linear)"
 "Standard" = "Padrão"
-"Extreme HQ" = "Extreme HQ"
+"Extreme HQ" = "HQ extremo"
 "Drums" = "Bateria"
 "SoundFont" = "SoundFont"
 "Fixed" = "Fixa"

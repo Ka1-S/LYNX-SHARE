@@ -4862,7 +4862,7 @@ countries: id
 "Show all folders" = "Tampilkan semua folder"
 "Close the Sample browser" = "Tutup Sample browser"
 "Sample browser (separate window)" = "Sample browser (jendela terpisah)"
-"Sample browser" = "Sample browser"
+"Sample browser" = "Browser sample"
 "Open in the file manager" = "Buka di pengelola file"
 "Mono (L+R to one output)" = "Mono (L+R ke satu output)"
 "Return" = "Return"

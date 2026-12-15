@@ -218,7 +218,10 @@ def cmd_pending():
 # audit tool (scripts/audit/audit-i18n-terms.py) does.
 STEMMED = {"ru", "pl", "tr", "de", "nl", "it", "es", "pt-BR", "fr", "id"}
 NEUTRAL_WORDS = {"Hz", "kHz", "dB", "ms", "Ctrl", "Alt", "Shift", "FL", "LYNX", "VST", "VST3", "CLAP", "AU", "MIDI", "SHARE",
-                 "LV2", "ASIO", "WASAPI", "JACK", "ALSA", "BPM", "LFO", "EQ", "ADSR", "OK", "URL", "ID", "CPU", "RAM", "PDC"}
+                 "LV2", "ASIO", "WASAPI", "JACK", "ALSA", "BPM", "LFO", "EQ", "ADSR", "OK", "URL", "ID", "CPU", "RAM", "PDC",
+                 # integration 190zi: Timeprism's Order values (Live Spectral Time's "Frz > Dly" / "Dly > Frz"), which the engine's
+                 # value text shows in English too (core/LiveFxSuite.inc)
+                 "Frz", "Dly"}
 GLOSSARY = i18n / "GLOSSARY.tsv"
 BASELINE = i18n / "terms-baseline.tsv"
 

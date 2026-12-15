@@ -15012,7 +15012,7 @@ countries: ru by kz
 "Controller kind (LYNX)" = "Тип контроллера (LYNX)"
 "Controller links: double-click one to open its settings, right-click for its Min, Max and more" = "Привязки контроллера: двойной щелчок открывает настройки, правый щелчок — мин., макс. и другое"
 "Edit mapping curve" = "Изменить кривую раскладки"
-"Note on velocity mapping" = "Раскладка скорости нажатия"
+"Note on velocity mapping" = "Раскладка velocity для Note on"
 "Back to the straight line" = "Вернуть прямую линию"
 "Beats only" = "Только доли"
 "Eighths" = "Восьмые"
