@@ -7981,7 +7981,26 @@ void AudioEngine::timerCallback()
             for (std::size_t i = 0; i < latencies.size() && i < lastPublishedShape.latencies.size(); ++i)
                 if (latencies[i] != lastPublishedShape.latencies[i])
                 {
-                    lastLatencyChange = juce::String ((int) i) + ": " + juce::String (lastPublishedShape.latencies[i]) + " -> " + juce::String (latencies[i]);
+                    // round 190zk (issue #427): the unit's name too (RackState::latencies: the instruments, then each insert's slots)
+                    juce::String unit;
+                    const auto& shape = lastPublishedShape;
+                    if (i < shape.instruments.size())
+                        unit = i < shape.song.channels.size() ? " (channel \"" + lynx::utf8text::toJuce (shape.song.channels[i].name) + "\")" : juce::String();
+                    else
+                        for (std::size_t t = 0, k = shape.instruments.size(); t < shape.effects.size(); ++t)
+                        {
+                            if (i < k + shape.effects[t].size())
+                            {
+                                const auto s = i - k;
+                                unit = " (insert " + juce::String ((int) t) + " slot " + juce::String ((int) s + 1)
+                                       + (t < shape.song.mixer.size() && s < shape.song.mixer[t].effects.size()
+                                              ? " \"" + [&fx = shape.song.mixer[t].effects[s]] { return fx.plugin.name.empty() ? juce::String (effectInfo (fx.kind).name) : lynx::utf8text::toJuce (fx.plugin.name); }() + "\")"
+                                              : juce::String (")"));
+                                break;
+                            }
+                            k += shape.effects[t].size();
+                        }
+                    lastLatencyChange = juce::String ((int) i) + unit + ": " + juce::String (lastPublishedShape.latencies[i]) + " -> " + juce::String (latencies[i]);
                     break;
                 }
         ++latencyRepublishes;
