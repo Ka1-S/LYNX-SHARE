@@ -25,7 +25,7 @@ TEST (s190zh_effect_meters_once_per_block)
     clip.length = p.effectiveLength (song.meter());
     song.playlist.push_back (clip);
     song.mode = PlayMode::song;
-    auto state = RackState::build (song, nullptr, 44100.0, {});
+    auto state = RackState::build (song, nullptr, 44100.0, [] (const std::string&) { return std::shared_ptr<SampleData>(); });
     RackRenderer renderer;
     renderer.prepare (44100.0, 2048);
     std::vector<float> l (2048), r (2048);
@@ -54,7 +54,7 @@ TEST (s190zh_effect_meters_once_per_block)
     // a slot whose Mix is 0 is skipped: its meters are zeros after the block, as before
     auto quiet = song;
     quiet.mixer[1].effects[0].mix = 0.0f;
-    auto state2 = RackState::build (quiet, nullptr, 44100.0, {});
+    auto state2 = RackState::build (quiet, nullptr, 44100.0, [] (const std::string&) { return std::shared_ptr<SampleData>(); });
     for (int pos = 0; pos + 2048 <= 44100; pos += 2048)
         renderer.process (state2.get(), true, pos * tps, 2048, l.data(), r.data());
     for (int o = 0; o < ProcessTimes::meterOutputs; ++o)
