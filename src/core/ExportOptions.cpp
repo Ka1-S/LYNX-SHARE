@@ -282,6 +282,7 @@ Options clamped (Options o)
     o.aacKbps = nearest (aacBitrates(), o.aacKbps);
     o.sampleRate = nearest (sampleRates(), o.sampleRate);
     if ((int) o.dither < 0 || (int) o.dither > 2) o.dither = d.dither;
+    if (o.resampling < 1 || o.resampling > 9) o.resampling = d.resampling; // (round 190zb_c)
     if ((int) o.tail < 0 || (int) o.tail > 2) o.tail = d.tail;
     if (! (o.maxTailSeconds >= 0.0)) o.maxTailSeconds = d.maxTailSeconds;
     o.maxTailSeconds = std::min (o.maxTailSeconds, 60.0);
@@ -575,6 +576,8 @@ std::string toText (const Options& o)
       << "aacKbps=" << o.aacKbps << "\n"
       << "sampleRate=" << (int) o.sampleRate << "\n"
       << "dither=" << (int) o.dither << "\n"
+      << "ditherV=2\n" // (round 190zb_c: the dither default became off; see fromText)
+      << (o.resampling != Options {}.resampling ? "resampling=" + std::to_string (o.resampling) + "\n" : std::string())
       << "tail=" << (int) o.tail << "\n"
       << "maxTail=" << o.maxTailSeconds << "\n"
       << (o.leadSeconds > 0.0 ? "leadSilence=" + std::to_string (o.leadSeconds) + "\n" : std::string()) // (issue #508, round 190yr)
@@ -620,6 +623,11 @@ Options fromText (const std::string& text)
     o.aacKbps = toInt (kv, "aacKbps", d.aacKbps);
     o.sampleRate = toDouble (kv, "sampleRate", d.sampleRate);
     o.dither = (DitherMode) toInt (kv, "dither", (int) d.dither);
+    // round 190zb_c: before "ditherV", every save wrote the old default (TPDF + noise shaping) whether or not it was
+    // chosen: that value reads as the new default (off, FL's); TPDF alone was a choice and stays
+    if (kv.find ("ditherV") == kv.end() && o.dither == DitherMode::shaped)
+        o.dither = d.dither;
+    o.resampling = toInt (kv, "resampling", d.resampling);
     o.tail = (TailMode) toInt (kv, "tail", (int) d.tail);
     o.maxTailSeconds = toDouble (kv, "maxTail", d.maxTailSeconds);
     o.leadSeconds = toDouble (kv, "leadSilence", d.leadSeconds); // (issue #508, round 190yr)

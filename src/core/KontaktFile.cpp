@@ -1242,6 +1242,12 @@ bool protectedContainer (const std::uint8_t* d, std::size_t n)
     return w.encrypted || w.undecodable || (w.productIds && ! w.havePreset);
 }
 
+// round 190zb_c: the same search for the other readers of instruments that name their samples (Decent Sampler, EXS24)
+std::string findSample (const std::string& stored, const std::string& instrumentFile, const Access& access)
+{
+    return resolveSample (stored, instrumentFile, access);
+}
+
 std::optional<Program> readInstrument (const std::string& path, const Access& access, Report& report)
 {
     report.instruments = 1;

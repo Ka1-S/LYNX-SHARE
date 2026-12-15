@@ -369,7 +369,8 @@ enum class PluginStatus
 {
     ok,
     failed,     // the scan couldn't load it (it crashed, hung or isn't a plugin): skipped by later scans
-    missingFile // listed, but its file is gone
+    missingFile, // listed, but its file is gone
+    notVerified  // round 190zb_c: found by a fast scan (FL's "Verify plugins" off), not examined yet: not in the plugin lists
 };
 
 struct PluginRow

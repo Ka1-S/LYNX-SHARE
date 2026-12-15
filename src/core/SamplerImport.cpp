@@ -9,6 +9,7 @@
 #include "core/GigFile.h"
 #include "core/KontaktFile.h"
 #include "core/Ncw.h"
+#include "core/SamplerFormats.h" // round 190zb_c
 #include "core/SoundFontProgram.h"
 
 namespace lynx::msimport
@@ -439,7 +440,7 @@ std::string findZoneSample (const std::string& savedPath, const std::string& pro
 bool handles (const std::string& extension)
 {
     const auto e = lower (extension);
-    return e == "dwp" || e == "dwb" || e == "gig" || e == "nki";
+    return e == "dwp" || e == "dwb" || e == "gig" || e == "nki" || e == "dspreset" || e == "exs"; // (round 190zb_c: Decent Sampler, EXS24)
 }
 
 bool opensAsProgram (const std::string& extension)
@@ -473,6 +474,10 @@ std::optional<Program> readProgram (const std::string& path, const Access& acces
         report.format = "Kontakt";
         return kontakt::readInstrument (path, access, report);
     }
+    if (ext == "dspreset") // round 190zb_c (G-samplerFormats f75a1f, core/SamplerFormats.h)
+        return decent::readPreset (path, access, report);
+    if (ext == "exs")
+        return exs::readInstrument (path, access, report);
     report.error = "This file type is not a sampler instrument LYNX SHARE imports.";
     return std::nullopt;
 }

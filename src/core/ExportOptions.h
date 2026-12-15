@@ -96,7 +96,17 @@ struct Options
     int aiffBits = 24;         // 16 or 24 (integer; JUCE's AIFF writer has no float)
     int aacKbps = 192;         // M4A (AAC-LC): 96, 128, 160 or 192 (what Windows' AAC encoder takes)
     double sampleRate = 44100.0;
-    DitherMode dither = DitherMode::shaped;
+    // Round 190zb_c (G-audioExport a89d48): off by default, as FL. FL's render window has one "Dithering" box, hint
+    // "Dithered 16Bit output", unticked in its form (TRenderForm QualityDitherBox, no Checked); FLEngine FUN_00ee7d90
+    // builds the saved "Dither" bit from that box and FUN_00eec630 reads it back with the box's state as the default.
+    // Before, LYNX used TPDF + noise shaping at 16 and 24 bits. Settings saved before (no "ditherV") that still hold that
+    // old default are read as off; a dither chosen in the window stays.
+    DitherMode dither = DitherMode::none;
+    // Round 190zb_c (G-audioExport e3c13c): FL's Quality › "Resampling" (QualityInterpolationCombo, hint "Interpolation
+    // method for sampler channels"; saved as "Interpolation"): the sampler channels' interpolation for the render, FL's
+    // index 1 linear, 2 Hermite, 3..9 sinc 16..512 points (core/FlResampler.h). Default 5 = 32-point sinc, what the
+    // render always used. Saved ("resampling") only when changed.
+    int resampling = 5;
     TailMode tail = TailMode::leave;
     double maxTailSeconds = 12.0; // leave / wrap: the tail stops earlier when the sound ends
     // Issue #508 (round 190yr, LYNX's own; REAPER's negative render start, FL has none): seconds of digital silence written

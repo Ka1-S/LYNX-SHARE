@@ -5363,6 +5363,7 @@ void MainComponent::loadUiSettings()
             engine.quantizeSongJumps.store (juce::jlimit (0, 5, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue()));
     }
     alternateUndo = undoSetting.alternate;
+    undokeys::sessionAlternateMode() = alternateUndo; // round 190zb_c: the audio editor's Ctrl+Z / Ctrl+Alt+Z follow it
 
     startup = StartupOptions::load();
     browser.refreshPreviewVolume();
@@ -12853,6 +12854,7 @@ SettingsHooks MainComponent::settingsHooks()
         setEditorsDetached (o.detachNewPlugins); // (round 190ev)
         ChannelRackComponent::autoSelectLinked = o.autoSelectLinked;
         self.alternateUndo = o.alternateUndo;
+        undokeys::sessionAlternateMode() = o.alternateUndo; // (round 190zb_c)
         EditorGlobals::get().rememberSeek = o.rememberSeek;
         autoclipplace::setAtPlayback (o.autoClipsAtPlayback);
         pluginkeys::newPluginsHostFirst() = o.disableTypingPriority;
@@ -14239,6 +14241,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                       last.has_value(), false, [this] { runAction ("automation.lastTweaked"); });
         menu.addItem (tr ("Pattern"), [this] { newPatternButton.onClick(); });
         menu.addItem (tr ("Plugin manager..."), [this] { showPluginManager(); });
+        // round 190zb_c (H-scan ac4ab4): FL's Add › Refresh plugin list (fast scan): new plugin files listed, no plugin code run
+        menu.addItem (tr ("Refresh plugin list (fast scan)"), ! engine.getPluginHost().backgroundScan().running, false,
+                      [this] { engine.getPluginHost().startBackgroundFastScan(); });
         return menu;
     }
 

@@ -93,6 +93,9 @@ juce::StringArray audioEditorMenuForSnapshot (juce::Component& editor);
 juce::String audioEditorHoverHintForSnapshot (juce::Component& editor, float fx, float fy);
 // The editor's main menu itself (round 190lj: its Tools submenu pictured by --polyshot190lj).
 juce::PopupMenu audioEditorMainMenuForSnapshot (juce::Component& editor);
+// (shots, round 190zb_c, J-undo) `edits` Reverse edits (history states), then Edison's Undo mix (spectral) panel on
+// history state `index` (0 = newest); nullptr when there is none
+std::unique_ptr<juce::Component> audioEditorUndoMixSpectralForSnapshot (juce::Component& editor, int edits, int index);
 // round 190ee: a marker's menu as lines ("Trigger note > C5  [x]"), and FL's snap mode set (snapping on) with where
 // `probeFrame` snaps to (the tooltip first)
 juce::StringArray audioEditorMarkerMenuForSnapshot (juce::Component& editor, int marker);

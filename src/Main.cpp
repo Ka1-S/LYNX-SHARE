@@ -6624,6 +6624,13 @@ public:
             quit();
             return;
         }
+        // --formats190zbcshot <outdir> (round 190zb_c): src/Formats190zbcShot.inc
+        if (args.contains ("--formats190zbcshot"))
+        {
+            setApplicationReturnValue (runFormats190zbcShot (args[args.indexOf ("--formats190zbcshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
         // --midi190zbashot <prefix> (round 190zb sub-round a: Mapping window, metronome extras menu): src/Midi190zbaShot.inc
         if (args.contains ("--midi190zbashot"))
         {
@@ -26602,6 +26609,7 @@ private:
 #include "PlaylistView190soShot.inc" // round 190so (0.1.33 block A3, the Playlist view group)
 #include "Custom190ssShot.inc" // round 190ss (0.1.33 block C, the customisation group)
 #include "Midi190zbaShot.inc" // round 190zb (sub-round a): Mapping window, metronome extras menu
+#include "Formats190zbcShot.inc" // round 190zb_c: Edison undo menu, fast scan, export Resampling, groove pool, missing-file copies
 #include "Q5fix190rsShot.inc" // round 190rs (0.1.32 stage Q5 fixes)
 #include "Optionsux190qx.inc" // round 190qx (the owner's "make the options easy")
 #include "SettingsShots190qx.inc" // round 190qx (Settings pages before / after)

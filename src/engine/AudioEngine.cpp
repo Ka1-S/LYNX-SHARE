@@ -4,6 +4,8 @@
 #include "engine/SafeText.h"
 #include "core/SampleFiles.h" // (round 190yw: samplePlayKey)
 #include "core/SafeLimits.h"
+#include "core/GaplessMp3.h" // round 190zb_c: the gapless MP3 extra (editSong)
+#include "core/FlResampler.h" // round 190zb_c: the export's Resampling (renderQualityNow)
 #include "platform/CrashGuard.h" // round 190rp: session steps around the device open
 #include "engine/DeviceGuard.h" // round 190rp: bounded device opens
 #include "engine/SafeWrite.h"
@@ -1078,6 +1080,7 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     // "HQ for all plugins" (REA round 134): engines with FL render-quality settings use them (Sytrus) and HQ switches
     // are forced on; without it the export keeps the playback quality
     setOfflineRendering (options.hqAllPlugins);
+    flrs::renderQualityNow().store (juce::jlimit (1, 9, options.interpolation), std::memory_order_relaxed); // (round 190zb_c)
     setRenderInProgress (true); // (whatever the quality: LYNX Soundfont waits for a font that is still loading, issue #138)
     setHqForAllPlugins (options.hqAllPlugins);
     setPluginsRenderMode (true); // and hosted plugins are told an export is running (FL: "notify about rendering mode")
@@ -4858,7 +4861,9 @@ void AudioEngine::editSong (const std::function<void (Song&)>& edit, bool undoab
     const auto channelsBefore = song.channels.size(); // (round 190iu: Track-only mode, core/TrackOnly.h)
     const auto looksBefore = autolook::names (song); // (issue #239: the user's colour / icon rules; nothing when off)
     const auto automationsBefore = song.automations.size(); // (round 190od: FL's "clips use note colors")
+    const auto mp3Before = gaplessmp3::snapshot (song); // (round 190zb_c: empty unless the LYNX extra is on)
     edit (song);
+    gaplessmp3::follow (song, mp3Before); // MP3 samples added by this edit play gapless (the LYNX extra; core/GaplessMp3.h)
     song.keepOnePattern(); // (round 190ea: what follows, and every listener, may read the current pattern)
     newclipcolours::colourNew (song, channelsBefore, automationsBefore); // FL's theme option: new clips take note colours
     mixerops::keepCurrentLast (song); // (round 190mv: FL's Current track stays the last mixer track)

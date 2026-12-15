@@ -195,7 +195,7 @@ public:
         engine.setRate ((int) std::lround (sr), rendering);
         // (playback: Settings › Audio › "Resampling quality", round 190bx; FL tells its plugins the method when it
         // changes, FUN_01366a70. Here it is taken when the engine is prepared.)
-        engine.setInterpolation (rendering ? flrs::renderQuality : flsettings::options().interpolation.load (std::memory_order_relaxed));
+        engine.setInterpolation (rendering ? flrs::renderQualityNow().load (std::memory_order_relaxed) : flsettings::options().interpolation.load (std::memory_order_relaxed));
     }
 
     void configure (const ChannelDef& channel, double bpm) noexcept override

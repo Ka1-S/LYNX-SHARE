@@ -5,6 +5,7 @@
 #include <utility>
 #include "core/WorkClock.h" // (issue #498)
 #include "core/InputExtras.h" // round 190yw
+#include "core/GaplessMp3.h" // round 190zb_c (G-audioDecode bc876b)
 #include "core/ClipCues.h" // (issues #376, #377)
 #include "ui/Theme.h" // (issue #422)
 #include "ui/Motion.h" // (round 190yl: panelFade)
@@ -281,6 +282,8 @@ bool readUiOption (const juce::String& key, bool on)
         inputextras::velocityKeys = on;
     else if (key == "pianoRollUndoItems") // round 190yw (J-undo, LYNX extra, on)
         inputextras::pianoRollUndo = on;
+    else if (key == "mp3GaplessNew") // round 190zb_c (G-audioDecode bc876b, LYNX extra, off)
+        gaplessmp3::newSamples = on;
     else if (key == "channelVolumeCue") // issue #376 (round 190xm)
         clipcues::channelVolume = on;
     else if (key == "insertSoloCue") // issue #377 (round 190xm)
@@ -492,6 +495,7 @@ juce::String uiOptionsText()
            // (round 190yw: written only when on)
            + (inputextras::mapModesInPattern ? juce::String ("\nmapModesPattern=1") : juce::String())
            + (inputextras::velocityKeys ? juce::String ("\ntypingVelocityKeys=1") : juce::String())
+           + (gaplessmp3::newSamples ? juce::String ("\nmp3GaplessNew=1") : juce::String()) // (round 190zb_c: written only when on)
            + "\npianoRollUndoItems=" + juce::String (inputextras::pianoRollUndo ? 1 : 0) // (round 190yw, J-undo: on by default)
            // (round 190zb, F-metronome: written only when set)
            + (metronome::extrasOn.load() ? juce::String ("\nmetronomeExtras=1") : juce::String())
@@ -682,6 +686,8 @@ std::optional<bool> extraOn (std::string_view id)
         return inputextras::velocityKeys;
     if (id == "pianoRoll.undoItems") // round 190yw (J-undo)
         return inputextras::pianoRollUndo;
+    if (id == "files.mp3Gapless") // round 190zb_c (G-audioDecode bc876b)
+        return gaplessmp3::newSamples;
     if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
         return clipcues::channelVolume;
     if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)
@@ -899,6 +905,8 @@ bool setExtra (std::string_view id, bool on)
         inputextras::velocityKeys = on;
     else if (id == "pianoRoll.undoItems") // round 190yw (J-undo)
         inputextras::pianoRollUndo = on;
+    else if (id == "files.mp3Gapless") // round 190zb_c (G-audioDecode bc876b): MP3 samples added from now on
+        gaplessmp3::newSamples = on;
     else if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
         clipcues::channelVolume = on;
     else if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)

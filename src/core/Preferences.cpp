@@ -868,10 +868,10 @@ std::vector<int> visiblePlugins (const std::vector<PluginRow>& rows, const std::
         const auto& r = rows[(std::size_t) i];
         switch (filter)
         {
-            case PluginFilter::instruments: if (! r.instrument || r.status == PluginStatus::failed) continue; break;
-            case PluginFilter::effects: if (r.instrument || r.status == PluginStatus::failed) continue; break;
+            case PluginFilter::instruments: if (! r.instrument || r.status == PluginStatus::failed || r.status == PluginStatus::notVerified) continue; break;
+            case PluginFilter::effects: if (r.instrument || r.status == PluginStatus::failed || r.status == PluginStatus::notVerified) continue; break;
             case PluginFilter::favourites: if (! r.favourite) continue; break;
-            case PluginFilter::failed: if (r.status == PluginStatus::ok) continue; break;
+            case PluginFilter::failed: if (r.status == PluginStatus::ok || r.status == PluginStatus::notVerified) continue; break;
             case PluginFilter::hidden: if (! r.hidden) continue; break;
             case PluginFilter::all: break;
         }

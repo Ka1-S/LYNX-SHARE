@@ -43,6 +43,7 @@
 #include "core/ClipLauncher.h"
 #include "core/ClipBrace.h"
 #include "core/EdisonView.h"
+#include "core/UndoKeys.h" // round 190zb_c: Edison's Undo / Undo backwards follow the app's undo mode
 #include "engine/SampleLibrary.h"
 #include "engine/Text.h"
 #include "platform/Paths.h"
@@ -70,6 +71,16 @@ namespace ae = audioedit;
 // FL Edison's Edit › "Click-free (smooth) editing" (key C; on by default as FL's: round gaps190kf, core AudioEdit's
 // clickfree). One switch for every audio editor window of the session.
 bool& clickFreeEditing()
+{
+    static bool on = true;
+    return on;
+}
+
+// FL Edison's Edit › "Enable undo for large samples" (AudioUndoMenu; round 190zb_c, J-undo 3715bf). FL's check box is
+// off by default (no "Checked" in Edison's form): an edit of a sample over 16 MiB keeps no undo there. LYNX starts with
+// it on (the undo history is memory-capped, so it only helps); unticking it gives FL's behaviour. One switch for every
+// audio editor window of the session.
+bool& largeSampleUndo()
 {
     static bool on = true;
     return on;
@@ -364,7 +375,7 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &warpBpmBox, &warpHalveButton, &warpDoubleButton })
             addChildComponent (*c);
         warpButton.setVisible (source.kind == Source::Kind::channel);
-        undoButton.onClick = [this] { undo(); };
+        undoButton.onClick = [this] { undoStep (undokeys::undoKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo())); };
         redoButton.onClick = [this] { redo(); };
         historyButton.onClick = [this] { historyMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&historyButton)); };
         recordButton.onClick = [this] { toggleRecording(); };
@@ -2323,7 +2334,15 @@ public:
         else if (! ctrl && ! shift && code == juce::KeyPress::insertKey)
             showInsertSilence();
         else if (ctrl && (code == 'Z' || c == 'z'))
-            shift ? redo() : undo();
+        {
+            // round 190zb_c: Edison's Undo (Ctrl+Z) and Undo backwards (Ctrl+Alt+Z), as the app's two undo keys;
+            // Ctrl+Shift+Z stays LYNX's redo
+            if (shift)
+                redo();
+            else
+                undoStep (k.getModifiers().isAltDown() ? undokeys::backwardsKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo())
+                                                       : undokeys::undoKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo()));
+        }
         else if (ctrl && (code == 'Y' || c == 'y'))
             redo();
         else if (ctrl && (code == 'X' || c == 'x'))
@@ -3490,7 +3509,12 @@ private:
     // --- edits ----------------------------------------------------------------------------------------------
     void commit (const juce::String& label)
     {
-        history.commit (doc, label.toStdString());
+        // FL Edison (0x87b640 / 0x87c010): with "Enable undo for large samples" off, an edit of a large sample keeps
+        // no undo: the history becomes one step, "Last reset"
+        if (! largeSampleUndo() && ae::tooLargeForUndo (doc))
+            history.reset (doc, tr ("Last reset").toStdString());
+        else
+            history.commit (doc, label.toStdString());
         modified = true;
         documentChanged();
     }
@@ -3558,6 +3582,16 @@ private:
         modified = true;
         documentChanged();
         resumePlayback (resume);
+    }
+
+    // round 190zb_c: one of FL's undo steps (Edison's Undo toggles undo / redo, Undo backwards steps back: 0x87b800,
+    // 0x87ce60; core/UndoKeys.h maps them through the app's "Alternate undo mode")
+    void undoStep (undokeys::Step step)
+    {
+        if (step == undokeys::Step::undo)
+            undo();
+        else if (step == undokeys::Step::redo)
+            redo();
     }
 
     void redo()
@@ -5005,6 +5039,74 @@ private:
     }
 
     // --- menus ----------------------------------------------------------------------------------------------
+    // FL Edison's undo-state lists (0x87d540): the newest first, the current one ticked; the Undo history submenu jumps
+    // to a state, the Undo mix submenus mix the picked state into the audio
+    juce::PopupMenu undoStateMenu (std::function<void (int)> pick)
+    {
+        juce::PopupMenu menu;
+        for (int i = history.size() - 1; i >= 0; --i)
+            menu.addItem (lynx::utf8text::toJuce (history.label (i)), true, i == history.getPosition(), [pick, i] { pick (i); });
+        return menu;
+    }
+
+    // FL Edison's Edit › Undo mix (envelope) (0x87cf50 -> 0x874e10): every frame = the picked state * e + the audio *
+    // (1 - e), e = the mix envelope over the audio's length (the result as long as the longer of the two); one undo
+    // step. As LYNX's Paste mix (envelope), the first pick shows the mix envelope to shape; picking again applies it.
+    void undoMixEnvelope (int index)
+    {
+        if (doc.audio.empty() || recState != RecState::idle || index < 0 || index >= history.size())
+            return;
+        if (envMode != EnvMode::mix)
+        {
+            if (doc.mixEnvelope.empty())
+                doc.mixEnvelope = ae::Envelope::flat (0.5);
+            setEnvMode (EnvMode::mix);
+            setStatus (tr ("Shape the mix envelope (top: the undo state, bottom: the audio now), then pick the state again in Edit > Undo mix (envelope)."), false);
+            repaint();
+            return;
+        }
+        stopPlayback();
+        const auto old = history.state (index).audio; // (a copy: the commit below may drop that state)
+        const auto mix = doc.mixEnvelope;
+        doc.mixEnvelope = {};
+        ae::pasteMixEnvelope (doc, 0, old, mix);
+        setEnvMode (EnvMode::wave);
+        commit (tr ("Undo mix (envelope)"));
+    }
+
+    // FL Edison's Edit › Undo mix (spectral) (0x87d0a0 -> 0x875300): the picked state's part under the selection (the
+    // whole audio without one) mixed in per frequency with Edison's EQ tool (TMEEQToolForm): source = the state,
+    // target = the audio now. LYNX opens its Paste mix (spectral) window with the state as the source.
+public:
+    // (shots, round 190zb_c) `edits` Reverse edits, then the Undo mix (spectral) panel on history state `index` (the
+    // panel the menu item opens, without its window); nullptr when there is no such state
+    std::unique_ptr<juce::Component> undoMixSpectralPanelForSnapshot (int edits, int index)
+    {
+        for (int i = 0; i < edits; ++i)
+            reverseAllForCheck();
+        if (doc.audio.empty() || index < 0 || index >= history.size())
+            return nullptr;
+        undoMixSource = ae::copy (history.state (index).audio, ae::clamp (doc, ae::orAll (doc, selection)));
+        return undoMixSource.empty() ? nullptr : audiotools::makeToolPanel (*this, audiotools::Tool::undoMixSpectral);
+    }
+
+private:
+
+    void undoMixSpectral (int index)
+    {
+        if (doc.audio.empty() || recState != RecState::idle || index < 0 || index >= history.size())
+            return;
+        const auto& old = history.state (index).audio;
+        const auto r = ae::clamp (doc, ae::orAll (doc, selection));
+        const auto start = juce::jlimit<std::int64_t> (0, juce::jmax<std::int64_t> (0, old.frames() - 1), r.start);
+        const auto end = juce::jlimit<std::int64_t> (start, old.frames(), juce::jmax (r.end, start));
+        undoMixSource = ae::copy (old, { start, end });
+        if (undoMixSource.empty())
+            return;
+        selection = { start, juce::jmin (doc.audio.frames(), start + undoMixSource.frames()) };
+        openEdisonTool (audiotools::Tool::undoMixSpectral);
+    }
+
     juce::PopupMenu historyMenu()
     {
         juce::PopupMenu menu;
@@ -5696,6 +5798,7 @@ public:
     double toolBpm() const override { return juce::jmax (1.0, engine.getSong().bpm); }
     ae::NoiseProfile& toolNoiseProfile() override { return noiseProfile; }
     const ae::Audio& toolClipboard() const override { return clipboard(); }
+    const ae::Audio& toolUndoMixSource() const override { return undoMixSource; }
     ae::Envelope* toolEnvelope() override
     {
         if (envMode == EnvMode::wave)
@@ -6137,6 +6240,7 @@ private:
     Source source;
     ae::Document doc;
     ae::History history;
+    ae::Audio undoMixSource; // round 190zb_c: the undo state Undo mix (spectral) mixes in
     std::shared_ptr<wave::Summary> summary;
     int docVersion = 0;
     bool modified = false;
@@ -6298,9 +6402,21 @@ juce::PopupMenu AudioEditor::editMenu (bool contextual)
     const auto clip = ! clipboard().empty();
     if (! contextual)
     {
-        menu.addItem (tr ("Undo") + "\tCtrl+Z", history.canUndo(), false, [this] { undo(); });
-        menu.addItem (tr ("Redo") + "\tCtrl+Y", history.canRedo(), false, [this] { redo(); });
+        // FL Edison's Edit menu (Edison_x64.dll form: UndoBackMenu ShortCut 0xC05A = Ctrl+Alt+Z, UndoMenu 0x405A = Ctrl+Z,
+        // UndoHistMenu, "-Undo history", UndoHistEMixMenu, UndoHistSMixMenu, AudioUndoMenu; round 190zb_c). Each key
+        // does what the app's undo mode gives it (core/UndoKeys.h); Redo stays LYNX's.
+        const auto alt = undokeys::sessionAlternateMode();
+        const auto canU = history.canUndo(), canR = history.canRedo();
+        menu.addItem (tr ("Undo backwards") + "\tCtrl+Alt+Z", undokeys::backwardsKey (alt, canU, canR) != undokeys::Step::none, false,
+                      [this] { undoStep (undokeys::backwardsKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo())); });
+        menu.addItem (tr ("Undo") + "\tCtrl+Z", undokeys::undoKey (alt, canU, canR) != undokeys::Step::none, false,
+                      [this] { undoStep (undokeys::undoKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo())); });
+        menu.addItem (tr ("Redo") + "\tCtrl+Y", canR, false, [this] { redo(); });
         menu.addSubMenu (tr ("Undo history"), historyMenu());
+        menu.addSectionHeader (tr ("Undo history"));
+        menu.addSubMenu (tr ("Undo mix (envelope)"), undoStateMenu ([this] (int i) { undoMixEnvelope (i); }), has && history.size() > 0);
+        menu.addSubMenu (tr ("Undo mix (spectral)"), undoStateMenu ([this] (int i) { undoMixSpectral (i); }), has && history.size() > 0);
+        menu.addItem (tr ("Enable undo for large samples"), true, largeSampleUndo(), [] { largeSampleUndo() = ! largeSampleUndo(); });
         menu.addSeparator();
     }
     menu.addItem (tr ("Cut") + "\tCtrl+X", sel, false, [this] { cutSelection(); });
@@ -7052,6 +7168,12 @@ juce::String audioEditorHoverHintForSnapshot (juce::Component& component, float 
         return {};
     const auto h = editor->waveHintForSnapshot (fx, fy);
     return h.text + (h.value.isNotEmpty() ? "  " + h.value : juce::String());
+}
+
+std::unique_ptr<juce::Component> audioEditorUndoMixSpectralForSnapshot (juce::Component& component, int edits, int index)
+{
+    auto* editor = dynamic_cast<AudioEditor*> (&component);
+    return editor != nullptr ? editor->undoMixSpectralPanelForSnapshot (edits, index) : nullptr;
 }
 
 juce::PopupMenu audioEditorMainMenuForSnapshot (juce::Component& component)
