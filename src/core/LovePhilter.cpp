@@ -19,6 +19,7 @@
 #endif
 
 #include "core/DelphiMath.h"
+#include "core/FxSleep.h"
 #include "core/Inflate.h"
 #include "core/Instruments.h"
 
@@ -1845,6 +1846,31 @@ struct Engine::Impl
                 v->assign (need, 0.0f);
     }
 
+    // Round 190zk (exact sleep, core/FxSleep.h): with no articulator running (no envelope, LFO or map: every control
+    // is its base value, so every coefficient, ramp target and pan gain is a constant and the ramps stand at them after
+    // the hold) and the follower at 0, block() of zeros changes nothing but its counters: each kernel, half-band stage
+    // and the centre filter hold +0 (flushed after every block) and every output sum ends in + +0. rest() carries on
+    // the silence countdown and the control ticks (controlTick: the Mod X / Y smoothing, the follower's peak) as block()
+    // runs them.
+    bool restable() const noexcept { return activeArts.empty() && ! firstTick && follEnv == 0.0f; }
+    void rest (int n) noexcept
+    {
+        silence -= n; // (zeros are below the silence threshold)
+        int left = n * factor;
+        while (left > 0)
+        {
+            if (counter < 1)
+            {
+                counter = tickN;
+                controlTick();
+            }
+            const int seg = std::min (left, counter);
+            counter -= seg;
+            left -= seg;
+            firstTick = false;
+        }
+    }
+
     void block (const float* x, float* y, int n)
     {
         const int ni = n * factor;
@@ -2016,6 +2042,12 @@ void Engine::render (const float* in, float* out, int n) noexcept
     if (n > 0)
         d->block (in, out, n);
 }
+bool Engine::restable() const noexcept { return d->restable(); }
+void Engine::rest (int n) noexcept
+{
+    if (n > 0)
+        d->rest (n);
+}
 void Engine::keepStart()
 {
     start = std::make_unique<Impl> (*d);
@@ -2128,6 +2160,7 @@ public:
     void prepare (double sr) noexcept override
     {
         sampleRate = (int) std::lround (sr);
+        restGuard.prepare (sr); // round 190zk
         if (! engine)
             return;
         render = offlineRendering();
@@ -2145,6 +2178,7 @@ public:
             engine->setPlaying (false, 0.0);
         playing = false;
         lastTicks = -1.0;
+        restGuard.reset(); // round 190zk (filters and ramps are kept: FreshOnly)
     }
 
     // Round 190yy (d16fe6): FL's "Reset plugins on transport" (and Stop sound) gives the plugin as newly loaded — engine,
@@ -2156,6 +2190,8 @@ public:
         if (! engine)
             return;
         engine->restart();
+        restGuard.reset(); // round 190zk: the engine as prepared, which has heard nothing
+        restGuard.rested();
         render = preparedRender;
         last = loaded;
         lastBpm = -1.0;
@@ -2167,10 +2203,17 @@ public:
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
     void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
+    // Round 190zk (exact sleep, core/FxSleep.h): a block the guard skips runs every step of process() but the engine's
+    // render, which Engine::rest replaces (its proof there). With an articulator running the engine moves its ramps
+    // and coefficients with its envelopes / LFOs: the guard is woken each block (never skips), only tracking sound. A
+    // render-mode switch (not in the parameters) runs the block.
     void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
     {
         if (! engine || n <= 0)
             return;
+        if (! engine->restable() || offlineRendering() != render)
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm);
         if (offlineRendering() != render)
         {
             render = ! render;
@@ -2231,6 +2274,11 @@ public:
         }
         lastTicks = songTicks;
         expected = songTicks + (double) n * bpm / 60.0 * 960.0 / (double) sampleRate;
+        if (restPass.skip() && engine->restable())
+        {
+            engine->rest (n);
+            return;
+        }
         if ((int) io.size() < 2 * n)
             io.resize ((std::size_t) (2 * n));
         for (int i = 0; i < n; ++i)
@@ -2256,6 +2304,7 @@ private:
     bool render = false, playing = false, primed = false, preparedRender = false;
     int engineRev = 0;
     double songTicks = 0.0, lastTicks = -1.0, expected = 0.0, lastBpm = -1.0;
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190zk
 };
 
 const char* const kUnitFields[5] = { "cutoff", "resonance", "envelope amount", "pan", "volume" };

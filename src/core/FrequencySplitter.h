@@ -69,6 +69,11 @@ public:
     // in: two channels; out[0…7]: low L/R, mid L/R, high L/R, sum L/R (any may be nullptr)
     void process (const float* inL, const float* inR, float* const* out, int n) noexcept;
     int latencySamples() const noexcept;
+    // Round 190zk (H1): the effect's sleep in silence (core/FxSleep.h), for an engine that has heard only exact zeros
+    // since its last reset(): n samples of zeros as process() would run them, when its state is at rest (the gain glides
+    // at their targets, no new response pending or fading in): the linear-phase mode's positions advance (history,
+    // delay, the convolvers' blocks, whose transforms of zeros keep them at +0); false: nothing changed, run process()
+    bool rest (int n) noexcept;
 
 private:
     struct Impl;

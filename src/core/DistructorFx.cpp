@@ -2,6 +2,7 @@
 #include "core/Utf8Path.h"
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 
 #include <algorithm>
 #include <cmath>
@@ -2365,8 +2366,12 @@ struct Module::Impl
     int factor() const noexcept { return 1 << st.oversample; }
     bool overs() const noexcept { return st.oversample > 0 && (st.type == 0 || st.type == 1); }
 
+    // round 190zk: whether the module's input / output has carried anything but exact zeros since configure()
+    bool heard = false, spoke = false;
+
     void configure()
     {
+        heard = spoke = false; // (round 190zk)
         upSt.assign ((std::size_t) st.oversample, HalfbandStage {});
         downSt.assign ((std::size_t) st.oversample, HalfbandStage {});
         dc.setRate (fs);
@@ -2468,6 +2473,8 @@ struct Module::Impl
     {
         if (st.bypass || n <= 0)
             return;
+        if (! heard && ! fxsleep::zeros (x, x + n, n)) // (round 190zk: x holds 2n interleaved floats)
+            heard = true;
         const auto gin = (float) ((double) st.p[36] / 5000.0);
         const auto mix = (double) st.p[37] / 10000.0;
         const auto gout = (float) ((double) st.p[38] / 5000.0);
@@ -2524,6 +2531,92 @@ struct Module::Impl
         }
         if (st.type == 0 && st.removeDc)
             dc.process (x, n);
+        if (! spoke && ! fxsleep::zeros (x, x + n, n)) // (round 190zk)
+            spoke = true;
+    }
+
+    // Round 190zk (H1): the module's part of the effect's sleep in silence (Engine::rest). A module that has had only
+    // +0.0f in and out since configure() made its processor holds +0 in every filter, oversampler, delay and envelope
+    // state (each starts at 0 and steps on zeros), so with zeros in it writes zeros whatever its glides do. restTest():
+    // whether n more samples of zeros would also leave every other state as it is: the glides, smoothers and gain
+    // laws it would step at their fixed point (bit for bit), no noise generator, sample-and-hold, comb line, phaser,
+    // vowel, ladder or alternative SVF at work (they move with time: such a module keeps running), the cabinet past
+    // its tail (its silent path only sets its matrices), the DC blocker at 0 (configure() keeps it). A chorus rests
+    // through its engine (Delay3Engine::rest, restChorus()); restDo() does what the others still do.
+    bool restTest() const noexcept
+    {
+        if (st.bypass)
+            return true;
+        if (heard || spoke)
+            return false;
+        const auto bits = [] (const float* a, const float* b, int k) { return std::memcmp (a, b, sizeof (float) * (std::size_t) k) == 0; };
+        const auto settled = [&bits] (const Glide& g) { return bits (g.cur, g.target, 4); };
+        if (st.type == 0)
+        {
+            if (st.removeDc && (dc.s[0] != 0.0 || dc.s[1] != 0.0 || dc.v[0] != 0.0 || dc.v[1] != 0.0))
+                return false;
+            const auto& d = dist;
+            switch (d.algo)
+            {
+                case 0:
+                {
+                    // blood's gain glides (g = g·k + c, as blood() steps them)
+                    const float k = 0.999750018f;
+                    const float a = d.g294 * k + d.c288, b = d.g298 * k + d.c28c, c = d.g29c * k + d.c290, e = d.g2b4 * k + d.c2b8;
+                    return bits (&a, &d.g294, 1) && bits (&b, &d.g298, 1) && bits (&c, &d.g29c, 1) && bits (&e, &d.g2b4, 1);
+                }
+                case 1: case 2: return true; // Fast dist, soft clipper: no state
+                case 14: case 15: return d.bias.atRest() && settled (d.cross); // (a bias not at rest is added: not silence)
+                case 16: return d.p[30] == 0; // abrasive without its noise
+                case 17: return ! (0.0f < d.crushRate);
+                default: // the Harmor shapes: the glides harmor() steps; the bias only where it is stepped or added
+                {
+                    const int sub = d.algo - 2;
+                    if (! settled (d.dry) || ! settled (d.pre) || ! settled (d.wet))
+                        return false;
+                    if (! d.bias.atRest() && d.harmorScale)
+                        return false; // (addBias would add it)
+                    return (sub != 8 && sub != 9) || settled (d.bias);
+                }
+            }
+        }
+        if (st.type == 1)
+        {
+            switch (filt.type)
+            {
+                case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 7: case 12: case 19: case 20: case 21: break;
+                default:
+                    if (filt.type >= 0 && filt.type <= 21)
+                        return false;
+                    return true; // (a type LYNX does not run passes the signal)
+            }
+            if (filt.smooth)
+                for (const auto& e : filt.ent)
+                    if (e.on && e.cur != e.target)
+                        return false;
+            return true;
+        }
+        if (st.type == 3)
+            return ! cab.ready || cab.count <= 0;
+        return true; // a chorus: restChorus()
+    }
+    bool restChorus (int n) noexcept
+    {
+        if (st.bypass || st.type != 2 || ! chorus)
+            return true;
+        return chorus->rest (n);
+    }
+    bool hasChorus() const noexcept { return ! st.bypass && st.type == 2 && chorus != nullptr; }
+    void restDo (int) noexcept
+    {
+        if (st.bypass)
+            return;
+        if (st.type == 3 && cab.ready)
+        {
+            // Cab::process on silence past its tail: count back to 0, the matrices at their targets, the input passed
+            cab.count = 0;
+            cab.mInNow = cab.mIn, cab.mOutNow = cab.mOut;
+        }
     }
 };
 
@@ -2551,6 +2644,10 @@ void Module::process (float* left, float* right, int n) noexcept
 }
 void Module::processInterleaved (float* lr, int n) noexcept { impl->process (lr, n); }
 void Module::setFreshChorus (bool fresh) noexcept { impl->freshChorus = fresh; }
+bool Module::restTest() const noexcept { return impl->restTest(); }
+bool Module::restChorus (int n) noexcept { return impl->restChorus (n); }
+bool Module::hasChorus() const noexcept { return impl->hasChorus(); }
+void Module::restDo (int n) noexcept { impl->restDo (n); }
 void Module::setDefaultChorus (bool on) noexcept { impl->defaultChorus = on; }
 void Module::setGains (int in, int mix, int out) noexcept
 {
@@ -2602,6 +2699,31 @@ void Engine::setControls (const float* p) noexcept
         impl->mods[m]->setGains (raw (p[3 * m]), raw (p[3 * m + 1]), raw (p[3 * m + 2]));
     impl->st.clip = p[12] >= 0.5f;
 }
+// Round 190zk (H1): n samples of zeros, when every module can rest (Module::restTest); the final soft clipper of zeros
+// writes zeros. The tests come first, then the one chorus engine's own rest (it either rests or changes nothing), then
+// the others' bookkeeping, so false never leaves a module changed. More than one chorus: not done (the second could
+// refuse after the first had moved on)
+bool Engine::rest (int n) noexcept
+{
+    if (n <= 0)
+        return false;
+    int choruses = 0;
+    for (const auto& m : impl->mods)
+    {
+        if (! m->restTest())
+            return false;
+        choruses += m->hasChorus() ? 1 : 0;
+    }
+    if (choruses > 1)
+        return false;
+    for (auto& m : impl->mods)
+        if (! m->restChorus (n))
+            return false;
+    for (auto& m : impl->mods)
+        m->restDo (n);
+    return true;
+}
+
 void Engine::process (float* left, float* right, int n) noexcept
 {
     if (n <= 0)
@@ -2754,17 +2876,24 @@ public:
             haveParams = false;
             warmUp = rev >= 10;
         }
+        restGuard.prepare (sampleRate); // round 190zk
     }
     void setEngineRev (int r) noexcept override { rev = r; } // (round 190ym: 10 = the start-up pre-roll)
     void reset() noexcept override
     {
         if (valid)
             engine.reset();
+        restGuard.reset(); // round 190zk (the modules are made again)
     }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
         if (! valid)
             return; // not a Distructor state: the signal passes unchanged
+        // Round 190zk (H1): asleep in silence, bit for bit (core/FxSleep.h): after the Guard's hold of zeros with these
+        // settings, Engine::rest() (every module checks itself) or the block runs
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0);
+        if (restPass.skip() && haveParams && ! warmUp && engine.rest (n))
+            return;
         if (! haveParams || ! std::equal (p.begin(), p.begin() + effectParams, last.begin()))
         {
             std::copy (p.begin(), p.begin() + effectParams, last.begin());
@@ -2796,6 +2925,7 @@ private:
     double rate = 44100.0;
     std::array<float, effectParams> last {};
     Engine engine;
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h (each module also tracks its own silence)
 };
 } // namespace
 

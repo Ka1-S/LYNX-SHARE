@@ -1359,6 +1359,116 @@ void Engine::reset()
     }
 }
 
+// Round 190zk (H1): why rest() is exact. An engine that has only heard +0.0f holds +0 in every delay ring, half-band,
+// true-peak accumulator, DC and analysis filter and level average, so every signal of processBlock() is 0 whatever the
+// gains: the peak holds see 0 (their counters stay 0), the gain computers' smoothers see max (0, 1) = 1 and sit at
+// their fixed point (attack times of milliseconds), the knee and the analysis give the same values each block. What
+// moves with time alone: the delays' write positions (+1 per sample, masked), the look-ahead delays' length glides
+// (5 Hz: still moving after the hold; replayed sample by sample with the same expression, up to their fixed point),
+// the true-peak interpolator's position (+4 per sample over its 392-float ring) and the fade counter (+1 per sample
+// while enabled, only compared with 0.1 s once past it). The output gains' and fades' glides are tested at their fixed
+// point (one more step leaves the same bits) and a deferred change must not be pending, else the block runs.
+bool Engine::rest (int n) noexcept
+{
+    if (n <= 0 || ! prepared || pending || ! enable)
+        return false;
+    ScopedFlushDenormals ftz; // as process()
+    const auto same = [] (float a, float b) { return std::memcmp (&a, &b, sizeof (float)) == 0; };
+    const auto still = [&same] (const detail::Lp1& f, float x) { return same ((f.s - x) * f.c + x, f.s); };
+    // ---- the tests
+    const bool ms = 0.5f < aMs;
+    if (! still (lpGain, ms ? pGin * 0.5f : pGin) || ! still (lpOut, pOut))
+        return false;
+    const bool bypass = 0.5f < p[0];
+    const float byp = bypass ? 1.0f : 0.0f;
+    if (! still (lpBypass, byp))
+        return false;
+    if (! bypass)
+    {
+        // past 0.1 s the fade counter's step stays 1 (enabled: it only counts up)
+        if (! (sr * 0x1.99999ap-4f <= u64f (fadeCount + 1)))
+            return false;
+        if (! still (fade[0], 1.0f) || ! still (fade[1], fade[0].s))
+            return false;
+    }
+    // the gain computers: one more sample of zeros, run by their own code on a copy, must leave every bit as it is (the
+    // release envelope's attack follows the analysis and can take seconds; the static ones take milliseconds)
+    {
+        static_assert (std::is_trivially_copyable_v<detail::GrAdaptive> && std::is_trivially_copyable_v<detail::GrStatic<detail::Es8>>
+                       && std::is_trivially_copyable_v<detail::GrStatic<detail::Es1>>);
+        const auto bitsSame = [] (const auto& a, const auto& b) { return std::memcmp (&a, &b, sizeof (a)) == 0; };
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            float z = 0.0f, o = 0.0f;
+            detail::GrAdaptive a = grar[ch];
+            a.process (&z, 1);
+            if (! bitsSame (a, grar[ch]))
+                return false;
+            detail::GrStatic<detail::Es8> s8 = grOs[ch];
+            z = 0.0f;
+            s8.process (&z, &o, 1);
+            if (! bitsSame (s8, grOs[ch]))
+                return false;
+            s8 = grTp[ch];
+            s8.process (&z, &o, 1);
+            if (! bitsSame (s8, grTp[ch]))
+                return false;
+            if (1.0f == aMs)
+            {
+                detail::GrStatic<detail::Es1> s1 = grMs[ch];
+                s1.process (&z, &o, 1);
+                if (! bitsSame (s1, grMs[ch]))
+                    return false;
+            }
+        }
+    }
+    // the analysis (modes 0 / 1): not busy (the activity of zeros is 0), so its attack glide heads for the plain
+    // attack and its balance glide for 1; both must be there (then each block sets the knee and the attack it set)
+    if (0.5f < pModeLow)
+    {
+        if (0x1.ccccccp-1f < grOs[1].activity && 0x1.ccccccp-1f < grOs[0].activity)
+            return false;
+        if (! still (lpAtt, pAtt))
+            return false;
+        if (! same ((esBal.s - 1.0f) * (esBal.s < 1.0f ? esBal.c44 : esBal.c40) + 1.0f, esBal.s))
+            return false;
+    }
+    // ---- the replay
+    const std::uint64_t osN = std::max<std::uint64_t> (1, f2u64 (aOsF));
+    const int os = (int) std::min<std::uint64_t> (osN, 16);
+    const auto skipInt = [n] (detail::DelayInt& d) { d.w = (d.w + (std::uint64_t) n) & (std::uint64_t) (detail::ringSize - 1); };
+    const auto skipLerp = [&same] (detail::DelayLerp& d, int m) {
+        // DelayLerp::process's glide of the length (its write position as above)
+        const float tgt = d.target;
+        float y = d.cur;
+        for (int i = 0; i < m; ++i)
+        {
+            const float next = (y - tgt) * d.c + tgt;
+            if (same (next, y))
+                break;
+            y = next;
+        }
+        d.cur = y;
+        d.w = (std::uint64_t) (((std::uint32_t) d.w + (std::uint32_t) m) & (std::uint32_t) (detail::ringSize - 1));
+    };
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        skipInt (dry[ch]);
+        if (aLa == 0.0f || aInstant != 0.0f)
+            skipLerp (look[ch], n);
+        skipLerp (lookOs[ch], os >= 2 ? n * os : n);
+        if (1.0f == aMs)
+            skipInt (msDelay[ch]);
+        if (! (tiny <= std::fabs (aTp - 1.0f)))
+            tp[ch].pos = (int) (((long long) tp[ch].pos + (long long) detail::TruePeak::factor * n) % detail::TruePeak::bufLen);
+        skipInt (tpDelay[ch]);
+    }
+    if (! bypass)
+        fadeCount += (std::uint64_t) n;
+    muted = fade[1].s < tiny;
+    return true;
+}
+
 int Engine::latencyFor (float sampleRate, const float* ep) noexcept
 {
     const float instant = 0.5f < ep[26] ? 1.0f : 0.0f;

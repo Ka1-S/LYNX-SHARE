@@ -715,6 +715,23 @@ struct Engine::Psola
         // a frame longer than the FFT (192 kHz with the accurate detector) overruns the plug-in's buffer: only the
         // first fftN samples are transformed here (the plug-in's result in that case is not confirmed)
         const int used = std::min (frameLen, fftN);
+        // Round 190zk (H1): a frame of zeros (silence, either sign) gives the same result without the transform: its
+        // spectrum is ±0, every power re² + im² is +0 and every magnitude pow (+0, 0.1) is +0, so no bin is a peak
+        // (m0 > its neighbours fails), count = 0, best = 0, no candidate is scored and bestPos is peakPos[0] as it was.
+        // The magnitudes are written as the transform would leave them (+0); the spectrum is scratch (rewritten above
+        // every time). In silence this was most of the PSOLA engine's cost (a 4096-point transform and 4096 pow calls
+        // every ~46 ms)
+        {
+            bool silent = true;
+            for (int i = 0; i < used && silent; ++i)
+                silent = frame[(std::size_t) i] == 0.0f;
+            if (silent && magExp > 0.0f)
+            {
+                std::fill (mag.begin(), mag.end(), 0.0f);
+                detected = (peakPos[0] * rate) / (float) fftN;
+                return;
+            }
+        }
         for (int i = 0; i < used; ++i)
             spec[(std::size_t) i] = { (double) frame[(std::size_t) i], 0.0 };
         for (int i = used; i < fftN; ++i)

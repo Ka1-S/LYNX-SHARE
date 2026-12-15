@@ -2,12 +2,15 @@
 
 #include "core/Denormals.h"
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 #include "core/IldspMath.h"
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cstring>
+#include <type_traits>
 
 // Transmitter: own implementation of the behaviour described in docs/analise/REA_rodada165g-fltrans165.md.
 
@@ -821,6 +824,188 @@ int Engine::latency() const
     return impl->v[lookahead] > 0.5f ? (int) std::lround (impl->fs * 0.002f) : 0;
 }
 
+namespace
+{
+// round 190zk: the same bits (+0 and -0 differ, as the state's next steps may)
+bool sameBits (float a, float b) noexcept { return std::memcmp (&a, &b, sizeof (float)) == 0; }
+template <typename T> bool sameBits (const T& a, const T& b) noexcept
+{
+    static_assert (std::is_trivially_copyable_v<T>);
+    return std::memcmp (&a, &b, sizeof (T)) == 0;
+}
+} // namespace
+
+// Round 190zk (H1): why the skip is exact. A clean engine (nothing but +0.0f heard since reset()) has every audio state
+// at +0: the lookahead rings, the tilt and section filters, the delay lines and allpass rings hold zeros, so each part
+// and the output are +0 whatever the glides, taps and crossfades do. What still moves with time alone:
+//  - the detector: its glides (settled or not, tested below) and sinceTrigger (+1 per sample while nothing triggers);
+//  - the write indexes of every ring (+1 per sample: a ring of zeros reads zeros at any index, but the index is kept);
+//  - the Delay's time glide (0.25 s: still moving after the 1-s hold), the Diffusion's coefficient glide, crossfade and
+//    random generator, the Bounce's mix / amplitude glides and crossfade, the four level glides: each replayed here
+//    sample by sample with the same expressions as the sections' run() (the build has fp-contract off; the same
+//    flush-to-zero mode as process());
+//  - the Saturation's glides and gain lowpasses, the detector and the lookahead glides: not replayed but tested: one
+//    sample of zeros, run by the same code on a copy, must leave them bit for bit as they are (then every later one
+//    does too); else the block runs (they settle, or flush to zero, within seconds).
+// Everything is tested first and changed after, so false changes nothing.
+bool Engine::rest (int n)
+{
+    const ScopedFlushDenormals ftz; // as process(): the glides that fall to 0 flush the same way
+    auto& m = *impl;
+    const auto& v = m.v;
+    if (n <= 0)
+        return false;
+    // ---- the tests
+    const float la = v[lookahead] > 0.5f ? 0.002f : 0.0f;
+    if (m.det.modeNow != (int) std::round (v[mode]))
+        return false;
+    if (m.det.sinceTrigger > INT_MAX - n)
+        return false; // (its +1 per sample would wrap: let process() do it)
+    {
+        const float sens = 1.0f - v[sensitivity];
+        const float sensFactor = expF (sens * sens * 4.0f);
+        const float hold = v[Param::hold] * 0.001f, rel = v[Param::release] * 0.001f;
+        Detector probe = m.det;
+        // past any minimum gap, so a trigger that would come later shows now (it resets the counter)
+        probe.sinceTrigger = 1 << 30;
+        (void) probe.run (0.0f, sensFactor, la, hold, rel);
+        if (probe.sinceTrigger != (1 << 30) + 1)
+            return false;
+        probe.sinceTrigger = m.det.sinceTrigger;
+        if (! sameBits (probe, m.det))
+            return false;
+    }
+    for (int c = 0; c < 2; ++c)
+    {
+        Glide g = m.la[c].glide;
+        (void) g.next (la);
+        if (! sameBits (g.s, m.la[c].glide.s))
+            return false;
+        if (! sameBits (m.tilt[c].s[0], 0.0f) || ! sameBits (m.tilt[c].s[1], 0.0f))
+            return false;
+    }
+    int effect[2];
+    for (int part = 0; part < 2; ++part)
+    {
+        const int o = part == 0 ? 0 : 3;
+        effect[part] = (int) v[(std::size_t) (part == 0 ? transientEffect : sustainEffect)];
+        switch (effect[part])
+        {
+            case saturation:
+            {
+                Saturation probe = m.sat[part];
+                float zl = 0.0f, zr = 0.0f;
+                probe.run (&zl, &zr, 1, v[(std::size_t) (tSatMix + o)], v[(std::size_t) (tSatDrive + o)], v[(std::size_t) (tSatWarmth + o)]);
+                if (! sameBits (probe, m.sat[part]) || ! sameBits (zl, 0.0f) || ! sameBits (zr, 0.0f))
+                    return false;
+                break;
+            }
+            case delay:
+                for (const auto& c : m.delay[part].ch)
+                    if (! sameBits (c.prevIn, 0.0f) || ! sameBits (c.hp, 0.0f) || ! sameBits (c.lp, 0.0f) || ! sameBits (c.out, 0.0f))
+                        return false;
+                break;
+            case diffusion:
+                for (const auto& ch : m.diff[part].st)
+                    for (const auto& s : ch)
+                        // at rest every stage's counter only counts up (its output never crosses zero), its taps sit on
+                        // its held delay, and its allpass state is +0
+                        if (s.cnt > INT_MAX - n || (long long) s.cntPrev + 1 != (long long) s.cnt || ! sameBits (s.tapA, s.held - 1.0f)
+                            || ! sameBits (s.tapB, s.held - 1.0f) || ! sameBits (s.d, 0.0f) || ! sameBits (s.yPrev, 0.0f)
+                            || ! sameBits (s.lastNz, 0.0f))
+                            return false;
+                break;
+            default: break; // Bounce: replayed below; Blur and Off: nothing
+        }
+    }
+    // ---- the replay (the counters and glides that move with time alone)
+    m.det.sinceTrigger += n;
+    for (auto& c : m.la)
+        c.w += (unsigned) n;
+    for (int part = 0; part < 2; ++part)
+    {
+        const int o = part == 0 ? 0 : 3;
+        switch (effect[part])
+        {
+            case delay:
+            {
+                // Delay::run's time glide (stops at its fixed point: from there every step leaves it as it is)
+                auto& d = m.delay[part];
+                const float ms = m.delayMs (part);
+                for (int i = 0; i < n; ++i)
+                {
+                    const float t = d.timeS * d.glideA + ms * d.glideB;
+                    if (sameBits (t, d.timeS))
+                        break;
+                    d.timeS = t;
+                }
+                d.w += (unsigned) n;
+                break;
+            }
+            case diffusion:
+            {
+                // Diffuser::run's per-sample control path (its coefficient glide, crossfade and random generator)
+                auto& d = m.diff[part];
+                const float target = v[(std::size_t) (tDiffFeedback + o)] * d.c;
+                for (int i = 0; i < n; ++i)
+                {
+                    d.g = d.g * d.keep + target;
+                    const float r5 = std::max (std::min (1.0f - d.g * 5.0f, 1.0f), 0.0f);
+                    const float fresh = 1.0f / (r5 * 112.0f + 16.0f);
+                    d.rate = d.fade == 0.0f ? fresh : d.fade == 1.0f ? -fresh : d.rate;
+                    d.fade = std::max (std::min (d.fade + d.rate, 1.0f), 0.0f);
+                    d.lcg = (int) ((unsigned) d.lcg * 1103515245u + 12345u);
+                }
+                for (auto& ch : d.st)
+                    for (auto& s : ch)
+                    {
+                        s.cnt += n;
+                        s.cntPrev = s.cnt - 1;
+                    }
+                d.w += (unsigned) n;
+                break;
+            }
+            case bounce:
+            {
+                // Bounce::run's per-sample control path (its mix / amplitude glides and crossfade); its taps were set
+                // to these settings' positions within the hold (a crossfade turns every 0.1 s)
+                auto& b = m.bounce[part];
+                const int d = part == 0 ? 0 : 3;
+                const float a = v[(std::size_t) (tBounceAmpCurve + d)] * 0.949999988f, cm = b.c * v[(std::size_t) (tBounceMix + d)];
+                for (int i = 0; i < n; ++i)
+                {
+                    b.mixG = b.keep * b.mixG + cm;
+                    b.ampG = b.keep * b.ampG + b.c * a;
+                    b.rate = b.fade == 0.0f ? b.step : b.fade == 1.0f ? -b.step : b.rate;
+                    b.fade = std::max (std::min (b.fade + b.rate, 1.0f), 0.0f);
+                }
+                b.w += (unsigned) n;
+                break;
+            }
+            default: break;
+        }
+    }
+    {
+        // process()'s level glides (stop at their fixed point)
+        const float targetT = dbToGain (v[transientLevel]), targetS = dbToGain (v[sustainLevel]);
+        const float wantT = v[transientOn], wantS = v[sustainOn];
+        const float c = m.glideC;
+        for (int i = 0; i < n; ++i)
+        {
+            const float gT = (m.gT - targetT) * c + targetT;
+            const float onT = (m.onT - wantT) * c + wantT;
+            const float onS = (m.onS - wantS) * c + wantS;
+            const float gS = (m.gS - targetS) * c + targetS;
+            if (sameBits (gT, m.gT) && sameBits (onT, m.onT) && sameBits (onS, m.onS) && sameBits (gS, m.gS))
+                break;
+            m.gT = gT, m.onT = onT, m.onS = onS, m.gS = gS;
+        }
+    }
+    return true;
+}
+
+float Engine::restEnvelope() const { return impl->det.env[3]; }
+
 void Engine::process (const float* inL, const float* inR, float* outL, float* outR, int n, bool sidechain,
                       const float* scL, const float* scR)
 {
@@ -907,14 +1092,34 @@ public:
     {
         rate = sampleRate;
         engine.prepare (sampleRate);
+        restGuard.prepare (sampleRate); // round 190zk
         first = true;
         view.columnLength.store (columnSamples (sampleRate, view.speed.load (std::memory_order_relaxed)), std::memory_order_relaxed);
         inColumn = 0;
         column = {};
     }
-    void reset() noexcept override { engine.reset(); first = true; }
+    void reset() noexcept override { engine.reset(); restGuard.reset(); /* round 190zk */ first = true; }
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
+        // Round 190zk (H1): asleep in silence, bit for bit (core/FxSleep.h). The Guard has seen these settings and tempo
+        // for its hold with zeros in and out; Engine::rest() then checks that the engine's state is at rest and replays
+        // what moves with time alone (else the block runs as usual). The buffer already holds the zeros process() would
+        // write; the sends get what process() adds (each part is +0 at rest) and the envelope view its columns.
+        fxsleep::Pass restPass (restGuard, left, right, n, params, bpm);
+        if (restPass.skip() && ! first && engine.rest (n))
+        {
+            hasSide = false;
+            sideL = sideR = nullptr;
+            for (int o = 0; o < 2; ++o)
+                if (sendL[o] != nullptr && sendR[o] != nullptr)
+                    for (int i = 0; i < n; ++i)
+                    {
+                        sendL[o][i] += 0.0f;
+                        sendR[o][i] += 0.0f;
+                    }
+            recordRest (n, engine.restEnvelope());
+            return;
+        }
         if (bpm > 0 && bpm != lastBpm)
         {
             lastBpm = bpm;
@@ -965,6 +1170,7 @@ public:
     // the slot's sidechain (FL's sidechain input feeds the detection), set before each process() when the slot has one
     void setSidechain (const float* l, const float* r) noexcept override
     {
+        restGuard.side (0, l, r); // round 190zk
         hasSide = true;
         sideL = l;
         sideR = r;
@@ -978,7 +1184,7 @@ public:
         }
     }
     int latencySamples() const noexcept override { return engine.latency(); }
-    void setEngineRev (int rev) noexcept override { engineRev = rev; first = true; } // (round 190ym)
+    void setEngineRev (int rev) noexcept override { engineRev = rev; first = true; restGuard.wake(); } // (round 190ym; 190zk: the warm-up runs)
 
     EnvelopeView view;
 
@@ -1004,7 +1210,32 @@ private:
         }
     }
 
+    // round 190zk: record() over a rested block: every sample's output is +0 and its envelope e (a fixed point), so each
+    // column only takes max (its peak, 0), max (…, e) and max (…, 1 − e) once (max with the same value again changes nothing)
+    void recordRest (int n, float e) noexcept
+    {
+        const int length = std::max (16, view.columnLength.load (std::memory_order_relaxed));
+        while (n > 0)
+        {
+            const int take = std::min (n, std::max (length - inColumn, 1)); // (record() writes at ++inColumn >= length)
+            column.output = std::max (column.output, 0.0f);
+            column.transient = std::max (column.transient, e);
+            column.sustain = std::max (column.sustain, 1.0f - e);
+            inColumn += take;
+            n -= take;
+            if (inColumn >= length)
+            {
+                const auto at = view.written.load (std::memory_order_relaxed);
+                view.columns[at % EnvelopeView::size] = column;
+                view.written.store (at + 1, std::memory_order_release);
+                column = {};
+                inColumn = 0;
+            }
+        }
+    }
+
     Engine engine;
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     std::array<float, count> last {};
     double rate = 44100, lastBpm = 0;
     bool first = true, hasSide = false;

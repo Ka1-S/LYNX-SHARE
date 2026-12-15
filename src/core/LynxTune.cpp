@@ -4,8 +4,10 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 #include "core/Song.h"
 #include <mutex>
 #include "core/VocalPitch.h"
@@ -463,6 +465,7 @@ public:
 
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190zk
         sr = std::clamp (sampleRate > 0.0 ? sampleRate : 44100.0, 8000.0, maxRate);
         breath.prepare (sr); // round 190bb (here only: configure() also runs on the audio thread)
         configure (curRange, curLow);
@@ -470,6 +473,9 @@ public:
 
     void reset() noexcept override
     {
+        restGuard.reset(); // round 190zk
+        ringsQuiet = true; // (every ring below is cleared)
+        zeroRun = 0;
         det.reset();
         psola.reset();
         activity = 0.0;
@@ -500,6 +506,7 @@ public:
 
     void setHeldNotes (const NoteMask* channels, int count) noexcept override
     {
+        restGuard.notes (channels, channels != nullptr && count > 0 ? (std::size_t) count * sizeof (NoteMask) : 0); // round 190zk
         held = channels;
         heldCount = count;
     }
@@ -509,6 +516,29 @@ public:
     bool followsHeldNotesWith (const EffectParams& p) const noexcept override { return midiChannelIndex (p[midiChannel]) >= 0; }
 
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
+    {
+        // Round 190zk (sleep in silence, core/FxSleep.h): a block is skipped only while the whole state is proven to be
+        // one that zeros leave as it is but for what sleepBlock replays (restingNow: the shifter's and the dry rings exact
+        // zeros, the detector's signal under 1e-30, the followers at fixed points, no breath, no tone): those blocks then
+        // make exactly the changes the loop below would (the detector's and shifter's time, unvoicedFor, the dry write
+        // position, the created vibrato's LFO and random drift, the Waves law's timer, the meters). This holds after
+        // sound too, so the Guard is told so once the state is there (rested in afterBlock).
+        const bool stereoIn = r != nullptr && r != l;
+        const bool inZero = fxsleep::zeros (l, stereoIn ? r : l, n);
+        if (! restingNow (p))
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, l, stereoIn ? r : l, n, p, 0.0);
+        if (restPass.skip())
+        {
+            sleepBlock (n, p);
+            return;
+        }
+        processBlock (l, r, n, p);
+        afterBlock (inZero, n, p);
+    }
+
+private:
+    void processBlock (float* l, float* r, int n, const EffectParams& p) noexcept
     {
         const auto rg = rangeIndex (p[range]);
         // round 135: Classic runs the short-latency path. [EXEC] Auto-Tune Pro hosted black-box: "Use Classic Mode DSP"
@@ -789,18 +819,7 @@ public:
             {
                 // round 166c: Variation drifts the rate and the depth at random, a new aim every cycle [model]: up to
                 // ±25 % of the rate and ±50 % of the depth at 100 %, glided over about a cycle
-                lfoPhase += vibInc * varRate;
-                if (lfoPhase >= 1.0)
-                {
-                    lfoPhase -= std::floor (lfoPhase);
-                    varRateAim = 1.0 + 0.25 * vibVar * nextRandom();
-                    varDepthAim = 1.0 + 0.5 * vibVar * nextRandom();
-                }
-                if (vibVar <= 0.0)
-                    varRateAim = varDepthAim = 1.0;
-                const auto glide = 1.0 - std::exp (-vibInc * 2.0);
-                varRate += glide * (varRateAim - varRate);
-                varDepth += glide * (varDepthAim - varDepth);
+                stepVibrato (vibInc, vibVar); // (round 190zk: shared with sleepBlock, the same statements)
                 if (unvoicedFor <= 0.0 && noteTime > vibDelay)
                 {
                     const auto env = vibOnset > 0.0 ? std::min (1.0, (noteTime - vibDelay) / vibOnset) : 1.0;
@@ -915,6 +934,7 @@ public:
         meterShift.store ((float) shift, std::memory_order_relaxed);
     }
 
+public:
     // 0: sung note / 127 (0 = none), 1: target note / 127, 2: applied correction (0.5 ± semitones / 4)
     float controlOutput (int o) const noexcept override
     {
@@ -934,6 +954,155 @@ public:
 
 private:
     static constexpr int dryRing = 16384;
+
+    // the created vibrato's LFO and its random drift, one sample (round 166c's statements, moved here unchanged)
+    void stepVibrato (double vibInc, double vibVar) noexcept
+    {
+        lfoPhase += vibInc * varRate;
+        if (lfoPhase >= 1.0)
+        {
+            lfoPhase -= std::floor (lfoPhase);
+            varRateAim = 1.0 + 0.25 * vibVar * nextRandom();
+            varDepthAim = 1.0 + 0.5 * vibVar * nextRandom();
+        }
+        if (vibVar <= 0.0)
+            varRateAim = varDepthAim = 1.0;
+        const auto glide = 1.0 - std::exp (-vibInc * 2.0);
+        varRate += glide * (varRateAim - varRate);
+        varDepth += glide * (varDepthAim - varDepth);
+    }
+
+    // ---- round 190zk: sleep in silence ----------------------------------------------------------------------------
+    static bool zeroBits (double v) noexcept
+    {
+        std::uint64_t u;
+        std::memcpy (&u, &v, 8);
+        return u == 0;
+    }
+
+    // Whether a block of +0.0f in with these settings leaves the state as it is but for what sleepBlock replays (and
+    // writes +0.0f). The rings: ringsQuiet (latched by afterBlock's scan, true after reset(); only zeros in keep it):
+    // the shifter's input and accumulators and the dry ring +0.0f, the shifter unvoiced with unvoiced marks only
+    // (Psola::idleReady), the detector's signal under 1e-30 (PitchDetector::idleReady: its estimates stay unvoiced for
+    // ever with zeros in, and PitchDetector::idle steps it exactly). Then, per sample of processBlock with the input
+    // +0.0f: the detector's estimates are unvoiced:
+    // setPitch (0, false) on an unvoiced shifter, extraWanted = +0, unvoicedFor += hop, sung stays −1 (sung == −1);
+    // with unvoicedFor > 0 the target, wanted, noteAge, noteTime and candidate stay, the created vibrato's pitch and
+    // level are 0 (its LFO replayed) and the shelf's aim is 0; shift, extra and activity are fixed points of their own
+    // steps (checked with this block's coefficients, the same expressions); extraWanted and hpX / hpY are +0 (each
+    // update gives +0 again), so semis, the shift handed to the shifter and its normalisation stay what the last sample
+    // set; the shifter's output is its +0 accumulator slot, the dry ring gives +0, the Waves law (if on) is past its hold with
+    // passGain at +0 (it stays: aim 0, snapped), no breath stage (on = no sleep) and no reference tone (toneActive
+    // false: every tone gain <= 0; new held notes wake the Guard), so the output is +0.0f.
+    bool restingNow (const EffectParams& p) const noexcept
+    {
+        if (! ringsQuiet || breathGain (p[breathiness]) > 0.0 || breathNow > 1e-6 || breathRunning || toneActive)
+            return false;
+        if (! (sung == -1.0) || ! (unvoicedFor > 0.0))
+            return false;
+        if (! zeroBits (extraWanted) || ! zeroBits (hpX[0]) || ! zeroBits (hpX[1]) || ! zeroBits (hpY[0]) || ! zeroBits (hpY[1]))
+            return false;
+        // the followers that decay towards 0 stop at +0 or, with flush-to-zero (LYNX's audio threads), at a tiny value
+        // whose next step flushes away: a fixed point of processBlock's own step either way (extra's step is taken only
+        // when Natural vibrato is in use or extra is not 0: the check asks for it in every case). activity only scales
+        // hpY (+0) and the shifter's normalisation (as float: the same each sample)
+        if (! sameBits (extra + (1.0 - std::exp (-(1.0 / sr) / 0.003)) * (extraWanted - extra), extra)
+            || ! sameBits (activity + (1.0 - std::exp (-1.0 / (0.01 * sr))) * (0.0 - activity), activity))
+            return false;
+        if (p[wavesLaw] >= 0.5f && (! zeroBits (passGain) || ! (passQuiet >= passHold)))
+            return false;
+        // the retune step of processBlock, as it computes it
+        const auto dt = 1.0 / sr;
+        const auto tau = retuneMs (p[retune]) * 0.001;
+        const auto human = std::clamp ((double) p[humanize], 0.0, 1.0);
+        auto t = tau;
+        if (human > 0.0)
+        {
+            const auto x = std::clamp ((noteAge - 0.275) / 0.1, 0.0, 1.0);
+            t += human * 0.135 * x * x * (3.0 - 2.0 * x);
+        }
+        const auto coef = t > 0.0 ? 1.0 - std::exp (-dt / t) : 1.0;
+        return sameBits (shift + coef * (wanted - shift), shift);
+    }
+    static bool sameBits (double a, double b) noexcept { return std::memcmp (&a, &b, 8) == 0; }
+
+    // a skipped block: processBlock's changes for n samples of +0.0f in that state (restingNow)
+    void sleepBlock (int n, const EffectParams& p) noexcept
+    {
+        det.setThreshold ((float) (0.05 + 0.25 * std::clamp (p[tracking], 0.0f, 1.0f)));
+        const auto estimates = det.idle (n); // (each unvoiced: only unvoicedFor moves here)
+        const auto hop = (double) detHop / sr;
+        for (int k = 0; k < estimates; ++k)
+            unvoicedFor += hop;
+        psola.idle (n);
+        dryPos += n;
+        if (vibratoShapeIndex (p[vibratoShape]) > 0)
+        {
+            const auto vibInc = vibratoRateHz (p[vibratoRate]) / sr;
+            const auto vibVar = (double) std::clamp (p[vibratoVariation], 0.0f, 1.0f);
+            for (int i = 0; i < n; ++i)
+                stepVibrato (vibInc, vibVar);
+        }
+        if (p[wavesLaw] >= 0.5f)
+        {
+            const auto dt = 1.0 / sr;
+            for (int i = 0; i < n; ++i)
+                passQuiet = passQuiet + dt; // (passThrough: aim 0 < 1; passGain stays +0)
+        }
+        // the meters, as processBlock leaves them
+        const auto ch = midiChannelIndex (p[midiChannel]);
+        std::uint16_t heldMask = 0;
+        if (ch >= 0 && held != nullptr && ch < heldCount)
+            for (int k = 0; k < 128; ++k)
+                if ((held[ch][(std::size_t) (k >> 6)] >> (k & 63)) & 1u)
+                    heldMask = (std::uint16_t) (heldMask | (1u << (k % 12)));
+        meterHeld.store ((float) heldMask / 4096.0f, std::memory_order_relaxed);
+        meterIn.store (0.0f, std::memory_order_relaxed);
+        meterOut.store (0.0f, std::memory_order_relaxed);
+        meterSung.store ((float) sung, std::memory_order_relaxed);
+        meterTarget.store ((float) target, std::memory_order_relaxed);
+        meterShift.store ((float) shift, std::memory_order_relaxed);
+    }
+
+    // after a block that ran: sound in drops the rings' proof; zeros in long enough for every ring to have been
+    // written with them (the shifter's input history is the longest) start a scan, again every dryRing samples while
+    // it fails (the detector's signal still above 1e-30, a voiced mark left); then the Guard may count towards sleep
+    void afterBlock (bool inZero, int n, const EffectParams& p) noexcept
+    {
+        if (! inZero)
+        {
+            ringsQuiet = false;
+            zeroRun = 0;
+            nextScan = vocal::Psola::ringSize;
+        }
+        else if (! ringsQuiet)
+        {
+            zeroRun += n;
+            if (zeroRun >= nextScan)
+            {
+                ringsQuiet = det.idleReady() && psola.idleReady() && dryZero();
+                nextScan = zeroRun + dryRing;
+            }
+        }
+        if (restingNow (p))
+            restGuard.rested();
+    }
+
+    bool dryZero() const noexcept
+    {
+        std::uint32_t any = 0;
+        for (const auto v : dry)
+        {
+            std::uint32_t u;
+            std::memcpy (&u, &v, 4);
+            any |= u;
+        }
+        return any == 0;
+    }
+
+    fxsleep::Guard restGuard;
+    bool ringsQuiet = true; // the rings' part of restingNow proven (afterBlock's scan or reset()), zeros in since
+    std::int64_t zeroRun = 0, nextScan = vocal::Psola::ringSize;
 
     // round 190mg (wavesLaw): the fade between the corrected signal and the delayed input (`applied` = the correction
     // in semitones, < 0 = unvoiced), out of line so the loop without the law stays as it was

@@ -77,6 +77,11 @@ public:
     void flush() noexcept;              // FL's Flush message: filters cleared, gains jump to their targets
     // stereo, in place, any n (FL blocks of 512); the send (when a send track is set) is added into sendLeft / sendRight
     void process (float* left, float* right, int n, float* sendLeft = nullptr, float* sendRight = nullptr) noexcept;
+    // Round 190zk (sleep in silence): whether process() of n zeros now would only pass them through its closed silence
+    // gate (§2.7), the gate's counter far from wrapping; idle (n, ...) then makes exactly the state changes that call
+    // would (the motion smoother's ticks, the gate's counter, the send's += 0) without touching the buffers
+    bool idleSafe (int n) const noexcept;
+    void idle (int n, float* sendLeft = nullptr, float* sendRight = nullptr) noexcept;
 
     // motion smoothing: FL calls the plugin once per song tick (samples per tick; 0 = no ticks); tick() = one call
     void setSamplesPerTick (double samplesPerTick) noexcept;

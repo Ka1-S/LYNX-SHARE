@@ -2,6 +2,7 @@
 #include "core/MultibandDelayFx.h"
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 #include "core/IldspMath.h"
 
 #include <algorithm>
@@ -942,6 +943,52 @@ struct Engine::Impl
         }
     }
 
+    // Round 190zk (H1): why rest() is exact. An engine that has heard only +0.0f holds +0 in every biquad, delay line,
+    // linear-phase block (its transform of zeros adds +0 to an accumulator of +0), high pass and dry ring, and its
+    // compressor envelopes at 0: each band's read is +0 whatever its delay, writes +0 back (clamp (+0 · fb) + 0), and
+    // the output is mix · 0 + (1 − mix) · 0. What moves with time alone: each band pair's delay-time glides dA / dB
+    // (the smoothing control reaches seconds: they can still move after the hold) and band-gain glides gCur, the delay
+    // lines' write position, the linear-phase blocks' position and the dry ring's position. They are replayed with
+    // process()'s own expressions under the same rounding mode (the glides sample by sample up to their fixed point,
+    // the positions by n). The high-pass and mix glides must already be at their fixed point (tested), and no
+    // recompute, keep-pitch fade or fade start may be due, else the block runs.
+    bool rest (int n) noexcept
+    {
+        RenderMode mode (0xE040u); // as process(): truncating, flush-to-zero
+        if (n <= 0 || dirty || fading || (keepPitch && recomputed))
+            return false;
+        const auto same = [] (float a, float b) { return std::memcmp (&a, &b, sizeof (float)) == 0; };
+        if (! same ((p[0x18a] - hpS) * smooth + hpS, hpS) || ! same ((p[0x187] - mixS) * smooth + mixS, mixS))
+            return false;
+        for (auto& b : bp)
+        {
+            auto& dl = b.dl;
+            if (! keepPitch)
+                for (int i = 0; i < n; ++i)
+                {
+                    const float a = (dl.tA - dl.dA) * dl.coef + dl.dA;
+                    const float c = (dl.tB - dl.dB) * dl.coef + dl.dB;
+                    if (same (a, dl.dA) && same (c, dl.dB))
+                        break;
+                    dl.dA = a, dl.dB = c;
+                }
+            dl.w = (int) (((unsigned) dl.w + (unsigned) n) & (unsigned) dl.mask);
+            for (int l = 0; l < 4; ++l)
+                for (int i = 0; i < n; ++i)
+                {
+                    const float g = (b.gTgt[l] - b.gCur[l]) * b.gCoef[l] + b.gCur[l];
+                    if (same (g, b.gCur[l]))
+                        break;
+                    b.gCur[l] = g;
+                }
+            if (b.mode == 1)
+                for (auto& c : b.conv)
+                    c.pos = (int) (((long long) c.pos + n) % Convolver::H);
+        }
+        dryPos = (int) (((long long) dryPos + n) % drySize);
+        return true;
+    }
+
     void process (float* L, float* R, int n) noexcept // FUN_1801d1750
     {
         RenderMode mode (0xE040u);
@@ -1051,6 +1098,7 @@ void Engine::load (const State& s) noexcept
         d->setParam (i, engineValue (s, i));
 }
 void Engine::suspend() noexcept { d->suspend(); }
+bool Engine::rest (int n) noexcept { return d->rest (n); }
 void Engine::process (float* left, float* right, int n) noexcept
 {
     if (n > 0)
@@ -1080,9 +1128,11 @@ public:
         engine.load (state);
         engine.setSampleRate (sampleRate);
         engine.suspend();
+        restGuard.prepare (sampleRate); // round 190zk
     }
 
-    void reset() noexcept override { engine.suspend(); }
+    // (round 190zk: suspend() keeps the band filters' and the glides' states, so only a new effect is clean)
+    void reset() noexcept override { engine.suspend(); restGuard.reset(); }
     void setEngineRev (int rev) noexcept override { engineRev = rev; }
 
     // the editor changed band cells or the selected bank: the running engine takes the new cell values
@@ -1102,7 +1152,13 @@ public:
             for (int i = 0; i < 384; ++i)
                 state.raw[(std::size_t) i] = next.raw[(std::size_t) i];
             state.targetSel = next.targetSel, state.bank = next.bank, state.mode = next.mode;
+            restGuard.wake(); // round 190zk: new band cells (not in the slot's parameters) run the block
         }
+        // Round 190zk (H1): asleep in silence, bit for bit (core/FxSleep.h): after the Guard's hold of zeros with these
+        // settings, Engine::rest() replays what moves with time alone (or says the block must run)
+        fxsleep::Pass restPass (restGuard, left, right, n, p, 0.0);
+        if (restPass.skip() && primed && engine.rest (n))
+            return;
         if (! haveParams || p != lastParams)
         {
             lastParams = p, haveParams = true;
@@ -1146,6 +1202,7 @@ private:
     int engineRev = 0;
     EffectParams lastParams {};
     Engine engine;
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190zk: core/FxSleep.h (clean only when new)
 };
 } // namespace
 

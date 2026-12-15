@@ -9,6 +9,7 @@
 #include <sstream>
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 
 namespace lynx::visualfx
 {
@@ -38,12 +39,26 @@ void Capture::reserve (std::size_t frames)
 void Tap::write (const float* left, const float* right, int n) noexcept
 {
     const auto at = count.load (std::memory_order_relaxed);
+    // round 190zk (B-Tuner / B-Visualizer / B-WaveCandy, silence): once the ring holds only +0.0f (its last tapSize
+    // frames were +0.0f, every bit), a block of +0.0f frames would write the values it already holds: only the count
+    // moves, so a reader gets the same frames
+    if (zeroRun >= (std::uint64_t) tapSize && n > 0 && fxsleep::enabled() && fxsleep::zeros (left, right, n))
+    {
+        count.store (at + (std::uint64_t) n, std::memory_order_release);
+        return;
+    }
+    std::uint32_t any = 0;
     for (int i = 0; i < n; ++i)
     {
         const auto k = (std::size_t) ((at + (std::uint64_t) i) & (std::uint64_t) (tapSize - 1));
         l[k].store (left[i], std::memory_order_relaxed);
         r[k].store (right[i], std::memory_order_relaxed);
+        std::uint32_t a, b;
+        std::memcpy (&a, left + i, 4);
+        std::memcpy (&b, right + i, 4);
+        any |= a | b;
     }
+    zeroRun = any == 0 ? zeroRun + (std::uint64_t) std::max (0, n) : 0;
     count.store (at + (std::uint64_t) n, std::memory_order_release);
 }
 

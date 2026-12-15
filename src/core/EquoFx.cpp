@@ -8,9 +8,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 
 #include "core/Denormals.h"
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 #include "core/Instruments.h"
 
 // The plugin's arithmetic is plain SSE (float and double) with one x87 pan law; fusing a·b + c into one FMA would change
@@ -710,6 +712,43 @@ void Engine::process (float* left, float* right, int n, float* sendLeft, float* 
     }
 }
 
+// Round 190zk (sleep in silence): with the gate closed (silence <= -maxBlock) a block of zeros leaves the filters,
+// gain stages, resamplers and output volume as they are and passes its zeros through; only the tick schedule (tickLeft,
+// the smoother's glide / now), the gate's counter and `snap` move. The counter only matters through `-m < silence`,
+// decided for every sub-block of at most maxBlock while it stays at or below -maxBlock (it only decreases), so it is
+// counted down the same; idleSafe keeps a margin from INT_MIN so that the subtraction never wraps here.
+bool Engine::idleSafe (int n) const noexcept
+{
+    return d->silence <= -maxBlock && (long long) d->silence - (long long) n > (long long) std::numeric_limits<int>::min() + maxBlock;
+}
+
+void Engine::idle (int n, float* sendLeft, float* sendRight) noexcept
+{
+    ScopedFlushDenormals ftz; // (process()'s mode: the smoother's pan glides decay through the denormal range)
+    for (int i0 = 0; i0 < n;)
+    {
+        int m = std::min (maxBlock, n - i0);
+        if (d->samplesPerTick > 0)
+        {
+            // the same schedule as process()
+            if (d->tickLeft <= 0)
+            {
+                d->tick();
+                d->tickLeft += d->samplesPerTick;
+            }
+            m = std::min (m, std::max (1, (int) std::ceil (d->tickLeft)));
+            d->tickLeft -= m;
+        }
+        // block() on m zeros with the gate closed
+        d->silence -= m;
+        d->snap = true;
+        if (sendLeft != nullptr && sendRight != nullptr)
+            for (int i = 0; i < m; ++i)
+                sendLeft[i0 + i] += 0.0f, sendRight[i0 + i] += 0.0f; // (process() adds its cleared send: -0 becomes +0)
+        i0 += m;
+    }
+}
+
 namespace
 {
 constexpr std::size_t sendTrackAt = 4 + numBands * numTargets * 8 + numBanks * numBands * numTargets * 4 + 5 * 4 + 8;
@@ -848,6 +887,7 @@ public:
 
     void prepare (double sampleRate) noexcept override
     {
+        restGuard.prepare (sampleRate); // round 190zk
         // Issue #397 (round 190uz): an export sounds as playback does, "HQ for all plugins" or not. FL's "HQ non-realtime"
         // process mode (§2.2) designs the bands for twice the rate but resamples only when the state's own Oversample is
         // on, so with it off (every installation state) the bands ran an octave low: in a default export the highs above
@@ -860,13 +900,18 @@ public:
         engine.set (state);
     }
 
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190zk
+        engine.reset();
+    }
     // Round 190yy (d16fe6): FL's "Reset plugins on transport" (and Stop sound) gives the plugin as newly loaded: the motion
     // smoother back at its construction states and the render's silent run before the first sample again, so playback
     // from there is the export's samples (a playback runs EQUO while stopped, its smoother gliding). An export resets a
     // plugin that has not run yet: nothing changes there
     void transportReset() noexcept override
     {
+        restGuard.reset(); // round 190zk (the gate opens again: the next blocks run)
         engine.reset();
         engine.startFromConstruction();
         primed = false;
@@ -876,7 +921,11 @@ public:
     // starts, an export included): filters cleared, the gains jump to their targets (Engine::flush). FL's /R renders of
     // the EQUO factory presets (audit035 bank) start at full level and null against LYNX at −82 dB after the first
     // ~1000 samples, where LYNX's gains ramped up from 0 (FL / LYNX 222× at sample 0). Older slots keep the ramp.
-    void setPlaying (bool on) noexcept override { playing = on; }
+    void setPlaying (bool on) noexcept override
+    {
+        restGuard.playing (on); // round 190zk
+        playing = on;
+    }
     void setEngineRev (int rev) noexcept override
     {
         flushOnPlay = rev >= 10;
@@ -896,6 +945,7 @@ public:
             return; // not an EQUO state: pass the signal through
         if (incoming.take (next))
         {
+            restGuard.wake(); // round 190zk: new band values (the smoother glides to them)
             state.table = next.table;
             state.target = next.target;
             engine.setBands (state);
@@ -905,6 +955,13 @@ public:
                 engine.setKnobs (state);
             }
         }
+        // Round 190zk (sleep in silence, core/FxSleep.h): a block is skipped only while the engine's silence gate is
+        // closed (Engine::idleSafe; a playback start's flush runs the block), and the skipped block still makes every
+        // change it would have made (the settings and tempo below as usual, Engine::idle for the engine's ticks and gate
+        // counter): with the gate closed nothing else in the engine moves, so this holds after sound too (rested below)
+        if (! engine.idleSafe (n) || (flushOnPlay && playing && ! wasPlaying))
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm);
         if (! haveParams || p != lastParams)
         {
             lastParams = p, haveParams = true;
@@ -938,13 +995,22 @@ public:
             }
         }
         wasPlaying = playing;
+        if (restPass.skip())
+        {
+            engine.idle (n, sendLeft, sendRight); // round 190zk: the buffers already hold the zeros it passes through
+            return;
+        }
         engine.process (left, right, n, sendLeft, sendRight);
+        if (engine.idleSafe (maxBlockIn))
+            restGuard.rested(); // round 190zk: gate closed: zeros leave the engine as it is but for what idle() replays
     }
 
     // the send's destination insert (EffectSlot::sendTracks[0]), or null = not routed this block
     void setSendOutput (float* l, float* r) noexcept override { sendLeft = l, sendRight = r; }
 
 private:
+    static constexpr int maxBlockIn = 512;
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
     State state, next;
     StateHandoff<State> incoming;
     bool valid = false, haveParams = false;

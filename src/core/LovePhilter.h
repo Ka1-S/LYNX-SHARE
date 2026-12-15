@@ -56,6 +56,10 @@ public:
     void jump (double songBeats) noexcept; // song position changed while playing
     void setParam (int k, int raw) noexcept; // FL parameter k (0…358), raw value
     void render (const float* in, float* out, int n) noexcept; // interleaved stereo; in may equal out
+    // round 190zk (core/FxSleep.h): whether render of zeros would only move counters (no articulator running, the
+    // follower at 0), and that render's counters carried on for n samples (the caller checks restable() first)
+    bool restable() const noexcept;
+    void rest (int n) noexcept;
     // Round 190yy (d16fe6): keepStart() remembers the engine as it is now (call it off the audio thread, after the set-up);
     // restart() puts every runtime state back there without allocating (FL's "Reset plugins on transport": the plugin as
     // newly loaded, so a playback after it is the export's samples). Without keepStart() restart() does nothing.
