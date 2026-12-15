@@ -1400,9 +1400,25 @@ bool Engine::rest (int n) noexcept
         for (int ch = 0; ch < 2; ++ch)
         {
             float z = 0.0f, o = 0.0f;
-            detail::GrAdaptive a = grar[ch];
+            // round 190zk (build check): in Versatile mode the release envelope's attack follows the analysis, whose
+            // attack time in silence is long: its smoother creeps up towards 1 for minutes (~400 s at the default
+            // slot). Below 1 its gain stays 1 (1 / s clamped), so only the smoother itself moves: it is replayed
+            // below; every other field must stay as it is
+            const auto& g = grar[ch];
+            const bool order1 = g.es.order == 1;
+            const std::size_t ord = (std::size_t) std::min<std::uint64_t> (g.es.order, 8);
+            if (order1 ? ! (g.es1.s <= 1.0f) : false)
+                return false;
+            for (std::size_t j = 0; ! order1 && j < ord; ++j)
+                if (! (g.es.st[j] <= 1.0f))
+                    return false;
+            detail::GrAdaptive a = g;
             a.process (&z, 1);
-            if (! bitsSame (a, grar[ch]))
+            if (! same (z, 1.0f))
+                return false;
+            a.es1.s = g.es1.s;
+            a.es.st = g.es.st;
+            if (! bitsSame (a, g))
                 return false;
             detail::GrStatic<detail::Es8> s8 = grOs[ch];
             z = 0.0f;
@@ -1465,6 +1481,38 @@ bool Engine::rest (int n) noexcept
     }
     if (! bypass)
         fadeCount += (std::uint64_t) n;
+    // the release envelopes' smoothers at or below 1 (tested): GrAdaptive::process's own step with x = max (0, 1) = 1,
+    // sample by sample, up to their fixed point (the gains stay 1, so nothing else of the envelope moves)
+    for (auto& g : grar)
+    {
+        if (g.es.order == 1)
+        {
+            float y = g.es1.s;
+            for (int i = 0; i < n; ++i)
+            {
+                const float next = (y - 1.0f) * (y < 1.0f ? g.es1.c44 : g.es1.c40) + 1.0f;
+                if (same (next, y))
+                    break;
+                y = next;
+            }
+            g.es1.s = y;
+            continue;
+        }
+        const std::size_t ord = (std::size_t) std::min<std::uint64_t> (g.es.order, 8);
+        for (int i = 0; i < n; ++i)
+        {
+            bool moved = false;
+            float x = 1.0f;
+            for (std::size_t j = 0; j < ord; ++j)
+            {
+                x = (g.es.st[j] - x) * (g.es.st[j] < x ? g.es.c44 : g.es.c40) + x;
+                moved = moved || ! same (x, g.es.st[j]);
+                g.es.st[j] = x;
+            }
+            if (! moved)
+                break;
+        }
+    }
     muted = fade[1].s < tiny;
     return true;
 }
