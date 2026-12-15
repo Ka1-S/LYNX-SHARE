@@ -153,6 +153,34 @@ public:
             sineD != 0.0 ? run<false, true> (l, r, n, loop) : run<false, false> (l, r, n, loop);
     }
 
+    // Round 190zk (exact sleep, core/FxSleep.h): n samples of zeros in, when both lines hold exact zeros (every read gives
+    // +0, so the output is zeros whatever the delay): only the time-driven state moves — the Amount glide, the two noise
+    // sources and their band passes, the sine's phase and the write position — and it moves here with process()'s own
+    // operations, sample by sample, so the next block that runs starts from the state it would have had
+    void rest (int n, const float* p) noexcept
+    {
+        const auto amt = (double) std::clamp (p[amount], 0.0f, 1.0f);
+        const auto hz = std::min (frequencyHz (p[frequency]), 0.45 * rate);
+        const auto w = widthOct (p[width]);
+        if (hz != lastF || w != lastW)
+            design (hz, w);
+        const auto dphi = 6.283185307179586 * hz / rate;
+        if (smoothed < 0.0)
+            smoothed = amt;
+        const auto glide = 1.0 - std::exp (-1.0 / (0.005 * rate));
+        for (int i = 0; i < n; ++i)
+        {
+            smoothed += (amt - smoothed) * glide;
+            band (0, white());
+            band (1, white());
+            phase += dphi;
+            if (phase > 6.283185307179586)
+                phase -= 6.283185307179586;
+        }
+        write = (write + n) & mask;
+    }
+    static constexpr int lineSize() noexcept { return size; }
+
 private:
     struct Loop
     {

@@ -104,6 +104,11 @@ public:
     void flush() noexcept; // FL's reset: clears the lines, filters and the feedback shifter
     void set (const Settings& s, double bpm); // control / switch / tempo changes (FL's ProcessParam / tempo event)
     void process (float* left, float* right, int n, const float* scLeft = nullptr, const float* scRight = nullptr) noexcept;
+    // Round 190zk-A (exact sleep, core/FxSleep.h; LuxeVerb.cpp's Impl::rest has the proof): for an engine that has heard
+    // only +0.0f since it was made — restExact(): its held state is a fixed point of silence; rest (n): n samples of
+    // process() on silence (only the clocks move; the buffers already hold its +0 output)
+    bool restExact() const noexcept;
+    void rest (int n) noexcept;
 
     struct Impl;
 

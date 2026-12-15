@@ -1542,7 +1542,9 @@ struct EffectSlot
     // carrier starts its keys 16 samples into the synth's running time, as FL's renders have it (Helium, Old_school:
     // the operators that follow the running time were 16 samples late); the round's other effect parity fixes under 20
     // say so at their code ("Round 190zf (EffectSlot::engineRev 20)").
-    int engineRev = 20;
+    // 22 (round 190zk; 21 is round 190zj's): law 1 of LYNX's reverbs (Atrium, Epoch Verb, Foil Plate, Halo, Horizon) runs its tank without the
+    // 1e-18 offset (renders run with flush-to-zero), so a reverb that has heard nothing sleeps; the round's other fixes under 22 say so at their code.
+    int engineRev = 22;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot

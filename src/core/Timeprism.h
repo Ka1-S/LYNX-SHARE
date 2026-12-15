@@ -193,6 +193,52 @@ public:
         }
     }
 
+    // Round 190zk (exact sleep, core/FxSleep.h; TimeprismFx asks): whether n samples of zeros may be skipped with rest()
+    // under these settings, the engine having heard nothing but zeros for its sleep guard's hold (every ring, the
+    // spectral delay's ring and the accumulators hold zeros). The delay's ring then only ever takes zeros, whose signs
+    // no later sum or product can turn into another value (x + ±0 = x, ±0 · y = ±0; the overlap-add starts from +0),
+    // so its writes may be left out. The freezer reads the phase (std::arg) of its input, where a zero's sign does
+    // count: it may sleep only where it sees the transform itself (before the delay, or no delay), nothing is frozen,
+    // held or being refined, and no Sync retrigger would capture (a capture of zeros still starts a freeze).
+    bool restable (const float* p) const noexcept
+    {
+        if (! on (p[freezerOn]))
+            return true;
+        if (on (p[delayOn]) && on (p[order]))
+            return false;
+        if (manualHeld || refineLeft > 0)
+            return false;
+        for (const auto& f : freezes)
+            if (f.active)
+                return false;
+        const auto manual = ! on (p[freezeMode]);
+        return manual || ! on (p[freeze]) || ! on (p[retrigger]);
+    }
+    // Round 190zk: n samples of zeros as process() would run them in that state (restable): the dry and pad rings'
+    // positions, the transform's (spectral::Stft::skip) and, per frame it would have run, what moves with time alone —
+    // the freezer's clock since the last freeze, the delay's shift phase and the frame count (the ring's slot). Every
+    // other state is left as a frame of zeros leaves it: the freezer's last magnitudes / phases and onset value are those
+    // the frames of the guard's hold already wrote (the same transform of zeros), the delay times are cached by their key.
+    void rest (int n, const float* p) noexcept
+    {
+        auto& s = stft[(std::size_t) current];
+        const auto N = s.frameSize(), hop = s.hopSize();
+        dryPos = (int) (((std::int64_t) dryPos + n) % maxFrame);
+        if (N < maxFrame)
+            padPos = (int) (((std::int64_t) padPos + n) % (maxFrame - N));
+        const auto frames = s.skip (n);
+        const auto fz = on (p[freezerOn]), dl = on (p[delayOn]);
+        const auto hz = shiftHz (p[shift]);
+        for (int k = 0; k < frames; ++k)
+        {
+            if (fz)
+                sinceFreeze += hopSeconds (hop);
+            if (dl)
+                turnShift (hz, hop);
+            ++frameIndex;
+        }
+    }
+
     // Dry/Wet (and the delay's own Dry/Wet): an equal-power crossfade [MEASURED s1 t07: 0.707 / 0.707 at 50 %]
     static double dryLaw (double w) noexcept { return std::cos (w * spectral::pi * 0.5); }
     static double wetLaw (double w) noexcept { return std::sin (w * spectral::pi * 0.5); }
@@ -448,7 +494,7 @@ private:
         const auto slot = (std::size_t) (frameIndex % maxFrames);
         const auto hz = shiftHz (p[shift]);
         const auto whole = (int) std::lround (hz * N / rate);
-        shiftPhase = std::fmod (shiftPhase + 2.0 * spectral::pi * hz * (double) hop / rate, 2.0 * spectral::pi);
+        turnShift (hz, hop);
         const auto turn = std::polar (1.0f, (float) shiftPhase);
         // (round 190wv: the ring's frame wrapped once instead of two divisions per bin; delays are 1 … maxFrames − 1)
         const auto now = (int) (frameIndex % maxFrames);
@@ -472,6 +518,12 @@ private:
             L[k] = L[k] * dry + sl * wet;
             R[k] = R[k] * dry + sr * wet;
         }
+    }
+
+    // the shift's turn per frame (delay(), and rest() for a skipped frame: the same operations)
+    void turnShift (double hz, int hop) noexcept
+    {
+        shiftPhase = std::fmod (shiftPhase + 2.0 * spectral::pi * hz * (double) hop / rate, 2.0 * spectral::pi);
     }
 
     void frame (spectral::cpx* L, spectral::cpx* R, const spectral::Stft& s, const float* p, double bpm) noexcept

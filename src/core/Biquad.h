@@ -28,6 +28,19 @@ struct Biquad
         return (float) y;
     }
 
+   #if LYNX_BIQUAD_SSE2
+    // Round 190zk: process() on both channels at once — lane 0 = channel 0, lane 1 = channel 1 (the floats in, as
+    // doubles); the same operations in the same order, the floats out in lanes 0 and 1
+    __m128 process2 (__m128 x) noexcept
+    {
+        const auto xd = _mm_cvtps_pd (x);
+        const auto y = _mm_add_pd (_mm_mul_pd (_mm_set1_pd (b0), xd), _mm_loadu_pd (z1));
+        _mm_storeu_pd (z1, _mm_add_pd (_mm_sub_pd (_mm_mul_pd (_mm_set1_pd (b1), xd), _mm_mul_pd (_mm_set1_pd (a1), y)), _mm_loadu_pd (z2)));
+        _mm_storeu_pd (z2, _mm_sub_pd (_mm_mul_pd (_mm_set1_pd (b2), xd), _mm_mul_pd (_mm_set1_pd (a2), y)));
+        return _mm_cvtpd_ps (y);
+    }
+   #endif
+
     // both channels of a block, with state in locals (same result as per-sample process())
     void processBlock (float* l, float* r, int n) noexcept
     {

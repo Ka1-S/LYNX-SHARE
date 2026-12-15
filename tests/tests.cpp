@@ -18579,3 +18579,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Banks190zfTests.inc" // round 190zf (sub-round banks): FL generator bank gaps, revision 20 (Toxic TBio sources / rate after state, Kepler / Exo / Transistor Bass warm-up, Exo tails and saturation HQ)
 #include "Health190zfTests.inc" // round 190zf (health2): LYNX Synth 4-point band-limiting, Hush 48 kHz grid filters (revision 20)
 #include "Fxinst190zfTests.inc" // round 190zf (sub-round fxinst): GMS / DrumSynth Live FL calls, Distructor default chorus, Drumpad first-hit noise and velocity (revision 20)
+#include "Dsp190zkATests.inc" // round 190zk (sub-round A, 0.1.35 B2): own / Live-device effects sleep in silence bit for bit, revision 22 law-1 reverbs
