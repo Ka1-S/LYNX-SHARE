@@ -1,5 +1,5 @@
 ---
-source: cac8c5d026
+source: 16fe8a573b
 ---
 LYNX SHARE enregistre les projets en fichiers `.lynx`. Il ouvre aussi les projets d'autres programmes, charge les fichiers audio usuels et exporte de l'audio, du MIDI et des projets pour d'autres programmes. Le tableau liste tous les formats de la version 0.1.33 alpha.
 
@@ -35,6 +35,7 @@ Un projet ouvert depuis le format d'un autre programme est un import. `Fichier �
 | `.aif`, `.aiff` | Comme sample ou comme clip audio | `Fichier › Exporter › Fichier AIFF...`, 16 bits ou 24 bits | |
 | `.m4a`, `.aac` | Comme sample ou comme clip audio | `Fichier › Exporter › Fichier M4A...` (`.m4a`) | AAC (et Apple Lossless dans `.m4a`). Ouvert avec le décodeur du système sous Windows et macOS ; sous Linux avec ffmpeg, s'il est installé (sinon LYNX SHARE indique comment l'installer). Listé dans le Browser comme les autres samples. Export : AAC avec l'encodeur du système sous Windows et macOS ; non proposé sous Linux |
 | `.wv` | Comme sample | Non | Samples WavPack, tels que livrés dans les packs de FL Studio |
+| `.opus`, `.webm`, `.weba`, `.mka` | Comme sample ou clip audio | Non | Opus (Ogg Opus, aussi dans `.ogg`) et audio WebM / Matroska avec Opus ou Vorbis, lus par LYNX SHARE lui-même sur tous les systèmes (sans ffmpeg). Un `.webm` ou `.mkv` avec une piste vidéo s'ouvre comme vidéo |
 | `.sf2`, `.sf3` | Joués par LYNX Soundfont. Un preset s'ouvre aussi comme programme DirectWave : `Ouvrir dans DirectWave` ou `Envoyer vers le DirectWave sélectionné` dans le Browser, ou `Ouvrir un programme / une bank...` de DirectWave | Non | SoundFonts. Comme programme DirectWave, les zones, les boucles, l'accordage, l'enveloppe de volume, le filtre, l'enveloppe de modulation et le vibrato sont reportés sur les commandes de DirectWave |
 | `.dwp`, `.dwb` | Double-clic dans le Browser, un dépôt sur le Channel Rack, ou `Ouvrir un programme / une bank...` de DirectWave | Enregistrement des programmes et banques de DirectWave | Programmes et banques DirectWave. Les samples sont cherchés là où DirectWave les cherche |
 | `.gig` | Comme canal DirectWave | Non | Instruments GigaStudio : couches de vélocité, round robin, samples de release, keyswitches, boucles, accordage, enveloppe d'ampli et samples compressés. Les filtres, les LFO et les crossfades sont listés dans le rapport d'import |
@@ -76,7 +77,7 @@ LYNX.exe --export-flp project.lynx out.flp  write an FL Studio project
 
 - Les fichiers audio de plus de 30 secondes sont lus en flux depuis un cache disque.
 - Un `.flp`, `.als`, `.flm`, `.dawproject`, `.band`, `.blx` ou `.mmp` / `.mmpz` n'est jamais écrit quand vous enregistrez. Les commandes d'export écrivent de nouveaux fichiers.
-- Les fichiers `.wv` sont en lecture seule.
+- Les fichiers `.wv`, `.opus`, `.webm`, `.weba` et `.mka` sont en lecture seule.
 - Un `.zip` est d'abord extrait dans un dossier, puis le projet qu'il contient est ouvert.
 - Les fichiers `.bwproject` propres à Bitwig Studio ne s'ouvrent pas. Exportez un DAWproject depuis Bitwig et ouvrez celui-ci, et pour revenir utilisez `Fichier › Exporter › DAWproject (.dawproject)...`.
 

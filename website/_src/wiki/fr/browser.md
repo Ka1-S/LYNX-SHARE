@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![Le Browser à gauche avec ses trois onglets, la zone de recherche, l'arborescence des dossiers et la bande d'aperçu](/assets/img/wiki/browser-tree.webp)
 
@@ -26,7 +26,7 @@ Le Browser liste vos dossiers de samples, le contenu du projet en cours et les p
 - Cliquez sur un dossier pour l'ouvrir ou le fermer. Un clic droit ouvre un menu (tout replier, afficher dans le gestionnaire de fichiers).
 - Cliquez sur un fichier audio pour l'écouter. La bande d'aperçu sous la liste affiche sa forme d'onde. Cliquez sur la bande pour réécouter le fichier, ou glissez-en depuis elle comme s'il s'agissait du fichier.
 - Le panneau au-dessus de la bande d'aperçu indique la date, la taille et le chemin du fichier sélectionné.
-- Tous les fichiers audio que LYNX SHARE peut charger sont listés : WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A et AAC. Le filtre `Audio` et le menu Types de fichiers utilisent la même liste.
+- Tous les fichiers audio que LYNX SHARE peut charger sont listés : WAV, AIFF, FLAC, OGG, Opus, audio WebM / Matroska, MP3, WavPack, M4A et AAC. Le filtre `Audio` et le menu Types de fichiers utilisent la même liste.
 
 ## Utiliser un sample
 

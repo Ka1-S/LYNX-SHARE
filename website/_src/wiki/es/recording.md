@@ -1,5 +1,5 @@
 ---
-source: ceb759800e
+source: 8bdc0bcf95
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La ventana Grabación pregunta qué grabar: audio, notas y automatización, todo, o audio en el editor de audio](/assets/img/wiki/record-dialog.webp)
@@ -49,7 +49,7 @@ Marca `No volver a preguntar` para conservar tu elección. Después, haz clic de
 | Ajuste | Qué hace |
 |---|---|
 | `Fuente de entrada de audio` | La entrada del dispositivo que este insert reproduce y graba, o `(ninguno)` |
-| `Grabar` | Dónde se toma la señal de la toma: `Solo entrada externa`, `Entrada externa y del mezclador`, `Post efectos`, `Post EQ`, `Post nivel y paneo` o `Post pista` |
+| `Grabar` | Dónde se toma la señal de la toma: `Solo entrada externa`, `Entrada externa y del Mixer`, `Post efectos`, `Post EQ`, `Post nivel y paneo` o `Post pista` |
 | `Grabar también la entrada seca como segunda toma (LYNX)` | Conserva la entrada sin procesar junto a una toma procesada |
 | `Monitorizar entrada externa` | `Desact.`, `Cuando está armado`, `Auto (cuando está armado, no durante la reproducción)` o `Act.` |
 | `Protegido contra grabación (no se puede armar)` | Protege el insert de armarse por accidente |
@@ -60,7 +60,7 @@ Las notas vienen de un teclado MIDI, del teclado del ordenador (`Ctrl+T`) o del 
 
 - `Mezclar notas grabadas` (`Ctrl+B`) decide entre superponer y reemplazar. Activado, las notas nuevas se suman a las del patrón. Desactivado, se borran las notas antiguas de un canal grabado.
 - `Cuantizar las notas grabadas al ajuste global` está en las opciones de grabación.
-- `Edición por pasos` (`Ctrl+E`) funciona con la reproducción detenida: cada nota que tocas entra en el patrón un paso de ajuste tras otro. Mira [Edición por pasos](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Edición por pasos` (`Ctrl+E`) funciona con la reproducción detenida: cada nota que tocas entra en el patrón un paso de ajuste tras otro. Como en FL Studio, `Numpad *` salta un paso (un silencio) y `Numpad /` retrocede uno. Mantén una nota y pulsa `Numpad *` para alargarla un paso cada vez. El pedal de sustain también salta un paso. Mira [Edición por pasos](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
 - `Capturar MIDI` (`Ctrl+Shift+Alt+R`) pone en el patrón las notas que acabas de tocar, aunque la grabación estuviera desactivada. Mira [Capturar lo que acabas de tocar](#capture-what-you-just-played).
 - El pedal de sustain (CC 64) y el pedal de sostenuto (CC 66) mantienen las notas que tocas, y una nota grabada dura hasta que el pedal se suelta. Un canal Layer pasa el pedal a sus canales. Con `El pedal controla el final de las notas` desactivado en `Opciones › Configuración MIDI...`, el pedal llega a los plugins como un controlador.
 - En el modo Song, las notas grabadas en un clip de patrón más largo que su patrón se quedan donde las tocaste, y el patrón crece. La toma no se pliega sobre los primeros compases del patrón. Con `Los clips de patrón estirados repiten su patrón (LYNX)` activado, solo las notas tocadas sobre compases que ya tenían notas entran en el bucle.
@@ -100,7 +100,7 @@ En el [diseño Clip-launch](/wiki/layouts/), las tomas pueden ir a la cuadrícul
 
 Con `Grabación en bucle` activado, la grabación se repite sobre la región del bucle en modo Song, o sobre el patrón en modo Pattern. Desactivado, la grabación sigue de largo.
 
-Cada pasada de una grabación de audio en bucle cae en la siguiente pista libre de la Playlist, y las pistas forman un grupo. `Mezclar notas grabadas` decide qué suena al detener: desactivado silencia todas las pasadas, activado las reproduce todas. Haz clic derecho en una pista del grupo y elige `Crear comp con estas tomas` para montar una sola toma con las pasadas. `Tras grabar en bucle, solo suena la última pasada` en las opciones de grabación vuelve a una sola pista.
+Cada pasada de una grabación de audio en bucle cae en la siguiente pista libre de la Playlist, y las pistas forman un grupo. Lo deciden dos interruptores del menú `Grabación en disco` del Mixer, ambos activados por defecto como en FL Studio: `Agrupar tomas grabadas en bucle` pone las pasadas siguientes en el grupo de la primera, y `Nombrar pistas de la playlist automáticamente` les da el nombre y el color de la pista de la primera pasada. Se aplican mientras `Crear clip de audio automáticamente` está activado. `Mezclar notas grabadas` decide qué suena al detener: desactivado silencia todas las pasadas, activado las reproduce todas. Haz clic derecho en una pista del grupo y elige `Crear comp con estas tomas` para montar una sola toma con las pasadas. `Tras grabar en bucle, solo suena la última pasada` en las opciones de grabación vuelve a una sola pista.
 
 ## Clic y cuenta previa
 

@@ -17,7 +17,7 @@ La sincronización mantiene dos máquinas al mismo tempo y en el mismo punto de 
 | `MTC 30 fps (non-drop)`, `MTC 30 fps (drop)` | MTC a 30 fotogramas por segundo |
 | `MTC 29.97 fps (non-drop)`, `MTC 29.97 fps (drop)` | MTC a la velocidad NTSC |
 
-MTC envía el tiempo de la canción como cuartos de fotograma, más un fotograma completo cuando la posición salta. Úsalo con grabadoras estilo cinta y software de vídeo. Usa `MIDI clock` para cualquier cosa que trabaje a un tempo.
+MTC envía el tiempo de la canción como cuartos de fotograma, más un fotograma completo cuando la posición salta. Úsalo con grabadoras estilo cinta y software de video. Usa `MIDI clock` para cualquier cosa que trabaje a un tempo.
 
 4. Pulsa reproducir. El otro dispositivo arranca con LYNX SHARE.
 

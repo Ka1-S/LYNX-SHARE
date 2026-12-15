@@ -1,5 +1,5 @@
 ---
-source: ceb759800e
+source: 8bdc0bcf95
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La fenêtre d'enregistrement demande quoi enregistrer : de l'audio, des notes et de l'automation, tout, ou de l'audio dans l'éditeur audio](/assets/img/wiki/record-dialog.webp)
@@ -49,7 +49,7 @@ Cochez `Ne plus demander` pour conserver votre choix. Ensuite, faites un clic dr
 | Réglage | Ce qu'il fait |
 |---|---|
 | `Source d'entrée audio` | L'entrée du périphérique que cet insert joue et enregistre, ou `(aucun)` |
-| `Enregistrer` | Où la prise est captée : `Entrée externe seule`, `Entrée externe et du mixeur`, `Après les effets`, `Après l'EQ`, `Après le niveau et le panoramique` ou `Après la piste` |
+| `Enregistrer` | Où la prise est captée : `Entrée externe seule`, `Entrée externe et du Mixer`, `Après les effets`, `Après l'EQ`, `Après le niveau et le panoramique` ou `Après la piste` |
 | `Enregistrer aussi l'entrée sèche en seconde prise (LYNX)` | Conserve l'entrée non traitée à côté d'une prise traitée |
 | `Monitoring de l'entrée externe` | `Désactivé`, `Si armé`, `Auto (si armé, pas pendant la lecture)` ou `Actif` |
 | `Protection d'enregistrement (ne peut pas être armé)` | Protège l'insert contre un armement accidentel |
@@ -60,7 +60,7 @@ Les notes viennent d'un clavier MIDI, du clavier de saisie (`Ctrl+T`) ou du clav
 
 - `Mélanger les notes enregistrées` (`Ctrl+B`) choisit entre overdub et remplacement. Activé, les nouvelles notes s'ajoutent à celles du pattern. Désactivé, les anciennes notes d'un canal enregistré sont effacées.
 - `Quantifier les notes enregistrées sur le magnétisme global` se trouve dans les options d'enregistrement.
-- `Saisie pas à pas` (`Ctrl+E`) fonctionne à l'arrêt : chaque note que vous jouez entre dans le pattern, un pas de magnétisme après l'autre. Voir [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
+- `Saisie pas à pas` (`Ctrl+E`) fonctionne à l'arrêt : chaque note que vous jouez entre dans le pattern, un pas de magnétisme après l'autre. Comme dans FL Studio, `Numpad *` saute un pas (un silence) et `Numpad /` revient d'un pas. Maintenez une note et appuyez sur `Numpad *` pour l'allonger d'un pas à chaque fois. La pédale de sustain saute aussi un pas. Voir [Step edit](/wiki/piano-roll/#step-edit-enter-notes-one-by-one).
 - `Capturer le MIDI` (`Ctrl+Shift+Alt+R`) place dans le pattern les notes que vous venez de jouer, même si l'enregistrement était désactivé. Voir [Récupérer ce que vous venez de jouer](#capture-what-you-just-played).
 - La pédale de sustain (CC 64) et la pédale sostenuto (CC 66) maintiennent les notes que vous jouez, et une note enregistrée dure jusqu'au relâchement de la pédale. Un canal Layer transmet la pédale à ses canaux. Avec `La pédale contrôle la fin des notes` désactivé dans `Options › Réglages MIDI...`, la pédale est envoyée aux plugins comme contrôleur.
 - En mode Song, les notes enregistrées dans un clip de pattern plus long que son pattern restent là où vous les avez jouées, et le pattern s'allonge. La prise n'est pas repliée sur les premières mesures du pattern. Avec `Les clips de pattern étirés bouclent leur pattern (LYNX)` activé, seules les notes jouées sur des mesures qui avaient déjà des notes vont dans la boucle.
@@ -100,7 +100,7 @@ Dans la [disposition par lancement de clips](/wiki/layouts/), les prises peuvent
 
 Avec `Enregistrement en boucle` activé, l'enregistrement boucle sur la région de boucle en mode Song, ou sur le pattern en mode Pattern. Désactivé, l'enregistrement continue tout droit.
 
-Chaque passage d'un enregistrement audio en boucle atterrit sur la piste de Playlist libre suivante, et les pistes forment un groupe. `Mélanger les notes enregistrées` décide de ce qui joue après l'arrêt : désactivé coupe le son de chaque passage, activé les joue tous. Faites un clic droit sur une piste du groupe et choisissez `Créer un comp avec ces prises` pour construire une seule prise à partir des passages. `Après l'enregistrement en boucle, seul le dernier passage est lu` dans les options d'enregistrement revient à une seule piste.
+Chaque passage d'un enregistrement audio en boucle atterrit sur la piste de Playlist libre suivante, et les pistes forment un groupe. Deux options du menu `Enregistrement sur disque` du Mixer en décident, toutes deux actives par défaut comme dans FL Studio : `Grouper les prises enregistrées en boucle` met les passages suivants dans le groupe du premier, et `Nommer automatiquement les pistes de la playlist` leur donne le nom et la couleur de la piste du premier passage. Elles s'appliquent tant que `Créer automatiquement un clip audio` est actif. `Mélanger les notes enregistrées` décide de ce qui joue après l'arrêt : désactivé coupe le son de chaque passage, activé les joue tous. Faites un clic droit sur une piste du groupe et choisissez `Créer un comp avec ces prises` pour construire une seule prise à partir des passages. `Après l'enregistrement en boucle, seul le dernier passage est lu` dans les options d'enregistrement revient à une seule piste.
 
 ## Clic et décompte
 

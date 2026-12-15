@@ -1,5 +1,5 @@
 ---
-source: b4f1506b11
+source: 98b33eb98a
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![El Mixer](/assets/img/mixer.webp)
@@ -24,7 +24,7 @@ En el Channel Rack, arrastra la caja de ruta del canal (o usa la rueda sobre ell
 
 Con el foco en el Mixer, `Ctrl+L` (`Enrutar los canales seleccionados a esta pista`) envía los canales seleccionados al insert seleccionado, y `Ctrl+Shift+L` (`Enrutar los canales seleccionados a partir de esta pista`) los envía a inserts consecutivos a partir de él.
 
-Para emparejar las pistas de la Playlist con inserts, `Vincular pistas de la Playlist a pistas del mezclador` en el menú de la Playlist vincula la pista 1 al insert 1, la pista 2 al insert 2 y así sucesivamente, en el proyecto actual. Al señalar la cabecera de una pista de la Playlist se indica dónde se oyen sus clips (`Indicaciones de enrutamiento (LYNX)` en Settings › LYNX extras).
+Para emparejar las pistas de la Playlist con inserts, `Vincular pistas de la Playlist a pistas del Mixer` en el menú de la Playlist vincula la pista 1 al insert 1, la pista 2 al insert 2 y así sucesivamente, en el proyecto actual. Al señalar la cabecera de una pista de la Playlist se indica dónde se oyen sus clips (`Indicaciones de enrutamiento (LYNX)` en Settings › LYNX extras).
 
 ## Seleccionar y mover inserts
 
@@ -87,7 +87,7 @@ Edison, el editor y grabador de audio, puede estar en cualquier ranura de efecto
 
 - `Abrir editor de audio` (`Ctrl+E`) en el menú del insert carga Edison en la primera ranura vacía del insert y lo abre. `Abrir el editor de audio y grabar` (`Shift+E`) lo carga listo para grabar cuando suena la canción.
 - Los modos de grabación son `Ahora`, `Con entrada` (el predeterminado: espera a que la entrada supere un umbral), `Entrada` y `Al reproducir`. `Anexar` pone una grabación nueva después del audio que ya hay. El tiempo máximo de grabación es `Sin límite` o 1, 3, 5, 10, 30 o 60 minutos: una ranura nueva empieza en 30, `Abrir el editor de audio y grabar` fija 5.
-- `Sync` reproduce el audio de Edison al tiempo de la canción mientras esta suena.
+- `Sinc` reproduce el audio de Edison al tiempo de la canción mientras esta suena.
 - Edison sigue grabando después de cerrar su ventana.
 - `Herram. › Macros › Quitar todas las instancias de Edison` vacía todas las ranuras Edison del proyecto, tras una pregunta.
 - Las ranuras Edison de los proyectos de FL Studio (.flp) se abren con su audio.
@@ -113,6 +113,10 @@ Los efectos con entrada lateral, como un compresor, tienen un selector `Sidechai
 ## Grupos y faders VCA
 
 Los grupos del mixer se pliegan con su chevron (o `Alt`+clic para todos los grupos). Un fader VCA mueve el nivel de sus inserts miembros mientras estos conservan sus propios faders. Créalo desde el menú del insert: en Grupo, elige `VCA › Nuevo VCA con los seleccionados`.
+
+## Margen y excesos
+
+El Mixer calcula en coma flotante de 32 bits, así que una pista o el Master pueden pasar de 0 dB y volver a bajar después sin daño. El techo está a la salida: la tarjeta de sonido y las exportaciones WAV, FLAC, AIFF, MP3, OGG y M4A de 16 o 24 bits recortan exactamente a escala completa cada muestra que la supere. LYNX SHARE no tiene ningún soft clipper oculto en el Master, así que los excesos que llegan a la salida suenan ásperos, y el medidor del Master se pone en rojo cuando ocurren. Un WAV de 32 bits en coma flotante conserva los excesos. Para que suene limpio, deja unos dB de margen en el Master: baja los faders de las pistas o termina la cadena del Master con un limitador.
 
 ## Grabación
 

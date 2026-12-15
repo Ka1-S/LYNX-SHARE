@@ -1,0 +1,260 @@
+# Entries of resources/i18n/fr.txt that stay in English on purpose (round 190zc-T).
+# One key per line, escaped as in the table; '#' lines are comments. Everything else that equals English is a bug.
+
+# LYNX, FL, Live and BandLab plugin, device and product names
+Trance gate
+JACK / PipeWire
+Flex-Tune
+Formula Controller
+Peak Controller
+Envelope Controller
+Voice Shift
+LYNX|RComp
+Keyboard Controller
+Hardware Insert
+Canvas (GPU)
+Feedback (GPU)
+LYNX Dance
+Timecode CD
+Loop Starter
+Frequency Shifter
+Kiln Channel
+Fret Channel
+Shell Channel
+Pocket Distortion
+Pocket Limiter Classic
+Pocket Limiter
+Pocket Leveller
+Pocket Gate
+Pocket Trance Delay
+Pocket Tape Delay
+Pocket MultiFX
+Pocket Autoduck
+Pocket Chorus
+Pocket Spacer
+Pocket Stereoizer
+Pocket Wow & Flutter
+Pocket Phaser
+Pocket Flanger
+Pocket Tremolo
+Pocket Waveshaper
+Pocket Compressor
+Pocket Spreader
+Pocket SuperSaw
+Pocket Comb Filter
+Pocket Multiband Compressor
+Pocket Tape Stop
+Launchpad XY - X
+Launchpad XY - Y
+Groove Pool
+Pocket EQ
+Pocket Graphic EQ
+Pocket Filter
+Pocket Reverb Classic
+Pocket Reverb 2
+Pocket Reverb
+Ableton Link
+Max for Live
+DAWproject (.dawproject)...
+FL Studio
+Mission Control
+Fruity Slicer
+
+# Window names kept in English (glossary)
+Playlist, Channel Rack, Piano Roll, Mixer
+Plugin (VST/VST3/CLAP)
+Piano Roll
+{0} Playlist   {1} Channel Rack   {2} Piano Roll   {3} Mixer   {4} Browser
+Channel Rack
+Piano roll
+Channel Rack (F6)
+Channel rack
+
+# Plugin parameter names the plugin shows in English
+Transient\nshaper
+Pre\npost
+Dry-wet
+Feedback|Feedforward
+Mid|Side
+Noise gate
+AM osc 3
+Soft clipper
+Pull-down
+De-esser
+Comp|Sat|Clip
+Delay|Vol|Pan
+Vol|Pan|Send
+Dry/wet
+Tube drive
+Tilt shelf
+Dry / wet
+Vari-mu
+Electro|Opto
+True peak
+Make-up
+De-ploser
+Dry/Wet
+Volume {0} dB
+Ping-pong
+Layer - Pan
+Bank MSB / LSB
+Exp|Lin
+Sub kick
+Post-roll
+Pre / post
+EQ post
+Listen mic
+Auto-warp
+Re-Pitch
+One-shot
+Complex Pro
+Post-roll (ms)
+One-Shot
+Fl1 Cutoff
+Fl1 Resonance
+Fl1 Shape
+Fl2 Cutoff
+Fl2 Resonance
+Fl2 Shape
+Amp Env Att
+Amp Env Dec
+Amp Env Sus
+Amp Env Rel
+Ring Mode Rate
+Ring Mode Mix
+Decimator Stp
+Decimator Mix
+Reducer Bits
+Reducer Mix
+Phaser Freq
+Phaser Mix
+Delay Send
+Chorus Send
+Reverb Send
+Dry Amount
+Ts. Time
+Ts. Grain
+Ts. Smooth
+Mod Amt P1-1
+Mod Amt P1-2
+Mod Amt P1-3
+Mod Amt P1-4
+Mod Amt P2-1
+Mod Amt P2-2
+Mod Amt P2-3
+Mod Amt P2-4
+Mod Amt P3-1
+Mod Amt P3-2
+Mod Amt P3-3
+Mod Amt P3-4
+Mod Amt P4-1
+Mod Amt P4-2
+Mod Amt P4-3
+Mod Amt P4-4
+FM <- Osc
+AM <- Osc
+RM <- Osc
+Osc 1 Warp 2
+Osc 2 Warp 2
+Osc 3 Pitch
+Osc 3 Pos
+Osc 3 FX 1
+Osc 3 FX 2
+Osc 3 Pan
+Osc 3 Gain
+Osc 3 Warp 2
+Auto Select
+Cue Out
+Main Out
+Automation Arm
+Re-Enable Automation
+
+# Preset, room, amp-model, curve and genre names
+Ripple|Swell|Fold|Drift|Abyss|Vortex|Glint|Pulse|Expanse|Haze|Veil|Mist|Monolith|Eternity|Tide|Shoal|Spark|Plateau|Dusk|Mirage|Cluster|Beacon
+Stack crunch
+Lo-fi
+Free jazz
+power chord
+Hip hop
+Constant Power
+Slow Fade
+Slow Cut
+Fast Cut
+Funk / Disco
+Drum & Bass
+Rock / Blues
+Country / Folk
+Ambient / Chill
+
+# Units, formats, MIDI and timecode terms
+WAV 16 bits
+WAV 24 bits
+WAV 32 bits (float)
+FLAC 24 bits
+Tap tempo...
+Double ({0} BPM)
+Tempo (BPM)
+32 bits (float)
+TPDF + noise shaping
+12 dB/oct|24 dB/oct|48 dB/oct
+Tap tempo
+Noise shaping
+Pitch bend
+MIDI Out
+Off|50 Hz|60 Hz
+MIDI clock
+MTC 24 fps
+MTC 25 fps
+MTC 30 fps (drop)
+MTC 30 fps (non-drop)
+MTC 29.97 fps (drop)
+MTC 29.97 fps (non-drop)
+20 kHz|200 Hz|Tempo
+12 dB/oct|24 dB/oct
+Punch in/out
+Punch in / out
+Tempo - 1 BPM
+Tempo + 1 BPM
+Pitch bends
+Punch-In
+Punch-Out
+Ratchets (LYNX)
+
+# Other names and terms the glossary keeps in English
+Claw machine
+Riff machine
+Off|On
+Off|Wet|Decay
+Pitch shift
+Off|Pan|Vol
+EQ>Dyn|Dyn>EQ
+Off|Norm|Inv|P.pong
+Concert Hall|Plate|Room|Chamber|Random Space|Chorus Space|Ambience|Bright Hall|Nave|Grit Hall|Grit Plate|Smooth Plate|Smooth Room|Smooth Space|Gated|Drift Chamber|Drift Hall|Drift Space|Cathedral|Grand Hall|Vintage Chamber|Vintage Hall
+Large Room|Medium Room|Bright Room|Large Chamber|Dark Room|Dark Chamber|Dark Space|Deep Space|Mirror Space|Vast Space|Distant Space|Dense Room
+Silver|Pewter|Nickel|Bronze|Bismuth|Tin|Zinc|Platinum|Tungsten|Iron|Gold|Lead
+Clean|Tape|Digital|Analog|Detune|Reverse|Reverse Up|Reverse Down|Reverse Up/Down|Sparkle|Swarm|Lo-fi
+Rise|Rise / fall|Through-zero +|Through-zero −|Tri chorus|Octo chorus|Doubler|Drift rise|Drift rise / fall|Ensemble|Symphonic
+Mod|Taps|Diff|EQ|Drive|Warp
+Off|1 ms|2 ms|5 ms|10 ms|20 ms
+[RMB] menu
+2-tap chorus|4-tap ensemble|6-tap chorus|6-tap random|Dual ensemble|8-tap|16-tap phase|16-tap|32-tap
+Stable ({0} taps)
+Son clave 3-2
+Rumba clave
+Claw machine...
+Riff machine...
+Voice shifter
+Formant ±12 st
+Off|Ping-pong tape|Studio tape|Studio tape hot
+Auto (sustain)
+Off|Mastering reel|Studio reel|Cartridge echo|Multi-head tape|Valve tape|Worn cassette|Pedal BBD|Compact BBD|Oil drum|Magnetic drum|Phone line|Medium wave|Broadcast FM|Distant station|Walkie-talkie|Pristine digital|Warm analog|Digital ensemble|Analog ensemble|Pedal ensemble|Seasick|Hot glow|Thick|Battered|Squashed|Fuzzed|Honky|Haze|Smeared|Scattered|Roomy
+Hush|Vocal
+Round 150|Round 152
+Terrain 3D (GPU)
+Attack / release
+Env1|Gate|Env2
+Poly|Mono
+Standard (4 stems)
+Conga / Bongo
+Condition (LYNX)
+Pattern / Song

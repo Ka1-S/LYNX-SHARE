@@ -1,5 +1,5 @@
 ---
-source: 655b7fa20c
+source: 39fa82e8c1
 ---
 ![El Browser a la izquierda con sus tres pestañas, el cuadro de búsqueda, el árbol de carpetas y la tira de preescucha](/assets/img/wiki/browser-tree.webp)
 
@@ -26,7 +26,7 @@ El Browser muestra tus carpetas de samples, el contenido del proyecto actual y l
 - Haz clic en una carpeta para abrirla o cerrarla. Con el clic derecho se abre un menú (contraer todo, mostrar en el explorador de archivos).
 - Haz clic en un archivo de audio para oírlo. La tira de preescucha bajo la lista muestra su forma de onda. Haz clic en la tira para oír el archivo otra vez, o arrastra desde ella como si fuera el archivo.
 - El panel sobre la tira de preescucha muestra la fecha, el tamaño y la ruta del archivo seleccionado.
-- Se lista cada archivo de audio que LYNX SHARE puede cargar: WAV, AIFF, FLAC, OGG, MP3, WavPack, M4A y AAC. El filtro `Audio` y el menú Tipos de archivo usan la misma lista.
+- Se lista cada archivo de audio que LYNX SHARE puede cargar: WAV, AIFF, FLAC, OGG, Opus, audio WebM / Matroska, MP3, WavPack, M4A y AAC. El filtro `Audio` y el menú Tipos de archivo usan la misma lista.
 
 ## Usar un sample
 

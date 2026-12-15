@@ -39,7 +39,7 @@ Faites un clic droit sur un clip pour ses réglages.
 | `Mode de lancement` | `Déclencheur`, `Gate`, `Bascule` ou `Répétitions` |
 | `Legato (garder la position)` | Le clip reprend la position de lecture du clip joué avant lui sur cette piste |
 | `Boucle` | Actif : le clip se répète. Désactivé : il joue une fois, puis la piste s'arrête |
-| `Action suivante` | Ce qui se passe après le clip : deux actions avec une probabilité chacune, et le délai après lequel elles agissent |
+| `Action de suivi` | Ce qui se passe après le clip : deux actions avec une probabilité chacune, et le délai après lequel elles agissent |
 | `Créer une chaîne d'actions suivantes` | Avec plusieurs clips sélectionnés : chacun joue une fois et passe au suivant, et le dernier retourne au premier, comme dans Ableton Live |
 | `Delete` | Vide l'emplacement |
 

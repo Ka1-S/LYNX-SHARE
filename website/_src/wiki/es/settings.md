@@ -1,5 +1,5 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![La página General de la ventana Configuración, con las pestañas de página arriba](/assets/img/wiki/settings-general.webp)
@@ -72,7 +72,8 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Sustituir los plugins que faltan por equivalentes de LYNX SHARE` | Activado por defecto. Cuando un proyecto usa un plugin de terceros que no está instalado, se carga el sustituto de LYNX SHARE con ajustes equivalentes si tiene uno. El proyecto conserva el plugin original y lo vuelve a usar en cuanto se instala |
 | `Limitar el número de editores de plugins abiertos` | Se quedan abiertas como máximo 25 ventanas de editor de plugin. Activado por defecto |
 | `Informes de fallos` | Preguntar tras un fallo o cuelgue (por defecto), enviar siempre o no enviar nunca |
-| `Buscar actualizaciones automáticamente` | La comprobación de actualizaciones al arrancar, con `Buscar ahora` |
+| `Buscar actualizaciones automáticamente` | La comprobación de actualizaciones al arrancar, con `Buscar ahora`. Cuando falló la última comprobación automática, una línea debajo dice cuándo y por qué |
+| `Modo sin conexión (ninguna conexión de red)` | Sin comprobación de actualizaciones, envío de informes de fallos, descarga de modelos ni sesión en vivo, desde que lo activas y en cada arranque. El título de la ventana dice `(sin conexión)`, y los enlaces web se copian en lugar de abrir el navegador. `LYNX_OFFLINE=1` o `--offline` lo activan para una sola ejecución |
 
 ## Tema
 
@@ -119,8 +120,8 @@ La ventana Configuración tiene ocho páginas: Audio, MIDI, General, Tema, Archi
 | `Shift+drag a selected channel's volume or pan knob: every selected channel follows (LYNX)` | Activado. Con varios canales seleccionados en el Channel Rack, el control se mueve en cada uno de ellos |
 | `Los knobs y los interruptores de silencio de un canal seleccionado cambian todos los canales seleccionados (LYNX)` | Desactivado. Lo mismo sin `Shift`, también para un restablecimiento y el interruptor de silencio, como en el mixer de Ableton Live |
 | `Descargas recientes en el Browser (LYNX)` | Activado. El Browser lista los archivos de audio que llegan a tu carpeta Descargas, cada uno con un botón `Analizar`, y un aviso ofrece analizar uno nuevo. Consulta [Browser](/wiki/browser/#recent-downloads) |
-| `El audio soltado en el diseño Clip-launch sigue el tempo` | Activado. El audio soltado en el diseño Clip-launch se ajusta al tempo del proyecto (Auto-warp), en el mismo paso de deshacer que la acción de soltar |
-| `El audio soltado en la Playlist sigue el tempo (diseño Pattern, LYNX)` | Desactivado. Lo mismo en el diseño Pattern, donde FL Studio deja el clip soltado tal como está |
+| `El audio soltado en el diseño de lanzamiento de clips sigue el tempo` | Activado. El audio soltado en el diseño Clip-launch se ajusta al tempo del proyecto (Auto-warp), en el mismo paso de deshacer que la acción de soltar |
+| `El audio soltado en la Playlist sigue el tempo (diseño Patrón, LYNX)` | Desactivado. Lo mismo en el diseño Pattern, donde FL Studio deja el clip soltado tal como está |
 
 ## Proyecto
 
@@ -168,13 +169,13 @@ LYNX SHARE guarda parte del trabajo en disco para que la siguiente reproducción
 | Copias decodificadas de samples que no son WAV, para una reproducción rápida | La misma carpeta `LYNX-cache` | Se recorta a 3/4 de 2 GB cuando supera 2 GB, empezando por las más antiguas |
 | Imágenes de formas de onda (`wavecache`) | Carpeta de caché de LYNX SHARE (abajo) | Como máximo 600 archivos; los más antiguos se van primero |
 | Imágenes de plugins para la lista de plugins (`plugin-thumbs`) | Carpeta de caché de LYNX SHARE | Pequeño |
-| Sonido extraído de un vídeo, M4A / AAC decodificado a WAV y pitidos de ADR (`video-audio`, `adr`) | Carpeta de caché de LYNX SHARE | Sin límite |
+| Sonido extraído de un video, M4A / AAC decodificado a WAV y pitidos de ADR (`video-audio`, `adr`) | Carpeta de caché de LYNX SHARE | Sin límite |
 
 La carpeta de caché de LYNX SHARE es `~/.cache/LYNX` en Linux (o bajo `$XDG_CACHE_HOME`), `~/Library/Caches/LYNX` en macOS, y la carpeta de configuración `LYNX` en Windows (`%APPDATA%\LYNX`).
 
 El recorte se ejecuta una vez por sesión, en segundo plano. También se eliminan los archivos temporales sobrantes de la caché de estiramiento que tengan más de una hora.
 
-Ten cuidado con un caso: cuando envías el sonido de un vídeo a la Playlist, el proyecto apunta al WAV extraído en `video-audio`. No vacíes esa carpeta mientras un proyecto la use. `Archivo › Reunir todo y guardar` copia esos archivos dentro del proyecto.
+Ten cuidado con un caso: cuando envías el sonido de un video a la Playlist, el proyecto apunta al WAV extraído en `video-audio`. No vacíes esa carpeta mientras un proyecto la use. `Archivo › Reunir todo y guardar` copia esos archivos dentro del proyecto.
 
 ## Limpiar un proyecto
 

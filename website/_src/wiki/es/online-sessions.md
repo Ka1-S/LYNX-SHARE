@@ -1,5 +1,5 @@
 ---
-source: 7c87f88c07
+source: 7a067620a3
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Hay dos formas de trabajar en un proyecto con otras personas, y las dos están en `Archivo › Sesión online`. Un paquete es un archivo que envías a un amigo, y él te devuelve una parte. No necesita red, cuenta ni servidor. Una sesión en vivo conecta a todos por internet a través del relay de LYNX SHARE, y cada cambio llega a todos. En un proyecto participan hasta 4 personas, tú incluido.
@@ -70,6 +70,8 @@ El menú `Archivo › Sesión online` tiene estos comandos mientras hay una sesi
 | `Terminar sesión en vivo` | Para el anfitrión. Todos salen y el código deja de funcionar |
 | `Salir de la sesión en vivo` | Para un invitado. Tu parte del proyecto se queda contigo |
 
+El chat guarda los últimos 300 mensajes. Quien se une tarde, o vuelve tras perder la conexión, los recibe del anfitrión. El chat no se guarda con el proyecto: cuando la sesión termina desaparece, así que copia lo que quieras conservar antes.
+
 En `Personas y permisos...`, cada persona recibe uno de cuatro roles: `Sus propios canales, patrones, inserts y filas`, `Sus propias partes + tempo y ajustes del proyecto`, `Todo` o `Solo escuchar (sin ediciones)`. Quitar un permiso nunca borra nada. La quinta opción, `Quitar de la sesión`, saca a la persona de la sesión. Por defecto, la sesión recibe entonces un código de invitación nuevo para quien se una de ahora en adelante, y quienes siguen dentro continúan; `Mantener el mismo código` conserva el anterior.
 
 ### Límites del chat
@@ -102,7 +104,7 @@ Un invitado hace esto:
 
 1. Abre el menú de plugins de uno de tus canales o ranuras de efecto. Los plugins compartidos aparecen primero, bajo `En el equipo de <host>`.
 2. Elige uno. Su ventana lista los parámetros del plugin como deslizadores, con `Buscar parámetros`.
-3. Añade notas y mueve los deslizadores. La ventana muestra `Updating...` mientras el ordenador del anfitrión renderiza, y luego `Al día`.
+3. Añade notas y mueve los deslizadores. La ventana muestra `Actualizando...` mientras el ordenador del anfitrión renderiza, y luego `Al día`.
 
 - El plugin se queda en el ordenador del anfitrión y funciona con la licencia del anfitrión. LYNX SHARE nunca envía el plugin, sus archivos, sus presets ni su licencia.
 - El invitado oye un render que sigue las notas y los valores al cabo de un momento. No se toca en directo, y el invitado no recibe la ventana propia del plugin.
@@ -116,7 +118,7 @@ Coste y límites:
 - Los movimientos de los deslizadores de un invitado se reúnen y se escriben unas cuantas veces por segundo, no con cada movimiento del ratón. El anfitrión acepta como máximo 40 cambios de parámetro por segundo de cada invitado, con una breve ráfaga de hasta 120. Pasado eso, los cambios se rechazan hasta que se recupera el margen, así que un barrido muy rápido puede llegar a saltos.
 - El anfitrión puede compartir como máximo 32 plugins a la vez. Un plugin lista como máximo 1024 parámetros.
 - Al anfitrión solo viajan notas, automatización y valores de parámetros de 0 a 1. El estado guardado del propio plugin, sus presets y sus archivos no.
-- El invitado oye un render, así que un cambio se oye al cabo de un momento. El editor muestra `Tocado por <host>`, y su línea de estado muestra `Updating...` mientras el anfitrión renderiza.
+- El invitado oye un render, así que un cambio se oye al cabo de un momento. El editor muestra `Tocado por <host>`, y su línea de estado muestra `Actualizando...` mientras el anfitrión renderiza.
 
 ## Qué pasa por la red
 
@@ -135,6 +137,7 @@ Una sesión en vivo se conecta solo mientras estás en una. Todo pasa por el rel
 - La versión de Linux puede alojar una sesión en vivo desde la 0.1.26.
 - En una sesión en vivo, deshacer y rehacer solo recuperan tus propias ediciones.
 - Cualquiera con el código de invitación puede pedir unirse, pero solo después de que el anfitrión lo deje entrar.
+- En el modo sin conexión (`Opciones › Configuración general...`, `Modo sin conexión`) LYNX SHARE no se conecta, así que no puedes iniciar ni unirte a una sesión en vivo. Enviar un proyecto como paquete sigue funcionando.
 
 ## Relacionado
 

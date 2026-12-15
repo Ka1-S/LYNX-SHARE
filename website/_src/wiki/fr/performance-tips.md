@@ -41,7 +41,7 @@ Dans `Options › Réglages audio...`, un `Taille du tampon` plus grand donne pl
 
 `Rendu anticipé (moins de CPU avec de petits tampons)` se trouve dans la section `CPU` de `Options › Réglages audio...`. C'est activé par défaut. Les pistes que personne ne joue en direct sont rendues un peu à l'avance sur un autre thread, si bien qu'un projet lourd tient avec un petit buffer. Les entrées, les canaux que vous jouez et tout ce qu'ils alimentent restent en temps réel. Une modification sur l'une des autres pistes peut s'entendre avec jusqu'à 25 ms de retard environ. Si cela vous gêne, désactivez-le.
 
-`Traitement multithread des générateurs` et `Traitement multithread du mixeur` sont dans la même section. Ils peuvent augmenter les performances du CPU sur un ordinateur à plusieurs cœurs.
+`Traitement multithread des générateurs` et `Traitement multithread du Mixer` sont dans la même section. Ils peuvent augmenter les performances du CPU sur un ordinateur à plusieurs cœurs.
 
 ## Quelle est l'ampleur de la différence ?
 

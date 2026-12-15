@@ -15,7 +15,7 @@ source: 3ba7f34aad
 ![La guía How to use del Mixer](/assets/img/learn/help-and-tips-2.webp)
 
 1. El menú de cada ventana principal (la flecha de arriba a la izquierda: Playlist, Channel rack, Piano roll, Mixer, Browser y las demás) termina con `Cómo usar esto...`: una guía corta de la ventana y sus primeros pasos. `Ayuda › Cómo usar...` las lista todas.
-2. `Ver el tutorial` abre el vídeo de la ventana en lynx-share.com.
+2. `Ver el tutorial` abre el video de la ventana en lynx-share.com.
 3. El menú `Ayuda` también tiene `Primeros pasos`, el `Tour de la primera canción`, `Tutoriales (lynx-share.com/learn)...`, `Manual (wiki)...`, `Preguntas frecuentes y solución de problemas...` y `Novedades de esta versión...`.
 4. ¿Algo salió mal? `Ayuda › Informar de un problema...` envía un informe; tras un cierre inesperado, el siguiente inicio pregunta si quieres enviar uno.
 

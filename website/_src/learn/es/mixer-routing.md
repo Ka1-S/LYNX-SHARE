@@ -8,7 +8,7 @@ En el Diseño Pattern una pista de la Playlist no es una pista del Mixer: la pis
 - Las pistas de la Playlist solo contienen clips. Un clip suena por las pistas del Mixer de sus canales, esté donde esté.
 - Cada canal del Channel Rack suena en la pista del Mixer cuyo número está en su casilla de ruta, entre los controles y su nombre. Arrastra la casilla para cambiarla; `Ctrl+L` da pistas libres del Mixer a los canales seleccionados.
 - Tres lugares te dicen adónde va un sonido: la casilla de ruta en el Channel Rack, la indicación al señalar la cabecera de una pista de la Playlist y la indicación de una pista del Mixer, que lista los canales que suenan en ella.
-- ¿Quieres emparejarlas? `Vincular pistas de la Playlist a pistas del mezclador` en el menú de la Playlist vincula la pista 1 a la pista 1 del Mixer, la pista 2 a la pista 2 del Mixer y así sucesivamente, en el proyecto actual.
+- ¿Quieres emparejarlas? `Vincular pistas de la Playlist a pistas del Mixer` en el menú de la Playlist vincula la pista 1 a la pista 1 del Mixer, la pista 2 a la pista 2 del Mixer y así sucesivamente, en el proyecto actual.
 
 ## Selecciona una pista
 

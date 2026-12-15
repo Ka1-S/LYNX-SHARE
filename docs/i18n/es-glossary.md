@@ -176,3 +176,8 @@ units (Hz, kHz, dB, ms, %, st, ct), note names (C4, F#).
 | L / R (stereo sides) | I / D | the standalone key "L" stays "L" |
 | video | video | neutral form (not "vídeo") |
 | Delete key / Backspace key (plain text) | Supr / Retroceso | bracketed tags such as [Backspace] stay |
+| Sample browser (FL's second Browser) / Loop Browser | Browser de samples / Browser de loops | the LYNX Browser keeps its name; "navegador" only for the web browser, "explorador de archivos" for the system's file browser |
+| Pattern layout / Clip-launch layout / Simple layout | diseño Patrón / diseño de lanzamiento de clips / diseño Simple | as the workflow names in Settings (round 190zc) |
+| low-pass / high-pass / all-pass | paso bajo / paso alto / paso todo | not "pasa bajos" |
+| Follow Action (Live) | Acción de seguimiento | |
+| English left on purpose | — | [english-kept/es.txt](english-kept/es.txt) lists the entries that stay in English (names, plugin parameters, units) |

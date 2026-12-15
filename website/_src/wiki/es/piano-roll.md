@@ -94,7 +94,7 @@ Consulta también [Grabar notas](/wiki/recording/#recording-notes).
 
 ## Probabilidad y rango de velocity
 
-Cada nota tiene una Chance y un Velocity range. Chance es cuán probable es que la nota suene cada vez que le toca. Velocity range deja que su velocity varíe entre la velocity de la nota y esa velocity más el rango. Elige `Probabilidad` o `Rango de velocity (LYNX)` en la caja de carril para editarlos. `Herram. › Probabilidad (LYNX)` en el menú del Piano Roll agrupa las notas seleccionadas para que suenen todas o solo una de ellas, y tiene `Restablecer probabilidad y rango de velocity`.
+Cada nota tiene una Chance y un Velocity range. Chance es cuán probable es que la nota suene cada vez que le toca. Velocity range deja que su velocity varíe entre la velocity de la nota y esa velocity más el rango. Elige `Probabilidad` o `Rango de velocidad (LYNX)` en la caja de carril para editarlos. `Herram. › Probabilidad (LYNX)` en el menú del Piano Roll agrupa las notas seleccionadas para que suenen todas o solo una de ellas, y tiene `Restablecer probabilidad y rango de velocidad`.
 
 ## Herramientas de notas
 
