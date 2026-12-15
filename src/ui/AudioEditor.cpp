@@ -6642,7 +6642,7 @@ juce::PopupMenu AudioEditor::mainMenu()
         const auto t = gateThreshold();
         edit (tr ("Trim side noise"), [t] (ae::Document& d, ae::Range r) { ae::trimSideNoise (d, r, t); });
     });
-    tools.addItem (tr ("Trim all noise && slice up"), has, false, [this] {
+    tools.addItem (tr ("Trim all noise & slice up") /* (FL's && is Delphi's escape; JUCE menus show it as written) */, has, false, [this] {
         const auto t = gateThreshold();
         int n = 0;
         edit (tr ("Trim all noise & slice up"), [t, &n] (ae::Document& d, ae::Range r) { n = ae::trimNoiseAndSlice (d, r, t); });
