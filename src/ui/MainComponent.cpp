@@ -514,6 +514,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     PianoRollComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
     PlaylistComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); };
     ChannelRackComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yl)
+    MixerStrips::keysHere = [this] { return focusContext() == keys::Context::mixer; }; // (round 190zg-b, C-mixer f869ab: the focus ring)
     SimpleDock::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yv, aca108)
     // round 190yl (C-controlMenu 846138): Live's Edit MIDI Map / Edit Key Map in a control's menu (Clip-launch)
     ui::onValueMenuEditMap = [this] (bool keyMode, const AutomationTarget& target) {
@@ -984,6 +985,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     ui::setHint (rackPatternSelector, tr ("Pattern the Channel Rack edits: [LMB] on the name: the list of patterns, on the arrows: previous / next  [Wheel] step") + "  " + tr ("[LMB] drag up / down: step through the patterns"));
     rackTitleTools.addAndMakeVisible (rackPatternSelector);
     rackTitleTools.addAndMakeVisible (rackFilterBox);
+    rackTitleTools.addAndMakeVisible (rackNameGrip); // (round 190zg-b, rack-0183)
     rackTitleTools.addAndMakeVisible (swingSlider);
     // the pattern length in bars (issue #12)
     rackLengthBox.onSet = [this] (int bars) {
@@ -1019,6 +1021,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         };
         place (rackPatternSelector, rackPatternSelectorWidth, 0, 3);
         place (rackFilterBox, rackFilterBoxWidth, 6, 3);
+        place (rackNameGrip, ui::RackNameGrip::width, 4, 3); // (round 190zg-b, rack-0183: FL's splitter, after the filter box)
         place (swingSlider, 26, 4, 0, true);
         place (rackLengthBox, rackLengthBoxWidth, 4, 3);
         // issue #461 (round 190xm): the buttons as tall as the boxes beside them (24 px, centred), not 28 px from the top
@@ -1674,6 +1677,7 @@ MainComponent::~MainComponent()
     PianoRollComponent::shortcutText = nullptr;
     PlaylistComponent::shortcutText = nullptr;
     ChannelRackComponent::shortcutText = nullptr;
+    MixerStrips::keysHere = nullptr; // (round 190zg-b)
     SimpleDock::shortcutText = nullptr; // (round 190yv)
     ui::onValueMenuEditMap = nullptr;
     mapmode::onEditMap = nullptr; // (round 190yz)
@@ -3515,6 +3519,29 @@ bool MainComponent::keyFromPluginView (const juce::KeyPress& key, bool optionOn)
 // Round 190on (research190oe P2): the command palette (Ctrl+Shift+Y, "?" and the toolbar's magnifier) — the same box
 // with the main menus' items, the LYNX extras' switches, the Settings pages and the recent projects too. Built on every
 // open (menus show what can run now; nothing is kept while the box is closed).
+// round 190zg-b (K-a11yKeyboard 8571de): each shown panel's context menu for its selection (ui::ContextMenuTarget::
+// contextMenuForPalette) under "<panel> > <what>"
+void MainComponent::addContextMenusToPalette (std::vector<PaletteItem>& items)
+{
+    const std::pair<ui::ContextMenuTarget*, const char*> targets[] = { { &rack, TR_NOOP ("Channel Rack") }, { &playlist, TR_NOOP ("Playlist") },
+                                                                       { &pianoRoll, TR_NOOP ("Piano Roll") }, { &mixer, TR_NOOP ("Mixer") },
+                                                                       { &browser, TR_NOOP ("Browser") } };
+    for (const auto& [target, name] : targets)
+    {
+        // (shown in this window: it and every parent up to here visible; isShowing() also needs the window on screen)
+        auto* component = dynamic_cast<juce::Component*> (target);
+        auto shown = component != nullptr && isParentOf (component);
+        for (auto* c = component; shown && c != nullptr && c != this; c = c->getParentComponent())
+            shown = c->isVisible();
+        if (! shown)
+            continue;
+        juce::String title;
+        const auto menu = target->contextMenuForPalette (title);
+        if (menu.getNumItems() > 0)
+            addMenuItems (items, menu, tr (name) + " > " + (title.isEmpty() ? tr ("Selection") : title)); // (apart from the panel menu's own rows)
+    }
+}
+
 std::vector<PaletteItem> MainComponent::commandPaletteItems()
 {
     std::vector<PaletteItem> items;
@@ -3554,6 +3581,10 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
             addPanelMenuItems (panel, own);
             addMenuItems (items, own, tr (name));
         }
+        // round 190zg-b (K-a11yKeyboard 8571de): the right-click menus of what is selected (the Channel rack's channel, the
+        // Playlist's clip, the Piano roll's notes, the Mixer's track, the Browser's file), as Shift+F10 / the Menu key open
+        // them: their items run the same code, so no context-menu entry needs the mouse
+        addContextMenusToPalette (items);
     }
     // 3. the LYNX extras' switches, as Settings › LYNX extras switches them
     for (const auto& x : extras::items)
@@ -3697,6 +3728,13 @@ bool MainComponent::runAction (const std::string& id)
     if (actionFilterForCheck != nullptr && ! actionFilterForCheck (id))
         return true;
     auto is = [&id] (const char* name) { return id == name; };
+
+    // round 190zg-b: the Audio editor's and the Tracker's own actions (their windows run them on their keys; the command
+    // palette and a key the main window gets run them on the editor that has the focus, else the one used last)
+    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::audioEditor)
+        return audioEditorKeyAction (id);
+    if (const auto* own = keys::findAction (id); own != nullptr && own->context == keys::Context::tracker)
+        return trackerKeyAction (id);
 
     if (id == "simple.touchMode") // round 190pm (P23, LYNX extra): View › Touch mode (Simple layout)
     {
@@ -4826,6 +4864,10 @@ void MainComponent::loadUiSettings()
             ChannelRackComponent::nameAlignLeft = on;
         else if (key == "rackPreviewMute") // round 190mk (DE-33): FL's "Show a mute button on the piano roll preview"
             ChannelRackComponent::previewMuteButton = on;
+        else if (key == "rackFocusOnPlayback") // round 190zg-b (rack-0117): FL's "Focus selected channel on playback"
+            ChannelRackComponent::focusOnPlayback = on;
+        else if (key == "rackAutoResize") // round 190zg-b (rack-0101..0104): FL's Auto resize (0 off, 1 minimum, 2 maximum height)
+            ChannelRackComponent::autoResize = juce::jlimit (0, 2, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "tapperApplyTempo") // round 190ta: FL 25.2.5 remembers the tempo tapper's Apply tempo
             tempoTapperApplyTempo() = on;
         else if (key == "notesMode") // round 190tj: the Notes window's mode (itemnotes::Kind) and whether it floats
@@ -5341,6 +5383,8 @@ void MainComponent::saveUiSettings()
                                       + "\nrackNameAlignLeft=" + juce::String (ChannelRackComponent::nameAlignLeft ? 1 : 0)
                                       + "\nrackButtonWidth=" + juce::String (ChannelRackComponent::buttonWidthPercent)
                                       + "\nrackPreviewMute=" + juce::String (ChannelRackComponent::previewMuteButton ? 1 : 0)
+                                      + "\nrackFocusOnPlayback=" + juce::String (ChannelRackComponent::focusOnPlayback ? 1 : 0)
+                                      + "\nrackAutoResize=" + juce::String (ChannelRackComponent::autoResize)
                                       + "\ntapperApplyTempo=" + juce::String (tempoTapperApplyTempo() ? 1 : 0)
                                       + "\nnotesMode=" + juce::String (NotesPanel::lastMode) + "\nnotesFloating=" + juce::String (NotesPanel::lastFloating ? 1 : 0)
                                       + "\naudioTrackControls=" + juce::String (PlaylistComponent::showAudioTrackControls ? 1 : 0)
@@ -5769,7 +5813,10 @@ void MainComponent::fitChannelRack (bool width)
     const auto maxWidth = juce::jmin (juce::jmax (300, workspace.getWidth() - 16 - workspace.getPanelBounds (Panel::channelRack).getX() - scrollbar - 8), rack.widthForSteps (16));
     const auto contentWidth = juce::jmin (rack.naturalWidth(), maxWidth); // the ghost steps only fill a wider rack
     const auto needsHorizontal = rack.naturalWidth() > contentWidth;
-    workspace.fitPanelContent (Panel::channelRack, width ? contentWidth + scrollbar : 0, rack.getHeight() + (needsHorizontal ? scrollbar : 0));
+    // round 190zg-b (rack-0103): FL's Auto resize › Maximum height: the desktop's height (fitPanelContent keeps it inside)
+    const auto height = ChannelRackComponent::autoResize == ChannelRackComponent::autoResizeMaximum ? workspace.getHeight()
+                                                                                                     : rack.getHeight() + (needsHorizontal ? scrollbar : 0);
+    workspace.fitPanelContent (Panel::channelRack, width ? contentWidth + scrollbar : 0, height);
     fittedChannelCount = (int) engine.getSong().channels.size();
 }
 
@@ -6978,6 +7025,28 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
             action (menu, "rack.restretchAll", tr ("Restretch all"), restretchableChannels (engine.getSong()) > 0);
             menu.addSectionHeader (tr ("Options")); // (FL's SSMenu: "Mute removed steps" is in its Options part)
             {
+                // FL's "Auto resize" › Off / Minimum height / Maximum height, a line, Resize now (round 190zg-b, rack-0101..0104;
+                // captures fl28c.png, fl29-31-rack-submenus.png: radio items, Minimum height ticked; Resize now greyed while Off)
+                juce::PopupMenu resize;
+                const auto mode = ChannelRackComponent::autoResize;
+                const auto setMode = [this] (int m) {
+                    ChannelRackComponent::autoResize = m;
+                    if (m != ChannelRackComponent::autoResizeOff)
+                        fitChannelRack (false);
+                    saveUiSettings();
+                };
+                resize.addItem (juce::PopupMenu::Item (tr ("Off")).setTicked (mode == ChannelRackComponent::autoResizeOff)
+                                    .setAction ([setMode] { setMode (ChannelRackComponent::autoResizeOff); }));
+                resize.addItem (juce::PopupMenu::Item (tr ("Minimum height")).setTicked (mode == ChannelRackComponent::autoResizeMinimum)
+                                    .setAction ([setMode] { setMode (ChannelRackComponent::autoResizeMinimum); }));
+                resize.addItem (juce::PopupMenu::Item (tr ("Maximum height")).setTicked (mode == ChannelRackComponent::autoResizeMaximum)
+                                    .setAction ([setMode] { setMode (ChannelRackComponent::autoResizeMaximum); }));
+                resize.addSeparator();
+                resize.addItem (juce::PopupMenu::Item (tr ("Resize now")).setEnabled (mode != ChannelRackComponent::autoResizeOff)
+                                    .setAction ([this] { fitChannelRack (false); }));
+                menu.addSubMenu (tr ("Auto resize"), resize);
+            }
+            {
                 // FL's "Channel button width" › 100 % ... 400 %, Custom (N%), Size to fit (round 190mk, DE-39; capture 190mk
                 // A2.1: radio items, before "Channel name alignment")
                 juce::PopupMenu widths;
@@ -7020,6 +7089,12 @@ void MainComponent::addPanelMenuItems (Panel panel, juce::PopupMenu& menu)
                 align.addItem (juce::PopupMenu::Item (tr ("Center")).setTicked (! ChannelRackComponent::nameAlignLeft).setAction ([set] { set (false); }));
                 menu.addSubMenu (tr ("Channel name alignment"), align);
             }
+            // FL 2026's next item but one (round 190zg-b, rack-0117; capture fl28c.png: after "Colorful channel controls",
+            // before "Mute removed steps"; off by default)
+            menu.addItem (tr ("Focus selected channel on playback"), true, ChannelRackComponent::focusOnPlayback, [this] {
+                ChannelRackComponent::focusOnPlayback = ! ChannelRackComponent::focusOnPlayback;
+                saveUiSettings();
+            });
             menu.addItem (tr ("Mute removed steps"), true, ChannelRackComponent::muteRemovedSteps, [this] {
                 ChannelRackComponent::muteRemovedSteps = ! ChannelRackComponent::muteRemovedSteps;
                 saveUiSettings();
@@ -9265,7 +9340,12 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
         rackLoopButton.setToggleState (rack.isLoopingOn(), juce::dontSendNotification);
 
     if ((int) song.channels.size() != fittedChannelCount && fittedChannelCount >= 0) // a row was added or removed
-        fitChannelRack (false);
+    {
+        if (ChannelRackComponent::autoResize == ChannelRackComponent::autoResizeOff) // (round 190zg-b, rack-0101: FL's Auto resize › Off)
+            fittedChannelCount = (int) song.channels.size();
+        else
+            fitChannelRack (false);
+    }
 
     refreshKeyPanel(); // (undo, another project; cheap: it repaints only on a change)
     if (namesChanged || ! boxShowsCurrent || std::abs (swingSlider.getValue() - song.swing) > 1e-6)
@@ -15045,6 +15125,8 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                                     : b.context == keys::Context::mixer       ? "Mixer"
                                     : b.context == keys::Context::playlist    ? "Playlist"
                                     : b.context == keys::Context::pianoRoll   ? "Piano roll"
+                                    : b.context == keys::Context::audioEditor ? "Audio editor" // (round 190zg-b)
+                                    : b.context == keys::Context::tracker     ? "Tracker"
                                                                                : "Channel rack")
                      << ")";
             functionKeys.push_back ({ juce::String (keys::displayString (b.chord)), text });

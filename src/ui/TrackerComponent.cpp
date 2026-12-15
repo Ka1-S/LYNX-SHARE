@@ -1514,10 +1514,10 @@ TrackerComponent::TrackerComponent (AudioEngine& e, bool compactIn) : engine (e)
     i.octaveUp.onClick = [this] { octave = std::min (maxOctave, octave + 1); impl->settingsChanged(); };
     i.stepDown.onClick = [this] { editStep = std::max (0, editStep - 1); impl->settingsChanged(); };
     i.stepUp.onClick = [this] { editStep = std::min (maxEditStep, editStep + 1); impl->settingsChanged(); };
-    i.octaveDown.setTooltip (tr ("Octave down (Numpad /)"));
-    i.octaveUp.setTooltip (tr ("Octave up (Numpad *)"));
-    i.stepDown.setTooltip (tr ("Edit step down (Ctrl+Numpad /): rows the cursor moves after an entry"));
-    i.stepUp.setTooltip (tr ("Edit step up (Ctrl+Numpad *)"));
+    i.octaveDown.setTooltip (trKeys ("Octave down ({0})", { ui::keytext::action ("tracker.octaveDown") }));
+    i.octaveUp.setTooltip (trKeys ("Octave up ({0})", { ui::keytext::action ("tracker.octaveUp") }));
+    i.stepDown.setTooltip (trKeys ("Edit step down ({0}): rows the cursor moves after an entry", { ui::keytext::action ("tracker.editStepDown") }));
+    i.stepUp.setTooltip (trKeys ("Edit step up ({0})", { ui::keytext::action ("tracker.editStepUp") }));
     i.hexButton.setTooltip (tr ("Show the values in hexadecimal or decimal"));
     i.hexButton.onClick = [this] {
         hex = ! hex;
@@ -1531,7 +1531,7 @@ TrackerComponent::TrackerComponent (AudioEngine& e, bool compactIn) : engine (e)
     i.editButton.setComponentID (compact ? "simple.dock.tracker.edit" : "tracker.edit"); // (round 190pg: --demo)
     i.editButton.setClickingTogglesState (true);
     i.editButton.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent);
-    i.editButton.setTooltip (tr ("Edit (Ctrl+E here): the typing keys write notes at the cursor; off, they only play"));
+    i.editButton.setTooltip (trKeys ("Edit ({0} here): the typing keys write notes at the cursor; off, they only play", { ui::keytext::action ("tracker.edit") }));
     i.editButton.onClick = [this] {
         impl->editOn = impl->editButton.getToggleState();
         impl->endValueEntry();
@@ -1572,6 +1572,8 @@ TrackerComponent::TrackerComponent (AudioEngine& e, bool compactIn) : engine (e)
 
 TrackerComponent::~TrackerComponent()
 {
+    if (lastActive == this)
+        lastActive = nullptr;
     engine.removeChangeListener (this);
     impl->endValueEntry();
     impl->preview.releaseAll();
@@ -1916,10 +1918,12 @@ void TrackerComponent::paint (juce::Graphics& g)
     {
         const auto area = i.hintArea();
         const auto text = i.hintText();
-        // round 190yv (C-tracker 0ab5c1): the play key from the key map (Space unless the user moved it); the other keys
-        // are the tracker's own (keyPressed), in the platform's names through tr()
-        const auto legend = trKeys ("Keys: Z-M / Q-P notes (the typing keyboard), 1 OFF, 0-9 A-F values, Del clear, Insert / Backspace rows, Tab next track, Ctrl+Up/Down transpose, {0} play",
-                                    { ui::keytext::action ("transport.playStop") });
+        // round 190yv / 190zg-b (C-tracker 0ab5c1): the keys from the key map (the Tracker's actions and the play key), so a
+        // remap shows here; the note / value keys are the typing keyboard's and the tracker's own
+        const auto legend = trKeys ("Keys: Z-M / Q-P notes (the typing keyboard), 1 OFF, 0-9 A-F values, {1} clear, {2} / {3} rows, {4} next track, {5} / {6} transpose, {0} play",
+                                    { ui::keytext::action ("transport.playStop"), ui::keytext::action ("tracker.clear"), ui::keytext::action ("tracker.insertRow"),
+                                      ui::keytext::action ("tracker.deleteRow"), ui::keytext::action ("tracker.nextTrack"), ui::keytext::action ("tracker.transposeUp"),
+                                      ui::keytext::action ("tracker.transposeDown") });
         std::uint64_t signature = 0;
         if (wholePixels && i.useChunks && ui::paintCache())
         {
@@ -1953,6 +1957,7 @@ bool TrackerComponent::keyPressed (const juce::KeyPress& key)
     if (ui::isMenuKey (key))
         return openContextMenuFromKeyboard();
     auto& i = *impl;
+    lastActive = this;
     i.refresh(); // (round 190rb: a key can come before the song's change message; the layout must be the song's)
     const auto& l = layout;
     const auto code = key.getKeyCode();
@@ -1962,39 +1967,18 @@ bool TrackerComponent::keyPressed (const juce::KeyPress& key)
     const auto alt = mods.isAltDown();
     const auto before = cursor;
 
-    // the editor's own toggles
-    if (ctrl && ! alt && (code == 'E' || code == 'e'))
-    {
-        i.editOn = ! i.editOn;
-        i.updateToolbar();
-        i.endValueEntry();
-        repaint();
-        return true;
-    }
-    if (code == juce::KeyPress::numberPadMultiply || code == juce::KeyPress::numberPadDivide)
-    {
-        const auto up = code == juce::KeyPress::numberPadMultiply;
-        if (ctrl)
-            editStep = std::clamp (editStep + (up ? 1 : -1), 0, maxEditStep);
-        else
-            octave = std::clamp (octave + (up ? 1 : -1), minOctave, maxOctave);
-        i.settingsChanged();
-        return true;
-    }
+    // round 190zg-b (ledger C-tracker 0ab5c1): the command keys are key-map actions of the Tracker (Settings › Manage shortcuts ›
+    // "Tracker", core/KeyMap.cpp); the legend and the menus show their keys. Moving the cursor and typing stay below.
+    if (const auto id = ui::keytext::map().find (chordFromKeyPress (key), keys::Context::tracker, false); ! id.empty())
+        if (const auto* a = keys::findAction (id); a != nullptr && a->context == keys::Context::tracker && runKeyAction (id))
+            return true;
     if (l.tracks.empty())
         return false;
 
     // moving
     if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey)
     {
-        const auto dir = code == juce::KeyPress::upKey ? -1 : 1;
-        if (ctrl) // transpose the selection (or the note at the cursor): a semitone, Shift an octave
-        {
-            const auto s = i.selection();
-            i.edit ([&] (Pattern& p) { return tracker::transpose (p, l, s, -dir * (shift ? 12 : 1)); });
-            return true;
-        }
-        i.moveCursorRows (dir, shift);
+        i.moveCursorRows (code == juce::KeyPress::upKey ? -1 : 1, shift);
         return true;
     }
     if (code == juce::KeyPress::pageUpKey || code == juce::KeyPress::pageDownKey)
@@ -2007,84 +1991,11 @@ bool TrackerComponent::keyPressed (const juce::KeyPress& key)
         i.moveCursorRows (code == juce::KeyPress::homeKey ? -cursor.row : l.rows - 1 - cursor.row, shift);
         return true;
     }
-    if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey)
+    if ((code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey) && ! alt)
     {
         i.endValueEntry();
-        if (alt) // a note column more / less on the cursor's track (for chords)
-        {
-            const auto& track = l.tracks[(std::size_t) cursor.track];
-            auto& extra = i.extraColumns[track.channels.front()];
-            extra = std::max (0, extra + (code == juce::KeyPress::rightKey ? 1 : -1));
-            i.refresh (true);
-            repaint();
-            return true;
-        }
         cursor = moveHorizontal (l, i.shown, cursor, code == juce::KeyPress::rightKey ? 1 : -1);
         i.cursorMoved (before, shift);
-        return true;
-    }
-    if (code == juce::KeyPress::tabKey)
-    {
-        i.endValueEntry();
-        cursor.track = std::clamp (cursor.track + (shift ? -1 : 1), 0, (int) l.tracks.size() - 1);
-        cursor.column = 0;
-        cursor.field = Field::note;
-        i.cursorMoved (before, false);
-        return true;
-    }
-    if (ctrl && (code == 'A' || code == 'a'))
-    {
-        anchor = cursor;
-        anchor.track = 0, anchor.column = 0, anchor.row = 0;
-        cursor.track = (int) l.tracks.size() - 1;
-        cursor.column = l.tracks.back().noteColumns - 1;
-        cursor.row = l.rows - 1;
-        hasSelection = true;
-        repaint();
-        return true;
-    }
-    if (ctrl && (code == 'C' || code == 'c' || code == 'X' || code == 'x'))
-    {
-        i.copySelection (code == 'X' || code == 'x');
-        return true;
-    }
-    if (ctrl && (code == 'V' || code == 'v'))
-    {
-        i.pasteHere();
-        return true;
-    }
-    if (ctrl && (code == 'I' || code == 'i'))
-    {
-        const auto s = i.selection();
-        i.edit ([&] (Pattern& p) { return interpolateVolume (p, l, s); });
-        return true;
-    }
-    if (code == juce::KeyPress::deleteKey && ! ctrl)
-    {
-        if (hasSelection)
-        {
-            const auto s = i.selection();
-            i.edit ([&] (Pattern& p) { return tracker::erase (p, l, s); });
-            hasSelection = false;
-            return true;
-        }
-        const auto c = cursor;
-        i.edit ([&] (Pattern& p) { return clearCell (p, l, c); });
-        if (i.editOn)
-            i.advance();
-        return true;
-    }
-    if (code == juce::KeyPress::insertKey && ! ctrl)
-    {
-        const auto c = cursor;
-        i.edit ([&] (Pattern& p) { return insertRow (p, l, c.track, c.row); });
-        return true;
-    }
-    if (code == juce::KeyPress::backspaceKey && ! ctrl && cursor.row > 0)
-    {
-        const auto c = cursor;
-        i.edit ([&] (Pattern& p) { return deleteRow (p, l, c.track, c.row - 1); });
-        i.moveCursorRows (-1);
         return true;
     }
     if (code == juce::KeyPress::escapeKey && hasSelection)
@@ -2142,6 +2053,132 @@ bool TrackerComponent::keyPressed (const juce::KeyPress& key)
     return false;
 }
 
+// round 190zg-b: the Tracker's key-map actions, the code its keys ran before (keyPressed); false when there is nothing to act on
+bool TrackerComponent::runKeyAction (const std::string& id)
+{
+    auto& i = *impl;
+    i.refresh();
+    const auto& l = layout;
+    auto is = [&id] (const char* name) { return id == name; };
+    if (is ("tracker.edit"))
+    {
+        i.editOn = ! i.editOn;
+        i.updateToolbar();
+        i.endValueEntry();
+        repaint();
+        return true;
+    }
+    if (is ("tracker.octaveUp") || is ("tracker.octaveDown") || is ("tracker.editStepUp") || is ("tracker.editStepDown"))
+    {
+        const auto up = is ("tracker.octaveUp") || is ("tracker.editStepUp");
+        if (is ("tracker.editStepUp") || is ("tracker.editStepDown"))
+            editStep = std::clamp (editStep + (up ? 1 : -1), 0, maxEditStep);
+        else
+            octave = std::clamp (octave + (up ? 1 : -1), minOctave, maxOctave);
+        i.settingsChanged();
+        return true;
+    }
+    if (l.tracks.empty())
+        return false;
+    const auto before = cursor;
+    if (is ("tracker.transposeUp") || is ("tracker.transposeDown") || is ("tracker.transposeOctaveUp") || is ("tracker.transposeOctaveDown"))
+    {
+        // the selection (or the note at the cursor): a semitone, or an octave
+        const auto up = is ("tracker.transposeUp") || is ("tracker.transposeOctaveUp");
+        const auto octaveStep = is ("tracker.transposeOctaveUp") || is ("tracker.transposeOctaveDown");
+        const auto s = i.selection();
+        i.edit ([&] (Pattern& p) { return tracker::transpose (p, l, s, (up ? 1 : -1) * (octaveStep ? 12 : 1)); });
+        return true;
+    }
+    if (is ("tracker.addColumn") || is ("tracker.removeColumn"))
+    {
+        // a note column more / less on the cursor's track (for chords)
+        i.endValueEntry();
+        const auto& track = l.tracks[(std::size_t) cursor.track];
+        auto& extra = i.extraColumns[track.channels.front()];
+        extra = std::max (0, extra + (is ("tracker.addColumn") ? 1 : -1));
+        i.refresh (true);
+        repaint();
+        return true;
+    }
+    if (is ("tracker.nextTrack") || is ("tracker.previousTrack"))
+    {
+        i.endValueEntry();
+        cursor.track = std::clamp (cursor.track + (is ("tracker.previousTrack") ? -1 : 1), 0, (int) l.tracks.size() - 1);
+        cursor.column = 0;
+        cursor.field = Field::note;
+        i.cursorMoved (before, false);
+        return true;
+    }
+    if (is ("tracker.selectAll"))
+    {
+        anchor = cursor;
+        anchor.track = 0, anchor.column = 0, anchor.row = 0;
+        cursor.track = (int) l.tracks.size() - 1;
+        cursor.column = l.tracks.back().noteColumns - 1;
+        cursor.row = l.rows - 1;
+        hasSelection = true;
+        repaint();
+        return true;
+    }
+    if (is ("tracker.copy") || is ("tracker.cut"))
+    {
+        i.copySelection (is ("tracker.cut"));
+        return true;
+    }
+    if (is ("tracker.paste"))
+    {
+        i.pasteHere();
+        return true;
+    }
+    if (is ("tracker.interpolate"))
+    {
+        const auto s = i.selection();
+        i.edit ([&] (Pattern& p) { return interpolateVolume (p, l, s); });
+        return true;
+    }
+    if (is ("tracker.clear"))
+    {
+        if (hasSelection)
+        {
+            const auto s = i.selection();
+            i.edit ([&] (Pattern& p) { return tracker::erase (p, l, s); });
+            hasSelection = false;
+            return true;
+        }
+        const auto c = cursor;
+        i.edit ([&] (Pattern& p) { return clearCell (p, l, c); });
+        if (i.editOn)
+            i.advance();
+        return true;
+    }
+    if (is ("tracker.insertRow"))
+    {
+        const auto c = cursor;
+        i.edit ([&] (Pattern& p) { return insertRow (p, l, c.track, c.row); });
+        return true;
+    }
+    if (is ("tracker.deleteRow"))
+    {
+        if (cursor.row <= 0)
+            return false;
+        const auto c = cursor;
+        i.edit ([&] (Pattern& p) { return deleteRow (p, l, c.track, c.row - 1); });
+        i.moveCursorRows (-1);
+        return true;
+    }
+    return false;
+}
+
+bool trackerKeyAction (const std::string& id)
+{
+    auto* target = TrackerComponent::lastActive;
+    if (auto* focused = juce::Component::getCurrentlyFocusedComponent())
+        if (auto* t = dynamic_cast<TrackerComponent*> (focused) != nullptr ? dynamic_cast<TrackerComponent*> (focused) : focused->findParentComponentOfClass<TrackerComponent>())
+            target = t;
+    return target != nullptr && target->isShowing() && target->runKeyAction (id);
+}
+
 bool TrackerComponent::keyStateChanged (bool isKeyDown)
 {
     if (! isKeyDown)
@@ -2175,6 +2212,7 @@ void TrackerComponent::mouseDown (const juce::MouseEvent& e)
 {
     auto& i = *impl;
     i.refresh(); // (round 190rb: as keyPressed)
+    lastActive = this;
     grabKeyboardFocus();
     const auto hit = i.hitAt (e.getPosition());
     if (hit.track < 0)
@@ -2264,9 +2302,10 @@ void TrackerComponent::showTrackMenu (int t)
         });
     });
     m.addSeparator();
-    // round 190yv (C-tracker 0ab5c1): the key in the menu's key column, in the platform's names (⌥→ on a Mac); the
-    // tracker reads Alt+Right itself (keyPressed), it is no key-map action
-    m.addItem (tr ("Add a note column") + "\t" + ui::keytext::chord ({ keys::right, keys::alt }), ! track.channels.empty(), false,
+    // round 190yv / 190zg-b (C-tracker 0ab5c1): the key in the menu's key column from the key map ("tracker.addColumn"), in the
+    // platform's names (⌥→ on a Mac)
+    const auto addKey = ui::keytext::action ("tracker.addColumn");
+    m.addItem (tr ("Add a note column") + (addKey.isEmpty() ? juce::String() : "\t" + addKey), ! track.channels.empty(), false,
                [this, c = track.channels.empty() ? -1 : track.channels.front()] {
                    if (c < 0)
                        return;

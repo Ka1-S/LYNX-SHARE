@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/CrossClipboard.h" // (round 190yv: the paste preview keeps an incoming payload)
+#include "ui/AccessibilityLynx.h" // (round 190zg-b, K-a11yScreenReader d5a8e4)
 #include "ui/MenuKey.h" // (round 190yv, a11yKeyboard 4d044a)
 #include "ui/DragSongWatch.h"
 #include "ui/WheelScrollBar.h" // (issue #336)
@@ -99,6 +100,13 @@ class PlaylistComponent final : public juce::Component,
 {
 public:
     bool openContextMenuFromKeyboard() override; // round 190yv (4d044a): the first selected clip's menu, at the clip
+    juce::PopupMenu contextMenuForPalette (juce::String& title) override; // round 190zg-b (8571de): that menu, for the palette
+    // round 190zg-b (K-a11yScreenReader d5a8e4; ui/PlaylistAccessibility190zg.inc): the track headers' stand-ins for a screen
+    // reader, made only once one asks for the Playlist
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+    bool a11yOn = false;
+    std::vector<std::unique_ptr<a11y::Proxy>> a11yTracks;
+    void syncA11yTracks();
     // What the pencil paints (chosen in the Picker): the current pattern, an audio clip or an automation clip.
     struct Brush
     {

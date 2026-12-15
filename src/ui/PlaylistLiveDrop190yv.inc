@@ -50,6 +50,20 @@ bool PlaylistComponent::optimizeArrangementWidth()
 // Round 190yv (audit K-a11yKeyboard 4d044a; ui/MenuKey.h): Shift+F10 / the Menu key on the Playlist open the first selected
 // clip's menu at that clip (the same menu as a right-click on it); nothing selected: no menu (a synthetic right-click would
 // erase a clip, so the Playlist refuses those)
+// round 190zg-b (K-a11yKeyboard 8571de): the first selected clip's menu for the command palette, as the keys open it
+juce::PopupMenu PlaylistComponent::contextMenuForPalette (juce::String& title)
+{
+    title = {};
+    if (selection.empty() || selection.front() < 0 || selection.front() >= (int) engine.getSong().playlist.size())
+        return {};
+    const auto index = selection.front();
+    const auto& c = engine.getSong().playlist[(std::size_t) index];
+    auto menu = withRegionLoopItems (buildClipMenu (index, (int) tickToX ((double) c.start + (double) c.length / 2.0)), index);
+    applyClipMenuEdits (menu, index);
+    title = tr ("Clip");
+    return menu;
+}
+
 bool PlaylistComponent::openContextMenuFromKeyboard()
 {
     if (selection.empty())

@@ -81,6 +81,8 @@ public:
     // operations act on the selection) at the selected notes, else in the middle of the grid. FL's right-click erases
     // notes, so no right-click is ever synthesised here (menukey::refuseSyntheticClick)
     bool openContextMenuFromKeyboard() override;
+    // round 190zg-b (K-a11yKeyboard 8571de): the More menu the keys open (at the selected notes), for the command palette
+    juce::PopupMenu contextMenuForPalette (juce::String& title) override { title = juce::String(); return customisedMoreMenu(); }
 
     void paint (juce::Graphics& g) override;
     void paintOverChildren (juce::Graphics& g) override; // (round 190oq, issue #250: deleted notes fading)
