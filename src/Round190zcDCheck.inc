@@ -126,7 +126,7 @@
                     }
                     matched.add (name);
                     if (button->getIcon() != Icon::none && found->glyph != (int) button->getIcon())
-                        wrongGlyph.add (name + " (" + juce::String (found->id.c_str()) + ")");
+                        wrongGlyph.add (name + " (" + utf8text::toJuce (found->id) + ")");
                 }
                 check ("every toolbar button has a Tools guide row (" + juce::String (matched.size()) + " buttons)", noRow.isEmpty() && matched.size() >= 15,
                        noRow.joinIntoString (", "));

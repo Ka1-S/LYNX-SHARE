@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_core/juce_core.h>
+#include "engine/SafeJson.h" // (files go through the nesting guard: Robust190wx)
 
 // Round 190zc (C-playlist ebbd49, C-detailView e8f28f; owner decision D1 of round 190yq, option a): the views of a
 // project (the Playlist's zoom and scroll, the vertical zoom, the Device View's scroll) are kept PER USER, keyed by the
@@ -39,7 +40,7 @@ inline void load (const juce::File& file)
     s.dirty = false;
     if (! file.existsAsFile())
         return;
-    const auto root = juce::JSON::parse (file.loadFileAsString());
+    const auto root = lynx::safejson::parse (file.loadFileAsString());
     if (const auto* list = root["projects"].getArray())
         for (const auto& p : *list)
             if (p["path"].toString().isNotEmpty() && p["views"].getDynamicObject() != nullptr && s.projects.size() < maxProjects)

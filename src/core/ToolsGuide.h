@@ -356,7 +356,7 @@ inline const std::vector<Item>& items()
         // round 190zc-D (audit D-chordTools 30a3a9): the chord tools besides Detect chords
         { "tool.chordStamp", G::editing, TR_NOOP ("Chord stamp"),
           TR_NOOP ("Each click in the Piano roll writes a whole chord of the chosen kind, the clicked note as its root."),
-          TR_NOOP ("To sketch chords fast. Shift+N goes back to single notes."), "", "panel:pianoRoll", "in:pianoRoll/tip:Chord stamp|panel:pianoRoll", pattern,
+          TR_NOOP ("To sketch chords fast."), "", "panel:pianoRoll", "in:pianoRoll/tip:Chord stamp|panel:pianoRoll", pattern,
           howtowin::pianoRoll },
         { "tool.chordHelper", G::editing, TR_NOOP ("Chord helper"),
           TR_NOOP ("Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords."),

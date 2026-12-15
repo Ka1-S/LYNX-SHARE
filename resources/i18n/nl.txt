@@ -14895,7 +14895,7 @@ countries: nl be
 "Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Selecteer een akkoord in de Piano Roll: het stelt akkoorden voor die erna passen, uit verwante toonsoorten en geleende akkoorden."
 "To find the name of a chord you found by ear." = "Om de naam te vinden van een akkoord dat je op gehoor vond."
 "To see the song's chords while you write or play along." = "Om de akkoorden van het nummer te zien terwijl je schrijft of meespeelt."
-"To sketch chords fast. Shift+N goes back to single notes." = "Om snel akkoorden te schetsen. Shift+N gaat terug naar losse noten."
+"To sketch chords fast." = "Om snel akkoorden te schetsen."
 "Use it for beats: kicks, snares, hats and percussion." = "Voor beats: kicks, snares, hi-hats en percussie."
 "Use it for echoes that repeat in time with the song." = "Voor echo's die in de maat van het nummer herhalen."
 "Use it for leads, basses, pads and keys." = "Voor leads, bassen, pads en keys."

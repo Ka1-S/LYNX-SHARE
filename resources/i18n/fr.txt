@@ -14895,7 +14895,7 @@ countries: fr be ch ca lu
 "Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Sélectionnez un accord dans le Piano roll : il propose des accords à placer après, de tonalités voisines et d'accords d'emprunt."
 "To find the name of a chord you found by ear." = "Pour trouver le nom d'un accord trouvé à l'oreille."
 "To see the song's chords while you write or play along." = "Pour voir les accords de la chanson pendant que vous composez ou jouez dessus."
-"To sketch chords fast. Shift+N goes back to single notes." = "Pour esquisser des accords vite. Shift+N revient aux notes seules."
+"To sketch chords fast." = "Pour esquisser des accords vite."
 "Use it for beats: kicks, snares, hats and percussion." = "Pour les rythmes : grosses caisses, caisses claires, charlestons et percussions."
 "Use it for echoes that repeat in time with the song." = "Pour des échos qui se répètent en mesure avec la chanson."
 "Use it for leads, basses, pads and keys." = "Pour les leads, les basses, les pads et les claviers."

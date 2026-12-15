@@ -14896,7 +14896,7 @@ countries: cn sg
 "Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "在钢琴卷帘中选中一个和弦：它会从近关系调和借用和弦中推荐可接在后面的和弦。"
 "To find the name of a chord you found by ear." = "想知道凭耳朵找到的和弦叫什么时。"
 "To see the song's chords while you write or play along." = "在创作或跟着弹奏时查看歌曲的和弦。"
-"To sketch chords fast. Shift+N goes back to single notes." = "快速勾勒和弦。Shift+N 回到单音。"
+"To sketch chords fast." = "快速勾勒和弦。"
 "Use it for beats: kicks, snares, hats and percussion." = "用于节拍：底鼓、军鼓、镲片和打击乐。"
 "Use it for echoes that repeat in time with the song." = "用于随歌曲速度重复的回声。"
 "Use it for leads, basses, pads and keys." = "用于主音、贝斯、铺底和键盘音色。"

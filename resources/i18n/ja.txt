@@ -14895,7 +14895,7 @@ countries: jp
 "Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "ピアノロールでコードを選ぶと、その後に置けるコードを近親調や借用和音から提案します。"
 "To find the name of a chord you found by ear." = "耳で見つけたコードの名前を知りたいとき。"
 "To see the song's chords while you write or play along." = "作曲中や合わせて演奏するときにソングのコードを見るため。"
-"To sketch chords fast. Shift+N goes back to single notes." = "コードを素早くスケッチするため。Shift+N で単音に戻ります。"
+"To sketch chords fast." = "コードを素早くスケッチするため。"
 "Use it for beats: kicks, snares, hats and percussion." = "ビートに：キック、スネア、ハット、パーカッション。"
 "Use it for echoes that repeat in time with the song." = "ソングのテンポに合わせて繰り返すエコーに。"
 "Use it for leads, basses, pads and keys." = "リード、ベース、パッド、キーに。"

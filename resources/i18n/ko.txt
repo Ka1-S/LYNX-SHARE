@@ -14895,7 +14895,7 @@ countries: kr
 "Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "피아노 롤에서 코드를 선택하면 그 뒤에 올 코드를 관계조와 차용 화음에서 제안합니다."
 "To find the name of a chord you found by ear." = "귀로 찾은 코드의 이름을 알고 싶을 때."
 "To see the song's chords while you write or play along." = "작곡하거나 함께 연주하는 동안 송의 코드를 보려고."
-"To sketch chords fast. Shift+N goes back to single notes." = "코드를 빠르게 스케치하려고. Shift+N은 단음으로 돌아갑니다."
+"To sketch chords fast." = "코드를 빠르게 스케치하려고."
 "Use it for beats: kicks, snares, hats and percussion." = "비트에: 킥, 스네어, 햇, 퍼커션."
 "Use it for echoes that repeat in time with the song." = "송의 템포에 맞춰 반복되는 에코에."
 "Use it for leads, basses, pads and keys." = "리드, 베이스, 패드, 키에."

@@ -14895,7 +14895,7 @@ countries: tr
 "Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Piano Roll'da bir akor seçin: ardından gelebilecek akorları yakın tonlardan ve ödünç akorlardan önerir."
 "To find the name of a chord you found by ear." = "Kulaktan bulduğunuz bir akorun adını öğrenmek için."
 "To see the song's chords while you write or play along." = "Yazarken veya eşlik ederken şarkının akorlarını görmek için."
-"To sketch chords fast. Shift+N goes back to single notes." = "Akorları hızlıca taslak hâline getirmek için. Shift+N tekli notalara döner."
+"To sketch chords fast." = "Akorları hızlıca taslak hâline getirmek için."
 "Use it for beats: kicks, snares, hats and percussion." = "Ritimler için: kick, snare, hi-hat ve perküsyon."
 "Use it for echoes that repeat in time with the song." = "Şarkının temposunda yinelenen ekolar için."
 "Use it for leads, basses, pads and keys." = "Lead, bas, pad ve klavyeler için."

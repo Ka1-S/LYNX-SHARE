@@ -14898,7 +14898,7 @@ countries: id
 "Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Pilih akor di Piano roll: ia menyarankan akor untuk sesudahnya, dari kunci terkait dan akor pinjaman."
 "To find the name of a chord you found by ear." = "Untuk tahu nama akor yang Anda temukan lewat pendengaran."
 "To see the song's chords while you write or play along." = "Untuk melihat akor song saat Anda menulis atau ikut bermain."
-"To sketch chords fast. Shift+N goes back to single notes." = "Untuk membuat sketsa akor dengan cepat. Shift+N kembali ke not tunggal."
+"To sketch chords fast." = "Untuk membuat sketsa akor dengan cepat."
 "Use it for beats: kicks, snares, hats and percussion." = "Untuk beat: kick, snare, hat, dan perkusi."
 "Use it for echoes that repeat in time with the song." = "Untuk gema yang berulang sesuai tempo song."
 "Use it for leads, basses, pads and keys." = "Untuk lead, bass, pad, dan keys."

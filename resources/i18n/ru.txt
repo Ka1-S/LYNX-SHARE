@@ -14895,7 +14895,7 @@ countries: ru by kz
 "Select a chord in the Piano roll: it suggests chords to put after it, from related keys and borrowed chords." = "Выделите аккорд в Piano Roll: помощник предложит аккорды после него — из родственных тональностей и заимствованные."
 "To find the name of a chord you found by ear." = "Чтобы узнать название аккорда, подобранного на слух."
 "To see the song's chords while you write or play along." = "Чтобы видеть аккорды песни, пока вы пишете или подыгрываете."
-"To sketch chords fast. Shift+N goes back to single notes." = "Чтобы быстро набросать аккорды. Shift+N возвращает одиночные ноты."
+"To sketch chords fast." = "Чтобы быстро набросать аккорды."
 "Use it for beats: kicks, snares, hats and percussion." = "Для битов: бочки, малые барабаны, хэты и перкуссия."
 "Use it for echoes that repeat in time with the song." = "Для эха, которое повторяется в темпе песни."
 "Use it for leads, basses, pads and keys." = "Для лидов, басов, пэдов и клавишных."
