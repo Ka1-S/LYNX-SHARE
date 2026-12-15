@@ -54,11 +54,18 @@
                 juce::Thread::sleep (2);
             }
         };
+        // (the item with a key column first: the Undo history submenu lists the edits done, "Normalize" among them)
         const auto findItem = [] (const juce::PopupMenu& menu, const juce::String& text) -> const juce::PopupMenu::Item* {
+            const juce::PopupMenu::Item* plain = nullptr;
             for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
                 if (it.getItem().text.upToFirstOccurrenceOf ("\t", false, false).trim() == text)
-                    return &it.getItem();
-            return nullptr;
+                {
+                    if (it.getItem().text.containsChar ('\t'))
+                        return &it.getItem();
+                    if (plain == nullptr)
+                        plain = &it.getItem();
+                }
+            return plain;
         };
         const auto keysOf = [] (const juce::PopupMenu::Item* item) {
             return item != nullptr && item->text.containsChar ('\t') ? item->text.fromFirstOccurrenceOf ("\t", false, false).trim() : juce::String();
@@ -85,7 +92,9 @@
                 check ("39ca92 Normalize shows Edison's key from the key map", normalize == ui::keytext::action ("audioEditor.normalize") && normalize.isNotEmpty(), normalize);
                 check ("39ca92 Reverse shows Edison's Alt+Left", keysOf (findItem (menu, tr ("Reverse"))) == ui::keytext::action ("audioEditor.reverse"),
                        keysOf (findItem (menu, tr ("Reverse"))));
-                zgbSnapMenu (menu, "audio-editor-menu");
+                for (juce::PopupMenu::MenuItemIterator it (menu); it.next();) // (the Tools menu: Normalize, Reverse... with their keys)
+                    if (it.getItem().subMenu != nullptr && it.getItem().text == tr ("Tools"))
+                        zgbSnapMenu (*it.getItem().subMenu, "audio-editor-tools-menu");
                 EditorGlobals::get().typingPiano = true;
                 check ("39ca92 with the typing keyboard on, R is a note (not Record)", ! editor->keyPressed (juce::KeyPress ('r')));
                 check ("39ca92 with the typing keyboard on, S is a note", ! editor->keyPressed (juce::KeyPress ('s')));
@@ -206,6 +215,14 @@
                 rack.setButtonWidth (widthBefore);
             }
             zgbSnap (main->getWorkspaceForSnapshot(), main->getWorkspaceForSnapshot().getPanelBounds (workspace::Panel::channelRack), "rack-title-grip");
+            {
+                // the rack's title-bar menu and its Auto resize submenu, for the pair with FL's fl28c / fl29-31 captures
+                const auto rackMenu = main->rackMenuForSnapshot();
+                zgbSnapMenu (rackMenu, "rack-menu");
+                for (juce::PopupMenu::MenuItemIterator it (rackMenu); it.next();)
+                    if (it.getItem().subMenu != nullptr && it.getItem().text == tr ("Auto resize"))
+                        zgbSnapMenu (*it.getItem().subMenu, "rack-auto-resize-menu");
+            }
 
             // C-mixer f869ab: the keys move the selected strip and show its focus ring; a click hides it
             auto& mixer = main->getMixerForSnapshot();
@@ -313,14 +330,26 @@
                         first = n.title;
                 check ("d5a8e4 the Playlist's tracks are list items with their names", tracks == main->getPlaylistForSnapshot().numTracksForSnapshot() && first.isNotEmpty(),
                        juce::String (tracks) + " " + first);
-                const auto children = handler->getChildren();
-                if (children.size() > 2 && children[2] != nullptr)
+                // the third track's stand-in (found by its name: the Playlist has other children too), toggled by a reader
+                juce::AccessibilityHandler* third = nullptr;
+                const auto& tracksNow = engine.getSong().playlistTracks;
+                const auto own = tracksNow.size() > 2 ? lynx::utf8text::toJuce (tracksNow[2].name).trim() : juce::String();
+                const auto thirdTitle = own.isNotEmpty() ? own : tr ("Track {0}", { juce::String (3) });
+                for (auto* child : handler->getChildren())
+                    if (child != nullptr && child->getRole() == juce::AccessibilityRole::listItem && child->getTitle() == thirdTitle && third == nullptr)
+                        third = child;
+                if (third != nullptr)
                 {
-                    children[2]->getActions().invoke (juce::AccessibilityActionType::toggle);
+                    const auto mutedBefore = tracksNow.size() > 2 && tracksNow[2].muted;
+                    third->getActions().invoke (juce::AccessibilityActionType::toggle);
+                    settle (30);
                     const auto& pt = engine.getSong().playlistTracks;
-                    check ("d5a8e4 a reader's toggle mutes the track", pt.size() > 2 && pt[2].muted);
-                    children[2]->getActions().invoke (juce::AccessibilityActionType::toggle);
+                    check ("d5a8e4 a reader's toggle mutes the track", pt.size() > 2 && pt[2].muted != mutedBefore, thirdTitle);
+                    third->getActions().invoke (juce::AccessibilityActionType::toggle);
+                    settle (30);
                 }
+                else
+                    check ("d5a8e4 the third track has a stand-in", false, thirdTitle);
             }
             else
                 check ("d5a8e4 the Playlist has a handler", false);

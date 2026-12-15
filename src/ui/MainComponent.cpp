@@ -3517,8 +3517,12 @@ void MainComponent::addContextMenusToPalette (std::vector<PaletteItem>& items)
                                                                        { &browser, TR_NOOP ("Browser") } };
     for (const auto& [target, name] : targets)
     {
+        // (shown in this window: it and every parent up to here visible; isShowing() also needs the window on screen)
         auto* component = dynamic_cast<juce::Component*> (target);
-        if (component == nullptr || ! component->isShowing())
+        auto shown = component != nullptr && isParentOf (component);
+        for (auto* c = component; shown && c != nullptr && c != this; c = c->getParentComponent())
+            shown = c->isVisible();
+        if (! shown)
             continue;
         juce::String title;
         const auto menu = target->contextMenuForPalette (title);
