@@ -1,0 +1,542 @@
+{
+ "src/ui/ChannelRackComponent.cpp: ChannelRackComponent::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 2,
+  "String": 2,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/ChannelRackComponent.cpp: ChannelRackComponent::paintAutomationButton": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/ChannelRackComponent.cpp: ChannelRackComponent::paintAutomationButtons": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 1,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/ChannelRackComponent.cpp: ChannelRackComponent::paintKeycap": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/ChannelRackComponent.cpp: ChannelRackComponent::paintLane": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 2,
+  "String concatenation": 0,
+  "Text layout": 1
+ },
+ "src/ui/ChannelRackComponent.cpp: ChannelRackComponent::paintStepHit": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/EditorTools.cpp: OverviewBar::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/EditorTools.cpp: ToolStrip::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/MainComponent.cpp: MainComponent::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 3,
+  "String concatenation": 1,
+  "Text layout": 0
+ },
+ "src/ui/MixerComponent.cpp: MixerStrips::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 5,
+  "String": 15,
+  "String concatenation": 6,
+  "Text layout": 3
+ },
+ "src/ui/MixerComponent.cpp: MixerStrips::paintMeterLevel": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/MixerComponent.cpp: MixerStrips::paintMeterLevels": {
+  "Container": 1,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/MixerComponent.cpp: MixerStrips::paintNameBars": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/MixerComponent.cpp: MixerStrips::paintOverChildren": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/MixerComponent.cpp: MixerStrips::paintPeakValue": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 2,
+  "String concatenation": 1,
+  "Text layout": 0
+ },
+ "src/ui/MixerComponent.cpp: MixerStrips::paintRouting": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/MixerComponent.cpp: MixerStrips::paintStripInserts": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PianoRollComponent.cpp: PianoRollComponent::paint": {
+  "Container": 3,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 8,
+  "String": 5,
+  "String concatenation": 1,
+  "Text layout": 2
+ },
+ "src/ui/PianoRollComponent.cpp: PianoRollComponent::paintOverChildren": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PianoRollComponent.cpp: PianoRollComponent::paintOverview": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PatternPicker::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 2,
+  "String concatenation": 1,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::PlayheadCache::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::makeEnvelopeLane": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintAudioClip": {
+  "Container": 4,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 3,
+  "String": 0,
+  "String concatenation": 1,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintAutomationClip": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintBody": {
+  "Container": 5,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 11,
+  "String": 12,
+  "String concatenation": 3,
+  "Text layout": 2
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintClipEnvelope": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintClipLaneHeader": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 1,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintLaneHeaders": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 1,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintLanes": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintLiveClipFrame": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintLiveClipTitle": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintLiveEnvelopeLanes": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintLiveGrid": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintLiveLanesCached": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 1,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintMutedTracks": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintOverChildren": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 2,
+  "String concatenation": 1,
+  "Text layout": 1
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintOverview": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintPinMarks": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintPlayhead": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintPlayheadAt": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintSimpleHeaderControls": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 3,
+  "String concatenation": 2,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintSpacers": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintStickyTitles": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 1,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: PlaylistComponent::paintTrackStateMarks": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 1,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: paintClipFrame": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/PlaylistComponent.cpp: paintClipFrameTitle": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/Toolbar.cpp: LoopField::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/Toolbar.cpp: PerformanceMeter::paint": {
+  "Container": 0,
+  "Font": 1,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 8,
+  "String concatenation": 3,
+  "Text layout": 0
+ },
+ "src/ui/Toolbar.cpp: SongPositionBar::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/Toolbar.cpp: TimeDisplay::paint": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 4,
+  "String concatenation": 2,
+  "Text layout": 0
+ },
+ "src/ui/Toolbar.cpp: TimeDisplay::paintLook": {
+  "Container": 0,
+  "Font": 0,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ },
+ "src/ui/Workspace.cpp: Workspace::paint": {
+  "Container": 0,
+  "Font": 2,
+  "Heap": 0,
+  "Image": 0,
+  "Path": 0,
+  "String": 0,
+  "String concatenation": 0,
+  "Text layout": 0
+ }
+}
