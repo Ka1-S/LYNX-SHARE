@@ -136,6 +136,9 @@ inline constexpr std::string_view onSince0135[] = {
     // (FL has them only in its main Edit menu); two menu items, no gesture: "FL-exact" turns it off
     "pianoRoll.undoItems",
     "record.captureReady", // round 190zb (F-captureMidi): a dot on Record, visual only; "FL-exact" turns it off
+    // round 190zk (round 190zh's owner decision 1): a slot an automation clip switches (new in 0.1.35) crossfades as the
+    // slot's own switch always did; "FL-exact" turns it off (FL's step)
+    "mixer.automatedSlotFade",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

@@ -511,6 +511,11 @@ inline constexpr Item items[] = {
     { "audio.outputGuard", TR_NOOP ("Mixer"), TR_NOOP ("Output guard"),
       TR_NOOP ("On by default: when the sound turns invalid or runs away (far over 0 dBFS for a moment, as a filter or a feedback loop that blows up), the output is muted at once, every effect and plugin is reset (Stop sound), a notice says so, and the sound comes back once it is clean. A normal mix, however loud, is never touched. Off: the output is only clamped to full scale. Its only switch is here."),
       "ui-options.txt:outputGuard" },
+    // round 190zk (round 190zh's owner decision 1, core/Pdc.h automatedSlotFade): on by default, LYNX's crossfade as before;
+    // off (and "FL-exact"): FL's step
+    { "mixer.automatedSlotFade", TR_NOOP ("Mixer"), TR_NOOP ("Effect slots switched by automation fade (LYNX)"),
+      TR_NOOP ("On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here."),
+      "ui-options.txt:automatedSlotFade" },
     // round 190wx (0.1.35 robustness, C11): on by default; hosting only, no gesture, file or sound change
     { "plugins.crashProneSeparate", TR_NOOP ("Plugins"), TR_NOOP ("Crash-prone plugins run in a separate process (LYNX)"),
       TR_NOOP ("Plugins that crashed on this computer before, and the few that crash most often in LYNX's crash reports, run in a process of their own, so a crash closes that plugin and not your project. Off, as in FL Studio: every plugin runs inside LYNX unless you make it bridged. Its only switch is here."),

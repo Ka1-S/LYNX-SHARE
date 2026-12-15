@@ -5749,6 +5749,13 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                 fade->target = target;
                 // (switched on from off: its first `latency` samples are not its input's yet)
                 fade->hold = target > 0.0f && fade->gain <= 0.0f ? std::max (0, fx->latencySamples()) : 0;
+                // round 190zk (190zh decision 1): a switch an automation clip made steps at once with the LYNX extra
+                // "mixer.automatedSlotFade" off, as FL's setter does (on, the default: the crossfade above)
+                if (plan.enabledAuto >= 0 && state.hasAutomation && ! automatedSlotFade().load (std::memory_order_relaxed))
+                {
+                    fade->gain = target;
+                    fade->hold = 0;
+                }
             }
             // (not the hardware insert: its dry path is inside it, see `partial`; nor a slot the Mix knob keeps silent)
             fading = (fade->gain != target || fade->hold > 0) && wet > 0.0f && slot.kind != EffectKind::hardwareInsert;

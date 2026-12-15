@@ -15105,3 +15105,6 @@ countries: ru by kz
 "{0} copies found (right-click to choose):" = "Найдено копий: {0} (щёлкните правой кнопкой, чтобы выбрать):"
 "Copies found, best match first" = "Найденные копии, лучшая первой"
 "Refresh plugin list (fast scan)" = "Обновить список плагинов (быстрое сканирование)"
+# round 190zk
+"Effect slots switched by automation fade (LYNX)" = "Слоты эффектов, переключаемые автоматизацией, плавно переходят (LYNX)"
+"On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Включено по умолчанию: когда клип автоматизации включает или выключает слот эффекта в микшере, слот плавно переходит примерно за 3 мс, как при его собственном переключателе, поэтому переключение никогда не щёлкает. Выключено, как в FL Studio: слот включается или выключается сразу. Переключатель есть только здесь."

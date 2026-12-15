@@ -15106,3 +15106,6 @@ countries: cn sg
 "{0} copies found (right-click to choose):" = "找到 {0} 个副本（右键选择）："
 "Copies found, best match first" = "找到的副本，最佳匹配在前"
 "Refresh plugin list (fast scan)" = "刷新插件列表（快速扫描）"
+# round 190zk
+"Effect slots switched by automation fade (LYNX)" = "由自动化切换的效果槽淡入淡出 (LYNX)"
+"On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "默认开启：当自动化片段开启或关闭混音器中的效果槽时，效果槽会像它自己的开关一样在约 3 毫秒内交叉淡化，切换时不会产生咔嗒声。关闭时，与 FL Studio 相同：效果槽立即开启或关闭。此开关仅在这里。"

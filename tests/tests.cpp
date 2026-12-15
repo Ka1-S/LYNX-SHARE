@@ -18576,6 +18576,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Perf190yyTests.inc" // round 190yy (0.1.35 performance part 3): transport reset = the export start, resampler seeds
 #include "EventEdit190zcWTests.inc" // round 190zc-W (0.1.35 B13 tool windows): FL's event editor Edit menu, Relocate events, Auto smoothing
 #include "PerfAuto190zhTests.inc" // round 190zh (0.1.35 item 4): effect live meters once per block
+#include "Engine190zkTests.inc" // round 190zk (190zh decision 1): automated slot switches fade (LYNX extra) or step (FL-exact)
 #include "Banks190zfTests.inc" // round 190zf (sub-round banks): FL generator bank gaps, revision 20 (Toxic TBio sources / rate after state, Kepler / Exo / Transistor Bass warm-up, Exo tails and saturation HQ)
 #include "Health190zfTests.inc" // round 190zf (health2): LYNX Synth 4-point band-limiting, Hush 48 kHz grid filters (revision 20)
 #include "Fxinst190zfTests.inc" // round 190zf (sub-round fxinst): GMS / DrumSynth Live FL calls, Distructor default chorus, Drumpad first-hit noise and velocity (revision 20)

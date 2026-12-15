@@ -15105,3 +15105,6 @@ countries: tr
 "{0} copies found (right-click to choose):" = "{0} kopya bulundu (seçmek için sağ tıklayın):"
 "Copies found, best match first" = "Bulunan kopyalar, en iyisi önce"
 "Refresh plugin list (fast scan)" = "Plugin listesini yenile (hızlı tarama)"
+# round 190zk
+"Effect slots switched by automation fade (LYNX)" = "Otomasyonla açılıp kapanan efekt yuvaları geçişli olur (LYNX)"
+"On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Varsayılan olarak açık: bir otomasyon klip Mixer'daki bir efekt yuvasını açıp kapattığında yuva, kendi anahtarında olduğu gibi yaklaşık 3 ms'lik bir çapraz geçiş yapar, böylece geçiş hiç tıklamaz. Kapalı, FL Studio'daki gibi: yuva anında açılır ya da kapanır. Tek anahtarı buradadır."

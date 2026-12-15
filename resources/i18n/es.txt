@@ -15105,3 +15105,6 @@ countries: es mx ar co cl pe ve
 "{0} copies found (right-click to choose):" = "{0} copias encontradas (clic derecho para elegir):"
 "Copies found, best match first" = "Copias encontradas, la mejor primero"
 "Refresh plugin list (fast scan)" = "Actualizar la lista de plugins (escaneo rápido)"
+# round 190zk
+"Effect slots switched by automation fade (LYNX)" = "Las ranuras de efecto conmutadas por automatización hacen fundido (LYNX)"
+"On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Activado por defecto: cuando un clip de automatización activa o desactiva una ranura de efecto del Mixer, la ranura hace un fundido cruzado de unos 3 ms, como hace su propio interruptor, así que el cambio nunca hace clic. Desactivado, como en FL Studio: la ranura se activa o desactiva al instante. Su único interruptor está aquí."

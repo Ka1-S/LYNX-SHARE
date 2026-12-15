@@ -15108,3 +15108,6 @@ countries: id
 "{0} copies found (right-click to choose):" = "{0} salinan ditemukan (klik kanan untuk memilih):"
 "Copies found, best match first" = "Salinan yang ditemukan, terbaik lebih dulu"
 "Refresh plugin list (fast scan)" = "Segarkan daftar plugin (pemindaian cepat)"
+# round 190zk
+"Effect slots switched by automation fade (LYNX)" = "Slot efek yang dialihkan oleh otomasi memudar (LYNX)"
+"On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "Aktif secara default: saat clip otomasi menyalakan atau mematikan slot efek di Mixer, slot melakukan crossfade sekitar 3 ms, seperti sakelar slot itu sendiri, sehingga peralihan tidak pernah berbunyi klik. Nonaktif, seperti di FL Studio: slot langsung menyala atau mati. Satu-satunya sakelarnya ada di sini."

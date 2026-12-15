@@ -15105,3 +15105,6 @@ countries: kr
 "{0} copies found (right-click to choose):" = "사본 {0}개 찾음 (오른쪽 클릭으로 선택):"
 "Copies found, best match first" = "찾은 사본 (가장 잘 맞는 것부터)"
 "Refresh plugin list (fast scan)" = "플러그인 목록 새로 고침 (빠른 스캔)"
+# round 190zk
+"Effect slots switched by automation fade (LYNX)" = "오토메이션으로 전환되는 효과 슬롯 페이드 (LYNX)"
+"On by default: when an automation clip switches a mixer effect slot on or off, the slot crossfades in about 3 ms, as the slot's own switch does, so the switch never clicks. Off, as in FL Studio: the slot steps on or off at once. Its only switch is here." = "기본으로 켜짐: 오토메이션 클립이 믹서의 효과 슬롯을 켜거나 끄면, 슬롯 자체 스위치처럼 약 3 ms 동안 크로스페이드하므로 전환할 때 클릭 소리가 나지 않습니다. 끄면 FL Studio처럼 슬롯이 즉시 켜지거나 꺼집니다. 이 설정은 여기에만 있습니다."
