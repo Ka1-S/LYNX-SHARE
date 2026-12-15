@@ -1,5 +1,5 @@
 ---
-source: 9385f9d67f
+source: 2ade46d778
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![出力デバイスがまだ選ばれていない設定ウィンドウのオーディオページ](/assets/img/wiki/settings-audio.webp)
@@ -114,8 +114,20 @@ MIDIデバイスも同じ考え方です。あとからつないだキーボー�
 - `Windows Audio (共有)` では、最小のバッファーはシステムのミックス間隔です。お使いのデバイスでの値は、`ドライバー` ボックスの下の注記に出ています。レイテンシーをもっと下げるには、排他モードかASIOドライバーを使います。
 - PipeWireでは、バッファーは32～2048サンプル、サンプルレートは44.1～192 kHzです。PipeWireが独自のレートを保つ場合は、LYNX SHAREのストリームがリサンプリングされます。
 - PipeWireで名前を指定したデバイスを取り外すと、LYNX SHAREは `System default` に切り替わり、バッファーサイズはそのまま保たれます。
-- `状態` には、オーディオのCPU負荷も表示され、音切れ (バッファーアンダーラン) も数えられます。
+- PipeWireがデバイスを開いたのにLYNX SHAREにオーディオを一度も求めない場合は、1.5秒後にメッセージでお知らせします。ストリームをつなぐセッションマネージャー (WirePlumber) が動いていないときに起こります。たとえば `systemctl --user start wireplumber` で起動するか、ALSAを選んでください。
+- `状態` には、オーディオのCPU負荷も表示され、音切れ (バッファーアンダーラン) も数えられます。入力を開いているときは、入力レイテンシーとラウンドトリップも表示します。この構成で `ラウンドトリップを計測` の結果があればその計測値、なければドライバーの値です。
 - ウィンドウを開かなくても、ドライバーとデバイスの一覧を表示できます。[コマンドライン](/wiki/command-line/)の `--devices` をご覧ください。
+
+## FL Studioから来た方へ: バッファーのオプション
+
+FL Studioのオーディオ設定には4つのバッファースイッチがあります。LYNX SHAREにはどれもありません。理由は次のとおりです。
+
+| FL Studio | LYNX SHAREでは |
+|---|---|
+| `Mix in buffer switch` (ASIO) | 常にオンです。LYNX SHAREはドライバーのバッファースイッチの中でミックスします |
+| `Triple buffer` (ASIO) | `先行レンダリング（小さいバッファでCPU負荷を軽減）` (既定でオン) を使うか、バッファーを大きくします。どちらもCPUが限界に近いときのクリック音を防ぎます |
+| `Use hardware buffer` (Primary Sound Driver) | WindowsはVista以降、DirectSoundをハードウェアでミックスしていません |
+| `Use 32-bit buffer` (Primary Sound Driver) | `Windows Audio` とASIOはすでに32ビット浮動小数点で動いています。`DirectSound (レガシー)` は16ビットのままです |
 
 ## 関連ページ
 

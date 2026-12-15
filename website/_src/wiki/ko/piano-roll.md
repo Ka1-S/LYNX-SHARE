@@ -128,7 +128,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 | 트랜스포즈 | `Shift+Up` / `Shift+Down` | 선택한 노트를 반음 옮깁니다 |
 | 옥타브 트랜스포즈 | `Ctrl+Up` / `Ctrl+Down` | 선택한 노트를 한 옥타브 옮깁니다 |
 | 넛지 | `Shift+Left` / `Shift+Right` | 선택한 노트를 그리드 한 칸 옮깁니다 |
-| 스크롤 | `Up` / `Down` / `Left` / `Right` | 보기를 스크롤합니다. LYNX 추가 기능 `Shift 없이 화살표 키로 선택 이동 (LYNX)`가 켜져 있을 때와 Clip-launch 레이아웃, Simple 레이아웃에서는 선택한 노트를 옮깁니다 |
+| 스크롤 | `Up` / `Down` / `Left` / `Right` | 보기를 스크롤합니다. LYNX 추가 기능 `Shift 없이 화살표 키로 선택 이동 (LYNX)`가 켜져 있을 때와 클립 실행 레이아웃, 심플 레이아웃에서는 선택한 노트를 옮깁니다 |
 | 빠른 퀀타이즈 | `Ctrl+Q`(macOS에서는 `⌥⌘Q`) | 시작 위치와 길이를 퀀타이즈합니다 |
 | 시작 위치 퀀타이즈 | `Shift+Q` | 시작 위치만 퀀타이즈합니다 |
 | 자르기 | `Ctrl+U` | 노트를 그리드에 맞춰 자릅니다 |
