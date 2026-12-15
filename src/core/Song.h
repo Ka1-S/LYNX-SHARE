@@ -2648,6 +2648,9 @@ struct MidiLink
     // The reference DAW's mapping range (round 190ef, core/RemoteMap.h; Live's Mapping Browser "Min" / "Max"): the
     // controller's travel covers min..max of the control (0..1 positions); min above max inverts the mapping.
     float min = 0.0f, max = 1.0f;
+    // Round 190zb (LYNX extra, core/MidiLearnDetect.h): what the controller sends: 0 a position (FL's only kind for a plain
+    // MIDI controller), 1 a 14-bit pair (CC n + CC n + 32), 2...4 an endless encoder's steps (midilearn::Encoding)
+    int encoding = 0;
 
     MidiLink() = default;
     MidiLink (int controller, int midiChannel, AutomationTarget control) : cc (controller), channel (midiChannel), target (control) {}
@@ -2655,7 +2658,7 @@ struct MidiLink
     // Has the link anything a plain learned link lacks?
     bool hasSettings() const noexcept
     {
-        return port >= 0 || ! formula.empty() || smooth || smoothing != 469 || omni || mode != 0 || min != 0.0f || max != 1.0f;
+        return port >= 0 || ! formula.empty() || smooth || smoothing != 469 || omni || mode != 0 || min != 0.0f || max != 1.0f || encoding != 0;
     }
     bool operator== (const MidiLink&) const = default;
 };

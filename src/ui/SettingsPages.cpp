@@ -36,6 +36,7 @@
 #include "ui/DetailView.h"
 #include "ui/Dialogs.h"
 #include "ui/MapMode.h"
+#include "ui/MappingCurve.h" // round 190zb
 #include "ui/I18n.h"
 #include "ui/MixerComponent.h"
 #include "ui/AudioEditor.h" // (rollup 0.1.32 step 2: the audio editor's wheel extra)
@@ -2345,6 +2346,23 @@ public:
             set (p);
         };
         styleCombo (velocityBox);
+        // round 190zb (audit F-midiLearn:4.5:a0b90c): FL's "Edit mapping curve" button beside the velocity link (DFM TMIDIForm
+        // NoteOnVelCurveBtn, 28 x 23 right of the link's list), opening FL's "Note on velocity mapping" window
+        add (velocityCurve);
+        velocityCurve.setTooltip (tr ("Edit mapping curve"));
+        velocityCurve.getProperties().set ("lynxSearchText", "velocity mapping curve note on");
+        velocityCurve.onClick = [this] {
+            juce::Component::SafePointer<MidiPage> self (this);
+            openMappingCurve (tr ("Note on velocity mapping"), velmap::fromPrefs (engine.getMidiPrefs().velocityMap),
+                              [self] (std::vector<velmap::Point> points) {
+                                  if (self == nullptr)
+                                      return;
+                                  auto p = self->engine.getMidiPrefs();
+                                  p.velocityMap = velmap::toPrefs (points);
+                                  self->set (p);
+                                  self->velocityCurve.repaint();
+                              });
+        };
         styleNote (velocityNote, tr ("For notes from MIDI devices (the typing keyboard always plays at the Piano Roll's velocity)."));
 
         // FL's "MIDI channel used for playlist live mode" (round 165m)
@@ -2440,7 +2458,7 @@ public:
         // round 190qx: one-line tooltips where a control had neither a tooltip nor a note, and Settings' search words
         refresh.setTooltip (tr ("Looks for MIDI devices again and reads your controller profiles again"));
         refresh.getProperties().set ("lynxSearchText", "rescan MIDI devices reconnect keyboard not working");
-        links.setTooltip (tr ("Controller links: double-click one to open its settings"));
+        links.setTooltip (tr ("Controller links: double-click one to open its settings, right-click for its Min, Max and more"));
         links.getProperties().set ("lynxSearchText", "MIDI learn link controller mapping CC knob fader");
         removeLink.setTooltip (tr ("Removes the selected link"));
         removeAll.setTooltip (tr ("Removes every link of this project; the global links stay"));
@@ -2546,6 +2564,7 @@ private:
 
         r.section (notesTitle);
         velocityBox.setBounds (r.row (velocityLabel, 300));
+        velocityCurve.setBounds (velocityBox.getBounds().withX (velocityBox.getRight() + 6).withWidth (36)); // (round 190zb)
         velocityNote.setBounds (r.indentedNote (velocityNote, 16).translated (0, -3));
         perfBox.setBounds (r.row (perfLabel, 300));
         perfNote.setBounds (r.indentedNote (perfNote, 32).translated (0, -3));
@@ -2822,9 +2841,123 @@ private:
             static const char* const modes[] { "Default", "Hold", "Latch", "Inc", "Stay" };
             extras.add (tr ("Mode") + " " + tr (modes[link.mode]));
         }
+        if (link.encoding != 0) // round 190zb (LYNX extra): a 14-bit pair or an endless encoder
+            extras.add (tr (midilearn::encodingName (midilearn::encodingFrom (link.encoding))));
+        // round 190zb (audit F-midiLearn:6.0:bbc00c): every link's Min and Max (the Mapping Browser's range, in the
+        // parameter's unit), right-click to change them
+        const auto rangeWidth = juce::jmin (170, width / 3);
+        {
+            const auto target = remotemap::Target::parameter (link.target);
+            g.setColour (link.min != 0.0f || link.max != 1.0f ? theme::colour::textPrimary : theme::colour::textSecondary);
+            g.drawText (mapmode::rangeText (engine, target, link.min) + juce::String::fromUTF8 (" \xe2\x80\x93 ") + mapmode::rangeText (engine, target, link.max),
+                        width - rangeWidth - 8, 0, rangeWidth, height, juce::Justification::centredRight, true);
+            g.setColour (theme::colour::textPrimary);
+        }
         g.drawText (describeAutomationTarget (engine, link.target) + (row >= projectLinks ? "  (" + tr ("global") + ")" : juce::String())
                         + (extras.isEmpty() ? juce::String() : juce::String::fromUTF8 ("  \xc2\xb7  ") + extras.joinIntoString (", ")),
-                    124, 0, width - 134, height, juce::Justification::centredLeft, true);
+                    124, 0, width - 134 - rangeWidth - 8, height, juce::Justification::centredLeft, true);
+    }
+
+    // round 190zb (audit F-midiLearn:6.0:bbc00c): a link's right-click menu: its window, Min / Max, Invert Range, the
+    // controller's kind (LYNX extra) and Remove link
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu())
+            return;
+        links.selectRow (row);
+        const auto& project = engine.getSong().midiLinks;
+        const auto global = engine.getGlobalLinks();
+        const auto projectLinks = (int) project.size();
+        std::optional<MidiLink> link;
+        remotemap::Row r;
+        r.link = true;
+        if (juce::isPositiveAndBelow (row, projectLinks))
+        {
+            link = project[(std::size_t) row];
+            r.index = row;
+        }
+        else if (juce::isPositiveAndBelow (row - projectLinks, (int) global.size()))
+        {
+            link = global[(std::size_t) (row - projectLinks)];
+            r.index = row - projectLinks;
+            r.global = true;
+        }
+        if (! link)
+            return;
+        r.target = remotemap::Target::parameter (link->target);
+        r.channel = link->channel;
+        r.number = link->cc;
+        r.min = link->min;
+        r.max = link->max;
+        r.hasRange = true;
+        juce::Component::SafePointer<MidiPage> self (this);
+        const auto editRange = [self, r] (float min, float max) {
+            if (self == nullptr)
+                return;
+            if (r.global)
+                self->engine.editGlobalMappingRow (r, [&] (prefs::MidiPrefs& p) { return remotemap::setGlobalRange (p, r, min, max); });
+            else
+                self->engine.editSong ([r, min, max] (Song& s) { remotemap::setRange (s, r, min, max); });
+            self->load();
+        };
+        const auto typeRange = [self, r, editRange] (bool isMax) {
+            if (self == nullptr)
+                return;
+            auto* window = new juce::AlertWindow (isMax ? tr ("Max") : tr ("Min"), describeAutomationTarget (self->engine, r.target.param),
+                                                  juce::MessageBoxIconType::NoIcon, self.getComponent());
+            window->addTextEditor ("value", mapmode::rangeText (self->engine, r.target, isMax ? r.max : r.min));
+            window->addButton (tr ("OK"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+            window->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            window->enterModalState (true, juce::ModalCallbackFunction::create ([self, window, r, isMax, editRange] (int result) {
+                const std::unique_ptr<juce::AlertWindow> owned (window);
+                if (result != 1 || self == nullptr)
+                    return;
+                if (const auto v = mapmode::rangeValueOf (self->engine, r.target, owned->getTextEditorContents ("value")))
+                    editRange (isMax ? r.min : juce::jlimit (0.0f, 1.0f, *v), isMax ? juce::jlimit (0.0f, 1.0f, *v) : r.max);
+            }), false);
+        };
+        juce::PopupMenu menu;
+        menu.addItem (r.global ? tr ("Global link settings") + "..." : tr ("Remote control settings") + "...", [self, target = link->target, isGlobal = r.global] {
+            if (self != nullptr)
+                openRemoteControlSettings (self->engine, { target }, isGlobal);
+        });
+        menu.addSeparator();
+        menu.addItem (tr ("Min") + "...", [typeRange] { typeRange (false); });
+        menu.addItem (tr ("Max") + "...", [typeRange] { typeRange (true); });
+        menu.addItem (tr ("Invert Range"), [editRange, r] { editRange (r.max, r.min); });
+        if (! isNoteLink (link->cc))
+        {
+            juce::PopupMenu kinds;
+            for (int k = 0; k < midilearn::encodingCount; ++k)
+            {
+                if (k == (int) midilearn::Encoding::fourteenBit && link->cc >= 32)
+                    continue; // (only CC 0-31 have a fine part)
+                kinds.addItem (tr (midilearn::encodingName ((midilearn::Encoding) k)), true, link->encoding == k, [self, r, k] {
+                    if (self == nullptr)
+                        return;
+                    if (r.global)
+                        self->engine.editGlobalMappingRow (r, [&] (prefs::MidiPrefs& p) {
+                            if (r.index >= (int) p.globalLinks.size())
+                                return false;
+                            p.globalLinks[(std::size_t) r.index].encoding = k;
+                            return true;
+                        });
+                    else
+                        self->engine.editSong ([r, k] (Song& s) {
+                            if (r.index < (int) s.midiLinks.size())
+                                s.midiLinks[(std::size_t) r.index].encoding = k;
+                        });
+                    self->load();
+                });
+            }
+            menu.addSubMenu (tr ("Controller kind (LYNX)"), kinds);
+        }
+        menu.addSeparator();
+        menu.addItem (tr ("Remove link"), [self] {
+            if (self != nullptr && self->removeLink.onClick)
+                self->removeLink.onClick();
+        });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&links).withMousePosition());
     }
 
     void selectedRowsChanged (int) override { removeLink.setEnabled (links.getSelectedRow() >= 0 && linkRows() > 0); }
@@ -2862,6 +2995,34 @@ private:
     juce::TextButton refresh { tr ("Refresh device list") }, removeLink { tr ("Remove link") }, removeAll { tr ("Remove all") };
     juce::TextButton profilesFolder { tr ("Controller profiles folder") };
     juce::ComboBox velocityBox, perfBox, jumpBox;
+    // round 190zb: FL's "Edit mapping curve" button (a small picture of the curve; lit while it is not the straight line)
+    struct CurveButton final : public juce::Button
+    {
+        AudioEngine& engine;
+        explicit CurveButton (AudioEngine& e) : juce::Button ("Edit mapping curve"), engine (e) {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto r = getLocalBounds().toFloat().reduced (0.5f);
+            g.setColour (down ? theme::colour::bg2 : theme::colour::bg0);
+            g.fillRoundedRectangle (r, theme::radius::sm);
+            g.setColour (over ? theme::colour::accent : theme::colour::borderStrong);
+            g.drawRoundedRectangle (r, theme::radius::sm, 1.0f);
+            const auto points = velmap::fromPrefs (engine.getMidiPrefs().velocityMap);
+            const auto box = r.reduced (8.0f, 5.0f);
+            juce::Path p;
+            for (int i = 0; i <= 16; ++i)
+            {
+                const auto x = (float) i / 16.0f;
+                const juce::Point<float> at { box.getX() + x * box.getWidth(), box.getBottom() - velmap::evaluate (points, x) * box.getHeight() };
+                if (i == 0)
+                    p.startNewSubPath (at);
+                else
+                    p.lineTo (at);
+            }
+            g.setColour (velmap::isStraight (points) ? theme::colour::textSecondary : theme::colour::accent);
+            g.strokePath (p, juce::PathStrokeType (1.4f));
+        }
+    } velocityCurve { engine };
     juce::ToggleButton pickup, footPedal, gamepadToggle;
     juce::Label gamepadNote;
     juce::ListBox links;
@@ -3630,6 +3791,8 @@ bool lynxExtraOn (AudioEngine& engine, const SettingsHooks& hooks, std::string_v
     if (id == "simple.projectName") return ui::simplelook::projectNameShown(); // round 190oo (O-4)
     if (id == "simple.touchMode") return ui::touchmode::enabled(); // round 190pm (P23)
     if (id == "midi.gamepad") return engine.getMidiPrefs().gamepad;
+    if (id == "midi.valueScaling") return engine.getMidiPrefs().valueScaling; // (round 190zb)
+    if (id == "midi.learnDetect") return engine.getMidiPrefs().learnDetect;
     if (id == "theme.softLook") return themeui::current().soft; // round 190qw (queue item 67)
     if (id == "theme.tracksFromAccent") return themeui::current().tracksFromAccent; // issue #238 (round 190qj; listed in rollup 0.1.32 step 3)
     return false;
@@ -3867,10 +4030,10 @@ void setLynxExtra (AudioEngine& engine, const SettingsHooks& hooks, std::string_
         (id == "detail.windowKey" ? DetailView::extraWindowKey : DetailView::extraSelectInMixer) = on;
         saved();
     }
-    else if (id == "midi.gamepad")
+    else if (id == "midi.gamepad" || id == "midi.valueScaling" || id == "midi.learnDetect") // (round 190zb: the two MIDI extras)
     {
         auto prefs = engine.getMidiPrefs();
-        prefs.gamepad = on;
+        (id == "midi.gamepad" ? prefs.gamepad : id == "midi.valueScaling" ? prefs.valueScaling : prefs.learnDetect) = on;
         engine.setMidiPrefs (prefs, persistent);
         if (hooks.midiChanged)
             hooks.midiChanged();
