@@ -18565,3 +18565,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Issues190yrFlpTests.inc" // round 190yr (#502 #510): .flp pattern events / song-start values on hosted plugins, Mod X / Y offsets
 #include "Fx190yuTests.inc" // round 190yu (0.1.35 effects parity part 2): GMS render resets (revision 18)
 #include "Perf190yyTests.inc" // round 190yy (0.1.35 performance part 3): transport reset = the export start, resampler seeds
+#include "PerfAuto190zhTests.inc" // round 190zh (0.1.35 item 4): effect live meters once per block
