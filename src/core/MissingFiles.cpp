@@ -321,7 +321,7 @@ int collectCandidates (std::vector<MissingFile>& missing, const std::vector<std:
 
 std::string contentHash (const void* data, std::size_t size)
 {
-    std::uint64_t h = 1469598103934665603ull;
+    std::uint64_t h = 14695981039346656037ull;
     const auto* p = static_cast<const unsigned char*> (data);
     for (std::size_t i = 0; i < size; ++i)
         h = (h ^ p[i]) * 1099511628211ull;

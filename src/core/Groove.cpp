@@ -662,7 +662,8 @@ private:
             for (const auto ch : field.name)
                 if (! std::isalnum ((unsigned char) ch) && ch != '_')
                     return false;
-            if (field.kind == 0 && (! tag (field.type) || field.type.empty()))
+            // (kind 0 is also the first byte of the class tag that follows: u8 0, u8 flags, u8 length, the name)
+            if (field.kind == 0 && (! (--pos, tag (field.type)) || field.type.empty()))
                 return false;
             c.fields.push_back (std::move (field));
         }
