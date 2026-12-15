@@ -151,7 +151,7 @@ TEST (tools190zkc_analyse_adds_grid_alternatives_and_keeps_the_values)
     if (full.loop.wholeBeats)
         CHECK (full.gridStart == 0.0);
     if (full.loop.key && full.loop.keySource != lynx::loopanalysis::KeySource::name)
-        CHECK (full.keyAlternatives.size() == 2u);
+        CHECK (full.keyAlternatives.size() == 3u);
     // a key from the name: no alternatives
     const auto named = lynx::sampleanalysis::analyse (loop, "groove A minor.wav");
     if (named.loop.keySource == lynx::loopanalysis::KeySource::name)

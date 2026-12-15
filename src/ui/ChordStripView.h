@@ -288,12 +288,13 @@ public:
                 g.setFont (theme::font (theme::type::caption));
                 g.drawText (right ? rightText : left, right ? sw.withTrimmedRight (sw.getHeight()) : sw.withTrimmedLeft (sw.getHeight()), juce::Justification::centred, false);
             };
-            toggle (namesSwitchArea(), state.relativeNames, "abs", "rel", tr ("Names"), 54);
-            toggle (nudgeSwitchArea(), state.nudge == chordstrip::Nudge::swap, tr ("slide"), tr ("swap"), tr ("Chord nudge"), 92);
+            toggle (namesSwitchArea(), state.relativeNames, "abs", "rel", tr ("Names"), captionWidth (tr ("Names"), 54));
+            toggle (nudgeSwitchArea(), state.nudge == chordstrip::Nudge::swap, tr ("slide"), tr ("swap"), tr ("Chord nudge"), captionWidth (tr ("Chord nudge"), 92));
             const auto sn = snapArea();
             g.setColour (textSecondary);
             g.setFont (theme::font (theme::type::small));
-            g.drawText (tr ("Snap"), sn.withX (sn.getX() - 44).withWidth (38), juce::Justification::centredRight, false);
+            const auto snapCaption = captionWidth (tr ("Snap"), 38);
+            g.drawText (tr ("Snap"), sn.withX (sn.getX() - snapCaption - 6).withWidth (snapCaption), juce::Justification::centredRight, false);
             theme::fillRoundRect (g, sn.toFloat(), theme::radius::sm, hovered == Part::snap ? bg5 : bg4);
             g.setColour (textPrimary);
             g.drawText (snapName (state.snap), sn.withTrimmedLeft (6).withTrimmedRight (14), juce::Justification::centredLeft, false);
@@ -587,9 +588,20 @@ private:
     juce::Rectangle<int> blocksArea() const { return { 0, topBarHeight + rulerHeight + tabHeight, getWidth(), blocksHeight }; }
     juce::Rectangle<int> bottomArea() const { return { 0, blocksArea().getBottom(), getWidth(), bottomHeight }; }
     // (round 190zk-C) FL's bottom bar: undo, redo on the left; Names, Chord nudge, Snap on the right
-    juce::Rectangle<int> snapArea() const { return { getWidth() - 82, bottomArea().getY() + 4, 74, 19 }; }
-    juce::Rectangle<int> nudgeSwitchArea() const { return { snapArea().getX() - 50 - 64, bottomArea().getY() + 5, 64, 17 }; }
-    juce::Rectangle<int> namesSwitchArea() const { return { nudgeSwitchArea().getX() - 100 - 52, bottomArea().getY() + 5, 52, 17 }; }
+    // (the captions take the width their translation needs)
+    static int captionWidth (const juce::String& text, int least)
+    {
+        return juce::jmax (least, juce::GlyphArrangement::getStringWidthInt (theme::font (theme::type::small), text) + 4);
+    }
+    juce::Rectangle<int> snapArea() const { return { getWidth() - 92, bottomArea().getY() + 4, 84, 19 }; }
+    juce::Rectangle<int> nudgeSwitchArea() const
+    {
+        return { snapArea().getX() - captionWidth (tr ("Snap"), 38) - 12 - 64, bottomArea().getY() + 5, 64, 17 };
+    }
+    juce::Rectangle<int> namesSwitchArea() const
+    {
+        return { nudgeSwitchArea().getX() - captionWidth (tr ("Chord nudge"), 92) - 14 - 52, bottomArea().getY() + 5, 52, 17 };
+    }
     juce::Rectangle<int> undoArea() const { return { 8, bottomArea().getY() + 4, 20, 19 }; }
     juce::Rectangle<int> redoArea() const { return { 32, bottomArea().getY() + 4, 20, 19 }; }
     // FL's top-left Play button and Solo box

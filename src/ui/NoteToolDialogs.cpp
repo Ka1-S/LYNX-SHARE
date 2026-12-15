@@ -1034,12 +1034,12 @@ private:
                 // FL's OneNotePreviewCheckBox (round 190zk-C): "Play notes from C5 to preview chords"
                 add ({ Control::toggle, tr ("One note preview"), 0, 1, 1, 0 });
                 // FL's Advanced tab (round 190zk-C, REA chordtool2-spec §3): the knobs LYNX's generator honours, FL's names
-                add ({ Control::slider, tr ("Chord repeats"), 0.0, 1.0, 0.01, 0.5, percent });                         // 14
-                add ({ Control::slider, tr ("Extensions: frequency"), 0.0, 1.0, 0.01, 0.5, percent });                 // 15
-                add ({ Control::choice, tr ("Extensions: max per chord"), 0, 1, 1, 1, {}, { "1", "2" } });             // 16
-                add ({ Control::choice, tr ("Lengths per loop"), 0, 3, 1, 2, {}, { "1", "2", "4", "8" } });           // 17
-                add ({ Control::slider, tr ("Looping bias"), 0.0, 1.0, 0.01, 0.0, percent });                          // 18
-                add ({ Control::toggle, tr ("Fix generate seed"), 0, 1, 1, 0 });                                      // 19
+                add ({ Control::slider, tr ("Chord repeats"), 0.0, 1.0, 0.01, 0.5, percent });                                // 14
+                add ({ Control::slider, tr ("Extensions: frequency"), 0.0, 1.0, 0.01, 0.5, percent });                        // 15
+                add ({ Control::slider, tr ("Looping bias"), 0.0, 1.0, 0.01, 0.0, percent });                                 // 16
+                add ({ Control::choice, tr ("Extensions: max per chord"), 0, 1, 1, 1, {}, { "1", "2" } });                   // 17
+                add ({ Control::choice, tr ("Lengths per loop"), 0, 3, 1, 2, {}, { "1", "2", "4", "8" } });                 // 18
+                add ({ Control::toggle, tr ("Fix generate seed"), 0, 1, 1, 0 });                                            // 19
                 // the strip follows the options (FL: Key tab, Count, Length with Rescale, Octave with Transpose)
                 controls[0].onChange = [this] { applyKeyFromControls(); };
                 controls[1].onChange = [this] { applyKeyFromControls(); };
@@ -1106,9 +1106,9 @@ private:
         auto& a = chordState.advanced;
         a.repeats = (float) value (14);
         a.extensions = (float) value (15);
-        a.maxExtensions = juce::jlimit (0, 1, intValue (16)) + 1;
-        a.loopLength = loops[juce::jlimit (0, 3, intValue (17))];
-        a.loopBias = (float) value (18);
+        a.loopBias = (float) value (16);
+        a.maxExtensions = juce::jlimit (0, 1, intValue (17)) + 1;
+        a.loopLength = loops[juce::jlimit (0, 3, intValue (18))];
         a.fixSeed = on (19);
     }
 

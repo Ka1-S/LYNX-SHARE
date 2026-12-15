@@ -230,10 +230,10 @@
                 float size;
             };
             const Box boxes[] = {
-                { "Chord nudge", 92, theme::type::small }, { "Names", 54, theme::type::small }, { "Snap", 38, theme::type::small },
+                // (the captions Chord nudge / Names / Snap take the width they need: no box)
                 { "slide", 64 - 17, theme::type::caption }, { "swap", 64 - 17, theme::type::caption }, { "Solo", 64 - 22, theme::type::small },
-                { "none", 74 - 20, theme::type::small }, { "1/2 step", 74 - 20, theme::type::small }, { "step", 74 - 20, theme::type::small },
-                { "1/3 beat", 74 - 20, theme::type::small }, { "1/2 beat", 74 - 20, theme::type::small }, { "beat", 74 - 20, theme::type::small },
+                { "none", 84 - 20, theme::type::small }, { "1/2 step", 84 - 20, theme::type::small }, { "step", 84 - 20, theme::type::small },
+                { "1/3 beat", 84 - 20, theme::type::small }, { "1/2 beat", 84 - 20, theme::type::small }, { "beat", 84 - 20, theme::type::small },
                 { "One note preview", 220, theme::type::body },
             };
             juce::StringArray cut;

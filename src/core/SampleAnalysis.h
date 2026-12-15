@@ -75,7 +75,7 @@ struct Report
     // named key leaves this false. Loops: only sure keys go to the Browser and the drop paths.
     bool keyUnsure = false;
     // Round 190zk-C (ledger D-keyDetect:4.0:b54724): a detected key's neighbours (relative, fifths, parallel) ranked by the
-    // key detector (core/KeyDetect alternatives), the two likeliest; none for a key from the file name.
+    // key detector (core/KeyDetect alternatives), the three likeliest; none for a key from the file name.
     std::vector<keydetect::Alternative> keyAlternatives;
     // Round 190zk-C (ledger D-analyseSample:4.0:50b43f): what the panel draws on its waveform to check the result — the
     // beat grid (beat 0 at `gridStart` seconds, a beat every 60 / bpm) and the key per section of a recording of 40 s or

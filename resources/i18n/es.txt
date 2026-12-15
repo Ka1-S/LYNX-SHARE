@@ -15120,7 +15120,7 @@ countries: es mx ar co cl pe ve
 "Toggle between sliding and swapping chords when moving them" = "Al moverlos: deslizar o intercambiar acordes"
 "Set a snap resolution for chord movements" = "Ajuste para mover acordes"
 "slide" = "deslizar"
-"swap" = "intercambiar"
+"swap" = "cambiar"
 "Chord nudge" = "Mover acorde"
 "step" = "paso"
 "One note preview" = "Preescucha de una nota"

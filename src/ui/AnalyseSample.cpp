@@ -1219,8 +1219,9 @@ private:
                                  juce::dontSendNotification);
                 // round 190zk-C (ledger D-keyDetect:4.0:b54724): the neighbours a listener would also consider, likeliest first
                 juce::StringArray alts;
-                for (const auto& a : report->keyAlternatives)
-                    alts.add (keyText (a.key) + " (" + relationText (a.relation) + ")");
+                for (const auto& a : report->keyAlternatives) // (the relative key is on the line above already)
+                    if (a.relation != keydetect::Relation::relative && alts.size() < 2)
+                        alts.add (keyText (a.key) + " (" + relationText (a.relation) + ")");
                 alsoLine.setText (alts.isEmpty() ? juce::String() : tr ("Also possible: {0}", { alts.joinIntoString (", ") }), juce::dontSendNotification);
                 const auto t = sampleanalysis::tuneHint (*r.key);
                 hint.setText (tr ("Pitch correction (NewTone, Auto-Tune): Key {0}, Scale {1}", { juce::String (t.key), r.key->minor ? tr ("Minor") : tr ("Major") }),

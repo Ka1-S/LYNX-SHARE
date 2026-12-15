@@ -187,7 +187,7 @@ Report analyse (const SampleData& audio, const std::string& fileName, const std:
     if (res.key && res.keySource != loopanalysis::KeySource::name)
     {
         const auto k = keydetect::detect (all, {}, cancelled);
-        out.keyAlternatives = keydetect::alternatives (k, *res.key);
+        out.keyAlternatives = keydetect::alternatives (k, *res.key, 3);
     }
     if (out.seconds >= 40.0 && ! (cancelled && cancelled()))
         out.keySections = keydetect::sections (all, 20.0, {}, cancelled);
