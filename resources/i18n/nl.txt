@@ -15016,3 +15016,8 @@ countries: nl be
 "Paste at the cursor, or over the selection" = "Plakken bij de cursor, of over de selectie"
 "Delete the selection" = "Selectie verwijderen"
 "Add a marker at the cursor" = "Marker toevoegen bij de cursor"
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "Scherm met hoge resolutie: interfacegrootte {0} % leest mogelijk beter"
+"A small screen: Interface size {0} % shows more" = "Klein scherm: interfacegrootte {0} % toont meer"
+"Change it any time in Settings › General › Interface size." = "Altijd te wijzigen in Instellingen › Algemeen › Interfacegrootte."
+"Use {0} %" = "{0} % gebruiken"

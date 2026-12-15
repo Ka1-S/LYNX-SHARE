@@ -3942,7 +3942,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             const auto lane = juce::Rectangle<float> ((float) grid.getX() + 6.5f, (float) y + 4.5f, (float) grid.getWidth() - 13.0f, (float) h - 9.0f);
             if (dropLaneHot)
             {
-                g.setColour (colour::accent.withAlpha (0.08f));
+                g.setColour (colour::accent.withAlpha (theme::alpha::faint));
                 g.fillRoundedRectangle (lane, radius::lg);
             }
             juce::Path outline;
@@ -4384,7 +4384,7 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
         const auto range = juce::Rectangle<float> (x0, (float) trackToY (swipeLane), x1 - x0, (float) heightOf (swipeLane));
         const juce::Graphics::ScopedSaveState keep (g);
         g.reduceClipRegion (gridArea());
-        g.setColour (theme::colour::accent.withAlpha (0.28f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::tint));
         g.fillRect (range);
         g.setColour (theme::colour::accent);
         g.drawRect (range, 1.0f);
@@ -5604,7 +5604,7 @@ bool PlaylistComponent::dragOutToClipGrid (const juce::MouseEvent& e)
     juce::Image image (juce::Image::ARGB, 96, 22, true);
     {
         juce::Graphics g (image);
-        g.setColour (theme::colour::accent.withAlpha (0.85f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::strong));
         g.fillRoundedRectangle (image.getBounds().toFloat().reduced (1.0f), 3.0f);
     }
     container->startDragging (playlistClipDragDescription (dragClip, dragClip >= 0 && dragClip < (int) engine.getSong().playlist.size()
@@ -19478,9 +19478,9 @@ void PlaylistComponent::paintLiveRecording (juce::Graphics& g)
         const auto r = liveBounds (live.track, (double) live.from, (double) live.to);
         if (r.isEmpty() || ! r.intersects (visible))
             return;
-        g.setColour (colour::accent.withAlpha (0.10f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::faint));
         g.fillRoundedRectangle (r, radius::sm);
-        g.setColour (colour::accent.withAlpha (0.85f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::strong));
         g.drawRoundedRectangle (r.reduced (0.5f), radius::sm, 1.5f);
         if (live.held.empty() || live.pattern < 0 || live.pattern >= (int) song.patterns.size())
             return;
@@ -20399,7 +20399,7 @@ void PatternPicker::paint (juce::Graphics& g)
                 g.fillPath (tri);
                 const auto toggle = groupSwitchBounds (i);
                 const auto shown = trackclips::shownInSelector();
-                g.setColour (shown ? colour::accent.withAlpha (0.35f) : colour::bg2);
+                g.setColour (shown ? colour::accent.withAlpha (theme::alpha::fill) : colour::bg2);
                 g.fillRoundedRectangle (toggle.toFloat(), radius::sm);
                 g.setColour (shown ? colour::accent : colour::border);
                 g.drawRoundedRectangle (toggle.toFloat().reduced (0.5f), radius::sm, 1.0f);
@@ -20460,7 +20460,7 @@ void PatternPicker::paint (juce::Graphics& g)
 
             if (row.kind == ClipKind::pattern && picked.contains (row.index) && picked.items.size() > 1) // picked with others
             {
-                g.setColour (colour::accent.withAlpha (0.8f));
+                g.setColour (colour::accent.withAlpha (theme::alpha::strong));
                 g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.2f);
             }
 

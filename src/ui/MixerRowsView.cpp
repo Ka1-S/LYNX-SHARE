@@ -179,7 +179,7 @@ void MixerRowsView::paint (juce::Graphics& g)
             g.setColour (on ? lit : colour::bg4);
             g.fillRoundedRectangle (b.toFloat(), 2.0f);
             g.setColour (on ? colour::bg0 : colour::textSecondary);
-            g.setFont (font (9.0f, true));
+            g.setFont (font (theme::px (9.0f), true));
             g.drawText (label, b, juce::Justification::centred, false);
         };
         button (muteButton (r), "M", m.muted, colour::meterMid);
@@ -187,7 +187,7 @@ void MixerRowsView::paint (juce::Graphics& g)
         // the volume: its value, and the fader on rows tall enough
         const auto db = sessionmixer::volumeText (m.volume);
         g.setColour (colour::textSecondary);
-        g.setFont (font (9.0f));
+        g.setFont (font (theme::px (9.0f)));
         const auto valueLeft = (soloButton (r).isEmpty() ? muteButton (r) : soloButton (r)).getRight() + 3;
         g.drawText (juce::String (db), juce::Rectangle<int> (valueLeft, muteButton (r).getY(), juce::jmax (0, plate.getRight() - 3 - valueLeft), 13),
                     juce::Justification::centredRight, false);

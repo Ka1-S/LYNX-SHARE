@@ -15016,3 +15016,8 @@ countries: tr
 "Paste at the cursor, or over the selection" = "İmlece veya seçimin üzerine yapıştır"
 "Delete the selection" = "Seçimi sil"
 "Add a marker at the cursor" = "İmlece işaretçi ekle"
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "Yüksek çözünürlüklü ekran: arayüz boyutu %{0} daha okunaklı olabilir"
+"A small screen: Interface size {0} % shows more" = "Küçük ekran: arayüz boyutu %{0} daha fazlasını gösterir"
+"Change it any time in Settings › General › Interface size." = "İstediğiniz zaman Ayarlar › Genel › Arayüz boyutu'ndan değiştirin."
+"Use {0} %" = "%{0} kullan"

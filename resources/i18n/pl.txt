@@ -15016,3 +15016,8 @@ countries: pl
 "Paste at the cursor, or over the selection" = "Wklej w miejscu kursora lub na zaznaczenie"
 "Delete the selection" = "Usuń zaznaczenie"
 "Add a marker at the cursor" = "Dodaj znacznik w miejscu kursora"
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "Ekran o wysokiej rozdzielczości: rozmiar interfejsu {0} % może być czytelniejszy"
+"A small screen: Interface size {0} % shows more" = "Mały ekran: rozmiar interfejsu {0} % pokazuje więcej"
+"Change it any time in Settings › General › Interface size." = "Zmienisz to w każdej chwili w Ustawienia › Ogólne › Rozmiar interfejsu."
+"Use {0} %" = "Użyj {0} %"

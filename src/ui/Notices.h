@@ -26,7 +26,22 @@ struct Notice
     std::function<void()> action;
     int holdMs = 0;          // 0: 6 s, a problem 10 s
     juce::String id;         // the same id replaces the notice shown (e.g. "plugin.missing")
+    // Round 190zg-c (audit K-errors 992535): the wiki page that explains it ("audio-setup"), shown as a "Help" link on the
+    // card; empty: the page helpPageFor (id) names, if any
+    juce::String help;
 };
+
+// Round 190zg-c: the wiki page (website/_src/wiki/<page>.md) for a notice id ("audio.deviceLost" -> "audio-setup"), or
+// empty when there is none; and its address (https://lynx-share.com/wiki/<page>/, the site shows the user's language)
+juce::String helpPageFor (const juce::String& noticeId);
+juce::String wikiUrl (const juce::String& page);
+// Round 190zg-c: the wiki page for a message box by its title (the English text or its translation): the export,
+// render, freeze, save and copy failures; empty for any other box
+juce::String helpPageForBox (const juce::String& title);
+juce::String helpPageTableForChecks();
+// Round 190zg-c (K-scaling 599de9): the one-time Interface size hint (MainComponent::offerInterfaceSize): `percent`
+// offered, `use` applies it
+Notice interfaceSizeNotice (int percent, std::function<void()> use); // (checks) every page the table names, space-separated
 
 // Shows the notice in the window set by setNoticeHost (the main window), and its text in the hint bar. Message thread.
 void notify (Notice notice);

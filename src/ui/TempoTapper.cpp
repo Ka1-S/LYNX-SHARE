@@ -143,7 +143,7 @@ public:
         g.fillRoundedRectangle (gauge, 2.0f);
         if (const auto left = waitLeft(); left > 0.0)
         {
-            g.setColour (colour::accent.withAlpha (0.8f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::strong));
             g.fillRoundedRectangle (gauge.withWidth (gauge.getWidth() * (float) left), 2.0f);
         }
     }

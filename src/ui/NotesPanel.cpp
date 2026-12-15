@@ -96,7 +96,7 @@ NotesPanel::NotesPanel (AudioEngine& e, Hooks h) : engine (e), hooks (std::move 
     editor.setMultiLine (true, true); // (word wrap)
     editor.setReturnKeyStartsNewLine (true);
     editor.setScrollbarsShown (true);
-    editor.setFont (theme::font (14.0f));
+    editor.setFont (theme::font (theme::px (14.0f)));
     editor.setLineSpacing (1.25f);
     editor.setIndents (8, 6);
     editor.setTitle (trc ("@notes window: Notes"));

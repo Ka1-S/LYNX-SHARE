@@ -15017,3 +15017,8 @@ countries: cn sg
 "Paste at the cursor, or over the selection" = "在光标处粘贴，或覆盖选区"
 "Delete the selection" = "删除选区"
 "Add a marker at the cursor" = "在光标处添加标记"
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "高分辨率屏幕：界面大小 {0} % 可能更易阅读"
+"A small screen: Interface size {0} % shows more" = "小屏幕：界面大小 {0} % 可显示更多内容"
+"Change it any time in Settings › General › Interface size." = "可随时在 设置 › 常规 › 界面大小 中更改。"
+"Use {0} %" = "使用 {0} %"

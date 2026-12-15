@@ -152,7 +152,7 @@ public:
             }
             g.setColour (theme::colour::bg2);
             g.fillPath (notch);
-            g.setColour (theme::colour::accent.withAlpha (0.7f));
+            g.setColour (theme::colour::accent.withAlpha (theme::alpha::bold));
             g.strokePath (notch, juce::PathStrokeType (1.2f));
         }
     }
@@ -302,7 +302,7 @@ public:
         g.fillRoundedRectangle (r.translated (0.0f, 3.0f), theme::radius::lg + 1.0f);
         g.setColour (theme::colour::bg2);
         g.fillRoundedRectangle (r, theme::radius::lg);
-        g.setColour (theme::colour::accent.withAlpha (0.7f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::bold));
         g.drawRoundedRectangle (r.reduced (0.5f), theme::radius::lg, 1.2f);
 
         auto area = getLocalBounds().reduced (18, 14);
@@ -320,7 +320,7 @@ public:
         for (int i = 0; i < tour::stepCount; ++i)
         {
             const auto s = juce::Rectangle<float> (bar.getX() + (float) i * (seg + 4.0f), bar.getY(), seg, 3.0f);
-            g.setColour (i < step || end ? theme::colour::accent : i == step ? theme::colour::accent.withAlpha (0.55f) : theme::colour::bg5);
+            g.setColour (i < step || end ? theme::colour::accent : i == step ? theme::colour::accent.withAlpha (theme::alpha::line) : theme::colour::bg5);
             g.fillRoundedRectangle (s, 1.5f);
         }
         area.removeFromTop (8);

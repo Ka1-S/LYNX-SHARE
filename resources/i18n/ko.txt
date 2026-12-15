@@ -15016,3 +15016,8 @@ countries: kr
 "Paste at the cursor, or over the selection" = "커서 위치 또는 선택 영역에 붙여넣기"
 "Delete the selection" = "선택 영역 삭제"
 "Add a marker at the cursor" = "커서 위치에 마커 추가"
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "고해상도 화면: 인터페이스 크기 {0} %가 더 읽기 쉬울 수 있습니다"
+"A small screen: Interface size {0} % shows more" = "작은 화면: 인터페이스 크기 {0} %로 더 많이 보입니다"
+"Change it any time in Settings › General › Interface size." = "설정 › 일반 › 인터페이스 크기에서 언제든지 바꿀 수 있습니다."
+"Use {0} %" = "{0} % 사용"

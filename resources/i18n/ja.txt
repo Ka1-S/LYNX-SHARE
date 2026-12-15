@@ -15016,3 +15016,8 @@ countries: jp
 "Paste at the cursor, or over the selection" = "カーソル位置、または選択範囲に貼り付け"
 "Delete the selection" = "選択範囲を削除"
 "Add a marker at the cursor" = "カーソル位置にマーカーを追加"
+# round 190zg-c
+"A high-resolution screen: Interface size {0} % may read better" = "高解像度の画面: インターフェースのサイズ {0} % の方が読みやすいかもしれません"
+"A small screen: Interface size {0} % shows more" = "小さな画面: インターフェースのサイズ {0} % ならより多く表示できます"
+"Change it any time in Settings › General › Interface size." = "設定 › 全般 › インターフェースのサイズ でいつでも変更できます。"
+"Use {0} %" = "{0} % にする"

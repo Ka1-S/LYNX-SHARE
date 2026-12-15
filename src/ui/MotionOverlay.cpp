@@ -1689,7 +1689,7 @@ public:
             const auto x = (float) graph.getX() + t * (float) graph.getWidth();
             i == 0 ? curve.startNewSubPath (x, y) : curve.lineTo (x, y);
         }
-        g.setColour (accent.withAlpha (0.85f));
+        g.setColour (accent.withAlpha (theme::alpha::strong));
         g.strokePath (curve, juce::PathStrokeType (2.0f));
         g.setColour (textPrimary);
         g.setFont (theme::font (theme::type::body));

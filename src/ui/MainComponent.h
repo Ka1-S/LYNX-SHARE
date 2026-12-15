@@ -701,6 +701,9 @@ private:
     juce::Rectangle<int> modeArea; // the Pattern / Song switch (painted as one control) // a narrow window: four recording switches per row (round 170e3)
     void applyIconSizing (toolbarlayout::IconSize size);
     void setToolbarLayout (const toolbarlayout::Layout& layout, bool save = true);
+    // round 190zg-c (K-scaling 599de9): the one-time Interface size hint for a 4K or a small screen (ui/ScaleHint190zg.inc);
+    // `force`: shown whatever was shown before and in any mode (checks)
+    void offerInterfaceSize (bool force = false);
     // Settings › Link › Show Link Toggle (round 190gl): shows / hides the toolbar's Link toggle (from then on by hand)
     void showLinkToggle (bool on);
     double shownLinkTempo = 0.0; // (round 190gl) the Link tempo the tempo display last drew

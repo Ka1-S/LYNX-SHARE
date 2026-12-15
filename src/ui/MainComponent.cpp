@@ -371,7 +371,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     addChildComponent (updateBar);
     addChildComponent (remoteControlBar);
     remoteControlBar.setFont (theme::font (theme::type::small, true));
-    remoteControlBar.setColour (juce::Label::backgroundColourId, theme::colour::accent.withAlpha (0.16f));
+    remoteControlBar.setColour (juce::Label::backgroundColourId, theme::colour::accent.withAlpha (theme::alpha::wash));
     remoteControlBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     remoteControlBar.setJustificationType (juce::Justification::centredLeft);
     updateBar.onVisibilityChanged = [this] { resized(); };
@@ -1199,7 +1199,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // matter while working (playing, recording, metronome, recording options)
     {
         using namespace theme;
-        const auto onWash = colour::accent.withAlpha (0.24f), onIcon = colour::accentHover; // (round 170e3: a clearer "on")
+        const auto onWash = colour::accent.withAlpha (theme::alpha::tint), onIcon = colour::accentHover; // (round 170e3: a clearer "on")
         for (auto* b : { &playButton, &stopButton, &recordButton, &patternModeButton, &songModeButton })
             b->setFlat (true);
         playButton.setOnColour (onWash);
@@ -1345,6 +1345,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     setToolbarLayout (toolbarLayout, false); // icon sizes and row height (loaded with the UI options)
     if (persistent && toolbarLayout.uiScale != 100)
         juce::Desktop::getInstance().setGlobalScaleFactor ((float) toolbarLayout.uiScale / 100.0f);
+    if (persistent) // (round 190zg-c: the Interface size hint, once, after the window is up)
+        juce::Timer::callAfterDelay (2500, [safe = juce::Component::SafePointer<MainComponent> (this)] { if (safe != nullptr) safe->offerInterfaceSize(); });
 
     addChildComponent (chordNearHint);
     chordPanel.onMenu = [this] { showChordPanelMenu(); };
@@ -9162,7 +9164,7 @@ void MainComponent::updateTransportStates (bool playing)
         shownPause = pause;
         playButton.setIcon (pause ? Icon::pause : Icon::play);
         playButton.setIconColourWhenOn (pause ? theme::colour::ledOn : theme::colour::accentHover);
-        playButton.setOnColour (pause ? juce::Colours::black.withAlpha (0.22f) : theme::colour::accent.withAlpha (0.24f)); // (FL: a dark pressed fill)
+        playButton.setOnColour (pause ? juce::Colours::black.withAlpha (0.22f) : theme::colour::accent.withAlpha (theme::alpha::tint)); // (FL: a dark pressed fill)
     }
     const auto recording = engine.isRecording();
     auto lit = recording;
@@ -9421,7 +9423,7 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
             g.fillRect (box);
         }
         const auto number = std::abs (rounded - std::round (rounded)) < 0.005 ? juce::String ((int) std::round (rounded)) : juce::String (rounded, 2);
-        const juce::Font big (font (15.0f, true)), unit (font (type::small));
+        const juce::Font big (font (theme::px (15.0f), true)), unit (font (type::small));
         const auto w1 = textcache::stringWidth (big, number), w2 = textcache::stringWidth (unit, "bpm");
         auto x = (float) box.getCentreX() - (w1 + 4.0f + w2) / 2.0f;
         const auto baseline = (float) box.getCentreY() + 5.0f;
@@ -9442,7 +9444,7 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
 
     if (dragging)
     {
-        g.setColour (colour::accent.withAlpha (0.6f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::line));
         g.drawRoundedRectangle (area.reduced (0.5f), radius::md, 1.0f);
     }
 
@@ -15700,3 +15702,5 @@ juce::Component* MainComponent::menuKeyPanel()
 }
 
 } // namespace lynx
+
+#include "ui/ScaleHint190zg.inc" // round 190zg-c: the one-time Interface size hint
