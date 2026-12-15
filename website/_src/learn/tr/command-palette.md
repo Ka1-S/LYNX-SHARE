@@ -21,6 +21,6 @@ source: 22aa96a12a
 ## Eklentileri dinlendirin
 
 - `Araçlar › Tüm plugin'ler için smart disable'ı değiştir`, FL Studio'nun Smart disable'ı gibi, sessizlik aldıkları ve ses üretmedikleri sürece her eklentinin durmasını sağlar.
-- Klip başlatma yerleşiminde bir izin başlığına sağ tıklayıp `Parçayı devre dışı bırak` seçin; cihazları yeniden gerekene kadar boşaltılır.
+- Klip başlatma yerleşiminde bir izin başlığına sağ tıklayıp `İzi devre dışı bırak` seçin; cihazları yeniden gerekene kadar boşaltılır.
 
 Ayrıca bkz. [Klavye kısayolları](/wiki/shortcuts/).

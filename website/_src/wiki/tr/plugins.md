@@ -53,7 +53,7 @@ Standart klasörler ve sizin eklediğiniz klasörler taranır:
 
 Bir plugin'in editörü, diğer paneller gibi ana pencerenin içinde açılır. Plugin penceresinin menüsündeki `Ayrılmış` o plugin'e kendi penceresini verir, aynı menüdeki `Her zaman üstte` ise ayrılmış bir pencereyi LYNX SHARE'in diğer pencerelerinin üstünde tutar.
 
-`Tüm yeni eklentileri ayır` içindeki `Seçenekler › Genel ayarlar...`, eklediğiniz her plugin'i ayrı pencerede açar. `Araçlar › Tüm plugin düzenleyicilerini şuna geçir` projedeki tüm plugin'ler için `Yerleşik` veya `Ayrılmış` ayarlar.
+`Tüm yeni plugin'leri ayır` içindeki `Seçenekler › Genel ayarlar...`, eklediğiniz her plugin'i ayrı pencerede açar. `Araçlar › Tüm plugin düzenleyicilerini şuna geçir` projedeki tüm plugin'ler için `Yerleşik` veya `Ayrılmış` ayarlar.
 
 ## Plugin'leri ayrı süreçte çalıştırma
 

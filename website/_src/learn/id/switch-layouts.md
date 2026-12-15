@@ -19,7 +19,7 @@ source: d1745d3bfa
 ![View › Layout style](/assets/img/learn/switch-layouts-2.webp)
 
 1. Pilih `Tampilan › Gaya tata letak`.
-2. Pilih `Alur kerja pattern (bawaan)`, `Alur kerja peluncuran klip`, atau `Alur kerja sederhana`.
+2. Pilih `Alur kerja pattern (bawaan)`, `Alur kerja peluncuran clip`, atau `Alur kerja sederhana`.
 3. Jendelanya berubah, proyeknya tidak. Beat awal kini menjadi pattern di Channel Rack dan klip di Playlist.
 
 ![Lagu yang sama di tata letak Pattern](/assets/img/learn/switch-layouts-3.webp)
@@ -28,7 +28,7 @@ source: d1745d3bfa
 
 ![Lagu yang sama di tata letak peluncuran klip](/assets/img/learn/switch-layouts-4.webp)
 
-1. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran klip`.
+1. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran clip`.
 2. Track Playlist menjadi kolom kisi klip, dan arrangement ada di sampingnya.
 3. Tekan Play. Ketiga tata letak memutar dan menyimpan proyek yang sama.
 

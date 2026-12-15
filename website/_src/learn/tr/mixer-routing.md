@@ -8,7 +8,7 @@ Pattern yerleşiminde bir Playlist izi bir Mixer izi değildir: Playlist izi 1, 
 - Playlist izleri yalnızca klip tutar. Bir klip, nerede durursa dursun kanallarının Mixer izleri üzerinden çalar.
 - Channel Rack'in her kanalı, numarası rota kutusunda (knob'lar ile adının arasında) yazan Mixer izine çalar. Değiştirmek için kutuyu sürükleyin; `Ctrl+L` seçili kanallara boş Mixer izleri verir.
 - Bir sesin nereye gittiğini üç yer söyler: Channel Rack'teki rota kutusu, bir Playlist izinin başlığının üzerine geldiğinizde çıkan ipucu ve kendisine çalan kanalları listeleyen bir Mixer izinin ipucu.
-- Eşleştirmek mi istiyorsunuz? Playlist menüsündeki `Playlist parçalarını mikser kanallarına bağla`, geçerli proje için iz 1'i Mixer izi 1'e, iz 2'yi Mixer izi 2'ye bağlar ve böyle devam eder.
+- Eşleştirmek mi istiyorsunuz? Playlist menüsündeki `Playlist izlerini mixer kanallarına bağla`, geçerli proje için iz 1'i Mixer izi 1'e, iz 2'yi Mixer izi 2'ye bağlar ve böyle devam eder.
 
 ## Bir kanal seçin
 

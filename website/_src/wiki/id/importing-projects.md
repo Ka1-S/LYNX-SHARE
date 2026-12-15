@@ -136,7 +136,7 @@ Untuk mendapatkan plugin aslinya kembali, instal, pilih `Opsi › Pindai plugin`
 
 ## Impor track dari proyek lain
 
-`File › Impor › Trek dari proyek lain...` membawa track dari proyek lain ke proyek yang terbuka, tanpa menutupnya. Ini membaca semua format yang dibaca `File › Buka...`.
+`File › Impor › Track dari proyek lain...` membawa track dari proyek lain ke proyek yang terbuka, tanpa menutupnya. Ini membaca semua format yang dibaca `File › Buka...`.
 
 1. Pilih proyeknya. Sebuah jendela mencantumkan track Playlist-nya dan isi masing-masing.
 2. Centang track yang kamu inginkan.
@@ -146,7 +146,7 @@ Untuk mendapatkan plugin aslinya kembali, instal, pilih `Opsi › Pindai plugin`
 ## Perlu diketahui
 
 - `Bantuan › File hilang...` membuka jendela itu lagi nanti. `Bantuan › Laporan impor proyek terakhir` mencantumkan apa yang didekati, tidak ikut, atau tidak terinstal.
-- Clip Session dari set Live masuk ke grid clip pada layout Clip-launch. `Klip sesi dari set Live` di `Opsi › Pengaturan umum...` menaruhnya di Playlist sebagai gantinya.
+- Clip Session dari set Live masuk ke grid clip pada layout Clip-launch. `Clip sesi dari set Live` di `Opsi › Pengaturan umum...` menaruhnya di Playlist sebagai gantinya.
 
 ## Terkait
 

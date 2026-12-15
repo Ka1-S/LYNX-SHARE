@@ -22,9 +22,9 @@ source: dd7b0185df
 1. `Sama seperti FL` mematikan semua extras, jadi LYNX bekerja persis seperti FL Studio.
 2. `Direkomendasikan` mengembalikan setiap ekstra ke bawaannya. Sebagian besar yang menyala secara bawaan mengubah tampilan atau menambahkan sesuatu yang tidak dimiliki FL Studio, dan tidak ada yang mengubah apa yang dilakukan tombol dan klik FL Studio. Empat di antaranya mengubah suara atau file Anda, dan barisnya menyebutkannya.
 
-- `Klip pattern yang diregangkan mengulang pattern-nya (LYNX)` memutar pattern lagi di tempat FL Studio diam setelahnya.
+- `Clip pattern yang diregangkan mengulang pattern-nya (LYNX)` memutar pattern lagi di tempat FL Studio diam setelahnya.
 - `Loop yang dijatuhkan mengikuti tempo dan kunci yang ditemukan di audionya`, di tata letak Simple, mengubah cara loop yang dijatuhkan diputar.
-- `File MIDI yang dijatuhkan ke Playlist menjadi klip pattern` menambahkan pattern ke lagu saat Anda menjatuhkan file (FL Studio menolak file itu).
+- `File MIDI yang dijatuhkan ke Playlist menjadi clip pattern` menambahkan pattern ke lagu saat Anda menjatuhkan file (FL Studio menolak file itu).
 - `Satu baris per plugin yang terpasang dalam beberapa format` memilih format tempat plugin baru dimuat, dan proyek menyimpan format itu.
 
 ## Satu lagi yang mengubah suara

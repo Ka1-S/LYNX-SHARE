@@ -6,7 +6,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ## Isinya
 
-- **Track baru**: `+ Tambah trek` di bagian atas, tombol + bundar di bawah track terakhir, dan `Tambah › Tambah trek...` di menu utama membuka pemilih yang menambahkan track suara, gitar, atau bass untuk merekam, instrumen yang langsung bunyi dengan satu klik, sampler, atau beat awal yang ditempatkan selama empat bar.
+- **Track baru**: `+ Tambah track` di bagian atas, tombol + bundar di bawah track terakhir, dan `Tambah › Tambah trek...` di menu utama membuka pemilih yang menambahkan track suara, gitar, atau bass untuk merekam, instrumen yang langsung bunyi dengan satu klik, sampler, atau beat awal yang ditempatkan selama empat bar.
 - **Loop**: loop audio yang dijatuhkan di linimasa tetap sesuai tempo proyek dan pindah ke kunci nada proyek (`Ikuti kunci nada proyek`, per clip).
 - **Kunci nada**: proyek punya kunci nada, dan `Tebak dari not` menemukannya dari not-not lagu.
 - **Finish**: dock Finish memberi Master suara siap pakai dan menyimpan lagu sebagai WAV, MP3, M4A (Windows dan macOS), atau paket untuk aplikasi lain.
@@ -19,7 +19,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 Track Sampler punya 16 pad di tab `Pad` pada dock. Setiap pad menyimpan satu suara dan cara memainkannya. Mainkan dengan tuts yang ditampilkan di pad.
 
-1. Tambahkan track dengan `+ Tambah trek` dan pilih Sampler.
+1. Tambahkan track dengan `+ Tambah track` dan pilih Sampler.
 2. Di pad kosong, klik `Rekam` untuk merekam suara dari input (pakai headphone, agar mikrofon tidak menangkap pemutaran), `Impor...` untuk menaruh file audio di pad, atau `Telusuri suara` untuk menyeret satu dari browser sample.
 3. Atur cara pad dimainkan: `One-shot` atau tidak, sebuah `Grup` (pad dari group yang sama saling memotong, seperti open dan closed hi-hat), serta nada dan filter.
 4. Pakai menu `Kit` untuk menyimpan 16 pad sebagai kit (`Simpan pad sebagai kit...`), membuka salah satu dari `Kit saya`, mengganti nama atau menghapus kit, atau mengisi pad dari sebuah folder.

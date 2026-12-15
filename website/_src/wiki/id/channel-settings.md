@@ -23,7 +23,7 @@ Channel dengan plugin yang di-host akan membuka jendela milik plugin itu sendiri
 | `PAN` | Pan channel |
 | `VOL` | Volume channel |
 | `PITCH` | Menyetel nada channel dalam rentang yang diatur RANGE. Nilainya tampil dalam sen |
-| `RANGE` | Berapa semitone knob PITCH dapat bergerak ke kedua arah, 0 sampai 48. Bawaannya 2 |
+| `RENTANG` | Berapa semitone knob PITCH dapat bergerak ke kedua arah, 0 sampai 48. Bawaannya 2 |
 | `TRACK` | Insert Mixer tempat channel diputar. Seret atau pakai roda untuk memilih yang lain. Klik ganda menampilkan insert itu di [Mixer](/wiki/mixer/). Menu klik kanannya punya `Tetapkan ke track mixer kosong` |
 
 Klik kanan sebuah knob untuk menu nilainya. PAN, VOL, dan PITCH bisa diotomatisasi. Arahkan mouse ke sebuah tab untuk melihat namanya.
@@ -34,7 +34,7 @@ Saat jendela di-dock di jendela utama, bilah judulnya punya tombol tambahan:
 
 | Bagian | Fungsinya |
 |---|---|
-| ▸ (`Menu plugin`) | Menu channel: `Piano roll`, `Ganti`, `Hapus...`, preset, `Ganti nama, warna, dan ikon...`, `Ubah warna...`, `Warna acak`, `Penskalaan`, dan `Terlepas`. Item yang tidak bisa dilakukan jendela ini berwarna abu-abu. Kolom `Channel`-nya punya `Simpan status kanal sebagai...`, `Jelajahi status kanal`, dan `Rutekan ke track mixer kosong` (`Ctrl+L`) |
+| ▸ (`Menu plugin`) | Menu channel: `Piano roll`, `Ganti`, `Hapus...`, preset, `Ganti nama, warna, dan ikon...`, `Ubah warna...`, `Warna acak`, `Penskalaan`, dan `Terlepas`. Item yang tidak bisa dilakukan jendela ini berwarna abu-abu. Kolom `Channel`-nya punya `Simpan status channel sebagai...`, `Jelajahi status channel`, dan `Rutekan ke track mixer kosong` (`Ctrl+L`) |
 | Gerigi (`Tampilkan / sembunyikan header`) | Menyembunyikan atau menampilkan strip header. Jendela tiap channel mengingat pilihannya |
 | `-` (`Ciutkan ke bilah judul`) | Mengecilkan jendela menjadi bilah judulnya saja. Klik lagi untuk jendela penuh. Lain kali jendela terbuka dengan cara yang sama |
 | Nama preset dan panah | Tampil untuk instrumen yang punya preset. Klik nama untuk daftarnya, atau pindah dengan panah |
@@ -85,7 +85,7 @@ Channel audio clip tidak punya grup `Pemutaran` maupun LYNX extras, karena clip 
 | `Tracking` | `Vol` atau `Kunci nada`, lalu `Pan`, `Mod X`, `Mod Y`, dan `Tengah`: bagaimana velocity atau tuts not menggerakkan semua ini |
 | `Grup` | `Grup cut`, `Dipotong oleh`, dan `Potong diri`. Sebuah not dari channel ini menghentikan channel yang dipotong oleh grupnya. `Potong diri` adalah sakelar yang sama dengan `Potong diri` di halaman Sample |
 | `Arpeggiator` | Arah (`Mati`, `Up`, `Down`, `Naik dan turun`, `Acak`, `Naik dan turun (lengket)`), waktu step, chord, `Slide`, dan knob `Rentang`, `Gate`, dan `Ulang` |
-| `Echo delay / fat mode` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Waktu`, `Echo`, `Ping pong`, dan `Fat mode` |
+| `Echo delay / mode fat` | `Feed`, `Pan`, `Mod X`, `Mod Y`, `Pitch`, `Waktu`, `Echo`, `Ping pong`, dan `Mode fat` |
 | `Nada dasar` | `Reset` (ke C5), `Aktifkan main pitch`, `Tambah ke kunci`, `Setel halus`, dan keyboard untuk memilih nada dasar |
 
 ## Terkait

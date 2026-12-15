@@ -24,6 +24,8 @@ the pt-BR table was only used as a hint for meaning.
 - **Quotes:** “…” (no escaping needed). **Ellipsis:** keep "..." as in English.
 - **Numbers and units:** keep the spacing of the source ("10 ms", "{0}%"). Turkish puts % before the
   number in prose (%50), but placeholders keep the English order "{0}%" because the code formats it.
+  Literal numbers in a translation always take the Turkish order: "%100", "-%100", "%0 - 200", "%100'e kadar"
+  (round 190zc: every prose "100 %" / "100%" fixed).
 - **Shortcuts:** key names stay as printed on Turkish keyboards, which are the English names: Ctrl, Shift,
   Alt, Esc, Enter, Tab, Del, F1–F12. In running text Space → "Boşluk", arrows → "Ok tuşları".
   "Ctrl+drag" → "Ctrl+sürükle", "Alt-click" → "Alt+tık", "right-click" → "sağ tık", double-click → "çift tık".
@@ -51,10 +53,10 @@ Facet EQ, VFX, FL Studio, VST/VST3/CLAP, ASIO, WASAPI, ALSA, JACK), file extensi
 | Playlist | Playlist | proper name; Playlist'e, Playlist'te |
 | Mixer | Mixer | proper name; Mixer'a, Mixer'da |
 | Browser | Browser | proper name; Browser'a, Browser'da |
-| pattern | pattern | Pattern mode / Song mode = Pattern modu / Song modu; "Pattern"/"Song" buttons unchanged |
+| pattern | pattern | Pattern mode / Song mode = Pattern modu / Song modu; "Pattern"/"Song" buttons unchanged; also a generic rhythm / step pattern (never desen / patern / kalıp) |
 | song | şarkı | "Song" mode button stays "Song" |
 | clip | klip | klibi, klibe, klipte; audio clip = ses klibi; pattern clip = pattern klibi; automation clip = otomasyon klibi |
-| track (Playlist) | iz | "Track {0}" = "İz {0}" |
+| track (Playlist) | iz | "Track {0}" = "İz {0}"; every track (audio, MIDI, instrument, drum, Clip-launch) = iz (izi, ize, izde, izin, izler); never "parça" (round 190zc: 272 lines) |
 | track / insert (Mixer) | mixer kanalı / insert | generic "track" in Mixer context = kanal |
 | channel (Channel Rack) | kanal | |
 | strip (mixer) | kanal şeridi | |
@@ -74,8 +76,8 @@ Facet EQ, VFX, FL Studio, VST/VST3/CLAP, ASIO, WASAPI, ALSA, JACK), file extensi
 | mute / unmute | sustur / sesi aç | state label "Mute" = "Sessiz" |
 | solo | solo | verb: solo yap |
 | preset | preset | preset'i |
-| sample | sample | sample'ı; sample rate = örnekleme hızı; "{0} samples" (latency) = "{0} sample" |
-| plugin | plugin | plugin'i |
+| sample | sample | sample'ı; sample rate = örnekleme hızı; resample = yeniden örnekle; "{0} samples" (latency) = "{0} sample"; an audio file is never "örnek" (that is "example" / "instance") |
+| plugin | plugin | plugin'i; never "eklenti". "LYNX extra" = "LYNX ekstrası" |
 | effect | efekt | |
 | instrument | enstrüman | |
 | synth | synth | |

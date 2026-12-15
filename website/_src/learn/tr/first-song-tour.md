@@ -13,16 +13,16 @@ source: 20141e69c9
 
 ![2. adım: şarkının tonu](/assets/img/learn/first-song-tour-2.webp)
 
-1. **Bir beat**: `+ Parça ekle`, sonra Drums, sonra bir başlangıç beat'i. Duymak için Boşluk tuşuna basın.
+1. **Bir beat**: `+ İz ekle`, sonra Drums, sonra bir başlangıç beat'i. Duymak için Boşluk tuşuna basın.
 2. **Ton**: araç çubuğunda `Ton` düğmesine tıklayıp birini seçin. Akorlar ve döngüler onu izler.
-3. **Bir enstrüman**: `+ Parça ekle`, sonra Instrument: hemen çalabileceğiniz klavyeler veya bir bas.
+3. **Bir enstrüman**: `+ İz ekle`, sonra Instrument: hemen çalabileceğiniz klavyeler veya bir bas.
 
 ## Akorlar, döngü, efekt, bitirme
 
 ![Bitmiş ilk şarkı](/assets/img/learn/first-song-tour-3.webp)
 
 1. **Akorlar**: izin Klavye sekmesinde `Akor pedi` seçeneğini seçip birkaç akor kaydedin veya Editör sekmesine nota tıklayın.
-2. **Bir ses veya bir döngü**: sesinizi bir Voice izine kaydedin ya da `Döngüler` ile bir döngü ekleyin: şarkının tonuna taşınır.
+2. **Bir ses veya bir döngü**: sesinizi bir Voice izine kaydedin ya da `Loop'lar` ile bir döngü ekleyin: şarkının tonuna taşınır.
 3. **Bir efekt**: bir izin Efektler sekmesinde Room veya Echo ekleyip knob'unu çevirin.
 4. **Bitirme**: `Bitir` düğmesine tıklayıp tüm şarkı için bir görünüm seçin. Sonra dosya olarak kaydedin ya da böyle bir şarkının nasıl kurulduğunu görmek için bir demo şarkı açın.
 

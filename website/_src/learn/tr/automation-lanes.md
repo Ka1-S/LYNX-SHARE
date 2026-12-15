@@ -20,6 +20,6 @@ source: b86a79fa67
 ![Song modu eğriyi çalıyor](/assets/img/learn/automation-lanes-3.webp)
 
 1. Şarkıyı çalın: parametre eğriyi izler.
-2. FL Studio'nun otomasyon klipleri çalışmaya devam eder ve LYNX ekstralarındaki `Otomasyon klipleri parçalarının altında şerit olarak` onları aynı yere çizer. Her kontrolün sağ tık menüsünde `Şeritte otomatikleştir` vardır.
+2. FL Studio'nun otomasyon klipleri çalışmaya devam eder ve LYNX ekstralarındaki `Otomasyon klipleri izlerinin altında şerit olarak` onları aynı yere çizer. Her kontrolün sağ tık menüsünde `Şeritte otomatikleştir` vardır.
 
 Ayrıca bkz. [Otomasyon](/wiki/automation/) ve [Bir knob'u otomatikleştirin](/learn/automation-basics/).

@@ -18,7 +18,7 @@ source: 0b48ca5d30
 
 ![Sidechain to this track, di Mixer](/assets/img/learn/sidechain-3.webp)
 
-1. Di Mixer, pilih track Drums dan klik kanan panah di bawah chord: `Sidechain ke trek ini`.
+1. Di Mixer, pilih track Drums dan klik kanan panah di bawah chord: `Sidechain ke track ini`.
 2. Tambahkan kompresor ke track chord: ia mendengarkan drum dan menekan chord turun di setiap ketukan.
 
 Lihat juga [Mixer](/wiki/mixer/).

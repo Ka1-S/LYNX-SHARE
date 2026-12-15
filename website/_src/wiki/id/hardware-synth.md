@@ -20,9 +20,9 @@ Jendela menampilkan 72 kontrol dalam 8 halaman, 9 knob per halaman.
 
 | Item | Fungsinya |
 |---|---|
-| Not | Note on dan note off. `Petakan warna not ke kanal MIDI` mengirim tiap not pada channel sesuai warnanya |
+| Not | Note on dan note off. `Petakan warna not ke channel MIDI` mengirim tiap not pada channel sesuai warnanya |
 | Patch dan `Bank MSB / LSB` | Program change, dengan bank select opsional di depannya |
-| Kontrol | Tiap knob mengirim sebuah controller (CC), RPN, NRPN, channel aftertouch, atau not. Klik kanan sebuah knob dan pilih `Atur...` untuk mengatur `Jenis`, `Kontroler`, `Rentang`, dan `Ganti kanal` |
+| Kontrol | Tiap knob mengirim sebuah controller (CC), RPN, NRPN, channel aftertouch, atau not. Klik kanan sebuah knob dan pilih `Atur...` untuk mengatur `Jenis`, `Kontroler`, `Rentang`, dan `Ganti channel` |
 | `Kirim pan, volume, dan pitch` | Pan, volume, dan pitch milik channel itu dikirim sebagai CC 10, CC 7, dan pitch bend |
 | `Reset` | Mengirim all controllers off (CC 121) dan sisa reset lainnya |
 | `Kirim semua nilai kontrol sekarang` | Ada di menu `Opsi`. Mengirim ulang nilai setiap kontrol yang aktif |

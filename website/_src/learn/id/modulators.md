@@ -6,7 +6,7 @@ source: 5dc1ba2e05
 ![Tools › Modulators dengan sebuah LFO](/assets/img/learn/modulators-1.webp)
 
 1. Pilih `Alat › Modulator...`.
-2. Klik `+ Tambah modulator` dan pilih jenisnya: `LFO`, `Envelope follower`, `Envelope ADSR`, `Step`, `Acak`, `Makro`, `Keytrack`, atau `Velocity`.
+2. Klik `+ Tambah modulator` dan pilih jenisnya: `LFO`, `Pengikut envelope`, `Envelope ADSR`, `Step`, `Acak`, `Makro`, `Keytrack`, atau `Velocity`.
 3. Atur di barisnya: LFO punya bentuk gelombang, kecepatan (sinkron ke tempo dengan `Sinkron`), dan fase.
 
 ## Tetapkan ke sebuah knob

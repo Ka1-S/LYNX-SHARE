@@ -26,7 +26,7 @@ Untuk memainkan not dengan jari, lihat keyboard sentuh di [Kontroler MIDI](/wiki
 
 ## Game controller
 
-Game controller menjalankan transport dan bisa ditautkan ke kontrol apa pun. Ia berfungsi di Windows dengan kontroler bergaya Xbox. Di sistem lain, pengaturan menampilkan `Pengontrol game belum didukung di sistem ini.`
+Game controller menjalankan transport dan bisa ditautkan ke kontrol apa pun. Ia berfungsi di Windows dengan kontroler bergaya Xbox. Di sistem lain, pengaturan menampilkan `Game controllers are not supported on this system yet.`
 
 1. Colokkan kontrolernya.
 2. Buka `Opsi › Pengaturan MIDI...` (`F10`) dan centang `Gunakan pengontrol game`.

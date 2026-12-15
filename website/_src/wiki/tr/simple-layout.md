@@ -6,7 +6,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ## İçinde neler var
 
-- **Yeni parça**: üstteki `+ Parça ekle`, son parçanın altındaki yuvarlak + ve ana menüdeki `Ekle › Parça ekle...`, kayıt yapmak için bir ses, gitar veya bas parçası, tek tıkla çalan bir enstrüman, bir sampler ya da dört ölçüye yerleştirilmiş bir başlangıç ritmi ekleyen bir seçici açar.
+- **Yeni parça**: üstteki `+ İz ekle`, son parçanın altındaki yuvarlak + ve ana menüdeki `Ekle › İz ekle...`, kayıt yapmak için bir ses, gitar veya bas parçası, tek tıkla çalan bir enstrüman, bir sampler ya da dört ölçüye yerleştirilmiş bir başlangıç ritmi ekleyen bir seçici açar.
 - **Loop'lar**: zaman çizelgesine bırakılan bir ses loop'u projeyle tempoda kalır ve projenin tonuna geçer (`Proje tonunu takip et`, klip başına).
 - **Ton**: projenin bir tonu vardır ve `Notalardan tahmin et` onu şarkının notalarından bulur.
 - **Bitir**: Finish paneli Master'a hazır bir ses verir ve şarkıyı WAV, MP3, M4A (Windows ve macOS) veya diğer uygulamalar için bir paket olarak kaydeder.
@@ -19,9 +19,9 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 Bir Sampler parçasının panelin `Pad'ler` sekmesinde 16 pad'i vardır. Her pad bir ses ve onun nasıl çalacağını tutar. Onları pad'lerin üzerinde gösterilen tuşlarla çalın.
 
-1. `+ Parça ekle` ile bir parça ekleyin ve Sampler'ı seçin.
-2. Boş bir pad'de, girişten bir ses kaydetmek için `Kayıt` (mikrofon çalan sesi duymasın diye kulaklık takın), bir ses dosyasını pad'e koymak için `İçe aktar...` veya sample browser'dan bir ses sürüklemek için `Sesleri gözden geçir` düğmesine tıklayın.
-3. Pad'in nasıl çalacağını ayarlayın: `Tek atış (one-shot)` olsun ya da olmasın, bir `Grup` (aynı gruptaki pad'ler birbirini keser, açık ve kapalı hi-hat gibi), ayrıca ton ve filtre.
+1. `+ İz ekle` ile bir parça ekleyin ve Sampler'ı seçin.
+2. Boş bir pad'de, girişten bir ses kaydetmek için `Kayıt` (mikrofon çalan sesi duymasın diye kulaklık takın), bir ses dosyasını pad'e koymak için `İçe aktar...` veya sample browser'dan bir ses sürüklemek için `Seslere göz at` düğmesine tıklayın.
+3. Pad'in nasıl çalacağını ayarlayın: `Tek atış` olsun ya da olmasın, bir `Grup` (aynı gruptaki pad'ler birbirini keser, açık ve kapalı hi-hat gibi), ayrıca ton ve filtre.
 4. 16 pad'i bir kit olarak kaydetmek (`Pad'leri kit olarak kaydet...`), `Kitlerim` içinden birini açmak, bir kiti yeniden adlandırmak veya silmek ya da pad'leri bir klasörden doldurmak için `Kit` menüsünü kullanın.
 
 Bir pad en fazla 60 saniyelik kayıt tutar. Bir kiti silmek, dosyasını sistemin çöp kutusuna taşır.

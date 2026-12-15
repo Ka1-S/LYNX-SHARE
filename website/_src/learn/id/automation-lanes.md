@@ -20,6 +20,6 @@ source: b86a79fa67
 ![Mode Song memutar kurva](/assets/img/learn/automation-lanes-3.webp)
 
 1. Putar lagu: parameter mengikuti kurva.
-2. Klip otomasi FL Studio tetap berfungsi, dan `Klip otomasi sebagai jalur di bawah treknya` di LYNX extras menggambarnya di tempat yang sama. Menu klik kanan setiap kontrol punya `Otomasikan di jalur`.
+2. Klip otomasi FL Studio tetap berfungsi, dan `Clip otomasi sebagai jalur di bawah track-nya` di LYNX extras menggambarnya di tempat yang sama. Menu klik kanan setiap kontrol punya `Otomasikan di jalur`.
 
 Lihat juga [Otomasi](/wiki/automation/) dan [Otomasi sebuah kenop](/learn/automation-basics/).

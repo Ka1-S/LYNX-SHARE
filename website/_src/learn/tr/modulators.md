@@ -6,7 +6,7 @@ source: 5dc1ba2e05
 ![LFO'lu Tools › Modulators](/assets/img/learn/modulators-1.webp)
 
 1. `Araçlar › Modülatörler...` yolunu seçin.
-2. `+ Modülatör ekle` düğmesine tıklayın ve bir tür seçin: `LFO`, `Envelope follower`, `ADSR zarfı`, `Step'ler`, `Rastgele`, `Makro`, `Keytrack` veya `Velocity`.
+2. `+ Modülatör ekle` düğmesine tıklayın ve bir tür seçin: `LFO`, `Envelope takipçisi`, `ADSR zarfı`, `Step'ler`, `Rastgele`, `Makro`, `Keytrack` veya `Velocity`.
 3. Satırında ayarlayın: bir LFO'nun şekli, hızı (`Sync` ile tempoya senkron) ve fazı vardır.
 
 ## Bir düğmeye atayın

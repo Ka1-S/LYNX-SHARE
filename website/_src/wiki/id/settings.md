@@ -1,23 +1,23 @@
 ---
-source: 7abe4724cc
+source: efa5939535
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman General di jendela Settings, dengan tab halaman di bagian atas](/assets/img/wiki/settings-general.webp)
 
-Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX extras, Project, dan Info. Enam yang pertama milik program. Project dan Info milik proyek yang terbuka dan disimpan bersamanya. Setiap halaman punya entrinya sendiri di bagian atas menu `Opsi`.
+Jendela Settings memiliki delapan halaman: Audio, MIDI, General, Theme, Files, LYNX extras, Project, dan Info. Enam yang pertama milik program. Project dan Info milik proyek yang terbuka dan disimpan bersamanya. Setiap halaman memiliki entrinya sendiri di bagian atas menu `Opsi`.
 
 ## Mengubah pengaturan
 
 1. Buka menu `Opsi` dan pilih sebuah halaman, misalnya `Pengaturan umum...`.
 2. Klik tab lain di bagian atas untuk pindah ke halaman lain.
 3. Ubah pengaturannya. Berlaku seketika, kecuali bahasa dan font antarmuka, yang berlaku saat LYNX SHARE dijalankan ulang.
-4. Untuk memulai ulang sebuah halaman, klik `Atur ulang halaman ini` di bagian bawah jendela lalu konfirmasi. `Urungkan` mengembalikannya selama beberapa detik. Yang membuat pengaturan itu milikmu tetap ada: bahasa dan gaya layout, perangkat audio dan MIDI, tautan kontroler, dan preset tema yang kamu simpan. Halaman Project, Info, dan Files tidak punya reset.
+4. Untuk memulai ulang sebuah halaman, klik `Atur ulang halaman ini` di bagian bawah jendela lalu konfirmasi. `Urungkan` mengembalikannya selama beberapa detik. Yang membuat pengaturan itu milik Anda tetap ada: bahasa dan gaya layout, perangkat audio dan MIDI, tautan kontroler, dan preset tema yang Anda simpan. Halaman Project, Info, dan Files tidak memiliki reset.
 
 `F10` membuka halaman MIDI dan `F11` halaman Info.
 
 ## Audio
 
-`Opsi › Pengaturan audio...`. Driver, perangkat, sample rate, ukuran buffer, dan perekaman. [Pengaturan audio](/wiki/audio-setup/) menjelaskan halaman ini. Di bawah `Rekaman`, `Format file` kini juga menawarkan `WAV 16 bit (laju sampel perangkat)`.
+`Opsi › Pengaturan audio...`. Driver, perangkat, sample rate, ukuran buffer, dan perekaman. [Pengaturan audio](/wiki/audio-setup/) menjelaskan halaman ini. Di bawah `Rekaman`, `Format file` kini juga menawarkan `WAV 16 bit (laju sample perangkat)`.
 
 ## MIDI
 
@@ -30,8 +30,8 @@ Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX
 | Input devices | Setiap perangkat bisa dimatikan, mendengarkan hanya satu channel MIDI, dan memainkan channel tetap di Channel rack, bukan yang terpilih |
 | `Jenis kontroler` | Untuk tiap perangkat input: `Deteksi otomatis`, `Pengontrol generik`, atau profil kontroler, seperti Mackie Control. Baris di sampingnya menyebut port yang menerima lampu dan layar |
 | `Pengontrol MPE` | Di akhir daftar channel MIDI sebuah perangkat. Tiap not datang dengan bend, timbre, dan tekanannya sendiri. Kotak kedua mengatur channel anggota |
-| `Segarkan daftar perangkat` | Mencari perangkat lagi, dan membaca profil kontrolermu lagi |
-| `Folder profil pengontrol` | Membuka folder untuk profil kontrolermu sendiri (`*.lynxctl`) |
+| `Segarkan daftar perangkat` | Mencari perangkat lagi, dan membaca profil kontroler Anda lagi |
+| `Folder profil pengontrol` | Membuka folder untuk profil kontroler Anda sendiri (`*.lynxctl`) |
 | `Kirim sinkronisasi master` | Mengirim MIDI clock dengan Song Position Pointer, atau MIDI Time Code, ke perangkat output. `Offset (ms)` mengirimnya lebih lambat atau lebih awal |
 | `Kirim all notes off` | Mengirim all notes off ke perangkat saat init dan setelah ekspor |
 | `Sinkronisasi clock eksternal` | LYNX SHARE mengikuti MIDI clock dari input yang dipilih: tempo, start, continue, stop, dan posisi |
@@ -39,7 +39,7 @@ Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX
 | `Channel mode performance` | Not pada channel ini meluncurkan clip Playlist dalam mode Performance |
 | `Lompatan marker song` | Not pada channel ini memindahkan lagu ke sebuah marker, bukan dimainkan |
 | `Pickup (mode takeover)` | Kontroler baru menggerakkan parameter setelah mencapai nilainya saat ini |
-| `Pedal kaki mengatur akhir nada` | Menyala secara bawaan: pedal sustain dan sostenuto menahan not. Jika dimatikan, pedal diteruskan ke plugin |
+| `Pedal kaki mengatur akhir not` | Menyala secara bawaan: pedal sustain dan sostenuto menahan not. Jika dimatikan, pedal diteruskan ke plugin |
 | `Gunakan pengontrol game` | Game controller menjalankan transport dan bisa ditautkan seperti kontroler MIDI. Mati secara bawaan |
 | Links | Tautan kontroler proyek ini, lalu yang global, dengan `Hapus tautan` dan `Hapus semua` |
 
@@ -50,8 +50,8 @@ Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX
 | Pengaturan | Fungsinya |
 |---|---|
 | `Gaya tata letak` | Layout Pattern (bawaan), layout Clip-launch, atau layout Simple |
-| `Template bawaan`, `Proyek saat mulai` | Template yang terbuka dengan `File › Baru`, dan apa yang terbuka saat start: `Proyek kosong`, `Template bawaan`, atau `Proyek terakhir digunakan`. `File › Simpan sebagai template...` menambahkan milikmu sendiri |
-| `Klip sesi dari set Live` | Tempat clip sesi dari set Live yang diimpor: grid clip, atau Playlist setelah aransemen |
+| `Template bawaan`, `Proyek saat mulai` | Template yang terbuka dengan `File › Baru`, dan apa yang terbuka saat start: `Proyek kosong`, `Template bawaan`, atau `Proyek terakhir digunakan`. `File › Simpan sebagai template...` menambahkan milik Anda sendiri |
+| `Clip sesi dari set Live` | Tempat clip sesi dari set Live yang diimpor: grid clip, atau Playlist setelah aransemen |
 | `Bahasa`, `Font antarmuka` | Berlaku pada start berikutnya. Daftar font menampilkan setiap font dengan hurufnya sendiri |
 | `Ukuran antarmuka`, `Jarak menu` | Skala seluruh antarmuka, dan menu yang ringkas atau lapang |
 | `Bentuk gelombang` | Bersih (warna clip) atau warna spektral, opsional dengan channel stereo terpisah |
@@ -61,10 +61,10 @@ Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX
 | `Gambar dengan GPU (Direct2D)` | Matikan kalau driver grafis crash atau layar berkedip |
 | Startup | Splash screen, suara pembuka, dan mencari plugin baru di latar belakang pada setiap start |
 | Editing | Keyboard ketik ke piano, membiarkan editor channel tetap terbuka, mengingat waktu seek, me-loop clip pattern yang di-stretch |
-| `Lepaskan semua plugin baru` | Menyala: jendela plugin yang kamu tambahkan terbuka terpisah, di atas panel. Mati (bawaan): terbuka menempel di jendela utama |
+| `Lepaskan semua plugin baru` | Menyala: jendela plugin yang Anda tambahkan terbuka terpisah, di atas panel. Mati (bawaan): terbuka menempel di jendela utama |
 | `Lukisan monofonik di piano roll` | Menyala: alat Paint mengganti not di bawah tiap not baru, dan Shift melukis di atasnya. Mati: kebalikannya |
 | `Pilih modul tertaut secara otomatis` | Memberi fokus pada jendela plugin akan memilih track mixer-nya. Menyala secara bawaan |
-| `Nonaktifkan prioritas keyboard ketik secara bawaan` | Untuk plugin yang kamu tambahkan sesudahnya. Mati secara bawaan |
+| `Nonaktifkan prioritas keyboard ketik secara bawaan` | Untuk plugin yang Anda tambahkan sesudahnya. Mati secara bawaan |
 | `Tingkat urungkan maksimum` | 25 sampai 1000 |
 | `Kelola pesan` | Di bawah `Petunjuk dan peringatan`. Pesan yang dicentang ditampilkan. Hapus centang satu pesan untuk melewati pertanyaannya |
 | Backup | Seberapa sering salinan cadangan disimpan, berapa yang disimpan per proyek, dan `Buka folder cadangan`. `Tanyakan nama dan lokasi saat menyimpan proyek baru (jendela Simpan sebagai FL)` menyalakan lagi jendela Save as setelah `Jangan tampilkan ini lagi` |
@@ -72,7 +72,8 @@ Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX
 | `Ganti plugin yang hilang dengan padanan LYNX SHARE` | Menyala secara bawaan. Saat proyek memakai plugin pihak ketiga yang tidak terinstal, pengganti dari LYNX SHARE dimuat dengan pengaturan yang sesuai jika ada. Proyek tetap menyimpan plugin aslinya dan memakainya lagi setelah terinstal |
 | `Batasi jumlah editor plugin yang terbuka` | Paling banyak 25 jendela editor plugin tetap terbuka. Menyala secara bawaan |
 | `Laporan crash` | Tanya setelah crash atau freeze (bawaan), selalu kirim, atau jangan pernah kirim |
-| `Periksa pembaruan secara otomatis` | Pemeriksaan pembaruan saat start, dengan `Periksa sekarang` |
+| `Periksa pembaruan secara otomatis` | Pemeriksaan pembaruan saat start, dengan `Periksa sekarang`. Jika pemeriksaan otomatis terakhir gagal, satu baris di bawahnya menyebutkan kapan dan mengapa |
+| `Mode offline (tanpa koneksi jaringan sama sekali)` | Tidak ada pemeriksaan pembaruan, unggahan laporan crash, unduhan model, atau sesi live, sejak Anda menyalakannya dan di setiap start. Judul jendela menampilkan `(offline)`, dan tautan web disalin alih-alih membuka browser Anda. `LYNX_OFFLINE=1` atau `--offline` menyalakannya untuk satu kali jalan |
 
 ## Theme
 
@@ -83,7 +84,7 @@ Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX
 | Kotak tema | Memilih preset. `Impor...` dan `Ekspor...` membaca dan menulis file `.lynxtheme`, `Simpan preset...` menyimpan tema saat ini, `Tema bawaan` mengembalikan tema bawaan |
 | `Warna aksen`, `Latar belakang`, `Ruang kerja` | Tiga warna sebuah tema. Warna workspace bisa mengikuti latar belakang secara otomatis |
 | Gambar workspace | PNG, JPEG, atau GIF di belakang jendela, dengan `Penyesuaian gambar`, `Opasitas gambar`, dan `Gelapkan gambar` |
-| Startup sound | Suaramu sendiri sepanjang 30 detik atau kurang, atau suara bawaan LYNX SHARE (`Suara bawaan`) |
+| Startup sound | Suara Anda sendiri sepanjang 30 detik atau kurang, atau suara bawaan LYNX SHARE (`Suara bawaan`) |
 
 ## Files
 
@@ -112,7 +113,7 @@ Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX
 | `W menampilkan atau menyembunyikan jendela perangkat yang dipilih` | Sebuah tombol untuk tampilan Device |
 | `Memilih perangkat akan memilih insert-nya di Mixer` | Mixer mengikuti perangkat yang dipilih di tampilan Device |
 | `Gunakan pengontrol game` | Sakelar yang sama dengan yang ada di halaman MIDI |
-| `Menyeret kepala trek memindahkan trek (LYNX)` | Menyala. Seret biasa pada header track Playlist memindahkan track. Jika mati, hanya `Alt`+seret yang melakukannya, seperti di FL Studio |
+| `Menyeret kepala track memindahkan track (LYNX)` | Menyala. Seret biasa pada header track Playlist memindahkan track. Jika mati, hanya `Alt`+seret yang melakukannya, seperti di FL Studio |
 | `Ctrl+V pastes files copied in the file manager (LYNX)` | Menyala. File audio atau MIDI yang disalin di file manager ditempel seperti jika dijatuhkan: di Playlist, Channel rack, atau Browser |
 | `Seret slot efek ke insert lain untuk menyalinnya (LYNX)` | Menyala. Nama slot yang diseret keluar dari panel efek ke sebuah strip menyalin efek beserta pengaturannya |
 | `Simpan sebagai dan Simpan ke folder proyek baru memakai jendela Simpan sebagai (LYNX)` | Mati. Save as pada proyek yang sudah disimpan memakai jendela Save as, bukan dialog file |
@@ -134,24 +135,24 @@ Jendela Settings punya delapan halaman: Audio, MIDI, General, Theme, Files, LYNX
 | `Tempo`, `Beat per bar` | Tempo proyek dan jumlah beat dalam satu bar |
 | `Swing`, `Master pitch` | Jumlah swing global dan master pitch dalam cent |
 | `Crossfade otomatis` | Clip audio yang bertumpuk pada satu track di-crossfade sepanjang tumpukannya |
-| `Fade default`, `Crossfade default` | Di bawah `Fade dan crossfade klip`: panjang dan bentuk fade yang ditambahkan LYNX SHARE (5 ms, kurva S atau lurus) dan crossfade-nya (10 ms, kurva S atau equal power). Ini pengaturanmu, bukan milik proyek |
-| `Klip audio yang diimpor dan dijatuhkan mendapat fade in dan fade out (LYNX)`, `Klip audio rekaman mendapat fade in dan fade out (LYNX)`, `Pemotongan memberi kedua potongan fade di titik potong (LYNX)` | Mati secara bawaan, karena FL Studio tidak punya satu pun dari itu. Semuanya juga ada di LYNX extras |
+| `Fade default`, `Crossfade default` | Di bawah `Fade dan crossfade clip`: panjang dan bentuk fade yang ditambahkan LYNX SHARE (5 ms, kurva S atau lurus) dan crossfade-nya (10 ms, kurva S atau equal power). Ini pengaturan Anda, bukan milik proyek |
+| `Klip audio yang diimpor dan dijatuhkan mendapat fade in dan fade out (LYNX)`, `Klip audio rekaman mendapat fade in dan fade out (LYNX)`, `Pemotongan memberi kedua potongan fade di titik potong (LYNX)` | Mati secara bawaan, karena FL Studio tidak memiliki satu pun dari itu. Semuanya juga ada di LYNX extras |
 | `Crossfade pada potongan` | Tanpa crossfade, atau satu di kiri potongan, di kanannya, atau di tengahnya |
 | `Milik FL (tanpa fade)` | Mematikan setiap sakelar dan mengembalikan panjang dan bentuknya |
 | `Crossfade comp` | Panjang crossfade yang dipakai saat comping take, dalam milidetik |
-| `Mainkan not terpotong di klip` | Not yang mulai sebelum clip pattern dimainkan dari awal clip |
+| `Mainkan not terpotong di clip` | Not yang mulai sebelum clip pattern dimainkan dari awal clip |
 | `Declick cepat untuk grup potong` | Ramp lebih cepat saat cut group memotong not |
 | `Hukum panning` | Circular (tengah di 0 dB, +3 dB di sisi tujuan panning) atau Triangular (sisi yang lebih keras mempertahankan levelnya). Untuk insert Mixer dan channel Sampler |
 
 ## Customize
 
-Jendela `Sesuaikan` bukan halaman Settings. Klik kanan toolbar dan pilih `Sesuaikan toolbar...`, atau klik kanan header track Playlist dan pilih `Elemen header trek...`.
+Jendela `Sesuaikan` bukan halaman Settings. Klik kanan toolbar dan pilih `Sesuaikan toolbar...`, atau klik kanan header track Playlist dan pilih `Elemen header track...`.
 
 | Tab | Fungsinya |
 |---|---|
-| `Toolbar` | Panel toolbar mana yang tampil, urutan dan lebarnya, serta preset toolbar milikmu sendiri |
-| `Aksi tersemat` | Perintah yang kamu sematkan ke toolbar dari command palette |
-| `Header trek` | Kontrol yang ditampilkan header track Playlist yang tertaut, dan volume sebagai fader atau knob |
+| `Toolbar` | Panel toolbar mana yang tampil, urutan dan lebarnya, serta preset toolbar milik Anda sendiri |
+| `Aksi tersemat` | Perintah yang Anda sematkan ke toolbar dari command palette |
+| `Header track` | Kontrol yang ditampilkan header track Playlist yang tertaut, dan volume sebagai fader atau knob |
 | `Menu` | Pilih menu utama atau menu klik kanan, lalu sembunyikan, pindahkan, atau warnai item-itemnya dan tambahkan pemisah. `Reset menu ini` dan `Reset semua menu` mengembalikannya. Item yang disembunyikan tetap berfungsi dari command palette dan pintasannya |
 
 ## Info
@@ -164,7 +165,7 @@ LYNX SHARE menyimpan sebagian pekerjaan di disk supaya pemutaran atau pembukaan 
 
 | Apa | Di mana | Ukuran |
 |---|---|---|
-| Salinan sample yang di-stretch (dibuat saat kamu mengubah tempo atau pitch) | Folder bernama `LYNX-cache` di folder sementara sistem | Dipangkas menjadi 3/4 dari 1 GB saat melebihi 1 GB, yang terlama dulu |
+| Salinan sample yang di-stretch (dibuat saat Anda mengubah tempo atau pitch) | Folder bernama `LYNX-cache` di folder sementara sistem | Dipangkas menjadi 3/4 dari 1 GB saat melebihi 1 GB, yang terlama dulu |
 | Salinan hasil decode dari sample selain WAV, untuk pemutaran cepat | Folder `LYNX-cache` yang sama | Dipangkas menjadi 3/4 dari 2 GB saat melebihi 2 GB, yang terlama dulu |
 | Gambar waveform (`wavecache`) | Folder cache LYNX SHARE (di bawah) | Paling banyak 600 file; yang terlama dihapus dulu |
 | Gambar plugin untuk daftar plugin (`plugin-thumbs`) | Folder cache LYNX SHARE | Kecil |
@@ -174,7 +175,7 @@ Folder cache LYNX SHARE adalah `~/.cache/LYNX` di Linux (atau di bawah `$XDG_CAC
 
 Pemangkasan berjalan sekali per sesi, di latar belakang. File sementara sisa di cache stretch yang lebih tua dari satu jam juga dihapus.
 
-Hati-hati dengan satu kasus: saat kamu mengirim suara sebuah video ke Playlist, proyek menunjuk ke WAV hasil ekstraksi di `video-audio`. Jangan kosongkan folder itu selama proyek memakainya. `File › Kumpulkan semua dan simpan` menyalin file seperti itu ke dalam proyek.
+Hati-hati dengan satu kasus: saat Anda mengirim suara sebuah video ke Playlist, proyek menunjuk ke WAV hasil ekstraksi di `video-audio`. Jangan kosongkan folder itu selama proyek memakainya. `File › Kumpulkan semua dan simpan` menyalin file seperti itu ke dalam proyek.
 
 ## Membersihkan proyek
 
@@ -182,13 +183,13 @@ Perintah-perintah ini menghapus file milik sebuah proyek, dan mereka bertanya du
 
 | Perintah | Fungsinya |
 |---|---|
-| `File › Hapus rekaman tak terpakai dan simpan...` | Menghapus take proyek ini di folder `Audio/Recorded`-nya yang tidak dipakai channel atau clip mana pun, lalu menyimpan. File dikirim ke tempat sampah jika sistem punya. Simpan proyek dulu. Saat kamu menutup proyek yang punya take yang tidak akan dipakai, LYNX SHARE menanyakan hal yang sama |
-| `Alat › Makro › Bersihkan klip audio yang tidak dipakai` | Menghapus audio clip yang tidak ditempatkan di track Playlist mana pun |
+| `File › Hapus rekaman tak terpakai dan simpan...` | Menghapus take proyek ini di folder `Audio/Recorded`-nya yang tidak dipakai channel atau clip mana pun, lalu menyimpan. File dikirim ke tempat sampah jika sistem memiliki. Simpan proyek dulu. Saat Anda menutup proyek yang memiliki take yang tidak akan dipakai, LYNX SHARE menanyakan hal yang sama |
+| `Alat › Makro › Bersihkan clip audio yang tidak dipakai` | Menghapus audio clip yang tidak ditempatkan di track Playlist mana pun |
 | `File › Kumpulkan semua dan simpan` | Menyalin file dari luar folder proyek ke dalamnya, dan menyimpan |
 
 Cadangan dan autosave ada di folder `autosave` di folder pengaturan. LYNX SHARE merotasinya sendiri.
 
-Jika penyimpanan terputus, file tersembunyi bernama seperti `.<project>_temp<letters>.lynx` bisa tertinggal di samping proyek. Itu salinan parsial. Jika proyeknya sendiri terbuka dengan baik, kamu boleh menghapusnya.
+Jika penyimpanan terputus, file tersembunyi bernama seperti `.<project>_temp<letters>.lynx` bisa tertinggal di samping proyek. Itu salinan parsial. Jika proyeknya sendiri terbuka dengan baik, Anda boleh menghapusnya.
 
 ## Perlu diketahui
 
@@ -198,7 +199,7 @@ Jika penyimpanan terputus, file tersembunyi bernama seperti `.<project>_temp<let
 - Pengaturan pembaruan tidak ada di versi Microsoft Store, karena Store yang memperbaruinya.
 - Pintasan ada di `Opsi › Kelola pintasan...`, bukan di halaman Settings.
 - Beberapa sakelar ada di menu, bukan di jendela ini. `Latensi rendah saat merekam` ada di menu opsi rekaman di samping tombol rekam dan di menu `Perekaman ke disk` Mixer. `Gaya keyboard` ada di menu View Piano roll.
-- Plugin database adalah sebuah folder, `Database plugin` di folder `LYNX` pada dokumenmu. Kamu bisa menatanya di file manager.
+- Plugin database adalah sebuah folder, `Database plugin` di folder `LYNX` pada dokumen Anda. Anda bisa menatanya di file manager.
 
 ## Terkait
 
