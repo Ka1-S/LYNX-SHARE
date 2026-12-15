@@ -207,7 +207,7 @@
         const auto list = [] (const std::vector<Prtest190zdClick>& c, double rate) {
             juce::String s;
             for (std::size_t i = 0; i < c.size() && i < 7; ++i)
-                s << (i > 0 ? " " : "") << juce::String ((double) c[i].at / rate, 4) << (c[i].accent ? "A" : "");
+                s << (i > 0 ? " " : "") << c[i].at << (c[i].accent ? "A" : "") << " (" << juce::String ((double) c[i].at / rate, 4) << ")";
             return s;
         };
         const auto onsets = [] (const std::vector<int>& c, double rate) {
@@ -231,7 +231,7 @@
                         const auto want = first + k * beat;
                         ok = std::abs ((double) c[(std::size_t) k].at - want) <= 1.0 && c[(std::size_t) k].accent == ((k - accentFrom) % 4 == 0 && k >= accentFrom);
                     }
-                    check (tag + what, ok, "clicks at " + list (c, rate) + " (want " + juce::String (first / rate, 4) + " + k beats)");
+                    check (tag + what, ok, "clicks at " + list (c, rate) + " (want " + juce::String (first, 1) + " + k * " + juce::String (beat, 2) + " samples)");
                 };
                 const auto ms = [rate] (double m) { return (int) std::lround (m * rate / 1000.0); };
                 expect ("offset 0, start on beat 1", prtest190zdUnit (rate, 0.0, 0, 0.0, block, false, false), 0.0, 6, 0);
