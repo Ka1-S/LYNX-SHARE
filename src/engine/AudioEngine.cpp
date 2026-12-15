@@ -6924,6 +6924,7 @@ void AudioEngine::publishSong()
     lastPublishedShape.lowLatencySlots = state->lowLatencySlots; // (currentLatencies() reads them)
     lastPublishedShape.lowLatencySaved = state->lowLatencySaved;
     lastPublishedShape.pdc = state->pdc;
+    lastPublishedShape.bypassWhenIdle = state->bypassWhenIdle; // (round 190zd: setMetronomeTrack reads it between publishes)
     {
         const auto setting = transport.metronomeTrack.load (std::memory_order_relaxed);
         const auto target = setting > 0 && setting < (int) state->pdc.inAlign.size() ? setting : 0; // (an absent insert plays on Master)
