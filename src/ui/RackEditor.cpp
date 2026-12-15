@@ -960,7 +960,7 @@ struct RackView::Impl
                 g.drawFittedText (r.selectedVariation >= 0 ? juce::String (r.selectedVariation + 1) : juce::String ("-"), cell.toNearestInt(),
                                   juce::Justification::centred, 1, 1.0f);
             else
-                g.drawFittedText (tr ("Latest"), cell.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 0.85f);
+                ui::drawFittingText (g, tr ("Latest"), cell.reduced (2.0f, 0.0f), juce::Justification::centred, g.getCurrentFont(), 7.0f);
         }
     }
     // a command's MIDI learn outside the map modes (the Pattern / Simple layouts): the next controller moved or key
