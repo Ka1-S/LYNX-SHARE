@@ -24,22 +24,13 @@ void MainComponent::offerInterfaceSize (bool force)
         flag.replaceWithText ("1");
     if (percent == 0)
         return;
-    ui::Notice n;
-    n.kind = ui::Notice::Kind::info;
-    n.id = "ui.scaleHint";
-    n.text = percent > 100 ? tr ("A high-resolution screen: Interface size {0} % may read better", { juce::String (percent) })
-                           : tr ("A small screen: Interface size {0} % shows more", { juce::String (percent) });
-    n.detail = tr ("Change it any time in Settings › General › Interface size.");
-    n.actionText = tr ("Use {0} %", { juce::String (percent) });
-    n.holdMs = 15000;
     auto safe = juce::Component::SafePointer<MainComponent> (this);
-    n.action = [safe, percent] {
+    ui::notify (ui::interfaceSizeNotice (percent, [safe, percent] {
         if (safe == nullptr)
             return;
         auto layout = safe->toolbarLayout;
         layout.uiScale = percent;
         safe->setToolbarLayout (layout);
-    };
-    ui::notify (std::move (n));
+    }));
 }
 } // namespace lynx

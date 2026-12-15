@@ -365,6 +365,20 @@ juce::String wikiUrl (const juce::String& page)
     return "https://lynx-share.com/wiki/" + page + "/";
 }
 
+Notice interfaceSizeNotice (int percent, std::function<void()> use)
+{
+    Notice n;
+    n.kind = Notice::Kind::info;
+    n.id = "ui.scaleHint";
+    n.text = percent > 100 ? tr ("A high-resolution screen: Interface size {0} % may read better", { juce::String (percent) })
+                           : tr ("A small screen: Interface size {0} % shows more", { juce::String (percent) });
+    n.detail = tr ("Change it any time in Settings › General › Interface size.");
+    n.actionText = tr ("Use {0} %", { juce::String (percent) });
+    n.holdMs = 15000;
+    n.action = std::move (use);
+    return n;
+}
+
 int shownNoticeCount() { return (int) notices().cards.size(); }
 
 juce::Component* shownNotice (int index)

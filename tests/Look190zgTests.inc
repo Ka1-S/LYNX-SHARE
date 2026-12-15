@@ -3,6 +3,7 @@
 // theme fixes users found that had no test (K-theme f7931f).
 
 #include "core/ColourVision.h"
+#include "core/ScaleAdvice.h"
 #include "core/TextSize.h"
 
 TEST (look190zg_text_size_reaches_literal_sizes)
@@ -104,4 +105,21 @@ TEST (look190zg_theme_fixes_found_by_users_keep_their_test)
     CHECK (lynx::textsize::forRole (150, lynx::textsize::Role::caption) == 125);
     CHECK (lynx::textsize::forRole (150, lynx::textsize::Role::body) == 150);
     CHECK (lynx::textsize::parse ("abc") == 100 && lynx::textsize::parse ("125") == 125);
+}
+
+TEST (look190zg_interface_size_hint_rule)
+{
+    using lynx::scaleadvice::suggested;
+    CHECK (suggested (3840, 1.0, 100) == 150);  // 4K, not scaled by the system
+    CHECK (suggested (5120, 1.0, 100) == 150);
+    CHECK (suggested (3840, 1.5, 100) == 0);    // the system scales it already (2560 px of room)
+    CHECK (suggested (3840, 2.0, 100) == 0);    // 1920 px of room
+    CHECK (suggested (1920, 1.0, 100) == 0);    // the size LYNX is laid out for
+    CHECK (suggested (1366, 1.0, 100) == 0);
+    CHECK (suggested (1280, 1.0, 100) == 90);   // 1280 / 0.9 = 1422 px of room
+    CHECK (suggested (1024, 1.0, 100) == 80);   // too small even at 80 %: the smallest step
+    CHECK (suggested (1920, 1.5, 100) == 90);   // a laptop at 150 %: 1280 px of room
+    CHECK (suggested (3840, 1.0, 125) == 0);    // the user has chosen a size: no hint
+    CHECK (suggested (1280, 1.0, 90) == 0);
+    CHECK (suggested (0, 1.0, 100) == 0);
 }

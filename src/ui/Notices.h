@@ -38,7 +38,10 @@ juce::String wikiUrl (const juce::String& page);
 // Round 190zg-c: the wiki page for a message box by its title (the English text or its translation): the export,
 // render, freeze, save and copy failures; empty for any other box
 juce::String helpPageForBox (const juce::String& title);
-juce::String helpPageTableForChecks(); // (checks) every page the table names, space-separated
+juce::String helpPageTableForChecks();
+// Round 190zg-c (K-scaling 599de9): the one-time Interface size hint (MainComponent::offerInterfaceSize): `percent`
+// offered, `use` applies it
+Notice interfaceSizeNotice (int percent, std::function<void()> use); // (checks) every page the table names, space-separated
 
 // Shows the notice in the window set by setNoticeHost (the main window), and its text in the hint bar. Message thread.
 void notify (Notice notice);
