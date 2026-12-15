@@ -1832,8 +1832,17 @@ public:
             const auto i = args.indexOf ("--rectest");
             const auto option = [&args] (const char* name) { return args.contains (name) ? args[args.indexOf (name) + 1].unquoted() : juce::String(); };
             const auto seconds = args.size() > i + 2 && ! args[i + 2].startsWith ("--") ? args[i + 2].getDoubleValue() : 20.0;
+            // round 190zm (real interface): --rtin N records and pings input N (1-based; default 1), --pair records the input
+            // pair 1-2 as one stereo take (channel mapping: input N is checked, every channel's level reported), --level dB
+            // sets the clicks' and the ping's level (default -6 dBFS = 0.5, as before), --tone dB plays a 1 kHz sine instead
+            // of clicks and scans the take for discontinuities (dropouts / glitches)
+            RecTestExtra extra;
+            extra.input = args.contains ("--rtin") ? juce::jmax (1, option ("--rtin").getIntValue()) : 1;
+            extra.pair = args.contains ("--pair");
+            extra.levelDb = args.contains ("--level") ? juce::jmin (-6.0f, option ("--level").getFloatValue()) : -6.0206f;
+            extra.toneDb = args.contains ("--tone") ? juce::jmin (-12.0f, option ("--tone").getFloatValue()) : 0.0f;
             runRecordTest (juce::File (args[i + 1].unquoted()), seconds > 0.0 ? seconds : 20.0, option ("--type"), option ("--device"), option ("--input"),
-                           args.contains ("--loop") ? 1 : args.contains ("--punch") ? 2 : 0, option ("--pdc").getIntValue(), option ("--buffer").getIntValue());
+                           args.contains ("--loop") ? 1 : args.contains ("--punch") ? 2 : 0, option ("--pdc").getIntValue(), option ("--buffer").getIntValue(), extra);
             return;
             wentOn = true; }))
                 return;
@@ -2210,6 +2219,10 @@ public:
             // writing silence, closes it and reports rate, block size, latency, callbacks and the input channels with
             // their peak level (driver check, no sound). --roundtrip: clicks out, found again on input 1 through a loopback
             // cable / PipeWire link: the round-trip latency (3 s)
+            // Round 190zm (real interface test): --roundtrip now uses the app's own ping (takes::LatencyPing, what Options ›
+            // Audio settings' "Measure the round trip" and the recording's compensation use: peak-based, noise-gated, 10
+            // clicks a quarter second apart), listening on --rtin N (1-based input channel, default 1) with clicks of
+            // --rtlevel dB (default -12 dBFS; the old raw click was -0.9 dBFS and needed > 0.5 back on input 1)
             const auto i = args.indexOf ("--devicetest");
             const auto typeName = args[i + 1].unquoted(), deviceName = args[i + 2].unquoted();
             auto inputName = args.size() > i + 4 && ! args[i + 4].startsWith ("--") ? args[i + 4].unquoted() : juce::String();
@@ -2249,12 +2262,10 @@ public:
             {
                 std::atomic<int> calls { 0 }, inputs { 0 };
                 std::array<std::atomic<float>, 64> peaks {};
-                // --roundtrip (round 161): a click every quarter second on the outputs, found again on input 1 through a
-                // loopback; the delays in samples
+                // --roundtrip (round 161; round 190zm: the app's LatencyPing on input `pingIn`)
                 bool roundtrip = false;
-                int period = 12000;
-                std::int64_t position = 0, lastClick = -1;
-                std::vector<int> delays;
+                int pingIn = 0;
+                lynx::takes::LatencyPing ping;
                 void audioDeviceIOCallbackWithContext (const float* const* in, int numIn, float* const* out, int channels, int n,
                                                        const juce::AudioIODeviceCallbackContext&) override
                 {
@@ -2262,25 +2273,7 @@ public:
                         if (out[c] != nullptr)
                             juce::FloatVectorOperations::clear (out[c], n);
                     if (roundtrip)
-                    {
-                        for (int i = 0; i < n; ++i)
-                        {
-                            if (numIn > 0 && in[0] != nullptr && lastClick >= 0 && std::abs (in[0][i]) > 0.5f)
-                            {
-                                if (delays.size() < delays.capacity())
-                                    delays.push_back ((int) (position + i - lastClick));
-                                lastClick = -1;
-                            }
-                            if ((position + i) % period == 0 && position + i > 0)
-                            {
-                                for (int c = 0; c < channels; ++c)
-                                    if (out[c] != nullptr)
-                                        out[c][i] = 0.9f;
-                                lastClick = position + i;
-                            }
-                        }
-                        position += n;
-                    }
+                        ping.process (pingIn < numIn ? in[pingIn] : nullptr, out, channels, n);
                     inputs.store (numIn);
                     for (int c = 0; c < juce::jmin (numIn, 64); ++c)
                         if (in[c] != nullptr)
@@ -2325,19 +2318,29 @@ public:
                 {
                     step ("step=start_callbacks");
                     silence.roundtrip = args.contains ("--roundtrip");
-                    silence.period = juce::jmax (1, (int) (rate / 4));
-                    silence.delays.reserve (64);
+                    const auto rtIn = args.contains ("--rtin") ? juce::jmax (1, args[args.indexOf ("--rtin") + 1].getIntValue()) : 1;
+                    const auto rtLevelDb = args.contains ("--rtlevel") ? juce::jmin (-6.0f, args[args.indexOf ("--rtlevel") + 1].getFloatValue()) : -12.0f;
+                    silence.pingIn = rtIn - 1;
+                    const auto openRate = device->getCurrentSampleRate() > 0.0 ? device->getCurrentSampleRate() : rate;
+                    if (silence.roundtrip)
+                        silence.ping.start (10, juce::jmax (4096, (int) (openRate / 4.0)), juce::Decibels::decibelsToGain (rtLevelDb));
                     device->start (&silence);
-                    juce::Thread::sleep (silence.roundtrip ? 3000 : 1000);
+                    juce::Thread::sleep (1000);
+                    for (int waited = 0; silence.roundtrip && silence.ping.isRunning() && waited < 6000; waited += 50)
+                        juce::Thread::sleep (50);
                     device->stop();
                     if (silence.roundtrip)
                     {
-                        auto d = silence.delays;
-                        std::sort (d.begin(), d.end());
-                        report << "roundtrip_clicks=" << (int) d.size() << "\n";
-                        if (! d.empty())
-                            report << "roundtrip_samples=min " << d.front() << " median " << d[d.size() / 2] << " max " << d.back() << "\n"
-                                   << "roundtrip_ms=" << juce::String (1000.0 * d[d.size() / 2] / device->getCurrentSampleRate(), 2) << "\n";
+                        const auto r = silence.ping.result();
+                        report << "roundtrip_input=" << rtIn << "\n"
+                               << "roundtrip_level_db=" << rtLevelDb << "\n"
+                               << "roundtrip_clicks=" << r.found << " of " << r.sent << "\n";
+                        if (r.found > 0)
+                            report << "roundtrip_samples=median " << r.samples << " spread " << r.spread << "\n"
+                                   << "roundtrip_ms=" << juce::String (1000.0 * r.samples / device->getCurrentSampleRate(), 2) << "\n";
+                        report << "roundtrip_peak_db=" << juce::Decibels::gainToDecibels (r.peak, -150.0f)
+                               << "\nroundtrip_noise_db=" << juce::Decibels::gainToDecibels (r.noise, -150.0f)
+                               << "\nroundtrip_result=" << (r.ok ? juce::String ("ok") : juce::String (r.problem)) << "\n";
                     }
                     report << "rate=" << device->getCurrentSampleRate() << "\n"
                            << "block=" << device->getCurrentBufferSizeSamples() << "\n"
@@ -24282,8 +24285,16 @@ private:
 
     // --rectest (round 163): see the command line above. Writes report lines step by step (a driver that ends the
     // process leaves what was done).
+    struct RecTestExtra
+    {
+        int input = 1;          // 1-based device input channel recorded and pinged
+        bool pair = false;      // record the pair 1-2 as one stereo take
+        float levelDb = -6.0206f; // clicks and ping
+        float toneDb = 0.0f;    // < 0: a 1 kHz sine at this level instead of the clicks (glitch scan)
+    };
+
     void runRecordTest (const juce::File& report, double seconds, const juce::String& deviceType, const juce::String& deviceName,
-                        const juce::String& inputName, int mode, int pdcSamples, int bufferSize)
+                        const juce::String& inputName, int mode, int pdcSamples, int bufferSize, RecTestExtra extra)
     {
         engine = std::make_unique<lynx::AudioEngine>();
         lynx::videoview::install (*engine); // (Fruity Video Player channels: their sound tracks)
@@ -24339,8 +24350,11 @@ private:
                     const auto beat = (juce::int64) std::floor ((double) f / (rate / 2.0));
                     const auto rel = f - (juce::int64) std::llround ((double) beat * rate / 2.0);
                     static constexpr float shape[] { 0.25f, 0.75f, 1.0f, 0.75f, 0.25f };
-                    if (rel >= 0 && rel < 5)
-                        block[(std::size_t) k] = 0.5f * shape[rel];
+                    if (extra.toneDb < 0.0f) // round 190zm: a steady 1 kHz sine (glitch scan)
+                        block[(std::size_t) k] = juce::Decibels::decibelsToGain (extra.toneDb)
+                                                 * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0 * (double) f / rate);
+                    else if (rel >= 0 && rel < 5)
+                        block[(std::size_t) k] = juce::Decibels::decibelsToGain (extra.levelDb) * shape[rel];
                 }
                 const float* d[] { block.data() };
                 w.write (d, (int) std::min<juce::int64> ((juce::int64) block.size(), total - at));
@@ -24383,13 +24397,24 @@ private:
             song.mixer[1].recordSource = lynx::RecordSource::externalInput; // (round 190rj: FL's Post EQ records what the insert hears: nothing with the monitor off)
         }
         engine->setSong (std::move (song));
-        engine->setInsertInput (1, 0, false);
+        const auto inputCount = (int) engine->getInputChannelNames().size();
+        extra.input = juce::jlimit (1, juce::jmax (1, inputCount), extra.input);
+        extra.pair = extra.pair && inputCount >= 2;
+        engine->setInsertInput (1, extra.pair ? 0 : extra.input - 1, extra.pair);
+        {
+            auto rs = engine->getRecordingSettings();
+            rs.pingInput = extra.input - 1;
+            engine->setRecordingSettings (rs);
+        }
+        step ("inputs=" + juce::String (inputCount) + " recorded=" + (extra.pair ? juce::String ("pair 1-2") : "input " + juce::String (extra.input))
+              + " ping_input=" + juce::String (extra.input) + " level_db=" + juce::String (extra.levelDb, 1)
+              + (extra.toneDb < 0.0f ? " tone_1khz_db=" + juce::String (extra.toneDb, 1) : juce::String()));
         juce::ignoreUnused (pdcSamples);
 
         // 1) the ping
-        if (const auto error = engine->startLatencyPing(); error.isNotEmpty())
+        if (const auto error = engine->startLatencyPing (juce::Decibels::decibelsToGain (extra.levelDb)); error.isNotEmpty())
             step ("ping_error=" + error);
-        juce::Timer::callAfterDelay (3500, [this, step, finish, seconds, rate, report, mode] {
+        juce::Timer::callAfterDelay (3500, [this, step, finish, seconds, rate, report, mode, extra] {
             if (engine == nullptr)
                 return;
             if (engine->isPinging())
@@ -24417,17 +24442,17 @@ private:
             engine->stop();
             engine->rewind();
             engine->setRecording (true);
-            juce::Timer::callAfterDelay (300, [this, step, finish, seconds, rate, report, mode] {
+            juce::Timer::callAfterDelay (300, [this, step, finish, seconds, rate, report, mode, extra] {
                 if (engine == nullptr)
                     return;
                 engine->startPlayback(); // (as the Play button: pre-roll / punch)
-                juce::Timer::callAfterDelay ((int) (seconds * 1000.0), [this, step, finish, seconds, rate, report, mode] {
+                juce::Timer::callAfterDelay ((int) (seconds * 1000.0), [this, step, finish, seconds, rate, report, mode, extra] {
                     if (engine == nullptr)
                         return;
                     if (mode == 2)
                         step (juce::String ("stopped_by_post_roll=") + (engine->getTransport().playing.load() ? "no" : "yes"));
                     engine->stop();
-                    juce::Timer::callAfterDelay (500, [this, step, finish, seconds, rate, report, mode] {
+                    juce::Timer::callAfterDelay (500, [this, step, finish, seconds, rate, report, mode, extra] {
                         if (engine == nullptr)
                             return;
                         engine->setRecording (false);
@@ -24450,16 +24475,109 @@ private:
                         const auto frames = audio.empty() ? (juce::int64) 0 : (juce::int64) audio[0].size();
                         step ("take=" + lynx::utf8text::toJuce (path) + " frames " + juce::String (frames) + " (" + juce::String ((double) frames / rate, 3)
                               + " s of " + juce::String (seconds, 1) + " s played) lost " + juce::String (engine->getLostRecordingFrames()));
-                        // the clicks in the file (peaks above -12 dBFS, one per 1/8 s at most)
+                        // round 190zm: every channel's level and digital silences (a dropout writes zeros), then the
+                        // channel of the checked input
+                        for (std::size_t k = 0; k < audio.size(); ++k)
+                        {
+                            double sq = 0.0;
+                            float pk = 0.0f;
+                            int zeroRuns = 0;
+                            juce::int64 run = 0;
+                            for (const auto x : audio[k])
+                            {
+                                sq += (double) x * x;
+                                pk = std::max (pk, std::abs (x));
+                                run = x == 0.0f ? run + 1 : 0;
+                                zeroRuns += run == 64 ? 1 : 0;
+                            }
+                            step ("take_ch" + juce::String ((int) k + 1) + " peak_db=" + juce::String (juce::Decibels::gainToDecibels (pk, -150.0f), 1)
+                                  + " rms_db=" + juce::String (juce::Decibels::gainToDecibels ((float) std::sqrt (sq / std::max<double> (1.0, (double) audio[k].size())), -150.0f), 1)
+                                  + " zero_runs_64=" + juce::String (zeroRuns));
+                        }
+                        const auto ach = (std::size_t) juce::jlimit (0, juce::jmax (0, (int) audio.size() - 1), extra.pair ? extra.input - 1 : 0);
+                        if (extra.toneDb < 0.0f && ! audio.empty())
+                        {
+                            // the 1 kHz sine: a 2nd-order predictor's residual x[n] - 2 cos(w) x[n-1] + x[n-2] is noise only
+                            // on a clean sine; a dropout, a repeated / skipped block or a click stands out of it
+                            const auto& x = audio[ach];
+                            const auto c2 = 2.0 * std::cos (juce::MathConstants<double>::twoPi * 1000.0 / rate);
+                            const auto ms = (juce::int64) (rate / 1000.0);
+                            std::vector<double> blockRms;
+                            for (juce::int64 b = 0; (b + 1) * ms <= frames; ++b)
+                            {
+                                double q = 0.0;
+                                for (juce::int64 f = b * ms; f < (b + 1) * ms; ++f)
+                                    q += (double) x[(std::size_t) f] * x[(std::size_t) f];
+                                blockRms.push_back (std::sqrt (q / (double) ms));
+                            }
+                            auto sorted = blockRms;
+                            std::sort (sorted.begin(), sorted.end());
+                            const auto loud = sorted.empty() ? 0.0 : sorted[sorted.size() * 9 / 10];
+                            juce::int64 first = -1, last = -1;
+                            for (std::size_t b = 0; b < blockRms.size(); ++b)
+                                if (blockRms[b] > 0.5 * loud)
+                                {
+                                    first = first < 0 ? (juce::int64) b : first;
+                                    last = (juce::int64) b;
+                                }
+                            const auto from = (first + 5) * ms, to = (last - 5) * ms;
+                            std::vector<double> e;
+                            for (juce::int64 f = std::max<juce::int64> (2, from); f < to; ++f)
+                                e.push_back ((double) x[(std::size_t) f] - c2 * x[(std::size_t) f - 1] + x[(std::size_t) f - 2]);
+                            auto ae = e;
+                            for (auto& v : ae)
+                                v = std::abs (v);
+                            std::sort (ae.begin(), ae.end());
+                            const auto sigma = ae.empty() ? 0.0 : 1.4826 * ae[ae.size() / 2];
+                            const auto amplitude = loud * std::sqrt (2.0);
+                            const auto threshold = std::max (10.0 * sigma, 0.1 * amplitude);
+                            int glitches = 0;
+                            double worstE = 0.0;
+                            juce::int64 lastAt = -100000, firstAt = -1;
+                            for (std::size_t k = 0; k < e.size(); ++k)
+                            {
+                                worstE = std::max (worstE, std::abs (e[k]));
+                                if (std::abs (e[k]) > threshold && (juce::int64) k - lastAt > 64)
+                                {
+                                    ++glitches;
+                                    firstAt = firstAt < 0 ? from + (juce::int64) k : firstAt;
+                                }
+                                if (std::abs (e[k]) > threshold)
+                                    lastAt = (juce::int64) k;
+                            }
+                            step ("tone_channel=" + juce::String ((int) ach + 1) + " tone_db=" + juce::String (juce::Decibels::gainToDecibels ((float) amplitude, -150.0f), 1)
+                                  + " scanned_s=" + juce::String ((double) e.size() / rate, 2) + " residual_db=" + juce::String (juce::Decibels::gainToDecibels ((float) sigma, -150.0f), 1)
+                                  + " worst_residual_db=" + juce::String (juce::Decibels::gainToDecibels ((float) worstE, -150.0f), 1)
+                                  + " threshold_db=" + juce::String (juce::Decibels::gainToDecibels ((float) threshold, -150.0f), 1)
+                                  + " glitches=" + juce::String (glitches) + (firstAt >= 0 ? " first_at=" + juce::String (firstAt) : juce::String()));
+                            const auto ok = glitches == 0 && e.size() > (std::size_t) rate && engine->getLostRecordingFrames() == 0;
+                            report.getSiblingFile (report.getFileNameWithoutExtension() + "-project.lynx").replaceWithText (lynx::ProjectFile::toJson (engine->getSong()));
+                            step (juce::String ("result=") + (ok ? "OK" : "FAILED"));
+                            finish (ok ? 0 : 1);
+                            return;
+                        }
+                        // the clicks in the file: from the first sample above half the loudest one, the peak within
+                        // 1/16 s; one per 1/8 s at most (round 190zm: relative, so a quiet loopback is found too)
                         std::vector<juce::int64> peaks;
                         if (! audio.empty())
+                        {
+                            const auto& x = audio[ach];
+                            float loudest = 0.0f;
+                            for (juce::int64 f = 0; f < frames; ++f)
+                                loudest = std::max (loudest, std::abs (x[(std::size_t) f]));
+                            const auto threshold = std::max (0.002f, 0.5f * loudest);
                             for (juce::int64 f = 1; f + 1 < frames; ++f)
-                            {
-                                const auto x = std::abs (audio[0][(std::size_t) f]);
-                                if (x > 0.25f && x >= std::abs (audio[0][(std::size_t) f - 1]) && x > std::abs (audio[0][(std::size_t) f + 1])
-                                    && (peaks.empty() || f - peaks.back() > (juce::int64) (rate / 8)))
-                                    peaks.push_back (f);
-                            }
+                                if (std::abs (x[(std::size_t) f]) > threshold)
+                                {
+                                    auto best = f;
+                                    for (juce::int64 g = f; g < std::min (frames, f + (juce::int64) (rate / 16)); ++g)
+                                        if (std::abs (x[(std::size_t) g]) > std::abs (x[(std::size_t) best]))
+                                            best = g;
+                                    peaks.push_back (best);
+                                    f = best + (juce::int64) (rate / 8);
+                                }
+                            step ("click_channel=" + juce::String ((int) ach + 1) + " loudest_db=" + juce::String (juce::Decibels::gainToDecibels (loudest, -150.0f), 1));
+                        }
                         // every clip of the take: each click inside it against the nearest beat
                         int clips = 0, checked = 0, muted = 0;
                         double worst = 0.0, sum = 0.0;

@@ -678,6 +678,9 @@ public:
     // Round 190pl (--demo midi.input): the same as from an input device with this name ("LYNX demo keyboard"), so the
     // device's MIDI settings (on / off, MIDI channel, what it plays) apply as to hardware. Message thread.
     void injectMidiInput (const juce::MidiMessage& message, const juce::String& deviceName) { handleMidiInput (nullptr, deviceName.toStdString(), message); }
+    // Round 190zm (--midiintiming --port): a message from a MidiInput the caller opened, through the device callback
+    // itself (AudioDeviceManager's MIDI callbacks call the same function). MIDI thread.
+    void midiFromDevice (juce::MidiInput* source, const juce::MidiMessage& message) { handleIncomingMidiMessage (source, message); }
     static juce::File defaultRecordingFolder();
     // The take files written since LYNX started (or since forgetRecordings), oldest first. UI thread.
     const std::vector<juce::File>& getSessionRecordings() const noexcept { return sessionRecordings; }
@@ -701,7 +704,7 @@ public:
     takes::Latency currentLatency() const;
     // The latency ping: clicks on output channel pair `pingOutput` (and the next), listened for on input channel
     // `pingInput` through a loopback. Needs the transport stopped and the input open. Returns an error (empty: started).
-    juce::String startLatencyPing();
+    juce::String startLatencyPing (float clickLevel = 0.5f); // (round 190zm: --rectest --level; the app keeps 0.5)
     bool isPinging() const noexcept { return ping.isRunning(); }
     void cancelLatencyPing() noexcept { ping.cancel(); }
     // After isPinging() turned false: the result (stored for this setup when ok).
