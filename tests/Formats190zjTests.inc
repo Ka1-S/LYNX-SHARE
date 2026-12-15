@@ -85,7 +85,7 @@ TEST (formats190zj_live_utility_bass_mono_on_the_stage)
         auto fx = makeEffect (plain->slot);
         fx->prepare (fs);
         for (std::size_t at = 0; at < l.size(); at += 512)
-            fx->process (l.data() + at, r.data() + at, 512, plain->slot.params, 120.0);
+            fx->process (l.data() + at, r.data() + at, (int) std::min<std::size_t> (512, l.size() - at), plain->slot.params, 120.0);
         double side = 0.0;
         for (std::size_t i = 12000; i < l.size(); ++i)
             side = std::max (side, (double) std::abs (0.5f * (l[i] - r[i])));
