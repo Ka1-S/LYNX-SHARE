@@ -52,7 +52,7 @@ W Linuksie przy pierwszym uruchomieniu otwiera się pierwszy z PipeWire, JACK i 
 | `Precyzyjna korekta (próbki)` | Przesuwa każde nowe ujęcie. Wartość dodatnia oznacza wcześniej na Playliście |
 | `Ścieżka metronomu` | Ścieżka Mixera, przez którą gra metronom. `---` to Master. Klik nigdy nie trafia do eksportu |
 | `Odtwarzaj obcięte nuty przy transporcie` | Odtwarza nuty, które przecinają pozycję startu |
-| `Resetuj wtyczki przy transporcie` | Czyści ogony efektów, gdy odtwarzanie rusza albo skacze |
+| `Resetuj pluginy przy transporcie` | Czyści ogony efektów, gdy odtwarzanie rusza albo skacze |
 
 ## Render ahead
 

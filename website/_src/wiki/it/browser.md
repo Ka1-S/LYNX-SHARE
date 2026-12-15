@@ -41,7 +41,7 @@ Il Browser elenca le tue cartelle di sample, il contenuto del progetto corrente 
 
 L'ultimo ti permette di provare sample diversi sul posto mentre il pattern suona.
 
-Il menu del clic destro su un sample ha anche `Invia alla Playlist come clip audio`, `Apri in un nuovo canale Sampler`, `Apri in un nuovo canale Fruity Granulizer`, `Apri in un nuovo canale Fruity Slicer`, `Apri in un nuovo canale Slicex` e `Analizza sample...` (sotto).
+Il menu del clic destro su un sample ha anche `Invia alla Playlist come clip audio`, `Apri in un nuovo canale Sampler`, `Apri in un nuovo canale Fruity Granulizer`, `Apri in un nuovo canale Fruity Slicer`, `Apri in un nuovo canale Slicex` e `Analyse sample...` (sotto).
 
 ## Altri tipi di file
 
@@ -64,7 +64,7 @@ La voce Database dei plugin elenca gli strumenti e gli effetti integrati di LYNX
 
 ![Il pannello Analizza campione: tempo, tonalità, durata in battute e loudness di un loop, con i pulsanti per usarli nel progetto](/assets/img/wiki/analyse-sample.webp)
 
-`Strumenti › Analizza sample...` apre un pannello che legge un file audio e ti dice come usarlo nel progetto. Si apre anche dal menu del clic destro di un sample nel Browser, dal menu di una clip audio nella Playlist, dal menu di un canale del Channel Rack e dal pulsante `Analizza` di un download recente. Rilascia un file o un link sul pannello, oppure fai clic su `Apri file...`.
+`Strumenti › Analyse sample...` apre un pannello che legge un file audio e ti dice come usarlo nel progetto. Si apre anche dal menu del clic destro di un sample nel Browser, dal menu di una clip audio nella Playlist, dal menu di un canale del Channel Rack e dal pulsante `Analizza` di un download recente. Rilascia un file o un link sul pannello, oppure fai clic su `Apri file...`.
 
 | Riga | Cosa mostra |
 |---|---|

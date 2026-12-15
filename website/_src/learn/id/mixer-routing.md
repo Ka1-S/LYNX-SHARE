@@ -29,6 +29,6 @@ Di tata letak Pattern, track Playlist bukan track Mixer: track Playlist 1 bukan 
 ![Reverb di track bus](/assets/img/learn/mixer-routing-3.webp)
 
 1. Tambahkan reverb di slot pertama track itu: setiap track yang kamu rutekan ke sana memakainya bersama, dan tetap punya fader sendiri.
-2. Klik kanan panah untuk opsi lain: `Rutekan hanya ke trek ini` memindahkan seluruh track, `Sidechain ke trek ini` mengirim sinyal untuk didengarkan compressor.
+2. Klik kanan panah untuk opsi lain: `Rutekan hanya ke track ini` memindahkan seluruh track, `Sidechain ke track ini` mengirim sinyal untuk didengarkan compressor.
 
 Lihat juga [Mixer](/wiki/mixer/), [Dasar mixing](/learn/mixing-basics/) dan [Sidechain](/learn/sidechain/).

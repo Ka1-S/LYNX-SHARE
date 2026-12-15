@@ -48,7 +48,7 @@ Esiste anche un gruppo chiamato `Multilink ai controller`, nascosto di default.
 
 ## La barra dei suggerimenti
 
-A riposo la barra dei suggerimenti dice `Point at anything for help`, con `F1` per il foglio delle scorciatoie, da `F5` a `F9` per le finestre e `Space` per riprodurre e fermare. Sopra un controllo ne dice il nome ed elenca cosa fanno lì il trascinamento, `Ctrl`, `Alt` e il clic destro. I lavori lunghi come la scansione dei plugin in background vi riportano il loro avanzamento.
+A riposo la barra dei suggerimenti dice `Punta qualsiasi cosa per l'aiuto`, con `F1` per il foglio delle scorciatoie, da `F5` a `F9` per le finestre e `Space` per riprodurre e fermare. Sopra un controllo ne dice il nome ed elenca cosa fanno lì il trascinamento, `Ctrl`, `Alt` e il clic destro. I lavori lunghi come la scansione dei plugin in background vi riportano il loro avanzamento.
 
 ## Le cinque finestre
 

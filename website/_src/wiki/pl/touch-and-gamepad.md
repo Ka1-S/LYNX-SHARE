@@ -26,7 +26,7 @@ O graniu nut palcem przeczytasz przy klawiaturze dotykowej w [Kontrolerach MIDI]
 
 ## Kontroler do gier
 
-Kontroler do gier steruje transportem i można go powiązać z dowolną kontrolką. Działa w Windows z kontrolerami w stylu Xbox. W innych systemach ustawienia mówią `Kontrolery do gier nie są jeszcze obsługiwane w tym systemie.`
+Kontroler do gier steruje transportem i można go powiązać z dowolną kontrolką. Działa w Windows z kontrolerami w stylu Xbox. W innych systemach ustawienia mówią `Game controllers are not supported on this system yet.`
 
 1. Podłącz kontroler.
 2. Otwórz `Opcje › Ustawienia MIDI...` (`F10`) i zaznacz `Używaj kontrolera do gier`.

@@ -136,7 +136,7 @@ Jendela Settings memiliki delapan halaman: Audio, MIDI, General, Theme, Files, L
 | `Swing`, `Master pitch` | Jumlah swing global dan master pitch dalam cent |
 | `Crossfade otomatis` | Clip audio yang bertumpuk pada satu track di-crossfade sepanjang tumpukannya |
 | `Fade default`, `Crossfade default` | Di bawah `Fade dan crossfade clip`: panjang dan bentuk fade yang ditambahkan LYNX SHARE (5 ms, kurva S atau lurus) dan crossfade-nya (10 ms, kurva S atau equal power). Ini pengaturan Anda, bukan milik proyek |
-| `Klip audio yang diimpor dan dijatuhkan mendapat fade in dan fade out (LYNX)`, `Klip audio rekaman mendapat fade in dan fade out (LYNX)`, `Pemotongan memberi kedua potongan fade di titik potong (LYNX)` | Mati secara bawaan, karena FL Studio tidak memiliki satu pun dari itu. Semuanya juga ada di LYNX extras |
+| `Clip audio yang diimpor dan dijatuhkan mendapat fade in dan fade out (LYNX)`, `Clip audio rekaman mendapat fade in dan fade out (LYNX)`, `Pemotongan memberi kedua potongan fade di titik potong (LYNX)` | Mati secara bawaan, karena FL Studio tidak memiliki satu pun dari itu. Semuanya juga ada di LYNX extras |
 | `Crossfade pada potongan` | Tanpa crossfade, atau satu di kiri potongan, di kanannya, atau di tengahnya |
 | `Milik FL (tanpa fade)` | Mematikan setiap sakelar dan mengembalikan panjang dan bentuknya |
 | `Crossfade comp` | Panjang crossfade yang dipakai saat comping take, dalam milidetik |

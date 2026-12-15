@@ -6,7 +6,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ## Isinya
 
-- **Track baru**: `+ Tambah track` di bagian atas, tombol + bundar di bawah track terakhir, dan `Tambah › Tambah trek...` di menu utama membuka pemilih yang menambahkan track suara, gitar, atau bass untuk merekam, instrumen yang langsung bunyi dengan satu klik, sampler, atau beat awal yang ditempatkan selama empat bar.
+- **Track baru**: `+ Tambah track` di bagian atas, tombol + bundar di bawah track terakhir, dan `Tambah › Tambah track...` di menu utama membuka pemilih yang menambahkan track suara, gitar, atau bass untuk merekam, instrumen yang langsung bunyi dengan satu klik, sampler, atau beat awal yang ditempatkan selama empat bar.
 - **Loop**: loop audio yang dijatuhkan di linimasa tetap sesuai tempo proyek dan pindah ke kunci nada proyek (`Ikuti kunci nada proyek`, per clip).
 - **Kunci nada**: proyek punya kunci nada, dan `Tebak dari not` menemukannya dari not-not lagu.
 - **Finish**: dock Finish memberi Master suara siap pakai dan menyimpan lagu sebagai WAV, MP3, M4A (Windows dan macOS), atau paket untuk aplikasi lain.

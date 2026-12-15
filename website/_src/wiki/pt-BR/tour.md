@@ -48,7 +48,7 @@ Existe também um grupo chamado `Multilink para controladores`, oculto por padr�
 
 ## A barra de dicas
 
-Em repouso, a barra de dicas mostra `Point at anything for help`, com `F1` para a folha de atalhos, `F5` a `F9` para as janelas e `Space` para tocar e parar. Sobre um controle, ela nomeia o controle e lista o que arrastar, `Ctrl`, `Alt` e o clique com o botão direito fazem ali. Tarefas longas, como o exame de plugins em segundo plano, informam o progresso nela.
+Em repouso, a barra de dicas mostra `Aponte para qualquer coisa para ver ajuda`, com `F1` para a folha de atalhos, `F5` a `F9` para as janelas e `Space` para tocar e parar. Sobre um controle, ela nomeia o controle e lista o que arrastar, `Ctrl`, `Alt` e o clique com o botão direito fazem ali. Tarefas longas, como o exame de plugins em segundo plano, informam o progresso nela.
 
 ## As cinco janelas
 

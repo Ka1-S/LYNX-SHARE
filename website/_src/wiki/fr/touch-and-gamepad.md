@@ -26,7 +26,7 @@ Pour jouer des notes avec un doigt, voir le clavier tactile dans [Contrôleurs M
 
 ## Manette de jeu
 
-Une manette de jeu pilote le transport et peut être liée à n'importe quelle commande. Elle fonctionne sous Windows avec les manettes de type Xbox. Sur les autres systèmes, les réglages disent `Les manettes de jeu ne sont pas encore prises en charge sur ce système.`
+Une manette de jeu pilote le transport et peut être liée à n'importe quelle commande. Elle fonctionne sous Windows avec les manettes de type Xbox. Sur les autres systèmes, les réglages disent `Game controllers are not supported on this system yet.`
 
 1. Branchez la manette.
 2. Ouvrez `Options › Réglages MIDI...` (`F10`) et cochez `Utiliser une manette de jeu`.

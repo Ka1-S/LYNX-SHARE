@@ -104,7 +104,7 @@ Ein Gast geht so vor:
 
 1. Öffne das Plugin-Menü eines deiner Channels oder Effekt-Slots. Die geteilten Plugins stehen zuerst, unter `Auf dem Computer von <host>`.
 2. Wähle eines. Sein Fenster listet die Parameter des Plugins als Slider auf, mit `Parameter suchen`.
-3. Füge Noten hinzu und bewege die Slider. Das Fenster zeigt `Wird aktualisiert...`, während der Rechner des Hosts rendert, danach `Aktuell`.
+3. Füge Noten hinzu und bewege die Slider. Das Fenster zeigt `Aktualisieren...`, während der Rechner des Hosts rendert, danach `Aktuell`.
 
 - Das Plugin bleibt auf dem Rechner des Hosts und läuft unter der Lizenz des Hosts. LYNX SHARE sendet nie das Plugin, seine Dateien, seine Presets oder seine Lizenz.
 - Der Gast hört ein Render, das den Noten und Werten nach einem Moment folgt. Es wird nicht live gespielt, und der Gast bekommt nicht das eigene Fenster des Plugins.
@@ -118,7 +118,7 @@ Kosten und Grenzen:
 - Die Slider-Bewegungen eines Gasts werden gesammelt und einige Male pro Sekunde geschrieben, nicht bei jeder Mausbewegung. Der Host nimmt von jedem Gast höchstens 40 Parameteränderungen pro Sekunde an, mit einem kurzen Schub von bis zu 120. Darüber hinaus werden Änderungen abgelehnt, bis sich das Kontingent wieder füllt, ein sehr schneller Sweep kann also in Stufen ankommen.
 - Der Host kann höchstens 32 Plugins gleichzeitig teilen. Ein Plugin listet höchstens 1024 Parameter auf.
 - Nur Noten, Automation und Parameterwerte von 0 bis 1 gehen zum Host. Der eigene gespeicherte Zustand eines Plugins, Presets und Dateien nicht.
-- Der Gast hört ein Render, eine Änderung ist also nach einem Moment zu hören. Der Editor zeigt `Gespielt von <host>`, und seine Statuszeile zeigt `Wird aktualisiert...`, während der Host rendert.
+- Der Gast hört ein Render, eine Änderung ist also nach einem Moment zu hören. Der Editor zeigt `Gespielt von <host>`, und seine Statuszeile zeigt `Aktualisieren...`, während der Host rendert.
 
 ## Was über das Netzwerk geht
 

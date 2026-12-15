@@ -76,7 +76,7 @@ Seret biasa pada header track memindahkan track ke atas atau ke bawah, bersama g
 
 Dengan `Tautkan track Playlist ke track mixer` menyala, mute sebuah track dan sakelar track mixer-nya berjalan bersama: me-mute salah satunya me-mute yang lain, sehingga keduanya selalu menunjukkan status yang sama.
 
-`Tampilan` di menu Playlist memilih apa yang ditampilkan header track: `Tampilkan kontrol pada trek audio`, `Tampilkan level pada trek audio` dan `Tampilkan level pada trek instrumen`.
+`Tampilan` di menu Playlist memilih apa yang ditampilkan header track: `Tampilkan kontrol pada track audio`, `Tampilkan level pada track audio` dan `Tampilkan level pada track instrumen`.
 
 `Mode track` di menu track menjadikan sebuah track `Belum ditetapkan`, `Track audio`, atau `Track instrumen`, seperti di FL Studio. `Track audio` mencantumkan `Track mixer baru` terlebih dahulu lalu setiap insert mixer menurut nomor dan nama. Pilihan berlaku untuk semua track terpilih. `Track instrumen` memiliki `Gunakan channel yang ada`, `Plugin lainnya...`, dan daftar instrumen Channel rack.
 
@@ -104,7 +104,7 @@ File WAV bisa membawa marker yang dimasukkan program lain, seperti cue point, re
 - `Salin marker file ke Playlist` di menu clip menambahkan marker file ke marker milik Playlist (`Alt+T` menambah satu secara manual).
 - **Loop** file (yang pertama di chunk `smpl`-nya) menjadi loop sample. Informasi **tempo**-nya (beat `acid`) dan jumlah slice FL juga dibaca.
 
-Saat Anda mengekspor WAV, kotak `Informasi tempo`, `Penanda loop` dan `Penanda playlist` di jendela ekspor menuliskannya kembali ke file: marker Playlist sebagai cue point beserta namanya, loop, dan tempo. Lihat [Ekspor](/wiki/exporting/).
+Saat Anda mengekspor WAV, kotak `Informasi tempo`, `Marker loop` dan `Marker playlist` di jendela ekspor menuliskannya kembali ke file: marker Playlist sebagai cue point beserta namanya, loop, dan tempo. Lihat [Ekspor](/wiki/exporting/).
 
 Yang tidak dibaca: marker pada jenis file lain (AIFF, FLAC, MP3 dan sebagainya), pada file WAV yang namanya tidak berakhiran `.wav`, atau pada file WAV 64-bit (RF64); serta data broadcast time reference dan `iXML`. File seperti itu tetap diputar, tetapi tanpa marker-nya.
 

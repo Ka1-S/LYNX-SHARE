@@ -52,7 +52,7 @@ Marca `No volver a preguntar` para conservar tu elección. Después, haz clic de
 | `Grabar` | Dónde se toma la señal de la toma: `Solo entrada externa`, `Entrada externa y del Mixer`, `Post efectos`, `Post EQ`, `Post nivel y paneo` o `Post pista` |
 | `Grabar también la entrada seca como segunda toma (LYNX)` | Conserva la entrada sin procesar junto a una toma procesada |
 | `Monitorizar entrada externa` | `Desact.`, `Cuando está armado`, `Auto (cuando está armado, no durante la reproducción)` o `Act.` |
-| `Protegido contra grabación (no se puede armar)` | Protege el insert de armarse por accidente |
+| `Record safe (can't be armed)` | Protege el insert de armarse por accidente |
 
 ## Grabar notas
 
@@ -157,7 +157,7 @@ Cada insert del mixer tiene un ajuste de monitorización. Haz clic derecho en la
 | `Auto (cuando está armado, no durante la reproducción)` | cuando el insert está armado y estás grabando o detenido, pero no mientras la canción suena sin grabar |
 | `Act.` | siempre |
 
-El comando `Monitorización de entrada sí/no (pista del mezclador seleccionada)` cambia el insert seleccionado entre `Act.` y su modo anterior. No tiene tecla por defecto; asígnale una en [Atajos](/wiki/shortcuts/) o ejecútalo desde la paleta de comandos. Un aviso te dice el nuevo modo. Los proyectos guardados antes de que `Cuando está armado` fuera el valor por defecto conservan su ajuste `Auto`.
+El comando `Monitorización de entrada sí/no (pista del Mixer seleccionada)` cambia el insert seleccionado entre `Act.` y su modo anterior. No tiene tecla por defecto; asígnale una en [Atajos](/wiki/shortcuts/) o ejecútalo desde la paleta de comandos. Un aviso te dice el nuevo modo. Los proyectos guardados antes de que `Cuando está armado` fuera el valor por defecto conservan su ajuste `Auto`.
 
 Si el Master tiene una entrada y un insert con los mismos canales también, oirías la entrada dos veces. LYNX SHARE te avisa cuando lo configuras así.
 

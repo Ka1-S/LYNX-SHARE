@@ -10,7 +10,7 @@ Untuk memutar sample pada tempo lain tanpa mengubah nadanya, LYNX SHARE meregang
 |---|---|
 | Jendela Channel settings, bagian `Time stretching`, kotak `Mode` | `Resample`, `Umum`, `Drum / transien`, `Vokal / mono`, `Beat`, `Nada`, `Tekstur`, `Kompleks` |
 | Clip view sebuah audio clip di [layout Clip-launch](/wiki/layouts/), kotak mode warp | `Beat`, `Nada`, `Tekstur`, `Re-Pitch`, `Kompleks`, `Complex Pro`, lalu di bawah garis pemisah `Umum`, `Drum / transien`, `Vokal / mono` |
-| `Alat › Makro › Ubah semua saluran klip audio ke` dan `Ubah saluran klip audio terpilih ke` | `Resample`, `Umum`, `Drum / transien`, `Vokal / mono`, `Beat`, `Nada`, `Tekstur`, `Kompleks` untuk semua audio clip atau untuk yang dipilih |
+| `Alat › Makro › Ubah semua saluran clip audio ke` dan `Ubah saluran clip audio terpilih ke` | `Resample`, `Umum`, `Drum / transien`, `Vokal / mono`, `Beat`, `Nada`, `Tekstur`, `Kompleks` untuk semua audio clip atau untuk yang dipilih |
 
 Di layout Clip-launch, tombol `Warp` menyalakan atau mematikan pengikutan tempo. Saat mati, sample diputar pada kecepatannya sendiri. Perubahan mode di sana hanya memengaruhi clip itu: jika clip lain memutar audio yang sama, clip itu mendapat salinannya sendiri.
 

@@ -41,7 +41,7 @@ Browser pokazuje Twoje foldery z samplami, zawartość bieżącego projektu i pl
 
 Ostatni skrót pozwala przesłuchiwać różne sample na miejscu, gdy pattern gra.
 
-Menu prawego przycisku sampla ma też `Wyślij do Playlisty jako klip audio`, `Otwórz w nowym kanale Samplera`, `Otwórz w nowym kanale Fruity Granulizer`, `Otwórz w nowym kanale Fruity Slicer`, `Otwórz w nowym kanale Slicex` i `Analizuj sampel...` (niżej).
+Menu prawego przycisku sampla ma też `Wyślij do Playlisty jako klip audio`, `Otwórz w nowym kanale Samplera`, `Otwórz w nowym kanale Fruity Granulizer`, `Otwórz w nowym kanale Fruity Slicer`, `Otwórz w nowym kanale Slicex` i `Analyse sample...` (niżej).
 
 ## Inne typy plików
 
@@ -65,7 +65,7 @@ Pozycja Baza pluginów zawiera wbudowane instrumenty i efekty LYNX SHARE oraz za
 
 ![Panel Analizuj sampel: tempo, tonacja, długość w taktach i głośność pętli, z przyciskami do użycia ich w projekcie](/assets/img/wiki/analyse-sample.webp)
 
-`Narzędzia › Analizuj sampel...` otwiera panel, który czyta plik audio i podpowiada, jak użyć go w projekcie. Otwiera się też z menu prawego przycisku sampla w Browserze, z menu klipu audio na Playliście, z menu kanału w Channel Racku i przyciskiem `Analizuj` przy ostatnio pobranym pliku. Przeciągnij na panel plik lub link albo kliknij `Otwórz plik...`.
+`Narzędzia › Analyse sample...` otwiera panel, który czyta plik audio i podpowiada, jak użyć go w projekcie. Otwiera się też z menu prawego przycisku sampla w Browserze, z menu klipu audio na Playliście, z menu kanału w Channel Racku i przyciskiem `Analizuj` przy ostatnio pobranym pliku. Przeciągnij na panel plik lub link albo kliknij `Otwórz plik...`.
 
 | Wiersz | Co pokazuje |
 |---|---|

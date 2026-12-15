@@ -41,7 +41,7 @@ De Browser toont je samplemappen, de inhoud van het huidige project en de plugin
 
 Met de laatste kun je verschillende samples ter plekke beluisteren terwijl het pattern speelt.
 
-Het rechtsklikmenu van een sample heeft ook `Naar de Playlist sturen als audioclip`, `Openen in een nieuw Sampler-kanaal`, `Openen in een nieuw Fruity Granulizer-kanaal`, `Openen in een nieuw Fruity Slicer-kanaal`, `Openen in een nieuw Slicex-kanaal` en `Sample analyseren...` (hieronder).
+Het rechtsklikmenu van een sample heeft ook `Naar de Playlist sturen als audioclip`, `Openen in een nieuw Sampler-kanaal`, `Openen in een nieuw Fruity Granulizer-kanaal`, `Openen in een nieuw Fruity Slicer-kanaal`, `Openen in een nieuw Slicex-kanaal` en `Analyse sample...` (hieronder).
 
 ## Andere bestandstypen
 
@@ -65,7 +65,7 @@ Het onderdeel Plugindatabase toont de ingebouwde instrumenten en effecten van LY
 
 ![Het paneel Sample analyseren: tempo, toonsoort, lengte in maten en luidheid van een loop, met knoppen om ze in het project te gebruiken](/assets/img/wiki/analyse-sample.webp)
 
-`Extra › Sample analyseren...` opent een paneel dat een audiobestand leest en je vertelt hoe je het in het project kunt gebruiken. Het opent ook via het rechtsklikmenu van een sample in de Browser, het menu van een audioclip in de Playlist, het menu van een kanaal in het Channel Rack en de knop `Analyseren` van een recente download. Sleep een bestand of een link op het paneel, of klik op `Bestand openen...`.
+`Extra › Analyse sample...` opent een paneel dat een audiobestand leest en je vertelt hoe je het in het project kunt gebruiken. Het opent ook via het rechtsklikmenu van een sample in de Browser, het menu van een audioclip in de Playlist, het menu van een kanaal in het Channel Rack en de knop `Analyseren` van een recente download. Sleep een bestand of een link op het paneel, of klik op `Bestand openen...`.
 
 | Rij | Wat het toont |
 |---|---|

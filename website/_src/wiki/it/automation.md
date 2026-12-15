@@ -50,7 +50,7 @@ Attiva `LFO` in alto nell'editor. Ora una forma d'onda modella il valore della c
 | `SKEW` | Asimmetria dell'onda |
 | `PW` | Larghezza d'impulso |
 | `AMNT` | Quanto l'LFO sposta il valore |
-| `MUL` | Attivo: l'LFO viene moltiplicato per il livello dell'inviluppo. Disattivo: viene sommato |
+| `MULT` | Attivo: l'LFO viene moltiplicato per il livello dell'inviluppo. Disattivo: viene sommato |
 
 ## Eventi in un pattern
 

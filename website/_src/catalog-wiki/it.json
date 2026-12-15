@@ -251,7 +251,7 @@
 "Livello di uscita, modalità mono o poly, legato, il numero di voci (da 2 a 12) e il numero di voci impilate."
 ],
 [
-"Modulation matrix",
+"Matrice di modulazione",
 "Sorgenti: gli inviluppi e gli LFO di ogni motore, velocity, tasto, pitch bend, pressione, mod wheel, casuale e intonazione, slide e pressione delle note MPE. Destinazioni: le manopole di entrambi i motori."
 ]
 ],
@@ -522,7 +522,7 @@
 "Quattro tipi tra gli oscillatori, AM, FM, SNC e FLT, con una quantità e un inviluppo di attack e decay."
 ],
 [
-"Ampiezza",
+"Amp",
 "Livello, pan e un inviluppo lineare di attack, decay, sustain e release."
 ],
 [
@@ -538,7 +538,7 @@
 "Un LFO sincronizzato al tempo con rate, forma, quantità e destinazione."
 ],
 [
-"Choir",
+"Coro",
 "Fino a quattro copie con detune per voce, con scala, detune e apertura stereo."
 ],
 [
@@ -1259,7 +1259,7 @@
 "Inviluppo di modulazione: destinazione (Cutoff, Frq A, Frq AB, PW A o PW AB), Amount, e Att, Dec, Sus, Rel."
 ],
 [
-"Ampiezza",
+"Amp",
 "Att, Dec, Sus e Rel dell'inviluppo dell'ampiezza."
 ],
 [
@@ -1337,7 +1337,7 @@
 "Mix bilancia la corda 1 contro la corda 2. Stereo le separa: centrate a metà, corda 1 a sinistra e corda 2 a destra a 0. Saturate imposta la saturazione dentro entrambi i loop delle corde."
 ],
 [
-"Ampiezza",
+"Amp",
 "Attack, Decay, Sustain e Release dell'inviluppo d'ampiezza."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Attack e release dell'envelope follower. USE1 gli fa seguire l'uscita dell'unità 1 invece dell'ingresso del plugin."
 ],
 [
-"CENTER",
+"CENTRO",
 "Toglie l'offset DC dall'uscita."
 ],
 [
@@ -3959,7 +3959,7 @@
 "Il limiter finale rileva i picchi su un segnale con oversampling 4 volte invece che sui valori dei sample."
 ],
 [
-"Allineamento del livello",
+"Allineamento livello",
 "Scala l'uscita al livello dell'ingresso, di un fattore 2 al massimo."
 ],
 [
@@ -4009,7 +4009,7 @@
 "Dopo il limiter sostituisce il clip netto a fondo scala con un soft clip che parte più in basso."
 ],
 [
-"Allineamento del livello",
+"Allineamento livello",
 "Divide l'uscita per il guadagno in ingresso, così alzare Input gain non alza il livello."
 ],
 [
@@ -8507,7 +8507,7 @@
 "Sceglie il file audio da modificare."
 ],
 [
-"Analizza",
+"Analyse",
 "Trova di nuovo le note e scarta le modifiche alle note."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Livello in uscita, mostrato in dB."
 ],
 [
-"Meters",
+"Indicatori",
 "Mostrano il livello dei canali sinistro e destro."
 ]
 ],
@@ -9417,7 +9417,7 @@
 "intro": "Uno dei processori di note VFX del Patcher di FL Studio. Non ha un suono proprio. Legge il colore di ogni nota in arrivo, che coincide con il suo canale MIDI, e la instrada. Usalo in un Patcher tra una sorgente e degli strumenti.",
 "controls": [
 [
-"Colore nota",
+"Note colour",
 "I 16 colori di nota in arrivo, una riga ciascuno."
 ],
 [
@@ -9425,7 +9425,7 @@
 "L'uscita da cui partono le note di quel colore."
 ],
 [
-"Colore",
+"Colour",
 "Il colore di nota con cui le note escono."
 ]
 ],
@@ -9889,7 +9889,7 @@
 "Opacità dell'immagine speculare sotto il ballerino."
 ],
 [
-"Colore del vestito...",
+"Outfit colour...",
 "Colore del vestito del ballerino di LYNX SHARE."
 ],
 [
@@ -10113,7 +10113,7 @@
 "Vectorscope. Lunghezza della scia e dimensione dei punti."
 ],
 [
-"Colore",
+"Colour",
 "Tonalità della traccia. Tutte le modalità."
 ]
 ],

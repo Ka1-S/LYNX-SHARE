@@ -48,7 +48,7 @@ Istnieje też grupa o nazwie `Multilink do kontrolerów`, domyślnie ukryta.
 
 ## Pasek podpowiedzi
 
-W spoczynku pasek podpowiedzi pokazuje `Point at anything for help`, z `F1` dla ściągawki skrótów, `F5` do `F9` dla okien i `Space` dla odtwarzania i zatrzymania. Nad kontrolką podaje jej nazwę i wymienia, co robią tam przeciąganie, `Ctrl`, `Alt` i prawy klik. Długie zadania, takie jak skanowanie pluginów w tle, raportują w nim postęp.
+W spoczynku pasek podpowiedzi pokazuje `Wskaż cokolwiek, by zobaczyć pomoc`, z `F1` dla ściągawki skrótów, `F5` do `F9` dla okien i `Space` dla odtwarzania i zatrzymania. Nad kontrolką podaje jej nazwę i wymienia, co robią tam przeciąganie, `Ctrl`, `Alt` i prawy klik. Długie zadania, takie jak skanowanie pluginów w tle, raportują w nim postęp.
 
 ## Pięć okien
 

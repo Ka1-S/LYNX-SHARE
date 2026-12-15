@@ -20,6 +20,6 @@ source: b86a79fa67
 ![歌曲模式播放曲线](/assets/img/learn/automation-lanes-3.webp)
 
 1. 播放歌曲：参数会跟着曲线变化。
-2. FL Studio 的自动化片段仍然可用，LYNX extras 中的 `将自动化剪辑显示为其轨道下的子轨道` 会把它们画在同一个位置。任何控件的右键菜单里都有 `在轨道中自动化`。
+2. FL Studio 的自动化片段仍然可用，LYNX extras 中的 `将自动化片段显示为其轨道下的子轨道` 会把它们画在同一个位置。任何控件的右键菜单里都有 `在轨道中自动化`。
 
 另见[自动化](/wiki/automation/)和[自动化一个旋钮](/learn/automation-basics/)。

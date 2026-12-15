@@ -251,7 +251,7 @@
 "Uitgangsniveau, mono- of polymodus, legato, het aantal stemmen (2 tot 12) en het aantal gestapelde stemmen."
 ],
 [
-"Modulation matrix",
+"Modulatiematrix",
 "Bronnen: de envelopes en LFO's van elke engine, velocity, toets, pitch bend, druk, modulatiewiel, willekeur en MPE-nootpitch, -slide en -druk. Doelen: de knoppen van beide engines."
 ]
 ],
@@ -538,7 +538,7 @@
 "Eén LFO met tempo-sync met snelheid, vorm, hoeveelheid en bestemming."
 ],
 [
-"Choir",
+"Koor",
 "Tot vier ontstemde kopieën per stem, met schaal, detune en stereospreiding."
 ],
 [
@@ -2734,7 +2734,7 @@
 "Het deel van het sample dat de curve beslaat."
 ],
 [
-"Dempingen",
+"Mutes",
 "Een strook mute-schakelaars langs de curve. Klik schakelt er een om, klik met rechts verwijdert hem."
 ]
 ],
@@ -3195,7 +3195,7 @@
 "Attack en release van de envelope follower. USE1 laat hem de uitgang van unit 1 volgen in plaats van de pluginingang."
 ],
 [
-"CENTER",
+"MIDDEN",
 "Haalt DC-offset uit de uitgang."
 ],
 [
@@ -8507,7 +8507,7 @@
 "Kiest het audiobestand dat je bewerkt."
 ],
 [
-"Analyseren",
+"Analyse",
 "Vindt de noten opnieuw en gooit de nootbewerkingen weg."
 ],
 [
@@ -9417,7 +9417,7 @@
 "intro": "Een van de VFX-notenprocessors uit de Patcher van FL Studio. Hij heeft geen eigen geluid. Hij leest de notenkleur van elke binnenkomende noot, die gelijk is aan zijn MIDI-kanaal, en routeert die. Gebruik hem in een Patcher tussen een bron en instrumenten.",
 "controls": [
 [
-"Nootkleur",
+"Note colour",
 "De 16 binnenkomende notenkleuren, één rij per kleur."
 ],
 [
@@ -9425,7 +9425,7 @@
 "De uitgang waarop de noten van die kleur vertrekken."
 ],
 [
-"Kleur",
+"Colour",
 "De notenkleur waarmee de noten vertrekken."
 ]
 ],
@@ -9889,7 +9889,7 @@
 "Doorzichtigheid van het spiegelbeeld onder de danser."
 ],
 [
-"Kleur van de outfit...",
+"Outfit colour...",
 "Kleur van de outfit van de danser van LYNX SHARE."
 ],
 [
@@ -10113,7 +10113,7 @@
 "Vectorscope. Lengte van het spoor en grootte van de stippen."
 ],
 [
-"Kleur",
+"Colour",
 "Tint van het spoor. Alle modi."
 ]
 ],

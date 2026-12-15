@@ -52,7 +52,7 @@ Vink `Niet meer vragen` aan om je keuze te houden. Klik daarna met rechts op de 
 | `Opnemen` | Waar de take wordt afgetapt: `Alleen externe ingang`, `Externe en mixeringang`, `Na de effecten`, `Na de EQ`, `Na niveau en panning` of `Na de track` |
 | `Ook de droge ingang als tweede take opnemen (LYNX)` | Bewaart de onbewerkte ingang naast een bewerkte take |
 | `Externe ingang monitoren` | `Uit`, `Indien gearmd`, `Auto (indien gearmd, niet tijdens afspelen)` of `Aan` |
-| `Record safe (kan niet worden gearmd)` | Beschermt de insert ertegen per ongeluk gearmd te worden |
+| `Record safe (can't be armed)` | Beschermt de insert ertegen per ongeluk gearmd te worden |
 
 ## Noten opnemen
 

@@ -50,9 +50,9 @@ Marque `Não perguntar de novo` para manter a sua escolha. Depois disso, clique 
 |---|---|
 | `Fonte de entrada de áudio` | A entrada do dispositivo que este insert toca e grava, ou `(nenhum)` |
 | `Gravar` | Onde o take é captado: `Só a entrada externa`, `Entrada externa e do mixer`, `Pós-efeitos`, `Pós-EQ`, `Pós-volume e pan` ou `Pós-faixa` |
-| `Gravar também a entrada seca como segundo take (LYNX)` | Guarda a entrada sem processamento ao lado de um take processado |
+| `Gravar também a entrada dry como segundo take (LYNX)` | Guarda a entrada sem processamento ao lado de um take processado |
 | `Monitorar entrada externa` | `Desligado`, `Quando armado`, `Auto (quando armado, não durante a reprodução)` ou `Ligado` |
-| `Protegido contra gravação (não pode ser armado)` | Protege o insert de ser armado por engano |
+| `Record safe (can't be armed)` | Protege o insert de ser armado por engano |
 
 ## Gravar notas
 
@@ -157,7 +157,7 @@ Cada insert do mixer tem uma configuração de monitor. Clique com o botão dire
 | `Auto (quando armado, não durante a reprodução)` | quando o insert está armado e você está gravando ou parado, mas não enquanto a música toca sem gravar |
 | `Ligado` | sempre |
 
-O comando `Monitoramento da entrada liga/desliga (trilha do mixer selecionada)` alterna o insert selecionado entre `Ligado` e o modo anterior dele. Não tem tecla por padrão; atribua uma em [Atalhos](/wiki/shortcuts/) ou execute-o pela paleta de comandos. Uma dica informa o novo modo. Projetos salvos antes de `Quando armado` virar o padrão mantêm a configuração `Automático`.
+O comando `Monitoramento da entrada liga/desliga (faixa do mixer selecionada)` alterna o insert selecionado entre `Ligado` e o modo anterior dele. Não tem tecla por padrão; atribua uma em [Atalhos](/wiki/shortcuts/) ou execute-o pela paleta de comandos. Uma dica informa o novo modo. Projetos salvos antes de `Quando armado` virar o padrão mantêm a configuração `Automático`.
 
 Se o Master tem uma entrada e um insert com os mesmos canais também tem, você ouviria a entrada duas vezes. O LYNX SHARE avisa quando você configura isso.
 

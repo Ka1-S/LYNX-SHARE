@@ -52,7 +52,7 @@ Hake `Nicht mehr fragen` an, um deine Wahl zu behalten. Danach klickst du mit re
 | `Aufnahme` | Wo der Take abgegriffen wird: `Nur externer Eingang`, `Externer und Mixer-Eingang`, `Nach den Effekten`, `Nach dem EQ`, `Nach Pegel und Panorama` oder `Nach der Spur` |
 | `Zusätzlich den trockenen Eingang als zweiten Take aufnehmen (LYNX)` | Behält den unbearbeiteten Eingang neben einem bearbeiteten Take |
 | `Externen Eingang abhören` | `Aus`, `Wenn aufnahmebereit`, `Auto (wenn aufnahmebereit, nicht während der Wiedergabe)` oder `An` |
-| `Aufnahmeschutz (nicht aufnahmebereit)` | Schützt das Insert davor, versehentlich scharfgeschaltet zu werden |
+| `Record safe (can't be armed)` | Schützt das Insert davor, versehentlich scharfgeschaltet zu werden |
 
 ## Noten aufnehmen
 

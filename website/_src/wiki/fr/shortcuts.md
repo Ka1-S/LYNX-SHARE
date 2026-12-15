@@ -12,7 +12,7 @@ Ce sont les touches par défaut de la 0.1.33 alpha. `Aide › Raccourcis` (`F1`)
 1. Choisissez `Options › Gérer les raccourcis...`.
 2. Tapez une action ou une touche, comme `Ctrl+L`, dans la zone de recherche. La liste à côté limite la recherche à un endroit, et `Modifiés uniquement` montre ceux que vous avez modifiés.
 3. Cliquez sur l'action.
-4. Cliquez sur `Modificateur` pour remplacer ses touches, ou sur `Ajouter un raccourci` pour lui en donner une seconde, puis appuyez sur les nouvelles touches. `Esc` annule.
+4. Cliquez sur `Modifier` pour remplacer ses touches, ou sur `Ajouter un raccourci` pour lui en donner une seconde, puis appuyez sur les nouvelles touches. `Esc` annule.
 5. Si les touches sont déjà utilisées au même endroit, un message nomme l'autre action et vous permet de les déplacer.
 
 `Retirer` efface les touches de l'action. `Rétablir par défaut` rétablit une action et `Tout réinitialiser...` les rétablit toutes. Vos modifications sont enregistrées dans `keys.json`, dans le dossier des réglages (`%APPDATA%\LYNX` sous Windows, `~/Library/Application Support/LYNX` sous macOS, `~/.config/LYNX` sous Linux). `Ouvrir keys.json` ouvre ce fichier.

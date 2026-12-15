@@ -87,7 +87,7 @@ Edison, el editor y grabador de audio, puede estar en cualquier ranura de efecto
 
 - `Abrir editor de audio` (`Ctrl+E`) en el menú del insert carga Edison en la primera ranura vacía del insert y lo abre. `Abrir el editor de audio y grabar` (`Shift+E`) lo carga listo para grabar cuando suena la canción.
 - Los modos de grabación son `Ahora`, `Con entrada` (el predeterminado: espera a que la entrada supere un umbral), `Entrada` y `Al reproducir`. `Anexar` pone una grabación nueva después del audio que ya hay. El tiempo máximo de grabación es `Sin límite` o 1, 3, 5, 10, 30 o 60 minutos: una ranura nueva empieza en 30, `Abrir el editor de audio y grabar` fija 5.
-- `Sinc` reproduce el audio de Edison al tiempo de la canción mientras esta suena.
+- `Sync` reproduce el audio de Edison al tiempo de la canción mientras esta suena.
 - Edison sigue grabando después de cerrar su ventana.
 - `Herram. › Macros › Quitar todas las instancias de Edison` vacía todas las ranuras Edison del proyecto, tras una pregunta.
 - Las ranuras Edison de los proyectos de FL Studio (.flp) se abren con su audio.
@@ -149,7 +149,7 @@ Cuando eliges una entrada externa para un insert que también graba otro audio, 
 - `Ctrl+L` hace cosas distintas en el Channel Rack y en el Mixer. En el rack elige inserts libres. En el Mixer usa el insert seleccionado.
 - Los interruptores de ruta aparecen en las demás franjas, no en la seleccionada.
 - El límite es de 500 inserts por proyecto y hasta 25 ranuras de efecto por insert (en FL Studio son 10 por defecto). Los archivos `.flp` y `.flm` llevan las 10 ranuras de FL; una exportación `.flp` lista los efectos pasada la ranura 10 como descartados.
-- `Número de ranuras de efecto en las pistas nuevas del mezclador`, en `Opciones › Configuración general`, fija con cuántas ranuras (de 1 a 25, 10 por defecto) empiezan los inserts que añades.
+- `Número de ranuras de efecto en las pistas nuevas del Mixer`, en `Opciones › Configuración general`, fija con cuántas ranuras (de 1 a 25, 10 por defecto) empiezan los inserts que añades.
 - La grabación de Edison se guarda como archivo WAV en la carpeta del proyecto, no dentro del archivo del proyecto.
 - El mixer de Session bajo la cuadrícula de clips pertenece solo al diseño Clip-launch. Muestra los mismos inserts que este Mixer. Consulta [Diseños](/wiki/layouts/).
 

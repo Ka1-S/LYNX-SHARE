@@ -52,7 +52,7 @@ Cochez `Ne plus demander` pour conserver votre choix. Ensuite, faites un clic dr
 | `Enregistrer` | Où la prise est captée : `Entrée externe seule`, `Entrée externe et du Mixer`, `Après les effets`, `Après l'EQ`, `Après le niveau et le panoramique` ou `Après la piste` |
 | `Enregistrer aussi l'entrée sèche en seconde prise (LYNX)` | Conserve l'entrée non traitée à côté d'une prise traitée |
 | `Monitoring de l'entrée externe` | `Désactivé`, `Si armé`, `Auto (si armé, pas pendant la lecture)` ou `Actif` |
-| `Protection d'enregistrement (ne peut pas être armé)` | Protège l'insert contre un armement accidentel |
+| `Record safe (can't be armed)` | Protège l'insert contre un armement accidentel |
 
 ## Enregistrer des notes
 
@@ -157,7 +157,7 @@ Chaque insert du mixer a un réglage de monitoring. Faites un clic droit sur la 
 | `Auto (si armé, pas pendant la lecture)` | quand l'insert est armé et que vous enregistrez ou êtes à l'arrêt, mais pas pendant que le morceau joue sans enregistrer |
 | `Actif` | toujours |
 
-La commande `Écoute de l'entrée activée/désactivée (piste de mixeur sélectionnée)` fait passer l'insert sélectionné entre `Actif` et son mode précédent. Elle n'a pas de touche par défaut ; assignez-en une dans les [Raccourcis](/wiki/shortcuts/) ou lancez-la depuis la palette de commandes. Une infobulle indique le nouveau mode. Les projets enregistrés avant que `Si armé` ne devienne le réglage par défaut gardent leur réglage `Auto`.
+La commande `Écoute de l'entrée activée/désactivée (piste du Mixer sélectionnée)` fait passer l'insert sélectionné entre `Actif` et son mode précédent. Elle n'a pas de touche par défaut ; assignez-en une dans les [Raccourcis](/wiki/shortcuts/) ou lancez-la depuis la palette de commandes. Une infobulle indique le nouveau mode. Les projets enregistrés avant que `Si armé` ne devienne le réglage par défaut gardent leur réglage `Auto`.
 
 Si le Master a une entrée et qu'un insert a les mêmes canaux, vous entendriez l'entrée deux fois. LYNX SHARE vous prévient quand vous réalisez cette configuration.
 

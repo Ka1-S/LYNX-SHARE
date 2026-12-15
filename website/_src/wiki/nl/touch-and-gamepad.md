@@ -26,7 +26,7 @@ Om noten met een vinger te spelen, zie het touchtoetsenbord in [MIDI-controllers
 
 ## Gamecontroller
 
-Een gamecontroller bedient het transport en kan aan elke regelaar worden gekoppeld. Het werkt op Windows met controllers in Xbox-stijl. Op andere systemen zeggen de instellingen `Gamecontrollers worden op dit systeem nog niet ondersteund.`
+Een gamecontroller bedient het transport en kan aan elke regelaar worden gekoppeld. Het werkt op Windows met controllers in Xbox-stijl. Op andere systemen zeggen de instellingen `Game controllers are not supported on this system yet.`
 
 1. Sluit de controller aan.
 2. Open `Opties › MIDI-instellingen...` (`F10`) en vink `Een gamecontroller gebruiken` aan.

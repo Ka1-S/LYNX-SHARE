@@ -26,7 +26,7 @@ Para tocar notas com o dedo, veja o teclado de toque em [Controladores MIDI](/wi
 
 ## Controle de videogame
 
-Um controle de videogame comanda o transporte e pode ser vinculado a qualquer controle. Funciona no Windows com controles estilo Xbox. Em outros sistemas, as configurações dizem `Controles de videogame ainda não são compatíveis com este sistema.`
+Um controle de videogame comanda o transporte e pode ser vinculado a qualquer controle. Funciona no Windows com controles estilo Xbox. Em outros sistemas, as configurações dizem `Game controllers are not supported on this system yet.`
 
 1. Ligue o controle.
 2. Abra `Opções › Configurações de MIDI...` (`F10`) e marque `Usar um controle de videogame`.

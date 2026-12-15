@@ -57,9 +57,9 @@ De letters werken zolang de pianofunctie van het typetoetsenbord (`Ctrl+T`) uit 
 
 Auto-warp leest het tempo eerst uit de bestandsnaam (`loop_140bpm.wav`), anders uit de audio. Alleen uit de audio kan het op een verwant tempo uitkomen in plaats van het juiste: half of dubbel (70 in plaats van 140 BPM), of twee derde of drie halve (een shuffle die als recht wordt gelezen). De clip speelt dan twee keer zo snel, half zo snel of uit de maat. Om dat te herstellen open je de clip in de audio-editor (`Sample bewerken` in het menu van de clip), zet je in zijn menu `Warp-markeringen › Warp-markeringen tonen` aan en klik je met rechts in de warpbaan boven de golfvorm op de eerste downbeat. Dezelfde opdrachten staan onder `Warp-markeringen`:
 
-- `Warpen vanaf hier (start op … BPM)` warpt opnieuw, uitgaande van het tempo van het project. Zet het projecttempo eerst op het echte tempo van de loop als je dat weet.
-- `… BPM warpen vanaf hier` zet de markers recht in het tempo van het project, zonder analyse. Gebruik het voor een loop die op een klik is gespeeld.
-- `Warpen als loop van … maten` past het hele bestand op zoveel maten. Gebruik het voor een loop die precies 1, 2, 4 of 8 maten lang is.
+- `Warp from here (start at … BPM)` warpt opnieuw, uitgaande van het tempo van het project. Zet het projecttempo eerst op het echte tempo van de loop als je dat weet.
+- `Warp … BPM from here` zet de markers recht in het tempo van het project, zonder analyse. Gebruik het voor een loop die op een klik is gespeeld.
+- `Warp as …-bar loop` past het hele bestand op zoveel maten. Gebruik het voor een loop die precies 1, 2, 4 of 8 maten lang is.
 - `Hier 1.1.1 instellen` verschuift het begin van de maat naar de marker, als het tempo klopt maar de clip een halve tel verschoven begint.
 
 `Alle warp-markeringen verwijderen` en `Ctrl+Z` brengen de clip terug naar hoe hij was.

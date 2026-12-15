@@ -121,7 +121,7 @@
 "intro": "O BeepMap é um gerador para o Channel Rack que constrói o som a partir de um bitmap. O LYNX SHARE o executa em um motor de síntese de imagem que reaproveita o processador de vozes do 3x Osc, e ele abre as configurações do plugin correspondente do FL Studio na importação de .flp. Só são lidos arquivos BMP sem compressão de 24 e 32 bits.",
 "controls": [
 [
-"Freq.",
+"Freq",
 "Knob de frequência."
 ],
 [
@@ -251,7 +251,7 @@
 "Nível de saída, modo mono ou poli, legato, o número de vozes (2 a 12) e o número de vozes empilhadas."
 ],
 [
-"Modulation matrix",
+"Matriz de modulação",
 "Fontes: os envelopes e LFOs de cada motor, velocity, tecla, pitch bend, pressão, mod wheel, aleatório e afinação, slide e pressão por nota do MPE. Destinos: os knobs dos dois motores."
 ]
 ],
@@ -522,7 +522,7 @@
 "Quatro tipos entre os osciladores, AM, FM, SNC e FLT, com uma quantidade e um envelope de attack e decay."
 ],
 [
-"Amplitude",
+"Amp",
 "Nível, pan e um envelope linear de attack, decay, sustain e release."
 ],
 [
@@ -538,7 +538,7 @@
 "Um LFO sincronizado ao andamento, com taxa, forma, quantidade e destino."
 ],
 [
-"Choir",
+"Coral",
 "Até quatro cópias desafinadas por voz, com escala, detune e abertura estéreo."
 ],
 [
@@ -1259,7 +1259,7 @@
 "Envelope de modulação: destino (Cutoff, Frq A, Frq AB, PW A ou PW AB), Amount, e Att, Dec, Sus, Rel."
 ],
 [
-"Amplitude",
+"Amp",
 "Att, Dec, Sus e Rel do envelope de amplitude."
 ],
 [
@@ -1337,7 +1337,7 @@
 "Mix equilibra a corda 1 contra a corda 2. Stereo as separa: centradas no meio, corda 1 à esquerda e corda 2 à direita em 0. Saturate define a saturação dentro dos dois laços das cordas."
 ],
 [
-"Amplitude",
+"Amp",
 "Attack, Decay, Sustain e Release do envelope de amplitude."
 ],
 [
@@ -3028,7 +3028,7 @@
 "intro": "Um realçador de graves de finalidade única para inserts do mixer. Um passa-baixa ressonante de dois polos é somado ao sinal seco, e o grave fica mais pesado sem precisar de um equalizador completo. Ele abre as configurações do efeito correspondente de um projeto do FL Studio importado.",
 "controls": [
 [
-"Freq.",
+"Freq",
 "Frequência do reforço, de 20 a 100 Hz."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Attack e release do seguidor de envelope. USE1 faz com que ele siga a saída da unidade 1 em vez da entrada do plugin."
 ],
 [
-"CENTER",
+"CENTRO",
 "Remove o offset de DC da saída."
 ],
 [
@@ -3237,7 +3237,7 @@
 "Faz as parciais graves morrerem mais cedo."
 ],
 [
-"Seco/Molhado",
+"Dry/Wet",
 "Mistura da entrada seca com as parciais ressoando."
 ],
 [
@@ -3359,7 +3359,7 @@
 "Um fader por banda, com faixa de 18 dB para cima e para baixo."
 ],
 [
-"Freq.",
+"Freq",
 "Frequência central de cada banda."
 ],
 [
@@ -3627,7 +3627,7 @@
 "Deixa passar parte dos agudos da entrada seca."
 ],
 [
-"Seco/Molhado",
+"Dry/Wet",
 "Mistura da entrada seca com o corpo ressonante."
 ],
 [
@@ -3703,7 +3703,7 @@
 "Nível que sai do efeito, de -40 dB a +12 dB."
 ],
 [
-"Seco/Molhado",
+"Dry/Wet",
 "Mistura da bateria processada com a entrada seca."
 ],
 [
@@ -4592,7 +4592,7 @@
 "Off, Graves, Médios ou Agudos: toca só essa banda. Este controle é próprio do LYNX SHARE; o FL Studio Mobile guarda no lugar dele um ajuste do editor, que uma importação de .flm volta para Off."
 ],
 [
-"Mix do sinal seco",
+"Mix do dry",
 "Soma a banda sem compressão à comprimida, de 0 a 100%, para compressão paralela."
 ],
 [
@@ -4804,7 +4804,7 @@
 "Open, Close, Range, Hold, Attack e Release, com um medidor ao lado."
 ],
 [
-"Transient shaper",
+"Modelador de transientes",
 "Gain, Speed e Quantidade, com os botões Inverter e Ouvir."
 ],
 [
@@ -5235,7 +5235,7 @@
 "intro": "O Fruity Convolver faz a convolução do sinal com uma resposta ao impulso. A resposta ao impulso vem de um projeto do FL Studio importado: ou está embutida no estado do plugin, ou é um arquivo da sua própria instalação do FL Studio, que é lido na importação e depois guardado no projeto. Uma instância nova não tem resposta ao impulso, mostra No impulse response e só deixa passar o sinal seco.",
 "controls": [
 [
-"Seco",
+"Dry",
 "Nível do sinal não processado."
 ],
 [
@@ -5602,11 +5602,11 @@
 "Quantidade de modulação na cauda, de 0 a 100%."
 ],
 [
-"Ganho molhado",
+"Ganho do wet",
 "Nível geral do reverb, de 0 a 100%."
 ],
 [
-"Nível seco",
+"Nível do dry",
 "Nível geral do sinal seco, de 0 a 100%."
 ]
 ],
@@ -5645,7 +5645,7 @@
 "Frequência acima da qual a cauda perde os agudos mais rápido, de 0,5 kHz a 22,1 kHz. O topo da faixa mostra Off."
 ],
 [
-"Seco",
+"Dry",
 "Nível do sinal original, de 0 a 125%."
 ],
 [
@@ -5653,7 +5653,7 @@
 "Nível das reflexões iniciais, de 0 a 125%."
 ],
 [
-"Molhado",
+"Wet",
 "Nível do reverb, de 0 a 125%."
 ],
 [
@@ -5748,7 +5748,7 @@
 "Nível das reflexões iniciais, de -inf a +6,0 dB."
 ],
 [
-"Nível seco",
+"Nível do dry",
 "Sinal seco extra somado pelo reverb, de -inf a +6,0 dB. É -inf em uma instância nova."
 ],
 [
@@ -5756,7 +5756,7 @@
 "Muta o sinal enviado ao reverb. Mostra On ou Muted."
 ],
 [
-"Seco desligado",
+"Dry desligado",
 "Muta o sinal seco extra do Nível seco. Mostra On ou Muted."
 ],
 [
@@ -5764,7 +5764,7 @@
 "Muta as reflexões iniciais. Mostra On ou Muted."
 ],
 [
-"Molhado desligado",
+"Wet desligado",
 "Muta a cauda do reverb. Mostra On ou Muted."
 ],
 [
@@ -5827,7 +5827,7 @@
 "Frequência acima da qual a cauda é amortecida."
 ],
 [
-"Seco",
+"Dry",
 "Nível do sinal não processado."
 ],
 [
@@ -5921,11 +5921,11 @@
 "Corte de agudos do reverb."
 ],
 [
-"Seco",
+"Dry",
 "Nível do sinal não processado."
 ],
 [
-"Molhado",
+"Wet",
 "Nível do reverb."
 ]
 ],
@@ -6092,7 +6092,7 @@
 "Nível enviado ao delay."
 ],
 [
-"Seco",
+"Dry",
 "Nível do sinal sem processamento."
 ],
 [
@@ -6165,11 +6165,11 @@
 "Limit ou Sat para a distorção da realimentação."
 ],
 [
-"Molhado",
+"Wet",
 "Nível do sinal atrasado."
 ],
 [
-"Seco",
+"Dry",
 "Nível do sinal não processado."
 ]
 ],
@@ -6536,7 +6536,7 @@
 "Mistura do delay espectral com o som congelado."
 ],
 [
-"Seco/Molhado",
+"Dry/Wet",
 "Mistura da entrada seca com o efeito."
 ],
 [
@@ -6774,7 +6774,7 @@
 "Ignora o efeito (bypass)."
 ],
 [
-"Seco/molhado",
+"Dry/wet",
 "Quantidade do efeito na saída."
 ],
 [
@@ -6858,7 +6858,7 @@
 "Frequência de crossover."
 ],
 [
-"Só molhado",
+"Só wet",
 "Envia apenas o sinal com chorus."
 ]
 ],
@@ -6903,15 +6903,15 @@
 "Inverte a polaridade da realimentação."
 ],
 [
-"Inverter molhado",
+"Inverter wet",
 "Inverte a polaridade do sinal do efeito."
 ],
 [
-"Seco",
+"Dry",
 "Nível do sinal sem processamento."
 ],
 [
-"Molhado",
+"Wet",
 "Nível do sinal do efeito."
 ],
 [
@@ -6953,11 +6953,11 @@
 "Bipolar. Quanto de cada voz é enviado ao canal oposto."
 ],
 [
-"Seco",
+"Dry",
 "Bipolar. Nível do sinal não processado."
 ],
 [
-"Molhado",
+"Wet",
 "Bipolar. Nível das vozes."
 ]
 ],
@@ -6998,7 +6998,7 @@
 "Quantidade da saída do último estágio realimentada para a entrada."
 ],
 [
-"Seco-molhado",
+"Dry-wet",
 "Parcela do sinal seco na saída. Valores menores dão mais do sinal com phaser."
 ],
 [
@@ -7098,7 +7098,7 @@
 "Release do seguidor de volume."
 ],
 [
-"TNS",
+"TENS.",
 "Tensão da curva de volume."
 ],
 [
@@ -7513,7 +7513,7 @@
 "intro": "O Transporter é um looper de transientes: um detector de oito bandas dispara os loops A e B, que repetem a entrada. Adicione-o a um insert para stutters e repetições glitch.",
 "controls": [
 [
-"Nível seco",
+"Nível do dry",
 "Nível do sinal sem processamento."
 ],
 [
@@ -7815,7 +7815,7 @@
 "Mistura do sinal processado da banda."
 ],
 [
-"Seco / molhado",
+"Dry / wet",
 "Mistura do plugin inteiro com o sinal não processado."
 ],
 [
@@ -8507,7 +8507,7 @@
 "Escolhe o arquivo de áudio a editar."
 ],
 [
-"Analisar",
+"Analyse",
 "Encontra as notas de novo e descarta as edições das notas."
 ],
 [
@@ -8800,7 +8800,7 @@
 "Inclinação de cada crossover, de 6 a 96 dB por oitava."
 ],
 [
-"Freq.",
+"Freq",
 "Frequência de corte, de grave para médio e de médio para agudo."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Nível de saída, mostrado em dB."
 ],
 [
-"Meters",
+"Medidores",
 "Mostram o nível dos canais esquerdo e direito."
 ]
 ],
@@ -9417,7 +9417,7 @@
 "intro": "Um dos processadores de notas VFX do Patcher do FL Studio. Não tem som próprio. Lê a cor de cada nota que chega, que equivale ao seu canal MIDI, e a roteia. Use-o em um Patcher entre uma fonte e instrumentos.",
 "controls": [
 [
-"Cor de nota",
+"Note colour",
 "As 16 cores de nota que chegam, uma linha cada."
 ],
 [
@@ -9425,7 +9425,7 @@
 "A saída pela qual saem as notas dessa cor."
 ],
 [
-"Cor",
+"Colour",
 "A cor de nota com que as notas saem."
 ]
 ],
@@ -9889,7 +9889,7 @@
 "Opacidade da imagem espelhada sob o dançarino."
 ],
 [
-"Cor da roupa...",
+"Outfit colour...",
 "Cor da roupa do dançarino do LYNX SHARE."
 ],
 [
@@ -10113,7 +10113,7 @@
 "Vectorscope. Comprimento do rastro e tamanho dos pontos."
 ],
 [
-"Cor",
+"Colour",
 "Matiz do traço. Todos os modos."
 ]
 ],
@@ -10182,7 +10182,7 @@
 "intro": "O Fruity Send é um plugin de slot de efeito que envia o sinal, na posição em que está na cadeia, para outro insert do mixer. Você o usa quando precisa de um send no meio de uma cadeia, por exemplo depois de um efeito mas antes do próximo. Ele é lido de projetos do FL Studio quando eles são importados.",
 "controls": [
 [
-"Seco",
+"Dry",
 "Nível do sinal que continua pela cadeia atual."
 ],
 [
@@ -10244,7 +10244,7 @@
 "Delay do trajeto de ida e volta, em amostras."
 ],
 [
-"Seco/molhado",
+"Dry/wet",
 "Equilíbrio entre o sinal seco e o que volta."
 ]
 ],

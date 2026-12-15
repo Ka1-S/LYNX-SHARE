@@ -78,7 +78,7 @@ Bir iz başlığında düz bir sürükleme izi grubuyla birlikte yukarı veya a�
 
 Playlist menüsündeki `Görünüm`, iz başlıklarının ne göstereceğini seçer: `Ses izlerinde denetimleri göster`, `Ses izlerinde seviyeleri göster` ve `Enstrüman izlerinde seviyeleri göster`.
 
-İz menüsündeki `İz modu`, FL Studio'daki gibi bir izi `Atanmamış`, `Ses izi` veya `Enstrüman izi` yapar. `Ses izi` önce `Yeni mikser kanal(lar)ı` öğesini, sonra her mixer insert'ini numarası ve adıyla listeler. Seçim, seçili tüm izlere uygulanır. `Enstrüman izi` içinde `Mevcut kanalı kullan`, `Daha fazla plugin...` ve Channel Rack'in enstrüman listesi vardır.
+İz menüsündeki `İz modu`, FL Studio'daki gibi bir izi `Atanmamış`, `Ses izi` veya `Enstrüman izi` yapar. `Ses izi` önce `Yeni mixer kanal(lar)ı` öğesini, sonra her mixer insert'ini numarası ve adıyla listeler. Seçim, seçili tüm izlere uygulanır. `Enstrüman izi` içinde `Mevcut kanalı kullan`, `Daha fazla plugin...` ve Channel Rack'in enstrüman listesi vardır.
 
 İz başlıklarının sol üstündeki `+` yeni bir iz için aynı seçenekleri açar: `Ses izi ekle`, `Daha fazla plugin...` ve enstrümanlar. `+` üzerine sağ tık hemen bir ses izi ekler.
 

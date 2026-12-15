@@ -52,7 +52,7 @@ Tombol-tombolnya memilih format. M4A hanya tersedia kalau sistem memiliki encode
 | `Pemanasan plugin` | Plugin pihak ketiga memproses sejenak keheningan sebelum ekspor dimulai |
 | `Nonaktifkan polifoni maksimum` | Menghapus batas voice channel, jadi tidak ada not yang terpotong |
 | `Pangkas senyap dari kompensasi delay` | Menghapus keheningan yang ditambahkan kompensasi latensi plugin di awal |
-| `Informasi tempo`, `Penanda loop`, `Penanda playlist` | Khusus WAV: menyimpan tempo, loop, dan marker Playlist di dalam file |
+| `Informasi tempo`, `Marker loop`, `Marker playlist` | Khusus WAV: menyimpan tempo, loop, dan marker Playlist di dalam file |
 | `Tampilkan file setelah selesai` | Membuka file manager pada hasilnya |
 
 ## Kualitas ekspor: apa yang bisa terdengar berbeda dari pemutaran

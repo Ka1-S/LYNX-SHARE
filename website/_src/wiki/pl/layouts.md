@@ -10,7 +10,7 @@ Układ Pattern, domyślny, działa tak jak FL Studio: Channel Rack, patterny, Pi
 ## Uruchamiaj klipy w siatce
 
 1. Wybierz `Widok › Styl układu › Układ z uruchamianiem klipów`. Obok Playlisty pojawia się siatka klipów.
-2. Kliknij pusty slot prawym przyciskiem, wybierz `Umieść tu wzorzec` i wskaż pattern. Dwuklik na pustym slocie umieszcza tam bieżący pattern.
+2. Kliknij pusty slot prawym przyciskiem, wybierz `Umieść tu pattern` i wskaż pattern. Dwuklik na pustym slocie umieszcza tam bieżący pattern.
 3. Kliknij trójkąt po lewej stronie klipu, żeby go uruchomić. Jeśli transport jest zatrzymany, ruszy.
 4. Kliknij trójkąt sceny w kolumnie `Sceny`, żeby uruchomić każdy klip w tym wierszu.
 5. Kliknij `Zatrzymaj wszystkie klipy`, żeby je zatrzymać.
@@ -23,7 +23,7 @@ Układ Pattern, domyślny, działa tak jak FL Studio: Channel Rack, patterny, Pi
 - Za pierwszym razem Channel Rack jest ukryty. Pokazuje go `F6` albo przycisk na pasku narzędzi.
 - Ścieżki automatyzacji Playlisty są włączone.
 - Układ okien jest zapamiętywany osobno dla każdego stylu, więc każdy styl wraca tak, jak go zostawiłeś.
-- Pod siatką przycisk `Mixer` pokazuje lub ukrywa Mikser sesji, jak w Ableton Live: `Wejście/Wyjście` (`Audio z`, `Odsłuch`, `Audio do`), `Sendy`, `Opóźnienie ścieżki` oraz głośność każdej ścieżki z jej aktywatorem, solo, przyciskiem uzbrojenia i miernikiem, a także pasek `Główne`.
+- Pod siatką przycisk `Mikser` pokazuje lub ukrywa Mikser sesji, jak w Ableton Live: `Wejście/Wyjście` (`Audio z`, `Odsłuch`, `Audio do`), `Sendy`, `Opóźnienie ścieżki` oraz głośność każdej ścieżki z jej aktywatorem, solo, przyciskiem uzbrojenia i miernikiem, a także pasek `Główne`.
 - `Grooves` pod siatką pokazuje Groove Pool. `Zastosuj groove do nut` zapisuje groove w nutach klipu MIDI.
 - Przyciski `MIDI` i `Tonacja` uruchamiają MIDI Map Mode i Key Map Mode. Zobacz [Kontrolery MIDI](/wiki/midi-controllers/).
 
@@ -66,7 +66,7 @@ Gdy otwierasz set Live, jego klipy i sceny Session trafiają do siatki klipów r
 
 `Widok › Styl układu › Prosty układ` to jedno okno ze ścieżkami i osią czasu, w stylu BandLab i FL Studio Mobile, które dobrze nadaje się na pierwszy utwór. `Widok › Panel ścieżki` pokazuje pod osią czasu dok wybranej ścieżki, z kartami `Efekty`, `Instrument`, `Klawiatura` i `Edytor`. W tym układzie menu `Pomoc` ma `Samouczek pierwszej piosenki` i `Ekran powitalny...`, które oferuje siedmiokrokowy pierwszy utwór, utwór demo albo pusty projekt. Zobacz [Prosty układ](/wiki/simple-layout/).
 
-`Tekst piosenki`, `Notatki` i `Dopasowanie do referencji...` w menu `Widok` oraz `Czysty wokal` w menu insertu Mixera są dostępne w każdym układzie. W prostym układzie `Czysty wokal` jest też w menu ścieżki.
+`Tekst piosenki`, `Nuty` i `Dopasowanie do referencji...` w menu `Widok` oraz `Czysty wokal` w menu insertu Mixera są dostępne w każdym układzie. W prostym układzie `Czysty wokal` jest też w menu ścieżki.
 
 ## Wróć
 

@@ -251,7 +251,7 @@
 "Nivel de salida, modo mono o poli, legato, el número de voces (de 2 a 12) y el número de voces apiladas."
 ],
 [
-"Modulation matrix",
+"Matriz de modulación",
 "Fuentes: las envolventes y los LFO de cada motor, velocity, tecla, pitch bend, presión, rueda de modulación, aleatorio y la afinación, el deslizamiento y la presión de nota MPE. Destinos: las perillas de ambos motores."
 ]
 ],
@@ -538,7 +538,7 @@
 "Un LFO sincronizado al tempo con velocidad, forma, cantidad y destino."
 ],
 [
-"Choir",
+"Coro",
 "Hasta cuatro copias desafinadas por voz, con escala, desafinación y apertura estéreo."
 ],
 [
@@ -3079,7 +3079,7 @@
 "Énfasis alrededor del corte."
 ],
 [
-"Pasa bajos",
+"Paso bajo",
 "Nivel de la salida de paso bajo."
 ],
 [
@@ -3087,7 +3087,7 @@
 "Nivel de la salida de paso de banda. Desactivado por defecto."
 ],
 [
-"Pasa altos",
+"Paso alto",
 "Nivel de la salida de paso alto."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Ataque y liberación del seguidor de envolvente. USE1 hace que siga la salida de la unidad 1 en lugar de la entrada del plugin."
 ],
 [
-"CENTER",
+"CENTRO",
 "Elimina el desfase de DC de la salida."
 ],
 [
@@ -4804,7 +4804,7 @@
 "Open, Cerrar, Rango, Retención, Ataque y Liberación, con un medidor al lado."
 ],
 [
-"Transient shaper",
+"Modelador de transitorios",
 "Ganancia, Velocidad y Cantidad, con los botones Invertir y Escuchar."
 ],
 [
@@ -7148,11 +7148,11 @@
 "Número de líneas de retardo."
 ],
 [
-"Pasa altos",
+"Paso alto",
 "Filtro de paso alto."
 ],
 [
-"Pasa bajos",
+"Paso bajo",
 "Filtro de paso bajo."
 ],
 [
@@ -8507,7 +8507,7 @@
 "Elige el archivo de audio que se va a editar."
 ],
 [
-"Analizar",
+"Analyse",
 "Vuelve a encontrar las notas y descarta las ediciones de notas."
 ],
 [
@@ -8841,7 +8841,7 @@
 "Ganancia de más o menos 24 dB."
 ],
 [
-"Pasa altos",
+"Paso alto",
 "Desactivado, o de 20 a 300 Hz."
 ],
 [
@@ -8894,7 +8894,7 @@
 "Nivel de salida, mostrado en dB."
 ],
 [
-"Meters",
+"Medidores",
 "Muestran el nivel de los canales izquierdo y derecho."
 ]
 ],
@@ -9417,7 +9417,7 @@
 "intro": "Uno de los procesadores de notas VFX del Patcher de FL Studio. No tiene sonido propio. Lee el color de nota de cada nota entrante, que es el mismo que su canal MIDI, y la enruta. Úsalo en un Patcher entre una fuente y los instrumentos.",
 "controls": [
 [
-"Color de nota",
+"Note colour",
 "Los 16 colores de nota entrantes, una fila cada uno."
 ],
 [
@@ -9425,7 +9425,7 @@
 "La salida por la que salen las notas de ese color."
 ],
 [
-"Color",
+"Colour",
 "El color de nota con el que salen las notas."
 ]
 ],
@@ -9889,7 +9889,7 @@
 "Opacidad de la imagen reflejada bajo el bailarín."
 ],
 [
-"Color de la ropa...",
+"Outfit colour...",
 "Color del atuendo del bailarín de LYNX SHARE."
 ],
 [
@@ -10113,7 +10113,7 @@
 "Vectorscopio. Longitud de la estela y tamaño de los puntos."
 ],
 [
-"Color",
+"Colour",
 "Tono del trazo. En todos los modos."
 ]
 ],

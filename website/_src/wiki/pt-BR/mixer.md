@@ -87,7 +87,7 @@ O Edison, o editor e gravador de áudio, pode ficar em qualquer slot de efeito, 
 
 - `Abrir editor de áudio` (`Ctrl+E`) no menu do insert carrega o Edison no primeiro slot vazio do insert e o abre. `Abrir editor de áudio e gravar` (`Shift+E`) o carrega pronto para gravar quando a música toca.
 - Os modos de gravação são `Agora`, `Na entrada` (o padrão: espera a entrada passar de um limiar), `Entrada` e `Ao tocar`. `Anexar` põe uma gravação nova depois do áudio que já está lá. O tempo máximo de gravação é `Sem limite` ou 1, 3, 5, 10, 30 ou 60 minutos: um slot novo começa em 30, `Abrir editor de áudio e gravar` define 5.
-- `Sincronia` toca o áudio do Edison no tempo da música enquanto a música toca.
+- `Sync` toca o áudio do Edison no tempo da música enquanto a música toca.
 - O Edison continua gravando depois de você fechar a janela dele.
 - `Ferramentas › Macros › Remover todas as instâncias do Edison` esvazia todos os slots do Edison do projeto, depois de uma pergunta.
 - Slots do Edison em projetos do FL Studio (.flp) abrem com o áudio deles.
@@ -149,7 +149,7 @@ Quando você escolhe uma entrada externa para um insert que também grava outro 
 - `Ctrl+L` faz coisas diferentes no Channel Rack e no Mixer. No rack, ele escolhe inserts livres. No Mixer, usa o insert selecionado.
 - Os interruptores de rota aparecem nas outras faixas, não na selecionada.
 - O limite é de 500 inserts por projeto e até 25 slots de efeito por insert (no FL Studio o padrão é 10). Arquivos `.flp` e `.flm` trazem os 10 slots do FL; uma exportação `.flp` lista os efeitos depois do slot 10 como descartados.
-- `Número de slots de efeito nas novas trilhas do mixer`, em `Opções › Configurações gerais`, define com quantos slots (de 1 a 25, padrão 10) começam os inserts que você adiciona.
+- `Número de slots de efeito nas novas faixas do mixer`, em `Opções › Configurações gerais`, define com quantos slots (de 1 a 25, padrão 10) começam os inserts que você adiciona.
 - A gravação do Edison é guardada como arquivo WAV na pasta do projeto, não dentro do arquivo do projeto.
 - O mixer Session sob a grade de clipes pertence só ao layout Clip-launch. Ele mostra os mesmos inserts deste Mixer. Veja [Layouts](/wiki/layouts/).
 

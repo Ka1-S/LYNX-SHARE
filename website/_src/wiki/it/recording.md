@@ -40,7 +40,7 @@ Quando scegli un ingresso per un insert che registra più di quell'ingresso (ven
 | `Tutto` | Note, automazione e audio dagli insert armati |
 | `Audio, nell'editor audio` | Registra l'ingresso in un nuovo editor audio mentre il brano suona |
 
-Spunta `Non chiedere più` per mantenere la scelta. Dopo, clic destro sul pulsante di registrazione per il filtro di registrazione: `Automazione`, `Nota`, `Audio`, `Clip` e `Chiedi cosa registrare all'avvio della registrazione` per riportare la finestra.
+Spunta `Non chiedere più` per mantenere la scelta. Dopo, clic destro sul pulsante di registrazione per il filtro di registrazione: `Automazione`, `Note`, `Audio`, `Clip` e `Chiedi cosa registrare all'avvio della registrazione` per riportare la finestra.
 
 ## Il riquadro di ingresso di un insert
 
@@ -52,7 +52,7 @@ Spunta `Non chiedere più` per mantenere la scelta. Dopo, clic destro sul pulsan
 | `Registra` | Dove viene prelevata la take: `Solo ingresso esterno`, `Ingresso esterno e del mixer`, `Dopo gli effetti`, `Dopo l'EQ`, `Dopo livello e panning` o `Dopo la traccia` |
 | `Registra anche l'ingresso dry come seconda take (LYNX)` | Conserva l'ingresso non elaborato accanto a una take elaborata |
 | `Monitora l'ingresso esterno` | `Off`, `Quando armato`, `Auto (quando armato, non durante la riproduzione)` o `On` |
-| `Protezione registrazione (non può essere armato)` | Protegge l'insert dall'essere armato per sbaglio |
+| `Record safe (can't be armed)` | Protegge l'insert dall'essere armato per sbaglio |
 
 ## Registrare le note
 

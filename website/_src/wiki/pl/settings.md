@@ -61,7 +61,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | `Rysuj z użyciem GPU (Direct2D)` | Wyłącz, jeśli sterownik grafiki się wiesza albo ekran migocze |
 | Uruchamianie | Ekran powitalny, dźwięk startowy i szukanie nowych pluginów w tle przy każdym starcie |
 | Edycja | Klawiatura jako pianino, zostawianie otwartych edytorów kanałów, zapamiętywanie czasu przeszukiwania, zapętlanie rozciągniętych klipów patternów |
-| `Odłączaj wszystkie nowe wtyczki` | Włączone: okno dodanego pluginu otwiera się odłączone, nad panelami. Wyłączone (domyślnie): otwiera się zadokowane w głównym oknie |
+| `Odłączaj wszystkie nowe pluginy` | Włączone: okno dodanego pluginu otwiera się odłączone, nad panelami. Wyłączone (domyślnie): otwiera się zadokowane w głównym oknie |
 | `Malowanie monofoniczne w piano rollu` | Włączone: narzędzie Paint zastępuje nuty pod każdą nową nutą, a Shift maluje nad nimi. Wyłączone: odwrotnie |
 | `Automatycznie zaznaczaj powiązane moduły` | Fokus na oknie pluginu zaznacza jego ścieżkę Mixera. Domyślnie włączone |
 | `Domyślnie wyłącz priorytet klawiatury do grania` | Dla pluginów dodawanych od tej chwili. Domyślnie wyłączone |
@@ -70,7 +70,7 @@ Okno Ustawienia ma osiem stron: Audio, MIDI, Ogólne, Motyw, Pliki, Dodatki LYNX
 | Kopia zapasowa | Jak często zapisywana jest kopia, ile ich jest trzymanych na projekt, oraz `Otwórz folder kopii zapasowych`. `Pytaj o nazwę i lokalizację przy zapisie nowego projektu (okno Zapisz jako z FL)` włącza z powrotem okno Save as po `Nie pokazuj tego więcej` |
 | `Uruchamiaj pluginy w osobnym procesie` | Plugin, który się wiesza, nie zabiera LYNX SHARE ze sobą. Domyślnie wyłączone |
 | `Zastępuj brakujące pluginy odpowiednikami LYNX SHARE` | Domyślnie włączone. Gdy projekt używa pluginu innego producenta, który nie jest zainstalowany, wczytuje się zastępnik LYNX SHARE z pasującymi ustawieniami, jeśli taki ma. Projekt zachowuje oryginalny plugin i używa go ponownie, gdy zostanie zainstalowany |
-| `Ogranicz liczbę otwartych edytorów wtyczek` | Otwartych zostaje najwyżej 25 okien edytorów pluginów. Domyślnie włączone |
+| `Ogranicz liczbę otwartych edytorów pluginów` | Otwartych zostaje najwyżej 25 okien edytorów pluginów. Domyślnie włączone |
 | `Raporty o awariach` | Pytaj po awarii lub zawieszeniu (domyślnie), zawsze wysyłaj albo nigdy nie wysyłaj |
 | `Sprawdzaj aktualizacje automatycznie` | Sprawdzanie aktualizacji przy starcie, z `Sprawdź teraz`. Gdy ostatnie automatyczne sprawdzenie się nie powiodło, wiersz pod nim mówi, kiedy i dlaczego |
 | `Tryb offline (żadnego połączenia sieciowego)` | Bez sprawdzania aktualizacji, wysyłania raportów o awariach, pobierania modeli i sesji na żywo, od chwili włączenia i przy każdym starcie. Tytuł okna pokazuje `(offline)`, a linki internetowe są kopiowane zamiast otwierać przeglądarkę. `LYNX_OFFLINE=1` lub `--offline` włączają go na jedno uruchomienie |

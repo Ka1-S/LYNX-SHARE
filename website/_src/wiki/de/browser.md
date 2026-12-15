@@ -41,7 +41,7 @@ Der Browser listet deine Sample-Ordner, den Inhalt des aktuellen Projekts und di
 
 Mit der letzten Aktion kannst du verschiedene Samples direkt an Ort und Stelle probehören, während das Pattern läuft.
 
-Das Rechtsklick-Menü eines Samples hat außerdem `Als Audioclip an die Playlist senden`, `In neuem Sampler-Kanal öffnen`, `In neuem Fruity-Granulizer-Kanal öffnen`, `In neuem Fruity-Slicer-Kanal öffnen`, `In neuem Slicex-Kanal öffnen` und `Sample analysieren...` (siehe unten).
+Das Rechtsklick-Menü eines Samples hat außerdem `Als Audioclip an die Playlist senden`, `In neuem Sampler-Kanal öffnen`, `In neuem Fruity-Granulizer-Kanal öffnen`, `In neuem Fruity-Slicer-Kanal öffnen`, `In neuem Slicex-Kanal öffnen` und `Analyse sample...` (siehe unten).
 
 ## Andere Dateitypen
 
@@ -65,7 +65,7 @@ Der Eintrag Plugin-Datenbank listet die eingebauten Instrumente und Effekte von 
 
 ![Das Fenster Sample analysieren: Tempo, Tonart, Länge in Takten und Lautheit eines Loops, mit Knöpfen, um sie im Projekt zu verwenden](/assets/img/wiki/analyse-sample.webp)
 
-`Tools › Sample analysieren...` öffnet ein Panel, das eine Audiodatei liest und dir sagt, wie du sie im Projekt verwenden kannst. Es öffnet sich auch über das Rechtsklick-Menü eines Samples im Browser, das Menü eines Audioclips in der Playlist, das Menü eines Kanals im Channel Rack und die Schaltfläche `Analysieren` eines neuesten Downloads. Ziehe eine Datei oder einen Link auf das Panel oder klicke auf `Datei öffnen...`.
+`Tools › Analyse sample...` öffnet ein Panel, das eine Audiodatei liest und dir sagt, wie du sie im Projekt verwenden kannst. Es öffnet sich auch über das Rechtsklick-Menü eines Samples im Browser, das Menü eines Audioclips in der Playlist, das Menü eines Kanals im Channel Rack und die Schaltfläche `Analysieren` eines neuesten Downloads. Ziehe eine Datei oder einen Link auf das Panel oder klicke auf `Datei öffnen...`.
 
 | Zeile | Was sie zeigt |
 |---|---|

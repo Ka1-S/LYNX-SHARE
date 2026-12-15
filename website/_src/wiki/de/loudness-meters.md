@@ -25,7 +25,7 @@ Eine Fader-Anzeige zeigt, wie laut ein Klang in einem Moment ist. Um einen ganze
 
 Das Panel zeichnet Balken, mit einer Linie quer über dem Balken für die Integrated-Lautheit. Ein Wert zeigt nichts, bis genug Klang gemessen wurde, beim Short-term-Wert mindestens 3 Sekunden. Die Anzeige ist standardmäßig aus und kostet keine CPU, wenn sie aus ist.
 
-Das Menü `Ansicht` des Mixers hat außerdem `Spitzenwerte unter den Anzeigen (LYNX)`, das den höchsten Peak unter jedem Streifen ausgibt, und `Korrelationsbalken (LYNX)`. `Alt`+Klick auf eine Anzeige löscht alle Clip-Lichter und Peak-Holds auf einmal.
+Das Menü `Ansicht` des Mixers hat außerdem `Spitzenwerte unter den Anzeigen (LYNX)`, das den höchsten Peak unter jedem Streifen ausgibt, und `Korrelationsbalken (LYNX)`. `Alt+click`+Klick auf eine Anzeige löscht alle Clip-Lichter und Peak-Holds auf einmal.
 
 ## Die volle Anzeige in Apex Limiter
 

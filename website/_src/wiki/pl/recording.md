@@ -52,7 +52,7 @@ Zaznacz `Nie pytaj więcej`, żeby zachować wybór. Potem kliknij przycisk nagr
 | `Nagrywaj` | Skąd pobierane jest ujęcie: `Tylko wejście zewnętrzne`, `Wejście zewnętrzne i miksera`, `Po efektach`, `Po EQ`, `Po poziomie i panoramie` lub `Po ścieżce` |
 | `Nagraj też suche wejście jako drugi take (LYNX)` | Zachowuje nieprzetworzone wejście obok przetworzonego ujęcia |
 | `Odsłuch wejścia zewnętrznego` | `Wył.`, `Gdy uzbrojony`, `Auto (gdy uzbrojony, nie podczas odtwarzania)` albo `Wł.` |
-| `Ochrona nagrywania (nie można uzbroić)` | Chroni insert przed przypadkowym uzbrojeniem |
+| `Record safe (can't be armed)` | Chroni insert przed przypadkowym uzbrojeniem |
 
 ## Nagrywanie nut
 
