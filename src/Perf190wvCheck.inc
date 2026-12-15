@@ -23,8 +23,17 @@
         check ("the newest text is the one written", file.loadFileAsString() == "layout 19", file.loadFileAsString().substring (0, 40));
         check ("no temporary file is left", dir.getNumberOfChildFiles (juce::File::findFiles) == 1, juce::String (dir.getNumberOfChildFiles (juce::File::findFiles)));
         lynx::safewrite::replaceWithTextLater (file, "after");
-        juce::Thread::sleep (lynx::safewrite::LaterWriter::debounceMs + 400);
-        check ("a lone request is written by itself after the pause", file.loadFileAsString() == "after");
+        // (integration 190zi: the writer thread is polled for up to 5 s past the pause, no longer read once at pause +
+        // 400 ms: on a loaded hosted Windows runner the thread's wake-up and the write took longer than that once
+        // (int3035_190ze, f1d78105ec: failed, passed on re-run). Written without a flush is what this checks, not how fast.
+        // The poll reads the size only ("after" is 5 bytes, "layout 19" 9): no open handle that could stand in the way of
+        // the writer's replace on Windows)
+        const auto askedAt = juce::Time::getMillisecondCounterHiRes();
+        while (file.getSize() != 5 && juce::Time::getMillisecondCounterHiRes() - askedAt < lynx::safewrite::LaterWriter::debounceMs + 5000.0)
+            juce::Thread::sleep (20);
+        const auto written = file.loadFileAsString() == "after";
+        check ("a lone request is written by itself after the pause", written,
+               juce::String (juce::Time::getMillisecondCounterHiRes() - askedAt, 0) + " ms");
         check ("a flush with nothing pending returns at once", lynx::safewrite::flushPendingWrites (50));
         dir.deleteRecursively();
 
