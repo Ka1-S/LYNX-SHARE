@@ -432,17 +432,28 @@ public:
     // third-party plugin.
     static juce::String purposeOf (const Tile& tile)
     {
-        const auto wanted = tile.name.trim();
-        for (const auto& p : toolsguide::catalog::plugins)
-            if (wanted.equalsIgnoreCase (lynx::utf8text::toJuce (p.name)) && (juce::String (p.id).startsWith ("gen-") == tile.generator))
-            {
-                const auto text = tr (p.what);
-                for (const auto* end : { ". ", "\xe3\x80\x82", "\xef\xbc\x8e" }) // ". ", "。", "．"
-                    if (const auto at = text.indexOf (lynx::utf8text::toJuce (end)); at > 0)
-                        return text.substring (0, at + (end[0] == '.' ? 1 : (int) lynx::utf8text::toJuce (end).length()));
-                return text;
-            }
-        return {};
+        // (round 190zc-W, C-pluginPicker 0ad34a: LYNX's own Pitch shift / Frequency shifter / Pitch correction are listed as
+        // "{0} (LYNX SHARE)" next to FL's look-alikes: matched without the mark, the exact spelling first ("Frequency
+        // shifter" is LYNX's, "Frequency Shifter" FL's), so each near-duplicate's hint says what that one does)
+        auto wanted = tile.name.trim();
+        if (const auto mark = tr ("{0} (LYNX SHARE)", { juce::String() }).trim(); mark.isNotEmpty() && wanted.endsWith (mark))
+            wanted = wanted.dropLastCharacters (mark.length()).trim();
+        const toolsguide::catalog::Plugin* found = nullptr;
+        for (int pass = 0; pass < 2 && found == nullptr; ++pass)
+            for (const auto& p : toolsguide::catalog::plugins)
+                if ((pass == 0 ? wanted == lynx::utf8text::toJuce (p.name) : wanted.equalsIgnoreCase (lynx::utf8text::toJuce (p.name)))
+                    && (juce::String (p.id).startsWith ("gen-") == tile.generator))
+                {
+                    found = &p;
+                    break;
+                }
+        if (found == nullptr)
+            return {};
+        const auto text = tr (found->what);
+        for (const auto* end : { ". ", "\xe3\x80\x82", "\xef\xbc\x8e" }) // ". ", "。", "．"
+            if (const auto at = text.indexOf (lynx::utf8text::toJuce (end)); at > 0)
+                return text.substring (0, at + (end[0] == '.' ? 1 : (int) lynx::utf8text::toJuce (end).length()));
+        return text;
     }
 
     ui::Hint hintAt (juce::Point<int> p) override

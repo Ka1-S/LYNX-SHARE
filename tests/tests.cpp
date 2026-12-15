@@ -18554,3 +18554,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Rest190yoTests.inc" // round 190yo (0.1.35 audit batch B14): FPC multi-drop, Drum Rack pad copy, chain paste, FLM MiniSynth OSC Mod, FLEX note
 #include "Issues190yrTests.inc" // round 190yr (0.1.35 GitHub issues #479 #501 #503-#508 #510 #511): crash attribution, swing reach, export lead-in, spacers, smooth zoom
 #include "Issues190yrFlpTests.inc" // round 190yr (#502 #510): .flp pattern events / song-start values on hosted plugins, Mod X / Y offsets
+#include "EventEdit190zcWTests.inc" // round 190zc-W (0.1.35 B13 tool windows): FL's event editor Edit menu, Relocate events, Auto smoothing

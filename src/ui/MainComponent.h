@@ -219,7 +219,7 @@ public:
     void showLyrics (bool floating);
     void hideLyrics();
     bool isLyricsShowing() const;
-    void showReferenceMatch();
+    void showReferenceMatch (const juce::File& reference = {}); // (round 190zc-W: `reference` measured at once)
     LyricsPanel* getLyricsPanelForSnapshot(); // (docked, made if needed)
     void commitSongNotes(); // what is being typed in the Lyrics / Notes panels reaches the project now (before a save)
     // round 190tj (issue #358, LYNX's own; REAPER SWS's Notes): the Notes window — project, track, insert, marker and clip
@@ -509,6 +509,8 @@ public:
     void closeActionSearchForSnapshot() { actionSearch = nullptr; } // (the box goes at once, not on the next message)
 private:
     std::unique_ptr<ActionSearchOverlay> actionSearch;
+    juce::String lastPaletteQuery; // round 190zc-W (C-palette acc5ed): the query the palette had when it closed
+    bool previewInTimeChosen = false; // round 190zc-W (a8a9ad): ui-options.txt has the Browser's "Preview in time"
     int scansSeen = 0; // background plugin scans already announced in the hint bar
     int pluginCrashesSeen = 0; // hosted plugins that crashed (engine/PluginHost.h) and were already announced
     int editorCrashesSeen = 0; // faults in plugin editor windows (ui/PluginWindow.h, issue #32) already announced

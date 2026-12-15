@@ -75,6 +75,9 @@ private:
     void nextHit (int step);
     void showSectionMenu();
     void showExportMenu();
+public:
+    juce::PopupMenu exportMenu(); // (round 190zc-W, C-lyrics 11d4e3: checks read it)
+private:
     void exportAs (lyrics::Stamps stamps);
     void updateFooter();
     juce::String editorText() const;

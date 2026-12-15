@@ -354,7 +354,9 @@ void LyricsPanel::showSectionMenu()
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (sectionButton));
 }
 
-void LyricsPanel::showExportMenu()
+void LyricsPanel::showExportMenu() { exportMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (exportButton)); }
+
+juce::PopupMenu LyricsPanel::exportMenu()
 {
     juce::PopupMenu menu;
     menu.addItem (tr ("Text file, positions as written..."), [this] { exportAs (lyrics::Stamps::keep); });
@@ -367,7 +369,7 @@ void LyricsPanel::showExportMenu()
         engine.editSong (undonames::Action::lyricsPosition, [line] (Song& s) { s.info.comments = lyrics::withoutStamp (s.info.comments, line); });
         refresh();
     });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (exportButton));
+    return menu;
 }
 
 void LyricsPanel::exportAs (lyrics::Stamps stamps)
@@ -378,7 +380,8 @@ void LyricsPanel::exportAs (lyrics::Stamps stamps)
     if (name.isEmpty())
         name = tr ("Lyrics");
     const auto start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::File::createLegalFileName (name) + ".txt");
-    chooser = ui::makeFileChooser (tr ("Export the notes"), start, "*.txt");
+    // (round 190zc-W, C-lyrics 6c6cf2 / UX-lyrics-D03: titled for what it exports; the cause and next step on failure)
+    chooser = ui::makeFileChooser (tr ("Export the lyrics"), start, "*.txt");
     ui::launchChooser (chooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                        [this, stamps] (const juce::FileChooser& fc) {
                            auto file = fc.getResult();
@@ -388,8 +391,9 @@ void LyricsPanel::exportAs (lyrics::Stamps stamps)
                                file = file.withFileExtension ("txt");
                            const auto text = lyrics::exportText (engine.getSong(), stamps);
                            if (! safewrite::replaceWithText (file, lynx::utf8text::toJuce (text), false, false, "\n"))
-                               juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export the notes"),
-                                                                       tr ("Could not write {0}", { file.getFileName() }));
+                               juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Export the lyrics"),
+                                                                       tr ("Could not write {0}", { file.getFileName() }) + "\n"
+                                                                           + tr ("Check that the folder exists and is not read-only (or choose another place), then export again."));
                        });
 }
 

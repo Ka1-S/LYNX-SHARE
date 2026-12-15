@@ -27,6 +27,9 @@ juce::StringArray findShortcutForCheck (juce::Component& panel, keys::Chord chor
 // line (a clash says so; "not catching" when it did not wait for keys)
 juce::String changeShortcutForCheck (juce::Component& panel, const std::string& id, keys::Chord press);
 // round 190yv (shortcuts bb44c0), checks: the row menu's Copy text for `id` ("Action<TAB>Keys", keys joined by ", ")
+// Round 190zc-W (C-shortcuts 256138), checks: Export... / Import... without the file chooser (the message, empty = done)
+juce::String shortcutExportForCheck (juce::Component& panel, const juce::File& file);
+juce::String shortcutImportForCheck (juce::Component& panel, const juce::File& file);
 juce::String shortcutRowCopyTextForCheck (juce::Component& panel, const std::string& id);
 
 // The key map file (%APPDATA%\LYNX\keys.json).

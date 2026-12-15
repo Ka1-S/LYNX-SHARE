@@ -346,14 +346,18 @@ void ReferenceMatchPanel::chooseReference()
     chooser = ui::makeFileChooser (tr ("Choose a reference track"), referenceFile.existsAsFile() ? referenceFile.getParentDirectory() : juce::File(),
                                    engine.getSampleLibrary().wildcard());
     ui::launchChooser (chooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc) {
-        const auto file = fc.getResult();
-        if (! file.existsAsFile())
-            return;
-        referenceFile = file;
-        referenceName = file.getFileName();
-        reference = {};
-        start (1);
+        useReference (fc.getResult());
     });
+}
+
+void ReferenceMatchPanel::useReference (const juce::File& file)
+{
+    if (! file.existsAsFile())
+        return;
+    referenceFile = file;
+    referenceName = file.getFileName();
+    reference = {};
+    start (1);
 }
 
 void ReferenceMatchPanel::start (int job)

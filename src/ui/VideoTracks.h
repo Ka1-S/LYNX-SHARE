@@ -40,6 +40,12 @@ void soundFileProblem (const juce::File& file, bool noDecoder);
 // Adds `file` as a clip at song time `songSeconds` on video track `track` (−1: the first track with room, a new
 // track when none has); one undo step. False when no decoder can read it (the user is told why).
 bool importVideo (AudioEngine& engine, const juce::File& file, double songSeconds, int track = -1);
+}
+// Round 190zc-W (C-videoTracks 763da0), checks: `answer` set = the video problem boxes are not shown, only recorded; the
+// last box's text ("[Locate ffmpeg] " first when it offers that), cleared by the call
+juce::String videoProblemBoxForCheck (std::function<int()> answer);
+namespace videotracks
+{
 // File › Import › Video file...: a file chooser, then importVideo at the play position
 void chooseAndImport (AudioEngine& engine, juce::Component* parent);
 // The window of video track `track` (opened / brought to front)

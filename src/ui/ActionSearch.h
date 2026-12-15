@@ -32,6 +32,7 @@ public:
     ~ActionSearchOverlay() override;
 
     void setQuery (const juce::String& text); // (--snapshot / tests)
+    juce::String query() const; // round 190zc-W (C-palette acc5ed): the typed text (kept for the next open)
     int matchCount() const;
     std::string selectedId() const;
     bool runSelected();

@@ -41,6 +41,8 @@ public:
         // round 190jr (B15): a BandLab project (.blx) picked or dropped in the Simple layout opens as the project
         std::function<void (const juce::File&)> openProject;
         std::function<void()> showReferenceMatch;
+        std::function<void()> showMaster;
+        std::function<void (const juce::File&)> showReferenceMatchWith; // round 190zc-W (f58db3): on a dropped file                  // round 190zc-W: the Mixer on the Master (the Finish dock's "no room")
         std::function<void (Song song)> startFrom;
         std::function<void (int track)> trackAdded;        // a track was added (select it, scroll to it)
         // round 190t

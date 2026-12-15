@@ -277,6 +277,8 @@ private:
         createdFiles.setEnabled (inFolder);
         createdLabel.setEnabled (inFolder);
         save.setEnabled (legalName().isNotEmpty());
+        // round 190zc-W (C-newProject 038e7a, UX-newProject-D01): a greyed Save says why
+        save.setTooltip (legalName().isEmpty() ? tr ("Type a name for the project first.") : juce::String());
     }
 
     void setFolder (const juce::File& f)
@@ -322,7 +324,8 @@ private:
             if (! file.getParentDirectory().isDirectory() && ! file.getParentDirectory().createDirectory())
             {
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not save: see the reason below, then try again"),
-                                                        tr ("Could not create the folder {0}", { file.getParentDirectory().getFullPathName() }));
+                                                        tr ("Could not create the folder {0}", { file.getParentDirectory().getFullPathName() }) + "\n"
+                                                            + tr ("Check that the place exists and is not read-only (or choose another folder), then save again."));
                 return;
             }
             safe->finish (SaveProjectRequest::Kind::save, file);
