@@ -1102,7 +1102,12 @@ private:
     // a larger Text size, the real-time and sections parts) takes a second or third line, and the dialog grows by it,
     // instead of being cut at the fixed 620 px
     int infoLines = 1;
-    int infoHeight() const { return infoRowHeight + (infoLines - 1) * juce::roundToInt (std::ceil (infoLabel.getFont().getHeight())); }
+    // (round 190zg-c: the row grows with Text size too: at 150 % the 18 px row cut the summary's own 18 px line)
+    int infoHeight() const
+    {
+        const auto line = juce::roundToInt (std::ceil (infoLabel.getFont().getHeight()));
+        return juce::jmax (infoRowHeight, infoLines * line + infoLabel.getBorderSize().getTopAndBottom() + 2);
+    }
     void reflowInfo()
     {
         const auto width = (float) ((getWidth() > 0 ? getWidth() : 620) - 32 - 2 * infoLabel.getBorderSize().getLeftAndRight());
