@@ -526,7 +526,7 @@ void addMetronomeExtraItems (juce::PopupMenu& menu, int beatsPerBar, std::functi
             saved();
     });
     accents.addSeparator();
-    const auto beats = juce::jlimit (1, 32, beatsPerBar);
+    const auto beats = juce::jlimit (1, 31, beatsPerBar); // (bit 31 marks "none accented")
     for (int b = 0; b < beats; ++b)
     {
         const auto on = mask == 0 ? b == 0 : ((mask >> b) & 1u) != 0;
