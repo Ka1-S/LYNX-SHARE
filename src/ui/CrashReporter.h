@@ -70,6 +70,7 @@ struct SeparateOffer
 {
     juce::String plugin;
     bool offerPlugin = false, offerEvery = false, vst2 = false, separateAnyway = false;
+    bool any() const noexcept { return offerPlugin || offerEvery; } // (round 190zb: Main.cpp's box without the report question)
 };
 // What to offer for the newest unclean session (`editorPlugin` / `crashedPlugin`: what Main's uncleanCause found). When
 // the result offers "every plugin", the offer counts as made (sandbox-offer.txt) and is not made again.
