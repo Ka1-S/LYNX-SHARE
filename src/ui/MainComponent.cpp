@@ -9560,6 +9560,7 @@ juce::String MainComponent::keyMarkup (const char* actionId) const
 
 void MainComponent::setControlHints()
 {
+    metronomeHintClick = metronomeHintProject = -1; // (round 190zd: the timer adds the metronome hint's PDC part again)
     auto with = [this] (const juce::String& text, const char* actionId) {
         const auto key = keyMarkup (actionId);
         return key.isEmpty() ? text : text + "  " + key;
