@@ -16,13 +16,13 @@ inline std::uint8_t expected (lynx::InstrumentKind kind)
     using K = lynx::InstrumentKind;
     switch (kind)
     {
-        case K::synth: case K::controller: case K::harmless: case K::minisynth: case K::dx10: case K::kepler:
+        case K::synth: case K::controller: case K::harmless: case K::minisynth: case K::kepler:
         case K::keplerExo: case K::threeosc: case K::beepmap: case K::granulizer: case K::voltage: case K::videoplayer:
         case K::slicex: case K::fpc: case K::pocketSuperSaw: case K::tetra: case K::helix:
             return T::transportPosition;
         case K::sampler: case K::audioClip: case K::fruityslicer:
             return T::transportTempo | T::transportPosition; // (tempo-synced Resample samples, round 190hq)
-        case K::drumsynth: case K::gms: case K::poizone: case K::simsynth: case K::sawer: case K::drumaxx:
+        case K::drumsynth: case K::gms: case K::poizone: case K::simsynth: case K::sawer: case K::drumaxx: case K::dx10:
             return T::transportAll | T::transportAsOne; // (FL's calls, core/FlCalls.h)
         default:
             return T::transportNone;

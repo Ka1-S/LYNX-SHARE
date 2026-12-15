@@ -1162,7 +1162,15 @@ struct ChannelDef
     // sounding voices, as FL's renders do (before: those clips and pattern events reached no control; LYNX's own test
     // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
     // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
-    int engineRev = 20;
+    // 21 (round 190zj, sub-round dspq): Fruity DX10 renders FL's calls while the song plays (one per tick, from the sample
+    // FL's sequencer places the tick on, ties to even; an export renders whole calls ahead: core/FlCalls.h), so its
+    // plugin-wide vibrato oscillator, which every sounding voice steps a call at a time, reads as in FL (FL's bank
+    // presets Violin / Space Pad: ESR −22.5 / −36.1 dB against FL from their second note; before: ticks one sample late
+    // where the tick's fraction is below one half, and the host's blocks cut the calls). A Patcher channel hands its
+    // volume and pan to its generator nodes (FL's Final.Vol / Final.Pan) and its output takes no gain of its own, as FL's
+    // Patcher does (FL's render tests "Patcher (generator)" and "Sytrus" are bit-identical; before: the nodes at unit
+    // gain and the gains on the Patcher's output, so Sytrus' bounded gain ramps ran longer: −24.0 dB ESR).
+    int engineRev = 21;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

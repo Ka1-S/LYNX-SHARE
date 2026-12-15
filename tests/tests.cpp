@@ -18584,3 +18584,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Fxinst190zfTests.inc" // round 190zf (sub-round fxinst): GMS / DrumSynth Live FL calls, Distructor default chorus, Drumpad first-hit noise and velocity (revision 20)
 #include "Transport190zjTests.inc" // round 190zj (190zf's D7 b): the rack makes only the transport calls an engine reads
 #include "Formats190zjTests.inc" // round 190zj: Live Utility's Bass Mono / wide widths on the Utility's Live controls (.als import / export)
+#include "Dspq190zjTests.inc" // round 190zj (sub-round dspq): DX10 FL calls, Patcher generator gains (revision 21)

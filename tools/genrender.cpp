@@ -470,6 +470,8 @@ int main (int argc, char** argv)
         std::fprintf (stderr, "genrender: %s\n", error.c_str());
         return 3;
     }
+    if (const char* rv = std::getenv ("LYNX_CHANNEL_REV_SET")) // (round 190zj: an A/B of one engine's revisions on the same build)
+        channel->engineRev = std::atoi (rv);
     const auto controls = ctlaudit::editorControls (*channel);
     if (params)
     {

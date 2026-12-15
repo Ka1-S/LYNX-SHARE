@@ -1824,7 +1824,7 @@ void Graph::renderNodes (const float* inL, const float* inR, const float* scL, c
             if (sleepOk)
                 node.asleep = node.nested != nullptr ? node.nested->asleep() || node.instrument->idle() : node.sleeps && node.instrument->idle();
             if (node.instrument != nullptr && ! node.asleep)
-                node.instrument->render (oL, oR, n, 1.0f, 1.0f);
+                node.instrument->render (oL, oR, n, generatorGainLeft, generatorGainRight);
             if (watched)
                 measured (node, oL, oR);
             continue;
@@ -2041,6 +2041,7 @@ public:
     {
         tempo.store (bpm, std::memory_order_relaxed);
         graph.voiceProps.store (channel.engineRev >= 5, std::memory_order_relaxed); // (issue #271)
+        generatorGains.store (channel.engineRev >= 21, std::memory_order_relaxed); // (round 190zj, see render)
         graph.takeValues (channel.patcher, bpm);
         if (tracks != nullptr)
             for (int k = 1; k <= graph.auxOutputs(); ++k)
@@ -2053,6 +2054,16 @@ public:
     void render (float* left, float* right, int n, float gainLeft, float gainRight) noexcept override
     {
         static const std::vector<float> silence ((std::size_t) Graph::capacity, 0.0f);
+        // Round 190zj (ChannelDef::engineRev 21): FL hands the hosted generators the Patcher channel's Final.Vol and
+        // Final.Pan, so an engine that uses them inside (Sytrus' voice gain ramps, which move a bounded step per sample)
+        // plays as on a channel of its own: FL's render tests "Patcher (generator)" and "Sytrus" (the same Sytrus, the
+        // same notes) are bit-identical, LYNX's Patcher had a ~700-sample burst at every note change (−24.0 dB ESR).
+        // The Patcher's output then takes no gain of its own. Before 21: the nodes at unit gain, the gains on the output.
+        if (generatorGains.load (std::memory_order_relaxed))
+        {
+            graph.generatorGainLeft = gainLeft, graph.generatorGainRight = gainRight;
+            gainLeft = gainRight = 1.0f;
+        }
         for (int done = 0; done < n; done += Graph::capacity)
         {
             const auto piece = std::min (Graph::capacity, n - done);
@@ -2115,6 +2126,7 @@ private:
     int hwOffset = 0;
     std::atomic<bool> idleWhenQuiet { true };
     std::atomic<double> tempo { 140.0 };
+    std::atomic<bool> generatorGains { false }; // (round 190zj: ChannelDef::engineRev >= 21)
 };
 } // namespace
 
