@@ -166,7 +166,9 @@
 #include "core/MixSnapshots.h"
 #include "core/VoiceShift.h"
 #include "core/PeakShapes.h" // rollup step 7: the copy for 0.1.28 self-test
+#include "core/DistructorFx.h" // (round 190zj: --editorshots variants)
 #include "core/DynamicsSuite.h"
+#include "core/StateParams.h" // (round 190zj)
 #include "core/TempoMarkers.h"
 #include "engine/RemoteControl.h"
 #include "engine/RemoteError.h"

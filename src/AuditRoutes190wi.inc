@@ -359,6 +359,53 @@
             offline.dispatchPendingMessages();
             save (*editor, "fx", name, facet ? "facet" : pro ? "pro" : "native");
         }
+        // round 190zj (sub-round fxui): the editors whose page follows the slot's state, in a second state each:
+        // Distructor's module pages (Aperture, a low shelf, a chorus, an empty place) and Prism's Live EQ Three face
+        for (const auto& variant : { juce::String ("Distructor modules"), juce::String ("EQ Three face") })
+        {
+            if (! wanted (variant))
+                continue;
+            const auto distr = variant.startsWith ("Distructor");
+            auto slot = lynx::natives::newEffect (distr ? lynx::EffectKind::distructor : lynx::EffectKind::prismMultiband, lynx::flStudioAccess());
+            if (! slot)
+                continue;
+            if (distr)
+            {
+                const auto* t = lynx::stateparams::tableFor (lynx::EffectKind::distructor);
+                auto bytes = slot->state.vec();
+                namespace ds = lynx::distructor;
+                for (const auto& [index, raw] : std::vector<std::pair<int, int>> { { ds::stateControlIndex (0, 0), 0 }, { ds::stateControlIndex (0, 2), 15 },
+                                                                                  { ds::stateControlIndex (1, 0), 1 }, { ds::stateControlIndex (1, 3), 19 },
+                                                                                  { ds::stateControlIndex (2, 0), 2 }, { ds::stateControlIndex (2, 8), 2 } })
+                    bytes = t->with (bytes, index, raw);
+                if (const auto s = ds::parseBlob (bytes); s && s->modules.size() == 4) // (the fourth place empty: FL's "+")
+                {
+                    auto st = *s;
+                    st.modules.pop_back();
+                    bytes = ds::serialize (st);
+                }
+                slot->state = bytes;
+            }
+            else
+            {
+                slot->params[(std::size_t) lynx::dyn::prism::eqThreeFace] = 1.0f;
+                slot->params[(std::size_t) lynx::dyn::prism::eqThreeKill0 + 1] = 1.0f; // (M killed)
+                for (const auto& [p, v] : lynx::dyn::prism::eqThreeEdit (slot->params, lynx::dyn::prism::eqThreeKill0 + 1, 1.0f))
+                    slot->params[(std::size_t) p] = v;
+            }
+            lynx::AudioEngine offline (false);
+            auto song = lynx::Song::makeDefault();
+            song.mixer.resize (2);
+            song.mixer[1].effects.assign (1, *slot);
+            offline.setSong (std::move (song));
+            offline.dispatchPendingMessages();
+            auto editor = lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
+            if (editor == nullptr)
+                continue;
+            editor->setVisible (true);
+            offline.dispatchPendingMessages();
+            save (*editor, "fx", variant, "native (round 190zj variant)");
+        }
         std::vector<std::pair<juce::String, lynx::ChannelDef>> channels;
         for (const auto& [name, kind] : std::vector<std::pair<const char*, lynx::InstrumentKind>> {
                  { "LYNX Synth", lynx::InstrumentKind::synth }, { "Kick", lynx::InstrumentKind::kick }, { "Snare", lynx::InstrumentKind::snare },

@@ -15098,3 +15098,16 @@ countries: nl be
 "{0} copies found (right-click to choose):" = "{0} kopieën gevonden (rechtsklik om te kiezen):"
 "Copies found, best match first" = "Gevonden kopieën, beste eerst"
 "Refresh plugin list (fast scan)" = "Pluginlijst vernieuwen (snelle scan)"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "Wet-volume"
+"Filter cut" = "Filtercut"
+"Warp point" = "Warppunt"
+"Gate threshold" = "Gatedrempel"
+"Noise BP" = "Ruis-BP"
+"Rate crush" = "Rate-crush"
+"Bit crush" = "Bit-crush"
+"Stereo sep in" = "Stereoscheiding in"
+"Stereo sep out" = "Stereoscheiding uit"
+"Low bass" = "Diepe bas"
+"Upper mid" = "Hoog-midden"

@@ -952,7 +952,7 @@ State factoryState()
         for (double c = 0.125; c < 1.0 - 1.0e-9; c += 0.125)
             mix.step (2.0 + c, delayLevel (c)); // the first eighth of beat 3, again and again
         mix.step (3.0, 1.0f).line (4.0, delayLevel (2.0)).step (4.0, 1.0f);
-        fill (time (23), "Stutter into reverse", mix);
+        fill (time (23), "Stutter Rev", mix); // (round 190zj: "Stutter into reverse" did not fit FL's 62 x 18 cell)
     }
     {
         Shape roll (1.0f); // beats 1–3 as they come, beat 4 in twelfths (a triplet roll)
@@ -962,7 +962,8 @@ State factoryState()
         roll.step (4.0, 1.0f);
         fill (time (24), "Triplet roll", roll);
     }
-    fill (time (25), "Half speed last beat", Shape (1.0f).step (3.0, 1.0f).line (4.0, delayLevel (0.5)).step (4.0, 1.0f));
+    fill (time (25), "1/2 Spd Last Bt", Shape // (round 190zj: "Half speed last beat"; FL's own short forms)
+                                                   (1.0f).step (3.0, 1.0f).line (4.0, delayLevel (0.5)).step (4.0, 1.0f));
 
     // volume: slot 1 keeps the level
     fill (volume (1), "Gate 1 beat", gate (1.0, 0.5));

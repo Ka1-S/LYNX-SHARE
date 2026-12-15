@@ -98,7 +98,7 @@ slot bar), drawn in LYNX's own style:
 
 Factory bank grown to **25 time + 30 volume slots** (clean-room shapes, written as steps and lines in `factoryState`):
 new time slots Vinyl brake (the last two beats slow to a stop), Spin back (the last beat rewinds at 3× speed), Tape
-start, Repeat 3-3-2, Lo-fi wobble (a slight slow pitch wobble), Stutter into reverse, Triplet roll, Half speed last
+start, Repeat 3-3-2, Lo-fi wobble (a slight slow pitch wobble), Stutter Rev (190zj; was "Stutter into reverse"), Triplet roll, 1/2 Spd Last Bt (190zj; was "Half speed last
 beat; new volume slots Sidechain hard / soft / 1/2 beat, Gate 3-3-2, Reverse swell, Half-bar swell, Mute last beat,
 Stutter gate 1/16. **29 factory presets** (Time / Volume / Both, e.g. Lo-fi tape, Trap stutter, Spin back pump).
 

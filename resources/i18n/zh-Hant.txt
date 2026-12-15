@@ -15098,3 +15098,16 @@ countries: tw hk mo
 "{0} copies found (right-click to choose):" = "找到 {0} 個副本（按右鍵選擇）："
 "Copies found, best match first" = "找到的副本，最佳相符在前"
 "Refresh plugin list (fast scan)" = "重新整理外掛清單（快速掃描）"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "濕聲音量"
+"Filter cut" = "濾波截止"
+"Warp point" = "扭曲點"
+"Gate threshold" = "門限閾值"
+"Noise BP" = "雜訊帶通"
+"Rate crush" = "取樣率壓碎"
+"Bit crush" = "位元深度壓碎"
+"Stereo sep in" = "立體聲分離 入"
+"Stereo sep out" = "立體聲分離 出"
+"Low bass" = "超低音"
+"Upper mid" = "中高"

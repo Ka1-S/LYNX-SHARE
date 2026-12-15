@@ -15098,3 +15098,16 @@ countries: kr
 "{0} copies found (right-click to choose):" = "사본 {0}개 찾음 (오른쪽 클릭으로 선택):"
 "Copies found, best match first" = "찾은 사본 (가장 잘 맞는 것부터)"
 "Refresh plugin list (fast scan)" = "플러그인 목록 새로 고침 (빠른 스캔)"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "웻 볼륨"
+"Filter cut" = "필터 컷"
+"Warp point" = "워프 포인트"
+"Gate threshold" = "게이트 스레숄드"
+"Noise BP" = "노이즈 BP"
+"Rate crush" = "레이트 크러시"
+"Bit crush" = "비트 크러시"
+"Stereo sep in" = "스테레오 분리 입력"
+"Stereo sep out" = "스테레오 분리 출력"
+"Low bass" = "로우 베이스"
+"Upper mid" = "어퍼 미드"

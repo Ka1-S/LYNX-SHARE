@@ -15098,3 +15098,16 @@ countries: jp
 "{0} copies found (right-click to choose):" = "{0} 件のコピーが見つかりました (右クリックで選択):"
 "Copies found, best match first" = "見つかったコピー (最適なものが先頭)"
 "Refresh plugin list (fast scan)" = "プラグイン一覧を更新 (高速スキャン)"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "ウェット音量"
+"Filter cut" = "フィルターカット"
+"Warp point" = "ワープポイント"
+"Gate threshold" = "ゲートしきい値"
+"Noise BP" = "ノイズBP"
+"Rate crush" = "レートクラッシュ"
+"Bit crush" = "ビットクラッシュ"
+"Stereo sep in" = "ステレオ分離 入"
+"Stereo sep out" = "ステレオ分離 出"
+"Low bass" = "ローベース"
+"Upper mid" = "アッパーミッド"

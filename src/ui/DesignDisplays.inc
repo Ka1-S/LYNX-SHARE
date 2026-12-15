@@ -28,7 +28,7 @@ inline bool handles (const char* id) noexcept
     if (id == nullptr)
         return false;
     for (const auto* d : { "fxresponse", "fxtransfer", "spreadfield", "fshift", "lowlifter", "peakmeter", "delaytaps", "reverbspace",
-                           "chorusvoices", "utilitymatrix", "rhythmcurve", "pitchshift", "distructormodule" })
+                           "chorusvoices", "utilitymatrix", "rhythmcurve", "pitchshift", "distructormodule", "vxgender" })
         if (std::strcmp (id, d) == 0)
             return true;
     return false;
@@ -565,6 +565,30 @@ inline void paintDistructorModule (juce::Graphics& g, juce::Rectangle<float> a, 
     g.setFont (font (juce::jmax (8.5f, 10.5f * s), module.has_value()));
     g.drawFittedText (text, a.reduced (6.0f * s).toNearestInt(), juce::Justification::centred, 4, 1.0f);
 }
+// round 190zj (B-Vocodex 3c7256): Vocodex's modulator pitch knob is marked as FL marks it, a male sign at the left (pitch
+// down) and a female sign at the right (pitch up), drawn as lines in the caption colour (no font glyphs)
+inline void paintGenderIcons (juce::Graphics& g, juce::Rectangle<float> a, float s)
+{
+    const auto h = juce::jmin (a.getHeight(), 14.0f * s);
+    const auto r = h * 0.24f, w = juce::jmax (1.0f, 1.25f * s);
+    g.setColour (colour::textSecondary);
+    { // ♂: a ring, an arrow out of its upper right
+        const juce::Point<float> c { a.getX() + a.getWidth() * 0.25f - r * 0.3f, a.getCentreY() + r * 0.35f };
+        g.drawEllipse (juce::Rectangle<float> (2.0f * r, 2.0f * r).withCentre (c), w);
+        const auto d = r * 0.7071f;
+        const juce::Point<float> from { c.x + d, c.y - d }, to { c.x + d + r * 1.1f, c.y - d - r * 1.1f };
+        g.drawLine ({ from, to }, w);
+        g.drawLine ({ to, to.translated (-r * 0.85f, 0.0f) }, w);
+        g.drawLine ({ to, to.translated (0.0f, r * 0.85f) }, w);
+    }
+    { // ♀: a ring, a cross under it
+        const juce::Point<float> c { a.getX() + a.getWidth() * 0.75f, a.getCentreY() - r * 0.6f };
+        g.drawEllipse (juce::Rectangle<float> (2.0f * r, 2.0f * r).withCentre (c), w);
+        const auto top = c.y + r, bottom = c.y + r * 2.4f;
+        g.drawLine (c.x, top, c.x, bottom, w);
+        g.drawLine (c.x - r * 0.7f, (top + bottom) * 0.5f, c.x + r * 0.7f, (top + bottom) * 0.5f, w);
+    }
+}
 } // namespace detail
 
 inline bool paint (juce::Graphics& g, const juce::String& id, juce::Rectangle<float> area, float s, const EffectSlot& fx, juce::Colour accent,
@@ -596,6 +620,8 @@ inline bool paint (juce::Graphics& g, const juce::String& id, juce::Rectangle<fl
         detail::paintRhythm (g, a, s, fx, c);
     else if (id == "pitchshift")
         detail::paintPitchShift (g, a, s, fx, c);
+    else if (id == "vxgender")
+        detail::paintGenderIcons (g, area, s);
     else if (id == "distructormodule")
         detail::paintDistructorModule (g, area.reduced (1.0f), s, fx, param);
     else if (id == "peakmeter")

@@ -13,6 +13,7 @@
 #include <mutex>
 #include <string>
 
+#include "core/DistructorFx.h"
 #include "core/EchoSuite.h"
 #include "core/EngineLayouts.h"
 #include "core/Effects.h"
@@ -4772,6 +4773,46 @@ const std::vector<InstrumentKind>& instrumentLayoutKinds()
 const Layout& soundgoodizerLayout()
 {
     static const Layout l = soundgoodizer();
+    return l;
+}
+
+// Round 190zj (B-LiveEQThree db04ee, owner decision R2 a of round 190yz): Live's EQ Three face on Prism Multiband, shown
+// for a slot the .als import made from an EQ Three (dyn::prism::eqThreeFace). Live's device as captured
+// (live190gu/screens-live/live-device-eq-three.png, one unit = one pixel of Live's device body at 100 %): GainLow /
+// GainMid / GainHi with their values, the L / M / H keys (lit = the band sounds), FreqLow, the 24 / 48 switch, FreqHi.
+// The controls are Prism's own (B1…B3 level: Prism's −30…+30 dB, Live's knob goes −inf…+6 dB; Crossover 1 / 2; Slope);
+// the kill keys set Prism's band solos (dyn::prism::eqThreeEdit). Live's names stay as Live prints them. The band
+// activity dots over the knobs are not drawn. The "Prism Multiband" key turns the face off: Prism's own page opens.
+const Layout& eqThreeLayout()
+{
+    static const Layout l = [] {
+        Layout x;
+        x.width = 224;
+        x.height = 274;
+        auto& v = x.items;
+        v.push_back (section (0, 0, 224, 248, nullptr, boxed));
+        static const char* const gains[3] { "B1 level", "B2 level", "B3 level" };
+        static const char* const names[3] { "GainLow", "GainMid", "GainHi" };
+        static const char* const kills[3] { "Low kill", "Mid kill", "High kill" };
+        static const char* const keys[3] { "L", "M", "H" };
+        const float cx[3] { 42, 112, 183 };
+        for (int b = 0; b < 3; ++b)
+        {
+            v.push_back (label (cx[b] - 34, 27, 68, 13, names[b]));
+            v.push_back (knob (cx[b], 62, 34, gains[b], nullptr, 0, noCaption));
+            v.push_back (value (cx[b] - 34, 80, 68, 13, gains[b], 0));
+            v.push_back (toggle (cx[b] - 14, 102, 28, 18, kills[b], keys[b], boxed | inverted));
+        }
+        v.push_back (label (8, 174, 68, 13, "FreqLow"));
+        v.push_back (knob (42, 208, 34, "Crossover 1", nullptr, 0, noCaption));
+        v.push_back (value (8, 226, 68, 13, "Crossover 1", 0));
+        v.push_back (tabs (92, 184, 40, 40, "Slope", "24|48", { 0.5f, 1.0f }));
+        v.push_back (label (149, 174, 68, 13, "FreqHi"));
+        v.push_back (knob (183, 208, 34, "Crossover 2", nullptr, 0, noCaption));
+        v.push_back (value (149, 226, 68, 13, "Crossover 2", 0));
+        v.push_back (toggle (52, 252, 120, 18, "EQ Three face", "Prism Multiband", boxed | inverted));
+        return x;
+    }();
     return l;
 }
 

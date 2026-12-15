@@ -15101,3 +15101,16 @@ countries: id
 "{0} copies found (right-click to choose):" = "{0} salinan ditemukan (klik kanan untuk memilih):"
 "Copies found, best match first" = "Salinan yang ditemukan, terbaik lebih dulu"
 "Refresh plugin list (fast scan)" = "Segarkan daftar plugin (pemindaian cepat)"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "Volume wet"
+"Filter cut" = "Potong filter"
+"Warp point" = "Titik warp"
+"Gate threshold" = "Ambang gate"
+"Noise BP" = "BP derau"
+"Rate crush" = "Crush rate"
+"Bit crush" = "Crush bit"
+"Stereo sep in" = "Pisah stereo masuk"
+"Stereo sep out" = "Pisah stereo keluar"
+"Low bass" = "Bass rendah"
+"Upper mid" = "Mid atas"

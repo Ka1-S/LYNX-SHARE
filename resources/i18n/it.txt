@@ -15098,3 +15098,16 @@ countries: it ch sm
 "{0} copies found (right-click to choose):" = "{0} copie trovate (clic destro per scegliere):"
 "Copies found, best match first" = "Copie trovate, la migliore per prima"
 "Refresh plugin list (fast scan)" = "Aggiorna l'elenco dei plugin (scansione rapida)"
+
+# --- round 190zj: Distructor module controls, Vocodex map ruler
+"Wet volume" = "Vol. wet"
+"Filter cut" = "Taglio filtro"
+"Warp point" = "Punto warp"
+"Gate threshold" = "Soglia gate"
+"Noise BP" = "BP rumore"
+"Rate crush" = "Crush rate"
+"Bit crush" = "Crush bit"
+"Stereo sep in" = "Sep. stereo ingr."
+"Stereo sep out" = "Sep. stereo usc."
+"Low bass" = "Bassi profondi"
+"Upper mid" = "Medio-alti"

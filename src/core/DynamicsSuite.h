@@ -26,6 +26,8 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "core/Song.h"
 
@@ -247,6 +249,15 @@ enum Global { xover1 = legacyBands * fieldsPerBand, xover2, xover3, slope, looka
               c6Float0 };
 enum C6Field { c6On, c6Freq, c6Width, c6Thr, c6Range, c6Gain, c6Att, c6Rel, c6Fields };
 inline int c6Param (int band, int field) noexcept { return c6Float0 + c6Fields * band + field; }
+// Round 190zj (B-LiveEQThree db04ee, owner decision R2 a of round 190yz), hidden (saved while non-zero; only Live's EQ
+// Three translator sets them): the slot opens on Live's EQ Three face (plugui::eqThreeLayout: GainLow / GainMid / GainHi,
+// the L / M / H kill keys, FreqLow / FreqHi and 24 / 48) instead of Prism's own page, and which of the three bands are
+// killed (1 = killed). Prism's engine never reads them: the face edits Prism's own controls (eqThreeEdit).
+constexpr int eqThreeFace = c6Float0 + 2 * c6Fields, eqThreeKill0 = eqThreeFace + 1;
+// the edits one change on the EQ Three face makes: a kill key also sets the bands' solo switches (the bands still on are
+// soloed, none = no solo; all killed = Prism's lowest output, as the translator does), the 24 / 48 switch also sets both
+// crossovers' own slopes; any other control is itself alone
+std::vector<std::pair<int, float>> eqThreeEdit (const EffectParams& p, int param, float value);
 float c6FreqValue (double hz) noexcept;
 float c6WidthValue (double q) noexcept;
 float c4LawValue (bool opto) noexcept;
