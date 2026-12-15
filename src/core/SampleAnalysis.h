@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "core/KeyDetect.h"
 #include "core/KeyFollow.h"
 #include "core/LoopAnalysis.h"
 
@@ -73,7 +74,20 @@ struct Report
     // (round 190xh) the key shown was detected but the detector is not sure of it (the panel says "unsure"); a sure or
     // named key leaves this false. Loops: only sure keys go to the Browser and the drop paths.
     bool keyUnsure = false;
+    // Round 190zk-C (ledger D-keyDetect:4.0:b54724): a detected key's neighbours (relative, fifths, parallel) ranked by the
+    // key detector (core/KeyDetect alternatives), the two likeliest; none for a key from the file name.
+    std::vector<keydetect::Alternative> keyAlternatives;
+    // Round 190zk-C (ledger D-analyseSample:4.0:50b43f): what the panel draws on its waveform to check the result — the
+    // beat grid (beat 0 at `gridStart` seconds, a beat every 60 / bpm) and the key per section of a recording of 40 s or
+    // more (core/KeyDetect sections; empty for a shorter file).
+    double gridStart = 0.0;
+    std::vector<keydetect::Section> keySections;
 };
+
+// Round 190zk-C: where beat 0 of a grid at `bpm` falls (seconds, 0 ≤ result < 60 / bpm): the phase whose beats meet the
+// most onset strength (the onset curve of core/TempoDetect summed on every beat; the bass band counts twice, so a
+// swung or busy hi-hat does not pull the grid onto the off-beats). A loop of whole beats starts on beat 0.
+double gridPhase (const SampleData& audio, double bpm);
 
 // The stretch of a long file the detectors read: up to loopanalysis::maxSeconds + 5 s from a quarter of the way in (an
 // intro is often quieter or freer than the body), the whole file when it is no longer than that.
@@ -89,6 +103,8 @@ Span excerptOf (double totalSeconds) noexcept;
 // whole beats gets the "Detect tempo" detector's tempo when it finds a clear pulse. `cancelled` (may be empty) stops
 // the analysis early (the result is then not valid).
 Report analyse (const SampleData& audio, const std::string& fileName, const std::function<bool()>& cancelled = {});
+// The tempo, key and loudness alone (analyse before round 190zk-C: no grid, sections or alternatives)
+Report analyseValues (const SampleData& audio, const std::string& fileName, const std::function<bool()>& cancelled = {});
 
 // The cache key of a file (path + size + modification time): the panel opens at once on a file it analysed before
 struct CacheEntry

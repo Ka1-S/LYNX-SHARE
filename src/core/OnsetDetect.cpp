@@ -22,20 +22,36 @@ std::vector<Onset> strongest (std::vector<Onset> onsets, std::size_t count)
     return onsets;
 }
 
-std::vector<Onset> detect (const features::Mono& audio, const Options& o, const features::Cancelled& cancelled)
+Curve curveOf (const features::Mono& audio, const Options& o, const features::Cancelled& cancelled)
 {
-    std::vector<Onset> out;
-    const auto f = features::flux (audio, o.flux, cancelled);
-    if (f.curve.size() < 8)
-        return out;
+    Curve c;
+    c.flux = features::flux (audio, o.flux, cancelled);
+    if (c.flux.curve.size() < 8)
+        return c;
     // the curve's scale: the mean of its strongest 5 % (one loud hit does not set it, a quiet take is read as loud)
-    auto sorted = f.curve;
+    auto sorted = c.flux.curve;
     const auto top = std::max<std::size_t> (1, sorted.size() / 20);
     std::nth_element (sorted.begin(), sorted.begin() + (std::ptrdiff_t) (sorted.size() - top), sorted.end());
     double scale = 0.0;
     for (auto i = sorted.size() - top; i < sorted.size(); ++i)
         scale += sorted[i];
     scale /= (double) top;
+    c.scale = scale;
+    return c;
+}
+
+std::vector<Onset> detect (const features::Mono& audio, const Options& o, const features::Cancelled& cancelled)
+{
+    return pick (audio, curveOf (audio, o, cancelled), o);
+}
+
+std::vector<Onset> pick (const features::Mono& audio, const Curve& c, const Options& o)
+{
+    std::vector<Onset> out;
+    const auto& f = c.flux;
+    if (f.curve.size() < 8)
+        return out;
+    const auto scale = c.scale;
     if (scale <= 1.0e-9)
         return out;
     features::PickOptions p;

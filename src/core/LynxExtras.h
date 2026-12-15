@@ -447,6 +447,10 @@ inline constexpr Item items[] = {
     { "playlist.fileMarkerHints", TR_NOOP ("Playlist"), TR_NOOP ("Name a file's markers in the hint bar (LYNX)"),
       TR_NOOP ("Pointing at a marker or region flag of a WAV on an audio clip shows its name and time in the hint bar. FL Studio draws the flags without names. Its only switch is here."),
       "ui-options.txt:fileMarkerHints" },
+    // round 190zk-C (ledger D-tempoDetect:4.0:ca8e89): FL's Tempo detection dialog has no picture of the beats
+    { "playlist.tempoBeatPreview", TR_NOOP ("Playlist"), TR_NOOP ("Beat preview in Tempo detection (LYNX)"),
+      TR_NOOP ("The Tempo detection dialog (an audio clip's Detect tempo) shows the sample's waveform with the beats the estimated tempo gives, bars brighter; pointing at a button shows that tempo's beats. FL Studio's dialog has text only. Its only switch is here."),
+      "ui-options.txt:tempoBeatPreview" },
     // #314 (round 190st): REAPER's stretch marker rate; FL has no stretch markers in its Playlist
     { "playlist.stretchSpeeds", TR_NOOP ("Playlist"), TR_NOOP ("Show stretch speeds on clips (LYNX)"),
       TR_NOOP ("While a stretch marker is pointed at or dragged, each part of the clip between two markers shows its playback speed (x1.25 faster, x0.80 slower) and a light tint. Its only switch is here."),

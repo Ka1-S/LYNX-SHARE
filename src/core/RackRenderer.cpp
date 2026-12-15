@@ -293,9 +293,9 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
                 const auto ratio = target / ((double) span->frames() / span->sampleRate);
                 auto stretched = factories.stretchedSpans
                                      ? factories.stretchedSpans (samplePath, precompute::variantKey (spanSettings, clip) + polyKey, span, ratio,
-                                                                 channel.sampler.stretchMethod, channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler))
+                                                                 channel.sampler.stretchMethod, channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler, channel.engineRev))
                                      : std::shared_ptr<const SampleData> (timeStretchSpan (*span, ratio, channel.sampler.stretchMethod,
-                                                                                           channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)));
+                                                                                           channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler, channel.engineRev)));
                 if (keep != nullptr && stretched != nullptr)
                     keep->push_back (stretched);
                 sample = stretched != nullptr ? std::move (stretched) : std::move (span);
@@ -313,7 +313,7 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
             if (! polyKey.empty() && channel.sampler.warp.empty() && factories.stretchedSpans)
             {
                 if (auto stretched = factories.stretchedSpans (samplePath, polyKey, sample, ratio, channel.sampler.stretchMethod,
-                                                               channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler)))
+                                                               channel.sampler.stretchPitch, stretchOptionsOf (channel.sampler, channel.engineRev)))
                 {
                     if (keep != nullptr)
                         keep->push_back (stretched);
@@ -321,7 +321,7 @@ std::shared_ptr<const SampleData> playedSampleOf (const ChannelDef& channel, dou
                 }
             }
             else if (auto stretched = factories.stretchedSamples (samplePath, ratio, channel.sampler.stretchMethod, channel.sampler.stretchPitch, map,
-                                                         stretchOptionsOf (channel.sampler)))
+                                                         stretchOptionsOf (channel.sampler, channel.engineRev)))
             {
                 if (keep != nullptr)
                     keep->push_back (stretched);

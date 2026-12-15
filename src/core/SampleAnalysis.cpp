@@ -109,7 +109,93 @@ Span excerptOf (double totalSeconds) noexcept
     return { start, length };
 }
 
+double gridPhase (const SampleData& audio, double bpm)
+{
+    const auto frames = audio.frames();
+    if (! (bpm > 0.0) || ! (audio.sampleRate > 0.0) || frames < 1024)
+        return 0.0;
+    const auto beat = 60.0 / bpm;
+    const auto hop = (double) std::max<long long> (16, std::llround (0.005 * audio.sampleRate)) / audio.sampleRate;
+    // the whole band's onset curve and the bass band's (a 2-pole low-pass at 150 Hz, run twice), each scaled to its peak
+    const auto* l = audio.leftData();
+    const auto* r = audio.isStereo() ? audio.rightData() : nullptr;
+    const auto whole = tempodetect::onsetCurve (l, r, frames, audio.sampleRate, hop);
+    std::vector<float> low (frames);
+    {
+        const auto w = 2.0 * 3.141592653589793 * 150.0 / audio.sampleRate;
+        const auto a = w / (1.0 + w);
+        double y1 = 0.0, y2 = 0.0, y3 = 0.0, y4 = 0.0;
+        for (std::size_t i = 0; i < frames; ++i)
+        {
+            const auto x = r != nullptr ? 0.5 * ((double) l[i] + (double) r[i]) : (double) l[i];
+            y1 += a * (x - y1);
+            y2 += a * (y1 - y2);
+            y3 += a * (y2 - y3);
+            y4 += a * (y3 - y4);
+            low[i] = (float) y4;
+        }
+    }
+    const auto bass = tempodetect::onsetCurve (low.data(), nullptr, frames, audio.sampleRate, hop);
+    const auto n = std::min (whole.size(), bass.size());
+    if (n < 8)
+        return 0.0;
+    const auto peakOf = [n] (const std::vector<float>& c) {
+        float m = 0.0f;
+        for (std::size_t i = 0; i < n; ++i)
+            m = std::max (m, c[i]);
+        return m > 0.0f ? 1.0f / m : 0.0f;
+    };
+    const auto kw = peakOf (whole), kb = peakOf (bass);
+    std::vector<double> c (n);
+    for (std::size_t i = 0; i < n; ++i)
+        c[i] = (double) whole[i] * kw + 2.0 * (double) bass[i] * kb;
+    const auto at = [&c, n, hop] (double t) {
+        const auto x = t / hop;
+        const auto i = (std::size_t) x;
+        if (i + 1 >= n)
+            return 0.0;
+        const auto f = x - (double) i;
+        return c[i] * (1.0 - f) + c[i + 1] * f;
+    };
+    const auto total = (double) frames / audio.sampleRate;
+    auto best = 0.0, bestScore = -1.0;
+    for (auto phase = 0.0; phase < beat; phase += hop)
+    {
+        double score = 0.0;
+        for (auto t = phase; t < total; t += beat)
+            score += at (t);
+        if (score > bestScore + 1.0e-9)
+        {
+            bestScore = score;
+            best = phase;
+        }
+    }
+    return best;
+}
+
 Report analyse (const SampleData& audio, const std::string& fileName, const std::function<bool()>& cancelled)
+{
+    auto out = analyseValues (audio, fileName, cancelled);
+    if (! out.valid || (cancelled && cancelled()))
+        return out;
+    // round 190zk-C: what the panel draws to check the result (the beat grid, the key per section) and the key's
+    // neighbours. The detectors read the whole file (the key: its first 4 minutes, as above).
+    const features::Mono all { audio.leftData(), audio.isStereo() ? audio.rightData() : nullptr, audio.frames(), audio.sampleRate };
+    const auto& res = out.loop;
+    if (res.bpm > 0.0)
+        out.gridStart = res.wholeBeats || res.tempoSource == loopanalysis::TempoSource::acid ? 0.0 : gridPhase (audio, res.bpm);
+    if (res.key && res.keySource != loopanalysis::KeySource::name)
+    {
+        const auto k = keydetect::detect (all, {}, cancelled);
+        out.keyAlternatives = keydetect::alternatives (k, *res.key);
+    }
+    if (out.seconds >= 40.0 && ! (cancelled && cancelled()))
+        out.keySections = keydetect::sections (all, 20.0, {}, cancelled);
+    out.valid = ! (cancelled && cancelled());
+    return out;
+}
+
+Report analyseValues (const SampleData& audio, const std::string& fileName, const std::function<bool()>& cancelled)
 {
     Report out;
     const auto frames = audio.frames();

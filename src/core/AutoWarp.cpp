@@ -42,6 +42,49 @@ double tempoOf (const SampleData& s, const Options& o, double seconds, bool& fro
     const auto r = tempodetect::detect (s.leftData(), s.isStereo() ? s.rightData() : nullptr, s.frames(), s.sampleRate, d);
     return r.bpm > 0.0 ? r.bpm : fit();
 }
+// Whether the bass band (under 150 Hz: kicks, bass notes) attacks clearly more between the tracked beats than on them
+// (round 190zk-C). The bass band's onset curve is read at each beat and at each midpoint (its peak within a 20 ms
+// window), summed; the off-beats win from 1.5 times the on-beats' strength.
+bool offBeatPhase (const SampleData& s, const std::vector<double>& beats, double hop)
+{
+    const auto frames = s.frames();
+    if (frames < 1024 || ! (s.sampleRate > 0.0))
+        return false;
+    std::vector<float> low (frames);
+    {
+        const auto w = 2.0 * 3.141592653589793 * 150.0 / s.sampleRate;
+        const auto a = w / (1.0 + w);
+        double y1 = 0.0, y2 = 0.0, y3 = 0.0, y4 = 0.0;
+        const auto* l = s.leftData();
+        const auto* r = s.isStereo() ? s.rightData() : nullptr;
+        for (std::size_t i = 0; i < frames; ++i)
+        {
+            const auto x = r != nullptr ? 0.5 * ((double) l[i] + (double) r[i]) : (double) l[i];
+            y1 += a * (x - y1);
+            y2 += a * (y1 - y2);
+            y3 += a * (y2 - y3);
+            y4 += a * (y3 - y4);
+            low[i] = (float) y4;
+        }
+    }
+    const auto bass = tempodetect::onsetCurve (low.data(), nullptr, frames, s.sampleRate, hop);
+    const auto at = [&bass, hop] (double t) {
+        const auto c = (long) std::lround (t / hop);
+        const auto span = std::max (1L, (long) std::lround (0.01 / hop));
+        float m = 0.0f;
+        for (auto i = c - span; i <= c + span; ++i)
+            if (i >= 0 && i < (long) bass.size())
+                m = std::max (m, bass[(std::size_t) i]);
+        return (double) m;
+    };
+    double on = 0.0, off = 0.0;
+    for (std::size_t k = 0; k + 1 < beats.size(); ++k)
+    {
+        on += at (beats[k]);
+        off += at (0.5 * (beats[k] + beats[k + 1]));
+    }
+    return off > 1.5 * on && off > 0.0;
+}
 } // namespace
 
 Result analyse (const SampleData& s, const Options& o)
@@ -133,6 +176,19 @@ Result analyse (const SampleData& s, const Options& o)
     for (auto i = end; i >= 0; i = from[(std::size_t) i])
         beats.push_back ((double) i * hop);
     std::reverse (beats.begin(), beats.end());
+    // round 190zk-C (ledger D-warp:4.0:f81990): on a swung groove the tracking can lock onto the off-beats (its hats and
+    // ghost notes between the beats are as strong as the beats; the audit's 75 BPM song sat half a beat off with the
+    // right tempo). The kicks decide: when the bass band's attacks fall clearly more between the tracked beats than on
+    // them, every beat moves half a beat.
+    if (beats.size() >= 8 && offBeatPhase (s, beats, hop))
+    {
+        std::vector<double> moved;
+        for (std::size_t k = 0; k + 1 < beats.size(); ++k)
+            moved.push_back (0.5 * (beats[k] + beats[k + 1]));
+        if (beats.front() - 0.5 * beat >= 0.0)
+            moved.insert (moved.begin(), beats.front() - 0.5 * (beats[1] - beats[0]));
+        beats = std::move (moved);
+    }
     const auto perBar = std::max (1, (int) std::lround (o.beatsPerBar));
     // beat 0 = the tracked beat nearest the first beat; a marker on every bar's first beat from there
     std::size_t zero = 0;

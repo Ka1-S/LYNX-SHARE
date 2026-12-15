@@ -130,6 +130,7 @@ add_library(lynx_core STATIC
     src/core/WorkerPool.cpp
     src/core/OverloadGuard.cpp
     src/core/TimeStretch.cpp
+    src/core/SliceStretch.cpp
     src/core/StretchDefer.cpp
     src/core/WarpEngines.cpp
     src/core/Arpeggiator.cpp
@@ -222,6 +223,7 @@ add_library(lynx_core STATIC
     src/core/Granulizer.cpp
     src/core/WaveTraveller.cpp
     src/core/FruitySlicer.cpp
+    src/core/FruitySlicer2.cpp
     src/core/Slicex.cpp
     src/core/SlicexEngine.cpp
     src/core/SlicexInstrument.cpp
@@ -918,6 +920,7 @@ if(LYNX_BUILD_APP)
         src/ui/TempoTapper.cpp
         src/ui/TempoDetectionDialog.cpp
         src/ui/SmartJob.cpp
+        src/ui/SlicePreview.cpp
         src/ui/ClipToolsDialog.cpp
         src/ui/LoopStarterWindow.cpp
         src/ui/SimpleWorkflow.cpp

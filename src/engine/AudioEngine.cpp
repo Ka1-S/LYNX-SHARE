@@ -4056,6 +4056,7 @@ void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& 
     {
         SamplerSettings sampler;
         bool clip = false;
+        int engineRev = 0; // (round 190zk-C: FL's slice modes from revision 22, as RackRenderer)
     };
     std::map<std::string, std::vector<Stretch>> stretches;
     {
@@ -4067,7 +4068,7 @@ void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& 
                 const auto clip = c.instrument == InstrumentKind::audioClip;
                 if ((clip ? c.sampler.precompute.any() : precompute::needed (c.sampler)) && c.sampler.warp.empty())
                     continue;
-                stretches[c.samplePath].push_back ({ c.sampler, clip });
+                stretches[c.samplePath].push_back ({ c.sampler, clip, c.engineRev });
             }
     }
     const auto bpm = std::max (1.0, song.bpm);
@@ -4115,7 +4116,7 @@ void AudioEngine::startLazySamples (std::vector<std::string> paths, const Song& 
                         const auto ratio = target / ((double) precompute::stretchedFrames (data, st.sampler, st.clip) / data->sampleRate);
                         const auto map = warpStretchMap (st.sampler.warp, (double) data->frames(), data->sampleRate, (double) std::llround ((double) data->frames() * ratio));
                         if (auto stretched = library.loadStretched (name, ratio, st.sampler.stretchMethod, (double) st.sampler.stretchPitch, map,
-                                                                    stretchOptionsOf (st.sampler)))
+                                                                    stretchOptionsOf (st.sampler, st.engineRev)))
                             held.push_back (std::move (stretched));
                     }
                 held.push_back (std::move (data));
@@ -6164,7 +6165,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
                     const auto target = c.sampler.stretchBeats * 60.0 / std::max (1.0, out.song.bpm);
                     const auto method = c.sampler.stretchMethod;
                     const auto semitones = (double) c.sampler.stretchPitch;
-                    const auto options = stretchOptionsOf (c.sampler);
+                    const auto options = stretchOptionsOf (c.sampler, c.engineRev); // (round 190zk-C: as RackRenderer)
                     // the same stretch as RackRenderer: the precomputed span when there is one (round 180d), else the file
                     const auto clip = c.instrument == InstrumentKind::audioClip;
                     auto settings = c.sampler;

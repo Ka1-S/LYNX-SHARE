@@ -1162,7 +1162,8 @@ struct ChannelDef
     // sounding voices, as FL's renders do (before: those clips and pattern events reached no control; LYNX's own test
     // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
     // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
-    int engineRev = 20;
+    // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
+    int engineRev = 22;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

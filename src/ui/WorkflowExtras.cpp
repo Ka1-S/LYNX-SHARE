@@ -1,3 +1,4 @@
+#include "ui/TempoDetectionDialog.h" // round 190zk-C
 #include "ui/WorkflowExtras.h"
 #include "engine/SafeText.h"
 #include "engine/PluginSandbox.h" // round 190wx: crash-prone plugins in a separate process
@@ -301,6 +302,8 @@ bool readUiOption (const juce::String& key, bool on)
         filemarkers::hintsOn = on;
     else if (key == "stretchSpeeds") // round 190st (#314)
         clipwarp::showSpeeds = on;
+    else if (key == "tempoBeatPreview") // round 190zk-C
+        ui::tempopreview::shown = on;
     else if (key == "trackDragMoves") // round 190tp (#365)
         trackmovedrag::plainDragMoves = on;
     else if (key == "pasteOsFiles") // round 190tp (#366)
@@ -486,6 +489,7 @@ juce::String uiOptionsText()
            + "\npanelFade=" + juce::String (ui::motion::panelFade() ? 1 : 0) // (round 190yl)
            + "\nsmoothView=" + juce::String (ui::motion::smoothView() ? 1 : 0) // (issue #501, round 190yr)
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
+           + "\ntempoBeatPreview=" + juce::String (ui::tempopreview::shown ? 1 : 0) // (round 190zk-C)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
            + "\nautoWarpDrop=" + juce::String (clipwarp::dropAutoWarpPattern ? 1 : 0) // (round 190ug)
@@ -713,6 +717,8 @@ std::optional<bool> extraOn (std::string_view id)
         return filemarkers::hintsOn;
     if (id == "playlist.stretchSpeeds") // round 190st (#314)
         return clipwarp::showSpeeds;
+    if (id == "playlist.tempoBeatPreview") // round 190zk-C
+        return ui::tempopreview::shown;
     if (id == "playlist.dragMovesTracks") // round 190tp (#365)
         return trackmovedrag::plainDragMoves;
     if (id == "editing.pasteOsFiles") // round 190tp (#366)
@@ -941,6 +947,8 @@ bool setExtra (std::string_view id, bool on)
         filemarkers::hintsOn = on;
     else if (id == "playlist.stretchSpeeds") // round 190st (#314)
         clipwarp::showSpeeds = on;
+    else if (id == "playlist.tempoBeatPreview") // round 190zk-C
+        ui::tempopreview::shown = on;
     else if (id == "playlist.dragMovesTracks") // round 190tp (#365)
         trackmovedrag::plainDragMoves = on;
     else if (id == "editing.pasteOsFiles") // round 190tp (#366)
