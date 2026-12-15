@@ -80,7 +80,7 @@ inline void paintFrame (juce::Graphics& g, juce::Rectangle<float> card, Kind kin
     g.fillPath (shape);
     if (kind == Kind::coach)
     {
-        g.setColour (accent.withAlpha (0.7f));
+        g.setColour (accent.withAlpha (theme::alpha::bold));
         g.drawRoundedRectangle (card.reduced (0.5f), corner, 1.2f);
         return;
     }

@@ -1318,7 +1318,21 @@ void setPalette (const themes::Palette& p)
     theme::window = bg1; theme::panel = bg2; theme::toolbar = bg3; theme::channelButton = bg4; theme::channelButtonSelected = bg6;
     theme::knobBackground = bg0; theme::stepOn = accent; theme::stepOnOffGrid = stepNote; theme::accentOrange = accent;
     theme::playhead = accent; theme::text = textPrimary;
+    alpha::setScaleFor (themes::relativeLuminance (p.bg1) < themes::highContrastLuminance); // (round 190zg-c)
 }
+
+namespace alpha
+{
+void setScaleFor (bool highContrast) noexcept
+{
+    // (round 190zg-c) on pure black a 10 % accent wash is the colour of the panels around it: the faint three are lifted
+    // there; every other palette uses the base steps
+    faint = highContrast ? 0.16f : base::faint;
+    wash = highContrast ? 0.26f : base::wash;
+    tint = highContrast ? 0.32f : base::tint;
+    fill = base::fill; half = base::half; line = base::line; bold = base::bold; strong = base::strong;
+}
+} // namespace alpha
 
 ButtonColours buttonColours (themes::ButtonKind kind, bool on, float hover, bool down, bool enabled)
 {
@@ -1892,7 +1906,7 @@ void LookAndFeel::refreshColours()
 
     setColour (juce::TextEditor::backgroundColourId, bg0);
     setColour (juce::TextEditor::textColourId, textPrimary);
-    setColour (juce::TextEditor::highlightColourId, accent.withAlpha (0.35f));
+    setColour (juce::TextEditor::highlightColourId, accent.withAlpha (theme::alpha::fill));
     setColour (juce::TextEditor::highlightedTextColourId, textPrimary);
     setColour (juce::TextEditor::outlineColourId, colour::outline); // (round 190je: 3:1, was border 1.1:1)
     setColour (juce::TextEditor::focusedOutlineColourId, accent);
@@ -1906,7 +1920,7 @@ void LookAndFeel::refreshColours()
     setColour (juce::Slider::rotarySliderOutlineColourId, bg0);
     setColour (juce::Slider::textBoxTextColourId, textPrimary);
     setColour (juce::Slider::textBoxBackgroundColourId, bg0);
-    setColour (juce::Slider::textBoxHighlightColourId, accent.withAlpha (0.35f));
+    setColour (juce::Slider::textBoxHighlightColourId, accent.withAlpha (theme::alpha::fill));
     setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
 
     setColour (juce::ScrollBar::thumbColourId, bg6);
@@ -2002,7 +2016,7 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
     if ((button.hasKeyboardFocus (false) || button.getProperties().contains ("lynxSnapshotFocus")) // (--snapshot: see saveWindow)
         && button.getWantsKeyboardFocus())
     {
-        g.setColour (accent.withAlpha (0.6f));
+        g.setColour (accent.withAlpha (theme::alpha::line));
         g.strokePath (p, juce::PathStrokeType (1.0f));
     }
 }
@@ -2222,7 +2236,7 @@ void LookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, 
     fillRounded (g, bounds, radius::md, own == bg4 ? look.fill : hover ? bg5 : own);
 
     if ((box.hasKeyboardFocus (true) || box.getProperties().contains ("lynxSnapshotFocus")) && box.getWantsKeyboardFocus())
-        outlineRounded (g, bounds, radius::md, accent.withAlpha (0.7f));
+        outlineRounded (g, bounds, radius::md, accent.withAlpha (theme::alpha::bold));
     else if (const auto rim = box.findColour (juce::ComboBox::outlineColourId); ! rim.isTransparent() && rim != borderStrong)
         outlineRounded (g, bounds, radius::md, rim);
     else if (own == bg4 || rim == borderStrong) // (Settings' boxes asked for borderStrong, 1.4:1: the 3:1 outline)
@@ -3123,7 +3137,7 @@ void LookAndFeel::drawProgressBar (juce::Graphics& g, juce::ProgressBar& bar, in
     {
         const auto t = (float) std::fmod (juce::Time::getMillisecondCounterHiRes() / 1200.0, 1.0);
         fillRounded (g, r.withWidth (r.getWidth() * 0.3f).withX (r.getX() + (r.getWidth() * 1.3f) * t - r.getWidth() * 0.3f), r.getHeight() / 2,
-                     accent.withAlpha (0.8f));
+                     accent.withAlpha (theme::alpha::strong));
     }
 
     if (textToShow.isNotEmpty())

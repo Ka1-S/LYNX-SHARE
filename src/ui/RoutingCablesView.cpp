@@ -218,9 +218,9 @@ void RoutingCablesView::paint (juce::Graphics& g)
         auto colourOf = [&] {
             switch (c.cable.kind)
             {
-                case routecables::Kind::master: return colour::accent.withAlpha (0.55f);
+                case routecables::Kind::master: return colour::accent.withAlpha (theme::alpha::line);
                 case routecables::Kind::send: return colour::accent.withAlpha (0.55f + 0.45f * juce::jlimit (0.0f, 1.0f, c.cable.level));
-                case routecables::Kind::sidechain: return colour::accent.withAlpha (0.9f);
+                case routecables::Kind::sidechain: return colour::accent.withAlpha (theme::alpha::strong);
                 case routecables::Kind::receive: return colour::info.withAlpha (0.55f + 0.45f * juce::jlimit (0.0f, 1.0f, c.cable.level));
                 case routecables::Kind::sidechainIn: return colour::info.withAlpha (0.9f);
                 case routecables::Kind::plays: return colour::textSecondary.withAlpha (0.8f);

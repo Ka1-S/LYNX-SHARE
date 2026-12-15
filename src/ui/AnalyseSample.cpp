@@ -254,7 +254,7 @@ public:
         g.fillRoundedRectangle (r, 3.0f);
         if (excerptTo > excerptFrom)
         {
-            g.setColour (accentMuted.withAlpha (0.6f));
+            g.setColour (accentMuted.withAlpha (theme::alpha::line));
             g.fillRect (r.withLeft (r.getX() + (float) excerptFrom * r.getWidth()).withRight (r.getX() + (float) excerptTo * r.getWidth()).reduced (0.0f, 1.0f));
         }
         if (! peaks.empty())

@@ -247,9 +247,9 @@ void PatternBlocksView::paint (juce::Graphics& g)
         // the Select tool's box, the Zoom tool's range and the Slice tool's cut
         if (! band.isEmpty())
         {
-            g.setColour (colour::accent.withAlpha (0.12f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::faint));
             g.fillRect (band);
-            g.setColour (colour::accent.withAlpha (0.8f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::strong));
             g.drawRect (band, 1);
         }
         if (drag == Drag::slice && sliceTick >= 0)
@@ -259,7 +259,7 @@ void PatternBlocksView::paint (juce::Graphics& g)
             g.setColour (colour::accent);
             if (r >= 0)
                 g.fillRect (juce::Rectangle<float> (x - 0.75f, (float) rowTop (r), 1.5f, (float) rowHeight));
-            g.setColour (colour::accent.withAlpha (0.35f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::fill));
             g.fillRect (juce::Rectangle<float> (x - 0.5f, (float) grid.getY(), 1.0f, (float) grid.getHeight()));
         }
 

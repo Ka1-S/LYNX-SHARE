@@ -275,7 +275,7 @@ public:
         draw (false);
         draw (true);
         // the window's top edge over the keys
-        g.setColour (theme::colour::accent.withAlpha (0.8f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::strong));
         g.fillRect (0, 0, getWidth(), 2);
     }
 
@@ -408,7 +408,7 @@ public:
                 fill = theme::colour::accent.withMultipliedBrightness (0.7f + 0.3f * held->second);
             g.setColour (fill);
             g.fillRoundedRectangle (box, 6.0f);
-            g.setColour (root ? theme::colour::accent.withAlpha (0.7f) : theme::colour::borderStrong);
+            g.setColour (root ? theme::colour::accent.withAlpha (theme::alpha::bold) : theme::colour::borderStrong);
             g.drawRoundedRectangle (box, 6.0f, 1.0f);
             if (! labels || note < 0)
                 continue;

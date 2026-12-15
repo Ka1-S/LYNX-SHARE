@@ -1,0 +1,14 @@
+# audit-consistency.py exceptions (round 190zg-c): metric<TAB>file regex<TAB>reason. Listed by the audit, not counted.
+# C10: plugin faces draw FL-like art (gradients, glows, blooms) in the accent at many alphas; they are art, not UI tints.
+C10	src/ui/PluginArt\w*\.inc$	plugin face art (FL-exact looks)
+C10	src/ui/PluginSkin\.(cpp|h)$	plugin face art (FL-exact looks)
+C10	src/ui/PluginStyles\.inc$	plugin face art (FL-exact looks)
+C10	src/ui/PluginEditors\w*\.(cpp|inc|h)$	plugin face art (FL-exact looks)
+C10	src/ui/\w*Editors?\w*\.(cpp|inc|h)$	plugin editors (FL-exact faces)
+C10	src/ui/Controllers164\.cpp$	FL's controller plugin faces
+# C5: Live's own wording in the Clip-launch views (Live 12: "Freeze Track" / "Unfreeze Track", Device View "Fold" / "Unfold")
+C5	src/ui/ClipGridComponent\.cpp$	Live-exact (Session view track menu: Freeze Track / Unfreeze Track)
+C5	src/ui/DetailView\.cpp$	Live-exact (Device View: Fold / Unfold)
+C5	src/ui/RackEditor\.cpp$	Live-exact (rack chain: Fold / Unfold)
+C5	src/ui/PlaylistComponent\.cpp$	Live-exact (addLiveTrackItems, Clip-launch only: Freeze Track / Unfreeze Track)
+C5	src/ui/SessionMixer\.cpp$	Live-exact (return send menu: Enable Send / Disable Send, capture cliplaunch190kc live-return-send-on.png)

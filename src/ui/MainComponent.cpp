@@ -371,7 +371,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     addChildComponent (updateBar);
     addChildComponent (remoteControlBar);
     remoteControlBar.setFont (theme::font (theme::type::small, true));
-    remoteControlBar.setColour (juce::Label::backgroundColourId, theme::colour::accent.withAlpha (0.16f));
+    remoteControlBar.setColour (juce::Label::backgroundColourId, theme::colour::accent.withAlpha (theme::alpha::wash));
     remoteControlBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     remoteControlBar.setJustificationType (juce::Justification::centredLeft);
     updateBar.onVisibilityChanged = [this] { resized(); };
@@ -1196,7 +1196,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // matter while working (playing, recording, metronome, recording options)
     {
         using namespace theme;
-        const auto onWash = colour::accent.withAlpha (0.24f), onIcon = colour::accentHover; // (round 170e3: a clearer "on")
+        const auto onWash = colour::accent.withAlpha (theme::alpha::tint), onIcon = colour::accentHover; // (round 170e3: a clearer "on")
         for (auto* b : { &playButton, &stopButton, &recordButton, &patternModeButton, &songModeButton })
             b->setFlat (true);
         playButton.setOnColour (onWash);
@@ -9068,7 +9068,7 @@ void MainComponent::updateTransportStates (bool playing)
         shownPause = pause;
         playButton.setIcon (pause ? Icon::pause : Icon::play);
         playButton.setIconColourWhenOn (pause ? theme::colour::ledOn : theme::colour::accentHover);
-        playButton.setOnColour (pause ? juce::Colours::black.withAlpha (0.22f) : theme::colour::accent.withAlpha (0.24f)); // (FL: a dark pressed fill)
+        playButton.setOnColour (pause ? juce::Colours::black.withAlpha (0.22f) : theme::colour::accent.withAlpha (theme::alpha::tint)); // (FL: a dark pressed fill)
     }
     const auto recording = engine.isRecording();
     auto lit = recording;
@@ -9343,7 +9343,7 @@ void MainComponent::TempoDisplay::paint (juce::Graphics& g)
 
     if (dragging)
     {
-        g.setColour (colour::accent.withAlpha (0.6f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::line));
         g.drawRoundedRectangle (area.reduced (0.5f), radius::md, 1.0f);
     }
 

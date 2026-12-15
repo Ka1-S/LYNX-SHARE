@@ -95,6 +95,30 @@ inline juce::Colour audioClip { 0xff5a87b8 };
 inline juce::Colour defaultTrack { 0xff485156 };
 } // namespace colour
 
+// Round 190zg-c (audit C10, K-consistency adb1b3 / K-theme 5a2caf): ONE scale of accent alphas, so a tint of the accent
+// is one of a few steps instead of 38 hand-picked values. accent.withAlpha (alpha::wash) etc.; the steps are variables
+// because the High contrast preset lifts the faint ones (setAlphaScaleFor). Each step sits within 0.05 of the values it
+// replaced (the default look moves by at most that much alpha where a value was not a step already).
+namespace alpha
+{
+namespace base
+{
+inline constexpr float faint = 0.10f, wash = 0.18f, tint = 0.25f, fill = 0.35f, half = 0.45f, line = 0.55f, bold = 0.70f,
+                       strong = 0.85f;
+}
+inline float faint = base::faint;   // hover tints, row washes, glows
+inline float wash = base::wash;     // a selected row's or a lit area's tint (= selectionFill's 0x2e)
+inline float tint = base::tint;     // a pressed / armed fill
+inline float fill = base::fill;     // a selected region, ghost notes, a range fill
+inline float half = base::half;     // a secondary mark
+inline float line = base::line;     // an outline or a line drawn in the accent, dimmed
+inline float bold = base::bold;     // a strong outline
+inline float strong = base::strong; // nearly the accent itself (a cursor, a current row)
+// the steps for a palette: base, or (a high-contrast background, ThemePalette's highContrastLuminance) the faint three
+// lifted so a tint still reads on pure black
+void setScaleFor (bool highContrast) noexcept;
+} // namespace alpha
+
 // Issue #454 (round 190wm, audit 190wd C1): a colour given to a control once (IconButton's on / icon colours) that may be
 // one of the accent family. Kept as its role (+ alpha) and resolved when painted, so a live change of the accent reaches
 // buttons built before it; any other colour stays as given. The default (red) look is the same.

@@ -529,7 +529,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     chordBubble.setFont (theme::font (theme::type::body, true));
     chordBubble.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     chordBubble.setColour (juce::Label::backgroundColourId, theme::colour::bg4.withAlpha (0.94f));
-    chordBubble.setColour (juce::Label::outlineColourId, theme::colour::accent.withAlpha (0.8f));
+    chordBubble.setColour (juce::Label::outlineColourId, theme::colour::accent.withAlpha (theme::alpha::strong));
     chordBubble.setInterceptsMouseClicks (false, false);
     addChildComponent (chordBubble);
 
@@ -2098,7 +2098,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
         if (const auto handle = stretchHandle(); ! handle.isEmpty() && (drag == Drag::none || drag == Drag::stretch))
         {
             const auto lit = hover.stretch || drag == Drag::stretch;
-            g.setColour (lit ? accentHover : accent.withAlpha (0.85f));
+            g.setColour (lit ? accentHover : accent.withAlpha (theme::alpha::strong));
             g.fillRoundedRectangle (handle, 3.0f);
             g.setColour (onAccent.withAlpha (0.9f));
             g.fillRect (handle.getCentreX() - 2.0f, handle.getY() + 5.0f, 1.0f, handle.getHeight() - 10.0f);
@@ -2106,7 +2106,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
 
             if (lit) // the stretched span, from the anchor to the handle
             {
-                g.setColour (accent.withAlpha (0.5f));
+                g.setColour (accent.withAlpha (theme::alpha::line));
                 const auto x0 = (float) tickToX ((double) (drag == Drag::stretch ? stretchAnchor : 0));
                 if (drag == Drag::stretch)
                     g.drawVerticalLine ((int) x0, (float) grid.getY(), (float) grid.getBottom());
@@ -2128,9 +2128,9 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 if (rows.shown (k))
                 {
                     const auto r = juce::Rectangle<float> (x, (float) keyToY (k) + 1.0f, w, (float) rowHeight - 2.0f);
-                    g.setColour (accent.withAlpha (0.16f));
+                    g.setColour (accent.withAlpha (theme::alpha::wash));
                     g.fillRoundedRectangle (r, 2.0f);
-                    g.setColour (accent.withAlpha (0.85f));
+                    g.setColour (accent.withAlpha (theme::alpha::strong));
                     g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
                     top = juce::jmin (top, r.getY());
                     bottom = juce::jmax (bottom, r.getBottom());
@@ -2144,7 +2144,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                 const auto tag = juce::Rectangle<float> (x, top - 18.0f, (float) tw, 16.0f);
                 g.setColour (bg4.withAlpha (0.94f));
                 g.fillRoundedRectangle (tag, 3.0f);
-                g.setColour (accent.withAlpha (0.8f));
+                g.setColour (accent.withAlpha (theme::alpha::strong));
                 g.drawRoundedRectangle (tag.reduced (0.5f), 3.0f, 1.0f);
                 g.setColour (textPrimary);
                 g.drawText (degreeGhost.label, tag.toNearestInt(), juce::Justification::centred, false);
@@ -2221,7 +2221,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
                         held.lineTo (ex, y);
                     }
                     held.lineTo ((float) lane.getRight(), y);
-                    g.setColour (accent.withAlpha (0.85f));
+                    g.setColour (accent.withAlpha (theme::alpha::strong));
                     g.strokePath (held, juce::PathStrokeType (1.5f));
                     for (const auto& ev : events->events)
                         g.fillEllipse ((float) tickToX ((double) ev.tick) - 2.5f, yOf (ev.value) - 2.5f, 5.0f, 5.0f);
@@ -2360,7 +2360,7 @@ void PianoRollComponent::paint (juce::Graphics& g)
         if (timeFrom >= 0 && timeTo > timeFrom) // the time selection on the ruler
         {
             const auto x0 = (float) tickToX ((double) timeFrom), x1 = (float) tickToX ((double) timeTo);
-            g.setColour (accent.withAlpha (0.35f));
+            g.setColour (accent.withAlpha (theme::alpha::fill));
             g.fillRect (juce::Rectangle<float> (x0, (float) rulerTop, x1 - x0, (float) timelineHeight - 1.0f));
             g.setColour (accent);
             g.fillRect (juce::Rectangle<float> (x0, (float) rulerTop, x1 - x0, 2.0f));
@@ -5061,7 +5061,7 @@ void PianoRollComponent::refreshChannelBox()
             {
                 if (isItemHighlighted())
                 {
-                    g.setColour (theme::colour::accent.withAlpha (0.35f));
+                    g.setColour (theme::colour::accent.withAlpha (theme::alpha::fill));
                     g.fillRect (getLocalBounds());
                 }
                 g.setColour (theme::colour::textPrimary);
@@ -5389,7 +5389,7 @@ juce::PopupMenu PianoRollComponent::ghostChannelsMenu()
         {
             if (isItemHighlighted())
             {
-                g.setColour (theme::colour::accent.withAlpha (0.35f));
+                g.setColour (theme::colour::accent.withAlpha (theme::alpha::fill));
                 g.fillRect (getLocalBounds());
             }
             auto area = getLocalBounds();
@@ -9300,7 +9300,7 @@ void PianoRollComponent::paintMpeTabFrame (juce::Graphics& g)
     // the ghost point on the hovered line, with its value (Live: "63", "15")
     if (mpeGhost.x >= 0.0f && g.clipRegionIntersects (mpeGhostBounds()))
     {
-        g.setColour (accentHover.withAlpha (0.9f));
+        g.setColour (accentHover.withAlpha (theme::alpha::strong));
         g.drawEllipse (mpeGhost.x - 3.0f, mpeGhost.y - 3.0f, 6.0f, 6.0f, 1.2f);
         const juce::Rectangle<float> tag (mpeGhost.x + 4.0f, mpeGhost.y - 20.0f, 26.0f, 14.0f);
         g.setColour (bg0.withAlpha (0.9f));

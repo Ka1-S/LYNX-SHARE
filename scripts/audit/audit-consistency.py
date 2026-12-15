@@ -100,29 +100,97 @@ def norm_alpha(v: str) -> str:
         return v
 
 
-def measure(src: dict) -> list[dict]:
+def strip_comments(text: str) -> str:
+    """// line comments and /* */ blocks blanked (strings kept; a '//' inside a string literal is rare in these files)."""
+    text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+    return re.sub(r'^((?:[^"/\n]|"(?:[^"\\\n]|\\.)*"|/(?!/))*)//[^\n]*', r"\1", text, flags=re.M)
+
+
+def load_exceptions(path: Path | None) -> list[tuple[str, str, str]]:
+    """metric<TAB>file regex<TAB>reason lines (# comments): listed, not counted (round 190zg-c)."""
+    out = []
+    if path and path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                parts = line.split("\t")
+                if len(parts) >= 2:
+                    out.append((parts[0].strip(), parts[1].strip(), parts[2].strip() if len(parts) > 2 else ""))
+    return out
+
+
+# test-only sources (self-test checks, shot tools): no user-facing colour (round 190zg-c)
+TEST_SRC = re.compile(r"src/(?:\w*Check\w*|\w*Shot\w*|\w*Selftest\w*)\.(?:inc|cpp|h)$")
+
+
+def measure(src: dict, exceptions: list | None = None) -> list[dict]:
     m = []
+    exceptions = exceptions or []
+
+    def except_for(mid: str, files: dict) -> dict:
+        rx = [re.compile(f) for x, f, _ in exceptions if x == mid]
+        return {f: t for f, t in files.items() if not any(r.search(f) for r in rx)}
+
+    ui_src = {f: t for f, t in src.items() if not TEST_SRC.search(f)}
+    code_src = {f: strip_comments(t) for f, t in ui_src.items()}
+    ui_code = code_src
 
     def add(mid, title, value, target, per, detail="", op="<="):
         at = value <= target if op == "<=" else value == target
         m.append({"id": mid, "title": title, "value": value, "target": target, "at_target": at, "detail": detail,
                   "files": per.most_common(6)})
 
-    n, per = count_re(src, r"\.set(?:On|Icon|Text|Off)\w*Colour\w*\s*\([^;\n]*colour::accent", skip=r"ui/Theme(Settings)?\.cpp$")
-    n2, per2 = count_re(src, r"\b\w+(?:Colour|colour_)\s*=\s*(?:lynx::)?(?:theme::)?colour::accent\w*\s*[;,)]")
-    add("C1", "accent colours copied into members / setters", n + n2, 0, per + per2)
+    # round 190zg-c: IconButton's colour setters keep a colour ROLE since issue #454 (round 190wm: Icons.cpp stores
+    # theme::LiveColour::of (c)), so a live accent change reaches them: those setters are not copies. Any other setter is.
+    icons = src.get("src/ui/Icons.cpp", "")
+    keeping = set(re.findall(r"void IconButton::(set\w*Colour\w*)\s*\(juce::Colour \w+\)\s*\{\s*\w+\s*=\s*theme::LiveColour::of", icons))
+    setter = r"set(?:On|Icon|Text|Off)\w*Colour\w*"
+    if keeping:
+        setter = r"(?!(?:" + "|".join(sorted(keeping)) + r")\b)" + setter
+    n, per = count_re(ui_src, r"\." + setter + r"\s*\([^;\n]*colour::accent", skip=r"ui/Theme(Settings)?\.cpp$")
+    n2, per2 = count_re(ui_src, r"\b\w+(?:Colour|colour_)\s*=\s*(?:lynx::)?(?:theme::)?colour::accent\w*\s*[;,)]")
+    add("C1", "accent colours copied into members / setters", n + n2, 0, per + per2,
+        f"role-keeping setters not counted: {', '.join(sorted(keeping))}" if keeping else "")
 
-    vals, per = distinct_re(src, r"0x[fF]{2}([0-9a-fA-F]{6})\b", r"[Cc]lip|[Oo]verload|[Oo]ver\b|meterClip", red)
-    vals2, per2 = distinct_re(src, r"Colour\s*\(\s*0x[fF]{2}([0-9a-fA-F]{6})", r"[Cc]lip|[Oo]verload", red)
+    # (round 190zg-c: code only, not comments; "\bover\b", so "accentHover" is no clip line)
+    vals, per = distinct_re(except_for("C2", code_src), r"0x[fF]{2}([0-9a-fA-F]{6})\b", r"[Cc]lip|[Oo]verload|\b[Oo]ver\b|meterClip", red)
+    vals2, per2 = distinct_re(except_for("C2", code_src), r"Colour\s*\(\s*0x[fF]{2}([0-9a-fA-F]{6})", r"[Cc]lip|[Oo]verload", red)
     allv = sorted(vals | vals2)
     add("C2", "distinct clip / overload reds", len(allv), 1, per + per2, ", ".join(allv[:12]))
 
-    n, per = count_re(src, r"\bcrimson\b")
-    n2, per2 = count_re(src, r"0x[fF]{2}(?:6e252b|8a2d33)\b", re.I)
-    add("C3", "fixed reds acting as accent", n + n2, 0, per + per2)
+    # round 190zg-c: skin::colour::crimson is the accent's ROLE since issue #454 / round 190yn (PluginSkin.h:
+    # LiveColour::ofRole (Role::accent, ...)): it follows the theme, so its uses are the accent, not a fixed red
+    skin = src.get("src/ui/PluginSkin.h", "")
+    crimson_is_role = re.search(r"crimson\s*=\s*theme::LiveColour::ofRole\s*\(\s*theme::LiveColour::Role::accent", skin) is not None
+    n, per = (0, Counter()) if crimson_is_role else count_re(ui_code, r"\bcrimson\b")
+    n2, per2 = count_re(ui_code, r"0x[fF]{2}(?:6e252b|8a2d33)\b", re.I)
+    add("C3", "fixed reds acting as accent", n + n2, 0, per + per2, "crimson = the accent role (190yn)" if crimson_is_role else "")
 
-    n, per = count_re(src, r'\?\s*(?:tr|TRANS)\s*\(\s*"(?:Un(?:mute|freeze|fold|solo|lock|hide)|Remove from favou?rites|Fold|Freeze|Mute|Show|Hide)[^"]*"\s*\)\s*:\s*(?:tr|TRANS)\s*\(')
-    add("C5", "menu toggles reworded (one name + tick rule, #429)", n, 0, per)
+    # round 190zg-c: a menu ITEM (addItem) whose two texts are a state and its negation (Mute / Unmute, Fold / Unfold,
+    # Show / Hide, Add to / Remove from, Enable / Disable): #429's rule wants one name + a tick there. Buttons, tooltips,
+    # hints and titles that change with a state are not menu toggles, and an action pair where the second text only
+    # names more targets ("Unfreeze" / "Unfreeze selected channels") is no rewording
+    pairs = [("un", ""), ("show", "hide"), ("add to", "remove from"), ("enable", "disable"), ("fold", "unfold")]
+
+    def negation(a: str, b: str) -> bool:
+        a, b = a.lower().strip(), b.lower().strip()
+        for x, y in ((a, b), (b, a)):
+            if x.startswith("un") and x[2:].split(" ")[0] == y.split(" ")[0] and x[2:].split(" ")[1:] == y.split(" ")[1:]:
+                return True
+            for p1, p2 in pairs[1:]:
+                if x.startswith(p1) and y.startswith(p2) and x[len(p1):].strip() == y[len(p2):].strip():
+                    return True
+        return False
+
+    toggle = re.compile(r'addItem\s*\(\s*\(?\s*[^;?]*?\?\s*(?:tr|TRANS|trc)\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)\s*:\s*(?:tr|TRANS|trc)\s*\(\s*"((?:[^"\\]|\\.)*)"', re.S)
+    per, listed = Counter(), Counter()
+    exc = [re.compile(f) for x, f, _ in exceptions if x == "C5"]
+    for f, text in code_src.items():
+        for mt in toggle.finditer(text):
+            a, b = (re.sub(r"^@[^:]*:\s*", "", t) for t in (mt.group(1), mt.group(2)))
+            if negation(a, b):
+                (listed if any(r.search(f) for r in exc) else per)[f] += 1
+    add("C5", "menu toggles reworded (one name + tick rule, #429)", sum(per.values()), 0, per,
+        f"exceptions (Live-exact wording) {sum(listed.values())}: " + ", ".join(f"{k} {v}" for k, v in listed.items()) if listed else "")
 
     keys = r"(?:Ctrl|Alt|Shift|Cmd|Del|Delete|Ins|Insert|F[0-9]{1,2}|Enter|Esc|Tab|Space|Home|End|PgUp|PgDn|Backspace)"
     n, per = count_re(src, r'"[^"\n]*\\t' + keys + r'[^"\n]*"')
@@ -155,9 +223,14 @@ def measure(src: dict) -> list[dict]:
     allv = sorted(vals | vals2, key=lambda s: int(s))
     add("C9", "distinct fade / animation durations (ms)", len(allv), 4, per + per2, ", ".join(allv))
 
-    vals, per = distinct_re(src, r"accent\w*\s*\.withAlpha\s*\(\s*([0-9.]+f?)\s*\)")
+    # round 190zg-c: theme::alpha is the accent-alpha scale (ui/Theme.h); literals are what bypasses it. 0 (the
+    # transparent end of a gradient) is no tint and not counted; plugin faces (FL-exact art) are exceptions
+    scale = re.findall(r"\b(\w+)\s*=\s*([0-9.]+)f", re.search(r"namespace alpha\s*\{\s*namespace base\s*\{(.*?)\}", src.get("src/ui/Theme.h", ""), re.S).group(1)) \
+        if re.search(r"namespace alpha\s*\{\s*namespace base", src.get("src/ui/Theme.h", "")) else []
+    vals, per = distinct_re(except_for("C10", ui_code), r"accent\w*\s*\.withAlpha\s*\(\s*([0-9.]+f?)\s*\)", None, lambda v: float(v.rstrip("fF")) > 0)
     allv = sorted({norm_alpha(v) for v in vals}, key=float)
-    add("C10", "distinct accent alphas", len(allv), 4, per, ", ".join(allv))
+    add("C10", "distinct accent alphas (literals outside theme::alpha)", len(allv), 4, per,
+        (f"scale {len(scale)} steps; " if scale else "") + ", ".join(allv))
 
     n, per = count_re(src, r"(?:theme::font|FontOptions|juce::Font|setFont|\bfont)\s*\(\s*[0-9]+(?:\.[0-9]+)?f?\s*[,)]",
                       skip=r"ui/Theme\.(cpp|h)$")
@@ -205,9 +278,11 @@ def score(metrics: list[dict]) -> tuple[int, float]:
     return (10 if share >= 0.999 else 8 if share >= 0.8 else 6 if share >= 0.5 else 4), share
 
 
-def main_run(repo: Path, root: Path, prev: str | None, card: bool, files: bool, write: bool = True) -> dict:
+def main_run(repo: Path, root: Path, prev: str | None, card: bool, files: bool, write: bool = True,
+             exceptions: str | None = None) -> dict:
     src = load_sources(repo)
-    metrics = measure(src)
+    exc_path = Path(exceptions) if exceptions else repo / "scripts/audit/consistency-exceptions.tsv"
+    metrics = measure(src, load_exceptions(exc_path))
     sc, share = score(metrics)
     build, date = al.git_build(repo), al.today()
     old = {}
@@ -242,7 +317,9 @@ def selftest() -> None:
         repo = t.tmp / "repo"
         (repo / "src/ui").mkdir(parents=True)
         (repo / "src/ui/A.cpp").write_text(
-            'g.setColour (juce::Colour (0xffff3b3f)); // clip\n'
+            'auto clipLamp = juce::Colour (0xffff3b3f);\n'
+            'g.setColour (juce::Colour (0xfff2545a)); // accentHover: no clip line (comment only)\n'
+            'g.setColour (colour::accent.withAlpha (theme::alpha::wash)); g.setColour (colour::accent.withAlpha (0.0f));\n'
             'auto overload = juce::Colour (0xffe03c3c); // clip lamp\n'
             'm.addItem (1, "Cut\\tCtrl+X");\n'
             'b.setTooltip (tr ("Cut (Ctrl+X)"));\n'
@@ -282,11 +359,12 @@ def main() -> None:
     ap.add_argument("--card-lines", action="store_true")
     ap.add_argument("--files", action="store_true", help="print the top files per metric")
     ap.add_argument("--no-write", action="store_true", help="print only")
+    ap.add_argument("--exceptions", help="metric<TAB>file regex<TAB>reason TSV (default: scripts/audit/consistency-exceptions.tsv)")
     al.add_common_args(ap)
     a = ap.parse_args()
     if a.selftest:
         selftest()
-    main_run(Path(a.repo), Path(a.root), a.prev, a.card_lines, a.files, not a.no_write)
+    main_run(Path(a.repo), Path(a.root), a.prev, a.card_lines, a.files, not a.no_write, a.exceptions)
 
 
 if __name__ == "__main__":

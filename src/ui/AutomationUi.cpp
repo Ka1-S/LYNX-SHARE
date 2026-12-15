@@ -1056,7 +1056,7 @@ public:
             const auto down = b == add && addMode;
             if (down) // FL: the + stays down, framed and lit
             {
-                g.setColour (colour::accent.withAlpha (0.18f));
+                g.setColour (colour::accent.withAlpha (theme::alpha::wash));
                 g.fillRoundedRectangle (r, 2.0f);
                 g.setColour (colour::accent);
                 g.drawRoundedRectangle (r, 2.0f, 1.0f);
@@ -2071,7 +2071,7 @@ public:
         addChildComponent (shape);
         sync.setButtonText (tr ("Sync"));
         sync.setTooltip (tr ("Tempo-synced (off: a rate in Hz)"));
-        sync.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent.withAlpha (0.6f));
+        sync.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent.withAlpha (theme::alpha::line));
         sync.onClick = [this] { edit ([] (Modulator& m) { m.sync = ! m.sync; }); };
         addChildComponent (sync);
         for (int r = 0; r < (int) std::size (modRates); ++r)
@@ -2102,7 +2102,7 @@ public:
         addChildComponent (source);
         unipolar.setButtonText (tr ("0..1"));
         unipolar.setTooltip (tr ("Unipolar: the modulator moves the value one way only (off: both ways)"));
-        unipolar.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent.withAlpha (0.6f));
+        unipolar.setColour (juce::TextButton::buttonOnColourId, theme::colour::accent.withAlpha (theme::alpha::line));
         unipolar.onClick = [this] { edit ([] (Modulator& m) { m.unipolar = ! m.unipolar; }); };
         addChildComponent (unipolar);
         remove.setButtonText (juce::String::fromUTF8 ("\xc3\x97"));
@@ -2445,7 +2445,7 @@ private:
                 {
                     const auto v = m.unipolar ? (m.steps[(std::size_t) k] + 1.0f) * 0.5f : m.steps[(std::size_t) k];
                     const auto y = yOf (v);
-                    g.setColour ((k / 4) % 2 == 0 ? colour::accent.withAlpha (0.75f) : colour::accent.withAlpha (0.5f));
+                    g.setColour ((k / 4) % 2 == 0 ? colour::accent.withAlpha (theme::alpha::bold) : colour::accent.withAlpha (theme::alpha::line));
                     g.fillRect (juce::Rectangle<float>::leftTopRightBottom (r.getX() + w * (float) k + 1.0f, juce::jmin (y, zero), r.getX() + w * (float) (k + 1) - 1.0f,
                                                                             juce::jmax (y, zero) + 1.0f));
                 }
