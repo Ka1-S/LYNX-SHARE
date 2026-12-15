@@ -21,6 +21,13 @@ void closeAll();
 // What the window's content shows at its default size (round 190bj, --snapshot), drawn off-screen with a native
 // Windows frame: `juceAspect` = the sizing before round 190bj (JUCE's ratio on the whole window: the editor cut off).
 juce::Image windowContentForSnapshot (AudioEngine& engine, int track, int slot, bool juceAspect);
+// Round 190yz (selftest): an FL Studio Mobile (Pocket) page made by makeProEditor: the parameters its elements hold over
+// every tab and state, the controls laid out on each tab, the text it shows for a parameter now, and a tab to show
+// (all false / empty for any other editor)
+bool pocketPageReport (juce::Component& editor, std::vector<int>& params, std::vector<int>& controlsPerPage);
+juce::String pocketShownText (juce::Component& editor, int param);
+void pocketShowPage (juce::Component& editor, int page);
+juce::StringArray pocketSqueezedCaptions(); // the page texts drawn under 80 % of their size ("text\tsmall|CUT\tscale")
 } // namespace ProEditorWindows
 
 // The editor alone (for --plugui); `demo` fills the displays with a synthetic signal.

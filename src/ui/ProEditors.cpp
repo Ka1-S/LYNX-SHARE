@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <map>
+#include <set> // (round 190yz: the Pocket pages' selftest report)
 #include <tuple>
 
 #include "core/WindowFit.h"
@@ -4158,6 +4159,7 @@ private:
 #include "ui/ProEditorsStrips.inc"
 #include "ui/ProEditorsStrike.inc" // round trans189d: Strike Shaper
 #include "ui/PocketEditors.inc"
+#include "ui/PocketEditors190yz.inc" // round 190yz: nine more FLM module pages
 
 // --- windows -------------------------------------------------------------------------------------------------
 std::unique_ptr<ProEditor> make (AudioEngine& engine, int track, int slot, bool demo)
@@ -4186,6 +4188,24 @@ std::unique_ptr<ProEditor> make (AudioEngine& engine, int track, int slot, bool 
         case EffectKind::pocketGate: return std::make_unique<PocketGateEditor> (engine, track, slot, demo);
         case EffectKind::pocketTapeDelay: return std::make_unique<PocketTapeDelayEditor> (engine, track, slot, demo);
         case EffectKind::pocketMultiFx: return std::make_unique<PocketMultiFxEditor> (engine, track, slot, demo);
+        case EffectKind::pocketCompressor: return std::make_unique<PocketCompressorEditor> (engine, track, slot, demo); // round 190yz
+        case EffectKind::pocketAutoduck: return std::make_unique<PocketAutoduckEditor> (engine, track, slot, demo);
+        case EffectKind::pocketFlanger: return std::make_unique<PocketFlangerEditor> (engine, track, slot, demo);
+        case EffectKind::pocketPhaser: return std::make_unique<PocketPhaserEditor> (engine, track, slot, demo);
+        case EffectKind::pocketSpacer: return std::make_unique<PocketSpacerEditor> (engine, track, slot, demo);
+        case EffectKind::pocketSpreader: return std::make_unique<PocketSpreaderEditor> (engine, track, slot, demo);
+        case EffectKind::pocketTremolo: return std::make_unique<PocketTremoloEditor> (engine, track, slot, demo);
+        case EffectKind::pocketWowFlutter: return std::make_unique<PocketWowFlutterEditor> (engine, track, slot, demo);
+        case EffectKind::pocketWaveshaper: return std::make_unique<PocketWaveshaperEditor> (engine, track, slot, demo);
+        case EffectKind::pocketComb: return std::make_unique<PocketCombEditor> (engine, track, slot, demo);
+        case EffectKind::pocketGraphicEq: return std::make_unique<PocketGraphicEqEditor> (engine, track, slot, demo);
+        case EffectKind::pocketMultiband: return std::make_unique<PocketMultibandEditor> (engine, track, slot, demo);
+        case EffectKind::pocketTapeStop: return std::make_unique<PocketTapeStopEditor> (engine, track, slot, demo);
+        case EffectKind::pocketEq: return std::make_unique<PocketEqEditor> (engine, track, slot, demo);
+        case EffectKind::pocketFilter: return std::make_unique<PocketFilterEditor> (engine, track, slot, demo);
+        case EffectKind::pocketReverb2: return std::make_unique<PocketReverb2Editor> (engine, track, slot, demo);
+        case EffectKind::pocketReverb: return std::make_unique<PocketReverbEditor> (engine, track, slot, demo, false);
+        case EffectKind::pocketReverbClassic: return std::make_unique<PocketReverbEditor> (engine, track, slot, demo, true);
         default: return nullptr;
     }
 }
@@ -4301,7 +4321,13 @@ bool handles (EffectKind kind) noexcept
            || kind == EffectKind::shellChannel || kind == EffectKind::strikeShaper
            || kind == EffectKind::pocketDistortion || kind == EffectKind::pocketLimiterClassic
            || kind == EffectKind::pocketLimiter || kind == EffectKind::pocketTranceDelay || kind == EffectKind::pocketLeveller
-           || kind == EffectKind::pocketGate || kind == EffectKind::pocketTapeDelay || kind == EffectKind::pocketMultiFx;
+           || kind == EffectKind::pocketGate || kind == EffectKind::pocketTapeDelay || kind == EffectKind::pocketMultiFx
+           || kind == EffectKind::pocketCompressor || kind == EffectKind::pocketAutoduck || kind == EffectKind::pocketFlanger // round 190yz
+           || kind == EffectKind::pocketPhaser || kind == EffectKind::pocketSpacer || kind == EffectKind::pocketSpreader
+           || kind == EffectKind::pocketTremolo || kind == EffectKind::pocketWowFlutter || kind == EffectKind::pocketWaveshaper
+           || kind == EffectKind::pocketComb || kind == EffectKind::pocketGraphicEq || kind == EffectKind::pocketMultiband
+           || kind == EffectKind::pocketTapeStop || kind == EffectKind::pocketEq || kind == EffectKind::pocketFilter
+           || kind == EffectKind::pocketReverb2 || kind == EffectKind::pocketReverb || kind == EffectKind::pocketReverbClassic;
 }
 
 void open (AudioEngine& engine, int track, int slot)
@@ -4362,6 +4388,28 @@ juce::Image windowContentForSnapshot (AudioEngine& engine, int track, int slot, 
 
 void close (int track, int slot) { windows().erase ({ track, slot }); }
 void closeAll() { windows().clear(); }
+
+bool pocketPageReport (juce::Component& editor, std::vector<int>& params, std::vector<int>& controlsPerPage) // round 190yz
+{
+    auto* pocket = dynamic_cast<PocketPanel*> (&editor);
+    if (pocket == nullptr) return false;
+    params = pocket->heldParams();
+    controlsPerPage = pocket->controlsPerPage();
+    return true;
+}
+juce::String pocketShownText (juce::Component& editor, int param)
+{
+    auto* pocket = dynamic_cast<PocketPanel*> (&editor);
+    return pocket != nullptr ? pocket->shownText (param) : juce::String();
+}
+void pocketShowPage (juce::Component& editor, int page)
+{
+    if (auto* pocket = dynamic_cast<PocketPanel*> (&editor)) pocket->showPage (page);
+}
+juce::StringArray pocketSqueezedCaptions()
+{
+    return PocketPanel::squeezedLabels();
+}
 } // namespace ProEditorWindows
 
 std::unique_ptr<juce::Component> makeProEditor (AudioEngine& engine, int track, int slot, bool demo)
