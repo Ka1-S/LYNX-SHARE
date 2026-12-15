@@ -310,6 +310,11 @@
         auto wanted = [&] (const juce::String& name) { return only.isEmpty() || only.contains (name.toLowerCase()) || only.contains (slug (name)); };
         juce::StringArray index { "kind\tslug\tname\tfile\twidth\theight\tnote" };
         auto made = 0, failed = 0;
+        // Round 190zj: LYNX_EDITORSHOT_PAINTS=<n>: each editor is painted n more times off screen after its shot, and the
+        // message thread's instructions per paint (the median; platform::ThreadInstructions, Linux) go to <outdir>/paint.tsv:
+        // the paint gate's measure for plugin editors (--paintbench draws the main views only)
+        const auto paints = juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORSHOT_PAINTS", {}).getIntValue();
+        juce::StringArray paintRows { "slug\twidth\theight\tinstructions_median\tpaints" };
         auto save = [&] (juce::Component& c, const juce::String& kind, const juce::String& name, const juce::String& note) {
             const auto id = kind + "-" + slug (name);
             if (c.getWidth() <= 0 || c.getHeight() <= 0)
@@ -320,6 +325,22 @@
             }
             const auto file = outdir.getChildFile (id + ".png");
             saveSnapshot (c, file.getFullPathName());
+            if (paints > 0)
+            {
+                const lynx::platform::ThreadInstructions counter;
+                std::vector<long long> counts;
+                for (int r = 0; r < paints; ++r)
+                {
+                    const auto i0 = counter.now();
+                    const auto image = lynx::shot::paint (c, lynx::theme::panel);
+                    const auto i1 = counter.now();
+                    if (i0 >= 0 && i1 >= i0 && image.isValid())
+                        counts.push_back (i1 - i0);
+                }
+                std::sort (counts.begin(), counts.end());
+                paintRows.add (id + "\t" + juce::String (c.getWidth()) + "\t" + juce::String (c.getHeight()) + "\t"
+                               + (counts.empty() ? juce::String ("-1") : juce::String ((juce::int64) counts[counts.size() / 2])) + "\t" + juce::String ((int) counts.size()));
+            }
             index.add (kind + "\t" + id + "\t" + name + "\t" + lynx::shot::file (file).getFileName() + "\t" + juce::String (c.getWidth()) + "\t"
                        + juce::String (c.getHeight()) + "\t" + note);
             ++made;
@@ -454,6 +475,8 @@
             save (*frame, "inst", name, "channel window");
         }
         outdir.getChildFile ("index.tsv").replaceWithText (index.joinIntoString ("\n") + "\n");
+        if (paints > 0)
+            outdir.getChildFile ("paint.tsv").replaceWithText (paintRows.joinIntoString ("\n") + "\n");
         outdir.getChildFile ("textfit.txt").replaceWithText (textFitLog().joinIntoString ("\n") + "\n");
         const auto log = juce::SystemStats::getEnvironmentVariable ("LYNX_TEXTFIT_LOG", {});
         if (log.isNotEmpty())
