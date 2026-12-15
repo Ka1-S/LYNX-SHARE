@@ -17,12 +17,15 @@
 # Runs on every push to main, wip/** and selftest/** (code changes only: docs, site and Markdown pushes skip it; a newer
 # push to the same branch cancels the older run, main keeps every run), and by hand (workflow_dispatch). A commit message
 # with "[check:round190us]" names the focused check. Read-only: contents: read, no secrets, no release.
+# Integration 190zi (190ze's CI list): the docs-only skip is the `changes` job's own git diff, not `paths-ignore`. GitHub
+# reads at most 300 changed files for a paths filter, so a push of an integration merge (more than 300 files) did not
+# start this workflow at all (int3035_190ze's 41fb8224ae: dispatched by hand). A push whose before-commit is unknown
+# (a new branch, a force push) runs everything.
 name: Windows self-test
 
 on:
   push:
     branches: [main, 'wip/**', 'selftest/**']
-    paths-ignore: ['website/**', 'docs/**', '**/*.md', 'store/**']
   workflow_dispatch:
     inputs:
       check:
@@ -43,8 +46,40 @@ env:
   JUCE_SHA256: 0effe9823a6fd8a4f98e5c08be7d308350e417b2d15dcf34011e778fefbbf005
 
 jobs:
+  # code=false only for a push whose every changed file is in website/, docs/, store/ or a Markdown file (the old
+  # paths-ignore list); the diff comes from git (trees only, no blobs), so it has no 300-file limit
+  changes:
+    name: Code changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: diff
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          code=true
+          if [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]] \
+             && git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+            n=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | wc -l)
+            other=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -cvE '^(website|docs|store)/|\.md$' || true)
+            echo "$n files changed, $other outside website/, docs/, store/ and Markdown"
+            [[ "$other" == 0 ]] && code=false
+          else
+            echo "no before-commit to compare with (event $GITHUB_EVENT_NAME): run"
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build LYNX.exe (release code generation)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
