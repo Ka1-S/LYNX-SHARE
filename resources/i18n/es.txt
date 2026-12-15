@@ -14815,3 +14815,6 @@ countries: es mx ar co cl pe ve
 "Time|Notes|16th|16th T|16th D" = "Tiempo|Notas|16th|16th T|16th D"
 "Low|Mid|High|Ultra" = "Baja|Media|Alta|Ultra"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Bass Mono" = "Graves mono"
+"Live balance" = "Balance de Live"

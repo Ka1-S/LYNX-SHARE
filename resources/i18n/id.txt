@@ -14818,3 +14818,6 @@ countries: id
 "Time|Notes|16th|16th T|16th D" = "Waktu|Not|16th|16th T|16th D"
 "Low|Mid|High|Ultra" = "Rendah|Sedang|Tinggi|Ultra"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Bass Mono" = "Bass mono"
+"Live balance" = "Balance Live"

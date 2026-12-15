@@ -14815,3 +14815,6 @@ countries: jp
 "Time|Notes|16th|16th T|16th D" = "時間|音符|16分|16分3連|付点16分"
 "Low|Mid|High|Ultra" = "低|中|高|最高"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Bass Mono" = "モノラル低域"
+"Live balance" = "Live バランス"

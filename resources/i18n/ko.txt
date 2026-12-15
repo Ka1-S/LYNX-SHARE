@@ -14815,3 +14815,6 @@ countries: kr
 "Time|Notes|16th|16th T|16th D" = "시간|음표|16분|16분 셋잇단|점16분"
 "Low|Mid|High|Ultra" = "낮음|중간|높음|최고"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Bass Mono" = "모노 저역"
+"Live balance" = "Live 밸런스"

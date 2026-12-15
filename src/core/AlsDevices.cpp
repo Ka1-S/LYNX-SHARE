@@ -503,6 +503,8 @@ std::optional<LiveUtility> liveUtilityOf (const EffectSlot& slot) noexcept
     LiveUtility u;
     if (std::abs (p[1] - 0.5f) > 1.0e-6f)
         return std::nullopt;
+    if (utilstage::stageUsed (p)) // (round 190yz: Live's own controls on the page, after the matrix: not read back here)
+        return std::nullopt;
     if (p[0] <= 0.0f)
     {
         u.mute = true;

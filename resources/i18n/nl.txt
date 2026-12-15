@@ -14815,3 +14815,6 @@ countries: nl be
 "Time|Notes|16th|16th T|16th D" = "Tijd|Noten|16e|16e T|16e P"
 "Low|Mid|High|Ultra" = "Laag|Midden|Hoog|Ultra"
 "Frz > Dly|Dly > Frz" = "Frz > Dly|Dly > Frz"
+# --- round 190yz: LYNX Utility, Live's balance law (toggle)
+"Bass Mono" = "Mono-bas"
+"Live balance" = "Live-balans"
