@@ -2420,11 +2420,12 @@ juce::String lv2Stamp (const juce::FileSearchPath& folders)
 class PluginHost::BackgroundScan final : public juce::Thread
 {
 public:
-    BackgroundScan (PluginHost& h, juce::FileSearchPath p, juce::StringArray f = {})
+    BackgroundScan (PluginHost& h, juce::FileSearchPath p, juce::StringArray f = {}, bool fastScan = false)
         : juce::Thread ("LYNX plugin scan"),
           host (h),
           paths (std::move (p)),
-          files (std::move (f))
+          files (std::move (f)),
+          fast (fastScan)
     {
     }
 
@@ -2442,7 +2443,7 @@ public:
             host.state.file = juce::File::createFileWithoutCheckingPath (file).getFileName();
             return ! threadShouldExit();
         };
-        const auto found = files.isEmpty() ? host.scan (paths, progress) : host.scanFiles (files, progress);
+        const auto found = fast ? host.fastScan (paths, progress) : files.isEmpty() ? host.scan (paths, progress) : host.scanFiles (files, progress);
         const std::scoped_lock lock (host.stateLock);
         host.state.running = false;
         host.state.found = found;
@@ -2455,6 +2456,7 @@ private:
     PluginHost& host;
     juce::FileSearchPath paths;
     juce::StringArray files; // a targeted scan of these files instead of the folders
+    bool fast = false;        // round 190zb_c: FL's fast scan of the folders
 };
 
 PluginHost::PluginHost (bool keep)
@@ -3210,6 +3212,116 @@ int PluginHost::scanFiles (const juce::StringArray& files, const std::function<b
     if (unsaved || saveUnchanged)
         save();
     return known.getNumTypes() - before;
+}
+
+namespace
+{
+bool hasVst3ModuleInfo (const juce::String& file)
+{
+    // (JUCE's VST3 format reads Contents/Resources/moduleinfo.json, else Contents/moduleinfo.json, and then loads nothing)
+    const juce::File bundle (file);
+    return bundle.isDirectory()
+           && (bundle.getChildFile ("Contents").getChildFile ("Resources").getChildFile ("moduleinfo.json").existsAsFile()
+               || bundle.getChildFile ("Contents").getChildFile ("moduleinfo.json").existsAsFile());
+}
+} // namespace
+
+int PluginHost::fastScan (const juce::FileSearchPath& paths, const std::function<bool (float, const juce::String&)>& progress)
+{
+    if (persistent)
+        jsfx::installPack();
+    juce::StringArray describe;
+    std::vector<std::string> unverified;
+    {
+        const std::scoped_lock lock (scanLock);
+        stopScan = false;
+        for (const auto& file : listPluginFiles (formats, paths, false)) // (LV2: its describing child loads the binaries)
+        {
+            if (stopScan || (progress && ! progress (0.0f, file)))
+                break;
+            if (known.getBlacklistedFiles().contains (file))
+                continue;
+            for (auto* format : formats.getFormats())
+            {
+                if (! format->canScanForPlugins() || ! format->fileMightContainThisPluginType (file))
+                    continue;
+                if (! known.isListingUpToDate (file, *format) && ! listedInside (known, *format, file) && ! emptyScanIsCurrent (file))
+                {
+                    const auto kind = scanpolicy::fastScanKind (format->getName().toStdString(), format->getName() == "VST3" && hasVst3ModuleInfo (file));
+                    if (kind == scanpolicy::FastScanKind::describe)
+                        describe.add (file);
+                    else
+                        unverified.push_back (file.toStdString());
+                }
+                break;
+            }
+        }
+    }
+    if (! stopScan && ! describe.isEmpty())
+        scanFiles (describe, progress, false);
+    if (persistent)
+    {
+        const std::scoped_lock lock (unverifiedLock);
+        // (a full list each time: the files a later verifying scan described or failed drop out in unverifiedFiles())
+        safewrite::replaceWithText (settingsFolder().getChildFile ("plugins-unverified.txt"), lynx::utf8text::toJuce (scanpolicy::unverifiedText (unverified)), false,
+                                    false, "\n");
+    }
+    return describe.size() + (int) unverified.size();
+}
+
+void PluginHost::startBackgroundFastScan (const juce::FileSearchPath& paths)
+{
+    if (backgroundScan().running)
+        return;
+    background = nullptr;
+    {
+        const std::scoped_lock lock (stateLock);
+        state.running = true;
+        state.progress = 0.0f;
+        state.found = 0;
+        state.file = {};
+    }
+    background = std::make_unique<BackgroundScan> (*this, paths, juce::StringArray(), true);
+    background->startThread (juce::Thread::Priority::low);
+}
+
+juce::StringArray PluginHost::unverifiedFiles() const
+{
+    if (! persistent)
+        return {};
+    std::vector<std::string> files;
+    {
+        const std::scoped_lock lock (unverifiedLock);
+        files = scanpolicy::parseUnverified (settingsFolder().getChildFile ("plugins-unverified.txt").loadFileAsString().toStdString());
+    }
+    juce::StringArray listed;
+    for (const auto& t : known.getTypes())
+        listed.add (t.fileOrIdentifier);
+    const auto failed = known.getBlacklistedFiles();
+    juce::StringArray out;
+    for (const auto& f : files)
+    {
+        const auto file = lynx::utf8text::toJuce (f);
+        if (! listed.contains (file) && ! failed.contains (file) && juce::File::createFileWithoutCheckingPath (file).exists())
+            out.add (file);
+    }
+    return out;
+}
+
+bool PluginHost::verifyPlugins() const
+{
+    return ! persistent || settingsFolder().getChildFile ("plugin-scan.txt").loadFileAsString().trim() != "verify=0";
+}
+
+void PluginHost::setVerifyPlugins (bool on)
+{
+    if (! persistent)
+        return;
+    const auto file = settingsFolder().getChildFile ("plugin-scan.txt");
+    if (on)
+        file.deleteFile();
+    else
+        safewrite::replaceWithText (file, "verify=0\n");
 }
 
 void PluginHost::startBackgroundScanOfFiles (const juce::StringArray& files)
