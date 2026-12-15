@@ -1,6 +1,7 @@
 #include "engine/DllAsioDevice.h"
 #include "engine/SafeParse.h"
 #include "engine/DeviceGuard.h" // round 190rp
+#include "core/DeviceGuardRules.h" // round 190yw: which device types
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #if JUCE_WINDOWS
@@ -674,9 +675,11 @@ namespace lynx
 void LynxDeviceManager::createAudioDeviceTypes (juce::OwnedArray<juce::AudioIODeviceType>& types)
 {
     addPlatformTypes (types);
-    // round 190rp (crash group G1): an ASIO driver that never returns from its open hung LYNX at every start
+    // round 190rp (crash group G1): an ASIO driver that never returns from its open hung LYNX at every start. Round 190yw
+    // (ledger F-deviceSetup): every type's devices are made and opened with the time limit, Windows Audio (WASAPI) and
+    // DirectSound too, but JACK, PipeWire and CoreAudio (core/DeviceGuardRules.h)
     for (int i = 0; i < types.size(); ++i)
-        if (types[i]->getTypeName() == "ASIO")
+        if (deviceguard::rules::covers (types[i]->getTypeName().toStdString()))
         {
             std::unique_ptr<juce::AudioIODeviceType> inner (types.removeAndReturn (i));
             types.insert (i, deviceguard::wrap (std::move (inner)).release());

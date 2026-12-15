@@ -12,6 +12,7 @@
 #include "core/NoteRepeat.h"
 #include "core/PlaylistOps.h"
 #include "core/FlpExport.h"
+#include "core/FlGeneratorRanges.h"
 #include "core/FlpImport.h" // (round 190rm: flRawRange, the song-start values' ranges)
 #include "core/TrackVersions.h"
 #include "core/RackAutomation.h" // round 190ow (PAT-7: FL's channel order)
@@ -1002,6 +1003,7 @@ struct Converter
     // the FL slot (0..9) of each exported effect: (track, LYNX slot) → FL slot
     std::map<std::pair<int, int>, int> slotMap;
     std::map<std::pair<int, int>, std::string> slotPlugin; // → FL plugin name ("Fruity Wrapper" for hosted plugins)
+    int controllerLinksWritten = 0; // (round 190zb: live controller links written as FL's controller links)
     // round 190ot: slots written as FL's own plugin from LYNX's parameters (a Master look, the Simple layout's Duck):
     // their side input index is set by fixSideInputs as an imported state's is
     std::set<std::pair<int, int>> ownState;
@@ -1481,6 +1483,34 @@ struct Converter
     }
 
     // ---- automation targets ----
+    // FL's raw integer for value v of target t (control id `id`, FL value map `map`). (Round 190rm) a plugin parameter's
+    // value is the plugin's own integer (the import's flRawRange), not 0..65536: Thief's Fruity Balance volume went back as
+    // 52429 instead of 256 (205 times the level: FL rendered the exported song as full-scale noise / DC from its first
+    // sample). Round 190yw (issue #510): the pattern events (0xDF) take the same law as the song-start values (0xD8).
+    std::int32_t pluginRawValue (const AutomationTarget& t, flp::ControlId id, const std::function<float (float)>& map, float v) const
+    {
+        auto raw = rawValue (t, map ? map (v) : v, &song);
+        if ((t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::channelParam)
+            && id.param() >= flp::ControlId::pluginParamBase)
+        {
+            std::string plugin;
+            if (t.kind == AutomationTargetKind::effectParam)
+            {
+                if (const auto it = slotPlugin.find ({ t.index, t.slot }); it != slotPlugin.end())
+                    plugin = it->second;
+            }
+            else if (t.index >= 0 && t.index < (int) out.channels.size())
+                plugin = out.channels[(std::size_t) t.index].pluginName;
+            const auto grossBeat = plugin == "Gross Beat"; // (its own raw law, in rawValue)
+            if (const auto range = flRawRange (id, plugin); range && ! grossBeat && range->second > range->first)
+            {
+                const auto fl = std::clamp ((double) (map ? map (v) : v), 0.0, 1.0);
+                raw = (std::int32_t) std::lround ((double) range->first + fl * (double) (range->second - range->first));
+            }
+        }
+        return raw;
+    }
+
     std::optional<flp::ControlId> controlFor (const AutomationTarget& t, std::function<float (float)>* valueMap = nullptr) const
     {
         flp::ControlId id;
@@ -1539,7 +1569,16 @@ struct Converter
                     const auto kind = song.channels[(std::size_t) t.index].instrument;
                     if (kind == InstrumentKind::soundfont || kind == InstrumentKind::dashboard || kind == InstrumentKind::voltage)
                         return std::nullopt;
-                    if (kind == InstrumentKind::threeosc && (t.param == 110 || t.param == 111))
+                    // round 190zb (issue #510): a GMS of engine revision 19 on names its parameters by LYNX's own numbers
+                    // (its state floats; the import translates FL's): back to FL's ProcessParam number, none = no lane
+                    const auto& channel = song.channels[(std::size_t) t.index];
+                    const auto gmsLynxNumbers = kind == InstrumentKind::gms && channel.engineRev >= 19
+                                                && ! (channel.modelParams.size() == 1 && channel.modelParams[0] == 1.0f);
+                    if (gmsLynxNumbers && flgen::gmsToFl (t.param) < 0)
+                        return std::nullopt;
+                    if (gmsLynxNumbers)
+                        id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + flgen::gmsToFl (t.param));
+                    else if (kind == InstrumentKind::threeosc && (t.param == 110 || t.param == 111))
                         id.raw = ((std::uint32_t) t.index << 16) | (t.param == 110 ? 2u : 3u);
                     else
                         id.raw = ((std::uint32_t) t.index << 16) | (std::uint32_t) (flp::ControlId::pluginParamBase + t.param);
@@ -1781,8 +1820,9 @@ struct Converter
                         report.dropped.push_back ("Pattern '" + src.name + "': an event lane (its target has no FL equivalent)");
                     continue;
                 }
+                // (round 190yw, issue #510) a plugin parameter's events on the plugin's own integer, as its song-start value
                 for (const auto& e : lane.events)
-                    p.controlEvents.push_back ({ ticks (e.tick), *id, rawValue (lane.target, map ? map (e.value) : e.value, &song) });
+                    p.controlEvents.push_back ({ ticks (e.tick), *id, pluginRawValue (lane.target, *id, map, e.value) });
             }
             out.patterns.push_back (std::move (p));
         }
@@ -1828,7 +1868,32 @@ struct Converter
             const auto& src = song.automations[(std::size_t) a];
             if (src.isLive())
             {
-                report.dropped.push_back ("Automation '" + src.name + "': a live controller link");
+                // Round 190zb (audit G-flpExport 1624f3: Future House's 5 sidechain links were the clips left out): the
+                // import's reverse (FlpImport, project.controllerLinks) for the sources FL numbers as LYNX does: an
+                // Envelope Controller channel's output k, a Peak / Formula / X-Y(-Z) Controller slot's output k (FL's
+                // parameter k of the source plugin). A Control Surface / Dashboard (its own output order) stays out.
+                std::optional<flp::ControlId> source;
+                if (src.source.channel >= 0 && src.source.channel < (int) song.channels.size() && src.source.channel < (int) out.channels.size()
+                    && song.channels[(std::size_t) src.source.channel].instrument == InstrumentKind::controller
+                    && out.channels[(std::size_t) src.source.channel].pluginName == "Fruity Envelope Controller")
+                    source = flp::ControlId { ((std::uint32_t) src.source.channel << 16)
+                                              | (std::uint32_t) (flp::ControlId::pluginParamBase + src.source.output) };
+                else if (src.source.channel < 0 && src.source.track >= 0)
+                    if (const auto slot = slotMap.find ({ src.source.track, src.source.slot }); slot != slotMap.end())
+                    {
+                        const auto& plugin = slotPlugin.at ({ src.source.track, src.source.slot });
+                        if (plugin == "Fruity Peak Controller" || plugin == "Fruity Formula Controller" || plugin == "Fruity X-Y Controller"
+                            || plugin == "Fruity X-Y-Z Controller")
+                            source = flp::ControlId { mixerId (src.source.track, slot->second, flp::ControlId::pluginParamBase + src.source.output) };
+                    }
+                const auto target = source ? controlFor (src.target) : std::nullopt;
+                if (! source || ! target || src.source.output < 0)
+                {
+                    report.dropped.push_back ("Automation '" + src.name + "': a live controller link");
+                    continue;
+                }
+                out.controllerLinks.push_back ({ *source, *target });
+                ++controllerLinksWritten;
                 continue;
             }
             std::function<float (float)> map;
@@ -1949,34 +2014,14 @@ struct Converter
         }
         if (! automationChannel.empty())
             report.exact.push_back (std::to_string (automationChannel.size()) + " automation clips (points, curves, links)");
+        if (controllerLinksWritten > 0) // (round 190zb)
+            report.exact.push_back (std::to_string (controllerLinksWritten) + " controller links (Envelope / Peak / Formula / X-Y Controller)");
         for (const auto& v : song.initialValues)
         {
             std::function<float (float)> map;
             if (const auto id = controlFor (v.target, &map))
             {
-                auto raw = rawValue (v.target, v.value, &song);
-                // (round 190rm) a plugin parameter's song-start value is the plugin's own integer (the import's
-                // flRawRange), not 0..65536: Thief's Fruity Balance volume went back as 52429 instead of 256 (205 times
-                // the level: FL rendered the exported song as full-scale noise / DC from its first sample)
-                if ((v.target.kind == AutomationTargetKind::effectParam || v.target.kind == AutomationTargetKind::channelParam)
-                    && id->param() >= flp::ControlId::pluginParamBase)
-                {
-                    std::string plugin;
-                    if (v.target.kind == AutomationTargetKind::effectParam)
-                    {
-                        if (const auto it = slotPlugin.find ({ v.target.index, v.target.slot }); it != slotPlugin.end())
-                            plugin = it->second;
-                    }
-                    else if (v.target.index >= 0 && v.target.index < (int) out.channels.size())
-                        plugin = out.channels[(std::size_t) v.target.index].pluginName;
-                    const auto grossBeat = plugin == "Gross Beat"; // (its own raw law, in rawValue)
-                    if (const auto range = flRawRange (*id, plugin); range && ! grossBeat && range->second > range->first)
-                    {
-                        const auto fl = std::clamp ((double) (map ? map (v.value) : v.value), 0.0, 1.0);
-                        raw = (std::int32_t) std::lround ((double) range->first + fl * (double) (range->second - range->first));
-                    }
-                }
-                out.initControls.push_back ({ 0, *id, raw });
+                out.initControls.push_back ({ 0, *id, pluginRawValue (v.target, *id, map, v.value) });
             }
         }
         if (! song.midiLinks.empty())

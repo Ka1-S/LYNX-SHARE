@@ -106,7 +106,13 @@ const std::vector<int>& classicSwingSteps();
 
 // Reads a groove file (.agr: XML, the template is a MIDI clip inside it). Only for files the user owns: nothing of
 // another program ships with LYNX. False (and `error`) when the text is not such a file.
+// Round 190zb_c (G-grooveFiles 4e16ba): parseAgr also reads the binary form older Live grooves use ("AB 1E 56 78"):
+// it is turned into the equivalent XML first.
 bool parseAgr (std::string text, Groove& out, std::string* error = nullptr);
+bool isBinaryAgr (const std::uint8_t* data, std::size_t size) noexcept;
+bool binaryAgrToXml (const std::uint8_t* data, std::size_t size, std::string& xmlText, std::string* error = nullptr);
+// Round 190zb_c (G-grooveFiles 28cea1): a groove as an XML groove file (.agr) in the form Live 11 and later write
+std::string toAgrText (const Groove& g);
 } // namespace lynx::groove
 
 namespace lynx::xml

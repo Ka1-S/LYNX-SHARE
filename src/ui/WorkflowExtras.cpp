@@ -4,6 +4,8 @@
 
 #include <utility>
 #include "core/WorkClock.h" // (issue #498)
+#include "core/InputExtras.h" // round 190yw
+#include "core/GaplessMp3.h" // round 190zb_c (G-audioDecode bc876b)
 #include "core/ClipCues.h" // (issues #376, #377)
 #include "ui/Theme.h" // (issue #422)
 #include "ui/Motion.h" // (round 190yl: panelFade)
@@ -45,6 +47,9 @@
 #include "ui/BrowserComponent.h" // round 190vj
 #include "ui/RecentDownloads.h" // round 190vj
 #include "core/MarkerJump.h"  // round 190so (#312)
+#include "core/MetronomeVoice.h" // round 190zb (F-metronome)
+#include "core/CaptureCue.h"     // round 190zb (F-captureMidi)
+#include "core/StepEdit.h"       // round 190zb (F-stepEdit)
 #include "core/MixerRows.h"   // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
 #include "core/TrackSpacers.h" // round 190yr (#503)
@@ -271,6 +276,14 @@ bool readUiOption (const juce::String& key, bool on)
         sliceextras::hoverLine = on;
     else if (key == "workTimeActive") // issue #498 (round 190xm)
         workclock::activeOnly = on;
+    else if (key == "mapModesPattern") // round 190yw (F-midiLearn)
+        inputextras::mapModesInPattern = on;
+    else if (key == "typingVelocityKeys") // round 190yw (F-typingKeyboard)
+        inputextras::velocityKeys = on;
+    else if (key == "pianoRollUndoItems") // round 190yw (J-undo, LYNX extra, on)
+        inputextras::pianoRollUndo = on;
+    else if (key == "mp3GaplessNew") // round 190zb_c (G-audioDecode bc876b, LYNX extra, off)
+        gaplessmp3::newSamples = on;
     else if (key == "channelVolumeCue") // issue #376 (round 190xm)
         clipcues::channelVolume = on;
     else if (key == "insertSoloCue") // issue #377 (round 190xm)
@@ -343,6 +356,12 @@ bool readUiOption (const juce::String& key, bool on)
         plmouse::rightClickDeletesEverywhere = on;
     else if (key == "shortToolSets") // round 190xw (B8)
         layoutstyle::shortToolSets = on;
+    else if (key == "metronomeExtras") // round 190zb (F-metronome)
+        metronome::extrasOn.store (on);
+    else if (key == "captureReadyCue") // round 190zb (F-captureMidi)
+        capturecue::shown = on;
+    else if (key == "stepEditLengthKeys") // round 190zb (F-stepEdit)
+        stepedit::lengthKeysOn = on;
     else
         return false;
     return true;
@@ -350,6 +369,16 @@ bool readUiOption (const juce::String& key, bool on)
 
 bool readUiValue (const juce::String& key, const juce::String& value)
 {
+    if (key == "metronomeSubdivisions") // round 190zb (F-metronome): 1...4
+    {
+        metronome::subdivisionSetting.store (juce::jlimit (1, metronome::maxSubdivisions, value.getIntValue()));
+        return true;
+    }
+    if (key == "metronomeAccents") // round 190zb: the accented beats, bit 0 = the first
+    {
+        metronome::accentSetting.store ((std::uint32_t) value.getLargeIntValue());
+        return true;
+    }
     if (key == "mixerRowsRowHeight") // issue #410 (round 190vm): the mixer rows' height
     {
         mixerrows::rowHeight = mixerrows::clampRowHeight (value.getIntValue());
@@ -462,7 +491,58 @@ juce::String uiOptionsText()
            // (round 190xm: #488 / #489, #490, #477)
            + "\nsimpleWheelByTrack=" + juce::String (plmouse::simpleWheelByTrack ? 1 : 0) + "\nzoomKeepsTrackTop=" + juce::String (plmouse::zoomKeepsTrackTop ? 1 : 0)
            + "\nrightClickDeletesClips=" + juce::String (plmouse::rightClickDeletesEverywhere ? 1 : 0)
-           + "\nshortToolSets=" + juce::String (layoutstyle::shortToolSets ? 1 : 0); // (round 190xw, B8)
+           + "\nshortToolSets=" + juce::String (layoutstyle::shortToolSets ? 1 : 0) // (round 190xw, B8)
+           // (round 190yw: written only when on)
+           + (inputextras::mapModesInPattern ? juce::String ("\nmapModesPattern=1") : juce::String())
+           + (inputextras::velocityKeys ? juce::String ("\ntypingVelocityKeys=1") : juce::String())
+           + (gaplessmp3::newSamples ? juce::String ("\nmp3GaplessNew=1") : juce::String()) // (round 190zb_c: written only when on)
+           + "\npianoRollUndoItems=" + juce::String (inputextras::pianoRollUndo ? 1 : 0) // (round 190yw, J-undo: on by default)
+           // (round 190zb, F-metronome: written only when set)
+           + (metronome::extrasOn.load() ? juce::String ("\nmetronomeExtras=1") : juce::String())
+           + (capturecue::shown ? juce::String() : juce::String ("\ncaptureReadyCue=0"))
+           + (stepedit::lengthKeysOn ? juce::String ("\nstepEditLengthKeys=1") : juce::String())
+           + (metronome::subdivisionSetting.load() != 1 ? "\nmetronomeSubdivisions=" + juce::String (metronome::subdivisionSetting.load()) : juce::String())
+           + (metronome::accentSetting.load() != 0 ? "\nmetronomeAccents=" + juce::String ((juce::int64) metronome::accentSetting.load()) : juce::String());
+}
+
+// Round 190zb (audit F-metronome:3.0:795ee0, core/MetronomeVoice.h clickAt): the metronome menu's LYNX items, shown while
+// the extra "metronome.accents" is on: the clicks between the beats and the accented beats of a bar of `beatsPerBar`.
+void addMetronomeExtraItems (juce::PopupMenu& menu, int beatsPerBar, std::function<void()> saved)
+{
+    if (! metronome::extrasOn.load())
+        return;
+    menu.addSeparator();
+    juce::PopupMenu subdivisions;
+    const auto now = metronome::subdivisionSetting.load();
+    static constexpr const char* names[] = { "Beats only", "Eighths", "Triplets", "Sixteenths" };
+    for (int n = 1; n <= metronome::maxSubdivisions; ++n)
+        subdivisions.addItem (tr (names[n - 1]), true, now == n, [n, saved] {
+            metronome::subdivisionSetting.store (n);
+            if (saved)
+                saved();
+        });
+    menu.addSubMenu (tr ("Subdivisions (LYNX)"), subdivisions);
+    juce::PopupMenu accents;
+    const auto mask = metronome::accentSetting.load();
+    accents.addItem (tr ("First beat (FL Studio)"), true, mask == 0, [saved] {
+        metronome::accentSetting.store (0);
+        if (saved)
+            saved();
+    });
+    accents.addSeparator();
+    const auto beats = juce::jlimit (1, 31, beatsPerBar); // (bit 31 marks "none accented")
+    for (int b = 0; b < beats; ++b)
+    {
+        const auto on = mask == 0 ? b == 0 : ((mask >> b) & 1u) != 0;
+        accents.addItem (tr ("Beat {0}", { juce::String (b + 1) }), true, on, [b, mask, saved] {
+            auto m = mask == 0 ? 1u : mask; // (FL's rule written out: the first beat accented)
+            m ^= 1u << b;
+            metronome::accentSetting.store (m == 1u ? 0u : m == 0u ? 0x80000000u : m); // (none accented: a bit past any bar)
+            if (saved)
+                saved();
+        });
+    }
+    menu.addSubMenu (tr ("Accents (LYNX)"), accents);
 }
 
 std::optional<bool> extraOn (std::string_view id)
@@ -594,6 +674,20 @@ std::optional<bool> extraOn (std::string_view id)
         return sliceextras::hoverLine;
     if (id == "files.workTimeActive") // issue #498 (round 190xm)
         return workclock::activeOnly;
+    if (id == "midi.mapModesPattern") // round 190yw
+        return inputextras::mapModesInPattern;
+    if (id == "metronome.accents") // round 190zb
+        return metronome::extrasOn.load();
+    if (id == "record.captureReady") // round 190zb
+        return capturecue::shown;
+    if (id == "stepEdit.lengthKeys") // round 190zb
+        return stepedit::lengthKeysOn;
+    if (id == "typing.velocityKeys") // round 190yw
+        return inputextras::velocityKeys;
+    if (id == "pianoRoll.undoItems") // round 190yw (J-undo)
+        return inputextras::pianoRollUndo;
+    if (id == "files.mp3Gapless") // round 190zb_c (G-audioDecode bc876b)
+        return gaplessmp3::newSamples;
     if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
         return clipcues::channelVolume;
     if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)
@@ -796,6 +890,23 @@ bool setExtra (std::string_view id, bool on)
         sliceextras::hoverLine = on;
     else if (id == "files.workTimeActive") // issue #498 (round 190xm)
         workclock::activeOnly = on;
+    else if (id == "midi.mapModesPattern") // round 190yw (MainComponent turns a map mode off at its next layout check)
+        inputextras::mapModesInPattern = on;
+    else if (id == "metronome.accents") // round 190zb
+        metronome::extrasOn.store (on);
+    else if (id == "record.captureReady") // round 190zb (the main window's timer redraws the dot)
+        capturecue::shown = on;
+    else if (id == "stepEdit.lengthKeys") // round 190zb
+    {
+        stepedit::lengthKeysOn = on;
+        stepedit::lengthOverride = 0;
+    }
+    else if (id == "typing.velocityKeys") // round 190yw
+        inputextras::velocityKeys = on;
+    else if (id == "pianoRoll.undoItems") // round 190yw (J-undo)
+        inputextras::pianoRollUndo = on;
+    else if (id == "files.mp3Gapless") // round 190zb_c (G-audioDecode bc876b): MP3 samples added from now on
+        gaplessmp3::newSamples = on;
     else if (id == "playlist.channelVolumeCue") // issue #376 (round 190xm)
         clipcues::channelVolume = on;
     else if (id == "playlist.insertSoloCue") // issue #377 (round 190xm)

@@ -62,6 +62,7 @@ struct GeneralOptions
     // redoes). On by default, as in FL 2026 (round 190mz, issue #214; core/UndoKeys.h)
     bool alternateUndo = true;
     int autosaveMinutes = prefs::defaultAutosaveMinutes; // 0 = never
+    bool autosaveBeforeRisky = false; // round 190yw: FL's "& before risky operations" levels (prefs::editBackup)
     int autosaveKeep = prefs::defaultAutosaveKeep;
     bool askUnusedRecordings = true; // offer to delete takes a project no longer uses when it closes
     // FL's "Ask for data folder ... when saving unsaved projects" (round 190ue, PR #373): the first save of a new project
@@ -78,6 +79,7 @@ struct GeneralOptions
     int crashReports = 0;          // crashreport::Consent: 0 ask, 1 always send, 2 never (round 159)
     bool sessionCounter = false;   // round 190xv: the opt-in anonymous session counter (ui/SessionCounter.h), off by default
     bool checkUpdates = true;      // "Check for updates automatically" (ui/Updater.h, round 166b)
+    int updateChannel = 1;         // round 190zb_b: update::Channel, 0 Stable, 1 Beta (the channel in force; saved only when changed)
     bool remoteControl = false;   // opt-in local control API
     bool reducedEffects = false;
     bool uiAnimations = true;      // round 179a: panel fades, hover fades, wheel glide (ui/Motion.h)

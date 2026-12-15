@@ -12,6 +12,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <set>
 
 #include "core/ChannelLoops.h" // round 190y9
 #include "core/ExportOptions.h"
@@ -642,7 +643,8 @@ struct SongTimeMap
     std::vector<std::pair<std::int64_t, std::pair<int, int>>> signatures; // tick, numerator / denominator
 };
 
-bool writeMidi (const Song& song, int patternIndex, const juce::File& file, juce::String& error, const SongTimeMap* map);
+bool writeMidi (const Song& song, int patternIndex, const juce::File& file, juce::String& error, const SongTimeMap* map,
+                const std::map<int, std::vector<exportopts::MidiControllerEvent>>* controllers = nullptr);
 } // namespace
 
 bool savePattern (const Song& song, int patternIndex, const juce::File& file, juce::String& error)
@@ -652,14 +654,17 @@ bool savePattern (const Song& song, int patternIndex, const juce::File& file, ju
     {
         auto played = song;
         channelloops::expandSong (played);
-        return writeMidi (played, patternIndex, file, error, nullptr);
+        const auto controllers = exportopts::midiExportControllers (played, patternIndex); // (round 190yw)
+        return writeMidi (played, patternIndex, file, error, nullptr, &controllers);
     }
-    return writeMidi (song, patternIndex, file, error, nullptr);
+    const auto controllers = exportopts::midiExportControllers (song, patternIndex); // (round 190yw)
+    return writeMidi (song, patternIndex, file, error, nullptr, &controllers);
 }
 
 namespace
 {
-bool writeMidi (const Song& song, int patternIndex, const juce::File& file, juce::String& error, const SongTimeMap* map)
+bool writeMidi (const Song& song, int patternIndex, const juce::File& file, juce::String& error, const SongTimeMap* map,
+                const std::map<int, std::vector<exportopts::MidiControllerEvent>>* controllers)
 {
     if (patternIndex < 0 || patternIndex >= (int) song.patterns.size())
     {
@@ -669,14 +674,36 @@ bool writeMidi (const Song& song, int patternIndex, const juce::File& file, juce
 
     const auto& pattern = song.patterns[(std::size_t) patternIndex];
     std::map<int, juce::MidiMessageSequence> byChannel;
+    const auto realised = chance::realised (pattern.notes, song.chanceSeed);
+    // round 190yw: the MIDI channels each channel's notes use (FL: the note colour), for its controllers
+    std::map<int, std::set<int>> noteChannels;
+    for (const auto& n : realised)
+        noteChannels[n.channel].insert (juce::jlimit (1, 16, n.colour + 1));
 
-    for (const auto& n : chance::realised (pattern.notes, song.chanceSeed))
+    for (const auto& n : realised)
     {
         auto& seq = byChannel[n.channel];
         if (seq.getNumEvents() == 0) // (round 190rm: the track's name first, before its notes at tick 0, as SMF readers expect)
         {
             const auto name = n.channel >= 0 && n.channel < (int) song.channels.size() ? song.channels[(std::size_t) n.channel].name : std::string ("Channel");
             seq.addEvent (juce::MidiMessage::textMetaEvent (3, lynx::utf8text::toJuce (name)), 0.0);
+            // round 190yw (audit G-midiExport f96c3d): the channel's volume / pan and their automation as CC 7 / 10, its
+            // MIDI controller parameters as their CCs / pitch bend (exportopts::midiExportControllers), before its notes
+            // at the same tick (the sort below keeps the order of events at one tick)
+            if (controllers != nullptr)
+                if (const auto it = controllers->find (n.channel); it != controllers->end())
+                    for (const auto& c : it->second)
+                    {
+                        std::set<int> channels;
+                        if (c.midiChannel > 0)
+                            channels.insert (c.midiChannel);
+                        else
+                            channels = noteChannels[n.channel];
+                        for (const auto mc : channels)
+                            seq.addEvent (c.cc < 0 ? juce::MidiMessage::pitchWheel (mc, juce::jlimit (0, 16383, c.value))
+                                                   : juce::MidiMessage::controllerEvent (mc, c.cc, juce::jlimit (0, 127, c.value)),
+                                          (double) c.tick);
+                    }
         }
         const auto velocity = (juce::uint8) juce::jlimit (1, 127, juce::roundToInt (n.velocity * 127.0f));
         const auto midiChannel = juce::jlimit (1, 16, n.colour + 1); // FL: the note colour is the MIDI channel
@@ -755,6 +782,7 @@ bool saveSong (const Song& song, const juce::File& file, juce::String& error)
             if (m.isSignature() && m.tick > 0 && m.numerator > 0 && m.denominator > 0)
                 map.signatures.push_back ({ m.tick, { m.numerator, m.denominator } });
     }
-    return writeMidi (flat, 0, file, error, &map);
+    const auto controllers = exportopts::midiExportControllers (song); // (round 190yw)
+    return writeMidi (flat, 0, file, error, &map, &controllers);
 }
 } // namespace lynx::MidiFileIo

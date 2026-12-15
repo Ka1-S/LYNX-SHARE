@@ -372,6 +372,7 @@ add_library(lynx_core STATIC
     src/core/GigFile.cpp
     src/core/Ncw.cpp
     src/core/KontaktFile.cpp
+    src/core/SamplerFormats.cpp
     src/core/SoundFontProgram.cpp
     src/core/WavPack.cpp)
 target_include_directories(lynx_core PUBLIC src third_party/sse2neon)
@@ -668,6 +669,11 @@ if(LYNX_BUILD_APP)
         lynx_patch_juce("${juce_SOURCE_DIR}")
     endif()
 
+    # round 190yw: the macOS document types come from resources/file-types.tsv (tools/make_file_types.py writes this
+    # file): LYNX owns .lynx / .lynxpack and is only an alternate for .flp, .als, .mid... (JUCE's DOCUMENT_EXTENSIONS
+    # made LYNX the default program of .flp and .mid)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/LynxFileTypes.cmake)
+
     juce_add_gui_app(LYNX
         PRODUCT_NAME "LYNX"
         COMPANY_NAME "Ka1-S"
@@ -680,9 +686,8 @@ if(LYNX_BUILD_APP)
         ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/resources/macos/lynx-icon-256.png"
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "LYNX SHARE records audio from your microphone or audio interface when you arm a track and press Record."
-        DOCUMENT_EXTENSIONS lynx flp mid
         HARDENED_RUNTIME_ENABLED FALSE
-        PLIST_TO_MERGE "<plist><dict><key>CFBundleName</key><string>LYNX SHARE</string><key>CFBundleDisplayName</key><string>LYNX SHARE</string><key>LSMinimumSystemVersion</key><string>11.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>")
+        PLIST_TO_MERGE "<plist><dict><key>CFBundleName</key><string>LYNX SHARE</string><key>CFBundleDisplayName</key><string>LYNX SHARE</string><key>LSMinimumSystemVersion</key><string>11.0</string><key>NSHighResolutionCapable</key><true/>${LYNX_MAC_DOCUMENT_TYPES}</dict></plist>")
 
     # (a list: the plugin build, cmake/LynxPlugins.cmake, compiles the same sources without Main.cpp)
     set(LYNX_APP_SOURCES
@@ -696,6 +701,7 @@ if(LYNX_BUILD_APP)
         src/engine/RemoteProjectControl.cpp
         src/engine/RemoteProjectDocument.cpp
         src/ui/RemoteControlSettings.cpp
+        src/ui/MappingCurve.cpp
         src/engine/RemotePluginControl.cpp
         src/engine/RemoteInstrumentControl.cpp
         src/engine/RemotePatternControl.cpp

@@ -236,4 +236,35 @@ inline std::string toggleText (bool enabled, int peers)
         return "Link";
     return std::to_string (std::max (0, peers)) + (peers == 1 ? " Link" : " Links");
 }
+
+// Round 190yw (0.1.35 audit, ledger F-abletonLink): Link is on and no other peer has been seen since it was switched on.
+// After `afterSeconds` the window says once where to look: the other app must be on the same network, and a firewall
+// may be blocking Link (its discovery is UDP multicast on port 20808). A peer seen, or Link switched off, starts over;
+// a session whose peers left later says nothing (the other app was closed, Link works).
+struct AloneWatch
+{
+    static constexpr double afterSeconds = 20.0;
+
+    // `now` in seconds (any steady clock); true once: the moment to show the hint
+    bool update (bool enabled, int peers, double now) noexcept
+    {
+        if (! enabled)
+        {
+            since = -1.0;
+            seenPeer = shown = false;
+            return false;
+        }
+        if (since < 0.0)
+            since = now;
+        if (peers > 0)
+            seenPeer = true;
+        if (seenPeer || shown || now - since < afterSeconds)
+            return false;
+        shown = true;
+        return true;
+    }
+
+    double since = -1.0; // when Link was found switched on (-1: off)
+    bool seenPeer = false, shown = false;
+};
 } // namespace lynx::linksync

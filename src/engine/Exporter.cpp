@@ -622,6 +622,7 @@ bool ExportJob::runHardwareOutputs (const std::function<bool (double)>& progress
     render.tailSeconds = tailSecondsFor (options);
     render.trimPdc = options.trimPdc;
     render.hqAllPlugins = options.hqAllPlugins;
+    render.interpolation = options.resampling; // (round 190zb_c: FL's Quality › Resampling)
     render.pluginWarmUp = options.pluginWarmUp;
     render.exactSamples = exactFrames;
     render.keepOvers = true;
@@ -725,12 +726,28 @@ bool ExportJob::writeChannelsFile (std::vector<std::vector<float>>& data, const 
         error = tr ("Not written: {0}. {1} was not changed.", { tr (state->reason), output.getFileName() });
         return false;
     }
-    if (! ok)
+    // round 190yw: the Project info's LIST/INFO (only that: these files never carried FL's markers / loop)
+    if (! ok || (extraData && options.format == exportopts::Format::wav
+                 && ! exportopts::appendWavChunks (temp.getFile().getFullPathName().toStdString(), exportopts::wavInfoChunk (fileExtras().info))))
     {
         error = tr ("could not write {0}", { output.getFullPathName() });
         return false;
     }
     return replaceTarget (temp, output, error);
+}
+
+exportopts::WavExtras ExportJob::fileExtras() const
+{
+    auto x = extras;
+    if (! wavInfo)
+        x.info = {};
+    else
+#ifdef JUCE_APPLICATION_VERSION_STRING
+        x.info.software = std::string ("LYNX SHARE ") + JUCE_APPLICATION_VERSION_STRING;
+#else
+        x.info.software = "LYNX SHARE";
+#endif
+    return x;
 }
 
 // Issue #289 (round 190ya): the N-channel Master's channels as one file. One render, as the mix's; channels 1-2 are the
@@ -765,6 +782,7 @@ bool ExportJob::runMasterChannels (const std::function<bool (double)>& progress,
     render.tailSeconds = tailSecondsFor (options);
     render.trimPdc = options.trimPdc;
     render.hqAllPlugins = options.hqAllPlugins;
+    render.interpolation = options.resampling; // (round 190zb_c: FL's Quality › Resampling)
     render.pluginWarmUp = options.pluginWarmUp;
     render.exactSamples = exactFrames;
     render.keepOvers = true;
@@ -816,6 +834,7 @@ bool ExportJob::openSink (Sink& sink, juce::String& error)
     render.tailSeconds = tailSecondsFor (options);
     render.trimPdc = options.trimPdc; // the latency as reported after the plugins' warm-up
     render.hqAllPlugins = options.hqAllPlugins;
+    render.interpolation = options.resampling; // (round 190zb_c: FL's Quality › Resampling)
     render.pluginWarmUp = options.pluginWarmUp;
     render.exactSamples = exactFrames; // (round 190gh: every stem as long as the mix)
     writtenFrames = 0;
@@ -933,7 +952,7 @@ bool ExportJob::closeSink (Sink& sink, float renderedPeak, juce::String& error)
         error = tr ("Not written: {0}. {1} was not changed.", { tr (state->reason), output.getFileName() });
         return false;
     }
-    if (extraData && options.format == exportopts::Format::wav && ! appendWavExtras (sink.temp->getFile().getFullPathName().toStdString(), extras, options.sampleRate))
+    if (extraData && options.format == exportopts::Format::wav && ! appendWavExtras (sink.temp->getFile().getFullPathName().toStdString(), fileExtras(), options.sampleRate))
     {
         error = tr ("could not write {0}", { output.getFullPathName() });
         return false;
@@ -1031,7 +1050,7 @@ bool ExportJob::writeFile (const Options& o, const juce::File& file, float* left
     {
         Mp3Encoder encoder;
         std::string message;
-        if (! encoder.open ((int) o.sampleRate, (int) mp3SampleRate (o.sampleRate), channels, o.mp3Kbps, message, title, artist))
+        if (! encoder.open ((int) o.sampleRate, (int) mp3SampleRate (o.sampleRate), channels, o.mp3Kbps, message, title, artist, o.mp3Vbr)) // (VBR: round 190yw)
         {
             error = utf8 (message.c_str());
             return false;
@@ -1133,7 +1152,7 @@ bool ExportJob::writeFile (const Options& o, const juce::File& file, float* left
         error = tr ("Not written: {0}. {1} was not changed.", { tr (state->reason), file.getFileName() });
         return false;
     }
-    if (! ok || (extraData && o.format == exportopts::Format::wav && ! appendWavExtras (temp.getFile().getFullPathName().toStdString(), extras, o.sampleRate)))
+    if (! ok || (extraData && o.format == exportopts::Format::wav && ! appendWavExtras (temp.getFile().getFullPathName().toStdString(), fileExtras(), o.sampleRate)))
     {
         error = tr ("could not write {0}", { file.getFullPathName() });
         return false;
@@ -1438,6 +1457,7 @@ bool StemPass::run (const std::function<bool (double)>& progress, juce::String& 
     render.tailSeconds = tailSecondsFor (options);
     render.trimPdc = options.trimPdc;
     render.hqAllPlugins = options.hqAllPlugins;
+    render.interpolation = options.resampling; // (round 190zb_c: FL's Quality › Resampling)
     render.pluginWarmUp = options.pluginWarmUp;
     render.shared = &shared;
     const auto rendered = engine.renderOffline (render);

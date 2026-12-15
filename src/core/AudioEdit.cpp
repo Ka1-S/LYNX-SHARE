@@ -824,6 +824,11 @@ std::size_t History::bytes() const noexcept
     return total;
 }
 
+bool tooLargeForUndo (const Document& doc) noexcept
+{
+    return (std::size_t) std::max<std::int64_t> (0, doc.audio.frames()) * (std::size_t) doc.audio.numChannels() * sizeof (float) > largeUndoBytes;
+}
+
 // --- spectrogram ------------------------------------------------------------------------------------------------
 Spectrogram spectrogram (const Audio& audio, Range r, int columns, int fftSize)
 {

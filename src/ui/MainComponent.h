@@ -45,6 +45,7 @@
 #include "ui/FrameTicker.h"
 #include "ui/Motion.h"
 #include "ui/Toolbar.h"
+#include "ui/SafeStartBar.h" // round 190zb_b
 #include "ui/Updater.h"
 #include "ui/WindowAudio.h" // issue #232 stage 2 (round 190nz)
 #include "ui/ValueControl.h"
@@ -133,6 +134,8 @@ public:
     // LYNX SHARE window (its own process, as a second start already is) with `file`, or with the start-up project when
     // `file` is empty. False when it could not be started.
     bool openInNewWindow (const juce::File& file);
+    // Round 190yw (J-multiWindow, LYNX extra): the process id of another LYNX SHARE window that has `file` open, 0 = none.
+    static int otherWindowWith (const juce::File& file);
 
     // For --snapshot mode: 0 = Channel Rack, 1 = Piano Roll (on the channel with the most notes), 2 = Playlist, 3 = Mixer,
     // each maximized on the workspace; showDesktopForSnapshot shows the default layout (with `extraPanels`, the
@@ -557,6 +560,8 @@ private:
     bool liveTypingActive() const noexcept;
     bool typingPianoClipLaunch = false, typingPianoElsewhere = true; // round 190yl: the typing keyboard per layout (Live: off)
     int announcedTransport = -1; // round 190yl (a11y): the transport state last announced (0 stopped, 1 playing, 2 recording)
+    int typingVelocity = 100;
+    bool captureDot = false; // (round 190zb sub-round a: the Capture MIDI dot on Record) // round 190yw (LYNX extra "typing.velocityKeys", core/InputExtras.h): C / V step it by 20
     int typingLayout = keys::typingpiano::pianoLayout();
     // the typing keyboard's notes launching performance clips (FL: they are MIDI channel 1, see keyPressed): its own
     // offsets and modifier keys (notes 120..127), and the keys held down with the notes they launched
@@ -699,6 +704,7 @@ private:
     // Settings › Link › Show Link Toggle (round 190gl): shows / hides the toolbar's Link toggle (from then on by hand)
     void showLinkToggle (bool on);
     double shownLinkTempo = 0.0; // (round 190gl) the Link tempo the tempo display last drew
+    linksync::AloneWatch linkAlone; // (round 190yw) Link on, no other peer seen: the hint bar says where to look, once
     juce::PopupMenu makeToolbarMenu();
     void showToolbarMenu();
     void showCustomizeToolbar();
@@ -847,6 +853,9 @@ private:
     bool askSaveWindow = true;                        // round 190ue: the Save as window for a new project (Settings › General › Backup)
     void startSession();                              // crash detection: a marker that a clean exit removes
     void checkPreviousSession (juce::Time sessionStart);
+    // round 190zb_b (audit J-safeStart 3d44a7): the last session crashed after its start finished and left no newer
+    // backup: once, a notice offers to open the project again without third-party plugins
+    void offerPluginFreeStart();
 public:
     // round 190rp (0.1.32 Q4, decision O-2): the plugin whose window was open when the last session ended (Main.cpp's
     // uncleanCause), set before the recovery box shows: the box then names it and opens the backup without third-party
@@ -864,6 +873,12 @@ private:
     int autosaveTicks = 0;
     std::shared_ptr<std::atomic<bool>> autosaveRunning = std::make_shared<std::atomic<bool>> (false); // the backup file is being written
     int autosaveMinutes = 2, autosaveKeep = 10; // Settings › General › Backup
+    bool autosaveBeforeRisky = false; // round 190yw: FL's "& before risky operations" levels (prefs::editBackup)
+    // round 190yw (J-multiWindow): "Open here too" answered (the next openFile asks nothing), and the file another window
+    // also has that "Save anyway" was answered for (asked once per file)
+    bool openElsewhereConfirmed = false;
+    juce::File sharedSaveConfirmed;
+    void backupBeforeEdit (bool riskyEdit); // (round 190yw, AudioEngine::onBeforeRiskyEdit)
     juce::int64 lastBackupMs = 0;  // when the last timed backup was written, and for which project (Song::projectId)
     std::string lastBackupProject;
     juce::String simpleSaveStatus() const;
@@ -1502,6 +1517,8 @@ private:
     StartupStep stepBrowser { "  window: browser" };
     Workspace workspace; // after the panels' contents: it is destroyed first
     updater::UpdateBar updateBar; // "LYNX SHARE x.y.z is available" under the toolbar (round 166b)
+    // round 190zb_b (audit J-safeStart be1c9f): "Safe start: ..." with Restart normally, for the whole safe session
+    std::unique_ptr<SafeStartBar> safeStartBar;
     juce::Label remoteControlBar;
     // issue #232 stage 2 (round 190nz): "<device> plays in another LYNX SHARE window" under the toolbar, with "Make this
     // window the one that plays" (ui/WindowAudio.h); the Window menu while other LYNX SHARE windows are open
@@ -1551,6 +1568,7 @@ private:
     bool maybeShowWindowTip (onboarding::Tip tip, juce::Component* window);
     juce::Component* guideAnchor (howto::Window w);
     void showWhatsNewNotice();
+    void showChangedDefaultsNotice(); // round 190zb_b (audit J-profile 244538)
     void windowTipTick();
     bool windowTipsPending() const noexcept;
     int windowTipTicks = 0;

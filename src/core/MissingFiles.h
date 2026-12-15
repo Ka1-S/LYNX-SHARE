@@ -5,6 +5,7 @@
 // and how to point the project at the found copies. Does not depend on JUCE so it can be tested in isolation:
 // the file system is reached through the callbacks the caller passes.
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <string>
@@ -14,6 +15,17 @@
 
 namespace lynx
 {
+// Round 190zb_c (audit J-missingFiles:3.0:c28dbc): what is known of a file's content. Neither a .lynx project nor an
+// .flp saves a sample's size, date or a hash of it (checked: engine/ProjectFile.cpp writes the path only; FL's sample
+// chunks hold the path), so a missing file's `expected` facts are unknown (-1 / "") unless a source that has them fills
+// them in; a candidate's are read from the disk when the window ranks it.
+struct FileFacts
+{
+    std::int64_t size = -1;     // bytes; -1 unknown
+    std::int64_t modified = -1; // ms since 1970; -1 unknown
+    std::string hash;           // contentHash of the bytes; "" unknown
+};
+
 // One file a project references that doesn't exist on this PC.
 struct MissingFile
 {
@@ -21,6 +33,8 @@ struct MissingFile
     std::vector<std::string> usedBy; // "Kick", "Audio clip: Vocals", "Insert 3: Newtone" (English, for display)
     std::string found;               // the copy picked on this PC ("" = still missing)
     bool skipped = false;            // the user chose to leave it missing
+    FileFacts expected;              // round 190zb_c: what is known of the lost file (usually nothing, see FileFacts)
+    std::vector<std::string> candidates; // round 190zb_c: the copies found with its name, best match first (rankCandidates)
 };
 
 // A plugin a project uses that isn't installed (or wasn't scanned) here, and what LYNX put in its place.
@@ -55,6 +69,12 @@ const T* listRowEntry (const std::vector<T>& list, int row) noexcept
     return row >= 0 && (std::size_t) row < list.size() ? &list[(std::size_t) row] : nullptr;
 }
 
+// Round 190yw (J-missingFiles, FL 2025's "Copy sample and plugin names"): the text the Missing files window's Copy names
+// button puts on the clipboard: the file name of every sample still missing (not found here; skipped ones too), then
+// every missing plugin's name, one per line ("\n" after each), each name once. FL 2026's MissingPluginsForm has a Copy
+// item (CopyMenu › CopyMenuItem, CopyMenuItemClick: the clicked message-grid cell's text); the whole list in one go here.
+std::string missingNamesText (const std::vector<MissingFile>& files, const std::vector<MissingPlugin>& plugins);
+
 // Adds `user` to the entry for `path` (one entry per path, case-insensitive on the separators and letters).
 void addMissingFile (std::vector<MissingFile>& list, const std::string& path, const std::string& user);
 
@@ -84,6 +104,23 @@ std::vector<std::string> searchFolderForMissing (const std::vector<MissingFile>&
 // place and wasn't skipped when the search began; a later, better match replaces an earlier one, as if the whole search
 // had ended). Returns how many of them have a place now.
 int relocateFromSearch (std::vector<MissingFile>& missing, const std::vector<bool>& placedBySearch, const std::vector<std::string>& candidates);
+
+// Round 190zb_c (J-missingFiles c28dbc): the files among `found` that may be `missing`, best first, at most `limit`:
+//   1. a candidate whose known size or hash disagrees with what is known of the lost file goes after every other one;
+//   2. then the more known facts agree (the same content hash, then the same size, then the same modification time);
+//   3. then the more trailing folder names it shares with the saved path (relocationScore; 0 = another name: left out);
+//   4. then the order they were found in.
+// `facts(path, wantHash)` reads a candidate's facts (wantHash: only when the lost file's hash is known); without it, or
+// with nothing known of the lost file, the order is 3 then 4 (what relocateByName picks first).
+using FactsReader = std::function<FileFacts (const std::string& path, bool wantHash)>;
+std::vector<std::string> rankCandidates (const MissingFile& missing, const std::vector<std::string>& found, const FactsReader& facts = {},
+                                         std::size_t limit = 20);
+// rankCandidates for every file not skipped (its `candidates`); a file not placed yet, or placed by an earlier ranking,
+// takes the first one when `place` is true. Returns how many files have candidates.
+int collectCandidates (std::vector<MissingFile>& missing, const std::vector<std::string>& found, const FactsReader& facts = {},
+                       bool place = false);
+// A file's content as the hash FileFacts::hash holds (FNV-1a, 64 bit, 16 lower-case hex digits)
+std::string contentHash (const void* data, std::size_t size);
 
 // original path → found path, for the files that were found.
 std::map<std::string, std::string> relocationMap (const std::vector<MissingFile>& missing);

@@ -9,6 +9,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "core/FlpImport.h"
 #include "core/TrackImport.h"
 
 namespace lynx
@@ -29,6 +30,10 @@ TrackImportChoice trackImportChoiceOf (juce::AlertWindow& window);
 void showTrackImportDialog (const juce::String& fileName, const Song& source, std::int64_t selectionStart,
                             std::function<void (const TrackImportChoice&)> onAccept);
 
-// The report after the import: what came in, then the notes
-juce::String trackImportReport (const trackimport::Result& result, const juce::String& fileName, const juce::StringArray& missingPlugins);
+// The report after the import: what came in, then the notes. `source` (round 190yw, audit G-trackImport 2af2b7): the
+// other project's own import report (what its importer approximated or left out), under the "Project import" heading
+juce::String trackImportReport (const trackimport::Result& result, const juce::String& fileName, const juce::StringArray& missingPlugins,
+                                const FlpImportReport* source = nullptr);
+// (round 190yw) the lines of an import report that say what was approximated or left out (empty: nothing to say)
+juce::StringArray importReportLines (const FlpImportReport& report);
 } // namespace lynx

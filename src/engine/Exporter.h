@@ -137,6 +137,10 @@ public:
     // the user's exports (the export window, --export), off for LYNX's own renders (bounces, consolidation, the
     // auto-sampler), whose files become samples again and must not carry a loop
     void setExtraData (bool on) noexcept { extraData = on; }
+    // Round 190yw (G-audioExport:6.0): with the extra data, a WAV also gets a LIST/INFO chunk with the Project info's
+    // title / artist / comments (only when one is set; core/ExportOptions.h WavExtras::Info). On by default; `--export`
+    // turns it on with --wav-info only, so its files stay the same from one version to the next (the gold gate's hashes).
+    void setWavInfo (bool on) noexcept { wavInfo = on; }
     AudioEngine& getEngine() noexcept { return *engine; }
     // Round 190gh (B7): the file gets exactly `frames` samples (music, then the tail, padded with silence when it
     // ends sooner): every stem of one export as long as the mix. 0 = the tail ends at its silence (as before).
@@ -182,6 +186,10 @@ private:
     double musicSeconds = 0.0, loopSeconds = 0.0;
     exportopts::WavExtras extras; // FL's extra data for WAV files
     bool extraData = false;
+    bool wavInfo = true; // (round 190yw)
+    // the extra data a WAV file of this job gets: `extras` with the INFO's ISFT (the program and its version), or without
+    // INFO when wavInfo is off (round 190yw)
+    exportopts::WavExtras fileExtras() const;
     float peak = 0.0f;
     std::int64_t exactFrames = 0, writtenFrames = 0;
 };

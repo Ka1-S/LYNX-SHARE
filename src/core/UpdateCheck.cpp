@@ -503,6 +503,53 @@ int newestIndex (const std::vector<Release>& releases, const Version& running)
 }
 
 // ================================================================================================================
+// update channel (round 190zb_b)
+// ================================================================================================================
+const char* channelId (Channel c) noexcept
+{
+    return c == Channel::stable ? "stable" : "beta";
+}
+
+Channel channelFromId (const std::string& id, Channel fallback)
+{
+    std::string lower;
+    for (const auto ch : id)
+        lower += (char) std::tolower ((unsigned char) ch);
+    lower = trim (lower);
+    return lower == "stable" ? Channel::stable : lower == "beta" ? Channel::beta : fallback;
+}
+
+Channel defaultChannel (const std::string& runningStage)
+{
+    return trim (runningStage).empty() ? Channel::stable : Channel::beta;
+}
+
+Channel effectiveChannel (const Settings& settings, const std::string& runningStage)
+{
+    return channelFromId (settings.channel, defaultChannel (runningStage));
+}
+
+bool onChannel (const Release& release, Channel channel)
+{
+    if (release.draft)
+        return false;
+    return channel == Channel::beta || ! release.prerelease;
+}
+
+std::vector<Release> releasesOnChannel (std::vector<Release> releases, Channel channel)
+{
+    releases.erase (std::remove_if (releases.begin(), releases.end(), [channel] (const Release& r) { return ! onChannel (r, channel); }), releases.end());
+    return releases;
+}
+
+Settings withChannel (Settings settings, Channel chosen, const std::string& runningStage)
+{
+    if (effectiveChannel (settings, runningStage) != chosen)
+        settings.channel = channelId (chosen);
+    return settings;
+}
+
+// ================================================================================================================
 // crash fixes a release names (round 190xd)
 // ================================================================================================================
 namespace
@@ -1036,6 +1083,8 @@ Settings parseSettings (const std::string& text)
             s.lastFailMs = allDigits (value) ? std::strtoll (value.c_str(), nullptr, 10) : 0;
         else if (key == "lastFailure")
             s.lastFailure = value.substr (0, 300);
+        else if (key == "channel") // (round 190zb_b)
+            s.channel = value == "stable" || value == "beta" ? value : std::string();
     }
     if (s.lastFailMs <= 0)
         s.lastFailure.clear();
@@ -1059,6 +1108,8 @@ std::string formatSettings (const Settings& s)
                 c = ' ';
         out += "lastFail=" + std::to_string (s.lastFailMs) + "\nlastFailure=" + why + "\n";
     }
+    if (s.channel == "stable" || s.channel == "beta") // (round 190zb_b: only once chosen)
+        out += "channel=" + s.channel + "\n";
     return out;
 }
 

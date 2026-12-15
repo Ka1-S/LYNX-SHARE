@@ -4,7 +4,11 @@
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeText.h"
 #include "core/WorkClock.h"
+#include "core/InputExtras.h" // round 190yw: map modes in the Pattern layout, typing keyboard velocity keys
 #include "core/StartupGuard.h" // round 190vu (issue #433): the safe start
+#include "core/SettingsTransfer.h" // round 190zb_b
+#include "core/ChangedDefaults.h" // round 190zb_b
+#include "ui/CacheViewUi.h" // round 190zb_b
 #include "core/Offline.h" // round 190xr: the "(offline)" title tag
 #include "ui/FlMods.h"
 #include <thread> // (round 190wv: prefetchTypingLayouts)
@@ -77,6 +81,8 @@
 #include "ui/WindowFrames.h" // (round 190wd)
 #include "core/LoadTrace.h"
 #include "ui/MainComponent.h"
+#include "core/CaptureCue.h" // (round 190zb sub-round a)
+#include "core/StepEdit.h" // (round 190zb sub-round a)
 #include "ui/AraMenu.h"
 #include "ui/MenuCustomUi.h" // round 190tr (#300)
 #include "core/MarkerJump.h" // round 190so (#312)
@@ -315,6 +321,17 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     keyMap.setFlFileKeys (layoutStyle == layoutstyle::Style::pattern); // round 190rs (D-4): the Pattern layout's FL Ctrl+N from the start
     if (ui::keytext::liveMap() == nullptr) // issue #393 (round 190uv): the texts naming an action's key read the main window's map
         ui::keytext::setKeyMap (&keyMap);   // (a check's second MainComponent leaves the app's own in place)
+    // round 190yw (J-templates:6.0:0b5853): a template that is an FL project or a Live set is imported as File › Open
+    // imports it (AudioEngine::readOtherProject: its plugins found or substituted, its samples found); the main window
+    // made last does it
+    setTemplateImporter ([safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::File& file, juce::String& error) -> std::optional<Song> {
+        if (safe == nullptr)
+            return std::nullopt;
+        AudioEngine::OtherProject other;
+        if (! safe->engine.readOtherProject (file, other, error))
+            return std::nullopt;
+        return std::move (other.song); // (its decoded samples go with `other`: the new song's rack decodes what it needs)
+    });
     // round 190rh: FL was found late (a slow drive) or a mounted drive brought it
     flStudioChanged = [safe = juce::Component::SafePointer<MainComponent> (this)] {
         if (safe != nullptr)
@@ -374,6 +391,54 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     remoteControlBar.setColour (juce::Label::textColourId, theme::colour::textPrimary);
     remoteControlBar.setJustificationType (juce::Justification::centredLeft);
     updateBar.onVisibilityChanged = [this] { resized(); };
+    // round 190zb_b (audit J-cleanup 140259): the sample copies' size budget (Settings › General › Cache), before the
+    // first copy is pruned
+    if (restoreUserSettings)
+        cacheview::loadBudget (PluginHost::settingsFolder());
+    // round 190zb_b (audit J-profile fc6946): this start applied an imported settings file (Main.cpp): said once
+    if (restoreUserSettings)
+        if (const auto done = PluginHost::settingsFolder().getChildFile (juce::String (settingstransfer::doneNote.data(), settingstransfer::doneNote.size()));
+            done.existsAsFile())
+        {
+            const auto lines = juce::StringArray::fromLines (done.loadFileAsString());
+            done.deleteFile();
+            const auto value = [&lines] (const char* key) {
+                for (const auto& l : lines)
+                    if (l.startsWith (juce::String (key) + "="))
+                        return l.fromFirstOccurrenceOf ("=", false, false).trim();
+                return juce::String();
+            };
+            platform::testModeLog ("settings imported: " + value ("files") + " files from " + value ("from"));
+            juce::MessageManager::callAsync ([from = value ("from"), before = value ("before")] {
+                ui::Notice n;
+                n.kind = ui::Notice::Kind::done;
+                n.id = "settingsImported";
+                n.text = tr ("Settings imported from {0}", { from });
+                if (before.isNotEmpty())
+                    n.detail = tr ("The settings they replaced are in the folder {0} in the settings folder.", { before });
+                n.holdMs = 12000;
+                ui::notify (std::move (n));
+            });
+        }
+    // round 190zb_b (audit J-safeStart be1c9f): a safe start says so for the whole session (the main window only)
+    if (restoreUserSettings && startupguard::active())
+    {
+        safeStartBar = std::make_unique<SafeStartBar>();
+        safeStartBar->onRestart = [this] {
+            confirmDiscard ([] {
+                platform::testModeLog ("safe start: restart normally");
+                if (platform::testMode()) // (tests: no second program is started)
+                    return;
+                lynx::platform::relaunchApp(); // (the start after a safe one is a normal one)
+                juce::JUCEApplication::quit();
+            });
+        };
+        safeStartBar->onClose = [this] {
+            safeStartBar->setVisible (false);
+            resized();
+        };
+        addAndMakeVisible (*safeStartBar);
+    }
     // issue #232 stage 2 (round 190nz): the other LYNX SHARE windows (Window menu, the audio device only one may use)
     addChildComponent (windowAudioBar);
     windowAudio = std::make_unique<windowaudio::Link> (engine, windowAudioBar, [this] { resized(); }, [this] { engine.stop(); });
@@ -381,6 +446,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     {
         windows::Entry me;
         me.project = projectName;
+        me.file = currentFile != juce::File() ? currentFile.getFullPathName() : juce::String(); // (round 190yw)
         windows::start (me, [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::String& verb, int from, const juce::String& argument) {
             if (safe == nullptr)
                 return;
@@ -488,6 +554,12 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
             if (safe != nullptr)
                 safe->showWhatsNewNotice();
         });
+        // round 190zb_b (audit J-profile 244538): once per version, the LYNX extras whose default turned on since the
+        // version this profile ran before (and the user never set)
+        juce::Timer::callAfterDelay (9000, [safe = juce::Component::SafePointer<MainComponent> (this)] {
+            if (safe != nullptr)
+                safe->showChangedDefaultsNotice();
+        });
         if (std::exchange (showExtendedHintAfterLoad, false)) // round 190mr (DF-49)
             showExtendedHint (true);
         // the start-up song follows Options › Mixer too (round 163) and the automatic crossfades of new projects (166e)
@@ -521,6 +593,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     };
     // FL's middle + right click tool menu (round 190mp, DE-62): the editor's main menu = its window's ▾ items
     pianoRoll.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::pianoRoll, m); return m; };
+    pianoRoll.runAppAction = [this] (const std::string& id) { return runAction (id); }; // (round 190yw, J-undo)
+    engine.onBeforeRiskyEdit = [this] (bool riskyEdit) { backupBeforeEdit (riskyEdit); }; // (round 190yw, J-saveSafety)
     playlist.mainMenu = [this] { juce::PopupMenu m; addPanelMenuItems (Panel::playlist, m); return m; };
     pianoRoll.onNoteNamesChanged = [this] { saveUiSettings(); };
     pianoRoll.onOpenChannelInstrument = [this] (int channel) { rack.showEditor (channel); }; // (issue #481, round 190xm)
@@ -1623,6 +1697,7 @@ MainComponent::~MainComponent()
     engine.setControllerSurface (nullptr); // (the controllers get their closing messages)
     engine.selectedMixerTrackForLinks = nullptr;
     engine.onRemoteFire = nullptr;
+    engine.onBeforeRiskyEdit = nullptr; // (round 190yw)
     engine.setMapMode (remotemap::Mode::off);
     closeRemoteControlSettings();
     adrwindow::close(); // (integration 190yx: before the engine goes, not at exit)
@@ -2582,6 +2657,8 @@ void MainComponent::layoutUnderToolbar()
     auto below = getLocalBounds().withTrimmedTop (toolbarHeight + tray);
     if (updateBar.isVisible())
         updateBar.setBounds (below.removeFromTop (updater::UpdateBar::height));
+    if (safeStartBar != nullptr && safeStartBar->isVisible()) // (round 190zb_b)
+        safeStartBar->setBounds (below.removeFromTop (SafeStartBar::height));
     if (remoteControlBar.isVisible())
         remoteControlBar.setBounds (below.removeFromTop (24));
     if (windowAudioBar.isVisible())
@@ -3073,6 +3150,14 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
             case oskeysui::Route::normal: break;
         }
     }
+    // round 190zb (sub-round a, LYNX extra "stepEdit.lengthKeys", Logic's step input): Number pad 0-7 set the step edit length
+    if (stepedit::lengthKeysOn && engine.isStepEdit() && ! engine.getTransport().playing.load() && ! key.getModifiers().isAnyModifierKeyDown())
+        for (int d = 0; d <= 7; ++d)
+            if (key.getKeyCode() == juce::KeyPress::numberPad0 + d && stepedit::lengthKey (d))
+            {
+                hintBar.setHint ({ d == 0 ? tr (stepedit::lengthHintKey (d)) : tr (stepedit::lengthHintKey (d), { juce::String (stepedit::lengthNameOfDigit (d)) }), {}, false, false });
+                return true;
+            }
     // issue #387 (round 190ur): Esc with the command palette up closes it, also when the main window has the keys (a click
     // took them from the palette's text box), before any other Esc
     if (key.isKeyCode (juce::KeyPress::escapeKey) && ! key.getModifiers().isAnyModifierKeyDown() && actionSearch != nullptr && actionSearch->isVisible())
@@ -3129,6 +3214,22 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                                {}, false, false });
             return true;
         }
+
+    // round 190yw (LYNX extra "typing.velocityKeys", audit F-typingKeyboard; Live's computer keyboard): with the typing
+    // keyboard on, plain C / V lower / raise the typed notes' velocity by 20 instead of playing their notes
+    if (typingPiano && inputextras::velocityKeys && chord.mods == 0)
+    {
+        auto upper = key.getKeyCode();
+        if (upper >= 'a' && upper <= 'z')
+            upper -= 'a' - 'A';
+        if (const auto step = inputextras::velocityKeyStep (upper); step != 0)
+        {
+            typingVelocity = inputextras::stepTypingVelocity (typingVelocity, step);
+            ui::postHint ({ tr ("Typing keyboard velocity: {0}", { juce::String (typingVelocity) }), {}, false, false }, 2000);
+            return true;
+        }
+    }
+
     // 1. the typing piano: the keys its layout takes (notes, FL's LOCK) win over the shortcuts; FL's FREE keys don't
     const auto typed = typingKey (key);
     if (typed.taken)
@@ -3167,7 +3268,7 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                 const auto velocity = liveTypingActive() ? (float) liveTypingVelocity / 127.0f : 0.8f; // (round 190yl: Live's C / V)
                 for (auto c : engine.getSelectedChannels())
                     for (auto note : notes) // (a chord layout's key plays several)
-                        heldKeys.press (c, note, velocity, code);
+                        heldKeys.press (c, note, ! liveTypingActive() && inputextras::velocityKeys ? (float) typingVelocity / 127.0f : velocity, code); // (round 190yw: typing.velocityKeys outside Live's keyboard)
             }
         }
         return true;
@@ -4225,7 +4326,8 @@ bool MainComponent::keyStateChanged (bool)
 // --- round 190ef: MIDI Map Mode / Key Map Mode (ui/MapMode.h, core/RemoteMap.h) ------------------------------------------
 void MainComponent::setMapMode (remotemap::Mode mode)
 {
-    if (layoutStyle != layoutstyle::Style::clipLaunch)
+    // (round 190yw, LYNX extra "midi.mapModesPattern": the Pattern layout too)
+    if (! inputextras::mapModesAllowed (layoutStyle == layoutstyle::Style::clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
         mode = remotemap::Mode::off;
     if (mode != remotemap::Mode::off && mapOverlay == nullptr)
     {
@@ -4247,9 +4349,13 @@ void MainComponent::setMapMode (remotemap::Mode mode)
         setClipGridMapStrip (*clipGridView, mode != remotemap::Mode::off);
     layoutMapMode();
     syncClipLaunchSwitches();
+    // (round 190yw: the Pattern layout keeps FL's Ctrl+M: there the Options menu ends it)
+    const auto viaMenu = layoutStyle != layoutstyle::Style::clipLaunch;
     if (mode != was)
-        ui::postHint ({ mode == remotemap::Mode::midi  ? oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: click an element, then move a control on your MIDI device (Ctrl+M ends it)"))
-                        : mode == remotemap::Mode::key ? tr ("Key Map Mode: click an element, then press a computer key (Ctrl+K ends it)")
+        ui::postHint ({ mode == remotemap::Mode::midi  ? (viaMenu ? tr ("MIDI Map Mode: click an element, then move a control on your MIDI device (Options › MIDI Map Mode ends it)")
+                                                                  : oskeysui::withoutMacMidiMapKey (tr ("MIDI Map Mode: click an element, then move a control on your MIDI device (Ctrl+M ends it)")))
+                        : mode == remotemap::Mode::key ? (viaMenu ? tr ("Key Map Mode: click an element, then press a computer key (Options › Key Map Mode ends it)")
+                                                                  : tr ("Key Map Mode: click an element, then press a computer key (Ctrl+K ends it)"))
                                                        : tr ("Map mode off: the mappings act"),
                         {}, false, false },
                       5000);
@@ -4274,13 +4380,19 @@ void MainComponent::layoutMapMode()
 
 bool MainComponent::mapKeyPressed (const juce::KeyPress& key)
 {
-    if (layoutStyle != layoutstyle::Style::clipLaunch)
+    const auto clipLaunch = layoutStyle == layoutstyle::Style::clipLaunch;
+    if (! inputextras::mapModesAllowed (clipLaunch, layoutStyle == layoutstyle::Style::pattern, inputextras::mapModesInPattern))
+    {
+        if (getMapMode() != remotemap::Mode::off) // (the extra was switched off while a map mode was on)
+            setMapMode (remotemap::Mode::off);
         return false;
+    }
     const auto mods = key.getModifiers();
     auto code = key.getKeyCode();
     if (code >= 'a' && code <= 'z')
         code -= 'a' - 'A';
-    const auto command = mods.isCommandDown() && ! mods.isAltDown() && ! mods.isShiftDown();
+    // (round 190yw: Ctrl+M / Ctrl+K switch the map modes in the Clip-launch layout only; FL's Ctrl+M is Import MIDI file)
+    const auto command = clipLaunch && mods.isCommandDown() && ! mods.isAltDown() && ! mods.isShiftDown();
     // (on a Mac ⌘M is macOS's Minimize: the key monitor takes it before it gets here, round 190uk)
     if (command && code == 'M' && sessionkeys::defaultKeyActs (sessionkeys::Command::midiMapMode))
     {
@@ -5081,6 +5193,8 @@ void MainComponent::loadUiSettings()
             PlaylistComponent::editPatternsIn = juce::jlimit (0, 2, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "autosaveMinutes")
             autosaveMinutes = prefs::clampAutosaveMinutes (line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+        else if (key == "autosaveBeforeRisky") // (round 190yw; written only when on)
+            autosaveBeforeRisky = on;
         else if (key == "askUnusedRecordings")
             askUnusedRecordings = on;
         else if (key == "askSaveWindow") // round 190ue (PR #373)
@@ -5249,6 +5363,7 @@ void MainComponent::loadUiSettings()
             engine.quantizeSongJumps.store (juce::jlimit (0, 5, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue()));
     }
     alternateUndo = undoSetting.alternate;
+    undokeys::sessionAlternateMode() = alternateUndo; // round 190zb_c: the audio editor's Ctrl+Z / Ctrl+Alt+Z follow it
 
     startup = StartupOptions::load();
     browser.refreshPreviewVolume();
@@ -5437,6 +5552,7 @@ void MainComponent::saveUiSettings()
                                       + "\ntoolbarPins=" + lynx::utf8text::toJuce (toolbarlayout::pinsToString (toolbarLayout.pins))
                                       + "\ntoolbarPinOptions=" + lynx::utf8text::toJuce (toolbarlayout::pinOptionsToString (toolbarLayout)) // (round 190xm)
                                       + "\nautosaveMinutes=" + juce::String (autosaveMinutes) + "\nautosaveKeep=" + juce::String (autosaveKeep)
+                                      + (autosaveBeforeRisky ? juce::String ("\nautosaveBeforeRisky=1") : juce::String()) // (round 190yw)
                                       + "\naskUnusedRecordings=" + juce::String (askUnusedRecordings ? 1 : 0)
                                       + "\naskSaveWindow=" + juce::String (askSaveWindow ? 1 : 0)
                                       + "\nmessagesHidden=" + messages::hiddenList()
@@ -6321,7 +6437,9 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         mixer.repaint();
     mixer.getStripsForSnapshot().applyLoudness(); // (round 190y1: the Simple layout's loudness panel has its own switch)
     BrowserComponent::layoutStyleChanged(); // (round 190ke: "LYNX content" and its tags in the Simple layout)
-    if (! clipLaunch && getMapMode() != remotemap::Mode::off) // (round 190ef: the map modes belong to the Clip-launch layout)
+    // (round 190ef: the map modes belong to the Clip-launch layout; round 190yw: and to the Pattern layout with the extra)
+    if (getMapMode() != remotemap::Mode::off
+        && ! inputextras::mapModesAllowed (clipLaunch, style == Style::pattern, inputextras::mapModesInPattern))
         setMapMode (remotemap::Mode::off);
     browser.setLiveItemMenus (clipLaunch); // (round 190cy: Live's flat collection labels in the rows' menus)
     browser.setLiveLayout (clipLaunch);    // (round 190iz: Live's sidebar + list; the other layouts keep FL's tabs and tree)
@@ -7909,7 +8027,14 @@ void MainComponent::refreshAutomationModeBadge()
     // colour (it replaces what was there), Touch and Latch in amber (Pro Tools' yellow automation modes)
     const auto live = toolbarLook == toolbarlayout::Look::live;
     const auto colour = mode == automodes::Mode::write ? theme::colour::record : theme::colour::warning;
-    recordButton.setBadge (live ? juce::String() : badge, colour);
+    auto recordBadge = live ? juce::String() : badge;
+    auto recordColour = colour;
+    if (recordBadge.isEmpty() && captureDot) // round 190zb (LYNX extra "record.captureReady"): notes wait for Capture MIDI
+    {
+        recordBadge = juce::String::fromUTF8 ("\xe2\x80\xa2");
+        recordColour = theme::colour::info;
+    }
+    recordButton.setBadge (recordBadge, recordColour);
     automationArmButton.setBadge (live ? badge : juce::String(), colour);
     if (badge.isNotEmpty())
     {
@@ -8196,6 +8321,7 @@ juce::PopupMenu MainComponent::makeMetronomeMenu()
             saveUiSettings();
         });
     }
+    workflowextras::addMetronomeExtraItems (menu, engine.getTransport().beatsPerBar.load(), [this] { saveUiSettings(); }); // (round 190zb sub-round a)
     return menu;
 }
 
@@ -10221,6 +10347,11 @@ void MainComponent::timerCallback()
         resized();
     }
     const uitrace::Scope trace ("MainComponent timer", false);
+    if (const auto dot = capturecue::shown && engine.captureReady() && ! engine.getTransport().recording.load(); dot != captureDot)
+    {
+        captureDot = dot; // (round 190zb sub-round a: the Capture MIDI dot on Record)
+        refreshAutomationModeBadge();
+    }
     smartTipTick(); // (round 190ok, D1)
     workClockTick(); // (issue #498, round 190xm)
     engine.getMeters().expirePower (juce::Time::getMillisecondCounter()); // (round 190lr: the RMS sums stop with their reader)
@@ -10510,6 +10641,9 @@ void MainComponent::timerCallback()
         playStop();
     if (engine.getLink().takeRemoteStop() && (transport.playing.load() || engine.isLinkWaiting()))
         playStop();
+    // round 190yw (ledger F-abletonLink): Link on and no other Link app seen for 20 s: the network or a firewall (UDP 20808)
+    if (linkAlone.update (engine.getLink().isEnabled(), engine.getLink().peers(), juce::Time::getMillisecondCounterHiRes() / 1000.0))
+        ui::postNotice ({ tr ("Ableton Link: no other Link app found yet. The other app must be on the same network, and a firewall may be blocking Link (UDP port 20808): allow LYNX SHARE on private networks."), {} }, 12000);
 
     // (lit while the start waits for Link; FL shows its Pause glyph through the count-in too, live check 190iw Q7)
     const auto playing = transport.playing.load() || engine.isLinkWaiting() || (engine.isCountingIn() && layoutStyle == layoutstyle::Style::pattern);
@@ -10636,7 +10770,10 @@ void MainComponent::updateTitle()
     jsfx::setProjectFolder (currentFile != juce::File() ? currentFile.getParentDirectory() : juce::File());
     // issue #232 stage 2 (round 190nz): what the other windows' Window menu and a pasted copy call this project
     windowclip::setProjectName (projectName);
-    windows::update ([this] (windows::Entry& e) { e.project = projectName; });
+    windows::update ([this] (windows::Entry& e) {
+        e.project = projectName;
+        e.file = currentFile != juce::File() ? currentFile.getFullPathName() : juce::String(); // (round 190yw, J-multiWindow)
+    });
     repaint (simpleNameArea); // (round 190oo, O-4: the Simple top bar's centred name)
     if (! engine.isModified()) // what is on disk now: the reference for "unused recordings" after a Discard
         savedSamples = safety::referencedSamples (engine.getSong());
@@ -10917,6 +11054,25 @@ void MainComponent::autosave()
             }
         });
     });
+}
+
+// Round 190yw (J-saveSafety:2153cf): FL's backup before a risky edit or a deletion (prefs::editBackup, FL's FUN_011ff450).
+// Postponed = the timed backup is made due, so the timer writes it at the next quiet moment.
+void MainComponent::backupBeforeEdit (bool riskyEdit)
+{
+    const auto busy = engine.getTransport().playing.load();
+    switch (prefs::editBackup (autosaveMinutes, autosaveBeforeRisky, riskyEdit, busy, engine.isRecording()))
+    {
+        case prefs::EditBackup::none:
+            break;
+        case prefs::EditBackup::postpone:
+            autosaveTicks = juce::jmax (autosaveTicks, 30 * 60 * autosaveMinutes);
+            break;
+        case prefs::EditBackup::now:
+            autosaveTicks = 0;
+            autosave();
+            break;
+    }
 }
 
 // The Simple workflow's line beside "+ Add track" (round 190t): what a beginner needs to know about their work — LYNX
@@ -11334,6 +11490,8 @@ public:
             auto text = tr ("{0} saved with {1} samples.", { zip.getFileName(), juce::String (result.files) });
             if (! result.missing.isEmpty())
                 text << "\n\n" << tr ("Not on this PC (left out):") << "\n" << result.missing.joinIntoString ("\n");
+            if (! result.flData.isEmpty()) // (round 190zb, G-packages: FL's own data, never packed)
+                text << "\n\n" << tr ("Play FL Studio's installed data (not included: the other computer needs FL Studio):") << "\n" << result.flData.joinIntoString ("\n");
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Zipped loop package"), text);
         }
         juce::MessageManager::callAsync ([this] { delete this; });
@@ -11377,6 +11535,8 @@ void MainComponent::exportDataFiles()
                                   auto text = tr ("{0} files copied to {1}.", { juce::String (result.files), folder.getFullPathName() });
                                   if (! result.missing.isEmpty())
                                       text << "\n\n" << tr ("Not on this PC (left out):") << "\n" << result.missing.joinIntoString ("\n");
+                                  if (! result.flData.isEmpty()) // (round 190zb, G-packages: FL's own data, never packed)
+                                      text << "\n\n" << tr ("Play FL Studio's installed data (not included: the other computer needs FL Studio):") << "\n" << result.flData.joinIntoString ("\n");
                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Project data files"), text);
                               });
 }
@@ -11413,6 +11573,8 @@ void MainComponent::collectAllAndSave()
                                             { juce::String (result.files), folder.getChildFile ("Samples").getChildFile ("Imported").getFullPathName() });
         if (! result.missing.isEmpty())
             text << "\n\n" << tr ("Not on this PC (left out):") << "\n" << result.missing.joinIntoString ("\n");
+        if (! result.flData.isEmpty()) // (round 190zb, G-packages: FL's own data, never packed)
+            text << "\n\n" << tr ("Play FL Studio's installed data (not included: the other computer needs FL Studio):") << "\n" << result.flData.joinIntoString ("\n");
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Collect all and save"), text);
     });
 }
@@ -11440,6 +11602,8 @@ void MainComponent::collectSamples()
                                   auto text = tr ("{0} samples copied to {1}. The project now uses the copies.", { juce::String (result.files), folder.getFullPathName() });
                                   if (! result.missing.isEmpty())
                                       text << "\n\n" << tr ("Not on this PC (left out):") << "\n" << result.missing.joinIntoString ("\n");
+                                  if (! result.flData.isEmpty()) // (round 190zb, G-packages: FL's own data, never packed)
+                                      text << "\n\n" << tr ("Play FL Studio's installed data (not included: the other computer needs FL Studio):") << "\n" << result.flData.joinIntoString ("\n");
                                   juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Collect project samples"), text);
                               });
 }
@@ -11610,7 +11774,11 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
     const auto folder = autosaveFolder();
     const auto name = safety::crashRecoveryCandidate (backupFiles (folder), sessionStart.toMilliseconds());
     if (name.empty())
+    {
+        offerPluginFreeStart(); // (round 190zb_b: no backup to offer without plugins; the project opened may have them)
         return; // nothing was saved in that session
+    }
+    startupguard::endedAfterStart() = false; // (round 190zb_b: the recovery box below offers its own plugin-free open)
     const auto backup = folder.getChildFile (lynx::utf8text::toJuce (name) + ProjectFile::extension);
 
     // round 190rp (0.1.32 Q4, decision O-2 (a)): "Open backup without third-party plugins" is always offered, and is the
@@ -11646,6 +11814,34 @@ void MainComponent::checkPreviousSession (juce::Time sessionStart)
                                 folder.startAsProcess();
                         }),
                         true);
+}
+
+void MainComponent::offerPluginFreeStart()
+{
+    if (! std::exchange (startupguard::endedAfterStart(), false)) // (once: the flag is used up)
+        return;
+    const auto file = currentFile;
+    if (startupguard::active() || engine.pluginsOff() || file == juce::File() || ! file.existsAsFile() || engine.isModified())
+        return;
+    if (engine.hostedPluginUses().empty())
+        return; // (no third-party plugin in it: nothing to leave out)
+    platform::testModeLog ("plugin-free start offered: " + file.getFileName());
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::info;
+    n.id = "pluginFreeStart";
+    n.text = tr ("LYNX SHARE closed unexpectedly last time, after it had started");
+    n.detail = tr ("If a plugin caused it, open {0} again without third-party plugins: they stay in the project, switched off with their settings.",
+                   { file.getFileName() });
+    n.actionText = tr ("Start without plugins");
+    n.action = [safe = juce::Component::SafePointer<MainComponent> (this), file] {
+        if (safe != nullptr)
+            safe->confirmDiscard ([safe, file] {
+                if (safe != nullptr && file.existsAsFile())
+                    safe->openLynxProject (file, true);
+            });
+    };
+    n.holdMs = 20000;
+    ui::notify (std::move (n));
 }
 
 juce::String MainComponent::recoveryBoxForTest (const juce::File& backup, juce::StringArray& buttons) const
@@ -12022,8 +12218,48 @@ void MainComponent::openFileRequest (const juce::File& file)
     });
 }
 
+int MainComponent::otherWindowWith (const juce::File& file)
+{
+    if (file == juce::File() || ! windows::started())
+        return 0;
+    for (const auto& e : windows::others())
+        if (e.file.isNotEmpty() && juce::File::isAbsolutePath (e.file) && juce::File (e.file) == file) // (juce::File: case as the system has it)
+            return e.pid;
+    return 0;
+}
+
 void MainComponent::openFile (const juce::File& file)
 {
+    // round 190yw (J-multiWindow, LYNX extra; FL Studio opens one project at a time): a project another LYNX SHARE window
+    // has open already: switch to that window, or open it here too (both then save to one file: saving asks first,
+    // writeProjectFile)
+    if (const auto confirmed = std::exchange (openElsewhereConfirmed, false); ! confirmed && file != currentFile)
+    {
+        if (const auto pid = otherWindowWith (file); pid != 0)
+        {
+            auto* w = new juce::AlertWindow (tr ("{0} is already open in another LYNX SHARE window", { file.getFileName() }),
+                                             tr ("Both windows would save to the same file, and the last save would replace the other's changes."),
+                                             juce::MessageBoxIconType::QuestionIcon);
+            w->addButton (tr ("Switch to that window"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+            w->addButton (tr ("Open here too"), 2);
+            w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), file, pid] (int r) {
+                                    if (r == 1)
+                                    {
+                                        windows::allowToFront (pid);
+                                        if (! windows::send (pid, "activate"))
+                                            ui::postHint ({ tr ("That window is no longer open") }, 3000);
+                                    }
+                                    else if (r == 2 && safe != nullptr)
+                                    {
+                                        safe->openElsewhereConfirmed = true;
+                                        safe->openFile (file);
+                                    }
+                                }),
+                                true);
+            return;
+        }
+    }
     // round 190np: the Next-3 items "Open one of your .flp projects / .als sets"
     onboardCtx.openedFlp = onboardCtx.openedFlp || file.hasFileExtension ("flp");
     onboardCtx.openedAls = onboardCtx.openedAls || file.hasFileExtension ("als");
@@ -12247,12 +12483,36 @@ void MainComponent::showPluginsOff()
 
 void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins)
 {
+    // round 190zb_b (audit J-loading 968390): a .lynx open is traced like an FL import (core/LoadTrace.h): its phases
+    // (reading the file, the samples, each plugin, the rack) go to load.log in the settings folder. The open itself
+    // stays synchronous (round 190ys tuned it); only the bookkeeping is added.
+    struct Trace
+    {
+        bool own = ! loadtrace::active();
+        explicit Trace (const juce::File& f)
+        {
+            if (own)
+                loadtrace::begin (f.getFullPathName().toStdString());
+        }
+        ~Trace()
+        {
+            if (! own)
+                return;
+            loadtrace::end();
+            writeLoadLog();
+        }
+    } trace (file);
     juce::String error, savedBy;
     ProjectFile::WindowLayout layout; // round 190mr (DF-141)
-    auto song = ProjectFile::load (file, error, &savedBy, &layout);
+    std::optional<Song> song;
+    {
+        const loadtrace::Scope timing ("read_lynx");
+        song = ProjectFile::load (file, error, &savedBy, &layout);
+    }
 
     if (! song)
     {
+        loadtrace::add ("open_failed", 0.0);
         ui::showCouldNotOpen (file, error);
         return;
     }
@@ -12267,13 +12527,17 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     {
         // round 190ap: no hosted plugin is created and no slot is changed (no substitutes either): each keeps the
         // settings the file has, which is also what a save made now writes
+        const loadtrace::Scope timing ("open_without_plugins"); // (round 190zb_b)
         engine.setSongWithPluginsOff (std::move (*song));
     }
     else
     {
         // missing plugins get their LYNX substitute; substitutes whose original is installed now go back to it
-        engine.getPluginHost().applySubstitutes (*song);
-        engine.setSong (std::move (*song));
+        {
+            const loadtrace::Scope timing ("plugin_substitutes"); // (round 190zb_b)
+            engine.getPluginHost().applySubstitutes (*song);
+        }
+        engine.setSong (std::move (*song)); // (its samples, plugins and rack trace their own phases)
     }
     currentFile = file;
     // round 190xd: the temporary files interrupted saves of this project left beside it
@@ -12321,6 +12585,44 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
         else if (engine.getSong().info.showOnOpen)
             openSettings (1);
     }
+}
+
+// round 190zb_b (audit J-profile 244538, core/ChangedDefaults.h): a default that changed is said once, not only in the notes
+void MainComponent::showChangedDefaultsNotice()
+{
+    const auto file = PluginHost::settingsFolder().getChildFile (juce::String (extras::seenFile.data(), extras::seenFile.size()));
+    const auto previous = extras::parseSeen (file.loadFileAsString().toStdString());
+    const std::string running (JUCE_APPLICATION_VERSION_STRING);
+    if (previous == running)
+        return;
+    safewrite::replaceWithText (file, juce::String (JUCE_APPLICATION_VERSION_STRING) + "\n");
+    if (demo::active() || ! onboardui::profileExistedAtStart()) // (a new profile: every default is new to it)
+        return;
+    const auto ids = extras::changedDefaults (previous, running, extras::userSet());
+    if (ids.empty())
+        return;
+    juce::StringArray names, idList;
+    for (const auto id : ids)
+    {
+        idList.add (lynx::utf8text::toJuce (std::string (id)));
+        if (names.size() < 4)
+            names.add (tr (lynx::utf8text::toJuce (std::string (extras::titleOf (id)))));
+    }
+    platform::testModeLog ("changed defaults notice: " + idList.joinIntoString (","));
+    ui::Notice n;
+    n.kind = ui::Notice::Kind::info;
+    n.id = "changedDefaults";
+    n.text = ids.size() == 1 ? tr ("A LYNX extra is on by default now: {0}", { names[0] })
+                             : tr ("{0} LYNX extras are on by default now", { juce::String ((int) ids.size()) });
+    if (ids.size() > 1)
+        n.detail = names.joinIntoString ("; ") + (ids.size() > (std::size_t) names.size() ? "; " + tr ("and {0} more", { juce::String ((int) ids.size() - names.size()) }) : juce::String());
+    n.actionText = tr ("Show in Settings");
+    n.action = [safe = juce::Component::SafePointer<MainComponent> (this)] {
+        if (safe != nullptr)
+            safe->openSettings ((int) SettingsPage::extras);
+    };
+    n.holdMs = 15000;
+    ui::notify (std::move (n));
 }
 
 // round 190qx: what's new for finding your way, once per version, as a notice (and in the hint bar)
@@ -12447,6 +12749,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.macMenuBar = (int) macmenu::mode(); // (issue #322)
         o.undoLevels = safe->engine.getUndoLevels();
         o.autosaveMinutes = safe->autosaveMinutes;
+        o.autosaveBeforeRisky = safe->autosaveBeforeRisky;
         o.autosaveKeep = safe->autosaveKeep;
         o.askUnusedRecordings = safe->askUnusedRecordings;
         o.askSaveWindow = safe->askSaveWindow;
@@ -12463,6 +12766,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.crashReports = (int) crashreporter::consent();
         o.sessionCounter = sessioncounter::enabled(); // (round 190xv)
         o.checkUpdates = updater::automatic();
+        o.updateChannel = (int) updater::channel(); // (round 190zb_b)
         o.remoteControl = remoteui::enabled();
         return o;
     };
@@ -12538,6 +12842,7 @@ SettingsHooks MainComponent::settingsHooks()
         if (o.sessionCounter != sessioncounter::enabled()) // (round 190xv)
             sessioncounter::setEnabled (o.sessionCounter);
         updater::setAutomatic (o.checkUpdates);
+        updater::setChannel (o.updateChannel == 0 ? update::Channel::stable : update::Channel::beta); // (saved only when it changes)
         remoteui::setEnabled (o.remoteControl);
         ChannelRackComponent::keepEditorsOpen = o.keepEditorsOpen;
         ChannelRackComponent::selectFirstChannelWithNotes = o.selectFirstChannelWithNotes;
@@ -12549,6 +12854,7 @@ SettingsHooks MainComponent::settingsHooks()
         setEditorsDetached (o.detachNewPlugins); // (round 190ev)
         ChannelRackComponent::autoSelectLinked = o.autoSelectLinked;
         self.alternateUndo = o.alternateUndo;
+        undokeys::sessionAlternateMode() = o.alternateUndo; // (round 190zb_c)
         EditorGlobals::get().rememberSeek = o.rememberSeek;
         autoclipplace::setAtPlayback (o.autoClipsAtPlayback);
         pluginkeys::newPluginsHostFirst() = o.disableTypingPriority;
@@ -12574,6 +12880,7 @@ SettingsHooks MainComponent::settingsHooks()
         self.startup.sound = o.startupSound;
         self.engine.setUndoLevels (o.undoLevels);
         self.autosaveMinutes = prefs::clampAutosaveMinutes (o.autosaveMinutes);
+        self.autosaveBeforeRisky = o.autosaveBeforeRisky;
         self.autosaveKeep = prefs::clampAutosaveKeep (o.autosaveKeep);
         self.askUnusedRecordings = o.askUnusedRecordings;
         self.askSaveWindow = o.askSaveWindow;
@@ -13079,7 +13386,7 @@ void MainComponent::importTracksFrom (const juce::File& picked)
         other->decoded.clear(); // (the rack has its samples now)
         safe->playlist.repaint();
         ui::postHint ({ tr ("Imported {0} track(s) from {1}", { juce::String ((int) result.tracks.size()), file.getFileName() }) }, 4000);
-        const auto report = trackImportReport (result, file.getFileName(), other->missingPlugins);
+        const auto report = trackImportReport (result, file.getFileName(), other->missingPlugins, &other->report); // (round 190yw)
         platform::testModeLog ("track import: " + report.replaceCharacter ('\n', '|'));
 
         // what the new channels and inserts lack on this computer: the Missing files window, for them only
@@ -13111,7 +13418,7 @@ void MainComponent::importTracksFrom (const juce::File& picked)
         }
         else if (! info.files.empty())
             platform::testModeLog ("track import: Missing files window for " + juce::String ((int) info.files.size()) + " sample(s)");
-        if (! result.notes.empty() || ! other->missingPlugins.isEmpty())
+        if (! result.notes.empty() || ! other->missingPlugins.isEmpty() || ! importReportLines (other->report).isEmpty())
         {
             if (platform::testMode())
                 return;
@@ -13393,6 +13700,34 @@ void MainComponent::chooseSaveFile (std::function<void()> afterSaved)
 
 void MainComponent::writeProjectFile (const juce::File& file, std::function<void()> afterSaved, bool collectSamples)
 {
+    // round 190yw (J-multiWindow, LYNX extra): another LYNX SHARE window has this file open too: the last save would win
+    // without a word. Asked once per file; "Switch to that window" saves nothing.
+    if (file != sharedSaveConfirmed)
+    {
+        if (const auto pid = otherWindowWith (file); pid != 0)
+        {
+            auto* w = new juce::AlertWindow (tr ("{0} is also open in another LYNX SHARE window", { file.getFileName() }),
+                                             tr ("Saving here replaces the file that window saves to, and its next save replaces yours."),
+                                             juce::MessageBoxIconType::WarningIcon);
+            w->addButton (tr ("Save anyway"), 1);
+            w->addButton (tr ("Switch to that window"), 2);
+            w->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), file, afterSaved, collectSamples, pid] (int r) {
+                                    if (r == 1 && safe != nullptr)
+                                    {
+                                        safe->sharedSaveConfirmed = file;
+                                        safe->writeProjectFile (file, afterSaved, collectSamples);
+                                    }
+                                    else if (r == 2)
+                                    {
+                                        windows::allowToFront (pid);
+                                        windows::send (pid, "activate");
+                                    }
+                                }),
+                                true);
+            return;
+        }
+    }
     const uitrace::Scope trace ("save: message thread", false);
     engine.capturePluginStates(); // plugin state lives in the plugins; copy it before saving
     engine.markCreatedNow();      // issue #231: every saved project carries Project info › Created (FL's "started on")
@@ -13906,6 +14241,9 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                       last.has_value(), false, [this] { runAction ("automation.lastTweaked"); });
         menu.addItem (tr ("Pattern"), [this] { newPatternButton.onClick(); });
         menu.addItem (tr ("Plugin manager..."), [this] { showPluginManager(); });
+        // round 190zb_c (H-scan ac4ab4): FL's Add › Refresh plugin list (fast scan): new plugin files listed, no plugin code run
+        menu.addItem (tr ("Refresh plugin list (fast scan)"), ! engine.getPluginHost().backgroundScan().running, false,
+                      [this] { engine.getPluginHost().startBackgroundFastScan(); });
         return menu;
     }
 
@@ -14030,17 +14368,8 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // FL's File › New from template (REA_rodada186a): the templates, the user's after LYNX's own, then "Change default
         // template..." (FL's last item; it opens Settings › General where the default is chosen)
         juce::PopupMenu templates;
-        bool userSection = false;
-        for (const auto& choice : availableTemplates())
-        {
-            if (choice.isLynxDefault())
-                continue;
-            if (choice.kind == TemplateChoice::Kind::user && ! userSection)
-            {
-                templates.addSeparator();
-                userSection = true;
-            }
-            templates.addItem (templateChoiceName (choice), [this, choice] {
+        const auto addTemplate = [this] (juce::PopupMenu& to, const TemplateChoice& choice) {
+            to.addItem (templateChoiceName (choice), [this, choice] {
                 confirmDiscard ([this, choice] {
                     auto song = makeFromTemplate (choice);
                     if (! song)
@@ -14052,7 +14381,23 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
                     startNewProject (std::move (*song), {});
                 });
             });
-        }
+        };
+        // round 190yw (J-templates): the user's templates as FL shows its own (each subfolder a submenu, then the
+        // folder's templates; .flp and .als ones too), then FL Studio's installed templates when FL is on this computer
+        const auto choices = availableTemplates (true);
+        for (const auto& choice : choices)
+            if (choice.kind == TemplateChoice::Kind::builtIn)
+                addTemplate (templates, choice);
+        const auto addKind = [&] (TemplateChoice::Kind kind) {
+            if (std::none_of (choices.begin(), choices.end(), [kind] (const TemplateChoice& c) { return c.kind == kind; }))
+                return;
+            templates.addSeparator();
+            if (kind == TemplateChoice::Kind::flStudio)
+                templates.addSectionHeader (tr ("FL Studio"));
+            addTemplateTree (templates, choices, kind, [&] (juce::PopupMenu& to, std::size_t index) { addTemplate (to, choices[index]); });
+        };
+        addKind (TemplateChoice::Kind::user);
+        addKind (TemplateChoice::Kind::flStudio);
         templates.addSeparator();
         templates.addItem (tr ("Change default template..."), [this] { openSettings (3); });
         menu.addSubMenu (tr ("New from template"), templates);
@@ -14228,6 +14573,10 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addSeparator();
         menu.addItem (tr ("Versions..."), [this] { showVersions(); }); // round 190ap: the saved versions and the backups in one list
         menu.addItem (tr ("Revert to last backup..."), [this] { revertToLastBackup(); });
+        // round 190yw (J-saveSafety:f233ef): when this session last backed the project up, a greyed line under Revert
+        // (LYNX's; FL's File menu says nothing of it). Only for the project open now, after its first timed backup.
+        if (lastBackupMs > 0 && lastBackupProject == engine.getSong().projectId)
+            menu.addItem (tr ("Last backup: {0}", { juce::Time (lastBackupMs).formatted ("%H:%M") }), false, false, [] {});
         menu.addItem (tr ("Open autosave folder"), [] {
             autosaveFolder().createDirectory();
             autosaveFolder().startAsProcess();
@@ -14360,6 +14709,15 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // the Settings window's pages (Settings › General gathers the app options that were menu items here)
         menu.addItem (tr ("Audio settings..."), [this] { openSettings ((int) SettingsPage::audio); });
         menu.addItem (tr ("MIDI settings...") + shortcutText ("view.midiSettings"), [this] { openSettings ((int) SettingsPage::midi); });
+        // round 190yw (LYNX extra "midi.mapModesPattern", audit F-midiLearn): Live's map modes in the Pattern layout, here
+        // (their Ctrl+M / Ctrl+K are the Clip-launch layout's)
+        if (layoutStyle == layoutstyle::Style::pattern && inputextras::mapModesInPattern)
+        {
+            menu.addItem (tr ("MIDI Map Mode"), true, getMapMode() == remotemap::Mode::midi,
+                          [this] { setMapMode (getMapMode() == remotemap::Mode::midi ? remotemap::Mode::off : remotemap::Mode::midi); });
+            menu.addItem (tr ("Key Map Mode"), true, getMapMode() == remotemap::Mode::key,
+                          [this] { setMapMode (getMapMode() == remotemap::Mode::key ? remotemap::Mode::off : remotemap::Mode::key); });
+        }
         // round 190gl: Ableton Link (LYNX's own in FL's menu: FL has no Link), the switch and its settings page
         menu.addItem (tr ("Ableton Link"), true, engine.getLink().isEnabled(), [this] { engine.setLinkEnabled (! engine.getLink().isEnabled()); });
         menu.addItem (tr ("Ableton Link settings..."), [this] { openSettings ((int) SettingsPage::link); });

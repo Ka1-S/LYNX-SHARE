@@ -18,6 +18,7 @@
 #include "core/UndoNames.h"
 #include "core/StretchDefer.h" // round 190un
 #include "core/LinkFormula.h"
+#include "core/MidiLearnDetect.h" // round 190zb
 #include "core/Multilink.h"
 #include "core/RemoteMap.h"
 #include "core/AutomationDisplay.h"
@@ -483,6 +484,8 @@ public:
     // Record › Capture MIDI (round 170d, LYNX's own): the last phrase played without recording into the current pattern
     // (core/Recorder.h captureMidi), one undo step. UI thread.
     CaptureResult captureMidi();
+    // Round 190zb (core/CaptureCue.h): Capture MIDI has notes to take (the Record button's dot). UI thread.
+    bool captureReady() const;
     // Round 190ef / 190em (the Clip-launch layout with the clip grid shown, as Live 12.4.16 captures into its Session
     // view, live check 190ei): the same phrase on `track` (the caller passes the armed track), one undo step.
     //   - `track` plays a MIDI clip while the transport runs: the notes go INTO that clip; its loop content is unrolled up
@@ -889,6 +892,14 @@ public:
     // A MIDI mapping of a clip slot, a scene, a track's stop button, Stop all clips or a transport switch fired (its
     // press or release); the main window acts on it. Message thread (from applyControllers).
     std::function<void (const remotemap::Fire&)> onRemoteFire;
+    // Round 190yw (J-saveSafety:2153cf): FL's backup before a risky edit or a deletion (prefs::editBackup); the main
+    // window writes it. Message thread, called before the edit.
+    std::function<void (bool riskyEdit)> onBeforeRiskyEdit;
+    void backupBeforeEdit (bool riskyEdit) const
+    {
+        if (onBeforeRiskyEdit != nullptr)
+            onBeforeRiskyEdit (riskyEdit);
+    }
     // Round 190hp (slice B9): the Mapping Browser's "In every project (LYNX)" — a MIDI mapping moves from the project
     // (one undo step) into the settings, or back (core/RemoteMap.h). The app's engine saves the settings. False = nothing
     // moved. The global rows' Delete and Min / Max edit the settings (not undoable, as FL's global links).
@@ -1346,6 +1357,8 @@ public:
         bool ditherShaping = true;
         // FL's "HQ for all plugins": render qualities and HQ switches on (off: the playback quality)
         bool hqAllPlugins = true;
+        // round 190zb_c: FL's Quality › Resampling, the sampler channels' interpolation (core/FlResampler.h index 1..9)
+        int interpolation = 5;
         // receives every rendered block after the PDC trim (left, right, frames), like `output` does
         std::function<void (const float*, const float*, int)> capture;
         // trim the delay compensation's latency as the plugins report it after the warm-up (adds to trimSamples)
@@ -1904,6 +1917,7 @@ private:
     std::atomic<bool> clockRunning { false }, compensatePlayed { true };
     CountInCatch takeCatch; // UI thread
     double lastCaptureMs = -1.0; // UI thread: the newest note Capture MIDI took
+    std::atomic<double> lastUncapturedMs { -1.0 }; // round 190zb: the newest note-on played without recording (MIDI thread writes)
     captureauto::Buffer automationCapture; // (round 190op) UI thread: the moves made while playing, not recording
     double lastAutomationCaptureMs = -1.0; // UI thread: the newest move Capture automation took
     // round 190op: the grid clip a control's track plays now (its pattern, its own position and end), for the capture
@@ -1940,6 +1954,9 @@ private:
     prefs::MidiPrefs midiPrefs;                      // UI thread
     juce::SpinLock midiPrefsLock;                    // guards midiPrefsShared (UI writes, MIDI thread reads)
     prefs::MidiPrefs midiPrefsShared;
+    // round 190zb (FL's "Note on velocity mapping", core/VelocityMap.h): the curve as a table, guarded by midiPrefsLock
+    std::array<float, 128> velocityTable {};
+    bool velocityTableOn = false;
     // Round 190jl: the MIDI inputs by source number (NoteEvent::source − 1; names only added, so a number stays its
     // device's), under midiPrefsLock; and the hardware MIDI output ports (MidiSyncIo) the rack sends to
     std::vector<std::string> midiSourceNames;
@@ -1995,6 +2012,20 @@ private:
     std::vector<stepedit::Played> stepEditQueue;     // under scoreLogLock
     std::atomic<bool> stepPedalDown { false };       // round 190xr: the sustain pedal's last state while step editing
     std::map<std::tuple<int, int, int, int, int, int>, prefs::PickupState> pickups; // (cc, channel, target) -> takeover
+    // round 190zb (LYNX extra "midi.learnDetect", core/MidiLearnDetect.h): the controller MIDI learn just linked, watched
+    // for a while for a 14-bit pair or an endless encoder; and the coarse / fine parts last seen of 14-bit links
+    struct LearnWatch
+    {
+        AutomationTarget target;
+        bool global = false;
+        int port = -1, channel = -1, cc = -1;
+        double untilMs = 0.0;
+        midilearn::Detector detector;
+    };
+    std::optional<LearnWatch> learnWatch;
+    void watchLearnedController (const AutomationTarget& target, bool global, int port, int channel, int cc, int value);
+    void applyLearnWatch();
+    std::map<std::tuple<int, int, int>, std::pair<int, int>> fourteenBitParts; // (port, channel, coarse cc) -> (coarse, fine)
     // settings / log files written off the message thread (issue #13's freezes); declared before the saver so it
     // outlives it, and its destructor writes what is still queued
     SerialJobs fileJobs;

@@ -536,6 +536,20 @@ public:
     // Background scan of these files only (Plugin manager: "Try again", "Add plugin file").
     void startBackgroundScanOfFiles (const juce::StringArray& files);
 
+    // Round 190zb_c (H-scan ac4ab4): FL's fast scan ("Find installed plugins" with "Verify plugins" off, "Refresh plugin
+    // list (fast scan)"): the folders' new plugin files without running any of them. VST3 bundles with a
+    // moduleinfo.json and JSFX scripts are described from their data (core/PluginScanPolicy.h fastScanKind); the other
+    // files are kept as "Not verified" (plugins-unverified.txt) until a verifying scan examines them. Returns how many
+    // files it found (described + not verified). Any thread (as the scans).
+    int fastScan (const juce::FileSearchPath& paths, const std::function<bool (float, const juce::String&)>& progress);
+    void startBackgroundFastScan (const juce::FileSearchPath& paths);
+    void startBackgroundFastScan() { startBackgroundFastScan (pluginFolders()); }
+    // the files a fast scan listed that no scan has described or marked as failed since
+    juce::StringArray unverifiedFiles() const;
+    // FL's "Verify plugins" check box (on by default; plugin-scan.txt "verify=0" when off). UI thread.
+    bool verifyPlugins() const;
+    void setVerifyPlugins (bool on);
+
     // Plugin manager: forgets a plugin file (its plugins and its failed-scan mark, so a later scan examines it
     // again), or everything (before a full rescan). UI thread, not while a scan runs.
     void forgetFile (const juce::String& file);
@@ -762,6 +776,7 @@ private:
     std::map<std::string, std::string> userNames;
     plugincatalog::Folders userFolders;
 
+    mutable std::mutex unverifiedLock; // (round 190zb_c: plugins-unverified.txt)
     class BackgroundScan;
     std::unique_ptr<BackgroundScan> background;
     // reads FL's plugin database a few seconds after start, off the message thread: it took 2 s (hundreds of small

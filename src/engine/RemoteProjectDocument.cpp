@@ -86,6 +86,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         add (S::arrangement, "markerNotes playlistClipNotes");
         add (S::channel, "followChords");
         add (S::channel, "stepTicks"); // (round 190y6, issue #451: the row's step length)
+        add (S::channel, "mp3Gapless"); // (round 190yw: the channel's MP3 sample plays gapless)
         add (S::channel, "ara polyEdit", S::readOnly);
         add (S::effect, "displayView");
         add (S::effect, "ara", S::readOnly);

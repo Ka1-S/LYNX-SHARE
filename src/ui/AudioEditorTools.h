@@ -29,6 +29,8 @@ public:
     virtual double toolBpm() const = 0;
     virtual audioedit::NoiseProfile& toolNoiseProfile() = 0;
     virtual const audioedit::Audio& toolClipboard() const = 0;
+    // the undo state "Undo mix (spectral)" mixes in (round 190zb_c; the clipboard where an editor has no undo)
+    virtual const audioedit::Audio& toolUndoMixSource() const { return toolClipboard(); }
     // the envelope tools: the envelope being edited over the audio (nullptr when none is shown)
     virtual audioedit::Envelope* toolEnvelope() = 0;
     virtual void toolEnvelopeChanged (bool commit, const juce::String& label) = 0;
@@ -56,7 +58,8 @@ enum class Tool
     createSequence,
     pasteSpectral,
     stretch,
-    deverb // round 167c
+    deverb, // round 167c
+    undoMixSpectral // round 190zb_c: Edison's Edit › Undo mix (spectral) (kept after deverb: the snapshot tool list ends there)
 };
 
 const char* toolTitle (Tool tool); // English, for tr()

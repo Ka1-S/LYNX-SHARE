@@ -43,6 +43,7 @@ juce::var toVar (const Entry& e)
     auto o = std::make_unique<juce::DynamicObject>();
     o->setProperty ("pid", e.pid);
     o->setProperty ("project", e.project);
+    o->setProperty ("file", e.file); // (round 190yw)
     o->setProperty ("inbox", e.inbox);
     o->setProperty ("deviceType", e.deviceType);
     o->setProperty ("deviceName", e.deviceName);
@@ -56,6 +57,7 @@ Entry fromVar (const juce::var& v)
     Entry e;
     e.pid = (int) v.getProperty ("pid", 0);
     e.project = v["project"].toString();
+    e.file = v["file"].toString();
     e.inbox = v["inbox"].toString();
     e.deviceType = v["deviceType"].toString();
     e.deviceName = v["deviceName"].toString();
@@ -66,7 +68,7 @@ Entry fromVar (const juce::var& v)
 
 bool same (const Entry& a, const Entry& b)
 {
-    return a.pid == b.pid && a.project == b.project && a.inbox == b.inbox && a.deviceType == b.deviceType && a.deviceName == b.deviceName;
+    return a.pid == b.pid && a.project == b.project && a.file == b.file && a.inbox == b.inbox && a.deviceType == b.deviceType && a.deviceName == b.deviceName;
 }
 
 bool alive (int pid)

@@ -19,6 +19,7 @@
 #include "ui/PluginWindow.h"
 #include "ui/SlotWatch.h"
 #include "core/Mastering.h"
+#include "core/FlSettings.h" // round 190zb_c: interpolationPoints
 #include "core/EffectPresets.h"
 #include "core/PluginPresets.h"
 #include "engine/MidiFileIo.h"
@@ -595,11 +596,15 @@ public:
         juce::StringArray mp3Items, oggItems, aacItems;
         for (auto k : mp3Bitrates())
             mp3Items.add (juce::String (k) + " kbps");
+        // round 190yw (G-audioExport:3.0): LAME's variable bitrate after the constant ones, quality 0 (best) .. 9 (smallest)
+        for (int q = 0; q <= 9; ++q)
+            mp3Items.add (tr ("VBR (quality {0})", { juce::String (q) }));
         for (auto k : oggBitrates())
             oggItems.add (juce::String (k) + " kbps");
         for (auto k : aacBitrates())
             aacItems.add (juce::String (k) + " kbps");
-        combo (bitrateLabel, tr ("Bitrate"), mp3Box, mp3Items, tr ("Constant bitrate (higher: better sound, bigger file)"));
+        combo (bitrateLabel, tr ("Bitrate"), mp3Box, mp3Items, tr ("Constant bitrate (higher: better sound, bigger file)") + "\n"
+                                                                + tr ("VBR: variable bitrate, quality 0 (best, bigger file) to 9 (smallest)"));
         addAndMakeVisible (oggBox);
         oggBox.addItemList (oggItems, 1);
         oggBox.onChange = [this] { readControls(); };
@@ -622,6 +627,22 @@ public:
                    + "\n" + tr ("Master channels: one file with the Master's channels (its output menu's Master channels); a WAV carries the speaker layout. A stereo export folds them down to stereo"));
         combo (ditherLabel, tr ("Dither"), ditherBox, { tr ("Off"), tr ("TPDF"), tr ("TPDF + noise shaping") },
                tr ("Hides the rounding noise of 16 and 24 bit files (noise shaping moves it where the ear is least sensitive)"));
+        // round 190zb_c (G-audioExport e3c13c): FL's Quality › "Resampling" (TRenderForm QualityInterpolationCombo), its
+        // items and section headings in FL's order; the id is FL's interpolation index (core/FlResampler.h)
+        settingsui::styleLabel (resamplingLabel, tr ("Resampling"));
+        addAndMakeVisible (resamplingLabel);
+        resamplingBox.addSectionHeading (tr ("Low quality / fastest"));
+        resamplingBox.addItem (tr ("2-point linear"), 1);
+        resamplingBox.addItem (tr ("6-point Hermite"), 2);
+        resamplingBox.addSectionHeading (tr ("Average quality"));
+        for (int i = 3; i <= 5; ++i)
+            resamplingBox.addItem (tr ("{0}-point sinc", { juce::String (flsettings::interpolationPoints (i)) }), i);
+        resamplingBox.addSectionHeading (tr ("High quality / slowest"));
+        for (int i = 6; i <= 9; ++i)
+            resamplingBox.addItem (tr ("{0}-point sinc", { juce::String (flsettings::interpolationPoints (i)) }), i);
+        resamplingBox.setTooltip (tr ("Interpolation method for sampler channels"));
+        resamplingBox.onChange = [this] { readControls(); };
+        addAndMakeVisible (resamplingBox);
 
         for (auto* t : { &normalizeToggle, &masterFxToggle, &insertFxToggle, &trimToggle, &hqToggle, &showToggle, &polyToggle, &warmUpToggle, &realtimeToggle,
                          &tempoToggle, &loopMarkersToggle, &playlistMarkersToggle })
@@ -932,7 +953,7 @@ public:
         area.removeFromLeft (24);
         auto right = area;
         const int labelWidth = theme::labelColumnWidth ({ &rangeLabel, &loopsLabel, &tailLabel, &tailLengthLabel, &leadLabel, &stemsLabel, &depthLabel,
-                                                          &bitrateLabel, &compressionLabel, &rateLabel, &channelsLabel, &ditherLabel },
+                                                          &bitrateLabel, &compressionLabel, &rateLabel, &channelsLabel, &ditherLabel, &resamplingLabel },
                                                         92, 150);
         constexpr int rowHeight = 26, gap = 7;
 
@@ -1026,6 +1047,7 @@ public:
         row (right, rateLabel, rateBox);
         row (right, channelsLabel, channelsBox);
         row (right, ditherLabel, ditherBox);
+        row (right, resamplingLabel, resamplingBox); // (round 190zb_c)
     }
 
     void paint (juce::Graphics& g) override
@@ -1061,8 +1083,8 @@ private:
         const auto leftHeight = 26 + 8 + 5 * (rowHeight + gap) + 22 + (sectionsToggle.isVisible() ? 24 : 0) + (songSectionsToggle.isVisible() ? 24 : 0) + (onlyTracks.empty() ? 0 : gap + rowHeight + gap);
         const auto columnWidth = (620 - 32 - 24) / 2;
         const auto layout = alsoLayout (columnWidth);
-        // the most rows a format has: FLAC (bit depth, compression) + rate, channels, dither
-        const auto rightHeight = 26 + 8 + 28 + 4 + (layout.ownLine ? 18 : 0) + layout.rows * 22 + (layout.rows - 1) * 2 + gap + 5 * (rowHeight + gap);
+        // the most rows a format has: FLAC (bit depth, compression) + rate, channels, dither, resampling (round 190zb_c)
+        const auto rightHeight = 26 + 8 + 28 + 4 + (layout.ownLine ? 18 : 0) + layout.rows * 22 + (layout.rows - 1) * 2 + gap + 6 * (rowHeight + gap);
         return juce::jmax (leftHeight, rightHeight);
     }
 
@@ -1362,7 +1384,7 @@ private:
                                        : options.format == Format::aiff ? (options.aiffBits == 16 ? 0 : 1)
                                                                         : (options.wavBits == 16 ? 0 : options.wavBits == 24 ? 1 : 2),
                                        n);
-        mp3Box.setSelectedItemIndex (indexOf (mp3Bitrates(), options.mp3Kbps), n);
+        mp3Box.setSelectedItemIndex (options.mp3Vbr >= 0 ? (int) mp3Bitrates().size() + options.mp3Vbr : indexOf (mp3Bitrates(), options.mp3Kbps), n); // (VBR: round 190yw)
         oggBox.setSelectedItemIndex (indexOf (oggBitrates(), options.oggKbps), n);
         aacBox.setSelectedItemIndex (indexOf (aacBitrates(), options.aacKbps), n);
         flacLevelBox.setSelectedItemIndex (options.flacLevel, n);
@@ -1373,6 +1395,7 @@ private:
         rateBox.setSelectedItemIndex (rate, n);
         channelsBox.setSelectedItemIndex ((int) options.channels, n);
         ditherBox.setSelectedItemIndex ((int) options.dither, n);
+        resamplingBox.setSelectedId (options.resampling, n);
         normalizeToggle.setToggleState (options.normalize, n);
         masterFxToggle.setToggleState (options.masterEffects, n);
         insertFxToggle.setToggleState (options.insertEffects, n);
@@ -1430,7 +1453,7 @@ private:
             case Format::wav: c.bitDepth = std::to_string (options.wavBits) + "bit"; break;
             case Format::flac: c.bitDepth = std::to_string (options.flacBits) + "bit"; break;
             case Format::aiff: c.bitDepth = std::to_string (options.aiffBits) + "bit"; break;
-            case Format::mp3: c.bitDepth = std::to_string (options.mp3Kbps) + "kbps"; break;
+            case Format::mp3: c.bitDepth = options.mp3Vbr >= 0 ? "V" + std::to_string (options.mp3Vbr) : std::to_string (options.mp3Kbps) + "kbps"; break; // (round 190yw: VBR "V2")
             case Format::ogg: c.bitDepth = std::to_string (options.oggKbps) + "kbps"; break;
             case Format::aac: c.bitDepth = std::to_string (options.aacKbps) + "kbps"; break;
             default: break;
@@ -1586,7 +1609,13 @@ private:
             else if (options.format == Format::wav)
                 options.wavBits = depth == 0 ? 16 : depth == 1 ? 24 : 32;
         }
-        options.mp3Kbps = mp3Bitrates()[(std::size_t) juce::jlimit (0, (int) mp3Bitrates().size() - 1, mp3Box.getSelectedItemIndex())];
+        {
+            // round 190yw: the items after the constant bitrates are VBR quality 0..9 (the constant bitrate stays as it was)
+            const auto item = mp3Box.getSelectedItemIndex(), cbrCount = (int) mp3Bitrates().size();
+            options.mp3Vbr = item >= cbrCount ? juce::jlimit (0, 9, item - cbrCount) : -1;
+            if (item < cbrCount)
+                options.mp3Kbps = mp3Bitrates()[(std::size_t) juce::jlimit (0, cbrCount - 1, item)];
+        }
         options.oggKbps = oggBitrates()[(std::size_t) juce::jlimit (0, (int) oggBitrates().size() - 1, oggBox.getSelectedItemIndex())];
         options.aacKbps = aacBitrates()[(std::size_t) juce::jlimit (0, (int) aacBitrates().size() - 1, aacBox.getSelectedItemIndex())];
         options.flacLevel = juce::jlimit (0, 8, flacLevelBox.getSelectedItemIndex());
@@ -1612,6 +1641,8 @@ private:
             options.hqAllPlugins = hqToggle.getToggleState();
             options.pluginWarmUp = warmUpToggle.getToggleState();
             options.disableMaxPolyphony = polyToggle.getToggleState();
+            if (resamplingBox.getSelectedId() > 0)
+                options.resampling = resamplingBox.getSelectedId();
         }
         realtime = realtimeToggle.isVisible() && realtimeToggle.getToggleState();
         options.moreFormats = 0;
@@ -1664,7 +1695,8 @@ private:
         loopsBox.setEnabled (! realtime && clip == nullptr && ! sectioned);
         // a real-time bounce (round 165c): the device's rate, the song or the selection once, the Master's effects, the
         // playback quality, no stems — the controls it doesn't use are off
-        for (auto* c : std::initializer_list<juce::Component*> { &rateBox, &stemsBox, &masterFxToggle, &insertFxToggle, &hqToggle, &polyToggle, &warmUpToggle })
+        for (auto* c : std::initializer_list<juce::Component*> { &rateBox, &stemsBox, &masterFxToggle, &insertFxToggle, &hqToggle, &polyToggle, &warmUpToggle,
+                                                                 &resamplingBox, &resamplingLabel })
             c->setEnabled (! realtime);
         stemsBox.setEnabled (! realtime && onlyTracks.empty() && clip == nullptr); // a list of tracks locks the stem choice
         rangeBox.setItemEnabled (2, ! realtime);
@@ -2001,8 +2033,8 @@ private:
     exportopts::LastExport lastExport;
     bool snapshotLast = false; // --versionsshot: the last export's folder need not exist
     Segmented formatButtons { offeredFormatNames() };
-    juce::Label depthLabel, bitrateLabel, compressionLabel, rateLabel, channelsLabel, ditherLabel;
-    juce::ComboBox depthBox, mp3Box, oggBox, aacBox, flacLevelBox, rateBox, channelsBox, ditherBox;
+    juce::Label depthLabel, bitrateLabel, compressionLabel, rateLabel, channelsLabel, ditherLabel, resamplingLabel;
+    juce::ComboBox depthBox, mp3Box, oggBox, aacBox, flacLevelBox, rateBox, channelsBox, ditherBox, resamplingBox;
     juce::ToggleButton normalizeToggle, masterFxToggle, insertFxToggle, trimToggle, hqToggle, showToggle, polyToggle, warmUpToggle, realtimeToggle;
     juce::ToggleButton tempoToggle, loopMarkersToggle, playlistMarkersToggle;
     juce::ToggleButton videoToggle; // round 174d: also a video with the mix (shown when the project has a video clip)

@@ -2213,6 +2213,8 @@ juce::var channelToVar (const ChannelDef& c)
         o->setProperty ("followChords", (int) c.followChords);
     if (c.stepTicks != 0) // round 190y6 (issue #451): the row's own step length in the Channel rack (absent = FL's 1/16)
         o->setProperty ("stepTicks", c.stepTicks);
+    if (c.mp3Gapless) // round 190yw: the channel's MP3 sample plays gapless (absent = FL's timing, as every project before)
+        o->setProperty ("mp3Gapless", true);
         if (c.flWrapperFlags >= 0)
             o->setProperty ("flWrapperFlags", c.flWrapperFlags);
         if (c.smartDisable) // (round 190ok: FL's generator smart disable; absent = off, as every project before it)
@@ -2573,6 +2575,7 @@ ChannelDef channelFromVar (const juce::var& c, const Song& song)
     // round 190y6 (issue #451): the row's step length; a value LYNX cannot use reads as FL's step
     if (const auto ticks = (int) c.getProperty ("stepTicks", 0); ticks >= rowgrid::minTicks && ticks <= rowgrid::maxTicks && ticks != ticksPerStep)
         def.stepTicks = ticks;
+    def.mp3Gapless = (bool) c.getProperty ("mp3Gapless", false); // (round 190yw)
     if (c.hasProperty ("flOrigin"))
         def.flOrigin = flOriginFromVar (c["flOrigin"]);
     if (c.hasProperty ("liveOrigin"))
@@ -3714,6 +3717,8 @@ juce::String toJson (const Song& song, bool stampVersion)
                 o.setProperty ("omni", true);
             if (l.mode != 0) // FL's link Mode (round 190cs)
                 o.setProperty ("mode", l.mode);
+            if (l.encoding != 0) // round 190zb (LYNX extra): a 14-bit pair or an endless encoder
+                o.setProperty ("encoding", l.encoding);
             if (l.min != 0.0f || l.max != 1.0f) // the mapping range (round 190ef, Live's Min / Max)
             {
                 o.setProperty ("min", l.min);
@@ -4833,6 +4838,7 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
             l.smoothing = juce::jlimit (-1024, 1024, (int) o["smoothing"]);
         l.omni = (bool) o["omni"];
         l.mode = juce::jlimit (0, 4, (int) o["mode"]); // (round 190cs)
+        l.encoding = juce::jlimit (0, 4, (int) o["encoding"]); // (round 190zb: 14-bit / endless, core/MidiLearnDetect.h)
         if (o.hasProperty ("min") || o.hasProperty ("max")) // (round 190ef)
         {
             l.min = juce::jlimit (0.0f, 1.0f, (float) (double) o.getProperty ("min", 0.0));

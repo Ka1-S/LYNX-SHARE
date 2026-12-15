@@ -39,6 +39,7 @@
 #include "core/DrumSynthLive.h"
 #include "core/KeyRegions.h"
 #include "core/Gms.h"
+#include "core/FlGeneratorRanges.h"
 #include "core/Harmless.h"
 #include "core/Morphine.h"
 #include "core/BassDrum.h"
@@ -92,6 +93,7 @@
 #include <cstring>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <map>
 #include <set>
 #include <ctime>
@@ -300,6 +302,72 @@ std::string canonicalFlEffectName (const std::string& name)
     return name;
 }
 
+// Round 190yw (issue #510): the raw ranges of the rest of FL's own effects whose parameters LYNX maps (FlEffects'
+// effectParamFromFl), so that their pattern events (0xDF, the Piano roll's event lanes: a slot's knobs edited there) and
+// song-start values (0xD8) reach the effect instead of "value scale not known". [EXEC] FL Studio 2026's own DLLs
+// (Plugins/Fruity/Effects/<name>/<name>_x64.dll) through round 190pr's harness hm.exe: ProcessParam with REC_FromMIDI
+// (flags 0x21) at 0 and 2^30, each read back with REC_GetValue (flags 2) = the minimum and the maximum
+// (/mnt/e/lynx-work/formats2035_190yw/rea/hm/fx/*.txt). Parameters that read back the 2^30 itself (EQUO's bands,
+// Distructor's per-module settings) or 0…0 are left out (no integer scale), as is Hardcore (its DLL faults in the harness).
+static std::optional<std::pair<int, int>> flEffectRawRange190yw (const std::string& plugin, int k)
+{
+    using Ranges = std::vector<std::pair<int, int>>;
+    static const std::vector<std::pair<const char*, Ranges>> table = {
+        { "Fruity Compressor", { { -600, 0 }, { 4, 300 }, { -300, 300 }, { 0, 4000 }, { 1, 4000 }, { 0, 7 } } },
+        { "Fruity Soft Clipper", { { 1, 127 }, { 0, 160 } } },
+        { "Fruity Blood Overdrive", { { 0, 10000 }, { 0, 10000 }, { 0, 10000 }, { 0, 1 }, { 0, 10000 }, { 0, 10000 } } },
+        { "Fruity Send", { { -128, 128 }, { 0, 320 }, { 0, 256 } } },
+        { "Fruity Formula Controller", { { 0, 65536 }, { 0, 65536 }, { 0, 65536 } } },
+        { "Fruity X-Y-Z Controller", { { 0, 65536 }, { 0, 65536 }, { 0, 65536 }, { 0, 4096 }, { 0, 4096 }, { 0, 4096 } } },
+        { "EQUO", { { -12000, 12000 }, { -128, 128 }, { 0, 7000 }, { 0, 1024 }, { 0, 256 } } },
+        { "Fruity Chorus", { { 0, 1024 }, { 0, 5000 }, { 0, 1024 }, { 0, 5000 }, { 0, 5000 }, { 0, 5000 }, { 0, 1024 }, { 0, 1024 },
+                             { 0, 1024 }, { 0, 100 }, { 0, 5000 }, { 0, 1024 } } },
+        { "Hyper Chorus", { { 0, 1000 }, { 0, 1000 }, { 0, 1000 }, { 0, 1000 }, { 0, 1000 }, { 0, 1000 }, { 0, 1 }, { 7140, 22000 },
+                            { 120, 10900 }, { 0, 1000 }, { 0, 1000 } } },
+        { "Vintage Chorus", { { 0, 2 }, { 0, 1 }, { 1, 245760 }, { 0, 1 }, { 0, 6000 }, { 0, 6000 }, { 0, 6000 }, { 0, 6000 }, { 0, 1 },
+                              { 0, 1 }, { 0, 6000 }, { 0, 6000 }, { 0, 6000 }, { 0, 6000 }, { 0, 1 }, { 0, 1 }, { 0, 6000 } } },
+        { "Fruity Stereo Shaper", { { -25600, 25600 }, { -25600, 25600 }, { -25600, 25600 }, { -25600, 25600 }, { -4096, 4096 }, { -4096, 4096 } } },
+        { "Fruity Stereo Enhancer", { { -128, 128 }, { 0, 320 }, { -96, 96 }, { -512, 512 }, { 0, 1 }, { 0, 2 } } },
+        { "Transient Processor", { { 0, 160 }, { 0, 160 }, { 0, 160 }, { 0, 160 }, { 0, 2 }, { 0, 2 }, { 0, 160 }, { 0, 160 }, { 0, 1 } } },
+        { "Spreader", { { 0, 10000 }, { -10000, 10000 }, { 1000, 1000000 }, { 0, 1 }, { 0, 1 } } },
+        { "Fruity Delay Bank", { { 0, 128 }, { 0, 128 }, { 0, 128 }, { 0, 128 }, { -128, 128 }, { -160, 160 }, { 0, 65536 }, { 0, 65536 }, { 0, 256 } } },
+        { "Fruity Multiband Compressor", { { 0, 65536 }, { 0, 1 }, { 0, 1 }, { 0, 2 }, { 20, 20000 }, { 0, 65536 }, { 0, 65536 }, { 0, 65536 },
+                                           { 1, 1000 }, { 100, 10000 }, { 0, 65536 }, { 0, 2 }, { 20, 20000 }, { 20, 20000 }, { 0, 65536 },
+                                           { 0, 65536 }, { 0, 65536 }, { 1, 1000 }, { 100, 10000 }, { 0, 65536 }, { 0, 2 }, { 20, 20000 },
+                                           { 0, 65536 }, { 0, 65536 }, { 0, 65536 }, { 1, 1000 }, { 100, 10000 }, { 0, 65536 } } },
+        { "Fruity Fast Dist", { { 64, 192 }, { 1, 10 }, { 0, 1 }, { 0, 128 }, { 0, 128 } } },
+        { "Fruity Flangus", { { 1, 9 }, { 0, 1024 }, { 0, 1024 }, { 0, 128 }, { 0, 128 }, { -128, 128 }, { -128, 128 }, { -128, 128 } } },
+        { "Fruity Flanger", { { 0, 1024 }, { 0, 5000 }, { 0, 5000 }, { 0, 360 }, { 0, 5000 }, { 0, 1024 }, { 0, 100 }, { 0, 1024 }, { 0, 1024 },
+                              { 0, 5000 }, { 0, 5000 }, { 0, 5000 } } },
+        { "Fruity Phaser", { { 0, 5000 }, { 0, 1000 }, { 0, 1000 }, { 0, 1024 }, { 0, 1024 }, { 0, 22 }, { 0, 1000 }, { 0, 1024 }, { 0, 5000 } } },
+        { "Fruity Squeeze", { { 0, 160 }, { 0, 128 }, { 1, 32768 }, { 0, 1 }, { 0, 4 }, { 0, 65536 }, { 0, 65536 }, { 0, 1 }, { 0, 3 },
+                              { 0, 44100 }, { 0, 44100 }, { 0, 65536 } } },
+        { "Pitch Shifter", { { -1200, 1200 }, { -1200, 1200 }, { 0, 2 }, { 0, 2400 }, { 2000, 15000 }, { 100, 500 }, { 0, 100 }, { 0, 100 },
+                             { 1, 768 }, { 0, 100 }, { 0, 3 }, { 0, 65536 }, { 0, 3 } } },
+        { "Vintage Phaser", { { 125, 2048000 }, { 125, 2048000 }, { 0, 6000 }, { 0, 1 }, { 125, 2048000 }, { 0, 1 }, { 1, 245760 }, { 0, 1 },
+                              { 0, 1 }, { 0, 6000 }, { 0, 6000 }, { 0, 6000 }, { 0, 1 }, { 0, 1 }, { 0, 6000 }, { 0, 6000 }, { 1, 768 },
+                              { 0, 1 }, { 0, 6000 }, { 3200, 204800 }, { 2000, 204800 }, { 0, 100 }, { 0, 1 }, { 0, 6000 }, { 0, 1 },
+                              { 0, 6000 }, { 5000, 650000 }, { 2000, 80000 }, { 2000, 80000 }, { 25, 150000 }, { 25, 150000 },
+                              { 0, 6000 }, { 0, 6000 }, { 0, 1 }, { 5000, 650000 }, { 0, 1 } } },
+    };
+    if (k < 0)
+        return std::nullopt;
+    // Distructor: each of its four modules' knobs 1…3 (FL parameters 49m + 36…38) run 0…10000
+    if (plugin == "Distructor")
+        return k < 4 * 49 && k % 49 >= 36 && k % 49 <= 38 ? std::optional { std::pair { 0, 10000 } } : std::nullopt;
+    // Multiband Delay's twelve global controls (FL parameters 384…395)
+    if (plugin == "Multiband Delay")
+    {
+        static constexpr std::pair<int, int> global[12] { { -6000, 6000 }, { 0, 1 }, { 0, 6000 }, { 0, 6000 }, { 0, 2 }, { 0, 1 },
+                                                          { 0, 7000 }, { -128, 128 }, { 0, 1 }, { 0, 1 }, { 1000, 100000 }, { 0, 2 } };
+        return k >= 384 && k < 396 ? std::optional { global[k - 384] } : std::nullopt;
+    }
+    for (const auto& [name, ranges] : table)
+        if (plugin == name)
+            return k < (int) ranges.size() ? std::optional { ranges[(std::size_t) k] } : std::nullopt;
+    return std::nullopt;
+}
+
 // Range of an FL parameter's raw value (what FL's parameter setter stores and what pattern events 0xDF / 0xD8 hold),
 // so that (raw − lo) / (hi − lo) is FL's normalised value, the one automation clips carry (REA_rodada85 §2).
 // `plugin` = the FL plugin of the target slot or channel. Unknown ranges: no value.
@@ -404,6 +472,8 @@ std::optional<std::pair<int, int>> flRawRange (flp::ControlId id, const std::str
         for (const auto& r : table)
             if (plugin == r.plugin && k < (int) r.ranges.size())
                 return r.ranges[(std::size_t) k];
+        if (const auto measured = flEffectRawRange190yw (plugin, k))
+            return measured;
     }
     // Round 190py: Love Philter's raw ranges are the exact engine's own (core/LovePhilter.h, REA_rodada16 §2.4: the global
     // controls and the 12 automatable fields of each of its 8 units); its DLL does not run in the parameter harness
@@ -443,6 +513,17 @@ std::optional<std::pair<int, int>> flRawRange (flp::ControlId id, const std::str
         static constexpr int low[3] { 0, -128, -24 }, high[3] { 160, 128, 24 };
         return k <= 2 ? std::pair { low[k], high[k] } : std::pair { 0, 512 };
     }
+    // Round 190zb (issue #510, the generators): Ogun's 0…48 are LYNX's Ogun table's own numbers and raw ranges (the DLL's
+    // GetName / ProcessParam [EXEC, core/FlGeneratorRanges.h]: the same names in the same order, and the same ranges but
+    // "Delay feedback mode", 0…2 in FL, which LYNX's table keeps as 0…3: its raw integer is the same either way); FL's
+    // 49… (the articulators) are other controls in LYNX's numbering. Then the measured ranges of Sytrus' other parameters,
+    // MiniSynth, Toxic Biohazard, GMS and DirectWave.
+    if (id.isChannel() && plugin == "Ogun" && k >= 0 && k <= 48)
+        if (const auto* e = findEngineParam (ogunEngineParams(), k); e != nullptr && e->high > e->low)
+            return std::pair { (int) std::lround (e->low), (int) std::lround (e->high) };
+    if (id.isChannel())
+        if (const auto measured = flgen::rawRange (plugin, k))
+            return measured;
     return std::nullopt;
 }
 
@@ -3979,6 +4060,21 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 target.param = id.param() == 2 ? 110 : 111;
             }
 
+        // Round 190zb (issue #510): a desktop GMS names its parameters by its own state floats P[i] (core/ModelParamsSynths.cpp),
+        // not by FL's ProcessParam numbers: FL's k becomes LYNX's i (core/FlGeneratorRanges.h, the DLL's state scan); one
+        // LYNX has no such control for is not reproduced (before, FL's k was kept and moved P[k], e.g. FL's filter cutoff 32
+        // moved the first LFO's shape). ChannelDef::engineRev 19 tells the .flp export to translate back.
+        if (target.kind == AutomationTargetKind::channelParam && target.param != channelPitchParam && target.param >= 0
+            && target.param < 0x1000 && target.index >= 0 && target.index < (int) song.channels.size()
+            && song.channels[(std::size_t) target.index].instrument == InstrumentKind::gms)
+        {
+            const auto i = flgen::gmsFromFl (target.param);
+            if (i >= 0)
+                target.param = i;
+            else
+                target.kind = AutomationTargetKind::none;
+        }
+
         // FL Soundfont Player → LYNX Soundfont: FL's P index and scale → LYNX's parameter (REA_rodada158 §1)
         if (target.kind == AutomationTargetKind::channelParam && target.param != channelPitchParam && target.index >= 0
             && target.index < (int) song.channels.size() && song.channels[(std::size_t) target.index].instrument == InstrumentKind::soundfont)
@@ -4217,6 +4313,11 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         // 0xD8: values FL resets when the song starts — the targets' own values before any pattern event
         for (const auto& c : project.initControls)
         {
+            // Round 190zb (issue #510): a generator's MIDI controller parameter (FL's 4096 + CC, 4224 the channel pressure)
+            // with the value 2^31 - 1 is FL's "no value" (Secret Agent's FLEX and DirectWave: the only such entries in the
+            // demos, both 0x7FFFFFFF); nothing to set and nothing lost
+            if (c.id.isChannel() && c.id.param() >= flp::ControlId::pluginParamBase + 0x1000 && c.value == std::numeric_limits<std::int32_t>::max())
+                continue;
             AutomationTarget target;
             if (const auto convert = convertor (c.id, target))
             {

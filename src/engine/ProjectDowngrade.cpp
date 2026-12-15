@@ -3153,6 +3153,15 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
         }
         forEachChannel (root, [] (juce::DynamicObject& c, int) { drop (c, "stepTicks"); });
     }
+    // round 190yw (0.1.35): a channel's gapless MP3 ("mp3Gapless") is newer than every release a copy is for; there its MP3
+    // plays with the encoder's delay, as in FL (about 50 ms later)
+    if (projectJson.contains ("\"mp3Gapless\""))
+    {
+        int gapless = 0;
+        forEachChannel (root, [&gapless] (juce::DynamicObject& c, int) { gapless += drop (c, "mp3Gapless") ? 1 : 0; });
+        if (gapless > 0)
+            copy.lost.push_back ({ TR_NOOP ("{0} MP3 sample(s) play with the encoder's delay again (about 50 ms later)"), juce::String (gapless), false });
+    }
     for (const auto& s : steps)
     {
         s.apply (root, copy.lost);

@@ -12,6 +12,7 @@
 // No JUCE here: the engine's Metronome (engine/Metronome.cpp) and the tests share it.
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -142,14 +143,15 @@ class Voice
 public:
     void setOutputRate (double rate) noexcept { outputRate = rate > 0.0 ? rate : 44100.0; }
 
-    void trigger (const Sample* s, bool downbeat) noexcept
+    // (round 190zb: `scale` lowers a subdivision's click, the LYNX extra below)
+    void trigger (const Sample* s, bool downbeat, float scale = 1.0f) noexcept
     {
         sample = s != nullptr && s->frames() > 0 ? s : nullptr;
         position = 0.0;
         if (sample == nullptr)
             return;
         step = sample->rate / outputRate * (downbeat ? downbeatPitch : 1.0);
-        gain = downbeat ? downbeatGain : beatGain;
+        gain = (downbeat ? downbeatGain : beatGain) * scale;
     }
 
     void stop() noexcept { sample = nullptr; }
@@ -208,4 +210,50 @@ inline Beat beatAt (double position, const Span* spans, int count, Span base) no
     const auto intoBar = (start - s.tick) - floorDiv (start - s.tick, bar) * bar;
     return { start, intoBar == 0 };
 }
+
+// Round 190zb (audit F-metronome:3.0:795ee0; LYNX extra "metronome.accents", off by default): FL Studio's metronome clicks
+// every beat and accents only the bar's first one (two semitones up and louder, REA round 165z-a2; FLEngine has no other
+// metronome option than its sound, "Metronome number", and its mixer track). Logic's and BandLab's metronomes can accent
+// any beat of the bar and click subdivisions; with the extra on LYNX does both:
+//   - `accents`: bit i accents beat i of the bar (beat 0 = the first); 0 keeps FL's rule (the first beat only);
+//   - `subdivisions`: 1 (FL: beats only), 2 (eighths of a quarter beat), 3 (triplets), 4 (sixteenths): the clicks between
+//     the beats play the beat's sound at half its level (−6 dB).
+// The metronome is never in an export (the render path has no Metronome), so nothing here reaches a file.
+constexpr int maxSubdivisions = 4;
+constexpr float subdivisionScale = 0.5f;
+enum class ClickKind : std::uint8_t { accent, beat, subdivision };
+struct Click
+{
+    std::int64_t start = 0; // the click's first tick (unique per click)
+    ClickKind kind = ClickKind::beat;
+};
+inline Click clickAt (double position, const Span* spans, int count, Span base, int subdivisions, std::uint32_t accents) noexcept
+{
+    const auto t = (std::int64_t) std::floor (position);
+    auto s = base;
+    for (int i = 0; i < count; ++i)
+        if (spans[i].tick <= t || i == 0)
+            s = spans[i];
+    const auto beat = std::max<std::int64_t> (1, s.beat), bar = std::max<std::int64_t> (1, s.bar);
+    const auto floorDiv = [] (std::int64_t a, std::int64_t b) { return a / b - ((a % b != 0) && ((a < 0) != (b < 0)) ? 1 : 0); };
+    const auto beatStart = s.tick + floorDiv (t - s.tick, beat) * beat;
+    const auto intoBar = (beatStart - s.tick) - floorDiv (beatStart - s.tick, bar) * bar;
+    const auto beatIndex = (int) std::min<std::int64_t> (31, intoBar / beat);
+    subdivisions = std::clamp (subdivisions, 1, maxSubdivisions);
+    if (subdivisions > 1)
+    {
+        // the subdivision this position falls in (its first tick: beat start + k · beat / n, rounded down)
+        const auto k = std::min<std::int64_t> (subdivisions - 1, ((t - beatStart) * subdivisions) / beat);
+        if (k > 0)
+            return { beatStart + (k * beat) / subdivisions, ClickKind::subdivision };
+    }
+    const auto accented = accents == 0 ? intoBar == 0 : ((accents >> beatIndex) & 1u) != 0;
+    return { beatStart, accented ? ClickKind::accent : ClickKind::beat };
+}
+
+// The extra's settings (ui-options.txt "metronomeExtras", "metronomeSubdivisions", "metronomeAccents"; the audio thread
+// reads them)
+inline std::atomic<bool> extrasOn { false };
+inline std::atomic<int> subdivisionSetting { 1 };
+inline std::atomic<std::uint32_t> accentSetting { 0 };
 } // namespace lynx::metronome

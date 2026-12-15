@@ -18552,6 +18552,15 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Engine190ygTests.inc" // round 190yg (0.1.35 engine parity part 6, instruments): SimSynth revision 14, Patcher passes the song on
 #include "Rollup190yjTests.inc" // rollup 190yj (0.1.35 integration): revisions 14 (190yg) and 15 (190wp's Sytrus FLAT, moved) apart
 #include "Formatsci190yhTests.inc" // round 190yh (0.1.35 B11 formats leftovers + B9 release process): FLM automation, DAWproject sends, MIDI export notes
+#include "Formats190ywTests.inc" // round 190yw (0.1.35 B11 formats / B10 / B9): #510 FL effect pattern events, .als clip envelopes, MIDI / DAWproject
+#include "Templates190ywTests.inc" // round 190yw (0.1.35 J-templates): templates in subfolders, .flp / .als templates, FL's .nfo and installed templates
+#include "Audio190ywTests.inc" // round 190yw (0.1.35 B11, sub-round b): export rates / MP3 VBR, WAV LIST/INFO, gapless MP3
+#include "Misc190ywTests.inc" // round 190yw (sub-round c): Missing files names, FL backup levels, ...
+#include "Formats190zbTests.inc" // round 190zb: issue #510 for FL's generators (measured raw ranges, GMS parameter numbers)
+#include "Midi190zbaTests.inc" // round 190zb (sub-round a): MIDI learn detection, Value Scaling, velocity mapping, metronome extras, capture dot, step lengths
+#include "Safety190zbbTests.inc" // round 190zb_b: crash offers, update channel, load log, settings transfer, safe start, cache
+#include "Formats190zbcTests.inc" // round 190zb (sub-round c): Edison undo modes, fast scan, export options, sampler / groove readers, missing-file candidates
+#include "Io190ywTests.inc" // round 190yw (0.1.35 audit: file types on every OS, groove formats, device open, Link hint)
 #include "Engine190ymTests.inc" // round 190ym (0.1.35 engine parity part 7, effects): Drum Buss ceiling, Waveshaper, Utility beyond 24 dB, effect revision 10
 #include "Engine190ytTests.inc" // round 190yt (0.1.35 engine part 8): #502 Mod X / Y offset automation (revision 17), #479 8th-note swing, stopped quiet instruments
 #include "Timing190ykTests.inc" // round 190yk (0.1.35 batch B15, engine timing): revision 16, the Sampler end reads and the clip end fade

@@ -34,6 +34,7 @@ TEST (export_options_text_round_trip_and_clamping)
 
     CHECK (std::string (extension (Format::mp3)) == ".mp3" && std::string (extension (Format::flac)) == ".flac");
     Options w;
+    w.dither = DitherMode::shaped; // (round 190zb_c: off by default now, as FL)
     w.wavBits = 16;
     CHECK (usesDither (w) && fileBits (w) == 16);
     w.wavBits = 32;
@@ -466,7 +467,8 @@ TEST (default_template_choice_text_round_trip_and_rejects_paths)
     const TemplateChoice mine { K::user, "Vocal chain.lynx" };
     CHECK (mine.toText() == "user:Vocal chain.lynx" && TemplateChoice::parse (mine.toText()) == mine);
     // unknown built-ins, paths, empty names and other prefixes read as LYNX's default
-    for (const char* bad : { "builtin:Nope", "user:../x.lynx", "user:C:\\x.lynx", "user:a/b.lynx", "user:", "builtin:", "user:..",
+    // (round 190yw: "user:a/b.lynx", a template in a subfolder, is a choice now: Templates190ywTests.inc)
+    for (const char* bad : { "builtin:Nope", "user:../x.lynx", "user:C:\\x.lynx", "user:", "builtin:", "user:..",
                              "file:x.lynx", "garbage" })
         CHECK (TemplateChoice::parse (bad).isLynxDefault());
     CHECK (builtInTemplateIndex ("Empty") == 0 && builtInTemplateIndex ("House") == 3 && builtInTemplateIndex ("house") == -1);

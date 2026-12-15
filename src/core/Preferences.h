@@ -4,7 +4,9 @@
 // Settings pages and plugin manager, interpreted). No JUCE, so it can be tested in isolation: the UI reads and
 // writes the files and devices, these functions decide what the settings mean.
 
+#include <array>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -57,6 +59,24 @@ inline bool backupMayRun (bool recording, bool playing, double msSinceMidi, bool
         return true;
     return ! waitForQuiet || (! playing && msSinceMidi >= backupQuietMs);
 }
+// Round 190yw (J-saveSafety:2153cf): FL's backup before an edit (FLEngine FUN_011ff450 (reason), REA_rodada118 A1 + this
+// round's call-site scan of the FL 2026 build: 22 calls). Nothing while the autosave is "Never"; a risky edit (reason 1:
+// loading / replacing a plugin, a new arrangement, resetting or trimming mixer tracks, 15 sites) only at FL's "& before
+// risky operations" levels ("Frequently (every 5 minutes & before risky operations)", "Very frequently (every minute &
+// before risky operations)"); a deletion (reason 2: a channel, an instrument track, an arrangement) at every level. Below
+// the risky levels a busy transport postpones it until the next quiet moment (FL's pending flag); LYNX never writes one
+// in the middle of a recording (the timed backup's rule).
+enum class EditBackup { none, now, postpone };
+constexpr EditBackup editBackup (int autosaveMinutes, bool beforeRiskyLevel, bool riskyEdit, bool busy, bool recording) noexcept
+{
+    if (autosaveMinutes <= 0 || (riskyEdit && ! beforeRiskyLevel))
+        return EditBackup::none;
+    return recording || (busy && ! beforeRiskyLevel) ? EditBackup::postpone : EditBackup::now;
+}
+// FL's two "& before risky operations" levels in the "Save a backup copy" box: every 5 minutes, every minute (their ids
+// are this + the minutes; the plain intervals use minutes + 1)
+constexpr int riskyAutosaveIdBase = 1000;
+
 // A MIDI message that means someone is playing: channel messages only. Clock, active sensing and the rest of the
 // system messages (0xF0 and up) run by themselves whenever a device is plugged in.
 constexpr bool midiMeansPlaying (unsigned char status) noexcept { return status >= 0x80 && status < 0xF0; }
@@ -194,6 +214,7 @@ struct GlobalLink
     int mode = 0; // FL's "Mode" (round 190cs; linkformula::LinkMode)
     // the Mapping Browser's Min / Max (round 190hp: a mapping of the MIDI Map Mode made global keeps its range)
     float min = 0.0f, max = 1.0f;
+    int encoding = 0; // round 190zb: as MidiLink::encoding (written on its own "linkenc=" line, only when not 0)
     bool hasSettings() const noexcept { return port >= 0 || ! formula.empty() || smooth || smoothing != 469 || mode != 0; }
     bool operator== (const GlobalLink&) const = default;
 };
@@ -237,6 +258,14 @@ struct MidiPrefs
     std::vector<GlobalMapping> globalMappings; // (round 190hp)
     VelocityCurve velocity = VelocityCurve::linear;
     bool pickup = false;                // a controller takes over a parameter only once it reaches its value
+    // Round 190zb (LYNX extras from Ableton Live, audit F-midiLearn:3.0:7fed7d; off by default, Settings › LYNX extras):
+    // with Pickup on, Live's "Value Scaling" takeover instead of waiting (valueScalingUpdate); and MIDI learn watching the
+    // learned controller for 14-bit pairs and endless encoders (core/MidiLearnDetect.h). Written only when on.
+    bool valueScaling = false;
+    bool learnDetect = false;
+    // Round 190zb (audit F-midiLearn:4.5:a0b90c): FL's "Link note on velocity to" mapping curve (the "Edit mapping curve"
+    // button, FL's "Note on velocity mapping" window; core/VelocityMap.h). Empty = FL's default straight line.
+    std::vector<std::array<float, 3>> velocityMap; // points (x, y, tension), x rising from 0 to 1
     // FL's "Foot pedal controls note off" (KbHoldSupportBox, on; round 187a): LYNX holds the notes on CC 64 (sustain)
     // and CC 66 (sostenuto); off, the pedal goes to the plugins as a controller
     bool footPedalNoteOff = true;
@@ -329,13 +358,19 @@ struct PickupState
 };
 // Returns whether `incoming` should be applied to a parameter now at `parameter`.
 bool pickupUpdate (PickupState& state, float parameter, float incoming, float tolerance = 1.5f / 127.0f) noexcept;
+// Round 190zb (LYNX extra, Ableton Live's "Value Scaling" takeover, its manual "Takeover Mode"): a controller out of step
+// with the parameter moves it in the same direction, scaled so that both reach the end of the range together; once they
+// meet, the controller drives the parameter directly (until something else moves it). Returns the value to set, or
+// nothing (the controller's first message only tells where it is).
+std::optional<float> valueScalingUpdate (PickupState& state, float parameter, float incoming, float tolerance = 1.5f / 127.0f) noexcept;
 
 // --- plugin manager ---------------------------------------------------------------------------------------------
 enum class PluginStatus
 {
     ok,
     failed,     // the scan couldn't load it (it crashed, hung or isn't a plugin): skipped by later scans
-    missingFile // listed, but its file is gone
+    missingFile, // listed, but its file is gone
+    notVerified  // round 190zb_c: found by a fast scan (FL's "Verify plugins" off), not examined yet: not in the plugin lists
 };
 
 struct PluginRow

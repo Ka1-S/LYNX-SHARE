@@ -117,15 +117,21 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
     const auto level = controls::metronomeGain (transport.metronomeVolume.load (std::memory_order_relaxed));
     auto any = false;
 
+    // round 190zb (LYNX extra "metronome.accents", off by default: FL's rule): accented beats and subdivisions
+    const auto extras = metronome::extrasOn.load (std::memory_order_relaxed);
+    const auto subdivisions = extras ? metronome::subdivisionSetting.load (std::memory_order_relaxed) : 1;
+    const auto accents = extras ? metronome::accentSetting.load (std::memory_order_relaxed) : 0u;
+
     for (int i = 0; i < numSamples; ++i)
     {
-        const auto beat = metronome::beatAt (startTick + i * tps, signatures.data(), songMode ? signatureCount : 0, base);
+        const auto click = metronome::clickAt (startTick + i * tps, signatures.data(), songMode ? signatureCount : 0, base, subdivisions, accents);
 
-        if (! hasLastBeat || beat.start != lastBeat)
+        if (! hasLastBeat || click.start != lastBeat)
         {
-            lastBeat = beat.start;
+            lastBeat = click.start;
             hasLastBeat = true;
-            voice.trigger (&sound (transport.metronomeSound.load (std::memory_order_relaxed)), beat.downbeat);
+            voice.trigger (&sound (transport.metronomeSound.load (std::memory_order_relaxed)), click.kind == metronome::ClickKind::accent,
+                           click.kind == metronome::ClickKind::subdivision ? metronome::subdivisionScale : 1.0f);
         }
 
         if (voice.next (level, outLeft[i], outRight[i]))
