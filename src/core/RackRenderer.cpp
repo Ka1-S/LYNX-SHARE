@@ -6008,8 +6008,11 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                 trackMeterDue[(std::size_t) track] = 1;
             }
             else
+            {
+                meterDue[key] = 0; // (stored now: an earlier piece's mark is spent)
                 for (int o = 0; o < ProcessTimes::meterOutputs; ++o)
                     times->effectMeters[key * ProcessTimes::meterOutputs + (std::size_t) o].store (fx->controlOutput (o), std::memory_order_relaxed);
+            }
         }
 
         // the effect changed the signal: measure again (it is the next slot's input)
@@ -6737,6 +6740,7 @@ void RackRenderer::process (const RackState* state,
         const auto ownNotes = ownAnyOn || ownWantedAny.load (std::memory_order_acquire); // (round 190ks)
         if (ownNotes)
             ownNotesBeforeChunk (*state);
+        deferMeters = done + n < numSamples; // (round 190zh: the block's last piece stores its meters at once)
         processChunk (*state, playing, base + done * ptps, n, left + done, right + done, meters, continuing);
         if (! state->hardwareMidiChannels.empty())
             hardwareMidiAfterChunk (*state, n);
@@ -6751,7 +6755,7 @@ void RackRenderer::process (const RackState* state,
             pieceStart = pos + n; // (the next piece starts at the event, as in an export)
     }
     };
-    deferMeters = true; // (round 190zh: the effects' live meters once, at the block's end)
+    deferMeters = true; // (round 190zh: the effects' live meters once per block: the last piece's at once, the rest at the end)
     if (batched)
         processBatched (*state, playing, numSamples, left, right, meters);
     else if (tempoSegs > 1) [[unlikely]] // (one stretch: the block's own tempo and start, the loop as it was)
