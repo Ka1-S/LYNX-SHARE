@@ -260,6 +260,8 @@
             MainComponent ui (offline, false);
             layoutstyle::setCurrent (layoutstyle::Style::pattern);
             ui.setLayoutStyle (layoutstyle::Style::pattern);
+            // (the default toolbar, whatever an earlier self-test left in the profile; not saved)
+            ui.setToolbarLayoutForSnapshot (toolbarlayout::Layout::makeDefault());
             juce::String detail;
             bool kept = true;
             for (const auto w : { 1280, 1366 })
