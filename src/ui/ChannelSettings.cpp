@@ -3962,11 +3962,13 @@ public:
         loadRegionsBox.setBounds (R (140, 75, 128, 21));
         loadMarkersBox.setBounds (R (140, 96, 128, 21));
         declickLabel.setFont (theme::font (textFont));
-        declickLabel.getProperties().set ("lynxFitFloor", juce::jmax (7.0f, textFont * 0.75f)); // (round 190zg: ru, after its 40 units)
+        declickLabel.getProperties().set ("lynxFitFloor", juce::jmax (7.0f, textFont * 0.7f)); // (round 190zg: ru, after its 24 units)
         {
             // round 190oo (WG-13): ru "Режим устранения щелчков" was squeezed into 100 units; the caption takes what its
             // translation adds (up to 40 units, the list keeps 112 for "Transient (generic)"), English stays as it was
-            const auto extra = juce::jmin (40, (int) std::ceil ((float) theme::translationExtra (declickLabel.getFont(), { "Declicking mode" }) / scale));
+            // (round 190zg: up to 24 units, not 40: the caption takes a smaller size too, so ru's list keeps "Только выход (без
+            // наложения)" whole on its one line; both shrink before either is cut)
+            const auto extra = juce::jmin (24, (int) std::ceil ((float) theme::translationExtra (declickLabel.getFont(), { "Declicking mode" }) / scale));
             declickLabel.setBounds (R (14, 126, 100 + extra, 23));
             declick.setBounds (R (116 + extra, 126, 152 - extra, 23));
         }
