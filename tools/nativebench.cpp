@@ -769,7 +769,9 @@ int main (int argc, char** argv)
         own ("Snare", InstrumentKind::snare);
         own ("Hat", InstrumentKind::hat);
         own ("Clap", InstrumentKind::clap);
-        own ("Fruity DrumSynth Live", InstrumentKind::drumsynth);
+        // (integration 190zi: no own row for Fruity DrumSynth Live: natives::instrumentEngines() below lists it, made as a
+        // new channel makes it (with its wave bank). The bare ChannelDef row had no waves, rendered silence ("SILENT")
+        // and gave every rate / block a second "Fruity DrumSynth Live" row)
         // round 190yo (ledger A-Sampler:6.0:f3bf76): the Sampler channel playing a sample (the programme, resampled per
         // note: the chord and the line are 5 voices at other pitches), as a new Sampler channel plays it
         {
