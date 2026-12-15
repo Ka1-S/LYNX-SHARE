@@ -11,6 +11,7 @@
 #include <bit>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -737,8 +738,9 @@ public:
     // kit: each new hit's noise stream sits 919 draws after the cut, the length of four calls at PPQ 96 / 120 bpm / 44.1 kHz)
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
-        if (flCalls.load (std::memory_order_acquire) && renderFlCalls (left, right, n, gl, gr))
-            return;
+        if (flCalls.load (std::memory_order_acquire))
+            if (const auto* c = calls.load (std::memory_order_acquire); ! c->quiet() && renderFlCalls (left, right, n, gl, gr))
+                return; // (stopped with nothing rendered ahead: the plain path, without the call)
         renderBlocks<false> (left, right, n, gl, gr);
     }
     void setSongPlaying (bool on, int ppqOfSong) noexcept override
@@ -792,13 +794,22 @@ private:
 
     // the voices in engine blocks of up to 512; flCut (revision 20, FL's calls): a cut voice stays until its calls go
     template <bool flCut>
+    // (round 190zf, CPU at every revision, bit-exact: a silent instance leaves the settings / waves hand-over to the next
+    // note-on or knob, which take them first; the channel's level / pan and each voice's gains are worked out only when
+    // their inputs change)
     [[gnu::always_inline]] inline void renderBlocks (float* left, float* right, int n, float gl, float gr) noexcept
     {
+        if (orderCount == 0)
+            return;
         take();
         if (orderCount == 0)
             return;
-        const auto vol = std::sqrt ((gl * gl + gr * gr) * 0.5f);
-        const auto channelPan = vol > 0.0f ? std::atan2 (gr, gl) * 1.2732395f - 1.0f : 0.0f;
+        if (! (gl == gainL && gr == gainR))
+        {
+            gainL = gl, gainR = gr;
+            vol = std::sqrt ((gl * gl + gr * gr) * 0.5f);
+            channelPan = vol > 0.0f ? std::atan2 (gr, gl) * 1.2732395f - 1.0f : 0.0f;
+        }
         for (int done = 0; done < n && orderCount > 0; done += block)
         {
             const auto m = std::min (block, n - done);
@@ -807,10 +818,15 @@ private:
                 auto& v = voices[(std::size_t) order[(std::size_t) i]];
                 const auto finished = v.engine.render (engine, buffer.data(), m);
                 const auto* patch = settings.patches.data() + drumSynthPatchParams * v.slot;
-                const auto pan = std::clamp (channelPan + v.notePan + (float) patch[1] / 64.0f, -1.0f, 1.0f);
-                const auto angle = (1.0f + pan) * 0.78539816f;
-                const auto level = vol * vol * patchGain (patch[0]);
-                const auto vl = level * std::cos (angle), vr = level * std::sin (angle);
+                if (! (v.gainVol == vol && v.gainPan == channelPan && v.gainP0 == patch[0] && v.gainP1 == patch[1]))
+                {
+                    v.gainVol = vol, v.gainPan = channelPan, v.gainP0 = patch[0], v.gainP1 = patch[1];
+                    const auto pan = std::clamp (channelPan + v.notePan + (float) patch[1] / 64.0f, -1.0f, 1.0f);
+                    const auto angle = (1.0f + pan) * 0.78539816f;
+                    const auto level = vol * vol * patchGain (patch[0]);
+                    v.vl = level * std::cos (angle), v.vr = level * std::sin (angle);
+                }
+                const auto vl = v.vl, vr = v.vr;
                 auto* l = left + done;
                 auto* r = right + done;
                 if (v.cut)
@@ -843,6 +859,8 @@ private:
         int cutCalls = 0; // (round 190zf: FL's calls rendered since the voice was cut)
         std::uint32_t noteId = 0; // the LYNX note that started it (round 190ej)
         float notePan = 0.0f, fade = 1.0f;
+        float gainVol = -1.0f, gainPan = 0.0f, vl = 0.0f, vr = 0.0f; // (round 190zf: the gains and what they were made from)
+        std::int32_t gainP0 = 0, gainP1 = 0;
         EngineVoice engine;
     };
 
@@ -885,6 +903,7 @@ private:
     std::atomic<Waves*> incoming { nullptr }, retired { nullptr };
     Waves* waves = nullptr;  // audio thread
     float nextPan = 0.0f;
+    float gainL = std::numeric_limits<float>::quiet_NaN(), gainR = 0.0f, vol = 0.0f, channelPan = 0.0f; // (round 190zf, see renderBlocks)
     // round 190zf: FL's calls and cut voices (revision 20); the clock is made by configure at revision 20 only
     double hostRate = 44100.0;
     std::atomic<bool> flCalls { false };

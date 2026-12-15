@@ -17,6 +17,7 @@
 #include <cctype>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <complex>
 #include <cstring>
 #include <future>
@@ -5993,9 +5994,13 @@ public:
         if (engine == nullptr)
             return;
         engine->setTempo (tempo.load());
-        const auto vol = std::sqrt ((gl * gl + gr * gr) * 0.5f);
-        const auto pan = vol > 0.0f ? std::atan2 (gr, gl) * 1.2732395f - 1.0f : 0.0f;
-        engine->render (left, right, n, vol, pan);
+        if (! (gl == gainL && gr == gainR)) // (round 190zf, every revision, bit-exact: only when the gains change)
+        {
+            gainL = gl, gainR = gr;
+            gainVol = std::sqrt ((gl * gl + gr * gr) * 0.5f);
+            gainPan = gainVol > 0.0f ? std::atan2 (gr, gl) * 1.2732395f - 1.0f : 0.0f;
+        }
+        engine->render (left, right, n, gainVol, gainPan);
         if (engine->activeVoices() > 0)
             quiet = 0;
         else
@@ -6100,6 +6105,7 @@ private:
     std::array<int, 5> automated { INT_MIN, INT_MIN, INT_MIN, INT_MIN, INT_MIN }; // (round 190pi, audio thread)
     // round 190zf: FL's live values of the other parameters (FL's k, raw value), audio thread: 6 operator volumes + 3 × 5
     // filter values at most
+    float gainL = std::numeric_limits<float>::quiet_NaN(), gainR = 0.0f, gainVol = 0.0f, gainPan = 0.0f; // (round 190zf, see render)
     std::array<std::pair<int, int>, 21> liveFl = [] {
         std::array<std::pair<int, int>, 21> a {};
         a.fill ({ INT_MIN, 0 });

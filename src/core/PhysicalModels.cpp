@@ -10,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <limits>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -1571,7 +1572,11 @@ public:
             seed = s0; // (round 190zf: the first voice's noise state before its first hit)
         hitOnce = true;
         if (fl20)
-            computeParams (flVelocity (velocity));
+        {
+            if (! (velocity == flVelIn)) // (round 190zf: FL's law once per velocity, CPU)
+                flVelIn = velocity, flVelOut = flVelocity (velocity);
+            computeParams (flVelOut);
+        }
         else
             computeParams (std::sqrt (std::clamp ((double) velocity, 0.0, 1.0)));
         e = amp;
@@ -1843,6 +1848,8 @@ private:
     std::atomic<bool> endGrid { false }; // round 190yu: the end test on the voice's own 512-sample grid (revision 18)
     std::atomic<bool> flStart { false }; // round 190zf: FL's first noise state and MIDI velocity (revision 20)
     bool hitOnce = false; // (round 190zf: a note has started since the instrument was made)
+    float flVelIn = std::numeric_limits<float>::quiet_NaN();
+    double flVelOut = 0.0;
     static constexpr int endEvery = 512;
     long long sinceHit = 0;
 };

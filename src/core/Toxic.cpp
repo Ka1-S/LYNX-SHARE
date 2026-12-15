@@ -2218,10 +2218,15 @@ public:
         idleKnown = -1; // (round 190yp)
         take();
         plugin->eng.tempo = (double) tempo.load();
-        const auto vol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
-        auto pan = vol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0 : 0.0;
-        if (std::fabs (pan) < 1e-9)
-            pan = 0.0;
+        if (! (gl == gainL && gr == gainR)) // (round 190zf, every revision, bit-exact: only when the gains change)
+        {
+            gainL = gl, gainR = gr;
+            gainVol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
+            gainPan = gainVol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0 : 0.0;
+            if (std::fabs (gainPan) < 1e-9)
+                gainPan = 0.0;
+        }
+        const auto vol = gainVol, pan = gainPan;
         if (vol != channelVol || pan != channelPan)
         {
             channelVol = vol, channelPan = pan;
@@ -2303,6 +2308,8 @@ private:
     std::string dllPath;
     bool atRev20 = false; // (round 190zf: the state was loaded at engine revision 20 or later)
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0;
+    float gainL = std::numeric_limits<float>::quiet_NaN(), gainR = 0.0f; // (round 190zf: the gains vol / pan were made from)
+    double gainVol = 0.0, gainPan = 0.0;
     float notePan[128] {};
     float nextPan = 0.0f, nextCents = 0.0f;
 };

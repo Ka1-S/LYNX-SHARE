@@ -2512,7 +2512,8 @@ public:
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
         if (flCalls.load (std::memory_order_acquire)) // (round 190zf: revision 20, out of line; see renderBody)
-            return renderFl (left, right, n, gl, gr);
+            if (! calls.load (std::memory_order_acquire)->quiet()) // (stopped, nothing ahead: the plain path is the same)
+                return renderFl (left, right, n, gl, gr);
         renderBody<false> (left, right, n, gl, gr);
     }
 
@@ -2539,10 +2540,15 @@ private:
         armed = false, idleKnown = -1; // (round 190yp)
         take();
         plugin.eng.tempo = tempo.load();
-        const auto vol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
-        auto pan = vol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0 : 0.0;
-        if (std::fabs (pan) < 1e-9)
-            pan = 0.0;
+        if (! (gl == gainL && gr == gainR)) // (round 190zf, every revision, bit-exact: only when the gains change)
+        {
+            gainL = gl, gainR = gr;
+            gainVol = std::sqrt (((double) gl * gl + (double) gr * gr) * 0.5);
+            gainPan = gainVol > 0.0 ? std::atan2 ((double) gr, (double) gl) * (4.0 / 3.141592653589793) - 1.0 : 0.0;
+            if (std::fabs (gainPan) < 1e-9)
+                gainPan = 0.0;
+        }
+        const auto vol = gainVol, pan = gainPan;
         if (auto* m = setup->mobile.get())
         {
             renderMobile (*m, left, right, n, (float) vol, (float) pan);
@@ -2640,6 +2646,8 @@ private:
     float nextPan = 0.0f, nextCents = 0.0f;
     // round 190zf: FL's calls (ChannelDef::engineRev 20 on); the clock is made by configure at revision 20 only
     std::atomic<bool> flCalls { false };
+    float gainL = std::numeric_limits<float>::quiet_NaN(), gainR = 0.0f; // (round 190zf: the gains vol / pan were made from)
+    double gainVol = 0.0, gainPan = 0.0;
     std::unique_ptr<FlCalls> callsOwned;
     std::atomic<FlCalls*> calls { nullptr };
 };
