@@ -438,7 +438,7 @@
             // (integration 190zi: within 1 px of the place: on the CI's window-manager leg (openbox, 200 %) the window came
             // back at x 38 for 37, the scaled place rounded through the native pixels; the size is exact)
             const auto near = [&placed] (juce::Rectangle<int> r) {
-                return r.getSize() == placed.getSize() && std::abs (r.getX() - placed.getX()) <= 1 && std::abs (r.getY() - placed.getY()) <= 1;
+                return r.getWidth() == placed.getWidth() && r.getHeight() == placed.getHeight() && std::abs (r.getX() - placed.getX()) <= 1 && std::abs (r.getY() - placed.getY()) <= 1;
             };
             check ("db6c5f it reopens at its place and size, not at the bottom again", window != nullptr && near (window->getBounds()),
                    window != nullptr ? window->getBounds().toString() + " vs " + placed.toString() : juce::String());
