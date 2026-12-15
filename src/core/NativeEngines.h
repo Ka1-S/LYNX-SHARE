@@ -126,6 +126,9 @@ enum class DataSource
     missing    // FL's is not here and LYNX has no set of its own: silent
 };
 DataSource dataSource (const ChannelDef& channel);
+// Round 190zb (G-packages): the song's channels whose engine plays data of FL Studio's installation (FL's, or FL's path kept
+// where LYNX's own set or nothing plays in its place), one "<channel name>: <path>" each; packages never include it
+std::vector<std::string> flDataUsed (const Song& song);
 // The file (or folder) of this computer's FL installation the engine would read, when it is there and usable; "" otherwise
 std::string flDataPath (InstrumentKind kind, const FlAccess& fl);
 // Settings › Files › FL Studio folder: the engines that read data of FL's, and whether an installation has data this LYNX can

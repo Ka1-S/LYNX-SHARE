@@ -25,18 +25,9 @@ juce::File fileFor (const std::string& path)
 
 juce::StringArray flDataUsed (const Song& song)
 {
-    // FL's own data the channels' engines read (core/NativeEngines.h dataSource: FL's, or FL's path kept where LYNX's own
-    // set or nothing plays in its place); FL Studio Mobile builds and LYNX's own sets are not FL's installed files
     juce::StringArray lines;
-    for (std::size_t i = 0; i < song.channels.size(); ++i)
-    {
-        const auto& c = song.channels[i];
-        const auto source = natives::dataSource (c);
-        if (source != natives::DataSource::fl && source != natives::DataSource::ownForFl && source != natives::DataSource::missing)
-            continue;
-        const auto name = c.name.empty() ? "Channel " + std::to_string (i + 1) : c.name;
-        lines.addIfNotAlreadyThere (str (name) + ": " + str (c.samplePath));
-    }
+    for (const auto& line : natives::flDataUsed (song))
+        lines.add (str (line));
     return lines;
 }
 

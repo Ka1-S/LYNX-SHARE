@@ -489,6 +489,22 @@ const FlData* flDataOf (InstrumentKind kind) noexcept
 }
 } // namespace
 
+std::vector<std::string> flDataUsed (const Song& song)
+{
+    std::vector<std::string> lines;
+    for (std::size_t i = 0; i < song.channels.size(); ++i)
+    {
+        const auto& c = song.channels[i];
+        const auto source = dataSource (c);
+        if (source != DataSource::fl && source != DataSource::ownForFl && source != DataSource::missing)
+            continue;
+        const auto line = (c.name.empty() ? "Channel " + std::to_string (i + 1) : c.name) + ": " + c.samplePath;
+        if (std::find (lines.begin(), lines.end(), line) == lines.end())
+            lines.push_back (line);
+    }
+    return lines;
+}
+
 DataSource dataSource (const ChannelDef& channel)
 {
     if (channel.instrument == InstrumentKind::flkeys) // (round 190sn: FL's wavetables are files of a folder, not one path)
