@@ -114,24 +114,38 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
     // during the count-in the clicks run on a position before the start (whole bars, so the beats line up)
     const auto startTick = transport.positionTicks.load (std::memory_order_relaxed) - (counting ? countIn : 0.0);
     const auto tps = transport.ticksPerSample();
-    const auto level = controls::metronomeGain (transport.metronomeVolume.load (std::memory_order_relaxed));
-    auto any = false;
-
+    auto offsetSamples = transport.metronomeOffsetSamples.load (std::memory_order_relaxed);
+    if (transport.metronomeOffsetBypassWhenRecording.load (std::memory_order_relaxed)
+        && (transport.recording.load (std::memory_order_relaxed) || ! playing)) // (round 190zd: the block's own `playing`, 190xd's)
+        offsetSamples = 0; // its track's compensation is skipped here, so the click should not wait for it
+    const auto offsetTicks = (double) offsetSamples * tps;
     // round 190zb (LYNX extra "metronome.accents", off by default: FL's rule): accented beats and subdivisions
     const auto extras = metronome::extrasOn.load (std::memory_order_relaxed);
     const auto subdivisions = extras ? metronome::subdivisionSetting.load (std::memory_order_relaxed) : 1;
     const auto accents = extras ? metronome::accentSetting.load (std::memory_order_relaxed) : 0u;
 
+    // With a PDC shift the first sample belongs to the beat before the one the transport starts in; do not click there,
+    // let the next beat crossing trigger. Without a shift (or when it stays in the same beat) the first click is immediate.
+    // (integration 190zi: with 190zb's subdivisions, the click (beat or subdivision) the first sample falls in)
+    const auto startBeat = metronome::clickAt (startTick, signatures.data(), songMode ? signatureCount : 0, base, subdivisions, accents);
+    const auto firstBeat = metronome::clickAt (startTick - offsetTicks, signatures.data(), songMode ? signatureCount : 0, base, subdivisions, accents);
+    // (round 190zd: a count-in too: its first sample would otherwise click the bar before the count-in, then its downbeat)
+    const auto skipFirst = offsetTicks > 0.0 && firstBeat.start != startBeat.start;
+    const auto level = controls::metronomeGain (transport.metronomeVolume.load (std::memory_order_relaxed));
+    auto any = false;
+
     for (int i = 0; i < numSamples; ++i)
     {
-        const auto click = metronome::clickAt (startTick + i * tps, signatures.data(), songMode ? signatureCount : 0, base, subdivisions, accents);
+        const auto click = metronome::clickAt (startTick + i * tps - offsetTicks, signatures.data(), songMode ? signatureCount : 0, base, subdivisions, accents);
 
         if (! hasLastBeat || click.start != lastBeat)
         {
+            const auto first = ! hasLastBeat;
             lastBeat = click.start;
             hasLastBeat = true;
-            voice.trigger (&sound (transport.metronomeSound.load (std::memory_order_relaxed)), click.kind == metronome::ClickKind::accent,
-                           click.kind == metronome::ClickKind::subdivision ? metronome::subdivisionScale : 1.0f);
+            if (! (first && skipFirst))
+                voice.trigger (&sound (transport.metronomeSound.load (std::memory_order_relaxed)), click.kind == metronome::ClickKind::accent,
+                               click.kind == metronome::ClickKind::subdivision ? metronome::subdivisionScale : 1.0f);
         }
 
         if (voice.next (level, outLeft[i], outRight[i]))

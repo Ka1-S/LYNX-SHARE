@@ -1558,6 +1558,8 @@ public:
     void setRenderTaps (RackRenderer::RenderTaps* taps) noexcept;
     // The last published PDC plan (per-track latencies: outLat, inAlign). Message thread.
     const PdcPlan& getPdcPlan() const noexcept { return lastPublishedShape.pdc; }
+    // The metronome's mixer track changed outside a publish: keep its PDC shift in step with the current plan.
+    void setMetronomeTrack (int track) noexcept;
     // "Low latency while recording" (round 190aq): whether slot `slot` of insert `track` is bypassed for it now, the
     // latency it would add (samples, 0 = not bypassed), and how many slots are bypassed in all. Message thread.
     bool isSlotLowLatencyBypassed (int track, int slot) const noexcept { return lowlatency::bypassed (lastPublishedShape.lowLatencySlots, track, slot); }
