@@ -2838,12 +2838,19 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
 
         SmallClips smallClips;
         const auto physicalScale = g.getInternalContext().getPhysicalPixelScaleFactor();
+        // round 190za (paint): the columns being painted, for a test on x alone before a clip's row is looked up (a playhead
+        // column passed every clip of big200 through trackToY / heightOf). A clip left out here is one the region test
+        // below leaves out too: its rectangle (clipRectAt: from x0, at least 3 px, at most to x1) grown by a pixel misses
+        // these columns by another pixel or more.
+        const auto paintedSpan = g.getClipBounds().toFloat();
 
         for (int i = 0; i < (int) song.playlist.size(); ++i)
         {
             const auto& c = song.playlist[(std::size_t) i];
             const auto x0 = (float) tickToX ((double) c.start);
             const auto x1 = (float) tickToX ((double) c.end());
+            if (x0 > paintedSpan.getRight() + 2.0f || juce::jmax (x0 + 3.0f, x1) < paintedSpan.getX() - 2.0f)
+                continue;
             const auto y = (float) trackToY (c.track);
             const auto trackHeight = heightOf (c.track);
 
@@ -4014,9 +4021,18 @@ void PlaylistComponent::paintOverview (juce::Graphics& g, juce::Rectangle<float>
 
     const auto inner = area.reduced (0.0f, 1.0f);
     const auto rowHeight = inner.getHeight() / (float) rows;
+    // round 190za (paint): only the clips across the columns being painted. The strip spans the Playlist, so every playhead
+    // column repainted it, and each of big200's 2,000 clips worked its colour out (tame: saturation, brightness, hue) for
+    // a 14 px column: a fifth of a desktop playhead frame. A clip a pixel or more outside the clip region is skipped
+    // before its colour (it would draw nothing there): the same pixels.
+    const auto columns = g.getClipBounds().toFloat();
 
     for (const auto& c : song.playlist)
     {
+        const auto x = (float) (area.getX() + c.start * scale);
+        const auto w = juce::jmax (1.0f, (float) (c.length * scale) - 0.5f);
+        if (x >= columns.getRight() + 1.0f || x + w <= columns.getX() - 1.0f)
+            continue;
         auto base = colour::automation;
         if (c.kind == ClipKind::pattern && c.pattern >= 0 && c.pattern < (int) song.patterns.size())
             base = tame (patternColour (song, c.pattern));
@@ -4025,8 +4041,7 @@ void PlaylistComponent::paintOverview (juce::Graphics& g, juce::Rectangle<float>
 
         const auto y = inner.getY() + rowHeight * (float) projection.row (c.track); // (round 190jq: its drawn row)
         g.setColour (c.muted ? base.withAlpha (0.35f) : base);
-        g.fillRect ((float) (area.getX() + c.start * scale), y, juce::jmax (1.0f, (float) (c.length * scale) - 0.5f),
-                    juce::jmax (1.0f, rowHeight - (rowHeight >= 3.0f ? 0.5f : 0.0f)));
+        g.fillRect (x, y, w, juce::jmax (1.0f, rowHeight - (rowHeight >= 3.0f ? 0.5f : 0.0f)));
     }
 }
 
