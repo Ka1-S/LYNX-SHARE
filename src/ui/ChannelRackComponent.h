@@ -18,6 +18,7 @@
 #include "ui/TimerWhileShowing.h"
 #include "ui/DragSongWatch.h"
 #include "ui/FrameTicker.h"
+#include "ui/AccessibilityLynx.h" // (round 190zg-b, K-a11yScreenReader d5a8e4)
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/ValueControl.h"
 #include "ui/WrapperMenu.h"
@@ -54,6 +55,7 @@ public:
     // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key: the selected channel's menu at its channel button (a
     // selected automation clip row's menu at its row); false when nothing is selected
     bool openContextMenuFromKeyboard() override;
+    juce::PopupMenu contextMenuForPalette (juce::String& title) override; // round 190zg-b (K-a11yKeyboard 8571de)
     // round 190yl (C-channelRack b0de49): "\t" + the key map's key of an action id for a menu row (MainComponent sets it,
     // as for the Piano roll and the Playlist); unset: the default key given
     static inline std::function<juce::String (const std::string& id)> shortcutText;
@@ -109,6 +111,17 @@ public:
     static bool nameAlignLeft;
     // FL's Options › "Show a mute button on the piano roll preview" (on; round 190mk, DE-33): saved ("rackPreviewMute")
     static inline bool previewMuteButton = true;
+    // FL's Options › "Focus selected channel on playback" (round 190zg-b, rack-0117; FLEngine_x64.dll's SSAutoScrollOnPlayback,
+    // off; captures fl28c.png): while playing, the rack scrolls so the first selected channel's row is in view (8 px
+    // around it), at the start and when the selection moves. Saved ("rackFocusOnPlayback"), not in the project
+    static inline bool focusOnPlayback = false;
+    // FL's Options › "Auto resize" › Off / Minimum height / Maximum height (radio), Resize now (round 190zg-b, rack-0101..0104;
+    // FLEngine_x64.dll's SSAutoResize = 1, captures fl28c.png / fl29-31-rack-submenus.png): Minimum height (FL's default
+    // and LYNX's way so far) fits the rack's window to its rows when channels come or go; Maximum height gives it the
+    // desktop's height; Off leaves it as sized. Saved ("rackAutoResize"), not in the project
+    enum AutoResize { autoResizeOff = 0, autoResizeMinimum = 1, autoResizeMaximum = 2 };
+    static inline int autoResize = autoResizeMinimum;
+    bool revealRowForCheck (int row) { return revealRow (row); }
     // FL's Options › "Zip selected" (Alt+Z) / "Unzip all" (Alt+U) (round 190mk, DE-38; core/RackZip.h): zipped
     // channels show as bars in a half-row strip; a right-click on a bar unzips that channel (FL's manual)
     void zipSelected();
@@ -277,7 +290,9 @@ public:
     // button grows in the same proportion. Saved ("rackButtonWidth")
     static inline int nameWidth = 150;
     static inline int buttonWidthPercent = 100;
-    static int widthForPercent (int percent) noexcept { return juce::roundToInt (150.0 * (1.0 + 1.05 * (juce::jlimit (100, 400, percent) / 100.0 - 1.0))); }
+    // round 190zg-b (rack-0183): FL's splitter drags it from 77 to 346 px of its 84 (92 % to 412 %); the menu's stops stay
+    static constexpr int minButtonPercent = 92, maxButtonPercent = 412;
+    static int widthForPercent (int percent) noexcept { return juce::roundToInt (150.0 * (1.0 + 1.05 * (juce::jlimit (minButtonPercent, maxButtonPercent, percent) / 100.0 - 1.0))); }
     void setButtonWidth (int percent); // 0 = size to fit the longest name
     static constexpr int selectWidth = 12;
     static constexpr int stepWidth = 18; // (round 190io, FM-11: FL's keycap pitch is 16, LYNX 18; was 22)
@@ -297,6 +312,17 @@ private:
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
+    // round 190zg-b (K-a11yScreenReader d5a8e4; ui/RackAccessibility190zg.inc): the rows' stand-ins for a screen reader,
+    // made only once one asks for the rack
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+    bool a11yOn = false;
+    std::vector<std::unique_ptr<a11y::Proxy>> a11yRows;
+    void syncA11yRows();
+    int focusShownFor = -2; // (rack-0117: the channel last brought into view while playing; -2: not playing)
+    void followSelectedOnPlayback();
+    bool revealRow (int row); // scrolls the rack's viewport so the row (8 px around it) shows; true when it scrolled
+    bool validChannel (int row) const;
+    a11y::Value a11yValue (Area area, int row);
     // the playing step (and the selectors' hit flashes), at the display's refresh (round 174e; was the 30 Hz timer)
     bool playheadFrame (double nowMs);
     void followPlayhead();

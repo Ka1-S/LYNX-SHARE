@@ -25,6 +25,8 @@ juce::String whereName (keys::Context c)
         case keys::Context::playlist: return tr ("Playlist");
         case keys::Context::mixer: return tr ("Mixer");
         case keys::Context::browser: return tr ("Browser");
+        case keys::Context::audioEditor: return tr ("Audio editor"); // (round 190zg-b)
+        case keys::Context::tracker: return tr ("Tracker");
     }
     return {};
 }

@@ -31,6 +31,7 @@
 #include "ui/ChannelRackComponent.h"
 #include "ui/PianoRollComponent.h"
 #include "ui/MixerComponent.h"
+#include "ui/RackNameGrip.h" // (round 190zg-b)
 #include "ui/DetailView.h"
 #include "ui/PlaylistComponent.h"
 #include "ui/RoutingCablesView.h" // round 190sw (issue #292)
@@ -500,6 +501,7 @@ private:
     // its action (and leaves it pinned) instead of running it
     void showActionSearch (bool pinPick = false);
     std::vector<PaletteItem> commandPaletteItems(); // round 190on (P2): what the command palette lists
+    void addContextMenusToPalette (std::vector<PaletteItem>& items); // round 190zg-b (K-a11yKeyboard 8571de)
     double lastPaletteOpenMs = 0.0;                 // (how long the last open took: --snapshot)
     bool indexingMenusForPalette = false;           // (getMenuForIndex leaves the Add menu's generator tree out meanwhile)
 public:
@@ -1145,6 +1147,7 @@ private:
         void resized() override { if (layout) layout(); }
     };
     RackTitleTools rackTitleTools;
+    ui::RackNameGrip rackNameGrip { rack, [this] { saveUiSettings(); } }; // round 190zg-b (rack-0183): FL's splitter after the filter box
     FilterBox rackFilterBox;
     IconButton rackGraphButton { "rackGraph", Icon::graph };
     IconButton rackPianoRollButton { "rackPianoRoll", Icon::pianoRoll };
@@ -1154,7 +1157,7 @@ private:
     static constexpr int rackPatternSelectorWidth = 132;
     static constexpr int rackLengthBoxWidth = 40;
     static constexpr int rackFilterBoxWidth = 108;
-    static constexpr int rackTitleToolsWidth = rackPatternSelectorWidth + 6 + rackFilterBoxWidth + 4 + 26 + 4 + rackLengthBoxWidth + 4 + 24 + 4 + 24 + 4 + 24 + 4 + 24 + 4 + 24;
+    static constexpr int rackTitleToolsWidth = rackPatternSelectorWidth + 6 + rackFilterBoxWidth + 4 + ui::RackNameGrip::width + 4 + 26 + 4 + rackLengthBoxWidth + 4 + 24 + 4 + 24 + 4 + 24 + 4 + 24 + 4 + 24;
     // one icon per workspace panel (F5..F9): click toggles, right-click shows it maximized
     std::array<IconButton, workspace::panelCount> panelButtons { IconButton { "playlistPanel", Icon::playlist },
                                                                  IconButton { "rackPanel", Icon::channelRack },

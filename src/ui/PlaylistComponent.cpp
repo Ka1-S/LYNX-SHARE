@@ -2326,6 +2326,7 @@ void PlaylistComponent::setTitleBarInsets (int left, int right)
 
 void PlaylistComponent::resized()
 {
+    syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateHeaderWidth(); // (round 190ig: the header width follows the layout style)
     updateDropLaneProbe();
     const auto h = toolbarHeight - 6;
@@ -18890,6 +18891,7 @@ void PlaylistComponent::scrollBarMoved (juce::ScrollBar* bar, double start)
 
 void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateDropLaneProbe();
     if (routecables::on && onCablesStale) // round 190sw (#292): a route changed in the Mixer
         onCablesStale();
@@ -20875,5 +20877,6 @@ int PlaylistComponent::flHeaderWidthNow() noexcept
 #include "PlaylistPastePreview190yv.inc" // round 190yv (B-Q2): the Simple layout's paste preview
 #include "PlaylistLiveDrop190yv.inc" // round 190yv (83dd16): the Clip-launch Arrangement's drop area text
 #include "PlaylistStretch190st.inc" // round 190st (#314, #316, #291)
+#include "ui/PlaylistAccessibility190zg.inc" // round 190zg-b (K-a11yScreenReader d5a8e4)
 
 } // namespace lynx

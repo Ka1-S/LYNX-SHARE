@@ -89,6 +89,8 @@ juce::String contextName (keys::Context c)
         case keys::Context::playlist: return tr ("Playlist");
         case keys::Context::mixer: return tr ("Mixer");
         case keys::Context::browser: return tr ("Browser");
+        case keys::Context::audioEditor: return tr ("Audio editor"); // (round 190zg-b)
+        case keys::Context::tracker: return tr ("Tracker");
     }
     return {};
 }
@@ -188,7 +190,7 @@ public:
         addAndMakeVisible (search);
 
         where.addItem (tr ("All places"), 1);
-        for (int c = 0; c <= (int) keys::Context::browser; ++c)
+        for (int c = 0; c <= (int) keys::Context::tracker; ++c) // (round 190zg-b: Audio editor, Tracker)
             where.addItem (contextName ((keys::Context) c), c + 2);
         where.setSelectedId (1, juce::dontSendNotification);
         where.onChange = [this] { refilter(); };

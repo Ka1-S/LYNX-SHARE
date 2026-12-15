@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -52,6 +53,11 @@ void setAudioEditorBeatTimeForSnapshot (juce::Component& panel, int choice);
 // (else the one used last, a window or the Clip View, while it is on screen) to the next (direction 1) or previous (-1)
 // transient; `extend`: the selection's edge instead. False when no editor with audio is there.
 bool audioEditorTransient (int direction, bool extend);
+// Round 190zg-b (C-audioEditor 39ca92): an Audio editor key-map action ("audioEditor.cut"...: core/KeyMap.cpp, context
+// audioEditor) on the editor that has the focus, else the one used last while it shows (the command palette runs them so).
+// False when no editor is there or the action has nothing to act on.
+bool audioEditorKeyAction (const std::string& actionId);
+bool audioEditorKeyActionForCheck (juce::Component& editor, const std::string& actionId);
 bool audioEditorTransientForSnapshot (juce::Component& editor, int direction, bool extend, std::int64_t& cursor, std::int64_t& selStart, std::int64_t& selEnd);
 // The record button's "Audio, into the audio editor" choice: an empty editor recording the audio input while the
 // song plays (it starts with the playback and stops with it, like FL's Edison record target).
