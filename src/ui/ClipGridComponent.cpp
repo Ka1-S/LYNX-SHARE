@@ -150,6 +150,20 @@ juce::String utf8 (const std::string& s) { return lynx::utf8text::toJuce (s); }
 // Round 190zg-A (audit C-clipGrid b98e4f): Live's Group Track slots. A track that heads a group (the tracks under it
 // are folded into it: FL's "Group with above track", LYNX's nested folders, an .als GroupTrack) has, in each scene,
 // the tracks of its group that hold a clip there; empty when it heads no group or none of them has one.
+int groupDepthOf (const Song& song, int t)
+{
+    if (t < 0 || t >= (int) song.playlistTracks.size())
+        return 0;
+    const auto& tr = song.playlistTracks[(std::size_t) t];
+    return tr.grouped ? 1 + juce::jmax (0, tr.nest) : 0;
+}
+
+// Round 190zg-A (b98e4f): does track `t` head a group (the track under it is folded into it)?
+bool headsGroup (const Song& song, int t)
+{
+    return t >= 0 && t + 1 < (int) song.playlistTracks.size() && groupDepthOf (song, t + 1) > groupDepthOf (song, t);
+}
+
 std::vector<int> groupSlotMembersOf (const Song& song, const ClipGrid& grid, int t, int row)
 {
     std::vector<int> out;
@@ -742,6 +756,18 @@ public:
         if (const auto t = headerTrackAt (e.getPosition()); t >= 0 && e.x >= columnX (t) + columnWidth - 22 && trackTaken (t))
         {
             engine.launcherCommand ({ launcher::Command::Type::trackBackToArrangement, t });
+            repaint();
+            return;
+        }
+        // round 190zg-A (b98e4f): a Group Track's fold button folds its tracks away (and back)
+        if (const auto t = headerTrackAt (e.getPosition()); t >= 0 && liveLook() && ! trackTaken (t) && headsGroup (engine.getSong(), t)
+                                                            && groupFoldButton (juce::Rectangle<int> (columnX (t), 0, columnWidth, headerHeight).withTrimmedRight (2).withTrimmedBottom (2))
+                                                                   .expanded (2).contains (e.getPosition()))
+        {
+            engine.editSong ([t] (Song& song) {
+                if (t < (int) song.playlistTracks.size())
+                    song.playlistTracks[(std::size_t) t].collapsed = ! song.playlistTracks[(std::size_t) t].collapsed;
+            });
             repaint();
             return;
         }
@@ -1823,12 +1849,19 @@ public:
                     last = std::max (last, t + 1);
             bound = last;
         }
+        int foldDepth = -1;
         for (int t = 0; t < launcher::maxTracks && (t < bound || (int) m.columnTracks.size() < least); ++t)
         {
             // (a lane that holds grid clips keeps its column: nothing in the grid is ever out of reach)
             // (round 190op, P4: a hidden track has no column either, until Show hidden tracks; it still plays)
+            // round 190zg-A (b98e4f, Live's Group Track fold button): the tracks of a folded group have no column (their
+            // clips stay in their group's slots and play)
+            const auto depth = groupDepthOf (song, t);
+            const auto folded = foldDepth >= 0 && depth > foldDepth;
+            if (! folded)
+                foldDepth = t < (int) song.playlistTracks.size() && song.playlistTracks[(std::size_t) t].collapsed && headsGroup (song, t) ? depth : -1;
             const auto lane = (! holdsClips[(std::size_t) t] && comp::isTakeLane (song, t))
-                              || (! PlaylistComponent::showHiddenTracks && trackstates::isHidden (song, t));
+                              || (! PlaylistComponent::showHiddenTracks && trackstates::isHidden (song, t)) || folded;
             m.trackColumns.push_back (lane ? -1 : (int) m.columnTracks.size());
             if (! lane)
                 m.columnTracks.push_back (t);
@@ -2356,6 +2389,12 @@ public:
         return { (float) cell.getX() + 4.0f, (float) cell.getCentreY() - 4.5f, 7.5f, 9.0f };
     }
 
+    // round 190zg-A (b98e4f): a Group Track title's fold button (14 px at its right, left of a taken track's mark)
+    static juce::Rectangle<int> groupFoldButton (juce::Rectangle<int> titleBox)
+    {
+        return juce::Rectangle<int> (titleBox.getRight() - 18, titleBox.getCentreY() - 7, 14, 14);
+    }
+
     void paintHeaderLive (juce::Graphics& g, const Song& song, const launcher::Runtime* state, int t, juce::Rectangle<int> r) const
     {
         namespace lv = theme::livelook;
@@ -2375,7 +2414,21 @@ public:
             theme::drawFrozenTag (g, juce::Rectangle<float> ((float) box.getRight() - (taken ? 38.0f : 18.0f), (float) box.getCentreY() - 6.5f, 14.0f, 13.0f),
                                   ink, fill);
         g.setColour (ink);
-        textcache::drawText (g, name, box.withTrimmedLeft (4).withTrimmedRight ((taken ? 18 : 0) + (frozen ? 18 : 0)), juce::Justification::centredLeft, false);
+        // round 190zg-A (b98e4f; Live 12 capture 190zg raw/lv08-groupslots-x4.png): a Group Track's fold button, a circle
+        // with three lines at the title's right
+        const auto group = headsGroup (song, t) && ! taken;
+        if (group)
+        {
+            const auto b = groupFoldButton (box).toFloat();
+            g.drawEllipse (b.reduced (0.5f), 1.0f);
+            for (int k = 0; k < 3; ++k)
+            {
+                const auto y = b.getY() + b.getHeight() * (0.34f + 0.16f * (float) k);
+                g.drawLine (b.getX() + b.getWidth() * (k == 0 ? 0.3f : 0.36f), y, b.getRight() - b.getWidth() * 0.28f, y, 1.0f);
+            }
+        }
+        textcache::drawText (g, name, box.withTrimmedLeft (4).withTrimmedRight ((taken ? 18 : 0) + (frozen ? 18 : 0) + (group ? 18 : 0)),
+                             juce::Justification::centredLeft, false);
         if (taken)
         {
             const auto mark = box.withTrimmedLeft (box.getWidth() - 20).withSizeKeepingCentre (14, 11).toFloat();

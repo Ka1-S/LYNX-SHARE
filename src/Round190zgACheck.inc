@@ -118,6 +118,31 @@
                 check ("6660ab the Live look's more menu lists Live's views", has (tr ("Session")) && has (tr ("Arrangement")) && has (tr ("Clip View"))
                                                                                   && has (tr ("Device View")) && ! has ("Channel rack") && ! has ("Piano roll"));
             }
+            // b98e4f: a folded Group Track hides its tracks' columns (Live's fold button), unfolded they come back
+            if (auto* gridView = ui.getClipGridForSnapshot())
+            {
+                const auto before = clipGridColumnTracks (*gridView);
+                offline.editSong ([] (Song& song) { song.playlistTracks[1].grouped = true; song.playlistTracks[0].collapsed = true; });
+                pump();
+                const auto folded = clipGridColumnTracks (*gridView);
+                offline.editSong ([] (Song& song) { song.playlistTracks[0].collapsed = false; });
+                pump();
+                const auto open = clipGridColumnTracks (*gridView);
+                offline.editSong ([] (Song& song) {
+                    Clip clip;
+                    clip.kind = ClipKind::pattern;
+                    clip.pattern = 0;
+                    clip.length = song.barTicks();
+                    launcher::setClip (song, 1, 0, clip);
+                });
+                pump();
+                zgaSnap (*gridView, gridView->getLocalBounds().withHeight (160), "cl-group-slots");
+                offline.editSong ([] (Song& song) { song.playlistTracks[1].grouped = false; });
+                pump();
+                const auto has1 = [] (const std::vector<int>& v) { return std::find (v.begin(), v.end(), 1) != v.end(); };
+                check ("b98e4f a folded group hides its tracks' columns", has1 (before) && ! has1 (folded) && has1 (open),
+                       juce::String ((int) before.size()) + "/" + juce::String ((int) folded.size()) + "/" + juce::String ((int) open.size()));
+            }
             zgaSnap (ui, {}, "cl-new-session");
             ui.setClipGridView (PlaylistArea::GridView::song);
             pump();
