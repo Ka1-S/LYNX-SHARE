@@ -611,6 +611,7 @@ int main (int argc, char** argv)
             swapFactories.samples = provider;
             swapFactories.movePdcLines = true; // (AudioEngine: a live device's rebuild)
         }
+        auto bank = std::make_unique<MeterBank>();
         bank->correlationWanted.store (correlation, std::memory_order_relaxed); // (round 190ro; nothing reads them, so they stay wanted)
         const auto levels = std::getenv ("LYNX_PB_LEVELS") != nullptr; // (round 190of)
         std::vector<float> trackPeaks (song.mixer.size(), 0.0f);
