@@ -603,7 +603,7 @@
 { "Kepler Exo", "Arp range", "rand:1+pat:mono" },
 { "Kepler Exo", "Arp rate", "set:84:1" },
 { "Kepler Exo", "Arp sync", "set:84:1" },
-{ "Kepler Exo", "Chorus gate", "rand:9+pat:long" },
+{ "Kepler Exo", "Chorus gate", "rand:8" }, // (round 190zf: revision 20's FL warm-up moves the random setting 9 + long pattern's chorus out of the gate)
 { "Kepler Exo", "Chorus noise", "set:69:1" },
 { "Kepler Exo", "Cross mod 1>2", "set:12:1" },
 { "Kepler Exo", "Cross mod 1>2 shape", "rand:0" },
@@ -706,6 +706,7 @@
 { "Kepler Exo", "Reverb width", "set:119:1" },
 { "Kepler Exo", "Saturation", "set:132:1" },
 { "Kepler Exo", "Saturation HQ", "hint:016b483a" },
+{ "Kepler Exo", "Saturation on", "hint:016b483a" }, // (round 190zf: revision 20 plays a state without Saturation HQ with the plain saturation, which the default drive leaves below -60 dB)
 { "Kepler Exo", "Saturation post", "hint:a96fe54d+pat:long" },
 { "Kepler Exo", "VCA smooth", "hint:cddecd3b+pat:gap" },
 { "MiniSynth", "Chorus depth", "set:33:1" },

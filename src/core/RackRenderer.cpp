@@ -2433,6 +2433,9 @@ void RackState::buildAutomationTables()
                                   || modelparams::find (song.channels[(std::size_t) t.index].instrument, t.param) != nullptr
                                   // Sytrus' main page (round 190pi: master level / LFO / pitch, Mod X / Y)
                                   || (song.channels[(std::size_t) t.index].instrument == InstrumentKind::sytrus && sytrus::automatable (t.param))
+                                  // ... and its operator volumes / filter values (round 190zf; engine revision 20 on)
+                                  || (song.channels[(std::size_t) t.index].instrument == InstrumentKind::sytrus
+                                      && song.channels[(std::size_t) t.index].engineRev >= 20 && sytrus::isLiveFlParam (t.param))
                                   // Harmor's filter frequencies and Mod X / Y / Z (round 190pr; engine revision 3 on)
                                   || (song.channels[(std::size_t) t.index].instrument == InstrumentKind::harmor
                                       && song.channels[(std::size_t) t.index].engineRev >= 3 && harmor::automatable (t.param))

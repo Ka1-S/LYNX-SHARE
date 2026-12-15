@@ -4353,6 +4353,21 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                             break;
                         }
                 }
+                // ... and round 190zf (issue #510's song-start values, 190zb's decision 1): every other Sytrus parameter FL's
+                // ProcessParam takes (FL's k, its measured raw range) into the int of the state it lives in, found by a walk
+                // of the state (sytrus::setFlParam). FL hands these values to the plugin before the song plays, so the state
+                // FL plays from has them. (FL's demos save each such value equal to the state's own: no demo changes.)
+                else if (target.kind == AutomationTargetKind::channelParam && target.index >= 0 && target.index < (int) song.channels.size()
+                         && song.channels[(std::size_t) target.index].instrument == InstrumentKind::sytrus && target.param >= 0
+                         && target.param < 0x1000)
+                    if (const auto range = flgen::rawRange ("Sytrus", target.param))
+                    {
+                        auto& state = song.channels[(std::size_t) target.index].pluginState;
+                        const auto raw = std::clamp ((int) c.value, range->first, range->second);
+                        if (sytrus::flParamValue (state, target.param) != std::optional<int> (raw)
+                            && sytrus::setFlParam (state.edit(), target.param, raw) && options.report != nullptr)
+                            ++options.report->converted["Sytrus: song-start value of a parameter"];
+                    }
                 const auto value = convert (c.value);
                 if (target.kind == AutomationTargetKind::tempo)
                     initialTempo = value; // (applied at the end: the audio clips' millisecond offsets use the file's tempo)
