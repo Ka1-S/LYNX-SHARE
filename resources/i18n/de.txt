@@ -15111,3 +15111,4 @@ countries: de at ch li lu
 "Stereo sep out" = "Stereo-Trenn. aus"
 "Low bass" = "Tiefbass"
 "Upper mid" = "Obere Mitten"
+"@band ruler: Low mid" = "Tiefe Mitten"

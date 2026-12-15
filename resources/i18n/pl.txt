@@ -15111,3 +15111,4 @@ countries: pl
 "Stereo sep out" = "Separacja st. wyj."
 "Low bass" = "Niski bas"
 "Upper mid" = "Wyższe średnie"
+"@band ruler: Low mid" = "Niskie średnie"

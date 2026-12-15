@@ -15281,3 +15281,4 @@ countries: br
 "Stereo sep out" = "Sep. estéreo saí."
 "Low bass" = "Subgraves"
 "Upper mid" = "Médio-agudo"
+"@band ruler: Low mid" = "Médio-grave"

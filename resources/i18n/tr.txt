@@ -15111,3 +15111,4 @@ countries: tr
 "Stereo sep out" = "Stereo ayrım çıkış"
 "Low bass" = "Alçak bas"
 "Upper mid" = "Üst orta"
+"@band ruler: Low mid" = "Alt orta"

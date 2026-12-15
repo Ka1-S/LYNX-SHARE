@@ -15111,3 +15111,4 @@ countries: es mx ar co cl pe ve
 "Stereo sep out" = "Sep. estéreo sal."
 "Low bass" = "Subgraves"
 "Upper mid" = "Medios agudos"
+"@band ruler: Low mid" = "Medios graves"

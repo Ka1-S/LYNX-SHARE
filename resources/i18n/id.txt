@@ -15114,3 +15114,4 @@ countries: id
 "Stereo sep out" = "Pisah stereo keluar"
 "Low bass" = "Bass rendah"
 "Upper mid" = "Mid atas"
+"@band ruler: Low mid" = "Mid rendah"

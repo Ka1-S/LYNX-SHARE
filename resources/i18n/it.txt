@@ -15111,3 +15111,4 @@ countries: it ch sm
 "Stereo sep out" = "Sep. stereo usc."
 "Low bass" = "Bassi profondi"
 "Upper mid" = "Medio-alti"
+"@band ruler: Low mid" = "Medio-bassi"

@@ -15111,3 +15111,4 @@ countries: fr be ch ca lu
 "Stereo sep out" = "Sép. stéréo sor."
 "Low bass" = "Infra-basses"
 "Upper mid" = "Haut-médium"
+"@band ruler: Low mid" = "Bas-médium"

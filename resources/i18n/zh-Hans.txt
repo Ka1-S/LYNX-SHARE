@@ -15112,3 +15112,4 @@ countries: cn sg
 "Stereo sep out" = "立体声分离 出"
 "Low bass" = "超低音"
 "Upper mid" = "中高"
+"@band ruler: Low mid" = "中低"

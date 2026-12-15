@@ -15111,3 +15111,4 @@ countries: kr
 "Stereo sep out" = "스테레오 분리 출력"
 "Low bass" = "로우 베이스"
 "Upper mid" = "어퍼 미드"
+"@band ruler: Low mid" = "로우 미드"

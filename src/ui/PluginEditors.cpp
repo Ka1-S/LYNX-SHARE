@@ -2920,7 +2920,7 @@ public: // (the class stays public from here, as before)
         using namespace theme;
         const auto s = scale();
         const juce::String id (item.display != nullptr ? item.display : "");
-        if (id != "faderscale" && id != "decayeq" && id != "pitchport" && id != "mbspeed") // round 137: the fader scale is bare text beside its fader (tp172b4: the decay EQ lies on the field)
+        if (id != "faderscale" && id != "decayeq" && id != "pitchport" && id != "mbspeed" && id != "vxgender") // (round 190zj: Vocodex's gender icons lie on the panel, as FL draws them) // round 137: the fader scale is bare text beside its fader (tp172b4: the decay EQ lies on the field)
             skin::well (g, r, radius::md * s, fx.enabled ? accent : juce::Colours::transparentBlack);
         const auto curveColour = fx.enabled ? accent : colour::textDisabled;
         const auto inner = r.reduced (6.0f * s);

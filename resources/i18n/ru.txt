@@ -15111,3 +15111,4 @@ countries: ru by kz
 "Stereo sep out" = "Ст. разд. выход"
 "Low bass" = "Низкий бас"
 "Upper mid" = "Верх. середина"
+"@band ruler: Low mid" = "Ниж. сред."

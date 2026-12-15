@@ -1816,7 +1816,9 @@ public:
                 return;
             g.setColour (dimmed ? colour::textDisabled : colour::textSecondary);
             // round 190zj (A-Kepler bab9ea / A-KeplerExo 12f7bc): the caption shrinks to 7 px before any "…"
-            ui::drawFittingText (g, caps (tr (text)), r, j, font (juce::jmax (8.0f, 9.5f * f), true), juce::jmax (7.0f, 7.0f * f));
+            const auto captionFont = font (juce::jmax (8.0f, 9.5f * f), true);
+            ui::drawFittingText (g, caps (tr (text)), r, j, captionFont, juce::jmax (7.0f, 7.0f * f));
+            g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
         };
 
         for (const auto& item : layout->items)
@@ -1922,6 +1924,7 @@ public:
                     {
                         const auto labels = plugui::optionLabels (item);
                         const auto chosen = plugui::optionAt (item, normalised (*k));
+                        const auto optionFont = g.getCurrentFont(); // (round 190zj: a fitted option does not shrink the next ones)
                         for (int o = 0; o < (int) labels.size(); ++o)
                         {
                             const auto cell = optionCell (item, o, (int) labels.size()).reduced (3.0f * f);
@@ -1929,8 +1932,11 @@ public:
                             g.setColour (o == chosen ? accent.brighter (0.5f) : colour::textSecondary);
                             if (item.columns > 0)
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
-                            else
-                                g.drawFittedText (tr (labels[(std::size_t) o]), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                            else // (round 190zj: shrinks to 7 px before any "…")
+                            {
+                                ui::drawFittingText (g, tr (labels[(std::size_t) o]), cell, juce::Justification::centred, optionFont, juce::jmax (7.0f, 7.0f * f));
+                                g.setFont (optionFont);
+                            }
                         }
                     }
                     break;
@@ -1944,7 +1950,9 @@ public:
                             skin::button (g, box, on, false, accent, radius::md * f);
                             g.setColour (on ? colour::onAccent : colour::textSecondary);
                             g.setFont (font (juce::jmax (8.0f, 11.0f * f), true));
-                            g.drawText (item.label != nullptr ? item.label : "", box, juce::Justification::centred, false);
+                            ui::drawFittingText (g, item.label != nullptr ? juce::String (item.label) : juce::String(), box, juce::Justification::centred,
+                                                 font (juce::jmax (8.0f, 11.0f * f), true), juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
+                            g.setFont (font (juce::jmax (8.0f, 11.0f * f), true)); // (as before, for the items after it)
                         }
                         else
                         {
@@ -2524,9 +2532,9 @@ public:
             paintLayout (g);
             return;
         }
-        g.setFont (theme::font (theme::type::small));
-        for (const auto& k : knobs)
-            g.drawText (k->getName(), k->getBounds().withHeight (14).translated (0, -14), juce::Justification::centred);
+        const auto nameFont = theme::font (theme::type::small);
+        for (const auto& k : knobs) // (round 190zj: a long name shrinks to 7 px before any "…", Pocket SuperSaw's "Osc unison detune")
+            ui::drawFittingText (g, k->getName(), k->getBounds().withHeight (14).translated (0, -14).toFloat(), juce::Justification::centred, nameFont, 7.0f);
     }
 
     // the engine's description (what it is and where its data comes from)

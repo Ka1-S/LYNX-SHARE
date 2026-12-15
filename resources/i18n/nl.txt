@@ -15111,3 +15111,4 @@ countries: nl be
 "Stereo sep out" = "Stereoscheiding uit"
 "Low bass" = "Diepe bas"
 "Upper mid" = "Hoog-midden"
+"@band ruler: Low mid" = "Laag-midden"

@@ -618,7 +618,8 @@
             g.setColour (colour::gridBar);
             g.drawVerticalLine ((int) x0, names.getY(), names.getBottom());
             g.setColour (colour::textSecondary);
-            ui::drawFittingText (g, caps (tr (band.name)), juce::Rectangle<float> (x0 + 3.0f * s, names.getY(), x1 - x0 - 4.0f * s, rowH),
+            ui::drawFittingText (g, caps (std::strcmp (band.name, "Low mid") == 0 ? trc ("@band ruler: Low mid") : tr (band.name)), // (a short form where it is long)
+                                 juce::Rectangle<float> (x0 + 3.0f * s, names.getY(), x1 - x0 - 4.0f * s, rowH),
                                  juce::Justification::centredLeft, f, 6.5f);
         }
         for (const auto hz : { 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 })

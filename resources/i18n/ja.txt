@@ -15111,3 +15111,4 @@ countries: jp
 "Stereo sep out" = "ステレオ分離 出"
 "Low bass" = "ローベース"
 "Upper mid" = "アッパーミッド"
+"@band ruler: Low mid" = "ローミッド"
