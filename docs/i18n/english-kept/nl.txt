@@ -129,7 +129,6 @@ Analyzer: post
 Analyzer: pre
 Analyzer: pre + post
 Attack / release
-Auto
 Auto (sustain)
 Auto Key
 Auto Select
@@ -162,7 +161,6 @@ Clean|FET
 Clean|Tape|Digital|Analog|Detune|Reverse|Reverse Up|Reverse Down|Reverse Up/Down|Sparkle|Swarm|Lo-fi
 Compact alt
 Complex Pro
-compressor
 Compress|Expand
 Compress|Limit
 Comp|Sat|Clip
@@ -218,7 +216,6 @@ FM <- Osc
 Formant ±12 st
 Free jazz
 Funk / Disco
-gain
 Gate / expander
 Gate open
 Gate|Expand
@@ -250,13 +247,11 @@ Late mix
 Light reel
 Limit|Comp
 Limit|Sat
-Listen mic
 LMH del
 LMH mix
 Lo-cut
 Lo-fi
 Look-ahead
-Low
 Low cut
 Low freq
 Low gain
@@ -298,7 +293,6 @@ One-shot
 Open reel
 Over-mod
 Pan: mid / side
-pass
 Peak + LFO
 Peak hold
 Peak|RMS
@@ -310,10 +304,8 @@ Pitch Bend
 Pitch bend
 Plugin (VST/VST3/CLAP)
 Poly|Mono
-post
 Post-roll
 Post|Pre
-Pre
 Pre + Post
 Pre / post
 Pre-roll
@@ -346,7 +338,6 @@ Score logger
 Scratch (envelope)
 Scream stack
 Self-conv
-shaper
 Short term
 Silver|Pewter|Nickel|Bronze|Bismuth|Tin|Zinc|Platinum|Tungsten|Iron|Gold|Lead
 Slow Cut
@@ -381,7 +372,6 @@ Thick reel
 Tilt shelf
 TPDF + noise shaping
 Tracking: pan
-Transient
 Transient shaper
 True peak
 Tube drive
@@ -454,3 +444,11 @@ Piano Roll
 Playlist, Channel Rack, Piano Roll, Mixer
 Song (Playlist)
 {0} Playlist   {1} Channel Rack   {2} Piano Roll   {3} Mixer   {4} Browser
+
+Listen mic
+# keys with a line break (written as in the table)
+Pre\npost
+Auto\ngain
+Low\npass
+Transient\nshaper
+Listen mic\ncompressor
