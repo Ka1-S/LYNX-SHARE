@@ -19,7 +19,7 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ## 测量 Master
 
-1. 打开 `选项 › 混音台`，开启 `在 Master 旁显示响度表（LYNX）`。它也在混音台的菜单中。
+1. 打开 `选项 › 混音器`，开启 `在 Master 旁显示响度表（LYNX）`。它也在混音台的菜单中。
 2. 播放整首歌，并让 Master 不进入红色。
 3. 在 Master 轨道条旁边的面板中读取 `S`、`I` 和 `TP`。`S` 是短期响度，`I` 是自上次重置以来的整体响度，`TP` 是真峰值。单击 `重置` 可重新开始。
 

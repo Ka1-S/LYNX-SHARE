@@ -55,6 +55,14 @@ TEST (toolsguide190zcD_keywords_and_new_rows)
     // (without its words the row is not found by a device name)
     rows[0].keywords.clear();
     CHECK (filter (rows, "Shifter", -1).empty());
+    // (audit D-warp 76d548 / D-audioToMidi b6e0c0: a tempo read at half or double, and audio to MIDI, find their tools)
+    for (const auto* id : { "tool.autoWarp", "tool.detectTempo", "win.analyseSample" })
+    {
+        const auto* i = findItem (id);
+        CHECK (i != nullptr && std::string (i->keywords).find ("half tempo") != std::string::npos);
+    }
+    const auto* convert = findItem ("tool.convertToMidi");
+    CHECK (convert != nullptr && std::string (convert->keywords).find ("audio to MIDI") != std::string::npos);
 
     for (const auto* id : { "tb.open", "tb.redo", "tb.recordOptions", "tb.songTime", "tb.songPosition", "tb.detectedChord" })
     {

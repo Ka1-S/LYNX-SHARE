@@ -169,6 +169,8 @@
 "wk.sync-with-hardware.s": "MIDI 클럭이나 MIDI Time Code로 LYNX SHARE의 트랜스포트가 드럼 머신과 다른 소프트웨어를 구동하게 하거나, 외부 MIDI 클럭을 따라갑니다.",
 "wk.remote-api.t": "Remote API",
 "wk.remote-api.s": "같은 컴퓨터의 스크립트나 다른 프로그램이 열려 있는 프로젝트를 읽고 편집할 수 있게 합니다.",
+"wk.notes-lyrics-video.t": "메모, 가사, 비디오",
+"wk.notes-lyrics-video.s": "프로젝트, 트랙, 인서트, 마커, 클립의 메모, 가사 패널, 그리고 작업할 때 쓰는 플레이리스트 위의 비디오.",
 "wkg.work": "작업 공간",
 "wk.built-in.t": "내장 악기와 이펙트",
 "wk.built-in.s": "LYNX SHARE 자체 악기와 이펙트, 추가하는 방법, 프리셋, 대체 플러그인.",

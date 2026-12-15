@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Piano roll](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ Menu `Alat` di Piano roll membuka alat not FL Studio sebagai dialog. Alat-alat i
 | LFO | `Alt+O` | Menulis bentuk LFO ke level not. Klik kanan slider `Periode` untuk daftar dari 1 step sampai 512 step |
 
 ![Chopper di Piano roll: pola potongan, Time mul, dan level yang diberikannya pada not baru](/assets/img/wiki/chopper.webp)
+
+## Akor
+
+- **Stempel akor.** Kotak `Stempel akor` di toolbar memilih sebuah akor. Setiap klik Pensil lalu menulis seluruh akor pada tuts yang diklik. `Stempel chord: tuts yang diklik menjadi not teratas`, di menu Piano roll, menyusunnya ke bawah. `Shift+N` kembali ke not tunggal.
+- **Pembantu akor (LYNX).** Pilih sebuah akor dan pilih `Alat › Pembantu chord...` di menu Piano roll. Jendelanya menunjukkan kunci yang disiratkan akor itu, kunci-kunci terkait dan akor yang mereka pinjamkan, dari yang umum ke yang jarang. Arahkan ke sebuah akor untuk mendengar perpindahannya, dan klik untuk menambahkannya setelah pilihan.
+- **Lajur akor (LYNX).** `Chord lane (LYNX)` di menu `Tampilan` Playlist menampilkan akor lagu di atas track. Klik ganda lajur untuk menambah akor, atau klik kanan untuk `Deteksi akor dari not` dan `Deteksi akor dari clip audio yang dipilih`. Menu klip audio juga punya `Deteksi akor ke lajur akor`.
 
 ## Alat MIDI dan skrip
 

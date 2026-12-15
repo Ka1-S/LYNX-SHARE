@@ -66,7 +66,7 @@ Quando apri un set di Live, le sue clip Session e le sue scene vanno nella grigl
 
 `Vista › Stile del layout › Flusso semplice` è una sola finestra con le tracce e la timeline, nello stile di BandLab e FL Studio Mobile, ed è adatto a un primo brano. `Vista › Pannello della traccia` mostra sotto la timeline un pannello per la traccia selezionata, con le schede `Effetti`, `Strumento`, `Tastiera` e `Editor`. In questo flusso, il menu `Aiuto` ha `Tour della prima canzone` e `Schermata di benvenuto...`, che offre un primo brano in sette passi, un brano dimostrativo o un progetto vuoto. Vedi [Layout Simple](/wiki/simple-layout/).
 
-`Testo`, `Appunti` e `Abbinamento al riferimento...` nel menu `Vista`, e `Voce pulita` nel menu di un insert del Mixer, ci sono in ogni layout. Nel flusso Simple, `Voce pulita` è anche nel menu di una traccia.
+`Testo`, `Note` e `Abbinamento al riferimento...` nel menu `Vista`, e `Voce pulita` nel menu di un insert del Mixer, ci sono in ogni layout. Nel flusso Simple, `Voce pulita` è anche nel menu di una traccia.
 
 ## Tornare indietro
 

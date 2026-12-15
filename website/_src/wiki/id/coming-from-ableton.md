@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Clip-launch layout: grid clip dengan scene di samping Playlist](/assets/img/cliplaunch.webp)
@@ -10,7 +10,7 @@ Halaman ini juga untuk pengguna Bitwig Studio: grid clip bekerja dengan cara yan
 
 ## Langkah pertamamu
 
-1. **Pilih layout.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Ableton Live atau Bitwig`: Clip-launch layout terbuka. Nanti, `Tampilan › Gaya tata letak › Alur kerja peluncuran klip` beralih ke sana kapan saja.
+1. **Pilih layout.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Ableton Live atau Bitwig`: Clip-launch layout terbuka. Nanti, `Tampilan › Gaya tata letak › Alur kerja peluncuran clip` beralih ke sana kapan saja.
 2. **Isi sebuah slot.** Seret sample atau pattern dari Browser ke sebuah slot, atau klik kanan slot kosong dan pilih `Taruh pattern di sini`.
 3. **Luncurkan.** Klik segitiga di kiri sebuah clip, atau segitiga sebuah scene di kolom `Scene` untuk meluncurkan seluruh barisnya. Atau buka salah satu set `.als`-mu (di bawah).
 
@@ -24,7 +24,7 @@ Yang berbeda dari Live:
 ## Membuka set Live
 
 1. Pilih `File › Buka...` (`Ctrl+O`) dan pilih file `.als`. Set yang disimpan Live 11 dan Live 12 bisa dibaca.
-2. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran klip` untuk bekerja dengan grid clip, tempat clip Session dan scene dari set itu ditaruh.
+2. Pilih `Tampilan › Gaya tata letak › Alur kerja peluncuran clip` untuk bekerja dengan grid clip, tempat clip Session dan scene dari set itu ditaruh.
 3. Pakai sakelar `Grid / Both / Song` di bilah judul Playlist untuk menampilkan grid, Playlist, atau keduanya.
 4. Pilih `File › Simpan`. Program menanyakan tempat menulis file `.lynx`. File `.als` tidak diubah.
 
@@ -65,7 +65,7 @@ Pilih beberapa clip dan pilih `Buat rantai aksi lanjutan` di menunya (`Ctrl+Shif
 
 - Track MIDI, audio, grup, dan return, tempo, birama, locator, loop, pengaturan mixer (volume, pan, mute, solo, send) beserta otomasinya.
 - Plugin VST2 dan VST3 beserta state-nya, jika plugin yang sama terinstal. Lihat [Plugin pihak ketiga](/wiki/plugins/).
-- Clip Session dan scene, ke dalam grid clip, beserta launch mode, quantization, legato, loop, follow action, dan tombol stop-nya. Untuk menaruhnya di Playlist saja, satu bagian per scene, ubah `Klip sesi dari set Live` di `Opsi › Pengaturan umum...`.
+- Clip Session dan scene, ke dalam grid clip, beserta launch mode, quantization, legato, loop, follow action, dan tombol stop-nya. Untuk menaruhnya di Playlist saja, satu bagian per scene, ubah `Clip sesi dari set Live` di `Opsi › Pengaturan umum...`.
 - Envelope clip MIDI (otomasi clip milik Live), sebagai jalur event dari pattern clip itu. Envelope device yang tidak dikonversi dicantumkan di laporan.
 - Not di luar batas clip. Clip yang diputar sekali menyimpannya, sehingga not itu kembali saat kamu memindahkan batasnya dan saat set diekspor lagi.
 - Warp marker.
@@ -116,13 +116,19 @@ Saat kamu membuka set `.als`, setiap device Live dicari di tabel ini. Pengaturan
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (perkiraan) |
+| Cabinet | Facet EQ (perkiraan) |
+| Pedal, Dynamic Tube | Ember Saturator (perkiraan) |
 | Drum Buss | Anvil Bus |
 | Roar | Audio Effect Rack yang dibangun dari Ember Saturator atau Lo-fi, Filter, Facet EQ, Crest Compressor, dan Utility |
-| Auto Filter | Filter, dengan Peak Controller untuk LFO atau envelope follower-nya |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan, saat dipakai sebagai panner |
+| Auto Filter, Auto Filter Legacy | Filter, dengan Peak Controller untuk LFO atau envelope follower-nya |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (perkiraan) |
+| Auto Pan Legacy | Auto-pan, saat dipakai sebagai panner |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger atau Orbit (Doubler), sesuai mode-nya |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Saat kamu membuka set `.als`, setiap device Live dicari di tabel ini. Pengaturan
 | MIDI Effect Rack | Device-nya seperti di track, atau ditulis ke dalam not |
 | Plugin VST, VST3 dan AU | Plugin yang sama, dengan state tersimpannya |
 
-Device Live ini belum punya padanan. Mereka dibuang, dan laporan impor mencantumkannya: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, Phaser, Flanger dan Frequency Shifter versi lama, efek MIDI Scale dan Random, serta device Max for Live. Instrumen yang dibuang meninggalkan track-nya dengan Synth bawaan, jadi not-nya tetap berbunyi.
+Device Live ini belum punya padanan. Mereka dibuang, dan laporan impor mencantumkannya: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Vocoder, Auto Shift, Shifter, Resonators, Redux Legacy, Filter Delay, Tuner, External Audio Effect, Phaser, Flanger dan Frequency Shifter versi lama, efek MIDI Scale, Random, dan CC Control, serta device Max for Live. Instrumen yang dibuang meninggalkan track-nya dengan Synth bawaan, jadi not-nya tetap berbunyi.
 
 ## Perlu diketahui
 
-- Banyak device bawaan Live masuk sebagai milik LYNX SHARE sendiri, beserta pengaturan dan otomasinya: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable, dan Meld. Sisanya dibuang dan dicantumkan di laporan impor.
+- Banyak device bawaan Live masuk sebagai milik LYNX SHARE sendiri, beserta pengaturan dan otomasinya: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable, dan Meld, serta, secara perkiraan, Amp, Cabinet, Pedal, Dynamic Tube, Auto Pan-Tremolo, dan Phaser-Flanger. Sisanya dibuang dan dicantumkan di laporan impor.
 - Instrument Rack dan Audio Effect Rack masuk beserta rantai, zona, dan makronya, dan Drum Rack menjadi Drum Rack milik LYNX SHARE. Arpeggiator milik Live menjadi arpeggiator channel. Pitch, Velocity, Chord, Note Length, dan MIDI Effect Rack ditulis ke dalam not.
 - Laporan impor mencantumkan apa yang tidak ikut diimpor.
 - Di Device View, sebuah rack menampilkan device dari rantainya secara inline, dan mode Macro Map (tombol `Map` pada rack) memberikan parameter device ke sebuah makro, seperti di Live.

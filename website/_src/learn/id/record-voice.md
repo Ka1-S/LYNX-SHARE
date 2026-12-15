@@ -12,11 +12,11 @@ review: machine-translated, native review due in 0.1.36 (round 190xn)
 
 ![Pemilih New track dengan Voice / audio di urutan pertama](/assets/img/learn/record-voice-1.webp)
 
-1. Di Simple layout, klik `+ Tambah trek`.
+1. Di Simple layout, klik `+ Tambah track`.
 2. Klik `Vokal / audio`. Track Voice muncul di bawah yang lain, siap merekam dari input pertama perangkat audiomu.
 3. Dock di bawah linimasa menampilkan track itu, dengan meter `Level input` di kanan. Nyanyikan satu nada dan lihat meter bergerak.
 
-Tombol `+ Trek voice` di kartu `Berikutnya: 3 hal untuk dicoba` melakukan hal yang sama.
+Tombol `+ Track voice` di kartu `Berikutnya: 3 hal untuk dicoba` melakukan hal yang sama.
 
 ## Rekam satu take
 
@@ -45,6 +45,6 @@ Tombol `+ Trek voice` di kartu `Berikutnya: 3 hal untuk dicoba` melakukan hal ya
 - Tidak ada suara masuk? Periksa perangkat input di `Opsi › Pengaturan audio...`. Track Voice merekam dari input pertama perangkat.
 - `Preset` di atas efek memuat rantai efek siap pakai untuk suara.
 - `Suara bersih` di menu track mengurangi derau latar.
-- Di Pattern layout atau Clip-launch layout, pilih input di kotak input sebuah track Mixer dan arm track itu, atau pakai `Alat › Rekaman audio sekali klik › Ke playlist sebagai klip audio`. Lihat [Merekam](/wiki/recording/).
+- Di Pattern layout atau Clip-launch layout, pilih input di kotak input sebuah track Mixer dan arm track itu, atau pakai `Alat › Rekaman audio sekali klik › Ke playlist sebagai clip audio`. Lihat [Merekam](/wiki/recording/).
 
 Lihat juga [Merekam](/wiki/recording/) dan [Simple layout](/wiki/simple-layout/).

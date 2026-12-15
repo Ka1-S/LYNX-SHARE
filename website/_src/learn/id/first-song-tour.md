@@ -13,9 +13,9 @@ source: 20141e69c9
 
 ![Langkah 2: kunci nada lagu](/assets/img/learn/first-song-tour-2.webp)
 
-1. **Beat**: `+ Tambah trek`, lalu Drums, lalu beat awal. Tekan Spasi untuk mendengarnya.
+1. **Beat**: `+ Tambah track`, lalu Drums, lalu beat awal. Tekan Spasi untuk mendengarnya.
 2. **Kunci nada**: klik `Kunci nada` di toolbar dan pilih satu. Chord dan loop akan mengikutinya.
-3. **Instrumen**: `+ Tambah trek`, lalu Instrument: keyboard atau bass yang bisa langsung kamu mainkan.
+3. **Instrumen**: `+ Tambah track`, lalu Instrument: keyboard atau bass yang bisa langsung kamu mainkan.
 
 ## Chord, loop, efek, selesai
 

@@ -140,7 +140,7 @@ Gerçek plugin'i geri almak için onu kurun, `Seçenekler › Plugin tara` seçe
 
 1. Projeyi seçin. Bir pencere onun Playlist track'lerini ve her birinin içerdiklerini listeler.
 2. İstediğiniz track'leri işaretleyin.
-3. `Mikser insert'leri ve efektlerle` ve `Otomasyonla` seçeneklerinin de gelip gelmeyeceğini ve `Şuraya yerleştir` ile şarkı başına mı yoksa zaman seçiminin başına mı konulacağını seçin.
+3. `Mixer insert'leri ve efektlerle` ve `Otomasyonla` seçeneklerinin de gelip gelmeyeceğini ve `Şuraya yerleştir` ile şarkı başına mı yoksa zaman seçiminin başına mı konulacağını seçin.
 4. İçe aktarmak için tıklayın. Yeni track'ler, kanallar, pattern'ler ve insert'ler tek adım olarak gelir; yani tek bir geri alma hepsini geri götürür.
 
 ## Bilmekte fayda var

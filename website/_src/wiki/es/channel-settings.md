@@ -34,7 +34,7 @@ Cuando la ventana está acoplada en la ventana principal, su barra de título ti
 
 | Parte | Qué hace |
 |---|---|
-| ▸ (`Menú del plugin`) | El menú del canal: `Piano roll`, `Reemplazar`, `Eliminar...`, los presets, `Renombrar, color e icono...`, `Cambiar color...`, `Color aleatorio`, `Escalado` y `Separado`. Los elementos que la ventana no puede hacer aparecen atenuados. Su columna `Canal` tiene `Guardar estado del canal como...`, `Explorar estados de canal` y `Enrutar a pista de Mixer libre` (`Ctrl+L`) |
+| ▸ (`Menú del plugin`) | El menú del canal: `Piano roll`, `Reemplazar`, `Eliminar...`, los presets, `Renombrar, color e icono...`, `Cambiar color...`, `Color aleatorio`, `Escalado` y `Separado`. Los elementos que la ventana no puede hacer aparecen atenuados. Su columna `Canal` tiene `Guardar estado del canal como...`, `Explorar estados de canal` y `Enrutar a una pista del Mixer libre` (`Ctrl+L`) |
 | Engranaje (`Mostrar / ocultar el encabezado`) | Oculta o muestra la franja de cabecera. La ventana de cada canal recuerda la elección |
 | `-` (`Contraer a la barra de título`) | Reduce la ventana a su barra de título. Haz clic de nuevo para ver la ventana entera. La ventana se abrirá así la próxima vez |
 | Nombre del preset y flechas | Se muestran en los instrumentos con presets. Haz clic en el nombre para ver la lista, o avanza con las flechas |

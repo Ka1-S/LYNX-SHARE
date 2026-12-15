@@ -41,7 +41,7 @@ LYNX SHARE'in kendi efektlerinin çoğu az maliyetlidir. Birkaçı diğerlerinde
 
 `Önceden işle (küçük arabelleklerde daha az CPU)`, `Seçenekler › Ses ayarları...` içindeki `CPU` bölümündedir. Varsayılan olarak açıktır. Kimsenin canlı çalmadığı izler başka bir iş parçacığında biraz önceden render edilir; böylece ağır bir proje küçük bir tampon tutabilir. Girişler, çaldığınız kanallar ve onların beslediği her şey gerçek zamanlı kalır. Diğer izlerden birinde yapılan bir düzenleme yaklaşık 25 ms'ye kadar geç duyulabilir. Bu sizi rahatsız ederse kapatın.
 
-`Çok iş parçacıklı üreteç işleme` ve `Çok iş parçacıklı mikser işleme` aynı bölümdedir. Birden fazla çekirdekli bir bilgisayarda işlemci performansını artırabilirler.
+`Çok iş parçacıklı üreteç işleme` ve `Çok iş parçacıklı mixer işleme` aynı bölümdedir. Birden fazla çekirdekli bir bilgisayarda işlemci performansını artırabilirler.
 
 ## Fark ne kadar büyük?
 

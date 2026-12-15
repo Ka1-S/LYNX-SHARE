@@ -4333,7 +4333,7 @@
      "Chooses the audio file to edit."
     ],
     [
-     "Analyse",
+     "Analyze",
      "Finds the notes again and discards the note edits."
     ],
     [
@@ -7627,7 +7627,7 @@
      "Vectorscope. Length of the trail and size of the dots."
     ],
     [
-     "Colour",
+     "Color",
      "Hue of the trace. All modes."
     ]
    ],
@@ -8515,7 +8515,7 @@
      "Opacity of the mirror image under the dancer."
     ],
     [
-     "Outfit colour...",
+     "Outfit color...",
      "Colour of the outfit of LYNX SHARE's dancer."
     ],
     [
@@ -10574,7 +10574,7 @@
    "intro": "One of the VFX note processors from FL Studio's Patcher. It has no sound of its own. It reads the note colour of each incoming note, which is the same as its MIDI channel, and routes it. Use it in a Patcher between a source and instruments.",
    "controls": [
     [
-     "Note colour",
+     "Note color",
      "The 16 incoming note colours, one row each."
     ],
     [
@@ -10582,7 +10582,7 @@
      "The output the notes of that colour leave on."
     ],
     [
-     "Colour",
+     "Color",
      "The note colour the notes leave with."
     ]
    ],

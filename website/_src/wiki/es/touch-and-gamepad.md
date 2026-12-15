@@ -1,5 +1,5 @@
 ---
-source: 20ac6b578e
+source: 06619d7a27
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Dos extras de LYNX SHARE hacen que la app se pueda tocar sin ratón ni teclado. Ambos están desactivados hasta que los activas, y ambos se pueden ignorar sin ningún coste.
@@ -26,7 +26,7 @@ Para tocar notas con un dedo, consulta el teclado táctil en [Controladores MIDI
 
 ## Mando de juego
 
-Un mando de juego controla el transporte y se puede vincular a cualquier control. Funciona en Windows con mandos de tipo Xbox. En otros sistemas, los ajustes dicen `Los mandos de juego aún no son compatibles con este sistema.`
+Un mando de juego controla el transporte y se puede vincular a cualquier control. Funciona en Windows con mandos de tipo Xbox. En otros sistemas, al marcarla aparece `Los mandos de juego aún no son compatibles con este sistema. Usa un controlador MIDI en su lugar.`
 
 1. Conecta el mando.
 2. Abre `Opciones › Configuración MIDI...` (`F10`) y marca `Usar un mando de juego`.
@@ -53,7 +53,7 @@ Un mando de juego controla el transporte y se puede vincular a cualquier control
 
 Cada botón y stick también envía un controlador MIDI por el canal 16. Los botones envían 127 al pulsarlos y 0 al soltarlos. Los sticks y los gatillos envían de 0 a 127, con los sticks centrados en 64.
 
-1. Haz clic derecho en un potenciómetro y elige `Vincular a un controlador MIDI (mueve un control del controlador)`.
+1. Haz clic derecho en un potenciómetro y elige `Vínculo rápido: mueve un control del controlador (LYNX)`.
 2. Mueve el stick o pulsa el botón del mando.
 
 El vínculo funciona como cualquier otro [vínculo de controlador MIDI](/wiki/midi-controllers/). Los controladores usados son del 102 al 115 para los 14 botones, 20 y 21 para los gatillos y del 116 al 119 para los ejes de los sticks.

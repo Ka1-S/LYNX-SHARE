@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Układ Clip-launch: siatka klipów ze scenami obok Playlisty](/assets/img/cliplaunch.webp)
@@ -116,13 +116,19 @@ Gdy otwierasz set `.als`, każde urządzenie Live jest szukane w tej tabeli. Ust
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (w przybliżeniu) |
+| Cabinet | Facet EQ (w przybliżeniu) |
+| Pedal, Dynamic Tube | Ember Saturator (w przybliżeniu) |
 | Drum Buss | Anvil Bus |
 | Roar | Audio Effect Rack zbudowany z Ember Saturator lub Lo-fi, Filter, Facet EQ, Crest Compressor i Utility |
-| Auto Filter | Filter, z Peak Controllerem dla jego LFO lub followera obwiedni |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan, gdy jest używany jako panner |
+| Auto Filter, Auto Filter Legacy | Filter, z Peak Controllerem dla jego LFO lub followera obwiedni |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (w przybliżeniu) |
+| Auto Pan Legacy | Auto-pan, gdy jest używany jako panner |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger lub Orbit (Doubler), zależnie od trybu |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Gdy otwierasz set `.als`, każde urządzenie Live jest szukane w tej tabeli. Ust
 | MIDI Effect Rack | Jego urządzenia tak jak na ścieżce albo zapisane w nutach |
 | Pluginy VST, VST3 i AU | Ten sam plugin, z zapisanym stanem |
 
-Te urządzenia Live nie mają jeszcze odpowiednika. Są pomijane, a raport importu je wymienia: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, dawne Phaser, Flanger i Frequency Shifter, efekty MIDI Scale i Random oraz urządzenia Max for Live. Pominięty instrument zostawia swoją ścieżkę z wbudowanym Synth, więc nuty nadal grają.
+Te urządzenia Live nie mają jeszcze odpowiednika. Są pomijane, a raport importu je wymienia: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Vocoder, Auto Shift, Shifter, Resonators, Redux Legacy, Filter Delay, Tuner, External Audio Effect, dawne Phaser, Flanger i Frequency Shifter, efekty MIDI Scale, Random i CC Control oraz urządzenia Max for Live. Pominięty instrument zostawia swoją ścieżkę z wbudowanym Synth, więc nuty nadal grają.
 
 ## Warto wiedzieć
 
-- Wiele własnych urządzeń Live wchodzi jako własne urządzenia LYNX SHARE, z ustawieniami i automatyką: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable i Meld. Pozostałe są pomijane i wymienione w raporcie importu.
+- Wiele własnych urządzeń Live wchodzi jako własne urządzenia LYNX SHARE, z ustawieniami i automatyką: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable i Meld, a w przybliżeniu także Amp, Cabinet, Pedal, Dynamic Tube, Auto Pan-Tremolo i Phaser-Flanger. Pozostałe są pomijane i wymienione w raporcie importu.
 - Racki Instrument i Audio Effect wchodzą ze swoimi łańcuchami, strefami i makrami, a Drum Rack staje się Drum Rackiem LYNX SHARE. Arpeggiator z Live staje się arpeggiatorem kanału. Pitch, Velocity, Chord, Note Length i Racki MIDI Effect są zapisywane w nutach.
 - Raport importu wymienia, co pominięto.
 - W widoku Device rack pokazuje urządzenia swoich łańcuchów w linii, a tryb Macro Map (przyciski `Mapa` racka) przypisuje parametr urządzenia do makra, tak jak w Live.

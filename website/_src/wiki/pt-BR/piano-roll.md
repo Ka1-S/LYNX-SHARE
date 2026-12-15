@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![O Piano Roll](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ O menu `Ferramentas` do Piano Roll abre as ferramentas de notas do FL Studio com
 | LFO | `Alt+O` | Escreve uma forma de LFO em um nível de nota. Clique com o botão direito em um slider `Período` para ver uma lista de 1 passo a 512 passos |
 
 ![O Chopper do Piano Roll: um padrão de corte, Time mul e os níveis que ele dá às notas novas](/assets/img/wiki/chopper.webp)
+
+## Acordes
+
+- **Carimbo de acorde.** A caixa `Carimbo de acorde` na barra de ferramentas escolhe um acorde. Cada clique do Lápis então escreve o acorde inteiro na tecla clicada. `Carimbo de acorde: a tecla clicada é a nota mais aguda`, no menu do Piano roll, monta o acorde para baixo. `Shift+N` volta para notas simples.
+- **Ajudante de acordes (LYNX).** Selecione um acorde e escolha `Ferramentas › Assistente de acordes...` no menu do Piano roll. A janela mostra a tonalidade que o acorde sugere, as tonalidades vizinhas e os acordes que elas emprestam, do mais comum ao menos comum. Aponte para um acorde para ouvir a passagem e clique nele para adicioná-lo depois da seleção.
+- **Faixa de acordes (LYNX).** `Chord lane (LYNX)` no menu `Exibir` da Playlist mostra os acordes da música acima das faixas. Clique duas vezes na faixa para adicionar um acorde, ou clique com o botão direito para `Detectar acordes a partir das notas` e `Detectar acordes do clipe de áudio selecionado`. O menu de um clipe de áudio também tem `Detectar acordes para a faixa de acordes`.
 
 ## Ferramentas MIDI e scripts
 

@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![O editor de automação com uma curva que sobe ao longo de seis compassos](/assets/img/wiki/automation.webp)
 
@@ -74,7 +74,7 @@ Ligue a gravação com `Automação` marcado no filtro de gravação, aperte pla
 
 ## Vínculos e moduladores
 
-- `Vincular ao controlador MIDI (mova um knob no controlador)` está em [Controladores MIDI](/wiki/midi-controllers/).
+- `Vincular a controlador...` e `Vínculo rápido: mova um knob no controlador (LYNX)` estão em [Controladores MIDI](/wiki/midi-controllers/).
 - `Vincular a controlador interno` deixa um Envelope, Formula ou Peak Controller do projeto comandar o controle. Adicione um deles antes.
 - `Modular com` anexa um modulador que move o controle em torno do próprio valor: um LFO, um seguidor de envelope, um envelope ADSR, passos, uma fonte aleatória, uma macro, keytrack ou velocity. Funciona nos knobs do LYNX SHARE e nos parâmetros de plugins de terceiros. Você também pode arrastar um modulador até um knob, e um anel no knob mostra o movimento. `Ferramentas › Moduladores...` lista os moduladores.
 

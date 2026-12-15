@@ -23,7 +23,7 @@ MTC wysyła czas utworu jako ćwierć-klatki, plus pełną klatkę, gdy pozycja 
 
 `Przesunięcie (ms)` przesuwa synchronizację od -1000 do 1000 ms. Wartość dodatnia wysyła ją później, ujemna wcześniej. Użyj go, gdy sprzęt się spóźnia. Każde wyjście ma własne przesunięcie.
 
-`Wysyłaj all notes off` wysyła komunikat all-notes-off do urządzenia, gdy LYNX SHARE startuje, i po eksporcie. Gdy skaczesz w nowe miejsce przy włączonym `Resetuj wtyczki przy transporcie`, wysyła też all notes off na każdym kanale MIDI (CC 123), żeby żadna nuta się nie zawiesiła.
+`Wysyłaj all notes off` wysyła komunikat all-notes-off do urządzenia, gdy LYNX SHARE startuje, i po eksporcie. Gdy skaczesz w nowe miejsce przy włączonym `Resetuj pluginy przy transporcie`, wysyła też all notes off na każdym kanale MIDI (CC 123), żeby żadna nuta się nie zawiesiła.
 
 ## Bądź wykonawcą: zegar zewnętrzny
 

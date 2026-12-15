@@ -251,7 +251,7 @@
 "Level output, mode mono atau poly, legato, jumlah voice (2 sampai 12), dan jumlah voice bertumpuk."
 ],
 [
-"Modulation matrix",
+"Matriks modulasi",
 "Sumber: envelope dan LFO tiap mesin, velocity, tuts, pitch bend, pressure, mod wheel, random, serta pitch, slide, dan pressure not MPE. Target: kenop kedua mesin."
 ]
 ],
@@ -538,7 +538,7 @@
 "Satu LFO yang disinkronkan ke tempo dengan rate, bentuk, jumlah, dan tujuan."
 ],
 [
-"Choir",
+"Paduan suara",
 "Hingga empat salinan ter-detune per voice, dengan skala, detune, dan sebaran stereo."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Attack dan release envelope follower. USE1 membuatnya mengikuti output unit 1, bukan input plugin."
 ],
 [
-"CENTER",
+"TENGAH",
 "Menghapus offset DC dari output."
 ],
 [
@@ -4804,7 +4804,7 @@
 "Open, Tutup, Range, Hold, Attack, dan Release, dengan meter di sebelahnya."
 ],
 [
-"Transient shaper",
+"Pembentuk transien",
 "Gain, Speed, dan Jumlah, dengan tombol Inversi dan Dengarkan."
 ],
 [
@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone menganalisis sample menjadi not-not dan memungkinkan kamu mengedit pitch, formant, volume, dan timing tiap not. Seperti di FL Studio, ia meneruskan audio langsung tanpa berubah. Dalam mode slave, ia memutar sample yang diedit dari awal song.",
 "controls": [
 [
@@ -8894,7 +8894,7 @@
 "Level output, ditampilkan dalam dB."
 ],
 [
-"Meters",
+"Meter",
 "Menampilkan level channel kiri dan kanan."
 ]
 ],
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Salah satu prosesor not VFX dari Patcher FL Studio. Ia tidak punya suara sendiri. Ia membaca warna not dari tiap not yang masuk, yang sama dengan channel MIDI-nya, dan merutekannya. Pakai di Patcher di antara sumber dan instrumen.",
 "controls": [
 [
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance adalah penari milik LYNX SHARE sendiri dalam peran plugin FL dengan nama yang sama; editornya berjudul LYNX Dance. Ia tidak mengeluarkan suara; not pada channel memilih gerakannya. Kamu bisa menyeret penari untuk menempatkannya dan klik kanan untuk melihat gerakannya. Ia juga bisa menampilkan sprite sheet yang dibuat untuk Fruity Dance sebagai pengganti penari milik LYNX SHARE.",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy adalah tampilan yang kamu taruh di slot insert untuk memantau sinyal. Ia tidak mengubah suara. Yang baru dimulai dalam mode spektrum, dan Wave Candy dari proyek FL Studio yang diimpor terbuka dalam mode tampilan yang ditunjukkan state tersimpannya. Knob di bawah tampilan berubah sesuai mode.",
 "controls": [
 [

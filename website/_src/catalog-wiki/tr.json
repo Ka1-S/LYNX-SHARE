@@ -251,7 +251,7 @@
 "Çıkış seviyesi, mono ya da poly modu, legato, ses sayısı (2 ila 12) ve üst üste konmuş ses sayısı."
 ],
 [
-"Modulation matrix",
+"Modülasyon matrisi",
 "Kaynaklar: her motorun zarfları ve LFO'ları, velocity, tuş, pitch bend, basınç, mod wheel, rastgele ve MPE nota perdesi, slide ve basınç. Hedefler: her iki motorun düğmeleri."
 ]
 ],
@@ -538,7 +538,7 @@
 "Rate, şekil, miktar ve hedefi olan, tempoya senkron bir LFO."
 ],
 [
-"Choir",
+"Koro",
 "Voice başına dörde kadar detune edilmiş kopya; scale, detune ve stereo yayılım ile."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Envelope follower'ın attack ve release'i. USE1 onu plugin girişi yerine birim 1'in çıkışını izletir."
 ],
 [
-"CENTER",
+"MERKEZ",
 "Çıkıştaki DC offset'i kaldırır."
 ],
 [
@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone bir sample'ı notalara ayrıştırır ve her biri için perdeyi, formantları, volume'u ve zamanlamayı düzenlemenizi sağlar. FL Studio'daki gibi canlı sesi değiştirmeden geçirir. Slave modunda düzenlenmiş sample'ı şarkının başından çalar.",
 "controls": [
 [
@@ -8894,7 +8894,7 @@
 "Çıkış seviyesi, dB olarak gösterilir."
 ],
 [
-"Meters",
+"Göstergeler",
 "Sol ve sağ kanalların seviyesini gösterir."
 ]
 ],
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "FL Studio'nun Patcher'ından VFX nota işlemcilerinden biri. Kendi sesi yoktur. Gelen her notanın nota rengini, yani MIDI kanalını okur ve yönlendirir. Bir Patcher'da bir kaynakla enstrümanlar arasında kullanın.",
 "controls": [
 [
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance, aynı adlı FL plugin'inin yerine geçen LYNX SHARE'in kendi dansçısıdır; editörünün başlığı LYNX Dance'tir. Ses çıkarmaz; kanalın notaları hareketi seçer. Dansçıyı yerleştirmek için sürükleyebilir, hareketleri için sağ tıklayabilirsiniz. LYNX SHARE'in dansçısı yerine Fruity Dance için yapılmış bir sprite sheet de gösterebilir.",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy, sinyali izlemek için bir insert yuvasına koyduğunuz bir ekrandır. Sesi değiştirmez. Yeni bir tane spektrum modunda başlar; içe aktarılan bir FL Studio projesindeki Wave Candy ise kayıtlı durumunun gösterdiği ekran modunda açılır. Ekranın altındaki düğmeler moda göre değişir.",
 "controls": [
 [

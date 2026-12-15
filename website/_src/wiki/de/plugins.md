@@ -1,5 +1,5 @@
 ---
-source: efb5c87576
+source: 5a97182144
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Der untere Teil des Plugin-Managers mit dem Hinweis, dass jede Plugin-Datei in einem separaten Prozess geprüft wird](/assets/img/wiki/plugin-manager-scan.webp)
@@ -73,7 +73,7 @@ Ein Plugin, das in LYNX SHARE abstürzt, wird abgeschaltet, und auch seine Meldu
 
 ## 32-Bit-Plugins (nur Windows)
 
-Unter Windows laufen 32-Bit-VST2- und -VST3-Plugins über eine Bridge (`LYNX-bridge32.exe`). Die Bridge fügt keine Latenz hinzu. Ein Plugin, das darin abstürzt, hält von selbst an, während LYNX SHARE weiterspielt. Der Editor eines gebridgten Plugins öffnet sich in einem eigenen Fenster und lässt sich weder andocken noch anheften. Sind von einem Plugin sowohl ein 32-Bit- als auch ein 64-Bit-Build installiert, wählt `Bitbreite` unter `Wrapper-Einstellungen` im Plugin-Fenster, welcher geladen wird.
+Unter Windows laufen 32-Bit-VST2- und -VST3-Plugins über eine Bridge (`LYNX-bridge32.exe`). Die Bridge fügt keine Latenz hinzu. Die Kosten pro Block sind gering: Auf einem Test-PC rund 0,02 bis 0,03 ms mehr pro Block mit 256 Samples als im eigenen Prozess von LYNX SHARE, genauso viel wie ein 64-Bit-Plugin in einem separaten Prozess. Ein Plugin, das darin abstürzt, hält von selbst an, während LYNX SHARE weiterspielt. Der Editor eines gebridgten Plugins öffnet sich in einem eigenen Fenster und lässt sich weder andocken noch anheften. Sind von einem Plugin sowohl ein 32-Bit- als auch ein 64-Bit-Build installiert, wählt `Bitbreite` unter `Wrapper-Einstellungen` im Plugin-Fenster, welcher geladen wird.
 
 ## Plugin-Leistungsmonitor
 

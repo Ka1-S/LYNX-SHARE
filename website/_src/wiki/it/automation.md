@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![L'editor di automazione con una curva che sale in sei battute](/assets/img/wiki/automation.webp)
 
@@ -74,7 +74,7 @@ Attiva la registrazione con `Automazione` spuntato nel filtro di registrazione, 
 
 ## Collegamenti e modulatori
 
-- `Collega a un controller MIDI (muovi una manopola sul controller)` è trattato in [Controller MIDI](/wiki/midi-controllers/).
+- `Collega a controller...` e `Collegamento rapido: muovi una manopola sul controller (LYNX)` sono trattati in [Controller MIDI](/wiki/midi-controllers/).
 - `Collega a un controller interno` permette a un Envelope, a un Formula o a un Peak Controller del progetto di pilotare il controllo. Aggiungine prima uno.
 - `Modula con` collega un modulatore che muove il controllo attorno al suo valore: un LFO, un inseguitore d'inviluppo, un inviluppo ADSR, step, una sorgente casuale, una macro, keytrack o velocity. Funziona sulle manopole di LYNX SHARE e sui parametri dei plugin di terze parti. Puoi anche trascinare un modulatore su una manopola, e un anello sulla manopola mostra il movimento. `Strumenti › Modulatori...` li elenca.
 

@@ -1,5 +1,5 @@
 ---
-source: 20ac6b578e
+source: 06619d7a27
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Due extra di LYNX SHARE rendono l'app suonabile senza mouse e tastiera. Entrambi sono spenti finché non li attivi, e si possono ignorare senza alcun costo.
@@ -26,7 +26,7 @@ Per suonare le note con un dito, vedi la tastiera touch in [Controller MIDI](/wi
 
 ## Controller di gioco
 
-Un controller di gioco comanda il trasporto e si può collegare a qualsiasi controllo. Funziona su Windows con controller in stile Xbox. Sugli altri sistemi le impostazioni dicono `I controller di gioco non sono ancora supportati su questo sistema.`
+Un controller di gioco comanda il trasporto e si può collegare a qualsiasi controllo. Funziona su Windows con controller in stile Xbox. Sugli altri sistemi, spuntarla mostra `I controller di gioco non sono ancora supportati su questo sistema. Usa invece un controller MIDI.`
 
 1. Collega il controller.
 2. Apri `Opzioni › Impostazioni MIDI...` (`F10`) e spunta `Usa un controller di gioco`.
@@ -53,7 +53,7 @@ Un controller di gioco comanda il trasporto e si può collegare a qualsiasi cont
 
 Ogni pulsante e stick invia anche un controller MIDI sul canale 16. I pulsanti inviano 127 quando premuti e 0 quando rilasciati. Gli stick e i grilletti inviano da 0 a 127, con gli stick centrati a 64.
 
-1. Clic destro su una manopola e scegli `Collega a un controller MIDI (muovi una manopola sul controller)`.
+1. Clic destro su una manopola e scegli `Collegamento rapido: muovi una manopola sul controller (LYNX)`.
 2. Muovi lo stick o premi il pulsante sul controller.
 
 Il collegamento funziona come qualsiasi altro [collegamento a un controller MIDI](/wiki/midi-controllers/). I controller usati sono da 102 a 115 per i 14 pulsanti, 20 e 21 per i grilletti e da 116 a 119 per gli assi degli stick.

@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![De automatiseringseditor met een curve die over zes maten stijgt](/assets/img/wiki/automation.webp)
 
@@ -60,7 +60,7 @@ Events horen bij een pattern en spelen overal waar dat pattern speelt. Klik met 
 
 - `Tekenen` zet waarden terwijl je sleept, en met rechts slepen wis je. `Lijn` tekent een rechte helling. `Selecteren` markeert een tijdbereik voor de gereedschappen onderaan.
 - `Snap` loopt van een halve step tot 1 maat.
-- `Toonladder`, `Offset` en `Willekeurig maken` veranderen de events van de selectie, of van het hele pattern.
+- `Toonladder`, `Offset` en `Willekeurig` veranderen de events van de selectie, of van het hele pattern.
 - `LFO` schrijft een sinus, driehoek of blok over 1 tel tot 4 maten.
 - `Wissen` verwijdert de events.
 - `Naar automatisering...` zet de events om in een Automation clip en haalt ze uit het pattern.
@@ -74,7 +74,7 @@ Zet opnemen aan met `Automatisering` aangevinkt in het opnamefilter, druk op afs
 
 ## Koppelingen en modulators
 
-- `Koppelen aan MIDI-controller (beweeg een knop op de controller)` komt aan bod in [MIDI-controllers](/wiki/midi-controllers/).
+- `Koppelen aan controller...` en `Snelkoppeling: beweeg een knop op de controller (LYNX)` komen aan bod in [MIDI-controllers](/wiki/midi-controllers/).
 - `Koppelen aan interne controller` laat een Envelope-, Formula- of Peak Controller in het project de regelaar aansturen. Voeg er eerst een toe.
 - `Moduleren met` koppelt een modulator die het bedieningselement om zijn eigen waarde heen beweegt: een LFO, een envelopevolger, een ADSR-envelope, steps, een willekeurige bron, een macro, keytrack of velocity. Het werkt op de knoppen van LYNX SHARE en op parameters van plugins van derden. Je kunt een modulator ook op een knop slepen, en een ring op de knop toont de beweging. `Extra › Modulators...` toont ze in een lijst.
 

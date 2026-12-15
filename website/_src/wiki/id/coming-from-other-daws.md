@@ -6,7 +6,7 @@ LYNX SHARE punya tiga tata letak. Kalau kamu datang dari Logic, Cubase, REAPER, 
 ## Langkah pertamamu
 
 1. **Pilih tata letak.** Saat LYNX SHARE pertama kali dijalankan, sebuah kartu sambutan menanyakan dari mana kamu datang. Klik `Logic, Cubase, REAPER, Pro Tools, atau Studio One`: tata letak sederhana terbuka di kartu New track-nya, dan Mixer muncul bersama track pertamamu. Nanti, `Tampilan › Gaya tata letak › Alur kerja sederhana` beralih ke sana kapan saja, dan `F9` membuka Mixer.
-2. **Tambahkan track.** `+ Tambah trek` menawarkan `Vokal / audio`, `Instrumen`, `Drum`, `Sampler`, `Gitar / bass`, `Impor`, dan `Loop`. Mainkan track instrumen dengan tombol komputer, keyboard di layar, atau keyboard MIDI.
+2. **Tambahkan track.** `+ Tambah track` menawarkan `Vokal / audio`, `Instrumen`, `Drum`, `Sampler`, `Gitar / bass`, `Impor`, dan `Loop`. Mainkan track instrumen dengan tombol komputer, keyboard di layar, atau keyboard MIDI.
 3. **Rekam.** Pilih perangkat audiomu di `Opsi › Pengaturan audio...`, lalu lihat [Rekam suaramu](/learn/record-voice/).
 
 ## Yang sama
@@ -43,7 +43,7 @@ LYNX SHARE punya tiga tata letak. Kalau kamu datang dari Logic, Cubase, REAPER, 
 ## Memindahkan proyek
 
 - **Cubase, Studio One, dan Bitwig**: simpan file DAWproject (`.dawproject`) di sana lalu buka dengan `File › Buka...`. Track, folder, clip, not, audio beserta penanda warp-nya, otomasi, tempo, penanda, mixer dengan send, serta plugin VST3, VST2, dan CLAP dengan statusnya ikut masuk. `File › Ekspor › DAWproject (.dawproject)...` berjalan ke arah sebaliknya.
-- **Logic, REAPER, dan Pro Tools**: ekspor tiap track sebagai file audio atau MIDI dari awal lagu ke satu folder. Di LYNX SHARE klik `+ Tambah trek`, lalu `Folder...` di samping `Impor`: setiap file menjadi track yang dimulai dari awal.
+- **Logic, REAPER, dan Pro Tools**: ekspor tiap track sebagai file audio atau MIDI dari awal lagu ke satu folder. Di LYNX SHARE klik `+ Tambah track`, lalu `Folder...` di samping `Impor`: setiap file menjadi track yang dimulai dari awal.
 - **Keluar lagi**: jendela ekspor menulis satu file per insert mixer atau per channel, dan `File › Ekspor › File MIDI...` menulis not-nya.
 
 Lihat [Format file](/wiki/file-formats/) dan [Ekspor](/wiki/exporting/).

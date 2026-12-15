@@ -5,7 +5,7 @@ source: 7f57110df8
 
 ![Channel rack：每个声音一行，每一步一个方块](/assets/img/learn/pattern-tour-1.webp)
 
-1. 在欢迎卡片上点击 `FL Studio`，或选择 `视图 › 布局样式 › 模式工作流程（默认）`。Channel rack（`F6`）会显示起始通道：Kick、Clap、Hat、Snare 和 Synth。
+1. 在欢迎卡片上点击 `FL Studio`，或选择 `视图 › 布局样式 › 样式工作流程（默认）`。Channel rack（`F6`）会显示起始通道：Kick、Clap、Hat、Snare 和 Synth。
 2. 每一行是一个声音，每个方块是一步（一个十六分音符）。点击方块添加一个音，再点一次则删除。
 3. 底鼓放在第 1、5、9、13 步，拍手放在第 5 和 13 步，中间加上踩镲，就是一段基本节拍。
 4. 按播放（或空格键）。在样式模式下，样式会循环播放。

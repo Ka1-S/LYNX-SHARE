@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![클립 실행 레이아웃: 플레이리스트 옆에 씬이 있는 클립 그리드](/assets/img/cliplaunch.webp)
@@ -116,13 +116,19 @@ Live처럼 클립을 여러 개 선택하고 메뉴에서 `팔로우 액션 체�
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (근사) |
+| Cabinet | Facet EQ (근사) |
+| Pedal, Dynamic Tube | Ember Saturator (근사) |
 | Drum Buss | Anvil Bus |
 | Roar | Ember Saturator 또는 Lo-fi, Filter, Facet EQ, Crest Compressor, Utility로 만든 Audio Effect Rack |
-| Auto Filter | Filter. LFO나 엔벨로프 팔로워는 Peak Controller로 처리 |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | 패너로 쓰일 때는 Auto-pan |
+| Auto Filter, Auto Filter Legacy | Filter. LFO나 엔벨로프 팔로워는 Peak Controller로 처리 |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (근사) |
+| Auto Pan Legacy | 패너로 쓰일 때는 Auto-pan |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger 또는 Orbit (Doubler), 모드에 따라 |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Live처럼 클립을 여러 개 선택하고 메뉴에서 `팔로우 액션 체�
 | MIDI Effect Rack | 트랙에 있던 대로의 디바이스들, 또는 노트에 기록됨 |
 | VST, VST3, AU 플러그인 | 같은 플러그인과 저장된 상태 |
 
-다음 Live 디바이스는 아직 대응하는 것이 없습니다. 빠지며, 가져오기 보고서에 나열됩니다: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, 구형 Phaser, Flanger, Frequency Shifter, MIDI 이펙트 Scale과 Random, 그리고 Max for Live 디바이스. 빠진 악기가 있던 트랙은 내장 Synth를 갖게 되므로 노트는 그대로 재생됩니다.
+다음 Live 디바이스는 아직 대응하는 것이 없습니다. 빠지며, 가져오기 보고서에 나열됩니다: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Vocoder, Auto Shift, Shifter, Resonators, Redux Legacy, Filter Delay, Tuner, External Audio Effect, 구형 Phaser, Flanger, Frequency Shifter, MIDI 이펙트 Scale, Random, CC Control, 그리고 Max for Live 디바이스. 빠진 악기가 있던 트랙은 내장 Synth를 갖게 되므로 노트는 그대로 재생됩니다.
 
 ## 알아 두면 좋은 점
 
-- Live 자체 디바이스 중 많은 수는 설정과 오토메이션과 함께 LYNX SHARE 자체의 것으로 들어옵니다. EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable, Meld입니다. 나머지는 빠지고 가져오기 보고서에 나열됩니다.
+- Live 자체 디바이스 중 많은 수는 설정과 오토메이션과 함께 LYNX SHARE 자체의 것으로 들어옵니다. EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable, Meld, 그리고 근사로 Amp, Cabinet, Pedal, Dynamic Tube, Auto Pan-Tremolo, Phaser-Flanger입니다. 나머지는 빠지고 가져오기 보고서에 나열됩니다.
 - Instrument Rack과 Audio Effect Rack은 체인, 존, 매크로와 함께 들어오고, Drum Rack은 LYNX SHARE의 Drum Rack이 됩니다. Live의 Arpeggiator는 채널의 아르페지에이터가 됩니다. Pitch, Velocity, Chord, Note Length와 MIDI Effect Rack은 노트에 기록됩니다.
 - 제외된 항목은 가져오기 보고서에 나열됩니다.
 - 디바이스 뷰에서 랙은 체인의 디바이스를 인라인으로 보여 주며, Macro Map 모드(랙의 `Map` 버튼)로 Live처럼 디바이스 파라미터를 매크로에 할당할 수 있습니다.

@@ -1,5 +1,5 @@
 ---
-source: 20ac6b578e
+source: 06619d7a27
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Twee extra's van LYNX SHARE maken de app bespeelbaar zonder muis en toetsenbord. Beide staan uit totdat je ze aanzet, en je kunt ze zonder nadeel negeren.
@@ -26,7 +26,7 @@ Om noten met een vinger te spelen, zie het touchtoetsenbord in [MIDI-controllers
 
 ## Gamecontroller
 
-Een gamecontroller bedient het transport en kan aan elke regelaar worden gekoppeld. Het werkt op Windows met controllers in Xbox-stijl. Op andere systemen zeggen de instellingen `Gamecontrollers worden op dit systeem nog niet ondersteund.`
+Een gamecontroller bedient het transport en kan aan elke regelaar worden gekoppeld. Het werkt op Windows met controllers in Xbox-stijl. Op andere systemen toont het aanvinken `Gamecontrollers worden op dit systeem nog niet ondersteund. Gebruik in plaats daarvan een MIDI-controller.`
 
 1. Sluit de controller aan.
 2. Open `Opties › MIDI-instellingen...` (`F10`) en vink `Een gamecontroller gebruiken` aan.
@@ -53,7 +53,7 @@ Een gamecontroller bedient het transport en kan aan elke regelaar worden gekoppe
 
 Elke knop en stick stuurt ook een MIDI-controller op kanaal 16. Knoppen sturen 127 bij indrukken en 0 bij loslaten. De sticks en triggers sturen 0 tot 127, met de sticks gecentreerd op 64.
 
-1. Klik met rechts op een knop en kies `Koppelen aan MIDI-controller (beweeg een knop op de controller)`.
+1. Klik met rechts op een knop en kies `Snelkoppeling: beweeg een knop op de controller (LYNX)`.
 2. Beweeg de stick of druk op de knop van de controller.
 
 De koppeling werkt als elke andere [MIDI-controllerkoppeling](/wiki/midi-controllers/). De gebruikte controllers zijn 102 tot 115 voor de 14 knoppen, 20 en 21 voor de triggers en 116 tot 119 voor de stickassen.

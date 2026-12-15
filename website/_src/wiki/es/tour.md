@@ -48,7 +48,7 @@ También existe un grupo llamado `Multivínculo a controladores`, oculto por def
 
 ## La barra de ayuda
 
-En reposo, la barra de ayuda dice `Point at anything for help`, con `F1` para la hoja de atajos, `F5` a `F9` para las ventanas y `Space` para reproducir y detener. Sobre un control, nombra el control y lista lo que hacen ahí arrastrar, `Ctrl`, `Alt` y el clic derecho. Las tareas largas, como el escaneo de plugins en segundo plano, informan de su progreso en ella.
+En reposo, la barra de ayuda dice `Apunta a cualquier cosa para ver ayuda`, con `F1` para la hoja de atajos, `F5` a `F9` para las ventanas y `Space` para reproducir y detener. Sobre un control, nombra el control y lista lo que hacen ahí arrastrar, `Ctrl`, `Alt` y el clic derecho. Las tareas largas, como el escaneo de plugins en segundo plano, informan de su progreso en ella.
 
 ## Las cinco ventanas
 

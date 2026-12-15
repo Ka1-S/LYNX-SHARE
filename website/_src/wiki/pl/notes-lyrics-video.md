@@ -1,0 +1,32 @@
+---
+source: eb844c2e35
+review: machine-translated, native review due in 0.1.36 (round 190zc-D)
+---
+LYNX SHARE przechowuje z utworem tekst i obraz: twoje notatki, słowa piosenki i wideo, do którego pracujesz. Wszystko zapisuje się w projekcie.
+
+## Notatki
+
+Otwórz okno notatek z menu `Widok`. Pole na górze wybiera, do czego należą notatki: `Ten projekt`, zaznaczona ścieżka Playlisty, zaznaczony insert Miksera, ostatni znacznik na głowicy lub przed nią, albo zaznaczony klip Playlisty. Tekst podąża za zaznaczeniem, więc każda ścieżka, insert, znacznik i klip ma własne notatki.
+
+- `Zadokuj` stawia okno obok Playlisty, a `Odepnij` otwiera je znowu w osobnym oknie.
+- Notatki projektu to ten sam tekst co panel tekstu piosenki i komentarze projektu. W pliku `.flp` są to komentarze FL Studio.
+
+## Tekst piosenki
+
+`Widok › Tekst piosenki` otwiera panel na słowa piosenki, z sekcjami i licznikiem słów. W układzie Simple otwiera go przycisk `Tekst piosenki` na pasku tytułu osi czasu. Zostaw go otwartego podczas nagrywania, by mieć słowa przed oczami.
+
+## Wideo
+
+1. Wybierz `Plik › Importuj › Plik wideo...`. Wideo trafia na ścieżkę wideo w Playliście.
+2. Kliknij prawym przyciskiem nagłówek ścieżki wideo i wybierz `Otwórz okno wideo`. Obraz gra w czasie z utworem.
+3. Kliknij prawym przyciskiem klip wideo, aby wybrać `Wyodrębnij dźwięk do klipu audio`, albo przeciągnij jego krawędzie, aby go przyciąć. `Alt` podczas przeciągania wyłącza siatkę klatek.
+
+Prawy przycisk w oknie wideo daje `Zachowaj proporcje`, `Zawsze na wierzchu`, `Pełny ekran` i `Wypalony timecode`. Okno wraca w tym samym rozmiarze i miejscu, gdy ponownie otworzysz projekt.
+
+Import używa dekoderów systemu w Windows i macOS, a w Linuksie potrzebuje FFmpeg. Aby zapisać wideo z powrotem z twoim miksem, zaznacz `Zapisz też wideo z tym miksem` w oknie eksportu. To wymaga FFmpeg w każdym systemie. Zobacz [Eksport](/wiki/exporting/) i [Rozwiązywanie problemów](/wiki/troubleshooting/).
+
+## Powiązane
+
+- [Układy](/wiki/layouts/)
+- [Formaty plików](/wiki/file-formats/)
+- [Przechodzisz z BandLab, FL Studio Mobile lub GarageBand](/wiki/coming-from-bandlab/)

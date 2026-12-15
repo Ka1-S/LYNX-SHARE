@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![Der Automationseditor mit einer Kurve, die über sechs Takte ansteigt](/assets/img/wiki/automation.webp)
 
@@ -74,7 +74,7 @@ Schalte die Aufnahme ein, mit angehaktem `Automation` im Aufnahmefilter, drücke
 
 ## Verknüpfungen und Modulatoren
 
-- `Mit MIDI-Controller verknüpfen (einen Regler am Controller bewegen)` wird unter [MIDI-Controller](/wiki/midi-controllers/) behandelt.
+- `Mit Controller verknüpfen...` und `Schnellverknüpfung: einen Regler am Controller bewegen (LYNX)` werden unter [MIDI-Controller](/wiki/midi-controllers/) behandelt.
 - `Mit internem Controller verknüpfen` lässt eine Hüllkurve (Envelope), eine Formel (Formula) oder einen Peak Controller im Projekt den Regler steuern. Füge zuerst einen davon hinzu.
 - `Modulieren mit` hängt einen Modulator an, der den Regler um seinen eigenen Wert bewegt: einen LFO, einen Hüllkurvenfolger, eine ADSR-Hüllkurve, Steps, eine Zufallsquelle, ein Makro, Keytrack oder Velocity. Er wirkt auf die Regler von LYNX SHARE und auf die Parameter von Plugins von Drittanbietern. Du kannst einen Modulator auch auf einen Regler ziehen, und ein Ring am Regler zeigt die Bewegung. `Tools › Modulatoren...` listet sie auf.
 

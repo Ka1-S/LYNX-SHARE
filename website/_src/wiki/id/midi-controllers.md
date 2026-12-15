@@ -1,5 +1,5 @@
 ---
-source: 6b8eb94a84
+source: 1dc3679d2c
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Halaman MIDI di pengaturan: perangkat input, perangkat output dengan sinkronisasi master, dan sinkronisasi eksternal](/assets/img/wiki/settings-midi.webp)
@@ -30,7 +30,7 @@ LYNX SHARE menerima not dan gerakan kontroler dari perangkat input MIDI mana pun
 ## Menautkan knob ke sebuah kontrol
 
 1. Klik kanan knob atau fader di LYNX SHARE.
-2. Pilih `Tautkan ke kontroler MIDI (gerakkan knob pada kontroler)`.
+2. Pilih `Tautan cepat: gerakkan knob pada kontroler (LYNX)`.
 3. Gerakkan knob atau fader di hardware-mu. Tautan terbentuk.
 
 Tautan ini disimpan bersama proyek. Untuk menghapusnya, klik kanan kontrolnya lagi dan pilih `Lepas tautan kontroler`. Item menu itu menampilkan nomor CC yang dipakai.
@@ -39,7 +39,7 @@ Tautan ini disimpan bersama proyek. Untuk menghapusnya, klik kanan kontrolnya la
 |---|---|---|
 | `Tautkan ke kontroler...` | tidak ada | Membuka jendela `Pengaturan kontrol jarak jauh` untuk kontrol itu, tempat kamu melihat dan mengatur tautannya secara manual (di bawah) |
 | `Timpa tautan global...` | tidak ada | Membuat tautan yang berlaku di setiap proyek. Disimpan di pengaturan, bukan di proyek |
-| `Timpa tautan global... (untuk semua proyek: gerakkan knob pada kontroler)` | tidak ada | Membuat tautan global dalam satu langkah: gerakkan kontrol hardware berikutnya. Item tanpa tanda kurung membuka jendela `Pengaturan tautan global` |
+| `Tautan global cepat, untuk semua proyek: gerakkan knob pada kontroler (LYNX)` | tidak ada | Membuat tautan global dalam satu langkah: gerakkan kontrol hardware berikutnya. `Timpa tautan global...` membuka jendela `Pengaturan tautan global` sebagai gantinya |
 | `Hapus tautan global` | tidak ada | Menghapusnya lagi |
 | `Multilink ke kontroler` | `Ctrl+J` | Selama aktif, kontrol yang kamu gerakkan ditautkan, berurutan, ke kontrol hardware yang kamu gerakkan berikutnya. Ada di menu `Opsi` |
 | `Pickup (mode takeover)` | tidak ada | Ada di halaman MIDI. Kontroler baru menggerakkan parameter setelah mencapai nilainya saat ini, jadi tidak ada yang melompat |
@@ -50,7 +50,7 @@ Parameter plugin pihak ketiga dijangkau lewat `Otomasikan parameter plugin` di m
 
 ## Remote control settings
 
-`Tautkan ke kontroler...` membuka jendela ini, seperti di FL Studio. `Pengaturan tautan global` (dari `Timpa tautan global...`) punya kolom yang sama kecuali daftar tautan, `Omni`, kontroler internal, dan `Hapus konflik`. Klik ganda pada sebuah tautan di daftar halaman MIDI juga membukanya.
+`Tautkan ke kontroler...` membuka jendela ini, seperti di FL Studio. `Pengaturan tautan global` (dari `Timpa tautan global...`) punya kolom yang sama kecuali daftar tautan, `Omni`, kontroler internal, dan `Hapus konflik`. Klik ganda pada sebuah tautan di daftar halaman MIDI juga membukanya. Meski namanya berasal dari FL Studio, jendela ini tidak ada hubungannya dengan bagian `Kendali jarak jauh` di `Opsi › Pengaturan umum...`: bagian itu menyalakan [Remote API](/wiki/remote-api/).
 
 | Pengaturan | Fungsinya |
 |---|---|
@@ -104,7 +104,7 @@ MPE masih di tahap pertama. Kontroler MPE memainkan tiap not dengan pitch bend, 
 Dalam [Clip-launch layout](/wiki/layouts/), clip, scene, dan tombol bisa dipetakan seperti di Ableton Live. Tombol `MIDI` dan `Kunci nada` di samping sakelar `Keduanya`, `Grid`, `Song` menyalakan mode ini, begitu juga `Ctrl+M` dan `Ctrl+K`.
 
 1. Tekan `Ctrl+M` untuk MIDI Map Mode, atau `Ctrl+K` untuk Key Map Mode. Setiap elemen yang bisa dipetakan diberi warna, biru untuk MIDI dan oranye untuk tuts.
-2. Klik sebuah elemen: slot clip, scene, tombol stop sebuah track, `Hentikan semua klip`, play, stop, record, `Rekaman Sesi`, metronom, atau knob di mixer Session atau Device View.
+2. Klik sebuah elemen: slot clip, scene, tombol stop sebuah track, `Hentikan semua clip`, play, stop, record, `Rekaman Sesi`, metronom, atau knob di mixer Session atau Device View.
 3. Gerakkan kontrol atau tekan tuts di perangkat MIDI-mu, atau tekan tombol komputer di Key Map Mode. Elemen menampilkan penetapannya, misalnya `1/19` (channel dan kontroler).
 4. Pemetaan dicantumkan sebagai ganti Browser: Channel, Note/Control atau Key, Path, Name, Min, dan Max. Seret Min atau Max, atau klik ganda untuk mengetik nilai. Klik kanan sebuah baris untuk `Balik rentang` dan `Delete`.
 5. Tekan tombol yang sama lagi untuk mengakhiri mode.

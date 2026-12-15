@@ -129,7 +129,7 @@ Para recuperar o plugin de verdade, instale-o, escolha `Opções › Procurar pl
 | `Tipo de canal` | `Synth do LYNX SHARE` ou `MIDI Out` |
 | `Iniciar novo projeto` | Começa um projeto em branco. Desligado: adiciona ao projeto aberto |
 | `Criar um canal por trilha` | Desligado: um canal por canal MIDI |
-| `Definir trilhas do mixer para os novos canais` | Roteia os novos canais para inserts consecutivos do mixer |
+| `Definir faixas do mixer para os novos canais` | Roteia os novos canais para inserts consecutivos do mixer |
 | `Importar fórmulas de compasso` | A fórmula de compasso do arquivo passa a ser a do projeto |
 
 `Ctrl+M` no [Piano Roll](/wiki/piano-roll/) importa um arquivo MIDI para o canal atual.

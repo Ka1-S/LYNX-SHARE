@@ -34,7 +34,7 @@ Quando a janela está acoplada à janela principal, a barra de título tem mais 
 
 | Parte | O que faz |
 |---|---|
-| ▸ (`Menu do plugin`) | O menu do canal: `Piano roll`, `Substituir`, `Excluir...`, os presets, `Renomear, cor e ícone...`, `Mudar cor...`, `Cor aleatória`, `Escala` e `Destacada`. Os itens que a janela não pode executar ficam acinzentados. A coluna `Canal` tem `Salvar estado do canal como...`, `Procurar estados de canal` e `Rotear para faixa de mixer livre` (`Ctrl+L`) |
+| ▸ (`Menu do plugin`) | O menu do canal: `Piano roll`, `Substituir`, `Excluir...`, os presets, `Renomear, cor e ícone...`, `Mudar cor...`, `Cor aleatória`, `Escala` e `Destacada`. Os itens que a janela não pode executar ficam acinzentados. A coluna `Canal` tem `Salvar estado do canal como...`, `Procurar estados de canal` e `Rotear para uma faixa do Mixer livre` (`Ctrl+L`) |
 | Engrenagem (`Mostrar / ocultar o cabeçalho`) | Oculta ou mostra a faixa de cabeçalho. A janela de cada canal guarda a escolha |
 | `-` (`Recolher à barra de título`) | Reduz a janela à barra de título. Clique de novo para ver a janela inteira. Na próxima vez, a janela abre do mesmo jeito |
 | Nome do preset e setas | Mostrados nos instrumentos com presets. Clique no nome para ver a lista, ou avance com as setas |

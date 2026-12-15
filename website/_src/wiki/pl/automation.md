@@ -1,5 +1,5 @@
 ---
-source: 47cb8b30d1
+source: 28609e2cd6
 ---
 ![Edytor automatyzacji z krzywą rosnącą przez sześć taktów](/assets/img/wiki/automation.webp)
 
@@ -74,7 +74,7 @@ Włącz nagrywanie z zaznaczonym `Automatyka` w filtrze nagrywania, naciśnij od
 
 ## Powiązania i modulatory
 
-- `Powiąż z kontrolerem MIDI (porusz gałką na kontrolerze)` opisujemy w [Kontrolerach MIDI](/wiki/midi-controllers/).
+- `Powiąż z kontrolerem...` i `Szybkie powiązanie: porusz gałką na kontrolerze (LYNX)` opisujemy w [Kontrolerach MIDI](/wiki/midi-controllers/).
 - `Powiąż z kontrolerem wewnętrznym` pozwala, żeby elementem sterowała Obwiednia, Formula albo Peak Controller z projektu. Najpierw dodaj jeden z nich.
 - `Moduluj przez` podpina modulator, który porusza elementem sterującym wokół jego własnej wartości: LFO, follower obwiedni, obwiednię ADSR, kroki, losowe źródło, makro, keytrack lub velocity. Działa na gałkach LYNX SHARE i na parametrach pluginów zewnętrznych. Modulator można też przeciągnąć na gałkę, a pierścień na gałce pokazuje ruch. `Narzędzia › Modulatory...` wylicza je.
 

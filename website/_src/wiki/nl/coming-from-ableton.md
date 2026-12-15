@@ -1,5 +1,5 @@
 ---
-source: 1c441a5451
+source: 87922c9b71
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![De Clip-launch-indeling: een clipraster met scenes naast de Playlist](/assets/img/cliplaunch.webp)
@@ -116,13 +116,19 @@ Wanneer je een `.als`-set opent, wordt elk Live-device in deze tabel opgezocht. 
 | Gate | Sentry Gate |
 | Saturator | Ember Saturator |
 | Overdrive | Distortion |
+| Amp | Fret Channel (benaderd) |
+| Cabinet | Facet EQ (benaderd) |
+| Pedal, Dynamic Tube | Ember Saturator (benaderd) |
 | Drum Buss | Anvil Bus |
 | Roar | Een Audio Effect Rack gebouwd uit Ember Saturator of Lo-fi, Filter, Facet EQ, Crest Compressor en Utility |
-| Auto Filter | Filter, met een Peak Controller voor zijn LFO of envelope follower |
-| Chorus-Ensemble | Chorus |
-| Auto Pan | Auto-pan, wanneer het als panner wordt gebruikt |
+| Auto Filter, Auto Filter Legacy | Filter, met een Peak Controller voor zijn LFO of envelope follower |
+| Chorus-Ensemble, Chorus Legacy | Chorus |
+| Auto Pan-Tremolo | Auto-pan (benaderd) |
+| Auto Pan Legacy | Auto-pan, wanneer het als panner wordt gebruikt |
+| Phaser-Flanger | Fruity Phaser, Fruity Flanger of Orbit (Doubler), afhankelijk van de modus |
+| Spectrum | Wave Candy |
 | Redux | Lo-fi |
-| Erosion | Corrode |
+| Erosion, Erosion Legacy | Corrode |
 | Vinyl Distortion | Platter |
 | Corpus | Soundboard |
 | Spectral Time | Timeprism |
@@ -133,11 +139,11 @@ Wanneer je een `.als`-set opent, wordt elk Live-device in deze tabel opgezocht. 
 | MIDI Effect Rack | Zijn devices zoals op de track, of verwerkt in de noten |
 | VST-, VST3- en AU-plugins | Dezelfde plugin, met zijn opgeslagen staat |
 
-Deze Live-devices hebben nog geen tegenhanger. Ze worden weggelaten en het importrapport toont ze: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Pedal, Amp, Cabinet, Dynamic Tube, Vocoder, Auto Shift, Filter Delay, Phaser-Flanger, Tuner, Spectrum, External Audio Effect, de oude Phaser, Flanger en Frequency Shifter, de MIDI-effecten Scale en Random, en Max for Live-devices. Een instrument dat wordt weggelaten laat zijn track achter met de ingebouwde Synth, zodat de noten nog steeds klinken.
+Deze Live-devices hebben nog geen tegenhanger. Ze worden weggelaten en het importrapport toont ze: Analog, Electric, Tension, Collision, Impulse, Drum Sampler, External Instrument, Beat Repeat, Vocoder, Auto Shift, Shifter, Resonators, Redux Legacy, Filter Delay, Tuner, External Audio Effect, de oude Phaser, Flanger en Frequency Shifter, de MIDI-effecten Scale, Random en CC Control, en Max for Live-devices. Een instrument dat wordt weggelaten laat zijn track achter met de ingebouwde Synth, zodat de noten nog steeds klinken.
 
 ## Goed om te weten
 
-- Veel eigen devices van Live komen binnen als die van LYNX SHARE, met hun instellingen en automatisering: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable en Meld. De andere worden weggelaten en vermeld in het importrapport.
+- Veel eigen devices van Live komen binnen als die van LYNX SHARE, met hun instellingen en automatisering: EQ Eight, EQ Three, Channel EQ, Compressor, Glue Compressor, Multiband Dynamics, Limiter, Gate, Utility, Reverb, Hybrid Reverb, Delay, Echo, Grain Delay, Auto Filter, Saturator, Overdrive, Roar, Erosion, Vinyl Distortion, Corpus, Chorus-Ensemble, Redux, Auto Pan, Drum Buss, Spectral Time, Spectral Resonator, Looper, Simpler, Sampler, Drift, Operator, Wavetable en Meld, en, benaderd, Amp, Cabinet, Pedal, Dynamic Tube, Auto Pan-Tremolo en Phaser-Flanger. De andere worden weggelaten en vermeld in het importrapport.
 - Instrument- en Audio Effect Racks komen binnen met hun ketens, zones en macro's, en een Drum Rack wordt het Drum Rack van LYNX SHARE. De Arpeggiator van Live wordt de arpeggiator van het kanaal. Pitch, Velocity, Chord, Note Length en MIDI Effect Racks worden in de noten verwerkt.
 - Het importrapport toont wat is weggelaten.
 - In de Device View toont een rack de devices van zijn ketens inline, en de Macro Map-modus (de `Map`-knoppen van het rack) geeft een deviceparameter aan een macro, zoals in Live.

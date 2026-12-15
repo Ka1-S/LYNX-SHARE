@@ -34,7 +34,7 @@ Als het venster in het hoofdvenster is gedockt, heeft de titelbalk meer knoppen:
 
 | Onderdeel | Wat het doet |
 |---|---|
-| ▸ (`Pluginmenu`) | Het menu van het kanaal: `Pianorol`, `Vervangen`, `Verwijderen...`, de presets, `Naam, kleur en pictogram...`, `Kleur wijzigen...`, `Willekeurige kleur`, `Schaling` en `Losgemaakt`. Items die het venster niet kan uitvoeren zijn grijs. De kolom `Kanaal` heeft `Kanaalstatus opslaan als...`, `Kanaalstatussen bladeren` en `Naar vrij mixerspoor leiden` (`Ctrl+L`) |
+| ▸ (`Pluginmenu`) | Het menu van het kanaal: `Piano Roll`, `Vervangen`, `Verwijderen...`, de presets, `Naam, kleur en pictogram...`, `Kleur wijzigen...`, `Willekeurige kleur`, `Schaling` en `Losgemaakt`. Items die het venster niet kan uitvoeren zijn grijs. De kolom `Kanaal` heeft `Kanaalstatus opslaan als...`, `Kanaalstatussen bladeren` en `Naar vrij mixerspoor leiden` (`Ctrl+L`) |
 | Tandwiel (`Koptekst tonen / verbergen`) | Verbergt of toont de kopstrook. Het venster van elk kanaal onthoudt de keuze |
 | `-` (`Inklappen tot titelbalk`) | Verkleint het venster tot de titelbalk. Klik er nogmaals op voor het hele venster. Het venster opent de volgende keer op dezelfde manier |
 | Presetnaam en pijlen | Getoond bij instrumenten met presets. Klik op de naam voor de lijst, of stap met de pijlen |

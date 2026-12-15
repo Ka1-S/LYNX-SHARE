@@ -1,5 +1,5 @@
 ---
-source: 20ac6b578e
+source: 06619d7a27
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Deux extras de LYNX SHARE rendent l'application jouable sans souris ni clavier. Les deux sont désactivés jusqu'à ce que vous les activiez, et les deux peuvent être ignorés sans aucun coût.
@@ -26,7 +26,7 @@ Pour jouer des notes avec un doigt, voir le clavier tactile dans [Contrôleurs M
 
 ## Manette de jeu
 
-Une manette de jeu pilote le transport et peut être liée à n'importe quelle commande. Elle fonctionne sous Windows avec les manettes de type Xbox. Sur les autres systèmes, les réglages disent `Les manettes de jeu ne sont pas encore prises en charge sur ce système.`
+Une manette de jeu pilote le transport et peut être liée à n'importe quelle commande. Elle fonctionne sous Windows avec les manettes de type Xbox. Sur les autres systèmes, la cocher affiche `Les manettes de jeu ne sont pas encore prises en charge sur ce système. Utilisez plutôt un contrôleur MIDI.`
 
 1. Branchez la manette.
 2. Ouvrez `Options › Réglages MIDI...` (`F10`) et cochez `Utiliser une manette de jeu`.
@@ -53,7 +53,7 @@ Une manette de jeu pilote le transport et peut être liée à n'importe quelle c
 
 Chaque bouton et chaque joystick envoie aussi un contrôleur MIDI sur le canal 16. Les boutons envoient 127 quand on appuie et 0 quand on relâche. Les joysticks et les gâchettes envoient de 0 à 127, les joysticks étant centrés à 64.
 
-1. Faites un clic droit sur un potard et choisissez `Lier à un contrôleur MIDI (bougez un bouton du contrôleur)`.
+1. Faites un clic droit sur un potard et choisissez `Lien rapide : bougez un bouton du contrôleur (LYNX)`.
 2. Bougez le joystick ou appuyez sur le bouton de la manette.
 
 La liaison fonctionne comme n'importe quelle autre [liaison de contrôleur MIDI](/wiki/midi-controllers/). Les contrôleurs utilisés sont 102 à 115 pour les 14 boutons, 20 et 21 pour les gâchettes et 116 à 119 pour les axes des joysticks.

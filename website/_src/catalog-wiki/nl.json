@@ -251,7 +251,7 @@
 "Uitgangsniveau, mono- of polymodus, legato, het aantal stemmen (2 tot 12) en het aantal gestapelde stemmen."
 ],
 [
-"Modulation matrix",
+"Modulatiematrix",
 "Bronnen: de envelopes en LFO's van elke engine, velocity, toets, pitch bend, druk, modulatiewiel, willekeur en MPE-nootpitch, -slide en -druk. Doelen: de knoppen van beide engines."
 ]
 ],
@@ -538,7 +538,7 @@
 "Eén LFO met tempo-sync met snelheid, vorm, hoeveelheid en bestemming."
 ],
 [
-"Choir",
+"Koor",
 "Tot vier ontstemde kopieën per stem, met schaal, detune en stereospreiding."
 ],
 [
@@ -3195,7 +3195,7 @@
 "Attack en release van de envelope follower. USE1 laat hem de uitgang van unit 1 volgen in plaats van de pluginingang."
 ],
 [
-"CENTER",
+"MIDDEN",
 "Haalt DC-offset uit de uitgang."
 ],
 [
@@ -8499,7 +8499,7 @@
 ]
 },
 "fx-newtone": {
-"source": "1eb8f3376f",
+"source": "92eb0353f5",
 "intro": "Newtone analyseert een sample tot noten en laat je per noot toonhoogte, formanten, volume en timing bewerken. Net als in FL Studio laat hij live audio ongewijzigd door. In slave-modus speelt hij de bewerkte sample af vanaf het begin van de song.",
 "controls": [
 [
@@ -9413,7 +9413,7 @@
 ]
 },
 "gen-vfx-color-mapper": {
-"source": "1b58ae3c1f",
+"source": "236a09cbbb",
 "intro": "Een van de VFX-notenprocessors uit de Patcher van FL Studio. Hij heeft geen eigen geluid. Hij leest de notenkleur van elke binnenkomende noot, die gelijk is aan zijn MIDI-kanaal, en routeert die. Gebruik hem in een Patcher tussen een bron en instrumenten.",
 "controls": [
 [
@@ -9841,7 +9841,7 @@
 ]
 },
 "gen-fruity-dance": {
-"source": "601e484cb7",
+"source": "01dcc695c3",
 "intro": "Fruity Dance is de eigen danser van LYNX SHARE in de rol van de FL-plugin met dezelfde naam; zijn editor heet LYNX Dance. Hij maakt geen geluid; de noten van het kanaal kiezen de move. Je kunt de danser slepen om hem te plaatsen en er met rechts op klikken voor zijn moves. Hij kan ook een spritesheet tonen die voor Fruity Dance is gemaakt, in plaats van de danser van LYNX SHARE.",
 "controls": [
 [
@@ -10049,7 +10049,7 @@
 ]
 },
 "fx-wave-candy": {
-"source": "ef1b764e87",
+"source": "363289f96e",
 "intro": "Wave Candy is een display dat je op een insertslot zet om het signaal te bekijken. Het verandert het geluid niet. Een nieuwe begint in spectrummodus, en een Wave Candy uit een geïmporteerd FL Studio-project opent in de weergavemodus die zijn opgeslagen status toont. De knoppen onder het display veranderen met de modus.",
 "controls": [
 [

@@ -48,7 +48,7 @@ Ada juga grup bernama `Multilink ke kontroler` yang tersembunyi secara default.
 
 ## Bilah petunjuk
 
-Saat diam, bilah petunjuk berbunyi `Point at anything for help`, dengan `F1` untuk daftar pintasan, `F5` sampai `F9` untuk jendela, dan `Space` untuk putar dan stop. Di atas sebuah kontrol, ia menyebutkan nama kontrol itu dan mencantumkan apa yang dilakukan seret, `Ctrl`, `Alt`, dan klik kanan di sana. Pekerjaan panjang seperti pemindaian plugin di latar belakang melaporkan progresnya di sana.
+Saat diam, bilah petunjuk berbunyi `Arahkan ke apa saja untuk bantuan`, dengan `F1` untuk daftar pintasan, `F5` sampai `F9` untuk jendela, dan `Space` untuk putar dan stop. Di atas sebuah kontrol, ia menyebutkan nama kontrol itu dan mencantumkan apa yang dilakukan seret, `Ctrl`, `Alt`, dan klik kanan di sana. Pekerjaan panjang seperti pemindaian plugin di latar belakang melaporkan progresnya di sana.
 
 ## Lima jendela
 

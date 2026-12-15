@@ -1,5 +1,5 @@
 ---
-source: 6070bc03b3
+source: 548099bc59
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 Para tocar um sample em outro andamento sem mudar o tom, o LYNX SHARE o estica. Há várias maneiras de fazer isso e cada uma serve a um tipo de som. O resultado é renderizado em segundo plano e guardado em um cache, então a primeira reprodução depois de uma mudança pode precisar de um instante.
@@ -35,6 +35,14 @@ No layout Clip-launch, o botão `Distorção` liga ou desliga o acompanhamento d
 - Para um loop de bateria acelerado ao dobro da velocidade, `Bateria / transientes` ou `Beats` se saem melhor que `Geral`.
 - `Re-Pitch` não tem transposição própria, porque o tom dele segue a velocidade.
 - `Textura` e `Complex Pro` têm uma opção `Clássico` e uma `Medido`, para o comportamento antigo e o novo. Um projeto salvo antes da 0.1.30 mantém `Clássico`. Trabalhos novos usam `Medido`.
+
+## Quando o tempo sai pela metade ou em dobro
+
+Um detector de tempo pode ouvir um loop na metade ou no dobro da velocidade real: um beat de 140 BPM lido como 70 BPM, ou um groove de 85 BPM lido como 170 BPM. O clipe então segue o projeto na velocidade errada, e as batidas caem a cada duas linhas da grade ou entre elas.
+
+- Em `Analisar sample` (`Ferramentas › Analisar sample...`), `÷2` e `×2` ao lado do tempo dividem ou dobram a leitura antes de você usá-la.
+- `Detectar andamento` pergunta a faixa de tempo em que o sample mais provavelmente está. Escolha a faixa que contém o tempo real, ou digite o tempo.
+- `Auto-warp` usa primeiro um tempo escrito no nome do arquivo, como `loop 140 bpm`. Sem ele, um loop de até um minuto é lido como 1, 2, 4, 8 ou mais tempos, a contagem que fica mais perto do tempo do projeto. Por isso, ajuste o tempo do projeto perto do tempo do loop, ou coloque o tempo no nome do arquivo, antes de rodá-lo. Se os marcadores ainda caírem a cada dois tempos, desfaça com `Ctrl+Z`, corrija o tempo e rode de novo.
 
 ## Modos do FL Studio e projetos
 

@@ -1,5 +1,5 @@
 ---
-source: 3081c60d56
+source: c6feb076bf
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Il Piano roll](/assets/img/pianoroll.webp)
@@ -109,6 +109,12 @@ Il menu `Strumenti` del Piano roll apre gli strumenti per le note di FL Studio c
 | LFO | `Alt+O` | Scrive la forma di un LFO in un livello di nota. Clic destro su uno slider `Periodo` per un elenco da 1 step a 512 step |
 
 ![Il Chopper del Piano roll: uno schema di taglio, Time mul e i livelli che assegna alle nuove note](/assets/img/wiki/chopper.webp)
+
+## Accordi
+
+- **Timbro di accordi.** La casella `Timbro accordo` nella barra degli strumenti sceglie un accordo. Ogni clic della Matita scrive allora l'accordo intero sul tasto cliccato. `Timbro accordo: il tasto cliccato è la nota più alta`, nel menu del Piano roll, lo costruisce verso il basso. `Shift+N` torna alle note singole.
+- **Assistente accordi (LYNX).** Seleziona un accordo e scegli `Strumenti › Assistente accordi...` nel menu del Piano roll. La finestra mostra la tonalità suggerita dall'accordo, le tonalità vicine e gli accordi che prestano, dai più comuni ai meno comuni. Punta un accordo per sentire il passaggio, e cliccalo per aggiungerlo dopo la selezione.
+- **Corsia degli accordi (LYNX).** `Chord lane (LYNX)` nel menu `Vista` della Playlist mostra gli accordi del brano sopra le tracce. Fai doppio clic sulla corsia per aggiungere un accordo, o clic destro per `Rileva gli accordi dalle note` e `Rileva gli accordi dalla clip audio selezionata`. Anche il menu di una clip audio ha `Rileva gli accordi nella traccia accordi`.
 
 ## Strumenti MIDI e script
 

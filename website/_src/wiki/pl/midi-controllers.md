@@ -1,5 +1,5 @@
 ---
-source: 6b8eb94a84
+source: 1dc3679d2c
 review: machine-translated, native review due in 0.1.36 (round 190xn)
 ---
 ![Strona MIDI w ustawieniach: urządzenia wejściowe, urządzenia wyjściowe z synchronizacją master i synchronizacja zewnętrzna](/assets/img/wiki/settings-midi.webp)
@@ -30,7 +30,7 @@ LYNX SHARE przyjmuje nuty i ruchy kontrolerów z dowolnego urządzenia wejściow
 ## Powiąż gałkę z elementem
 
 1. Kliknij gałkę lub suwak w LYNX SHARE prawym przyciskiem.
-2. Wybierz `Powiąż z kontrolerem MIDI (porusz gałką na kontrolerze)`.
+2. Wybierz `Szybkie powiązanie: porusz gałką na kontrolerze (LYNX)`.
 3. Poruszaj gałką lub suwakiem na sprzęcie. Powiązanie jest gotowe.
 
 Powiązanie zapisuje się z projektem. Żeby je usunąć, kliknij element prawym przyciskiem jeszcze raz i wybierz `Odłącz kontroler`. Pozycja menu pokazuje używany numer CC.
@@ -39,7 +39,7 @@ Powiązanie zapisuje się z projektem. Żeby je usunąć, kliknij element prawym
 |---|---|---|
 | `Powiąż z kontrolerem...` | brak | Otwiera okno `Ustawienia zdalnego sterowania` dla elementu, w którym widzisz i ustawiasz jego powiązanie ręcznie (poniżej) |
 | `Zastąp powiązanie globalne...` | brak | Tworzy powiązanie działające w każdym projekcie. Jest trzymane w ustawieniach, nie w projekcie |
-| `Nadpisz powiązanie globalne... (dla wszystkich projektów: porusz gałką na kontrolerze)` | brak | Tworzy powiązanie globalne w jednym kroku: następnie poruszasz element sprzętu. Pozycja bez nawiasów otwiera zamiast tego okno `Ustawienia powiązania globalnego` |
+| `Szybkie powiązanie globalne, dla wszystkich projektów: porusz gałką na kontrolerze (LYNX)` | brak | Tworzy powiązanie globalne w jednym kroku: następnie poruszasz element sprzętu. `Zastąp powiązanie globalne...` otwiera zamiast tego okno `Ustawienia powiązania globalnego` |
 | `Usuń powiązanie globalne` | brak | Usuwa je z powrotem |
 | `Multilink do kontrolerów` | `Ctrl+J` | Gdy jest włączone, poruszane elementy są powiązywane po kolei z elementami sprzętu, którymi ruszysz w następnej kolejności. Jest w menu `Opcje` |
 | `Pickup (tryb przejęcia)` | brak | Na stronie MIDI. Kontroler porusza parametr dopiero po dojściu do jego bieżącej wartości, więc nic nie skacze |
@@ -50,7 +50,7 @@ Do parametrów pluginu zewnętrznego dochodzi się przez `Automatyzuj parametr p
 
 ## Ustawienia zdalnego sterowania
 
-`Powiąż z kontrolerem...` otwiera to okno, jak w FL Studio. `Ustawienia powiązania globalnego` (z `Zastąp powiązanie globalne...`) ma te same pola, z wyjątkiem listy powiązań, `Omni`, kontrolera wewnętrznego i `Usuń konflikty`. Podwójne kliknięcie powiązania na liście na stronie MIDI też je otwiera.
+`Powiąż z kontrolerem...` otwiera to okno, jak w FL Studio. `Ustawienia powiązania globalnego` (z `Zastąp powiązanie globalne...`) ma te same pola, z wyjątkiem listy powiązań, `Omni`, kontrolera wewnętrznego i `Usuń konflikty`. Podwójne kliknięcie powiązania na liście na stronie MIDI też je otwiera. Mimo nazwy, wziętej z FL Studio, to okno nie ma nic wspólnego z sekcją `Zdalne sterowanie` w `Opcje › Ustawienia ogólne...`: tamta włącza [Remote API](/wiki/remote-api/).
 
 | Ustawienie | Co robi |
 |---|---|
