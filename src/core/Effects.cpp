@@ -5044,10 +5044,8 @@ std::string formatEffectParam (EffectKind kind, int param, float v, double bpm)
             {
                 // round 190yl: FL's hint texts (FL 2026 hover, 190y9 raw/vp_hints.png: "87.24 Hz", "Feedback: 74.3%", "Speed:
                 // 0.340 Hz", "Mix: 75% Dry / 25% Wet", "Noise: -∞", "Tension: 0.0%"); Speed by the DSP's law at Rate 1 / Rate 2's
-                // defaults (0.025 Hz × 6000^v). Feedback keeps LYNX's linear law: FL's 74.3 % for LYNX's 75 % needs a second
-                // FL reading (HANDOFF 190y9 / 190yl)
+                // defaults (0.025 Hz × 6000^v). Feedback / Tension: round 190yu's 99·v below (FL's value-text routine)
                 case 0: case 1: case 4: std::snprintf (text, sizeof (text), "%.2f Hz", 1.25 * std::pow (2.0, 14.0 * v)); break;
-                case 2: case 9: std::snprintf (text, sizeof (text), "%.1f%%", v * 100.0f); break;
                 case 6: std::snprintf (text, sizeof (text), "%.3f Hz", 0.025 * std::pow (6000.0, (double) v)); break;
                 case 21: std::snprintf (text, sizeof (text), "%.0f%% Dry / %.0f%% Wet", (1.0f - v) * 100.0f, v * 100.0f); break;
                 case 22:
