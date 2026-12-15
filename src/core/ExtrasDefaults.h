@@ -134,6 +134,9 @@ inline constexpr std::string_view onSince0135[] = {
     // (FL has them only in its main Edit menu); two menu items, no gesture: "FL-exact" turns it off
     "pianoRoll.undoItems",
     "record.captureReady", // round 190zb (F-captureMidi): a dot on Record, visual only; "FL-exact" turns it off
+    // round 190zg (owner decision D6 of round 190zb, option a): the audio editor's undo keys follow Alternate undo mode, and
+    // undo for large samples starts on; "FL-exact" gives FL Edison's (Ctrl+Z toggles, the box starts unticked)
+    "audioEditor.alternateUndo", "audioEditor.largeUndo",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
@@ -151,6 +154,7 @@ inline constexpr std::string_view gestureOn[] = {
     "general.emptyDoubleClick", "toolbar.keyboardMiddleClick", "toolbar.pinnedActions", "playlist.sliceEscape",
     "general.escClearsSelection", "playlist.dragMovesTracks", "editing.pasteOsFiles", "mixer.slotDragCopy",
     "rack.shiftDragSelection", "simple.wheelByTrack", "playlist.midiDrop", "browser.tabCompletes",
+    "audioEditor.alternateUndo", // (round 190zg: Ctrl+Z in the audio editor)
 };
 // On by default and changing the sound or its timing (the page's intro names each one, from this list)
 inline constexpr std::string_view soundOn[] = {

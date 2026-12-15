@@ -82,7 +82,7 @@ bool& clickFreeEditing()
 // audio editor window of the session.
 bool& largeSampleUndo()
 {
-    static bool on = true;
+    static bool on = audioEditorLargeUndoDefault();
     return on;
 }
 
@@ -375,7 +375,7 @@ public:
         for (auto* c : std::initializer_list<juce::Component*> { &warpBpmBox, &warpHalveButton, &warpDoubleButton })
             addChildComponent (*c);
         warpButton.setVisible (source.kind == Source::Kind::channel);
-        undoButton.onClick = [this] { undoStep (undokeys::undoKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo())); };
+        undoButton.onClick = [this] { undoStep (undokeys::undoKey (undokeys::audioEditorAlternateMode(), history.canUndo(), history.canRedo())); };
         redoButton.onClick = [this] { redo(); };
         historyButton.onClick = [this] { historyMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&historyButton)); };
         recordButton.onClick = [this] { toggleRecording(); };
@@ -2340,8 +2340,8 @@ public:
             if (shift)
                 redo();
             else
-                undoStep (k.getModifiers().isAltDown() ? undokeys::backwardsKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo())
-                                                       : undokeys::undoKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo()));
+                undoStep (k.getModifiers().isAltDown() ? undokeys::backwardsKey (undokeys::audioEditorAlternateMode(), history.canUndo(), history.canRedo())
+                                                       : undokeys::undoKey (undokeys::audioEditorAlternateMode(), history.canUndo(), history.canRedo()));
         }
         else if (ctrl && (code == 'Y' || c == 'y'))
             redo();
@@ -6404,13 +6404,14 @@ juce::PopupMenu AudioEditor::editMenu (bool contextual)
     {
         // FL Edison's Edit menu (Edison_x64.dll form: UndoBackMenu ShortCut 0xC05A = Ctrl+Alt+Z, UndoMenu 0x405A = Ctrl+Z,
         // UndoHistMenu, "-Undo history", UndoHistEMixMenu, UndoHistSMixMenu, AudioUndoMenu; round 190zb_c). Each key
-        // does what the app's undo mode gives it (core/UndoKeys.h); Redo stays LYNX's.
-        const auto alt = undokeys::sessionAlternateMode();
+        // does what the app's undo mode gives it (core/UndoKeys.h; with the extra "audioEditor.alternateUndo" off, Edison's
+        // own toggle, round 190zg); Redo stays LYNX's.
+        const auto alt = undokeys::audioEditorAlternateMode();
         const auto canU = history.canUndo(), canR = history.canRedo();
         menu.addItem (tr ("Undo backwards") + "\tCtrl+Alt+Z", undokeys::backwardsKey (alt, canU, canR) != undokeys::Step::none, false,
-                      [this] { undoStep (undokeys::backwardsKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo())); });
+                      [this] { undoStep (undokeys::backwardsKey (undokeys::audioEditorAlternateMode(), history.canUndo(), history.canRedo())); });
         menu.addItem (tr ("Undo") + "\tCtrl+Z", undokeys::undoKey (alt, canU, canR) != undokeys::Step::none, false,
-                      [this] { undoStep (undokeys::undoKey (undokeys::sessionAlternateMode(), history.canUndo(), history.canRedo())); });
+                      [this] { undoStep (undokeys::undoKey (undokeys::audioEditorAlternateMode(), history.canUndo(), history.canRedo())); });
         menu.addItem (tr ("Redo") + "\tCtrl+Y", canR, false, [this] { redo(); });
         menu.addSubMenu (tr ("Undo history"), historyMenu());
         menu.addSectionHeader (tr ("Undo history"));
@@ -7231,5 +7232,15 @@ bool& audioEditorWheelScrollsLynx()
 {
     static bool on = false;
     return on;
+}
+bool& audioEditorLargeUndoDefault()
+{
+    static bool on = true; // (LYNX's default, owner decision D6 of round 190zb; FL Edison starts with the box unticked)
+    return on;
+}
+void setAudioEditorLargeUndoDefault (bool on)
+{
+    audioEditorLargeUndoDefault() = on;
+    largeSampleUndo() = on; // (the Edit menu's box of this session follows the new start value)
 }
 } // namespace lynx
