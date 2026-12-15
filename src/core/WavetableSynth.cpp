@@ -55,23 +55,8 @@ struct Laws
     double subLevel = 1.0;          // the sub at Gain 1 = an oscillator at Gain 1 [MEASURED s1]
 };
 constexpr Laws laws {};
-// Round 190zj (ChannelDef::engineRev 21, fit/NOTES.md): the laws fitted on Live's W1 renders, used by a channel at 21 on
+// Round 190zj (ChannelDef::engineRev 21, fit/NOTES.md): Classic PW fitted on Live's W1 renders, used by a channel at 21 on
 constexpr double pwFitSpan = 0.97;      // Classic PW: the wave takes 1 − 0.97 |PW| of the cycle [MEASURED x2 pw0.5 / pw1.0]
-constexpr double lfoKnobTop = 29.99;    // an LFO's rate knob: Hz = 0.01 + 29.99 v³ (v 0…1); a Rate row adds to v
-                                        // [MEASURED m12 lfo1rate env2 1: Env 2 0.5 → 16.4 Hz from 1 Hz, rms 0.06 octave]
-constexpr float shapingPos = 2.75f, shapingNeg = 3.6f; // LFO Shaping s: y = x g / (1 + (g − 1) |x|), g = e^(c s)
-                                        // [MEASURED l3 shaping ±0.5: g 3.96 / 0.165]
-inline float lfoRateFit (double hz, float row) noexcept
-{
-    const auto v = std::cbrt (std::max (0.0, hz - 0.01) / lfoKnobTop) + (double) row;
-    const auto c = std::clamp (v, 0.0, 2.0);
-    return (float) (0.01 + lfoKnobTop * c * c * c);
-}
-inline float shapeFit (float y, float s) noexcept
-{
-    const auto g = std::exp ((s > 0.0f ? shapingPos : shapingNeg) * s);
-    return y * g / (1.0f + (g - 1.0f) * std::abs (y));
-}
 
 // Live's synced LFO rates, index → bars per cycle [MEASURED l2: index 6 = 1 bar, 11 = 5/16, 15 = 1/8 at 120 BPM; the rest
 // follows the menu's order, MODEL]
@@ -1021,6 +1006,7 @@ struct Engine::Impl
     float pitchOffset = 0.0f, bend = 0.0f, bendSource = 0.0f, modWheel = 0.0f, chanPressure = 0.0f;
     float lastNote = -1.0f;
     bool fit = false; // round 190zj: ChannelDef::engineRev >= 21, the laws fitted on Live's W1 renders (Engine::setLiveFit)
+    std::array<std::array<float, 2>, maxVoices> fitK {}; // (190zj: the damping fitAfterControl last wrote, per voice and filter)
     std::uint32_t rng = 0x2545f491u;
     std::array<double, 2> lfoFree {};
     // the matrix's cells that are not 0 (rebuilt with the values)
@@ -1504,9 +1490,7 @@ struct Engine::Impl
             const auto row = k == 0 ? tgt::lfo1 : tgt::lfo2;
             const auto hz = p[(std::size_t) (b + lfo::sync)] > 0.5 ? tempo / 60.0 / lfoSyncBeats (ip (b + lfo::syncedRate))
                                                                    : std::clamp (p[(std::size_t) (b + lfo::rate)], 0.01, 30.0);
-            // (round 190zj, fit: a free LFO's Rate row moves its knob, Hz = 0.01 + 29.99 v³ [MEASURED m12]; synced: as before)
-            const bool knobLaw = fit && p[(std::size_t) (b + lfo::sync)] <= 0.5 && mod[row + 2] != 0.0f;
-            const auto rateNow = knobLaw ? (double) lfoRateFit (hz, mod[row + 2]) : hz * std::pow (2.0, laws.lfoRateOctaves * (double) mod[row + 2]);
+            const auto rateNow = hz * std::pow (2.0, laws.lfoRateOctaves * (double) mod[row + 2]);
             auto& ph = v.lfoPhase[(std::size_t) k];
             const auto before = ph;
             ph += rateNow * dt;
@@ -1533,8 +1517,7 @@ struct Engine::Impl
             // Shaping ("Morph" in Live's LFO panel) bends the wave towards its peaks (> 0) or its middle (< 0) [MODEL, l3 approx.]
             const auto shaping = clampBi (fp (b + lfo::shaping) + 2.0f * mod[row + 1]);
             if (shaping != 0.0f)
-                y = fit ? shapeFit (y, shaping) // (round 190zj: Live's curve [MEASURED l3])
-                        : std::copysign (std::pow (std::abs (y), std::exp2 (-2.0f * shaping)), y);
+                y = std::copysign (std::pow (std::abs (y), std::exp2 (-2.0f * shaping)), y);
             v.lfoAge[(std::size_t) k] += dt;
             const auto attack = fp (b + lfo::attack);
             const auto fade = attack > 0.0f ? clamp01 (v.lfoAge[(std::size_t) k] / attack) : 1.0f; // (a straight fade in [MEASURED l4])
@@ -1660,7 +1643,7 @@ struct Engine::Impl
             if (mode == effectFm)
                 stretch = 1.0 + laws.fmIndex * v.fx2[(std::size_t) k] * fmRatio (v.fx1[(std::size_t) k]);
             else if (mode == effectClassic) // (the squeezed cycle runs 1 / width faster; sync: the ratio)
-                stretch = syncRatio (v.fx2[(std::size_t) k]) / std::max (1.0 - (fit ? pwFitSpan : 1.0) * std::abs ((double) v.fx1[(std::size_t) k]), 0.02);
+                stretch = syncRatio (v.fx2[(std::size_t) k]) / std::max (1.0 - std::abs ((double) v.fx1[(std::size_t) k]), 0.02);
             else if (mode == effectModern)
             {
                 // warp: the curve's steepest point is 1 + 32 w² times the speed, but only briefly: its geometric middle; fold
@@ -1853,9 +1836,7 @@ struct Engine::Impl
                 static constexpr float resScale[5] { 1.0f, 0.85f, 1.08f, 0.97f, 0.88f };
                 const auto r = std::clamp (res * resScale[c.circuit], 0.0f, 1.0f);
                 const auto kmin = c.steep ? 0.267f : 0.067f;
-                // (round 190zj, fit: the Clean circuit's curve, exponent 0.84 [MEASURED w1 f01 lp24 / f04 bp24 res0.5: k 1.236, rms
-                // 0.09 dB over 11 partials; res 1 as before]; the driven circuits keep 190hs's, which W1 f07 / f08 match)
-                c.k = kmin + (2.0f - kmin) * std::pow (1.0f - r, fit && c.circuit == 0 ? 0.84f : 2.1f);
+                c.k = kmin + (2.0f - kmin) * std::pow (1.0f - r, 2.1f);
                 const auto fhz = (float) std::min (c.circuit > 0 ? c.hz * 0.88 : c.hz, rate * 0.45);
                 const auto g = std::tan ((float) pi * fhz / (float) rate);
                 c.a1 = 1.0f / (1.0f + g * (g + c.k));
@@ -1870,6 +1851,38 @@ struct Engine::Impl
         if (plus2On && v.age >= fxModAge) // (the rack's rows follow the newest note)
             fxModAge = v.age, fxShiftMod = mod[tgt::shift], fxDepthMod = mod[tgt::mbDepth];
         (void) songBeats;
+    }
+
+    // round 190zj (ChannelDef::engineRev 21): the fitted laws that act on what control() made, in a call of their own so that
+    // control() and the voice loop compile as before (a channel below 21 runs the same instructions): Classic PW takes
+    // 1 − 0.97 |PW| of the cycle [MEASURED W1 x2 pw0.5: 0.515, pw1: 0.030; the mip keeps control()'s choice, made for the
+    // narrower 1 − |PW|] and the Clean filter's resonance follows exponent 0.84 [MEASURED W1 f01 lp24 / f04 bp24 res0.5:
+    // k 1.236, rms 0.09 dB over 11 partials; the driven circuits keep 190hs's law, which W1 f07 / f08 match]
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void fitAfterControl (Voice& v) noexcept
+    {
+        for (int k = 0; k < std::min (v.oscs, oscCount); ++k)
+            if (v.mode[(std::size_t) k] == effectClassic)
+                v.fx1[(std::size_t) k] *= (float) pwFitSpan;
+        auto& written = fitK[(std::size_t) (&v - voices.data())];
+        for (std::size_t f = 0; f < 2; ++f)
+        {
+            auto& c = v.fc[f];
+            // (control() made the coefficients again when its inputs moved: they hold its damping then, not the one written here)
+            if (! c.on || c.circuit != 0 || c.xtype != xfilter::live || c.k == written[f])
+                continue;
+            const auto r = std::clamp (c.keyRes, 0.0f, 1.0f); // (Clean's resScale is 1)
+            const auto kmin = c.steep ? 0.267f : 0.067f;
+            c.k = kmin + (2.0f - kmin) * std::pow (1.0f - r, 0.84f);
+            const auto fhz = (float) std::min (c.hz, rate * 0.45);
+            const auto g = std::tan ((float) pi * fhz / (float) rate);
+            c.a1 = 1.0f / (1.0f + g * (g + c.k));
+            c.a2 = g * c.a1;
+            c.a3 = g * c.a2;
+            written[f] = c.k;
+        }
     }
 
     // Helix+'s filter types: their coefficients from Live's Freq / Res / Morph rows (round 190mi) [MODEL]
@@ -2093,7 +2106,7 @@ struct Engine::Impl
         const auto fmR = fmRatio (fx1);
         // Classic PW: the part of the cycle the wave takes (round 190zj, fit: 1 − 0.97 |PW| [MEASURED w1 x2 pw0.5: 0.515, pw1:
         // 0.030 of the cycle]; before: 1 − |PW|, silent at PW 1)
-        const auto width = std::max (1.0f - (fit ? (float) pwFitSpan : 1.0f) * std::abs (fx1), 1.0e-4f);
+        const auto width = std::max (1.0f - std::abs (fx1), 1.0e-4f);
         const bool pwLate = fx1 < 0.0f;                                     // (PW < 0: the gap comes first [MEASURED x2 pw-0.5])
         const auto sync = syncRatio (fx2);
         const bool syncing = mode == effectClassic && fx2 > 1.0e-4f;
@@ -2995,7 +3008,56 @@ struct Engine::Impl
         {
             const auto ph = (float) v.subPhase * (1.0f / 4294967296.0f);
             auto y = std::sin (2.0f * (float) pi * ph);
-            if (mix > 0.0f && fit)
+            if (mix > 0.0f)
+            {
+                auto pulse = (ph < duty ? 1.0f : -1.0f) - (2.0f * duty - 1.0f);
+                pulse += blep (ph);
+                auto q = ph - duty;
+                q -= std::floor (q);
+                pulse -= blep (q);
+                y += (pulse * 0.92f - y) * mix;
+            }
+            y *= v.subGain;
+            outL[i] += y;
+            outR[i] += y;
+            v.subPhase += v.subInc;
+        }
+    }
+
+    // round 190zj (ChannelDef::engineRev 21): the sub with Live's pulse; its own call, so subStep stays the code before it
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void subStepFit (Voice& v, int n, float* outL, float* outR) noexcept
+    {
+        if (v.subGain <= 0.0f)
+        {
+            v.subPhase += v.subInc * (std::uint32_t) n;
+            return;
+        }
+        // Tone: the sine crossfades into a 40 % pulse, all of it by Tone 0.4 [MEASURED s2, W4 s2: harmonics 2 / 3 / 4 at −10.5 /
+        // −13.6 / −12.4 dB and no 5th from 0.4 up]; the pulse's edges are smoothed (polyBLEP)
+        const auto mix = std::min (1.0f, v.subTone / 0.4f);
+        const auto dt = (float) v.subInc * (1.0f / 4294967296.0f);
+        constexpr float duty = 0.4f;
+        auto blep = [dt] (float t) noexcept {
+            if (t < dt)
+            {
+                t /= dt;
+                return t + t - t * t - 1.0f;
+            }
+            if (t > 1.0f - dt)
+            {
+                t = (t - 1.0f) / dt;
+                return t * t + t + t + 1.0f;
+            }
+            return 0.0f;
+        };
+        for (int i = 0; i < n; ++i)
+        {
+            const auto ph = (float) v.subPhase * (1.0f / 4294967296.0f);
+            auto y = std::sin (2.0f * (float) pi * ph);
+            if (mix > 0.0f)
             {
                 // round 190zj (fit): Live's pulse is the other way up, its wider 60 % half high and centred on the sine's crest
                 // [MEASURED w1 s2 sub tone1.0: edges at 0.956 / 0.556 of the cycle, levels +0.74 / −1.12 of the sine's peak]
@@ -3004,15 +3066,6 @@ struct Engine::Impl
                 auto pulse = (q0 < 1.0f - duty ? 1.0f : -1.0f) - (1.0f - 2.0f * duty);
                 pulse += blep (q0);
                 auto q = q0 - (1.0f - duty);
-                q -= std::floor (q);
-                pulse -= blep (q);
-                y += (pulse * 0.92f - y) * mix;
-            }
-            else if (mix > 0.0f)
-            {
-                auto pulse = (ph < duty ? 1.0f : -1.0f) - (2.0f * duty - 1.0f);
-                pulse += blep (ph);
-                auto q = ph - duty;
                 q -= std::floor (q);
                 pulse -= blep (q);
                 y += (pulse * 0.92f - y) * mix;
@@ -3522,6 +3575,8 @@ struct Engine::Impl
                 {
                     const auto beat = songBeats >= 0.0 ? songBeats + tempo / 60.0 * pos / rate : -1.0;
                     control (v, controlRate, tempo, beat);
+                    if (fit) // (round 190zj)
+                        fitAfterControl (v);
                     v.counter = controlRate;
                 }
                 const auto c = std::min (v.counter, n - pos);
@@ -3555,13 +3610,15 @@ struct Engine::Impl
                     // round 190zj (fit): in Split the sub feeds both filters, half to each [MEASURED w1 r4 split sub only lp300:
                     // −6.0 dB at the note through filter 1, its upper partials through filter 2's high pass]
                     float sL[controlRate] {}, sR[controlRate] {};
-                    subStep (v, c, sL, sR);
+                    subStepFit (v, c, sL, sR);
                     for (int i = 0; i < c; ++i)
                     {
                         o1L[i] += 0.5f * sL[i], o1R[i] += 0.5f * sR[i];
                         o2L[i] += 0.5f * sL[i], o2R[i] += 0.5f * sR[i];
                     }
                 }
+                else if (fit)
+                    subStepFit (v, c, o1L, o1R);
                 else
                     subStep (v, c, o1L, o1R);
                 noiseStep (v, c, o1L, o1R);

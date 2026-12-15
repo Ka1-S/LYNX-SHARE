@@ -443,7 +443,8 @@ public:
     void setSampleLevels (const SampleLevels* levels) noexcept;
     void setSpectral (const SpectralData* spectral) noexcept;
     // Round 190zj (ChannelDef::engineRev 21): the laws fitted on Live's W1 renders (Classic PW width, the fitted tables, Mono
-    // glide only while a key is held, LFO Shaping / rate rows, Parallel / Split levels, the sub's pulse); off = as before
+    // glide only while a key is held, Parallel / Split levels, the sub's pulse, the Clean filter's resonance); off = the
+    // code before them (control() and the voice loop unchanged: the fitted laws run in calls of their own)
     void setLiveFit (bool on) noexcept;
     double param (int index) const noexcept;
     // velocity 0…1 (0 = note off), the note's own pitch offset in semitones, its slide (0…1, −1 = none) and pressure
