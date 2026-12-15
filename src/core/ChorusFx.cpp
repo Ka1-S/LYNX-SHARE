@@ -1172,7 +1172,7 @@ struct Engine::Impl
         const float c = (y2 - y0) * 0.5f, A = y1 - y2, B = A + c, D = (y3 - y1) * 0.5f + (B + A);
         return ((((D * f) - (D + B)) * f) + c) * f + y1;
     }
-    void sample (float& L, float& R, double tempo, double ppq) noexcept
+    [[gnu::always_inline]] void sample (float& L, float& R, double tempo, double ppq) noexcept // (inlined: see render)
     {
         if (mono)
         {
@@ -1288,6 +1288,15 @@ struct Engine::Impl
         dr = dd * (wave == 1 ? libSinf (pr * 6.28318548f) * 0.5f + 0.5f : tri (pr)) + d1;
         gateGain = 1.0f, gateCount = gateHold;
     }
+    void flush() noexcept
+    {
+        for (auto& l : line)
+            std::fill (l.begin(), l.end(), 0.0f);
+        w[0] = w[1] = 0;
+        pre.clear(), post.clear(), bq1.clear(), bq2.clear(), noiseF.clear();
+        out[0] = out[1] = 0.0f;
+        gateGain = 1.0f, gateCount = gateHold;
+    }
 };
 
 Engine::Engine (int instance) : d (std::make_unique<Impl> (instance)) {}
@@ -1300,7 +1309,10 @@ void Engine::setParam (int index, float value) noexcept
 }
 float Engine::param (int index) const noexcept { return d->value[index]; }
 void Engine::settle() noexcept { d->settle(); }
-void Engine::render (const float* in, float* out, int n, double tempo, double ppq, bool playing) noexcept
+void Engine::flush() noexcept { d->flush(); }
+// (round 190yu: with the warm-up's second call, LTO stopped inlining Impl::sample into this loop, +8 % instructions per
+// sample; sample is now always inlined and render kept out of line: back to the base's cost, same output)
+[[gnu::noinline]] void Engine::render (const float* in, float* out, int n, double tempo, double ppq, bool playing) noexcept
 {
     CsrMode mode (0x8040u);
     const double step = playing ? tempo / 60.0 / (double) d->fsF : 0.0;
@@ -1386,10 +1398,11 @@ public:
     {
         rate = sampleRate;
         engine.setRate (sampleRate);
-        engine.settle();
+        settleOrFlush();
     }
-    void reset() noexcept override { engine.settle(); }
+    void reset() noexcept override { settleOrFlush(); }
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
+    void setEngineRev (int rev) noexcept override { engineRev = rev; }
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
         const auto s = fromParams (params.data());
@@ -1401,7 +1414,17 @@ public:
                 engine.setParam (i, v), changed = true;
         }
         if (! started && changed)
-            engine.settle();
+            settleOrFlush();
+        // Round 190yu (EffectSlot::engineRev 18): FL's render runs the plugin on silence before the song's first sample
+        // (1024...2304 samples, varying between FL runs; 1536 here) from the engine's start values, and its flush at
+        // play start leaves the smoothed mix, gain and delay times where that silence took them. With FL's run length
+        // every factory preset of the bank nulls at -75...-85 dB (the "random" renders and the Juno modes included)
+        if (! started && engineRev >= 18)
+            for (int done = 0; done < warmUpSamples; done += 512)
+            {
+                buf.fill (0.0f);
+                engine.render (buf.data(), buf.data(), std::min (512, warmUpSamples - done), bpm, -1.0, false);
+            }
         started = true;
         const double beats = songTicks / (double) lynx::ppq;
         for (int o = 0; o < n; o += 512)
@@ -1422,8 +1445,20 @@ public:
     }
 
 private:
+    // before revision 18 every start snaps the smoothed values to their targets (LYNX's settled engine); FL's flush
+    // only clears the delay lines, the filters and the gate
+    void settleOrFlush() noexcept
+    {
+        if (engineRev >= 18)
+            engine.flush();
+        else
+            engine.settle();
+    }
+
+    static constexpr int warmUpSamples = 1536;
     Engine engine;
     bool started = false;
+    int engineRev = 0;
     double songTicks = -1.0, rate = 44100.0;
     std::array<float, 1024> buf {};
 };

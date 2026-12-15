@@ -354,7 +354,11 @@ public:
         holdCount = 0;
         gPrev = 0.0f;
     }
-    int latencySamples() const noexcept override { return ring - 1; }
+    // the output is the ring's oldest sample, 255 samples late; FLM reports the ring's 256 and FL compensates that, so in
+    // FL the gate plays 1 sample early (FL's render of the factory preset nulls 1 sample before LYNX's 255). Engine
+    // revision 18 on (round 190yu) reports FLM's 256; before, the 255 it plays
+    void setEngineRev (int rev) noexcept override { reportsRing = rev >= 18; }
+    int latencySamples() const noexcept override { return reportsRing ? ring : ring - 1; }
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
         const auto thr = p[0] * 66.0f - 60.0f;
@@ -444,7 +448,7 @@ private:
     std::array<float, 1024> expo {}, logc {};
     std::array<float, ring> ringL {}, ringR {};
     int w = 0, holdCount = 0;
-    bool open = false, armed = false;
+    bool open = false, armed = false, reportsRing = false;
     float env = 0.0f, gPrev = 0.0f;
 };
 // ---------------------------------------------------------------------------------------------------------------

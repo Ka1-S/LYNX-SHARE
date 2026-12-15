@@ -1478,6 +1478,50 @@ void Leveler::prepare (double sampleRate) noexcept
     reset();
 }
 
+// Round 190yu: the idle filter (3rd order, measured at 48 kHz) at the running rate: read as the bilinear transform
+// (K = 2 · 48000) of an analog filter and transformed again at K = 2 · sr, which is the substitution
+// z48⁻¹ = (α + z⁻¹) / (1 + α z⁻¹), α = (K48 − K) / (K48 + K). Its response in Hz then stays within 0.04 dB of the
+// 48 kHz one at 44.1 kHz and 0.16 dB at 96 kHz (20 Hz … 20 kHz); the 48 kHz coefficients run at 96 kHz were 1.2 dB
+// low at 20 Hz (the 4 Hz high pass an octave up) and 0.35 dB high around 10 kHz.
+const double* Leveler::idleFor (const Settings& s, bool numerator) noexcept
+{
+    if (! s.rateIdle || sr == 48000.0 || sr <= 0.0)
+        return numerator ? idleB : idleA;
+    if (idleRate != sr)
+    {
+        idleRate = sr;
+        const double k48 = 2.0 * 48000.0, k = 2.0 * sr, al = (k48 - k) / (k48 + k);
+        const auto map = [al] (const double* c, double* out)
+        {
+            for (int j = 0; j < 4; ++j)
+                out[j] = 0.0;
+            for (int kk = 0; kk < 4; ++kk)
+            {
+                double p[4] { 1.0, 0.0, 0.0, 0.0 }; // (al + w)^kk (1 + al w)^(3 - kk), coefficients of w^0 … w^3
+                int deg = 0;
+                for (int m = 0; m < 3; ++m)
+                {
+                    const double c0 = m < kk ? al : 1.0, c1 = m < kk ? 1.0 : al; // multiply by (c0 + c1 w)
+                    for (int j = deg + 1; j >= 0; --j)
+                        p[j] = (j <= deg ? p[j] * c0 : 0.0) + (j > 0 ? p[j - 1] * c1 : 0.0);
+                    ++deg;
+                }
+                for (int j = 0; j < 4; ++j)
+                    out[j] += c[kk] * p[j];
+            }
+        };
+        map (idleB, idleMB);
+        map (idleA, idleMA);
+        const double a0 = idleMA[0];
+        for (int j = 0; j < 4; ++j)
+        {
+            idleMB[j] /= a0;
+            idleMA[j] /= a0;
+        }
+    }
+    return numerator ? idleMB : idleMA;
+}
+
 void Leveler::reset() noexcept
 {
     cf = cs = el = mem = ctl = exposure = 0.0;
@@ -1553,9 +1597,10 @@ void Leveler::process (float* l, float* r, int n, const Settings& s) noexcept
     const double cA = 1.0 - std::exp (-dt * 1000.0 / rl.slowAttackMs), mUp = 1.0 - std::exp (-dt * 1000.0 / memUpMs), mDn = 1.0 - std::exp (-dt * 1000.0 / memDownMs);
     const double slowLp = rl.slowLpMs > 0.0 && ml ? 1.0 - std::exp (-dt * 1000.0 / rl.slowLpMs) : 1.0; // (Limit only)
     const double K = 2.0 * sr;
-    // the idle response measured at 48 kHz; other rates take its bilinear analog prototype (approximate)
-    const double* tb = idleB;
-    const double* ta = idleA;
+    // the idle response measured at 48 kHz; other rates take its bilinear analog prototype (approximate; round 190yu:
+    // from Settings::rateIdle, before that the 48 kHz coefficients ran at every rate)
+    const double* tb = idleFor (s, true);
+    const double* ta = idleFor (s, false);
     double maxGr = 0.0;
     for (int i = 0; i < n; ++i)
     {
@@ -1706,8 +1751,8 @@ void Leveler::processCell (float* l, float* r, int n, const Settings& s) noexcep
         f.x2[ch] = f.x1[ch]; f.x1[ch] = x; f.y2[ch] = f.y1[ch]; f.y1[ch] = y;
         return y;
     };
-    const double* tb = idleB;
-    const double* ta = idleA;
+    const double* tb = idleFor (s, true); // (round 190yu: Settings::rateIdle)
+    const double* ta = idleFor (s, false);
     double maxGr = 0.0;
     for (int i = 0; i < n; ++i)
     {

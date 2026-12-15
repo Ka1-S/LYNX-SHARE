@@ -53,7 +53,7 @@ TEST (pluginexport180b_rack_path_equals_the_effect_alone)
         auto state = lynx::RackState::build (song, nullptr, rate);
         auto renderer = std::make_unique<lynx::RackRenderer>();
         renderer->prepare (rate, size);
-        auto direct = lynx::makeEffect (kind);
+        auto direct = lynx::makeEffect (song.mixer[1].effects[0]); // (the slot: its engine revision too, round 190yu)
         direct->prepare (rate);
         const auto params = song.mixer[1].effects[0].params;
 

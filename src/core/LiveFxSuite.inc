@@ -9,6 +9,7 @@ public:
     void prepare (double rate) noexcept override { engine.prepare (rate); }
     void reset() noexcept override { engine.reset(); }
     int latencySamples() const noexcept override { return engine.latency(); }
+    void setEngineRev (int rev) noexcept override { engine.setRevision (rev); } // (round 190yu: the sinc read from 18)
     void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override { engine.process (l, r, n, p.data()); }
 
 private:
