@@ -103,6 +103,7 @@
                 detail->restoreChainScrollState (juce::var (c));
                 settle (30);
                 check ("clip_page_restored", detail->chainScrollState()["page"].toString() == "clip");
+                zcSnap (*detail, {}, "detail-clip-page"); // (C-detailView eb7033: the scale root box and the scale name)
                 detail->restoreChainScrollState (juce::var ("nonsense")); // (no object: nothing changes)
                 check ("page_kept_on_bad_state", detail->chainScrollState()["page"].toString() == "clip");
             }
