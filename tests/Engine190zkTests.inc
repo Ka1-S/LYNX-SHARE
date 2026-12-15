@@ -6,10 +6,18 @@ namespace engine190zk
 {
 // round 190zh's one-channel song with a driven Distortion on insert 1 and a clip on its switch: on for the first half of
 // the song, off for the second
+// (no Master effects: the default song's Master limiter would carry the slot's loud part on into its release)
+inline lynx::Song plain (bool withEffect = true)
+{
+    auto s = engine190zh::base (withEffect);
+    s.mixer[0].effects.clear();
+    return s;
+}
+
 inline lynx::Song switchedHalfway()
 {
     using namespace lynx;
-    auto s = engine190zh::base (true);
+    auto s = plain();
     const auto length = s.playlist[0].length;
     Automation a;
     a.name = "Switch";
@@ -51,57 +59,49 @@ TEST (engine190zk_automated_slot_switch_fades_or_steps)
     CHECK (automatedSlotFade().load()); // (the default: on)
     CHECK (extras::defaultOn ("mixer.automatedSlotFade") && ! extras::flExactOn ("mixer.automatedSlotFade"));
 
-    auto onSong = engine190zh::base (true);
-    auto offSong = engine190zh::base (true);
+    auto onSong = engine190zk::plain();
+    auto offSong = engine190zk::plain();
     offSong.mixer[1].effects[0].enabled = false;
     const auto on = render (onSong), off = render (offSong);
 
-    // where the switched song leaves the slot-on render, and how many samples it is neither the slot on nor off after that
-    struct Seen
-    {
-        std::size_t first = 0, between = 0;
-        bool offAfter = true;
-    };
-    auto look = [&] (const issue311::Rendered& r) {
-        Seen s;
-        s.first = r.left.size();
-        for (std::size_t i = 0; i < r.left.size(); ++i)
-            if (r.left[i] != on.left[i] || r.right[i] != on.right[i])
-            {
-                s.first = i;
-                break;
-            }
-        for (std::size_t i = s.first; i < r.left.size(); ++i)
-        {
-            const auto isOff = r.left[i] == off.left[i] && r.right[i] == off.right[i];
-            const auto isOn = r.left[i] == on.left[i] && r.right[i] == on.right[i];
-            if (! isOff && ! isOn)
-                ++s.between;
-            if (i >= s.first + 1000 && ! isOff)
-                s.offAfter = false;
-        }
-        return s;
-    };
-
-    Seen faded, stepped;
+    // the switched song with the crossfade (the default) and with FL's step, over the clip's span (the slot stays off from
+    // the middle to the song's end; after the clip the slot's own saved state, on, comes back)
+    issue311::Rendered faded, stepped;
     {
         const engine190zk::FadeSwitch fade (true);
-        faded = look (render (engine190zk::switchedHalfway()));
+        faded = render (engine190zk::switchedHalfway());
     }
     {
         const engine190zk::FadeSwitch step (false);
-        stepped = look (render (engine190zk::switchedHalfway()));
+        stepped = render (engine190zk::switchedHalfway());
     }
-    std::printf ("  automated slot switch: fade at %zu, %zu samples between; step at %zu, %zu between\n", faded.first, faded.between,
-                 stepped.first, stepped.between);
-    // both switch at the same place, in the song's middle
-    CHECK (faded.first == stepped.first && faded.first > on.left.size() / 8 && faded.first < on.left.size());
-    // the extra on: a crossfade of switchFadeSamples (141 at 44.1 kHz), then the slot off
-    CHECK (faded.between >= 100 && faded.between <= (std::size_t) switchFadeSamples (issue311::rate) + 1);
-    CHECK (faded.offAfter);
-    // off: FL's step, the slot off from the first changed sample on, bit for bit
-    CHECK (stepped.between == 0);
-    CHECK (stepped.offAfter);
+    const auto end = (std::size_t) (1.95 * issue311::rate);
+    std::size_t first = end, lastDiff = 0, between = 0;
+    for (std::size_t i = 0; i < end; ++i)
+        if (faded.left[i] != on.left[i] || stepped.left[i] != on.left[i])
+        {
+            first = std::min (first, i);
+            if (faded.left[i] != stepped.left[i])
+            {
+                lastDiff = i;
+                ++between;
+            }
+        }
+    // the step's output from the switch on is the slot-off render's, bit for bit
+    std::size_t offMiss = 0;
+    double onOff = 0.0;
+    for (std::size_t i = first + 256; i < end; ++i)
+    {
+        offMiss += stepped.left[i] != off.left[i] || stepped.right[i] != off.right[i] ? 1 : 0;
+        onOff = std::max (onOff, (double) std::abs (on.left[i] - off.left[i]));
+    }
+    std::printf ("  automated slot switch at %zu: fade and step differ in %zu samples up to %zu; step vs slot off: %zu samples differ (on vs off %.3g)\n",
+                 first, between, lastDiff, offMiss, onOff);
+    CHECK (first > on.left.size() / 8 && first < end);
+    // the extra on: a crossfade of switchFadeSamples (141 at 44.1 kHz) where FL's step is already off; then the same output
+    CHECK (between >= 100 && between <= (std::size_t) switchFadeSamples (issue311::rate) && lastDiff <= first + 256 + (std::size_t) switchFadeSamples (issue311::rate));
+    // off: the slot is off at once
+    CHECK (onOff > 0.3 && offMiss == 0);
 
     // a song without a clip on the switch renders the same with the extra off (only clip-driven switches step)
     {
@@ -146,7 +146,7 @@ TEST (engine190zk_dither_auto_blank)
                 CHECK (std::abs (steps - std::round (steps)) < 1e-3f);
                 moved += std::abs ((double) v[(std::size_t) i] - bias - 0.25 * std::sin ((double) i * 0.07)) > 1.0e-6 ? 1 : 0;
             }
-            CHECK (moved > 1900);
+            CHECK (moved > 1500); // (|error| < 1e-6 in ~6 % of the samples by chance: an LSB is 3e-5)
         }
     // a silent run shorter than blankAfter is dithered as before
     {
