@@ -116,7 +116,7 @@ bool Metronome::render (float* outLeft, float* outRight, int numSamples) noexcep
     const auto tps = transport.ticksPerSample();
     auto offsetSamples = transport.metronomeOffsetSamples.load (std::memory_order_relaxed);
     if (transport.metronomeOffsetBypassWhenRecording.load (std::memory_order_relaxed)
-        && (transport.recording.load (std::memory_order_relaxed) || ! transport.playing.load (std::memory_order_relaxed)))
+        && (transport.recording.load (std::memory_order_relaxed) || ! playing)) // (round 190zd: the block's own `playing`, 190xd's)
         offsetSamples = 0; // its track's compensation is skipped here, so the click should not wait for it
     const auto offsetTicks = (double) offsetSamples * tps;
     // With a PDC shift the first sample belongs to the beat before the one the transport starts in; do not click there,
