@@ -387,9 +387,7 @@ PianoRollComponent::PianoRollComponent (AudioEngine& e)
     ghostButton.setOnColour (theme::colour::bg6);
     ghostButton.setIconColourWhenOn (theme::colour::textPrimary);
     ghostButton.setFlat (true);
-    ghostButton.setTooltip (tr ("Ghost notes: show the other channels' notes (Alt+V) and, outlined, this channel's notes in the clips "
-                                "playing at the same time; double right-click one to edit its channel; Ctrl+Alt+V makes them editable"));
-    ui::setQuickTip (ghostButton, tr ("Ghost notes"), "Alt+V"); // (issue #393: setQuickTip writes it as the platform does)
+    refreshGhostKeys ([] (const std::string& id) { return ui::keytext::action (id.c_str()); }); // (round 190zp-c: from the key map)
     ui::setQuickTip (moreButton, tr ("Note tools"));
     ui::setQuickTip (scaleSnapButton, tr ("Snap to scale"));
     ghostButton.onClick = [this] {
@@ -1173,6 +1171,7 @@ void PianoRollComponent::setTitleBarInsets (int left, int right)
 
 void PianoRollComponent::resized()
 {
+    syncA11yNotes(); // (round 190zp-c: only with a screen reader)
     layoutEventPane(); // (round 190fz: the grid / event editor heights from the divider's place)
     const auto h = toolbarHeight - 6;
     auto bar = juce::Rectangle<int> (4 + titleInsetLeft, 3, juce::jmax (0, getWidth() - 8 - titleInsetLeft - titleInsetRight), h);
@@ -5287,15 +5286,15 @@ juce::PopupMenu PianoRollComponent::moreMenu()
     menu.addSeparator();
     menu.addSectionHeader (tr ("Note operations (selection, or all notes)"));
     menu.addItem (tr ("Chop to grid") + "\tCtrl+U", [this, grid] { runNamedOperation (undonames::Action::noteChop, [grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
-    menu.addItem (tr ("Join touching notes") + "\tCtrl+G", [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
-    menu.addItem (tr ("Make legato") + "\tCtrl+L", [this] { runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
+    menu.addItem (tr ("Join touching notes") + keyText ("pianoRoll.glue"), [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
+    menu.addItem (tr ("Make legato") + keyText ("pianoRoll.legato"), [this] { runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
     menu.addItem (tr ("Shrink to grid") + keyText ("pianoRoll.shrinkToGrid"), [this, grid] { runOperation ([grid] (Pattern& p, const std::vector<int>& t) { noteedit::shrinkToGrid (p, t, grid); return t; }); });
     menu.addItem (tr ("Discard lengths") + keyText ("pianoRoll.discardLengths"), [this] { discardLengths(); }); // (FL's, round 190tc)
     menu.addItem (tr ("Quantize starts") + keyText ("pianoRoll.quantizeStarts"), [this] { quantizeOperation (0); });
     menu.addItem (tr ("Quantize starts 50% (halfway to the grid)") + keyText ("pianoRoll.quantizeHalf"), [this] { quantizeOperation (2); });
     menu.addItem (tr ("Quantize starts and lengths") + keyText ("pianoRoll.quickQuantize"), [this] { quantizeOperation (1); });
-    menu.addItem (tr ("Rotate left within the bar") + "\tCtrl+Shift+Left", [this, grid, bar] { runNamedOperation (undonames::Action::noteRotate, [grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, -1); return t; }); });
-    menu.addItem (tr ("Rotate right within the bar") + "\tCtrl+Shift+Right", [this, grid, bar] { runNamedOperation (undonames::Action::noteRotate, [grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, 1); return t; }); });
+    menu.addItem (tr ("Rotate left within the bar") + keyText ("pianoRoll.rotateLeft"), [this, grid, bar] { runNamedOperation (undonames::Action::noteRotate, [grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, -1); return t; }); });
+    menu.addItem (tr ("Rotate right within the bar") + keyText ("pianoRoll.rotateRight"), [this, grid, bar] { runNamedOperation (undonames::Action::noteRotate, [grid, bar] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, 1); return t; }); });
     menu.addSeparator();
     menu.addSubMenu (theme::mnemonic (tr ("Tools"), 'T'), toolsMenu());
     menu.addSubMenu (theme::mnemonic (tr ("Select"), 'S'), selectMenu());
@@ -5338,7 +5337,7 @@ juce::PopupMenu PianoRollComponent::moreMenu()
     });
     // (round 190td: FL's name for it in the Pattern layout, its Edit menu's "Allow resizing from left")
     menu.addItem ((layoutstyle::current() == layoutstyle::Style::pattern ? tr ("Allow resizing from left") : tr ("Resize notes from the left edge too"))
-                      + "\tCtrl+Alt+Home",
+                      + keyText ("pianoRoll.resizeFromLeft"),
                   true, resizeFromLeft(), [this] { toggleResizeFromLeft(); });
     // issue #183: FL keeps placed and dragged notes silent while the song / pattern plays; this hears them anyway
     menu.addItem (tr ("Preview notes while playing"), true, previewWhilePlaying, [] {
@@ -5346,9 +5345,9 @@ juce::PopupMenu PianoRollComponent::moreMenu()
         if (EditorGlobals::get().onOptionsChanged)
             EditorGlobals::get().onOptionsChanged(); // (saved with the UI settings)
     });
-    menu.addItem (tr ("Show ghost notes") + "\tAlt+V", true, showGhosts,
+    menu.addItem (tr ("Show ghost notes") + keyText ("pianoRoll.ghostNotes"), true, showGhosts,
                   [this] { ghostButton.setToggleState (! ghostButton.getToggleState(), juce::sendNotificationSync); });
-    menu.addItem (tr ("Ghost notes are editable") + "\tCtrl+Alt+V", true, editGhosts, [this] {
+    menu.addItem (tr ("Ghost notes are editable") + keyText ("pianoRoll.ghostEditable"), true, editGhosts, [this] {
         editGhosts = ! editGhosts;
         if (editGhosts && ! showGhosts)
             ghostButton.setToggleState (true, juce::sendNotificationSync);
@@ -5526,7 +5525,7 @@ juce::PopupMenu PianoRollComponent::toolsMenu()
     tool (NoteTool::riffMachine, "pianoRoll.riffMachine");
     menu.addItem (tr ("Generate chord progression...") + keyText ("pianoRoll.chordProgression"), [this] { openNoteTool (NoteTool::chordProgression); });
     menu.addSeparator();
-    menu.addItem (tr ("Quick legato") + "\tCtrl+L", [this] { runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
+    menu.addItem (tr ("Quick legato") + keyText ("pianoRoll.legato"), [this] { runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; }); });
     tool (NoteTool::articulate, "pianoRoll.articulate");
     menu.addSeparator();
     menu.addItem (tr ("Quick quantize") + keyText ("pianoRoll.quickQuantize"), [this] { quantizeOperation (1); });
@@ -5537,7 +5536,7 @@ juce::PopupMenu PianoRollComponent::toolsMenu()
     menu.addItem (tr ("Quick chop") + "\tCtrl+U", [this, grid] { runNamedOperation (undonames::Action::noteChop, [grid] (Pattern& p, const std::vector<int>& t) { return noteedit::chop (p, t, grid); }); });
     tool (NoteTool::chop, "pianoRoll.chop");
     menu.addSeparator();
-    menu.addItem ((flLabels ? trc ("@piano roll tools: Glue") : tr ("Glue notes")) + "\tCtrl+G", [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
+    menu.addItem ((flLabels ? trc ("@piano roll tools: Glue") : tr ("Glue notes")) + keyText ("pianoRoll.glue"), [this] { runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; }); });
     menu.addSeparator();
     tool (NoteTool::arpeggiate, "pianoRoll.arpeggiate");
     tool (NoteTool::strum, "pianoRoll.strum");
@@ -6301,6 +6300,33 @@ bool PianoRollComponent::runAction (const std::string& id)
         repaint();
         return true;
     }
+    // round 190zp-c (K-consistency ea7f32): the note operations and view switches keyPressed caught by their keys before
+    if (const auto done = [this, &is] {
+            const auto grid = gridTicks();
+            const auto bar = engine.getSong().barTicks();
+            if (is ("pianoRoll.delete")) deleteSelection();
+            else if (is ("pianoRoll.glue"))
+                runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; });
+            else if (is ("pianoRoll.legato"))
+                runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; });
+            else if (is ("pianoRoll.rotateLeft") || is ("pianoRoll.rotateRight"))
+            {
+                const auto steps = is ("pianoRoll.rotateRight") ? 1 : -1;
+                runNamedOperation (undonames::Action::noteRotate, [grid, bar, steps] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, steps); return t; });
+            }
+            else if (is ("pianoRoll.ghostNotes")) ghostButton.setToggleState (! ghostButton.getToggleState(), juce::sendNotificationSync);
+            else if (is ("pianoRoll.ghostEditable"))
+            {
+                editGhosts = ! editGhosts;
+                if (editGhosts && ! showGhosts)
+                    ghostButton.setToggleState (true, juce::sendNotificationSync);
+                repaint();
+            }
+            else if (is ("pianoRoll.resizeFromLeft")) toggleResizeFromLeft();
+            else return false;
+            return true;
+        }(); done)
+        return true;
     if (id == "pianoRoll.selectAll" || id == "pianoRoll.copy" || id == "pianoRoll.cut" || id == "pianoRoll.paste" || id == "pianoRoll.duplicate"
         || id == "pianoRoll.portamento" || id == "pianoRoll.deselect" || id == "pianoRoll.muteNotes" || id == "pianoRoll.unmuteNotes"
         || id == "pianoRoll.transposeUp" || id == "pianoRoll.transposeDown" || id == "pianoRoll.octaveUp" || id == "pianoRoll.octaveDown"
@@ -7080,7 +7106,6 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
     const auto code = key.getKeyCode();
     const auto letter = keys::letterOfKeyCode (code); // (0 for F-keys, numpad, arrows: issue #12)
     const auto grid = gridTicks();
-    const auto bar = engine.getSong().barTicks();
 
     // round 190hr: the Clip-launch layout's docked editor takes the reference's grid keys (Ctrl+1…5) and Quantize
     // (Ctrl+U / Ctrl+Shift+U) before the FL editor's own (FL's Ctrl+U chop stays in the Pattern layout)
@@ -7102,11 +7127,9 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
     // (issue #219, round 190ng: Backspace's snap on / off is the key map's playlist.snapToggle / pianoRoll.snapToggle now, so it
     // can be given another key)
 
-    if (code == juce::KeyPress::deleteKey && ! cmd) // (Ctrl+Shift+Del: pattern.delete; Ctrl+Del: pianoRoll.deleteSpace)
-    {
-        deleteSelection();
-        return true;
-    }
+    // (round 190zp-c, K-consistency ea7f32: Del, Ctrl+G, Ctrl+L, Ctrl+Shift+Left / Right, Alt+V, Ctrl+Alt+V and Ctrl+Alt+Home
+    // are the key map's pianoRoll.delete / glue / legato / rotateLeft / rotateRight / ghostNotes / ghostEditable /
+    // resizeFromLeft now, so a remap moves the key and the menus' captions; runAction does them)
 
     if (code == juce::KeyPress::escapeKey)
     {
@@ -7120,26 +7143,6 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
         return true;
     }
 
-    if (alt && cmd && letter == 'V') // editable ghost notes
-    {
-        editGhosts = ! editGhosts;
-        if (editGhosts && ! showGhosts)
-            ghostButton.setToggleState (true, juce::sendNotificationSync);
-        repaint();
-        return true;
-    }
-
-    if (alt && ! cmd && letter == 'V')
-    {
-        ghostButton.setToggleState (! ghostButton.getToggleState(), juce::sendNotificationSync);
-        return true;
-    }
-
-    if (cmd && alt && code == juce::KeyPress::homeKey)
-    {
-        toggleResizeFromLeft();
-        return true;
-    }
 
     // quick note operations: one undo step each, on the selection (or all notes). The quantize ones are key map
     // actions (pianoRoll.quickQuantize / quantizeStarts / quantizeHalf) so they can be reassigned.
@@ -7149,26 +7152,9 @@ bool PianoRollComponent::handleKey (const juce::KeyPress& key)
         return true;
     }
 
-    if (cmd && letter == 'G')
-    {
-        runNamedOperation (undonames::Action::noteGlue, [] (Pattern& p, const std::vector<int>& t) { noteedit::join (p, t); return std::vector<int> {}; });
-        return true;
-    }
-
-    if (cmd && ! alt && letter == 'L') // (round 190rw: Ctrl+Alt+L is the global view.detailToggle, the Clip-launch detail view)
-    {
-        runNamedOperation (undonames::Action::noteLegato, [] (Pattern& p, const std::vector<int>& t) { noteedit::legato (p, t); return t; });
-        return true;
-    }
 
     // (Shift+D: the key map's pianoRoll.discardLengths, FL's; Shrink to grid is pianoRoll.shrinkToGrid with no key, round 190tc)
 
-    if (cmd && shift && (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey))
-    {
-        const auto steps = code == juce::KeyPress::rightKey ? 1 : -1;
-        runNamedOperation (undonames::Action::noteRotate, [grid, bar, steps] (Pattern& p, const std::vector<int>& t) { noteedit::rotate (p, t, grid, bar, steps); return t; });
-        return true;
-    }
 
     // (the tools and the other single letters are key map actions now: runKeyAction, issue #12; issue #327, round 190sj:
     // Ctrl+A / C / X / V / B / P / D, Alt+M, Shift+Alt+M and the arrows too, editKeyAction)
@@ -7250,8 +7236,19 @@ bool PianoRollComponent::runKeyAction (const std::string& id)
     return true;
 }
 
+// round 190zp-c (K-docs 7d9424): the ghost notes button's help names the key map's current keys (Alt+V, Ctrl+Alt+V by default)
+void PianoRollComponent::refreshGhostKeys (const std::function<juce::String (const std::string&)>& keyOf)
+{
+    const auto show = keyOf ("pianoRoll.ghostNotes"), edit = keyOf ("pianoRoll.ghostEditable");
+    ghostButton.setTooltip (tr ("Ghost notes: show the other channels' notes ({0}) and, outlined, this channel's notes in the clips playing at the same "
+                                "time; double right-click one to edit its channel; {1} makes them editable",
+                                { show.isNotEmpty() ? show : tr ("(none)"), edit.isNotEmpty() ? edit : tr ("(none)") }));
+    ui::setQuickTip (ghostButton, tr ("Ghost notes"), show); // (issue #393: setQuickTip writes it as the platform does)
+}
+
 void PianoRollComponent::refreshToolKeys (const std::function<juce::String (const std::string&)>& keyOf)
 {
+    refreshGhostKeys (keyOf);
     tools.refreshKeys ([&keyOf] (EditTool t) { return keyOf ("pianoRoll.tool." + std::string (editToolId (t))); });
     // round 179a: the slide toggle is only an icon, so its tips name its key the way the tool buttons do
     const auto slideKey = keyOf ("pianoRoll.slide");
@@ -7323,6 +7320,11 @@ std::vector<PianoRollComponent::NoteKey> PianoRollComponent::keysInOrder() const
 
 void PianoRollComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 {
+    struct SyncAtEnd // (round 190zp-c: the screen reader's note stand-ins follow; nothing without a reader)
+    {
+        PianoRollComponent& roll;
+        ~SyncAtEnd() { roll.syncA11yNotes(); }
+    } syncAtEnd { *this };
     // pattern/channel switched or the pattern changed externally (undo, another window): the selection no longer applies
     const auto& song = engine.getSong();
     const auto count = currentPattern (song).notes.size();
@@ -8043,7 +8045,7 @@ juce::PopupMenu PianoRollComponent::editMenu()
     menu.addItem (theme::mnemonic (tr ("Paste"), 'P') + keyText ("pianoRoll.paste"), ! clipboard.empty() || windowclip::hasIncoming (crossclipboard::Kind::notes), false,
                   [this] { paste(); });
     menu.addItem (theme::mnemonic (tr ("Duplicate"), 'u') + keyText ("pianoRoll.duplicate"), [this] { duplicateSelection(); });
-    menu.addItem (theme::mnemonic (tr ("Delete"), 'D') + "\tDel", ! selection.empty(), false, [this] { deleteSelection(); });
+    menu.addItem (theme::mnemonic (tr ("Delete"), 'D') + keyText ("pianoRoll.delete"), ! selection.empty(), false, [this] { deleteSelection(); });
     menu.addItem (theme::mnemonic (tr ("Delete all"), 'a') + keyText ("pianoRoll.deleteAll"), [this] { runAction ("pianoRoll.deleteAll"); });
     menu.addSeparator();
     menu.addItem (tr ("Shift left") + keyText ("pianoRoll.shiftLeft"), ! selection.empty(), false, [this, grid] { nudge (-grid, 0); });
@@ -9331,4 +9333,5 @@ void PianoRollComponent::paintMpeTabFrame (juce::Graphics& g)
         textcache::drawText (g, mpeGhostText, tag.toNearestInt(), juce::Justification::centred, false);
     }
 }
+#include "ui/PianoRollAccessibility190zp.inc" // round 190zp-c (K-a11yScreenReader d5a8e4)
 } // namespace lynx

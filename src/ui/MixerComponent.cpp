@@ -14,6 +14,7 @@
 #include "ui/ImageReadback.h"
 #include "engine/Mp3Format.h"
 #include "ui/MixerComponent.h"
+#include "ui/ProjectViewState.h"
 #include "ui/SlotCopyDrag.h" // round 190ua (issue #370)
 #include "ui/NotesPanel.h" // round 190tj: "Notes..."
 #include "ui/Notices.h" // round 190qx
@@ -7129,6 +7130,7 @@ void EffectsPanel::fitToView (int w, int h, int scrollBar)
 
 void EffectsPanel::refit()
 {
+    syncA11ySlots(); // (round 190zp-c: only with a screen reader)
     if (viewWidth <= 0 || viewHeight <= 0)
         return;
     const auto folded = eqFoldChoice == 2 || (eqFoldChoice == 0 && viewHeight < neededHeight (false));
@@ -9661,8 +9663,67 @@ bool EffectsPanel::isInterestedInDragSource (const SourceDetails& details)
            || BrowserComponent::isEffectDrag (details) || BrowserComponent::isGeneratorDrag (details);
 }
 
+// round 190zp-c (K-feedback 0ec299): the drop target marked while dragging over the effect slots
+void EffectsPanel::markDrop (std::optional<juce::Point<int>> at)
+{
+    auto mark = -2;
+    if (at.has_value() && slots() != nullptr)
+    {
+        mark = -1;
+        for (int row = 0; row < rowCount(); ++row)
+            if (slotBounds (row).contains (*at))
+                mark = row;
+    }
+    if (mark != dropMark)
+    {
+        dropMark = mark;
+        repaint();
+    }
+}
+
+void EffectsPanel::itemDragMove (const SourceDetails& details)
+{
+    // (a generator makes a new channel routed here: no slot to mark)
+    markDrop (BrowserComponent::isGeneratorDrag (details) ? std::nullopt : std::optional<juce::Point<int>> (details.localPosition.toInt()));
+}
+
+void EffectsPanel::fileDragMove (const juce::StringArray& files, int x, int y)
+{
+    markDrop (isInterestedInFileDrag (files) ? std::optional<juce::Point<int>> ({ x, y }) : std::nullopt);
+}
+
+juce::String EffectsPanel::dropMarkTextForCheck() const
+{
+    if (dropMark == -2)
+        return {};
+    if (dropMark < 0)
+        return tr ("First free slot");
+    return effectIn (dropMark) >= 0 ? tr ("Replace") : tr ("Add here");
+}
+
+void EffectsPanel::paintOverChildren (juce::Graphics& g)
+{
+    if (dropMark == -2)
+        return;
+    const auto area = dropMark >= 0 ? slotBounds (dropMark) : listBounds();
+    if (area.isEmpty())
+        return;
+    g.setColour (theme::colour::accent);
+    g.drawRoundedRectangle (area.toFloat().reduced (1.0f), theme::radius::sm, 2.0f);
+    const auto text = dropMarkTextForCheck();
+    const auto font = theme::font (theme::type::caption, true);
+    const auto w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, text)) + 10;
+    const auto tag = juce::Rectangle<int> (area.getRight() - w - 4, area.getY() + 2, w, juce::jmin (16, area.getHeight() - 4));
+    g.setColour (theme::colour::accent);
+    g.fillRoundedRectangle (tag.toFloat(), theme::radius::sm);
+    g.setColour (theme::colour::onAccent);
+    g.setFont (font);
+    g.drawText (text, tag, juce::Justification::centred, false);
+}
+
 void EffectsPanel::itemDropped (const SourceDetails& details)
 {
+    markDrop (std::nullopt);
     if (BrowserComponent::isGeneratorDrag (details))
     {
         if (auto c = BrowserComponent::draggedGenerator (details); c && onInstrumentDropped != nullptr
@@ -9687,6 +9748,7 @@ bool EffectsPanel::isInterestedInFileDrag (const juce::StringArray& files)
 
 void EffectsPanel::filesDropped (const juce::StringArray& files, int x, int y)
 {
+    markDrop (std::nullopt);
     if (! files.isEmpty())
         dropPreset (juce::File (files[0]), { x, y });
 }
@@ -10294,7 +10356,7 @@ void EffectsPanel::showSlotMenu (int slot)
         const auto shown = livePlugin != nullptr ? PluginWindows::isOpen (livePlugin->getInstance()) : ui::SlotGoneWatcher::isWindowOpen (engine, track, slot);
         menu.addItem (tr ("View editor"), true, shown, [this, slot] { toggleEditor (slot); });
     }
-    menu.addItem (tr ("Rename, color and icon...") + "\tF2", false, false, [] {});
+    menu.addItem (tr ("Rename, color and icon...") + mixerKey ("mixer.rename"), false, false, [] {});
     menu.addItem (tr ("Change color..."), false, false, [] {});
     menu.addItem (tr ("Random color"), false, false, [] {});
     menu.addItem (tr ("Change icon..."), false, false, [] {});
@@ -11169,6 +11231,52 @@ void MixerComponent::selectFirstTrackWithEffects()
         }
 }
 
+// round 190zp-c (C-mixer f869ab): the Mixer's view per project and per user (ui/ProjectViewState.h)
+juce::var MixerComponent::viewState() const
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("selected", strips.getSelectedTrack());
+    juce::Array<juce::var> sel;
+    for (const auto t : strips.getSelection())
+        sel.add (t);
+    o->setProperty ("selection", sel);
+    o->setProperty ("scrollX", viewport.getViewPositionX());
+    o->setProperty ("scrollY", viewport.getViewPositionY());
+    return juce::var (o);
+}
+
+bool MixerComponent::restoreViewState (const juce::var& state)
+{
+    if (state.getDynamicObject() == nullptr)
+        return false;
+    const auto tracks = (int) engine.getSong().mixer.size();
+    const auto primary = (int) state["selected"];
+    if (primary < 0 || primary >= tracks)
+        return false;
+    std::vector<int> sel;
+    if (const auto* a = state["selection"].getArray())
+        for (const auto& v : *a)
+            if ((int) v >= 0 && (int) v < tracks)
+                sel.push_back ((int) v);
+    selectTrack (primary);
+    if (sel.size() > 1)
+        strips.setSelection (sel, primary);
+    viewport.setViewPosition (juce::jmax (0, (int) state["scrollX"]), juce::jmax (0, (int) state["scrollY"]));
+    return true;
+}
+
+void MixerComponent::rememberViewState (const juce::File& project)
+{
+    if (project != juce::File())
+        projectviews::set (project, "mixer", viewState());
+}
+
+void MixerComponent::restoreViewState (const juce::File& project)
+{
+    if (project != juce::File())
+        restoreViewState (projectviews::get (project, "mixer"));
+}
+
 void MixerComponent::selectTrack (int track)
 {
     strips.selectTrack (track);
@@ -11192,4 +11300,5 @@ void MixerComponent::resized()
     strips.setVisibleHeight (area.getHeight() - viewport.getScrollBarThickness());
 }
 #include "ui/MixerAccessibility190zg.inc" // round 190zg-b (K-a11yScreenReader d5a8e4, C-mixer f869ab)
+#include "ui/MixerSlotsAccessibility190zp.inc" // round 190zp-c (K-a11yScreenReader d5a8e4)
 } // namespace lynx

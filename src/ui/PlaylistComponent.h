@@ -101,6 +101,7 @@ class PlaylistComponent final : public juce::Component,
 public:
     bool openContextMenuFromKeyboard() override; // round 190yv (4d044a): the first selected clip's menu, at the clip
     juce::PopupMenu contextMenuForPalette (juce::String& title) override; // round 190zg-b (8571de): that menu, for the palette
+    void moreContextMenusForPalette (std::vector<std::pair<juce::String, juce::PopupMenu>>& menus) override; // round 190zp-c
     // round 190zg-b (K-a11yScreenReader d5a8e4; ui/PlaylistAccessibility190zg.inc): the track headers' stand-ins for a screen
     // reader, made only once one asks for the Playlist
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;

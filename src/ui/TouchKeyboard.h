@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -41,4 +42,17 @@ void refreshKeyboardPanel (juce::Component& panel);
 void setTypingKeyLetters (std::function<std::string (int)> letterOfKey);
 // Called when a keyboard changes the shared settings (scalekeys::current): the main window saves them
 void setKeyboardSettingsListener (std::function<void()> listener);
+
+// Round 190zp-c (C-touchKeyboard 1c6fde / 5dbc8d): checks of the window's FL Touch pads, rows, Key size, Keyboard height,
+// Root note and presets (src/Round190zpCCheck.inc). A live window panel (plays the selected channel), its menus by name
+// ("keyboard", "pads", "preset", "chord:<pad>"), the project key menu, its parts ("pads", "keys", "keys2", "padsButton",
+// "keyRows", "padColumns", "padRows", "menu", "edit", "colour", "preset"), actions / reads of its per-user settings, and the
+// notes a part shows held.
+std::unique_ptr<juce::Component> makeTouchKeyboardPanelForCheck (AudioEngine& engine);
+juce::PopupMenu touchMenuForCheck (juce::Component& panel, const juce::String& which);
+juce::PopupMenu touchKeyMenuForCheck (AudioEngine& engine);
+juce::Component* touchPartForCheck (juce::Component& panel, const juce::String& part);
+int touchActionForCheck (juce::Component& panel, const juce::String& action, int a = 0, int b = 0);
+void touchSetForCheck (const juce::String& what, int a, int b = 0);
+std::vector<int> touchHeldForCheck (juce::Component& part);
 } // namespace lynx

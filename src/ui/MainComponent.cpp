@@ -109,6 +109,7 @@
 #include "core/SaveExtras.h"
 #include "engine/FlStudio.h"
 #include "platform/Paths.h"
+#include "engine/SafeJson.h" // (round 190zp-c: custom-actions.json)
 #include "ui/SetupWizard.h"
 #include "ui/DemoMode.h" // (round 190np)
 #include "core/FlPluginDb.h"
@@ -137,6 +138,7 @@
 #include "ui/ProjectPickerView.h"
 #include "ui/PatcherEditor.h"
 #include "ui/ToolWindow.h"
+#include "core/CustomActions.h" // round 190zp-c
 #include "ui/RackEditor.h"
 #include "ui/ShotShowing.h"
 #include "ui/HelixEditor.h"
@@ -1410,6 +1412,18 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     mapmode::tag (tempoDisplay, remotemap::Target::parameter ({ AutomationTargetKind::tempo, 0, 0, 0 }));
     setTypingPiano (typingPiano);
     setKeyboardSettingsListener ([this] { saveUiSettings(); }); // round 190ds: the keyboards' modes are UI settings
+    // round 190zp-c (K-layoutPattern 3ef80d): the tool windows a project reopens with (ToolWindow.h)
+    setToolWindowReopener ([this] (const juce::String& kind, bool queryOnly) {
+        const bool known = kind == "touch-keyboard" || kind == "history" || kind == "tracker" || kind == "tempo-tapper" || kind == "plugin-monitor";
+        if (! known || queryOnly)
+            return known;
+        if (kind == "touch-keyboard" && ! isTouchKeyboardOpen()) toggleTouchKeyboard (engine);
+        else if (kind == "history") showHistory();
+        else if (kind == "tracker" && ! isTrackerOpen()) openTracker (engine);
+        else if (kind == "tempo-tapper") openTempoTapper (engine);
+        else if (kind == "plugin-monitor") showPluginMonitor (engine);
+        return true;
+    });
     setTypingKeyLetters ([this] (int key) -> std::string {
         // the letter of the typing key that plays `key` (FL's layout; the first key of the layout that does), Keys mode
         if (! typingPiano)
@@ -1743,6 +1757,7 @@ MainComponent::~MainComponent()
     if (simpleWorkflow != nullptr) // (round 190ds: the same for the Simple dock's Editor tab)
         simpleWorkflow->releaseEditor();
     setKeyboardSettingsListener (nullptr);
+    setToolWindowReopener (nullptr);
     setTypingKeyLetters (nullptr);
     juce::Desktop::getInstance().removeGlobalMouseListener (&dockClickWatcher);
     juce::Desktop::getInstance().removeGlobalMouseListener (&simpleClickKeys);
@@ -3678,6 +3693,11 @@ void MainComponent::addContextMenusToPalette (std::vector<PaletteItem>& items)
         const auto menu = target->contextMenuForPalette (title);
         if (menu.getNumItems() > 0)
             addMenuItems (items, menu, tr (name) + " > " + (title.isEmpty() ? tr ("Selection") : title)); // (apart from the panel menu's own rows)
+        std::vector<std::pair<juce::String, juce::PopupMenu>> more; // round 190zp-c: the panel's other menus for the selection
+        target->moreContextMenusForPalette (more);
+        for (const auto& [moreTitle, moreMenu] : more)
+            if (moreMenu.getNumItems() > 0)
+                addMenuItems (items, moreMenu, tr (name) + " > " + moreTitle);
     }
 }
 
@@ -3746,6 +3766,7 @@ std::vector<PaletteItem> MainComponent::commandPaletteItems()
         };
         items.push_back (std::move (p));
     }
+    addCustomActionsToPalette (items); // round 190zp-c (C-palette 3a8b63): the user's Custom actions and their window
     // 4. the Settings pages
     const std::pair<SettingsPage, const char*> pages[] = { { SettingsPage::midi, TR_NOOP ("MIDI") },       { SettingsPage::audio, TR_NOOP ("Audio") },
                                                            { SettingsPage::general, TR_NOOP ("General") }, { SettingsPage::files, TR_NOOP ("Files") },
@@ -4308,6 +4329,7 @@ bool MainComponent::runAction (const std::string& id)
             showRenamePattern (engine.getSong().currentPattern);
     }
     else if (id.rfind ("pianoRoll.", 0) == 0) return pianoRoll.runAction (id);
+    else if (const auto custom = customactions::slotOf (id); custom >= 0) return runCustomAction (custom); // round 190zp-c
     else if (is ("playlist.pickerPanel")) setPickerPanelOn (! pickerPanelOn);
     else if (workflowextras::runAction (id)) return true; // round 190iu: its switches (Playlist menu)
     else if (id.rfind ("playlist.", 0) == 0) return playlist.runAction (id);
@@ -6549,6 +6571,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     if (! clipLaunch && detailView != nullptr) // (round 183a: a docked Piano roll goes back to its panel)
         detailView->releaseEditor();
     layoutStyle = style;
+    if (style != from)
+        toolWindowsStyleChanged ((int) from, (int) style); // round 190zp-c (K-layoutPattern 3ef80d): each style its windows
     // round 190yl (audit K-a11yKeyboard db39cb, Live capture 190yl L2: Live's Computer MIDI Keyboard is off in a new set):
     // the typing keyboard's on / off is kept for the Clip-launch layout apart from the other two (off there at first)
     if ((from == Style::clipLaunch) != (style == Style::clipLaunch))
@@ -7999,6 +8023,8 @@ void MainComponent::rememberProjectView()
     projectviews::set (file, "playlist." + juce::String ((int) layoutStyle), playlist.viewState());
     if (detailView != nullptr)
         projectviews::set (file, "deviceScroll", detailView->chainScrollState());
+    toolWindowsRemember (file, (int) layoutStyle); // round 190zp-c (K-layoutPattern 3ef80d)
+    mixer.rememberViewState (file);                // round 190zp-c (C-mixer f869ab)
     projectviews::save(); // (only when a view changed)
 }
 
@@ -8013,6 +8039,8 @@ void MainComponent::restoreProjectView (const juce::File& project)
         platform::testModeLog ("project view restored: " + project.getFileName());
     if (detailView != nullptr)
         detailView->restoreChainScrollState (projectviews::get (project, "deviceScroll"));
+    toolWindowsProjectOpened (project, (int) layoutStyle); // round 190zp-c (K-layoutPattern 3ef80d)
+    mixer.restoreViewState (project);                     // round 190zp-c (C-mixer f869ab)
 }
 
 void MainComponent::applyProjectWindowLayout (const ProjectFile::WindowLayout& layout)
@@ -16091,6 +16119,7 @@ void MainComponent::gamepadChanges (const gamepad::Changes& c, const gamepad::St
 #include "ui/ToolbarLooks.inc"
 #include "ui/ToolbarOverflow.inc" // round 190qg
 #include "ui/Customise190ss.inc"  // round 190ss (0.1.33 block C)
+#include "ui/CustomActions190zp.inc" // round 190zp-c (C-palette 3a8b63)
 #include "ui/Pins190xm.inc"       // round 190xm (#424 #425 #430 #438 #449 #453 #458: the pins and their actions)
 #include "ui/Menus190tr.inc"       // round 190tr (#300: Customize › Menus)
 

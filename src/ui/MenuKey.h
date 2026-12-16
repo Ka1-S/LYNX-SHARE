@@ -42,6 +42,9 @@ struct ContextMenuTarget
         title = {};
         return {};
     }
+    // round 190zp-c (8571de, extended): the panel's other right-click menus that apply to what is selected now (a Playlist
+    // track's header menu, the ruler at the playhead, a Mixer slot's menu), each with its title; none by default
+    virtual void moreContextMenusForPalette (std::vector<std::pair<juce::String, juce::PopupMenu>>& menus) { juce::ignoreUnused (menus); }
 };
 
 namespace menukey

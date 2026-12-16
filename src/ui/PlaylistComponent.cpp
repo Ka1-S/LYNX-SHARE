@@ -10920,7 +10920,7 @@ juce::PopupMenu PlaylistComponent::editMenu()
                [] { workflowextras::setExtra ("editing.muteKeyToggles", ! mutekeys::toggles()); });
     m.addSeparator();
     m.addItem (tr ("Insert space") + "\tCtrl+Ins", time, false, [this] { insertTimeSelection(); });
-    m.addItem (tr ("Slice & insert space") + "\tCtrl+Alt+Ins", time, false, [this] { runAction ("playlist.sliceInsertSpace"); });
+    m.addItem (tr ("Slice & insert space") + key ("playlist.sliceInsertSpace"), time, false, [this] { runAction ("playlist.sliceInsertSpace"); });
     m.addItem (tr ("Delete space") + "\tCtrl+Del", time, false, [this] { deleteTimeSelection(); });
     m.addItem (tr ("Trim selection") + key ("playlist.trimSpace"), time, false, [this] { runAction ("playlist.trimSpace"); });
     // issue #285 (round 190rc, LYNX extra): the Slice tool's cut at the song position, in one step
@@ -10973,7 +10973,7 @@ juce::PopupMenu PlaylistComponent::selectMenu()
     const auto& song = engine.getSong();
     juce::PopupMenu select;
     select.addItem (tr ("Deselect") + key ("playlist.deselect"), ! selection.empty() || song.hasLoop(), false, [this] { runAction ("playlist.deselect"); });
-    select.addItem (tr ("Select all") + "\tCtrl+A", [this] { selectAllWithTime(); });
+    select.addItem (tr ("Select all") + key ("playlist.selectAll"), [this] { selectAllWithTime(); });
     select.addItem (tr ("Select by selected source") + key ("playlist.selectBySource"), [this] { runAction ("playlist.selectBySource"); });
     // (the counts are LYNX's own, round 153)
     const auto overlapping = clipops::overlappingClips (song), stacked = clipops::stackedClips (song), muted = clipops::mutedClips (song);
@@ -13517,7 +13517,7 @@ juce::PopupMenu PlaylistComponent::timeMarkersMenu (std::int64_t tick)
                                     repaint();
                                 }));
     }
-    timeMarkers.addItem (tr ("Place loop") + "\tShift+T", [this] { runAction ("playlist.markerLoop"); });
+    timeMarkers.addItem (tr ("Place loop") + (shortcutText != nullptr ? shortcutText ("playlist.markerLoop") : juce::String()), [this] { runAction ("playlist.markerLoop"); });
     // issue #281 (round 190qr): FL's Time markers › Delete, between Place loop and Change to marker loop (queue item 82,
     // round 190te: FL 2026's Playlist keeps both enabled with no marker and no time selection, live check 190te
     // raw/fl-04c.png; without one they change nothing)
@@ -13750,7 +13750,7 @@ juce::PopupMenu PlaylistComponent::rulerMenu (int x, int y)
         // FL's Select submenu (REA round 153; FL's full list and order, round 189e)
         menu.addSubMenu (tr ("Select"), selectMenu());
     }
-    menu.addItem (tr ("Ripple editing (resizing and deleting move the later clips)") + "\tShift+S", true, ripple, [this] { setRipple (! ripple); });
+    menu.addItem (tr ("Ripple editing (resizing and deleting move the later clips)") + (shortcutText != nullptr ? shortcutText ("playlist.ripple") : juce::String()), true, ripple, [this] { setRipple (! ripple); });
     {
         auto anyAudio = false;
         for (auto i : selection)
@@ -14454,7 +14454,7 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
         });
         // round 190ne (core/TrackClips.h): a track clip's copies are unique; this one keeps sharing its notes
         if (trackclips::isTrackClip (song, clip.pattern))
-            menu.addItem (tr ("Make linked copy") + "\tCtrl+Alt+B", [this, targets] {
+            menu.addItem (tr ("Make linked copy") + (shortcutText != nullptr ? shortcutText ("playlist.duplicateLinked") : juce::String()), [this, targets] {
                 setSelection (targets);
                 duplicateSelection (true);
             });
@@ -14580,16 +14580,16 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
                     s.playlist[(std::size_t) i].muted = m;
         });
     });
-    menu.addItem (theme::mnemonic (tr ("Cut"), 't') + "\tCtrl+X", [this, targets] {
+    menu.addItem (theme::mnemonic (tr ("Cut"), 't') + (shortcutText != nullptr ? shortcutText ("playlist.cut") : juce::String()), [this, targets] {
         setSelection (targets);
         copySelection();
         deleteSelection();
     });
-    menu.addItem (theme::mnemonic (tr ("Copy"), 'C') + "\tCtrl+C", [this, targets] {
+    menu.addItem (theme::mnemonic (tr ("Copy"), 'C') + (shortcutText != nullptr ? shortcutText ("playlist.copy") : juce::String()), [this, targets] {
         setSelection (targets);
         copySelection();
     });
-    menu.addItem (theme::mnemonic (tr ("Paste here"), 'P') + "\tCtrl+V", canPasteClips(), false, [this, at = snap (xToTick (mouseX), true)] { pasteClips (at); });
+    menu.addItem (theme::mnemonic (tr ("Paste here"), 'P') + (shortcutText != nullptr ? shortcutText ("playlist.paste") : juce::String()), canPasteClips(), false, [this, at = snap (xToTick (mouseX), true)] { pasteClips (at); });
     menu.addItem (theme::mnemonic (many ? tr ("Delete selected") : tr ("Delete"), 'D') + "\tDel", [this, targets] {
         setSelection (targets);
         deleteSelection();
@@ -15120,16 +15120,16 @@ juce::PopupMenu PlaylistComponent::buildAudioClipMenu (int index, int mouseX)
             onOpenInSampler (ch);
     });
     menu.addItem (tr ("Show the file in Explorer"), juce::File (path).existsAsFile(), false, [path] { juce::File (path).revealToUser(); });
-    menu.addItem (theme::mnemonic (tr ("Cut"), 't') + "\tCtrl+X", [this, targets] {
+    menu.addItem (theme::mnemonic (tr ("Cut"), 't') + (shortcutText != nullptr ? shortcutText ("playlist.cut") : juce::String()), [this, targets] {
         setSelection (targets);
         copySelection();
         deleteSelection();
     });
-    menu.addItem (theme::mnemonic (tr ("Copy"), 'C') + "\tCtrl+C", [this, targets] {
+    menu.addItem (theme::mnemonic (tr ("Copy"), 'C') + (shortcutText != nullptr ? shortcutText ("playlist.copy") : juce::String()), [this, targets] {
         setSelection (targets);
         copySelection();
     });
-    menu.addItem (theme::mnemonic (tr ("Paste here"), 'P') + "\tCtrl+V", canPasteClips(), false, [this, at = snap (xToTick (mouseX), true)] { pasteClips (at); });
+    menu.addItem (theme::mnemonic (tr ("Paste here"), 'P') + (shortcutText != nullptr ? shortcutText ("playlist.paste") : juce::String()), canPasteClips(), false, [this, at = snap (xToTick (mouseX), true)] { pasteClips (at); });
     return menu;
 }
 
@@ -20989,4 +20989,24 @@ int PlaylistComponent::flHeaderWidthNow() noexcept
 #include "PlaylistStretch190st.inc" // round 190st (#314, #316, #291)
 #include "ui/PlaylistAccessibility190zg.inc" // round 190zg-b (K-a11yScreenReader d5a8e4)
 
+} // namespace lynx
+
+namespace lynx
+{
+// round 190zp-c (K-a11yKeyboard 8571de, extended): the selected track's header menu (as a right-click on its header) and
+// the ruler's menu at the playhead (as a right-click on the ruler there) for the command palette, so they need no mouse
+void PlaylistComponent::moreContextMenusForPalette (std::vector<std::pair<juce::String, juce::PopupMenu>>& menus)
+{
+    const auto& song = engine.getSong();
+    auto track = selectedTracks.empty() ? -1 : selectedTracks.front();
+    if (track < 0 && ! selection.empty() && selection.front() >= 0 && selection.front() < (int) song.playlist.size())
+        track = song.playlist[(std::size_t) selection.front()].track;
+    if (track >= 0)
+    {
+        auto menu = buildTrackMenu (track);
+        menuui::apply (menu, "Playlist track");
+        menus.emplace_back (tr ("Track {0}", { juce::String (track + 1) }), std::move (menu));
+    }
+    menus.emplace_back (tr ("Ruler"), rulerMenu ((int) tickToX (engine.songPlayheadTicks()), -1));
+}
 } // namespace lynx
