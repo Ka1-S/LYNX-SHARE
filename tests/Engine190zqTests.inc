@@ -79,3 +79,52 @@ TEST (engine190zq_channel_put_in_keeps_the_others_sound)
     std::printf ("  last channel moved to the top mid-song, change vs no edit: %.3g\n", issue311::change (plain, b));
     CHECK (b.left == plain.left && b.right == plain.right);
 }
+
+// Round 190zq (190zj's Q1, EffectSlot 23): in an imported FL project (flAutomationPpq) Fruity Squeeze is called once per FL
+// tick, as FL's mixer calls it: a call whose input is (near-)silent is left untouched, so from the first FL tick after the
+// input ends the output is the input again (FL: 0 from its tick 98 in the Default render; LYNX's 512-sample calls rang on to
+// the block's end). A LYNX song, and a slot below 23, are called as before.
+TEST (engine190zq_squeeze_called_per_fl_tick)
+{
+    using namespace lynx;
+    auto base = issue311::song (issue311::sampler());
+    base.mode = PlayMode::song;
+    base.channels[0].mixerTrack = 1;
+    while (base.mixer.size() < 2)
+        base.mixer.emplace_back();
+    base.flAutomationPpq = 96;
+    auto withSqueeze = [&base] (int rev, int ppq) {
+        auto s = base;
+        s.flAutomationPpq = ppq;
+        auto slot = makeEffectSlot (EffectKind::squeeze);
+        slot.engineRev = rev;
+        s.mixer[1].effects.push_back (slot);
+        return s;
+    };
+    const auto dry = issue311::render (base, 4.0);
+    // the input's last sample above Squeeze's silence test (1e-6) and the first FL tick that starts after it
+    std::size_t last = 0;
+    for (std::size_t i = 0; i < dry.left.size(); ++i)
+        if (std::abs (dry.left[i]) > 1.0e-6f || std::abs (dry.right[i]) > 1.0e-6f)
+            last = i;
+    const auto spt = issue311::rate * 60.0 / (base.bpm * 96.0);
+    std::size_t tickStart = 0;
+    for (std::int64_t k = 0; tickStart <= last; ++k)
+        tickStart = (std::size_t) std::max (0.0, std::ceil ((double) k * spt - 0.5));
+    CHECK (last > 0 && tickStart < dry.left.size());
+    const auto r23 = issue311::render (withSqueeze (23, 96), 4.0);
+    auto untouched = true;
+    for (std::size_t i = tickStart; i < dry.left.size() && untouched; ++i)
+        untouched = r23.left[i] == dry.left[i] && r23.right[i] == dry.right[i];
+    CHECK (untouched);
+    // below 23, and in a LYNX song at 23: the calls as before (the same samples)
+    const auto r22 = issue311::render (withSqueeze (22, 96), 4.0);
+    const auto lynx22 = issue311::render (withSqueeze (22, 0), 4.0);
+    const auto lynx23 = issue311::render (withSqueeze (23, 0), 4.0);
+    CHECK (lynx22.left == lynx23.left && lynx22.right == lynx23.right);
+    std::size_t ring = 0;
+    for (std::size_t i = tickStart; i < dry.left.size(); ++i)
+        ring += r22.left[i] != dry.left[i] || r22.right[i] != dry.right[i] ? 1 : 0;
+    std::printf ("  Squeeze after the input ends: input's last sample %zu, next FL tick %zu; samples still ringing there: rev 22 %zu, rev 23 0\n",
+                 last, tickStart, ring);
+}

@@ -5717,9 +5717,35 @@ void RackRenderer::connect (const RackState& state, const SlotConnections& c, Ef
     }
 }
 
-void RackRenderer::runGoalSlot (const EffectSlot& slot, Effect& effect, std::size_t key, float* l, float* r, int n, const EffectParams& params,
-                                double bpm) noexcept
+// Round 190zq (190zj's Q1, EffectSlot::engineRev 23): FL's mixer calls an effect once per tick of the project's PPQ
+// (REA_rodada190tk §1: the whole project renders in sub-blocks cut at every tick, whatever the buffer). An FL effect whose
+// output depends on where its calls end — Fruity Squeeze leaves a (near-)silent call untouched (REA_rodada29 §2), so its
+// filter's ring stops at the first tick after the input ends — gets its calls cut at FL's ticks inside each piece, in an
+// imported FL project (Song::flAutomationPpq), while the song plays. Every other slot, and these below revision 23, are
+// called as before. (FL's tick k starts at the sample nearest k ticks: the same rule as the pieces' prototype clock.)
+static bool flTickCallKind (EffectKind kind) noexcept
 {
+    return kind == EffectKind::squeeze;
+}
+
+void RackRenderer::runGoalSlot (const RackState& state, const EffectSlot& slot, Effect& effect, std::size_t key, float* l, float* r, int n,
+                                const EffectParams& params, double bpm) noexcept
+{
+    if (slot.goal == 0 && slot.engineRev >= 23 && state.flTick > 0.0 && flTickCallKind (slot.kind) && chunkPlaying && chunkTps > 0.0)
+    {
+        const double tick = chunkTick, tps = chunkTps;
+        auto k = (std::int64_t) flTickOf (tick, tps, state.flTick) + 1; // (the next tick after the piece's first sample's)
+        for (int at = 0; at < n;)
+        {
+            const auto cut = samplesToFlTickAt (state, tick, -1, tps, k++);
+            const auto end = std::min (n, cut);
+            if (end <= at)
+                continue;
+            effect.process (l + at, r + at, end - at, params, bpm);
+            at = end;
+        }
+        return;
+    }
     if (slot.goal == 0 || key >= goalGlideAmount.size())
     {
         effect.process (l, r, n, params, bpm);
@@ -6122,7 +6148,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                 setSidechain (state, slot, *fx, track, (int) i, n);
             if (connections != nullptr)
                 connect (state, *connections, *fx, track, (int) i, l, r, n);
-            timed (key, [&] { runGoalSlot (slot, *fx, key, l, r, n, params, bpm); });
+            timed (key, [&] { runGoalSlot (state, slot, *fx, key, l, r, n, params, bpm); });
         }
         else
         {
@@ -6134,7 +6160,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
             if (connections != nullptr)
                 connect (state, *connections, *fx, track, (int) i, l, r, n);
             const auto& shown = overrideParams != nullptr && track == overrideTrack && (int) i == overrideSlot ? *overrideParams : slot.params;
-            timed (key, [&] { runGoalSlot (slot, *fx, key, l, r, n, shown, bpm); });
+            timed (key, [&] { runGoalSlot (state, slot, *fx, key, l, r, n, shown, bpm); });
         }
 
         // an effect that output NaN / inf (an unstable setting): this block of it is muted and its state reset, so the
