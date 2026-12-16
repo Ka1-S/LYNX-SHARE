@@ -145,6 +145,7 @@ def main():
     prof = out / "profile"
     for d in ("home", "cfg", "data", "cache", "control", "LYNX"):
         (prof / d).mkdir(parents=True, exist_ok=True)
+    (prof / "control").chmod(0o700)  # (LYNX's Remote Control wants its discovery folder private: with a 022 umask it refused to start)
     if a.jack:
         (prof / "LYNX" / "audio-device.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<DEVICESETUP deviceType="JACK" '
                                                         'audioOutputDeviceName="system" audioInputDeviceName="" '
