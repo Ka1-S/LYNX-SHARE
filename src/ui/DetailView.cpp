@@ -1960,7 +1960,7 @@ private:
             g.setColour (colour::border);
             g.drawRect (c.bounds.reduced (0, 1));
             g.setColour (hot ? colour::textPrimary : colour::textSecondary);
-            g.setFont (font (22.0f));
+            g.setFont (font (theme::px (22.0f)));
             g.drawText ("+", c.bounds, juce::Justification::centred, false);
             return;
         }
@@ -2025,7 +2025,7 @@ private:
             g.setColour (hot ? ll::raised : ll::surface);
             g.fillRoundedRectangle (c.bounds.reduced (0, 1).toFloat(), 3.0f);
             g.setColour (hot ? colour::textPrimary : ll::text);
-            g.setFont (font (22.0f));
+            g.setFont (font (theme::px (22.0f)));
             g.drawText ("+", c.bounds, juce::Justification::centred, false);
             return;
         }

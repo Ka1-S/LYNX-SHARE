@@ -1143,11 +1143,17 @@ juce::PopupMenu MainComponent::makeToolbarMoreMenu()
     // the bar's items the window had no room for (round 190qg: every one of them, ui/ToolbarOverflow.inc)
     addLookDroppedItems (menu);
 
-    // Pattern / Song (FL's switch in front of its transport)
-    menu.addSectionHeader (tr ("Transport"));
-    const auto songMode = engine.getSong().mode == PlayMode::song;
-    menu.addItem (tr ("Pattern mode: plays the current pattern in a loop") + "  (L)", true, ! songMode, [this] { patternModeButton.triggerClick(); });
-    menu.addItem (tr ("Song mode: plays the Playlist arrangement") + "  (L)", true, songMode, [this] { songModeButton.triggerClick(); });
+    // Pattern / Song (FL's switch in front of its transport). Round 190zg-A (audit K-consistency c9b8d2 / K-layoutClipLaunch
+    // 6660ab): FL's model stays out of the other looks, as Live's control bar and BandLab's top bar have no Pattern / Song
+    // switch and no patterns [Live: uxcons035_190yl raw/l02bar.png; BandLab: bandlab190p shots/09, 24]
+    const auto flModel = toolbarLook == Look::fl;
+    if (flModel)
+    {
+        menu.addSectionHeader (tr ("Transport"));
+        const auto songMode = engine.getSong().mode == PlayMode::song;
+        menu.addItem (tr ("Pattern mode: plays the current pattern in a loop") + "  (L)", true, ! songMode, [this] { patternModeButton.triggerClick(); });
+        menu.addItem (tr ("Song mode: plays the Playlist arrangement") + "  (L)", true, songMode, [this] { songModeButton.triggerClick(); });
+    }
 
     // the recording options (FL's recording panel)
     juce::PopupMenu recording;
@@ -1171,19 +1177,45 @@ juce::PopupMenu MainComponent::makeToolbarMoreMenu()
     for (int i = 0; i < gridBox.getNumItems(); ++i)
         snap.addItem (gridBox.getItemText (i), true, gridBox.getSelectedItemIndex() == i, [this, i] { gridBox.setSelectedItemIndex (i); });
     menu.addSubMenu (tr ("Snap"), snap);
-    juce::PopupMenu patterns;
-    const auto& song = engine.getSong();
-    for (int p = 0; p < (int) song.patterns.size() && p < 200; ++p)
-        patterns.addItem (lynx::utf8text::toJuce (song.patterns[(std::size_t) p].name), true, song.currentPattern == p, [this, p] { selectPattern (p); });
-    patterns.addSeparator();
-    patterns.addSubMenu (tr ("Pattern"), makePatternMenu());
-    menu.addSubMenu (tr ("Patterns"), patterns);
+    if (flModel)
+    {
+        juce::PopupMenu patterns;
+        const auto& song = engine.getSong();
+        for (int p = 0; p < (int) song.patterns.size() && p < 200; ++p)
+            patterns.addItem (lynx::utf8text::toJuce (song.patterns[(std::size_t) p].name), true, song.currentPattern == p, [this, p] { selectPattern (p); });
+        patterns.addSeparator();
+        patterns.addSubMenu (tr ("Pattern"), makePatternMenu());
+        menu.addSubMenu (tr ("Patterns"), patterns);
+    }
 
     // the windows and the file buttons
     juce::PopupMenu windows;
-    for (const auto& [name, action] : { std::pair<const char*, const char*> { "Playlist", "panel.playlist" }, { "Channel rack", "panel.channelRack" },
-                                        { "Piano roll", "panel.pianoRoll" }, { "Mixer", "panel.mixer" }, { "Browser", "panel.browser" } })
-        windows.addItem (juce::String (name) + shortcutText (action), [this, action = std::string (action)] { runAction (action); });
+    if (live)
+    {
+        // round 190zg-A (6660ab): Live's views with its Navigate keys (core/LiveKeys.h, Alt+1 ... Alt+6), not FL's windows
+        using LC = livekeys::Command;
+        const auto key = [] (LC c) { return juce::String (livekeys::menuKey (c, layoutstyle::Style::clipLaunch)); };
+        const auto grid = clipGridView != nullptr && shownGridView != PlaylistArea::GridView::song;
+        windows.addItem (tr ("Session") + key (LC::focusSession), true, grid, [this] { runLiveKey (LC::focusSession); });
+        windows.addItem (tr ("Arrangement") + key (LC::focusArrangement), true, shownGridView != PlaylistArea::GridView::grid,
+                         [this] { runLiveKey (LC::focusArrangement); });
+        windows.addItem (tr ("Clip View") + key (LC::focusClipView), detailView != nullptr, false, [this] { runLiveKey (LC::focusClipView); });
+        windows.addItem (tr ("Device View") + key (LC::focusDeviceView), detailView != nullptr, false, [this] { runLiveKey (LC::focusDeviceView); });
+        windows.addItem (tr ("Browser") + key (LC::focusBrowser), [this] { runLiveKey (LC::focusBrowser); });
+        windows.addItem (tr ("Mixer") + shortcutText ("panel.mixer"), [this] { runAction ("panel.mixer"); });
+    }
+    else if (toolbarLook == Look::simple)
+    {
+        // round 190zg-A (c9b8d2): BandLab has no Channel rack, Piano roll or Playlist window (its View menu: Grid Size,
+        // Lyrics/Notes, Samples, MIDI Mappings, Chat, Full Screen; shot bandlab190p/shots/24-menu-view.png): the Simple look
+        // lists the mixer and the browser
+        for (const auto& [name, action] : { std::pair<const char*, const char*> { TR_NOOP ("Mixer"), "panel.mixer" }, { TR_NOOP ("Browser"), "panel.browser" } })
+            windows.addItem (tr (name) + shortcutText (action), [this, action = std::string (action)] { runAction (action); });
+    }
+    else
+        for (const auto& [name, action] : { std::pair<const char*, const char*> { TR_NOOP ("Playlist"), "panel.playlist" }, { TR_NOOP ("Channel rack"), "panel.channelRack" },
+                                            { TR_NOOP ("Piano roll"), "panel.pianoRoll" }, { TR_NOOP ("Mixer"), "panel.mixer" }, { TR_NOOP ("Browser"), "panel.browser" } })
+            windows.addItem (tr (name) + shortcutText (action), [this, action = std::string (action)] { runAction (action); });
     windows.addItem (tr ("Plugin picker") + shortcutText ("view.pluginPicker"), [this] { togglePluginPicker(); });
     menu.addSubMenu (tr (toolbarlayout::groupName (Group::windows)), windows);
     juce::PopupMenu file;

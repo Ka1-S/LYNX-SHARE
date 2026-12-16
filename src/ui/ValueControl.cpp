@@ -796,7 +796,7 @@ public:
         g.fillRoundedRectangle (r.translated (0.0f, 1.5f), corner);
         g.setGradientFill (juce::ColourGradient (juce::Colour (0xff30333c), 0.0f, r.getY(), juce::Colour (0xff1e2026), 0.0f, r.getBottom(), false));
         g.fillRoundedRectangle (r, corner);
-        g.setColour (colour::accent.withAlpha (0.75f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::bold));
         g.drawRoundedRectangle (r.reduced (0.5f), corner, 1.0f);
         g.setColour (juce::Colours::white.withAlpha (0.10f));
         g.drawHorizontalLine ((int) r.getY() + 1, r.getX() + corner, r.getRight() - corner);

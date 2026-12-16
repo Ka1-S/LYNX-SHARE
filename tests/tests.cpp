@@ -18580,3 +18580,5 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "PocketUi190yzTests.inc" // round 190yz: the FL Studio Mobile module pages (captions translated, pages registered)
 #include "RackCmd190yzTests.inc" // round 190yz rackcmd (0.1.35 B14 part 2): rack variation commands (MIDI / Key Map Mode), chain / pad extract to a new track
 #include "EventEdit190zcWTests.inc" // round 190zc-W (0.1.35 B13 tool windows): FL's event editor Edit menu, Relocate events, Auto smoothing
+#include "Keys190zgbTests.inc" // round 190zg-b (0.1.35 UX part 3, keys and accessibility): Audio editor / Tracker keys in the key map
+#include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests

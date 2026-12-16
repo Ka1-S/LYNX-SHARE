@@ -15,6 +15,20 @@ namespace lynx::themes
 constexpr std::uint32_t defaultAccent = 0xffe5383b;     // LYNX red
 constexpr std::uint32_t defaultBackground = 0xff15161a; // the app background (token bg1)
 
+// Round 190zg-c: the state colours ui/Theme.h does not derive from the palette (fixed meanings: record stays red, owner decision C4).
+// ui/Theme.h initialises its tokens from these, so the colour-vision checks (core/ColourVision.h) read what the app draws.
+namespace fixed
+{
+inline constexpr std::uint32_t ledOn = 0xff3ddc84;      // an active / unmuted LED
+inline constexpr std::uint32_t record = 0xffff3b3f;     // armed, recording
+inline constexpr std::uint32_t meterLow = 0xff3ddc84;   // the meter's safe zone
+inline constexpr std::uint32_t meterMid = 0xfff5c542;   // the meter's hot zone
+inline constexpr std::uint32_t meterClip = 0xffff3b3f;  // clipping
+inline constexpr std::uint32_t automation = 0xff4cc9c0; // automation curves and clips
+inline constexpr std::uint32_t info = 0xff6ea8fe;       // secondary values (pan, links)
+inline constexpr std::uint32_t warning = 0xfff5b942;    // markers, missing items
+} // namespace fixed
+
 // Every themeable token of ui/Theme.h (ARGB).
 struct Palette
 {

@@ -34,6 +34,14 @@ struct ContextMenuTarget
 {
     virtual ~ContextMenuTarget() = default;
     virtual bool openContextMenuFromKeyboard() = 0;
+    // round 190zg-b (K-a11yKeyboard 8571de): the menu openContextMenuFromKeyboard opens, built but not shown, for the command
+    // palette: its items run the same code as when picked from the menu. `title` names what it is for ("Channel: Kick").
+    // An empty menu when nothing is selected.
+    virtual juce::PopupMenu contextMenuForPalette (juce::String& title)
+    {
+        title = {};
+        return {};
+    }
 };
 
 namespace menukey

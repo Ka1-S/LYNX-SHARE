@@ -201,7 +201,7 @@ public:
         }
         g.setColour (theme::colour::bg2);
         g.fillPath (notch);
-        g.setColour (theme::colour::accent.withAlpha (0.7f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::bold));
         g.strokePath (notch, juce::PathStrokeType (1.2f));
     }
 
@@ -316,7 +316,7 @@ public:
         g.fillRoundedRectangle (r.translated (0.0f, 3.0f), theme::radius::lg + 1.0f);
         g.setColour (theme::colour::bg2);
         g.fillRoundedRectangle (r, theme::radius::lg);
-        g.setColour (theme::colour::accent.withAlpha (0.7f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::bold));
         g.drawRoundedRectangle (r.reduced (0.5f), theme::radius::lg, 1.2f);
 
         auto area = getLocalBounds().reduced (18, 14);
@@ -330,7 +330,7 @@ public:
             const auto seg = (bar.getWidth() - 4.0f * (float) (stopCount - 1)) / (float) stopCount;
             for (int i = 0; i < stopCount; ++i)
             {
-                g.setColour (i < stop ? theme::colour::accent : i == stop ? theme::colour::accent.withAlpha (0.55f) : theme::colour::bg5);
+                g.setColour (i < stop ? theme::colour::accent : i == stop ? theme::colour::accent.withAlpha (theme::alpha::line) : theme::colour::bg5);
                 g.fillRoundedRectangle ({ bar.getX() + (float) i * (seg + 4.0f), bar.getY(), seg, 3.0f }, 1.5f);
             }
         }
@@ -767,7 +767,7 @@ public:
             const auto tagFont = theme::font (theme::type::caption);
             const auto w = juce::jmin (line1.getWidth(), juce::roundToInt (juce::GlyphArrangement::getStringWidth (tagFont, tag)) + 12);
             auto chip = line1.removeFromLeft (w).withSizeKeepingCentre (w, 16).toFloat();
-            g.setColour (theme::colour::accent.withAlpha (0.16f));
+            g.setColour (theme::colour::accent.withAlpha (theme::alpha::wash));
             g.fillRoundedRectangle (chip, theme::radius::md);
             g.setColour (theme::colour::textSecondary.interpolatedWith (theme::colour::textPrimary, 0.4f));
             g.setFont (tagFont);

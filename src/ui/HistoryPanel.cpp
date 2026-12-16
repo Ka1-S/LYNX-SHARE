@@ -150,7 +150,7 @@ private:
             // as the mouse's
             g.setColour (theme::colour::bg3);
             g.fillRect (0, 0, width, height);
-            g.setColour (theme::colour::accent.withAlpha (0.8f));
+            g.setColour (theme::colour::accent.withAlpha (theme::alpha::strong));
             g.drawRect (0, 0, width, height, 1);
         }
 

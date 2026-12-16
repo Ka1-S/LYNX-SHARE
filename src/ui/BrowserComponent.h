@@ -74,6 +74,13 @@ public:
     // round 190yv (a11yKeyboard 4d044a): Shift+F10 / the Menu key: the selected row's menu (as a right-click on it), at
     // the row; false when no row of the tree is selected (a focused search box keeps its own text menu: menukey::openFor)
     bool openContextMenuFromKeyboard() override;
+    // round 190zg-b (K-a11yKeyboard 8571de): the selected file's menu for the command palette
+    juce::PopupMenu contextMenuForPalette (juce::String& title) override
+    {
+        const auto file = getSelectedFile();
+        title = file.existsAsFile() ? file.getFileName() : juce::String();
+        return file.existsAsFile() ? buildFileMenu (file) : juce::PopupMenu();
+    }
     static bool listsFile (const juce::File& file); // whether the Browser lists a file of this type (round 190vh)
     static juce::String nothingFoundText (const juce::String& query, const juce::String& onlyIn = {}); // (round 190td: Live's "No Results" in Clip-launch)
     juce::String narrowedTo (const juce::Array<juce::File>& scope) const; // (round 190ye)

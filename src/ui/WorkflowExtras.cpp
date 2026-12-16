@@ -1219,7 +1219,8 @@ bool dropMidiOnSlot (AudioEngine& engine, const juce::StringArray& files, int tr
 }
 
 // --- #191.6 takes and recorded envelopes -----------------------------------------------------------------------------
-void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::function<void()> edited)
+void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::function<void()> edited,
+                         std::function<void (int channel, bool zoom)> selectInPlaylist)
 {
     const auto& song = engine.getSong();
     juce::PopupMenu menu;
@@ -1227,6 +1228,13 @@ void showPickerItemMenu (AudioEngine& engine, ClipKind kind, int index, std::fun
     {
         const auto name = lynx::utf8text::toJuce (song.channels[(std::size_t) index].name);
         menu.addSectionHeader (name);
+        // round 190zg (ledger rack-0004): FL's channel menu from the Playlist picker has "Select in playlist" (FLEngine_x64
+        // channel-menu handler 0x123bdd0, hint "Hold shift to also zoom on selection"): the channel's clips selected, with
+        // Shift held zoomed on too, as the Patterns version (round 190vt)
+        if (selectInPlaylist)
+            menu.addItem (tr ("Select in playlist"), [index, selectInPlaylist] {
+                selectInPlaylist (index, juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown());
+            });
         menu.addItem (tr ("Delete (its clips and its channel)"), [&engine, index, edited] {
             engine.editSong ([index] (Song& s) { takecleanup::deleteAudioClip (s, index); });
             if (edited)

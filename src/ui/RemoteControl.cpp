@@ -1055,8 +1055,10 @@ juce::PopupMenu multilinkButtonMenu (AudioEngine& engine, const std::function<vo
     if (mlmenu::showsLynxOneStepItems (on))
     {
         menu.addSeparator();
-        menu.addItem (tr ("Link to controller"), [&engine] { engine.multilinkToControllers (false); });
-        menu.addItem (tr ("Override global links"), [&engine] { engine.multilinkToControllers (true); });
+        // (round 190zg, row b7ea35: named apart from FL's "Link to controller..." / "Override global link...", which they
+        // read as near-twins of, like the knob menu's pair renamed by round 190zc)
+        menu.addItem (tr ("Quick link the queued controls (LYNX)"), [&engine] { engine.multilinkToControllers (false); });
+        menu.addItem (tr ("Quick global link the queued controls (LYNX)"), [&engine] { engine.multilinkToControllers (true); });
     }
     return menu;
 }

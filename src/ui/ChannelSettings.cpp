@@ -1,5 +1,6 @@
 #include <optional>
 #include "engine/SafeText.h"
+#include "ui/AccessibilityLynx.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "ui/KeyText.h" // round 190uv (issue #393)
 #include "engine/SafeWrite.h"
@@ -161,6 +162,7 @@ public:
             auto& row = rows[(std::size_t) e];
             row.title.setText (titles[e], juce::dontSendNotification);
             row.title.setFont (theme::font (theme::type::small));
+            row.title.getProperties().set ("lynxFitFloor", 8.0f); // (round 190zg: fr "LFO de volume", de "Lautstärke-LFO" whole)
             addAndMakeVisible (row.title);
             knob (row.amount, e == 0 ? -10.0 : -48.0, e == 0 ? 10.0 : 48.0, 0.01, e == 0 ? " oct" : " st");
             row.amount.setDoubleClickReturnValue (true, 0.0);
@@ -277,6 +279,7 @@ public:
             auto& row = rows[(std::size_t) i];
             row.title.setText (titles[i], juce::dontSendNotification);
             row.title.setFont (theme::font (theme::type::small));
+            row.title.getProperties().set ("lynxFitFloor", 8.0f); // (round 190zg: fr "LFO de volume", de "Lautstärke-LFO" whole)
             addAndMakeVisible (row.title);
             knob (row.amount, -amountRange[i], amountRange[i], 0.01, amountSuffix[i]);
             row.amount.setDoubleClickReturnValue (true, 0.0);
@@ -3606,6 +3609,7 @@ public:
                             + tr ("How fast a cut note fades out: 10 ms (out only, transient no bleeding), 20 ms (transient, generic), 100 ms (smooth), 200 ms (crossfade)"));
         declick.onChange = [this] { apply (&declick); };
         addAndMakeVisible (declick);
+        declick.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
 
         // ---- Playback (form LoopPanel) ----
         knob (startOffsetKnob, startOffsetLabel, TR_NOOP ("Start offset"), TR_NOOP ("Sample start offset"), 0.0, 1.0, 1.0 / 16384.0, 0.0);
@@ -3629,7 +3633,7 @@ public:
         // issue #32 #7: "Fit to tempo" sets exact lengths (16.45 beats for a loop with a tail, 128 for 32 bars)
         stretch.setSkewFactorFromMidPoint (16.0);
         stretch.addMouseListener (&stretchMenu, false);
-        modeLabel.setText (tr ("Mode"), juce::dontSendNotification);
+        modeLabel.setText (trc ("@time stretching: Mode"), juce::dontSendNotification); // (round 190zg: it "Modo")
         addAndMakeVisible (modeLabel);
         for (int i = 0; i < samplerpage::modeItemCount; ++i)
         {
@@ -3642,6 +3646,7 @@ public:
                                   + tr ("How the stretch keeping pitch is computed: General for full mixes and chords, Drums for loops and percussive sounds (attacks kept sharp), Vocal for a single voice or instrument"));
         stretchMethod.onChange = [this] { apply (&stretchMethod); };
         addAndMakeVisible (stretchMethod);
+        stretchMethod.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
 
         // ---- Precomputed effects (form FXPanel) ----
         toggle (removeDc, TR_NOOP ("Remove DC offset"), TR_NOOP ("Center vertically"));
@@ -3754,6 +3759,7 @@ public:
         filterType.addItemList ({ tr ("Low-pass"), tr ("Band-pass"), tr ("High-pass"), tr ("Notch") }, 1);
         filterType.onChange = [this] { apply (&filterType); };
         addAndMakeVisible (filterType);
+        filterType.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         toggle (cut, TR_NOOP ("Cut itself"), nullptr);
         cut.setTooltip (tr ("A new note cuts the previous one (good for hi-hats and 808s)"));
         porta.setButtonText (tr ("Porta")); // (round 190xt, audit UX-channelSettings-B04: translated as the third one)
@@ -3898,9 +3904,19 @@ public:
             g.setColour (theme::colour::textPrimary);
             g.drawText (caption, juce::Rectangle<float> (x0 + scaled (6.0f), r.getY(), w, h), juce::Justification::centredLeft, false);
         }
-        // FL 2026's loop glyph between the loop START and END captions
+        // FL 2026's loop glyph between the loop START and END captions: a small ring with a tick above and below it
+        // (round 190zg, FL capture ref/fl-loopglyph-x8.png; LYNX's Icon::loop read as "( )" there)
         if (! loopGlyph.isEmpty())
-            icons::draw (g, Icon::loop, loopGlyph.toFloat(), theme::colour::textSecondary);
+        {
+            const auto box = loopGlyph.toFloat();
+            const auto c = box.getCentre();
+            const auto r = box.getWidth() * 0.3f, stroke = juce::jmax (1.0f, box.getWidth() * 0.1f);
+            g.setColour (theme::colour::textSecondary);
+            g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, stroke);
+            const auto tick = box.getWidth() * 0.18f;
+            g.fillRect (juce::Rectangle<float> (c.x - stroke * 0.5f, c.y - r - tick, stroke, tick + stroke));
+            g.fillRect (juce::Rectangle<float> (c.x - stroke * 0.5f, c.y + r - stroke, stroke, tick + stroke));
+        }
     }
 
     void resized() override
@@ -3911,9 +3927,14 @@ public:
         groups.clear();
         const auto captionFont = theme::font (juce::jlimit (8.0f, 13.0f, scaled (8.6f)), true);
         const auto textFont = juce::jlimit (9.0f, 17.0f, scaled (12.0f));
-        auto place = [this, captionFont] (juce::Slider& k, juce::Label& label, int x, int y, int labelX, int labelW, int size = 34) {
+        std::vector<juce::Label*> captions; // (round 190zg: their fit rooms, below)
+        auto place = [this, captionFont, &captions] (juce::Slider& k, juce::Label& label, int x, int y, int labelX, int labelW, int size = 34) {
+            captions.push_back (&label);
             k.setBounds (R (x, y, size, size));
             label.setFont (captionFont);
+            // round 190zg: a translated caption longer than its place takes a smaller size (down to 7 px) before a "…"
+            // (ru "СМЕЩЕНИЕ НАЧАЛА", fr "FONDU ENCHAÎNÉ"; Theme's getLabelFont), English draws as before
+            label.getProperties().set ("lynxFitFloor", 7.0f);
             label.setBounds (R (labelX, y + size - 1, labelW, 13));
         };
 
@@ -3941,10 +3962,13 @@ public:
         loadRegionsBox.setBounds (R (140, 75, 128, 21));
         loadMarkersBox.setBounds (R (140, 96, 128, 21));
         declickLabel.setFont (theme::font (textFont));
+        declickLabel.getProperties().set ("lynxFitFloor", juce::jmax (7.0f, textFont * 0.7f)); // (round 190zg: ru, after its 24 units)
         {
             // round 190oo (WG-13): ru "Режим устранения щелчков" was squeezed into 100 units; the caption takes what its
             // translation adds (up to 40 units, the list keeps 112 for "Transient (generic)"), English stays as it was
-            const auto extra = juce::jmin (40, (int) std::ceil ((float) theme::translationExtra (declickLabel.getFont(), { "Declicking mode" }) / scale));
+            // (round 190zg: up to 24 units, not 40: the caption takes a smaller size too, so ru's list keeps "Только выход (без
+            // наложения)" whole on its one line; both shrink before either is cut)
+            const auto extra = juce::jmin (24, (int) std::ceil ((float) theme::translationExtra (declickLabel.getFont(), { "Declicking mode" }) / scale));
             declickLabel.setBounds (R (14, 126, 100 + extra, 23));
             declick.setBounds (R (116 + extra, 126, 152 - extra, 23));
         }
@@ -3952,7 +3976,8 @@ public:
         if (! clipChannel)
             groups.push_back ({ R (7, 168, 268, 79), tr ("Playback"), 0 });
         place (startOffsetKnob, startOffsetLabel, 26, 194, 9, 68);
-        place (loopStartKnob, loopStartLabel, 90, 194, 86, 40);
+        // (round 190zg: START's caption ends before the loop glyph at 121, centred under its knob as FL's: ru "НАЧАЛО" ran into it)
+        place (loopStartKnob, loopStartLabel, 90, 194, 92, 29);
         place (loopEndKnob, loopEndLabel, 128, 194, 130, 30);
         loopGlyph = clipChannel ? juce::Rectangle<int>() : R (121, 227, 10, 10);
         useLoops.setBounds (R (170, 191, 122, 21));
@@ -3964,6 +3989,7 @@ public:
         place (mulKnob, mulLabel, 333, 33, 327, 44, 32);
         place (stretch, stretchLabel, 373, 33, 367, 44, 32);
         modeLabel.setFont (theme::font (textFont, true));
+        modeLabel.getProperties().set ("lynxFitFloor", juce::jmax (7.0f, textFont * 0.7f)); // (round 190zg: de / it / nl "Modus", ru "Режим")
         modeLabel.setBounds (R (410, 31, 40, 23));
         stretchMethod.setBounds (R (450, 31, 96, 23));
 
@@ -4014,6 +4040,16 @@ public:
             cut.setBounds (R (432, 446, 110, 21));
             porta.setBounds (R (432, 468, 110, 21));
             modulationButton.setBounds (R (18, 488, 260, 22));
+        }
+        // round 190zg: centred captions of one row keep 4 px between them: each takes a smaller size (lynxFitFloor) once it
+        // is wider than the distance to its nearest shown neighbour's centre less 4 px (ru "НАЧАЛО СМП" ran into "ДЛИНА")
+        for (auto* a : captions)
+        {
+            auto room = (float) a->getWidth();
+            for (auto* b : captions)
+                if (b != a && b->isVisible() && b->getY() == a->getY())
+                    room = juce::jmin (room, std::abs ((float) (b->getBounds().getCentreX() - a->getBounds().getCentreX())) - 4.0f);
+            a->getProperties().set ("lynxFitRoom", room);
         }
         for (auto* b : { &keepOnDisk, &resampleBox, &loadRegionsBox, &loadMarkersBox, &useLoops, &pingPong, &removeDc, &normalize, &reverse,
                          &polarity, &fadeStereo, &swapStereo, &clip, &cut, &porta })
@@ -5618,8 +5654,11 @@ public:
         }
         // (FL's RANGE caption is the dim one of the strip)
         g.setColour (hot ? colour::textPrimary : joinLeft ? colour::textDisabled : colour::textSecondary);
-        g.setFont (font (type::caption, true));
-        g.drawFittedText (caps (label), caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        // round 190zg: a translated caption longer than its column takes a smaller size, down to 7 px (de "TONHÖHE",
+        // ru "ДИАПАЗОН", pl "PANORAMA" were "TON…", "ДИАП…", "PAN…"); English draws as before
+        const auto text = caps (label);
+        g.setFont (fittedFont (font (type::caption, true), text, (float) caption.toNearestInt().getWidth() - 4.0f)); // (2 px a side: >= 4 px between)
+        g.drawFittedText (text, caption.toNearestInt(), juce::Justification::centred, 1, 1.0f);
     }
 
     void paint (juce::Graphics& g) override
@@ -5679,6 +5718,31 @@ public:
     // two-line captions need the taller knob rows of their page (round 190oo WG-31); a compact knob row is shorter
     bool twoLineRoom() const noexcept { return twoLineCaption && (compactLook || getHeight() >= 70); }
 
+    // round 190zg (sub-round b's K-a11yScreenReader d5a8e4 hook): a screen reader reads the channel window's knobs as
+    // sliders: the name the hint shows, the value as the hint shows it, the range; set as a drag does, the menu opens
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::slider;
+        s.title = [this] { return specOf().name; };
+        s.value = a11y::Value::of (specOf(), getter, [this] (double v) { setter (v); repaint(); });
+        s.showMenu = [this] { ui::showValueMenu (*this, &engine, specOf(), getter(), setter); };
+        return std::make_unique<a11y::Handler> (*this, s);
+    }
+
+    // round 190zg: `base`, or a smaller size of it (in quarter px, down to `floorPx`) that fits `text` into `room` px on
+    // one line: the last step before a "…"
+    static juce::Font fittedFont (const juce::Font& base, const juce::String& text, float room, float floorPx = 7.0f)
+    {
+        const auto width = textcache::stringWidth (base, text);
+        if (width <= room || width <= 0.0f || base.getHeight() <= floorPx)
+            return base;
+        auto h = juce::jmax (floorPx, std::floor (base.getHeight() * room / width * 4.0f) / 4.0f);
+        for (int i = 0; i < 8 && h > floorPx && textcache::stringWidth (base.withHeight (h), text) > room; ++i)
+            h = juce::jmax (floorPx, h - 0.25f);
+        return base.withHeight (h);
+    }
+
     bool captionNeedsTwoLines (float width) const
     {
         const auto text = theme::caps (label);
@@ -5694,9 +5758,21 @@ public:
         const auto fit = textfit::captionFit (textcache::stringWidth (normal, text), (float) box.getWidth(), text.containsChar (' '),
                                               twoLineRoom());
         const auto smallFace = theme::font (9.0f, compactLook);
-        g.setFont (fit == textfit::CaptionFit::normal ? normal : smallFace);
         // every one-line caption shares one centre line, whatever its face
         const bool wraps = fit == textfit::CaptionFit::twoLines &&  textcache::stringWidth (smallFace, text) > (float) box.getWidth();
+        // round 190zg: longer than the 9 px face's line (one line: the text; two lines: its longest word), a smaller size
+        // still, down to 7 px, before a "…" (de "WIEDERHOLEN", ru "ПОДСТРОЙКА", it "RIPETIZIONI" were cut)
+        auto longest = text;
+        if (wraps)
+        {
+            longest = {};
+            for (const auto& word : juce::StringArray::fromTokens (text, " ", {}))
+                if (textcache::stringWidth (smallFace, word) > textcache::stringWidth (smallFace, longest))
+                    longest = word;
+        }
+        const auto face = fit == textfit::CaptionFit::normal ? normal : smallFace;
+        const auto fitted = fit == textfit::CaptionFit::normal ? normal : fittedFont (smallFace, longest, (float) box.getWidth());
+        g.setFont (fitted.getHeight() < face.getHeight() ? fitted : face);
         const auto drawBox = compactLook && ! wraps ? box.withHeight (juce::jmin (box.getHeight(), 13)) : box;
         g.drawFittedText (text, drawBox, compactLook && wraps ? juce::Justification::centredTop : juce::Justification::centred,
                         wraps ? 2 : 1, 1.0f);
@@ -6063,7 +6139,7 @@ public:
                             set (s.channels[(std::size_t) ch], v);
                     });
                 },
-                tr (caption));
+                caption[0] == '@' ? trc (caption) : tr (caption)); // (round 190zg: a short form of its own, "@context: text")
             addAndMakeVisible (*k);
             knobs.push_back (std::move (k));
             return knobs.back().get();
@@ -6320,12 +6396,13 @@ public:
         for (auto* b : { &fullPorta, &pingPong, &fatMode, &mainPitch, &arpSlide })
             addAndMakeVisible (b);
         addAndMakeVisible (arpChord);
+        arpChord.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         // Group
         cut = knob ([this, name] { return countSpec (name() + " - " + tr ("Cut: notes of this channel stop the channels cut by this group"), 
                                                      juce::jmax (99, current() != nullptr ? current()->cutGroup : 0), 0,
                                                      [this] (int g) { return juce::String (cutGroupText (g, channel)); }); },
                     [] (const ChannelDef& d) { return (double) d.cutGroup; }, [] (ChannelDef& d, double v) { d.cutGroup = juce::jmax (0, juce::roundToInt (v)); },
-                    TR_NOOP ("Cut group"));
+                    TR_NOOP ("@cut group knob: Cut group")); // (round 190zg: fr "Gr. coupure")
         cutBy = knob ([this, name] { return countSpec (name() + " - " + tr ("By: this channel is cut by the channels of this group"),
                                                        juce::jmax (99, current() != nullptr ? current()->cutBy : 0), 0,
                                                        [this] (int g) { return juce::String (cutGroupText (g, channel)); }); },
@@ -6362,13 +6439,15 @@ public:
         arpRepeat = knob ([name] { return countSpec (name() + " - " + tr ("Arpeggiator repeat: times the arpeggio plays in an octave before the next one (0: the chord at once)"), 16, 1,
                                                      [] (int i) { return i == 0 ? tr ("Chord") : juce::String (i); }); },
                           [] (const ChannelDef& d) { return (double) d.arp.octaveRepeat; },
-                          [] (ChannelDef& d, double v) { d.arp.octaveRepeat = juce::jlimit (0, 16, juce::roundToInt (v)); }, TR_NOOP ("Repeat"));
+                          [] (ChannelDef& d, double v) { d.arp.octaveRepeat = juce::jlimit (0, 16, juce::roundToInt (v)); }, TR_NOOP ("@arpeggiator knob: Repeat")); // (round 190zg: de "Wdh.", fr "Répét.")
 
         for (auto* b : { &porta, &mono })
             addAndMakeVisible (b);
         addAndMakeVisible (cutSelf);
         addAndMakeVisible (arpDirection);
+        arpDirection.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         addAndMakeVisible (arpTime);
+        arpTime.getProperties().set ("lynxFlCombo", true); // FL's small "▸", the text takes the box (round 190zg)
         refresh();
         engine.addChangeListener (this);
         setSize (preferredWidth, preferredHeight);
@@ -6439,20 +6518,34 @@ public:
         constexpr int gap = 12, panelGap = 6;
         const int row1H = knobH + 54, row2H = 128;
 
+        // round 190zg: a toggle's width from its text (the tick box, its gap, the text: Theme's drawToggleButton), so
+        // Polyphony's Porta and Mono both show whole (Mono was "M..."), as FL's do
+        const auto bodyFont = theme::font (theme::type::body);
+        auto toggleW = [&bodyFont] (const juce::ToggleButton& b) {
+            return 16 + 8 + 2 + juce::GlyphArrangement::getStringWidthInt (bodyFont, b.getButtonText()) + 2;
+        };
         // ---- row 1: Levels adjustment | Polyphony | Time | Tracking ----
         {
             auto top = area.removeFromTop (row1H);
+            // Polyphony takes what its toggles need from Tracking, which keeps room for its four knobs
+            const int trackingRoom = top.getWidth() - (4 * 45 + 12) - 130 - (3 * 45 + 12) - 3 * panelGap;
+            const int polyW = juce::jlimit (130, 130 + juce::jmax (0, trackingRoom - (4 * 45 + 12)), 12 + toggleW (porta) + 4 + toggleW (mono));
             {
                 auto levels = section (top.removeFromLeft (4 * 45 + 12), tr ("Levels adjustment"));
                 row (levels, { pan, volume, modX, modY });
             }
             top.removeFromLeft (panelGap);
             {
-                auto poly = section (top.removeFromLeft (130), tr ("Polyphony"));
+                auto poly = section (top.removeFromLeft (polyW), tr ("Polyphony"));
                 row (poly, { maxPoly, slide });
                 auto toggles = poly.removeFromTop (22);
-                porta.setBounds (toggles.removeFromLeft (64));
+                porta.setBounds (toggles.removeFromLeft (juce::jmin (toggles.getWidth() / 2 + 6, toggleW (porta))));
+                toggles.removeFromLeft (4);
                 mono.setBounds (toggles);
+                // round 190zg: where Tracking leaves no more room (ru "Портаменто" / "Моно"), the texts take a smaller size
+                // (Theme's drawToggleButton, down to 9 px) before a "…"
+                for (auto* b : { &porta, &mono })
+                    b->getProperties().set ("lynxFitFloor", 9.0f);
             }
             top.removeFromLeft (panelGap);
             {
@@ -6476,6 +6569,17 @@ public:
         // ---- row 2: Group | Arpeggiator | Echo delay / fat mode ----
         {
             auto mid = area.removeFromTop (row2H);
+            // round 190zg: the Arpeggiator's boxes column is as wide as its longest item ("Auto (sustain)" was cut), up to
+            // what Echo can give while its seven knobs keep 42 px each
+            int boxesW = 112;
+            {
+                int longest = 0;
+                for (auto* box : { &arpDirection, &arpTime, &arpChord })
+                    for (int i = 0; i < box->getNumItems(); ++i)
+                        longest = juce::jmax (longest, juce::GlyphArrangement::getStringWidthInt (bodyFont, box->getItemText (i)));
+                const int echoSpare = juce::jmax (0, mid.getWidth() - 100 - 256 - 2 * panelGap - 12 - 7 * 42);
+                boxesW = juce::jlimit (112, 112 + echoSpare, longest + 2 + 7 + 6 + 3 + 6); // (text, FL's "▸" and its gaps)
+            }
             {
                 auto group = section (mid.removeFromLeft (100), tr ("Group"));
                 row (group, { cut, cutBy });
@@ -6484,8 +6588,8 @@ public:
             }
             mid.removeFromLeft (panelGap);
             {
-                auto arp = section (mid.removeFromLeft (256), tr ("Arpeggiator"));
-                auto boxes = arp.removeFromLeft (112);
+                auto arp = section (mid.removeFromLeft (256 + boxesW - 112), tr ("Arpeggiator"));
+                auto boxes = arp.removeFromLeft (boxesW);
                 arpDirection.setBounds (boxes.removeFromTop (22));
                 boxes.removeFromTop (4);
                 arpTime.setBounds (boxes.removeFromTop (22));
@@ -7093,8 +7197,10 @@ public:
         }
         g.drawEllipse (led.reduced (0.5f), 1.0f);
         g.setColour (over || down ? colour::textPrimary : colour::textSecondary);
-        g.setFont (font (type::caption, true));
-        g.drawFittedText (caps (getButtonText()), juce::Rectangle<int> (0, (int) FrameKnob::headerCaptionTop, getWidth(), 10), juce::Justification::centred, 1, 1.0f);
+        // (round 190zg: pt-BR "LIGADO" takes a smaller size rather than "LIGA…": FrameKnob::fittedFont)
+        const auto text = caps (getButtonText());
+        g.setFont (FrameKnob::fittedFont (font (type::caption, true), text, (float) getWidth()));
+        g.drawFittedText (text, juce::Rectangle<int> (0, (int) FrameKnob::headerCaptionTop, getWidth(), 10), juce::Justification::centred, 1, 1.0f);
     }
 };
 
@@ -7130,7 +7236,7 @@ public:
                             set (s, ch, v);
                     });
                 },
-                tr (caption));
+                caption[0] == '@' ? trc (caption) : tr (caption)); // (round 190zg: a short form of its own, "@context: text")
             addAndMakeVisible (*k);
             header.push_back (std::move (k));
         };
@@ -7140,7 +7246,7 @@ public:
                         return s;
                     },
                     [] (const ChannelDef& d) { return (double) d.pan; }, [] (Song& s, int ch, double v) { s.channels[(std::size_t) ch].pan = (float) v; },
-                    TR_NOOP ("Pan"));
+                    TR_NOOP ("@channel header: Pan")); // (round 190zg: pl "PANORAMA" was cut in FL's column at 7 px)
         headerKnob ([this, name] {
                         auto s = ui::percentSpec (name() + " - " + tr ("Volume"), 0.78);
                         s.target = AutomationTarget { AutomationTargetKind::channelVolume, channel };
@@ -7197,9 +7303,11 @@ public:
             track.digitBox = true;
             // issue #466 (round 190wm): the box shows the number only, as FL's TRACK box (round 190rs G-04 meant the
             // insert's name for the hint bar, where it stays)
-            track.boxText = [this] (double v) {
+            // round 190zg: routed to the Master, FL's box shows "---" (FL 2026 capture: "808 Kick (Master)"); the hint
+            // bar and the title still name the Master
+            track.boxText = [] (double v) {
                 const auto t = juce::roundToInt (v);
-                return t == 0 ? tr ("Master") : juce::String (t);
+                return t == 0 ? juce::String ("---") : juce::String (t);
             };
             track.doubleClicked = [this] {
                 if (channel < (int) engine.getSong().channels.size() && openMixerInsertHandler())

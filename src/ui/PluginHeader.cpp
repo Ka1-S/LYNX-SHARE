@@ -384,7 +384,7 @@ void PresetBar::paint (juce::Graphics& g, juce::Colour accent) const
     skin::valuePlate (g, rPreset, radius::md);
     if (hovered == Part::preset)
     {
-        g.setColour (accent.withAlpha (0.5f));
+        g.setColour (accent.withAlpha (theme::alpha::line));
         g.drawRoundedRectangle (rPreset.reduced (0.5f), radius::md, 1.0f);
     }
     const auto label = presetLabel();

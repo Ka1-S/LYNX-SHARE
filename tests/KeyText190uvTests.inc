@@ -32,10 +32,6 @@ const Allowed allowed[] = {
     { "Zoom keys: LYNX's anchor, and Shift+5 again goes back (LYNX)", true },
     { "Ctrl+V pastes files copied in the file manager (LYNX)", true },
     // the keys a window reads itself (not key-map actions; Ctrl there is ⌘ on a Mac: the code reads the command key)
-    { "Cut the selection (Ctrl+X)", false },          // audio editor
-    { "Copy the selection (Ctrl+C)", false },
-    { "Paste at the cursor, or over the selection (Ctrl+V)", false },
-    { "Keep only the selection (Ctrl+Del)", false }, // (round 190yq: Edison's Trim key, read by the audio editor)
     { "Copy the reference audio first (Ctrl+C in any audio editor), then open Match spectrum.", false },
     { "Ctrl+F finds a setting on every page and outlines it; Enter goes to the next match.", false }, // Settings window
     { "Find a setting (Ctrl+F)", false },
@@ -45,9 +41,9 @@ const Allowed allowed[] = {
     { "Pen: drag draws the curve freehand, thinned when you let go  [Select tool] drag selects points  [Del] deletes them  [Ctrl+C/V] copy, paste", false },
     { "Range on one automation lane: Delete, Ctrl+X / C / V, Ctrl+B duplicates; right-click for more; Esc clears it", false },
     { "Range on {0} track(s): Delete, Ctrl+X / C / V, Ctrl+B duplicates, Ctrl+E splits; right-click for more; Esc clears it", false },
-    { "Edit (Ctrl+E here): the typing keys write notes at the cursor; off, they only play", false }, // tracker
-    { "Keys: Z-M / Q-P notes (the typing keyboard), 1 OFF, 0-9 A-F values, Del clear, Insert / Backspace rows, Tab next track, Ctrl+Up/Down transpose, {0} play", false }, // (round 190yv: the play key from the key map)
     { "Apply (Ctrl+Enter)", false }, // video effect editors
+    // (round 190zg-b: Alt+V is now also the Audio editor's Paste replace, Edison's; the Piano roll reads its own Alt+V)
+    { "Ghost notes: show the other channels' notes (Alt+V) and, outlined, this channel's notes in the clips playing at the same time; double right-click one to edit its channel; Ctrl+Alt+V makes them editable", false },
     // the Clip-launch layout's own fixed keys (core/SessionKeys.h; MIDI Map Mode's has none on a Mac: oskeysui::withoutMacMidiMapKey)
     { "MIDI Map Mode: click an element, then move a control on your MIDI device (Ctrl+M ends it)", false },
     { "Key Map Mode: click an element, then press a computer key (Ctrl+K ends it)", false },
