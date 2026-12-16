@@ -15315,3 +15315,16 @@ countries: kr
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "오디오 에디터에서 Ctrl+Z와 Ctrl+Alt+Z는 LYNX의 다른 곳에서 대체 실행 취소 모드가 정한 동작을 합니다 (켜짐: Ctrl+Z로 한 단계 뒤로). 꺼짐은 FL Studio의 Edison과 같습니다: Ctrl+Z가 실행 취소와 다시 실행을 전환합니다. 스위치는 여기에만 있습니다."
 "Undo for large samples on at start (LYNX)" = "큰 샘플의 실행 취소를 시작할 때 켬 (LYNX)"
 "The audio editor starts with Edit › Enable undo for large samples ticked (the undo history has a memory cap). Off, as in FL Studio's Edison: it starts unticked, and an edit of a sample over 16 MiB clears the history. Also in the audio editor's Edit menu, for the session." = "오디오 에디터는 편집 › 큰 샘플에도 실행 취소 사용이 체크된 상태로 시작합니다 (실행 취소 기록에는 메모리 한도가 있습니다). 꺼짐은 FL Studio의 Edison과 같습니다: 체크 없이 시작하고, 16 MiB가 넘는 샘플을 편집하면 기록이 지워집니다. 오디오 에디터의 편집 메뉴에도 있습니다 (세션 동안)."
+"Measured with noise (the clicks came back too quietly): {0} samples ({1} ms) round trip, loop level {2} dB." = "노이즈로 측정했습니다(클릭이 너무 작게 돌아옴): 왕복 지연 {0}샘플({1} ms), 루프 레벨 {2} dB."
+"Nothing came back, not even the noise. Connect the output to the input (cable or loopback) and try again. Nothing was stored." = "아무것도 돌아오지 않았습니다(노이즈도). 출력을 입력에 연결(케이블 또는 루프백)한 뒤 다시 시도하세요. 저장된 것은 없습니다."
+"No click came back clearly: measuring with a quiet noise for 3 seconds..." = "클릭이 뚜렷하게 돌아오지 않았습니다: 작은 노이즈로 3초 동안 측정하는 중..."
+"As the device opened:" = "장치를 열 때:"
+"Connect the ping output to the ping input with a cable (or a loopback in your interface's mixer) and turn your speakers down: LYNX SHARE plays 8 clicks and times their way back, then a quiet noise if they come back too quietly. The result is kept for this driver, device, sample rate and buffer size." = "핑 출력을 케이블(또는 인터페이스 믹서의 루프백)로 핑 입력에 연결하고 스피커 소리를 줄이세요: LYNX SHARE가 클릭을 8번 재생해 돌아오는 시간을 재고, 너무 작게 돌아오면 이어서 작은 노이즈를 재생합니다. 결과는 이 드라이버, 장치, 샘플 레이트, 버퍼 크기별로 저장됩니다."
+"Measure again whenever the device opens" = "장치를 열 때마다 다시 측정"
+"For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "계속 연결해 두는 루프백용: 왕복 지연은 드라이버가 시작할 때마다 조금씩 달라질 수 있습니다. 장치를 연 뒤 1초 후 핑 출력에서 클릭(과 노이즈)을 재생합니다."
+"Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "측정 안 됨: 드라이버는 실제 지연보다 적게 보고하는 경우가 많아 테이크가 몇 ms 늦게 놓일 수 있습니다. 출력에서 입력으로 케이블(또는 루프백)을 연결해 왕복 지연을 측정하세요."
+"ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL은 어떤 장치와도 작동하지만 프로그램마다 장치를 기억합니다: 아무 소리도 들리지 않으면 \"드라이버 설정...\"을 열고 거기서 인터페이스를 켜세요(나머지는 끄세요)."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "숨긴 플러그인 표시"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "펜: 드래그로 커브를 자유롭게 그리기  (Linux: Alt+드래그로 창이 움직이면 창 관리자의 이동 키를 Super로 설정)"

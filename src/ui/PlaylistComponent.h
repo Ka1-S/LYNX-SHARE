@@ -1466,6 +1466,14 @@ private:
     // headerInsert: the insert S / volume / pan / "+FX" act on (simpleInsert, or the borrowed insert in the Simple
     // headers), -1 none. The targets are built once per published song (the engine's publish count).
     int headerInsert (int track) const;
+public:
+    // issue #514 (round 190zn-B): a header's volume / pan knob as a LYNX control (its right-click menu: Create automation
+    // clip...); headerLevelAt: 0 none, 1 volume, 2 pan; headerLevelMenus counts the menus shown (checks)
+    int headerLevelAt (int track, juce::Point<int> p) const;
+    ui::ValueSpec headerLevelSpec (int track, bool pan) const;
+    bool headerLevelMenu (int track, juce::Point<int> p);
+    int headerLevelMenus = 0;
+private:
     const simplehdr::HeaderTarget& headerTarget (int track) const;
     juce::Rectangle<int> trackSharedMark (int track) const; // the "shared" mark left of M (empty: none)
     mutable std::vector<simplehdr::HeaderTarget> headerTargetList;
@@ -1630,6 +1638,10 @@ private:
     int spotPointAt (const CurveSpot& s, juce::Point<int> p) const;
     bool nearLaneLine (const CurveSpot& s, juce::Point<int> p) const; // within 5 px of an automation lane's line
     static bool penModifier (bool lane, juce::ModifierKeys mods);    // Alt on a clip's curve, Ctrl in a lane
+    // issue #515 (round 190zn-B): whether a press at `p` with `mods` starts the pen (the press, the cursor and the hint ask
+    // the same: on a point Alt moves it without snap and on a tension handle bends the segment, as before, so the pencil
+    // shows only where a stroke really starts)
+    bool penStartsAt (const CurveSpot& spot, juce::Point<int> p, juce::ModifierKeys mods) const;
     bool pointMouseDown (const juce::MouseEvent& e, int clipHit); // true: handled
     void pointMouseDrag (const juce::MouseEvent& e);
     void pointMouseUp (const juce::MouseEvent& e);

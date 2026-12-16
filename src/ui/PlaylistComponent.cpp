@@ -120,6 +120,7 @@
 #include "core/MidiDrop.h"
 #include "ui/ExportDialog.h"
 #include "ui/MixerComponent.h"
+#include "ui/ValueControl.h" // issue #514 (round 190zn-B)
 #include "engine/Text.h"
 #include "ui/BrowserComponent.h"
 #include "ui/PluginDropUi.h"
@@ -7532,6 +7533,11 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
         // track's mixer insert. Round 190oo (CS-24): an FL track's Simple header acts on the insert its clips play through
         // (core/SimpleHeaderTarget.h); its M stays the Playlist track's mute (the code after this block, with FL's Shift /
         // Alt / Ctrl clicks), so muting it never silences the other tracks on that insert
+        // issue #514 (round 190zn-B): a right-click on a header's volume knob (or bar) or pan knob opens the menu every LYNX
+        // control has (FL's control menu: Create automation clip, Link to controller, Type in value...), for the volume /
+        // pan of the insert the header acts on, as the Mixer strip's fader and pan knob do
+        if (flmods::popup (e.mods) && headerLevelMenu (track, e.getPosition()))
+            return;
         const auto borrowedLed = simpleHeaders && onLed && ! headerTarget (track).own;
         if (const auto insert = headerInsert (track);
             insert > 0 && ! borrowedLed && ! flmods::popup (e.mods) && ! (! simpleHeaders && onLed && flmods::ctrl (e.mods)))
@@ -11230,6 +11236,49 @@ int PlaylistComponent::headerInsert (int track) const
         return simpleInsert (track); // (the linked headers: their own insert only)
     const auto insert = headerTarget (track).insert;
     return insert > 0 && insert < (int) engine.getSong().mixer.size() ? insert : -1;
+}
+
+// issue #514 (round 190zn-B): the header's volume / pan control as a LYNX control (the Mixer strip's specs: its name, the dB
+// / L-C-R text, the insert's automation target); 0 = none at `p`, 1 = the volume, 2 = the pan
+int PlaylistComponent::headerLevelAt (int track, juce::Point<int> p) const
+{
+    if (headerInsert (track) <= 0 || noteedit::isFoldedAway (engine.getSong(), track))
+        return 0;
+    if (trackPan (track).expanded (2).contains (p))
+        return 2;
+    return trackVolume (track).expanded (0, 4).contains (p) ? 1 : 0;
+}
+
+ui::ValueSpec PlaylistComponent::headerLevelSpec (int track, bool pan) const
+{
+    const auto insert = headerInsert (track);
+    const auto& mixer = engine.getSong().mixer;
+    const auto name = insert > 0 && insert < (int) mixer.size() ? lynx::utf8text::toJuce (mixer[(std::size_t) insert].name) : juce::String();
+    auto spec = pan ? ui::panSpec (name + " - " + tr ("Pan")) : ui::faderSpec (name + " - " + tr ("Volume"), unityFader);
+    spec.target = AutomationTarget { pan ? AutomationTargetKind::mixerPan : AutomationTargetKind::mixerVolume, insert };
+    return spec;
+}
+
+bool PlaylistComponent::headerLevelMenu (int track, juce::Point<int> p)
+{
+    const auto which = headerLevelAt (track, p);
+    const auto insert = headerInsert (track);
+    if (which == 0 || insert <= 0 || insert >= (int) engine.getSong().mixer.size())
+        return false;
+    const auto pan = which == 2;
+    const auto& m = engine.getSong().mixer[(std::size_t) insert];
+    ++headerLevelMenus;
+    ui::showValueMenu (*this, &engine, headerLevelSpec (track, pan), pan ? m.pan : m.volume, [this, insert, pan] (double v) {
+        if (insert < (int) engine.getSong().mixer.size())
+            engine.editLevels ([insert, pan, v = (float) v] (Song& s) {
+                if (pan)
+                    s.mixer[(std::size_t) insert].pan = juce::jlimit (-1.0f, 1.0f, v);
+                else
+                    s.mixer[(std::size_t) insert].volume = juce::jlimit (0.0f, 1.0f, v);
+            });
+        repaint (0, tracksTop(), headerWidth, getHeight() - tracksTop());
+    });
+    return true;
 }
 
 // Round 190oo (CS-24): a small link mark left of M (and of an audio track's arm / input buttons) when the insert the
@@ -17755,8 +17804,8 @@ void PlaylistComponent::updateCursor (juce::ModifierKeys mods)
         return;
     }
     // issue #207 (round 190lw): Alt held over an automation clip's curve, Ctrl over an automation lane: the pen
-    if (const auto spot = curveSpotAt (p); spot.valid() && penModifier (spot.track >= 0, mods) && ! (spot.track >= 0 && drawmode::isOn())
-        && (tools.getTool() == EditTool::pencil || tools.getTool() == EditTool::brush || tools.getTool() == EditTool::lasso))
+    // (issue #515, round 190zn-B: only where a press starts the pen; on a point or a tension handle the cursor says what it does)
+    if (const auto spot = curveSpotAt (p); penStartsAt (spot, p, mods))
     {
         setMouseCursor (editorCursor (gesture::Cursor::draw));
         return;
@@ -17817,9 +17866,14 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
     };
 
     // issue #207 (round 190lw): the pen's modifier held over a curve
-    if (const auto spot = curveSpotAt (p); spot.valid() && penModifier (spot.track >= 0, mods))
+    if (const auto spot = curveSpotAt (p); spot.valid() && penModifier (spot.track >= 0, mods) && (penStartsAt (spot, p, mods) || spot.track >= 0))
     {
         hint.text = tr ("Pen: drag draws the curve freehand, thinned when you let go  [Select tool] drag selects points  [Del] deletes them  [Ctrl+C/V] copy, paste");
+       #if JUCE_LINUX || JUCE_BSD
+        // issue #515 (round 190zn-B): many Linux window managers move the window on Alt+drag, and LYNX never sees the stroke
+        if (spot.track < 0)
+            hint.text = tr ("Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)");
+       #endif
         return hint;
     }
 
@@ -17949,6 +18003,7 @@ ui::Hint PlaylistComponent::hintAt (juce::Point<int> p)
                         : h.volume ? tr ("Volume: drag to change it, hold Shift for fine steps, double-click for 0 dB")
                         : h.pan    ? tr ("Pan: drag up or down, hold Shift for fine steps, double-click to center")
                                    : tr ("Effects: click to open this track's effects");
+        hint.hasMenu = hint.automatable = h.volume || h.pan; // (issue #514, round 190zn-B: [RMB] the control menu, automatable)
         if (h.volume)
             hint.value = juce::String (juce::Decibels::gainToDecibels (m.volume / unityFader), 1) + " dB";
         else if (h.pan)

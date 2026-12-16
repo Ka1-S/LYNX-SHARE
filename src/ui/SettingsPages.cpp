@@ -1426,7 +1426,7 @@ public:
                                                                  &outputBox, &inputLabel, &inputBox, &rateLabel, &rateBox, &bufferLabel, &bufferBox,
                                                                  &bufferNote, &panelButton, &testButton, &status, &ioLatency, &load, &outputChannels, &realtime, &recordInput, &recordNote, &inputChannels,
                                                                  &formatLabel, &formatBox, &takeNames, &latencyTitle, &latencyText, &pingOutLabel, &pingOutBox,
-                                                                 &pingInLabel, &pingInBox, &measureButton, &pingNote, &useMeasured, &offsetLabel, &offsetSlider, &offsetNote,
+                                                                 &pingInLabel, &pingInBox, &measureButton, &pingNote, &useMeasured, &measureOnOpen, &offsetLabel, &offsetSlider, &offsetNote,
                                                                  &mixerTitle, &metronomeTrackLabel, &metronomeTrackBox, &metronomeTrackNote, &playTruncated, &resetPlugins,
                                                                  &autoClose, &safeOverloads, &cpuTitle, &threadGenerators, &threadMixer, &smartDisableAll, &smartDisableNew, &renderAhead, &resamplingLabel, &resamplingBox, &resamplingNote })
             add (*c);
@@ -1584,12 +1584,13 @@ private:
         formatBox.setBounds (r.row (formatLabel, 320));
         takeNames.setBounds (r.full (24));
         r.section (latencyTitle);
-        latencyText.setBounds (r.full (50));
+        latencyText.setBounds (r.full (66)); // (round 190zn: three lines with the "not measured" hint)
         pingOutBox.setBounds (r.row (pingOutLabel, 260));
         pingInBox.setBounds (r.row (pingInLabel, 260));
         measureButton.setBounds (r.indented().withWidth (240));
-        pingNote.setBounds (r.full (48).translated (0, -2));
+        pingNote.setBounds (r.full (64).translated (0, -2)); // (round 190zn: one line longer)
         useMeasured.setBounds (r.full (24));
+        measureOnOpen.setBounds (r.full (24)); // (round 190zn)
         offsetSlider.setBounds (r.row (offsetLabel, 200));
         offsetNote.setBounds (r.full (32).translated (0, -3));
         r.section (cpuTitle); // (FL's order: Input / output, CPU, Mixer)
@@ -1830,7 +1831,10 @@ private:
             return;
         }
         const auto rate = device->getCurrentSampleRate();
-        const auto latency = prefs::bufferLatencyMs (device->getOutputLatencyInSamples() + device->getCurrentBufferSizeSamples(), rate);
+        // round 190zn (190zm finding 3): the driver's figures as the engine counts them. They hold the buffer already
+        // (ASIO by its rule, JUCE's WASAPI and CoreAudio add it): one more buffer per direction showed ASIO4ALL at 256
+        // samples with a 36.8 ms round trip while takes were moved by 25.2 ms (measured: 29.4)
+        const auto latency = prefs::bufferLatencyMs (device->getOutputLatencyInSamples(), rate);
         status.setText (tr ("{0} is running: {1} Hz, output latency {2} ms",
                             { device->getName(), juce::String ((int) rate), juce::String (latency, 1) }),
                         juce::dontSendNotification);
@@ -1840,9 +1844,9 @@ private:
         if (device->getActiveInputChannels().countNumberOfSetBits() > 0)
         {
             const auto l = engine.currentLatency();
-            const auto inMs = prefs::bufferLatencyMs (device->getInputLatencyInSamples() + device->getCurrentBufferSizeSamples(), rate);
-            // (the driver's case: the two figures shown, each with its buffer, as the measured ping counts them)
-            const auto tripMs = l.measured >= 0 ? 1000.0 * l.measured / juce::jmax (1.0, rate) : inMs + latency;
+            const auto inMs = prefs::bufferLatencyMs (device->getInputLatencyInSamples(), rate);
+            // (the driver's case: the two figures added, as takes::Latency::roundTrip counts them)
+            const auto tripMs = 1000.0 * l.roundTrip() / juce::jmax (1.0, rate);
             ioLatency.setText (tr ("Input latency {0} ms", { juce::String (inMs, 1) }) + juce::String::fromUTF8 ("   \xc2\xb7   ")
                                    + (l.measured >= 0 ? tr ("round trip {0} ms (measured)", { juce::String (tripMs, 1) })
                                                       : tr ("round trip {0} ms (driver's figures)", { juce::String (tripMs, 1) })),
@@ -1899,21 +1903,44 @@ private:
     }
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
+    // the words of a ping's result (round 190zn: the noise's too)
+    juce::String describePing (const takes::LatencyPing::Result& r) const
+    {
+        const auto ms = juce::String (1000.0 * r.samples / juce::jmax (1.0, sampleRate()), 2);
+        if (r.ok && r.method == takes::LatencyPing::Method::noise)
+            return tr ("Measured with noise (the clicks came back too quietly): {0} samples ({1} ms) round trip, loop level {2} dB.",
+                       { juce::String (r.samples), ms, juce::String (juce::Decibels::gainToDecibels (r.peak, -200.0f), 1) });
+        if (r.ok)
+            return tr ("Measured: {0} samples ({1} ms) round trip, {2} of {3} clicks, level {4} dB.",
+                       { juce::String (r.samples), ms, juce::String (r.found), juce::String (r.sent), juce::String (juce::Decibels::gainToDecibels (r.peak, -100.0f), 1) });
+        if (r.method == takes::LatencyPing::Method::noise || r.problem == "no signal")
+            return tr ("Nothing came back, not even the noise. Connect the output to the input (cable or loopback) and try again. Nothing was stored.");
+        if (r.problem == "unstable")
+            return tr ("The clicks came back at different times ({0} samples apart): the driver is not stable at this buffer size. Nothing was stored.",
+                       { juce::String (r.spread) });
+        return tr ("Only {0} of {1} clicks came back: raise the input level or use a cable loopback. Nothing was stored.",
+                   { juce::String (r.found), juce::String (r.sent) });
+    }
     void timerCallback() override
     {
         updateStatus();
         if (measuring && ! engine.isPinging())
         {
             measuring = false;
-            const auto r = engine.finishLatencyPing();
-            pingResult = r.ok ? tr ("Measured: {0} samples ({1} ms) round trip, {2} of {3} clicks, level {4} dB.",
-                                    { juce::String (r.samples), juce::String (1000.0 * r.samples / juce::jmax (1.0, sampleRate()), 2), juce::String (r.found),
-                                      juce::String (r.sent), juce::String (juce::Decibels::gainToDecibels (r.peak, -100.0f), 1) })
-                              : r.problem == "no signal" ? tr ("No click came back. Connect the output to the input (cable or loopback) and try again.")
-                              : r.problem == "unstable"  ? tr ("The clicks came back at different times ({0} samples apart): the driver is not stable at this buffer size. Nothing was stored.",
-                                                               { juce::String (r.spread) })
-                                                         : tr ("Only {0} of {1} clicks came back: raise the input level or use a cable loopback. Nothing was stored.",
-                                                               { juce::String (r.found), juce::String (r.sent) });
+            pingResult = describePing (engine.finishLatencyPing());
+            refreshRecording();
+        }
+        else if (measuring && engine.isPingPlayingNoise() && ! showingNoise)
+        {
+            showingNoise = true; // (round 190zn)
+            pingResult = tr ("No click came back clearly: measuring with a quiet noise for 3 seconds...");
+            refreshRecording();
+        }
+        // round 190zn: the ping the engine ran by itself as the device opened ("Measure again whenever the device opens")
+        if (const auto ended = engine.lastPingAfterOpenMs(); ended != 0 && ended != pingAfterOpenSeen)
+        {
+            pingAfterOpenSeen = ended;
+            pingResult = tr ("As the device opened:") + " " + describePing (engine.lastPingAfterOpen());
             refreshRecording();
         }
     }
@@ -1981,11 +2008,22 @@ private:
                 return;
             }
             measuring = true;
+            showingNoise = false;
             pingResult = tr ("Measuring... (8 clicks)");
             refreshRecording();
         };
+        // (round 190zn: the noise when the clicks come back too quietly)
         styleNote (pingNote, tr ("Connect the ping output to the ping input with a cable (or a loopback in your interface's mixer) and turn your speakers "
-                                 "down: LYNX SHARE plays 8 clicks and times their way back. The result is kept for this driver, device, sample rate and buffer size."));
+                                 "down: LYNX SHARE plays 8 clicks and times their way back, then a quiet noise if they come back too quietly. The result is "
+                                 "kept for this driver, device, sample rate and buffer size."));
+        styleToggle (measureOnOpen, tr ("Measure again whenever the device opens"));
+        measureOnOpen.setTooltip (tr ("For a loopback that stays connected: the round trip can change a little each time a driver starts. "
+                                      "Plays the clicks (and the noise) on the ping output a second after the device opens."));
+        measureOnOpen.onClick = [this] {
+            auto s = engine.getRecordingSettings();
+            s.measureOnOpen = measureOnOpen.getToggleState();
+            engine.setRecordingSettings (s);
+        };
         styleToggle (useMeasured, tr ("Use the measured round trip instead of the driver's figures"));
         useMeasured.onClick = [this] {
             auto s = engine.getRecordingSettings();
@@ -2013,6 +2051,7 @@ private:
         formatBox.setSelectedId (s.format == takes::SampleFormat::float32 ? 2 : s.format == takes::SampleFormat::pcm16 ? 3 : 1, juce::dontSendNotification);
         takeNames.setToggleState (s.trackTakeNames, juce::dontSendNotification);
         useMeasured.setToggleState (s.useMeasured, juce::dontSendNotification);
+        measureOnOpen.setToggleState (s.measureOnOpen, juce::dontSendNotification);
         offsetSlider.setValue (s.manualOffset, juce::dontSendNotification);
 
         pingOutBox.clear (juce::dontSendNotification);
@@ -2044,6 +2083,11 @@ private:
         if (l.pdc != 0)
             text += ", " + tr ("plugin delay compensation {0}", { juce::String (l.pdc) });
         text += ".";
+        // round 190zn (190zm finding 1): drivers leave out part of the way (ASIO4ALL ~4 ms on a USB interface, Windows
+        // Audio far more), and without a loopback nothing can measure it
+        if (l.measured < 0 && pingResult.isEmpty())
+            text += " " + tr ("Not measured: drivers often report less than the real delay, so takes can land a few ms late. "
+                              "Measure the round trip with a cable (or loopback) from an output to an input.");
         if (pingResult.isNotEmpty())
             text += "\n" + pingResult;
         latencyText.setText (text, juce::dontSendNotification);
@@ -2090,6 +2134,11 @@ private:
             case prefs::DriverKind::directSound:
                 return tr ("Old Windows audio path with high latency. Use it only when the others fail.");
             case prefs::DriverKind::asio:
+                // round 190zn (190zm finding 6): ASIO4ALL keeps its device choice per program (per exe path): a new install
+                // of LYNX SHARE starts on whatever it picks, often not the interface
+                if (device != nullptr && device->getName().containsIgnoreCase ("ASIO4ALL"))
+                    return tr ("ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open "
+                               "\"Driver settings...\" and switch your interface on there (and the others off).");
                 return tr ("Low-latency drivers. LYNX ASIO, FL Studio ASIO and ASIO4ALL work with any device; a manufacturer's ASIO driver works with its own device.");
             case prefs::DriverKind::lynxAsio:
                 if (platform::runningPackaged()) // the Store build: the package folder moves with every update
@@ -2128,7 +2177,9 @@ private:
     SectionTitle latencyTitle { tr ("Recording latency compensation") };
     juce::Label formatLabel, latencyText, pingOutLabel, pingInLabel, pingNote, offsetLabel, offsetNote;
     juce::ComboBox formatBox, pingOutBox, pingInBox;
-    juce::ToggleButton takeNames, useMeasured;
+    juce::ToggleButton takeNames, useMeasured, measureOnOpen; // (measureOnOpen: round 190zn)
+    bool showingNoise = false;            // (round 190zn) the ping's noise is shown as playing
+    juce::uint32 pingAfterOpenSeen = 0;   // (round 190zn) the device-open ping last shown
     juce::TextButton measureButton { tr ("Measure the round trip") };
     juce::Slider offsetSlider;
     bool measuring = false;

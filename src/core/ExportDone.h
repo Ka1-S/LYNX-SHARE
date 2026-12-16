@@ -25,4 +25,8 @@ inline bool& window() noexcept
 }
 // The app plays the chime (bound by Main.cpp to its engine's preview voice); empty in tests and off-screen runs
 inline std::function<void()> playSound;
+// Round 190zn (issue #517: a freeze during an export lost the work since the last save): the app writes a backup copy
+// of the project as an export starts, when it has changes and backups are on (bound by the main window to its backup,
+// MainComponent::backupBeforeExport; message thread); empty in tests and off-screen runs
+inline std::function<void()> beforeExport;
 } // namespace lynx::exportdone

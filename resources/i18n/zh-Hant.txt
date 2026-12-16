@@ -15314,3 +15314,16 @@ countries: tw hk mo
 "In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "在音訊編輯器中，Ctrl+Z 和 Ctrl+Alt+Z 的作用與替代復原模式在 LYNX 其他地方賦予它們的相同 (開：Ctrl+Z 後退一步)。關：與 FL Studio 的 Edison 相同，Ctrl+Z 在復原和重做之間切換。只有這裡有開關。"
 "Undo for large samples on at start (LYNX)" = "啟動時開啟大型取樣復原 (LYNX)"
 "The audio editor starts with Edit › Enable undo for large samples ticked (the undo history has a memory cap). Off, as in FL Studio's Edison: it starts unticked, and an edit of a sample over 16 MiB clears the history. Also in the audio editor's Edit menu, for the session." = "音訊編輯器啟動時勾選 編輯 › 為大型取樣啟用復原 (復原歷史有記憶體上限)。關：與 FL Studio 的 Edison 相同，啟動時不勾選，編輯超過 16 MiB 的取樣會清除歷史。也在音訊編輯器的編輯選單中，僅限本次工作階段。"
+"Measured with noise (the clicks came back too quietly): {0} samples ({1} ms) round trip, loop level {2} dB." = "已用雜訊測量（咔嗒聲返回太弱）：往返延遲 {0} 個取樣（{1} ms），迴路電平 {2} dB。"
+"Nothing came back, not even the noise. Connect the output to the input (cable or loopback) and try again. Nothing was stored." = "什麼都沒有返回，連雜訊也沒有。請將輸出連接到輸入（纜線或環回）後重試。未儲存任何內容。"
+"No click came back clearly: measuring with a quiet noise for 3 seconds..." = "沒有清晰的咔嗒聲返回：正在用輕微雜訊測量 3 秒..."
+"As the device opened:" = "開啟裝置時："
+"Connect the ping output to the ping input with a cable (or a loopback in your interface's mixer) and turn your speakers down: LYNX SHARE plays 8 clicks and times their way back, then a quiet noise if they come back too quietly. The result is kept for this driver, device, sample rate and buffer size." = "用纜線（或音訊介面混音器中的環回）將 Ping 輸出連接到 Ping 輸入，並調低喇叭音量：LYNX SHARE 會播放 8 次咔嗒聲並計時其返回，若返回太弱，接著播放一段輕微雜訊。結果依此驅動程式、裝置、取樣率和緩衝區大小儲存。"
+"Measure again whenever the device opens" = "每次開啟裝置時重新測量"
+"For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "適用於一直連接的環回：每次驅動程式啟動時往返延遲可能略有變化。在裝置開啟一秒後，在 Ping 輸出上播放咔嗒聲（和雜訊）。"
+"Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "未測量：驅動程式回報的延時常常小於實際延時，因此錄音片段可能晚幾毫秒。請用從輸出到輸入的纜線（或環回）測量往返延遲。"
+"ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL 適用於任何裝置，但會為每個程式記住其裝置：如果聽不到聲音，請開啟\"驅動程式設定...\"，在其中開啟你的音訊介面（並關閉其他裝置）。"
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "顯示隱藏的外掛"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "畫筆：拖曳徒手繪製曲線  （Linux：若 Alt+拖曳會移動視窗，請把視窗管理員的移動鍵設為 Super）"

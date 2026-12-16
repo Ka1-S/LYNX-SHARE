@@ -17876,6 +17876,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlPaths124Tests.inc"
 #include "Auto125Tests.inc"
 #include "Rec170dTests.inc"
+#include "Rec190znTests.inc" // round 190zn: the ping's noise, MIDI input times
 #include "Rec177dTests.inc"
 #include "Pain177dTests.inc"
 #include "Mixer177dTests.inc"
@@ -18597,3 +18598,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Dspq190zjTests.inc" // round 190zj (sub-round dspq): DX10 FL calls, Patcher generator gains (revision 21)
 #include "Keys190zgbTests.inc" // round 190zg-b (0.1.35 UX part 3, keys and accessibility): Audio editor / Tracker keys in the key map
 #include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests
+#include "StaleDrag190znTests.inc" // round 190zn-B (issue #515): a drag whose release the window manager took ends at once

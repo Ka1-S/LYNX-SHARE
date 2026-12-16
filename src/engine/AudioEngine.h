@@ -30,6 +30,7 @@
 #include "core/RawMidi.h"
 #include "core/LiveEventQueue.h"
 #include "core/LiveInput.h"
+#include "core/MidiInputTime.h" // round 190zn
 #include "core/VisualFx.h"
 #include "core/HardwareOutput.h"
 #include "core/LiveRecordView.h"
@@ -681,6 +682,9 @@ public:
     // Round 190pl (--demo midi.input): the same as from an input device with this name ("LYNX demo keyboard"), so the
     // device's MIDI settings (on / off, MIDI channel, what it plays) apply as to hardware. Message thread.
     void injectMidiInput (const juce::MidiMessage& message, const juce::String& deviceName) { handleMidiInput (nullptr, deviceName.toStdString(), message); }
+    // Round 190zm (--midiintiming --port): a message from a MidiInput the caller opened, through the device callback
+    // itself (AudioDeviceManager's MIDI callbacks call the same function). MIDI thread.
+    void midiFromDevice (juce::MidiInput* source, const juce::MidiMessage& message) { handleIncomingMidiMessage (source, message); }
     static juce::File defaultRecordingFolder();
     // The take files written since LYNX started (or since forgetRecordings), oldest first. UI thread.
     const std::vector<juce::File>& getSessionRecordings() const noexcept { return sessionRecordings; }
@@ -696,6 +700,10 @@ public:
         bool useMeasured = true;     // a ping measured for this device setup replaces the driver's figures
         std::map<std::string, int> measured; // setupKey -> round trip (samples)
         int pingOutput = 0, pingInput = 0;   // device channels the ping uses (output pair's first, input)
+        // round 190zn (190zm finding 5: the round trip moves from one device open to the next, ASIO4ALL by 141 samples
+        // in 1 of 6): the ping runs again by itself each time the device opens (a LYNX extra, off by default: it plays
+        // its clicks, and the noise when they do not come back, on the ping output)
+        bool measureOnOpen = false;
     };
     const RecordingSettings& getRecordingSettings() const noexcept { return recordingSettings; }
     void setRecordingSettings (const RecordingSettings& settings); // saves
@@ -704,11 +712,21 @@ public:
     takes::Latency currentLatency() const;
     // The latency ping: clicks on output channel pair `pingOutput` (and the next), listened for on input channel
     // `pingInput` through a loopback. Needs the transport stopped and the input open. Returns an error (empty: started).
-    juce::String startLatencyPing();
+    juce::String startLatencyPing (float clickLevel = 0.5f); // (round 190zm: --rectest --level; the app keeps 0.5)
     bool isPinging() const noexcept { return ping.isRunning(); }
+    // round 190zn: the clicks did not come back and the ping's noise plays (measured by correlation)
+    bool isPingPlayingNoise() const noexcept { return ping.playingNoise(); }
+    // round 190zn: the ping "Measure again whenever the device opens" started (finished by the engine's timer)
+    bool isPingingAfterOpen() const noexcept { return autoPing; }
+    // the last of those: when it ended (getMillisecondCounter, 0 = none yet) and its result
+    juce::uint32 lastPingAfterOpenMs() const noexcept { return autoPingEndedMs; }
+    const takes::LatencyPing::Result& lastPingAfterOpen() const noexcept { return autoPingResult; }
     void cancelLatencyPing() noexcept { ping.cancel(); }
     // After isPinging() turned false: the result (stored for this setup when ok).
     takes::LatencyPing::Result finishLatencyPing();
+private:
+    void pingAfterDeviceOpen(); // (round 190zn)
+public:
     // Record safe (round 163): a safe insert can't be armed (undoable, saved with the project).
     void setInsertRecordSafe (int track, bool safe);
     bool isInsertRecordSafe (int track) const noexcept
@@ -1404,6 +1422,13 @@ public:
     // project's live plugins never run next to their export copies (plugins that share state between instances cut
     // notes in the file) and no CPU goes to them (the glitches heard until the progress bar ended).
     static std::atomic<int>& offlineRendersRunning() noexcept;
+    // Round 190zn (issue #517 check, --exportfreeze190zn --oldsetup): the plugins set up for a render on the render's own
+    // thread, as before 0.1.35 (the "before" leg of the freeze check). Tests only.
+    static std::atomic<bool>& setUpOnRenderThreadForTest() noexcept
+    {
+        static std::atomic<bool> on { false };
+        return on;
+    }
 
     // timings of the last renderOffline (diagnostics): the audio graph and the file writing
     struct RenderStats
@@ -1911,6 +1936,7 @@ private:
     // it runs; the output latency the played notes are moved back by
     std::atomic<double> clockTick { 0.0 }, clockTicksPerMs { 0.0 }, outputCompensationMs { 0.0 };
     std::atomic<double> clockTimeMs { 0.0 }; // round 190xd: when the callback that set clockTick started (the live clock's time)
+    midiin::SteadyClock steadyClock;         // round 190zn: the audio thread's own (its device's pace, core/MidiInputTime.h)
     // round 190hq (B13): the PDC plan's latency at the Master output (samples) of the last published rack
     std::atomic<int> masterPdcSamples { 0 };
     // what is heard comes out this long after the rack rendered it: the output buffer + the driver's output latency
@@ -2144,6 +2170,12 @@ private:
     }
     bool songRunsOnPastEnd() const noexcept;
     takes::LatencyPing ping;                       // audio thread while running (UI starts it, reads the result)
+    // round 190zn (RecordingSettings::measureOnOpen): the device opened at (getMillisecondCounter; 0 = nothing pending),
+    // the ping the engine's timer started, and how its last one went
+    std::atomic<juce::uint32> deviceOpenedMs { 0 };
+    bool autoPing = false;
+    juce::uint32 autoPingEndedMs = 0;
+    takes::LatencyPing::Result autoPingResult;
     juce::int64 lostFrames = 0;
     std::array<int, 2> pingOutputs { -1, -1 };     // callback output slots the click goes to
     int pingInput = -1;                            // callback input slot listened to

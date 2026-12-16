@@ -288,9 +288,10 @@
                     }
                 };
                 walk (*page);
-                // 96 + 256 samples at 48 kHz = 7.3 ms each way; with no ping the round trip is the two together
+                // the stand-in's 96 samples at 48 kHz = 2.0 ms each way, as the engine counts them (round 190zn, 190zm finding 3:
+                // the page added one buffer per direction, 7.3 / 14.7 ms); with no ping the round trip is the two together
                 check ("Settings › Audio shows the input latency and the round trip (row 800)",
-                       line == tr ("Input latency {0} ms", { "7.3" }) + juce::String::fromUTF8 ("   \xc2\xb7   ") + tr ("round trip {0} ms (driver's figures)", { "14.7" }), line);
+                       line == tr ("Input latency {0} ms", { "2.0" }) + juce::String::fromUTF8 ("   \xc2\xb7   ") + tr ("round trip {0} ms (driver's figures)", { "4.0" }), line);
                 if (shots.isNotEmpty())
                     savePng (onBackground (lynx::shot::snapshot (*page, juce::Rectangle<int> (0, 0, 760, 560))), shots + "-settings-audio.png");
             }

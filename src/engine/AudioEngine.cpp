@@ -1,4 +1,5 @@
 #include "engine/AudioEngine.h"
+#include "core/MidiInputTime.h" // round 190zn
 #include "core/VelocityMap.h" // round 190zb
 #include "core/CaptureCue.h" // round 190zb
 #include "engine/SafeText.h"
@@ -1031,6 +1032,48 @@ void AudioEngine::buildInitialGraph()
     jassert (graph.getConnections().size() == 4);
 }
 
+namespace
+{
+// Round 190zn (issue #517, freeze when exporting with a plugin's window open): a plugin is set up again (VST3's
+// setupProcessing / setActive, a plugin's prepare, release and reset) on the message thread, the VST3 rule: JUCE's VST3
+// host takes the message manager's lock for it. From an export's own thread that lock waited for the message thread, and
+// a JUCE plugin with its editor open runs its own messages on LYNX's message thread (VST3's IRunLoop, LV2's idle
+// callback): a plugin that waits for its own messages while it is set up (ZL Equalizer 2 on Linux) then waited for a
+// thread that waited for it. LYNX and the "Exporting audio..." window stopped drawing for good. Here the set-up runs
+// on the message thread while the render's thread waits for it. A message thread that does not take it within
+// `timeoutMs` (one that is blocked: a render the message thread waits for) leaves it to this thread, as before; once
+// the message thread has started it, this thread waits for it to finish (never both at once).
+void setUpOnMessageThread (const std::function<void()>& f, int timeoutMs = 10000)
+{
+    auto* mm = juce::MessageManager::getInstanceWithoutCreating();
+    if (mm == nullptr || mm->isThisTheMessageThread() || AudioEngine::setUpOnRenderThreadForTest().load())
+    {
+        f();
+        return;
+    }
+    struct Handshake
+    {
+        juce::WaitableEvent done;
+        std::atomic<int> state { 0 }; // 0 waiting, 1 taken by the message thread, 2 left to the render's thread
+    };
+    auto handshake = std::make_shared<Handshake>();
+    juce::MessageManager::callAsync ([f, handshake] {
+        auto waiting = 0;
+        if (! handshake->state.compare_exchange_strong (waiting, 1))
+            return;
+        f();
+        handshake->done.signal();
+    });
+    if (handshake->done.wait (timeoutMs))
+        return;
+    auto waiting = 0;
+    if (handshake->state.compare_exchange_strong (waiting, 2))
+        f();
+    else
+        handshake->done.wait (-1); // (the message thread is in it now)
+}
+} // namespace
+
 std::atomic<int>& AudioEngine::offlineRendersRunning() noexcept
 {
     static std::atomic<int> count { 0 };
@@ -1083,7 +1126,6 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     flrs::renderQualityNow().store (juce::jlimit (1, 9, options.interpolation), std::memory_order_relaxed); // (round 190zb_c)
     setRenderInProgress (true); // (whatever the quality: LYNX Soundfont waits for a font that is still loading, issue #138)
     setHqForAllPlugins (options.hqAllPlugins);
-    setPluginsRenderMode (true); // and hosted plugins are told an export is running (FL: "notify about rendering mode")
     transport.sampleRate.store (sampleRate);
     // Round 190ou: a render plays from the song's start at the song's tempo, as on a new engine. A second render on the
     // same engine started where the first had stopped (the transport kept its end position, past a pattern's end: a
@@ -1093,35 +1135,13 @@ float AudioEngine::renderOffline (const RenderOptions& options)
     // round 164c: JUCE's graph builds its render sequence on the message thread. Prepared from the Export window's
     // thread it rebuilt later (asynchronously) and rendered silence until then: the first ~0.05–2 s of the song were
     // lost (the transport kept moving). It is prepared on the message thread, and the render waits for that.
-    {
-        auto prepareGraph = [this, sampleRate] {
-            graph.setPlayConfigDetails (0, 2, sampleRate, blockSize);
-            graph.prepareToPlay (sampleRate, blockSize);
-        };
-        auto* mm = juce::MessageManager::getInstanceWithoutCreating();
-        if (mm == nullptr || mm->isThisTheMessageThread())
-            prepareGraph();
-        else
-        {
-            struct Handshake
-            {
-                juce::WaitableEvent done;
-                std::atomic<bool> abandoned { false };
-            };
-            auto handshake = std::make_shared<Handshake>();
-            juce::MessageManager::callAsync ([prepareGraph, handshake] {
-                if (handshake->abandoned.load())
-                    return;
-                prepareGraph();
-                handshake->done.signal();
-            });
-            if (! handshake->done.wait (10000)) // (a message thread that is blocked: as before)
-            {
-                handshake->abandoned = true;
-                prepareGraph();
-            }
-        }
-    }
+    // Round 190zn (issue #517): the hosted plugins are told an export runs (FL: "notify about rendering mode"; their set-up
+    // again) and reset there too, before it (setUpOnMessageThread)
+    setUpOnMessageThread ([this, sampleRate] {
+        setPluginsRenderMode (true);
+        graph.setPlayConfigDetails (0, 2, sampleRate, blockSize);
+        graph.prepareToPlay (sampleRate, blockSize);
+    });
 
     if (rackProcessor != nullptr)
     {
@@ -1255,8 +1275,10 @@ float AudioEngine::renderOffline (const RenderOptions& options)
         rackProcessor->armRenderModeSwitch (false);
     }
 
-    graph.releaseResources();
-    setPluginsRenderMode (false);
+    setUpOnMessageThread ([this] { // (round 190zn, issue #517: the plugins set up again on the message thread)
+        graph.releaseResources();
+        setPluginsRenderMode (false);
+    });
     setOfflineRendering (false);
     setRenderInProgress (false);
     setHqForAllPlugins (false);
@@ -2580,6 +2602,8 @@ AudioEngine::RecordingSettings loadRecordingSettings()
             s.pingOutput = juce::jlimit (0, 63, value.getIntValue());
         else if (key == "pingInput")
             s.pingInput = juce::jlimit (0, 63, value.getIntValue());
+        else if (key == "measureOnOpen") // (round 190zn)
+            s.measureOnOpen = value.getIntValue() != 0;
         else if (key == "measured") // measured=<samples>\t<setup key>
             s.measured[value.fromFirstOccurrenceOf ("\t", false, false).toStdString()] = value.upToFirstOccurrenceOf ("\t", false, false).getIntValue();
     }
@@ -2605,6 +2629,8 @@ void AudioEngine::setRecordingSettings (const RecordingSettings& settings)
          << "useMeasured=" << (settings.useMeasured ? 1 : 0) << "\n"
          << "pingOutput=" << settings.pingOutput << "\n"
          << "pingInput=" << settings.pingInput << "\n";
+    if (settings.measureOnOpen) // (round 190zn; written only when on)
+        text << "measureOnOpen=1\n";
     for (const auto& [key, samples] : settings.measured)
         text << "measured=" << samples << "\t" << lynx::utf8text::toJuce (key) << "\n";
     if (deviceStateSaver != nullptr) // (a headless engine — tests, export — keeps the user's file as it is)
@@ -2638,7 +2664,7 @@ takes::Latency AudioEngine::currentLatency() const
     return l;
 }
 
-juce::String AudioEngine::startLatencyPing()
+juce::String AudioEngine::startLatencyPing (float clickLevel)
 {
     auto* device = deviceManager.getCurrentAudioDevice();
     if (device == nullptr)
@@ -2668,8 +2694,34 @@ juce::String AudioEngine::startLatencyPing()
     pingInput = slotOf (device->getActiveInputChannels(), in);
     pingOutputs = { slotOf (device->getActiveOutputChannels(), out), slotOf (device->getActiveOutputChannels(), out + 1) };
     const auto rate = device->getCurrentSampleRate() > 0.0 ? device->getCurrentSampleRate() : 48000.0;
-    ping.start (8, juce::jmax (4096, (int) (rate / 4.0)), 0.5f);
+    // round 190zn (190zm finding 2): when the clicks do not come back, 3 s of noise at -12 dBFS, found again by
+    // correlation (a loopback as quiet as -88 dB; core/TakeRecording.h)
+    autoPing = false;
+    ping.start (8, juce::jmax (4096, (int) (rate / 4.0)), clickLevel, 3.0, rate, juce::Decibels::decibelsToGain (-12.0f), 0.5);
     return {};
+}
+
+// Round 190zn (RecordingSettings::measureOnOpen; 190zm finding 5): a second after the device opened, with an input open and
+// the transport stopped, the ping runs by itself; its result replaces this setup's stored round trip when it is good,
+// and otherwise leaves it as it was. Message thread (the engine's timer).
+void AudioEngine::pingAfterDeviceOpen()
+{
+    if (autoPing && ! ping.isRunning())
+    {
+        autoPing = false;
+        autoPingResult = finishLatencyPing();
+        autoPingEndedMs = juce::jmax<juce::uint32> (1, juce::Time::getMillisecondCounter());
+        return;
+    }
+    const auto opened = deviceOpenedMs.load();
+    if (opened == 0 || juce::Time::getMillisecondCounter() - opened < 1000)
+        return;
+    deviceOpenedMs.store (0);
+    if (! recordingSettings.measureOnOpen || ping.isRunning() || transport.playing.load() || transport.recording.load() || isCountingIn()
+        || heldForExport() || offlineRendersRunning().load() > 0 || ! hasAudioInput())
+        return;
+    if (startLatencyPing().isEmpty())
+        autoPing = true;
 }
 
 takes::LatencyPing::Result AudioEngine::finishLatencyPing()
@@ -3514,7 +3566,7 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
             {
                 const auto now = juce::Time::getMillisecondCounterHiRes();
                 const auto stamped = m.getTimeStamp() * 1000.0;
-                tick = recordTickFor (std::abs (stamped - now) < 1000.0 ? stamped : now);
+                tick = recordTickFor (midiin::eventTimeMs (stamped, now, midiin::coarseStamps()));
             }
             for (int k = 0; k < count; ++k)
             {
@@ -3605,7 +3657,7 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
         {
             const auto now = juce::Time::getMillisecondCounterHiRes();
             const auto stamped = m.getTimeStamp() * 1000.0;
-            const auto tick = recordTickFor (std::abs (stamped - now) < 1000.0 ? stamped : now);
+            const auto tick = recordTickFor (midiin::eventTimeMs (stamped, now, midiin::coarseStamps()));
             const auto taking = transport.recording.load() && (transport.playing.load() || isCountingIn());
             auto pedal = [&] (int channel) {
                 pedalHold.setMode (channel, mode, [&] (int key) {
@@ -3689,10 +3741,12 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
         count = midiHeld.noteOff (m.getNoteNumber(), targets);
 
     // the time the device stamped the message with (JUCE: getMillisecondCounterHiRes / 1000), not when this thread got
-    // to it; a stamp from elsewhere (0, another clock) falls back to now (round 170d)
+    // to it; a stamp from elsewhere (0, another clock) falls back to now (round 170d). Round 190zn (190zm finding 4):
+    // Windows' whole-millisecond stamps give way to the callback's own time when it runs within 2 ms of them
+    // (core/MidiInputTime.h)
     const auto now = juce::Time::getMillisecondCounterHiRes();
     const auto stamped = m.getTimeStamp() * 1000.0;
-    const auto eventMs = std::abs (stamped - now) < 1000.0 ? stamped : now;
+    const auto eventMs = midiin::eventTimeMs (stamped, now, midiin::coarseStamps());
     const auto taking = transport.recording.load() && (transport.playing.load() || isCountingIn());
     const auto tick = recordTickFor (eventMs);
 
@@ -7932,6 +7986,7 @@ void AudioEngine::applyTargetValues (const std::vector<std::pair<AutomationTarge
 void AudioEngine::timerCallback()
 {
     liveBacklog.flush (liveEvents); // (round 190yb: the note-offs that did not fit the live queue)
+    pingAfterDeviceOpen(); // (round 190zn)
 
     // MIDI inputs: open the enabled devices that appeared (or were not ready) and reopen the ones that came back
     if (midiOpen && ++midiCheckTicks >= 60) // every 2 s
@@ -10024,7 +10079,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
         // round 190xd (audit W6 F-midiInput: recorded MIDI landed early by this callback's own run time, 0.5 ms idle, up to a
         // buffer under load): the clock's time is when this callback started, the moment its block was due, not when the
         // processing ended
-        clockTimeMs.store (callbackStart, std::memory_order_relaxed);
+        // Round 190zn (190zm finding 4, measured again here): the device's steady pace, not each wake-up's jitter
+        // (core/MidiInputTime.h SteadyClock)
+        clockTimeMs.store (steadyClock.at (callbackStart), std::memory_order_relaxed);
+        if (const auto rate = transport.sampleRate.load (std::memory_order_relaxed); rate > 0.0)
+            steadyClock.advance (1000.0 * numSamples / rate);
         clockTicksPerMs.store (tps * transport.sampleRate.load (std::memory_order_relaxed) * 0.001, std::memory_order_relaxed);
         clockRunning.store (nowPlaying || counting, std::memory_order_relaxed);
     }
@@ -10036,6 +10095,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
     rtStats.deviceRestarted();
+    deviceOpenedMs.store (juce::jmax<juce::uint32> (1, juce::Time::getMillisecondCounter())); // (round 190zn: measureOnOpen)
+    steadyClock.reset(); // (round 190zn: the live clock follows this device's pace from its first callback; no callback runs now)
     // (round 190ok: LYNX_SAFE_OVERLOADS="share=…,max=…,window=…,late=…,ui=0|1": the guard's numbers for an A/B)
     if (const auto spec = juce::SystemStats::getEnvironmentVariable ("LYNX_SAFE_OVERLOADS", {}); spec.isNotEmpty())
         overloadGuard.configure (spec.toRawUTF8());

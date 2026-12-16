@@ -29,7 +29,18 @@ struct Entry
     std::function<void()> add;
     std::string key = {}; // its Plugin database key (core/Preferences.h plugin names): a renamed one shows its new name
     bool recent = false;  // round 190qi: a copy at the top of the list, one of the plugins picked last (only while nothing is typed)
+    // issue #516 (round 190zn-B): every build the row stands for (a plugin in several formats is one row), whether they are
+    // hidden (shown only with "Show hidden plugins"), and the name before a rename
+    std::vector<std::string> builds = {};
+    bool hidden = false;
+    juce::String original = {};
 };
+
+// the detail a row shows on the right: "Recent" on a recent copy, "Hidden · " before a hidden plugin's (issue #516)
+juce::String shownDetail (const Entry& e)
+{
+    return e.recent ? tr ("Recent") : e.hidden ? tr ("Hidden") + juce::String::fromUTF8 (" \xc2\xb7 ") + e.detail : e.detail;
+}
 
 class EntryList final : public juce::ListBox,
                         private juce::ListBoxModel
@@ -46,6 +57,7 @@ public:
 
     std::vector<Entry> all, shown;
     std::function<void (const Entry&)> onChosen;
+    std::function<void (int row)> onRowMenu; // issue #516 (round 190zn-B): a right-click on a row (-1: below the rows)
 
     void filter (const juce::String& query)
     {
@@ -98,7 +110,7 @@ private:
         }
         // the source on the right first, then the name in what is left (cut with "..."): a long name no longer runs
         // under the source (round 165q)
-        const auto detail = e.recent ? tr ("Recent") : e.detail;
+        const auto detail = shownDetail (e);
         if (detail.isNotEmpty())
         {
             const auto caption = theme::font (theme::type::caption);
@@ -110,8 +122,21 @@ private:
         }
 
         g.setFont (theme::font (theme::type::body));
-        g.setColour (theme::colour::textPrimary);
+        g.setColour (e.hidden ? theme::colour::textDisabled : theme::colour::textPrimary); // (issue #516: a hidden plugin, dimmed)
         g.drawText (e.name, area, juce::Justification::centredLeft, true);
+    }
+
+    // issue #516 (round 190zn-B): the row menu (Hide, Rename...); the press also selects the row
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && onRowMenu)
+            onRowMenu (row);
+    }
+
+    void backgroundClicked (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && onRowMenu)
+            onRowMenu (-1);
     }
 
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override
@@ -126,7 +151,7 @@ class QuickAddPalette final : public juce::Component,
                               private juce::KeyListener
 {
 public:
-    QuickAddPalette (AudioEngine& engine, QuickAddTargets t) : targets (std::move (t)), pluginHost (engine.getPluginHost())
+    QuickAddPalette (AudioEngine& e, QuickAddTargets t) : targets (std::move (t)), engine (e), pluginHost (e.getPluginHost())
     {
         search.setTextToShowWhenEmpty (tr ("Type to filter (e.g. reverb, synth OR bass, -delay)"), theme::colour::textDisabled);
         search.addListener (this);
@@ -152,6 +177,24 @@ public:
         hint.setColour (juce::Label::textColourId, theme::colour::textDisabled);
         addAndMakeVisible (hint);
 
+        for (auto* list : { &instruments, &effects })
+        {
+            list->onChosen = [this] (const Entry& e) { choose (e); };
+            list->onRowMenu = [this, list] (int row) { showRowMenu (*list, row); }; // (issue #516, round 190zn-B)
+            addAndMakeVisible (*list);
+        }
+        build();
+
+        active = targets.effectsFirst || targets.effectsOnly ? &effects : &instruments;
+        instruments.setVisible (! targets.effectsOnly); // (issue #206: the effects alone)
+        setSize (targets.effectsOnly ? 420 : 640, 420);
+    }
+
+    // The lists (issue #516, round 190zn-B: built again after a row's Hide / Rename / Favorite, the search kept)
+    void build()
+    {
+        instruments.all.clear();
+        effects.all.clear();
         // built-in instruments
         const std::pair<InstrumentKind, const char*> builtIn[] = { { InstrumentKind::synth, TR_NOOP ("Synth") }, { InstrumentKind::kick, TR_NOOP ("Kick") },
                                                                    { InstrumentKind::snare, TR_NOOP ("Snare") }, { InstrumentKind::hat, TR_NOOP ("Hat") },
@@ -241,10 +284,16 @@ public:
         auto& host = engine.getPluginHost();
         juce::Array<juce::PluginDescription> types, otherBuilds;
         std::vector<juce::StringArray> otherFormats;
+        std::vector<std::vector<std::string>> groupBuilds; // (issue #516: every build of each row)
+        std::vector<bool> groupHidden;
+        // the visible builds, then (issue #516, round 190zn-B: "Show hidden plugins") the hidden ones, grouped among themselves
+        for (const auto hiddenPass : { false, true })
         {
+            if (hiddenPass && ! quickadd::showHiddenPlugins())
+                break;
             juce::Array<juce::PluginDescription> builds;
             for (const auto& t : host.getKnownPlugins().getTypes())
-                if (! host.isHidden (t.createIdentifierString().toStdString()))
+                if (host.isHidden (t.createIdentifierString().toStdString()) == hiddenPass)
                     builds.add (t);
             std::vector<pluginpicks::Item> items;
             for (const auto& t : builds)
@@ -253,12 +302,17 @@ public:
             {
                 types.add (builds.getReference (group.preferred()));
                 juce::StringArray others;
+                std::vector<std::string> ids { builds.getReference (group.preferred()).createIdentifierString().toStdString() };
                 for (std::size_t m = 1; m < group.members.size(); ++m)
                 {
                     others.add (builds.getReference (group.members[m]).pluginFormatName);
-                    otherBuilds.add (builds.getReference (group.members[m])); // (a recent pick of that format: Recent)
+                    ids.push_back (builds.getReference (group.members[m]).createIdentifierString().toStdString());
+                    if (! hiddenPass)
+                        otherBuilds.add (builds.getReference (group.members[m])); // (a recent pick of that format: Recent)
                 }
                 otherFormats.push_back (others);
+                groupBuilds.push_back (std::move (ids));
+                groupHidden.push_back (hiddenPass);
             }
         }
         const auto& favourites = host.favourites();
@@ -301,7 +355,10 @@ public:
         {
             const auto& type = types.getReference (index);
             const auto& others = otherFormats[(std::size_t) index];
-            (type.isInstrument ? instruments : effects).all.push_back (pluginEntry (type, others.isEmpty() ? juce::String() : " (+" + others.joinIntoString (", ") + ")"));
+            auto entry = pluginEntry (type, others.isEmpty() ? juce::String() : " (+" + others.joinIntoString (", ") + ")");
+            entry.builds = groupBuilds[(std::size_t) index];
+            entry.hidden = groupHidden[(std::size_t) index];
+            (type.isInstrument ? instruments : effects).all.push_back (std::move (entry));
         }
 
         // plugins renamed in the Plugin database (FL, issue #11: "1_EQ"): their new name, first in the list; the
@@ -319,6 +376,7 @@ public:
                     continue;
                 }
                 e.detail = e.name + juce::String::fromUTF8 (" \xc2\xb7 ") + e.detail;
+                e.original = e.name;
                 e.name = lynx::utf8text::toJuce (it->second);
                 renamed.push_back (std::move (e));
             }
@@ -348,6 +406,8 @@ public:
                     if (build.isInstrument == (list == &instruments) && build.createIdentifierString().toStdString() == key)
                     {
                         auto copy = pluginEntry (build, {});
+                        copy.builds = { key };
+                        copy.original = build.name;
                         copy.name = quickpick::shownName (engine, key, build.name);
                         copy.recent = true;
                         recent.push_back (std::move (copy));
@@ -359,16 +419,88 @@ public:
 
         for (auto* list : { &instruments, &effects })
         {
-            list->onChosen = [this] (const Entry& e) { choose (e); };
-            addAndMakeVisible (*list);
-            list->filter ({});
+            const auto row = list->getSelectedRow();
+            list->filter (search.getText());
+            if (row > 0 && ! list->shown.empty()) // (a rebuild keeps the place in the list)
+                list->selectRow (juce::jmin (row, (int) list->shown.size() - 1));
         }
-
-        active = targets.effectsFirst || targets.effectsOnly ? &effects : &instruments;
-        instruments.setVisible (! targets.effectsOnly); // (issue #206: the effects alone)
-        setSize (targets.effectsOnly ? 420 : 640, 420);
     }
 
+public:
+    // Issue #516 (round 190zn-B, LYNX extra; FL's Plugin database renames and the Plugin manager's hiding, from the list
+    // itself): a right-click on a row — Favorite, Hide from the plugin lists (ticked on a hidden row: a click shows it
+    // again), Rename... / Original name (the Plugin database name, as the Browser's), then "Show hidden plugins". Hidden
+    // plugins and names are the user's settings (plugin-hidden.txt, plugin-names.txt + the Plugin database folder), never
+    // the project. `row` -1: below the rows (only the switch).
+    juce::PopupMenu rowMenu (EntryList& list, int row)
+    {
+        juce::PopupMenu menu;
+        juce::Component::SafePointer<QuickAddPalette> safe (this);
+        const auto* e = row >= 0 && row < (int) list.shown.size() ? &list.shown[(std::size_t) row] : nullptr;
+        if (e != nullptr && ! e->key.empty())
+        {
+            const auto plugin = e->key.rfind ("lynx:", 0) != 0;
+            const auto key = e->key;
+            const auto builds = e->builds.empty() ? std::vector<std::string> { key } : e->builds;
+            const auto original = e->original.isNotEmpty() ? e->original : e->name;
+            menu.addSectionHeader (e->name);
+            if (plugin)
+            {
+                menu.addItem (tr ("Favorite"), true, pluginHost.favourites().count (key) > 0, [safe, key] {
+                    if (safe == nullptr)
+                        return;
+                    safe->pluginHost.setFavourite (key, safe->pluginHost.favourites().count (key) == 0);
+                    safe->build();
+                });
+                menu.addItem (tr ("Hide from the plugin lists"), true, e->hidden, [safe, builds, hide = ! e->hidden] {
+                    if (safe == nullptr)
+                        return;
+                    for (const auto& id : builds)
+                        safe->pluginHost.setHidden (id, hide);
+                    safe->build();
+                });
+            }
+            menu.addSeparator();
+            menu.addItem (tr ("Rename..."), [safe, key, original] {
+                if (safe != nullptr)
+                    quickpick::rename (safe->engine, key, original, [safe] {
+                        if (safe != nullptr)
+                            safe->build();
+                    });
+            });
+            menu.addItem (tr ("Original name"), e->original.isNotEmpty(), false, [safe, key] {
+                if (safe == nullptr)
+                    return;
+                safe->pluginHost.setPluginName (key, {});
+                safe->build();
+            });
+            menu.addSeparator();
+        }
+        menu.addItem (tr ("Show hidden plugins"), true, quickadd::showHiddenPlugins(), [safe] {
+            quickadd::showHiddenPlugins() = ! quickadd::showHiddenPlugins();
+            if (safe != nullptr)
+                safe->build();
+        });
+        return menu;
+    }
+
+    void showRowMenu (EntryList& list, int row)
+    {
+        if (row >= 0)
+            list.selectRow (row);
+        rowMenu (list, row).showMenuAsync (juce::PopupMenu::Options().withMousePosition());
+    }
+
+    // (checks)
+    EntryList& listForTests (bool effectsList) { return effectsList ? effects : instruments; }
+    void searchForTests (const juce::String& text)
+    {
+        search.setText (text, false);
+        instruments.filter (text);
+        effects.filter (text);
+    }
+
+private:
     void paint (juce::Graphics& g) override
     {
         g.fillAll (theme::colour::bg2);
@@ -465,6 +597,7 @@ private:
     }
 
     QuickAddTargets targets;
+    AudioEngine& engine;
     PluginHost& pluginHost;
     juce::TextEditor search;
     juce::Label instrumentsTitle, effectsTitle, hint;
@@ -477,4 +610,32 @@ std::unique_ptr<juce::Component> makeQuickAddPalette (AudioEngine& engine, Quick
 {
     return std::make_unique<QuickAddPalette> (engine, std::move (targets));
 }
+
+namespace quickadd
+{
+bool& showHiddenPlugins() noexcept
+{
+    static bool on = false; // (for the session; off at every start)
+    return on;
+}
+
+std::vector<RowForTests> rowsForTests (juce::Component& palette, bool effectsList, const juce::String& search)
+{
+    std::vector<RowForTests> out;
+    if (auto* p = dynamic_cast<QuickAddPalette*> (&palette))
+    {
+        p->searchForTests (search);
+        for (const auto& e : p->listForTests (effectsList).shown)
+            out.push_back ({ e.name, shownDetail (e), e.key, e.hidden, e.recent }); // (the detail as the row shows it)
+    }
+    return out;
+}
+
+juce::PopupMenu rowMenuForTests (juce::Component& palette, bool effectsList, int row)
+{
+    if (auto* p = dynamic_cast<QuickAddPalette*> (&palette))
+        return p->rowMenu (p->listForTests (effectsList), row);
+    return {};
+}
+} // namespace quickadd
 } // namespace lynx

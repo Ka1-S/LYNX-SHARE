@@ -52,6 +52,7 @@
 #include "ui/ValueControl.h"
 #include "ui/Workspace.h"
 #include "ui/ActionSearch.h" // round 190nq (#228)
+#include "ui/StaleDrag.h" // issue #515 (round 190zn-B)
 
 namespace lynx
 {
@@ -889,6 +890,9 @@ private:
     bool openElsewhereConfirmed = false;
     juce::File sharedSaveConfirmed;
     void backupBeforeEdit (bool riskyEdit); // (round 190yw, AudioEngine::onBeforeRiskyEdit)
+public:
+    void backupBeforeExport(); // (round 190zn, issue #517: core/ExportDone.h beforeExport)
+private:
     juce::int64 lastBackupMs = 0;  // when the last timed backup was written, and for which project (Song::projectId)
     std::string lastBackupProject;
     juce::String simpleSaveStatus() const;
@@ -1613,6 +1617,8 @@ private:
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
     };
     WorkInput workInput;
+    // issue #515 (round 190zn-B, ui/StaleDrag.h): on X11 a drag whose release the window manager took ends at once
+    ui::staledrag::Guard staleDragGuard;
     double workClockCheckedMs = 0.0;
     void workClockTick();
     std::unique_ptr<juce::Component> touchSuggestion;
