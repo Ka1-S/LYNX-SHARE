@@ -11,19 +11,36 @@
 // made before (each function is a template over the argument types and calls std::f with them, so float / int / mixed
 // overloads resolve as they did: old projects keep every bit); true = FastMath's, computed in double and rounded once
 // to the type std::f returns (sin / cos / tan through sin2pi of the turn, tanh from exp, pow = exp2 (y log2 x)); float
-// tanh / exp: FastMath's own float ones (2.4 ulp / 2e-9, branch-free: the saturators' per-sample calls stay cheap).
+// tanh / exp / exp2: FastMath's own float ones (2.4 ulp / 2e-9, branch-free: per-sample calls stay cheap).
 // Accuracy against the C library: about 1e-15 relative for exp / pow / log, 1e-16 absolute for sin / cos of arguments up
 // to a few thousand radians, 1e-14 for tanh. Header-only, no JUCE.
 
 #include "core/FastMath.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <type_traits>
 
 namespace lynx::detmath
 {
 inline double ownSin (double x) noexcept { return fastmath::sin2pi (x * 0.15915494309189533577); }
 inline double ownCos (double x) noexcept { return fastmath::sin2pi (x * 0.15915494309189533577 + 0.25); }
+// 2^x in float: FastMath's expf with the exponent taken as it is (its degree-6 fit of 2^f, f in [-1/2, 1/2]: 1.9e-9 relative)
+inline float ownExp2f (float x) noexcept
+{
+    x = std::min (std::max (x, -126.0f), 127.0f);
+    const float k = (x + 12582912.0f) - 12582912.0f; // (x rounded to the nearest integer)
+    const float f = x - k;
+    float p = 0.00015345808058040214f;
+    p = p * f + 0.0013399931188867002f;
+    p = p * f + 0.009618488971821895f;
+    p = p * f + 0.05550328777060705f;
+    p = p * f + 0.24022646890497418f;
+    p = p * f + 0.6931472057372039f;
+    p = p * f + 1.0000000005541934f;
+    return p * fastmath::detail::floatFromBits ((std::uint32_t) ((int) k + 127) << 23);
+}
 inline double ownTanh (double x) noexcept
 {
     const auto a = std::fabs (x);
@@ -65,7 +82,14 @@ struct Math
         else
             return own ? (R) fastmath::exp ((double) x) : std::exp (x);
     }
-    template <class T> auto exp2 (T x) const noexcept { using R = decltype (std::exp2 (x)); return own ? (R) fastmath::exp2 ((double) x) : std::exp2 (x); }
+    template <class T> auto exp2 (T x) const noexcept
+    {
+        using R = decltype (std::exp2 (x));
+        if constexpr (std::is_same_v<T, float>) // (float: ownExp2f, branch-free)
+            return own ? ownExp2f (x) : std::exp2 (x);
+        else
+            return own ? (R) fastmath::exp2 ((double) x) : std::exp2 (x);
+    }
     template <class A, class B> auto pow (A x, B y) const noexcept
     {
         using R = decltype (std::pow (x, y));
