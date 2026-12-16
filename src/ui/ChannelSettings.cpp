@@ -1654,6 +1654,34 @@ public:
         return { 8.0f + item.x * f, (float) layoutTop() + item.y * f, item.w * f, item.h * f };
     }
 
+    // round 190zp-a (text-fit gate): a caption box widened into the free room beside its item (ui/CaptionRoom.h) when the
+    // caption does not fit it at the captions' size; inside the 32-unit margin a partial repaint redraws around an item
+    juce::Rectangle<float> roomyCaption (const plugui::LayoutItem& item, juce::Rectangle<float> box,
+                                         juce::Justification j = juce::Justification::centred) const
+    {
+        if (item.label == nullptr || *item.label == 0 || layout == nullptr)
+            return box;
+        const auto f = layoutFactor();
+        if (textcache::stringWidth (theme::font (juce::jmax (8.0f, 9.5f * f), true), theme::caps (tr (item.label))) <= box.getWidth())
+            return box;
+        return ui::captionroom::widen (box, layoutRect (item), getLocalBounds().toFloat(), 30.0f * f, 3.0f * f, j, [&] (auto&& visit) {
+            for (const auto& other : layout->items)
+                if (&other != &item && conditionHolds (other))
+                    visit (layoutRect (other), other.type == plugui::Item::section);
+        });
+    }
+
+    // round 190zp-a: the language's short form of a caption that does not fit `box` even at the captions' 7 px floor
+    // ("@knob caption: <English>", ui/CaptionRoom.h); empty: the caption as it is
+    juce::String briefCaption (const plugui::LayoutItem& item, juce::Rectangle<float> box) const
+    {
+        if (item.label == nullptr || *item.label == 0)
+            return {};
+        if (textcache::stringWidth (theme::font (7.0f, true), theme::caps (tr (item.label))) <= box.getWidth())
+            return {};
+        return ui::captionroom::shortForm (item.label);
+    }
+
     static float normalised (const juce::Slider& k)
     {
         const auto range = k.getMaximum() - k.getMinimum();
@@ -1751,34 +1779,6 @@ public:
                 return { left ? x0 + w + 12.0f : x0 - r.getHeight() * 2.6f - 12.0f, r.getY() - r.getHeight() * 0.1f, r.getHeight() * 2.6f, r.getHeight() * 1.2f };
             }
         return {};
-    }
-
-    // round 190zp-a (text-fit gate): a caption box widened into the free room beside its item (ui/CaptionRoom.h) when the
-    // caption does not fit it at the captions' size; inside the 32-unit margin a partial repaint redraws around an item
-    juce::Rectangle<float> roomyCaption (const plugui::LayoutItem& item, juce::Rectangle<float> box,
-                                         juce::Justification j = juce::Justification::centred) const
-    {
-        if (item.label == nullptr || *item.label == 0 || layout == nullptr)
-            return box;
-        const auto f = layoutFactor();
-        if (textcache::stringWidth (theme::font (juce::jmax (8.0f, 9.5f * f), true), theme::caps (tr (item.label))) <= box.getWidth())
-            return box;
-        return ui::captionroom::widen (box, layoutRect (item), getLocalBounds().toFloat(), 30.0f * f, 3.0f * f, j, [&] (auto&& visit) {
-            for (const auto& other : layout->items)
-                if (&other != &item && conditionHolds (other))
-                    visit (layoutRect (other), other.type == plugui::Item::section);
-        });
-    }
-
-    // round 190zp-a: the language's short form of a caption that does not fit `box` even at the captions' 7 px floor
-    // ("@knob caption: <English>", ui/CaptionRoom.h); empty: the caption as it is
-    juce::String briefCaption (const plugui::LayoutItem& item, juce::Rectangle<float> box) const
-    {
-        if (item.label == nullptr || *item.label == 0)
-            return {};
-        if (textcache::stringWidth (theme::font (7.0f, true), theme::caps (tr (item.label))) <= box.getWidth())
-            return {};
-        return ui::captionroom::shortForm (item.label);
     }
 
     void paintLayout (juce::Graphics& g)
