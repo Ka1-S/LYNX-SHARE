@@ -39,6 +39,7 @@
  #endif
  #include <windows.h>
 #else
+ #include <fcntl.h> // (round 190zo-C: syncPcmLater)
  #include <sys/mman.h>
  #include <unistd.h>
 #endif
@@ -1355,6 +1356,58 @@ void prunePcmCacheLater()
     std::call_once (once, [] { cacheWriter().addJob ([] { SampleLibrary::prunePcmCache (cacheview::pcmLimitBytes()); }); }); // (round 190zb_b)
 }
 
+// Round 190zo-C: a decoded copy is written under "<name>.<random>.tmp" beside its place and renamed once complete
+juce::File pcmTempFor (const juce::File& target)
+{
+    return target.getSiblingFile (target.getFileName() + "." + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()) + ".tmp");
+}
+
+// Round 190zo-C: the decoded copies written by this session reach the disk in the background, after the open (one batch
+// on the cache writer: its job waits until no project is opening, at most 30 s, then syncs every file queued by then).
+// Linux / macOS: fsync. Windows keeps a mapped file open without write sharing, so a flush from here can't open it there:
+// the system's lazy writer writes it within seconds. Either way the next session checks each copy against its hash.
+std::mutex& syncLock()
+{
+    static std::mutex m;
+    return m;
+}
+std::vector<juce::File>& syncQueue()
+{
+    static std::vector<juce::File> files;
+    return files;
+}
+void syncPcmLater (std::vector<juce::File> files)
+{
+   #if JUCE_WINDOWS
+    juce::ignoreUnused (files);
+   #else
+    bool startJob = false;
+    {
+        const std::scoped_lock l (syncLock());
+        auto& queue = syncQueue();
+        startJob = queue.empty();
+        queue.insert (queue.end(), files.begin(), files.end());
+    }
+    if (! startJob)
+        return;
+    cacheWriter().addJob ([] {
+        for (int i = 0; i < 300 && loadtrace::active(); ++i) // (at most 30 s)
+            juce::Thread::sleep (100);
+        std::vector<juce::File> batch;
+        {
+            const std::scoped_lock l (syncLock());
+            batch.swap (syncQueue());
+        }
+        for (const auto& f : batch)
+            if (const auto fd = ::open (f.getFullPathName().toRawUTF8(), O_RDONLY | O_CLOEXEC); fd >= 0)
+            {
+                ::fsync (fd);
+                ::close (fd);
+            }
+    });
+   #endif
+}
+
 // Reads one sample per page so the OS brings the range in from disk now (off the audio thread).
 float touch (const float* data, std::size_t from, std::size_t to)
 {
@@ -1449,12 +1502,19 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
         diffFile.deleteFile();
         rightIsLeft = false;
         bool same = channels > 1, writeFailed = false;
+        // round 190zo-C (audit 190zl finding 4): written under temporary names and renamed once complete, so a write cut
+        // short (a crash, a full disk) never leaves a file under the cache's name, and no other process maps a half-written
+        // one. No fsync here: it ran on the open's threads, the message thread among them (a cold stream.lynx, 24 x 60 s
+        // takes, froze the window > 60 s on a busy disk); the samples are in the system's file cache once written, which is
+        // what the mapping reads. The files are synced in the background after the open (syncPcmLater), and every later
+        // session checks them against their hash anyway (round 190tg).
+        const auto tempLeft = pcmTempFor (leftFile), tempRight = pcmTempFor (rightFile);
         {
-            juce::FileOutputStream outL (leftFile);
+            juce::FileOutputStream outL (tempLeft);
             std::unique_ptr<juce::FileOutputStream> outR;
 
             if (channels > 1)
-                outR = std::make_unique<juce::FileOutputStream> (rightFile);
+                outR = std::make_unique<juce::FileOutputStream> (tempRight);
 
             // round 190tg: the header's first 24 bytes now, its hash (of them and of the samples, as they are decoded) at the end
             char header[cacheHeader];
@@ -1462,15 +1522,15 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
             cachecheck::Hasher hashL, hashR;
             hashL.add (header, cachecheck::pcm::hashOffset);
             hashR.add (header, cachecheck::pcm::hashOffset);
-            if (outL.failedToOpen() || (outR != nullptr && outR->failedToOpen()) || ! outL.write (header, cacheHeader)
-                || (outR != nullptr && ! outR->write (header, cacheHeader)))
-                return nullptr;
+            // (a file that can't be made: the streams close and the temporary files go below, as for a failed write)
+            writeFailed = outL.failedToOpen() || (outR != nullptr && outR->failedToOpen()) || ! outL.write (header, cacheHeader)
+                          || (outR != nullptr && ! outR->write (header, cacheHeader));
 
             constexpr int block = 1 << 16;
-            juce::AudioBuffer<float> buffer (channels, block);
+            juce::AudioBuffer<float> buffer (channels, writeFailed ? 0 : block);
 
             double sealMs = 0.0; // (round 190tg: the hash's own share of the write, load.log's cache_seal)
-            for (juce::int64 done = 0; done < frames; done += block)
+            for (juce::int64 done = 0; ! writeFailed && done < frames; done += block)
             {
                 const auto n = (int) juce::jmin<juce::int64> (block, frames - done);
                 reader.read (&buffer, 0, n, done, true, channels > 1);
@@ -1494,43 +1554,68 @@ std::shared_ptr<const SampleData> SampleLibrary::loadStreamed (const juce::File&
                 }
             }
 
+            // the hash into the header; the move back to the start hands the stream's buffer to the system (a failed
+            // write shows in its status), without flush()'s fsync (round 190zo-C)
             const auto sealed = [] (juce::FileOutputStream& out, std::uint64_t hash) {
-                return out.setPosition ((juce::int64) cachecheck::pcm::hashOffset) && out.write (&hash, sizeof (hash));
+                return out.setPosition ((juce::int64) cachecheck::pcm::hashOffset) && out.write (&hash, sizeof (hash)) && out.setPosition (0)
+                       && out.getStatus().wasOk();
             };
             loadtrace::add ("cache_seal", sealMs);
             if (! writeFailed)
-            {
-                sealed (outL, hashL.value());
-                outL.flush();
-                if (outR != nullptr)
-                {
-                    sealed (*outR, hashR.value());
-                    outR->flush();
-                }
-            }
+                writeFailed = ! sealed (outL, hashL.value()) || (outR != nullptr && ! sealed (*outR, hashR.value()));
         }
         if (writeFailed) // (the streams are closed: the partial files go, the sample is not loaded)
         {
-            leftFile.deleteFile();
-            rightFile.deleteFile();
+            tempLeft.deleteFile();
+            tempRight.deleteFile();
             return nullptr;
         }
-        // (the right file is written as it decodes — whether the channels match is only known at the end — and dropped
-        // then; the marker is made once the left file is complete)
-        if (same && sameFile.create().wasOk() && rightFile.deleteFile())
-            rightIsLeft = true;
-        else
+        // complete: under the cache's names now. The right file is written as it decodes (whether the channels match is
+        // only known at the end) and dropped then; the marker is made once the left file is in place, so a crash between
+        // the steps leaves a copy the next load decodes again, never a wrong one.
+        const auto placed = [] (const juce::File& temp, const juce::File& target) {
+            if (temp.moveFileTo (target))
+                return true;
+            temp.deleteFile(); // (another LYNX placed its copy meanwhile and maps it (Windows): that one is used below)
+            return false;
+        };
+        auto own = placed (tempLeft, leftFile);
+        if (! own)
         {
-            sameFile.deleteFile();
-            if (channels > 1)
-                diffFile.create();
+            // another LYNX's copy of the same file: what it says about its right channel holds
+            tempRight.deleteFile();
+            rightIsLeft = channels > 1 && sameFile.existsAsFile();
         }
+        else if (channels > 1)
+        {
+            if (same && sameFile.create().wasOk())
+            {
+                tempRight.deleteFile();
+                rightIsLeft = true;
+            }
+            else
+            {
+                sameFile.deleteFile();
+                diffFile.create();
+                own = placed (tempRight, rightFile);
+            }
+        }
+        if (! leftFile.existsAsFile())
+            return nullptr;
 
-        mapped->left = mapChannel (leftFile, reader.sampleRate, frames, whyLeft, false);
-        mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames, whyRight, false) : nullptr;
+        // (`content` false only for what this process wrote: a copy another one placed meanwhile is checked in full)
+        mapped->left = mapChannel (leftFile, reader.sampleRate, frames, whyLeft, ! own);
+        mapped->right = channels > 1 && ! rightIsLeft ? mapChannel (rightFile, reader.sampleRate, frames, whyRight, ! own) : nullptr;
 
         if (mapped->left == nullptr || (channels > 1 && ! rightIsLeft && mapped->right == nullptr))
             return nullptr;
+        if (own)
+        {
+            std::vector<juce::File> written { leftFile };
+            if (mapped->right != nullptr)
+                written.push_back (rightFile);
+            syncPcmLater (std::move (written));
+        }
     }
 
     if (foundOnDisk && ! checkNow && mapped->left != nullptr)
@@ -1581,6 +1666,10 @@ bool SampleLibrary::waitForCacheChecks (int timeoutMs)
 
 juce::int64 SampleLibrary::prunePcmCache (juce::int64 limitBytes)
 {
+    // round 190zo-C: writes cut short by quitting or a crash (an hour old: not one another LYNX is writing now)
+    for (const auto& t : cacheFolder().findChildFiles (juce::File::findFiles, false, "*.pcm.*.tmp"))
+        if (t.getLastModificationTime() < juce::Time::getCurrentTime() - juce::RelativeTime::hours (1))
+            t.deleteFile();
     const auto files = cacheFolder().findChildFiles (juce::File::findFiles, false, "*.pcm");
     std::vector<cachebudget::Entry> entries;
     juce::int64 total = 0;
