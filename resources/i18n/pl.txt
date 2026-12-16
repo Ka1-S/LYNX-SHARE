@@ -8969,7 +8969,7 @@ countries: pl
 "Master gain" = "Gain master"
 "Low crossover" = "Zwrotnica dolna"
 "High crossover" = "Zwrotnica górna"
-"Dry mix" = "Miks sygnału suchego"
+"Dry mix" = "Miks suchy"
 "Width mode" = "Tryb szerokości"
 "Stop time" = "Czas zatrzymania"
 "Stop time synced" = "Czas zatrzymania (synchr.)"
