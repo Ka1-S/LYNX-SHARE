@@ -1670,12 +1670,15 @@ public:
                 {
                     // (a neighbour's own caption reaches past its item: a fader's 16 units each side, a knob's at least 52 wide)
                     auto extent = layoutRect (other);
-                    if (other.label != nullptr && (other.style & plugui::noCaption) == 0)
+                    if (other.label != nullptr && *other.label != 0 && (other.style & plugui::noCaption) == 0
+                        && (other.type == plugui::Item::vslider || other.type == plugui::Item::hslider || other.type == plugui::Item::knob))
                     {
-                        if (other.type == plugui::Item::vslider || other.type == plugui::Item::hslider)
-                            extent = extent.expanded (16.0f * f, 0.0f);
-                        else if (other.type == plugui::Item::knob)
-                            extent = extent.expanded (juce::jmax (0.0f, 52.0f * f - extent.getWidth()) * 0.5f, 0.0f);
+                        const auto box = other.type == plugui::Item::knob ? extent.expanded (juce::jmax (0.0f, 52.0f * f - extent.getWidth()) * 0.5f, 0.0f)
+                                                                          : extent.expanded (16.0f * f, 0.0f);
+                        // (only as far as its text needs: a short caption leaves the room to its neighbours)
+                        const auto need = textcache::stringWidth (theme::font (juce::jmax (8.0f, 9.5f * f), true), theme::caps (tr (other.label)));
+                        if (need > extent.getWidth())
+                            extent = extent.withSizeKeepingCentre (juce::jmin (box.getWidth(), need), extent.getHeight());
                     }
                     visit (other.type == plugui::Item::section ? layoutRect (other) : extent, other.type == plugui::Item::section);
                 }

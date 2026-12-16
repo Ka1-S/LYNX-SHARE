@@ -3,20 +3,20 @@
 # round 190zg: the gate now also paints the docked Sampler window (4 surfaces) and every plugin editor without FL (fx-* / inst-*);
 # the rows rose by the editors' generic captions at their 7 px floor (en 85, ru 262: an OPEN item of 190zg's HANDOFF) - the
 # Sampler window, Slicex, FPC, DirectWave and Gross Beat cut none; the other surfaces are at or under their old rows
-# round 190zp-a: the editors' captions take the free room beside them, then the language's short form (@knob caption:),
-# read-outs / tabs / switches / menus the 7 px floor; Linux draws ja / ko / zh with LYNX CJK: rows lowered to its run r3
-en	25
+# round 190zp-a: the editors' captions take the free room beside them (up to halfway to where a neighbour's caption reaches), then the
+# language's short form (@knob caption:); read-outs / tabs / switches / menus the 7 px floor; Linux draws ja / ko / zh with LYNX CJK (run r4)
+en	27
 zh-Hans	10
 zh-Hant	10
-nl	68
-fr	113
-de	69
-id	62
-it	99
+nl	73
+fr	118
+de	73
+id	67
+it	107
 ja	10
 ko	10
-pl	89
-pt-BR	127
-ru	128
-es	121
-tr	55
+pl	91
+pt-BR	133
+ru	137
+es	129
+tr	58

@@ -1002,15 +1002,18 @@ public:
     {
         const auto r = rectOf (item);
         const auto s = scale();
-        if (item.label == nullptr || hasStyle (item, plugui::noCaption))
+        if (item.label == nullptr || *item.label == 0 || hasStyle (item, plugui::noCaption))
             return r;
+        auto box = r;
         if (item.type == Item::vslider && ! hasStyle (item, plugui::captionLeft))
-            return r.expanded (18.0f * s, 0.0f);
-        if (item.type == Item::knob && hasStyle (item, plugui::captionAbove))
-            return r.expanded (10.0f * s, 0.0f);
-        if (item.type == Item::knob && item.captionW * s > r.getWidth())
-            return r.withSizeKeepingCentre (item.captionW * s, r.getHeight());
-        return r;
+            box = r.expanded (18.0f * s, 0.0f);
+        else if (item.type == Item::knob && hasStyle (item, plugui::captionAbove))
+            box = r.expanded (10.0f * s, 0.0f);
+        else if (item.type == Item::knob && item.captionW * s > r.getWidth())
+            box = r.withSizeKeepingCentre (item.captionW * s, r.getHeight());
+        // (only as far as its text needs, at the captions' size: a short caption leaves the room to its neighbours)
+        const auto need = textcache::stringWidth (theme::font (juce::jmax (8.0f, 9.5f * s), true), theme::caps (tr (item.label)));
+        return need <= r.getWidth() ? r : r.withSizeKeepingCentre (juce::jmin (box.getWidth(), need), r.getHeight());
     }
 
     // round tp172d: does item `index` sit on a top-level section the theme fills dark (the last one under its centre)?
