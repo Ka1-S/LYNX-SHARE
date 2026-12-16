@@ -483,7 +483,7 @@
                         value = n.value;
                     }
                 check ("d5a8e4 the Piano roll's notes are list items named by their key, with place / length / velocity",
-                       notes == roll.a11yNoteCountForCheck() && notes >= 4 && first.isNotEmpty() && value.contains ("%") && value.contains (",")),
+                       notes == roll.a11yNoteCountForCheck() && notes >= 4 && first.isNotEmpty() && value.contains ("%") && value.contains (","),
                        juce::String (notes) + " of " + juce::String (roll.a11yNoteCountForCheck()) + " " + first + " | " + value);
                 for (auto* child : handler->getChildren())
                     if (child != nullptr && child->getRole() == juce::AccessibilityRole::listItem && child->getTitle() == first)
