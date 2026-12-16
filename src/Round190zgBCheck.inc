@@ -98,8 +98,9 @@
                 EditorGlobals::get().typingPiano = true;
                 check ("39ca92 with the typing keyboard on, R is a note (not Record)", ! editor->keyPressed (juce::KeyPress ('r')));
                 check ("39ca92 with the typing keyboard on, S is a note", ! editor->keyPressed (juce::KeyPress ('s')));
-                // (commandModifier: Ctrl on Linux / Windows, Cmd on macOS, where the key map's Ctrl+N is Cmd+N (the menu shows
-                // ⌘N) and Control+N is a plain letter to the typing keyboard; integration 5: the App macOS self-test)
+                // (commandModifier, here and in the remap below: Ctrl on Linux / Windows, Cmd on macOS, where the key map's
+                // Ctrl+N is Cmd+N (the menu shows ⌘N) and Control+N is a plain letter to the typing keyboard; integration 5:
+                // the App macOS self-test)
                 check ("39ca92 with the typing keyboard on, Ctrl+N still normalizes", editor->keyPressed (juce::KeyPress ('n', juce::ModifierKeys::commandModifier, 0)));
                 EditorGlobals::get().typingPiano = false;
                 check ("39ca92 with the typing keyboard off, S switches the spectrogram (Edison's S)", editor->keyPressed (juce::KeyPress ('s')));
@@ -109,8 +110,8 @@
                 menu = audioEditorMainMenuForSnapshot (*editor);
                 const auto moved = keysOf (findItem (menu, tr ("Normalize")));
                 check ("39ca92 a remapped key shows in the menu", moved == ui::keytext::action ("audioEditor.normalize") && moved.contains ("N") && moved != normalize, moved);
-                check ("39ca92 the old key stops acting", ! editor->keyPressed (juce::KeyPress ('n', juce::ModifierKeys::ctrlModifier, 0)));
-                check ("39ca92 the new key acts", editor->keyPressed (juce::KeyPress ('n', juce::ModifierKeys::ctrlModifier | juce::ModifierKeys::shiftModifier, 0)));
+                check ("39ca92 the old key stops acting", ! editor->keyPressed (juce::KeyPress ('n', juce::ModifierKeys::commandModifier, 0)));
+                check ("39ca92 the new key acts", editor->keyPressed (juce::KeyPress ('n', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0)));
                 check ("39ca92 the key map's action runs the editor's code", audioEditorKeyActionForCheck (*editor, "audioEditor.zoomOutFull"));
             }
             else
