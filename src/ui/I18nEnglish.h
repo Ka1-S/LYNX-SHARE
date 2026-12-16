@@ -308,5 +308,13 @@ inline constexpr const char* englishDisplay =
     "\042it is greyed in its menu too\042 = \042it is grayed in its menu too\042\n"
     "\042{0} is analysing {1}\042 = \042{0} is analyzing {1}\042\n"
     "\042{0} is analysing {1} clips\042 = \042{0} is analyzing {1} clips\042\n"
+    "\n"
+    "// round 190zp-a: short forms of plugin editors' captions, shown only where the whole caption does not fit (ui/CaptionRoom.h)\n"
+    "\042@knob caption: Slave playback to host\042 = \042Slave to host\042\n"
+    "\042@knob caption: Maximum recording time\042 = \042Max rec time\042\n"
+    "\042@knob caption: Ignore own selection\042 = \042Ignore own sel.\042\n"
+    "\042@knob caption: Slave to host playback\042 = \042Slave to host\042\n"
+    "\042@knob caption: Modulator\042 = \042Mod\042\n"
+    "\042@knob caption: Carrier\042 = \042Car\042\n"
     "";
 } // namespace lynx::i18n::data

@@ -486,6 +486,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/StartPage.h"
 #include "ui/LoopStarterWindow.h" // round 190zg-A (Round190zgACheck.inc)
 #include "ui/CjkFace.h" // round 190zp-a (Round190zpACheck.inc: the CJK face on Linux)
+#include "ui/SupportLynx.h" // round 190zp-a (Round190zpACheck.inc: issue #518)
 #include "ui/SimpleWorkflow.h"
 #include "ui/DeleteFade.h"
 #include "ui/AraMenu.h"

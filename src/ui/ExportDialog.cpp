@@ -867,6 +867,10 @@ public:
                                                        &bitrateLabel, &compressionLabel, &rateLabel, &channelsLabel, &ditherLabel, &resamplingLabel },
                                                      92, labelColumnLimit());
         width = juce::jmax (width, 32 + 24 + 2 * (labels + juce::roundToInt (150.0f * textScale())));
+        // the switches under the left column's boxes ("One file per marker section"; ru, pt-BR at 150 % squeezed them)
+        for (auto* t : { &sectionsToggle, &songSectionsToggle })
+            if (t->isVisible() || t == &sectionsToggle)
+                width = juce::jmax (width, 32 + 24 + 2 * (labels + switchWidth (*t)));
         return juce::jmin (width, 1180);
     }
 

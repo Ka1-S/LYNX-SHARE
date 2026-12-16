@@ -1,4 +1,5 @@
 #include "ui/SupportLynx.h"
+#include "ui/ButtonRow.h" // round 190zp-a (issue #518)
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
 #include "engine/SafeWrite.h"
 
@@ -171,7 +172,8 @@ NoteCard::NoteCard (std::function<void (supportnote::Choice)> onChoice) : choice
         };
         addAndMakeVisible (*b);
     }
-    setSize (width, height);
+    // (round 190zp-a: wider when the buttons' texts need it, a translation or a larger Text size)
+    setSize (juce::jmax (width, 28 + 8 + ui::buttonrow::needed (buttonRow())), height);
 }
 
 juce::TextButton* NoteCard::buttonForSnapshot (supportnote::Choice c)
@@ -199,15 +201,18 @@ void NoteCard::paint (juce::Graphics& g)
                       area.removeFromTop (50), juce::Justification::centredLeft, 3, 1.0f);
 }
 
+std::vector<std::pair<juce::Component*, int>> NoteCard::buttonRow()
+{
+    // (issue #518, round 190zp-a: the three buttons one gap apart, the row at the right; on macOS "Support" touched "Not now")
+    return { { &supportButton, ui::buttonrow::widthOf (supportButton, 28, 84) }, { &laterButton, ui::buttonrow::widthOf (laterButton, 28, 84) },
+             { &neverButton, ui::buttonrow::widthOf (neverButton, 28, 120) } };
+}
+
 void NoteCard::resized()
 {
     auto row = getLocalBounds().reduced (14, 12).removeFromBottom (28);
     row.removeFromLeft (8);
-    const auto w = [] (juce::TextButton& b) { return b.getBestWidthForHeight (28) + 18; };
-    supportButton.setBounds (row.removeFromLeft (juce::jmax (84, w (supportButton))));
-    neverButton.setBounds (row.removeFromRight (juce::jmax (120, w (neverButton))));
-    row.removeFromRight (6);
-    laterButton.setBounds (row.removeFromRight (juce::jmax (84, w (laterButton))));
+    ui::buttonrow::placeRight (row, buttonRow());
 }
 
 // --- the start-up note -------------------------------------------------------------------------------------------------
@@ -300,7 +305,7 @@ void StartupNote::place()
     if (card == nullptr)
         return;
     const auto inset = bottomInset != nullptr ? bottomInset() : 0;
-    card->setTopLeftPosition (parent.getWidth() - NoteCard::width - 16, parent.getHeight() - inset - NoteCard::height - 12);
+    card->setTopLeftPosition (parent.getWidth() - card->getWidth() - 16, parent.getHeight() - inset - NoteCard::height - 12);
 }
 
 void StartupNote::chosen (supportnote::Choice c)

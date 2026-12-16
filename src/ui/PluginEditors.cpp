@@ -1577,8 +1577,13 @@ public: // (the class stays public from here, as before)
                     // the chosen tab's text is dark there)
                     g.setColour (o != chosen ? colour::textSecondary
                                              : theme::contrast (colour::textPrimary, litFill) >= 3.0f ? colour::textPrimary : juce::Colour (0xff1b1d22));
-                    // (round 190zp-a, text-fit gate: Horizon's "DOT…" / "TRIP…": the 7 px floor before any "…")
-                    ui::drawFittingText (g, caps (texts[(std::size_t) o]), cell, juce::Justification::centred, font (juce::jmax (8.0f, 10.0f * s), true), 7.0f);
+                    // (round 190zp-a, text-fit gate: Horizon's "DOT…" / "TRIP…": the 7 px floor before any "…"; then the language's
+                    // short form, "@knob caption: <English>", as for the captions: the Vocoder's "MODULATOR" in its third of 96)
+                    auto tabText = caps (texts[(std::size_t) o]);
+                    if (textcache::stringWidth (font (7.0f, true), tabText) > cell.getWidth())
+                        if (const auto brief = ui::captionroom::shortForm (labels[(std::size_t) o].c_str()); brief.isNotEmpty())
+                            tabText = caps (brief);
+                    ui::drawFittingText (g, tabText, cell, juce::Justification::centred, font (juce::jmax (8.0f, 10.0f * s), true), 7.0f);
                 }
                 break;
             }
@@ -2818,9 +2823,9 @@ public: // (the class stays public from here, as before)
         g.setColour (target > 0 ? accent : colour::accentMuted);
         g.fillRoundedRectangle (r, radius::sm * s);
         g.setColour (target > 0 ? colour::onAccent : colour::textSecondary);
-        g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
-        const auto text = target > 0 ? tr ("Send to {0}", { juce::String (target) + "  " + insertName (target) }) : tr ("Send to") + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\xa6"));
-        g.drawFittedText (text, r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+        // (round 190zp-a: "Send to..." as the Transporter's: the "…" read as a cut text; 7 px before a long insert name is cut)
+        const auto text = target > 0 ? tr ("Send to {0}", { juce::String (target) + "  " + insertName (target) }) : tr ("Send to") + "...";
+        ui::drawFittingText (g, text, r.reduced (4.0f * s, 0.0f), juce::Justification::centred, font (juce::jmax (8.0f, 10.0f * s), true), 7.0f);
     }
 
     void showTransmitterSendMenu (int part, juce::Rectangle<float> r)

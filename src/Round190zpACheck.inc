@@ -75,7 +75,7 @@
             textFitLog().clear();
             setEnv ("LYNX_NO_FL", noFl);
             refreshFlStudioAccess();
-            check ("captions: the 16 editors were made", seen == editors.size(), juce::String (seen));
+            check ("captions: the 16 editors were made", seen >= editors.size(), juce::String (seen)); // (two kinds may share a name)
             if (english)
                 check ("captions: no cut caption in those editors in English", cuts.isEmpty(), cuts.joinIntoString ("; ").substring (0, 400));
             else
@@ -259,6 +259,40 @@
                         zpaSnap (*editor, "pocket-reverb-2-page" + juce::String (page + 1));
                     }
                 }
+        }
+
+        // ---- 9 issue #518 (macOS: the Ko-fi support note's "Support" touched "Not now"): one gap between every two buttons of the
+        // note and of the latency card, at 100 and 150 % Text size, also with a font that measures wider
+        for (const auto percent : { 100, 150 })
+        {
+            const auto was = theme::textSize();
+            theme::setTextSize (percent);
+            const auto gaps = [&] (juce::Component& card, const juce::String& what) {
+                std::vector<juce::Rectangle<int>> boxes;
+                for (auto* c : card.getChildren())
+                    if (dynamic_cast<juce::TextButton*> (c) != nullptr && c->isVisible() && c->getWidth() > 0 && c->getHeight() >= 20)
+                        boxes.push_back (c->getBounds());
+                std::sort (boxes.begin(), boxes.end(), [] (auto a, auto b) { return a.getX() < b.getX(); });
+                int smallest = 1000;
+                for (std::size_t i = 1; i < boxes.size(); ++i)
+                    if (boxes[i].getY() == boxes[i - 1].getY())
+                        smallest = juce::jmin (smallest, boxes[i].getX() - boxes[i - 1].getRight());
+                const auto inside = std::all_of (boxes.begin(), boxes.end(), [&card] (auto b) { return card.getLocalBounds().contains (b); });
+                check ("issue #518: " + what + ": the buttons keep a gap of at least 6 px and stay on the card at " + juce::String (percent) + " % Text size",
+                       boxes.size() >= 2 && smallest >= 6 && inside, juce::String (smallest) + " px");
+            };
+            {
+                support::NoteCard note ([] (supportnote::Choice) {});
+                note.resized();
+                gaps (note, "the support note");
+                zpaSnap (note, "issue518-support-note-text" + juce::String (percent));
+            }
+            {
+                latencynotice::Card card ("Focusrite USB", [] (bool) {});
+                card.resized();
+                gaps (card, "the latency card");
+            }
+            theme::setTextSize (was);
         }
 
         // ---- 5 the CJK face LYNX brings on Linux (audit K-typography e4efdd): every character of the four CJK tables has a

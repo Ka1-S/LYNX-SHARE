@@ -300,3 +300,11 @@ countries:
 "it is greyed in its menu too" = "it is grayed in its menu too"
 "{0} is analysing {1}" = "{0} is analyzing {1}"
 "{0} is analysing {1} clips" = "{0} is analyzing {1} clips"
+
+// round 190zp-a: short forms of plugin editors' captions, shown only where the whole caption does not fit (ui/CaptionRoom.h)
+"@knob caption: Slave playback to host" = "Slave to host"
+"@knob caption: Maximum recording time" = "Max rec time"
+"@knob caption: Ignore own selection" = "Ignore own sel."
+"@knob caption: Slave to host playback" = "Slave to host"
+"@knob caption: Modulator" = "Mod"
+"@knob caption: Carrier" = "Car"

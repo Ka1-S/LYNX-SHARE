@@ -4135,6 +4135,8 @@ Layout generated (EffectKind kind)
     const auto rows = (count + columns - 1) / columns;
     constexpr float cellW = 74.0f, cellH = 84.0f;
     l.width = (int) (columns * cellW + 12.0f);
+    if (count == 0) // (round 190zp-a, text-fit gate: "FRUITY HTML …" in 86 px: a plugin without controls shows its whole name)
+        l.width = 240;
     l.height = (int) std::max (60.0f, (float) rows * cellH + 12.0f);
 
     if (count > 0)
