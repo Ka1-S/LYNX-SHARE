@@ -149,8 +149,8 @@ struct TrackerComponent::Impl
     };
     std::unordered_map<PictureKey, Picture, PictureKeyHash> pictures;
     float picturesScale = 0.0f;
-    juce::Font picturesFont { juce::FontOptions {} };
-    juce::Font monoNow { juce::FontOptions {} }; // the grid's font (the paint's, once per paint)
+    juce::Font picturesFont = theme::monoFont (theme::type::body); // (round 190zp-a: set from monoNow before use)
+    juce::Font monoNow = theme::monoFont (theme::type::body); // the grid's font (the paint's, once per paint)
 
     const Picture& picture (const juce::String& text, juce::Colour colour, int height, float scale)
     {

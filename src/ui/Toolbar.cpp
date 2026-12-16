@@ -433,7 +433,7 @@ void TimeDisplay::paintLook (juce::Graphics& g)
     paintCapsuleHover (g, area, isMouseOver(), true); // (the transport capsule's last segment)
     if (linkProgress >= 0.0)
     {
-        g.setColour (colour::accent.withAlpha (0.42f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::half));
         g.fillRect (area.withWidth (juce::roundToInt (area.getWidth() * juce::jlimit (0.0, 1.0, linkProgress))));
     }
     auto f = monoFont (15.0f);
@@ -459,7 +459,7 @@ void TimeDisplay::paint (juce::Graphics& g)
     {
         g.saveState();
         g.reduceClipRegion (area.withWidth (juce::roundToInt (area.getWidth() * juce::jlimit (0.0, 1.0, linkProgress))));
-        g.setColour (colour::accent.withAlpha (0.42f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::half));
         g.fillRoundedRectangle (area.toFloat(), radius::md);
         g.restoreState();
     }
@@ -480,7 +480,7 @@ void TimeDisplay::paint (juce::Graphics& g)
         auto big = monoFont (juce::jmin (40.0f, (float) area.getHeight() * 0.87f));
         const auto caption = mode == Mode::clock ? juce::String ("M:S:CS") : mode == Mode::smpte ? "SMPTE " + juce::String (timecode::rates[smpteRate].name)
                                                                                                  : juce::String ("B:S:T");
-        const auto captionFont = font (9.0f, true);
+        const auto captionFont = font (px (9.0f), true);
         const auto key = Fit { readout.length(), area.getWidth(), area.getHeight(), (int) mode * 64 + smpteRate, (float) theme::textSize() };
         if (key.length != fit.length || key.width != fit.width || key.height != fit.height || key.mode != fit.mode || key.scale != fit.scale)
         {
@@ -645,7 +645,7 @@ void SecondaryTime::paint (juce::Graphics& g)
     const auto caption = m == TimeDisplay::Mode::clock ? juce::String ("M:S:CS") : m == TimeDisplay::Mode::smpte ? juce::String ("SMPTE")
                          : m == TimeDisplay::Mode::beats ? juce::String ("BAR:BEAT:STEP") : juce::String ("B:S:T");
     g.setColour (colour::textSecondary);
-    g.setFont (font (8.0f, true));
+    g.setFont (font (px (8.0f), true));
     g.drawText (caption, area.reduced (6, 0).withTrimmedTop (2).withHeight (10), juce::Justification::topLeft, false);
     const auto readout = shown.isEmpty() ? main.textFor (m) : shown;
     auto f = monoFont (juce::jmin (20.0f, (float) area.getHeight() * 0.5f));
@@ -1498,7 +1498,7 @@ void LinkToggle::paint (juce::Graphics& g)
     g.fillRoundedRectangle (main.toFloat(), radius::sm);
     if (on)
     {
-        g.setColour (colour::accent.withAlpha (0.55f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::line));
         g.drawRoundedRectangle (main.toFloat().reduced (0.5f), radius::sm, 1.0f);
     }
     g.setColour (on ? colour::accent : (over ? colour::textPrimary : colour::textSecondary));
@@ -1682,7 +1682,7 @@ void KeyPanel::paint (juce::Graphics& g)
         g.setColour (isMouseOver (true) ? colour::bg5 : colour::bg4);
         g.fillRoundedRectangle (area, area.getHeight() / 2.0f);
         const auto none = text.isEmpty();
-        auto f = font (15.0f, ! none);
+        auto f = font (px (15.0f), ! none);
         const auto shown = none ? tr ("Key") : text;
         for (int i = 0; i < 8 && textcache::stringWidth (f, shown) > area.getWidth() - 20.0f; ++i)
             f = f.withHeight (f.getHeight() * 0.92f);
@@ -2142,7 +2142,7 @@ void OutputMonitor::paintDisplay (juce::Graphics& g, bool software)
     if (const auto values = valuesArea(); ! values.isEmpty())
     {
         area.removeFromRight (values.getWidth() + 2.0f);
-        const auto valueFont = font (9.0f, true);
+        const auto valueFont = font (px (9.0f), true);
         g.setFont (valueFont);
         for (int side = 0; side < 2; ++side)
         {
@@ -2924,7 +2924,7 @@ void CustomizePanel::paint (juce::Graphics& g)
         }
         if (const auto at = layout.indexOf (selected); at >= 0)
         {
-            g.setColour (colour::accent.withAlpha (0.18f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::wash));
             g.fillRoundedRectangle (list.withY (list.getY() + at * rowHeight).withHeight (rowHeight).reduced (2).toFloat(), radius::md);
         }
         auto bottom = page.withTop (listArea().getBottom() + 12 + 3 * 24 + 8);
@@ -2961,7 +2961,7 @@ void CustomizePanel::paint (juce::Graphics& g)
             }
             if (i == selectedPin)
             {
-                g.setColour (colour::accent.withAlpha (0.18f));
+                g.setColour (colour::accent.withAlpha (theme::alpha::wash));
                 g.fillRoundedRectangle (row.reduced (2).toFloat(), radius::md);
             }
             // round 190xm: the pin's colour as a mark at the row's left (#430), its shortcut at the right (#425), its page (#458)
@@ -3416,7 +3416,7 @@ void EditOverlay::paint (juce::Graphics& g)
             continue;
         const auto isDragged = dragging && ! pressedInTray && pressedGroup == i;
         const auto hot = hoverPanel == i && ! dragging;
-        g.setColour (isDragged ? colour::accent.withAlpha (0.10f) : colour::bg4.withAlpha (hot ? 0.35f : 0.15f));
+        g.setColour (isDragged ? colour::accent.withAlpha (theme::alpha::faint) : colour::bg4.withAlpha (hot ? 0.35f : 0.15f));
         g.fillRoundedRectangle (r, radius::md);
         g.setColour (isDragged || hot ? colour::accent : colour::borderStrong);
         g.drawRoundedRectangle (r, radius::md, isDragged ? 1.5f : 1.0f);
@@ -3745,7 +3745,8 @@ void SignatureBox::paint (juce::Graphics& g)
         return;
     }
     paintCapsuleHover (g, getLocalBounds(), isMouseOver() && isEnabled(), true); // (the tempo capsule's last segment)
-    g.setFont (theme::font (15.0f, true));
+    // (round 190zp-a: the size follows Text size, and a larger one steps down to the capsule's width; 15 px at 100 %)
+    g.setFont (theme::fitToWidth (theme::font (theme::px (15.0f), true), t, (float) getWidth() - 6.0f, 11.0f));
     g.setColour (isEnabled() ? theme::colour::textPrimary : theme::colour::textDisabled); // (round 190jj: greyed while recording)
     g.drawText (t, getLocalBounds(), juce::Justification::centred, false);
 }

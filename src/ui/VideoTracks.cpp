@@ -288,7 +288,7 @@ private:
             {
                 // the burn-in: white on a black box, bottom centre (as a video editor's window burn)
                 const auto fh = juce::jlimit (14.0f, 48.0f, (float) getHeight() * 0.06f);
-                g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), fh, juce::Font::bold));
+                g.setFont (theme::monoFont (fh).boldened()); // (round 190zp-a: the theme's monospaced face, as the tracker's)
                 const auto w = (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), timecode)) + 16;
                 const auto box = juce::Rectangle<int> ((getWidth() - w) / 2, getHeight() - (int) (fh * 1.9f), w, (int) (fh * 1.4f));
                 g.setColour (juce::Colours::black.withAlpha (0.75f));

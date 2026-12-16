@@ -2,6 +2,7 @@
 title: Undo and history
 summary: Step back through your edits, and find the backups LYNX SHARE keeps.
 status: full
+glyph: tb.undo
 ---
 ![The Undo history window: six steps from Start to Add notes, with Mute: Kick as the current one](/assets/img/wiki/history.webp)
 

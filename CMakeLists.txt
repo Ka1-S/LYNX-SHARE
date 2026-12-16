@@ -1089,7 +1089,10 @@ if(LYNX_BUILD_APP)
         juce_add_binary_data(LynxFontData
             HEADER_NAME LynxFontData.h
             NAMESPACE lynxfontdata
-            SOURCES resources/fonts/OpenSans-Regular.ttf resources/fonts/OpenSans-Bold.ttf)
+            SOURCES resources/fonts/OpenSans-Regular.ttf resources/fonts/OpenSans-Bold.ttf
+                    # round 190zp-a (audit K-typography e4efdd): Noto Sans CJK SC cut to the CJK tables' characters
+                    # (tools/make_cjk_subset.py), used only when Linux has no CJK font installed
+                    resources/fonts/LynxCJK-Regular.otf resources/fonts/LynxCJK-Bold.otf)
         target_link_libraries(LYNX PRIVATE LynxFontData)
         target_compile_definitions(LYNX PRIVATE LYNX_BUNDLED_FONT=1)
     endif()

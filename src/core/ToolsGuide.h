@@ -91,7 +91,7 @@ struct Item
 namespace howtowin
 {
 inline constexpr int playlist = 0, channelRack = 1, pianoRoll = 2, mixer = 3, browser = 4, clipGrid = 5, deviceView = 6,
-                     simple = 7, tracker = 8, settings = 10, channelSettings = 11, audioEditor = 12;
+                     simple = 7, tracker = 8, settings = 10, channelSettings = 11, audioEditor = 12, eventEditor = 13; // (190zp-a: the last)
 }
 
 inline const std::vector<Item>& items()
@@ -150,7 +150,8 @@ inline const std::vector<Item>& items()
           TR_NOOP ("To build a song from small, reusable parts."), "", "", "tip:Pattern|panel:toolbarOverflow", pattern },
         { "win.eventEditor", G::windows, TR_NOOP ("Event editor"),
           TR_NOOP ("Draws and edits a pattern's events for one control, with Scale, Offset, Randomize and LFO tools."),
-          TR_NOOP ("When a project carries pattern events, or you want to draw a control's moves inside a pattern."), "", "panel:pianoRoll", "panel:pianoRoll", pattern },
+          TR_NOOP ("When a project carries pattern events, or you want to draw a control's moves inside a pattern."), "", "panel:pianoRoll", "panel:pianoRoll", pattern,
+          howtowin::eventEditor }, // (round 190zp-a: its How-to card)
         { "win.automation", G::windows, TR_NOOP ("Automation"),
           TR_NOOP ("Makes a control move over time: automation clips in the Playlist, with a point editor, or lanes on a track."),
           TR_NOOP ("For fades, filter sweeps and build-ups. Right-click a control and choose Create automation clip."), "", "panel:playlist", "panel:playlist",

@@ -1781,7 +1781,7 @@ private:
         void paint (juce::Graphics& g) override
         {
             const auto r = getLocalBounds().toFloat().reduced (1.0f);
-            g.setColour (theme::colour::accent.withAlpha (0.12f));
+            g.setColour (theme::colour::accent.withAlpha (theme::alpha::faint));
             g.fillRoundedRectangle (r, theme::radius::md);
             g.setColour (theme::colour::accent);
             g.drawRoundedRectangle (r, theme::radius::md, 1.5f);

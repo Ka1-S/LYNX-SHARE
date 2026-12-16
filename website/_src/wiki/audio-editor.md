@@ -2,6 +2,7 @@
 title: Audio editor
 summary: Edit one piece of audio in its own window, with a selection, an Edit menu, tools, markers and its own undo, then send the result back.
 status: full
+glyph: win.audioEditor
 ---
 The Audio editor shows one piece of audio as a waveform or a spectrogram. Its features follow FL Studio's Edison. You select a part, edit it, and send the result to the [Playlist](/wiki/playlist/) or to a Sampler channel. Your edits stay in the editor until you send or save them.
 

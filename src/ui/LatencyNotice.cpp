@@ -7,6 +7,7 @@
 #include "ui/I18n.h"
 #include "ui/Theme.h"
 #include "ui/DialogFrame.h"
+#include "ui/ButtonRow.h" // round 190zp-a (issue #518 sweep)
 
 #include <tuple>
 
@@ -80,8 +81,9 @@ void Card::resized()
 {
     auto row = getLocalBounds().reduced (14, 12).removeFromBottom (28);
     row.removeFromLeft (8);
-    const auto w = [] (juce::TextButton& b) { return b.getBestWidthForHeight (28) + 18; };
-    measureButton.setBounds (row.removeFromLeft (juce::jmax (96, w (measureButton))));
-    laterButton.setBounds (row.removeFromRight (juce::jmax (84, w (laterButton))));
+    // (round 190zp-a, the issue #518 sweep: one gap between the buttons whatever their texts measure)
+    const auto measureW = ui::buttonrow::widthOf (measureButton, 28, 96), laterW = ui::buttonrow::widthOf (laterButton, 28, 84);
+    measureButton.setBounds (row.removeFromLeft (juce::jmin (measureW, juce::jmax (8, row.getWidth() - laterW - ui::buttonrow::gap))));
+    laterButton.setBounds (row.removeFromRight (juce::jmin (laterW, juce::jmax (8, row.getWidth() - ui::buttonrow::gap))));
 }
 } // namespace lynx::latencynotice

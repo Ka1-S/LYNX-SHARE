@@ -2,6 +2,7 @@
 title: Playlist
 summary: Arrange pattern, audio and automation clips on tracks to build the song.
 status: full
+glyph: win.playlist
 ---
 ![The Playlist with clips on tracks](/assets/img/playlist.webp)
 

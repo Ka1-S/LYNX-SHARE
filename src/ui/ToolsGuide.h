@@ -24,6 +24,10 @@
 
 namespace lynx::toolsguide
 {
+// Round 190zp-a (audit K-icons 987a9c): the glyph (Icon, as an int; 0 = none) a row shows, for the wiki's page titles
+// (LYNX --toolsguideglyphs writes them as pictures)
+int glyphOf (const std::string& rowId);
+
 struct Host
 {
     std::function<juce::Component*()> window;                      // the main window's content
