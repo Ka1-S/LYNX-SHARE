@@ -2022,17 +2022,18 @@ public:
 
             // round 190zp-B (1ef910): Live's extra columns (Date Modified, Size, Type, Place) at the row's end, for files
             if (live)
-                if (const auto slots = BrowserComponent::liveColumnSlots(); ! slots.empty())
+                if (const auto cells = BrowserComponent::liveColumnCells (getWidth() + 10); ! cells.empty())
                 {
                     g.setFont (theme::font (theme::type::caption));
                     g.setColour (textDisabled);
                     const auto isFile = n.kind == Kind::file && ! n.folder;
-                    for (const auto& [id, width] : slots)
+                    for (const auto& cell : cells) // (the header's columns: the same places, BrowserLive190zp.inc)
                     {
-                        auto cell = text.removeFromRight (juce::jmin (width, juce::jmax (0, text.getWidth() / 2)));
-                        if (isFile && cell.getWidth() > 8)
-                            g.drawText (BrowserComponent::liveColumnText (id, n.file, id == 3 ? baseOf (n.file) : juce::File()),
-                                        cell.withTrimmedLeft (4), juce::Justification::centredLeft, true);
+                        const auto box = juce::Rectangle<int> (cell.x, r.getY(), cell.width, r.getHeight());
+                        if (isFile && box.getWidth() > 8)
+                            g.drawText (BrowserComponent::liveColumnText (cell.id, n.file, cell.id == 3 ? baseOf (n.file) : juce::File()),
+                                        box.withTrimmedLeft (4), juce::Justification::centredLeft, true);
+                        text.setRight (juce::jmin (text.getRight(), cell.x));
                     }
                 }
 

@@ -228,6 +228,24 @@ std::vector<std::pair<int, int>> BrowserComponent::liveColumnSlots()
     return out;
 }
 
+// The columns' places in a list (or its header) `width` px wide: from the right end (16 px in: the list's scroll bar or the
+// header's "⋯"), each at most half of what the name has left, the name keeping its first 39 px (its icon)
+std::vector<BrowserComponent::LiveColumnCell> BrowserComponent::liveColumnCells (int width)
+{
+    std::vector<LiveColumnCell> out;
+    auto right = width - 16, room = right - 39;
+    for (const auto& [id, slot] : liveColumnSlots())
+    {
+        const auto w = juce::jmin (slot, juce::jmax (0, room / 2));
+        if (w < 12)
+            break;
+        out.push_back ({ id, right - w, w });
+        right -= w;
+        room -= w;
+    }
+    return out;
+}
+
 juce::String BrowserComponent::liveColumnText (int column, const juce::File& file, const juce::File& base)
 {
     if (file == juce::File() || file.isDirectory())
@@ -259,12 +277,15 @@ void BrowserComponent::paintLiveParts (juce::Graphics& g)
         const auto c = liveColumnsDots.toFloat().getCentre();
         for (int k = -1; k <= 1; ++k)
             g.fillEllipse (juce::Rectangle<float> (2.0f, 2.0f).withCentre ({ c.x + (float) k * 4.0f, c.y }));
-        auto header = nameHeader.withRight (liveColumnsDots.getX() - 10);
         g.setFont (font (type::caption, true));
-        for (const auto& [id, width] : liveColumnSlots())
+        for (const auto& cell : liveColumnCells (nameHeader.getWidth()))
         {
-            const auto title = id == 0 ? tr ("Date Modified") : id == 1 ? tr ("Size") : id == 2 ? tr ("Type") : tr ("Place");
-            g.drawText (title, header.removeFromRight (width).withTrimmedLeft (4), juce::Justification::centredLeft, true);
+            const auto title = cell.id == 0 ? tr ("Date Modified") : cell.id == 1 ? tr ("Size") : cell.id == 2 ? tr ("Type") : tr ("Place");
+            const auto box = juce::Rectangle<int> (nameHeader.getX() + cell.x, nameHeader.getY(), cell.width, nameHeader.getHeight() - 1);
+            g.setColour (colour::bg3); // (over the "Name" title where the name's room is short)
+            g.fillRect (box);
+            g.setColour (colour::textSecondary);
+            g.drawText (title, box.withTrimmedLeft (4), juce::Justification::centredLeft, true);
         }
     }
     if (! liveTagsRow.isEmpty()) // "Tags: <chips> Add..."
