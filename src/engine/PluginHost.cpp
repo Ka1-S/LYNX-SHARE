@@ -3567,11 +3567,14 @@ void PluginHost::adoptDatabase (const plugincatalog::Folders& folders, const std
     userNames = names;
     if (! persistent)
         return;
+    // round 190zo: written on safewrite's writer thread. Built from FL's plugin database as the Browser is made, at start-up:
+    // its fsync on the message thread waited 63 s behind another process's sync of a big sample cache (the window never
+    // came up in time). Only the next start reads these files (PluginHost's constructor); this process keeps them in memory.
     const auto databaseFile = settingsFolder().getChildFile ("plugin-database.txt");
     if (foldersChanged || ! databaseFile.existsAsFile())
-        safewrite::replaceWithText (databaseFile, lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
+        safewrite::replaceWithTextLater (databaseFile, lynx::utf8text::toJuce (plugincatalog::formatFolders (userFolders)));
     if (namesChanged)
-        safewrite::replaceWithText (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
+        safewrite::replaceWithTextLater (settingsFolder().getChildFile ("plugin-names.txt"), lynx::utf8text::toJuce (prefs::formatPluginNames (userNames)));
 }
 
 void PluginHost::startBackgroundScan (const juce::FileSearchPath& paths)
