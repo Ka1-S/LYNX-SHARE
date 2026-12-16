@@ -4,6 +4,7 @@
 #include "engine/SafeWrite.h"
 
 #include "core/ExportDone.h"
+#include "platform/CrashGuard.h" // round 190zn (issue #517: the export in the crash / freeze report's steps)
 #include "core/PatternBlocks.h"
 #include "core/ExportNaming.h"
 #include "core/ProjectKey.h"
@@ -145,6 +146,9 @@ public:
 
     void run() override
     {
+        // round 190zn (issue #517: a freeze during an export left no trace in the report's steps)
+        crashguard::note ("export started: " + juce::String (job->getMusicSeconds(), 1).toStdString() + " s of music, "
+                          + std::to_string (job->livePlugins()) + " playing plugin(s) lent");
         // round 190zc (C-exportDialog a849c6, FL's render window shows where the song is): the position in the song, its
         // length and an estimate of the time left under the bar, four times a second
         const auto started = juce::Time::getMillisecondCounterHiRes();
@@ -158,6 +162,7 @@ public:
             }
             return ! threadShouldExit();
         }, error);
+        crashguard::note (ok ? "export finished" : "export ended without a file");
     }
 
     void threadComplete (bool userPressedCancel) override
@@ -1984,6 +1989,8 @@ private:
         // round 190ap: what "Same as last time" repeats (the plain Export window only)
         if (persistent && additions)
             safewrite::replaceWithText (exportLastFile(), lynx::utf8text::toJuce (exportopts::lastExportToText ({ o, file.getFullPathName().toStdString() })));
+        if (exportdone::beforeExport) // (round 190zn, issue #517: a backup copy first, when there are changes)
+            exportdone::beforeExport();
         engineRef.capturePluginStates(); // the copy carries the current plugin state
 
         if (inRealTime) // round 165c: through the device, in real time
@@ -3303,6 +3310,8 @@ void exportAudioQuick (AudioEngine& engine, const juce::File& suggestedFolder, c
                                  lastQuickFolder = file.getParentDirectory();
                                  auto& e = *enginePtr;
                                  const auto o = quickOptions (e, format);
+                                 if (exportdone::beforeExport) // (round 190zn, issue #517)
+                                     exportdone::beforeExport();
                                  e.capturePluginStates(); // the copy carries the current plugin state
                                  auto liveHold = LiveExportHold::open (e); // (round 190jb: FL renders with the plugins that play)
                                  auto job = std::make_unique<ExportJob> (e.getSong(), o, file);
@@ -3311,6 +3320,21 @@ void exportAudioQuick (AudioEngine& engine, const juce::File& suggestedFolder, c
                                  thread->liveHold = std::move (liveHold);
                                  thread->launchThread();
                              });
+}
+
+void startWindowExportForCheck (AudioEngine& engine, const exportopts::Options& options, const juce::File& file, std::function<void (bool)> done,
+                                bool hold)
+{
+    // (ExportPanel::startExport's plain export, with a `done` instead of the result's hint)
+    if (exportdone::beforeExport)
+        exportdone::beforeExport();
+    engine.capturePluginStates();
+    auto liveHold = hold ? LiveExportHold::open (engine) : nullptr;
+    auto job = std::make_unique<ExportJob> (engine.getSong(), options, file);
+    job->setExtraData (true);
+    auto* thread = new ExportThread (std::move (job), file, std::move (done));
+    thread->liveHold = std::move (liveHold);
+    thread->launchThread();
 }
 
 void showExportDialog (AudioEngine& engine, const juce::File& suggestedFolder, const juce::String& suggestedName, int format)

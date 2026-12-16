@@ -29,6 +29,11 @@
 #include "ui/ExportDialog.h" // (round 190jx: Render to audio and Freeze, as the menus run them)
 
 #include <cstdlib>
+#include <thread>
+
+#if JUCE_LINUX || JUCE_WINDOWS
+namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
+#endif
 
 namespace lynx
 {
@@ -695,6 +700,31 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
             return "ERROR can't write the test samples in " + folder.getFullPathName();
 
     juce::StringArray errors, notes, checked;
+    // round 190zn (issue #517, step 7b): the test synth writes on which thread it is set up (its "S" lines)
+    const auto synthLog = folder.getChildFile ("synth");
+    struct SynthLog
+    {
+        bool set = false;
+        ~SynthLog()
+        {
+            if (! set)
+                return;
+           #if JUCE_WINDOWS
+            _putenv_s ("LYNX_TEST_SYNTH_LOG", "");
+           #else
+            unsetenv ("LYNX_TEST_SYNTH_LOG");
+           #endif
+        }
+    } synthLogSet;
+    if (std::getenv ("LYNX_TEST_SYNTH_LOG") == nullptr)
+    {
+       #if JUCE_WINDOWS
+        _putenv_s ("LYNX_TEST_SYNTH_LOG", synthLog.getFullPathName().toRawUTF8());
+       #else
+        setenv ("LYNX_TEST_SYNTH_LOG", synthLog.getFullPathName().toRawUTF8(), 1);
+       #endif
+        synthLogSet.set = true;
+    }
     // the hosted instruments: each file's first instrument
     std::vector<std::pair<juce::String, ChannelDef>> hosted;
     {
@@ -932,6 +962,69 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
         }
         const auto rateAfter = hostedNow() != nullptr ? hostedNow()->getSampleRate() : 0.0;
 
+        // 7b. round 190zn (issue #517): the held export from a thread of its own, as the Export window runs it, this (the
+        // message) thread answering messages meanwhile. The plugin is set up for the render and back (VST3 setupProcessing
+        // / setActive) on the message thread only: on the render's thread that set-up waited for the message thread, and a
+        // plugin whose own messages run there (its window open) waited for it in turn — LYNX froze. Read from the test
+        // synth's "S" lines; another plugin writes none (nothing to check then).
+        juce::String setUpLine;
+       #if JUCE_LINUX || JUCE_WINDOWS
+        if (synthLogSet.set && name.startsWith ("LYNX Test Synth"))
+        {
+            const auto messageThread = (unsigned long long) (std::uintptr_t) juce::Thread::getCurrentThreadId();
+            std::map<juce::String, juce::int64> sizes;
+            for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, synthLog.getFileName() + ".*"))
+                sizes[f.getFullPathName()] = f.getSize();
+            auto ok = false;
+            juce::String error;
+            {
+                auto hold = LiveExportHold::open (live);
+                ExportJob job (song, options, folder.getChildFile ("threaded.wav"));
+                std::atomic<bool> done { false };
+                std::thread render ([&] {
+                    ok = job.run ({}, error);
+                    done = true;
+                });
+                const auto since = juce::Time::getMillisecondCounter();
+                while (! done.load() && juce::Time::getMillisecondCounter() - since < 120000)
+                {
+                    for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+                    juce::Thread::sleep (2);
+                }
+                render.join();
+            }
+            for (int i = 0; i < 20; ++i) // (the hold's restore and the engine's timer)
+            {
+                for (int k = 0; k < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++k) {}
+                live.timerCallback();
+                juce::Thread::sleep (5);
+            }
+            int onMessage = 0, elsewhere = 0;
+            for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, synthLog.getFileName() + ".*"))
+            {
+                auto in = f.createInputStream();
+                if (in == nullptr)
+                    continue;
+                in->setPosition (sizes.count (f.getFullPathName()) > 0 ? sizes[f.getFullPathName()] : 0);
+                while (! in->isExhausted())
+                {
+                    const auto parts = juce::StringArray::fromTokens (in->readNextLine(), " ", {});
+                    if (parts.size() < 4 || ! parts[0].startsWith ("S"))
+                        continue;
+                    const auto thread = (unsigned long long) parts[3].getLargeIntValue();
+                    (thread == messageThread ? onMessage : elsewhere) += 1;
+                }
+            }
+            setUpLine = "; from a thread of its own: " + juce::String (onMessage) + " set-up call(s) on the message thread, "
+                        + juce::String (elsewhere) + " elsewhere";
+            if (! ok)
+                errors.add (name + ": the export from a thread of its own failed (" + error + ")");
+            if (onMessage == 0 || elsewhere > 0)
+                errors.add (name + ": the export from a thread of its own set the plugin up on its own thread (" + juce::String (elsewhere)
+                            + " call(s); on the message thread " + juce::String (onMessage) + ")");
+        }
+       #endif
+
         // 8. Render to audio of insert 5 (round 190jx): first with new instances (the old way), then as the menu does it
         const auto renders = folder.getChildFile ("Renders");
         auto settle = [&live] {
@@ -1040,7 +1133,7 @@ juce::String AudioEngine::exportLiveSelfTest (const std::function<void (const ju
              + db (stemSame) + " (" + juce::String (stemLent) + " lent); at 44.1 kHz: " + juce::String (otherLent) + " lent, the plugin at "
              + juce::String (rateDuring) + " Hz during the export's hold, " + juce::String (rateAfter) + " Hz after, peak " + db (peakOf (other))
              + "; render-ahead engagements after each playback: " + aheadCounts.joinIntoString (", ")
-             + "; export time with new instances " + juce::String (freshMs, 0) + " ms, with the live ones " + juce::String (heldMs, 0) + " ms");
+             + "; export time with new instances " + juce::String (freshMs, 0) + " ms, with the live ones " + juce::String (heldMs, 0) + " ms" + setUpLine);
         if (heldVsPlay >= allowed)
             errors.add (name + ": the export with the live instance differs from playback by " + db (heldVsPlay));
         // (a plugin that repeats itself: the export left nothing behind that playback hears afterwards)

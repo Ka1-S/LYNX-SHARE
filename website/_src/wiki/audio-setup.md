@@ -49,7 +49,8 @@ On Linux the first start opens the first of PipeWire, JACK and ALSA that has dev
 | `Play a test sound` | Plays a test sound through the output device |
 | `Record input audio` | Records the first two input channels into a new insert when no insert is armed |
 | `File format` | Recordings are WAV 24-bit or WAV 32-bit float, at the device's sample rate |
-| `Measure the round trip` | Plays 8 clicks from the `Ping output` to the `Ping input` through a cable or loopback, and measures the delay so takes land where you played them |
+| `Measure the round trip` | Plays 8 clicks from the `Ping output` to the `Ping input` through a cable or loopback, and measures the delay so takes land where you played them. When the clicks come back too quietly (a headphone output turned almost down, for example), a quiet noise follows for 3 seconds and the delay is found from it |
+| `Measure again whenever the device opens` | For a loopback that stays connected: the round trip can change a little each time a driver starts, so the measurement runs again a second after the device opens. Off by default, because it plays the clicks on the ping output |
 | `Fine adjust (samples)` | Moves every new take. Positive is earlier on the Playlist |
 | `Metronome track` | The Mixer track the metronome plays through. `---` is the Master. The click is never in an export |
 | `Play truncated notes on transport` | Plays notes that cross the start position |
@@ -117,6 +118,8 @@ If LYNX SHARE ends while it is opening a device, for example because the driver 
 - With PipeWire, when a named device is unplugged LYNX SHARE falls back to `System default` and keeps the buffer size.
 - If PipeWire opens the device but never asks LYNX SHARE for audio, a message says so after a second and a half. This happens when no session manager (WirePlumber) is running to connect the streams. Start it, for example with `systemctl --user start wireplumber`, or choose ALSA.
 - `Status` also shows the audio CPU load and counts dropouts (buffer underruns). With an input open it shows the input latency and the round trip: the measured one when `Measure the round trip` has a result for this setup, else the driver's figures.
+- Drivers often report less delay than there really is. ASIO4ALL with a USB interface leaves out about 4 ms, and `Windows Audio (shared)` can leave out much more. Without a measurement, takes then land that much late. Measure the round trip once per driver, device, sample rate and buffer size with a cable or loopback from an output to an input. Without a loopback nothing can measure it, and the driver's figures are used.
+- ASIO4ALL keeps its device choice for every program. If LYNX SHARE is silent with ASIO4ALL, click `Driver settings...` and switch your interface on there.
 - You can list the drivers and devices without opening the window. See `--devices` in [Command line](/wiki/command-line/).
 
 ## Coming from FL Studio: its buffer options

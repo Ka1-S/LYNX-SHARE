@@ -94,6 +94,8 @@ If it is one project that crashes, use `File › Open without third-party plugin
 
 ASIO is a Windows driver model and exists only on Windows. `Options › Setup wizard (language, audio, plugin folders)...` also tests the audio device. See [Audio setup](/wiki/audio-setup/).
 
+ASIO4ALL keeps its own device choice for every program, by the program's path. A new install of LYNX SHARE, or a new version in another folder, can start on a device ASIO4ALL picked by itself, often not your interface. If you hear nothing with ASIO4ALL, click `Driver settings...` and switch your interface on there (and the other devices off).
+
 ### Linux: the sound breaks up
 
 The audio thread should run with real-time priority.

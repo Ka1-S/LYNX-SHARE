@@ -20,6 +20,9 @@
 // made when the instance is made and never saved (an analogue-drift emulation's, a plugin's licence-dependent seed...):
 // every key plays detuned by up to ±50 cents and from a phase that depend on that seed. A new instance plays the same
 // notes at other pitches; only the instance that played renders what was heard.
+// Round 190zn (issue #517): with the log on, every setupProcessing and setActive also writes "S<instance> setup|active
+// <0|1|off|rt> <thread>", the calling thread's id (Windows: GetCurrentThreadId, else pthread_self), so a host's test can
+// see on which thread the plugin was set up (VST3: the message thread's job).
 #define INIT_CLASS_IID
 #include "pluginterfaces/base/funknown.h"
 #include "pluginterfaces/base/ipluginbase.h"
@@ -38,6 +41,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#ifdef _WIN32
+extern "C" __declspec (dllimport) unsigned long __stdcall GetCurrentThreadId();
+#else
+ #include <pthread.h>
+#endif
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -45,6 +53,15 @@ using namespace Steinberg::Vst;
 namespace
 {
 const FUID synthUid (0x4C594E58, 0x54535931, 0x36396331, 0x56535433); // "LYNXTSY169c1VST3"
+
+unsigned long long callingThread()
+{
+#ifdef _WIN32
+    return (unsigned long long) GetCurrentThreadId();
+#else
+    return (unsigned long long) (std::uintptr_t) pthread_self();
+#endif
+}
 
 void copyString (String128 to, const char* from)
 {
@@ -161,6 +178,11 @@ public:
     tresult PLUGIN_API activateBus (MediaType, BusDirection, int32, TBool) override { return kResultOk; }
     tresult PLUGIN_API setActive (TBool state) override
     {
+        if (log != nullptr) // (round 190zn)
+        {
+            std::fprintf (log, "S%d active %d %llu\n", id, state ? 1 : 0, callingThread());
+            std::fflush (log);
+        }
         if (! state)
             voiceCount = 0;
         return kResultOk;
@@ -197,6 +219,11 @@ public:
     {
         rate = setup.sampleRate > 0.0 ? setup.sampleRate : 44100.0;
         offline = setup.processMode == kOffline;
+        if (log != nullptr) // (round 190zn)
+        {
+            std::fprintf (log, "S%d setup %s %llu\n", id, offline ? "off" : "rt", callingThread());
+            std::fflush (log);
+        }
         return kResultOk;
     }
     tresult PLUGIN_API setProcessing (TBool) override { return kResultOk; }

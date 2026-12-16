@@ -164,25 +164,40 @@ bool promoteTake (Song& song, int clipIndex, int compTrack, std::int64_t from, s
 // Writes a click every `period` samples on the outputs and finds it again on one input. The delay of each click is
 // counted from the output sample it was written at to the input sample its peak came back at, in the callback's
 // samples: what a recording has to be moved back by. Real-time safe (no allocation after start()).
+// Round 190zn (190zm finding 2: a loopback that returns -88 dB of what is played, an interface's headphone out at its
+// lowest, hides every click under the input's noise): when too few clicks come back, a noise follows (a +-level
+// sequence of `noiseSeconds`, noiseSign) and the round trip is the lag where the input correlates best with it — about
+// 50 dB of processing gain over 3 s, so even that loopback is found (190zm: 18 dB or more above any other lag).
 class LatencyPing
 {
 public:
+    enum class Method
+    {
+        clicks,
+        noise
+    };
     struct Result
     {
         bool ok = false;
         int samples = 0;       // median round trip
         int spread = 0;        // max - min of the clicks found
         int found = 0, sent = 0;
-        float peak = 0.0f;     // level the clicks came back at (0..1)
+        float peak = 0.0f;     // level the clicks came back at (0..1); the noise's loop gain (0..1)
         float noise = 0.0f;    // input level between clicks
         std::string problem;   // why not ok ("no signal", "unstable", ...)
+        Method method = Method::clicks;
+        float marginDb = 0.0f; // the noise: how far the best lag stands above any other (more than 8 lags away)
     };
 
     // `clicks` clicks, one every `period` samples (the first after one period); the click is a short band-limited
-    // pulse of `level`.
-    void start (int clicks = 8, int period = 12000, float level = 0.5f);
+    // pulse of `level`. `noiseSeconds` > 0 (at `sampleRate`): the noise follows when the clicks are not found, at
+    // `noiseLevel`, listened for up to `maxLagSeconds` after it.
+    void start (int clicks = 8, int period = 12000, float level = 0.5f, double noiseSeconds = 0.0, double sampleRate = 48000.0,
+                float noiseLevel = 0.25f, double maxLagSeconds = 0.5);
     void cancel() noexcept { running.store (false); }
     bool isRunning() const noexcept { return running.load (std::memory_order_acquire); }
+    // the clicks did not come back: the noise plays now (UI: "measuring with noise")
+    bool playingNoise() const noexcept { return noisePhase.load (std::memory_order_acquire); }
 
     // audio thread: `in` = the input listened to (may be null), the click is added on `outs` (null entries skipped)
     void process (const float* in, float* const* outs, int numOuts, int n) noexcept;
@@ -206,7 +221,31 @@ private:
     int found = 0;
     double noiseSum = 0.0;
     std::int64_t noiseCount = 0;
+    // (round 190zn) the noise: plays from `noiseFrom` for `noiseLength` samples, the input kept in `noiseRec` (allocated
+    // by start) for that and `noiseLag` more
+    std::atomic<bool> noisePhase { false };
+    bool noiseDone = false;
+    float noiseLevel = 0.25f;
+    std::int64_t noiseFrom = -1, noiseLength = 0, noiseLag = 0;
+    std::vector<float> noiseRec;
 };
+
+// The +-1 sequence the noise plays (an integer hash of its sample index: any stretch of it can be made again).
+inline float noiseSign (std::int64_t n) noexcept
+{
+    auto x = (std::uint64_t) n * 0x9E3779B97F4A7C15ull;
+    x ^= x >> 29;
+    x *= 0xBF58476D1CE4E5B9ull;
+    x ^= x >> 32;
+    return (x & 1u) != 0 ? 1.0f : -1.0f;
+}
+
+// Round 190zn: the lag (0 .. maxLag-1) at which `recorded` (recorded[k + lag] ~ gain * reference[k]) holds `reference`
+// best, by FFT cross-correlation; `marginDb` = |best| over the largest |c| more than 8 lags away; `gain` = c / energy
+// of the reference (negative: the loop inverts). -1 when it can't be worked out.
+int correlationLag (const float* recorded, std::int64_t recordedLength, const float* reference, std::int64_t referenceLength,
+                    std::int64_t maxLag, float& marginDb, float& gain);
+
 
 // --- take stream ----------------------------------------------------------------------------------------------------
 

@@ -1615,6 +1615,8 @@ public:
                 if (args[k] == "--plugin")
                     files.add (args[k + 1].unquoted());
             juce::String text;
+            // (round 190zn: --oldsetup = the plugins set up on the render's thread, as before 0.1.35: step 7b's "before" leg)
+            lynx::AudioEngine::setUpOnRenderThreadForTest().store (args.contains ("--oldsetup"));
             const auto result = lynx::AudioEngine::exportLiveSelfTest ([&text] (const juce::String& line) { text << line << "\n"; }, files);
             text << "export_live=" << result << "\nresult=" << (result.startsWith ("OK") ? "OK" : "FAILED") << "\n";
             report.replaceWithText (text);
@@ -2744,6 +2746,17 @@ public:
             const auto i = args.indexOf ("--hostplaytest190ll");
             const auto buffer = args.contains ("--buffer") ? args[args.indexOf ("--buffer") + 1].getIntValue() : 1024;
             runHostPlayTest190ll (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), juce::jlimit (16, 4096, buffer));
+            return;
+        }
+
+        if (args.contains ("--exportfreeze190zn"))
+        {
+            // LYNX --exportfreeze190zn report.txt "<plugin>" [--noeditor] [--wavonly] [--nohold] [--rate Hz] [--oldsetup] (round 190zn, issue #517): src/ExportFreeze190zn.inc
+            const auto i = args.indexOf ("--exportfreeze190zn");
+            lynx::AudioEngine::setUpOnRenderThreadForTest().store (args.contains ("--oldsetup"));
+            runExportFreeze190zn (juce::File (args[i + 1].unquoted()), juce::File (args[i + 2].unquoted()), ! args.contains ("--noeditor"),
+                                  ! args.contains ("--wavonly"), ! args.contains ("--nohold"),
+                                  args.contains ("--rate") ? args[args.indexOf ("--rate") + 1].getDoubleValue() : 0.0);
             return;
         }
 
@@ -24645,12 +24658,16 @@ private:
         // 1) the ping
         if (const auto error = engine->startLatencyPing (juce::Decibels::decibelsToGain (extra.levelDb)); error.isNotEmpty())
             step ("ping_error=" + error);
-        juce::Timer::callAfterDelay (3500, [this, step, finish, seconds, rate, report, mode, extra] {
+        // (round 190zn: until the ping is done — its noise, when the clicks do not come back, takes ~4 s more — at most 14 s)
+        auto pingWait = std::make_shared<std::function<void (int)>>();
+        auto afterPing = [this, step, finish, seconds, rate, report, mode, extra] {
             if (engine == nullptr)
                 return;
             if (engine->isPinging())
                 engine->cancelLatencyPing();
             const auto r = engine->finishLatencyPing();
+            if (r.method == lynx::takes::LatencyPing::Method::noise)
+                step ("ping_method=noise margin_db=" + juce::String (r.marginDb, 1));
             step ("ping=" + juce::String (r.ok ? "ok" : "FAILED " + juce::String (r.problem)) + " samples " + juce::String (r.samples) + " spread " + juce::String (r.spread)
                   + " found " + juce::String (r.found) + "/" + juce::String (r.sent) + " peak " + juce::String (juce::Decibels::gainToDecibels (r.peak, -150.0f), 1) + " dB");
             const auto l = engine->currentLatency();
@@ -24906,7 +24923,18 @@ private:
                     });
                 });
             });
-        });
+        };
+        *pingWait = [this, pingWait, afterPing] (int waited) {
+            if (engine == nullptr)
+                return;
+            if (engine->isPinging() && waited < 14000)
+            {
+                juce::Timer::callAfterDelay (100, [pingWait, waited] { (*pingWait) (waited + 100); });
+                return;
+            }
+            afterPing(); // (the wait keeps itself alive: a few bytes for this test run)
+        };
+        juce::Timer::callAfterDelay (2500, [pingWait] { if (*pingWait) (*pingWait) (2500); });
     }
 
     // --hwinserttest (round 164d): see the command line above.
@@ -46835,6 +46863,7 @@ private:
 #include "ChordLaneShot190pf.inc" // round 190pf (research190oe P13 / P12)
 #include "PrShot190jv.inc" // round 190jv
 #include "HostPlay190ll.inc" // round 190ll (issue #199)
+#include "ExportFreeze190zn.inc" // round 190zn (issue #517)
 #include "IssuesShot190ll.inc" // round 190ll (issues #200, #201, #203)
 #include "IssuesShot190qr.inc" // round 190qr (issues #274-#281: the FL | LYNX pictures)
 #include "SimpleGbShot190ke.inc" // round 190ke

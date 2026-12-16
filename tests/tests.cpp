@@ -17874,6 +17874,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "FlPaths124Tests.inc"
 #include "Auto125Tests.inc"
 #include "Rec170dTests.inc"
+#include "Rec190znTests.inc" // round 190zn: the ping's noise, MIDI input times
 #include "Rec177dTests.inc"
 #include "Pain177dTests.inc"
 #include "Mixer177dTests.inc"

@@ -881,6 +881,9 @@ private:
     bool openElsewhereConfirmed = false;
     juce::File sharedSaveConfirmed;
     void backupBeforeEdit (bool riskyEdit); // (round 190yw, AudioEngine::onBeforeRiskyEdit)
+public:
+    void backupBeforeExport(); // (round 190zn, issue #517: core/ExportDone.h beforeExport)
+private:
     juce::int64 lastBackupMs = 0;  // when the last timed backup was written, and for which project (Song::projectId)
     std::string lastBackupProject;
     juce::String simpleSaveStatus() const;

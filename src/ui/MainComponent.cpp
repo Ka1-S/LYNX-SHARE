@@ -1690,6 +1690,11 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
         if (safe != nullptr)
             safe->applyMacMenu();
     });
+    // round 190zn (issue #517): a backup copy as an export starts (core/ExportDone.h)
+    exportdone::beforeExport = [safe = juce::Component::SafePointer<MainComponent> (this)] {
+        if (safe != nullptr)
+            safe->backupBeforeExport();
+    };
 }
 
 MainComponent::~MainComponent()
@@ -11201,6 +11206,18 @@ void MainComponent::autosave()
             }
         });
     });
+}
+
+// Round 190zn (issue #517: LYNX froze during an export and the reporter lost the work since his last save): a backup
+// copy as an export starts, when the project has changes and the timed backups are on (Settings › General; off = none, as
+// for the timed ones). An export hands the playing plugins to the render (FL's way); the copy is written on its own
+// thread, so it reaches the disk even if the export never comes back. A LYNX extra: FL only backs up on its timer.
+void MainComponent::backupBeforeExport()
+{
+    if (autosaveMinutes <= 0 || ! engine.isModified() || engine.isRecording())
+        return;
+    autosaveTicks = 0;
+    autosave();
 }
 
 // Round 190yw (J-saveSafety:2153cf): FL's backup before a risky edit or a deletion (prefs::editBackup, FL's FUN_011ff450).
