@@ -1249,7 +1249,8 @@ public:
         if (meter == nullptr)
             return;
         auto parts = meter->currentMemoryParts();
-        parts.diskCache = diskBytes;
+        if (diskBytes >= 0)
+            parts.diskCache = diskBytes;
         const auto rows = PerformanceMeter::breakdownRows (parts);
         while (labels.size() < rows.size() * 3)
         {
@@ -1387,10 +1388,13 @@ std::vector<std::array<juce::String, 3>> PerformanceMeter::breakdownRows (const 
 PerformanceMeter::MemoryParts PerformanceMeter::currentMemoryParts() const
 {
     auto parts = memoryParts != nullptr ? memoryParts() : MemoryParts {};
-    const auto tree = processTreeMemoryBytes();
-    parts.self = processMemoryBytes();
-    parts.children = std::max<std::int64_t> (0, tree - parts.self);
-    parts.childCount = childProcessCount();
+    if (parts.self <= 0) // (the process figures, unless the caller gave them: shots)
+    {
+        const auto tree = processTreeMemoryBytes();
+        parts.self = processMemoryBytes();
+        parts.children = std::max<std::int64_t> (0, tree - parts.self);
+        parts.childCount = childProcessCount();
+    }
     return parts;
 }
 
