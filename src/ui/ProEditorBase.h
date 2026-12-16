@@ -640,7 +640,13 @@ protected:
 public:
     // Round 190zo-B: the paint shortcuts above and the live refresh's smaller repaint (off: the reference paint of the
     // self-test paint190zoB, src/Paint190zoBCheck.inc)
+    // (macOS: off. There CoreGraphics' clipped redraw of Crest Compressor's live area differed from the whole paint by a
+    // few edge pixels in CI's paint190zoB; the shortcuts stay on where the check proves them pixel-exact: round 190zo)
+   #if JUCE_MAC
+    static inline bool paintShortcuts = false;
+   #else
     static inline bool paintShortcuts = true;
+   #endif
     // what the live refresh repaints (timerCallback): the header and the help line show no live value (an edit, a hover,
     // automation and the demo repaint the whole editor)
     juce::Rectangle<int> liveArea() const
