@@ -36,6 +36,12 @@ struct Entry
     juce::String original = {};
 };
 
+// the detail a row shows on the right: "Recent" on a recent copy, "Hidden · " before a hidden plugin's (issue #516)
+juce::String shownDetail (const Entry& e)
+{
+    return e.recent ? tr ("Recent") : e.hidden ? tr ("Hidden") + juce::String::fromUTF8 (" \xc2\xb7 ") + e.detail : e.detail;
+}
+
 class EntryList final : public juce::ListBox,
                         private juce::ListBoxModel
 {
@@ -104,7 +110,7 @@ private:
         }
         // the source on the right first, then the name in what is left (cut with "..."): a long name no longer runs
         // under the source (round 165q)
-        const auto detail = e.recent ? tr ("Recent") : e.hidden ? tr ("Hidden") + juce::String::fromUTF8 (" \xc2\xb7 ") + e.detail : e.detail;
+        const auto detail = shownDetail (e);
         if (detail.isNotEmpty())
         {
             const auto caption = theme::font (theme::type::caption);
@@ -620,7 +626,7 @@ std::vector<RowForTests> rowsForTests (juce::Component& palette, bool effectsLis
     {
         p->searchForTests (search);
         for (const auto& e : p->listForTests (effectsList).shown)
-            out.push_back ({ e.name, e.detail, e.key, e.hidden, e.recent });
+            out.push_back ({ e.name, shownDetail (e), e.key, e.hidden, e.recent }); // (the detail as the row shows it)
     }
     return out;
 }
