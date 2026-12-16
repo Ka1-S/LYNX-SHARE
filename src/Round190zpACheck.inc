@@ -18,7 +18,9 @@
         }
     }
 
-    juce::String round190zpACheck (juce::String& log, const juce::String& shots = {})
+    // `strictCaptions`: the English editors' captions must all be whole (--round190zpatest, a fresh start); in --selftest the
+    // checks before it leave other fonts and sizes behind (bold text, interface font), so there the count is only logged
+    juce::String round190zpACheck (juce::String& log, const juce::String& shots = {}, bool strictCaptions = true)
     {
         using namespace lynx;
         zpaShots = shots;
@@ -76,7 +78,7 @@
             setEnv ("LYNX_NO_FL", noFl);
             refreshFlStudioAccess();
             check ("captions: the 16 editors were made", seen >= editors.size(), juce::String (seen)); // (two kinds may share a name)
-            if (english)
+            if (english && strictCaptions)
                 check ("captions: no cut caption in those editors in English", cuts.isEmpty(), cuts.joinIntoString ("; ").substring (0, 400));
             else
                 log << "info captions: " << cuts.size() << " cut texts in those editors in " << i18n::current() << "\n";
@@ -215,6 +217,42 @@
                     break;
                 }
             }
+        }
+
+        // (the two-column form: a form with FL's Humanize Tool's nine controls, for the pair shot; LYNX ships no script that big)
+        {
+            scriptform::Form form;
+            form.title = "Humanize Tool";
+            form.description = "Adds random jitter and offset to note start times, lengths, and velocities.";
+            for (const auto* name : { "Start Time Range", "Start Time Offset", "Duration Range", "Duration Offset", "Velocity Range", "Velocity Offset" })
+            {
+                scriptform::Control c;
+                c.type = scriptform::Control::Type::knob;
+                c.name = name;
+                c.value = 0.1;
+                form.controls.push_back (c);
+            }
+            for (const auto& [name, options] : { std::pair<const char*, std::vector<std::string>> { "Distribution", { "Quasi-Normal", "Uniform" } },
+                                                 { "Start Time Ref", { "1/64", "1/32" } }, { "Seed", { "None", "1" } } })
+            {
+                scriptform::Control c;
+                c.type = scriptform::Control::Type::combo;
+                c.name = name;
+                c.options = options;
+                form.controls.push_back (c);
+            }
+            ScriptPanel::Options options;
+            options.acceptText = tr ("Accept");
+            ScriptPanel panel (form, [] (const scriptform::Form&) {}, [] (const scriptform::Form&) {}, nullptr, options);
+            int left = 0, sliders = 0;
+            for (auto* c : panel.getChildren())
+                if (dynamic_cast<juce::Slider*> (c) != nullptr)
+                {
+                    ++sliders;
+                    left += c->getX() < panel.getWidth() / 2 ? 1 : 0;
+                }
+            check ("script form: nine controls lay out in two columns", sliders == 6 && left == 3, juce::String (left) + " of " + juce::String (sliders));
+            zpaSnap (panel, "script-form-many");
         }
 
         // ---- 7 How-to cards (audit K-onboarding 31e348): the Event editor has one; each card is its own window's (the Settings card

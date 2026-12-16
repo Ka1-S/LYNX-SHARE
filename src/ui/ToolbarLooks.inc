@@ -57,7 +57,7 @@ void MainComponent::setUpLookParts()
     browserToggleButton.onClick = [this] { runAction ("panel.browser"); };
 
     backToArrangementButton.setTooltip (tr ("Tracks that launched a clip stay silent in the Playlist until this is pressed"));
-    ui::setHint (backToArrangementButton, tr ("Back to Playlist") + ": " + tr ("Tracks that launched a clip stay silent in the Playlist until this is pressed"));
+    ui::setHint (backToArrangementButton, tr ("Back to Arrangement") + ": " /* (round 190zp-a: Live's name, in Live's look) */ + tr ("Tracks that launched a clip stay silent in the Playlist until this is pressed"));
     backToArrangementButton.onClick = [this] { engine.launcherCommand ({ launcher::Command::Type::backToArrangement }); };
 
     // round 190oa (DL-58, capture 190oa L1; Live's Info View texts)

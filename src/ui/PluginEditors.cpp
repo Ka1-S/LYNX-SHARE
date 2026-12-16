@@ -991,8 +991,29 @@ public:
         return ui::captionroom::widen (box, rectOf (item), getLocalBounds().toFloat(), 36.0f, 3.0f * s, j, [&] (auto&& visit) { // (36 px: inside the cull margin of paint())
             for (const auto& other : items)
                 if (&other != &item && visible (other))
-                    visit (rectOf (other), other.type == Item::section);
+                    visit (other.type == Item::section ? rectOf (other) : captionExtent (other), other.type == Item::section);
         });
+    }
+
+    // round 190zp-a: where an item's own caption may already reach (a fader's caption is 18 units wider on each side, a
+    // caption-above knob's 10, a knob with captionW that wide): a neighbour's caption that grows stops halfway to it
+    // (ru Vintage Phaser: "МАКС.ВРУЧНУЮ" ran into "FEEDBACK")
+    juce::Rectangle<float> captionExtent (const LayoutItem& item) const
+    {
+        const auto r = rectOf (item);
+        const auto s = scale();
+        if (item.label == nullptr || *item.label == 0 || hasStyle (item, plugui::noCaption))
+            return r;
+        auto box = r;
+        if (item.type == Item::vslider && ! hasStyle (item, plugui::captionLeft))
+            box = r.expanded (18.0f * s, 0.0f);
+        else if (item.type == Item::knob && hasStyle (item, plugui::captionAbove))
+            box = r.expanded (10.0f * s, 0.0f);
+        else if (item.type == Item::knob && item.captionW * s > r.getWidth())
+            box = r.withSizeKeepingCentre (item.captionW * s, r.getHeight());
+        // (only as far as its text needs, at the captions' size: a short caption leaves the room to its neighbours)
+        const auto need = textcache::stringWidth (theme::font (juce::jmax (8.0f, 9.5f * s), true), theme::caps (tr (item.label)));
+        return need <= r.getWidth() ? r : r.withSizeKeepingCentre (juce::jmin (box.getWidth(), need), r.getHeight());
     }
 
     // round tp172d: does item `index` sit on a top-level section the theme fills dark (the last one under its centre)?

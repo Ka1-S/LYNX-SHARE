@@ -14363,6 +14363,7 @@ private:
         // Custom actions; src/Round190zpCCheck.inc)
         juce::String round190zpcLog;
         const auto round190zpcResult = round190zpcCheck (round190zpcLog);
+        const auto round190zpAResult = round190zpACheck (round190zpALog, {}, false);
         // round 190yi: NOTES-SWEEP must-haves (welcome card wording, drop strip note, Plugin manager next steps, the report's
         // start mode; src/Round190yiCheck.inc)
         juce::String round190yiLog;
