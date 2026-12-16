@@ -15286,3 +15286,4 @@ countries: pl
 "@knob caption: Free" = "Wolny"
 "@knob caption: Hold" = "Przytrz."
 "@knob caption: Period" = "Okres"
+"Back to Arrangement" = "Powrót do Arrangement"

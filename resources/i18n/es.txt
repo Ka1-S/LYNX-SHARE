@@ -15286,3 +15286,4 @@ countries: es mx ar co cl pe ve
 "@knob caption: Free" = "Libre"
 "@knob caption: Hold" = "Mant."
 "@knob caption: Period" = "Periodo"
+"Back to Arrangement" = "Volver al arreglo"

@@ -15289,3 +15289,4 @@ countries: id
 "@knob caption: Free" = "Bebas"
 "@knob caption: Hold" = "Tahan"
 "@knob caption: Period" = "Periode"
+"Back to Arrangement" = "Kembali ke aransemen"

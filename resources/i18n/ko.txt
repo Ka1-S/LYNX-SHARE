@@ -15278,3 +15278,4 @@ countries: kr
 "@knob caption: Split balance" = "분할 밸런스"
 "@knob caption: Makeup ref" = "메이크업 기준"
 "@knob caption: Sawtooth" = "톱니파"
+"Back to Arrangement" = "어레인지먼트로 돌아가기"

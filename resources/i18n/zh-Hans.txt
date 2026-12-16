@@ -15279,3 +15279,4 @@ countries: cn sg
 "@knob caption: Split balance" = "分频平衡"
 "@knob caption: Makeup ref" = "补偿参考"
 "@knob caption: Sawtooth" = "锯齿波"
+"Back to Arrangement" = "回到编排"

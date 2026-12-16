@@ -713,7 +713,7 @@ juce::String liveItemText (toolbarlayout::livebar::Item i)
         case I::metronome: return tr ("Metronome");
         case I::quantisation: return tr ("Launch quantization");
         case I::key: return tr ("Project key");
-        case I::backToArrangement: return tr ("Back to Playlist");
+        case I::backToArrangement: return tr ("Back to Arrangement"); // (round 190zp-a: Live's name; FL's look keeps "Back to Playlist")
         case I::overdub: return tr ("Blend recorded notes");
         case I::automationArm: return tr ("Automation Arm");
         case I::reEnableAutomation: return tr ("Re-Enable Automation");

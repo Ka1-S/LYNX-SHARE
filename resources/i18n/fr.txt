@@ -15286,3 +15286,4 @@ countries: fr be ch ca lu
 "@knob caption: Free" = "Libre"
 "@knob caption: Hold" = "Maint."
 "@knob caption: Period" = "Période"
+"Back to Arrangement" = "Retour à l'Arrangement"

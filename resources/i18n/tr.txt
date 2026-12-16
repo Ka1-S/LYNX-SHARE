@@ -15286,3 +15286,4 @@ countries: tr
 "@knob caption: Free" = "Serbest"
 "@knob caption: Hold" = "Tut"
 "@knob caption: Period" = "Periyot"
+"Back to Arrangement" = "Aranjman'a dön"

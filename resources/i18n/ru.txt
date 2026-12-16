@@ -15286,3 +15286,4 @@ countries: ru by kz
 "@knob caption: Free" = "Своб."
 "@knob caption: Hold" = "Удерж."
 "@knob caption: Period" = "Период"
+"Back to Arrangement" = "Назад к аранжировке"

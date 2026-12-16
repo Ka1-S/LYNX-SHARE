@@ -15278,3 +15278,4 @@ countries: jp
 "@knob caption: Split balance" = "スプリットバランス"
 "@knob caption: Makeup ref" = "メイクアップ基準"
 "@knob caption: Sawtooth" = "ノコギリ波"
+"Back to Arrangement" = "アレンジメントに戻る"

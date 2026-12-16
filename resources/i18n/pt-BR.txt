@@ -15456,3 +15456,4 @@ countries: br
 "@knob caption: Free" = "Livre"
 "@knob caption: Hold" = "Segurar"
 "@knob caption: Period" = "Período"
+"Back to Arrangement" = "Voltar ao Arrangement"

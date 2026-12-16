@@ -15278,3 +15278,4 @@ countries: tw hk mo
 "@knob caption: Split balance" = "分頻平衡"
 "@knob caption: Makeup ref" = "補償參考"
 "@knob caption: Sawtooth" = "鋸齒波"
+"Back to Arrangement" = "回到編排"

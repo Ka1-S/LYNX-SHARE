@@ -15286,3 +15286,4 @@ countries: nl be
 "@knob caption: Free" = "Vrij"
 "@knob caption: Hold" = "Vasth."
 "@knob caption: Period" = "Periode"
+"Back to Arrangement" = "Terug naar Arrangement"

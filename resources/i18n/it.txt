@@ -15286,3 +15286,4 @@ countries: it ch sm
 "@knob caption: Free" = "Libero"
 "@knob caption: Hold" = "Tenuta"
 "@knob caption: Period" = "Periodo"
+"Back to Arrangement" = "Torna all'arrangiamento"
