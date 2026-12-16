@@ -302,6 +302,10 @@ struct RemoteControl::Impl final : juce::Thread
                 throw RemoteError ("changed", "Project changed since it was read or expectedRevision is missing; inspect the session again");
             if (engine.isRecording())
                 throw RemoteError ("busy", "Stop recording before changing the project through remote control");
+            // round 190zo-D: a project is opening behind the progress panel: an edit would go to the project it replaces
+            // (Play is remembered and starts the new project once it is in)
+            if (engine.isOpeningProject() && op != "transport.play")
+                throw RemoteError ("busy", "A project is opening; try again once it has loaded");
             if (juce::ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
                 throw RemoteError ("busy", "Finish the current mouse gesture before remote editing or history changes");
             if (args.hasProperty ("expectedDeviceStateHash") && (op == "history.undo" || op == "history.redo"))

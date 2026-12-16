@@ -28,6 +28,10 @@
 #include "core/ModifierMap.h" // (rollup 0.1.33: round190tp's key names per platform)
 #include "core/CacheCheck.h" // round 190tg (src/CacheCheck190tgCheck.inc)
 #include "core/CacheView.h" // round 190zo-C (src/ResFix190zoCCheck.inc)
+#include "core/FlmDwSampler.h" // round 190zo-D (src/ResFix190zoDCheck.inc; with FlmSlicer, FruitySlicer, ProjectLoading)
+#include "core/FlmSlicer.h"
+#include "core/FruitySlicer.h"
+#include "ui/ProjectLoading.h"
 #include "core/SongBytes.h" // round 190rn (src/Perf190rnCheck.inc)
 #include "core/SectionOps.h"    // round 190ol (P1: the Sections lane)
 #include "core/SignatureEdit.h" // round 190ol (P6)
@@ -4491,6 +4495,18 @@ public:
             const auto result = shot ? (runResFix190zoCShot (arg) ? juce::String ("OK") : juce::String ("CUT")) : resfix190zoCCheck (log);
             if (! shot)
                 juce::File (arg).replaceWithText (log + "resfix190zoC=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--resfix190zoDtest") || args.contains ("--resfix190zoDshot")) // round 190zo-D: src/ResFix190zoDCheck.inc
+        {
+            juce::String log;
+            const auto shot = args.contains ("--resfix190zoDshot");
+            const auto arg = args[args.indexOf (shot ? "--resfix190zoDshot" : "--resfix190zoDtest") + 1].unquoted();
+            const auto result = shot ? (runResFix190zoDShot (arg) ? juce::String ("OK") : juce::String ("CUT")) : resfix190zoDCheck (log);
+            if (! shot)
+                juce::File (arg).replaceWithText (log + "resfix190zoD=" + result + "\n");
             setApplicationReturnValue (result == "OK" ? 0 : 1);
             quit();
             return;
@@ -14079,6 +14095,8 @@ private:
         const auto cachecheck190tgResult = cachecheck190tgCheck (cachecheck190tgLog);
         juce::String resfix190zoCLog; // round 190zo-C: the long samples' cache writes, the RAM budget (src/ResFix190zoCCheck.inc)
         const auto resfix190zoCResult = resfix190zoCCheck (resfix190zoCLog);
+        juce::String resfix190zoDLog; // round 190zo-D: long samples in the FLM players, the .lynx open behind the panel (src/ResFix190zoDCheck.inc)
+        const auto resfix190zoDResult = resfix190zoDCheck (resfix190zoDLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -15858,6 +15876,7 @@ private:
                         && issues190qoResult == "OK" // (round 190qo)
                         && flparity190prResult == "OK"
                         && resfix190zoCResult == "OK" // (round 190zo-C)
+                        && resfix190zoDResult == "OK" // (round 190zo-D)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -15987,6 +16006,7 @@ private:
                << "perf190sb=" << perf190sbResult << (perf190sbResult == "OK" ? juce::String() : " | " + perf190sbLog.replace ("\n", "; ")) << "\n"
                << "cachecheck190tg=" << cachecheck190tgResult << (cachecheck190tgResult == "OK" ? juce::String() : " | " + cachecheck190tgLog.replace ("\n", "; ")) << "\n"
                << "resfix190zoC=" << resfix190zoCResult << (resfix190zoCResult == "OK" ? juce::String() : " | " + resfix190zoCLog.replace ("\n", "; ")) << "\n"
+               << "resfix190zoD=" << resfix190zoDResult << (resfix190zoDResult == "OK" ? juce::String() : " | " + resfix190zoDLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -27030,6 +27050,7 @@ private:
 #include "Round190zcCheck.inc" // round 190zc: audit B13 / B5 / B6 (views kept per project, Session mixer strip, Remote control order)
 #include "Round190zcDCheck.inc" // round 190zc-D: Tools guide rows, glyphs, plugin when / where, detail pane, dimmed chips
 #include "ResFix190zoCCheck.inc" // round 190zo-C: long samples' cache writes off the fsync path, the samples' RAM budget, the RAM breakdown
+#include "ResFix190zoDCheck.inc" // round 190zo-D: long samples in the FLM players / Fruity Slicer, the .lynx open behind the progress panel
 #include "Round190zcWCheck.inc" // round 190zc-W: 0.1.35 B13 tool windows (event editor Edit menu, shortcuts export, palette, Finish dock...)
 #include "Hosting190zoACheck.inc" // round 190zo-A: Remote API edits with big hosted plugin states
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4

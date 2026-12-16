@@ -1589,6 +1589,13 @@ void AudioEngine::setRecordOptions (const RecordOptions& options)
 
 void AudioEngine::startPlayback()
 {
+    // round 190zo-D: a project is opening (its samples being read): Play waits for it instead of playing the old one
+    if (openingProject.load())
+    {
+        playAfterOpen = true;
+        sendChangeMessage();
+        return;
+    }
     if (! transport.recording.load())
     {
         // FL's Wait for input with "Only when recording" off (round 190ld): Play alone waits for the first note too
@@ -4588,25 +4595,47 @@ std::vector<std::string> songSamplePaths (const Song& song)
 // Round perfgate190id (community slice B12, the big-project gate): the samples of a song decoded in parallel (as an
 // .flp import does, round 112), so the rack build that follows finds them decoded instead of decoding them one by one
 // on the message thread. Keep the result alive until the song is published.
+// Round 190zo-D: `preload` (the asynchronous open's reading, AudioEngine::preloadSongSamples): every file (also a single
+// one), counted into it, no further file started once it is cancelled; the decoded samples go into it.
 std::vector<std::shared_ptr<const SampleData>> decodeSamplesInParallel (SampleLibrary& samples, const Song& forSong,
-                                                                      const std::function<bool (const std::string&)>& skip = {})
+                                                                      const std::function<bool (const std::string&)>& skip = {},
+                                                                      AudioEngine::SamplePreload* preload = nullptr,
+                                                                      std::vector<std::string> given = {})
 {
     std::vector<std::shared_ptr<const SampleData>> decoded;
-    auto paths = songSamplePaths (forSong);
+    auto paths = preload != nullptr ? std::move (given) : songSamplePaths (forSong);
     if (skip) // (round 190xe: the samples read after the open)
         paths.erase (std::remove_if (paths.begin(), paths.end(), skip), paths.end());
-    if (paths.size() < 2) // (one file: the rack build decodes it as fast)
+    if (paths.size() < (preload != nullptr ? 1u : 2u)) // (one file: the rack build decodes it as fast)
         return decoded;
-    const loadtrace::Scope timing ("samples_parallel");
+    const loadtrace::Scope timing (preload != nullptr ? "samples_preload" : "samples_parallel");
     std::atomic<std::size_t> next { 0 };
     std::mutex keep;
     auto worker = [&] {
         for (auto i = next++; i < paths.size(); i = next++)
-            if (auto sample = samples.load (lynx::utf8text::toJuce (paths[i])))
+        {
+            if (preload != nullptr)
+            {
+                if (preload->cancel.load())
+                    return;
+                if (const auto ms = AudioEngine::preloadDelayMsForTest.load(); ms > 0)
+                    std::this_thread::sleep_for (std::chrono::milliseconds (ms));
+            }
+            auto sample = samples.load (lynx::utf8text::toJuce (paths[i]));
+            if (preload != nullptr)
+            {
+                const std::scoped_lock l (preload->lock);
+                if (sample != nullptr)
+                    preload->held.push_back (std::move (sample));
+                preload->last = paths[i];
+                ++preload->done;
+            }
+            else if (sample != nullptr)
             {
                 const std::scoped_lock l (keep);
                 decoded.push_back (std::move (sample));
             }
+        }
     };
     const auto threads = (std::size_t) juce::jlimit (1, 6, juce::SystemStats::getNumCpus() - 1);
     std::vector<std::thread> pool;
@@ -4660,11 +4689,50 @@ void AudioEngine::setSong (Song newSong)
     followProjectOnDevice();
 
     noteClipOnlySamples (song); // (round 190zo-C: before any of its samples is read)
+    // (round 190zo-D: after an asynchronous open's reading, AudioEngine::preloadSongSamples, these are found loaded)
     // (round perfgate190id: a .lynx with 24 one-minute takes froze the window for 5-50 s while the rack build decoded
     // them one after the other into the stream cache)
     const auto decoded = parallelSampleDecode ? decodeSamplesInParallel (samples, song, [this] (const std::string& p) { return isLazySample (p); })
                                               : std::vector<std::shared_ptr<const SampleData>> {};
     publishSong();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Round 190zo-D: the asynchronous .lynx open's reading (ui/ProjectLoading openLynxWithProgress)
+std::atomic<int> AudioEngine::preloadDelayMsForTest { 0 };
+
+std::vector<std::string> AudioEngine::samplesToPreload (SampleLibrary& library, const Song& song)
+{
+    auto paths = songSamplePaths (song);
+    paths.erase (std::remove_if (paths.begin(), paths.end(),
+                                 [&library] (const std::string& p) { return library.findLoaded (lynx::utf8text::toJuce (p)) != nullptr; }),
+                 paths.end());
+    return paths;
+}
+
+void AudioEngine::noteClipOnlySamplesOf (const Song& forSong)
+{
+    noteClipOnlySamples (forSong);
+}
+
+void AudioEngine::preloadSongSamples (SampleLibrary& library, const Song& song, SamplePreload& p)
+{
+    auto paths = samplesToPreload (library, song);
+    p.total = (int) paths.size();
+    decodeSamplesInParallel (library, song, {}, &p, std::move (paths));
+}
+
+void AudioEngine::restoreClipOnlySamples()
+{
+    noteClipOnlySamples (song);
+}
+
+void AudioEngine::setOpeningProject (bool opening) noexcept
+{
+    openingProject = opening;
+    if (! opening)
+        return;
+    playAfterOpen = false;
 }
 
 bool AudioEngine::followProjectOnDevice()
