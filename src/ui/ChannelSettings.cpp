@@ -1,3 +1,4 @@
+#include <unordered_map>
 #include <optional>
 #include "engine/SafeText.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
@@ -1801,6 +1802,23 @@ public:
         return {};
     }
 
+    // Round 190zj (paint gate): a text drawn as before (drawText / drawFittedText at its font) when it fits, else
+    // ui::drawFittingText (shrinks to the floor before any "…"). Whether it fits is measured once per text, font height
+    // and width (most never change), so a page paints as it did before the fitting: one text layout per text.
+    bool textFits (const juce::String& text, const juce::Font& font, float width)
+    {
+        const auto key = (std::uint64_t) text.hashCode64() * 0x9e3779b97f4a7c15ull ^ (std::uint64_t) juce::roundToInt (font.getHeight() * 64.0f) << 20
+                         ^ (std::uint64_t) juce::roundToInt (width * 4.0f);
+        if (const auto it = fitsCache.find (key); it != fitsCache.end())
+            return it->second;
+        if (fitsCache.size() > 4096)
+            fitsCache.clear();
+        const auto fits = juce::GlyphArrangement::getStringWidth (font, text) <= width;
+        fitsCache.emplace (key, fits);
+        return fits;
+    }
+    std::unordered_map<std::uint64_t, bool> fitsCache;
+
     void paintLayout (juce::Graphics& g)
     {
         using namespace theme;
@@ -1817,8 +1835,15 @@ public:
             g.setColour (dimmed ? colour::textDisabled : colour::textSecondary);
             // round 190zj (A-Kepler bab9ea / A-KeplerExo 12f7bc): the caption shrinks to 7 px before any "…"
             const auto captionFont = font (juce::jmax (8.0f, 9.5f * f), true);
-            ui::drawFittingText (g, caps (tr (text)), r, j, captionFont, juce::jmax (7.0f, 7.0f * f));
-            g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
+            const auto shown = caps (tr (text));
+            g.setFont (captionFont);
+            if (textFits (shown, captionFont, r.getWidth()))
+                g.drawFittedText (shown, r.toNearestInt(), j, 1, 1.0f); // (as before)
+            else
+            {
+                ui::drawFittingText (g, shown, r, j, captionFont, juce::jmax (7.0f, 7.0f * f));
+                g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
+            }
         };
 
         for (const auto& item : layout->items)
@@ -1932,9 +1957,11 @@ public:
                             g.setColour (o == chosen ? accent.brighter (0.5f) : colour::textSecondary);
                             if (item.columns > 0)
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
+                            else if (const auto label = tr (labels[(std::size_t) o]); textFits (label, optionFont, cell.getWidth()))
+                                g.drawFittedText (label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (as before)
                             else // (round 190zj: shrinks to 7 px before any "…")
                             {
-                                ui::drawFittingText (g, tr (labels[(std::size_t) o]), cell, juce::Justification::centred, optionFont, juce::jmax (7.0f, 7.0f * f));
+                                ui::drawFittingText (g, label, cell, juce::Justification::centred, optionFont, juce::jmax (7.0f, 7.0f * f));
                                 g.setFont (optionFont);
                             }
                         }
@@ -1949,10 +1976,16 @@ public:
                             const auto box = r.reduced (3.0f * f);
                             skin::button (g, box, on, false, accent, radius::md * f);
                             g.setColour (on ? colour::onAccent : colour::textSecondary);
-                            g.setFont (font (juce::jmax (8.0f, 11.0f * f), true));
-                            ui::drawFittingText (g, item.label != nullptr ? juce::String (item.label) : juce::String(), box, juce::Justification::centred,
-                                                 font (juce::jmax (8.0f, 11.0f * f), true), juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
-                            g.setFont (font (juce::jmax (8.0f, 11.0f * f), true)); // (as before, for the items after it)
+                            const auto keyFont = font (juce::jmax (8.0f, 11.0f * f), true);
+                            const auto keyText = item.label != nullptr ? juce::String (item.label) : juce::String();
+                            g.setFont (keyFont);
+                            if (textFits (keyText, keyFont, box.getWidth()))
+                                g.drawText (keyText, box, juce::Justification::centred, false); // (as before)
+                            else
+                            {
+                                ui::drawFittingText (g, keyText, box, juce::Justification::centred, keyFont, juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
+                                g.setFont (keyFont); // (as before, for the items after it)
+                            }
                         }
                         else
                         {
@@ -2533,8 +2566,18 @@ public:
             return;
         }
         const auto nameFont = theme::font (theme::type::small);
+        g.setFont (nameFont);
         for (const auto& k : knobs) // (round 190zj: a long name shrinks to 7 px before any "…", Pocket SuperSaw's "Osc unison detune")
-            ui::drawFittingText (g, k->getName(), k->getBounds().withHeight (14).translated (0, -14).toFloat(), juce::Justification::centred, nameFont, 7.0f);
+        {
+            const auto area = k->getBounds().withHeight (14).translated (0, -14);
+            if (textFits (k->getName(), nameFont, (float) area.getWidth()))
+                g.drawText (k->getName(), area, juce::Justification::centred); // (as before)
+            else
+            {
+                ui::drawFittingText (g, k->getName(), area.toFloat(), juce::Justification::centred, nameFont, 7.0f);
+                g.setFont (nameFont);
+            }
+        }
     }
 
     // the engine's description (what it is and where its data comes from)
