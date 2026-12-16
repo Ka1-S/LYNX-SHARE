@@ -1051,8 +1051,17 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
     {
         auto step = std::make_shared<clipfollow::Step>();
         step->from = previous->serial;
+        // (round 190zq, item 2: the previous channels' numbers here, when channels were put in, removed or moved)
+        std::vector<int> channelNow;
+        if (state->channelsMoved)
+        {
+            channelNow.assign (previous->song.channels.size(), -1);
+            for (std::size_t c = 0; c < channelOrigin.size(); ++c)
+                if (const auto f = channelOrigin[c]; f >= 0 && (std::size_t) f < channelNow.size())
+                    channelNow[(std::size_t) f] = (int) c;
+        }
         if (! song.playlist.sharesWith (previous->song.playlist))
-            if (auto m = clipfollow::match (previous->song.playlist.vec(), song.playlist.vec()); m.moved)
+            if (auto m = clipfollow::match (previous->song.playlist.vec(), song.playlist.vec(), state->channelsMoved ? &channelNow : nullptr); m.moved)
                 step->match = std::move (m);
         if (previous->clipStep != nullptr && previous->clipStep->depth < clipfollow::Step::maxDepth)
         {
@@ -2339,6 +2348,14 @@ void RackState::buildAutomationTables()
 
     automationClips.assign ((std::size_t) count, {});
     zoneAutomations.assign ((std::size_t) count, 0);
+    // round 190zq: which automations have their points in tick order (the renderer's halving search, playAutomation)
+    automationSorted.assign ((std::size_t) count, 0);
+    for (int a = 0; a < count; ++a)
+    {
+        const auto& points = automations[(std::size_t) a].points;
+        automationSorted[(std::size_t) a] = std::is_sorted (points.begin(), points.end(),
+                                                            [] (const AutomationPoint& x, const AutomationPoint& y) { return x.tick < y.tick; }) ? 1 : 0;
+    }
     const auto zoneEnd = song.performanceZoneEnd();
 
     for (int i = 0; i < (int) song.playlist.size(); ++i)
@@ -3470,6 +3487,11 @@ void RackRenderer::prepare (double sr, int maxBlockSize)
         scratch->lowLatency.resize (lowLatencySkipped.size());
         moveScratch = std::move (scratch);
     }
+    { // (round 190zq: moveChannelState's copies)
+        auto scratch = std::make_unique<ChannelMoveScratch>();
+        scratch->layerPick.resize ((std::size_t) maxChannels * 128);
+        channelMoveScratch = std::move (scratch);
+    }
     tapBuffers.assign ((std::size_t) RackState::maxSendTaps * 2 * chunkCapacity, 0.0f);
     sampleRate = sr;
     blockCapacity = std::max (64, maxBlockSize);
@@ -3876,6 +3898,46 @@ float linkGroupValueAt (const RackState& state, const RackState::LinkSlot& link,
 
 // evalTick >= 0 (round 190tk, FL's automation timing): the clip that plays at `tick` is read at evalTick (FL's clip cursor
 // moves one tick before the value is read), at most at its end
+// Round 190zq (automation pieces): automationCurveAt finds a point's segment by walking the points from the first, at every
+// piece of every automation (the automation perfbench: ~20 instructions / sample, a 256-point clip walked half way each
+// time). For an automation whose points are in tick order (RackState::automationSorted, checked when the snapshot is
+// built) the segment is found by halving: the same segment (the first point after `tick`), then the same arithmetic.
+float curveAtSorted (const std::vector<AutomationPoint>& points, double tick) noexcept
+{
+    if (points.empty())
+        return 0.5f;
+    if (tick <= (double) points.front().tick)
+        return points.front().value;
+    const auto it = std::upper_bound (points.begin() + 1, points.end(), tick,
+                                      [] (double t, const AutomationPoint& p) { return t < (double) p.tick; });
+    if (it == points.end())
+        return points.back().value;
+    const auto i = (std::size_t) (it - points.begin());
+    const auto& a = points[i - 1];
+    const auto& b = points[i];
+    const auto span = (double) std::max<std::int64_t> (1, b.tick - a.tick);
+    const auto x = (tick - (double) a.tick) / span;
+    if (a.mode == AutomationPoint::legacyCurve || (a.mode == 0 && a.tension == 0.0f))
+    {
+        auto t = (float) x;
+        if (a.tension != 0.0f)
+            t = std::pow (t, std::pow (2.0f, a.tension * 3.0f));
+        return a.value + (b.value - a.value) * t;
+    }
+    return (float) ((double) a.value + ((double) b.value - (double) a.value) * automationSegmentShape (points, i - 1, x));
+}
+
+// Automation::playAt, with the halving search where the points are in order
+float playAutomation (const RackState& state, int automation, double tick, double songTick) noexcept
+{
+    const auto& a = state.song.automations[(std::size_t) automation];
+    if ((std::size_t) automation >= state.automationSorted.size() || state.automationSorted[(std::size_t) automation] == 0)
+        return a.playAt (tick, songTick);
+    const auto value = curveAtSorted (a.points, tick);
+    const auto v = a.lfo.on ? a.lfo.apply (value, tick, songTick) : value;
+    return a.reranged() ? a.rerange (v) : v;
+}
+
 float automationValueAt (const RackState& state, int slot, double tick, double evalTick = -1.0) noexcept
 {
     const auto& song = state.song;
@@ -3920,10 +3982,10 @@ float automationValueAt (const RackState& state, int slot, double tick, double e
     if (playing != nullptr)
     {
         const auto at = evalTick >= 0.0 ? std::min (evalTick, (double) playing->end()) : tick;
-        return song.automations[(std::size_t) playingAutomation].playAt (at - (double) playing->start + (double) playing->offset, at); // (+ its LFO: round 177b)
+        return playAutomation (state, playingAutomation, at - (double) playing->start + (double) playing->offset, at); // (+ its LFO: round 177b)
     }
     if (ended != nullptr)
-        return song.automations[(std::size_t) endedAutomation].playAt ((double) (ended->length + ended->offset), (double) ended->end());
+        return playAutomation (state, endedAutomation, (double) (ended->length + ended->offset), (double) ended->end());
     return std::numeric_limits<float>::quiet_NaN();
 }
 } // namespace
@@ -6360,9 +6422,7 @@ void RackRenderer::process (const RackState* state,
                 polyLayers[c] = from >= 0 && (std::size_t) from < polyScratch.size() ? polyScratch[(std::size_t) from] : channelpoly::Layer {};
         }
         scheduledNotes->moveChannels (state->channelFrom); // (round 169d)
-        for (int ch = 0, end = propsCount.load (std::memory_order_acquire); ch < end; ++ch) // (issue #236: a slide in progress stops where channels moved)
-            if (auto* block = propsOf ((std::size_t) ch))
-                block->slide.count = 0;
+        moveChannelState (*state); // (round 190zq: the rest of each channel's state; before: a slide in progress stopped)
     }
     // round 190zk (audit M-pdcReplan 31f7b4, issue #427): inserts or slots put in, removed or moved: their state goes with them
     if (state != lastState && lastState != nullptr && state->builtFrom == lastSerial && state->tracksMoved)
@@ -10079,6 +10139,99 @@ void RackRenderer::adoptUnits (const RackRenderer& from, const char* channels, c
                     lowLatencySkipped[key] = from.lowLatencySkipped[key];
             }
         }
+}
+
+// Round 190zq (item 2): channels put in, removed or moved (RackState::channelFrom, by identity): the per-channel state the
+// renderer keeps by number goes with its channel; a new channel starts as prepare() leaves one. Before, a channel put in
+// before others left every later channel another one's automated bend, layer turn / picks, slide, struck-note values
+// (the modulators' Key / Velocity) and PDC zero run (perfbench big200 --editswap N:channel changed the output).
+void RackRenderer::moveChannelState (const RackState& state) noexcept
+{
+    auto* m = channelMoveScratch.get();
+    if (m == nullptr || m->layerPick.size() != layerPick.size())
+        return;
+    const auto& from = state.channelFrom;
+    const auto origin = [&] (std::size_t c) -> std::size_t {
+        const auto f = c < from.size() ? from[c] : -1;
+        return f >= 0 && f < maxChannels ? (std::size_t) f : std::numeric_limits<std::size_t>::max();
+    };
+    // (the channels either snapshot has: the rest hold their prepare() state on both sides)
+    std::size_t count = std::min<std::size_t> (std::max (from.size(), lastState != nullptr ? lastState->song.channels.size() : 0), (std::size_t) maxChannels);
+    for (std::size_t c = 0; c < count; ++c)
+        if (const auto f = origin (c); f != std::numeric_limits<std::size_t>::max())
+            count = std::max (count, f + 1);
+    count = std::min (count, (std::size_t) maxChannels);
+    std::copy_n (automatedBend.begin(), count, m->bend.begin());
+    std::copy_n (layerTurn.begin(), count, m->layerTurn.begin());
+    std::copy_n (slideTicks.begin(), count, m->slide.begin());
+    std::copy_n (notesStruck.begin(), count, m->notesStruck.begin());
+    std::copy_n (lastNoteKey.begin(), count, m->noteKey.begin());
+    std::copy_n (lastNoteVelocity.begin(), count, m->noteVelocity.begin());
+    std::copy_n (releasingKeys.begin(), count, m->releasing.begin());
+    std::copy_n (struckNotes.begin(), count, m->struck.begin());
+    std::copy_n (instrumentVoices.begin(), count, m->voices.begin());
+    std::copy_n (delayZeros.begin(), count, m->zeros.begin());
+    std::copy_n (delayZerosLine.begin(), count, m->zerosLine.begin());
+    std::copy_n (stoppedQuiet.begin(), count, m->quiet.begin());
+    std::copy_n (stoppedQuietSerial.begin(), count, m->quietSerial.begin());
+    std::copy_n (hwMidiOn.begin(), count, m->hwMidi.begin());
+    std::copy_n (layerPick.begin(), count * 128, m->layerPick.begin());
+    const auto nan = std::numeric_limits<float>::quiet_NaN();
+    for (std::size_t c = 0; c < count; ++c)
+    {
+        const auto f = origin (c);
+        const auto kept = f < count;
+        automatedBend[c] = kept ? m->bend[f] : nan; // (a new channel: nothing sent yet)
+        layerTurn[c] = kept ? m->layerTurn[f] : 0;
+        slideTicks[c] = kept ? m->slide[f] : SlideTicks {};
+        notesStruck[c] = kept ? m->notesStruck[f] : 0u;
+        lastNoteKey[c] = kept ? m->noteKey[f] : std::uint8_t { 0 };
+        lastNoteVelocity[c] = kept ? m->noteVelocity[f] : 0.0f;
+        releasingKeys[c] = kept ? m->releasing[f] : NoteMask {};
+        struckNotes[c] = kept ? m->struck[f] : NoteMask {};
+        instrumentVoices[c] = kept ? m->voices[f] : std::int16_t { 0 };
+        delayZeros[c] = kept ? m->zeros[f] : 0;
+        delayZerosLine[c] = kept ? m->zerosLine[f] : nullptr;
+        stoppedQuiet[c] = kept ? m->quiet[f] : 0;
+        stoppedQuietSerial[c] = kept ? m->quietSerial[f] : 0u;
+        hwMidiOn[c] = kept ? m->hwMidi[f] : char { 0 };
+        if (kept)
+            std::copy_n (m->layerPick.begin() + (std::ptrdiff_t) (f * 128), 128, layerPick.begin() + (std::ptrdiff_t) (c * 128));
+        else
+            std::fill_n (layerPick.begin() + (std::ptrdiff_t) (c * 128), 128, (std::int16_t) -1);
+    }
+    // the keys' properties and the slide in progress (issue #236): the blocks are permuted among the channels that have one
+    // (0 … propsCount − 1; ensureProps only adds blocks past it), a new channel gets a left-over block, emptied
+    const auto props = std::min<std::size_t> ((std::size_t) propsCount.load (std::memory_order_acquire), (std::size_t) maxChannels);
+    for (std::size_t c = 0; c < props; ++c)
+    {
+        m->props[c] = channelProps[c].load (std::memory_order_relaxed);
+        m->propsTaken[c] = 0;
+    }
+    for (std::size_t c = 0; c < props; ++c)
+    {
+        const auto f = origin (c);
+        m->propsNew[c] = f < props && m->propsTaken[f] == 0 ? m->props[f] : nullptr;
+        if (m->propsNew[c] != nullptr)
+            m->propsTaken[f] = 1;
+    }
+    std::size_t spare = 0;
+    for (std::size_t c = 0; c < props; ++c)
+        if (m->propsNew[c] == nullptr)
+        {
+            while (spare < props && m->propsTaken[spare] != 0)
+                ++spare;
+            if (spare >= props) // (cannot happen: as many blocks as channels)
+            {
+                m->propsNew[c] = m->props[c];
+                continue;
+            }
+            m->propsTaken[spare] = 1;
+            m->propsNew[c] = m->props[spare];
+            *m->propsNew[c] = {};
+        }
+    for (std::size_t c = 0; c < props; ++c) // (never null on the way: each store hands a whole block)
+        channelProps[c].store (m->propsNew[c], std::memory_order_release);
 }
 
 void RackRenderer::moveTracks (const RackState& state) noexcept

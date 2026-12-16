@@ -128,6 +128,7 @@ struct RackState
     // Indices into song.automations, or -1 = no automation.
     static constexpr int maxAutomations = 1024;
     std::vector<std::vector<int>> automationClips; // per automation: clips in the Playlist
+    std::vector<char> automationSorted; // (round 190zq) per automation: its points are in tick order (the renderer's halving search)
     // round 190ow (details DE-123): FL's triggered automation clips. Per automation, the clips its steps / notes on its
     // Channel rack row start in Song mode (Pattern::autoNotes inside the Playlist's pattern clips), as clips of its own in
     // song time: start = the note's song position, length = how long the note holds the clip, offset 0. Empty = none
@@ -1707,6 +1708,32 @@ private:
     };
     std::unique_ptr<TrackMoveScratch> moveScratch;
     void moveTracks (const RackState& state) noexcept;
+    // round 190zq (item 2): the rest of a channel's own renderer state goes with it when channels are put in, removed or
+    // moved during a live edit (round 168s moved the held keys, voice order and mono / porta layers): the automated bend
+    // sent, the layer turn and picks, the slide in progress (its ticks and the keys' properties), the notes struck for the
+    // modulators, the voices / releasing keys shown, the PDC line's zero run and the stopped-sleep count. Runtime only:
+    // nothing of it is saved in .lynx. Copies sized in prepare(); the props blocks are permuted, never reallocated.
+    struct ChannelMoveScratch
+    {
+        std::array<float, maxChannels> bend {};
+        std::array<int, maxChannels> layerTurn {};
+        std::array<SlideTicks, maxChannels> slide {};
+        std::array<std::uint32_t, maxChannels> notesStruck {};
+        std::array<std::uint8_t, maxChannels> noteKey {};
+        std::array<float, maxChannels> noteVelocity {};
+        std::array<NoteMask, maxChannels> releasing {}, struck {};
+        std::array<std::int16_t, maxChannels> voices {};
+        std::array<int, maxChannels> zeros {};
+        std::array<const DelayLine*, maxChannels> zerosLine {};
+        std::array<std::int64_t, maxChannels> quiet {};
+        std::array<std::uint64_t, maxChannels> quietSerial {};
+        std::array<char, maxChannels> hwMidi {};
+        std::array<ChannelProps*, maxChannels> props {}, propsNew {};
+        std::array<char, maxChannels> propsTaken {};
+        std::vector<std::int16_t> layerPick;
+    };
+    std::unique_ptr<ChannelMoveScratch> channelMoveScratch;
+    void moveChannelState (const RackState& state) noexcept;
     PieceValue<double> chunkTick { 0.0 };   // start of the block (for the global LFOs)
     PieceValue<bool> chunkPlaying { false }; // the song plays during the block (effects that follow the transport)
     // issue #356 (round 190te, core/LatencyTransport.h): this chunk tells each effect slot the position of its own audio

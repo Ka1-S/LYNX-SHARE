@@ -1,0 +1,81 @@
+// Round 190zq (0.1.35 engine part 9): live edits that put a channel in before others keep every other channel's sound
+// (item 2: the renderer's per-channel state and the Playlist's audio clips follow their channel by identity)
+
+namespace engine190zq
+{
+// the 190zk PDC song (two samplers on inserts 1 / 2) + two audio clip channels playing the tone from the Playlist, and a
+// slide note on channel B (its keys' properties and slide ticks are per-channel renderer state)
+inline lynx::Song audioSong()
+{
+    using namespace lynx;
+    auto s = engine190zk::pdcSong();
+    for (int k = 0; k < 2; ++k)
+    {
+        ChannelDef c;
+        c.name = "Audio " + std::to_string (k + 1);
+        c.instrument = InstrumentKind::audioClip;
+        c.samplePath = "tone.wav";
+        c.mixerTrack = 1 + k;
+        c.uid = 200 + k;
+        s.channels.push_back (c);
+        Clip clip;
+        clip.kind = ClipKind::audio;
+        clip.channel = (int) s.channels.size() - 1;
+        clip.track = 3 + k;
+        clip.start = (std::int64_t) (k * 2) * (std::int64_t) ticksPerStep;
+        clip.length = 24 * (std::int64_t) ticksPerStep;
+        s.playlist.push_back (clip);
+    }
+    Note slide;
+    slide.start = 10 * (std::int64_t) ticksPerStep;
+    slide.length = 2 * (std::int64_t) ticksPerStep;
+    slide.channel = 1;
+    slide.key = 74;
+    slide.velocity = 0.9f;
+    slide.slide = true;
+    s.patterns[0].notes.push_back (slide);
+    std::stable_sort (s.patterns[0].notes.begin(), s.patterns[0].notes.end(), [] (const Note& x, const Note& y) { return x.start < y.start; });
+    return s;
+}
+} // namespace engine190zq
+
+TEST (engine190zq_channel_put_in_keeps_the_others_sound)
+{
+    using namespace lynx;
+    const auto s0 = engine190zq::audioSong();
+    const int swap = 60; // (blocks of 256: 0.35 s, the audio clips sound)
+    const auto plain = engine190zk::renderSwap (s0, s0, swap);
+    CHECK (issue311::change (plain, issue311::render (s0)) == 0.0); // (a rebuild with no edit goes on bit for bit)
+    // the clips are heard: without them the render differs
+    {
+        auto none = s0;
+        none.playlist.erase (std::remove_if (none.playlist.begin(), none.playlist.end(), [] (const Clip& c) { return c.kind == ClipKind::audio; }),
+                             none.playlist.end());
+        CHECK (issue311::change (plain, engine190zk::renderSwap (none, none, swap)) > 1.0e-3);
+    }
+    // a silent channel put in first, as the Channel rack's insert does (every audio clip's channel number moves by one)
+    auto first = s0;
+    {
+        auto c = issue311::sampler();
+        c.name = "New";
+        c.uid = 300;
+        c.mixerTrack = 0;
+        insertChannel (first, 0, c);
+    }
+    CHECK (first.channels.size() == s0.channels.size() + 1);
+    CHECK (first.playlist.back().channel == s0.playlist.back().channel + 1);
+    const auto a = engine190zk::renderSwap (s0, first, swap);
+    std::printf ("  channel put in first mid-song, change vs no edit: %.3g\n", issue311::change (plain, a));
+    CHECK (a.left == plain.left && a.right == plain.right);
+    // a channel moved from the end to the top (A, B and the audio channels all move down one)
+    auto moved = s0;
+    {
+        std::vector<int> order { (int) moved.channels.size() - 1 };
+        for (int c = 0; c + 1 < (int) moved.channels.size(); ++c)
+            order.push_back (c);
+        permuteChannels (moved, order);
+    }
+    const auto b = engine190zk::renderSwap (s0, moved, swap);
+    std::printf ("  last channel moved to the top mid-song, change vs no edit: %.3g\n", issue311::change (plain, b));
+    CHECK (b.left == plain.left && b.right == plain.right);
+}

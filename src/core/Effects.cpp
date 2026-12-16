@@ -1909,6 +1909,7 @@ public:
         sampleRate = sr;
         if (! flMode)
             lastParams.fill (-1.0f);
+        bandsValid = outputValid = false; // (round 190zq: the bands' filters follow the rate)
         fl.prepare (sr);
         publishLatency();
         reset();
@@ -1955,30 +1956,51 @@ public:
             lastParams = params;
             active = 0;
 
+            // round 190zq (automation pieces, M-lowBuffer): a band is worked out again only when one of its own five
+            // parameters moved (its coefficients depend on nothing else but the rate): an automated knob, which changes
+            // every piece, no longer recomputes the other six bands' filters, tails and pow / sin / cos each call. The
+            // same numbers as before for every band, the same order, the same tail sum.
             for (int b = 0; b < peq::bands; ++b)
             {
-                std::array<Biquad, 4> fresh;
-                const auto count = bandStages (params, b, sampleRate, fresh);
-
-                // keep the state of filters that remain (no click when turning a knob)
-                for (int s = 0; s < count; ++s)
+                auto& used = bandParams[(std::size_t) b];
+                const std::array<float, 5> now { params[(std::size_t) peq::param (b, 0)], params[(std::size_t) peq::param (b, 1)],
+                                                 params[(std::size_t) peq::param (b, 2)], params[(std::size_t) peq::param (b, 3)],
+                                                 params[(std::size_t) (peq::slopeParam + b)] };
+                if (now != used || ! bandsValid)
                 {
-                    auto& stage = stages[(std::size_t) b][(std::size_t) s];
-                    stage.b0 = fresh[(std::size_t) s].b0; stage.b1 = fresh[(std::size_t) s].b1; stage.b2 = fresh[(std::size_t) s].b2;
-                    stage.a1 = fresh[(std::size_t) s].a1; stage.a2 = fresh[(std::size_t) s].a2;
+                    used = now;
+                    std::array<Biquad, 4> fresh;
+                    const auto count = bandStages (params, b, sampleRate, fresh);
+                    bandCount[(std::size_t) b] = count;
+
+                    // keep the state of filters that remain (no click when turning a knob)
+                    for (int s = 0; s < count; ++s)
+                    {
+                        auto& stage = stages[(std::size_t) b][(std::size_t) s];
+                        stage.b0 = fresh[(std::size_t) s].b0; stage.b1 = fresh[(std::size_t) s].b1; stage.b2 = fresh[(std::size_t) s].b2;
+                        stage.a1 = fresh[(std::size_t) s].a1; stage.a2 = fresh[(std::size_t) s].a2;
+                        stageTail[(std::size_t) b][(std::size_t) s] = tailOf (stage);
+                    }
+
+                    for (int s = count; s < 4; ++s)
+                        stages[(std::size_t) b][(std::size_t) s].reset();
                 }
 
-                for (int s = count; s < 4; ++s)
-                    stages[(std::size_t) b][(std::size_t) s].reset();
-
-                for (int s = 0; s < count; ++s)
+                for (int s = 0; s < bandCount[(std::size_t) b]; ++s)
                     order[(std::size_t) active++] = &stages[(std::size_t) b][(std::size_t) s];
             }
+            bandsValid = true;
 
-            output = (float) std::pow (10.0, peq::gainDb (params[peq::outputParam]) / 20.0);
+            if (params[peq::outputParam] != outputParamUsed || ! outputValid)
+            {
+                outputParamUsed = params[peq::outputParam];
+                outputValid = true;
+                output = (float) std::pow (10.0, peq::gainDb (params[peq::outputParam]) / 20.0);
+            }
             double samples = 0.0; // (round 190gp: its sections in a row; FL's engines keep the fixed hold)
-            for (int k = 0; k < active; ++k)
-                samples += tailOf (*order[(std::size_t) k]);
+            for (int b = 0; b < peq::bands; ++b)
+                for (int s = 0; s < bandCount[(std::size_t) b]; ++s)
+                    samples += stageTail[(std::size_t) b][(std::size_t) s];
             tail = tailOf (samples);
         }
 
@@ -2039,6 +2061,13 @@ private:
     int active = 0;
     float output = 1.0f;
     EffectParams lastParams {};
+    // round 190zq: what each band's stages were worked out from (its five parameters), their count and tails, and the
+    // output knob behind `output` (invalid after prepare(): everything is worked out on the next call)
+    std::array<std::array<float, 5>, peq::bands> bandParams {};
+    std::array<int, peq::bands> bandCount {};
+    std::array<std::array<double, 4>, peq::bands> stageTail {};
+    bool bandsValid = false, outputValid = false;
+    float outputParamUsed = 0.0f;
     peqfl::Engine fl;
     bool flMode = false;
     std::atomic<int> latency { 0 }; // (publishLatency)
