@@ -29,7 +29,10 @@ struct PluginMonitorHooks
     static inline std::function<void (int track)> showInMixer;
 };
 juce::String pluginMonitorEmptyTextForCheck (juce::Component& panel, const juce::String& find, bool pluginsOnly);
-bool pluginMonitorRowCommandForCheck (juce::Component& panel, int row, int command); // 0 Open, 1 Bypass, 2 Show in Mixer
+bool pluginMonitorRowCommandForCheck (juce::Component& panel, int row, int command); // 0 Open, 1 Bypass, 2 Show in Mixer, 3 Freeze
+// round 190zp-c (C-pluginMonitor fb5edd): a row's menu as built (checks; nothing opens)
+juce::PopupMenu pluginMonitorRowMenuForCheck (juce::Component& panel, int row);
+int pluginMonitorSortForCheck (juce::Component& panel, int column); // (c01379: a header click; the sort it gives)
 
 // Round 190gg (B5): the dropouts in a sentence or two, for the CPU meter's hint and this window (empty: none yet):
 // how many since the start, when the last one was, and why (the processing, naming the slowest call of that block, or

@@ -12,8 +12,13 @@
 #include "core/ProjectKey.h"
 #include "core/ScaleKeys.h"
 #include "core/TouchKeyboard.h"
+#include "core/TouchPads.h"
 #include "engine/AudioEngine.h"
+#include "engine/SafeJson.h"
+#include "platform/Paths.h"
+#include "ui/ColourPicker.h"
 #include "ui/I18n.h"
+#include "ui/ValueControl.h"
 #include "ui/SettingsPages.h"
 #include "ui/SimpleLook.h"
 #include "ui/Theme.h"
@@ -41,7 +46,7 @@ juce::String projectKeyText (const Song& song)
 
 // The scale selector on the keyboard (round 190ds, BandLab's "Scale" on the instrument, FL Studio Mobile's key locker):
 // the project key, the same one the toolbar's Key button sets (one undo step)
-void showKeyMenu (AudioEngine& engine, juce::Component* target)
+juce::PopupMenu keyMenu (AudioEngine& engine)
 {
     const auto current = projectkey::get (engine.getSong());
     auto set = [&engine] (std::optional<projectkey::Key> key) { engine.editSong ([key] (Song& s) { projectkey::set (s, key); }); };
@@ -68,8 +73,9 @@ void showKeyMenu (AudioEngine& engine, juce::Component* target)
     menu.addSubMenu (tr ("Other scales"), more);
     menu.addSeparator();
     menu.addItem (tr ("No key"), true, ! current, [set] { set (std::nullopt); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target));
+    return menu;
 }
+void showKeyMenu (AudioEngine& engine, juce::Component* target) { keyMenu (engine).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target)); }
 
 std::function<std::string (int)>& typingLetterSource()
 {
@@ -152,6 +158,14 @@ public:
     std::function<juce::Colour()> heldColour;
     touchkb::Layout layout;
     std::map<int, float>& shown;               // key → velocity, for drawing (also the snapshot's pressed keys)
+    // round 190zp-c (FL's Touch keyboard, C-touchKeyboard 1c6fde): the Root note. A key plays key + 60 - root (FL: "Set a
+    // root note (this will transpose the keyboard). The default is C5"); the root key is drawn in FL's root colour (its
+    // MIDI keyboard's MiddleColor, a light blue) and a right-click on a key makes it the root. Only the window marks it
+    // (`markRoot`); the Simple dock's keyboard keeps C5 and no mark.
+    int root = touchpads::defaultRoot;
+    bool markRoot = false;
+    std::function<void (int)> onRootPicked; // a right-click picked `key` as the root
+    std::function<void()> onTouched;        // a key was touched (the window's "current keyboard" for its menu)
 
     explicit Keys (AudioEngine& e) : engine (e), player (e, [this] { repaint(); }), shown (player.shown)
     {
@@ -204,6 +218,10 @@ public:
         const auto top = layout.lowest, last = layout.highest();
         // the keys held here, and those held elsewhere: the computer keys or a MIDI keyboard (round 190t)
         auto pressed = shown;
+        if (const auto offset = touchpads::played (0, root); offset != 0) // (transposed: the key pressed lights with the note played)
+            for (const auto& [key, velocity] : shown)
+                if (key - offset >= 0 && key - offset <= 127)
+                    pressed.emplace (key - offset, velocity);
         const auto trackColour = heldColour ? heldColour() : juce::Colour();
         for (int key = 0; key < 128; ++key)
             if ((elsewhere[(std::size_t) (key >> 6)] >> (key & 63) & 1u) != 0)
@@ -222,12 +240,17 @@ public:
                 if (! black)
                 {
                     box = box.reduced (1.0f, 0.0f).withTrimmedBottom (1.0f);
-                    auto fill = held == pressed.end()             ? theme::colour::keyWhite
+                    auto fill = held == pressed.end()             ? (markRoot && key == root ? rootColour() : theme::colour::keyWhite)
                                 : ! trackColour.isTransparent() ? trackColour
                                                                 : theme::colour::keyWhite.interpolatedWith (theme::colour::accent, 0.35f + 0.5f * held->second);
                     g.setColour (off ? fill.withMultipliedBrightness (0.45f) : fill);
                     g.fillRoundedRectangle (box, 3.0f);
-                    if (labels && (key % 12 == 0 || held != pressed.end()))
+                    if (markRoot && key % 12 == 0 && key != root && held == pressed.end() && ! off) // FL's window shades its C keys
+                    {
+                        g.setColour (theme::colour::keyWhite.darker (0.12f));
+                        g.fillRoundedRectangle (box, 3.0f);
+                    }
+                    if (labels && (key % 12 == 0 || held != pressed.end() || (markRoot && box.getWidth() >= 16.0f))) // (FL labels every white key)
                     {
                         g.setColour (held != pressed.end() ? (trackColour.isTransparent() ? theme::colour::onAccent : juce::Colours::white)
                                                            : juce::Colour (keycaps ? 0xff4a4e57 : 0xff6b707a));
@@ -259,7 +282,9 @@ public:
                 else
                 {
                     g.setColour (held != pressed.end() ? (trackColour.isTransparent() ? theme::colour::accent.withMultipliedBrightness (0.6f + 0.4f * held->second) : trackColour)
-                                                       : off ? theme::colour::bg4 : theme::colour::keyBlack); // (locked out: a flat grey)
+                                 : off                         ? theme::colour::bg4 // (locked out: a flat grey)
+                                 : markRoot && key == root     ? rootColour().darker (0.35f)
+                                                               : theme::colour::keyBlack);
                     g.fillRoundedRectangle (box.withTrimmedTop (-3.0f), 3.0f);
                     g.setColour (juce::Colours::white.withAlpha (off ? 0.02f : 0.07f));
                     g.fillRect (box.reduced (3.0f, 0.0f).withTrimmedTop (box.getHeight() - 6.0f));
@@ -279,14 +304,31 @@ public:
         g.fillRect (0, 0, getWidth(), 2);
     }
 
-    void mouseDown (const juce::MouseEvent& e) override { touch (e); }
-    void mouseDrag (const juce::MouseEvent& e) override { touch (e); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (onTouched)
+            onTouched();
+        if (e.mods.isPopupMenu() && onRootPicked) // FL: "Right-click a note to set it as the root note"
+        {
+            if (const auto key = layout.noteAt (e.position.x, e.position.y); key >= 0 && key <= touchpads::rootMenuLast)
+                onRootPicked (key);
+            return;
+        }
+        touch (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! (e.mods.isPopupMenu() && onRootPicked))
+            touch (e);
+    }
     void mouseUp (const juce::MouseEvent& e) override { player.notes.releaseTag (e.source.getIndex()); }
     void mouseExit (const juce::MouseEvent& e) override
     {
         if (! e.mods.isAnyMouseButtonDown())
             player.notes.releaseTag (e.source.getIndex());
     }
+    // FL's root colour (its keyboard's MiddleColor): a light blue, from the theme's info blue
+    static juce::Colour rootColour() { return theme::colour::info.interpolatedWith (theme::colour::keyWhite, 0.35f); }
     void focusLost (FocusChangeType) override { player.notes.releaseAll(); }
     void visibilityChanged() override
     {
@@ -306,7 +348,7 @@ private:
         const auto ch = channel ? channel() : -1;
         const auto pos = e.position;
         auto key = getLocalBounds().toFloat().contains (pos) ? layout.noteAt (pos.x, pos.y) : -1;
-        if (key >= 0 && locked (key))
+        if (key >= 0 && (touchpads::played (key, root) < 0 || touchpads::played (key, root) > 127 || locked (touchpads::played (key, root))))
             key = -1;
         const auto currentKey = keyOf (tag);
 
@@ -320,7 +362,7 @@ private:
 
         player.notes.releaseTag (tag); // glide: the previous key stops before the next starts
         const auto fixed = fixedVelocity ? fixedVelocity (0.0f) : -1.0f;
-        player.notes.press (ch, key, fixed >= 0.0f ? fixed : layout.velocityAt (key, pos.y), tag);
+        player.notes.press (ch, touchpads::played (key, root), fixed >= 0.0f ? fixed : layout.velocityAt (key, pos.y), tag);
         tagKeys[tag] = key;
     }
 
@@ -726,6 +768,415 @@ private:
     std::map<int, int> pressedPad; // tag → pad
 };
 
+// ---- round 190zp-c (C-touchKeyboard 1c6fde, 190zg decision D2): FL's Touch pads, rows, Key size, Keyboard height, Root
+// note and presets (core/TouchPads.h has the evidence). The window's settings are the user's (touch-controller.json in
+// the settings folder; never in the project).
+juce::var touchToVar (const touchpads::Settings& s, bool withMode)
+{
+    auto* o = new juce::DynamicObject();
+    if (withMode)
+        o->setProperty ("pads", s.pads);
+    o->setProperty ("keyRows", s.keyRows);
+    juce::Array<juce::var> sizes, heights, roots;
+    for (int r = 0; r < 2; ++r)
+    {
+        sizes.add (s.keySize[(std::size_t) r]);
+        heights.add (s.keyHeight[(std::size_t) r]);
+        roots.add (s.root[(std::size_t) r]);
+    }
+    o->setProperty ("keySize", sizes);
+    o->setProperty ("keyHeight", heights);
+    o->setProperty ("root", roots);
+    o->setProperty ("columns", s.columns);
+    o->setProperty ("rows", s.rows);
+    juce::Array<juce::var> notes, colours, rowDiv, colDiv;
+    for (int p = 0; p < touchpads::padCount; ++p)
+    {
+        if (s.padNote[(std::size_t) p] >= 0)
+            notes.add (juce::Array<juce::var> { p, s.padNote[(std::size_t) p] });
+        if (s.padColour[(std::size_t) p] != 0)
+            colours.add (juce::Array<juce::var> { p, juce::String::toHexString ((juce::int64) s.padColour[(std::size_t) p]) });
+    }
+    for (auto d : s.rowDiv)
+        rowDiv.add ((int) d);
+    for (auto d : s.colDiv)
+        colDiv.add ((int) d);
+    o->setProperty ("padNotes", notes);
+    o->setProperty ("padColours", colours);
+    o->setProperty ("rowDiv", rowDiv);
+    o->setProperty ("colDiv", colDiv);
+    if (withMode)
+        o->setProperty ("preset", juce::String (s.preset));
+    return juce::var (o);
+}
+
+void touchFromVar (touchpads::Settings& s, const juce::var& v, bool withMode)
+{
+    if (v.getDynamicObject() == nullptr)
+        return;
+    const auto num = [&v] (const char* key, int lo, int hi, int fallback) {
+        const auto x = v[key];
+        return x.isVoid() ? fallback : juce::jlimit (lo, hi, (int) x);
+    };
+    if (withMode)
+        s.pads = (bool) v["pads"];
+    s.keyRows = num ("keyRows", 1, 2, 1);
+    for (int r = 0; r < 2; ++r)
+    {
+        const auto at = [&v, r] (const char* key, int lo, int hi, int fallback) {
+            const auto* a = v[key].getArray();
+            return a != nullptr && r < a->size() ? juce::jlimit (lo, hi, (int) (*a)[r]) : fallback;
+        };
+        s.keySize[(std::size_t) r] = at ("keySize", 1, 5, 3);
+        const auto h = at ("keyHeight", 1, 4, 1);
+        s.keyHeight[(std::size_t) r] = h == 3 ? 2 : h;
+        s.root[(std::size_t) r] = at ("root", 0, touchpads::rootMenuLast, touchpads::defaultRoot);
+    }
+    s.columns = num ("columns", touchpads::minColumns, touchpads::maxColumns, 4);
+    s.rows = num ("rows", touchpads::minRows, touchpads::maxRows, 4);
+    s.padNote.fill (-1);
+    s.padColour.fill (0);
+    if (const auto* a = v["padNotes"].getArray())
+        for (const auto& pair : *a)
+            if (const auto p = (int) pair[0]; p >= 0 && p < touchpads::padCount)
+                s.padNote[(std::size_t) p] = juce::jlimit (0, 127, (int) pair[1]);
+    if (const auto* a = v["padColours"].getArray())
+        for (const auto& pair : *a)
+            if (const auto p = (int) pair[0]; p >= 0 && p < touchpads::padCount)
+                s.padColour[(std::size_t) p] = (std::uint32_t) pair[1].toString().getHexValue64();
+    s.rowDiv.fill (0);
+    s.colDiv.fill (0);
+    if (const auto* a = v["rowDiv"].getArray())
+        for (int i = 0; i < juce::jmin (a->size(), touchpads::maxRows); ++i)
+            s.rowDiv[(std::size_t) i] = (std::uint8_t) ((int) (*a)[i] == 2 ? 2 : 0);
+    if (const auto* a = v["colDiv"].getArray())
+        for (int i = 0; i < juce::jmin (a->size(), touchpads::maxColumns); ++i)
+            s.colDiv[(std::size_t) i] = (std::uint8_t) ((int) (*a)[i] == 2 ? 2 : 0);
+    if (withMode && v["preset"].toString().isNotEmpty())
+        s.preset = v["preset"].toString().toStdString();
+}
+
+juce::File touchFile() { return platform::settingsFile ("touch-controller.json"); }
+juce::File touchPresetFolder() { return platform::settingsFile ("Touch presets"); }
+
+touchpads::Settings& touchState()
+{
+    static touchpads::Settings s;
+    static bool loaded = false;
+    if (! loaded)
+    {
+        loaded = true;
+        if (const auto file = touchFile(); file.existsAsFile())
+            touchFromVar (s, lynx::safejson::parse (file.loadFileAsString()), true);
+    }
+    return s;
+}
+
+void saveTouchState()
+{
+    touchFile().getParentDirectory().createDirectory();
+    touchFile().replaceWithText (juce::JSON::toString (touchToVar (touchState(), true), true));
+}
+
+// FL's TVectorDigiWheel (the rows / columns boxes): a number dragged up and down, one step per wheel notch
+class DigitBox final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    DigitBox (const juce::String& name, int lo, int hi, std::function<int()> get, std::function<void (int)> set)
+        : getter (std::move (get)), setter (std::move (set))
+    {
+        ui::ValueSpec s;
+        s.name = name;
+        s.minimum = lo;
+        s.maximum = hi;
+        s.defaultValue = juce::jlimit (lo, hi, 4);
+        s.interval = 1.0;
+        s.toText = [] (double v) { return juce::String ((int) std::lround (v)); };
+        spec = ui::digitWheel (s);
+        setTooltip (name);
+        setRepaintsOnMouseActivity (true);
+        setWantsKeyboardFocus (true);
+        setTitle (name);
+    }
+    int value() const { return getter(); }
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat();
+        g.setColour (theme::colour::bg0);
+        g.fillRoundedRectangle (r, theme::radius::sm);
+        g.setColour (isMouseOverOrDragging() || hasKeyboardFocus (false) ? theme::colour::accent : theme::colour::borderStrong);
+        g.drawRoundedRectangle (r.reduced (0.5f), theme::radius::sm, 1.0f);
+        g.setColour (isEnabled() ? theme::colour::textPrimary : theme::colour::textDisabled);
+        g.setFont (theme::font (theme::type::body, true));
+        g.drawText (juce::String (getter()), getLocalBounds(), juce::Justification::centred);
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (ui::isResetClick (e))
+        {
+            set ((int) spec.defaultValue);
+            return;
+        }
+        drag.begin (e, getter());
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (drag.isActive())
+            set ((int) std::lround (drag.update (e, spec)));
+    }
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
+    {
+        if (const auto v = ui::wheelValue (getter(), e, wheel, spec))
+            set ((int) std::lround (*v));
+    }
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::upKey || key == juce::KeyPress::rightKey)
+        {
+            set (getter() + 1);
+            return true;
+        }
+        if (key == juce::KeyPress::downKey || key == juce::KeyPress::leftKey)
+        {
+            set (getter() - 1);
+            return true;
+        }
+        return false;
+    }
+    void set (int v)
+    {
+        v = juce::jlimit ((int) spec.minimum, (int) spec.maximum, v);
+        if (v != getter())
+            setter (v);
+        repaint();
+    }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        struct Value final : public juce::AccessibilityRangedNumericValueInterface
+        {
+            explicit Value (DigitBox& b) : box (b) {}
+            bool isReadOnly() const override { return false; }
+            double getCurrentValue() const override { return box.getter(); }
+            void setValue (double v) override { box.set ((int) std::lround (v)); }
+            AccessibleValueRange getRange() const override { return { { box.spec.minimum, box.spec.maximum }, 1.0 }; }
+            DigitBox& box;
+        };
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::slider,
+                                                             juce::AccessibilityActions(),
+                                                             juce::AccessibilityHandler::Interfaces { std::make_unique<Value> (*this) });
+    }
+
+private:
+    std::function<int()> getter;
+    std::function<void (int)> setter;
+    ui::ValueSpec spec;
+    ui::ValueDrag drag;
+};
+
+// FL's menu button (the ▾ at the end of the Touch controller's bar): a down triangle
+class MenuArrowButton final : public juce::Button
+{
+public:
+    MenuArrowButton() : juce::Button ("Menu") {}
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto r = getLocalBounds().toFloat().reduced (1.0f);
+        g.setColour (down ? theme::colour::bg6 : over ? theme::colour::bg5 : theme::colour::bg4);
+        g.fillRoundedRectangle (r, theme::radius::sm);
+        g.setColour (theme::colour::borderStrong);
+        g.drawRoundedRectangle (r.reduced (0.5f), theme::radius::sm, 1.0f);
+        juce::Path arrow;
+        const auto c = r.getCentre();
+        arrow.addTriangle (c.x - 4.5f, c.y - 2.0f, c.x + 4.5f, c.y - 2.0f, c.x, c.y + 3.0f);
+        g.setColour (isEnabled() ? theme::colour::textPrimary : theme::colour::textDisabled);
+        g.fillPath (arrow);
+    }
+};
+
+// FL's Touch pads: a columns x rows grid of the middle pads of 128, the bottom-left one the lowest; each pad plays its own
+// note (default its index, FL: 4 x 4 = G#4 .. B5) in its own colour (default FL's violet-to-teal by row). Edit mode (FL's
+// gear: "touching/clicking keys and pads will then show their options"): a click selects a pad (Shift+click adds), the
+// menu and Pad color then act on the selection; else a touch plays (several fingers at once; velocity from how far down
+// the pad, FL's curve, or the fixed velocity).
+class PadsView final : public juce::Component
+{
+public:
+    explicit PadsView (AudioEngine& e) : player (e, [this] { repaint(); }) { setRepaintsOnMouseActivity (false); }
+    std::function<int()> channel;
+    std::function<float (float y, float height)> velocity; // the panel's velocity mode
+    std::function<void()> selectionChanged;
+    std::function<void (int pad)> padMenu; // right-click on a pad
+    bool labels = true;
+    bool editMode = false;
+    std::set<int> selected; // pad indices
+
+    void setLive (bool on) { player.live = on; }
+    void setSustain (bool on) { player.setSustain (on); }
+    void releaseAll()
+    {
+        player.notes.releaseAll();
+        player.flush();
+        tagPads.clear();
+        repaint();
+    }
+    const std::map<int, float>& heldForCheck() const { return player.shown; }
+    void showPressedForSnapshot (int pad, float v)
+    {
+        player.shown[touchState().noteOfPad (pad)] = v;
+        repaint();
+    }
+
+    touchpads::Grid grid() const
+    {
+        const auto& s = touchState();
+        touchpads::Grid gr;
+        gr.columns = s.columns;
+        gr.rows = s.rows;
+        gr.rowDiv = s.rowDiv;
+        gr.colDiv = s.colDiv;
+        gr.width = (float) getWidth();
+        gr.height = (float) getHeight();
+        return gr;
+    }
+    static juce::Colour rgb (std::uint32_t v) { return juce::Colour ((juce::uint8) (v >> 16), (juce::uint8) (v >> 8), (juce::uint8) v); }
+    static juce::Colour colourOf (int pad, int row, int rows)
+    {
+        const auto custom = touchState().padColour[(std::size_t) juce::jlimit (0, touchpads::padCount - 1, pad)];
+        return rgb (custom != 0 ? custom : touchpads::defaultEdge (row, rows));
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (theme::colour::bg2);
+        const auto gr = grid();
+        const auto& s = touchState();
+        for (int r = 0; r < gr.rws(); ++r)
+            for (int c = 0; c < gr.cols(); ++c)
+            {
+                const auto cell = gr.cell (r, c);
+                const juce::Rectangle<float> box (cell.x, cell.y, cell.w, cell.h);
+                const auto pad = touchpads::padAt (gr.columns, gr.rows, r, c);
+                const auto note = s.noteOfPad (pad);
+                const auto edge = colourOf (pad, r, gr.rws());
+                const auto held = player.shown.count (note) > 0;
+                const auto middle = rgb (touchpads::lighter (edge.getARGB()));
+                // FL's pad: a lighter middle fading to its edge tone, a darker hairline round it; held: lit
+                juce::ColourGradient fill (held ? middle.brighter (0.25f) : middle, box.getCentreX(), box.getCentreY(),
+                                           held ? middle : edge, box.getX(), box.getY(), true);
+                g.setGradientFill (fill);
+                g.fillRoundedRectangle (box, theme::radius::lg);
+                g.setColour (edge.darker (0.45f));
+                g.drawRoundedRectangle (box.reduced (0.5f), theme::radius::lg, 1.0f);
+                if (selected.count (pad) > 0) // FL (tk-11-pads.png): a selected pad turns a pale blue-grey
+                {
+                    const auto pale = theme::colour::info.interpolatedWith (theme::colour::keyWhite, 0.7f);
+                    g.setGradientFill (juce::ColourGradient (pale.brighter (0.15f), box.getCentreX(), box.getCentreY(), pale.darker (0.1f), box.getX(), box.getY(), true));
+                    g.fillRoundedRectangle (box, theme::radius::lg);
+                }
+                if (labels && box.getWidth() > 18.0f && box.getHeight() > 14.0f)
+                {
+                    g.setColour (edge.darker (0.55f));
+                    g.setFont (theme::font (theme::type::body, true));
+                    g.drawText (keyName (note), box.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::bottomRight, false);
+                }
+            }
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const auto [r, c] = grid().hit (e.position.x, e.position.y);
+        if (r < 0)
+            return;
+        const auto& s = touchState();
+        const auto pad = touchpads::padAt (s.columns, s.rows, r, c);
+        if (e.mods.isPopupMenu())
+        {
+            if (selected.count (pad) == 0)
+                select (pad, false);
+            if (padMenu)
+                padMenu (pad);
+            return;
+        }
+        if (editMode) // FL (0xf0e610): Shift toggles a pad in the selection, a click selects only it
+        {
+            select (pad, e.mods.isShiftDown());
+            return;
+        }
+        touch (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! editMode && ! e.mods.isPopupMenu())
+            touch (e);
+    }
+    void mouseUp (const juce::MouseEvent& e) override { release (e.source.getIndex()); }
+    void visibilityChanged() override
+    {
+        if (! isShowing())
+            releaseAll();
+    }
+    void focusLost (FocusChangeType) override { player.notes.releaseAll(); }
+
+    void select (int pad, bool toggle)
+    {
+        if (toggle)
+        {
+            if (selected.erase (pad) == 0)
+                selected.insert (pad);
+        }
+        else
+            selected = { pad };
+        repaint();
+        if (selectionChanged)
+            selectionChanged();
+    }
+
+private:
+    void touch (const juce::MouseEvent& e)
+    {
+        const auto tag = e.source.getIndex();
+        const auto gr = grid();
+        const auto [r, c] = gr.hit (e.position.x, e.position.y);
+        const auto ch = channel ? channel() : -1;
+        if (r < 0 || ch < 0)
+        {
+            release (tag);
+            return;
+        }
+        const auto pad = touchpads::padAt (gr.columns, gr.rows, r, c);
+        if (const auto it = tagPads.find (tag); it != tagPads.end() && it->second == pad && player.notes.hasTag (tag))
+            return;
+        release (tag);
+        const auto cell = gr.cell (r, c);
+        const auto v = velocity ? velocity (e.position.y - cell.y, cell.h) : 0.78f;
+        player.notes.press (ch, touchState().noteOfPad (pad), v, tag);
+        tagPads[tag] = pad;
+    }
+    void release (int tag)
+    {
+        player.notes.releaseTag (tag);
+        tagPads.erase (tag);
+    }
+
+    Player player;
+    std::map<int, int> tagPads; // pointer → pad
+};
+
+// The Root note / Assign note list: C0 .. B7 (or B10) in one column per octave, as FL's (fl24-rootnote-c.png)
+juce::PopupMenu noteColumnsMenu (int last, int ticked, std::function<void (int)> pick)
+{
+    juce::PopupMenu m;
+    for (int octave = 0; octave * 12 <= last; ++octave)
+    {
+        if (octave > 0)
+            m.addColumnBreak();
+        for (int k = octave * 12; k < octave * 12 + 12 && k <= last; ++k)
+            m.addItem (keyName (k), true, k == ticked, [pick, k] { pick (k); });
+    }
+    return m;
+}
+
 // The octave − / + (round 190jc, design190ia SG-12): in the Simple dock one capsule [− | C4 - B7 | +] with vector glyphs;
 // FL's Touch keyboard window keeps its text buttons
 class OctaveButton final : public juce::TextButton
@@ -757,7 +1208,7 @@ class TouchKeyboardPanel final : public juce::Component,
 {
 public:
     TouchKeyboardPanel (AudioEngine& e, bool liveMode, std::function<int()> channelFn = {})
-        : engine (e), keys (e), scaleKeys (e), pads (e), channelOf (std::move (channelFn))
+        : engine (e), keys (e), keys2 (e), scaleKeys (e), pads (e), padView (e), channelOf (std::move (channelFn))
     {
         const auto ch = [this] { return channelOf ? channelOf() : engine.getSelectedChannel(); };
         const auto vel = [this] { return velocityMode.getSelectedItemIndex() == 0 ? -1.0f : (float) fixedVelocity.getValue() / 100.0f; };
@@ -776,6 +1227,86 @@ public:
         addAndMakeVisible (keys);
         addChildComponent (scaleKeys);
         addChildComponent (pads);
+
+        // round 190zp-c (C-touchKeyboard 1c6fde): FL's Touch pads, the keyboard's second row, Root note, Key size and
+        // Keyboard height, presets: the window only (the Simple dock's keyboard stays as it is)
+        keys2.setLive (liveMode);
+        keys2.channel = ch;
+        keys2.fixedVelocity = keys.fixedVelocity;
+        keys.onTouched = [this] { currentRow = 0; updateRange(); };
+        keys2.onTouched = [this] { currentRow = 1; updateRange(); };
+        keys.onRootPicked = [this] (int k) { setRoot (0, k); };
+        keys2.onRootPicked = [this] (int k) { setRoot (1, k); };
+        padView.setLive (liveMode);
+        padView.channel = ch;
+        padView.velocity = [this] (float y, float h) {
+            return velocityMode.getSelectedItemIndex() == 0 ? touchpads::velocity (y, h, true) : (float) fixedVelocity.getValue() / 100.0f;
+        };
+        padView.selectionChanged = [this] { colourButton.setEnabled (! padView.selected.empty()); };
+        padView.padMenu = [this] (int) { showPadMenu (&padView); };
+        addChildComponent (keys2);
+        addChildComponent (padView);
+        padsButton.setButtonText (tr ("Pads"));
+        padsButton.setTooltip (tr ("Show pads"));
+        padsButton.setClickingTogglesState (true);
+        padsButton.setRadioGroupId (19045);
+        padsButton.setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+        padsButton.onClick = [this] {
+            if (padsButton.getToggleState())
+                setPads (true);
+        };
+        addChildComponent (padsButton);
+        keyRowsBox = std::make_unique<DigitBox> (tr ("Number of rows"), 1, 2, [] { return touchState().keyRows; }, [this] (int v) {
+            releaseAll();
+            touchState().keyRows = v;
+            touchChanged();
+        });
+        padColumnsBox = std::make_unique<DigitBox> (tr ("Number of columns"), touchpads::minColumns, touchpads::maxColumns,
+                                                    [] { return touchState().columns; }, [this] (int v) {
+                                                        releaseAll();
+                                                        touchState().columns = v;
+                                                        touchChanged();
+                                                    });
+        padRowsBox = std::make_unique<DigitBox> (tr ("Number of rows"), touchpads::minRows, touchpads::maxRows, [] { return touchState().rows; },
+                                                 [this] (int v) {
+                                                     releaseAll();
+                                                     touchState().rows = v;
+                                                     touchChanged();
+                                                 });
+        for (auto* b : { keyRowsBox.get(), padColumnsBox.get(), padRowsBox.get() })
+            addChildComponent (*b);
+        timesLabel.setText ("x", juce::dontSendNotification);
+        timesLabel.setJustificationType (juce::Justification::centred);
+        timesLabel.setColour (juce::Label::textColourId, theme::colour::textSecondary);
+        addChildComponent (timesLabel);
+        menuButton.setTooltip (tr ("Menu"));
+        menuButton.onClick = [this] {
+            if (touchState().pads)
+                showPadMenu (&menuButton);
+            else
+                showKeyboardMenu();
+        };
+        addChildComponent (menuButton);
+        editButton.setButtonText (tr ("Edit"));
+        editButton.setClickingTogglesState (true);
+        editButton.setTooltip (tr ("Edit mode: a click selects a pad (Shift+click adds pads); the menu and Pad color then change them"));
+        editButton.onClick = [this] {
+            releaseAll();
+            padView.editMode = editButton.getToggleState();
+            if (! padView.editMode)
+                padView.selected.clear();
+            colourButton.setEnabled (! padView.selected.empty());
+            padView.repaint();
+        };
+        addChildComponent (editButton);
+        colourButton.setButtonText (tr ("Pad color"));
+        colourButton.setTooltip (tr ("Pad color"));
+        colourButton.setEnabled (false);
+        colourButton.onClick = [this] { pickPadColour(); };
+        addChildComponent (colourButton);
+        presetButton.setTooltip (tr ("Current snapshot"));
+        presetButton.onClick = [this] { showPresetMenu(); };
+        addChildComponent (presetButton);
 
         // the mode switch (round 190ds)
         const juce::String modeNames[] { tr ("Keys"), tr ("Scale keys"), tr ("Chord pad") };
@@ -815,8 +1346,10 @@ public:
         sustain.setTooltip (tr ("Released notes sound on until Sustain is switched off"));
         sustain.onClick = [this] {
             keys.setSustain (sustain.getToggleState());
+            keys2.setSustain (sustain.getToggleState());
             scaleKeys.setSustain (sustain.getToggleState());
             pads.setSustain (sustain.getToggleState());
+            padView.setSustain (sustain.getToggleState());
         };
         addAndMakeVisible (sustain);
 
@@ -838,9 +1371,11 @@ public:
         labels.setButtonText (tr ("Note names"));
         labels.setToggleState (true, juce::dontSendNotification);
         labels.onClick = [this] {
-            keys.labels = scaleKeys.labels = labels.getToggleState();
+            keys.labels = keys2.labels = scaleKeys.labels = padView.labels = labels.getToggleState();
             keys.repaint();
+            keys2.repaint();
             scaleKeys.repaint();
+            padView.repaint();
         };
         addAndMakeVisible (labels);
         lock.setButtonText (tr ("Lock to key"));
@@ -914,8 +1449,10 @@ public:
     void releaseAll()
     {
         keys.releaseAll();
+        keys2.releaseAll();
         scaleKeys.releaseAll();
         pads.releaseAll();
+        padView.releaseAll();
     }
 
     void showPressedForSnapshot()
@@ -933,6 +1470,32 @@ public:
         timerCallback();
     }
     juce::PopupMenu chordMenuForSnapshot (int pad) { return pads.editMenuForSnapshot (pad); }
+    // round 190zp-c: checks and shots of FL's Touch pads / rows / menus
+    PadsView& padsForCheck() { return padView; }
+    Keys& keysForCheck (int row) { return row == 0 ? keys : keys2; }
+    void setPadsForCheck (bool on) { setPads (on); }
+    void editForCheck (bool on)
+    {
+        editButton.setToggleState (on, juce::sendNotificationSync);
+    }
+    juce::PopupMenu keyboardMenuForCheck() { return keyboardMenu(); }
+    juce::PopupMenu padMenuForCheck() { return padMenu(); }
+    juce::PopupMenu presetMenuForCheck() { return presetMenu(); }
+    juce::Component* controlForCheck (const juce::String& id)
+    {
+        if (id == "padsButton") return &padsButton;
+        if (id == "keyRows") return keyRowsBox.get();
+        if (id == "padColumns") return padColumnsBox.get();
+        if (id == "padRows") return padRowsBox.get();
+        if (id == "menu") return &menuButton;
+        if (id == "edit") return &editButton;
+        if (id == "colour") return &colourButton;
+        if (id == "preset") return &presetButton;
+        if (id == "chordSet") return &chordSet;
+        return nullptr;
+    }
+    void touchChangedForCheck() { touchChanged(); }
+    int currentRowForCheck() const { return currentRow; }
     void refreshForSnapshot() { timerCallback(); }
 
     void paint (juce::Graphics& g) override
@@ -950,27 +1513,55 @@ public:
     {
         auto area = getLocalBounds();
         auto bar = area.removeFromTop (36).reduced (10, 5);
-        for (auto& b : modeButtons)
-            b.setBounds (bar.removeFromLeft (96));
+        const auto win = ! simpleLook;
+        const auto padsOn = win && touchState().pads;
+        // the window: FL's keyboard / pads pair first, then LYNX's Scale keys and Chord pad
+        const auto modeW = win ? 84 : 96;
+        modeButtons[0].setBounds (bar.removeFromLeft (modeW));
+        if (win)
+            padsButton.setBounds (bar.removeFromLeft (modeW));
+        modeButtons[1].setBounds (bar.removeFromLeft (modeW));
+        modeButtons[2].setBounds (bar.removeFromLeft (modeW));
+        modeButtons[0].setConnectedEdges (juce::Button::ConnectedOnRight);
+        modeButtons[1].setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
         bar.removeFromLeft (8);
         keyButton.setBounds (bar.removeFromLeft (150));
         bar.removeFromLeft (12);
         const auto octaveSide = simpleLook ? ui::simplelook::px (28, 40) : 28;
-        octaveDown.setBounds (bar.removeFromLeft (octaveSide));
-        range.setBounds (bar.removeFromLeft (simpleLook ? 94 : 92));
-        octaveUp.setBounds (bar.removeFromLeft (octaveSide));
-        bar.removeFromLeft (10);
+        if (! padsOn) // (pads play their own notes: no octave)
+        {
+            octaveDown.setBounds (bar.removeFromLeft (octaveSide));
+            range.setBounds (bar.removeFromLeft (simpleLook ? 94 : 92));
+            octaveUp.setBounds (bar.removeFromLeft (octaveSide));
+            bar.removeFromLeft (10);
+        }
         sustain.setBounds (bar.removeFromLeft (100));
         bar.removeFromLeft (8);
         target.setBounds (bar);
 
         auto row = area.removeFromTop (32).reduced (10, 4);
         const auto mode = scalekeys::current().mode;
-        velocityMode.setBounds (row.removeFromLeft (190));
+        velocityMode.setBounds (row.removeFromLeft (win ? 170 : 190));
         row.removeFromLeft (6);
-        fixedVelocity.setBounds (row.removeFromLeft (120));
+        fixedVelocity.setBounds (row.removeFromLeft (win ? 100 : 120));
         row.removeFromLeft (10);
-        if (mode == scalekeys::Mode::chordPad)
+        if (win && (padsOn || mode == scalekeys::Mode::keys))
+            presetButton.setBounds (row.removeFromRight (juce::jmin (170, presetButton.getBestWidthForHeight (row.getHeight()) + 8)));
+        if (padsOn)
+        {
+            labels.setBounds (row.removeFromLeft (110));
+            row.removeFromLeft (8);
+            padColumnsBox->setBounds (row.removeFromLeft (36));
+            timesLabel.setBounds (row.removeFromLeft (14));
+            padRowsBox->setBounds (row.removeFromLeft (36));
+            row.removeFromLeft (8);
+            editButton.setBounds (row.removeFromLeft (70));
+            row.removeFromLeft (6);
+            colourButton.setBounds (row.removeFromLeft (90));
+            row.removeFromLeft (6);
+            menuButton.setBounds (row.removeFromLeft (28));
+        }
+        else if (mode == scalekeys::Mode::chordPad)
         {
             chordSet.setBounds (row.removeFromLeft (170));
             row.removeFromLeft (8);
@@ -989,14 +1580,36 @@ public:
             row.removeFromLeft (8);
             if (mode == scalekeys::Mode::keys)
             {
-                sizeBox.setBounds (row.removeFromLeft (124));
-                row.removeFromLeft (8);
+                if (win) // FL: the rows box; Key size is in the menu
+                {
+                    keyRowsBox->setBounds (row.removeFromLeft (36));
+                    row.removeFromLeft (8);
+                }
+                else
+                {
+                    sizeBox.setBounds (row.removeFromLeft (124));
+                    row.removeFromLeft (8);
+                }
                 lock.setBounds (row.removeFromLeft (130));
+                if (win)
+                {
+                    row.removeFromLeft (6);
+                    menuButton.setBounds (row.removeFromLeft (28));
+                }
             }
+        }
+        if (win && keys2.isVisible())
+        {
+            const auto [bottom, top] = touchpads::rowHeights (touchState(), (float) area.getHeight());
+            juce::ignoreUnused (bottom);
+            keys2.setBounds (area.removeFromTop (juce::roundToInt (top)));
         }
         keys.setBounds (area);
         scaleKeys.setBounds (area.reduced (4, 2));
         pads.setBounds (area.reduced (4, 2));
+        padView.setBounds (area);
+        if (win)
+            applyKeyWidths();
     }
 
 private:
@@ -1004,33 +1617,287 @@ private:
     {
         releaseAll(); // (the notes held in the old mode stop)
         scalekeys::current().mode = mode;
+        if (! simpleLook && touchState().pads)
+        {
+            touchState().pads = false; // (FL's "Show keyboard"; Scale keys / Chord pad are LYNX's)
+            saveTouchState();
+        }
         syncFromSettings();
         settingsChanged();
     }
+
+    // round 190zp-c: FL's "Show pads" / "Show keyboard"
+    void setPads (bool on)
+    {
+        releaseAll();
+        touchState().pads = on;
+        if (! on)
+            scalekeys::current().mode = scalekeys::Mode::keys;
+        touchChanged();
+        settingsChanged();
+    }
+    // the window's own settings changed (rows, sizes, root, pads): saved per user, shown at once
+    void touchChanged()
+    {
+        saveTouchState();
+        syncFromSettings();
+    }
+    void setRoot (int row, int key)
+    {
+        releaseAll();
+        touchState().root[(std::size_t) juce::jlimit (0, 1, row)] = juce::jlimit (0, touchpads::rootMenuLast, key);
+        touchChanged();
+    }
+    void updateTitle()
+    {
+        if (simpleLook)
+            return;
+        if (auto* w = dynamic_cast<juce::DocumentWindow*> (getTopLevelComponent()); w != nullptr && w != (juce::Component*) this)
+        {
+            const auto title = touchState().pads ? tr ("Touch pads") : tr ("Touch keyboard"); // (FL's caption follows the mode)
+            if (w->getName() != title)
+                w->setName (title);
+        }
+    }
+    void parentHierarchyChanged() override { updateTitle(); }
+
+    // the keys' widths: the window takes FL's Key size (a white key's width), the Simple dock its size box
+    void applyKeyWidths()
+    {
+        const auto& t = touchState();
+        for (int r = 0; r < 2; ++r)
+        {
+            auto& k = r == 0 ? keys : keys2;
+            const auto w = (float) juce::jmax (1, k.getWidth() > 0 ? k.getWidth() : getWidth());
+            const auto whites = juce::jlimit (3, 75, juce::roundToInt (w / touchpads::whiteKeyWidth (t.keySize[(std::size_t) r])));
+            k.root = t.root[(std::size_t) r];
+            k.markRoot = true;
+            if (k.layout.whiteKeys != whites)
+            {
+                k.releaseAll();
+                k.layout.whiteKeys = whites;
+                k.layout.lowest = touchkb::shiftOctave (k.layout.lowest, 0, whites);
+            }
+        }
+        // FL (tk-02-keys2rows.png): each row scrolls on its own; LYNX starts the upper one an octave above the lower one the
+        // first time it shows, then the octave buttons move the row touched last
+        if (! upperPlaced && keys2.isVisible())
+        {
+            upperPlaced = true;
+            keys2.releaseAll();
+            keys2.layout.lowest = touchkb::shiftOctave (keys.layout.lowest, 1, keys2.layout.whiteKeys);
+        }
+        updateRange();
+        keys.repaint();
+        keys2.repaint();
+    }
+
+    juce::PopupMenu keyboardMenu()
+    {
+        const auto row = touchState().keyRows > 1 ? juce::jlimit (0, 1, currentRow) : 0;
+        juce::PopupMenu menu, sizes, heights;
+        menu.addSubMenu (tr ("Root note"), noteColumnsMenu (touchpads::rootMenuLast, touchState().root[(std::size_t) row], [this, row] (int k) { setRoot (row, k); }));
+        for (int size = 1; size <= 5; ++size)
+            sizes.addItem (tr (touchpads::keySizeName (size)), true, touchState().keySize[(std::size_t) row] == size, [this, row, size] {
+                releaseAll();
+                touchState().keySize[(std::size_t) row] = size;
+                touchChanged();
+            });
+        menu.addSubMenu (tr ("Key size"), sizes);
+        if (touchState().keyRows > 1) // FL shows Keyboard height only with two rows (KeyboardMenuPopup)
+        {
+            menu.addSeparator();
+            const std::pair<int, const char*> steps[] { { 1, "Full" }, { 2, "Half" }, { 4, "Quarter" } };
+            for (const auto& [div, name] : steps)
+                heights.addItem (tr (name), true, touchState().keyHeight[(std::size_t) row] == div, [this, row, d = div] {
+                    touchState().keyHeight[(std::size_t) row] = d;
+                    touchChanged();
+                });
+            menu.addSubMenu (tr ("Keyboard height"), heights);
+        }
+        return menu;
+    }
+    void showKeyboardMenu() { keyboardMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton)); }
+
+    // FL's PadMenu: Assign note (the selected pads), Half height row, Half width column (the first selected pad's row /
+    // column); greyed without a selection
+    juce::PopupMenu padMenu()
+    {
+        juce::PopupMenu menu;
+        auto& t = touchState();
+        const auto any = ! padView.selected.empty();
+        const auto first = any ? *padView.selected.begin() : -1;
+        const auto shown = t.noteOfPad (first);
+        menu.addSubMenu (tr ("Assign note"), noteColumnsMenu (127, padView.selected.size() == 1 ? shown : -1, [this] (int note) {
+                             releaseAll();
+                             for (const auto pad : padView.selected)
+                                 touchState().padNote[(std::size_t) pad] = note == pad ? -1 : note;
+                             touchChanged();
+                         }),
+                         any);
+        menu.addSeparator();
+        const auto index = first - touchpads::firstPad (t.columns, t.rows);
+        const auto cols = juce::jlimit (touchpads::minColumns, touchpads::maxColumns, t.columns);
+        const auto r = any && index >= 0 ? index / cols : -1, c = any && index >= 0 ? index % cols : -1;
+        menu.addItem (tr ("Half height row"), r >= 0, r >= 0 && t.rowDiv[(std::size_t) r] == 2, [this, r] {
+            auto& d = touchState().rowDiv[(std::size_t) r];
+            d = d == 2 ? 0 : 2;
+            touchChanged();
+        });
+        menu.addItem (tr ("Half width column"), c >= 0, c >= 0 && t.colDiv[(std::size_t) c] == 2, [this, c] {
+            auto& d = touchState().colDiv[(std::size_t) c];
+            d = d == 2 ? 0 : 2;
+            touchChanged();
+        });
+        return menu;
+    }
+    void showPadMenu (juce::Component* at)
+    {
+        auto options = juce::PopupMenu::Options();
+        padMenu().showMenuAsync (at == &menuButton ? options.withTargetComponent (at) : options.withMousePosition());
+    }
+    void pickPadColour()
+    {
+        if (padView.selected.empty())
+            return;
+        const auto first = *padView.selected.begin();
+        const auto& t = touchState();
+        const auto index = first - touchpads::firstPad (t.columns, t.rows);
+        const auto initial = PadsView::colourOf (first, juce::jmax (0, index) / juce::jlimit (touchpads::minColumns, touchpads::maxColumns, t.columns), t.rows);
+        const auto before = touchState().padColour;
+        const auto apply = [this] (juce::Colour c) {
+            for (const auto pad : padView.selected)
+                touchState().padColour[(std::size_t) pad] = c.getARGB() | 0xff000000u;
+            padView.repaint();
+        };
+        ui::showColourPickerPopup (colourButton.getScreenBounds(), tr ("Pad color"), initial, apply,
+                                   [this, apply] (juce::Colour c) {
+                                       apply (c);
+                                       touchChanged();
+                                   },
+                                   [this, before] {
+                                       touchState().padColour = before;
+                                       padView.repaint();
+                                   },
+                                   [this] {
+                                       for (const auto pad : padView.selected)
+                                           touchState().padColour[(std::size_t) pad] = 0;
+                                       touchChanged();
+                                   });
+    }
+
+    // FL's preset button ("Preset - Current", "Save preset as..."): the window's layout (rows, sizes, roots, the pads'
+    // grid, notes and colours) kept in the settings folder's "Touch presets"
+    juce::PopupMenu presetMenu()
+    {
+        juce::PopupMenu menu;
+        menu.addItem (tr ("Save preset as..."), [this] { savePresetAs(); });
+        menu.addSeparator();
+        // FL 2026's own list (capture tk-01-menu.png): Current, Default, Keys, Keys - 2 rows, Pads - 4x4, Pads - 8x4 (FL's
+        // "Pads - FPC default" needs FPC's note map: not built), then the user's presets
+        menu.addItem (tr ("Current"), true, touchState().preset == "Current", [] {});
+        struct Factory
+        {
+            const char* name;
+            bool pads;
+            int rows, columns, padRows;
+        };
+        static constexpr Factory factory[] { { "Default", false, 1, 4, 4 }, { "Keys", false, 1, 4, 4 }, { "Keys - 2 rows", false, 2, 4, 4 },
+                                             { "Pads - 4x4", true, 1, 4, 4 }, { "Pads - 8x4", true, 1, 8, 4 } };
+        for (const auto& f : factory)
+            menu.addItem (f.name, true, touchState().preset == f.name, [this, f] {
+                releaseAll();
+                auto& t = touchState();
+                t = touchpads::Settings();
+                t.pads = f.pads;
+                t.keyRows = f.rows;
+                t.columns = f.columns;
+                t.rows = f.padRows;
+                t.preset = f.name;
+                if (! f.pads)
+                    scalekeys::current().mode = scalekeys::Mode::keys;
+                touchChanged();
+                settingsChanged();
+            });
+        auto files = touchPresetFolder().findChildFiles (juce::File::findFiles, false, "*.json");
+        files.sort();
+        for (const auto& f : files)
+            menu.addItem (f.getFileNameWithoutExtension(), true, f.getFileNameWithoutExtension() == juce::String (touchState().preset), [this, f] {
+                releaseAll();
+                auto& t = touchState();
+                touchFromVar (t, lynx::safejson::parse (f.loadFileAsString()), false);
+                t.preset = f.getFileNameWithoutExtension().toStdString();
+                touchChanged();
+            });
+        return menu;
+    }
+    void showPresetMenu() { presetMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetButton)); }
+    void savePresetAs()
+    {
+        auto* box = new juce::AlertWindow (tr ("Save preset as..."), tr ("Preset name"), juce::MessageBoxIconType::NoIcon, this);
+        box->addTextEditor ("name", touchState().preset == "Current" ? juce::String() : juce::String (touchState().preset));
+        box->addButton (tr ("Save"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        box->addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<TouchKeyboardPanel> self (this);
+        box->enterModalState (true, juce::ModalCallbackFunction::create ([self, box] (int result) {
+                                  const auto name = juce::File::createLegalFileName (box->getTextEditorContents ("name").trim());
+                                  if (self == nullptr || result != 1 || name.isEmpty())
+                                      return;
+                                  self->savePreset (name);
+                              }),
+                              true);
+    }
+public:
+    void savePreset (const juce::String& name)
+    {
+        touchPresetFolder().createDirectory();
+        touchPresetFolder().getChildFile (name + ".json").replaceWithText (juce::JSON::toString (touchToVar (touchState(), false), true));
+        touchState().preset = name.toStdString();
+        touchChanged();
+    }
+
+private:
 
     // shows the shared settings (another keyboard may have changed them)
     void syncFromSettings()
     {
         const auto& s = scalekeys::current();
         shownSettings = s;
+        shownTouch = touchState();
+        const auto win = ! simpleLook;
+        const auto padsOn = win && touchState().pads;
         const auto mode = (int) s.mode;
         for (int i = 0; i < 3; ++i)
-            modeButtons[(std::size_t) i].setToggleState (i == mode, juce::dontSendNotification);
-        keys.setVisible (s.mode == scalekeys::Mode::keys);
-        scaleKeys.setVisible (s.mode == scalekeys::Mode::scaleKeys);
-        pads.setVisible (s.mode == scalekeys::Mode::chordPad);
-        const bool chordsMode = s.mode == scalekeys::Mode::chordPad;
+            modeButtons[(std::size_t) i].setToggleState (! padsOn && i == mode, juce::dontSendNotification);
+        padsButton.setVisible (win);
+        padsButton.setToggleState (padsOn, juce::dontSendNotification);
+        const auto keysMode = ! padsOn && s.mode == scalekeys::Mode::keys;
+        keys.setVisible (keysMode);
+        keys2.setVisible (keysMode && win && touchState().keyRows > 1);
+        scaleKeys.setVisible (! padsOn && s.mode == scalekeys::Mode::scaleKeys);
+        pads.setVisible (! padsOn && s.mode == scalekeys::Mode::chordPad);
+        padView.setVisible (padsOn);
+        const bool chordsMode = ! padsOn && s.mode == scalekeys::Mode::chordPad;
         for (auto* c : std::initializer_list<juce::Component*> { &complexity, &spread, &strum, &strumDown, &chordSet, &strumLabel })
             c->setVisible (chordsMode);
         labels.setVisible (! chordsMode);
-        sizeBox.setVisible (s.mode == scalekeys::Mode::keys);
-        lock.setVisible (s.mode == scalekeys::Mode::keys);
+        sizeBox.setVisible (keysMode && ! win);
+        lock.setVisible (keysMode);
+        keyRowsBox->setVisible (keysMode && win);
+        for (auto* c : std::initializer_list<juce::Component*> { padColumnsBox.get(), padRowsBox.get(), &timesLabel, &editButton, &colourButton })
+            c->setVisible (padsOn);
+        menuButton.setVisible ((keysMode && win) || padsOn);
+        presetButton.setVisible ((keysMode && win) || padsOn);
+        presetButton.setButtonText (tr ("Preset - {0}", { touchState().preset == "Current" ? tr ("Current") : juce::String (touchState().preset) }));
+        for (auto* c : std::initializer_list<juce::Component*> { &octaveDown, &octaveUp, &range })
+            c->setVisible (! padsOn);
         lock.setToggleState (s.lockToKey, juce::dontSendNotification);
         complexity.setSelectedItemIndex ((int) s.complexity, juce::dontSendNotification);
         spread.setSelectedItemIndex ((int) s.spread, juce::dontSendNotification);
         strum.setValue (s.strumMs, juce::dontSendNotification);
         strumDown.setToggleState (s.strumDown, juce::dontSendNotification);
         updateChordSetBox();
+        updateTitle();
         resized();
         repaint();
     }
@@ -1055,6 +1922,11 @@ private:
 
     void layoutKeys()
     {
+        if (! simpleLook)
+        {
+            applyKeyWidths();
+            return;
+        }
         static const int whites[] = { 35, 28, 21 };
         keys.layout.whiteKeys = whites[juce::jlimit (0, 2, sizeBox.getSelectedItemIndex())];
         keys.layout.lowest = touchkb::shiftOctave (keys.layout.lowest, 0, keys.layout.whiteKeys);
@@ -1066,18 +1938,22 @@ private:
     void shift (int octaves)
     {
         releaseAll(); // the held keys would otherwise change under the finger
-        keys.layout.lowest = touchkb::shiftOctave (keys.layout.lowest, octaves, keys.layout.whiteKeys);
+        auto& k = shownRow(); // (round 190zp-c: with two rows, the row touched last)
+        k.layout.lowest = touchkb::shiftOctave (k.layout.lowest, octaves, k.layout.whiteKeys);
         updateRange();
+        keys2.repaint();
         keys.repaint();
         scaleKeys.repaint();
         pads.repaint();
     }
 
+    Keys& shownRow() { return ! simpleLook && keys2.isVisible() && currentRow == 1 ? keys2 : keys; }
     void updateRange()
     {
-        range.setText (keyName (keys.layout.lowest) + " - " + keyName (keys.layout.highest()), juce::dontSendNotification);
-        octaveDown.setEnabled (keys.layout.lowest >= 12);
-        touchkb::Layout probe = keys.layout;
+        const auto& k = shownRow();
+        range.setText (keyName (k.layout.lowest) + " - " + keyName (k.layout.highest()), juce::dontSendNotification);
+        octaveDown.setEnabled (k.layout.lowest >= 12);
+        touchkb::Layout probe = k.layout;
         probe.lowest += 12;
         octaveUp.setEnabled (probe.highest() <= 127);
     }
@@ -1092,6 +1968,7 @@ private:
             held[1] |= bits[1];
         }
         keys.setHeldElsewhere (held);
+        keys2.setHeldElsewhere (held);
         const auto channel = channelOf ? channelOf() : engine.getSelectedChannel();
         if (channel != lastChannel)
         {
@@ -1112,7 +1989,7 @@ private:
             pads.repaint();
             keys.repaint();
         }
-        if (! (shownSettings == scalekeys::current()))
+        if (! (shownSettings == scalekeys::current()) || ! (shownTouch == touchState()))
             syncFromSettings();
         if (chordSetHad != ! song.keyboardChords.empty() || song.keyboardChords != shownChords)
         {
@@ -1127,10 +2004,18 @@ public:
 
 private:
     AudioEngine& engine;
-    Keys keys;
+    Keys keys, keys2; // (keys2: FL's second keyboard row, the window only)
     ScaleKeysView scaleKeys;
     ChordPadView pads;
+    PadsView padView; // FL's Touch pads (the window only)
     std::function<int()> channelOf;
+    touchpads::Settings shownTouch;
+    int currentRow = 0; // the keyboard row touched last (FL's menu acts on it)
+    bool upperPlaced = false; // the upper row got its first place
+    juce::TextButton padsButton, editButton, colourButton, presetButton;
+    std::unique_ptr<DigitBox> keyRowsBox, padColumnsBox, padRowsBox;
+    juce::Label timesLabel;
+    MenuArrowButton menuButton;
     int lastChannel = -2;
     scalekeys::Settings shownSettings;
     std::vector<KeyboardChord> shownChords;
@@ -1146,8 +2031,11 @@ public:
     void setSimpleLook (bool on)
     {
         simpleLook = keys.keycaps = octaveDown.capsule = octaveUp.capsule = on;
-        resized();
-        repaint();
+        keys.markRoot = keys2.markRoot = ! on;
+        if (on)
+            keys.root = touchpads::defaultRoot; // (the dock plays keys as they are)
+        syncFromSettings();
+        layoutKeys();
     }
 
 private:
@@ -1240,4 +2128,129 @@ void refreshKeyboardPanel (juce::Component& panel)
 void setTypingKeyLetters (std::function<std::string (int)> letterOfKey) { typingLetterSource() = std::move (letterOfKey); }
 
 void setKeyboardSettingsListener (std::function<void()> listener) { TouchKeyboardPanel::onSettingsChanged = std::move (listener); }
+} // namespace lynx
+
+namespace lynx
+{
+// ---- round 190zp-c: the check's door into the window's panel (src/Round190zpCCheck.inc)
+std::unique_ptr<juce::Component> makeTouchKeyboardPanelForCheck (AudioEngine& engine)
+{
+    return std::make_unique<TouchKeyboardPanel> (engine, true);
+}
+
+juce::PopupMenu touchMenuForCheck (juce::Component& panel, const juce::String& which)
+{
+    auto* p = dynamic_cast<TouchKeyboardPanel*> (&panel);
+    if (p == nullptr)
+        return {};
+    if (which == "keyboard")
+        return p->keyboardMenuForCheck();
+    if (which == "pads")
+        return p->padMenuForCheck();
+    if (which == "preset")
+        return p->presetMenuForCheck();
+    if (which.startsWith ("chord:"))
+        return p->chordMenuForSnapshot (which.fromFirstOccurrenceOf (":", false, false).getIntValue());
+    return {};
+}
+
+juce::PopupMenu touchKeyMenuForCheck (AudioEngine& engine) { return keyMenu (engine); }
+
+juce::Component* touchPartForCheck (juce::Component& panel, const juce::String& part)
+{
+    auto* p = dynamic_cast<TouchKeyboardPanel*> (&panel);
+    if (p == nullptr)
+        return nullptr;
+    if (part == "pads")
+        return &p->padsForCheck();
+    if (part == "keys")
+        return &p->keysForCheck (0);
+    if (part == "keys2")
+        return &p->keysForCheck (1);
+    return p->controlForCheck (part);
+}
+
+int touchActionForCheck (juce::Component& panel, const juce::String& action, int a, int b)
+{
+    auto* p = dynamic_cast<TouchKeyboardPanel*> (&panel);
+    if (p == nullptr)
+        return -1;
+    auto& t = touchState();
+    if (action == "reset")
+    {
+        t = touchpads::Settings();
+        p->touchChangedForCheck();
+        return 0;
+    }
+    if (action == "pads")
+    {
+        p->setPadsForCheck (a != 0);
+        return 0;
+    }
+    if (action == "edit")
+    {
+        p->editForCheck (a != 0);
+        return 0;
+    }
+    if (action == "select") // grid row a, column b (Shift-add when the pad view is in edit mode and `select+`)
+    {
+        p->padsForCheck().select (touchpads::padAt (t.columns, t.rows, a, b), false);
+        return 0;
+    }
+    if (action == "select+")
+    {
+        p->padsForCheck().select (touchpads::padAt (t.columns, t.rows, a, b), true);
+        return (int) p->padsForCheck().selected.size();
+    }
+    if (action == "selected")
+        return (int) p->padsForCheck().selected.size();
+    if (action == "savePreset")
+    {
+        p->savePreset ("Check preset");
+        return 0;
+    }
+    // reads
+    if (action == "keyRows") return t.keyRows;
+    if (action == "keySize") return t.keySize[(std::size_t) juce::jlimit (0, 1, a)];
+    if (action == "keyHeight") return t.keyHeight[(std::size_t) juce::jlimit (0, 1, a)];
+    if (action == "root") return t.root[(std::size_t) juce::jlimit (0, 1, a)];
+    if (action == "columns") return t.columns;
+    if (action == "rows") return t.rows;
+    if (action == "padNote") return t.noteOfPad (touchpads::padAt (t.columns, t.rows, a, b));
+    if (action == "rowDiv") return t.rowDiv[(std::size_t) juce::jlimit (0, touchpads::maxRows - 1, a)];
+    if (action == "colDiv") return t.colDiv[(std::size_t) juce::jlimit (0, touchpads::maxColumns - 1, a)];
+    if (action == "padColour") return (int) (t.padColour[(std::size_t) touchpads::padAt (t.columns, t.rows, a, b)] & 0xffffff);
+    if (action == "isPads") return t.pads ? 1 : 0;
+    if (action == "currentRow") return p->currentRowForCheck();
+    if (action == "whiteKeys") return p->keysForCheck (juce::jlimit (0, 1, a)).layout.whiteKeys;
+    if (action == "lowest") return p->keysForCheck (juce::jlimit (0, 1, a)).layout.lowest;
+    if (action == "presetIsCheck") return t.preset == "Check preset" ? 1 : 0;
+    return -1;
+}
+
+void touchSetForCheck (const juce::String& what, int a, int b)
+{
+    auto& t = touchState();
+    if (what == "colour")
+        t.padColour[(std::size_t) touchpads::padAt (t.columns, t.rows, a, b)] = 0xff123456u;
+    if (what == "columns")
+        t.columns = a;
+    if (what == "rows")
+        t.rows = a;
+    if (what == "keyRows")
+        t.keyRows = a;
+}
+
+// the notes a part shows held now (keys: played notes; pads: their notes)
+std::vector<int> touchHeldForCheck (juce::Component& part)
+{
+    std::vector<int> out;
+    if (auto* k = dynamic_cast<Keys*> (&part))
+        for (const auto& [key, v] : k->shown)
+            out.push_back (key);
+    if (auto* pv = dynamic_cast<PadsView*> (&part))
+        for (const auto& [key, v] : pv->heldForCheck())
+            out.push_back (key);
+    return out;
+}
 } // namespace lynx

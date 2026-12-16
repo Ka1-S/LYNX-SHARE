@@ -172,6 +172,36 @@ jobs:
           "$bin" --showcase "$PWD/Demo.lynx" || true
           test -s Demo.lynx
 
+      # round 190zp-c (K-platformConventions a30164 / 00a82d): the Mac's own conventions checked on a Mac. The self-test above runs
+      # every check; this step keeps round 190uk's (the keys macOS keeps: Cmd, Option dead keys, the app menu) and round 190zp-c's
+      # reports and shots apart, then a shot of the native menu bar (LYNX / File / Edit ... with Settings... Cmd+, in the app menu)
+      # and of the main window, for the HIG pass. The screen shots are best effort (a runner may refuse screen capture).
+      - name: Mac conventions (checks + menu bar shot)
+        run: |
+          bin=merged/LYNX.app/Contents/MacOS/LYNX
+          prof="$RUNNER_TEMP/lynx-mac-profile"; mkdir -p "$prof" mac-conventions
+          LYNX_PROFILE_DIR="$prof" "$bin" --round190uktest "$PWD/mac-conventions/round190uk.txt" "$PWD/mac-conventions/uk" || true
+          LYNX_PROFILE_DIR="$prof" "$bin" --round190zpctest "$PWD/mac-conventions/round190zpc.txt" "$PWD/mac-conventions/zpc" || true
+          cat mac-conventions/round190uk.txt mac-conventions/round190zpc.txt || true
+          grep -q '^round190uk=OK' mac-conventions/round190uk.txt
+          grep -q '^round190zpc=OK' mac-conventions/round190zpc.txt
+          LYNX_TEST_MODE=1 LYNX_PROFILE_DIR="$prof" "$bin" > mac-conventions/app.log 2>&1 &
+          pid=$!
+          sleep 30
+          screencapture -x -R 0,0,1280,32 mac-conventions/menubar.png || true
+          screencapture -x mac-conventions/screen.png || true
+          kill "$pid" || true
+          ls -la mac-conventions
+
+      - name: Upload the Mac conventions
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-conventions-${{ env.LABEL }}
+          path: mac-conventions
+          retention-days: 30
+          if-no-files-found: warn
+
       # round 190xd (audit W6 gap 10): the merged binary's symbol table for crash reports, kept beside the dmg (release.yml's
       # publish job puts it in LYNX-<label>-symbols.zip). Release builds carry no DWARF (no -g), so a dSYM made here would hold
       # nothing more than this symbol table; `atos -o LYNX-macos-universal.sym -arch arm64 -l 0x100000000 <address>` names a frame

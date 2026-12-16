@@ -1,4 +1,5 @@
 #include "ui/PluginMonitorWindow.h"
+#include "ui/ExportDialog.h" // (round 190zp-c: freezeChannel / unfreezeChannel)
 #include "engine/SafeText.h"
 
 #include "core/PluginMonitor.h"
@@ -201,6 +202,16 @@ public:
             });
             return true;
         }
+        if (command == 3) // round 190zp-c (C-pluginMonitor fb5edd): an instrument row's channel frozen (or unfrozen), as the rack's Freeze
+        {
+            if (effect || engine == nullptr || ! juce::isPositiveAndBelow (src.channel, (int) engine->getSong().channels.size()))
+                return false;
+            if (engine->getSong().channels[(std::size_t) src.channel].freeze.on())
+                unfreezeChannel (*engine, src.channel);
+            else
+                freezeChannel (*engine, src.channel);
+            return true;
+        }
         if (command == 2 && PluginMonitorHooks::showInMixer)
         {
             auto track = src.track;
@@ -277,9 +288,20 @@ public:
                 if (safe != nullptr)
                     safe->runRowCommand (row, 2);
             });
+            // round 190zp-c (C-pluginMonitor fb5edd): a heavy instrument frozen from here (ticked while it is)
+            const auto frozen = ! effect && engine != nullptr && juce::isPositiveAndBelow (src.channel, (int) engine->getSong().channels.size())
+                                && engine->getSong().channels[(std::size_t) src.channel].freeze.on();
+            menu.addItem (trc ("@channel: Freeze"), ! effect && src.channel >= 0, frozen, [safe = juce::Component::SafePointer<MonitorTable> (this), row] {
+                if (safe != nullptr)
+                    safe->runRowCommand (row, 3);
+            });
         }
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+        if (menuForCheck != nullptr)
+            *menuForCheck = menu;
+        else
+            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
     }
+    juce::PopupMenu* menuForCheck = nullptr; // (round 190zp-c: checks read the row menu instead of opening it)
 
     // the table as tab-separated text: the header line, then one line per row, the numbers as shown
     juce::String tableText() const
@@ -314,6 +336,19 @@ public:
                 viewport->setViewPosition (view.getX(), top + rowHeight - view.getHeight());
         }
         repaint();
+    }
+
+    // round 190zp-c (C-pluginMonitor c01379): a click on column `c`'s header, as checks make it; the sort it gives
+    int sortByColumnForCheck (int c)
+    {
+        const auto keys = sortKeys();
+        if (juce::isPositiveAndBelow (c, columnCount))
+        {
+            sort = keys[(std::size_t) c];
+            if (onSort)
+                onSort();
+        }
+        return (int) sort;
     }
 
     void mouseUp (const juce::MouseEvent& e) override
@@ -655,6 +690,26 @@ juce::String pluginMonitorEmptyTextForCheck (juce::Component& panel, const juce:
 {
     auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
     return p != nullptr ? p->emptyForCheck (find, pluginsOnly) : juce::String ("no panel");
+}
+
+juce::PopupMenu pluginMonitorRowMenuForCheck (juce::Component& panel, int row)
+{
+    juce::PopupMenu menu;
+    if (auto* p = dynamic_cast<PluginMonitorPanel*> (&panel))
+    {
+        auto& table = p->tableForCheck();
+        table.select (row);
+        table.menuForCheck = &menu;
+        table.showMenu();
+        table.menuForCheck = nullptr;
+    }
+    return menu;
+}
+
+int pluginMonitorSortForCheck (juce::Component& panel, int column)
+{
+    auto* p = dynamic_cast<PluginMonitorPanel*> (&panel);
+    return p != nullptr ? p->tableForCheck().sortByColumnForCheck (column) : -1;
 }
 
 bool pluginMonitorRowCommandForCheck (juce::Component& panel, int row, int command)

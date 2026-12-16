@@ -1327,6 +1327,15 @@ public:
     juce::Rectangle<int> panelBoundsForSnapshot (toolbarlayout::Group g) const { return panelBounds[(std::size_t) g]; }
     juce::Rectangle<int> fixedToolbarAreaForSnapshot() const { return fixedToolbarArea; }
     PaletteItem resolvePaletteEntry (const std::string& id); // a palette entry by its id (run / state), without the whole list
+    // round 190zp-c (C-palette 3a8b63; ui/CustomActions190zp.inc): Custom actions (core/CustomActions.h)
+    bool runCustomAction (int slot);
+    void addCustomActionsToPalette (std::vector<PaletteItem>& items);
+    void showCustomActions();
+    std::unique_ptr<juce::Component> makeCustomActionsPanel();
+    void customActionForCheck (int slot, const juce::String& name, const std::vector<std::string>& steps); // (round 190zp-c)
+    juce::PopupMenu pinnedBarMenu();  // (round 190zp-c: Customise190ss.inc's menus as builders, for the checks)
+    juce::PopupMenu workTimeMenu();
+    juce::PopupMenu presetItemsForCheck() { juce::PopupMenu m; addPresetItems (m); return m; }
 private:
     void updateLookFields();                                // the main window's timer: signature, quantisation, states
     void refreshSaveStatus();
