@@ -180,12 +180,16 @@ private:
         const auto& e = all[(std::size_t) shown[(std::size_t) row]].entry;
         if (selected)
             g.fillAll (theme::colour::accent.withAlpha (theme::alpha::wash));
+        // the place on the right (at most a third of the row), the action's text in what is left (no overlap)
+        const auto where = juce::String::fromUTF8 (e.where.c_str());
+        const auto small = theme::font (theme::type::caption);
+        const auto whereW = juce::jmin (w / 3, juce::roundToInt (juce::GlyphArrangement::getStringWidth (small, where)) + 4);
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (theme::type::body));
-        g.drawText (juce::String::fromUTF8 (e.text.c_str()), 6, 0, w - 12, h, juce::Justification::centredLeft, true);
+        g.drawText (juce::String::fromUTF8 (e.text.c_str()), 6, 0, juce::jmax (0, w - 18 - whereW), h, juce::Justification::centredLeft, true);
         g.setColour (theme::colour::textSecondary);
-        g.setFont (theme::font (theme::type::caption));
-        g.drawText (juce::String::fromUTF8 (e.where.c_str()), 6, 0, w - 12, h, juce::Justification::centredRight, true);
+        g.setFont (small);
+        g.drawText (where, w - 6 - whereW, 0, whereW, h, juce::Justification::centredRight, true);
     }
     void listBoxItemDoubleClicked (int, const juce::MouseEvent&) override { addSelected(); }
 

@@ -1277,6 +1277,7 @@ public:
             addChildComponent (*b);
         timesLabel.setText ("x", juce::dontSendNotification);
         timesLabel.setJustificationType (juce::Justification::centred);
+        timesLabel.setBorderSize ({}); // (the 14 px between the boxes: no inset, or the "x" turns into "...")
         timesLabel.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addChildComponent (timesLabel);
         menuButton.setTooltip (tr ("Menu"));
