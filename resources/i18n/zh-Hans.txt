@@ -15190,3 +15190,5 @@ countries: cn sg
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0}加载失败：右键单击 > “重试”，或重新扫描全部。"
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0}不是快捷键文件。请选择在“管理快捷键”中用“导出...”保存的文件。"
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}：文件已不存在。若已移动，“查找新插件”可找到它；右键单击 > “从列表中移除”可删除该行。"
+"Slower animation while LYNX SHARE is in the background (saves CPU)" = "LYNX SHARE 在后台时降低动画速率（节省 CPU）"
+"Off: the playhead and meters keep the Animation rate while another program has the focus" = "关闭：其他程序获得焦点时，播放头和电平表仍保持动画速率"

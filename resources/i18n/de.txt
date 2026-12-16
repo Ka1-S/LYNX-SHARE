@@ -15189,3 +15189,5 @@ countries: de at ch li lu
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0} konnte nicht geladen werden: Rechtsklick > Erneut versuchen oder alle neu durchsuchen."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} ist keine Tastenkürzel-Datei. Eine mit Exportieren... unter Tastenkürzel verwalten gespeicherte Datei wählen."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: Die Datei ist weg. Neue Plugins finden findet sie, falls sie verschoben wurde; Rechtsklick > Aus der Liste entfernen entfernt die Zeile."
+"Slower animation while LYNX SHARE is in the background (saves CPU)" = "Langsamere Animation, während LYNX SHARE im Hintergrund ist (spart CPU)"
+"Off: the playhead and meters keep the Animation rate while another program has the focus" = "Aus: Abspielposition und Pegelanzeigen behalten die Animationsrate, während ein anderes Programm den Fokus hat"

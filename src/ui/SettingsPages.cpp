@@ -332,6 +332,14 @@ public:
         styleNote (animationNote, tr ("How often the playhead, meters and scopes move. Display follows your screen's refresh rate "
                                       "(smoothest); Balanced halves it on fast screens (72 Hz on a 144 Hz screen); 60 Hz or 30 Hz "
                                       "use the least CPU (laptops, slower computers)."));
+        // round 190zh (audit M-idle 8f60a4, a LYNX extra): the moving views at most 30 times a second while another
+        // application has the focus (Windows, macOS; ui/FrameTicker.h backgroundCap)
+        toggle (backgroundSlow, tr ("Slower animation while LYNX SHARE is in the background (saves CPU)"), options.backgroundAnimationCap,
+                [this] (bool on) { options.backgroundAnimationCap = on; });
+        add (backgroundSlow);
+       #if ! (JUCE_WINDOWS || JUCE_MAC)
+        backgroundSlow.setVisible (false);
+       #endif
         toggle (gpuRendering, tr ("Draw with the GPU (Direct2D). Turn off if LYNX SHARE crashes in the graphics driver or the screen flickers"),
                 options.gpuRendering, [this] (bool on) { options.gpuRendering = on; });
        #if ! JUCE_WINDOWS
@@ -807,6 +815,8 @@ public:
             uiAnimations.setTooltip (tr ("Off: panels and buttons change at once, and the mouse wheel scrolls in steps"));
             words (uiAnimations, "motion fade smooth scrolling reduce motion");
             words (animationBox, "fps frame rate refresh rate 144 Hz playhead meters CPU");
+            backgroundSlow.setTooltip (tr ("Off: the playhead and meters keep the Animation rate while another program has the focus"));
+            words (backgroundSlow, "background unfocused focus CPU battery fps");
             gpuRendering.setTooltip (tr ("Off: the windows are drawn by the CPU, which works with every graphics driver"));
             words (gpuRendering, "Direct2D GPU hardware acceleration graphics driver flicker");
             words (templateBox, "template new project default");
@@ -929,6 +939,9 @@ private:
         uiAnimations.setBounds (r.full (24));
         animationBox.setBounds (r.row (animationLabel, 180));
         animationNote.setBounds (r.indentedNote (animationNote, 32).translated (0, -3)); // (round 190oj WG-3)
+       #if JUCE_WINDOWS || JUCE_MAC
+        backgroundSlow.setBounds (r.full (24)); // (round 190zh)
+       #endif
        #if JUCE_WINDOWS
         gpuRendering.setBounds (r.full (24));
         editorsInMain.setBounds (r.full (24));
@@ -1289,6 +1302,7 @@ private:
     juce::Label remoteStatus;
     juce::HyperlinkButton translationLink;
     juce::ComboBox animationBox, crashBox, languageBox, scaleBox, menuBox, wavesBox, noteNamesBox, blackNotesBox, pluginStyleBox, editInBox, knobWheelBox, macMenuBox, undoBox, autosaveBox, keepBox, longestWaitBox, sandboxBox, channelBox;
+    juce::ToggleButton backgroundSlow; // (round 190zh)
     juce::ToggleButton detachNew, editorsInMain, stereoWaves, everyKeyNames, rackColumn, rackStepColour, artMotion, reducedEffects, uiAnimations, gpuRendering, splash, startupSound, scanAtStart, supportNoteBox, openInRunning, menuEntry, typingPiano, keepEditors, rememberSeek, clipsLoop, autoClipsAtPlayback, firstChannel, monoPaint, altMeterScale, hoverValues, alternateUndo, substitutes, sampleAccurate, limitEditors, backupQuiet, unusedTakes, checkUpdates, noTypingPriority, autoSelectLinked, offlineMode, sessionCounter;
     juce::ToggleButton autoNameChannels, restoreAfterSolo, readSampleTempo, historyNewestFirst; // FL's options of round 190bx (core/FlSettings.h)
     juce::ToggleButton projectLayout, historyOnUndo; // round 190mr (DF-141, DF-135)

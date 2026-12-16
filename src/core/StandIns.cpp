@@ -148,18 +148,20 @@ void soloChannelRaw (Song& s, int channel, bool keepLevels = false)
     neutralise (s);
 }
 
-// what drives an insert's fader, pan or sends (they apply live; a track freeze renders the insert without them)
+// what drives an insert's fader, pan, sends, separation or EQ (they apply live; a track freeze renders the insert without them)
 bool drivesInsertMix (const AutomationTarget& t, int track)
 {
     return (t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan || t.kind == AutomationTargetKind::mixerSend
-            || t.kind == AutomationTargetKind::mixerStereo) // (round 190zc: the separation is applied with the pan, live)
+            || t.kind == AutomationTargetKind::mixerStereo // (round 190zc: the separation is applied with the pan, live)
+            || t.kind == AutomationTargetKind::mixerEq) // (round 190zh: the insert's EQ, applied live, as its knobs)
            && t.index == track;
 }
 
 // what drives an insert's effects (a track freeze has them in its stems)
 bool drivesInsertEffects (const AutomationTarget& t, int track)
 {
-    return (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix) && t.index == track;
+    return (t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
+            || t.kind == AutomationTargetKind::effectEnabled) && t.index == track; // (round 190zh: the slot switch too)
 }
 
 // what drives a channel's volume and pan (the Levels adjustment's too)
@@ -425,7 +427,8 @@ Song insertTimelineRender (const Song& song, int track)
     t.outputChannel = outputDefault;
     for (auto& a : s.automations)
         if ((a.target.kind == AutomationTargetKind::mixerVolume || a.target.kind == AutomationTargetKind::mixerPan
-             || a.target.kind == AutomationTargetKind::mixerSend || a.target.kind == AutomationTargetKind::mixerStereo)
+             || a.target.kind == AutomationTargetKind::mixerSend || a.target.kind == AutomationTargetKind::mixerStereo
+             || a.target.kind == AutomationTargetKind::mixerEq) // (round 190zh: its EQ is left out too)
             && a.target.index == track)
             takeTargetAway (a);
     return s;

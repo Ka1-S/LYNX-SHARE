@@ -317,6 +317,8 @@ bool RenderAhead::computePartition (const RackState& state, const Block& block, 
             case AutomationTargetKind::mixerVolume:
             case AutomationTargetKind::mixerPan:
             case AutomationTargetKind::mixerStereo: // (round 190zc)
+            case AutomationTargetKind::effectEnabled: // (round 190zh)
+            case AutomationTargetKind::mixerEq:
             case AutomationTargetKind::effectParam:
             case AutomationTargetKind::effectMix:
                 if (okTrack (t.index))
@@ -343,6 +345,12 @@ bool RenderAhead::computePartition (const RackState& state, const Block& block, 
     if (state.tempoAutomation >= 0 && (std::size_t) state.tempoAutomation < song.automations.size()
         && song.automations[(std::size_t) state.tempoAutomation].isLive())
         return false;
+    // round 190zh: nor one driving the master pitch (every channel's pitch) or the main swing (every note's time)
+    for (const auto a : state.liveAutomations)
+        if ((std::size_t) a < song.automations.size()
+            && (song.automations[(std::size_t) a].target.kind == AutomationTargetKind::masterPitch
+                || song.automations[(std::size_t) a].target.kind == AutomationTargetKind::swing))
+            return false;
 
     // --- the live seeds
     p.live[(std::size_t) track (0)] = 1; // the Master: its effects, its captures, the device

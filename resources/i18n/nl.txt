@@ -15189,3 +15189,5 @@ countries: nl be
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0} kon niet worden geladen: klik met rechts > Opnieuw proberen, of scan alles opnieuw."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} is geen sneltoetsenbestand. Kies een bestand dat met Exporteren... bij Sneltoetsen beheren is bewaard."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: het bestand is weg. Nieuwe plugins zoeken vindt het als het is verplaatst; rechtsklikken > Verwijderen uit de lijst haalt de rij weg."
+"Slower animation while LYNX SHARE is in the background (saves CPU)" = "Tragere animatie terwijl LYNX SHARE op de achtergrond staat (bespaart CPU)"
+"Off: the playhead and meters keep the Animation rate while another program has the focus" = "Uit: de afspeelkop en meters houden de animatiesnelheid terwijl een ander programma de focus heeft"

@@ -15189,3 +15189,5 @@ countries: kr
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0} 로드 실패: 마우스 오른쪽 버튼 클릭 > ‘다시 시도’ 또는 전체를 다시 스캔하세요."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0}은(는) 단축키 파일이 아닙니다. ‘단축키 관리’에서 ‘내보내기...’로 저장한 파일을 선택하세요."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: 파일이 없습니다. 이동된 경우 ‘새 플러그인 찾기’로 찾을 수 있고, 마우스 오른쪽 버튼 클릭 > ‘목록에서 제거’로 행을 지웁니다."
+"Slower animation while LYNX SHARE is in the background (saves CPU)" = "LYNX SHARE가 백그라운드에 있을 때 애니메이션을 느리게 (CPU 절약)"
+"Off: the playhead and meters keep the Animation rate while another program has the focus" = "끔: 다른 프로그램에 포커스가 있어도 재생 헤드와 미터가 애니메이션 속도를 유지합니다"

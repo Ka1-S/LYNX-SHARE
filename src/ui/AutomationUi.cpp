@@ -1547,6 +1547,22 @@ juce::String describeAutomationTarget (AudioEngine& engine, const AutomationTarg
         case AutomationTargetKind::mixerVolume: return trackName + " - " + tr ("Volume");
         case AutomationTargetKind::mixerPan: return trackName + " - " + tr ("Pan");
         case AutomationTargetKind::mixerStereo: return trackName + " - " + tr ("Stereo separation"); // (round 190zc)
+        // round 190zh (a324c5): the track EQ's band quantities, FL's slot switch, the master pitch and the main swing
+        case AutomationTargetKind::mixerEq:
+        {
+            const auto band = t.param % 3 == 0 ? tr ("Low") : t.param % 3 == 1 ? tr ("Mid") : tr ("High");
+            const auto quantity = t.param / 3 == 0 ? tr ("Gain") : t.param / 3 == 1 ? tr ("Frequency") : tr ("Bandwidth");
+            return trackName + " - " + tr ("EQ") + " " + band + " " + quantity;
+        }
+        case AutomationTargetKind::effectEnabled:
+        {
+            juce::String effect = "FX " + juce::String (t.slot + 1);
+            if (t.index < (int) song.mixer.size() && t.slot >= 0 && t.slot < (int) song.mixer[(std::size_t) t.index].effects.size())
+                effect = utf8 (effectInfo (song.mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].kind).name);
+            return trackName + " - " + effect + " - " + tr ("Enabled");
+        }
+        case AutomationTargetKind::masterPitch: return tr ("Master pitch");
+        case AutomationTargetKind::swing: return tr ("Swing");
 
         case AutomationTargetKind::channelParam:
             if (t.param == channelPitchParam) // (round 190py: the channel's PITCH knob, FL's channel parameter 4)
@@ -1916,9 +1932,13 @@ AutomationTarget hostFor (const AutomationTarget& t)
         case AutomationTargetKind::mixerVolume:
         case AutomationTargetKind::mixerPan:
         case AutomationTargetKind::mixerStereo: // (round 190zc)
+        case AutomationTargetKind::effectEnabled: // (round 190zh)
+        case AutomationTargetKind::mixerEq:
         case AutomationTargetKind::effectParam:
         case AutomationTargetKind::effectMix:
         case AutomationTargetKind::mixerSend: return { AutomationTargetKind::mixerVolume, t.index, 0, 0 };
+        case AutomationTargetKind::masterPitch:
+        case AutomationTargetKind::swing:
         case AutomationTargetKind::tempo:
         case AutomationTargetKind::vcaLevel:
         case AutomationTargetKind::crossfader:

@@ -2114,8 +2114,66 @@ enum class AutomationTargetKind : std::uint8_t
     modulatorMacro,
     // index = mixer track: its stereo separation knob (round 190zc, audit C-automation a324c5; FL's 0x1FC2, ±64):
     // 0..1 = MixerTrack::stereo −1..1. New in 0.1.35: no older project holds it, so nothing they play changes
-    mixerStereo
+    mixerStereo,
+    // Round 190zh (audit C-automation a324c5, the rest of FL's mixer and global targets). Each is new in 0.1.35, so no
+    // older project holds one and nothing it plays changes (an .flp imported before kept such a clip without a target).
+    // The values are FL's: its setter maps a clip value v to min + Round (Round (v · 2^30) · 2^-30 · (max − min)), both
+    // Round to even (fltarget::raw below; REA_rodada190zh).
+    // index = mixer track, slot = effect slot: the slot's on / off switch (FL 0x1F00, 0…1: on above 0.5)
+    effectEnabled,
+    // index = mixer track, param = fltarget::eqParam (quantity · 3 + band): the track's built-in EQ (FL 0x1FD0 +
+    // quantity · 8 + band; gain −1800…1800 = ±18 dB, frequency and width 0…65536)
+    mixerEq,
+    // the toolbar's master pitch (FL 0x40000002, −1200…1200 cents; Song::masterPitch)
+    masterPitch,
+    // the main swing (FL 0x40000001, 0…128; Song::swing = raw / 128)
+    swing
 };
+
+// Round 190zh: FL's values for the automation targets above (and the conversions back for a knob's value)
+namespace fltarget
+{
+// FL's normalised setter (FLEngine 0x1046a70, every case under flag 0x20): the clip value as an integer of 2^30, then the
+// control's min + Round (that · 2^-30 · (max − min)); Round is to even (the tempo's law, REA_rodada190xg §3)
+inline int raw (float v, int lo, int hi) noexcept
+{
+    const auto clip = std::nearbyint ((double) std::clamp (v, 0.0f, 1.0f) * 1073741824.0);
+    return lo + (int) std::nearbyint (clip * ((double) (hi - lo) / 1073741824.0));
+}
+inline bool slotOn (float v) noexcept { return raw (v, 0, 1) > 0; } // (FL: on = 0 < raw)
+inline float masterPitchCents (float v) noexcept { return (float) raw (v, -1200, 1200); }
+inline float masterPitchValue (float cents) noexcept { return std::clamp ((cents + 1200.0f) / 2400.0f, 0.0f, 1.0f); }
+inline float swingAmount (float v) noexcept { return (float) raw (v, 0, 128) / 128.0f; }
+inline float swingValue (float swing) noexcept { return std::clamp (swing, 0.0f, 1.0f); }
+// the EQ: param = quantity · 3 + band (quantity 0 gain, 1 frequency, 2 width; band 0…2), FL's id 0x1FD0 + quantity · 8 + band
+constexpr int eqParams = 9;
+constexpr int eqParam (int quantity, int band) noexcept { return quantity * 3 + band; }
+constexpr bool eqValid (int param) noexcept { return param >= 0 && param < eqParams; }
+inline float eqGainDb (int raw) noexcept { return (float) std::clamp (raw * 0.01, -18.0, 18.0); } // (FlpImport's reading)
+inline float eqHz (int raw) noexcept { return (float) std::clamp (10.0 + 159.9 * (std::pow (101.0, raw / 65536.0) - 1.0), 10.0, 16000.0); }
+inline float eqWidth (int raw) noexcept { return (float) std::clamp (raw / 65536.0, 0.0, 1.0); }
+inline float eqValueOf (int param, int raw) noexcept
+{
+    return param / 3 == 0 ? eqGainDb (raw) : param / 3 == 1 ? eqHz (raw) : eqWidth (raw);
+}
+// a clip value's EQ quantity (dB, Hz or width)
+inline float eqFromValue (int param, float v) noexcept
+{
+    return eqValueOf (param, param / 3 == 0 ? raw (v, -1800, 1800) : raw (v, 0, 65536));
+}
+// the clip value of an EQ quantity (the knob's place, for a clip made from it)
+inline float eqToValue (int param, float x) noexcept
+{
+    double r = 0.0;
+    if (param / 3 == 0)
+        r = ((double) x * 100.0 + 1800.0) / 3600.0;
+    else if (param / 3 == 1)
+        r = std::log ((std::max ((double) x, 10.0) - 10.0) / 159.9 + 1.0) / std::log (101.0);
+    else
+        r = x;
+    return (float) std::clamp (r, 0.0, 1.0);
+}
+} // namespace fltarget
 
 namespace leveladjust
 {

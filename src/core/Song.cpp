@@ -361,7 +361,8 @@ bool Song::insertInUse (int t) const
     return std::any_of (automations.begin(), automations.end(), [t] (const Automation& a) {
         const auto onTrack = a.target.kind == AutomationTargetKind::mixerVolume || a.target.kind == AutomationTargetKind::mixerPan
                              || a.target.kind == AutomationTargetKind::effectParam || a.target.kind == AutomationTargetKind::effectMix
-                             || a.target.kind == AutomationTargetKind::mixerSend;
+                             || a.target.kind == AutomationTargetKind::mixerSend || a.target.kind == AutomationTargetKind::effectEnabled // (round 190zh)
+                             || a.target.kind == AutomationTargetKind::mixerEq || a.target.kind == AutomationTargetKind::mixerStereo;
         return a.source.track == t || (onTrack && a.target.index == t);
     });
 }
@@ -1069,7 +1070,9 @@ void Song::swapEffectSlots (int track, int a, int b)
             automation.source.slot = automation.source.slot == a ? b : automation.source.slot == b ? a : automation.source.slot;
 
     forEachTarget ([track, a, b] (AutomationTarget& t) {
-        if ((t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix) && t.index == track)
+        if ((t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
+             || t.kind == AutomationTargetKind::effectEnabled) // (round 190zh: the slot switch too)
+            && t.index == track)
             t.slot = t.slot == a ? b : t.slot == b ? a : t.slot;
     });
 }
@@ -1092,7 +1095,9 @@ void Song::removeEffectSlot (int track, int slot)
         }
 
     forEachTarget ([track, slot] (AutomationTarget& t) {
-        if ((t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix) && t.index == track)
+        if ((t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
+             || t.kind == AutomationTargetKind::effectEnabled) // (round 190zh: the slot switch too)
+            && t.index == track)
         {
             if (t.slot == slot)
                 t.kind = AutomationTargetKind::none;
@@ -1514,6 +1519,22 @@ float Song::targetValue (const AutomationTarget& t) const noexcept
                        : -1.0f;
         case AutomationTargetKind::tempo: return valueFromTempo (bpm);
         case AutomationTargetKind::crossfader: return std::clamp ((crossfader + 1.0f) * 0.5f, 0.0f, 1.0f); // (round 190kc)
+        // round 190zh (a324c5): FL's slot switch, the track EQ, the master pitch and the main swing
+        case AutomationTargetKind::effectEnabled:
+            return validTrack && t.slot >= 0 && t.slot < (int) mixer[(std::size_t) t.index].effects.size()
+                       ? (mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].enabled ? 1.0f : 0.0f)
+                       : -1.0f;
+        case AutomationTargetKind::mixerEq:
+        {
+            if (! validTrack || ! fltarget::eqValid (t.param))
+                return -1.0f;
+            const auto& eq = mixer[(std::size_t) t.index].eq;
+            const auto band = (std::size_t) (t.param % 3);
+            const auto x = t.param / 3 == 0 ? eq.gainDb[band] : t.param / 3 == 1 ? eq.hz[band] : eq.width[band];
+            return fltarget::eqToValue (t.param, x);
+        }
+        case AutomationTargetKind::masterPitch: return fltarget::masterPitchValue (masterPitch);
+        case AutomationTargetKind::swing: return fltarget::swingValue (swing);
         case AutomationTargetKind::modulatorMacro: // (round 190ox: a Macro modulator's knob)
             return t.index >= 0 && t.index < (int) modulators.size() && modulators[(std::size_t) t.index].kind == ModKind::macro
                        ? modulators[(std::size_t) t.index].macro
@@ -1572,6 +1593,23 @@ bool Song::setTargetValue (const AutomationTarget& t, float v) noexcept
         case AutomationTargetKind::mixerStereo: if (! validTrack) return false; mixer[(std::size_t) t.index].stereo = v * 2.0f - 1.0f; return true; // (round 190zc)
         case AutomationTargetKind::tempo: bpm = tempoFromValue (v); return true;
         case AutomationTargetKind::crossfader: crossfader = v * 2.0f - 1.0f; return true; // (round 190kc)
+        // round 190zh (a324c5): as FL's setter takes a clip's value (fltarget)
+        case AutomationTargetKind::effectEnabled:
+            if (! validTrack || t.slot < 0 || t.slot >= (int) mixer[(std::size_t) t.index].effects.size())
+                return false;
+            mixer[(std::size_t) t.index].effects[(std::size_t) t.slot].enabled = fltarget::slotOn (v);
+            return true;
+        case AutomationTargetKind::mixerEq:
+        {
+            if (! validTrack || ! fltarget::eqValid (t.param))
+                return false;
+            auto& eq = mixer[(std::size_t) t.index].eq;
+            const auto band = (std::size_t) (t.param % 3);
+            (t.param / 3 == 0 ? eq.gainDb[band] : t.param / 3 == 1 ? eq.hz[band] : eq.width[band]) = fltarget::eqFromValue (t.param, v);
+            return true;
+        }
+        case AutomationTargetKind::masterPitch: masterPitch = fltarget::masterPitchCents (v); return true;
+        case AutomationTargetKind::swing: swing = fltarget::swingAmount (v); return true;
         case AutomationTargetKind::modulatorMacro: // (round 190ox)
             if (t.index < 0 || t.index >= (int) modulators.size() || modulators[(std::size_t) t.index].kind != ModKind::macro)
                 return false;

@@ -173,7 +173,8 @@ std::vector<Item> automations (const Song& song)
             item.colour = song.channels[(std::size_t) t.index].colour;
         else if ((t.kind == AutomationTargetKind::mixerVolume || t.kind == AutomationTargetKind::mixerPan
                   || t.kind == AutomationTargetKind::effectParam || t.kind == AutomationTargetKind::effectMix
-                  || t.kind == AutomationTargetKind::mixerSend)
+                  || t.kind == AutomationTargetKind::mixerSend || t.kind == AutomationTargetKind::mixerStereo // (round 190zh)
+                  || t.kind == AutomationTargetKind::effectEnabled || t.kind == AutomationTargetKind::mixerEq)
                  && t.index >= 0 && t.index < (int) song.mixer.size())
             item.colour = song.mixer[(std::size_t) t.index].colour;
         if (automation.isLive())

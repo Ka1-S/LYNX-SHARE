@@ -1507,6 +1507,10 @@ const char* targetKindName (AutomationTargetKind k)
         case AutomationTargetKind::crossfader: return "crossfader";
         case AutomationTargetKind::modulatorMacro: return "modulatorMacro"; // (round 190ox)
         case AutomationTargetKind::mixerStereo: return "mixerStereo";       // (round 190zc)
+        case AutomationTargetKind::effectEnabled: return "effectEnabled";   // (round 190zh)
+        case AutomationTargetKind::mixerEq: return "mixerEq";               // (round 190zh)
+        case AutomationTargetKind::masterPitch: return "masterPitch";       // (round 190zh)
+        case AutomationTargetKind::swing: return "swing";                   // (round 190zh)
         case AutomationTargetKind::none: break;
     }
     return "none";
@@ -1518,7 +1522,8 @@ AutomationTargetKind targetKindFromName (const juce::String& name)
                     AutomationTargetKind::mixerVolume, AutomationTargetKind::mixerPan, AutomationTargetKind::effectParam,
                     AutomationTargetKind::tempo, AutomationTargetKind::effectMix, AutomationTargetKind::mixerSend,
                     AutomationTargetKind::vcaLevel, AutomationTargetKind::channelAdjust, AutomationTargetKind::crossfader,
-                    AutomationTargetKind::modulatorMacro, AutomationTargetKind::mixerStereo })
+                    AutomationTargetKind::modulatorMacro, AutomationTargetKind::mixerStereo, AutomationTargetKind::effectEnabled,
+                    AutomationTargetKind::mixerEq, AutomationTargetKind::masterPitch, AutomationTargetKind::swing })
         if (name == targetKindName (k))
             return k;
 

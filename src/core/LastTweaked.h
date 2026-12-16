@@ -51,6 +51,21 @@ inline std::string valueText (const Song& song, const AutomationTarget& t, float
             std::snprintf (text, sizeof (text), "%+d%%", (int) std::lround ((v * 2.0f - 1.0f) * 100.0f));
             break;
         case AutomationTargetKind::tempo: std::snprintf (text, sizeof (text), "%.2f BPM", tempoFromValue (v)); break;
+        // round 190zh: FL's own readings of the slot switch, the track EQ, the master pitch and the main swing
+        case AutomationTargetKind::effectEnabled: return fltarget::slotOn (v) ? "On" : "Off";
+        case AutomationTargetKind::mixerEq:
+        {
+            const auto x = fltarget::eqFromValue (t.param, v);
+            if (t.param / 3 == 0)
+                std::snprintf (text, sizeof (text), "%+.1f dB", (double) x);
+            else if (t.param / 3 == 1)
+                std::snprintf (text, sizeof (text), "%.0f Hz", (double) x);
+            else
+                std::snprintf (text, sizeof (text), "%.2f", (double) x);
+            break;
+        }
+        case AutomationTargetKind::masterPitch: std::snprintf (text, sizeof (text), "%+d cents", (int) fltarget::masterPitchCents (v)); break;
+        case AutomationTargetKind::swing: std::snprintf (text, sizeof (text), "%d%%", (int) std::lround (fltarget::swingAmount (v) * 100.0f)); break;
         case AutomationTargetKind::crossfader: std::snprintf (text, sizeof (text), "%.2f", (double) (v * 2.0f - 1.0f)); break; // (round 190kc)
         case AutomationTargetKind::channelAdjust: // Levels adjustment (round 190dz): the pan as FL writes it, the rest in %
         {

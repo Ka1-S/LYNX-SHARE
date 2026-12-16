@@ -684,7 +684,45 @@ ScheduleIndex makeScheduleIndex (const Song& song)
         index.clipCount = song.playlist.size();
     }
 
+    // round 190zh: the main swing's clips (a live controller on it is not a clip: the scheduler keeps Song::swing then)
+    for (std::size_t i = 0; i < song.playlist.size(); ++i)
+        if (const auto& c = song.playlist[i]; c.kind == ClipKind::automation && c.automation >= 0 && c.automation < (int) song.automations.size()
+                                               && song.automations[(std::size_t) c.automation].target.kind == AutomationTargetKind::swing)
+            index.swingClips.push_back ((std::uint32_t) i);
+
     return index;
+}
+
+float swingAt (const Song& song, const ScheduleIndex* index, double tick) noexcept
+{
+    if (index == nullptr || index->swingClips.empty())
+        return song.swing;
+    // (Song::targetValueAt's rule over the swing's clips only)
+    const Clip* playing = nullptr;
+    const Clip* ended = nullptr;
+    for (const auto i : index->swingClips)
+    {
+        if (i >= song.playlist.size())
+            continue;
+        const auto& c = song.playlist[i];
+        if (c.kind != ClipKind::automation || c.automation < 0 || c.automation >= (int) song.automations.size() || c.length <= 0 || c.muted
+            || song.isTrackMuted (c.track) || song.automations[(std::size_t) c.automation].target.kind != AutomationTargetKind::swing
+            || tick < (double) c.start)
+            continue;
+        if (tick < (double) c.end())
+        {
+            if (playing == nullptr || c.start > playing->start || (c.start == playing->start && c.automation < playing->automation))
+                playing = &c;
+        }
+        else if (ended == nullptr || c.end() > ended->end() || (c.end() == ended->end() && c.start > ended->start))
+            ended = &c;
+    }
+    float v = std::numeric_limits<float>::quiet_NaN();
+    if (playing != nullptr)
+        v = song.automations[(std::size_t) playing->automation].playAt (tick - (double) playing->start + (double) playing->offset, tick);
+    else if (ended != nullptr)
+        v = song.automations[(std::size_t) ended->automation].playAt ((double) (ended->length + ended->offset), (double) ended->end());
+    return std::isnan (v) ? song.swing : fltarget::swingAmount (v);
 }
 
 namespace
@@ -1026,7 +1064,11 @@ void scheduleClip (const Song& song, const Clip& clip, std::size_t clipIndex, do
             if (note.muted || start >= clip.offset + clip.length)
                 continue;
 
-            const auto timing = noteTiming (note, scheduledSwing (song.swing, song.swingEighths), channelOf (&song.channels.vec(), note.channel));
+            // round 190zh: a clip on the main swing sets it at the note's place in the song (swingAt; Song::swing without one)
+            const auto swing = index != nullptr && ! index->swingClips.empty()
+                                   ? swingAt (song, index, (double) (clip.start + (start - clip.offset)))
+                                   : song.swing;
+            const auto timing = noteTiming (note, scheduledSwing (swing, song.swingEighths), channelOf (&song.channels.vec(), note.channel));
             auto grooveShift = (std::int64_t) 0;
             auto grooveVelocity = note.velocity;
             if (clipGroove != nullptr)

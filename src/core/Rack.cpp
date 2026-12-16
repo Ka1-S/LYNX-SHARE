@@ -1054,7 +1054,8 @@ int ungroupSlot (Song& song, int track, int slot)
     }
     const auto added = (int) out.size() - 1; // later slots move by this much
     song.forEachTarget ([&] (AutomationTarget& t) {
-        if ((t.kind != AutomationTargetKind::effectParam && t.kind != AutomationTargetKind::effectMix) || t.index != track)
+        if ((t.kind != AutomationTargetKind::effectParam && t.kind != AutomationTargetKind::effectMix
+             && t.kind != AutomationTargetKind::effectEnabled) || t.index != track) // (round 190zh: the slot switch as the dry/wet)
             return;
         if (t.slot > slot)
             t.slot += added;
@@ -1066,7 +1067,7 @@ int ungroupSlot (Song& song, int track, int slot)
                 t.slot = moveTo[m];
                 t.param = moveParam[m];
             }
-            else if (t.kind != AutomationTargetKind::effectMix || out.size() != 1) // (one device keeps the slot's dry/wet)
+            else if ((t.kind != AutomationTargetKind::effectMix && t.kind != AutomationTargetKind::effectEnabled) || out.size() != 1) // (one device keeps the slot's dry/wet / switch)
                 t.kind = AutomationTargetKind::none;
         }
     });
