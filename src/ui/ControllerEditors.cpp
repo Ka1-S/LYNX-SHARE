@@ -38,6 +38,18 @@ class Monitor final : public juce::Component
 public:
     void push (float v)
     {
+        // round 190zp (audit C-nativeEditorKit 59e176): the first value fills the whole trace, so a window that opens on a
+        // steady output shows a flat line at once instead of scrolling its empty history out at 30 frames a second
+        // (8 s of frames for nothing on every opening: the idle Formula Controller window measured 28-30 fps)
+        if (! filled)
+        {
+            history.fill (v);
+            filled = true;
+            flatRun = (int) history.size();
+            if (isShowing())
+                repaint();
+            return;
+        }
         // round 190ih (DP-67): a constant value repaints only until the trace has scrolled flat, and never while hidden
         flatRun = v == history[(std::size_t) ((head + (int) history.size() - 1) % (int) history.size())] ? flatRun + 1 : 0;
         history[(std::size_t) head] = v;
@@ -80,6 +92,7 @@ public:
 private:
     std::array<float, 240> history {};
     int head = 0, flatRun = 0;
+    bool filled = false;
 };
 
 // ===================================================================================================

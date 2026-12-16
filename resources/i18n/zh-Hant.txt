@@ -15249,3 +15249,6 @@ countries: tw hk mo
 "@arpeggiator knob: Repeat" = "重複"
 "@cut group knob: Cut group" = "切斷群組"
 "@time stretching: Mode" = "模式"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "筆記"
+"The same text as the Lyrics panel and Notes › Project." = "與歌詞面板和筆記 › 專案是同一段文字。"

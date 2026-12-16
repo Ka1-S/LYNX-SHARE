@@ -321,7 +321,7 @@ public:
         characterEditor.onFocusLost = [this] { editCue ([t = characterEditor.getText().trim().toStdString()] (AdrCue& c) { c.character = t; }); };
         characterEditor.onReturnKey = characterEditor.onFocusLost;
         addAndMakeVisible (characterEditor);
-        notesEditor.setTextToShowWhenEmpty (tr ("Notes"), colour::textDisabled);
+        notesEditor.setTextToShowWhenEmpty (trc ("@ADR cue: Notes"), colour::textDisabled); // (round 190zp: memo, not musical notes)
         notesEditor.onFocusLost = [this] { editCue ([t = notesEditor.getText().toStdString()] (AdrCue& c) { c.notes = t; }); };
         notesEditor.onReturnKey = notesEditor.onFocusLost;
         addAndMakeVisible (notesEditor);

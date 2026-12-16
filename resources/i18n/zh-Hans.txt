@@ -15250,3 +15250,6 @@ countries: cn sg
 "@arpeggiator knob: Repeat" = "重复"
 "@cut group knob: Cut group" = "切断组"
 "@time stretching: Mode" = "模式"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "笔记"
+"The same text as the Lyrics panel and Notes › Project." = "与歌词面板和笔记 › 工程是同一段文字。"

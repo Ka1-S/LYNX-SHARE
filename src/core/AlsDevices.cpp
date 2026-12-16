@@ -825,6 +825,13 @@ std::optional<Translated> effectFromLiveDevice (const Element& device, const Con
         t.approximate = true;
         ok = reduxToLofi (device, t);
     }
+    else if (tag == "Redux") // round 190zp (audit B-LiveReduxLegacy 7517b7, 190zc decision 12 a): Live's legacy Redux, as Redux2
+    {
+        t.from = "Redux Legacy";
+        t.to = "Lo-fi";
+        t.approximate = true;
+        ok = reduxLegacyToLofi (device, t);
+    }
     // ---- lot 3 (round 190ed) ----
     else if (tag == "FilterEQ3")
     {

@@ -245,7 +245,7 @@ constexpr Names names (Action a) noexcept
         case Action::sceneEdit: return { "rename playlist arrangement", "Change Value" };           // | c form (L4.3)
         case Action::lyricsEdit: return { "edit lyrics", "Change Lyrics", TR_NOOP ("Lyrics") };
         case Action::lyricsPosition: return { "lyrics position", "Change Lyric Position", TR_NOOP ("Lyric position") };
-        case Action::notesEdit: return { "edit notes", "Change Notes", TR_NOOP ("Notes") };
+        case Action::notesEdit: return { "edit notes", "Change Notes", TR_NOOP ("@notes window: Notes") }; // (round 190zp: the memo window, not musical notes)
         case Action::chordPads: return { "edit chord pads", "Change Chord Pads", TR_NOOP ("Chord pads") };
         case Action::trackerView: return { "tracker view", "Change Tracker View", TR_NOOP ("Tracker view") };
         case Action::trackerGroup: return { "group tracker tracks", "Group Tracks", TR_NOOP ("Group tracks") };

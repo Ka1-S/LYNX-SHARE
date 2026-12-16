@@ -366,6 +366,7 @@ public:
           relativeId (std::move (relative))
     {
         gfx = ysfx_has_section (fx.get(), ysfx_section_gfx);
+        midiOnly = ysfx_get_num_outputs (fx.get()) == 0; // (round 190zp: out_pin:none, a MIDI tool such as Droplets / MIDI Harmony)
         ysfx_set_midi_capacity (fx.get(), 4096, false); // (fixed: no allocation on the audio thread)
         makeParameters();
         if (const auto* bankPath = ysfx_get_bank_path (fx.get()); bankPath != nullptr && *bankPath != 0)
@@ -433,6 +434,9 @@ public:
     double getTailLengthSeconds() const override { return 0.0; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
+    // round 190zp (audit H-jsfx e0dd4f): a script with no audio outputs (out_pin:none) makes notes, not sound: a MIDI effect,
+    // whatever slot it sits in (its stereo bus stays for the host's routing; nothing in the app asks this but the hosting audit)
+    bool isMidiEffect() const override { return midiOnly; }
 
     juce::AudioProcessorEditor* createEditor() override { return makeJsfxPanel (*this); }
     bool hasEditor() const override { return true; }
@@ -515,6 +519,7 @@ public:
     const std::uint64_t sourceHash;
     const juce::String relativeId;
     bool gfx = false;
+    bool midiOnly = false;
     std::atomic<bool> changed { false };
     std::atomic<int> latencyNow { 0 };
     std::vector<Slider> sliderList;            // the sliders the script has, in order (fixed after compiling)

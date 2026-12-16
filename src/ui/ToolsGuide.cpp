@@ -986,8 +986,9 @@ std::vector<Row> Guide::rows() const
             Row r;
             r.id = i.id;
             r.group = i.group;
-            r.name = utf8 (tr (i.name));
-            r.english = i.name;
+            // (round 190zp: a context key "@context: text" names the row through trc; its English is the text after ": ")
+            r.name = utf8 (trc (i.name));
+            r.english = *i.name == '@' ? juce::String (i.name).fromFirstOccurrenceOf (": ", false, false).toStdString() : std::string (i.name);
             r.what = utf8 (tr (i.what));
             r.whatEnglish = i.what;
             r.when = *i.when != 0 ? utf8 (tr (i.when)) : std::string();

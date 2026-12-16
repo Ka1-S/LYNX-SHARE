@@ -2188,6 +2188,8 @@ int runHostLifecycle (const juce::String& pluginPath, const juce::String& outPat
                     put ("midi", "skipped", 0.0, "\"why\":\"takes no MIDI\"");
                 else if (p->isMidiEffect() || p->getTotalNumOutputChannels() == 0)
                     put ("midi", "skipped", 0.0, "\"why\":\"a MIDI effect (no audio out)\""); // round 190ww: JSFX MIDI tools
+                else if (p->getTotalNumInputChannels() > 0) // round 190zp (H-jsfx e0dd4f): an effect fed silence plays silence;
+                    put ("midi", "skipped", 0.0, "\"why\":\"an effect (audio in): silence in says nothing\""); // (the notes case: the same rule)
                 else
                     put ("midi", level > 1.0e-6 ? "pass" : "fail", 0.0, "\"rms_after_notes\":" + juce::String (level, 8));
             }

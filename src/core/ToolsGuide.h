@@ -161,7 +161,7 @@ inline const std::vector<Item>& items()
         { "win.history", G::windows, TR_NOOP ("Undo history"),
           TR_NOOP ("Lists every undo step with its name. Click a step to go back to it; steps you went past stay available to redo."),
           TR_NOOP ("To undo several edits at once and see what changed."), "edit.history", "action:edit.history", "window:history", every },
-        { "win.notes", G::windows, TR_NOOP ("Notes"),
+        { "win.notes", G::windows, TR_NOOP ("@notes window: Notes"), // (round 190zp: the memo window; "Notes" alone is musical notes)
           TR_NOOP ("Free text for the project, a track, a mixer insert, a marker or a clip. It follows the selection and is saved with the project."),
           TR_NOOP ("For mix memos, to-do lists and reminders."), "view.notes", "action:view.notes", "window:notes|id:notesDock", every },
         { "win.lyrics", G::windows, TR_NOOP ("Lyrics"),

@@ -598,7 +598,7 @@ public:
         genreMenu.setTooltip (tr ("Pick a genre"));
         url.setTooltip (tr ("A web page for the song: your profile, a store or a video"));
         openLink.setTooltip (tr ("Opens the web link in your browser"));
-        comments.setTooltip (tr ("Notes about the project: lyrics, ideas, credits"));
+        comments.setTooltip (tr ("The same text as the Lyrics panel and Notes › Project.")); // (round 190zp, 190zc decision 4 a: one text, said where it shows)
         showOnOpen.setTooltip (tr ("This page opens by itself every time the project is opened"));
         for (auto* l : { &titleLabel, &authorLabel, &genreLabel, &urlLabel, &commentsLabel })
             l->getProperties().set ("lynxSearchText", "song info metadata project information");

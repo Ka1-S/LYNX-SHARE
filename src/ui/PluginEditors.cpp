@@ -6749,6 +6749,8 @@ private:
     void timerCallback() override
     {
         if (! isShowing()) return; // a hidden editor costs nothing
+        if (artLayer != nullptr && ! artLayer->animating() && isMouseOver (true)) // round 190zp: the art moves under the pointer
+            artLayer->kick();
         if (! node.locate && shownSlot.changed (engine.getAutomationDisplay(), track, slot)) // the controls follow their automation
             repaint();
         if (levelMeter && ! node.locate) // the dynamics curves' live trail (the wells themselves: levelFrame)

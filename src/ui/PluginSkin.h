@@ -176,6 +176,11 @@ bool artMotion();
 void setArtMotion (bool);
 bool osReducedMotion();
 void kickArtLayers(); // the open editors' art layers re-check whether they may move (after a settings change)
+// Round 190zp (audit C-nativeEditorKit 59e176: an idle Gross Beat window painted 12 frames a second, its Themed art's motes):
+// the art moves while the song or pattern plays (the main window tells it, at each change) or while the pointer is over the
+// editor; otherwise it stops on its last frame, as the editors' live displays do. Never told (checks, snapshots): it moves.
+void setArtSongPlaying (bool playing);
+bool artMotionGateOpen();
 juce::String artSelfTest(); // "OK" or what failed: style resolution with art, every art drawn (LYNX --selftest)
 // the style the kit draws in right now (editors set it for their paint with StyleScope)
 Style style();

@@ -15252,3 +15252,6 @@ countries: id
 "@arpeggiator knob: Repeat" = "Ulang"
 "@cut group knob: Cut group" = "Grup cut"
 "@time stretching: Mode" = "Mode"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "Catatan"
+"The same text as the Lyrics panel and Notes › Project." = "Teks yang sama dengan panel Lirik dan Catatan › Proyek."

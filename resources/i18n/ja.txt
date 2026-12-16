@@ -15249,3 +15249,6 @@ countries: jp
 "@arpeggiator knob: Repeat" = "リピート"
 "@cut group knob: Cut group" = "カットグループ"
 "@time stretching: Mode" = "モード"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "メモ"
+"The same text as the Lyrics panel and Notes › Project." = "歌詞パネルおよびメモ › プロジェクトと同じテキストです。"

@@ -330,6 +330,9 @@ bool channelEqToEq (const xml::Element& device, Translated& out);
 bool chorusToChorus (const xml::Element& device, Translated& out);       // Chorus2 (Chorus-Ensemble) and Chorus
 bool autoPanToAutoPan (const xml::Element& device, const Context& context, Translated& out);
 bool reduxToLofi (const xml::Element& device, Translated& out);
+// Live's legacy Redux (round 190zp): Downsample (Hard: SampleResRough, a whole factor 1 … 200; Soft: SampleResSoft, 1 … 20
+// with fractions) and Bit Reduction (BitDepth 1 … 16 while BitDepthOn) → Lo-fi (false: no legacy Redux data)
+bool reduxLegacyToLofi (const xml::Element& device, Translated& out);
 
 // ---- MIDI effects -----------------------------------------------------------------------------------------------
 // Arpeggiator → the channel arpeggiator (false: the element holds no arpeggiator data)

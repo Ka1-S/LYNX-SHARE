@@ -15249,3 +15249,6 @@ countries: tr
 "@arpeggiator knob: Repeat" = "Tekrar"
 "@cut group knob: Cut group" = "Kesme grubu"
 "@time stretching: Mode" = "Mod"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "Notlar"
+"The same text as the Lyrics panel and Notes › Project." = "Söz paneli ve Notlar › Proje ile aynı metin."

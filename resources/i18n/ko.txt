@@ -15249,3 +15249,6 @@ countries: kr
 "@arpeggiator knob: Repeat" = "반복"
 "@cut group knob: Cut group" = "컷 그룹"
 "@time stretching: Mode" = "모드"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "메모"
+"The same text as the Lyrics panel and Notes › Project." = "가사 패널 및 메모 › 프로젝트와 같은 텍스트입니다."

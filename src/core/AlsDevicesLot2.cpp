@@ -908,6 +908,34 @@ bool reduxToLofi (const Element& device, Translated& out)
     return true;
 }
 
+// Live's legacy Redux (round 190zp; the Core Library's "Legacy/Redux Legacy" presets of Live 12.4 hold SampleResMode,
+// SampleResRough, SampleResSoft, BitDepthOn, BitDepth): Downsample divides the rate by a factor, a whole one in Hard mode
+// (SampleResMode on, 1 … 200) or one with fractions in Soft mode (1 … 20); Bit Reduction (off by default) to 1 … 16 bits.
+// Lo-fi holds whole samples (44100 / n Hz) and goes down to 5 bits. Legacy Redux has no dry/wet: fully wet.
+bool reduxLegacyToLofi (const Element& device, Translated& out)
+{
+    if (! has (device, "SampleResMode") || ! has (device, "BitDepth"))
+        return false;
+    out.slot = makeEffectSlot (EffectKind::lofi);
+    const auto hard = manualBool (device, "SampleResMode", true);
+    const auto factorName = std::string (hard ? "SampleResRough" : "SampleResSoft");
+    const auto rateOf = [] (double factor) { return lofiRateValue (44100.0 / std::max (1.0, factor)); };
+    const Put put { device, out };
+    put (factorName, 0, rateOf, 1.0);
+    const auto bitsOn = manualBool (device, "BitDepthOn", false);
+    if (bitsOn)
+        put ("BitDepth", 1, [] (double bits) { return lofiBitsValue (bits); }, 16.0);
+    else
+        out.slot.params[1] = lofiBitsValue (16.0);
+    out.slot.params[2] = 1.0f;
+    const auto factor = manual (device, factorName, 1.0);
+    if (! hard && std::abs (factor - std::round (factor)) > 1.0e-3)
+        out.notes.approximated.push_back (text ("Soft downsample %.2f (Lo-fi holds whole samples: 44100 / n Hz)", factor));
+    if (bitsOn && manual (device, "BitDepth", 16.0) < 5.0)
+        out.notes.approximated.push_back (text ("%.0f bits (Lo-fi: down to 5 bits)", manual (device, "BitDepth", 16.0)));
+    return true;
+}
+
 // ================================================================================================ MIDI effects
 
 bool arpeggiatorToArp (const Element& device, const Context& context, ArpSettings& arp, Notes& notes)

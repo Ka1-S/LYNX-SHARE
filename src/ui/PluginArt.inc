@@ -1243,6 +1243,29 @@ std::vector<ArtLayer*>& artLayers()
 }
 } // namespace
 
+namespace
+{
+int& artSongState() // -1 never told, 0 stopped, 1 playing (message thread only)
+{
+    static int state = -1;
+    return state;
+}
+} // namespace
+
+void setArtSongPlaying (bool playing)
+{
+    if (artSongState() == (playing ? 1 : 0))
+        return;
+    artSongState() = playing ? 1 : 0;
+    for (auto* l : artLayers())
+        l->kick(); // (starts the motion; a stopped one rests at its next tick)
+}
+
+bool artMotionGateOpen()
+{
+    return artSongState() != 0;
+}
+
 void kickArtLayers()
 {
     for (auto* l : artLayers())
@@ -1361,7 +1384,8 @@ bool ArtLayer::showing() const
 void ArtLayer::kick()
 {
     const auto moves = artId != Art::none && artkit::themeOf (artId).paintMotion != nullptr;
-    const auto run = moves && showing() && artMotion() && ! reduced && ! osReducedMotion();
+    const auto hovered = getParentComponent() != nullptr && getParentComponent()->isMouseOver (true);
+    const auto run = moves && showing() && artMotion() && ! reduced && ! osReducedMotion() && (artMotionGateOpen() || hovered); // (round 190zp)
     if (run && ! isTimerRunning())
     {
         lastMs = juce::Time::getMillisecondCounterHiRes();
@@ -1397,6 +1421,12 @@ void ArtLayer::timerCallback()
     {
         stopTimer();
         repaint();
+        return;
+    }
+    // round 190zp: stopped and not pointed at: the art rests on the frame it shows (no repaint: the same picture)
+    if (! artMotionGateOpen() && (getParentComponent() == nullptr || ! getParentComponent()->isMouseOver (true)))
+    {
+        stopTimer();
         return;
     }
     const auto now = juce::Time::getMillisecondCounterHiRes();

@@ -17988,6 +17988,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Groove190fmTests.inc"
 #include "AlsDevices190bqTests.inc"
 #include "AlsDevices190cfTests.inc"
+#include "Lead190zpTests.inc" // round 190zp (lead): Live's legacy Redux -> Lo-fi
 #include "AlsDevices190edTests.inc"
 #include "LiveDev190kkTests.inc" // round 190kk: Erosion → Corrode, Vinyl → Platter, Corpus → Soundboard, Looper, MIDI Effect Racks (uses als190cf::)
 #include "Meld190koTests.inc" // round 190ko: Meld → Braid, Spectral Time → Timeprism, Spectral Resonator → Harmonia (uses als190cf::)

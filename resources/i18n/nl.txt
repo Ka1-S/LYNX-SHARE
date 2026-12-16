@@ -15249,3 +15249,6 @@ countries: nl be
 "@arpeggiator knob: Repeat" = "Herhalen"
 "@cut group knob: Cut group" = "Cut-groep"
 "@time stretching: Mode" = "Modus"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "Notities"
+"The same text as the Lyrics panel and Notes › Project." = "Dezelfde tekst als het Songtekst-paneel en Notities › Project."

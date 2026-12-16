@@ -15249,3 +15249,6 @@ countries: ru by kz
 "@arpeggiator knob: Repeat" = "Повтор"
 "@cut group knob: Cut group" = "Группа обрезки"
 "@time stretching: Mode" = "Режим"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "Заметки"
+"The same text as the Lyrics panel and Notes › Project." = "Тот же текст, что в панели «Текст песни» и в «Заметки › Проект»."

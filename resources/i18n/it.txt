@@ -15249,3 +15249,6 @@ countries: it ch sm
 "@arpeggiator knob: Repeat" = "Ripetizioni"
 "@cut group knob: Cut group" = "Gruppo"
 "@time stretching: Mode" = "Modo"
+# round 190zp (lead): context keys
+"@ADR cue: Notes" = "Appunti"
+"The same text as the Lyrics panel and Notes › Project." = "Lo stesso testo del pannello Testo e di Appunti › Progetto."

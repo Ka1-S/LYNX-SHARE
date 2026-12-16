@@ -10559,6 +10559,8 @@ void MainComponent::workClockTick()
 
 void MainComponent::timerCallback()
 {
+    // round 190zp (audit C-nativeEditorKit 59e176): the Themed plugin art moves while the song plays (or under the pointer)
+    skin::setArtSongPlaying (engine.getTransport().playing.load (std::memory_order_relaxed));
     {
         // The metronome hint shows its own and the project's PDC, in the hint bar; the text is rebuilt only when they change.
         const auto& plan = engine.getPdcPlan();
