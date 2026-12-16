@@ -1006,7 +1006,8 @@ struct Engine::Impl
     float pitchOffset = 0.0f, bend = 0.0f, bendSource = 0.0f, modWheel = 0.0f, chanPressure = 0.0f;
     float lastNote = -1.0f;
     bool fit = false; // round 190zj: ChannelDef::engineRev >= 21, the laws fitted on Live's W1 renders (Engine::setLiveFit)
-    std::array<std::array<float, 2>, maxVoices> fitK {}; // (190zj: the damping fitAfterControl last wrote, per voice and filter)
+    bool fitAny = false, fitPw = false, fitRes = false, fitSub = false; // (190zj: what fitAfterControl / subStepFit may change, per block)
+    std::array<std::array<float, 2>, maxVoices> fitK {}, fitR {}; // (190zj: the damping fitAfterControl last wrote and its Res)
     std::uint32_t rng = 0x2545f491u;
     std::array<double, 2> lfoFree {};
     // the matrix's cells that are not 0 (rebuilt with the values)
@@ -1867,11 +1868,12 @@ struct Engine::Impl
             if (v.mode[(std::size_t) k] == effectClassic)
                 v.fx1[(std::size_t) k] *= (float) pwFitSpan;
         auto& written = fitK[(std::size_t) (&v - voices.data())];
+        auto& writtenRes = fitR[(std::size_t) (&v - voices.data())];
         for (std::size_t f = 0; f < 2; ++f)
         {
             auto& c = v.fc[f];
             // (control() made the coefficients again when its inputs moved: they hold its damping then, not the one written here)
-            if (! c.on || c.circuit != 0 || c.xtype != xfilter::live || c.k == written[f])
+            if (! c.on || c.circuit != 0 || c.xtype != xfilter::live || (c.k == written[f] && c.keyRes == writtenRes[f]))
                 continue;
             const auto r = std::clamp (c.keyRes, 0.0f, 1.0f); // (Clean's resScale is 1)
             const auto kmin = c.steep ? 0.267f : 0.067f;
@@ -1882,7 +1884,42 @@ struct Engine::Impl
             c.a2 = g * c.a1;
             c.a3 = g * c.a2;
             written[f] = c.k;
+            writtenRes[f] = c.keyRes;
         }
+    }
+    // whether fitAfterControl's filter part changes anything for this voice now: a Clean filter with Res (at Res 0 both curves
+    // give the same damping, so the coefficients control() made are the fitted ones already)
+    // which fitted laws can act in this block (from the values and the matrix: once per block, not per voice step)
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void refreshFitWork() noexcept
+    {
+        const auto targets = [this] (int row) noexcept {
+            for (int i = 0; i < cellCount; ++i)
+                if (cells[(std::size_t) i].target == row)
+                    return true;
+            return false;
+        };
+        fitAny = fitPw = fitRes = fitSub = false;
+        if (! fit)
+            return;
+        for (int k = 0; k < oscCount; ++k)
+            fitPw = fitPw || std::clamp (ip (oscIndex (k, osc::effectMode)), 0, 3) == effectClassic;
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto b = filterBase (k);
+            fitRes = fitRes || (p[(std::size_t) (b + flt::on)] > 0.5 && (fp (b + flt::res) != 0.0f || targets (tgt::filterRes + k * tgt::filterStride)));
+        }
+        fitSub = p[(std::size_t) subOn] > 0.5 && (fp (subTone) > 0.0f || targets (tgt::subTone));
+        fitAny = fitPw || fitRes;
+    }
+    static bool fitWork (const Voice& v) noexcept
+    {
+        for (const auto& c : v.fc)
+            if (c.on && c.circuit == 0 && c.keyRes != 0.0f)
+                return true;
+        return false;
     }
 
     // Helix+'s filter types: their coefficients from Live's Freq / Res / Morph rows (round 190mi) [MODEL]
@@ -3575,7 +3612,7 @@ struct Engine::Impl
                 {
                     const auto beat = songBeats >= 0.0 ? songBeats + tempo / 60.0 * pos / rate : -1.0;
                     control (v, controlRate, tempo, beat);
-                    if (fit) // (round 190zj)
+                    if (fitAny && (fitPw || fitWork (v))) // (round 190zj)
                         fitAfterControl (v);
                     v.counter = controlRate;
                 }
@@ -3617,7 +3654,7 @@ struct Engine::Impl
                         o2L[i] += 0.5f * sL[i], o2R[i] += 0.5f * sR[i];
                     }
                 }
-                else if (fit)
+                else if (fitSub && v.subTone > 0.0f) // (round 190zj; a sub without Tone is the same sine either way)
                     subStepFit (v, c, o1L, o1R);
                 else
                     subStep (v, c, o1L, o1R);
@@ -3714,6 +3751,7 @@ void Engine::setLiveFit (bool on) noexcept // (round 190zj; the next setValues t
     if (impl->fit == on)
         return;
     impl->fit = on;
+    impl->refreshFitWork();
     for (auto& v : impl->voices) // (the filters' coefficients made again at the next step)
         for (auto& c : v.fc)
             c.keyRes = -1.0f;
@@ -3725,6 +3763,7 @@ void Engine::setValues (const double* values) noexcept
         impl->p[(std::size_t) i] = std::isfinite (values[i]) ? values[i] : defaults()[(std::size_t) i];
     impl->refresh();
     impl->takeTables();
+    impl->refreshFitWork(); // (round 190zj: which fitted laws can act, from the values and the matrix)
 }
 
 void Engine::setParam (int index, double value) noexcept
@@ -3736,6 +3775,8 @@ void Engine::setParam (int index, double value) noexcept
         impl->refresh();
     else if (index >= ext2Base) // (round 3: what plays, worked out again)
         impl->refreshRound3();
+    if (impl->fit) // (round 190zj)
+        impl->refreshFitWork();
 }
 
 double Engine::param (int index) const noexcept { return index >= 0 && index < stateSize ? impl->p[(std::size_t) index] : 0.0; }
