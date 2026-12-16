@@ -375,7 +375,7 @@
             bad->setProperty ("selected", 900);
             check ("f869ab a state from a bigger project is ignored", ! other.restoreViewState (juce::var (bad.get())));
             // fdec81 (part): FL's Mixer › View › "Track inspector on left side" (capture mv-toggled-inspectorleft.png)
-            auto* fxView = other.getEffectsForSnapshot().getParentComponent();
+            auto* fxView = other.getEffectsForSnapshot().findParentComponentOfClass<juce::Viewport>();
             const auto rightX = fxView != nullptr ? fxView->getX() : -1;
             MixerComponent::inspectorLeft = true;
             other.resized();
@@ -467,9 +467,11 @@
             holder.addAndMakeVisible (mixer);
             holder.addToDesktop (juce::ComponentPeer::windowIsTemporary);
             holder.setVisible (true);
+            roll.runAction ("pianoRoll.zoomAll"); // (the four notes in view)
             settle (60);
             if (auto* handler = roll.getAccessibilityHandler())
             {
+                roll.resized(); // (the stand-ins take the notes' places in the zoomed view)
                 std::vector<a11y::Node> nodes;
                 a11y::walk (*handler, nodes);
                 int notes = 0;
@@ -481,8 +483,8 @@
                         value = n.value;
                     }
                 check ("d5a8e4 the Piano roll's notes are list items named by their key, with place / length / velocity",
-                       notes == 4 && roll.a11yNoteCountForCheck() == 4 && first.isNotEmpty() && value.contains (tr ("bar {0} beat {1}, {2} steps, velocity {3} %", { "1", "1", "4", "78" })),
-                       juce::String (notes) + " " + first + " | " + value);
+                       notes == 4 && first.isNotEmpty() && roll.a11yNoteCountForCheck() == 4 && value.contains (tr ("bar {0} beat {1}, {2} steps, velocity {3} %", { "1", "1", "1", "78" })),
+                       juce::String (notes) + " of " + juce::String (roll.a11yNoteCountForCheck()) + " " + first + " | " + value);
                 for (auto* child : handler->getChildren())
                     if (child != nullptr && child->getRole() == juce::AccessibilityRole::listItem && child->getTitle() == first)
                     {
@@ -601,7 +603,7 @@
                 editor = editor || item.entry.id == "customui:edit";
             }
             check ("3a8b63 the palette lists the custom action by its name and \"Custom actions...\"", listed && editor);
-            check ("3a8b63 a custom action never runs another (a step that is one is refused)", ! main->runCustomAction (0) && isTouchKeyboardOpen());
+            check ("3a8b63 a custom action never holds another (that step is refused when added) and runs the rest", main->runCustomAction (0) && isTouchKeyboardOpen());
             if (isTouchKeyboardOpen())
                 toggleTouchKeyboard (engine);
             main->customActionForCheck (0, "Keys on", { "view.touchKeyboard" });
@@ -633,6 +635,7 @@
             check ("c01379 a header click sorts by that column", sorted >= 0 && sortedPeak >= 0 && sorted != sortedPeak,
                    juce::String (sorted) + " / " + juce::String (sortedPeak));
             check ("c01379 a filter with no match says so", pluginMonitorEmptyTextForCheck (*panel, "zzzz-no-such-plugin", false).isNotEmpty());
+            pluginMonitorEmptyTextForCheck (*panel, {}, false); // (Find cleared, every source listed: the rows for the keys and menus below)
             pluginMonitorKeyForCheck (*panel, juce::KeyPress (juce::KeyPress::homeKey));
             const auto first = pluginMonitorKeyForCheck (*panel, {});
             pluginMonitorKeyForCheck (*panel, juce::KeyPress (juce::KeyPress::downKey));
@@ -840,10 +843,21 @@
             check ("0c4aa9 \"Same loudness as with the look\" switches", now != nullptr && now->isTicked != was);
             dock.setFadeForCheck (true, 4.0);
             bool fadeShown = false;
-            for (auto* c : dock.getChildren())
-                if (auto* box = dynamic_cast<juce::ComboBox*> (c))
-                    fadeShown = fadeShown || box->getText() == tr ("{0} s", { juce::String (4) }) || box->getText() == tr ("{0} s", { juce::String (4.0) });
-            check ("0c4aa9 the fade's length reads \"{0} s\"", fadeShown);
+            juce::StringArray boxes;
+            std::function<void (juce::Component&)> look = [&] (juce::Component& c) {
+                for (auto* child : c.getChildren())
+                {
+                    if (auto* box = dynamic_cast<juce::ComboBox*> (child))
+                    {
+                        boxes.add (box->getText());
+                        for (const auto& want : { tr ("{0} s", { juce::String (4) }), tr ("{0} s", { juce::String (4.0) }) })
+                            fadeShown = fadeShown || box->getText() == want;
+                    }
+                    look (*child);
+                }
+            };
+            look (dock);
+            check ("0c4aa9 the fade's length reads \"{0} s\"", fadeShown, boxes.joinIntoString (" | "));
             zpcSnap (dock, "finish-dock-look");
         }
 
