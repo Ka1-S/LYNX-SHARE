@@ -314,6 +314,7 @@ namespace juce { extern bool lynxXdndRelayOn; unsigned long lynxXdndRelayTargetF
 #include "ui/ChannelSettings.h"
 #include "ui/TempoDetectionDialog.h"
 #include "ui/SmartJob.h"
+#include "ui/SlicePreview.h" // round 190zk-C
 #include "ui/AudioClipboard.h"
 #include "ui/FlVoicePanel.h"
 #include "ui/SlicexEditor.h"
@@ -3782,6 +3783,14 @@ public:
         {
             // LYNX --round190vjshot <prefix> (round 190vj): the panel and the Browser's Recent downloads, 100 % and 150 %
             setApplicationReturnValue (runRound190vjShot (args[args.indexOf ("--round190vjshot") + 1].unquoted()) ? 0 : 1);
+            quit();
+            return;
+        }
+        if (args.contains ("--tools190zkcshot"))
+        {
+            // LYNX --tools190zkcshot <folder> (round 190zk-C): chord tool (Play / Solo / undo / drag), slice preview, Analyse
+            // sample's grid and key band, Tempo detection's beat preview; 100 % and 150 %, checks.txt
+            setApplicationReturnValue (runTools190zkCShot (juce::File (args[args.indexOf ("--tools190zkcshot") + 1].unquoted())) ? 0 : 1);
             quit();
             return;
         }
@@ -13694,8 +13703,8 @@ private:
             const auto rels = lynx::olderlynx::releases();
             if (oscParam < 0)
                 rollup032Result = "ERROR set-up: no 3x Osc FL target";
-            else if (song.channels[(std::size_t) first].engineRev != 19 || song.channels[(std::size_t) fontChannel].engineRev != 19) // (round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
-                rollup032Result = "ERROR set-up: a new channel is not at revision 19";
+            else if (song.channels[(std::size_t) first].engineRev != 22 || song.channels[(std::size_t) fontChannel].engineRev != 22) // (round 190zk-C: 22, FL's Slice stretch / Slice map; round 190zf: 20, Sytrus' operator volume / filter lanes and the round's instrument fixes; round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets and the DSP health fixes; round 190yt: 17, #502's Mod X / Y offset clips; round 190yk: 16, the Sampler's end reads and the audio clips' edges; rollup 190yj: 15, Sytrus' FLAT on a moving cutoff (round 190wp's 7, moved); round 190wp: 7; round 190wv: 8, the export render mode; round 190yg: 14, SimSynth / Sytrus / Drumaxx / PoiZone FL calls; round 190qo: 5, issue #271's slide velocity; round 190qz: 6; round 190xo: 9, Braid's LFO 1 transformers; round 190xs: 10, Harmless / Harmor latency; round 190xx: 11, Harmless's pre-roll; round 190y3: 12, Sawer's FL rate sets; round 190y8: 13, Sawer's rate sets after the state)
+                rollup032Result = "ERROR set-up: a new channel is not at revision 22";
             else if (rels.size() != 6 || rels[0] != "0.1.33" || rels[1] != "0.1.32" || rels[2] != "0.1.31" || rels[3] != "0.1.30" || rels[4] != "0.1.28" || rels[5] != "0.1.27") // (rollup 0.1.34, round 190vo: 0.1.33 first)
                 rollup032Result = "ERROR the release list: " + rels.joinIntoString (" ");
             for (const auto* release : { "0.1.31", "0.1.30", "0.1.28" })
@@ -26886,6 +26895,7 @@ private:
 #include "Round190vjCheck.inc" // round 190vj (0.1.34 block C): the Analyse sample panel, Recent downloads, Get from a link
 #include "Round190wrCheck.inc" // round 190wr (0.1.35 fix batch 4): the smart jobs, the smart tools in the palette and the guide
 #include "Round190xhCheck.inc" // round 190xh (0.1.35): Analyse sample naming an unsure key (--round190xhshot)
+#include "Tools190zkCShot.inc" // round 190zk-C (0.1.35 B12 smart tools): --tools190zkcshot
 #include "Round190xcCheck.inc" // round 190xc: Opus / WebM reading; the downloader's JavaScript runtime
 #include "Round190xaCheck.inc" // round 190xa (0.1.35 "Get from a link" part C): Use in project; the user's own downloader
 #include "Round190voCheck.inc" // round 190vo (rollup 0.1.34): Save a copy for LYNX SHARE 0.1.33
@@ -29779,6 +29789,37 @@ private:
                 {
                     options.format = lynx::exportopts::Format::aac;
                     options.aacKbps = 192;
+                }
+                // --bits 16|24|32 and --dither none|tpdf|shaped (round 190zh, audit E-dither d8a0f6): the word length and dither
+                // of a WAV / FLAC / AIFF, as the Export window sets them, so a gate can check the binary's own dither (before,
+                // this route wrote 24-bit integers only). Without them: as before
+                if (const auto args = juce::JUCEApplication::getCommandLineParameterArray(); args.contains ("--bits") || args.contains ("--dither"))
+                {
+                    if (args.contains ("--bits"))
+                        if (const auto bits = args[args.indexOf ("--bits") + 1].getIntValue(); bits == 16 || bits == 24 || bits == 32)
+                        {
+                            options.wavBits = bits;
+                            if (bits != 32)
+                                options.flacBits = options.aiffBits = bits;
+                        }
+                    if (args.contains ("--dither"))
+                    {
+                        const auto mode = args[args.indexOf ("--dither") + 1];
+                        options.dither = mode == "none" ? lynx::exportopts::DitherMode::none
+                                         : mode == "tpdf" ? lynx::exportopts::DitherMode::tpdf
+                                                          : lynx::exportopts::DitherMode::shaped;
+                    }
+                    report << "bits=" << (output.hasFileExtension ("flac") ? options.flacBits : output.hasFileExtension ("aif;aiff") ? options.aiffBits : options.wavBits)
+                           << " dither=" << (lynx::exportopts::usesDither (options) ? (int) options.dither : 0) << "\n";
+                }
+                // --master <LUFS> (round 190zh, audit M-smartToolsSpeed d63da1): File › Export › Master... (core/Mastering.h)
+                // on this export, so its time can be measured against the same export without it
+                if (const auto args = juce::JUCEApplication::getCommandLineParameterArray(); args.contains ("--master"))
+                {
+                    options.master = true;
+                    if (const auto lufs = args[args.indexOf ("--master") + 1].getDoubleValue(); lufs < -3.0 && lufs > -40.0)
+                        options.masterLufs = lufs;
+                    report << "master_lufs=" << options.masterLufs << "\n";
                 }
                 lynx::ExportJob job (insert > 0 ? lynx::makeBounceSong (loader.getSong(), insert) : loader.getSong(), options, output);
                 job.setExtraData (true);

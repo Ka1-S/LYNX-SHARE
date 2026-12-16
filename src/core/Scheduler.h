@@ -294,7 +294,15 @@ struct ScheduleIndex
     std::size_t clipCount = 0;
     std::vector<std::uint32_t> bucketFirst; // bucket b's clips: bucketClips[bucketFirst[b] … bucketFirst[b + 1])
     std::vector<std::uint32_t> bucketClips;
+    // Round 190zh (a324c5): the Playlist's automation clips on the main swing (FL 0x40000001), in Playlist order. Empty:
+    // every note takes Song::swing, as before
+    std::vector<std::uint32_t> swingClips;
 };
+
+// Round 190zh: the main swing at song tick `tick` (Song::swing's 0…1) — its clips by the rule of every target (the clip
+// that plays, else the last one that ended, else Song::swing; Song::targetValueAt), the value by FL's law
+// (fltarget::swingAmount: FL's 0…128). Without clips (or index), Song::swing.
+float swingAt (const Song& song, const ScheduleIndex* index, double tick) noexcept;
 
 // FL's pattern clip takeover (Song::patternClipTakeover, issue #158): the song tick from which Playlist clip `clipIndex`
 // starts no more notes — the start of the first later clip of its pattern that plays (on any track; the same start:

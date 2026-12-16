@@ -139,6 +139,7 @@ TEST (parity190it_revision0_renders_as_the_base_commit_did)
     {
         const auto& c = cs[(std::size_t) g.k];
         auto slot = makeEffectSlot (c.kind);
+        slot.engineRev = 20; // (round 190zk: the base commit's revision; 22 leaves the law-1 reverbs' tank offset out, by < -180 dB)
         slot.params[(std::size_t) c.rev] = 0.0f;
         if (c.kind == EffectKind::luxeVerb) // round 190kw: … and the Space engine's revision (a project saved before)
             slot.params[(std::size_t) luxeVerbSpaceRevision] = 0.0f;

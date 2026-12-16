@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "core/FxSleep.h"
 #include "core/PocketGrid.h"
 #include "core/PocketTape.h"
 
@@ -97,6 +98,12 @@ struct LfoF
         const auto t = (double) n * inc + ph;
         ph = t - (double) (long long) t;
     }
+    // round 190zk: tick (1)'s phase step without its value (a skipped block needs the value of its last step only)
+    void step() noexcept
+    {
+        const auto t = (double) 1 * inc + ph;
+        ph = t - (double) (long long) t;
+    }
     void freeRate (double hz, double fs) noexcept { inc = hz / fs; }
     // the tempo-synced step; a song position (in beats, >= 0) puts the phase where the song is
     void synced (double bpm, double fs, double songBeats) noexcept
@@ -148,6 +155,7 @@ public:
         wd = (float) (0.142 * fs);
         fd = (float) (0.003 * fs);
         c = (float) (1.0 - 44.1 / fs);
+        restGuard.prepare (fs); // round 190zk
         reset();
     }
     void reset() noexcept override
@@ -158,13 +166,31 @@ public:
         w = 0;
         lastPick = clock;
         grid.reset();
+        restGuard.reset(); // round 190zk
     }
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / (double) ppq; }
 
+    // Round 190zk (exact sleep, core/FxSleep.h): the effect is 100 % wet from its rings, which hold the +0s they were
+    // given since reset() cleared them, so every output is f · +0 + (1 − f) · +0 = +0 whatever the LFOs, the random
+    // picks and the smoothers do; none of those reads the audio. A skipped block runs all of them with run()'s
+    // operations, sample by sample, without the audio (restRun): the random timer and its picks, the write index,
+    // the depth, rate and random-amount smoothers, the clock, and both LFOs' phase steps (their value is computed at
+    // the last step only: run() reads it one sample later).
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
         if (bufL.empty())
             prepare (fs);
+        fxsleep::Pass restPass (restGuard, left, right != nullptr ? right : left, n, p, bpm); // (mono: the left twice)
+        if (restPass.skip())
+        {
+            const auto block = grid.begin (songBeats, bpm, fs, n);
+            block.forEach ([&] (int, int m, double beats, bool continuing) {
+                if (! continuing)
+                    startCall (beats, bpm);
+                restRun (m);
+            });
+            return;
+        }
         changes.apply (p, [&] (int k, float v) { set (k, v, p, bpm); });
         const auto block = grid.begin (songBeats, bpm, fs, n);
         block.forEach ([&] (int at, int m, double beats, bool continuing) {
@@ -293,8 +319,35 @@ private:
             ++clock;
         }
     }
+    // round 190zk: run() of n samples of zeros, without the audio (see process())
+    void restRun (int n) noexcept
+    {
+        const auto g = 1.0f - c;
+        for (int i = 0; i < n; ++i)
+        {
+            if ((double) (clock - lastPick) / fs >= interval)
+                pick (true);
+            w = (w + 1) & mask;
+            wowAmtS = g * wowAmt + c * wowAmtS;
+            flAmtS = g * flAmt + c * flAmtS;
+            if (i + 1 < n)
+            {
+                wow.step();
+                fl.step();
+            }
+            else
+            {
+                wow.tick (1);
+                fl.tick (1);
+            }
+            rateS = g * rateT + c * rateS;
+            rAmtS = g * rAmt + c * rAmtS;
+            ++clock;
+        }
+    }
 
     double fs = 44100.0, songBeats = -1.0;
+    fxsleep::Guard restGuard; // round 190zk
     TickGrid grid;
     Changes<10> changes;
     std::vector<float> bufL, bufR;

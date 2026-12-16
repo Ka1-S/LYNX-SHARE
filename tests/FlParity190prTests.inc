@@ -54,7 +54,7 @@ TEST (flparity190pr_harmor_fl_parameter_numbers_and_ranges)
            && harmor::flParamInState (772));
     CHECK (harmor::automatable (52) && harmor::automatable (64) && harmor::automatable (438) && harmor::automatable (450)
            && harmor::automatable (772) && harmor::automatable (774) && ! harmor::automatable (775) && ! harmor::automatable (53));
-    CHECK (ChannelDef {}.engineRev == 19); // (round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets; round 190yt: 17; round 190yk: 16; rollup 190yj: 15; round 190wv: 8; round 190wp: 7; round 190yg: 14; round 190y8: 13; round 190y3: 12; round 190xx: 11; round 190xs: 10; round 190xo: 9; round 190py: 4, a desktop 3x Osc follows FL's automation; round 190qo: 5; round 190qz: 6)
+    CHECK (ChannelDef {}.engineRev == 22); // (round 190zk-C: 22, FL's Slice stretch / Slice map; round 190zf: 20, Sytrus' operator volume / filter lanes and the round's instrument fixes; round 190zb: 19, GMS parameter numbers; round 190yu: 18, GMS render resets; round 190yt: 17; round 190yk: 16; rollup 190yj: 15; round 190wv: 8; round 190wp: 7; round 190yg: 14; round 190y8: 13; round 190y3: 12; round 190xx: 11; round 190xs: 10; round 190xo: 9; round 190py: 4, a desktop 3x Osc follows FL's automation; round 190qo: 5; round 190qz: 6)
 }
 
 TEST (flparity190pr_harmor_follows_filter_and_xyz_automation)

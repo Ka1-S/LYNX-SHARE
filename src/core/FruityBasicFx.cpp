@@ -706,6 +706,12 @@ float BloodOverdriveEngine::channel (float* st, float x) noexcept
     return y;
 }
 
+void BloodOverdriveEngine::rest (int n) noexcept
+{
+    for (int i = 0; i < n; ++i)
+        smooth();
+}
+
 void BloodOverdriveEngine::process (float* left, float* right, int n) noexcept
 {
     for (int i = 0; i < n; ++i)
@@ -877,10 +883,23 @@ public:
     {
         rate = (int) std::lround (sampleRate);
         ready = false;
+        restGuard.prepare (sampleRate); // round 190zk
+        restGuard.rested();             // (the next block, never skipped, starts the engine afresh)
     }
-    void reset() noexcept override {} // the plugin has no flush: its filters keep their state
+    void reset() noexcept override { restGuard.reset(); } // the plugin has no flush: its filters keep their state
+    // Round 190zk (exact sleep, core/FxSleep.h): with zeros in, the state-variable filter, the shaper's taps and the
+    // two output one-poles of a clean engine hold +0 (each step ends in + +0 or × a gain >= 0, and the shaper's table
+    // gives +0 at 0), so only the four control smoothers move — for seconds when one heads for 0 — and a skipped block
+    // runs them (BloodOverdriveEngine::rest). reset() keeps the filters: clean only when new or after prepare()
+    // (FreshOnly + rested()).
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0);
+        if (restPass.skip())
+        {
+            engine.rest (n);
+            return;
+        }
         const auto s = bloodOverdriveFromParams (params.data());
         if (! ready)
         {
@@ -901,6 +920,7 @@ private:
     std::array<int, 6> current {};
     int rate = 44100;
     bool ready = false;
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190zk
 };
 } // namespace
 

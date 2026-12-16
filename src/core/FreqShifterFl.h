@@ -58,6 +58,11 @@ public:
     // one sample in place; tempo in BPM; the song position (beats) of this sample and the next one while the transport
     // plays, −1 when it is stopped (FL's per-sample call)
     void process (float& left, float& right, double tempo, double hostPos = -1.0, double hostNext = -1.0) noexcept;
+    // Round 190zk (H1): the sleep in silence (FreqShifterFl.cpp): whether the controls' glides have stopped, then one
+    // sample of zeros' control part (as process() would run it), then the end of the run (the crossover designs)
+    bool restReady() const noexcept;
+    void restSample (double tempo, double hostPos = -1.0, double hostNext = -1.0) noexcept;
+    void restEnd() noexcept;
 
 private:
     struct Biquad // one scalar section: y = ((c3·y1 + c4·y2) + c2·x2) + (c0·x + c1·x1)
@@ -88,6 +93,8 @@ private:
         void run (const float* in, float* a, float* b) noexcept; // a: first chain (one sample late), b: second
     };
 
+    float control (double tempo, double hostPos, double hostNext) noexcept; // round 190zk: process()'s control part
+    void designBanks (float f) noexcept;
     void setParam (int index, float v) noexcept;
     void glide() noexcept;
     float frequencyHz (float x) const noexcept;
@@ -103,6 +110,8 @@ private:
     float invRate = 0, fb = 0;
     int counter = 0;
     float lastL = 0, lastR = 0;
+    bool restDesign = false; // round 190zk: rest passed a design point (at restShift)
+    float restShift = 0;
     Hilbert hilbert;
     Bank banks[5]; // 0x390 split, 0x8a0 / 0xdb0 the two halves, 0x12c0 / 0x17d0 the dry path
     Biquad hpL, hpR, lpL, lpR;

@@ -113,10 +113,19 @@ public:
     // knob, set after the processor's own rate set-up, crossfades from its initial time (keep-pitch fade, 0.1 s).
     // Call before set(); off (the default) = the processor set up at once, as before
     void setFreshChorus (bool fresh) noexcept;
+    // round 190zf: the chorus is the default plug-in's own (third slot): FL built it with Module_x64's initial knobs and
+    // set it up (44.1 kHz, then the host rate) before the state's knobs arrive, so a new time crossfades from the
+    // default time (keep-pitch fade, 0.1 s). Call before set(); off (the default) = as before
+    void setDefaultChorus (bool on) noexcept;
     void process (float* left, float* right, int n) noexcept;
     void processInterleaved (float* lr, int n) noexcept; // L, R pairs
     void setGains (int in, int mix, int out) noexcept;     // the module's controls 36…38 (FL's raw values)
     const ModuleState& state() const noexcept;
+    // Round 190zk (H1): the module's part of Engine::rest (DistructorFx.cpp)
+    bool restTest() const noexcept;
+    bool restChorus (int n) noexcept;
+    bool hasChorus() const noexcept;
+    void restDo (int n) noexcept;
 
 private:
     struct Impl;
@@ -132,7 +141,13 @@ public:
     void set (const State& s);
     // round 190ym: FL's start-up of the modules a state brings in (see Module::setFreshChorus); off by default
     void setFlStartUp (bool on) noexcept;
+    // round 190zf: the third slot's chorus starts from the default plug-in's set-up (Module::setDefaultChorus); off by default
+    void setDefaultChorus (bool on) noexcept;
     void process (float* left, float* right, int n) noexcept; // FL processes blocks of ≤ 512 frames
+    // Round 190zk (H1): the effect's sleep in silence: n samples of zeros when every module can rest (each has had only
+    // zeros in and out since it was made, its glides settled, nothing moving with time but what it carries on);
+    // false: nothing changed, run process()
+    bool rest (int n) noexcept;
     void reset();
     // the slot parameters (see effectParams) on the running engine: module gains and the clipper
     void setControls (const float* params) noexcept;

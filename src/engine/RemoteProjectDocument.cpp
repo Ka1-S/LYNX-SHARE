@@ -348,7 +348,8 @@ void references (Song& song)
                 remote_json::invalid ("Project contains invalid Playlist clip bounds");
     });
     song.forEachTarget ([&] (AutomationTarget& target) {
-        if (target.kind == AutomationTargetKind::effectParam || target.kind == AutomationTargetKind::effectMix)
+        if (target.kind == AutomationTargetKind::effectParam || target.kind == AutomationTargetKind::effectMix
+            || target.kind == AutomationTargetKind::effectEnabled) // (round 190zh)
             if (! in (target.index, song.mixer.size(), false)
                 || ! in (target.slot, song.mixer[(std::size_t) target.index].effects.size(), false))
                 remote_json::invalid ("Project contains a dangling effect target");

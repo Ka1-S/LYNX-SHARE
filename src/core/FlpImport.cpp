@@ -12,6 +12,7 @@
 
 #include "core/Fpc.h"
 #include "core/FruitySlicer.h"
+#include "core/FruitySlicer2.h" // round 190zk-C
 
 #include "core/Dvs.h"
 #include "core/FlExtraFx.h"
@@ -375,6 +376,12 @@ std::optional<std::pair<int, int>> flRawRange (flp::ControlId id, const std::str
 {
     const auto p = id.param();
 
+    // round 190zh: the global controls FL's setter maps on their knobs' ranges (FLEngine 0x1046a70)
+    if (id.raw == flp::ControlId::mainSwing)
+        return std::pair { 0, 128 };
+    if (id.raw == flp::ControlId::mainPitch)
+        return std::pair { -1200, 1200 };
+
     if (id.isChannel())
     {
         if (p == 0 || p == 1) // volume 0..12800 (10000 = default), pan 0..12800 (6400 = centre)
@@ -400,6 +407,11 @@ std::optional<std::pair<int, int>> flRawRange (flp::ControlId id, const std::str
             return std::pair { -64, 64 };
         if (p == 0x1F01) // slot dry/wet
             return std::pair { 0, 12800 };
+        if (p == flp::ControlId::mixerSlotOn) // (round 190zh: the slot's switch)
+            return std::pair { 0, 1 };
+        // round 190zh: the track EQ (REA_rodada6 §1.1): gains −1800…1800, frequencies and widths 0…65536
+        if (p >= flp::ControlId::mixerEqBase && p < flp::ControlId::mixerEqBase + 24 && (p - flp::ControlId::mixerEqBase) % 8 < 3)
+            return (p - flp::ControlId::mixerEqBase) / 8 == 0 ? std::pair { -1800, 1800 } : std::pair { 0, 65536 };
         // issue #253 (round 190oq): a route's level (0x2000 + destination, 0 = Master), on the fader's 0…16000 like the
         // static route levels read below
         if (p >= flp::ControlId::mixerSendBase && p < flp::ControlId::mixerSendBase + maxMixerTracks)
@@ -554,6 +566,17 @@ AutomationTarget automationTargetFor (flp::ControlId id, const std::map<int, int
         t.kind = AutomationTargetKind::tempo;
         return t;
     }
+    // round 190zh (a324c5): the main swing and the master pitch (their clips played nothing)
+    if (id.raw == flp::ControlId::mainSwing)
+    {
+        t.kind = AutomationTargetKind::swing;
+        return t;
+    }
+    if (id.raw == flp::ControlId::mainPitch)
+    {
+        t.kind = AutomationTargetKind::masterPitch;
+        return t;
+    }
 
     if (id.isChannel())
     {
@@ -597,6 +620,18 @@ AutomationTarget automationTargetFor (flp::ControlId id, const std::map<int, int
         {
             t.kind = AutomationTargetKind::effectMix;
             t.slot = id.slot();
+        }
+        else if (p == flp::ControlId::mixerSlotOn) // round 190zh (a324c5): the slot's on / off switch (its clips played nothing)
+        {
+            t.kind = AutomationTargetKind::effectEnabled;
+            t.slot = id.slot();
+        }
+        // round 190zh (a324c5): the track EQ's gains, frequencies and widths (0x1FD0 + quantity · 8 + band; FL ignores the
+        // slot field here, REA_rodada6 §1.1)
+        else if (p >= flp::ControlId::mixerEqBase && p < flp::ControlId::mixerEqBase + 24 && (p - flp::ControlId::mixerEqBase) % 8 < 3)
+        {
+            t.kind = AutomationTargetKind::mixerEq;
+            t.param = fltarget::eqParam ((p - flp::ControlId::mixerEqBase) / 8, (p - flp::ControlId::mixerEqBase) % 8);
         }
         else if (p == flp::ControlId::mixerVolume)
             t.kind = AutomationTargetKind::mixerVolume;
@@ -1642,6 +1677,10 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         // Slicex: its own engine on FL's state (round 190l, core/SlicexInstrument.h); the sampler on the slices below
         // stays as the fallback
         const auto slicexExact = lowercase (c.pluginName) == "slicex" && slicex::importChannel (def, c.pluginState, existing, options.saveEmbedded);
+        // Round 190zk-C: Fruity Slicer 2 on LYNX's Fruity Slicer engine (core/FruitySlicer2.h; what it approximates goes to the report)
+        std::vector<std::string> slicer2Notes;
+        const auto slicer2 = lowercase (c.pluginName) == "fruity slicer 2"
+                             && fslicer2::importChannel (def, c.pluginState, existing, options.saveEmbedded, options.sampleFrames, &slicer2Notes);
 
         // Fruity Slicer / Slicex: sampler with the slices (slice i plays on key 60 + i, at the sample's pitch)
         {
@@ -2720,6 +2759,13 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
 
             if (plugin.empty())
                 r.missingSamples += ! c.samplePath.empty() && def.samplePath.empty() ? 1 : 0;
+            else if (slicer2) // (round 190zk-C)
+            {
+                std::string what = "Fruity Slicer 2 (played by LYNX's Fruity Slicer";
+                for (std::size_t k = 0; k < slicer2Notes.size(); ++k)
+                    what += (k == 0 ? "; approximated: " : ", ") + slicer2Notes[k];
+                ++r.approximated[what + ")"];
+            }
             else if (plugin == "3x osc" || ((plugin == "directwave" || plugin == "fl keys") && ! def.zones.empty())
                      || ((plugin == "fruity slicer" || plugin == "slicex") && ! def.samplePath.empty())
                      || (plugin == "fpc" && ! drumKits.empty() && drumKits.back().first == (int) song.channels.size()))
@@ -4111,7 +4157,9 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                 target.kind = AutomationTargetKind::none;
         }
 
-        if (target.kind == AutomationTargetKind::effectParam || target.kind == AutomationTargetKind::effectMix)
+        // (round 190zh: the slot's switch too)
+        if (target.kind == AutomationTargetKind::effectParam || target.kind == AutomationTargetKind::effectMix
+            || target.kind == AutomationTargetKind::effectEnabled)
         {
             const auto found = effectSlotMap.find ({ target.index, target.slot });
             if (found == effectSlotMap.end())
@@ -4120,6 +4168,21 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
             {
                 target.slot = found->second.first;
                 const auto& fx = song.mixer[(std::size_t) target.index].effects[(std::size_t) target.slot];
+                // round 190zh: a slot LYNX plays as several devices (a Patcher chain, a converted Love Philter) has no one
+                // switch: its clip stays unbound, as before, and the report says so
+                if (target.kind == AutomationTargetKind::effectEnabled)
+                {
+                    auto devices = (int) song.mixer[(std::size_t) target.index].effects.size() - target.slot;
+                    for (const auto& [key, value] : effectSlotMap)
+                        if (key.first == target.index && value.first > target.slot)
+                            devices = std::min (devices, value.first - target.slot);
+                    if (devices > 1)
+                    {
+                        target.kind = AutomationTargetKind::none;
+                        if (options.report != nullptr)
+                            ++options.report->notReproduced["Automation clips: the on / off switch of a slot played as several devices"];
+                    }
+                }
 
                 if (target.kind == AutomationTargetKind::effectParam && found->second.second == "Fruity Love Philter"
                     && fx.kind != EffectKind::lovePhilter)
@@ -4357,6 +4420,21 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
                             break;
                         }
                 }
+                // ... and round 190zf (issue #510's song-start values, 190zb's decision 1): every other Sytrus parameter FL's
+                // ProcessParam takes (FL's k, its measured raw range) into the int of the state it lives in, found by a walk
+                // of the state (sytrus::setFlParam). FL hands these values to the plugin before the song plays, so the state
+                // FL plays from has them. (FL's demos save each such value equal to the state's own: no demo changes.)
+                else if (target.kind == AutomationTargetKind::channelParam && target.index >= 0 && target.index < (int) song.channels.size()
+                         && song.channels[(std::size_t) target.index].instrument == InstrumentKind::sytrus && target.param >= 0
+                         && target.param < 0x1000)
+                    if (const auto range = flgen::rawRange ("Sytrus", target.param))
+                    {
+                        auto& state = song.channels[(std::size_t) target.index].pluginState;
+                        const auto raw = std::clamp ((int) c.value, range->first, range->second);
+                        if (sytrus::flParamValue (state, target.param) != std::optional<int> (raw)
+                            && sytrus::setFlParam (state.edit(), target.param, raw) && options.report != nullptr)
+                            ++options.report->converted["Sytrus: song-start value of a parameter"];
+                    }
                 const auto value = convert (c.value);
                 if (target.kind == AutomationTargetKind::tempo)
                     initialTempo = value; // (applied at the end: the audio clips' millisecond offsets use the file's tempo)

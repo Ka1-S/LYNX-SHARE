@@ -81,6 +81,9 @@ public:
     void prepare (double sampleRate);
     // stereo, in place
     void process (float* left, float* right, int n) noexcept;
+    // Round 190zk (H1): the sleep in silence (HardcoreFx.cpp): n samples of zeros of an engine that has heard only
+    // zeros since its prepare, when no pedal is at work and the level glides have stopped; false: run process()
+    bool rest (int n) noexcept;
 
     struct Impl;
 

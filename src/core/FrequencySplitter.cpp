@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "core/Denormals.h"
+#include "core/FxSleep.h"
 #include "core/ParametricEqLinear.h"
 
 // bit-exactness needs every product and sum rounded on its own (no fused multiply-add)
@@ -728,6 +729,38 @@ void Engine::process (const float* inL, const float* inR, float* const* out, int
     }
 }
 
+// Round 190zk (H1): why rest() is exact. After reset() every crossover, all-pass, delay line, history and convolver
+// buffer holds +0 (a linear-phase convolver's block of zeros adds +0 to its accumulator of +0), so with zeros in every
+// band and output is 0 whatever the gains. What moves with time alone: the gain glides (tested at their fixed point)
+// and, in linear-phase mode, the history and delay positions and the convolvers' positions in their blocks (only the
+// steady set steps once the fade-in is over; while it runs, or a new response is pending, the block runs).
+bool Engine::rest (int n) noexcept
+{
+    const ScopedFlushDenormals ftz; // as process()
+    auto& m = *impl;
+    if (n <= 0 || m.dirty)
+        return false;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float g = (m.target[(std::size_t) i] - m.gain[(std::size_t) i]) * m.smooth + m.gain[(std::size_t) i];
+        if (std::memcmp (&g, &m.gain[(std::size_t) i], sizeof (float)) != 0)
+            return false;
+    }
+    if (m.mode != 1)
+        return true;
+    if (m.fadePos < m.fadeLength || m.n <= 0)
+        return false;
+    m.histPos = (int) (((long long) m.histPos + n) % m.n);
+    m.delayPos = (m.delayPos + n) & 0xffff;
+    const int set = m.active == 0 ? 1 : 0;
+    for (int k = 0; k < (m.twoBands ? 1 : 2); ++k)
+    {
+        auto& c = m.conv[(std::size_t) (2 * set + k)];
+        c.pos = (int) (((long long) c.pos + n) % c.hop);
+    }
+    return true;
+}
+
 // --------------------------------------------------------------------------------------------------- the effect
 
 namespace
@@ -750,11 +783,18 @@ public:
         rate = sr;
         engine.prepare (sr);
         engine.reset (true);
+        restGuard.prepare (sr); // round 190zk
     }
-    void reset() noexcept override { engine.reset (true); }
+    void reset() noexcept override { engine.reset (true); restGuard.reset(); /* round 190zk */ }
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
+        // Round 190zk (H1): asleep in silence, bit for bit (core/FxSleep.h): after the Guard's hold of zeros with these
+        // settings, Engine::rest() advances what moves with time alone (or says the block must run); the buffer holds
+        // the zeros process() would write (the bands' sum, or the selected sends added to zeros)
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0);
+        if (restPass.skip() && applied && engine.rest (n))
+            return;
         if (! applied || std::memcmp (last.data(), params.data(), sizeof (float) * engineParams) != 0)
         {
             const bool first = ! applied;
@@ -815,6 +855,7 @@ private:
     EffectParams expected {};
     bool hasExpected = false;
     Engine engine;
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h (reset (true) clears every state)
     std::array<float, engineParams> last {};
     bool applied = false;
     std::array<std::vector<float>, 8> bands;

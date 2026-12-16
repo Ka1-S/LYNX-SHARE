@@ -1242,6 +1242,8 @@ int trackFor (const Song& song, const AutomationTarget& target)
         case AutomationTargetKind::mixerVolume:
         case AutomationTargetKind::mixerPan:
         case AutomationTargetKind::mixerStereo: // (round 190zc)
+        case AutomationTargetKind::effectEnabled: // (round 190zh)
+        case AutomationTargetKind::mixerEq:
         case AutomationTargetKind::effectParam:
         case AutomationTargetKind::effectMix:
         case AutomationTargetKind::mixerSend:
@@ -1250,6 +1252,8 @@ int trackFor (const Song& song, const AutomationTarget& target)
         case AutomationTargetKind::none:
         case AutomationTargetKind::tempo:
         case AutomationTargetKind::crossfader: // (round 190kc)
+        case AutomationTargetKind::masterPitch: // (round 190zh)
+        case AutomationTargetKind::swing:
             break;
     }
     if (channel >= 0)

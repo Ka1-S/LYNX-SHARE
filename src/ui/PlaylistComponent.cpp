@@ -151,6 +151,7 @@
 #include "ui/ChordLane190pf.h"   // round 190pf (P13: the Chord lane)
 #include "ui/SmartTempo190pf.h"  // round 190pf (P12: Smart Tempo)
 #include "core/LoopAnalysis.h" // round 190kx
+#include "core/KeyDetect.h"    // round 190zk-C
 #include "core/TrackClips.h" // round 190ne
 #include "core/SliceExtras.h" // round 190st (#339, #340)
 #include "core/PlaylistMouseExtras.h" // round 190xm (#439, #477, #484, #488-#490)
@@ -6026,6 +6027,12 @@ float PlaylistComponent::simpleAutoCurrent (const AutomationTarget& target) cons
         case AutomationTargetKind::mixerVolume: return m.volume;
         case AutomationTargetKind::mixerPan: return juce::jlimit (0.0f, 1.0f, (m.pan + 1.0f) * 0.5f);
         case AutomationTargetKind::mixerStereo: return juce::jlimit (0.0f, 1.0f, (m.stereo + 1.0f) * 0.5f); // (round 190zc)
+        case AutomationTargetKind::mixerEq: // (round 190zh: Song::targetValue's reading)
+        case AutomationTargetKind::effectEnabled:
+        {
+            const auto v = song.targetValue (target);
+            return v >= 0.0f ? v : 0.5f;
+        }
         case AutomationTargetKind::effectParam:
             if (target.slot >= 0 && target.slot < (int) m.effects.size() && target.param >= 0 && target.param < maxEffectParams)
                 return m.effects[(std::size_t) target.slot].params[(std::size_t) target.param];
@@ -13957,7 +13964,14 @@ void PlaylistComponent::addKeyFollowItems (juce::PopupMenu& menu, int index, con
             ui::postHint ({ tr ("Detecting the loop's key..."), {}, false, false });
             juce::Thread::launch ([safe = juce::Component::SafePointer<PlaylistComponent> (this), sample, channel, path] {
                 const auto d = loopanalysis::detectKey (*sample);
-                juce::MessageManager::callAsync ([safe, d, channel, path] {
+                // round 190zk-C (ledger D-keyDetect:4.0:b54724): how sure, and the neighbours a listener would also consider
+                std::vector<keydetect::Alternative> alts;
+                if (d.key)
+                {
+                    const features::Mono all { sample->leftData(), sample->isStereo() ? sample->rightData() : nullptr, sample->frames(), sample->sampleRate };
+                    alts = keydetect::alternatives (keydetect::detect (all), *d.key);
+                }
+                juce::MessageManager::callAsync ([safe, d, channel, path, alts] {
                     if (safe == nullptr)
                         return;
                     auto& song = safe->engine.getSong();
@@ -13970,7 +13984,15 @@ void PlaylistComponent::addKeyFollowItems (juce::PopupMenu& menu, int index, con
                     }
                     const auto key = *d.key;
                     safe->engine.editSong ([channel, key] (Song& s) { keyfollow::setLoopKey (s, channel, key, 2); });
-                    ui::postHint ({ tr ("Loop key"), juce::String (projectkey::rootName (key.root)) + " " + (key.minor ? tr ("minor") : tr ("major")), false, false });
+                    juce::String text = juce::String (projectkey::rootName (key.root)) + " " + (key.minor ? tr ("minor") : tr ("major"));
+                    if (! d.sure)
+                        text << "  (" << tr ("unsure") << ")";
+                    juce::StringArray also;
+                    for (const auto& a : alts)
+                        also.add (juce::String (projectkey::rootName (a.key.root)) + " " + (a.key.minor ? tr ("minor") : tr ("major")));
+                    if (! also.isEmpty())
+                        text << "  " << tr ("Also possible: {0}", { also.joinIntoString (", ") });
+                    ui::postHint ({ tr ("Loop key"), text, false, false }, 5000);
                 });
             });
         });

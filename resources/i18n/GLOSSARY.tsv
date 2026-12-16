@@ -422,3 +422,4 @@ Dry	zh-Hans	干
 Dry	zh-Hant	乾
 Dry	id	dry | kering
 Dry	nl	dry | droog | droge	round 190zc-T: Dutch adjective "droge" (het droge signaal) is the inflected form of droog
+Delay	-	encoder delay	not this term (an MP3 encoder's start padding: latency, not the delay effect; 190zb's Gapless MP3)

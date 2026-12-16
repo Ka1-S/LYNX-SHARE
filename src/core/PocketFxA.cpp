@@ -145,6 +145,7 @@ public:
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         size = std::max (2, (int) (fs * 0.01));
         buf.assign ((std::size_t) size, 0.0f);
+        restGuard.prepare (fs); // round 190zk
         reset();
     }
     void reset() noexcept override
@@ -153,11 +154,21 @@ public:
         w = 0;
         ph1 = 0.62f;
         ph2 = 0.1f;
+        restGuard.reset(); // round 190zk
     }
+    // Round 190zk (exact sleep, core/FxSleep.h): the ring holds the +0 sums it was given since reset() cleared it, so
+    // both taps read (1 − f) · +0 + f · +0 = +0 (f >= 0) and each output is +0 + (+0) · mix = +0, whatever the sines
+    // do. A skipped block carries on the two LFO phases and the write index with the loop's own steps (rest).
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
         if (buf.empty())
             prepare (fs);
+        fxsleep::Pass restPass (restGuard, left, right != nullptr ? right : left, n, p, 0.0); // (mono: the left twice)
+        if (restPass.skip())
+        {
+            rest (n, p);
+            return;
+        }
         const auto rate = p[0] * p[0] * 4.0f + 0.2f;
         const auto d = p[1] * 0.35999998f + 0.040000003f;
         const auto cross = 1.0f - p[2];
@@ -196,10 +207,29 @@ public:
     }
 
 private:
+    // round 190zk: process() of n samples of zeros, without the audio (the same increments and steps)
+    void rest (int n, const EffectParams& p) noexcept
+    {
+        const auto rate = p[0] * p[0] * 4.0f + 0.2f;
+        const auto inc1 = (float) ((double) rate * (1.0 / fs));
+        const auto inc2 = (float) ((double) (rate + 0.1f) * (1.0 / fs));
+        for (int i = 0; i < n; ++i)
+        {
+            if (w >= size)
+                w = 0;
+            ph1 += inc1;
+            ph2 += inc2;
+            ph1 = ph1 - (float) (int) ph1;
+            ph2 = ph2 - (float) (int) ph2;
+            ++w;
+        }
+    }
+
     double fs = 44100.0;
     int size = 441, w = 0;
     float ph1 = 0.62f, ph2 = 0.1f;
     std::vector<float> buf;
+    fxsleep::Guard restGuard; // round 190zk
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -364,6 +394,7 @@ public:
         for (auto& d : side)
             d.assign ((std::size_t) sizeD, 0.0f);
         last[0] = -1.0f; // coefficients again at this rate
+        restGuard.prepare (fs); // round 190zk
         reset();
     }
     void reset() noexcept override
@@ -375,6 +406,7 @@ public:
         z = 0.0f;
         cL = cR = -1.0f;
         grid.reset();
+        restGuard.reset(); // round 190zk
     }
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / (double) ppq; }
     void setPlaying (bool on) noexcept override { playing = on; }
@@ -385,6 +417,17 @@ public:
             prepare (fs);
         if (right == nullptr)
             return;
+        // Round 190zk (exact sleep, core/FxSleep.h): with zeros in, the Haas line, the side delays and the focus filter
+        // hold +0 (the filter step ends in flush; r + s · −str is +0 + −0 = +0), so each output is +0 or +0 · gain; what
+        // moves is carried on by restRun with run()'s steps, per call on the tick grid: the write indices and the
+        // balance's glide. reset() clears the lines and the filter.
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm);
+        if (restPass.skip())
+        {
+            const auto block = grid.begin (playing ? songBeats : -1.0, bpm, fs, n);
+            block.forEach ([&] (int, int m, double, bool) { restRun (m); });
+            return;
+        }
         update (p);
         const auto block = grid.begin (playing ? songBeats : -1.0, bpm, fs, n);
         block.forEach ([&] (int at, int m, double, bool) { run (left + at, right + at, m); });
@@ -487,7 +530,29 @@ private:
         if (std::abs (cR - gR) < 0.001f)
             cR = gR;
     }
+    // round 190zk: run() of n samples of zeros, without the audio
+    void restRun (int n) noexcept
+    {
+        if (cL < 0.0f)
+            cL = gL;
+        if (cR < 0.0f)
+            cR = gR;
+        const auto moving = cL != gL || cR != gR;
+        if (gainOn && moving)
+            for (int i = 0; i < n; ++i)
+            {
+                cL = (gL - cL) * 0.01f + cL;
+                cR = (gR - cR) * 0.01f + cR;
+            }
+        wH = (wH + n) % sizeH; // (++wH, back to 0 at sizeH, once per sample)
+        wD = (wD + n) % sizeD;
+        if (std::abs (cL - gL) < 0.001f)
+            cL = gL;
+        if (std::abs (cR - gR) < 0.001f)
+            cR = gR;
+    }
 
+    fxsleep::Guard restGuard; // round 190zk
     double fs = 44100.0, songBeats = -1.0;
     bool playing = true;
     int sizeH = 2205, sizeD = 1102, wH = 0, wD = 0;

@@ -32,6 +32,7 @@
 #include "engine/AudioEngine.h"
 #include "ui/AudioToMidi.h"
 #include "ui/FlMods.h"
+#include "ui/HintBar.h" // round 190zk-C
 #include "ui/I18n.h"
 #include "ui/PlaylistComponent.h"
 #include "ui/SimpleLook.h"
@@ -527,20 +528,30 @@ public:
         repaint();
     }
 
-    void detectFromAudio (int clipIndex)
+    // round 190zk-C (ledger D-chordTools:4.0:5692c0): a chord per bar, half bar (the default, as before) or beat, as for
+    // the notes; the hint then says how much of the clip got no clear chord (those steps stay empty)
+    void detectFromAudio (int clipIndex, chordlane::Resolution resolution = chordlane::Resolution::halfBar)
     {
         juce::Component::SafePointer<ChordLaneView> self (this);
-        detectClipNotes (engine, clipIndex, [self] (std::vector<chordlane::TimedNote> notes, std::int64_t from, std::int64_t to) {
+        detectClipNotes (engine, clipIndex, [self, resolution] (std::vector<chordlane::TimedNote> notes, std::int64_t from, std::int64_t to) {
             if (self == nullptr)
                 return;
-            const auto found = chordlane::detect (self->engine.getSong(), notes, from, to, chordlane::Resolution::halfBar, 0.5);
+            const auto found = chordlane::detect (self->engine.getSong(), notes, from, to, resolution, 0.5);
             if (found.empty())
             {
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Chord lane"), tr ("No chords were found in this audio."));
                 return;
             }
+            std::int64_t covered = 0;
+            for (const auto& c : found)
+                covered += std::max<std::int64_t> (0, c.end() - c.start);
+            const auto unsure = to > from ? juce::roundToInt (100.0 * (1.0 - (double) covered / (double) (to - from))) : 0;
             self->engine.editSong ([from, to, found] (Song& s) { chordlane::write (s, from, to, found); });
             self->repaint();
+            ui::postHint ({ tr ("{0} chords detected", { juce::String ((int) found.size()) }),
+                            unsure > 0 ? tr ("{0} % of the clip had no clear chord: left empty", { juce::String (juce::jlimit (0, 100, unsure)) }) : juce::String(),
+                            false, false },
+                          5000);
         });
     }
 
@@ -558,7 +569,15 @@ public:
         detect.addItem (tr ("A chord per beat"), [this] { detectFromNotes (chordlane::Resolution::beat); });
         menu.addSubMenu (tr ("Detect chords from the notes"), detect);
         const auto audio = selectedOf (ClipKind::audio);
-        menu.addItem (tr ("Detect chords from the selected audio clip"), audio.size() == 1, false, [this, clip = audio.empty() ? -1 : audio.front()] { detectFromAudio (clip); });
+        {
+            // round 190zk-C: the resolution, as for the notes (half a bar: the default the palette's action uses)
+            juce::PopupMenu fromAudio;
+            const auto clip = audio.empty() ? -1 : audio.front();
+            fromAudio.addItem (tr ("A chord per bar"), [this, clip] { detectFromAudio (clip, chordlane::Resolution::bar); });
+            fromAudio.addItem (tr ("A chord per half bar"), [this, clip] { detectFromAudio (clip, chordlane::Resolution::halfBar); });
+            fromAudio.addItem (tr ("A chord per beat"), [this, clip] { detectFromAudio (clip, chordlane::Resolution::beat); });
+            menu.addSubMenu (tr ("Detect chords from the selected audio clip"), fromAudio, audio.size() == 1);
+        }
         menu.addItem (tr ("Chords from the key regions"), [this] {
             const auto [from, to] = workRange();
             const auto found = chordlane::fromKeyRegions (engine.getSong(), from, std::max (to, from + engine.getSong().barAt (from).length));

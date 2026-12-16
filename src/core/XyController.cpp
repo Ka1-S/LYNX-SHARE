@@ -257,8 +257,22 @@ public:
     void step (const EffectParams& params, int n, double bpm) noexcept
     {
         mover.step (params, kind, (double) n / rate, bpm);
+        // round 190zk (B-XYZController): output() is a function of the settings and the position alone; worked out again
+        // only when either moved (a resting controller paid its curve maths every block)
+        const auto sameParams = shaped && std::memcmp (shapedParams.data(), params.data(), sizeof (EffectParams)) == 0;
+        if (! sameParams)
+            shapedParams = params;
         for (int a = 0; a < axesOf (kind); ++a)
-            outputs[(std::size_t) a].store (output (kind, params, a, mover.position[(std::size_t) a]), std::memory_order_relaxed);
+        {
+            const auto pos = mover.position[(std::size_t) a];
+            if (! sameParams || ! (pos == shapedPosition[(std::size_t) a]) || std::signbit (pos) != std::signbit (shapedPosition[(std::size_t) a]))
+            {
+                shapedPosition[(std::size_t) a] = pos;
+                shapedOutput[(std::size_t) a] = output (kind, params, a, pos);
+            }
+            outputs[(std::size_t) a].store (shapedOutput[(std::size_t) a], std::memory_order_relaxed);
+        }
+        shaped = true;
         for (int a = 0; a < axesOf (kind); ++a)
             positions[(std::size_t) a].store ((float) mover.position[(std::size_t) a], std::memory_order_relaxed);
     }
@@ -280,6 +294,11 @@ private:
     std::array<std::atomic<float>, 3> outputs {}, positions {};
     std::array<std::vector<CurvePoint>, 3> input;
     EffectParams targets {};
+    // round 190zk: the last outputs worked out, and what they were worked out from (step)
+    bool shaped = false;
+    EffectParams shapedParams {};
+    std::array<double, 3> shapedPosition {};
+    std::array<float, 3> shapedOutput {};
 };
 
 std::int32_t i32At (const std::vector<std::uint8_t>& d, std::size_t at) noexcept

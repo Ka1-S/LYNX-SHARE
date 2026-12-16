@@ -181,16 +181,20 @@ TEST (formats190zb_flp_export_writes_controller_links)
         FlpImportOptions options;
         options.fileExists = [] (const std::string&) { return true; };
         const auto song = importFlp (flp::parseProject (formats190zb::readFile (entry.path())), options);
-        int live = 0;
+        // (round 190zk: since round 190zh's slot on / off target, the project's two Control Surface buttons on insert 2's
+        // slots are live links too; the export leaves a Control Surface's links out, as written above: 5 from the Envelope
+        // Controller, 2 Control Surface ones)
+        int live = 0, surface = 0;
         for (const auto& a : song.automations)
-            live += a.isLive() ? 1 : 0;
-        CHECK (live == 5);
+            if (a.isLive())
+                (a.source.channel >= 0 ? live : surface) += 1;
+        CHECK (live == 5 && surface == 2);
         flpexport::Options eo;
         flpexport::Report er;
         const auto out = flp::parseProject (flpexport::exportFlp (song, eo, er));
         CHECK (out.controllerLinks.size() == 5);
         for (const auto& d : er.dropped)
-            CHECK (d.find ("a live controller link") == std::string::npos);
+            CHECK (d.find ("a live controller link") == std::string::npos || d.find ("Control Surface") != std::string::npos);
         const auto back = importFlp (out, options);
         int again = 0;
         for (const auto& a : back.automations)

@@ -85,6 +85,28 @@ struct LrSplit
             hi = -hi;
     }
 
+   #if LYNX_BIQUAD_SSE2
+    // Round 190zk: run() / allpass() on both channels at once (lanes 0 and 1: channel 0 and 1), the same operations
+    void run2 (__m128 x, __m128& lo, __m128& hi) noexcept
+    {
+        lo = x;
+        hi = x;
+        for (int k = 0; k < sections; ++k)
+        {
+            lo = lp[(std::size_t) k].process2 (lo);
+            hi = hp[(std::size_t) k].process2 (hi);
+        }
+        if (flip)
+            hi = _mm_xor_ps (hi, _mm_set1_ps (-0.0f));
+    }
+    __m128 allpass2 (__m128 x) noexcept
+    {
+        __m128 lo, hi;
+        run2 (x, lo, hi);
+        return _mm_add_ps (lo, hi);
+    }
+   #endif
+
     // the split's all-pass (low + high), for keeping the other bands in phase
     float allpass (float x, int channel) noexcept
     {

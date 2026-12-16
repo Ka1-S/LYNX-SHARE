@@ -1,5 +1,7 @@
 #include "core/FruityPhaser.h"
 
+#include "core/FxSleep.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -242,20 +244,47 @@ void Engine::render (const float* in, float* out, int n) noexcept
     }
 }
 
+void Engine::rest (int n) noexcept
+{
+    // render: phaseR = phaseL + offset at its start, then both step by inc per sample (wrapping 32-bit sums: n steps
+    // are n · inc at once, and phaseR ends at the new phaseL + offset)
+    auto& s = *d;
+    const auto inc = (std::int32_t) roundEven ((double) (s.rate * s.scale));
+    s.phaseL = (std::int32_t) ((std::uint32_t) s.phaseL + (std::uint32_t) inc * (std::uint32_t) n);
+    s.phaseR = wrapAdd (s.phaseL, s.stereoOffset());
+}
+
 namespace
 {
 class PhaserEffect final : public Effect
 {
 public:
-    void prepare (double sampleRate) noexcept override { engine.setRate ((int) std::lround (sampleRate)); }
+    void prepare (double sampleRate) noexcept override
+    {
+        engine.setRate ((int) std::lround (sampleRate));
+        restGuard.prepare (sampleRate); // round 190zk
+    }
     void reset() noexcept override
     {
         engine.reset();
         primed = false;
+        restGuard.reset(); // round 190zk
     }
     void setEngineRev (int rev) noexcept override { engineRev = rev; }
+    // Round 190zk (exact sleep, core/FxSleep.h): with zeros in, every all-pass state holds +0 whatever the LFO sets as
+    // coefficient (c · (+0 − +0) is ±0, plus the +0 held input or output gives +0; the dry-wet sum of +0s is +0, and the
+    // feedback +0 · fb is added to +0): nothing glides, so a block after the hold only moves the LFO phases, which a
+    // skipped block carries on (Engine::rest, per 512-sample render call as process runs them). reset() clears all
+    // (all-passes, phases, the pre-roll runs again on the next block).
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0);
+        if (restPass.skip())
+        {
+            for (int o = 0; o < n; o += 512)
+                engine.rest (std::min (512, n - o));
+            return;
+        }
         const auto s = fromParams (params.data());
         for (int i = 0; i < phaserfx::params; ++i)
             if (s[(std::size_t) i] != engine.param (i))
@@ -295,6 +324,7 @@ private:
     std::array<float, 1024> buf {};
     int engineRev = 0;
     bool primed = false;
+    fxsleep::Guard restGuard; // round 190zk
 };
 } // namespace
 

@@ -34,6 +34,17 @@ struct Onset
 // Onsets of `audio` (ascending frames; the first may be > 0). Empty for silence or when cancelled.
 std::vector<Onset> detect (const features::Mono& audio, const Options& options = {}, const features::Cancelled& cancelled = {});
 
+// Round 190zk-C (slice preview): detect() in two steps, so a dialog that moves the sensitivity picks again on the same
+// curve without computing it again. detect (a, o) == pick (a, curveOf (a, o), o), exactly. `options.flux` is read by
+// curveOf only; pick reads the rest.
+struct Curve
+{
+    features::Flux flux;
+    double scale = 0.0; // the mean of the curve's strongest 5 %; 0 = silence
+};
+Curve curveOf (const features::Mono& audio, const Options& options = {}, const features::Cancelled& cancelled = {});
+std::vector<Onset> pick (const features::Mono& audio, const Curve& curve, const Options& options = {});
+
 // The strongest `count` of `onsets`, in time order (a slicer with a fixed number of pads keeps the clearest hits
 // rather than the first ones).
 std::vector<Onset> strongest (std::vector<Onset> onsets, std::size_t count);

@@ -40,6 +40,8 @@ inline bool holds (const Chain& c, const AutomationTarget& t)
         case AutomationTargetKind::mixerVolume:
         case AutomationTargetKind::mixerPan:
         case AutomationTargetKind::mixerStereo: // (round 190zc)
+        case AutomationTargetKind::effectEnabled: // (round 190zh)
+        case AutomationTargetKind::mixerEq:
         case AutomationTargetKind::effectParam:
         case AutomationTargetKind::effectMix:
         case AutomationTargetKind::mixerSend:

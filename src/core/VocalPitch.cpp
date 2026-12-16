@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 #if (defined(__SSE__) || defined(_M_X64) || defined(__x86_64__) || defined(__aarch64__) || defined(_M_ARM64)) && ! defined(LYNX_BREATH_SCALAR)
@@ -16,6 +17,20 @@ namespace lynx::vocal
 namespace
 {
 constexpr double pi = 3.14159265358979323846;
+
+// round 190zk: every bit of the n floats is zero (+0.0f)
+bool zeroBits (const float* x, std::size_t n) noexcept
+{
+    std::uint32_t any = 0;
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        std::uint32_t u;
+        std::memcpy (&u, x + i, 4);
+        any |= u;
+    }
+    return any == 0;
+}
+
 
 #if LYNX_BREATH_SIMD
 // The exactly rounded square root of four floats. Not _mm_sqrt_ps on ARM64: with SSE2NEON_PRECISE_SQRT (core/Simd.h)
@@ -245,6 +260,79 @@ bool PitchDetector::push (float x) noexcept
     hopCount = 0;
     analyse();
     return true;
+}
+
+// Round 190zk. idle (n) is push (0.0f) n times, the same statements but the analysis: at a due estimate whose analysed
+// span (the window + tauMax + 1 decimated samples analyse() reads) holds one value v in every entry (every bit) and with
+// a threshold under 1, analyse()'s result is known: each lag's difference is (double) v − v = 0, so every sum is 0, diff
+// 1 everywhere, no dip under the threshold (found false), tau = tauMin, clarity 1 − 1 = +0, unvoiced, and it returns
+// before touching lastTau or the period; the level is the RMS of v (the same sum, in the same order); sinceVoiced counts
+// up to its cap; diff / lin / sums are scratch (every analysis writes what it reads first). Any other span runs
+// analyse() itself. So idle is exact from any state.
+// idleReady: what was heard is gone to under 1e-30 (both low-pass sections' states and the decimated history, finite)
+// and the gate is at least 1e-20. The sections are stable: their free response never exceeds ~10 times a unit state per
+// state component ([RUN] round 190zk, 2·10^6 steps from each unit state, 8 … 192 kHz: at most 9.62, at 192 kHz), so with
+// zeros in the history keeps values under 1e-27 for ever, every level stays under the gate and every estimate is
+// unvoiced (the caller may rely on that: a voiced estimate needs level > gate).
+bool PitchDetector::idleReady() const noexcept
+{
+    constexpr float tiny = 1.0e-30f;
+    if (! (gate >= 1.0e-20f))
+        return false;
+    for (const auto& b : lp)
+        if (! (std::abs (b.z1) <= tiny) || ! (std::abs (b.z2) <= tiny))
+            return false;
+    for (const auto v : deci)
+        if (! (std::abs (v) <= tiny))
+            return false;
+    return true;
+}
+
+int PitchDetector::idle (int n) noexcept
+{
+    constexpr auto dm = maxDecimated - 1;
+    int estimates = 0;
+    for (int i = 0; i < n; ++i)
+    {
+        // push (0.0f)
+        auto y = lp[1].run (lp[0].run (0.0f));
+        if (! std::isfinite (y))
+        {
+            reset();
+            y = 0.0f;
+        }
+        full[(std::size_t) (written & (maxFull - 1))] = y;
+        ++written;
+        if (++phase < dec)
+            continue;
+        phase = 0;
+        deci[(std::size_t) (writtenDec & (maxDecimated - 1))] = y;
+        ++writtenDec;
+        if (++hopCount < hopDec || writtenDec < window + tauMax + 1)
+            continue;
+        hopCount = 0;
+        ++estimates;
+        // analyse(), or its result for a constant span
+        const auto base = writtenDec - (window + tauMax);
+        const auto v = deci[(std::size_t) (base & dm)];
+        bool constant = threshold < 1.0f;
+        for (int j = 1; j <= window + tauMax && constant; ++j)
+            constant = std::memcmp (&deci[(std::size_t) ((base + j) & dm)], &v, 4) == 0;
+        if (! constant)
+        {
+            analyse();
+            continue;
+        }
+        double energy = 0.0;
+        for (int j = 0; j < window; ++j)
+            energy += (double) v * v;
+        est.level = (float) std::sqrt (energy / window);
+        est.clarity = std::clamp (1.0f - 1.0f, 0.0f, 1.0f);
+        est.voiced = false;
+        if (sinceVoiced < 1 << 20)
+            ++sinceVoiced;
+    }
+    return estimates;
 }
 
 void PitchDetector::analyse() noexcept
@@ -785,6 +873,76 @@ void Psola::process (const float* x, float* y, int channels) noexcept
         ws = 0.0f;
     }
 }
+// Round 190zk: process() of +0.0f with idleReady(): the input history gets +0.0f over +0.0f; the input's low-pass steps
+// as in process() (mono = +0, idle() runs that step and writes its history); placeMarks() places only unvoiced marks
+// (voiced is false) and reads that history only for voiced ones; every grain is unvoiced whichever mark is nearest (no
+// mark, or an unvoiced one: f = r = 1, ha = hs = unvoicedHop, gain 1), reads +0.0f (readIn's Hermite of zeros is +0)
+// and adds w·(+0) to accumulators holding +0 (no change), so only its summed window `wsum` and the schedule (nextSynth,
+// lastVoiced) move; each output sample's slot is +0 and its wsum is cleared. idle() runs that schedule as process()
+// does and the window sums only for the output samples after the span: the others are cleared at their own output
+// inside the span (their value is then read by nothing: the output is +0.0f whatever the normalisation).
+bool Psola::idleReady() const noexcept
+{
+    if (voiced || unvoicedShift)
+        return false;
+    for (int k = 0; k < markCount; ++k)
+        if (marks[(std::size_t) ((markHead + k) % maxMarks)].voiced)
+            return false;
+    for (int c = 0; c < 2; ++c)
+        if (! zeroBits (in[c].data(), in[c].size()) || ! zeroBits (acc[c].data(), acc[c].size()))
+            return false;
+    return true;
+}
+
+void Psola::idle (int n) noexcept
+{
+    constexpr auto m = ringSize - 1;
+    const auto eEnd = now + n - 1 - delay; // the span's last output sample (input timeline)
+    for (int i = 0; i < n; ++i)
+    {
+        envZ += envCoef * (0.0f - envZ); // (process(): mono = +0)
+        if (! std::isfinite (envZ))
+            envZ = 0.0f;
+        env[(std::size_t) (now & m)] = envZ;
+        ++now;
+        placeMarks();
+
+        const auto e = now - 1 - delay;
+        const auto last = (double) (now - 1);
+        for (int guard = 0; guard < 64; ++guard)
+        {
+            if (nextSynth < (double) e - maxP)
+                nextSynth = (double) e;
+            if (nextSynth - 2.5 * maxP > (double) e)
+                break;
+            const auto f = 1.0;
+            const auto ha = (double) unvoicedHop;
+            const auto hs = ha / f;
+            const auto ts = nextSynth;
+            if (ts - hs > (double) e)
+                break;
+            if (ts + std::max (hs, ha) + 2.0 > last)
+                break;
+            const auto gain = (float) std::clamp (1.0, 0.25, 4.0);
+            const auto o0 = std::max<std::int64_t> ((std::int64_t) std::ceil (ts - hs), std::max (e, eEnd + 1));
+            const auto o1 = std::min<std::int64_t> ((std::int64_t) std::floor (ts + hs), e + ringSize - 1);
+            const auto invHs = 1.0 / hs;
+            for (auto o = o0; o <= o1; ++o)
+            {
+                const auto u = ((double) o - ts) * invHs;
+                if (u <= -1.0 || u >= 1.0)
+                    continue;
+                const auto w = gain * (float) (0.5 + 0.5 * std::cos (pi * u));
+                wsum[(std::size_t) (o & m)] += w;
+            }
+            nextSynth = ts + hs;
+            lastVoiced = false;
+        }
+        if (e >= 0)
+            wsum[(std::size_t) (e & m)] = 0.0f;
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Breath noise (round 190bb)
 

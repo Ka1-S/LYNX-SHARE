@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 #include "core/StateHandoff.h"
 
 // Bit-exactness with FL's plugin needs every float operation in the plugin's order and precision: no contraction into
@@ -968,6 +969,40 @@ struct Engine::Impl
         applyMatrix (work, out, n, r, true);
     }
 
+    // Round 190zk: process() of n frames of zeros with the audio state at rest (core/FxSleep.h): what moves with time
+    // alone, with process()'s own steps per bank — each line's read and write positions (one step per frame at the
+    // oversampled rate, wrapping at the line's end: the moved +0s leave the line +0) and the gain pattern's position
+    // (its per-block loop, segment by segment). The gain ramps stand at their targets; filters, half-band stages and
+    // lines hold +0 or zeros that never reach the output (the dry +0 · dry ends every output sum).
+    void rest (int n) noexcept
+    {
+        const int m = n << levels;
+        for (auto& bk : bank)
+        {
+            if (! bk.opt.enabled)
+                continue;
+            if (bk.hasLine)
+            {
+                bk.readPos = (bk.readPos + m) % bk.lineFrames;
+                bk.writePos = (bk.writePos + m) % bk.lineFrames;
+            }
+            if (! bk.table.empty())
+            {
+                const int len = (int) bk.table.size();
+                int left = m;
+                do
+                {
+                    while (bk.period <= bk.pos)
+                        bk.pos = bk.pos - bk.period;
+                    const int idx = (int) ((long long) std::nearbyint (bk.pos) % len);
+                    const int seg = std::min (len - idx, left);
+                    bk.pos = bk.pos + (double) seg;
+                    left -= seg;
+                } while (left > 0);
+            }
+        }
+    }
+
     void process (float* left, float* right, int n) noexcept
     {
         for (int i = 0; i < n; ++i)
@@ -1051,6 +1086,7 @@ void Engine::setTempo (double bpm)
 }
 
 void Engine::process (float* left, float* right, int n) noexcept { d->process (left, right, n); }
+void Engine::rest (int n) noexcept { d->rest (n); }
 
 // =====================================================================================================================
 
@@ -1087,11 +1123,32 @@ public:
     {
         rate = sampleRate;
         engine.reset();
+        restGuard.prepare (sampleRate); // round 190zk
     }
-    void reset() noexcept override { engine.reset(); }
+    void reset() noexcept override
+    {
+        engine.reset();
+        restGuard.reset(); // round 190zk (a new engine is made in the next block, which the guard never skips)
+    }
 
+    // Round 190zk (exact sleep, core/FxSleep.h): reset() drops the engine, so a clean Delay Bank has heard nothing and,
+    // with zeros in, its lines hold +0 (each write adds +0 or −0 to +0, the feedback read is flushed to +0) and every
+    // output sum ends in + in · dry = +0; nothing moves but each bank's line positions and gain-pattern position,
+    // which a skipped block carries on (Engine::rest, per engine block as below). New bank controls from the editor
+    // (acceptState's hand-off, not in the slot parameters) run the block.
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
+        std::array<int, stateControls> handed {};
+        const bool got = incoming.take (handed);
+        if (got)
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, left, right, n, params, bpm);
+        if (restPass.skip() && engine != nullptr)
+        {
+            for (int done = 0; done < n; done += block)
+                engine->rest (std::min (block, n - done));
+            return;
+        }
         bpm = bpm > 0.0 ? bpm : 120.0;
         int g[globalControls];
         for (int i = 0; i < globalControls; ++i)
@@ -1103,11 +1160,11 @@ public:
             engine = std::make_unique<Engine> (state, rate, bpm, block, true);
             tempo = bpm;
         }
-        if (std::array<int, stateControls> p {}; incoming.take (p))
+        if (got)
             for (int i = globalControls; i < automatable; ++i)
             {
-                state.p[(std::size_t) i] = p[(std::size_t) i];
-                engine->setControl (i, p[(std::size_t) i]);
+                state.p[(std::size_t) i] = handed[(std::size_t) i];
+                engine->setControl (i, handed[(std::size_t) i]);
             }
         for (int i = 0; i < globalControls; ++i)
             engine->setControl (i, g[i]);
@@ -1131,6 +1188,7 @@ private:
     State accepted; // the last state taken by acceptState (its thread only)
     StateHandoff<std::array<int, stateControls>> incoming;
     std::unique_ptr<Engine> engine;
+    fxsleep::Guard restGuard; // round 190zk
 };
 } // namespace
 

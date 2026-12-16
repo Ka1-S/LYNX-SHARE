@@ -73,6 +73,12 @@ public:
     void suspend() noexcept;                          // clears the delay lines, the linear-phase buffers and the high pass
     void process (float* left, float* right, int n) noexcept; // stereo, in place
     int latencySamples() const noexcept;              // 1536 in linear-phase mode, else 0
+    // Round 190zk (H1): the effect's sleep in silence (core/FxSleep.h), for an engine that has heard only exact zeros
+    // since it was made, after a hold of zeros in and out with the same settings: advances by n samples of zeros what
+    // moves with time alone (the delay times' and band gains' glides, the write and block positions) exactly as
+    // process() would. False (nothing changed: run process()) while a change is pending, a keep-pitch fade runs or a
+    // glide of the output stage has not stopped. MultibandDelayFx.cpp says why the rest stays put.
+    bool rest (int n) noexcept;
 
 private:
     struct Impl;

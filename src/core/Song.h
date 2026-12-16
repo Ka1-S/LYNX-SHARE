@@ -1157,7 +1157,13 @@ struct ChannelDef
     // translates back (core/FlGeneratorRanges.h). Before, an imported clip kept FL's number and moved another float
     // (FL's filter cutoff, 32, moved the first LFO's shape), and the export wrote LYNX's numbers as FL's. Nothing else
     // plays differently.
-    int engineRev = 19;
+    // 20 (round 190zf; Sytrus is round 190zb's decision D1): Sytrus plays FL's automation of its operators' volumes and its
+    // filters' cutoff / resonance / low, band and high gains (FL's ProcessParam numbers, FL's measured raw ranges) on the
+    // sounding voices, as FL's renders do (before: those clips and pattern events reached no control; LYNX's own test
+    // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
+    // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
+    // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
+    int engineRev = 22;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1538,7 +1544,13 @@ struct EffectSlot
     // changes; before: the read heads swept the line at up to ~10x its speed). Fruity PanOMatic's LFO and gain ramps
     // start one 512-frame FL call on (FL's mixer runs that call on silence before the song: its render test "Fruity
     // PanOMatic.flp" had LYNX's gain curve 512 samples late).
-    int engineRev = 19;
+    // 20 (round 190zf; 19 is round 190yz's: Lattice Mod's bounded tap glide, PanOMatic's LFO start): Vocodex's internal
+    // carrier starts its keys 16 samples into the synth's running time, as FL's renders have it (Helium, Old_school:
+    // the operators that follow the running time were 16 samples late); the round's other effect parity fixes under 20
+    // say so at their code ("Round 190zf (EffectSlot::engineRev 20)").
+    // 22 (round 190zk; 21 is round 190zj's): law 1 of LYNX's reverbs (Atrium, Epoch Verb, Foil Plate, Halo, Horizon) runs its tank without the
+    // 1e-18 offset (renders run with flush-to-zero), so a reverb that has heard nothing sleeps; the round's other fixes under 22 say so at their code.
+    int engineRev = 22;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
@@ -1963,6 +1975,10 @@ struct MixerTrack
     CrossfadeAssign crossfade = CrossfadeAssign::none;
     // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the insert's notes in the Notes window. Saved ("notes").
     std::string notes;
+    // Round 190zk (audit M-pdcReplan 31f7b4, issue #427): the insert's runtime identity (never saved, not compared), as a
+    // channel's or a slot's: a rebuild after inserts were put in, removed or moved finds each insert's running delay
+    // compensation and the renderer's state of it by this tag, not by its number
+    InstanceTag instance;
     bool operator== (const MixerTrack&) const = default; // (Online Sessions P2: entity comparison, round 169b)
 };
 
@@ -2114,8 +2130,66 @@ enum class AutomationTargetKind : std::uint8_t
     modulatorMacro,
     // index = mixer track: its stereo separation knob (round 190zc, audit C-automation a324c5; FL's 0x1FC2, ±64):
     // 0..1 = MixerTrack::stereo −1..1. New in 0.1.35: no older project holds it, so nothing they play changes
-    mixerStereo
+    mixerStereo,
+    // Round 190zh (audit C-automation a324c5, the rest of FL's mixer and global targets). Each is new in 0.1.35, so no
+    // older project holds one and nothing it plays changes (an .flp imported before kept such a clip without a target).
+    // The values are FL's: its setter maps a clip value v to min + Round (Round (v · 2^30) · 2^-30 · (max − min)), both
+    // Round to even (fltarget::raw below; REA_rodada190zh).
+    // index = mixer track, slot = effect slot: the slot's on / off switch (FL 0x1F00, 0…1: on above 0.5)
+    effectEnabled,
+    // index = mixer track, param = fltarget::eqParam (quantity · 3 + band): the track's built-in EQ (FL 0x1FD0 +
+    // quantity · 8 + band; gain −1800…1800 = ±18 dB, frequency and width 0…65536)
+    mixerEq,
+    // the toolbar's master pitch (FL 0x40000002, −1200…1200 cents; Song::masterPitch)
+    masterPitch,
+    // the main swing (FL 0x40000001, 0…128; Song::swing = raw / 128)
+    swing
 };
+
+// Round 190zh: FL's values for the automation targets above (and the conversions back for a knob's value)
+namespace fltarget
+{
+// FL's normalised setter (FLEngine 0x1046a70, every case under flag 0x20): the clip value as an integer of 2^30, then the
+// control's min + Round (that · 2^-30 · (max − min)); Round is to even (the tempo's law, REA_rodada190xg §3)
+inline int raw (float v, int lo, int hi) noexcept
+{
+    const auto clip = std::nearbyint ((double) std::clamp (v, 0.0f, 1.0f) * 1073741824.0);
+    return lo + (int) std::nearbyint (clip * ((double) (hi - lo) / 1073741824.0));
+}
+inline bool slotOn (float v) noexcept { return raw (v, 0, 1) > 0; } // (FL: on = 0 < raw)
+inline float masterPitchCents (float v) noexcept { return (float) raw (v, -1200, 1200); }
+inline float masterPitchValue (float cents) noexcept { return std::clamp ((cents + 1200.0f) / 2400.0f, 0.0f, 1.0f); }
+inline float swingAmount (float v) noexcept { return (float) raw (v, 0, 128) / 128.0f; }
+inline float swingValue (float swing) noexcept { return std::clamp (swing, 0.0f, 1.0f); }
+// the EQ: param = quantity · 3 + band (quantity 0 gain, 1 frequency, 2 width; band 0…2), FL's id 0x1FD0 + quantity · 8 + band
+constexpr int eqParams = 9;
+constexpr int eqParam (int quantity, int band) noexcept { return quantity * 3 + band; }
+constexpr bool eqValid (int param) noexcept { return param >= 0 && param < eqParams; }
+inline float eqGainDb (int raw) noexcept { return (float) std::clamp (raw * 0.01, -18.0, 18.0); } // (FlpImport's reading)
+inline float eqHz (int raw) noexcept { return (float) std::clamp (10.0 + 159.9 * (std::pow (101.0, raw / 65536.0) - 1.0), 10.0, 16000.0); }
+inline float eqWidth (int raw) noexcept { return (float) std::clamp (raw / 65536.0, 0.0, 1.0); }
+inline float eqValueOf (int param, int raw) noexcept
+{
+    return param / 3 == 0 ? eqGainDb (raw) : param / 3 == 1 ? eqHz (raw) : eqWidth (raw);
+}
+// a clip value's EQ quantity (dB, Hz or width)
+inline float eqFromValue (int param, float v) noexcept
+{
+    return eqValueOf (param, param / 3 == 0 ? raw (v, -1800, 1800) : raw (v, 0, 65536));
+}
+// the clip value of an EQ quantity (the knob's place, for a clip made from it)
+inline float eqToValue (int param, float x) noexcept
+{
+    double r = 0.0;
+    if (param / 3 == 0)
+        r = ((double) x * 100.0 + 1800.0) / 3600.0;
+    else if (param / 3 == 1)
+        r = std::log ((std::max ((double) x, 10.0) - 10.0) / 159.9 + 1.0) / std::log (101.0);
+    else
+        r = x;
+    return (float) std::clamp (r, 0.0, 1.0);
+}
+} // namespace fltarget
 
 namespace leveladjust
 {
