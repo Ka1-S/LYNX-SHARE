@@ -134,6 +134,12 @@ inline int check (const char* what, const lynx::EffectSlot& slot, const lynx::Ef
     }
     return bad;
 }
+// the blocks a longer tail adds to the skipped ones (sleep on): > 0 once the tail came back to rest and slept
+inline std::int64_t tailSkips (const lynx::EffectSlot& slot, const lynx::EffectParams& p2, double shortTail, double longTail)
+{
+    const auto a = run (slot, p2, 48000.0, true, shortTail), b = run (slot, p2, 48000.0, true, longTail);
+    return (std::int64_t) b.skipped - (std::int64_t) a.skipped;
+}
 } // namespace dsp190zqa
 
 TEST (dsp190zqa_lattice_mod_sleeps_bit_for_bit)
@@ -150,6 +156,9 @@ TEST (dsp190zqa_lattice_mod_sleeps_bit_for_bit)
     p2[lattice::feedback] = 0.3f;
     CHECK (dsp190zqa::check ("Lattice Mod default", slot, p2, 6.0, &skipped) == 0);
     CHECK (skipped > 40);
+    const auto latticeTail = dsp190zqa::tailSkips (slot, p2, 1.0, 6.0);
+    CHECK (latticeTail > 10);
+    std::printf ("  190zq-A Lattice Mod: %llu blocks skipped, %lld more with a 6-s tail\n", (unsigned long long) skipped, (long long) latticeTail);
     for (const float post : { 0.0f, 1.0f })
     {
         auto s = slot;
@@ -195,6 +204,9 @@ TEST (dsp190zqa_echoform_sleeps_bit_for_bit)
         q[ef::feedback] = 0.0f;
         CHECK (dsp190zqa::check ("Echoform default", slot, q, 7.0, &skipped) == 0);
         CHECK (skipped > 60);
+        const auto echoTail = dsp190zqa::tailSkips (slot, q, 1.0, 7.0);
+        CHECK (echoTail > 10);
+        std::printf ("  190zq-A Echoform: %llu blocks skipped, %lld more with a 7-s tail\n", (unsigned long long) skipped, (long long) echoTail);
     }
     // every mode and style (a short loop, so their tails rest), the old engine revision too
     int bad = 0;
@@ -275,6 +287,9 @@ TEST (dsp190zqa_voice_shift_sleeps_bit_for_bit)
     CHECK (dsp190zqa::check ("Voice Shift default", slot, q, 3.0, &skipped) == 0);
     CHECK (dsp190zqa::check ("Voice Shift default, mono", slot, q, 3.0, &skipped, true) == 0);
     CHECK (skipped > 100);
+    const auto shiftTail = dsp190zqa::tailSkips (slot, q, 1.0, 3.0);
+    CHECK (shiftTail > 10);
+    std::printf ("  190zq-A Voice Shift: %llu blocks skipped, %lld more with a 3-s tail\n", (unsigned long long) skipped, (long long) shiftTail);
     dsp190zqa::Rng rng { 0x0517f7u };
     int bad = 0;
     for (int k = 0; k < 24; ++k)
