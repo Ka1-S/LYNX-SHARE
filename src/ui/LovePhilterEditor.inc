@@ -597,6 +597,7 @@
             return (float) (p * f / a);
         return (float) (p + (1.0 - p) * std::log (1.0 + (f - a) / (b - a) * b / a) / std::log (1.0 + b / a));
     }
+    std::unordered_map<std::uint64_t, float> vxRulerHeights; // (round 190zj: paintVxRuler's fitted name heights)
     void paintVxRuler (juce::Graphics& g, juce::Rectangle<float> inner)
     {
         using namespace theme;
@@ -618,9 +619,27 @@
             g.setColour (colour::gridBar);
             g.drawVerticalLine ((int) x0, names.getY(), names.getBottom());
             g.setColour (colour::textSecondary);
-            ui::drawFittingText (g, caps (std::strcmp (band.name, "Low mid") == 0 ? trc ("@band ruler: Low mid") : tr (band.name)), // (a short form where it is long)
-                                 juce::Rectangle<float> (x0 + 3.0f * s, names.getY(), x1 - x0 - 4.0f * s, rowH),
-                                 juce::Justification::centredLeft, f, 6.5f);
+            // (a short form where it is long; shrinks to 6.5 px before any "…" — the height measured once per text and
+            // width, so the ruler paints with one text layout per name: round 190zj paint gate)
+            const auto text = caps (std::strcmp (band.name, "Low mid") == 0 ? trc ("@band ruler: Low mid") : tr (band.name));
+            const auto box = juce::Rectangle<float> (x0 + 3.0f * s, names.getY(), x1 - x0 - 4.0f * s, rowH);
+            const auto key = (std::uint64_t) text.hashCode64() * 0x9e3779b97f4a7c15ull ^ (std::uint64_t) juce::roundToInt (f.getHeight() * 64.0f) << 20
+                             ^ (std::uint64_t) juce::roundToInt (box.getWidth() * 4.0f);
+            auto it = vxRulerHeights.find (key);
+            if (it == vxRulerHeights.end())
+            {
+                if (vxRulerHeights.size() > 256)
+                    vxRulerHeights.clear();
+                auto h = f.getHeight();
+                for (auto w = juce::GlyphArrangement::getStringWidth (f, text); w > box.getWidth() && h > 6.5f;)
+                {
+                    h = juce::jmax (6.5f, h - 0.5f);
+                    w = juce::GlyphArrangement::getStringWidth (f.withHeight (h), text);
+                }
+                it = vxRulerHeights.emplace (key, h).first;
+            }
+            g.setFont (it->second == f.getHeight() ? f : f.withHeight (it->second));
+            g.drawFittedText (text, box.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
         }
         for (const auto hz : { 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 })
         {

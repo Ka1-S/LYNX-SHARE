@@ -27,6 +27,7 @@
 
 #include <cstring>
 #include <map>
+#include <unordered_map>
 #include <array>
 #include <optional>
 
