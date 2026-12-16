@@ -11,7 +11,8 @@
 // made before (each function is a template over the argument types and calls std::f with them, so float / int / mixed
 // overloads resolve as they did: old projects keep every bit); true = FastMath's, computed in double and rounded once
 // to the type std::f returns (sin / cos / tan through sin2pi of the turn, tanh from exp, pow = exp2 (y log2 x)); float
-// tanh / exp / exp2: FastMath's own float ones (2.4 ulp / 2e-9, branch-free: per-sample calls stay cheap).
+// tanh / exp / exp2: FastMath's own float ones (2.4 ulp / 2e-9, branch-free), float sin / cos / tan: a float-accuracy
+// series (ownSinCosF): per-sample calls stay cheap.
 // Accuracy against the C library: about 1e-15 relative for exp / pow / log, 1e-16 absolute for sin / cos of arguments up
 // to a few thousand radians, 1e-14 for tanh. Header-only, no JUCE.
 
@@ -41,6 +42,25 @@ inline float ownExp2f (float x) noexcept
     p = p * f + 1.0000000005541934f;
     return p * fastmath::detail::floatFromBits ((std::uint32_t) ((int) k + 127) << 23);
 }
+// sin / cos of a float argument to float accuracy: the quarter turn found in double (the float is exact there), then
+// Taylor to the 11th / 10th power on |r| <= pi / 4 (under 4e-10 against a float's 6e-8)
+inline void ownSinCosF (float x, double& sn, double& cs) noexcept
+{
+    const double q = (double) x * 0.63661977236758134308; // 2 / pi
+    const double k = (q + 6755399441055744.0) - 6755399441055744.0;
+    const double r = (q - k) * 1.5707963267948966192;
+    const auto quadrant = (int) ((std::int64_t) k & 3);
+    const double u = r * r;
+    const double s = r + r * (u * (-1.0 / 6.0 + u * (1.0 / 120.0 + u * (-1.0 / 5040.0 + u * (1.0 / 362880.0 - u * (1.0 / 39916800.0))))));
+    const double c = 1.0 - u * (0.5 + u * (-1.0 / 24.0 + u * (1.0 / 720.0 + u * (-1.0 / 40320.0 + u * (1.0 / 3628800.0)))));
+    switch (quadrant)
+    {
+        case 0: sn = s, cs = c; break;
+        case 1: sn = c, cs = -s; break;
+        case 2: sn = -s, cs = -c; break;
+        default: sn = -c, cs = s; break;
+    }
+}
 inline double ownTanh (double x) noexcept
 {
     const auto a = std::fabs (x);
@@ -67,12 +87,47 @@ struct Math
 {
     bool own = false; // ChannelDef::engineRev >= 23
 
-    template <class T> auto sin (T x) const noexcept { using R = decltype (std::sin (x)); return own ? (R) ownSin ((double) x) : std::sin (x); }
-    template <class T> auto cos (T x) const noexcept { using R = decltype (std::cos (x)); return own ? (R) ownCos ((double) x) : std::cos (x); }
+    template <class T> auto sin (T x) const noexcept
+    {
+        using R = decltype (std::sin (x));
+        if (! own)
+            return std::sin (x);
+        if constexpr (std::is_same_v<T, float>) // (float: ownSinCosF)
+        {
+            double sn, cs;
+            ownSinCosF (x, sn, cs);
+            return (float) sn;
+        }
+        else
+            return (R) ownSin ((double) x);
+    }
+    template <class T> auto cos (T x) const noexcept
+    {
+        using R = decltype (std::cos (x));
+        if (! own)
+            return std::cos (x);
+        if constexpr (std::is_same_v<T, float>)
+        {
+            double sn, cs;
+            ownSinCosF (x, sn, cs);
+            return (float) cs;
+        }
+        else
+            return (R) ownCos ((double) x);
+    }
     template <class T> auto tan (T x) const noexcept
     {
         using R = decltype (std::tan (x));
-        return own ? (R) (ownSin ((double) x) / ownCos ((double) x)) : std::tan (x);
+        if (! own)
+            return std::tan (x);
+        if constexpr (std::is_same_v<T, float>)
+        {
+            double sn, cs;
+            ownSinCosF (x, sn, cs);
+            return (float) (sn / cs);
+        }
+        else
+            return (R) (ownSin ((double) x) / ownCos ((double) x));
     }
     template <class T> auto exp (T x) const noexcept
     {
