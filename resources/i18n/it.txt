@@ -15297,3 +15297,6 @@ countries: it ch sm
 "bar {0} beat {1}, {2} steps, velocity {3} %" = "battuta {0} movimento {1}, {2} passi, velocity {3} %"
 "not found" = "non trovato"
 "Ghost notes: show the other channels' notes ({0}) and, outlined, this channel's notes in the clips playing at the same time; double right-click one to edit its channel; {1} makes them editable" = "Note fantasma: mostra le note degli altri canali ({0}) e, contornate, le note di questo canale nelle clip riprodotte contemporaneamente; doppio clic destro su una per modificarne il canale; {1} le rende modificabili"
+"Insert space (the time selection's length, across all tracks)" = "Inserisci spazio (la durata della selezione temporale, su tutte le tracce)"
+"Delete space (the time selection, across all tracks)" = "Elimina spazio (la selezione temporale, su tutte le tracce)"
+"Delete the selected clips" = "Elimina le clip selezionate"

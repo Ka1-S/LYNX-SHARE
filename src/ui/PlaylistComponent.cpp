@@ -10874,7 +10874,7 @@ juce::PopupMenu PlaylistComponent::editMenu()
     m.addItem (tr ("Duplicate") + key ("playlist.duplicate"), any || time, false, [this] { duplicateSelection(); });
     // round 190ne (core/TrackClips.h): copies that keep sharing the clip's notes (only track clips differ from Duplicate)
     m.addItem (tr ("Duplicate as linked copies") + key ("playlist.duplicateLinked"), any || time, false, [this] { duplicateSelection (true); });
-    m.addItem (tr ("Delete") + "\tDel", any, false, [this] { if (ripple) rippleDeleteSelection(); else deleteSelection(); });
+    m.addItem (tr ("Delete") + key ("playlist.delete"), any, false, [this] { if (ripple) rippleDeleteSelection(); else deleteSelection(); });
     m.addSeparator();
     m.addItem (tr ("Shift left") + key ("playlist.shiftLeft"), [this] { runAction ("playlist.shiftLeft"); });
     m.addItem (tr ("Shift right") + key ("playlist.shiftRight"), [this] { runAction ("playlist.shiftRight"); });
@@ -10919,9 +10919,9 @@ juce::PopupMenu PlaylistComponent::editMenu()
     m.addItem (tr ("Alt+M toggles: pressed again, it unmutes (LYNX)"), true, mutekeys::toggles(),
                [] { workflowextras::setExtra ("editing.muteKeyToggles", ! mutekeys::toggles()); });
     m.addSeparator();
-    m.addItem (tr ("Insert space") + "\tCtrl+Ins", time, false, [this] { insertTimeSelection(); });
+    m.addItem (tr ("Insert space") + key ("playlist.insertSpace"), time, false, [this] { insertTimeSelection(); });
     m.addItem (tr ("Slice & insert space") + key ("playlist.sliceInsertSpace"), time, false, [this] { runAction ("playlist.sliceInsertSpace"); });
-    m.addItem (tr ("Delete space") + "\tCtrl+Del", time, false, [this] { deleteTimeSelection(); });
+    m.addItem (tr ("Delete space") + key ("playlist.deleteSpace"), time, false, [this] { deleteTimeSelection(); });
     m.addItem (tr ("Trim selection") + key ("playlist.trimSpace"), time, false, [this] { runAction ("playlist.trimSpace"); });
     // issue #285 (round 190rc, LYNX extra): the Slice tool's cut at the song position, in one step
     m.addItem (tr ("Cut clips at the song position") + key ("playlist.splitAtPlayhead"), true, false, [this] { runAction ("playlist.splitAtPlayhead"); });
@@ -14590,7 +14590,7 @@ juce::PopupMenu PlaylistComponent::buildClipMenu (int index, int mouseX)
         copySelection();
     });
     menu.addItem (theme::mnemonic (tr ("Paste here"), 'P') + (shortcutText != nullptr ? shortcutText ("playlist.paste") : juce::String()), canPasteClips(), false, [this, at = snap (xToTick (mouseX), true)] { pasteClips (at); });
-    menu.addItem (theme::mnemonic (many ? tr ("Delete selected") : tr ("Delete"), 'D') + "\tDel", [this, targets] {
+    menu.addItem (theme::mnemonic (many ? tr ("Delete selected") : tr ("Delete"), 'D') + (shortcutText != nullptr ? shortcutText ("playlist.delete") : juce::String()), [this, targets] {
         setSelection (targets);
         deleteSelection();
     });
@@ -16379,6 +16379,15 @@ bool PlaylistComponent::runAction (const std::string& id)
     else if (is ("playlist.nudgeLeft")) shiftSelectedClips (-1, 0, true);
     else if (is ("playlist.nudgeRight")) shiftSelectedClips (1, 0, true);
     else if (is ("playlist.sliceInsertSpace")) sliceInsertTimeSelection();
+    else if (is ("playlist.insertSpace")) insertTimeSelection(); // round 190zp-c (ea7f32)
+    else if (is ("playlist.deleteSpace")) deleteTimeSelection();
+    else if (is ("playlist.delete"))
+    {
+        if (ripple)
+            rippleDeleteSelection();
+        else
+            deleteSelection();
+    }
     else if (is ("playlist.trimSpace")) trimTimeSelection();
     else if (is ("playlist.splitAtPlayhead")) splitAtPlayhead();
     else if (is ("playlist.clipGainSet") || is ("playlist.clipGainReset")) // issue #424 (round 190xm): the gain handle's menu as actions
@@ -17376,18 +17385,8 @@ bool PlaylistComponent::handleKey (const juce::KeyPress& key)
         return true;
     }
 
-    // Ctrl+Ins / Ctrl+Del: insert / remove the time selection's length across all tracks
-    if (cmd && ! mods.isShiftDown() && ! mods.isAltDown() && code == juce::KeyPress::insertKey) // (Ctrl+Shift+Ins: pattern.insert; Ctrl+Alt+Ins: playlist.sliceInsertSpace)
-    {
-        insertTimeSelection();
-        return true;
-    }
-
-    if (cmd && ! mods.isShiftDown() && code == juce::KeyPress::deleteKey) // (Ctrl+Shift+Del: pattern.delete)
-    {
-        deleteTimeSelection();
-        return true;
-    }
+    // (round 190zp-c, K-consistency ea7f32: Ctrl+Ins / Ctrl+Del (the time selection's length across all tracks) and Del are
+    // the key map's playlist.insertSpace / deleteSpace / delete now, so a remap moves them and the Edit menu's captions)
 
     // Live (manual 9.x Audio Clip Fades, details DL-67, round 190ld): Delete over a fade handle returns that fade to its
     // 4 ms default, in the Clip-launch layout only (elsewhere Delete deletes as FL's)
@@ -17401,15 +17400,6 @@ bool PlaylistComponent::handleKey (const juce::KeyPress& key)
             (in ? c.fadeIn : c.fadeOut) = juce::jmin (ticks, c.length);
         });
         repaint();
-        return true;
-    }
-
-    if (code == juce::KeyPress::deleteKey && ! mods.isShiftDown())
-    {
-        if (ripple)
-            rippleDeleteSelection();
-        else
-            deleteSelection();
         return true;
     }
 

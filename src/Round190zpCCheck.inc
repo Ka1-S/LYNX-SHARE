@@ -530,13 +530,13 @@
             PianoRollComponent roll (engine);
             roll.setSize (900, 400);
             const auto before = PianoRollComponent::shortcutText;
-            PianoRollComponent::shortcutText = [] (const std::string& id) { return id == "pianoRoll.glue" ? juce::String ("\tCtrl+J") : juce::String(); };
+            PianoRollComponent::shortcutText = [] (const std::string& id) { return id == "pianoRoll.glue" ? juce::String ("\tJ") : juce::String(); };
             bool joinShowsRemap = false;
             const auto more = roll.moreMenuForSnapshot();
             for (juce::PopupMenu::MenuItemIterator it (more, true); it.next();)
                 if (it.getItem().text.startsWith (tr ("Join touching notes")) || it.getItem().text.startsWith (tr ("Glue notes"))
                     || it.getItem().text.startsWith (trc ("@piano roll tools: Glue")))
-                    joinShowsRemap = joinShowsRemap || it.getItem().text.endsWith ("\tCtrl+J");
+                    joinShowsRemap = joinShowsRemap || it.getItem().text.endsWith ("\tJ");
             PianoRollComponent::shortcutText = before;
             check ("c40e3f the Piano roll's menus take Join's key from the map (a remap shows)", joinShowsRemap);
             roll.refreshGhostKeys ([] (const std::string& id) { return id == "pianoRoll.ghostNotes" ? juce::String ("Shift+G") : juce::String ("Ctrl+Shift+G"); });

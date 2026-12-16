@@ -674,6 +674,10 @@ std::vector<Action> makeActions()
         // free for the user to bind in the Shortcut manager
         { "playlist.muteTracks", TR_NOOP ("Mute / unmute the selected playlist track(s)"), Context::playlist, {} },
         { "playlist.soloTrack", TR_NOOP ("Solo / unsolo the selected playlist track"), Context::playlist, {} },
+        // round 190zp-c (K-consistency ea7f32): keys the Playlist caught itself (FL's Ctrl+Ins / Ctrl+Del / Del)
+        { "playlist.insertSpace", TR_NOOP ("Insert space (the time selection's length, across all tracks)"), Context::playlist, { chord (insert, ctrl) } },
+        { "playlist.deleteSpace", TR_NOOP ("Delete space (the time selection, across all tracks)"), Context::playlist, { chord (del, ctrl) } },
+        { "playlist.delete", TR_NOOP ("Delete the selected clips"), Context::playlist, { chord (del) } },
         { "playlist.makeUnique", TR_NOOP ("Make the selected clips unique"), Context::playlist, { chord ('V', ctrl | shift) } },
         // FL's Alt+M / Shift+Alt+M (EEMuteAction / EEUnmuteAction, issue #53): the selected clips, or all of them
         { "playlist.muteClips", TR_NOOP ("Mute the selected clips (all when none is selected)"), Context::playlist, { chord ('M', alt) } },

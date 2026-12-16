@@ -15300,3 +15300,6 @@ countries: id
 "bar {0} beat {1}, {2} steps, velocity {3} %" = "bar {0} ketukan {1}, {2} langkah, velocity {3} %"
 "not found" = "tidak ditemukan"
 "Ghost notes: show the other channels' notes ({0}) and, outlined, this channel's notes in the clips playing at the same time; double right-click one to edit its channel; {1} makes them editable" = "Ghost note: tampilkan not channel lain ({0}) dan, bergaris tepi, not channel ini di clip yang diputar bersamaan; klik kanan ganda salah satunya untuk mengedit channel-nya; {1} membuatnya bisa diedit"
+"Insert space (the time selection's length, across all tracks)" = "Sisipkan ruang (panjang seleksi waktu, di semua track)"
+"Delete space (the time selection, across all tracks)" = "Hapus ruang (seleksi waktu, di semua track)"
+"Delete the selected clips" = "Hapus klip yang dipilih"

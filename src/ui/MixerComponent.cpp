@@ -210,7 +210,7 @@ void drawStandInTag (juce::Graphics& g, juce::Rectangle<float> tag)
 {
     theme::fillRoundRect (g, tag, 3.0f, theme::colour::warning.withAlpha (0.85f));
     g.setColour (theme::colour::bg1);
-    g.setFont (theme::font (9.0f, true));
+    g.setFont (theme::font (theme::px (9.0f), true));
     g.drawText ("R", tag, juce::Justification::centred, false);
 }
 
@@ -714,7 +714,7 @@ void MixerStrips::paintOverChildren (juce::Graphics& g)
     if (dropHover < 0)
         return;
     const auto box = juce::Rectangle<int> (stripX (dropHover), 0, stripWidthOf (dropHover), getHeight()).toFloat().reduced (1.0f);
-    g.setColour (theme::colour::accent.withAlpha (0.10f));
+    g.setColour (theme::colour::accent.withAlpha (theme::alpha::faint));
     g.fillRoundedRectangle (box, theme::radius::sm);
     g.setColour (theme::colour::accent);
     g.drawRoundedRectangle (box.reduced (0.5f), theme::radius::sm, 1.5f);
@@ -921,7 +921,7 @@ void MixerStrips::paintFoldTab (juce::Graphics& g, int t)
 
     const auto members = (int) mixerops::groupOf (song, t).size();
     g.setColour (colour::textSecondary);
-    g.setFont (font (9.0f, true));
+    g.setFont (font (theme::px (9.0f), true));
     textcache::drawText (g, juce::String (members), (int) area.getX(), 22, (int) area.getWidth(), 12, juce::Justification::centred);
 
     // the loudest member's level: one thin bar along the fader rows
@@ -1297,7 +1297,7 @@ void MixerStrips::paintCurrentStrip (juce::Graphics& g)
     // the meter: a dark box, its dB scale inside
     const auto meter = currentMeter();
     theme::fillRoundRect (g, meter.toFloat(), 2.0f, colour::bg0);
-    g.setFont (font (8.0f));
+    g.setFont (font (theme::px (8.0f)));
     g.setColour (colour::textSecondary); // (round 190qw, design190oj PAT-12: textDisabled read faint at 8 px)
     for (int db = 3; db >= -39; db -= 3)
     {
@@ -1439,7 +1439,7 @@ void MixerStrips::paintVcaStrip (juce::Graphics& g, int i)
     g.setColour (colour::textSecondary);
     g.setFont (font (compactLayout ? 9.5f : type::caption, true));
     textcache::drawFittedText (g, "VCA", juce::Rectangle<int> (x, 4, plateWidth, 13), juce::Justification::centred, 1, 1.0f);
-    g.setFont (font (9.0f));
+    g.setFont (font (theme::px (9.0f)));
     textcache::drawFittedText (g, juce::String::fromUTF8 ("\xc3\x97") + juce::String ((int) vca.members.size()), iconArea (v),
                                juce::Justification::centred, 1, 1.0f);
 
@@ -1780,7 +1780,7 @@ void MixerStrips::paintStripInserts (juce::Graphics& g, int t)
 
     // a recessed well, as the Mixer's slot list; one row per effect in chain order, then "+" while a slot is free
     theme::fillRoundRect (g, box.toFloat().expanded (1.0f, 2.0f), radius::sm, colour::bg0.withAlpha (0.7f));
-    g.setFont (font (10.0f));
+    g.setFont (font (theme::px (10.0f)));
     for (int r = 0; r < rows; ++r)
     {
         const auto item = first + r;
@@ -1850,7 +1850,7 @@ void MixerStrips::paintFlInsertList (juce::Graphics& g, int t)
     const auto rows = stripinserts::rowsThatFit (geo, box.getHeight());
     const auto first = insertsFirst (t);
     const auto hoveredHere = hoverTrack == t && hoverPart == Part::inserts;
-    const auto f = font (11.0f);
+    const auto f = font (theme::px (11.0f));
     g.setFont (f);
     // FL: empty cells (53,37,36) on a (56,40,39) strip with lighter 1 px lines; used cells (47,31,30). Round 190to (FL 2026
     // live check, raw a12i / a12j): a slot that doesn't play — switched off itself, or every slot of an insert whose effects
@@ -2343,13 +2343,13 @@ void MixerStrips::paint (juce::Graphics& g)
 
         if (inSelection && ! isSelected)
         {
-            g.setColour (colour::accent.withAlpha (0.3f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::fill));
             g.drawRoundedRectangle (strip.toFloat().reduced (0.5f), radius::md, 1.0f);
         }
 
         if (isSelected)
         {
-            g.setColour (colour::accent.withAlpha (0.55f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::line));
             g.drawRoundedRectangle (strip.toFloat().reduced (0.5f), radius::md, 1.0f);
             theme::fillRoundRect (g, strip.toFloat().withHeight (3.0f).reduced (6.0f, 0.0f), 1.5f, colour::accent);
         }
@@ -2470,7 +2470,7 @@ void MixerStrips::paint (juce::Graphics& g)
         {
             const auto on = mixerops::effectsPlaying (song, t); // (round 190to: and the insert's effects switch)
             g.setColour (bandInk.withAlpha (on ? 1.0f : 0.5f)); // (on the band: its ink)
-            g.setFont (font (9.0f, true));
+            g.setFont (font (theme::px (9.0f), true));
             if (plateWidth >= 56)
                 textcache::drawText (g, "FX" + juce::String ((int) track.effects.size()), x + plateWidth - 26, 4, 23, 13, juce::Justification::centredRight);
             else // narrow strips: a dot at the number's right
@@ -2543,7 +2543,7 @@ void MixerStrips::paint (juce::Graphics& g)
         {
             const auto ms = 1000.0 * engine.getLatencySamples() / juce::jmax (1.0, engine.getTransport().sampleRate.load());
             g.setColour (colour::textSecondary);
-            g.setFont (font (10.0f));
+            g.setFont (font (theme::px (10.0f)));
             // (round 190oo PAT-11: when "PDC 13.8 ms" does not fit the spot, "13.8 ms" — the hint names it — instead of
             // a squeezed "PDC 13.8 ..."; the Master has no solo: its spot)
             const auto spot = soloArea (t).withX (x + 30).withWidth (w - 36);
@@ -2650,7 +2650,7 @@ void MixerStrips::paint (juce::Graphics& g)
             // the master's dB scale (FL prints it beside the master meter): as many values as fit without overlapping
             if (t == 0)
             {
-                const auto scaleFont = font (9.0f);
+                const auto scaleFont = font (theme::px (9.0f));
                 const auto textHeight = 10.0f;
                 const auto left = (float) meters.getRight() + 1.0f;
                 g.setFont (scaleFont);
@@ -2714,7 +2714,7 @@ void MixerStrips::paint (juce::Graphics& g)
                 const auto badge = juce::Rectangle<float> (badgeLeft, (float) area.getY(), (float) (x + w - 6) - badgeLeft, 12.0f);
                 theme::fillRoundRect (g, badge, 3.0f, colour::bg0.withAlpha (0.85f));
                 g.setColour (text.endsWith ("?") ? colour::textDisabled : colour::info);
-                g.setFont (font (9.0f, true));
+                g.setFont (font (theme::px (9.0f), true));
                 textcache::drawFittedText (g, text, badge.toNearestInt(), juce::Justification::centred, 1, 1.0f);
             }
         }
@@ -2773,7 +2773,7 @@ void MixerStrips::paint (juce::Graphics& g)
             juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dashes, 2);
             g.setColour (colour::textDisabled);
             g.fillPath (dashed);
-            g.setFont (font (10.0f));
+            g.setFont (font (theme::px (10.0f)));
             textcache::drawFittedText (g, juce::String::fromUTF8 ("\xc3\x97 ") + (lost.size() == 1 ? lynx::utf8text::toJuce (lost[0].to) : juce::String ((int) lost.size())),
                                        r.toNearestInt().reduced (2, 0), juce::Justification::centred, 1, 1.0f);
         }
@@ -2795,7 +2795,7 @@ void MixerStrips::paint (juce::Graphics& g)
                     g.drawRoundedRectangle (r.reduced (0.5f), radius::sm, 1.0f);
                 }
                 g.setColour (on ? colour::onAccent : colour::textSecondary);
-                g.setFont (font (10.0f, on));
+                g.setFont (font (theme::px (10.0f), on));
                 textcache::drawText (g, (compactLayout ? juce::String() : juce::String::fromUTF8 ("\xe2\x86\x92 ")) + (t == 0 ? juce::String ("M") : juce::String (t)), r.toNearestInt(),
                             juce::Justification::centred);
 
@@ -2813,7 +2813,7 @@ void MixerStrips::paint (juce::Graphics& g)
                     const auto area = sendArea (t);
                     const auto mark = compactLayout ? juce::String ("P") : tr ("PRE");
                     g.setColour (colour::accentHover);
-                    g.setFont (font (8.0f, true));
+                    g.setFont (font (theme::px (8.0f), true));
                     const auto width = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), mark) + 2;
                     const auto knobLeft = area.getCentreX() - (compactLayout ? 8 : 11);
                     textcache::drawText (g, mark, juce::Rectangle<int> (knobLeft - width - 1, area.getY(), width, area.getHeight()),
@@ -2824,7 +2824,7 @@ void MixerStrips::paint (juce::Graphics& g)
             {
                 theme::fillRoundRect (g, r, radius::sm, colour::info.withAlpha (0.18f));
                 g.setColour (colour::info);
-                g.setFont (font (10.0f, true));
+                g.setFont (font (theme::px (10.0f), true));
                 textcache::drawText (g, (compactLayout ? juce::String() : juce::String::fromUTF8 ("\xe2\x86\x92 ")) + juce::String (selected), r.toNearestInt(), juce::Justification::centred);
             }
         }
@@ -2891,11 +2891,11 @@ void MixerStrips::paintRouting (juce::Graphics& g)
             wire (t, selected, colour::info.withAlpha (0.85f), 1.5f);
 
     if (from.toMaster)
-        wire (selected, 0, colour::accent.withAlpha (0.4f), 1.0f);
+        wire (selected, 0, colour::accent.withAlpha (theme::alpha::half), 1.0f);
 
     for (const auto& send : from.sends)
         if (send.target > 0 && send.target < tracks)
-            wire (selected, send.target, colour::accent.withAlpha (0.5f + 0.5f * juce::jlimit (0.0f, 1.0f, send.level)), 1.8f);
+            wire (selected, send.target, colour::accent.withAlpha (theme::alpha::half + (1.0f - theme::alpha::half) * juce::jlimit (0.0f, 1.0f, send.level)), 1.8f);
 
     g.setColour (colour::accent);
     g.fillEllipse (centre (selected) - 3.0f, top - 3.0f, 6.0f, 6.0f);
@@ -5675,7 +5675,7 @@ void MixerStrips::paintPeakValue (juce::Graphics& g, int t) const
         return;
     theme::fillRoundRect (g, area.toFloat(), 2.0f, colour::bg0);
     const auto peak = heldPeak (t);
-    g.setFont (font (9.0f, true));
+    g.setFont (font (theme::px (9.0f), true));
     if (peak <= 1.0e-5f)
     {
         static const auto dash = juce::String::fromUTF8 ("\xe2\x80\x94"); // (nothing yet)
@@ -5912,7 +5912,7 @@ void MixerStrips::paintLoudnessPanel (juce::Graphics& g) const
     textcache::drawFittedText (g, "LUFS", juce::Rectangle<int> (area.getX(), 4, area.getWidth(), 13), juce::Justification::centred, 1, 1.0f);
 
     // the captions of the values (EBU R 128's letters; the hint bar spells them out)
-    g.setFont (font (9.0f, true));
+    g.setFont (font (theme::px (9.0f), true));
     const auto shownRows = loudnessRows (rows().faderTop);
     for (int i = 0; i < shownRows.size(); ++i)
         textcache::drawText (g, shownRows[(size_t) i].caption,
@@ -5923,7 +5923,7 @@ void MixerStrips::paintLoudnessPanel (juce::Graphics& g) const
     // the short-term bar's well and scale (LUFS, 6 LU apart, as many as fit)
     const auto bar = loudnessBarArea();
     theme::fillRoundRect (g, bar.toFloat(), 1.5f, colour::bg0);
-    g.setFont (font (9.0f));
+    g.setFont (font (theme::px (9.0f)));
     const auto textHeight = 10.0f;
     auto lastY = -100.0f;
     for (int lufs = 0; lufs >= (int) loudnessBarBottom; lufs -= 6)
@@ -6088,7 +6088,7 @@ void MixerStrips::paintPhasePanel (juce::Graphics& g) const
         g.drawLine (sq.getX() + 3.0f, sq.getY() + 3.0f, sq.getRight() - 3.0f, sq.getBottom() - 3.0f, 1.0f);
         g.drawLine (sq.getRight() - 3.0f, sq.getY() + 3.0f, sq.getX() + 3.0f, sq.getBottom() - 3.0f, 1.0f);
         g.setColour (colour::textSecondary);
-        g.setFont (font (9.0f));
+        g.setFont (font (theme::px (9.0f)));
         textcache::drawText (g, "L", juce::Rectangle<int> ((int) sq.getX() + 3, (int) sq.getY() + 2, 8, 10), juce::Justification::centredLeft, false);
         textcache::drawText (g, "R", juce::Rectangle<int> ((int) sq.getRight() - 11, (int) sq.getY() + 2, 8, 10), juce::Justification::centredRight, false);
     }
@@ -6098,7 +6098,7 @@ void MixerStrips::paintPhasePanel (juce::Graphics& g) const
     theme::fillRoundRect (g, bar.toFloat(), 1.5f, colour::bg0);
     g.setColour (colour::textSecondary);
     g.fillRect (juce::Rectangle<float> ((float) bar.getCentreX() - 0.5f, (float) bar.getY() - 2.0f, 1.0f, (float) bar.getHeight() + 4.0f));
-    g.setFont (font (9.0f));
+    g.setFont (font (theme::px (9.0f)));
     const auto labels = juce::Rectangle<int> (bar.getX() - 2, bar.getBottom() + 2, bar.getWidth() + 4, 10);
     textcache::drawText (g, "-1", labels, juce::Justification::centredLeft, false);
     textcache::drawText (g, "0", labels, juce::Justification::centred, false);
@@ -6109,7 +6109,7 @@ void MixerStrips::paintPhasePanel (juce::Graphics& g) const
     theme::fillRoundRect (g, button, radius::sm, phaseButtonHovered ? colour::bg5 : colour::bg0);
     if (phaseGoniometer)
     {
-        g.setColour (colour::accent.withAlpha (0.6f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::line));
         g.drawRoundedRectangle (button.reduced (0.5f), radius::sm, 1.0f);
     }
     // (a small goniometer glyph instead of a word: no text to fit in 14 languages)
@@ -6241,7 +6241,7 @@ void MixerStrips::paintBedPanel (juce::Graphics& g) const
     g.setFont (font (type::caption, true));
     textcache::drawFittedText (g, mixeroutput::layoutText (bedChannels), juce::Rectangle<int> (area.getX(), 4, area.getWidth(), 13), juce::Justification::centred, 1, 1.0f);
     const auto wells = bedWellArea();
-    g.setFont (font (8.5f));
+    g.setFont (font (theme::px (8.5f)));
     for (int k = 0; k < bedChannels; ++k)
     {
         const auto bar = juce::Rectangle<int> (wells.getX() + k * 11, wells.getY(), 9, wells.getHeight());
@@ -8447,7 +8447,7 @@ void EffectsPanel::paint (juce::Graphics& g)
         shape.lineTo (tab.getX() + 6.0f, tab.getBottom() - 0.5f);
         shape.closeSubPath();
         const auto tint = ! canAdd ? colour::textDisabled : hoverAddTab ? colour::accent.brighter (0.2f) : colour::textSecondary; // (round 190qw)
-        g.setColour (hoverAddTab && canAdd ? colour::accent.withAlpha (0.18f) : colour::bg2);
+        g.setColour (hoverAddTab && canAdd ? colour::accent.withAlpha (theme::alpha::wash) : colour::bg2);
         g.fillPath (shape);
         g.setColour (tint);
         g.strokePath (shape, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
@@ -9943,7 +9943,7 @@ void EffectsPanel::paintSidechainButton (juce::Graphics& g, const EffectSlot& sl
     theme::fillRoundRect (g, b, radius::md, hover ? colour::bg5 : colour::bg4);
     if (source.isNotEmpty()) // linked: the accent edge, as a lit route
     {
-        g.setColour (colour::accent.withAlpha (0.8f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::strong));
         g.drawRoundedRectangle (b.reduced (0.5f), radius::md, 1.0f);
     }
     icons::draw (g, Icon::link, b.withWidth (22.0f).withSizeKeepingCentre (13.0f, 13.0f).translated (4.0f, 0.0f),

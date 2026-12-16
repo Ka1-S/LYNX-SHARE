@@ -15298,3 +15298,6 @@ countries: cn sg
 "bar {0} beat {1}, {2} steps, velocity {3} %" = "第 {0} 小节第 {1} 拍，{2} 步，力度 {3} %"
 "not found" = "未找到"
 "Ghost notes: show the other channels' notes ({0}) and, outlined, this channel's notes in the clips playing at the same time; double right-click one to edit its channel; {1} makes them editable" = "幽灵音符：显示其他通道的音符（{0}），并以轮廓显示同时播放的片段中此通道的音符；右键双击某个音符可编辑其通道；{1}使其可编辑"
+"Insert space (the time selection's length, across all tracks)" = "插入空白（时间选区的长度，所有轨道）"
+"Delete space (the time selection, across all tracks)" = "删除空白（时间选区，所有轨道）"
+"Delete the selected clips" = "删除所选片段"

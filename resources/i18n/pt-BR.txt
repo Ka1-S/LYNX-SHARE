@@ -15467,3 +15467,6 @@ countries: br
 "bar {0} beat {1}, {2} steps, velocity {3} %" = "compasso {0} tempo {1}, {2} passos, velocity {3} %"
 "not found" = "não encontrado"
 "Ghost notes: show the other channels' notes ({0}) and, outlined, this channel's notes in the clips playing at the same time; double right-click one to edit its channel; {1} makes them editable" = "Notas fantasma: mostra as notas dos outros canais ({0}) e, em contorno, as notas deste canal nos clipes que tocam ao mesmo tempo; clique direito duplo em uma edita o canal dela; {1} as torna editáveis"
+"Insert space (the time selection's length, across all tracks)" = "Inserir espaço (a duração da seleção de tempo, em todas as faixas)"
+"Delete space (the time selection, across all tracks)" = "Excluir espaço (a seleção de tempo, em todas as faixas)"
+"Delete the selected clips" = "Excluir os clipes selecionados"

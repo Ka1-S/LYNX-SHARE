@@ -15297,3 +15297,6 @@ countries: jp
 "bar {0} beat {1}, {2} steps, velocity {3} %" = "{0} 小節 {1} 拍、{2} ステップ、ベロシティ {3} %"
 "not found" = "見つかりません"
 "Ghost notes: show the other channels' notes ({0}) and, outlined, this channel's notes in the clips playing at the same time; double right-click one to edit its channel; {1} makes them editable" = "ゴーストノート: 他のチャンネルのノート ({0}) と、同時に再生中のクリップにあるこのチャンネルのノートを輪郭で表示します。ダブル右クリックでそのチャンネルを編集、{1}で編集可能にします"
+"Insert space (the time selection's length, across all tracks)" = "スペースを挿入 (時間選択の長さ、全トラック)"
+"Delete space (the time selection, across all tracks)" = "スペースを削除 (時間選択、全トラック)"
+"Delete the selected clips" = "選択したクリップを削除"
