@@ -19710,6 +19710,59 @@ private:
             lynx::rememberPluginCrash (name);
             lynx::setCrashProneSeparate (true);
             expect ("listed_crash_prone", lynx::pluginIsCrashProne (name) && lynx::pluginSeparateByDefault (name));
+
+            // round 190zo (sub-round A): its next load runs in a separate process (one per plugin type). The plugin throws
+            // there too, so that process dies while it makes the plugin: LYNX must NOT load it in its own process instead
+            // (that repeated the crash here, a second prompt), and says so in the load failure.
+            const auto deathsBefore = lynx::pluginSandboxDeathCount();
+            const auto crashesBefore = lynx::pluginCrashCount();
+            host.clearLoadFailures();
+            auto again = lynx::Song::makeDefault();
+            again.mixer[1].effects.push_back (slot);
+            engine.setSong (again);
+            peak = 0.0f;
+            engine.renderOffline (o);
+            const auto failuresAgain = host.getLoadFailures().joinIntoString (" | ");
+            report << "sandbox_deaths=" << (lynx::pluginSandboxDeathCount() - deathsBefore) << "\nload_failures_again=" << failuresAgain
+                   << "\nplugin_crashes_again=" << (lynx::pluginCrashCount() - crashesBefore) << "\n";
+            expect ("child_died_no_fallback", lynx::pluginCrashCount() == crashesBefore && lynx::pluginSandboxDeathCount() == deathsBefore + 1
+                                                  && dynamic_cast<lynx::PluginEffect*> (engine.getEffect (1, 0).get()) == nullptr
+                                                  && failuresAgain.contains (name) && failuresAgain.contains ("separate process"));
+            expect ("project_plays_again", peak > 0.01f);
+
+            // audit 190zl finding 3: a crash-prone plugin's instances share ONE process (per plugin type), not one each
+            setEnv ("LYNX_TEST_CRASH", "");
+            host.clearLoadFailures();
+            auto three = lynx::Song::makeDefault();
+            for (int k = 0; k < 3; ++k)
+            {
+                lynx::EffectSlot fresh; // (a new slot: `slot` carries the identity of the instance switched off above)
+                fresh.kind = lynx::EffectKind::plugin;
+                fresh.plugin.id = slot.plugin.id;
+                fresh.plugin.name = slot.plugin.name;
+                three.mixer[2].effects.push_back (fresh);
+            }
+            engine.setSong (three);
+            int sandboxed = 0;
+            juce::StringArray groups;
+            for (int k = 0; k < 3; ++k)
+                if (auto* fx = dynamic_cast<lynx::PluginEffect*> (engine.getEffect (2, k).get()); fx != nullptr && lynx::isSandboxedPlugin (fx->getInstance()))
+                {
+                    ++sandboxed;
+                    groups.addIfNotAlreadyThere (lynx::sandboxGroupOf (fx->getInstance()));
+                }
+            for (int k = 0; k < 3; ++k)
+            {
+                auto* fx = dynamic_cast<lynx::PluginEffect*> (engine.getEffect (2, k).get());
+                const auto e = engine.getEffect (2, k);
+                report << "type_slot" << k << "=" << (fx == nullptr ? (e == nullptr ? juce::String ("none") : juce::String (typeid (*e).name()))
+                                                                  : lynx::isSandboxedPlugin (fx->getInstance()) ? "separate" : "in process") << "\n";
+            }
+            report << "type_failures=" << host.getLoadFailures().joinIntoString (" | ") << "\ntype_song_slots=" << (int) engine.getSong().mixer[2].effects.size() << "\n";
+            report << "type_sandboxed=" << sandboxed << "\ntype_groups=" << groups.joinIntoString (";") << "\ntype_processes="
+                   << lynx::sandboxProcessCount() << "\n";
+            expect ("one_process_per_type", sandboxed == 3 && groups.size() == 1 && groups[0].startsWith ("plugin:") && lynx::sandboxProcessCount() == 1);
+            engine.setSong (lynx::Song::makeDefault());
         }
         setEnv ("LYNX_TEST_CRASH", "");
         report << "result=" << (ok ? "OK" : "FAILED") << "\n";

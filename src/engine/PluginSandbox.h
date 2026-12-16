@@ -47,6 +47,27 @@ bool pluginIsCrashProne (const juce::String& name);
 bool pluginSeparateByDefault (const juce::String& name);
 void rememberPluginCrash (const juce::String& name);
 
+// Round 190zo (audit 190zl finding 2): the plugin's module is wrapped by PACE's licence wrapper (it exports
+// "pace_wrapping_fi": sonible, Eiosis, Soundtoys, SSL, Auto-Tune...). Such a plugin checks its licence while it is made
+// and activated, on the thread that makes it. Read from the module's export directory once per file and date (a few
+// hundred bytes), kept for the session; false for anything not a Windows module.
+bool isLicenceWrapped (const juce::PluginDescription& description);
+bool moduleIsLicenceWrapped (const juce::File& module); // (the module file itself; tests)
+
+// Round 190zo (audit 190zl finding 2): the app is told when a hosted plugin is made on the message thread outside a
+// project open (which has its own panel), so it can say so before the plugin's code holds that thread ("Loading
+// smartEQ4...") and keep the window painted while a separate process makes it. `begin` (name; `slow`: a licence-wrapped
+// plugin, or one that took a second or more before), `waiting` (name, seconds so far: about every 100 ms while a
+// separate process makes it), `end` (name, seconds). Set by the main window; nothing set = nothing shown.
+struct PluginCreationWatch
+{
+    std::function<void (const juce::String& name, bool slow)> begin;
+    std::function<void (const juce::String& name, double seconds)> waiting;
+    std::function<void (const juce::String& name, double seconds)> end;
+};
+void setPluginCreationWatch (std::shared_ptr<const PluginCreationWatch> watch);
+std::shared_ptr<const PluginCreationWatch> pluginCreationWatch();
+
 // 32-bit plugins (round 176a, Windows x64 only): LYNX is 64-bit and can't load a 32-bit module, so a 32-bit VST2 / VST3
 // always runs in the 32-bit bridge LYNX-bridge32.exe (next to LYNX.exe) — the same separate-process protocol as "Make
 // bridged", as FL runs them in its System\Tools\Bridge\32bit\ilbridge.exe. The scan describes them there too.
@@ -74,12 +95,18 @@ bool isSandboxedPlugin (const juce::AudioPluginInstance& plugin);
 std::unique_ptr<juce::AudioProcessorEditor> makeBridgedStandInForCheck (juce::AudioProcessor& processor, std::function<void (juce::int64)> show,
                                                                        std::function<void()> hide);
 
+// Why createSandboxedPlugin gave nullptr (round 190zo): `notStarted` = the child never got to the plugin (no process, no
+// shared memory), `failed` = the child answered that the plugin did not open (a clean error), `died` = the child
+// crashed or stopped answering while it made the plugin. A caller that would load the plugin in LYNX's own process
+// instead may do so after notStarted / failed, never after died: that would repeat the crash (or hang) in LYNX.
+enum class SandboxFailure { none, notStarted, failed, died };
+
 // Opens the plugin in a child process, already prepared (rate, block, base64 state). nullptr + `error` on
 // failure (child didn't start, plugin didn't load, timeout). `group` (round 190jg, sandboxGroupFor): the plugin joins
 // the running process of that group, else starts it; empty = a process of its own.
 std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::PluginDescription& description, double sampleRate,
                                                                   int blockSize, const std::string& stateBase64, juce::String& error,
-                                                                  const juce::String& group = {});
+                                                                  const juce::String& group = {}, SandboxFailure* failure = nullptr);
 // FL's wrapper Settings › GUI for a proxy (round 190oh, P3): the child makes the editor's window DPI-unaware (Windows) and
 // takes the editor's reported size in logical pixels, as ui/PluginWindow.cpp does in LYNX's own process
 void setSandboxedEditorScaling (juce::AudioPluginInstance& plugin, bool dpiAware, bool scaleEditorDimensions);
