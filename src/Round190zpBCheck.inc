@@ -291,7 +291,7 @@
                            && clipGridCellForSnapshot (*grid, 0, 1, 0).getX() > x1,
                        juce::String (clipGridTrackWidthForCheck (*grid, 0)) + ", next x " + juce::String (clipGridCellForSnapshot (*grid, 0, 1, 0).getX()));
                 setClipGridTrackWidthForCheck (*grid, 1, 5);
-                check ("b98e4f the width keeps its limits", clipGridTrackWidthForCheck (*grid, 1) >= 48);
+                check ("b98e4f the width keeps its limits (no narrower than the default)", clipGridTrackWidthForCheck (*grid, 1) == w0);
                 const auto state = clipGridViewState (*grid);
                 setClipGridViewState (*grid, {});
                 check ("b98e4f a project without a saved view: default widths", clipGridTrackWidthForCheck (*grid, 0) == w0);

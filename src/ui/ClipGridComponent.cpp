@@ -627,7 +627,7 @@ public:
     }
     bool hovering (HoverButton b, int track, int scene) const noexcept { return hoverButton == b && hoverTrack == track && hoverScene == scene; }
     // Round 190zp-B (b98e4f; Live 12 capture lv09-widthdrag-crop.png): the right edge of a track's title (4 px each side of
-    // the 2 px gap) is Live's width handle: a drag sets that column's width (48..480 px), the Session mixer's strip follows.
+    // the 2 px gap) is Live's width handle: a drag sets that column's width (76..480 px), the Session mixer's strip follows.
     // Live's look only. -1: no edge at p.
     int widthEdgeAt (juce::Point<int> p) const
     {
@@ -1913,7 +1913,7 @@ public:
     // classic look keeps its uniform columns.
     std::map<int, int> trackWidths; // track -> width in px (Live's look)
     int widthsVersion = 0;
-    static constexpr int minTrackWidth = 48, maxTrackWidth = 480;
+    static constexpr int minTrackWidth = 76, maxTrackWidth = 480; // (no narrower than the default: the Session mixer strip keeps its controls)
     int widthOfTrack (int t) const
     {
         if (liveLook())
