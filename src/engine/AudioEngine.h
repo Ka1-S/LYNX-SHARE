@@ -2240,7 +2240,13 @@ private:
     LiveEffectSource liveEffectSource;
     std::vector<const void*> lentUnits; // the units the sources gave this engine (the export engine; warmUpPlugins)
     void capturePluginStatesInto (Song& target, bool requireAll, int onlyTrack = -1, int onlySlot = -1);
-    void syncRemotePluginStates (const Song& before);
+    void syncRemotePluginStates (const Song& before, std::unordered_set<const void*>* restored = nullptr);
+    // Round 190zo-A (audit 190zl finding 2): within one Remote API edit, the hosted instances (wrapper addresses) whose
+    // live state the edit's "before" snapshot captured and that nothing touched since: the edit's second capture keeps
+    // those states instead of asking the plugin again (a sonible smartEQ4 takes about half a second per capture, and
+    // every instance was captured twice per edit). Set only inside editSongRemoteTransaction.
+    std::unordered_set<const void*>* remoteCaptureRecord = nullptr;
+    const std::unordered_set<const void*>* remoteCaptureSkip = nullptr;
     juce::String finishRemoteHistory (const std::optional<Song>& before);
     bool checkRemoteHistory (const juce::String& expected, const Song& current);
     void failRemoteHistory (bool uncertain);

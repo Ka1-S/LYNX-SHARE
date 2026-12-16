@@ -2697,6 +2697,11 @@ public:
             return;
         }
 
+        if (args.contains ("--hosting190zoAtest")) // round 190zo-A: a Remote API edit with big hosted states (src/Hosting190zoACheck.inc)
+        {
+            runHosting190zoATest (args[args.indexOf ("--hosting190zoAtest") + 1].unquoted());
+            return;
+        }
         if (args.contains ("--crashguardtest"))
         {
             if (! startupBlock ([&] (bool& wentOn) {
@@ -27026,6 +27031,7 @@ private:
 #include "Round190zcDCheck.inc" // round 190zc-D: Tools guide rows, glyphs, plugin when / where, detail pane, dimmed chips
 #include "ResFix190zoCCheck.inc" // round 190zo-C: long samples' cache writes off the fsync path, the samples' RAM budget, the RAM breakdown
 #include "Round190zcWCheck.inc" // round 190zc-W: 0.1.35 B13 tool windows (event editor Edit menu, shortcuts export, palette, Finish dock...)
+#include "Hosting190zoACheck.inc" // round 190zo-A: Remote API edits with big hosted plugin states
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
 #include "Round190ylCheck.inc" // round 190yl: audit B7 / B8 and 190vp's S owner questions
