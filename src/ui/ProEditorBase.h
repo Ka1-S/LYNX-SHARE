@@ -651,7 +651,10 @@ public:
     // automation and the demo repaint the whole editor)
     juce::Rectangle<int> liveArea() const
     {
-        return getLocalBounds().withTrimmedTop ((int) headerH).withTrimmedBottom ((int) helpH);
+        // (6 px into the header and the help line: their text and glows overhang their own rows by a few pixels with some
+        // fonts and scales, CI's paint190zoB on Windows at 150 %; the overhang is then repainted with the rest: round 190zo)
+        constexpr int overhang = 6;
+        return getLocalBounds().withTrimmedTop (juce::jmax (0, (int) headerH - overhang)).withTrimmedBottom (juce::jmax (0, (int) helpH - overhang));
     }
 
 protected:
