@@ -17,6 +17,8 @@
 #include "core/ClipOps.h"
 #include "core/StemSplit.h"
 #include "ui/I18n.h"
+#include "ui/Theme.h" // (round 190zp-c: the notes preview)
+#include "platform/Paths.h"
 #include "ui/OnnxRuntime.h"
 
 namespace lynx
@@ -424,6 +426,91 @@ void noNotes()
 {
     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Convert to MIDI"), tr ("No notes were found in this audio."));
 }
+
+// Round 190zp-c (D-audioToMidi b6e0c0, a LYNX extra: Live's Convert to MIDI commits at once): the notes found, drawn as a
+// small piano roll (time left to right, pitch bottom to top, velocity as brightness), before they are added
+class NotePreview final : public juce::Component
+{
+public:
+    explicit NotePreview (std::vector<a2m::Note> n) : notes (std::move (n)) { setSize (520, 220); }
+    void paint (juce::Graphics& g) override
+    {
+        const auto area = getLocalBounds().toFloat().reduced (4.0f);
+        g.setColour (theme::colour::bg0);
+        g.fillRoundedRectangle (area, theme::radius::sm);
+        if (notes.empty())
+            return;
+        auto lo = 127, hi = 0;
+        auto end = 0.0;
+        for (const auto& n : notes)
+        {
+            lo = std::min (lo, n.key);
+            hi = std::max (hi, n.key);
+            end = std::max (end, n.end);
+        }
+        lo = std::max (0, lo - 2);
+        hi = std::min (127, hi + 2);
+        const auto rows = (float) (hi - lo + 1), rowH = area.getHeight() / rows;
+        for (int k = lo; k <= hi; ++k) // the black keys' rows, as the Piano roll's
+            if (const auto pc = k % 12; pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10)
+            {
+                g.setColour (theme::colour::rowBlack);
+                g.fillRect (area.getX(), area.getBottom() - (float) (k - lo + 1) * rowH, area.getWidth(), rowH);
+            }
+        const auto xOf = [&] (double t) { return area.getX() + (float) (end > 0.0 ? t / end : 0.0) * area.getWidth(); };
+        for (const auto& n : notes)
+        {
+            const juce::Rectangle<float> r (xOf (n.start), area.getBottom() - (float) (n.key - lo + 1) * rowH, std::max (2.0f, xOf (n.end) - xOf (n.start)),
+                                            std::max (1.5f, rowH - 1.0f));
+            g.setColour (theme::noteColour (n.velocity));
+            g.fillRoundedRectangle (r, 1.0f);
+        }
+    }
+    int count() const noexcept { return (int) notes.size(); }
+
+private:
+    std::vector<a2m::Note> notes;
+};
+
+// the switch (the options dialog's "Preview the notes before adding them", this run of LYNX; on by default)
+bool& previewNotes()
+{
+    static bool on = true;
+    return on;
+}
+
+class PreviewWindow final : public juce::AlertWindow
+{
+public:
+    explicit PreviewWindow (std::vector<a2m::Note> notes)
+        : juce::AlertWindow (tr ("Convert to MIDI"), tr ("{0} notes found. Add them?", { juce::String ((int) notes.size()) }), juce::MessageBoxIconType::NoIcon),
+          preview (std::move (notes))
+    {
+        addCustomComponent (&preview);
+        addButton (tr ("Add notes"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        addButton (tr ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    }
+    ~PreviewWindow() override { removeCustomComponent (0); }
+
+private:
+    NotePreview preview;
+};
+
+// shows the notes and runs `apply` on "Add notes" (test mode, the switch off and an empty result: at once, as before)
+void previewThen (const std::vector<a2m::Note>& notes, std::function<void()> apply)
+{
+    if (notes.empty() || platform::testMode() || ! previewNotes())
+    {
+        apply();
+        return;
+    }
+    auto* w = new PreviewWindow (notes);
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([apply] (int r) {
+                            if (r == 1)
+                                apply();
+                        }),
+                        true);
+}
 } // namespace
 
 namespace
@@ -513,10 +600,12 @@ void convertClip (AudioEngine& engine, int clipIndex, const Request& request, st
     const auto rate = work->rate;
     const auto mode = request.mode;
     startJob (std::move (mono), rate, request, [&engine, clipIndex, mode, w = std::move (*work), done] (std::vector<a2m::Note> notes) {
-        if (applyClip (engine, clipIndex, mode, w, std::move (notes)) < 0)
-            noNotes();
-        else if (done)
-            done();
+        previewThen (notes, [&engine, clipIndex, mode, w, done, notes] { // (round 190zp-c: shown before they are added)
+            if (applyClip (engine, clipIndex, mode, w, notes) < 0)
+                noNotes();
+            else if (done)
+                done();
+        });
     });
 }
 
@@ -578,7 +667,8 @@ void convertAudio (AudioEngine& engine, std::vector<float> mono, double sampleRa
         place.channel = request.options->channel;
         place.quantizeTicks = request.options->quantize ? request.options->gridTicks : 0;
     }
-    startJob (std::move (mono), sampleRate, request, [&engine, mode, names, place, done] (std::vector<a2m::Note> notes) {
+    startJob (std::move (mono), sampleRate, request, [&engine, mode, names, place, done] (std::vector<a2m::Note> found) {
+      previewThen (found, [&engine, mode, names, place, done, notes = found] { // (round 190zp-c: shown before they are added)
         auto added = -1;
         engine.editSong ([&] (Song& s) {
             const auto ticksPerSecond = s.bpm / 60.0 * ppq;
@@ -590,6 +680,7 @@ void convertAudio (AudioEngine& engine, std::vector<float> mono, double sampleRa
             noNotes();
         if (done)
             done (added < 0 ? 0 : (int) notes.size());
+      });
     });
 }
 
@@ -693,8 +784,11 @@ public:
         quantize = std::make_unique<ToggleRow> (tr ("Quantize to the snap grid"), o.quantize && gridTicks > 0,
                                                 tr ("Note starts and ends move to the nearest grid line."));
         quantize->toggle.setEnabled (gridTicks > 0);
+        preview = std::make_unique<ToggleRow> (tr ("Preview the notes before adding them (LYNX)"), previewNotes(),
+                                               tr ("The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was."));
         addCustomComponent (bends.get());
         addCustomComponent (quantize.get());
+        addCustomComponent (preview.get()); // round 190zp-c (D-audioToMidi b6e0c0)
 
         // the channel that plays them: a new Synth channel (as the three menu items), or one of the song's instruments
         juce::StringArray names { tr ("New channel (Synth)") };
@@ -739,6 +833,7 @@ public:
         if (r.minKey > r.maxKey)
             std::swap (r.minKey, r.maxKey);
         r.pitchBends = bends->toggle.getToggleState();
+        previewNotes() = preview->toggle.getToggleState(); // (round 190zp-c: kept for the menu's quick items too)
         r.quantize = gridTicks > 0 && quantize->toggle.getToggleState();
         r.gridTicks = gridTicks;
         const auto pick = getComboBoxComponent ("channel")->getSelectedItemIndex();
@@ -760,7 +855,7 @@ private:
 
     std::int64_t gridTicks;
     std::unique_ptr<SliderRow> note, split;
-    std::unique_ptr<ToggleRow> bends, quantize, fewer;
+    std::unique_ptr<ToggleRow> bends, quantize, fewer, preview;
     std::vector<int> channels; // the channel combo's items after the first: song channel indices
 };
 } // namespace
@@ -769,6 +864,13 @@ void detectClipNotes (AudioEngine& engine, int clipIndex, std::function<void (st
 {
     detectClip (engine, clipIndex, std::move (done));
 }
+
+std::unique_ptr<juce::Component> makeConvertPreviewForCheck (std::vector<a2m::Note> notes)
+{
+    return std::make_unique<PreviewWindow> (std::move (notes));
+}
+
+bool& convertPreviewSwitch() { return previewNotes(); }
 
 a2m::ConvertOptions& lastConvertOptions()
 {

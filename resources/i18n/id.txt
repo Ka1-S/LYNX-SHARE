@@ -15317,3 +15317,7 @@ countries: id
 "An Envelope, Formula or Peak Controller, or an automation clip, drives this control" = "Envelope, Formula atau Peak Controller, atau clip otomasi, menggerakkan kontrol ini"
 "This control no longer follows the internal controller" = "Kontrol ini tidak lagi mengikuti kontroler internal"
 "Automates a MIDI CC, the aftertouch or the pitch bend the plugin receives" = "Mengotomasi MIDI CC, aftertouch, atau pitch bend yang diterima plugin"
+"{0} notes found. Add them?" = "{0} not ditemukan. Tambahkan?"
+"Add notes" = "Tambah not"
+"Preview the notes before adding them (LYNX)" = "Pratinjau not sebelum ditambahkan (LYNX)"
+"The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Not yang ditemukan digambar dulu; Tambah not memasukkannya ke proyek, Batal membiarkannya seperti semula."

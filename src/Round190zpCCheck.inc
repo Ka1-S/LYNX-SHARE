@@ -786,5 +786,27 @@
             check ("2da502 Send audio to playlist is greyed without a video's audio", ! find (menu, tr ("Send audio to playlist"))->isEnabled);
         }
 
+        // ---- D-audioToMidi b6e0c0: Convert to MIDI shows the notes found before adding them
+        {
+            std::vector<a2m::Note> found;
+            for (int i = 0; i < 12; ++i)
+            {
+                a2m::Note n;
+                n.start = i * 0.25;
+                n.end = n.start + 0.2;
+                n.key = 60 + (i * 5) % 12;
+                n.velocity = 0.4f + 0.05f * (float) i;
+                found.push_back (n);
+            }
+            auto window = makeConvertPreviewForCheck (found);
+            auto* alert = dynamic_cast<juce::AlertWindow*> (window.get());
+            check ("b6e0c0 the preview window: the notes drawn, \"Add notes\" / \"Cancel\"", alert != nullptr && alert->getNumCustomComponents() == 1
+                                                                                                  && alert->getNumButtons() == 2
+                                                                                                  && alert->getButton (0)->getButtonText() == tr ("Add notes"));
+            if (alert != nullptr)
+                zpcSnap (*alert, "convert-preview");
+            check ("b6e0c0 on by default (the options dialog switches it)", convertPreviewSwitch());
+        }
+
         return result;
     }

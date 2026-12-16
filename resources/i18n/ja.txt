@@ -15314,3 +15314,7 @@ countries: jp
 "An Envelope, Formula or Peak Controller, or an automation clip, drives this control" = "Envelope / Formula / Peak Controller、またはオートメーションクリップでこのコントロールを動かします"
 "This control no longer follows the internal controller" = "このコントロールは内部コントローラーに従わなくなります"
 "Automates a MIDI CC, the aftertouch or the pitch bend the plugin receives" = "プラグインが受け取る MIDI CC、アフタータッチ、ピッチベンドをオートメーションします"
+"{0} notes found. Add them?" = "{0} 個のノートが見つかりました。追加しますか?"
+"Add notes" = "ノートを追加"
+"Preview the notes before adding them (LYNX)" = "追加する前にノートをプレビュー (LYNX)"
+"The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "見つかったノートを先に表示します。「ノートを追加」でプロジェクトに入れ、「キャンセル」で元のままにします。"

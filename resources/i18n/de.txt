@@ -15314,3 +15314,7 @@ countries: de at ch li lu
 "An Envelope, Formula or Peak Controller, or an automation clip, drives this control" = "Ein Envelope-, Formula- oder Peak Controller oder ein Automationsclip steuert diesen Regler"
 "This control no longer follows the internal controller" = "Dieser Regler folgt dem internen Controller nicht mehr"
 "Automates a MIDI CC, the aftertouch or the pitch bend the plugin receives" = "Automatisiert einen MIDI-CC, den Aftertouch oder das Pitch Bend, das das Plugin empfängt"
+"{0} notes found. Add them?" = "{0} Noten gefunden. Hinzufügen?"
+"Add notes" = "Noten hinzufügen"
+"Preview the notes before adding them (LYNX)" = "Noten vor dem Hinzufügen zeigen (LYNX)"
+"The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Die gefundenen Noten werden zuerst gezeigt; „Noten hinzufügen“ übernimmt sie ins Projekt, „Abbrechen“ lässt es, wie es war."

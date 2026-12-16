@@ -42,6 +42,12 @@ std::unique_ptr<juce::Component> makeConvertOptionsForSnapshot (AudioEngine& eng
 // The settings the dialog showed last (this run of LYNX; the channel is not kept between conversions).
 a2m::ConvertOptions& lastConvertOptions();
 
+// Round 190zp-c (D-audioToMidi b6e0c0): the notes found are shown before they are added ("Add notes" / "Cancel"; the
+// options dialog's "Preview the notes before adding them (LYNX)", on by default, this run of LYNX; not in test mode).
+// Checks: the window as it would open, and the switch.
+std::unique_ptr<juce::Component> makeConvertPreviewForCheck (std::vector<a2m::Note> notes);
+bool& convertPreviewSwitch();
+
 // Round 190pf (research190oe P13, the Chord lane): the notes an audio clip plays (Basic Pitch, polyphonic; the same worker,
 // progress window and Cancel as Convert to MIDI) in song ticks where the clip plays them, for the lane's chord detection.
 // `done` gets them with the clip's span [from, to) on the message thread; nothing when cancelled or nothing was found.

@@ -15314,3 +15314,7 @@ countries: ru by kz
 "An Envelope, Formula or Peak Controller, or an automation clip, drives this control" = "Этим регулятором управляет Envelope, Formula или Peak Controller либо клип автоматизации"
 "This control no longer follows the internal controller" = "Этот регулятор больше не следует внутреннему контроллеру"
 "Automates a MIDI CC, the aftertouch or the pitch bend the plugin receives" = "Автоматизирует MIDI CC, послекасание или pitch bend, которые получает плагин"
+"{0} notes found. Add them?" = "Найдено нот: {0}. Добавить их?"
+"Add notes" = "Добавить ноты"
+"Preview the notes before adding them (LYNX)" = "Показать ноты перед добавлением (LYNX)"
+"The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Найденные ноты сначала показываются; «Добавить ноты» вносит их в проект, «Отмена» оставляет его как было."

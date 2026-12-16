@@ -15314,3 +15314,7 @@ countries: tr
 "An Envelope, Formula or Peak Controller, or an automation clip, drives this control" = "Bir Envelope, Formula veya Peak Controller ya da otomasyon klibi bu kontrolü yönetir"
 "This control no longer follows the internal controller" = "Bu kontrol artık dahili denetleyiciyi izlemez"
 "Automates a MIDI CC, the aftertouch or the pitch bend the plugin receives" = "Plugin'in aldığı MIDI CC, aftertouch veya pitch bend'i otomatikleştirir"
+"{0} notes found. Add them?" = "{0} nota bulundu. Eklensin mi?"
+"Add notes" = "Notaları ekle"
+"Preview the notes before adding them (LYNX)" = "Notaları eklemeden önce önizle (LYNX)"
+"The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Bulunan notalar önce çizilir; Notaları ekle onları projeye koyar, İptal projeyi olduğu gibi bırakır."

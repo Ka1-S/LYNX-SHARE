@@ -15314,3 +15314,7 @@ countries: nl be
 "An Envelope, Formula or Peak Controller, or an automation clip, drives this control" = "Een Envelope-, Formula- of Peak Controller, of een automatiseringsclip, stuurt deze regelaar"
 "This control no longer follows the internal controller" = "Deze regelaar volgt de interne controller niet meer"
 "Automates a MIDI CC, the aftertouch or the pitch bend the plugin receives" = "Automatiseert een MIDI-CC, de aftertouch of de pitch bend die de plugin ontvangt"
+"{0} notes found. Add them?" = "{0} noten gevonden. Toevoegen?"
+"Add notes" = "Noten toevoegen"
+"Preview the notes before adding them (LYNX)" = "Noten bekijken voor ze toegevoegd worden (LYNX)"
+"The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "De gevonden noten worden eerst getekend; Noten toevoegen zet ze in het project, Annuleren laat het zoals het was."

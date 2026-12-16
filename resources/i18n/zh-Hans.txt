@@ -15315,3 +15315,7 @@ countries: cn sg
 "An Envelope, Formula or Peak Controller, or an automation clip, drives this control" = "由 Envelope、Formula 或 Peak Controller，或自动化片段驱动此控件"
 "This control no longer follows the internal controller" = "此控件不再跟随内部控制器"
 "Automates a MIDI CC, the aftertouch or the pitch bend the plugin receives" = "自动化插件接收的 MIDI CC、触后或弯音"
+"{0} notes found. Add them?" = "找到 {0} 个音符。要添加吗？"
+"Add notes" = "添加音符"
+"Preview the notes before adding them (LYNX)" = "添加前预览音符 (LYNX)"
+"The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "先绘制找到的音符；“添加音符”将其放入项目，“取消”保持原样。"
