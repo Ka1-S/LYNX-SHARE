@@ -589,6 +589,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     ChannelRackComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yl)
     MixerStrips::keysHere = [this] { return focusContext() == keys::Context::mixer; }; // (round 190zg-b, C-mixer f869ab: the focus ring)
     SimpleDock::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yv, aca108)
+    starterKitTemplates = [] { return SimpleDock::starterKitList(); }; // (round 190zp-B, 20e675: the New project window's starter kits)
     // round 190yl (C-controlMenu 846138): Live's Edit MIDI Map / Edit Key Map in a control's menu (Clip-launch)
     ui::onValueMenuEditMap = [this] (bool keyMode, const AutomationTarget& target) {
         setMapMode (keyMode ? remotemap::Mode::key : remotemap::Mode::midi);
@@ -1779,6 +1780,7 @@ MainComponent::~MainComponent()
     ChannelRackComponent::shortcutText = nullptr;
     MixerStrips::keysHere = nullptr; // (round 190zg-b)
     SimpleDock::shortcutText = nullptr; // (round 190yv)
+    starterKitTemplates = nullptr; // (round 190zp-B)
     ui::onValueMenuEditMap = nullptr;
     mapmode::onEditMap = nullptr; // (round 190yz)
     saveUiSettings();
@@ -12145,8 +12147,12 @@ void MainComponent::newProject (bool askAlways)
             return;
         }
         showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
-            if (safe != nullptr)
-                safe->startNewProject (std::move (song), file);
+            if (safe == nullptr)
+                return;
+            safe->startNewProject (std::move (song), file);
+            // round 190zp-B (20e675): a starter kit template adds its Sampler track (Simple layout)
+            if (const auto kit = takeChosenStarterKit(); ! kit.empty() && safe->simpleWorkflow != nullptr && safe->layoutStyle == layoutstyle::Style::simple)
+                safe->simpleWorkflow->addStarterKit (kit);
         });
     });
 }

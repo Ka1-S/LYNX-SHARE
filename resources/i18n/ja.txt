@@ -15276,3 +15276,5 @@ countries: jp
 "Device chooser" = "デバイスチューザー"
 "Control chooser" = "コントロールチューザー"
 "Linked: the envelope follows the clip's loop and length" = "リンク: エンベロープはクリップのループと長さに従います"
+"Starter kit: {0}" = "スターターキット: {0}"
+"A Sampler track with 16 sounds of this genre on its pads" = "このジャンルの 16 個のサウンドをパッドに載せたサンプラートラック"

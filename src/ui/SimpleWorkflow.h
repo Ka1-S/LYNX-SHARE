@@ -162,6 +162,8 @@ public:
     // the dock shows a Sampler track's Pads tab the typing keys V B N M / F G H J / R T Y U / 4 5 6 7 play its pads:
     // `padChannelForKey` gives the pad channel a key plays (−1: not a pad key now).
     bool addPads();
+    // round 190zp-B (20e675): a Sampler track with starter kit `genreId` on its pads (a New project starter kit template)
+    bool addStarterKit (const std::string& genreId);
     int padChannelForKey (int keyCode);
     // round 190fo: files and folders as the Import tile and a drop bring them in (tests, --reabl190foshot)
     void addFilesForCheck (const juce::Array<juce::File>& files) { addFiles (files, 0); }

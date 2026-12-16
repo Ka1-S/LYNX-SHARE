@@ -1271,6 +1271,14 @@ bool SimpleWorkflow::addPads()
     return true;
 }
 
+bool SimpleWorkflow::addStarterKit (const std::string& genreId)
+{
+    if (! addPads())
+        return false;
+    auto* d = dockForSnapshot();
+    return d != nullptr && d->fillStarterKitForCheck (lynx::utf8text::toJuce (genreId)) > 0;
+}
+
 int SimpleWorkflow::padChannelForKey (int keyCode)
 {
     if (! active || dock == nullptr || dock->getParentComponent() == nullptr || ! dock->isVisible())

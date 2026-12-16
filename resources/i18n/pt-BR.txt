@@ -15446,3 +15446,5 @@ countries: br
 "Device chooser" = "Seletor de dispositivo"
 "Control chooser" = "Seletor de controle"
 "Linked: the envelope follows the clip's loop and length" = "Vinculado: o envelope segue o loop e a duração do clipe"
+"Starter kit: {0}" = "Kit inicial: {0}"
+"A Sampler track with 16 sounds of this genre on its pads" = "Uma faixa Sampler com 16 sons deste gênero nos pads"

@@ -15277,3 +15277,5 @@ countries: cn sg
 "Device chooser" = "设备选择器"
 "Control chooser" = "控件选择器"
 "Linked: the envelope follows the clip's loop and length" = "已链接：包络跟随片段的循环和长度"
+"Starter kit: {0}" = "入门套件：{0}"
+"A Sampler track with 16 sounds of this genre on its pads" = "在打击垫上放有该风格 16 个声音的采样器音轨"

@@ -15276,3 +15276,5 @@ countries: tr
 "Device chooser" = "Cihaz seçici"
 "Control chooser" = "Kontrol seçici"
 "Linked: the envelope follows the clip's loop and length" = "Bağlı: zarf klibin döngüsünü ve uzunluğunu izler"
+"Starter kit: {0}" = "Başlangıç kiti: {0}"
+"A Sampler track with 16 sounds of this genre on its pads" = "Pedlerinde bu türün 16 sesi olan bir Sampler izi"

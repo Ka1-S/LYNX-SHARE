@@ -15276,3 +15276,5 @@ countries: kr
 "Device chooser" = "장치 선택기"
 "Control chooser" = "컨트롤 선택기"
 "Linked: the envelope follows the clip's loop and length" = "링크됨: 엔벨로프가 클립의 루프와 길이를 따릅니다"
+"Starter kit: {0}" = "스타터 키트: {0}"
+"A Sampler track with 16 sounds of this genre on its pads" = "이 장르의 사운드 16개를 패드에 담은 샘플러 트랙"

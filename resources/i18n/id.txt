@@ -15279,3 +15279,5 @@ countries: id
 "Device chooser" = "Pemilih perangkat"
 "Control chooser" = "Pemilih kontrol"
 "Linked: the envelope follows the clip's loop and length" = "Tertaut: envelope mengikuti loop dan panjang clip"
+"Starter kit: {0}" = "Kit awal: {0}"
+"A Sampler track with 16 sounds of this genre on its pads" = "Track Sampler dengan 16 suara genre ini pada pad-nya"

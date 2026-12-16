@@ -3601,6 +3601,8 @@ juce::PopupMenu SimpleDock::kitMenuForSnapshot() { return padsPage->kitMenuForSn
 int SimpleDock::starterKitCountForCheck() const { return padsPage->starterKitCountForCheck(); }
 juce::String SimpleDock::firstStarterKitForCheck() const { return padsPage->firstStarterKitForCheck(); }
 int SimpleDock::fillStarterKitForCheck (const juce::String& id) { return padsPage->fillStarterKitForCheck (id); }
+// round 190zp-B (20e675): the starter kits for the New project window's templates (Simple layout)
+std::vector<std::pair<std::string, juce::String>> SimpleDock::starterKitList() { return SimpleDock::PadsPage::starterKits(); }
 bool SimpleDock::saveKitForCheck (const juce::String& name) { return padsPage->saveKit (name); }
 bool SimpleDock::openKitForCheck (const juce::File& file) { return padsPage->openKit (file); }
 bool SimpleDock::renameKitForCheck (const juce::File& file, const juce::String& name) { return PadsPage::renameKit (file, name); }

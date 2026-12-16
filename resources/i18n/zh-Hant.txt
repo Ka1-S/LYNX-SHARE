@@ -15276,3 +15276,5 @@ countries: tw hk mo
 "Device chooser" = "裝置選擇器"
 "Control chooser" = "控制項選擇器"
 "Linked: the envelope follows the clip's loop and length" = "已連結：包絡跟隨片段的循環和長度"
+"Starter kit: {0}" = "入門套件：{0}"
+"A Sampler track with 16 sounds of this genre on its pads" = "在打擊墊上放有該風格 16 個聲音的取樣器音軌"

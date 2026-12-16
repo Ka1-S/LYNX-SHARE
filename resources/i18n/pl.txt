@@ -15276,3 +15276,5 @@ countries: pl
 "Device chooser" = "Wybór urządzenia"
 "Control chooser" = "Wybór kontrolki"
 "Linked: the envelope follows the clip's loop and length" = "Połączona: obwiednia podąża za pętlą i długością klipu"
+"Starter kit: {0}" = "Zestaw startowy: {0}"
+"A Sampler track with 16 sounds of this genre on its pads" = "Ścieżka Samplera z 16 dźwiękami tego gatunku na padach"

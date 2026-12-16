@@ -304,6 +304,30 @@
                 setClipGridViewState (*grid, {});
             }
         }
+        // ---- 20e675: BandLab's Sampler starter kits as New project templates (Simple layout; none without FL's packs)
+        {
+            AudioEngine offline (false);
+            MainComponent ui (offline, false);
+            ui.setSize (1600, 900);
+            layoutstyle::setCurrent (layoutstyle::Style::simple);
+            ui.setLayoutStyle (layoutstyle::Style::simple);
+            settle (60);
+            const auto kits = starterKitTemplates ? starterKitTemplates() : std::vector<std::pair<std::string, juce::String>>();
+            const auto* library = loopstarterui::sources().library;
+            const auto withFl = library != nullptr && ! library->empty();
+            log << "starter kit templates: " << (int) kits.size() << (withFl ? " (FL's packs found)" : " (no FL Studio packs here)") << "\n";
+            check ("20e675 the New project window lists the starter kits only with FL's packs", withFl ? ! kits.empty() : kits.empty());
+            if (! kits.empty())
+                if (auto* simple = ui.getSimpleWorkflowForSnapshot())
+                {
+                    const auto added = simple->addStarterKit (kits.front().first);
+                    settle (60);
+                    int pads = 0;
+                    for (int t = 0; t < (int) offline.getSong().playlistTracks.size(); ++t)
+                        pads += simpletracks::kindOf (offline.getSong(), t) == simpletracks::Kind::pads ? 1 : 0;
+                    check ("20e675 a starter kit template adds a Sampler track with the kit", added && pads == 1);
+                }
+        }
         clipGridOverviewShown() = overviewBefore;
         layoutstyle::setCurrent (layoutBefore);
         return result;
