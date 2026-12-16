@@ -228,20 +228,33 @@ std::vector<std::pair<int, int>> BrowserComponent::liveColumnSlots()
     return out;
 }
 
-// The columns' places in a list (or its header) `width` px wide: from the right end (16 px in: the list's scroll bar or the
-// header's "⋯"), each at most half of what the name has left, the name keeping its first 39 px (its icon)
+int BrowserComponent::liveNameMinimum (int width)
+{
+    return juce::jmin (juce::roundToInt ((float) width * 0.55f), 130);
+}
+
+// The columns' places in a list (or its header) `width` px wide, ending 16 px in (the list's scroll bar or the header's
+// "⋯"). Name keeps its icon (39 px) and at least liveNameMinimum: the columns take their whole widths in Live's order
+// (Date Modified, Size, Type, Place) and those that no longer fit are left out from the right, as a narrow Live Browser
+// (lead's review of round 190zp-B: halved columns squeezed the names to "Kick ..." until two rows read the same)
 std::vector<BrowserComponent::LiveColumnCell> BrowserComponent::liveColumnCells (int width)
 {
+    const auto right = width - 16, nameRight = 39 + liveNameMinimum (width);
     std::vector<LiveColumnCell> out;
-    auto right = width - 16, room = right - 39;
-    for (const auto& [id, slot] : liveColumnSlots())
+    auto used = 0;
+    const auto slots = liveColumnSlots(); // (right to left)
+    for (auto it = slots.rbegin(); it != slots.rend(); ++it)
     {
-        const auto w = juce::jmin (slot, juce::jmax (0, room / 2));
-        if (w < 12)
+        if (nameRight + used + it->second > right)
             break;
-        out.push_back ({ id, right - w, w });
-        right -= w;
-        room -= w;
+        out.push_back ({ it->first, 0, it->second });
+        used += it->second;
+    }
+    auto x = right - used;
+    for (auto& cell : out)
+    {
+        cell.x = x;
+        x += cell.width;
     }
     return out;
 }

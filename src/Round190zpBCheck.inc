@@ -385,6 +385,17 @@
                 BrowserComponent::liveState().columns.dateModified = BrowserComponent::liveState().columns.size = true;
                 BrowserComponent::liveStateChanged();
                 check ("1ef910 two extra columns", BrowserComponent::liveColumnSlots().size() == 2);
+                {
+                    // the lead's review: Name keeps min (55 %, 130 px); the columns that don't fit go from the right (Size here)
+                    const auto narrow = BrowserComponent::liveColumnCells (290), wide = BrowserComponent::liveColumnCells (600);
+                    check ("1ef910 Name keeps its minimum: a narrow list shows Date Modified only, a wide one both",
+                           narrow.size() == 1 && narrow[0].id == 0 && narrow[0].x >= 39 + BrowserComponent::liveNameMinimum (290)
+                               && wide.size() == 2 && wide[0].id == 0 && wide[1].id == 1,
+                           juce::String ((int) narrow.size()) + "/" + juce::String ((int) wide.size()));
+                    const auto f = theme::font (theme::type::small);
+                    const auto hard = theme::fitMiddle ("Attack Kick Hard 01.wav", f, 70.0f), soft = theme::fitMiddle ("Attack Kick Soft 02.wav", f, 70.0f);
+                    check ("1ef910 a cut name keeps its end: two rows never read the same", hard != soft && hard.endsWith ("wav"), hard + " | " + soft);
+                }
                 const auto kick = library.getChildFile ("Kick Hard.wav");
                 browser.locateFile (kick);
                 const auto assigned = browser.assignLiveTag ("Punchy");
@@ -398,7 +409,10 @@
                            zpbFindItem (menu, tr ("Show in Places")) != nullptr && zpbFindItem (menu, tr ("Show in Explorer")) != nullptr
                                && zpbFindItem (menu, tr ("Show Similar Files")) != nullptr);
                 }
+                zpbSnap (browser, {}, "browser-columns-narrow"); // (the default 330 px panel: Name keeps its room, no column fits)
+                browser.setSize (560, 740);
                 zpbSnap (browser, {}, "browser-columns-tags");
+                browser.setSize (330, 740);
                 browser.removeLiveLabel (0);
                 check ("1ef910 Remove from Sidebar", BrowserComponent::liveState().labels.empty());
                 browser.setLiveLayout (false);
