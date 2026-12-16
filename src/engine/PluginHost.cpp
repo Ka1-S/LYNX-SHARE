@@ -4680,8 +4680,28 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
     // audio thread (platform/PrefaultMemory.h; Linux; LYNX_PREFAULT=0 leaves it out)
     static const bool prefaultOn = juce::SystemStats::getEnvironmentVariable ("LYNX_PREFAULT", "1") != "0";
     const auto mapsBefore = prefaultOn ? prefault::mappings() : std::vector<prefault::Region> {};
-    auto instance = createRightInstance (formats, *description, sampleRate, maxBlockSize, message);
+    // round 190zo: the plugin's creation and its first preparation run under the crash guard too, as its saved settings do
+    // (round 190dt). sonible smartReverb2 threw a C++ exception out of its activation (IComponent::setActive, reached from
+    // prepareToPlay) and took LYNX down. A plugin that faults or throws here is switched off: it is never called again
+    // (not even to delete it), the crash is recorded (so the app's prompt says so and crashed-plugins.txt runs it in a
+    // process of its own from its next load), and the caller gets a load failure; LYNX keeps running.
+    const auto switchedOff = [&] (std::uint32_t code, const char* when) {
+        recordCrash (description->name.toStdString(), code, true);
+        crashguard::note (("plugin " + description->name + " crashed while " + when + " (" + crashguard::describe (code) + "): switched off").toStdString());
+        if (error != nullptr)
+            *error = tr ("{0} crashed and was switched off.", { lynx::utf8text::toJuce (ref.name) }) + " (" + crashguard::describe (code) + ")";
+        return nullptr;
+    };
+    std::unique_ptr<juce::AudioPluginInstance> instance;
+    const auto madeCode = crashguard::run ([&instance, this, &description, sampleRate, &message] {
+        instance = createRightInstance (formats, *description, sampleRate, maxBlockSize, message);
+    });
     dpiUnaware.reset();
+    if (madeCode != 0)
+    {
+        (void) instance.release(); // (whatever it made stays as it is: never touched again)
+        return switchedOff (madeCode, "it was being made");
+    }
     crashguard::note (("loaded plugin " + description->name + (instance == nullptr ? juce::String (" (failed)") : juce::String())).toStdString());
 
     if (instance == nullptr)
@@ -4693,7 +4713,11 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::createInstance (const Plu
     // round 190gg (B4): a fault on one of this plugin's own threads switches it off instead of ending LYNX (Linux / macOS)
     crashguard::watchPluginModule (description->fileOrIdentifier.toStdString());
 
-    preparePlugin (*instance, sampleRate, preparedBlock);
+    if (auto* made = instance.get(); const auto code = crashguard::run ([made, sampleRate, preparedBlock] { preparePlugin (*made, sampleRate, preparedBlock); }))
+    {
+        (void) instance.release(); // (as after a crash in process: never called again, not even to delete it)
+        return switchedOff (code, "it was being prepared");
+    }
 
     if (! ref.state.empty())
     {

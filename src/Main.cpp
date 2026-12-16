@@ -19593,12 +19593,99 @@ private:
         quit();
     }
 
+    // LYNX --crashguardtest "LYNX Test Crash.vst3" report.txt create|init (round 190zo, audit 190zl finding 1): the plugin
+    // throws a C++ exception while it is being made ready (create: IComponent::setActive, as sonible smartReverb2 did on
+    // Windows) or made (init: IPluginBase::initialize). Opening a project with it must switch it off with the crash
+    // recorded (the app's prompt, crashed-plugins.txt), keep the rest of the project playing, and keep LYNX running.
+    void runCrashGuardCreateTest (const juce::String& pluginPath, const juce::String& reportPath, const juce::String& mode)
+    {
+        juce::String report;
+        bool ok = true;
+        const auto expect = [&] (const char* name, bool value) {
+            report << name << "=" << (value ? 1 : 0) << "\n";
+            ok = ok && value;
+        };
+        const auto setEnv = [] (const char* name, const char* value) {
+           #if JUCE_WINDOWS
+            _putenv_s (name, value);
+           #else
+            setenv (name, value, 1);
+           #endif
+        };
+        report << "guard=" << (lynx::crashguard::pluginFaultsCaught() ? "on" : "off") << "\nmode=" << mode << "\n";
+        setEnv ("LYNX_TEST_CRASH", ""); // (the scan makes the plugin once: it must not throw there)
+        {
+            lynx::AudioEngine engine (false);
+            auto& host = engine.getPluginHost();
+            host.addPluginFile (juce::File (pluginPath));
+            juce::PluginDescription effect;
+            bool found = false;
+            for (const auto& type : host.getKnownPlugins().getTypes())
+                if (! found && ! type.isInstrument && juce::File (type.fileOrIdentifier).getFileName() == juce::File (pluginPath).getFileName())
+                {
+                    effect = type;
+                    found = true;
+                }
+            expect ("plugin_found", found);
+            const auto name = effect.name;
+            lynx::setCrashProneSeparate (false); // (in process: the guard is what this tests)
+
+            setEnv ("LYNX_TEST_CRASH", mode.toRawUTF8());
+            auto song = lynx::Song::makeDefault();
+            lynx::EffectSlot slot;
+            slot.kind = lynx::EffectKind::plugin;
+            slot.plugin.id = effect.createIdentifierString().toStdString();
+            slot.plugin.name = name.toStdString();
+            song.mixer[1].effects.push_back (slot);
+            const auto before = lynx::pluginCrashCount();
+            engine.setSong (song);
+            lynx::AudioEngine::RenderOptions o;
+            o.seconds = 1.0;
+            o.sampleRate = 48000.0;
+            o.pluginWarmUp = false;
+            float peak = 0.0f;
+            o.capture = [&peak] (const float* l, const float* r, int n) {
+                for (int k = 0; k < n; ++k)
+                    peak = std::max (peak, std::max (std::abs (l[k]), std::abs (r[k])));
+            };
+            engine.renderOffline (o);
+            const auto crashes = lynx::pluginCrashes();
+            report << "plugin_crashes=" << (lynx::pluginCrashCount() - before) << "\npeak=" << peak << "\n";
+            if (! crashes.empty())
+                report << "crash=" << crashes.back().plugin << " (" << lynx::crashguard::describe (crashes.back().code) << ")\n";
+            const auto failures = host.getLoadFailures().joinIntoString (" | ");
+            report << "load_failures=" << failures << "\n";
+            expect ("crash_caught", lynx::pluginCrashCount() == before + 1 && ! crashes.empty() && crashes.back().onLoad
+                                        && juce::String (crashes.back().plugin) == name);
+            expect ("switched_off", dynamic_cast<lynx::PluginEffect*> (engine.getEffect (1, 0).get()) == nullptr);
+            expect ("message_says_switched_off", failures.contains (name) && failures.contains ("switched off"));
+            expect ("project_plays", peak > 0.01f);
+            engine.capturePluginStates();
+            expect ("slot_kept", engine.getSong().mixer[1].effects.size() == 1 && engine.getSong().mixer[1].effects[0].plugin.name == name.toStdString());
+
+            // what the app's timer does with a recorded crash (MainComponent): from its next load on, in a process of its own
+            lynx::rememberPluginCrash (name);
+            lynx::setCrashProneSeparate (true);
+            expect ("listed_crash_prone", lynx::pluginIsCrashProne (name) && lynx::pluginSeparateByDefault (name));
+        }
+        setEnv ("LYNX_TEST_CRASH", "");
+        report << "result=" << (ok ? "OK" : "FAILED") << "\n";
+        juce::File (reportPath).replaceWithText (report);
+        setApplicationReturnValue (ok ? 0 : 1);
+        quit();
+    }
+
     // LYNX --crashguardtest plugin report.txt [process|memcpy] (round 190dt): see the dispatch in initialise().
     void runCrashGuardTest (const juce::String& pluginPath, const juce::String& reportPath, const juce::String& mode)
     {
         if (mode == "thread" || mode == "ui")
         {
             runCrashGuardThreadOrUiTest (pluginPath, reportPath, mode);
+            return;
+        }
+        if (mode == "create" || mode == "init")
+        {
+            runCrashGuardCreateTest (pluginPath, reportPath, mode);
             return;
         }
         juce::String report;

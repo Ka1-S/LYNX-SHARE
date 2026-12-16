@@ -28,6 +28,9 @@ $cases = @(
     @{ Name = 'crashguard-clap-memcpy';  Args = @('--crashguardtest', $crashClap, '{r}', 'memcpy') }
     @{ Name = 'crashguard-vst3-process'; Args = @('--crashguardtest', $crashVst3, '{r}', 'process') }
     @{ Name = 'crashguard-vst3-memcpy';  Args = @('--crashguardtest', $crashVst3, '{r}', 'memcpy') }
+    # round 190zo (audit 190zl finding 1, sonible smartReverb2): a C++ exception thrown while the plugin is made ready / made
+    @{ Name = 'crashguard-vst3-create';  Args = @('--crashguardtest', $crashVst3, '{r}', 'create') }
+    @{ Name = 'crashguard-vst3-init';    Args = @('--crashguardtest', $crashVst3, '{r}', 'init') }
     # issue #155: a VST3 that reads its inactive sidechain bus gets silence, not null pointers
     @{ Name = 'sidechain-vst3'; Args = @('--plugintest', (Join-Path $Fixtures 'LYNX Test Sidechain.vst3'), '{r}'); Also = '^plugin_crashes=0' }
     # issue #138: a synth that drops notes while it boots still plays a short note at tick 0 of an export
