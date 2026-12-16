@@ -223,4 +223,28 @@ TEST (distructor190zj_module_controls_in_the_state)
     const auto a = render (blob), b = render (blob), c = render (edited);
     CHECK (a == b);
     CHECK (a != c);
+
+    // round 190zj (FxAudit173d lists them as acting only in context): an algorithm's own control acts once the module
+    // plays that algorithm — Blood's x100 and Abrasive's noise band on module 1 and module 4
+    auto algorithmOf = [&] (const char* prefix) {
+        for (int v = 0; v < 64; ++v)
+            if (table->text (blob, stateControlIndex (0, 2), v).rfind (prefix, 0) == 0)
+                return v;
+        return -1;
+    };
+    const auto bloodAlg = algorithmOf ("Blood"), abrasiveAlg = algorithmOf ("Abrasive");
+    CHECK (bloodAlg >= 0 && abrasiveAlg >= 0);
+    for (const auto module : { 0, 3 })
+        for (const auto& [alg, control, on] : { std::tuple { bloodAlg, std::string ("Blood x100"), 1 }, std::tuple { abrasiveAlg, std::string ("Abrasive noise band"), 9000 } })
+        {
+            auto withModule = table->with (blob, stateControlIndex (module, 0), 0); // (a distortion module there)
+            withModule = table->with (withModule, stateControlIndex (module, 2), alg);
+            const auto index = table->index (("M" + std::to_string (module + 1) + " " + control).c_str());
+            CHECK (index >= 0);
+            if (index < 0)
+                continue;
+            const auto moved = table->with (withModule, index, on == 1 ? 1 - table->get (withModule, index).value_or (0) : on);
+            CHECK (moved != withModule);
+            CHECK (render (withModule) != render (moved));
+        }
 }
