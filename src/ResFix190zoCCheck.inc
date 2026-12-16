@@ -109,9 +109,16 @@
                 juce::MemoryBlock block;
                 if (f.loadFileAsData (block) && cachecheck::pcm::verify (block.getData(), block.getSize(), 44100.0, frames, true) == cachecheck::Verdict::ok)
                 {
-                    ++whole;
+                    // (only this check's own copies count: in the full --selftest other checks write long samples'
+                    // copies into the same cache in the same minutes; round 190zo lead)
                     const auto* samples = reinterpret_cast<const float*> (static_cast<const char*> (block.getData()) + cachecheck::pcm::headerBytes);
-                    if (f.getFileName().endsWith (".L.pcm") && std::memcmp (samples, refTwo.data(), (std::size_t) frames * sizeof (float)) == 0)
+                    const auto bytes = (std::size_t) frames * sizeof (float);
+                    const auto isTwoLeft = std::memcmp (samples, refTwo.data(), bytes) == 0;
+                    const auto isTwoRight = refTwo.size() >= (std::size_t) frames * 2 && std::memcmp (samples, refTwo.data() + frames, bytes) == 0;
+                    const auto isSameLeft = std::memcmp (samples, refSame.data(), bytes) == 0;
+                    if (isTwoLeft || isTwoRight || isSameLeft)
+                        ++whole;
+                    if (f.getFileName().endsWith (".L.pcm") && isTwoLeft)
                         twoLeft = f;
                 }
             }
