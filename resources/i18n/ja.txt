@@ -15250,7 +15250,6 @@ countries: jp
 "@cut group knob: Cut group" = "カットグループ"
 "@time stretching: Mode" = "モード"
 # round 190zp-a
-"Enable MIDI remote control" = "MIDIリモートコントロールを有効にする"
 "Render minimized" = "最小化してレンダリング"
 "Start rendering with the main window minimized; it comes back when the render is done" = "メインウィンドウを最小化してレンダリングを開始します。レンダリングが終わると元に戻ります"
 "How to use the Event editor" = "イベントエディターの使い方"

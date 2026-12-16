@@ -15253,7 +15253,6 @@ countries: id
 "@cut group knob: Cut group" = "Grup cut"
 "@time stretching: Mode" = "Mode"
 # round 190zp-a
-"Enable MIDI remote control" = "Aktifkan kendali jarak jauh MIDI"
 "Render minimized" = "Render diminimalkan"
 "Start rendering with the main window minimized; it comes back when the render is done" = "Mulai render dengan jendela utama diminimalkan; jendela kembali saat render selesai"
 "How to use the Event editor" = "Cara memakai editor event"

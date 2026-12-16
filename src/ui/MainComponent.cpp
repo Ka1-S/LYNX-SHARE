@@ -14969,12 +14969,6 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         // the Settings window's pages (Settings › General gathers the app options that were menu items here)
         menu.addItem (tr ("Audio settings..."), [this] { openSettings ((int) SettingsPage::audio); });
         menu.addItem (tr ("MIDI settings...") + shortcutText ("view.midiSettings"), [this] { openSettings ((int) SettingsPage::midi); });
-        // FL's Options › "Enable MIDI remote control" (round 190zp-a): off, controllers move no linked control
-        menu.addItem (tr ("Enable MIDI remote control"), true, engine.getMidiPrefs().remoteControl, [this] {
-            auto p = engine.getMidiPrefs();
-            p.remoteControl = ! p.remoteControl;
-            engine.setMidiPrefs (p);
-        });
         // round 190yw (LYNX extra "midi.mapModesPattern", audit F-midiLearn): Live's map modes in the Pattern layout, here
         // (their Ctrl+M / Ctrl+K are the Clip-launch layout's)
         if (layoutStyle == layoutstyle::Style::pattern && inputextras::mapModesInPattern)

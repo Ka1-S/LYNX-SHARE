@@ -15250,7 +15250,6 @@ countries: ru by kz
 "@cut group knob: Cut group" = "Группа обрезки"
 "@time stretching: Mode" = "Режим"
 # round 190zp-a
-"Enable MIDI remote control" = "Включить дистанционное управление по MIDI"
 "Render minimized" = "Рендеринг в свёрнутом окне"
 "Start rendering with the main window minimized; it comes back when the render is done" = "Начать рендеринг со свёрнутым главным окном; оно вернётся, когда рендеринг закончится"
 "How to use the Event editor" = "Как пользоваться редактором событий"

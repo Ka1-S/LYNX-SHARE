@@ -7742,15 +7742,6 @@ void AudioEngine::applyControllers()
     }
 
     applyLearnWatch(); // (round 190zb)
-    if (! midiPrefs.remoteControl) // FL's Options › "Enable MIDI remote control" off (round 190zp-a): no link, no mapping;
-    {                              // the controllers reach the instruments and plugins as unlinked ones do
-        for (int w = 0; w < 2; ++w)
-        {
-            linkedCcs[(std::size_t) w].store (0, std::memory_order_relaxed);
-            linkedNotes[(std::size_t) w].store (0, std::memory_order_relaxed);
-        }
-        return;
-    }
     const auto links = linksWithGlobal (song.midiLinks, getGlobalLinks());
     // round 190hp: the Map Mode's mappings kept for every project that act here (the project's own win)
     const auto globalMappings = midiPrefs.globalMappings.empty() ? std::vector<RemoteMapping> {} : remotemap::activeGlobalMappings (song, midiPrefs);

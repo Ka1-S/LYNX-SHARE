@@ -15251,7 +15251,6 @@ countries: cn sg
 "@cut group knob: Cut group" = "切断组"
 "@time stretching: Mode" = "模式"
 # round 190zp-a
-"Enable MIDI remote control" = "启用 MIDI 远程控制"
 "Render minimized" = "最小化渲染"
 "Start rendering with the main window minimized; it comes back when the render is done" = "在主窗口最小化时开始渲染；渲染完成后窗口会恢复"
 "How to use the Event editor" = "如何使用事件编辑器"

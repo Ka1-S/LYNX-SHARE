@@ -15250,7 +15250,6 @@ countries: it ch sm
 "@cut group knob: Cut group" = "Gruppo"
 "@time stretching: Mode" = "Modo"
 # round 190zp-a
-"Enable MIDI remote control" = "Attiva il controllo remoto MIDI"
 "Render minimized" = "Renderizza ridotto"
 "Start rendering with the main window minimized; it comes back when the render is done" = "Avvia il rendering con la finestra principale ridotta a icona; torna quando il rendering è finito"
 "How to use the Event editor" = "Come usare l'editor degli eventi"

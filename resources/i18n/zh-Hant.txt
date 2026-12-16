@@ -15250,7 +15250,6 @@ countries: tw hk mo
 "@cut group knob: Cut group" = "切斷群組"
 "@time stretching: Mode" = "模式"
 # round 190zp-a
-"Enable MIDI remote control" = "啟用 MIDI 遠端控制"
 "Render minimized" = "最小化算繪"
 "Start rendering with the main window minimized; it comes back when the render is done" = "在主視窗最小化時開始算繪；算繪完成後視窗會恢復"
 "How to use the Event editor" = "如何使用事件編輯器"
