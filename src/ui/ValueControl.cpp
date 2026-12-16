@@ -1187,7 +1187,6 @@ struct SliderContract final : juce::MouseListener
             configure (*s);
         keepViewPosition (e.eventComponent);
     }
-    void mouseDrag (const juce::MouseEvent& e) override { keepViewPosition (e.eventComponent); } // (a scroll bar dragged)
 
     void mouseMove (const juce::MouseEvent& e) override
     {
@@ -1222,6 +1221,7 @@ struct SliderContract final : juce::MouseListener
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        keepViewPosition (e.eventComponent); // (#519: a scroll bar dragged)
         if (auto* s = sliderOf (e.eventComponent); takesContract (s))
         {
             setFine (*s, controls::fineScale (flmods::ctrl (e.mods), e.mods.isShiftDown()));
