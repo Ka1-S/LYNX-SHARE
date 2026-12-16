@@ -226,7 +226,7 @@ TEST (distructor190zj_module_controls_in_the_state)
 
     // round 190zj (FxAudit173d lists them as acting only in context): an algorithm's own control acts once the module
     // plays that algorithm and its own context is set — Blood's x100 scales the pre amp (above 0), Abrasive's noise band
-    // shapes the noise of a wet Abrasive with its filter on — on module 1 and module 4
+    // shapes the noise of a wet Abrasive with its filter on and the gate open — on module 1 and module 4
     auto algorithmOf = [&] (const char* prefix) {
         for (int v = 0; v < 64; ++v)
             if (table->text (blob, stateControlIndex (0, 2), v).rfind (prefix, 0) == 0)
@@ -242,7 +242,7 @@ TEST (distructor190zj_module_controls_in_the_state)
             withModule = table->with (withModule, stateControlIndex (module, 2), alg);
             const auto m = "M" + std::to_string (module + 1) + " ";
             for (const auto& [name, value] : { std::pair { std::string ("Blood pre amp"), 6000 }, std::pair { std::string ("Blood post gain"), 6000 }, std::pair { std::string ("Abrasive dry/wet"), 8000 },
-                                               std::pair { std::string ("Abrasive filter"), 1 } })
+                                               std::pair { std::string ("Abrasive filter"), 1 }, std::pair { std::string ("Abrasive gate threshold"), 1000 } })
                 if (const auto k = table->index ((m + name).c_str()); k >= 0)
                     withModule = table->with (withModule, k, value);
             const auto index = table->index (("M" + std::to_string (module + 1) + " " + control).c_str());
