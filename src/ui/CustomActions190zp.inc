@@ -2,8 +2,10 @@
 // actions run in order as one (REAPER's custom actions, round 190zc's option a). Nine slots = the key-map actions
 // custom.1 .. custom.9 (no keys by default; Manage shortcuts binds one, as any action). The palette lists the named ones
 // ("Custom: <name>") and "Custom actions..." (this window). Kept per user in custom-actions.json; never in a project.
-// Included in MainComponent.cpp (namespace lynx).
+// Included at the end of MainComponent.cpp (outside any namespace: it opens lynx).
 
+namespace lynx
+{
 namespace customui
 {
 juce::File file() { return platform::settingsFile ("custom-actions.json"); }
@@ -335,3 +337,4 @@ void MainComponent::customActionForCheck (int slot, const juce::String& name, co
         customactions::addStep (customui::set(), slot, st);
     customui::save();
 }
+} // namespace lynx

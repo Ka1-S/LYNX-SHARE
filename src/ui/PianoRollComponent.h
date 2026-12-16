@@ -129,7 +129,7 @@ public:
     // The tool buttons' tooltips show the keys the key map gives them (`keyOf`: action id -> key text, "" = none).
     void refreshToolKeys (const std::function<juce::String (const std::string&)>& keyOf);
     void refreshGhostKeys (const std::function<juce::String (const std::string&)>& keyOf); // (round 190zp-c)
-    juce::String ghostTipForCheck() const { return ghostButton.getTooltip(); }
+    juce::String ghostTipForCheck() { return ghostButton.getTooltip(); }
 
     // The key map's pianoRoll.* actions (tool dialogs, zoom presets). Returns false for unknown ids.
     bool runAction (const std::string& id);
