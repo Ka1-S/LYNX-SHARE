@@ -984,6 +984,10 @@ void Psola::idleShifted (int n) noexcept
                 nextSynth = (double) e;
             if (nextSynth - 2.5 * maxP > (double) e)
                 break;
+            // (the grain's half-length is shiftHop · fu / fu or unvoicedHop: past the larger one the break below is
+            // certain, whichever mark is nearest — the search skipped)
+            if (nextSynth - ((double) std::max (shiftHop, unvoicedHop) * 1.000001 + 1.0) > (double) e)
+                break;
             int best = -1;
             double bestD = std::numeric_limits<double>::max();
             for (int k = 0; k < markCount; ++k)

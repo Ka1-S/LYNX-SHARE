@@ -154,11 +154,12 @@ TEST (dsp190zqa_lattice_mod_sleeps_bit_for_bit)
     // while the noise runs into the line: never asleep)
     auto p2 = slot.params;
     p2[lattice::feedback] = 0.3f;
-    CHECK (dsp190zqa::check ("Lattice Mod default", slot, p2, 6.0, &skipped) == 0);
+    // (the tail rests once its 2.7-s ring holds zeros and its check, once per ring length, has seen it: ~6 s after the sound)
+    CHECK (dsp190zqa::check ("Lattice Mod default", slot, p2, 12.0, &skipped) == 0);
     CHECK (skipped > 40);
-    const auto latticeTail = dsp190zqa::tailSkips (slot, p2, 1.0, 6.0);
+    const auto latticeTail = dsp190zqa::tailSkips (slot, p2, 1.0, 12.0);
     CHECK (latticeTail > 10);
-    std::printf ("  190zq-A Lattice Mod: %llu blocks skipped, %lld more with a 6-s tail\n", (unsigned long long) skipped, (long long) latticeTail);
+    std::printf ("  190zq-A Lattice Mod: %llu blocks skipped, %lld more with a 12-s tail\n", (unsigned long long) skipped, (long long) latticeTail);
     for (const float post : { 0.0f, 1.0f })
     {
         auto s = slot;
@@ -202,11 +203,12 @@ TEST (dsp190zqa_echoform_sleeps_bit_for_bit)
         std::uint64_t skipped = 0;
         auto q = slot.params;
         q[ef::feedback] = 0.0f;
-        CHECK (dsp190zqa::check ("Echoform default", slot, q, 7.0, &skipped) == 0);
+        // (the measured tape's double-precision sections take ~5 s to reach exact zeros under FTZ after the echoes end)
+        CHECK (dsp190zqa::check ("Echoform default", slot, q, 12.0, &skipped) == 0);
         CHECK (skipped > 60);
-        const auto echoTail = dsp190zqa::tailSkips (slot, q, 1.0, 7.0);
+        const auto echoTail = dsp190zqa::tailSkips (slot, q, 1.0, 12.0);
         CHECK (echoTail > 10);
-        std::printf ("  190zq-A Echoform: %llu blocks skipped, %lld more with a 7-s tail\n", (unsigned long long) skipped, (long long) echoTail);
+        std::printf ("  190zq-A Echoform: %llu blocks skipped, %lld more with a 12-s tail\n", (unsigned long long) skipped, (long long) echoTail);
     }
     // every mode and style (a short loop, so their tails rest), the old engine revision too
     int bad = 0;

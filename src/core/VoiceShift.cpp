@@ -236,9 +236,7 @@ public:
                   plainFor, glide, fShift, unshifted, fade);
             return;
         }
-        float inPeak = 0.0f; // (round 190zq: a tail's zeros in, counted below)
-        for (int i = 0; i < n; ++i)
-            inPeak = std::max (inPeak, std::max (std::abs (l[i]), std::abs (stereo ? r[i] : l[i])));
+        const bool quietIn = fxsleep::zeros (l, stereo ? r : l, n); // (round 190zq: a tail's zeros in, counted below)
 
         for (int i = 0; i < n; ++i)
         {
@@ -365,7 +363,7 @@ public:
         meterSung.store ((float) v0.sung, std::memory_order_relaxed);
         meterOut.store (v0.sung > 0.0 ? (float) (v0.sung + v0.shift + pitchSt) : -1.0f, std::memory_order_relaxed);
         // round 190zq: after a tail, checked twice a second of zeros in (atRest() scans the rings)
-        if (inPeak != 0.0f)
+        if (! quietIn)
             quietRun = 0;
         else if ((quietRun += n) >= (std::int64_t) (0.5 * sr) && ! restGuard.isClean())
         {
@@ -403,7 +401,68 @@ private:
                double fShift, bool unshifted, double fade) noexcept
     {
         const auto sh = driveCurve (0.0f, amount); // (the drive of y = +0.0f)
-        for (int i = 0; i < n; ++i)
+        // the whole block at once per voice when nothing its shifter is given moves inside it: the shift at its fixed
+        // point (the glide's step leaves it as it is), no onset window running (plainLeft 0 stays 0) and the fast follower
+        // at or under the onset floor (it only falls with zeros in, so the onset test stays false and the estimates'
+        // times inside the block do not matter: they are counted after)
+        bool batch = true;
+        for (int c = 0; c < channels && batch; ++c)
+        {
+            const auto& v = voices[(std::size_t) c];
+            batch = v.shift + (md == Mode::transpose ? 1.0 : glide) * (v.wanted - v.shift) == v.shift
+                    && (! rev1 || (v.plainLeft == 0.0 && ! (v.fast > floorGain)));
+        }
+        if (batch)
+        {
+            double shifted = 0.0;
+            for (int c = 0; c < channels; ++c)
+            {
+                auto& v = voices[(std::size_t) c];
+                v.psola.setUnvoicedShift (measured);
+                if (rev1)
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const auto mag = 0.0;
+                        v.fast += aFast * (mag - v.fast);
+                        v.slow += aSlow * (mag - v.slow);
+                    }
+                v.psola.setUnvoicedPlain (false);
+                for (int k = v.det.idle (n); k > 0; --k) // (unvoiced estimates)
+                {
+                    v.psola.setPitch (0.0, false);
+                    v.unvoicedFor += (double) hop / sr;
+                    if (v.unvoicedFor > 0.06)
+                    {
+                        v.sung = -1.0;
+                        v.target = -1;
+                    }
+                }
+                const auto semis = std::clamp (v.shift + pitchSt, -24.0, 24.0);
+                if (! (semis == v.ratioKey))
+                {
+                    v.ratioKey = semis;
+                    v.ratioOf = std::exp2 (semis / 12.0);
+                }
+                const auto ratio = v.ratioOf;
+                v.psola.setShift (ratio, linked ? ratio * fShift : fShift);
+                v.psola.idleShifted (n);
+                const auto formantTotal = linked ? semis + formantSt : formantSt;
+                shifted = std::max (shifted, std::abs (semis) + std::abs (formantTotal));
+            }
+            for (int i = 0; i < n; ++i)
+            {
+                still += ((unshifted ? 1.0 : 0.0) - still) * fade;
+                if (stereo)
+                    apart += (std::min (1.0, shifted / 0.5) * (1.0 - still) - apart) * fade;
+                if (amount > 0.0)
+                    for (int c = 0; c < channels; ++c)
+                    {
+                        dcY[c] = sh - dcX[c] + dcA * dcY[c];
+                        dcX[c] = sh;
+                    }
+            }
+        }
+        for (int i = 0, perSample = batch ? 0 : n; i < perSample; ++i)
         {
             double shifted = 0.0;
             for (int c = 0; c < channels; ++c)
