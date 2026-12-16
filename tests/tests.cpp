@@ -18592,3 +18592,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Tools190zkCTests.inc" // round 190zk-C (0.1.35 B12 smart tools): slice preview, key alternatives / sections, beat grid phase, chord tool, Fruity Slicer 2 import
 #include "Dsp190zkATests.inc" // round 190zk (sub-round A, 0.1.35 B2): own / Live-device effects sleep in silence bit for bit, revision 22 law-1 reverbs
 #include "Engine190zqTests.inc" // round 190zq (0.1.35 engine part 9): a channel put in / moved mid-song keeps the others' sound (audio clips, per-channel state by identity)
+#include "Stretch190zqTests.inc" // round 190zq-C (0.1.35 engine part 9, B15): pitch track at the splice frames (exact)

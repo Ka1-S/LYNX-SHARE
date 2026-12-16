@@ -70,6 +70,8 @@ MODES = ["general", "transients", "mono", "beats", "tones", "texture", "complex"
 BAKES = {"beats", "texture", "complexpro"}          # stretchBakesPitch (TimeStretch.cpp:1155) with the default laws
 RATIOS = [0.5, 0.8, 0.95, 1.05, 1.25, 2.0]
 PITCHES = [-7, 7]
+RT_MODES = ["general", "transients", "mono", "tones", "complex"]   # (round 190zq-C: phase rt, transposed in real time)
+RT_RATIOS = [0.5, 1.0, 2.0]
 MATERIALS = ["speech", "vocal", "drums", "piano", "mix", "chords", "vowel", "click", "sweep"]
 TONAL = {"vocal", "piano", "chords", "vowel", "speech", "mix"}
 VOICED = {"vocal", "speech", "vowel"}
@@ -655,7 +657,9 @@ def manifest():
 # ------------------------------------------------------------------------------------------------------------- engines
 def lynx_render(src, out, mode, R, st=0.0, extra=()):
     env_ = dict(os.environ, LD_LIBRARY_PATH=LYNX_LIBS)
-    cmd = [str(BIN), str(src), str(out), "--mode", mode, "--ratio", "%.9f" % R] + (["--pitch", "%g" % st] if st else []) + list(extra)
+    # (round 190zq-C: STRETCH_EXTRA = options added to every LYNX render, e.g. "--rev 23" or "--transients")
+    cmd = [str(BIN), str(src), str(out), "--mode", mode, "--ratio", "%.9f" % R] + (["--pitch", "%g" % st] if st else []) + list(extra) \
+        + os.environ.get("STRETCH_EXTRA", "").split()
     r = subprocess.run(cmd, capture_output=True, text=True, env=env_, timeout=900)
     if r.returncode != 0:
         raise RuntimeError(f"stretchrender rc {r.returncode}: {r.stderr.strip()[:300]}")
@@ -698,6 +702,9 @@ def grid_cases():
                     if st and mode not in BAKES:
                         continue
                     cs.append(dict(phase="lynx", engine="lynx", mat=mat, mode=mode, R=R, st=st, F=rb_formant(mode, st)))
+                if st and R in RT_RATIOS:     # (round 190zq-C: the real-time transposition of the modes that do not bake one)
+                    for mode in RT_MODES:
+                        cs.append(dict(phase="rt", engine="lynx", mat=mat, mode=mode, R=R, st=st, F=False, extra=["--realtime"]))
     return cs
 
 
@@ -719,6 +726,10 @@ def live_cases():
                     extra += ["--grain", str(v)]
                 elif k == "FluctuationTexture":
                     extra += ["--flux", str(v)]
+                elif k == "ComplexProFormants":     # (round 190zq-C)
+                    extra += ["--formants", str(v)]
+                elif k == "ComplexProEnvelope":
+                    extra += ["--envelope", str(v)]
                 else:
                     ok = False          # Formants / Envelope / loop / Transient Envelope: not stretchrender options
             if st and lm not in BAKES:
@@ -786,20 +797,20 @@ def run_case(c):
     man = manifest()
     row = dict(c, key=key(c))
     try:
-        if c["phase"] in ("rb", "lynx"):
+        if c["phase"] in ("rb", "lynx", "rt"):
             src = MAT / man[c["mat"]]["file"]
             x, xsr = auditlib.read_wav(src)
             xs = x[:, 0] if x.shape[1] == 1 else x
             fwd = rb_keep_path(c["mat"], c["R"], c["st"], c["F"]) if c["phase"] == "rb" else _tmp(c, "fwd")
             back = _tmp(c, "back")
-            j = render(c["engine"], src, fwd, c["mode"], c["R"], c["st"], c["F"])
+            j = render(c["engine"], src, fwd, c["mode"], c["R"], c["st"], c["F"], c.get("extra", ()))
             row["ms"] = j.get("ms")
             y, ysr = auditlib.read_wav(fwd)
             ys = y[:, 0] if y.shape[1] == 1 else y
             m, x48, y48 = intrinsic(c, xs, xsr, ys, ysr, man)
             row.update(m)
             # round trip: back to the source's length and pitch with the same engine and mode
-            render(c["engine"], fwd, back, c["mode"], len(x) / len(y), -c["st"], c["F"])
+            render(c["engine"], fwd, back, c["mode"], len(x) / len(y), -c["st"], c["F"], c.get("extra", ()))
             z48 = load48(back, len(x48))
             lag = env_lag(x48, z48)                          # (a round trip may come back shifted: aligned, reported)
             row["rt_lag_ms"] = lag / SR * 1000
@@ -811,7 +822,7 @@ def run_case(c):
             row["lsd_rt"] = lsd(stft_mag(x48), stft_mag(z48))
             row["mos_rt"] = mos(x48, z48)
             back.unlink()
-            if c["phase"] == "lynx":
+            if c["phase"] in ("lynx", "rt"):
                 rbp = rb_keep_path(c["mat"], c["R"], c["st"], c["F"])
                 if not rbp.exists():
                     rb_render(src, rbp, c["R"], c["st"], c["F"])
@@ -877,7 +888,7 @@ def cmd_run(args):
     phases = ["rb", "lynx", "live"] if args.phase == "all" else [args.phase]
     cases = []
     for ph in phases:
-        cases += [c for c in (grid_cases() if ph in ("rb", "lynx") else live_cases()) if c["phase"] == ph]
+        cases += [c for c in (grid_cases() if ph in ("rb", "lynx", "rt") else live_cases()) if c["phase"] == ph]
     if args.only:
         cases = [c for c in cases if all(w in key(c) for w in args.only.split(","))]
     todo = [c for c in cases if key(c) not in done]
@@ -1201,7 +1212,7 @@ def main(argv=None):
     ap.add_argument("cmd", nargs="?", choices=["materials", "run", "cpu", "s2", "table"])
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--replay", action="store_true")
-    ap.add_argument("--phase", default="all", choices=["rb", "lynx", "live", "all"])
+    ap.add_argument("--phase", default="all", choices=["rb", "lynx", "live", "rt", "all"])
     ap.add_argument("--budget-min", type=float, default=28.0)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--only", default="")

@@ -50,6 +50,10 @@ struct PitchTrack
     std::vector<float> semitones;
 };
 PitchTrack pitchTrack (const float* mono, long frames, double sampleRate);
+// The same track with only the frames (indices of `hop`) in `only` computed, the others NaN (round 190zq-C: the attack
+// splices ask about a few frames; each value is the whole track's, bit for bit, at a fraction of its cost).
+PitchTrack pitchTrackAt (const float* mono, long frames, double sampleRate, const std::vector<long>& only);
+long pitchTrackHop (double sampleRate) noexcept; // (5 ms)
 
 // The pitch-aware onsets: `levelCuts` (the level detector's cuts, already refined) minus the ones a pitch glide or vibrato
 // explains, plus the legato pitch steps of pitched sound (a step of ≥ 0.8 semitone that happens within 60 ms and lasts).
