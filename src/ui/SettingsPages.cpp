@@ -46,6 +46,7 @@
 #include "ui/I18n.h"
 #include "ui/MixerComponent.h"
 #include "ui/AudioEditor.h" // (rollup 0.1.32 step 2: the audio editor's wheel extra)
+#include "core/UndoKeys.h" // (round 190zg: the audio editor's undo extras)
 #include "ui/NewProjectDialog.h"
 #include "ui/PianoRollComponent.h"
 #include "ui/PlaylistComponent.h"
@@ -4003,6 +4004,8 @@ bool lynxExtraOn (AudioEngine& engine, const SettingsHooks& hooks, std::string_v
     if (id == "mixer.peakValues") return MixerStrips::showPeakValues;   // (round 190qh; rollup 0.1.32 step 2)
     if (id == "mixer.correlation") return MixerStrips::showCorrelation;
     if (id == "audioEditor.wheelScrolls") return audioEditorWheelScrollsLynx(); // (round 190ld)
+    if (id == "audioEditor.alternateUndo") return undokeys::audioEditorFollowsAlternate(); // (round 190zg, D6 of round 190zb)
+    if (id == "audioEditor.largeUndo") return audioEditorLargeUndoDefault();               // (round 190zg, D6 of round 190zb)
     if (id == "toolbar.grouped") return hooks.toolbarGrouped ? hooks.toolbarGrouped() : false; // (round 190qg)
     if (id == "toolbar.workTime") return hooks.toolbarWorkTime ? hooks.toolbarWorkTime() : false; // (round 190ss)
     if (id == "playlist.automationLanes") return autolanes::shown();
@@ -4073,6 +4076,14 @@ void setLynxExtra (AudioEngine& engine, const SettingsHooks& hooks, std::string_
     else if (id == "audioEditor.wheelScrolls") // round 190ld (listed in rollup 0.1.32 step 2): every audio editor of the session
     {
         audioEditorWheelScrollsLynx() = on;
+        saved();
+    }
+    else if (id == "audioEditor.alternateUndo" || id == "audioEditor.largeUndo") // round 190zg (D6 of round 190zb): every audio editor
+    {
+        if (id == "audioEditor.alternateUndo")
+            undokeys::audioEditorFollowsAlternate() = on;
+        else
+            setAudioEditorLargeUndoDefault (on);
         saved();
     }
     else if (id == "toolbar.grouped") // round 190qg (listed in rollup 0.1.32 step 2; the main window saves its layout)

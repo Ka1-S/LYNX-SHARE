@@ -293,6 +293,13 @@ inline constexpr Item items[] = {
     { "audioEditor.wheelScrolls", TR_NOOP ("Audio editor"), TR_NOOP ("Wheel scrolls (LYNX)"),
       TR_NOOP ("In the audio editor the mouse wheel scrolls and Ctrl+wheel zooms, as in LYNX's earlier versions. Off, as in FL Studio's Edison: the wheel zooms around the mouse and Shift+wheel scrolls. Also in the audio editor's View menu."),
       "ui-options.txt:audioEditorWheelScrolls" },
+    // round 190zg (owner decision D6 of round 190zb, option a: LYNX's choices stay the default; "FL-exact" gives FL Edison's)
+    { "audioEditor.alternateUndo", TR_NOOP ("Audio editor"), TR_NOOP ("Undo keys follow Alternate undo mode (LYNX)"),
+      TR_NOOP ("In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here."),
+      "ui-options.txt:audioEditorAlternateUndo" },
+    { "audioEditor.largeUndo", TR_NOOP ("Audio editor"), TR_NOOP ("Undo for large samples on at start (LYNX)"),
+      TR_NOOP ("The audio editor starts with Edit › Enable undo for large samples ticked (the undo history has a memory cap). Off, as in FL Studio's Edison: it starts unticked, and an edit of a sample over 16 MiB clears the history. Also in the audio editor's Edit menu, for the session."),
+      "ui-options.txt:audioEditorLargeUndo" },
     // round 190qg (listed in rollup 0.1.32 step 2, off: it moves every toolbar button; round 190qk's EXTRAS.md § 5)
     { "toolbar.grouped", TR_NOOP ("Toolbar"), TR_NOOP ("Grouped look (framed panels, steady spacing)"),
       TR_NOOP ("The main toolbar draws each panel in a raised frame and keeps the panels in their places when the window is resized (the spare room goes into one gap). Off, as in FL Studio: sunk panels spread over the width. Pattern layout. Also in the toolbar's right-click menu."),

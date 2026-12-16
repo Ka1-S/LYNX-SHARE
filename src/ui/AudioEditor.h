@@ -26,6 +26,11 @@ void openAudioEditor (AudioEngine& engine);
 // View › "Wheel scrolls (LYNX)" (round 190ld; off = FL Edison's wheel): every audio editor of the session; kept in
 // ui-options.txt "audioEditorWheelScrolls" and on Settings › LYNX extras (rollup 0.1.32 step 2)
 bool& audioEditorWheelScrollsLynx();
+// Edit › "Enable undo for large samples" starts ticked (LYNX, round 190zg: owner decision D6 of round 190zb) or unticked
+// (FL Edison); kept in ui-options.txt "audioEditorLargeUndo" and on Settings › LYNX extras ("audioEditor.largeUndo").
+// The setter also sets the box of the session's audio editors.
+bool& audioEditorLargeUndoDefault();
+void setAudioEditorLargeUndoDefault (bool on);
 // A file (the Browser).
 void openAudioEditor (AudioEngine& engine, const juce::File& file);
 // The sample of a channel (a Sampler channel or the channel of a Playlist audio clip); the edit can go back to it.

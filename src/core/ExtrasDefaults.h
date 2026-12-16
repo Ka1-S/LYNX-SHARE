@@ -141,6 +141,9 @@ inline constexpr std::string_view onSince0135[] = {
     // slot's own switch always did; "FL-exact" turns it off (FL's step)
     "mixer.automatedSlotFade",
     "mixer.sleepingSlots", // round 190zk (E-smartDisable a24bfd): a dim LED on a sleeping slot, visual only
+    // round 190zg (owner decision D6 of round 190zb, option a): the audio editor's undo keys follow Alternate undo mode, and
+    // undo for large samples starts on; "FL-exact" gives FL Edison's (Ctrl+Z toggles, the box starts unticked)
+    "audioEditor.alternateUndo", "audioEditor.largeUndo",
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)
@@ -159,6 +162,7 @@ inline constexpr std::string_view gestureOn[] = {
     "general.escClearsSelection", "playlist.dragMovesTracks", "editing.pasteOsFiles", "mixer.slotDragCopy",
     "rack.shiftDragSelection", "simple.wheelByTrack", "playlist.midiDrop", "browser.tabCompletes",
     "simple.pastePreview", // (round 190yv: Ctrl+V in the Simple layout)
+    "audioEditor.alternateUndo", // (round 190zg: Ctrl+Z in the audio editor)
 };
 // On by default and changing the sound or its timing (the page's intro names each one, from this list)
 inline constexpr std::string_view soundOn[] = {

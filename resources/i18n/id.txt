@@ -15312,3 +15312,9 @@ countries: id
 "@arpeggiator knob: Repeat" = "Ulang"
 "@cut group knob: Cut group" = "Grup cut"
 "@time stretching: Mode" = "Mode"
+
+# round 190zg (owner decision D6 of round 190zb: the audio editor's undo extras)
+"Undo keys follow Alternate undo mode (LYNX)" = "Tombol urungkan mengikuti mode urungkan alternatif (LYNX)"
+"In the audio editor, Ctrl+Z and Ctrl+Alt+Z do what Alternate undo mode gives them everywhere else in LYNX (on: Ctrl+Z steps back). Off, as in FL Studio's Edison: Ctrl+Z switches between undo and redo. Its only switch is here." = "Di editor audio, Ctrl+Z dan Ctrl+Alt+Z melakukan apa yang diberikan mode urungkan alternatif di tempat lain di LYNX (aktif: Ctrl+Z mundur satu langkah). Nonaktif, seperti di Edison FL Studio: Ctrl+Z berganti antara urungkan dan ulangi. Satu-satunya saklarnya ada di sini."
+"Undo for large samples on at start (LYNX)" = "Urungkan untuk sampel besar aktif saat mulai (LYNX)"
+"The audio editor starts with Edit › Enable undo for large samples ticked (the undo history has a memory cap). Off, as in FL Studio's Edison: it starts unticked, and an edit of a sample over 16 MiB clears the history. Also in the audio editor's Edit menu, for the session." = "Editor audio dimulai dengan Edit › Aktifkan urungkan untuk sampel besar dicentang (riwayat urungkan punya batas memori). Nonaktif, seperti di Edison FL Studio: dimulai tanpa centang, dan mengedit sampel di atas 16 MiB menghapus riwayat. Juga di menu Edit editor audio, untuk sesi ini."

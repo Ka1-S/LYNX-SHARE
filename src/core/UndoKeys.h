@@ -52,6 +52,17 @@ inline bool& sessionAlternateMode() noexcept
     return on;
 }
 
+// Round 190zg (owner decision D6 of round 190zb, option a): the audio editor's Ctrl+Z / Ctrl+Alt+Z follow "Alternate undo
+// mode" as everywhere else in LYNX (a LYNX extra, on by default: Settings > LYNX extras "audioEditor.alternateUndo").
+// Off ("FL-exact"): FL Studio's Edison, whose Ctrl+Z always toggles between undo and redo (REA Edison_x64.dll 0x87b800).
+inline bool& audioEditorFollowsAlternate() noexcept
+{
+    static bool on = true;
+    return on;
+}
+// What the audio editor's keys use: the app's mode while the extra is on, else Edison's own toggle
+inline bool audioEditorAlternateMode() noexcept { return audioEditorFollowsAlternate() && sessionAlternateMode(); }
+
 // The saved setting (ui-options.txt). "alternateUndoMode" is round 190mz's key and wins wherever it is in the file.
 // Before it, every version wrote "alternateUndo" with the old default (off) whether or not anyone had touched the
 // switch, so an old 0 means "never chosen" and gives the new default; an old 1 was a choice and stays.
