@@ -668,18 +668,56 @@
             check ("5 ... and names the component that drew them",
                    ! cuts.empty() && std::all_of (cuts.begin(), cuts.end(), [&painted] (const auto& c) { return c.component == &painted; }));
             const auto baseline = juce::File::getCurrentWorkingDirectory().getChildFile ("tests/textfit-baseline.tsv");
-            // (as the --textfitgate route measures: the app's look and the default Pattern layout, whatever the checks
-            // before left)
-            const auto layoutBefore = layoutstyle::current();
-            layoutstyle::setCurrent (layoutstyle::Style::pattern);
-            auto* lookBefore = &juce::LookAndFeel::getDefaultLookAndFeel();
-            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-            const auto lines = textFitGate190wt ("en");
-            juce::LookAndFeel::setDefaultLookAndFeel (lookBefore);
-            layoutstyle::setCurrent (layoutBefore);
             const auto base = baseline.existsAsFile() ? textFitBaseline190wt (baseline, "en") : -1;
-            check ("5 English text-fit gate: no more cut texts than tests/textfit-baseline.tsv", base < 0 || lines.size() <= base,
-                   juce::String (lines.size()) + " cut, baseline " + juce::String (base) + (lines.size() > base ? ": " + lines.joinIntoString ("; ").substring (0, 600) : juce::String()));
+            juce::StringArray lines;
+            auto measured = true;
+            if (base >= 0)
+            {
+                // (integration 5, round 190zr: where a row gates, a fresh LYNX runs the --textfitgate route itself, as CI's
+                // Text-fit gate step does. Since round 190zg the gate counts every plugin editor, and inside the self-test
+                // the checks before this one leave state the editors read: CI-way runs counted 91 / 138 English cuts, 183 on
+                // 190zg's own build, where the route counts 72; the baseline rows are the route's counts)
+                const auto setEnv = [] (const char* name, const juce::String& value) {
+                   #if JUCE_WINDOWS
+                    _putenv_s (name, value.toRawUTF8());
+                   #else
+                    if (value.isEmpty())
+                        unsetenv (name);
+                    else
+                        setenv (name, value.toRawUTF8(), 1);
+                   #endif
+                };
+                const auto dir = juce::File::createTempFile ("round190wt-textfit");
+                dir.getChildFile ("profile").createDirectory();
+                const auto oldProfile = juce::SystemStats::getEnvironmentVariable ("LYNX_PROFILE_DIR", {});
+                setEnv ("LYNX_PROFILE_DIR", dir.getChildFile ("profile").getFullPathName());
+                juce::ChildProcess child;
+                const auto started = child.start (juce::StringArray { juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName(),
+                                                                      "--textfitgate", dir.getFullPathName(), "en", "--baseline", baseline.getFullPathName() }, 0);
+                setEnv ("LYNX_PROFILE_DIR", oldProfile);
+                const auto finished = started && child.waitForProcessToFinish (600000);
+                if (started && ! finished)
+                    child.kill();
+                measured = finished && dir.getChildFile ("report.txt").existsAsFile();
+                lines.addLines (dir.getChildFile ("en-textfit.txt").loadFileAsString());
+                lines.removeEmptyStrings();
+                dir.deleteRecursively();
+            }
+            else
+            {
+                // (as the --textfitgate route measures: the app's look and the default Pattern layout, whatever the checks
+                // before left; no row on this system, so the count is only logged)
+                const auto layoutBefore = layoutstyle::current();
+                layoutstyle::setCurrent (layoutstyle::Style::pattern);
+                auto* lookBefore = &juce::LookAndFeel::getDefaultLookAndFeel();
+                juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+                lines = textFitGate190wt ("en");
+                juce::LookAndFeel::setDefaultLookAndFeel (lookBefore);
+                layoutstyle::setCurrent (layoutBefore);
+            }
+            check ("5 English text-fit gate: no more cut texts than tests/textfit-baseline.tsv", base < 0 || (measured && lines.size() <= base),
+                   juce::String (measured ? "" : "the --textfitgate run gave no report; ") + juce::String (lines.size()) + " cut, baseline " + juce::String (base)
+                       + (lines.size() > base ? ": " + lines.joinIntoString ("; ").substring (0, 600) : juce::String()));
             log << "     (English cuts: " << lines.size() << ")\n";
         }
         closeModals();
