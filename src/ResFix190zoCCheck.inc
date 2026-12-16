@@ -294,6 +294,10 @@
             if (row != nullptr)
             {
                 auto* page = row->getParentComponent();
+                // the page lays its rows out below its visible height (its holder scrolls it): made tall enough to paint
+                // the Cache section, then laid out again
+                if (row->getBottom() + 60 > page->getHeight())
+                    page->setSize (page->getWidth(), row->getBottom() + 60);
                 textFitLog().clear();
                 checkTextFit (*page, "settings " + lang);
                 for (const auto& line : textFitLog()) // (this round's rows only: the Cache section)
