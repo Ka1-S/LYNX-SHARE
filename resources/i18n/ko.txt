@@ -15268,3 +15268,8 @@ countries: kr
 "The full MIDI Editor window, with every tool" = "모든 도구를 갖춘 전체 MIDI 에디터 창"
 "The MIDI Editor is open in its own window" = "MIDI 에디터가 별도 창에서 열려 있습니다"
 "Each track gets its own instrument, effects and volume." = "각 트랙은 자체 악기, 이펙트, 볼륨을 갖습니다."
+"Select Split Stereo Pan Mode" = "스플릿 스테레오 팬 모드 선택"
+"Select Stereo Pan Mode" = "스테레오 팬 모드 선택"
+"Left Pan" = "왼쪽 팬"
+"Right Pan" = "오른쪽 팬"
+"{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "스플릿 스테레오 팬 모드의 믹서 트랙 {0}개는 그곳에서 팬 노브로 팬합니다"

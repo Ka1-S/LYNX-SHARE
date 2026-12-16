@@ -144,3 +144,51 @@ TEST (link190zp_live_key_captions_come_from_the_chord_table)
         CHECK (sessionkeys::caption ({ 'X', keys::ctrl }).find ("Ctrl") == std::string::npos);
     }
 }
+
+// Round 190zp-B (C-sessionMixer 287434): Live's Split Stereo Pan Mode. 50L / 50R is the input as it is (bit for bit the
+// unity matrix), a side at the centre goes to both outputs at -3 dB, and a track without it keeps FL's law untouched.
+TEST (link190zp_split_stereo_pan_matrix)
+{
+    using namespace lynx;
+    const auto unity = splitPanMatrix (-1.0f, 1.0f);
+    CHECK (unity.ll == 1.0f && unity.lr == 0.0f && unity.rl == 0.0f && unity.rr == 1.0f);
+    const auto centre = splitPanMatrix (0.0f, 0.0f);
+    CHECK (std::abs (centre.ll - 0.70710677f) < 1e-6f && std::abs (centre.lr - 0.70710677f) < 1e-6f && std::abs (centre.rr - 0.70710677f) < 1e-6f);
+    const auto swapped = splitPanMatrix (1.0f, -1.0f);
+    CHECK (swapped.ll == 0.0f && swapped.lr == 1.0f && swapped.rl == 1.0f && swapped.rr == 0.0f);
+
+    MixerTrack plain;
+    const auto before = mixerMatrix (plain, unityFader, 0.3f, false, 0.0f);
+    auto split = plain;
+    split.splitPan = true;
+    const auto atUnity = mixerMatrix (split, unityFader, 0.3f, false, 0.0f); // (the pan knob rests in split mode)
+    CHECK (atUnity.ll == 1.0f && atUnity.rr == 1.0f && atUnity.lr == 0.0f && atUnity.rl == 0.0f);
+    CHECK (! (before == atUnity));
+    split.panLeft = -0.5f;
+    const auto moved = mixerMatrix (split, 0.4f, 0.0f, false, 0.0f);
+    const auto ref = mixerMatrix (plain, 0.4f, 0.0f, false, 0.0f); // (the same fader gain)
+    CHECK (moved.rr > 0.0f && std::abs (moved.rr - ref.rr) < 1e-6f && moved.lr > 0.0f && moved.ll > moved.lr);
+}
+
+// A Live 12 set's PanMode 1 opens in Split Stereo Pan Mode with its two values; PanMode 0 (every set saved so far) as before
+TEST (link190zp_als_split_stereo_pan)
+{
+    using namespace lynx;
+    auto set = als190ug::envelopeSet();
+    const auto at = set.find ("<Mixer><Volume>");
+    CHECK (at != std::string::npos);
+    auto split = set;
+    split.insert (at + std::string ("<Mixer>").size(), als175a::v ("PanMode", "1") + "<SplitStereoPanL><Manual Value=\"-0.5\" /></SplitStereoPanL>"
+                                                       + "<SplitStereoPanR><Manual Value=\"0.25\" /></SplitStereoPanR>");
+    const auto song = als190ug::load (split);
+    CHECK (song.has_value());
+    if (song)
+    {
+        const auto found = std::find_if (song->mixer.begin(), song->mixer.end(), [] (const MixerTrack& m) { return m.splitPan; });
+        CHECK (found != song->mixer.end());
+        if (found != song->mixer.end())
+            CHECK (found->panLeft == -0.5f && found->panRight == 0.25f);
+    }
+    const auto plain = als190ug::load (set);
+    CHECK (plain.has_value() && std::none_of (plain->mixer.begin(), plain->mixer.end(), [] (const MixerTrack& m) { return m.splitPan; }));
+}

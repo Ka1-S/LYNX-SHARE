@@ -84,6 +84,7 @@ const DocumentFields& editableDocumentFields (DocumentShape shape)
         // round 190tj (issue #358): the Notes window's texts, plain text by index (core/ItemNotes.h)
         add (S::root, "playlistTrackNotes playlistClipNotes");
         add (S::mixer, "notes");
+        add (S::mixer, "splitPan"); // (round 190zp-B, audit 287434: Live's Split Stereo Pan Mode)
         add (S::arrangement, "markerNotes playlistClipNotes");
         add (S::channel, "followChords");
         add (S::channel, "stepTicks"); // (round 190y6, issue #451: the row's step length)

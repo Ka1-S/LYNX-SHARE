@@ -3801,6 +3801,14 @@ std::optional<Song> importAlsXml (const xml::Document& doc, const AlsImportOptio
         const auto mixer = t.path ("DeviceChain/Mixer");
         m.volume = mapValue (ValueMap::fader, mixer.number ("Volume/Manual", 1));
         m.pan = (float) std::clamp (mixer.number ("Pan/Manual", 0), -1.0, 1.0);
+        // round 190zp-B (287434): Live's Split Stereo Pan Mode [DATA: every Live 12 track's Mixer has PanMode (0 = Stereo in
+        // every set read) and SplitStereoPanL / R Manual -1 / 1]; PanMode 1 = Split, the two values as LYNX keeps them
+        if ((int) mixer.number ("PanMode", 0) == 1)
+        {
+            m.splitPan = true;
+            m.panLeft = (float) std::clamp (mixer.number ("SplitStereoPanL/Manual", -1), -1.0, 1.0);
+            m.panRight = (float) std::clamp (mixer.number ("SplitStereoPanR/Manual", 1), -1.0, 1.0);
+        }
         m.muted = ! mixer.boolean ("Speaker/Manual", true);
         m.solo = mixer.boolean ("SoloSink", false);
         // round 190kc: Live's Crossfade Assign (CrossFadeState 0 A, 1 none, 2 B)

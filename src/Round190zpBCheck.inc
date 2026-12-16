@@ -229,6 +229,40 @@
             ui.setClipGridView (PlaylistArea::GridView::grid);
             pump();
 
+            // ---- 287434: Live's Split Stereo Pan Mode (the pan knob's menu, two L / R boxes, the matrix, the file field)
+            if (grid != nullptr)
+                if (auto* mixer = clipGridMixer (*grid))
+                {
+                    syncClipGridMixerForSnapshot (*grid);
+                    pump();
+                    using P = SessionMixerComponent::Part;
+                    const SessionMixerComponent::Hit pan { 2, P::pan, 0 }; // ("3 Audio", a stereo audio track)
+                    const auto* toSplit = zpbFindItem (mixer->panMenu (pan), tr ("Select Split Stereo Pan Mode"));
+                    check ("287434 the pan menu starts with Live's Select Split Stereo Pan Mode", toSplit != nullptr && toSplit->isEnabled);
+                    if (toSplit != nullptr && toSplit->action)
+                        toSplit->action();
+                    pump();
+                    const auto insert = offline.getSong().playlistTracks.size() > 2 ? offline.getSong().playlistTracks[2].mixerTrack : -1;
+                    const auto on = insert > 0 && insert < (int) offline.getSong().mixer.size() && offline.getSong().mixer[(std::size_t) insert].splitPan;
+                    check ("287434 Split mode: two boxes at 50L / 50R, the knob's menu says Select Stereo Pan Mode",
+                           on && mixer->splitPanForCheck (2) && ! mixer->panBoxForCheck (2, 0).isEmpty() && ! mixer->panBoxForCheck (2, 1).isEmpty()
+                               && mixer->panBoxForCheck (2, 1).getY() > mixer->panBoxForCheck (2, 0).getY()
+                               && zpbFindItem (mixer->panMenu (pan), tr ("Select Stereo Pan Mode")) != nullptr,
+                           juce::String (insert));
+                    if (on)
+                    {
+                        offline.editSong ([insert] (Song& s) { s.mixer[(std::size_t) insert].panLeft = -0.84f; });
+                        pump();
+                        zpbSnap (*mixer, mixer->panBoxForCheck (2, 0).getUnion (mixer->panBoxForCheck (2, 1)).expanded (60, 70), "split-pan");
+                        check ("287434 Live's value text (42L)", sessionmixer::splitPanText (-0.84f) == "42L" && sessionmixer::splitPanText (1.0f) == "50R"
+                                                                      && sessionmixer::splitPanText (0.0f) == "C");
+                        const auto copy = olderlynx::forRelease (offline.getSong(), "0.1.33");
+                        check ("287434 a copy for 0.1.33 leaves Split mode out", copy.ok && ! copy.json.contains ("splitPan"));
+                        offline.editSong ([insert] (Song& s) { s.mixer[(std::size_t) insert].splitPan = false; });
+                        pump();
+                    }
+                }
+
             // ---- b98e4f: a track's width (Live's title edge drag) and the grid's view kept per user
             if (grid != nullptr)
             {

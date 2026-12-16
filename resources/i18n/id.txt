@@ -15271,3 +15271,8 @@ countries: id
 "The full MIDI Editor window, with every tool" = "Jendela Editor MIDI lengkap, dengan semua alat"
 "The MIDI Editor is open in its own window" = "Editor MIDI terbuka di jendelanya sendiri"
 "Each track gets its own instrument, effects and volume." = "Setiap track mendapat instrumen, efek, dan volume sendiri."
+"Select Split Stereo Pan Mode" = "Pilih mode pan stereo terpisah"
+"Select Stereo Pan Mode" = "Pilih mode pan stereo"
+"Left Pan" = "Pan kiri"
+"Right Pan" = "Pan kanan"
+"{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} track mixer dalam mode pan stereo terpisah memakai knob pan-nya di sana"

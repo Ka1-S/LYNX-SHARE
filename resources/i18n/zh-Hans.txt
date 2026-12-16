@@ -15269,3 +15269,8 @@ countries: cn sg
 "The full MIDI Editor window, with every tool" = "包含全部工具的完整 MIDI 编辑器窗口"
 "The MIDI Editor is open in its own window" = "MIDI 编辑器已在单独的窗口中打开"
 "Each track gets its own instrument, effects and volume." = "每条音轨都有自己的乐器、效果和音量。"
+"Select Split Stereo Pan Mode" = "选择分离立体声声像模式"
+"Select Stereo Pan Mode" = "选择立体声声像模式"
+"Left Pan" = "左声像"
+"Right Pan" = "右声像"
+"{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} 个处于分离立体声声像模式的混音器轨道在那里用声像旋钮调整声像"

@@ -477,6 +477,30 @@ void trackLinks190zp()
     EXPECT (oddBack.has_value() && ! linktracks::anyLinked (*oddBack));
 }
 
+// Round 190zp-B (287434): Live's Split Stereo Pan Mode, one optional mixer-track key written only when on
+void splitPan190zp()
+{
+    auto song = source();
+    const auto plain = ProjectFile::toJson (song, false);
+    EXPECT (! plain.contains ("splitPan"));
+    song.mixer[1].splitPan = true;
+    song.mixer[1].panLeft = -0.42f;
+    song.mixer[1].panRight = 0.5f;
+    const auto once = ProjectFile::toJson (song, false);
+    juce::String error;
+    const auto back = ProjectFile::fromJson (once, error);
+    EXPECT (once.contains ("\"splitPan\"") && back.has_value());
+    if (back)
+    {
+        EXPECT (back->mixer[1].splitPan && back->mixer[1].panLeft == -0.42f && back->mixer[1].panRight == 0.5f && ! back->mixer[2].splitPan);
+        EXPECT (ProjectFile::toJson (*back, false) == once);
+    }
+    song.mixer[1].splitPan = false;
+    song.mixer[1].panLeft = -1.0f;
+    song.mixer[1].panRight = 1.0f;
+    EXPECT (ProjectFile::toJson (song, false) == plain);
+}
+
 int main()
 {
     sideFolder().deleteRecursively();
@@ -489,6 +513,7 @@ int main()
     projectViews190zc();
     mixerStereo190zc();
     trackLinks190zp();
+    splitPan190zp();
     sideFolder().deleteRecursively();
     std::printf ("cross-window clipboard tests: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

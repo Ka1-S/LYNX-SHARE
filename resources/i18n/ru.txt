@@ -15268,3 +15268,8 @@ countries: ru by kz
 "The full MIDI Editor window, with every tool" = "Полное окно MIDI-редактора со всеми инструментами"
 "The MIDI Editor is open in its own window" = "MIDI-редактор открыт в отдельном окне"
 "Each track gets its own instrument, effects and volume." = "Каждая дорожка получает свой инструмент, эффекты и громкость."
+"Select Split Stereo Pan Mode" = "Выбрать режим раздельной стереопанорамы"
+"Select Stereo Pan Mode" = "Выбрать режим стереопанорамы"
+"Left Pan" = "Левая панорама"
+"Right Pan" = "Правая панорама"
+"{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} каналов микшера в режиме раздельной стереопанорамы там панорамируются ручкой панорамы"

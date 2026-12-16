@@ -15268,3 +15268,8 @@ countries: jp
 "The full MIDI Editor window, with every tool" = "すべてのツールを備えた完全な MIDI エディターウィンドウ"
 "The MIDI Editor is open in its own window" = "MIDI エディターは別ウィンドウで開いています"
 "Each track gets its own instrument, effects and volume." = "各トラックに専用の音源、エフェクト、音量が付きます。"
+"Select Split Stereo Pan Mode" = "スプリットステレオパンモードを選択"
+"Select Stereo Pan Mode" = "ステレオパンモードを選択"
+"Left Pan" = "左パン"
+"Right Pan" = "右パン"
+"{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "スプリットステレオパンモードの {0} 個のミキサートラックは、そこではパンノブでパンします"

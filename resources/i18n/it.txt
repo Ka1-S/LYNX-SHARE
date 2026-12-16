@@ -15268,3 +15268,8 @@ countries: it ch sm
 "The full MIDI Editor window, with every tool" = "La finestra completa dell'editor MIDI, con tutti gli strumenti"
 "The MIDI Editor is open in its own window" = "L'editor MIDI è aperto nella sua finestra"
 "Each track gets its own instrument, effects and volume." = "Ogni traccia ha il suo strumento, i suoi effetti e il suo volume."
+"Select Split Stereo Pan Mode" = "Seleziona modalità pan stereo divisa"
+"Select Stereo Pan Mode" = "Seleziona modalità pan stereo"
+"Left Pan" = "Pan sinistro"
+"Right Pan" = "Pan destro"
+"{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} tracce del mixer in pan stereo diviso usano lì la loro manopola pan"

@@ -19,6 +19,10 @@
 
 namespace lynx
 {
+namespace sessionmixer
+{
+juce::String splitPanText (float value); // round 190zp-B (287434): Live's split pan text, -1..1 as 50L..50R, "C"
+}
 class AudioEngine;
 
 class SessionMixerComponent final : public juce::Component, public juce::TooltipClient, public mapmode::SpotSource, public slotdrag::Target
@@ -154,6 +158,13 @@ private:
     void showInputMenu (int insert, bool channels);
     void showSendMenu (const Hit& hit);   // round 190kc: a return's send knob (Enable Send / Enable All Sends)
     void showCrossfaderMenu();            // round 190kc: the crossfader's seven curves
+    bool splitPanOf (int column) const;   // round 190zp-B (287434): the strip's track is in Live's Split Stereo Pan Mode
+    void showPanMenu (const Hit& hit);
+public:
+    juce::PopupMenu panMenu (const Hit& hit); // (tests: the pan knob's right-click menu)
+    bool splitPanForCheck (int column) const { return splitPanOf (column); }
+    juce::Rectangle<int> panBoxForCheck (int column, int row) const { return partBounds (column, Part::pan, row); }
+private:
     bool isReturn (int column) const noexcept { return column >= returnBase && column < returnBase + returnColumns; }
     void paintCrossfadeSection (juce::Graphics& g, int column, bool live);
     void showOutputMenu (int insert);

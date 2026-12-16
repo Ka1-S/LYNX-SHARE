@@ -15268,3 +15268,8 @@ countries: tr
 "The full MIDI Editor window, with every tool" = "Tüm araçlarıyla tam MIDI Düzenleyici penceresi"
 "The MIDI Editor is open in its own window" = "MIDI Düzenleyici kendi penceresinde açık"
 "Each track gets its own instrument, effects and volume." = "Her iz kendi enstrümanını, efektlerini ve ses seviyesini alır."
+"Select Split Stereo Pan Mode" = "Bölünmüş stereo pan modunu seç"
+"Select Stereo Pan Mode" = "Stereo pan modunu seç"
+"Left Pan" = "Sol pan"
+"Right Pan" = "Sağ pan"
+"{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "Bölünmüş stereo pan modundaki {0} mixer kanalı orada pan düğmesiyle pan yapar"

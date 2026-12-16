@@ -15268,3 +15268,8 @@ countries: nl be
 "The full MIDI Editor window, with every tool" = "Het volledige MIDI-editorvenster, met alle gereedschappen"
 "The MIDI Editor is open in its own window" = "De MIDI-editor is geopend in een eigen venster"
 "Each track gets its own instrument, effects and volume." = "Elke track krijgt een eigen instrument, eigen effecten en een eigen volume."
+"Select Split Stereo Pan Mode" = "Gesplitste stereopan-modus kiezen"
+"Select Stereo Pan Mode" = "Stereopan-modus kiezen"
+"Left Pan" = "Pan links"
+"Right Pan" = "Pan rechts"
+"{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} mixertrack(s) in gesplitste stereopan-modus pannen daar met hun panknop"
