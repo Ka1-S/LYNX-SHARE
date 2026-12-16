@@ -150,6 +150,21 @@
                 pl.selectClipsForSnapshot ({});
             }
             zpbSnap (pl, { 0, 0, 900, juce::jmin (pl.getHeight(), 360) }, "linked-arrangement");
+            // eb7033: the Clip View of a MIDI clip (its tool row, read in the shots per language)
+            if (auto* detail = ui.getDetailViewForSnapshot())
+            {
+                for (int i = 0; i < (int) offline.getSong().playlist.size(); ++i)
+                    if (offline.getSong().playlist[(std::size_t) i].track == 0)
+                    {
+                        detail->showArrangementClip (i);
+                        break;
+                    }
+                detail->setPage (DetailView::Page::clip);
+                pump();
+                if (detail->isShowing())
+                    zpbSnap (*detail, {}, "clipview");
+                detail->setPage (DetailView::Page::devices);
+            }
 
             // the Pattern layout ignores the links (no menu items)
             {
