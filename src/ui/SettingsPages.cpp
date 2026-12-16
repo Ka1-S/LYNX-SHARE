@@ -70,6 +70,14 @@ juce::File autosaveFolder()
 
 namespace
 {
+// Round 190zp-B (audit C-settings 6fa113 / K-lang-en 0b99f8, UX-settings-C03): the pages name FL Studio where FL's Pattern
+// layout is in use; the Clip-launch (Live) and Simple (BandLab) layouts show the same line without FL's name, whose
+// users do not know FL's behaviour. Both are translated keys.
+juce::String flWords (const char* inPattern, const char* elsewhere)
+{
+    return tr (layoutstyle::current() == layoutstyle::Style::pattern ? inPattern : elsewhere);
+}
+
 constexpr int labelWidth = 190;
 constexpr int rowHeight = 26;
 constexpr int rowGap = 5; // round 163: tighter (was 8)
@@ -449,7 +457,8 @@ public:
         // LYNX extra (issue #25): FL plays a stretched pattern clip once; off = FL's behaviour
         toggle (clipsLoop, tr ("Stretched pattern clips loop their pattern (LYNX)"), options.stretchedClipsLoop,
                 [this] (bool on) { options.stretchedClipsLoop = on; });
-        clipsLoop.setTooltip (tr ("On: a pattern clip stretched past its pattern repeats the pattern. Off: it plays the pattern once, as in FL Studio"));
+        clipsLoop.setTooltip (flWords (TR_NOOP ("On: a pattern clip stretched past its pattern repeats the pattern. Off: it plays the pattern once, as in FL Studio"),
+                                       TR_NOOP ("On: a MIDI clip stretched past its notes repeats them. Off: it plays them once")));
         // FL's Options › General › Miscellaneous (round 177b): where "Create automation clip" puts the clip
         // FL's General › Miscellaneous › "Detach all new plugins" (issue #116): plugin windows dock in the desktop by default
         toggle (detachNew, tr ("Detach all new plugins"), options.detachNewPlugins, [this] (bool on) { options.detachNewPlugins = on; });
@@ -468,7 +477,7 @@ public:
 
         // issue #302 (round 190sr): what the wheel does over a knob or fader
         styleLabel (knobWheelLabel, tr ("Mouse wheel on knobs and faders"));
-        knobWheelBox.addItem (tr ("Always turns them (as in FL Studio)"), 1);
+        knobWheelBox.addItem (flWords (TR_NOOP ("Always turns them (as in FL Studio)"), TR_NOOP ("Always turns them")), 1);
         knobWheelBox.addItem (tr ("Turns them only with Ctrl held"), 2);
         knobWheelBox.addItem (tr ("Never turns them (the panel scrolls)"), 3);
         knobWheelBox.setSelectedId (knobwheel::clamp (options.knobWheel) + 1, juce::dontSendNotification);
@@ -510,7 +519,8 @@ public:
                   tr ("An undo opens the Browser at Current project › History"), fl.historyOnUndo);
             // round 190mr (DF-141, owner F3; LYNX's switch: FL always does it): a project opens with the windows where they were
             flag (projectLayout, tr ("Load the window layout saved with a project"),
-                  tr ("On: a project opens with its windows where they were when it was saved, as in FL Studio. Off: the layout on screen stays"),
+                  flWords (TR_NOOP ("On: a project opens with its windows where they were when it was saved, as in FL Studio. Off: the layout on screen stays"),
+                           TR_NOOP ("On: a project opens with its windows where they were when it was saved. Off: the layout on screen stays")),
                   fl.projectWindowLayout);
         }
 
@@ -586,7 +596,7 @@ public:
         toggle (unusedTakes, tr ("When a project closes, offer to delete the recordings it no longer uses"), options.askUnusedRecordings,
                 [this] (bool on) { options.askUnusedRecordings = on; });
         // round 190ue (PR #373): FL's Save as window for a new project; its "Don't show this in the future" turns this off
-        toggle (saveWindow, tr ("Ask for a name and location when saving a new project (FL's Save as window)"), options.askSaveWindow,
+        toggle (saveWindow, flWords (TR_NOOP ("Ask for a name and location when saving a new project (FL's Save as window)"), TR_NOOP ("Ask for a name and location when saving a new project")), options.askSaveWindow,
                 [this] (bool on) { options.askSaveWindow = on; });
 
         // round 190jg: Bitwig's plugin hosting modes (was the toggle "Run plugins in a separate process")
@@ -812,7 +822,7 @@ public:
             words (templateBox, "template new project default");
             startupProjectBox.setTooltip (tr ("What opens at start-up: an empty project, the default template or the last project you used"));
             words (startupProjectBox, "startup open last project template");
-            newTrackSlotsBox.setTooltip (tr ("How many effect slots a new mixer track has (10, as in FL Studio)"));
+            newTrackSlotsBox.setTooltip (flWords (TR_NOOP ("How many effect slots a new mixer track has (10, as in FL Studio)"), TR_NOOP ("How many effect slots a new mixer track has")));
             words (newTrackSlotsBox, "mixer insert FX effect slots");
             splash.setTooltip (tr ("Shows LYNX SHARE's logo window while the program loads"));
             startupSound.setTooltip (tr ("Plays a short sound when LYNX SHARE has started (Settings › Theme › Startup sound chooses it)"));
@@ -827,7 +837,8 @@ public:
             rememberSeek.setTooltip (tr ("Off: the Stop button goes back to the start, and Space to where playback started"));
             words (rememberSeek, "return to start position stop playhead");
             hoverValues.setTooltip (tr ("The value of the knob or fader under the mouse shows beside the cursor, not only in the hint bar"));
-            escCloses.setTooltip (tr ("On, as in FL Studio: Esc closes the focused Playlist, Channel rack, Piano roll, Mixer or plugin window"));
+            escCloses.setTooltip (flWords (TR_NOOP ("On, as in FL Studio: Esc closes the focused Playlist, Channel rack, Piano roll, Mixer or plugin window"),
+                                       TR_NOOP ("On: Esc closes the focused window or plugin window")));
             words (escCloses, "escape key close window");
             editInBox.setTooltip (tr ("Which editor a double-click on a pattern clip in the Playlist opens"));
             knobWheelBox.setTooltip (tr ("Scrolling the Channel Rack or the Mixer past a knob can change it: here the wheel can be kept off knobs and faders, or need Ctrl"));
@@ -1166,7 +1177,7 @@ private:
                                                                  &boldLabel, &boldBox, &condensedLabels })
             add (*c);
         // round 190je (design190ia FM-5): FL's condensed face for the FL-landmark labels, off by default; at the next start
-        toggle (condensedLabels, tr ("Condensed labels (FL style)"), options.condensedLabels, [this] (bool on) { options.condensedLabels = on; });
+        toggle (condensedLabels, flWords (TR_NOOP ("Condensed labels (FL style)"), TR_NOOP ("Condensed labels")), options.condensedLabels, [this] (bool on) { options.condensedLabels = on; });
         condensedLabels.setTooltip (tr ("Menus, the menu bar, the Browser, Playlist track names and Mixer strip names in a condensed face, "
                                         "a step larger, as FL Studio draws them (Open Sans Condensed). Applied when LYNX SHARE restarts."));
         styleLabel (fontLabel, tr ("Interface font"));
@@ -1510,7 +1521,8 @@ public:
             words (testButton, "no sound test speakers");
             formatBox.setTooltip (tr ("The sample format of new recordings; 24-bit suits most recording"));
             words (formatBox, "bit depth wav recording format 16 24 32 float");
-            takeNames.setTooltip (tr ("Off: a take is named after the project, the date and the time, as in FL Studio"));
+            takeNames.setTooltip (flWords (TR_NOOP ("Off: a take is named after the project, the date and the time, as in FL Studio"),
+                                          TR_NOOP ("Off: a take is named after the project, the date and the time")));
             words (takeNames, "take names recording file names");
             pingOutBox.setTooltip (tr ("The output pair the measuring clicks are played on"));
             pingInBox.setTooltip (tr ("The input the measuring clicks come back on"));

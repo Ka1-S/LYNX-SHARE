@@ -296,7 +296,7 @@ public:
         getProperties().set ("lynxKeepsKeys", true); // (round 190fc: its tiles' keys while it is up)
         title.setText (tr ("New track"), juce::dontSendNotification);
         ui::dialog::styleTitle (title); // (round 190jp: the one dialog title, design190ia SG-20)
-        footer.setText (tr ("Each track gets its own channel and mixer track."), juce::dontSendNotification);
+        footer.setText (tr ("Each track gets its own instrument, effects and volume."), juce::dontSendNotification); // (round 190zp-B: no FL words)
         footer.setFont (theme::font (theme::type::small));
         footer.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         footer.setJustificationType (juce::Justification::centred);
