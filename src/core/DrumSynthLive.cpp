@@ -722,11 +722,7 @@ public:
     void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept override
     {
         if (auto* c = calls.load (std::memory_order_acquire))
-        {
-            c->setSongTempo (bpm);
-            c->setSongPlaying (songPlays, ppqOfSong);
-            c->setSongPosition (ticks);
-        }
+            c->setTransport (bpm, songPlays, ppqOfSong, ticks);
     }
     bool idle() const noexcept override
     {

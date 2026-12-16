@@ -236,6 +236,28 @@ public:
             transportUse.store (use = transportNeeds(), std::memory_order_relaxed);
         return use;
     }
+    // Round 190zj (D7): the rack's memo of the transport it last sent (core/RackRenderer.cpp renderChannel). `serial`
+    // names the chunk's transport (RackRenderer::transportSerial: a new one whenever tempo, playing, PPQ or position
+    // change, so every playing chunk). True: the same serial as sent before, the engine has seen it again after its
+    // last render (or twice in a row) and did not render since (its channel rested in the last chunk) — the calls would
+    // change nothing (every engine's transport state is a function of its last two calls and the renders between them)
+    // and the rack skips them; every other case sends, and remembers. Audio thread (the thread rendering the channel).
+    bool transportRepeats (std::uint64_t serial) noexcept
+    {
+        if (serial != sentSerial)
+        {
+            sentSerial = serial;
+            transportSettled = false;
+            return false;
+        }
+        if (! transportSettled || ! restedLastChunk)
+        {
+            transportSettled = true;
+            return false;
+        }
+        return true;
+    }
+    bool restedLastChunk = false; // (set by the rack each chunk: the channel was skipped as idle, nothing rendered)
     // the three calls in one (transportAsOne): setSongTempo (bpm), setSongPlaying (playing, ppq), setSongPosition (ticks)
     virtual void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept
     {
@@ -376,6 +398,8 @@ protected:
 private:
     float wheel = 0.0f; // (pitchBend's default)
     std::atomic<std::uint8_t> transportUse { 0xff }; // (round 190zj: transportNeeds() once asked; 0xff: not yet)
+    std::uint64_t sentSerial = 0; // (round 190zj: transportRepeats)
+    bool transportSettled = false;
     std::uint32_t onNoteId = 0, offNoteId = 0;
 };
 

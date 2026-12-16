@@ -74,3 +74,19 @@ TEST (transport190zj_one_call_is_the_three_in_their_order)
     r.setTransport (140.0, true, 96, 480.0);
     CHECK (r.calls == "t140p96x480");
 }
+
+// the rack's memo (Instrument::transportRepeats): a new serial always sends; the same one is sent once more (the engine
+// sees it twice, or again after a render), then skipped while the channel rests; a render in between sends it again
+TEST (transport190zj_stopped_unchanged_transport_is_sent_until_settled_then_skipped)
+{
+    transport190zj::Recorder r;
+    CHECK (! r.transportRepeats (5)); // new serial
+    r.restedLastChunk = true;
+    CHECK (! r.transportRepeats (5)); // the same, once more: settled
+    CHECK (r.transportRepeats (5) && r.transportRepeats (5)); // skipped while resting
+    r.restedLastChunk = false; // the channel rendered
+    CHECK (! r.transportRepeats (5));
+    r.restedLastChunk = true;
+    CHECK (r.transportRepeats (5));
+    CHECK (! r.transportRepeats (6) && ! r.transportRepeats (6) && r.transportRepeats (6)); // a change: two sends again
+}

@@ -1638,6 +1638,12 @@ private:
     std::vector<TrackEqState> trackEqs; // built-in EQ of each track
     PieceValue<double> chunkTick { 0.0 };   // start of the block (for the global LFOs)
     PieceValue<bool> chunkPlaying { false }; // the song plays during the block (effects that follow the transport)
+    // round 190zj (D7): the transport the last serial was made for, and the serial (Instrument::transportRepeats)
+    PieceValue<double> transportAt { -1.0 };
+    PieceValue<double> transportTempo { -1.0 };
+    PieceValue<int> transportPpq { 0 };
+    PieceValue<std::uint64_t> transportSerial { 0 };
+    static std::atomic<std::uint64_t> nextTransportSerial;
     // issue #356 (round 190te, core/LatencyTransport.h): this chunk tells each effect slot the position of its own audio
     PieceValue<bool> latencyTransport { false };
     PieceValue<bool> pdcBypassNow { false }; // the "When recording or not playing" tracks skip their PDC delays this chunk
