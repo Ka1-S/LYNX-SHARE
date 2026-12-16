@@ -12661,9 +12661,10 @@ void MainComponent::showPluginsOff()
 
 void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins)
 {
+    if (projectLoadRunning()) // (round 190zo-D: one open at a time; the one behind the panel is still reading its samples)
+        return;
     // round 190zb_b (audit J-loading 968390): a .lynx open is traced like an FL import (core/LoadTrace.h): its phases
-    // (reading the file, the samples, each plugin, the rack) go to load.log in the settings folder. The open itself
-    // stays synchronous (round 190ys tuned it); only the bookkeeping is added.
+    // (reading the file, the samples, each plugin, the rack) go to load.log in the settings folder.
     struct Trace
     {
         bool own = ! loadtrace::active();
@@ -12699,6 +12700,27 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
     if (const auto matched = autolink::matchLinkedColours (*song); matched > 0)
         platform::testModeLog ("linked track colours matched on open: " + juce::String (matched));
 
+    // round 190zo-D (owner decision 2 of 190zo-C): the samples not loaded yet are read on a background thread behind the
+    // progress panel (ui/ProjectLoading openLynxWithProgress), so a cold or busy disk no longer freezes the window (27-30 s
+    // measured, stream.lynx); the project reaches the engine once they are read, through the same steps as before
+    // (finishLynxOpen). A project whose samples are all loaded, command-line modes and checks: at once, as before.
+    if (asyncLynxOpen && trace.own && ! AudioEngine::samplesToPreload (engine.getSampleLibrary(), *song).empty())
+    {
+        trace.own = false; // (the panel ends the trace and writes load.log)
+        platform::testModeLog ("opening " + file.getFileName() + " behind the progress panel");
+        openLynxWithProgress (*this, engine, file, std::move (*song),
+                              [safe = juce::Component::SafePointer<MainComponent> (this), file, withoutPlugins, savedBy, layout] (Song s) {
+                                  if (safe != nullptr)
+                                      safe->finishLynxOpen (file, std::move (s), withoutPlugins, savedBy, layout);
+                              });
+        return;
+    }
+    finishLynxOpen (file, std::move (*song), withoutPlugins, savedBy, layout);
+}
+
+void MainComponent::finishLynxOpen (const juce::File& file, Song song, bool withoutPlugins, const juce::String& savedBy,
+                                    const ProjectFile::WindowLayout& layout)
+{
     engine.stop();
     engine.rewind();
     if (withoutPlugins)
@@ -12706,16 +12728,16 @@ void MainComponent::openLynxProject (const juce::File& file, bool withoutPlugins
         // round 190ap: no hosted plugin is created and no slot is changed (no substitutes either): each keeps the
         // settings the file has, which is also what a save made now writes
         const loadtrace::Scope timing ("open_without_plugins"); // (round 190zb_b)
-        engine.setSongWithPluginsOff (std::move (*song));
+        engine.setSongWithPluginsOff (std::move (song));
     }
     else
     {
         // missing plugins get their LYNX substitute; substitutes whose original is installed now go back to it
         {
             const loadtrace::Scope timing ("plugin_substitutes"); // (round 190zb_b)
-            engine.getPluginHost().applySubstitutes (*song);
+            engine.getPluginHost().applySubstitutes (song);
         }
-        engine.setSong (std::move (*song)); // (its samples, plugins and rack trace their own phases)
+        engine.setSong (std::move (song)); // (its samples, plugins and rack trace their own phases)
     }
     currentFile = file;
     // round 190xd: the temporary files interrupted saves of this project left beside it

@@ -310,6 +310,9 @@ public:
     void waitForBrowserForSnapshot() { browser.waitForListing (5000); }
     // --no-plugins project.lynx (round 190ap): the next .lynx project opens with its third-party plugins off
     void openNextWithoutPlugins (bool on) { nextOpenWithoutPlugins = on; }
+    // round 190zo-D: .lynx opens read their samples behind the progress panel (the app's window; command-line modes and
+    // checks open synchronously, unless a check turns this on)
+    void setAsyncLynxOpen (bool on) { asyncLynxOpen = on; }
     juce::StringArray getMenuNamesForSnapshot() { return getMenuBarNames(); }
     juce::PopupMenu getMenuForSnapshot (int index) { return getMenuForIndex (index, {}); }
     juce::Component& typingPianoButtonForTest() noexcept { return typingPianoButton; } // (hotfix 0.1.31.2, round 190ra)
@@ -486,6 +489,9 @@ private:
     void importFlp (const juce::File& file);
     void flpImported (const juce::File& file); // after the import: title, recent files, missing files
     void openLynxProject (const juce::File& file, bool withoutPlugins = false);
+    // round 190zo-D: the open once the song is read (and, behind the panel, its samples): into the engine, then the rest
+    void finishLynxOpen (const juce::File& file, Song song, bool withoutPlugins, const juce::String& savedBy,
+                         const ProjectFile::WindowLayout& layout);
     // round 190ap: "Open without third-party plugins" (File menu; --no-plugins on the command line): the project opens
     // with every hosted plugin switched off, its settings kept; the panel switches them back on
     void chooseFileToOpenWithoutPlugins();
@@ -643,6 +649,8 @@ private:
     void loadUiSettings();
     void saveUiSettings();
     bool persistent = true;
+    // (round 190zo-D: setAsyncLynxOpen; LYNX_SYNC_OPEN=1 in the environment: the open as before, for A/B measurements)
+    bool asyncLynxOpen = persistent && juce::SystemStats::getEnvironmentVariable ("LYNX_SYNC_OPEN", {}).isEmpty();
     bool nextOpenWithoutPlugins = false; // --no-plugins (round 190ap)
     bool shownPluginsOff = false;        // what the title says now
     StartupOptions startup; // splash screen and start-up sound (read by Main.cpp before this window exists)

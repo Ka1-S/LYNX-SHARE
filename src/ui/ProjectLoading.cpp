@@ -442,7 +442,324 @@ private:
     bool inTurn = false, inRefresh = false; // (re-entry from a plugin that pumps messages, round 169g)
     juce::String statusText;
 };
+
+// ------------------------------------------------------------------------------------------------------------------
+// Round 190zo-D: a .lynx project's samples read behind the panel (openLynxWithProgress)
+struct LynxPrepare
+{
+    Song song;
+    AudioEngine::SamplePreload preload;
+    std::atomic<bool> finished { false };
+};
+
+class LynxPanel;
+LynxPanel* currentLynx = nullptr; // message thread
+
+class LynxPanel final : public juce::Component, private juce::Timer
+{
+public:
+    LynxPanel (juce::Component& parent, AudioEngine& e, juce::File f, Song song, std::function<void (Song)> a)
+        : engine (e), file (std::move (f)), apply (std::move (a))
+    {
+        running = true;
+        currentLynx = this;
+        setComponentID ("projectLoading.lynx");
+        prep->song = std::move (song);
+        loadtrace::stage (0.02, 0.85, TR_NOOP ("Loading samples..."), TR_NOOP ("Loading samples... {1} of {2}"));
+        statusText = tr ("Loading samples...");
+        setWantsKeyboardFocus (true);
+        setAlwaysOnTop (true);
+        parent.addAndMakeVisible (this);
+        setBounds (parent.getLocalBounds());
+        grabKeyboardFocus();
+        engine.stop();
+        engine.setOpeningProject (true);
+        // (here, not on the thread: a cancelled reading must not note its project after Cancel put this one's back)
+        AudioEngine::noteClipOnlySamplesOf (prep->song);
+        cancelButton.setButtonText (tr ("Cancel"));
+        cancelButton.setComponentID ("projectLoading.cancel");
+        cancelButton.onClick = [this] { cancel(); };
+        addChildComponent (cancelButton);
+        // (the thread uses only its own state and the engine's sample library: a cancelled open leaves it to finish alone;
+        // the next open's reading, and the window closing, wait for it)
+        worker = std::thread ([state = prep, &library = engine.getSampleLibrary()] {
+            {
+                std::unique_lock<std::mutex> lock (prepareMutex);
+                prepareIdle.wait (lock, [] { return preparesRunning == 0; });
+                ++preparesRunning;
+            }
+            try
+            {
+                AudioEngine::preloadSongSamples (library, state->song, state->preload);
+            }
+            catch (const std::exception&) // (std::bad_alloc: what was not read is read by setSong, as before)
+            {
+            }
+            state->finished = true;
+            {
+                const std::lock_guard<std::mutex> lock (prepareMutex);
+                --preparesRunning;
+            }
+            prepareIdle.notify_all();
+        });
+        startTimerHz (30);
+    }
+
+    ~LynxPanel() override
+    {
+        stopTimer();
+        engine.getPluginHost().onInstantiate = nullptr;
+        prep->preload.cancel = true;
+        if (worker.joinable())
+            worker.join(); // (the window is closing: the file being read finishes, no other one starts)
+        if (! applied)
+        {
+            engine.setOpeningProject (false);
+            engine.takePlayAfterOpen();
+            if (! cancelled) // (Cancel ended the trace already)
+                loadtrace::end();
+        }
+        running = false;
+        if (currentLynx == this)
+            currentLynx = nullptr;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        if (! visibleNow()) // (a quick open does not flash the panel; input is held from the start all the same)
+            return;
+        g.fillAll (theme::colour::bg0.withAlpha (0.72f));
+        const auto box = panelBounds();
+        g.setColour (theme::colour::bg3);
+        g.fillRoundedRectangle (box.toFloat(), 8.0f);
+        g.setColour (theme::colour::borderStrong);
+        g.drawRoundedRectangle (box.toFloat().reduced (0.5f), 8.0f, 1.0f);
+
+        auto area = box.reduced (20, 16);
+        g.setColour (theme::colour::textPrimary);
+        g.setFont (juce::Font (theme::font (15.0f, true)));
+        g.drawFittedText (tr ("Opening {0}", { file.getFileNameWithoutExtension() }), area.removeFromTop (22), juce::Justification::centredLeft, 1);
+        area.removeFromTop (12);
+
+        const auto fraction = juce::jlimit (0.0, 1.0, shown);
+        auto bar = area.removeFromTop (8).toFloat();
+        g.setColour (theme::colour::bg1);
+        g.fillRoundedRectangle (bar, 4.0f);
+        g.setColour (theme::colour::accent);
+        g.fillRoundedRectangle (bar.withWidth (juce::jmax (8.0f, bar.getWidth() * (float) fraction)), 4.0f);
+        area.removeFromTop (10);
+
+        auto line = area.removeFromTop (playQueued ? 36 : 18);
+        g.setFont (juce::Font (theme::font (theme::type::small)));
+        g.setColour (theme::colour::textSecondary);
+        g.drawText (juce::String (juce::roundToInt (fraction * 100.0)) + " %", line.removeFromRight (48).removeFromTop (18), juce::Justification::centredRight);
+        g.drawFittedText (statusLine(), line, juce::Justification::topLeft, playQueued ? 2 : 1);
+    }
+
+    void resized() override
+    {
+        const auto box = panelBounds().reduced (20, 16);
+        cancelButton.setBounds (box.getRight() - 110, box.getBottom() - 26, 110, 26);
+    }
+    void mouseDown (const juce::MouseEvent&) override {}
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        // nothing reaches the project being replaced; Space is remembered (the new project plays once it is in), Escape
+        // cancels once Cancel is offered
+        if (key == juce::KeyPress::spaceKey)
+            engine.startPlayback();
+        else if (key == juce::KeyPress::escapeKey && cancelButton.isVisible() && cancelButton.isEnabled())
+            cancel();
+        return true;
+    }
+
+    juce::String statusLine() const
+    {
+        if (cancelled)
+            return tr ("Cancelling... Your current project stays open.");
+        return playQueued ? statusText + "\n" + tr ("Play starts once the project has loaded") : statusText;
+    }
+
+    void cancel()
+    {
+        if (cancelled || applied)
+            return;
+        cancelled = true;
+        prep->preload.cancel = true;
+        cancelButton.setEnabled (false);
+        repaint();
+    }
+
+    // the panel as it is drawn once shown, whatever the time (for the shots)
+    void showNowForTest() { shownSince = std::chrono::steady_clock::now() - showAfter; repaint(); }
+
+private:
+    bool visibleNow() const { return std::chrono::steady_clock::now() - shownSince >= showAfter; }
+
+    juce::Rectangle<int> panelBounds() const
+    {
+        return juce::Rectangle<int> (0, 0, juce::jmin (480, getWidth() - 32), (playQueued ? 122 : 104) + (cancelButton.isVisible() ? 36 : 0))
+            .withCentre (getLocalBounds().getCentre());
+    }
+
+    void timerCallback() override
+    {
+        // (as the .flp panel, round 169g: a plugin that runs the message loop while it is created fires this timer again
+        // from inside apply(); one turn at a time)
+        if (inTurn)
+            return;
+        inTurn = true;
+        const juce::Component::SafePointer<LynxPanel> alive (this);
+        turn();
+        if (alive != nullptr) // (finishing deletes the panel)
+            inTurn = false;
+    }
+
+    void turn()
+    {
+        if (auto* parent = getParentComponent(); parent != nullptr && getBounds() != parent->getLocalBounds())
+            setBounds (parent->getLocalBounds()); // (the main window may still be settling its size at start-up)
+        if (cancelled)
+        {
+            // nothing of the new project reached the engine: the one you had goes on at once. A file being decoded
+            // finishes alone on the reading's own state (its samples dropped); the next open's reading waits for it.
+            if (worker.joinable())
+                worker.detach();
+            engine.restoreClipOnlySamples(); // (the reading noted the new project's clip-only samples for the RAM budget)
+            engine.setOpeningProject (false);
+            engine.takePlayAfterOpen();
+            engine.getPluginHost().onInstantiate = nullptr;
+            loadtrace::end();
+            stopTimer();
+            running = false;
+            delete this;
+            return;
+        }
+        if (! cancelButton.isVisible() && std::chrono::steady_clock::now() - opened > cancelAfter)
+        {
+            cancelButton.setVisible (true);
+            resized();
+        }
+        const auto queued = engine.isOpeningProject() && engine.takePlayAfterOpen();
+        if (queued)
+            playQueued = true;
+        if (! prep->finished)
+        {
+            const auto done = prep->preload.done.load(), total = prep->preload.total.load();
+            if (total > 0)
+            {
+                std::string last;
+                {
+                    const std::scoped_lock l (prep->preload.lock);
+                    last = prep->preload.last;
+                }
+                // (the item makes the status the template's "N of M"; the file's name is the trace's)
+                loadtrace::step (done, total, last.empty() ? std::string ("-") : juce::File::createFileWithoutCheckingPath (lynx::utf8text::toJuce (last)).getFileName().toStdString(), done);
+            }
+            refresh();
+            return;
+        }
+        // 3. the project into the engine (its samples decoded: setSong finds them), its plugins named as they are made
+        if (worker.joinable())
+            worker.join();
+        applied = true;
+        cancelButton.setVisible (false);
+        engine.setOpeningProject (false);
+        playQueued = playQueued || engine.takePlayAfterOpen();
+        const auto play = playQueued;
+        loadtrace::stage (0.85, 0.99, TR_NOOP ("Loading plugins..."), TR_NOOP ("Loading {0}... {1}/{2}"));
+        engine.getPluginHost().onInstantiate = [this] (const juce::String& name) {
+            ++created;
+            loadtrace::step (created - 1, juce::jmax (created, 1), name.toStdString(), created);
+            refresh (true);
+        };
+        refresh (true);
+        std::vector<std::shared_ptr<const SampleData>> keep; // (held until the song is published)
+        {
+            const std::scoped_lock l (prep->preload.lock);
+            keep = std::move (prep->preload.held);
+        }
+        auto callback = std::move (apply);
+        auto song = std::move (prep->song);
+        const juce::Component::SafePointer<LynxPanel> alive (this);
+        auto& e = engine;
+        if (callback)
+            callback (std::move (song));
+        e.getPluginHost().onInstantiate = nullptr;
+        keep.clear();
+        loadtrace::end();
+        writeLoadLog();
+        running = false;
+        if (play)
+            e.startPlayback();
+        if (alive != nullptr)
+        {
+            stopTimer();
+            delete this;
+        }
+    }
+
+    void refresh (bool now = false)
+    {
+        if (inRefresh) // (performAnyPendingRepaintsNow can run a plugin's own messages)
+            return;
+        inRefresh = true;
+        const juce::Component::SafePointer<LynxPanel> alive (this);
+        shown = juce::jmax (shown, loadtrace::progress());
+        const auto st = loadtrace::status();
+        statusText = lynx::utf8text::toJuce (loadtrace::describe (st, [] (const std::string& s) { return tr (lynx::utf8text::toJuce (s)).toStdString(); }));
+        repaint();
+        // a hosted plugin being made blocks this thread: paint now, not when the message queue happens to be empty
+        if (now && visibleNow())
+            if (auto* peer = getPeer())
+                peer->performAnyPendingRepaintsNow();
+        if (alive != nullptr)
+            inRefresh = false;
+    }
+
+    AudioEngine& engine;
+    juce::File file;
+    std::function<void (Song)> apply;
+    std::shared_ptr<LynxPrepare> prep = std::make_shared<LynxPrepare>();
+    std::thread worker;
+    juce::TextButton cancelButton;
+    bool cancelled = false, applied = false, playQueued = false;
+    double shown = 0.0;
+    int created = 0;
+    const std::chrono::steady_clock::time_point opened = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point shownSince = opened;
+    static constexpr std::chrono::milliseconds cancelAfter { 1500 }, showAfter { 250 };
+    bool inTurn = false, inRefresh = false;
+    juce::String statusText;
+};
 } // namespace
+
+void openLynxWithProgress (juce::Component& parent, AudioEngine& engine, const juce::File& file, Song song,
+                           std::function<void (Song)> apply)
+{
+    if (running)
+        return;
+    new LynxPanel (parent, engine, file, std::move (song), std::move (apply)); // owned by itself (deleted when finished)
+}
+
+juce::String lynxLoadStatus()
+{
+    return currentLynx != nullptr ? currentLynx->statusLine() : juce::String();
+}
+
+bool cancelLynxLoad()
+{
+    if (currentLynx == nullptr)
+        return false;
+    currentLynx->cancel();
+    return true;
+}
+
+void showLynxLoadForTest()
+{
+    if (currentLynx != nullptr)
+        currentLynx->showNowForTest();
+}
 
 void openFlpWithProgress (juce::Component& parent, AudioEngine& engine, const juce::File& file,
                           std::function<void (bool ok, const juce::String& error)> done)
@@ -460,6 +777,7 @@ bool projectLoadRunning()
 void cancelProjectLoad()
 {
     delete current;    // (joins its thread; the project being opened is dropped)
+    delete currentLynx; // (round 190zo-D: stops and joins its reading; the project being opened is dropped)
     waitForPrepares(); // (round 190wx: and a cancelled open's reading, which uses the engine's sample library)
 }
 
