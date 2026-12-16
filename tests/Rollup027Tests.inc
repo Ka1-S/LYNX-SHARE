@@ -85,6 +85,7 @@ TEST (rollup027_reverb_stand_ins_with_their_own_preset_keep_the_classic_law)
 // keys only in the Clip-launch layout; in FL's layout (and Simple) the chord is not taken, so the global keeps it.
 TEST (rollup027_ableton_style_keys_do_not_hide_fl_layout_globals)
 {
+    const KeyNamesAs190zp windowsKeyNames; // (round 190zp-B: the captions come from keytext; Windows names on every OS)
     using namespace lynx;
     using layoutstyle::Style;
     using sessionkeys::Command;

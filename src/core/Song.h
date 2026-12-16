@@ -2893,6 +2893,10 @@ struct PlaylistTrack
     // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the track's notes in the Notes window. Saved
     // ("playlistTrackNotes").
     std::string notes;
+    // Live 12's Link Tracks (round 190zp-B, audit 611380; core/LinkTracks.h): tracks with the same number > 0 are linked (a
+    // time selection and clip edits on one apply to the others in the Clip-launch Arrangement); 0 = not linked. Saved only
+    // when set ("playlistTrackLinks"), so a project without links stays byte-identical.
+    int linkGroup = 0;
     bool operator== (const PlaylistTrack&) const = default;
 };
 

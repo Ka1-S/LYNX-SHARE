@@ -40,6 +40,7 @@
 #include "ui/BrowserComponent.h"
 #include "ui/PluginDropUi.h" // round 190wt
 #include "core/PluginDrop.h"
+#include "core/SessionKeys.h" // round 190zp-B (menu key captions in the platform's key names)
 #include "ui/ClipAudioPanel.h"
 #include "ui/ColourPicker.h"
 #include "ui/EditorTools.h"
@@ -235,16 +236,16 @@ public:
             // Duplicate are its Edit menu's commands on the selected device. Round gap190og (deviceview-0012): "Pasted
             // devices are inserted in front of the selected device" [DOC Live 12 manual, Working with Instruments and
             // Effects] (before: after it)
-            menu.addItem (tr ("Cut") + "\tCtrl+X", [this, slot] { copyDevice (slot, true); });
-            menu.addItem (tr ("Copy") + "\tCtrl+C", [this, slot] { copyDevice (slot, false); });
-            menu.addItem (tr ("Paste") + "\tCtrl+V", canPasteDevice() && effectCount() < maxEffectSlots, false, [this, slot] { pasteDevice (slot); });
-            menu.addItem (tr ("Duplicate") + "\tCtrl+D", effectCount() < maxEffectSlots, false, [this, slot] { duplicateDevice (slot, -1); });
+            menu.addItem (tr ("Cut") + sessionkeys::caption ({ 'X', keys::ctrl }), [this, slot] { copyDevice (slot, true); });
+            menu.addItem (tr ("Copy") + sessionkeys::caption ({ 'C', keys::ctrl }), [this, slot] { copyDevice (slot, false); });
+            menu.addItem (tr ("Paste") + sessionkeys::caption ({ 'V', keys::ctrl }), canPasteDevice() && effectCount() < maxEffectSlots, false, [this, slot] { pasteDevice (slot); });
+            menu.addItem (tr ("Duplicate") + sessionkeys::caption ({ 'D', keys::ctrl }), effectCount() < maxEffectSlots, false, [this, slot] { duplicateDevice (slot, -1); });
             // round 190vt (QW-L1): Live's Rename (Ctrl+R) [shot livebrowser190ce live-d04-title-menu.png: after Cut / Copy]: the
             // device's name typed in its title bar, kept as the slot's own name (EffectSlot::title, Live's UserName in .als)
-            menu.addItem (tr ("Rename") + "\tCtrl+R", [this, slot] { renameDevice (slot); });
+            menu.addItem (tr ("Rename") + sessionkeys::caption ({ 'R', keys::ctrl }), [this, slot] { renameDevice (slot); });
             menu.addSeparator();
             menu.addItem (folded.count (key) > 0 ? tr ("Unfold") : tr ("Fold"), [this, key] { toggleFold (key); });
-            menu.addItem (tr ("Hot-swap in the Browser") + "\tQ", hooks.toggleHotSwap != nullptr, linkedTo (hotswap::Kind::effect, key), [this, slot] { toggleSwap (hotswap::targetOfEffect (engine.getSong(), insert, slot)); });
+            menu.addItem (tr ("Hot-swap in the Browser") + sessionkeys::caption ({ 'Q', keys::none }), hooks.toggleHotSwap != nullptr, linkedTo (hotswap::Kind::effect, key), [this, slot] { toggleSwap (hotswap::targetOfEffect (engine.getSong(), insert, slot)); });
             if (canSavePreset (slot))
                 menu.addItem (tr ("Save preset..."), [this, slot] { savePreset (slot); });
             menu.addSeparator();
@@ -1390,14 +1391,14 @@ private:
         juce::PopupMenu menu;
         const auto key = keyOf (c);
         menu.addItem (folded.count (key) > 0 ? tr ("Unfold") : tr ("Fold"), [this, key] { toggleFold (key); });
-        menu.addItem (tr ("Hot-swap in the Browser") + "\tQ", hooks.toggleHotSwap != nullptr, linkedTo (targetOf (c)), [this, c] { toggleSwap (targetOf (c)); });
+        menu.addItem (tr ("Hot-swap in the Browser") + sessionkeys::caption ({ 'Q', keys::none }), hooks.toggleHotSwap != nullptr, linkedTo (targetOf (c)), [this, c] { toggleSwap (targetOf (c)); });
         menu.addItem (tr ("Show or hide the window"), [this, c] { toggleWindow (c); });
         if (c.kind == Card::instrument) // round 190hr: Live's Group / Ungroup on the instrument, and a rack's Save Preset
         {
             const auto& song = engine.getSong();
             menu.addSeparator();
-            menu.addItem (tr ("Group") + "\tCtrl+G", rack::canGroupChannel (song, c.index), false, [this, ch = c.index] { groupInstrument (ch); });
-            menu.addItem (tr ("Ungroup") + "\tCtrl+Shift+G", rack::canUngroupChannel (song, c.index), false, [this, ch = c.index] { ungroupInstrument (ch); });
+            menu.addItem (tr ("Group") + sessionkeys::caption ({ 'G', keys::ctrl }), rack::canGroupChannel (song, c.index), false, [this, ch = c.index] { groupInstrument (ch); });
+            menu.addItem (tr ("Ungroup") + sessionkeys::caption ({ 'G', (std::uint8_t) (keys::ctrl | keys::shift) }), rack::canUngroupChannel (song, c.index), false, [this, ch = c.index] { ungroupInstrument (ch); });
             if (c.index >= 0 && c.index < (int) song.channels.size() && rack::isRack (song.channels[(std::size_t) c.index]))
                 menu.addItem (tr ("Save as Live rack preset (.adg)..."), [this, ch = c.index] { saveRackPreset (ch, -1); });
         }

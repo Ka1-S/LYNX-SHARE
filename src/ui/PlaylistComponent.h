@@ -5,6 +5,7 @@
 #include "ui/MenuKey.h" // (round 190yv, a11yKeyboard 4d044a)
 #include "ui/DragSongWatch.h"
 #include "ui/WheelScrollBar.h" // (issue #336)
+#include "ui/SessionOverviewStrip.h" // (round 190zp-B, be0689)
 #include <array>
 #include <functional>
 #include <map>
@@ -48,6 +49,9 @@
 namespace lynx
 {
 int clipGridWantedWidth (juce::Component& grid); // (ui/ClipGridComponent.h; round 190yv's "Both" split)
+// (ui/ClipGridComponent.h; round 190zp-B, be0689: Live's Session Overview strip, its switch and the grid's frame step)
+bool& clipGridOverviewShown();
+void setClipGridTickListener (juce::Component& grid, std::function<void()> listener);
 struct SampleData; // (core/Instruments.h)
 namespace loopinfo
 {
@@ -908,6 +912,19 @@ private:
 public:
     juce::Rectangle<int> liveDropTextAreaForCheck() const;
     int liveTrackRows() const; // round 190zg-A (572c2e): rows of a typed set in Live's look (-1: FL's rule; PlaylistLiveRows190zg.inc)
+    // round 190zp-B (611380, PlaylistLinkTracks190zp.inc): Live's Link Tracks in the Clip-launch Arrangement
+    void addLinkTrackItems (juce::PopupMenu& menu, int track);
+    juce::Rectangle<float> liveLinkMarkBox (int track, juce::Rectangle<float> nameArea, int y, int trackHeight) const;
+    static void paintLiveLinkMark (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour ink);
+    TrackRange linkedRange (TrackRange r) const;
+    std::vector<int> linkedClipSelection (std::vector<int> indices) const;
+    std::vector<int> linkedGrab (int clip) const;
+    // round 190zp-B (be0689, PlaylistSessionOverview190zp.inc): the Arrangement's overview for Live's Session Overview strip
+    void paintSessionOverview (juce::Graphics& g, juce::Rectangle<float> area, double total);
+    std::array<double, 3> sessionOverviewRange() const;
+    std::uint64_t sessionOverviewStamp() const;
+    void sessionOverviewScroll (double start, double length);
+    void sessionOverviewShowAll();
     int meteredInsertForCheck (int track) const { return meteredInsertOf (track); } // round 190zg-A (83dd16)
 private:
     // Round 190pb (rollup 0.1.31 step-5 paint regression: Patience's Clip-launch arrangement +72 % instructions a frame):
@@ -2121,6 +2138,10 @@ public:
         {
             addChildComponent (*clipGrid);
             clipGrid->setVisible (view != GridView::song);
+            setClipGridTickListener (*clipGrid, [this] { // (round 190zp-B: the Overview strip follows on the grid's frame step)
+                if (sessionOverview != nullptr)
+                    sessionOverview->sync();
+            });
         }
         picker.setVisible (clipGrid == nullptr || view != GridView::grid);
         playlist.setToolbarFitsNarrow (clipGrid != nullptr && view == GridView::beside);
@@ -2182,6 +2203,33 @@ public:
     }
     juce::Component* getSideDock() const noexcept { return sideDock; }
 
+    // Round 190zp-B (audit be0689; ui/SessionOverviewStrip.h): Live's Session "Overview" strip, the Arrangement's overview at
+    // the top of the Session-only view while clipGridOverviewShown() is on (off by default). Made the first time it shows.
+    void placeSessionOverview (juce::Rectangle<int>& gridArea)
+    {
+        const auto want = clipGrid != nullptr && gridView == GridView::grid && clipGridOverviewShown();
+        if (want && sessionOverview == nullptr)
+        {
+            SessionOverviewStrip::Source source;
+            source.paint = [this] (juce::Graphics& g, juce::Rectangle<float> area, double total) { playlist.paintSessionOverview (g, area, total); };
+            source.range = [this] { return playlist.sessionOverviewRange(); };
+            source.stamp = [this] { return playlist.sessionOverviewStamp(); };
+            source.onChange = [this] (double start, double length) { playlist.sessionOverviewScroll (start, length); };
+            source.onShowAll = [this] { playlist.sessionOverviewShowAll(); };
+            sessionOverview = std::make_unique<SessionOverviewStrip> (std::move (source));
+            addChildComponent (*sessionOverview);
+        }
+        if (sessionOverview == nullptr)
+            return;
+        sessionOverview->setVisible (want);
+        if (want)
+        {
+            sessionOverview->setBounds (gridArea.removeFromTop (SessionOverviewStrip::height));
+            sessionOverview->sync();
+        }
+    }
+    SessionOverviewStrip* sessionOverviewForCheck() const noexcept { return sessionOverview.get(); }
+
     void resized() override
     {
         layoutChildren();
@@ -2203,6 +2251,8 @@ public:
     void layoutChildren()
     {
         auto area = getLocalBounds();
+        if (sessionOverview != nullptr && ! (clipGrid != nullptr && gridView == GridView::grid && clipGridOverviewShown()))
+            sessionOverview->setVisible (false); // (round 190zp-B: only above the Session-only view)
         if (sideDock != nullptr) // under the title row (the window's buttons are there)
             sideDock->setBounds (area.removeFromRight (juce::jmin (sideDockWidth, area.getWidth() / 2)).withTrimmedTop (PlaylistComponent::toolbarHeight));
         if (detailView != nullptr && detailView->isVisible() && detailHeightFor != nullptr)
@@ -2219,7 +2269,9 @@ public:
             const auto top = titleLeft > 0 ? PlaylistComponent::toolbarHeight : 0;
             if (gridView == GridView::grid)
             {
-                clipGrid->setBounds (area.withTrimmedTop (top));
+                auto gridArea = area.withTrimmedTop (top);
+                placeSessionOverview (gridArea); // (round 190zp-B, be0689: Live's View › Overview above the Session)
+                clipGrid->setBounds (gridArea);
                 return;
             }
         {
@@ -2270,6 +2322,7 @@ private:
     bool pickerHidden = false;
     juce::Component* detailView = nullptr;
     std::function<int (int)> detailHeightFor;
+    std::unique_ptr<SessionOverviewStrip> sessionOverview; // (round 190zp-B, be0689)
     juce::Component* cables = nullptr; // (round 190sw, #292; not owned)
 };
 // Round 190jn (design190ia CL-17, owner decision): View › "Tall Arrangement lanes" in the Clip-launch layout's Live look

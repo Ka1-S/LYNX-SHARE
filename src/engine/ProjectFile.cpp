@@ -4085,6 +4085,15 @@ juce::String toJson (const Song& song, bool stampVersion)
         if (! pinnedTracks.isEmpty())
             root->setProperty ("playlistTracksPinned", pinnedTracks);
 
+        // Live's linked tracks (round 190zp-B, audit 611380; core/LinkTracks.h): [[track, link group]...]; a project without
+        // any link has no such property (byte-identical to before)
+        juce::Array<juce::var> trackLinks;
+        for (std::size_t i = 0; i < song.playlistTracks.size(); ++i)
+            if (song.playlistTracks[i].linkGroup > 0)
+                trackLinks.add (juce::Array<juce::var> { (int) i, song.playlistTracks[i].linkGroup });
+        if (! trackLinks.isEmpty())
+            root->setProperty ("playlistTrackLinks", trackLinks);
+
         // visual spacers (issue #503, round 190yr; core/TrackSpacers.h): the tracks with a band under them; a project without
         // any has no such property
         juce::Array<juce::var> spacerTracks;
@@ -5290,6 +5299,16 @@ std::optional<Song> fromJsonImpl (const juce::String& json, juce::String& error,
                 if (song.playlistTracks.size() <= index)
                     song.playlistTracks.resize (index + 1);
                 song.playlistTracks[index].pinned = true;
+            }
+
+    if (auto* trackLinks = root["playlistTrackLinks"].getArray()) // round 190zp-B (audit 611380: Live's Link Tracks)
+        for (const auto& t : *trackLinks)
+            if (t.isArray() && t.size() >= 2 && (int) t[0] >= 0 && (int) t[0] < 500 && (int) t[1] > 0)
+            {
+                const auto index = (std::size_t) (int) t[0];
+                if (song.playlistTracks.size() <= index)
+                    song.playlistTracks.resize (index + 1);
+                song.playlistTracks[index].linkGroup = juce::jlimit (1, 500, (int) t[1]);
             }
 
     if (auto* spacerTracks = root["playlistTrackSpacers"].getArray()) // issue #503 (round 190yr)

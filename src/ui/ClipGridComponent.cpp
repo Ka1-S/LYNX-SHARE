@@ -14,6 +14,7 @@
 #include "core/EditorFeel.h" // round 190qe (R1)
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include <cmath>
 #include <cstring>
@@ -465,7 +466,7 @@ public:
             const auto anyStates = deactivate::anyMarked (song) || (PlaylistComponent::showHiddenTracks && trackstates::hiddenCount (song) > 0);
             for (int t = firstColumn(); t < columns && columnX (t) < cells.getRight(); t = nextShown (t))
             {
-                const auto x = columnX (t);
+                const auto x = columnX (t), columnWidth = widthOfTrack (t); // (round 190zp-B: per column)
                 if (! reaches ({ x, 0, columnWidth, cells.getBottom() + statusHeight }))
                     continue;
                 if (reaches ({ x, 0, columnWidth, headerHeight }))
@@ -492,7 +493,7 @@ public:
             // round 190yv (5701b1): Live's look draws no shade: its cut column ends at the divider before the returns
             // (live-rt-patience-session.png, "Rainstorm"), or at the Main column's separator
             for (int t = firstColumn(); ! live && t < columns && columnX (t) < cells.getRight(); t = nextShown (t))
-                if (columnX (t) + (int) columnWidth > cells.getRight() + 1)
+                if (columnX (t) + widthOfTrack (t) > cells.getRight() + 1)
                 {
                     const auto edge = (float) cells.getRight();
                     const auto bottom = (float) (cells.getBottom() + statusHeight);
@@ -558,7 +559,7 @@ public:
             juce::Graphics::ScopedSaveState save (g);
             g.reduceClipRegion (cells);
             g.setColour (c::accent);
-            g.drawRect (juce::Rectangle<int> (columnX (dropTrack), rowY (dropScene), columnWidth, rowHeight).reduced (1), 2);
+            g.drawRect (juce::Rectangle<int> (columnX (dropTrack), rowY (dropScene), widthOfTrack (dropTrack), rowHeight).reduced (1), 2);
         }
 
         // a device dragged over a track: that whole column (round 190dr)
@@ -567,7 +568,7 @@ public:
             juce::Graphics::ScopedSaveState save (g);
             g.reduceClipRegion (juce::Rectangle<int> (0, 0, cells.getRight(), cells.getBottom() + statusHeight));
             g.setColour (c::accent);
-            g.drawRect (juce::Rectangle<int> (columnX (deviceDropTrack), 0, columnWidth, cells.getBottom() + statusHeight).reduced (1), 2);
+            g.drawRect (juce::Rectangle<int> (columnX (deviceDropTrack), 0, widthOfTrack (deviceDropTrack), cells.getBottom() + statusHeight).reduced (1), 2);
         }
 
         // round 190iv: without the button row, Stop All Clips is the Main column's status cell (Live: a 9 x 9 square there,
@@ -625,8 +626,22 @@ public:
         repaint (hoverCell (hoverButton, hoverTrack, hoverScene));
     }
     bool hovering (HoverButton b, int track, int scene) const noexcept { return hoverButton == b && hoverTrack == track && hoverScene == scene; }
+    // Round 190zp-B (b98e4f; Live 12 capture lv09-widthdrag-crop.png): the right edge of a track's title (4 px each side of
+    // the 2 px gap) is Live's width handle: a drag sets that column's width (48..480 px), the Session mixer's strip follows.
+    // Live's look only. -1: no edge at p.
+    int widthEdgeAt (juce::Point<int> p) const
+    {
+        if (! liveLook() || p.y < 0 || p.y >= headerHeight || p.x < 0 || p.x >= cellArea().getRight())
+            return -1;
+        for (const auto d : { 0, -4, 4, -2, 2 })
+            if (const auto t = headerTrackAt ({ p.x + d, p.y }); t >= 0 && std::abs (p.x - (columnX (t) + widthOfTrack (t))) <= 4)
+                return t;
+        return -1;
+    }
+    int widthDragTrack = -1, widthDragStart = 0;
     void mouseMove (const juce::MouseEvent& e) override
     {
+        setMouseCursor (widthEdgeAt (e.getPosition()) >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor); // (round 190zp-B)
         if (! liveLook())
             return setHoverButton (HoverButton::none, -1, -1);
         const auto p = e.getPosition();
@@ -715,6 +730,13 @@ public:
         grabKeyboardFocus();
         dragTrack = dragScene = -1;
         clipDragStarted = false; // (round 190td)
+        widthDragTrack = -1;
+        if (const auto t = e.mods.isLeftButtonDown() ? widthEdgeAt (e.getPosition()) : -1; t >= 0) // (round 190zp-B: Live's width drag)
+        {
+            widthDragTrack = t;
+            widthDragStart = widthOfTrack (t);
+            return;
+        }
         if (! buttonRow && stopAllBox().expanded (3).contains (e.getPosition()) && e.mods.isLeftButtonDown()) // (round 190iv)
         {
             stopAllDown = true;
@@ -729,7 +751,7 @@ public:
             if (e.mods.isPopupMenu())
                 return;
             const auto x = e.x - columnX (t);
-            if (x >= columnWidth - armWidth - 6 && ! mixer->armsShown()) // (round 190dr: with the mixer's Volume section the arm is there, as in Live)
+            if (x >= widthOfTrack (t) - armWidth - 6 && ! mixer->armsShown()) // (round 190dr: with the mixer's Volume section the arm is there, as in Live)
                 engine.setGridTrackArmed (t, ! engine.isGridTrackArmed (t), ! e.mods.isCommandDown());
             else if (x < launchZone)
                 engine.launcherCommand ({ launcher::Command::Type::stopTrack, t });
@@ -753,7 +775,7 @@ public:
         }
         // round 190lr (DL-38, Live's single-track Back to Arrangement): a click on a taken track's mark gives that track's
         // Playlist clips back at once (the others stay with the grid)
-        if (const auto t = headerTrackAt (e.getPosition()); t >= 0 && e.x >= columnX (t) + columnWidth - 22 && trackTaken (t))
+        if (const auto t = headerTrackAt (e.getPosition()); t >= 0 && e.x >= columnX (t) + widthOfTrack (t) - 22 && trackTaken (t))
         {
             engine.launcherCommand ({ launcher::Command::Type::trackBackToArrangement, t });
             repaint();
@@ -761,7 +783,7 @@ public:
         }
         // round 190zg-A (b98e4f): a Group Track's fold button folds its tracks away (and back)
         if (const auto t = headerTrackAt (e.getPosition()); t >= 0 && liveLook() && ! trackTaken (t) && headsGroup (engine.getSong(), t)
-                                                            && groupFoldButton (juce::Rectangle<int> (columnX (t), 0, columnWidth, headerHeight).withTrimmedRight (2).withTrimmedBottom (2))
+                                                            && groupFoldButton (juce::Rectangle<int> (columnX (t), 0, widthOfTrack (t), headerHeight).withTrimmedRight (2).withTrimmedBottom (2))
                                                                    .expanded (2).contains (e.getPosition()))
         {
             engine.editSong ([t] (Song& song) {
@@ -892,6 +914,11 @@ public:
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (widthDragTrack >= 0) // (round 190zp-B)
+        {
+            setTrackWidth (widthDragTrack, widthDragStart + e.getDistanceFromDragStartX());
+            return;
+        }
         if (fieldScene >= 0)
         {
             // (round 190rw: the song replaced under the drag with fewer scenes: the drag ends with no write)
@@ -945,7 +972,7 @@ public:
         auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this);
         if (container == nullptr || container->isDragAndDropActive())
             return;
-        const juce::Rectangle<int> cell (columnX (dragTrack), rowY (dragScene), columnWidth, rowHeight);
+        const juce::Rectangle<int> cell (columnX (dragTrack), rowY (dragScene), widthOfTrack (dragTrack), rowHeight);
         // (round 190rw: with the clip's uid, so a drop after the song was replaced meanwhile moves nothing else; and only
         // the clip the press took: the song may have changed since)
         const auto held = session::copyOf (engine.getSong(), dragTrack, dragScene);
@@ -1191,6 +1218,7 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override
     {
+        widthDragTrack = -1; // (round 190zp-B)
         dragGhost = nullptr; // (round 190td: the drag ended)
         clipDragStarted = false;
         stopEdgeScroll(); // (round 190qe)
@@ -1252,6 +1280,7 @@ public:
     std::function<void (int, int, GridPick)> onPick;
     // Round 190ef: the scene fields' switch changed (the main window saves its UI settings).
     std::function<void()> onSceneFieldsChanged;
+    std::function<void()> onTick; // (round 190zp-B, be0689: the Session Overview strip follows on this frame step)
     std::pair<int, int> selection() const noexcept { return { selectedTrack, selectedScene }; }
 
     // Round 190ef (MIDI / Key Map Mode): the clip slots (a mapping belongs to the slot, not to its clip), each scene's
@@ -1263,7 +1292,7 @@ public:
         for (int t = firstColumn(); t < columns && columnX (t) < cells.getRight(); t = nextShown (t))
         {
             for (int r = firstRow(); r < scenes && rowY (r) < cells.getBottom(); ++r)
-                out.push_back ({ juce::Rectangle<int> (columnX (t), rowY (r), columnWidth, rowHeight).getIntersection (cells),
+                out.push_back ({ juce::Rectangle<int> (columnX (t), rowY (r), widthOfTrack (t), rowHeight).getIntersection (cells),
                                  remotemap::Target::slot (t, r) });
             out.push_back ({ juce::Rectangle<int> (columnX (t), cells.getBottom(), launchZone, statusHeight), remotemap::Target::trackStop (t) });
         }
@@ -1498,7 +1527,7 @@ public:
             hint.text = tr ("Stop all clips");
             return hint;
         }
-        if (const auto t = headerTrackAt (p); t >= 0 && p.x >= columnX (t) + columnWidth - 22 && trackTaken (t)) // (round 190lr)
+        if (const auto t = headerTrackAt (p); t >= 0 && p.x >= columnX (t) + widthOfTrack (t) - 22 && trackTaken (t)) // (round 190lr)
         {
             hint.text = tr ("Back to Arrangement: [LMB] this track plays its Playlist clips again");
             return hint;
@@ -1514,7 +1543,7 @@ public:
         if (const auto t = statusTrackAt (p); t >= 0)
         {
             const auto x = p.x - columnX (t);
-            if (x >= columnWidth - armWidth - 6 && ! mixer->armsShown())
+            if (x >= widthOfTrack (t) - armWidth - 6 && ! mixer->armsShown())
                 hint.text = tr ("Arm Session Recording: [LMB] arms this track (the others disarm)  [Ctrl][LMB] keeps the others armed");
             else if (x < launchZone)
                 hint.text = tr ("Clip Stop button: [LMB] stops the clip playing on this track (at the launch quantization)");
@@ -1656,7 +1685,7 @@ public:
     }
     FillHint& fillHintForCheck() noexcept { return fillHint; }
     // round 190yv (5701b1): the width that shows every track column, the returns and the Main column (the Both split's hook)
-    int wantedWidth() const { return shownColumns() * (int) columnWidth + returnsWidthNow() + sceneWidthNow(); }
+    int wantedWidth() const { return contentWidth() + returnsWidthNow() + sceneWidthNow(); }
 private:
     std::unique_ptr<SessionMixerComponent> mixer;
     RingButton sessionRecord;
@@ -1688,7 +1717,7 @@ private:
     juce::Rectangle<int> mapStripTrackBox (int track) const
     {
         const auto row = mapStripRow();
-        return { columnX (track) + 2, row.getY() + 1, juce::jmax (4, (int) columnWidth - 6), 15 };
+        return { columnX (track) + 2, row.getY() + 1, juce::jmax (4, widthOfTrack (track) - 6), 15 };
     }
     juce::Rectangle<int> mapStripMainBox (int which) const
     {
@@ -1808,6 +1837,11 @@ public:
         std::size_t tracks = 0, clips = 0;
         const ClipGrid* grid = nullptr;
         bool showHidden = false; // (round 190op: PlaylistComponent::showHiddenTracks when it was worked out)
+        // round 190zp-B (b98e4f): each column's left edge in the content (prefix sums of the widths; one more than the
+        // columns: the content's width last), worked out again when a width or the look changes
+        std::vector<int> lefts { 0 };
+        int widthsVersion = -1;
+        bool live = false;
     };
     mutable ColumnMap columns_;
     const ColumnMap& columnMap() const
@@ -1816,8 +1850,10 @@ public:
         const auto* grid = gridOf();
         auto& m = columns_;
         if (m.stamp == engine.getSongStamp() && m.tracks == song.playlistTracks.size() && m.grid == grid && m.clips == grid->clips.size()
-            && m.showHidden == PlaylistComponent::showHiddenTracks)
+            && m.showHidden == PlaylistComponent::showHiddenTracks && m.widthsVersion == widthsVersion && m.live == liveLook())
             return m;
+        m.widthsVersion = widthsVersion;
+        m.live = liveLook();
         m.showHidden = PlaylistComponent::showHiddenTracks;
         m.stamp = engine.getSongStamp();
         m.tracks = song.playlistTracks.size();
@@ -1866,8 +1902,96 @@ public:
             if (! lane)
                 m.columnTracks.push_back (t);
         }
+        m.lefts.assign (1, 0);
+        for (const auto t : m.columnTracks)
+            m.lefts.push_back (m.lefts.back() + widthOfTrack (t));
         return m;
     }
+    // Round 190zp-B (audit C-clipGrid b98e4f; Live 12 capture 190zg raw/lv09-widthdrag-crop.png: a drag of a track title's
+    // right edge widened "4 Audio" from ~95 to ~170 px): each column's own width in Live's look (the default width until
+    // dragged); kept per user with the project's views ("clipGrid" in project-views.json), never in the .lynx. Round 181a's
+    // classic look keeps its uniform columns.
+    std::map<int, int> trackWidths; // track -> width in px (Live's look)
+    int widthsVersion = 0;
+    static constexpr int minTrackWidth = 48, maxTrackWidth = 480;
+    int widthOfTrack (int t) const
+    {
+        if (liveLook())
+            if (const auto it = trackWidths.find (t); it != trackWidths.end())
+                return it->second;
+        return columnWidth;
+    }
+    // the left edge of column c in the content (a column past the last: the default width on)
+    int leftOfColumn (int c) const
+    {
+        const auto& l = columnMap().lefts;
+        if (c <= 0)
+            return c * (int) columnWidth;
+        if (c < (int) l.size())
+            return l[(std::size_t) c];
+        return l.back() + (c - ((int) l.size() - 1)) * (int) columnWidth;
+    }
+    int contentWidth() const { return leftOfColumn (shownColumns()); }
+    // the column at x in the content (past the last: counted on in default widths, as before)
+    int columnAtX (int contentX) const
+    {
+        const auto& l = columnMap().lefts;
+        if (contentX < 0)
+            return -1;
+        if (contentX >= l.back())
+            return (int) l.size() - 1 + (contentX - l.back()) / juce::jmax (1, (int) columnWidth);
+        return (int) (std::upper_bound (l.begin(), l.end(), contentX) - l.begin()) - 1;
+    }
+    std::vector<int> shownWidths() const
+    {
+        std::vector<int> out;
+        for (const auto t : columnMap().columnTracks)
+            out.push_back (widthOfTrack (t));
+        return out;
+    }
+    void setTrackWidth (int t, int width)
+    {
+        width = juce::jlimit ((int) minTrackWidth, (int) maxTrackWidth, width);
+        if (widthOfTrack (t) == width)
+            return;
+        if (width == (int) columnWidth.live)
+            trackWidths.erase (t);
+        else
+            trackWidths[t] = width;
+        ++widthsVersion;
+        clampScroll();
+        repaint();
+    }
+public:
+    // the view kept per user (round 190zp-B, b98e4f): { "scrollX", "scrollY", "widths": [[track, px]...] }
+    juce::var viewState() const
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("scrollX", scrollX);
+        o->setProperty ("scrollY", scrollY);
+        juce::Array<juce::var> widths;
+        for (const auto& [t, w] : trackWidths)
+            widths.add (juce::Array<juce::var> { t, w });
+        o->setProperty ("widths", widths);
+        return juce::var (o);
+    }
+    void restoreViewState (const juce::var& v)
+    {
+        trackWidths.clear();
+        if (const auto* widths = v["widths"].getArray())
+            for (const auto& w : *widths)
+                if (w.isArray() && w.size() >= 2 && (int) w[0] >= 0 && (int) w[0] < launcher::maxTracks)
+                    trackWidths[(int) w[0]] = juce::jlimit ((int) minTrackWidth, (int) maxTrackWidth, (int) w[1]);
+        ++widthsVersion;
+        scrollX = juce::jmax (0, (int) v.getProperty ("scrollX", 0));
+        scrollY = juce::jmax (0, (int) v.getProperty ("scrollY", 0));
+        clampScroll();
+        repaint();
+    }
+    int trackWidthForCheck (int t) const { return widthOfTrack (t); }
+    void setTrackWidthForCheck (int t, int width) { setTrackWidth (t, width); }
+    std::pair<int, int> scrollForCheck() const { return { scrollX, scrollY }; }
+public: // (round 190zp-B: the members below stay public, as before)
     // the tracks the grid covers, [0, columnCount()) (lanes included: they have no column)
     int columnCount() const { return (int) columnMap().trackColumns.size(); }
     // the columns on screen (the tracks without the lanes)
@@ -1919,7 +2043,8 @@ public:
     {
         if (mixer != nullptr)
             mixer->setColumns (shownColumns(), columnWidth, scrollX, cellArea().getRight(), sceneWidthNow(), returnColumnsNow(), columnMap().columnTracks,
-                               returnsDividerNow()); // round 190yv (5701b1): the mixer's returns after the same divider
+                               returnsDividerNow(), // round 190yv (5701b1): the mixer's returns after the same divider
+                               liveLook() && ! trackWidths.empty() ? shownWidths() : std::vector<int>()); // (round 190zp-B: widths)
     }
     int poolHeight() const
     {
@@ -1933,7 +2058,7 @@ public:
         const auto cells = cellArea();
         if (p.y < cells.getBottom() || p.y >= cells.getBottom() + statusHeight || p.x < 0 || p.x >= cells.getRight())
             return -1;
-        return trackOfColumn ((p.x + scrollX) / columnWidth);
+        return trackOfColumn (columnAtX (p.x + scrollX));
     }
     // the scene the track records into, or waits to (-1: none)
     int recordingScene (int track) const
@@ -1960,15 +2085,15 @@ public:
     int columnX (int t) const
     {
         const auto c = columnOfTrack (t);
-        return c >= 0 ? c * columnWidth - scrollX : (t >= 0 && t >= columnCount() ? (shownColumns() + t - columnCount()) * columnWidth - scrollX : -(1 << 24));
+        return c >= 0 ? leftOfColumn (c) - scrollX : (t >= 0 && t >= columnCount() ? leftOfColumn (shownColumns() + t - columnCount()) - scrollX : -(1 << 24));
     }
-    int xOfColumn (int c) const noexcept { return c * columnWidth - scrollX; }
+    int xOfColumn (int c) const { return leftOfColumn (c) - scrollX; }
     // the track whose column is at x (any height), or -1
     int trackAtX (int x) const
     {
         if (x < 0 || x >= cellArea().getRight())
             return -1;
-        return trackOfColumn ((x + scrollX) / columnWidth);
+        return trackOfColumn (columnAtX (x + scrollX));
     }
     void setDeviceDropTrack (int t)
     {
@@ -1985,7 +2110,7 @@ public:
     // columnCount() past the last)
     int firstColumn() const
     {
-        const auto t = trackOfColumn (juce::jmax (0, scrollX / columnWidth));
+        const auto t = trackOfColumn (juce::jmax (0, columnAtX (scrollX)));
         return t >= 0 ? t : columnCount();
     }
     int nextShown (int t) const
@@ -2049,7 +2174,7 @@ public:
     void clampScroll()
     {
         const auto cells = cellArea();
-        scrollX = juce::jlimit (0, juce::jmax (0, shownColumns() * columnWidth - cells.getWidth()), scrollX);
+        scrollX = juce::jlimit (0, juce::jmax (0, contentWidth() - cells.getWidth()), scrollX);
         scrollY = juce::jlimit (0, juce::jmax (0, rowCount() * rowHeight - cells.getHeight()), scrollY);
         syncMixer();
         updateScrollBars();
@@ -2059,7 +2184,7 @@ public:
     {
         const auto cells = cellArea();
         const auto thickness = 8;
-        const auto contentW = shownColumns() * (int) columnWidth, contentH = rowCount() * (int) rowHeight;
+        const auto contentW = contentWidth(), contentH = rowCount() * (int) rowHeight;
         const juce::ScopedValueSetter<bool> quiet (scrollBarsUpdating, true);
         hScroll.setBounds (cells.getX(), cells.getBottom() - thickness, juce::jmax (0, cells.getWidth() - (contentH > cells.getHeight() ? thickness : 0)), thickness);
         vScroll.setBounds (cells.getRight() - thickness, cells.getY(), thickness, juce::jmax (0, cells.getHeight() - (contentW > cells.getWidth() ? thickness : 0)));
@@ -2084,9 +2209,9 @@ public:
         if (const auto c = columnOfTrack (selectedTrack); c < 0)
             ; // (a lane: no column to reveal)
         else if (xOfColumn (c) < 0)
-            scrollX = c * columnWidth;
-        else if (xOfColumn (c) + columnWidth > cells.getRight())
-            scrollX = (c + 1) * columnWidth - cells.getWidth();
+            scrollX = leftOfColumn (c);
+        else if (xOfColumn (c) + widthOfTrack (selectedTrack) > cells.getRight())
+            scrollX = leftOfColumn (c + 1) - cells.getWidth();
         if (rowY (selectedScene) < headerHeight)
             scrollY = selectedScene * rowHeight;
         else if (rowY (selectedScene) + rowHeight > cells.getBottom())
@@ -2123,7 +2248,7 @@ public:
     {
         if (p.y < 0 || p.y >= headerHeight || p.x < 0 || p.x >= cellArea().getRight())
             return -1;
-        return trackOfColumn ((p.x + scrollX) / columnWidth);
+        return trackOfColumn (columnAtX (p.x + scrollX));
     }
     Cell hitTestCell (juce::Point<int> p) const
     {
@@ -2137,7 +2262,7 @@ public:
         if (p.x >= cells.getRight() && p.x < sceneX()) // (round 190kc: the return columns hold no slots)
             out.scene = -1;
         if (p.x < cells.getRight())
-            if (const auto t = trackOfColumn ((p.x + scrollX) / columnWidth); t >= 0)
+            if (const auto t = trackOfColumn (columnAtX (p.x + scrollX)); t >= 0)
                 out.track = t;
         return out;
     }
@@ -3345,10 +3470,10 @@ public:
         {
             auto copy = *grid;
             const auto* slot = launcher::settingsAt (copy, track, scene);
-            menu.addItem (tr ("Cut") + "\tCtrl+X", [this, track, scene] { copySlot (track, scene, true); });
-            menu.addItem (tr ("Copy") + "\tCtrl+C", [this, track, scene] { copySlot (track, scene, false); });
-            menu.addItem (tr ("Duplicate") + "\tCtrl+D", [this, track, scene] { duplicateSlot (track, scene); });
-            menu.addItem (tr ("Delete") + "\tDel", [this, track, scene] {
+            menu.addItem (tr ("Cut") + sessionkeys::caption ({ 'X', keys::ctrl }), [this, track, scene] { copySlot (track, scene, true); });
+            menu.addItem (tr ("Copy") + sessionkeys::caption ({ 'C', keys::ctrl }), [this, track, scene] { copySlot (track, scene, false); });
+            menu.addItem (tr ("Duplicate") + sessionkeys::caption ({ 'D', keys::ctrl }), [this, track, scene] { duplicateSlot (track, scene); });
+            menu.addItem (tr ("Delete") + sessionkeys::caption ({ keys::del, keys::none }), [this, track, scene] {
                 engine.editSong (undonames::Action::clipDelete, [=] (Song& s) { launcher::clearClip (s, track, scene); });
                 repaint();
             });
@@ -3376,7 +3501,7 @@ public:
             menu.addSeparator();
             addClipOptions (menu, track, scene, false);
             addEditInTracker (menu, track, scene);
-            menu.addItem (tr ("Paste") + "\tCtrl+V", canPaste(), false, [this, track, scene] { pasteSlot (track, scene); });
+            menu.addItem (tr ("Paste") + sessionkeys::caption ({ 'V', keys::ctrl }), canPaste(), false, [this, track, scene] { pasteSlot (track, scene); });
             menu.addSeparator();
             // round 190ta: Live's last clip menu item, "Select on Launch (Pref)" (details2_190ld capture A4)
             menu.addItem (tr ("Select on Launch (Pref)"), true, selectOnLaunch, [this] {
@@ -3420,18 +3545,18 @@ public:
             addGrooveItems (menu, track, scene, true, true);
             addEditInTracker (menu, track, scene);
             menu.addSeparator();
-            menu.addItem (tr ("Cut") + "\tCtrl+X", [this, track, scene] { copySlot (track, scene, true); });
-            menu.addItem (tr ("Copy") + "\tCtrl+C", [this, track, scene] { copySlot (track, scene, false); });
-            menu.addItem (tr ("Paste") + "\tCtrl+V", canPaste(), false, [this, track, scene] { pasteSlot (track, scene); });
-            menu.addItem (tr ("Duplicate") + "\tCtrl+D", [this, track, scene] { duplicateSlot (track, scene); });
-            menu.addItem (tr ("Delete") + "\tDel", [this, track, scene] { // (round 190kn, DL-26: Live's shortcut column)
+            menu.addItem (tr ("Cut") + sessionkeys::caption ({ 'X', keys::ctrl }), [this, track, scene] { copySlot (track, scene, true); });
+            menu.addItem (tr ("Copy") + sessionkeys::caption ({ 'C', keys::ctrl }), [this, track, scene] { copySlot (track, scene, false); });
+            menu.addItem (tr ("Paste") + sessionkeys::caption ({ 'V', keys::ctrl }), canPaste(), false, [this, track, scene] { pasteSlot (track, scene); });
+            menu.addItem (tr ("Duplicate") + sessionkeys::caption ({ 'D', keys::ctrl }), [this, track, scene] { duplicateSlot (track, scene); });
+            menu.addItem (tr ("Delete") + sessionkeys::caption ({ keys::del, keys::none }), [this, track, scene] { // (round 190kn, DL-26: Live's shortcut column)
                 engine.editSong (undonames::Action::clipDelete, [=] (Song& s) { launcher::clearClip (s, track, scene); });
                 repaint();
             });
         }
         else
         {
-            menu.addItem (tr ("Paste") + "\tCtrl+V", canPaste(), false, [this, track, scene] { pasteSlot (track, scene); });
+            menu.addItem (tr ("Paste") + sessionkeys::caption ({ 'V', keys::ctrl }), canPaste(), false, [this, track, scene] { pasteSlot (track, scene); });
             menu.addItem (tr ("Insert empty MIDI clip") + sessionkeys::menuKey (sessionkeys::Command::gridNewMidiClip),
                           [this, track, scene] { insertEmptyClip (track, scene); });
             const auto has = launcher::hasStopButton (*grid, track, scene);
@@ -3759,7 +3884,7 @@ public:
         // (round 190em: also with nothing playing, as the reference: an empty scene like this one)
         menu.addItem (tr ("Capture and insert scene") + sessionkeys::menuKey (sessionkeys::Command::gridCaptureInsertScene),
                       [this, scene] { captureAndInsertScene (scene); });
-        menu.addItem (tr ("Duplicate") + "\tCtrl+D", [this, scene] { duplicateScene (scene); });
+        menu.addItem (tr ("Duplicate") + sessionkeys::caption ({ 'D', keys::ctrl }), [this, scene] { duplicateScene (scene); });
         const auto* grid = gridOf();
         menu.addItem (tr ("Delete scene"), grid != nullptr && grid->scenes.size() > 1, false, [this, scene] { deleteScene (scene); });
         menu.addSeparator();
@@ -3796,7 +3921,7 @@ public:
     {
         juce::PopupMenu menu;
         const auto* grid = gridOf();
-        menu.addItem (tr ("Duplicate") + "\tCtrl+D", [this, scene] { duplicateScene (scene); });
+        menu.addItem (tr ("Duplicate") + sessionkeys::caption ({ 'D', keys::ctrl }), [this, scene] { duplicateScene (scene); });
         menu.addItem (tr ("Delete"), grid != nullptr && grid->scenes.size() > 1, false, [this, scene] { deleteScene (scene); });
         menu.addSeparator();
         menu.addItem (tr ("Rename") + sessionkeys::menuKey (sessionkeys::Command::gridRename), [this, scene] { renameScene (scene); });
@@ -3899,10 +4024,10 @@ public:
     {
         const auto cells = cellArea();
         if (kind == 1)
-            return { columnX (track), cells.getBottom(), columnWidth, statusHeight };
+            return { columnX (track), cells.getBottom(), widthOfTrack (track), statusHeight };
         if (kind == 2)
             return { sceneX(), rowY (scene), sceneWidthNow(), rowHeight };
-        return { columnX (track), rowY (scene), columnWidth, rowHeight };
+        return { columnX (track), rowY (scene), widthOfTrack (track), rowHeight };
     }
     std::pair<int, bool> sceneSelectionForSnapshot() const { return { selectedScene, sceneSelected }; }
     // hotfix 0.1.31.1: a track chosen in the Arrangement (its title, a clip or a lane clicked) is the selected track here
@@ -4324,6 +4449,13 @@ private:
 
     void syncControls()
     {
+        // round 190zp-B (190zg note, K-lang-en 0b99f8): Live's look names the Arrangement (Live's "Back to Arrangement")
+        if (const auto text = liveLook() ? tr ("Back to Arrangement") : tr ("Back to Playlist"); backToPlaylist.getButtonText() != text)
+        {
+            backToPlaylist.setButtonText (text);
+            backToPlaylist.setTooltip (liveLook() ? tr ("Tracks that launched a clip stay silent in the Arrangement until this is pressed")
+                                                  : tr ("Tracks that launched a clip stay silent in the Playlist until this is pressed"));
+        }
         if (const auto* grid = gridOf())
             globalQuant.setSelectedId ((int) grid->globalQuant + 1, juce::dontSendNotification);
         const auto* state = engine.launcherState();
@@ -4346,6 +4478,8 @@ private:
     // Only while the grid is on screen (round 190sz: one step of gridFrames)
     void timerCallback()
     {
+        if (onTick)
+            onTick();
         syncControls();
         syncFillHint(); // round 190yv (d7af48: only when the song changed)
         syncMixer();
@@ -4392,7 +4526,7 @@ private:
                 if (const auto now = columnState (t); now != columnStates[(std::size_t) t])
                 {
                     columnStates[(std::size_t) t] = now;
-                    repaint (juce::Rectangle<int> (columnX (t), 0, columnWidth, cells.getBottom() + statusHeight + 1).getIntersection (visible));
+                    repaint (juce::Rectangle<int> (columnX (t), 0, widthOfTrack (t), cells.getBottom() + statusHeight + 1).getIntersection (visible));
                 }
             return;
         }
@@ -4405,7 +4539,7 @@ private:
         {
             const auto now = columnView (t);
             auto& was = columnViews[(std::size_t) t];
-            const auto x = columnX (t);
+            const auto x = columnX (t), columnWidth = widthOfTrack (t); // (round 190zp-B: per column)
             const auto whole = juce::Rectangle<int> (x, 0, columnWidth, cells.getBottom() + statusHeight + 1);
             if (! was.known || was.armed != now.armed)
             {
@@ -4942,6 +5076,46 @@ bool clipGridKeyForSnapshot (juce::Component& grid, const juce::KeyPress& key)
 bool& clipGridSceneTempoShown()
 {
     return sceneFieldsOn;
+}
+
+// Round 190zp-B (be0689): Live's View › Overview in the Session view (off by default, as Live's Session)
+bool& clipGridOverviewShown()
+{
+    static bool shown = false;
+    return shown;
+}
+
+void setClipGridTickListener (juce::Component& grid, std::function<void()> listener)
+{
+    if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
+        g->onTick = std::move (listener);
+}
+
+// Round 190zp-B (b98e4f): the grid's view kept per user (project-views.json, section "clipGrid"): scroll and column widths
+juce::var clipGridViewState (juce::Component& grid)
+{
+    if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
+        return g->viewState();
+    return {};
+}
+
+void setClipGridViewState (juce::Component& grid, const juce::var& state)
+{
+    if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
+        g->restoreViewState (state);
+}
+
+int clipGridTrackWidthForCheck (juce::Component& grid, int track)
+{
+    if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
+        return g->trackWidthForCheck (track);
+    return 0;
+}
+
+void setClipGridTrackWidthForCheck (juce::Component& grid, int track, int width)
+{
+    if (auto* g = dynamic_cast<ClipGridComponent*> (&grid))
+        g->setTrackWidthForCheck (track, width);
 }
 
 bool& clipGridSelectNextOnLaunch() { return selectNextOnLaunch; }

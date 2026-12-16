@@ -3166,6 +3166,15 @@ Copy forRelease (const juce::String& projectJson, const juce::String& release)
         if (gapless > 0)
             copy.lost.push_back ({ TR_NOOP ("{0} MP3 sample(s) play with the encoder's delay again (about 50 ms later)"), juce::String (gapless), false });
     }
+    // round 190zp-B (audit 611380, 0.1.35): Live's linked tracks ("playlistTrackLinks") are newer than every release a copy
+    // is for; there the tracks are not linked (nothing that plays changes)
+    if (auto* links = arrayOf (root["playlistTrackLinks"]))
+    {
+        const auto count = links->size();
+        drop (*objectOf (root), "playlistTrackLinks");
+        if (count > 0)
+            copy.lost.push_back ({ TR_NOOP ("{0} linked track(s) are not linked there (Link Tracks)"), juce::String (count), false });
+    }
     for (const auto& s : steps)
     {
         s.apply (root, copy.lost);

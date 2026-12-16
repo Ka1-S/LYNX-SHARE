@@ -319,11 +319,15 @@ int SessionMixerComponent::returnColumnsFor (const Song& song)
 }
 
 void SessionMixerComponent::setColumns (int count, int width, int scrollX, int tracks, int main, int returns, const std::vector<int>& trackOfColumn,
-                                        int divider)
+                                        int divider, const std::vector<int>& widths)
 {
     if (count == columns && width == columnWidth && scrollX == scroll && tracks == tracksWidth && main == mainWidth && returns == returnColumns
-        && trackOfColumn == columnTracks && divider == returnsDivider)
+        && trackOfColumn == columnTracks && divider == returnsDivider && widths == columnWidths)
         return;
+    columnWidths = widths; // round 190zp-B (b98e4f)
+    columnLefts.assign (1, 0);
+    for (int c = 0; c < (int) columnWidths.size(); ++c)
+        columnLefts.push_back (columnLefts.back() + columnWidths[(std::size_t) c]);
     returnsDivider = divider; // round 190yv (5701b1)
     if (count != columns || returns != returnColumns || trackOfColumn != columnTracks)
         cacheStamp = ~std::uint64_t (0);
@@ -418,7 +422,29 @@ int SessionMixerComponent::stripX (int column) const noexcept
 {
     if (column >= returnBase) // round 190kc: the return strips right of the tracks (round 190yv: after Live's divider)
         return tracksWidth + returnsDivider + (column - returnBase) * columnWidth;
-    return column == mainColumn ? tracksWidth + returnsDivider + returnColumns * columnWidth : column * columnWidth - scroll;
+    return column == mainColumn ? tracksWidth + returnsDivider + returnColumns * columnWidth : columnLeft (column) - scroll;
+}
+
+int SessionMixerComponent::columnLeft (int column) const noexcept
+{
+    if (columnLefts.size() < 2 || column <= 0)
+        return column * columnWidth;
+    if (column < (int) columnLefts.size())
+        return columnLefts[(std::size_t) column];
+    return columnLefts.back() + (column - ((int) columnLefts.size() - 1)) * columnWidth;
+}
+
+int SessionMixerComponent::columnAtContentX (int x) const noexcept
+{
+    if (x < 0)
+        return -1;
+    if (columnLefts.size() < 2 || x >= columnLefts.back())
+    {
+        const auto base = columnLefts.size() < 2 ? 0 : columnLefts.back();
+        const auto first = columnLefts.size() < 2 ? 0 : (int) columnLefts.size() - 1;
+        return first + (x - base) / std::max (1, columnWidth);
+    }
+    return (int) (std::upper_bound (columnLefts.begin(), columnLefts.end(), x) - columnLefts.begin()) - 1;
 }
 
 namespace
@@ -528,7 +554,7 @@ bool SessionMixerComponent::tick()
     if (sections.volume > 0)
     {
         take (0);
-        for (int t = std::max (0, scroll / std::max (1, columnWidth)); t < columns && stripX (t) < tracksWidth; ++t)
+        for (int t = firstShownColumn(); t < columns && stripX (t) < tracksWidth; ++t)
             take (insertFor (t));
         for (int k = 0; k < returnColumns; ++k) // (round 190kc)
             take (insertFor (returnColumn (k)));
@@ -551,7 +577,7 @@ bool SessionMixerComponent::tick()
             add (mainColumn);
             for (int k = 0; k < returnColumns; ++k)
                 add (returnColumn (k));
-            for (int t = std::max (0, scroll / std::max (1, columnWidth)); t < columns && stripX (t) < tracksWidth; ++t)
+            for (int t = firstShownColumn(); t < columns && stripX (t) < tracksWidth; ++t)
                 add (t);
         }
     }
@@ -559,7 +585,7 @@ bool SessionMixerComponent::tick()
     if (ui::paintSavings())
     {
         std::uint64_t arms = 1469598103934665603ull;
-        for (int t = std::max (0, scroll / std::max (1, columnWidth)); t < columns && stripX (t) < tracksWidth; ++t)
+        for (int t = firstShownColumn(); t < columns && stripX (t) < tracksWidth; ++t)
             arms = (arms ^ (engine.isGridTrackArmed (trackOf (t)) ? 2u : 1u)) * 1099511628211ull;
         if (arms != armsShownState)
         {
@@ -574,7 +600,7 @@ bool SessionMixerComponent::tick()
             {
                 for (const auto track : { selectedShown, selected })
                     if (const auto t = columnOf (track); t >= 0 && t < columns)
-                        repaint (stripX (t), 0, columnWidth, getHeight());
+                        repaint (stripX (t), 0, stripWidth (t), getHeight());
                 selectedShown = selected;
             }
     // the song may have changed (a send, a routing): the rows follow
@@ -795,7 +821,7 @@ SessionMixerComponent::Hit SessionMixerComponent::hitAt (juce::Point<int> p) con
     const auto column = p.x >= returnsRight ? (p.x < returnsRight + mainWidth ? mainColumn : -1)
                       : p.x >= returnsLeft  ? returnColumn ((p.x - returnsLeft) / std::max (1, columnWidth))
                       : p.x >= tracksWidth  ? -1
-                                            : (p.x + scroll) / std::max (1, columnWidth);
+                                            : columnAtContentX (p.x + scroll);
     if (column != mainColumn && ! isReturn (column) && (column < 0 || column >= columns))
         return {};
     for (auto part : { Part::inType, Part::inChannel, Part::monIn, Part::monAuto, Part::monOff, Part::output, Part::delay, Part::volume, Part::pan,
@@ -1039,7 +1065,7 @@ void SessionMixerComponent::setDropTrack (int track)
         return;
     for (const auto t : { dropTrack, track })
         if (const auto column = columnOf (t); t >= 0 && column >= 0 && column < columns)
-            repaint (stripX (column), 0, columnWidth, getHeight());
+            repaint (stripX (column), 0, stripWidth (column), getHeight());
     dropTrack = track;
 }
 
@@ -1059,7 +1085,7 @@ void SessionMixerComponent::paintOverChildren (juce::Graphics& g)
     juce::Graphics::ScopedSaveState save (g);
     g.reduceClipRegion (0, 0, tracksWidth, getHeight());
     g.setColour (c::accent);
-    g.drawRect (juce::Rectangle<int> (stripX (column), 0, columnWidth, getHeight()).reduced (1), 2);
+    g.drawRect (juce::Rectangle<int> (stripX (column), 0, stripWidth (column), getHeight()).reduced (1), 2);
 }
 
 void SessionMixerComponent::paint (juce::Graphics& g)
@@ -1085,7 +1111,7 @@ void SessionMixerComponent::paint (juce::Graphics& g)
             juce::Graphics::ScopedSaveState save (g);
             g.reduceClipRegion (juce::Rectangle<int> (0, 0, tracksWidth, getHeight()));
             const auto veil = deactivate::anyMarked (engine.getSong()); // (round 190ou: nothing looked up while none is)
-            for (int t = std::max (0, scroll / std::max (1, columnWidth)); t < columns && stripX (t) < tracksWidth; ++t)
+            for (int t = firstShownColumn(); t < columns && stripX (t) < tracksWidth; ++t)
             {
                 if (! stripInClip (g, t))
                     continue;
@@ -1108,7 +1134,7 @@ void SessionMixerComponent::paint (juce::Graphics& g)
         juce::Graphics::ScopedSaveState save (g);
         g.reduceClipRegion (juce::Rectangle<int> (0, 0, tracksWidth, getHeight()));
         const auto veil = deactivate::anyMarked (engine.getSong()); // (round 190ou: nothing looked up while none is)
-        for (int t = std::max (0, scroll / std::max (1, columnWidth)); t < columns && stripX (t) < tracksWidth; ++t)
+        for (int t = firstShownColumn(); t < columns && stripX (t) < tracksWidth; ++t)
         {
             if (! stripInClip (g, t))
                 continue;

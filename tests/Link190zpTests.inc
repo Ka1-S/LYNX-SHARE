@@ -1,0 +1,121 @@
+// Round 190zp sub-round B (audit C-liveArrangement:4.5:611380): Live 12's Link Tracks (core/LinkTracks.h): link / unlink,
+// the numbers kept small, the shared time selection and the clips an edit of a linked clip also edits. The .lynx field's
+// round trip is in tests/CrossClipboardTests.cpp (trackLinks190zp, it needs ProjectFile); --round190zpbtest checks the UI.
+
+#include "core/LinkTracks.h"
+
+namespace link190zp
+{
+inline lynx::Song songWithClips()
+{
+    lynx::Song song;
+    song.playlistTracks.resize (6);
+    song.playlist.clear();
+    const auto add = [&song] (int track, std::int64_t start, std::int64_t length) {
+        lynx::Clip c;
+        c.track = track;
+        c.start = start;
+        c.length = length;
+        song.playlist.push_back (c);
+    };
+    add (0, 0, 384);   // 0
+    add (1, 0, 384);   // 1: twin of 0 once 0-1 are linked
+    add (1, 384, 384); // 2: no twin (nothing on 0 there)
+    add (2, 0, 384);   // 3: same place, but track 2 is not linked
+    add (1, 0, 192);   // 4: same start, other end: no twin
+    return song;
+}
+} // namespace link190zp
+
+TEST (link190zp_link_and_unlink_keep_small_numbers)
+{
+    using namespace lynx;
+    Song song;
+    song.playlistTracks.resize (6);
+    CHECK (! linktracks::canLink ({ 2 }));
+    CHECK (! linktracks::canLink ({ 2, 2 }));
+    CHECK (linktracks::canLink ({ 2, 3 }));
+    CHECK (! linktracks::anyLinked (song));
+    linktracks::link (song, { 1, 3 });
+    CHECK ((linktracks::groupOf (song, 1)) == (1));
+    CHECK ((linktracks::groupOf (song, 3)) == (1));
+    CHECK ((linktracks::linkedTracks (song, 3)) == (std::vector<int> { 1, 3 }));
+    CHECK ((linktracks::linkedTracks (song, 2)) == (std::vector<int> { 2 }));
+    CHECK (linktracks::isLinked (song, 1) && ! linktracks::isLinked (song, 2));
+    linktracks::link (song, { 4, 5 });
+    CHECK ((linktracks::groupOf (song, 4)) == (2));
+    // linking 3 with 5 takes them out of their links: 1 and 4 are left alone, so those links dissolve
+    linktracks::link (song, { 3, 5 });
+    CHECK ((linktracks::groupOf (song, 1)) == (0));
+    CHECK ((linktracks::groupOf (song, 4)) == (0));
+    CHECK ((linktracks::groupOf (song, 3)) == (1));
+    CHECK ((linktracks::groupOf (song, 5)) == (1));
+    CHECK (linktracks::canUnlink (song, { 0, 3 }));
+    CHECK (! linktracks::canUnlink (song, { 0, 1 }));
+    linktracks::unlink (song, { 5 });
+    CHECK (! linktracks::anyLinked (song)); // 3 was left alone: no link with one track
+    // a deleted track leaves a link of one: dissolved by normalise
+    linktracks::link (song, { 0, 1 });
+    song.playlistTracks.erase (song.playlistTracks.begin());
+    linktracks::normalise (song);
+    CHECK (! linktracks::anyLinked (song));
+}
+
+TEST (link190zp_time_selection_covers_the_linked_tracks)
+{
+    using namespace lynx;
+    Song song;
+    song.playlistTracks.resize (6);
+    linktracks::link (song, { 0, 1 });
+    linktracks::link (song, { 3, 5 });
+    CHECK ((linktracks::withLinkedTracks (song, { 0 })) == (std::vector<int> { 0, 1 }));
+    CHECK ((linktracks::withLinkedTracks (song, { 2 })) == (std::vector<int> { 2 }));
+    CHECK ((linktracks::withLinkedTracks (song, { 1, 2, 3 })) == (std::vector<int> { 0, 1, 2, 3, 5 }));
+}
+
+TEST (link190zp_edits_reach_the_clips_with_the_same_start_and_end)
+{
+    using namespace lynx;
+    auto song = link190zp::songWithClips();
+    CHECK (linktracks::twinClips (song, 0).empty()); // not linked yet
+    CHECK ((linktracks::linkedSelection (song, { 0 })) == (std::vector<int> { 0 }));
+    linktracks::link (song, { 0, 1 });
+    CHECK ((linktracks::twinClips (song, 0)) == (std::vector<int> { 1 }));
+    CHECK ((linktracks::twinClips (song, 1)) == (std::vector<int> { 0 }));
+    CHECK (linktracks::twinClips (song, 2).empty());
+    CHECK (linktracks::twinClips (song, 4).empty());
+    CHECK ((linktracks::withTwins (song, 1)) == (std::vector<int> { 0, 1 }));
+    // a click or a box selects the twins too; taking a clip out with its twins stays out
+    CHECK ((linktracks::linkedSelection (song, { 0 })) == (std::vector<int> { 0, 1 }));
+    CHECK ((linktracks::linkedSelection (song, { 1, 2 })) == (std::vector<int> { 0, 1, 2 }));
+    CHECK ((linktracks::linkedSelection (song, { 2, 3 })) == (std::vector<int> { 2, 3 }));
+    CHECK ((linktracks::linkedSelection (song, {})) == (std::vector<int> {}));
+}
+
+// A Live 12 set's tracks with the same LinkedTrackGroupId >= 0 open linked; -1 (every set saved so far) stays unlinked
+TEST (link190zp_als_linked_track_group_ids_open_linked)
+{
+    using namespace lynx;
+    auto set = als190ug::envelopeSet();
+    const auto from = set.find ("<MidiTrack Id=\"10\">");
+    const auto to = set.find ("</MidiTrack>", from) + std::string ("</MidiTrack>").size();
+    CHECK (from != std::string::npos && to > from);
+    auto track = set.substr (from, to - from);
+    const auto linkedAs = [&track] (const std::string& id, const std::string& group) {
+        auto t = track;
+        t.replace (0, std::string ("<MidiTrack Id=\"10\">").size(), "<MidiTrack Id=\"" + id + "\">" + als175a::v ("LinkedTrackGroupId", group));
+        return t;
+    };
+    auto linkedSet = set;
+    linkedSet.replace (from, to - from, linkedAs ("10", "0") + linkedAs ("11", "0") + linkedAs ("12", "-1"));
+    const auto song = als190ug::load (linkedSet);
+    CHECK (song.has_value());
+    if (song)
+    {
+        CHECK (song->playlistTracks.size() >= 3);
+        CHECK (linktracks::isLinked (*song, 0) && linktracks::isLinked (*song, 1) && ! linktracks::isLinked (*song, 2));
+        CHECK ((linktracks::linkedTracks (*song, 0)) == (std::vector<int> { 0, 1 }));
+    }
+    const auto plain = als190ug::load (set);
+    CHECK (plain.has_value() && ! linktracks::anyLinked (*plain));
+}
