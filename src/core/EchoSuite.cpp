@@ -4021,23 +4021,32 @@ public:
     {
         if (ch[0].line.empty())
             prepare (sr);
-        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm);
-        if (restPass.skip())
+        // (integration 190zk: the sleep is off for now — sleepcheck --settings 24 on the integrated build found 6 of 24
+        // random settings where the Rest copy's state left the running one's (DIFF at 1.1-2.5 s, both rates); the copy and
+        // atRest() stay for the fix. Every block runs, as before this round.)
+        if constexpr (sleepExact)
         {
-            run<true> (l, r, n, p, bpm);
+            fxsleep::Pass restPass (restGuard, l, r, n, p, bpm);
+            if (restPass.skip())
+            {
+                run<true> (l, r, n, p, bpm);
+                return;
+            }
+            const bool quietIn = fxsleep::zeros (l, r, n);
+            run<false> (l, r, n, p, bpm);
+            if (! quietIn)
+                quietRun = 0;
+            else if ((quietRun += n) >= (std::int64_t) ch[0].line.capacity())
+            {
+                quietRun = 0;
+                if (atRest())
+                    restGuard.rested();
+            }
             return;
         }
-        const bool quietIn = fxsleep::zeros (l, r, n);
         run<false> (l, r, n, p, bpm);
-        if (! quietIn)
-            quietRun = 0;
-        else if ((quietRun += n) >= (std::int64_t) ch[0].line.capacity())
-        {
-            quietRun = 0;
-            if (atRest())
-                restGuard.rested();
-        }
     }
+    static constexpr bool sleepExact = false; // (integration 190zk, see process)
 
 private:
     // round 190zk: after a tail, checked once per ring length of zeros in: the lines and the diffusers hold only +0.0f and
