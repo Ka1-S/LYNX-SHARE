@@ -315,6 +315,10 @@
                 use->triggerClick();
            #if JUCE_LINUX || JUCE_WINDOWS
             for (int i = 0; i < 64 && juce::detail::dispatchNextMessageOnSystemQueue (true); ++i) {}
+           #elif JUCE_MAC
+            // (integration 5: macOS too, as Round190zcWCheck.inc's settle does: JUCE's messages come from a CFRunLoop source
+            // there; without it the App macOS self-test failed this check, the click's message never ran)
+            for (int i = 0; i < 64 && CFRunLoopRunInMode (kCFRunLoopDefaultMode, 0, true) == kCFRunLoopRunHandledSource; ++i) {}
            #endif
             check ("599de9: its button applies the size", used);
         }
