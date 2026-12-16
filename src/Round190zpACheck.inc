@@ -18,7 +18,9 @@
         }
     }
 
-    juce::String round190zpACheck (juce::String& log, const juce::String& shots = {})
+    // `strictCaptions`: the English editors' captions must all be whole (--round190zpatest, a fresh start); in --selftest the
+    // checks before it leave other fonts and sizes behind (bold text, interface font), so there the count is only logged
+    juce::String round190zpACheck (juce::String& log, const juce::String& shots = {}, bool strictCaptions = true)
     {
         using namespace lynx;
         zpaShots = shots;
@@ -76,7 +78,7 @@
             setEnv ("LYNX_NO_FL", noFl);
             refreshFlStudioAccess();
             check ("captions: the 16 editors were made", seen >= editors.size(), juce::String (seen)); // (two kinds may share a name)
-            if (english)
+            if (english && strictCaptions)
                 check ("captions: no cut caption in those editors in English", cuts.isEmpty(), cuts.joinIntoString ("; ").substring (0, 400));
             else
                 log << "info captions: " << cuts.size() << " cut texts in those editors in " << i18n::current() << "\n";
