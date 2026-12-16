@@ -235,6 +235,19 @@ void notify (Notice notice)
     n.place();
 }
 
+void dismiss (const juce::String& id)
+{
+    auto& n = notices();
+    if (id.isEmpty())
+        return;
+    if (auto it = std::find_if (n.cards.begin(), n.cards.end(), [&id] (const auto& c) { return c->getNotice().id == id; }); it != n.cards.end())
+    {
+        onboardui::removeHosted (**it);
+        n.cards.erase (it);
+        n.place();
+    }
+}
+
 void addNoticeHost (juce::Component* window)
 {
     if (window != nullptr)

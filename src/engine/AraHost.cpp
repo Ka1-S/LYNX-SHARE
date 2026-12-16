@@ -747,7 +747,8 @@ struct AraHost::Impl : private juce::Timer
 
     std::unique_ptr<juce::AudioPluginInstance> createInstance (const juce::PluginDescription& d, juce::String& why)
     {
-        auto instance = createRightInstance (plugins.getFormats(), d, sampleRate, PluginHost::maxBlockSize, why);
+        // (round 190zo: under the crash guard, as PluginHost::createInstance; a plugin that throws or faults is switched off)
+        auto instance = createRightInstanceGuarded (plugins.getFormats(), d, sampleRate, PluginHost::maxBlockSize, why);
         if (instance == nullptr && why.isEmpty())
             why = "could not be loaded";
         return instance;

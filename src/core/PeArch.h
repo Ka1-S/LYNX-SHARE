@@ -39,6 +39,50 @@ inline Arch fromHeader (const std::uint8_t* data, std::size_t size) noexcept
     }
 }
 
+// Round 190zo (audit 190zl finding 2): where a module's export directory lies in the file (its offset and size; {0, 0}
+// when there is none or the header is cut short), from the first `headerBytes` bytes: the export data directory and
+// the section holding it. The export directory carries the exported names, e.g. PACE's licence wrapper's
+// "pace_wrapping_fi" (sonible, Eiosis, Soundtoys, SSL, Auto-Tune...), so a caller reads only those few hundred bytes.
+struct FileRange
+{
+    std::uint64_t offset = 0, size = 0;
+};
+
+inline FileRange exportRange (const std::uint8_t* data, std::size_t size) noexcept
+{
+    const auto arch = fromHeader (data, size);
+    if (arch == Arch::unknown)
+        return {};
+    const auto u16 = [data] (std::size_t at) { return (std::uint32_t) (data[at] | (data[at + 1] << 8)); };
+    const auto u32 = [data] (std::size_t at) {
+        return (std::uint32_t) data[at] | ((std::uint32_t) data[at + 1] << 8) | ((std::uint32_t) data[at + 2] << 16) | ((std::uint32_t) data[at + 3] << 24);
+    };
+    std::uint32_t peOffset = 0;
+    std::memcpy (&peOffset, data + 0x3c, 4);
+    const std::size_t coff = (std::size_t) peOffset + 4, optional = coff + 20;
+    if (optional + 2 > size)
+        return {};
+    const auto sections = u16 (coff + 2), optionalSize = u16 (coff + 16), magic = u16 (optional);
+    const std::size_t directories = magic == 0x20b ? optional + 112 : magic == 0x10b ? optional + 96 : 0;
+    const std::size_t count = magic == 0x20b ? optional + 108 : optional + 92; // NumberOfRvaAndSizes
+    if (directories == 0 || directories + 8 > optional + optionalSize || directories + 8 > size || u32 (count) < 1)
+        return {};
+    const auto rva = u32 (directories), length = u32 (directories + 4);
+    if (rva == 0 || length == 0)
+        return {};
+    for (std::size_t i = 0; i < sections; ++i)
+    {
+        const auto at = optional + optionalSize + 40 * i;
+        if (at + 40 > size)
+            return {};
+        const auto virtualSize = u32 (at + 8), address = u32 (at + 12), rawSize = u32 (at + 16), rawPointer = u32 (at + 20);
+        const auto extent = virtualSize > rawSize ? virtualSize : rawSize;
+        if (rva >= address && rva - address < extent)
+            return { (std::uint64_t) rawPointer + (rva - address), length };
+    }
+    return {};
+}
+
 // The module a VST3 bundle runs on this architecture (Contents/<folder>/<bundle name>), Steinberg's folder names.
 inline const char* vst3Folder (Arch arch) noexcept
 {

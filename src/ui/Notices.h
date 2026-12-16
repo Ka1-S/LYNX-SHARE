@@ -30,6 +30,8 @@ struct Notice
 
 // Shows the notice in the window set by setNoticeHost (the main window), and its text in the hint bar. Message thread.
 void notify (Notice notice);
+// Closes the notice shown with this id, if any (round 190zo: the "Loading <plugin>..." note once the plugin is made)
+void dismiss (const juce::String& id);
 // The window notices show in (the main window sets itself, and nullptr when it goes); several windows: the one in front.
 void addNoticeHost (juce::Component* window);
 void removeNoticeHost (juce::Component* window);

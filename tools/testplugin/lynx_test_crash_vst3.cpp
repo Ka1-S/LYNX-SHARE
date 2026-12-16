@@ -22,6 +22,8 @@
 //               plugin ready (JUCE's prepareToPlay), as sonible smartReverb2 did on Windows: LYNX must switch it off and
 //               keep running (LYNX --crashguardtest "LYNX Test Crash.vst3" report.txt create)
 //   "init"    - (round 190zo) the same thrown out of IPluginBase::initialize, i.e. while the instance is being made
+//               (on Windows "create" is raised as an MSVC C++ exception, SEH code 0xE06D7363: throwLikeMsvc; "init" is a
+//               real throw, the model of a MinGW / zig-built plugin)
 //
 //   V=<JUCE>/modules/juce_audio_processors/format_types/VST3_SDK
 //   Linux:   B="LYNX Test Crash.vst3/Contents/x86_64-linux"; mkdir -p "$B"
@@ -56,6 +58,22 @@
 #endif
 
 using namespace Steinberg;
+
+// Round 190zo (sub-round A): the C++ exception of "create". On Windows it is raised as an MSVC C++ exception (SEH code
+// 0xE06D7363), as sonible smartReverb2 (an MSVC build) raised it: what LYNX's guard sees from a plugin built with Visual
+// C++, whatever compiler builds this file. Elsewhere an ordinary throw. ("init" throws for real everywhere: on Windows
+// the model of a plugin built with MinGW / zig, whose exception LYNX's own C++ runtime unwinds.)
+[[noreturn]] static void throwLikeMsvc (const char* what)
+{
+#if defined(_WIN32)
+    (void) what;
+    RaiseException (0xE06D7363u, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+    for (;;) {}
+#else
+    throw std::runtime_error (what);
+#endif
+}
+
 using namespace Steinberg::Vst;
 
 namespace
@@ -176,7 +194,7 @@ public:
     tresult PLUGIN_API initialize (FUnknown*) override
     {
         if (crashMode ("init"))
-            throw std::runtime_error ("LYNX Test Crash: init"); // (round 190zo)
+            throw std::runtime_error ("LYNX Test Crash: init"); // (round 190zo: a real C++ throw on every platform)
         return kResultOk;
     }
     tresult PLUGIN_API terminate() override
@@ -209,7 +227,7 @@ public:
     tresult PLUGIN_API setActive (TBool state) override
     {
         if (state && crashMode ("create"))
-            throw std::runtime_error ("LYNX Test Crash: create"); // (round 190zo)
+            throwLikeMsvc ("LYNX Test Crash: create"); // (round 190zo)
         return kResultOk;
     }
     tresult PLUGIN_API setState (IBStream* stream) override

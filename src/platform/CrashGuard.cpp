@@ -58,6 +58,28 @@ int filter (unsigned long code) noexcept
 {
     return code == EXCEPTION_BREAKPOINT || code == EXCEPTION_SINGLE_STEP ? EXCEPTION_CONTINUE_SEARCH : EXCEPTION_EXECUTE_HANDLER;
 }
+
+// Round 190zo (sub-round A): the call itself, in a frame of its own, as on Linux (callCatching): a C++ exception that
+// LYNX's own C++ runtime unwinds (a plugin built with MinGW / zig / clang for windows-gnu throws one of those, not an
+// SEH code) is caught here. Before, it unwound up to call(), which is noexcept, and the runtime ended LYNX
+// (std::terminate). An MSVC plugin's exception (SEH 0xE06D7363, e.g. sonible smartReverb2's) still goes to __except below.
+#if defined(_MSC_VER) && ! defined(__clang__)
+__declspec (noinline)
+#else
+__attribute__ ((noinline))
+#endif
+bool callCatching (void (*fn) (void*), void* context) noexcept
+{
+    try
+    {
+        fn (context);
+        return false;
+    }
+    catch (...)
+    {
+        return true;
+    }
+}
 } // namespace
 
 std::uint32_t call (void (*fn) (void*), void* context) noexcept
@@ -65,8 +87,7 @@ std::uint32_t call (void (*fn) (void*), void* context) noexcept
     // no C++ objects in this frame (SEH and C++ unwinding must not share one function)
     __try
     {
-        fn (context);
-        return 0;
+        return callCatching (fn, context) ? 0xE06D7363u : 0u; // (a C++ exception: Windows' code for one, as on Linux)
     }
     __except (filter (GetExceptionCode()))
     {
