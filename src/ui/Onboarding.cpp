@@ -171,7 +171,7 @@ public:
         using namespace theme::colour;
         const auto lit = over || down || forceHover || hasKeyboardFocus (false);
         const auto box = getLocalBounds().toFloat().reduced (0.5f);
-        g.setColour (lit ? bg3.overlaidWith (accent.withAlpha (0.12f)) : bg3);
+        g.setColour (lit ? bg3.overlaidWith (accent.withAlpha (theme::alpha::faint)) : bg3);
         g.fillRoundedRectangle (box, theme::radius::lg);
         g.setColour (lit ? accent : border);
         g.drawRoundedRectangle (box, theme::radius::lg, lit ? 1.6f : 1.0f);

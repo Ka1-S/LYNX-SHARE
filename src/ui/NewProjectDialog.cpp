@@ -287,12 +287,12 @@ public:
             g.setFont (theme::font (theme::type::small, true));
             const auto markWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), mark)) + 12;
             const auto r = juce::Rectangle<int> (width - 8 - markWidth, 5, markWidth, 15);
-            g.setColour (theme::colour::accent.withAlpha (0.22f));
+            g.setColour (theme::colour::accent.withAlpha (theme::alpha::tint));
             g.fillRoundedRectangle (r.toFloat(), 3.0f);
             // (round 190oo WG-10: the accent's light ink on the tint; the accent itself was 3.1:1. Round 190zc-W, C-newProject 3a31d1
             // / #454: from the theme's accent and text, not a fixed pink: the accent moved towards the text colour until it reads
             // 4.5:1 on the tint, so every theme and accent gets its own)
-            const auto tint = theme::colour::bg1.overlaidWith (theme::colour::accent.withAlpha (0.22f));
+            const auto tint = theme::colour::bg1.overlaidWith (theme::colour::accent.withAlpha (theme::alpha::tint));
             auto ink = theme::colour::accent;
             for (auto t = 0.3f; t <= 1.0f && theme::contrast (ink, tint) < 4.5f; t += 0.1f)
                 ink = theme::colour::accent.interpolatedWith (theme::colour::textPrimary, t);

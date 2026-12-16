@@ -1172,7 +1172,7 @@ struct RackView::Impl
         {
             const auto b = columnButton (k).toFloat();
             g.setColour (theme::livelook::drawWell (g, b, columnLit (*r, items[(std::size_t) k])));
-            g.setFont (theme::font (9.0f, true));
+            g.setFont (theme::font (theme::px (9.0f), true));
             g.drawText (columnLabel (items[(std::size_t) k]), b, juce::Justification::centred, false);
         }
         for (int k = 0; ! live && k < (int) items.size(); ++k)
@@ -1634,7 +1634,7 @@ struct RackView::Impl
                 }
                 if (drag == Drag::pad && dragKey >= 0 && key != dragKey && pad.contains (owner.getMouseXYRelative()))
                 {
-                    g.setColour (col::accent.withAlpha (0.35f));
+                    g.setColour (col::accent.withAlpha (theme::alpha::fill));
                     g.fillRoundedRectangle (pad.toFloat(), theme::radius::sm);
                 }
             }
@@ -1664,7 +1664,7 @@ struct RackView::Impl
                 continue;
             if (c == r.selectedChain)
             {
-                g.setColour (col::accentMuted.withAlpha (0.45f));
+                g.setColour (col::accentMuted.withAlpha (theme::alpha::half));
                 g.fillRect (row);
             }
             const auto z = zoneOf (r.chains[(std::size_t) c]);
@@ -1797,7 +1797,7 @@ struct RackView::Impl
             }
             else
             {
-                g.setFont (theme::font (22.0f));
+                g.setFont (theme::font (theme::px (22.0f)));
                 g.drawText ("+", inlineAdd, juce::Justification::centred, false);
             }
         }
@@ -2210,7 +2210,7 @@ struct RackView::Impl
             g.setColour (col::bg4.withAlpha (0.9f));
             g.fillRoundedRectangle (image.getBounds().toFloat().reduced (1.0f), theme::radius::sm);
             g.setColour (col::textPrimary);
-            g.setFont (juce::FontOptions (12.0f));
+            g.setFont (theme::font (theme::px (12.0f)));
             g.drawFittedText (label, image.getBounds().reduced (6, 0), juce::Justification::centredLeft, 1, 1.0f);
         }
         std::function<std::optional<ChannelDef>()> generator;
@@ -3855,7 +3855,7 @@ std::unique_ptr<juce::Component> RackView::makeTitleAccessory()
             if (! live())
                 return;
             namespace ll = theme::livelook;
-            g.setFont (theme::font (9.0f, true));
+            g.setFont (theme::font (theme::px (9.0f), true));
             g.setColour (ll::drawWell (g, wellOf (0), false));
             g.drawText ("R", wellOf (0), juce::Justification::centred, false);
             const auto m = wellOf (1);

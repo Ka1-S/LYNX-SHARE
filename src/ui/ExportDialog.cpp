@@ -791,10 +791,45 @@ public:
         // right one with FLAC's two rows and, in some languages, "Also save" on its own line) plus the switches.
         // Round 190yn (text-fit gate): 620 px, or wider when the presets row's buttons leave its box less than
         // minPresetBox (190wt's wider buttons left "Stems for..." in 58 px)
-        setSize (juce::jmax (620, additions ? 32 + presetRowFixedWidth() + minPresetBox : 0), wantedHeight());
+        // Round 190zp-a: and wider when the Text size (or a translation) needs it: naturalWidth()
+        setSize (naturalWidth(), wantedHeight());
     }
 
     static constexpr int minPresetBox = 150;
+
+    // ---- round 190zp-a (190zg's note on the Export window at 150 % Text size: the Mix switches' names shrank to two tiny
+    // lines, ru cut "Тишина в нача..." in the label column): the widths the window's parts need at the Text size and in
+    // the language in use. In English at 100 % they are the old fixed widths (620 px window, Mix columns 200 / 196 px).
+    static float textScale() noexcept { return (float) juce::jmax (100, theme::textSize()) / 100.0f; }
+    // the width a Mix switch needs for its name on one line (the tick box, its gap; theme's drawToggleButton)
+    static int switchWidth (const juce::ToggleButton& t)
+    {
+        constexpr int rowHeight = 24;
+        const auto fontSize = juce::jmin ((float) theme::type::body, (float) rowHeight * 0.75f);
+        const auto tick = juce::jmin (16.0f, (float) rowHeight - 4.0f);
+        return (int) std::ceil (textcache::stringWidth (theme::font (fontSize), t.getButtonText()) + tick + 8.0f + 2.0f + 6.0f);
+    }
+    int mixColumnA() const { return std::max ({ 200, switchWidth (normalizeToggle), switchWidth (hqToggle), switchWidth (warmUpToggle), switchWidth (tempoToggle) }); }
+    int mixColumnB() const { return std::max ({ 196, switchWidth (masterFxToggle), switchWidth (polyToggle), switchWidth (insertFxToggle), switchWidth (loopMarkersToggle) }); }
+    int mixColumnC() const { return std::max ({ switchWidth (trimToggle), switchWidth (showToggle), switchWidth (videoToggle), switchWidth (playlistMarkersToggle) }); }
+    // the label column of the two upper columns: its 150 px limit grows with the Text size
+    int labelColumnLimit() const { return juce::roundToInt (150.0f * textScale()); }
+    int naturalWidth()
+    {
+        auto width = 620;
+        if (additions)
+            width = juce::jmax (width, 32 + presetRowFixedWidth() + juce::roundToInt ((float) minPresetBox * textScale()));
+        // the third Mix column takes what is left: it may stay a little narrower than its longest name (en "Trim the delay
+        // compensation's silence" always did at 620 px) only at 100 %
+        if (textScale() > 1.0f || mixColumnA() > 200 || mixColumnB() > 196)
+            width = juce::jmax (width, 32 + mixColumnA() + mixColumnB() + mixColumnC());
+        // each upper column: its labels and a box at least as wide as at 100 % (150 px)
+        const auto labels = theme::labelColumnWidth ({ &rangeLabel, &loopsLabel, &tailLabel, &tailLengthLabel, &leadLabel, &stemsLabel, &depthLabel,
+                                                       &bitrateLabel, &compressionLabel, &rateLabel, &channelsLabel, &ditherLabel, &resamplingLabel },
+                                                     92, labelColumnLimit());
+        width = juce::jmax (width, 32 + 24 + 2 * (labels + juce::roundToInt (150.0f * textScale())));
+        return juce::jmin (width, 1180);
+    }
 
     // --versionsshot (round 190ap): the window's additions in use — two presets, one chosen, sections on, a last export
     void setAdditionsForSnapshot()
@@ -865,7 +900,7 @@ public:
                                                                  &updatePresetButton, &renamePresetButton, &deletePresetButton, &sameAsLastButton })
             c->setVisible (false);
         writeControls();
-        setSize (620, wantedHeight());
+        setSize (naturalWidth(), wantedHeight());
     }
 
     // --- the presets row's parts (round 190yn: shared by resized() and the width the constructor asks for)
@@ -932,7 +967,7 @@ public:
         auto mix = area.removeFromBottom (mixHeight());
         optionsTitle.setBounds (mix.removeFromTop (26));
         mix.removeFromTop (4);
-        const int colA = 200, colB = 196;
+        const int colA = mixColumnA(), colB = mixColumnB(); // (round 190zp-a: wider for a larger Text size / a translation)
         auto mixRow = mix.removeFromTop (24);
         normalizeToggle.setBounds (mixRow.removeFromLeft (colA));
         masterFxToggle.setBounds (mixRow.removeFromLeft (colB));
@@ -985,7 +1020,7 @@ public:
         auto right = area;
         const int labelWidth = theme::labelColumnWidth ({ &rangeLabel, &loopsLabel, &tailLabel, &tailLengthLabel, &leadLabel, &stemsLabel, &depthLabel,
                                                           &bitrateLabel, &compressionLabel, &rateLabel, &channelsLabel, &ditherLabel, &resamplingLabel },
-                                                        92, 150);
+                                                        92, labelColumnLimit()); // (round 190zp-a: was 150 at every Text size)
         constexpr int rowHeight = 26, gap = 7;
 
         auto row = [&] (juce::Rectangle<int>& column, juce::Label& label, juce::Component& control) {
@@ -1112,7 +1147,7 @@ private:
     {
         constexpr int rowHeight = 26, gap = 7;
         const auto leftHeight = 26 + 8 + 5 * (rowHeight + gap) + 22 + (sectionsToggle.isVisible() ? 24 : 0) + (songSectionsToggle.isVisible() ? 24 : 0) + (onlyTracks.empty() ? 0 : gap + rowHeight + gap);
-        const auto columnWidth = (620 - 32 - 24) / 2;
+        const auto columnWidth = ((getWidth() > 0 ? getWidth() : naturalWidth()) - 32 - 24) / 2; // (round 190zp-a: was the fixed 620 px)
         const auto layout = alsoLayout (columnWidth);
         // the most rows a format has: FLAC (bit depth, compression) + rate, channels, dither, resampling (round 190zb_c)
         const auto rightHeight = 26 + 8 + 28 + 4 + (layout.ownLine ? 18 : 0) + layout.rows * 22 + (layout.rows - 1) * 2 + gap + 6 * (rowHeight + gap);
@@ -1162,7 +1197,7 @@ private:
     }
     void reflowInfo()
     {
-        const auto width = (float) ((getWidth() > 0 ? getWidth() : 620) - 32 - 2 * infoLabel.getBorderSize().getLeftAndRight());
+        const auto width = (float) ((getWidth() > 0 ? getWidth() : naturalWidth()) - 32 - 2 * infoLabel.getBorderSize().getLeftAndRight());
         juce::GlyphArrangement glyphs;
         glyphs.addJustifiedText (infoLabel.getFont(), infoLabel.getText(), 0.0f, 0.0f, juce::jmax (100.0f, width), juce::Justification::left);
         auto lines = 1;

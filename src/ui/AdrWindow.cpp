@@ -1291,7 +1291,7 @@ private:
                 g.setColour (juce::Colours::black.withAlpha (0.55f));
                 g.fillRect (band);
                 g.setColour (sig.inLine ? juce::Colours::white : juce::Colours::white.withAlpha (0.55f));
-                g.setFont (juce::FontOptions (juce::jlimit (12.0f, 30.0f, (float) picture.getHeight() * 0.05f)));
+                g.setFont (lynx::theme::font (juce::jlimit (12.0f, 30.0f, (float) picture.getHeight() * 0.05f))); // (round 190zp-a: the Interface font)
                 auto text = lynx::utf8text::toJuce (c->line);
                 if (! c->character.empty())
                     text = lynx::utf8text::toJuce (c->character).toUpperCase() + ": " + text;

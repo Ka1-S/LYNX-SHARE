@@ -75,6 +75,8 @@
 #include "ui/PluginSkin.h"
 #include "ui/Theme.h"
 #include "ui/ValueControl.h"
+#include "ui/CaptionRoom.h" // round 190zp-a
+#include "ui/TextCache.h"
 #include "ui/WindowOwner.h"
 #include "ui/FileChoosers.h"
 #include "engine/FlStudio.h"
@@ -961,10 +963,36 @@ public:
         }
         g.setColour (locked ? theme::colour::textPrimary : hasStyle (item, plugui::dim) ? colour::textDisabled : skin::captionColour());
         // tp172d (look slice): a printed scale word with a unit ("20 Hz", "-24 dB") keeps its case
-        const auto text = tr (item.label);
+        auto text = tr (item.label);
         const auto printedUnit = hasStyle (item, plugui::dim) && text.containsAnyOf ("0123456789");
-        ui::drawFittingText (g, skin::lowerCaptions() ? text.toLowerCase() : printedUnit ? text : caps (text), r.expanded (0.0f, (skin::captionScale() - 1.0f) * 6.0f * scale()), j,
-                            font (juce::jmax (8.0f, 9.5f * scale() * skin::captionScale()), true), 7.0f); // (round 165: fit, no "..."; tp172d: themed size)
+        const auto look = [&] (const juce::String& t) { return skin::lowerCaptions() ? t.toLowerCase() : printedUnit ? t : caps (t); };
+        auto shown = look (text);
+        const auto captionFont = font (juce::jmax (8.0f, 9.5f * scale() * skin::captionScale()), true);
+        auto box = r.expanded (0.0f, (skin::captionScale() - 1.0f) * 6.0f * scale());
+        if (! locked) // round 190zp-a (text-fit): a caption too long for its box at the 7 px floor takes the free room beside it
+        {
+            box = roomyCaption (item, box, j, captionFont.withHeight (7.0f), shown);
+            // ... and when even that is not enough, the language's short form of the caption ("@knob caption: Feedback")
+            if (textcache::stringWidth (captionFont.withHeight (7.0f), shown) > box.getWidth())
+                if (const auto brief = ui::captionroom::shortForm (item.label); brief.isNotEmpty())
+                    shown = look (brief);
+        }
+        ui::drawFittingText (g, shown, box, j, captionFont, 7.0f); // (round 165: fit, no "..."; tp172d: themed size)
+    }
+
+    // round 190zp-a: `box` widened into the free room beside `item` (ui/CaptionRoom.h) when `text` in `floorFont` does not fit
+    juce::Rectangle<float> roomyCaption (const LayoutItem& item, juce::Rectangle<float> box, juce::Justification j, const juce::Font& floorFont,
+                                         const juce::String& text) const
+    {
+        if (textcache::stringWidth (floorFont, text) <= box.getWidth())
+            return box;
+        const auto s = scale();
+        const auto& items = activeLayout().items;
+        return ui::captionroom::widen (box, rectOf (item), getLocalBounds().toFloat(), 36.0f, 3.0f * s, j, [&] (auto&& visit) { // (36 px: inside the cull margin of paint())
+            for (const auto& other : items)
+                if (&other != &item && visible (other))
+                    visit (rectOf (other), other.type == Item::section);
+        });
     }
 
     // round tp172d: does item `index` sit on a top-level section the theme fills dark (the last one under its centre)?
@@ -1222,8 +1250,15 @@ public: // (the class stays public from here, as before)
                 g.setColour (hot ? accent : (fx.enabled ? (skin::captionScale() > 1.0f ? skin::valueColour (false) : colour::textPrimary) : colour::textDisabled));
                 g.setFont (hasStyle (item, plugui::big) ? font (juce::jmax (12.0f, 19.0f * s)) // round tp172b4: a big read-out (LuxeVerb's Space time)
                                                        : font (juce::jmax (8.0f, 11.0f * s * juce::jmin (1.25f, skin::captionScale())), skin::captionScale() > 1.0f));
-                g.drawFittedText (valueText (param, value), r.toNearestInt(),
-                                  hasStyle (item, plugui::alignLeft) ? juce::Justification::centredLeft : juce::Justification::centred, 1, 1.0f);
+                {
+                    // round 190zp-a (text-fit gate: EQUO's "10.2…", Atrium's "8.00 k…"): a read-out takes a smaller size down
+                    // to 7 px, then the free room beside it, before any "…" (a boxed one keeps to its plate)
+                    const auto text = valueText (param, value);
+                    const auto j = hasStyle (item, plugui::alignLeft) ? juce::Justification::centredLeft : juce::Justification::centred;
+                    const auto valueFont = g.getCurrentFont();
+                    const auto box = hasStyle (item, plugui::boxed) ? r : roomyCaption (item, r, j, valueFont.withHeight (7.0f), text);
+                    ui::drawFittingText (g, text, box, j, valueFont, juce::jmin (valueFont.getHeight(), 7.0f));
+                }
                 break;
 
             case Item::knob:
@@ -1378,9 +1413,12 @@ public: // (the class stays public from here, as before)
                         g.drawEllipse (dot, 1.0f);
                     }
                     g.setColour (o == chosen ? colour::textPrimary : (hot ? colour::textSecondary : colour::textDisabled));
-                    g.setFont (font (juce::jmax (8.0f, 9.5f * s)));
-                    g.drawFittedText (texts[(std::size_t) o], row.withTrimmedLeft (12.0f * s).toNearestInt(),
-                                      juce::Justification::centredLeft, 1, 1.0f);
+                    // (round 190zp-a, text-fit gate: Effector's "Squ…": 7 px, then the free room to its right, before any "…")
+                    const auto optionFont = font (juce::jmax (8.0f, 9.5f * s));
+                    const auto text = row.withTrimmedLeft (12.0f * s);
+                    ui::drawFittingText (g, texts[(std::size_t) o],
+                                         roomyCaption (item, text, juce::Justification::centredLeft, optionFont.withHeight (7.0f), texts[(std::size_t) o]),
+                                         juce::Justification::centredLeft, optionFont, 7.0f);
                 }
                 break;
             }
@@ -1539,9 +1577,8 @@ public: // (the class stays public from here, as before)
                     // the chosen tab's text is dark there)
                     g.setColour (o != chosen ? colour::textSecondary
                                              : theme::contrast (colour::textPrimary, litFill) >= 3.0f ? colour::textPrimary : juce::Colour (0xff1b1d22));
-                    g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
-                    g.drawFittedText (caps (texts[(std::size_t) o]), cell.toNearestInt(),
-                                      juce::Justification::centred, 1, 1.0f);
+                    // (round 190zp-a, text-fit gate: Horizon's "DOT…" / "TRIP…": the 7 px floor before any "…")
+                    ui::drawFittingText (g, caps (texts[(std::size_t) o]), cell, juce::Justification::centred, font (juce::jmax (8.0f, 10.0f * s), true), 7.0f);
                 }
                 break;
             }
@@ -1662,10 +1699,10 @@ public: // (the class stays public from here, as before)
                     g.setColour ((target > 0 ? accent : colour::accentMuted).withAlpha (hot ? 1.0f : 0.85f));
                     g.fillRoundedRectangle (r, radius::sm * s);
                     g.setColour (target > 0 ? colour::onAccent : colour::textSecondary);
-                    g.setFont (font (juce::jmax (8.0f, 10.0f * s), true));
-                    g.drawFittedText (target > 0 ? tr ("Send to {0}", { juce::String (target) + "  " + insertName (target) })
-                                                 : tr ("Send to") + juce::String (juce::CharPointer_UTF8 (" \xe2\x80\xa6")),
-                                      r.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                    // (round 190zp-a, text-fit gate: "Send to …" read as a cut text; LYNX's "..." for a choice still to make, and
+                    // the 7 px floor before any "…" for a long insert name)
+                    ui::drawFittingText (g, target > 0 ? tr ("Send to {0}", { juce::String (target) + "  " + insertName (target) }) : tr ("Send to") + "...",
+                                         r.reduced (4.0f * s, 0.0f), juce::Justification::centred, font (juce::jmax (8.0f, 10.0f * s), true), 7.0f);
                     break;
                 }
                 if (kind == EffectKind::fruitySend) // the destination insert (FL's tinted box; "…" = none)
@@ -3695,13 +3732,13 @@ public: // (the class stays public from here, as before)
                 g.setFont (font (juce::jmax (7.0f, 8.5f * s), true));
                 if (k == 1 && ioClip) // round 135w: the output clipped since the last click
                 {
-                    g.setColour (juce::Colour (0xffe5383b));
+                    g.setColour (colour::meterClip);
                     g.fillRoundedRectangle (column.withY (top.getY()).withHeight (labelH).reduced (4.0f * s, 1.0f * s), radius::sm);
                     g.setColour (colour::textPrimary);
                 }
                 g.drawText (caps (tr (names[k])), column.withY (top.getY()).withHeight (labelH), juce::Justification::centred, false);
                 const auto peakDb = ioMeters[(std::size_t) k].peak * 48.0f - 48.0f;
-                g.setColour (peakDb > -0.1f ? juce::Colour (0xffe5383b) : colour::textPrimary);
+                g.setColour (peakDb > -0.1f ? colour::meterClip : colour::textPrimary);
                 g.setFont (font (juce::jmax (7.0f, 8.5f * s)));
                 g.drawText (ioMeters[(std::size_t) k].peak > 0.001f ? juce::String (peakDb, 1) : juce::String ("-inf"),
                             column.withY (bottom.getY()).withHeight (readH), juce::Justification::centred, false);
@@ -3799,7 +3836,7 @@ public: // (the class stays public from here, as before)
             g.fillRoundedRectangle (lineWell, radius::sm);
             const auto lineY = [&lineWell] (float v) { return lineWell.getBottom() - lineWell.getHeight() * juce::jlimit (0.0f, 1.0f, v / 2.0f); };
             const auto level = juce::jlimit (0.0f, 2.0f, lineHold);
-            const auto hot = juce::Colour (0xffe5383b);
+            const auto hot = colour::meterClip;
             g.setColour ((fx.enabled ? (level > 1.0f ? hot : accent) : colour::textDisabled).withAlpha (0.85f));
             g.fillRoundedRectangle (lineWell.withTop (lineY (level)).reduced (2.0f * s, 0.0f), radius::sm);
             g.setColour (hot.withAlpha (0.7f));
@@ -3875,7 +3912,7 @@ public: // (the class stays public from here, as before)
             const auto lamp = area.removeFromTop (lampH).withSizeKeepingCentre (juce::jmin (area.getWidth(), 16.0f * s), lampH - 2.0f * s);
             area.removeFromTop (2.0f * s);
             const auto bottom = area.removeFromBottom (readH);
-            g.setColour (outClip ? juce::Colour (0xffe5383b) : colour::bg3);
+            g.setColour (outClip ? colour::meterClip : colour::bg3); // (round 190zp-a: the one clip red, theme::colour::meterClip)
             g.fillRoundedRectangle (lamp, radius::sm);
             const auto scaleW = juce::jmin (16.0f * s, area.getWidth() * 0.45f);
             auto bar = area.withTrimmedLeft (scaleW).reduced (2.0f * s, 0.0f);
@@ -3891,7 +3928,7 @@ public: // (the class stays public from here, as before)
             }
             skin::meter (g, bar, outMeter.level, outMeter.peak, true);
             const auto maxDb = 20.0f * std::log10 (juce::jmax (1e-6f, outMax));
-            g.setColour (maxDb > -0.1f ? juce::Colour (0xffe5383b) : colour::textPrimary);
+            g.setColour (maxDb > -0.1f ? colour::meterClip : colour::textPrimary);
             g.setFont (font (juce::jmax (7.0f, 8.5f * s)));
             g.drawText (outMax > 1e-5f ? juce::String (maxDb, 1) : juce::String ("-inf"), bottom, juce::Justification::centred, false);
             return;

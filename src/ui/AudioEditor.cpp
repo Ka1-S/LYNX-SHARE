@@ -2591,12 +2591,12 @@ public:
         if (! dropHover || waveArea.isEmpty())
             return;
         const auto area = waveArea.toFloat().reduced (1.5f);
-        g.setColour (theme::colour::accent.withAlpha (0.10f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::faint));
         g.fillRect (area);
         g.setColour (theme::colour::accent);
         g.drawRect (area, 2.0f);
         const auto text = doc.audio.empty() ? tr ("Drop to open") : tr ("Replace (Ctrl: insert at cursor)");
-        g.setFont (theme::font (13.0f, true));
+        g.setFont (theme::font (theme::px (13.0f), true));
         const auto box = area.withSizeKeepingCentre (juce::jmin (area.getWidth() - 8.0f, 40.0f + (float) text.length() * 7.5f), 26.0f);
         g.setColour (theme::colour::bg1.withAlpha (0.92f));
         g.fillRoundedRectangle (box, 4.0f);
@@ -3462,17 +3462,17 @@ private:
         {
             if (! viewRegions)
                 break;
-            g.setColour (colour::accent.withAlpha (0.6f)); // (round 190jo: Edison's marker lines take the flags' colour)
+            g.setColour (colour::accent.withAlpha (theme::alpha::line)); // (round 190jo: Edison's marker lines take the flags' colour)
             g.drawVerticalLine ((int) frameToX ((double) m.start), (float) waveArea.getY(), (float) waveArea.getBottom());
             if (m.isRegion())
             {
-                g.setColour (colour::accent.withAlpha (0.3f));
+                g.setColour (colour::accent.withAlpha (theme::alpha::tint));
                 g.drawVerticalLine ((int) frameToX ((double) m.end), (float) waveArea.getY(), (float) waveArea.getBottom());
             }
         }
         if (doc.hasLoop() && viewLoop)
         {
-            g.setColour (colour::accent.withAlpha (0.6f));
+            g.setColour (colour::accent.withAlpha (theme::alpha::line));
             const float dash[] = { 4.0f, 3.0f };
             for (auto f : { doc.loopStart, doc.loopEnd })
             {
@@ -3557,7 +3557,7 @@ private:
         g.fillRect (stripArea);
         g.setColour (colour::border);
         g.drawHorizontalLine (stripArea.getBottom() - 1, 0.0f, (float) getWidth());
-        const auto captionFont = font (9.0f, true), valueFont = font (type::body);
+        const auto captionFont = font (px (9.0f), true), valueFont = font (type::body);
         auto area = stripArea.reduced (10, 2);
         auto field = [&] (juce::Rectangle<int> r, const juce::String& caption, const juce::String& value, juce::Justification j,
                           const juce::String& badge = {}) {

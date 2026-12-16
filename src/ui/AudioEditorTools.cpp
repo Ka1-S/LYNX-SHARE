@@ -151,7 +151,7 @@ void CurveEditor::paint (juce::Graphics& g)
         }
         fill.lineTo (a.getRight(), centreLine ? toScreen (0, 0.5).y : a.getBottom());
         fill.closeSubPath();
-        g.setColour (theme::colour::accent.withAlpha (0.14f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::faint));
         g.fillPath (fill);
         g.setColour (theme::colour::accent);
         g.strokePath (curve, juce::PathStrokeType (1.6f));
@@ -163,7 +163,7 @@ void CurveEditor::paint (juce::Graphics& g)
                 continue;
             const auto mx = 0.5 * (a0.x + b0.x);
             const auto h = toScreen (mx, envelope.at (mx));
-            g.setColour (i == bending || h.getDistanceFrom (hover) < 6.0f ? theme::colour::textPrimary : theme::colour::accent.withAlpha (0.8f));
+            g.setColour (i == bending || h.getDistanceFrom (hover) < 6.0f ? theme::colour::textPrimary : theme::colour::accent.withAlpha (theme::alpha::strong));
             g.drawEllipse (h.x - 3.0f, h.y - 3.0f, 6.0f, 6.0f, 1.2f);
         }
         for (int i = 0; i < (int) envelope.points.size(); ++i)

@@ -222,6 +222,7 @@
 #include "ui/WaveformView.h"
 #include "ui/WorkflowExtras.h" // round 190iu (issues #186, #191)
 #include "ui/TextCache.h" // round 190ki: the tempo readout's widths
+#include <numeric> // (round 190zp-a: the F1 sheet's columns)
 
 #include "core/HintMarkup.h"
 #include "core/SongStats.h"
@@ -15569,7 +15570,7 @@ void MainComponent::rememberRecent (const juce::File& file)
     menuItemsChanged();
 }
 
-std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::KeyMap* keyMapIn, std::function<void()> onManageShortcuts)
+std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::KeyMap* keyMapIn, std::function<void()> onManageShortcuts, int maxWidth)
 {
     // shortcut sheet: sections of "keys - action" rows, in two columns. Issue #327 (round 190sj): the rows are keys::sheet's
     // (core/KeyMap.h): every key shown is a key-map action, written with the live map's keys (a remapped one too; macOS: ⌘ / ⌥)
@@ -15616,7 +15617,7 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
 
     struct Sheet final : juce::Component
     {
-        Sheet (std::vector<Section> s, std::vector<std::pair<juce::String, juce::String>> f, std::function<void()> onManage)
+        Sheet (std::vector<Section> s, std::vector<std::pair<juce::String, juce::String>> f, std::function<void()> onManage, int maxWidth)
             : sections (std::move (s)), fkeys (std::move (f))
         {
             // issue #234 (round 190ns): the way to change these keys, in the free space under the first columns (FL's
@@ -15636,13 +15637,89 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                 addAndMakeVisible (manageNote);
                 addAndMakeVisible (manage);
             }
-            auto firstColumn = 20; // (where paint() ends the first column: General and Workspace)
-            for (std::size_t i = 0; i < 2 && i < sections.size(); ++i)
-                firstColumn += 28 + (int) sections[i].rows.size() * 24 + 14;
-            setSize (1500, std::max ({ 520, 20 + 28 + (int) fkeys.size() * 22 + 20, onManageShown() ? firstColumn + 8 + 24 + 20 : 0 }));
+            // Round 190zp-a (audit K-scaling d811da: "F1 sheet 1500 px"): the sheet reflows to the room it has. Four columns
+            // of FL's sheet width (1500 px) where they fit, else three or two, each at least `minColumn` wide (more at a
+            // larger Text size); the sections flow down the columns and the sheet grows taller (the window scrolls it then)
+            const auto minColumn = juce::roundToInt (300.0f * (float) juce::jmax (100, theme::textSize()) / 100.0f);
+            auto width = maxWidth > 0 ? juce::jmin (1500, maxWidth) : 1500;
+            columns = 4;
+            while (columns > 2 && width < 24 + columns * (minColumn + 24))
+                --columns;
+            if (columns < 4) // (no wider than a column of the four-column sheet; two columns scroll on a narrower screen)
+                width = juce::jmin (width, 24 + columns * (24 + juce::jmax (minColumn, (1500 - 5 * 24) / 4)));
+            width = juce::jmax (width, 24 + columns * (minColumn + 24));
+            place (width);
+            auto firstColumn = 20; // (where the first column ends: the link goes under it)
+            for (std::size_t i = 0; i < placed.size(); ++i)
+                if (placed[i].column == 0)
+                    firstColumn = juce::jmax (firstColumn, placed[i].bottom);
+            setSize (width, std::max ({ 520, tallest + 20, onManageShown() ? firstColumn + 8 + 24 + 20 : 0 }));
         }
 
         bool onManageShown() const { return manage.isVisible(); }
+
+        // where each section (and, last, the Function keys block) goes: its column, its top, its bottom
+        struct Placed
+        {
+            int column = 0, y = 20, bottom = 20;
+        };
+        int columnWidthFor (int width) const { return (width - (columns + 1) * 24) / columns; }
+        // (round 190zp-a: the rows grow with Text size; at 100 % they are the old 24 / 40 / 22 px, the key chips 18 px)
+        static int textLine() { return (int) std::ceil (theme::font (theme::type::body).getHeight()); }
+        static int rowHeight() { return juce::jmax (24, textLine() + 7); }
+        static int twoRowHeight() { return juce::jmax (40, 2 * textLine() + 6); }
+        static int fkeyRowHeight() { return juce::jmax (22, textLine() + 5); }
+        static int chipHeight() { return juce::jmax (18, (int) std::ceil (theme::font (theme::type::small, true).getHeight()) + 4); }
+        int rowsHeight (const Section& section, int columnWidth) const
+        {
+            auto h = 28;
+            const auto keyFont = theme::font (theme::type::small, true), actionFont = theme::font (theme::type::body);
+            for (const auto& row : section.rows)
+            {
+                const auto keyWidth = juce::roundToInt (textcache::stringWidth (keyFont, row.keys)) + 14;
+                h += textcache::stringWidth (actionFont, row.action) > (float) (columnWidth - keyWidth - 10) ? twoRowHeight() : rowHeight();
+            }
+            return h + 14;
+        }
+        void place (int width)
+        {
+            placed.assign (sections.size() + 1, {});
+            const auto columnWidth = columnWidthFor (width);
+            std::vector<int> heights;
+            for (const auto& section : sections)
+                heights.push_back (rowsHeight (section, columnWidth));
+            heights.push_back (28 + (int) fkeys.size() * fkeyRowHeight());
+            std::vector<int> columnOf (heights.size(), 0);
+            if (columns == 4) // FL's own order: General and Workspace | the next | the rest | Function keys (as before)
+                for (std::size_t i = 0; i < sections.size(); ++i)
+                    columnOf[i] = i < 2 ? 0 : i == 2 ? 1 : 2;
+            else // fewer columns: the blocks in order, a new column once this one holds its share of the height
+            {
+                const auto total = std::accumulate (heights.begin(), heights.end(), 0);
+                int column = 0, used = 0;
+                for (std::size_t i = 0; i < heights.size(); ++i)
+                {
+                    if (used > 0 && column < columns - 1 && used + heights[i] / 2 > (total + columns - 1) / columns)
+                    {
+                        ++column;
+                        used = 0;
+                    }
+                    columnOf[i] = column;
+                    used += heights[i];
+                }
+            }
+            columnOf.back() = columns == 4 ? 3 : columnOf.back();
+            std::vector<int> y ((std::size_t) columns, 20);
+            tallest = 0;
+            for (std::size_t i = 0; i < heights.size(); ++i)
+            {
+                auto& at = y[(std::size_t) columnOf[i]];
+                placed[i] = { columnOf[i], at, at + heights[i] };
+                at += heights[i];
+                tallest = juce::jmax (tallest, at);
+            }
+            placedWidth = width;
+        }
 
         void resized() override
         {
@@ -15658,18 +15735,14 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
         {
             using namespace theme;
             g.fillAll (colour::bg2);
-            const auto columnWidth = (getWidth() - 5 * 24) / 4;
-            int column = 0, y = 20;
+            const auto columnWidth = columnWidthFor (getWidth());
+            if (placedWidth != getWidth()) // (round 190zp-a: placed for this width: the window may have stretched the sheet)
+                place (getWidth());
 
             for (std::size_t i = 0; i < sections.size(); ++i)
             {
-                if (i == 2 || i == 3) // next column
-                {
-                    ++column;
-                    y = 20;
-                }
-
-                const auto x = 24 + column * (columnWidth + 24);
+                const auto x = 24 + placed[i].column * (columnWidth + 24);
+                auto y = placed[i].y;
                 const auto& section = sections[i];
                 g.setColour (colour::accent);
                 g.fillRoundedRectangle ((float) x, (float) y + 4.0f, 3.0f, 12.0f, 1.5f);
@@ -15684,9 +15757,9 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                     g.setFont (font (type::small, true));
                     const auto keyWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), keys)) + 14;
                     g.setColour (colour::bg4);
-                    g.fillRoundedRectangle ((float) x, (float) y + 1.0f, (float) keyWidth, 18.0f, radius::sm);
+                    g.fillRoundedRectangle ((float) x, (float) y + 1.0f, (float) keyWidth, (float) chipHeight(), radius::sm);
                     g.setColour (colour::textPrimary);
-                    g.drawText (keys, x, y + 1, keyWidth, 18, juce::Justification::centred);
+                    g.drawText (keys, x, y + 1, keyWidth, chipHeight(), juce::Justification::centred);
                     g.setColour (colour::textSecondary);
                     g.setFont (font (type::body));
                     // (round 190oj WG-4: an action that does not fit on one line takes two lines, instead of "res..."; issue
@@ -15695,13 +15768,13 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
                     const auto room = columnWidth - keyWidth - 10;
                     if (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), action) > (float) room)
                     {
-                        g.drawFittedText (action, x + keyWidth + 10, y, room, 38, juce::Justification::centredLeft, 2, 1.0f);
-                        y += 40;
+                        g.drawFittedText (action, x + keyWidth + 10, y, room, twoRowHeight() - 2, juce::Justification::centredLeft, 2, 1.0f);
+                        y += twoRowHeight();
                     }
                     else
                     {
-                        g.drawFittedText (action, x + keyWidth + 10, y, room, 20, juce::Justification::centredLeft, 1, 1.0f);
-                        y += 24;
+                        g.drawFittedText (action, x + keyWidth + 10, y, room, chipHeight() + 2, juce::Justification::centredLeft, 1, 1.0f);
+                        y += rowHeight();
                     }
                 }
 
@@ -15709,8 +15782,8 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
             }
 
             // Function keys
-            const auto x = 24 + 3 * (columnWidth + 24);
-            y = 20;
+            const auto x = 24 + placed.back().column * (columnWidth + 24);
+            auto y = placed.back().y;
             g.setColour (colour::accent);
             g.fillRoundedRectangle ((float) x, (float) y + 4.0f, 3.0f, 12.0f, 1.5f);
             g.setColour (colour::textPrimary);
@@ -15725,13 +15798,13 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
             {
                 g.setFont (font (type::small, true));
                 g.setColour (colour::bg4);
-                g.fillRoundedRectangle ((float) x, (float) y + 1.0f, (float) keyWidth, 18.0f, radius::sm);
+                g.fillRoundedRectangle ((float) x, (float) y + 1.0f, (float) keyWidth, (float) chipHeight(), radius::sm);
                 g.setColour (colour::textPrimary);
-                g.drawText (keys, x, y + 1, keyWidth, 18, juce::Justification::centred);
+                g.drawText (keys, x, y + 1, keyWidth, chipHeight(), juce::Justification::centred);
                 g.setColour (colour::textSecondary);
                 g.setFont (font (type::body));
-                g.drawFittedText (text, x + keyWidth + 10, y, columnWidth - keyWidth - 10, 20, juce::Justification::centredLeft, 1, 1.0f);
-                y += 22;
+                g.drawFittedText (text, x + keyWidth + 10, y, columnWidth - keyWidth - 10, chipHeight() + 2, juce::Justification::centredLeft, 1, 1.0f);
+                y += fkeyRowHeight();
             }
         }
 
@@ -15739,9 +15812,11 @@ std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::Key
         std::vector<std::pair<juce::String, juce::String>> fkeys;
         juce::Label manageNote;
         juce::HyperlinkButton manage;
+        int columns = 4, tallest = 0, placedWidth = 0;
+        std::vector<Placed> placed;
     };
 
-    return std::make_unique<Sheet> (std::move (sections), std::move (functionKeys), std::move (onManageShortcuts));
+    return std::make_unique<Sheet> (std::move (sections), std::move (functionKeys), std::move (onManageShortcuts), maxWidth);
 }
 
 void MainComponent::showHelp()
@@ -15750,12 +15825,15 @@ void MainComponent::showHelp()
     // issue #234: the sheet's "Manage shortcuts..." link closes it and opens the Shortcut manager
     // round 190yl (audit C-shortcuts fa3c53): the 1500 px sheet scrolls on a smaller screen (its right columns were
     // out of reach); a screen it fits gets it as before
+    // round 190zp-a (audit K-scaling d811da): narrower screens get three or two columns instead of a sideways scroll
+    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
+    const auto room = display != nullptr ? display->userArea.getWidth() - 40 : 0;
     options.content.setOwned (fitContentToScreen (makeHelpContent (&keyMap, [safe = juce::Component::SafePointer<MainComponent> (this)] {
                                   if (safe == nullptr)
                                       return;
                                   safe->closeHelp();
                                   safe->showShortcutManager();
-                              })).release());
+                              }, room)).release());
     options.dialogTitle = tr ("LYNX SHARE shortcuts");
     options.dialogBackgroundColour = theme::colour::bg2;
     options.useNativeTitleBar = true;

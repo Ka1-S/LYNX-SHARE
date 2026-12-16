@@ -96,6 +96,7 @@
 #include "ui/PluginSkin.h"
 #include "ui/Theme.h"
 #include "ui/TextCache.h"
+#include "ui/CaptionRoom.h" // round 190zp-a
 #include "core/TextFit.h"
 #include "ui/WaveformView.h"
 #include "ui/SoundFontEditor.h"
@@ -1752,6 +1753,34 @@ public:
         return {};
     }
 
+    // round 190zp-a (text-fit gate): a caption box widened into the free room beside its item (ui/CaptionRoom.h) when the
+    // caption does not fit it at the captions' size; inside the 32-unit margin a partial repaint redraws around an item
+    juce::Rectangle<float> roomyCaption (const plugui::LayoutItem& item, juce::Rectangle<float> box,
+                                         juce::Justification j = juce::Justification::centred) const
+    {
+        if (item.label == nullptr || *item.label == 0 || layout == nullptr)
+            return box;
+        const auto f = layoutFactor();
+        if (textcache::stringWidth (theme::font (juce::jmax (8.0f, 9.5f * f), true), theme::caps (tr (item.label))) <= box.getWidth())
+            return box;
+        return ui::captionroom::widen (box, layoutRect (item), getLocalBounds().toFloat(), 30.0f * f, 3.0f * f, j, [&] (auto&& visit) {
+            for (const auto& other : layout->items)
+                if (&other != &item && conditionHolds (other))
+                    visit (layoutRect (other), other.type == plugui::Item::section);
+        });
+    }
+
+    // round 190zp-a: the language's short form of a caption that does not fit `box` even at the captions' 7 px floor
+    // ("@knob caption: <English>", ui/CaptionRoom.h); empty: the caption as it is
+    juce::String briefCaption (const plugui::LayoutItem& item, juce::Rectangle<float> box) const
+    {
+        if (item.label == nullptr || *item.label == 0)
+            return {};
+        if (textcache::stringWidth (theme::font (7.0f, true), theme::caps (tr (item.label))) <= box.getWidth())
+            return {};
+        return ui::captionroom::shortForm (item.label);
+    }
+
     void paintLayout (juce::Graphics& g)
     {
         using namespace theme;
@@ -1792,8 +1821,9 @@ public:
                             const auto cell = tabCell (item, o, (int) labels.size()).reduced (1.5f * f, 2.0f * f);
                             skin::button (g, cell, o == page, false, accent, radius::sm * f);
                             g.setColour (o == page ? colour::onAccent : colour::textSecondary);
-                            g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true));
-                            g.drawFittedText (tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                            // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
+                            ui::drawFittingText (g, tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
+                                                 font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
                         }
                     }
                     else if (k != nullptr)
@@ -1805,8 +1835,9 @@ public:
                             const auto cell = tabCell (item, o, (int) labels.size()).reduced (1.5f * f, 2.0f * f);
                             skin::button (g, cell, o == chosen, false, accent, radius::sm * f);
                             g.setColour (o == chosen ? colour::onAccent : colour::textSecondary);
-                            g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true));
-                            g.drawFittedText (tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                            // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
+                            ui::drawFittingText (g, tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
+                                                 font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
                         }
                     }
                     break;
@@ -1820,9 +1851,9 @@ public:
                             caption (item.label, box.removeFromTop (12.0f * f), dimmed, juce::Justification::centredLeft);
                         skin::valuePlate (g, box, radius::sm * f);
                         g.setColour (colour::textPrimary);
-                        g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, box.getHeight() * 0.62f)), true));
                         const auto text = juce::isPositiveAndBelow (chosen, (int) labels.size()) ? tr (labels[(std::size_t) chosen]) : juce::String();
-                        g.drawFittedText (text, box.reduced (4.0f * f, 0.0f).withTrimmedRight (10.0f * f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+                        ui::drawFittingText (g, text, box.reduced (4.0f * f, 0.0f).withTrimmedRight (10.0f * f), juce::Justification::centredLeft,
+                                             font (juce::jmax (8.0f, juce::jmin (11.0f * f, box.getHeight() * 0.62f)), true), 7.0f); // (round 190zp-a)
                         g.setColour (colour::textSecondary);
                         g.drawText (juce::String::fromUTF8 ("\xe2\x96\xbe"), box.withTrimmedLeft (box.getWidth() - 12.0f * f), juce::Justification::centred, false);
                     }
@@ -1832,9 +1863,9 @@ public:
                     {
                         skin::valuePlate (g, r, radius::sm * f);
                         g.setColour (colour::textPrimary);
-                        g.setFont (font (juce::jmax (8.0f, juce::jmin (11.0f * f, r.getHeight() * 0.7f)), true));
-                        g.drawFittedText (k->getTextFromValue (k->getValue()), r.reduced (3.0f * f, 0.0f).toNearestInt(),
-                                          (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred, 1, 1.0f);
+                        ui::drawFittingText (g, k->getTextFromValue (k->getValue()), r.reduced (3.0f * f, 0.0f),
+                                             (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred,
+                                             font (juce::jmax (8.0f, juce::jmin (11.0f * f, r.getHeight() * 0.7f)), true), 7.0f); // (round 190zp-a)
                     }
                     break;
                 case plugui::Item::section:
@@ -1852,21 +1883,34 @@ public:
                     else if (dimmed && r.getHeight() > 30.0f * f) // the plugin's name, big and readable (round 168q2)
                     {
                         g.setColour (themedNow() ? accent.interpolatedWith (juce::Colours::white, 0.55f) : colour::textSecondary);
-                        g.setFont (font (r.getHeight() * 0.6f, true));
-                        g.drawFittedText (item.label, r.toNearestInt(),
-                                          (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centredRight, 1, 1.0f);
+                        // (round 190zp-a, text-fit gate: "DrumSyn…": smaller, never cut, as the effect editors' name plates)
+                        ui::drawFittingText (g, item.label, r, (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centredRight,
+                                             font (r.getHeight() * 0.6f, true), r.getHeight() * 0.25f);
                     }
                     else
-                        caption (item.label, r, dimmed, (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred);
+                    {
+                        const auto j = (item.style & plugui::alignLeft) != 0 ? juce::Justification::centredLeft : juce::Justification::centred;
+                        const auto box = roomyCaption (item, r, j);
+                        const auto brief = briefCaption (item, box);
+                        caption (brief.isNotEmpty() ? brief.toRawUTF8() : item.label, box, dimmed, j);
+                    }
                     break;
                 case plugui::Item::knob: // (a small knob's caption may use some room on both sides, as a fader's does)
                     if ((item.style & plugui::noCaption) == 0)
-                        caption (item.label, r.withTop (r.getBottom() - 12.0f * f).expanded (juce::jmax (0.0f, 52.0f * f - r.getWidth()) * 0.5f, 0.0f), dimmed, juce::Justification::centred);
+                    {
+                        const auto box = roomyCaption (item, r.withTop (r.getBottom() - 12.0f * f).expanded (juce::jmax (0.0f, 52.0f * f - r.getWidth()) * 0.5f, 0.0f));
+                        const auto brief = briefCaption (item, box);
+                        caption (brief.isNotEmpty() ? brief.toRawUTF8() : item.label, box, dimmed, juce::Justification::centred);
+                    }
                     break;
                 case plugui::Item::vslider:
                 case plugui::Item::hslider:
                     if ((item.style & plugui::noCaption) == 0)
-                        caption (item.label, r.withTop (r.getBottom() - 12.0f * f).expanded (16.0f * f, 0.0f), dimmed, juce::Justification::centred);
+                    {
+                        const auto box = roomyCaption (item, r.withTop (r.getBottom() - 12.0f * f).expanded (16.0f * f, 0.0f));
+                        const auto brief = briefCaption (item, box);
+                        caption (brief.isNotEmpty() ? brief.toRawUTF8() : item.label, box, dimmed, juce::Justification::centred);
+                    }
                     break;
                 case plugui::Item::radio:
                     if (k != nullptr)
@@ -1902,14 +1946,14 @@ public:
                             const auto dot = juce::Rectangle<float> (10.0f * f, 10.0f * f).withCentre ({ r.getX() + 6.0f * f, r.getCentreY() });
                             if (on)
                             {
-                                g.setColour (accent.withAlpha (0.3f));
+                                g.setColour (accent.withAlpha (theme::alpha::fill));
                                 g.fillEllipse (dot.expanded (3.0f * f));
                             }
                             g.setColour (on ? accent : juce::Colour (0xff0b0c0f));
                             g.fillEllipse (dot);
                             g.setColour (juce::Colours::white.withAlpha (on ? 0.4f : 0.08f));
                             g.drawEllipse (dot.reduced (0.5f), 1.0f);
-                            caption (item.label, r.withTrimmedLeft (14.0f * f), false, juce::Justification::centredLeft);
+                            caption (item.label, roomyCaption (item, r.withTrimmedLeft (14.0f * f), juce::Justification::centredLeft), false, juce::Justification::centredLeft);
                         }
                     }
                     break;
@@ -1918,7 +1962,7 @@ public:
                     {
                         auto box = r;
                         if (item.label != nullptr)
-                            caption (item.label, box.removeFromTop (12.0f * f), false, juce::Justification::centred);
+                            caption (item.label, roomyCaption (item, box.removeFromTop (12.0f * f)), false, juce::Justification::centred);
                         skin::valuePlate (g, box, radius::sm * f);
                         g.setColour (colour::textPrimary);
                         g.setFont (font (juce::jmax (9.0f, 12.0f * f), true));
@@ -2009,7 +2053,7 @@ public:
                                 else
                                     wave.lineTo (pt);
                             }
-                            g.setColour (accent.withAlpha (0.25f));
+                            g.setColour (accent.withAlpha (theme::alpha::tint));
                             g.strokePath (wave, juce::PathStrokeType (3.0f * f));
                             g.setColour (accent.brighter (0.3f));
                             g.strokePath (wave, juce::PathStrokeType (1.3f * f));
@@ -2061,7 +2105,7 @@ public:
                                 env.lineTo (inner.getRight(), y (0.0f));
                                 g.setColour (colour::gridBeat);
                                 g.drawHorizontalLine ((int) inner.getBottom(), inner.getX(), inner.getRight());
-                                g.setColour (accent.withAlpha (0.25f));
+                                g.setColour (accent.withAlpha (theme::alpha::tint));
                                 g.strokePath (env, juce::PathStrokeType (3.0f * f));
                                 g.setColour (accent.brighter (0.3f));
                                 g.strokePath (env, juce::PathStrokeType (1.3f * f));
@@ -2161,7 +2205,7 @@ public:
                 const auto level = (std::size_t) (drumSynthPatchParams * slot) < def.modelParams.size() ? def.modelParams[(std::size_t) (drumSynthPatchParams * slot)] : 0.0f;
                 static constexpr bool blackKey[12] = { false, true, false, true, false, false, true, false, true, false, true, false };
                 const auto black = blackKey[key % 12];
-                g.setColour (key == drumPart ? accent.get() : level > 0.0f ? accent.withAlpha (0.35f) : black ? colour::bg1 : colour::bg4);
+                g.setColour (key == drumPart ? accent.get() : level > 0.0f ? accent.withAlpha (theme::alpha::fill) : black ? colour::bg1 : colour::bg4);
                 g.fillRect (cell);
                 if (key % 12 == 0)
                 {
@@ -2461,7 +2505,7 @@ public:
         if (engineFilesMissing) // round 168q: an engine that runs FL's own DLL / data file, which this computer lacks
         {
             const auto band = juce::Rectangle<float> (8.0f, 5.0f, (float) getWidth() - 16.0f, 22.0f);
-            g.setColour (accent.withAlpha (0.18f));
+            g.setColour (accent.withAlpha (theme::alpha::wash));
             g.fillRoundedRectangle (band, 4.0f);
             g.setColour (theme::colour::textPrimary);
             g.setFont (theme::font (theme::type::small));
@@ -2787,7 +2831,7 @@ private:
             wave.addRectangle (x, mid - granulizerPeaks[(std::size_t) i] * r.getHeight() * 0.48f, juce::jmax (1.0f, r.getWidth() / (float) granulizerPeaks.size()),
                                juce::jmax (1.0f, granulizerPeaks[(std::size_t) i] * r.getHeight() * 0.96f));
         }
-        g.setColour (accent.withAlpha (0.65f));
+        g.setColour (accent.withAlpha (theme::alpha::bold));
         g.fillPath (wave);
         if (const auto* k = knobFor ("Sample start"))
         {
@@ -3003,7 +3047,7 @@ private:
         {
             const auto cell = juce::Rectangle<float> (r.getX() + w * (float) i, r.getY(), w, r.getHeight()).reduced (2.0f * f, 4.0f * f);
             const auto in = i < length;
-            g.setColour (in ? accent.withAlpha (0.22f) : colour::bg3);
+            g.setColour (in ? accent.withAlpha (theme::alpha::tint) : colour::bg3);
             g.fillRoundedRectangle (cell, radius::sm * f);
             g.setColour (in ? colour::textPrimary : colour::textDisabled);
             g.drawText (juce::String (i + 1), cell, juce::Justification::centred, false);
@@ -3300,7 +3344,7 @@ public:
 
         // FL's legacy effects page (REA_rodada167l §1): FL's knob ranges, defaults and hints
         legacyHeader.setText (tr ("Legacy effects"), juce::dontSendNotification);
-        legacyHeader.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+        legacyHeader.setFont (theme::font (theme::px (13.0f), true));
         addAndMakeVisible (legacyHeader);
         const std::tuple<juce::Slider*, juce::Label*, const char*, const char*, double, double, double> legacy[] = {
             { &boost, &boostLabel, TR_NOOP ("Boost"), TR_NOOP ("Boosts the gain"), 0.0, 256.0, 0.0 },
@@ -5640,7 +5684,7 @@ public:
                 g.strokePath (m, juce::PathStrokeType (1.0f));
             }
             g.setColour (colour::textPrimary);
-            g.setFont (font (18.0f, true));
+            g.setFont (font (theme::px (18.0f), true));
             g.drawFittedText (digitText (spec), badge.withTrimmedRight (9.0f).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centredRight, 1, 1.0f);
             if (joinLeft) // (round 190wt: RANGE's caption spans its whole column, past the badge, as FL's runs past it: "RA..." was cut)
                 caption = caption.withX (badge.getX()).withWidth (b.getWidth());
@@ -5677,7 +5721,7 @@ public:
             // red only while touched
             const auto box = area.withSizeKeepingCentre (juce::jmin (area.getWidth() - 2.0f, 48.0f), juce::jmin (22.0f, area.getHeight() - 4.0f));
             g.setColour (theme::drawDigitDisplay (g, box, isMouseOverOrDragging() || drag.isActive(), false, true));
-            g.setFont (theme::font (13.0f, true));
+            g.setFont (theme::font (theme::px (13.0f), true));
             g.drawFittedText (digitText (spec), box.withTrimmedRight (theme::digitMarksWidth).reduced (3.0f, 0.0f).toNearestInt(),
                               juce::Justification::centredRight, 1, 1.0f);
             g.setColour (theme::colour::textSecondary);
@@ -5757,7 +5801,7 @@ public:
         const auto normal = theme::font (theme::type::caption, compactLook);
         const auto fit = textfit::captionFit (textcache::stringWidth (normal, text), (float) box.getWidth(), text.containsChar (' '),
                                               twoLineRoom());
-        const auto smallFace = theme::font (9.0f, compactLook);
+        const auto smallFace = theme::font (theme::px (9.0f), compactLook);
         // every one-line caption shares one centre line, whatever its face
         const bool wraps = fit == textfit::CaptionFit::twoLines &&  textcache::stringWidth (smallFace, text) > (float) box.getWidth();
         // round 190zg: longer than the 9 px face's line (one line: the text; two lines: its longest word), a smaller size
@@ -5953,7 +5997,7 @@ public:
             g.fillRect (juce::Rectangle<float> (x0, 1.0f, juce::jmax (2.0f, x1 - x0), ruler.getHeight() - 2.0f));
         }
         // the octaves' names above the keys, as FL (C5 = 60)
-        g.setFont (font (9.0f, true));
+        g.setFont (font (theme::px (9.0f), true));
         for (int k = 0; k < 128; k += 12)
         {
             g.setColour (k == root ? colour::textPrimary : colour::textSecondary);
@@ -8228,7 +8272,7 @@ public:
         const auto b = getLocalBounds().toFloat().withSizeKeepingCentre (14.0f, 14.0f);
         if (getToggleState() || down)
         {
-            g.setColour (theme::colour::accent.withAlpha (0.9f));
+            g.setColour (theme::colour::accent.withAlpha (theme::alpha::strong));
             g.drawRoundedRectangle (b.reduced (0.5f), 2.5f, 1.2f);
         }
         g.setColour (getToggleState() || over ? theme::colour::accent : theme::colour::textSecondary);
