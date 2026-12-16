@@ -795,6 +795,11 @@ int main (int argc, char** argv)
                 c->samplePath = (fs::path (flData) / "Patches" / "Packs" / "Loops" / "DL Pendulus.wav").string();
             items.push_back ({ e.name, *c });
         }
+        // (round 190zq-A2: LYNX_NB_CHANNEL_REV=<n> every instrument channel at that engine revision: an A/B of a revision on
+        //  the same build, e.g. 22 against a new channel's 23)
+        if (const char* rv = std::getenv ("LYNX_NB_CHANNEL_REV"))
+            for (auto& item : items)
+                item.channel.engineRev = std::atoi (rv);
         std::map<int, Run> base, baseStopped;
         for (std::size_t k = 0; k < configs.size(); ++k)
         {

@@ -2,6 +2,7 @@
 // modulation matrix, the mix, drive and limiter — and the instrument. Laws measured black-box on Live 12.4's renders of
 // Meld (REA_rodada190ko §1; render sets m1 / m2 of /mnt/e/lynx-work/meld190ko); the algorithms are LYNX's own.
 
+#include "core/DetMath.h" // round 190zq-A2: own maths at ChannelDef::engineRev 23
 #include "core/Braid.h"
 
 #include <algorithm>
@@ -56,7 +57,7 @@ struct TanCache
     float operator() (float f) noexcept
     {
         if (f != fc)
-            fc = f, g = std::tan (3.14159265f * std::clamp (f, 1.0e-5f, 0.45f));
+            fc = f, g = dm::tan (3.14159265f * std::clamp (f, 1.0e-5f, 0.45f));
         return g;
     }
 };
@@ -106,7 +107,7 @@ struct SineTable
     SineTable()
     {
         for (int i = 0; i <= 4096; ++i)
-            v[(std::size_t) i] = (float) std::sin (2.0 * pi * i / 4096.0);
+            v[(std::size_t) i] = (float) dm::sin (2.0 * pi * i / 4096.0);
     }
 };
 inline const SineTable& sineTable() noexcept
@@ -301,7 +302,7 @@ float lfo1Generator (int g, float t, float m1, float m2, Lfo1State& s, bool wrap
         case 1:                                                      // Ramp: Curve, Direction
         {
             const auto c = 1.0f + 6.0f * m1;
-            const auto up = std::pow (t, c);
+            const auto up = dm::pow (t, c);
             return 2.0f * (m2 < 0.5f ? up : 1.0f - up) - 1.0f;
         }
         case 2: // Wander: a smoothed random walk (Smooth, Range)
@@ -311,7 +312,7 @@ float lfo1Generator (int g, float t, float m1, float m2, Lfo1State& s, bool wrap
                 s.held = clampBi (s.held * (1.0f - m2 * 0.5f) + rng.bi() * (0.5f + m2));
             }
             {
-                const auto k = 0.5f - 0.5f * std::cos ((float) pi * std::min (1.0f, t / std::max (0.05f, m1)));
+                const auto k = 0.5f - 0.5f * dm::cos ((float) pi * std::min (1.0f, t / std::max (0.05f, m1)));
                 return s.prevHeld + (s.held - s.prevHeld) * k;
             }
         case 3: // Alternate: two levels that swap each cycle (Level A, Level B)
@@ -330,7 +331,7 @@ float lfo1Generator (int g, float t, float m1, float m2, Lfo1State& s, bool wrap
         {
             const auto count = 1 + (int) std::lround (m2 * 7.0f);
             const auto f = wrap01 (t * (float) count);
-            return 2.0f * std::exp (-f * (2.0f + 30.0f * (1.0f - m1))) - 1.0f;
+            return 2.0f * dm::exp (-f * (2.0f + 30.0f * (1.0f - m1))) - 1.0f;
         }
     }
 }
@@ -340,7 +341,7 @@ float lfoTransform (int fx, float x, float m, float t, Lfo1State& s, Rng& rng) n
     switch (fx)
     {
         case 0: return x;                                                       // off
-        case 1: return std::tanh (x * (1.0f + 8.0f * m)) / std::tanh (1.0f + 8.0f * m); // shape (saturate)
+        case 1: return dm::tanh (x * (1.0f + 8.0f * m)) / dm::tanh (1.0f + 8.0f * m); // shape (saturate)
         case 2: return x * (1.0f - m);                                          // gain (attenuate)
         case 3: return clampBi (x + 2.0f * m - 1.0f);                           // offset
         case 4: return s.smooth += (x - s.smooth) * (1.0f - 0.995f * m);         // smooth
@@ -349,7 +350,7 @@ float lfoTransform (int fx, float x, float m, float t, Lfo1State& s, Rng& rng) n
             const auto steps = 2.0f + std::floor ((1.0f - m) * 14.0f);
             return std::round (x * steps) / steps; // quantize
         }
-        case 6: return x >= 0.0f ? std::pow (x, 1.0f + 3.0f * m) : -std::pow (-x, 1.0f / (1.0f + 3.0f * m)); // skew
+        case 6: return x >= 0.0f ? dm::pow (x, 1.0f + 3.0f * m) : -dm::pow (-x, 1.0f / (1.0f + 3.0f * m)); // skew
         case 7:
         {
             const auto steps = 2.0f + std::floor (m * 14.0f);
@@ -406,13 +407,13 @@ float lfoTransformLive (int fx, float x, float m, float t, bool wrapped, float d
             return t < 0.02f + 0.96f * m ? 1.0f : -1.0f;
         case 4:                                              // Skew Unipolar: a curve on the 0…1 range (Shape)
         {
-            const auto u = std::pow (std::clamp (x * 0.5f + 0.5f, 0.0f, 1.0f), std::exp2 (3.0f * (2.0f * m - 1.0f)));
+            const auto u = dm::pow (std::clamp (x * 0.5f + 0.5f, 0.0f, 1.0f), dm::exp2 (3.0f * (2.0f * m - 1.0f)));
             return u * 2.0f - 1.0f;
         }
         case 5:                                              // Skew Bipolar: the same curve on each half, around 0
         {
-            const auto e = std::exp2 (3.0f * (2.0f * m - 1.0f));
-            return x >= 0.0f ? std::pow (std::min (x, 1.0f), e) : -std::pow (std::min (-x, 1.0f), e);
+            const auto e = dm::exp2 (3.0f * (2.0f * m - 1.0f));
+            return x >= 0.0f ? dm::pow (std::min (x, 1.0f), e) : -dm::pow (std::min (-x, 1.0f), e);
         }
         case 6:                                              // Unipolarizer: 0…1 from the offset (0) to the rectified wave (1)
             return (1.0f - m) * (x * 0.5f + 0.5f) + m * std::abs (x);
@@ -462,7 +463,7 @@ float lfoTransformLive (int fx, float x, float m, float t, bool wrapped, float d
             else
                 s.since += dt;
             s.prevX = x;
-            return 2.0f * std::exp (-s.since / (0.005f + 2.0f * m * m)) - 1.0f;
+            return 2.0f * dm::exp (-s.since / (0.005f + 2.0f * m * m)) - 1.0f;
         }
         case 17: return x > 2.0f * m - 1.0f ? 1.0f : -1.0f; // Comparator: Threshold over −1…+1
         default:                                             // Scrambler: Permute swaps the cycle's 8 steps (a fixed shuffle per step)
@@ -516,7 +517,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
         }
         case 1: // Dual Basic Shapes: a second copy, Detune 1 = an octave above, each at half level [MEASURED m1 o01 m0-1 / m1-1]
         {
-            const auto ratio = std::exp2 (m2) * (1.0f + 0.0015f * m2);
+            const auto ratio = dm::exp2 (m2) * (1.0f + 0.0015f * m2);
             const auto y = 0.5f * (shapeMorph (s.phase, dt, m1, 0.5f) + shapeMorph (s.phase2, std::min (dt * ratio, 0.49f), m1, 0.5f));
             s.phase = wrap01 (s.phase + f);
             s.phase2 = wrap01 (s.phase2 + f * ratio);
@@ -547,7 +548,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
         case 4: // Square 5th: the square glides up by stacked fifths (×3 at ½, ×9 at 1); P Width narrows its pulse
                 // [MEASURED m1 o04: a plain square at 784 Hz (½) and 2355 Hz (1) from C3; P Width 1 = a one-sample pulse]
         {
-            const auto r = std::pow (3.0f, 2.0f * m1);
+            const auto r = dm::pow (3.0f, 2.0f * m1);
             const auto fi = std::min (f * r, 0.49f);
             const auto y = squareBl (s.phase, fi, std::max (0.5f - 0.5f * m2, fi));
             s.phase = wrap01 (s.phase + f * r);
@@ -579,7 +580,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
                     if (rng.uni() < 0.0032f)
                         s.driftTarget[(std::size_t) i] = rng.bi();
                     const auto cents = s.drift[(std::size_t) i] * 120.0f * m1; // (Motion: up to a semitone of wander; 0 = the voices in unison)
-                    s.ratio[(std::size_t) i] = std::exp2 ((cents * 0.01f + m2 * chord[i]) / 12.0f);
+                    s.ratio[(std::size_t) i] = dm::exp2 ((cents * 0.01f + m2 * chord[i]) / 12.0f);
                 }
             }
             float y = 0.0f;
@@ -596,7 +597,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
         case 10: // Harmonic FM: the modulator at a harmonic ratio 0.25 · 40^Ratio, rounded to halves (0.25 at 0, 1.5 at ½, 10 at 1)
                  // [MEASURED m1 o10: sidebands on a 65 Hz grid (0), 1.5 × (½), 10 × (1) from C3]
         {
-            auto ratio = 0.25f * std::pow (40.0f, m2);
+            auto ratio = 0.25f * dm::pow (40.0f, m2);
             ratio = ratio < 0.75f ? (ratio < 0.375f ? 0.25f : 0.5f) : std::round (ratio * 2.0f) * 0.5f;
             const auto y = sine (s.phase + 1.43f * m1 * sine (s.phase2) / twoPi);
             s.phase = wrap01 (s.phase + f);
@@ -637,7 +638,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
             const auto stepLen = 4800.0f / (1.0f + 15.0f * m2);
             if (s.eventTimer >= stepLen)
                 s.eventTimer = 0.0f, s.step = (s.step + 1) & 3;
-            const auto fi = f * std::exp2 ((m2 > 0.02f ? arp[s.step] : 0.0f) / 12.0f);
+            const auto fi = f * dm::exp2 ((m2 > 0.02f ? arp[s.step] : 0.0f) / 12.0f);
             const auto y = squareBl (s.phase, std::min (fi, 0.49f), 0.5f - 0.375f * m1);
             s.phase = wrap01 (s.phase + fi);
             return 0.5f * y; // (a half-level square [MEASURED m1 o14 m0-0: −21.3 dB rms against the sine's −18.1])
@@ -651,8 +652,8 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
             for (int i = 0; i < 8; ++i)
             {
                 const auto oct = (float) i + s.envPhase - 4.0f;
-                const auto amp = std::exp (-(oct * oct) / (width * 0.5f));
-                const auto fi = f * std::exp2 (oct);
+                const auto amp = dm::exp (-(oct * oct) / (width * 0.5f));
+                const auto fi = f * dm::exp2 (oct);
                 if (fi < 0.45f)
                     y += amp * sine (s.swarm[(std::size_t) i]);
                 s.swarm[(std::size_t) i] = wrap01 (s.swarm[(std::size_t) i] + std::min (fi, 0.45f));
@@ -667,7 +668,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
             const auto saw = sawBl (s.phase, fh);
             s.phase = wrap01 (s.phase + fh);
             const auto cut = std::min (fh * (1.2f + 10.0f * m2 * m2), 0.45f);
-            const auto a = 1.0f - std::exp (-6.2832f * cut);
+            const auto a = 1.0f - dm::exp (-6.2832f * cut);
             s.lp += a * (saw - s.lp);
             s.lp2 += a * (s.lp - s.lp2);
             return s.lp2 * (1.6f - 0.6f * m2);
@@ -677,8 +678,8 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
             s.envPhase += f * 0.25f;
             if (s.envPhase >= 1.0f)
                 s.envPhase -= 1.0f;
-            const auto drop = std::exp (-s.envPhase * 8.0f) * m2 * 4.0f;
-            const auto fi = f * std::exp2 ((m1 - 0.5f) * 2.0f + drop);
+            const auto drop = dm::exp (-s.envPhase * 8.0f) * m2 * 4.0f;
+            const auto fi = f * dm::exp2 ((m1 - 0.5f) * 2.0f + drop);
             const auto y = sine (s.phase);
             s.phase = wrap01 (s.phase + std::min (fi, 0.45f));
             return y;
@@ -703,7 +704,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
         {
             // Width 0 is broad noise, Width 1 a narrow, louder band [MEASURED rms −34 dB (0, 0) … −18 dB (1, 1)]
             float lp, bp, hp;
-            const auto fc = std::min (f * std::exp2 ((m1 - 0.5f) * 3.9f), 0.45f);
+            const auto fc = std::min (f * dm::exp2 ((m1 - 0.5f) * 3.9f), 0.45f);
             const auto k = 2.0f - 1.97f * m2;
             const auto n = rng.bi();
             s.svf.run (n, s.tanA (fc), k, lp, bp, hp);
@@ -713,7 +714,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
         case 20: // Bitgrunge: a square at the note · 2^(10·(Freq − ½)) and its sub-octaves combined bitwise (Mult)
                  // [MEASURED m1 o20: centroids 88 Hz (0), 422 (½), 3.8 kHz (1) from C3; −18 dB rms]
         {
-            const auto fi = std::min (f * std::exp2 ((m1 - 0.5f) * 10.0f), 0.45f);
+            const auto fi = std::min (f * dm::exp2 ((m1 - 0.5f) * 10.0f), 0.45f);
             s.phase = wrap01 (s.phase + fi);
             const auto bits = (int) (s.phase * 256.0f);
             const auto mult = (int) (m2 * 6.0f);
@@ -737,7 +738,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
         {
             if (rng.uni() < 0.0001f + 0.004f * m2)
             {
-                s.eventFreq = f * std::exp2 (rng.bi() * (1.0f - m1) * 2.0f);
+                s.eventFreq = f * dm::exp2 (rng.bi() * (1.0f - m1) * 2.0f);
                 s.eventAmp = 0.3f + 0.7f * rng.uni();
                 s.eventPhase = 0.0f;
             }
@@ -751,7 +752,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
         {
             if (rng.uni() < 0.0001f + 0.003f * m1)
             {
-                s.eventFreq = f * std::exp2 (rng.bi() * m2 * 2.0f);
+                s.eventFreq = f * dm::exp2 (rng.bi() * m2 * 2.0f);
                 s.eventAmp = 0.5f + 0.5f * rng.uni();
                 s.eventPhase = 0.0f;
             }
@@ -769,7 +770,7 @@ float oscSample (int type, OscState& s, float f, float m1, float m2, Rng& rng) n
             for (int i = 0; i < 4; ++i)
             {
                 const auto semis = shape[i] + (i < inv ? 12.0f : 0.0f);
-                const auto fi = f * std::exp2 (semis / 12.0f);
+                const auto fi = f * dm::exp2 (semis / 12.0f);
                 y += sawBl (s.swarm[(std::size_t) i], std::min (fi, 0.49f));
                 s.swarm[(std::size_t) i] = wrap01 (s.swarm[(std::size_t) i] + fi);
             }
@@ -836,16 +837,16 @@ float filterOne (FilterState& st, float x, const FilterCoefs& c) noexcept
         // the driven circuits: Drive is gain into a soft clip (+12 dB at ½ [MEASURED m1 f02 / f03 / f04 m0.5-0.5]), one 12 dB stage
         case 2: // MS2 low pass
             s[0].run (x * c.drive, c.g, c.k, lp, bp, hp);
-            return 1.6f * std::tanh (lp * 0.625f);
+            return 1.6f * dm::tanh (lp * 0.625f);
         case 3: // MS2 high pass
             s[0].run (x * c.drive, c.g, c.k, lp, bp, hp);
-            return 1.6f * std::tanh (hp * 0.625f);
+            return 1.6f * dm::tanh (hp * 0.625f);
         case 4: // OSR band pass
             s[0].run (x * c.drive, c.g, c.k, lp, bp, hp);
-            return 1.6f * std::tanh (bp * c.k * 0.625f);
+            return 1.6f * dm::tanh (bp * c.k * 0.625f);
         case 5: // LP Crunch 12dB: the distortion fed back into the stage
-            s[0].run (x * c.drive - 0.3f * c.m2 * std::tanh (s[0].ic2 * 3.0f), c.g, c.k, lp, bp, hp);
-            return 1.6f * std::tanh (lp * 0.625f);
+            s[0].run (x * c.drive - 0.3f * c.m2 * dm::tanh (s[0].ic2 * 3.0f), c.g, c.k, lp, bp, hp);
+            return 1.6f * dm::tanh (lp * 0.625f);
         case 6: // LP Switched Res: a resonant low pass whose input is sampled and held (Lofi)
         {
             holdT += 1.0f;
@@ -855,8 +856,8 @@ float filterOne (FilterState& st, float x, const FilterCoefs& c) noexcept
             return lp;
         }
         case 7: // Filther: input and output distortion around a 12 dB low pass
-            s[0].run (1.6f * std::tanh (x * c.drive * 0.625f), c.g, c.k, lp, bp, hp);
-            return 1.6f * std::tanh (lp * 0.625f);
+            s[0].run (1.6f * dm::tanh (x * c.drive * 0.625f), c.g, c.k, lp, bp, hp);
+            return 1.6f * dm::tanh (lp * 0.625f);
         case 8: // Eq Peak: Boost (macro 1) around the cutoff, Q (macro 2) its width
             s[0].run (x, c.g, c.k2, lp, bp, hp);
             return x + bp * c.k2 * c.m1 * 3.0f;
@@ -882,7 +883,7 @@ float filterOne (FilterState& st, float x, const FilterCoefs& c) noexcept
             holdT += c.fc * 2.0f;
             if (holdT >= 1.0f)
                 holdT -= 1.0f, hold = x;
-            const auto levels = std::exp2 (16.0f - 14.0f * c.m1);
+            const auto levels = dm::exp2 (16.0f - 14.0f * c.m1);
             const auto q = std::round (hold * levels) / levels;
             return q * (0.5f + 0.5f * c.m2) + x * (0.5f - 0.5f * c.m2);
         }
@@ -1225,7 +1226,7 @@ struct Engine::Impl
             hz = tempo / 60.0 / lfoSyncBeats ((int) std::lround (ev (k, second ? eng::lfo2Synced : eng::lfo1Synced)));
         else
             hz = ev (k, second ? eng::lfo2Rate : eng::lfo1Rate);
-        return (float) (hz * std::exp2 (mod * laws.lfoRateOctaves));
+        return (float) (hz * dm::exp2 (mod * laws.lfoRateOctaves));
     }
 
     void control (Voice& vo, double tempo) noexcept
@@ -1239,7 +1240,7 @@ struct Engine::Impl
             auto& e = vo.e[(std::size_t) k];
             const auto t0 = k * tgt::perEngine;
             const auto amp = envOf (on (linkAmp) ? 0 : k, false), modE = envOf (modEnvOwner (k), true);
-            const auto tm = [&] (int t) { return modded (t0 + t) ? (float) std::exp2 (modSum (vo, t0 + t) * laws.envTimeOctaves) : 1.0f; };
+            const auto tm = [&] (int t) { return modded (t0 + t) ? (float) dm::exp2 (modSum (vo, t0 + t) * laws.envTimeOctaves) : 1.0f; };
             if (e.delay > 0.0f)
             {
                 e.delay -= dt;
@@ -1310,7 +1311,7 @@ struct Engine::Impl
                     off = std::round (off);
                 semis += off;
             }
-            const auto hz = 440.0 * std::exp2 ((semis - 69.0) / 12.0);
+            const auto hz = 440.0 * dm::exp2 ((semis - 69.0) / 12.0);
             e.f = (float) std::min (hz / rate, 0.49);
             e.m1 = clamp01 ((float) ev (k, eng::oscMacro1) + modSum (vo, t0 + tgt::oscMacro1));
             e.m2 = clamp01 ((float) ev (k, eng::oscMacro2) + modSum (vo, t0 + tgt::oscMacro2));
@@ -1318,17 +1319,17 @@ struct Engine::Impl
             e.filterOn = ev (k, eng::filterOn) >= 0.5;
             if (e.filterOn)
             {
-                const auto fhz = std::clamp (ev (k, eng::filterFreq) * std::exp2 (modSum (vo, t0 + tgt::filterFreq) * laws.filterModOctaves), 20.0,
+                const auto fhz = std::clamp (ev (k, eng::filterFreq) * dm::exp2 (modSum (vo, t0 + tgt::filterFreq) * laws.filterModOctaves), 20.0,
                                              rate * 0.45);
                 auto& c = e.fc;
                 c.type = (int) std::lround (ev (k, eng::filterType));
                 c.m1 = clamp01 ((float) ev (k, eng::filterMacro1) + modSum (vo, t0 + tgt::filterMacro1));
                 c.m2 = clamp01 ((float) ev (k, eng::filterMacro2) + modSum (vo, t0 + tgt::filterMacro2));
                 c.fc = (float) (fhz / rate);
-                c.g = (float) std::tan (pi * std::min (fhz / rate, 0.45));
+                c.g = (float) dm::tan (pi * std::min (fhz / rate, 0.45));
                 c.k = 2.0f - 1.95f * c.m1;  // Q (macro 1 on most types)
                 c.k2 = 2.0f - 1.95f * c.m2; // Q (macro 2 on the EQs)
-                c.drive = std::pow (10.0f, 24.0f * c.m2 / 20.0f); // Drive: +24 dB at 1
+                c.drive = dm::pow (10.0f, 24.0f * c.m2 / 20.0f); // Drive: +24 dB at 1
                 if (c.type == 12)
                 {
                     static constexpr float f1[5] { 730, 530, 270, 570, 300 }, f2[5] { 1090, 1840, 2290, 840, 870 };
@@ -1337,8 +1338,8 @@ struct Engine::Impl
                     const auto tt = pos - (float) i;
                     const auto scale = (float) (fhz / 1000.0);
                     const auto a = (f1[i] + (f1[i + 1] - f1[i]) * tt) * scale / (float) rate, bb = (f2[i] + (f2[i + 1] - f2[i]) * tt) * scale / (float) rate;
-                    c.vowelG1 = std::tan ((float) pi * std::clamp (a, 1.0e-4f, 0.45f));
-                    c.vowelG2 = std::tan ((float) pi * std::clamp (bb, 1.0e-4f, 0.45f));
+                    c.vowelG1 = dm::tan ((float) pi * std::clamp (a, 1.0e-4f, 0.45f));
+                    c.vowelG2 = dm::tan ((float) pi * std::clamp (bb, 1.0e-4f, 0.45f));
                 }
                 else if (c.type == 13 || c.type == 14)
                 {
@@ -1360,8 +1361,8 @@ struct Engine::Impl
                             r = (mm * mm + ratio * nn * nn) / (1.0f + ratio);
                         }
                         const auto f = std::min ((double) fhz * r / rate, 0.45);
-                        c.modeG[(std::size_t) m] = (float) std::tan (pi * f);
-                        c.modeAmp[(std::size_t) m] = (c.type == 16 ? std::pow (1.0f - 0.6f * c.m2, (float) m) : 1.0f) / (1.0f + 0.15f * (float) m);
+                        c.modeG[(std::size_t) m] = (float) dm::tan (pi * f);
+                        c.modeAmp[(std::size_t) m] = (c.type == 16 ? dm::pow (1.0f - 0.6f * c.m2, (float) m) : 1.0f) / (1.0f + 0.15f * (float) m);
                     }
                     c.modeK = 0.08f * (1.0f - c.m1) * (1.0f - c.m1) + 0.004f; // (Q 0 already rings [MEASURED m1 f15 / f16 m0-0])
                 }
@@ -1369,17 +1370,17 @@ struct Engine::Impl
             // tone, pan, volume, envelope
             const auto tone = clampBi ((float) ev (k, eng::tone) + modSum (vo, t0 + tgt::tone));
             e.toneMode = tone;
-            const auto toneHz = tone < 0.0f ? 20000.0 * std::exp2 (tone * laws.toneOctaves * 1.5) : 20.0 * std::exp2 (tone * laws.toneOctaves * 1.5);
-            e.toneA = (float) (1.0 - std::exp (-2.0 * pi * std::min (toneHz, rate * 0.45) / rate));
+            const auto toneHz = tone < 0.0f ? 20000.0 * dm::exp2 (tone * laws.toneOctaves * 1.5) : 20.0 * dm::exp2 (tone * laws.toneOctaves * 1.5);
+            e.toneA = (float) (1.0 - dm::exp (-2.0 * pi * std::min (toneHz, rate * 0.45) / rate));
             // (the Pan rows: amount 0.5 = a full side [MEASURED m1 pK: ±0.5 · Spread ±1 puts each voice wholly left / right])
             const auto pan = clampBi ((float) ev (k, eng::pan) + 2.0f * modSum (vo, t0 + tgt::pan));
             const auto db = (float) ev (k, eng::volume);
-            const auto g = (ev (k, eng::on) >= 0.5 ? (float) laws.engineLevel : 0.0f) * std::pow (10.0f, db / 20.0f) * e.amp.value * stackGain()
+            const auto g = (ev (k, eng::on) >= 0.5 ? (float) laws.engineLevel : 0.0f) * dm::pow (10.0f, db / 20.0f) * e.amp.value * stackGain()
                            * (modded (t0 + tgt::volume) ? volumeFactor (t0 + tgt::volume) : 1.0f);
             // the pan law: −3 dB at the centre's partner side (constant power)
             const auto angle = (pan + 1.0f) * 0.25f * (float) pi;
-            e.gainL = g * std::cos (angle) * 1.41421356f;
-            e.gainR = g * std::sin (angle) * 1.41421356f;
+            e.gainL = g * dm::cos (angle) * 1.41421356f;
+            e.gainR = g * dm::sin (angle) * 1.41421356f;
         }
     }
 
@@ -1430,7 +1431,7 @@ struct Engine::Impl
     float dcA = 0.0f;
     void render (float* l, float* r, int n, double tempo) noexcept
     {
-        dcA = (float) (1.0 - std::exp (-2.0 * pi * laws.dcBlockHz / rate));
+        dcA = (float) (1.0 - dm::exp (-2.0 * pi * laws.dcBlockHz / rate));
         const auto driveAmt = (float) v (drive);
         const auto lim = on (limiter);
         const auto outGain = (float) v (volume);
@@ -1450,15 +1451,15 @@ struct Engine::Impl
                     const auto d = 1.0f + 15.0f * driveAmt * driveAmt;
                     for (int i = 0; i < c; ++i)
                     {
-                        tmpL[i] = std::tanh (tmpL[i] * d) / std::sqrt (d);
-                        tmpR[i] = std::tanh (tmpR[i] * d) / std::sqrt (d);
+                        tmpL[i] = dm::tanh (tmpL[i] * d) / std::sqrt (d);
+                        tmpR[i] = dm::tanh (tmpR[i] * d) / std::sqrt (d);
                     }
                 }
                 if (lim)
                     for (int i = 0; i < c; ++i)
                     {
-                        tmpL[i] = std::tanh (tmpL[i]);
-                        tmpR[i] = std::tanh (tmpR[i]);
+                        tmpL[i] = dm::tanh (tmpL[i]);
+                        tmpR[i] = dm::tanh (tmpR[i]);
                     }
                 for (int i = 0; i < c; ++i)
                 {
@@ -1609,14 +1610,22 @@ public:
             values[(std::size_t) i].store ((float) d[(std::size_t) i]);
     }
 
+    // round 190zq-A2: from ChannelDef::engineRev 23 the engine's maths run through core/DetMath.h (the same bits on
+    // every OS): each entry point below holds the switch for its thread (configure() sets it from the channel)
+    std::atomic<bool> ownMath { false };
+    detmath::Scope mathScope() const noexcept { return detmath::Scope (ownMath.load (std::memory_order_relaxed)); }
+
     void prepare (double sampleRate) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         engine.prepare (sampleRate);
         rate = sampleRate;
     }
 
     void configure (const ChannelDef& channel, double bpm) noexcept override
     {
+        ownMath.store (channel.engineRev >= 23, std::memory_order_relaxed); // round 190zq-A2: own maths from revision 23 (core/DetMath.h)
+        const auto math = mathScope(); // round 190zq-A2
         tempo.store (bpm > 0.0 ? (float) bpm : 120.0f);
         if (revision.exchange (channel.engineRev) != channel.engineRev)
             version.fetch_add (1);
@@ -1638,6 +1647,7 @@ public:
 
     void setParameter (int index, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         const auto* p = index >= 0 && index < braid::paramCount ? &braidEngineParams()[(std::size_t) index] : nullptr;
         if (p == nullptr || ! std::isfinite (value))
             return;
@@ -1646,17 +1656,19 @@ public:
         engine.setParam (index, raw);
     }
 
-    void setNextNoteExpression (float, float cents, bool) noexcept override { nextCents = cents; }
-    void setNextNoteModulation (float modX, float modY) noexcept override { nextModX = modX, nextModY = modY; }
-    void setChannelPitchNow (float knob, float rest) noexcept override { live.set (knob, rest); }
-    void pitchBend (float semitones) noexcept override { engine.setPitchBend (std::isfinite (semitones) ? semitones : 0.0f, bendRange.load()); }
+    void setNextNoteExpression (float, float cents, bool) noexcept override { const auto math = mathScope(); nextCents = cents; }
+    void setNextNoteModulation (float modX, float modY) noexcept override { const auto math = mathScope(); nextModX = modX, nextModY = modY; }
+    void setChannelPitchNow (float knob, float rest) noexcept override { const auto math = mathScope(); live.set (knob, rest); }
+    void pitchBend (float semitones) noexcept override { const auto math = mathScope(); engine.setPitchBend (std::isfinite (semitones) ? semitones : 0.0f, bendRange.load()); }
     void controlChange (int cc, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (cc == 1)
             engine.setModWheel (value);
     }
     void midiMessage (const std::uint8_t* bytes, int size) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (size >= 2 && (bytes[0] & 0xf0) == 0xd0)
             engine.setPressure ((float) bytes[1] / 127.0f);
         else if (size >= 3 && (bytes[0] & 0xf0) == 0xb0 && bytes[1] == 1)
@@ -1665,6 +1677,7 @@ public:
     // MPE: the note's own pitch, slide and pressure are matrix sources (Note PB, Slide, Pressure)
     void voiceProperty (int key, int prop, float value) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         if (prop == 1)
             engine.notePitch (key, value * 0.01f);
         else if (prop == 3)
@@ -1672,28 +1685,31 @@ public:
         else if (prop == 4)
             engine.notePressure (key, pressureOf (value));
     }
-    void noteExpression (int key, int prop, float value, float) noexcept override { voiceProperty (key, prop, value); }
+    void noteExpression (int key, int prop, float value, float) noexcept override { const auto math = mathScope(); voiceProperty (key, prop, value); }
 
     void noteOn (int key, float velocity) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         take();
         engine.note (std::clamp (key, 0, 127), std::max (std::clamp (velocity, 0.0f, 1.0f), 1.0f / 127.0f), (nextCents - liveRest()) * 0.01f,
                      slideOf (nextModX), pressureOf (nextModY));
         nextCents = 0.0f, nextModX = 0.5f, nextModY = 0.5f;
     }
-    void noteOff (int key) noexcept override { engine.note (std::clamp (key, 0, 127), 0.0f); }
+    void noteOff (int key) noexcept override { const auto math = mathScope(); engine.note (std::clamp (key, 0, 127), 0.0f); }
     bool followsChannelPorta() const noexcept override { return true; }
     void slideTo (int key, float cents, float samples) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         take();
         engine.slideTo ((float) std::clamp (key, 0, 127) + (cents - liveRest()) * 0.01f, samples);
     }
-    void allNotesOff() noexcept override { engine.allNotesOff(); }
-    void panic() noexcept override { engine.reset(); }
+    void allNotesOff() noexcept override { const auto math = mathScope(); engine.allNotesOff(); }
+    void panic() noexcept override { const auto math = mathScope(); engine.reset(); }
     bool idle() const noexcept override { return engine.idle(); }
 
     void render (float* left, float* right, int n, float gainLeft, float gainRight) noexcept override
     {
+        const auto math = mathScope(); // round 190zq-A2
         take();
         if (n <= 0 || engine.sampleRate() != rate)
             return;

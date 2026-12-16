@@ -1163,7 +1163,8 @@ struct ChannelDef
     // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
     // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
     // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
-    int engineRev = 22;
+    // 23 (round 190zq-A2): FastMath in the six engines (FL Sampler's resampler, LYNX Model, Helix, Braid, Tetra, Harmor: core/DetMath.h).
+    int engineRev = 23;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
