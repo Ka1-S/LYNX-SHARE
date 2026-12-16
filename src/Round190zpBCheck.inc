@@ -251,7 +251,8 @@
                     pump();
                     using P = SessionMixerComponent::Part;
                     const SessionMixerComponent::Hit pan { 2, P::pan, 0 }; // ("3 Audio", a stereo audio track)
-                    const auto* toSplit = zpbFindItem (mixer->panMenu (pan), tr ("Select Split Stereo Pan Mode"));
+                    const auto panMenu = mixer->panMenu (pan); // (kept: the item points into it)
+                    const auto* toSplit = zpbFindItem (panMenu, tr ("Select Split Stereo Pan Mode"));
                     check ("287434 the pan menu starts with Live's Select Split Stereo Pan Mode", toSplit != nullptr && toSplit->isEnabled);
                     if (toSplit != nullptr && toSplit->action)
                         toSplit->action();
