@@ -15212,3 +15212,7 @@ countries: jp
 "Over it, audio clip samples are read from the disk cache instead" = "上限を超えると、オーディオクリップのサンプルはディスクキャッシュから読みます"
 "[LMB] what the memory is made of" = "[LMB] メモリの内訳"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "メモリに保持するデコード済みサンプル。これを超えると、オーディオクリップだけが再生するサンプルは、長いサンプルと同じくディスクキャッシュから読みます：同じ音で、メモリは少なく。自動：このコンピューターのメモリの 4 分の 1"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "サンプルを読み込み中..."
+"Loading samples... {1} of {2}" = "サンプルを読み込み中... {1}/{2}"
+"Play starts once the project has loaded" = "プロジェクトの読み込みが終わると再生が始まります"

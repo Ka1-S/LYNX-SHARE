@@ -15212,3 +15212,7 @@ countries: nl be
 "Over it, audio clip samples are read from the disk cache instead" = "Erboven worden audioclip-samples uit de schijfcache gelezen"
 "[LMB] what the memory is made of" = "[LMB] waaruit het geheugen bestaat"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Gedecodeerde samples in het geheugen. Daarboven worden samples die alleen audioclips afspelen uit de schijfcache gelezen, zoals lange samples altijd: hetzelfde geluid, minder geheugen. Automatisch: een kwart van het geheugen van deze computer"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Samples laden..."
+"Loading samples... {1} of {2}" = "Samples laden... {1} van {2}"
+"Play starts once the project has loaded" = "Het afspelen begint zodra het project is geladen"

@@ -15212,3 +15212,7 @@ countries: kr
 "Over it, audio clip samples are read from the disk cache instead" = "한도를 넘으면 오디오 클립 샘플은 디스크 캐시에서 읽습니다"
 "[LMB] what the memory is made of" = "[LMB] 메모리 구성 보기"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "메모리에 보관하는 디코딩된 샘플. 이 값을 넘으면 오디오 클립만 재생하는 샘플은 긴 샘플처럼 디스크 캐시에서 읽습니다: 같은 소리, 더 적은 메모리. 자동: 이 컴퓨터 메모리의 4분의 1"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "샘플 불러오는 중..."
+"Loading samples... {1} of {2}" = "샘플 불러오는 중... {1}/{2}"
+"Play starts once the project has loaded" = "프로젝트를 다 불러오면 재생이 시작됩니다"

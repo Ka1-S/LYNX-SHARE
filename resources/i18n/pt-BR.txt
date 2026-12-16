@@ -15382,3 +15382,7 @@ countries: br
 "Over it, audio clip samples are read from the disk cache instead" = "Acima dele, samples de clipes de áudio são lidos do cache em disco"
 "[LMB] what the memory is made of" = "[LMB] do que a memória é feita"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Samples decodificados guardados na memória. Acima disso, samples que só clipes de áudio tocam são lidos do cache em disco, como os samples longos sempre são: o mesmo som, menos memória. Automático: um quarto da memória deste computador"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Carregando samples..."
+"Loading samples... {1} of {2}" = "Carregando samples... {1} de {2}"
+"Play starts once the project has loaded" = "A reprodução começa quando o projeto terminar de carregar"

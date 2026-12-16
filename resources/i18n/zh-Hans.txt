@@ -15213,3 +15213,7 @@ countries: cn sg
 "Over it, audio clip samples are read from the disk cache instead" = "超出上限时，音频片段的采样从磁盘缓存读取"
 "[LMB] what the memory is made of" = "[LMB] 查看内存的组成"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "保存在内存中的已解码采样。超过此值后，只被音频片段播放的采样会像长采样一样从磁盘缓存读取：声音相同，内存更少。自动：本机内存的四分之一"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "正在加载采样..."
+"Loading samples... {1} of {2}" = "正在加载采样... {1}/{2}"
+"Play starts once the project has loaded" = "项目加载完成后开始播放"

@@ -15215,3 +15215,7 @@ countries: id
 "Over it, audio clip samples are read from the disk cache instead" = "Di atasnya, sample clip audio dibaca dari cache disk"
 "[LMB] what the memory is made of" = "[LMB] memori terdiri dari apa"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Sample terdekode yang disimpan di memori. Di atas ini, sample yang hanya dimainkan clip audio dibaca dari cache disk, seperti sample panjang selalu: suara sama, memori lebih sedikit. Otomatis: seperempat memori komputer ini"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Memuat sample..."
+"Loading samples... {1} of {2}" = "Memuat sample... {1} dari {2}"
+"Play starts once the project has loaded" = "Pemutaran dimulai setelah proyek selesai dimuat"
