@@ -11231,6 +11231,14 @@ void MixerComponent::selectFirstTrackWithEffects()
         }
 }
 
+// round 190zp-c (K-a11yKeyboard 8571de, extended): the selected slot's menu (the one a click on the slot opens) for the palette
+void MixerComponent::moreContextMenusForPalette (std::vector<std::pair<juce::String, juce::PopupMenu>>& menus)
+{
+    const auto slot = effects.getSelectedSlot();
+    if (slot >= 0)
+        menus.emplace_back (tr ("Slot {0}", { juce::String (slot + 1) }), slotMenuForSnapshot (slot));
+}
+
 // round 190zp-c (C-mixer f869ab): the Mixer's view per project and per user (ui/ProjectViewState.h)
 juce::var MixerComponent::viewState() const
 {

@@ -495,6 +495,7 @@ namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoP
 #include "ui/ZOrder191Test.h"
 #include "ui/Toolbar.h"
 #include "ui/ToolWindow.h"
+#include "ui/ProjectViewState.h" // round 190zp-c (the check reads project-views.json)
 #include "ui/ToolsGuide.h" // round 190vg: --round190vgtest
 #include "core/Diptych.h" // round 190vk: --round190vktest
 #include "core/ClipLauncher.h" // round 190vo: src/Round190voCheck.inc

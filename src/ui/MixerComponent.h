@@ -1080,12 +1080,7 @@ public:
     bool openContextMenuFromKeyboard() override { return strips.openMenuForSelected(); } // round 190yv (4d044a)
     juce::PopupMenu contextMenuForPalette (juce::String& title) override { return strips.menuForPalette (title); } // round 190zg-b (8571de)
     // round 190zp-c (8571de, extended): the selected slot's menu (the one a click on the slot opens)
-    void moreContextMenusForPalette (std::vector<std::pair<juce::String, juce::PopupMenu>>& menus) override
-    {
-        const auto slot = effects.getSelectedSlot();
-        if (slot >= 0)
-            menus.emplace_back (tr ("Slot {0}", { juce::String (slot + 1) }), slotMenuForSnapshot (slot));
-    }
+    void moreContextMenusForPalette (std::vector<std::pair<juce::String, juce::PopupMenu>>& menus) override;
     void resized() override;
 
     // Selects the first track that has effects (used by --snapshot mode).
