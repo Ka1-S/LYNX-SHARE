@@ -91,6 +91,15 @@ public:
     int decimation() const noexcept { return dec; }
     double maxPeriod() const noexcept { return sr / fmin; }
 
+    // Round 190zk (LYNX Tune's sleep in silence; additions only, push / analyse are unchanged). idle (n): exactly what
+    // n calls of push (0.0f) do, from any state, but cheaper: an analysis of a span holding one value is not run, its
+    // known result is set (unvoiced, clarity 0, its level). Returns how many of those calls would have returned true.
+    // idleReady: what was heard has gone under 1e-30 (low-pass states and decimated history) and the gate is at least
+    // 1e-20, so with zeros in every estimate stays unvoiced (the level stays far under the gate). Scans the history: call
+    // it seldom.
+    bool idleReady() const noexcept;
+    int idle (int n) noexcept;
+
 private:
     void analyse() noexcept;
 
@@ -173,6 +182,16 @@ public:
     // period and shift given with setPitch / setShift describe the signal where the mark lies). Clamped so that the
     // grains stay within the latency.
     void setMarkLag (int samples) noexcept;
+
+    // Round 190zk (LYNX Tune's sleep in silence; additions only, process / placeMarks are unchanged). idleReady: unvoiced
+    // (setPitch), unvoiced grains unshifted (setUnvoicedShift off), every mark held unvoiced, and the input history and
+    // the output accumulators exact zeros (+0.0f, every bit). Scans the rings: call it seldom. idle (n), valid while
+    // idleReady() holds and the same setShift / setNormalise / setPitch (unvoiced) are given: exactly the changes n calls
+    // of process() with +0.0f in make (time, the input's low-pass and its history, the unvoiced marks, the grain
+    // schedule, the summed windows of the output samples after the span), without the grains' reads and the outputs
+    // (+0.0f each). Setters as before.
+    bool idleReady() const noexcept;
+    void idle (int n) noexcept;
 
 private:
     struct Mark

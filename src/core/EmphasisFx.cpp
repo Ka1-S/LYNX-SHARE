@@ -7,6 +7,7 @@
 
 #include "core/DelphiMath.h"
 #include "core/EmphasisEngine.h"
+#include "core/FxSleep.h"
 
 // Front end of FL's Emphasis (docs/analise/REA_rodada167f.md §1): state, controls, engine values. The DSP is the
 // shared library's limiter in core/EmphasisEngine.cpp.
@@ -154,8 +155,9 @@ public:
     {
         rate = (float) sampleRate;
         ready = false;
+        restGuard.prepare (sampleRate); // round 190zk
     }
-    void reset() noexcept override {} // FL's flush only resets the plug-in's meters
+    void reset() noexcept override { restGuard.reset(); } // FL's flush only resets the plug-in's meters (round 190zk: the Guard's count)
     // reported to FL's PDC; before the first block from the slot's controls (makeEffect (slot)), so PDC is planned
     // before the song starts
     int latencySamples() const noexcept override
@@ -164,6 +166,12 @@ public:
     }
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        // Round 190zk (H1): asleep in silence, bit for bit (core/FxSleep.h). The Guard is clean only while the effect
+        // has heard nothing but zeros since it was made (reset() keeps the engine's state, like FL's flush); after its
+        // hold with these settings Engine::rest() replays what moves with time alone, or says the block must run
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0);
+        if (restPass.skip() && ready && engine.rest (n))
+            return;
         std::array<int, numParams> raw {};
         for (int k = 0; k < numParams; ++k)
             raw[(std::size_t) k] = rawValue (k, params[(std::size_t) k]);
@@ -214,6 +222,7 @@ private:
     static constexpr int warmUpSamples = 1536 + 768;
     std::array<float, 28> ep {}; // the initial controls as engine values, by engine index
     Engine engine;
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190zk: core/FxSleep.h (clean only when new)
     std::array<int, numParams> current {};
     float rate = 44100.0f;
     int latency = 0;

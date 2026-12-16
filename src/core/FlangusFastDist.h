@@ -87,6 +87,9 @@ public:
     int param (int index) const noexcept;
     // n ≤ 4096 frames, interleaved; in and out may be the same buffer
     void render (const float* in, float* out, int n) noexcept;
+    // round 190zk: render of n frames of zeros at rest (core/FxSleep.h: line at +0, gains at their targets): only the
+    // voices' LFO phases and the write position move, as render moves them
+    void rest (int n) noexcept;
 
 private:
     struct Impl;
@@ -122,6 +125,9 @@ public:
     void enable() noexcept; // FL's "enabled" notification: delay lines cleared, LFO restarted, feedback at 0
     int param (int index) const noexcept;
     void render (const float* in, float* out, int n) noexcept; // interleaved stereo; in may equal out
+    // round 190zk: render of n frames of zeros with the lines and the damped feedback at +0 (core/FxSleep.h): only the
+    // two LFO phases and the write index move, as render moves them
+    void rest (int n) noexcept;
 
 private:
     struct Impl;

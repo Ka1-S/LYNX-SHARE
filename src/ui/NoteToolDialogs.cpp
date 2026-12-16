@@ -1021,7 +1021,7 @@ private:
                 add ({ Control::slider, tr ("Octave"), 2.0, 7.0, 1.0, 4.0, [] (double v) { return "C" + juce::String (juce::roundToInt (v)); } });
                 add ({ Control::choice, tr ("Rhythm"), 0, 0, 1, 0, {}, rhythms });
                 add ({ Control::toggle, tr ("Bass note"), 0, 1, 1, 1 });
-                add ({ Control::toggle, tr ("Smooth voicing"), 0, 1, 1, 1 });
+                add ({ Control::toggle, tr ("Smooth voicing"), 0, 1, 1, 0 }); // (round 190zk-C: off = FL's render law, FL-exact)
                 // FL's MidiLearnCheckBox (round 190kd, coverage prtools-0117): the selected chord is replaced by the next
                 // chord played on a MIDI controller (or the typing keyboard)
                 add ({ Control::toggle, tr ("Learn from MIDI input"), 0, 1, 1, 0 });
@@ -1031,6 +1031,15 @@ private:
                     next.indent = 16;
                     add (std::move (next));
                 }
+                // FL's OneNotePreviewCheckBox (round 190zk-C): "Play notes from C5 to preview chords"
+                add ({ Control::toggle, tr ("One note preview"), 0, 1, 1, 0 });
+                // FL's Advanced tab (round 190zk-C, REA chordtool2-spec §3): the knobs LYNX's generator honours, FL's names
+                add ({ Control::slider, tr ("Chord repeats"), 0.0, 1.0, 0.01, 0.5, percent });                                // 14
+                add ({ Control::slider, tr ("Extensions: frequency"), 0.0, 1.0, 0.01, 0.5, percent });                        // 15
+                add ({ Control::slider, tr ("Looping bias"), 0.0, 1.0, 0.01, 0.0, percent });                                 // 16
+                add ({ Control::choice, tr ("Extensions: max per chord"), 0, 1, 1, 1, {}, { "1", "2" } });                   // 17
+                add ({ Control::choice, tr ("Lengths per loop"), 0, 3, 1, 2, {}, { "1", "2", "4", "8" } });                 // 18
+                add ({ Control::toggle, tr ("Fix generate seed"), 0, 1, 1, 0 });                                            // 19
                 // the strip follows the options (FL: Key tab, Count, Length with Rescale, Octave with Transpose)
                 controls[0].onChange = [this] { applyKeyFromControls(); };
                 controls[1].onChange = [this] { applyKeyFromControls(); };
@@ -1049,6 +1058,8 @@ private:
                 controls[4].onChange = [this] {
                     chordstrip::setCount (chordState.strip, intValue (4), chordLength(), chordGenOptions());
                     syncChordText();
+                    if (stripView != nullptr)
+                        stripView->remember(); // (round 190zk-C)
                 };
                 controls[5].onChange = [this] { chordState.adventure = (float) value (5); };
                 controls[6].onChange = [this] {
@@ -1068,6 +1079,12 @@ private:
                         setValue (11, 0);
                 };
                 controls[12].onChange = [this] { chordState.autoLearnNext = on (12); };
+                controls[13].onChange = [this] {
+                    if (stripView != nullptr)
+                        stripView->setOneNotePreview (on (13));
+                };
+                for (int k = 14; k <= 19; ++k)
+                    controls[(std::size_t) k].onChange = [this] { readAdvanced(); };
                 break;
             }
         }
@@ -1082,9 +1099,23 @@ private:
         return l < 2 ? (std::int64_t) ppq * lengths[l] : meter.bar() * (l == 2 ? 1 : 2);
     }
 
+    // (round 190zk-C) FL's Advanced knobs from the dialog's rows
+    void readAdvanced()
+    {
+        static const int loops[] = { 1, 2, 4, 8 };
+        auto& a = chordState.advanced;
+        a.repeats = (float) value (14);
+        a.extensions = (float) value (15);
+        a.loopBias = (float) value (16);
+        a.maxExtensions = juce::jlimit (0, 1, intValue (17)) + 1;
+        a.loopLength = loops[juce::jlimit (0, 3, intValue (18))];
+        a.fixSeed = on (19);
+    }
+
     chordstrip::GenerateOptions chordGenOptions() const
     {
         chordstrip::GenerateOptions o;
+        o.advanced = chordState.advanced;
         o.mode = chordState.mode;
         o.adventure = chordState.adventure;
         o.seed = chordState.seed;
@@ -1149,6 +1180,11 @@ private:
             chordState.snapBlocks.insert (block);
             preview();
         };
+        stripView->onUndo = [this] { // (round 190zk-C: the strip's own undo / redo put a progression back)
+            syncChordText();
+            preview();
+        };
+        stripView->remember();
         addAndMakeVisible (*stripView);
     }
 
@@ -1185,7 +1221,10 @@ private:
             setValue (4, (double) chords->size());
         }
         if (stripView != nullptr)
+        {
+            stripView->remember(); // (round 190zk-C)
             stripView->repaint();
+        }
     }
 
     // the progression field shows the blocks (FL's "Get current progression")
@@ -1201,8 +1240,11 @@ private:
     // FL's Generate: the chosen mode on every unlocked block
     void generateChords()
     {
-        ++chordState.seed;
-        ++seed;
+        if (! chordState.advanced.fixSeed) // (FL's Fix generate seed: the knobs change the result, not a new draw)
+        {
+            ++chordState.seed;
+            ++seed;
+        }
         chordState.adventure = (float) value (5);
         chordstrip::generate (chordState.strip, existingNotes, chordGenOptions());
         setValue (0, chordState.strip.tonic);
@@ -1210,6 +1252,8 @@ private:
         chordState.snapBlocks.clear();
         syncChordText();
         preview();
+        if (stripView != nullptr)
+            stripView->remember(); // (round 190zk-C: the strip's own undo)
     }
 
 public:

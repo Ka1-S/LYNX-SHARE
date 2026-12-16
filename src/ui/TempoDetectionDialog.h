@@ -25,6 +25,14 @@ struct TempoDetectionRequest
 
 void showTempoDetectionDialog (TempoDetectionRequest request);
 
+// Round 190zk-C (ledger D-tempoDetect:4.0:ca8e89; LYNX extra "playlist.tempoBeatPreview", on: visual only): under the
+// dialog's text, the sample's waveform with the beats the estimate gives (beat 0 at the sample's start, as the sync
+// stretches it; bars brighter); pointing at a button with a tempo shows that tempo's beats. FL's dialog has no picture.
+namespace tempopreview
+{
+inline bool shown = true;
+}
+
 // --flfixshot: the dialog's content (title, text, buttons) without a window; `pressButton` (the shot route) runs button
 // `index` of it as a click would (the typed ones excepted) and returns its text
 std::unique_ptr<juce::Component> makeTempoDetectionPanel (TempoDetectionRequest request);

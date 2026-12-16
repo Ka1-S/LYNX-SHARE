@@ -1126,6 +1126,9 @@ struct Engine::Impl
     float sr = 44100.0f, invSr = 1.0f / 44100.0f, bpm = 120.0f;
     float smoothK = 0.0f, limUp = 0.0f, limDown = 0.0f, twoPiOverSr = 0.0f;
     std::array<Voice, kVoices> voices;
+    // round 190zk (A-LiveSampler, silence): false once a scan found no voice playing; only initVoice starts a voice, so
+    // until it runs again none is (the 256-voice scan of every idle() call cost ~10 000 instructions a block)
+    bool maybeActive = true;
     LfoState progLfo[2];
     DelayFx delayFx;
     ChorusFx chorusFx;
@@ -1218,6 +1221,7 @@ struct Engine::Impl
         v.lfo[1] = keep[1];
         v.la = la; v.lb = lb; v.va = va; v.vb = vb;
         v.start = true;
+        maybeActive = true; // (round 190zk: Engine::active() scans again)
         v.zone = zi;
         v.prevNote = lastNote;
         v.note = note;
@@ -2027,9 +2031,12 @@ void Engine::reset()
 
 bool Engine::active() const
 {
+    if (! d->maybeActive)
+        return false;
     for (const auto& v : d->voices)
         if (v.playing())
             return true;
+    d->maybeActive = false;
     return false;
 }
 

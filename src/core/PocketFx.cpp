@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 // FL Studio Mobile's laws, read in round 188h (REA_rodada182c.md "F5 effects, round 188h", with the addresses).
@@ -33,6 +35,7 @@ public:
     {
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
         dcCoef = (float) (220.5 / fs);
+        restGuard.prepare (fs); // round 190zk
         reset();
     }
     void reset() noexcept override
@@ -40,10 +43,21 @@ public:
         hold = 0.0f;
         held = { 0.0f, 0.0f };
         dc = { 0.0f, 0.0f };
+        restGuard.reset(); // round 190zk
     }
+    // Round 190zk (exact sleep, core/FxSleep.h): with zeros in, every sample shapes the same +0 + Bias, so what the
+    // effect holds is a constant and its output (× Gain, minus the DC follower when Bias is on) is +0 only once that
+    // follower sits on it; the sample-and-hold counter keeps counting, and with a Bias the follower keeps its step.
+    // A skipped block runs both with process()'s operations (rest).
     void process (float* left, float* right, int n, const EffectParams& p, double) noexcept override
     {
         update (p);
+        fxsleep::Pass restPass (restGuard, left, right != nullptr ? right : left, n, p, 0.0); // (mono: the left twice)
+        if (restPass.skip())
+        {
+            rest (n);
+            return;
+        }
         for (int i = 0; i < n; ++i)
         {
             float l = left[i], r = right != nullptr ? right[i] : left[i];
@@ -76,6 +90,30 @@ public:
     }
 
 private:
+    // round 190zk: process() of n samples of zeros without the audio: the hold counter, what is held (the shape of
+    // +0 + Bias) and the DC follower
+    void rest (int n) noexcept
+    {
+        float hl = 0.0f, hr = 0.0f;
+        bool shaped = false;
+        for (int i = 0; i < n; ++i)
+        {
+            if (! (hold > 0.0f))
+            {
+                if (! shaped)
+                    hl = shape (0.0f + bias, 0), hr = shape (0.0f + bias, 1), shaped = true;
+                held = { hl, hr };
+                hold += crush;
+            }
+            const auto l = held[0] * gain, r = held[1] * gain;
+            hold -= 1.0f;
+            if (bias != 0.0f)
+            {
+                dc[0] = (l - dc[0]) * dcCoef + dc[0];
+                dc[1] = (r - dc[1]) * dcCoef + dc[1];
+            }
+        }
+    }
     float shape (float x, int side) const noexcept
     {
         switch (kind)
@@ -138,6 +176,7 @@ private:
     float k[2] {}, g[2] { 1.0f, 1.0f }, crush = 1.0f, gain = 1.0f, bias = 0.0f;
     float hold = 0.0f;
     std::array<float, 2> held {}, dc {};
+    fxsleep::Guard restGuard; // round 190zk
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -342,6 +381,7 @@ public:
     void prepare (double sampleRate) noexcept override
     {
         fs = sampleRate > 0.0 ? sampleRate : 44100.0;
+        restGuard.prepare (fs); // round 190zk
         reset();
     }
     void reset() noexcept override
@@ -353,6 +393,7 @@ public:
         env = 0.0f;
         holdCount = 0;
         gPrev = 0.0f;
+        restGuard.reset(); // round 190zk
     }
     // the output is the ring's oldest sample, 255 samples late; FLM reports the ring's 256 and FL compensates that, so in
     // FL the gate plays 1 sample early (FL's render of the factory preset nulls 1 sample before LYNX's 255). Engine
@@ -371,6 +412,18 @@ public:
         const auto floor = std::pow (10.0f, std::abs (m) * -60.0f * 0.05f);
         const auto invert = m < 0.0f;
         const auto holdN = (int) (p[7] * (float) fs);
+        // Round 190zk (exact sleep, core/FxSleep.h): a closed gate with its envelope at 0, no hold running and its gain
+        // glide at its fixed point (still) moves nothing in a block of zeros but the ring position: the rings hold the
+        // +0s they were given, each wrap measures −60 dB (never over the threshold, 66v − 60 >= −60), and each output
+        // is gain · +0. A skipped block moves only the position (the guard is woken while the gate is not still).
+        if (! still (thr, cr, floor, invert))
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, left, right != nullptr ? right : left, n, p, 0.0); // (mono: the left twice)
+        if (restPass.skip())
+        {
+            w = (w + n) & (ring - 1);
+            return;
+        }
         for (int i = 0; i < n; ++i)
         {
             if (holdCount != 0)
@@ -408,11 +461,7 @@ public:
                     env = std::max (env - rDec, 0.0f);
                 curve = cr;
             }
-            auto g = curve > 0.0f ? curve * table (expo, env) + (1.0f - curve) * env : (1.0f + curve) * env - curve * table (logc, env);
-            if (invert)
-                g = 1.0f - g;
-            auto gain = (1.0f - floor) * g + floor;
-            gain = gain * 0.1f + gPrev * 0.9f;
+            const auto gain = glided (env, curve, invert, floor);
             gPrev = gain;
             left[i] = gain * ringL[(std::size_t) w];
             if (right != nullptr)
@@ -422,6 +471,26 @@ public:
 
 private:
     static constexpr int ring = 256;
+    // the gain of one sample from the envelope and the curve of its direction, glided from the last one
+    float glided (float e, float curve, bool invert, float floor) const noexcept
+    {
+        auto g = curve > 0.0f ? curve * table (expo, e) + (1.0f - curve) * e : (1.0f + curve) * e - curve * table (logc, e);
+        if (invert)
+            g = 1.0f - g;
+        auto gain = (1.0f - floor) * g + floor;
+        return gain * 0.1f + gPrev * 0.9f;
+    }
+    // round 190zk: closed, envelope 0, no hold, and the gain glide where a closed sample leaves it
+    bool still (float thr, float cr, float floor, bool invert) const noexcept
+    {
+        if (open || armed || holdCount != 0 || env != 0.0f || -60.0f > thr) // (−60 dB: the level of a ring of zeros)
+            return false;
+        const auto g = glided (env, cr, invert, floor);
+        std::uint32_t a, b;
+        std::memcpy (&a, &g, 4);
+        std::memcpy (&b, &gPrev, 4);
+        return a == b;
+    }
     static float level (const std::array<float, ring>& r) noexcept
     {
         float s[4] {};
@@ -450,6 +519,7 @@ private:
     int w = 0, holdCount = 0;
     bool open = false, armed = false, reportsRing = false;
     float env = 0.0f, gPrev = 0.0f;
+    fxsleep::Guard restGuard; // round 190zk
 };
 // ---------------------------------------------------------------------------------------------------------------
 // Trance Delay (FLM module 16): a tempo-synced delay of a whole number of samples (1/4, 3/8, 1/2, 3/4 or 1 beat,

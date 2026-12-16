@@ -6,14 +6,42 @@ namespace
 class CorrodeFx final : public Effect
 {
 public:
-    void prepare (double rate) noexcept override { engine.prepare (rate); }
-    void reset() noexcept override { engine.reset(); }
+    void prepare (double rate) noexcept override
+    {
+        engine.prepare (rate);
+        restGuard.prepare (rate); // round 190zk
+        zeroRun = 0;
+    }
+    void reset() noexcept override
+    {
+        engine.reset();
+        restGuard.reset(); // round 190zk
+        zeroRun = 0;
+    }
     int latencySamples() const noexcept override { return engine.latency(); }
     void setEngineRev (int rev) noexcept override { engine.setRevision (rev); } // (round 190yu: the sinc read from 18)
-    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override { engine.process (l, r, n, p.data()); }
+    // Round 190zk (exact sleep, core/FxSleep.h): asleep in silence, bit for bit. A skipped block carries the noise, the
+    // glide, the phase and the write position on (corrode::Engine::rest); after sound the lines hold zeros again once a
+    // whole line's length of zeros has gone in, and the device is back at rest (Guard::rested)
+    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
+    {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0);
+        if (restPass.skip())
+        {
+            engine.rest (n, p.data());
+            return;
+        }
+        const auto silentIn = fxsleep::zeros (l, r, n);
+        engine.process (l, r, n, p.data());
+        zeroRun = silentIn ? zeroRun + n : 0;
+        if (zeroRun >= corrode::Engine::lineSize())
+            restGuard.rested();
+    }
 
 private:
     corrode::Engine engine;
+    fxsleep::Guard restGuard;
+    long long zeroRun = 0; // zeros in since the last sound (samples)
 };
 } // namespace
 
@@ -184,11 +212,33 @@ namespace
 {
 class TimeprismFx final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
+
 public:
-    void prepare (double rate) noexcept override { engine.prepare (rate); }
-    void reset() noexcept override { engine.reset(); }
+    void prepare (double rate) noexcept override
+    {
+        restGuard.prepare (rate); // round 190zk
+        engine.prepare (rate);
+    }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190zk
+        engine.reset();
+    }
     int latencySamples() const noexcept override { return engine.latency(); }
-    void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override { engine.process (l, r, n, p.data(), bpm); }
+    // Round 190zk: asleep in silence, bit for bit — a skipped block moves only what moves with time
+    // (timeprism::Engine::rest); settings where the freezer would read a zero's sign or start a freeze run every block
+    // (timeprism::Engine::restable). Only a fresh device sleeps: after sound the delay's ring keeps its echoes.
+    void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
+    {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, bpm);
+        if (restPass.skip() && engine.restable (p.data()))
+        {
+            engine.rest (n, p.data());
+            return;
+        }
+        engine.process (l, r, n, p.data(), bpm);
+    }
 
 private:
     timeprism::Engine engine;
@@ -196,11 +246,33 @@ private:
 
 class HarmoniaFx final : public Effect
 {
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h
+
 public:
-    void prepare (double rate) noexcept override { engine.prepare (rate); }
-    void reset() noexcept override { engine.reset(); }
+    void prepare (double rate) noexcept override
+    {
+        restGuard.prepare (rate); // round 190zk
+        engine.prepare (rate);
+    }
+    void reset() noexcept override
+    {
+        restGuard.reset(); // round 190zk
+        engine.reset();
+    }
     int latencySamples() const noexcept override { return engine.latency(); }
-    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override { engine.process (l, r, n, p.data()); }
+    // Round 190zk: asleep in silence, bit for bit — a skipped block turns the partials' rotators and runs the analysis'
+    // clock as process() would (harmonia::Engine::rest). Only a fresh device sleeps: after sound the partials' amplitudes
+    // stop at ~6e-36 (their glide step flushes to zero first), so the output never comes back to exact zeros.
+    void process (float* l, float* r, int n, const EffectParams& p, double) noexcept override
+    {
+        fxsleep::Pass restPass (restGuard, l, r, n, p, 0.0);
+        if (restPass.skip())
+        {
+            engine.rest (n, p.data());
+            return;
+        }
+        engine.process (l, r, n, p.data());
+    }
 
 private:
     harmonia::Engine engine;

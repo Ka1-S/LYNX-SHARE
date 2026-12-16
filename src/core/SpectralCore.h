@@ -129,6 +129,19 @@ public:
     int bins() const noexcept { return size / 2 + 1; }
     int latency() const noexcept { return size; }
 
+    // Round 190zk (exact sleep, core/FxSleep.h): n samples through process() of an Stft whose input ring and output
+    // accumulator hold nothing but zeros and whose input stays zeros (its owner's proof): the frames would transform
+    // zeros into zeros (sums and products of ±0) and overlap-add them onto +0, which stays +0, so only the ring
+    // positions and the hop counter move, as process() moves them. Returns the number of frames process() would have run.
+    int skip (int n) noexcept
+    {
+        fill = (int) (((std::int64_t) fill + n) % size);
+        readPos = (int) (((std::int64_t) readPos + n) % ((std::int64_t) size * 2));
+        const auto t = (std::int64_t) sinceHop + n;
+        sinceHop = (int) (t % hop);
+        return (int) (t / hop);
+    }
+
     // processes n samples in place; onFrame (cpx* left, cpx* right) edits the half spectra
     template <typename F>
     void process (float* l, float* r, int n, F&& onFrame) noexcept

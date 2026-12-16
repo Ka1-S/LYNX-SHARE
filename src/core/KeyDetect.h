@@ -11,6 +11,7 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 
 #include "core/AudioFeatures.h"
 #include "core/KeyFollow.h"
@@ -59,4 +60,37 @@ const std::array<double, 12>& profileMinor (Profile p);
 
 // The key detector's answer in keyfollow's form (correlation, margin, chroma; the key even when not sure).
 keyfollow::Detection asDetection (const Result& r);
+
+// --- round 190zk-C (ledger D-keyDetect:4.0:b54724): the keys a listener would also consider -----------------------------
+// A profile detector's errors are mostly the keys next to the answer (the MIREX key score gives them partial credit for
+// that reason): the relative key (the same notes), the fifth above and below (one note apart) and the parallel key (the
+// same root). `alternatives` lists those of `shown` (the key the panel shows: the detector's, or the loop detector's) in
+// the order the detector's correlations rank them, at most `count`, each with its correlation and how close it came to
+// the shown key's (1 = as likely, 0 = `spread` or more below it). A result without a key (or without scores) gives none.
+enum class Relation { relative, fifthUp, fifthDown, parallel };
+struct Alternative
+{
+    keyfollow::LoopKey key;
+    Relation relation = Relation::relative;
+    float correlation = 0.0f;
+    float closeness = 0.0f; // 0..1
+};
+std::vector<Alternative> alternatives (const Result& r, const keyfollow::LoopKey& shown, int count = 2, float spread = 0.25f);
+// "relative", "fifth up", "fifth down", "parallel" (English; the UI translates them)
+const char* relationName (Relation relation) noexcept;
+// The key of `relation` to `key` (C major: relative A minor, fifth up G major, fifth down F major, parallel C minor)
+keyfollow::LoopKey related (const keyfollow::LoopKey& key, Relation relation) noexcept;
+
+// Round 190zk-C (ledger D-analyseSample:4.0:50b43f): the key per section of a longer recording, to check whether it
+// changes (a modulation, a bridge). Sections of `sectionSeconds` (the last one takes the rest when it is shorter than
+// half of that); each reads the detector on its own audio. Fewer than two sections: none.
+struct Section
+{
+    double start = 0.0, seconds = 0.0;
+    std::optional<keyfollow::LoopKey> key; // nullopt: no pitched content there
+    float confidence = 0.0f;
+    bool sure = false;
+};
+std::vector<Section> sections (const features::Mono& audio, double sectionSeconds = 20.0, const Options& options = {},
+                               const features::Cancelled& cancelled = {});
 } // namespace lynx::keydetect

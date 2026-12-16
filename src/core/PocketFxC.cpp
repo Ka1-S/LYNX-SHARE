@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 #include "core/Denormals.h"
 #include "core/PocketGrid.h"
@@ -29,6 +31,12 @@ std::string format (const char* fmt, double v)
 std::string base (float v) { return format ("%.0f", (double) (int) (v * 100.0f)); } // FLM's own text for a plain knob
 std::string hzText (double hz) { return hz >= 1000.0 ? format ("%.2f kHz", hz * 0.001) : format ("%.1f Hz", hz); }
 float flush (float x) noexcept { return x > -1e-9f && x < 1e-9f ? 0.0f : x; }
+std::uint32_t bitsOf (float x) noexcept // (round 190zk)
+{
+    std::uint32_t u;
+    std::memcpy (&u, &x, 4);
+    return u;
+}
 double frac (double x) noexcept { return x - std::floor (x); }
 
 // =================================================================================================================
@@ -283,6 +291,26 @@ public:
             s.ys = a * s.ys + (1.0f - a) * s.y;
         }
     }
+    // round 190zk: whether tick (k) would leave every smoothed value of curve k as it is (each at its fixed point)
+    bool still (int k) const noexcept
+    {
+        if (k == 2)
+        {
+            for (std::size_t i = 0; i < crossT.size(); ++i)
+                if (bitsOf ((1.0f - a) * crossT[i] + a * crossS[i]) != bitsOf (crossS[i]))
+                    return false;
+            return true;
+        }
+        if (k == 5)
+        {
+            for (std::size_t i = 0; i < rectT.size(); ++i)
+                if (bitsOf ((1.0f - a) * rectT[i] + a * rectS[i]) != bitsOf (rectS[i]))
+                    return false;
+            return true;
+        }
+        const auto& s = simple[(std::size_t) k];
+        return bitsOf (a * s.xs + (1.0f - a) * s.x) == bitsOf (s.xs) && bitsOf (a * s.ys + (1.0f - a) * s.y) == bitsOf (s.ys);
+    }
     float process (int k, float x) const noexcept
     {
         const auto& s = simple[(std::size_t) k];
@@ -369,21 +397,41 @@ public:
         }
         first = true;
         grid.reset();
+        restGuard.prepare (fs); // round 190zk
     }
     void reset() noexcept override
     {
         // the transport's reset is FLM's sample-rate call: only the first-block flag (filter and EQ states stay)
         first = true;
         grid.reset();
+        restGuard.reset(); // round 190zk
     }
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / (double) ppq; }
 
+    // Round 190zk (exact sleep, core/FxSleep.h). A block of zeros moves nothing but the tick grid, the LFO phase and
+    // the auto-gain followers when, at its start, everything else stands (still()): every control smoother and the
+    // curve's own smoothing at their fixed points (a·s + (1 − a)·t gives s back, bit for bit), the LFO's depth to X / Y
+    // at 0 (so X and Y, and the curve, are constants), the DC blocker's output +0 with its input memory equal to the
+    // curve's output for the (+0 − spread, +0 + spread) the shaper then gets (so it adds +0 again), and the cut filters'
+    // and EQ's memories +0 (their +0 inputs keep them there: each step ends in flush). Then the curve's DC, the
+    // filters and the output (√mix · +0 + √(1 − mix) · +0) repeat exactly. A skipped block carries on the grid, the LFO
+    // (its per-sample phase step, and its last value) and the auto-gain's two followers, with run()'s operations
+    // (rest()). Otherwise the guard is woken each block (it never skips, only tracks sound). The module keeps its
+    // filters over reset(): only a new effect is clean (FreshOnly).
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
         if (right == nullptr)
             return;
         ScopedFlushDenormals ftz;
         setParams (p);
+        if (! still())
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, left, right, n, p, bpm);
+        if (restPass.skip())
+        {
+            rest (n, bpm);
+            return;
+        }
         // FL calls a hosted FLM module once per song tick (1/96 beat): the LFO, X / Y and the auto-gain level are read
         // once per call (core/PocketGrid.h)
         const auto block = grid.begin (songBeats, bpm, fs, n);
@@ -415,6 +463,79 @@ private:
         smoothers
     };
     static constexpr int maxFrames = 2048;
+
+    // round 190zk: see process()
+    bool still() const noexcept
+    {
+        if (first || shape < 0 || shape >= Shapes::count)
+            return false;
+        for (int k = 0; k < smoothers; ++k)
+            if (bitsOf (a * sm[(std::size_t) k].s + (1.0f - a) * target[(std::size_t) k]) != bitsOf (sm[(std::size_t) k].s))
+                return false;
+        if (sm[sLfoX].s != 0.0f || sm[sLfoY].s != 0.0f || ! shapes.still (shape))
+            return false;
+        auto zero4 = [] (const std::array<float, 2>& p, const std::array<float, 2>& q, const std::array<float, 2>& r,
+                         const std::array<float, 2>& t) {
+            return (bitsOf (p[0]) | bitsOf (p[1]) | bitsOf (q[0]) | bitsOf (q[1]) | bitsOf (r[0]) | bitsOf (r[1]) | bitsOf (t[0])
+                    | bitsOf (t[1]))
+                   == 0;
+        };
+        if (! zero4 (hc.x1, hc.x2, hc.y1, hc.y2) || ! zero4 (lc.x1, lc.x2, lc.y1, lc.y2))
+            return false;
+        for (const auto& e : eq)
+            if (! zero4 (e.x1, e.x2, e.y1, e.y2))
+                return false;
+        if ((bitsOf (dcY[0]) | bitsOf (dcY[1])) != 0)
+            return false;
+        const auto sp = sm[sSpread].s; // (the cut filters give +0, and g · +0 is +0)
+        return bitsOf (shapes.process (shape, 0.0f - sp)) == bitsOf (dcX[0]) && bitsOf (shapes.process (shape, 0.0f + sp)) == bitsOf (dcX[1]);
+    }
+
+    // round 190zk: a skipped block, cut on the tick grid as process() cuts it
+    void rest (int n, double bpm) noexcept
+    {
+        const auto block = grid.begin (songBeats, bpm, fs, n);
+        block.forEach ([&] (int, int m, double beats, bool continuing) {
+            for (int done = 0; done < m;)
+            {
+                const auto k = std::min (m - done, maxFrames);
+                restRun (k, done == 0 ? beats : -1.0, continuing || done > 0, bpm);
+                done += k;
+            }
+        });
+    }
+
+    // round 190zk: what run() moves in a still state, with its operations: the LFO's phase per sample (and its value
+    // at the last sample, which run() leaves in lfoOut) and the auto-gain followers (their target is +0: no input)
+    void restRun (int m, double beats, bool continuing, double bpm) noexcept
+    {
+        double inc = (double) freeHz / fs;
+        if (sync)
+        {
+            const auto t = syncBeats * 60.0 / bpm;
+            inc = t > 0.0 && bpm > 0.0 ? 1.0 / (t * fs) : 0.0;
+            if (beats >= 0.0 && ! continuing && syncBeats > 0.0)
+                ph = frac (beats / syncBeats);
+        }
+        double q = 0.0;
+        for (int i = 0; i < m; ++i)
+        {
+            q = frac (ph);
+            ph = frac (ph + inc);
+        }
+        if (m > 0)
+            lfoOut = wave == 0 ? (float) std::sin (twoPi * q) : wave == 1 ? (float) (2.0 * q - 1.0) : (q > 0.5 ? 1.0f : -1.0f);
+        const auto rmsIn = std::sqrt (0.0f / (float) m) + std::sqrt (0.0f / (float) m);
+        const auto rmsOut = 0.5f * (std::sqrt (0.0f / (float) m) + std::sqrt (0.0f / (float) m));
+        const auto agTarget = (rmsIn / std::max (0.06309573f, rmsOut)) * 0.5f;
+        for (int i = 0; i < m; ++i)
+        {
+            auto v = 1.0f;
+            if (autoGain)
+                v = ag1 = aAuto * ag1 + (1.0f - aAuto) * agTarget;
+            ag2 = a * ag2 + (1.0f - a) * v;
+        }
+    }
 
     void setParams (const EffectParams& p) noexcept
     {
@@ -569,6 +690,7 @@ private:
     std::array<float, 2> dcX {}, dcY {};
     std::array<std::array<float, maxFrames>, 2> wet {};
     TickGrid grid;
+    fxsleep::Guard restGuard { fxsleep::Guard::FreshOnly {} }; // round 190zk
 };
 
 // =================================================================================================================

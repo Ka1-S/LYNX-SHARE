@@ -86,6 +86,15 @@ public:
     void process (const float* inL, const float* inR, float* outL, float* outR, int n, bool sidechain = false,
                   const float* scL = nullptr, const float* scR = nullptr);
     int latency() const;
+    // Round 190zk (H1): the effect's sleep in silence (core/FxSleep.h). Only for a clean engine (nothing but exact zeros
+    // heard since reset()) after a block of zeros was run with the same values and tempo: true when n more samples of
+    // zeros (main and side input) would leave the whole state as it is except its free counters, which are advanced here
+    // exactly as process() would (the write indexes, the Diffusion's random generator and crossfade, the Bounce's
+    // crossfade and glides, the Delay's time glide, the level glides, the detector's samples since its last trigger);
+    // the output of those samples is exact zeros. False changes nothing: the caller runs process() instead. part() and
+    // envelope() keep the last processed block's values (the caller replays its sends / envelope view itself).
+    bool rest (int n);
+    float restEnvelope() const;            // the detector's envelope e at rest (each sample of a rested block)
     // after process(): the transient (0) / sustain (1) part of the last block, after its tilt and section effect and
     // before its level and on switch (what FL sends to other mixer tracks); and the detector's envelope e per sample
     const float* part (int which, int channel) const;

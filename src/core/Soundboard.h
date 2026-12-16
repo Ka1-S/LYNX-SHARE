@@ -28,6 +28,8 @@
 #include <cmath>
 #include <complex>
 
+#include "core/Simd.h" // (round 190zk: the modes two lanes at a time)
+
 namespace lynx::soundboard
 {
 enum Param
@@ -246,11 +248,20 @@ public:
                     x = biquad (inFilter[(std::size_t) ch], filterC, x);
                 auto& bank = banks[(std::size_t) ch];
                 double acc = 0.0;
+                // round 190zk (CPU, the same bits): each mode's complex step pole · z + x in one register — the real part
+                // re·zr + (−(im·zi)) (= re·zr − im·zi), the imaginary im·... as the complex product's (re·zi + im·zr),
+                // x added to the real part only (the imaginary part + −0 keeps every bit); the sum in mode order as before
+                const auto xin = _mm_setr_pd (x, -0.0), negLo = _mm_setr_pd (-0.0, 0.0);
                 for (int k = 0; k < modes; ++k)
                 {
-                    auto& z = bank.state[(std::size_t) k];
-                    z = bank.pole[(std::size_t) k] * z + x;
-                    acc += bank.weight[(std::size_t) k] * z.imag();
+                    auto* zp = reinterpret_cast<double*> (&bank.state[(std::size_t) k]);
+                    const auto pz = _mm_loadu_pd (reinterpret_cast<const double*> (&bank.pole[(std::size_t) k]));
+                    const auto zz = _mm_loadu_pd (zp);
+                    const auto a = _mm_mul_pd (_mm_unpacklo_pd (pz, pz), zz);                                   // re·zr, re·zi
+                    const auto b = _mm_mul_pd (_mm_unpackhi_pd (pz, pz), _mm_shuffle_pd (zz, zz, 1));          // im·zi, im·zr
+                    const auto nz = _mm_add_pd (_mm_add_pd (a, _mm_xor_pd (b, negLo)), xin);
+                    _mm_storeu_pd (zp, nz);
+                    acc += bank.weight[(std::size_t) k] * _mm_cvtsd_f64 (_mm_unpackhi_pd (nz, nz));
                 }
                 wet[ch] = acc * outGain * fadeGain;
                 if (bleedGain > 0.0)

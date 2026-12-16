@@ -7,6 +7,7 @@
 #include "core/NativeCabinets.h"
 
 #include "core/Effects.h"
+#include "core/FxSleep.h"
 #include "core/IlFxKit.h"
 #include "core/IldspMath.h"
 
@@ -1273,6 +1274,29 @@ struct Engine::Impl
             R[i] = g * r;
         }
     }
+    // Round 190zk (H1): n samples of zeros as process() would run them, for an engine that has heard only exact zeros
+    // since its last prepare (the effect's reset() re-primes it: the pedals rebuilt, the DC, EQ and cabinet states
+    // cleared). Only without a pedal at work (none, or switched off, and none waiting for its reset): the DC high
+    // passes, the EQ bands and the cabinet's accumulators then hold +0 and see 0 (the cabinet adds h · 0, a zero, to
+    // +0), so the output is 0 · gain. What moves: the cabinet's position (+1 per sample over its taps; the shift of
+    // its accumulators moves zeros) and the two level glides, which must be at their fixed point. False: run process()
+    bool rest (int n) noexcept
+    {
+        if (n <= 0 || eqClear || inG < 0.0f || outG < 0.0f)
+            return false;
+        const auto still = [] (float t, float g) {
+            const float x = (t - g) * 0.00100000005f + g;
+            return std::memcmp (&x, &g, sizeof (float)) == 0;
+        };
+        if (! still (inT, inG) || ! still (outT, outG))
+            return false;
+        for (int b = 0; b < numBoxes; ++b)
+            if (box[b] && (box[b]->dirty || v[(std::size_t) (pBoxOn + b)] != 0.0f))
+                return false;
+        if (cab.taps > 0)
+            cab.pos = (int) (((long long) cab.pos + n) % cab.taps);
+        return true;
+    }
 };
 
 Engine::Engine() : impl (std::make_unique<Impl>()) {}
@@ -1290,6 +1314,7 @@ void Engine::process (float* left, float* right, int n) noexcept
     if (n > 0)
         impl->process (left, right, n);
 }
+bool Engine::rest (int n) noexcept { return impl->rest (n); }
 
 // ------------------------------------------------------------------------------------------------ state, parameters
 std::array<float, numParams> defaultValues() noexcept
@@ -1478,10 +1503,15 @@ public:
     {
         rate = sampleRate;
         primed = false;
+        restGuard.prepare (sampleRate); // round 190zk
     }
-    void reset() noexcept override { primed = false; }
+    void reset() noexcept override { primed = false; restGuard.reset(); /* round 190zk */ }
     void process (float* left, float* right, int n, const EffectParams& params, double) noexcept override
     {
+        // Round 190zk (H1): asleep in silence, bit for bit (core/FxSleep.h), while no pedal is at work (Engine::rest())
+        fxsleep::Pass restPass (restGuard, left, right, n, params, 0.0);
+        if (restPass.skip() && primed && engine.rest (n))
+            return;
         if (! primed)
         {
             for (int i = 0; i < numParams; ++i)
@@ -1506,6 +1536,7 @@ public:
 
 private:
     Engine engine;
+    fxsleep::Guard restGuard; // round 190zk: core/FxSleep.h (a reset re-primes the whole engine)
     std::array<float, numParams> last {};
     double rate = 44100.0;
     bool primed = false;

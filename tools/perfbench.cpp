@@ -46,6 +46,14 @@
 //   --firstblocks N (round 190xz) the wall time of each of the first N measured blocks
 //   --stoppedsleep  (round 190yp, M-idle) the renderer's sleep while stopped on (RackRenderer::setStoppedSleep), as the
 //                   app's live engine runs it (LYNX_STOPPED_SLEEP); with --stopped: the cost of an open, stopped project
+//   --editswap N[:kind] (round 190zk, audit M-pdcReplan 7ab162 / 31f7b4, issue #427) every N measured blocks the song is
+//                   published again as the live engine publishes an edit (RackState::build from the running snapshot,
+//                   movePdcLines on) and the renderer swaps to it before the block. kind: same (the song as it is: a clip
+//                   drag's snapshot, nothing structural; default), insert (an empty insert put in before insert 1, then
+//                   taken out again at the next swap: every insert moves) or channel (a silent channel put in first, then
+//                   taken out). Reports the calling thread's instructions of the blocks right after a swap against the
+//                   other blocks' (the audio side's cost of a publish) and the build's time; the output hash shows
+//                   whether the swaps changed the sound (same / insert / channel keep it: compare with a run without)
 
 #include <algorithm>
 #include <atomic>
@@ -91,6 +99,8 @@
 #include "core/LoadTrace.h"
 #include "core/Meters.h"
 #include "core/RackRenderer.h"
+#include "core/MixerOps.h" // (round 190zk: --editswap insert)
+#include "core/RackOps.h"  // (round 190zk: --editswap channel)
 #include "core/RenderAhead.h"
 #include "core/PerfProjects.h"
 #include "core/ShowcaseSong.h"
@@ -355,6 +365,8 @@ int main (int argc, char** argv)
     double seconds = 0.0, warmup = 0.0;
     double stoppedFirst = 0.0; // (round 190xz)
     int firstBlocks = 0;
+    int editSwap = 0;            // (round 190zk) --editswap N
+    std::string editKind = "same";
     bool offline = false, meters = true, stopped = scenario == "idle" || scenario == "afterstop", units = false, aheadMode = false, paced = false, appTransport = false,
          aheadAlways = false, correlation = false, stoppedSleep = false;
     std::vector<int> liveChannels;
@@ -391,6 +403,13 @@ int main (int argc, char** argv)
             stoppedFirst = std::max (0.0, std::atof (next()));
         else if (a == "--firstblocks")
             firstBlocks = std::max (0, std::atoi (next()));
+        else if (a == "--editswap") // (round 190zk)
+        {
+            const std::string v = next();
+            editSwap = std::max (0, std::atoi (v.c_str()));
+            if (const auto colon = v.find (':'); colon != std::string::npos)
+                editKind = v.substr (colon + 1);
+        }
         else if (a == "--units") // the renderer's own per-channel / per-slot CPU (as renderwav's LYNX_PROFILE)
             units = true;
         else if (a == "--ahead")
@@ -573,6 +592,25 @@ int main (int argc, char** argv)
         renderer->prepare (sampleRate, std::max (2048, blockSize));
         renderer->setProfiling (units);
         renderer->setStoppedSleep (stoppedSleep);
+        // round 190zk (--editswap): the two songs the publishes alternate between, the live engine's build settings, and
+        // the snapshots kept alive (the one playing and the one before it)
+        std::array<Song, 2> swapSongs;
+        RackState::Factories swapFactories;
+        std::unique_ptr<const RackState> swapNow, swapBefore;
+        int swaps = 0;
+        bool afterSwap = false;
+        std::vector<double> swapInstr, otherInstr, swapBuildMs;
+        if (editSwap > 0 && ! aheadMode)
+        {
+            swapSongs[0] = song;
+            swapSongs[1] = song;
+            if (editKind == "insert")
+                mixerops::insertTrack (swapSongs[1], 1);
+            else if (editKind == "channel")
+                insertChannel (swapSongs[1], 0, ChannelDef {});
+            swapFactories.samples = provider;
+            swapFactories.movePdcLines = true; // (AudioEngine: a live device's rebuild)
+        }
         auto bank = std::make_unique<MeterBank>();
         bank->correlationWanted.store (correlation, std::memory_order_relaxed); // (round 190ro; nothing reads them, so they stay wanted)
         const auto levels = std::getenv ("LYNX_PB_LEVELS") != nullptr; // (round 190of)
@@ -709,6 +747,20 @@ int main (int argc, char** argv)
                 if (pool != nullptr)
                     spikePool0 = pool->stats();
             }
+            if (editSwap > 0 && ! aheadMode && pos > 0 && (pos / (std::size_t) blockSize) % (std::size_t) editSwap == 0) // (round 190zk)
+            {
+                counter.pause();
+                ++swaps;
+                const auto b0 = std::chrono::steady_clock::now();
+                auto next = RackState::build (Song (swapSongs[(std::size_t) (swaps & 1)]), statePtr, sampleRate, swapFactories);
+                swapBuildMs.push_back (std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - b0).count());
+                swapBefore = std::move (swapNow);
+                swapNow = std::move (next);
+                statePtr = swapNow.get();
+                afterSwap = true;
+                counter.resume();
+            }
+            const auto blockInstr0 = editSwap > 0 ? counter.read() : 0;
             const auto c0 = cpuMs (clock);
             const auto w0 = std::chrono::steady_clock::now();
             pbCountingAllocs.store (true, std::memory_order_relaxed);
@@ -733,6 +785,12 @@ int main (int argc, char** argv)
                 tick += stopped ? 0.0 : step;
             }
             pbCountingAllocs.store (false, std::memory_order_relaxed);
+            if (editSwap > 0) // (round 190zk) the block's own instructions: right after a swap, or not
+            {
+                const auto blockInstr = (double) (counter.read() - blockInstr0);
+                (afterSwap ? swapInstr : otherInstr).push_back (blockInstr);
+                afterSwap = false;
+            }
             const auto spent = cpuMs (clock) - c0;
             const auto wallSpent = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - w0).count();
             // round 190y4 (P8): LYNX_PB_BLOCKLOG=<file>: every measured block of rep 0: its index, wall ms and the calling
@@ -825,6 +883,16 @@ int main (int argc, char** argv)
         }
         if (paced) // every thread's CPU, the render-ahead thread and the workers included (not the pacing's spin)
             used = cpuMs (CLOCK_PROCESS_CPUTIME_ID) - processCpu0 - spinMs;
+        if (editSwap > 0 && ! swapInstr.empty() && ! otherInstr.empty()) // (round 190zk) the audio side of a publish
+        {
+            auto sorted = [] (std::vector<double> v) { std::sort (v.begin(), v.end()); return v; };
+            const auto sw = sorted (swapInstr), ot = sorted (otherInstr), bm = sorted (swapBuildMs);
+            const auto med = ot[ot.size() / 2];
+            std::printf ("editswap %s: %d swaps; block after a swap: median %.0f instructions (%.2fx the other blocks' median %.0f), worst %.0f (%.2fx); "
+                         "other blocks' worst %.0f (%.2fx); swap build median %.2f ms, worst %.2f ms\n",
+                         editKind.c_str(), swaps, sw[sw.size() / 2], sw[sw.size() / 2] / std::max (1.0, med), med, sw.back(), sw.back() / std::max (1.0, med),
+                         ot.back(), ot.back() / std::max (1.0, med), bm[bm.size() / 2], bm.back());
+        }
         if (paced)
         {
             std::sort (callbackMs.begin(), callbackMs.end());

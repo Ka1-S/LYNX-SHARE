@@ -121,6 +121,11 @@ public:
     void processInterleaved (float* lr, int n) noexcept; // L, R pairs
     void setGains (int in, int mix, int out) noexcept;     // the module's controls 36…38 (FL's raw values)
     const ModuleState& state() const noexcept;
+    // Round 190zk (H1): the module's part of Engine::rest (DistructorFx.cpp)
+    bool restTest() const noexcept;
+    bool restChorus (int n) noexcept;
+    bool hasChorus() const noexcept;
+    void restDo (int n) noexcept;
 
 private:
     struct Impl;
@@ -139,6 +144,10 @@ public:
     // round 190zf: the third slot's chorus starts from the default plug-in's set-up (Module::setDefaultChorus); off by default
     void setDefaultChorus (bool on) noexcept;
     void process (float* left, float* right, int n) noexcept; // FL processes blocks of ≤ 512 frames
+    // Round 190zk (H1): the effect's sleep in silence: n samples of zeros when every module can rest (each has had only
+    // zeros in and out since it was made, its glides settled, nothing moving with time but what it carries on);
+    // false: nothing changed, run process()
+    bool rest (int n) noexcept;
     void reset();
     // the slot parameters (see effectParams) on the running engine: module gains and the clipper
     void setControls (const float* params) noexcept;

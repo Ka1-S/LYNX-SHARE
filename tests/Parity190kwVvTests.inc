@@ -72,6 +72,7 @@ TEST (parity190kw_vv_revision1_renders_as_the_base_commit_did)
     for (const auto& g : gold)
     {
         auto slot = makeEffectSlot (EffectKind::epochVerb);
+        slot.engineRev = 20; // (round 190zk: the base commit's revision; 22 leaves the law-1 tank offset out, by < -180 dB)
         slot.params[(std::size_t) verbs::epoch::revision] = 1.0f;
         slot.params[(std::size_t) verbs::epoch::loopLaw] = 0.0f;
         slot.params[(std::size_t) verbs::epoch::shortTrim] = 0.0f; // (rollup step 10: round 190ly's trim off too, as at the base commit)

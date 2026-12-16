@@ -1,4 +1,5 @@
 #include "core/TimeStretch.h"
+#include "core/SliceStretch.h" // round 190zk-C
 #include "core/WarpEngines.h"
 
 #include <cstdlib>
@@ -1196,6 +1197,10 @@ std::shared_ptr<SampleData> timeStretch (const SampleData& in, double ratio, Str
 {
     if (stretchdetail::cancelled()) // (round 190un: a newer render was asked for)
         return nullptr;
+    // round 190zk-C (revision 22): FL's Slice stretch / Slice map, rendered even at ratio 1 as FL does
+    if (options.flSliceMode == 3 || options.flSliceMode == 4)
+        if (auto sliced = slicestretch::render (in, ratio, options.flSliceMode))
+            return sliced;
     const auto frames = (long) in.frames();
     if (! stretchBakesPitch (method, options.modes))
         semitones = 0.0;
@@ -1419,6 +1424,14 @@ StretchOptions stretchOptionsOf (const SamplerSettings& sampler)
     return { sampler.warpModes, (double) sampler.stretchBeats };
 }
 
+StretchOptions stretchOptionsOf (const SamplerSettings& sampler, int engineRev)
+{
+    auto o = stretchOptionsOf (sampler);
+    if (engineRev >= 22 && (sampler.flStretchMode == 3 || sampler.flStretchMode == 4)) // (round 190zk-C, revision 22)
+        o.flSliceMode = sampler.flStretchMode;
+    return o;
+}
+
 std::string stretchOptionsKey (const StretchOptions& o, StretchMethod method)
 {
     const WarpModeSettings d;
@@ -1451,6 +1464,8 @@ std::string stretchOptionsKey (const StretchOptions& o, StretchMethod method)
         key += "|pro" + num (o.modes.proFormants) + "," + num (o.modes.proEnvelope);
     if (method == StretchMethod::complex && o.modes.complexTransients) // (round 190yt)
         key += "|tr";
+    if (o.flSliceMode == 3 || o.flSliceMode == 4) // (round 190zk-C: FL's Slice stretch / Slice map)
+        key += "|fls" + std::to_string (o.flSliceMode);
     return key;
 }
 } // namespace lynx

@@ -116,7 +116,104 @@ struct Line
         const auto c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
         return ((c3 * f + c2) * f + c1) * f + x0;
     }
+   #if LYNX_BIQUAD_SSE2
+    // Round 190zk (CPU, the same bits): readFrac at four delays at once (dA = lanes 0 / 1, dB = lanes 2 / 3): the same
+    // double and float operations as readFrac, lane by lane
+    __m128 readFrac4 (__m128d dA, __m128d dB) const noexcept
+    {
+        const auto iA = _mm_cvttpd_epi32 (dA), iB = _mm_cvttpd_epi32 (dB); // ((int) d: the low two ints of each)
+        const auto fA = _mm_cvtpd_ps (_mm_sub_pd (dA, _mm_cvtepi32_pd (iA))), fB = _mm_cvtpd_ps (_mm_sub_pd (dB, _mm_cvtepi32_pd (iB)));
+        const auto f = _mm_movelh_ps (fA, fB);
+        alignas (16) int iv[4];
+        _mm_store_si128 ((__m128i*) iv, _mm_unpacklo_epi64 (iA, iB));
+        alignas (16) float xm1[4], x0[4], x1[4], x2[4];
+        const auto* b = buf.data();
+        for (int k = 0; k < 4; ++k)
+        {
+            const auto base = pos - iv[k];
+            xm1[k] = b[(std::size_t) ((base + 1) & mask)];
+            x0[k] = b[(std::size_t) (base & mask)];
+            x1[k] = b[(std::size_t) ((base - 1) & mask)];
+            x2[k] = b[(std::size_t) ((base - 2) & mask)];
+        }
+        const auto m1 = _mm_load_ps (xm1), p0 = _mm_load_ps (x0), p1 = _mm_load_ps (x1), p2 = _mm_load_ps (x2);
+        const auto half = _mm_set1_ps (0.5f);
+        const auto c1 = _mm_mul_ps (half, _mm_sub_ps (p1, m1));
+        const auto c2 = _mm_sub_ps (_mm_add_ps (_mm_sub_ps (m1, _mm_mul_ps (_mm_set1_ps (2.5f), p0)), _mm_mul_ps (_mm_set1_ps (2.0f), p1)),
+                                    _mm_mul_ps (half, p2));
+        const auto c3 = _mm_add_ps (_mm_mul_ps (half, _mm_sub_ps (p2, m1)), _mm_mul_ps (_mm_set1_ps (1.5f), _mm_sub_ps (p0, p1)));
+        return _mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (c3, f), c2), f), c1), f), p0);
+    }
+   #endif
 };
+
+#if LYNX_BIQUAD_SSE2
+// Round 190zk (CPU, the same bits): readFrac of four lines at once (line k at its delay, lanes as Line::readFrac4)
+inline __m128 readFracLines4 (const Line* const* l, __m128d dA, __m128d dB) noexcept
+{
+    const auto iA = _mm_cvttpd_epi32 (dA), iB = _mm_cvttpd_epi32 (dB);
+    const auto f = _mm_movelh_ps (_mm_cvtpd_ps (_mm_sub_pd (dA, _mm_cvtepi32_pd (iA))), _mm_cvtpd_ps (_mm_sub_pd (dB, _mm_cvtepi32_pd (iB))));
+    alignas (16) int iv[4];
+    _mm_store_si128 ((__m128i*) iv, _mm_unpacklo_epi64 (iA, iB));
+    alignas (16) float xm1[4], x0[4], x1[4], x2[4];
+    for (int k = 0; k < 4; ++k)
+    {
+        const auto* b = l[k]->buf.data();
+        const auto mask = l[k]->mask, base = l[k]->pos - iv[k];
+        xm1[k] = b[(std::size_t) ((base + 1) & mask)];
+        x0[k] = b[(std::size_t) (base & mask)];
+        x1[k] = b[(std::size_t) ((base - 1) & mask)];
+        x2[k] = b[(std::size_t) ((base - 2) & mask)];
+    }
+    const auto m1 = _mm_load_ps (xm1), p0 = _mm_load_ps (x0), p1 = _mm_load_ps (x1), p2 = _mm_load_ps (x2);
+    const auto half = _mm_set1_ps (0.5f);
+    const auto c1 = _mm_mul_ps (half, _mm_sub_ps (p1, m1));
+    const auto c2 = _mm_sub_ps (_mm_add_ps (_mm_sub_ps (m1, _mm_mul_ps (_mm_set1_ps (2.5f), p0)), _mm_mul_ps (_mm_set1_ps (2.0f), p1)),
+                                _mm_mul_ps (half, p2));
+    const auto c3 = _mm_add_ps (_mm_mul_ps (half, _mm_sub_ps (p2, m1)), _mm_mul_ps (_mm_set1_ps (1.5f), _mm_sub_ps (p0, p1)));
+    return _mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (c3, f), c2), f), c1), f), p0);
+}
+// std::clamp (v, lo, hi) and std::max (lo, v) lane by lane, with their own comparisons (the same picks on ±0 too)
+inline __m128d clampPd (__m128d v, __m128d lo, __m128d hi) noexcept
+{
+    const auto below = _mm_cmplt_pd (v, lo), above = _mm_cmplt_pd (hi, v);
+    const auto r = _mm_or_pd (_mm_and_pd (below, lo), _mm_andnot_pd (below, v));
+    return _mm_or_pd (_mm_and_pd (above, _mm_andnot_pd (below, hi)), _mm_andnot_pd (_mm_andnot_pd (below, above), r));
+}
+inline __m128d maxPd (__m128d lo, __m128d v) noexcept
+{
+    const auto up = _mm_cmplt_pd (lo, v);
+    return _mm_or_pd (_mm_and_pd (up, v), _mm_andnot_pd (up, lo));
+}
+#endif
+
+// Round 190zk (CPU, the same bits): the modulated early taps' sum, Σ w[k] · line.readFrac (min (longest, d[k] + lfo[k & 3]))
+// in tap order from 0 — the reads four at a time (Line::readFrac4), the products and the sum as before
+template <int Taps>
+float modulatedTaps (const Line& line, const int* d, const float* w, const double* lfo, double longest) noexcept
+{
+    float er = 0.0f;
+   #if LYNX_BIQUAD_SSE2
+    const auto lim = _mm_set1_pd (longest);
+    const auto lfoA = _mm_loadu_pd (lfo), lfoB = _mm_loadu_pd (lfo + 2);
+    alignas (16) float prod[4];
+    for (int k = 0; k < Taps; k += 4)
+    {
+        const auto left = Taps - k;
+        const int d0 = d[k], d1 = left > 1 ? d[k + 1] : d0, d2 = left > 2 ? d[k + 2] : d0, d3 = left > 3 ? d[k + 3] : d0;
+        const auto dA = _mm_min_pd (_mm_add_pd (_mm_setr_pd ((double) d0, (double) d1), lfoA), lim);
+        const auto dB = _mm_min_pd (_mm_add_pd (_mm_setr_pd ((double) d2, (double) d3), lfoB), lim);
+        const auto ww = _mm_setr_ps (w[k], left > 1 ? w[k + 1] : 0.0f, left > 2 ? w[k + 2] : 0.0f, left > 3 ? w[k + 3] : 0.0f);
+        _mm_store_ps (prod, _mm_mul_ps (ww, line.readFrac4 (dA, dB)));
+        for (int q = 0; q < std::min (4, left); ++q)
+            er += prod[q];
+    }
+   #else
+    for (int k = 0; k < Taps; ++k)
+        er += w[k] * line.readFrac (std::min (longest, (double) d[k] + lfo[k & 3]));
+   #endif
+    return er;
+}
 
 // round 190ls: the dense tank's 32 lines in one buffer, frame-major (frame f holds every line's sample at f × 32 … f × 32 + 31):
 // every line has the same capacity and moves on one write position, so a sample's 32 writes are one contiguous store (measured
@@ -157,6 +254,7 @@ struct DenseBank
         std::copy (x, x + lines, buf.begin() + (std::ptrdiff_t) pos * lines);
         pos = (pos + 1) & mask;
     }
+    void skip (int n) noexcept { pos = (pos + n) & mask; } // (round 190zk: law 1's rest)
 };
 
 struct Allpass
@@ -488,6 +586,11 @@ struct Engine::Impl
     // round 190yp (exact sleep): law 1 has run since reset() — its tank takes a constant 1e-18 against denormals, so its
     // state never comes to rest and its output is never exact zeros (only law 0 may sleep)
     bool tinyHeard = false;
+    // Round 190zk (EffectSlot::engineRev 22): false = law 1's tank takes no 1e-18 offset. LYNX renders with flush-to-zero
+    // and denormals-are-zero (RackRenderer::process), so the offset kept nothing out of the denormal range there; without
+    // it a tank that has heard nothing holds exact zeros and its output is exact zeros, so law 1 may sleep (rest()) as
+    // law 0 does. true: the offset, as every revision before (projects saved before keep their samples)
+    bool tinyOn = true;
 
     // ---- law 1 (round 190bz) ----
     float shB0[loopShelves][lineCount] {}, shB1[loopShelves][lineCount] {}, shA1[loopShelves][lineCount] {}, shZ[loopShelves][lineCount] {};
@@ -1027,7 +1130,8 @@ struct Engine::Impl
     // (round 190wv: one copy per revision, so revision 6's loop is the one it was — no test per sample)
     void processLaw1 (float* L, float* R, int n, const Settings& s) noexcept
     {
-        tinyHeard = true; // (round 190yp)
+        if (tinyOn)
+            tinyHeard = true; // (round 190yp; round 190zk: only while the offset runs)
         if (fastMod)
             processLaw1Of<true> (L, R, n, s);
         else
@@ -1148,7 +1252,7 @@ struct Engine::Impl
         // 8-line tank: read at its 1 / √8, the levels of the front-ends hold)
         const auto denseNorm = (float) (1.0 / std::sqrt ((double) lineCount));
         constexpr float r2 = 0.70710678f; // (two inputs spread over four channels)
-        constexpr float tiny = 1.0e-18f; // keeps the recirculating states out of the denormal range
+        const float tiny = tinyOn ? 1.0e-18f : 0.0f; // keeps the recirculating states out of the denormal range (round 190zk: not from revision 22)
 
         // round 190yu (D4, CPU, bit-exact): the input side — pre-delay, early taps, input all-passes and the build-up taps —
         // never hears the tank, so each chunk of the block runs it first (pass 1: the recursive parts sample by sample, as
@@ -1200,8 +1304,7 @@ struct Engine::Impl
                         for (int q = 0; q < 4; ++q)
                             eLfo[q] = 0.5 * eModDepth * (1.0 + std::sin (eModPhase + 1.5707963267948966 * q + 0.9 * c));
                     const auto longest = (double) (raw[c].mask - 3);
-                    for (int k = 0; k < earlyTaps; ++k)
-                        er += eW[c][k] * raw[c].readFrac (std::min (longest, (double) eD[c][k] + eLfo[k & 3]));
+                    er = modulatedTaps<earlyTaps> (raw[c], eD[c], eW[c], eLfo, longest); // (round 190zk: as the loop it replaces)
                 }
                 else if (early != 0.0f || send != 0.0f)
                     for (int k = 0; k < earlyTaps; ++k)
@@ -1447,6 +1550,37 @@ struct Engine::Impl
             else
             {
                 float sOut[lineCount];
+               #if LYNX_BIQUAD_SSE2
+                // round 190zk (CPU, the same bits): the eight lines' glide, rotation and delay two lanes at a time, their
+                // reads four at a time (readFracLines4); each line's operations as the loop below, then its all-pass
+                {
+                    static_assert (lineCount == 8);
+                    alignas (16) double dl[lineCount];
+                    const auto depth = _mm_set1_pd (modDepth * 0.5), one = _mm_set1_pd (1.0), two = _mm_set1_pd (2.0);
+                    for (int i = 0; i < lineCount; i += 2)
+                    {
+                        const auto st = _mm_loadu_pd (step + i);
+                        auto len = _mm_loadu_pd (curLen + i);
+                        len = _mm_add_pd (len, clampPd (_mm_sub_pd (_mm_loadu_pd (target + i), len), _mm_xor_pd (st, _mm_set1_pd (-0.0)), st));
+                        _mm_storeu_pd (curLen + i, len);
+                        const auto lc = _mm_loadu_pd (lfoC + i), ls = _mm_loadu_pd (lfoS + i), rc = _mm_loadu_pd (lfoRc + i), rs = _mm_loadu_pd (lfoRs + i);
+                        const auto sn = _mm_add_pd (_mm_mul_pd (ls, rc), _mm_mul_pd (lc, rs));
+                        _mm_storeu_pd (lfoC + i, _mm_sub_pd (_mm_mul_pd (lc, rc), _mm_mul_pd (ls, rs)));
+                        _mm_storeu_pd (lfoS + i, sn);
+                        _mm_store_pd (dl + i, maxPd (two, _mm_sub_pd (len, _mm_mul_pd (depth, _mm_add_pd (one, sn)))));
+                    }
+                    if (s.lengthSpread > 0) // (round 190ie: the loop all-pass follows its gliding line)
+                        for (int i = 0; i < lineCount; ++i)
+                            loopAp[i].len = std::clamp ((int) (curLen[i] * loopApFraction), 1, loopAp[i].line.mask - 2);
+                    const Line* const lo4[4] { &lines[0], &lines[1], &lines[2], &lines[3] };
+                    const Line* const hi4[4] { &lines[4], &lines[5], &lines[6], &lines[7] };
+                    _mm_storeu_ps (sOut, readFracLines4 (lo4, _mm_load_pd (dl), _mm_load_pd (dl + 2)));
+                    _mm_storeu_ps (sOut + 4, readFracLines4 (hi4, _mm_load_pd (dl + 4), _mm_load_pd (dl + 6)));
+                    for (int i = 0; i < lineCount; ++i)
+                        if (apG[i] != 0.0f)
+                            sOut[i] = loopAp[i].process (sOut[i], apG[i]);
+                }
+               #else
                 for (int i = 0; i < lineCount; ++i)
                 {
                     curLen[i] += std::clamp (target[i] - curLen[i], -step[i], step[i]);
@@ -1461,6 +1595,7 @@ struct Engine::Impl
                         y = loopAp[i].process (y, apG[i]);
                     sOut[i] = y;
                 }
+               #endif
                 loopShelvesOf<lineCount> (sOut, shB0, shB1, shA1, shZ);
                 if (bwOn)
                     for (int i = 0; i < lineCount; ++i)
@@ -1626,6 +1761,11 @@ struct Engine::Impl
     void rest (int n) noexcept
     {
         const auto& s = last;
+        if (s.law == 1 && s.feedback < 0.0 && ! s.parallelLines)
+        {
+            restLaw1 (n);
+            return;
+        }
         const auto gated = s.gateSec > 0.0, build = gated || s.buildSec > 0.0005;
         for (int c = 0; c < 2; ++c)
         {
@@ -1678,6 +1818,124 @@ struct Engine::Impl
             if (glide)
                 for (int i = 0; i < lineCount; ++i)
                     curLen[i] += std::clamp (target[i] - curLen[i], -0.25, 0.25);
+        }
+    }
+
+    // Round 190zk (exact sleep, law 1 without the offset: revision 22): rest() for a law-1 engine whose every line, all-pass,
+    // shelf, filter and shifter holds exact zeros, with the settings of its last block. processLaw1Of's per-block values
+    // (taps, loop / tone designs, the rotations' steps) are functions of those settings and of the glided lengths, worked
+    // out again by the next block that runs; what moves per sample is replayed here with its own operations in its order:
+    // the write positions of every line it writes, the early modulator's phase, the line and dense lengths' glide (the
+    // fixed 0.25 samples per sample: a tempo-spread glide comes only with a tempo change, which wakes the effect), the
+    // lines' rotating pairs, the matrix modulator's pair and their renormalisation every 8192 samples, and the shimmer's
+    // pitch-shifter heads
+    void restLaw1 (int n) noexcept
+    {
+        const auto& s = last;
+        const auto gated = s.gateSec > 0.0, build = gated || s.buildSec > 0.0005;
+        const auto dense = denseAlloc && s.dense == 1 && s.gateSec <= 0.0 && s.splitSides == false
+                           && s.shiftFeedback * s.shiftMix <= 0.0;
+        for (int c = 0; c < 2; ++c)
+        {
+            pre[c].skip (n);
+            raw[c].skip (n);
+            if (eApG != 0.0f)
+                for (auto& a : earlyAp[c])
+                    a.line.skip (n);
+            for (int k = 0; k < 4; ++k)
+                if (inG[k] != 0.0f)
+                    inAp[c][k].line.skip (n);
+            if (build)
+                dif[c].skip (n);
+        }
+        const auto onsetOn = (float) s.onsetLevel != 0.0f || (float) std::clamp (s.onsetFeed, 0.0, 1.0) != 0.0f; // (as processLaw1Of)
+        if (onsetOn)
+            for (auto& step : onsetLine)
+                for (auto& l : step)
+                    l.skip (n);
+        double target[lineCount];
+        double dTarget[denseCount] {};
+        auto glide = false;
+        if (dense)
+        {
+            dLine.skip (n);
+            for (int j = 0; j < denseCount; ++j)
+            {
+                dTarget[j] = denseTarget (s, j);
+                if (dCur[j] < 8.0)
+                    dCur[j] = dTarget[j];
+                glide = glide || dCur[j] != dTarget[j];
+            }
+        }
+        else
+        {
+            for (int i = 0; i < lineCount; ++i)
+            {
+                lines[i].skip (n);
+                if (apG[i] != 0.0f)
+                    loopAp[i].line.skip (n);
+                target[i] = std::floor (targetLen (s, i));
+                glide = glide || curLen[i] != target[i];
+            }
+            const auto shimmer = (float) (std::clamp (s.shiftFeedback, 0.0, 1.0) * std::clamp (s.shiftMix, 0.0, 1.0));
+            if (shimmer > 0.0f)
+            {
+                const auto ratio = std::pow (2.0, s.shiftSemis / 12.0), ratio2 = std::pow (2.0, s.shiftSemis2 / 12.0);
+                const auto voice2 = (float) std::clamp (s.shift2Mix, 0.0, 1.0);
+                shifters[0].rest (n, ratio);
+                shifters[2].rest (n, ratio);
+                shifters[1].rest (n, voice2 > 0.0f ? ratio2 : ratio);
+                shifters[3].rest (n, voice2 > 0.0f ? ratio2 : ratio);
+            }
+        }
+        const auto mmDepth = std::clamp (s.matrixModDepth, 0.0, 0.7);
+        for (int t = 0; t < n; ++t)
+        {
+            eModPhase += eModInc;
+            if (eModPhase > 2.0 * pi)
+                eModPhase -= 2.0 * pi;
+            if (dense)
+            {
+                if (glide)
+                    for (int j = 0; j < denseCount; ++j)
+                        dCur[j] += std::clamp (dTarget[j] - dCur[j], -0.25, 0.25);
+            }
+            else if (glide)
+                for (int i = 0; i < lineCount; ++i)
+                    curLen[i] += std::clamp (target[i] - curLen[i], -0.25, 0.25);
+           #if LYNX_BIQUAD_SSE2
+            for (int i = 0; i < lineCount; i += 2) // (the rotations two lanes at a time: the same operations per line)
+            {
+                const auto lc = _mm_loadu_pd (lfoC + i), ls = _mm_loadu_pd (lfoS + i), rc = _mm_loadu_pd (lfoRc + i), rs = _mm_loadu_pd (lfoRs + i);
+                _mm_storeu_pd (lfoS + i, _mm_add_pd (_mm_mul_pd (ls, rc), _mm_mul_pd (lc, rs)));
+                _mm_storeu_pd (lfoC + i, _mm_sub_pd (_mm_mul_pd (lc, rc), _mm_mul_pd (ls, rs)));
+            }
+           #else
+            for (int i = 0; i < lineCount; ++i)
+            {
+                const auto c = lfoC[i] * lfoRc[i] - lfoS[i] * lfoRs[i];
+                lfoS[i] = lfoS[i] * lfoRc[i] + lfoC[i] * lfoRs[i];
+                lfoC[i] = c;
+            }
+           #endif
+            if (mmDepth > 0.0)
+            {
+                const auto c = mmC * mmRc - mmS * mmRs;
+                mmS = mmS * mmRc + mmC * mmRs;
+                mmC = c;
+            }
+            if ((++renorm & 8191u) == 0)
+            {
+                for (int i = 0; i < lineCount; ++i)
+                {
+                    const auto m = 1.0 / std::sqrt (lfoC[i] * lfoC[i] + lfoS[i] * lfoS[i]);
+                    lfoC[i] *= m;
+                    lfoS[i] *= m;
+                }
+                const auto m = 1.0 / std::sqrt (mmC * mmC + mmS * mmS);
+                mmC *= m;
+                mmS *= m;
+            }
         }
     }
 
@@ -1754,8 +2012,7 @@ struct Engine::Impl
                     for (int j = 0; j < 4; ++j)
                         eLfo[j] = 0.5 * eModDepth * (1.0 + std::sin (eModPhase + 1.5707963267948966 * j + 0.9 * c));
                     const auto longest = (double) (raw[c].mask - 3);
-                    for (int k = 0; k < earlyTaps; ++k)
-                        er += eW[c][k] * raw[c].readFrac (std::min (longest, (double) eD[c][k] + eLfo[k & 3]));
+                    er = modulatedTaps<earlyTaps> (raw[c], eD[c], eW[c], eLfo, longest); // (round 190zk: as the loop it replaces)
                 }
                 else if (early != 0.0f || send != 0.0f)
                     for (int k = 0; k < earlyTaps; ++k)
@@ -1917,6 +2174,7 @@ void Engine::prepare (double sampleRate) { impl->prepare (sampleRate); }
 void Engine::reset() noexcept { impl->reset(); }
 void Engine::process (float* left, float* right, int n, const Settings& s) noexcept { impl->process (left, right, n, s); }
 void Engine::setFastMod (bool on) noexcept { impl->fastMod = on; }
+void Engine::setTiny (bool on) noexcept { impl->tinyOn = on; }
 bool Engine::restExact() const noexcept { return ! impl->tinyHeard; }
 void Engine::rest (int n) noexcept { impl->rest (n); }
 
@@ -2102,7 +2360,12 @@ public:
         restGuard.prepare (sampleRate); // round 190yp
     }
     // round 190wv (W4 P4): from EffectSlot::engineRev 7 law 1's per-sample sines run as rotations (Engine::setFastMod)
-    void setEngineRev (int rev) noexcept override { engine.setFastMod (rev >= 7); }
+    // round 190zk: from revision 22 law 1's tank runs without its 1e-18 offset (Engine::setTiny), so it sleeps as law 0
+    void setEngineRev (int rev) noexcept override
+    {
+        engine.setFastMod (rev >= 7);
+        engine.setTiny (rev < 22);
+    }
     void reset() noexcept override
     {
         clearVerb();

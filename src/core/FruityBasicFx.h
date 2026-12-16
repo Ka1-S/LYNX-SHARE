@@ -133,6 +133,8 @@ public:
     void start (int sampleRate, const BloodOverdriveState& s) noexcept;
     void set (const BloodOverdriveState& s) noexcept;
     void process (float* left, float* right, int n) noexcept;
+    // round 190zk: process() of n samples of zeros with the filters at +0 (core/FxSleep.h): only the four smoothers move
+    void rest (int n) noexcept;
 
 private:
     void derive() noexcept;

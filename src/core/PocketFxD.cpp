@@ -578,6 +578,7 @@ public:
         decayA = 1.0f - 44.1f / fs;
         fadeC = std::exp (-(float) twoPi / (0.005f * fs));
         primed = false;
+        restGuard.prepare (fs); // round 190zk
         reset();
     }
     void reset() noexcept override
@@ -593,8 +594,13 @@ public:
         last = decay = { 0.0f, 0.0f };
         pending = false;
         fade = 0.0f;
+        restGuard.reset(); // round 190zk
     }
-    void setPlaying (bool playing) noexcept override { transport = playing; }
+    void setPlaying (bool playing) noexcept override
+    {
+        transport = playing;
+        restGuard.playing (playing); // round 190zk
+    }
     void process (float* left, float* right, int n, const EffectParams& p, double bpm) noexcept override
     {
         if (buffer[0].empty())
@@ -605,6 +611,26 @@ public:
         if (! transport)
             return; // FLM's module only runs with the song: the audio passes, nothing is recorded
         ScopedFlushDenormals ftz;
+        // Round 190zk (exact sleep, core/FxSleep.h): with no stop or start under way (pos == len, Play as it was) a
+        // block of zeros records +0s over +0s (reset() cleared the buffers) and plays the input (+0) or the decay, which
+        // stands at +0 with nothing pending; only the write position moves (and readPos follows it, fade stays 0 when
+        // stopped). A skipped block moves those (the guard is woken while anything else would move).
+        const bool still = pos == len && on == playing
+                           && (playing ? (last[0] == 0.0f && last[1] == 0.0f)
+                                       : (! pending && decay[0] == 0.0f && decay[1] == 0.0f && last[0] == 0.0f && last[1] == 0.0f));
+        if (! still)
+            restGuard.wake();
+        fxsleep::Pass restPass (restGuard, left, right != nullptr ? right : left, n, p, bpm); // (mono: the left twice)
+        if (restPass.skip())
+        {
+            write = (write + (std::size_t) n) & mask;
+            readPos = (float) write;
+            if (playing)
+                last = { 0.0f, 0.0f };
+            else
+                fade = 0.0f;
+            return;
+        }
         if (on != playing)
         {
             const auto synced = p[6] > 0.5f;
@@ -698,6 +724,7 @@ private:
     int pos = 0, len = 0, posB = 0, lenB = 0;
     std::array<float, 2> last { 0.0f, 0.0f }, decay { 0.0f, 0.0f };
     bool playing = true, primed = false, pending = false, transport = true;
+    fxsleep::Guard restGuard; // round 190zk
 };
 } // namespace
 

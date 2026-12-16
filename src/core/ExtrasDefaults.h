@@ -120,6 +120,7 @@ inline constexpr std::string_view onSince0135Simple[] = { "mixer.loudnessSimple"
 // Playlist doesn't show), the areas' tones; and the Simple layout's wheel scrolls a track a notch (issues #488 / #489; no
 // FL gesture: the Pattern layout keeps FL's wheel)
 inline constexpr std::string_view onSince0135[] = {
+    "playlist.tempoBeatPreview", // round 190zk-C: visual only, a picture in the Tempo detection dialog
     "playlist.channelVolumeCue", // issue #376
     "playlist.insertSoloCue",    // issue #377
     "appearance.areaTones",      // issue #422: the areas' own tones (Theme.h colour::areas)
@@ -136,6 +137,10 @@ inline constexpr std::string_view onSince0135[] = {
     // (FL has them only in its main Edit menu); two menu items, no gesture: "FL-exact" turns it off
     "pianoRoll.undoItems",
     "record.captureReady", // round 190zb (F-captureMidi): a dot on Record, visual only; "FL-exact" turns it off
+    // round 190zk (round 190zh's owner decision 1): a slot an automation clip switches (new in 0.1.35) crossfades as the
+    // slot's own switch always did; "FL-exact" turns it off (FL's step)
+    "mixer.automatedSlotFade",
+    "mixer.sleepingSlots", // round 190zk (E-smartDisable a24bfd): a dim LED on a sleeping slot, visual only
 };
 // On by default before 0.1.32 too: FL Studio's own behaviour (Esc, the start page), the Simple layout's loops (BandLab),
 // and the stretched clips' loop (issue #25, the owner's choice)

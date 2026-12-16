@@ -12,6 +12,7 @@
 
 #include "core/Fpc.h"
 #include "core/FruitySlicer.h"
+#include "core/FruitySlicer2.h" // round 190zk-C
 
 #include "core/Dvs.h"
 #include "core/FlExtraFx.h"
@@ -1676,6 +1677,10 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
         // Slicex: its own engine on FL's state (round 190l, core/SlicexInstrument.h); the sampler on the slices below
         // stays as the fallback
         const auto slicexExact = lowercase (c.pluginName) == "slicex" && slicex::importChannel (def, c.pluginState, existing, options.saveEmbedded);
+        // Round 190zk-C: Fruity Slicer 2 on LYNX's Fruity Slicer engine (core/FruitySlicer2.h; what it approximates goes to the report)
+        std::vector<std::string> slicer2Notes;
+        const auto slicer2 = lowercase (c.pluginName) == "fruity slicer 2"
+                             && fslicer2::importChannel (def, c.pluginState, existing, options.saveEmbedded, options.sampleFrames, &slicer2Notes);
 
         // Fruity Slicer / Slicex: sampler with the slices (slice i plays on key 60 + i, at the sample's pitch)
         {
@@ -2754,6 +2759,13 @@ Song importFlp (const flp::Project& input, const FlpImportOptions& options)
 
             if (plugin.empty())
                 r.missingSamples += ! c.samplePath.empty() && def.samplePath.empty() ? 1 : 0;
+            else if (slicer2) // (round 190zk-C)
+            {
+                std::string what = "Fruity Slicer 2 (played by LYNX's Fruity Slicer";
+                for (std::size_t k = 0; k < slicer2Notes.size(); ++k)
+                    what += (k == 0 ? "; approximated: " : ", ") + slicer2Notes[k];
+                ++r.approximated[what + ")"];
+            }
             else if (plugin == "3x osc" || ((plugin == "directwave" || plugin == "fl keys") && ! def.zones.empty())
                      || ((plugin == "fruity slicer" || plugin == "slicex") && ! def.samplePath.empty())
                      || (plugin == "fpc" && ! drumKits.empty() && drumKits.back().first == (int) song.channels.size()))

@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 #include "core/Effects.h"
@@ -273,7 +274,14 @@ public:
                 }
                 v.shift += (md == Mode::transpose ? 1.0 : glide) * (v.wanted - v.shift);
                 const auto semis = std::clamp (v.shift + pitchSt, -24.0, 24.0);
-                const auto ratio = std::exp2 (semis / 12.0);
+                // round 190zk (CPU, the same bits): the ratio and the tilt's gain kept from the last sample while their
+                // input holds (a steady shift: every sample of Transpose); the same functions of the same values
+                if (! (semis == v.ratioKey))
+                {
+                    v.ratioKey = semis;
+                    v.ratioOf = std::exp2 (semis / 12.0);
+                }
+                const auto ratio = v.ratioOf;
                 v.psola.setShift (ratio, linked ? ratio * fShift : fShift);
                 v.psola.process (&xin[c], &y[c], 1);
                 // round tp172d, measured on the reference's Pitch and Formant sweeps (refcap0124): its voice gets louder
@@ -283,7 +291,12 @@ public:
                 // at +5 / +6 / +12 st, 3.2 tanh (x / 4)) and keeps falling 0.43 dB per semitone going down (−2.5 /
                 // −3.8 / −5.4 dB at −6 / −9 / −12); round tp172d's straight 0.36 dB per semitone was 1.3 dB loud at ±12
                 const auto formantTotal = linked ? semis + formantSt : formantSt;
-                y[c] *= (float) dbToGain (tiltDb (semis - formantTotal));
+                if (const auto tilt = semis - formantTotal; ! (tilt == v.tiltKey))
+                {
+                    v.tiltKey = tilt;
+                    v.tiltOf = (float) dbToGain (tiltDb (tilt));
+                }
+                y[c] *= v.tiltOf;
                 shifted = std::max (shifted, std::abs (semis) + std::abs (formantTotal));
             }
 
@@ -346,6 +359,10 @@ private:
         double sung = -1.0, wanted = 0.0, shift = 0.0, unvoicedFor = 1e9;
         double fast = 0.0, slow = 0.0, plainLeft = 0.0; // round 190ho: the level rise at a sung onset
         int target = -1;
+        // round 190zk: exp2 (ratioKey / 12) and the tilt's gain at tiltKey, while the key holds (NaN: none yet)
+        double ratioKey = std::numeric_limits<double>::quiet_NaN(), ratioOf = 1.0;
+        double tiltKey = std::numeric_limits<double>::quiet_NaN();
+        float tiltOf = 1.0f;
     };
     static constexpr int dryRing = 16384, lagRing = 1024;
     double sr = 44100.0;

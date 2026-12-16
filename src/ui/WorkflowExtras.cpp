@@ -1,3 +1,4 @@
+#include "ui/TempoDetectionDialog.h" // round 190zk-C
 #include "ui/WorkflowExtras.h"
 #include "engine/SafeText.h"
 #include "engine/PluginSandbox.h" // round 190wx: crash-prone plugins in a separate process
@@ -72,6 +73,8 @@
 #include "core/RackGroup.h" // round 190ut (issue #390)
 #include "core/RackOps.h"   // round 190vq (issue #407: patternclone::keepNames)
 #include "core/OutputGuard.h" // round 190wm (issue #468)
+#include "core/MixerOps.h" // round 190zk: showSleepingSlots (LYNX extra "mixer.sleepingSlots")
+#include "core/Pdc.h" // round 190zk: automatedSlotFade (LYNX extra "mixer.automatedSlotFade")
 #include "core/TrackHeaderLayout.h" // round 190wm (issue #476: trackheader::ioOneClick)
 #include "core/PlaylistMouseExtras.h" // round 190xm (#477, #489, #490)
 #include "engine/AudioEngine.h"
@@ -301,6 +304,8 @@ bool readUiOption (const juce::String& key, bool on)
         filemarkers::hintsOn = on;
     else if (key == "stretchSpeeds") // round 190st (#314)
         clipwarp::showSpeeds = on;
+    else if (key == "tempoBeatPreview") // round 190zk-C
+        ui::tempopreview::shown = on;
     else if (key == "trackDragMoves") // round 190tp (#365)
         trackmovedrag::plainDragMoves = on;
     else if (key == "pasteOsFiles") // round 190tp (#366)
@@ -339,6 +344,10 @@ bool readUiOption (const juce::String& key, bool on)
         simpletracks::fxShowsCount = on;
     else if (key == "outputGuard") // issue #468 (round 190wm, LYNX extra, on)
         outputguard::enabled().store (on);
+    else if (key == "automatedSlotFade") // round 190zk (190zh decision 1, LYNX extra, on)
+        automatedSlotFade().store (on);
+    else if (key == "sleepingSlots") // round 190zk (E-smartDisable a24bfd, LYNX extra, on)
+        mixerops::showSleepingSlots().store (on);
     else if (key == "selectToolResizes") // issue #273 (round 190sr, LYNX extra)
         gesture::selectToolResizes() = on;
     else if (key == "pinnedActions") // round 190ss (#352)
@@ -473,6 +482,8 @@ juce::String uiOptionsText()
            // (round 190wm: issues #456, #476, #467, #468)
            + "\nuniqueClonesChannels=" + juce::String (patternclone::uniqueClonesChannels() ? 1 : 0) + "\nioOneClick=" + juce::String (trackheader::ioOneClick() ? 1 : 0)
            + "\nsimpleFxCount=" + juce::String (simpletracks::fxShowsCount ? 1 : 0) + "\noutputGuard=" + juce::String (outputguard::enabled().load() ? 1 : 0)
+           + "\nautomatedSlotFade=" + juce::String (automatedSlotFade().load() ? 1 : 0) // (round 190zk)
+           + "\nsleepingSlots=" + juce::String (mixerops::showSleepingSlots().load() ? 1 : 0) // (round 190zk)
            + "\nselectToolResizes=" + juce::String (gesture::selectToolResizes() ? 1 : 0) // (round 190sr, issue #273)
            // (round 190ss, 0.1.33 block C)
            + "\npinnedActions=" + juce::String (toolbarextras::pinnedActions ? 1 : 0) + "\nkeyboardMiddleClick=" + juce::String (toolbarextras::keyboardMiddleClick ? 1 : 0)
@@ -486,6 +497,7 @@ juce::String uiOptionsText()
            + "\npanelFade=" + juce::String (ui::motion::panelFade() ? 1 : 0) // (round 190yl)
            + "\nsmoothView=" + juce::String (ui::motion::smoothView() ? 1 : 0) // (issue #501, round 190yr)
            + "\nfileMarkerHints=" + juce::String (filemarkers::hintsOn ? 1 : 0) + "\nstretchSpeeds=" + juce::String (clipwarp::showSpeeds ? 1 : 0)
+           + "\ntempoBeatPreview=" + juce::String (ui::tempopreview::shown ? 1 : 0) // (round 190zk-C)
            + "\ntrackDragMoves=" + juce::String (trackmovedrag::plainDragMoves ? 1 : 0) + "\npasteOsFiles=" + juce::String (ospaste::enabled ? 1 : 0) // (round 190tp)
            + "\nstretchGrip=" + juce::String (stretchgrip::patternOn ? 1 : 0) + "\nstretchGripOther=" + juce::String (stretchgrip::otherOn ? 1 : 0)
            + "\nautoWarpDrop=" + juce::String (clipwarp::dropAutoWarpPattern ? 1 : 0) // (round 190ug)
@@ -713,6 +725,8 @@ std::optional<bool> extraOn (std::string_view id)
         return filemarkers::hintsOn;
     if (id == "playlist.stretchSpeeds") // round 190st (#314)
         return clipwarp::showSpeeds;
+    if (id == "playlist.tempoBeatPreview") // round 190zk-C
+        return ui::tempopreview::shown;
     if (id == "playlist.dragMovesTracks") // round 190tp (#365)
         return trackmovedrag::plainDragMoves;
     if (id == "editing.pasteOsFiles") // round 190tp (#366)
@@ -751,6 +765,10 @@ std::optional<bool> extraOn (std::string_view id)
         return simpletracks::fxShowsCount;
     if (id == "audio.outputGuard") // round 190wm (issue #468)
         return outputguard::enabled().load();
+    if (id == "mixer.automatedSlotFade") // round 190zk (190zh decision 1)
+        return automatedSlotFade().load();
+    if (id == "mixer.sleepingSlots") // round 190zk (E-smartDisable a24bfd)
+        return mixerops::showSleepingSlots().load();
     if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         return gesture::selectToolResizes();
     if (id == "markers.commands") // round 190sv (issue #304)
@@ -941,6 +959,8 @@ bool setExtra (std::string_view id, bool on)
         filemarkers::hintsOn = on;
     else if (id == "playlist.stretchSpeeds") // round 190st (#314)
         clipwarp::showSpeeds = on;
+    else if (id == "playlist.tempoBeatPreview") // round 190zk-C
+        ui::tempopreview::shown = on;
     else if (id == "playlist.dragMovesTracks") // round 190tp (#365)
         trackmovedrag::plainDragMoves = on;
     else if (id == "editing.pasteOsFiles") // round 190tp (#366)
@@ -979,6 +999,10 @@ bool setExtra (std::string_view id, bool on)
         simpletracks::fxShowsCount = on;
     else if (id == "audio.outputGuard") // round 190wm (issue #468)
         outputguard::enabled().store (on);
+    else if (id == "mixer.automatedSlotFade") // round 190zk (190zh decision 1)
+        automatedSlotFade().store (on);
+    else if (id == "mixer.sleepingSlots") // round 190zk (E-smartDisable a24bfd)
+        mixerops::showSleepingSlots().store (on);
     else if (id == "editing.selectToolResizes") // round 190sr (issue #273)
         gesture::selectToolResizes() = on;
     else if (id == "markers.commands" || id == "markers.range") // round 190sv (issue #304)

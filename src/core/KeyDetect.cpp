@@ -156,4 +156,85 @@ keyfollow::Detection asDetection (const Result& r)
     d.chroma.assign (r.chroma.begin(), r.chroma.end());
     return d;
 }
+
+// --- round 190zk-C ------------------------------------------------------------------------------------------------------
+keyfollow::LoopKey related (const keyfollow::LoopKey& key, Relation relation) noexcept
+{
+    const auto at = [] (int v) { return ((v % 12) + 12) % 12; };
+    switch (relation)
+    {
+        case Relation::relative: return { at (key.root + (key.minor ? 3 : 9)), ! key.minor };
+        case Relation::fifthUp: return { at (key.root + 7), key.minor };
+        case Relation::fifthDown: return { at (key.root + 5), key.minor };
+        case Relation::parallel: return { key.root, ! key.minor };
+    }
+    return key;
+}
+
+const char* relationName (Relation relation) noexcept
+{
+    switch (relation)
+    {
+        case Relation::relative: return "relative";
+        case Relation::fifthUp: return "fifth up";
+        case Relation::fifthDown: return "fifth down";
+        case Relation::parallel: return "parallel";
+    }
+    return "";
+}
+
+std::vector<Alternative> alternatives (const Result& r, const keyfollow::LoopKey& shown, int count, float spread)
+{
+    std::vector<Alternative> out;
+    if (! r.key || count <= 0)
+        return out;
+    const auto scoreOf = [&r] (const keyfollow::LoopKey& k) { return r.scores[(std::size_t) ((k.minor ? 12 : 0) + ((k.root % 12) + 12) % 12)]; };
+    const auto base = scoreOf (shown);
+    for (const auto rel : { Relation::relative, Relation::fifthUp, Relation::fifthDown, Relation::parallel })
+    {
+        Alternative a;
+        a.key = related (shown, rel);
+        a.relation = rel;
+        a.correlation = scoreOf (a.key);
+        a.closeness = spread > 0.0f ? std::clamp (1.0f - (base - a.correlation) / spread, 0.0f, 1.0f) : 0.0f;
+        out.push_back (a);
+    }
+    // (stable: equal correlations keep the order above, the usual confusions first)
+    std::stable_sort (out.begin(), out.end(), [] (const Alternative& a, const Alternative& b) { return a.correlation > b.correlation; });
+    if ((int) out.size() > count)
+        out.resize ((std::size_t) count);
+    return out;
+}
+
+std::vector<Section> sections (const features::Mono& audio, double sectionSeconds, const Options& options, const features::Cancelled& cancelled)
+{
+    std::vector<Section> out;
+    if (! (audio.sampleRate > 0.0) || ! (sectionSeconds > 0.0) || audio.frames == 0)
+        return out;
+    const auto total = (double) audio.frames / audio.sampleRate;
+    auto n = (int) std::floor (total / sectionSeconds);
+    if (total - n * sectionSeconds >= 0.5 * sectionSeconds)
+        ++n;
+    if (n < 2)
+        return out;
+    auto o = options;
+    o.maxSeconds = sectionSeconds * 1.5 + 1.0;
+    for (int i = 0; i < n; ++i)
+    {
+        if (cancelled && cancelled())
+            return {};
+        Section s;
+        s.start = i * sectionSeconds;
+        s.seconds = i + 1 < n ? sectionSeconds : total - s.start;
+        const auto from = std::min (audio.frames, (std::size_t) std::llround (s.start * audio.sampleRate));
+        const auto to = std::min (audio.frames, (std::size_t) std::llround ((s.start + s.seconds) * audio.sampleRate));
+        features::Mono part { audio.left + from, audio.right != nullptr ? audio.right + from : nullptr, to - from, audio.sampleRate };
+        const auto k = detect (part, o, cancelled);
+        s.key = k.key;
+        s.confidence = k.confidence;
+        s.sure = k.sure;
+        out.push_back (s);
+    }
+    return out;
+}
 } // namespace lynx::keydetect

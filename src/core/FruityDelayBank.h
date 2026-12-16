@@ -72,6 +72,8 @@ public:
     void setControl (int index, int raw); // as FL's ProcessParam (0…130)
     void setTempo (double bpm);
     void process (float* left, float* right, int n) noexcept; // in place, n ≤ maxBlock
+    // round 190zk: process() of n frames of zeros at rest (core/FxSleep.h): only the line and pattern positions move
+    void rest (int n) noexcept;
 
     struct Impl;
 

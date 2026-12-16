@@ -1162,7 +1162,8 @@ struct ChannelDef
     // sounding voices, as FL's renders do (before: those clips and pattern events reached no control; LYNX's own test
     // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
     // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
-    int engineRev = 20;
+    // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
+    int engineRev = 22;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL
@@ -1547,7 +1548,9 @@ struct EffectSlot
     // carrier starts its keys 16 samples into the synth's running time, as FL's renders have it (Helium, Old_school:
     // the operators that follow the running time were 16 samples late); the round's other effect parity fixes under 20
     // say so at their code ("Round 190zf (EffectSlot::engineRev 20)").
-    int engineRev = 20;
+    // 22 (round 190zk; 21 is round 190zj's): law 1 of LYNX's reverbs (Atrium, Epoch Verb, Foil Plate, Halo, Horizon) runs its tank without the
+    // 1e-18 offset (renders run with flush-to-zero), so a reverb that has heard nothing sleeps; the round's other fixes under 22 say so at their code.
+    int engineRev = 22;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none
     // When set (id or foreign), this built-in effect is a LYNX substitute for that missing third-party plugin
     // (core/PluginSubstitutes.h): the original reference is kept byte for byte, saved with the project, and the slot
@@ -1972,6 +1975,10 @@ struct MixerTrack
     CrossfadeAssign crossfade = CrossfadeAssign::none;
     // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the insert's notes in the Notes window. Saved ("notes").
     std::string notes;
+    // Round 190zk (audit M-pdcReplan 31f7b4, issue #427): the insert's runtime identity (never saved, not compared), as a
+    // channel's or a slot's: a rebuild after inserts were put in, removed or moved finds each insert's running delay
+    // compensation and the renderer's state of it by this tag, not by its number
+    InstanceTag instance;
     bool operator== (const MixerTrack&) const = default; // (Online Sessions P2: entity comparison, round 169b)
 };
 
