@@ -319,6 +319,7 @@ public:
         }
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override
     {
         return std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
@@ -1321,6 +1322,7 @@ public:
                 lfos[i].start (v.lfo[i], songTicks);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
 
     // an automation clip / a modulator on one of LYNX Synth's knobs (core/SynthParams.h, issue #152). Audio thread.
@@ -4530,6 +4532,7 @@ public:
         flrs::interpolate (v.kernel, tapL.data(), tapR.data(), frac, outL, outR);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportTempo | transportPosition; } // (round 190zj)
     bool idle() const noexcept override
     {
         return std::none_of (voices.begin(), voices.end(), [] (const auto& v) { return v.active; });
@@ -4876,6 +4879,7 @@ public:
             autoModY = std::clamp (value, 0.0f, 1.0f);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     void setSongPosition (double ticks) noexcept override { songTicks = ticks; }
 
     void noteOn (int key, float velocity) noexcept override
@@ -5116,6 +5120,7 @@ public:
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
     void render (float*, float*, int, float, float) noexcept override {}
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return true; }
 };
 
@@ -5134,6 +5139,7 @@ public:
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
     void render (float*, float*, int, float, float) noexcept override {}
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return true; }
     vfx::Processor* noteProcessor() noexcept override { return processor.get(); }
     // an automation / a Patcher control cable on one of its parameters, an incoming program change (round 165c)

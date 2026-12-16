@@ -8,6 +8,7 @@
 #include <mutex>
 
 #include "core/ConvolverFx.h"
+#include "core/DistructorFx.h"
 #include "core/EquoFx.h"
 #include "core/FruityDelayBank.h"
 #include "core/LovePhilter.h"
@@ -664,6 +665,18 @@ Table vocodexTable()
     };
     return t;
 }
+
+// --- Distructor (core/DistructorFx.h, round 190zj): each module's own controls and settings --------------------------
+Table distructorTable()
+{
+    Table t;
+    for (const auto& c : distructor::stateControls())
+        t.params.push_back ({ c.name, c.minimum, c.maximum, c.defaultValue });
+    t.get = [] (const std::vector<std::uint8_t>& s, int i) { return distructor::stateControl (s, i); };
+    t.with = [] (const std::vector<std::uint8_t>& s, int i, int raw) { return distructor::withStateControl (s, i, raw); };
+    t.text = [] (const std::vector<std::uint8_t>&, int i, int raw) { return distructor::stateControlText (i, raw); };
+    return t;
+}
 } // namespace
 
 std::string bankControl (int bank, const char* control)
@@ -688,6 +701,7 @@ const Table* tableFor (EffectKind kind)
         case EffectKind::convolver: t = convolverTable(); break;
         case EffectKind::vocodex: t = vocodexTable(); break;
         case EffectKind::lovePhilter: t = lovePhilterTable(); break;
+        case EffectKind::distructor: t = distructorTable(); break; // round 190zj
         default: return nullptr;
     }
     return &tables.emplace (kind, std::move (t)).first->second;

@@ -16199,6 +16199,7 @@ TEST (newtone_rack_follows_transport)
 }
 #include "HardcoreTests.inc"
 #include "DistructorTests.inc"
+#include "Fxui190zjTests.inc" // round 190zj (sub-round fxui)
 
 // --- missing files (core/MissingFiles.h) ------------------------------------------------------------------------
 
@@ -18001,6 +18002,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Tetra190ixTests.inc" // round 190ix
 #include "Tetra190yoTests.inc" // round 190yo (ledger A-Tetra)
 #include "Helix190jaTests.inc" // round 190ja
+#include "HelixFit190zjTests.inc" // round 190zj (fit)
 #include "Helix190miTests.inc" // round 190mi
 #include "Helix190mlTests.inc" // round 190ml
 #include "Helix190mtTests.inc" // round 190mt
@@ -18590,3 +18592,6 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Dsp190zkBTests.inc" // round 190zk-B (0.1.35 B2 native DSP CPU): exact sleeps of FL-port / built-in effects, visual taps, Peak Controller, DirectWave idle
 #include "Tools190zkCTests.inc" // round 190zk-C (0.1.35 B12 smart tools): slice preview, key alternatives / sections, beat grid phase, chord tool, Fruity Slicer 2 import
 #include "Dsp190zkATests.inc" // round 190zk (sub-round A, 0.1.35 B2): own / Live-device effects sleep in silence bit for bit, revision 22 law-1 reverbs
+#include "Transport190zjTests.inc" // round 190zj (190zf's D7 b): the rack makes only the transport calls an engine reads
+#include "Formats190zjTests.inc" // round 190zj: Live Utility's Bass Mono / wide widths on the Utility's Live controls (.als import / export)
+#include "Dspq190zjTests.inc" // round 190zj (sub-round dspq): DX10 FL calls, Patcher generator gains (revision 21)

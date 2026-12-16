@@ -99,6 +99,11 @@ bool eqThreeToPrism (const Element& device, Translated& out)
         out.notes.approximated.push_back ("a band gain under -30 dB (Prism's lowest band level)");
     p[mix] = 1.0f;
     out.notes.approximated.push_back (text ("the bands as Prism's minimum-phase crossover sum at %.0f dB/oct (Live's filters: law assumed)", slopeDb));
+    // round 190zj (owner decision R2 a): the slot opens on Prism's Live EQ Three face, its L / M / H keys as Live's band
+    // switches (hidden parameters, never read by Prism's engine: the solos above play the kills)
+    p[(std::size_t) eqThreeFace] = 1.0f;
+    for (int b = 0; b < 3; ++b)
+        p[(std::size_t) (eqThreeKill0 + b)] = sounds[(std::size_t) b] ? 0.0f : 1.0f;
     return true;
 }
 

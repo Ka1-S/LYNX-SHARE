@@ -1162,6 +1162,14 @@ struct ChannelDef
     // sounding voices, as FL's renders do (before: those clips and pattern events reached no control; LYNX's own test
     // projects syt-opvol / syt-cutoff against FL: ESR -1.1 -> -49.0 dB, -2.9 -> -57.2 dB). The round's other instrument
     // parity fixes under 20 say so at their code ("Round 190zf (ChannelDef::engineRev 20)").
+    // 21 (round 190zj, sub-round dspq): Fruity DX10 renders FL's calls while the song plays (one per tick, from the sample
+    // FL's sequencer places the tick on, ties to even; an export renders whole calls ahead: core/FlCalls.h), so its
+    // plugin-wide vibrato oscillator, which every sounding voice steps a call at a time, reads as in FL (FL's bank
+    // presets Violin / Space Pad: ESR −22.5 / −36.1 dB against FL from their second note; before: ticks one sample late
+    // where the tick's fraction is below one half, and the host's blocks cut the calls). A Patcher channel hands its
+    // volume and pan to its generator nodes (FL's Final.Vol / Final.Pan) and its output takes no gain of its own, as FL's
+    // Patcher does (FL's render tests "Patcher (generator)" and "Sytrus" are bit-identical; before: the nodes at unit
+    // gain and the gains on the Patcher's output, so Sytrus' bounded gain ramps ran longer: −24.0 dB ESR).
     // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
     int engineRev = 22;
     SamplerSettings sampler; // used when instrument == sampler
@@ -1548,7 +1556,7 @@ struct EffectSlot
     // carrier starts its keys 16 samples into the synth's running time, as FL's renders have it (Helium, Old_school:
     // the operators that follow the running time were 16 samples late); the round's other effect parity fixes under 20
     // say so at their code ("Round 190zf (EffectSlot::engineRev 20)").
-    // 22 (round 190zk; 21 is round 190zj's): law 1 of LYNX's reverbs (Atrium, Epoch Verb, Foil Plate, Halo, Horizon) runs its tank without the
+    // 22 (round 190zk; 21 is not used here: round 190zj's 21 is ChannelDef's): law 1 of LYNX's reverbs (Atrium, Epoch Verb, Foil Plate, Halo, Horizon) runs its tank without the
     // 1e-18 offset (renders run with flush-to-zero), so a reverb that has heard nothing sleeps; the round's other fixes under 22 say so at their code.
     int engineRev = 22;
     std::string samplePath;                       // audio file the effect plays (Newtone/Newtime source sample); "" = none

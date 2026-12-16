@@ -1375,6 +1375,7 @@ public:
                 plugin.noteOff (k);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     bool idle() const noexcept override
     {
         // the cheap test first; the plugin's scan of its 99 voices and 128 keys can only change through the calls

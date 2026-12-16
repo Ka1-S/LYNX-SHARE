@@ -95,6 +95,37 @@ std::string moduleName (const ModuleState& m);
 // where the installation's cabinet impulses (".wv") live; empty = search the usual installation folders
 void setImpulseFolder (const std::string& folder);
 
+// --- Round 190zj (B-Distructor:4.0): the modules' own controls, edited in the slot state (core/StateParams.h) --------
+// Module_x64's editor shows, per module kind and distortion algorithm / filter type, up to six of the 49 controls with
+// their own captions, ranges and places (its descriptor table, read as layout data: names, ranges, positions only).
+// State controls: module position m (0…3) owns `stateControlsPerModule` entries from m · stateControlsPerModule:
+//   0 Type (0 distortion, 1 filter, 2 chorus, 3 amp/cabinet; 4 = no module: setting a kind there adds one at the end),
+//   1 On (not bypassed), 2 Algorithm (0…17), 3 Filter type (0…21), 4 Oversampling (0…4), 5 Center (remove DC),
+//   6 Smooth (the filter's smoothing), 7 Cabinet (impulse 0…58), 8 Chorus mode (0 wide, 1 mono, 2 stereo),
+//   then the module controls 0…35 and 39…48 (36…38 = In / Mix / Out stay the slot parameters).
+// Not automatable (like every state control). A changed kind is a new module with Module_x64's initial controls.
+constexpr int moduleSettings = 9;
+constexpr int stateControlsPerModule = moduleSettings + 46;
+struct StateControl
+{
+    std::string name; // "M1 Fast dist pre amp"
+    int minimum = 0, maximum = 1, defaultValue = 0;
+};
+const std::vector<StateControl>& stateControls();
+std::optional<int> stateControl (const std::vector<std::uint8_t>& blob, int index);
+// the blob with one state control set (clamped); unchanged when it cannot be edited (not a Distructor state, no such
+// module); the cabinet impulse files the blob carries stay with the modules that use them
+std::vector<std::uint8_t> withStateControl (const std::vector<std::uint8_t>& blob, int index, int raw);
+std::string stateControlText (int index, int raw);
+// the state control of module position m's setting s (0…8) or module control c (0…48 but 36…38), −1 = none
+int stateControlIndex (int module, int setting);
+int stateControlOfControl (int module, int control);
+// Module_x64's names: the distortion algorithms (0…17), the filter types (0…21), the cabinet list (0…58; names that
+// start with "-" are the list's headings)
+const char* algorithmName (int algorithm) noexcept;
+const char* filterTypeName (int type) noexcept;
+const char* impulseName (int impulse) noexcept;
+
 // One module (FL's Module_x64 instance): prepare(), then process() in place. Stereo interleaving is not used:
 // left/right buffers.
 class Module

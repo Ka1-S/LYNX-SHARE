@@ -2629,6 +2629,14 @@ public:
                 plugin->noteOff (k);
     }
 
+    // (round 190zj: reads all three transport calls; one call for them, the three below in their order, inline in this final class)
+    std::uint8_t transportNeeds() const noexcept override { return transportAll | transportAsOne; }
+    void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept override
+    {
+        setSongTempo (bpm);
+        setSongPlaying (songPlays, ppqOfSong);
+        setSongPosition (ticks);
+    }
     // round 190yp: with the sleep on, the plugin's answer is kept until a render, a note, a parameter or a new engine can
     // change it (its scan of the voices and keys cost a few instructions per sample on an idle channel)
     bool idle() const noexcept override

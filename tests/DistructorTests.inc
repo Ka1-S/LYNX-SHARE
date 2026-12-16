@@ -1,4 +1,5 @@
 #include "core/DistructorFx.h"
+#include "core/StateParams.h"
 
 // Distructor, exact (REA_rodada71): goldens of the installation's Distructor module (Module_x64.dll, run unmodified)
 // on module states of our own and this test's input, state loaded before the rate, blocks of 512. Every module type
@@ -114,4 +115,142 @@ TEST (distructor_engine)
             setImpulseFolder ({});
         }
     }
+}
+
+// Round 190zj (B-Distructor:4.0): the modules' own controls are state controls (core/StateParams.h): read and written in
+// the slot's blob (the cabinet files kept), shown per module kind / algorithm on the editor page, and heard by the
+// engine built from the edited state
+TEST (distructor190zj_module_controls_in_the_state)
+{
+    using namespace lynx;
+    using namespace lynx::distructor;
+    State st;
+    auto dist = defaultModule (ModuleType::distortion);
+    dist.algorithm = 1; // Fast dist
+    st.modules = { dist, defaultModule (ModuleType::filter), defaultModule (ModuleType::ampCab) };
+    st.modules[2].impulse = 3;
+    st.clip = false;
+    const std::vector<std::uint8_t> impulse { 1, 2, 3, 4, 5 };
+    const auto blob = packBlob (serialize (st), { { 3, impulse } });
+
+    const auto* table = stateparams::tableFor (EffectKind::distructor);
+    CHECK (table != nullptr);
+    CHECK ((int) table->params.size() == maxModules * stateControlsPerModule);
+    CHECK (table->name (stateControlOfControl (0, 16)) == std::string ("M1 Fast dist pre amp"));
+    CHECK (table->name (stateControlIndex (3, 0)) == std::string ("M4 Type"));
+    CHECK (stateControlOfControl (0, 37) == -1); // In / Mix / Out stay slot parameters
+    CHECK (table->get (blob, stateControlIndex (0, 0)).value_or (-1) == 0);
+    CHECK (table->get (blob, stateControlIndex (0, 2)).value_or (-1) == 1);
+    CHECK (table->get (blob, stateControlIndex (1, 0)).value_or (-1) == 1);
+    CHECK (table->get (blob, stateControlIndex (2, 7)).value_or (-1) == 3);
+    CHECK (table->get (blob, stateControlIndex (3, 0)).value_or (-1) == 4); // no fourth module
+    CHECK (! table->get (blob, stateControlOfControl (3, 16)).has_value());
+    CHECK (table->get (blob, stateControlOfControl (0, 16)).value_or (-1) == 128);
+
+    // a control: only that value changes, the cabinet file stays with its module
+    const auto edited = table->with (blob, stateControlOfControl (0, 16), 180);
+    CHECK (edited != blob);
+    CHECK (table->get (edited, stateControlOfControl (0, 16)).value_or (-1) == 180);
+    const auto back = parseBlob (edited);
+    CHECK (back.has_value() && back->modules.size() == 3);
+    if (back && back->modules.size() == 3)
+    {
+        CHECK (back->modules[2].impulseFile == impulse);
+        CHECK (back->modules[0].algorithm == 1 && back->modules[1].type == 1 && ! back->clip);
+        auto expect = st.modules[0].p;
+        expect[16] = 180;
+        CHECK (back->modules[0].p == expect);
+    }
+    // the range is FL's (Fast dist's pre amp 64…192); an unchanged value or a missing module leaves the bytes alone
+    CHECK (table->get (table->with (blob, stateControlOfControl (0, 16), 9999), stateControlOfControl (0, 16)).value_or (-1) == 192);
+    CHECK (table->with (blob, stateControlOfControl (3, 16), 100) == blob);
+    CHECK (table->with (blob, stateControlIndex (0, 0), 0) == blob);
+    // another kind: a new module of it (Module_x64's initial controls); a kind on the empty place adds a module
+    const auto chorus = table->with (blob, stateControlIndex (1, 0), 2);
+    CHECK (table->get (chorus, stateControlIndex (1, 0)).value_or (-1) == 2);
+    CHECK (table->get (chorus, stateControlOfControl (1, 43)).value_or (-1) == 108);
+    const auto four = table->with (blob, stateControlIndex (3, 0), 1);
+    CHECK (table->get (four, stateControlIndex (3, 0)).value_or (-1) == 1);
+    // another cabinet: the old file goes (the slot no longer uses it)
+    const auto cab = parseBlob (table->with (blob, stateControlIndex (2, 7), 5));
+    CHECK (cab.has_value() && cab->modules.size() == 3 && cab->modules[2].impulse == 5 && cab->modules[2].impulseFile.empty());
+    // a bare FL state stays bare
+    const auto bare = serialize (st);
+    const auto bareEdited = table->with (bare, stateControlIndex (0, 5), 0);
+    CHECK (bareEdited.size() >= 4 && std::memcmp (bareEdited.data(), "LXDT", 4) != 0);
+    CHECK (table->get (bareEdited, stateControlIndex (0, 5)).value_or (-1) == 0);
+    CHECK (table->text (blob, stateControlIndex (0, 2), 15) == "Aperture");
+    CHECK (table->text (blob, stateControlOfControl (0, 20), 1) == "B");
+
+    // the editor page: Fast dist's own knobs shown, Aperture's hidden; the filter column shows Cutoff + Resonance
+    const auto& l = plugui::layoutFor (EffectKind::distructor);
+    EffectParams params {};
+    auto shown = [&] (const std::vector<std::uint8_t>& state, const char* name) {
+        for (const auto& item : l.items)
+            if (item.type == plugui::Item::knob && item.param != nullptr && std::strcmp (item.param, name) == 0
+                && plugui::isShown (EffectKind::distructor, item, 0, params, &state))
+                return true;
+        return false;
+    };
+    CHECK (shown (blob, "M1 Fast dist pre amp"));
+    CHECK (shown (blob, "M1 Fast dist mix"));
+    CHECK (! shown (blob, "M1 Aperture warp point"));
+    CHECK (shown (blob, "M2 Filter cutoff") && ! shown (blob, "M2 Filter resonance")); // (a new filter module: LP6, one big knob)
+    const auto lp12 = table->with (blob, stateControlIndex (1, 3), 2);
+    CHECK (shown (lp12, "M2 Filter cutoff") && shown (lp12, "M2 Filter resonance"));
+    CHECK (shown (blob, "M3 Stereo separation in"));
+    CHECK (! shown (blob, "M4 Filter cutoff"));
+    const auto aperture = table->with (blob, stateControlIndex (0, 2), 15);
+    CHECK (shown (aperture, "M1 Aperture warp point") && ! shown (aperture, "M1 Fast dist pre amp"));
+    const auto lp6 = table->with (blob, stateControlIndex (1, 3), 0);
+    CHECK (shown (lp6, "M2 Filter cutoff") && ! shown (lp6, "M2 Filter resonance"));
+
+    // the engine built from the edited state sounds different; the unedited one as before
+    auto render = [] (const std::vector<std::uint8_t>& state) {
+        auto fx = make (state);
+        fx->prepare (44100.0);
+        EffectParams p {};
+        float tmp[effectParams];
+        toParams (*parseBlob (state), tmp);
+        for (int k = 0; k < effectParams; ++k)
+            p[(std::size_t) k] = tmp[k];
+        std::vector<float> l (2048), r (2048);
+        for (int i = 0; i < 2048; ++i)
+            l[(std::size_t) i] = r[(std::size_t) i] = 0.4f * (float) std::sin (i * 0.05);
+        fx->process (l.data(), r.data(), 2048, p, 120.0);
+        return l;
+    };
+    const auto a = render (blob), b = render (blob), c = render (edited);
+    CHECK (a == b);
+    CHECK (a != c);
+
+    // round 190zj (FxAudit173d lists them as acting only in context): an algorithm's own control acts once the module
+    // plays that algorithm and its own context is set — Blood's x100 scales the pre amp (above 0), Abrasive's noise band
+    // shapes the noise of a wet Abrasive with its filter on and the gate open — on module 1 and module 4
+    auto algorithmOf = [&] (const char* prefix) {
+        for (int v = 0; v < 64; ++v)
+            if (table->text (blob, stateControlIndex (0, 2), v).rfind (prefix, 0) == 0)
+                return v;
+        return -1;
+    };
+    const auto bloodAlg = algorithmOf ("Blood"), abrasiveAlg = algorithmOf ("Abrasive");
+    CHECK (bloodAlg >= 0 && abrasiveAlg >= 0);
+    for (const auto module : { 0, 3 })
+        for (const auto& [alg, control, on] : { std::tuple { bloodAlg, std::string ("Blood x100"), 1 }, std::tuple { abrasiveAlg, std::string ("Abrasive noise band"), 9000 } })
+        {
+            auto withModule = table->with (blob, stateControlIndex (module, 0), 0); // (a distortion module there)
+            withModule = table->with (withModule, stateControlIndex (module, 2), alg);
+            const auto m = "M" + std::to_string (module + 1) + " ";
+            for (const auto& [name, value] : { std::pair { std::string ("Blood pre amp"), 6000 }, std::pair { std::string ("Blood post gain"), 6000 }, std::pair { std::string ("Abrasive dry/wet"), 8000 },
+                                               std::pair { std::string ("Abrasive filter"), 1 }, std::pair { std::string ("Abrasive gate threshold"), 1000 } })
+                if (const auto k = table->index ((m + name).c_str()); k >= 0)
+                    withModule = table->with (withModule, k, value);
+            const auto index = table->index (("M" + std::to_string (module + 1) + " " + control).c_str());
+            CHECK (index >= 0);
+            if (index < 0)
+                continue;
+            const auto moved = table->with (withModule, index, on == 1 ? 1 - table->get (withModule, index).value_or (0) : on);
+            CHECK (moved != withModule);
+            CHECK (render (withModule) != render (moved));
+        }
 }

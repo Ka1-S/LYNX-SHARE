@@ -3,6 +3,7 @@
 #include "core/HostSlide.h"
 #include "core/Vfx.h"
 #include "core/FlVoiceProcessor.h"
+#include "core/FlCalls.h"
 
 #include <algorithm>
 #include <array>
@@ -540,7 +541,7 @@ class Dx10Instrument final : public Instrument
 public:
     Dx10Instrument()
     {
-        engine.prepareBlock (blockSize);
+        engine.prepareBlock (callBlock);
         engine.init (Params {}, 44100.0, defaultSnapshot().data(), 96, 140.0);
     }
 
@@ -572,6 +573,7 @@ public:
         const auto tempo = bpm > 0.0 ? bpm : 140.0;
         const auto levelX = channel.misc.levels.modX, levelY = channel.misc.levels.modY; // (round 190rt, issue #311)
         levelsLive.store (channel.engineRev >= 17, std::memory_order_relaxed); // (issue #502)
+        flTicks.store (channel.engineRev >= 21, std::memory_order_relaxed); // (round 190zj, see render)
         if (channel.pluginState == state && ppq == lastPpq && tempo == lastTempo && levelX == lastLevelX && levelY == lastLevelY)
             return;
         state = channel.pluginState, lastPpq = ppq, lastTempo = tempo, lastLevelX = levelX, lastLevelY = levelY;
@@ -693,7 +695,19 @@ public:
     }
     std::atomic<bool> voiceProps { true }; // (ChannelDef::engineRev >= 5)
 
-    bool idle() const noexcept override { return engine.count == 0; }
+    // (round 190zj: revision 21 renders FL's calls, which read all three transport calls; one call for them. Before 21
+    // only the position is used: the tempo / playing calls are skipped there, as with no FL calls at all)
+    std::uint8_t transportNeeds() const noexcept override { return transportAll | transportAsOne; }
+    void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept override
+    {
+        if (flTicks.load (std::memory_order_relaxed))
+        {
+            calls.setSongTempo (bpm);
+            calls.setSongPlaying (songPlays, ppqOfSong);
+        }
+        setSongPosition (ticks);
+    }
+    bool idle() const noexcept override { return engine.count == 0 && calls.drained(); } // (round 190zj: no call rendered ahead left)
     int voicesSounding() const noexcept override { return engine.count; } // (issue #496)
     // round 190yt (channel Mono, revision 17): a voice of this key not yet released (a released one is not taken over)
     int keySounding (int key) const noexcept override
@@ -711,7 +725,10 @@ public:
         lastTicks = ticks;
         if (playing)
             tickPhase = ticks / (double) ppq * (double) current.ppq;
+        calls.setSongPosition (ticks); // (round 190zj: revision 21's FL calls)
     }
+    void setSongPlaying (bool on, int ppqOfSong) noexcept override { calls.setSongPlaying (on, ppqOfSong); }
+    void setSongTempo (double bpm) noexcept override { calls.setSongTempo (bpm); }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override
     {
@@ -736,6 +753,44 @@ public:
         }
         // FL's sequencer ticks (PPQ per beat): a tick boundary starts a new host block, NewTick first
         const auto perSample = current.tempo * (double) current.ppq / (60.0 * rate);
+        // Round 190zj (ChannelDef::engineRev 21): while the song plays FL calls the plugin once per tick, tick k from the
+        // sample FL's sequencer places it on (rint (k · samples per tick), ties to even), and a host block never cuts a
+        // call (core/FlCalls.h: Frida in FL's /R render, round 190y8; an export renders whole calls ahead). Before, a call
+        // started at the sample after the tick's exact time (one sample later than FL's at every tick whose fraction is
+        // below one half) and the host's blocks cut the calls too. DX10's vibrato oscillator is plugin-wide and every
+        // voice steps it once per 101 of its own samples, a call at a time (REA_rodada42 §1.4), so with two voices
+        // sounding the values each voice reads depend on where the calls end: FL's bank presets with vibrato (Violin,
+        // Space Pad) drifted from FL from their second, overlapping note on (ESR −22.5 / −36.1 dB)
+        if (flTicks.load (std::memory_order_relaxed))
+        {
+            if (calls.playing())
+            {
+                calls.render (left, right, n, rate, current.tempo, [this, perSample] (float* l, float* r, int len, double beats) {
+                    const auto spc = 1.0 / perSample;
+                    const auto s = std::llround (beats * (double) current.ppq * spc);
+                    auto k = std::floor (((double) s + 0.5) / spc);
+                    if (FlCalls::flSample ((k + 1.0) * spc) <= s)
+                        k += 1.0;
+                    if (FlCalls::flSample (k * spc) > s)
+                        k -= 1.0;
+                    if (k != firedTick) // (each call is one of FL's ticks: its NewTick first)
+                    {
+                        engine.newTick();
+                        firedTick = k;
+                    }
+                    for (int done = 0; done < len;) // (a call longer than the engine's buffers: below ~9 bpm)
+                    {
+                        const auto m = std::min (len - done, callBlock);
+                        renderPiece (l + done, r + done, m);
+                        done += m;
+                    }
+                    tickPhase = (double) (s + len) * perSample;
+                });
+                return;
+            }
+            const auto rest = calls.stopped (left, right, n); // (the rest of a call when the song has just stopped)
+            left += rest, right += rest, n -= rest;
+        }
         for (int done = 0; done < n;)
         {
             if (std::fabs (tickPhase - std::round (tickPhase)) < 1e-9)
@@ -778,6 +833,28 @@ public:
     }
 
 private:
+    // one call of len samples into left / right (the voices' slides move after it, as in the loop of render)
+    void renderPiece (float* left, float* right, int len) noexcept
+    {
+        engine.render (bufL.data(), bufR.data(), len);
+        for (int i = 0; i < engine.count; ++i) // a slide note moves the voices' Final.Pitch (issue #14)
+        {
+            auto& v = engine.voices[(std::size_t) engine.order[(std::size_t) i]];
+            if (v.slide.moving())
+            {
+                const auto was = v.slide.cents;
+                const auto d = v.slide.advance ((float) len) - was;
+                v.fpitchBase += d;
+                v.fpitch += d;
+            }
+        }
+        for (int j = 0; j < len; ++j)
+        {
+            left[j] += bufL[(std::size_t) j];
+            right[j] += bufR[(std::size_t) j];
+        }
+    }
+
     void take() noexcept
     {
         if (retired.load() != nullptr)
@@ -812,6 +889,7 @@ private:
     std::atomic<bool> levelsLive { false };
 
     static constexpr int blockSize = 512;
+    static constexpr int callBlock = 2048; // (round 190zj, revision 21: a whole FL call at a time, up to this; buffers sized for it)
     Engine engine;
     Setup current;
     std::atomic<Setup*> incoming { nullptr }, retired { nullptr };
@@ -822,11 +900,13 @@ private:
     int lastPpq = -1;
     double lastTempo = -1.0;
     float lastLevelX = 0.0f, lastLevelY = 0.0f; // (round 190rt: Levels adjustment Mod X / Y)
-    std::array<float, blockSize> bufL {}, bufR {};
+    std::array<float, callBlock> bufL {}, bufR {};
     std::array<float, maxVoices> volFactor {}, notePan {};
     std::array<std::uint32_t, maxVoices> slotNote {}; // each voice slot's note id (round 190ej)
     double rate = 44100.0, channelVol = 1.0, channelPan = 0.0, tickPhase = 0.0, lastTicks = -1.0;
     double firedTick = -1.0e300; // (round 190tk) the last tick whose NewTick ran
+    std::atomic<bool> flTicks { true }; // (ChannelDef::engineRev >= 21)
+    FlCalls calls; // (round 190zj, revision 21)
     bool playing = false;
     float nextPan = 0.0f, nextCents = 0.0f;
 };

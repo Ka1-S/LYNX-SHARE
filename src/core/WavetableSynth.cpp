@@ -57,6 +57,8 @@ struct Laws
     double subLevel = 1.0;          // the sub at Gain 1 = an oscillator at Gain 1 [MEASURED s1]
 };
 constexpr Laws laws {};
+// Round 190zj (ChannelDef::engineRev 21, fit/NOTES.md): Classic PW fitted on Live's W1 renders, used by a channel at 21 on
+constexpr double pwFitSpan = 0.97;      // Classic PW: the wave takes 1 − 0.97 |PW| of the cycle [MEASURED x2 pw0.5 / pw1.0]
 
 // Live's synced LFO rates, index → bars per cycle [MEASURED l2: index 6 = 1 bar, 11 = 5/16, 15 = 1/8 at 120 BPM; the rest
 // follows the menu's order, MODEL]
@@ -1060,6 +1062,9 @@ struct Engine::Impl
     std::uint64_t clock = 0;
     float pitchOffset = 0.0f, bend = 0.0f, bendSource = 0.0f, modWheel = 0.0f, chanPressure = 0.0f;
     float lastNote = -1.0f;
+    bool fit = false; // round 190zj: ChannelDef::engineRev >= 21, the laws fitted on Live's W1 renders (Engine::setLiveFit)
+    bool fitAny = false, fitPw = false, fitRes = false, fitSub = false; // (190zj: what fitAfterControl / subStepFit may change, per block)
+    std::array<std::array<float, 2>, maxVoices> fitK {}, fitR {}; // (190zj: the damping fitAfterControl last wrote and its Res)
     std::uint32_t rng = 0x2545f491u;
     std::array<double, 2> lfoFree {};
     // the matrix's cells that are not 0 (rebuilt with the values)
@@ -1287,6 +1292,9 @@ struct Engine::Impl
         {
             if (const auto* t = tableIfBuilt ((int) std::lround (p[(std::size_t) oscTableIndex (k)])))
                 factory[(std::size_t) k] = t;
+            if (fit) // (round 190zj: the table's Live-fitted variant, when it has one)
+                if (const auto* t = fitTableIfBuilt ((int) std::lround (p[(std::size_t) oscTableIndex (k)])))
+                    factory[(std::size_t) k] = t;
             // Helix+ 2: the oscillator's user table, when it plays one and the channel has it
             const bool own = plus2() && xp2 (ext2::userTable + k) > 0.5 && user[(std::size_t) k] != nullptr;
             tables[(std::size_t) k] = own ? user[(std::size_t) k] : factory[(std::size_t) k];
@@ -1304,8 +1312,9 @@ struct Engine::Impl
     {
         const auto glideTime = p[(std::size_t) glide];
         const auto target = (float) key + pitch;
-        // Glide: Mono only, a straight slide in semitones over the glide time [MEASURED g1, g2: no glide in Poly]
-        if (glideTime > 0.0005 && lastNote >= 0.0f && ip (monoPoly) == 0)
+        // Glide: Mono only, a straight slide in semitones over the glide time [MEASURED g1, g2: no glide in Poly]; round 190zj
+        // (fit): only while a key is held (legato) [MEASURED w1 g1: the note after a rest starts at its own pitch]
+        if (glideTime > 0.0005 && lastNote >= 0.0f && ip (monoPoly) == 0 && (legato || ! fit))
         {
             v.glideFrom = lastNote - target + (legato ? v.glideFrom * (1.0f - v.glidePos) : 0.0f);
             v.glidePos = 0.0f;
@@ -1940,6 +1949,74 @@ struct Engine::Impl
         (void) songBeats;
     }
 
+    // round 190zj (ChannelDef::engineRev 21): the fitted laws that act on what control() made, in a call of their own so that
+    // control() and the voice loop compile as before (a channel below 21 runs the same instructions): Classic PW takes
+    // 1 − 0.97 |PW| of the cycle [MEASURED W1 x2 pw0.5: 0.515, pw1: 0.030; the mip keeps control()'s choice, made for the
+    // narrower 1 − |PW|] and the Clean filter's resonance follows exponent 0.84 [MEASURED W1 f01 lp24 / f04 bp24 res0.5:
+    // k 1.236, rms 0.09 dB over 11 partials; the driven circuits keep 190hs's law, which W1 f07 / f08 match]
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void fitAfterControl (Voice& v) noexcept
+    {
+        for (int k = 0; k < std::min (v.oscs, oscCount); ++k)
+            if (v.mode[(std::size_t) k] == effectClassic)
+                v.fx1[(std::size_t) k] *= (float) pwFitSpan;
+        auto& written = fitK[(std::size_t) (&v - voices.data())];
+        auto& writtenRes = fitR[(std::size_t) (&v - voices.data())];
+        for (std::size_t f = 0; f < 2; ++f)
+        {
+            auto& c = v.fc[f];
+            // (control() made the coefficients again when its inputs moved: they hold its damping then, not the one written here)
+            if (! c.on || c.circuit != 0 || c.xtype != xfilter::live || (c.k == written[f] && c.keyRes == writtenRes[f]))
+                continue;
+            const auto r = std::clamp (c.keyRes, 0.0f, 1.0f); // (Clean's resScale is 1)
+            const auto kmin = c.steep ? 0.267f : 0.067f;
+            c.k = kmin + (2.0f - kmin) * std::pow (1.0f - r, 0.84f);
+            const auto fhz = (float) std::min (c.hz, rate * 0.45);
+            const auto g = std::tan ((float) pi * fhz / (float) rate);
+            c.a1 = 1.0f / (1.0f + g * (g + c.k));
+            c.a2 = g * c.a1;
+            c.a3 = g * c.a2;
+            written[f] = c.k;
+            writtenRes[f] = c.keyRes;
+        }
+    }
+    // whether fitAfterControl's filter part changes anything for this voice now: a Clean filter with Res (at Res 0 both curves
+    // give the same damping, so the coefficients control() made are the fitted ones already)
+    // which fitted laws can act in this block (from the values and the matrix: once per block, not per voice step)
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void refreshFitWork() noexcept
+    {
+        const auto targets = [this] (int row) noexcept {
+            for (int i = 0; i < cellCount; ++i)
+                if (cells[(std::size_t) i].target == row)
+                    return true;
+            return false;
+        };
+        fitAny = fitPw = fitRes = fitSub = false;
+        if (! fit)
+            return;
+        for (int k = 0; k < oscCount; ++k)
+            fitPw = fitPw || std::clamp (ip (oscIndex (k, osc::effectMode)), 0, 3) == effectClassic;
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto b = filterBase (k);
+            fitRes = fitRes || (p[(std::size_t) (b + flt::on)] > 0.5 && (fp (b + flt::res) != 0.0f || targets (tgt::filterRes + k * tgt::filterStride)));
+        }
+        fitSub = p[(std::size_t) subOn] > 0.5 && (fp (subTone) > 0.0f || targets (tgt::subTone));
+        fitAny = fitPw || fitRes;
+    }
+    static bool fitWork (const Voice& v) noexcept
+    {
+        for (const auto& c : v.fc)
+            if (c.on && c.circuit == 0 && c.keyRes != 0.0f)
+                return true;
+        return false;
+    }
+
     // Helix+'s filter types: their coefficients from Live's Freq / Res / Morph rows (round 190mi) [MODEL]
     void extCoefs (FilterCoefs& c, double hz, float res, int) const noexcept
     {
@@ -2165,7 +2242,9 @@ struct Engine::Impl
         // round 190zk (A-Helix): fmRatio and the warp constant below remembered per oscillator with fx1's bits: the same
         // calls on the same input, the same values, without a pow every step
         const auto fmR = fmMemo[(std::size_t) k] (fx1, [] (float a) { return fmRatio (a); });
-        const auto width = std::max (1.0f - std::abs (fx1), 1.0e-4f);     // Classic PW: the part of the cycle the wave takes
+        // Classic PW: the part of the cycle the wave takes (round 190zj, fit: 1 − 0.97 |PW| [MEASURED w1 x2 pw0.5: 0.515, pw1:
+        // 0.030 of the cycle]; before: 1 − |PW|, silent at PW 1)
+        const auto width = std::max (1.0f - std::abs (fx1), 1.0e-4f);
         const bool pwLate = fx1 < 0.0f;                                     // (PW < 0: the gap comes first [MEASURED x2 pw-0.5])
         const auto sync = syncRatio (fx2);
         const bool syncing = mode == effectClassic && fx2 > 1.0e-4f;
@@ -3084,6 +3163,59 @@ struct Engine::Impl
         }
     }
 
+    // round 190zj (ChannelDef::engineRev 21): the sub with Live's pulse; its own call, so subStep stays the code before it
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__ ((noinline))
+#endif
+    void subStepFit (Voice& v, int n, float* outL, float* outR) noexcept
+    {
+        if (v.subGain <= 0.0f)
+        {
+            v.subPhase += v.subInc * (std::uint32_t) n;
+            return;
+        }
+        // Tone: the sine crossfades into a 40 % pulse, all of it by Tone 0.4 [MEASURED s2, W4 s2: harmonics 2 / 3 / 4 at −10.5 /
+        // −13.6 / −12.4 dB and no 5th from 0.4 up]; the pulse's edges are smoothed (polyBLEP)
+        const auto mix = std::min (1.0f, v.subTone / 0.4f);
+        const auto dt = (float) v.subInc * (1.0f / 4294967296.0f);
+        constexpr float duty = 0.4f;
+        auto blep = [dt] (float t) noexcept {
+            if (t < dt)
+            {
+                t /= dt;
+                return t + t - t * t - 1.0f;
+            }
+            if (t > 1.0f - dt)
+            {
+                t = (t - 1.0f) / dt;
+                return t * t + t + t + 1.0f;
+            }
+            return 0.0f;
+        };
+        for (int i = 0; i < n; ++i)
+        {
+            const auto ph = (float) v.subPhase * (1.0f / 4294967296.0f);
+            auto y = std::sin (2.0f * (float) pi * ph);
+            if (mix > 0.0f)
+            {
+                // round 190zj (fit): Live's pulse is the other way up, its wider 60 % half high and centred on the sine's crest
+                // [MEASURED w1 s2 sub tone1.0: edges at 0.956 / 0.556 of the cycle, levels +0.74 / −1.12 of the sine's peak]
+                auto q0 = ph + 0.044f;
+                q0 -= std::floor (q0);
+                auto pulse = (q0 < 1.0f - duty ? 1.0f : -1.0f) - (1.0f - 2.0f * duty);
+                pulse += blep (q0);
+                auto q = q0 - (1.0f - duty);
+                q -= std::floor (q);
+                pulse -= blep (q);
+                y += (pulse * 0.92f - y) * mix;
+            }
+            y *= v.subGain;
+            outL[i] += y;
+            outR[i] += y;
+            v.subPhase += v.subInc;
+        }
+    }
+
     void render (float* left, float* right, int n, double tempo, double songBeats) noexcept
     {
         if (! fxOn())
@@ -3582,6 +3714,8 @@ struct Engine::Impl
                 {
                     const auto beat = songBeats >= 0.0 ? songBeats + tempo / 60.0 * pos / rate : -1.0;
                     control (v, controlRate, tempo, beat);
+                    if (fitAny && (fitPw || fitWork (v))) // (round 190zj)
+                        fitAfterControl (v);
                     v.counter = controlRate;
                 }
                 const auto c = std::min (v.counter, n - pos);
@@ -3610,7 +3744,22 @@ struct Engine::Impl
                             spectralStep (v, c, o1L, o1R);
                     }
                 }
-                subStep (v, c, o1L, o1R);
+                if (fit && route == routeSplit && v.subGain > 0.0f)
+                {
+                    // round 190zj (fit): in Split the sub feeds both filters, half to each [MEASURED w1 r4 split sub only lp300:
+                    // −6.0 dB at the note through filter 1, its upper partials through filter 2's high pass]
+                    float sL[controlRate] {}, sR[controlRate] {};
+                    subStepFit (v, c, sL, sR);
+                    for (int i = 0; i < c; ++i)
+                    {
+                        o1L[i] += 0.5f * sL[i], o1R[i] += 0.5f * sR[i];
+                        o2L[i] += 0.5f * sL[i], o2R[i] += 0.5f * sR[i];
+                    }
+                }
+                else if (fitSub && v.subTone > 0.0f) // (round 190zj; a sub without Tone is the same sine either way)
+                    subStepFit (v, c, o1L, o1R);
+                else
+                    subStep (v, c, o1L, o1R);
                 noiseStep (v, c, o1L, o1R);
                 const auto& c1 = v.fc[0];
                 const auto& c2 = v.fc[1];
@@ -3636,7 +3785,11 @@ struct Engine::Impl
                     {
                         const auto xl = o1L[i], xr = o1R[i];
                         if (c1.on && c2.on)
+                        {
                             l = filterSample (v.f1.l, xl, c1) + filterSample (v.f2.l, xl, c2), r = filterSample (v.f1.r, xr, c1) + filterSample (v.f2.r, xr, c2);
+                            if (fit) // (round 190zj: half of each filter [MEASURED w1 r2 parallel: −6.0 dB in every band, the DC too])
+                                l *= 0.5f, r *= 0.5f;
+                        }
                         else if (c1.on)
                             l = filterSample (v.f1.l, xl, c1), r = filterSample (v.f1.r, xr, c1);
                         else if (c2.on)
@@ -3695,6 +3848,16 @@ void Engine::setUserTable (int osc, const Table* t) noexcept
 void Engine::setSample (const SampleBuffer* s) noexcept { impl->sample = s; }
 void Engine::setSampleLevels (const SampleLevels* l) noexcept { impl->levels = l; }
 void Engine::setSpectral (const SpectralData* s) noexcept { impl->spectral = s; }
+void Engine::setLiveFit (bool on) noexcept // (round 190zj; the next setValues takes the tables)
+{
+    if (impl->fit == on)
+        return;
+    impl->fit = on;
+    impl->refreshFitWork();
+    for (auto& v : impl->voices) // (the filters' coefficients made again at the next step)
+        for (auto& c : v.fc)
+            c.keyRes = -1.0f;
+}
 
 void Engine::setValues (const double* values) noexcept
 {
@@ -3702,6 +3865,7 @@ void Engine::setValues (const double* values) noexcept
         impl->p[(std::size_t) i] = std::isfinite (values[i]) ? values[i] : defaults()[(std::size_t) i];
     impl->refresh();
     impl->takeTables();
+    impl->refreshFitWork(); // (round 190zj: which fitted laws can act, from the values and the matrix)
 }
 
 void Engine::setParam (int index, double value) noexcept
@@ -3713,6 +3877,8 @@ void Engine::setParam (int index, double value) noexcept
         impl->refresh();
     else if (index >= ext2Base) // (round 3: what plays, worked out again)
         impl->refreshRound3();
+    if (impl->fit) // (round 190zj)
+        impl->refreshFitWork();
 }
 
 double Engine::param (int index) const noexcept { return index >= 0 && index < stateSize ? impl->p[(std::size_t) index] : 0.0; }
@@ -4506,13 +4672,21 @@ public:
         bendRange.store ((float) std::max (1, channel.misc.pitchRange));
         const auto& d = wt::defaults();
         bool changed = false;
+        // round 190zj (ChannelDef::engineRev 21): the laws fitted on Live's W1 renders, and the tables' fitted variants built here
+        const bool fit = channel.engineRev >= 21;
+        if (liveFit.exchange (fit) != fit)
+            changed = true;
         for (int i = 0; i < wt::stateSize; ++i)
         {
             auto v = i < (int) channel.modelParams.size() ? channel.modelParams[(std::size_t) i] : (float) d[(std::size_t) i];
             if (! std::isfinite (v))
                 v = (float) d[(std::size_t) i];
             if (i == wt::tableBase || i == wt::tableBase + 1 || i == wt::oscTableIndex (2))
+            {
                 (void) wt::table ((int) std::lround (v));
+                if (fit)
+                    (void) wt::fitTable ((int) std::lround (v));
+            }
             if (values[(std::size_t) i].exchange (v) != v)
                 changed = true;
         }
@@ -4646,6 +4820,7 @@ public:
     }
     void allNotesOff() noexcept override { engine.allNotesOff(); }
     void panic() noexcept override { engine.reset(); }
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     bool idle() const noexcept override { return engine.idle(); }
 
     void setSongPosition (double ticks) noexcept override
@@ -4709,6 +4884,7 @@ private:
             state[(std::size_t) i] = values[(std::size_t) i].load (std::memory_order_relaxed);
         for (int k = 0; k < wt::oscCount; ++k)
             engine.setUserTable (k, tables[(std::size_t) k]);
+        engine.setLiveFit (liveFit.load (std::memory_order_relaxed)); // (round 190zj)
         engine.setSample (smp);
         engine.setSampleLevels (lev);
         engine.setSpectral (spec);
@@ -4741,6 +4917,7 @@ private:
     std::atomic<std::uint32_t> version { 1 };
     std::atomic<std::uint32_t> taken { 0 };
     std::atomic<float> tempo { 120.0f }, pitchCents { 0.0f }, bendRange { 2.0f };
+    std::atomic<bool> liveFit { false }; // (round 190zj: ChannelDef::engineRev >= 21)
     LiveChannelPitch live;
     float nextCents = 0.0f, nextModX = 0.5f, nextModY = 0.5f;
     double rate = 48000.0, lastTicks = -1.0, songBeats = 0.0;

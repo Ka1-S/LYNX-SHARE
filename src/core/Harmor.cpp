@@ -6909,6 +6909,7 @@ public:
         applyAutomated (index, raw);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return engine.idle() && engine.rackQuiet(); }
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override

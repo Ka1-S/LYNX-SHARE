@@ -604,8 +604,11 @@ TEST (als190bq_utility_is_the_same_maths)
     CHECK (t && t->slot.params[0] > 0.0f && std::abs (utilityWideDb (t->slot.params[6]) + 16.0f) < 1e-2
            && ! als190bq::hasNote (t->notes.approximated, "gain -40.0 dB")); // (never the knob's "mute")
     t = alsdev::effectFromLiveDevice (als190bq::parse (doc, device (1.0, false, false, false, 1, 4.0, false, -0.5, true)));
-    CHECK (t && als190bq::hasNote (t->notes.approximated, "width 400 % with a balance") && als190bq::hasNote (t->notes.dropped, "Bass Mono (below 120 Hz)"));
-    CHECK (t && std::abs (t->slot.params[1] - 0.5f) < 1e-6); // the balance is in the matrix, LYNX's own stays centred
+    // (round 190zj: a width the matrix cannot hold and Bass Mono go on the Utility's Live controls, exact: Formats190zj's
+    // utility test; before, "width 400 % with a balance" approximated and Bass Mono dropped)
+    CHECK (t && t->notes.approximated.empty() && t->notes.dropped.empty());
+    CHECK (t && std::abs (t->slot.params[1] - 0.25f) < 1e-6 && t->slot.params[(std::size_t) utilstage::liveBalance] == 1.0f
+           && t->slot.params[(std::size_t) utilstage::bassMono] == 1.0f && t->slot.params[(std::size_t) utilstage::width] == 2.0f);
     t = alsdev::effectFromLiveDevice (als190bq::parse (doc, device (1.0, false, false, false, 1, 0.5, false, 0.0)));
     CHECK (t && t->notes.approximated.empty() && std::abs (als190bq::utilCoef (t->slot.params[2]) - 0.75f) < 1e-6 &&
            std::abs (als190bq::utilCoef (t->slot.params[3]) - 0.25f) < 1e-6);

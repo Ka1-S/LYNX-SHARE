@@ -87,6 +87,8 @@
 
 namespace lynx
 {
+// round 190zj (D7): RackRenderer::transportSerial's source, shared by every renderer (render-ahead hands instruments over)
+std::atomic<std::uint64_t> RackRenderer::nextTransportSerial { 0 };
 namespace tempofollow
 {
 namespace
@@ -131,6 +133,7 @@ public:
     void noteOff (int) noexcept override {}
     void allNotesOff() noexcept override {}
     void render (float*, float*, int, float, float) noexcept override {}
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
 };
 
 // FL Keys: the data FL builds from a wavetable's files, shared by every channel that plays the same wavetable
@@ -4890,16 +4893,27 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
     auto* l = channelBuffer (i, 0);
     auto* r = channelBuffer (i, 1);
 
-    if ((std::size_t) i < state.instruments.size() && state.instruments[(std::size_t) i] != nullptr)
+    auto& instrument = *state.instruments[(std::size_t) i];
+    // the transport calls the engine reads (round 190zj, 190zf's D7 b: Instrument::transportCalls; the others are skipped)
+    // (and not again while stopped and unchanged, once the engine has them: Instrument::transportRepeats, transportSerial)
+    if (const auto use = instrument.transportCalls(); use != Instrument::transportNone && ! instrument.transportRepeats (transportSerial))
     {
         // (round 190hq: while the tempo can move, the tempo this chunk plays at; tempo-synced Resample samples follow it)
-        state.instruments[(std::size_t) i]->setSongTempo (state.tempoMap || tempoOverride > 0.0 || playSpeed != 1.0 ? bpm : 0.0);
+        const auto songTempo = state.tempoMap || tempoOverride > 0.0 || playSpeed != 1.0 ? bpm : 0.0;
         // (round 190y8: an imported .flp's PPQ, else FL's default 96)
-        state.instruments[(std::size_t) i]->setSongPlaying (chunkPlaying, state.song.flAutomationPpq > 0 ? state.song.flAutomationPpq : 96);
-        state.instruments[(std::size_t) i]->setSongPosition (chunkTick);
+        const auto songPpq = state.song.flAutomationPpq > 0 ? state.song.flAutomationPpq : 96;
+        if ((use & Instrument::transportAsOne) != 0)
+            instrument.setTransport (songTempo, chunkPlaying, songPpq, chunkTick);
+        else
+        {
+            if ((use & Instrument::transportTempo) != 0)
+                instrument.setSongTempo (songTempo);
+            if ((use & Instrument::transportPlaying) != 0)
+                instrument.setSongPlaying (chunkPlaying, songPpq);
+            if ((use & Instrument::transportPosition) != 0)
+                instrument.setSongPosition (chunkTick);
+        }
     }
-
-    auto& instrument = *state.instruments[(std::size_t) i];
     instrument.beginChunk (n); // (extra outputs: a generator Patcher's, REA_rodada141)
     instrument.setChannelLevels (pan, volume); // (FPC's pads pan around the channel's pan, round 190q)
     // audio clip envelopes (round 190gi): this snapshot's table, every block while the song has one (and once more when it
@@ -4953,9 +4967,11 @@ void RackRenderer::renderChannel (const RackState& state, int i, int n) noexcept
         channelSilent[(std::size_t) i] = 1;
         releasingKeys[(std::size_t) i] = {}; // (round 190oa: no tail left)
         instrumentVoices[(std::size_t) i] = 1;  // (issue #496: none)
+        instrument.restedLastChunk = true; // (round 190zj: Instrument::transportRepeats)
         return;
     }
     channelSilent[(std::size_t) i] = 0;
+    instrument.restedLastChunk = false;
     const UnitTimer timer (profiling.load (std::memory_order_relaxed), units->channelNs[(std::size_t) i], &units->channelMaxNs[(std::size_t) i],
                            (countsAudio ? &units->blockSlowest : nullptr), dropouts::channelUnit (i));
     std::memset (l, 0, sizeof (float) * (std::size_t) n);
@@ -7514,6 +7530,17 @@ void RackRenderer::chunkPrelude (const RackState& state, bool playing, double st
 {
     chunkTick = startTick;
     chunkPlaying = playing;
+    // round 190zj (D7): a new transport serial when what renderChannel hands the instruments changes (playing: every
+    // chunk); unique across renderers (one counter), so an instrument rendered by either compares serials only
+    {
+        const auto songTempo = state.tempoMap || tempoOverride > 0.0 || playSpeed != 1.0 ? bpm : 0.0;
+        const auto songPpq = state.song.flAutomationPpq > 0 ? state.song.flAutomationPpq : 96;
+        if (playing || ! (startTick == transportAt) || songTempo != transportTempo || songPpq != transportPpq)
+        {
+            transportAt = startTick, transportTempo = songTempo, transportPpq = songPpq;
+            transportSerial = nextTransportSerial.fetch_add (1, std::memory_order_relaxed) + 1;
+        }
+    }
     if (const auto sleeping = sleepNow(); sleeping != sleptLast) // (round 190ts: a stop starts the slots' stopped-sleep counts again)
     {
         stopSerial += sleeping ? 1u : 0u;
@@ -9163,6 +9190,10 @@ void RackRenderer::carryPieceState (int from, int to) noexcept
     liveInputOffset.carry (from, to);
     chunkTick.carry (from, to);
     chunkPlaying.carry (from, to);
+    transportAt.carry (from, to); // (round 190zj)
+    transportTempo.carry (from, to);
+    transportPpq.carry (from, to);
+    transportSerial.carry (from, to);
     latencyTransport.carry (from, to);
     pdcBypassNow.carry (from, to);
     compensateTick.carry (from, to);
@@ -10002,6 +10033,10 @@ void RackRenderer::adoptGlobals (const RackRenderer& from) noexcept
     layerRandom = from.layerRandom;
     chunkTick = from.chunkTick;
     chunkPlaying = from.chunkPlaying;
+    transportAt = from.transportAt; // (round 190zj)
+    transportTempo = from.transportTempo;
+    transportPpq = from.transportPpq;
+    transportSerial = from.transportSerial;
     latencyTransport = from.latencyTransport;
     pdcBypassNow = from.pdcBypassNow;
     pdcBypassBefore = from.pdcBypassBefore;

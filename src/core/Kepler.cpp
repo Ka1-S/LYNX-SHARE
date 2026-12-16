@@ -3977,6 +3977,7 @@ public:
         nextCents = cents;
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     void setSongPosition (double ticks) noexcept override
     {
         playing = lastTicks >= 0.0 && ticks != lastTicks;

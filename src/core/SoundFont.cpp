@@ -1252,6 +1252,7 @@ public:
             pressure = (float) (m[1] & 127) / 127.0f;
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override
     {
         if (tail > 0)

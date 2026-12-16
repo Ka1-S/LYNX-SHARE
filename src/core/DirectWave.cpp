@@ -2522,6 +2522,7 @@ public:
         notes.clear();
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     bool idle() const noexcept override { return ! engine.active() && ! engine.ringing(); } // (round 190aj: the effects' tail)
 
     void render (float* left, float* right, int n, float gl, float gr) noexcept override

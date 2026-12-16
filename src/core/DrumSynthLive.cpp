@@ -716,6 +716,14 @@ public:
                 v.cut = true, v.fade = 1.0f;
     }
 
+    // (round 190zj: reads all three transport calls, all for FL's calls: one call for them, in their order, one load of the
+    // pointer)
+    std::uint8_t transportNeeds() const noexcept override { return transportAll | transportAsOne; }
+    void setTransport (double bpm, bool songPlays, int ppqOfSong, double ticks) noexcept override
+    {
+        if (auto* c = calls.load (std::memory_order_acquire))
+            c->setTransport (bpm, songPlays, ppqOfSong, ticks);
+    }
     bool idle() const noexcept override
     {
         const auto* c = calls.load (std::memory_order_acquire);

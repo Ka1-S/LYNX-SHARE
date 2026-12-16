@@ -2931,4 +2931,269 @@ private:
 
 std::unique_ptr<Effect> make (const std::vector<std::uint8_t>& blob) { return std::make_unique<DistructorEffect> (blob); }
 void setImpulseFolder (const std::string& folder) { impulseFolder() = folder; }
+
+// ------------------------------------------------------------------------------------------------ round 190zj: state controls
+namespace
+{
+constexpr const char* algorithmNames[18] = { "Blood overdrive", "Fast dist", "Soft clipper", "Harmor Classic", "Harmor Hill",
+                                             "Harmor Flathat", "Harmor Cube", "Harmor Log", "Harmor Softsat", "Harmor Rubber",
+                                             "Harmor Ribbon", "Harmor Sincrush", "Harmor Bitcrush", "Harmor Bitjam", "Wave folder",
+                                             "Aperture", "Abrasive", "Crusher" };
+constexpr const char* filterNames[22] = { "LP6", "HP6", "LP12", "HP12", "BP12", "LP24", "HP24", "NOTCH", "Low pass 12 Alt",
+                                          "Band pass 12 Alt", "High pass 12 Alt", "Lowpass 24 Alt", "Peak", "Comb filter +",
+                                          "Comb filter -", "Vowel", "Phaser 1", "Phaser 2", "Phaser 3", "Low shelf", "High shelf",
+                                          "Allpass" };
+// the module controls' names and ranges (Module_x64's descriptor table: each algorithm / filter type / module kind lists
+// its controls with a minimum and maximum; the defaults are the module's initial controls)
+struct ControlInfo
+{
+    const char* name;
+    int minimum, maximum;
+    bool bipolar;
+};
+constexpr ControlInfo controlInfo[49] = {
+    { "Blood pre band", 0, 10000, false }, { "Blood color", 0, 10000, false }, { "Blood pre amp", 0, 10000, false },
+    { "Blood post gain", 0, 10000, false }, { "Blood post filter", 0, 10000, false }, { "Blood x100", 0, 1, false },
+    { "Folder pre amp", 0, 10000, false }, { "Folder crossover", 0, 10000, true }, { "Folder asymmetry", 0, 10000, true },
+    { "Folder threshold", 0, 10000, false }, { "Aperture pre amp", 0, 10000, false }, { "Aperture crossover", 0, 10000, true },
+    { "Aperture asymmetry", 0, 10000, true }, { "Aperture threshold", 0, 10000, false }, { "Aperture warp point", 0, 10000, false },
+    { "Aperture mode", 0, 1, false }, { "Fast dist pre amp", 64, 192, false }, { "Fast dist threshold", 1, 10, false },
+    { "Fast dist post gain", 0, 128, false }, { "Fast dist mix", 0, 128, false }, { "Fast dist type", 0, 1, false },
+    { "Soft clip threshold", 1, 127, false }, { "Soft clip post gain", 0, 160, false }, { "Harmor pre amp", 0, 1000, false },
+    { "Harmor asymmetry", -500, 500, true }, { "Harmor wet volume", 0, 2000, false }, { "Harmor dry mix", -1000, 1000, true },
+    { "Harmor filter cut", 500, 1100, false }, { "Abrasive pre amp", 0, 10000, false }, { "Abrasive gate threshold", 0, 10000, false },
+    { "Abrasive dry/wet", 0, 10000, false }, { "Abrasive post gain", 0, 10000, false }, { "Abrasive noise band", 0, 10000, false },
+    { "Abrasive filter", 0, 1, false }, { "Crusher rate", 0, 10000, false }, { "Crusher bits", 0, 10000, false },
+    { "In", 0, 10000, false }, { "Mix", 0, 10000, false }, { "Out", 0, 10000, false },
+    { "Filter cutoff", 0, 10000, false }, { "Filter resonance", 0, 10000, false }, { "Stereo separation in", -1000, 1000, true },
+    { "Stereo separation out", -1000, 1000, true }, { "Chorus delay", 1, 216, false }, { "Chorus feedback", 0, 3840, false },
+    { "Chorus speed", 0, 6000, false }, { "Chorus depth", 300, 6000, false }, { "Chorus blur", 0, 6000, false },
+    { "Chorus color", -3000, 3000, true } };
+constexpr const char* settingNames[moduleSettings] = { "Type", "On", "Algorithm", "Filter type", "Oversampling", "Center", "Smooth",
+                                                       "Cabinet", "Chorus mode" };
+constexpr int settingRanges[moduleSettings][3] = { { 0, 4, 4 }, { 0, 1, 1 }, { 0, 17, 0 }, { 0, 21, 0 }, { 0, 4, 0 }, { 0, 1, 1 },
+                                                   { 0, 1, 1 }, { 0, 58, 1 }, { 0, 2, 0 } };
+
+int controlOfEntry (int e) noexcept // the module control (0…48) of entry e (≥ moduleSettings) of a module
+{
+    const auto k = e - moduleSettings;
+    return k < 36 ? k : k + 3;
+}
+
+// the FL state inside a slot blob, without copying the cabinet files (or the bare FL state)
+std::pair<const std::uint8_t*, std::size_t> flPart (const std::vector<std::uint8_t>& b) noexcept
+{
+    if (b.size() >= 12 && std::memcmp (b.data(), blobMagic, 4) == 0)
+    {
+        const auto len = u32At (b, 8);
+        if ((std::size_t) len > b.size() - 12)
+            return { nullptr, 0 };
+        return { b.data() + 12, (std::size_t) len };
+    }
+    return { b.data(), b.size() };
+}
+
+// the parsed FL state of a blob, cached per thread (the editor reads many controls of one state per paint)
+const std::optional<State>& parsedView (const std::vector<std::uint8_t>& blob)
+{
+    thread_local std::vector<std::uint8_t> lastBytes;
+    thread_local std::optional<State> last;
+    thread_local bool primed = false;
+    const auto [d, n] = flPart (blob);
+    if (primed && n == lastBytes.size() && (n == 0 || std::memcmp (d, lastBytes.data(), n) == 0))
+        return last;
+    lastBytes.assign (d, d + n);
+    last = d != nullptr && n > 0 ? parse (lastBytes) : std::nullopt;
+    primed = true;
+    return last;
+}
+
+std::string percentText (double v) { char t[24]; std::snprintf (t, sizeof (t), "%.0f%%", v); return t; }
+std::string dbText (double g)
+{
+    if (g <= 1e-9)
+        return "-inf dB";
+    char t[24];
+    std::snprintf (t, sizeof (t), "%+.1f dB", 20.0 * std::log10 (g));
+    return t;
+}
+std::string hzText (double hz)
+{
+    char t[24];
+    if (hz >= 1000.0)
+        std::snprintf (t, sizeof (t), "%.2f kHz", hz / 1000.0);
+    else
+        std::snprintf (t, sizeof (t), "%.0f Hz", hz);
+    return t;
+}
+} // namespace
+
+const char* algorithmName (int a) noexcept { return a >= 0 && a < 18 ? algorithmNames[a] : ""; }
+const char* filterTypeName (int t) noexcept { return t >= 0 && t < 22 ? filterNames[t] : ""; }
+const char* impulseName (int i) noexcept { return i >= 0 && i < 59 ? impulseTable[i].name : ""; }
+
+int stateControlIndex (int module, int setting)
+{
+    return module >= 0 && module < maxModules && setting >= 0 && setting < moduleSettings ? module * stateControlsPerModule + setting : -1;
+}
+
+int stateControlOfControl (int module, int control)
+{
+    if (module < 0 || module >= maxModules || control < 0 || control >= moduleParams || (control >= 36 && control <= 38))
+        return -1;
+    return module * stateControlsPerModule + moduleSettings + (control < 36 ? control : control - 3);
+}
+
+const std::vector<StateControl>& stateControls()
+{
+    static const std::vector<StateControl> list = [] {
+        std::vector<StateControl> v;
+        for (int m = 0; m < maxModules; ++m)
+        {
+            const auto prefix = "M" + std::to_string (m + 1) + " ";
+            for (int s = 0; s < moduleSettings; ++s)
+                v.push_back ({ prefix + settingNames[s], settingRanges[s][0], settingRanges[s][1], settingRanges[s][2] });
+            for (int e = moduleSettings; e < stateControlsPerModule; ++e)
+            {
+                const auto c = controlOfEntry (e);
+                const auto& info = controlInfo[c];
+                v.push_back ({ prefix + info.name, info.minimum, info.maximum, std::clamp (moduleDefaults[(std::size_t) c], info.minimum, info.maximum) });
+            }
+        }
+        return v;
+    }();
+    return list;
+}
+
+std::optional<int> stateControl (const std::vector<std::uint8_t>& blob, int index)
+{
+    if (index < 0 || index >= maxModules * stateControlsPerModule)
+        return std::nullopt;
+    const auto& s = parsedView (blob);
+    if (! s)
+        return std::nullopt;
+    const auto m = index / stateControlsPerModule, e = index % stateControlsPerModule;
+    if (m >= (int) s->modules.size())
+        return e == 0 ? std::optional<int> (4) : std::nullopt; // no module here
+    const auto& mod = s->modules[(std::size_t) m];
+    switch (e)
+    {
+        case 0: return mod.type;
+        case 1: return mod.bypass ? 0 : 1;
+        case 2: return mod.algorithm;
+        case 3: return mod.filterType;
+        case 4: return mod.oversample;
+        case 5: return mod.removeDc ? 1 : 0;
+        case 6: return mod.smoothFilter ? 1 : 0;
+        case 7: return mod.impulse;
+        case 8: return std::clamp (mod.chorusMode, 0, 2);
+        default: return mod.p[(std::size_t) controlOfEntry (e)];
+    }
+}
+
+std::vector<std::uint8_t> withStateControl (const std::vector<std::uint8_t>& blob, int index, int raw)
+{
+    if (index < 0 || index >= maxModules * stateControlsPerModule)
+        return blob;
+    auto s = parseBlob (blob);
+    if (! s)
+        return blob;
+    const auto m = index / stateControlsPerModule, e = index % stateControlsPerModule;
+    const auto& info = stateControls()[(std::size_t) index];
+    raw = std::clamp (raw, info.minimum, info.maximum);
+    if (e == 0)
+    {
+        if (raw > 3)
+            return blob; // (modules are not removed here)
+        if (m >= (int) s->modules.size())
+        {
+            if (s->modules.size() >= (std::size_t) maxModules)
+                return blob;
+            s->modules.push_back (defaultModule ((ModuleType) raw)); // a new module after the last one
+        }
+        else if (s->modules[(std::size_t) m].type != raw)
+            s->modules[(std::size_t) m] = defaultModule ((ModuleType) raw); // a new module of the other kind
+        else
+            return blob;
+    }
+    else
+    {
+        if (m >= (int) s->modules.size())
+            return blob;
+        auto& mod = s->modules[(std::size_t) m];
+        switch (e)
+        {
+            case 1: mod.bypass = raw == 0; break;
+            case 2: mod.algorithm = raw; break;
+            case 3: mod.filterType = raw; break;
+            case 4: mod.oversample = raw; break;
+            case 5: mod.removeDc = raw != 0; break;
+            case 6: mod.smoothFilter = raw != 0; break;
+            case 7:
+                if (mod.impulse != raw)
+                    mod.impulseFile.clear(); // (the new impulse: the slot's file for it, the installation's or LYNX's own)
+                mod.impulse = raw;
+                break;
+            case 8: mod.chorusMode = raw; break;
+            default: mod.p[(std::size_t) controlOfEntry (e)] = raw; break;
+        }
+    }
+    auto fl = serialize (*s);
+    if (! (blob.size() >= 12 && std::memcmp (blob.data(), blobMagic, 4) == 0))
+        return fl; // a bare FL state stays bare
+    // the cabinet files the blob carried, for every amp/cabinet module that still uses one
+    std::map<int, std::vector<std::uint8_t>> files;
+    if (const auto all = parseBlob (blob))
+        for (const auto& old : all->modules)
+            if (old.type == (int) ModuleType::ampCab && ! old.impulseFile.empty())
+                files[old.impulse] = old.impulseFile;
+    std::map<int, std::vector<std::uint8_t>> keep;
+    for (const auto& mod : s->modules)
+        if (mod.type == (int) ModuleType::ampCab)
+            if (const auto it = files.find (mod.impulse); it != files.end())
+                keep.insert (*it);
+    return packBlob (fl, keep);
+}
+
+std::string stateControlText (int index, int raw)
+{
+    if (index < 0 || index >= maxModules * stateControlsPerModule)
+        return {};
+    const auto e = index % stateControlsPerModule;
+    static constexpr const char* kinds[5] = { "Distortion", "Filter", "Chorus", "Amp/Cab", "" };
+    static constexpr const char* chorusModes[3] = { "Wide", "Mono", "Stereo" };
+    switch (e)
+    {
+        case 0: return kinds[std::clamp (raw, 0, 4)];
+        case 2: return algorithmName (raw);
+        case 3: return filterTypeName (raw);
+        case 4: return std::to_string (1 << std::clamp (raw, 0, 4)) + "x";
+        case 7: { const auto* n = impulseName (raw); return n[0] == '-' ? std::string (n + 1) : std::string (n); }
+        case 8: return chorusModes[std::clamp (raw, 0, 2)];
+        case 1: case 5: case 6: return raw != 0 ? "On" : "Off";
+        default: break;
+    }
+    const auto c = controlOfEntry (e);
+    const auto& info = controlInfo[c];
+    const auto gain = [] (int r) { return (std::pow (11.0, r / 128.0) - 1.0) / 10.0; }; // the Fast dist / soft clipper law
+    switch (c)
+    {
+        case 5: case 15: case 33: return raw != 0 ? "On" : "Off";
+        case 20: return raw != 0 ? "B" : "A";
+        case 17: return std::to_string (raw);
+        case 16: case 18: case 22: return dbText (gain (raw));
+        case 19: return percentText (gain (raw) * 100.0);
+        case 21: return percentText (raw * 100.0 / 128.0);
+        case 27: return raw >= 1100 ? std::string ("Off") : hzText (440.0 * std::pow (2.0, raw / 100.0 - 4.75));
+        case 32: return hzText (20.0 * std::pow (2.0, raw / 1000.0));
+        default: break;
+    }
+    if (info.bipolar)
+    {
+        const auto mid = (info.minimum + info.maximum) * 0.5, half = (info.maximum - info.minimum) * 0.5;
+        const auto v = (raw - mid) / half * 100.0;
+        return std::abs (v) < 0.5 ? std::string ("0%") : (v > 0 ? "+" : "") + percentText (v);
+    }
+    return percentText ((raw - info.minimum) * 100.0 / std::max (1, info.maximum - info.minimum));
+}
 } // namespace lynx::distructor

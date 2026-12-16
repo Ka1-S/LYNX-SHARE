@@ -277,6 +277,7 @@ public:
 
     void setNextNoteColour (int colour) noexcept override { nextColour = colour & 15; }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     void setSongPosition (double ticks) noexcept override
     {
         songTicks = ticks;

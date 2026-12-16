@@ -282,6 +282,7 @@ public:
         forEachSampler ([triangular] (Instrument& s) { s.setPanTriangular (triangular); });
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportPosition; } // (round 190zj: only setSongPosition)
     // (round 190yp: with the sleep on, the live layers only; a sampler without a voice keeps the position and the sample
     // it falls on, so a layer takes the last one when a note makes it live, as setChannelPitchNow's values)
     void setSongPosition (double ticks) noexcept override

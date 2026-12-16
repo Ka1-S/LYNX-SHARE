@@ -1,3 +1,4 @@
+#include <unordered_map>
 #include <optional>
 #include "engine/SafeText.h"
 #include "ui/OpenLink.h" // round 190xr: links in offline mode
@@ -108,6 +109,7 @@
 #include "ui/HelixEditor.h"
 #include "ui/BraidMatrix.h"
 #include "core/Braid.h"
+#include "core/PocketSuperSaw.h"
 #include "ui/FruitySlicerEditor.h"
 #include "ui/FlVoicePanel.h"
 #include "core/FruitySlicer.h"
@@ -1175,8 +1177,8 @@ public:
         else
             for (const auto& [index, name] : drumpadKnobs)
                 add (index, name);
-        const auto rows = ((int) knobs.size() + 6) / 7; // the grid of resized()
-        setSize (720, std::max (dx10 || threeOsc ? 500 : 384, 46 + rows * 110 + 8 + (granulizerModes ? 64 : 0)));
+        const auto rows = ((int) knobs.size() + gridColumns() - 1) / gridColumns(); // the grid of resized()
+        setSize (gridColumns() > 7 ? 12 + gridColumns() * 100 + 8 : 720, std::max (dx10 || threeOsc ? 500 : 384, 46 + rows * 110 + 8 + (granulizerModes ? 64 : 0)));
 
         // a Granulizer node inside a Patcher (round 165c): no channel to drop a sample on, so its own Sample button
         if (granulizer && ref.index < 0)
@@ -1439,6 +1441,12 @@ public:
             knob->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16); // ('Basic Shapes', 'Attenuverter': 62 px)
             knob->updateText(); // (the text box was filled by setValue before the function existed)
         }
+        if (def.instrument == InstrumentKind::pocketSuperSaw) // round 190zj (A-PocketSuperSaw 71aa96): FLM's units ('820 Hz', '1/4 beat', 'Ramp')
+        {
+            knob->textFromValueFunction = [index] (double v) { return lynx::utf8text::toJuce (pocketsaw::paramText (index, (float) v)); };
+            knob->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 88, 16); // ('Up-down (ends twice)' shrinks; 'Tempo sync' whole)
+            knob->updateText();
+        }
         knob->onValueChange = [this, index, s = knob.get()] {
             ref.edit (engine, [index, v = (float) s->getValue()] (ChannelDef& c) {
                 modelparams::setRawValue (c, index, v);
@@ -1462,12 +1470,57 @@ public:
             knob->onMenu = [this, k = knob.get(), target] { ui::showSliderMenu (*k, &engine, target()); };
             if (instrumentKind == InstrumentKind::transistorbass && (index == tbprog::sequence || index == tbprog::patch))
                 knob->onMenu = [this, k = knob.get(), index] { showTransistorBassList (index == tbprog::patch, *k); }; // (FL: right-click to browse)
+            if (instrumentKind == InstrumentKind::pocketSuperSaw && ! sawModeValues (index).empty()) // round 190zj: the mode's names
+                knob->onMenu = [this, k = knob.get(), index, target] { showSawModeMenu (*k, index, target()); };
             knob->onDragStart = [this, target] { engine.noteTweaked (target(), true); engine.controlTweakedForUndo(); };
             knob->onDragEnd = [this, target] { engine.tweakReleased (target()); };
         }
         modelKnobs.push_back ({ knob.get(), index });
         addAndMakeVisible (*knob);
         knobs.push_back (std::move (knob));
+    }
+
+    // Round 190zj (A-PocketSuperSaw 71aa96): the values of a SuperSaw mode parameter (LYNX index), one per name, in the
+    // middle of each name's interval of the engine's own law (pocketsaw::paramText reads them back); empty = not a mode
+    static std::vector<float> sawModeValues (int index)
+    {
+        namespace f = pocketsaw::flm;
+        const auto spread = [] (int n, auto valueOf) {
+            std::vector<float> v;
+            for (int i = 0; i < n; ++i)
+                v.push_back (juce::jlimit (0.0f, 1.0f, (float) valueOf (i)));
+            return v;
+        };
+        switch (index + 1)
+        {
+            case f::lfoShape: return spread (4, [] (int i) { return (float) i / 3.0f; });
+            case f::lfoMode: return spread (3, [] (int i) { return ((float) i + 0.5f) / 2.0f; });
+            case f::lfoDest: return spread (8, [] (int i) { return (float) i / 7.0f; });
+            case f::arpMode: return spread (6, [] (int i) { return ((float) i + 0.5f) / 5.0f; });
+            case f::mwDest: return spread (9, [] (int i) { return ((float) i + 0.5f) / 8.0f; });
+            default: return {};
+        }
+    }
+    // the right-click menu of a mode knob: its names (the one playing ticked), then the knob's own menu under "More..."
+    void showSawModeMenu (juce::Slider& k, int index, AutomationTarget target)
+    {
+        juce::PopupMenu menu;
+        const auto current = pocketsaw::paramText (index, (float) k.getValue());
+        juce::Component::SafePointer<juce::Slider> safe (&k);
+        for (const auto v : sawModeValues (index))
+        {
+            const auto name = pocketsaw::paramText (index, v);
+            menu.addItem (lynx::utf8text::toJuce (name), true, name == current, [safe, v] {
+                if (safe != nullptr)
+                    safe->setValue (v, juce::sendNotificationSync);
+            });
+        }
+        menu.addSeparator();
+        menu.addItem (tr ("More..."), [this, safe, target] {
+            if (safe != nullptr)
+                ui::showSliderMenu (*safe, &engine, target);
+        });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&k));
     }
 
     // round 168p: a knob of Drumaxx's selected pad / DrumSynth Live's selected key (drumcontrols' per-part control):
@@ -1749,6 +1802,29 @@ public:
         return {};
     }
 
+    // Round 190zj (paint gate): the height a text is drawn at — its font's when it fits (drawn as before: drawText /
+    // drawFittedText), else the largest of ui::drawFittingText's 0.5 px steps down to `floor` that fits (its "…" only
+    // below the floor) — measured once per text, font height and width (most never change), so a page paints with one
+    // text layout per text, as before the fitting
+    float fittedHeight (const juce::String& text, const juce::Font& font, float width, float floor)
+    {
+        const auto key = (std::uint64_t) text.hashCode64() * 0x9e3779b97f4a7c15ull ^ (std::uint64_t) juce::roundToInt (font.getHeight() * 64.0f) << 20
+                         ^ (std::uint64_t) juce::roundToInt (width * 4.0f) ^ (std::uint64_t) juce::roundToInt (floor * 64.0f) << 40;
+        if (const auto it = fitCache.find (key); it != fitCache.end())
+            return it->second;
+        if (fitCache.size() > 4096)
+            fitCache.clear();
+        auto h = font.getHeight();
+        for (auto w = juce::GlyphArrangement::getStringWidth (font, text); w > width && h > floor;)
+        {
+            h = juce::jmax (floor, h - 0.5f);
+            w = juce::GlyphArrangement::getStringWidth (font.withHeight (h), text);
+        }
+        fitCache.emplace (key, h);
+        return h;
+    }
+    std::unordered_map<std::uint64_t, float> fitCache;
+
     void paintLayout (juce::Graphics& g)
     {
         using namespace theme;
@@ -1763,8 +1839,14 @@ public:
             if (text == nullptr || *text == 0)
                 return;
             g.setColour (dimmed ? colour::textDisabled : colour::textSecondary);
-            g.setFont (font (juce::jmax (8.0f, 9.5f * f), true));
-            g.drawFittedText (caps (tr (text)), r.toNearestInt(), j, 1, 1.0f);
+            // round 190zj (A-Kepler bab9ea / A-KeplerExo 12f7bc): the caption shrinks to 7 px before any "…"
+            const auto captionFont = font (juce::jmax (8.0f, 9.5f * f), true);
+            const auto shown = caps (tr (text));
+            const auto h = fittedHeight (shown, captionFont, r.getWidth(), juce::jmax (7.0f, 7.0f * f));
+            g.setFont (h == captionFont.getHeight() ? captionFont : captionFont.withHeight (h));
+            g.drawFittedText (shown, r.toNearestInt(), j, 1, 1.0f);
+            if (h != captionFont.getHeight())
+                g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
         };
 
         for (const auto& item : layout->items)
@@ -1870,6 +1952,7 @@ public:
                     {
                         const auto labels = plugui::optionLabels (item);
                         const auto chosen = plugui::optionAt (item, normalised (*k));
+                        const auto optionFont = g.getCurrentFont(); // (round 190zj: a fitted option does not shrink the next ones)
                         for (int o = 0; o < (int) labels.size(); ++o)
                         {
                             const auto cell = optionCell (item, o, (int) labels.size()).reduced (3.0f * f);
@@ -1877,8 +1960,16 @@ public:
                             g.setColour (o == chosen ? accent.brighter (0.5f) : colour::textSecondary);
                             if (item.columns > 0)
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
-                            else
-                                g.drawFittedText (tr (labels[(std::size_t) o]), cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                            else // (round 190zj: shrinks to 7 px before any "…")
+                            {
+                                const auto label = tr (labels[(std::size_t) o]);
+                                const auto h = fittedHeight (label, optionFont, cell.getWidth(), juce::jmax (7.0f, 7.0f * f));
+                                if (h != optionFont.getHeight())
+                                    g.setFont (optionFont.withHeight (h));
+                                g.drawFittedText (label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                                if (h != optionFont.getHeight())
+                                    g.setFont (optionFont);
+                            }
                         }
                     }
                     break;
@@ -1891,8 +1982,20 @@ public:
                             const auto box = r.reduced (3.0f * f);
                             skin::button (g, box, on, false, accent, radius::md * f);
                             g.setColour (on ? colour::onAccent : colour::textSecondary);
-                            g.setFont (font (juce::jmax (8.0f, 11.0f * f), true));
-                            g.drawText (item.label != nullptr ? item.label : "", box, juce::Justification::centred, false);
+                            const auto keyFont = font (juce::jmax (8.0f, 11.0f * f), true);
+                            const auto keyText = item.label != nullptr ? juce::String (item.label) : juce::String();
+                            const auto h = fittedHeight (keyText, keyFont, box.getWidth(), juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
+                            if (h == keyFont.getHeight())
+                            {
+                                g.setFont (keyFont);
+                                g.drawText (keyText, box, juce::Justification::centred, false); // (as before)
+                            }
+                            else
+                            {
+                                g.setFont (keyFont.withHeight (h));
+                                g.drawFittedText (keyText, box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                                g.setFont (keyFont); // (as before, for the items after it)
+                            }
                         }
                         else
                         {
@@ -2472,9 +2575,20 @@ public:
             paintLayout (g);
             return;
         }
-        g.setFont (theme::font (theme::type::small));
-        for (const auto& k : knobs)
-            g.drawText (k->getName(), k->getBounds().withHeight (14).translated (0, -14), juce::Justification::centred);
+        const auto nameFont = theme::font (theme::type::small);
+        g.setFont (nameFont);
+        for (const auto& k : knobs) // (round 190zj: a long name shrinks to 7 px before any "…", Pocket SuperSaw's "Osc unison detune")
+        {
+            const auto area = k->getBounds().withHeight (14).translated (0, -14);
+            if (const auto h = fittedHeight (k->getName(), nameFont, (float) area.getWidth(), 7.0f); h == nameFont.getHeight())
+                g.drawText (k->getName(), area, juce::Justification::centred); // (as before)
+            else
+            {
+                g.setFont (nameFont.withHeight (h));
+                g.drawFittedText (k->getName(), area, juce::Justification::centred, 1, 1.0f);
+                g.setFont (nameFont);
+            }
+        }
     }
 
     // the engine's description (what it is and where its data comes from)
@@ -2557,6 +2671,9 @@ public:
 
     // the engine's one-line description at the top (round 169h: wrapped to a second line above the knob grid, or shrunk a
     // little on a designed page, instead of cut with "…" in a narrow window); clear of the sample button
+    // the knob grid's columns: 7; Pocket SuperSaw's 59 knobs in 9 (round 190zj: 920 x 824 instead of 720 x 1090)
+    int gridColumns() const noexcept { return pocketSuperSaw ? 9 : 7; }
+
     juce::Rectangle<int> descriptionArea() const
     {
         const auto right = sampleButton.isVisible() ? getWidth() - 136 : getWidth() - 10;
@@ -2578,7 +2695,7 @@ public:
             }
             return;
         }
-        constexpr int columns = 7, w = 96, h = 92;
+        const int columns = gridColumns(), w = 96, h = 92;
         for (std::size_t i = 0; i < knobs.size(); ++i)
             knobs[i]->setBounds (12 + (int) (i % columns) * (w + 4), 46 + (int) (i / columns) * (h + 18), w, h);
         if (granulizerModes)

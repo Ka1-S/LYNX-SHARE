@@ -3097,6 +3097,7 @@ public:
             noteOff (k);
     }
 
+    std::uint8_t transportNeeds() const noexcept override { return transportNone; } // (round 190zj: reads no transport call)
     // idle once no key is held and the output (synth, delay and reverb tails) stayed below −140 dB for half a second
     bool idle() const noexcept override { return plugin == nullptr || quiet >= (int) (rate.load() * 0.5); }
 
