@@ -808,5 +808,30 @@
             check ("b6e0c0 on by default (the options dialog switches it)", convertPreviewSwitch());
         }
 
+        // ---- C-finishDock 0c4aa9: a look chosen, "Same loudness as with the look" switched, the fade's "{0} s" length
+        {
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            FinishDock::Saving saving;
+            FinishDock dock (engine, {}, saving);
+            dock.setSize (420, 860);
+            dock.refresh();
+            const auto slotsBefore = (int) engine.getSong().mixer[0].effects.size();
+            dock.chooseForCheck (1);
+            check ("0c4aa9 choosing a look puts it on the Master", (int) engine.getSong().mixer[0].effects.size() > slotsBefore);
+            const auto same = find (dock.hearMenu(), tr ("Same loudness as with the look"));
+            const auto was = same != nullptr && same->isTicked;
+            run (dock.hearMenu(), tr ("Same loudness as with the look"));
+            const auto now = find (dock.hearMenu(), tr ("Same loudness as with the look"));
+            check ("0c4aa9 \"Same loudness as with the look\" switches", now != nullptr && now->isTicked != was);
+            dock.setFadeForCheck (true, 4.0);
+            bool fadeShown = false;
+            for (auto* c : dock.getChildren())
+                if (auto* box = dynamic_cast<juce::ComboBox*> (c))
+                    fadeShown = fadeShown || box->getText() == tr ("{0} s", { juce::String (4) }) || box->getText() == tr ("{0} s", { juce::String (4.0) });
+            check ("0c4aa9 the fade's length reads \"{0} s\"", fadeShown);
+            zpcSnap (dock, "finish-dock-look");
+        }
+
         return result;
     }
