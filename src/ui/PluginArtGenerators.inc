@@ -365,6 +365,7 @@ inline const Theme& sytrusTheme()
         x.pointer = Pointer::electron;
         x.stageRepaint = true;
         x.paintMotion = sytrusMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         return x;
     }();
     return t;
@@ -481,6 +482,7 @@ inline const Theme& threeOscTheme()
         x.thumbPointer = true;
         x.stageRepaint = true;
         x.paintMotion = threeOscMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         return x;
     }();
     return t;
@@ -610,6 +612,7 @@ inline const Theme& harmorTheme()
         x.arcGlow = 0.28f;
         x.stageRepaint = true;
         x.paintMotion = harmorMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 12;
         return x;
     }();
@@ -772,6 +775,7 @@ inline const Theme& gmsTheme()
         x.arcGlow = 0.18f;
         x.stageRepaint = true;
         x.paintMotion = gmsMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 8;
         return x;
     }();
@@ -847,6 +851,7 @@ inline const Theme& morphineTheme()
         x.pointer = Pointer::glowLine;
         x.stageRepaint = true;
         x.paintMotion = morphineMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
@@ -1134,6 +1139,7 @@ inline const Theme& keplerTheme()
         x.pointer = Pointer::electron;
         x.stageRepaint = true;
         x.paintMotion = keplerMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
@@ -1214,6 +1220,7 @@ inline const Theme& keplerExoTheme()
         x.drawCap = machinedCap;
         x.stageRepaint = true;
         x.paintMotion = exoMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 10;
         return x;
     }();
@@ -1311,6 +1318,7 @@ inline const Theme& transistorBassTheme()
         x.thumbPointer = true;
         x.stageRepaint = true;
         x.paintMotion = transistorMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
@@ -1486,6 +1494,7 @@ inline const Theme& beepMapTheme()
         x.arcGlow = 0.25f;
         x.stageRepaint = true;
         x.paintMotion = beepMapMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 12;
         return x;
     }();
@@ -1735,6 +1744,7 @@ inline const Theme& drumaxxTheme()
         x.arcGlow = 0.25f;
         x.stageRepaint = true;
         x.paintMotion = drumaxxMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
@@ -1809,6 +1819,7 @@ inline const Theme& drumpadTheme()
         x.arcGlow = 0.2f;
         x.stageRepaint = true;
         x.paintMotion = drumpadMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
@@ -1890,6 +1901,7 @@ inline const Theme& bassDrumTheme()
         x.arcGlow = 0.3f;
         x.stageRepaint = true;
         x.paintMotion = bassDrumMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
@@ -2010,6 +2022,7 @@ inline const Theme& booBassTheme()
         x.arcGlow = 0.18f;
         x.stageRepaint = true;
         x.paintMotion = booBassMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
@@ -2257,6 +2270,7 @@ inline const Theme& pluckedTheme()
         x.arcGlow = 0.18f;
         x.stageRepaint = true;
         x.paintMotion = pluckedMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
@@ -2536,6 +2550,7 @@ inline const Theme& fruitKickTheme()
         x.arcGlow = 0.3f;
         x.stageRepaint = true;
         x.paintMotion = fruitKickMotion;
+        x.stageOnly = true; // (round 190zo-B: its painter needs a stage)
         x.hz = 15;
         return x;
     }();
