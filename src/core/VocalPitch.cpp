@@ -966,6 +966,10 @@ void Psola::idleShifted (int n) noexcept
 {
     constexpr auto m = ringSize - 1;
     const auto eEnd = now + n - 1 - delay; // the span's last output sample (input timeline)
+    // whether any mark held could give a shifted grain (fu != 1): else every grain's half-length is unvoicedHop
+    bool anyShifted = false;
+    for (int k = 0; k < markCount && unvoicedShift && ! anyShifted; ++k)
+        anyShifted = marks[(std::size_t) ((markHead + k) % maxMarks)].formant != 1.0f;
     for (int i = 0; i < n; ++i)
     {
         envZ += envCoef * (0.0f - envZ); // (process(): mono = +0)
@@ -974,6 +978,10 @@ void Psola::idleShifted (int n) noexcept
         env[(std::size_t) (now & m)] = envZ;
         ++now;
         placeMarks();
+        if (unvoicedShift && markCount > 0) // (placeMarks adds at most one mark, the newest)
+            anyShifted = anyShifted || marks[(std::size_t) ((markHead + markCount - 1) % maxMarks)].formant != 1.0f;
+        // the largest half-length a grain can have now: past it the break below is certain, whichever mark is nearest
+        const auto hsMax = anyShifted ? (double) std::max (shiftHop, unvoicedHop) * 1.000001 + 1.0 : (double) unvoicedHop + 1.0;
 
         const auto e = now - 1 - delay;
         const auto last = (double) (now - 1);
@@ -984,9 +992,7 @@ void Psola::idleShifted (int n) noexcept
                 nextSynth = (double) e;
             if (nextSynth - 2.5 * maxP > (double) e)
                 break;
-            // (the grain's half-length is shiftHop · fu / fu or unvoicedHop: past the larger one the break below is
-            // certain, whichever mark is nearest — the search skipped)
-            if (nextSynth - ((double) std::max (shiftHop, unvoicedHop) * 1.000001 + 1.0) > (double) e)
+            if (nextSynth - hsMax > (double) e) // (the search skipped: see hsMax)
                 break;
             int best = -1;
             double bestD = std::numeric_limits<double>::max();
