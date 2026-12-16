@@ -224,12 +224,17 @@
             scriptform::Form form;
             form.title = "Humanize Tool";
             form.description = "Adds random jitter and offset to note start times, lengths, and velocities.";
-            for (const auto* name : { "Start Time Range", "Start Time Offset", "Duration Range", "Duration Offset", "Velocity Range", "Velocity Offset" })
+            // (FL's defaults: Ranges 0..1 at 0.1 / 0.1 / 0.2, Offsets -1..1 at 0)
+            for (const auto& [name, value, low] : { std::tuple<const char*, double, double> { "Start Time Range", 0.1, 0.0 }, { "Start Time Offset", 0.0, -1.0 },
+                                                    { "Duration Range", 0.1, 0.0 }, { "Duration Offset", 0.0, -1.0 },
+                                                    { "Velocity Range", 0.2, 0.0 }, { "Velocity Offset", 0.0, -1.0 } })
             {
                 scriptform::Control c;
                 c.type = scriptform::Control::Type::knob;
                 c.name = name;
-                c.value = 0.1;
+                c.value = value;
+                c.minimum = low;
+                c.maximum = 1.0;
                 form.controls.push_back (c);
             }
             for (const auto& [name, options] : { std::pair<const char*, std::vector<std::string>> { "Distribution", { "Quasi-Normal", "Uniform" } },
@@ -252,6 +257,18 @@
                     left += c->getX() < panel.getWidth() / 2 ? 1 : 0;
                 }
             check ("script form: nine controls lay out in two columns", sliders == 6 && left == 3, juce::String (left) + " of " + juce::String (sliders));
+            // (FL shows "Quasi-Normal" whole; an offset's knob is bipolar)
+            bool whole = true, bipolar = false;
+            for (auto* c : panel.getChildren())
+            {
+                if (auto* box = dynamic_cast<juce::ComboBox*> (c))
+                    for (int o = 0; o < box->getNumItems(); ++o)
+                        whole = whole && juce::GlyphArrangement::getStringWidth (box->getLookAndFeel().getComboBoxFont (*box), box->getItemText (o)) + 20.0f <= (float) box->getWidth();
+                if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && s->getMinimum() < 0.0)
+                    bipolar = (bool) s->getProperties().getWithDefault ("lynxBipolar", false);
+            }
+            check ("script form: every list option fits its box (Quasi-Normal)", whole);
+            check ("script form: an offset's knob draws from its centre", bipolar);
             zpaSnap (panel, "script-form-many");
         }
 

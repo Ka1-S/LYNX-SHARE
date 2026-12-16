@@ -2758,8 +2758,11 @@ void LookAndFeel::drawMenuBarItem (juce::Graphics& g, int width, int height, int
 // --- sliders ---------------------------------------------------------------------------------------
 
 // A range symmetric round 0 (pan, pitch): the knobs draw their arc and (round 190qw) the linear sliders their fill from the centre
+// (round 190zp-a: or a slider that asks for it with the property "lynxBipolar", the script form's controls from below to above 0)
 static bool bipolarRange (const juce::Slider& slider)
 {
+    if ((bool) slider.getProperties().getWithDefault ("lynxBipolar", false))
+        return true;
     return slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0
            && std::abs (slider.getMinimum() + slider.getMaximum()) < 1e-6 * (slider.getMaximum() - slider.getMinimum());
 }
