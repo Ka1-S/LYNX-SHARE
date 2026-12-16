@@ -14355,7 +14355,7 @@ private:
         // round 190zp-a: 0.1.35 UX part 4, the look (editor captions, Export window at 150 % Text size, error box titles,
         // the F1 sheet's columns; src/Round190zpACheck.inc)
         juce::String round190zpALog;
-        const auto round190zpAResult = round190zpACheck (round190zpALog);
+        const auto round190zpAResult = round190zpACheck (round190zpALog, {}, false);
         // round 190zp-B: Live's Link Tracks, the Session Overview strip, the clip grid's track width (src/Round190zpBCheck.inc)
         juce::String round190zpBLog;
         const auto round190zpBResult = round190zpBCheck (round190zpBLog);
@@ -14363,7 +14363,6 @@ private:
         // Custom actions; src/Round190zpCCheck.inc)
         juce::String round190zpcLog;
         const auto round190zpcResult = round190zpcCheck (round190zpcLog);
-        const auto round190zpAResult = round190zpACheck (round190zpALog, {}, false);
         // round 190yi: NOTES-SWEEP must-haves (welcome card wording, drop strip note, Plugin manager next steps, the report's
         // start mode; src/Round190yiCheck.inc)
         juce::String round190yiLog;
