@@ -15189,3 +15189,7 @@ countries: ru by kz
 "{0} failed to load: right-click it > Try again, or rescan all." = "Не удалось загрузить {0}: щёлкните правой кнопкой > Повторить или заново просканируйте всё."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} не является файлом горячих клавиш. Выберите файл, сохранённый через Экспорт... в Горячие клавиши."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: файл пропал. Найти новые плагины найдёт его, если он перемещён; правая кнопка > Убрать из списка убирает строку."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "Показать скрытые плагины"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Карандаш: перетаскивание рисует кривую от руки  (Linux: если Alt+перетаскивание двигает окно, назначьте Super клавишей перемещения в оконном менеджере)"

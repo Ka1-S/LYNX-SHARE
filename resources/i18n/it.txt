@@ -15189,3 +15189,7 @@ countries: it ch sm
 "{0} failed to load: right-click it > Try again, or rescan all." = "Impossibile caricare {0}: clic destro > Riprova, oppure riesamina tutto."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} non è un file di scorciatoie. Scegli un file salvato con Esporta... in Gestisci scorciatoie."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: il file non c'è più. Trova nuovi plugin lo ritrova se è stato spostato; clic destro > Rimuovi dall'elenco elimina la riga."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "Mostra i plugin nascosti"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Penna: trascina disegna la curva a mano libera  (Linux: se Alt+trascina sposta la finestra, imposta Super come tasto di spostamento del window manager)"

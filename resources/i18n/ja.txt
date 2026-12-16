@@ -15189,3 +15189,7 @@ countries: jp
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0}の読み込みに失敗しました: 右クリック > 「再試行」を選ぶか、すべて再スキャンしてください。"
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0}はショートカットファイルではありません。「ショートカットを管理」の「エクスポート...」で保存したファイルを選択してください。"
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: ファイルが見つかりません。移動した場合は「新しいプラグインを検索」で見つかります。右クリック > 「リストから削除」で行を削除できます。"
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "非表示のプラグインを表示"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "ペン: ドラッグでカーブをフリーハンド描画  (Linux: Alt+ドラッグでウィンドウが動く場合は、ウィンドウマネージャーの移動キーを Super に設定)"

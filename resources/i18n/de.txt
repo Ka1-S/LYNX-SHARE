@@ -15189,3 +15189,7 @@ countries: de at ch li lu
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0} konnte nicht geladen werden: Rechtsklick > Erneut versuchen oder alle neu durchsuchen."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} ist keine Tastenkürzel-Datei. Eine mit Exportieren... unter Tastenkürzel verwalten gespeicherte Datei wählen."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: Die Datei ist weg. Neue Plugins finden findet sie, falls sie verschoben wurde; Rechtsklick > Aus der Liste entfernen entfernt die Zeile."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "Ausgeblendete Plugins anzeigen"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Stift: Ziehen zeichnet die Kurve freihändig  (Linux: Verschiebt Alt+Ziehen das Fenster, die Verschiebetaste des Fenstermanagers auf Super stellen)"

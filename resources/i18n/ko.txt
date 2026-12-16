@@ -15189,3 +15189,7 @@ countries: kr
 "{0} failed to load: right-click it > Try again, or rescan all." = "{0} 로드 실패: 마우스 오른쪽 버튼 클릭 > ‘다시 시도’ 또는 전체를 다시 스캔하세요."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0}은(는) 단축키 파일이 아닙니다. ‘단축키 관리’에서 ‘내보내기...’로 저장한 파일을 선택하세요."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: 파일이 없습니다. 이동된 경우 ‘새 플러그인 찾기’로 찾을 수 있고, 마우스 오른쪽 버튼 클릭 > ‘목록에서 제거’로 행을 지웁니다."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "숨긴 플러그인 표시"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "펜: 드래그로 커브를 자유롭게 그리기  (Linux: Alt+드래그로 창이 움직이면 창 관리자의 이동 키를 Super로 설정)"

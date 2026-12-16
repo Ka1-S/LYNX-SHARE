@@ -15359,3 +15359,7 @@ countries: br
 "{0} failed to load: right-click it > Try again, or rescan all." = "Falha ao carregar {0}: clique com o botão direito > Tentar de novo, ou procure tudo outra vez."
 "{0} is not a shortcuts file. Choose a file saved with Export... in Manage shortcuts." = "{0} não é um arquivo de atalhos. Escolha um arquivo salvo com Exportar... em Gerenciar atalhos."
 "{0}: the file is gone. Find new plugins finds it if it moved; right-click > Remove from the list drops the row." = "{0}: o arquivo sumiu. Buscar plugins novos o encontra se foi movido; botão direito > Remover da lista tira a linha."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "Mostrar plugins ocultos"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Caneta: arrastar desenha a curva à mão livre  (Linux: se Alt+arrastar move a janela, defina Super como tecla de mover do gerenciador de janelas)"
