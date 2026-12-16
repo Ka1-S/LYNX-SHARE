@@ -98,7 +98,9 @@
                 EditorGlobals::get().typingPiano = true;
                 check ("39ca92 with the typing keyboard on, R is a note (not Record)", ! editor->keyPressed (juce::KeyPress ('r')));
                 check ("39ca92 with the typing keyboard on, S is a note", ! editor->keyPressed (juce::KeyPress ('s')));
-                check ("39ca92 with the typing keyboard on, Ctrl+N still normalizes", editor->keyPressed (juce::KeyPress ('n', juce::ModifierKeys::ctrlModifier, 0)));
+                // (commandModifier: Ctrl on Linux / Windows, Cmd on macOS, where the key map's Ctrl+N is Cmd+N (the menu shows
+                // ⌘N) and Control+N is a plain letter to the typing keyboard; integration 5: the App macOS self-test)
+                check ("39ca92 with the typing keyboard on, Ctrl+N still normalizes", editor->keyPressed (juce::KeyPress ('n', juce::ModifierKeys::commandModifier, 0)));
                 EditorGlobals::get().typingPiano = false;
                 check ("39ca92 with the typing keyboard off, S switches the spectrogram (Edison's S)", editor->keyPressed (juce::KeyPress ('s')));
                 editor->keyPressed (juce::KeyPress ('s')); // (back)
