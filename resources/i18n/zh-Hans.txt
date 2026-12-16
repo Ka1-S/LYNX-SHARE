@@ -15274,3 +15274,6 @@ countries: cn sg
 "Left Pan" = "左声像"
 "Right Pan" = "右声像"
 "{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} 个处于分离立体声声像模式的混音器轨道在那里用声像旋钮调整声像"
+"Device chooser" = "设备选择器"
+"Control chooser" = "控件选择器"
+"Linked: the envelope follows the clip's loop and length" = "已链接：包络跟随片段的循环和长度"

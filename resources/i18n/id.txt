@@ -15276,3 +15276,6 @@ countries: id
 "Left Pan" = "Pan kiri"
 "Right Pan" = "Pan kanan"
 "{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} track mixer dalam mode pan stereo terpisah memakai knob pan-nya di sana"
+"Device chooser" = "Pemilih perangkat"
+"Control chooser" = "Pemilih kontrol"
+"Linked: the envelope follows the clip's loop and length" = "Tertaut: envelope mengikuti loop dan panjang clip"

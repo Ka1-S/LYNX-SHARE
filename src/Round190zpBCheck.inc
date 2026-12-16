@@ -163,6 +163,20 @@
                 pump();
                 if (detail->isShowing())
                     zpbSnap (*detail, {}, "clipview");
+                // d75dfc: Live's Envelopes tab: the Device chooser (the instrument, the effects, Mixer), the Control chooser
+                detail->setClipTab (true);
+                pump();
+                const auto devices = detail->envelopeChooserItemsForCheck (true), controls = detail->envelopeChooserItemsForCheck (false);
+                log << "envelope devices: " << devices.joinIntoString (" | ") << "; controls: " << controls.joinIntoString (" | ") << "\n";
+                check ("d75dfc the Envelopes tab shows Live's Device and Control choosers, the Mixer last", detail->envelopeChoosersShownForCheck()
+                                                                                                             && devices.size() >= 2 && devices[devices.size() - 1] == tr ("Mixer")
+                                                                                                             && controls.size() >= 2,
+                       devices.joinIntoString (","));
+                check ("d75dfc a Control pick shows that control's events", detail->pickEnvelopeControlForCheck (devices.size() - 1, 1));
+                pump();
+                if (detail->isShowing())
+                    zpbSnap (*detail, {}, "envelopes");
+                detail->setClipTab (false);
                 detail->setPage (DetailView::Page::devices);
             }
 

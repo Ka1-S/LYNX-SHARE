@@ -15273,3 +15273,6 @@ countries: de at ch li lu
 "Left Pan" = "Pan links"
 "Right Pan" = "Pan rechts"
 "{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} Mixer-Insert(s) im Split-Stereo-Pan-Modus pannen dort mit ihrem Pan-Regler"
+"Device chooser" = "Geräteauswahl"
+"Control chooser" = "Reglerauswahl"
+"Linked: the envelope follows the clip's loop and length" = "Verknüpft: die Hüllkurve folgt Loop und Länge des Clips"

@@ -20,6 +20,7 @@
 #include "core/ClipLoopOps.h"
 #include "core/ClipSample.h"
 #include "core/DetailChain.h"
+#include "engine/PluginHost.h" // (round 190zp-B: PluginInstrument / PluginEffect parameters for the envelope choosers)
 #include "core/TrackOnly.h" // round 190uq: notesChannelOf
 #include "core/RackOps.h"
 #include "core/Groove.h"
@@ -3822,6 +3823,7 @@ public:
         notesTab.onClick = [this] { showTab (false); };
         envelopesTab.onClick = [this] { showTab (true); };
         mpeTab.onClick = [this] { showTab (false, true); };
+        setUpEnvelopeChoosers(); // (round 190zp-B, d75dfc)
         addChildComponent (open);
         open.onClick = [this] {
             if (dockable())
@@ -4008,6 +4010,21 @@ public:
             bar.removeFromRight (2);
             notesTab.setBounds (bar.removeFromRight (96));
         }
+        {
+            // round 190zp-B (d75dfc): Live's Device / Control choosers and Linked under the envelope (lv-envelopes-tab.png)
+            const auto choosers = events != nullptr && liveTabs && DetailView::envelopesTab;
+            for (auto* c : std::initializer_list<juce::Component*> { &envDevice, &envControl, &envLinked })
+                c->setVisible (choosers);
+            if (choosers)
+            {
+                auto bar = area.removeFromBottom (liveclip::headerHeight + 2).reduced (2, 1);
+                envDevice.setBounds (bar.removeFromLeft (juce::jmin (124, bar.getWidth() / 3)));
+                bar.removeFromLeft (4);
+                envControl.setBounds (bar.removeFromLeft (juce::jmin (124, bar.getWidth() / 2)));
+                bar.removeFromLeft (8);
+                envLinked.setBounds (bar.removeFromLeft (juce::jmin (70, bar.getWidth())));
+            }
+        }
         if (events != nullptr)
             events->setBounds (area);
         if (editor != nullptr)
@@ -4114,8 +4131,162 @@ private:
         eventsTrack = shownTrack();
         eventsScene = shownScene();
         addAndMakeVisible (*events);
+        fillEnvelopeChoosers (clip, target); // round 190zp-B (d75dfc): Live's Device / Control choosers
         resized();
     }
+
+    // Round 190zp-B (audit C-detailView d75dfc; Live 12 captures 190zp raw/lv-envelopes-tab.png, lv-env-devicechooser.png,
+    // lv-env-controlchooser.png): Live's Envelopes tab shows, under the envelope, a Device chooser (the track's devices and
+    // its Mixer), a Control chooser (that device's parameters) and the "Linked" switch. LYNX's envelopes are the pattern's
+    // events (the docked Event editor): a pick shows that control's events. In Live's look only. The pattern's events always
+    // follow the clip, so "Linked" stays on (an unlinked envelope with its own loop needs the engine: OPEN in the HANDOFF).
+    struct EnvelopeDevice
+    {
+        juce::String name;
+        std::vector<std::pair<AutomationTarget, juce::String>> controls;
+    };
+    std::vector<EnvelopeDevice> envelopeDevices;
+    juce::ComboBox envDevice, envControl;
+    juce::TextButton envLinked;
+
+    std::vector<EnvelopeDevice> envelopeDevicesFor (const Clip& clip) const
+    {
+        std::vector<EnvelopeDevice> out;
+        const auto& song = engine.getSong();
+        const auto chain = detailchain::forTrack (song, arrangement >= 0 ? clip.track : track);
+        auto channel = chain.channel;
+        if (channel < 0 && clip.pattern >= 0 && clip.pattern < (int) song.patterns.size() && ! song.patterns[(std::size_t) clip.pattern].notes.empty())
+            channel = song.patterns[(std::size_t) clip.pattern].notes.front().channel;
+        if (channel >= 0 && channel < (int) song.channels.size())
+        {
+            EnvelopeDevice d;
+            d.name = lynx::utf8text::toJuce (song.channels[(std::size_t) channel].name);
+            d.controls.push_back ({ { AutomationTargetKind::channelVolume, channel }, tr ("Volume") });
+            d.controls.push_back ({ { AutomationTargetKind::channelPan, channel }, tr ("Pan") });
+            if (song.channels[(std::size_t) channel].instrument == InstrumentKind::plugin)
+                if (auto* p = dynamic_cast<PluginInstrument*> (engine.getChannelInstrument (channel).get()))
+                    for (int i = 0; i < p->getInstance().getParameters().size(); ++i)
+                        d.controls.push_back ({ { AutomationTargetKind::channelParam, channel, 0, i }, p->getInstance().getParameters()[i]->getName (60) });
+            out.push_back (std::move (d));
+        }
+        const auto insert = chain.insert >= 0 ? chain.insert : detailchain::insertOfChannel (song, channel);
+        if (insert > 0 && insert < (int) song.mixer.size())
+        {
+            const auto& m = song.mixer[(std::size_t) insert];
+            for (int slot = 0; slot < (int) m.effects.size(); ++slot)
+            {
+                const auto& fx = m.effects[(std::size_t) slot];
+                EnvelopeDevice d;
+                d.name = fx.kind == EffectKind::plugin ? lynx::utf8text::toJuce (fx.plugin.name) : tr (effectInfo (fx.kind).name);
+                if (fx.kind == EffectKind::plugin)
+                {
+                    if (auto* p = dynamic_cast<PluginEffect*> (engine.getEffect (insert, slot).get()))
+                        for (int i = 0; i < p->getInstance().getParameters().size(); ++i)
+                            d.controls.push_back ({ { AutomationTargetKind::effectParam, insert, slot, i }, p->getInstance().getParameters()[i]->getName (60) });
+                }
+                else
+                    for (int i = 0; i < (int) effectInfo (fx.kind).params.size(); ++i)
+                        d.controls.push_back ({ { AutomationTargetKind::effectParam, insert, slot, i }, tr (effectInfo (fx.kind).params[(std::size_t) i].name) });
+                if (! d.controls.empty())
+                    out.push_back (std::move (d));
+            }
+            EnvelopeDevice mixer; // (Live's last device: the track's Mixer)
+            mixer.name = tr ("Mixer");
+            mixer.controls.push_back ({ { AutomationTargetKind::mixerVolume, insert }, tr ("Track Volume") });
+            mixer.controls.push_back ({ { AutomationTargetKind::mixerPan, insert }, tr ("Track Panning") });
+            out.push_back (std::move (mixer));
+        }
+        return out;
+    }
+
+    void fillEnvelopeChoosers (const Clip& clip, const AutomationTarget& shown)
+    {
+        envelopeDevices = envelopeDevicesFor (clip);
+        envDevice.clear (juce::dontSendNotification);
+        int pick = -1;
+        for (int d = 0; d < (int) envelopeDevices.size(); ++d)
+        {
+            envDevice.addItem (envelopeDevices[(std::size_t) d].name, d + 1);
+            for (const auto& c : envelopeDevices[(std::size_t) d].controls)
+                if (c.first == shown && pick < 0)
+                    pick = d;
+        }
+        envDevice.setSelectedId (pick >= 0 ? pick + 1 : 0, juce::dontSendNotification);
+        fillEnvelopeControls (pick, shown);
+    }
+
+    void fillEnvelopeControls (int device, const AutomationTarget& shown)
+    {
+        envControl.clear (juce::dontSendNotification);
+        if (device < 0 || device >= (int) envelopeDevices.size())
+            return;
+        const auto& controls = envelopeDevices[(std::size_t) device].controls;
+        for (int c = 0; c < (int) controls.size(); ++c)
+        {
+            envControl.addItem (controls[(std::size_t) c].second, c + 1);
+            if (controls[(std::size_t) c].first == shown)
+                envControl.setSelectedId (c + 1, juce::dontSendNotification);
+        }
+    }
+
+    void showEnvelopeTarget (const AutomationTarget& target)
+    {
+        if (events != nullptr)
+            removeChildComponent (events.get());
+        events = makeEventEditor (engine, target);
+        addAndMakeVisible (*events);
+        resized();
+    }
+
+    void setUpEnvelopeChoosers()
+    {
+        for (auto* box : { &envDevice, &envControl })
+        {
+            addChildComponent (*box);
+            box->setColour (juce::ComboBox::backgroundColourId, theme::livelook::well);
+            box->setColour (juce::ComboBox::textColourId, theme::livelook::text);
+            box->setColour (juce::ComboBox::outlineColourId, theme::livelook::knobRing);
+        }
+        envDevice.setTitle (tr ("Device chooser"));
+        envControl.setTitle (tr ("Control chooser"));
+        envDevice.onChange = [this] {
+            const auto d = envDevice.getSelectedId() - 1;
+            if (d < 0 || d >= (int) envelopeDevices.size() || envelopeDevices[(std::size_t) d].controls.empty())
+                return;
+            const auto first = envelopeDevices[(std::size_t) d].controls.front().first;
+            fillEnvelopeControls (d, first);
+            showEnvelopeTarget (first);
+        };
+        envControl.onChange = [this] {
+            const auto d = envDevice.getSelectedId() - 1, c = envControl.getSelectedId() - 1;
+            if (d >= 0 && d < (int) envelopeDevices.size() && c >= 0 && c < (int) envelopeDevices[(std::size_t) d].controls.size())
+                showEnvelopeTarget (envelopeDevices[(std::size_t) d].controls[(std::size_t) c].first);
+        };
+        envLinked.setButtonText (tr ("Linked"));
+        envLinked.setTooltip (tr ("Linked: the envelope follows the clip's loop and length"));
+        envLinked.setToggleState (true, juce::dontSendNotification);
+        envLinked.setEnabled (false);
+        envLinked.setColour (juce::TextButton::buttonOnColourId, theme::livelook::on);
+        envLinked.setColour (juce::TextButton::textColourOnId, theme::livelook::ink);
+        addChildComponent (envLinked);
+    }
+public:
+    juce::StringArray envelopeChooserItemsForCheck (bool devices) const
+    {
+        juce::StringArray out;
+        auto& box = devices ? envDevice : envControl;
+        for (int i = 0; i < box.getNumItems(); ++i)
+            out.add (box.getItemText (i));
+        return out;
+    }
+    bool envelopeChoosersShownForCheck() const { return envDevice.isVisible() && envControl.isVisible(); }
+    bool pickEnvelopeControlForCheck (int device, int control)
+    {
+        envDevice.setSelectedId (device + 1, juce::sendNotificationSync);
+        envControl.setSelectedId (control + 1, juce::sendNotificationSync);
+        return events != nullptr;
+    }
+private:
     void dropEvents()
     {
         if (events != nullptr)
@@ -4376,6 +4547,13 @@ void DetailView::releaseEditor() { clipPage->release(); }
 void DetailView::setClipTab (bool envelopes) { clipPage->showTab (envelopes); }
 void DetailView::setMpeTab() { clipPage->showTab (false, true); }
 bool DetailView::duplicateLoopForCheck() { return clipPage != nullptr && clipPage->duplicateLoopForCheck(); } // (round gap190og)
+// round 190zp-B (d75dfc): Live's Device / Control choosers of the Envelopes tab
+juce::StringArray DetailView::envelopeChooserItemsForCheck (bool devices) const
+{
+    return clipPage != nullptr ? clipPage->envelopeChooserItemsForCheck (devices) : juce::StringArray();
+}
+bool DetailView::envelopeChoosersShownForCheck() const { return clipPage != nullptr && clipPage->envelopeChoosersShownForCheck(); }
+bool DetailView::pickEnvelopeControlForCheck (int device, int control) { return clipPage != nullptr && clipPage->pickEnvelopeControlForCheck (device, control); }
 
 void DetailView::showPage()
 {

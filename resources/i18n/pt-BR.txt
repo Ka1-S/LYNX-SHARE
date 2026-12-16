@@ -15443,3 +15443,6 @@ countries: br
 "Left Pan" = "Pan esquerdo"
 "Right Pan" = "Pan direito"
 "{0} mixer track(s) in Split Stereo Pan Mode pan with their pan knob there" = "{0} faixa(s) do mixer em pan estéreo dividido usam o botão de pan lá"
+"Device chooser" = "Seletor de dispositivo"
+"Control chooser" = "Seletor de controle"
+"Linked: the envelope follows the clip's loop and length" = "Vinculado: o envelope segue o loop e a duração do clipe"
