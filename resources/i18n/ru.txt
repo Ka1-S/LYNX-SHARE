@@ -15279,7 +15279,7 @@ countries: ru by kz
 "Starter kit: {0}" = "Стартовый набор: {0}"
 "A Sampler track with 16 sounds of this genre on its pads" = "Дорожка Sampler с 16 звуками этого жанра на пэдах"
 "Add Label" = "Добавить метку"
-"Add Label: adds the current search results and active filters into a user label in the Browser's sidebar" = "Добавить метку: сохраняет текущие результаты поиска и активные фильтры как свою метку в боковой панели браузера"
+"Add Label: adds the current search results and active filters into a user label in the Browser's sidebar" = "Добавить метку: сохраняет текущие результаты поиска и активные фильтры как свою метку в боковой панели Browser"
 "Clear the search" = "Очистить поиск"
 "Results" = "Результаты"
 "Remove from Sidebar" = "Убрать из боковой панели"
