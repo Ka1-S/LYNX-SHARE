@@ -159,9 +159,10 @@
                         detail->showArrangementClip (i);
                         break;
                     }
+                ui.setVisible (true); // (the Clip page docks its editors only while every parent is visible)
                 detail->setPage (DetailView::Page::clip);
                 pump();
-                if (detail->isShowing())
+                if (detail->isVisible() && detail->getWidth() > 0)
                     zpbSnap (*detail, {}, "clipview");
                 // d75dfc: Live's Envelopes tab: the Device chooser (the instrument, the effects, Mixer), the Control chooser
                 detail->setClipTab (true);
@@ -174,7 +175,7 @@
                        devices.joinIntoString (","));
                 check ("d75dfc a Control pick shows that control's events", detail->pickEnvelopeControlForCheck (devices.size() - 1, 1));
                 pump();
-                if (detail->isShowing())
+                if (detail->isVisible() && detail->getWidth() > 0)
                     zpbSnap (*detail, {}, "envelopes");
                 detail->setClipTab (false);
                 detail->setPage (DetailView::Page::devices);

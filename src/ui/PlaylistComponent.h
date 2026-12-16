@@ -2257,7 +2257,8 @@ public:
             sideDock->setBounds (area.removeFromRight (juce::jmin (sideDockWidth, area.getWidth() / 2)).withTrimmedTop (PlaylistComponent::toolbarHeight));
         if (detailView != nullptr && detailView->isVisible() && detailHeightFor != nullptr)
             detailView->setBounds (area.removeFromBottom (detailHeightFor (area.getHeight())));
-        if (pickerHidden)
+        // (round 190zp-B: Live's look hides the Picker too (round 190zg-A); the clip grid is still laid out then)
+        if (pickerHidden && (clipGrid == nullptr || gridView == GridView::song))
         {
             picker.setVisible (false);
             placePlaylist (area);
@@ -2282,6 +2283,12 @@ public:
             clipGrid->setBounds (area.removeFromLeft (juce::jlimit (juce::jmin (420, w), juce::jmax (juce::jmin (420, w), w * 70 / 100), juce::jmax (w * 45 / 100, want)))
                                      .withTrimmedTop (top));
         }
+            if (pickerHidden) // (round 190zp-B: no Picker beside the Playlist in Live's look)
+            {
+                picker.setVisible (false);
+                placePlaylist (area);
+                return;
+            }
             // a small window: the Playlist's room goes to its tracks; the toolbar's pattern box still picks a pattern
             const auto pickerFits = area.getWidth() >= PatternPicker::width + 480;
             picker.setVisible (pickerFits);
