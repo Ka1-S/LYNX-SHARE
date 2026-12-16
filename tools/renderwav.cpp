@@ -329,10 +329,18 @@ int main (int argc, char** argv)
     const bool setRev = std::getenv ("LYNX_EFFECT_REV_SET") != nullptr || std::getenv ("LYNX_CHANNEL_REV_SET") != nullptr;
     if (setRev)
     {
+        // (round 190zq: _putenv_s on Windows: the cross-OS CI job builds renderwav with MinGW, which has no setenv)
+        const auto put = [] (const char* name, const char* value) {
+#if defined(_WIN32)
+            _putenv_s (name, value);
+#else
+            setenv (name, value, 1);
+#endif
+        };
         if (const char* e = std::getenv ("LYNX_EFFECT_REV_SET"); e != nullptr)
-            setenv ("LYNX_EFFECT_REV", e, 1);
+            put ("LYNX_EFFECT_REV", e);
         if (const char* e = std::getenv ("LYNX_CHANNEL_REV_SET"); e != nullptr)
-            setenv ("LYNX_CHANNEL_REV", e, 1);
+            put ("LYNX_CHANNEL_REV", e);
     }
     if (std::getenv ("LYNX_EFFECT_REV") != nullptr || std::getenv ("LYNX_CHANNEL_REV") != nullptr)
     {

@@ -1630,7 +1630,7 @@ struct Engine::Impl
                     {
                         // (round 190zk (A-Helix): the knob's cube root remembered per envelope and stage: the same cbrtf on
                         // the same input, the same value)
-                        const auto x = envCbrtMemo[(std::size_t) (k * 2 + j)] (std::clamp (times[j], 0.0f, 20.0f) / 20.0f, [] (float a) { return std::cbrt (a); })
+                        const auto x = envCbrtMemo[(std::size_t) (k * 2 + j)] (std::clamp (times[j], 0.0f, 20.0f) / 20.0f, [] (float a) { return dm::cbrt (a); })
                                        + mod[row + j];
                         times[j] = 20.0f * dm::pow (std::clamp (x, 0.0f, 1.0f), 3.0f);
                     }

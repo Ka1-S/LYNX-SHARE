@@ -63,6 +63,25 @@ inline double ownTanh (double x) noexcept
     return std::signbit (x) ? -r : r;
 }
 
+// Round 190zq (the cross-OS gate: Helix differed on macOS at -240 dB through its envelopes' cube root, std::cbrt not being
+// correctly rounded everywhere): a cube root from IEEE operations only (frexp / ldexp exact, Newton in double), the same
+// bits on every OS
+inline double ownCbrt (double x) noexcept
+{
+    if (x == 0.0 || ! std::isfinite (x))
+        return x;
+    const auto a = std::abs (x);
+    int e = 0;
+    const auto m = std::frexp (a, &e); // a = m · 2^e, m in [0.5, 1)
+    const auto e3 = (e >= 0 ? e : e - 2) / 3; // floor (e / 3)
+    const auto mm = std::ldexp (m, e - 3 * e3); // in [0.5, 4)
+    auto y = 1.0;
+    for (int i = 0; i < 8; ++i)
+        y = y - (y * y * y - mm) / (3.0 * y * y);
+    const auto r = std::ldexp (y, e3);
+    return std::signbit (x) ? -r : r;
+}
+
 struct Math
 {
     bool own = false; // ChannelDef::engineRev >= 23
@@ -106,6 +125,7 @@ struct Math
         else
             return own ? (R) ownTanh ((double) x) : std::tanh (x);
     }
+    template <class T> auto cbrt (T x) const noexcept { using R = decltype (std::cbrt (x)); return own ? (R) ownCbrt ((double) x) : std::cbrt (x); }
     template <class T> auto sinh (T x) const noexcept
     {
         using R = decltype (std::sinh (x));
@@ -159,6 +179,7 @@ template <class T> auto log (T x) noexcept { return now().log (x); }
 template <class T> auto log2 (T x) noexcept { return now().log2 (x); }
 template <class T> auto log10 (T x) noexcept { return now().log10 (x); }
 template <class T> auto tanh (T x) noexcept { return now().tanh (x); }
+template <class T> auto cbrt (T x) noexcept { return now().cbrt (x); }
 template <class T> auto sinh (T x) noexcept { return now().sinh (x); }
 template <class T> auto cosh (T x) noexcept { return now().cosh (x); }
 } // namespace lynx::dm
