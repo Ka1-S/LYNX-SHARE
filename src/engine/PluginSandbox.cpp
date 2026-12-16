@@ -1392,7 +1392,7 @@ std::unique_ptr<juce::AudioPluginInstance> createSandboxedPlugin (const juce::Pl
         // app's prompt says so); a request that could not even be sent = the child never got to the plugin
         if (! process->isDead() && ! session->isDead())
             return failWith (SandboxFailure::notStarted);
-        error = juce::String::fromUTF8 (process->diedCrashing() ? "crashed in its separate process while it was being made"
+        error = lynx::utf8text::toJuce (process->diedCrashing() ? "crashed in its separate process while it was being made"
                                                                  : "stopped responding in its separate process while it was being made");
         return failWith (SandboxFailure::died);
     }

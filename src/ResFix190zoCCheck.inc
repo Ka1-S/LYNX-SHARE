@@ -77,20 +77,12 @@
                 v.insert (v.end(), d.rightData(), d.rightData() + d.frames());
             return v;
         };
-        const auto filesSince = [&cache] (const juce::String& pattern, juce::Time since) {
-            juce::Array<juce::File> out;
-            for (const auto& f : cache.findChildFiles (juce::File::findFiles, false, pattern))
-                if (f.getLastModificationTime() >= since)
-                    out.add (f);
-            return out;
-        };
         SampleLibrary library;
         const auto inlineBefore = false;
         SampleLibrary::setInlineCacheChecks (false); // (the copies found again are checked after the open, as in the app)
 
         // --- item 4: the decoded copies of long samples -------------------------------------------------------------
         {
-            const auto since = juce::Time::getCurrentTime() - juce::RelativeTime::seconds (2.0);
             const auto two = writeWav ("long-two.wav", 2, 31.0, false, 0.031f, false);
             const auto same = writeWav ("long-same.wav", 2, 31.0, true, 0.023f, false);
             const auto refTwo = reference (two), refSame = reference (same);
@@ -102,39 +94,51 @@
                 check ("31 s, equal channels: mapped, stereo, the floats of a plain read", b != nullptr && b->isMapped() && b->isStereo() && samplesOf (*b) == refSame);
             }
             const auto frames = (std::int64_t) (44100.0 * 31.0);
+            // this check's own copies, by the names SampleLibrary::loadStreamed gives them (path | size | modification
+            // time; a WAV: no decoder suffix). In the full --selftest (and CI's parallel legs) other checks and processes
+            // write copies of the same floats into the same cache in the same minutes: counting by time or by content
+            // found 4-5 (round 190zo lead).
+            const auto copyOf = [&cache] (const juce::File& wav, const char* side) {
+                const auto key = juce::String::toHexString ((wav.getFullPathName() + "|" + juce::String (wav.getSize()) + "|"
+                                                             + juce::String (wav.getLastModificationTime().toMilliseconds())).hashCode64());
+                return cache.getChildFile (key + side);
+            };
             int whole = 0;
-            juce::File twoLeft;
-            for (const auto& f : filesSince ("*.pcm", since))
-            {
+            const auto wholeWith = [&] (const juce::File& f, const float* expected) {
                 juce::MemoryBlock block;
-                if (f.loadFileAsData (block) && cachecheck::pcm::verify (block.getData(), block.getSize(), 44100.0, frames, true) == cachecheck::Verdict::ok)
-                {
-                    // (only this check's own copies count: in the full --selftest other checks write long samples'
-                    // copies into the same cache in the same minutes; round 190zo lead)
-                    const auto* samples = reinterpret_cast<const float*> (static_cast<const char*> (block.getData()) + cachecheck::pcm::headerBytes);
-                    const auto bytes = (std::size_t) frames * sizeof (float);
-                    const auto isTwoLeft = std::memcmp (samples, refTwo.data(), bytes) == 0;
-                    const auto isTwoRight = refTwo.size() >= (std::size_t) frames * 2 && std::memcmp (samples, refTwo.data() + frames, bytes) == 0;
-                    const auto isSameLeft = std::memcmp (samples, refSame.data(), bytes) == 0;
-                    if (isTwoLeft || isTwoRight || isSameLeft)
-                        ++whole;
-                    if (f.getFileName().endsWith (".L.pcm") && isTwoLeft)
-                        twoLeft = f;
-                }
-            }
+                if (! f.loadFileAsData (block) || cachecheck::pcm::verify (block.getData(), block.getSize(), 44100.0, frames, true) != cachecheck::Verdict::ok)
+                    return false;
+                const auto* samples = reinterpret_cast<const float*> (static_cast<const char*> (block.getData()) + cachecheck::pcm::headerBytes);
+                return std::memcmp (samples, expected, (std::size_t) frames * sizeof (float)) == 0;
+            };
+            const auto twoLeft = copyOf (two, ".L.pcm");
+            if (refTwo.size() >= (std::size_t) frames * 2 && wholeWith (twoLeft, refTwo.data()))
+                ++whole;
+            if (refTwo.size() >= (std::size_t) frames * 2 && wholeWith (copyOf (two, ".R.pcm"), refTwo.data() + frames))
+                ++whole;
+            if (! refSame.empty() && wholeWith (copyOf (same, ".L.pcm"), refSame.data()))
+                ++whole;
             check ("the copies under the cache's names are whole and pass their hash (3 files: L + R, and L of the equal pair; found "
                        + juce::String (whole) + ")",
-                   whole == 3 && twoLeft != juce::File());
-            check ("the equal pair keeps one channel (.R.same beside its left file)", filesSince ("*.R.same", since).size() == 1);
-            check ("no temporary file is left in the cache folder", filesSince ("*.tmp", since).isEmpty());
+                   whole == 3);
+            const auto ownFiles = [&cache, &copyOf, &two, &same] (const char* pattern) {
+                juce::Array<juce::File> list;
+                for (const auto& wav : { two, same })
+                    list.addArray (cache.findChildFiles (juce::File::findFiles, false,
+                                                         copyOf (wav, "").getFileName() + pattern));
+                return list;
+            };
+            check ("the equal pair keeps one channel (.R.same beside its left file)",
+                   copyOf (same, ".R.same").existsAsFile() && ! copyOf (same, ".R.pcm").exists() && ownFiles ("*.R.same").size() == 1);
+            check ("no temporary file is left in the cache folder", ownFiles ("*.tmp").isEmpty());
 
             // found again: mapped without writing
             library.forget (two.getFullPathName());
-            const auto pcmBefore = filesSince ("*.pcm", since).size();
+            const auto pcmBefore = ownFiles ("*.pcm").size();
             {
                 const auto a = library.load (two.getFullPathName());
                 check ("loaded again: mapped from the same files, nothing written", a != nullptr && a->isMapped() && samplesOf (*a) == refTwo
-                                                                                         && filesSince ("*.pcm", since).size() == pcmBefore);
+                                                                                         && ownFiles ("*.pcm").size() == pcmBefore);
             }
             SampleLibrary::waitForCacheChecks (20000);
 
