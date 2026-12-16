@@ -545,6 +545,7 @@ struct RackState
         float mix = 1.0f;
         int used = 0;               // the parameters its kind has (and the slot holds)
         int firstAutomated = 0;     // its first automated parameter (used = none)
+        int endAutomated = 0;       // round 190zh: one past its last automated parameter (the copy's loop stops there)
     };
     std::vector<std::vector<SlotPlan>> slotPlans;
     static SlotPlan planSlot (const RackState& state, int track, std::size_t slot) noexcept;
@@ -1601,6 +1602,14 @@ private:
     }
     bool quietAsleep (const RackState& state, int channel, InstrumentKind kind) const noexcept;
     void countQuiet (const RackState& state, int channel, InstrumentKind kind, const float* l, const float* r, int n, bool keepAwake) noexcept;
+    // Round 190zh (perf item 4): inside process(), runEffects marks the slots whose live meters are due after a piece that
+    // is not the block's last (meterDue, and per track trackMeterDue); the last piece stores its slots' meters at once
+    // and publishEffectMeters stores the ones still due when the block ends. Any other caller stores them after the slot
+    // runs, as before. (A batched block marks in every piece; its workers mark only their own track's slots.)
+    bool deferMeters = false;
+    std::array<std::uint8_t, (std::size_t) maxMixerTracks * maxEffectSlots> meterDue {};
+    std::array<std::uint8_t, (std::size_t) maxMixerTracks> trackMeterDue {};
+    void publishEffectMeters (const RackState& state) noexcept;
     std::unique_ptr<UnitTimes> ownUnits = std::make_unique<UnitTimes>();
     std::unique_ptr<ProcessTimes> ownTimes = std::make_unique<ProcessTimes>();
     UnitTimes* units = ownUnits.get();
