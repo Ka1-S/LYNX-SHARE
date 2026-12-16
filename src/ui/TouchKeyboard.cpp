@@ -1277,6 +1277,7 @@ public:
             addChildComponent (*b);
         timesLabel.setText ("x", juce::dontSendNotification);
         timesLabel.setJustificationType (juce::Justification::centred);
+        timesLabel.setBorderSize ({}); // (the 14 px between the boxes: no inset, or the "x" turns into "...")
         timesLabel.setColour (juce::Label::textColourId, theme::colour::textSecondary);
         addChildComponent (timesLabel);
         menuButton.setTooltip (tr ("Menu"));
@@ -1516,7 +1517,7 @@ public:
         const auto win = ! simpleLook;
         const auto padsOn = win && touchState().pads;
         // the window: FL's keyboard / pads pair first, then LYNX's Scale keys and Chord pad
-        const auto modeW = win ? 84 : 96;
+        const auto modeW = 96; // (ru "Клавиши гаммы" needs it)
         modeButtons[0].setBounds (bar.removeFromLeft (modeW));
         if (win)
             padsButton.setBounds (bar.removeFromLeft (modeW));
@@ -1541,9 +1542,9 @@ public:
 
         auto row = area.removeFromTop (32).reduced (10, 4);
         const auto mode = scalekeys::current().mode;
-        velocityMode.setBounds (row.removeFromLeft (win ? 170 : 190));
+        velocityMode.setBounds (row.removeFromLeft (190));
         row.removeFromLeft (6);
-        fixedVelocity.setBounds (row.removeFromLeft (win ? 100 : 120));
+        fixedVelocity.setBounds (row.removeFromLeft (win ? 90 : 120));
         row.removeFromLeft (10);
         if (win && (padsOn || mode == scalekeys::Mode::keys))
             presetButton.setBounds (row.removeFromRight (juce::jmin (170, presetButton.getBestWidthForHeight (row.getHeight()) + 8)));
@@ -1555,9 +1556,10 @@ public:
             timesLabel.setBounds (row.removeFromLeft (14));
             padRowsBox->setBounds (row.removeFromLeft (36));
             row.removeFromLeft (8);
-            editButton.setBounds (row.removeFromLeft (70));
+            // (sized from their texts: "Bearbeiten", "Couleur du pad"...)
+            editButton.setBounds (row.removeFromLeft (juce::jmax (56, editButton.getBestWidthForHeight (row.getHeight()) + 10)));
             row.removeFromLeft (6);
-            colourButton.setBounds (row.removeFromLeft (90));
+            colourButton.setBounds (row.removeFromLeft (juce::jmax (80, colourButton.getBestWidthForHeight (row.getHeight()) + 10)));
             row.removeFromLeft (6);
             menuButton.setBounds (row.removeFromLeft (28));
         }
