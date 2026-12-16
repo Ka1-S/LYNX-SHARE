@@ -184,10 +184,19 @@
             const auto list = rows (multi);
             check ("chord tool: a chord of a selection of two opens FL's \"Multiple selection\" menu",
                    ! list.isEmpty() && list[0] == "#" + tr ("Multiple selection") && list.contains (tr ("Unlock")), list.joinIntoString (" | "));
+            const auto was = state.strip.blocks; // (round 190zk-C)
             if (const auto* t = find (multi, tr ("Transpose")); t != nullptr && t->subMenu != nullptr)
                 run (*t->subMenu, tr ("One semitone up"));
+            // (round 190zk-C: FL's Transpose renames the chord and moves its window, chordstrip::transpose; LYNX's Smooth
+            // voicing, off by default since then, keeps its own `transpose` offset)
+            const auto moved = [&] (std::size_t k) {
+                const auto& blk = state.strip.blocks[k];
+                return state.strip.lynxSmooth ? blk.transpose == was[k].transpose + 1
+                                              : blk.refShift == was[k].refShift + 1 && blk.chord.root != was[k].chord.root;
+            };
+            const auto& third = state.strip.blocks[2];
             check ("chord tool: Transpose › One semitone up moves both selected chords, not the third",
-                   state.strip.blocks[0].transpose == 1 && state.strip.blocks[1].transpose == 1 && state.strip.blocks[2].transpose == 0);
+                   moved (0) && moved (1) && third.transpose == was[2].transpose && third.refShift == was[2].refShift && third.chord.root == was[2].chord.root);
             run (multi, tr ("Lock"));
             check ("chord tool: Lock locks both", state.strip.blocks[0].locked && state.strip.blocks[1].locked && ! state.strip.blocks[2].locked);
             state.selected = { 2 };
