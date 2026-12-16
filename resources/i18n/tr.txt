@@ -15210,3 +15210,7 @@ countries: tr
 "Over it, audio clip samples are read from the disk cache instead" = "Bunun üzerinde ses klibi sample'ları disk önbelleğinden okunur"
 "[LMB] what the memory is made of" = "[LMB] belleğin neyden oluştuğu"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Bellekte tutulan çözülmüş sample'lar. Bunun üzerinde, yalnızca ses kliplerinin çaldığı sample'lar uzun sample'lar gibi disk önbelleğinden okunur: aynı ses, daha az bellek. Otomatik: bu bilgisayarın belleğinin dörtte biri"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Sample'lar yükleniyor..."
+"Loading samples... {1} of {2}" = "Sample'lar yükleniyor... {1}/{2}"
+"Play starts once the project has loaded" = "Proje yüklenince çalma başlar"

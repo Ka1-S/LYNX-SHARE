@@ -15210,3 +15210,7 @@ countries: ru by kz
 "Over it, audio clip samples are read from the disk cache instead" = "Сверх него сэмплы аудиоклипов читаются из дискового кэша"
 "[LMB] what the memory is made of" = "[LMB] из чего состоит память"
 "Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this computer's memory" = "Декодированные сэмплы в памяти. Сверх этого сэмплы, которые играют только аудиоклипы, читаются из дискового кэша, как всегда длинные сэмплы: тот же звук, меньше памяти. Автоматически: четверть памяти этого компьютера"
+# round 190zo-D: the .lynx open behind the progress panel
+"Loading samples..." = "Загрузка сэмплов..."
+"Loading samples... {1} of {2}" = "Загрузка сэмплов... {1} из {2}"
+"Play starts once the project has loaded" = "Воспроизведение начнётся, когда проект загрузится"
