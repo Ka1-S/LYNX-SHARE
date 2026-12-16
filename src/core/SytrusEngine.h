@@ -56,9 +56,27 @@ std::optional<int> settingValue (const std::vector<std::uint8_t>& state, int set
 // writes it (clamped to the control's range) and re-stores the state; false if the state cannot be read
 bool setSetting (std::vector<std::uint8_t>& state, int setting, int value);
 
+// FL's own parameter numbers (round 190zf): FL's Sytrus parameter k (ProcessParam 0…596, core/FlGeneratorRanges.h) read
+// from / written into a state at the int it lives in, found by a walk of the state (the offsets move with the preset's
+// info text). setFlParam stores an old layout in today's, as setSetting; false / nothing for an unreadable state or a k
+// with no field (597…599)
+std::optional<int> flParamValue (const std::vector<std::uint8_t>& state, int k);
+bool setFlParam (std::vector<std::uint8_t>& state, int k, int value);
+
 // FL's automation of Sytrus' own parameters (round 190pi): the ones LYNX takes — 0 master level, 1 master LFO, 2 master
 // pitch, 18 Mod X, 19 Mod Y (FL's parameter numbers, the main page's controls)
 inline bool automatable (int param) noexcept { return (param >= 0 && param <= 2) || param == 18 || param == 19; }
+// round 190zf: the other parameters LYNX's engine plays live from FL's numbers (ChannelDef::engineRev 20 on): each
+// operator's volume (21 + 51·i) and each filter's cutoff, resonance, low, band and high (326 / 400 / 474 + 2…6)
+constexpr bool isLiveFlParam (int k) noexcept
+{
+    if (k >= 20 && k <= 325)
+        return (k - 20) % 51 == 1;
+    for (const int base : { 326, 400, 474 })
+        if (k >= base + 2 && k <= base + 6)
+            return true;
+    return false;
+}
 
 // Note of the engine (per FL note).
 struct NoteParams
@@ -109,6 +127,9 @@ public:
     // FL's automation of a main-page value (round 190pi): main int 0 (master level), 1 (master LFO), 2 (master pitch),
     // 190 / 191 (Mod X / Y) — the next notes take it, the sounding ones take the master level, LFO level and Mod X / Y
     void setMainValue (int mainIndex, int value) noexcept;
+    // round 190zf: a live value of FL's parameter k (isLiveFlParam, FL's raw value): operator volumes and the filters'
+    // cutoff / resonance / gains; the sounding voices follow, the next notes start from it
+    void setFlParam (int k, int value) noexcept;
     // FL's PITCH knob and main pitch, live (round 167a): the channel pitch the next note starts with (knob + fine tune +
     // main pitch, cents), and the channel's pitch now (every voice moves to it at once)
     void setNextLiveRef (float ref) noexcept;

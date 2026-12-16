@@ -59,6 +59,7 @@ TEST (kepler_channel_levels_as_midi_events)
         c.instrument = lynx::InstrumentKind::kepler;
         c.pluginState = st;
         c.samplePath = dll;
+        c.engineRev = 19; // (round 190zf: from 20 FL's export warm-up moves the oscillators; the reference starts cold)
         auto inst = lynx::makeInstrument (lynx::InstrumentKind::kepler);
         inst->configure (c, 125.0);
         inst->prepare (44100.0);

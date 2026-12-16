@@ -49,6 +49,8 @@ public:
     bool playing() const noexcept { return songPlaying; }
     // nothing rendered ahead is left to read out
     bool drained() const noexcept { return callPos == callLen; }
+    // stopped, nothing rendered ahead and the stop already seen: stopped() would add nothing (round 190zf: callers skip it)
+    bool quiet() const noexcept { return ! songPlaying && callPos == callLen && songSample < 0; }
 
     // while the song plays: renders FL's calls with piece (float* l, float* r, int n), which adds n samples into l / r
     // (or piece (l, r, n, beats): beats = the song position at the call's first sample, in beats)

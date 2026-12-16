@@ -2351,6 +2351,7 @@ struct Module::Impl
     double fs = 44100.0;
     double stateRate = 0.0; // the host rate when the state is loaded (0: the same as fs)
     bool freshChorus = false; // round 190ym: see Module::setFreshChorus
+    bool defaultChorus = false; // round 190zf: see Module::setDefaultChorus
     double loadRate() const noexcept { return stateRate > 0.0 ? stateRate : fs; }
     Distortion dist;
     Filter filt;
@@ -2399,13 +2400,35 @@ struct Module::Impl
         chorus->setTempo (120.0); // the chorus never syncs to the tempo
         for (int i = 0; i < 26; ++i)
             chorus->setParameter (i, init[i]);
+        if (defaultChorus && ! freshChorus)
+        {
+            // round 190zf (fxinst/NOTES.md): the default plug-in's chorus (third slot) was built with Module_x64's own
+            // initial knobs (time 108/768, chorus mode 0) and set up at 44.1 kHz and at the host rate before the
+            // state's knobs reach it, so a different time crossfades from that default time over the keep-pitch fade
+            // (0.1 s) from the first sample (FL's render of "Default": head -7.5 -> -83 dB)
+            chorusKnobs (0, moduleDefaults);
+            chorus->setSampleRate (44100.0);
+            chorus->setSampleRate (fs);
+            chorusKnobs (st.chorusMode, st.p);
+            return;
+        }
         if (freshChorus) // a new processor: its rate set-up (at 44.1 kHz) runs before the module's knobs reach it
             chorus->setSampleRate (44100.0);
-        const auto mode = std::clamp (st.chorusMode, 0, 2);
+        chorusKnobs (st.chorusMode, st.p);
+        // the module's rate set-up after the state: the engine behaves as if its rate set-up ran twice, first at the
+        // creation rate (as with Fruity Delay 3 itself, REA_rodada52 §2). A fresh chorus had its first one above: the
+        // knobs' new time then crossfades from the initial one (0.1 s) from the first sample, as in FL's renders
+        if (! freshChorus)
+            chorus->setSampleRate (44100.0);
+        chorus->setSampleRate (fs);
+    }
+    // the chorus mode picks the delay type and stereo spread; the six chorus knobs map to six controls
+    void chorusKnobs (int chorusMode, const std::array<int, moduleParams>& p) noexcept
+    {
+        const auto mode = std::clamp (chorusMode, 0, 2);
         static constexpr float type1[3] = { 0.330000013f, 0.0f, 0.660000026f }, spread5[3] = { 0.839999974f, 0.5f, 0.5f };
         chorus->setParameter (1, type1[mode]);
         chorus->setParameter (5, spread5[mode]);
-        const auto& p = st.p;
         chorus->setParameter (4, (float) ((double) p[43] / 768.0));
         chorus->setParameter (14, (float) ((double) p[44] / 6000.0));
         chorus->setParameter (8, (float) ((double) p[45] / 6000.0));
@@ -2413,12 +2436,6 @@ struct Module::Impl
         chorus->setParameter (11, (float) ((double) p[47] / 6000.0));
         chorus->setParameter (12, (float) ((double) p[47] / 6000.0));
         chorus->setParameter (24, (float) (((double) p[48] + 3000.0) / 6000.0));
-        // the module's rate set-up after the state: the engine behaves as if its rate set-up ran twice, first at the
-        // creation rate (as with Fruity Delay 3 itself, REA_rodada52 §2). A fresh chorus had its first one above: the
-        // knobs' new time then crossfades from the initial one (0.1 s) from the first sample, as in FL's renders
-        if (! freshChorus)
-            chorus->setSampleRate (44100.0);
-        chorus->setSampleRate (fs);
     }
     void setupCab()
     {
@@ -2534,6 +2551,7 @@ void Module::process (float* left, float* right, int n) noexcept
 }
 void Module::processInterleaved (float* lr, int n) noexcept { impl->process (lr, n); }
 void Module::setFreshChorus (bool fresh) noexcept { impl->freshChorus = fresh; }
+void Module::setDefaultChorus (bool on) noexcept { impl->defaultChorus = on; }
 void Module::setGains (int in, int mix, int out) noexcept
 {
     impl->st.p[36] = in, impl->st.p[37] = mix, impl->st.p[38] = out;
@@ -2549,6 +2567,7 @@ struct Engine::Impl
     std::vector<std::unique_ptr<Module>> mods;
     std::vector<float> lr;
     bool flStartUp = false; // round 190ym: see Engine::setFlStartUp
+    bool defaultChorus = false; // round 190zf: see Engine::setDefaultChorus
 };
 Engine::Engine() : impl (std::make_unique<Impl>()) {}
 Engine::~Engine() = default;
@@ -2568,12 +2587,14 @@ void Engine::set (const State& s)
         m->prepare (impl->fs, impl->maxBlock, impl->stateRate);
         // FL's default plug-in holds a chorus in its third slot: a chorus anywhere else is a new processor
         m->setFreshChorus (impl->flStartUp && ms.type == (int) ModuleType::chorus && impl->mods.size() != 2);
+        m->setDefaultChorus (impl->defaultChorus && ms.type == (int) ModuleType::chorus && impl->mods.size() == 2);
         m->set (ms);
         impl->mods.push_back (std::move (m));
     }
 }
 void Engine::reset() { set (impl->st); }
 void Engine::setFlStartUp (bool on) noexcept { impl->flStartUp = on; }
+void Engine::setDefaultChorus (bool on) noexcept { impl->defaultChorus = on; }
 void Engine::setControls (const float* p) noexcept
 {
     auto raw = [] (float v) { return (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * 10000.0); };
@@ -2728,6 +2749,7 @@ public:
         {
             engine.prepare (sampleRate, 512);
             engine.setFlStartUp (rev >= 10);
+            engine.setDefaultChorus (rev >= 20);
             engine.set (state);
             haveParams = false;
             warmUp = rev >= 10;
