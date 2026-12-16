@@ -145,6 +145,9 @@ struct Theme
     // round 170k: the part of the stage the painter animates (a lamp, a record), repainted instead of the whole stage
     // strip when stageRepaint is set: the editor under the strip then redraws only that corner
     juce::Rectangle<float> (*motionArea) (juce::Rectangle<float> stage) = nullptr;
+    // round 190zo-B (audit 190zl finding 5): the painter draws nothing without a stage of its own (its first line returns
+    // when m.stage == m.area), so a page without one repaints no stage (Drumaxx's page: its whole panel 15 times a second)
+    bool stageOnly = false;
 };
 
 // the registries (PluginArtGenerators.inc / PluginArtEffects.inc)
@@ -1413,7 +1416,7 @@ void ArtLayer::timerCallback()
         impl->step (th, m, dt, (float) t, s);
         dirty.addWithoutMerging (Impl::boundsOf (th, m).getSmallestIntegerContainer());
     }
-    if (th.stageRepaint) // the stage glows, turns or scrolls: repaint it (or only the part that moves)
+    if (th.stageRepaint && ! (th.stageOnly && s == area)) // the stage glows, turns or scrolls: repaint it (or only the part that moves)
         dirty.add ((th.motionArea != nullptr ? th.motionArea (s).getIntersection (s) : s).getSmallestIntegerContainer());
     dirty.consolidate();
     for (const auto& r : dirty)
