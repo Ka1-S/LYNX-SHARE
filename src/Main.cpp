@@ -14097,6 +14097,8 @@ private:
         const auto resfix190zoCResult = resfix190zoCCheck (resfix190zoCLog);
         juce::String resfix190zoDLog; // round 190zo-D: long samples in the FLM players, the .lynx open behind the panel (src/ResFix190zoDCheck.inc)
         const auto resfix190zoDResult = resfix190zoDCheck (resfix190zoDLog);
+        juce::String hosting190zoALog; // round 190zo-A: a Remote API edit with big hosted states (src/Hosting190zoACheck.inc)
+        const auto hosting190zoAResult = hosting190zoACheck (hosting190zoALog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -15877,6 +15879,7 @@ private:
                         && flparity190prResult == "OK"
                         && resfix190zoCResult == "OK" // (round 190zo-C)
                         && resfix190zoDResult == "OK" // (round 190zo-D)
+                        && hosting190zoAResult == "OK" // (round 190zo-A)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -16007,6 +16010,7 @@ private:
                << "cachecheck190tg=" << cachecheck190tgResult << (cachecheck190tgResult == "OK" ? juce::String() : " | " + cachecheck190tgLog.replace ("\n", "; ")) << "\n"
                << "resfix190zoC=" << resfix190zoCResult << (resfix190zoCResult == "OK" ? juce::String() : " | " + resfix190zoCLog.replace ("\n", "; ")) << "\n"
                << "resfix190zoD=" << resfix190zoDResult << (resfix190zoDResult == "OK" ? juce::String() : " | " + resfix190zoDLog.replace ("\n", "; ")) << "\n"
+               << "hosting190zoA=" << hosting190zoAResult << (hosting190zoAResult == "OK" ? juce::String() : " | " + hosting190zoALog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
