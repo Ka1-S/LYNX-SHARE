@@ -54,8 +54,8 @@ TEST (ux190zpc_touch_velocity_key_size_root_and_rows)
     CHECK (velocity (100.0f, 100.0f, true) > 0.999f);
     CHECK (velocity (25.0f, 100.0f, true) < velocity (50.0f, 100.0f, true));
     CHECK (std::abs (velocity (40.0f, 100.0f, false) - 0.7817f) < 0.002f);
-    // Key size: FL's 13 / 21 / 42 / 84 / 120 table, Medium shown 33 px as FL 2026 draws it
-    CHECK (std::abs (whiteKeyWidth (3) - 33.0f) < 0.01f);
+    // Key size: FL's 13 / 21 / 42 / 84 / 120 table (captures tk-07 / tk-09)
+    CHECK (std::abs (whiteKeyWidth (3) - 42.0f) < 0.01f && std::abs (whiteKeyWidth (1) - 13.0f) < 0.01f);
     CHECK (whiteKeyWidth (1) < whiteKeyWidth (2) && whiteKeyWidth (4) < whiteKeyWidth (5));
     CHECK (whiteKeyWidth (0) == whiteKeyWidth (1) && whiteKeyWidth (9) == whiteKeyWidth (5));
     CHECK (std::string (keySizeName (5)) == "Extra large");

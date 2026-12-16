@@ -93,10 +93,10 @@
             check ("1c6fde FL's defaults: keyboard shown, 1 row, Medium keys, root C5, pads 4 x 4",
                    touchActionForCheck (p, "isPads") == 0 && touchActionForCheck (p, "keyRows") == 1 && touchActionForCheck (p, "keySize") == 3
                        && touchActionForCheck (p, "root") == 60 && touchActionForCheck (p, "columns") == 4 && touchActionForCheck (p, "rows") == 4);
-            // Key size: FL's Medium = 33 px white keys (fl21-touch-keyboard.png), 5 steps
+            // Key size: FL's Medium = 42 px white keys (capture tk-09 / tk-02), 5 steps
             const auto keysPart = touchPartForCheck (p, "keys");
             const auto medium = touchActionForCheck (p, "whiteKeys");
-            check ("1c6fde Medium: white keys about 33 px wide, as FL 2026 shows them", keysPart != nullptr && std::abs (keysPart->getWidth() / juce::jmax (1, medium) - 33) <= 2,
+            check ("1c6fde Medium: white keys about 42 px wide, as FL 2026 draws them", keysPart != nullptr && std::abs (keysPart->getWidth() / juce::jmax (1, medium) - 42) <= 3,
                    juce::String (medium) + " keys in " + juce::String (keysPart != nullptr ? keysPart->getWidth() : 0));
             auto kbMenu = touchMenuForCheck (p, "keyboard");
             check ("1c6fde the menu: Root note, Key size (5 steps), no Keyboard height with one row",
@@ -138,8 +138,8 @@
                 rows->keyPressed (juce::KeyPress (juce::KeyPress::upKey));
             check ("1c6fde Number of rows = 2: two keyboards", touchActionForCheck (p, "keyRows") == 2 && touchPartForCheck (p, "keys2") != nullptr
                                                                     && touchPartForCheck (p, "keys2")->isVisible());
-            check ("1c6fde the upper row starts at the C after the lower one", touchActionForCheck (p, "lowest", 1) > touchActionForCheck (p, "lowest", 0)
-                                                                                 && touchActionForCheck (p, "lowest", 1) % 12 == 0,
+            check ("1c6fde the upper row starts an octave above the lower one (each row then moves on its own, as FL's)",
+                   touchActionForCheck (p, "lowest", 1) == touchActionForCheck (p, "lowest", 0) + 12,
                    juce::String (touchActionForCheck (p, "lowest", 0)) + " / " + juce::String (touchActionForCheck (p, "lowest", 1)));
             if (auto* upper = touchPartForCheck (p, "keys2"))
                 upper->mouseDown (mouse (*upper, { 5.0f, 5.0f }, true, false));

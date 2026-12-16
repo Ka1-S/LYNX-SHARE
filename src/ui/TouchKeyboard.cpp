@@ -245,7 +245,12 @@ public:
                                                                 : theme::colour::keyWhite.interpolatedWith (theme::colour::accent, 0.35f + 0.5f * held->second);
                     g.setColour (off ? fill.withMultipliedBrightness (0.45f) : fill);
                     g.fillRoundedRectangle (box, 3.0f);
-                    if (labels && (key % 12 == 0 || held != pressed.end()))
+                    if (markRoot && key % 12 == 0 && key != root && held == pressed.end() && ! off) // FL's window shades its C keys
+                    {
+                        g.setColour (theme::colour::keyWhite.darker (0.12f));
+                        g.fillRoundedRectangle (box, 3.0f);
+                    }
+                    if (labels && (key % 12 == 0 || held != pressed.end() || (markRoot && box.getWidth() >= 16.0f))) // (FL labels every white key)
                     {
                         g.setColour (held != pressed.end() ? (trackColour.isTransparent() ? theme::colour::onAccent : juce::Colours::white)
                                                            : juce::Colour (keycaps ? 0xff4a4e57 : 0xff6b707a));
@@ -1063,10 +1068,11 @@ public:
                 g.fillRoundedRectangle (box, theme::radius::lg);
                 g.setColour (edge.darker (0.45f));
                 g.drawRoundedRectangle (box.reduced (0.5f), theme::radius::lg, 1.0f);
-                if (selected.count (pad) > 0)
+                if (selected.count (pad) > 0) // FL (tk-11-pads.png): a selected pad turns a pale blue-grey
                 {
-                    g.setColour (theme::colour::accent);
-                    g.drawRoundedRectangle (box.reduced (1.5f), theme::radius::lg, 2.0f);
+                    const auto pale = theme::colour::info.interpolatedWith (theme::colour::keyWhite, 0.7f);
+                    g.setGradientFill (juce::ColourGradient (pale.brighter (0.15f), box.getCentreX(), box.getCentreY(), pale.darker (0.1f), box.getX(), box.getY(), true));
+                    g.fillRoundedRectangle (box, theme::radius::lg);
                 }
                 if (labels && box.getWidth() > 18.0f && box.getHeight() > 14.0f)
                 {
@@ -1227,8 +1233,8 @@ public:
         keys2.setLive (liveMode);
         keys2.channel = ch;
         keys2.fixedVelocity = keys.fixedVelocity;
-        keys.onTouched = [this] { currentRow = 0; };
-        keys2.onTouched = [this] { currentRow = 1; };
+        keys.onTouched = [this] { currentRow = 0; updateRange(); };
+        keys2.onTouched = [this] { currentRow = 1; updateRange(); };
         keys.onRootPicked = [this] (int k) { setRoot (0, k); };
         keys2.onRootPicked = [this] (int k) { setRoot (1, k); };
         padView.setLive (liveMode);
@@ -1673,17 +1679,13 @@ private:
                 k.layout.lowest = touchkb::shiftOctave (k.layout.lowest, 0, whites);
             }
         }
-        // the upper row goes on where the lower one ends (the next C)
-        auto upper = keys.layout.highest() + 1;
-        upper += (12 - upper % 12) % 12;
-        touchkb::Layout probe = keys2.layout;
-        probe.lowest = juce::jlimit (0, 120, upper);
-        while (probe.lowest >= 12 && probe.highest() > 127)
-            probe.lowest -= 12;
-        if (keys2.layout.lowest != probe.lowest)
+        // FL (tk-02-keys2rows.png): each row scrolls on its own; LYNX starts the upper one an octave above the lower one the
+        // first time it shows, then the octave buttons move the row touched last
+        if (! upperPlaced && keys2.isVisible())
         {
+            upperPlaced = true;
             keys2.releaseAll();
-            keys2.layout.lowest = probe.lowest;
+            keys2.layout.lowest = touchkb::shiftOctave (keys.layout.lowest, 1, keys2.layout.whiteKeys);
         }
         updateRange();
         keys.repaint();
@@ -1791,6 +1793,32 @@ private:
         juce::PopupMenu menu;
         menu.addItem (tr ("Save preset as..."), [this] { savePresetAs(); });
         menu.addSeparator();
+        // FL 2026's own list (capture tk-01-menu.png): Current, Default, Keys, Keys - 2 rows, Pads - 4x4, Pads - 8x4 (FL's
+        // "Pads - FPC default" needs FPC's note map: not built), then the user's presets
+        menu.addItem (tr ("Current"), true, touchState().preset == "Current", [] {});
+        struct Factory
+        {
+            const char* name;
+            bool pads;
+            int rows, columns, padRows;
+        };
+        static constexpr Factory factory[] { { "Default", false, 1, 4, 4 }, { "Keys", false, 1, 4, 4 }, { "Keys - 2 rows", false, 2, 4, 4 },
+                                             { "Pads - 4x4", true, 1, 4, 4 }, { "Pads - 8x4", true, 1, 8, 4 } };
+        for (const auto& f : factory)
+            menu.addItem (f.name, true, touchState().preset == f.name, [this, f] {
+                releaseAll();
+                auto& t = touchState();
+                t = touchpads::Settings();
+                t.pads = f.pads;
+                t.keyRows = f.rows;
+                t.columns = f.columns;
+                t.rows = f.padRows;
+                t.preset = f.name;
+                if (! f.pads)
+                    scalekeys::current().mode = scalekeys::Mode::keys;
+                touchChanged();
+                settingsChanged();
+            });
         auto files = touchPresetFolder().findChildFiles (juce::File::findFiles, false, "*.json");
         files.sort();
         for (const auto& f : files)
@@ -1910,20 +1938,22 @@ private:
     void shift (int octaves)
     {
         releaseAll(); // the held keys would otherwise change under the finger
-        keys.layout.lowest = touchkb::shiftOctave (keys.layout.lowest, octaves, keys.layout.whiteKeys);
-        if (! simpleLook)
-            applyKeyWidths(); // (the upper row follows)
+        auto& k = shownRow(); // (round 190zp-c: with two rows, the row touched last)
+        k.layout.lowest = touchkb::shiftOctave (k.layout.lowest, octaves, k.layout.whiteKeys);
         updateRange();
+        keys2.repaint();
         keys.repaint();
         scaleKeys.repaint();
         pads.repaint();
     }
 
+    Keys& shownRow() { return ! simpleLook && keys2.isVisible() && currentRow == 1 ? keys2 : keys; }
     void updateRange()
     {
-        range.setText (keyName (keys.layout.lowest) + " - " + keyName (keys.layout.highest()), juce::dontSendNotification);
-        octaveDown.setEnabled (keys.layout.lowest >= 12);
-        touchkb::Layout probe = keys.layout;
+        const auto& k = shownRow();
+        range.setText (keyName (k.layout.lowest) + " - " + keyName (k.layout.highest()), juce::dontSendNotification);
+        octaveDown.setEnabled (k.layout.lowest >= 12);
+        touchkb::Layout probe = k.layout;
         probe.lowest += 12;
         octaveUp.setEnabled (probe.highest() <= 127);
     }
@@ -1981,6 +2011,7 @@ private:
     std::function<int()> channelOf;
     touchpads::Settings shownTouch;
     int currentRow = 0; // the keyboard row touched last (FL's menu acts on it)
+    bool upperPlaced = false; // the upper row got its first place
     juce::TextButton padsButton, editButton, colourButton, presetButton;
     std::unique_ptr<DigitBox> keyRowsBox, padColumnsBox, padRowsBox;
     juce::Label timesLabel;

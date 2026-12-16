@@ -115,14 +115,14 @@ inline std::uint32_t lighter (std::uint32_t rgb, int by = 61) noexcept
     return ch (16) | ch (8) | ch (0);
 }
 
-// Key size (FL's tags 1..5): the white key's width at 100 % before the window's scale. FL's table is 13 / 21 / 42 / 84 /
-// 120; FL 2026 draws its Medium default 33 px wide on a 100 % screen (fl21-touch-keyboard.png), so LYNX scales the table
-// by 33 / 42 to match what FL shows.
+// Key size (FL's tags 1..5): the white key's width at 100 %. FL's table is 13 / 21 / 42 / 84 / 120 (0xf0dab0); the lead's
+// captures confirm it (tk-02 / tk-09 Medium 42 px, tk-07 Extra small 13 px; the 33 px of fl21 was the form's DFM default
+// before a size is applied).
 enum class KeySize : int { extraSmall = 1, small, medium, large, extraLarge };
 inline float whiteKeyWidth (int size) noexcept
 {
     static constexpr float table[] = { 13.0f, 21.0f, 42.0f, 84.0f, 120.0f };
-    return table[std::clamp (size, 1, 5) - 1] * (33.0f / 42.0f);
+    return table[std::clamp (size, 1, 5) - 1];
 }
 inline const char* keySizeName (int size) noexcept
 {
