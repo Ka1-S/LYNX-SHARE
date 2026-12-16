@@ -267,19 +267,22 @@ bool MainComponent::runCustomAction (int slot)
 void MainComponent::addCustomActionsToPalette (std::vector<PaletteItem>& items)
 {
     const juce::Component::SafePointer<MainComponent> safe (this);
-    for (int slot = 0; slot < customactions::slots; ++slot)
-    {
-        if (! customui::set().used (slot))
-            continue;
-        PaletteItem p;
-        p.entry.id = customactions::idOf (slot);
-        p.entry.text = tr ("Custom: {0}", { customui::nameOf (slot) }).toStdString();
-        p.entry.english = "Custom: " + customui::set().actions[(std::size_t) slot].name;
-        p.entry.where = tr ("Custom actions").toStdString();
-        p.entry.keys = shortcutText (p.entry.id.c_str()).trimCharactersAtStart ("\t").toStdString();
-        p.run = [safe, slot] { return safe != nullptr && safe->runCustomAction (slot); };
-        items.push_back (std::move (p));
-    }
+    // the key map's custom.N rows (listed with every action): the unused slots leave the palette, the used ones show
+    // their names (Manage shortcuts keeps all nine, to bind keys)
+    items.erase (std::remove_if (items.begin(), items.end(),
+                                 [] (const PaletteItem& p) {
+                                     const auto slot = customactions::slotOf (p.entry.id);
+                                     return slot >= 0 && ! customui::set().used (slot);
+                                 }),
+                 items.end());
+    for (auto& p : items)
+        if (const auto slot = customactions::slotOf (p.entry.id); slot >= 0)
+        {
+            p.entry.text = tr ("Custom: {0}", { customui::nameOf (slot) }).toStdString();
+            p.entry.english = "Custom: " + customui::set().actions[(std::size_t) slot].name;
+            p.entry.where = tr ("Custom actions").toStdString();
+            p.run = [safe, slot] { return safe != nullptr && safe->runCustomAction (slot); };
+        }
     PaletteItem editor;
     editor.entry.id = "customui:edit";
     editor.entry.text = tr ("Custom actions...").toStdString();

@@ -591,7 +591,7 @@
             if (isTouchKeyboardOpen())
                 toggleTouchKeyboard (engine);
             main->customActionForCheck (0, "Keys on", { "view.touchKeyboard" });
-            check ("3a8b63 running it runs its steps (the key-map action custom.1)", main->runAction ("custom.1") && isTouchKeyboardOpen());
+            check ("3a8b63 running it runs its steps (the key-map action custom.1)", main->resolvePaletteEntry ("custom.1").run != nullptr && main->resolvePaletteEntry ("custom.1").run() && isTouchKeyboardOpen());
             if (isTouchKeyboardOpen())
                 toggleTouchKeyboard (engine);
             const keys::KeyMap map;
