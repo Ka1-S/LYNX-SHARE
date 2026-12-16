@@ -589,6 +589,8 @@ int main (int argc, char** argv)
             {
                 auto slot = *made;
                 slot.smartDisable = false;
+                if (const char* rv = std::getenv ("LYNX_NB_REV")) // (round 190zk: the wake check at another revision too)
+                    slot.engineRev = std::atoi (rv);
                 if (setting > 0)
                     for (std::size_t p = 0; p < slot.params.size() && p < info.params.size(); ++p)
                     {

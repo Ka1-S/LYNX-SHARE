@@ -5770,7 +5770,7 @@ struct CurveK
         }
         base = thresholdDb (p[threshold]) - styleDefs[(int) st].offsetDb / std::max (1.0, r - 1.0);
         slope = r - 1.0;
-        range = rangeDb (p[range]);
+        maxCut = rangeDb (p[sentry::range]); // (the member is not named `range`: p[range] would index by it)
     }
     double at (double x, double gap) const noexcept
     {
@@ -5779,11 +5779,11 @@ struct CurveK
         if (flat)
             return 0.0;
         const auto start = base - gap;
-        return -std::min (range, kneeCurve (start - x, slope, kn));
+        return -std::min (maxCut, kneeCurve (start - x, slope, kn));
     }
 
     bool upward = false, flat = false;
-    double kn = 0.0, ut = 0.0, upSlope = 0.0, base = 0.0, slope = 0.0, range = 0.0;
+    double kn = 0.0, ut = 0.0, upSlope = 0.0, base = 0.0, slope = 0.0, maxCut = 0.0;
 };
 
 // Round 190zk-A (CPU, the same bits): a pure function's last input (its bits) and result — the same bits in give the

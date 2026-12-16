@@ -1903,12 +1903,21 @@ struct Engine::Impl
             else if (glide)
                 for (int i = 0; i < lineCount; ++i)
                     curLen[i] += std::clamp (target[i] - curLen[i], -0.25, 0.25);
+           #if LYNX_BIQUAD_SSE2
+            for (int i = 0; i < lineCount; i += 2) // (the rotations two lanes at a time: the same operations per line)
+            {
+                const auto lc = _mm_loadu_pd (lfoC + i), ls = _mm_loadu_pd (lfoS + i), rc = _mm_loadu_pd (lfoRc + i), rs = _mm_loadu_pd (lfoRs + i);
+                _mm_storeu_pd (lfoS + i, _mm_add_pd (_mm_mul_pd (ls, rc), _mm_mul_pd (lc, rs)));
+                _mm_storeu_pd (lfoC + i, _mm_sub_pd (_mm_mul_pd (lc, rc), _mm_mul_pd (ls, rs)));
+            }
+           #else
             for (int i = 0; i < lineCount; ++i)
             {
                 const auto c = lfoC[i] * lfoRc[i] - lfoS[i] * lfoRs[i];
                 lfoS[i] = lfoS[i] * lfoRc[i] + lfoC[i] * lfoRs[i];
                 lfoC[i] = c;
             }
+           #endif
             if (mmDepth > 0.0)
             {
                 const auto c = mmC * mmRc - mmS * mmRs;
