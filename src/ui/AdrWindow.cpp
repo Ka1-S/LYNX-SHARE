@@ -68,8 +68,13 @@ std::vector<float> clipAudio (AudioEngine& engine, const Song& s, const Clip& c,
     if (c.channel < 0 || c.channel >= (int) s.channels.size())
         return out;
     const auto data = engine.getSampleLibrary().load (lynx::utf8text::toJuce (s.channels[(std::size_t) c.channel].samplePath));
-    if (data == nullptr || data->left.empty())
+    // (round 190zo-D: through the accessors: a take over 30 s is read from the mapped disk cache)
+    if (data == nullptr || data->frames() == 0)
         return out;
+    const auto frames = (long long) data->frames();
+    const auto* l = data->leftData();
+    const auto* r = data->rightData();
+    const auto stereo = data->isStereo();
     rate = data->sampleRate;
     // the clip's start in the file: its offset (ticks at the song tempo, as the Playlist's audio clips)
     const auto clipStart = s.secondsForTicks (c.start);
@@ -79,8 +84,8 @@ std::vector<float> clipAudio (AudioEngine& engine, const Song& s, const Clip& c,
     for (long long k = a; k < b; ++k)
     {
         float v = 0.0f;
-        if (k >= 0 && k < (long long) data->left.size())
-            v = data->right.empty() ? data->left[(std::size_t) k] : 0.5f * (data->left[(std::size_t) k] + data->right[(std::size_t) k]);
+        if (k >= 0 && k < frames)
+            v = ! stereo ? l[k] : 0.5f * (l[k] + r[k]);
         out[(std::size_t) (k - a)] = v;
     }
     return out;

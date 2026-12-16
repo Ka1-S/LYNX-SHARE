@@ -575,12 +575,15 @@ void Session::load (const std::string& path, const std::function<std::shared_ptr
     if (! readWavFile (path, d))
     {
         d = {};
-        if (const auto sample = fallback ? fallback (path) : nullptr; sample != nullptr && ! sample->left.empty())
+        // (round 190zo-D: through the accessors, so a sample over 30 s, read from the memory-mapped disk cache with empty
+        // vectors, opens whole; the same floats for one held in RAM)
+        if (const auto sample = fallback ? fallback (path) : nullptr; sample != nullptr && sample->frames() > 0)
         {
+            const auto frames = sample->frames();
             d.audio.sampleRate = sample->sampleRate;
-            d.audio.channels.push_back (sample->left);
-            if (sample->right.size() == sample->left.size())
-                d.audio.channels.push_back (sample->right);
+            d.audio.channels.emplace_back (sample->leftData(), sample->leftData() + frames);
+            if (sample->isMapped() ? sample->isStereo() : sample->right.size() == sample->left.size())
+                d.audio.channels.emplace_back (sample->rightData(), sample->rightData() + frames);
             d.loopStart = sample->loopStart;
             d.loopEnd = sample->loopEnd;
         }
