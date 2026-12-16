@@ -217,7 +217,11 @@ namespace sandboxhost
 {
 std::unique_ptr<juce::AudioPluginInstance> open (const juce::PluginDescription& description, double sampleRate, int blockSize, juce::String& error)
 {
-    PluginHost host (false);
+    // Round 190zo-A (audit 190zl finding 3): one host per child process (its formats: JUCE's LV2 host alone parses every
+    // LV2 bundle in the default folders when it is made), not one per plugin opened: the instances of a plugin type, or
+    // a group, share one process now. Never destroyed (the child ends with its plugins). Child's message thread only.
+    static auto* shared = new PluginHost (false);
+    auto& host = *shared;
     if (description.pluginFormatName == "LV2")
         host.findLv2Plugins(); // (an LV2 URI from a folder outside JUCE's two default ones; round 161)
     return createRightInstance (host.getFormats(), description, sampleRate, blockSize, error);
