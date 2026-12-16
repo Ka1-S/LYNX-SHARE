@@ -1802,22 +1802,28 @@ public:
         return {};
     }
 
-    // Round 190zj (paint gate): a text drawn as before (drawText / drawFittedText at its font) when it fits, else
-    // ui::drawFittingText (shrinks to the floor before any "…"). Whether it fits is measured once per text, font height
-    // and width (most never change), so a page paints as it did before the fitting: one text layout per text.
-    bool textFits (const juce::String& text, const juce::Font& font, float width)
+    // Round 190zj (paint gate): the height a text is drawn at — its font's when it fits (drawn as before: drawText /
+    // drawFittedText), else the largest of ui::drawFittingText's 0.5 px steps down to `floor` that fits (its "…" only
+    // below the floor) — measured once per text, font height and width (most never change), so a page paints with one
+    // text layout per text, as before the fitting
+    float fittedHeight (const juce::String& text, const juce::Font& font, float width, float floor)
     {
         const auto key = (std::uint64_t) text.hashCode64() * 0x9e3779b97f4a7c15ull ^ (std::uint64_t) juce::roundToInt (font.getHeight() * 64.0f) << 20
-                         ^ (std::uint64_t) juce::roundToInt (width * 4.0f);
-        if (const auto it = fitsCache.find (key); it != fitsCache.end())
+                         ^ (std::uint64_t) juce::roundToInt (width * 4.0f) ^ (std::uint64_t) juce::roundToInt (floor * 64.0f) << 40;
+        if (const auto it = fitCache.find (key); it != fitCache.end())
             return it->second;
-        if (fitsCache.size() > 4096)
-            fitsCache.clear();
-        const auto fits = juce::GlyphArrangement::getStringWidth (font, text) <= width;
-        fitsCache.emplace (key, fits);
-        return fits;
+        if (fitCache.size() > 4096)
+            fitCache.clear();
+        auto h = font.getHeight();
+        for (auto w = juce::GlyphArrangement::getStringWidth (font, text); w > width && h > floor;)
+        {
+            h = juce::jmax (floor, h - 0.5f);
+            w = juce::GlyphArrangement::getStringWidth (font.withHeight (h), text);
+        }
+        fitCache.emplace (key, h);
+        return h;
     }
-    std::unordered_map<std::uint64_t, bool> fitsCache;
+    std::unordered_map<std::uint64_t, float> fitCache;
 
     void paintLayout (juce::Graphics& g)
     {
@@ -1836,14 +1842,11 @@ public:
             // round 190zj (A-Kepler bab9ea / A-KeplerExo 12f7bc): the caption shrinks to 7 px before any "…"
             const auto captionFont = font (juce::jmax (8.0f, 9.5f * f), true);
             const auto shown = caps (tr (text));
-            g.setFont (captionFont);
-            if (textFits (shown, captionFont, r.getWidth()))
-                g.drawFittedText (shown, r.toNearestInt(), j, 1, 1.0f); // (as before)
-            else
-            {
-                ui::drawFittingText (g, shown, r, j, captionFont, juce::jmax (7.0f, 7.0f * f));
+            const auto h = fittedHeight (shown, captionFont, r.getWidth(), juce::jmax (7.0f, 7.0f * f));
+            g.setFont (h == captionFont.getHeight() ? captionFont : captionFont.withHeight (h));
+            g.drawFittedText (shown, r.toNearestInt(), j, 1, 1.0f);
+            if (h != captionFont.getHeight())
                 g.setFont (captionFont); // (the items after it draw with the caption's font, as before)
-            }
         };
 
         for (const auto& item : layout->items)
@@ -1957,12 +1960,15 @@ public:
                             g.setColour (o == chosen ? accent.brighter (0.5f) : colour::textSecondary);
                             if (item.columns > 0)
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
-                            else if (const auto label = tr (labels[(std::size_t) o]); textFits (label, optionFont, cell.getWidth()))
-                                g.drawFittedText (label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f); // (as before)
                             else // (round 190zj: shrinks to 7 px before any "…")
                             {
-                                ui::drawFittingText (g, label, cell, juce::Justification::centred, optionFont, juce::jmax (7.0f, 7.0f * f));
-                                g.setFont (optionFont);
+                                const auto label = tr (labels[(std::size_t) o]);
+                                const auto h = fittedHeight (label, optionFont, cell.getWidth(), juce::jmax (7.0f, 7.0f * f));
+                                if (h != optionFont.getHeight())
+                                    g.setFont (optionFont.withHeight (h));
+                                g.drawFittedText (label, cell.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                                if (h != optionFont.getHeight())
+                                    g.setFont (optionFont);
                             }
                         }
                     }
@@ -1978,12 +1984,16 @@ public:
                             g.setColour (on ? colour::onAccent : colour::textSecondary);
                             const auto keyFont = font (juce::jmax (8.0f, 11.0f * f), true);
                             const auto keyText = item.label != nullptr ? juce::String (item.label) : juce::String();
-                            g.setFont (keyFont);
-                            if (textFits (keyText, keyFont, box.getWidth()))
+                            const auto h = fittedHeight (keyText, keyFont, box.getWidth(), juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
+                            if (h == keyFont.getHeight())
+                            {
+                                g.setFont (keyFont);
                                 g.drawText (keyText, box, juce::Justification::centred, false); // (as before)
+                            }
                             else
                             {
-                                ui::drawFittingText (g, keyText, box, juce::Justification::centred, keyFont, juce::jmax (7.0f, 7.0f * f)); // (round 190zj: whole, 7 px floor)
+                                g.setFont (keyFont.withHeight (h));
+                                g.drawFittedText (keyText, box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                                 g.setFont (keyFont); // (as before, for the items after it)
                             }
                         }
@@ -2570,11 +2580,12 @@ public:
         for (const auto& k : knobs) // (round 190zj: a long name shrinks to 7 px before any "…", Pocket SuperSaw's "Osc unison detune")
         {
             const auto area = k->getBounds().withHeight (14).translated (0, -14);
-            if (textFits (k->getName(), nameFont, (float) area.getWidth()))
+            if (const auto h = fittedHeight (k->getName(), nameFont, (float) area.getWidth(), 7.0f); h == nameFont.getHeight())
                 g.drawText (k->getName(), area, juce::Justification::centred); // (as before)
             else
             {
-                ui::drawFittingText (g, k->getName(), area.toFloat(), juce::Justification::centred, nameFont, 7.0f);
+                g.setFont (nameFont.withHeight (h));
+                g.drawFittedText (k->getName(), area, juce::Justification::centred, 1, 1.0f);
                 g.setFont (nameFont);
             }
         }
