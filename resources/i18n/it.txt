@@ -10730,6 +10730,8 @@ countries: it ch sm
 "All plugins in one process" = "Tutti i plugin in un solo processo"
 "A plugin that crashes takes down only its own process, never LYNX SHARE." = "Un plugin che si blocca chiude solo il proprio processo, mai LYNX SHARE."
 "The other plugins in the same process stopped with it: {0}." = "Gli altri plugin dello stesso processo si sono fermati con lui: {0}."
+"All {0} instances of {1} run in one process and stopped together." = "Tutte le {0} istanze di {1} girano in un solo processo e si sono fermate insieme."
+"Loading {0}..." = "Caricamento di {0}..."
 "Sample-accurate automation for CLAP and VST3 plugins" = "Automazione accurata al campione per i plugin CLAP e VST3"
 "Each plugin instance in its own process" = "Ogni istanza di plugin nel proprio processo"
 "One process per plugin (all its instances)" = "Un processo per plugin (tutte le sue istanze)"
