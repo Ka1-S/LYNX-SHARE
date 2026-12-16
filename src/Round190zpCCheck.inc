@@ -119,15 +119,15 @@
                 // the key C6 (72) is shown when the keyboard starts low enough: play the first C shown and see what sounds
                 const auto lowest = touchActionForCheck (p, "lowest");
                 const auto ww = (float) keys->getWidth() / (float) juce::jmax (1, touchActionForCheck (p, "whiteKeys"));
-                const juce::Point<float> at (ww * 0.5f, (float) keys->getHeight() * 0.8f);
+                const juce::Point<float> at (ww * 14.5f, (float) keys->getHeight() * 0.8f); // (the C two octaves above the first)
                 keys->mouseDown (mouse (*keys, at, false, false));
                 const auto held = touchHeldForCheck (*keys);
-                check ("1c6fde a key plays key + 60 - root (C6 root: one octave down)", held.size() == 1 && held[0] == lowest - 12,
+                check ("1c6fde a key plays key + 60 - root (C6 root: one octave down)", held.size() == 1 && held[0] == lowest + 24 - 12,
                        held.empty() ? juce::String ("none") : juce::String (held[0]) + " for key " + juce::String (lowest));
                 keys->mouseUp (mouse (*keys, at, false, false));
                 check ("1c6fde released: nothing held", touchHeldForCheck (*keys).empty());
                 keys->mouseDown (mouse (*keys, at, true, false));
-                check ("1c6fde right-click on a key makes it the root (no note)", touchActionForCheck (p, "root") == lowest && touchHeldForCheck (*keys).empty(),
+                check ("1c6fde right-click on a key makes it the root (no note)", touchActionForCheck (p, "root") == lowest + 24 && touchHeldForCheck (*keys).empty(),
                        juce::String (touchActionForCheck (p, "root")));
                 keys->mouseUp (mouse (*keys, at, true, false));
             }
