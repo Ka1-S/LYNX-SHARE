@@ -255,10 +255,10 @@
             toolbar::PerformanceMeter::MemoryParts p;
             constexpr std::int64_t mb = 1024 * 1024;
             p.samplesRam = 412 * mb, p.samples = 87, p.stretchedRam = 64 * mb, p.mapped = 1210 * mb, p.mappedResident = 380 * mb, p.mappedCount = 24;
-            p.undo = 46 * mb, p.undoSteps = 31, p.ramBudget = 4096 * mb, p.budgetMapped = 6;
+            p.undo = 46 * mb, p.undoSteps = 31, p.ramBudget = 4096 * mb, p.budgetMapped = 6, p.diskCache = 2300 * mb;
+            p.self = 1210 * mb, p.children = 182 * mb, p.childCount = 3; // (fixed figures: the pictures don't depend on this process)
             return p;
         };
-        meter.diskCacheBytes = [] { return (std::int64_t) 2300 * 1024 * 1024; };
         for (const auto& language : i18n::languages())
         {
             const juce::String lang (language.id);
@@ -276,8 +276,10 @@
                 savePng (breakdown->createComponentSnapshot (breakdown->getLocalBounds(), true, 1.5f), prefix + "-breakdown-" + lang + "@150.png");
             }
             auto panel = makeSettingsPanel (offline, SettingsPage::general);
-            panel->setSize (900, 700);
-            panel->setVisible (true);
+            juce::Component frame; // (as --windowshots: the panel at its own size)
+            frame.setSize (panel->getWidth(), panel->getHeight());
+            frame.addAndMakeVisible (*panel);
+            panel->setTopLeftPosition (0, 0);
             // the Cache section: the panel scrolls; its content is the tallest child with the RAM budget row in it
             juce::Component* row = nullptr;
             std::function<void (juce::Component&)> find = [&] (juce::Component& c) {
@@ -297,11 +299,14 @@
                 for (const auto& line : textFitLog()) // (this round's rows only: the Cache section)
                     if (line.contains (tr ("Samples in RAM at most")))
                         cuts.add (line);
-                if (pictures && prefix.isNotEmpty())
+                // the Cache section: from 170 px above the RAM budget's row to 40 px under it
+                const auto area = juce::Rectangle<int> (0, row->getY() - 170, page->getWidth(), row->getHeight() + 210).getIntersection (page->getLocalBounds());
+                if (area.isEmpty())
+                    cuts.add ("settings " + lang + " | the Cache section has no size (page " + page->getBounds().toString() + ", row " + row->getBounds().toString() + ")");
+                else if (pictures && prefix.isNotEmpty())
                 {
-                    const auto area = page->getLocalArea (row->getParentComponent(), row->getBounds()).withX (0).withWidth (page->getWidth()).expanded (0, 120);
-                    savePng (page->createComponentSnapshot (area.getIntersection (page->getLocalBounds()), true, 1.0f), prefix + "-settings-" + lang + ".png");
-                    savePng (page->createComponentSnapshot (area.getIntersection (page->getLocalBounds()), true, 1.5f), prefix + "-settings-" + lang + "@150.png");
+                    savePng (page->createComponentSnapshot (area, true, 1.0f), prefix + "-settings-" + lang + ".png");
+                    savePng (page->createComponentSnapshot (area, true, 1.5f), prefix + "-settings-" + lang + "@150.png");
                 }
             }
             else
