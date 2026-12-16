@@ -10,6 +10,13 @@
 
 #include "core/Dx10.h"
 
+// (integration 5) Dx10.cpp's channel instrument asks core/FlCalls.h whether an export renders (round 190zj's FL calls); this
+// tool links Dx10.cpp alone and renders the engine directly, never that instrument: as before, nothing exports
+namespace lynx
+{
+bool renderInProgress() noexcept { return false; }
+}
+
 int main (int argc, char** argv)
 {
     if (argc < 5)
