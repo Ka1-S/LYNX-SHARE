@@ -15300,3 +15300,5 @@ countries: ru by kz
 "Insert space (the time selection's length, across all tracks)" = "Вставить промежуток (длина выделения времени, на всех дорожках)"
 "Delete space (the time selection, across all tracks)" = "Удалить промежуток (выделение времени, на всех дорожках)"
 "Delete the selected clips" = "Удалить выбранные клипы"
+"Audio ({0})" = "Аудио ({0})"
+"Automations ({0})" = "Автоматизации ({0})"

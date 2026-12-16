@@ -15300,3 +15300,5 @@ countries: nl be
 "Insert space (the time selection's length, across all tracks)" = "Ruimte invoegen (de lengte van de tijdselectie, over alle sporen)"
 "Delete space (the time selection, across all tracks)" = "Ruimte verwijderen (de tijdselectie, over alle sporen)"
 "Delete the selected clips" = "Geselecteerde clips verwijderen"
+"Audio ({0})" = "Audio ({0})"
+"Automations ({0})" = "Automaties ({0})"

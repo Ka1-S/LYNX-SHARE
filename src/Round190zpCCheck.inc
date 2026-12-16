@@ -639,5 +639,36 @@
                        && find (menu0, tr ("Show in Mixer")) != nullptr);
         }
 
+        // ---- C-patterns 6d1565: FL's Picker panel › Tools › Select unused › Patterns / Audio / Automations (FL main form DFM:
+        // EEPickerSelectUnused{Patterns,AudioClips,Automations}Menu)
+        {
+            AudioEngine engine { false };
+            auto song = Song::makeDefault();
+            ChannelDef audio;
+            audio.name = "Unused take";
+            audio.instrument = InstrumentKind::audioClip;
+            song.channels.push_back (audio);
+            Automation lone;
+            lone.name = "Lone envelope";
+            song.automations.push_back (lone);
+            engine.setSong (song);
+            PlaylistComponent playlist (engine);
+            PatternPicker picker (engine, playlist);
+            picker.setSize (150, 500);
+            auto menu = picker.pickerMenu();
+            const auto audioItem = tr ("Audio ({0})", { "1" }), autoItem = tr ("Automations ({0})", { "1" });
+            check ("6d1565 Select unused has Patterns, Audio and Automations", find (menu, audioItem) != nullptr && find (menu, autoItem) != nullptr,
+                   audioItem + " / " + autoItem);
+            run (menu, audioItem);
+            check ("6d1565 Select unused › Audio: the audio view, the unused audio clip channel selected",
+                   picker.getView() == 1 && picker.pickedOtherForCheck() == std::vector<int> { (int) engine.getSong().channels.size() - 1 });
+            run (picker.pickerMenu(), autoItem);
+            check ("6d1565 Select unused › Automations: the automation view, the clip nothing places selected",
+                   picker.getView() == 2 && picker.pickedOtherForCheck() == std::vector<int> { (int) engine.getSong().automations.size() - 1 });
+            zpcSnap (picker, "picker-unused-automations");
+            picker.setView (0);
+            check ("6d1565 another view clears it", picker.pickedOtherForCheck().empty());
+        }
+
         return result;
     }

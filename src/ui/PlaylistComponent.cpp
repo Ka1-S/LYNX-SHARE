@@ -100,6 +100,7 @@
 #include "core/NoteEdit.h"
 #include "core/PlaylistOps.h"
 #include "core/PlaylistTrackOps.h"
+#include "core/TakeCleanup.h" // (round 190zp-c: unusedAutomations)
 #include "core/TrackStates.h"
 #include "core/TrackVersions.h"
 #include "core/TrackHeaderGestures.h"
@@ -20340,6 +20341,8 @@ void PatternPicker::changeListenerCallback (juce::ChangeBroadcaster*)
 
 void PatternPicker::setView (int newView)
 {
+    if (juce::jlimit (0, 2, newView) != view)
+        pickedOther.clear(); // (round 190zp-c)
     view = juce::jlimit (0, 2, newView);
     scroll = 0;
     repaint();
@@ -20552,7 +20555,9 @@ void PatternPicker::paint (juce::Graphics& g)
                 }
             }
 
-            if (row.kind == ClipKind::pattern && picked.contains (row.index) && picked.items.size() > 1) // picked with others
+            if ((row.kind == ClipKind::pattern && picked.contains (row.index) && picked.items.size() > 1) // picked with others
+                || (row.kind != ClipKind::pattern && row.kind == pickedOtherKind // (round 190zp-c: Select unused › Audio / Automations)
+                    && std::find (pickedOther.begin(), pickedOther.end(), row.index) != pickedOther.end()))
             {
                 g.setColour (colour::accent.withAlpha (theme::alpha::strong));
                 g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.2f);
@@ -20598,6 +20603,11 @@ void PatternPicker::paint (juce::Graphics& g)
 
 void PatternPicker::mouseDown (const juce::MouseEvent& e)
 {
+    if (! pickedOther.empty()) // (round 190zp-c: a click ends Select unused's audio / automation selection)
+    {
+        pickedOther.clear();
+        repaint();
+    }
     const AudioEngine::UndoGesture undoGesture (engine, AudioEngine::UndoGesture::begin); // (round 190jv: one undo step per gesture)
     for (int t = 0; t < 3; ++t)
         if (tabBounds (t).contains (e.getPosition()))
@@ -20742,6 +20752,26 @@ juce::PopupMenu PatternPicker::pickerMenu()
         safe->picked.clear();
         for (auto p : unused)
             safe->picked.add (p);
+        safe->repaint();
+    });
+    // round 190zp-c (C-patterns 6d1565; FL's EEPickerSelectUnusedAudioClipsMenu / ...AutomationsMenu, main form DFM): the
+    // audio clip channels nothing plays and the automation clips nothing places, selected in their view
+    const auto unusedAudio = pltracks::unusedAudioClipChannels (song);
+    const auto unusedAuto = takecleanup::unusedAutomations (song);
+    select.addItem (tr ("Audio ({0})", { juce::String ((int) unusedAudio.size()) }), ! unusedAudio.empty(), false, [safe, unusedAudio] {
+        if (safe == nullptr)
+            return;
+        safe->setView (1);
+        safe->pickedOtherKind = ClipKind::audio;
+        safe->pickedOther = unusedAudio;
+        safe->repaint();
+    });
+    select.addItem (tr ("Automations ({0})", { juce::String ((int) unusedAuto.size()) }), ! unusedAuto.empty(), false, [safe, unusedAuto] {
+        if (safe == nullptr)
+            return;
+        safe->setView (2);
+        safe->pickedOtherKind = ClipKind::automation;
+        safe->pickedOther = unusedAuto;
         safe->repaint();
     });
     menu.addSubMenu (tr ("Select unused"), select);

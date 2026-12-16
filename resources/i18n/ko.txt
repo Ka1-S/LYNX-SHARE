@@ -15300,3 +15300,5 @@ countries: kr
 "Insert space (the time selection's length, across all tracks)" = "공간 삽입(시간 선택 길이만큼, 모든 트랙)"
 "Delete space (the time selection, across all tracks)" = "공간 삭제(시간 선택, 모든 트랙)"
 "Delete the selected clips" = "선택한 클립 삭제"
+"Audio ({0})" = "오디오 ({0})"
+"Automations ({0})" = "오토메이션 ({0})"

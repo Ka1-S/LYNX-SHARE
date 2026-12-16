@@ -15470,3 +15470,5 @@ countries: br
 "Insert space (the time selection's length, across all tracks)" = "Inserir espaço (a duração da seleção de tempo, em todas as faixas)"
 "Delete space (the time selection, across all tracks)" = "Excluir espaço (a seleção de tempo, em todas as faixas)"
 "Delete the selected clips" = "Excluir os clipes selecionados"
+"Audio ({0})" = "Áudio ({0})"
+"Automations ({0})" = "Automações ({0})"

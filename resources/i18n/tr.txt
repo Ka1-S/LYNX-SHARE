@@ -15300,3 +15300,5 @@ countries: tr
 "Insert space (the time selection's length, across all tracks)" = "Boşluk ekle (zaman seçiminin uzunluğu, tüm parçalarda)"
 "Delete space (the time selection, across all tracks)" = "Boşluğu sil (zaman seçimi, tüm parçalarda)"
 "Delete the selected clips" = "Seçili klipleri sil"
+"Audio ({0})" = "Ses ({0})"
+"Automations ({0})" = "Otomasyonlar ({0})"

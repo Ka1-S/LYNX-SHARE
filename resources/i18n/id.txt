@@ -15303,3 +15303,5 @@ countries: id
 "Insert space (the time selection's length, across all tracks)" = "Sisipkan ruang (panjang seleksi waktu, di semua track)"
 "Delete space (the time selection, across all tracks)" = "Hapus ruang (seleksi waktu, di semua track)"
 "Delete the selected clips" = "Hapus klip yang dipilih"
+"Audio ({0})" = "Audio ({0})"
+"Automations ({0})" = "Otomasi ({0})"

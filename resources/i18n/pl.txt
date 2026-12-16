@@ -15300,3 +15300,5 @@ countries: pl
 "Insert space (the time selection's length, across all tracks)" = "Wstaw odstęp (długość zaznaczenia czasu, na wszystkich ścieżkach)"
 "Delete space (the time selection, across all tracks)" = "Usuń odstęp (zaznaczenie czasu, na wszystkich ścieżkach)"
 "Delete the selected clips" = "Usuń zaznaczone klipy"
+"Audio ({0})" = "Audio ({0})"
+"Automations ({0})" = "Automatyzacje ({0})"

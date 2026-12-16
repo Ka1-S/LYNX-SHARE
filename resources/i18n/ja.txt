@@ -15300,3 +15300,5 @@ countries: jp
 "Insert space (the time selection's length, across all tracks)" = "スペースを挿入 (時間選択の長さ、全トラック)"
 "Delete space (the time selection, across all tracks)" = "スペースを削除 (時間選択、全トラック)"
 "Delete the selected clips" = "選択したクリップを削除"
+"Audio ({0})" = "オーディオ ({0})"
+"Automations ({0})" = "オートメーション ({0})"

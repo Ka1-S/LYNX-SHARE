@@ -15301,3 +15301,5 @@ countries: cn sg
 "Insert space (the time selection's length, across all tracks)" = "插入空白（时间选区的长度，所有轨道）"
 "Delete space (the time selection, across all tracks)" = "删除空白（时间选区，所有轨道）"
 "Delete the selected clips" = "删除所选片段"
+"Audio ({0})" = "音频 ({0})"
+"Automations ({0})" = "自动化 ({0})"

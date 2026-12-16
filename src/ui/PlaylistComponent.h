@@ -2049,6 +2049,13 @@ private:
     ClipKind seenBrush = ClipKind::pattern; // the list follows the pencil's kind when it changes elsewhere
     int scroll = 0; // in rows
     pickersel::Selection picked; // pattern indices (pattern view)
+    // round 190zp-c (C-patterns 6d1565): FL's Select unused › Audio / Automations: the audio clip channels or automation
+    // clips selected in their own view (outlined as picked patterns are); cleared by a click or another view
+    std::vector<int> pickedOther;
+    ClipKind pickedOtherKind = ClipKind::audio;
+public:
+    const std::vector<int>& pickedOtherForCheck() const noexcept { return pickedOther; }
+private:
     bool deselectOnUp = false;   // a Ctrl+click on a picked pattern takes it out on release (FL)
     // FL's Alt+right-hold preview (round 190mp, DE-134; capture 190mp A6): while held the pattern plays in pattern mode;
     // the release stops it and puts back the mode it had (-1 = no preview running)

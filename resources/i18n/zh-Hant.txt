@@ -15300,3 +15300,5 @@ countries: tw hk mo
 "Insert space (the time selection's length, across all tracks)" = "插入空白（時間選取的長度，所有軌道）"
 "Delete space (the time selection, across all tracks)" = "刪除空白（時間選取，所有軌道）"
 "Delete the selected clips" = "刪除所選片段"
+"Audio ({0})" = "音訊 ({0})"
+"Automations ({0})" = "自動化 ({0})"
