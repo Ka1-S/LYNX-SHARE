@@ -1542,9 +1542,9 @@ public:
 
         auto row = area.removeFromTop (32).reduced (10, 4);
         const auto mode = scalekeys::current().mode;
-        velocityMode.setBounds (row.removeFromLeft (win ? 170 : 190));
+        velocityMode.setBounds (row.removeFromLeft (190));
         row.removeFromLeft (6);
-        fixedVelocity.setBounds (row.removeFromLeft (win ? 100 : 120));
+        fixedVelocity.setBounds (row.removeFromLeft (win ? 90 : 120));
         row.removeFromLeft (10);
         if (win && (padsOn || mode == scalekeys::Mode::keys))
             presetButton.setBounds (row.removeFromRight (juce::jmin (170, presetButton.getBestWidthForHeight (row.getHeight()) + 8)));
@@ -1556,9 +1556,10 @@ public:
             timesLabel.setBounds (row.removeFromLeft (14));
             padRowsBox->setBounds (row.removeFromLeft (36));
             row.removeFromLeft (8);
-            editButton.setBounds (row.removeFromLeft (70));
+            // (sized from their texts: "Bearbeiten", "Couleur du pad"...)
+            editButton.setBounds (row.removeFromLeft (juce::jmax (56, editButton.getBestWidthForHeight (row.getHeight()) + 10)));
             row.removeFromLeft (6);
-            colourButton.setBounds (row.removeFromLeft (90));
+            colourButton.setBounds (row.removeFromLeft (juce::jmax (80, colourButton.getBestWidthForHeight (row.getHeight()) + 10)));
             row.removeFromLeft (6);
             menuButton.setBounds (row.removeFromLeft (28));
         }
