@@ -217,6 +217,42 @@
             }
         }
 
+        // (the two-column form: a form with FL's Humanize Tool's nine controls, for the pair shot; LYNX ships no script that big)
+        {
+            scriptform::Form form;
+            form.title = "Humanize Tool";
+            form.description = "Adds random jitter and offset to note start times, lengths, and velocities.";
+            for (const auto* name : { "Start Time Range", "Start Time Offset", "Duration Range", "Duration Offset", "Velocity Range", "Velocity Offset" })
+            {
+                scriptform::Control c;
+                c.type = scriptform::Control::Type::knob;
+                c.name = name;
+                c.value = 0.1;
+                form.controls.push_back (c);
+            }
+            for (const auto& [name, options] : { std::pair<const char*, std::vector<std::string>> { "Distribution", { "Quasi-Normal", "Uniform" } },
+                                                 { "Start Time Ref", { "1/64", "1/32" } }, { "Seed", { "None", "1" } } })
+            {
+                scriptform::Control c;
+                c.type = scriptform::Control::Type::combo;
+                c.name = name;
+                c.options = options;
+                form.controls.push_back (c);
+            }
+            ScriptPanel::Options options;
+            options.acceptText = tr ("Accept");
+            ScriptPanel panel (form, [] (const scriptform::Form&) {}, [] (const scriptform::Form&) {}, nullptr, options);
+            int left = 0, sliders = 0;
+            for (auto* c : panel.getChildren())
+                if (dynamic_cast<juce::Slider*> (c) != nullptr)
+                {
+                    ++sliders;
+                    left += c->getX() < panel.getWidth() / 2 ? 1 : 0;
+                }
+            check ("script form: nine controls lay out in two columns", sliders == 6 && left == 3, juce::String (left) + " of " + juce::String (sliders));
+            zpaSnap (panel, "script-form-many");
+        }
+
         // ---- 7 How-to cards (audit K-onboarding 31e348): the Event editor has one; each card is its own window's (the Settings card
         // stood at the Channel settings' place)
         {

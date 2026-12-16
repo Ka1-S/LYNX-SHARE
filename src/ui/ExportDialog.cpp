@@ -962,8 +962,10 @@ public:
                                                                  : std::pair<const char*, int> { "Save as...", 66 };
         // (round 190wt, audit W3 C-exportDialog: "Renam..." at 100 %: at least the width its text needs)
         auto width = base + juce::jmin (48, theme::translationExtra (buttonFont, { english }));
+        // (round 190zp-a: at a larger Text size the limit grows with it: ru's buttons had squeezed texts at 150 %)
+        const auto limit = juce::roundToInt ((float) (base + 48) * textScale());
         if (auto* text = dynamic_cast<juce::TextButton*> (&b))
-            width = juce::jmax (width, juce::jmin (base + 48, text->getBestWidthForHeight (26)));
+            width = juce::jmax (width, juce::jmin (limit, text->getBestWidthForHeight (26)));
         return width;
     }
     int presetRowFixedWidth()
