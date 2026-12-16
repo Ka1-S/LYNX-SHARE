@@ -3943,7 +3943,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                     // Live: the name in the track colour x 0.24 (live-arrangement.png "Drums" #252f22 on #9bc48d), in the first
                     // 17 px of the box (an expanded lane keeps its controls at the top)
                     const auto nameInk = theme::liveMarkOn (plate, 0.24f, 4.5f, colour::textPrimary); // (round 190oj CS-4: KICK read 1.8:1)
-                    if (const auto mark = liveLinkMarkBox (t, plateArea, y, trackHeight); ! mark.isEmpty()) // (round 190zp-B: Live's link mark)
+                    if (const auto mark = liveLinkMarkBox (t, plateArea.withRight (juce::jmin (plateArea.getRight(), textRight + 3.0f)), y, trackHeight); ! mark.isEmpty()) // (round 190zp-B: Live's link mark, left of LYNX's own track marks)
                     {
                         paintLiveLinkMark (g, mark, nameInk);
                         textRight = juce::jmin (textRight, mark.getX() - 3.0f);
