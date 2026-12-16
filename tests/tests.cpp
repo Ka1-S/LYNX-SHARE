@@ -18580,3 +18580,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "PocketUi190yzTests.inc" // round 190yz: the FL Studio Mobile module pages (captions translated, pages registered)
 #include "RackCmd190yzTests.inc" // round 190yz rackcmd (0.1.35 B14 part 2): rack variation commands (MIDI / Key Map Mode), chain / pad extract to a new track
 #include "EventEdit190zcWTests.inc" // round 190zc-W (0.1.35 B13 tool windows): FL's event editor Edit menu, Relocate events, Auto smoothing
+#include "PerfAuto190zhTests.inc" // round 190zh (0.1.35 item 4): effect live meters once per block
