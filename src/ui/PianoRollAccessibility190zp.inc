@@ -1,7 +1,7 @@
 // Round 190zp-c (K-a11yScreenReader d5a8e4, after 190zg-b's rack / mixer / playlist; ui/AccessibilityLynx.h): what a screen
 // reader reads from the Piano roll's painted notes. Once a reader asks for the Piano roll, each note of the pattern (up to
 // 1024) gets an invisible stand-in at its rectangle: a list item named as its key ("C5"), its place, length and velocity as
-// its value ("bar 2 beat 1, 4 steps, velocity 78 %, selected"), press = select only it. Notes out of view are hidden;
+// its value ("bar 2 beat 1, 4 steps, velocity 78 %, selected"), press = select only it. Notes out of view stay listed;
 // without a reader nothing is made.
 
 std::unique_ptr<juce::AccessibilityHandler> PianoRollComponent::createAccessibilityHandler()
@@ -59,11 +59,14 @@ void PianoRollComponent::syncA11yNotes()
     }
     for (int i = 0; i < count; ++i)
     {
+        // every note stays in the reader's list (a note scrolled out of view sits at the nearest edge, 1 px; the handler
+        // reports it offscreen-capable): the list is the pattern's, not only what the view shows
         const auto r = noteRect (notes[(std::size_t) i]).getSmallestIntegerContainer();
         auto& proxy = *a11yNotes[(std::size_t) i];
-        const auto shown = getLocalBounds().intersects (r);
-        proxy.setVisible (shown);
-        if (shown)
-            proxy.setBounds (r.getIntersection (getLocalBounds()).withWidth (juce::jmax (1, r.getIntersection (getLocalBounds()).getWidth())));
+        const auto inside = r.getIntersection (getLocalBounds());
+        proxy.setVisible (true);
+        proxy.setBounds (! inside.isEmpty() ? inside
+                                            : juce::Rectangle<int> (juce::jlimit (0, juce::jmax (0, getWidth() - 1), r.getX()),
+                                                                    juce::jlimit (0, juce::jmax (0, getHeight() - 1), r.getY()), 1, 1));
     }
 }
