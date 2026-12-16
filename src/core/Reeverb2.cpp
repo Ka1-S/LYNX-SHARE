@@ -1016,7 +1016,14 @@ public:
 
     void process (float* left, float* right, int n, const EffectParams& params, double bpm) noexcept override
     {
-        const auto s = reeverb2::fromParams (params);
+        // round 190zq (M-lowBuffer, CPU, the same bits): fromParams (17 nearbyint) only when one of its parameters moved
+        if (! settingsKnown || paramsDiffer (params, settingsFrom, reeverb2ParamsRead))
+        {
+            settings = reeverb2::fromParams (params);
+            settingsFrom = params;
+            settingsKnown = true;
+        }
+        const auto& s = settings;
         if (! ready)
         {
             engine.prepare (rate, s, bpm > 0 ? bpm : 120.0);
@@ -1058,6 +1065,10 @@ private:
     bool ready = false;
     std::array<float, 1024> dryL {}, dryR {}; // round 190lf: the direct path's input, block by block
     double directZ[2] {};
+    static constexpr int reeverb2ParamsRead = 17; // round 190zq: what reeverb2::fromParams reads (15 controls + 2 switches)
+    reeverb2::Settings settings {};
+    EffectParams settingsFrom {};
+    bool settingsKnown = false;
 };
 
 std::int32_t i32 (const std::vector<std::uint8_t>& d, std::size_t at)
