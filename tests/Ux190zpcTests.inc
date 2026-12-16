@@ -100,3 +100,19 @@ TEST (ux190zpc_custom_actions_run_in_order_without_loops)
         addStep (set, 1, "panel.mixer");
     CHECK ((int) set.actions[1].steps.size() == maxSteps);
 }
+
+// Issue #519 (round 190zp-c, a follow-up of #437): a wheel gesture belongs to what it started on until the wheel pauses
+// (controls::WheelGestureLatch, 300 ms): a page scroll that reaches a knob keeps scrolling the page
+TEST (ux190zpc_issue519_wheel_gesture_latch_timing)
+{
+    lynx::controls::WheelGestureLatch latch;
+    CHECK (latch.begins (1000.0));   // the first event starts a gesture
+    CHECK (! latch.begins (1040.0)); // events closer than 300 ms: the same gesture
+    CHECK (! latch.begins (1290.0));
+    CHECK (! latch.begins (1580.0)); // (the gap counts from the last event: a steady scroll never ends)
+    CHECK (latch.begins (1900.0));   // a pause of 300 ms or more: a new gesture
+    CHECK (! latch.begins (1950.0));
+    lynx::controls::WheelScrollLatch scroll;
+    scroll.scrolled (5000.0);
+    CHECK (scroll.scrolling (5399.0) && ! scroll.scrolling (5400.0) && ! scroll.scrolling (4999.0));
+}

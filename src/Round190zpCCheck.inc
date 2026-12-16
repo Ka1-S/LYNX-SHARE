@@ -847,5 +847,46 @@
             zpcSnap (dock, "finish-dock-look");
         }
 
+        // ---- issue #519: Settings › Theme scrolled with the wheel; the page carries a knob under the still pointer: the page keeps
+        // scrolling and the knob stays; after a pause a wheel on the knob turns it and the page stays (JUCE's event order)
+        {
+            ui::installSliderContract();
+            auto page = themeui::makeThemePage();
+            page->setSize (560, 320);
+            std::vector<juce::Slider*> knobs;
+            std::function<void (juce::Component&)> collect = [&] (juce::Component& c) {
+                for (auto* child : c.getChildren())
+                {
+                    if (auto* sl = dynamic_cast<juce::Slider*> (child); sl != nullptr && sl->getTitle().isNotEmpty())
+                        knobs.push_back (sl);
+                    collect (*child);
+                }
+            };
+            collect (*page);
+            auto* list = knobs.empty() ? nullptr : knobs.front()->findParentComponentOfClass<juce::Viewport>();
+            check ("519 the Theme page's Adjustments knobs sit in its scrolling list", list != nullptr && list->canScrollVertically());
+            if (list != nullptr && list->canScrollVertically())
+            {
+                auto& knob = *knobs.front();
+                knob.setValue (0.0, juce::dontSendNotification);
+                list->setViewPosition (0, 0);
+                const juce::MouseWheelDetails notch { 0.0f, -0.05f, false, false, false };
+                const auto centre = knob.getLocalBounds().getCentre().toFloat();
+                const juce::int64 t0 = 700000;
+                ui::sendWheelAsJuceDoes (*list->getViewedComponent(), { 3.0f, 3.0f }, t0, notch, false); // the page scroll starts on blank page
+                const auto y1 = list->getViewPositionY();
+                ui::sendWheelAsJuceDoes (knob, centre, t0 + 40, notch, true); // the knob arrives under the still pointer (no move)
+                const auto y2 = list->getViewPositionY();
+                ui::sendWheelAsJuceDoes (knob, centre, t0 + 80, notch, false);
+                const auto y3 = list->getViewPositionY();
+                check ("519 the page keeps scrolling over the knob it brought under the pointer", y1 > 0 && y2 > y1 && y3 > y2,
+                       juce::String (y1) + "->" + juce::String (y2) + "->" + juce::String (y3));
+                check ("519 ... and the knob stays put", knob.getValue() == 0.0, juce::String (knob.getValue()));
+                ui::sendWheelAsJuceDoes (knob, centre, t0 + 1000, notch, false); // after a pause: a gesture that starts on the knob
+                check ("519 after a pause the wheel on the knob turns it", knob.getValue() != 0.0, juce::String (knob.getValue()));
+                check ("519 ... and the page stays where it was", list->getViewPositionY() == y3, juce::String (list->getViewPositionY()) + " vs " + juce::String (y3));
+            }
+        }
+
         return result;
     }

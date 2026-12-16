@@ -1153,10 +1153,45 @@ void setFine (juce::Slider& s, double scale)
         s.setMouseDragSensitivity (wanted);
 }
 
+// Issue #519 (round 190zp-c): where each scrolling view stood after the last mouse event the contract saw. A slider that
+// takes a wheel gesture (it started on it) has already passed the event up to its view (its own wheel is off so that a
+// gesture started elsewhere scrolls past it): the view is put back where it stood, so turning a knob never scrolls the page.
+constexpr const char* wheelViewPosProperty = "lynxWheelViewPos";
+void keepViewPosition (juce::Component* c)
+{
+    if (auto* view = scrollingViewOf (c))
+        view->getProperties().set (wheelViewPosProperty, view->getViewPosition().toString());
+}
+void restoreViewPosition (juce::Component* c)
+{
+    auto* view = scrollingViewOf (c);
+    if (view == nullptr || ! view->getProperties().contains (wheelViewPosProperty))
+        return;
+    const auto parts = juce::StringArray::fromTokens (view->getProperties()[wheelViewPosProperty].toString(), ",", "");
+    if (parts.size() == 2)
+    {
+        const juce::Point<int> before (parts[0].trim().getIntValue(), parts[1].trim().getIntValue());
+        if (view->getViewPosition() != before)
+            view->setViewPosition (before);
+    }
+}
+
 struct SliderContract final : juce::MouseListener
 {
+    // Issue #519 (round 190zp-c): a slider the pointer reaches without moving (the page scrolled it under a still pointer)
+    // gets the contract on the enter JUCE sends before that wheel event; before, its own JUCE wheel took the event and the
+    // page stopped scrolling
+    void mouseEnter (const juce::MouseEvent& e) override
+    {
+        if (auto* s = sliderOf (e.eventComponent); takesContract (s))
+            configure (*s);
+        keepViewPosition (e.eventComponent);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { keepViewPosition (e.eventComponent); } // (a scroll bar dragged)
+
     void mouseMove (const juce::MouseEvent& e) override
     {
+        keepViewPosition (e.eventComponent);
         if (auto* s = sliderOf (e.eventComponent); takesContract (s))
             configure (*s);
     }
@@ -1209,12 +1244,20 @@ struct SliderContract final : juce::MouseListener
     {
         observeWheelGesture (e); // (every wheel event, over a control or not: where the gesture started)
         auto* s = sliderOf (e.eventComponent);
+        const juce::ScopeGuard kept { [c = juce::Component::SafePointer<juce::Component> (e.eventComponent)] { keepViewPosition (c.getComponent()); } };
 
-        if (! takesContract (s) || ! s->isEnabled() || ! s->getProperties().contains (configuredProperty))
+        if (! takesContract (s) || ! s->isEnabled())
             return;
+
+        if (! s->getProperties().contains (configuredProperty))
+        {
+            configure (*s); // (#519: from the next event on; this one JUCE's slider had already)
+            return;
+        }
 
         if (const auto v = wheelValueImpl (s->getValue(), e, wheel, sliderSpec (*s), false)) // (a juce::Slider bubbles the wheel to its view itself)
         {
+            restoreViewPosition (s); // (#519: the knob's gesture: the page stays where it was)
             s->setValue (*v, juce::sendNotificationSync);
             if (wantsValueTip (*s))
                 flashValueTip (*s, s->getLocalBounds(), s->getTextFromValue (s->getValue()));
@@ -1293,6 +1336,18 @@ Hint hintFor (juce::Component* component, juce::Point<int> position)
     }
 
     return {};
+}
+
+void sendWheelAsJuceDoes (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel, bool entered)
+{
+    const auto time = juce::Time (ms);
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    const juce::MouseEvent e (source, position, juce::ModifierKeys(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target, &target, time, position, time, 0, false);
+    if (entered && contract() != nullptr)
+        contract()->mouseEnter (e); // (JUCE: the component under the still pointer changed: the enter comes first)
+    target.mouseWheelMove (e, wheel); // (JUCE: the component's own handler, which may pass it up to its view)
+    if (contract() != nullptr)
+        contract()->mouseWheelMove (e, wheel); // (then the Desktop's listeners)
 }
 
 void sendWheelForTests (juce::Component& target, juce::Point<float> position, juce::int64 ms, const juce::MouseWheelDetails& wheel)
