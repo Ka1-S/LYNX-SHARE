@@ -762,5 +762,29 @@
             check ("8cdf68 the toolbar presets: \"Manage presets...\"", find (main->presetItemsForCheck(), tr ("Manage presets...")) != nullptr);
         }
 
+        // ---- C-videoTracks 2da502: the Video Player's options menu named and run
+        {
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            auto editor = makeVideoPlayerEditor (engine, 0);
+            editor->setSize (640, 420);
+            const auto menu = videoPlayerOptionsMenuForCheck (*editor);
+            juce::StringArray missing;
+            for (const auto& r : { tr ("Enable audio"), tr ("Dock control panel"), tr ("Keep aspect ratio"), tr ("Time display"), tr ("Send audio to playlist"),
+                                   tr ("Delay playback"), tr ("Delay playback until the song position"), tr ("No delay"), tr ("Locate ffmpeg..."),
+                                   tr ("Hours:Minutes:Seconds:Ms") })
+                if (find (menu, r) == nullptr)
+                    missing.add (r);
+            check ("2da502 the Video Player's options: Enable audio, Dock control panel, Keep aspect ratio, Time display, Send audio to playlist, Delay playback (until the song position / No delay), Locate ffmpeg...",
+                   missing.isEmpty(), missing.joinIntoString (" | "));
+            const auto aspect = find (menu, tr ("Keep aspect ratio"))->isTicked;
+            run (menu, tr ("Keep aspect ratio"));
+            check ("2da502 Keep aspect ratio switches", find (videoPlayerOptionsMenuForCheck (*editor), tr ("Keep aspect ratio"))->isTicked != aspect);
+            const auto dock = find (menu, tr ("Dock control panel"))->isTicked;
+            run (videoPlayerOptionsMenuForCheck (*editor), tr ("Dock control panel"));
+            check ("2da502 Dock control panel switches", find (videoPlayerOptionsMenuForCheck (*editor), tr ("Dock control panel"))->isTicked != dock);
+            check ("2da502 Send audio to playlist is greyed without a video's audio", ! find (menu, tr ("Send audio to playlist"))->isEnabled);
+        }
+
         return result;
     }

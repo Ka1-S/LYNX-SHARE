@@ -368,6 +368,7 @@ class VideoPlayerEditor final : public juce::Component,
                                 private juce::ChangeListener
 {
 public:
+    friend juce::PopupMenu videoPlayerOptionsMenuForCheck (juce::Component& editor); // (round 190zp-c)
     // a picture on the screen in place of a video (the Plugin picker's thumbnail, round 175b)
     void showStill (const juce::Image& still)
     {
@@ -848,7 +849,9 @@ private:
         }), true);
     }
 
-    void showOptions()
+    void showOptions() { optionsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&optionsButton)); }
+    // round 190zp-c (C-videoTracks 2da502): the options menu as built (the checks read it)
+    juce::PopupMenu optionsMenu()
     {
         juce::PopupMenu m;
         m.addItem (tr ("Enable audio"), true, settings.enableAudio, [this] { edit ([] (video::Settings& s) { s.enableAudio = ! s.enableAudio; }); });
@@ -885,7 +888,7 @@ private:
         m.addSubMenu (tr ("Delay playback"), delay);
         m.addSeparator();
         m.addItem (tr ("Locate ffmpeg..."), [this] { chooseFfmpeg(); });
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&optionsButton));
+        return m;
     }
 
     void chooseFile()
@@ -1119,6 +1122,13 @@ void showVideoStill (juce::Component& root, const juce::Image& still)
     }
     for (auto* child : root.getChildren())
         showVideoStill (*child, still);
+}
+
+juce::PopupMenu videoPlayerOptionsMenuForCheck (juce::Component& editor)
+{
+    if (auto* e = dynamic_cast<VideoPlayerEditor*> (&editor))
+        return e->optionsMenu();
+    return {};
 }
 
 std::unique_ptr<juce::Component> makeVideoPlayerEditor (AudioEngine& engine, int channel)
