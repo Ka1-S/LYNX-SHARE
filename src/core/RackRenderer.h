@@ -691,6 +691,8 @@ struct MixerMatrix
 };
 // `volume` = the fader position (0..1, MixerTrack::volume), `pan` −1..1 (both possibly automated)
 MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool triangular) noexcept;
+// round 190zp-B (287434): Live's Split Stereo Pan Mode at unity gain: the left and right inputs placed at `left` / `right` (-1..1)
+MixerMatrix splitPanMatrix (float left, float right) noexcept;
 // the same with the separation given (a live value, round 171c) instead of track.stereo
 MixerMatrix mixerMatrix (const MixerTrack& track, float volume, float pan, bool triangular, float stereo) noexcept;
 

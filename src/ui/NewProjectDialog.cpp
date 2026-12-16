@@ -17,6 +17,9 @@
 #include <functional>
 #include <map>
 
+#include "core/LayoutStyle.h" // (round 190zp-B)
+#include <utility>
+
 namespace lynx
 {
 namespace
@@ -154,10 +157,16 @@ std::optional<Song> songFromTemplateFile (const juce::File& file)
     return song;
 }
 
+std::string& chosenStarterKit() // (round 190zp-B, 20e675)
+{
+    static std::string kit;
+    return kit;
+}
+
 struct TemplateItem
 {
     juce::String name, description;
-    int builtIn = -2; // -1 = LYNX's default song, 0.. = makeTemplate(index), -2 = a user file
+    int builtIn = -2; // -1 = LYNX's default song, 0.. = makeTemplate(index), -2 = a user file, -3 = a starter kit (round 190zp-B)
     juce::File file;
     // round 190yw: the file's path under its templates folder ('/'; a user's own file: its name, as before), whether it
     // is one of FL Studio's installed templates, the folders it sits in ("Advanced › Electronic") and, for an .flp / .als,
@@ -166,6 +175,7 @@ struct TemplateItem
     bool fl = false;
     juce::String category;
     std::shared_ptr<const Song> imported;
+    std::string kitId; // (round 190zp-B: the starter kit's genre)
 
     TemplateChoice choice() const
     {
@@ -229,6 +239,15 @@ std::vector<TemplateItem> templateItems (bool sample)
     for (int i = 0; i < (int) names.size(); ++i)
         items.push_back ({ tr (lynx::utf8text::toJuce (names[(std::size_t) i])), i < 4 ? tr (builtInDescriptions[i]) : juce::String(), i, {} });
 
+    // round 190zp-B (20e675): BandLab's Sampler starter kits as templates, in the Simple layout only
+    if (layoutstyle::current() == layoutstyle::Style::simple && starterKitTemplates)
+        for (const auto& [id, label] : starterKitTemplates())
+        {
+            TemplateItem kit { tr ("Starter kit: {0}", { label }), tr ("A Sampler track with 16 sounds of this genre on its pads"), -3, {} };
+            kit.kitId = id;
+            items.push_back (std::move (kit));
+        }
+
     if (sample)
     {
         items.push_back ({ "Night Drive kit", tr ("Your template"), -2, juce::File() });
@@ -281,7 +300,7 @@ public:
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (theme::type::body, true));
         auto nameWidth = width - 20;
-        if (item.choice() == defaultChoice) // issue #123: the template LYNX opens at start-up and with File › New
+        if (item.builtIn != -3 && item.choice() == defaultChoice) // issue #123: the template LYNX opens at start-up and with File › New
         {
             const auto mark = tr ("Default template");
             g.setFont (theme::font (theme::type::small, true));
@@ -603,6 +622,8 @@ private:
     {
         if (item.builtIn >= -1) // LYNX's own templates follow Options › Mixer (round 163); a user's template stays as saved
             return makeNewProject (item.builtIn);
+        if (item.builtIn == -3) // (round 190zp-B: a starter kit = LYNX's default song, the kit's track added after it opens)
+            return makeNewProject (-1);
         // round 190yw (J-templates:6.0:0b5853): an FL project or a Live set as a template is imported as File › Open
         // imports it, once: picking the row reads it for its tempo, Create uses the same song
         if (! item.file.hasFileExtension (juce::String (ProjectFile::extension).substring (1)) && item.file.existsAsFile())
@@ -708,6 +729,7 @@ private:
             saveRemembered ({ ! dontShow.getToggleState(), saveNow.getToggleState() ? folder.getFullPathName() : juce::String(), author.getText().trim(),
                               ownFolder.getToggleState(), loadRemembered().defaultTemplate, loadRemembered().startupProject });
 
+        chosenStarterKit() = templates.items[(std::size_t) row].builtIn == -3 ? templates.items[(std::size_t) row].kitId : std::string(); // (round 190zp-B)
         auto callback = onCreate;
         closeToolWindowOf (*this); // deletes this panel
         if (callback)
@@ -935,6 +957,11 @@ bool saveUserTemplate (const Song& song, const juce::String& name, juce::String&
     auto copy = song;
     clearProjectClock (copy.info); // (issue #240: a template has no date or working time of its own)
     return ProjectFile::save (copy, folder.getChildFile (legal + ProjectFile::extension), error);
+}
+
+std::string takeChosenStarterKit()
+{
+    return std::exchange (chosenStarterKit(), std::string());
 }
 
 void showNewProjectDialog (NewProjectCallback onCreate)

@@ -1698,8 +1698,9 @@ public:
             if (hooks.setFoldToKey)
                 hooks.setFoldToKey (fold.getToggleState());
         };
-        open.setButtonText (tr ("Open in the Piano roll"));
-        open.setTooltip (tr ("The full Piano roll window, with every tool"));
+        // round 190zp-B (K-lang-en 0b99f8, UX-layoutSimple-B01): BandLab's name for its note editor, the MIDI Editor
+        open.setButtonText (tr ("Open in the MIDI Editor"));
+        open.setTooltip (tr ("The full MIDI Editor window, with every tool"));
         open.onClick = [this] {
             if (hooks.openPianoRollPanel)
                 hooks.openPianoRollPanel();
@@ -1861,7 +1862,7 @@ public:
         {
             g.setFont (font (type::body));
             const auto body = getLocalBounds().withTrimmedTop (barHeight).withTrimmedBottom (80);
-            g.drawText (takenBack ? tr ("The Piano roll is open in its own window") : pattern < 0 ? tr ("This track has no pattern yet") : juce::String(),
+            g.drawText (takenBack ? tr ("The MIDI Editor is open in its own window") : pattern < 0 ? tr ("This track has no pattern yet") : juce::String(),
                         body, juce::Justification::centred, true);
         }
     }
@@ -3600,6 +3601,8 @@ juce::PopupMenu SimpleDock::kitMenuForSnapshot() { return padsPage->kitMenuForSn
 int SimpleDock::starterKitCountForCheck() const { return padsPage->starterKitCountForCheck(); }
 juce::String SimpleDock::firstStarterKitForCheck() const { return padsPage->firstStarterKitForCheck(); }
 int SimpleDock::fillStarterKitForCheck (const juce::String& id) { return padsPage->fillStarterKitForCheck (id); }
+// round 190zp-B (20e675): the starter kits for the New project window's templates (Simple layout)
+std::vector<std::pair<std::string, juce::String>> SimpleDock::starterKitList() { return SimpleDock::PadsPage::starterKits(); }
 bool SimpleDock::saveKitForCheck (const juce::String& name) { return padsPage->saveKit (name); }
 bool SimpleDock::openKitForCheck (const juce::File& file) { return padsPage->openKit (file); }
 bool SimpleDock::renameKitForCheck (const juce::File& file, const juce::String& name) { return PadsPage::renameKit (file, name); }

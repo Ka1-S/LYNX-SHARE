@@ -1860,6 +1860,12 @@ struct MixerTrack
     bool toMaster = true;            // inserts: output to Master (besides the sends)
     float masterLevel = 1.0f;        // level of that route to Master (linear gain, 0..maxFaderGain; FL's route knob)
     float stereo = 0.0f;             // separation: -1 = widest, 0 = normal, +1 = mono (as in FL)
+    // Live 12's Split Stereo Pan Mode (round 190zp-B, audit C-sessionMixer 287434; Live 12 capture 190zp raw/lv-splitpan-*): the
+    // pan knob becomes two controls, the left input's place (panLeft) and the right input's (panRight), -1..1 (Live's 50L..50R,
+    // 50L / 50R by default = the input as it is); `pan` and the separation then rest. Saved only when on ("splitPan": [l, r]),
+    // so every other project's file and sound stay as they were (core/RackRenderer.cpp mixerMatrix).
+    bool splitPan = false;
+    float panLeft = -1.0f, panRight = 1.0f;
     std::uint32_t colour = 0;        // 0xFFRRGGBB; 0 = theme default
     bool invertPhase = false;
     bool swapChannels = false;
@@ -2893,6 +2899,10 @@ struct PlaylistTrack
     // LYNX extra, round 190tj (issue #358, core/ItemNotes.h): the track's notes in the Notes window. Saved
     // ("playlistTrackNotes").
     std::string notes;
+    // Live 12's Link Tracks (round 190zp-B, audit 611380; core/LinkTracks.h): tracks with the same number > 0 are linked (a
+    // time selection and clip edits on one apply to the others in the Clip-launch Arrangement); 0 = not linked. Saved only
+    // when set ("playlistTrackLinks"), so a project without links stays byte-identical.
+    int linkGroup = 0;
     bool operator== (const PlaylistTrack&) const = default;
 };
 

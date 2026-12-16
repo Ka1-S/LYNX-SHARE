@@ -8,6 +8,7 @@
 #include "ui/PianoRollComponent.h" // round 190ti (its key menu)
 #include "core/MixerRows.h"    // round 190so (#294, #295)
 #include "core/PinnedTracks.h" // round 190so (#293)
+#include "core/LinkTracks.h" // round 190zp-B (611380: Live's Link Tracks)
 #include "core/TrackSpacers.h" // round 190yr (#503)
 #include "core/SlotAltClick.h" // (issue #320, round 190sr)
 #include "core/TransientNav.h" // round 190on (P8)
@@ -3941,7 +3942,13 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
                 {
                     // Live: the name in the track colour x 0.24 (live-arrangement.png "Drums" #252f22 on #9bc48d), in the first
                     // 17 px of the box (an expanded lane keeps its controls at the top)
-                    g.setColour (theme::liveMarkOn (plate, 0.24f, 4.5f, colour::textPrimary)); // (round 190oj CS-4: KICK read 1.8:1)
+                    const auto nameInk = theme::liveMarkOn (plate, 0.24f, 4.5f, colour::textPrimary); // (round 190oj CS-4: KICK read 1.8:1)
+                    if (const auto mark = liveLinkMarkBox (t, plateArea.withRight (juce::jmin (plateArea.getRight(), textRight + 3.0f)), y, trackHeight); ! mark.isEmpty()) // (round 190zp-B: Live's link mark, left of LYNX's own track marks)
+                    {
+                        paintLiveLinkMark (g, mark, nameInk);
+                        textRight = juce::jmin (textRight, mark.getX() - 3.0f);
+                    }
+                    g.setColour (nameInk);
                     g.setFont (font (type::small, groupHead));
                     const auto nameRight = (int) juce::jmin (textRight, plateArea.getRight() - 3.0f);
                     const auto nameBox = juce::Rectangle<int> (textLeft - 1, y, juce::jmax (8, nameRight - textLeft + 1), juce::jmin (trackHeight - 2, liveStripHeight));
@@ -7017,6 +7024,7 @@ bool PlaylistComponent::isSelected (int index) const
 
 void PlaylistComponent::setSelection (std::vector<int> indices)
 {
+    indices = linkedClipSelection (std::move (indices)); // round 190zp-B (611380): Live's linked tracks share the selection
     std::sort (indices.begin(), indices.end());
     indices.erase (std::unique (indices.begin(), indices.end()), indices.end());
     const auto changed = indices != selection;
@@ -7999,7 +8007,8 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
     {
         auto s = selection;
         if (isSelected (hit))
-            s.erase (std::find (s.begin(), s.end(), hit));
+            for (auto c : linkedGrab (hit)) // (round 190zp-B: a linked clip's twins leave with it)
+                s.erase (std::remove (s.begin(), s.end(), c), s.end());
         else
             s.push_back (hit);
         setSelection (s);
@@ -8032,7 +8041,7 @@ void PlaylistComponent::mouseDown (const juce::MouseEvent& e)
 
         const auto& playlist = engine.getSong().playlist;
         dragClip = hit;
-        dragIndices = selection.empty() ? std::vector<int> { hit } : selection;
+        dragIndices = selection.empty() ? linkedGrab (hit) : selection; // (round 190zp-B: a linked clip's twins move with it)
         dragOriginals.clear();
 
         for (auto i : dragIndices)
@@ -12731,6 +12740,7 @@ juce::PopupMenu PlaylistComponent::buildFlTrackMenu (int track)
                 sortClips();
             });
     }
+    addLinkTrackItems (menu, track); // round 190zp-B (611380): Live's Link Tracks / Unlink Track(s), Clip-launch only
     menu.addSeparator();
     {
         // the sources of the track's clips: choosing one makes it what the pencil paints (FL's "Current clip source")
@@ -20986,6 +20996,8 @@ int PlaylistComponent::flHeaderWidthNow() noexcept
 #include "PlaylistPastePreview190yv.inc" // round 190yv (B-Q2): the Simple layout's paste preview
 #include "PlaylistLiveDrop190yv.inc" // round 190yv (83dd16): the Clip-launch Arrangement's drop area text
 #include "PlaylistLiveRows190zg.inc" // round 190zg-A (572c2e): the Clip-launch Arrangement shows the set's own tracks
+#include "PlaylistLinkTracks190zp.inc" // round 190zp-B (611380): Live's Link Tracks in the Clip-launch Arrangement
+#include "PlaylistSessionOverview190zp.inc" // round 190zp-B (be0689): the Arrangement's overview for the Session strip
 #include "PlaylistStretch190st.inc" // round 190st (#314, #316, #291)
 #include "ui/PlaylistAccessibility190zg.inc" // round 190zg-b (K-a11yScreenReader d5a8e4)
 

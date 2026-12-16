@@ -590,6 +590,7 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     ChannelRackComponent::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yl)
     MixerStrips::keysHere = [this] { return focusContext() == keys::Context::mixer; }; // (round 190zg-b, C-mixer f869ab: the focus ring)
     SimpleDock::shortcutText = [this] (const std::string& id) { return shortcutText (id.c_str()); }; // (round 190yv, aca108)
+    starterKitTemplates = [] { return SimpleDock::starterKitList(); }; // (round 190zp-B, 20e675: the New project window's starter kits)
     // round 190yl (C-controlMenu 846138): Live's Edit MIDI Map / Edit Key Map in a control's menu (Clip-launch)
     ui::onValueMenuEditMap = [this] (bool keyMode, const AutomationTarget& target) {
         setMapMode (keyMode ? remotemap::Mode::key : remotemap::Mode::midi);
@@ -1780,6 +1781,7 @@ MainComponent::~MainComponent()
     ChannelRackComponent::shortcutText = nullptr;
     MixerStrips::keysHere = nullptr; // (round 190zg-b)
     SimpleDock::shortcutText = nullptr; // (round 190yv)
+    starterKitTemplates = nullptr; // (round 190zp-B)
     ui::onValueMenuEditMap = nullptr;
     mapmode::onEditMap = nullptr; // (round 190yz)
     saveUiSettings();
@@ -3449,6 +3451,13 @@ bool MainComponent::runLiveKey (livekeys::Command command)
         case C::browser: return runAction ("panel.browser");
         case C::follow: return runAction ("playlist.follow");
         case C::consolidate: return runAction ("tools.consolidateSelection");
+        case C::overview: // round 190zp-B (audit be0689): Live's View › Overview, the Session's strip of the Arrangement
+            if (clipGridView == nullptr)
+                return false;
+            clipGridOverviewShown() = ! clipGridOverviewShown();
+            playlistArea.resized();
+            saveUiSettings();
+            return true;
         case C::optimizeHeight: // round 190vt (QW-L2): the Arrangement's (Playlist's) tracks fill the view; again: back
             if ((clipGridView != nullptr && shownGridView == PlaylistArea::GridView::grid) || ! workspace.isPanelVisible (Panel::playlist)
                 || workspace.getFocused() != Panel::playlist)
@@ -5255,6 +5264,8 @@ void MainComponent::loadUiSettings()
             clipGridRecordOnSceneLaunch() = on;
         else if (key == "clipGridClassicLook") // round 190ig: the clip grid without Live's look
             clipGridClassicLook() = on;
+        else if (key == "sessionOverview") // round 190zp-B (be0689): Live's View › Overview in the Session view
+            clipGridOverviewShown() = on;
         else if (key == "tallLiveLanes") // round 190jn: the Arrangement's 38 px lanes in Live's look (19 px by default)
             playlistTallLiveLanes() = on;
         else if (key == "infoViewShown") // round 190jn: Live's Info View in the detail view
@@ -5661,6 +5672,7 @@ void MainComponent::saveUiSettings()
                                       + "\nclipSelectOnLaunch=" + juce::String (clipGridSelectOnLaunch() ? 1 : 0)
                                       + "\nsceneRecordOnLaunch=" + juce::String (clipGridRecordOnSceneLaunch() ? 1 : 0)
                                       + "\nclipGridClassicLook=" + juce::String (clipGridClassicLook() ? 1 : 0)
+                                      + "\nsessionOverview=" + juce::String (clipGridOverviewShown() ? 1 : 0)
                                       + "\ntallLiveLanes=" + juce::String (playlistTallLiveLanes() ? 1 : 0)
                                       + "\ninfoViewShown=" + juce::String (DetailView::infoViewShown ? 1 : 0)
                                       + "\nsessionButtonRow=" + juce::String (sessionButtonRowShown ? 1 : 0)
@@ -6337,6 +6349,8 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
     {
         clipGridView = makeClipGrid (engine);
         clipGridView->setComponentID ("clipGrid"); // (round 190pg: --demo cells: a slot, a scene's launch button)
+        if (persistent && viewProjectFile != juce::File() && projectviews::store().loaded) // (round 190zp-B, b98e4f: its widths and scroll)
+            setClipGridViewState (*clipGridView, projectviews::get (viewProjectFile, "clipGrid"));
         clipGridSwitch = std::make_unique<ClipGridSwitch> ([this] (PlaylistArea::GridView view) { setClipGridView (view); });
         if (auto* flip = dynamic_cast<ClipGridSwitch*> (clipGridSwitch.get())) // (round 190ef)
         {
@@ -6718,6 +6732,11 @@ void MainComponent::addLayoutStyleItems (juce::PopupMenu& menu)
             refreshClipGrid (*clipGridView);
             saveUiSettings();
         });
+    // round 190zp-B (audit be0689; capture 190zg lv02-view-session-menu.png): Live's View › "Overview  Ctrl+Alt+O", here
+    // the Session view's strip of the Arrangement (not ticked by default, as in Live's Session)
+    if (isClipLaunchWorkflow() && clipGridView != nullptr)
+        menu.addItem (tr ("Overview") + livekeys::menuKey (livekeys::Command::overview, layoutStyle), true, clipGridOverviewShown(),
+                      [this] { runLiveKey (livekeys::Command::overview); });
     // round 190ig: the clip grid in Live's look (the default) or round 181a's (an option, add-never-remove); round 190jn:
     // the same switch takes the Session mixer, the Arrangement, the Clip / Device View and the status strip with it
     if (isClipLaunchWorkflow() && clipGridView != nullptr)
@@ -8013,6 +8032,8 @@ void MainComponent::rememberProjectView()
     projectviews::set (file, "playlist." + juce::String ((int) layoutStyle), playlist.viewState());
     if (detailView != nullptr)
         projectviews::set (file, "deviceScroll", detailView->chainScrollState());
+    if (clipGridView != nullptr) // round 190zp-B (b98e4f): the Session's column widths and scroll (tell 190zp sub-round C)
+        projectviews::set (file, "clipGrid", clipGridViewState (*clipGridView));
     projectviews::save(); // (only when a view changed)
 }
 
@@ -8027,6 +8048,8 @@ void MainComponent::restoreProjectView (const juce::File& project)
         platform::testModeLog ("project view restored: " + project.getFileName());
     if (detailView != nullptr)
         detailView->restoreChainScrollState (projectviews::get (project, "deviceScroll"));
+    if (clipGridView != nullptr) // round 190zp-B (b98e4f)
+        setClipGridViewState (*clipGridView, projectviews::get (project, "clipGrid"));
 }
 
 void MainComponent::applyProjectWindowLayout (const ProjectFile::WindowLayout& layout)
@@ -12140,8 +12163,12 @@ void MainComponent::newProject (bool askAlways)
             return;
         }
         showNewProjectDialog ([safe = juce::Component::SafePointer<MainComponent> (this)] (Song song, juce::File file) {
-            if (safe != nullptr)
-                safe->startNewProject (std::move (song), file);
+            if (safe == nullptr)
+                return;
+            safe->startNewProject (std::move (song), file);
+            // round 190zp-B (20e675): a starter kit template adds its Sampler track (Simple layout)
+            if (const auto kit = takeChosenStarterKit(); ! kit.empty() && safe->simpleWorkflow != nullptr && safe->layoutStyle == layoutstyle::Style::simple)
+                safe->simpleWorkflow->addStarterKit (kit);
         });
     });
 }

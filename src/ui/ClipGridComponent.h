@@ -66,6 +66,18 @@ bool& clipGridRecordOnSceneLaunch();
 // Round 190ig: View › "Classic LYNX look for the clip grid" (a preference, off by default: the grid takes Live's look in the
 // Clip-launch layout; on: round 181a's look); refreshClipGrid after a change.
 bool& clipGridClassicLook();
+// Round 190zp-B (audit be0689): Live's View › Overview (Ctrl+Alt+O) in the Session view: the Arrangement's overview strip
+// above the grid (PlaylistArea places it; ui/SessionOverviewStrip.h); off by default, kept with the UI settings. The
+// listener runs on the grid's own frame step (only while the grid is on screen).
+bool& clipGridOverviewShown();
+void setClipGridTickListener (juce::Component& grid, std::function<void()> listener);
+// Round 190zp-B (audit b98e4f; Live 12 capture lv09): Live's track width (a drag of a title's right edge) and the grid's
+// scroll, kept per user with the project's views (project-views.json, section "clipGrid"; never in the .lynx):
+// { "scrollX", "scrollY", "widths": [[track, px]...] }. A width for checks (the column's width in px).
+juce::var clipGridViewState (juce::Component& grid);
+void setClipGridViewState (juce::Component& grid, const juce::var& state);
+int clipGridTrackWidthForCheck (juce::Component& grid, int track);
+void setClipGridTrackWidthForCheck (juce::Component& grid, int track, int width);
 // Round 190ig (--design190igs4shot): draw the waiting launches' blink in one phase (0 dark, 1 lit; -1: by the clock, as normal).
 void setClipGridBlinkPhaseForSnapshot (int phase);
 // Round 190im (--details190imshot): a scene launched as its button launches it (its pulse, the next scene selected); one

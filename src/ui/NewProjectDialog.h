@@ -17,6 +17,12 @@ namespace lynx
 // project's credits. `onCreate` receives the new song and, when a folder was chosen, the file it should be saved to.
 using NewProjectCallback = std::function<void (Song song, juce::File file)>;
 void showNewProjectDialog (NewProjectCallback onCreate);
+// Round 190zp-B (audit C-newProject 20e675, ledger bandlab:templates-004): BandLab's Sampler starter kits as templates, in the
+// Simple layout's New project window: the kits offered (genre id, label: FL Studio's Loop Starter genres while FL's packs
+// are installed, ui/SimpleDock.h starterKitList; set by the main window, none without FL) and the kit the last Create
+// picked ("" = none; taking it clears it). The main window then adds a Sampler track with the kit on its 16 pads.
+inline std::function<std::vector<std::pair<std::string, juce::String>>()> starterKitTemplates;
+std::string takeChosenStarterKit();
 
 // Whether File › New opens the window (the "Don't show this again" choice), and the user templates' folder.
 bool newProjectDialogEnabled();

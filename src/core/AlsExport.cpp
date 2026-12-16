@@ -1049,6 +1049,14 @@ struct Exporter
         {
             mixer->value ("Volume/Manual", num (std::clamp (t.gain, minGain, maxGain)));
             mixer->value ("Pan/Manual", num ((double) std::clamp (t.pan, -1.0f, 1.0f)));
+            // round 190zp-B (287434): Live's Split Stereo Pan Mode (PanMode 1, SplitStereoPanL / R; see AlsImport.cpp)
+            if (t.insert > 0 && t.insert < (int) song.mixer.size() && t.ownsInsert && song.mixer[(std::size_t) t.insert].splitPan)
+            {
+                const auto& m = song.mixer[(std::size_t) t.insert];
+                mixer->value ("PanMode", num (1));
+                mixer->value ("SplitStereoPanL/Manual", num ((double) std::clamp (m.panLeft, -1.0f, 1.0f)));
+                mixer->value ("SplitStereoPanR/Manual", num ((double) std::clamp (m.panRight, -1.0f, 1.0f)));
+            }
             mixer->value ("Speaker/Manual", boolean (! t.muted));
             mixer->value ("SoloSink", boolean (t.solo));
             // round 190kc: Live's Crossfade Assign (0 A, 1 none, 2 B)

@@ -633,6 +633,9 @@ public:
             s->setSliderStyle (juce::Slider::LinearBar); // (a number box dragged sideways, as Live's st / ct boxes)
             s->setDoubleClickReturnValue (true, 0.0);
             s->setColour (juce::Slider::trackColourId, colour::bg4);
+            // round 190zp-B (0a0a99; Live 12 capture 190zp raw/lv-pitch-set-x4.png): Live writes "+3" / "-20" / "0"
+            s->textFromValueFunction = [] (double v) { const auto n = juce::roundToInt (v); return (n > 0 ? "+" : "") + juce::String (n); };
+            s->valueFromTextFunction = [] (const juce::String& t) { return t.retainCharacters ("+-0123456789").getDoubleValue(); };
             s->onValueChange = [this] {
                 const auto pitch = (float) juce::jlimit (-48.0, 48.0, semitones.getValue() + cents.getValue() / 100.0);
                 if (warpmodes::proTransposes (sampler())) // (round 190ik: Complex Pro / Texture transpose offline)

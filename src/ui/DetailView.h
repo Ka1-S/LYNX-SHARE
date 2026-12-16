@@ -143,6 +143,9 @@ public:
     bool clipEditorDockedForCheck() const; // (round 190qu: the Clip page docks an editor for the clip it shows)
     int arrangementClipForCheck() const;   // (round 190qu: the Arrangement clip it shows, −1: the grid's slot)
     bool duplicateLoopForCheck(); // (round gap190og, detail-019: the Clip page's Duplicate button pressed)
+    juce::StringArray envelopeChooserItemsForCheck (bool devices) const; // (round 190zp-B, d75dfc: Live's Device / Control choosers)
+    bool envelopeChoosersShownForCheck() const;
+    bool pickEnvelopeControlForCheck (int device, int control);
     void selectCardForCheck (int card);
     bool duplicateCardForCheck (int card);
     bool groupCardForCheck (int card, bool ungroup); // (round 190hr: Ctrl+G / Ctrl+Shift+G on the instrument card)

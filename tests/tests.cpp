@@ -246,6 +246,15 @@ struct Register
         }                                                                                \
     } while (false)
 
+// Round 190zp-B: the menu key captions of core/LiveKeys.h / core/SessionKeys.h are written in the display OS's key names
+// (core/KeyText.h); tests that compare them with Windows' names set them for their run (macOS CI writes "⌘" otherwise)
+struct KeyNamesAs190zp
+{
+    lynx::modmap::Os was = lynx::keytext::displayOs();
+    explicit KeyNamesAs190zp (lynx::modmap::Os os = lynx::modmap::Os::windows) { lynx::keytext::setDisplayOs (os); }
+    ~KeyNamesAs190zp() { lynx::keytext::setDisplayOs (was); }
+};
+
 // Engines that compute in x87 80-bit long double (FL's own arithmetic) match their goldens to the last bit on x86. On
 // ARM64 (Apple Silicon) long double is not the x87 format, so there they hold to a looser bound (round 117).
 // LYNX_X87_TOL overrides it (measuring).
@@ -18584,3 +18593,4 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Keys190zgbTests.inc" // round 190zg-b (0.1.35 UX part 3, keys and accessibility): Audio editor / Tracker keys in the key map
 #include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests
 #include "Look190zpATests.inc" // round 190zp-a (0.1.35 UX part 4, the look): plugin editors' caption room
+#include "Link190zpTests.inc" // round 190zp-B (0.1.35 UX part 4): Live's Link Tracks (shared time selection, linked clip edits)

@@ -242,6 +242,7 @@ TEST (q5fix190rs_new_channel_goes_to_the_master_in_the_pattern_layout)
 #include "core/SessionKeys.h"
 TEST (q5fix190rs_clip_launch_track_keys)
 {
+    const KeyNamesAs190zp windowsKeyNames; // (round 190zp-B: the captions come from keytext; Windows names on every OS)
     using namespace lynx;
     using sessionkeys::Command;
     using layoutstyle::Style;

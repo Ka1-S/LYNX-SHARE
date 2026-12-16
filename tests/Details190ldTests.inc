@@ -57,6 +57,7 @@ TEST (details190ld_a_locked_playlist_track_is_not_muted_by_a_solo)
 // Live's Shift+Space ("Continue Play") acts only in the Clip-launch layout; FL's Shift+Space stays in the others
 TEST (details190ld_live_continue_play_only_in_clip_launch)
 {
+    const KeyNamesAs190zp windowsKeyNames; // (round 190zp-B: the captions come from keytext; Windows names on every OS)
     using namespace lynx::keys;
     using lynx::livekeys::Command;
     using lynx::layoutstyle::Style;

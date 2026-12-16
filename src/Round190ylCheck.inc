@@ -22,7 +22,8 @@
             for (int n = 0; n < 8; ++n)
             {
                 all = all && livekeys::commandFor ({ '0' + n, keys::alt }, clip) == expected[n];
-                captions = captions && juce::String (livekeys::menuKey (expected[n], clip)) == "\tAlt+" + juce::String (n);
+                captions = captions && juce::String (livekeys::menuKey (expected[n], clip)) // (round 190zp-B: in the platform's key names)
+                                       == "\t" + juce::String (keytext::chordLabel ({ '0' + n, keys::alt }, keytext::displayOs()));
             }
             check ("Clip-launch: Alt+0 … Alt+7 are Live's focus keys", all);
             check ("Clip-launch: the focus keys' captions", captions);
@@ -41,7 +42,8 @@
             check ("Clip-launch: Ctrl+T = Insert Audio Track", livekeys::commandFor ({ 'T', keys::ctrl }, clip) == Command::insertAudioTrack);
             check ("Clip-launch: Ctrl+Shift+T = Insert MIDI Track", livekeys::commandFor ({ 'T', keys::ctrl | keys::shift }, clip) == Command::insertMidiTrack);
             check ("Pattern: Ctrl+T stays FL's typing keyboard", livekeys::commandFor ({ 'T', keys::ctrl }, layoutstyle::Style::pattern) == Command::none);
-            check ("Clip-launch: Insert Audio Track's caption", juce::String (livekeys::menuKey (Command::insertAudioTrack, clip)) == "\tCtrl+T");
+            check ("Clip-launch: Insert Audio Track's caption", juce::String (livekeys::menuKey (Command::insertAudioTrack, clip))
+                                                                   == "\t" + juce::String (keytext::chordLabel ({ 'T', keys::ctrl }, keytext::displayOs())));
             // Live 12: Shift + a single-letter shortcut acts while the Computer MIDI Keyboard takes the letter
             check ("Clip-launch: Shift+O / Shift+M are the metronome and the computer keyboard",
                    livekeys::commandFor ({ 'O', keys::shift }, clip) == Command::metronome
