@@ -96,4 +96,26 @@ inline void setBudget (const juce::File& settingsFolder, int gb)
     safewrite::replaceWithText (settingsFolder.getChildFile (juce::String::fromUTF8 (budgetFile.data(), (int) budgetFile.size())), juce::String (gb) + "\n");
     // (the copies are pruned to it once a session, in the background, as before: from the next start on; Clear empties now)
 }
+// Round 190zo-C: the RAM budget of the decoded samples, read at start (ramBudgetFile) and set by the view; either way it
+// goes to SampleLibrary at once (the samples read from then on follow it; those already in RAM stay)
+inline void applyRamBudget (int choiceGb)
+{
+    ramBudgetGb() = choiceGb;
+    SampleLibrary::setRamBudget (ramBudgetBytes (choiceGb, (std::int64_t) juce::SystemStats::getMemorySizeInMegabytes() * 1024 * 1024));
+}
+
+inline void loadRamBudget (const juce::File& settingsFolder)
+{
+    const auto file = settingsFolder.getChildFile (juce::String::fromUTF8 (ramBudgetFile.data(), (int) ramBudgetFile.size()));
+    applyRamBudget (file.existsAsFile() ? parseRamBudgetGb (file.loadFileAsString().toStdString()) : ramBudgetAutomatic);
+}
+
+inline void setRamBudget (const juce::File& settingsFolder, int choiceGb)
+{
+    if (ramBudgetGb().load() == choiceGb)
+        return;
+    applyRamBudget (choiceGb);
+    const auto text = choiceGb == ramBudgetNoLimit ? juce::String ("none") : choiceGb == ramBudgetAutomatic ? juce::String ("auto") : juce::String (choiceGb);
+    safewrite::replaceWithText (settingsFolder.getChildFile (juce::String::fromUTF8 (ramBudgetFile.data(), (int) ramBudgetFile.size())), text + "\n");
+}
 } // namespace lynx::cacheview

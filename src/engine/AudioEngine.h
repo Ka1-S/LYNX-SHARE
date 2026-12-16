@@ -1095,6 +1095,7 @@ public:
     // round 190rn: the history's memory cap (1 GB; core/SongBytes.h's estimate of each step), another one for checks
     void setUndoBytesForTest (std::size_t bytes) { maxUndoBytes = bytes; trimUndoHistory(); }
     std::size_t getUndoBytes() const noexcept;
+    std::size_t getUndoStepCount() const noexcept { return undoStack.size() + redoStack.size(); } // (round 190zo-C: the RAM view)
 
     // Document (UI thread)
     const Song& getSong() const noexcept { return song; }

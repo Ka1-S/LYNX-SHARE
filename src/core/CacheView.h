@@ -12,6 +12,7 @@
 // file next to the project as it saves would change what a save writes (the clip's path) and could not help projects
 // saved before; the view shows its size apart, with a button to its folder. No JUCE here (tests/Safety190zbbTests.inc).
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <string>
@@ -124,6 +125,57 @@ inline std::atomic<int>& budgetGb() noexcept
 // Its two shares: two thirds for the decoded copies, a third for the stretched ones (2 GB + 1 GB at the default)
 inline std::int64_t pcmLimitBytes() noexcept { return (std::int64_t) budgetGb().load() * 1024LL * 1024 * 1024 / 3 * 2; }
 inline std::int64_t stretchLimitBytes() noexcept { return (std::int64_t) budgetGb().load() * 1024LL * 1024 * 1024 / 3; }
+
+// --- round 190zo-C (ledger E-streaming:2.0:3771c3): the RAM budget of the decoded samples ----------------------------
+// SampleLibrary::setRamBudget: past it, samples only audio clips play are read from the memory-mapped disk cache instead
+// of RAM (the same floats: no sound change). The choices: 0 = Automatic (a quarter of the computer's memory, at least
+// 1 GB), -1 = no limit, else gigabytes. LYNX-own (FL keeps every sample in RAM).
+inline constexpr int ramBudgetChoicesGb[] = { 0, 1, 2, 4, 8, 16, 32, -1 };
+inline constexpr int ramBudgetAutomatic = 0, ramBudgetNoLimit = -1;
+inline constexpr std::string_view ramBudgetFile = "sample-ram-budget.txt"; // in the settings folder, written only when changed
+
+// "auto" / "0" / nothing / junk -> Automatic; "none" / "-1" -> no limit; "N" -> the largest choice not above N (1 at least)
+inline int parseRamBudgetGb (std::string_view text)
+{
+    while (! text.empty() && (text.front() == ' ' || text.front() == '\t'))
+        text.remove_prefix (1);
+    if (text.substr (0, 4) == "none" || text.substr (0, 2) == "-1")
+        return ramBudgetNoLimit;
+    int gb = 0;
+    for (const auto c : text)
+    {
+        if (c < '0' || c > '9')
+            break;
+        gb = gb * 10 + (c - '0');
+        if (gb > 100000)
+            break;
+    }
+    if (gb <= 0)
+        return ramBudgetAutomatic;
+    int best = 1;
+    for (const auto c : ramBudgetChoicesGb)
+        if (c > 0 && c <= gb)
+            best = c;
+    return best;
+}
+
+// The bytes a choice allows (0 = no limit) on a computer with `physicalBytes` of memory
+inline std::int64_t ramBudgetBytes (int choiceGb, std::int64_t physicalBytes) noexcept
+{
+    constexpr std::int64_t gib = 1024LL * 1024 * 1024;
+    if (choiceGb == ramBudgetNoLimit)
+        return 0;
+    if (choiceGb == ramBudgetAutomatic)
+        return std::max<std::int64_t> (gib, physicalBytes / 4);
+    return (std::int64_t) choiceGb * gib;
+}
+
+// The choice in force (set at start from ramBudgetFile and by Settings › General › Cache)
+inline std::atomic<int>& ramBudgetGb() noexcept
+{
+    static std::atomic<int> gb { ramBudgetAutomatic };
+    return gb;
+}
 
 // "1.2 GB", "340 MB", "12 KB", "0 MB"
 inline std::string sizeText (std::int64_t bytes)

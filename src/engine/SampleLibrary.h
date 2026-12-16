@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <set>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -81,8 +82,26 @@ public:
         // round 190gn (A2): the stretched copies mapped from the disk cache (locked in RAM: not the process's memory)
         int stretchedMapped = 0;
         std::int64_t stretchedMappedBytes = 0;
+        // round 190zo-C: of the mapped samples, those mapped because RAM was over its budget (setRamBudget)
+        int budgetMapped = 0;
+        std::int64_t budgetMappedBytes = 0;
     };
     static MemoryUse memoryUse();
+    // Round 190zo-C: the bytes of the mapped samples (and stretched copies) that are in memory right now (-1: can't
+    // tell). Any thread except the audio thread; costs a page-table walk of every mapping (the RAM view, not per frame).
+    static std::int64_t residentMappedBytes();
+
+    // Round 190zo-C (ledger E-streaming:2.0:3771c3): a budget for the decoded samples held in RAM (0 = no limit, the
+    // default for every engine the app does not set it for: renders, tests). Past it, a sample that only audio clips play
+    // (setMappablePaths) is decoded to the memory-mapped disk cache instead of RAM, as samples above streamAboveSeconds
+    // always are: the same floats and file metadata (loop, markers, ACID beats), so never a sound change; the stream
+    // prefetcher reads ahead of the playhead as for those. Samples other players read (samplers, slicers, effects) stay
+    // in RAM whatever the budget: only the audio clip path is known to read mapped samples ahead of the audio thread.
+    static void setRamBudget (std::int64_t bytes) noexcept;
+    static std::int64_t ramBudget() noexcept;
+    // The paths that only audio clips play in the project being opened (AudioEngine::setSong and the imports set it
+    // before their samples are read). A path left out of it is read into RAM again if the budget had mapped it.
+    static void setMappablePaths (std::set<juce::String> paths);
     // the bytes of the mapped stretched copies that are resident and locked right now (-1: can't tell); the load log
     // shows it next to stretchedMappedBytes: equal = no page of them can fault on the audio thread
     static std::int64_t lockedStretchedBytes();
