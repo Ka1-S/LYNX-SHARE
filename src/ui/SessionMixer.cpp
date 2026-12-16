@@ -272,7 +272,7 @@ void paintSplitPanBox (juce::Graphics& g, juce::Rectangle<int> r, float value, b
     liveWell (g, r, hot ? lv::raised : lv::separator);
     const auto inner = r.reduced (1).toFloat();
     const auto centre = inner.getCentreX(), at = inner.getX() + (value + 1.0f) * 0.5f * inner.getWidth();
-    g.setColour (lv::liveShade (lv::clipMarker, 0.6f));
+    g.setColour (theme::liveShade (lv::clipMarker, 0.6f));
     g.fillRect (juce::Rectangle<float>::leftTopRightBottom (std::min (centre, at), inner.getY(), std::max (centre, at), inner.getBottom()));
     g.setColour (lv::text);
     g.setFont (theme::font (theme::type::small));
