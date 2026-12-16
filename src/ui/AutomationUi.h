@@ -123,6 +123,8 @@ std::unique_ptr<juce::Component> makeAutomationEditor (AudioEngine& engine, int 
 // The parameter menu's automation and remote-control items; with `headers`, under FL's section titles "Automation" and
 // "Remote control" (REA round 149 [EXEC]: FL's parameter menu).
 void addAutomationItem (juce::PopupMenu& menu, AudioEngine& engine, const AutomationTarget& target, bool headers = false);
+// round 190zp-c (C-automation 911a61): the hint-bar texts of those items (and of the MIDI controller submenu); called by them
+void hintAutomationItems (juce::PopupMenu& menu);
 // Opens the Piano roll with the target's pattern events in its bottom lane (the main window sets it).
 extern std::function<void (const AutomationTarget&)> onEditEventsInPianoRoll;
 

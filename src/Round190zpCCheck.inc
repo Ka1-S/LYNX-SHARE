@@ -694,5 +694,48 @@
             PatternPicker::showEmptyPatterns = false;
         }
 
+        // ---- C-automation 911a61: the control menu's automation / link rows named and run, with their hint-bar texts
+        {
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            const AutomationTarget volume { AutomationTargetKind::channelVolume, 0, 0, 0 };
+            juce::PopupMenu menu;
+            addAutomationItem (menu, engine, volume, true);
+            const juce::StringArray rows { tr ("Edit events in the pattern"), tr ("Init song with this position"), tr ("Delete initial value"),
+                                           tr ("Create automation clip"), tr ("Edit automation clip..."), tr ("Link to controller..."),
+                                           tr ("Override global link..."), tr ("Quick link: move a knob on the controller (LYNX)"),
+                                           tr ("Quick global link, for all projects: move a knob on the controller (LYNX)"),
+                                           tr ("Link to internal controller"), tr ("(add an Envelope, Formula or Peak Controller first)") };
+            juce::StringArray missing, noHint;
+            for (const auto& r : rows)
+                if (const auto* item = find (menu, r); item == nullptr)
+                    missing.add (r);
+                else if (ui::menuItemHint (*item).isEmpty() && ! r.startsWith ("(") && ! r.contains ("(LYNX)"))
+                    noHint.add (r);
+            check ("911a61 the control menu's automation / remote control rows are there", missing.isEmpty(), missing.joinIntoString (" | "));
+            check ("911a61 each has its hint-bar text", noHint.isEmpty(), noHint.joinIntoString (" | "));
+            bool headers = false;
+            for (juce::PopupMenu::MenuItemIterator it (menu, false); it.next();)
+                headers = headers || (it.getItem().isSectionHeader && it.getItem().text == tr ("Remote control"));
+            check ("911a61 \"Automation\" / \"Remote control\" sections", headers);
+            const auto before = (int) engine.getSong().automations.size();
+            check ("911a61 Create automation clip adds a clip for the control", run (menu, tr ("Create automation clip")) && (int) engine.getSong().automations.size() == before + 1);
+            juce::PopupMenu again;
+            addAutomationItem (again, engine, volume, true);
+            check ("911a61 Edit automation clip... is enabled once a clip moves the control", find (again, tr ("Edit automation clip...")) != nullptr
+                                                                                               && find (again, tr ("Edit automation clip..."))->isEnabled);
+            check ("911a61 Init song with this position keeps the value", run (again, tr ("Init song with this position"))
+                                                                              && engine.getSong().findInitialValue (volume) >= 0);
+            juce::PopupMenu third;
+            addAutomationItem (third, engine, volume, true);
+            check ("911a61 Delete initial value removes it", run (third, tr ("Delete initial value")) && engine.getSong().findInitialValue (volume) < 0);
+            juce::PopupMenu midi;
+            addMidiParameterItems (midi, engine, { AutomationTargetKind::channelParam, 0, 0, 0 });
+            check ("911a61 the MIDI controller submenu: CC groups, Common controllers, Channel aftertouch, Pitch bend",
+                   find (midi, tr ("Common controllers")) != nullptr && find (midi, tr ("Channel aftertouch")) != nullptr && find (midi, tr ("Pitch bend")) != nullptr
+                       && find (midi, tr ("MIDI CC {0}-{1}", { "0", "31" })) != nullptr
+                       && ui::menuItemHint (*find (midi, tr ("Automate MIDI controller (CC, aftertouch, pitch bend)"))).isNotEmpty());
+        }
+
         return result;
     }
