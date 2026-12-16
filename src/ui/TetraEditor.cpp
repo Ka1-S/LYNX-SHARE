@@ -236,8 +236,7 @@ public:
         skin::switchPill (g, r.removeFromLeft (24.0f).withSizeKeepingCentre (22.0f, 12.0f), on, accent, true);
         r.removeFromLeft (4.0f);
         g.setColour (on ? theme::colour::textPrimary : theme::colour::textSecondary);
-        g.setFont (theme::font (10.5f));
-        g.drawFittedText (label, r.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+        ui::drawFittingText (g, label, r, juce::Justification::centredLeft, theme::font (10.5f), 7.0f); // (round 190zp-a: 7 px before any "…")
     }
     void mouseDown (const juce::MouseEvent&) override
     {

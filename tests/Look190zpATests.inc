@@ -79,3 +79,16 @@ TEST (look190zpa_the_rest_of_the_colour_information_is_counted)
     CHECK (colourOnly == 2);
     CHECK (withCue > 0);
 }
+
+TEST (look190zpa_enable_midi_remote_control_is_kept)
+{
+    // FL's Options › "Enable MIDI remote control": on by default (nothing written), off kept in the MIDI settings file
+    lynx::prefs::MidiPrefs p;
+    CHECK (p.remoteControl);
+    CHECK (p.toText().find ("remoteControl") == std::string::npos);
+    p.remoteControl = false;
+    const auto text = p.toText();
+    CHECK (text.find ("remoteControl=0") != std::string::npos);
+    CHECK (! lynx::prefs::MidiPrefs::fromText (text).remoteControl);
+    CHECK (lynx::prefs::MidiPrefs::fromText ("pickup=1\n").remoteControl);
+}

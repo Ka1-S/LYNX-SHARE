@@ -2,6 +2,7 @@
 title: Browser
 summary: Find and preview samples, presets and plugins, and drag them into the project.
 status: full
+glyph: win.browser
 ---
 ![The Browser on the left with its three tabs, the search box, the folder tree and the preview strip](/assets/img/wiki/browser-tree.webp)
 

@@ -269,6 +269,10 @@ struct MidiPrefs
     // FL's "Foot pedal controls note off" (KbHoldSupportBox, on; round 187a): LYNX holds the notes on CC 64 (sustain)
     // and CC 66 (sostenuto); off, the pedal goes to the plugins as a controller
     bool footPedalNoteOff = true;
+    // FL's Options › "Enable MIDI remote control" (round 190zp-a, audit C-toolbar row mainmenu_toolbar-0157): off, MIDI
+    // controllers move no linked control and fire no mapping; their messages go on to the instruments as any other
+    // controller. On by default (FL's); written only when off
+    bool remoteControl = true;
     // FL's Options › MIDI "Song marker jump (MIDI channel)": a note on this channel (1..16; 0 = off) jumps the song to
     // a marker (note 0 = the first marker...) instead of playing
     int songMarkerJumpChannel = 0;

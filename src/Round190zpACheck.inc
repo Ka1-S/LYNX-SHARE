@@ -168,6 +168,99 @@
             }
             theme::setTextSize (was);
         }
+        // ---- 6 the script form as FL's (audit C-scriptPanel 7f78c5): the title at the left, × instead of Cancel, two columns of
+        // name / value box / knob cells for a script with many controls
+        {
+            int shotsTaken = 0;
+            for (const auto& script : prscript::builtins())
+            {
+                prscript::Score score;
+                const auto out = prscript::run (script.source, score, {});
+                if (out.status != prscript::Outcome::Status::needsForm)
+                    continue;
+                ScriptPanel::Options options;
+                options.acceptText = tr ("Accept");
+                ScriptPanel panel (out.form, [] (const scriptform::Form&) {}, [] (const scriptform::Form&) {}, nullptr, options);
+                const auto many = out.form.controls.size() > 5;
+                juce::Component* cancel = nullptr;
+                juce::Label* title = nullptr;
+                for (auto* c : panel.getChildren())
+                {
+                    if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == tr ("Cancel"))
+                        cancel = b;
+                    if (auto* l = dynamic_cast<juce::Label*> (c); l != nullptr && title == nullptr)
+                        title = l;
+                }
+                if (shotsTaken == 0)
+                {
+                    check ("script form: no Cancel button shown (FL's × closes)", cancel != nullptr && ! cancel->isVisible());
+                    check ("script form: the title at the left", title != nullptr && title->getJustificationType().testFlags (juce::Justification::left));
+                }
+                if (many || shotsTaken == 0)
+                {
+                    zpaSnap (panel, juce::String ("script-form-") + (many ? "many" : "few"));
+                    ++shotsTaken;
+                }
+                if (many)
+                {
+                    int sliders = 0, left = 0;
+                    for (auto* c : panel.getChildren())
+                        if (dynamic_cast<juce::Slider*> (c) != nullptr)
+                        {
+                            ++sliders;
+                            left += c->getX() < panel.getWidth() / 2 ? 1 : 0;
+                        }
+                    check ("script form: a script with many controls lays them in two columns (" + juce::String (script.name) + ")", sliders == 0 || (left > 0 && left < sliders),
+                           juce::String (left) + " of " + juce::String (sliders) + " left");
+                    break;
+                }
+            }
+        }
+
+        // ---- 7 How-to cards (audit K-onboarding 31e348): the Event editor has one; each card is its own window's (the Settings card
+        // stood at the Channel settings' place)
+        {
+            check ("How-to: the Event editor's card", juce::String (howto::title (howto::Window::eventEditor)) == "How to use the Event editor"
+                                                          && howto::stepCount (howto::Window::eventEditor) == 4);
+            bool own = true;
+            for (int w = 0; w < howto::windowCount; ++w)
+            {
+                const auto id = juce::String (howto::windowId ((howto::Window) w));
+                const juce::StringArray ids { "playlist", "channelRack", "pianoRoll", "mixer", "browser", "clipGrid", "deviceView", "simple", "tracker",
+                                              "automation", "settings", "channelSettings", "audioEditor", "eventEditor" };
+                own = own && ids[w] == id;
+            }
+            check ("How-to: every card belongs to its window (Settings shows Settings')", own && juce::String (howto::title (howto::Window::settings)) == "How to use Settings");
+            auto card = howto::makeCard (howto::Window::eventEditor);
+            zpaSnap (*card, "howto-event-editor");
+        }
+
+        // ---- 8 Pocket Reverb 2 on FL Studio Mobile's two pages (audit C-nativeEditorKit 9c2918)
+        {
+            check ("Pocket Reverb 2: its own page layout with MAIN and TUNE", plugui::layoutFor (EffectKind::pocketReverb2).pages.size() == 2);
+            if (auto slotFx = natives::newEffect (EffectKind::pocketReverb2, flStudioAccess()))
+                for (int page = 0; page < 2; ++page)
+                {
+                    AudioEngine offline (false);
+                    auto song = Song::makeDefault();
+                    song.mixer.resize (2);
+                    song.mixer[1].effects.assign (1, *slotFx);
+                    offline.setSong (std::move (song));
+                    offline.dispatchPendingMessages();
+                    if (auto editor = makeNativeEffectEditor (offline, 1, 0, 1.0f, page))
+                    {
+                        editor->setVisible (true);
+                        offline.dispatchPendingMessages();
+                        textFitLog().clear();
+                        checkTextFit (*editor, "pocket-reverb-2");
+                        check ("Pocket Reverb 2 page " + juce::String (page + 1) + ": no cut text", textFitLog().isEmpty() || ! english,
+                               textFitLog().joinIntoString ("; ").substring (0, 200));
+                        textFitLog().clear();
+                        zpaSnap (*editor, "pocket-reverb-2-page" + juce::String (page + 1));
+                    }
+                }
+        }
+
         // ---- 5 the CJK face LYNX brings on Linux (audit K-typography e4efdd): every character of the four CJK tables has a
         // glyph in it (tools/make_cjk_subset.py must run again when a table gains one it lacks)
        #if JUCE_LINUX
@@ -206,3 +299,30 @@
         return result;
     }
     static bool needsCjkShot (const juce::String& lang) { return lang == "ja" || lang == "ko" || lang == "zh-Hans" || lang == "zh-Hant"; }
+
+    // Round 190zp-a (audit K-icons 987a9c): LYNX --toolsguideglyphs <dir>: each Tools guide row's glyph as a picture for the
+    // wiki (website/assets/img/glyphs/<row id>.png, 48 px, the accent on a clear ground; the site's build puts it before the
+    // title of a page whose front matter names the row: "glyph: win.playlist"). Generated from the app's own icons.
+    bool writeToolsGuideGlyphs190zpa (const juce::File& dir)
+    {
+        using namespace lynx;
+        dir.createDirectory();
+        int written = 0;
+        for (const auto& item : toolsguide::items())
+        {
+            const auto glyph = toolsguide::glyphOf (item.id);
+            if (glyph <= 0 || glyph >= iconCount)
+                continue;
+            juce::Image image (juce::Image::ARGB, 48, 48, true);
+            {
+                juce::Graphics g (image);
+                icons::draw (g, (Icon) glyph, { 4.0f, 4.0f, 40.0f, 40.0f }, juce::Colour (themes::defaultAccent));
+            }
+            const auto file = dir.getChildFile (juce::String (item.id) + ".png");
+            file.deleteFile();
+            juce::PNGImageFormat png;
+            if (auto out = file.createOutputStream(); out != nullptr && png.writeImageToStream (image, *out))
+                ++written;
+        }
+        return written > 0;
+    }

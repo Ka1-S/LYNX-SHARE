@@ -2,6 +2,7 @@
 title: Settings
 summary: Every page of the Settings window and what each setting does.
 status: full
+glyph: win.settings
 ---
 ![The General page of the Settings window, with the page tabs along the top](/assets/img/wiki/settings-general.webp)
 

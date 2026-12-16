@@ -1371,4 +1371,5 @@ juce::Rectangle<int> Guide::ringForCheck() const { return layer != nullptr && co
 juce::Component* Guide::cardForCheck() const { return coachShowing() ? card.get() : nullptr; }
 juce::Component* Guide::layerForCheck() const { return coachShowing() ? layer.get() : nullptr; }
 
+int glyphOf (const std::string& rowId) { return (int) glyphFor (rowId); } // (round 190zp-a)
 } // namespace lynx::toolsguide

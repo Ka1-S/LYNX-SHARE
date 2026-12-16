@@ -15249,3 +15249,13 @@ countries: jp
 "@arpeggiator knob: Repeat" = "リピート"
 "@cut group knob: Cut group" = "カットグループ"
 "@time stretching: Mode" = "モード"
+# round 190zp-a
+"Enable MIDI remote control" = "MIDIリモートコントロールを有効にする"
+"Render minimized" = "最小化してレンダリング"
+"Start rendering with the main window minimized; it comes back when the render is done" = "メインウィンドウを最小化してレンダリングを開始します。レンダリングが終わると元に戻ります"
+"How to use the Event editor" = "イベントエディターの使い方"
+"Right-click a knob › Edit events in the pattern to open that control's events in the current pattern." = "ノブを右クリック › パターン内のイベントを編集で、そのコントロールの現在のパターン内のイベントが開きます。"
+"Draw drags the values in, right-drag erases; Line draws a straight ramp; Select picks a time range for the tools." = "描画はドラッグで値を入力し、右ドラッグで消去します。ラインは直線のランプを描き、選択はツールを使う時間範囲を選びます。"
+"Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "スケール、オフセット、ランダム化、LFOは選択範囲(またはパターン全体)を変更し、クリアはそのイベントを削除します。"
+"To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "オートメーションへ...はイベントをプレイリストのオートメーションクリップに変換し、ファイルは.fscスコアとして開く・保存します。"
+"MAIN|TUNE" = "メイン|調整"

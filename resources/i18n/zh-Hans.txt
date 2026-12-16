@@ -15250,3 +15250,13 @@ countries: cn sg
 "@arpeggiator knob: Repeat" = "重复"
 "@cut group knob: Cut group" = "切断组"
 "@time stretching: Mode" = "模式"
+# round 190zp-a
+"Enable MIDI remote control" = "启用 MIDI 远程控制"
+"Render minimized" = "最小化渲染"
+"Start rendering with the main window minimized; it comes back when the render is done" = "在主窗口最小化时开始渲染；渲染完成后窗口会恢复"
+"How to use the Event editor" = "如何使用事件编辑器"
+"Right-click a knob › Edit events in the pattern to open that control's events in the current pattern." = "右键单击旋钮 › 编辑样式中的事件，即可打开该控件在当前样式中的事件。"
+"Draw drags the values in, right-drag erases; Line draws a straight ramp; Select picks a time range for the tools." = "绘制通过拖动输入数值，右键拖动可擦除；直线绘制一条直的斜坡；选择为工具选取一个时间范围。"
+"Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "缩放、偏移、随机化和 LFO 会改变选区（或整个样式）；清除会删除其中的事件。"
+"To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "转为自动化... 会把事件变成播放列表中的自动化片段；文件可将其作为 .fsc 乐谱打开或保存。"
+"MAIN|TUNE" = "主要|调整"

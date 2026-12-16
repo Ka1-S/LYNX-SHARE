@@ -3519,6 +3519,15 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--toolsguideglyphs"))
+        {
+            // LYNX --toolsguideglyphs <dir> (round 190zp-a, K-icons 987a9c): the Tools guide's glyphs for the wiki's page titles
+            const auto i = args.indexOf ("--toolsguideglyphs");
+            const auto ok = i + 1 < args.size() && writeToolsGuideGlyphs190zpa (juce::File (args[i + 1].unquoted()));
+            setApplicationReturnValue (ok ? 0 : 1);
+            quit();
+            return;
+        }
         if (args.contains ("--round190zpatest"))
         {
             // LYNX --round190zpatest report.txt [shot prefix] (round 190zp sub-round A, 0.1.35 UX part 4, the look: the plugin

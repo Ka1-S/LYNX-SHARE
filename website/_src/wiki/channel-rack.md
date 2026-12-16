@@ -2,6 +2,7 @@
 title: Channel rack
 summary: Step sequencer with one row per instrument, editing the current pattern.
 status: full
+glyph: win.channelRack
 ---
 ![The Channel rack with step rows](/assets/img/rack.webp)
 

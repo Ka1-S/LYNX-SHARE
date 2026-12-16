@@ -82,6 +82,13 @@ const Guide guides[windowCount] = {
         TR_NOOP ("In the automation editor, click to add a point and drag points to move them."),
         TR_NOOP ("Right-click a point for its menu: delete it, or pick the curve's shape (single curve, stairs, pulse...)."),
         TR_NOOP ("Automation lanes (LYNX extras) show a track's automation right under it."), nullptr } },
+    // (round 190zp-a: in the order of howto::Window; the card for Settings stood after the two below, so Window::settings
+    // showed the Channel settings card and Window::channelSettings the Audio editor's)
+    { "settings", TR_NOOP ("How to use Settings"), "settings-tour",
+      { TR_NOOP ("The pages follow FL Studio's order; LYNX's own pages (Ableton Link, LYNX extras) come after a gap."),
+        TR_NOOP ("Ctrl+F finds a setting on every page and outlines it; Enter goes to the next match."),
+        TR_NOOP ("Reset this page puts a page's options back at their defaults, with Undo for a few seconds."),
+        TR_NOOP ("The \"?\" command palette finds any setting from the main window too."), nullptr } },
     // round 190xj (K-docs): the two windows a beginner opens most that had no card
     { "channelSettings", TR_NOOP ("How to use Channel settings"), "pattern-tour",
       { TR_NOOP ("Click a channel's name in the Channel rack to open it. ON mutes the channel, PAN and VOL set its place in the mix."),
@@ -95,11 +102,12 @@ const Guide guides[windowCount] = {
         TR_NOOP ("The Tools menu and the toolbar fade, normalize and reverse the selection, or everything when nothing is selected."),
         TR_NOOP ("Edits change the sample itself; Undo and Redo keep their own list, and Send puts the result on the Playlist or in a Sampler channel."),
         nullptr, nullptr } },
-    { "settings", TR_NOOP ("How to use Settings"), "settings-tour",
-      { TR_NOOP ("The pages follow FL Studio's order; LYNX's own pages (Ableton Link, LYNX extras) come after a gap."),
-        TR_NOOP ("Ctrl+F finds a setting on every page and outlines it; Enter goes to the next match."),
-        TR_NOOP ("Reset this page puts a page's options back at their defaults, with Undo for a few seconds."),
-        TR_NOOP ("The \"?\" command palette finds any setting from the main window too."), nullptr } },
+    // round 190zp-a (audit K-onboarding 31e348): FL's Event editor (a control's events in a pattern)
+    { "eventEditor", TR_NOOP ("How to use the Event editor"), "automation-basics",
+      { TR_NOOP ("Right-click a knob › Edit events in the pattern to open that control's events in the current pattern."),
+        TR_NOOP ("Draw drags the values in, right-drag erases; Line draws a straight ramp; Select picks a time range for the tools."),
+        TR_NOOP ("Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events."),
+        TR_NOOP ("To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score."), nullptr } },
 };
 
 const Guide& guide (Window w) noexcept { return guides[juce::jlimit (0, windowCount - 1, (int) w)]; }

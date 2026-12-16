@@ -30,6 +30,7 @@
 #include "core/LayoutStyle.h"
 #include "ui/I18n.h"
 #include "ui/KeyText.h" // (round 190yv, C-eventEditor 20675c)
+#include "ui/HowTo.h" // (round 190zp-a)
 #include "ui/MenuKey.h" // (round 190yv, K-a11yKeyboard 4d044a)
 #include "ui/ShortcutManager.h" // (round 190yv: chordFromKeyPress)
 #include "ui/Theme.h"
@@ -953,6 +954,7 @@ public:
             flsettings::options().eventAutoSmooth = ! flsettings::options().eventAutoSmooth.load();
             if (EventEditorHooks::onOptionsChanged) EventEditorHooks::onOptionsChanged();
         });
+        howto::addMenuItem (menu, howto::Window::eventEditor, this); // (round 190zp-a, audit K-onboarding 31e348: FL's last item)
         return menu;
     }
 

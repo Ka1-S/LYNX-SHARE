@@ -15249,3 +15249,13 @@ countries: tr
 "@arpeggiator knob: Repeat" = "Tekrar"
 "@cut group knob: Cut group" = "Kesme grubu"
 "@time stretching: Mode" = "Mod"
+# round 190zp-a
+"Enable MIDI remote control" = "MIDI uzaktan kontrolü etkinleştir"
+"Render minimized" = "Simge durumunda işle"
+"Start rendering with the main window minimized; it comes back when the render is done" = "Ana pencere simge durumuna küçültülmüş olarak işlemeyi başlatır; işleme bitince geri gelir"
+"How to use the Event editor" = "Olay editörü nasıl kullanılır"
+"Right-click a knob › Edit events in the pattern to open that control's events in the current pattern." = "Bir düğmeye sağ tıklayın › Pattern'deki olayları düzenle, o kontrolün geçerli pattern'deki olaylarını açar."
+"Draw drags the values in, right-drag erases; Line draws a straight ramp; Select picks a time range for the tools." = "Çiz değerleri sürükleyerek girer, sağ tuşla sürüklemek siler; Çizgi düz bir rampa çizer; Seç araçlar için bir zaman aralığı seçer."
+"Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "Ölçek, Ofset, Rastgele yap ve LFO seçimi (ya da tüm pattern'i) değiştirir; Temizle olaylarını kaldırır."
+"To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "Otomasyona... olayları Playlist'te bir otomasyon klibine çevirir; Dosya onları açar ya da .fsc notası olarak kaydeder."
+"MAIN|TUNE" = "ANA|AYAR"

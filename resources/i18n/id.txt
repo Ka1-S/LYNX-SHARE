@@ -15252,3 +15252,13 @@ countries: id
 "@arpeggiator knob: Repeat" = "Ulang"
 "@cut group knob: Cut group" = "Grup cut"
 "@time stretching: Mode" = "Mode"
+# round 190zp-a
+"Enable MIDI remote control" = "Aktifkan kendali jarak jauh MIDI"
+"Render minimized" = "Render diminimalkan"
+"Start rendering with the main window minimized; it comes back when the render is done" = "Mulai render dengan jendela utama diminimalkan; jendela kembali saat render selesai"
+"How to use the Event editor" = "Cara memakai editor event"
+"Right-click a knob › Edit events in the pattern to open that control's events in the current pattern." = "Klik kanan sebuah kenop › Edit event di pattern membuka event kontrol itu di pattern yang sedang aktif."
+"Draw drags the values in, right-drag erases; Line draws a straight ramp; Select picks a time range for the tools." = "Gambar menyeret nilai, seret dengan klik kanan menghapus; Garis menggambar tanjakan lurus; Pilih memilih rentang waktu untuk alat-alatnya."
+"Scale, Offset, Randomize and LFO change the selection (or the whole pattern); Clear removes its events." = "Skala, Offset, Acak, dan LFO mengubah pilihan (atau seluruh pattern); Bersihkan menghapus event-nya."
+"To automation... turns the events into an automation clip on the Playlist; File opens or saves them as a .fsc score." = "Ke otomasi... mengubah event menjadi clip otomasi di Playlist; File membuka atau menyimpannya sebagai partitur .fsc."
+"MAIN|TUNE" = "UTAMA|SETEL"

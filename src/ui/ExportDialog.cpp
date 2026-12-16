@@ -130,6 +130,27 @@ juce::String text (double progress, double songSeconds, double elapsed)
 }
 } // namespace exportstatus
 
+// Round 190zp-a (FL's "Render minimized"): the main window minimized for a render, and back once it is done. Returns
+// whether it was minimized (so only that render brings it back).
+bool minimizeMainWindow (bool wanted)
+{
+    if (! wanted)
+        return false;
+    auto* main = mainWindowComponent();
+    auto* window = main != nullptr ? dynamic_cast<juce::DocumentWindow*> (main->getTopLevelComponent()) : nullptr;
+    if (window == nullptr || window->isMinimised())
+        return false;
+    window->setMinimised (true);
+    return true;
+}
+
+void restoreMainWindow()
+{
+    if (auto* main = mainWindowComponent())
+        if (auto* window = dynamic_cast<juce::DocumentWindow*> (main->getTopLevelComponent()); window != nullptr && window->isMinimised())
+            window->setMinimised (false);
+}
+
 class ExportThread final : public juce::ThreadWithProgressWindow
 {
 public:
@@ -162,6 +183,8 @@ public:
 
     void threadComplete (bool userPressedCancel) override
     {
+        if (restoreMain)
+            restoreMainWindow();
         if (onDone)
         {
             if (! ok && ! userPressedCancel)
@@ -212,6 +235,7 @@ private:
     std::function<void (bool)> onDone;
 public:
     bool reveal = false;
+    bool restoreMain = false; // (round 190zp-a: "Render minimized": the main window comes back when it is done)
     std::function<void()> then; // after a successful export (round 174d: the video with the mix)
     // round 190jb: the live engine's plugins render this export (FL); given back when the thread is deleted
     std::shared_ptr<LiveExportHold> liveHold;
@@ -279,6 +303,8 @@ public:
 
     void threadComplete (bool cancelled) override
     {
+        if (restoreMain)
+            restoreMainWindow();
         const auto sectioned = plan.sectioned;
         if (! cancelled && written > 0 && afterRender)
             afterRender (files, options);
@@ -309,6 +335,7 @@ public:
 public:
     // round 190jb: the live engine's plugins render these files (FL); given back when the thread is deleted
     std::shared_ptr<LiveExportHold> liveHold;
+    bool restoreMain = false; // (round 190zp-a: "Render minimized")
 
 private:
     TrackRenderDone afterRender;
@@ -765,7 +792,18 @@ public:
         exportButton.setColour (juce::TextButton::textColourOffId, theme::colour::onAccent);
         addAndMakeVisible (exportButton);
         addAndMakeVisible (cancelButton);
-        exportButton.onClick = [this] { chooseFile(); };
+        exportButton.onClick = [this] {
+            renderMinimized = false;
+            chooseFile();
+        };
+        // round 190zp-a (audit C-exportDialog a849c6, FL 2026's render window capture ux4035_190zp/raw/fl-export-window.png):
+        // FL's "Render minimized" beside Start: the same render, the main window minimized until it is done
+        minimizedButton.setTooltip (tr ("Start rendering with the main window minimized; it comes back when the render is done"));
+        minimizedButton.onClick = [this] {
+            renderMinimized = true;
+            chooseFile();
+        };
+        addAndMakeVisible (minimizedButton);
         // round 190xt (audit C-exportDialog A24): Enter presses Export... / Start, as FL's render window's Start button
         exportButton.addShortcut (juce::KeyPress (juce::KeyPress::returnKey));
         cancelButton.onClick = [this] { close(); };
@@ -784,6 +822,7 @@ public:
             exportButton.setButtonText (clip->button);
             exportButton.setTooltip (tr ("Start rendering"));
             exportButton.onClick = [this] { renderClip(); };
+            minimizedButton.setVisible (false); // (a render to an audio clip is quick and lands in the Playlist)
         }
 
         writeControls();
@@ -956,6 +995,11 @@ public:
         cancelButton.setBounds (buttons.removeFromRight (96));
         buttons.removeFromRight (8);
         exportButton.setBounds (buttons.removeFromRight (128));
+        if (minimizedButton.isVisible()) // (round 190zp-a: FL's "Render minimized", left of Start)
+        {
+            buttons.removeFromRight (8);
+            minimizedButton.setBounds (buttons.removeFromRight (juce::jlimit (120, 220, minimizedButton.getBestWidthForHeight (32))));
+        }
         // (round 190wt, audit W3 C-exportDialog C04: the summary on a line of its own, the whole width: "Disk space: 477.1 ..."
         // was cut beside the buttons; the warning keeps the buttons' row)
         infoLabel.setBounds (area.removeFromBottom (infoHeight()));
@@ -2045,6 +2089,7 @@ private:
         const auto tracks = onlyTracks;
         const auto after = afterRender;
         const auto inRealTime = realtime;
+        const auto minimized = renderMinimized; // (round 190zp-a: FL's "Render minimized")
         if (onlyTracks.empty())
             lastFolder = base != juce::File() ? base : file.getParentDirectory();
         // round 190ap: what "Same as last time" repeats (the plain Export window only)
@@ -2059,6 +2104,7 @@ private:
             close(); // deletes this panel: no `this` after this point
             auto* thread = new ExportThread (std::move (job), file, {}, tr ("Exporting in real time..."));
             thread->reveal = o.showWhenDone;
+            thread->restoreMain = minimizeMainWindow (minimized);
             thread->launchThread();
             return;
         }
@@ -2068,6 +2114,7 @@ private:
             close();
             auto* stems = new StemsThread (engineRef, o, file, tracks, after);
             stems->liveHold = LiveExportHold::open (engineRef); // (round 190jb: FL renders with the plugins that play)
+            stems->restoreMain = minimizeMainWindow (minimized);
             stems->launchThread();
             return;
         }
@@ -2083,6 +2130,7 @@ private:
         thread->reveal = o.showWhenDone;
         if (withVideo)
             thread->then = [song = engineRef.getSong(), o, file] { writeVideoWithMix (song, o, file); };
+        thread->restoreMain = minimizeMainWindow (minimized);
         thread->launchThread();
     }
 
@@ -2106,6 +2154,8 @@ private:
     juce::File trackFolder;         // "Folder..." of a track render (this window only; none = the recordings folder)
     exportopts::Options options;
     juce::Label tracksLabel, tracksText;
+    juce::TextButton minimizedButton { tr ("Render minimized") }; // (round 190zp-a: FL's button)
+    bool renderMinimized = false;
 
     settingsui::SectionTitle whatTitle, formatTitle, optionsTitle;
     juce::Label rangeLabel, loopsLabel, tailLabel, tailLengthLabel, stemsLabel;

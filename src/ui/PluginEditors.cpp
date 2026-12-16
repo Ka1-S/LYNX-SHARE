@@ -1655,8 +1655,13 @@ public: // (the class stays public from here, as before)
                                                                                                           : offLabel.darker (0.6f)) // a light panel: lit = darker
                                  : (! offLabel.isTransparent() ? (hot ? offLabel.brighter (0.3f) : offLabel)
                                                                     : (hot ? colour::textSecondary : colour::textDisabled)));
-                if (item.label != nullptr)
-                    ui::drawFittingText (g, caps (tr (item.label)), text, juce::Justification::centredLeft, font (juce::jmax (8.0f, 9.5f * s), true), 7.0f);
+                if (item.label != nullptr) // (round 190zp-a, text-fit gate: Edison's / Newtone's long switch names take the room to their right)
+                {
+                    const auto label = caps (tr (item.label));
+                    const auto labelFont = font (juce::jmax (8.0f, 9.5f * s), true);
+                    ui::drawFittingText (g, label, roomyCaption (item, text, juce::Justification::centredLeft, labelFont.withHeight (7.0f), label),
+                                         juce::Justification::centredLeft, labelFont, 7.0f);
+                }
                 break;
             }
 
@@ -1676,12 +1681,12 @@ public: // (the class stays public from here, as before)
                 drawSmallArrow (g, arrows.removeFromTop (arrows.getHeight() * 0.5f), true);
                 drawSmallArrow (g, arrows, false);
                 g.setColour (colour::textPrimary);
-                g.setFont (font (juce::jmax (8.0f, 11.0f * s), true));
-                // (Love Philter's type box: FL's short names; the hint and the list keep the long ones)
-                g.drawFittedText (kind == EffectKind::lovePhilter && juce::String (item.param).endsWith (" type")
-                                      ? juce::String (philter::typeShortName (juce::roundToInt (value * 11.0f)))
-                                      : valueText (param, value),
-                                  box.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                // (Love Philter's type box: FL's short names; the hint and the list keep the long ones; round 190zp-a: 7 px
+                // before any "…")
+                ui::drawFittingText (g, kind == EffectKind::lovePhilter && juce::String (item.param).endsWith (" type")
+                                            ? juce::String (philter::typeShortName (juce::roundToInt (value * 11.0f)))
+                                            : valueText (param, value),
+                                     box, juce::Justification::centred, font (juce::jmax (8.0f, 11.0f * s), true), 7.0f);
                 break;
             }
 
@@ -1712,8 +1717,14 @@ public: // (the class stays public from here, as before)
                     g.fillRoundedRectangle (r, radius::sm * s);
                     g.setColour (target > 0 ? colour::onAccent : colour::textSecondary);
                     g.setFont (font (juce::jmax (8.0f, 9.0f * s), true));
-                    g.drawFittedText (target > 0 ? insertName (target) : juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa6")),
-                                      r.reduced (2.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 2, 1.0f);
+                    if (target > 0)
+                        g.drawFittedText (insertName (target), r.reduced (2.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 2, 1.0f);
+                    else // (round 190zp-a: FL's "…" for none drawn as its three dots, not as a text the text-fit gate reads as cut)
+                        for (int d = -1; d <= 1; ++d)
+                        {
+                            const auto dot = juce::jmax (1.5f, 1.6f * s);
+                            g.fillEllipse (juce::Rectangle<float> (dot, dot).withCentre (r.getCentre().translated ((float) d * dot * 2.2f, dot)));
+                        }
                     break;
                 }
                 const auto chosen = plugui::optionAt (item, value);
@@ -1724,8 +1735,11 @@ public: // (the class stays public from here, as before)
                     if (skin::lowerCaptions())
                         t = t.toLowerCase();
                     g.setColour (skin::captionColour().withAlpha (hot ? 0.85f : 0.55f));
-                    g.setFont (font (juce::jmax (9.0f, r.getHeight() * 0.62f), false));
-                    g.drawFittedText (t, r.toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+                    {
+                        const auto menuFont = font (juce::jmax (9.0f, r.getHeight() * 0.62f), false); // (round 190zp-a: 7 px, then room, before "…")
+                        ui::drawFittingText (g, t, roomyCaption (item, r, juce::Justification::centredLeft, menuFont.withHeight (7.0f), t),
+                                             juce::Justification::centredLeft, menuFont, 7.0f);
+                    }
                     if (hot)
                         g.fillRect (juce::Rectangle<float> (r.getX(), r.getBottom() - 2.0f * s, juce::jmin (r.getWidth(), juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t)), 1.0f * s));
                     break;
@@ -1779,15 +1793,19 @@ public: // (the class stays public from here, as before)
                         textArea = r.reduced (edge, 0.0f);
                     }
                     g.setColour (colour::textPrimary);
-                    g.setFont (font (juce::jmax (9.0f, juce::jmin (12.0f * s, r.getHeight() * 0.55f)), true));
+                    // (round 190zp-a, text-fit gate: the choice shown in a menu box takes the 7 px floor before any "…")
+                    const auto menuFont = font (juce::jmax (9.0f, juce::jmin (12.0f * s, r.getHeight() * 0.55f)), true);
+                    const auto show = [&] (const juce::String& t, juce::Rectangle<float> area) {
+                        ui::drawFittingText (g, t, area, juce::Justification::centred, menuFont, 7.0f);
+                    };
                     if (kind == EffectKind::lynxTune && param == lynxtune::scale && fx.params[lynxtune::moreScales] >= 0.25f)
-                        g.drawFittedText (tr (fx.params[lynxtune::moreScales] >= 0.75f ? "Diminished" : "Whole tone"), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                        show (tr (fx.params[lynxtune::moreScales] >= 0.75f ? "Diminished" : "Whole tone"), textArea);
                     else if (const auto extra = peakExtraShape (param, fx); extra != 0) // round 190kl: LYNX's extra LFO shape
-                        g.drawFittedText (tr (peakshapes::name (extra)), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                        show (tr (peakshapes::name (extra)), textArea);
                     else if (kind == EffectKind::hardwareInsert) // the device's channel names (round 164d)
-                        g.drawFittedText (valueText (param, value), textArea.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                        show (valueText (param, value), textArea.reduced (4.0f * s, 0.0f));
                     else if (chosen < (int) labels.size())
-                        g.drawFittedText (tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen])), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                        show (tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen])), textArea);
                 }
                 break;
             }

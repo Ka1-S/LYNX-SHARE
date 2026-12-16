@@ -6853,8 +6853,11 @@ public:
             const auto mouse = getMouseXYRelative();
             const auto over = isMouseOver();
             g.setColour (over && nameArea.contains (mouse) ? colour::textPrimary : colour::textSecondary);
-            g.setFont (font (type::small));
-            g.drawText (current >= 0 ? currentName : tr ("Presets"), nameArea, juce::Justification::centredRight, true);
+            // (round 190zp-a, text-fit gate: "Pr…" in a narrow title: the 7 px floor first; the "Presets" placeholder is left
+            // out where even that does not fit, the arrows stay)
+            const auto shown = current >= 0 ? currentName : tr ("Presets");
+            if (current >= 0 || textcache::stringWidth (font (7.0f), shown) <= (float) nameArea.getWidth())
+                ui::drawFittingText (g, shown, nameArea.toFloat(), juce::Justification::centredRight, font (type::small), 7.0f);
             for (const auto left : { true, false })
             {
                 const auto r = (left ? prevArea : nextArea).toFloat();
