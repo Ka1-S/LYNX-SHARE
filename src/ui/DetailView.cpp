@@ -3992,11 +3992,17 @@ public:
             // the shown one #464646 (live-01-clipview-notes.png 691..873, live-clipview-audio.png 962..1082)
             tabBar = area.removeFromTop (liveclip::headerHeight);
             area.removeFromTop (1);
-            const auto total = 60 + 1 + 60 + 1 + 40;
+            // (round 190zp-B: a tab grows past Live's 60 / 40 px when its translation needs it: ru "Огибающие" was cut)
+            const auto fit = [this] (juce::TextButton& b, int least) {
+                const auto font = getLookAndFeel().getTextButtonFont (b, liveclip::headerHeight);
+                return juce::jmax (least, juce::GlyphArrangement::getStringWidthInt (font, b.getButtonText()) + 12);
+            };
+            const auto notesW = fit (notesTab, 60), envelopesW = fit (envelopesTab, 60), mpeW = fit (mpeTab, 40);
+            const auto total = notesW + 1 + envelopesW + 1 + mpeW;
             auto bar = tabBar.withSizeKeepingCentre (total, liveclip::headerHeight);
-            notesTab.setBounds (bar.removeFromLeft (60));
+            notesTab.setBounds (bar.removeFromLeft (notesW));
             bar.removeFromLeft (1);
-            envelopesTab.setBounds (bar.removeFromLeft (60));
+            envelopesTab.setBounds (bar.removeFromLeft (envelopesW));
             bar.removeFromLeft (1);
             mpeTab.setBounds (bar);
         }

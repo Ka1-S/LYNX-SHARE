@@ -123,7 +123,8 @@ enum class Category
     folder,         // one of the folders the Browser shows (its path in Entry::path)
     addFolder,      // "Add Folder..."
     // Collections
-    collection // Entry::collection
+    collection, // Entry::collection
+    label       // round 190zp-B (1ef910): a user label (a saved search, core/BrowserLabels.h): Entry::collection = its index
 };
 
 struct Entry
@@ -159,7 +160,8 @@ inline const char* categoryLabel (Category c) noexcept
         case Category::currentProject: return "Current Project";
         case Category::folder: return "";
         case Category::addFolder: return "Add Folder...";
-        case Category::collection: return "";
+        case Category::collection:
+        case Category::label: return "";
     }
     return "";
 }
