@@ -119,3 +119,28 @@ TEST (link190zp_als_linked_track_group_ids_open_linked)
     const auto plain = als190ug::load (set);
     CHECK (plain.has_value() && ! linktracks::anyLinked (*plain));
 }
+
+// Round 190zp-B (K-consistency ea7f32 / K-platformConventions b715f1): Live's keys have one chord table; every chord maps back
+// to its command, and the menu captions follow the display OS's key names (Ctrl+Alt+O / ⌥⌘O; Live's "Del")
+TEST (link190zp_live_key_captions_come_from_the_chord_table)
+{
+    using namespace lynx;
+    using Style = layoutstyle::Style;
+    for (int c = 1; c <= (int) livekeys::Command::overview; ++c)
+    {
+        const auto command = (livekeys::Command) c;
+        CHECK ((livekeys::commandFor (livekeys::chordOf (command), Style::clipLaunch)) == (command));
+        CHECK (livekeys::menuKey (command, Style::pattern).empty());
+    }
+    {
+        const KeyNamesAs190zp windows;
+        CHECK ((livekeys::menuKey (livekeys::Command::overview, Style::clipLaunch)) == (std::string ("\tCtrl+Alt+O")));
+        CHECK ((sessionkeys::menuKey (sessionkeys::Command::gridDeleteTrack, Style::clipLaunch)) == (std::string ("\tDel")));
+        CHECK ((sessionkeys::caption ({ 'X', keys::ctrl })) == (std::string ("\tCtrl+X")));
+    }
+    {
+        const KeyNamesAs190zp mac (modmap::Os::mac);
+        CHECK ((livekeys::menuKey (livekeys::Command::overview, Style::clipLaunch)) == (std::string ("\t\xe2\x8c\xa5\xe2\x8c\x98O")));
+        CHECK (sessionkeys::caption ({ 'X', keys::ctrl }).find ("Ctrl") == std::string::npos);
+    }
+}
