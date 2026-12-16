@@ -93,6 +93,16 @@ TEST (engine190zq_squeeze_called_per_fl_tick)
     while (base.mixer.size() < 2)
         base.mixer.emplace_back();
     base.flAutomationPpq = 96;
+    // (the song runs on silent for three more bars: an empty pattern's clip at bar 4, so it does not loop the notes)
+    base.patterns.emplace_back().lengthTicks = base.patterns[0].lengthTicks;
+    {
+        Clip rest;
+        rest.pattern = 1;
+        rest.track = 1;
+        rest.start = 3 * base.patterns[0].lengthTicks;
+        rest.length = base.patterns[0].lengthTicks;
+        base.playlist.push_back (rest);
+    }
     auto withSqueeze = [&base] (int rev, int ppq) {
         auto s = base;
         s.flAutomationPpq = ppq;
@@ -101,7 +111,7 @@ TEST (engine190zq_squeeze_called_per_fl_tick)
         s.mixer[1].effects.push_back (slot);
         return s;
     };
-    const auto dry = issue311::render (base, 4.0);
+    const auto dry = issue311::render (base, 6.0);
     // the input's last sample above Squeeze's silence test (1e-6) and the first FL tick that starts after it
     std::size_t last = 0;
     for (std::size_t i = 0; i < dry.left.size(); ++i)
@@ -111,16 +121,16 @@ TEST (engine190zq_squeeze_called_per_fl_tick)
     std::size_t tickStart = 0;
     for (std::int64_t k = 0; tickStart <= last; ++k)
         tickStart = (std::size_t) std::max (0.0, std::ceil ((double) k * spt - 0.5));
-    CHECK (last > 0 && tickStart < dry.left.size());
-    const auto r23 = issue311::render (withSqueeze (23, 96), 4.0);
+    CHECK (last > 0 && tickStart + 1000 < dry.left.size());
+    const auto r23 = issue311::render (withSqueeze (23, 96), 6.0);
     auto untouched = true;
     for (std::size_t i = tickStart; i < dry.left.size() && untouched; ++i)
         untouched = r23.left[i] == dry.left[i] && r23.right[i] == dry.right[i];
     CHECK (untouched);
     // below 23, and in a LYNX song at 23: the calls as before (the same samples)
-    const auto r22 = issue311::render (withSqueeze (22, 96), 4.0);
-    const auto lynx22 = issue311::render (withSqueeze (22, 0), 4.0);
-    const auto lynx23 = issue311::render (withSqueeze (23, 0), 4.0);
+    const auto r22 = issue311::render (withSqueeze (22, 96), 6.0);
+    const auto lynx22 = issue311::render (withSqueeze (22, 0), 6.0);
+    const auto lynx23 = issue311::render (withSqueeze (23, 0), 6.0);
     CHECK (lynx22.left == lynx23.left && lynx22.right == lynx23.right);
     std::size_t ring = 0;
     for (std::size_t i = tickStart; i < dry.left.size(); ++i)
