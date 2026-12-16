@@ -6,6 +6,7 @@
 #include <juce_graphics/juce_graphics.h>
 
 #include "core/CaptionRoom.h"
+#include "engine/SafeText.h"
 #include "ui/I18n.h"
 
 namespace lynx::ui::captionroom
@@ -31,7 +32,7 @@ inline juce::String shortForm (const char* english)
 {
     if (english == nullptr || *english == 0)
         return {};
-    const auto source = juce::String::fromUTF8 (english);
+    const auto source = lynx::utf8text::toJuce (english);
     const auto brief = trc (("@knob caption: " + source).toRawUTF8());
     return brief == source ? juce::String() : brief;
 }
