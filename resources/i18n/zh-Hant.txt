@@ -15252,3 +15252,9 @@ countries: tw hk mo
 # round 190zp (lead): context keys
 "@ADR cue: Notes" = "筆記"
 "The same text as the Lyrics panel and Notes › Project." = "與歌詞面板和筆記 › 專案是同一段文字。"
+# round 190zp (lead): issue #520 Reduce motion
+"Reduce motion" = "減少動態效果"
+"Follow the system" = "跟隨系統"
+"@reduce motion: On" = "開"
+"@reduce motion: Off" = "關"
+"On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "開：面板和按鈕立即切換，滑鼠滾輪按步捲動。播放頭和電平表仍會移動。"

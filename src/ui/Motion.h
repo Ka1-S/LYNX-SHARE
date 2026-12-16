@@ -15,6 +15,22 @@ inline bool& enabled()
     return on;
 }
 
+// Issue #520 (round 190zp): Settings › General › "Reduce motion": Follow system (the default: Windows' "Animation effects",
+// macOS's "Reduce motion", the Linux desktop portal's reduced-motion), On (no interface animation) or Off (animations
+// whatever the system says). enabled() above is the result the code reads; the main window sets it from these two.
+// ("reduceMotion" in ui-options.txt: 0 / 1 / 2; an older file's "uiAnimations=0" reads as On, "=1" as Follow system,
+// as older versions wrote it whatever the user had chosen.)
+enum class Reduce : int { followSystem = 0, on = 1, off = 2 };
+inline Reduce& reduce()
+{
+    static Reduce mode = Reduce::followSystem;
+    return mode;
+}
+inline bool animationsFor (Reduce mode, bool systemReduces) noexcept
+{
+    return mode == Reduce::on ? false : mode == Reduce::off ? true : ! systemReduces;
+}
+
 // round 190yl (K-animation C9: six different durations, target two): the interface's two motion lengths. Every fade
 // that is there to look smooth takes one of them; live indicators (the clip grid's launch blink, Live's 400 ms and FL's
 // 150 ms phase) keep their apps' own rates and are not motion.

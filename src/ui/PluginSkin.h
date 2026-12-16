@@ -175,6 +175,8 @@ const char* artName (Art);                 // "Sakura"... (tests, snapshots)
 bool artMotion();
 void setArtMotion (bool);
 bool osReducedMotion();
+// (issue #520, checks only: 0 / 1 stands for the system's answer, -1 asks the system again)
+void setOsReducedMotionForCheck (int value);
 void kickArtLayers(); // the open editors' art layers re-check whether they may move (after a settings change)
 // Round 190zp (audit C-nativeEditorKit 59e176: an idle Gross Beat window painted 12 frames a second, its Themed art's motes):
 // the art moves while the song or pattern plays (the main window tells it, at each change) or while the pointer is over the

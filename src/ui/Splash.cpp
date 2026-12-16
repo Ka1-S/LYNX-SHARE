@@ -8,6 +8,7 @@
 #include "core/StartupSound.h"
 #include "engine/PluginHost.h"
 #include "ui/I18n.h"
+#include "ui/Motion.h" // (issue #520)
 #include "ui/PluginSkin.h"
 #include "ui/Theme.h"
 #include "ui/WindowOwner.h"
@@ -80,6 +81,7 @@ StartupOptions StartupOptions::load()
     juce::StringArray lines;
     lines.addLines (PluginHost::settingsFolder().getChildFile ("ui-options.txt").loadFileAsString());
 
+    int reduce = -1, legacyAnimations = -1; // (issue #520)
     for (const auto& line : lines)
     {
         const auto key = line.upToFirstOccurrenceOf ("=", false, false).trim();
@@ -90,8 +92,14 @@ StartupOptions StartupOptions::load()
         else if (key == "startupSound")
             options.sound = on;
         else if (key == "uiAnimations") // round 190yl: the same key MainComponent reads into ui::motion
-            options.animations = on;
+            legacyAnimations = on ? 1 : 0;
+        else if (key == "reduceMotion") // issue #520 (round 190zp): 0 Follow system, 1 On, 2 Off (ui/Motion.h)
+            reduce = juce::jlimit (0, 2, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
     }
+    // issue #520: the same rule as MainComponent::loadUiSettings (an older file's "uiAnimations=0" = Reduce motion On)
+    if (reduce < 0)
+        reduce = legacyAnimations == 0 ? 1 : 0;
+    options.animations = ui::motion::animationsFor ((ui::motion::Reduce) reduce, skin::osReducedMotion());
 
     return options;
 }

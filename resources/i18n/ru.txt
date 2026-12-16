@@ -15252,3 +15252,9 @@ countries: ru by kz
 # round 190zp (lead): context keys
 "@ADR cue: Notes" = "Заметки"
 "The same text as the Lyrics panel and Notes › Project." = "Тот же текст, что в панели «Текст песни» и в «Заметки › Проект»."
+# round 190zp (lead): issue #520 Reduce motion
+"Reduce motion" = "Уменьшить движение"
+"Follow the system" = "Как в системе"
+"@reduce motion: On" = "Вкл."
+"@reduce motion: Off" = "Выкл."
+"On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Вкл.: панели и кнопки меняются сразу, колесо мыши прокручивает шагами. Курсор воспроизведения и индикаторы продолжают двигаться."

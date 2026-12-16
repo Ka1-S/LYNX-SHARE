@@ -15252,3 +15252,9 @@ countries: pl
 # round 190zp (lead): context keys
 "@ADR cue: Notes" = "Notatki"
 "The same text as the Lyrics panel and Notes › Project." = "Ten sam tekst co w panelu Tekst piosenki i w Notatki › Projekt."
+# round 190zp (lead): issue #520 Reduce motion
+"Reduce motion" = "Ogranicz ruch"
+"Follow the system" = "Zgodnie z systemem"
+"@reduce motion: On" = "Wł."
+"@reduce motion: Off" = "Wył."
+"On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Wł.: panele i przyciski zmieniają się od razu, a kółko myszy przewija skokowo. Głowica odtwarzania i mierniki nadal się poruszają."

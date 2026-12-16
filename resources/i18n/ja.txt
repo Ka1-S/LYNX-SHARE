@@ -15252,3 +15252,9 @@ countries: jp
 # round 190zp (lead): context keys
 "@ADR cue: Notes" = "メモ"
 "The same text as the Lyrics panel and Notes › Project." = "歌詞パネルおよびメモ › プロジェクトと同じテキストです。"
+# round 190zp (lead): issue #520 Reduce motion
+"Reduce motion" = "動きを減らす"
+"Follow the system" = "システムに従う"
+"@reduce motion: On" = "オン"
+"@reduce motion: Off" = "オフ"
+"On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "オン: パネルとボタンは即座に切り替わり、マウスホイールは段階的にスクロールします。再生ヘッドとメーターは動き続けます。"

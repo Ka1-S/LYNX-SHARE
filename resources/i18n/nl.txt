@@ -15252,3 +15252,9 @@ countries: nl be
 # round 190zp (lead): context keys
 "@ADR cue: Notes" = "Notities"
 "The same text as the Lyrics panel and Notes › Project." = "Dezelfde tekst als het Songtekst-paneel en Notities › Project."
+# round 190zp (lead): issue #520 Reduce motion
+"Reduce motion" = "Beweging beperken"
+"Follow the system" = "Systeem volgen"
+"@reduce motion: On" = "Aan"
+"@reduce motion: Off" = "Uit"
+"On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Aan: panelen en knoppen wisselen meteen en het muiswiel scrolt in stappen. De afspeelpositie en de meters blijven bewegen."

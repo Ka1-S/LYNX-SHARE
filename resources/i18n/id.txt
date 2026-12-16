@@ -15255,3 +15255,9 @@ countries: id
 # round 190zp (lead): context keys
 "@ADR cue: Notes" = "Catatan"
 "The same text as the Lyrics panel and Notes › Project." = "Teks yang sama dengan panel Lirik dan Catatan › Proyek."
+# round 190zp (lead): issue #520 Reduce motion
+"Reduce motion" = "Kurangi gerakan"
+"Follow the system" = "Ikuti sistem"
+"@reduce motion: On" = "Aktif"
+"@reduce motion: Off" = "Nonaktif"
+"On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Aktif: panel dan tombol berubah seketika dan roda mouse menggulir per langkah. Playhead dan meter tetap bergerak."

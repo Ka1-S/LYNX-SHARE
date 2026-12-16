@@ -4944,10 +4944,22 @@ void MainComponent::loadUiSettings()
         engine.setRecordOptions (o);
     }
 
-    // round 190yl (K-animation: the system's reduce-motion switch): until the user sets Settings › Animations, it follows
-    // the OS's "Show animations" (Windows: Accessibility › Visual effects); a saved key below wins
-    if (std::none_of (lines.begin(), lines.end(), [] (const juce::String& l) { return l.trim().startsWith ("uiAnimations="); }))
-        ui::motion::enabled() = ! skin::osReducedMotion();
+    // issue #520 (round 190zp; round 190yl had Windows only, and lost it at the first save, which always wrote
+    // "uiAnimations="): Settings › General › Reduce motion = Follow system (default) / On / Off ("reduceMotion" 0 / 1 / 2).
+    // An older file without that key: "uiAnimations=0" was the user's Off (= Reduce motion On), "=1" was the default.
+    {
+        const auto valueOf = [&lines] (const char* key) -> juce::String {
+            for (const auto& l : lines)
+                if (l.trim().startsWith (juce::String (key) + "="))
+                    return l.fromFirstOccurrenceOf ("=", false, false).trim();
+            return {};
+        };
+        const auto saved = valueOf ("reduceMotion"), legacy = valueOf ("uiAnimations");
+        ui::motion::reduce() = saved.isNotEmpty() ? (ui::motion::Reduce) juce::jlimit (0, 2, saved.getIntValue())
+                             : legacy == "0"     ? ui::motion::Reduce::on
+                                                 : ui::motion::Reduce::followSystem;
+        ui::motion::enabled() = ui::motion::animationsFor (ui::motion::reduce(), skin::osReducedMotion());
+    }
     undokeys::SettingsReader undoSetting; // "Alternate undo mode" (round 190mz: two keys, read in any order)
     bool keyLabelsRead = false; // (round 190vt: FL's Key labels win over the older every-key switch)
     for (const auto& line : lines)
@@ -5094,8 +5106,8 @@ void MainComponent::loadUiSettings()
             const auto hz = line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue();
             ui::FrameTicker::rateLimit() = hz == 30 || hz == 60 || hz == -1 ? hz : 0;
         }
-        else if (key == "uiAnimations") // round 179a (ui/Motion.h)
-            ui::motion::enabled() = on;
+        else if (key == "uiAnimations" || key == "reduceMotion") // round 179a / issue #520: read before this loop (ui/Motion.h)
+            continue;
         else if (key == "artMotion")
             skin::setArtMotion (on);
         else if (key == "waveStereo")
@@ -5592,7 +5604,8 @@ void MainComponent::saveUiSettings()
                                       + "\nrackCompletePreview=" + juce::String (ChannelRackComponent::completePreview.load() ? 1 : 0)
                                       + "\nreducedEffects=" + juce::String (skin::reducedEffects() ? 1 : 0)
                                       + "\nanimationRate=" + juce::String (ui::FrameTicker::rateLimit())
-                                      + "\nuiAnimations=" + juce::String (ui::motion::enabled() ? 1 : 0)
+                                      + "\nreduceMotion=" + juce::String ((int) ui::motion::reduce()) // (issue #520)
+                                      + "\nuiAnimations=" + juce::String (ui::motion::reduce() == ui::motion::Reduce::on ? 0 : 1) // (older versions)
                                       + "\nartMotion=" + juce::String (skin::artMotion() ? 1 : 0)
                                       + "\npluginStyle=" + juce::String (skin::forcedStyle() < 0 ? "Automatic" : skin::styleName ((skin::Style) skin::forcedStyle()))
                                       + "\npluginStyleOverrides=" + skin::overridesToString()
@@ -12979,6 +12992,7 @@ SettingsHooks MainComponent::settingsHooks()
         o.animationRate = ui::FrameTicker::rateLimit();
         o.artMotion = skin::artMotion();
         o.uiAnimations = ui::motion::enabled();
+        o.reduceMotion = (int) ui::motion::reduce(); // (issue #520)
         o.gpuRendering = gpuRenderingEnabled();
         o.editorsInMainWindow = editorsInMainWindowSetting(); // (round 190jy)
         o.pluginStyle = skin::forcedStyle();
@@ -13042,7 +13056,8 @@ SettingsHooks MainComponent::settingsHooks()
         }
         theme::menus::setCompact (o.compactMenus);
         ui::FrameTicker::rateLimit() = o.animationRate; // (the tickers read it every frame)
-        ui::motion::enabled() = o.uiAnimations;
+        ui::motion::reduce() = (ui::motion::Reduce) juce::jlimit (0, 2, o.reduceMotion); // (issue #520)
+        ui::motion::enabled() = ui::motion::animationsFor (ui::motion::reduce(), skin::osReducedMotion());
         if (o.reducedEffects != skin::reducedEffects() || o.pluginStyle != skin::forcedStyle() || o.artMotion != skin::artMotion())
         {
             skin::setArtMotion (o.artMotion);

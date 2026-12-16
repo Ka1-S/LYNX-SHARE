@@ -63,5 +63,17 @@
             // (left open, as before the check: the main window's timer tells it the real state at its next tick)
             check ("art rests while stopped, moves while playing", ! stopped && playing);
         }
+        // ---- issue #520: Reduce motion follows the system by default (the system's answer stood in for: CI has no such switch)
+        {
+            using R = ui::motion::Reduce;
+            skin::setOsReducedMotionForCheck (1);
+            const auto followReduced = ui::motion::animationsFor (R::followSystem, skin::osReducedMotion());
+            skin::setOsReducedMotionForCheck (0);
+            const auto followFull = ui::motion::animationsFor (R::followSystem, skin::osReducedMotion());
+            skin::setOsReducedMotionForCheck (-1);
+            check ("520 follow system: the system's reduce switch stops the animations", ! followReduced && followFull);
+            check ("520 On / Off win over the system", ! ui::motion::animationsFor (R::on, false) && ui::motion::animationsFor (R::off, true));
+            check ("520 default is Follow system", (int) R::followSystem == 0);
+        }
         return result;
     }

@@ -15252,3 +15252,9 @@ countries: tr
 # round 190zp (lead): context keys
 "@ADR cue: Notes" = "Notlar"
 "The same text as the Lyrics panel and Notes › Project." = "Söz paneli ve Notlar › Proje ile aynı metin."
+# round 190zp (lead): issue #520 Reduce motion
+"Reduce motion" = "Hareketi azalt"
+"Follow the system" = "Sistemi izle"
+"@reduce motion: On" = "Açık"
+"@reduce motion: Off" = "Kapalı"
+"On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "Açık: paneller ve düğmeler anında değişir, fare tekerleği adım adım kaydırır. Çalma imleci ve göstergeler hareket etmeye devam eder."

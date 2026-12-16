@@ -15252,3 +15252,9 @@ countries: kr
 # round 190zp (lead): context keys
 "@ADR cue: Notes" = "메모"
 "The same text as the Lyrics panel and Notes › Project." = "가사 패널 및 메모 › 프로젝트와 같은 텍스트입니다."
+# round 190zp (lead): issue #520 Reduce motion
+"Reduce motion" = "동작 줄이기"
+"Follow the system" = "시스템 설정 따르기"
+"@reduce motion: On" = "켬"
+"@reduce motion: Off" = "끔"
+"On: panels and buttons change at once and the mouse wheel scrolls in steps. The playhead and the meters keep moving." = "켬: 패널과 버튼이 즉시 바뀌고 마우스 휠은 단계적으로 스크롤됩니다. 재생 헤드와 미터는 계속 움직입니다."
