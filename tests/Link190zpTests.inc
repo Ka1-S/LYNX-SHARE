@@ -3,6 +3,7 @@
 // round trip is in tests/CrossClipboardTests.cpp (trackLinks190zp, it needs ProjectFile); --round190zpbtest checks the UI.
 
 #include "core/LinkTracks.h"
+#include "core/BrowserLabels.h" // (1ef910)
 
 namespace link190zp
 {
@@ -191,4 +192,26 @@ TEST (link190zp_als_split_stereo_pan)
     }
     const auto plain = als190ug::load (set);
     CHECK (plain.has_value() && std::none_of (plain->mixer.begin(), plain->mixer.end(), [] (const MixerTrack& m) { return m.splitPan; }));
+}
+
+// Round 190zp-B (C-browser 1ef910): Live's user labels (saved searches) and content columns, kept in the profile's
+// browser-live.txt: the text round-trips (tabs and backslashes in a search too), a new label is named after its search
+TEST (link190zp_browser_labels_round_trip)
+{
+    using namespace lynx::browserlabels;
+    State s;
+    CHECK (s.columns.extensions && ! s.columns.any()); // (Live: Show File Extensions on, no extra column)
+    s.columns.size = s.columns.place = true;
+    s.labels.push_back ({ "kick", "kick", 10, "", 0 });
+    s.labels.push_back ({ "odd\tname", "a\\b\nc", 13, "/home/u/My Samples", 3 });
+    const auto back = fromText (toText (s));
+    CHECK (back == s);
+    CHECK ((fromText ("")) == (State {}));
+    CHECK (fromText ("label\t\tquery\t1\t\t0\n").labels.empty()); // (a label without a name is skipped)
+    CHECK ((newName (s.labels, "kick")) == (std::string ("kick 2")));
+    CHECK ((newName (s.labels, "")) == (std::string ("Label")));
+    CHECK ((newName (s.labels, "snare")) == (std::string ("snare")));
+    CHECK ((sizeText (831000)) == (std::string ("812 KB")));
+    CHECK ((sizeText (4400000)) == (std::string ("4.2 MB")));
+    CHECK (sizeText (-1).empty());
 }

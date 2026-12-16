@@ -330,6 +330,90 @@
                     check ("20e675 a starter kit template adds a Sampler track with the kit", added && pads == 1);
                 }
         }
+        // ---- 1ef910: Live's Browser parts in the Clip-launch layout (Results bar, user labels, columns, Tags row, item menu)
+        {
+            const juce::ScopedValueSetter<bool> noPrefs (BrowserComponent::readPrefs, false);
+            const juce::ScopedValueSetter<bool> noRename (BrowserComponent::labelRenameSkipped, true);
+            const auto library = PluginHost::settingsFolder().getChildFile ("zpb-browser").getChildFile ("My Samples");
+            for (const auto* name : { "Kick Hard.wav", "Kick Soft.wav", "Snare Tight.wav" })
+                if (const auto f = library.getChildFile (name); ! f.existsAsFile())
+                {
+                    library.createDirectory();
+                    writeWaveDemo (f, 120.0);
+                }
+            const auto foldersFile = PluginHost::settingsFolder().getChildFile ("browser-folders.txt");
+            const auto foldersBefore = foldersFile.existsAsFile() ? std::optional<juce::String> (foldersFile.loadFileAsString()) : std::nullopt;
+            foldersFile.replaceWithText (library.getFullPathName());
+            const auto stateBefore = BrowserComponent::liveState();
+            const auto tagsBefore = BrowserComponent::tagStore();
+            BrowserComponent::liveState() = {};
+            layoutstyle::setCurrent (layoutstyle::Style::clipLaunch);
+            {
+                AudioEngine offline (false);
+                BrowserComponent browser (offline);
+                browser.setSize (330, 740);
+                browser.setLiveLayout (true);
+                browserplaces::Entry samples;
+                samples.category = browserplaces::Category::samples;
+                browser.showLiveEntry (samples);
+                browser.setSearchForSnapshot ("Kick");
+                browser.resized();
+                check ("1ef910 a search shows Live's Results bar (Clear, Add Label)", ! browser.liveResultsBarForCheck().isEmpty());
+                browser.addLiveLabelFromSearch();
+                const auto& labels = BrowserComponent::liveState().labels;
+                check ("1ef910 Add Label keeps the search as a user label named after it", labels.size() == 1 && labels[0].name == "Kick" && labels[0].query == "Kick"
+                                                                                         && labels[0].category == (int) browserplaces::Category::samples);
+                zpbSnap (browser, {}, "browser-results");
+                browser.setSearchForSnapshot ({});
+                browser.resized();
+                check ("1ef910 no search: no Results bar", browser.liveResultsBarForCheck().isEmpty());
+                browser.showLiveLabel (0);
+                check ("1ef910 a click on the label shows its search again", browser.activeLiveLabel() == 0 && ! browser.liveResultsBarForCheck().isEmpty());
+                {
+                    const auto menu = browser.liveLabelMenu (0);
+                    check ("1ef910 the label's menu: Rename, Remove from Sidebar, Default Icon and the icon grid",
+                           zpbFindItem (menu, tr ("Rename")) != nullptr && zpbFindItem (menu, tr ("Remove from Sidebar")) != nullptr
+                               && zpbFindItem (menu, tr ("Default Icon")) != nullptr && menu.getNumItems() >= 12);
+                }
+                {
+                    const auto menu = browser.liveColumnsMenu();
+                    const auto* ext = zpbFindItem (menu, tr ("Show File Extensions"));
+                    check ("1ef910 the columns menu (Date Modified, Size, Type, Rank greyed, Place, Hide All, Show File Extensions on)",
+                           zpbFindItem (menu, tr ("Date Modified")) != nullptr && zpbFindItem (menu, tr ("Place")) != nullptr
+                               && zpbFindItem (menu, tr ("Rank")) != nullptr && ! zpbFindItem (menu, tr ("Rank"))->isEnabled && ext != nullptr && ext->isTicked);
+                }
+                BrowserComponent::liveState().columns.dateModified = BrowserComponent::liveState().columns.size = true;
+                BrowserComponent::liveStateChanged();
+                check ("1ef910 two extra columns", BrowserComponent::liveColumnSlots().size() == 2);
+                const auto kick = library.getChildFile ("Kick Hard.wav");
+                browser.locateFile (kick);
+                const auto assigned = browser.assignLiveTag ("Punchy");
+                const auto chips = browser.liveTagChipsForCheck();
+                check ("1ef910 the Tags row: Add... assigns a tag to the selected sample, its chip shows",
+                       assigned && BrowserComponent::tagStore().has (kick.getFullPathName().toStdString(), "Punchy") && chips.contains ("Punchy"),
+                       chips.joinIntoString (","));
+                {
+                    const auto menu = browser.buildFileMenu (kick);
+                    check ("1ef910 the item menu starts with Show in Places, Show in Explorer, Show Similar Files",
+                           zpbFindItem (menu, tr ("Show in Places")) != nullptr && zpbFindItem (menu, tr ("Show in Explorer")) != nullptr
+                               && zpbFindItem (menu, tr ("Show Similar Files")) != nullptr);
+                }
+                zpbSnap (browser, {}, "browser-columns-tags");
+                browser.removeLiveLabel (0);
+                check ("1ef910 Remove from Sidebar", BrowserComponent::liveState().labels.empty());
+                browser.setLiveLayout (false);
+                {
+                    const auto menu = browser.buildFileMenu (kick);
+                    check ("1ef910 the FL look keeps FL's item menu", zpbFindItem (menu, tr ("Show in Places")) == nullptr);
+                }
+            }
+            BrowserComponent::liveState() = stateBefore;
+            BrowserComponent::tagStore() = tagsBefore;
+            if (foldersBefore.has_value())
+                foldersFile.replaceWithText (*foldersBefore);
+            else
+                foldersFile.deleteFile();
+        }
         clipGridOverviewShown() = overviewBefore;
         layoutstyle::setCurrent (layoutBefore);
         return result;
