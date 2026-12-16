@@ -97,7 +97,7 @@ Yes. `File › Online session` sends a project to a friend as one file with its 
 
 ## Does it work with a screen reader?
 
-Not yet. LYNX SHARE is not usable with a screen reader such as NVDA, Narrator or JAWS, today. VoiceOver on macOS has not been tested. We would rather say so than let you find out.
+Not yet. LYNX SHARE is not usable with a screen reader such as NVDA, Narrator or JAWS, today. VoiceOver on macOS has not been tested. On Linux no screen reader can reach LYNX SHARE at all yet: the toolkit it is built on does not talk to AT-SPI. We would rather say so than let you find out.
 
 What a screen reader can reach on Windows: some of the standard controls of the main window, such as buttons, check boxes, sliders and boxes. Fewer than half of them have a readable name; the others are announced by an internal identifier. The tool buttons report whether they are selected.
 
