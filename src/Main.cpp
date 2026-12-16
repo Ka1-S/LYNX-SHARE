@@ -27,6 +27,7 @@
 #include "core/ClipCues.h" // round 190xm (src/Round190xmUi.inc, #376 / #377)
 #include "core/ModifierMap.h" // (rollup 0.1.33: round190tp's key names per platform)
 #include "core/CacheCheck.h" // round 190tg (src/CacheCheck190tgCheck.inc)
+#include "core/CacheView.h" // round 190zo-C (src/ResFix190zoCCheck.inc)
 #include "core/SongBytes.h" // round 190rn (src/Perf190rnCheck.inc)
 #include "core/SectionOps.h"    // round 190ol (P1: the Sections lane)
 #include "core/SignatureEdit.h" // round 190ol (P6)
@@ -4476,6 +4477,18 @@ public:
             return;
             wentOn = true; }))
                 return;
+        }
+        if (args.contains ("--resfix190zoCtest") || args.contains ("--resfix190zoCshot")) // round 190zo-C: src/ResFix190zoCCheck.inc
+        {
+            juce::String log;
+            const auto shot = args.contains ("--resfix190zoCshot");
+            const auto arg = args[args.indexOf (shot ? "--resfix190zoCshot" : "--resfix190zoCtest") + 1].unquoted();
+            const auto result = shot ? (runResFix190zoCShot (arg) ? juce::String ("OK") : juce::String ("CUT")) : resfix190zoCCheck (log);
+            if (! shot)
+                juce::File (arg).replaceWithText (log + "resfix190zoC=" + result + "\n");
+            setApplicationReturnValue (result == "OK" ? 0 : 1);
+            quit();
+            return;
         }
         if (args.contains ("--cachecheck190tgtest"))
         {
@@ -14059,6 +14072,8 @@ private:
         // round 190tg (QUEUE item 85): the disk caches' integrity check (src/CacheCheck190tgCheck.inc)
         juce::String cachecheck190tgLog;
         const auto cachecheck190tgResult = cachecheck190tgCheck (cachecheck190tgLog);
+        juce::String resfix190zoCLog; // round 190zo-C: the long samples' cache writes, the RAM budget (src/ResFix190zoCCheck.inc)
+        const auto resfix190zoCResult = resfix190zoCCheck (resfix190zoCLog);
         // round 190sp (0.1.33 perf): the undo history's shared copies, byte for byte (src/Undo190spCheck.inc)
         juce::String undo190spLog;
         const auto undo190spResult = undo190spCheck (undo190spLog);
@@ -15837,6 +15852,7 @@ private:
                         && slides190piResult == "OK" && automodes190paResult == "OK" && heldSteps190ozResult == "OK"
                         && issues190qoResult == "OK" // (round 190qo)
                         && flparity190prResult == "OK"
+                        && resfix190zoCResult == "OK" // (round 190zo-C)
                         && hotfix190qpWfResult == "OK" // (round 190qp)
                         && sweep190reResult == "OK" // (round 190re)
                         && renderAgainResult.startsWith ("OK") && determinismResult.startsWith ("OK")
@@ -15965,6 +15981,7 @@ private:
                << "perf190rn=" << perf190rnResult << "\n"
                << "perf190sb=" << perf190sbResult << (perf190sbResult == "OK" ? juce::String() : " | " + perf190sbLog.replace ("\n", "; ")) << "\n"
                << "cachecheck190tg=" << cachecheck190tgResult << (cachecheck190tgResult == "OK" ? juce::String() : " | " + cachecheck190tgLog.replace ("\n", "; ")) << "\n"
+               << "resfix190zoC=" << resfix190zoCResult << (resfix190zoCResult == "OK" ? juce::String() : " | " + resfix190zoCLog.replace ("\n", "; ")) << "\n"
                << "undo190sp=" << undo190spResult << (undo190spResult == "OK" ? juce::String() : " | " + undo190spLog.replace ("\n", "; ")) << "\n"
                << "menuwindows190sk=" << menuwindows190skResult << (menuwindows190skResult == "OK" ? juce::String() : " | " + menuwindows190skLog.replace ("\n", "; ")) << "\n"
                << "issues330sk=" << issues330skResult << (issues330skResult == "OK" ? juce::String() : " | " + issues330skLog.replace ("\n", "; ")) << "\n"
@@ -26954,6 +26971,7 @@ private:
 #include "Round190yvCheck.inc" // round 190yv: audit B7 + B8 part 2 (mixer spacers, read-out glide, themes, paste preview)
 #include "Round190zcCheck.inc" // round 190zc: audit B13 / B5 / B6 (views kept per project, Session mixer strip, Remote control order)
 #include "Round190zcDCheck.inc" // round 190zc-D: Tools guide rows, glyphs, plugin when / where, detail pane, dimmed chips
+#include "ResFix190zoCCheck.inc" // round 190zo-C: long samples' cache writes off the fsync path, the samples' RAM budget, the RAM breakdown
 #include "Round190zcWCheck.inc" // round 190zc-W: 0.1.35 B13 tool windows (event editor Edit menu, shortcuts export, palette, Finish dock...)
 #include "Round190yeCheck.inc" // round 190ye: audit batch B13 (UI text, window behaviour), the owner's X1-X4
 #include "Round190yiCheck.inc" // round 190yi: NOTES-SWEEP must-haves (A15a, B33, B38, C19)
