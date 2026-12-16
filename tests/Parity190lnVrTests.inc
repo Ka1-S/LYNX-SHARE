@@ -73,6 +73,7 @@ TEST (parity190ln_vr_foil_revision1_renders_as_the_base_commit_did)
     for (const auto& g : gold)
     {
         auto slot = makeEffectSlot (EffectKind::foilPlate);
+        slot.engineRev = 20; // (round 190zk: the base commit's samples; from revision 22 law 1 runs without its tank offset)
         slot.params[(std::size_t) verbs::foil::revision] = 1.0f;
         slot.params[(std::size_t) verbs::foil::reaLaw] = 0.0f;
         slot.params[11] = g.type; slot.params[2] = g.decay; slot.params[8] = g.lowGain;

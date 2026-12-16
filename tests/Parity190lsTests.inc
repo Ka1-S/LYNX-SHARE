@@ -84,6 +84,7 @@ TEST (parity190ls_atrium_without_the_dense_law_renders_as_the_base_commit_did)
     for (const auto& g : gold)
     {
         auto slot = makeEffectSlot (EffectKind::atrium);
+        slot.engineRev = 20; // (round 190zk: the base commit's samples; from revision 22 law 1 runs without its tank offset)
         slot.params[(std::size_t) verbs::atrium::revision] = (float) g.rev;
         slot.params[(std::size_t) verbs::atrium::reaLaw] = 0.0f;
         slot.params[19] = g.type; slot.params[2] = g.decay; slot.params[8] = g.mod; slot.params[4] = g.earlyLate;
