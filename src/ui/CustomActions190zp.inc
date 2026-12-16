@@ -37,10 +37,10 @@ void save()
     for (const auto& a : set().actions)
     {
         auto* o = new juce::DynamicObject();
-        o->setProperty ("name", juce::String::fromUTF8 (a.name.c_str()));
+        o->setProperty ("name", lynx::utf8text::toJuce (a.name));
         juce::Array<juce::var> steps;
         for (const auto& st : a.steps)
-            steps.add (juce::String::fromUTF8 (st.c_str()));
+            steps.add (lynx::utf8text::toJuce (st));
         o->setProperty ("steps", steps);
         list.add (juce::var (o));
     }
@@ -54,7 +54,7 @@ void save()
 juce::String nameOf (int slot)
 {
     const auto& a = set().actions[(std::size_t) slot];
-    return a.name.empty() ? tr ("Custom action {0}", { juce::String (slot + 1) }) : juce::String::fromUTF8 (a.name.c_str());
+    return a.name.empty() ? tr ("Custom action {0}", { juce::String (slot + 1) }) : lynx::utf8text::toJuce (a.name);
 }
 
 // The window: a slot, its name, its steps (in order) and the palette's entries to add from
@@ -181,12 +181,12 @@ private:
         if (selected)
             g.fillAll (theme::colour::accent.withAlpha (theme::alpha::wash));
         // the place on the right (at most a third of the row), the action's text in what is left (no overlap)
-        const auto where = juce::String::fromUTF8 (e.where.c_str());
+        const auto where = lynx::utf8text::toJuce (e.where);
         const auto small = theme::font (theme::type::caption);
         const auto whereW = juce::jmin (w / 3, juce::roundToInt (juce::GlyphArrangement::getStringWidth (small, where)) + 4);
         g.setColour (theme::colour::textPrimary);
         g.setFont (theme::font (theme::type::body));
-        g.drawText (juce::String::fromUTF8 (e.text.c_str()), 6, 0, juce::jmax (0, w - 18 - whereW), h, juce::Justification::centredLeft, true);
+        g.drawText (lynx::utf8text::toJuce (e.text), 6, 0, juce::jmax (0, w - 18 - whereW), h, juce::Justification::centredLeft, true);
         g.setColour (theme::colour::textSecondary);
         g.setFont (small);
         g.drawText (where, w - 6 - whereW, 0, whereW, h, juce::Justification::centredRight, true);
@@ -219,8 +219,8 @@ private:
         for (int i = 0; i < (int) all.size() && (int) shown.size() < 300; ++i)
         {
             const auto& e = all[(std::size_t) i].entry;
-            if (q.isEmpty() || juce::String::fromUTF8 (e.text.c_str()).toLowerCase().contains (q) || juce::String (e.english).toLowerCase().contains (q)
-                || juce::String::fromUTF8 (e.where.c_str()).toLowerCase().contains (q))
+            if (q.isEmpty() || lynx::utf8text::toJuce (e.text).toLowerCase().contains (q) || juce::String (e.english).toLowerCase().contains (q)
+                || lynx::utf8text::toJuce (e.where).toLowerCase().contains (q))
                 shown.push_back (i);
         }
         results.updateContent();
@@ -238,7 +238,7 @@ private:
     }
     void showSlot()
     {
-        name.setText (juce::String::fromUTF8 (set().actions[(std::size_t) slot()].name.c_str()), juce::dontSendNotification);
+        name.setText (lynx::utf8text::toJuce (set().actions[(std::size_t) slot()].name), juce::dontSendNotification);
         steps.updateContent();
         steps.repaint();
         runButton.setEnabled (set().used (slot()));
@@ -321,7 +321,7 @@ std::unique_ptr<juce::Component> MainComponent::makeCustomActionsPanel()
         if (safe == nullptr)
             return juce::String (id);
         const auto item = safe->resolvePaletteEntry (id);
-        return item.entry.text.empty() ? juce::String (id) + " (" + tr ("not found") + ")" : juce::String::fromUTF8 (item.entry.text.c_str());
+        return item.entry.text.empty() ? juce::String (id) + " (" + tr ("not found") + ")" : lynx::utf8text::toJuce (item.entry.text);
     };
     host.run = [safe] (int slot) {
         if (safe != nullptr)

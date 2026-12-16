@@ -599,7 +599,7 @@
             bool listed = false, editor = false;
             for (const auto& item : items)
             {
-                listed = listed || (item.entry.id == "custom.1" && juce::String::fromUTF8 (item.entry.text.c_str()) == tr ("Custom: {0}", { "Keys on" }));
+                listed = listed || (item.entry.id == "custom.1" && lynx::utf8text::toJuce (item.entry.text) == tr ("Custom: {0}", { "Keys on" }));
                 editor = editor || item.entry.id == "customui:edit";
             }
             check ("3a8b63 the palette lists the custom action by its name and \"Custom actions...\"", listed && editor);
