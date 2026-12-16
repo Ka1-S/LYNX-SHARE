@@ -7929,7 +7929,7 @@ void MainComponent::rememberProjectView()
     projectviews::set (file, "playlist." + juce::String ((int) layoutStyle), playlist.viewState());
     if (detailView != nullptr)
         projectviews::set (file, "deviceScroll", detailView->chainScrollState());
-    projectviews::save(); // (only when a view changed)
+    projectviews::save (true); // (only when a view changed; round 190zo-D: off the message thread, an open calls this)
 }
 
 void MainComponent::restoreProjectView (const juce::File& project)
@@ -15512,7 +15512,10 @@ void MainComponent::locateRecent (const juce::File& file)
 void MainComponent::rememberRecent (const juce::File& file)
 {
     recent.addFile (file);
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("recentes.txt"), recent.toString());
+    // round 190zo-D: written off the message thread (the list in memory is what the menus read; the file is read at the
+    // next start). Its checked write flushes to the disk, and an open on a busy disk waited for that fsync behind the
+    // journal (190zo: jbd2_log_wait_commit on the message thread)
+    safewrite::replaceWithTextLater (PluginHost::settingsFolder().getChildFile ("recentes.txt"), recent.toString());
     menuItemsChanged();
 }
 

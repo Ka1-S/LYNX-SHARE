@@ -784,8 +784,14 @@ void cancelProjectLoad()
 void writeLoadLog()
 {
     const auto log = juce::File (PluginHost::settingsFolder()).getChildFile ("load.log");
-    // the last few opens, newest at the end
-    auto text = log.loadFileAsString();
+    // the last few opens, newest at the end. Round 190zo-D: kept in memory (read from the file once) and written on
+    // safewrite's writer thread: the open ends with no file write on the message thread (its fsync waited behind the
+    // journal on a busy disk)
+    static juce::String kept;
+    static bool read = false;
+    if (! std::exchange (read, true))
+        kept = log.loadFileAsString();
+    auto& text = kept;
     if (text.length() > 60000)
         text = text.substring (text.length() - 40000);
     text << juce::Time::getCurrentTime().toString (true, true) << "\n" << lynx::utf8text::toJuce (loadtrace::table());
@@ -802,6 +808,6 @@ void writeLoadLog()
         text << ", of them mapped " << use.stretchedMapped << " (" << mb (use.stretchedMappedBytes) << " MB, locked "
              << mb (SampleLibrary::lockedStretchedBytes()) << " MB)";
     text << ")\n\n";
-    safewrite::replaceWithText (log, text);
+    safewrite::replaceWithTextLater (log, text);
 }
 } // namespace lynx
