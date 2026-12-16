@@ -1369,8 +1369,10 @@ juce::File pcmTempFor (const juce::File& target)
     return target.getSiblingFile (target.getFileName() + "." + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()) + ".tmp");
 }
 
-// Round 190zo-C: the decoded copies written by this session reach the disk in the background, after the open (one batch
-// on the cache writer: its job waits until no project is opening, at most 30 s, then syncs every file queued by then).
+// Round 190zo-C: the decoded copies written by this session reach the disk in the background, well after the open: one
+// batch on a thread of its own (not the cache writer: its stretched copies must not wait) that waits until no project is
+// opening, then 30 s more (the system's own writeback has written most of it by then, so the fsync is cheap and does not
+// compete with the open's reads or the message thread's own small fsyncs), then syncs every file queued by then.
 // Linux / macOS: fsync. Windows keeps a mapped file open without write sharing, so a flush from here can't open it there:
 // the system's lazy writer writes it within seconds. Either way the next session checks each copy against its hash.
 std::mutex& syncLock()
@@ -1383,6 +1385,15 @@ std::vector<juce::File>& syncQueue()
     static std::vector<juce::File> files;
     return files;
 }
+juce::ThreadPool& pcmSyncer()
+{
+    static auto* pool = new juce::ThreadPool (juce::ThreadPoolOptions{}
+                                                  .withThreadName ("LYNX cache sync")
+                                                  .withNumberOfThreads (1)
+                                                  .withDesiredThreadPriority (juce::Thread::Priority::background));
+    return *pool;
+}
+
 void syncPcmLater (std::vector<juce::File> files)
 {
    #if JUCE_WINDOWS
@@ -1397,9 +1408,10 @@ void syncPcmLater (std::vector<juce::File> files)
     }
     if (! startJob)
         return;
-    cacheWriter().addJob ([] {
-        for (int i = 0; i < 300 && loadtrace::active(); ++i) // (at most 30 s)
+    pcmSyncer().addJob ([] {
+        for (int i = 0; i < 6000 && loadtrace::active(); ++i) // (the open first, at most 10 minutes)
             juce::Thread::sleep (100);
+        juce::Thread::sleep (30000);
         std::vector<juce::File> batch;
         {
             const std::scoped_lock l (syncLock());
