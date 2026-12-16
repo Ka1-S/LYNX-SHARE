@@ -15198,3 +15198,7 @@ countries: jp
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "接続したままのループバック向け: ラウンドトリップはドライバーが起動するたびに少し変わることがあります。デバイスを開いた 1 秒後にピング出力でクリック (とノイズ) を鳴らします。"
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "未計測: ドライバーは実際の遅延より小さく報告することが多く、テイクが数 ms 遅れて置かれることがあります。出力から入力へのケーブル (またはループバック) でラウンドトリップを計測してください。"
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL はどのデバイスでも使えますが、プログラムごとにデバイスを記憶します: 何も聞こえないときは \"ドライバー設定...\" を開き、そこでお使いのインターフェースをオンに (ほかはオフに) してください。"
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "非表示のプラグインを表示"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "ペン: ドラッグでカーブをフリーハンド描画  (Linux: Alt+ドラッグでウィンドウが動く場合は、ウィンドウマネージャーの移動キーを Super に設定)"

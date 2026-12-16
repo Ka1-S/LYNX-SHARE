@@ -102,18 +102,26 @@ bool PlaylistComponent::penModifier (bool lane, juce::ModifierKeys mods)
     return ! mods.isShiftDown() && (lane ? flmods::ctrl (mods) && ! mods.isAltDown() : mods.isAltDown() && ! flmods::ctrl (mods));
 }
 
+bool PlaylistComponent::penStartsAt (const CurveSpot& spot, juce::Point<int> p, juce::ModifierKeys mods) const
+{
+    const auto tool = tools.getTool();
+    const auto drawingTool = tool == EditTool::pencil || tool == EditTool::brush || tool == EditTool::lasso;
+    const auto lane = spot.track >= 0;
+    // (Alt+click on a point keeps deleting it, Alt+drag on it moves it without snap; Draw Mode draws in the lanes already)
+    return spot.valid() && drawingTool && penModifier (lane, mods) && spotPointAt (spot, p) < 0 && ! (lane && drawmode::isOn())
+           && (lane || automationHandleAt (spot.clip, p) < 0);
+}
+
 bool PlaylistComponent::pointMouseDown (const juce::MouseEvent& e, int)
 {
     const auto p = e.getPosition();
     const auto spot = e.mods.isLeftButtonDown() ? curveSpotAt (p) : CurveSpot {};
     const auto tool = tools.getTool();
-    const auto drawingTool = tool == EditTool::pencil || tool == EditTool::brush || tool == EditTool::lasso;
     const auto lane = spot.track >= 0;
     const auto onPoint = spot.valid() && spotPointAt (spot, p) >= 0;
 
-    // the pen (Alt+click on a point keeps deleting it; Draw Mode draws in the lanes already)
-    if (spot.valid() && drawingTool && penModifier (lane, e.mods) && ! onPoint && ! (lane && drawmode::isOn())
-        && (lane || automationHandleAt (spot.clip, p) < 0))
+    // the pen
+    if (penStartsAt (spot, p, e.mods))
     {
         clearPointSelection();
         pointSpot = spot;

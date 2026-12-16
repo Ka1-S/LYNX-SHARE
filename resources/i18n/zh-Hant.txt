@@ -15198,3 +15198,7 @@ countries: tw hk mo
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "適用於一直連接的環回：每次驅動程式啟動時往返延遲可能略有變化。在裝置開啟一秒後，在 Ping 輸出上播放咔嗒聲（和雜訊）。"
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "未測量：驅動程式回報的延時常常小於實際延時，因此錄音片段可能晚幾毫秒。請用從輸出到輸入的纜線（或環回）測量往返延遲。"
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL 適用於任何裝置，但會為每個程式記住其裝置：如果聽不到聲音，請開啟\"驅動程式設定...\"，在其中開啟你的音訊介面（並關閉其他裝置）。"
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "顯示隱藏的外掛"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "畫筆：拖曳徒手繪製曲線  （Linux：若 Alt+拖曳會移動視窗，請把視窗管理員的移動鍵設為 Super）"

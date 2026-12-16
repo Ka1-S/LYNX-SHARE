@@ -15198,3 +15198,7 @@ countries: ru by kz
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Для постоянно подключенной петли: круговая задержка может немного меняться при каждом запуске драйвера. Играет щелчки (и шум) на выходе пинга через секунду после открытия устройства."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Не измерено: драйверы часто сообщают меньшую задержку, чем есть, поэтому дубли могут ложиться на несколько мс позже. Измерьте круговую задержку кабелем (или петлей) с выхода на вход."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL работает с любым устройством, но запоминает устройство для каждой программы: если ничего не слышно, откройте \"Настройки драйвера...\" и включите там свой интерфейс (а остальные выключите)."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "Показать скрытые плагины"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Карандаш: перетаскивание рисует кривую от руки  (Linux: если Alt+перетаскивание двигает окно, назначьте Super клавишей перемещения в оконном менеджере)"

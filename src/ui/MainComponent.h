@@ -51,6 +51,7 @@
 #include "ui/ValueControl.h"
 #include "ui/Workspace.h"
 #include "ui/ActionSearch.h" // round 190nq (#228)
+#include "ui/StaleDrag.h" // issue #515 (round 190zn-B)
 
 namespace lynx
 {
@@ -1607,6 +1608,8 @@ private:
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { lastMs = juce::Time::getMillisecondCounterHiRes(); }
     };
     WorkInput workInput;
+    // issue #515 (round 190zn-B, ui/StaleDrag.h): on X11 a drag whose release the window manager took ends at once
+    ui::staledrag::Guard staleDragGuard;
     double workClockCheckedMs = 0.0;
     void workClockTick();
     std::unique_ptr<juce::Component> touchSuggestion;

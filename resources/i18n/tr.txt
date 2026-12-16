@@ -15198,3 +15198,7 @@ countries: tr
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Bağlı kalan bir loopback için: gidiş-dönüş, sürücü her başladığında biraz değişebilir. Aygıt açıldıktan bir saniye sonra ping çıkışında tıkları (ve gürültüyü) çalar."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Ölçülmedi: sürücüler genellikle gerçek gecikmeden daha azını bildirir, bu yüzden kayıtlar birkaç ms geç yerleşebilir. Gidiş-dönüşü bir çıkıştan bir girişe kablo (veya loopback) ile ölçün."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL her aygıtla çalışır, ancak her program için aygıtını hatırlar: hiçbir şey duymuyorsanız \"Sürücü ayarları...\" penceresini açın ve arayüzünüzü orada açın (diğerlerini kapatın)."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "Gizli plugin'leri göster"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Kalem: sürükle eğriyi serbest çizer  (Linux: Alt+sürükle pencereyi taşıyorsa, pencere yöneticisinin taşıma tuşunu Super yapın)"

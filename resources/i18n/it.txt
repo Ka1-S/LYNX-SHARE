@@ -15198,3 +15198,7 @@ countries: it ch sm
 "For a loopback that stays connected: the round trip can change a little each time a driver starts. Plays the clicks (and the noise) on the ping output a second after the device opens." = "Per un loopback che resta collegato: l'andata e ritorno può cambiare un po' a ogni avvio di un driver. Suona i clic (e il rumore) sull'uscita del ping un secondo dopo l'apertura del dispositivo."
 "Not measured: drivers often report less than the real delay, so takes can land a few ms late. Measure the round trip with a cable (or loopback) from an output to an input." = "Non misurato: i driver spesso dichiarano meno del ritardo reale, quindi le take possono finire qualche ms in ritardo. Misura l'andata e ritorno con un cavo (o loopback) da un'uscita a un ingresso."
 "ASIO4ALL works with any device, but it remembers its device for each program: if you hear nothing, open \"Driver settings...\" and switch your interface on there (and the others off)." = "ASIO4ALL funziona con qualsiasi dispositivo, ma ricorda il dispositivo per ogni programma: se non senti niente, apri \"Impostazioni del driver...\" e attiva lì la tua interfaccia (e disattiva le altre)."
+
+# round 190zn-B (issues #515, #516)
+"Show hidden plugins" = "Mostra i plugin nascosti"
+"Pen: drag draws the curve freehand  (Linux: if Alt+drag moves the window, set your window manager's move key to Super)" = "Penna: trascina disegna la curva a mano libera  (Linux: se Alt+trascina sposta la finestra, imposta Super come tasto di spostamento del window manager)"

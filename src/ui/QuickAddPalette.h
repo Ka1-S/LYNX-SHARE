@@ -2,6 +2,8 @@
 
 #include <functional>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -24,4 +26,21 @@ struct QuickAddTargets
 };
 
 std::unique_ptr<juce::Component> makeQuickAddPalette (AudioEngine& engine, QuickAddTargets targets);
+
+namespace quickadd
+{
+// Issue #516 (round 190zn-B): the palette's row menu (right-click: Favorite, Hide from the plugin lists, Rename..., Original
+// name, Show hidden plugins). The switch shows the hidden plugins dimmed, for this session (message thread).
+bool& showHiddenPlugins() noexcept;
+
+// (checks) the rows a palette shows for `search` (the search box is set to it), and a row's menu
+struct RowForTests
+{
+    juce::String name, detail;
+    std::string key;
+    bool hidden = false, recent = false;
+};
+std::vector<RowForTests> rowsForTests (juce::Component& palette, bool effectsList, const juce::String& search);
+juce::PopupMenu rowMenuForTests (juce::Component& palette, bool effectsList, int row);
+} // namespace quickadd
 } // namespace lynx
