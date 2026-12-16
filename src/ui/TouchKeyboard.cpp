@@ -1517,7 +1517,7 @@ public:
         const auto win = ! simpleLook;
         const auto padsOn = win && touchState().pads;
         // the window: FL's keyboard / pads pair first, then LYNX's Scale keys and Chord pad
-        const auto modeW = win ? 84 : 96;
+        const auto modeW = 96; // (ru "Клавиши гаммы" needs it)
         modeButtons[0].setBounds (bar.removeFromLeft (modeW));
         if (win)
             padsButton.setBounds (bar.removeFromLeft (modeW));
