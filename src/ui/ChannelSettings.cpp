@@ -1667,7 +1667,18 @@ public:
         return ui::captionroom::widen (box, layoutRect (item), getLocalBounds().toFloat(), 30.0f * f, 3.0f * f, j, [&] (auto&& visit) {
             for (const auto& other : layout->items)
                 if (&other != &item && conditionHolds (other))
-                    visit (layoutRect (other), other.type == plugui::Item::section);
+                {
+                    // (a neighbour's own caption reaches past its item: a fader's 16 units each side, a knob's at least 52 wide)
+                    auto extent = layoutRect (other);
+                    if (other.label != nullptr && (other.style & plugui::noCaption) == 0)
+                    {
+                        if (other.type == plugui::Item::vslider || other.type == plugui::Item::hslider)
+                            extent = extent.expanded (16.0f * f, 0.0f);
+                        else if (other.type == plugui::Item::knob)
+                            extent = extent.expanded (juce::jmax (0.0f, 52.0f * f - extent.getWidth()) * 0.5f, 0.0f);
+                    }
+                    visit (other.type == plugui::Item::section ? layoutRect (other) : extent, other.type == plugui::Item::section);
+                }
         });
     }
 
