@@ -29804,7 +29804,21 @@ private:
     // --editorcpu: one editor after another; each phase runs 2 s to settle and 8 s measured
     struct EditorCpuRun final : juce::Timer
     {
-        struct Case { lynx::EffectKind kind; const char* name; int type; bool demo; }; // type 0 native, 1 display-first, 2 Facet EQ
+        struct Case { lynx::EffectKind kind; const char* name; int type; bool demo; std::vector<std::pair<int, float>> params {}; }; // type 0 native, 1 display-first, 2 Facet EQ
+        // round 190zj: the frames the editor's window painted while measured (a frame counter over the editor: an idle
+        // editor paints none)
+        struct FrameCounter final : juce::Component
+        {
+            int frames = 0;
+            void paintOverChildren (juce::Graphics&) override { ++frames; }
+            void resized() override
+            {
+                if (auto* c = getChildComponent (0))
+                    c->setBounds (getLocalBounds());
+            }
+        };
+        FrameCounter* counter = nullptr;
+        int frames0 = 0;
         std::vector<Case> cases;
         std::size_t at = 0;
         int phase = 0;
@@ -29818,7 +29832,7 @@ private:
         void start()
         {
             engine = std::make_unique<lynx::AudioEngine> (false);
-            report << "editor\tmode\tcpu % of one core\n";
+            report << "editor\tmode\tcpu % of one core\tframes painted\n";
             open();
             startTimer (250);
         }
@@ -29832,6 +29846,8 @@ private:
             song.mixer[0].name = "Master";
             song.mixer[1].name = "Insert 1";
             song.mixer[1].effects.push_back (lynx::makeEffectSlot (c.kind));
+            for (const auto& [index, value] : c.params) // (round 190zj: e.g. Prism's EQ Three face)
+                song.mixer[1].effects.back().params[(std::size_t) index] = value;
             engine->setSong (std::move (song));
             engine->dispatchPendingMessages();
             lynx::setNativeEditorDemo (c.demo);
@@ -29839,7 +29855,12 @@ private:
                                                                                                    : lynx::makeNativeEffectEditor (*engine, 1, 0, 1.0f, 0);
             window = std::make_unique<juce::DocumentWindow> (juce::String ("LYNX editor CPU - ") + c.name, lynx::theme::colour::bg1, 0);
             window->setUsingNativeTitleBar (true);
-            window->setContentOwned (editor.release(), true);
+            auto frame = std::make_unique<FrameCounter>();
+            frame->setSize (editor->getWidth(), editor->getHeight());
+            frame->addAndMakeVisible (editor.release());
+            frame->resized();
+            counter = frame.get();
+            window->setContentOwned (frame.release(), true);
             const auto area = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
             window->setTopLeftPosition (area.getRight() - window->getWidth() - 8, area.getBottom() - window->getHeight() - 8);
             window->setVisible (true);
@@ -29849,12 +29870,13 @@ private:
         void timerCallback() override
         {
             const auto now = juce::Time::getMillisecondCounterHiRes();
-            if (phase == 0 && now - t0 > 2000.0) { phase = 1; t0 = now; c0 = lynx::processCpuSeconds(); return; }
+            if (phase == 0 && now - t0 > 2000.0) { phase = 1; t0 = now; c0 = lynx::processCpuSeconds(); frames0 = counter != nullptr ? counter->frames : 0; return; }
             if (phase == 1 && now - t0 > 8000.0)
             {
                 const auto cpu = (lynx::processCpuSeconds() - c0) / ((now - t0) * 0.001) * 100.0;
                 const auto& c = cases[at];
-                report << c.name << "\t" << (c.demo ? "animating" : "idle") << "\t" << juce::String (cpu, 2) << "\n";
+                report << c.name << "\t" << (c.demo ? "animating" : "idle") << "\t" << juce::String (cpu, 2) << "\t"
+                       << juce::String (counter != nullptr ? counter->frames - frames0 : -1) << "\n";
                 ++at;
                 open();
             }
@@ -29874,6 +29896,17 @@ private:
                                                                   { K::epochVerb, "Epoch Verb", 0, demo }, { K::glowLeveler, "Glow Leveler", 0, demo },
                                                                   { K::fruityLimiter, "Fruity Limiter", 0, demo }, { K::lynxTune, "LYNX Tune", 0, demo } })
                 editorCpu->cases.push_back (c);
+        // round 190zj: LYNX_EDITORCPU_SET=190zj: the round's changed editors instead (Distructor's module pages, Vocodex's
+        // ruler, Gross Beat, Prism's EQ Three face), idle and animating
+        if (juce::SystemStats::getEnvironmentVariable ("LYNX_EDITORCPU_SET", {}) == "190zj")
+        {
+            editorCpu->cases.clear();
+            for (const auto demo : { false, true })
+                for (const auto& c : std::vector<EditorCpuRun::Case> { { K::distructor, "Distructor", 0, demo }, { K::vocodex, "Vocodex", 0, demo },
+                                                                      { K::grossBeat, "Gross Beat", 0, demo },
+                                                                      { K::prismMultiband, "Prism Multiband (EQ Three face)", 1, demo, { { lynx::dyn::prism::eqThreeFace, 1.0f } } } })
+                    editorCpu->cases.push_back (c);
+        }
         editorCpu->done = [this] { juce::MessageManager::callAsync ([this] { editorCpu.reset(); quit(); }); };
         editorCpu->start();
     }
