@@ -27,6 +27,15 @@ struct Host
     std::function<void (const juce::String& path)> open;
     std::function<void()> newProject;            // the New project dialog
     std::function<void (int)> newFromTemplate;   // an index into `templates`
+    // Round 190zg-A (audit C-startPage 379581): FL's task starters under "New project..." (FL 2026's Welcome window: Launch
+    // Loop Starter, Create a chord progression, Remix a song, Record Audio [190ob raw/s01-flstart.png]), each a title and
+    // FL's line; `run` starts it (the page has closed by then). Empty: none shown.
+    struct Task
+    {
+        juce::String name, detail;
+        std::function<void()> run;
+    };
+    std::vector<Task> tasks;
     // issue #418 (round 190vm): the user's order of the templates (their names; empty: the list's own). `saveOrder` keeps a
     // new one (null: the order lasts while the page is open: shots, tests)
     std::vector<std::string> templateOrder;
@@ -55,6 +64,9 @@ void selectRowForSnapshot (juce::Component& cardOrOverlay, int row);
 // issue #418: the template rows' names as shown, and a move of row `from` to `to` (rows of the templates, 0 = the first
 // template under "New project...") as a drag or the row's menu makes it
 juce::StringArray templateRowsForSnapshot (juce::Component& cardOrOverlay);
+// round 190zg-A: the rows of "Start a new project" as shown (New project..., the task starters, the templates) and a click on one
+juce::StringArray startRowsForSnapshot (juce::Component& cardOrOverlay);
+void clickStartRowForSnapshot (juce::Component& cardOrOverlay, int row);
 void moveTemplateForSnapshot (juce::Component& cardOrOverlay, int from, int to);
 bool openSelectedForSnapshot (juce::Component& cardOrOverlay); // as Enter
 juce::TextEditor* searchBoxForSnapshot (juce::Component& cardOrOverlay);

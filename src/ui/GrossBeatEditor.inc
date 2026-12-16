@@ -1792,17 +1792,47 @@
                     g.strokePath (line, juce::PathStrokeType (1.0f * s));
                 }
                 const auto named = ! slot.name.empty();
+                const auto name = named ? lynx::utf8text::toJuce (slot.name) : juce::String (i + 1);
                 g.setFont (font (juce::jmax (7.0f, 8.5f * s), isSel));
+                // round 190zg: a name too long for one line at the smallest size takes two lines where the cell has them
+                // ("Stutter into reverse", "Half speed last beat" ended in "…" at 100 %)
+                const auto minH = juce::jmax (6.5f, 7.0f * s), textW = cell.getWidth() - 6.0f * s;
+                const auto twoLines = named && name.containsChar (' ') && cell.getHeight() >= 2.0f * minH + 2.0f * s
+                                      && juce::GlyphArrangement::getStringWidth (g.getCurrentFont().withHeight (minH), name) > textW;
+                juce::StringArray lines;
+                if (twoLines) // the break nearest the middle
+                {
+                    auto best = -1;
+                    for (int at = name.indexOfChar (' '); at > 0; at = name.indexOfChar (at + 1, ' '))
+                        if (best < 0 || std::abs (at * 2 - name.length()) < std::abs (best * 2 - name.length()))
+                            best = at;
+                    lines.add (name.substring (0, best).trim());
+                    lines.add (name.substring (best + 1).trim());
+                    auto f = g.getCurrentFont().withHeight (juce::jmax (minH, juce::jmin (g.getCurrentFont().getHeight(), (cell.getHeight() - 2.0f * s) * 0.5f)));
+                    while (f.getHeight() > minH && juce::jmax (juce::GlyphArrangement::getStringWidth (f, lines[0]), juce::GlyphArrangement::getStringWidth (f, lines[1])) > textW)
+                        f = f.withHeight (juce::jmax (minH, f.getHeight() - 0.5f));
+                    g.setFont (f);
+                }
                 if (named && ! flat) // a dark backing keeps the name readable over the thumbnail
                 {
-                    const auto tw = juce::jmin (cell.getWidth() - 4.0f * s, (float) juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), lynx::utf8text::toJuce (slot.name)) + 6.0f * s);
+                    auto widest = 0.0f;
+                    for (const auto& l : twoLines ? lines : juce::StringArray { name })
+                        widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), l));
+                    const auto tw = juce::jmin (cell.getWidth() - 4.0f * s, widest + 6.0f * s);
+                    const auto th = twoLines ? g.getCurrentFont().getHeight() * 2.0f + 3.0f * s : 11.0f * s;
                     g.setColour (colour::bg0.withAlpha (0.62f));
-                    g.fillRoundedRectangle (juce::Rectangle<float> (tw, 11.0f * s).withCentre (cell.getCentre()), 2.0f * s);
+                    g.fillRoundedRectangle (juce::Rectangle<float> (tw, th).withCentre (cell.getCentre()), 2.0f * s);
                 }
                 g.setColour (isSel ? colour::textPrimary : named ? colour::textPrimary.withAlpha (0.85f) : colour::textDisabled);
-                // round 190yz (B-GrossBeat 3754e8): the font shrinks to 7 px before any "…" (FL's own bank has short names)
-                ui::drawFittingText (g, named ? lynx::utf8text::toJuce (slot.name) : juce::String (i + 1), cell.reduced (3.0f * s, 0.0f),
-                                     juce::Justification::centred, g.getCurrentFont(), juce::jmax (6.5f, 7.0f * s));
+                if (twoLines)
+                {
+                    const auto lineH = g.getCurrentFont().getHeight();
+                    const auto block = juce::Rectangle<float> (textW, lineH * 2.0f).withCentre (cell.getCentre());
+                    g.drawText (lines[0], block.withHeight (lineH), juce::Justification::centred, true);
+                    g.drawText (lines[1], block.withTrimmedTop (lineH), juce::Justification::centred, true);
+                }
+                else // round 190yz (B-GrossBeat 3754e8): the font shrinks to 7 px before any "…" (FL's own bank has short names)
+                    ui::drawFittingText (g, name, cell.reduced (3.0f * s, 0.0f), juce::Justification::centred, g.getCurrentFont(), minH);
                 if (isSel || (gbLive.playing && i == gbLive.queued[(std::size_t) k])) // (FL: "rectangle = queued for playback")
                 {
                     g.setColour (colour);

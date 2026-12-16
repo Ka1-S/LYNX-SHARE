@@ -126,7 +126,7 @@ ToolStrip::ToolStrip (bool includeSlip)
         button->setFlat (true);
         button->setWantsKeyboardFocus (false);
         button->setMouseClickGrabsKeyboardFocus (false);
-        button->setOnColour (theme::colour::accent.withAlpha (0.3f)); // round 170e3: the tool in use reads at once
+        button->setOnColour (theme::colour::accent.withAlpha (theme::alpha::fill)); // round 170e3: the tool in use reads at once
         button->setIconColourWhenOn (theme::colour::accentHover);
         setKeyTip (*button, info, juce::String::charToString ((juce::juce_wchar) info.key));
         button->setToggleState (info.tool == tool, juce::dontSendNotification);
@@ -151,7 +151,7 @@ ToolStrip::ToolStrip (bool includeSlip)
     moreButton.setFlat (true);
     moreButton.setWantsKeyboardFocus (false);
     moreButton.setMouseClickGrabsKeyboardFocus (false);
-    moreButton.setOnColour (theme::colour::accent.withAlpha (0.3f));
+    moreButton.setOnColour (theme::colour::accent.withAlpha (theme::alpha::fill));
     moreButton.setIconColourWhenOn (theme::colour::accentHover);
     moreButton.setTooltip (tr ("More tools"));
     moreButton.setComponentID ("moreTools"); // (rollup 190yj: the Tools guide's Show me rings it for a tool the short set hides)
@@ -165,7 +165,7 @@ ToolStrip::ToolStrip (bool includeSlip)
     razorButton.setClickingTogglesState (true);
     razorButton.setWantsKeyboardFocus (false);
     razorButton.setMouseClickGrabsKeyboardFocus (false);
-    razorButton.setOnColour (theme::colour::accent.withAlpha (0.3f));
+    razorButton.setOnColour (theme::colour::accent.withAlpha (theme::alpha::fill));
     razorButton.setIconColourWhenOn (theme::colour::accentHover);
     razorButton.setTooltip (tr ("Razor edits") + "\n" + tr ("On: a drag over the tracks draws a range (clips and automation), whatever the tool; drag inside it to move it, Ctrl+drag to copy it, Delete to clear it"));
     ui::setQuickTip (razorButton, tr ("Razor edits"), {});

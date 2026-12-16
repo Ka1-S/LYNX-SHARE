@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/CrossClipboard.h" // (round 190yv: the paste preview keeps an incoming payload)
+#include "ui/AccessibilityLynx.h" // (round 190zg-b, K-a11yScreenReader d5a8e4)
 #include "ui/MenuKey.h" // (round 190yv, a11yKeyboard 4d044a)
 #include "ui/DragSongWatch.h"
 #include "ui/WheelScrollBar.h" // (issue #336)
@@ -99,6 +100,13 @@ class PlaylistComponent final : public juce::Component,
 {
 public:
     bool openContextMenuFromKeyboard() override; // round 190yv (4d044a): the first selected clip's menu, at the clip
+    juce::PopupMenu contextMenuForPalette (juce::String& title) override; // round 190zg-b (8571de): that menu, for the palette
+    // round 190zg-b (K-a11yScreenReader d5a8e4; ui/PlaylistAccessibility190zg.inc): the track headers' stand-ins for a screen
+    // reader, made only once one asks for the Playlist
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
+    bool a11yOn = false;
+    std::vector<std::unique_ptr<a11y::Proxy>> a11yTracks;
+    void syncA11yTracks();
     // What the pencil paints (chosen in the Picker): the current pattern, an audio clip or an automation clip.
     struct Brush
     {
@@ -398,6 +406,9 @@ public:
     // Round 190vt (QW-F2, FL's Patterns › Select in playlist): every clip of these patterns becomes the selection (none: nothing
     // selected). Returns how many.
     int selectPatternClips (const std::vector<int>& patterns);
+    // round 190zg (FL's channel menu from the Playlist picker, "Select in playlist"): the audio clips of `channel` selected;
+    // `zoom` (Shift held): zoomed on too. Returns how many clips.
+    int selectChannelClips (int channel, bool zoom);
     // Round 190vt (QW-F7): the regions of audio clip `index`'s file, as Select region lists them (ticks of the played part)
     std::vector<flclipmenu::ClipWindow> regionWindowsOf (int index) const;
     // Round 190vt (QW-L2): Live's H, "Optimize Arrangement Height" — every track in use (up to the last with a clip or a header
@@ -896,6 +907,8 @@ private:
     void paintLiveDropText (juce::Graphics& g, juce::Rectangle<int> grid); // round 190yv (83dd16, PlaylistLiveDrop190yv.inc)
 public:
     juce::Rectangle<int> liveDropTextAreaForCheck() const;
+    int liveTrackRows() const; // round 190zg-A (572c2e): rows of a typed set in Live's look (-1: FL's rule; PlaylistLiveRows190zg.inc)
+    int meteredInsertForCheck (int track) const { return meteredInsertOf (track); } // round 190zg-A (83dd16)
 private:
     // Round 190pb (rollup 0.1.31 step-5 paint regression: Patience's Clip-launch arrangement +72 % instructions a frame):
     // each envelope lane's drawing worked out once for the grid's whole width and kept while nothing it shows changes (the

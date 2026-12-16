@@ -80,7 +80,7 @@ inline void paintFrame (juce::Graphics& g, juce::Rectangle<float> card, Kind kin
     g.fillPath (shape);
     if (kind == Kind::coach)
     {
-        g.setColour (accent.withAlpha (0.7f));
+        g.setColour (accent.withAlpha (theme::alpha::bold));
         g.drawRoundedRectangle (card.reduced (0.5f), corner, 1.2f);
         return;
     }
@@ -178,7 +178,7 @@ inline void paintSentence (juce::Graphics& g, juce::Rectangle<int> area, const j
         g.setColour (tint.withAlpha (0.16f));
         g.fillEllipse (box);
         g.setColour (tint);
-        g.setFont (theme::font (18.0f, true));
+        g.setFont (theme::font (theme::px (18.0f), true));
         g.drawText (icon == juce::MessageBoxIconType::QuestionIcon ? "?" : icon == juce::MessageBoxIconType::InfoIcon ? "i" : "!", box,
                     juce::Justification::centred);
         // a one-line sentence sits on the sign's middle
@@ -690,6 +690,22 @@ public:
         juce::AlertWindow::addCustomComponent (component);
         relayout();
     }
+    // Round 190zg-c (audit K-errors 992535): a "Help" link at the left of the button row that opens `url` (a wiki page
+    // about this message) and leaves the box open; `open` opens the link (ui/OpenLink.h's openWebLink, given by the caller
+    // so this header needs no network code)
+    void addHelpLink (const juce::String& caption, const juce::String& tooltip, std::function<void()> open)
+    {
+        helpLink = std::make_unique<juce::TextButton> (caption);
+        helpLink->setComponentID ("dialog.help");
+        helpLink->setTooltip (tooltip);
+        helpLink->setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+        helpLink->setColour (juce::TextButton::textColourOffId, theme::colour::info);
+        helpLink->onClick = std::move (open);
+        helpLink->setWantsKeyboardFocus (true);
+        addAndMakeVisible (*helpLink);
+        relayout();
+    }
+    juce::Button* helpLinkForChecks() const noexcept { return helpLink.get(); }
 
     // Sizes and places everything (it keeps its centre once shown). The add* calls do it; call it after resizing a part.
     void relayout()
@@ -701,7 +717,7 @@ public:
         juce::Component* accessLabel = nullptr;
         for (auto* c : getChildren())
         {
-            if (isAlertButton (c) || scroll.owns (c))
+            if (isAlertButton (c) || scroll.owns (c) || c == helpLink.get())
                 continue;
             if (dynamic_cast<juce::Label*> (c) != nullptr && ! isCustom (c))
                 accessLabel = c; // (AlertWindow's invisible message label, for screen readers)
@@ -738,6 +754,11 @@ public:
             const auto text = juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), b->getButtonText());
             b->setSize (juce::jmax (minButtonWidth, (int) std::ceil (text) + 32), buttonHeight);
             rowWidth += b->getWidth() + buttonGap;
+        }
+        if (helpLink != nullptr) // (round 190zg-c: the Help link at the row's left)
+        {
+            helpLink->setSize ((int) std::ceil (juce::GlyphArrangement::getStringWidth (theme::font (theme::type::body), helpLink->getButtonText())) + 16, buttonHeight);
+            rowWidth += helpLink->getWidth() + buttonGap;
         }
         width = juce::jmax (width, rowWidth + 2 * padding);
         for (auto* c : parts)
@@ -902,7 +923,9 @@ private:
             (*it)->setTopLeftPosition (x, height - 20 - buttonHeight);
             x -= buttonGap;
         }
-        const auto limit = buttonRow.empty() ? height - 20 : height - 20 - buttonHeight - 8;
+        if (helpLink != nullptr)
+            helpLink->setTopLeftPosition (padding - 8, height - 20 - buttonHeight);
+        const auto limit = buttonRow.empty() && helpLink == nullptr ? height - 20 : height - 20 - buttonHeight - 8;
         scroll.fit (*this, scrollParts, titleRowHeight + 1, contentBottom, limit, [this] (juce::Graphics& g) {
             paintContent (g, { 1, titleRowHeight + 1 }); // (the parts are in the scrolling area's content: x 1, y under the title row)
         });
@@ -951,6 +974,7 @@ private:
     std::vector<juce::Component*> scrollParts; // (the parts relayout placed)
     int contentBottom = 0;
     bool laidOut = false;
+    std::unique_ptr<juce::TextButton> helpLink; // (round 190zg-c)
     ContentScroll scroll; // (declared last: destroyed first, its parts go back to the window)
 };
 } // namespace lynx::ui::dialog

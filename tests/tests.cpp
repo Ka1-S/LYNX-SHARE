@@ -18595,3 +18595,5 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Transport190zjTests.inc" // round 190zj (190zf's D7 b): the rack makes only the transport calls an engine reads
 #include "Formats190zjTests.inc" // round 190zj: Live Utility's Bass Mono / wide widths on the Utility's Live controls (.als import / export)
 #include "Dspq190zjTests.inc" // round 190zj (sub-round dspq): DX10 FL calls, Patcher generator gains (revision 21)
+#include "Keys190zgbTests.inc" // round 190zg-b (0.1.35 UX part 3, keys and accessibility): Audio editor / Tracker keys in the key map
+#include "Look190zgTests.inc" // round 190zg-c (0.1.35 UX part 3, the look): Text size for literal sizes, colour-blind state pairs, theme fixes kept by tests

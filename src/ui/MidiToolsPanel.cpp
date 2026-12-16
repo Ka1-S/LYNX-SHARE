@@ -476,7 +476,7 @@ public:
     {
         g.setColour (colour::bg0);
         g.fillRect (getLocalBounds());
-        g.setColour (colour::accent.withAlpha (0.6f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::line));
         g.drawRect (getLocalBounds());
         juce::Path line;
         for (int i = 0; i < midigen::ShapeOptions::levelCount; ++i)

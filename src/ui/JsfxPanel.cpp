@@ -41,12 +41,12 @@ public:
             // (a bar with its value written inside it, editable by a double-click on the text... as the generic panel)
             bar = std::make_unique<juce::Slider> (juce::Slider::LinearBar, juce::Slider::TextBoxLeft);
             bar->setRange (0.0, 1.0, 0.0);
-            bar->setColour (juce::Slider::trackColourId, accent.withAlpha (0.45f));
+            bar->setColour (juce::Slider::trackColourId, accent.withAlpha (theme::alpha::half));
             bar->setColour (juce::Slider::backgroundColourId, bg0);
             bar->setColour (juce::Slider::textBoxTextColourId, textPrimary);
             bar->setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
             bar->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-            bar->setColour (juce::Slider::textBoxHighlightColourId, accent.withAlpha (0.4f));
+            bar->setColour (juce::Slider::textBoxHighlightColourId, accent.withAlpha (theme::alpha::half));
             bar->setTextValueSuffix ({});
             bar->textFromValueFunction = [this] (double v) { return parameter.getText ((float) v, 32); };
             bar->valueFromTextFunction = [this] (const juce::String& t) { return (double) parameter.getValueForText (t); };

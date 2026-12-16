@@ -5,6 +5,7 @@
 
 #include "engine/AudioEngine.h"
 #include "ui/FlMods.h" // (issue #393: FL's Ctrl role, ⌘ on a Mac, as the texts say)
+#include "ui/AccessibilityLynx.h" // (round 190zg-b, K-a11yScreenReader d5a8e4)
 #include "ui/AutomationUi.h"
 #include "ui/I18n.h"
 #include "ui/LiveLook.h"
@@ -124,6 +125,18 @@ public:
             ui::flashValueTip (*this, getLocalBounds(), spec.text (getter()));
             repaint();
         }
+    }
+
+    // round 190zg-b (K-a11yScreenReader d5a8e4): a screen reader reads a slider: its name, its value as the hint shows it
+    // ("78%"), its range; it sets it as a drag does, and opens its menu
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        a11y::Spec s;
+        s.role = juce::AccessibilityRole::slider;
+        s.title = [this] { return spec.name; };
+        s.value = a11y::Value::of (spec, getter, [this] (double v) { setter (v); repaint(); });
+        s.showMenu = [this] { ui::showValueMenu (*this, engine, spec, getter(), setter); };
+        return std::make_unique<a11y::Handler> (*this, s);
     }
 
     juce::String shortName;

@@ -27,6 +27,10 @@
     void runPerTabShot259 (const juce::String& prefix, const juce::StringArray& pluginFiles)
     {
         using namespace lynx;
+        // round 190zg: LYNX's look, as the app's windows have it: without it the shots drew JUCE's own title bar (the name
+        // under the ▸ menu and the gear, "Kin⚙5 (Master)", in one tone) and JUCE's larger box texts ("M...", "Out only
+        // (no bleedi...")
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         struct State
         {
             juce::String prefix;
@@ -443,6 +447,7 @@
             juce::File (shot::fileName (st->prefix + "-state.txt")).replaceWithText ("done");
             st->engine.reset();
             st->steps.clear(); // (round 190rf, LeakSanitizer: the steps hold `st`)
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
             setApplicationReturnValue (st->ok ? 0 : 1);
             quit();
         };

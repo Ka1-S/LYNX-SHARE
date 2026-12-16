@@ -31,6 +31,7 @@
 #include "ui/ChannelRackComponent.h"
 #include "ui/PianoRollComponent.h"
 #include "ui/MixerComponent.h"
+#include "ui/RackNameGrip.h" // (round 190zg-b)
 #include "ui/DetailView.h"
 #include "ui/PlaylistComponent.h"
 #include "ui/RoutingCablesView.h" // round 190sw (issue #292)
@@ -150,6 +151,9 @@ public:
     // View › Reset layout: the default window layout, then the layout style's own panels (applyStyleDefaultPanels)
     void resetLayoutForStyle();
     void startNewProjectForSnapshot (Song song) { startNewProject (std::move (song), {}); } // (round 190oj: File › New's path)
+    void runStartTask (int task); // round 190zg-A (C-startPage 379581): FL's task starters, 0..3 (MainOnboarding.cpp)
+    void chooseSongToRemix();     // (its Remix a song: Browse...)
+    bool pickerHiddenIn (layoutstyle::Style style) const; // round 190zg-A (c9b8d2): FL's Picker panel only in the Pattern layout
     // The Clip-launch workflow's layout (round 181a): the clip grid beside the Playlist, or flipped. Nothing exists until
     // it is first turned on. Moves panels only; the project does not change, except that it gets an (empty) grid.
     void setClipLaunchWorkflow (bool on, bool swapLayout = true) { setLayoutStyle (on ? layoutstyle::Style::clipLaunch : layoutstyle::Style::pattern, swapLayout); }
@@ -503,6 +507,7 @@ private:
     // its action (and leaves it pinned) instead of running it
     void showActionSearch (bool pinPick = false);
     std::vector<PaletteItem> commandPaletteItems(); // round 190on (P2): what the command palette lists
+    void addContextMenusToPalette (std::vector<PaletteItem>& items); // round 190zg-b (K-a11yKeyboard 8571de)
     double lastPaletteOpenMs = 0.0;                 // (how long the last open took: --snapshot)
     bool indexingMenusForPalette = false;           // (getMenuForIndex leaves the Add menu's generator tree out meanwhile)
 public:
@@ -703,6 +708,9 @@ private:
     juce::Rectangle<int> modeArea; // the Pattern / Song switch (painted as one control) // a narrow window: four recording switches per row (round 170e3)
     void applyIconSizing (toolbarlayout::IconSize size);
     void setToolbarLayout (const toolbarlayout::Layout& layout, bool save = true);
+    // round 190zg-c (K-scaling 599de9): the one-time Interface size hint for a 4K or a small screen (ui/ScaleHint190zg.inc);
+    // `force`: shown whatever was shown before and in any mode (checks)
+    void offerInterfaceSize (bool force = false);
     // Settings › Link › Show Link Toggle (round 190gl): shows / hides the toolbar's Link toggle (from then on by hand)
     void showLinkToggle (bool on);
     double shownLinkTempo = 0.0; // (round 190gl) the Link tempo the tempo display last drew
@@ -1162,6 +1170,7 @@ private:
         void resized() override { if (layout) layout(); }
     };
     RackTitleTools rackTitleTools;
+    ui::RackNameGrip rackNameGrip { rack, [this] { saveUiSettings(); } }; // round 190zg-b (rack-0183): FL's splitter after the filter box
     FilterBox rackFilterBox;
     IconButton rackGraphButton { "rackGraph", Icon::graph };
     IconButton rackPianoRollButton { "rackPianoRoll", Icon::pianoRoll };
@@ -1171,7 +1180,7 @@ private:
     static constexpr int rackPatternSelectorWidth = 132;
     static constexpr int rackLengthBoxWidth = 40;
     static constexpr int rackFilterBoxWidth = 108;
-    static constexpr int rackTitleToolsWidth = rackPatternSelectorWidth + 6 + rackFilterBoxWidth + 4 + 26 + 4 + rackLengthBoxWidth + 4 + 24 + 4 + 24 + 4 + 24 + 4 + 24 + 4 + 24;
+    static constexpr int rackTitleToolsWidth = rackPatternSelectorWidth + 6 + rackFilterBoxWidth + 4 + ui::RackNameGrip::width + 4 + 26 + 4 + rackLengthBoxWidth + 4 + 24 + 4 + 24 + 4 + 24 + 4 + 24 + 4 + 24;
     // one icon per workspace panel (F5..F9): click toggles, right-click shows it maximized
     std::array<IconButton, workspace::panelCount> panelButtons { IconButton { "playlistPanel", Icon::playlist },
                                                                  IconButton { "rackPanel", Icon::channelRack },

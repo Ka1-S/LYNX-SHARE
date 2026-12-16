@@ -14,6 +14,7 @@
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <optional>
 #include <vector>
 
@@ -25,6 +26,9 @@
 namespace lynx
 {
 class AudioEngine;
+
+// round 190zg-b: a Tracker key-map action from the command palette: the focused Tracker, else the one used last while it shows
+bool trackerKeyAction (const std::string& actionId);
 
 class TrackerComponent final : public juce::Component, public ui::ContextMenuTarget, private juce::ChangeListener, private juce::ScrollBar::Listener
 {
@@ -99,6 +103,10 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
     bool keyPressed (const juce::KeyPress& key) override;
+    // round 190zg-b (C-tracker 0ab5c1): a "tracker.*" key-map action (core/KeyMap.cpp, context tracker); false when there is
+    // nothing to act on. lastActive: the Tracker clicked or typed in last (the command palette's target when none has focus).
+    bool runKeyAction (const std::string& actionId);
+    static inline TrackerComponent* lastActive = nullptr;
     bool keyStateChanged (bool isKeyDown) override;
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseDrag (const juce::MouseEvent& e) override;

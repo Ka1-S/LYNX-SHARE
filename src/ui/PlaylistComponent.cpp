@@ -2300,6 +2300,8 @@ int PlaylistComponent::numTracks() const
 {
     if (paintNumTracks >= 0) // (round 190sz: inside paint())
         return paintNumTracks;
+    if (const auto live = liveTrackRows(); live > 0) // round 190zg-A (572c2e): Live's look shows the set's own tracks
+        return live;
     int highest = 0;
 
     for (const auto& c : engine.getSong().playlist)
@@ -2397,6 +2399,7 @@ void PlaylistComponent::setTitleBarInsets (int left, int right)
 
 void PlaylistComponent::resized()
 {
+    syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateHeaderWidth(); // (round 190ig: the header width follows the layout style)
     updateDropLaneProbe();
     const auto h = toolbarHeight - 6;
@@ -4017,7 +4020,7 @@ void PlaylistComponent::paintBody (juce::Graphics& g)
             const auto lane = juce::Rectangle<float> ((float) grid.getX() + 6.5f, (float) y + 4.5f, (float) grid.getWidth() - 13.0f, (float) h - 9.0f);
             if (dropLaneHot)
             {
-                g.setColour (colour::accent.withAlpha (0.08f));
+                g.setColour (colour::accent.withAlpha (theme::alpha::faint));
                 g.fillRoundedRectangle (lane, radius::lg);
             }
             juce::Path outline;
@@ -4467,7 +4470,7 @@ void PlaylistComponent::paintOverChildren (juce::Graphics& g)
         const auto range = juce::Rectangle<float> (x0, (float) trackToY (swipeLane), x1 - x0, (float) heightOf (swipeLane));
         const juce::Graphics::ScopedSaveState keep (g);
         g.reduceClipRegion (gridArea());
-        g.setColour (theme::colour::accent.withAlpha (0.28f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::tint));
         g.fillRect (range);
         g.setColour (theme::colour::accent);
         g.drawRect (range, 1.0f);
@@ -5687,7 +5690,7 @@ bool PlaylistComponent::dragOutToClipGrid (const juce::MouseEvent& e)
     juce::Image image (juce::Image::ARGB, 96, 22, true);
     {
         juce::Graphics g (image);
-        g.setColour (theme::colour::accent.withAlpha (0.85f));
+        g.setColour (theme::colour::accent.withAlpha (theme::alpha::strong));
         g.fillRoundedRectangle (image.getBounds().toFloat().reduced (1.0f), 3.0f);
     }
     container->startDragging (playlistClipDragDescription (dragClip, dragClip >= 0 && dragClip < (int) engine.getSong().playlist.size()
@@ -10754,6 +10757,20 @@ int PlaylistComponent::selectPatternClips (const std::vector<int>& patterns)
     return (int) found.size();
 }
 
+int PlaylistComponent::selectChannelClips (int channel, bool zoom)
+{
+    std::vector<int> found;
+    const auto& song = engine.getSong();
+    for (int i = 0; i < (int) song.playlist.size(); ++i)
+        if (const auto& c = song.playlist[(std::size_t) i]; c.kind == ClipKind::audio && c.channel == channel)
+            found.push_back (i);
+    setSelection (found);
+    if (zoom && ! found.empty())
+        runAction ("playlist.zoomSelection");
+    repaint();
+    return (int) found.size();
+}
+
 void PlaylistComponent::selectBySelectedSource()
 {
     const auto found = clipops::clipsOfSource (engine.getSong(), makeBrushClip (0, 0));
@@ -11272,7 +11289,7 @@ juce::String PlaylistComponent::routeHintFor (const Song& song, int track)
 
 bool PlaylistComponent::linkedHeaders() const
 {
-    return ! simpleHeaders && engine.getSong().linkTracksToMixer;
+    return ! simpleHeaders && ! liveArrangeLook() && engine.getSong().linkTracksToMixer; // (round 190zg-A, 7baa59: Live's headers in Live's look)
 }
 
 void PlaylistComponent::updateHeaderWidth()
@@ -19002,6 +19019,7 @@ void PlaylistComponent::scrollBarMoved (juce::ScrollBar* bar, double start)
 
 void PlaylistComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    syncA11yTracks(); // (round 190zg-b: only with a screen reader)
     updateDropLaneProbe();
     if (routecables::on && onCablesStale) // round 190sw (#292): a route changed in the Mixer
         onCablesStale();
@@ -19395,7 +19413,7 @@ int PlaylistComponent::meteredInsertOf (int track) const
     trackmodes::HeaderOptions o;
     o.audioControls = showAudioTrackControls;
     o.audioLevels = showAudioTrackLevels;
-    o.instrumentLevels = showInstrumentTrackLevels;
+    o.instrumentLevels = showInstrumentTrackLevels || (showAudioTrackLevels && liveHeaders()); // round 190zg-A (83dd16): Live meters every track
     if (noteedit::isFoldedAway (engine.getSong(), track))
         return -1;
     return trackmodes::meteredInsert (engine.getSong(), track, o);
@@ -19586,9 +19604,9 @@ void PlaylistComponent::paintLiveRecording (juce::Graphics& g)
         const auto r = liveBounds (live.track, (double) live.from, (double) live.to);
         if (r.isEmpty() || ! r.intersects (visible))
             return;
-        g.setColour (colour::accent.withAlpha (0.10f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::faint));
         g.fillRoundedRectangle (r, radius::sm);
-        g.setColour (colour::accent.withAlpha (0.85f));
+        g.setColour (colour::accent.withAlpha (theme::alpha::strong));
         g.drawRoundedRectangle (r.reduced (0.5f), radius::sm, 1.5f);
         if (live.held.empty() || live.pattern < 0 || live.pattern >= (int) song.patterns.size())
             return;
@@ -20507,7 +20525,7 @@ void PatternPicker::paint (juce::Graphics& g)
                 g.fillPath (tri);
                 const auto toggle = groupSwitchBounds (i);
                 const auto shown = trackclips::shownInSelector();
-                g.setColour (shown ? colour::accent.withAlpha (0.35f) : colour::bg2);
+                g.setColour (shown ? colour::accent.withAlpha (theme::alpha::fill) : colour::bg2);
                 g.fillRoundedRectangle (toggle.toFloat(), radius::sm);
                 g.setColour (shown ? colour::accent : colour::border);
                 g.drawRoundedRectangle (toggle.toFloat().reduced (0.5f), radius::sm, 1.0f);
@@ -20568,7 +20586,7 @@ void PatternPicker::paint (juce::Graphics& g)
 
             if (row.kind == ClipKind::pattern && picked.contains (row.index) && picked.items.size() > 1) // picked with others
             {
-                g.setColour (colour::accent.withAlpha (0.8f));
+                g.setColour (colour::accent.withAlpha (theme::alpha::strong));
                 g.drawRoundedRectangle (box.reduced (0.5f), radius::sm, 1.2f);
             }
 
@@ -20712,6 +20730,9 @@ void PatternPicker::mouseDown (const juce::MouseEvent& e)
         workflowextras::showPickerItemMenu (engine, row.kind, row.index, [safe = juce::Component::SafePointer<PatternPicker> (this)] {
             if (safe != nullptr)
                 safe->repaint();
+        }, [safe = juce::Component::SafePointer<PlaylistComponent> (&playlist)] (int channel, bool zoom) {
+            if (safe != nullptr)
+                safe->selectChannelClips (channel, zoom);
         });
 
     repaint();
@@ -20986,6 +21007,8 @@ int PlaylistComponent::flHeaderWidthNow() noexcept
 #include "PlaylistRange190pa.inc" // round 190pa (research190oe P14): ranges on chosen tracks
 #include "PlaylistPastePreview190yv.inc" // round 190yv (B-Q2): the Simple layout's paste preview
 #include "PlaylistLiveDrop190yv.inc" // round 190yv (83dd16): the Clip-launch Arrangement's drop area text
+#include "PlaylistLiveRows190zg.inc" // round 190zg-A (572c2e): the Clip-launch Arrangement shows the set's own tracks
 #include "PlaylistStretch190st.inc" // round 190st (#314, #316, #291)
+#include "ui/PlaylistAccessibility190zg.inc" // round 190zg-b (K-a11yScreenReader d5a8e4)
 
 } // namespace lynx

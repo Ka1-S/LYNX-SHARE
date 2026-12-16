@@ -295,6 +295,92 @@
         return ok;
     }
 
+    // round 190zg: every editor --editorshots makes (the natives' effect editors, then the instruments' channel windows), one
+    // at a time, each in its own offline engine; also the text-fit gate's (its "Make the plugin editors count")
+    void forEachEditor190zg (const std::function<bool (const juce::String&)>& wanted,
+                             const std::function<void (juce::Component&, const juce::String&, const juce::String&, const juce::String&)>& visit,
+                             const std::function<void (const juce::String&, const juce::String&, const juce::String&)>& failed)
+    {
+        static const std::set<lynx::EffectKind> skipped { lynx::EffectKind::plugin, lynx::EffectKind::parallel, lynx::EffectKind::hardwareInsert };
+        for (int k = 0; k <= (int) lynx::lastEffectKind; ++k)
+        {
+            const auto kind = (lynx::EffectKind) k;
+            const auto name = juce::String::fromUTF8 (lynx::effectInfo (kind).name != nullptr ? lynx::effectInfo (kind).name : "?");
+            if (skipped.count (kind) != 0 || ! wanted (name))
+                continue;
+            auto slot = lynx::natives::newEffect (kind, lynx::flStudioAccess());
+            if (! slot)
+            {
+                failed ("fx", name, "needs FL Studio");
+                continue;
+            }
+            lynx::AudioEngine offline (false);
+            auto song = lynx::Song::makeDefault();
+            song.mixer.resize (2);
+            song.mixer[1].effects.assign (1, *slot);
+            offline.setSong (std::move (song));
+            offline.dispatchPendingMessages();
+            const bool facet = kind == lynx::EffectKind::facetEq;
+            const bool pro = lynx::ProEditorWindows::handles (kind)
+                             && ! (kind == lynx::EffectKind::ember && slot->params[(std::size_t) lynx::mixsuite::ember::voicing] > 0.5f);
+            auto editor = facet ? lynx::makeFacetEqEditor (offline, 1, 0, false) : pro ? lynx::makeProEditor (offline, 1, 0, false)
+                                                                                      : lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
+            if (editor == nullptr)
+            {
+                failed ("fx", name, "no editor");
+                continue;
+            }
+            editor->setVisible (true);
+            offline.dispatchPendingMessages();
+            visit (*editor, "fx", name, facet ? "facet" : pro ? "pro" : "native");
+        }
+        std::vector<std::pair<juce::String, lynx::ChannelDef>> channels;
+        for (const auto& [name, kind] : std::vector<std::pair<const char*, lynx::InstrumentKind>> {
+                 { "LYNX Synth", lynx::InstrumentKind::synth }, { "Kick", lynx::InstrumentKind::kick }, { "Snare", lynx::InstrumentKind::snare },
+                 { "Hat", lynx::InstrumentKind::hat }, { "Clap", lynx::InstrumentKind::clap } })
+        {
+            lynx::ChannelDef c;
+            c.name = name;
+            c.instrument = kind;
+            channels.push_back ({ name, c });
+        }
+        for (const auto& e : lynx::natives::instrumentEngines())
+        {
+            if (! wanted (e.name))
+                continue;
+            auto c = lynx::natives::makeChannel (e.kind, lynx::flStudioAccess());
+            if (! c)
+                c = lynx::banks::defaultChannel (e.kind, e.name);
+            if (! c)
+            {
+                failed ("inst", e.name, "no channel (needs FL Studio)");
+                continue;
+            }
+            channels.push_back ({ e.name, *c });
+        }
+        for (auto& [name, channel] : channels)
+        {
+            if (! wanted (name))
+                continue;
+            lynx::AudioEngine offline (false);
+            lynx::Song song;
+            song.mixer = lynx::Song::defaultMixer (2);
+            song.channels.push_back (channel);
+            song.patterns.emplace_back();
+            offline.setSong (std::move (song));
+            offline.dispatchPendingMessages();
+            auto frame = lynx::makeChannelFrame (offline, 0, 0);
+            if (frame == nullptr)
+            {
+                failed ("inst", name, "no channel window");
+                continue;
+            }
+            frame->setVisible (true);
+            offline.dispatchPendingMessages();
+            visit (*frame, "inst", name, "channel window");
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ --editorshots
     // Every native editor offscreen: each effect kind on insert 1 (the editor the mixer opens: Facet EQ's, a Pro editor,
     // else the native one) and each instrument engine's channel window (FL's Default preset where the engine starts from
@@ -345,43 +431,14 @@
                        + juce::String (c.getHeight()) + "\t" + note);
             ++made;
         };
-        static const std::set<lynx::EffectKind> skipped { lynx::EffectKind::plugin, lynx::EffectKind::parallel, lynx::EffectKind::hardwareInsert };
-        for (int k = 0; k <= (int) lynx::lastEffectKind; ++k)
-        {
-            const auto kind = (lynx::EffectKind) k;
-            const auto name = juce::String::fromUTF8 (lynx::effectInfo (kind).name != nullptr ? lynx::effectInfo (kind).name : "?");
-            if (skipped.count (kind) != 0 || ! wanted (name))
-                continue;
-            auto slot = lynx::natives::newEffect (kind, lynx::flStudioAccess());
-            if (! slot)
-            {
-                index.add ("fx\tfx-" + slug (name) + "\t" + name + "\t\t0\t0\tneeds FL Studio");
-                ++failed;
-                continue;
-            }
-            lynx::AudioEngine offline (false);
-            auto song = lynx::Song::makeDefault();
-            song.mixer.resize (2);
-            song.mixer[1].effects.assign (1, *slot);
-            offline.setSong (std::move (song));
-            offline.dispatchPendingMessages();
-            const bool facet = kind == lynx::EffectKind::facetEq;
-            const bool pro = lynx::ProEditorWindows::handles (kind)
-                             && ! (kind == lynx::EffectKind::ember && slot->params[(std::size_t) lynx::mixsuite::ember::voicing] > 0.5f);
-            auto editor = facet ? lynx::makeFacetEqEditor (offline, 1, 0, false) : pro ? lynx::makeProEditor (offline, 1, 0, false)
-                                                                                      : lynx::makeNativeEffectEditor (offline, 1, 0, 1.0f, 0);
-            if (editor == nullptr)
-            {
-                index.add ("fx\tfx-" + slug (name) + "\t" + name + "\t\t0\t0\tno editor");
-                ++failed;
-                continue;
-            }
-            editor->setVisible (true);
-            offline.dispatchPendingMessages();
-            save (*editor, "fx", name, facet ? "facet" : pro ? "pro" : "native");
-        }
+        forEachEditor190zg (wanted, [&] (juce::Component& c, const juce::String& kind, const juce::String& name, const juce::String& note) { save (c, kind, name, note); },
+                            [&] (const juce::String& kind, const juce::String& name, const juce::String& note) {
+                                index.add (kind + "\t" + kind + "-" + slug (name) + "\t" + name + "\t\t0\t0\t" + note);
+                                ++failed;
+                            });
         // round 190zj (sub-round fxui): the editors whose page follows the slot's state, in a second state each:
         // Distructor's module pages (Aperture, a low shelf, a chorus, an empty place) and Prism's Live EQ Three face
+        // (integration 5: after round 190zg's forEachEditor190zg, so only --editorshots makes them, as 190zj had it)
         for (const auto& variant : { juce::String ("Distructor modules"), juce::String ("EQ Three face") })
         {
             if (! wanted (variant))
@@ -426,53 +483,6 @@
             editor->setVisible (true);
             offline.dispatchPendingMessages();
             save (*editor, "fx", variant, "native (round 190zj variant)");
-        }
-        std::vector<std::pair<juce::String, lynx::ChannelDef>> channels;
-        for (const auto& [name, kind] : std::vector<std::pair<const char*, lynx::InstrumentKind>> {
-                 { "LYNX Synth", lynx::InstrumentKind::synth }, { "Kick", lynx::InstrumentKind::kick }, { "Snare", lynx::InstrumentKind::snare },
-                 { "Hat", lynx::InstrumentKind::hat }, { "Clap", lynx::InstrumentKind::clap } })
-        {
-            lynx::ChannelDef c;
-            c.name = name;
-            c.instrument = kind;
-            channels.push_back ({ name, c });
-        }
-        for (const auto& e : lynx::natives::instrumentEngines())
-        {
-            if (! wanted (e.name))
-                continue;
-            auto c = lynx::natives::makeChannel (e.kind, lynx::flStudioAccess());
-            if (! c)
-                c = lynx::banks::defaultChannel (e.kind, e.name);
-            if (! c)
-            {
-                index.add ("inst\tinst-" + slug (e.name) + "\t" + e.name + "\t\t0\t0\tno channel (needs FL Studio)");
-                ++failed;
-                continue;
-            }
-            channels.push_back ({ e.name, *c });
-        }
-        for (auto& [name, channel] : channels)
-        {
-            if (! wanted (name))
-                continue;
-            lynx::AudioEngine offline (false);
-            lynx::Song song;
-            song.mixer = lynx::Song::defaultMixer (2);
-            song.channels.push_back (channel);
-            song.patterns.emplace_back();
-            offline.setSong (std::move (song));
-            offline.dispatchPendingMessages();
-            auto frame = lynx::makeChannelFrame (offline, 0, 0);
-            if (frame == nullptr)
-            {
-                index.add ("inst\tinst-" + slug (name) + "\t" + name + "\t\t0\t0\tno channel window");
-                ++failed;
-                continue;
-            }
-            frame->setVisible (true);
-            offline.dispatchPendingMessages();
-            save (*frame, "inst", name, "channel window");
         }
         outdir.getChildFile ("index.tsv").replaceWithText (index.joinIntoString ("\n") + "\n");
         if (paints > 0)

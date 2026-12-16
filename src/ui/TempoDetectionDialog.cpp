@@ -97,7 +97,7 @@ public:
         text.setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
         text.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
         text.setColour (juce::TextEditor::textColourId, theme::colour::textPrimary);
-        text.setFont (juce::Font (theme::font (15.0f)));
+        text.setFont (juce::Font (theme::font (theme::px (15.0f))));
         text.setIndents (0, 0);
         addAndMakeVisible (text);
         rebuild();
@@ -175,7 +175,7 @@ public:
         g.setColour (theme::colour::bg3);
         g.fillRect (panel);
         g.setColour (theme::colour::textSecondary.withAlpha (0.55f));
-        g.setFont (theme::font (64.0f, true));
+        g.setFont (theme::font (theme::px (64.0f), true));
         g.drawText ("?", panel.withWidth (80).withTrimmedTop (8).removeFromTop (80), juce::Justification::centred, false);
     }
 

@@ -4050,7 +4050,7 @@ public:
                                ui::currentWaveStyle (textSecondary, ui::normalisingGain (*summary)));
             if (progress > 0.0)
             {
-                g.setColour (accent.withAlpha (0.22f)); // the part already heard
+                g.setColour (accent.withAlpha (theme::alpha::tint)); // the part already heard
                 g.fillRect (juce::Rectangle<float>::leftTopRightBottom (fromX, wave.getY(), juce::jmax (fromX, playedX), wave.getBottom()));
                 g.setColour (textPrimary);
                 g.fillRect (playedX, wave.getY(), 1.0f, wave.getHeight());

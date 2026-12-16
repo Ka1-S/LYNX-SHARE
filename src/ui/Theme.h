@@ -56,15 +56,15 @@ inline juce::Colour onAccent { 0xffffffff };     // text/icons drawn on the acce
 inline juce::Colour selection { 0xffe5383b }; // = accent: selected notes/clips outline
 inline juce::Colour selectionFill { 0x2ee5383b };               // selection rectangles
 inline juce::Colour playhead { 0xffe5383b }; // = accent
-inline juce::Colour record { 0xffff3b3f };
-inline juce::Colour automation { 0xff4cc9c0 };                   // automation curves and clips
-inline juce::Colour info { 0xff6ea8fe };                         // secondary values (pan, links)
-inline juce::Colour ledOn { 0xff3ddc84 };                        // "active/unmuted" LEDs
+inline juce::Colour record { themes::fixed::record };
+inline juce::Colour automation { themes::fixed::automation };                   // automation curves and clips
+inline juce::Colour info { themes::fixed::info };                         // secondary values (pan, links)
+inline juce::Colour ledOn { themes::fixed::ledOn };                        // "active/unmuted" LEDs
 inline juce::Colour ledOff { 0xff3a3e47 };
-inline juce::Colour warning { 0xfff5b942 };                      // markers, missing items
-inline juce::Colour meterLow { 0xff3ddc84 };
-inline juce::Colour meterMid { 0xfff5c542 };
-inline juce::Colour meterClip { 0xffff3b3f };
+inline juce::Colour warning { themes::fixed::warning };                      // markers, missing items
+inline juce::Colour meterLow { themes::fixed::meterLow };
+inline juce::Colour meterMid { themes::fixed::meterMid };
+inline juce::Colour meterClip { themes::fixed::meterClip };
 // Round 190qh (D2-MX7, Options › Theme › "Own meter thresholds", a LYNX extra): where the track meters turn yellow and red
 // (dBFS). Off = each meter keeps its own (the Mixer's FL gradient: green to -18, yellow at -6, red from 0).
 inline bool meterZonesOwn = false;
@@ -94,6 +94,30 @@ inline juce::Colour audioClip { 0xff5a87b8 };
 // Theme › Tracks)
 inline juce::Colour defaultTrack { 0xff485156 };
 } // namespace colour
+
+// Round 190zg-c (audit C10, K-consistency adb1b3 / K-theme 5a2caf): ONE scale of accent alphas, so a tint of the accent
+// is one of a few steps instead of 38 hand-picked values. accent.withAlpha (alpha::wash) etc.; the steps are variables
+// because the High contrast preset lifts the faint ones (setAlphaScaleFor). Each step sits within 0.05 of the values it
+// replaced (the default look moves by at most that much alpha where a value was not a step already).
+namespace alpha
+{
+namespace base
+{
+inline constexpr float faint = 0.10f, wash = 0.18f, tint = 0.25f, fill = 0.35f, half = 0.45f, line = 0.55f, bold = 0.70f,
+                       strong = 0.85f;
+}
+inline float faint = base::faint;   // hover tints, row washes, glows
+inline float wash = base::wash;     // a selected row's or a lit area's tint (= selectionFill's 0x2e)
+inline float tint = base::tint;     // a pressed / armed fill
+inline float fill = base::fill;     // a selected region, ghost notes, a range fill
+inline float half = base::half;     // a secondary mark
+inline float line = base::line;     // an outline or a line drawn in the accent, dimmed
+inline float bold = base::bold;     // a strong outline
+inline float strong = base::strong; // nearly the accent itself (a cursor, a current row)
+// the steps for a palette: base, or (a high-contrast background, ThemePalette's highContrastLuminance) the faint three
+// lifted so a tint still reads on pure black
+void setScaleFor (bool highContrast) noexcept;
+} // namespace alpha
 
 // Issue #454 (round 190wm, audit 190wd C1): a colour given to a control once (IconButton's on / icon colours) that may be
 // one of the accent family. Kept as its role (+ alpha) and resolved when painted, so a live change of the accent reaches
@@ -319,6 +343,13 @@ void saveBoldText (int setting);
 // The cache empties when the interface font changes (clearFontCache) and with the image caches (ui/ImageCaches.h).
 // LYNX_PAINT_CACHE=0 (diagnostics) makes a new font on every call, as before.
 juce::Font font (float size, bool bold = false);
+// Round 190zg-c: a size written as a number (theme::font (theme::px (9.0f))) at Settings › General › Text size
+// (textsize::scaledLiteral: as the nearest role, fixed-box sizes stop at 125 %); the number itself at 100 %.
+float px (float size) noexcept;
+// Round 190zg: `base`, or a smaller size of it (quarter px steps, down to `floorPx`) that fits `text` into `room` px on one
+// line: the last step before a "…" for widgets that opt in with the "lynxFitFloor" property (px; labels, text buttons,
+// toggle buttons). Never narrower glyphs (issue #379).
+juce::Font fitToWidth (const juce::Font& base, const juce::String& text, float room, float floorPx);
 // font (size, bold).withHorizontalScale (horizontalScale) from the same cache (round 190vf: the clip grid's and the session
 // mixer's Live text, 1.12 wide, made a new JUCE font object per call: a heap block each, and JUCE's glyph cache and LYNX's
 // text cache then compared the whole font options, as the objects differed). The same font, so the same pixels.
@@ -748,6 +779,9 @@ public:
     void fillTextEditorBackground (juce::Graphics&, int width, int height, juce::TextEditor&) override;
     void drawTextEditorOutline (juce::Graphics&, int width, int height, juce::TextEditor&) override;
     void drawLabel (juce::Graphics&, juce::Label&) override;
+    // round 190zg: a label with the property "lynxFitFloor" (px) takes a smaller size of its font, down to that floor,
+    // when its text is longer than its one line (translated captions of the channel window; never narrower glyphs)
+    juce::Font getLabelFont (juce::Label&) override;
 
     // tooltips, alerts, windows
     juce::Rectangle<int> getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) override;

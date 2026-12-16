@@ -18,6 +18,10 @@
 #include "ui/NewProjectDialog.h"
 #include "ui/StartFromPanel.h"
 #include "ui/StartPage.h"
+#include "ui/LoopStarterWindow.h" // round 190zg-A: the Start page's task starters
+#include "ui/StemExtract.h"
+#include "ui/FileChoosers.h"
+#include "core/PlaylistOps.h"
 #include "ui/SetupWizard.h"
 #include "ui/Updater.h"
 #include "ui/HowTo.h" // round 190qx
@@ -173,6 +177,82 @@ void MainComponent::showWelcomeCard (bool firstRun)
     hostSetupOverlayNatively();
 }
 
+// Round 190zg-A (audit C-startPage 379581): FL 2026's task starters on the Start page. FL's four are templates (Data/Templates/
+// Utility) that its Welcome window opens and then starts a tool on [REA_rodada181b: "Create a chord progression" opens FL's
+// Chord Progression Tool with the source "Welcome window"; "Remix a song" posts FL's remix message, the stem split of
+// REA_rodada167x F19]. FL's Launch Loop Starter and Remix a song templates hold one Sampler channel (FL's Empty template,
+// round 190qj); Create a chord progression and Record Audio start from instruments and drums (LYNX's default project).
+// LYNX runs its own tools: Loop Starter, the Piano roll's chord progression generator, stem extraction on the chosen song,
+// and an armed audio track. 0..3 in the Start page's order; asks to save the open project first.
+void MainComponent::runStartTask (int task)
+{
+    confirmDiscard ([safe = juce::Component::SafePointer<MainComponent> (this), task] {
+        if (safe == nullptr)
+            return;
+        auto& m = *safe;
+        const auto empty = [] { const auto i = builtInTemplateIndex ("Empty"); return i >= 0 ? makeNewProject (i) : makeNewProject(); };
+        switch (task)
+        {
+            case 0: // Launch Loop Starter
+                m.startNewProject (empty(), {});
+                loopstarterui::open (m.engine, true); // (FL: the rack in Loop Starter mode with a new loop, capture 190zg raw/fl02)
+                break;
+            case 1: // Create a chord progression
+                m.startNewProject (makeDefaultTemplateProject (nullptr), {});
+                m.showPanel (Panel::pianoRoll);
+                m.runAction ("pianoRoll.chordProgression");
+                break;
+            case 2: // Remix a song: FL's small "Remix" window (capture 190zg raw/fl13-remix-form.png: "Remix a song", Browse...,
+                    // its note, Cancel; Cancel keeps the new empty project), then the song on the Playlist and its stems
+            {
+                m.startNewProject (empty(), {});
+                juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                                  .withIconType (juce::MessageBoxIconType::NoIcon)
+                                                  .withTitle (tr ("Remix"))
+                                                  .withMessage (tr ("Remix a song") + "\n\n"
+                                                                + tr ("NOTE: You are free to remix songs for personal use.\nJust don't publish them without the author's permission."))
+                                                  .withButton (tr ("Browse..."))
+                                                  .withButton (tr ("Cancel")),
+                                              [safe] (int result) {
+                                                  if (safe != nullptr && result == 1)
+                                                      safe->chooseSongToRemix();
+                                              });
+                break;
+            }
+            case 3: // Record Audio: an audio track on a free mixer track, armed; the track's input button picks the input
+            {
+                m.startNewProject (makeDefaultTemplateProject (nullptr), {});
+                int track = -1;
+                m.engine.editSong ([&track] (Song& s) { track = trackmodes::addAudioTrack (s); });
+                if (const auto insert = track >= 0 ? trackmodes::armableInsert (m.engine.getSong(), track) : -1; insert > 0)
+                    m.engine.setInsertArmed (insert, true);
+                m.showPanel (Panel::playlist);
+                break;
+            }
+            default: break;
+        }
+    });
+}
+
+// Round 190zg-A: Remix a song's Browse...: the song on the Playlist, then stem extraction on it (drums, bass, instruments,
+// vocals on new tracks; FL also detects the tempo and the downbeat first, REA_rodada167x F19: not done here)
+void MainComponent::chooseSongToRemix()
+{
+    fileChooser = lynx::ui::makeFileChooser (tr ("Remix a song"), juce::File::getSpecialLocation (juce::File::userMusicDirectory),
+                                             engine.getSampleLibrary().wildcard());
+    lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                             [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& fc) {
+                                 const auto file = fc.getResult();
+                                 if (safe == nullptr || ! file.existsAsFile())
+                                     return;
+                                 safe->showPanel (Panel::playlist);
+                                 const auto before = safe->engine.getSong().playlist.size();
+                                 safe->playlist.addAudioClipAtPlayhead (file);
+                                 if (safe->engine.getSong().playlist.size() > before)
+                                     lynx::extractStemsFromClip (safe->engine, (int) safe->engine.getSong().playlist.size() - 1, {});
+                             });
+}
+
 void MainComponent::showStartPage()
 {
     // issue #252 (round 190oq): never over the welcome card / setup wizard or another overlay
@@ -272,6 +352,17 @@ void MainComponent::showStartPage()
         });
     };
     host.newProject = [closeThen] { closeThen ([] (MainComponent& m) { m.newProject (true); }); };
+    // round 190zg-A (audit C-startPage 379581): FL 2026's task starters, its titles and lines (its templates' .nfo files,
+    // Data/Templates/Utility/*; shot 190ob raw/s01-flstart.png)
+    {
+        const std::pair<const char*, const char*> tasks[] = {
+            { TR_NOOP ("Launch Loop Starter"), TR_NOOP ("Create the ideal loop and set your track in motion") },
+            { TR_NOOP ("Create a chord progression"), TR_NOOP ("Lay the foundation and set the mood of your track with piano, bass, lead, and drums.") },
+            { TR_NOOP ("Remix a song"), TR_NOOP ("Split music into vocals, instruments bass and drums.") },
+            { TR_NOOP ("Record Audio"), TR_NOOP ("Select an audio input and start recording in the Playlist.") } };
+        for (int t = 0; t < (int) std::size (tasks); ++t)
+            host.tasks.push_back ({ tr (tasks[t].first), tr (tasks[t].second), [closeThen, t] { closeThen ([t] (MainComponent& m) { m.runStartTask (t); }); } });
+    }
     host.openDialog = [closeThen] { closeThen ([] (MainComponent& m) { m.chooseFileToOpen(); }); };
     host.newFromTemplate = [closeThen, entries] (int index) {
         if (index < 0 || index >= (int) entries.size())

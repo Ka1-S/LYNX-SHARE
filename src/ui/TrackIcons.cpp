@@ -597,7 +597,7 @@ public:
             const auto r = cellBounds (k).toFloat().reduced (2.0f);
             const auto isCurrent = e.icon == current;
             if (isCurrent || k == hovered)
-                theme::fillRoundRect (g, r, radius::sm, isCurrent ? colour::accent.withAlpha (0.35f) : colour::bg4);
+                theme::fillRoundRect (g, r, radius::sm, isCurrent ? colour::accent.withAlpha (theme::alpha::fill) : colour::bg4);
             if (e.icon == Icon::none)
             {
                 g.setColour (colour::textSecondary);

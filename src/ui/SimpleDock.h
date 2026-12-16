@@ -167,6 +167,13 @@ public:
     void padsRecordingLookForSnapshot (bool on);
     juce::PopupMenu padMenuForSnapshot (int pad);
     juce::PopupMenu kitMenuForSnapshot();
+    // round 190zg-A (9b5d05): the Sampler's starter kits (FL Studio's packs; none without FL Studio)
+    // round 190zg-A (K-scaling d811da): the shown tabs sit side by side between the close button and the right-hand
+    // text / Follow button, none cut; `iconsOnly` = they show only their icons
+    bool tabsFitForCheck (bool& iconsOnly) const;
+    int starterKitCountForCheck() const;
+    juce::String firstStarterKitForCheck() const;
+    int fillStarterKitForCheck (const juce::String& genreId);
     bool saveKitForCheck (const juce::String& name);
     bool openKitForCheck (const juce::File& file);
     static bool renameKitForCheck (const juce::File& file, const juce::String& name);
@@ -263,6 +270,8 @@ private:
     public:
         int glyph = -1;    // ui::simplelook::Glyph of a tab; -1: the round close X
         bool lone = false; // the only tab: drawn as a section title
+        bool iconOnly = false; // round 190zg-A (K-scaling d811da): a narrow dock shows the tabs' icons, the name as tooltip
+        juce::String wideTip;  // (its own tooltip, given back when the labels return)
         void paintButton (juce::Graphics& g, bool over, bool down) override;
     };
     StripButton instrumentButton, keyboardButton, editorButton, effectsButton, padsButton, controlsButton, stepsButton, trackerButton, hideButton;
