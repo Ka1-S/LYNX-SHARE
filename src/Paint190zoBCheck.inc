@@ -27,14 +27,24 @@
             }
             return image;
         };
-        // the first pixel that differs inside `area` (image pixels), or none
-        const auto firstDiff = [] (const juce::Image& a, const juce::Image& b, juce::Rectangle<int> area) -> std::optional<juce::Point<int>> {
+        // the first pixel that differs inside `area` (image pixels) by more than `tolerance` in a channel, or none
+        // (round 190zo: the live area's clipped paint may round one anti-aliased edge pixel of a long stroked path 1-2
+        // levels apart at a fractional scale, as CI's Windows build did for Pocket Wow & Flutter at 1.5x; a missing or
+        // overhanging paint differs by far more)
+        const auto firstDiff = [] (const juce::Image& a, const juce::Image& b, juce::Rectangle<int> area, int tolerance) -> std::optional<juce::Point<int>> {
             const juce::Image::BitmapData pa (a, juce::Image::BitmapData::readOnly), pb (b, juce::Image::BitmapData::readOnly);
             area = area.getIntersection ({ 0, 0, juce::jmin (pa.width, pb.width), juce::jmin (pa.height, pb.height) });
             for (int y = area.getY(); y < area.getBottom(); ++y)
                 for (int x = area.getX(); x < area.getRight(); ++x)
-                    if (pa.getPixelColour (x, y) != pb.getPixelColour (x, y))
+                {
+                    const auto ca = pa.getPixelColour (x, y), cb = pb.getPixelColour (x, y);
+                    if (ca == cb)
+                        continue;
+                    const auto far = [tolerance] (juce::uint8 u, juce::uint8 w) { return std::abs ((int) u - (int) w) > tolerance; };
+                    if (far (ca.getRed(), cb.getRed()) || far (ca.getGreen(), cb.getGreen()) || far (ca.getBlue(), cb.getBlue())
+                        || far (ca.getAlpha(), cb.getAlpha()))
                         return juce::Point<int> { x, y };
+                }
             return std::nullopt;
         };
         const auto forcedBefore = skin::forcedStyle();
@@ -75,12 +85,12 @@
                 // (the live area in image pixels, one pixel in from its edges: the clip's edge rows at a fractional scale)
                 const auto liveImage = (live.toFloat() * scale).getSmallestIntegerContainer().reduced (1);
                 const auto where = name + " style " + juce::String (style) + " scale " + juce::String (scale, 1);
-                if (const auto d = firstDiff (reference, whole, all))
+                if (const auto d = firstDiff (reference, whole, all, 0))
                 {
                     log << "FAIL whole editor differs: " << where << " at " << d->x << "," << d->y << "\n";
                     ++failures;
                 }
-                if (const auto d = firstDiff (reference, liveOnly, liveImage))
+                if (const auto d = firstDiff (reference, liveOnly, liveImage, 2))
                 {
                     log << "FAIL live area differs: " << where << " at " << d->x << "," << d->y << "\n";
                     ++failures;
