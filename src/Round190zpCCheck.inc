@@ -668,6 +668,30 @@
             zpcSnap (picker, "picker-unused-automations");
             picker.setView (0);
             check ("6d1565 another view clears it", picker.pickedOtherForCheck().empty());
+            // Shift+wheel over a pattern moves it (FL: "otherwise use Shift+mouse wheel")
+            engine.editSong ([] (Song& s) {
+                while (s.patterns.size() < 2)
+                    s.patterns.emplace_back();
+                s.patterns[0].name = "First";
+                s.patterns[1].name = "Second";
+                for (auto& p : s.patterns)
+                    if (p.notes.empty())
+                        p.notes.push_back (Note {});
+            });
+            PatternPicker::showEmptyPatterns = true;
+            picker.setSize (150, 500);
+            const auto y = (float) picker.rowYForSnapshot (1);
+            const auto shiftMods = juce::ModifierKeys (juce::ModifierKeys::shiftModifier);
+            const juce::MouseEvent wheelAt (juce::Desktop::getInstance().getMainMouseSource(), { 40.0f, y }, shiftMods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                            &picker, &picker, juce::Time::getCurrentTime(), { 40.0f, y }, juce::Time::getCurrentTime(), 0, false);
+            juce::MouseWheelDetails up;
+            up.deltaX = 0.0f;
+            up.deltaY = 0.5f;
+            up.isReversed = up.isSmooth = up.isInertial = false;
+            picker.mouseWheelMove (wheelAt, up);
+            check ("6d1565 Shift+wheel up moves the pattern under the mouse up", engine.getSong().patterns.size() >= 2 && engine.getSong().patterns[0].name == "Second",
+                   juce::String (engine.getSong().patterns.size() >= 1 ? engine.getSong().patterns[0].name : std::string()));
+            PatternPicker::showEmptyPatterns = false;
         }
 
         return result;

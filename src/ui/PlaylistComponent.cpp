@@ -20984,8 +20984,23 @@ ui::Hint PatternPicker::hintAt (juce::Point<int> p)
     return hint;
 }
 
-void PatternPicker::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+void PatternPicker::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
+    // round 190zp-c (C-patterns 6d1565; FL's Picker hint for "Drag to rearrange": "otherwise use Shift+mouse wheel"): Shift+wheel
+    // over a pattern moves it up or down the list (clips and the current pattern follow, one undo step per notch)
+    if (e.mods.isShiftDown() && wheel.deltaY != 0.0f)
+    {
+        const auto at = rowAt (e.getPosition().y);
+        const auto& list = rows();
+        if (at >= 0 && at < (int) list.size() && list[(std::size_t) at].kind == ClipKind::pattern && ! list[(std::size_t) at].group)
+        {
+            const auto index = list[(std::size_t) at].index, delta = wheel.deltaY > 0.0f ? -1 : 1;
+            engine.editSongPatternOrder ([index, delta] (Song& s) { movePattern (s, index, delta); });
+            picked.clear(); // (the indices moved)
+            repaint();
+            return;
+        }
+    }
     const auto rows = (int) this->rows().size();
     const auto visible = juce::jmax (1, (listBottom() - headerHeight) / rowHeight);
     scroll = juce::jlimit (0, juce::jmax (0, rows - visible), scroll - (int) std::round (wheel.deltaY * 6.0f));
