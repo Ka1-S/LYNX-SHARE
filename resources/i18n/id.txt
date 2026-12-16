@@ -10730,6 +10730,8 @@ countries: id
 "All plugins in one process" = "Semua plugin dalam satu proses"
 "A plugin that crashes takes down only its own process, never LYNX SHARE." = "Plugin yang crash hanya menghentikan prosesnya sendiri, tidak pernah LYNX SHARE."
 "The other plugins in the same process stopped with it: {0}." = "Plugin lain dalam proses yang sama ikut berhenti: {0}."
+"All {0} instances of {1} run in one process and stopped together." = "Semua {0} instance {1} berjalan dalam satu proses dan berhenti bersama."
+"Loading {0}..." = "Memuat {0}..."
 "Sample-accurate automation for CLAP and VST3 plugins" = "Otomasi akurat per sample untuk plugin CLAP dan VST3"
 "Each plugin instance in its own process" = "Setiap instans plugin dalam prosesnya sendiri"
 "One process per plugin (all its instances)" = "Satu proses per plugin (semua instansnya)"

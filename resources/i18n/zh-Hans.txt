@@ -10730,6 +10730,8 @@ countries: cn sg
 "All plugins in one process" = "所有插件共用一个进程"
 "A plugin that crashes takes down only its own process, never LYNX SHARE." = "崩溃的插件只会结束它自己的进程，绝不会结束 LYNX SHARE。"
 "The other plugins in the same process stopped with it: {0}." = "同一进程中的其他插件也随之停止：{0}。"
+"All {0} instances of {1} run in one process and stopped together." = "{1} 的全部 {0} 个实例在同一进程中运行，已一起停止。"
+"Loading {0}..." = "正在加载 {0}..."
 "Sample-accurate automation for CLAP and VST3 plugins" = "CLAP 和 VST3 插件的采样级精确自动化"
 "Each plugin instance in its own process" = "每个插件实例使用自己的进程"
 "One process per plugin (all its instances)" = "每个插件一个进程（它的所有实例）"

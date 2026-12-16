@@ -10729,6 +10729,8 @@ countries: nl be
 "All plugins in one process" = "Alle plugins in één proces"
 "A plugin that crashes takes down only its own process, never LYNX SHARE." = "Een plugin die vastloopt, stopt alleen zijn eigen proces, nooit LYNX SHARE."
 "The other plugins in the same process stopped with it: {0}." = "De andere plugins in hetzelfde proces zijn met hem gestopt: {0}."
+"All {0} instances of {1} run in one process and stopped together." = "Alle {0} instanties van {1} draaien in één proces en zijn samen gestopt."
+"Loading {0}..." = "{0} laden..."
 "Sample-accurate automation for CLAP and VST3 plugins" = "Sample-nauwkeurige automatisering voor CLAP- en VST3-plugins"
 "Each plugin instance in its own process" = "Elke plugin-instantie in een eigen proces"
 "One process per plugin (all its instances)" = "Eén proces per plugin (al zijn instanties)"

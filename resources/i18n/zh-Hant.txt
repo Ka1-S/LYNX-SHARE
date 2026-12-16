@@ -10730,6 +10730,8 @@ countries: tw hk mo
 "All plugins in one process" = "所有外掛程式共用一個處理程序"
 "A plugin that crashes takes down only its own process, never LYNX SHARE." = "當機的外掛程式只會結束它自己的處理程序，絕不會結束 LYNX SHARE。"
 "The other plugins in the same process stopped with it: {0}." = "同一處理程序中的其他外掛程式也隨之停止：{0}。"
+"All {0} instances of {1} run in one process and stopped together." = "{1} 的全部 {0} 個實例在同一處理程序中執行，已一起停止。"
+"Loading {0}..." = "正在載入 {0}..."
 "Sample-accurate automation for CLAP and VST3 plugins" = "CLAP 與 VST3 外掛程式的取樣級精確自動化"
 "Each plugin instance in its own process" = "每個外掛程式實例使用自己的處理程序"
 "One process per plugin (all its instances)" = "每個外掛程式一個處理程序（它的所有實例）"
