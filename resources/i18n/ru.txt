@@ -15318,3 +15318,4 @@ countries: ru by kz
 "Add notes" = "Добавить ноты"
 "Preview the notes before adding them (LYNX)" = "Показать ноты перед добавлением (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Найденные ноты сначала показываются; «Добавить ноты» вносит их в проект, «Отмена» оставляет его как было."
+"Track inspector on left side" = "Инспектор дорожки слева"

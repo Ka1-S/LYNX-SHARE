@@ -5385,6 +5385,14 @@ juce::PopupMenu MixerStrips::buildMenu (int t)
             if (mixeroptions::changed)
                 mixeroptions::changed();
         });
+        // round 190zp-c (C-mixer fdec81): FL's View item, in FL's place after its list items (capture mv-00-viewmenu.png)
+        view.addItem (tr ("Track inspector on left side"), true, MixerComponent::inspectorLeft, [this] {
+            MixerComponent::inspectorLeft = ! MixerComponent::inspectorLeft;
+            if (auto* mixer = findParentComponentOfClass<MixerComponent>())
+                mixer->resized();
+            if (mixeroptions::changed)
+                mixeroptions::changed();
+        });
         // round 190qh: LYNX extras (on by default since rollup 0.1.32), and every meter's clip light at once (also Alt+click
         // on a meter)
         view.addSeparator();
@@ -11302,7 +11310,7 @@ void MixerComponent::selectTrack (int track)
 void MixerComponent::resized()
 {
     auto area = getLocalBounds();
-    effectsView.setBounds (area.removeFromRight (effectsWidth));
+    effectsView.setBounds (inspectorLeft ? area.removeFromLeft (effectsWidth) : area.removeFromRight (effectsWidth));
     effects.fitToView (effectsView.getWidth(), effectsView.getHeight(), effectsView.getScrollBarThickness());
     viewport.setBounds (area);
     strips.setVisibleHeight (area.getHeight() - viewport.getScrollBarThickness());

@@ -15318,3 +15318,4 @@ countries: nl be
 "Add notes" = "Noten toevoegen"
 "Preview the notes before adding them (LYNX)" = "Noten bekijken voor ze toegevoegd worden (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "De gevonden noten worden eerst getekend; Noten toevoegen zet ze in het project, Annuleren laat het zoals het was."
+"Track inspector on left side" = "Spoorinspector links"

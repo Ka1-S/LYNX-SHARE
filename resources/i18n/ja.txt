@@ -15318,3 +15318,4 @@ countries: jp
 "Add notes" = "ノートを追加"
 "Preview the notes before adding them (LYNX)" = "追加する前にノートをプレビュー (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "見つかったノートを先に表示します。「ノートを追加」でプロジェクトに入れ、「キャンセル」で元のままにします。"
+"Track inspector on left side" = "トラックインスペクターを左側に"

@@ -15318,3 +15318,4 @@ countries: pl
 "Add notes" = "Dodaj nuty"
 "Preview the notes before adding them (LYNX)" = "Podgląd nut przed dodaniem (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Znalezione nuty są najpierw rysowane; Dodaj nuty wstawia je do projektu, Anuluj zostawia go bez zmian."
+"Track inspector on left side" = "Inspektor ścieżki po lewej"

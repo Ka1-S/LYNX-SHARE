@@ -15318,3 +15318,4 @@ countries: tw hk mo
 "Add notes" = "加入音符"
 "Preview the notes before adding them (LYNX)" = "加入前預覽音符 (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "先繪製找到的音符；「加入音符」將其放入專案，「取消」保持原樣。"
+"Track inspector on left side" = "軌道檢查器在左側"

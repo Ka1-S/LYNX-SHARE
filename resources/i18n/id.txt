@@ -15321,3 +15321,4 @@ countries: id
 "Add notes" = "Tambah not"
 "Preview the notes before adding them (LYNX)" = "Pratinjau not sebelum ditambahkan (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Not yang ditemukan digambar dulu; Tambah not memasukkannya ke proyek, Batal membiarkannya seperti semula."
+"Track inspector on left side" = "Inspektor track di sisi kiri"

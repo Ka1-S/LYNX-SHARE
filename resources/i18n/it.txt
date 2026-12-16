@@ -15318,3 +15318,4 @@ countries: it ch sm
 "Add notes" = "Aggiungi note"
 "Preview the notes before adding them (LYNX)" = "Anteprima delle note prima di aggiungerle (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Le note trovate vengono mostrate prima; Aggiungi note le mette nel progetto, Annulla lo lascia com'era."
+"Track inspector on left side" = "Ispettore traccia a sinistra"

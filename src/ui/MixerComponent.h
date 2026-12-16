@@ -1126,6 +1126,9 @@ public:
     MixerSwitchChips& getSwitchChips() { return switchChips; }
 
     static constexpr int effectsWidth = 300;
+    // round 190zp-c (C-mixer fdec81; FL 2026 Mixer › View › "Track inspector on left side", capture mv-toggled-inspectorleft.png):
+    // the effects panel on the strips' left instead of their right (off by default, as FL; ui-options.txt mixerInspectorLeft)
+    static inline bool inspectorLeft = false;
 
     // Round 190zp-c (C-mixer f869ab): the Mixer's view of a project (the selected inserts and the one shown first, the
     // horizontal scroll) kept per user in project-views.json ("mixer"), never in the .lynx; the strip width stays the

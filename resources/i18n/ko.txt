@@ -15318,3 +15318,4 @@ countries: kr
 "Add notes" = "노트 추가"
 "Preview the notes before adding them (LYNX)" = "추가하기 전에 노트 미리 보기 (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "찾은 노트를 먼저 그립니다. 노트 추가는 프로젝트에 넣고, 취소는 그대로 둡니다."
+"Track inspector on left side" = "트랙 인스펙터를 왼쪽에"

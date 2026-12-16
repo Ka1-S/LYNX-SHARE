@@ -15318,3 +15318,4 @@ countries: tr
 "Add notes" = "Notaları ekle"
 "Preview the notes before adding them (LYNX)" = "Notaları eklemeden önce önizle (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Bulunan notalar önce çizilir; Notaları ekle onları projeye koyar, İptal projeyi olduğu gibi bırakır."
+"Track inspector on left side" = "Parça denetçisi sol tarafta"

@@ -15318,3 +15318,4 @@ countries: es mx ar co cl pe ve
 "Add notes" = "Añadir notas"
 "Preview the notes before adding them (LYNX)" = "Ver las notas antes de añadirlas (LYNX)"
 "The notes found are drawn first; Add notes puts them in the project, Cancel leaves it as it was." = "Las notas encontradas se dibujan primero; Añadir notas las pone en el proyecto, Cancelar lo deja como estaba."
+"Track inspector on left side" = "Inspector de pista a la izquierda"

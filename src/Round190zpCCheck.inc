@@ -374,6 +374,20 @@
             juce::DynamicObject::Ptr bad (new juce::DynamicObject());
             bad->setProperty ("selected", 900);
             check ("f869ab a state from a bigger project is ignored", ! other.restoreViewState (juce::var (bad.get())));
+            // fdec81 (part): FL's Mixer › View › "Track inspector on left side" (capture mv-toggled-inspectorleft.png)
+            auto* fxView = other.getEffectsForSnapshot().getParentComponent();
+            const auto rightX = fxView != nullptr ? fxView->getX() : -1;
+            MixerComponent::inspectorLeft = true;
+            other.resized();
+            const auto leftX = fxView != nullptr ? fxView->getX() : -1;
+            check ("fdec81 Track inspector on left side: the effects panel moves to the strips' left", rightX > 0 && leftX == 0,
+                   juce::String (rightX) + " -> " + juce::String (leftX));
+            zpcSnap (other, "mixer-inspector-left");
+            MixerComponent::inspectorLeft = false;
+            other.resized();
+            juce::String title;
+            const auto stripMenu = other.getStripsForSnapshot().menuForPalette (title);
+            check ("fdec81 the item is in the Mixer menu's View", find (stripMenu, tr ("Track inspector on left side")) != nullptr);
         }
 
         // ---- K-a11yKeyboard 8571de (extended): the selected track's header menu, the ruler's menu and the Mixer slot's menu
