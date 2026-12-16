@@ -10,13 +10,15 @@
 // Math holds the switch an engine reads from its channel's revision: `own` false = exactly the C library call the code
 // made before (each function is a template over the argument types and calls std::f with them, so float / int / mixed
 // overloads resolve as they did: old projects keep every bit); true = FastMath's, computed in double and rounded once
-// to the type std::f returns (sin / cos / tan through sin2pi of the turn, tanh from exp, pow = exp2 (y log2 x)).
+// to the type std::f returns (sin / cos / tan through sin2pi of the turn, tanh from exp, pow = exp2 (y log2 x)); float
+// tanh / exp: FastMath's own float ones (2.4 ulp / 2e-9, branch-free: the saturators' per-sample calls stay cheap).
 // Accuracy against the C library: about 1e-15 relative for exp / pow / log, 1e-16 absolute for sin / cos of arguments up
 // to a few thousand radians, 1e-14 for tanh. Header-only, no JUCE.
 
 #include "core/FastMath.h"
 
 #include <cmath>
+#include <type_traits>
 
 namespace lynx::detmath
 {
@@ -55,7 +57,14 @@ struct Math
         using R = decltype (std::tan (x));
         return own ? (R) (ownSin ((double) x) / ownCos ((double) x)) : std::tan (x);
     }
-    template <class T> auto exp (T x) const noexcept { using R = decltype (std::exp (x)); return own ? (R) fastmath::exp ((double) x) : std::exp (x); }
+    template <class T> auto exp (T x) const noexcept
+    {
+        using R = decltype (std::exp (x));
+        if constexpr (std::is_same_v<T, float>) // (float: FastMath's expf, 2e-9 relative, branch-free)
+            return own ? fastmath::expf (x) : std::exp (x);
+        else
+            return own ? (R) fastmath::exp ((double) x) : std::exp (x);
+    }
     template <class T> auto exp2 (T x) const noexcept { using R = decltype (std::exp2 (x)); return own ? (R) fastmath::exp2 ((double) x) : std::exp2 (x); }
     template <class A, class B> auto pow (A x, B y) const noexcept
     {
@@ -65,7 +74,14 @@ struct Math
     template <class T> auto log (T x) const noexcept { using R = decltype (std::log (x)); return own ? (R) fastmath::log ((double) x) : std::log (x); }
     template <class T> auto log2 (T x) const noexcept { using R = decltype (std::log2 (x)); return own ? (R) fastmath::log2 ((double) x) : std::log2 (x); }
     template <class T> auto log10 (T x) const noexcept { using R = decltype (std::log10 (x)); return own ? (R) fastmath::log10 ((double) x) : std::log10 (x); }
-    template <class T> auto tanh (T x) const noexcept { using R = decltype (std::tanh (x)); return own ? (R) ownTanh ((double) x) : std::tanh (x); }
+    template <class T> auto tanh (T x) const noexcept
+    {
+        using R = decltype (std::tanh (x));
+        if constexpr (std::is_same_v<T, float>) // (float: FastMath's tanh, 2.4 ulp, branch-free: a saturator's per-sample call)
+            return own ? fastmath::tanh (x) : std::tanh (x);
+        else
+            return own ? (R) ownTanh ((double) x) : std::tanh (x);
+    }
     template <class T> auto sinh (T x) const noexcept
     {
         using R = decltype (std::sinh (x));
