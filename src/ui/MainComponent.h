@@ -1332,6 +1332,9 @@ public:
     void showCustomActions();
     std::unique_ptr<juce::Component> makeCustomActionsPanel();
     void customActionForCheck (int slot, const juce::String& name, const std::vector<std::string>& steps); // (round 190zp-c)
+    juce::PopupMenu pinnedBarMenu();  // (round 190zp-c: Customise190ss.inc's menus as builders, for the checks)
+    juce::PopupMenu workTimeMenu();
+    juce::PopupMenu presetItemsForCheck() { juce::PopupMenu m; addPresetItems (m); return m; }
 private:
     void updateLookFields();                                // the main window's timer: signature, quantisation, states
     void refreshSaveStatus();

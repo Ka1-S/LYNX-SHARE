@@ -109,28 +109,8 @@ void MainComponent::initCustomise()
             safe->showPinMenu (i);
     };
     pinnedBar.onBarMenu = [safe] {
-        if (safe == nullptr)
-            return;
-        juce::PopupMenu menu;
-        menu.addItem (tr ("Pinned actions..."), [safe] {
-            if (safe != nullptr)
-                safe->showCustomize (1);
-        });
-        menu.addItem (tr ("Open the command palette to pin more"), [safe] {
-            if (safe != nullptr)
-                safe->showActionSearch();
-        });
-        menu.addSeparator();
-        safe->addPinPageItems (menu); // (round 190xm: #458 the pages, #425 the shortcuts)
-        menu.addSeparator();
-        menu.addItem (tr ("Show them as a toolbar panel"), true, safe->toolbarLayout.isShown (toolbarlayout::Group::pinned), [safe] {
-            if (safe == nullptr)
-                return;
-            auto layout = safe->toolbarLayout;
-            layout.setShown (toolbarlayout::Group::pinned, ! layout.isShown (toolbarlayout::Group::pinned));
-            safe->setToolbarLayout (layout);
-        });
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&safe->pinnedBar).withMousePosition());
+        if (safe != nullptr)
+            safe->pinnedBarMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&safe->pinnedBar).withMousePosition());
     };
     pinnedBar.onWantStates = [safe] {
         if (safe != nullptr)
@@ -585,9 +565,37 @@ void MainComponent::placePinnedRow()
         pinnedBar.setVisible (false);
 }
 
+// the pinned bar's own right-click menu (round 190zp-c: a builder, so the checks read it)
+juce::PopupMenu MainComponent::pinnedBarMenu()
+{
+    const juce::Component::SafePointer<MainComponent> safe (this);
+    juce::PopupMenu menu;
+    menu.addItem (tr ("Pinned actions..."), [safe] {
+        if (safe != nullptr)
+            safe->showCustomize (1);
+    });
+    menu.addItem (tr ("Open the command palette to pin more"), [safe] {
+        if (safe != nullptr)
+            safe->showActionSearch();
+    });
+    menu.addSeparator();
+    safe->addPinPageItems (menu); // (round 190xm: #458 the pages, #425 the shortcuts)
+    menu.addSeparator();
+    menu.addItem (tr ("Show them as a toolbar panel"), true, safe->toolbarLayout.isShown (toolbarlayout::Group::pinned), [safe] {
+        if (safe == nullptr)
+            return;
+        auto layout = safe->toolbarLayout;
+        layout.setShown (toolbarlayout::Group::pinned, ! layout.isShown (toolbarlayout::Group::pinned));
+        safe->setToolbarLayout (layout);
+    });
+    return menu;
+}
+
 // --- #306 ----------------------------------------------------------------------------------------------------------------
 
-void MainComponent::showWorkTimeMenu()
+void MainComponent::showWorkTimeMenu() { workTimeMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&workTimePanel)); }
+
+juce::PopupMenu MainComponent::workTimeMenu() // (round 190zp-c: a builder, so the checks read it)
 {
     juce::PopupMenu menu;
     menu.addSectionHeader (tr ("Working time") + ": " + toolbar::WorkTimePanel::format (engine.workSecondsNow()));
@@ -611,7 +619,7 @@ void MainComponent::showWorkTimeMenu()
         layout.setShown (toolbarlayout::Group::worktime, false);
         setToolbarLayout (layout);
     });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&workTimePanel));
+    return menu;
 }
 
 // --- #307 ----------------------------------------------------------------------------------------------------------------

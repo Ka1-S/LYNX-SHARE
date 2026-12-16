@@ -737,5 +737,30 @@
                        && ui::menuItemHint (*find (midi, tr ("Automate MIDI controller (CC, aftertouch, pitch bend)"))).isNotEmpty());
         }
 
+        // ---- C-customize 8cdf68: the pinned actions' and working time panels' menus named and run
+        {
+            AudioEngine engine { false };
+            engine.setSong (Song::makeDefault());
+            auto main = std::make_unique<MainComponent> (engine, false);
+            main->setSize (1400, 860);
+            const auto bar = main->pinnedBarMenu();
+            check ("8cdf68 the pinned bar menu: \"Pinned actions...\", \"Open the command palette to pin more\", \"Show them as a toolbar panel\"",
+                   find (bar, tr ("Pinned actions...")) != nullptr && find (bar, tr ("Open the command palette to pin more")) != nullptr
+                       && find (bar, tr ("Show them as a toolbar panel")) != nullptr);
+            const auto shownBefore = find (bar, tr ("Show them as a toolbar panel"))->isTicked;
+            run (bar, tr ("Show them as a toolbar panel"));
+            const auto after = main->pinnedBarMenu();
+            check ("8cdf68 Show them as a toolbar panel switches", find (after, tr ("Show them as a toolbar panel")) != nullptr
+                                                                    && find (after, tr ("Show them as a toolbar panel"))->isTicked != shownBefore);
+            run (after, tr ("Show them as a toolbar panel")); // (back)
+            const auto pins = main->pinnedActionsMenuForSnapshot();
+            check ("8cdf68 nothing pinned: the menu says how to pin", find (pins, tr ("Nothing pinned: right-click a row of the command palette › Pin to toolbar")) != nullptr
+                                                                        && find (pins, tr ("Pinned actions...")) != nullptr);
+            const auto work = main->workTimeMenu();
+            check ("8cdf68 the working time menu: \"Reset working time...\", \"Project info...\", \"Hide this panel\" under \"Working time\"",
+                   find (work, tr ("Reset working time...")) != nullptr && find (work, tr ("Project info...")) != nullptr && find (work, tr ("Hide this panel")) != nullptr);
+            check ("8cdf68 the toolbar presets: \"Manage presets...\"", find (main->presetItemsForCheck(), tr ("Manage presets...")) != nullptr);
+        }
+
         return result;
     }
