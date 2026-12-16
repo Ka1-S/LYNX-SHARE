@@ -998,6 +998,7 @@ private:
             row.removeFromLeft (8);
             videoSoundFolder.setBounds (row.removeFromLeft (juce::jmin (row.getWidth(), 200)));
         }
+        ramBudgetBox.setBounds (r.row (ramBudgetLabel, 200)); // (round 190zo-C)
 
         r.section (pluginsTitle);
         sandboxBox.setBounds (r.row (sandboxLabel, 300));
@@ -1311,6 +1312,9 @@ private:
     juce::ComboBox cacheBudgetBox;
     juce::TextButton clearCache { tr ("Clear cache...") }, videoSoundFolder { tr ("Video sound tracks folder") };
     bool cacheBusy = false;
+    // round 190zo-C (ledger E-streaming:2.0:3771c3): the decoded samples' RAM budget (core/CacheView.h ramBudgetChoicesGb)
+    juce::Label ramBudgetLabel;
+    juce::ComboBox ramBudgetBox;
 
     void showCacheSizes (const cacheview::Sizes& sizes)
     {
@@ -1393,6 +1397,29 @@ private:
         };
         for (auto* c : std::initializer_list<juce::Component*> { &clearCache, &cacheBudgetBox }) // (the Settings search)
             c->getProperties().set ("lynxSearchText", "cache clear disk space temporary files waveform budget size");
+
+        // round 190zo-C: the RAM budget (ids: the choice + 2, a ComboBox id is never 0)
+        addAndMakeVisible (ramBudgetLabel);
+        addAndMakeVisible (ramBudgetBox);
+        styleLabel (ramBudgetLabel, tr ("Samples in RAM at most"));
+        for (const auto gb : cacheview::ramBudgetChoicesGb)
+        {
+            const auto automatic = cacheview::ramBudgetBytes (cacheview::ramBudgetAutomatic, (std::int64_t) juce::SystemStats::getMemorySizeInMegabytes() * 1024 * 1024);
+            const auto text = gb == cacheview::ramBudgetNoLimit ? tr ("No limit")
+                              : gb == cacheview::ramBudgetAutomatic
+                                  ? tr ("Automatic ({0})", { juce::String ((double) automatic / (1024.0 * 1024.0 * 1024.0), 1) + " GB" })
+                                  : juce::String (gb) + " GB";
+            ramBudgetBox.addItem (text, gb + 2);
+        }
+        ramBudgetBox.setSelectedId (cacheview::ramBudgetGb().load() + 2, juce::dontSendNotification);
+        ramBudgetBox.onChange = [this] {
+            if (persistent)
+                cacheview::setRamBudget (PluginHost::settingsFolder(), ramBudgetBox.getSelectedId() - 2);
+        };
+        ramBudgetBox.setTooltip (tr ("Decoded samples held in memory. Past this, samples that only audio clips play are read from the disk cache "
+                                     "instead, as long samples always are: the same sound, less memory. Automatic: a quarter of this "
+                                     "computer's memory"));
+        ramBudgetBox.getProperties().set ("lynxSearchText", "ram memory budget samples limit cache streaming disk");
         measureCacheSizes();
     }
 };

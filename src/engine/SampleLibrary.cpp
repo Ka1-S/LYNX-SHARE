@@ -67,6 +67,8 @@ struct SharedCache
     // round 190ks: the decoded samples in RAM by their content's fingerprint, so a second file with the same audio (a copy
     // in another folder) shares the first one's data instead of holding it twice
     std::multimap<std::uint64_t, std::weak_ptr<const SampleData>> byContent;
+    // round 190zo-C: the RAM budget's paths (SampleLibrary::setMappablePaths) and those it sent to the disk cache
+    std::set<juce::String> mappable, budgetMapped;
     // stretched copies (pitch-preserving tempo follow): the latest length per file, kept (shared like the decoded ones)
     std::mutex stretchLock;
     std::map<juce::String, std::shared_ptr<const SampleData>> stretched;
@@ -77,6 +79,9 @@ SharedCache& sharedCache()
     static SharedCache c;
     return c;
 }
+
+std::atomic<std::int64_t> ramBudgetBytes { 0 }; // (round 190zo-C: SampleLibrary::setRamBudget; 0 = no limit)
+thread_local bool budgetMappedNow = false;      // (decode tells loadVia that the budget sent the sample to the disk cache)
 } // namespace
 
 namespace
@@ -786,8 +791,9 @@ void unlock (const void* at, std::size_t bytes)
 }
 
 // the bytes of [at, at + bytes) that are resident and locked now (Windows: the working set's Valid + Locked bits;
-// elsewhere resident pages, the lock itself is mlock's promise) — the load log's proof
-std::int64_t lockedBytes (const void* at, std::size_t bytes)
+// elsewhere resident pages, the lock itself is mlock's promise) — the load log's proof. `locked` false (round 190zo-C,
+// the RAM view): resident, locked or not.
+std::int64_t lockedBytes (const void* at, std::size_t bytes, bool locked = true)
 {
     if (at == nullptr || bytes == 0)
         return 0;
@@ -807,12 +813,13 @@ std::int64_t lockedBytes (const void* at, std::size_t bytes)
         blocks[i].va = reinterpret_cast<void*> (first + i * page);
     if (! query (GetCurrentProcess(), blocks.data(), (DWORD) (blocks.size() * sizeof (Block))))
         return -1;
-    std::int64_t locked = 0;
+    std::int64_t in = 0;
     for (const auto& b : blocks)
-        if ((b.flags & 1u) != 0 && (b.flags & (1u << 22)) != 0)
-            locked += (std::int64_t) page;
-    return std::min<std::int64_t> (locked, (std::int64_t) bytes);
+        if ((b.flags & 1u) != 0 && (! locked || (b.flags & (1u << 22)) != 0))
+            in += (std::int64_t) page;
+    return std::min<std::int64_t> (in, (std::int64_t) bytes);
 #else
+    juce::ignoreUnused (locked);
     const auto page = (std::size_t) sysconf (_SC_PAGESIZE);
     const auto first = reinterpret_cast<std::uintptr_t> (at) / page * page;
     const auto pages = (reinterpret_cast<std::uintptr_t> (at) + bytes - first + page - 1) / page;
@@ -1734,7 +1741,12 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
         {
             if (const auto it = shared.entries.find (path); it != shared.entries.end())
                 if (auto cached = it->second.lock())
-                    return cached;
+                {
+                    // round 190zo-C: a copy the RAM budget mapped, asked for by a project in which not only audio clips
+                    // play it, is read into RAM again (its holders keep the mapped one)
+                    if (! (cached->isMapped() && ! mapped && shared.budgetMapped.count (path) > 0 && shared.mappable.count (path) == 0))
+                        return cached;
+                }
             if (shared.loading.count (path) == 0)
                 break;
             shared.done.wait (l);
@@ -1744,6 +1756,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
     // round 190wx: a file that asks for more memory than there is (or that a decoder throws on) is unreadable, never
     // the end of LYNX: std::bad_alloc from a decoder went uncaught (L-6, L-9)
     std::shared_ptr<const SampleData> data;
+    budgetMappedNow = false;
     try
     {
         data = decode (path, mapped);
@@ -1752,6 +1765,7 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
     {
         data = nullptr;
     }
+    const auto byBudget = std::exchange (budgetMappedNow, false) && data != nullptr;
     // round 190ks: a sample decoded into RAM whose audio another file already holds shares that one's (mapped ones are
     // the OS's page cache already). The print is made outside the lock.
     const auto print = data != nullptr && ! data->isMapped() && data->frames() > 0 && contentshare::enabled() ? contentPrint (*data) : 0;
@@ -1761,7 +1775,13 @@ std::shared_ptr<const SampleData> SampleLibrary::loadVia (const juce::String& pa
         if (data != nullptr && print != 0)
             data = shareContent (shared, std::move (data), print);
         if (data != nullptr)
+        {
             shared.entries[path] = data;
+            if (byBudget)
+                shared.budgetMapped.insert (path);
+            else
+                shared.budgetMapped.erase (path);
+        }
     }
     shared.done.notify_all();
     return data;
@@ -1929,7 +1949,11 @@ SampleLibrary::MemoryUse SampleLibrary::memoryUse()
             if (const auto data = weak.lock(); data != nullptr && counted.insert (data.get()).second)
             {
                 if (data->isMapped())
+                {
                     ++use.mappedSamples, use.mappedBytes += mappedBytesOf (*data);
+                    if (shared.budgetMapped.count (path) > 0) // (round 190zo-C)
+                        ++use.budgetMapped, use.budgetMappedBytes += mappedBytesOf (*data);
+                }
                 else
                     ++use.samples, use.sampleBytes += heldBytes (*data);
             }
@@ -1944,6 +1968,72 @@ SampleLibrary::MemoryUse SampleLibrary::memoryUse()
         }
     return use;
 }
+
+std::int64_t SampleLibrary::residentMappedBytes()
+{
+    std::vector<std::shared_ptr<const SampleData>> live;
+    {
+        auto& shared = sharedCache();
+        {
+            const std::scoped_lock l (shared.lock);
+            std::set<const SampleData*> counted;
+            for (const auto& [path, weak] : shared.entries)
+                if (auto data = weak.lock(); data != nullptr && data->isMapped() && counted.insert (data.get()).second)
+                    live.push_back (std::move (data));
+        }
+        const std::scoped_lock l (shared.stretchLock);
+        for (const auto& [key, data] : shared.stretched)
+            if (data != nullptr && data->isMapped())
+                live.push_back (data);
+    }
+    std::int64_t resident = 0;
+    for (const auto& d : live)
+    {
+        const auto bytes = d->mappedFrames * sizeof (float);
+        const auto left = lockedpages::lockedBytes (d->mappedLeft, bytes, false);
+        const auto right = d->mappedRight != nullptr && d->mappedRight != d->mappedLeft ? lockedpages::lockedBytes (d->mappedRight, bytes, false) : 0;
+        if (left < 0 || right < 0)
+            return -1;
+        resident += left + right;
+    }
+    return resident;
+}
+
+void SampleLibrary::setRamBudget (std::int64_t bytes) noexcept
+{
+    ramBudgetBytes.store (std::max<std::int64_t> (0, bytes));
+}
+
+std::int64_t SampleLibrary::ramBudget() noexcept
+{
+    return ramBudgetBytes.load();
+}
+
+void SampleLibrary::setMappablePaths (std::set<juce::String> paths)
+{
+    auto& shared = sharedCache();
+    const std::scoped_lock l (shared.lock);
+    shared.mappable = std::move (paths);
+}
+
+namespace
+{
+// Round 190zo-C: whether a sample of `bytes` decoded into RAM would take the decoded samples past the RAM budget, for a
+// path that only audio clips play (the budget's only candidates)
+bool overRamBudget (const juce::String& path, std::int64_t bytes)
+{
+    const auto budget = ramBudgetBytes.load();
+    if (budget <= 0)
+        return false;
+    {
+        auto& shared = sharedCache();
+        const std::scoped_lock l (shared.lock);
+        if (shared.mappable.count (path) == 0)
+            return false;
+    }
+    return SampleLibrary::memoryUse().sampleBytes + bytes > budget;
+}
+} // namespace
 
 std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key, bool mapped)
 {
@@ -1988,6 +2078,19 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key
     if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0)
         return nullptr;
 
+    // the file's own loop (WAV smpl, first loop; JUCE gives the end frame inclusive), its markers and ACID beats
+    const auto addFileMetadata = [&reader, &file] (SampleData& data, std::int64_t frames) {
+        const auto& meta = reader->metadataValues;
+        if (meta.getValue ("NumSampleLoops", "0").getIntValue() > 0)
+        {
+            const auto start = meta.getValue ("Loop0Start", "-1").getLargeIntValue();
+            const auto end = meta.getValue ("Loop0End", "-1").getLargeIntValue() + 1;
+            if (start >= 0 && end > start && end <= frames)
+                data.loopStart = start, data.loopEnd = end;
+        }
+        readWavExtras (file, data);
+    };
+
     if (mapped || (double) reader->lengthInSamples > reader->sampleRate * streamAboveSeconds)
         if (auto streamed = loadStreamed (file, *reader))
             return streamed;
@@ -1995,6 +2098,17 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key
     // (round 190wx: in frames, not seconds at the file's own rate, so no header can scale it: 10 minutes at 192 kHz)
     const auto frames = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) (reader->sampleRate * 600.0), (juce::int64) saferead::maxInMemoryFrames);
     const auto channels = juce::jmin (2, (int) reader->numChannels);
+
+    // round 190zo-C: past the RAM budget, a sample only audio clips play goes to the disk cache like a long one; the
+    // metadata a RAM decode reads is added, so it plays exactly as it would from RAM
+    if (frames == reader->lengthInSamples && overRamBudget (key, (std::int64_t) frames * channels * (std::int64_t) sizeof (float)))
+        if (auto streamed = loadStreamed (file, *reader))
+        {
+            auto data = std::make_shared<SampleData> (*streamed);
+            addFileMetadata (*data, frames);
+            budgetMappedNow = true;
+            return data;
+        }
 
     auto data = std::make_shared<SampleData>();
     data->sampleRate = reader->sampleRate;
@@ -2026,20 +2140,7 @@ std::shared_ptr<const SampleData> SampleLibrary::decode (const juce::String& key
         if (channels > 1)
             data->right.assign (buffer.getReadPointer (1), buffer.getReadPointer (1) + frames);
     }
-    // the file's own loop (WAV smpl, first loop; JUCE gives the end frame inclusive)
-    {
-        const auto& meta = reader->metadataValues;
-        if (meta.getValue ("NumSampleLoops", "0").getIntValue() > 0)
-        {
-            const auto start = meta.getValue ("Loop0Start", "-1").getLargeIntValue();
-            const auto end = meta.getValue ("Loop0End", "-1").getLargeIntValue() + 1;
-            if (start >= 0 && end > start && end <= frames)
-                data->loopStart = start, data->loopEnd = end;
-        }
-    }
-
-    readWavExtras (file, *data);
-
+    addFileMetadata (*data, frames);
     return data;
 }
 

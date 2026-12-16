@@ -4529,6 +4529,37 @@ int AudioEngine::switchPluginOn (const std::string& id)
 
 namespace
 {
+// Round 190zo-C (ledger E-streaming:2.0:3771c3): the samples only audio clips play (an audio-clip channel's sample that no
+// other channel, zone or effect reads), the RAM budget's candidates (SampleLibrary::setMappablePaths): the audio clip path
+// reads mapped samples ahead of the audio thread (StreamPrefetcher), as it does for long ones
+void noteClipOnlySamples (const Song& song)
+{
+    std::map<std::string, bool> paths;
+    const auto mark = [&paths] (const std::string& p, bool clipOnly) {
+        if (p.empty())
+            return;
+        const auto [it, fresh] = paths.emplace (p, clipOnly);
+        if (! fresh)
+            it->second = it->second && clipOnly;
+    };
+    for (const auto& c : song.channels)
+    {
+        const auto clip = c.instrument == InstrumentKind::audioClip && c.zones.empty();
+        mark (c.samplePath, clip);
+        mark (samplePlayKey (c.samplePath, c.mp3Gapless), clip);
+        for (const auto& z : c.zones)
+            mark (z.path, false);
+    }
+    for (const auto& track : song.mixer)
+        for (const auto& fx : track.effects)
+            mark (fx.samplePath, false);
+    std::set<juce::String> clipOnly;
+    for (const auto& [p, only] : paths)
+        if (only)
+            clipOnly.insert (lynx::utf8text::toJuce (p));
+    SampleLibrary::setMappablePaths (std::move (clipOnly));
+}
+
 // the sample files a song's channels and effects read (the instruments that load their channel's sample, zones,
 // effects with a sample): what RackState::build asks the sample provider for
 std::vector<std::string> songSamplePaths (const Song& song)
@@ -4628,6 +4659,7 @@ void AudioEngine::setSong (Song newSong)
         setInsertArmed (t, false);
     followProjectOnDevice();
 
+    noteClipOnlySamples (song); // (round 190zo-C: before any of its samples is read)
     // (round perfgate190id: a .lynx with 24 one-minute takes froze the window for 5-50 s while the rack build decoded
     // them one after the other into the stream cache)
     const auto decoded = parallelSampleDecode ? decodeSamplesInParallel (samples, song, [this] (const std::string& p) { return isLazySample (p); })
@@ -6073,6 +6105,7 @@ void AudioEngine::prepareFlpImport (const juce::File& file, const std::map<std::
         // the samples, decoded now (in parallel, off the message thread) so building the rack only finds them ready;
         // round 190xe: those only the clip grid plays, in a project with hundreds of them, after the open (lazySamplesOf)
         out.lazySamples = lazySamplesOf (out.song);
+        noteClipOnlySamples (out.song); // (round 190zo-C: the RAM budget's candidates, before the samples are read)
         const std::set<std::string> lazySet (out.lazySamples.begin(), out.lazySamples.end());
         loadtrace::add ("lazy_samples", 0.0, (int) lazySet.size());
         std::vector<std::string> paths;

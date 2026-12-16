@@ -288,6 +288,27 @@ public:
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     juce::PopupMenu makeMenu(); // the right-click menu (shots)
     std::function<void()> onOpenMonitor, onRefreshChanged;
+    // Round 190zo-C (ledgers M-memory:3.0:79df70, E-streaming:2.0:3771c3): a click on the RAM readout (LYNX extra; a
+    // double-click still opens the monitor, FL's gesture) opens what the memory is made of. The main window fills the
+    // engine's parts; the meter adds the processes' own figures.
+    struct MemoryParts
+    {
+        std::int64_t samplesRam = 0, stretchedRam = 0, mapped = 0, mappedResident = -1, undo = 0, ramBudget = 0, diskCache = -1;
+        int samples = 0, mappedCount = 0, budgetMapped = 0, undoSteps = 0;
+        // the meter's own: this process's working set, its helper processes' (plugin sandboxes, bridges) and how many
+        std::int64_t self = 0, children = 0;
+        int childCount = 0;
+    };
+    std::function<MemoryParts()> memoryParts;
+    std::function<std::int64_t()> diskCacheBytes; // (slow: called on a background thread)
+    std::function<void()> onOpenCacheSettings;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void showMemoryBreakdown();
+    std::unique_ptr<juce::Component> makeMemoryBreakdown(); // (its content; tests / shots)
+    MemoryParts currentMemoryParts() const; // (tests / shots)
+    // the rows the breakdown shows: {name, value, note} (English names through tr; tests / shots read them)
+    static std::vector<std::array<juce::String, 3>> breakdownRows (const MemoryParts& parts);
+    static int childProcessCount(); // the helper processes processTreeMemoryBytes counted last
     enum Refresh { slow, medium, fast };
     static inline int refresh = medium;   // saved in the UI options ("cpuRefresh")
     // round 190ld: FL's "Misc" radio pair, what the panel's second number shows: the voice count (FL's default) or the
@@ -328,6 +349,7 @@ private:
     int cpuHistoryCount = 0;
     juce::int64 paintedSignature = -1;
     bool glitchShown = false;
+    int clickSerial = 0; // (round 190zo-C: a second click of a double-click cancels the breakdown its first one asked for)
     juce::Rectangle<float> barBox() const;
 };
 

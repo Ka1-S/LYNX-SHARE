@@ -397,6 +397,8 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // first copy is pruned
     if (restoreUserSettings)
         cacheview::loadBudget (PluginHost::settingsFolder());
+    if (restoreUserSettings) // round 190zo-C: the decoded samples' RAM budget (the same page)
+        cacheview::loadRamBudget (PluginHost::settingsFolder());
     // round 190zb_b (audit J-profile fc6946): this start applied an imported settings file (Main.cpp): said once
     if (restoreUserSettings)
         if (const auto done = PluginHost::settingsFolder().getChildFile (juce::String (settingstransfer::doneNote.data(), settingstransfer::doneNote.size()));
@@ -717,6 +719,30 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
     // round 190kn (FL's CPU panel): double-click = Plugin performance monitor; the menu's refresh rate is kept
     perfMeter.onOpenMonitor = [this] { showPluginMonitor (engine); };
     perfMeter.onRefreshChanged = [this] { saveUiSettings(); };
+    // round 190zo-C: the RAM readout's breakdown (a click on it): the engine's parts
+    perfMeter.memoryParts = [this] {
+        toolbar::PerformanceMeter::MemoryParts parts;
+        const auto use = SampleLibrary::memoryUse();
+        parts.samplesRam = use.sampleBytes;
+        parts.samples = use.samples;
+        parts.stretchedRam = use.stretchedBytes - use.stretchedMappedBytes;
+        parts.mapped = use.mappedBytes + use.stretchedMappedBytes;
+        parts.mappedCount = use.mappedSamples;
+        parts.budgetMapped = use.budgetMapped;
+        parts.mappedResident = SampleLibrary::residentMappedBytes();
+        parts.undo = (std::int64_t) engine.getUndoBytes();
+        parts.undoSteps = (int) engine.getUndoStepCount();
+        parts.ramBudget = SampleLibrary::ramBudget();
+        return parts;
+    };
+    perfMeter.diskCacheBytes = [] {
+        std::int64_t total = 0;
+        for (const auto& entry : juce::RangedDirectoryIterator (SampleLibrary::cacheFolder(), false, "*", juce::File::findFiles))
+            if (cacheview::clearableFile (cacheview::Kind::sampleCopies, entry.getFile().getFileName().toStdString()))
+                total += entry.getFileSize();
+        return total;
+    };
+    perfMeter.onOpenCacheSettings = [this] { openSettings (3); }; // (Settings › General, its Cache section)
     recordButton.setOnColour (theme::colour::record);
     recordButton.setIconColour (theme::colour::record.withMultipliedSaturation (0.8f));
     recordButton.onClick = [this] { toggleRecording(); };
