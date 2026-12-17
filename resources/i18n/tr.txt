@@ -15342,3 +15342,5 @@ countries: tr
 "Postgain" = "Post gain"
 "Wet vol" = "Wet seviyesi"
 "Gate thresh" = "Gate eşiği"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Kiriş|Marimba|Tel|Zar|Plaka|Boru|Tüp"
+"Eco|Mid|High|Full" = "Eko|Orta|Yüksek|Tam"

@@ -1795,6 +1795,8 @@ public: // (the class stays public from here, as before)
                         g.drawFittedText (tr (peakshapes::name (extra)), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     else if (kind == EffectKind::hardwareInsert) // the device's channel names (round 164d)
                         g.drawFittedText (valueText (param, value), textArea.reduced (4.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
+                    else if (chosen < (int) labels.size() && kind == EffectKind::soundboard) // round 190zv: the list's own translation, as
+                        g.drawFittedText (optionTexts (item)[(std::size_t) chosen], textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f); // its menu shows
                     else if (chosen < (int) labels.size() && tintedText && item.y < 30.0f) // round 190zv: FL writes the module kind in capitals
                         g.drawFittedText (caps (tr (lynx::utf8text::toJuce (labels[(std::size_t) chosen]))), textArea.toNearestInt(), juce::Justification::centred, 1, 1.0f);
                     else if (chosen < (int) labels.size())

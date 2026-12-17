@@ -15343,3 +15343,5 @@ countries: kr
 "Postgain" = "포스트 게인"
 "Wet vol" = "웻 볼륨"
 "Gate thresh" = "게이트 스레숄드"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "빔|마림바|현|막|판|파이프|튜브"
+"Eco|Mid|High|Full" = "에코|중간|높음|최고"

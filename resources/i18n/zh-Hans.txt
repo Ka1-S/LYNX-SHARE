@@ -15343,3 +15343,5 @@ countries: cn sg
 "Postgain" = "后置增益"
 "Wet vol" = "湿声音量"
 "Gate thresh" = "门限阈值"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "梁|马林巴|弦|膜|板|管|闭管"
+"Eco|Mid|High|Full" = "节能|中|高|完整"

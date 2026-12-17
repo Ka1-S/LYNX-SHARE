@@ -15342,3 +15342,5 @@ countries: fr be ch ca lu
 "Postgain" = "Gain post"
 "Wet vol" = "Vol. wet"
 "Gate thresh" = "Seuil gate"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Poutre|Marimba|Corde|Membrane|Plaque|Tuyau|Tube"
+"Eco|Mid|High|Full" = "Éco|Moyenne|Haute|Complète"
