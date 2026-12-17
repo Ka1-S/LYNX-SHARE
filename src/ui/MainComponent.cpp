@@ -1706,6 +1706,12 @@ MainComponent::MainComponent (AudioEngine& e, bool restoreUserSettings)
 
 MainComponent::~MainComponent()
 {
+    // round 190zu-C: the recent list's write in flight reaches the disk before the window goes
+    if (const std::lock_guard<std::mutex> lock (recentWriter->mutex); recentWriter->running)
+        recentWriter->idle.reset();
+    else
+        recentWriter->idle.signal();
+    recentWriter->idle.wait (5000);
     if (persistent) // (round 190zc: the open project keeps its view for the next start)
     {
         rememberProjectView();
@@ -7922,10 +7928,10 @@ void MainComponent::openNotesFor (int kind, int index)
 
 // FL's General › Hints and warnings › "Project data size warning" (round 190mr, DF-147): a project saved larger than the
 // chosen size says so once per save (FL: plugins that keep sample data in the project make it big). Off = "Don't warn me".
-void MainComponent::warnIfProjectTooBig (const juce::File& file)
+void MainComponent::warnIfProjectTooBig (const juce::File& file, std::int64_t knownBytes)
 {
     const auto limit = flsettings::options().projectSizeWarnMb.load();
-    const auto bytes = (long long) file.getSize();
+    const auto bytes = knownBytes >= 0 ? (long long) knownBytes : (long long) file.getSize();
     if (! flsettings::projectTooBig (bytes, limit))
         return;
     platform::testModeLog ("project data size warning");
@@ -11393,12 +11399,16 @@ int MainComponent::sweepSaveTemps (const juce::File& folder, const juce::String&
 
 void MainComponent::rotateBackups (const juce::String& stem)
 {
-    const auto folder = autosaveFolder();
+    rotateBackupsIn (autosaveFolder(), stem, autosaveKeep);
+}
+
+void MainComponent::rotateBackupsIn (const juce::File& folder, const juce::String& stem, int keep)
+{
     sweepSaveTemps (folder, {}); // (round 190xd: interrupted autosaves' temporary files, any project's)
     // (round 190ap: a backup the user labelled in the Versions panel is one to find again: it is left alone and does
     // not count toward the number kept; without labels the rotation is exactly as before)
     const auto files = safety::versions::withoutLabelled (backupFiles (folder), backupLabels (folder, stem));
-    for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), autosaveKeep))
+    for (const auto& old : safety::backupsToRemove (files, stem.toStdString(), keep))
     {
         const auto f = folder.getChildFile (lynx::utf8text::toJuce (old) + ProjectFile::extension);
         f.setReadOnly (false); // (FL clears the read-only flag before deleting an old backup too)
@@ -13795,7 +13805,10 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     job->file = file;
     job->onSaved = std::move (onSaved);
     const auto folder = autosaveFolder();
-    if (keepReplacedCopy && file.existsAsFile() && ! file.isAChildOf (folder))
+    // round 190zu-C (M-saveLoad 00d385): whether the file is there to be copied is asked on the worker (a stat of the
+    // project's own drive here could wait behind that drive's writes while the song plays); the copy's name in the
+    // backup folder (LYNX's profile) is made here, and dropped on the worker when there is nothing to copy
+    if (keepReplacedCopy && ! file.isAChildOf (folder))
     {
         folder.createDirectory();
         job->stem = projectStem (file.getFileNameWithoutExtension());
@@ -13805,13 +13818,21 @@ void MainComponent::writeProjectInBackground (const juce::File& file, bool keepR
     auto layout = currentWindowLayout();
     engine.markSaved();
     pendingSave = job;
-    juce::Thread::launch ([job, copy, layout = std::move (layout), safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
+    juce::Thread::launch ([job, copy, layout = std::move (layout), folder, keep = autosaveKeep, safe = juce::Component::SafePointer<MainComponent> (this)]() mutable {
+        if (job->backup != juce::File() && ! job->file.existsAsFile()) // (round 190zu-C: asked here; nothing to copy)
+            job->backup = juce::File();
         if (job->backup != juce::File())
         {
             // (a copy that fails keeps the older backups: no rotation, as before; finishSave says so, round 190xu)
             job->backupOk = safewrite::copyFile (job->file, job->backup, job->backupError);
         }
         job->ok = ProjectFile::save (*copy, job->file, job->error, layout);
+        job->bytes = job->ok ? (std::int64_t) job->file.getSize() : -1; // (round 190zu-C: the size, read on the worker)
+        if (job->backupOk) // (round 190zu-C: the rotation here, not on the message thread)
+        {
+            rotateBackupsIn (folder, job->stem, keep);
+            job->rotated = true;
+        }
         copy.reset(); // (the song's copy is freed here, not on the message thread)
         juce::MessageManager::callAsync ([safe, job] {
             if (safe != nullptr)
@@ -13836,7 +13857,7 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
         return;
     if (pendingSave == job)
         pendingSave.reset();
-    if (job->backupOk)
+    if (job->backupOk && ! job->rotated)
         rotateBackups (job->stem); // (the rotation deletes the oldest backups: only after a good copy, round 190rm)
     if (! job->ok)
     {
@@ -13858,7 +13879,11 @@ void MainComponent::finishSave (const std::shared_ptr<SaveJob>& job)
         ui::notify (std::move (n));
     }
     if (job->onSaved)
+    {
+        pendingSaveBytes = job->bytes; // (round 190zu-C: for warnIfProjectTooBig in onSaved)
         job->onSaved();
+        pendingSaveBytes = -1;
+    }
 }
 
 // Issue #251 follow-up (round 190sq): where the first save of a new project goes with "Always collect and save" on
@@ -14040,7 +14065,9 @@ void MainComponent::writeProjectFile (const juce::File& file, std::function<void
     // round 190sp: the version this save replaces goes to the backup folder (like FL), then the project is written: both
     // on a worker, in that order (they were 0.1-1.4 s of the message thread's time)
     writeProjectInBackground (file, true, [this, file, afterSaved] {
-        warnIfProjectTooBig (file); // round 190mr (DF-147)
+        // round 190mr (DF-147); round 190zu-C: the size the worker wrote (a stat of the file here waited behind a slow
+        // disk's flush: the message thread stalled 2 s, once 98 s, saving to a network / WSL drive while playing)
+        warnIfProjectTooBig (file, pendingSaveBytes);
         rememberRecent (file);
         currentFile = file;
         projectName = file.getFileNameWithoutExtension();
@@ -15580,7 +15607,8 @@ void MainComponent::openRecent (int index)
 void MainComponent::forgetRecent (const juce::File& file)
 {
     recent.removeFile (file);
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("recentes.txt"), recent.toString());
+    recentWritten = recent.toString();
+    writeRecentInBackground (recentWritten); // (round 190zu-C: through the same worker, so the writes keep their order)
     menuItemsChanged();
 }
 
@@ -15593,8 +15621,44 @@ void MainComponent::locateRecent (const juce::File& file)
 void MainComponent::rememberRecent (const juce::File& file)
 {
     recent.addFile (file);
-    safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("recentes.txt"), recent.toString());
+    // round 190zu-C (M-saveLoad 00d385): every save came here; the checked write (flushed to the disk) then waited on the
+    // disk's journal behind the project's own write — the message thread stalled 0.8–5 s saving while playing. The list is
+    // written only when it changed (Ctrl+S of the open project changes nothing), on a worker, the newest text last.
+    const auto text = recent.toString();
+    if (text != recentWritten)
+    {
+        recentWritten = text;
+        writeRecentInBackground (text);
+    }
     menuItemsChanged();
+}
+
+void MainComponent::writeRecentInBackground (const juce::String& text)
+{
+    {
+        const std::lock_guard<std::mutex> lock (recentWriter->mutex);
+        recentWriter->pending = text;
+        if (std::exchange (recentWriter->running, true))
+            return; // (the running worker writes this text next)
+    }
+    juce::Thread::launch ([w = recentWriter] {
+        for (;;)
+        {
+            juce::String next;
+            {
+                const std::lock_guard<std::mutex> lock (w->mutex);
+                if (w->pending.isEmpty())
+                {
+                    w->running = false;
+                    w->idle.signal();
+                    return;
+                }
+                next = std::exchange (w->pending, juce::String());
+                w->idle.reset();
+            }
+            safewrite::replaceWithText (PluginHost::settingsFolder().getChildFile ("recentes.txt"), next);
+        }
+    });
 }
 
 std::unique_ptr<juce::Component> MainComponent::makeHelpContent (const keys::KeyMap* keyMapIn, std::function<void()> onManageShortcuts)
