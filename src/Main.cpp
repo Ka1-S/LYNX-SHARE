@@ -3468,6 +3468,15 @@ public:
             quit();
             return;
         }
+        if (args.contains ("--flcachebench190zsb")) // round 190zs-B (follow-up 5b): src/FlCache190zsBBench.inc
+        {
+            const auto i = args.indexOf ("--flcachebench190zsb");
+            const auto names = i + 2 < args.size() && ! args[i + 2].startsWith ("--") ? args[i + 2].unquoted() : juce::String();
+            juce::File (args[i + 1].unquoted()).replaceWithText (flCacheBench190zsB (names));
+            setApplicationReturnValue (0);
+            quit();
+            return;
+        }
         if (args.contains ("--paint190zobtest"))
         {
             // LYNX --paint190zobtest report.txt (round 190zo-B, audit 190zl finding 5: the Pro editors' paint shortcuts give
@@ -26960,6 +26969,7 @@ private:
 #include "Paint190zoBCheck.inc" // round 190zo-B: the Pro editors' paint shortcuts give the same pixels
 #include "PianoRoll190zsBCheck.inc" // round 190zs-B (issue #523): Porta toggle, carried note properties, the drag strip
 #include "Create190zoBBench.inc" // round 190zo-B: native instrument creation on the UI path (--createbench190zob)
+#include "FlCache190zsBBench.inc" // round 190zs-B (follow-up 5b): makeChannel with and without the FL file cache
 #include "PresetLoad190yw.inc" // round 190yw: --presetload (audit G-presets:3.0)
 #include "AutoModesShot190pa.inc" // round 190pa
 #include "Tracks190peShot.inc" // round 190pe

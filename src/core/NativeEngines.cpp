@@ -4,7 +4,20 @@
 #include "core/DirectWaveState.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <set>
+
+#if defined(_WIN32)
+ #include <sys/stat.h>
+ #include <sys/types.h>
+#else
+ #include <sys/stat.h>
+#endif
+
+#include "core/Utf8Path.h"
 
 #include "core/Effects.h"
 #include "core/FlEffects.h"
@@ -216,8 +229,259 @@ const EffectEngine* effectEngine (EffectKind kind)
     return nullptr;
 }
 
-std::vector<std::string> presetCandidates (const std::string& presetFolder, bool generator, const FlAccess& access)
+// --- round 190zs-B (follow-up 5b): FL's preset folders and files cached per process -------------------------------------
+namespace flcache
 {
+namespace
+{
+struct Stamp
+{
+    std::int64_t size = -1, mtime = -1; // -1: not there
+    bool operator== (const Stamp&) const = default;
+};
+
+Stamp stampOf (const std::string& local)
+{
+    Stamp s;
+    if (local.empty())
+        return s;
+   #if defined(_WIN32)
+    struct _stat64 st {};
+    if (::_wstat64 (upath::fromUtf8 (local).c_str(), &st) != 0)
+        return s;
+    s.size = (std::int64_t) st.st_size;
+    s.mtime = (std::int64_t) st.st_mtime * 1000000000LL;
+   #else
+    struct stat st {};
+    if (::stat (local.c_str(), &st) != 0)
+        return s;
+    s.size = (std::int64_t) st.st_size;
+    s.mtime = (std::int64_t) st.st_mtim.tv_sec * 1000000000LL + (std::int64_t) st.st_mtim.tv_nsec;
+   #endif
+    return s;
+}
+
+std::int64_t nowNs()
+{
+    // the file system's clock (mtimes): the system clock's epoch
+    return (std::int64_t) std::chrono::duration_cast<std::chrono::nanoseconds> (std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+struct Listing
+{
+    std::vector<std::string> files;
+    std::vector<std::pair<std::string, Stamp>> folders; // (local paths)
+    std::int64_t checkedMs = 0;                         // when the folders' times were last seen unchanged
+};
+
+std::int64_t steadyMs()
+{
+    return (std::int64_t) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+// a listing checked this recently is answered without looking at its folders again (several channels made at once:
+// one check). FL's own listing memo in the app was 5 s.
+std::atomic<std::int64_t> recheckMs { 1000 };
+
+struct Bytes
+{
+    Stamp stamp;
+    std::vector<std::uint8_t> data;
+    std::uint64_t used = 0;
+};
+
+constexpr std::size_t maxFileBytes = 16u << 20, maxTotalBytes = 64u << 20, maxListings = 256;
+// the app's own listing (AudioEngine's listPresets) may be this old; a folder changed more recently than this before a
+// listing was made may not be in it: such a listing is not kept
+constexpr std::int64_t quietNs = 7LL * 1000000000LL;
+
+struct Cache
+{
+    std::mutex lock;
+    std::map<std::string, Listing> listings; // (by the access's folder path)
+    std::map<std::string, Bytes> files;      // (by the access's file path)
+    std::size_t bytes = 0;
+    std::uint64_t clock = 0;
+    Stats stats;
+};
+
+Cache& cache()
+{
+    static Cache c;
+    return c;
+}
+
+std::atomic<int>& switchState()
+{
+    static std::atomic<int> state { [] {
+        const auto* v = std::getenv ("LYNX_FL_CACHE");
+        return v != nullptr && std::string (v) == "0" ? 0 : 1;
+    }() };
+    return state;
+}
+
+std::string parentOf (const std::string& path)
+{
+    const auto cut = path.find_last_of ("\\/");
+    return cut == std::string::npos ? std::string() : path.substr (0, cut);
+}
+
+std::vector<std::string> listCached (const FlAccess& fl, const std::string& folder)
+{
+    auto& c = cache();
+    const auto local = localPath (folder);
+    {
+        std::vector<std::pair<std::string, Stamp>> folders;
+        {
+            const std::scoped_lock l (c.lock);
+            if (const auto it = c.listings.find (folder); it != c.listings.end())
+            {
+                if (steadyMs() - it->second.checkedMs < recheckMs)
+                {
+                    ++c.stats.listHits;
+                    return it->second.files;
+                }
+                folders = it->second.folders;
+            }
+        }
+        if (! folders.empty() && std::all_of (folders.begin(), folders.end(), [] (const auto& f) { return stampOf (f.first) == f.second; }))
+        {
+            const std::scoped_lock l (c.lock);
+            if (const auto it = c.listings.find (folder); it != c.listings.end() && it->second.folders == folders)
+            {
+                ++c.stats.listHits;
+                it->second.checkedMs = steadyMs();
+                return it->second.files;
+            }
+        }
+    }
+    const auto before = stampOf (local);
+    auto files = fl.listPresets (folder);
+    // the folders the listing went through: the folder itself and every folder between it and a file
+    std::set<std::string> seen { local };
+    Listing made;
+    made.files = files;
+    made.folders.push_back ({ local, before });
+    for (const auto& f : files)
+        for (auto dir = parentOf (f); dir.size() > local.size() && ! seen.contains (dir); dir = parentOf (dir))
+        {
+            seen.insert (dir);
+            made.folders.push_back ({ dir, stampOf (dir) });
+        }
+    const auto now = nowNs();
+    const auto quiet = before.mtime >= 0 && stampOf (local) == before
+                       && std::all_of (made.folders.begin(), made.folders.end(), [now] (const auto& f) { return f.second.mtime >= 0 && now - f.second.mtime > quietNs; });
+    const std::scoped_lock l (c.lock);
+    ++c.stats.listMisses;
+    if (quiet)
+    {
+        if (c.listings.size() >= maxListings)
+            c.listings.clear();
+        made.checkedMs = steadyMs();
+        c.listings[folder] = std::move (made);
+    }
+    else
+        c.listings.erase (folder);
+    return files;
+}
+
+std::vector<std::uint8_t> readCached (const FlAccess& fl, const std::string& path)
+{
+    auto& c = cache();
+    const auto local = localPath (path);
+    const auto now = stampOf (local);
+    if (now.size >= 0)
+    {
+        const std::scoped_lock l (c.lock);
+        if (auto it = c.files.find (path); it != c.files.end() && it->second.stamp == now)
+        {
+            ++c.stats.readHits;
+            it->second.used = ++c.clock;
+            return it->second.data;
+        }
+    }
+    auto data = fl.readFile (path);
+    const auto after = stampOf (local);
+    const std::scoped_lock l (c.lock);
+    ++c.stats.readMisses;
+    if (auto it = c.files.find (path); it != c.files.end())
+    {
+        c.bytes -= it->second.data.size();
+        c.files.erase (it);
+    }
+    // kept when the file did not change while it was read, and it is not too big
+    if (now.size >= 0 && after == now && (std::size_t) now.size == data.size() && data.size() <= maxFileBytes)
+    {
+        while (c.bytes + data.size() > maxTotalBytes && ! c.files.empty())
+        {
+            auto oldest = c.files.begin();
+            for (auto it = c.files.begin(); it != c.files.end(); ++it)
+                if (it->second.used < oldest->second.used)
+                    oldest = it;
+            c.bytes -= oldest->second.data.size();
+            c.files.erase (oldest);
+        }
+        c.bytes += data.size();
+        c.files[path] = Bytes { now, data, ++c.clock };
+    }
+    return data;
+}
+} // namespace
+
+std::string localPath (const std::string& path)
+{
+   #if defined(_WIN32)
+    return path;
+   #else
+    if (path.find ('\\') == std::string::npos)
+        return path;
+    auto posix = path;
+    std::replace (posix.begin(), posix.end(), '\\', '/');
+    return posix.empty() || posix.front() != '/' ? std::string() : existingPathIgnoringCase (posix);
+   #endif
+}
+
+Stats stats()
+{
+    auto& c = cache();
+    const std::scoped_lock l (c.lock);
+    auto s = c.stats;
+    s.bytesHeld = c.bytes;
+    s.files = c.files.size();
+    s.listings = c.listings.size();
+    return s;
+}
+
+void clear()
+{
+    auto& c = cache();
+    const std::scoped_lock l (c.lock);
+    c.listings.clear();
+    c.files.clear();
+    c.bytes = 0;
+    c.stats = {};
+}
+
+bool enabled() { return switchState().load() != 0; }
+void setRecheckMs (int ms) { recheckMs.store (ms); }
+void setEnabled (bool on) { switchState().store (on ? 1 : 0); }
+} // namespace flcache
+
+FlAccess withFileCache (const FlAccess& fl)
+{
+    if (fl.fileCached || ! flcache::enabled())
+        return fl;
+    auto out = fl;
+    out.fileCached = true;
+    if (fl.listPresets)
+        out.listPresets = [fl] (const std::string& folder) { return flcache::listCached (fl, folder); };
+    if (fl.readFile)
+        out.readFile = [fl] (const std::string& path) { return flcache::readCached (fl, path); };
+    return out;
+}
+
+std::vector<std::string> presetCandidates (const std::string& presetFolder, bool generator, const FlAccess& given)
+{
+    const auto access = withFileCache (given); // (round 190zs-B: the listings from the cache)
     std::vector<std::string> out;
     if (presetFolder.empty() || access.roots.data.empty())
         return out;
@@ -246,12 +510,34 @@ std::vector<std::string> presetCandidates (const std::string& presetFolder, bool
         }
     }
 
+    // round 190zs-B (follow-up 5b): with a POSIX root (Linux, macOS: FL's names matched ignoring case, each missing Default
+    // file listed its folder twice: resolveFlPath, then the access's own lookup), the cached listing of the folder (it
+    // holds every Default.* LYNX looks for) says which are there: the same paths, with no file-system call
+    std::vector<std::string> folderListing;
+    const auto localFolder = resolveFlPath (folder, access.roots);
+    const auto fromListing = access.fileCached && access.listPresets && ! access.roots.data.empty() && access.roots.data.front() == '/' && ! localFolder.empty();
+    if (fromListing)
+        folderListing = access.listPresets (localFolder);
     for (const auto* name : { "Default.fst", "Default.tbio", "Default\\Default.tbio" })
+    {
+        if (fromListing)
+        {
+            auto relative = lower (std::string ("/") + name);
+            std::replace (relative.begin(), relative.end(), '\\', '/');
+            const auto it = std::find_if (folderListing.begin(), folderListing.end(), [&] (const std::string& e) {
+                return e.size() == localFolder.size() + relative.size() && e.compare (0, localFolder.size(), localFolder) == 0
+                       && lower (e.substr (localFolder.size())) == relative;
+            });
+            if (it != folderListing.end() && std::find (out.begin(), out.end(), *it) == out.end())
+                out.push_back (*it);
+            continue;
+        }
         if (const auto path = resolveFlPath (folder + "\\" + name, access.roots); exists (path) && std::find (out.begin(), out.end(), path) == out.end())
             out.push_back (path);
+    }
 
     if (access.listPresets)
-        for (const auto& path : access.listPresets (resolveFlPath (folder, access.roots)))
+        for (const auto& path : fromListing ? folderListing : access.listPresets (localFolder))
             if ((endsWith (path, ".fst") || endsWith (path, ".tbio") || endsWith (path, ".gmsynth") || endsWith (path, ".mrp"))
                 && std::find (out.begin(), out.end(), path) == out.end())
                 out.push_back (path);
@@ -270,10 +556,11 @@ std::string defaultPresetPath (const std::string& presetFolder, bool generator, 
 // engine). available() runs for every native engine whenever the plugin picker (F8), the Browser's Plugin database, an
 // Add menu or a layout switch lists them: with FL's data on a slow disk (WSL's /mnt/c) those listings froze the window
 // for 15-20 s each time.
-bool hasPresetCandidate (const std::string& presetFolder, bool generator, const FlAccess& access)
+bool hasPresetCandidate (const std::string& presetFolder, bool generator, const FlAccess& given)
 {
-    if (presetFolder.empty() || access.roots.data.empty())
+    if (presetFolder.empty() || given.roots.data.empty())
         return false;
+    const auto access = withFileCache (given); // (round 190zs-B)
     const auto folder = std::string ("%FLStudioData%\\Patches\\Plugin presets\\") + (generator ? "Generators\\" : "Effects\\") + presetFolder;
     if (access.fileExists)
         for (const auto* name : { "Default.fst", "Default.tbio", "Default\\Default.tbio" })
@@ -570,8 +857,10 @@ std::string needsText (InstrumentKind kind)
     return kind == InstrumentKind::flkeys ? TR_NOOP ("{0} (needs FL Studio for its samples)") : "";
 }
 
-std::optional<ChannelDef> makeChannel (InstrumentKind kind, const FlAccess& access)
+std::optional<ChannelDef> makeChannel (InstrumentKind kind, const FlAccess& given)
 {
+    // round 190zs-B (follow-up 5b): FL's preset folders and the preset files through the process' cache
+    const auto access = withFileCache (given);
     const auto* engine = instrumentEngine (kind);
     if (engine == nullptr)
         return std::nullopt;
