@@ -1554,8 +1554,10 @@ private:
 
 // ---------------------------------------------------------------------------
 
-class Filter final : public Effect
+// (round 190zv-A: not final, its members protected: LiveFilter below plays Live's law at revision 24)
+class Filter : public Effect
 {
+protected:
     fxsleep::Guard restGuard; // round 190yf: core/FxSleep.h
 
 public:
@@ -1564,7 +1566,6 @@ public:
         restGuard.prepare (sr); // round 190yf
         sampleRate = sr;
         last.fill (-1.0f);
-        liveSet = false; // round 190zv-A
         reset();
     }
 
@@ -1573,34 +1574,13 @@ public:
         restGuard.reset(); // round 190yf
         biquad.reset();
         second.reset();
-        svf.reset(); // round 190zv-A
-        svf2.reset();
-    }
-
-    void setEngineRev (int rev) noexcept override
-    {
-        if ((rev >= 24) != (engineRev >= 24))
-        {
-            last.fill (-1.0f); // (the next block sets the filter up by the revision's law)
-            liveSet = false;
-        }
-        engineRev = rev;
     }
 
     void process (float* l, float* r, int n, const EffectParams& params, double) noexcept override
     {
         fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // round 190yf: asleep in silence, bit for bit
         if (restPass.skip())
-        {
-            glideFrom = params[1]; // (round 190zv-A: asleep, the Live law's cutoff wakes where its link has it)
             return;
-        }
-        // round 190zv-A (EffectSlot::engineRev 24): the Live law runs the state-variable filter and glides its cutoff
-        if (params[filterLiveLaw] >= 0.5f && engineRev >= 24)
-        {
-            processLive (l, r, n, params);
-            return;
-        }
         if (params[0] != last[0] || params[1] != last[1] || params[2] != last[2] || params[4] != last[4]
             || params[filterLiveLaw] != last[filterLiveLaw])
         {
@@ -1658,12 +1638,58 @@ public:
 
     int tailSamples() const noexcept override { return tail; }
 
-private:
-    // round 190zv-A: the Live law at revision 24 (core/LiveAutoFilter.h): the state-variable filter, the same response as
-    // the biquad at a fixed cutoff; a cutoff that moved since the block before glides there sample by sample (in the
-    // cutoff's own log scale) across this block, as Live's filter moves under its LFO and envelope follower
-    [[gnu::noinline]] void processLive (float* l, float* r, int n, const EffectParams& params) noexcept
+protected:
+    double sampleRate = 44100.0;
+    Biquad biquad, second;
+    bool steep = false, live = false;
+    float skirt = 1.0f;
+    EffectParams last {};
+    int tail = -1;
+};
+
+// Round 190zv-A (EffectSlot::engineRev 24): a Filter in Live's Auto Filter law (hidden [filterLiveLaw], set only by its
+// translator) is made as this one (makeEffectOfSlot), so every other Filter runs the code above and costs what it did. From
+// revision 24 it runs a state-variable filter (core/LiveAutoFilter.h: the same response as the biquad at a fixed cutoff,
+// Live's own behaviour while it moves) and a cutoff that moved since the block before glides there sample by sample (in the
+// cutoff's own log scale) across this block, as Live's filter moves under its LFO and envelope follower. Below 24: the
+// Filter above, bit for bit.
+class LiveFilter final : public Filter
+{
+public:
+    void prepare (double sr) noexcept override
     {
+        Filter::prepare (sr);
+        liveSet = false;
+    }
+    void reset() noexcept override
+    {
+        Filter::reset();
+        svf.reset();
+        svf2.reset();
+    }
+    void setEngineRev (int rev) noexcept override
+    {
+        if ((rev >= 24) != (engineRev >= 24))
+        {
+            last.fill (-1.0f); // (the next block sets the filter up by the revision's law)
+            liveSet = false;
+        }
+        engineRev = rev;
+    }
+
+    void process (float* l, float* r, int n, const EffectParams& params, double bpm) noexcept override
+    {
+        if (engineRev < 24 || params[filterLiveLaw] < 0.5f)
+        {
+            Filter::process (l, r, n, params, bpm);
+            return;
+        }
+        fxsleep::Pass restPass (restGuard, l, r, n, params, 0.0); // asleep in silence, bit for bit (as the Filter)
+        if (restPass.skip())
+        {
+            glideFrom = params[1]; // (asleep, the cutoff wakes where its link has it)
+            return;
+        }
         if (params[0] != last[0] || params[2] != last[2] || params[4] != last[4] || params[filterLiveLaw] != last[filterLiveLaw] || ! liveSet)
         {
             const auto wasSteep = liveSet && filterSteep (last[4]);
@@ -1709,18 +1735,11 @@ private:
         }
     }
 
-    double sampleRate = 44100.0;
-    Biquad biquad, second;
-    bool steep = false, live = false;
-    float skirt = 1.0f;
-    EffectParams last {};
-    int tail = -1;
-    int engineRev = 0;
-    // round 190zv-A
+private:
     liveaf::Svf svf, svf2;
     float glideFrom = 0.0f;
     bool liveSet = false;
-    int type = 0;
+    int type = 0, engineRev = 0;
     double q = 0.707;
 };
 
@@ -3683,7 +3702,8 @@ private:
 // and LINEAR decay in musical time: (10001^(D/128) − 1)·0.0192 per quarter note. Peak output =
 // base + a·shape(p) with a = ±0.4·(6^(|A|/256) − 1) and FL's tension; output 0 = Peak + LFO, 1 = Peak,
 // 2 = LFO (its LFO is not generated yet: the LFO base is used). Parameters = FL raw values, normalized.
-class PeakController final : public Effect
+// (round 190zv-A: not final, its members protected: LivePeakController below plays Live's Auto Filter law)
+class PeakController : public Effect
 {
     // FL's Fruity Peak Controller (REA_rodada17 §5, REA_rodada168r §4): the peak detector (instantaneous attack, linear
     // decay per quarter note), its base / amount / tension, and the LFO (base, amount, tension, speed in quarter notes,
@@ -3697,8 +3717,6 @@ public:
         freePhase = 0.0;
         for (auto& o : out)
             o = -1.0f;
-        follower.reset(); // round 190zv-A
-        freeSamples = 0.0;
     }
     void setSongPosition (double ticks) noexcept override { songBeats = ticks / (double) ppq; }
     void setPlaying (bool on) noexcept override { playing = on; }
@@ -3763,13 +3781,6 @@ public:
         const auto tensionRaw = dTensionRaw;
         const auto perBeat = dPerBeat;
         const auto beats = std::max (1.0, bpm) / 60.0 * n / sampleRate;
-        // round 190zv-A (EffectSlot::engineRev 24): Live's Auto Filter law, set only by its translator (core/LiveAutoFilter.h)
-        if (p[liveaf::lawParam] > 0.0f && rev >= 24) // (one compare for every other controller)
-            if (const auto law = liveaf::lawOf (p[liveaf::lawParam]); law != liveaf::none)
-            {
-                processLive (law, l, r, n, p, bpm, beats);
-                return;
-            }
 
         float blockPeak = 0.0f;
         int first = 0;
@@ -3839,15 +3850,66 @@ public:
     }
 
     float controlOutput (int output) const noexcept override { return std::max (0.0f, out[(std::size_t) std::clamp (output, 0, 2)]); }
+    // round 190qz (EffectSlot::engineRev 3 on): FL's Peak Controller sends nothing until it has processed a block (a slot
+    // bypassed from the start leaves its links' targets at their own values; FL render of RawFL's "3xOsc #5" with the slot
+    // off). Below revision 3 it sent 0 from the start, as before.
+    bool controlSent (int output) const noexcept override { return rev < 3 || out[(std::size_t) std::clamp (output, 0, 2)] >= 0.0f; }
+    void setEngineRev (int r) noexcept override { rev = r; }
 
-    // round 190zv-A (EffectSlot::engineRev 24, hidden law [liveaf::lawParam] set only by the Auto Filter translator): Live's
-    // Auto Filter modulation. A link's value reaches the Filter one block later, and the Filter glides to it across that
-    // block (its own Live law): so the outputs stand for the end of the NEXT block (this block's length taken for it).
-    // The envelope follower runs per sample (attack / release one-pole, then the smoother; the value the smoother will have
-    // reached by then, its input held); the LFO is read at that time, on the legacy device's 100-sample grid or, for
-    // AutoFilter2, as it is. Base, amounts, tensions, speed, shape, phase, Ramp and Mute keep their meaning.
-    [[gnu::noinline]] void processLive (int law, float* l, float* r, int n, const EffectParams& p, double bpm, double beats) noexcept
+protected:
+    double sampleRate = 44100.0, detector = 0.0, songBeats = 0.0, freePhase = 0.0;
+    int rev = 0;
+    bool playing = false;
+    float out[3] { -1.0f, -1.0f, -1.0f };
+    // round 190zk: the knobs (1, 2, 3, 5, 6, 7) the derived values were worked out from
+    bool derivedKnown = false;
+    std::array<float, 6> knob {};
+    double dTensionRaw = 0.0, dTensionK = 0.0, dPerBeat = 0.0, dAmount = 0.0, dLfoTension = 0.0, dLfoTensionK = 0.0, dPeriod = 1.0, dLfoAmount = 0.0;
+};
+
+// Round 190zv-A (EffectSlot::engineRev 24, hidden law [liveaf::lawParam] set only by the Auto Filter translator; made by
+// makeEffectOfSlot only for such a slot, so every other Peak Controller runs the code above and costs what it did): Live's
+// Auto Filter modulation. A link's value reaches the Filter one block later, and the Filter glides to it across that block
+// (LiveFilter): so the outputs stand for the end of the NEXT block (this block's length taken for it). The envelope
+// follower runs per sample (attack / release one-pole, then the smoother; the value the smoother will have reached by
+// then, its input held); the LFO is read at that time, on the legacy device's 100-sample grid or, for AutoFilter2, as it
+// is. Base, amounts, tensions, speed, shape, phase, Ramp and Mute keep their meaning. Below 24: the Peak Controller above.
+class LivePeakController final : public PeakController
+{
+public:
+    void reset() noexcept override
     {
+        PeakController::reset();
+        follower.reset();
+        freeSamples = 0.0;
+    }
+
+    void process (float* l, float* r, int n, const EffectParams& p, double bpm) noexcept override
+    {
+        const auto law = rev >= 24 ? liveaf::lawOf (p[liveaf::lawParam]) : 0;
+        if (law == liveaf::none)
+        {
+            PeakController::process (l, r, n, p, bpm);
+            return;
+        }
+        // (the knobs' derived values, as PeakController::process works them out)
+        if (! derivedKnown || p[1] != knob[0] || p[2] != knob[1] || p[3] != knob[2] || p[5] != knob[3] || p[6] != knob[4] || p[7] != knob[5])
+        {
+            knob = { p[1], p[2], p[3], p[5], p[6], p[7] };
+            derivedKnown = ! std::isnan (p[1]) && ! std::isnan (p[2]) && ! std::isnan (p[3]) && ! std::isnan (p[5]) && ! std::isnan (p[6]) && ! std::isnan (p[7]);
+            const auto amountRaw = (std::clamp ((double) p[1], 0.0, 1.0) * 2.0 - 1.0) * 256.0;
+            dTensionRaw = (std::clamp ((double) p[2], 0.0, 1.0) * 2.0 - 1.0) * 128.0;
+            dTensionK = tensionK (dTensionRaw);
+            const auto decayRaw = 5.0 + 123.0 * std::clamp ((double) p[3], 0.0, 1.0);
+            dPerBeat = (std::pow (10001.0, decayRaw / 128.0) - 1.0) * 0.0192;
+            dAmount = (amountRaw < 0.0 ? -1.0 : 1.0) * (std::pow (6.0, std::abs (amountRaw) / 256.0) - 1.0) * 0.4;
+            const auto lfoAmountRaw = (std::clamp ((double) p[5], 0.0, 1.0) * 2.0 - 1.0) * 256.0;
+            dLfoTension = (std::clamp ((double) p[6], 0.0, 1.0) * 2.0 - 1.0) * 128.0;
+            dLfoTensionK = tensionK (dLfoTension);
+            dPeriod = periodBeats (200.0 + std::clamp ((double) p[7], 0.0, 1.0) * 65336.0);
+            dLfoAmount = (lfoAmountRaw < 0.0 ? -1.0 : 1.0) * (std::pow (6.0, std::abs (lfoAmountRaw) / 256.0) - 1.0) * 0.2;
+        }
+        const auto beats = std::max (1.0, bpm) / 60.0 * n / sampleRate;
         const auto legacy = law != liveaf::autoFilter2;
         const auto attackMs = liveaf::secondsOf (p[liveaf::attackParam]) * 1000.0, releaseMs = liveaf::secondsOf (p[liveaf::releaseParam]) * 1000.0;
         if (law != followerLaw || attackMs != followerAttack || releaseMs != followerRelease || sampleRate != followerRate)
@@ -3902,22 +3964,7 @@ public:
         }
     }
 
-    // round 190qz (EffectSlot::engineRev 3 on): FL's Peak Controller sends nothing until it has processed a block (a slot
-    // bypassed from the start leaves its links' targets at their own values; FL render of RawFL's "3xOsc #5" with the slot
-    // off). Below revision 3 it sent 0 from the start, as before.
-    bool controlSent (int output) const noexcept override { return rev < 3 || out[(std::size_t) std::clamp (output, 0, 2)] >= 0.0f; }
-    void setEngineRev (int r) noexcept override { rev = r; }
-
 private:
-    double sampleRate = 44100.0, detector = 0.0, songBeats = 0.0, freePhase = 0.0;
-    int rev = 0;
-    bool playing = false;
-    float out[3] { -1.0f, -1.0f, -1.0f };
-    // round 190zk: the knobs (1, 2, 3, 5, 6, 7) the derived values were worked out from
-    bool derivedKnown = false;
-    std::array<float, 6> knob {};
-    double dTensionRaw = 0.0, dTensionK = 0.0, dPerBeat = 0.0, dAmount = 0.0, dLfoTension = 0.0, dLfoTensionK = 0.0, dPeriod = 1.0, dLfoAmount = 0.0;
-    // round 190zv-A: Live's Auto Filter law (processLive)
     liveaf::Follower follower;
     int followerLaw = -1;
     double followerAttack = -1.0, followerRelease = -1.0, followerRate = -1.0, freeSamples = 0.0;
@@ -6253,6 +6300,12 @@ std::unique_ptr<Effect> makeEffectOfSlot (const EffectSlot& slot)
         return vocodex::make (slot.state, slot.params); // (round 190pt: liveControls)
     if (slot.kind == EffectKind::xyzController && slot.params[(std::size_t) xy::flInputCurves] >= 0.5f)
         return xy::makeEffectWithCurves (slot); // (round 190pt: FL's input curves from the state)
+    // round 190zv-A: Live's Auto Filter law (hidden, set only by its translator) in its own classes, so no other Filter or
+    // Peak Controller pays for its test
+    if (slot.kind == EffectKind::filter && slot.params[(std::size_t) filterLiveLaw] >= 0.5f)
+        return std::make_unique<LiveFilter>();
+    if (slot.kind == EffectKind::peakController && liveaf::lawOf (slot.params[(std::size_t) liveaf::lawParam]) != liveaf::none)
+        return std::make_unique<LivePeakController>();
     if (slot.kind == EffectKind::maximus)
         return maximusfx::make (slot.state, slot.engineRev);
     if (slot.kind == EffectKind::multibandDelay)
