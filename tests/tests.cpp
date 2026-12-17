@@ -16209,6 +16209,7 @@ TEST (newtone_rack_follows_transport)
 }
 #include "HardcoreTests.inc"
 #include "DistructorTests.inc"
+#include "ChoiceText190zz.inc" // round 190zz-A (190zv O5)
 #include "Fxui190zjTests.inc" // round 190zj (sub-round fxui)
 
 // --- missing files (core/MissingFiles.h) ------------------------------------------------------------------------
