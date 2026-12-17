@@ -69,6 +69,13 @@ juce::File autosaveFolder()
     return lynx::platform::settingsFile ("autosave");
 }
 
+// issue #527 (round 190zy): the before / after pair shots lay the rows out the old way while this is set
+bool& rowsBefore527() noexcept
+{
+    static bool on = false;
+    return on;
+}
+
 namespace
 {
 // Round 190zp-B (audit C-settings 6fa113 / K-lang-en 0b99f8, UX-settings-C03): the pages name FL Studio where FL's Pattern
@@ -115,18 +122,48 @@ struct Rows
     }
 
     // label + control (control width 0 = to the right edge)
-    // round 165o: a caption wider than the label column (a long translation) gets its own line above the control
+    // (round 165o put a caption wider than the label column on its own line above the control)
+    // issue #527 (round 190zy): one line per row. A caption wider than the label column keeps its line when the control
+    // leaves it the room: the control moves right, past the whole caption (a narrow control, e.g. "Number of effect slots on
+    // new mixer tracks" with its 80 px box), or a control that runs to the right edge starts after the caption and keeps
+    // at least `minFlexibleControl` px. Only a caption that does not fit even then (a long translation in a narrow window)
+    // is shortened with "…" at the label column, its whole text in the tooltip (the line above the control is gone).
+    static constexpr int minFlexibleControl = 220, captionGap = 8;
     juce::Rectangle<int> row (juce::Label& label, int controlWidth = 260, int height = rowHeight)
     {
         height = h (height);
-        if (theme::labelColumnWidth ({ &label }, 0, 2000) > labelWidth + labelWidth / 10) // a slight squeeze is fine
+        if (rowsBefore527 ()) // (pair shots only: the rows as round 165o laid them out)
         {
-            label.setBounds (area.getX(), y, area.getWidth(), h (18));
-            y += h (18);
+            if (theme::labelColumnWidth ({ &label }, 0, 2000) > labelWidth + labelWidth / 10)
+            {
+                label.setBounds (area.getX(), y, area.getWidth(), h (18));
+                y += h (18);
+            }
+            else
+                label.setBounds (area.getX(), y, labelWidth, height);
+            auto r = juce::Rectangle<int> (area.getX() + labelWidth, y, controlWidth > 0 ? controlWidth : area.getWidth() - labelWidth, height);
+            y += height + rowGap;
+            return r;
+        }
+        const auto needed = theme::labelColumnWidth ({ &label }, 0, 4000);
+        auto controlX = labelWidth;
+        auto width = controlWidth > 0 ? controlWidth : area.getWidth() - labelWidth;
+        if (needed > labelWidth + labelWidth / 10) // a slight squeeze is fine
+        {
+            const auto room = area.getWidth() - (controlWidth > 0 ? controlWidth : minFlexibleControl) - captionGap;
+            if (needed <= room)
+            {
+                controlX = needed + captionGap;
+                if (controlWidth <= 0)
+                    width = area.getWidth() - controlX;
+                label.setBounds (area.getX(), y, needed, height);
+            }
+            else // (cut with "…"; the label's look and feel gives a cut caption its whole text as the tooltip: tooltipIfCut)
+                label.setBounds (area.getX(), y, labelWidth, height);
         }
         else
             label.setBounds (area.getX(), y, labelWidth, height);
-        auto r = juce::Rectangle<int> (area.getX() + labelWidth, y, controlWidth > 0 ? controlWidth : area.getWidth() - labelWidth, height);
+        auto r = juce::Rectangle<int> (area.getX() + controlX, y, juce::jmin (width, area.getWidth() - controlX), height);
         y += height + rowGap;
         return r;
     }
