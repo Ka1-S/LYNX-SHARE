@@ -1,0 +1,4 @@
+# Gold renders on the Windows runner (windows-selftest.yml "Gold renders", windows-latest, LYNX.exe with the release's code
+# generation: Zig 0.14.1, -O3 + ThinLTO): <hash> <project>. Made by scripts/gold-gate.sh --update from a CI run's gold.txt
+# once two runs of the same commit agree (round 190zt, audit L-goldRenders ad32db); an approved sound change updates its
+# line in the same commit. No lines yet: every row reads NEW until the first runs are recorded.

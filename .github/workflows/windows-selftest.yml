@@ -14,6 +14,7 @@
 #                        and memcpy), inactive sidechain bus (VST3), short export of a booting synth and export with the
 #                        live instances (VST3), CLAP extensions, sample-accurate automation (VST3), VST2 64-bit and 32-bit
 #                        (LYNX-bridge32.exe). Each case one process with a timeout; the summary lists every case.
+#   gold      (windows)  round 190zt (audit L-goldRenders ad32db): scripts/gold-gate.sh on the CI gold list, report only
 # Runs on every push to main, wip/** and selftest/** (code changes only: docs, site and Markdown pushes skip it; a newer
 # push to the same branch cancels the older run, main keeps every run), and by hand (workflow_dispatch). A commit message
 # with "[check:round190us]" names the focused check. Read-only: contents: read, no secrets, no release.
@@ -237,6 +238,49 @@ jobs:
             selftest.txt
             focused.txt
             shots/
+
+  # Round 190zt (audit 0.1.35 L-goldRenders ad32db: the gold renders had Linux hashes only): scripts/gold-gate.sh on this
+  # build (release code generation) through Git Bash, on tests/gold/ci-list.tsv (no FL data: the repository's demos, the
+  # DAWproject / FL Studio Mobile seeds, core/PerfProjects.h's synthetic songs), against tests/gold/baseline-ci-windows.txt.
+  # Report only for now (the job never fails the run): a row without a baseline line is NEW, and the first runs' hashes
+  # become the baseline once two runs agree (`scripts/gold-gate.sh ... --update`, as the Linux baseline was made). gold.txt
+  # is in the job summary and an artifact.
+  gold:
+    name: Gold renders (windows-latest, report only)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: LYNX-selftest-bin
+          path: bin
+
+      - name: Gold renders (no FL data)
+        id: gold
+        continue-on-error: true
+        shell: bash
+        run: |
+          TMO=900 scripts/gold-gate.sh bin/LYNX.exe "$PWD/gold" --list tests/gold/ci-list.tsv --baseline tests/gold/baseline-ci-windows.txt
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          { echo "### Gold renders (Windows, report only: ${{ steps.gold.outcome }})"; echo '```'; cat gold/gold.txt 2>/dev/null || echo "no gold.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: gold-windows
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            gold/gold.txt
+            gold/gold-mismatch/
 
   # Round 190xq (audit 0.1.35 L-hostingGate): the plugin hosting gate on Windows, every case in its own process with a
   # time limit and a fresh profile (scripts/ci-hosting-gate.ps1); a case fails on a missing "result=OK" (or its own pass
