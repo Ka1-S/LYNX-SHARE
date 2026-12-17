@@ -457,7 +457,7 @@ struct Imp
             auto slot = effectSlot (e, title, owner);
             if (! slot)
                 continue;
-            if (preGainDb < 0.0 && (int) m.effects.size() + 1 < maxEffectSlots)
+            if (preGainDb != 0.0 && (int) m.effects.size() + 1 < maxEffectSlots) // (round 190zz-b: a boost too, for a linear effect)
             {
                 auto pre = makeEffectSlot (EffectKind::utility);
                 pre.params[0] = (float) std::clamp ((preGainDb + 24.0) / 48.0, 1.0e-4, 1.0);
@@ -478,6 +478,114 @@ struct Imp
     }
 
     double preGainDb = 0.0; // effectSlot: a gain cut to put on a Utility in front of the slot it returns (0 = none)
+
+    // ---- round 190zz-b (audit G-lmms b3400d: "LADSPA effects (caps / calf / cmt) dropped"): the LADSPA effects LMMS's demo
+    // songs use most, on LYNX natives. LMMS saves a LADSPA effect's control ports as <port{p}{i}>: p = the processor (0, or 1
+    // for the right channel of a mono plugin on a stereo track), i = the plugin's LADSPA port index; the value in a "data"
+    // attribute or a <data value> child (an automatable port). Counts in LMMS 1.2.2's 42 bundled projects: calf Reverb 44,
+    // caps Plate2x2 39, cmt freeverb3 21, cmt amp_stereo / amp_mono 19. The others stay dropped, each named in the report.
+    static double ladspaPort (const Element& controls, int processor, int index, double fallback)
+    {
+        if (! controls)
+            return fallback;
+        const auto tag = "port" + std::to_string (processor) + std::to_string (index);
+        if (controls.hasAttr (tag))
+            return numberOf (controls.attr (tag), fallback);
+        const auto port = controls.child (tag);
+        if (! port)
+            return fallback;
+        if (port.hasAttr ("data"))
+            return numberOf (port.attr ("data"), fallback);
+        if (const auto data = port.child ("data"); data && data.hasAttr ("value"))
+            return numberOf (data.attr ("value"), fallback);
+        return fallback;
+    }
+
+    std::optional<EffectSlot> ladspaSlot (const Element& e, const std::string& title)
+    {
+        const auto c = e.child ("ladspacontrols");
+        const auto is = [&title] (const char* plugin, const char* library) {
+            return title.rfind (std::string ("LADSPA ") + plugin + " (", 0) == 0 && title.find (library) != std::string::npos;
+        };
+        const auto unity = [] (EffectSlot& slot) { // a Utility at 0 dB with the plain matrix
+            slot.params[0] = 0.5f, slot.params[1] = 0.5f;
+            slot.params[2] = slot.params[5] = 0.75f;
+            slot.params[3] = slot.params[4] = 0.5f;
+        };
+        // cmt's Simple Amplifier (amp_mono 1067 / amp_stereo 1068): port 0 = the gain, linear. A mono one on a stereo track
+        // runs twice (port0 / port1 of each side) → LYNX's Utility: the louder side as its gain, the other through the matrix
+        if (is ("amp_mono", "cmt") || is ("amp_stereo", "cmt"))
+        {
+            const auto left = std::max (0.0, ladspaPort (c, 0, 0, 1.0));
+            const auto right = is ("amp_mono", "cmt") ? std::max (0.0, ladspaPort (c, 1, 0, left)) : left;
+            const auto louder = std::max (left, right);
+            auto slot = makeEffectSlot (EffectKind::utility);
+            unity (slot);
+            const auto db = louder > 1.0e-6 ? 20.0 * std::log10 (louder) : -24.0;
+            slot.params[0] = (float) std::clamp ((db + 24.0) / 48.0, 0.0, 1.0);
+            if (louder > 1.0e-6)
+            {
+                slot.params[2] = (float) std::clamp ((left / louder + 2.0) / 4.0, 0.0, 1.0);
+                slot.params[5] = (float) std::clamp ((right / louder + 2.0) / 4.0, 0.0, 1.0);
+            }
+            slot.title = "Amplifier";
+            note (db < -24.0 || db > 24.0 ? &FlpImportReport::partialEffects : &FlpImportReport::converted,
+                  db < -24.0 || db > 24.0 ? "LADSPA amp (cmt; a gain past 24 dB, cut to the Utility's range)" : "LADSPA amp (cmt) (as LYNX's Utility)");
+            return slot;
+        }
+        // Jezar's Freeverb (cmt freeverb3, 1123): ports 4 freeze, 5 room size, 6 damping, 7 wet, 8 dry, 9 width; Freeverb's own
+        // scaling (room × 0.28 + 0.7, damping × 0.4, wet × 3, dry × 2). LYNX's Reverb is that network (its room, damping and
+        // width the same; Mix and Dry plain gains): the wet × 3 and dry × 2 as its Mix and Dry, scaled into 0…1, the rest of
+        // the level on a Utility in front (a reverb is linear)
+        const auto reverbSlot = [this] (double room, double damping, double width, double wetGain, double dryGain, double predelayMs, const char* what,
+                                        bool approximated) {
+            auto slot = makeEffectSlot (EffectKind::reverb);
+            const auto scale = std::max ({ 1.0, wetGain, dryGain });
+            slot.params[0] = (float) std::clamp (room, 0.0, 1.0);
+            slot.params[1] = (float) std::clamp (damping, 0.0, 1.0);
+            slot.params[2] = (float) std::clamp (width, 0.0, 1.0);
+            slot.params[3] = (float) std::clamp (wetGain / scale, 0.0, 1.0);
+            slot.params[4] = (float) std::clamp (dryGain / scale, 0.0, 1.0);
+            slot.params[5] = 0.0f, slot.params[6] = 1.0f; // (no low / high cut)
+            slot.params[7] = (float) std::clamp (predelayMs / 1000.0, 0.0, 1.0);
+            slot.title = "Reverb";
+            if (scale > 1.0)
+                preGainDb = std::min (24.0, 20.0 * std::log10 (scale));
+            note (approximated ? &FlpImportReport::approximated : &FlpImportReport::converted, std::string (what));
+            return slot;
+        };
+        if (is ("freeverb3", "cmt"))
+        {
+            if (ladspaPort (c, 0, 4, 0.0) > 0.5)
+                note (&FlpImportReport::notReproduced, "LADSPA freeverb3's Freeze mode (the reverb plays on its input)");
+            return reverbSlot (ladspaPort (c, 0, 5, 0.5), ladspaPort (c, 0, 6, 0.5), ladspaPort (c, 0, 9, 0.5), 3.0 * ladspaPort (c, 0, 7, 0.33),
+                               2.0 * ladspaPort (c, 0, 8, 0.5), 0.0, "LADSPA freeverb3 (cmt) (as LYNX's Reverb, the same Freeverb network)", false);
+        }
+        // Freeverb's decay for a reverb time: its combs average 1378 samples at 44.1 kHz (31.2 ms), so a time T (60 dB)
+        // needs a feedback g = 10^(−3 · 0.0312 / T); room = (g − 0.7) / 0.28
+        const auto roomFor = [] (double seconds) {
+            const auto g = std::pow (10.0, -3.0 * 0.0312 / std::max (0.05, seconds));
+            return std::clamp ((g - 0.7) / 0.28, 0.0, 1.0);
+        };
+        // caps Plate2x2 / Plate (Dattorro's plate; ports 2 bandwidth, 3 tail 0…0.749, 4 damping, 5 blend = the wet share):
+        // tail → room, damping → damping, blend → the wet / dry balance (an approximation: another network)
+        if (is ("Plate2x2", "caps") || is ("Plate", "caps"))
+        {
+            const auto tail = ladspaPort (c, 0, 3, 0.6), blend = std::clamp (ladspaPort (c, 0, 5, 0.25), 0.0, 1.0);
+            return reverbSlot (std::clamp (tail / 0.749, 0.0, 1.0), std::clamp (ladspaPort (c, 0, 4, 0.25), 0.0, 1.0), 1.0, 3.0 * blend, 1.0 - blend, 0.0,
+                               "LADSPA Plate2x2 (caps) (approximated by LYNX's Reverb: another reverb network)", true);
+        }
+        // calf Reverb (ports 7 decay time s, 8 high-frequency damping Hz, 9 room size, 10 diffusion, 11 wet amount, 12 dry, 13
+        // pre-delay ms; 14 / 15 bass / treble cut): decay → room, damping from the damping frequency, amount → the wet level
+        if (is ("Reverb", "calf"))
+        {
+            const auto hf = std::clamp (ladspaPort (c, 0, 8, 5000.0), 2000.0, 20000.0);
+            return reverbSlot (roomFor (ladspaPort (c, 0, 7, 1.5)), std::clamp ((20000.0 - hf) / 18000.0, 0.0, 1.0), 1.0, ladspaPort (c, 0, 11, 0.25),
+                               ladspaPort (c, 0, 12, 1.0), std::clamp (ladspaPort (c, 0, 13, 0.0), 0.0, 1000.0),
+                               "LADSPA Reverb (calf) (approximated by LYNX's Reverb: another reverb network)", true);
+        }
+        return std::nullopt;
+    }
 
     std::optional<EffectSlot> effectSlot (const Element& e, const std::string& title, const std::string& owner)
     {
@@ -541,6 +649,9 @@ struct Imp
                 note (&FlpImportReport::converted, "LADSPA fastLookaheadLimiter (as LYNX's Limiter)");
             return slot;
         }
+        if (name == "ladspaeffect")
+            if (auto slot = ladspaSlot (e, title))
+                return slot;
         if (name == "vsteffect")
         {
             const auto c = e.child ("vsteffectcontrols");
