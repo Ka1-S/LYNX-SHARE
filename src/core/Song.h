@@ -1172,7 +1172,10 @@ struct ChannelDef
     // gain and the gains on the Patcher's output, so Sytrus' bounded gain ramps ran longer: −24.0 dB ESR).
     // 22 (round 190zk-C): an FL project's Slice stretch / Slice map (flStretchMode 3 / 4) renders by FL's slice law (core/SliceStretch.h).
     // 23 (round 190zq-A2): FastMath in the six engines (FL Sampler's resampler, LYNX Model, Helix, Braid, Tetra, Harmor: core/DetMath.h).
-    int engineRev = 23;
+    // (24 = round 190zv, 25 = round 190zu, 26 = round 190zy: their branches' own numbers.)
+    // 27 (round 190zz-B, ledger G-samplerFormats 194524): the SoundFont volume envelope on FL's / FluidSynth's 960 cB scale
+    // (decay / release over 96 dB, sustain 0.96 x cB; core/SoundFont.h envelope96Rev).
+    int engineRev = 27;
     SamplerSettings sampler; // used when instrument == sampler
     SynthSettings synth;     // used when instrument == synth
     float swingMix = 1.0f;   // how much of the global swing applies to this channel (0..1), as in FL

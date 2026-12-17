@@ -1,3 +1,4 @@
+#include "core/ChoiceText.h" // round 190zz (item 1e on the generator pages)
 #include <unordered_map>
 #include <optional>
 #include "engine/SafeText.h"
@@ -544,6 +545,22 @@ private:
 };
 
 // Physical-model channels (Sakura, Drumpad; REA_rodada28): knobs for the main raw FL parameters (0..1)
+// Round 190zz (item 1e, after sub-round A's core/ChoiceText.h): a generator page's choice as the effect editors show it,
+// the same text on the menu button, its list, the tabs and the radios: "@<parameter>: <choice>", else its place in the
+// list's translation, else the word alone
+static juce::String choiceShown190zz (const plugui::LayoutItem& item, const std::vector<std::string>& labels, int o)
+{
+    if (o < 0 || o >= (int) labels.size())
+        return {};
+    const auto find = [] (const std::string& key) -> std::optional<std::string> {
+        const auto k = lynx::utf8text::toJuce (key);
+        const auto t = tr (k);
+        return t == k ? std::nullopt : std::optional<std::string> (t.toStdString());
+    };
+    return lynx::utf8text::toJuce (lynx::choicetext::shown (find, item.param != nullptr ? item.param : "", item.options != nullptr ? item.options : "",
+                                                            labels, (std::size_t) o));
+}
+
 class ModelPanel final : public juce::Component,
                          public juce::TooltipClient,
                          public demo::ParamSource,
@@ -1920,7 +1937,7 @@ public:
                             skin::button (g, cell, o == page, false, accent, radius::sm * f);
                             g.setColour (o == page ? colour::onAccent : colour::textSecondary);
                             // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
-                            ui::drawFittingText (g, tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
+                            ui::drawFittingText (g, choiceShown190zz (item, labels, o), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
                                                  font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
                         }
                     }
@@ -1934,7 +1951,7 @@ public:
                             skin::button (g, cell, o == chosen, false, accent, radius::sm * f);
                             g.setColour (o == chosen ? colour::onAccent : colour::textSecondary);
                             // (round 190zp-a, text-fit gate: GMS's "Cr…" / "Fla…": the 7 px floor before any "…")
-                            ui::drawFittingText (g, tr (labels[(std::size_t) o]), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
+                            ui::drawFittingText (g, choiceShown190zz (item, labels, o), cell.reduced (2.0f * f, 0.0f), juce::Justification::centred,
                                                  font (juce::jmax (8.0f, juce::jmin (11.0f * f, cell.getHeight() * 0.62f)), true), 7.0f);
                         }
                     }
@@ -1949,7 +1966,7 @@ public:
                             caption (item.label, box.removeFromTop (12.0f * f), dimmed, juce::Justification::centredLeft);
                         skin::valuePlate (g, box, radius::sm * f);
                         g.setColour (colour::textPrimary);
-                        const auto text = juce::isPositiveAndBelow (chosen, (int) labels.size()) ? tr (labels[(std::size_t) chosen]) : juce::String();
+                        const auto text = choiceShown190zz (item, labels, chosen);
                         ui::drawFittingText (g, text, box.reduced (4.0f * f, 0.0f).withTrimmedRight (10.0f * f), juce::Justification::centredLeft,
                                              font (juce::jmax (8.0f, juce::jmin (11.0f * f, box.getHeight() * 0.62f)), true), 7.0f); // (round 190zp-a)
                         g.setColour (colour::textSecondary);
@@ -2025,7 +2042,7 @@ public:
                                 drawShape (g, cell.reduced (cell.getWidth() * 0.22f, cell.getHeight() * 0.3f), labels[(std::size_t) o]);
                             else // (round 190zj: shrinks to 7 px before any "…")
                             {
-                                const auto label = tr (labels[(std::size_t) o]);
+                                const auto label = choiceShown190zz (item, labels, o);
                                 const auto h = fittedHeight (label, optionFont, cell.getWidth(), juce::jmax (7.0f, 7.0f * f));
                                 if (h != optionFont.getHeight())
                                     g.setFont (optionFont.withHeight (h));
@@ -2565,7 +2582,7 @@ public:
                 const auto chosen = plugui::optionAt (item, normalised (*k));
                 juce::PopupMenu menu;
                 for (int o = 0; o < (int) labels.size(); ++o)
-                    menu.addItem (tr (labels[(std::size_t) o]), true, o == chosen,
+                    menu.addItem (choiceShown190zz (item, labels, o), true, o == chosen,
                                   [safe = juce::Component::SafePointer<ModelPanel> (this), name = k->getName(), value = plugui::optionValue (item, o)] {
                                       if (safe == nullptr)
                                           return;

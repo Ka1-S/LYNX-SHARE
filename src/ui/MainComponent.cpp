@@ -14048,35 +14048,9 @@ void MainComponent::importMidiFile (const juce::File& file, const MidiFileIo::Im
 
 void MainComponent::exportMidiFile()
 {
-    // FL's File › Export › "MIDI file...": the arrangement's notes (or the current pattern's) as a Standard MIDI File
-    const auto folder = currentFile.existsAsFile() ? currentFile.getParentDirectory() : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
-    const auto name = projectName.isNotEmpty() ? projectName : juce::String ("LYNX SHARE");
-    fileChooser = lynx::ui::makeFileChooser (tr ("Export MIDI file"), folder.getChildFile (name + ".mid"), "*.mid");
-    juce::Component::SafePointer<MainComponent> safe (this);
-    lynx::ui::launchChooser (fileChooser, juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [safe] (const juce::FileChooser& fc) {
-                                  auto file = fc.getResult();
-                                  if (safe == nullptr || file == juce::File())
-                                      return;
-                                  if (! file.hasFileExtension (".mid;.midi"))
-                                      file = file.withFileExtension (".mid");
-                                  juce::String error;
-                                  if (! MidiFileIo::saveSong (safe->engine.getSong(), file, error))
-                                  {
-                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, tr ("Could not export: see the reason below, then try again"), error);
-                                      return;
-                                  }
-                                  file.revealToUser();
-                                  // round 190yh (audit G-midiExport 395bd8): what a Standard MIDI File cannot hold is listed, as
-                                  // the DAWproject / .flm / .als exports list theirs (nothing is shown when nothing was left out)
-                                  if (const auto losses = exportopts::midiExportLosses (safe->engine.getSong()); ! losses.empty())
-                                  {
-                                      auto text = tr ("{0} saved.", { file.getFileName() }) + "\n\n" + tr ("Not carried over or approximated:");
-                                      for (const auto& loss : losses)
-                                          text << "\n- " << lynx::utf8text::toJuce (loss.text).replace ("{0}", juce::String (loss.count));
-                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, tr ("Export MIDI file"), text, {}, safe.getComponent());
-                                  }
-                              });
+    // round 190zz (sub-round B decision 2, FL-exact: live190gu capture fl-export-midi-file-render-form): FL's File › Export ›
+    // "MIDI file..." opens the render form with MID chosen; the export window's MID box writes the notes (190zz-B)
+    exportAudio (exportFormatMidi);
 }
 
 // Round 190sp (QUEUE 0.1.33 item 21): the project file is written on a worker thread, as MainComponent::autosave writes the
