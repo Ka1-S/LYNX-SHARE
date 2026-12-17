@@ -29,6 +29,16 @@
 #pragma GCC optimize ("fp-contract=off")
 #endif
 
+// round 190zy-B: the partial bank's per-partial updates four / eight partials at a time (Resynth::render)
+#if (defined(__x86_64__) || defined(_M_X64)) && (defined(__SSE2__) || defined(_M_X64))
+ #define LYNX_MORPHINE_SIMD 1
+ #include <emmintrin.h>
+ #include <immintrin.h>
+ #include "core/CpuFeatures.h"
+#else
+ #define LYNX_MORPHINE_SIMD 0
+#endif
+
 namespace lynx
 {
 namespace
@@ -847,6 +857,16 @@ struct Resynth // partial bank (CResynth): FUN_1801220c0, FUN_180122ae0, FUN_180
     }
     void render (int count, float* outL, float* outR) noexcept
     {
+       #if LYNX_MORPHINE_SIMD
+        if (n >= 4)
+        {
+            if (cpu::hasAvx2())
+                renderAvx2 (count, outL, outR);
+            else
+                renderSse2 (count, outL, outR);
+            return;
+        }
+       #endif
         const auto c0 = c[0], c1 = c[1], c2 = c[2], c3 = c[3];
         for (int i = 0; i < count; ++i)
         {
@@ -867,6 +887,90 @@ struct Resynth // partial bank (CResynth): FUN_1801220c0, FUN_180122ae0, FUN_180
             outR[i] = sR * env + outR[i];
         }
     }
+
+   #if LYNX_MORPHINE_SIMD
+    // Round 190zy-B: render() with the partials' updates (gain ramps, the rotation X / Y, the step w) done four or eight
+    // partials at a time — each partial's values are independent of the others' and go through the same operations in
+    // the same order (no FMA: fp-contract off, "avx2" without "fma") — and their products gL·X / gR·X then summed one
+    // partial after the other from 0.0f, as render() sums them. Bit-identical to render()'s scalar loop.
+    void tailStep (int k, float* pL, float* pR) noexcept
+    {
+        gL[k] = gL[k] + dgL[k];
+        gR[k] = gR[k] + dgR[k];
+        X[k] = X[k] - w[k] * Y[k];
+        Y[k] = Y[k] + w[k] * X[k];
+        w[k] = w[k] + dw[k];
+        pL[k] = gL[k] * X[k];
+        pR[k] = gR[k] * X[k];
+    }
+    void sumOut (int i, const float* pL, const float* pR, float* outL, float* outR) noexcept
+    {
+        float sL = 0.0f, sR = 0.0f;
+        for (int k = 0; k < n; ++k)
+        {
+            sL = sL + pL[k];
+            sR = sR + pR[k];
+        }
+        const auto env = ((((t * c[3]) + c[2]) * t) + c[1]) * t + c[0];
+        t = t + dt;
+        outL[i] = sL * env + outL[i];
+        outR[i] = sR * env + outR[i];
+    }
+    void renderSse2 (int count, float* outL, float* outR) noexcept
+    {
+        alignas (16) float pL[partials], pR[partials];
+        const int n4 = n & ~3;
+        for (int i = 0; i < count; ++i)
+        {
+            int k = 0;
+            for (; k < n4; k += 4)
+            {
+                const auto gl = _mm_add_ps (_mm_loadu_ps (gL + k), _mm_loadu_ps (dgL + k));
+                const auto gr = _mm_add_ps (_mm_loadu_ps (gR + k), _mm_loadu_ps (dgR + k));
+                const auto wk = _mm_loadu_ps (w + k);
+                const auto x = _mm_sub_ps (_mm_loadu_ps (X + k), _mm_mul_ps (wk, _mm_loadu_ps (Y + k)));
+                const auto y = _mm_add_ps (_mm_loadu_ps (Y + k), _mm_mul_ps (wk, x));
+                _mm_storeu_ps (gL + k, gl);
+                _mm_storeu_ps (gR + k, gr);
+                _mm_storeu_ps (X + k, x);
+                _mm_storeu_ps (Y + k, y);
+                _mm_storeu_ps (w + k, _mm_add_ps (wk, _mm_loadu_ps (dw + k)));
+                _mm_store_ps (pL + k, _mm_mul_ps (gl, x));
+                _mm_store_ps (pR + k, _mm_mul_ps (gr, x));
+            }
+            for (; k < n; ++k)
+                tailStep (k, pL, pR);
+            sumOut (i, pL, pR, outL, outR);
+        }
+    }
+    LYNX_TARGET_AVX2 void renderAvx2 (int count, float* outL, float* outR) noexcept
+    {
+        alignas (32) float pL[partials], pR[partials];
+        const int n8 = n & ~7;
+        for (int i = 0; i < count; ++i)
+        {
+            int k = 0;
+            for (; k < n8; k += 8)
+            {
+                const auto gl = _mm256_add_ps (_mm256_loadu_ps (gL + k), _mm256_loadu_ps (dgL + k));
+                const auto gr = _mm256_add_ps (_mm256_loadu_ps (gR + k), _mm256_loadu_ps (dgR + k));
+                const auto wk = _mm256_loadu_ps (w + k);
+                const auto x = _mm256_sub_ps (_mm256_loadu_ps (X + k), _mm256_mul_ps (wk, _mm256_loadu_ps (Y + k)));
+                const auto y = _mm256_add_ps (_mm256_loadu_ps (Y + k), _mm256_mul_ps (wk, x));
+                _mm256_storeu_ps (gL + k, gl);
+                _mm256_storeu_ps (gR + k, gr);
+                _mm256_storeu_ps (X + k, x);
+                _mm256_storeu_ps (Y + k, y);
+                _mm256_storeu_ps (w + k, _mm256_add_ps (wk, _mm256_loadu_ps (dw + k)));
+                _mm256_store_ps (pL + k, _mm256_mul_ps (gl, x));
+                _mm256_store_ps (pR + k, _mm256_mul_ps (gr, x));
+            }
+            for (; k < n; ++k)
+                tailStep (k, pL, pR);
+            sumOut (i, pL, pR, outL, outR);
+        }
+    }
+   #endif
 };
 
 struct Voice;

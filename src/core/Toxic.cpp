@@ -37,7 +37,9 @@
 #if (defined(__x86_64__) || defined(_M_X64)) && (defined(__SSE2__) || defined(_M_X64))
  #define LYNX_TOXIC_SSE 1
  #include <emmintrin.h>
+ #include <immintrin.h> // (round 190zy-B: Osc::renderAvx2)
  #include <cstdlib>
+ #include "core/CpuFeatures.h"
 #else
  #define LYNX_TOXIC_SSE 0
 #endif
@@ -450,7 +452,10 @@ struct Osc // FUN_180029da0 / FUN_180029ec0 / FUN_180029cc0 / FUN_180029fa0 (§3
        #if LYNX_TOXIC_SSE
         if (sseLanes())
         {
-            renderSse (n, g, kk, outL, outR);
+            if (cpu::hasAvx2()) // (round 190zy-B)
+                renderAvx2 (n, g, kk, outL, outR);
+            else
+                renderSse (n, g, kk, outL, outR);
             return;
         }
        #endif
@@ -550,6 +555,125 @@ struct Osc // FUN_180029da0 / FUN_180029ec0 / FUN_180029cc0 / FUN_180029fa0 (§3
                 const auto gl = _mm_loadu_ps (&gL[Q]), gr = _mm_loadu_ps (&gR[Q]);
                 _mm_storeu_ps (&gL[Q], _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (&gLt[Q]), gl), kkv), gl));
                 _mm_storeu_ps (&gR[Q], _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (&gRt[Q]), gr), kkv), gr));
+                _mm_store_ps (pl, _mm_mul_ps (gl, y));
+                _mm_store_ps (pr, _mm_mul_ps (y, gr));
+                const auto sl = ((pl[1] + pl[0]) + pl[2]) + pl[3];
+                const auto sr = ((pr[1] + pr[0]) + pr[2]) + pr[3];
+                if (q == 0)
+                    accL = sl, accR = sr;
+                else
+                    accL = sl + accL, accR = sr + accR;
+            }
+            outL[s] = accL, outR[s] = accR;
+            for (int i = 0; i < g; ++i)
+                M[(std::size_t) i] = 20.0f;
+            t = tt + dt;
+            for (const auto& r : routes)
+                M[(std::size_t) r.dst] = out[(std::size_t) r.src] * r.amount + M[(std::size_t) r.dst];
+        }
+    }
+
+    // Round 190zy-B: renderSse eight lanes at a time on a CPU with AVX2 (core/CpuFeatures.h: picked at run time; LYNX_CPU=sse2
+    // keeps renderSse). Every lane goes through the same operations in the same order as in renderSse (256-bit forms of the
+    // same instructions; "avx2" only, never "fma", and fp-contract is off in this file): vcvttps2dq, vminps (1, en) and the
+    // integer phase adds behave per element exactly as their 128-bit forms. The table rows of eight lanes are transposed
+    // in two 4 x 4 halves (the 128-bit lanes of the registers), and the pan sums keep renderSse's order: each group of four
+    // lanes summed ((1 + 0) + 2) + 3, the groups added in turn. A last group of four lanes (g not a multiple of 8) runs
+    // renderSse's 4-lane body (VEX-encoded here).
+    LYNX_TARGET_AVX2 void renderAvx2 (int n, int g, float kk, float* outL, float* outR) noexcept
+    {
+        static constexpr float zeros[4 * 256] {};
+        const auto scaleM = _mm256_set1_ps (16777215.0f), toFrac = _mm256_set1_ps (5.96046448e-08f), one = _mm256_set1_ps (1.0f),
+                   kkv = _mm256_set1_ps (kk);
+        const auto low24 = _mm256_set1_epi32 (0xffffff);
+        const auto scaleM4 = _mm_set1_ps (16777215.0f), toFrac4 = _mm_set1_ps (5.96046448e-08f), one4 = _mm_set1_ps (1.0f),
+                   kkv4 = _mm_set1_ps (kk);
+        const auto low24x4 = _mm_set1_epi32 (0xffffff);
+        alignas (32) float pl[8], pr[8];
+        alignas (32) std::int32_t seg[8];
+        const int g8 = g & ~7;
+        for (int s = 0; s < n; ++s)
+        {
+            const auto tt = t;
+            const auto ttv = _mm256_set1_ps (tt);
+            float accL = 0.0f, accR = 0.0f;
+            int q = 0;
+            for (; q < g8; q += 8)
+            {
+                const auto Q = (std::size_t) q;
+                const auto iv = _mm256_cvttps_epi32 (_mm256_mul_ps (scaleM, _mm256_loadu_ps (&M[Q])));
+                const auto phv = _mm256_loadu_si256 ((const __m256i*) &ph[Q]);
+                const auto incv = _mm256_loadu_si256 ((const __m256i*) &inc[Q]);
+                const auto rd = _mm256_add_epi32 (_mm256_slli_epi32 (iv, 8), phv);
+                _mm256_storeu_si256 ((__m256i*) &ph[Q], _mm256_add_epi32 (phv, incv));
+                _mm256_storeu_si256 ((__m256i*) &inc[Q], _mm256_add_epi32 (incv, _mm256_loadu_si256 ((const __m256i*) &dinc[Q])));
+                _mm256_store_si256 ((__m256i*) seg, _mm256_srli_epi32 (rd, 24));
+                const auto fr = _mm256_mul_ps (_mm256_cvtepi32_ps (_mm256_and_si256 (rd, low24)), toFrac);
+                const auto eo = _mm256_loadu_ps (&e[Q]);
+                const auto en = _mm256_add_ps (_mm256_mul_ps (_mm256_sub_ps (_mm256_loadu_ps (&etgt[Q]), eo), _mm256_loadu_ps (&ecoef[Q])), eo);
+                _mm256_storeu_ps (&e[Q], _mm256_min_ps (one, en));
+                const float* c[8];
+                for (int j = 0; j < 8; ++j)
+                    c[j] = (tab[Q + (std::size_t) j] != nullptr ? tab[Q + (std::size_t) j] : zeros) + 4 * seg[j];
+                // rows: lane j (low half) and lane j + 4 (high half); the in-lane 4 x 4 transpose gives c0…c3 of all eight
+                const auto r0 = _mm256_insertf128_ps (_mm256_castps128_ps256 (_mm_loadu_ps (c[0])), _mm_loadu_ps (c[4]), 1);
+                const auto r1 = _mm256_insertf128_ps (_mm256_castps128_ps256 (_mm_loadu_ps (c[1])), _mm_loadu_ps (c[5]), 1);
+                const auto r2 = _mm256_insertf128_ps (_mm256_castps128_ps256 (_mm_loadu_ps (c[2])), _mm_loadu_ps (c[6]), 1);
+                const auto r3 = _mm256_insertf128_ps (_mm256_castps128_ps256 (_mm_loadu_ps (c[3])), _mm_loadu_ps (c[7]), 1);
+                const auto t0 = _mm256_unpacklo_ps (r0, r1), t1 = _mm256_unpacklo_ps (r2, r3);
+                const auto t2 = _mm256_unpackhi_ps (r0, r1), t3 = _mm256_unpackhi_ps (r2, r3);
+                const auto c0 = _mm256_shuffle_ps (t0, t1, _MM_SHUFFLE (1, 0, 1, 0)), c1 = _mm256_shuffle_ps (t0, t1, _MM_SHUFFLE (3, 2, 3, 2));
+                const auto c2 = _mm256_shuffle_ps (t2, t3, _MM_SHUFFLE (1, 0, 1, 0)), c3 = _mm256_shuffle_ps (t2, t3, _MM_SHUFFLE (3, 2, 3, 2));
+                const auto w = _mm256_add_ps (_mm256_mul_ps (_mm256_add_ps (_mm256_mul_ps (_mm256_add_ps (_mm256_mul_ps (c3, fr), c2), fr), c1), fr), c0);
+                const auto lev = _mm256_add_ps (_mm256_mul_ps (_mm256_add_ps (_mm256_mul_ps (_mm256_add_ps (_mm256_mul_ps (ttv, _mm256_loadu_ps (&L3[Q])),
+                                                                                                             _mm256_loadu_ps (&L2[Q])), ttv),
+                                                                             _mm256_loadu_ps (&L1[Q])), ttv),
+                                                _mm256_loadu_ps (&L0[Q]));
+                const auto y = _mm256_mul_ps (_mm256_mul_ps (w, eo), lev);
+                _mm256_storeu_ps (&out[Q], y);
+                const auto gl = _mm256_loadu_ps (&gL[Q]), gr = _mm256_loadu_ps (&gR[Q]);
+                _mm256_storeu_ps (&gL[Q], _mm256_add_ps (_mm256_mul_ps (_mm256_sub_ps (_mm256_loadu_ps (&gLt[Q]), gl), kkv), gl));
+                _mm256_storeu_ps (&gR[Q], _mm256_add_ps (_mm256_mul_ps (_mm256_sub_ps (_mm256_loadu_ps (&gRt[Q]), gr), kkv), gr));
+                _mm256_store_ps (pl, _mm256_mul_ps (gl, y));
+                _mm256_store_ps (pr, _mm256_mul_ps (y, gr));
+                const auto sl0 = ((pl[1] + pl[0]) + pl[2]) + pl[3], sl1 = ((pl[5] + pl[4]) + pl[6]) + pl[7];
+                const auto sr0 = ((pr[1] + pr[0]) + pr[2]) + pr[3], sr1 = ((pr[5] + pr[4]) + pr[6]) + pr[7];
+                if (q == 0)
+                    accL = sl0, accR = sr0;
+                else
+                    accL = sl0 + accL, accR = sr0 + accR;
+                accL = sl1 + accL, accR = sr1 + accR;
+            }
+            if (q < g) // the last four lanes: renderSse's body
+            {
+                const auto Q = (std::size_t) q;
+                const auto ttv4 = _mm_set1_ps (tt);
+                const auto iv = _mm_cvttps_epi32 (_mm_mul_ps (scaleM4, _mm_loadu_ps (&M[Q])));
+                const auto phv = _mm_loadu_si128 ((const __m128i*) &ph[Q]);
+                const auto incv = _mm_loadu_si128 ((const __m128i*) &inc[Q]);
+                const auto rd = _mm_add_epi32 (_mm_slli_epi32 (iv, 8), phv);
+                _mm_storeu_si128 ((__m128i*) &ph[Q], _mm_add_epi32 (phv, incv));
+                _mm_storeu_si128 ((__m128i*) &inc[Q], _mm_add_epi32 (incv, _mm_loadu_si128 ((const __m128i*) &dinc[Q])));
+                _mm_store_si128 ((__m128i*) seg, _mm_srli_epi32 (rd, 24));
+                const auto fr = _mm_mul_ps (_mm_cvtepi32_ps (_mm_and_si128 (rd, low24x4)), toFrac4);
+                const auto eo = _mm_loadu_ps (&e[Q]);
+                const auto en = _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (&etgt[Q]), eo), _mm_loadu_ps (&ecoef[Q])), eo);
+                _mm_storeu_ps (&e[Q], _mm_min_ps (one4, en));
+                const float* c[4];
+                for (int j = 0; j < 4; ++j)
+                    c[j] = (tab[Q + (std::size_t) j] != nullptr ? tab[Q + (std::size_t) j] : zeros) + 4 * seg[j];
+                auto c0 = _mm_loadu_ps (c[0]), c1 = _mm_loadu_ps (c[1]), c2 = _mm_loadu_ps (c[2]), c3 = _mm_loadu_ps (c[3]);
+                _MM_TRANSPOSE4_PS (c0, c1, c2, c3);
+                const auto w = _mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (c3, fr), c2), fr), c1), fr), c0);
+                const auto lev = _mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (_mm_add_ps (_mm_mul_ps (ttv4, _mm_loadu_ps (&L3[Q])),
+                                                                                                  _mm_loadu_ps (&L2[Q])), ttv4),
+                                                                    _mm_loadu_ps (&L1[Q])), ttv4),
+                                             _mm_loadu_ps (&L0[Q]));
+                const auto y = _mm_mul_ps (_mm_mul_ps (w, eo), lev);
+                _mm_storeu_ps (&out[Q], y);
+                const auto gl = _mm_loadu_ps (&gL[Q]), gr = _mm_loadu_ps (&gR[Q]);
+                _mm_storeu_ps (&gL[Q], _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (&gLt[Q]), gl), kkv4), gl));
+                _mm_storeu_ps (&gR[Q], _mm_add_ps (_mm_mul_ps (_mm_sub_ps (_mm_loadu_ps (&gRt[Q]), gr), kkv4), gr));
                 _mm_store_ps (pl, _mm_mul_ps (gl, y));
                 _mm_store_ps (pr, _mm_mul_ps (y, gr));
                 const auto sl = ((pl[1] + pl[0]) + pl[2]) + pl[3];

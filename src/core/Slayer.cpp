@@ -38,6 +38,9 @@ using ld = long double;
 // The engine runs on the x87 with 64-bit precision; processReplacing switches to truncating rounding for its whole
 // duration. long double is the x87 format on the targets LYNX builds for; the guards set the control word.
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+// round 190zy-B: always inlined (GCC kept F / fistp / fsin as calls: the long double argument went through the stack, a call
+// per sample and string; ~15 % of the engine's instructions). The same x87 instruction on the same value either way.
+ #define LYNX_SLAYER_INLINE inline __attribute__ ((always_inline))
 struct X87Mode
 {
     unsigned short saved = 0;
@@ -49,18 +52,18 @@ struct X87Mode
     }
     ~X87Mode() { asm volatile ("fldcw %0" : : "m"(saved) : "memory"); }
 };
-inline ld fsin (ld x) noexcept
+LYNX_SLAYER_INLINE ld fsin (ld x) noexcept
 {
     asm ("fsin" : "+t"(x));
     return x;
 }
-inline ld fcos (ld x) noexcept
+LYNX_SLAYER_INLINE ld fcos (ld x) noexcept
 {
     asm ("fcos" : "+t"(x));
     return x;
 }
 // the compiler's inline exp: x·log2(e) split by frndint (current rounding mode), f2xm1, fscale
-inline ld fexp (ld x) noexcept
+LYNX_SLAYER_INLINE ld fexp (ld x) noexcept
 {
     ld r;
     asm ("fldl2e\n\t"
@@ -79,7 +82,7 @@ inline ld fexp (ld x) noexcept
     return r;
 }
 // fistp with the current rounding mode
-inline int fistp (ld x) noexcept
+LYNX_SLAYER_INLINE int fistp (ld x) noexcept
 {
     int r;
     asm ("fistpl %0" : "=m"(r) : "t"(x) : "st");
@@ -107,13 +110,13 @@ inline int fistp (ld x) noexcept { return (int) std::nearbyint (x); }
 #if (defined(__x86_64__) || defined(__i386__)) && defined(__GNUC__) && ! defined(__clang__)
 // GCC (not Clang) narrows a float-to-long-double product stored back to float into an SSE operation, which rounds by
 // MXCSR (to nearest) instead of the x87 control word; the stores go through the FPU explicitly (REA_rodada79 §5)
-inline float F (ld x) noexcept
+LYNX_SLAYER_INLINE float F (ld x) noexcept
 {
     float r;
     asm ("fstps %0" : "=m"(r) : "t"(x) : "st");
     return r;
 }
-inline double D (ld x) noexcept
+LYNX_SLAYER_INLINE double D (ld x) noexcept
 {
     double r;
     asm ("fstpl %0" : "=m"(r) : "t"(x) : "st");
