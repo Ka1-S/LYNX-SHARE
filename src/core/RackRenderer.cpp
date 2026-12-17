@@ -1,5 +1,6 @@
 #include "core/Crossfader.h"
 #include "core/RackRenderer.h"
+#include "core/DeltaListen.h"
 #include "core/SampleFiles.h" // (round 190yw: samplePlayKey)
 #include "core/ClipFollow.h"
 #include "core/ClipOps.h" // (round 190yj: seamlessContinuation)
@@ -1426,6 +1427,8 @@ std::unique_ptr<const RackState> RackState::build (Song songIn,
         state->pdcCurrentSource = factories.currentSource; // (round 190my)
         state->movePdcLines = factories.movePdcLines; // (round 190qh)
         state->buildPdc (previous);
+        state->deltaUnits = factories.deltaUnits; // (round 190zs, #524: the live engine's Delta listen; empty in exports)
+        state->buildDelta (previous);
     }
     state->buildMixerGraph();
 
@@ -1825,6 +1828,46 @@ bool RackState::latenciesDiffer (const std::vector<int>& known) const
         return ! differ;
     });
     return differ || at != known.size();
+}
+
+void RackState::buildDelta (const RackState* previous)
+{
+    deltaSlots.clear();
+    deltaStages.clear();
+    if (deltaUnits.empty())
+        return;
+    // the plan's latency of each slot (as buildPdc counted it: the wrapper's override, a low-latency bypass as 0)
+    std::size_t at = instruments.size();
+    for (std::size_t t = 0; t < effects.size(); ++t)
+        for (std::size_t s = 0; s < effects[t].size(); ++s, ++at)
+        {
+            const auto* unit = effects[t][s].get();
+            if (unit == nullptr || s >= (std::size_t) maxEffectSlots
+                || std::find (deltaUnits.begin(), deltaUnits.end(), unit) == deltaUnits.end())
+                continue;
+            const auto latency = at < latencies.size() ? std::max (0, latencies[at]) : 0;
+            if (deltaSlots.empty())
+            {
+                deltaSlots.assign (effects.size(), 0);
+                deltaStages.assign (effects.size() * (std::size_t) maxEffectSlots, nullptr);
+            }
+            deltaSlots[t] = (lowlatency::SlotMask) (deltaSlots[t] | (std::uint32_t { 1 } << s));
+            // the same unit with the same latency keeps its stage (and the input it holds): no click on an unrelated edit
+            std::shared_ptr<DeltaStage> kept;
+            if (previous != nullptr)
+                for (const auto& stage : previous->deltaStages)
+                    if (stage != nullptr && stage->unit == unit && stage->latency == latency)
+                        kept = stage;
+            if (kept == nullptr)
+            {
+                kept = std::make_shared<DeltaStage>();
+                kept->unit = unit;
+                kept->latency = latency;
+                if (latency > 0)
+                    kept->delay = std::make_shared<DelayLine> (latency);
+            }
+            deltaStages[t * (std::size_t) maxEffectSlots + s] = std::move (kept);
+        }
 }
 
 void RackState::buildPdc (const RackState* previous)
@@ -5674,6 +5717,7 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
         {
             if (plan.liveMeters)
                 clearMeters();
+            deltalisten::silenceUnchanged (state, track, (int) i, l, r, n); // (round 190zs, #524: it changes nothing)
             continue;
         }
 
@@ -5808,6 +5852,11 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                 tap.side[(std::size_t) ((w + (std::uint32_t) k) & (ProcessTimes::AnalyzerTap::size - 1))].store (sl != nullptr ? 0.5f * (sl[k] + sr[k]) : 0.0f, std::memory_order_relaxed);
             tap.sideOn.store (side, std::memory_order_relaxed);
         }
+
+        // round 190zs (#524): a slot listened to as its delta keeps its input (core/DeltaListen.h)
+        auto* const delta = deltalisten::stageFor (state, track, (int) i);
+        if (delta != nullptr)
+            deltalisten::keepInput (*delta, l, r, n);
 
         // dry/wet: keep the dry signal to mix later
         // (not the hardware insert: its dry path is delayed by its round trip inside it, so the slot's mix scales its own
@@ -5965,6 +6014,9 @@ void RackRenderer::runEffects (const RackState& state, int track, int n) noexcep
                 r[k] = dr[k] + (r[k] - dr[k]) * wet;
             }
         }
+
+        if (delta != nullptr) // round 190zs (#524): only what the slot changed
+            deltalisten::subtractInput (*delta, l, r, n);
 
         if (levels) // round 170c: and its output peak
         {

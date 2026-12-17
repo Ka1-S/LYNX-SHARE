@@ -1593,6 +1593,12 @@ public:
     bool isSlotLowLatencyBypassed (int track, int slot) const noexcept { return lowlatency::bypassed (lastPublishedShape.lowLatencySlots, track, slot); }
     int lowLatencyBypassedLatency (int track, int slot) const noexcept;
     int lowLatencyBypassedCount() const noexcept;
+    // Round 190zs (issue #524, LYNX extra, core/DeltaListen.h): Delta listen. Insert `track`'s slot `slot` (its running unit)
+    // plays only what it changes. A monitoring switch of this engine, as a solo: never in the song, a project file, an
+    // export or a render; another project clears it. Message thread; a change republishes the rack.
+    bool slotDelta (int track, int slot) const;
+    void setSlotDelta (int track, int slot, bool on);
+    int slotDeltaCount() const;
 
 private:
     bool detachNewPluginsOn = false;
@@ -1902,6 +1908,9 @@ private:
     std::vector<int> armedInserts;
     // round 190aq: the inserts "Low latency while recording" bypasses latency-adding slots on, as last published
     std::vector<char> publishedLowLatency;
+    // round 190zs (#524): the units Delta listen plays as their delta (weak: a removed effect drops out by itself)
+    std::vector<std::weak_ptr<Effect>> deltaListened;
+    std::vector<const Effect*> deltaUnitsNow(); // (the ones still running; the others are forgotten)
     std::vector<char> lowLatencyTracksNow() const; // what it should be for the song, the armed inserts and the option
     void refreshLowLatency();                      // republishes when that changed (an insert armed or disarmed, the option)
     juce::String releasedInputDevice; // the input device releaseAudioInputIfUnused closed (reopened by name)
@@ -2206,13 +2215,17 @@ private:
     std::size_t maxUndoBytes = std::size_t (1) << 30; // (1 GB; setUndoBytesForTest)
     // `action`: the name its code gave the step from this state to the next (redo: from the one before to this one;
     // round 190td, item 72; none = named from the diff)
-    struct HistoryEntry { Song song; bool remote = false; juce::String deviceHash; std::size_t bytes = 0; undonames::Action action = undonames::Action::none; };
+    // `fenceSkip` (round 190zs, follow-up 5d): the hosted instances a remote edit left as they were (not captured, not in
+    // its fence: remoteFenceOf); nullptr = every device is in the fence
+    struct HistoryEntry { Song song; bool remote = false; juce::String deviceHash; std::size_t bytes = 0; undonames::Action action = undonames::Action::none;
+                          std::shared_ptr<const std::unordered_set<std::uint64_t>> fenceSkip; };
     std::deque<HistoryEntry> undoStack, redoStack;
     void trimUndoHistory(); // to maxUndoSteps and maxUndoBytes (the oldest undo steps go)
     // undo per user (round 169b): each local step as (before, after); `sessionAfterOpen` = the last step's "after" is
     // still the song (it is taken when the next step starts, a remote change comes in, or undo is used)
     bool sessionHistory = false, sessionAfterOpen = false;
-    struct SessionHistoryEntry { Song first, second; bool remote = false; juce::String deviceHash; undonames::Action action = undonames::Action::none; };
+    struct SessionHistoryEntry { Song first, second; bool remote = false; juce::String deviceHash; undonames::Action action = undonames::Action::none;
+                                 std::shared_ptr<const std::unordered_set<std::uint64_t>> fenceSkip; };
     undonames::Action pendingAction = undonames::Action::none, scopedAction = undonames::Action::none; // (round 190td)
     undonames::Action takeStepName() noexcept
     {
@@ -2276,7 +2289,9 @@ private:
     std::unordered_set<const void*>* remoteCaptureRecord = nullptr;
     const std::unordered_set<const void*>* remoteCaptureSkip = nullptr;
     juce::String finishRemoteHistory (const std::optional<Song>& before);
-    bool checkRemoteHistory (const juce::String& expected, const Song& current);
+    bool checkRemoteHistory (const juce::String& expected, const Song& current, const std::unordered_set<std::uint64_t>* skip = nullptr);
+    // round 190zs (5d): remoteDeviceStateHashOf with the saved states of the instances in `skip` left out
+    static juce::String remoteFenceOf (const Song&, const std::unordered_set<std::uint64_t>& skip);
     void failRemoteHistory (bool uncertain);
     static juce::String remoteDeviceStateHashOf (const Song&);
     RackState lastPublishedShape; // channels + instruments of the last snapshot, to reuse voices

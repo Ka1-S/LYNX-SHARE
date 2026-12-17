@@ -317,6 +317,23 @@ struct RackState
     bool latenciesDiffer (const std::vector<int>& known) const;
     void buildPdc (const RackState* previous);
 
+    // Round 190zs (issue #524, LYNX extra, core/DeltaListen.h): Delta listen. A slot listened to as its delta plays only
+    // what it changes: its output minus its input delayed by the slot's latency as the PDC plan counts it (so a slot that
+    // changes nothing gives exact silence), and the slots after it get that. A monitoring switch of the live engine
+    // (Factories::deltaUnits, by the slot's running unit): an export, a render and the song never have it.
+    struct DeltaStage
+    {
+        static constexpr int capacity = 512; // (the renderer's chunk)
+        const Effect* unit = nullptr;
+        int latency = 0;
+        std::shared_ptr<DelayLine> delay; // (nullptr: no latency, the input as it is)
+        std::array<float, 2 * capacity> in {};
+    };
+    std::vector<const Effect*> deltaUnits;              // (Factories::deltaUnits: the units listened to as their delta)
+    std::vector<lowlatency::SlotMask> deltaSlots;       // [track] bit s = slot s plays its delta (empty: none, as in exports)
+    std::vector<std::shared_ptr<DeltaStage>> deltaStages; // [track * maxEffectSlots + slot] (only while some slot has one)
+    void buildDelta (const RackState* previous);        // (after buildPdc: the plan's latencies)
+
     // Arpeggiators of channels with arpeggio on (nullptr for the others); reused across snapshots.
     std::vector<std::shared_ptr<Arpeggiator>> arpeggiators;
     // Echo delays of channels with FL's Misc › Echo delay on (nullptr for the others; REA round 146b).
@@ -502,6 +519,8 @@ struct RackState
         std::unordered_set<std::uint64_t> freshInstances;
         // round 190aq: the inserts whose latency-adding slots are bypassed (lowlatency::bypassTracks); empty = none
         std::vector<char> lowLatencyTracks;
+        // round 190zs (#524): the running effect units the live engine plays as their delta (empty = none, as in exports)
+        std::vector<const Effect*> deltaUnits;
         // Round 190my (DF-82): the mixer track FL's Current track runs on (the renderer's setCurrentSource), for the PDC
         // plan: its latency is added to that track's (−1 = none)
         int currentSource = -1;

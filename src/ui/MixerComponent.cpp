@@ -8379,6 +8379,17 @@ void EffectsPanel::paint (juce::Graphics& g)
                 g.setFont (keep);
                 g.setColour (colour::textDisabled);
             }
+            if (engine.slotDelta (track, i)) // round 190zs (#524): Delta listen, a monitoring switch: a badge says it is on
+            {
+                const auto keep = g.getCurrentFont();
+                g.setFont (font (type::caption, true));
+                const auto badge = text.removeFromRight (20).withSizeKeepingCentre (18, 14).toFloat();
+                theme::fillRoundRect (g, badge, 3.0f, colour::accent.withAlpha (0.25f));
+                g.setColour (colour::accent);
+                textcache::drawText (g, juce::String::fromUTF8 ("\xce\x94"), badge, juce::Justification::centred);
+                g.setFont (keep);
+                g.setColour (slot.enabled ? colour::textPrimary : colour::textDisabled);
+            }
             textcache::drawText (g, name, text, juce::Justification::centredLeft);
 
             // slot's dry/wet knob
@@ -10291,6 +10302,11 @@ void EffectsPanel::showSlotMenu (int slot)
             if (onHotSwapSlot != nullptr)
                 onHotSwapSlot (t, slot);
         });
+    // round 190zs (issue #524, LYNX extra): Delta listen, a monitoring switch (never saved or exported, core/DeltaListen.h)
+    menu.addItem (tr ("Delta: hear only what this effect changes"), true, engine.slotDelta (track, slot), [this, slot] {
+        engine.setSlotDelta (track, slot, ! engine.slotDelta (track, slot));
+        repaint();
+    });
     menu.addItem (tr ("Audio editor (record this insert)..."), [this] { openAudioEditorForInsert (engine, track); });
     // round 190oq (issue #243): an ARA plugin edits the audio clips routed to this mixer track
     aramenu::addSlotItems (menu, engine, track, slot);
