@@ -16,6 +16,7 @@
 #include "core/FlVoiceProcessor.h"
 #if defined(__SSE2__) || defined(_M_X64)
  #include <emmintrin.h> // (round 190zy-B: sincFrame four lanes at a time)
+ #include "core/CpuFeatures.h"
  #define LYNX_GRAN_SSE 1
 #else
  #define LYNX_GRAN_SSE 0
@@ -236,7 +237,8 @@ LYNX_NOINLINE void sincStart (double fr, const double* sn, double wc, double cc,
 // The windowed sinc of the library (0x5f8f40 → 0x5f8c40, ippsSin_64f_A50, 0x5f8ca0; float data: 0x5f9880), one frame:
 // taps L/R hold frames i − pts + 1 … i + pts; our restatement, with rcpps replaced by the exact reciprocal and IPP's
 // sine by the C library's (REA_rodada67 §3.3)
-void sincFrame (const float* tl, const float* tr, int pts, double fr, double wa, double wc, double cb, double cc, float& outL, float& outR) noexcept
+template <bool lanes>
+void sincFrameT (const float* tl, const float* tr, int pts, double fr, double wa, double wc, double cb, double cc, float& outL, float& outR) noexcept
 {
     if (! (fr >= 1e-25))
         fr = 1e-25; // ippsThreshold_LT_64f_I
@@ -251,6 +253,7 @@ void sincFrame (const float* tl, const float* tr, int pts, double fr, double wa,
     float acc[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     const int i0 = pts - 1;
 #if LYNX_GRAN_SSE
+    if constexpr (lanes) // (the reader's cpu::level() >= sse2; LYNX_CPU=baseline / tests: the scalar loop)
     // round 190zy-B: the loop below with its four lanes (x, r2, cur / prev, acc) in SSE registers: every lane goes
     // through the same float operations in the same order (divps / mulps / addps / subps per lane = the scalar ones), the
     // window weights of lanes 2 / 3 computed beside lanes 0 / 1 and the products added to the same accumulators. Bit-identical.
@@ -282,7 +285,8 @@ void sincFrame (const float* tl, const float* tr, int pts, double fr, double wa,
         }
         _mm_storeu_ps (acc, ACC);
     }
-#else
+    else
+#endif
     for (int it = 0; it < pts / 2; ++it)
     {
         float r2[4];
@@ -333,9 +337,17 @@ void sincFrame (const float* tl, const float* tr, int pts, double fr, double wa,
         acc[2] = acc[2] + c23[1] * tl[b0];
         acc[3] = acc[3] + c23[1] * tr[b0];
     }
-#endif
     outL = (acc[2] + acc[0]) * 0.5f;
     outR = (acc[3] + acc[1]) * 0.5f;
+}
+
+void sincFrame (const float* tl, const float* tr, int pts, double fr, double wa, double wc, double cb, double cc, float& outL, float& outR,
+                bool lanes = true) noexcept
+{
+    if (lanes)
+        sincFrameT<true> (tl, tr, pts, fr, wa, wc, cb, cc, outL, outR);
+    else
+        sincFrameT<false> (tl, tr, pts, fr, wa, wc, cb, cc, outL, outR);
 }
 
 // One grain's sample reader (the library's FUN_005fc5c0 class): positions in double, the copy path at unity speed,
@@ -348,9 +360,13 @@ struct Reader
     int pts = defaultPoints, quality = defaultPoints, loops = 0;
     double pos = 0.0, speed = 1.0, wa = 0.0, wc = 0.0, cb = 0.0, cc = 0.0;
     bool copy = false;
+    bool lanes = true; // (round 190zy-B: sincFrame's SSE2 loop; read at init)
 
     void init (const Sample& smp, bool looped, int points) noexcept
     {
+       #if LYNX_GRAN_SSE
+        lanes = lynx::cpu::level() >= lynx::cpu::sse2;
+       #endif
         quality = std::clamp (points, 1, maxPoints);
         s = &smp;
         loop = looped;
@@ -453,7 +469,7 @@ struct Reader
     void interp (std::int64_t i, double fr, bool edge, float* tl, float* tr, float& oL, float& oR) const noexcept
     {
         taps (i, tl, tr, edge);
-        sincFrame (tl, tr, pts, fr, wa, wc, cb, cc, oL, oR);
+        sincFrame (tl, tr, pts, fr, wa, wc, cb, cc, oL, oR, lanes);
     }
 
     // FUN_005fd890 (…, 1): n frames into out (interleaved stereo); returns how many it produced

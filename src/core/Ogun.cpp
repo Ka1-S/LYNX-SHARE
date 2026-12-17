@@ -28,6 +28,7 @@
 #include "core/PlateReverb.h"
 #if defined(__x86_64__) || defined(_M_X64)
  #include <emmintrin.h> // (round 190zy-B: biquadRun)
+ #include "core/CpuFeatures.h"
 #endif
 
 #if defined(__clang__)
@@ -1533,6 +1534,7 @@ void biquadRun (const Coef& k, double* st, float* L, float* R, int n) noexcept
 #ifdef OGUN_X86
     // round 190zy-B: both channels in one SSE2 register (lane 0 left, lane 1 right): each lane runs the scalar loop's
     // double operations in the same order (mulpd / subpd / addpd per lane = mulsd / subsd / addsd), so bit for bit the same
+    if (cpu::level() >= cpu::sse2) // (LYNX_CPU=baseline / tests: the scalar loop)
     {
         const auto b0 = _mm_set1_pd (k.b0), b1 = _mm_set1_pd (k.b1), b2 = _mm_set1_pd (k.b2), a1 = _mm_set1_pd (k.a1), a2 = _mm_set1_pd (k.a2);
         auto x1 = _mm_set_pd (st[1], st[0]), x2 = _mm_set_pd (st[3], st[2]), y1 = _mm_set_pd (st[5], st[4]), y2 = _mm_set_pd (st[7], st[6]);
@@ -1552,7 +1554,8 @@ void biquadRun (const Coef& k, double* st, float* L, float* R, int n) noexcept
         _mm_storel_pd (st + 4, y1), _mm_storeh_pd (st + 5, y1);
         _mm_storel_pd (st + 6, y2), _mm_storeh_pd (st + 7, y2);
     }
-#else
+    else
+#endif
     for (int ch = 0; ch < 2; ++ch)
     {
         float* x = ch == 0 ? L : R;
@@ -1566,7 +1569,6 @@ void biquadRun (const Coef& k, double* st, float* L, float* R, int n) noexcept
         }
         st[ch] = x1, st[2 + ch] = x2, st[4 + ch] = y1, st[6 + ch] = y2;
     }
-#endif
     for (int i = 0; i < 8; ++i)
     {
         const auto v = f32 (st[i]);

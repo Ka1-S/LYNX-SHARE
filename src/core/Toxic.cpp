@@ -450,9 +450,9 @@ struct Osc // FUN_180029da0 / FUN_180029ec0 / FUN_180029cc0 / FUN_180029fa0 (§3
         const auto g = (lanes + 3) / 4 * 4;
         const auto kk = k * 0.001f;
        #if LYNX_TOXIC_SSE
-        if (sseLanes())
+        if (sseLanes() && cpu::level() >= cpu::sse2) // (round 190zy-B: LYNX_CPU=baseline / tests: the scalar loop)
         {
-            if (cpu::hasAvx2()) // (round 190zy-B)
+            if (cpu::hasAvx2())
                 renderAvx2 (n, g, kk, outL, outR);
             else
                 renderSse (n, g, kk, outL, outR);
@@ -2020,6 +2020,7 @@ void Voice::render (float* outL, float* outR, int n) noexcept // FUN_180038d00
         n -= m;
         osc.render (m, nl, bufL, bufR);
        #if LYNX_TOXIC_SSE
+        const bool lanes = cpu::level() >= cpu::sse2; // (LYNX_CPU=baseline / tests: ladder() per channel)
         __m128 S[8];
         for (std::size_t j = 0; j < 8; ++j)
             S[j] = _mm_unpacklo_ps (_mm_load_ss (&st[j]), _mm_load_ss (&st[8 + j]));
@@ -2037,13 +2038,18 @@ void Voice::render (float* outL, float* outR, int n) noexcept // FUN_180038d00
                 const auto* c = T.data() + 3 * (std::size_t) ix;
                 U = U + Uinc;
                #if LYNX_TOXIC_SSE
-                const auto y = ladder2 (_mm_unpacklo_ps (_mm_set_ss (xl), _mm_set_ss (xr)), c[0], c[1], c[2], oneB, b, S);
-                yl = _mm_cvtss_f32 (y);
-                yr = _mm_cvtss_f32 (_mm_shuffle_ps (y, y, 1));
-               #else
-                yl = ladder (xl, 0, c[0], c[1], c[2], oneB, b);
-                yr = ladder (xr, 8, c[0], c[1], c[2], oneB, b);
+                if (lanes)
+                {
+                    const auto y = ladder2 (_mm_unpacklo_ps (_mm_set_ss (xl), _mm_set_ss (xr)), c[0], c[1], c[2], oneB, b, S);
+                    yl = _mm_cvtss_f32 (y);
+                    yr = _mm_cvtss_f32 (_mm_shuffle_ps (y, y, 1));
+                }
+                else
                #endif
+                {
+                    yl = ladder (xl, 0, c[0], c[1], c[2], oneB, b);
+                    yr = ladder (xr, 8, c[0], c[1], c[2], oneB, b);
+                }
             }
             e = (fet - e) * fek + e;
             fe = e > 1.0f ? 1.0f : e;
@@ -2066,7 +2072,7 @@ void Voice::render (float* outL, float* outR, int n) noexcept // FUN_180038d00
             ++p;
         }
        #if LYNX_TOXIC_SSE
-        for (std::size_t j = 0; j < 8; ++j)
+        for (std::size_t j = 0; lanes && j < 8; ++j)
         {
             _mm_store_ss (&st[j], S[j]);
             _mm_store_ss (&st[8 + j], _mm_shuffle_ps (S[j], S[j], 1));

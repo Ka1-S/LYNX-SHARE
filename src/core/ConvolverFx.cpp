@@ -10,6 +10,13 @@
 
 #include "core/WavPack.h"
 #include "core/FxSleep.h"
+#if defined(__SSE2__) || defined(_M_X64)
+ #include <emmintrin.h> // (round 190zy-B: resample two outputs at a time)
+ #include "core/CpuFeatures.h"
+ #define LYNX_CONV_SSE 1
+#else
+ #define LYNX_CONV_SSE 0
+#endif
 
 namespace lynx
 {
@@ -222,7 +229,69 @@ void resample (std::vector<float>& l, std::vector<float>& r, double ratio)
         }
     }
     const double cw = std::cos (w), sw = std::sin (w), cn = std::cos (pi / N), sn = std::sin (pi / N);
-    for (long j = 0; j < nout; ++j)
+    long j0 = 0;
+#if LYNX_CONV_SSE
+    // round 190zy-B (creation: this filter ran ~1 s per new Convolver at a rate other than the impulse's): two outputs at
+    // a time, one per SSE2 lane. Each lane runs the scalar loop below with the same double operations in the same order
+    // (its own read position, rotations and sums; the exact sine / cosine next to the read position worked out per lane
+    // with the same calls), so every output is bit for bit the scalar one.
+    if (cpu::level() >= cpu::sse2)
+        for (; j0 + 1 < nout; j0 += 2)
+        {
+            double ff[2], s1v[2], c1v[2], s2v[2], c2v[2];
+            long iv[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                const double p = pos[(std::size_t) (j0 + k)];
+                iv[k] = (long) std::floor (p);
+                ff[k] = p - (double) iv[k] + 1e-25;
+                const double d0 = ff[k] + (double) (N - 1);
+                s1v[k] = std::sin (w * d0), c1v[k] = std::cos (w * d0);
+                s2v[k] = std::sin (pi * d0 / N), c2v[k] = std::cos (pi * d0 / N);
+            }
+            const auto F = _mm_loadu_pd (ff);
+            auto S1 = _mm_loadu_pd (s1v), C1 = _mm_loadu_pd (c1v), S2 = _mm_loadu_pd (s2v), C2 = _mm_loadu_pd (c2v);
+            const auto CW = _mm_set1_pd (cw), SW = _mm_set1_pd (sw), CN = _mm_set1_pd (cn), SN = _mm_set1_pd (sn), PI = _mm_set1_pd (pi),
+                       K36 = _mm_set1_pd (0.36), K64 = _mm_set1_pd (0.64), HALF = _mm_set1_pd (0.5), ABS = _mm_castsi128_pd (_mm_set1_epi64x (0x7fffffffffffffffLL)),
+                       NEAR = _mm_set1_pd (0.5);
+            auto accL = _mm_setzero_pd(), accR = _mm_setzero_pd();
+            for (int m = -N + 1; m <= N; ++m)
+            {
+                const long a0 = iv[0] + m, a1 = iv[1] + m;
+                const long q0 = a0 < 0 ? 0 : (a0 < n ? a0 : n - 1), q1 = a1 < 0 ? 0 : (a1 < n ? a1 : n - 1);
+                const auto D = _mm_sub_pd (F, _mm_set1_pd ((double) m));
+                auto SV = S1, CV = C2;
+                if (_mm_movemask_pd (_mm_cmplt_pd (_mm_and_pd (D, ABS), NEAR)) != 0) // next to a read position: exact values
+                {
+                    double dv[2], sv[2], cv[2];
+                    _mm_storeu_pd (dv, D);
+                    _mm_storeu_pd (sv, SV);
+                    _mm_storeu_pd (cv, CV);
+                    for (int k = 0; k < 2; ++k)
+                        if (std::abs (dv[k]) < 0.5)
+                            sv[k] = std::sin (w * dv[k]), cv[k] = std::cos (pi * dv[k] / N);
+                    SV = _mm_loadu_pd (sv), CV = _mm_loadu_pd (cv);
+                }
+                const auto H = _mm_mul_pd (_mm_mul_pd (_mm_div_pd (SV, _mm_mul_pd (PI, D)),
+                                                       _mm_add_pd (_mm_add_pd (K36, CV), _mm_mul_pd (_mm_mul_pd (K64, CV), CV))),
+                                           HALF);
+                accL = _mm_add_pd (accL, _mm_mul_pd (H, _mm_set_pd ((double) l[(std::size_t) q1], (double) l[(std::size_t) q0])));
+                accR = _mm_add_pd (accR, _mm_mul_pd (H, _mm_set_pd ((double) r[(std::size_t) q1], (double) r[(std::size_t) q0])));
+                const auto NS1 = _mm_sub_pd (_mm_mul_pd (S1, CW), _mm_mul_pd (C1, SW)), NC1 = _mm_add_pd (_mm_mul_pd (C1, CW), _mm_mul_pd (S1, SW));
+                const auto NS2 = _mm_sub_pd (_mm_mul_pd (S2, CN), _mm_mul_pd (C2, SN)), NC2 = _mm_add_pd (_mm_mul_pd (C2, CN), _mm_mul_pd (S2, SN));
+                S1 = NS1, C1 = NC1, S2 = NS2, C2 = NC2;
+            }
+            double al[2], ar[2];
+            _mm_storeu_pd (al, accL);
+            _mm_storeu_pd (ar, accR);
+            for (int k = 0; k < 2; ++k)
+            {
+                ol[(std::size_t) (j0 + k)] = f32 (al[k]);
+                orr[(std::size_t) (j0 + k)] = f32 (ar[k]);
+            }
+        }
+#endif
+    for (long j = j0; j < nout; ++j)
     {
         const double p = pos[(std::size_t) j];
         const long i = (long) std::floor (p);

@@ -859,7 +859,7 @@ struct Resynth // partial bank (CResynth): FUN_1801220c0, FUN_180122ae0, FUN_180
     void render (int count, float* outL, float* outR) noexcept
     {
        #if LYNX_MORPHINE_SIMD
-        if (n >= 4)
+        if (n >= 4 && cpu::level() >= cpu::sse2) // (LYNX_CPU=baseline / tests: the scalar loop)
         {
             if (cpu::hasAvx2())
                 renderAvx2 (count, outL, outR);
