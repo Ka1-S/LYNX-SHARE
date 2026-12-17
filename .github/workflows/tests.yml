@@ -4,6 +4,14 @@ on:
   push:
     branches: [main, 'wip/**']
   pull_request:
+  # Round 190zt (integration 5 fix item 5): a cold Core (macos-15) took ~3 h. A branch can restore only its own caches and
+  # main's, and main's macOS cache had been evicted (the repository's 10 GB is shared with every round's caches, least
+  # recently used first), so every new wip/* branch compiled the whole core and the test chunks from nothing. This
+  # schedule runs only Core (macos-15) on main every 8 hours: it restores main's cache (a hit refreshes its last use, so
+  # it is not the one evicted) and saves a new one when main moved. Same compiler, flags and sources: the build is the same.
+  schedule:
+    - cron: '17 */8 * * *'
+  workflow_dispatch:
 
 # A newer push to the same branch cancels the older run (work branches are pushed often); main keeps every run.
 concurrency:
@@ -17,6 +25,7 @@ env:
 jobs:
   server:
     name: Server limits
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -43,6 +52,7 @@ jobs:
   # a language may not get worse than resources/i18n/terms-baseline.tsv (glossary terms, entries left in English).
   i18n:
     name: Translations
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -60,13 +70,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-24.04, compiler: g++ }
-          - { os: ubuntu-24.04, compiler: clang++ }
-          - { os: macos-15, compiler: clang++ }
+        # (round 190zt: the scheduled run keeps main's macOS cache alive and builds only that leg; the Linux legs build
+        # from a cold cache in well under an hour)
+        include: ${{ fromJSON(github.event_name == 'schedule' && '[{"os":"macos-15","compiler":"clang++"}]' || '[{"os":"ubuntu-24.04","compiler":"g++"},{"os":"ubuntu-24.04","compiler":"clang++"},{"os":"macos-15","compiler":"clang++"},{"os":"ubuntu-24.04-arm","compiler":"clang++"}]') }}
           # Linux arm64 (round 190oy; free arm runner for public repositories). clang++: Ubuntu 24.04's g++ 13.3 fails
           # 5 checks on arm64 that GCC 13.4 (the release's compiler, linux-arm64.yml) and clang pass
-          - { os: ubuntu-24.04-arm, compiler: clang++ }
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 1500M
@@ -123,6 +131,7 @@ jobs:
   # The whole app (JUCE) on Linux and macOS: it must build and pass its self-test. Windows is built by release.yml.
   app:
     name: App (${{ matrix.os }})
+    if: github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

@@ -28,6 +28,70 @@
     double gbStepLastX = -1.0; // (step editing: where the drag was last)
     int gbDragPoint = -1, gbDragTension = -1, gbHoverPoint = -1, gbHoverHandle = -1;
     int gbHoverCell = -1; // the slot under the mouse in a grid (kind × 36 + slot)
+    // round 190zt (integration 5 fix list: the editor's paint +3.9 % since 190zg's two-line names): each grid cell's name
+    // as it was last laid out (one line or two, the font size it fits at, the widest line), kept while its name, font
+    // and cell size stay the same; the paint then measures no text. The same numbers as measuring every paint.
+    struct GbLabel
+    {
+        juce::String name;
+        juce::Font base { juce::FontOptions() };
+        float scale = 0.0f, cellW = -1.0f, cellH = -1.0f;
+        bool named = false, twoLines = false;
+        juce::String line0, line1;
+        juce::Font drawFont { juce::FontOptions() }; // the font the text is drawn with (one line: drawFittingText's)
+        float widest = 0.0f;                          // the backing's width before its margins (named cells)
+    };
+    std::array<GbLabel, 2 * grossbeat::slotsPerKind> gbLabels;
+    const GbLabel& gbLabel (int index, const juce::String& name, bool named, const juce::Font& base, float s, juce::Rectangle<float> cell)
+    {
+        auto& l = gbLabels[(std::size_t) juce::jlimit (0, (int) gbLabels.size() - 1, index)];
+        if (l.name == name && l.named == named && l.scale == s && l.cellW == cell.getWidth() && l.cellH == cell.getHeight() && l.base == base)
+            return l;
+        l.name = name;
+        l.named = named;
+        l.base = base;
+        l.scale = s;
+        l.cellW = cell.getWidth();
+        l.cellH = cell.getHeight();
+        const auto minH = juce::jmax (6.5f, 7.0f * s), textW = cell.getWidth() - 6.0f * s;
+        // round 190zg: a name too long for one line at the smallest size takes two lines where the cell has them
+        // ("Stutter into reverse", "Half speed last beat" ended in "…" at 100 %)
+        l.twoLines = named && name.containsChar (' ') && cell.getHeight() >= 2.0f * minH + 2.0f * s
+                     && juce::GlyphArrangement::getStringWidth (base.withHeight (minH), name) > textW;
+        l.line0 = {};
+        l.line1 = {};
+        if (l.twoLines) // the break nearest the middle
+        {
+            auto best = -1;
+            for (int at = name.indexOfChar (' '); at > 0; at = name.indexOfChar (at + 1, ' '))
+                if (best < 0 || std::abs (at * 2 - name.length()) < std::abs (best * 2 - name.length()))
+                    best = at;
+            l.line0 = name.substring (0, best).trim();
+            l.line1 = name.substring (best + 1).trim();
+            auto f = base.withHeight (juce::jmax (minH, juce::jmin (base.getHeight(), (cell.getHeight() - 2.0f * s) * 0.5f)));
+            while (f.getHeight() > minH && juce::jmax (juce::GlyphArrangement::getStringWidth (f, l.line0), juce::GlyphArrangement::getStringWidth (f, l.line1)) > textW)
+                f = f.withHeight (juce::jmax (minH, f.getHeight() - 0.5f));
+            l.drawFont = f;
+            l.widest = juce::jmax (juce::GlyphArrangement::getStringWidth (f, l.line0), juce::GlyphArrangement::getStringWidth (f, l.line1));
+        }
+        else
+        {
+            // (ui::drawFittingText's size: half a px less until it fits the cell less its margins, not below minH)
+            const auto room = cell.reduced (3.0f * s, 0.0f).getWidth();
+            auto font = base;
+            const auto first = juce::GlyphArrangement::getStringWidth (font, name);
+            auto width = first;
+            for (auto h = font.getHeight(); width > room && h > minH;)
+            {
+                h = juce::jmax (minH, h - 0.5f);
+                font = font.withHeight (h);
+                width = juce::GlyphArrangement::getStringWidth (font, name);
+            }
+            l.drawFont = font;
+            l.widest = first; // (the backing measures the name at the cell's font, before any shrinking)
+        }
+        return l;
+    }
     bool gbDragging = false;
     // round 190oa (DP-8; FL manual "click on the clock-dial and move your mouse up/down", REA 190oa R5: TScratchWheel,
     // parameter 8, released = back to no offset): the scratch dial's drag
@@ -1792,47 +1856,27 @@
                     g.strokePath (line, juce::PathStrokeType (1.0f * s));
                 }
                 const auto named = ! slot.name.empty();
-                const auto name = named ? lynx::utf8text::toJuce (slot.name) : juce::String (i + 1);
-                g.setFont (font (juce::jmax (7.0f, 8.5f * s), isSel));
-                // round 190zg: a name too long for one line at the smallest size takes two lines where the cell has them
-                // ("Stutter into reverse", "Half speed last beat" ended in "…" at 100 %)
-                const auto minH = juce::jmax (6.5f, 7.0f * s), textW = cell.getWidth() - 6.0f * s;
-                const auto twoLines = named && name.containsChar (' ') && cell.getHeight() >= 2.0f * minH + 2.0f * s
-                                      && juce::GlyphArrangement::getStringWidth (g.getCurrentFont().withHeight (minH), name) > textW;
-                juce::StringArray lines;
-                if (twoLines) // the break nearest the middle
-                {
-                    auto best = -1;
-                    for (int at = name.indexOfChar (' '); at > 0; at = name.indexOfChar (at + 1, ' '))
-                        if (best < 0 || std::abs (at * 2 - name.length()) < std::abs (best * 2 - name.length()))
-                            best = at;
-                    lines.add (name.substring (0, best).trim());
-                    lines.add (name.substring (best + 1).trim());
-                    auto f = g.getCurrentFont().withHeight (juce::jmax (minH, juce::jmin (g.getCurrentFont().getHeight(), (cell.getHeight() - 2.0f * s) * 0.5f)));
-                    while (f.getHeight() > minH && juce::jmax (juce::GlyphArrangement::getStringWidth (f, lines[0]), juce::GlyphArrangement::getStringWidth (f, lines[1])) > textW)
-                        f = f.withHeight (juce::jmax (minH, f.getHeight() - 0.5f));
-                    g.setFont (f);
-                }
+                // round 190zt: the layout of the cell's name comes from gbLabel (measured once per name, font and size)
+                const auto& label = gbLabel (k * grossbeat::slotsPerKind + i, named ? lynx::utf8text::toJuce (slot.name) : juce::String (i + 1), named,
+                                             font (juce::jmax (7.0f, 8.5f * s), isSel), s, cell);
                 if (named && ! flat) // a dark backing keeps the name readable over the thumbnail
                 {
-                    auto widest = 0.0f;
-                    for (const auto& l : twoLines ? lines : juce::StringArray { name })
-                        widest = juce::jmax (widest, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), l));
-                    const auto tw = juce::jmin (cell.getWidth() - 4.0f * s, widest + 6.0f * s);
-                    const auto th = twoLines ? g.getCurrentFont().getHeight() * 2.0f + 3.0f * s : 11.0f * s;
+                    const auto tw = juce::jmin (cell.getWidth() - 4.0f * s, label.widest + 6.0f * s);
+                    const auto th = label.twoLines ? label.drawFont.getHeight() * 2.0f + 3.0f * s : 11.0f * s;
                     g.setColour (colour::bg0.withAlpha (0.62f));
                     g.fillRoundedRectangle (juce::Rectangle<float> (tw, th).withCentre (cell.getCentre()), 2.0f * s);
                 }
                 g.setColour (isSel ? colour::textPrimary : named ? colour::textPrimary.withAlpha (0.85f) : colour::textDisabled);
-                if (twoLines)
+                g.setFont (label.drawFont);
+                if (label.twoLines)
                 {
-                    const auto lineH = g.getCurrentFont().getHeight();
-                    const auto block = juce::Rectangle<float> (textW, lineH * 2.0f).withCentre (cell.getCentre());
-                    g.drawText (lines[0], block.withHeight (lineH), juce::Justification::centred, true);
-                    g.drawText (lines[1], block.withTrimmedTop (lineH), juce::Justification::centred, true);
+                    const auto lineH = label.drawFont.getHeight();
+                    const auto block = juce::Rectangle<float> (cell.getWidth() - 6.0f * s, lineH * 2.0f).withCentre (cell.getCentre());
+                    g.drawText (label.line0, block.withHeight (lineH), juce::Justification::centred, true);
+                    g.drawText (label.line1, block.withTrimmedTop (lineH), juce::Justification::centred, true);
                 }
                 else // round 190yz (B-GrossBeat 3754e8): the font shrinks to 7 px before any "…" (FL's own bank has short names)
-                    ui::drawFittingText (g, name, cell.reduced (3.0f * s, 0.0f), juce::Justification::centred, g.getCurrentFont(), minH);
+                    g.drawFittedText (label.name, cell.reduced (3.0f * s, 0.0f).toNearestInt(), juce::Justification::centred, 1, 1.0f);
                 if (isSel || (gbLive.playing && i == gbLive.queued[(std::size_t) k])) // (FL: "rectangle = queued for playback")
                 {
                     g.setColour (colour);
