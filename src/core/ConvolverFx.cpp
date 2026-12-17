@@ -11,7 +11,8 @@
 #include "core/WavPack.h"
 #include "core/FxSleep.h"
 #if defined(__SSE2__) || defined(_M_X64)
- #include <emmintrin.h> // (round 190zy-B: resample two outputs at a time)
+ #include <emmintrin.h> // (round 190zy-B: resample two / four outputs at a time)
+ #include <immintrin.h>
  #include "core/CpuFeatures.h"
  #define LYNX_CONV_SSE 1
 #else
@@ -197,6 +198,71 @@ void selfConvolve (std::vector<float>& l, std::vector<float>& r, float k)
 
 // FL's sample-player sinc resampler (quality "256 points"): a Blackman-like window over ±256 taps, the cutoff lowered
 // to the new rate when shrinking; frames past either end repeat the first / last one
+#if LYNX_CONV_SSE
+// round 190zy-B: resample()'s output loop for the four outputs j … j + 3 (AVX2, picked at run time: the scalar loop's
+// double operations per lane in the same order, "avx2" only, no "fma")
+LYNX_TARGET_AVX2 void resampleFour (const std::vector<float>& l, const std::vector<float>& r, const std::vector<double>& pos, long j, long n, int N,
+                                    double w, double cw, double sw, double cn, double sn, float* ol, float* orr) noexcept
+{
+    double ff[4], s1v[4], c1v[4], s2v[4], c2v[4];
+    long iv[4];
+    for (int k = 0; k < 4; ++k)
+    {
+        const double p = pos[(std::size_t) (j + k)];
+        iv[k] = (long) std::floor (p);
+        ff[k] = p - (double) iv[k] + 1e-25;
+        const double d0 = ff[k] + (double) (N - 1);
+        s1v[k] = std::sin (w * d0), c1v[k] = std::cos (w * d0);
+        s2v[k] = std::sin (pi * d0 / N), c2v[k] = std::cos (pi * d0 / N);
+    }
+    const auto F = _mm256_loadu_pd (ff);
+    auto S1 = _mm256_loadu_pd (s1v), C1 = _mm256_loadu_pd (c1v), S2 = _mm256_loadu_pd (s2v), C2 = _mm256_loadu_pd (c2v);
+    const auto CW = _mm256_set1_pd (cw), SW = _mm256_set1_pd (sw), CN = _mm256_set1_pd (cn), SN = _mm256_set1_pd (sn), PI = _mm256_set1_pd (pi),
+               K36 = _mm256_set1_pd (0.36), K64 = _mm256_set1_pd (0.64), HALF = _mm256_set1_pd (0.5),
+               ABS = _mm256_castsi256_pd (_mm256_set1_epi64x (0x7fffffffffffffffLL)), NEAR = _mm256_set1_pd (0.5);
+    auto accL = _mm256_setzero_pd(), accR = _mm256_setzero_pd();
+    for (int m = -N + 1; m <= N; ++m)
+    {
+        double xl[4], xr[4];
+        for (int k = 0; k < 4; ++k)
+        {
+            const long a = iv[k] + m;
+            const long q = a < 0 ? 0 : (a < n ? a : n - 1);
+            xl[k] = (double) l[(std::size_t) q], xr[k] = (double) r[(std::size_t) q];
+        }
+        const auto D = _mm256_sub_pd (F, _mm256_set1_pd ((double) m));
+        auto SV = S1, CV = C2;
+        if (_mm256_movemask_pd (_mm256_cmp_pd (_mm256_and_pd (D, ABS), NEAR, _CMP_LT_OQ)) != 0)
+        {
+            double dv[4], sv[4], cv[4];
+            _mm256_storeu_pd (dv, D);
+            _mm256_storeu_pd (sv, SV);
+            _mm256_storeu_pd (cv, CV);
+            for (int k = 0; k < 4; ++k)
+                if (std::abs (dv[k]) < 0.5)
+                    sv[k] = std::sin (w * dv[k]), cv[k] = std::cos (pi * dv[k] / N);
+            SV = _mm256_loadu_pd (sv), CV = _mm256_loadu_pd (cv);
+        }
+        const auto H = _mm256_mul_pd (_mm256_mul_pd (_mm256_div_pd (SV, _mm256_mul_pd (PI, D)),
+                                                     _mm256_add_pd (_mm256_add_pd (K36, CV), _mm256_mul_pd (_mm256_mul_pd (K64, CV), CV))),
+                                      HALF);
+        accL = _mm256_add_pd (accL, _mm256_mul_pd (H, _mm256_loadu_pd (xl)));
+        accR = _mm256_add_pd (accR, _mm256_mul_pd (H, _mm256_loadu_pd (xr)));
+        const auto NS1 = _mm256_sub_pd (_mm256_mul_pd (S1, CW), _mm256_mul_pd (C1, SW)), NC1 = _mm256_add_pd (_mm256_mul_pd (C1, CW), _mm256_mul_pd (S1, SW));
+        const auto NS2 = _mm256_sub_pd (_mm256_mul_pd (S2, CN), _mm256_mul_pd (C2, SN)), NC2 = _mm256_add_pd (_mm256_mul_pd (C2, CN), _mm256_mul_pd (S2, SN));
+        S1 = NS1, C1 = NC1, S2 = NS2, C2 = NC2;
+    }
+    double al[4], ar[4];
+    _mm256_storeu_pd (al, accL);
+    _mm256_storeu_pd (ar, accR);
+    for (int k = 0; k < 4; ++k)
+    {
+        ol[j + k] = f32 (al[k]);
+        orr[j + k] = f32 (ar[k]);
+    }
+}
+#endif
+
 void resample (std::vector<float>& l, std::vector<float>& r, double ratio)
 {
     constexpr int N = 256;
@@ -235,6 +301,9 @@ void resample (std::vector<float>& l, std::vector<float>& r, double ratio)
     // a time, one per SSE2 lane. Each lane runs the scalar loop below with the same double operations in the same order
     // (its own read position, rotations and sums; the exact sine / cosine next to the read position worked out per lane
     // with the same calls), so every output is bit for bit the scalar one.
+    if (cpu::hasAvx2())
+        for (; j0 + 3 < nout; j0 += 4)
+            resampleFour (l, r, pos, j0, n, N, w, cw, sw, cn, sn, ol.data(), orr.data());
     if (cpu::level() >= cpu::sse2)
         for (; j0 + 1 < nout; j0 += 2)
         {
