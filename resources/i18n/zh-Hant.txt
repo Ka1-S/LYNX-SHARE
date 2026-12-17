@@ -15388,3 +15388,5 @@ countries: tw hk mo
 "Postgain" = "後置增益"
 "Wet vol" = "濕聲音量"
 "Gate thresh" = "門限閾值"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "樑|馬林巴|弦|膜|板|管|閉管"
+"Eco|Mid|High|Full" = "節能|中|高|完整"

@@ -15388,3 +15388,5 @@ countries: ru by kz
 "Postgain" = "Пост-гейн"
 "Wet vol" = "Ур. wet"
 "Gate thresh" = "Порог гейта"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Балка|Маримба|Струна|Мембрана|Пластина|Труба|Трубка"
+"Eco|Mid|High|Full" = "Эконом|Средн.|Высок.|Полное"

@@ -15388,3 +15388,5 @@ countries: pl
 "Postgain" = "Post gain"
 "Wet vol" = "Głośność wet"
 "Gate thresh" = "Próg bramki"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Belka|Marimba|Struna|Membrana|Płyta|Piszczałka|Rura"
+"Eco|Mid|High|Full" = "Eko|Średnia|Wysoka|Pełna"

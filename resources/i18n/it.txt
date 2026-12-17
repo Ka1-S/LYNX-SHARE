@@ -15389,3 +15389,5 @@ countries: it ch sm
 "Postgain" = "Gain post"
 "Wet vol" = "Vol. wet"
 "Gate thresh" = "Soglia gate"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Trave|Marimba|Corda|Membrana|Piastra|Canna|Tubo"
+"Eco|Mid|High|Full" = "Eco|Media|Alta|Piena"

@@ -15389,3 +15389,5 @@ countries: de at ch li lu
 "Postgain" = "Post-Gain"
 "Wet vol" = "Wet-Pegel"
 "Gate thresh" = "Gate-Schwelle"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Balken|Marimba|Saite|Membran|Platte|Pfeife|Röhre"
+"Eco|Mid|High|Full" = "Eco|Mittel|Hoch|Voll"

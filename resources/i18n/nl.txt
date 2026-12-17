@@ -15388,3 +15388,5 @@ countries: nl be
 "Postgain" = "Post-gain"
 "Wet vol" = "Wet-volume"
 "Gate thresh" = "Gatedrempel"
+"Beam|Marimba|String|Membrane|Plate|Pipe|Tube" = "Balk|Marimba|Snaar|Membraan|Plaat|Pijp|Buis"
+"Eco|Mid|High|Full" = "Eco|Middel|Hoog|Volledig"

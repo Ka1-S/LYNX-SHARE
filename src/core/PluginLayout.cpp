@@ -2527,8 +2527,9 @@ Layout soundboardLayout()
     namespace s = soundboard;
     const auto tubeLo = s::kindValue (s::Kind::pipe) - 0.05f;
     v.push_back (section (8, 8, 452, 210, nullptr, boxed));
-    v.push_back (menuOf (18, 16, 190, 22, "Type", nullptr, "Beam|Marimba|String|Membrane|Plate|Pipe|Tube"));
-    v.push_back (menuOf (220, 16, 90, 22, "Quality", nullptr, "Eco|Mid|High|Full"));
+    // (whole-list translations: the words alone have other senses in the tables, e.g. Tube = a valve, High = treble)
+    v.push_back (menuOf (18, 16, 190, 22, "Type", nullptr, TR_NOOP ("Beam|Marimba|String|Membrane|Plate|Pipe|Tube")));
+    v.push_back (menuOf (220, 16, 90, 22, "Quality", nullptr, TR_NOOP ("Eco|Mid|High|Full")));
     v.push_back (display (18, 44, 296, 136, "soundboardbody"));
     v.push_back (label (18, 186, 52, 22, TR_NOOP ("Decay"), alignLeft));
     v.push_back (stepper (72, 186, 72, 22, "Decay", nullptr, 0));
