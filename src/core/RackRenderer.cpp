@@ -6016,6 +6016,7 @@ bool unitSplitSong (const Song& song) noexcept
 // position) and holds its slot (not a follower of a group) moves; any other bound value stands still while playing.
 void RackState::buildUnitSplit()
 {
+    const Song& song = this->song; // (round 190zu: reads only, through the const view: no copy of a shared list)
     unitSplit = false;
     splitSlots.clear();
     splitChannelBindings.clear();
@@ -6138,6 +6139,9 @@ void RackState::buildUnitSplit()
 // their taps and their sound).
 void RackState::buildSideTaps()
 {
+    // (round 190zu: read through the const view: the snapshot's lists are shared with the engine's song, and a read through
+    // a non-const view copied the whole mixer at every edit's snapshot, CowVector::makeOwn)
+    const Song& song = this->song;
     sidePreFxTap.clear();
     sidePostFxTap.clear();
     sideMono.clear();
