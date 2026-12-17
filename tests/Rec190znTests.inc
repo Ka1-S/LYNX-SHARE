@@ -91,7 +91,8 @@ TEST (rec190zn_midi_input_time_on_coarse_stamps)
 TEST (rec190zn_steady_clock_keeps_the_device_pace)
 {
     // callbacks due every 256 samples at 48 kHz, each woken 0..1.5 ms late (a loaded Windows): the clock's error about
-    // its own median stays far below the wake-up jitter; a stall of 50 ms starts it again from that callback
+    // its own median stays far below the wake-up jitter; after a stall of 50 ms it starts again (round 190zq-B: from the
+    // callback after it)
     lynx::midiin::SteadyClock clock;
     std::mt19937 rng (4);
     std::uniform_real_distribution<double> late (0.0, 1.5);
@@ -108,7 +109,9 @@ TEST (rec190zn_steady_clock_keeps_the_device_pace)
             err.push_back (t - due);
         rawWorst = std::max (rawWorst, woke - due);
         if (k == 3000)
-            CHECK (t == woke); // (the stall: from this callback again)
+            CHECK (std::abs (t - (due - 50.0)) < 0.6); // (the stall keeps the pace for itself: round 190zq-B)
+        if (k == 3001)
+            CHECK (std::abs (t - due) < 1.6); // (the next one, a block later, starts it again: a dropout)
     }
     std::sort (err.begin(), err.end());
     const auto median = err[err.size() / 2];

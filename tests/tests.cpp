@@ -17878,6 +17878,7 @@ TEST (fl_low_lifter_matches_fl_engine)
 #include "Auto125Tests.inc"
 #include "Rec170dTests.inc"
 #include "Rec190znTests.inc" // round 190zn: the ping's noise, MIDI input times
+#include "Rec190zqBTests.inc" // round 190zq-B: F4 under load (the live clock after a stall, each port's stamp distance)
 #include "Rec177dTests.inc"
 #include "Pain177dTests.inc"
 #include "Mixer177dTests.inc"

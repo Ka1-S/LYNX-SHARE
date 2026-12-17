@@ -3605,6 +3605,19 @@ void AudioEngine::handleIncomingMidiMessage (juce::MidiInput* source, const juce
     handleMidiInput (source, source != nullptr ? source->getName().toStdString() : std::string(), m);
 }
 
+// The time a MIDI input message counts from (round 190zn: core/MidiInputTime.h). Round 190zq-B: on Windows' whole-millisecond
+// stamps each input learns its own distance from them (CoarseStampPorts), so a port whose stamps run 1.8 ms early does not
+// keep them for notes that came on time. MIDI threads.
+double AudioEngine::midiEventTimeMs (const std::string& deviceName, const juce::MidiMessage& m) noexcept
+{
+    const auto now = juce::Time::getMillisecondCounterHiRes();
+    const auto stamped = m.getTimeStamp() * 1000.0;
+    if (! midiin::coarseStamps())
+        return midiin::eventTimeMs (stamped, now, false);
+    const juce::SpinLock::ScopedLockType lock (coarseStampLock);
+    return coarseStampPorts.timeMs (std::hash<std::string> {}(deviceName), stamped, now);
+}
+
 void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& deviceName, const juce::MidiMessage& m, bool rawPort)
 {
     // MIDI thread: queues and atomics only (and a short copy of the device settings)
@@ -3717,9 +3730,7 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
             auto tick = 0.0;
             if (taking)
             {
-                const auto now = juce::Time::getMillisecondCounterHiRes();
-                const auto stamped = m.getTimeStamp() * 1000.0;
-                tick = recordTickFor (midiin::eventTimeMs (stamped, now, midiin::coarseStamps()));
+                tick = recordTickFor (midiEventTimeMs (deviceName, m));
             }
             for (int k = 0; k < count; ++k)
             {
@@ -3808,9 +3819,7 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
         // played channels' notes and don't reach the plugins
         if (const auto mode = PedalHold::modeFor (cc, m.getControllerValue()); mode >= 0 && footPedalNoteOff.load (std::memory_order_relaxed))
         {
-            const auto now = juce::Time::getMillisecondCounterHiRes();
-            const auto stamped = m.getTimeStamp() * 1000.0;
-            const auto tick = recordTickFor (midiin::eventTimeMs (stamped, now, midiin::coarseStamps()));
+            const auto tick = recordTickFor (midiEventTimeMs (deviceName, m));
             const auto taking = transport.recording.load() && (transport.playing.load() || isCountingIn());
             auto pedal = [&] (int channel) {
                 pedalHold.setMode (channel, mode, [&] (int key) {
@@ -3896,10 +3905,8 @@ void AudioEngine::handleMidiInput (juce::MidiInput* source, const std::string& d
     // the time the device stamped the message with (JUCE: getMillisecondCounterHiRes / 1000), not when this thread got
     // to it; a stamp from elsewhere (0, another clock) falls back to now (round 170d). Round 190zn (190zm finding 4):
     // Windows' whole-millisecond stamps give way to the callback's own time when it runs within 2 ms of them
-    // (core/MidiInputTime.h)
-    const auto now = juce::Time::getMillisecondCounterHiRes();
-    const auto stamped = m.getTimeStamp() * 1000.0;
-    const auto eventMs = midiin::eventTimeMs (stamped, now, midiin::coarseStamps());
+    // (core/MidiInputTime.h); round 190zq-B: within 2 ms of the port's own usual distance from them (midiEventTimeMs)
+    const auto eventMs = midiEventTimeMs (deviceName, m);
     const auto taking = transport.recording.load() && (transport.playing.load() || isCountingIn());
     const auto tick = recordTickFor (eventMs);
 

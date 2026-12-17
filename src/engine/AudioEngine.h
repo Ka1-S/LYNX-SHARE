@@ -1974,6 +1974,11 @@ private:
     std::atomic<double> clockTick { 0.0 }, clockTicksPerMs { 0.0 }, outputCompensationMs { 0.0 };
     std::atomic<double> clockTimeMs { 0.0 }; // round 190xd: when the callback that set clockTick started (the live clock's time)
     midiin::SteadyClock steadyClock;         // round 190zn: the audio thread's own (its device's pace, core/MidiInputTime.h)
+    // round 190zq-B: each MIDI input's own distance from its whole-millisecond stamps (Windows; core/MidiInputTime.h),
+    // MIDI threads under the lock
+    midiin::CoarseStampPorts coarseStampPorts;
+    juce::SpinLock coarseStampLock;
+    double midiEventTimeMs (const std::string& deviceName, const juce::MidiMessage& m) noexcept;
     // round 190hq (B13): the PDC plan's latency at the Master output (samples) of the last published rack
     std::atomic<int> masterPdcSamples { 0 };
     // what is heard comes out this long after the rack rendered it: the output buffer + the driver's output latency
