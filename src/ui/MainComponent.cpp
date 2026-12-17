@@ -5296,6 +5296,12 @@ void MainComponent::loadUiSettings()
             ChordHelperPanel::pinnedFirst = on;
         else if (key == "prSongBars")
             PianoRollComponent::songBarsRuler = on;
+        else if (key == "prGridContrast") // (round 190zx: FL's View › Grid contrast / Invert grid / Time segments)
+            PianoRollComponent::gridContrast = juce::jlimit (0, 2, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
+        else if (key == "prInvertGrid")
+            PianoRollComponent::invertGrid = on;
+        else if (key == "prTimeSegments")
+            PianoRollComponent::timeSegments = juce::jlimit (0, 4, line.fromFirstOccurrenceOf ("=", false, false).trim().getIntValue());
         else if (key == "prStackedLanesExtra") // (round 190on, P10)
             PianoRollComponent::stackedLanesExtra = on;
         else if (key == "prStackedLanes")
@@ -5754,6 +5760,9 @@ void MainComponent::saveUiSettings()
                                       + "\nchordFavourites=" + juce::String (modalhelp::favouritesText (ChordHelperPanel::favourites))
                                       + "\nchordPinnedFirst=" + juce::String (ChordHelperPanel::pinnedFirst ? 1 : 0)
                                       + "\nprSongBars=" + juce::String (PianoRollComponent::songBarsRuler ? 1 : 0)
+                                      + "\nprGridContrast=" + juce::String (PianoRollComponent::gridContrast) // (round 190zx)
+                                      + "\nprInvertGrid=" + juce::String (PianoRollComponent::invertGrid ? 1 : 0)
+                                      + "\nprTimeSegments=" + juce::String (PianoRollComponent::timeSegments)
                                       + "\nprStackedLanesExtra=" + juce::String (PianoRollComponent::stackedLanesExtra ? 1 : 0)
                                       + "\nprStackedLanes=" + juce::String (PianoRollComponent::stackedLanesSaved)
                                       + "\npolyPrepareOnOpen=" + juce::String (PolyEditorWindows::prepareOnOpen ? 1 : 0)
@@ -6446,10 +6455,52 @@ void MainComponent::resetLayoutForStyle()
     refreshPanelButtons();
 }
 
+void MainComponent::prefetchStyleLayouts()
+{
+    if (styleLayoutTexts->started || ! persistent)
+        return;
+    styleLayoutTexts->started = true;
+    std::array<juce::File, 3> files;
+    for (int s = 0; s < 3; ++s)
+        files[(std::size_t) s] = platform::settingsFile (layoutstyle::workspaceFile ((layoutstyle::Style) s));
+    const auto launched = juce::Thread::launch (juce::Thread::Priority::low, [texts = styleLayoutTexts, files] {
+        for (std::size_t s = 0; s < files.size(); ++s)
+        {
+            {
+                const std::scoped_lock hold (texts->lock);
+                if (texts->text[s].has_value())
+                    continue;
+            }
+            // (safewrite::loadTextLatest: a text still waiting for the writer thread counts as written)
+            const auto text = files[s].existsAsFile() ? safewrite::loadTextLatest (files[s]) : juce::String();
+            const std::scoped_lock hold (texts->lock);
+            if (! texts->text[s].has_value()) // (a switch on the message thread may have put a newer text there meanwhile)
+                texts->text[s] = text;
+        }
+    });
+    juce::ignoreUnused (launched); // (no thread: styleLayoutText reads on a miss, as before)
+}
+
+juce::String MainComponent::styleLayoutText (layoutstyle::Style style)
+{
+    {
+        const std::scoped_lock hold (styleLayoutTexts->lock);
+        if (const auto& t = styleLayoutTexts->text[(std::size_t) style]; t.has_value())
+            return *t;
+    }
+    const auto file = platform::settingsFile (layoutstyle::workspaceFile (style));
+    const auto text = file.existsAsFile() ? safewrite::loadTextLatest (file) : juce::String();
+    const std::scoped_lock hold (styleLayoutTexts->lock);
+    if (! styleLayoutTexts->text[(std::size_t) style].has_value())
+        styleLayoutTexts->text[(std::size_t) style] = text;
+    return *styleLayoutTexts->text[(std::size_t) style];
+}
+
 void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
 {
     using layoutstyle::Style;
     const auto from = layoutStyle;
+    prefetchStyleLayouts(); // (round 190zx)
     const auto partsReady = [this] (Style s) {
         return s == Style::pattern || (s == Style::clipLaunch && clipGridView != nullptr) || (s == Style::simple && simpleWorkflow != nullptr);
     };
@@ -6668,12 +6719,19 @@ void MainComponent::setLayoutStyle (layoutstyle::Style style, bool swapLayout)
         juce::Desktop::getInstance().removeGlobalMouseListener (&simpleClickKeys);
 
     // the workspace layout is kept per style, so going back restores the Pattern layout exactly
+    // (round 190zx: no file is written or, once the background read is done, read here on the message thread: the old
+    // style's text goes to the cache and to safewrite's writer thread, the new one comes from the cache)
     const auto layoutFile = [] (Style s) { return platform::settingsFile (layoutstyle::workspaceFile (s)); };
     if (persistent && swapLayout && style != from)
     {
-        safewrite::replaceWithText (layoutFile (from), workspace.getLayoutText());
-        if (const auto saved = layoutFile (style); saved.existsAsFile())
-            workspace.applyLayoutText (saved.loadFileAsString());
+        const auto oldText = workspace.getLayoutText();
+        {
+            const std::scoped_lock hold (styleLayoutTexts->lock);
+            styleLayoutTexts->text[(std::size_t) from] = oldText;
+        }
+        safewrite::replaceWithTextLater (layoutFile (from), oldText);
+        if (const auto saved = styleLayoutText (style); saved.isNotEmpty())
+            workspace.applyLayoutText (saved);
         else
             applyStyleDefaultPanels (style);
         refreshPanelButtons();
@@ -15264,6 +15322,19 @@ juce::PopupMenu MainComponent::buildBarMenu (int barIndex, const juce::String&)
         menu.addItem (tr ("Manage shortcuts...") + shortcutText ("view.shortcutManager"), true, findToolWindow ("shortcuts") != nullptr,
                       [this] { showShortcutManager(); });
         menu.addItem (tr ("Plugin performance monitor..."), [this] { showPluginMonitor (engine); });
+        menu.addSeparator();
+        {
+            // FL's Options menu, "MIDI" section (FLEngine DFM: OptionsEnableMIDIRemoteControlAction, AutoCheck, on by
+            // default; round 190zx): off, LYNX closes its MIDI inputs so other programs can use them (FL's manual)
+            juce::PopupMenu::Item remote (tr ("Enable MIDI remote control"));
+            remote.setTicked (engine.getMidiPrefs().remoteControl).setAction ([this] {
+                auto p = engine.getMidiPrefs();
+                p.remoteControl = ! p.remoteControl;
+                engine.setMidiPrefs (p);
+            });
+            ui::setMenuItemHint (remote, tr ("Off: no MIDI input reaches LYNX and its MIDI input devices are released for other programs"));
+            menu.addItem (std::move (remote));
+        }
         menu.addSeparator();
         menu.addItem (tr ("Record input audio"), true, engine.isAudioRecordingArmed(), [this] {
             engine.setAudioRecordingArmed (! engine.isAudioRecordingArmed());

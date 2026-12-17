@@ -340,7 +340,8 @@ MidiInputPlan planMidiInputs (const MidiPrefs& prefs, const std::vector<MidiPort
     MidiInputPlan plan;
     for (const auto& port : available)
     {
-        const auto wanted = prefs.input (port.name).enabled;
+        // (round 190zx: FL's Options › "Enable MIDI remote control" off releases every input)
+        const auto wanted = prefs.remoteControl && prefs.input (port.name).enabled;
         const auto isOpen = contains (openIds, port.id);
 
         if (wanted && ! isOpen)
@@ -483,6 +484,8 @@ std::string MidiPrefs::toText() const
         out += "performanceChannel=" + std::to_string (performanceChannel) + "\n";
     if (gamepad)
         out += "gamepad=1\n";
+    if (! remoteControl) // (round 190zp-a)
+        out += "remoteControl=0\n";
     // round 190zb (LYNX extras; written only when on)
     if (valueScaling)
         out += "valueScaling=1\n";
@@ -602,6 +605,8 @@ MidiPrefs MidiPrefs::fromText (const std::string& text)
             p.pickup = trim (value) == "1";
         else if (key == "footPedal")
             p.footPedalNoteOff = trim (value) != "0";
+        else if (key == "remoteControl")
+            p.remoteControl = trim (value) != "0";
         else if (key == "songMarkerJump")
             p.songMarkerJumpChannel = std::clamp (std::atoi (trim (value).c_str()), 0, 16);
         else if (key == "performanceChannel")
